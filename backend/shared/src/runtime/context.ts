@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 
+import type { Outbox } from 'shared/realtime/outbox'
 import type { Env } from './env'
 
 // Per-request state, so code deep in a call stack can reach the bindings
@@ -7,6 +8,8 @@ import type { Env } from './env'
 export type RuntimeContext = {
   env: Env
   waitUntil: (promise: Promise<unknown>) => void
+  /** Where broadcasts go, to be sent to the Realtime object together. */
+  outbox?: Outbox
   /** Set while a write-coordinator command runs (see shared/coordinator). */
   command?: CommandScope
   /** Set in the write coordinator: queues a command on its own lock. */

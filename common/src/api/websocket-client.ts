@@ -5,7 +5,12 @@ const VERBOSE_LOGGING = false
 
 // mqp: no way should our server ever take 5 seconds to reply
 const TIMEOUT_MS = 5000
+// The heartbeat is the plain text `ping`, answered `pong` by the server's
+// runtime without waking it. A ping still unanswered when the next is due
+// means the connection is gone.
 const HEARTBEAT_MS = 10_000
+const PING = 'ping'
+const PONG = 'pong'
 const RECONNECT_WAIT_MS = 5000
 
 type ConnectingState = typeof WebSocket.CONNECTING
@@ -55,6 +60,7 @@ export class APIRealtimeClient {
   subscriptions: Map<string, BroadcastHandler[]>
   connectTimeout?: NodeJS.Timeout
   heartbeat?: NodeJS.Timeout
+  awaitingPong = false
 
   constructor(url: string) {
     this.url = url
@@ -82,6 +88,10 @@ export class APIRealtimeClient {
     // in order to check the semantics of events etc.
     this.ws = new WebSocket(this.url)
     this.ws.onmessage = (ev) => {
+      if (ev.data === PONG) {
+        this.awaitingPong = false
+        return
+      }
       this.receiveMessage(JSON.parse(ev.data))
     }
     this.ws.onerror = (ev) => {
@@ -97,10 +107,8 @@ export class APIRealtimeClient {
       if (this.heartbeat) {
         clearInterval(this.heartbeat)
       }
-      this.heartbeat = setInterval(
-        async () => this.sendMessage('ping', {}).catch(console.error),
-        HEARTBEAT_MS
-      )
+      this.awaitingPong = false
+      this.heartbeat = setInterval(() => this.ping(), HEARTBEAT_MS)
       if (this.subscriptions.size > 0) {
         this.sendMessage('subscribe', {
           topics: Array.from(this.subscriptions.keys()),
@@ -128,6 +136,18 @@ export class APIRealtimeClient {
         this.waitAndReconnect()
       }
     }
+  }
+
+  ping() {
+    if (this.state !== WebSocket.OPEN) return
+    if (this.awaitingPong) {
+      console.error('Heartbeat failed, attempting to reconnect.')
+      this.ws.close()
+      this.waitAndReconnect()
+      return
+    }
+    this.awaitingPong = true
+    this.ws.send(PING)
   }
 
   waitAndReconnect() {
@@ -195,24 +215,12 @@ export class APIRealtimeClient {
         }, TIMEOUT_MS)
         this.txns.set(txid, { resolve, reject, timeout })
         this.ws.send(JSON.stringify({ type, txid, ...data }))
-      }).catch((error) => {
-        // If this is a heartbeat message that failed, trigger reconnection
-        if (type === 'ping') {
-          console.error('Heartbeat failed, attempting to reconnect:', error)
-          this.ws.close()
-          this.waitAndReconnect()
-        }
-        throw error // Re-throw the error for other message types
       })
     } else {
       // expected if components in the code try to subscribe or unsubscribe
       // while the socket is closed -- in this case we expect to get the state
       // fixed up in the websocket onopen handler when we reconnect
     }
-  }
-
-  async identify(uid: string) {
-    return await this.sendMessage('identify', { uid })
   }
 
   async subscribe(topics: string[], handler: BroadcastHandler) {

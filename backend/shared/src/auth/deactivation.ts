@@ -2,6 +2,9 @@ import type { KVNamespace } from '@cloudflare/workers-types'
 
 import { APIError } from 'common/api/utils'
 import type { Queryable } from 'shared/db/client'
+import { log } from 'shared/monitoring/log'
+import { realtimeStub } from 'shared/realtime/client'
+import { tryGetContext } from 'shared/runtime/context'
 
 // Deactivation: a User can no longer sign in or act, and every session and
 // API key they had is revoked. Their Markets, Bets and comments stay. An
@@ -11,7 +14,7 @@ import type { Queryable } from 'shared/db/client'
 // User is refused at once. Sessions are also removed from KV, where
 // better-auth keeps a copy keyed by token plus an `active-sessions-<userId>`
 // list (better-auth-cloudflare adds no prefix), so none of them works again
-// after a reactivation.
+// after a reactivation. Their open websockets are closed.
 
 export async function deactivateUser(
   db: Queryable,
@@ -34,6 +37,13 @@ export async function deactivateUser(
   await Promise.all(
     [...tokens, `active-sessions-${userId}`].map((key) => kv.delete(key))
   )
+  const env = tryGetContext()?.env
+  if (env?.REALTIME)
+    await realtimeStub(env)
+      .disconnectUser(userId)
+      .catch((error) =>
+        log.error('closing websockets failed', { userId, error })
+      )
 }
 
 export async function reactivateUser(db: Queryable, userId: string) {

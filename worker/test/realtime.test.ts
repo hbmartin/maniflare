@@ -1,0 +1,241 @@
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+
+import { creatorOf, seedMarket } from './fixtures'
+import {
+  apiCall,
+  call,
+  captureLogs,
+  json,
+  member,
+  operatorMember,
+  type Member,
+} from './helpers'
+
+// Realtime updates over /ws: the Worker checks the User, the Realtime
+// object holds the socket, and what the API writes reaches the sockets that
+// follow it once committed.
+
+type Client = {
+  ws: WebSocket
+  messages: any[]
+  closed?: { code: number; reason: string }
+  /** Sends a JSON message and waits for its ack. */
+  request(message: Record<string, unknown>): Promise<any>
+  /** Waits for a message matching `pred`. */
+  next(pred: (message: any) => boolean, timeoutMs?: number): Promise<any>
+}
+
+const open: Client[] = []
+let txid = 0
+
+async function connect(
+  who: Member | null,
+  headers: Record<string, string> = {}
+) {
+  const response = await call('/ws', {
+    cookie: who?.cookie,
+    headers: { upgrade: 'websocket', ...headers },
+  })
+  const ws = response.webSocket
+  if (!ws) return { response }
+  ws.accept()
+  const client: Client = {
+    ws,
+    messages: [],
+    request: async (message) => {
+      const id = ++txid
+      ws.send(JSON.stringify({ txid: id, ...message }))
+      return client.next((m) => m.type === 'ack' && m.txid === id)
+    },
+    next: async (pred, timeoutMs = 3000) => {
+      const deadline = Date.now() + timeoutMs
+      for (;;) {
+        const found = client.messages.find(pred)
+        if (found) return found
+        if (Date.now() > deadline) throw new Error('No matching message')
+        await new Promise((r) => setTimeout(r, 10))
+      }
+    },
+  }
+  ws.addEventListener('message', (event) => {
+    const data = event.data as string
+    client.messages.push(data.startsWith('{') ? JSON.parse(data) : data)
+  })
+  ws.addEventListener('close', (event) => {
+    client.closed = { code: event.code, reason: event.reason }
+  })
+  open.push(client)
+  return { response, client }
+}
+
+const broadcastsOn = (client: Client, topic: string) =>
+  client.messages.filter((m) => m.type === 'broadcast' && m.topic === topic)
+
+const quiet = () => new Promise((r) => setTimeout(r, 300))
+
+beforeAll(captureLogs)
+
+afterEach(() => {
+  for (const client of open.splice(0)) {
+    if (!client.closed) client.ws.close(1000, 'Test over')
+  }
+})
+
+describe('realtime', () => {
+  let operator: Member
+  let ann: Member
+  let bob: Member
+
+  beforeAll(async () => {
+    operator = await operatorMember()
+    ann = await member('ann', { startingMana: 1000 })
+    bob = await member('bob', { startingMana: 1000 })
+    await seedMarket(creatorOf(operator, 'Operator'), 'live', { ante: 1000 })
+  })
+
+  it('refuses a socket without a session, and a request that is no upgrade', async () => {
+    const { response, client } = await connect(null)
+    expect(client).toBeUndefined()
+    expect(response.status).toBe(401)
+    const plain = await call('/ws', { cookie: ann.cookie })
+    expect(plain.status).toBe(426)
+  })
+
+  it('refuses a socket opened from another site', async () => {
+    const { response, client } = await connect(ann, {
+      origin: 'https://elsewhere.test',
+    })
+    expect(client).toBeUndefined()
+    expect(response.status).toBe(403)
+  })
+
+  it('sends a new bet to the sockets following its Market, once committed', async () => {
+    const { client } = await connect(ann)
+    expect(
+      await client!.request({
+        type: 'subscribe',
+        topics: ['contract/live/new-bet', `user/${bob.id}`],
+      })
+    ).toMatchObject({ success: true })
+
+    const placed = await json(
+      await apiCall(bob, 'bet', {
+        contractId: 'live',
+        amount: 50,
+        outcome: 'YES',
+      })
+    )
+    const message = await client!.next(
+      (m) => m.type === 'broadcast' && m.topic === 'contract/live/new-bet'
+    )
+    expect(message.data.bets).toEqual([
+      expect.objectContaining({ id: placed.betId, userId: bob.id }),
+    ])
+    // Bob's new balance goes out on his public topic.
+    const update = await client!.next(
+      (m) =>
+        m.type === 'broadcast' &&
+        m.topic === `user/${bob.id}` &&
+        m.data.user.balance !== undefined
+    )
+    expect(update.data.user).toMatchObject({ id: bob.id, balance: 950 })
+  })
+
+  it('sends nothing for a bet that was refused', async () => {
+    const { client } = await connect(ann)
+    await client!.request({
+      type: 'subscribe',
+      topics: ['contract/live/new-bet'],
+    })
+    const refused = await apiCall(bob, 'bet', {
+      contractId: 'live',
+      amount: 1e6,
+      outcome: 'NO',
+    })
+    expect(refused.status).toBe(403)
+    await quiet()
+    expect(broadcastsOn(client!, 'contract/live/new-bet')).toEqual([])
+  })
+
+  it("follows a User's own private topic, and refuses another's", async () => {
+    const { client } = await connect(ann)
+    expect(
+      await client!.request({
+        type: 'subscribe',
+        topics: [`private-user/${ann.id}`],
+      })
+    ).toMatchObject({ success: true })
+    const refused = await client!.request({
+      type: 'subscribe',
+      topics: [`private-user/${bob.id}`, 'contract/live/new-bet'],
+    })
+    expect(refused).toMatchObject({ success: false })
+    expect(refused.error).toContain(`private-user/${bob.id}`)
+
+    // Bob's settings change: his topic says so, and Ann hears nothing of it.
+    const { client: bobs } = await connect(bob)
+    await bobs!.request({
+      type: 'subscribe',
+      topics: [`private-user/${bob.id}`],
+    })
+    await json(
+      await apiCall(bob, 'update-notif-settings', {
+        type: 'all_comments_on_watched_markets',
+        medium: 'email',
+        enabled: false,
+      })
+    )
+    await bobs!.next(
+      (m) => m.type === 'broadcast' && m.topic === `private-user/${bob.id}`
+    )
+    expect(broadcastsOn(client!, `private-user/${bob.id}`)).toEqual([])
+  })
+
+  it('stops sending a topic once unsubscribed', async () => {
+    const { client } = await connect(ann)
+    await client!.request({
+      type: 'subscribe',
+      topics: ['contract/live/new-bet'],
+    })
+    expect(
+      await client!.request({
+        type: 'unsubscribe',
+        topics: ['contract/live/new-bet'],
+      })
+    ).toMatchObject({ success: true })
+    await json(
+      await apiCall(bob, 'bet', {
+        contractId: 'live',
+        amount: 10,
+        outcome: 'NO',
+      })
+    )
+    await quiet()
+    expect(broadcastsOn(client!, 'contract/live/new-bet')).toEqual([])
+  })
+
+  it('answers the heartbeat', async () => {
+    const { client } = await connect(ann)
+    client!.ws.send('ping')
+    expect(await client!.next((m) => m === 'pong')).toBe('pong')
+    expect(await client!.request({ type: 'ping' })).toMatchObject({
+      success: true,
+    })
+  })
+
+  it("closes a User's sockets when they are Deactivated", async () => {
+    const cat = await member('cat', { startingMana: 100 })
+    const { client } = await connect(cat)
+    await client!.request({ type: 'subscribe', topics: ['global'] })
+    await json(
+      await apiCall(operator, 'admin-deactivate-user', { userId: cat.id })
+    )
+    const deadline = Date.now() + 3000
+    while (!client!.closed && Date.now() < deadline)
+      await new Promise((r) => setTimeout(r, 10))
+    expect(client!.closed?.code).toBe(4001)
+    // And they can't open another.
+    const { response } = await connect(cat)
+    expect(response.status).toBe(401)
+  })
+})

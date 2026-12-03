@@ -6,6 +6,16 @@ import {
   runCommand,
   type Command,
 } from 'shared/coordinator/commands'
+import { REALTIME_UID_HEADER } from 'shared/realtime/client'
+import {
+  PING,
+  PONG,
+  RealtimeHub,
+  socketTags,
+  STALE_MS,
+  type BroadcastBatch,
+} from 'shared/realtime/hub'
+import { createOutbox } from 'shared/realtime/outbox'
 import { runWithContext, type RuntimeContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
 
@@ -25,16 +35,72 @@ export class WriteCoordinator extends DurableObject<Env> {
   private readonly context: RuntimeContext = {
     env: this.env,
     waitUntil: (promise) => this.ctx.waitUntil(promise),
+    outbox: createOutbox(this.env, (promise) => this.ctx.waitUntil(promise)),
     coordinator: (command) => runCommand(this.runner, command as Command),
   }
 
   async exec(command: Command) {
     await loadCommands()
-    return runWithContext(this.context, () =>
-      execCommand(this.runner, command)
-    )
+    return runWithContext(this.context, () => execCommand(this.runner, command))
   }
 }
 
-/** Holds the realtime websockets. Phase 4 of the port fills it in. */
-export class Realtime extends DurableObject<Env> {}
+/**
+ * Holds every realtime websocket (shared/realtime/hub). One instance, named
+ * 'global'. Its sockets hibernate; the runtime answers their pings.
+ */
+export class Realtime extends DurableObject<Env> {
+  private readonly hub: RealtimeHub
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env)
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG))
+    this.hub = new RealtimeHub({
+      sql: ctx.storage.sql,
+      getWebSockets: (tag) => ctx.getWebSockets(tag),
+      lastPing: (ws) =>
+        ctx.getWebSocketAutoResponseTimestamp(ws as WebSocket)?.getTime() ??
+        null,
+    })
+  }
+
+  /** A websocket upgrade, forwarded by the Worker once it checked the User. */
+  async fetch(request: Request) {
+    const uid = request.headers.get(REALTIME_UID_HEADER)
+    if (!uid || request.headers.get('upgrade')?.toLowerCase() !== 'websocket')
+      return new Response('Expected a websocket upgrade', { status: 426 })
+    const [client, server] = Object.values(new WebSocketPair())
+    const sid = crypto.randomUUID()
+    this.ctx.acceptWebSocket(server, socketTags(sid, uid))
+    server.serializeAttachment(this.hub.attachment(sid, uid))
+    if ((await this.ctx.storage.getAlarm()) === null)
+      await this.ctx.storage.setAlarm(Date.now() + STALE_MS)
+    return new Response(null, { status: 101, webSocket: client })
+  }
+
+  webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
+    ws.send(this.hub.receive(ws, message))
+  }
+
+  webSocketClose(ws: WebSocket) {
+    this.hub.closed(ws)
+  }
+
+  webSocketError(ws: WebSocket) {
+    this.hub.closed(ws)
+  }
+
+  // Closes sockets gone quiet, every minute while any are open.
+  async alarm() {
+    if (this.hub.sweep() > 0)
+      await this.ctx.storage.setAlarm(Date.now() + STALE_MS)
+  }
+
+  broadcast(batch: BroadcastBatch) {
+    return this.hub.broadcast(batch)
+  }
+
+  disconnectUser(uid: string) {
+    this.hub.disconnectUser(uid)
+  }
+}

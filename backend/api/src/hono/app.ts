@@ -9,9 +9,10 @@ import { coordinated, isCoordinated } from '../coordinator'
 import { workerHandlers } from '../worker-routes'
 import { getAuth, type AppEnv } from './auth'
 import { serveMedia, upload } from './media'
+import { connectRealtime } from './realtime'
 import { registerEndpoint } from './typed-endpoint'
 
-/** The API at /api, and uploaded files at /media. */
+/** The API at /api, realtime updates at /ws, and uploaded files at /media. */
 export function createApiApp() {
   const root = new Hono<AppEnv>()
   const app = new Hono<AppEnv>()
@@ -40,6 +41,7 @@ export function createApiApp() {
   }
 
   root.route('/api', app)
+  root.get('/ws', connectRealtime)
   root.get('/media/*', serveMedia)
   return root
 }

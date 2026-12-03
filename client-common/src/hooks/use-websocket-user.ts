@@ -62,6 +62,7 @@ export const useWebsocketUser = (
 
   useApiSubscription({
     topics: [`user/${userId ?? '_'}`],
+    enabled: !!userId,
     onBroadcast: ({ data }) => {
       const update = data.user as UserUpdate
       recordChange(update)
@@ -133,8 +134,10 @@ export const useWebsocketPrivateUser = (
     PrivateUser | null | undefined
   >()
 
+  // Only the User may follow their private topic, so wait until they're known.
   useApiSubscription({
     topics: [`private-user/${userId ?? '_'}`],
+    enabled: !!userId,
     onBroadcast: () => {
       getPrivateUser().then((result) => {
         if (result) {

@@ -1,12 +1,12 @@
 import type { BroadcastPayload } from 'common/api/websockets'
+import { tryGetContext } from 'shared/runtime/context'
 
-// Messages for the clients subscribed to a topic. Nothing delivers them yet:
-// the websocket server ran inside the Express app, and its replacement, the
-// Realtime Durable Object, comes in Phase 4 of the Cloudflare port. Callers
-// already use these, so they keep working unchanged when it does.
+// Messages for the clients following a topic. They go to the request's
+// outbox (shared/realtime/outbox), which sends them on to the Realtime
+// object together. Outside a request, as in unit tests, they go nowhere.
 
-export function broadcastMulti(_topics: string[], _data: BroadcastPayload) {
-  // Phase 4: queue for the Realtime DO, sent after the request's writes commit.
+export function broadcastMulti(topics: string[], data: BroadcastPayload) {
+  tryGetContext()?.outbox?.push(topics, data)
 }
 
 export function broadcast(topic: string, data: BroadcastPayload) {

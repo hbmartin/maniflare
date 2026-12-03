@@ -32,6 +32,12 @@ const sqliteModule = (
 /** False on a Node without node:sqlite; suites using it skip there. */
 export const sqliteAvailable = !!sqliteModule
 
+/** An empty in-memory database, with no migrations. */
+export function emptySqlite(): SqliteDb {
+  if (!sqliteModule) throw new Error('node:sqlite is not available')
+  return new sqliteModule.DatabaseSync(':memory:')
+}
+
 const migrationsDir = resolve(__dirname, '../../../../migrations')
 
 /** A fresh in-memory database with every migration applied. */

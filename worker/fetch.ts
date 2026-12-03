@@ -1,3 +1,4 @@
+import { createOutbox } from 'shared/realtime/outbox'
 import { runWithContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
 
@@ -27,9 +28,10 @@ const loadApi = () =>
  * app.
  */
 export function createFetchHandler(loadWeb?: () => Promise<Handler>) {
-  return (request: Request, env: Env, ctx: ExecutionContext) =>
-    runWithContext(
-      { env, waitUntil: (promise) => ctx.waitUntil(promise) },
+  return (request: Request, env: Env, ctx: ExecutionContext) => {
+    const waitUntil = (promise: Promise<unknown>) => ctx.waitUntil(promise)
+    return runWithContext(
+      { env, waitUntil, outbox: createOutbox(env, waitUntil) },
       async () => {
         const { pathname } = new URL(request.url)
         if (isApiPath(pathname))
@@ -41,4 +43,5 @@ export function createFetchHandler(loadWeb?: () => Promise<Handler>) {
         return (await loadWeb()).fetch(request, env, ctx)
       }
     )
+  }
 }

@@ -92,8 +92,10 @@ export function useNotifications(
     }
   }, [userId, count, newOnly])
 
+  // The User's own topics, which only they may follow.
   useApiSubscription({
     topics: [`user-notifications/${userId}`],
+    enabled: !!userId,
     onBroadcast: ({ data }) => {
       console.log('new notification', data)
       setNotifications((notifs) => {
@@ -107,6 +109,7 @@ export function useNotifications(
   })
   useApiSubscription({
     topics: [`user-notification-status/${userId}`],
+    enabled: !!userId,
     onBroadcast: ({ data }) => {
       const payload = data as {
         type: 'marked_as_read' | 'marked_as_seen'
