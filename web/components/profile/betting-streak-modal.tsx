@@ -5,6 +5,7 @@ import dayjs from 'dayjs'
 import timezone from 'dayjs/plugin/timezone'
 import utc from 'dayjs/plugin/utc'
 import clsx from 'clsx'
+import { instanceTimezone } from 'common/instance-timezone'
 
 // Initialize dayjs plugins
 dayjs.extend(utc)
@@ -93,10 +94,10 @@ export function BettingStreakModal(props: {
 export function hasCompletedStreakToday(user: User) {
   if (user.currentBettingStreak === 0) return false
 
-  // Get current time in Pacific
-  const now = dayjs().tz('America/Los_Angeles')
+  // The current time in the instance timezone
+  const now = dayjs().tz(instanceTimezone())
 
-  // Get today's reset time (midnight Pacific)
+  // Today's reset time (midnight there)
   const todayResetTime = now.startOf('day')
 
   // Get yesterday's reset time
@@ -114,10 +115,10 @@ export function hasCompletedStreakToday(user: User) {
 export function wasStreakFrozenRecently(user: User) {
   if (!user.lastStreakFreezeTime) return false
 
-  // Get current time in Pacific
-  const now = dayjs().tz('America/Los_Angeles')
+  // The current time in the instance timezone
+  const now = dayjs().tz(instanceTimezone())
 
-  // Get today's reset time (midnight Pacific)
+  // Today's reset time (midnight there)
   const todayResetTime = now.startOf('day')
 
   // Get yesterday's reset time

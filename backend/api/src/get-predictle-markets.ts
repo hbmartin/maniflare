@@ -1,3 +1,4 @@
+import { instanceDateString } from 'common/instance-timezone'
 import { Contract } from 'common/contract'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIHandler } from 'api/helpers/endpoint'
@@ -37,14 +38,8 @@ function shuffleWithSeed<T>(array: T[], seed: number): T[] {
   return shuffled
 }
 
-// Get a date string for today in Pacific Time
-function getTodayDateString(): string {
-  const now = new Date()
-  // Format date in Pacific Time (YYYY-MM-DD)
-  return now.toLocaleDateString('en-CA', {
-    timeZone: 'America/Los_Angeles',
-  })
-}
+// Today's date in the instance timezone (YYYY-MM-DD).
+const getTodayDateString = () => instanceDateString()
 
 // Convert date string to a seed number
 function dateToSeed(dateString: string): number {

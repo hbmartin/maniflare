@@ -84,8 +84,7 @@ export const createNewAnswerOnContractNotification = async (
         privateUser,
         sourceUser.name,
         sourceText,
-        sourceContract,
-        sourceUser.avatarUrl
+        sourceContract
       )
     }
   }

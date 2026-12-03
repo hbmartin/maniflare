@@ -22,8 +22,8 @@ type EventData = Record<string, Json | undefined>
 
 // Resolves true once the event is recorded and false if recording it
 // failed. Nothing here retries; a caller that must not lose an event can.
-// Only market views and shares are recorded for now; other events are
-// logged outside production.
+// Market views and shares also count toward views and the sharing quest.
+// Every signed-in event goes to Analytics Engine, in batches.
 export async function track(name: string, properties?: EventIds & EventData) {
   const userId = getSignedInUserId()
 
@@ -32,12 +32,65 @@ export async function track(name: string, properties?: EventIds & EventData) {
     if (ENV !== 'PROD') {
       console.log(name, userId, properties)
     }
+    if (userId) queueEvent(name, properties)
     await recordEvent(name, userId, contractId)
     return true
   } catch (e) {
     console.log('error tracking event:', e)
     return false
   }
+}
+
+type QueuedEvent = {
+  name: string
+  contractId?: string
+  properties?: Record<string, unknown>
+}
+
+// Sent every few seconds, 50 at most at a time (the endpoint's limit), and
+// when the page is hidden or closed.
+const FLUSH_MS = 5000
+const MAX_BATCH = 50
+const queued: QueuedEvent[] = []
+let flushTimer: ReturnType<typeof setTimeout> | undefined
+
+function queueEvent(name: string, properties?: EventIds & EventData) {
+  const { contractId, commentId: _c, adId: _a, ...rest } = properties ?? {}
+  queued.push({
+    name: name.slice(0, 100),
+    contractId: contractId ?? undefined,
+    properties: rest,
+  })
+  if (queued.length >= MAX_BATCH) flushEvents()
+  else flushTimer ??= setTimeout(() => flushEvents(), FLUSH_MS)
+}
+
+function flushEvents(leaving = false) {
+  if (flushTimer) clearTimeout(flushTimer)
+  flushTimer = undefined
+  while (queued.length) {
+    const body = JSON.stringify({ events: queued.splice(0, MAX_BATCH) })
+    // A beacon outlives the page; it carries the session cookie.
+    if (leaving && navigator.sendBeacon?.(
+      '/api/track-events',
+      new Blob([body], { type: 'application/json' })
+    ))
+      continue
+    fetch('/api/track-events', {
+      method: 'POST',
+      body,
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      keepalive: true,
+    }).catch(() => {})
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => flushEvents(true))
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushEvents(true)
+  })
 }
 
 // Convenience functions:

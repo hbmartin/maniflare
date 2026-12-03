@@ -19,7 +19,7 @@ export const awardBounty = (props: {
   amount: number
 }) => awardBountyCommand(props, { uid: props.fromUserId })
 
-const awardBountyCommand = command(
+export const awardBountyCommand = command(
   'award-bounty',
   async (props: {
     contractId: string

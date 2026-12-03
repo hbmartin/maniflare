@@ -10,13 +10,21 @@ import {
 
 import { nowMs } from './helpers'
 
+// One row per scheduled job: its runs, lease and last failure.
 export const schedulerInfo = sqliteTable(
   'scheduler_info',
   {
     id: integer('id').primaryKey(),
     jobName: text('job_name').notNull(),
     lastStartTime: integer('last_start_time'),
+    /** When the last run that succeeded ended. */
     lastEndTime: integer('last_end_time'),
+    /** The scheduled time last dispatched, so a firing runs a job once. */
+    lastSlot: integer('last_slot'),
+    /** A run holds the job until then, so runs never overlap. */
+    leaseUntil: integer('lease_until'),
+    lastError: text('last_error'),
+    lastErrorTime: integer('last_error_time'),
     createdTime: integer('created_time').notNull().default(nowMs()),
   },
   (t) => [uniqueIndex('scheduler_info_job_name_key').on(t.jobName)]

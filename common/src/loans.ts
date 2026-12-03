@@ -1,6 +1,7 @@
 import { sumBy } from 'lodash'
 import { PortfolioMetrics } from './portfolio-metrics'
 import { ContractMetric } from './contract-metric'
+import { startOfDayMs } from 'common/streak-snapshot'
 
 export type LoanTrackingRow = {
   id?: number
@@ -20,49 +21,19 @@ export const MS_PER_DAY = 24 * 60 * 60 * 1000
 export const MIN_TRADERS_FOR_MARKET_LOAN = 10
 export const MIN_AGE_HOURS_FOR_MARKET_LOAN = 24
 
-// Pacific timezone offset handling for daily free loan reset
-export const PACIFIC_TIMEZONE = 'America/Los_Angeles'
+/** The start of the day in the instance timezone: free loans reset then. */
+export const getInstanceMidnight = (date: Date = new Date()): Date =>
+  new Date(startOfDayMs(date))
 
 /**
- * Get midnight Pacific Time for today or a given date.
- * Returns a Date representing 00:00:00 Pacific Time on the given date.
- */
-export const getMidnightPacific = (date: Date = new Date()): Date => {
-  // Get the date string in Pacific timezone (YYYY-MM-DD format)
-  const pacificDateStr = date.toLocaleDateString('en-CA', {
-    timeZone: PACIFIC_TIMEZONE,
-  })
-
-  // Parse it back as a date and get the Pacific timezone offset at that time
-  // We need to find what UTC time corresponds to midnight Pacific
-  const [year, month, day] = pacificDateStr.split('-').map(Number)
-
-  // Create a date at noon UTC on that day (to avoid DST edge cases)
-  const noonUtc = new Date(Date.UTC(year, month - 1, day, 12, 0, 0))
-
-  // Get the Pacific time string at noon UTC
-  const pacificTimeAtNoon = noonUtc.toLocaleString('en-US', {
-    timeZone: PACIFIC_TIMEZONE,
-    hour: 'numeric',
-    hour12: false,
-  })
-  const pacificHourAtNoon = parseInt(pacificTimeAtNoon, 10)
-
-  // The offset in hours from UTC is (12 - pacificHourAtNoon)
-  // So midnight Pacific = midnight UTC + offset hours
-  const offsetHours = 12 - pacificHourAtNoon
-  return new Date(Date.UTC(year, month - 1, day, offsetHours, 0, 0))
-}
-
-/**
- * Check if user can claim daily free loan (hasn't claimed since midnight PT today).
+ * Check if user can claim daily free loan (hasn't claimed since today's
+ * midnight in the instance timezone).
  */
 export const canClaimDailyFreeLoan = (
   lastClaimTime: number | null | undefined
 ): boolean => {
   if (!lastClaimTime) return true
-  const midnightPT = getMidnightPacific()
-  return new Date(lastClaimTime) < midnightPT
+  return new Date(lastClaimTime) < getInstanceMidnight()
 }
 
 /**

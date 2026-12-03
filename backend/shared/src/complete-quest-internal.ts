@@ -18,7 +18,7 @@ import {
 } from 'shared/supabase/init'
 import { createQuestPayoutNotification } from 'shared/create-notification'
 import { setQuestScoreValue } from 'shared/supabase/quest-scores'
-import { pacificStartOfDayMs } from 'common/streak-snapshot'
+import { startOfDayMs } from 'common/streak-snapshot'
 import { HOUR_MS } from 'common/util/time'
 import { getUser, log } from 'shared/utils'
 
@@ -35,7 +35,7 @@ import { getUser, log } from 'shared/utils'
 export const completeSharingQuest = async (user: User) => {
   const questType = 'SHARES'
   const { scoreId, requiredCount } = QUEST_DETAILS[questType]
-  const period = getPacificDayPeriod()
+  const period = getDayPeriod()
   // Only the period's own shares: a call that took yesterday's period just
   // before midnight mustn't count a share made after it, or one share would
   // pay both yesterday's reward and today's.
@@ -46,7 +46,7 @@ export const completeSharingQuest = async (user: User) => {
   )
   // The score shows today's progress in the quests modal. A call that took
   // yesterday's period and counted after midnight mustn't overwrite today's.
-  if (getPacificDayPeriod().periodStart === period.periodStart)
+  if (getDayPeriod().periodStart === period.periodStart)
     await setQuestScoreValue(
       createSupabaseDirectClient(),
       user.id,
@@ -188,13 +188,13 @@ const notifyQuestPayout = async (
 // The day or week a quest reward pays for, as epoch ms [start, end).
 type QuestPeriod = { periodStart: number; periodEnd: number }
 
-// The Pacific calendar day containing `now`: 23 or 25 hours long on the DST
+// The calendar day (instance timezone) containing `now`: 23 or 25 hours long on the DST
 // changes. 36 hours past its start is always inside the next day.
-const getPacificDayPeriod = (now: Date = new Date()): QuestPeriod => {
-  const periodStart = pacificStartOfDayMs(now)
+const getDayPeriod = (now: Date = new Date()): QuestPeriod => {
+  const periodStart = startOfDayMs(now)
   return {
     periodStart,
-    periodEnd: pacificStartOfDayMs(new Date(periodStart + 36 * HOUR_MS)),
+    periodEnd: startOfDayMs(new Date(periodStart + 36 * HOUR_MS)),
   }
 }
 
@@ -213,8 +213,8 @@ const weekPeriod = (weekStart: number): QuestPeriod => ({
 // rolling deploy), an older instance can pay a period just after it ended, and
 // this code can't tell that reward from the next period's and may pay the
 // period again. So the whole rollout, until no instance on older code is
-// still serving requests, must stay outside 23:50 to 00:10 Pacific, and for
-// the weekly creation quests, away from Monday 00:00 Pacific.
+// still serving requests, must stay outside 23:50 to 00:10 in the instance timezone, and for
+// the weekly creation quests, away from Monday 00:00 there.
 const PAID_FOR_PERIOD_SQL = `
   created_time >= $/periodStart/
   and (
@@ -242,10 +242,13 @@ const getQuestTypesPaidForPeriod = async (
 // Pays the quest's reward once per period. Returns null if it already paid out
 // for the period, and no txn if the multiplier makes the reward zero. Runs in
 // the write coordinator, so two calls for one period can't both pay.
-const awardQuestBonus = (user: User, questType: QuestType, period: QuestPeriod) =>
-  payQuestReward({ userId: user.id, questType, period }, { uid: user.id })
+const awardQuestBonus = (
+  user: User,
+  questType: QuestType,
+  period: QuestPeriod
+) => payQuestReward({ userId: user.id, questType, period }, { uid: user.id })
 
-const payQuestReward = command(
+export const payQuestReward = command(
   'quest-reward',
   async ({
     userId,

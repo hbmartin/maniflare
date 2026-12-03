@@ -14,6 +14,10 @@ import {
   getUnsubscribeUrl,
   verifyUnsubscribe,
 } from 'shared/unsubscribe-links'
+import { tryGetContext } from 'shared/runtime/context'
+
+const instanceName = () =>
+  tryGetContext()?.env.INSTANCE_NAME?.trim() || 'Maniflare'
 
 // GET (the link in an email) shows a confirmation page; POST to the same URL
 // makes the change. Link scanners that prefetch email links only GET, and a
@@ -51,7 +55,7 @@ export const unsubscribe = async (req: Request): Promise<Response> => {
 
   if (req.method !== 'POST') {
     const what = wantsToOptOutAll
-      ? 'all non-essential Manifold emails'
+      ? `all non-essential emails from ${escapeHtml(instanceName())}`
       : `emails about: <b>${escapeHtml(description.detailed)}</b>`
     return html(
       page(
@@ -145,11 +149,12 @@ const page = (body: string) => `<!DOCTYPE html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Unsubscribe from Manifold emails</title>
+  <title>Unsubscribe from ${escapeHtml(instanceName())} emails</title>
   <style>
     body { margin: 0; background: #F4F4F4; font-family: Arial, Helvetica, sans-serif; color: #000; }
     main { max-width: 550px; margin: 24px auto; padding: 24px; background: #fff; }
-    img { display: block; width: 100%; height: auto; margin-bottom: 16px; }
+    .name { display: block; margin-bottom: 16px; color: #4337c9; font-size: 20px;
+      letter-spacing: 2px; text-decoration: none; }
     p { font-size: 18px; line-height: 24px; }
     button { font-size: 18px; padding: 10px 20px; border: 0; border-radius: 6px;
       background: #4337c9; color: #fff; cursor: pointer; }
@@ -157,9 +162,9 @@ const page = (body: string) => `<!DOCTYPE html>
 </head>
 <body>
   <main>
-    <a href="${instanceUrl('/')}"><img alt="" src="${instanceUrl(
-  '/logo-banner.png'
-)}"></a>
+    <a class="name" href="${instanceUrl('/')}">${escapeHtml(
+  instanceName().toUpperCase()
+)}</a>
     ${body}
   </main>
 </body>

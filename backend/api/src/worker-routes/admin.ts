@@ -1,4 +1,5 @@
 import { adminGetUserInfo } from '../admin-get-user-info'
+import { adminJobs, adminRunJob, adminStats } from '../admin-jobs'
 import { adminSearchUsersByEmail } from '../admin-search-users-by-email'
 import {
   deactivateUserByAdmin,
@@ -17,7 +18,8 @@ import {
 import type { Handlers } from './types'
 
 // What Admins and Mods do to other Users: roles, Deactivation, mana grants,
-// bans and Mod alerts, plus the instance-wide trading switches.
+// bans and Mod alerts, the instance-wide trading switches, and the
+// scheduled jobs and activity stats.
 export const adminHandlers: Handlers = {
   'get-user-info': adminGetUserInfo,
   'admin-search-users-by-email': adminSearchUsersByEmail,
@@ -31,4 +33,7 @@ export const adminHandlers: Handlers = {
   'toggle-system-trading-status': toggleSystemTradingStatus,
   'get-system-trading-status': getSystemTradingStatus,
   'refresh-all-clients': refreshAllClients,
+  'admin-jobs': adminJobs,
+  'admin-run-job': adminRunJob,
+  'admin-stats': adminStats,
 }

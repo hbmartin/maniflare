@@ -133,9 +133,6 @@ export async function sendUnseenMarketMovementNotifications() {
             sourceContractSlug: slug,
           } = notification
           const data = notification.data as MarketMovementData
-          const greenBg =
-            'background-color: rgba(0,160,0,0.2); color: rgba(0,160,0,1);'
-          const redBg = 'background-color: rgba(160,0,0,0.2); color: #a80000;'
           const startProb = data.val_start
           const endProb = data.val_end
           const answerText = data.answerText
@@ -144,7 +141,6 @@ export async function sendUnseenMarketMovementNotifications() {
             questionTitle: question!,
             questionUrl: instanceUrl(`/${creatorUsername}/${slug}`),
             prob: `${Math.round(endProb * 100)}%`,
-            probChangeStyle: endProb > startProb ? greenBg : redBg,
             startProb,
             endProb,
             answerText,
@@ -168,8 +164,8 @@ export async function sendUnseenMarketMovementNotifications() {
   if (bulkEmails.length > 0) {
     log(`Sending ${bulkEmails.length} market movement emails`)
     await sendBulkEmails(
-      'Your markets are moving 🏃💨',
-      'market-movements-bulk',
+      'Questions you follow are moving',
+      'market-movement-bulk',
       bulkEmails
     )
   }

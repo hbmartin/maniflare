@@ -72,6 +72,7 @@ import {
   PROBS_HISTORY_MIN_STEP_MS,
 } from 'common/market-probs-history'
 import { DAY_MS, YEAR_MS } from 'common/util/time'
+import type { InstanceStats, JobStatus } from 'common/api/admin-types'
 import {
   MAX_WATCHED_MARKETS,
   WATCHED_MARKETS_PAGE_SIZE,
@@ -380,6 +381,30 @@ export const API = (_apiTypeCheck = {
       })
       .strict(),
     returns: {} as { role: 'admin' | 'mod' | null },
+  },
+  // The scheduled jobs, with their schedules and last runs.
+  'admin-jobs': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: true,
+    props: z.object({}).strict(),
+    returns: {} as { jobs: JobStatus[] },
+  },
+  // Starts a scheduled job now, as a Workflow instance.
+  'admin-run-job': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    props: z.object({ name: z.string() }).strict(),
+    returns: {} as { instanceId: string },
+  },
+  // Activity on the instance, counted from the database.
+  'admin-stats': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: true,
+    props: z.object({}).strict(),
+    returns: {} as InstanceStats,
   },
   // Revokes every session and API key and blocks sign-in; content stays.
   'admin-deactivate-user': {
@@ -1551,6 +1576,28 @@ export const API = (_apiTypeCheck = {
         changeType: z.string().optional(),
       })
       .strict(),
+  },
+  // Events from the browser's track(), batched, for Analytics Engine.
+  'track-events': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    props: z
+      .object({
+        events: z
+          .array(
+            z
+              .object({
+                name: z.string().min(1).max(100),
+                contractId: z.string().max(100).optional(),
+                properties: z.record(z.unknown()).optional(),
+              })
+              .strict()
+          )
+          .max(50),
+      })
+      .strict(),
+    returns: {} as { success: true },
   },
   // Records a share of a question, for the daily sharing quest.
   'record-contract-interaction': {

@@ -209,6 +209,8 @@ import {
 } from './user-details'
 import { getQuestScores } from './quest-scores'
 import { getManalink, getMyManalinks } from './manalink-details'
+import { adminJobs, adminRunJob, adminStats } from './admin-jobs'
+import { trackEvents } from './track-events'
 
 export const handlers: { [k in APIPath]: APIHandler<k> } = {
   'refresh-all-clients': refreshAllClients,
@@ -300,6 +302,7 @@ export const handlers: { [k in APIPath]: APIHandler<k> } = {
   react: addOrRemoveReaction,
   'update-notif-settings': updateNotifSettings,
   'fetch-link-preview': fetchLinkPreview,
+  'track-events': trackEvents,
   'repay-loan': repayLoan,
   'get-total-loan-amount': getTotalLoanAmount,
   'get-related-markets-by-group': getRelatedMarketsByGroup,
@@ -339,6 +342,9 @@ export const handlers: { [k in APIPath]: APIHandler<k> } = {
   'admin-deactivate-user': deactivateUserByAdmin,
   'admin-reactivate-user': reactivateUserByAdmin,
   'admin-grant-mana': grantMana,
+  'admin-jobs': adminJobs,
+  'admin-run-job': adminRunJob,
+  'admin-stats': adminStats,
   leaderboard: getLeaderboard,
   'get-daily-changed-metrics-and-contracts': getDailyChangedMetricsAndContracts,
   'cast-poll-vote': castpollvote,

@@ -8,7 +8,7 @@ import {
   calculatePositionFreeLoan,
   canClaimDailyFreeLoan,
   isMarketEligibleForLoan,
-  getMidnightPacific,
+  getInstanceMidnight,
 } from 'common/loans'
 import {
   getUnresolvedContractMetricsContractsAnswers,
@@ -74,7 +74,7 @@ export const getFreeLoanAvailable: APIHandler<
   const dailyLimit = calculateDailyLoanLimit(equity)
 
   // Get today's loans (since midnight PT)
-  const midnightPT = getMidnightPacific()
+  const midnightPT = getInstanceMidnight()
   const todayLoansResult = await pg.oneOrNone<{ total: number }>(
     `select coalesce(sum(amount), 0) as total
      from txns

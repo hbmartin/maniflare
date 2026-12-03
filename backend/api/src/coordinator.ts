@@ -3,13 +3,16 @@ import { APIError } from 'common/api/utils'
 import { afterCommand, command } from 'shared/coordinator/commands'
 // Commands defined in shared modules, loaded here so the coordinator has
 // them registered before a call for one arrives.
-import 'shared/complete-quest-internal'
-import 'shared/helpers/add-house-subsidy'
-import 'shared/bounty'
-import 'shared/txn/transfer'
-import 'shared/payout-leagues'
-import 'shared/drizzle-liquidity'
-import 'shared/expire-limit-orders'
+import { awardBountyCommand } from 'shared/bounty'
+import { payQuestReward } from 'shared/complete-quest-internal'
+import { drizzleAnswer, drizzleMarket } from 'shared/drizzle-liquidity'
+import { expireLimitOrdersCommand } from 'shared/expire-limit-orders'
+import {
+  addHouseSubsidyCommand,
+  addHouseSubsidyToAnswerCommand,
+} from 'shared/helpers/add-house-subsidy'
+import { payLeaguePrizes } from 'shared/payout-leagues'
+import { transferCommand } from 'shared/txn/transfer'
 import type { APIHandler, AuthedUser } from './helpers/api-handler'
 import { hasContinue } from './hono/typed-endpoint'
 import { workerHandlers } from './worker-routes'
@@ -17,6 +20,24 @@ import { workerHandlers } from './worker-routes'
 // The endpoints that move mana, and the command that runs one in the write
 // coordinator. The Durable Object imports this module, which loads every
 // command the coordinator runs.
+
+/**
+ * The commands defined in backend/shared, named so the coordinator has every
+ * one registered before it runs any. Bare imports aren't enough: shared is
+ * marked side-effect free, so the bundler drops them, and a command whose
+ * module only the scheduler loads would be unknown to the Durable Object.
+ */
+export const SHARED_COMMANDS = [
+  awardBountyCommand,
+  payQuestReward,
+  drizzleMarket,
+  drizzleAnswer,
+  expireLimitOrdersCommand,
+  addHouseSubsidyCommand,
+  addHouseSubsidyToAnswerCommand,
+  payLeaguePrizes,
+  transferCommand,
+]
 
 type Rule<N extends APIPath> =
   | true

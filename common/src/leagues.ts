@@ -2,6 +2,7 @@ import { keyBy } from 'lodash'
 import { Bet } from './bet'
 import { getProfitMetrics } from './calculate'
 import { Contract } from './contract'
+import { instanceDateString } from './instance-timezone'
 import { LeagueChangeData } from './notification'
 import { HOUR_MS } from './util/time'
 
@@ -149,6 +150,15 @@ export type League = {
   userId: string
   rankSnapshot: number
 }
+
+const yearMonth = (at: Date) => {
+  const [year, month] = instanceDateString(at).split('-').map(Number)
+  return year * 12 + month
+}
+
+/** The season whose month (in the instance timezone) contains `at`. */
+export const seasonAt = (at: number) =>
+  yearMonth(new Date(at)) - yearMonth(LEAGUES_START) + 1
 
 export const getSeasonMonth = (season: number) => {
   return getApproximateSeasonDates(season).start.toLocaleString('default', {

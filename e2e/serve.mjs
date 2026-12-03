@@ -25,7 +25,7 @@ if (migrate.status !== 0) process.exit(migrate.status ?? 1)
 const vars = {
   BETTER_AUTH_SECRET: 'e2e-secret-that-is-at-least-32-characters-long',
   INITIAL_ADMIN_EMAILS: OPERATOR_EMAIL,
-  AUTH_EMAIL_DELIVERY: 'log',
+  EMAIL_DELIVERY: 'log',
   INSTANCE_NAME: 'E2E Markets',
 }
 const log = createWriteStream(join(state, 'dev.log'))

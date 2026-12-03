@@ -1,0 +1,228 @@
+import {
+  createExecutionContext,
+  createMessageBatch,
+  createScheduledController,
+  env,
+  getQueueResult,
+  introspectWorkflow,
+  introspectWorkflowInstance,
+  waitOnExecutionContext,
+} from 'cloudflare:test'
+import { beforeAll, describe, expect, it } from 'vitest'
+
+import type { JobStatus } from 'common/api/admin-types'
+import { seasonAt } from 'common/leagues'
+import type { EmailJob } from 'shared/email/send'
+import type { Env } from 'shared/runtime/env'
+import worker from '../api-only'
+import {
+  apiCall,
+  call,
+  captureLogs,
+  json,
+  logsOf,
+  member,
+  operatorMember,
+  type Member,
+} from './helpers'
+
+// The cron trigger's minute, the jobs Workflow, the admin Jobs and Stats
+// endpoints, browser events, unsubscribe links and the email queue, through
+// the Worker. The steps share one database and run in order.
+
+// 02:30 in Los Angeles (PDT): refresh-achievements (a Workflow job) is due,
+// and so are the every-minute inline jobs.
+const AT = Date.parse('2026-07-15T09:30:00Z')
+
+type SchedulerRow = {
+  job_name: string
+  last_slot: number | null
+  last_start_time: number | null
+  last_end_time: number | null
+  lease_until: number | null
+  last_error: string | null
+}
+// The Worker's handlers take the backend's Env, which types the Durable
+// Object stubs more loosely than the generated test Env.
+const workerEnv = env as unknown as Env
+
+/** One firing of the cron trigger, waiting for what it left running. */
+async function fire(scheduledTime: number) {
+  const ctx = createExecutionContext()
+  await worker.scheduled(
+    createScheduledController({ scheduledTime, cron: '* * * * *' }),
+    workerEnv,
+    ctx
+  )
+  await waitOnExecutionContext(ctx)
+}
+
+const schedulerRow = (job: string) =>
+  env.DB.prepare(`select * from scheduler_info where job_name = ?`)
+    .bind(job)
+    .first<SchedulerRow>()
+
+beforeAll(captureLogs)
+
+describe('scheduled jobs', () => {
+  let operator: Member
+  let alice: Member
+
+  beforeAll(async () => {
+    operator = await operatorMember()
+    alice = await member('alice')
+  })
+
+  it('runs the minute’s inline jobs and starts its Workflow jobs', async () => {
+    const instance = await introspectWorkflowInstance(
+      env.JOBS,
+      `refresh-achievements-${AT}`
+    )
+    try {
+      await fire(AT)
+
+      // An inline job ran in the invocation.
+      const inline = await schedulerRow('expire-limit-orders')
+      expect(inline).toMatchObject({
+        last_slot: AT,
+        lease_until: null,
+        last_error: null,
+      })
+      expect(inline?.last_end_time).toEqual(expect.any(Number))
+      // A job not due wasn't touched.
+      expect(await schedulerRow('send-unseen-notifications')).toBeNull()
+
+      await instance.waitForStatus('complete')
+      expect(await instance.getOutput()).toBe('done')
+      const row = await schedulerRow('refresh-achievements')
+      expect(row).toMatchObject({ last_slot: AT, last_error: null })
+      expect(row?.last_end_time).toEqual(expect.any(Number))
+    } finally {
+      await instance.dispose()
+    }
+  })
+
+  it("starts a new instance's leagues in the current month's season", async () => {
+    // auto-leagues-cycle ran in the firing above.
+    const seasons = await env.DB.prepare(
+      `select season, status, end_time from leagues_season_end_times`
+    ).all<{ season: number; status: string; end_time: number }>()
+    expect(seasons.results).toEqual([
+      {
+        season: seasonAt(Date.now()),
+        status: 'active',
+        end_time: expect.any(Number),
+      },
+    ])
+    expect(seasons.results[0].end_time).toBeGreaterThan(Date.now())
+  })
+
+  it('runs a firing delivered twice once', async () => {
+    const before = await schedulerRow('expire-limit-orders')
+    await fire(AT)
+    expect(await schedulerRow('expire-limit-orders')).toEqual(before)
+  })
+
+  it('lists the jobs for Admins, with their last runs', async () => {
+    const { jobs } = await json<{ jobs: JobStatus[] }>(
+      await apiCall(operator, 'admin-jobs')
+    )
+    const job = jobs.find((j) => j.name === 'refresh-achievements')
+    expect(job).toMatchObject({
+      schedule: '0 30 2 * * *',
+      mode: 'workflow',
+      running: false,
+      lastError: null,
+    })
+    expect(job?.lastEndTime).toEqual(expect.any(Number))
+    await json(await apiCall(alice, 'admin-jobs'), 403)
+  })
+
+  it('runs a job now, for Admins', async () => {
+    const workflows = await introspectWorkflow(env.JOBS)
+    try {
+      const { instanceId } = await json<{ instanceId: string }>(
+        await apiCall(operator, 'admin-run-job', { name: 'unban-users' })
+      )
+      expect(instanceId).toMatch(/^unban-users-manual-\d+$/)
+      const [instance] = await workflows.get()
+      await instance.waitForStatus('complete')
+      expect(await instance.getOutput()).toBe('done')
+    } finally {
+      await workflows.dispose()
+    }
+
+    await json(await apiCall(operator, 'admin-run-job', { name: 'nope' }), 404)
+    await json(
+      await apiCall(alice, 'admin-run-job', { name: 'unban-users' }),
+      403
+    )
+  })
+
+  it('counts activity for Admins', async () => {
+    const stats = await json(await apiCall(operator, 'admin-stats'))
+    expect(stats).toMatchObject({
+      users: 2,
+      newUsers: { day: 2, week: 2, month: 2 },
+      bets: { day: 0, week: 0, month: 0 },
+      pendingInvitations: 0,
+    })
+    await json(await apiCall(alice, 'admin-stats'), 403)
+  })
+
+  it('takes batches of browser events', async () => {
+    const events = [
+      { name: 'view market', contractId: 'c1' },
+      { name: 'click' },
+    ]
+    expect(
+      await json(await apiCall(alice, 'track-events', { events }))
+    ).toEqual({ success: true })
+    const tooMany = Array.from({ length: 51 }, () => ({ name: 'click' }))
+    await json(await apiCall(alice, 'track-events', { events: tooMany }), 400)
+    await json(await apiCall(null, 'track-events', { events }), 401)
+  })
+
+  it('answers unsubscribe links without a session', async () => {
+    const response = await call(
+      `/api/unsubscribe?id=${alice.id}&type=opt_out_all&sig=v1.wrong`
+    )
+    expect(response.status).toBe(200)
+    expect(await response.text()).toContain('notification settings')
+  })
+
+  it('sends queued emails (to the log, here)', async () => {
+    const before = logsOf('email').length
+    const batch = createMessageBatch<EmailJob>('maniflare-email', [
+      {
+        id: 'm1',
+        timestamp: new Date(),
+        attempts: 1,
+        body: {
+          to: 'alice@example.test',
+          subject: 'Your question has closed',
+          template: 'market-close',
+          data: {
+            name: 'Alice',
+            question: 'Will it?',
+            volume: 'M100',
+            url: 'https://maniflare.test/alice/will-it',
+          },
+          origin: 'https://maniflare.test',
+        },
+      },
+    ])
+    const ctx = createExecutionContext()
+    await worker.queue(batch, workerEnv, ctx)
+    const result = await getQueueResult(batch, ctx)
+    expect(result.explicitAcks).toEqual(['m1'])
+    const [logged] = logsOf('email').slice(before)
+    expect(logged).toMatchObject({
+      to: 'alice@example.test',
+      subject: 'Your question has closed',
+    })
+    expect(logged.text).toContain(
+      'Will it?: https://maniflare.test/alice/will-it'
+    )
+  })
+})

@@ -1,8 +1,8 @@
 import { convertLeague } from 'common/db/convert'
 import type { Row } from 'common/db/types'
 import { APIError } from 'common/api/utils'
-import { getApproximateSeasonDates } from 'common/leagues'
-import { log } from '../utils' // Assuming log exists
+import { getApproximateSeasonDates, seasonAt } from 'common/leagues'
+import { log } from '../utils'
 import { createSupabaseDirectClient, SupabaseDirectClient } from './init'
 
 export async function getLeaguesForUser(
@@ -88,24 +88,21 @@ export const getEffectiveCurrentSeason = async (): Promise<number> => {
     return activeSeason.season
   }
 
-  // If no season is active (error state or initialization), find the latest completed and return + 1
-  // This case *shouldn't* happen in normal operation after initialization.
-  log.error(
-    'No active season found in leagues_season_end_times! Falling back to latest completed + 1.'
-  )
+  // If no season is active (between seasons, or an error), the one after
+  // the latest completed. This *shouldn't* happen once leagues have started.
   const latestCompleted = await pg.oneOrNone<{ season: number }>(
     `SELECT max(season) as season FROM leagues_season_end_times WHERE status = 'complete'`
   )
 
   if (latestCompleted?.season) {
+    log.error(
+      'No active season found in leagues_season_end_times! Falling back to latest completed + 1.'
+    )
     return latestCompleted.season + 1
   }
 
-  // If the table is completely empty (very first run ever)
-  log.error(
-    'leagues_season_end_times table appears empty. Defaulting to season 1.'
-  )
-  return 1
+  // A new instance's leagues start with the season of the current month.
+  return seasonAt(Date.now())
 }
 
 export type SeasonBoundaries = {

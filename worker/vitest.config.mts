@@ -18,6 +18,7 @@ export default defineConfig(async () => ({
       packageAlias('common', 'common/src'),
       packageAlias('shared', 'backend/shared/src'),
       packageAlias('api', 'backend/api/src'),
+      packageAlias('scheduler', 'backend/scheduler/src'),
     ],
   },
   plugins: [
@@ -29,7 +30,7 @@ export default defineConfig(async () => ({
           TEST_MIGRATIONS: await readD1Migrations(path.join(root, 'migrations')),
           BETTER_AUTH_SECRET: 'test-secret-that-is-at-least-32-characters',
           INITIAL_ADMIN_EMAILS: 'operator@example.test',
-          AUTH_EMAIL_DELIVERY: 'log',
+          EMAIL_DELIVERY: 'log',
         },
       },
     }),

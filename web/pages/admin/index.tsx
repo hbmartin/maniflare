@@ -81,6 +81,12 @@ export default function AdminPage() {
           href="/admin/user-info"
         />
         <LabCard title="💸 transactions" href="/admin/txns" />
+        <LabCard
+          title="⏱️ scheduled jobs"
+          description="last runs, failures, run now"
+          href="/admin/jobs"
+        />
+        <LabCard title="📈 stats" description="activity" href="/admin/stats" />
         <Row className="gap-2">
           <Button onClick={() => api('refresh-all-clients', {})}>
             Refresh all clients

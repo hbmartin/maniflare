@@ -14,7 +14,7 @@ import {
   canClaimDailyFreeLoan,
   canTakeLoans,
   isMarketEligibleForLoan,
-  getMidnightPacific,
+  getInstanceMidnight,
 } from 'common/loans'
 import { isUserBanned, getUserBanMessage } from 'common/ban-utils'
 import { UserBan } from 'common/user'
@@ -104,7 +104,7 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
   // written in one batch, so the amount and distribution can't be computed
   // from state another request is changing.
   const { amount, distributions } = await pg.tx(async (tx) => {
-    const midnightPT = getMidnightPacific()
+    const midnightPT = getInstanceMidnight()
     const { amount, distributions } = await planFreeLoan(
       tx,
       userId,

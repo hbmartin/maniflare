@@ -16,6 +16,7 @@ import {
   readInstance,
   type Instance,
 } from 'web/lib/instance'
+import { setInstanceTimezoneSource } from 'common/instance-timezone'
 import '../styles/globals.css'
 // See https://nextjs.org/docs/basic-features/font-optimization#google-fonts
 // and if you add a font, you must add it to tailwind config as well for it to work.
@@ -34,6 +35,9 @@ function MyApp({
   pageProps,
   instance,
 }: AppProps<ManifoldPageProps> & { instance: Instance }) {
+  // Before any page renders a date: the same for every request, so setting
+  // it again is harmless.
+  setInstanceTimezoneSource(() => instance.timezone)
   useHasLoaded()
   useRefreshAllClients()
   useIOSBodyFix()

@@ -6,7 +6,7 @@ import {
   QUEST_TYPES,
   toNotificationQuestType,
 } from './quest'
-import { laWallClockMsPastMidnight } from './streak-snapshot'
+import { wallClockMsPastMidnight } from './streak-snapshot'
 import { DAY_MS, HOUR_MS } from './util/time'
 
 const weekStartIso = (iso: string) =>
@@ -87,7 +87,7 @@ describe('getQuestWeekStart', () => {
       for (let t = Date.parse(from); t < Date.parse(to); t += HOUR_MS / 2) {
         const start = getQuestWeekStart(new Date(t))
         expect(laWeekday(start)).toBe('Mon')
-        expect(laWallClockMsPastMidnight(new Date(start))).toBe(0)
+        expect(wallClockMsPastMidnight(new Date(start))).toBe(0)
         expect(start).toBeLessThanOrEqual(t)
         // The DST-end week is 7 days + 1 hour long.
         expect(t - start).toBeLessThan(7 * DAY_MS + HOUR_MS)

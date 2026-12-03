@@ -29,7 +29,8 @@ export async function generateNextSeason(
   const prevSeason = season - 1
   const prevBoundaries = await getSeasonStartAndEnd(pg, prevSeason)
   if (!prevBoundaries) {
-    log(`Error: Season ${prevSeason} not found in leagues_season_end_times`)
+    // The instance's first season: Users join as they sign up and bet.
+    log(`No season ${prevSeason}, so nobody to place in season ${season}`)
     return
   }
   const startDate = new Date(prevBoundaries.seasonStart)
@@ -218,7 +219,7 @@ export const insertBots = async (pg: SupabaseDirectClient, season: number) => {
 
   const prevBoundaries = await getSeasonStartAndEnd(pg, prevSeason)
   if (!prevBoundaries) {
-    log(`Error: Season ${prevSeason} not found in leagues_season_end_times`)
+    log(`No season ${prevSeason}, so no bots to place in season ${season}`)
     return
   }
   const startDate = new Date(prevBoundaries.seasonStart)

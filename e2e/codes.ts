@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-// The Worker runs with AUTH_EMAIL_DELIVERY=log: sign-in codes and
+// The Worker runs with EMAIL_DELIVERY=log: sign-in codes and
 // invitations are logged as JSON lines in .wrangler/e2e/dev.log.
 
 const LOG = join(__dirname, '../.wrangler/e2e/dev.log')

@@ -1,34 +1,35 @@
-import { log } from './utils'
+import { instanceOrigin } from 'common/instance-origin'
+import { queueEmails, type EmailJob } from 'shared/email/send'
+import type { EmailData, EmailTemplate } from 'shared/email/templates'
+import { getNotificationSettingsUrl } from 'shared/unsubscribe-links'
 
-// Phase 6 of the Cloudflare port sends these through Cloudflare Email Service,
-// from a queue, rendered from backend/email-templates. Until then they are
-// written to the log, as sign-in codes are with AUTH_EMAIL_DELIVERY=log.
-
-export type EmailOptions = { from?: string }
-
-export const sendTextEmail = async (
-  to: string,
-  subject: string,
-  text: string,
-  options?: EmailOptions
-) => {
-  log('email not sent', { to, subject, from: options?.from, text })
-  return null
+export type EmailOptions = {
+  /** Shown as the sender, as "Ann on Maniflare". */
+  fromName?: string
 }
 
-export const sendTemplateEmail = async (
+export const toEmailJob = (
   to: string,
   subject: string,
-  templateId: string,
-  templateData: Record<string, string>,
+  template: EmailTemplate,
+  data: EmailData,
   options?: EmailOptions
-) => {
-  log('email not sent', {
-    to,
-    subject,
-    from: options?.from,
-    templateId,
-    templateData,
-  })
-  return null
-}
+): EmailJob => ({
+  to,
+  subject,
+  template,
+  data,
+  fromName: options?.fromName,
+  unsubscribeUrl: data.unsubscribeUrl || undefined,
+  settingsUrl: getNotificationSettingsUrl(),
+  origin: instanceOrigin(),
+})
+
+/** Queues one notification email. */
+export const sendTemplateEmail = (
+  to: string,
+  subject: string,
+  template: EmailTemplate,
+  data: EmailData,
+  options?: EmailOptions
+) => queueEmails([toEmailJob(to, subject, template, data, options)])

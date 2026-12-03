@@ -12,7 +12,7 @@ import { log } from 'shared/monitoring/log'
 // coordinator fills an order between reading it and this cancelling it.
 export const expireLimitOrders = () => expireLimitOrdersCommand({})
 
-const expireLimitOrdersCommand = command('expire-limit-orders', async () => {
+export const expireLimitOrdersCommand = command('expire-limit-orders', async () => {
   const pg = createSupabaseDirectClient()
   const unfilteredBets = await pg.map(
     `

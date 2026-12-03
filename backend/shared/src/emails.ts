@@ -11,8 +11,10 @@ import {
 import { PrivateUser, User } from 'common/user'
 import { formatLargeNumber, formatMoney } from 'common/util/format'
 import { formatNumericProbability } from 'common/pseudo-numeric'
-import { sendTemplateEmail } from './send-email'
-import { getUser, log } from 'shared/utils'
+import { queueEmails } from 'shared/email/send'
+import type { EmailTemplate } from 'shared/email/templates'
+import { sendTemplateEmail, toEmailJob } from './send-email'
+import { getUser } from 'shared/utils'
 import {
   notification_reason_types,
   NotificationReason,
@@ -73,9 +75,6 @@ export const getMarketResolutionEmail = (
     url: instanceUrl(`/${creator.username}/${contract.slug}`),
     unsubscribeUrl,
   }
-
-  // Modify template here:
-  // https://app.mailgun.com/app/sending/domains/mg.manifold.markets/templates/edit/market-resolved-bulk/initial
 
   return {
     entry: [privateUser.email, templateData] as EmailAndTemplateEntry,
@@ -161,20 +160,18 @@ export const toDisplayResolution = (
 export type EmailAndTemplateData = { name: string; [key: string]: string }
 export type EmailAndTemplateEntry = [string, EmailAndTemplateData]
 
+/** Queues one email per recipient, each with its own data. */
 export const sendBulkEmails = async (
   subject: string,
-  template: string,
+  template: EmailTemplate,
   recipients: EmailAndTemplateEntry[],
-  from = `Manifold <no-reply@manifold.markets>`
+  fromName?: string
 ) => {
-  // Phase 6 sends these one per recipient through the email queue; until then
-  // they are written to the log (see ./send-email.ts).
-  log('emails not sent', {
-    subject,
-    template,
-    from,
-    recipients: recipients.map(([email, data]) => ({ email, data })),
-  })
+  await queueEmails(
+    recipients.map(([email, data]) =>
+      toEmailJob(email, subject, template, data, { fromName })
+    )
+  )
 }
 
 export const sendMarketCloseEmail = async (
@@ -228,7 +225,7 @@ export const getNewCommentEmail = (
     `/${contract.creatorUsername}/${contract.slug}#${commentId}`
   )
 
-  const { name: commentorName, avatarUrl: commentorAvatarUrl } = commentCreator
+  const { name: commentorName } = commentCreator
 
   let betDescription = ''
   if (bet) {
@@ -249,7 +246,6 @@ export const getNewCommentEmail = (
     {
       name: userName,
       commentorName,
-      commentorAvatarUrl: commentorAvatarUrl ?? '',
       comment: commentText,
       marketUrl,
       unsubscribeUrl,
@@ -263,8 +259,7 @@ export const sendNewAnswerEmail = async (
   privateUser: PrivateUser,
   name: string,
   text: string,
-  contract: Contract,
-  avatarUrl?: string
+  contract: Contract
 ) => {
   const { creatorId } = contract
   // Don't send the creator's own answers.
@@ -281,26 +276,14 @@ export const sendNewAnswerEmail = async (
   const marketUrl = instanceUrl(`/${creatorUsername}/${slug}`)
 
   const subject = `New answer on ${question}`
-  const from = `${name} <info@manifold.markets>`
 
   return await sendTemplateEmail(
     privateUser.email,
     subject,
     'market-answer',
-    {
-      name,
-      avatarUrl: avatarUrl ?? '',
-      answer: text,
-      marketUrl,
-      unsubscribeUrl,
-    },
-    { from }
+    { name, answer: text, marketUrl, unsubscribeUrl },
+    { fromName: name }
   )
-}
-
-// Social-preview (OG) images are cut, so emails show the cover image or the logo.
-function imageSourceUrl(contract: Contract) {
-  return contract.coverImageUrl ?? instanceUrl(`/logo-cover.png`)
 }
 
 export const getNewFollowedMarketEmail = (
@@ -317,7 +300,6 @@ export const getNewFollowedMarketEmail = (
   const firstName = userName.split(' ')[0]
   const creatorName = contract.creatorName
 
-  const questionImgSrc = imageSourceUrl(contract)
   return [
     privateUser.email,
     {
@@ -326,56 +308,17 @@ export const getNewFollowedMarketEmail = (
       unsubscribeUrl,
       questionTitle: contract.question,
       questionUrl: contractUrl(contract),
-      questionImgSrc,
     },
   ] as EmailAndTemplateEntry
 }
 
-export const sendNewPrivateMarketEmail = async (
-  reason: notification_reason_types,
-  privateUser: PrivateUser,
-  contract: Contract,
-  groupName: string
-) => {
-  const { sendToEmail, unsubscribeUrl } = getEmailNotificationDestinations(
-    privateUser,
-    reason
-  )
-  if (!privateUser.email || !sendToEmail) return
-  const user = await getUser(privateUser.id)
-  if (!user) return
-
-  const { name } = user
-  const firstName = name.split(' ')[0]
-  const creatorName = contract.creatorName
-
-  const questionImgSrc = imageSourceUrl(contract)
-  return await sendTemplateEmail(
-    privateUser.email,
-    `${creatorName} asked ${contract.question} in private group, ${groupName}`,
-    'new-market-from-private-group',
-    {
-      name: firstName,
-      creatorName,
-      unsubscribeUrl,
-      questionTitle: contract.question,
-      questionUrl: contractUrl(contract),
-      questionImgSrc,
-      groupName,
-    },
-    {
-      from: `${creatorName} on Manifold <no-reply@manifold.markets>`,
-    }
-  )
-}
 export const sendNewUniqueBettorsEmail = async (
   reason: NotificationReason,
   privateUser: PrivateUser,
   contract: Contract,
   totalPredictors: number,
   newPredictors: User[],
-  userBets: Dictionary<[Bet, ...Bet[]]>,
-  bonusAmount: number
+  userBets: Dictionary<[Bet, ...Bet[]]>
 ) => {
   const { sendToEmail, unsubscribeUrl } = getEmailNotificationDestinations(
     privateUser,
@@ -387,29 +330,22 @@ export const sendNewUniqueBettorsEmail = async (
 
   const { name } = user
   const firstName = name.split(' ')[0]
-  const creatorName = contract.creatorName
-  // make the emails stack for the same contract
-  const subject = `You made a popular market! ${
+  const question =
     contract.question.length > 50
       ? contract.question.slice(0, 50) + '...'
       : contract.question
-  } just got ${
-    newPredictors.length
-  } new predictions. Check out who's predicting on it inside.`
+  const subject = `${question} has ${newPredictors.length} new traders`
   const templateData: Record<string, string> = {
     name: firstName,
-    creatorName,
     totalPredictors: totalPredictors.toString(),
     marketTitle: contract.question,
     marketUrl: contractUrl(contract),
-    bonusString: bonusAmount.toString(),
     unsubscribeUrl,
     newPredictors: newPredictors.length.toString(),
   }
 
   newPredictors.forEach((p, i) => {
     templateData[`bettor${i + 1}Name`] = p.name
-    if (p.avatarUrl) templateData[`bettor${i + 1}AvatarUrl`] = p.avatarUrl
     const bet = userBets[p.id][0]
     if (bet) {
       const { amount } = bet
@@ -419,15 +355,12 @@ export const sendNewUniqueBettorsEmail = async (
     }
   })
 
+  // The template lists up to 5 traders.
   return await sendTemplateEmail(
     privateUser.email,
     subject,
-    // This template accepts 5 unique bettors
     'new-unique-traders',
-    templateData,
-    {
-      from: `Manifold <no-reply@manifold.markets>`,
-    }
+    templateData
   )
 }
 
@@ -435,7 +368,6 @@ export type MarketMovementEmailData = {
   questionTitle: string
   questionUrl: string
   prob: string
-  probChangeStyle: string
   startProb: number
   endProb: number
   answerText?: string
@@ -462,56 +394,20 @@ export const getMarketMovementEmail = (
     unsubscribeUrl,
   }
 
+  // The template lists questions 1 to 6 while they have a title.
   for (let i = 0; i < movementsToSend; i++) {
     const movement = marketMovements[i]
-    if (movement) {
-      templateData[`question${i + 1}Title`] = movement.questionTitle
-      templateData[`question${i + 1}Url`] = movement.questionUrl
-      templateData[`question${i + 1}Prob`] = movement.prob
-      const arrowColor =
-        movement.endProb > movement.startProb
-          ? '#14b8a6' /* green-500 */
-          : '#ef4444' /* red-500 */
-      templateData[
-        `question${i + 1}ArrowStyle`
-      ] = `color: ${arrowColor}; font-weight: bold;`
-      templateData[`question${i + 1}InitialProb`] = `${Math.round(
-        movement.startProb * 100
-      )}%`
-      templateData[`question${i + 1}ChangeStyle`] = movement.probChangeStyle
-      templateData[`question${i + 1}Display`] = 'display: table-row'
-
-      // Add answer text to the template data if available
-      if (movement.answerText) {
-        // When answer exists
-        templateData[`question${i + 1}AnswerText`] = movement.answerText
-        templateData[`question${i + 1}AnswerDisplay`] = 'table-row'
-
-        // Show probability on answer row when answer exists
-        templateData[`question${i + 1}AnswerProbStyle`] = 'display: inline'
-
-        // Hide probability on question row when answer exists
-        templateData[`question${i + 1}ProbStyle`] = 'display: none'
-      } else {
-        // When no answer exists
-        templateData[`question${i + 1}AnswerText`] = ''
-        templateData[`question${i + 1}AnswerDisplay`] = 'none'
-
-        // Hide probability on answer row when no answer
-        templateData[`question${i + 1}AnswerProbStyle`] = 'display: none'
-
-        // Show probability on question row when no answer
-        templateData[`question${i + 1}ProbStyle`] = 'display: inline'
-      }
-    } else {
-      // When question doesn't exist
-      templateData[`question${i + 1}Display`] = 'display: none'
-      templateData[`question${i + 1}AnswerDisplay`] = 'none'
-      templateData[`question${i + 1}Title`] = ''
-      templateData[`question${i + 1}AnswerText`] = ''
-      templateData[`question${i + 1}ProbStyle`] = 'display: none'
-      templateData[`question${i + 1}AnswerProbStyle`] = 'display: none'
-    }
+    const n = i + 1
+    templateData[`question${n}Title`] = movement?.questionTitle ?? ''
+    if (!movement) continue
+    templateData[`question${n}Url`] = movement.questionUrl
+    templateData[`question${n}Prob`] = movement.prob
+    templateData[`question${n}InitialProb`] = `${Math.round(
+      movement.startProb * 100
+    )}%`
+    templateData[`question${n}Up`] =
+      movement.endProb > movement.startProb ? '1' : ''
+    templateData[`question${n}AnswerText`] = movement.answerText ?? ''
   }
 
   return [privateUser.email, templateData] as EmailAndTemplateEntry

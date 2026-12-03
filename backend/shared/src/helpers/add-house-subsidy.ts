@@ -46,7 +46,7 @@ export const addHouseSubsidyToAnswer = (
   amount: number
 ) => addHouseSubsidyToAnswerCommand({ contractId, answerId, amount })
 
-const addHouseSubsidyCommand = command(
+export const addHouseSubsidyCommand = command(
   'house-subsidy',
   async ({ contractId, amount }: { contractId: string; amount: number }) => {
     const pg = createSupabaseDirectClient()
@@ -132,7 +132,7 @@ const addHouseSubsidyCommand = command(
   }
 )
 
-const addHouseSubsidyToAnswerCommand = command(
+export const addHouseSubsidyToAnswerCommand = command(
   'house-subsidy-answer',
   async ({
     contractId,

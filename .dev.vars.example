@@ -7,8 +7,27 @@ BETTER_AUTH_SECRET=
 # without an Invitation.
 INITIAL_ADMIN_EMAILS=
 
-# Print sign-in codes and invitations to the terminal instead of emailing them.
-AUTH_EMAIL_DELIVERY=log
+# Write emails (sign-in codes, Invitations, notifications) to the terminal
+# instead of sending them. Emails are also written to the log whenever
+# EMAIL_FROM is unset.
+EMAIL_DELIVERY=log
+
+# The address emails come from, on a domain onboarded to Cloudflare Email
+# Sending (`wrangler email sending enable example.com`).
+# EMAIL_FROM=no-reply@example.com
+
+# Optional: signs unsubscribe links. Without it they are signed with a key
+# derived from BETTER_AUTH_SECRET, so changing that secret breaks links in
+# emails already sent.
+# UNSUBSCRIBE_SIGNING_KEY=
+
+# Optional: the instance's address, for links in emails sent by scheduled
+# jobs (a request's own address is used otherwise).
+# INSTANCE_URL=https://markets.example.com
+
+# Optional: the timezone days start in, for streaks, quests, free loans, the
+# daily puzzle and daily jobs (an IANA name; default America/Los_Angeles).
+# INSTANCE_TIMEZONE=Europe/London
 
 # Optional: a Giphy API key turns on GIF search in the editor.
 GIPHY_KEY=

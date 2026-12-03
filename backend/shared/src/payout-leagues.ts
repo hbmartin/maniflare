@@ -24,7 +24,7 @@ export const sendEndOfSeasonNotificationsAndBonuses = (
 
 type Seasons = { prevSeason: number; newSeason: number }
 
-const payLeaguePrizes = command(
+export const payLeaguePrizes = command(
   'league-prizes',
   async ({ prevSeason, newSeason }: Seasons) => {
     const pg = createSupabaseDirectClient()

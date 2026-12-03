@@ -16,7 +16,7 @@ import {
 import { ContractMetric } from 'common/contract-metric'
 
 import { extensions } from 'common/util/parse'
-import { pacificStartOfDayMs } from 'common/streak-snapshot'
+import { startOfDayMs } from 'common/streak-snapshot'
 import { first, uniq } from 'lodash'
 import { log } from 'shared/monitoring/log'
 import {
@@ -257,6 +257,5 @@ export const getUserByUsername = async (
   return res ? convertUser(res) : null
 }
 
-/** When betting streaks last reset: the start of today, Pacific time. */
-export const getBettingStreakResetTimeBeforeNow = () =>
-  pacificStartOfDayMs(new Date())
+/** When betting streaks last reset: the start of today, instance timezone. */
+export const getBettingStreakResetTimeBeforeNow = () => startOfDayMs(new Date())

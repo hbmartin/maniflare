@@ -108,8 +108,8 @@ export const createNewContractNotification = async (
 
   await sendBulkEmails(
     `${contractCreator.name} asked ${contract.question}`,
-    'new-market-followed-user-bulk',
+    'new-market-from-followed-user-bulk',
     bulkEmails,
-    `${contractCreator.name} on Manifold <no-reply@manifold.markets>`
+    contractCreator.name
   )
 }

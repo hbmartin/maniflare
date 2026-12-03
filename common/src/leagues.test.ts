@@ -1,6 +1,7 @@
 import { Bet } from './bet'
 import { noFees } from './fees'
-import { excludeSelfTrades } from './leagues'
+import { setInstanceTimezoneSource } from './instance-timezone'
+import { excludeSelfTrades, seasonAt } from './leagues'
 
 describe('adjustBetsForSelfTrades', () => {
   const userId = 'user1'
@@ -372,5 +373,18 @@ describe('adjustBetsForSelfTrades', () => {
     // Amount and shares should be adjusted
     expect(adjustedBet!.amount).toBe(50)
     expect(adjustedBet!.shares).toBe(47.5)
+  })
+})
+
+describe('seasonAt', () => {
+  afterEach(() => setInstanceTimezoneSource(() => undefined))
+
+  it('counts months from May 2023 in the instance timezone', () => {
+    expect(seasonAt(Date.parse('2023-05-15T12:00:00Z'))).toBe(1)
+    expect(seasonAt(Date.parse('2026-12-03T12:00:00Z'))).toBe(44)
+    // 07:30 UTC on Jan 1 is still December in Los Angeles.
+    expect(seasonAt(Date.parse('2027-01-01T07:30:00Z'))).toBe(44)
+    setInstanceTimezoneSource(() => 'Europe/London')
+    expect(seasonAt(Date.parse('2027-01-01T07:30:00Z'))).toBe(45)
   })
 })

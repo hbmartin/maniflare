@@ -1,5 +1,6 @@
 import { uniq } from 'lodash'
-import { pacificStartOfDayMs } from 'common/streak-snapshot'
+import { instanceTimezone } from 'common/instance-timezone'
+import { startOfDayMs } from 'common/streak-snapshot'
 import { DAY_MS, HOUR_MS } from 'common/util/time'
 
 export const QUEST_TYPES = [
@@ -74,30 +75,35 @@ export const fromNotificationQuestType = (
     ? 'MARKETS_CREATED_3'
     : questType
 
-const PACIFIC_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 /**
- * Monday 00:00 America/Los_Angeles of the week containing `now`, in epoch ms:
- * the period of the weekly quests, matching the scheduler's Monday-midnight
- * reset-weekly-quests-stats job. A Pacific day is 23 or 25 hours long on the
- * DST transitions, so stepping back whole days only gets near Monday's
- * midnight; step to Monday midday instead and snap to that day's start.
+ * Monday 00:00 in the instance timezone of the week containing `now`, in
+ * epoch ms: the period of the weekly quests, matching the scheduler's
+ * Monday-midnight reset-weekly-quests-stats job. A day is 23 or 25 hours long
+ * on the DST transitions, so stepping back whole days only gets near
+ * Monday's midnight; step to Monday midday instead and snap to that day's
+ * start.
  */
-export function getQuestWeekStart(now: Date = new Date()): number {
+export function getQuestWeekStart(
+  now: Date = new Date(),
+  timeZone: string = instanceTimezone()
+): number {
   const weekday = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Los_Angeles',
+    timeZone,
     weekday: 'short',
   }).format(now)
-  const dayIndex = PACIFIC_WEEKDAYS.indexOf(weekday)
+  const dayIndex = WEEKDAYS.indexOf(weekday)
   if (dayIndex === -1) throw new Error(`Unexpected weekday: ${weekday}`)
   const daysSinceMonday = (dayIndex + 6) % 7
-  const todayStart = pacificStartOfDayMs(now)
-  return pacificStartOfDayMs(
-    new Date(todayStart - daysSinceMonday * DAY_MS + 12 * HOUR_MS)
+  const todayStart = startOfDayMs(now, timeZone)
+  return startOfDayMs(
+    new Date(todayStart - daysSinceMonday * DAY_MS + 12 * HOUR_MS),
+    timeZone
   )
 }
 
-/** The Monday 00:00 Pacific that ends the quest week starting at `weekStart`. */
+/** The Monday 00:00 that ends the quest week starting at `weekStart`. */
 export function getNextQuestWeekStart(weekStart: number): number {
   return getQuestWeekStart(new Date(weekStart + 8 * DAY_MS))
 }

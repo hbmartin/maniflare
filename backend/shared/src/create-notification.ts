@@ -630,15 +630,13 @@ export const createNewBettorNotification = async (
   )
   if (creatorHasSeenMarketSinceBet) return
 
-  // TODO: add back bonus amount to email
   await sendNewUniqueBettorsEmail(
     'unique_bettors_on_your_contract',
     privateUser,
     contract,
     uniqueBettorsExcludingCreator.length,
     mostRecentUniqueBettors,
-    bettorsToTheirBets,
-    txn.amount * TOTAL_NEW_BETTORS_TO_REPORT
+    bettorsToTheirBets
   )
 }
 

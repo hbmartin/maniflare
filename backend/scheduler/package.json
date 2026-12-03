@@ -1,6 +1,6 @@
 {
   "name": "@manifold/scheduler",
-  "description": "GCE service for running backend scheduled jobs.",
+  "description": "Scheduled jobs, run by the Worker's cron trigger and Workflows.",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -19,7 +19,6 @@
     "@tiptap/starter-kit": "2.0.0-beta.204",
     "@tiptap/suggestion": "2.0.0-beta.204",
     "colors": "1.4.0",
-    "croner": "9.0.0",
     "dayjs": "1.11.4",
     "lodash": "4.17.21",
     "numeral": "2.0.6",

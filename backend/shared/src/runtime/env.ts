@@ -1,10 +1,17 @@
 import type {
+  AnalyticsEngineDataset,
   D1Database,
   DurableObjectNamespace,
   Fetcher,
   KVNamespace,
+  Queue,
   R2Bucket,
+  SendEmail,
+  Workflow,
 } from '@cloudflare/workers-types'
+
+import type { EmailJob } from 'shared/email/send'
+import type { JobParams } from 'shared/jobs/run-job'
 
 /** The Worker's bindings, vars and secrets, as declared in wrangler.jsonc. */
 export interface Env {
@@ -16,12 +23,28 @@ export interface Env {
   /** Absent in the API-only Worker used for local API work and tests. */
   ASSETS?: Fetcher
   WORKER_SELF_REFERENCE?: Fetcher
+  /** The long scheduled jobs (shared/jobs/catalog.ts), one instance a run. */
+  JOBS?: Workflow<JobParams>
+  /** Cloudflare Email Service. */
+  EMAIL?: SendEmail
+  /** Notification emails, sent one by one by the queue consumer. */
+  EMAIL_QUEUE?: Queue<EmailJob>
+  /** Workers Analytics Engine: what track() records. */
+  ANALYTICS?: AnalyticsEngineDataset
 
   BETTER_AUTH_SECRET: string
   /** Comma-separated emails that may sign in as Admins without an Invitation. */
   INITIAL_ADMIN_EMAILS?: string
-  /** `log` writes sign-in codes to Workers Logs instead of emailing them. */
-  AUTH_EMAIL_DELIVERY?: 'log' | 'email'
+  /**
+   * The address emails are sent from, on a domain set up for Cloudflare
+   * Email Sending. Without it, emails (sign-in codes too) are written to
+   * Workers Logs instead.
+   */
+  EMAIL_FROM?: string
+  /** `log` writes emails to Workers Logs even when EMAIL_FROM is set. */
+  EMAIL_DELIVERY?: 'log' | 'email'
+  /** Signs unsubscribe links. Defaults to one derived from BETTER_AUTH_SECRET. */
+  UNSUBSCRIBE_SIGNING_KEY?: string
   INSTANCE_NAME?: string
   /**
    * The instance's address, as https://markets.example.com, for links made

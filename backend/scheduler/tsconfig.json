@@ -12,6 +12,7 @@
     "target": "es2022",
     "incremental": true,
     "isolatedModules": true,
+    "esModuleInterop": true,
     "paths": {
       "common/*": ["../../common/src/*", "../../../common/lib/*"],
       "shared/*": ["../shared/src/*", "../../shared/lib/*"]

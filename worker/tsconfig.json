@@ -17,6 +17,7 @@
       "common/*": ["../common/src/*"],
       "shared/*": ["../backend/shared/src/*"],
       "api/*": ["../backend/api/src/*"],
+      "scheduler/*": ["../backend/scheduler/src/*"],
       "open-next-worker": ["./open-next-worker.d.ts"]
     }
   },

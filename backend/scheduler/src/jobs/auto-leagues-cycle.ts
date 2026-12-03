@@ -1,3 +1,4 @@
+import { instanceTimezone } from 'common/instance-timezone'
 import { SupabaseDirectClient } from 'shared/supabase/init'
 import {
   SeasonEndTimeInfo,
@@ -15,14 +16,11 @@ import { updateLeagueRanks } from './update-league-ranks'
 import { log } from 'shared/utils'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { HOUR_MS } from 'common/util/time'
-import * as dayjs from 'dayjs'
-import * as utc from 'dayjs/plugin/utc'
-import * as timezone from 'dayjs/plugin/timezone'
+import dayjs from 'dayjs'
+import utc from 'dayjs/plugin/utc'
+import timezone from 'dayjs/plugin/timezone'
 dayjs.extend(utc)
 dayjs.extend(timezone)
-
-// How many days into the next month the season *could* end (randomly chosen).
-const PACIFIC_TIMEZONE = 'America/Los_Angeles'
 
 export async function autoLeaguesCycle() {
   const pg = createSupabaseDirectClient()
@@ -51,7 +49,7 @@ export async function autoLeaguesCycle() {
       `Created row for season ${currentSeason} with end time ${dayjs(
         seasonInfo.end_time
       )
-        .tz(PACIFIC_TIMEZONE)
+        .tz(instanceTimezone())
         .toISOString()}`
     )
   }
@@ -60,7 +58,7 @@ export async function autoLeaguesCycle() {
     `Found season info for ${currentSeason}: end_time=${dayjs(
       seasonInfo.end_time
     )
-      .tz(PACIFIC_TIMEZONE)
+      .tz(instanceTimezone())
       .toISOString()}, status=${seasonInfo.status}`
   )
 
@@ -126,7 +124,10 @@ export async function autoLeaguesCycle() {
     log(`Sending end-of-season payouts/notifications for ${currentSeason}...`, {
       season: currentSeason,
     })
-    await sendEndOfSeasonNotificationsAndBonuses(currentSeason, currentSeason + 1)
+    await sendEndOfSeasonNotificationsAndBonuses(
+      currentSeason,
+      currentSeason + 1
+    )
 
     // 7. Mark the current season as complete
     log(`Updating season ${currentSeason} status to 'complete'.`, {
@@ -159,20 +160,20 @@ export async function autoLeaguesCycle() {
 const calculateRandomEndTime = (season: number, now: number): Date => {
   // Calculate the start date of the given season
   const seasonStartDate = dayjs(LEAGUES_START)
-    .tz(PACIFIC_TIMEZONE)
+    .tz(instanceTimezone())
     .add(season - 1, 'month')
 
   // Calculate the start of the month *after* the season month
   const minEndTime = seasonStartDate
     .add(1, 'month')
     .startOf('month')
-    .tz(PACIFIC_TIMEZONE) // Keep PT
+    .tz(instanceTimezone())
 
   // Calculate the latest possible end time (start of the day after the offset)
   const latestEndTime = minEndTime
     .add(1, 'day')
     .startOf('day')
-    .tz(PACIFIC_TIMEZONE) // Keep PT
+    .tz(instanceTimezone())
 
   // If the calculated latest end time is somehow *before* the minimum required time,
   if (latestEndTime.isBefore(minEndTime)) {
@@ -188,5 +189,5 @@ const calculateRandomEndTime = (season: number, now: number): Date => {
     Math.random() * (latestEndTime.valueOf() - minEndTime.valueOf())
 
   // Return as a JS Date object
-  return dayjs(randomEndTimeMillis).tz(PACIFIC_TIMEZONE).toDate()
+  return dayjs(randomEndTimeMillis).tz(instanceTimezone()).toDate()
 }

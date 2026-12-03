@@ -6,6 +6,7 @@ import { APIError } from 'common/api/utils'
 import { log } from 'shared/monitoring/log'
 import type { APIHandler } from '../helpers/api-handler'
 import { coordinated, isCoordinated } from '../coordinator'
+import { unsubscribe } from '../unsubscribe'
 import { workerHandlers } from '../worker-routes'
 import { getAuth, type AppEnv } from './auth'
 import { serveMedia, upload } from './media'
@@ -28,6 +29,9 @@ export function createApiApp() {
   app.on(['GET', 'POST'], '/auth/*', (c) => getAuth(c).handler(c.req.raw))
 
   app.post('/upload', upload)
+
+  // Links in emails: signed, so they work without a session.
+  app.on(['GET', 'POST'], '/unsubscribe', (c) => unsubscribe(c.req.raw))
 
   for (const [name, handler] of Object.entries(workerHandlers)) {
     const path = name as APIPath

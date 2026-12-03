@@ -37,11 +37,43 @@
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["WriteCoordinator", "Realtime"] }
   ],
+  // Every minute: starts the scheduled jobs that are due
+  // (backend/shared/src/jobs/catalog.ts). The long ones run as Workflows.
+  "triggers": { "crons": ["* * * * *"] },
+  "workflows": [
+    { "name": "maniflare-jobs", "binding": "JOBS", "class_name": "JobWorkflow" }
+  ],
+  // Notification emails, one message per recipient. Emails the service
+  // keeps refusing end up in the dead-letter queue.
+  "queues": {
+    "producers": [{ "queue": "maniflare-email", "binding": "EMAIL_QUEUE" }],
+    "consumers": [
+      {
+        "queue": "maniflare-email",
+        "max_batch_size": 10,
+        "max_batch_timeout": 5,
+        "max_retries": 10,
+        "dead_letter_queue": "maniflare-email-dlq"
+      }
+    ]
+  },
+  // Cloudflare Email Service. Emails are sent from EMAIL_FROM, an address on
+  // a domain set up for Email Sending; until it's set, they go to the logs.
+  "send_email": [{ "name": "EMAIL" }],
+  // What track() records: events, by name, user and market.
+  "analytics_engine_datasets": [
+    { "binding": "ANALYTICS", "dataset": "maniflare_events" }
+  ],
+  // Room for the scheduled jobs run in the cron invocation, and for
+  // Workflow steps. A request uses only what it needs.
+  "limits": { "cpu_ms": 300000 },
   // Set with `wrangler secret put`, or prompted for by the Deploy button.
   // INITIAL_ADMIN_EMAILS is a comma-separated list of the Operator's emails.
   "secrets": { "required": ["BETTER_AUTH_SECRET", "INITIAL_ADMIN_EMAILS"] },
   "vars": {
     "INSTANCE_NAME": "Maniflare",
+    // An IANA timezone: where a day starts for streaks, quests and loans,
+    // and the clock daily jobs keep.
     "INSTANCE_TIMEZONE": "America/Los_Angeles"
   },
   "observability": { "enabled": true },

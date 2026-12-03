@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 
 import { setServerOrigin } from 'common/instance-origin'
+import { setInstanceTimezoneSource } from 'common/instance-timezone'
 import type { Outbox } from 'shared/realtime/outbox'
 import type { Env } from './env'
 
@@ -48,5 +49,7 @@ setServerOrigin(() => {
   const context = tryGetContext()
   return context?.origin ?? context?.env.INSTANCE_URL
 })
+
+setInstanceTimezoneSource(() => tryGetContext()?.env.INSTANCE_TIMEZONE)
 
 export const getEnv = () => getContext().env

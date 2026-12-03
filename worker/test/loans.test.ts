@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import { getMidnightPacific } from 'common/loans'
+import { getInstanceMidnight } from 'common/loans'
 import { creatorOf, DAY_MS, seedMarket, seedMetric } from './fixtures'
 import {
   apiCall,
@@ -60,7 +60,7 @@ describe('loans', () => {
   })
 
   it("limits a day's borrowing by what the User already took today", async () => {
-    const midnight = getMidnightPacific().getTime()
+    const midnight = getInstanceMidnight().getTime()
     await seed('txns', [
       loanTxn('MARGIN_LOAN', 30, Date.now()),
       loanTxn('LOAN', 5, midnight),

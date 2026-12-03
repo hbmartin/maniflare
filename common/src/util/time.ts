@@ -1,3 +1,5 @@
+import { instanceTimezone } from 'common/instance-timezone'
+
 export const MINUTE_MS = 60 * 1000
 export const HOUR_MS = 60 * MINUTE_MS
 export const DAY_MS = 24 * HOUR_MS
@@ -11,7 +13,7 @@ export const sleep = (ms: number) =>
 
 export const isAprilFools = (): boolean => {
   const sf = new Date().toLocaleDateString('en-US', {
-    timeZone: 'America/Los_Angeles',
+    timeZone: instanceTimezone(),
     month: 'numeric',
     day: 'numeric',
   })
