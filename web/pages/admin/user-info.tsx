@@ -1,6 +1,9 @@
-import { FullUser } from 'common/api/user-types'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'react-hot-toast'
+
+import { FullUser } from 'common/api/user-types'
+import type { UserRole } from 'common/user'
+import { ManageUser } from 'web/components/admin/manage-user'
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
@@ -31,6 +34,8 @@ export default function AdminUserInfoPage() {
     email?: string
     oldEmail?: string
     signInEmail?: string
+    role: UserRole | null
+    deactivatedTime: number | null
   } | null>(null)
   const [isLoadingUserInfo, setIsLoadingUserInfo] = useState(false)
   const requestId = useRef(0)
@@ -89,7 +94,8 @@ export default function AdminUserInfoPage() {
     }
   }, [query])
 
-  // Fetch user info when user is selected
+  // Fetch user info when user is selected, and after managing them
+  const [infoVersion, setInfoVersion] = useState(0)
   useEffect(() => {
     if (selectedUser) {
       setIsLoadingUserInfo(true)
@@ -107,7 +113,7 @@ export default function AdminUserInfoPage() {
     } else {
       setUserInfo(null)
     }
-  }, [selectedUser])
+  }, [selectedUser, infoVersion])
 
   const selectUser = (user: DisplayUser) => {
     setSelectedUser(user as FullUser)
@@ -249,6 +255,15 @@ export default function AdminUserInfoPage() {
                   </div>
                 </Row>
               </div>
+
+              {userInfo && (
+                <ManageUser
+                  userId={selectedUser.id}
+                  role={userInfo.role}
+                  deactivatedTime={userInfo.deactivatedTime}
+                  onChange={() => setInfoVersion((v) => v + 1)}
+                />
+              )}
 
               {/* Email Status */}
               <div className="border-ink-200 mb-4 space-y-3 rounded border p-4">

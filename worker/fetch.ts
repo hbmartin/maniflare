@@ -1,10 +1,12 @@
+import { setInProcessApi } from 'common/api/in-process'
 import {
   cookieHeaderHasSession,
   PUBLIC_PAGE_PATHS,
 } from 'common/auth/session-cookie'
 import { createOutbox } from 'shared/realtime/outbox'
-import { runWithContext } from 'shared/runtime/context'
+import { runWithContext, tryGetContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
+import { rememberOrigin } from './origin'
 
 type Handler = {
   fetch(
@@ -27,6 +29,14 @@ let api: Promise<Handler> | undefined
 const loadApi = () =>
   (api ??= import('api/hono/app').then(({ createApiApp }) => createApiApp()))
 
+// Pages rendered on the server call the API in-process, in the context of
+// the page's request (server-api.ts in web).
+setInProcessApi((request) => {
+  const call = tryGetContext()?.api
+  if (!call) throw new Error('The API is called in-process only in a request')
+  return call(request)
+})
+
 /**
  * Routes /api, /ws and /media to the Hono API and everything else to the web
  * app.
@@ -34,12 +44,16 @@ const loadApi = () =>
 export function createFetchHandler(loadWeb?: () => Promise<Handler>) {
   return (request: Request, env: Env, ctx: ExecutionContext) => {
     const waitUntil = (promise: Promise<unknown>) => ctx.waitUntil(promise)
+    const { origin } = new URL(request.url)
+    rememberOrigin(env, origin, waitUntil)
     return runWithContext(
       {
         env,
         waitUntil,
         outbox: createOutbox(env, waitUntil),
-        origin: new URL(request.url).origin,
+        origin,
+        api: async (apiRequest) =>
+          (await loadApi()).fetch(apiRequest, env, ctx),
       },
       async () => {
         const { pathname } = new URL(request.url)

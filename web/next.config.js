@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 module.exports = {
+  // next dev would otherwise write its own web/AGENTS.md; the repo's
+  // AGENTS.md says where Next's docs are.
+  agentRules: false,
   productionBrowserSourceMaps: true,
   reactStrictMode: true,
   // eslint config moved - run `next lint` separately in CI

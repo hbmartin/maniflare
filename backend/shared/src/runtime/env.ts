@@ -22,7 +22,6 @@ export interface Env {
   REALTIME: DurableObjectNamespace
   /** Absent in the API-only Worker used for local API work and tests. */
   ASSETS?: Fetcher
-  WORKER_SELF_REFERENCE?: Fetcher
   /** The long scheduled jobs (shared/jobs/catalog.ts), one instance a run. */
   JOBS?: Workflow<JobParams>
   /** Cloudflare Email Service. */

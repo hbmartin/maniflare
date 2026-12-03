@@ -15,6 +15,7 @@ import { seasonAt } from 'common/leagues'
 import type { EmailJob } from 'shared/email/send'
 import type { Env } from 'shared/runtime/env'
 import worker from '../api-only'
+import { backgroundOrigin } from '../origin'
 import {
   apiCall,
   call,
@@ -22,6 +23,7 @@ import {
   json,
   logsOf,
   member,
+  ORIGIN,
   operatorMember,
   type Member,
 } from './helpers'
@@ -189,6 +191,19 @@ describe('scheduled jobs', () => {
     )
     expect(response.status).toBe(200)
     expect(await response.text()).toContain('notification settings')
+  })
+
+  it('remembers where requests come to, for links made without one', async () => {
+    // The requests above came to ORIGIN.
+    expect(await env.KV.get('instance-origin')).toBe(ORIGIN)
+    expect(await backgroundOrigin(workerEnv)).toBe(ORIGIN)
+    // INSTANCE_URL, when set, says instead.
+    expect(
+      await backgroundOrigin({
+        ...workerEnv,
+        INSTANCE_URL: 'https://markets.example.com',
+      })
+    ).toBe('https://markets.example.com')
   })
 
   it('sends queued emails (to the log, here)', async () => {

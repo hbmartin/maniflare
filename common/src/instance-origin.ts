@@ -14,9 +14,9 @@ export const setServerOrigin = (fn: () => string | undefined) => {
 export function instanceOrigin(): string {
   const location = (globalThis as { location?: { origin?: string } }).location
   return (
-    location?.origin ??
-    serverOrigin() ??
-    process.env.INSTANCE_URL ??
+    location?.origin ||
+    serverOrigin() ||
+    process.env.INSTANCE_URL ||
     'http://localhost:8787'
   ).replace(/\/+$/, '')
 }

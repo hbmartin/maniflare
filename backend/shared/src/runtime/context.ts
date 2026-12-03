@@ -14,6 +14,8 @@ export type RuntimeContext = {
   outbox?: Outbox
   /** The origin of the request being served, for absolute links. */
   origin?: string
+  /** The API, called in-process by pages rendered for this request. */
+  api?: (request: Request) => Promise<Response>
   /** Set while a write-coordinator command runs (see shared/coordinator). */
   command?: CommandScope
   /** Set in the write coordinator: queues a command on its own lock. */
@@ -47,7 +49,7 @@ export const tryGetContext = () => storage.getStore()
 
 setServerOrigin(() => {
   const context = tryGetContext()
-  return context?.origin ?? context?.env.INSTANCE_URL
+  return context?.origin || context?.env.INSTANCE_URL || undefined
 })
 
 setInstanceTimezoneSource(() => tryGetContext()?.env.INSTANCE_TIMEZONE)

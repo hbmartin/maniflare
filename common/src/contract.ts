@@ -469,9 +469,7 @@ export const convertsToCpmmMulti2 = (contract: Contract) =>
 // What converting a market to cpmm-multi-2 writes to its row: the mechanism
 // and nothing else. A cpmm-multi-1 answer is a cpmm-multi-2 answer with p =
 // 0.5, which answers.p already holds, so pools, p and probabilities stay as
-// they are. Both ways of converting write this: a user's liquidity add (when
-// the switch above is on) and the admin tool
-// (backend/shared/src/cpmm-multi-2-conversion).
+// they are. A user's liquidity add writes this when the switch above is on.
 export const CPMM_MULTI_2_CONVERSION_UPDATE = {
   mechanism: 'cpmm-multi-2',
 } as const

@@ -7,8 +7,8 @@ import {
 import { refreshAchievementTables } from './refresh-achievement-tables'
 
 // The refresh's SQL runs on the real D1 schema (node:sqlite with every
-// migration), against what the Postgres views in
-// backend/supabase/achievement_materialized_views.sql would have given.
+// migration), against what Manifold's Postgres views
+// (backend/supabase/achievement_materialized_views.sql) would have given.
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
 

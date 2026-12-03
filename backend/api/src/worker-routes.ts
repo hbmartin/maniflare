@@ -16,9 +16,9 @@ import { tradingHandlers } from './worker-routes/trading'
 import { mergeHandlers } from './worker-routes/types'
 import { usersHandlers } from './worker-routes/users'
 
-// The endpoints the Worker serves: those ported to D1 so far, one map per
-// domain in ./worker-routes. Phase 2 of the Cloudflare port moves the rest
-// over from ./routes domain by domain, and this map then takes its place.
+// The endpoints the Worker serves, one map per domain in ./worker-routes.
+// Every endpoint in common/api/schema.ts must be in one of them
+// (worker/test/routes.test.ts checks).
 export const workerHandlers = mergeHandlers({
   membership: membershipHandlers,
   users: usersHandlers,

@@ -3,31 +3,19 @@ import type {
   GetServerSidePropsContext,
   GetServerSidePropsResult,
 } from 'next'
-import { getCloudflareContext } from '@opennextjs/cloudflare'
 
+import { inProcessApi } from 'common/api/in-process'
 import { API, type APIPath } from 'common/api/schema'
 import { APIError, type ErrorCode } from 'common/api/utils'
 import { appendQuery, formatApiCall, type ApiCaller } from 'common/util/api'
 
 // The API for a page rendered on the server: the same endpoints the browser
-// calls, as the User whose request it is. In the Worker it goes through the
-// WORKER_SELF_REFERENCE binding, so the request never leaves Cloudflare; under
-// `next dev` it goes to the API process (API_ORIGIN, default
-// http://localhost:8787).
+// calls, as the User whose request it is. In the Worker the API runs
+// in-process (common/api/in-process.ts); under `next dev` the request goes to
+// the API process (API_ORIGIN, default http://localhost:8787).
 
-type Fetcher = { fetch(request: Request): Promise<Response> }
-
-function selfFetcher(): Fetcher {
-  try {
-    const { env } = getCloudflareContext()
-    const self = (env as { WORKER_SELF_REFERENCE?: Fetcher })
-      .WORKER_SELF_REFERENCE
-    if (self) return self
-  } catch {
-    // Not in a Worker: next dev without the Cloudflare context.
-  }
-  return { fetch: (request) => fetch(request) }
-}
+const apiFetch = (request: Request) =>
+  (inProcessApi() ?? fetch)(request)
 
 const apiOrigin = () => process.env.API_ORIGIN ?? 'http://localhost:8787'
 
@@ -40,7 +28,7 @@ export function serverApi(ctx: GetServerSidePropsContext): ApiCaller {
       method === 'POST' ? url : appendQuery(url, rest),
       apiOrigin()
     )
-    const response = await selfFetcher().fetch(
+    const response = await apiFetch(
       new Request(target, {
         method,
         headers: headersFor(ctx),

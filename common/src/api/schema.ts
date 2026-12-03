@@ -43,7 +43,7 @@ import {
 } from 'common/portfolio-metrics'
 import type { ManaPayTxn, Txn } from 'common/txn'
 import { z } from 'zod'
-import { PrivateUser, User } from '../user'
+import { PrivateUser, User, type UserRole } from '../user'
 import {
   FIRESTORE_DOC_REF_ID_REGEX,
   type FullMarketSearchResult,
@@ -138,6 +138,9 @@ export const API = (_apiTypeCheck = {
       oldEmail?: string
       /** The email the User signs in with. */
       signInEmail?: string
+      role: UserRole | null
+      /** When the User was Deactivated, if they are. */
+      deactivatedTime: number | null
     },
   },
   'admin-search-users-by-email': {

@@ -16,7 +16,7 @@ env:
 
 jobs:
   check:
-    name: Typecheck, Lint, Format & Test
+    name: Typecheck, Lint, Format, Test & Build
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -80,3 +80,21 @@ jobs:
       - name: Test Worker
         if: ${{ !cancelled() }}
         run: yarn test:worker
+
+      - name: Build the Worker
+        if: ${{ !cancelled() }}
+        run: yarn build
+
+      # Fails if the deploy bundle is over budget, or esbuild dropped an
+      # import (scripts/check-bundle.mjs).
+      - name: Check the deploy bundle
+        if: ${{ !cancelled() }}
+        run: yarn check:bundle
+
+      - name: Install Playwright's Chromium
+        if: ${{ !cancelled() }}
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end test
+        if: ${{ !cancelled() }}
+        run: yarn test:e2e

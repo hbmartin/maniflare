@@ -1,3 +1,4 @@
+import type { UserRole } from 'common/user'
 import { getPrivateUser, getUser } from 'shared/utils'
 import { APIError, APIHandler } from './helpers/endpoint'
 import { throwErrorIfNotAdmin } from 'shared/helpers/auth'
@@ -24,13 +25,23 @@ export const adminGetUserInfo: APIHandler<'get-user-info'> = async (
     throw new APIError(404, 'Private user not found')
   }
 
-  const signIn = await createSupabaseDirectClient().oneOrNone<{
-    email: string
-  }>(`select email from auth_user where id = $1`, [userId])
+  const pg = createSupabaseDirectClient()
+  const [signIn, account] = await Promise.all([
+    pg.oneOrNone<{ email: string }>(
+      `select email from auth_user where id = $1`,
+      [userId]
+    ),
+    pg.one<{ role: UserRole | null; deactivated_time: number | null }>(
+      `select role, deactivated_time from users where id = $1`,
+      [userId]
+    ),
+  ])
 
   return {
     email: privateUser.email,
     oldEmail: privateUser.old_e_mail,
     signInEmail: signIn?.email,
+    role: account.role,
+    deactivatedTime: account.deactivated_time,
   }
 }

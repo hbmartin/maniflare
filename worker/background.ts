@@ -9,18 +9,25 @@ import type { JobParams } from 'shared/jobs/run-job'
 import { createOutbox } from 'shared/realtime/outbox'
 import { runWithContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
+import { backgroundOrigin } from './origin'
 
 // Work that isn't a request: the cron trigger's minute, the email queue, and
 // the long scheduled jobs' Workflow. Each runs in a runtime context like a
 // request's, with its own outbox for realtime broadcasts. Absolute links use
-// INSTANCE_URL, as there is no request to take an origin from.
+// INSTANCE_URL, or the origin requests last came to (./origin.ts), as there
+// is no request to take one from.
 
 type WaitUntil = { waitUntil(promise: Promise<unknown>): void }
 
-const inBackground = <T>(env: Env, ctx: WaitUntil, fn: () => Promise<T>) => {
+const inBackground = async <T>(
+  env: Env,
+  ctx: WaitUntil,
+  fn: () => Promise<T>
+) => {
   const waitUntil = (promise: Promise<unknown>) => ctx.waitUntil(promise)
+  const origin = await backgroundOrigin(env)
   return runWithContext(
-    { env, waitUntil, outbox: createOutbox(env, waitUntil) },
+    { env, waitUntil, outbox: createOutbox(env, waitUntil), origin },
     fn
   )
 }
@@ -37,7 +44,11 @@ export const scheduled = (
   })
 
 /** The email queue's consumer. */
-export const queue = (batch: MessageBatch<EmailJob>, env: Env, ctx: WaitUntil) =>
+export const queue = (
+  batch: MessageBatch<EmailJob>,
+  env: Env,
+  ctx: WaitUntil
+) =>
   inBackground(env, ctx, async () => {
     const { handleEmailBatch } = await import('shared/email/consumer')
     await handleEmailBatch(batch, env)

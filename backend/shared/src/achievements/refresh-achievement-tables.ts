@@ -2,7 +2,7 @@ import { NOW_MS } from 'shared/db/sql'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 
 // The achievement tables (mv_ach_*, common/src/db/schema/gamification.ts)
-// were Postgres materialized views (backend/supabase/
+// were Postgres materialized views (Manifold's backend/supabase/
 // achievement_materialized_views.sql). D1 has none, so this empties and
 // refills all of them in one atomic batch: readers see the old ranks or the
 // new ones, never a half-built table. get-user-achievements reads them.

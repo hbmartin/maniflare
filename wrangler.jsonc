@@ -1,6 +1,7 @@
 // The whole instance is this one Worker: Next.js pages (OpenNext), the Hono
 // API under /api, the realtime socket at /ws, and the Durable Objects.
-// Resources without ids are created on first deploy.
+// Resources without ids are created on first deploy, by the Deploy to
+// Cloudflare button or by `wrangler deploy`. See dev-docs/self-hosting.md.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "maniflare",
@@ -23,11 +24,6 @@
   ],
   "kv_namespaces": [{ "binding": "KV" }],
   "r2_buckets": [{ "binding": "MEDIA" }],
-  "services": [
-    // Server rendering calls the API in-process through this binding. It
-    // names this Worker, so renaming the Worker means changing it too.
-    { "binding": "WORKER_SELF_REFERENCE", "service": "maniflare" }
-  ],
   "durable_objects": {
     "bindings": [
       { "name": "COORDINATOR", "class_name": "WriteCoordinator" },
@@ -44,9 +40,13 @@
     { "name": "maniflare-jobs", "binding": "JOBS", "class_name": "JobWorkflow" }
   ],
   // Notification emails, one message per recipient. Emails the service
-  // keeps refusing end up in the dead-letter queue.
+  // keeps refusing end up in the dead-letter queue, which is bound too so
+  // that deploying creates it (a queue named only by a consumer isn't).
   "queues": {
-    "producers": [{ "queue": "maniflare-email", "binding": "EMAIL_QUEUE" }],
+    "producers": [
+      { "queue": "maniflare-email", "binding": "EMAIL_QUEUE" },
+      { "queue": "maniflare-email-dlq", "binding": "EMAIL_DEAD_LETTERS" }
+    ],
     "consumers": [
       {
         "queue": "maniflare-email",
@@ -57,8 +57,9 @@
       }
     ]
   },
-  // Cloudflare Email Service. Emails are sent from EMAIL_FROM, an address on
-  // a domain set up for Email Sending; until it's set, they go to the logs.
+  // Cloudflare Email Service. Emails are sent from EMAIL_FROM (below), an
+  // address on a domain set up for Email Sending; until it's set, they are
+  // written to the logs.
   "send_email": [{ "name": "EMAIL" }],
   // What track() records: events, by name, user and market.
   "analytics_engine_datasets": [
@@ -70,11 +71,17 @@
   // Set with `wrangler secret put`, or prompted for by the Deploy button.
   // INITIAL_ADMIN_EMAILS is a comma-separated list of the Operator's emails.
   "secrets": { "required": ["BETTER_AUTH_SECRET", "INITIAL_ADMIN_EMAILS"] },
+  // Deploying sets these, so change them here rather than in the dashboard.
+  // Optional, unset here: INSTANCE_URL (the address in links that scheduled
+  // jobs' emails carry; otherwise the address requests last came to) and
+  // UMAMI_WEBSITE_ID (Umami pageview analytics).
   "vars": {
     "INSTANCE_NAME": "Maniflare",
     // An IANA timezone: where a day starts for streaks, quests and loans,
     // and the clock daily jobs keep.
-    "INSTANCE_TIMEZONE": "America/Los_Angeles"
+    "INSTANCE_TIMEZONE": "America/Los_Angeles",
+    // Empty: emails are written to the logs.
+    "EMAIL_FROM": ""
   },
   "observability": { "enabled": true },
   "upload_source_maps": true

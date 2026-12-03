@@ -1,48 +1,49 @@
-# Manifold
+# Maniflare
 
-This [monorepo][monorepo] has basically everything involved in running and operating Manifold.
+A members-only prediction market for a community you run, on Cloudflare. It's
+a fork of [Manifold](https://github.com/manifoldmarkets/manifold): Markets
+(yes/no, multiple choice, numeric and date), trading with play money (mana)
+and limit orders, comments, Topics, leagues, quests and achievements, loans,
+bounties and managrams. Nobody signs up: an Admin sends Invitations.
 
-## Getting started
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/hbmartin/maniflare)
 
-0. Make sure you have [Yarn 1.x][yarn]
-1. `$ cd web`
-2. `$ yarn`
-3. `$ yarn dev:dev`
-4. Your site will be available on http://localhost:3000
+It needs the Workers Paid plan, and a domain on Cloudflare to send email.
+Before email is set up, sign-in codes are written to the Worker's logs. See
+[self-hosting](./dev-docs/self-hosting.md) for the first sign-in, a custom
+domain, email and the settings.
 
-See [`web/README.md`][web-readme] for more details on hacking on the web client.
+## How it runs
 
-## General architecture
+One Worker serves everything:
 
-Manifold's public API and web app are hosted by [Vercel][vercel]. Our data has been stored in Firebase's database [Cloud Firestore][cloud-firestore] but we have almost entirely migrated it to SQL hosted on [Supabase][supabase].
+- the web app: Next.js pages rendered on request, through
+  [OpenNext](https://opennext.js.org/cloudflare)
+- the API under `/api` ([Hono](https://hono.dev)), signed in with one-time
+  email codes ([better-auth](https://www.better-auth.com))
+- D1 for the data, with a Durable Object that runs every change that moves
+  mana one at a time
+- a Durable Object for live updates over `/ws`
+- a cron trigger every minute for scheduled jobs, and Workflows for long ones
+- Email Service through a Queue, R2 for uploads, KV for sessions, and
+  Analytics Engine for events
 
-We often use supabase directly on the client to get the data. However, for complicated operations (like buying shares) we have a separate internal HTTP API deployed in a docker container in google cloud. This is separate from the public-facing api hosted via Vercel; see [`functions/README.md`][functions-readme] for more details.
+## Working on it
 
-## Directory overview
+[Local development](./dev-docs/local-development.md) runs it all on your
+machine with Wrangler.
 
-- [web/](./web/): UI and business logic for the client. Where most of the site lives. The public API endpoints are also in here.
+- `web/`: pages, components and hooks (React, Next.js, Tailwind)
+- `backend/api/`: the endpoints; `backend/shared/`: the data layer, Durable
+  Object logic, email and jobs; `backend/scheduler/`: the scheduled jobs
+- `common/`: types and logic shared by both sides, the market math, and the
+  database schema (`common/src/db/schema/`, Drizzle)
+- `worker/`: the Worker's entry points and its tests
+- `migrations/`: D1 migrations
 
-- [backend/](./backend/): All the rest of the stuff we run on GCP.
+[`GLOSSARY.md`](./GLOSSARY.md) defines the terms, and
+[`dev-docs/adr/`](./dev-docs/adr/) records the decisions behind the design.
 
-- [common/](./common/): Typescript library code shared between `web/` & `backend/` & `shared/`. If you want to look at how the market math works, most of that's in here (it gets called from the `bet` and `sellBet` endpoints in `functions/`.) Also contains in `common/envs` configuration for the different environments (i.e. prod, dev, Manifold for Teams instances.)
+## License
 
-- [docs/](./docs/): Manifold's public documentation that lives at https://docs.manifold.markets.
-
-## Contributing
-
-We're pretty new to open-source culture so please be patient and let us know how we can do better. Feel free to open issues, submit PRs, and chat about the process on [Discord][discord]. We would prefer [small PRs][small-prs] that we can effectively evaluate and review - check in with us first if you want to work on a big change.
-
-By contributing to this codebase, you are agreeing to the terms of the [Manifold CLA](./.github/CONTRIBUTING.md).
-
-If you need additional access to any infrastructure in order to work on something (e.g. Vercel, Firebase, Supabase) let us know about that on [Discord][discord] as well.
-
-[vercel]: https://vercel.com/
-[monorepo]: https://semaphoreci.com/blog/what-is-monorepo
-[yarn]: https://classic.yarnpkg.com/lang/en/docs/install/
-[web-readme]: ./web/README.md
-[functions-readme]: ./backend/functions/README.md
-[supabase]: https://supabase.com/
-[cloud-firestore]: https://firebase.google.com/docs/firestore
-[cloud-functions]: https://firebase.google.com/docs/functions
-[small-prs]: https://google.github.io/eng-practices/review/developer/small-cls.html
-[discord]: https://discord.gg/3Zuth9792G
+MIT, as Manifold. See [LICENSE.md](./LICENSE.md).

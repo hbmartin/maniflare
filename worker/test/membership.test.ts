@@ -200,4 +200,26 @@ describe('membership', () => {
       401
     )
   })
+
+  it('signs in from next dev, which forwards with the page host', async () => {
+    // yarn dev: the page is on localhost:3000 and next dev forwards /api to
+    // the API Worker with x-forwarded-host. better-auth checks the Origin.
+    const sendCode = (headers: Record<string, string>) =>
+      call('/api/auth/email-otp/send-verification-otp', {
+        body: { email: OPERATOR, type: 'sign-in' },
+        headers,
+      })
+    const page = 'http://localhost:3000'
+    expect((await sendCode({ origin: page })).status).toBe(403)
+    expect(
+      (
+        await sendCode({
+          origin: page,
+          'x-forwarded-host': 'localhost:3000',
+          'x-forwarded-proto': 'http',
+        })
+      ).status
+    ).toBe(200)
+    await settle()
+  })
 })

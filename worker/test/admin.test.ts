@@ -261,7 +261,11 @@ describe('admin', () => {
         await json(
           await apiCall(operator, 'get-user-info', { userId: alice.id })
         )
-      ).toMatchObject({ signInEmail: 'alice@example.test' })
+      ).toMatchObject({
+        signInEmail: 'alice@example.test',
+        role: null,
+        deactivatedTime: null,
+      })
       await json(await apiCall(bob, 'get-user-info', { userId: alice.id }), 403)
     })
 
