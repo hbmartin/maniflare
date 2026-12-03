@@ -49,8 +49,6 @@ export async function loadUserAchievements(
   return {
     userId,
     creatorTraders: Number(result?.creator_traders ?? 0),
-    totalReferrals: Number(result?.total_referrals ?? 0),
-    totalReferredProfitMana: Number(result?.total_referred_profit_mana ?? 0),
     totalVolumeMana: Number(result?.total_volume_mana ?? 0),
     seasonsPlatinumOrHigher: Number(result?.seasons_platinum_or_higher ?? 0),
     seasonsDiamondOrHigher: Number(result?.seasons_diamond_or_higher ?? 0),
@@ -74,8 +72,6 @@ export async function loadUserAchievements(
       result?.largest_unprofitable_trade_value ?? 0
     ),
     longestBettingStreak: Number(result?.longest_betting_streak ?? 0),
-    modTicketsResolved: Number(result?.mod_tickets_resolved ?? 0),
-    charityDonatedMana: Number(result?.charity_donated_mana ?? 0),
     ranks,
   }
 }
@@ -122,8 +118,6 @@ async function getRankPopulation(pg: SupabaseDirectClient) {
 
 const RANK_KEYS: RankKey[] = [
   'creatorTraders',
-  'totalReferrals',
-  'totalReferredProfit',
   'volume',
   'trades',
   'marketsCreated',
@@ -139,14 +133,10 @@ const RANK_KEYS: RankKey[] = [
   'largestUnprofitableTrade',
   'accountAge',
   'longestBettingStreak',
-  'modTickets',
-  'charityDonated',
 ]
 
 type StatsRow = {
   creator_traders: number | null
-  total_referrals: number | null
-  total_referred_profit_mana: number | null
   total_volume_mana: number | null
   seasons_platinum_or_higher: number | null
   seasons_diamond_or_higher: number | null
@@ -161,8 +151,6 @@ type StatsRow = {
   largest_profitable_trade_value: number | null
   largest_unprofitable_trade_value: number | null
   longest_betting_streak: number | null
-  mod_tickets_resolved: number | null
-  charity_donated_mana: number | null
   ranks_json: Partial<Record<RankKey, number | null>> | null
 }
 
@@ -172,32 +160,6 @@ const STATS_QUERY = `with
     select (data->'creatorTraders'->>'allTime')::int as creator_traders
     from users
     where id = $1
-  ),
-  -- Same numbers as the user_referrals_profit view, which ranks every referrer
-  -- and so scans all users; this reads only this user's referrals
-  -- (user_referrals_idx).
-  referrals as (
-    select
-      count(*) as total_referrals,
-      sum(uphl.balance + uphl.spice_balance + uphl.investment_value - uphl.total_deposits)
-        as total_referred_profit_mana
-    from users referred
-    join user_portfolio_history_latest uphl on uphl.user_id = referred.id
-    where referred.data->>'referredByUserId' = $1
-      and exists (select 1 from users referrer where referrer.id = $1)
-  ),
-  mod_tickets as (
-    select count(*) as mod_tickets_resolved
-    from txns
-    where category = 'ADMIN_REWARD' and to_id = $1
-    and data -> 'data' ->> 'updateType' = 'resolved'
-  ),
-  charity as (
-    select coalesce(sum(case when token = 'M$' then amount / 100.0 else 0 end), 0)
-         + coalesce(sum(case when token = 'CASH' then amount else 0 end), 0)
-         + coalesce(sum(case when token = 'SPICE' then amount / 1000.0 else 0 end), 0) as charity_donated_mana
-    from txns
-    where category = 'CHARITY' and from_id = $1
   ),
   -- Volume and the P&L counts in one pass over the user's market summaries.
   metrics as (
@@ -226,8 +188,7 @@ const STATS_QUERY = `with
   ),
   comments as (
     select
-      (select count(*) from contract_comments where user_id = $1) +
-      (select count(*) from old_post_comments where user_id = $1) as number_of_comments
+      (select count(*) from contract_comments where user_id = $1) as number_of_comments
   ),
   -- Markets created counts public mana markets: unlisted and deleted ones
   -- don't count (same rule as mv_ach_creator_contracts, migration
@@ -259,8 +220,6 @@ const STATS_QUERY = `with
   )
   select
     creators.creator_traders,
-    referrals.total_referrals,
-    referrals.total_referred_profit_mana,
     metrics.total_volume_mana,
     leagues_cte.seasons_platinum_or_higher,
     leagues_cte.seasons_diamond_or_higher,
@@ -275,12 +234,8 @@ const STATS_QUERY = `with
     metrics.largest_profitable_trade_value,
     metrics.largest_unprofitable_trade_value,
     longest_streak.longest_betting_streak,
-    mod_tickets.mod_tickets_resolved,
-    charity.charity_donated_mana,
     json_build_object(
       'creatorTraders', (select creator_traders_rank from mv_ach_creator_traders where user_id = $1),
-      'totalReferrals', (select total_referrals_rank from mv_ach_referrals where user_id = $1),
-      'totalReferredProfit', (select total_referred_profit_rank from mv_ach_referrals where user_id = $1),
       'volume', (select volume_rank from mv_ach_volume where user_id = $1),
       'marketsCreated', (select markets_created_rank from mv_ach_creator_contracts where user_id = $1),
       'comments', (select comments_rank from mv_ach_comments where user_id = $1),
@@ -294,18 +249,13 @@ const STATS_QUERY = `with
       'largestProfitableTrade', (select largest_profitable_trade_rank from mv_ach_pnl where user_id = $1),
       'largestUnprofitableTrade', (select largest_unprofitable_trade_rank from mv_ach_pnl where user_id = $1),
       'accountAge', (select account_age_rank from mv_ach_account_age where user_id = $1),
-      'longestBettingStreak', (select longest_betting_streak_rank from mv_ach_txns_achievements where user_id = $1),
-      'modTickets', (select mod_tickets_rank from mv_ach_txns_achievements where user_id = $1),
-      'charityDonated', (select charity_donated_rank from mv_ach_txns_achievements where user_id = $1)
+      'longestBettingStreak', (select longest_betting_streak_rank from mv_ach_txns_achievements where user_id = $1)
     ) as ranks_json
   -- One row even when there is no users row (e.g. an imported comment's
   -- author): the parts that only need the id still count.
   from (select 1) base
   left join metrics on true
   left join creators on true
-  left join referrals on true
-  left join mod_tickets on true
-  left join charity on true
   left join leagues_cte on true
   left join comments on true
   left join created on true

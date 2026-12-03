@@ -1,5 +1,4 @@
 import { Editor } from '@tiptap/react'
-import { DOMAIN } from 'common/envs/constants'
 import { getManifoldMarketEmbedUrl } from 'common/util/manifold-url'
 import { useState } from 'react'
 import { Button } from '../buttons/button'
@@ -63,19 +62,6 @@ const embedPatterns: EmbedPattern[] = [
     regex: /^(https?:\/\/www\.figma\.com\/(?:file|proto)\/[^\/]+\/[^\/]+)/,
     rewrite: (url) =>
       `<iframe src="https://www.figma.com/embed?embed_host=manifold&url=${url}"></iframe>`,
-  },
-  // Twitch is a bit annoying, since it requires the `&parent=DOMAIN` to match
-  {
-    // Twitch: https://www.twitch.tv/videos/1445087149
-    regex: /^https?:\/\/www\.twitch\.tv\/videos\/(\d+)/,
-    rewrite: (id) =>
-      `<iframe src="https://player.twitch.tv/?video=${id}&parent=${DOMAIN}"></iframe>`,
-  },
-  {
-    // Twitch: https://www.twitch.tv/sirsalty
-    regex: /^https?:\/\/www\.twitch\.tv\/([^\/]+)/,
-    rewrite: (channel) =>
-      `<iframe src="https://player.twitch.tv/?channel=${channel}&parent=${DOMAIN}"></iframe>`,
   },
   {
     // Strawpoll: https://strawpoll.com/polls/PbZqoPJelnN
@@ -178,9 +164,7 @@ export function EmbedModal(props: {
                 setInput('')
                 setOpen(false)
               } else {
-                toast.error(
-                  'Your embed site is not allowlisted; please ask to enable it in Discord #api-and-bots.'
-                )
+                toast.error('This embed site is not supported.')
               }
             }}
           >

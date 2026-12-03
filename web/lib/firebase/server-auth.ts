@@ -52,7 +52,7 @@ export const redirectIfLoggedIn = <P extends { [k: string]: any }>(
         console.debug(`Redirecting native platform to ${nativeDest}.`)
         return { redirect: { destination: nativeDest, permanent: false } }
       }
-      // Preserve query params when redirecting (e.g., for iDenfy verification results)
+      // Preserve query params when redirecting
       const queryString =
         Object.keys(restQuery).length > 0
           ? '?' +

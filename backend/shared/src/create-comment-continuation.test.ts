@@ -8,10 +8,6 @@ jest.mock('./utils', () => ({
 }))
 jest.mock('./supabase/init', () => ({ createSupabaseDirectClient: jest.fn() }))
 jest.mock('./supabase/utils', () => ({ updateData: jest.fn() }))
-jest.mock('./new-account-gate', () => ({
-  passesNewAccountGate: jest.fn(async () => true),
-  newAccountGateMessage: jest.fn(),
-}))
 jest.mock('./websockets/helpers', () => ({ broadcastNewComment: jest.fn() }))
 jest.mock('./tiptap', () => ({ anythingToRichText: jest.fn() }))
 jest.mock('./txn/run-txn', () => ({ runTxnInBetQueue: jest.fn() }))
@@ -21,18 +17,12 @@ jest.mock('api/helpers/rate-limit', () => ({
 jest.mock('api/on-create-comment-on-contract', () => ({
   onCreateCommentOnContract: jest.fn(),
 }))
-jest.mock('./social-discussion', () => ({
-  linkCommentToOpenDiscussion: jest.fn(async () => null),
-}))
-jest.mock('./social-posts', () => ({ notifySocial: jest.fn() }))
 
 import {
   createComment,
   createCommentOnContractInternal,
 } from 'api/create-comment'
 import { API } from 'common/api/schema'
-import { linkCommentToOpenDiscussion } from './social-discussion'
-import { notifySocial, SocialRow } from './social-posts'
 import { AuthedUser } from 'api/helpers/endpoint'
 import { onCreateCommentOnContract } from 'api/on-create-comment-on-contract'
 import { Contract } from 'common/contract'
@@ -62,7 +52,7 @@ const contract = {
   mechanism: 'cpmm-1',
   prob: 0.4,
 } as unknown as Contract
-const auth = { uid: 'author', creds: { kind: 'jwt' } } as unknown as AuthedUser
+const auth = { uid: 'author', creds: { kind: 'session' } } as unknown as AuthedUser
 const content = {
   type: 'doc',
   content: [{ type: 'paragraph', content: [{ type: 'text', text: 'hi' }] }],
@@ -108,7 +98,7 @@ test("in a caller's transaction, the comment is read, written and announced thro
   } = await createCommentOnContractInternal(
     'market',
     auth,
-    { content, id: 'c1', socialPostId: 'p1', isRepost: true },
+    { content, id: 'c1' },
     tx as unknown as SupabaseTransaction
   )
   // Validation reads use the transaction's connection, not another one.
@@ -121,7 +111,7 @@ test("in a caller's transaction, the comment is read, written and announced thro
   expect(pg.none).not.toHaveBeenCalled()
   // Not announced until the caller says its transaction has committed.
   expect(broadcastNewComment).not.toHaveBeenCalled()
-  expect(result).toMatchObject({ id: 'c1', socialPostId: 'p1', isRepost: true })
+  expect(result).toMatchObject({ id: 'c1' })
 
   announce()
   expect(broadcastNewComment).toHaveBeenCalledTimes(1)
@@ -191,15 +181,14 @@ test('without a transaction, the comment is written and announced at once', asyn
   expect(broadcastNewComment).toHaveBeenCalledTimes(1)
 })
 
-// The market's comment endpoint. Whether the market, the trade or the thread
-// is also discussed on Yap never decides what it accepts or stores.
+// The market's comment endpoint.
 const comment = (props: Record<string, unknown>) =>
   createComment(
     API.comment.props.parse({ contractId: 'market', ...props }),
     auth,
     {} as never
   ) as Promise<{
-    result: { id: string; content: unknown; isRepost?: boolean }
+    result: { id: string; content: unknown }
     continue: () => Promise<void>
   }>
 const storedComment = () =>
@@ -233,7 +222,7 @@ test('a market comment is stored as written, whatever its length or formatting',
           },
         ],
       },
-      // Far past Yap's 2,000 characters, well inside the market's limit.
+      // Long, but well inside the market's limit.
       {
         type: 'paragraph',
         content: [{ type: 'text', text: 'y'.repeat(2500) }],
@@ -243,38 +232,9 @@ test('a market comment is stored as written, whatever its length or formatting',
   const { result } = await comment({ content: formatted })
   expect(result.content).toEqual(formatted)
   expect(storedComment().content).toEqual(formatted)
-  // An ordinary comment, not a repost.
-  expect(result.isRepost).toBeUndefined()
-  expect(storedComment().socialPostId).toBeUndefined()
 })
 
-test('a market comment joins an open Yap discussion as a copy, before its own notifications', async () => {
-  const parent = { id: 'market-market', root_id: 'market-market' } as SocialRow
-  const row = { id: 'mc-c1', root_id: 'market-market' } as SocialRow
-  jest
-    .mocked(linkCommentToOpenDiscussion)
-    .mockResolvedValueOnce({ parent, row })
-  const { result, continue: next } = await comment({
-    content,
-    replyToBetId: undefined,
-  })
-  // Written and returned before anything about Yap is looked at.
-  expect(linkCommentToOpenDiscussion).not.toHaveBeenCalled()
-  await next()
-  expect(linkCommentToOpenDiscussion).toHaveBeenCalledWith(
-    pg,
-    expect.objectContaining({ id: result.id, contractId: 'market' }),
-    undefined
-  )
-  expect(notifySocial).not.toHaveBeenCalled()
-  expect(
-    jest.mocked(linkCommentToOpenDiscussion).mock.invocationCallOrder[0]
-  ).toBeLessThan(
-    jest.mocked(onCreateCommentOnContract).mock.invocationCallOrder[0]
-  )
-})
-
-test('a trade reply passes its trade on, and a market with no Yap discussion stays a plain comment', async () => {
+test('a trade reply is stored with its trade and notifies once', async () => {
   // The bet the comment replies to.
   pg.one = jest.fn().mockResolvedValue({
     bet_id: 'bet1',
@@ -286,23 +246,7 @@ test('a trade reply passes its trade on, and a market with no Yap discussion sta
   })
   const { continue: next } = await comment({ content, replyToBetId: 'bet1' })
   await next()
-  expect(linkCommentToOpenDiscussion).toHaveBeenCalledWith(
-    pg,
-    expect.anything(),
-    'bet1'
-  )
-  expect(notifySocial).not.toHaveBeenCalled()
-  expect(onCreateCommentOnContract).toHaveBeenCalledTimes(1)
-})
-
-test('a failure on the Yap side leaves an ordinary market comment', async () => {
-  jest
-    .mocked(linkCommentToOpenDiscussion)
-    .mockRejectedValueOnce(new Error('thread unavailable'))
-  const { result, continue: next } = await comment({ content })
-  expect(result.id).toBeTruthy()
-  await expect(next()).resolves.toBeUndefined()
-  // Its own notifications still go out.
+  expect(storedComment().betId).toBe('bet1')
   expect(onCreateCommentOnContract).toHaveBeenCalledTimes(1)
 })
 

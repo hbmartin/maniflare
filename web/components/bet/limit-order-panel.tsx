@@ -37,7 +37,6 @@ import { Row } from '../layout/row'
 import { BinaryOutcomeLabel, PseudoNumericOutcomeLabel } from '../outcome-label'
 import { AmountInput, BuyAmountInput } from '../widgets/amount-input'
 import DropdownMenu from '../widgets/dropdown-menu'
-import { InfoTooltip } from '../widgets/info-tooltip'
 import { ProbabilitySlider } from '../widgets/probability-input'
 import { SliderColor } from '../widgets/slider'
 import { MoneyDisplay } from './money-display'
@@ -577,13 +576,6 @@ export default function LimitOrderPanel(props: {
                   <>
                     Max {!hideYesNo && <BinaryOutcomeLabel outcome={outcome} />}{' '}
                     payout
-                    {isCashContract && (
-                      <InfoTooltip
-                        text="Manifold takes a 10% cut of profits on sweepstakes markets."
-                        className="text-ink-600 ml-1 mt-0.5"
-                        size="sm"
-                      />
-                    )}
                   </>
                 )}
               </div>

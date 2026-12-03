@@ -3,7 +3,6 @@ import { axisBottom, axisRight } from 'd3-axis'
 import { scaleLinear } from 'd3-scale'
 import clsx from 'clsx'
 import { Col } from 'web/components/layout/col'
-import { Title } from 'web/components/widgets/title'
 import { Page } from 'web/components/layout/page'
 import { SEO } from 'web/components/SEO'
 import { SVGChart, formatPct } from 'web/components/charts/helpers'
@@ -22,9 +21,8 @@ const TRADER_THRESHOLD = 15
 const SAMPLING_P = 0.02
 
 export const getStaticProps = async () => {
-  const db = await initSupabaseAdmin()
-
   try {
+    const db = await initSupabaseAdmin()
     const result = await db
       .from('platform_calibration')
       .select('*')

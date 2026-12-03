@@ -1,4 +1,4 @@
-import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/solid'
+import { ChevronDownIcon } from '@heroicons/react/solid'
 import { useContractBets } from 'client-common/hooks/use-bets'
 import { useSubscribeNewComments } from 'client-common/hooks/use-comments'
 import { useEvent } from 'client-common/hooks/use-event'
@@ -13,7 +13,6 @@ import { buildArray } from 'common/util/array'
 import { MINUTE_MS } from 'common/util/time'
 import { groupBy, keyBy, mapValues, sortBy, sumBy, uniq, uniqBy } from 'lodash'
 import { memo, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { Button } from 'web/components/buttons/button'
 import { ParentFeedComment } from 'web/components/comments/comment'
 import { ContractCommentInput } from 'web/components/comments/comment-input'
 import { FeedCommentThread } from 'web/components/comments/comment-thread'
@@ -300,11 +299,6 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
       })
   }, [endOfMessagesRef])
 
-  const [expandGptSummary, setExpandGptSummary] = usePersistentInMemoryState(
-    false,
-    `expand-gpt-summary-${staticContract.id}`
-  )
-
   function getSortLabel(sort: string) {
     if (sort == 'Yes bets') return `Yes ${TRADE_TERM}s`
     if (sort == 'No bets') return `No ${TRADE_TERM}s`
@@ -315,43 +309,16 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
     <Col className={clsx(className, scrollToEnd && 'flex-col-reverse')}>
       <div ref={endOfMessagesRef} />
       <ContractCommentInput
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- explicitly off
         autoFocus={false}
         replyTo={replyTo}
         className="mb-4 mr-px mt-px"
         playContract={staticContract}
         clearReply={clearReply}
         trackingLocation={'contract page'}
-        commentTypes={['comment', 'repost']}
+        commentTypes={['comment']}
         commenterUserIds={commenterUserIds}
       />
-
-      {staticContract.gptCommentSummary && (
-        <Button
-          className="mb-2 rounded-md bg-teal-100 p-4"
-          size="xs"
-          color="none"
-          onClick={() => setExpandGptSummary((e) => !e)}
-        >
-          <Col className="gap-2 p-2">
-            <Row className="items-center gap-2">
-              {expandGptSummary ? (
-                <ChevronUpIcon className="h-5 w-5" />
-              ) : (
-                <ChevronDownIcon className="h-5 w-5" />
-              )}
-              <div className="text-lg">Comments summary</div>
-            </Row>
-            <div
-              className={clsx(
-                'whitespace-pre-line text-left text-sm',
-                !expandGptSummary && 'line-clamp-3'
-              )}
-            >
-              {staticContract.gptCommentSummary}
-            </div>
-          </Col>
-        </Button>
-      )}
 
       {allComments.length > 0 && (
         <Row className="justify-end">

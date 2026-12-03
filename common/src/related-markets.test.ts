@@ -11,7 +11,6 @@ const candidate = (
   closeTime: NOW + 1,
   deleted: false,
   isResolved: false,
-  mechanism: 'cpmm-1' as const,
   visibility: 'public' as const,
   ...overrides,
 })
@@ -30,13 +29,7 @@ describe('isEligibleRelatedMarket', () => {
     expect(isEligibleRelatedMarket(candidate(overrides), NOW)).toBe(false)
   })
 
-  it('accepts an active no-close PERP but not another no-close mechanism', () => {
-    expect(
-      isEligibleRelatedMarket(
-        candidate({ closeTime: undefined, mechanism: 'perp' }),
-        NOW
-      )
-    ).toBe(true)
+  it('rejects a market with no close time', () => {
     expect(
       isEligibleRelatedMarket(candidate({ closeTime: undefined }), NOW)
     ).toBe(false)
@@ -61,19 +54,16 @@ describe('materializeEligibleRelatedMarkets', () => {
       'resolved',
       'unlisted',
       'closed',
-      'no-close-non-perp',
+      'no-close',
     ]
     const currentContracts = [
       identifiedCandidate('eligible-first'),
       identifiedCandidate('unlisted', { visibility: 'unlisted' }),
       identifiedCandidate('deleted', { deleted: true }),
-      identifiedCandidate('eligible-second', {
-        closeTime: undefined,
-        mechanism: 'perp',
-      }),
+      identifiedCandidate('eligible-second'),
       identifiedCandidate('resolved', { isResolved: true }),
       identifiedCandidate('closed', { closeTime: NOW }),
-      identifiedCandidate('no-close-non-perp', { closeTime: undefined }),
+      identifiedCandidate('no-close', { closeTime: undefined }),
     ]
 
     expect(

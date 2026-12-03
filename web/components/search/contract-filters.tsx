@@ -23,10 +23,7 @@ import {
   DEFAULT_SORT,
   DEFAULT_SORTS,
   FILTERS,
-  FILTER_KEY,
-  FOR_YOU_KEY,
   Filter,
-  GROUP_IDS_KEY,
   POLL_SORTS,
   PREDICTION_MARKET_PROB_SORTS,
   PREDICTION_MARKET_SORTS,
@@ -36,8 +33,6 @@ import {
   bountySorts,
   predictionMarketSorts,
 } from '../search'
-import { SweepsToggle } from '../sweeps/sweeps-toggle'
-import { useSweepstakes } from '../sweepstakes-provider'
 import {
   AdditionalFilterPill,
   FilterDropdownPill,
@@ -61,31 +56,20 @@ export function ContractFilters(props: {
   params: SearchParams
   updateParams: (params: Partial<SearchParams>) => void
   topicSlug?: string
-  hideSweepsToggle?: boolean
   // Extra pills rendered as their own row below the sort/filter controls
   // (e.g. topic filters).
   extraFilterPills?: ReactNode
 }) {
-  const {
-    className,
-    params,
-    updateParams,
-    hideSweepsToggle,
-    topicSlug,
-    extraFilterPills,
-  } = props
+  const { className, params, updateParams, extraFilterPills } = props
   const user = useUser()
 
   const {
     s: sort,
     f: filter,
     ct: contractType,
-    sw: isSweepiesString,
     li: liquidity,
     hb: hasBets,
   } = params
-  const isSweeps = isSweepiesString === '1'
-  const { setPrefersPlay } = useSweepstakes()
 
   const selectFilter = (selection: Filter) => {
     if (selection === filter) return
@@ -141,13 +125,6 @@ export function ContractFilters(props: {
     }
   }
 
-  const toggleSweepies = () => {
-    setPrefersPlay(isSweeps)
-    updateParams({
-      sw: isSweeps ? '0' : '1',
-    })
-  }
-
   const hideFilter =
     sort === 'resolve-date' ||
     sort === 'close-date' ||
@@ -171,22 +148,10 @@ export function ContractFilters(props: {
     !DEFAULT_CONTRACT_TYPES.some((ct) => ct == contractType) &&
     contractType !== DEFAULT_CONTRACT_TYPE
 
-  const forYou =
-    params[FOR_YOU_KEY] === '1' && !params[GROUP_IDS_KEY] && filter !== 'news'
-
   return (
     <Col className={clsx('mb-1 mt-2 items-stretch gap-1 ', className)}>
       <LiveRegion message={announcement} />
       <Carousel fadeEdges labelsParentClassName="gap-1 items-center">
-        {isSweeps && !hideSweepsToggle && (
-          <SweepsToggle
-            sweepsEnabled={true}
-            isPlay={!isSweeps}
-            onClick={toggleSweepies}
-            isSmall
-          />
-        )}
-
         <Row
           role="radiogroup"
           aria-label="Sort markets by"
@@ -325,17 +290,6 @@ export function ContractFilters(props: {
             {contractTypeLabel}
           </AdditionalFilterPill>
         )}
-        {forYou && (
-          <AdditionalFilterPill
-            onXClick={() => {
-              updateParams({
-                [FOR_YOU_KEY]: '0',
-              })
-            }}
-          >
-            For you
-          </AdditionalFilterPill>
-        )}
         {!hideFilter &&
           DEFAULT_FILTERS.map((filterValue) => (
             <FilterPill
@@ -388,11 +342,7 @@ export function ContractFilters(props: {
         selectSort={selectSort}
         selectContractType={selectContractType}
         selectLiquidityTier={selectLiquidityFilter}
-        toggleSweepies={toggleSweepies}
         hideFilter={hideFilter}
-        updateParams={updateParams}
-        forYou={forYou}
-        topicSlug={topicSlug}
       />
     </Col>
   )
@@ -406,11 +356,7 @@ function FilterModal(props: {
   selectSort: (selection: Sort) => void
   selectContractType: (selection: ContractTypeType) => void
   selectLiquidityTier: (selection: string) => void
-  toggleSweepies: () => void
   hideFilter: boolean
-  updateParams: (params: Partial<SearchParams>) => void
-  forYou: boolean
-  topicSlug?: string
 }) {
   const {
     open,
@@ -420,21 +366,9 @@ function FilterModal(props: {
     selectContractType,
     selectSort,
     selectLiquidityTier,
-    toggleSweepies,
     hideFilter,
-    updateParams,
-    forYou,
-    topicSlug,
   } = props
-  const {
-    s: sort,
-    f: filter,
-    ct: contractType,
-    sw: isSweepiesString,
-    li: liquidityTier,
-  } = params
-
-  const user = useUser()
+  const { s: sort, f: filter, ct: contractType, li: liquidityTier } = params
 
   const sortItems =
     contractType == 'BOUNTIED_QUESTION'
@@ -478,27 +412,6 @@ function FilterModal(props: {
                     {filterLabel}
                   </FilterPill>
                 ))}
-              <FilterPill
-                selected={isSweepiesString === '1'}
-                onSelect={toggleSweepies}
-              >
-                Sweepstakes
-              </FilterPill>
-              {user && (
-                <FilterPill
-                  disabled={!!topicSlug}
-                  selected={forYou}
-                  onSelect={() => {
-                    updateParams({
-                      [FOR_YOU_KEY]: forYou ? '0' : '1',
-                      [GROUP_IDS_KEY]: '', // Clear any topic selection when toggling For You
-                      [FILTER_KEY]: filter === 'news' ? 'open' : filter,
-                    })
-                  }}
-                >
-                  For you
-                </FilterPill>
-              )}
             </Row>
           </Col>
         )}

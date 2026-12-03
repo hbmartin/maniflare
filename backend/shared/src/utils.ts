@@ -24,13 +24,12 @@ import * as utc from 'dayjs/plugin/utc'
 import * as admin from 'firebase-admin'
 import { first, uniq } from 'lodash'
 import { log } from 'shared/monitoring/log'
-import { metrics } from 'shared/monitoring/metrics'
 import {
   createSupabaseDirectClient,
   SupabaseDirectClient,
   SupabaseTransaction,
 } from 'shared/supabase/init'
-export { log, metrics }
+export { log }
 dayjs.extend(utc)
 dayjs.extend(timezone)
 
@@ -114,10 +113,8 @@ export const revalidateStaticProps = async (
     )
 
     if (resp.ok) {
-      // metrics.inc('vercel/revalidations_succeeded', { path: pathToRevalidate })
       log('Revalidated', pathToRevalidate)
     } else {
-      // metrics.inc('vercel/revalidations_failed', { path: pathToRevalidate })
       try {
         const json = await resp.json()
         log.error(
@@ -138,10 +135,7 @@ export async function revalidateContractStaticProps(contract: {
   creatorUsername: string
   slug: string
 }) {
-  await Promise.all([
-    revalidateStaticProps(contractPath(contract)),
-    revalidateStaticProps(`/embed${contractPath(contract)}`),
-  ])
+  await revalidateStaticProps(contractPath(contract))
 }
 
 /**

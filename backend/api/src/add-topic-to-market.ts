@@ -4,7 +4,6 @@ import {
   UNRANKED_GROUP_ID,
   UNSUBSIDIZED_GROUP_ID,
 } from 'common/supabase/groups'
-import { upsertGroupEmbedding } from 'shared/helpers/embeddings'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { from, renderSql, select, where } from 'shared/supabase/sql-builder'
 import {
@@ -76,7 +75,6 @@ export const addOrRemoveTopicFromContract: APIHandler<'market/:contractId/group'
 
     const continuation = async () => {
       await revalidateContractStaticProps(contract)
-      await upsertGroupEmbedding(createSupabaseDirectClient(), groupId)
     }
 
     return {

@@ -13,11 +13,9 @@ import {
   calculatePositionFreeLoan,
   canClaimDailyFreeLoan,
   canTakeLoans,
-  filterLoanEquityMetrics,
   isMarketEligibleForLoan,
   getMidnightPacific,
 } from 'common/loans'
-import { Contract } from 'common/contract'
 import { isUserBanned, getUserBanMessage } from 'common/ban-utils'
 import { UserBan } from 'common/user'
 import { Txn } from 'common/txn'
@@ -37,11 +35,6 @@ import {
 import { runTransactionWithRetries } from 'shared/transact-with-retries'
 import { betsQueue } from 'shared/helpers/fn-queue'
 import { incrementLoanFieldsQuery } from 'shared/helpers/user-contract-loans'
-import {
-  getFreeLoanRate,
-  getMaxLoanNetWorthPercent,
-} from 'common/supporter-config'
-import { getActiveSupporterEntitlements } from 'shared/supabase/entitlements'
 
 export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
   const pg = createSupabaseDirectClient()
@@ -52,14 +45,13 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
     throw new APIError(404, `User ${userId} not found`)
   }
 
-  // Daily free loans are open to everyone, verified or not — they're borrowed
-  // against the user's own positions. Accounts under an admin hold
-  // ('requires_verification') or explicitly blocked ('ineligible', which
-  // includes superbans and legacy expired/denied verification) are held back.
+  // Daily free loans are open to everyone — they're borrowed against the
+  // user's own positions. Bonus-blocked accounts ('ineligible', e.g.
+  // super-banned) are held back.
   if (!canTakeLoans(user)) {
     throw new APIError(
       403,
-      'Your account is not eligible for daily free loans. Complete identity verification, or contact info@manifold.markets if you think this is a mistake.'
+      'Your account is not eligible for daily free loans.'
     )
   }
 
@@ -131,18 +123,11 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
             )
           }
 
-          // Fetch user's supporter entitlements to determine loan rate
-          const entitlements = await getActiveSupporterEntitlements(tx, userId)
-          const freeLoanRate = getFreeLoanRate(entitlements)
-          const maxLoanPercent = getMaxLoanNetWorthPercent(entitlements)
-
           const midnightPT = getMidnightPacific()
 
           const { amount, distributions } = await planFreeLoan(
             tx,
             userId,
-            freeLoanRate,
-            maxLoanPercent,
             midnightPT
           )
 
@@ -219,8 +204,6 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
 const planFreeLoan = async (
   tx: SupabaseTransaction,
   userId: string,
-  freeLoanRate: number,
-  maxLoanPercent: number,
   midnightPT: Date
 ) => {
   // Get all unresolved contract metrics and contracts
@@ -229,10 +212,9 @@ const planFreeLoan = async (
   const contractsById = keyBy(contracts, 'id')
 
   // Calculate portfolio value (net of loans) and loan totals.
-  // Perps neither receive loans nor collateralize them — exclude from equity.
   const { value: portfolioValueNet } = getUnresolvedStatsForToken(
     'MANA',
-    filterLoanEquityMetrics(metrics, contractsById),
+    metrics,
     contractsById
   )
 
@@ -241,8 +223,8 @@ const planFreeLoan = async (
   // Note: Balance is not included since loans are taken against positions.
   const equity = Math.max(0, portfolioValueNet)
 
-  // Calculate limits based on equity (tier-specific max loan)
-  const maxLoan = calculateMaxGeneralLoanAmount(equity, maxLoanPercent)
+  // Calculate limits based on equity
+  const maxLoan = calculateMaxGeneralLoanAmount(equity)
   const dailyLimit = calculateDailyLoanLimit(equity)
 
   // Get today's loans (since midnight PT)
@@ -262,7 +244,6 @@ const planFreeLoan = async (
     if (!contract) return false
     if (contract.token !== 'MANA') return false
     if (contract.isResolved) return false
-    if ((contract as Contract).mechanism === 'perp') return false // perps excluded from loans
     if ((m.payout ?? 0) <= 0 && (m.invested ?? 0) <= 0) return false
 
     // Check market eligibility
@@ -347,8 +328,7 @@ const planFreeLoan = async (
   const positionFreeLoan = eligibleMetrics.map((m) => {
     const baseFreeLoan = calculatePositionFreeLoan(
       m.payout ?? 0,
-      m.invested ?? 0,
-      freeLoanRate
+      m.invested ?? 0
     )
 
     const contract = contractsById[m.contractId]

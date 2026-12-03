@@ -155,12 +155,7 @@ async function runTxnInternal(
           [toId]
         )
       )
-    } else if (
-      toType === 'CHARITY' ||
-      toType === 'BANK' ||
-      toType === 'CONTRACT' ||
-      toType === 'AD'
-    ) {
+    } else if (toType === 'BANK' || toType === 'CONTRACT') {
       // do nothing
     } else {
       throw new APIError(

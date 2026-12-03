@@ -12,8 +12,6 @@ import {
 } from 'shared/supabase/init'
 import { updateData } from 'shared/supabase/utils'
 import { revalidateStaticProps } from 'shared/utils'
-import { syncSocialPostFromComment } from 'shared/social-discussion'
-import { lockSocialThread } from 'shared/social-posts'
 
 export const editComment: APIHandler<'edit-comment'> =
   onlyUsersWhoCanPerformAction('comment', async (props, auth) => {
@@ -33,14 +31,6 @@ export const editComment: APIHandler<'edit-comment'> =
       if (editor.id !== comment.userId && !isAdminId(editor.id))
         throw new APIError(403, 'User is not the creator of the comment.')
 
-      // An edit made on the market follows the market's rules and stores the
-      // document as written. If the comment is also on Yap, its copy there is
-      // brought up to date in the same transaction, under the thread lock.
-      const linked = await tx.oneOrNone<{ id: string }>(
-        'select id from social_posts where market_comment_id=$1 and deleted_time is null',
-        [commentId]
-      )
-      if (linked) await lockSocialThread(tx, linked.id)
       await editCommentContentInternal(
         tx,
         contract,
@@ -48,7 +38,6 @@ export const editComment: APIHandler<'edit-comment'> =
         editor.id,
         contentJson
       )
-      if (linked) await syncSocialPostFromComment(tx, linked.id, contentJson)
     })
     await revalidateStaticProps(contractPath(contract))
 

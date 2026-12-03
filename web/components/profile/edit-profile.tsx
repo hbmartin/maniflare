@@ -1,6 +1,6 @@
 import { PrivateUser, User } from 'common/user'
 
-import { ReactNode, useCallback, useState } from 'react'
+import { useCallback, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
@@ -68,7 +68,6 @@ export const EditProfile = (props: {
   const [bio, setBio] = useState(user.bio || '')
   const [website, setWebsite] = useState(user.website || '')
   const [twitterHandle, setTwitterHandle] = useState(user.twitterHandle || '')
-  const [discordHandle, setDiscordHandle] = useState(user.discordHandle || '')
 
   const getUpdates = useCallback(() => {
     const updates: { [key: string]: string } = {}
@@ -78,13 +77,11 @@ export const EditProfile = (props: {
       updates.website = website.trim()
     if (twitterHandle.trim() !== (user.twitterHandle || '').trim())
       updates.twitterHandle = twitterHandle.trim()
-    if (discordHandle.trim() !== (user.discordHandle || '').trim())
-      updates.discordHandle = discordHandle.trim()
     if (name.trim() !== (user.name || '').trim()) updates.name = name.trim()
     if (username.trim() !== (user.username || '').trim())
       updates.username = username.trim()
     return updates
-  }, [bio, website, twitterHandle, discordHandle, name, username, user])
+  }, [bio, website, twitterHandle, name, username, user])
   const updates = getUpdates()
 
   const handleSave = async () => {
@@ -156,9 +153,7 @@ export const EditProfile = (props: {
     <Col className="gap-5">
       {/* Avatar Section */}
       <Col className="gap-2">
-        <label className="text-ink-600 text-sm font-medium">
-          Profile Picture
-        </label>
+        <div className="text-ink-600 text-sm font-medium">Profile Picture</div>
         <Row className="items-center gap-4">
           {avatarLoading ? (
             <div className="flex h-20 w-20 items-center justify-center">
@@ -203,8 +198,14 @@ export const EditProfile = (props: {
 
       {/* Display Name */}
       <Col className="gap-2">
-        <label className="text-ink-600 text-sm font-medium">Display name</label>
+        <label
+          htmlFor="display-name"
+          className="text-ink-600 text-sm font-medium"
+        >
+          Display name
+        </label>
         <Input
+          id="display-name"
           disabled={loadingName}
           type="text"
           placeholder="Display name"
@@ -225,8 +226,11 @@ export const EditProfile = (props: {
 
       {/* Username */}
       <Col className="gap-2">
-        <label className="text-ink-600 text-sm font-medium">Username</label>
+        <label htmlFor="username" className="text-ink-600 text-sm font-medium">
+          Username
+        </label>
         <Input
+          id="username"
           disabled={loadingUsername}
           type="text"
           placeholder="Username"
@@ -266,17 +270,10 @@ export const EditProfile = (props: {
         setValue={setTwitterHandle}
         placeholder="username"
       />
-      <EditUserField
-        label="Discord"
-        field="discordHandle"
-        value={discordHandle}
-        setValue={setDiscordHandle}
-        placeholder="username#0000"
-      />
 
       {/* Email (read-only) */}
       <Col className="gap-2">
-        <label className="text-ink-600 text-sm font-medium">Email</label>
+        <div className="text-ink-600 text-sm font-medium">Email</div>
         <div className="text-ink-500 text-sm">{privateUser.email ?? '—'}</div>
       </Col>
 

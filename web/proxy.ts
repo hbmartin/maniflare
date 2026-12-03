@@ -4,18 +4,10 @@ import { NextResponse, type NextRequest } from 'next/server'
 export async function proxy(req: NextRequest) {
   const url = req.nextUrl
 
-  // Handle play parameter removal for all requests
+  // Strip the legacy play parameter from old links
   if (url.searchParams.has('play')) {
-    const playValue = url.searchParams.get('play')
     url.searchParams.delete('play')
-
-    if (playValue === 'false') {
-      // Redirect to path with --cash suffix and no query parameters
-      const newUrl = new URL(url.pathname + '--cash', url.origin)
-      return NextResponse.redirect(newUrl, 308)
-    } else {
-      return NextResponse.redirect(url, 308)
-    }
+    return NextResponse.redirect(url, 308)
   }
 
   // Only run API proxy logic for API requests
@@ -45,8 +37,6 @@ export const config = {
     // Contract pages - be specific about the format
     // This matches /username/contract-slug but not / or /browse etc
     '/([^/]+)/([^/]+)',
-    // Embed pages
-    '/embed/([^/]+)/([^/]+)',
   ],
 }
 

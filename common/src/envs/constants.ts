@@ -11,42 +11,10 @@ export const CONFIGS: { [env: string]: EnvConfig } = {
   DEV: DEV_CONFIG,
 }
 
-export const TWOMBA_CASHOUT_ENABLED = true
-export const SWEEP_PRODUCTION_ENABLED = false
-export const SPICE_PRODUCTION_ENABLED = false
-export const STRIPE_PAYMENTS_ENABLED = true
-export const SPICE_TO_MANA_CONVERSION_RATE = 1
-export const CASH_TO_MANA_CONVERSION_RATE = 100
-export const MIN_CASH_DONATION = 25
-export const MIN_SPICE_DONATION = 25000
-export const CASH_TO_CHARITY_DOLLARS = 1
-export const NY_FL_CASHOUT_LIMIT = 5000
-export const DOLLAR_PURCHASE_LIMIT = 5000
-
-export const SPICE_NAME = 'Prize Point'
-export const SWEEPIES_NAME = 'sweepcash'
-export const SPICE_MARKET_TOOLTIP = `Prize market! Earn ${SPICE_NAME}s on resolution`
-export const SWEEPIES_MARKET_TOOLTIP = `Sweepstakes market! Win real cash prizes.`
-export const CASH_SUFFIX = '--cash'
-
 export const TRADE_TERM = 'bet'
 export const TRADED_TERM = 'bet'
 export const TRADING_TERM = 'betting'
 export const TRADER_TERM = 'trader'
-
-// Compiled default for perpetual futures (ManiPerp). The API's runtime
-// PERP_TRADING_MODE can select enabled, reduce-only, or halted without a source
-// edit; this flag remains the default when that environment setting is absent.
-// The oracle/liquidation/funding risk engine deliberately keeps running.
-// See backend/shared/src/perps/README.md for incident controls.
-export const PERPS_ENABLED = true
-
-// Testing-only escape hatch: bypass the "oracle price too old" check in the
-// perp engine's open/close paths. MUST be false in prod — a stale feed lets
-// traders cherry-pick a favorable cached price. For local dev without the
-// scheduler running, create test markets with a very large
-// maxOraclePriceAgeMs instead of flipping this.
-export const PERPS_SKIP_ORACLE_FRESHNESS = false
 
 export const ENV_CONFIG = CONFIGS[ENV]
 
@@ -56,9 +24,6 @@ export function isAdminId(id: string) {
 
 export function isModId(id: string) {
   return MOD_IDS.includes(id)
-}
-export function isSweepstakesModId(id: string) {
-  return SWEEPSTAKES_MOD_IDS.includes(id)
 }
 export const DOMAIN = ENV_CONFIG.domain
 export const FIREBASE_CONFIG = ENV_CONFIG.firebaseConfig
@@ -73,10 +38,6 @@ export const AUTH_COOKIE_NAME = `FBUSER_${PROJECT_ID.toUpperCase().replace(
 // Manifold's domain or any subdomains thereof
 export const CORS_ORIGIN_MANIFOLD = new RegExp(
   '^https?://(?:[a-zA-Z0-9\\-]+\\.)*' + escapeRegExp(ENV_CONFIG.domain) + '$'
-)
-
-export const CORS_ORIGIN_CHARITY = new RegExp(
-  '^https?://(?:[a-zA-Z0-9\\-]+\\.)*' + escapeRegExp('manifund.org') + '$'
 )
 
 // Vercel deployments, used for testing.
@@ -244,15 +205,6 @@ export const MOD_IDS = [
   '9pduED6AAYSDeHBRRvMNxONVzMJ2', // Quroe
 ]
 
-export const SWEEPSTAKES_MOD_IDS = [
-  'uglwf3YKOZNGjjEXKc5HampOFRE2', // SirSalty
-  'KHX2ThSFtLQlau58hrjtCX7OL2h2', // shankypanky (stefanie)
-  '2VhlvfTaRqZbFn2jqxk2Am9jgsE2', // Gabrielle
-  'HTbxWFlzWGeHUTiwZvvF0qm8W433', // Conflux
-  'YGZdZUSFQyM8j2YzPaBqki8NBz23', // jack
-  'JlVpsgzLsbOUT4pajswVMr0ZzmM2', // Joshua
-]
-
 export const MVP = ['Eliza', 'Gabrielle', 'jacksonpolack']
 
 export const VERIFIED_USERNAMES = [
@@ -365,53 +317,6 @@ export const BANNED_TRADING_USER_IDS = [
   // End of ghost of evan accounts
 ]
 
-export const PARTNER_USER_IDS: string[] = [
-  'sTUV8ejuM2byukNZp7qKP2OKXMx2', // NFL
-  'rFJu0EIdR6RP8d1vHKSh62pbnbH2', // SimonGrayson
-  'cb6PJqGOSVPEUhprDHCKWWMuJqu1', // DanMan314
-  'HTbxWFlzWGeHUTiwZvvF0qm8W433', // Conflux
-  'YGZdZUSFQyM8j2YzPaBqki8NBz23', // jack
-  'hDq0cvn68jbAUVd6aWIU9aSv9ZA2', // strutheo
-  'OEbsAczmbBc4Sl1bacYZNPJLLLc2', // SirCryptomind
-  'JlVpsgzLsbOUT4pajswVMr0ZzmM2', // Joshua
-  'xQqqZqlgcoSxTgPe03BiXmVE2JJ2', // Soli
-  'Iiok8KHMCRfUiwtMq1tl5PeDbA73', // Lion
-  'SqOJYkeySMQjqP3UAypw6DxPx4Z2', // Shump
-  'hqdXgp0jK2YMMhPs067eFK4afEH3', // Eliza
-  'BgCeVUcOzkexeJpSPRNomWQaQaD3', // SemioticRivalry
-  'X1xu1kvOxuevx09xuR2urWfzf7i1', // KeenenWatts
-  '4juQfJkFnwX9nws3dFOpz4gc1mi2', // jacksonpolack
-  '8WEiWcxUd7QLeiveyI8iqbSIffU2', // goblinodds
-  'Iua2KQvL6KYcfGLGNI6PVeGkseo1', // Ziddletwix
-  'GRaWlYn2fNah0bvr6OW28l28nFn1', // cash
-  'ZKkL3lFRFaYfiaT9ZOdiv2iUJBM2', // mint
-  'hRbPwezgxnat6GpJQxoFxq1xgUZ2', // AmmonLam
-  'foOeshHZOET3yMvRTMPINpnb8Bj2', // PunishedFurry
-  'EBGhoFSxRtVBu4617SLZUe1FeJt1', // FranklinBaldo
-  '4xOTMCIOkGesdJft50wVFZFb5IB3', // Tripping
-  'srFlJRuVlGa7SEJDM4cY9B5k4Lj2', // Bayesian
-  'H6b5PWELWfRV6HhyHAlCGq7yJJu2', // AndrewG
-  'EJQOCF3MfLTFYbhiKncrNefQDBz1', // chrisjbillington
-  '7HhTMy4xECaVKvl5MmEAfVUkRCS2', // KevinBurke
-  'oPxjIzlvC5fRbGCaVgkvAiyoXBB2', // mattyb
-  'OdBj5DW6PbYtnImvybpyZzfhb133', // jim
-  'm5K4FlZLo0aeDd5Z7W4xX3TAGHs1', // JeffBerman
-  'LmtawaGf6jO0oFGzth1UCrUXFW82', // AaronSimansky
-]
-
-export const NEW_USER_HERLPER_IDS = [
-  '2VhlvfTaRqZbFn2jqxk2Am9jgsE2', // Gabrielle
-  'BgCeVUcOzkexeJpSPRNomWQaQaD3', // SemioticRivalry
-  'rQPOELuW5zaapaNPnBYQBMoonk92', // Tumbles
-  'tlmGNz9kjXc2EteizMORes4qvWl2', // Stephen
-  'AJwLWoo3xue32XIiAVrL5SyR1WB2', // Ian
-  'uglwf3YKOZNGjjEXKc5HampOFRE2', // D4vid
-  'cA1JupYR5AR8btHUs2xvkui7jA93', // Genzy
-  'srFlJRuVlGa7SEJDM4cY9B5k4Lj2', // Bayesian
-  'Gg7t9vPD4WPD1iPgj9RUFLYTxgH2', // nikki
-  'OdBj5DW6PbYtnImvybpyZzfhb133', // jim
-]
-
 // Accounts that create markets in bulk (ManifoldPolitics made 46 election
 // conditionals in one evening). Their followers still get the in-app
 // notification for each new market, but not the "<creator> asked <question>"
@@ -435,8 +340,6 @@ export const HIDE_FROM_LEADERBOARD_USER_IDS = [
   'BhNkw088bMNwIFF2Aq5Gg9NTPzz1', // acc
   'tRZZ6ihugZQLXPf6aPRneGpWLmz1', // ManifoldLove
 ]
-
-export const INSTITUTIONAL_PARTNER_USER_IDS: string[] = []
 
 // @mods: tagging this account in a comment files a mod report
 export const MODS_USER_ID = 'WQJ92QkoqDPuyj6DAZ5lR6g1x573'
@@ -470,14 +373,8 @@ export function supabaseConsoleTxnPath(txnId: string) {
   return `https://supabase.com/dashboard/project/${ENV_CONFIG.supabaseInstanceId}/editor/${tableId}?filter=id%3Aeq%3A${txnId}`
 }
 
-export const GOOGLE_PLAY_APP_URL =
-  'https://play.google.com/store/apps/details?id=com.markets.manifold'
-export const APPLE_APP_URL =
-  'https://apps.apple.com/us/app/manifold-markets/id6444136749'
-
 export const TEN_YEARS_SECS = 60 * 60 * 24 * 365 * 10
 
-export const DESTINY_GROUP_SLUG = 'destinygg'
 export const PROD_MANIFOLD_LOVE_GROUP_SLUG = 'manifoldlove-relationships'
 
 export const RATING_GROUP_SLUGS = ['nonpredictive', 'unsubsidized']
@@ -488,7 +385,6 @@ export const GROUP_SLUGS_TO_IGNORE_IN_MARKETS_EMAIL = [
   'bugs',
   'manifold-leagues',
   ...RATING_GROUP_SLUGS,
-  DESTINY_GROUP_SLUG,
   PROD_MANIFOLD_LOVE_GROUP_SLUG,
 ]
 
@@ -645,14 +541,12 @@ export const RESERVED_PATHS = [
   'stats',
   'store',
   'styles',
-  'supporter',
   'swipe',
   'team',
   'terms',
   'todo',
   'tournament',
   'tournaments',
-  'twitch',
   'twitter',
   'umami',
   'user',
@@ -665,6 +559,3 @@ export const RESERVED_PATHS = [
   'wrapped',
   'yc-s23',
 ]
-
-export const MANA_PURCHASE_RATE_CHANGE_DATE = new Date('2024-05-16T18:20:00Z')
-export const MANA_PURCHASE_RATE_REVERT_DATE = new Date('2024-09-17T17:06:00Z') // commit date of sweepcash - PR #2840 5e8b46d8

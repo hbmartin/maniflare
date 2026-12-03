@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Windows-compatible deploy script for the scheduler.
-# Run from Git Bash: ./deploy-scheduler-windows.sh [dev|prod] [main|perps]
+# Run from Git Bash: ./deploy-scheduler-windows.sh [dev|prod]
 #
 # Differences from deploy-scheduler.sh:
 # - Replaces `yarn build` with the build steps run directly in bash
@@ -19,13 +19,6 @@ IP_ADDRESS_NAME="scheduler-east"
 REGION="us-east4"
 ZONE="us-east4-a"
 ENV=${1:-dev}
-# Which job set this instance runs (SCHEDULER_JOBS in scheduler/src/jobs):
-#   all   — every job on one instance (local single-instance mode; rejected by this deploy script)
-#   main  — everything except the PERP jobs (instance: scheduler)
-#   perps — only the PERP oracle/funding jobs (instance: scheduler-perps)
-# DEV and PROD require an explicit main/perps pair so the 2s oracle tick never
-# shares an event loop with heavy batch jobs, which stall it for minutes.
-TARGET=${2:-all}
 
 case $ENV in
     dev)
@@ -40,34 +33,6 @@ case $ENV in
       echo "Invalid environment; must be dev or prod."
       exit 1
 esac
-
-case $TARGET in
-    all|main|perps) ;;
-    *)
-      echo "Invalid target; must be all, main, or perps."
-      exit 1
-esac
-
-if [ "$TARGET" = "all" ]; then
-    echo "$ENV runs a split scheduler pair. Deploy each instance explicitly:"
-    echo "  ./deploy-scheduler-windows.sh $ENV main    # batch jobs (instance: scheduler)"
-    echo "  ./deploy-scheduler-windows.sh $ENV perps   # PERP oracle/funding jobs (instance: scheduler-perps)"
-    echo "Deploy main first, then perps, so the PERP jobs never run on two instances at once."
-    exit 1
-fi
-
-if [ "$TARGET" = "perps" ]; then
-    # The PERP jobs are lightweight (feed fetches + per-contract engine
-    # updates); what they need is an unshared event loop, not a big machine.
-    SERVICE_NAME="scheduler-perps"
-    MACHINE_TYPE=e2-small
-fi
-
-# Resolve paths relative to this script so it works from any cwd, and so the
-# Docker build context (.) below is the scheduler dir.
-cd "$(dirname "$0")"
-
-echo "Deploy start time: $(date "+%Y-%m-%d %I:%M:%S %p")"
 
 GIT_REVISION=$(git rev-parse --short HEAD)
 TIMESTAMP=$(date +"%s")
@@ -147,8 +112,7 @@ STARTUP_SCRIPT="../deploy/cos-container-startup.sh"
 ENV_FILE="dist/container-env"
 printf '%s\n' \
     "NEXT_PUBLIC_FIREBASE_ENV=${NEXT_PUBLIC_FIREBASE_ENV}" \
-    "GOOGLE_CLOUD_PROJECT=${GCLOUD_PROJECT}" \
-    "SCHEDULER_JOBS=${TARGET}" > "${ENV_FILE}"
+    "GOOGLE_CLOUD_PROJECT=${GCLOUD_PROJECT}" > "${ENV_FILE}"
 
 METADATA_ARGS=(
   --metadata container-image=${IMAGE_URL},container-name=${SERVICE_NAME},google-logging-enabled=true
@@ -159,12 +123,6 @@ METADATA_ARGS=(
 if [ "${INSTANCE_EXISTS}" = false ]; then
 #    If you just deleted the instance you don't need this line
 #    gcloud compute addresses create ${SERVICE_NAME} --project ${GCLOUD_PROJECT} --region ${REGION}
-    ADDRESS_ARGS=()
-    if [ "${TARGET}" != "perps" ]; then
-        # No reserved address for perps: that instance is egress-only (reach
-        # its status page via the ephemeral IP or the GCP console).
-        ADDRESS_ARGS=(--address ${IP_ADDRESS_NAME})
-    fi
     #   https://cloud.google.com/sdk/gcloud/reference/compute/instances/create
     gcloud compute instances create ${SERVICE_NAME} \
            --project ${GCLOUD_PROJECT} \
@@ -174,7 +132,7 @@ if [ "${INSTANCE_EXISTS}" = false ]; then
            --machine-type ${MACHINE_TYPE} \
            --scopes default,cloud-platform \
            --tags http-server \
-           "${ADDRESS_ARGS[@]}" \
+           --address ${IP_ADDRESS_NAME} \
            "${METADATA_ARGS[@]}"
 else
     # One-time migration for VMs made with create-with-container: the old

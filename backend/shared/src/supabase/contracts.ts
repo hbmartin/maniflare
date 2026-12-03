@@ -9,8 +9,6 @@ import { isAdminId } from 'common/envs/constants'
 import { convertAnswer, convertContract } from 'common/supabase/contracts'
 import { Tables } from 'common/supabase/utils'
 import { camelCase, groupBy, mapValues, sortBy, uniq } from 'lodash'
-import { generateEmbeddings } from 'shared/helpers/openai-utils'
-import { aiModels, promptAI } from 'shared/helpers/prompt-ai'
 import { SupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect, log } from 'shared/utils'
 import { broadcastUpdatedContract } from 'shared/websockets/helpers'
@@ -38,15 +36,7 @@ export const getUniqueBettorIds = async (
     `
       select distinct user_id
       from contract_bets
-      where contract_id = $1
-
-      union
-
-      select user_id
-      from contract_perp_events
-      where contract_id = $1
-        and user_id is not null
-        and event_type in ('open', 'add', 'close')`,
+      where contract_id = $1`,
     [contractId]
   )
   return res.map((r) => r.user_id as string)
@@ -159,7 +149,7 @@ export const getContractGroupMemberIds = async (
   return contractGroupMemberIds.map((r) => r.member_id)
 }
 
-export const isContractNonPredictive = async (contract: Contract) => {
+export const isContractNonPredictive = (contract: Contract) => {
   const isStonk = contract.outcomeType === 'STONK'
   if (isStonk) return true
 
@@ -167,71 +157,8 @@ export const isContractNonPredictive = async (contract: Contract) => {
     (contract.question.trim().toLowerCase().includes('coin') &&
       contract.question.trim().toLowerCase().includes('flip')) ||
     contract.question.trim().toLowerCase().includes('Daily 4 sided dice roll')
-  if (questionIncludesDailyCoinflip) return true
-
-  if (contract.creatorUsername === 'ManifoldLove') return true
-
-  // Check for self-referential markets using Gemini
-  const systemPrompt = `You are a market analysis assistant. Your task is to determine if a market question is self-referential - meaning it refers to itself, its own traders, or its own resolution in a way that makes it non-predictive. Non-sensical markets are not predictive, either.
-
-Examples of self-referential markets:
-${unrankedMarketExamples}
-
-Examples of non-self-referential markets:
-- "Will the S&P 500 be above 5000 by the end of 2024?"
-- "Will Biden win the 2024 election?"
-- "Will SpaceX launch Starship in 2024?"
-
-Respond with a JSON object containing:
-{
-  "isSelfReferential": boolean,
-}`
-
-  try {
-    const result = await promptAI<{ isSelfReferential?: boolean }>(
-      contract.question,
-      {
-        model: aiModels.haiku,
-        system: systemPrompt,
-        parseAsJson: true,
-      }
-    )
-    log('isContractNonPredictive AI result:', result)
-    return !!result.isSelfReferential
-  } catch (error) {
-    log.error('Error checking for self-referential market:', {
-      error: error instanceof Error ? error.message : String(error),
-    })
-    return false // Default to false if we can't determine
-  }
+  return questionIncludesDailyCoinflip
 }
-
-const unrankedMarketExamples = `
-Will all individual "YES" traders in this market a unique MAX PAYOUT when this market closes?
-
-One year from now, will the percentage that this question resolves YES (as shown by Manifold) be above 50%?
-
-Daily coinflip
-
-Will my net worth be above Ṁ20,000 in a week?
-
-Will the standard deviation of the bets on this question exceed 80?
-
-Will this question get X traders before April 1 first 2025
-
-Will this question get over 999.5 traders by 2030
-
-Will this market get at least 77 traders by the end of 2025?
-
-If this market stays ≥97% for 24 hours straight, it resolves YES. If it stays ≤3% for 24 hours straight, it resolves NO.
-Will 'Will the majority of traders hold "no" when this market closes?' close with a trader holding >=500 shares?
-
-Will this market have less than 25 participants on close (in one day)?
-
-Will this market resolve between 30.01% and 69.99%?
-
-This market resolves YES if chance >=50% at time of closing January 9th. Otherwise NO.
-`
 
 export const getContractPrivacyWhereSQLFilter = (
   uid: string | undefined,
@@ -245,9 +172,6 @@ export const getContractPrivacyWhereSQLFilter = (
      OR ${isAdminId(uid ?? '_')}
      OR exists(
          select 1 from contract_bets where contract_id = ${contractIdString} and user_id = '${uid}')
-     OR exists(
-         select 1 from contract_perp_events where contract_id = ${contractIdString} and user_id = '${uid}'
-           and event_type in ('open', 'add', 'close'))
      ))`
   return !!creatorId && !!uid && creatorId === uid
     ? ''
@@ -266,23 +190,6 @@ export const getUsersWithAccessToContract = async (
     `,
     [contract.id],
     (row: { member_id: string }) => row.member_id
-  )
-}
-
-export const generateContractEmbeddings = async (
-  contract: Contract,
-  pg: SupabaseDirectClient
-) => {
-  const embedding = await generateEmbeddings(contract.question)
-  if (!embedding) return
-
-  return await pg.one(
-    `insert into contract_embeddings (contract_id, embedding)
-            values ($1, $2)
-            on conflict (contract_id) do nothing
-            returning embedding
-          `,
-    [contract.id, embedding]
   )
 }
 
@@ -334,17 +241,4 @@ export const updateContractNativeColumns = async (
   ) as Partial<Contract> & { id: string }
   broadcastUpdatedContract(newContract.visibility, updatedValues)
   return newContract
-}
-
-export const boostContractImmediately = async (
-  pg: SupabaseDirectClient,
-  contract: Contract
-) => {
-  await updateContractNativeColumns(pg, contract.id, {
-    boosted: true,
-    importance_score: Math.min(
-      Math.max(contract.importanceScore + 0.5, 0.9),
-      1
-    ),
-  })
 }

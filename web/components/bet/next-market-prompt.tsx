@@ -217,8 +217,12 @@ function TriggeredNextMarketPrompt(props: {
       !cancelled && isABTestAssignmentCurrent(`user:${user.id}`)
     const load = async () => {
       const [related, recentlyBet] = await Promise.all([
-        api('get-related-markets', { contractId: contract.id, limit: 25 })
-          .then((r) => r.marketsFromEmbeddings)
+        api('get-related-markets-by-group', {
+          contractId: contract.id,
+          limit: 25,
+          offset: 0,
+        })
+          .then((r) => r.groupContracts)
           .catch(() => [] as Contract[]),
         api('get-user-contract-metrics-with-contracts', {
           userId: user.id,
@@ -333,14 +337,15 @@ function TriggeredNextMarketPrompt(props: {
           if (!isCurrent()) return
           let request = requests.get(seedId)
           if (!request) {
-            request = api('get-related-markets', {
+            request = api('get-related-markets-by-group', {
               contractId: seedId,
               limit: 25,
+              offset: 0,
             })
               .then(async (r) => {
                 if (!isCurrent()) return
                 const { ready } = await hydrate(
-                  r.marketsFromEmbeddings,
+                  r.groupContracts,
                   new Set([
                     ...options.excludeContractIds,
                     ...queueRef.current.shown.map((c) => c.id),

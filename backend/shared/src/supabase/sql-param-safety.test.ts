@@ -297,14 +297,15 @@ describe('handlers against Postgres', () => {
 
   it('update-notif-settings writes the preference', async () => {
     await db.query(`update private_users set data = $1 where id = 'me'`, [
-      { notificationPreferences: { trending_markets: ['email'] } },
+      { notificationPreferences: { tagged_user: ['email'] } },
     ])
     await (updateNotifSettings as Handler)(
-      { type: 'trending_markets', medium: 'browser', enabled: true },
+      { type: 'tagged_user', medium: 'browser', enabled: true },
       { uid: 'me' }
     )
-    expect(
-      (await dataOf('me')).notificationPreferences.trending_markets
-    ).toEqual(['email', 'browser'])
+    expect((await dataOf('me')).notificationPreferences.tagged_user).toEqual([
+      'email',
+      'browser',
+    ])
   })
 })

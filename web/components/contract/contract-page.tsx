@@ -16,13 +16,11 @@ import {
   tradingAllowed,
   type Contract,
   type ContractParams,
-  type PerpContract,
 } from 'common/contract'
 import { shouldHideGraph } from 'common/contract-params'
 import { movedProbability } from 'common/multi-chart'
-import { base64toPoints } from 'common/edge/og'
-import { HOUSE_BOT_USERNAME, SPICE_MARKET_TOOLTIP } from 'common/envs/constants'
-import { getSportsLeagueLabel } from 'common/sports-league-label'
+import { base64toPoints } from 'common/chart'
+import { HOUSE_BOT_USERNAME } from 'common/envs/constants'
 import { DAY_MS } from 'common/util/time'
 import { maxBy, uniqBy } from 'lodash'
 import Image from 'next/image'
@@ -45,7 +43,6 @@ import { NextMarketPrompt } from 'web/components/bet/next-market-prompt'
 import { AnswerBetTrackingLocationContext } from 'web/hooks/use-answer-bet-tracking-location'
 import { ContractSummaryStats } from 'web/components/contract/contract-summary-stats'
 import { ContractTabs } from 'web/components/contract/contract-tabs'
-import { SportsGameSummary } from 'web/components/contract/sports-game-summary'
 import { VisibilityIcon } from 'web/components/contract/contracts-table'
 import { DangerZone } from 'web/components/contract/danger-zone'
 import { EditableQuestionTitle } from 'web/components/contract/editable-question-title'
@@ -60,12 +57,9 @@ import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { Spacer } from 'web/components/layout/spacer'
 import { NumericResolutionPanel } from 'web/components/numeric-resolution-panel'
-import { MarketTitleLabel } from 'web/components/contract/market-title-label'
-import { PerpMarketExplainer } from 'web/components/perps/perp-market-explainer'
 import { ResolutionPanel } from 'web/components/resolution-panel'
 import { Rating, ReviewPanel } from 'web/components/reviews/stars'
 import { GradientContainer } from 'web/components/widgets/gradient-container'
-import { Tooltip } from 'web/components/widgets/tooltip'
 import { useAdmin, useTrusted } from 'web/hooks/use-admin'
 import { precacheAnswers } from 'web/hooks/use-answers'
 import { useLiveContractWithStatus } from 'web/hooks/use-contract'
@@ -75,21 +69,14 @@ import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { useRelatedMarkets } from 'web/hooks/use-related-contracts'
 import { useReview } from 'web/hooks/use-review'
 import { useSaveCampaign } from 'web/hooks/use-save-campaign'
-import { useSaveReferral } from 'web/hooks/use-save-referral'
 import { useSaveContractVisitsLocally } from 'web/hooks/use-save-visits'
 import { useSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
-import { useStoreReviewNudge } from 'web/hooks/use-store-review-nudge'
 import { useTracking } from 'web/hooks/use-tracking'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { useDisplayUserById } from 'web/hooks/use-user-supabase'
 import { api } from 'web/lib/api/api'
 import { track } from 'web/lib/service/analytics'
 import { scrollIntoViewCentered } from 'web/lib/util/scroll'
-import {
-  WIN_BET_MIN_PROFIT,
-  WIN_BET_RECENT_RESOLUTION_MS,
-} from 'common/store-review'
-import { SpiceCoin } from 'web/public/custom-components/spiceCoin'
 import { FollowMarketButton } from '../buttons/follow-market-button'
 import { LogoIcon } from '../icons/logo-icon'
 import { CreatorSharePanel, NonCreatorSharePanel } from './creator-share-panel'
@@ -103,7 +90,6 @@ export function ContractPageContent(props: ContractParams) {
     multiPointsString,
     chartAnnotations,
     topics,
-    dashboards,
     pinnedComments,
     totalComments,
     totalAnswers,
@@ -124,11 +110,6 @@ export function ContractPageContent(props: ContractParams) {
 
   const user = useUser()
 
-  useSaveReferral(user, {
-    defaultReferrerUsername: props.contract.creatorUsername,
-    contractId: props.contract.id,
-  })
-
   const myContractMetrics = useSavedContractMetrics(liveContract)
   const topContractMetrics = props.topContractMetrics
 
@@ -142,7 +123,6 @@ export function ContractPageContent(props: ContractParams) {
       slug: props.contract.slug,
       contractId: props.contract.id,
       creatorId: props.contract.creatorId,
-      isPromoted: liveContract.boosted,
     },
     true,
     [user?.id] // track user view market event if they sign up/sign in on this page
@@ -188,23 +168,7 @@ export function ContractPageContent(props: ContractParams) {
     liveContract
   const { coverImageUrl } = liveContract
 
-  const tryOfferReview = useStoreReviewNudge('win-bet')
-  // Boolean instead of raw profit so streaming-bet metric ticks don't
-  // re-arm the 3s timer; we only care about the threshold transition.
-  const winNudgeEligible =
-    isResolved &&
-    !!privateUser &&
-    (myContractMetrics?.profit ?? 0) >= WIN_BET_MIN_PROFIT &&
-    !!liveContract.resolutionTime &&
-    Date.now() - liveContract.resolutionTime <= WIN_BET_RECENT_RESOLUTION_MS
-  useEffect(() => {
-    if (!winNudgeEligible) return
-    const t = setTimeout(tryOfferReview, 3000)
-    return () => clearTimeout(t)
-  }, [winNudgeEligible, tryOfferReview])
-
   const description = liveContract.description
-  const isPerp = liveContract.mechanism === 'perp'
 
   const isAdmin = useAdmin()
   const isMod = useTrusted()
@@ -259,7 +223,6 @@ export function ContractPageContent(props: ContractParams) {
   const userReview = useReview(props.contract.id, user?.id)
   const userHasReviewed = userReview || justNowReview
 
-  const isSpiceMarket = !!liveContract.isSpicePayout
   const isCashContract = liveContract.token === 'CASH'
   const creatorUser = useDisplayUserById(props.contract.creatorId)
   return (
@@ -348,16 +311,7 @@ export function ContractPageContent(props: ContractParams) {
                       }
                     }}
                   >
-                    {isSpiceMarket && (
-                      <Tooltip text={SPICE_MARKET_TOOLTIP}>
-                        <SpiceCoin />
-                      </Tooltip>
-                    )}
                     <VisibilityIcon contract={props.contract} />{' '}
-                    <MarketTitleLabel
-                      contract={liveContract}
-                      className="mr-1"
-                    />
                     {props.contract.question}
                   </span>
                 )}
@@ -408,15 +362,6 @@ export function ContractPageContent(props: ContractParams) {
                     contract={liveContract}
                     canEdit={isAdmin || isCreator || isMod}
                     modAction={!isCreator}
-                    prefix={
-                      isPerp ? (
-                        <PerpMarketExplainer
-                          contract={liveContract as PerpContract}
-                        />
-                      ) : getSportsLeagueLabel(liveContract) ? (
-                        <MarketTitleLabel contract={liveContract} linkToSport />
-                      ) : undefined
-                    }
                   />
                 </div>
               </Col>
@@ -440,7 +385,6 @@ export function ContractPageContent(props: ContractParams) {
                   isCashContract={isCashContract}
                 />
               </Row>
-              <SportsGameSummary contract={liveContract} />
               <Col className="gap-2">
                 <AnswerBetTrackingLocationContext.Provider value="contract page answer">
                   <ContractOverview
@@ -478,23 +422,21 @@ export function ContractPageContent(props: ContractParams) {
                   />
                 </AnswerBetTrackingLocationContext.Provider>
 
-                {liveContract.mechanism !== 'perp' && (
-                  <UserBetsSummary
-                    className="border-ink-200 mb-2 "
-                    contract={liveContract}
-                    includeSellButton={
-                      tradingAllowed(liveContract) &&
-                      (outcomeType === 'NUMBER' ||
-                        outcomeType === 'MULTIPLE_CHOICE' ||
-                        isBinaryMulti(liveContract) ||
-                        outcomeType === 'BINARY' ||
-                        outcomeType === 'PSEUDO_NUMERIC' ||
-                        outcomeType === 'STONK')
-                        ? user
-                        : undefined
-                    }
-                  />
-                )}
+                <UserBetsSummary
+                  className="border-ink-200 mb-2 "
+                  contract={liveContract}
+                  includeSellButton={
+                    tradingAllowed(liveContract) &&
+                    (outcomeType === 'NUMBER' ||
+                      outcomeType === 'MULTIPLE_CHOICE' ||
+                      isBinaryMulti(liveContract) ||
+                      outcomeType === 'BINARY' ||
+                      outcomeType === 'PSEUDO_NUMERIC' ||
+                      outcomeType === 'STONK')
+                      ? user
+                      : undefined
+                  }
+                />
 
                 <YourTrades
                   contract={liveContract}
@@ -561,62 +503,22 @@ export function ContractPageContent(props: ContractParams) {
               userHasBet={!!myContractMetrics}
               hasReviewed={!!userHasReviewed}
             />
-            {isPerp && (
-              // Perps render the description directly above the boost/share
-              // panel so the oracle context (e.g. "30-day trailing average
-              // Trump approval rating") is visible near the top of the page
-              // flow, rather than further down.
-              <ContractDescription
-                contractId={props.contract.id}
-                creatorId={props.contract.creatorId}
-                isSweeps={isCashContract}
-                description={description}
-                creatorBannedFromBetting={liveContract.creatorBannedFromBetting}
-                contract={liveContract}
-              />
-            )}
             {!isResolved && !isClosed && isCreator && (
               <>
                 {showResolver && <Spacer h={4} />}
                 <CreatorSharePanel contract={liveContract} />
               </>
             )}
-            {liveContract.token === 'CASH' ? (
-              <span className="bg-canvas-50 rounded-md p-4">
-                See parent question for description and comments:{' '}
-                <Link
-                  href={`/${
-                    liveContract.creatorUsername
-                  }/${liveContract.slug.replace('--cash', '')}`}
-                >
-                  {liveContract.question}
-                </Link>
-              </span>
-            ) : isPerp ? null : ( // perps render description above the boost panel instead
-              <ContractDescription
-                contractId={props.contract.id}
-                creatorId={props.contract.creatorId}
-                isSweeps={isCashContract}
-                description={description}
-                creatorBannedFromBetting={liveContract.creatorBannedFromBetting}
-                contract={liveContract}
-              />
-            )}
-            {/* The "Market context" AI panel was removed here. The component
-                (./market-context) and its get-market-context endpoint are all
-                still in place — to bring the button back, restore the import
-                and re-add:
-                {props.contract.isRanked !== false && (
-                  <MarketContext contractId={props.contract.id} />
-                )} */}
+            <ContractDescription
+              contractId={props.contract.id}
+              creatorId={props.contract.creatorId}
+              description={description}
+              creatorBannedFromBetting={liveContract.creatorBannedFromBetting}
+              contract={liveContract}
+            />
 
             <Row className="mb-4 mt-2 items-center gap-2">
-              <MarketTopics
-                contract={props.contract}
-                dashboards={dashboards}
-                topics={topics}
-                isSpiceMarket={isSpiceMarket}
-              />
+              <MarketTopics contract={props.contract} topics={topics} />
             </Row>
 
             <Row className="flex-wrap">

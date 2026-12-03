@@ -2,14 +2,11 @@ import * as admin from 'firebase-admin'
 import { getLocalEnv, initAdmin } from 'shared/init-admin'
 import { loadSecretsToEnv, getServiceAccountCredentials } from 'common/secrets'
 import { LOCAL_DEV, LOCAL_ONLY, log } from 'shared/utils'
-import { METRIC_WRITER } from 'shared/monitoring/metric-writer'
-import { startStallWatchdog } from 'shared/monitoring/stall-watchdog'
-import { initCaches } from 'shared/init-caches'
 import { listen as webSocketListen } from 'shared/websockets/server'
 import { app } from './app'
 
 if (!LOCAL_ONLY) {
-  // Normal mode: initialize Firebase and GCP services
+  // Normal mode: initialize Firebase
   log('Api server starting up...')
 
   if (LOCAL_DEV) {
@@ -21,14 +18,9 @@ if (!LOCAL_ONLY) {
       storageBucket: `${projectId}.appspot.com`,
     })
   }
-
-  METRIC_WRITER.start()
-  startStallWatchdog()
 } else {
   log('Api server starting up in LOCAL_ONLY mode...')
 }
-
-const DB_RESPONSE_TIMEOUT = 30_000
 
 const startupProcess = async () => {
   if (LOCAL_ONLY) {
@@ -39,23 +31,6 @@ const startupProcess = async () => {
       : undefined
     await loadSecretsToEnv(credentials)
     log('Secrets loaded.')
-  }
-
-  log('Starting server <> postgres timeout')
-  const timeoutId = setTimeout(() => {
-    log.error(
-      `Server hasn't heard from postgres in ${DB_RESPONSE_TIMEOUT}ms. Exiting.`
-    )
-    throw new Error('Server startup timed out')
-  }, DB_RESPONSE_TIMEOUT)
-
-  if (LOCAL_ONLY) {
-    // Skip cache initialization in local mode
-    clearTimeout(timeoutId)
-    log('LOCAL_ONLY mode: skipping cache initialization.')
-  } else {
-    await initCaches(timeoutId)
-    log('Caches loaded.')
   }
 
   const PORT = process.env.PORT ?? 8088

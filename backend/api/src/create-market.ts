@@ -4,10 +4,6 @@ import {
   HOUSE_LIQUIDITY_PROVIDER_ID,
 } from 'common/antes'
 import {
-  newAccountGateMessage,
-  passesNewAccountGate,
-} from 'shared/new-account-gate'
-import {
   createBinarySchema,
   createBountySchema,
   createMultiDateSchema,
@@ -50,13 +46,9 @@ import {
   getLinkParentError,
 } from 'common/market-links'
 import { generateAntes } from 'shared/create-contract-helpers'
-import { getCloseDate } from 'shared/helpers/ai-close-date'
 import { betsQueue } from 'shared/helpers/fn-queue'
 import { answerToRow } from 'shared/supabase/answers'
-import {
-  generateContractEmbeddings,
-  getContractsDirect,
-} from 'shared/supabase/contracts'
+import { getContractsDirect } from 'shared/supabase/contracts'
 import {
   SupabaseDirectClient,
   createSupabaseDirectClient,
@@ -75,10 +67,6 @@ import {
   addGroupToContract,
   canUserAddGroupToMarket,
 } from 'shared/update-group-contracts-internal'
-import {
-  AUTO_TAG_API_MARKET_CREATIONS,
-  autoTagUntaggedContract,
-} from 'shared/helpers/topic-matching'
 import { htmlToRichText, isProd, log } from 'shared/utils'
 import {
   broadcastNewAnswer,
@@ -137,54 +125,18 @@ export const createMarket: APIHandler<'market'> = onlyUsersWhoCanPerformAction(
         })
       )
     }
-    // Should have the embedding ready for the related contracts cache
     return {
       result: toLiteMarket(market),
       continue: async () => {
-        const embedding = await generateContractEmbeddings(market, pg).catch(
-          (e) =>
-            log.error(
-              `Failed to generate embeddings, returning ${market.id} `,
-              e
-            )
-        )
         broadcastNewContract(market, user)
         if ('answers' in market) {
           market.answers.forEach(broadcastNewAnswer)
         }
-        await onCreateMarket(market, embedding)
-        await maybeAutoTagApiMarket(pg, market, groupIds)
+        await onCreateMarket(market)
       },
     }
   }
 )
-
-// API counterpart to the web UI's getSimilarGroupsToContract suggester,
-// for markets created without groupIds. On; AUTO_TAG_API_MARKET_CREATIONS is
-// the kill switch.
-async function maybeAutoTagApiMarket(
-  pg: SupabaseDirectClient,
-  market: Contract,
-  groupIdsProvided: string[] | null | undefined
-) {
-  if (!AUTO_TAG_API_MARKET_CREATIONS) return
-  if (groupIdsProvided && groupIdsProvided.length > 0) return
-  if (market.visibility !== 'public') return
-  if (market.outcomeType === 'STONK' || market.outcomeType === 'POLL') return
-
-  try {
-    const matches = await autoTagUntaggedContract(pg, market)
-    if (matches.length > 0) {
-      log(
-        `Auto-tagged API market ${market.id} with: ${matches
-          .map((m) => m.slug)
-          .join(', ')}`
-      )
-    }
-  } catch (err) {
-    log.error('Auto-tag failed for market ' + market.id, { err })
-  }
-}
 
 export async function createMarketHelper(body: Body, auth: AuthedUser) {
   const {
@@ -196,8 +148,6 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
     closeTime: closeTimeRaw,
     outcomeType,
     extraLiquidity,
-    isTwitchContract,
-    utcOffset,
     min,
     max,
     initialProb,
@@ -209,9 +159,6 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
     isAutoBounty,
     visibility,
     idempotencyKey,
-    sportsStartTimestamp,
-    sportsEventId,
-    sportsLeague,
     answerShortTexts,
     answerImageUrls,
     answerProbs,
@@ -281,11 +228,9 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
     canInheritLinkedCloseTime(outcomeType)
   const defaultCloseTime = neverCloses
     ? undefined
-    : await getCloseTimestamp(
+    : getCloseTimestamp(
         shouldInheritCloseTime ? linkParentCloseTime : closeTimeRaw,
-        question,
-        outcomeType,
-        utcOffset
+        outcomeType
       )
 
   if (
@@ -358,18 +303,6 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
       const user = first(userAndSlugResult[0].map(convertUser))
       if (!user) throw new APIError(401, 'Your account was not found')
 
-      // Creating unlisted markets is a new-account anti-spam gate, not a
-      // bonus gate.
-      if (
-        visibility === 'unlisted' &&
-        !(await passesNewAccountGate(tx, user))
-      ) {
-        throw new APIError(
-          403,
-          newAccountGateMessage('Creating unlisted markets')
-        )
-      }
-
       if (!isFree && totalMarketCost > user.balance)
         throw new APIError(403, `Balance must be at least ${totalMarketCost}.`)
       if (isFree) {
@@ -408,7 +341,6 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
           ante,
           closeTime,
           visibility: isCursedUser ? 'unlisted' : visibility,
-          isTwitchContract,
           min: min ?? 0,
           max: max ?? 0,
           isLogScale: isLogScale ?? false,
@@ -420,9 +352,6 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
           shouldAnswersSumToOne,
           isAutoBounty,
           token: 'MANA',
-          sportsStartTimestamp,
-          sportsEventId,
-          sportsLeague,
           takerAPIOrdersDisabled,
           unit: unit ?? '',
           midpoints: midpoints,
@@ -516,20 +445,17 @@ async function getDuplicateSubmissionUrl(
   return undefined
 }
 
-async function getCloseTimestamp(
+function getCloseTimestamp(
   closeTime: number | Date | undefined,
-  question: string,
-  outcomeType: OutcomeType,
-  utcOffset?: number
-): Promise<number | undefined> {
+  outcomeType: OutcomeType
+): number | undefined {
   if (closeTime) {
     return typeof closeTime === 'number' ? closeTime : closeTime.getTime()
   }
   if (NO_CLOSE_TIME_TYPES.includes(outcomeType)) {
     return closeTime
   }
-  const aiResult = await getCloseDate(question, utcOffset)
-  return aiResult?.closeTime ?? Date.now() + 7 * 24 * 60 * 60 * 1000
+  return Date.now() + 7 * 24 * 60 * 60 * 1000
 }
 
 const getSlug = (preexistingContract: boolean, proposedSlug: string) => {
@@ -549,14 +475,9 @@ function validateMarketBody(body: Body) {
     outcomeType,
     groupIds,
     visibility = 'public',
-    isTwitchContract,
-    utcOffset,
     extraLiquidity,
     liquidityTier,
     idempotencyKey,
-    sportsStartTimestamp,
-    sportsEventId,
-    sportsLeague,
     takerAPIOrdersDisabled,
   } = body
 
@@ -746,8 +667,6 @@ function validateMarketBody(body: Body) {
     groupIds,
     visibility,
     extraLiquidity,
-    isTwitchContract,
-    utcOffset,
     min,
     max,
     initialProb,
@@ -759,9 +678,6 @@ function validateMarketBody(body: Body) {
     isAutoBounty,
     liquidityTier,
     idempotencyKey,
-    sportsStartTimestamp,
-    sportsEventId,
-    sportsLeague,
     answerShortTexts,
     answerImageUrls,
     answerProbs,

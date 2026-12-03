@@ -1,0 +1,49 @@
+// The whole instance is this one Worker: Next.js pages (OpenNext), the Hono
+// API under /api, the realtime socket at /ws, and the Durable Objects.
+// Resources without ids are created on first deploy.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "maniflare",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "alias": {
+    "open-next-worker": "./web/.open-next/worker.js"
+  },
+  "assets": {
+    "directory": "web/.open-next/assets",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "maniflare",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [{ "binding": "KV" }],
+  "r2_buckets": [{ "binding": "MEDIA" }],
+  "services": [
+    // Server rendering calls the API in-process through this binding. It
+    // names this Worker, so renaming the Worker means changing it too.
+    { "binding": "WORKER_SELF_REFERENCE", "service": "maniflare" }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "COORDINATOR", "class_name": "WriteCoordinator" },
+      { "name": "REALTIME", "class_name": "Realtime" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["WriteCoordinator", "Realtime"] }
+  ],
+  // Set with `wrangler secret put`, or prompted for by the Deploy button.
+  // INITIAL_ADMIN_EMAILS is a comma-separated list of the Operator's emails.
+  "secrets": { "required": ["BETTER_AUTH_SECRET", "INITIAL_ADMIN_EMAILS"] },
+  "vars": {
+    "INSTANCE_NAME": "Maniflare",
+    "INSTANCE_TIMEZONE": "America/Los_Angeles"
+  },
+  "observability": { "enabled": true },
+  "upload_source_maps": true
+}

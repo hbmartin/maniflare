@@ -4,14 +4,12 @@ import { TokenNumber } from '../widgets/token-number'
 import { PortfolioMode } from './portfolio-graph'
 
 export const PortfolioGraphNumber = (props: {
-  numberType: 'balance' | 'investment' | 'spice' | 'profit'
+  numberType: 'balance' | 'investment' | 'profit'
   descriptor: string
   portfolioFocus: PortfolioMode
   displayedAmount: number | undefined
   onClick: () => void
   className?: string
-  isSpice?: boolean
-  prefersPlay?: boolean
 }) => {
   const {
     portfolioFocus,
@@ -20,11 +18,10 @@ export const PortfolioGraphNumber = (props: {
     displayedAmount,
     onClick,
     className,
-    isSpice,
-    prefersPlay,
   } = props
 
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
       className={clsx(
         'group cursor-pointer select-none rounded px-2 py-1 transition-colors',
@@ -41,7 +38,7 @@ export const PortfolioGraphNumber = (props: {
         <TokenNumber
           amount={displayedAmount}
           className={clsx('font-bold transition-all', className)}
-          coinType={isSpice ? 'spice' : prefersPlay ? 'mana' : 'sweepies'}
+          coinType="mana"
         />
 
         <div

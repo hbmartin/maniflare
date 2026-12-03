@@ -1,15 +1,13 @@
 import { toUserAPIResponse } from 'common/api/user-types'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
+import { DEFAULT_AVATAR_URL } from 'common/user'
 import { BANNED_TRADING_USER_IDS, RESERVED_PATHS } from 'common/envs/constants'
-import { TopLevelPost } from 'common/top-level-post'
 import { cleanDisplayName, cleanUsername } from 'common/util/clean-username'
 import { removeUndefinedProps } from 'common/util/object'
 import { cloneDeep } from 'lodash'
 import { trackAuditEvent } from 'shared/audit-events'
-import { getStorageBucket } from 'shared/create-user-main'
 import { throwErrorIfNotAdmin } from 'shared/helpers/auth'
-import { generateAvatarUrl } from 'shared/helpers/generate-and-update-avatar-urls'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { updateUser } from 'shared/supabase/users'
 import { getUser, getUserByUsername, log } from 'shared/utils'
@@ -63,15 +61,7 @@ export const updateMe: APIHandler<'me/update'> = async (props, auth) => {
   }
 
   if (update.avatarUrl === '') {
-    const bucket = getStorageBucket()
-    const newAvatarUrl = await generateAvatarUrl(
-      userId,
-      user.name,
-      bucket,
-      true // Have to use random name to deal w/ cache issues
-    )
-    update.avatarUrl = newAvatarUrl
-    log(`Generated new avatar for user ${userId}: ${newAvatarUrl}`)
+    update.avatarUrl = DEFAULT_AVATAR_URL
   }
 
   const pg = createSupabaseDirectClient()
@@ -137,22 +127,6 @@ const updateUserDenormalizedFields = async (
     (row) => row.comment_id
   )
   log(`Updated ${commentIds.length} comments.`)
-
-  const postUpdate: Partial<TopLevelPost> = removeUndefinedProps({
-    creatorName: update.name,
-    creatorUsername: update.username,
-    creatorAvatarUrl: update.avatarUrl,
-  })
-
-  const postIds = await pg.map(
-    `update old_posts
-     set data = data || $2
-     where creator_id = $1
-     returning id`,
-    [userId, JSON.stringify(postUpdate)],
-    (row) => row.id
-  )
-  log(`Updated ${postIds.length} posts.`)
 
   log('Done denormalizing!')
 }

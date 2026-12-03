@@ -20,20 +20,7 @@ export const DEV_CONFIG: EnvConfig = {
   supabaseInstanceId: 'mfodonznyfxllcezufgr',
   supabaseAnonKey:
     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1mb2RvbnpueWZ4bGxjZXp1ZmdyIiwicm9sZSI6ImFub24iLCJpYXQiOjE2Njc5ODgxNjcsImV4cCI6MTk4MzU2NDE2N30.RK8CA3G2_yccgiIFoxzweEuJ2XU5SoB7x7wBzMKitvo',
-  twitchBotEndpoint: 'https://dev-twitch-bot.manifold.markets',
   apiEndpoint: 'api.dev.manifold.markets',
-  expoConfig: {
-    iosClientId:
-      '134303100058-lioqb7auc8minvqt9iamuit2pg10pubt.apps.googleusercontent.com',
-    iosClientId2:
-      '134303100058-9464q86hhfloaij15dl9ekn6l39e3cv8.apps.googleusercontent.com',
-    expoClientId:
-      '134303100058-2uvio555s8mnhde20b4old97ptjnji3u.apps.googleusercontent.com',
-    androidClientId:
-      '134303100058-mu6dbubhks8khpqi3dq0fokqnkbputiq.apps.googleusercontent.com',
-    androidClientId2:
-      '134303100058-p29jv704pu0p8helj0pqruidi4lqss9j.apps.googleusercontent.com',
-  },
   adminIds: [
     'pfKxvtgSEua5DxoIfiPXxR4fAWd2',
     '6hHpzvRG0pMq8PNJs7RZj2qlZGn2', // Ian

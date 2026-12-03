@@ -1,10 +1,8 @@
 import { XIcon } from '@heroicons/react/solid'
 import clsx from 'clsx'
-import { MANA_MIN_BET, SWEEPS_MIN_BET } from 'common/economy'
+import { MANA_MIN_BET } from 'common/economy'
 import { ENV_CONFIG } from 'common/envs/constants'
-import { User } from 'common/user'
 import { formatWithToken, InputTokenType } from 'common/util/format'
-import Link from 'next/link'
 import { ReactNode, useEffect, useState } from 'react'
 import { useUser } from 'web/hooks/use-user'
 import { ManaCoin } from 'web/public/custom-components/manaCoin'
@@ -197,20 +195,12 @@ export function BuyAmountInput(props: {
     if (
       !disregardUserBalance &&
       user &&
-      ((token === 'M$' &&
-        (user.balance < (amount ?? 0) || user.balance < MANA_MIN_BET)) ||
-        (token === 'CASH' &&
-          (user.cashBalance < (amount ?? 0) ||
-            user.cashBalance < SWEEPS_MIN_BET)))
+      token === 'M$' &&
+      (user.balance < (amount ?? 0) || user.balance < MANA_MIN_BET)
     ) {
       setError('Insufficient balance')
     } else if (amount !== undefined) {
-      if (token === 'CASH' && amount < SWEEPS_MIN_BET) {
-        setError(
-          'Minimum amount: ' +
-            formatWithToken({ amount: SWEEPS_MIN_BET, token: 'CASH' })
-        )
-      } else if (minimumAmount != undefined && amount < minimumAmount) {
+      if (minimumAmount != undefined && amount < minimumAmount) {
         setError(
           'Minimum amount: ' +
             formatWithToken({ amount: minimumAmount, token: token })
@@ -333,11 +323,7 @@ export function BuyAmountInput(props: {
         )}
         {error ? (
           <div className="text-scarlet-500 mt-2 flex-wrap text-sm" role="alert">
-            {error === 'Insufficient balance' ? (
-              <BuyMoreFunds user={user} />
-            ) : (
-              error
-            )}
+            {error === 'Insufficient balance' ? 'Not enough funds.' : error}
           </div>
         ) : (
           showBalance &&
@@ -351,20 +337,6 @@ export function BuyAmountInput(props: {
           )
         )}
       </Col>
-    </>
-  )
-}
-
-const BuyMoreFunds = (_props: { user: User | null | undefined }) => {
-  return (
-    <>
-      Not enough funds.
-      <Link
-        href="/checkout"
-        className="text-primary-500 hover:decoration-primary-400 ml-1 hover:underline"
-      >
-        Buy more?
-      </Link>
     </>
   )
 }

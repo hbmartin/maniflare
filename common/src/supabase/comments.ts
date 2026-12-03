@@ -69,3 +69,16 @@ export async function getPinnedComments(
   const pinnedComments = data.map((c) => c.data as ContractComment)
   return pinnedComments
 }
+
+export async function getNumContractComments(
+  db: SupabaseClient,
+  contractId: string
+) {
+  const { count } = await run(
+    db
+      .from('contract_comments')
+      .select('*', { head: true, count: 'exact' })
+      .eq('contract_id', contractId)
+  )
+  return count ?? 0
+}

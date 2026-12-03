@@ -3,7 +3,6 @@ export type EnvConfig = {
   firebaseConfig: FirebaseConfig
   supabaseInstanceId: string
   supabaseAnonKey: string
-  twitchBotEndpoint: string
   apiEndpoint: string
   googleAnalyticsId: string
 
@@ -24,13 +23,6 @@ export type EnvConfig = {
   verbPastBet: string // e.g. 'predicted'
   faviconPath: string // Should be a file in /public
   newQuestionPlaceholders: string[]
-  expoConfig: {
-    iosClientId?: string
-    iosClientId2?: string
-    expoClientId?: string
-    androidClientId?: string
-    androidClientId2?: string
-  }
 }
 
 type FirebaseConfig = {
@@ -62,7 +54,6 @@ export const PROD_CONFIG: EnvConfig = {
     appId: '1:128925704902:web:f61f86944d8ffa2a642dc7',
     measurementId: 'G-SSFK1Q138D',
   },
-  twitchBotEndpoint: 'https://twitch-bot.manifold.markets',
   apiEndpoint: 'api.manifold.markets',
   cloudRunId: 'nggbo3neva',
   cloudRunRegion: 'uc',
@@ -94,16 +85,4 @@ export const PROD_CONFIG: EnvConfig = {
     'Will any cryptocurrency eclipse Bitcoin by market cap this year?',
     'Will the Democrats win the 2024 presidential election?',
   ],
-  expoConfig: {
-    iosClientId:
-      '128925704902-n0ic4j1s5tk51t2vu8anu8glh3t5jimo.apps.googleusercontent.com',
-    iosClientId2:
-      '128925704902-k6d8219pss8nubk1bb1n5kisn5l8fv1a.apps.googleusercontent.com',
-    expoClientId:
-      '128925704902-bpcbnlp2gt73au3rrjjtnup6cskr89p0.apps.googleusercontent.com',
-    androidClientId:
-      '128925704902-ur9hevfika2rs0sni6ju236u82hbct3i.apps.googleusercontent.com',
-    androidClientId2:
-      '128925704902-r23bsi4ca28sprdh49mprl1ov33pvvau.apps.googleusercontent.com',
-  },
 }

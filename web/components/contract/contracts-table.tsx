@@ -8,17 +8,9 @@ import {
   dayProbChange,
 } from 'common/contract'
 import { getMaxSharesOutcome } from 'common/contract-metric'
-import {
-  ENV_CONFIG,
-  SPICE_MARKET_TOOLTIP,
-  SWEEPIES_MARKET_TOOLTIP,
-} from 'common/envs/constants'
+import { ENV_CONFIG } from 'common/envs/constants'
 import { getFormattedExpectedDate } from 'common/multi-date'
 import { getFormattedExpectedValue } from 'common/multi-numeric'
-import {
-  formatPrice as formatPerpPrice,
-  inferPriceDecimals as inferPerpPriceDecimals,
-} from 'common/perps/format'
 import { getFormattedMappedValue } from 'common/pseudo-numeric'
 import { Answer } from 'common/src/answer'
 import { getFormattedNumberExpectedValue } from 'common/src/number'
@@ -30,19 +22,15 @@ import { useLiveContract } from 'web/hooks/use-contract'
 import { useSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
 import { useUser } from 'web/hooks/use-user'
 import { track } from 'web/lib/service/analytics'
-import { SpiceCoin } from 'web/public/custom-components/spiceCoin'
-import { SweepiesCoin } from 'web/public/custom-components/sweepiesCoin'
 import { ContractMinibar } from '../charts/minibar'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { BinaryContractOutcomeLabel } from '../outcome-label'
-import { MarketTitleLabel } from './market-title-label'
 import { UserHovercard } from '../user/user-hovercard'
 import { Avatar } from '../widgets/avatar'
 import { Tooltip } from '../widgets/tooltip'
 import {
   actionColumn,
-  boostedColumn,
   ColumnFormat,
   liquidityColumn,
   probColumn,
@@ -67,13 +55,7 @@ export function ContractsTable(props: {
     contracts,
     onContractClick,
     highlightContractIds,
-    columns = [
-      boostedColumn,
-      traderColumn,
-      probColumn,
-      liquidityColumn,
-      actionColumn,
-    ],
+    columns = [traderColumn, probColumn, liquidityColumn, actionColumn],
     hideAvatar,
     contractAnswers,
     showPosition,
@@ -520,19 +502,6 @@ export function ContractStatusLabel(props: {
     case 'POLL': {
       return <span className="text-fuchsia-500/70">POLL</span>
     }
-    case 'PERP': {
-      const price = Number(contract.oraclePrice)
-      // Endpoints that slim contracts may omit oraclePrice; show a dash
-      // rather than a fake "0.0000".
-      if (!Number.isFinite(price)) {
-        return <span className={clsx('text-ink-400', className)}>—</span>
-      }
-      return (
-        <span className={clsx(probTextColor, className)}>
-          {formatPerpPrice(price, inferPerpPriceDecimals([price]))}
-        </span>
-      )
-    }
     default:
       return <span>-</span>
   }
@@ -565,28 +534,7 @@ function ContractQuestion(props: {
         title={textClassName ? contract.question : undefined}
       >
         {/* <VisibilityIcon contract={contract} /> */}
-        {contract.token == 'CASH' && (
-          <span>
-            <Tooltip
-              text={SWEEPIES_MARKET_TOOLTIP}
-              className=" relative mr-0.5 inline-flex h-[1em] w-[1.1em] items-baseline"
-            >
-              <SweepiesCoin className="absolute inset-0 top-[0.2em]" />
-            </Tooltip>
-          </span>
-        )}
-        {!!contract.isSpicePayout && (
-          <span>
-            <Tooltip
-              text={SPICE_MARKET_TOOLTIP}
-              className=" relative mr-0.5 inline-flex h-[1em] w-[1.1em] items-baseline"
-            >
-              <SpiceCoin className="absolute inset-0 top-[0.2em]" />
-            </Tooltip>
-          </span>
-        )}
         <VisibilityIcon className="mr-1" contract={contract} />
-        <MarketTitleLabel contract={contract} className="mr-1" />
         {removeEmojis(contract.question)}
       </span>
     </Row>

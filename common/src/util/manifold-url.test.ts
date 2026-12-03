@@ -36,7 +36,7 @@ describe('getManifoldMarketEmbedUrl', () => {
 
   it('accepts the current deployment origin for preview environments', () => {
     const previewOrigin =
-      'https://mantic-git-perps-launch-manifoldmarkets.vercel.app'
+      'https://mantic-git-some-branch-manifoldmarkets.vercel.app'
     expect(
       getManifoldMarketEmbedUrl(
         `${previewOrigin}/alice/will-it-rain`,
@@ -59,10 +59,10 @@ describe('getManifoldMarketEmbedUrl', () => {
 describe('matchManifoldMarketUrl', () => {
   it('returns the market identity and source origin', () => {
     expect(
-      matchManifoldMarketUrl('https://dev.manifold.markets/creator/perp-market')
+      matchManifoldMarketUrl('https://dev.manifold.markets/creator/some-market')
     ).toEqual({
       username: 'creator',
-      slug: 'perp-market',
+      slug: 'some-market',
       origin: 'https://dev.manifold.markets',
     })
   })

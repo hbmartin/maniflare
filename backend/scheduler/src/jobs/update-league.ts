@@ -60,7 +60,6 @@ export async function updateLeague(
     )
       and contracts.token = 'MANA'
       and contracts.visibility = 'public'
-      and contracts.mechanism is distinct from 'perp'
       and coalesce((contracts.data->'isRanked')::boolean, true) = true;`,
     [season, seasonStart, seasonEnd]
   )
@@ -113,10 +112,6 @@ export async function updateLeague(
     category: 'UNIQUE_BETTOR_BONUS',
   }))
 
-  // Launch policy: PERP position profit and loss does not count toward league
-  // mana earned. Rolling day/week/month PERP metrics remain available for
-  // portfolios and user reporting, but league inclusion must be designed and
-  // enabled separately at a future season boundary.
   const combined = [
     ...userProfit.map((u) => ({ ...u, amount: +u.amount })),
     ...userUniqueBonuses,

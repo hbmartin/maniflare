@@ -1,4 +1,4 @@
-import { User } from 'common/user'
+import { isBonusBlocked, User } from 'common/user'
 import { Contract } from 'common/contract'
 import {
   getNextQuestWeekStart,
@@ -22,12 +22,6 @@ import { millisToTs } from 'common/supabase/utils'
 import { pacificStartOfDayMs } from 'common/streak-snapshot'
 import { HOUR_MS } from 'common/util/time'
 import { log } from 'shared/utils'
-import {
-  getEffectiveBonusMultiplier,
-  resolveEffectiveTier,
-  roundTierBonus,
-} from 'common/supporter-config'
-import { getActiveSupporterEntitlements } from 'shared/supabase/entitlements'
 
 // Pays the daily sharing quest once the user has shared a question today. Safe
 // to call any number of times, from any request: it pays whenever today's share
@@ -240,7 +234,7 @@ const getQuestTypesPaidForPeriod = async (
   )
 
 // Pays the quest's reward once per period. Returns null if it already paid out
-// for the period, and no txn if the tier multiplier makes the reward zero.
+// for the period, and no txn if the multiplier makes the reward zero.
 //
 // Takes only the user row, waiting for it with nothing else held, and pays
 // outside the bets queue, so it can't deadlock with other payments:
@@ -248,8 +242,7 @@ const getQuestTypesPaidForPeriod = async (
 //   the user's can hold that slot while waiting for the row. (Until 2026-11,
 //   runTxnFromBank queued inside this transaction, and the queue's 10 second
 //   expiry then failed the payout with a 503.)
-// - It must not wait for the row while holding the slot. Cash conversion and
-//   in-app purchases hold the row between two queued txns.
+// - It must not wait for the row while holding the slot.
 // A bet that read this user's row before the payout committed may retry on a
 // serialization error, as it already would for a payout from another API
 // process.
@@ -270,19 +263,11 @@ const awardQuestBonus = async (
     const paid = await getQuestTypesPaidForPeriod(tx, user.id, period)
     if (paid.includes(questType)) return null
 
-    // Fetch user's supporter entitlements for bonus multiplier
-    const entitlements = await getActiveSupporterEntitlements(tx, user.id)
-
-    // Resolve effective tier (account standing + subscription) and apply
-    // its multiplier.
-    const effectiveTier = resolveEffectiveTier({
-      entitlements,
-      bonusEligibility: user.bonusEligibility,
-    })
-    const questMultiplier = getEffectiveBonusMultiplier(effectiveTier, 'quest')
+    // Bonus-blocked users (e.g. super-banned) earn a reduced 0.2x.
+    const questMultiplier = isBonusBlocked(user) ? 0.2 : 1
     const { rewardAmount: baseReward, requiredCount } = QUEST_DETAILS[questType]
-    const rewardAmount = roundTierBonus(baseReward * questMultiplier)
-    // runTxn rejects non-positive amounts (flagged accounts earn 0x).
+    const rewardAmount = Math.round(baseReward * questMultiplier * 100) / 100
+    // runTxn rejects non-positive amounts.
     if (!(rewardAmount > 0)) return { txn: undefined, bonusAmount: 0 }
 
     const bonusTxnData = {
@@ -293,9 +278,7 @@ const awardQuestBonus = async (
       // already paid.
       questCount: requiredCount,
       periodStart: period.periodStart,
-      effectiveTier,
       questMultiplier,
-      supporterBonus: questMultiplier > 1,
     }
 
     const bonusTxn: Omit<QuestRewardTxn, 'id' | 'createdTime'> = {

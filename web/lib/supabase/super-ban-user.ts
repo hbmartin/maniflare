@@ -4,7 +4,6 @@ async function superBanUser(userId: string) {
   let marketsStatus = "could not be unlisted nor N/A'd due to an unknown error"
   let commentsStatus = 'could not be hidden due to an unknown error'
   let banStatus = 'could not be applied due to an unknown error'
-  const posts = await api('get-posts', { userId })
   const comments = await api('comments', { userId })
 
   try {
@@ -27,7 +26,7 @@ async function superBanUser(userId: string) {
     commentsStatus = 'were not found'
   }
 
-  return `Super ban completed. Bans: ${banStatus}. Markets ${marketsStatus}. Comments ${commentsStatus}. Posts hidden: ${posts.length}.`
+  return `Super ban completed. Bans: ${banStatus}. Markets ${marketsStatus}. Comments ${commentsStatus}.`
 }
 
 export { superBanUser }

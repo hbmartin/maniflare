@@ -11,8 +11,8 @@ export type TransactionRetryOptions = {
    * Classifies a failure the caller anticipates and handles itself, so it is
    * logged at WARN rather than ERROR.
    *
-   * Exists because a caller that deliberately bounds its own transaction (see
-   * the fast oracle tick's lock/statement timeouts) cannot otherwise stop this
+   * Exists because a caller that deliberately fails its own transaction (e.g.
+   * with an APIError for a user-facing rule) cannot otherwise stop this
    * helper announcing the expected outcome as an error — the outer catch runs
    * too late, so the ERROR line is already emitted and the telemetry already
    * polluted. Scope it narrowly: pass a predicate for the specific codes the

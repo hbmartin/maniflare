@@ -7,10 +7,8 @@ import {
   calculateMarketLoanMax,
   calculatePositionFreeLoan,
   canClaimDailyFreeLoan,
-  filterLoanEquityMetrics,
   isMarketEligibleForLoan,
   getMidnightPacific,
-  sumExcludedPerpEquity,
 } from 'common/loans'
 import {
   getUnresolvedContractMetricsContractsAnswers,
@@ -18,12 +16,6 @@ import {
 } from 'shared/update-user-portfolio-histories-core'
 import { keyBy, sumBy } from 'lodash'
 import { isMultiCpmm } from 'common/contract'
-import {
-  getFreeLoanRate,
-  getMaxLoanNetWorthPercent,
-} from 'common/supporter-config'
-import { getActiveSupporterEntitlements } from 'shared/supabase/entitlements'
-import { Contract } from 'common/contract'
 
 export const getFreeLoanAvailable: APIHandler<
   'get-free-loan-available'
@@ -48,11 +40,6 @@ export const getFreeLoanAvailable: APIHandler<
     }
   }
 
-  // Fetch supporter entitlements for tier-specific max loan
-  const entitlements = await getActiveSupporterEntitlements(pg, userId)
-  const maxLoanPercent = getMaxLoanNetWorthPercent(entitlements)
-  const freeLoanRate = getFreeLoanRate(entitlements)
-
   // Get last claim time from users table
   const lastClaimResult = await pg.oneOrNone<{ last_free_loan_claim: Date }>(
     `SELECT last_free_loan_claim FROM users WHERE id = $1`,
@@ -69,22 +56,19 @@ export const getFreeLoanAvailable: APIHandler<
   const contractsById = keyBy(contracts, 'id')
 
   // Calculate portfolio value (net of loans).
-  // Perps neither receive loans nor collateralize them — exclude from equity.
   const { value: portfolioValueNet } = getUnresolvedStatsForToken(
     'MANA',
-    filterLoanEquityMetrics(metrics, contractsById),
+    metrics,
     contractsById
   )
-  // Reported so the UI can explain why perp-only portfolios earn no free loan.
-  const perpValueExcluded = sumExcludedPerpEquity(metrics, contractsById)
 
   // Calculate equity from net portfolio value (already excludes loans).
   // Using equity prevents the compounding loop where borrowing increases borrowing capacity.
   // Note: Balance is not included since loans are taken against positions.
   const equity = Math.max(0, portfolioValueNet)
 
-  // Calculate limits based on equity (tier-specific max loan)
-  const maxLoan = calculateMaxGeneralLoanAmount(equity, maxLoanPercent)
+  // Calculate limits based on equity
+  const maxLoan = calculateMaxGeneralLoanAmount(equity)
   const dailyLimit = calculateDailyLoanLimit(equity)
 
   // Get today's loans (since midnight PT)
@@ -116,7 +100,6 @@ export const getFreeLoanAvailable: APIHandler<
     if (!contract) return false
     if (contract.token !== 'MANA') return false
     if (contract.isResolved) return false
-    if ((contract as Contract).mechanism === 'perp') return false // perps excluded from loans
     if ((m.payout ?? 0) <= 0 && (m.invested ?? 0) <= 0) return false
 
     // Check market eligibility
@@ -192,8 +175,7 @@ export const getFreeLoanAvailable: APIHandler<
   const positions = eligibleMetrics.map((m) => {
     const baseFreeLoan = calculatePositionFreeLoan(
       m.payout ?? 0,
-      m.invested ?? 0,
-      freeLoanRate
+      m.invested ?? 0
     )
 
     const contract = contractsById[m.contractId]
@@ -263,6 +245,5 @@ export const getFreeLoanAvailable: APIHandler<
     dailyLimit,
     todayLoans,
     todaysFreeLoan,
-    perpValueExcluded,
   }
 }

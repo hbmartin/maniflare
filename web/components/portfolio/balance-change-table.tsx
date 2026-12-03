@@ -2,12 +2,8 @@ import dayjs from 'dayjs'
 import { Col } from 'web/components/layout/col'
 import {
   formatMoney,
-  formatMoneyPrecise,
-  formatMoneyUSD,
-  formatSpice,
   formatSweepies,
   formatWithToken,
-  maybePluralize,
 } from 'common/util/format'
 import { Row } from 'web/components/layout/row'
 import clsx from 'clsx'
@@ -18,9 +14,7 @@ import {
   BALANCE_CHANGE_TYPE_LABELS,
   BetBalanceChange,
   isBetChange,
-  isPerpChange,
   isTxnChange,
-  PerpBalanceChange,
   TxnBalanceChange,
 } from 'common/balance-change'
 import Link from 'next/link'
@@ -40,10 +34,8 @@ import { assertUnreachable } from 'common/util/types'
 import { AnyTxnCategory } from 'common/txn'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { Button } from 'web/components/buttons/button'
-import { Modal } from '../layout/modal'
 import { QuestType } from 'common/quest'
 import { PROFIT_FEE_FRACTION } from 'common/economy'
-import DropdownMenu from '../widgets/dropdown-menu'
 import { PaginationNextPrev } from '../widgets/pagination'
 import { SelectDropdown } from '../widgets/select-dropdown'
 
@@ -111,10 +103,6 @@ export const BalanceChangeTable = (props: { user: User }) => {
   useEffect(() => {
     setPage(0)
   }, [query, before, after, changeType])
-  const { data: cashouts } = useAPIGetter('get-cashouts', {
-    userId: user.id,
-  })
-  const [showCashoutModal, setShowCashoutModal] = useState(false)
   const previousBalanceChanges = previousBalanceChangesData ?? []
   const currentPageBalanceChanges = isSearching
     ? allBalanceChanges ?? []
@@ -145,10 +133,6 @@ export const BalanceChangeTable = (props: { user: User }) => {
       betText.toLowerCase().includes(query.toLowerCase())
     )
   })
-  const pendingCashouts =
-    cashouts?.filter((c) => c.txn.gidxStatus === 'Pending')?.length ?? 0
-
-  const hasCashouts = cashouts && cashouts.length > 0
   const dateFilterText =
     after || before
       ? `${after ? formatJustDateShort(after) : 'Any date'} – ${
@@ -245,20 +229,6 @@ export const BalanceChangeTable = (props: { user: User }) => {
             aria-label="Filter by change type"
           />
         </Row>
-        {hasCashouts && (
-          <DropdownMenu
-            items={[
-              {
-                name: `View ${maybePluralize('redemption', cashouts.length)} ${
-                  pendingCashouts > 0 ? `(${pendingCashouts} pending)` : ''
-                }`,
-                onClick: () => setShowCashoutModal(true),
-              },
-            ]}
-            menuWidth="w-52"
-            buttonClass="px-2 py-1"
-          />
-        )}
       </Row>
 
       <span className="text-ink-700 text-sm">
@@ -290,33 +260,6 @@ export const BalanceChangeTable = (props: { user: User }) => {
         getPrev={() => setPage(page - 1)}
         getNext={() => setPage(page + 1)}
       />
-
-      <Modal open={showCashoutModal} setOpen={setShowCashoutModal}>
-        <Col className={'bg-canvas-0 gap-4 rounded-md p-4'}>
-          <table className="w-full">
-            <thead>
-              <tr>
-                <th className="text-left">Amount</th>
-                <th className="text-left">Date</th>
-                <th className="text-left">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cashouts?.map((cashout) => (
-                <tr key={cashout.txn.id}>
-                  <td>{formatMoneyUSD(cashout.txn.payoutInDollars, true)}</td>
-                  <td className="whitespace-nowrap">
-                    {new Date(cashout.txn.createdTime).toLocaleString()}
-                  </td>
-                  <td className="whitespace-nowrap">
-                    {cashout.txn.gidxStatus}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Col>
-      </Modal>
     </Col>
   )
 }
@@ -386,14 +329,6 @@ function RenderBalanceChanges(props: {
               avatarSize={avatarSize}
               hideBalance={hideBalance}
               token={change.contract.token}
-            />
-          )
-        } else if (isPerpChange(change)) {
-          return (
-            <PerpBalanceChangeRow
-              key={change.key}
-              change={change}
-              avatarSize={avatarSize}
             />
           )
         } else if (isTxnChange(change)) {
@@ -559,58 +494,6 @@ const BetBalanceChangeRow = (props: {
   )
 }
 
-// Ledger annotation for a perp liquidation: amount is always 0 (the margin
-// left the balance at open), so no running-balance figure is shown — the row
-// records that the deposited margin became a permanent loss at this moment.
-const PerpBalanceChangeRow = (props: {
-  change: PerpBalanceChange
-  avatarSize: 'sm' | 'md'
-}) => {
-  const { change, avatarSize } = props
-  const { contract, description } = change
-  return (
-    <Row className={'gap-2'}>
-      <Col className={'mt-0.5'}>
-        <ChangeIcon
-          avatarSize={avatarSize}
-          slug={
-            contract.slug
-              ? contractPathWithoutContract(
-                  contract.creatorUsername,
-                  contract.slug
-                )
-              : undefined
-          }
-          symbol={'💥'}
-          className={'bg-scarlet-400'}
-        />
-      </Col>
-      <Col className={'w-full'}>
-        <Row className={'justify-between'}>
-          {contract.slug ? (
-            <Link
-              href={contractPathWithoutContract(
-                contract.creatorUsername,
-                contract.slug
-              )}
-              className={clsx('line-clamp-2', linkClass)}
-            >
-              {contract.question}
-            </Link>
-          ) : (
-            <div className={'line-clamp-2'}>{contract.question}</div>
-          )}
-        </Row>
-        <Row className={'text-ink-600 justify-between text-sm'}>
-          <div className={'text-scarlet-600 line-clamp-2'}>
-            {BALANCE_CHANGE_TYPE_LABELS.perp_liquidation}: {description}
-          </div>
-        </Row>
-      </Col>
-    </Row>
-  )
-}
-
 const TxnBalanceChangeRow = (props: {
   change: TxnBalanceChange
   balance: { mana: number; cash: number; spice: number }
@@ -618,57 +501,29 @@ const TxnBalanceChangeRow = (props: {
   hideBalance?: boolean
 }) => {
   const { change, balance, avatarSize, hideBalance } = props
-  const { contract, amount, type, token, user, charity, description } = change
+  const { contract, amount, type, user, description } = change
 
   const reasonToBgClassNameMap: Partial<{
     [key in AnyTxnCategory]: string
   }> = {
     QUEST_REWARD: 'bg-amber-400',
-    BETTING_STREAK_BONUS: 'bg-red-400',
     CREATE_CONTRACT_ANTE: 'bg-indigo-400',
     CONTRACT_RESOLUTION_PAYOUT: 'bg-yellow-200',
     CONTRACT_UNDO_RESOLUTION_PAYOUT: 'bg-canvas-100',
-    PRODUCE_SPICE: 'bg-yellow-200',
-    CONTRACT_UNDO_PRODUCE_SPICE: 'bg-ink-1000',
-    CONSUME_SPICE: 'bg-indigo-400',
-    CONSUME_SPICE_DONE: 'bg-indigo-400',
-    CONVERT_CASH: 'bg-indigo-400',
-    CONVERT_CASH_DONE: 'bg-indigo-400',
     SIGNUP_BONUS: 'bg-yellow-200',
-    KYC_BONUS: 'bg-yellow-200',
-    REFERRAL: 'bg-blue-300',
-    MANA_PURCHASE: 'bg-gradient-to-br from-blue-400 via-green-100 to-green-300',
-    CASH_BONUS: 'bg-gradient-to-br from-blue-400 via-green-100 to-green-300',
-    MARKET_BOOST_REDEEM: 'bg-purple-200',
-    MARKET_BOOST_CREATE: 'bg-purple-400',
     LEAGUE_PRIZE: 'bg-indigo-400',
     BOUNTY_POSTED: 'bg-indigo-400',
     BOUNTY_AWARDED: 'bg-teal-600',
     MANA_PAYMENT: 'bg-teal-400',
     LOAN: 'bg-amber-500',
     MARGIN_LOAN: 'bg-amber-500',
-    CASH_OUT: 'bg-amber-500',
-    CONTRACT_BOOST_PURCHASE: 'bg-scarlet-400',
     ADD_SUBSIDY: 'bg-red-100',
-    PERP_OPEN_MARGIN: 'bg-indigo-400',
-    PERP_CLOSE_PAYOUT: 'bg-teal-400',
-    PERP_TAKER_FEE: 'bg-indigo-200',
-    PERP_RESOLVE_RESIDUAL: 'bg-yellow-200',
     UNIQUE_BETTOR_BONUS: 'bg-sky-400',
-    PUSH_NOTIFICATION_BONUS: 'bg-pink-400',
-    CHARITY: 'bg-gradient-to-br from-pink-300 via-purple-300 to-primary-400',
-    CHARITY_GIVEAWAY_TICKET:
-      'bg-gradient-to-br from-pink-300 via-purple-300 to-primary-400',
-    SWEEPSTAKES_TICKET:
-      'bg-gradient-to-br from-amber-300 via-green-300 to-emerald-400',
     CONTRACT_RESOLUTION_FEE:
       'bg-gradient-to-br from-pink-300 via-purple-300 to-primary-400',
     UNDO_CONTRACT_RESOLUTION_FEE: 'bg-canvas-100',
     ADMIN_REWARD:
       'bg-gradient-to-br from-pink-300 via-purple-300 to-primary-400',
-    MEMBERSHIP_PAYMENT:
-      'bg-gradient-to-br from-amber-400 via-amber-300 to-yellow-200',
-    SHOP_PURCHASE: 'bg-gradient-to-br from-purple-400 to-pink-300',
   }
 
   return (
@@ -687,63 +542,27 @@ const TxnBalanceChangeRow = (props: {
           symbol={
             type === 'MANA_PAYMENT' ? (
               '💸'
-            ) : type === 'MARKET_BOOST_CREATE' ||
-              type === 'CONTRACT_BOOST_PURCHASE' ? (
-              '🚀'
             ) : type === 'ADD_SUBSIDY' ? (
               '💧'
-            ) : type === 'PERP_OPEN_MARGIN' ? (
-              '📈'
-            ) : type === 'PERP_CLOSE_PAYOUT' ? (
-              '💰'
-            ) : type === 'PERP_TAKER_FEE' ? (
-              '🧾'
-            ) : type === 'PERP_RESOLVE_RESIDUAL' ? (
-              '🏦'
-            ) : type === 'CONTRACT_RESOLUTION_PAYOUT' ||
-              type === 'PRODUCE_SPICE' ? (
+            ) : type === 'CONTRACT_RESOLUTION_PAYOUT' ? (
               '🎉'
             ) : type === 'CONTRACT_UNDO_RESOLUTION_PAYOUT' ||
-              type === 'CONTRACT_UNDO_PRODUCE_SPICE' ||
               type === 'UNDO_CONTRACT_RESOLUTION_FEE' ? (
               <FaBackward className={'h-5 w-5 text-white'} />
             ) : type === 'CREATE_CONTRACT_ANTE' || type === 'BOUNTY_POSTED' ? (
               <ScaleIcon className={'-ml-[1px] mb-1 h-5 w-5'} />
-            ) : type === 'CONSUME_SPICE' ||
-              type === 'CONSUME_SPICE_DONE' ||
-              type === 'CONVERT_CASH' ||
-              type === 'CONVERT_CASH_DONE' ? (
-              <FaArrowRightArrowLeft className={'h-4 w-4'} />
-            ) : type === 'CHARITY_GIVEAWAY_TICKET' ? (
-              '🎟️'
-            ) : type === 'SWEEPSTAKES_TICKET' ? (
-              '🎁'
-            ) : type === 'CHARITY' ||
-              type === 'REFERRAL' ||
-              type === 'ADMIN_REWARD' ? (
+            ) : type === 'ADMIN_REWARD' ? (
               '❤️'
             ) : type === 'LOAN' ||
               type === 'MARGIN_LOAN' ||
-              type === 'CASH_OUT' ||
               type === 'CONTRACT_RESOLUTION_FEE' ? (
               '🏦'
-            ) : type === 'MANA_PURCHASE' ? (
-              '🤑'
-            ) : type === 'MEMBERSHIP_PAYMENT' ? (
-              '⭐'
-            ) : type === 'SHOP_PURCHASE' ? (
-              '🛍️'
             ) : [
                 'UNIQUE_BETTOR_BONUS',
-                'CASH_BONUS',
-                'BETTING_STREAK_BONUS',
                 'SIGNUP_BONUS',
-                'KYC_BONUS',
                 'QUEST_REWARD',
-                'MARKET_BOOST_REDEEM',
                 'LEAGUE_PRIZE',
                 'BOUNTY_AWARDED',
-                'PUSH_NOTIFICATION_BONUS',
               ].includes(type) ? (
               '🎁'
             ) : (
@@ -772,13 +591,6 @@ const TxnBalanceChangeRow = (props: {
             >
               {txnTitle(change)}
             </Link>
-          ) : charity ? (
-            <Link
-              href={`/old-charity/${charity.slug}`}
-              className={clsx('line-clamp-2', linkClass)}
-            >
-              {txnTitle(change)}
-            </Link>
           ) : (
             <div className={clsx('line-clamp-2')}>{txnTitle(change)}</div>
           )}
@@ -790,13 +602,7 @@ const TxnBalanceChangeRow = (props: {
             )}
           >
             {amount > 0 ? '+' : '-'}
-            {token === 'SPICE'
-              ? formatSpice(amount).replace('-', '')
-              : token === 'CASH'
-              ? formatSweepies(amount).replace('-', '')
-              : type === 'PERP_TAKER_FEE'
-              ? formatMoneyPrecise(Math.abs(amount))
-              : formatMoney(amount).replace('-', '')}
+            {formatMoney(amount).replace('-', '')}
           </span>
         </Row>
         <div className={'text-ink-600'}>
@@ -805,11 +611,7 @@ const TxnBalanceChangeRow = (props: {
         <Row className={'text-ink-600'}>
           {!hideBalance && (
             <>
-              {token === 'SPICE'
-                ? formatSpice(balance.spice)
-                : token === 'CASH'
-                ? formatSweepies(balance.cash)
-                : formatMoney(balance.mana)}
+              {formatMoney(balance.mana)}
               {' · '}
             </>
           )}
@@ -835,13 +637,10 @@ const betChangeToText = (change: BetBalanceChange) => {
 }
 
 const txnTitle = (change: TxnBalanceChange) => {
-  const { type, contract, user, questType, charity, answerText } = change
+  const { type, contract, user, questType, answerText } = change
 
   if (user) {
     return user.username
-  }
-  if (charity) {
-    return charity.name
   }
   if (answerText) {
     return answerText
@@ -853,8 +652,6 @@ const txnTitle = (change: TxnBalanceChange) => {
   switch (type) {
     case 'QUEST_REWARD':
       return questType ? questTypeToDescription(questType) : ''
-    case 'BETTING_STREAK_BONUS':
-      return 'Prediction streak bonus' // usually the question instead
     case 'ADMIN_REWARD':
       return 'Mod task completed'
     case 'LOAN':
@@ -863,39 +660,11 @@ const txnTitle = (change: TxnBalanceChange) => {
       return 'Margin Loan'
     case 'LEAGUE_PRIZE':
       return 'League prize'
-    case 'MANA_PURCHASE':
-      return 'Mana purchase'
-    case 'MARKET_BOOST_REDEEM':
-      return 'Claim boost'
     case 'SIGNUP_BONUS':
       return change.description ?? 'Signup bonus'
-    case 'REFERRAL':
-      return 'Referral bonus'
-    case 'CONSUME_SPICE':
-    case 'CONSUME_SPICE_DONE':
-      return `Redeem prize points for mana`
-    case 'CONVERT_CASH':
-    case 'CONVERT_CASH_DONE':
-      return 'Redeem sweepcash for mana'
-    case 'CASH_OUT':
-      return 'Redemption request'
-    case 'CASH_BONUS':
-      return 'Sweepcash bonus'
-    case 'KYC_BONUS':
-      return 'ID verification bonus'
     case 'CONTRACT_RESOLUTION_FEE':
     case 'UNDO_CONTRACT_RESOLUTION_FEE':
       return ''
-    case 'PUSH_NOTIFICATION_BONUS':
-      return 'Push notification bonus'
-    case 'CHARITY_GIVEAWAY_TICKET':
-      return 'Charity giveaway entries'
-    case 'SWEEPSTAKES_TICKET':
-      return 'Prize drawing entries'
-    case 'MEMBERSHIP_PAYMENT':
-      return change.description ?? 'Membership'
-    case 'SHOP_PURCHASE':
-      return change.description ?? 'Shop purchase'
     default:
       return type
   }
@@ -903,68 +672,38 @@ const txnTitle = (change: TxnBalanceChange) => {
 
 const txnTypeToDescription = (txnCategory: string) => {
   switch (txnCategory) {
-    case 'MARKET_BOOST_CREATE':
-      return 'Boost'
-    case 'PUSH_NOTIFICATION_BONUS':
-      return 'For enabling push notifications'
     case 'CANCEL_UNIQUE_BETTOR_BONUS':
       return 'Cancel unique trader bonus'
-    case 'PRODUCE_SPICE':
     case 'CONTRACT_RESOLUTION_PAYOUT':
       return 'Payout'
     case 'CREATE_CONTRACT_ANTE':
       return 'Ante'
     case 'UNIQUE_BETTOR_BONUS':
       return 'Trader bonus'
-    case 'BETTING_STREAK_BONUS':
-      return 'Quests'
     case 'SIGNUP_BONUS':
-    case 'KYC_BONUS':
       return 'New user bonuses'
-    case 'REFERRAL':
-      return 'Quests'
     case 'ADMIN_REWARD':
       return 'Thank you!'
     case 'QUEST_REWARD':
       return 'Quests'
-    case 'CONTRACT_UNDO_PRODUCE_SPICE':
     case 'CONTRACT_UNDO_RESOLUTION_PAYOUT':
       return 'Unresolve'
-    case 'CONSUME_SPICE':
-    case 'CONSUME_SPICE_DONE':
-    case 'CONVERT_CASH':
-    case 'CONVERT_CASH_DONE':
-      return ''
     case 'CONTRACT_RESOLUTION_FEE':
       return `${PROFIT_FEE_FRACTION * 100}% fee on profit at resolution`
     case 'UNDO_CONTRACT_RESOLUTION_FEE':
       return `Undo ${PROFIT_FEE_FRACTION * 100}% profit fee at resolution`
-    case 'MANA_PURCHASE':
-      return ''
     case 'ADD_SUBSIDY':
       return 'Subsidy'
-    case 'MARKET_BOOST_REDEEM':
-      return 'Leagues'
     case 'BOUNTY_POSTED':
       return 'Ante'
     case 'BOUNTY_AWARDED':
       return 'Bounty awarded'
     case 'MANA_PAYMENT':
       return 'User payment'
-    case 'CHARITY':
-      return 'Donation'
-    case 'CHARITY_GIVEAWAY_TICKET':
-      return 'Charity giveaway entries'
-    case 'SWEEPSTAKES_TICKET':
-      return 'Prize drawing'
     case 'LOAN':
       return ''
     case 'MARGIN_LOAN':
       return ''
-    case 'MEMBERSHIP_PAYMENT':
-      return 'Membership'
-    case 'SHOP_PURCHASE':
-      return 'Shop'
     default:
       return null
   }

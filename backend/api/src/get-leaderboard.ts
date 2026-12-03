@@ -21,26 +21,6 @@ export const getLeaderboard: APIHandler<'leaderboard'> = async ({
 }) => {
   const pg = createSupabaseDirectClient()
 
-  if (kind === 'referral') {
-    const data = await pg.any(
-      `select ur.id, ur.total_referrals, ur.total_referred_profit, ur.total_referred_cash_profit
-      from user_referrals_profit ur
-      join users u on ur.id = u.id
-      where coalesce((u.data->>'isBannedFromPosting')::boolean, false) is not true
-      limit $1`,
-      [limitValue]
-    )
-
-    return data.map((r) => ({
-      userId: r.id,
-      score: r.total_referrals,
-      totalReferredProfit:
-        token === 'CASH'
-          ? r.total_referred_cash_profit
-          : r.total_referred_profit,
-    }))
-  }
-
   const whereInGroup =
     groupId &&
     (token === 'MANA'

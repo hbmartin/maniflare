@@ -1,4 +1,3 @@
-import { Request } from 'express'
 import { removeLiquidity } from 'api/remove-liquidity'
 import { AuthedUser } from 'api/helpers/endpoint'
 import {

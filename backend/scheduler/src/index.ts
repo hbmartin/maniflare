@@ -5,10 +5,9 @@ import * as express from 'express'
 import * as basicAuth from 'express-basic-auth'
 import { sortBy } from 'lodash'
 import { LOCAL_ONLY, isProd, log } from 'shared/utils'
-import { createJobs, getSchedulerJobSet } from './jobs'
+import { createJobs } from './jobs'
 import { MINUTE_MS } from 'common/util/time'
 import { initFirebase, initSecrets } from './utils'
-import { METRIC_WRITER } from 'shared/monitoring/metric-writer'
 
 if (!LOCAL_ONLY) {
   initFirebase()
@@ -24,12 +23,9 @@ const indexTemplate = loadTemplate('index.hbs')
 
 async function start() {
   if (LOCAL_ONLY) {
-    log.info(
-      'Scheduler starting in LOCAL_ONLY mode, skipping secrets and metrics.'
-    )
+    log.info('Scheduler starting in LOCAL_ONLY mode, skipping secrets.')
   } else {
     await initSecrets()
-    METRIC_WRITER.start()
   }
 
   const app = express()
@@ -46,10 +42,9 @@ async function start() {
     })
   )
 
-  const jobSet = getSchedulerJobSet()
-  const jobs = createJobs(jobSet)
+  const jobs = createJobs()
   const jobsByName = Object.fromEntries(jobs.map((j) => [j.name, j]))
-  log.info(`Loaded ${jobs.length} job(s) for job set '${jobSet}'.`, {
+  log.info(`Loaded ${jobs.length} job(s).`, {
     names: Object.keys(jobsByName),
   })
 

@@ -6,23 +6,14 @@ import {
   calculateDailyLoanLimit,
   canClaimDailyFreeLoan,
   calculateTotalFreeLoanAvailable,
-  filterLoanEquityMetrics,
   isMarketEligibleForLoan,
   getMidnightPacific,
-  sumExcludedPerpEquity,
 } from 'common/loans'
-import {
-  canAccessMarginLoans,
-  getFreeLoanRate,
-  getMaxLoanNetWorthPercent,
-} from 'common/supporter-config'
-import { getActiveSupporterEntitlements } from 'shared/supabase/entitlements'
 import {
   getUnresolvedContractMetricsContractsAnswers,
   getUnresolvedStatsForToken,
 } from 'shared/update-user-portfolio-histories-core'
 import { keyBy, sumBy } from 'lodash'
-import { Contract } from 'common/contract'
 import { convertPortfolioHistory } from 'common/supabase/portfolio-metrics'
 import { type Row } from 'common/supabase/utils'
 
@@ -31,7 +22,9 @@ export const getNextLoanAmount: APIHandler<'get-next-loan-amount'> = async ({
 }) => {
   const pg = createSupabaseDirectClient()
 
-  const portfolioMetricRow = await pg.oneOrNone<Row<'user_portfolio_history_latest'>>(
+  const portfolioMetricRow = await pg.oneOrNone<
+    Row<'user_portfolio_history_latest'>
+  >(
     `select *
      from user_portfolio_history_latest
      where user_id = $1`,
@@ -63,23 +56,14 @@ export const getNextLoanAmount: APIHandler<'get-next-loan-amount'> = async ({
     }
   }
 
-  // Fetch supporter entitlements for tier-specific benefits
-  const entitlements = await getActiveSupporterEntitlements(pg, userId)
-  const hasMarginLoanAccess = canAccessMarginLoans(entitlements)
-  const maxLoanPercent = getMaxLoanNetWorthPercent(entitlements)
-  const freeLoanRate = getFreeLoanRate(entitlements)
-
   const { metrics, contracts } =
     await getUnresolvedContractMetricsContractsAnswers(pg, [userId])
   const contractsById = keyBy(contracts, 'id')
-  // Perps neither receive loans nor collateralize them — exclude from equity.
   const { value: portfolioValueNet } = getUnresolvedStatsForToken(
     'MANA',
-    filterLoanEquityMetrics(metrics, contractsById),
+    metrics,
     contractsById
   )
-  // Reported so the UI can explain the gap vs. the sitewide portfolio value.
-  const perpValueExcluded = sumExcludedPerpEquity(metrics, contractsById)
 
   // Total loan includes both free loans and margin loans
   const currentFreeLoan = sumBy(metrics, (m) => m.loan ?? 0)
@@ -94,7 +78,7 @@ export const getNextLoanAmount: APIHandler<'get-next-loan-amount'> = async ({
   const equity = Math.max(0, portfolioValueNet)
 
   // Calculate limits based on equity
-  const maxGeneralLoan = calculateMaxGeneralLoanAmount(equity, maxLoanPercent)
+  const maxGeneralLoan = calculateMaxGeneralLoanAmount(equity)
   const available = Math.max(0, maxGeneralLoan - currentLoan)
 
   // Calculate daily limit based on equity (resets at midnight PT)
@@ -125,7 +109,6 @@ export const getNextLoanAmount: APIHandler<'get-next-loan-amount'> = async ({
     if (!contract) return false
     if (contract.token !== 'MANA') return false
     if (contract.isResolved) return false
-    if ((contract as Contract).mechanism === 'perp') return false // perps excluded from loans
     if ((m.payout ?? 0) <= 0 && (m.invested ?? 0) <= 0) return false
     return isMarketEligibleForLoan({
       visibility: contract.visibility,
@@ -141,8 +124,7 @@ export const getNextLoanAmount: APIHandler<'get-next-loan-amount'> = async ({
           eligibleMetrics.map((m) => ({
             payout: m.payout ?? 0,
             invested: m.invested ?? 0,
-          })),
-          freeLoanRate
+          }))
         ),
         available,
         availableToday
@@ -161,10 +143,8 @@ export const getNextLoanAmount: APIHandler<'get-next-loan-amount'> = async ({
     currentMarginLoan,
     freeLoanAvailable,
     canClaimFreeLoan: canClaimFreeLoan && freeLoanAvailable >= 1,
-    hasMarginLoanAccess,
     // Equity-based calculation fields (equity = portfolioValue - loans)
     equity,
     portfolioValue,
-    perpValueExcluded,
   }
 }

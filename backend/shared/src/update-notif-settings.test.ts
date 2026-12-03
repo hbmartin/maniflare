@@ -1,6 +1,5 @@
 import { updateNotifSettings } from 'api/update-notif-settings'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { updatePrivateUser } from 'shared/supabase/users'
 import { broadcastUpdatedPrivateUser } from 'shared/websockets/helpers'
 import {
   notification_preference,
@@ -10,7 +9,6 @@ import {
 jest.mock('shared/supabase/init', () => ({
   createSupabaseDirectClient: jest.fn(),
 }))
-jest.mock('shared/supabase/users', () => ({ updatePrivateUser: jest.fn() }))
 jest.mock('shared/websockets/helpers', () => ({
   broadcastUpdatedPrivateUser: jest.fn(),
 }))
@@ -33,13 +31,13 @@ beforeEach(() => {
   } as unknown as ReturnType<typeof createSupabaseDirectClient>)
 })
 
-it('turns off inherited mobile delivery without disabling web or email', async () => {
+it('turns off inherited browser delivery without disabling email', async () => {
   const preferences: Partial<notification_preferences> = {
-    tagged_user: ['browser', 'email', 'mobile'],
+    tagged_user: ['browser', 'email'],
   }
   transaction.one.mockResolvedValue({ notificationPreferences: preferences })
   await updateNotifSettings(
-    { type: 'tagged_all_traders', medium: 'mobile', enabled: false },
+    { type: 'tagged_all_traders', medium: 'browser', enabled: false },
     auth,
     request
   )
@@ -49,17 +47,17 @@ it('turns off inherited mobile delivery without disabling web or email', async (
   )
   expect(transaction.none).toHaveBeenCalledWith(expect.any(String), [
     'tagged_all_traders',
-    '["browser","email"]',
+    '["email"]',
     'trader',
   ])
-  expect(preferences).toEqual({ tagged_user: ['browser', 'email', 'mobile'] })
+  expect(preferences).toEqual({ tagged_user: ['browser', 'email'] })
   expect(broadcastUpdatedPrivateUser).toHaveBeenCalledWith('trader')
 })
 
 it('preserves explicitly disabled traders channels when enabling email', async () => {
   transaction.one.mockResolvedValue({
     notificationPreferences: {
-      tagged_user: ['browser', 'email', 'mobile'],
+      tagged_user: ['browser', 'email'],
       tagged_all_traders: [],
     },
   })
@@ -76,7 +74,7 @@ it('preserves explicitly disabled traders channels when enabling email', async (
 })
 
 it.each<[notification_preference, string]>([
-  ['tagged_user', '["browser","email","mobile"]'],
+  ['tagged_user', '["browser","email"]'],
   ['opt_out_all', '["browser"]'],
 ])(
   'uses default destinations when %s has no saved value',
@@ -93,14 +91,3 @@ it.each<[notification_preference, string]>([
     ])
   }
 )
-
-it('preserves the mobile opt-out flag update', async () => {
-  await updateNotifSettings(
-    { type: 'opt_out_all', medium: 'mobile', enabled: true },
-    auth,
-    request
-  )
-  expect(updatePrivateUser).toHaveBeenCalledWith(expect.anything(), 'trader', {
-    interestedInPushNotifications: false,
-  })
-})

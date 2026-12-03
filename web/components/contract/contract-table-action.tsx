@@ -20,7 +20,6 @@ import {
 } from '../answers/answer-resolve-panel'
 import { useUser } from 'web/hooks/use-user'
 import { track } from 'web/lib/service/analytics'
-import { onSignedOutBetPress } from 'web/lib/util/signed-out-bet'
 import { PollPanel } from '../poll/poll-panel'
 import { TRADE_TERM } from 'common/envs/constants'
 import { capitalize } from 'lodash'
@@ -111,12 +110,7 @@ export function BetButton(props: {
               signedOut: !user,
             })
             if (!user) {
-              onSignedOutBetPress({
-                contractId: contract.id,
-                location: 'contract table',
-                surface: 'button',
-                outcome: initialOutcome,
-              })
+              firebaseLogin()
               return
             }
             if (contract.mechanism === 'cpmm-1') {

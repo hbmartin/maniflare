@@ -49,7 +49,6 @@ export function getNewContract(
     | 'description'
     | 'closeTime'
     | 'visibility'
-    | 'isTwitchContract'
     | 'token'
     | 'takerAPIOrdersDisabled'
     | 'siblingContractId'
@@ -83,15 +82,6 @@ export function getNewContract(
     // Bountied
     isAutoBounty?: boolean | undefined
 
-    // Sports
-    sportsStartTimestamp?: string
-    sportsEventId?: string
-    sportsLeague?: string
-    sportsHomeTeam?: string
-    sportsAwayTeam?: string
-    sportsMarketType?: string
-    sportsEntrantIds?: (number | null)[]
-
     // Multi-numeric
     unit: string | undefined
     midpoints: number[] | undefined
@@ -114,7 +104,6 @@ export function getNewContract(
     ante,
     closeTime,
     visibility,
-    isTwitchContract,
     min,
     max,
     isLogScale,
@@ -124,13 +113,6 @@ export function getNewContract(
     coverImageUrl,
     isAutoBounty,
     token,
-    sportsStartTimestamp,
-    sportsEventId,
-    sportsLeague,
-    sportsHomeTeam,
-    sportsAwayTeam,
-    sportsMarketType,
-    sportsEntrantIds,
     answerShortTexts,
     answerImageUrls,
     answerProbs,
@@ -189,14 +171,6 @@ export function getNewContract(
         shouldAnswersSumToOne ?? true,
         timezone ?? ''
       ),
-    // Perp markets are created through a dedicated /create-perp endpoint with
-    // its own required fields (oracleFeedId, maxLeverage, funding params, etc.)
-    // so they do not flow through the generic createContract factory.
-    PERP: (): never => {
-      throw new Error(
-        'Perp markets must be created via the /create-perp endpoint'
-      )
-    },
   }[outcomeType]()
 
   const contract: Contract = removeUndefinedProps({
@@ -242,16 +216,7 @@ export function getNewContract(
       platformFee: 0,
     },
 
-    isTwitchContract,
     token,
-
-    sportsStartTimestamp,
-    sportsEventId,
-    sportsLeague,
-    sportsHomeTeam,
-    sportsAwayTeam,
-    sportsMarketType,
-    sportsEntrantIds,
 
     takerAPIOrdersDisabled,
     siblingContractId,

@@ -15,103 +15,19 @@ SERVICE_GROUP="${SERVICE_NAME}-group-east"
 REGION="us-east4" # Ashburn, Virginia
 ZONE="us-east4-a"
 ENV=${1:-dev}
-PERP_TRADING_MODE=${PERP_TRADING_MODE:-}
-
-# The trading mode the live deployment is currently running. Deploys replace
-# the container env wholesale, and the runtime treats a missing var as
-# 'enabled' (common/perps/trading-mode.ts), so a deploy that omitted
-# PERP_TRADING_MODE used to be able to silently reset an incident stance
-# (reduce-only / halted) back to enabled. Instead of making the operator
-# retype the mode on every prod deploy, read it off the live template and
-# carry it forward: a deploy never changes the kill switch unless told to.
-get_deployed_perp_trading_mode() {
-    local template
-    template=$(gcloud compute instance-groups managed describe ${SERVICE_GROUP} \
-        --project ${GCLOUD_PROJECT} --zone ${ZONE} \
-        --format="value(instanceTemplate)" 2>/dev/null) || return 1
-    template=${template##*/}
-    [ -n "${template}" ] || return 1
-    # The container env lives in the template's `container-env` metadata key,
-    # one KEY=VALUE per line (see backend/deploy/cos-container-startup.sh). The
-    # value arrives with escaped newlines on some platforms (observed \\n on
-    # Windows gcloud); normalize before parsing.
-    local mode
-    mode=$(gcloud compute instance-templates describe "${template}" \
-        --project ${GCLOUD_PROJECT} \
-        --format="value(properties.metadata.items.filter(\"key='container-env'\").extract(value))" \
-        2>/dev/null \
-      | sed 's/\\\\n/\n/g; s/\\n/\n/g' \
-      | tr -d '\r' \
-      | grep '^PERP_TRADING_MODE=' | head -1 \
-      | cut -d= -f2- \
-      | tr -d "[:space:]'\"")
-    if [ -n "${mode}" ]; then
-        echo "${mode}"
-        return 0
-    fi
-    # Legacy fallback: templates made before the move off the container
-    # startup agent keep the env in `gce-container-declaration`. Only needed
-    # for the first deploy after the switch; safe to delete afterwards.
-    gcloud compute instance-templates describe "${template}" \
-        --project ${GCLOUD_PROJECT} \
-        --format="value(properties.metadata.items.filter(\"key='gce-container-declaration'\").extract(value))" \
-        2>/dev/null \
-      | sed 's/\\\\n/\n/g; s/\\n/\n/g' \
-      | grep -A1 'name: PERP_TRADING_MODE' \
-      | grep 'value:' | head -1 \
-      | sed 's/.*value: *//' \
-      | tr -d "[:space:]'\""
-}
 
 case $ENV in
     dev)
-        PERP_TRADING_MODE=${PERP_TRADING_MODE:-enabled}
         NEXT_PUBLIC_FIREBASE_ENV=DEV
-        REDIS_URL=
-        DISABLE_REDIS_CACHE=true
         GCLOUD_PROJECT=dev-mantic-markets
         MACHINE_TYPE=e2-small ;; # previously n2-standard-2
     prod)
         NEXT_PUBLIC_FIREBASE_ENV=PROD
-        # Private Memorystore instance. Passed at the container level so both
-        # the main API process and PM2 read replicas inherit it.
-        # Disabled since we scaled back down to one instance.
-        # REDIS_URL=redis://10.215.204.211:6379
-        # DISABLE_REDIS_CACHE=false
-        REDIS_URL=
-        DISABLE_REDIS_CACHE=true
         GCLOUD_PROJECT=mantic-markets
         MACHINE_TYPE=c2-standard-4 ;;
     *)
         echo "Invalid environment; must be dev or prod."
         exit 1
-esac
-
-# Prod inherits the live mode when not explicitly overridden, so a routine
-# deploy can never flip the kill switch by accident.
-if [ "$ENV" = "prod" ] && [ -z "${PERP_TRADING_MODE}" ]; then
-    echo "PERP_TRADING_MODE not set; reading the live prod mode so this deploy keeps it..."
-    DEPLOYED_MODE=$(get_deployed_perp_trading_mode || true)
-    case $DEPLOYED_MODE in
-        enabled)
-            PERP_TRADING_MODE=enabled
-            echo "Prod is currently 'enabled'; keeping it." ;;
-        reduce-only|halted)
-            PERP_TRADING_MODE=${DEPLOYED_MODE}
-            echo "NOTE: prod is currently '${DEPLOYED_MODE}' (incident stance). This deploy KEEPS it."
-            echo "Pass PERP_TRADING_MODE=enabled explicitly when the incident is over." ;;
-        *)
-            echo "Could not read the live PERP_TRADING_MODE from ${SERVICE_GROUP} (got '${DEPLOYED_MODE:-nothing}')."
-            echo "Refusing to guess on prod: pass PERP_TRADING_MODE=enabled, reduce-only, or halted explicitly."
-            exit 1 ;;
-    esac
-fi
-
-case $PERP_TRADING_MODE in
-    enabled|reduce-only|halted) ;;
-    *)
-        echo "Invalid PERP_TRADING_MODE; expected enabled, reduce-only, or halted."
-        exit 1 ;;
 esac
 
 echo "Deploy start time: $(date "+%Y-%m-%d %I:%M:%S %p")"
@@ -186,10 +102,7 @@ STARTUP_SCRIPT="$(dirname "$0")/../deploy/cos-container-startup.sh"
 ENV_FILE=$(mktemp)
 printf '%s\n' \
     "NEXT_PUBLIC_FIREBASE_ENV=${NEXT_PUBLIC_FIREBASE_ENV}" \
-    "GOOGLE_CLOUD_PROJECT=${GCLOUD_PROJECT}" \
-    "REDIS_URL=${REDIS_URL}" \
-    "DISABLE_REDIS_CACHE=${DISABLE_REDIS_CACHE}" \
-    "PERP_TRADING_MODE=${PERP_TRADING_MODE}" > "${ENV_FILE}"
+    "GOOGLE_CLOUD_PROJECT=${GCLOUD_PROJECT}" > "${ENV_FILE}"
 
 echo "Creating new instance template ${TEMPLATE_NAME} using Docker image https://${IMAGE_URL}..."
 gcloud compute instance-templates create ${TEMPLATE_NAME} \

@@ -228,6 +228,7 @@ const UserRow = (props: {
 
   return (
     <>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
       <div
         className={clsx(
           'hover:bg-canvas-50 group cursor-pointer transition-colors',
@@ -282,8 +283,6 @@ const UserRow = (props: {
                 username={user.username}
                 size="sm"
                 noLink
-                entitlements={user.entitlements}
-                displayContext="leagues"
               />
               <Link
                 href={`/${user.username}`}
@@ -295,8 +294,6 @@ const UserRow = (props: {
                   userId={user.id}
                   username={user.username}
                   isBot={user.isBot}
-                  entitlements={user.entitlements}
-                  displayContext="leagues"
                 />
               </Link>
             </Row>

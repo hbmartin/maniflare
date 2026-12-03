@@ -44,7 +44,7 @@ beforeEach(() => {
   process.env.UNSUBSCRIBE_SIGNING_KEY = 'test-signing-key'
   // Legacy users lack the new tagged_all_traders preference.
   const notificationPreferences: Partial<notification_preferences> = {
-    tagged_user: ['browser', 'email', 'mobile'],
+    tagged_user: ['browser', 'email'],
     opt_out_all: [],
   }
   user = {
@@ -100,7 +100,7 @@ it('removes email from a valid saved preference without changing other channels'
   await invoke({ id: user.id, type: 'tagged_user' })
   expect(updatePrivateUser).toHaveBeenCalledWith(expect.anything(), user.id, {
     notificationPreferences: {
-      tagged_user: ['browser', 'mobile'],
+      tagged_user: ['browser'],
       tagged_all_traders: ['browser', 'email'],
       opt_out_all: [],
     },
@@ -120,30 +120,26 @@ it('materializes an inherited traders preference without changing direct tags', 
   await invoke({ id: user.id, type: 'tagged_all_traders' })
   expect(updatePrivateUser).toHaveBeenCalledWith(expect.anything(), user.id, {
     notificationPreferences: {
-      tagged_user: ['browser', 'email', 'mobile'],
-      tagged_all_traders: ['browser', 'mobile'],
+      tagged_user: ['browser', 'email'],
+      tagged_all_traders: ['browser'],
       opt_out_all: [],
     },
   })
-  expect(user.notificationPreferences.tagged_user).toEqual([
-    'browser',
-    'email',
-    'mobile',
-  ])
+  expect(user.notificationPreferences.tagged_user).toEqual(['browser', 'email'])
   expect(user.notificationPreferences.tagged_all_traders).toBeUndefined()
   expect(response.status).not.toHaveBeenCalled()
 })
 
 it('adds the global email opt-out without changing existing opt-outs', async () => {
-  user.notificationPreferences.opt_out_all = ['mobile']
+  user.notificationPreferences.opt_out_all = ['browser']
   await invoke({ id: user.id, type: 'opt_out_all' })
   expect(updatePrivateUser).toHaveBeenCalledWith(expect.anything(), user.id, {
     notificationPreferences: {
-      tagged_user: ['browser', 'email', 'mobile'],
-      opt_out_all: ['mobile', 'email'],
+      tagged_user: ['browser', 'email'],
+      opt_out_all: ['browser', 'email'],
     },
   })
-  expect(user.notificationPreferences.opt_out_all).toEqual(['mobile'])
+  expect(user.notificationPreferences.opt_out_all).toEqual(['browser'])
   expect(response.status).not.toHaveBeenCalled()
 })
 

@@ -5,20 +5,13 @@ import { parseMentions, richTextToString } from 'common/util/parse'
 import { completeMarketCreationQuests } from 'shared/complete-quest-internal'
 import { createNewContractNotification } from 'shared/notifications/create-new-contract-notif'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { upsertGroupEmbedding } from 'shared/helpers/embeddings'
-import {
-  generateContractEmbeddings,
-  isContractNonPredictive,
-} from 'shared/supabase/contracts'
+import { isContractNonPredictive } from 'shared/supabase/contracts'
 import { addGroupToContract } from 'shared/update-group-contracts-internal'
 import { UNRANKED_GROUP_ID } from 'common/supabase/groups'
 import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import { followContractInternal } from 'api/follow-contract'
 
-export const onCreateMarket = async (
-  contract: Contract,
-  embedding: number[]
-) => {
+export const onCreateMarket = async (contract: Contract) => {
   const { creatorId } = contract
   const eventId = contract.id + '-on-create'
   const contractCreator = await getUser(creatorId)
@@ -37,10 +30,7 @@ export const onCreateMarket = async (
     richTextToString(desc),
     mentioned
   )
-  // Try again if first embedding failed
-  if (!embedding) await generateContractEmbeddings(contract, pg)
-  const isNonPredictive = await isContractNonPredictive(contract)
-  if (isNonPredictive) {
+  if (isContractNonPredictive(contract)) {
     await addGroupToContract(
       pg,
       contract,
@@ -49,27 +39,6 @@ export const onCreateMarket = async (
         slug: 'nonpredictive',
       },
       HOUSE_LIQUIDITY_PROVIDER_ID
-    )
-    // await addGroupToContract(
-    //   pg,
-    //   contract,
-    //   {
-    //     id: UNSUBSIDIZED_GROUP_ID,
-    //     slug: 'unsubsidized',
-    //   },
-    //   HOUSE_LIQUIDITY_PROVIDER_ID
-    // )
-    // log('Added contract to unsubsidized group')
-  }
-  if (contract.visibility === 'public') {
-    const groupIds = await pg.map(
-      `select group_id from group_contracts where contract_id = $1`,
-      [contract.id],
-      (data) => data.group_id
-    )
-
-    await Promise.all(
-      groupIds.map(async (groupId) => upsertGroupEmbedding(pg, groupId))
     )
   }
 }

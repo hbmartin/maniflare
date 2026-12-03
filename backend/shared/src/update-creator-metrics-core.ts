@@ -150,18 +150,6 @@ const getCreatorTraders = async (
          where c.creator_id in ($1:list)
            and c.outcome_type != 'POLL'
            and c.outcome_type != 'BOUNTY'
-
-         union all
-
-         select c.creator_id, e.contract_id, e.user_id
-         from contracts as c
-         join contract_perp_events as e on e.contract_id = c.id
-           and e.ts >= $2
-           and e.user_id is not null
-           and e.event_type in ('open', 'add', 'close')
-           and e.data->>'reason' is distinct from 'flip'
-           and e.data->>'reason' is distinct from 'resolve-market'
-         where c.creator_id in ($1:list)
        )
        select creator_id,
          count(distinct (contract_id, user_id))::int as total

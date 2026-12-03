@@ -4,7 +4,6 @@ import clsx from 'clsx'
 import { DisplayUser } from 'common/api/user-types'
 import { ContractComment } from 'common/comment'
 import { Contract, MarketContract } from 'common/contract'
-import { DESTINY_GROUP_SLUG } from 'common/envs/constants'
 import { Group } from 'common/group'
 import { buildArray, filterDefined } from 'common/util/array'
 import {
@@ -41,11 +40,7 @@ import {
   usePublicContracts,
   useLiveAllNewContracts,
 } from 'web/hooks/use-contract'
-import {
-  usePrivateUser,
-  useShouldBlockDestiny,
-  useUser,
-} from 'web/hooks/use-user'
+import { usePrivateUser } from 'web/hooks/use-user'
 import { ContractMention } from './contract/contract-mention'
 import { FeedBet } from './feed/feed-bets'
 import { Col } from './layout/col'
@@ -93,13 +88,10 @@ export function ActivityLog(props: {
   } = props
 
   const privateUser = usePrivateUser()
-  const user = useUser()
-  const shouldBlockDestiny = useShouldBlockDestiny(user?.id)
 
-  const blockedGroupSlugs = buildArray(
-    privateUser?.blockedGroupSlugs ?? [],
-    shouldBlockDestiny && DESTINY_GROUP_SLUG
-  ).filter((t) => !topicSlugs?.includes(t))
+  const blockedGroupSlugs = (privateUser?.blockedGroupSlugs ?? []).filter(
+    (t) => !topicSlugs?.includes(t)
+  )
   const blockedContractIds = privateUser?.blockedContractIds ?? []
   const blockedUserIds = (privateUser?.blockedUserIds ?? []).concat(
     props.blockedUserIds ?? []
@@ -752,17 +744,13 @@ const MarketCreatedLog = memo((props: { contract: Contract }) => {
           avatarUrl={creator?.avatarUrl ?? creatorAvatarUrl}
           username={creator?.username ?? creatorUsername}
           size="xs"
-          entitlements={creator?.entitlements}
-          displayContext="feed"
         />
         <UserLink
           user={{
             id: creatorId,
             name: creator?.name ?? creatorName,
             username: creator?.username ?? creatorUsername,
-            entitlements: creator?.entitlements,
           }}
-          displayContext="feed"
         />
         <Row className="text-ink-400">
           created
@@ -800,8 +788,6 @@ const CommentLog = memo(function FeedComment(props: {
             size="xs"
             username={commenter?.username ?? userUsername}
             avatarUrl={commenter?.avatarUrl ?? userAvatarUrl}
-            entitlements={commenter?.entitlements}
-            displayContext="feed"
           />
         </UserHovercard>
         <span>
@@ -811,9 +797,7 @@ const CommentLog = memo(function FeedComment(props: {
                 id: userId,
                 name: commenter?.name ?? userName,
                 username: commenter?.username ?? userUsername,
-                entitlements: commenter?.entitlements,
               }}
-              displayContext="feed"
             />
           </UserHovercard>{' '}
           commented

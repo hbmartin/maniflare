@@ -2,14 +2,14 @@ import { Contract } from './contract'
 
 type RelatedMarketCandidate = Pick<
   Contract,
-  'closeTime' | 'deleted' | 'isResolved' | 'mechanism' | 'visibility'
+  'closeTime' | 'deleted' | 'isResolved' | 'visibility'
 >
 
 type IdentifiedRelatedMarketCandidate = RelatedMarketCandidate &
   Pick<Contract, 'id'>
 
 /** Eligibility that must be rechecked whenever cached related-market IDs are
- * materialized. Embedding membership can outlive publication, closure,
+ * materialized. Cached membership can outlive publication, closure,
  * resolution, or deletion changes. */
 export const isEligibleRelatedMarket = (
   contract: RelatedMarketCandidate,
@@ -18,9 +18,8 @@ export const isEligibleRelatedMarket = (
   contract.visibility === 'public' &&
   !contract.deleted &&
   !contract.isResolved &&
-  (contract.closeTime != null
-    ? contract.closeTime > now
-    : contract.mechanism === 'perp')
+  contract.closeTime != null &&
+  contract.closeTime > now
 
 /** Refetch cached IDs, preserve their ranked order, and discard IDs whose
  * current contract state is missing or no longer eligible. */

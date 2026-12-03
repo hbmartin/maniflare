@@ -36,9 +36,7 @@ import { Content, TextEditor } from 'web/components/widgets/editor'
 import { Input } from 'web/components/widgets/input'
 import { Tooltip } from 'web/components/widgets/tooltip'
 import { UserLink } from 'web/components/widgets/user-link'
-import { useDebouncedEffect } from 'web/hooks/use-debounced-effect'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
-import { api } from 'web/lib/api/api'
 import { ValidationErrors } from 'web/lib/validation/contract-validation'
 import { POLL_SEE_RESULTS_ANSWER } from '../answers/answer-constants'
 import {
@@ -53,10 +51,7 @@ import { InfoTooltip } from '../widgets/info-tooltip'
 import { ProbabilitySlider } from '../widgets/probability-input'
 import ShortToggle from '../widgets/short-toggle'
 import { MarketTypeSuggestionBanner } from './market-type-suggestion-banner'
-import {
-  MarketTypeSuggestion,
-  suggestMarketType,
-} from './market-type-suggestions'
+import { suggestMarketType } from './market-type-suggestions'
 import { SimilarContractsSection } from './similar-contracts-section'
 import { detectAmbiguousDates } from 'web/lib/util/date-ambiguity'
 import { detectAmbiguousTemporalPhrases } from 'web/lib/util/temporal-ambiguity'
@@ -123,10 +118,8 @@ export function MarketPreview(props: {
   className?: string
   isEditable?: boolean
   onToggleShouldAnswersSumToOne?: () => void
-  isGeneratingDateRanges?: boolean
   onDateRangeChange?: (field: 'minString' | 'maxString', value: string) => void
   onGenerateDateRanges?: () => void
-  isGeneratingNumericRanges?: boolean
   onNumericRangeChange?: (
     field: 'min' | 'max' | 'unit',
     value: number | string | undefined
@@ -134,10 +127,6 @@ export function MarketPreview(props: {
   onGenerateNumericRanges?: () => void
   onProbabilityChange?: (probability: number) => void
   onOpenCloseDateModal?: () => void
-  onGenerateDescription?: () => void
-  isGeneratingDescription?: boolean
-  onGenerateAnswers?: () => void
-  isGeneratingAnswers?: boolean
   onSwitchMarketType?: (
     type: CreateableOutcomeType,
     shouldSumToOne?: boolean,
@@ -170,18 +159,12 @@ export function MarketPreview(props: {
     className,
     isEditable = true,
     onToggleShouldAnswersSumToOne,
-    isGeneratingDateRanges = false,
     onDateRangeChange,
     onGenerateDateRanges,
-    isGeneratingNumericRanges = false,
     onNumericRangeChange,
     onGenerateNumericRanges,
     onProbabilityChange,
     onOpenCloseDateModal,
-    onGenerateDescription,
-    isGeneratingDescription = false,
-    onGenerateAnswers,
-    isGeneratingAnswers = false,
     onSwitchMarketType,
     similarContracts = [],
     setSimilarContracts,
@@ -195,14 +178,6 @@ export function MarketPreview(props: {
   const [dismissedDateWarning, setDismissedDateWarning] = useState(false)
   const [dismissedTemporalWarning, setDismissedTemporalWarning] =
     useState(false)
-  const [aiPollSuggestion, setAiPollSuggestion] = useState<{
-    isSubjective: boolean
-    confidence: number
-    reason: string
-  } | null>(null)
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const [isCheckingPollSuggestion, setIsCheckingPollSuggestion] =
-    useState(false) // Could be used for loading indicator
   const questionTextareaRef = useRef<HTMLTextAreaElement>(null)
   const isMobile = useIsMobile()
   const timezone = getLocalTimezoneShort()
@@ -284,46 +259,6 @@ export function MarketPreview(props: {
     window.addEventListener('resize', resizeQuestionTextarea)
     return () => window.removeEventListener('resize', resizeQuestionTextarea)
   }, [resizeQuestionTextarea])
-
-  // Only show AI poll suggestions for newer users (< 100 unique traders on their markets)
-  const isExperiencedCreator = (user.creatorTraders?.allTime ?? 0) >= 100
-
-  // Debounced AI poll suggestion check
-  useDebouncedEffect(
-    () => {
-      // Skip if already a POLL, not editable, question too short, or experienced user
-      if (
-        outcomeType === 'POLL' ||
-        !isEditable ||
-        !question ||
-        question.length < 10 ||
-        isExperiencedCreator
-      ) {
-        setAiPollSuggestion(null)
-        return
-      }
-
-      const checkPollSuggestion = async () => {
-        setIsCheckingPollSuggestion(true)
-        try {
-          const result = await api('check-poll-suggestion', {
-            question,
-            answers: answers?.map((a) => a.text) ?? [],
-          })
-          setAiPollSuggestion(result)
-        } catch (e) {
-          console.error('Error checking poll suggestion:', e)
-          setAiPollSuggestion(null)
-        } finally {
-          setIsCheckingPollSuggestion(false)
-        }
-      }
-
-      checkPollSuggestion()
-    },
-    1500, // 1.5 second debounce
-    [question, outcomeType, isEditable, isExperiencedCreator]
-  )
 
   // Create a mock contract for rendering components
   const mockContract: any = {
@@ -664,6 +599,7 @@ export function MarketPreview(props: {
           )}
           rows={1}
           maxLength={120}
+          // eslint-disable-next-line jsx-a11y/no-autofocus
           autoFocus
         />
       ) : (
@@ -767,29 +703,6 @@ export function MarketPreview(props: {
               )
             }
 
-            // Then check AI-based poll suggestion (only if confidence > 0.7)
-            if (
-              aiPollSuggestion?.isSubjective &&
-              aiPollSuggestion.confidence >= 0.7 &&
-              outcomeType !== 'POLL'
-            ) {
-              const suggestion: MarketTypeSuggestion = {
-                suggestedType: 'POLL',
-                reason:
-                  aiPollSuggestion.reason ||
-                  'This question seems subjective or opinion-based',
-                confidence:
-                  aiPollSuggestion.confidence >= 0.85 ? 'high' : 'medium',
-              }
-              return (
-                <MarketTypeSuggestionBanner
-                  suggestion={suggestion}
-                  onSwitchType={onSwitchMarketType}
-                  onDismiss={() => setDismissedSuggestion(true)}
-                />
-              )
-            }
-
             return null
           })()}
         </>
@@ -848,13 +761,7 @@ export function MarketPreview(props: {
                   color="indigo-outline"
                   size="xs"
                   onClick={onGenerateDateRanges}
-                  disabled={
-                    !question ||
-                    !data.minString ||
-                    !data.maxString ||
-                    isGeneratingDateRanges
-                  }
-                  loading={isGeneratingDateRanges}
+                  disabled={!question || !data.minString || !data.maxString}
                   className={clsx(
                     fieldErrors.answers &&
                       'ring-2 ring-red-500 dark:ring-red-600'
@@ -949,10 +856,8 @@ export function MarketPreview(props: {
                   disabled={
                     !question ||
                     data.min === undefined ||
-                    data.max === undefined ||
-                    isGeneratingNumericRanges
+                    data.max === undefined
                   }
-                  loading={isGeneratingNumericRanges}
                   className={clsx(
                     fieldErrors.answers &&
                       'ring-2 ring-red-500 dark:ring-red-600'
@@ -1298,23 +1203,6 @@ export function MarketPreview(props: {
                 {/* Action buttons row */}
                 {isEditable && onEditAnswers && (
                   <Row className="gap-3">
-                    {/* Generate with AI button */}
-                    {data.question && onGenerateAnswers && (
-                      <Button
-                        color="indigo-outline"
-                        size="xs"
-                        loading={isGeneratingAnswers}
-                        onClick={(e) => {
-                          e.preventDefault()
-                          e.stopPropagation()
-                          onGenerateAnswers()
-                        }}
-                        disabled={!data.question || isGeneratingAnswers}
-                      >
-                        Generate AI Answers
-                      </Button>
-                    )}
-
                     {/* Add answer button */}
                     {answers.length < MAX_ANSWERS && (
                       <button
@@ -2064,12 +1952,7 @@ export function MarketPreview(props: {
                   )}
 
                 {/* Date Range Answers - Editable */}
-                {isGeneratingDateRanges ? (
-                  <div className="text-ink-500 border-ink-200 flex items-center justify-center gap-2 rounded border-2 border-dashed p-8 text-sm">
-                    <div className="border-primary-500 h-4 w-4 animate-spin rounded-full border-2 border-t-transparent"></div>
-                    <span>Generating date ranges...</span>
-                  </div>
-                ) : answers.length > 0 ? (
+                {answers.length > 0 ? (
                   <Col
                     className={clsx(
                       'gap-2 rounded-lg transition-all',
@@ -2296,18 +2179,6 @@ export function MarketPreview(props: {
             >
               <TextEditor editor={descriptionEditor} simple />
             </div>
-            {onGenerateDescription && (
-              <Button
-                color="indigo-outline"
-                size="xs"
-                loading={isGeneratingDescription}
-                onClick={onGenerateDescription}
-                disabled={!question || isGeneratingDescription}
-                className="absolute bottom-2 right-2"
-              >
-                Generate with AI
-              </Button>
-            )}
           </div>
         ) : !isEditable && description ? (
           <Col className="gap-2">
@@ -2418,8 +2289,12 @@ function BinaryProbabilitySection(props: {
           <Col className="gap-2">
             <div className="text-ink-600">Probability (%)</div>
             <Row>
-              <label className="font-sm md:font-lg relative w-full">
+              <label
+                htmlFor="initial-probability"
+                className="font-sm md:font-lg relative w-full"
+              >
                 <Input
+                  id="initial-probability"
                   type="number"
                   min={5}
                   max={95}

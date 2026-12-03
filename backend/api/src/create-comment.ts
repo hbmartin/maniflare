@@ -6,10 +6,6 @@ import { isAdminId, isModId } from 'common/envs/constants'
 import { FLAT_COMMENT_FEE } from 'common/fees'
 import { convertBet } from 'common/supabase/bets'
 import { millisToTs } from 'common/supabase/utils'
-import {
-  newAccountGateMessage,
-  passesNewAccountGate,
-} from 'shared/new-account-gate'
 import { buildArray } from 'common/util/array'
 import { removeUndefinedProps } from 'common/util/object'
 import { first } from 'lodash'
@@ -27,7 +23,6 @@ import { broadcastNewComment } from 'shared/websockets/helpers'
 import { APIError, type APIHandler, AuthedUser } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 import { onCreateCommentOnContract } from './on-create-comment-on-contract'
-import { linkCommentToOpenDiscussion } from 'shared/social-discussion'
 
 // TODO: generate ids in supabase instead
 export const newCommentId = () => Math.random().toString(36).substring(2, 15)
@@ -49,10 +44,7 @@ export const createComment: APIHandler<'comment'> =
     if (isModComment && !isModId(auth.uid) && !isAdminId(auth.uid)) {
       throw new APIError(403, 'Only moderators can post mod comments')
     }
-    // A comment written on the market is always the market's own comment, as
-    // written and under the market's rules. Whether it also shows on Yap never
-    // decides whether it is accepted or what is stored.
-    const created = await createCommentOnContractInternal(contractId, auth, {
+    return await createCommentOnContractInternal(contractId, auth, {
       content,
       html,
       markdown,
@@ -61,35 +53,7 @@ export const createComment: APIHandler<'comment'> =
       replyToBetId,
       isModComment,
     })
-    return {
-      result: created.result,
-      continue: async () => {
-        // Before the comment's own notifications, so people following the
-        // Yap thread are told once.
-        await joinSocialDiscussion(created.result, replyToBetId)
-        await created.continue()
-      },
-    }
   })
-
-// If the comment's thread, trade or market is already discussed on Yap, the
-// comment joins that discussion as a copy. Best effort: a failure here leaves
-// an ordinary market comment. Yap still lists it, read from the market, and
-// it gets its post when someone first acts on it there.
-const joinSocialDiscussion = async (
-  comment: ContractComment,
-  replyToBetId: string | undefined
-) => {
-  try {
-    const pg = createSupabaseDirectClient()
-    await linkCommentToOpenDiscussion(pg, comment, replyToBetId)
-  } catch (e) {
-    log.error('Failed to add a market comment to its Yap discussion', {
-      e,
-      commentId: comment.id,
-    })
-  }
-}
 
 export const createCommentOnContractInternal = async (
   contractId: string,
@@ -101,9 +65,7 @@ export const createCommentOnContractInternal = async (
     replyToCommentId?: string
     replyToAnswerId?: string
     replyToBetId?: string
-    isRepost?: boolean
     isModComment?: boolean
-    socialPostId?: string
     // Callers that must link the comment before it exists can assign its id
     id?: string
   },
@@ -118,8 +80,6 @@ export const createCommentOnContractInternal = async (
     replyToCommentId,
     replyToAnswerId,
     replyToBetId,
-    isRepost,
-    socialPostId,
     id,
     isModComment,
   } = options
@@ -181,8 +141,6 @@ export const createCommentOnContractInternal = async (
     ...denormalizeBet(bet, contract),
 
     isApi,
-    isRepost,
-    socialPostId,
     isModComment: isModComment || undefined,
   } as ContractComment)
   await db
@@ -307,16 +265,6 @@ export const validateComment = async (
 
   if (!contract) throw new APIError(404, 'Contract not found')
 
-  // Market creators can always comment on their own markets. Everyone else
-  // must pass the new-account gate, which unlocks after
-  // NEW_USER_COMMENT_GATE_MS, KYC verification, any mana purchase, or any
-  // active subscription.
-  if (contract.creatorId !== you.id && !(await passesNewAccountGate(pg, you))) {
-    throw new APIError(
-      403,
-      newAccountGateMessage("Commenting on other users' markets")
-    )
-  }
   if (contract.token !== 'MANA') {
     throw new APIError(
       400,

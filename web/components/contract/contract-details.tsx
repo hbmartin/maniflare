@@ -9,7 +9,6 @@ import { useState } from 'react'
 import { Button } from 'web/components/buttons/button'
 import { Modal } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
-import { Title } from '../widgets/title'
 import { useIsClient } from 'web/hooks/use-is-client'
 import { Input } from '../widgets/input'
 import { Avatar } from '../widgets/avatar'
@@ -41,7 +40,6 @@ export function AuthorInfo(props: {
     resolverId,
   } = props
   const resolver = useDisplayUserById(resolverId)
-  const creator = useDisplayUserById(creatorId)
   return (
     <Row className="grow flex-wrap items-center gap-4">
       <UserHovercard userId={creatorId} className="flex items-center gap-2">
@@ -49,8 +47,6 @@ export function AuthorInfo(props: {
           username={creatorUsername}
           avatarUrl={creatorAvatarUrl}
           size={'xs'}
-          entitlements={creator?.entitlements}
-          displayContext="market_creator"
         />
 
         <UserLink
@@ -59,10 +55,8 @@ export function AuthorInfo(props: {
             name: creatorName,
             username: creatorUsername,
             createdTime: creatorCreatedTime,
-            entitlements: creator?.entitlements,
           }}
           className={'mr-1'}
-          displayContext="market_creator"
         />
       </UserHovercard>
 
@@ -88,8 +82,6 @@ export function CloseOrResolveTime(props: {
   const { contract, editable, modAction, className } = props
   const { resolutionTime, closeTime, isResolved } = contract
   if (contract.outcomeType === 'STONK') return null
-  // Perps have no scheduled close; "Never closes" text is noise in the header.
-  if (contract.outcomeType === 'PERP') return null
 
   return (
     <Row className={clsx('select-none items-center', className)}>
@@ -259,10 +251,14 @@ export const EditCloseTimeModal = (props: {
         <div className="px-6 py-5">
           <Col className="gap-4">
             <Col className="gap-2">
-              <label className="text-ink-600 text-xs font-medium uppercase tracking-wide">
+              <label
+                htmlFor="close-date"
+                className="text-ink-600 text-xs font-medium uppercase tracking-wide"
+              >
                 Date
               </label>
               <Input
+                id="close-date"
                 type="date"
                 className="dark:date-range-input-white w-full"
                 onClick={(e) => e.stopPropagation()}
@@ -273,10 +269,14 @@ export const EditCloseTimeModal = (props: {
               />
             </Col>
             <Col className="gap-2">
-              <label className="text-ink-600 text-xs font-medium uppercase tracking-wide">
+              <label
+                htmlFor="close-time"
+                className="text-ink-600 text-xs font-medium uppercase tracking-wide"
+              >
                 Time
               </label>
               <Input
+                id="close-time"
                 type="time"
                 className="dark:date-range-input-white w-full"
                 onClick={(e) => e.stopPropagation()}

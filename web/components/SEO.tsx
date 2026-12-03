@@ -1,35 +1,19 @@
-import { removeUndefinedProps } from 'common/util/object'
-import { buildOgUrl } from 'common/util/og'
 import Head from 'next/head'
 
-export function SEO<
-  P extends Record<string, string | string[] | undefined>
->(props: {
+export function SEO(props: {
   title: string
   description: string
   url?: string
-  ogProps?: { props: P; endpoint: string }
   image?: string
   /** Lets crawlers (Facebook, LinkedIn) render the image on first share */
   imageSize?: { width: number; height: number }
   imageAlt?: string
   shouldIgnore?: boolean
 }) {
-  const {
-    title,
-    description,
-    url,
-    image,
-    imageSize,
-    imageAlt,
-    ogProps,
-    shouldIgnore,
-  } = props
+  const { title, description, url, image, imageSize, imageAlt, shouldIgnore } =
+    props
 
-  const imageUrl =
-    image ??
-    (ogProps &&
-      buildOgUrl(removeUndefinedProps(ogProps.props) as any, ogProps.endpoint))
+  const imageUrl = image
 
   const absUrl = 'https://manifold.markets' + url
 
@@ -55,13 +39,6 @@ export function SEO<
       {url && <link rel="canonical" href={absUrl} />}
 
       {url && <meta property="og:url" content={absUrl} key="url" />}
-
-      {url && (
-        <meta
-          name="apple-itunes-app"
-          content={'app-id=6444136749, app-argument=' + absUrl}
-        />
-      )}
 
       {imageUrl && (
         <>

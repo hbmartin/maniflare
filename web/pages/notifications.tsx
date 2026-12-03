@@ -1,4 +1,3 @@
-import { XIcon } from '@heroicons/react/outline'
 import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/solid'
 import {
   NOTIFICATIONS_PER_PAGE,
@@ -8,7 +7,6 @@ import clsx from 'clsx'
 import {
   combineAndSumIncomeNotifications,
   combineReactionNotifications,
-  ContractResolutionData,
   Notification,
   NotificationGroup,
   ReactionNotificationTypes,
@@ -18,12 +16,10 @@ import { maybePluralize } from 'common/util/format'
 import { groupBy, sortBy } from 'lodash'
 import { useRouter } from 'next/router'
 import { Fragment, ReactNode, useEffect, useMemo, useState } from 'react'
-import { AppBadgesOrGetAppButton } from 'web/components/buttons/app-badges-or-get-app-button'
 import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
 import { Row } from 'web/components/layout/row'
 import { QueryUncontrolledTabs } from 'web/components/layout/tabs'
-import { useNativeInfo } from 'web/components/native-message-provider'
 import { NotificationSettings } from 'web/components/notification-settings'
 import {
   NUM_SUMMARY_LINES,
@@ -31,7 +27,6 @@ import {
   QuestionOrGroupLink,
 } from 'web/components/notifications/notification-helpers'
 import { NotificationItem } from 'web/components/notifications/notification-types'
-import { PushNotificationsModal } from 'web/components/push-notifications-modal'
 import { SEO } from 'web/components/SEO'
 import { ShowMoreLessButton } from 'web/components/widgets/collapsible-content'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
@@ -39,20 +34,15 @@ import { Pagination } from 'web/components/widgets/pagination'
 import { Title } from 'web/components/widgets/title'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
-import { useUnseenPrivateMessageChannels } from 'web/hooks/use-private-messages'
 import { useRedirectIfSignedOut } from 'web/hooks/use-redirect-if-signed-out'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api, markAllNotifications } from 'web/lib/api/api'
-import { track } from 'web/lib/service/analytics'
-import { useStoreReviewNudge } from 'web/hooks/use-store-review-nudge'
-import { PrivateMessagesList } from '../components/messaging/private-messages-list'
 
 export default function NotificationsPage() {
   const privateUser = usePrivateUser()
   const user = useUser()
   useRedirectIfSignedOut()
   const [navigateToSection, setNavigateToSection] = useState<string>()
-  const { isNative } = useNativeInfo()
   const router = useRouter()
   useEffect(() => {
     if (!router.isReady) return
@@ -62,13 +52,9 @@ export default function NotificationsPage() {
     }
   }, [router.query])
 
-  const shouldShowBanner =
-    privateUser && !privateUser.hasSeenAppBannerInNotificationsOn && !isNative
-
   return (
     <Page trackPageView={'notifications page'}>
       <div className="w-full">
-        {shouldShowBanner && <NotificationsAppBanner />}
         <Title className="hidden lg:block">Notifications</Title>
         <SEO title="Notifications" description="Manifold user notifications" />
         {privateUser && user && router.isReady ? (
@@ -80,27 +66,6 @@ export default function NotificationsPage() {
         ) : null}
       </div>
     </Page>
-  )
-}
-
-function NotificationsAppBanner() {
-  return (
-    <Row className="bg-primary-100 relative mb-2 justify-between rounded-md px-4 py-2 text-sm">
-      <Row className={'text-ink-600 items-center gap-3 text-sm sm:text-base'}>
-        Get the app for the best experience
-        <AppBadgesOrGetAppButton />
-      </Row>
-      <button
-        onClick={() => {
-          track('close app banner')
-          api('me/private/update', {
-            hasSeenAppBannerInNotificationsOn: Date.now(),
-          })
-        }}
-      >
-        <XIcon className="text-ink-600 hover:text-ink-800 h-6 w-6" />
-      </button>
-    </Row>
   )
 }
 
@@ -122,43 +87,9 @@ function NotificationsContent(props: {
     (params) => api('get-notifications', params),
     usePersistentLocalState
   )
-  const hasFavorableResolution = groupedNotifications?.some(
-    (ng) =>
-      ng.notifications.some(
-        (n) => n.reason === 'resolutions_on_watched_markets'
-      ) ||
-      ng.notifications.some((n) => {
-        if (n.reason === 'resolutions_on_watched_markets_with_shares_in') {
-          const { data } = n
-          const d =
-            data && 'userPayout' in data
-              ? (data as ContractResolutionData)
-              : {
-                  userPayout: 0,
-                  userInvestment: 0,
-                }
-          const profit = d.userPayout - d.userInvestment
-          return profit > -1
-        }
-        return false
-      })
-  )
-
-  const tryOfferReview = useStoreReviewNudge('notifications-resolution')
-
-  useEffect(() => {
-    if (!hasFavorableResolution) return
-    if (!privateUser) return
-    // Give the push notification modal time to show and the user to see their notifs
-    const t = setTimeout(tryOfferReview, 3000)
-    return () => clearTimeout(t)
-  }, [hasFavorableResolution, privateUser, tryOfferReview])
-
   const [unseenNewMarketNotifs, setNewMarketNotifsAsSeen] = useState(
     groupedNewMarketNotifications?.filter((n) => !n.isSeen).length ?? 0
   )
-
-  const { unseenChannels } = useUnseenPrivateMessageChannels(false)
 
   return (
     <div className="relative mt-2 h-full w-full">
@@ -205,20 +136,6 @@ function NotificationsContent(props: {
                   markAllAsSeen={markAllAsSeen}
                 />
               ),
-            },
-            {
-              title: 'Messages',
-              inlineTabIcon:
-                unseenChannels.length > 0 ? (
-                  <div
-                    className={
-                      'text-ink-0 bg-primary-400 ml-2 min-w-[15px] rounded-full px-2 text-xs'
-                    }
-                  >
-                    {unseenChannels.length}
-                  </div>
-                ) : undefined,
-              content: <PrivateMessagesList />,
             },
             {
               title: 'Mentions',
@@ -323,7 +240,6 @@ export function NotificationsList(props: {
   }, [JSON.stringify(groupedNotifications), page])
 
   const isPageVisible = useIsPageVisible()
-  const { isNative } = useNativeInfo()
 
   useEffect(() => {
     if (!privateUser || !isPageVisible) return
@@ -398,15 +314,6 @@ export function NotificationsList(props: {
             setPage={setPage}
           />
         )}
-      {privateUser && groupedNotifications && user && isNative && (
-        <PushNotificationsModal
-          user={user}
-          privateUser={privateUser}
-          totalNotifications={
-            groupedNotifications.map((ng) => ng.notifications).flat().length
-          }
-        />
-      )}
     </Col>
   )
 }
@@ -443,18 +350,12 @@ function NotificationGroupItem(props: {
       ),
     'createdTime'
   ).reverse()
-  const onboardingNotifs = notifications.some(
-    (n) => n.reason === 'onboarding_flow'
-  )
-  const questNotifs = notifications.some(
-    (n) =>
-      n.reason === 'quest_payout' || n.sourceType === 'betting_streak_bonus'
-  )
+  const questNotifs = notifications.some((n) => n.reason === 'quest_payout')
 
   return (
     <NotificationGroupItemComponent
       notifications={combinedNotifs}
-      lines={onboardingNotifs ? 5 : NUM_SUMMARY_LINES}
+      lines={NUM_SUMMARY_LINES}
       header={
         <ParentNotificationHeader highlighted={groupHighlighted}>
           {notifications.some(
@@ -464,8 +365,6 @@ function NotificationGroupItem(props: {
               {notifications.length} new questions from{' '}
               {notifications[0].sourceUserName}
             </>
-          ) : onboardingNotifs ? (
-            <>Welcome to Manifold!</>
           ) : questNotifs ? (
             <>
               {notifications.length}{' '}

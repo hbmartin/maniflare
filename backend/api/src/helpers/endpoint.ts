@@ -1,44 +1,36 @@
-import { NextFunction, Request, Response } from 'express'
+import type { NextFunction, Request as ExpressRequest, Response } from 'express'
 import * as admin from 'firebase-admin'
-import { z } from 'zod'
 
 import { APIError } from 'common//api/utils'
-import {
-  API,
-  APIPath,
-  APIResponseOptionalContinue,
-  APISchema,
-  ValidatedAPIParams,
-} from 'common/api/schema'
-import { PrivateUser } from 'common/user'
 import { getUnbannedPrivateUserByKey, log, LOCAL_ONLY } from 'shared/utils'
 export { APIError } from 'common//api/utils'
+export { validate } from './validate'
+export type { APIHandler, AuthedUser } from './api-handler'
+import type { AuthedUser } from './api-handler'
 
 export type Json = Record<string, unknown> | Json[]
 export type JsonHandler<T extends Json> = (
-  req: Request,
+  req: ExpressRequest,
   res: Response
 ) => Promise<T>
 export type AuthedHandler<T extends Json> = (
-  req: Request,
+  req: ExpressRequest,
   user: AuthedUser,
   res: Response
 ) => Promise<T>
 export type MaybeAuthedHandler<T extends Json> = (
-  req: Request,
+  req: ExpressRequest,
   user: AuthedUser | undefined,
   res: Response
 ) => Promise<T>
 
-export type AuthedUser = {
-  uid: string
-  creds: JwtCredentials | (KeyCredentials & { privateUser: PrivateUser })
-}
 type JwtCredentials = { kind: 'jwt'; data: admin.auth.DecodedIdToken }
 type KeyCredentials = { kind: 'key'; data: string }
 type Credentials = JwtCredentials | KeyCredentials
 
-export const parseCredentials = async (req: Request): Promise<Credentials> => {
+export const parseCredentials = async (
+  req: ExpressRequest
+): Promise<Credentials> => {
   // LOCAL_ONLY mode: accept X-Local-User header as trusted auth
   // Never fall through to Firebase — it isn't initialized.
   if (LOCAL_ONLY) {
@@ -88,7 +80,7 @@ export const lookupUser = async (creds: Credentials): Promise<AuthedUser> => {
       if (typeof creds.data.user_id !== 'string') {
         throw new APIError(401, 'JWT must contain Manifold user ID.')
       }
-      return { uid: creds.data.user_id, creds }
+      return { uid: creds.data.user_id, creds: { kind: 'session' } }
     }
     case 'key': {
       const key = creds.data
@@ -99,37 +91,15 @@ export const lookupUser = async (creds: Credentials): Promise<AuthedUser> => {
           'No private user exists with the provided API key.'
         )
       }
-      return { uid: privateUser.id, creds: { privateUser, ...creds } }
+      return { uid: privateUser.id, creds: { kind: 'key' } }
     }
     default:
       throw new APIError(401, 'Invalid credential type.')
   }
 }
 
-export const validate = <T extends z.ZodTypeAny>(schema: T, val: unknown) => {
-  const result = schema.safeParse(val)
-  if (!result.success) {
-    const issues = result.error.issues.map((i) => {
-      return {
-        field: i.path.join('.') || null,
-        error: i.message,
-      }
-    })
-    if (issues.length > 0) {
-      log.warn(
-        `Validation issues: ${issues
-          .map((i) => `${i.field}: ${i.error}`)
-          .join(', ')}`
-      )
-    }
-    throw new APIError(400, 'Error validating request.', issues)
-  } else {
-    return result.data as z.infer<T>
-  }
-}
-
 export const jsonEndpoint = <T extends Json>(fn: JsonHandler<T>) => {
-  return async (req: Request, res: Response, next: NextFunction) => {
+  return async (req: ExpressRequest, res: Response, next: NextFunction) => {
     try {
       res.status(200).json(await fn(req, res))
     } catch (e) {
@@ -139,7 +109,7 @@ export const jsonEndpoint = <T extends Json>(fn: JsonHandler<T>) => {
 }
 
 export const authEndpoint = <T extends Json>(fn: AuthedHandler<T>) => {
-  return async (req: Request, res: Response, next: NextFunction) => {
+  return async (req: ExpressRequest, res: Response, next: NextFunction) => {
     try {
       const authedUser = await lookupUser(await parseCredentials(req))
       res.status(200).json(await fn(req, authedUser, res))
@@ -152,7 +122,7 @@ export const authEndpoint = <T extends Json>(fn: AuthedHandler<T>) => {
 export const MaybeAuthedEndpoint = <T extends Json>(
   fn: MaybeAuthedHandler<T>
 ) => {
-  return async (req: Request, res: Response, next: NextFunction) => {
+  return async (req: ExpressRequest, res: Response, next: NextFunction) => {
     let authUser: AuthedUser | undefined = undefined
     try {
       authUser = await lookupUser(await parseCredentials(req))
@@ -166,73 +136,4 @@ export const MaybeAuthedEndpoint = <T extends Json>(
       next(e)
     }
   }
-}
-
-export type APIHandler<N extends APIPath> = (
-  props: ValidatedAPIParams<N>,
-  auth: APISchema<N> extends { authed: true }
-    ? AuthedUser
-    : AuthedUser | undefined,
-  req: Request
-) => Promise<APIResponseOptionalContinue<N>>
-
-export const typedEndpoint = <N extends APIPath>(
-  name: N,
-  handler: APIHandler<N>
-) => {
-  const { props: propSchema, authed: authRequired, method } = API[name]
-
-  return async (req: Request, res: Response, next: NextFunction) => {
-    let authUser: AuthedUser | undefined = undefined
-    try {
-      authUser = await lookupUser(await parseCredentials(req))
-    } catch (e) {
-      if (authRequired) return next(e)
-    }
-
-    const props = {
-      ...(method === 'GET' ? req.query : req.body),
-      ...req.params,
-    }
-
-    try {
-      const resultOptionalContinue = await handler(
-        validate(propSchema, props),
-        authUser as AuthedUser,
-        req
-      )
-
-      const hasContinue =
-        resultOptionalContinue &&
-        'continue' in resultOptionalContinue &&
-        'result' in resultOptionalContinue
-      const result = hasContinue
-        ? resultOptionalContinue.result
-        : resultOptionalContinue
-
-      if (!res.headersSent) {
-        // Convert bigint to number, b/c JSON doesn't support bigint.
-        const convertedResult = deepConvertBigIntToNumber(result)
-
-        res.status(200).json(convertedResult ?? { success: true })
-      }
-
-      if (hasContinue) {
-        await resultOptionalContinue.continue()
-      }
-    } catch (error) {
-      next(error)
-    }
-  }
-}
-
-const deepConvertBigIntToNumber = (obj: any): any => {
-  if (typeof obj === 'bigint') {
-    return Number(obj)
-  } else if (obj && typeof obj === 'object') {
-    for (const [key, value] of Object.entries(obj)) {
-      obj[key] = deepConvertBigIntToNumber(value)
-    }
-  }
-  return obj
 }

@@ -18,7 +18,6 @@ jest.mock('shared/supabase/init', () => ({
 jest.mock('shared/helpers/fn-queue', () => ({
   betsQueue: { enqueueFn: jest.fn((run: () => Promise<unknown>) => run()) },
 }))
-jest.mock('shared/helpers/ai-close-date', () => ({ getCloseDate: jest.fn() }))
 jest.mock('shared/supabase/contracts', () => ({
   getContractsDirect: jest.fn().mockResolvedValue([]),
 }))
@@ -34,7 +33,6 @@ jest.mock('shared/create-contract-helpers', () => ({
 }))
 jest.mock('shared/txn/run-txn', () => ({ runTxnOutsideBetQueue: jest.fn() }))
 jest.mock('shared/update-group-contracts-internal', () => ({}))
-jest.mock('shared/helpers/topic-matching', () => ({}))
 jest.mock('shared/websockets/helpers', () => ({}))
 
 import { createMarketHelper } from 'api/create-market'
@@ -45,7 +43,6 @@ import { createMarketProps } from 'common/api/market-types'
 import { Contract } from 'common/contract'
 import { DEV_HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import { FREE_MARKET_USER_ID, MINIMUM_BOUNTY } from 'common/economy'
-import { getCloseDate } from 'shared/helpers/ai-close-date'
 import { getContractsDirect } from 'shared/supabase/contracts'
 import { betsQueue } from 'shared/helpers/fn-queue'
 import {
@@ -247,9 +244,6 @@ beforeEach(() => {
   jest.clearAllMocks()
   jest.mocked(getContractsDirect).mockResolvedValue([])
   jest.spyOn(Date, 'now').mockReturnValue(NOW)
-  jest
-    .mocked(getCloseDate)
-    .mockResolvedValue({ closeTime: fallbackCloseTime, confidence: 100 })
 })
 afterEach(() => jest.restoreAllMocks())
 
@@ -447,7 +441,6 @@ it.each([
     })
     expect(db.fundingLocks).toEqual([])
     expect(db.insertAttempts).toEqual([])
-    expect(getCloseDate).not.toHaveBeenCalled()
     expect(runTxnOutsideBetQueue).not.toHaveBeenCalled()
   }
 )
@@ -519,7 +512,6 @@ it('keeps an inferred ordinary deadline when the parent has no close time', asyn
   expect((await createMarketHelper(body, auth)).contract.closeTime).toBe(
     fallbackCloseTime
   )
-  expect(getCloseDate).toHaveBeenCalledTimes(1)
 })
 
 describe.each(['STONK', 'BOUNTIED_QUESTION'] as const)(
@@ -539,7 +531,6 @@ describe.each(['STONK', 'BOUNTIED_QUESTION'] as const)(
         auth
       )
       expect(contract.closeTime).toBeUndefined()
-      expect(getCloseDate).not.toHaveBeenCalled()
     })
 
     it('does not inherit either the preflight or locked parent deadline', async () => {
@@ -552,7 +543,6 @@ describe.each(['STONK', 'BOUNTIED_QUESTION'] as const)(
       })
       const { contract } = await createMarketHelper(request(), auth)
       expect(contract.closeTime).toBeUndefined()
-      expect(getCloseDate).not.toHaveBeenCalled()
       expect(db.links.get(contract.id)).toBe('game')
       expect(db.committedInserts).toHaveLength(1)
       expect(db.committedAntes).toEqual([
@@ -568,7 +558,6 @@ describe.each(['STONK', 'BOUNTIED_QUESTION'] as const)(
         auth
       )
       expect(contract.closeTime).toBe(explicitCloseTime)
-      expect(getCloseDate).not.toHaveBeenCalled()
     })
   }
 )

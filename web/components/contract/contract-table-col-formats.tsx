@@ -1,6 +1,5 @@
 import { ChatIcon, UserIcon } from '@heroicons/react/solid'
 import { Contract, isMultiCpmm } from 'common/contract'
-import { getPerpBackingPool } from 'common/perps/amm'
 import { useNumContractComments } from 'web/hooks/use-comments'
 import { shortenNumber } from 'common/util/formatNumber'
 import { Row } from '../layout/row'
@@ -8,7 +7,6 @@ import { Action } from './contract-table-action'
 import { ContractStatusLabel } from './contracts-table'
 import { useHasContractMetrics } from 'web/hooks/use-saved-contract-metrics'
 import { Tooltip } from '../widgets/tooltip'
-import { BoostedTooltip } from './boost-column'
 import {
   getTierIndexFromLiquidity,
   getTierIndexFromLiquidityAndAnswers,
@@ -94,36 +92,14 @@ export const probColumn = {
 //   width: 'w-8',
 // }
 
-export const boostedColumn = {
-  header: 'Boosted',
-  content: (props: { contract: Contract }) => {
-    const { contract } = props
-    return (
-      <BoostedTooltip
-        boosted={contract.boosted}
-        placement={'top'}
-        // noTitle
-        className="relative mr-0.5 inline-flex h-[1em] w-[1.1em] items-baseline"
-        iconClassName="absolute inset-0 top-[0.2em]"
-      />
-    )
-  },
-  width: 'w-6',
-}
-
 export const liquidityColumn = {
   header: 'Liquidity',
   content: (props: { contract: Contract }) => {
     const { contract } = props
 
     const hasAnswers = isMultiCpmm(contract)
-    const isPerp = contract.mechanism === 'perp'
-    const isCashContract = contract.token === 'CASH'
-    const totalLiquidity = isPerp
-      ? getPerpBackingPool(contract.poolLong, contract.poolShort)
-      : 'totalLiquidity' in contract
-      ? contract.totalLiquidity
-      : 0
+    const totalLiquidity =
+      'totalLiquidity' in contract ? contract.totalLiquidity : 0
     const liquidityTier = hasAnswers
       ? getTierIndexFromLiquidityAndAnswers(
           totalLiquidity,
@@ -136,16 +112,14 @@ export const liquidityColumn = {
       : totalLiquidity
     return (
       <Tooltip
-        text={`${
-          isPerp ? 'Current backing pool' : 'Total liquidity'
-        }: ${formatWithToken({
+        text={`Total liquidity: ${formatWithToken({
           amount: totalLiquidity,
-          token: isCashContract ? 'CASH' : 'M$',
+          token: 'M$',
         })} ${
           hasAnswers
             ? `(per answer: ${formatWithToken({
                 amount: shownLiquidity,
-                token: isCashContract ? 'CASH' : 'M$',
+                token: 'M$',
               })})`
             : ''
         }`}
@@ -161,7 +135,7 @@ export const liquidityColumn = {
           <span className="text-ink-700 block sm:hidden">
             {formatWithToken({
               amount: shownLiquidity,
-              token: isCashContract ? 'CASH' : 'M$',
+              token: 'M$',
               short: true,
             })}
           </span>

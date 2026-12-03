@@ -86,16 +86,6 @@ export const getUserContractMetricsWithContracts: APIHandler<
       'max',
       'isLogScale',
       'unit',
-      // Official sports league labels in the profile bets table.
-      'sportsEventId',
-      'sportsLeague',
-      // Perp fields ('perp' mechanism): the profile table shows the oracle
-      // price where CPMM rows show prob, and marks position PnL against it.
-      'oraclePrice',
-      'oraclePriceTime',
-      'poolLong',
-      'poolShort',
-      'maxLeverage',
     ])
   )
 

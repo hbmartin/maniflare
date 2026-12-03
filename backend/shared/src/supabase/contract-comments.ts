@@ -1,5 +1,5 @@
 import { APIError } from 'common/api/utils'
-import { ContractComment, PostComment } from 'common/comment'
+import { ContractComment } from 'common/comment'
 import { convertContractComment } from 'common/supabase/comments'
 import { millisToTs } from 'common/supabase/utils'
 import { SupabaseDirectClient } from 'shared/supabase/init'
@@ -229,7 +229,7 @@ export async function getCommentsDirect(
   )
 }
 
-export async function getPostAndContractComments(
+export async function getUserContractComments(
   pg: SupabaseDirectClient,
   filters: {
     userId: string
@@ -238,7 +238,7 @@ export async function getPostAndContractComments(
     afterTime?: number
     term?: string
   }
-): Promise<(ContractComment | PostComment)[]> {
+): Promise<ContractComment[]> {
   const { userId, limit = 5000, page = 0, afterTime, term } = filters
 
   const params: any[] = [
@@ -250,14 +250,7 @@ export async function getPostAndContractComments(
   ]
 
   const query = `
-      SELECT * FROM (
-        -- Contract Comments
-        SELECT
-            cc.data,
-            cc.created_time,
-            cc.comment_id,
-            c.slug,
-            c.question as title
+        SELECT cc.data
         FROM contract_comments cc
         JOIN contracts c ON cc.contract_id = c.id
         WHERE
@@ -269,36 +262,10 @@ export async function getPostAndContractComments(
                             OR (cc.data->'content')::text ILIKE $5
                             OR c.question ILIKE $5)
 
-        UNION ALL
-
-        -- Old Post Comments
-        SELECT
-            opc.data,
-            opc.created_time,
-            opc.comment_id,
-            op.data->>'slug' as slug,
-            op.data->>'title' as title
-        FROM old_post_comments opc
-        join old_posts op on opc.post_id = op.id
-        WHERE
-            opc.user_id = $3
-            AND ($4 IS NULL OR opc.created_time > $4)
-            and op.visibility = 'public'
-            AND ($5 IS NULL OR opc.data->>'text' ILIKE $5
-                            OR (opc.data->'content')::text ILIKE $5
-                            OR op.data->>'title' ILIKE $5)
-      ) AS combined_comments
-      ORDER BY created_time DESC
-      LIMIT $1 -- limit
-      OFFSET $2 -- offset
+        ORDER BY cc.created_time DESC
+        LIMIT $1 -- limit
+        OFFSET $2 -- offset
     `
 
-  return await pg.map(query, params, (r) => {
-    const comment = r.data as ContractComment | PostComment
-    if (comment.commentType === 'post') {
-      comment.postSlug = r.slug
-      comment.postTitle = r.title
-    }
-    return comment
-  })
+  return await pg.map(query, params, (r) => r.data as ContractComment)
 }

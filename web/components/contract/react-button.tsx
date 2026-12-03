@@ -32,7 +32,7 @@ export const ReactButton = memo(function ReactButton(props: {
   contentId: string
   contentCreatorId: string
   user: User | null | undefined
-  contentType: Exclude<ReactionContentTypes, 'social_post'>
+  contentType: ReactionContentTypes
   contentText: string
   trackingLocation: string
   className?: string
@@ -43,7 +43,6 @@ export const ReactButton = memo(function ReactButton(props: {
   feedReason?: string
   contractId?: string
   commentId?: string
-  postId?: string
   heartClassName?: string
   userReactedWith?: 'like' | 'none'
   onReact?: () => void
@@ -65,7 +64,6 @@ export const ReactButton = memo(function ReactButton(props: {
     size,
     contractId,
     commentId,
-    postId,
     heartClassName,
     reactionType = 'like',
     userReactedWith,
@@ -115,7 +113,6 @@ export const ReactButton = memo(function ReactButton(props: {
         contentId,
         contentType,
         reactionType,
-        commentParentType: postId ? 'post' : undefined,
       })
 
       track(
@@ -128,7 +125,6 @@ export const ReactButton = memo(function ReactButton(props: {
           commentId:
             commentId ?? (contentType === 'comment' ? contentId : undefined),
           feedReason,
-          postId: postId ?? (contentType === 'post' ? contentId : undefined),
         })
       )
     } else {
@@ -138,7 +134,6 @@ export const ReactButton = memo(function ReactButton(props: {
         contentId,
         contentType,
         reactionType,
-        commentParentType: postId ? 'post' : undefined,
       })
     }
   }
@@ -280,7 +275,7 @@ function useReactedDisplayList(
 }
 
 function UserReactedFullList(props: {
-  contentType: Exclude<ReactionContentTypes, 'social_post'>
+  contentType: ReactionContentTypes
   contentId: string
   user?: User | null
   userReacted?: boolean
@@ -326,7 +321,7 @@ function UserReactedFullList(props: {
 }
 
 function UserReactedPopup(props: {
-  contentType: Exclude<ReactionContentTypes, 'social_post'>
+  contentType: ReactionContentTypes
   contentId: string
   onRequestModal: () => void
   user?: User | null
@@ -369,12 +364,13 @@ function UserReactedPopup(props: {
         return <UserReactedItem key={i} userInfo={u} />
       })}
       {displayInfos.length > shown.length && (
-        <div
+        <button
+          type="button"
           className="text-primary-300 hover:text-primary-200 w-full cursor-pointer text-left"
           onClick={onRequestModal}
         >
           & {displayInfos.length - shown.length} more
-        </div>
+        </button>
       )}
     </Col>
   )

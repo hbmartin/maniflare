@@ -78,7 +78,6 @@ jest.mock('shared/websockets/helpers', () => ({
   broadcastUpdatedUser: jest.fn(),
 }))
 
-import { Request } from 'express'
 import { Answer } from 'common/answer'
 import { Bet, LimitBet } from 'common/bet'
 import { CPMMMultiContract } from 'common/contract'

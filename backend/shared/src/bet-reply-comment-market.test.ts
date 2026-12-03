@@ -43,9 +43,6 @@ jest.mock('shared/create-notification', () => ({
 // The rest of what onCreateBets does after a bet. None of it is under test.
 jest.mock('api/helpers/debounce', () => ({ debounce: jest.fn() }))
 jest.mock('api/follow-contract', () => ({ followContractInternal: jest.fn() }))
-jest.mock('shared/betting-streak-bonus', () => ({
-  payBettingStreak: jest.fn(),
-}))
 jest.mock('shared/generate-leagues', () => ({
   addToLeagueIfNotInOne: jest.fn(),
 }))
@@ -56,7 +53,6 @@ jest.mock('shared/helpers/add-house-subsidy', () => ({
 jest.mock('shared/helpers/user-contract-metrics', () => ({
   getContractMetrics: jest.fn(),
 }))
-jest.mock('shared/referral-bonus', () => ({ payReferralBonus: jest.fn() }))
 jest.mock('shared/supabase/users', () => ({ broadcastUserUpdates: jest.fn() }))
 jest.mock('shared/transact-with-retries', () => ({
   runTransactionWithRetries: jest.fn(),

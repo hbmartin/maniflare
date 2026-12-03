@@ -56,7 +56,7 @@ const CONTRACTS: Contract[] = [
   binary('cash', { token: 'CASH' }),
   binary('unlisted', { visibility: 'unlisted' }),
   binary('unranked', { isRanked: false }),
-  binary('perp', { mechanism: 'perp' }),
+  binary('unlisted-2', { visibility: 'unlisted' }),
 ]
 
 type Fill = { matchedBetId: string | null; amount: number; shares: number }
@@ -217,7 +217,6 @@ const oldWholeSeasonProfit = (
         contract &&
         contract.token === 'MANA' &&
         contract.visibility === 'public' &&
-        contract.mechanism !== 'perp' &&
         contract.isRanked !== false &&
         !EXCLUDED_CONTRACT_SLUGS.has(contract.slug)
       ) {
@@ -331,7 +330,7 @@ describe('league season profit', () => {
     expect(profitByUserId.m1).toBe(0)
   })
 
-  it('is scorable only for ranked public MANA non-perp markets', () => {
+  it('is scorable only for ranked public MANA markets', () => {
     expect(CONTRACTS.filter(isLeagueScorableContract).map((c) => c.id)).toEqual(
       ['resolved-yes', 'resolved-no', 'open-a', 'open-b', 'open-c']
     )

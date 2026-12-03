@@ -1,5 +1,4 @@
 import { Contract } from 'common/contract'
-import { DESTINY_GROUP_SLUG } from 'common/envs/constants'
 import { convertGroup } from 'common/supabase/groups'
 import { run, SupabaseClient } from 'common/supabase/utils'
 import { db } from './db'
@@ -14,22 +13,6 @@ export async function getGroupContracts(groupId: string) {
     return data.map((contract) => contract.data as Contract)
   }
   return []
-}
-
-export async function getShouldBlockDestiny(
-  userId: string,
-  db: SupabaseClient
-) {
-  const groupIds = await getMemberGroupIds(userId, db)
-  const { data } = await run(
-    db
-      .from('groups')
-      .select('data')
-      .eq('slug', DESTINY_GROUP_SLUG)
-      .in('id', groupIds)
-  )
-
-  return data.length === 0
 }
 
 export async function getMemberGroupIds(userId: string, db: SupabaseClient) {

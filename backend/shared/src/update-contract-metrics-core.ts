@@ -205,16 +205,6 @@ const getVolumeAndCountSince = async (
          where created_time >= millis_to_ts($1)
            and not is_redemption
            and contract_id = any($2)
-
-         union all
-
-         select contract_id, user_id, ts as created_time,
-                abs(original_cost_basis_delta)::numeric as volume
-         from contract_perp_events
-         where ts >= millis_to_ts($1)
-           and event_type in ('open', 'add', 'close')
-           and data->>'reason' is distinct from 'resolve-market'
-           and contract_id = any($2)
        )
        select contract_id, sum(volume) as volume,
               count(distinct case

@@ -1,24 +1,17 @@
-import { ENV_CONFIG, TRADE_TERM } from 'common/envs/constants'
+import { TRADE_TERM } from 'common/envs/constants'
 import { capitalize } from 'lodash'
 import type { AppProps } from 'next/app'
 import { Figtree } from 'next/font/google'
 import Head from 'next/head'
-import { useRouter } from 'next/router'
 import Script from 'next/script'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { AuthProvider, AuthUser } from 'web/components/auth-context'
-import { NativeMessageProvider } from 'web/components/native-message-provider'
-import { Sweepstakes } from 'web/components/sweepstakes-provider'
-import { OptimisticEntitlementsProvider } from 'web/hooks/use-optimistic-entitlements'
 import { useHasLoaded } from 'web/hooks/use-has-loaded'
 import { useIOSBodyFix } from 'web/hooks/use-ios-body-fix'
 import { useMobileScrollRestoration } from 'web/hooks/use-mobile-scroll-restoration'
 import { useRefreshAllClients } from 'web/hooks/use-refresh-all-clients'
 import { ThemeProvider } from 'web/hooks/use-theme'
 import { GoogleOneTapSetup } from 'web/lib/firebase/google-onetap-login'
-import { getIsNative } from 'web/lib/native/is-native'
-import { postMessageToNative } from 'web/lib/native/post-message'
-import { DevtoolsDetector, setupDevtoolsDetector } from 'web/lib/util/devtools'
 import '../styles/globals.css'
 // See https://nextjs.org/docs/basic-features/font-optimization#google-fonts
 // and if you add a font, you must add it to tailwind config as well for it to work.
@@ -37,19 +30,6 @@ function firstLine(msg: string) {
   return msg.substring(0, newlineIndex)
 }
 
-// It can be very hard to see client logs on native, so send them manually
-if (getIsNative()) {
-  const log = console.log.bind(console)
-  console.log = (...args) => {
-    postMessageToNative('log', { args })
-    log(...args)
-  }
-  console.error = (...args) => {
-    postMessageToNative('log', { args })
-    log(...args)
-  }
-}
-
 function printBuildInfo() {
   // These are undefined if e.g. dev server
   if (process.env.NEXT_PUBLIC_VERCEL_ENV) {
@@ -63,37 +43,6 @@ function printBuildInfo() {
   }
 }
 
-// ian: Required by GambleId
-const useDevtoolsDetector = () => {
-  const [_, setDetector] = useState<DevtoolsDetector | null>(null)
-  const [isDevtoolsOpen, setIsDevtoolsOpen] = useState(false)
-
-  useEffect(() => {
-    const ignore =
-      window.location.host === 'localhost:3000' ||
-      process.env.NEXT_PUBLIC_FIREBASE_ENV === 'DEV'
-
-    if (ignore) {
-      return
-    }
-    const devtoolsDetector = setupDevtoolsDetector()
-    setDetector(devtoolsDetector)
-
-    devtoolsDetector.config.onDetectOpen = () => {
-      setIsDevtoolsOpen(true)
-    }
-
-    // Start detecting right away
-    devtoolsDetector.paused = false
-
-    return () => {
-      // Pause the detector when component unmounts
-      devtoolsDetector.paused = true
-    }
-  }, [])
-  return isDevtoolsOpen
-}
-
 // specially treated props that may be present in the server/static props
 type ManifoldPageProps = { auth?: AuthUser }
 
@@ -103,26 +52,6 @@ function MyApp({ Component, pageProps }: AppProps<ManifoldPageProps>) {
   useRefreshAllClients()
   useIOSBodyFix()
   useMobileScrollRestoration()
-
-  // ian: Required by GambleId
-  const devToolsOpen = false //useDevtoolsDetector()
-  const router = useRouter()
-
-  useEffect(() => {
-    const handleRouteChange = (url: string) => {
-      ;(window as any).dataLayer?.push({
-        event: 'page_view',
-        page_path: url,
-        page_location: window.location.href,
-        page_title: document.title,
-        'gtm.start': new Date().getTime(),
-      })
-    }
-    router.events.on('routeChangeComplete', handleRouteChange)
-    return () => {
-      router.events.off('routeChangeComplete', handleRouteChange)
-    }
-  }, [router.events])
 
   const title = 'Manifold'
   const description = `Manifold is a social prediction game. ${capitalize(
@@ -165,7 +94,6 @@ function MyApp({ Component, pageProps }: AppProps<ManifoldPageProps>) {
           name="viewport"
           content="width=device-width, initial-scale=1, viewport-fit=cover"
         />
-        <meta name="apple-itunes-app" content="app-id=6444136749" />
         {/* set safari overscroll/address bar to canvas-0. TODO: change based on site theme preference */}
         <meta
           name="theme-color"
@@ -190,36 +118,17 @@ function MyApp({ Component, pageProps }: AppProps<ManifoldPageProps>) {
         }`}
       </style>
 
-      {/*
-        ian: It would be nice to find a way to let people take screenshots of a crash + console log.
-        One idea: just disable them for !user.sweepstakesVerified users.
-        */}
-      {devToolsOpen ? (
-        <div
-          className={'flex h-screen flex-col items-center justify-center p-4'}
+      <ThemeProvider>
+        <a
+          href="#main-content"
+          className="focus:bg-primary-500 focus:text-ink-0 sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[9999] focus:rounded focus:px-4 focus:py-2"
         >
-          You cannot use developer tools with manifold. Please close them and
-          refresh.
-        </div>
-      ) : (
-        <ThemeProvider>
-          <a
-            href="#main-content"
-            className="focus:bg-primary-500 focus:text-ink-0 sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[9999] focus:rounded focus:px-4 focus:py-2"
-          >
-            Skip to main content
-          </a>
-          <AuthProvider serverUser={pageProps.auth}>
-            <OptimisticEntitlementsProvider>
-              <Sweepstakes>
-                <NativeMessageProvider>
-                  <Component {...pageProps} />
-                </NativeMessageProvider>
-              </Sweepstakes>
-            </OptimisticEntitlementsProvider>
-          </AuthProvider>
-        </ThemeProvider>
-      )}
+          Skip to main content
+        </a>
+        <AuthProvider serverUser={pageProps.auth}>
+          <Component {...pageProps} />
+        </AuthProvider>
+      </ThemeProvider>
 
       <GoogleOneTapSetup />
 
@@ -227,18 +136,6 @@ function MyApp({ Component, pageProps }: AppProps<ManifoldPageProps>) {
       <Script
         src="https://analytics.umami.is/script.js"
         data-website-id="ee5d6afd-5009-405b-a69f-04e3e4e3a685"
-      />
-
-      <Script
-        id="gtm"
-        dangerouslySetInnerHTML={{
-          __html: `
-  (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-})(window,document,'script','dataLayer','${ENV_CONFIG.googleAnalyticsId}');`,
-        }}
       />
     </>
   )

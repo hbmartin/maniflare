@@ -7,17 +7,6 @@ $ErrorActionPreference = "Stop"
 Write-Host "=== Starting dev deployment ===" -ForegroundColor Cyan
 Write-Host "Time: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
 
-$REDIS_URL = ""
-$DISABLE_REDIS_CACHE = "true"
-$PERP_TRADING_MODE = if ($env:PERP_TRADING_MODE) {
-    $env:PERP_TRADING_MODE
-} else {
-    "enabled"
-}
-if ($PERP_TRADING_MODE -notin @("enabled", "reduce-only", "halted")) {
-    throw "Invalid PERP_TRADING_MODE; expected enabled, reduce-only, or halted."
-}
-
 # Check Docker is running
 $dockerStatus = docker info 2>&1
 if ($LASTEXITCODE -ne 0) {
@@ -95,10 +84,7 @@ $STARTUP_SCRIPT = "$PSScriptRoot\..\deploy\cos-container-startup.sh"
 $ENV_FILE = (New-TemporaryFile).FullName
 $ENV_LINES = @(
     "NEXT_PUBLIC_FIREBASE_ENV=DEV",
-    "GOOGLE_CLOUD_PROJECT=dev-mantic-markets",
-    "REDIS_URL=$REDIS_URL",
-    "DISABLE_REDIS_CACHE=$DISABLE_REDIS_CACHE",
-    "PERP_TRADING_MODE=$PERP_TRADING_MODE"
+    "GOOGLE_CLOUD_PROJECT=dev-mantic-markets"
 )
 [IO.File]::WriteAllText($ENV_FILE, ($ENV_LINES -join "`n") + "`n")
 

@@ -8,13 +8,9 @@ import { BuyPanel } from './bet-panel'
 import { track } from 'web/lib/service/analytics'
 import { BinaryContract, StonkContract } from 'common/contract'
 import { User } from 'web/lib/firebase/users'
-import { onSignedOutBetPress } from 'web/lib/util/signed-out-bet'
+import { firebaseLogin } from 'web/lib/firebase/users'
 import { TRADE_TERM } from 'common/envs/constants'
 import { capitalize } from 'lodash'
-import {
-  getCustomYesButtonText,
-  getCustomNoButtonText,
-} from 'common/shop/items'
 
 export function BetButton(props: {
   contract: BinaryContract | StonkContract
@@ -38,8 +34,6 @@ export function BetButton(props: {
   } = props
   const { closeTime } = contract
   const isClosed = closeTime && closeTime < Date.now()
-  const customYesText = getCustomYesButtonText(user?.entitlements)
-  const customNoText = getCustomNoButtonText(user?.entitlements)
   const [dialogueThatIsOpen, setDialogueThatIsOpen] = useState<
     string | undefined
   >(undefined)
@@ -48,12 +42,7 @@ export function BetButton(props: {
 
   const handleBetButtonClick = (outcome: 'YES' | 'NO') => {
     if (!user) {
-      onSignedOutBetPress({
-        contractId: contract.id,
-        location,
-        surface: 'button',
-        outcome,
-      })
+      firebaseLogin()
       return
     }
     track('bet intent', {
@@ -70,26 +59,26 @@ export function BetButton(props: {
       <Button
         color="green-outline"
         size="xs"
-        aria-label={`${
-          labels?.yes ?? customYesText ?? `${capitalize(TRADE_TERM)} Yes`
-        } on ${questionTitle ?? contract.question}`}
+        aria-label={`${labels?.yes ?? `${capitalize(TRADE_TERM)} Yes`} on ${
+          questionTitle ?? contract.question
+        }`}
         aria-haspopup="dialog"
         onClick={() => handleBetButtonClick('YES')}
         className="mr-2"
       >
-        {labels?.yes ?? customYesText ?? `${capitalize(TRADE_TERM)} Yes`}
+        {labels?.yes ?? `${capitalize(TRADE_TERM)} Yes`}
       </Button>
 
       <Button
         color="red-outline"
         size="xs"
-        aria-label={`${
-          labels?.no ?? customNoText ?? `${capitalize(TRADE_TERM)} No`
-        } on ${questionTitle ?? contract.question}`}
+        aria-label={`${labels?.no ?? `${capitalize(TRADE_TERM)} No`} on ${
+          questionTitle ?? contract.question
+        }`}
         aria-haspopup="dialog"
         onClick={() => handleBetButtonClick('NO')}
       >
-        {labels?.no ?? customNoText ?? `${capitalize(TRADE_TERM)} No`}
+        {labels?.no ?? `${capitalize(TRADE_TERM)} No`}
       </Button>
 
       {open && (

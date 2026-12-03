@@ -1,7 +1,6 @@
 import {
   DotsHorizontalIcon,
   EyeOffIcon,
-  FlagIcon,
   LinkIcon,
   PencilIcon,
   PlusCircleIcon,
@@ -14,13 +13,10 @@ import { Bet } from 'common/bet'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
 import { isAdminId } from 'common/envs/constants'
-import { socialPostPath } from 'common/social-post'
 import { buildArray } from 'common/util/array'
 import { formatPercent, formatWithToken } from 'common/util/format'
-import Link from 'next/link'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { BiRepost } from 'react-icons/bi'
 import { PiPushPinBold } from 'react-icons/pi'
 import { TiPin } from 'react-icons/ti'
 import { useAdminOrMod } from 'web/hooks/use-admin'
@@ -32,7 +28,6 @@ import { PaymentsModal } from 'web/pages/payments'
 import TipJar from 'web/public/custom-components/tipJar'
 import { AnnotateChartModal } from '../annotate-chart'
 import { MoneyDisplay } from '../bet/money-display'
-import { ReportModal } from '../buttons/report-button'
 import { CommentOnAnswer } from '../feed/comment-on-answer'
 import {
   CopyLinkDateTimeComponent,
@@ -44,7 +39,6 @@ import { Row } from '../layout/row'
 import { OutcomeLabel } from '../outcome-label'
 import { UserHovercard } from '../user/user-hovercard'
 import { InfoTooltip } from '../widgets/info-tooltip'
-import { Tooltip } from '../widgets/tooltip'
 import { UserLink } from '../widgets/user-link'
 import { commenterAndBettorMatch, roundThreadColor } from './comment'
 import { CommentEditHistoryButton } from './comment-edit-history-button'
@@ -80,8 +74,6 @@ export function FeedCommentHeader(props: {
     userId,
     isApi,
     bountyAwarded,
-    isRepost,
-    socialPostId,
     betOrderAmount,
     betLimitProb,
     betToken,
@@ -145,21 +137,6 @@ export function FeedCommentHeader(props: {
               />
             </span>
           )}
-          {!inTimeline && socialPostId ? (
-            <Link
-              href={socialPostPath(socialPostId)}
-              className="text-ink-500 hover:text-primary-700 ml-1 whitespace-nowrap"
-            >
-              <BiRepost className="inline h-4 w-4" /> on Yap
-            </Link>
-          ) : isRepost && !inTimeline ? (
-            <span>
-              <Tooltip text={'Reposted to followers'}>
-                <BiRepost className=" inline h-4 w-4" />
-                {commenterIsBettor ? '' : ' reposted'}
-              </Tooltip>
-            </span>
-          ) : null}
           {/* Hide my status if replying to a bet, it's too much clutter*/}
           {!isReplyToBet && !inTimeline && (
             <span className="text-ink-500">
@@ -355,7 +332,6 @@ export function ReplyToBetRow(props: {
             <UserLink
               short={(isLimitBet || betAnswer) && isMobile}
               user={user}
-              displayContext="market_comments"
             />
           </UserHovercard>
         )}
@@ -367,7 +343,6 @@ export function ReplyToBetRow(props: {
               name: bettorName,
               username: bettorUsername,
             }}
-            displayContext="market_comments"
           />
         )}
         {isLimitBet ? (
@@ -464,7 +439,6 @@ function DotMenu(props: {
   liveContractId: string
 }) {
   const { comment, updateComment, playContract, liveContractId } = props
-  const [isModalOpen, setIsModalOpen] = useState(false)
   const user = useUser()
   const privateUser = usePrivateUser()
   const isMod = useAdminOrMod()
@@ -474,18 +448,6 @@ function DotMenu(props: {
   const [annotating, setAnnotating] = useState(false)
   return (
     <>
-      <ReportModal
-        report={{
-          contentOwnerId: comment.userId,
-          contentId: comment.id,
-          contentType: 'comment',
-          parentId: playContract.id,
-          parentType: 'contract',
-        }}
-        setIsModalOpen={setIsModalOpen}
-        isModalOpen={isModalOpen}
-        label={'Comment'}
-      />
       <DropdownMenu
         menuWidth={isMod ? 'w-44' : 'w-36'}
         buttonContent={
@@ -529,15 +491,6 @@ function DotMenu(props: {
                     error: 'Failed to dislike comment',
                   }
                 )
-              },
-            },
-          user &&
-            comment.userId !== user.id && {
-              name: 'Report',
-              icon: <FlagIcon className="h-5 w-5" />,
-              onClick: () => {
-                if (user?.id !== comment.userId) setIsModalOpen(true)
-                else toast.error(`You can't report your own comment`)
               },
             },
           user &&

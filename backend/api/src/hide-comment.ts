@@ -5,7 +5,6 @@ import {
   revalidateContractStaticProps,
 } from 'shared/utils'
 import { getComment } from 'shared/supabase/contract-comments'
-import { lockSocialThread } from 'shared/social-posts'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { updateData } from 'shared/supabase/utils'
 import { APIError, type APIHandler } from './helpers/endpoint'
@@ -68,20 +67,8 @@ export const hideComment: APIHandler<'hide-comment'> =
           )
         }
 
-        const linked = await tx.oneOrNone<{ id: string }>(
-          'select id from social_posts where market_comment_id=$1 and deleted_time is null',
-          [commentId]
-        )
         if (action === 'delete') {
           if (comment.deleted) return comment
-          if (linked) {
-            const { withdrawLockedPost } = await import('./social-posts')
-            await withdrawLockedPost(
-              tx,
-              await lockSocialThread(tx, linked.id),
-              auth.uid
-            )
-          }
           await updateData(tx, 'contract_comments', 'comment_id', {
             comment_id: commentId,
             deleted: true,
@@ -90,30 +77,12 @@ export const hideComment: APIHandler<'hide-comment'> =
           })
         } else {
           const hide = !comment.hidden
-          // A market creator's hide collapses the comment on their market and
-          // goes no further. Only an admin or moderator hides or restores the
-          // comment's post on Yap as well.
-          const onYap = linked && (isAdmin || isMod) ? linked : null
-          if (onYap) await lockSocialThread(tx, onYap.id)
           await updateData(tx, 'contract_comments', 'comment_id', {
             comment_id: commentId,
             hidden: hide,
             hiddenTime: hide ? Date.now() : undefined,
             hiderId: auth.uid,
-            hiddenOnYap:
-              isAdmin || isMod
-                ? hide
-                : comment.hiddenOnYap ??
-                  (!!comment.hidden &&
-                    (!comment.hiderId ||
-                      isAdminId(comment.hiderId) ||
-                      isModId(comment.hiderId))),
           })
-          if (onYap)
-            await tx.none(
-              'update social_posts set hidden_time=case when $2 then clock_timestamp() else null end where id=$1',
-              [onYap.id, hide]
-            )
         }
         return comment
       })

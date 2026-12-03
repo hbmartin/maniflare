@@ -1,0 +1,15 @@
+// The D1 schema. Table and column names match the old Postgres schema so the
+// ported raw SQL keeps working. Views and triggers live in custom migrations.
+export * from './auth'
+export * from './bets'
+export * from './comments'
+export * from './gamification'
+export * from './invitations'
+export * from './mana'
+export * from './markets'
+export * from './notifications'
+export * from './portfolio'
+export * from './system'
+export * from './topics'
+export * from './txns'
+export * from './users'

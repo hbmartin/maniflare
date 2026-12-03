@@ -20,18 +20,7 @@ import {
   MarketContract,
 } from 'common/contract'
 import { ContractMetric, getMaxSharesOutcome } from 'common/contract-metric'
-import { SWEEPIES_MARKET_TOOLTIP } from 'common/envs/constants'
-import {
-  formatPrice as formatPerpPrice,
-  inferPriceDecimals as inferPerpPriceDecimals,
-} from 'common/perps/format'
-import { getUserFacingPnl } from 'common/perps/pnl'
-import { PerpPosition } from 'common/perps/position'
-import {
-  formatMoney,
-  formatMoneyPrecise,
-  formatWithToken,
-} from 'common/util/format'
+import { formatWithToken } from 'common/util/format'
 import { floatingEqual } from 'common/util/math'
 import { searchInAny } from 'common/util/parse'
 import { Dictionary, mapValues, partition, sortBy, sum } from 'lodash'
@@ -40,9 +29,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ContractBetsTable } from 'web/components/bet/contract-bets-table'
 import { OrderTable } from 'web/components/bet/order-book'
 import { BetsSummary } from 'web/components/bet/user-bet-summary'
-import { PillButton } from 'web/components/buttons/pill-button'
 import { Input } from 'web/components/widgets/input'
-import { MarketTitleLabel } from 'web/components/contract/market-title-label'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
@@ -50,13 +37,11 @@ import { usePersistentQueryState } from 'web/hooks/use-persistent-query-state'
 import { useIsAuthorized, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 import { User } from 'web/lib/firebase/users'
-import { SweepiesCoin } from 'web/public/custom-components/sweepiesCoin'
 import { ContractStatusLabel } from '../contract/contracts-table'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { BinaryOutcomeLabel, MultiOutcomeLabel } from '../outcome-label'
 import { RelativeTimestamp } from '../relative-timestamp'
-import { useSweepstakes } from '../sweepstakes-provider'
 import { LoadingIndicator } from '../widgets/loading-indicator'
 import { Tooltip } from '../widgets/tooltip'
 import { LoadMoreUntilNotVisible } from '../widgets/visibility-observer'
@@ -166,8 +151,6 @@ export function UserBetsTable(props: { user: User }) {
     }
   }, [filter])
 
-  const { prefersPlay, setPrefersPlay } = useSweepstakes()
-
   const [query, setQuery] = usePersistentQueryState('b', '')
 
   const onSetFilter = (f: BetFilter | 'limit_orders') => {
@@ -178,10 +161,6 @@ export function UserBetsTable(props: { user: User }) {
     // When selecting any other filter, turn off limit orders view
     setShowLimitOrders(false)
     setFilter(f as BetFilter)
-  }
-
-  const toggleTokenFilter = () => {
-    setPrefersPlay(!prefersPlay)
   }
 
   const nullableMetricsByContract = useMemo(() => {
@@ -229,13 +208,8 @@ export function UserBetsTable(props: { user: User }) {
           if (filter === 'sold') return !hasShares
           return hasShares
         })
-        .filter((c) => {
-          if (!prefersPlay) return c.token === 'CASH'
-          else return c.token === 'MANA' || !c.token
-        })
+        .filter((c) => c.token === 'MANA' || !c.token)
     : []
-
-  const hasSweeps = contracts?.some((c) => c.token === 'CASH')
 
   // Define filter options
   const filterOptions: {
@@ -464,16 +438,6 @@ export function UserBetsTable(props: { user: User }) {
               )}
             </Row>
           </Col>
-          {hasSweeps && filter === 'resolved' && (
-            <Row>
-              <PillButton
-                selected={!(prefersPlay ?? false)}
-                onSelect={toggleTokenFilter}
-              >
-                Sweepcash
-              </PillButton>
-            </Row>
-          )}
         </Col>
       </div>
 
@@ -779,14 +743,6 @@ function BetsTable(props: {
                         'bg-canvas-0 group-hover:bg-canvas-50 sticky left-0 z-10'
                       )}
                     >
-                      {contract.token == 'CASH' && (
-                        <Tooltip
-                          text={SWEEPIES_MARKET_TOOLTIP}
-                          className="relative mr-0.5 inline-flex h-[1em] w-[1.1em] items-baseline"
-                        >
-                          <SweepiesCoin className="absolute inset-0 top-[0.2em]" />
-                        </Tooltip>
-                      )}
                       <Link
                         href={contractPath(contract)}
                         onClick={(e) => e.stopPropagation()}
@@ -798,10 +754,6 @@ function BetsTable(props: {
                             : 'sm:line-clamp-1 sm:text-base'
                         )}
                       >
-                        <MarketTitleLabel
-                          contract={contract as Contract}
-                          className="mr-1"
-                        />
                         {contract.question}
                       </Link>
                       <div className="text-ink-500 mt-1 truncate text-sm">
@@ -1220,23 +1172,13 @@ function BetsTable(props: {
                   {/* Expanded content below the main row content */}
                   {expandedIds.includes(contract.id) && (
                     <div className="border-ink-200 border-t px-2 py-2">
-                      {/* The endpoint's type says MarketContract, but perp
-                          contracts flow through this table at runtime. */}
-                      {(contract as Contract).mechanism === 'perp' ? (
-                        <ExpandedPerpRow
-                          contract={contract}
-                          user={user}
-                          contractMetric={metric}
-                        />
-                      ) : (
-                        <ExpandedBetRow
-                          contract={contract}
-                          user={user}
-                          signedInUser={signedInUser}
-                          contractMetric={metric}
-                          areYourBets={areYourBets}
-                        />
-                      )}
+                      <ExpandedBetRow
+                        contract={contract}
+                        user={user}
+                        signedInUser={signedInUser}
+                        contractMetric={metric}
+                        areYourBets={areYourBets}
+                      />
                     </div>
                   )}
                 </div>
@@ -1250,188 +1192,6 @@ function BetsTable(props: {
         </div>
       </div>
     </div>
-  )
-}
-
-// Perp expansion: positions + recent activity. Perps have no rows in the
-// bets table (the engine keeps its own event log), so the CPMM expansion
-// renders an empty table with CPMM-speak headers ("Expected value", PROB).
-const ExpandedPerpRow = (props: {
-  contract: Contract
-  user: User
-  contractMetric: ContractMetric
-}) => {
-  const { contract, user, contractMetric: m } = props
-  // The API response omits contractId; re-attach it for the PnL helpers.
-  const [positions, setPositions] = useState<
-    Omit<PerpPosition, 'contractId'>[] | undefined
-  >()
-  const [events, setEvents] = useState<
-    | {
-        id: number
-        ts: number
-        eventType: string
-        direction: 'long' | 'short' | null
-        sizeDelta: number
-        originalCostBasisDelta: number
-        oraclePrice: number
-        payout: number | null
-        pnl: number | null
-      }[]
-    | undefined
-  >()
-
-  useEffect(() => {
-    let cancelled = false
-    api('get-perp-positions', { contractId: contract.id, userId: user.id })
-      .then((p) => !cancelled && setPositions(p))
-      .catch(() => !cancelled && setPositions([]))
-    api('get-perp-events', {
-      contractId: contract.id,
-      userId: user.id,
-      limit: 10,
-    })
-      .then((e) => !cancelled && setEvents(e))
-      .catch(() => !cancelled && setEvents([]))
-    return () => {
-      cancelled = true
-    }
-  }, [contract.id, user.id])
-
-  const markPrice = Number((contract as any).oraclePrice)
-  const hasMark = Number.isFinite(markPrice)
-  const decimals = inferPerpPriceDecimals([markPrice])
-
-  if (positions === undefined || events === undefined) {
-    return (
-      <Col className={'w-full items-center justify-center'}>
-        <LoadingIndicator />
-      </Col>
-    )
-  }
-
-  return (
-    <Col className="mt-2 w-full gap-4 pb-2">
-      {/* Summary in perp terms, not CPMM-speak */}
-      <Row className="flex-wrap gap-x-8 gap-y-2 text-sm">
-        <Col>
-          <span className="text-ink-500 text-xs">Position value</span>
-          <span className="font-semibold">{formatMoneyPrecise(m.payout)}</span>
-        </Col>
-        <Col>
-          <span className="text-ink-500 text-xs">Amount invested</span>
-          <span className="font-semibold">
-            {formatMoneyPrecise(m.totalAmountInvested)}
-          </span>
-        </Col>
-        <Col>
-          <span className="text-ink-500 text-xs">Returned on closes</span>
-          <span className="font-semibold">
-            {formatMoneyPrecise(m.totalAmountSold ?? 0)}
-          </span>
-        </Col>
-        <Col>
-          <span className="text-ink-500 text-xs">Profit</span>
-          <span
-            className={clsx(
-              'font-semibold',
-              m.profit >= 0 ? 'text-teal-600' : 'text-scarlet-600'
-            )}
-          >
-            {m.profit >= 0 ? '+' : ''}
-            {formatMoneyPrecise(m.profit)}
-          </span>
-        </Col>
-      </Row>
-
-      {positions.length > 0 && (
-        <Col className="gap-1">
-          <span className="text-ink-500 text-xs font-semibold uppercase">
-            Open positions
-          </span>
-          {positions.map((p) => {
-            const pnl = hasMark
-              ? getUserFacingPnl(
-                  { ...p, contractId: contract.id } as PerpPosition,
-                  markPrice
-                )
-              : undefined
-            return (
-              <Row
-                key={p.direction}
-                className="flex-wrap items-baseline gap-x-4 gap-y-1 text-sm tabular-nums"
-              >
-                <span
-                  className={clsx(
-                    'font-semibold capitalize',
-                    p.direction === 'long'
-                      ? 'text-teal-600'
-                      : 'text-scarlet-600'
-                  )}
-                >
-                  {p.direction}
-                </span>
-                <span>{formatMoney(p.size)} notional</span>
-                <span className="text-ink-500">
-                  {formatMoney(p.originalCostBasis)} margin
-                </span>
-                <span className="text-ink-500">
-                  entry {formatPerpPrice(p.entryPrice, decimals)}
-                </span>
-                <span className="text-ink-500">
-                  liq {formatPerpPrice(p.liquidationPrice, decimals)}
-                </span>
-                {pnl !== undefined && (
-                  <span
-                    className={clsx(
-                      'font-semibold',
-                      pnl >= 0 ? 'text-teal-600' : 'text-scarlet-600'
-                    )}
-                  >
-                    {pnl >= 0 ? '+' : ''}
-                    {formatMoneyPrecise(pnl)}
-                  </span>
-                )}
-              </Row>
-            )
-          })}
-        </Col>
-      )}
-
-      {events.length > 0 && (
-        <Col className="gap-1">
-          <span className="text-ink-500 text-xs font-semibold uppercase">
-            Recent activity
-          </span>
-          {events.map((e) => (
-            <Row
-              key={e.id}
-              className="text-ink-700 flex-wrap items-baseline gap-x-4 gap-y-1 text-sm tabular-nums"
-            >
-              <span className="text-ink-500 w-14 capitalize">
-                {e.eventType}
-              </span>
-              {e.direction && <span className="capitalize">{e.direction}</span>}
-              <span>
-                {e.sizeDelta >= 0 ? '+' : ''}
-                {formatMoney(e.sizeDelta)}
-              </span>
-              <span className="text-ink-500">
-                @ {formatPerpPrice(e.oraclePrice, decimals)}
-              </span>
-              {e.payout != null && (
-                <span className="text-ink-500">
-                  payout {formatMoneyPrecise(e.payout)}
-                </span>
-              )}
-              <span className="text-ink-400 text-xs">
-                <RelativeTimestamp time={e.ts} shortened />
-              </span>
-            </Row>
-          ))}
-        </Col>
-      )}
-    </Col>
   )
 }
 

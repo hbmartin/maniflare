@@ -9,10 +9,6 @@ import { useRef } from 'react'
 import { toPng } from 'html-to-image'
 import { TokenNumber } from '../widgets/token-number'
 import clsx from 'clsx'
-import { useNativeInfo } from '../native-message-provider'
-import { postMessageToNative } from 'web/lib/native/post-message'
-import { LuShare } from 'react-icons/lu'
-import { ClipboardCopyIcon } from '@heroicons/react/outline'
 import { DisplayUser } from 'common/api/user-types'
 
 type ShareBetCardProps = {
@@ -270,7 +266,6 @@ export const ShareBetModal = (
 ) => {
   const { open, setOpen, ...cardProps } = props
   const cardRef = useRef<HTMLDivElement>(null)
-  const { isNative, isIOS } = useNativeInfo()
 
   const generateAndProcessImage = async (
     processFn: (base64data: string) => Promise<void> | void
@@ -286,37 +281,22 @@ export const ShareBetModal = (
     }
   }
 
-  const handleiOSShareOrWebCopy = () => {
+  const handleCopy = () => {
     generateAndProcessImage(async (base64data) => {
-      if (isNative) {
-        postMessageToNative('share', {
-          url: base64data,
-        })
-      } else {
-        const blob = await fetch(base64data).then((res) => res.blob())
-        if (!blob) {
-          toast.error('Failed to create image blob')
-          return
-        }
-        await navigator.clipboard.write([
-          new ClipboardItem({
-            [blob.type]: blob,
-          }),
-        ])
-        toast.success('Image copied to clipboard!')
+      const blob = await fetch(base64data).then((res) => res.blob())
+      if (!blob) {
+        toast.error('Failed to create image blob')
+        return
       }
-    })
-  }
-
-  const handleAndroidCopy = () => {
-    if (!isNative) return
-    generateAndProcessImage((base64data) => {
-      postMessageToNative('copyImageToClipboard', {
-        imageDataUri: base64data,
-      })
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          [blob.type]: blob,
+        }),
+      ])
       toast.success('Image copied to clipboard!')
     })
   }
+
   if (!open) return null
 
   return (
@@ -335,26 +315,12 @@ export const ShareBetModal = (
             Close
           </Button>
           <Row className="items-center justify-end gap-2">
-            {isNative && !isIOS && (
-              <Button color="indigo" onClick={handleAndroidCopy}>
-                <Row className="items-center gap-1.5">
-                  <ClipboardCopyIcon className="h-5 w-5" aria-hidden />
-                  Copy Image
-                </Row>
-              </Button>
-            )}
-            {((isNative && isIOS) || !isNative) && (
-              <Button color="gradient" onClick={handleiOSShareOrWebCopy}>
-                <Row className="items-center gap-1.5">
-                  {isIOS ? (
-                    <LuShare className="h-5 w-5" aria-hidden />
-                  ) : (
-                    <DuplicateIcon className="h-5 w-5" aria-hidden />
-                  )}
-                  {isNative ? 'Share Image' : 'Copy Image'}
-                </Row>
-              </Button>
-            )}
+            <Button color="gradient" onClick={handleCopy}>
+              <Row className="items-center gap-1.5">
+                <DuplicateIcon className="h-5 w-5" aria-hidden />
+                Copy Image
+              </Row>
+            </Button>
           </Row>
         </Row>
       </Col>

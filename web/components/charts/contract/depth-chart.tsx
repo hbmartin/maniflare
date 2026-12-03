@@ -12,13 +12,12 @@ import { curveStepAfter } from 'd3-shape'
 import { axisBottom, axisRight } from 'd3-axis'
 import { formatLargeNumber } from 'common/util/format'
 import { Answer } from 'common/answer'
-import { DEM_COLOR, REP_COLOR } from 'web/components/usa-map/state-election-map'
 
 function getColor(color: string) {
   if (color === 'azure') {
-    return DEM_COLOR
+    return '#5671ba'
   } else if (color === 'sienna') {
-    return REP_COLOR
+    return '#c25555'
   }
   return color
 }

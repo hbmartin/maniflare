@@ -233,7 +233,6 @@ export const placeBetMain = async (
   const { newBet, betId, betGroupId } = result
 
   log(`Main transaction finished - auth ${uid}.`)
-  // metrics.inc('app/bet_count', { contract_id: contractId })
 
   const continuation = async () => {
     await onCreateBets(result)

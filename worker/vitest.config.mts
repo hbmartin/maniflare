@@ -1,0 +1,42 @@
+import path from 'node:path'
+
+import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin'
+import { defineConfig } from 'vitest/config'
+
+// Worker tests run inside workerd against the API-only Worker, with a local
+// D1 migrated from ../migrations. `yarn test:worker` runs them.
+
+const root = path.resolve(import.meta.dirname, '..')
+const packageAlias = (prefix: string, dir: string) => ({
+  find: new RegExp(`^${prefix}/(.*)$`),
+  replacement: path.join(root, dir, '$1'),
+})
+
+export default defineConfig(async () => ({
+  resolve: {
+    alias: [
+      packageAlias('common', 'common/src'),
+      packageAlias('shared', 'backend/shared/src'),
+      packageAlias('api', 'backend/api/src'),
+    ],
+  },
+  plugins: [
+    cloudflareTest({
+      main: path.join(root, 'worker/api-only.ts'),
+      wrangler: { configPath: path.join(root, 'wrangler.jsonc') },
+      miniflare: {
+        bindings: {
+          TEST_MIGRATIONS: await readD1Migrations(path.join(root, 'migrations')),
+          BETTER_AUTH_SECRET: 'test-secret-that-is-at-least-32-characters',
+          INITIAL_ADMIN_EMAILS: 'operator@example.test',
+          AUTH_EMAIL_DELIVERY: 'log',
+        },
+      },
+    }),
+  ],
+  test: {
+    root: import.meta.dirname,
+    include: ['test/**/*.test.ts'],
+    setupFiles: ['./test/apply-migrations.ts'],
+  },
+}))

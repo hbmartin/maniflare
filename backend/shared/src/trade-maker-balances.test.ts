@@ -327,7 +327,7 @@ const sell = async (body: {
 }) => {
   const response = await sellShares(
     { contractId: 'market', ...body },
-    { uid: 'seller', creds: { kind: 'jwt' } } as Parameters<
+    { uid: 'seller', creds: { kind: 'session' } } as Parameters<
       typeof sellShares
     >[1],
     {} as Parameters<typeof sellShares>[2]

@@ -96,7 +96,6 @@ describe('pickNextMarketCandidates', () => {
     expect(
       pick([
         binary('cash', { token: 'CASH' }),
-        binary('perp', { outcomeType: 'PERP', mechanism: 'perp' }),
         binary('poll', { outcomeType: 'POLL', mechanism: 'none' }),
         binary('stonk', { outcomeType: 'STONK' }),
         multi('ok'),

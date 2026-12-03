@@ -10,16 +10,16 @@ describe('tagged_all_traders preferences', () => {
   it('inherits an existing direct-tag preference for legacy users', () => {
     expect(
       getSavedNotificationDestinations(
-        { tagged_user: ['browser', 'email', 'mobile'] },
+        { tagged_user: ['browser', 'email'] },
         'tagged_all_traders'
       )
-    ).toEqual(['browser', 'email', 'mobile'])
+    ).toEqual(['browser', 'email'])
   })
 
   it('keeps an explicitly disabled preference independent of direct tags', () => {
     expect(
       getSavedNotificationDestinations(
-        { tagged_user: ['browser', 'email', 'mobile'], tagged_all_traders: [] },
+        { tagged_user: ['browser', 'email'], tagged_all_traders: [] },
         'tagged_all_traders'
       )
     ).toEqual([])
@@ -37,7 +37,6 @@ describe('tagged_all_traders preferences', () => {
     )
     const user: PrivateUser = {
       id: 'trader',
-      pushToken: 'ExponentPushToken[test]',
       blockedUserIds: [],
       blockedByUserIds: [],
       blockedContractIds: [],
@@ -45,7 +44,7 @@ describe('tagged_all_traders preferences', () => {
       notificationPreferences: {
         ...getDefaultNotificationPreferences(),
         tagged_user: [],
-        tagged_all_traders: ['browser', 'email', 'mobile'],
+        tagged_all_traders: ['browser', 'email'],
       },
     }
     expect(
@@ -53,7 +52,6 @@ describe('tagged_all_traders preferences', () => {
     ).toMatchObject({
       sendToBrowser: true,
       sendToEmail: true,
-      sendToMobile: true,
       notificationPreference: 'tagged_all_traders',
     })
   })

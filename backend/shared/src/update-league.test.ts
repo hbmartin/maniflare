@@ -172,7 +172,6 @@ const legacyProfit = async (userIds: string[]) => {
      where cb.created_time > millis_to_ts($1)
        and cb.created_time < millis_to_ts($2)
        and c.token = 'MANA' and c.visibility = 'public'
-       and c.mechanism is distinct from 'perp'
        and coalesce((c.data->'isRanked')::boolean, true) = true`,
     [START, END]
   )

@@ -45,8 +45,7 @@ export interface FirebaseAuthInternal extends FirebaseAuth {
 
 export const setFirebaseUserViaJson = async (
   deserializedUser: FirebaseUser,
-  app: FirebaseApp,
-  isNative?: boolean
+  app: FirebaseApp
 ) => {
   try {
     const clientAuth = getAuth(app) as FirebaseAuthInternal
@@ -64,17 +63,6 @@ export const setFirebaseUserViaJson = async (
     console.log('successfully set user via json', fbUser.displayName)
     return fbUser
   } catch (e) {
-    if (typeof window !== 'undefined') {
-      if (isNative) {
-        const webView = (window as any).ReactNativeWebView
-        webView?.postMessage(
-          JSON.stringify({
-            type: 'error',
-            data: `Error setting Firebase user: ${e}`,
-          })
-        )
-      }
-    }
     console.error('deserializing', e)
     return null
   }

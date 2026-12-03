@@ -26,7 +26,6 @@ export const recordContractView: APIHandler<'record-contract-view'> = async (
   }
   if (!viewsByContract[contractId]) viewsByContract[contractId] = []
   viewsByContract[contractId].push(body)
-  // metrics.inc('app/contract_view_count', { contract_id: contractId })
 
   return {
     result: { status: 'success' },

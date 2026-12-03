@@ -2,9 +2,7 @@ import {
   BountiedQuestionContract,
   Contract,
   isMarketRanked,
-  PerpContract,
 } from 'common/contract'
-import { getOracleLogPriceChange } from 'common/perps/oracle'
 import { floatingEqual, logit } from 'common/util/math'
 import {
   DAY_MS,
@@ -14,7 +12,7 @@ import {
   WEEK_MS,
   YEAR_MS,
 } from 'common/util/time'
-import { clamp, sortBy, uniq } from 'lodash'
+import { clamp, sortBy } from 'lodash'
 import {
   SupabaseDirectClient,
   SupabaseDirectClientTimeout,
@@ -23,22 +21,19 @@ import { getRecentContractLikes } from 'shared/supabase/likes'
 import { log, prefixedContractColumnsToSelect } from 'shared/utils'
 
 import { convertContract } from 'common/supabase/contracts'
-import { Row } from 'common/supabase/utils'
-import { convertPost } from 'common/top-level-post'
 import { bulkUpdate } from 'shared/supabase/utils'
 
 export const IMPORTANCE_MINUTE_INTERVAL = 2
 export const MIN_IMPORTANCE_SCORE = 0.1
 
-// The batch score write races with other multi-row contracts writers (perp
-// oracle ticks, metrics updates) and deadlocks a few times a day (40P01).
+// The batch score write races with other multi-row contracts writers (metrics
+// updates) and deadlocks a few times a day (40P01).
 // Take the row locks in id order up front so two id-ordered writers can never
 // cycle; the plain bulkUpdate acquires them in join order instead.
 const updateContractScores = async (
   pg: SupabaseDirectClientTimeout,
   updates: {
     id: string
-    boosted: boolean
     importance_score: number
     freshness_score: number
     daily_score: number
@@ -111,11 +106,6 @@ export async function calculateImportanceScore(
 
   const contracts = activeContracts.concat(previouslyActiveContractsFiltered)
   const contractIds = contracts.map((c) => c.id)
-  const perpDailyPriceChanges = await getPerpDailyPriceChanges(
-    pg,
-    contracts,
-    dayAgo
-  )
 
   log(
     `Found ${contracts.length} contracts to score`,
@@ -142,15 +132,11 @@ export async function calculateImportanceScore(
     ...(await getContractTraders(pg, weekAgo, contractIds)),
     ...(await getContractVoters(pg, weekAgo, contractIds)),
   }
-  const activeBoosts = await pg.manyOrNone<Row<'contract_boosts'>>(
-    `select * from contract_boosts where start_time <= now() and end_time > now() and funded and contract_id is not null`
-  )
 
   const contractsWithUpdates: Contract[] = []
   const marketComponents: Record<string, any>[] = []
 
   for (const contract of contracts) {
-    const boosted = activeBoosts.some((b) => b.contract_id === contract.id)
     const {
       importanceScore,
       freshnessScore,
@@ -164,9 +150,7 @@ export async function calculateImportanceScore(
       thisWeekLikesByContract[contract.id] ?? 0,
       todayTradersByContract[contract.id] ?? 0,
       hourAgoTradersByContract[contract.id] ?? 0,
-      thisWeekTradersByContract[contract.id] ?? 0,
-      boosted,
-      perpDailyPriceChanges[contract.id] ?? 0
+      thisWeekTradersByContract[contract.id] ?? 0
     )
 
     if (isNaN(dailyScore)) {
@@ -185,13 +169,11 @@ export async function calculateImportanceScore(
       rescoreAll ||
       !floatingEqual(importanceScore, contract.importanceScore, epsilon) ||
       !floatingEqual(freshnessScore, contract.freshnessScore, epsilon) ||
-      !floatingEqual(dailyScore, contract.dailyScore, epsilon) ||
-      boosted !== contract.boosted
+      !floatingEqual(dailyScore, contract.dailyScore, epsilon)
     ) {
       contract.importanceScore = importanceScore
       contract.freshnessScore = freshnessScore
       contract.dailyScore = dailyScore
-      contract.boosted = boosted
       contractsWithUpdates.push(contract)
       marketComponents.push(rawMarketImportanceBreakdown)
     }
@@ -227,7 +209,6 @@ export async function calculateImportanceScore(
         Comments: breakdown.commentScore?.toFixed(2) || '',
         Week: breakdown.thisWeekScoreComponent?.toFixed(2) || '',
         Ranked: breakdown.rankedScore?.toFixed(2) || '',
-        Boost: breakdown.boostScore?.toFixed(2) || '',
         'Total Traders': contract.uniqueBettorCount || '',
         Resolved: contract.isResolved ? 'Yes' : 'No',
       }
@@ -241,11 +222,7 @@ export async function calculateImportanceScore(
       .reverse()
       .slice(0, 5)
       .forEach((contract) => {
-        log(
-          contract.importanceScore,
-          contract.question,
-          contract.token === 'CASH' ? '[sweep]' : ''
-        )
+        log(contract.importanceScore, contract.question)
       })
 
     // Sort in descending order by freshness
@@ -277,11 +254,7 @@ export async function calculateImportanceScore(
       .reverse()
       .slice(0, 5)
       .forEach((contract) => {
-        log(
-          contract.freshnessScore,
-          contract.question,
-          contract.token === 'CASH' ? '[sweep]' : ''
-        )
+        log(contract.freshnessScore, contract.question)
       })
   }
 
@@ -296,7 +269,6 @@ export async function calculateImportanceScore(
         )
         .map((contract) => ({
           id: contract.id,
-          boosted: contract.boosted,
           importance_score: contract.importanceScore,
           freshness_score: contract.freshnessScore,
           daily_score: contract.dailyScore,
@@ -320,8 +292,8 @@ export async function calculateImportanceScore(
   }
 }
 
-// One independent person's discussion signal per market per day, across all
-// entry points. Mirrors, repeated comments and undo/re-Yap cycles cannot stack.
+// One independent person's discussion signal per market per day. Repeated
+// comments cannot stack.
 export const getTodayDiscussion = async (pg: SupabaseDirectClient) => {
   const counts = await pg.manyOrNone<{ contract_id: string; n: number }>(`
     with activity as (
@@ -329,21 +301,6 @@ export const getTodayDiscussion = async (pg: SupabaseDirectClient) => {
       where cc.created_time>=now()-interval '1 day'
         and not coalesce((cc.data->>'deleted')::boolean,false)
         and not coalesce((cc.data->>'hidden')::boolean,false)
-      union
-      select m.contract_id,s.user_id from social_posts s
-      join social_post_markets m on m.post_id=s.id
-      join social_posts root on root.id=s.root_id
-      where root.hidden_time is null and s.created_time>=now()-interval '1 day' and s.deleted_time is null and s.hidden_time is null
-      union
-      select markets.contract_id,r.user_id from social_reposts r
-      join social_posts s on s.id=r.post_id
-      join social_posts root on root.id=s.root_id
-      cross join lateral (
-        select m.contract_id from social_post_markets m where m.post_id=s.id
-        union select s.source_contract_id where s.source_contract_id is not null
-        union select cc.contract_id from contract_comments cc where cc.comment_id=s.market_comment_id
-      ) markets
-      where root.hidden_time is null and r.active and r.bumped_time>=now()-interval '1 day' and s.deleted_time is null and s.hidden_time is null
     )
     select a.contract_id,count(distinct a.user_id)::int as n from activity a
     join contracts c on c.id=a.contract_id join users u on u.id=a.user_id
@@ -371,15 +328,6 @@ export const getContractTraders = async (
          select contract_id, user_id
          from contract_bets
          where created_time >= millis_to_ts($1)
-           and contract_id = any($2)
-
-         union all
-
-         select contract_id, user_id
-         from contract_perp_events
-         where ts >= millis_to_ts($1)
-           and event_type in ('open', 'add', 'close')
-           and data->>'reason' is distinct from 'resolve-market'
            and contract_id = any($2)
        )
        select ut.contract_id, count(distinct ut.user_id)::int as n
@@ -413,43 +361,6 @@ export const getContractVoters = async (
   )
 }
 
-export const getPerpDailyPriceChanges = async (
-  pg: SupabaseDirectClientTimeout,
-  contracts: Contract[],
-  cutoff: number
-) => {
-  const perps = contracts.filter(
-    (contract): contract is PerpContract => contract.mechanism === 'perp'
-  )
-  const feedIds = uniq(perps.map((contract) => contract.oracleFeedId))
-  if (feedIds.length === 0) return {} as Record<string, number>
-
-  const rows = await pg.manyOrNone<{
-    feed_id: string
-    price: number | string
-  }>(
-    `select distinct on (feed_id) feed_id, price
-     from oracle_prices
-     where feed_id = any($1)
-       and ts <= millis_to_ts($2)
-     order by feed_id, ts desc`,
-    [feedIds, cutoff]
-  )
-  const previousPriceByFeed = Object.fromEntries(
-    rows.map((row) => [row.feed_id, Number(row.price)])
-  )
-
-  return Object.fromEntries(
-    perps.map((contract) => [
-      contract.id,
-      getOracleLogPriceChange(
-        contract.oraclePrice,
-        previousPriceByFeed[contract.oracleFeedId]
-      ),
-    ])
-  )
-}
-
 export const computeContractScores = (
   now: number,
   contract: Contract,
@@ -458,9 +369,7 @@ export const computeContractScores = (
   likesWeek: number,
   tradersToday: number,
   traderHour: number,
-  tradersWeek: number,
-  isBoosted: boolean,
-  perpDailyPriceChange = 0
+  tradersWeek: number
 ) => {
   const todayScore = likesToday + tradersToday
   const thisWeekScore = likesWeek + tradersWeek
@@ -508,17 +417,6 @@ export const computeContractScores = (
     const yesterdayProb = clamp(prob - probChanges.day, 0.01, 0.99)
     const todayProb = clamp(prob, 0.01, 0.99)
     logOddsChange = Math.abs(logit(yesterdayProb) - logit(todayProb))
-    dailyScore = Math.log(thisWeekScore + 1) * logOddsChange
-  } else if (contract.mechanism === 'perp' && !wasCreatedToday) {
-    // Numeric feeds have incomparable units, so use their scale-independent
-    // 24-hour endpoint log return. Funding imbalance is intentionally not a
-    // movement proxy: it can persist while the oracle is completely flat.
-    logOddsChange = Math.min(
-      Number.isFinite(perpDailyPriceChange)
-        ? Math.max(perpDailyPriceChange, 0)
-        : 0,
-      4
-    )
     dailyScore = Math.log(thisWeekScore + 1) * logOddsChange
   }
 
@@ -570,7 +468,6 @@ export const computeContractScores = (
   const commentScoreComponent = commentScore * 2
   const thisWeekScoreComponent = normalize(thisWeekScore, 1000)
   const rankedScore = isMarketRanked(contract) ? 0 : -1
-  const boostScore = isBoosted ? 3 : 0
   const computedRawMarketImportance =
     volume24HoursComponent +
     traderHourComponent +
@@ -578,8 +475,7 @@ export const computeContractScores = (
     closingSoonnnessComponent +
     commentScoreComponent +
     thisWeekScoreComponent +
-    rankedScore +
-    boostScore
+    rankedScore
 
   const newnessComponent = newness
   const rawPollImportance =
@@ -587,18 +483,14 @@ export const computeContractScores = (
     2 * normalize(todayScore, 100) +
     newnessComponent +
     commentScore +
-    normalize(thisWeekScore, 200) +
-    boostScore
+    normalize(thisWeekScore, 200)
 
   const importanceScore =
     outcomeType === 'BOUNTIED_QUESTION'
-      ? bountiedImportanceScore(contract, newness, commentScore, isBoosted)
+      ? bountiedImportanceScore(contract, newness, commentScore)
       : outcomeType === 'POLL'
-      ? Math.max(normalize(rawPollImportance, 5), isBoosted ? 0.92 : 0)
-      : Math.max(
-          normalize(computedRawMarketImportance, 5),
-          isBoosted ? 0.92 : 0
-        )
+      ? normalize(rawPollImportance, 5)
+      : normalize(computedRawMarketImportance, 5)
 
   // Calculate freshness components
   const todayRatio = todayScore / (thisWeekScore - todayScore + 1)
@@ -624,7 +516,6 @@ export const computeContractScores = (
     commentScore: commentScoreComponent,
     thisWeekScoreComponent,
     rankedScore,
-    boostScore,
     // Freshness components
     freshVolume24h,
     freshTodayScore,
@@ -677,171 +568,19 @@ const applyHomePageScoreAdjustment = (score: number, adjustment: number) => {
 const bountiedImportanceScore = (
   contract: BountiedQuestionContract,
   newness: number,
-  commentScore: number,
-  isBoosted: boolean
+  commentScore: number
 ) => {
   const { totalBounty, bountyLeft } = contract
 
   const bountyScore = normalize(Math.log10(totalBounty + 1), 5)
   const bountyLeftScore = normalize(Math.log10(bountyLeft + 1), 5)
-  const boostScore = isBoosted ? 3 : 0
 
   const rawImportance =
-    3 * commentScore + newness + bountyScore + bountyLeftScore + boostScore
+    3 * commentScore + newness + bountyScore + bountyLeftScore
 
-  const scaled = 0.1 * normalize(rawImportance, 6)
-  return Math.max(scaled, isBoosted ? 0.92 : 0)
+  return 0.1 * normalize(rawImportance, 6)
 }
 
 const sigmoid = (x: number) => 1 / (1 + Math.exp(-x))
 
 const normalize = (x: number, max: number) => sigmoid((6 * x) / max - 3)
-
-// Scoring for Posts
-export async function calculatePostImportanceScore(
-  pg: SupabaseDirectClientTimeout,
-  readOnly = false
-) {
-  const now = Date.now()
-  log('Calculating post importance scores')
-  const dayAgo = now - DAY_MS
-  const weekAgo = now - WEEK_MS
-
-  const posts = await pg.map(
-    `SELECT DISTINCT p.id, p.data, p.importance_score, p.boosted
-     FROM old_posts p
-     LEFT JOIN old_post_comments c ON p.id = c.post_id
-     LEFT JOIN user_reactions r ON p.id = r.content_id AND r.content_type = 'post'
-     WHERE p.visibility = 'public'
-       AND (
-         p.created_time > now() - interval '1 month' OR
-         c.created_time > now() - interval '1 month' OR
-         r.created_time > now() - interval '1 month'
-       )
-    `,
-    [],
-    convertPost
-  )
-
-  log(`Found ${posts.length} posts to potentially score`)
-
-  const dailyPostCommentCounts = await getPostCommentCounts(
-    pg,
-    dayAgo,
-    posts.map((p) => p.id)
-  )
-  const weeklyPostCommentCounts = await getPostCommentCounts(
-    pg,
-    weekAgo,
-    posts.map((p) => p.id)
-  )
-
-  const dailyPostLikeCounts = await getPostLikeCounts(
-    pg,
-    dayAgo,
-    posts.map((p) => p.id)
-  )
-  const weeklyPostLikeCounts = await getPostLikeCounts(
-    pg,
-    weekAgo,
-    posts.map((p) => p.id)
-  )
-
-  // Get active post boosts
-  const activePostBoosts = await pg.manyOrNone<Row<'contract_boosts'>>(
-    `select * from contract_boosts where start_time <= now() and end_time > now() and funded and post_id is not null`
-  )
-
-  const postsWithUpdates: {
-    id: string
-    importance_score: number
-    boosted: boolean
-  }[] = []
-
-  for (const post of posts) {
-    const postId = post.id
-    const currentImportanceScore = post.importanceScore
-
-    const commentsToday = dailyPostCommentCounts[postId] ?? 0
-    const commentsWeek = weeklyPostCommentCounts[postId] ?? 0 // This is total for the week up to 'weekAgo'
-    const likesToday = dailyPostLikeCounts[postId] ?? 0
-    const likesWeek = weeklyPostLikeCounts[postId] ?? 0 // This is total for the week up to 'weekAgo'
-
-    const todayActivity = commentsToday + likesToday
-    const weekActivityTotal = commentsWeek + likesWeek
-
-    // Check if this post is boosted
-    const isBoosted = activePostBoosts.some((b) => b.post_id === postId)
-    const boostScore = isBoosted ? 3 : 0
-
-    const rawScore =
-      normalize(todayActivity, 100) * 2 +
-      normalize(weekActivityTotal, 250) +
-      boostScore
-
-    const newImportanceScore = Math.max(
-      normalize(rawScore, 3),
-      isBoosted ? 0.92 : 0
-    )
-
-    // Update if the score has changed significantly OR if the boosted status has changed
-    const epsilon = 0.01
-    if (
-      Math.abs(newImportanceScore - currentImportanceScore) > epsilon ||
-      isBoosted !== post.boosted
-    ) {
-      postsWithUpdates.push({
-        id: postId,
-        importance_score: clamp(newImportanceScore, 0, 1),
-        boosted: isBoosted,
-      })
-    }
-  }
-
-  log(`Found ${postsWithUpdates.length} posts to update scores for`)
-
-  if (!readOnly && postsWithUpdates.length > 0) {
-    log('Updating scores for posts', {
-      postsWithUpdates,
-    })
-    await bulkUpdate(pg, 'old_posts', ['id'], postsWithUpdates)
-  }
-}
-
-// Helper to get post comment counts since a certain time
-export const getPostCommentCounts = async (
-  pg: SupabaseDirectClient,
-  since: number,
-  postIds: string[]
-): Promise<{ [postId: string]: number }> => {
-  const query = `
-    SELECT post_id, COUNT(comment_id)::int AS comment_count
-    FROM old_post_comments
-    WHERE created_time >= millis_to_ts($1) AND post_id = ANY(ARRAY[$2])
-    GROUP BY post_id
-  `
-  const results = await pg.manyOrNone(query, [since, postIds])
-  return Object.fromEntries(
-    results.map((r: any) => [r.post_id, parseInt(r.comment_count)])
-  )
-}
-
-// Helper to get post like counts since a certain time
-export const getPostLikeCounts = async (
-  pg: SupabaseDirectClient,
-  since: number,
-  postIds: string[]
-): Promise<{ [postId: string]: number }> => {
-  const query = `
-    SELECT content_id AS post_id, COUNT(reaction_id)::int AS like_count
-    FROM user_reactions
-    WHERE content_type = 'post' AND reaction_type = 'like'
-    AND created_time >= millis_to_ts($1)
-    AND content_id = ANY(ARRAY[$2])
-    GROUP BY content_id
-  `
-  const results = await pg.manyOrNone(query, [since, postIds])
-  return Object.fromEntries(
-    results.map((r: any) => [r.post_id, parseInt(r.like_count)])
-  )
-}

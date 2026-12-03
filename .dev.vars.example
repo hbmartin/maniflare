@@ -1,0 +1,11 @@
+# Local secrets for `wrangler dev`. Copy to .dev.vars (git-ignored).
+
+# Signs sessions. Any random string of 32+ characters, e.g. `openssl rand -hex 32`.
+BETTER_AUTH_SECRET=
+
+# The Operator's email(s), comma-separated. Each may sign in as an Admin
+# without an Invitation.
+INITIAL_ADMIN_EMAILS=
+
+# Print sign-in codes and invitations to the terminal instead of emailing them.
+AUTH_EMAIL_DELIVERY=log

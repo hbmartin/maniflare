@@ -2,7 +2,6 @@ import { APIError } from 'common/api/utils'
 import { isMultiCpmm, MarketContract } from 'common/contract'
 import { isAdminId } from 'common/envs/constants'
 import { convertContract } from 'common/supabase/contracts'
-import { convertPost, TopLevelPost } from 'common/top-level-post'
 import { BanType, MANIFOLD_USER_USERNAME } from 'common/user'
 import { WEEK_MS } from 'common/util/time'
 import { trackPublicEvent } from 'shared/analytics'
@@ -13,21 +12,14 @@ import {
   SupabaseDirectClient,
 } from 'shared/supabase/init'
 import { updateUser } from 'shared/supabase/users'
-import { updateData } from 'shared/supabase/utils'
 import {
   getUser,
   getUserByUsername,
   log,
   revalidateContractStaticProps,
-  revalidateStaticProps,
 } from 'shared/utils'
 
-const SUPER_BAN_TYPES: BanType[] = [
-  'posting',
-  'marketControl',
-  'trading',
-  'purchase',
-]
+const SUPER_BAN_TYPES: BanType[] = ['posting', 'marketControl', 'trading']
 
 async function endBansByType(
   pg: SupabaseDirectClient,
@@ -81,10 +73,6 @@ async function getResolverUser(bannedByUserId: string) {
   throw new APIError(500, 'Resolver not found')
 }
 
-function revalidatePost(post: TopLevelPost) {
-  return revalidateStaticProps(`/post/${post.slug}`)
-}
-
 export async function superBanUserCore(
   userId: string,
   bannedByUserId: string,
@@ -111,12 +99,6 @@ export async function superBanUserCore(
     `select * from contracts where creator_id = $1`,
     [userId],
     convertContract
-  )
-
-  const posts = await pg.map(
-    `select * from old_posts where creator_id = $1`,
-    [userId],
-    (r) => convertPost(r)
   )
 
   const activeBanCount = await pg.one<{ count: number }>(
@@ -212,44 +194,6 @@ export async function superBanUserCore(
     log.error('Error bulk deleting comments:', { error })
   }
 
-  try {
-    const { count } = await pg.one<{ count: number }>(
-      `select count(*)::int as count
-       from old_post_comments
-       where user_id = $1`,
-      [userId]
-    )
-
-    const postCommentLimit = isNewUser ? 200 : 30
-    if (count > postCommentLimit) {
-      log(`Not hiding post comments (>${postCommentLimit}).`)
-    } else if (count > 0) {
-      const postSlugs: { slug: string }[] = await pg.manyOrNone(
-        `select distinct op.data->>'slug' as slug
-         from old_post_comments opc
-         join old_posts op on op.id = opc.post_id
-         where opc.user_id = $1`,
-        [userId]
-      )
-
-      await pg.none(
-        `update old_post_comments
-         set data = data || jsonb_build_object('hidden', true)
-         where user_id = $1`,
-        [userId]
-      )
-      log(`Hid ${count} post comments for user ${userId}.`)
-
-      for (const { slug } of postSlugs) {
-        if (slug) await revalidatePost({ slug } as TopLevelPost)
-      }
-    } else {
-      log('No post comments found for this user.')
-    }
-  } catch (error) {
-    log.error('Error bulk hiding post comments:', { error })
-  }
-
   if (!alreadyBanned && !skippedMarketCleanup) {
     const threeDaysAgo = Date.now() - 3 * 24 * 60 * 60 * 1000
     pg.result(
@@ -278,19 +222,6 @@ export async function superBanUserCore(
       .catch((error) => {
         log.error('Error cleaning up spam notifications:', { error })
       })
-
-    if (posts.length > 0) {
-      log(`Found ${posts.length} posts to unlist.`)
-      for (const post of posts) {
-        await updateData(pg, 'old_posts', 'id', {
-          id: post.id,
-          visibility: 'unlisted',
-        })
-        await revalidatePost(post)
-        log(`Unlisted post ${post.id}`)
-      }
-      log('Successfully unlisted all posts for the user.')
-    }
   }
 
   await applyPermanentSuperBans(pg, userId, bannedByUserId, reason)

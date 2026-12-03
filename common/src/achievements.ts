@@ -1,7 +1,5 @@
 export type RanksType = {
   creatorTraders: { rank: number | null; percentile: number | null }
-  totalReferrals: { rank: number | null; percentile: number | null }
-  totalReferredProfit: { rank: number | null; percentile: number | null }
   volume: { rank: number | null; percentile: number | null }
   trades: { rank: number | null; percentile: number | null }
   marketsCreated: { rank: number | null; percentile: number | null }
@@ -26,6 +24,4 @@ export type RanksType = {
   }
   accountAge: { rank: number | null; percentile: number | null }
   longestBettingStreak: { rank: number | null; percentile: number | null }
-  modTickets: { rank: number | null; percentile: number | null }
-  charityDonated: { rank: number | null; percentile: number | null }
 }

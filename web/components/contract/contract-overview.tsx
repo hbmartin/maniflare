@@ -30,7 +30,6 @@ import {
 import { isAdminId, isModId } from 'common/envs/constants'
 import { getDefaultGraphedAnswerIds } from 'common/multi-chart'
 import { Period, periodDurations } from 'common/period'
-import { getIsLive } from 'common/sports-info'
 import { NEW_GRAPH_COLOR } from 'common/src/number'
 import { type ChartAnnotation } from 'common/supabase/chart-annotations'
 import { filterDefined } from 'common/util/array'
@@ -93,7 +92,6 @@ import { TimeRangePicker } from '../charts/time-range-picker'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { CancelLabel } from '../outcome-label'
-import { PerpOverview } from '../perps/perp-overview'
 import { PollPanel } from '../poll/poll-panel'
 import { AlertBox } from '../widgets/alert-box'
 import { GradientContainer } from '../widgets/gradient-container'
@@ -249,8 +247,6 @@ export const ContractOverview = memo(
         return <BountyPanel contract={contract} />
       case 'POLL':
         return <PollPanel contract={contract} />
-      case 'PERP':
-        return <PerpOverview contract={contract} />
       default:
         return <AlertBox title="Invalid contract" />
     }
@@ -754,7 +750,6 @@ const NumberOverview = (props: {
   const { points, contract, showResolver, resolutionRating, setShowResolver } =
     props
   const { min, max } = contract
-  const user = useUser()
   const {
     currentTimePeriod,
     setCustomTimePeriod,
@@ -1079,7 +1074,6 @@ const BinaryChoiceOverview = (props: {
     setShowResolver,
     zoomY,
   } = props
-  const user = useUser()
 
   const [showZoomer, setShowZoomer] = useState(false)
   const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } =
@@ -1111,12 +1105,6 @@ const BinaryChoiceOverview = (props: {
             {leadingAnswer.text}
           </span>
           <span>{formatPercent(leadingAnswer.prob)}</span>
-          {getIsLive(contract) && (
-            <Row className="items-center  gap-2 text-base text-red-500">
-              <div className="ml-2 h-2 w-2 animate-pulse rounded-full bg-red-500" />
-              Live
-            </Row>
-          )}
         </Row>
       )}
       <Row className="justify-between gap-2">

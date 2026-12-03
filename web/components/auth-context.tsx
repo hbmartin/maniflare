@@ -16,13 +16,6 @@ import {
   type User,
   type UserAndPrivateUser,
 } from 'common/user'
-import {
-  nativePassUsers,
-  nativeSetStreak,
-  nativeSignOut,
-} from 'web/lib/native/native-messages'
-import { clearLocalStoragePreservingNativeInfo } from 'web/lib/native/is-native'
-import { streakBonusPerDay } from 'common/native-message'
 import { safeLocalStorage } from 'web/lib/util/local'
 import { getSavedContractVisitsLocally } from 'web/hooks/use-save-visits'
 import { getSupabaseToken } from 'web/lib/api/api'
@@ -32,7 +25,6 @@ import { trackUserChanges } from 'client-common/hooks/use-websocket-user'
 import { useEffectCheckEquality } from 'web/hooks/use-effect-check-equality'
 import { getPrivateUserSafe, getUserSafe } from 'web/lib/supabase/users'
 import toast from 'react-hot-toast'
-import { ensureDeviceToken } from 'web/lib/util/device-token'
 import { Row } from './layout/row'
 import { TokenNumber } from './widgets/token-number'
 import { updateSupabaseAuth } from 'web/lib/supabase/db'
@@ -102,9 +94,6 @@ export function AuthProvider(props: {
     PrivateUser | undefined
   >(serverUser ? serverUser.privateUser : undefined)
   const [authLoaded, setAuthLoaded] = useState(false)
-  // Whether this page session has ever observed a signed-in Firebase user. Gates
-  // the sign-out we forward to the native app — see the null branch below.
-  const sawFbUser = useRef(false)
   // Track observed Firebase identity separately from the asynchronously loaded
   // profile, so credentials clear as soon as an account switch begins.
   const supabaseUserId = useRef<string>()
@@ -160,13 +149,6 @@ export function AuthProvider(props: {
     setUser(user)
     setPrivateUser(privateUser)
     setAuthLoaded(true)
-
-    nativePassUsers(
-      JSON.stringify({
-        fbUser: fbUser.toJSON(),
-        privateUser: privateUser,
-      })
-    )
 
     // generate auth token
     fbUser.getIdToken()
@@ -228,7 +210,6 @@ export function AuthProvider(props: {
           }
         }
         if (fbUser) {
-          sawFbUser.current = true
           setUserCookie(fbUser.toJSON())
 
           // Tracked until the profile is set, so a change landing just as it
@@ -249,8 +230,7 @@ export function AuthProvider(props: {
             // effect. updateSupabaseAuth in particular installs a token into
             // the shared Supabase REST/realtime client, so a stale callback
             // would otherwise leave Supabase authenticated as the old user
-            // while Firebase/UI are the new one. Committing it would also push
-            // the old user back to the native app (via onAuthLoad -> 'users').
+            // while Firebase/UI are the new one.
             if (auth.currentUser?.uid !== fbUser.uid) return
 
             // A failed same-user refresh must not discard a still-valid JWT.
@@ -258,11 +238,9 @@ export function AuthProvider(props: {
             if (supabaseJwt) updateSupabaseAuth(supabaseJwt.jwt)
 
             if (!user || !privateUser) {
-              const deviceToken = ensureDeviceToken()
               const adminToken = getAdminToken()
 
               const newUser = (await createUser({
-                deviceToken,
                 adminToken,
                 visitedContractIds: getSavedContractVisitsLocally(),
               })) as UserAndPrivateUser
@@ -283,20 +261,8 @@ export function AuthProvider(props: {
           setUserCookie(undefined)
           setUser(null)
           setPrivateUser(undefined)
-          // Only propagate a sign-out we actually watched happen. Firebase fires
-          // this observer with null once on init whenever nothing is persisted,
-          // which inside the native WebView usually just means "the native
-          // session hasn't been handed over yet" — and telling native to sign
-          // out there makes it erase its stored credential and bounce the user
-          // to the login screen. Deliberate logouts are unaffected:
-          // firebaseLogout() calls nativeSignOut() itself.
-          if (sawFbUser.current) {
-            sawFbUser.current = false
-            nativeSignOut()
-          }
-          // Clear local storage only if we were signed in, otherwise we'll clear referral info
-          if (safeLocalStorage?.getItem(CACHED_USER_KEY))
-            clearLocalStoragePreservingNativeInfo()
+          // Clear local storage only if we were signed in
+          if (safeLocalStorage?.getItem(CACHED_USER_KEY)) localStorage.clear()
         }
       },
       (e) => {
@@ -307,16 +273,12 @@ export function AuthProvider(props: {
 
   const uid = authUser ? authUser.user.id : authUser
 
-  const listenUser = useWebsocketUser(uid ?? undefined, true)
+  const listenUser = useWebsocketUser(uid ?? undefined)
   useEffectCheckEquality(() => {
     if (authLoaded && listenUser) {
       if (user) {
         const balanceChange = listenUser.balance - user.balance
-        const cashBalanceChange = listenUser.cashBalance - user.cashBalance
-
-        if (balanceChange > 0 || cashBalanceChange > 0) {
-          showToast(balanceChange, cashBalanceChange)
-        }
+        if (balanceChange > 0) showToast(balanceChange)
       }
       setUser(listenUser)
     }
@@ -327,58 +289,23 @@ export function AuthProvider(props: {
     if (authLoaded && listenPrivateUser) setPrivateUser(listenPrivateUser)
   }, [authLoaded, listenPrivateUser])
 
-  // Mirror the streak snapshot to the native app for the home/lock-screen
-  // streak widget. Fires on initial load and whenever the live user's streak
-  // fields change (e.g. right after a bet lights up the streak). No-ops on web.
-  useEffect(() => {
-    if (!user) return
-    nativeSetStreak({
-      loggedIn: true,
-      streak: user.currentBettingStreak ?? 0,
-      lastBetTime: user.lastBetTime ?? 0,
-      lastStreakFreezeTime: user.lastStreakFreezeTime ?? 0,
-      freezesLeft: user.streakForgiveness ?? 0,
-      streakBonus: streakBonusPerDay(user),
-      updatedAt: Date.now(),
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    user?.currentBettingStreak,
-    user?.lastBetTime,
-    user?.lastStreakFreezeTime,
-    user?.streakForgiveness,
-  ])
-
   return (
     <AuthContext.Provider value={authUser}>{children}</AuthContext.Provider>
   )
 }
 
-const showToast = (manaChange: number, cashChange: number) => {
+const showToast = (manaChange: number) => {
   toast.success(
     <Row className="gap-1">
       <span>Cha-ching! Received</span>
-      {manaChange > 0 && (
-        <Row className="items-center justify-center">
-          +
-          <TokenNumber
-            amount={manaChange}
-            className="font-bold"
-            coinType="MANA"
-          />
-          {cashChange > 0 && <span className="mx-1">&</span>}
-        </Row>
-      )}
-      {cashChange > 0 && (
-        <Row className="items-center justify-center">
-          +
-          <TokenNumber
-            amount={cashChange}
-            className="font-bold"
-            coinType="CASH"
-          />
-        </Row>
-      )}
+      <Row className="items-center justify-center">
+        +
+        <TokenNumber
+          amount={manaChange}
+          className="font-bold"
+          coinType="MANA"
+        />
+      </Row>
     </Row>,
     { duration: 5000, icon: '🎉' }
   )

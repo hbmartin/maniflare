@@ -1,0 +1,276 @@
+import { format } from './format'
+import { hasReturning, isWrite, splitStatements } from './statements'
+
+// The slice of D1's API the facade uses; D1Database satisfies it.
+export type D1Like = {
+  prepare(query: string): D1StatementLike
+  batch(statements: D1StatementLike[]): Promise<D1ResultLike[]>
+}
+export type D1StatementLike = { all(): Promise<D1ResultLike> }
+export type D1ResultLike = {
+  results?: Record<string, unknown>[]
+  meta?: { changes?: number }
+}
+
+export type Row = Record<string, any>
+type Result = { rows: Row[]; changes: number }
+
+/**
+ * strict: reads run at once; writes are staged until the transaction's
+ *   callback returns, then committed as one atomic batch. A read after a
+ *   staged write, or a write whose result is needed, throws: read first,
+ *   compute, then write.
+ * flushOnResult: those cases flush the staged writes and run immediately,
+ *   giving up atomicity across the flush. For code not yet restructured.
+ */
+export type TxMode = 'strict' | 'flushOnResult'
+
+export type DbOptions = {
+  decode?: (row: Row) => Row
+  txMode?: TxMode
+  onFlush?: (statement: string) => void
+}
+
+export class QueryResultError extends Error {
+  constructor(message: string, readonly query: string) {
+    super(message)
+  }
+}
+
+export class DbError extends Error {
+  // Postgres SQLSTATE equivalents, so existing `err.code === '23505'` checks hold.
+  readonly code: string | undefined
+  constructor(cause: unknown, readonly query: string) {
+    const message = cause instanceof Error ? cause.message : String(cause)
+    super(message)
+    this.code = SQLSTATE.find(([pattern]) => pattern.test(message))?.[1]
+  }
+}
+
+const SQLSTATE: [RegExp, string][] = [
+  [/UNIQUE constraint failed/, '23505'],
+  [/FOREIGN KEY constraint failed/, '23503'],
+  [/NOT NULL constraint failed/, '23502'],
+  [/CHECK constraint failed/, '23514'],
+]
+
+export abstract class Queryable {
+  constructor(
+    protected readonly d1: D1Like,
+    protected readonly opts: DbOptions
+  ) {}
+
+  protected abstract run(
+    statements: string[],
+    needsResult: boolean
+  ): Promise<Result[]>
+
+  private async single(query: string, values: unknown, needsResult = true) {
+    const sql = format(query, values)
+    const statements = splitStatements(sql)
+    if (statements.length !== 1)
+      throw new QueryResultError(
+        `Expected one statement, got ${statements.length}; use multi`,
+        sql
+      )
+    const [result] = await this.run(statements, needsResult)
+    return { sql, ...result }
+  }
+
+  async manyOrNone<T = any>(query: string, values?: unknown): Promise<T[]> {
+    return (await this.single(query, values)).rows as T[]
+  }
+
+  any<T = any>(query: string, values?: unknown) {
+    return this.manyOrNone<T>(query, values)
+  }
+
+  query<T = any>(query: string, values?: unknown) {
+    return this.manyOrNone<T>(query, values)
+  }
+
+  async many<T = any>(query: string, values?: unknown): Promise<T[]> {
+    const { sql, rows } = await this.single(query, values)
+    if (!rows.length)
+      throw new QueryResultError('No data returned from the query.', sql)
+    return rows as T[]
+  }
+
+  async oneOrNone<T = any>(
+    query: string,
+    values?: unknown,
+    cb?: (row: any) => T
+  ): Promise<T | null> {
+    const { sql, rows } = await this.single(query, values)
+    if (rows.length > 1)
+      throw new QueryResultError('Multiple rows were not expected.', sql)
+    const row = rows[0] ?? null
+    return cb ? cb(row) : (row as T | null)
+  }
+
+  async one<T = any>(
+    query: string,
+    values?: unknown,
+    cb?: (row: any) => T
+  ): Promise<T> {
+    const { sql, rows } = await this.single(query, values)
+    if (!rows.length)
+      throw new QueryResultError('No data returned from the query.', sql)
+    if (rows.length > 1)
+      throw new QueryResultError('Multiple rows were not expected.', sql)
+    return cb ? cb(rows[0]) : (rows[0] as T)
+  }
+
+  async none(query: string, values?: unknown): Promise<null> {
+    const { sql, rows } = await this.single(query, values, false)
+    if (rows.length)
+      throw new QueryResultError('No return data was expected.', sql)
+    return null
+  }
+
+  async map<T>(
+    query: string,
+    values: unknown,
+    cb: (row: any, index: number, rows: any[]) => T
+  ): Promise<T[]> {
+    return (await this.single(query, values)).rows.map(cb)
+  }
+
+  /** rowCount is the rows returned, or for a write without `returning`, the rows changed. */
+  async result(query: string, values?: unknown) {
+    const { sql, rows, changes } = await this.single(query, values)
+    return {
+      rows,
+      rowCount: isWrite(sql) && !hasReturning(sql) ? changes : rows.length,
+    }
+  }
+
+  /** Runs every statement in one atomic batch and returns each one's rows. */
+  async multi<T = any>(query: string, values?: unknown): Promise<T[][]> {
+    const statements = splitStatements(format(query, values))
+    const needsResult = statements.some((s) => !isWrite(s) || hasReturning(s))
+    return (await this.run(statements, needsResult)).map((r) => r.rows as T[])
+  }
+
+  protected execute(statements: string[]) {
+    return execute(this.d1, statements, this.opts.decode)
+  }
+}
+
+type TxArgs<T, Q> =
+  | [cb: (tx: Q) => Promise<T>]
+  | [opts: { mode?: TxMode }, cb: (tx: Q) => Promise<T>]
+
+export class Db extends Queryable {
+  constructor(d1: D1Like, opts: DbOptions = {}) {
+    super(d1, opts)
+  }
+
+  protected run(statements: string[]) {
+    return this.execute(statements)
+  }
+
+  /** pg-promise's signature: `tx(cb)` or `tx(options, cb)`. */
+  async tx<T>(...args: TxArgs<T, Tx>): Promise<T> {
+    const [opts, cb] = args.length === 1 ? [{}, args[0]] : args
+    const tx = new Tx(this.d1, {
+      ...this.opts,
+      txMode: opts.mode ?? this.opts.txMode,
+    })
+    const result = await cb(tx)
+    await tx.commit()
+    return result
+  }
+
+  txIf<T>(...args: TxArgs<T, Tx>) {
+    return this.tx(...args)
+  }
+
+  task<T>(cb: (task: Db) => Promise<T>) {
+    return cb(this)
+  }
+}
+
+export class Tx extends Queryable {
+  private staged: string[] = []
+
+  protected async run(statements: string[], needsResult: boolean) {
+    const writes = statements.some(isWrite)
+    if (writes && !needsResult) {
+      this.staged.push(...statements)
+      return statements.map(() => ({ rows: [], changes: 0 }))
+    }
+    const strict = (this.opts.txMode ?? 'strict') === 'strict'
+    if (strict && writes)
+      throw new Error(
+        `Strict transaction: the result of "${preview(
+          statements
+        )}" is needed, so it can't be staged. Compute it before writing.`
+      )
+    if (this.staged.length) {
+      if (strict)
+        throw new Error(
+          `Strict transaction: "${preview(
+            statements
+          )}" runs after a staged write. Read first, then write.`
+        )
+      this.opts.onFlush?.(statements[0])
+      await this.commit()
+    }
+    return this.execute(statements)
+  }
+
+  /** Nested transactions join this one. */
+  async tx<T>(...args: TxArgs<T, Tx>): Promise<T> {
+    return (args.length === 1 ? args[0] : args[1])(this)
+  }
+
+  txIf<T>(...args: TxArgs<T, Tx>) {
+    return this.tx(...args)
+  }
+
+  task<T>(cb: (task: Tx) => Promise<T>) {
+    return cb(this)
+  }
+
+  /** Stages a check that aborts the whole batch if `violation` returns a row. */
+  assert(violation: string, values?: unknown) {
+    this.staged.push(
+      `insert into _assertions (ok) select 0 where exists (${format(
+        violation,
+        values
+      )})`
+    )
+  }
+
+  async commit() {
+    const staged = this.staged
+    this.staged = []
+    await this.execute(staged)
+  }
+}
+
+const preview = (statements: string[]) => statements[0].slice(0, 80)
+
+async function execute(
+  d1: D1Like,
+  statements: string[],
+  decode?: (row: Row) => Row
+): Promise<Result[]> {
+  if (!statements.length) return []
+  try {
+    const results =
+      statements.length === 1
+        ? [await d1.prepare(statements[0]).all()]
+        : await d1.batch(statements.map((s) => d1.prepare(s)))
+    return results.map((r) => {
+      const rows = (r.results ?? []) as Row[]
+      return {
+        rows: decode ? rows.map(decode) : rows,
+        changes: r.meta?.changes ?? 0,
+      }
+    })
+  } catch (e) {
+    throw new DbError(e, statements.join(';\n'))
+  }
+}

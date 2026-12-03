@@ -23,11 +23,15 @@ beforeEach(() => {
 describe('getSecrets', () => {
   it('leaves a missing optional secret unset instead of failing', async () => {
     accessSecretVersion.mockImplementation(async (request) =>
-      secretOf(request) === 'THE_ODDS_API_KEY'
+      secretOf(request) === 'UNSUBSCRIBE_SIGNING_KEY'
         ? Promise.reject(notFound())
         : found(`value-of-${secretOf(request)}`)
     )
-    const result = await getSecrets(undefined, 'API_SECRET', 'THE_ODDS_API_KEY')
+    const result = await getSecrets(
+      undefined,
+      'API_SECRET',
+      'UNSUBSCRIBE_SIGNING_KEY'
+    )
     expect(result).toEqual({ API_SECRET: 'value-of-API_SECRET' })
   })
 
@@ -38,7 +42,7 @@ describe('getSecrets', () => {
         : found('value')
     )
     await expect(
-      getSecrets(undefined, 'API_SECRET', 'THE_ODDS_API_KEY')
+      getSecrets(undefined, 'API_SECRET', 'UNSUBSCRIBE_SIGNING_KEY')
     ).rejects.toThrow('NOT_FOUND')
   })
 
@@ -46,8 +50,8 @@ describe('getSecrets', () => {
     accessSecretVersion.mockRejectedValue(
       Object.assign(new Error('PERMISSION_DENIED'), { code: 7 })
     )
-    await expect(getSecrets(undefined, 'THE_ODDS_API_KEY')).rejects.toThrow(
-      'PERMISSION_DENIED'
-    )
+    await expect(
+      getSecrets(undefined, 'UNSUBSCRIBE_SIGNING_KEY')
+    ).rejects.toThrow('PERMISSION_DENIED')
   })
 })

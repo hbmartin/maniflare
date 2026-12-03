@@ -25,7 +25,7 @@ const market = {
 } as unknown as Contract
 
 const importance = (discussionToday: number) =>
-  computeContractScores(now, market, discussionToday, 0, 0, 0, 0, 0, false)
+  computeContractScores(now, market, discussionToday, 0, 0, 0, 0, 0)
     .importanceScore
 
 test('discussion counts add per market and ignore non-finite counts', () => {
@@ -43,7 +43,7 @@ test('discussion counts add per market and ignore non-finite counts', () => {
   ).toEqual({ a: 5, b: 1 })
 })
 
-test('comments, Yaps and shares use one distinct participant count per market', async () => {
+test('comments use one distinct participant count per market', async () => {
   const pg = {
     manyOrNone: jest.fn().mockResolvedValue([
       { contract_id: 'c1', n: 3 },
@@ -54,9 +54,7 @@ test('comments, Yaps and shares use one distinct participant count per market', 
   expect(pg.manyOrNone).toHaveBeenCalledTimes(1)
 })
 
-test('a Yap raises importance exactly as much as a comment', () => {
+test('more discussion raises importance', () => {
   expect(importance(1)).toBeGreaterThan(importance(0))
-  const [comment, yap] = [mergeCounts([['c1', 1]]), mergeCounts([['c1', 1]])]
-  expect(importance(comment.c1)).toBe(importance(yap.c1))
   expect(importance(3)).toBeGreaterThan(importance(1))
 })

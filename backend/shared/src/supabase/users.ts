@@ -9,7 +9,6 @@ import {
 } from 'shared/websockets/helpers'
 import { removeUndefinedProps } from 'common/util/object'
 import { getBettingStreakResetTimeBeforeNow } from 'shared/utils'
-import { log } from 'node:console'
 import { groupBy, mapValues, sumBy } from 'lodash'
 import { Row } from 'common/supabase/utils'
 
@@ -119,29 +118,6 @@ export const updateUser = async (
   }
 
   broadcastUpdatedUser({ id, ...update })
-}
-
-// Record a completed mana purchase on the user row: mark them a purchaser and,
-// if they have no bonusEligibility yet, promote them to 'eligible' (bonuses
-// without prizes). Monotonic — only promotes from an unset state, so it never
-// overrides 'verified'/'grandfathered'/'ineligible'/'requires_verification' and
-// never downgrades anyone. Deliberately leaves prizeEligibility untouched (a
-// purchase never unlocks cash raffles) and never pays the signup/referral lump
-// sum (that stays on the KYC path). Shared by the Stripe and Daimo purchase
-// webhooks so the promotion rule has a single source of truth.
-export const recordManaPurchase = async (
-  tx: SupabaseDirectClient,
-  userId: string
-) => {
-  const row = await tx.oneOrNone<{ bonusEligibility: string | null }>(
-    `select data->>'bonusEligibility' as "bonusEligibility"
-       from users where id = $1`,
-    [userId]
-  )
-  await updateUser(tx, userId, {
-    purchasedMana: true,
-    ...(row?.bonusEligibility ? {} : { bonusEligibility: 'eligible' as const }),
-  })
 }
 
 // private_users has 2 columns that aren't in the data column
@@ -331,45 +307,4 @@ export const bulkIncrementBalancesQuery = (
     where u.id = v.id
     returning u.id, u.balance, u.cash_balance, u.spice_balance, u.total_deposits, u.total_cash_deposits
     `
-}
-
-export const getUserIdFromReferralCode = async (
-  pg: SupabaseDirectClient,
-  referralCode: string | undefined
-) => {
-  if (!referralCode) return undefined
-  const startOfId = referralCode.replace(/#/g, '0')
-  log('startOfId', startOfId)
-  return await pg.oneOrNone(
-    `select id, coalesce((data->>'sweepstakesVerified')::boolean, false) as sweeps_verified from users
-           where id ilike $1 || '%' limit 1`,
-    [startOfId],
-    (r) =>
-      r
-        ? {
-            id: r.id as string,
-            sweepsVerified: r.sweeps_verified as boolean,
-          }
-        : null
-  )
-}
-export const getReferrerInfo = async (
-  pg: SupabaseDirectClient,
-  referredByUserId: string | undefined
-) => {
-  if (!referredByUserId) return undefined
-  return await pg.oneOrNone(
-    `select id,
-       coalesce((data->>'sweepstakesVerified')::boolean, false) as sweeps_verified
-       from users where id = $1 
-      `,
-    [referredByUserId],
-    (row) =>
-      row
-        ? {
-            id: row.id as string,
-            sweepsVerified: row.sweeps_verified as boolean,
-          }
-        : null
-  )
 }

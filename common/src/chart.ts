@@ -1,4 +1,3 @@
-import { base64toPoints } from './edge/og'
 import { removeUndefinedProps } from './util/object'
 import { first, last, mapValues, meanBy } from 'lodash'
 
@@ -24,6 +23,25 @@ export type SerializedPoint = Readonly<[number, number]>
 
 export const unserializePoints = (points: SerializedPoint[]) => {
   return points.map(([x, y]) => removeUndefinedProps({ x, y }))
+}
+
+// Encodes chart points compactly for page props. Node only (uses Buffer).
+export function pointsToBase64(points: SerializedPoint[]) {
+  const floats = new Float64Array(points.flatMap((p) => [p[0], p[1]]))
+  return Buffer.from(floats.buffer).toString('base64url')
+}
+
+export function base64toPoints(base64urlString: string) {
+  const b64 = base64urlString.replace(/-/g, '+').replace(/_/g, '/')
+  const bin = atob(b64)
+  const u = Uint8Array.from(bin, (c) => c.charCodeAt(0))
+  const f = new Float64Array(u.buffer)
+
+  const points = [] as { x: number; y: number }[]
+  for (let i = 0; i < f.length; i += 2) {
+    points.push({ x: f[i], y: f[i + 1] })
+  }
+  return points
 }
 
 export const unserializeBase64Multi = (data: MultiBase64Points) => {

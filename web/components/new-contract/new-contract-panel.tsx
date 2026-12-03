@@ -2,13 +2,13 @@ import { useEvent } from 'client-common/hooks/use-event'
 import clsx from 'clsx'
 import { Contract, CreateableOutcomeType } from 'common/contract'
 import { MarketDraft } from 'common/drafts'
-import { BOOST_COST_MANA, FREE_MARKET_USER_ID, getAnte } from 'common/economy'
+import { FREE_MARKET_USER_ID, getAnte } from 'common/economy'
 import { User } from 'common/user'
 import { formatMoney } from 'common/util/format'
 import { richTextToString } from 'common/util/parse'
 import { WEEK_MS } from 'common/util/time'
 import dayjs from 'dayjs'
-import { debounce } from 'lodash'
+import { debounce, isEqual } from 'lodash'
 import Router from 'next/router'
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
@@ -18,11 +18,7 @@ import { PollsDontCountNotice } from 'web/components/home/polls-dont-count-notic
 import { useTextEditor } from 'web/components/widgets/editor'
 import { useListGroupsBySlug } from 'web/hooks/use-group-supabase'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
-import {
-  api,
-  getSimilarGroupsToContract,
-  searchContracts,
-} from 'web/lib/api/api'
+import { api, searchContracts } from 'web/lib/api/api'
 import { track } from 'web/lib/service/analytics'
 import {
   ContractFormState,
@@ -51,6 +47,12 @@ import { TypeSwitcherModal } from './type-switcher-modal'
 import { scrollToFirstError } from './utils/scroll-to-error'
 import { getAnteAnswerCount } from './utils/get-ante-answer-count'
 import {
+  generateDateRangeAnswers,
+  generateNumericRangeAnswers,
+  getDateRangeEnd,
+  getRangeMidpoints,
+} from './utils/range-answers'
+import {
   applyLinkedMarketCloseTime,
   applySuggestedCloseTime,
   getCloseTimeFields,
@@ -71,7 +73,6 @@ export type { NewQuestionParams } from './contract-types'
 export type CreateContractStateType =
   | 'choosing contract'
   | 'filling contract params'
-  | 'ai chat'
 
 export function NewContractPanel(props: {
   creator: User
@@ -102,7 +103,6 @@ export function NewContractPanel(props: {
     unit: '',
     midpoints: [],
     includeSeeResults: true,
-    boostMarket: false,
   })
 
   // Initialize form state with defaults (from params if provided)
@@ -131,7 +131,6 @@ export function NewContractPanel(props: {
     unit: params?.unit || '',
     midpoints: params?.midpoints || [],
     includeSeeResults: true,
-    boostMarket: false,
     linkedToContractId: params?.linkedToContractId,
     linkRelation: params?.linkRelation,
   })
@@ -162,8 +161,6 @@ export function NewContractPanel(props: {
     setFormState((prev) => ({ ...prev, hasManuallyEditedCloseDate: value }))
   const [showResetConfirmation, setShowResetConfirmation] = useState(false)
   const [isCloseDateModalOpen, setIsCloseDateModalOpen] = useState(false)
-  const [hasLowConfidenceCloseDate, setHasLowConfidenceCloseDate] =
-    useState(false)
   const [triggerTopicsModalOpen, setTriggerTopicsModalOpen] = useState(false)
   const [drafts, setDrafts] = useState<MarketDraft[]>([])
   const [showDraftsModal, setShowDraftsModal] = useState(false)
@@ -174,31 +171,6 @@ export function NewContractPanel(props: {
   const [similarContracts, setSimilarContracts] = useState<Contract[]>([])
   const [dismissedSimilarContractTitles, setDismissedSimilarContractTitles] =
     useState<string[]>([])
-
-  // Cache for DATE market ranges (to avoid regenerating on toggle)
-  const [dateBuckets, setDateBuckets] = useState<{
-    answers: string[]
-    midpoints: number[]
-  }>({ answers: [], midpoints: [] })
-  const [dateThresholds, setDateThresholds] = useState<{
-    answers: string[]
-    midpoints: number[]
-  }>({ answers: [], midpoints: [] })
-  const [isGeneratingDateRanges, setIsGeneratingDateRanges] = useState(false)
-
-  // Cache for MULTI_NUMERIC market ranges (to avoid regenerating on toggle)
-  const [numericBuckets, setNumericBuckets] = useState<{
-    answers: string[]
-    midpoints: number[]
-  }>({ answers: [], midpoints: [] })
-  const [numericThresholds, setNumericThresholds] = useState<{
-    answers: string[]
-    midpoints: number[]
-  }>({ answers: [], midpoints: [] })
-  const [isGeneratingNumericRanges, setIsGeneratingNumericRanges] =
-    useState(false)
-
-  const [isGeneratingDescription, setIsGeneratingDescription] = useState(false)
 
   // Error tracking for field-level validation
   const [submitAttemptCount, setSubmitAttemptCount] = useState(0)
@@ -425,7 +397,6 @@ export function NewContractPanel(props: {
   const loadDraftFromDb = async (draft: MarketDraft) => {
     try {
       setFormState((prev) => restoreMarketDraft(prev, draft.data))
-      setHasLowConfidenceCloseDate(false)
       if (draft.data.description && descriptionEditor) {
         descriptionEditor.commands.setContent(draft.data.description)
       }
@@ -470,27 +441,44 @@ export function NewContractPanel(props: {
     }
   }
 
+  // MULTI_NUMERIC and DATE: the non-empty ranges and their midpoints, which
+  // are read from the range text (see utils/range-answers).
+  const isRangeMarket =
+    formState.outcomeType === 'MULTI_NUMERIC' ||
+    formState.outcomeType === 'DATE'
+  const rangeIndexes = formState.answers
+    .map((text, index) => ({ text, index }))
+    .filter(({ text }) => text.trim().length > 0)
+    .map(({ index }) => index)
+  const rangeMidpoints = rangeIndexes.map(
+    (index) => formState.midpoints?.[index] ?? NaN
+  )
+
   // Validate form
-  const validation = validateContractForm(formState as ContractFormState)
+  const validation = validateContractForm({
+    ...formState,
+    ...(isRangeMarket ? { midpoints: rangeMidpoints } : {}),
+  } as ContractFormState)
+  if (isRangeMarket && validation.errors.answers?.startsWith('Please wait')) {
+    validation.errors.answers =
+      formState.outcomeType === 'DATE'
+        ? 'Each range needs a date, like "2026", "Q1 2026", "Jan 2026" or "Before 2027"'
+        : 'Each range needs a number, like "10 - 20" or "Above 50"'
+  }
 
   // Helper: Get submit button text based on outcome type
   // Avoids duplication between mobile and desktop action bars
   const getSubmitButtonText = () => {
-    if (willBoost) {
-      return `Create + Boost for ${formatMoney(
-        isFreeMarket ? boostCost : totalCost
-      )}`
-    }
     return isFreeMarket ? `Create for free!` : `Create for ${formatMoney(cost)}`
   }
 
-  // Check the current form when an async suggestion returns. A creator may
-  // have linked the market or chosen a close time while the request was pending.
+  // Default the close time from the creator's range, unless they linked the
+  // market or chose a close time themselves.
   const applyAutomaticCloseTime = useEvent(
     (
       question: string,
       closeTime: number,
-      options: { confidence?: number; preserveCloseTime?: boolean } = {}
+      options: { preserveCloseTime?: boolean } = {}
     ) => {
       if (applySuggestedCloseTime(formState, question, closeTime) === formState)
         return
@@ -499,260 +487,7 @@ export function NewContractPanel(props: {
         if (next === prev || !options.preserveCloseTime) return next
         return { ...next, hasManuallyEditedCloseDate: true }
       })
-      setHasLowConfidenceCloseDate((options.confidence ?? 100) < 75)
     }
-  )
-
-  // Auto-extract close date from question
-  const getAISuggestedCloseDate = useEvent(async (question: string) => {
-    const shouldHaveCloseDate = formState.outcomeType !== 'POLL'
-
-    if (
-      !question ||
-      question.length < 20 ||
-      !shouldHaveCloseDate ||
-      hasManuallyEditedCloseDate ||
-      // A linked market closes with the market it's about.
-      formState.linkedToContractId
-    ) {
-      return
-    }
-
-    try {
-      const result = await api('get-close-date', {
-        question,
-        utcOffset: new Date().getTimezoneOffset() * -1,
-      })
-
-      if (result?.closeTime)
-        applyAutomaticCloseTime(question, result.closeTime, {
-          confidence: result.confidence,
-        })
-    } catch (e) {
-      console.error('Error getting suggested close date:', e)
-    }
-  })
-
-  // Auto-suggest topics from question
-  const findTopicsAndSimilarQuestions = useEvent(async (question: string) => {
-    if (!question || question.length < 10) {
-      return
-    }
-
-    try {
-      const result = await getSimilarGroupsToContract({ question })
-      if (result?.groups && result.groups.length > 0) {
-        // Only auto-add if user hasn't manually selected topics
-        if (formState.selectedGroups.length === 0) {
-          // Limit to 5 to respect MAX_GROUPS_PER_MARKET
-          updateField('selectedGroups', result.groups.slice(0, 5))
-        }
-      }
-    } catch (e) {
-      console.error('Error getting suggested topics:', e)
-    }
-  })
-
-  // Auto-infer numeric unit from question
-  // skipTypeCheck is used when calling from handleTypeChange where outcomeType hasn't updated yet
-  const inferNumericUnit = useEvent(
-    async (question: string, skipTypeCheck = false) => {
-      if (
-        !question ||
-        question.length < 10 ||
-        (!skipTypeCheck && formState.outcomeType !== 'MULTI_NUMERIC') ||
-        formState.unit // Don't overwrite if unit already set
-      ) {
-        return
-      }
-
-      try {
-        const result = await api('infer-numeric-unit', {
-          question,
-          description: descriptionEditor
-            ? richTextToString(descriptionEditor.getJSON())
-            : '',
-        })
-        if (result?.unit) {
-          updateField('unit', result.unit)
-        }
-      } catch (e) {
-        console.error('Error inferring numeric unit:', e)
-      }
-    }
-  )
-
-  // Trigger auto-suggestions when question changes
-  useEffect(() => {
-    if (formState.question && formState.question.length >= 20) {
-      const timer = setTimeout(() => {
-        getAISuggestedCloseDate(formState.question)
-        findTopicsAndSimilarQuestions(formState.question)
-        inferNumericUnit(formState.question)
-      }, 1000) // Debounce for 1 second
-
-      return () => clearTimeout(timer)
-    }
-  }, [formState.question])
-
-  // AI-powered answer generation for Multiple Choice
-  const [isGeneratingAnswers, setIsGeneratingAnswers] = useState(false)
-
-  const generateAnswers = async () => {
-    if (!formState.question || formState.outcomeType !== 'MULTIPLE_CHOICE')
-      return
-
-    setIsGeneratingAnswers(true)
-    try {
-      const description = descriptionEditor
-        ? richTextToString(descriptionEditor.getJSON())
-        : ''
-      const result = await api('generate-ai-answers', {
-        question: formState.question,
-        description,
-        shouldAnswersSumToOne: formState.shouldAnswersSumToOne ?? false,
-        answers: formState.answers,
-      })
-
-      if (result?.answers && result.answers.length > 0) {
-        // Append new answers to existing ones
-        updateField('answers', [...formState.answers, ...result.answers])
-        // New answers arrive without probabilities, so fall back to an even split.
-        updateField('answerProbs', undefined)
-        // Clear answers error when generating answers
-        clearError('answers')
-      }
-      if (result?.addAnswersMode) {
-        updateField('addAnswersMode', result.addAnswersMode)
-      }
-    } catch (e) {
-      console.error('Error generating answers:', e)
-      toast.error('Failed to generate answers')
-    } finally {
-      setIsGeneratingAnswers(false)
-    }
-  }
-
-  const generateAIDescription = async () => {
-    if (!formState.question) return
-    setIsGeneratingDescription(true)
-    try {
-      const description = descriptionEditor
-        ? richTextToString(descriptionEditor.getJSON())
-        : ''
-      const result = await api('generate-ai-description', {
-        question: formState.question,
-        description,
-        answers: formState.answers,
-        outcomeType: formState.outcomeType ?? undefined,
-        shouldAnswersSumToOne: formState.shouldAnswersSumToOne ?? false,
-        addAnswersMode: formState.addAnswersMode,
-      })
-      if (result.description && descriptionEditor) {
-        const endPos = descriptionEditor.state.doc.content.size
-        descriptionEditor.commands.setTextSelection(endPos)
-        descriptionEditor.commands.insertContent(result.description)
-      }
-    } catch (e) {
-      console.error('Error generating description:', e)
-    }
-    setIsGeneratingDescription(false)
-  }
-
-  // Debounced handler for regenerating DATE midpoints when answers are edited
-  const regenerateDateMidpoints = async (answers: string[]) => {
-    if (
-      formState.outcomeType !== 'DATE' ||
-      !formState.question ||
-      !formState.minString ||
-      !formState.maxString
-    )
-      return
-    if (answers.every((a) => a.trim() === '')) return
-
-    try {
-      const result = await api('regenerate-date-midpoints', {
-        question: formState.question,
-        answers,
-        min: formState.minString,
-        max: formState.maxString,
-        description: descriptionEditor
-          ? richTextToString(descriptionEditor.getJSON())
-          : '',
-        tab: formState.shouldAnswersSumToOne ? 'buckets' : 'thresholds',
-      })
-
-      updateField('midpoints', result.midpoints)
-
-      // Update cache for current mode
-      if (formState.shouldAnswersSumToOne) {
-        setDateBuckets({ answers, midpoints: result.midpoints })
-      } else {
-        setDateThresholds({ answers, midpoints: result.midpoints })
-      }
-    } catch (e: any) {
-      console.error('Error regenerating date midpoints:', e)
-      toast.error(e.message || 'Failed to regenerate date ranges')
-    }
-  }
-
-  const debouncedRegenerateDateMidpoints = useCallback(
-    debounce((answers: string[]) => regenerateDateMidpoints(answers), 1500),
-    [
-      formState.question,
-      formState.minString,
-      formState.maxString,
-      formState.shouldAnswersSumToOne,
-    ]
-  )
-
-  // Debounced handler for regenerating MULTI_NUMERIC midpoints when answers are edited
-  const regenerateNumericMidpoints = async (answers: string[]) => {
-    if (
-      formState.outcomeType !== 'MULTI_NUMERIC' ||
-      !formState.question ||
-      formState.min === undefined ||
-      formState.max === undefined
-    )
-      return
-    if (answers.every((a) => a.trim() === '')) return
-
-    try {
-      const result = await api('regenerate-numeric-midpoints', {
-        question: formState.question,
-        answers,
-        min: formState.min,
-        max: formState.max,
-        unit: formState.unit || '',
-        description: descriptionEditor
-          ? richTextToString(descriptionEditor.getJSON())
-          : '',
-        tab: formState.shouldAnswersSumToOne ? 'buckets' : 'thresholds',
-      })
-
-      updateField('midpoints', result.midpoints)
-
-      // Update cache for current mode
-      if (formState.shouldAnswersSumToOne) {
-        setNumericBuckets({ answers, midpoints: result.midpoints })
-      } else {
-        setNumericThresholds({ answers, midpoints: result.midpoints })
-      }
-    } catch (e: any) {
-      console.error('Error regenerating numeric midpoints:', e)
-      toast.error(e.message || 'Failed to regenerate numeric ranges')
-    }
-  }
-
-  const debouncedRegenerateNumericMidpoints = useCallback(
-    debounce((answers: string[]) => regenerateNumericMidpoints(answers), 1500),
-    [
-      formState.question,
-      formState.min,
-      formState.max,
-      formState.unit,
-      formState.shouldAnswersSumToOne,
-    ]
   )
 
   // Calculate cost
@@ -767,21 +502,11 @@ export function NewContractPanel(props: {
     formState.liquidityTier
   )
 
-  // Boost is only available for publicly listed markets
-  const willBoost = !!formState.boostMarket && formState.visibility === 'public'
-  const boostCost = willBoost ? BOOST_COST_MANA : 0
-  const totalCost = cost + boostCost
-
   // Mirror the backend's FREE_MARKET_USER_ID exemption (create-market.ts):
   const isFreeMarket = creator.id === FREE_MARKET_USER_ID && cost <= 100
 
   // Add balance validation
-  // Distinguish market-cost vs boost-cost insufficiency so the boost-only case
-  // doesn't trigger the panel-wide red ring (it surfaces inline in BoostSection).
   const insufficientForMarket = !isFreeMarket && cost > creator.balance
-  const hasInsufficientBalance = !isFreeMarket && totalCost > creator.balance
-  const insufficientForBoostOnly =
-    hasInsufficientBalance && !insufficientForMarket
   const validationErrors = {
     ...validation.errors,
     ...(insufficientForMarket && !validation.errors.balance
@@ -795,7 +520,33 @@ export function NewContractPanel(props: {
   const isFormValid =
     validation.isValid &&
     Object.keys(validationErrors).length === 0 &&
-    !hasInsufficientBalance
+    !insufficientForMarket
+
+  // Ranges for a MULTI_NUMERIC or DATE market, split from the creator's range.
+  const generateRangeAnswers = (shouldAnswersSumToOne: boolean) =>
+    formState.outcomeType === 'DATE'
+      ? generateDateRangeAnswers(
+          formState.minString ?? '',
+          formState.maxString ?? '',
+          shouldAnswersSumToOne
+        )
+      : formState.min !== undefined && formState.max !== undefined
+      ? generateNumericRangeAnswers(
+          formState.min,
+          formState.max,
+          shouldAnswersSumToOne
+        )
+      : []
+
+  // Set the ranges of a MULTI_NUMERIC or DATE market, with their midpoints.
+  const setRangeAnswers = (answers: string[]) => {
+    setFormState((prev) => ({
+      ...prev,
+      answers,
+      answerProbs: undefined,
+      midpoints: getRangeMidpoints(prev.outcomeType, answers, prev.max),
+    }))
+  }
 
   // Handle type change
   const handleTypeChange = (
@@ -814,15 +565,13 @@ export function NewContractPanel(props: {
       // The answer list is rebuilt below, so any starting probabilities the
       // creator set no longer line up with it.
       answerProbs: undefined,
-      // Clear all market-specific data for discussion posts
+      // Keep answers only for types that use them
       answers:
         newType === 'MULTIPLE_CHOICE' || newType === 'POLL'
           ? prev.answers.length > 0
             ? prev.answers
             : ['', '', '']
-          : newType === 'MULTI_NUMERIC' || newType === 'DATE'
-          ? [] // Start with empty answers for numeric/date, will be generated
-          : [],
+          : [], // Numeric/date ranges come from the range the creator enters
       // Default to including "See results" for polls
       includeSeeResults: newType === 'POLL' ? true : prev.includeSeeResults,
       // Default poll type to 'single' for polls
@@ -857,17 +606,11 @@ export function NewContractPanel(props: {
           ? prev.maxString
           : '',
       unit: newType === 'MULTI_NUMERIC' ? prev.unit : undefined,
-      midpoints:
-        newType === 'MULTI_NUMERIC' || newType === 'DATE' ? prev.midpoints : [],
+      midpoints: [],
     }))
 
     // Clear all field errors when switching market types
     setFieldErrors({})
-
-    // Auto-infer unit when switching to MULTI_NUMERIC
-    if (newType === 'MULTI_NUMERIC' && formState.question) {
-      inferNumericUnit(formState.question, true)
-    }
 
     // Focus the question input after type change
     setTimeout(() => {
@@ -914,24 +657,12 @@ export function NewContractPanel(props: {
       // Auto-open close date modal only if it's the ONLY error (don't shake button)
       if (isOnlyCloseDateError) {
         setIsCloseDateModalOpen(true)
-      } else if (insufficientForBoostOnly && errorKeys.length === 0) {
-        // Boost-only balance issue: tell the user how to proceed.
-        toast.error(
-          'Not enough mana to boost. Switch to "No boost" to create without boosting, or top up.'
-        )
-        setSubmitAttemptCount((prev) => prev + 1)
       } else {
         // Increment submit attempt count (triggers shake animation) for other errors
         setSubmitAttemptCount((prev) => prev + 1)
       }
 
       scrollToFirstError(validationErrors)
-      return
-    }
-
-    // If close date was auto-suggested with low confidence, prompt user to confirm
-    if (hasLowConfidenceCloseDate && !hasManuallyEditedCloseDate) {
-      setIsCloseDateModalOpen(true)
       return
     }
 
@@ -989,30 +720,16 @@ export function NewContractPanel(props: {
         payload.min = formState.min
         payload.max = formState.max
       } else if (formState.outcomeType === 'MULTI_NUMERIC') {
-        const filteredAnswers = formState.answers.filter(
-          (a) => a.trim().length > 0
-        )
-        payload.answers = filteredAnswers
-        // Slice midpoints to match filtered answers length (in case user deleted some buckets)
-        payload.midpoints = formState.midpoints?.slice(
-          0,
-          filteredAnswers.length
-        )
+        payload.answers = rangeIndexes.map((i) => formState.answers[i])
+        payload.midpoints = rangeMidpoints
         payload.min = formState.min
         payload.max = formState.max
         payload.unit = formState.unit?.trim()
         payload.shouldAnswersSumToOne = formState.shouldAnswersSumToOne
         payload.addAnswersMode = 'DISABLED' // Numeric markets don't allow adding answers
       } else if (formState.outcomeType === 'DATE') {
-        const filteredAnswers = formState.answers.filter(
-          (a) => a.trim().length > 0
-        )
-        payload.answers = filteredAnswers
-        // Slice midpoints to match filtered answers length (in case user deleted some buckets)
-        payload.midpoints = formState.midpoints?.slice(
-          0,
-          filteredAnswers.length
-        )
+        payload.answers = rangeIndexes.map((i) => formState.answers[i])
+        payload.midpoints = rangeMidpoints
         payload.shouldAnswersSumToOne = formState.shouldAnswersSumToOne
         payload.addAnswersMode = 'DISABLED' // Date markets don't allow adding answers
         payload.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -1023,7 +740,6 @@ export function NewContractPanel(props: {
         hasDescription: !!formState.description,
         numAnswers: formState.answers.length,
         liquidityTier: formState.liquidityTier,
-        boostMarket: willBoost,
       })
 
       // Call API to create market
@@ -1032,27 +748,6 @@ export function NewContractPanel(props: {
       // Clear form state and editor autosave
       localStorage.removeItem('new-contract-form')
       localStorage.removeItem('text new-contract-description')
-
-      // If user opted to boost the new market, purchase a boost starting now.
-      // Failures here shouldn't block navigation to the newly-created market.
-      if (willBoost && result?.id) {
-        try {
-          await api('purchase-boost', {
-            contractId: result.id,
-            startTime: Date.now(),
-            method: 'mana',
-          })
-          toast.success(
-            `Market boosted! It will be featured on the homepage for 24 hours.`
-          )
-        } catch (boostError: any) {
-          console.error('Error purchasing boost:', boostError)
-          toast.error(
-            boostError?.message ||
-              'Market created but failed to purchase boost.'
-          )
-        }
-      }
 
       // Redirect to new market
       if (result && result.slug) {
@@ -1197,7 +892,6 @@ export function NewContractPanel(props: {
             if (applyLinkedMarketCloseTime(formState, parent) === formState)
               return
             setFormState((prev) => applyLinkedMarketCloseTime(prev, parent))
-            setHasLowConfidenceCloseDate(false)
           }}
         />
 
@@ -1243,13 +937,15 @@ export function NewContractPanel(props: {
             }
             onEditAnswers={(answers) => {
               updateFieldWithErrorClear('answers', answers)
-              // For DATE markets, regenerate midpoints after editing
-              if (formState.outcomeType === 'DATE') {
-                debouncedRegenerateDateMidpoints(answers)
-              }
-              // For MULTI_NUMERIC markets, regenerate midpoints after editing
-              if (formState.outcomeType === 'MULTI_NUMERIC') {
-                debouncedRegenerateNumericMidpoints(answers)
+              if (isRangeMarket) {
+                updateField(
+                  'midpoints',
+                  getRangeMidpoints(
+                    formState.outcomeType,
+                    answers,
+                    formState.max
+                  )
+                )
               }
               // For POLLs, auto-disable "See results" toggle if user manually adds it
               if (
@@ -1269,39 +965,14 @@ export function NewContractPanel(props: {
             onToggleShouldAnswersSumToOne={() => {
               const newValue = !formState.shouldAnswersSumToOne
               updateField('shouldAnswersSumToOne', newValue)
-
-              // For DATE markets, use cached ranges for instant toggle
-              if (formState.outcomeType === 'DATE') {
-                if (newValue) {
-                  // Switching to buckets - use cached data
-                  if (dateBuckets.answers.length > 0) {
-                    updateField('answers', dateBuckets.answers)
-                    updateField('midpoints', dateBuckets.midpoints)
-                  }
-                } else {
-                  // Switching to thresholds - use cached data
-                  if (dateThresholds.answers.length > 0) {
-                    updateField('answers', dateThresholds.answers)
-                    updateField('midpoints', dateThresholds.midpoints)
-                  }
-                }
-              }
-
-              // For MULTI_NUMERIC markets, use cached ranges for instant toggle
-              if (formState.outcomeType === 'MULTI_NUMERIC') {
-                if (newValue) {
-                  // Switching to buckets - use cached data
-                  if (numericBuckets.answers.length > 0) {
-                    updateField('answers', numericBuckets.answers)
-                    updateField('midpoints', numericBuckets.midpoints)
-                  }
-                } else {
-                  // Switching to thresholds - use cached data
-                  if (numericThresholds.answers.length > 0) {
-                    updateField('answers', numericThresholds.answers)
-                    updateField('midpoints', numericThresholds.midpoints)
-                  }
-                }
+              // Swap generated ranges for the other kind, but keep ranges
+              // the creator wrote or edited.
+              if (
+                isRangeMarket &&
+                formState.answers.length > 0 &&
+                isEqual(formState.answers, generateRangeAnswers(!newValue))
+              ) {
+                setRangeAnswers(generateRangeAnswers(newValue))
               }
             }}
             onOpenTopicsModal={(open) => {
@@ -1311,148 +982,73 @@ export function NewContractPanel(props: {
               }
             }}
             triggerTopicsModalOpen={triggerTopicsModalOpen}
-            isGeneratingDateRanges={isGeneratingDateRanges}
             onDateRangeChange={(field, value) => {
               updateField(field, value)
               // Clear range error when date range fields are updated
               clearError('range')
             }}
-            onGenerateDateRanges={async () => {
-              if (
-                !formState.question ||
-                !formState.minString ||
-                !formState.maxString
+            onGenerateDateRanges={() => {
+              const answers = generateRangeAnswers(
+                formState.shouldAnswersSumToOne ?? false
               )
+              if (answers.length === 0) {
+                toast.error(
+                  'Could not split that date range. Try a start and end like "2026", "Q1 2026" or "Jan 2026".'
+                )
                 return
-              setIsGeneratingDateRanges(true)
-              try {
-                const result = await api('generate-ai-date-ranges', {
-                  question: formState.question,
-                  description: '',
-                  min: formState.minString,
-                  max: formState.maxString,
-                })
-
-                // Cache both buckets and thresholds
-                setDateBuckets({
-                  answers: result.buckets.answers,
-                  midpoints: result.buckets.midpoints,
-                })
-                setDateThresholds({
-                  answers: result.thresholds.answers,
-                  midpoints: result.thresholds.midpoints,
-                })
-
-                // Use buckets or thresholds based on shouldAnswersSumToOne
-                if (formState.shouldAnswersSumToOne) {
-                  updateField('answers', result.buckets.answers)
-                  updateField('midpoints', result.buckets.midpoints)
-                } else {
-                  updateField('answers', result.thresholds.answers)
-                  updateField('midpoints', result.thresholds.midpoints)
-                }
-
-                // Clear both range and answers errors when generating ranges
-                clearError('range')
-                clearError('answers')
-
-                // Set close date to the maximum date from the range (maxString)
-                // The API will parse maxString to a date, so we can use that as the close date
-                if (formState.maxString) {
-                  try {
-                    // Try to parse the maxString as a date
-                    // If it's just a year like "2030", dayjs will parse it as Jan 1, 2030
-                    // So we should add time to ensure it covers the full period
-                    const parsedDate = dayjs(formState.maxString)
-
-                    // If maxString is just a year, set close date to end of that year
-                    // Otherwise use the parsed date plus some buffer
-                    const isJustYear = /^\d{4}$/.test(
-                      formState.maxString.trim()
-                    )
-                    const closeDate = isJustYear
-                      ? parsedDate.endOf('year')
-                      : parsedDate.add(1, 'month') // Add buffer for non-year formats
-
-                    applyAutomaticCloseTime(
-                      formState.question,
-                      closeDate.hour(23).minute(59).valueOf(),
-                      // Keep the creator's maximum date from being replaced
-                      // by later suggestions, as with other explicit dates.
-                      { preserveCloseTime: true }
-                    )
-                  } catch (e) {
-                    console.error('Error parsing maxString for close date:', e)
+              }
+              setRangeAnswers(answers)
+              clearError('range')
+              clearError('answers')
+              // Close at the end of the range, and keep it as the creator's
+              // choice so later defaults don't replace it.
+              const rangeEnd = getDateRangeEnd(formState.maxString ?? '')
+              if (rangeEnd) {
+                applyAutomaticCloseTime(
+                  formState.question,
+                  rangeEnd.valueOf(),
+                  {
+                    preserveCloseTime: true,
                   }
-                }
-              } catch (e) {
-                console.error('Error generating date ranges:', e)
-              } finally {
-                setIsGeneratingDateRanges(false)
+                )
               }
             }}
-            isGeneratingNumericRanges={isGeneratingNumericRanges}
             onNumericRangeChange={(field, value) => {
-              updateField(field, value)
+              setFormState((prev) => {
+                const next = { ...prev, [field]: value }
+                // The last threshold's midpoint runs up to the max.
+                return field === 'max'
+                  ? {
+                      ...next,
+                      midpoints: getRangeMidpoints(
+                        next.outcomeType,
+                        next.answers,
+                        next.max
+                      ),
+                    }
+                  : next
+              })
               // Clear range error when numeric range fields are updated
               clearError('range')
             }}
-            onGenerateNumericRanges={async () => {
-              if (
-                !formState.question ||
-                formState.min === undefined ||
-                formState.max === undefined
+            onGenerateNumericRanges={() => {
+              const answers = generateRangeAnswers(
+                formState.shouldAnswersSumToOne ?? true
               )
+              if (answers.length === 0) {
+                toast.error('Max must be greater than min')
                 return
-              setIsGeneratingNumericRanges(true)
-              try {
-                const result = await api('generate-ai-numeric-ranges', {
-                  question: formState.question,
-                  description: '',
-                  min: formState.min,
-                  max: formState.max,
-                  unit: formState.unit || '',
-                })
-
-                // Cache both buckets and thresholds
-                setNumericBuckets({
-                  answers: result.buckets.answers,
-                  midpoints: result.buckets.midpoints,
-                })
-                setNumericThresholds({
-                  answers: result.thresholds.answers,
-                  midpoints: result.thresholds.midpoints,
-                })
-
-                // Use buckets or thresholds based on shouldAnswersSumToOne
-                if (formState.shouldAnswersSumToOne) {
-                  updateField('answers', result.buckets.answers)
-                  updateField('midpoints', result.buckets.midpoints)
-                } else {
-                  updateField('answers', result.thresholds.answers)
-                  updateField('midpoints', result.thresholds.midpoints)
-                }
-
-                // Clear both range and answers errors when generating ranges
-                clearError('range')
-                clearError('answers')
-
-                // Auto-set close date using binary-style logic (1 year from now)
-                applyAutomaticCloseTime(
-                  formState.question,
-                  dayjs().add(1, 'year').hour(23).minute(59).valueOf()
-                )
-              } catch (e) {
-                console.error('Error generating numeric ranges:', e)
-              } finally {
-                setIsGeneratingNumericRanges(false)
               }
+              setRangeAnswers(answers)
+              clearError('range')
+              clearError('answers')
+              // Auto-set close date using binary-style logic (1 year from now)
+              applyAutomaticCloseTime(
+                formState.question,
+                dayjs().add(1, 'year').hour(23).minute(59).valueOf()
+              )
             }}
             onProbabilityChange={(prob) => updateField('probability', prob)}
-            onGenerateDescription={generateAIDescription}
-            isGeneratingDescription={isGeneratingDescription}
-            onGenerateAnswers={generateAnswers}
-            isGeneratingAnswers={isGeneratingAnswers}
             onSwitchMarketType={(
               type,
               shouldSumToOne,
@@ -1509,8 +1105,6 @@ export function NewContractPanel(props: {
           balance={creator.balance}
           isFreeMarket={isFreeMarket}
           submitState={isSubmitting ? 'LOADING' : 'EDITING'}
-          onGenerateAnswers={generateAnswers}
-          isGeneratingAnswers={isGeneratingAnswers}
         />
 
         {/* Visibility Toggle */}
@@ -1642,7 +1236,6 @@ export function NewContractPanel(props: {
               // Opening and dismissing this dialog is not a date override.
               if (!formState.linkedToContractId)
                 setHasManuallyEditedCloseDate(true)
-              setHasLowConfidenceCloseDate(false)
               setIsCloseDateModalOpen(false)
             }}
             className="mt-4"

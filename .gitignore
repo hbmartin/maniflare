@@ -10,3 +10,10 @@ mantic-markets-firebase-adminsdk*.json
 
 .env
 .env.local
+# Cloudflare
+.wrangler
+.open-next
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+worker-configuration.d.ts

@@ -1,19 +1,13 @@
-import { GiftIcon, SparklesIcon, StarIcon } from '@heroicons/react/solid'
+import { GiftIcon, StarIcon } from '@heroicons/react/solid'
 import clsx from 'clsx'
 import { TRADED_TERM } from 'common/envs/constants'
 import {
   AirdropData,
   BetFillData,
   BetReplyNotificationData,
-  CharityGiveawayNotificationData,
   ContractResolutionData,
-  ExtraPurchasedManaData,
   getSourceUrl,
-  MembershipSubscriptionData,
   Notification,
-  PaymentCompletedData,
-  PrizeDrawingNotificationData,
-  PrizeWinnerData,
   ReactionNotificationTypes,
   ReviewNotificationData,
 } from 'common/notification'
@@ -22,37 +16,23 @@ import {
   MANIFOLD_USER_NAME,
   MANIFOLD_USER_USERNAME,
 } from 'common/user'
-import { formatMoney, formatMoneyUSD } from 'common/util/format'
-import { OFFER_MAX_DISCOUNT_PCT } from 'common/personalized-mana-offer'
+import { formatMoney } from 'common/util/format'
 import { floatingEqual } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
-import { WeeklyPortfolioUpdate } from 'common/weekly-portfolio-update'
 import { sortBy } from 'lodash'
-import Link from 'next/link'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { BsBank } from 'react-icons/bs'
-import {
-  FaArrowTrendDown,
-  FaArrowTrendUp,
-  FaBolt,
-  FaScaleUnbalanced,
-} from 'react-icons/fa6'
+import { FaArrowTrendDown, FaArrowTrendUp } from 'react-icons/fa6'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { MultiUserReactionModal } from 'web/components/multi-user-reaction-link'
 import {
-  BettingStreakBonusIncomeNotification,
   BettingStreakExpiringNotification,
   BettingStreakFreezeUsedNotification,
   LeagueChangedNotification,
   LoanIncomeNotification,
-  CharityChampionDethronedNotification,
-  CharityChampionEligibleNotification,
   ManaPaymentReceivedNotification,
-  PushNotificationBonusNotification,
   QuestIncomeNotification,
-  ReferralNotification,
   UniqueBettorBonusIncomeNotification,
   UniqueBettorNotification,
 } from 'web/components/notifications/income-summary-notifications'
@@ -66,14 +46,11 @@ import {
 import { Avatar } from 'web/components/widgets/avatar'
 import { useReview } from 'web/hooks/use-review'
 import { api } from 'web/lib/api/api'
-import { SpiceCoin } from 'web/public/custom-components/spiceCoin'
 import { Button } from '../buttons/button'
 import { Modal } from '../layout/modal'
 import { Rating, ReviewPanel } from '../reviews/stars'
 import { Linkify } from '../widgets/linkify'
-import { linkClass } from '../widgets/site-link'
 import { TokenNumber } from '../widgets/token-number'
-import { NewPostFromFollowedUserNotification } from './followed-post-notification'
 import {
   AvatarNotificationIcon,
   NOTIFICATION_ICON_SIZE,
@@ -110,34 +87,9 @@ export function NotificationItem(props: {
         setHighlighted={setHighlighted}
       />
     )
-  } else if (reason === 'admin' && sourceType === 'contract') {
-    return (
-      <AIDescriptionUpdateNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-        isChildOfGroup={isChildOfGroup}
-      />
-    )
-  } else if (sourceType === 'push_notification_bonus') {
-    return (
-      <PushNotificationBonusNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
   } else if (sourceType === 'quest_reward') {
     return (
       <QuestIncomeNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
-  } else if (sourceType === 'betting_streak_bonus') {
-    return (
-      <BettingStreakBonusIncomeNotification
         notification={notification}
         highlighted={highlighted}
         setHighlighted={setHighlighted}
@@ -175,62 +127,6 @@ export function NotificationItem(props: {
         setHighlighted={setHighlighted}
       />
     )
-  } else if (reason === 'charity_champion_dethroned') {
-    return (
-      <CharityChampionDethronedNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
-  } else if (reason === 'charity_champion_eligible') {
-    return (
-      <CharityChampionEligibleNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
-  } else if (reason === 'payment_status') {
-    return (
-      <PaymentSuccessNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
-  } else if (reason === 'prize_drawings') {
-    return (
-      <PrizeDrawingCampaignNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
-  } else if (reason === 'charity_giveaways') {
-    return (
-      <CharityGiveawayCampaignNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
-  } else if (reason === 'merch_order_update') {
-    return (
-      <MerchOrderNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
-  } else if (reason === 'personalized_mana_offer') {
-    return (
-      <PersonalizedManaOfferNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
   } else if (reason === 'bounty_added') {
     return (
       <BountyAddedNotification
@@ -243,15 +139,6 @@ export function NotificationItem(props: {
   } else if (reason === 'bounty_canceled') {
     return (
       <BountyCanceledNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-        isChildOfGroup={isChildOfGroup}
-      />
-    )
-  } else if (sourceType === 'user' && sourceUpdateType === 'updated') {
-    return (
-      <ReferralNotification
         notification={notification}
         highlighted={highlighted}
         setHighlighted={setHighlighted}
@@ -291,15 +178,6 @@ export function NotificationItem(props: {
         setHighlighted={setHighlighted}
       />
     )
-  } else if (sourceType === 'post' && sourceUpdateType === 'created') {
-    return (
-      <NewPostFromFollowedUserNotification
-        notification={notification}
-        isChildOfGroup={isChildOfGroup}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
   } else if (reason === 'contract_from_followed_user') {
     return (
       <NewMarketNotification
@@ -309,11 +187,7 @@ export function NotificationItem(props: {
         setHighlighted={setHighlighted}
       />
     )
-  } else if (
-    sourceType === 'social_reply' ||
-    sourceType === 'comment' ||
-    sourceType === 'love_comment'
-  ) {
+  } else if (sourceType === 'comment') {
     return (
       <CommentNotification
         notification={notification}
@@ -373,31 +247,9 @@ export function NotificationItem(props: {
         isChildOfGroup={isChildOfGroup}
       />
     )
-  } else if (
-    reason === 'perp_liquidation' ||
-    reason === 'perp_adl' ||
-    reason === 'perp_order_failed'
-  ) {
-    // Must come before the contract/updated suppressor below — perp engine
-    // notifications carry sourceType 'contract' + sourceUpdateType 'updated'
-    // and were being swallowed into blank rows.
-    return (
-      <PerpEngineNotification
-        notification={notification}
-        isChildOfGroup={isChildOfGroup}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
-  } else if (
-    (sourceType === 'contract' || sourceType === 'love_contract') &&
-    sourceUpdateType === 'updated'
-  ) {
+  } else if (sourceType === 'contract' && sourceUpdateType === 'updated') {
     return null
-  } else if (
-    (sourceType === 'contract' || sourceType === 'love_contract') &&
-    sourceUpdateType === 'resolved'
-  ) {
+  } else if (sourceType === 'contract' && sourceUpdateType === 'resolved') {
     return (
       <MarketResolvedNotification
         highlighted={highlighted}
@@ -406,21 +258,9 @@ export function NotificationItem(props: {
         setHighlighted={setHighlighted}
       />
     )
-  } else if (
-    (sourceType === 'contract' || sourceType === 'love_contract') &&
-    sourceUpdateType === 'closed'
-  ) {
+  } else if (sourceType === 'contract' && sourceUpdateType === 'closed') {
     return (
       <MarketClosedNotification
-        notification={notification}
-        isChildOfGroup={isChildOfGroup}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
-  } else if (sourceType === 'signup_bonus') {
-    return (
-      <SignupBonusNotification
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
@@ -490,23 +330,6 @@ export function NotificationItem(props: {
         setHighlighted={setHighlighted}
       />
     )
-  } else if (reason === 'profit_loss_updates') {
-    return (
-      <WeeklyUpdateNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
-  } else if (sourceType === 'referral_program') {
-    return (
-      <ReferralProgramNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-        isChildOfGroup={isChildOfGroup}
-      />
-    )
   } else if (sourceType === 'follow_suggestion') {
     return (
       <FollowSuggestionNotification
@@ -514,15 +337,6 @@ export function NotificationItem(props: {
         highlighted={highlighted}
         setHighlighted={setHighlighted}
         isChildOfGroup={isChildOfGroup}
-      />
-    )
-  } else if (reason === 'onboarding_flow' && sourceType === 'follow') {
-    return (
-      <FollowFromReferralNotification
-        notification={notification}
-        isChildOfGroup={isChildOfGroup}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (reason === 'review_on_your_market') {
@@ -552,45 +366,9 @@ export function NotificationItem(props: {
         setHighlighted={setHighlighted}
       />
     )
-  } else if (reason === 'manifest_airdrop') {
-    return (
-      <ManifestAirdropNotification
-        notification={notification}
-        isChildOfGroup={isChildOfGroup}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
-  } else if (reason === 'extra_purchased_mana') {
-    return (
-      <ExtraPurchasedManaNotification
-        notification={notification}
-        isChildOfGroup={isChildOfGroup}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
   } else if (reason === 'market_movements') {
     return (
       <MarketMovementNotification
-        notification={notification}
-        isChildOfGroup={isChildOfGroup}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
-  } else if (sourceType === 'membership_subscription') {
-    return (
-      <MembershipSubscriptionNotification
-        notification={notification}
-        isChildOfGroup={isChildOfGroup}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
-  } else if (sourceType === 'prize_winner') {
-    return (
-      <PrizeWinnerNotification
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
@@ -963,45 +741,6 @@ function BetFillNotification(props: {
   )
 }
 
-function SignupBonusNotification(props: {
-  notification: Notification
-  highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
-  isChildOfGroup?: boolean
-}) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
-  const { sourceText } = notification
-  const text = (
-    <span>
-      Thanks for using Manifold! We sent you{' '}
-      <span className={'text-teal-500'}>
-        {formatMoney(parseInt(sourceText ?? ''))}
-      </span>{' '}
-      for being a valuable new predictor.
-    </span>
-  )
-
-  return (
-    <NotificationFrame
-      notification={notification}
-      isChildOfGroup={isChildOfGroup}
-      highlighted={highlighted}
-      setHighlighted={setHighlighted}
-      icon={
-        <NotificationIcon
-          symbol={'✨'}
-          symbolBackgroundClass={
-            'bg-gradient-to-br from-primary-600 to-primary-300'
-          }
-        />
-      }
-      link={getSourceUrl(notification)}
-    >
-      <Row>{text}</Row>
-    </NotificationFrame>
-  )
-}
-
 export function MarketResolvedNotification(props: {
   notification: Notification
   highlighted: boolean
@@ -1275,17 +1014,7 @@ function MarketClosedNotification(props: {
         <span>
           Or, if this market closed too early, please extend the close time to
           reopen trading. If you're not sure what to do, ask for help from
-          traders on the question page or in our{' '}
-          <Link
-            onClick={(e) => {
-              e.stopPropagation()
-            }}
-            href="https://discord.gg/eHQBNBqXuh"
-            className={clsx(linkClass)}
-          >
-            Discord
-          </Link>
-          .
+          traders on the question page.
         </span>
       }
       link={getSourceUrl(notification)}
@@ -1355,10 +1084,7 @@ function CommentNotification(props: {
   } = notification
 
   const reasonText =
-    reason === 'social_replies'
-      ? 'replied in '
-      : reason === 'reply_to_users_answer' ||
-        reason === 'reply_to_users_comment'
+    reason === 'reply_to_users_answer' || reason === 'reply_to_users_comment'
       ? 'replied to you '
       : `commented `
 
@@ -1530,9 +1256,7 @@ function TaggedUserNotification(props: {
           name={sourceUserName}
           username={sourceUserUsername}
         />{' '}
-        {notification.sourceType === 'social_mention'
-          ? 'mentioned you '
-          : 'tagged you '}
+        tagged you{' '}
         {!isChildOfGroup && (
           <span>
             on <PrimaryNotificationLink text={sourceTitle} />
@@ -1629,10 +1353,7 @@ function UserLikeNotification(props: {
   const { sourceUserName, sourceType, sourceText } = notification
   const relatedNotifications: Notification[] = notification.data
     ?.relatedNotifications ?? [notification]
-  const reactorCount =
-    sourceType === 'social_repost'
-      ? notification.data?.repostCount ?? 1
-      : relatedNotifications.length
+  const reactorCount = relatedNotifications.length
   const reactorsText =
     reactorCount > 1
       ? `${sourceUserName} & ${reactorCount - 1} other${
@@ -1646,36 +1367,21 @@ function UserLikeNotification(props: {
       highlighted={highlighted}
       setHighlighted={setHighlighted}
       icon={
-        sourceType === 'social_repost' ? (
-          <AvatarNotificationIcon notification={notification} symbol={'🔁'} />
-        ) : (
-          <MultipleAvatarIcons
-            notification={notification}
-            symbol={'💖'}
-            setOpen={setOpen}
-          />
-        )
+        <MultipleAvatarIcons
+          notification={notification}
+          symbol={'💖'}
+          setOpen={setOpen}
+        />
       }
       link={getSourceUrl(notification)}
       subtitle={
-        sourceType === 'social_post_like' ||
-        sourceType === 'social_repost' ||
-        sourceType === 'comment_like' ||
-        sourceType === 'post_comment_like' ? (
-          <Linkify text={sourceText} />
-        ) : (
-          <></>
-        )
+        sourceType === 'comment_like' ? <Linkify text={sourceText} /> : <></>
       }
     >
-      {reactorsText && <PrimaryNotificationLink text={reactorsText} />}{' '}
-      {sourceType === 'social_repost' ? 're-yapped' : 'liked'} your
-      {sourceType === 'comment_like' || sourceType === 'post_comment_like'
+      {reactorsText && <PrimaryNotificationLink text={reactorsText} />} liked
+      your
+      {sourceType === 'comment_like'
         ? ' comment ' + (isChildOfGroup ? '' : 'on ')
-        : sourceType === 'post_like' ||
-          sourceType === 'social_post_like' ||
-          sourceType === 'social_repost'
-        ? ' post '
         : ' question '}
       {!isChildOfGroup && <QuestionOrGroupLink notification={notification} />}
       <MultiUserReactionModal
@@ -1862,97 +1568,6 @@ function LiquidityReturnedNotification(props: {
   )
 }
 
-function ReferralProgramNotification(props: {
-  notification: Notification
-  highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
-  isChildOfGroup?: boolean
-}) {
-  return null
-  // const { notification, highlighted, setHighlighted } = props
-  // const [showModal, setShowModal] = useState(false)
-  // const user = useUser()
-  // return (
-  //   <NotificationFrame
-  //     notification={notification}
-  //     isChildOfGroup={false}
-  //     highlighted={highlighted}
-  //     setHighlighted={setHighlighted}
-  //     onClick={() => setShowModal(true)}
-  //     icon={
-  //       <AvatarNotificationIcon
-  //         notification={
-  //           {
-  //             sourceUserName: MANIFOLD_USER_NAME,
-  //             sourceUserUsername: MANIFOLD_USER_USERNAME,
-  //             sourceUserAvatarUrl: MANIFOLD_AVATAR_URL,
-  //           } as Notification
-  //         }
-  //         symbol={'💸'}
-  //       />
-  //     }
-  //     subtitle={<span>Tap here to see your referral code.</span>}
-  //   >
-  //     <span>
-  //       Refer friends and get{' '}
-  //       <TokenNumber
-  //         coinType={'MANA'}
-  //         amount={REFERRAL_AMOUNT}
-  //         className={clsx('mr-1 font-bold')}
-  //         isInline
-  //       />
-  //       on every sign up!
-  //     </span>
-  //     {user && showModal && (
-  //       <Modal open={showModal} setOpen={setShowModal}>
-  //         <Referrals user={user} />
-  //       </Modal>
-  //     )}
-  //   </NotificationFrame>
-  // )
-}
-
-function FollowFromReferralNotification(props: {
-  notification: Notification
-  highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
-  isChildOfGroup?: boolean
-}) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
-  const { sourceId, sourceUserName, sourceUserUsername } = notification
-  return (
-    <NotificationFrame
-      notification={notification}
-      isChildOfGroup={isChildOfGroup}
-      highlighted={highlighted}
-      setHighlighted={setHighlighted}
-      icon={
-        <AvatarNotificationIcon
-          notification={notification}
-          symbol={
-            <Col className="from-ink-400 to-ink-200 h-5 w-5 items-center rounded-lg bg-gradient-to-br text-sm">
-              ➕
-            </Col>
-          }
-        />
-      }
-      link={`/home`}
-      subtitle={`Tap here to find more people to follow, or to unfollow them.`}
-    >
-      <>
-        <span>
-          You're now following{' '}
-          <NotificationUserLink
-            userId={sourceId}
-            name={sourceUserName}
-            username={sourceUserUsername}
-          />{' '}
-          (you just {TRADED_TERM} on their question!)
-        </span>
-      </>
-    </NotificationFrame>
-  )
-}
 function FollowSuggestionNotification(props: {
   notification: Notification
   highlighted: boolean
@@ -1994,44 +1609,6 @@ function FollowSuggestionNotification(props: {
     </NotificationFrame>
   )
 }
-function WeeklyUpdateNotification(props: {
-  notification: Notification
-  highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
-  isChildOfGroup?: boolean
-}) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
-  const { data } = notification
-  const { weeklyProfit } = data as WeeklyPortfolioUpdate
-  return (
-    <NotificationFrame
-      notification={notification}
-      isChildOfGroup={isChildOfGroup}
-      highlighted={highlighted}
-      setHighlighted={setHighlighted}
-      link={getSourceUrl(notification)}
-      icon={
-        <NotificationIcon
-          symbol={'✨'}
-          symbolBackgroundClass={
-            'bg-gradient-to-br from-primary-600 to-primary-300'
-          }
-        />
-      }
-    >
-      <>
-        <span>
-          Your portfolio changed by{' '}
-          <span className={clsx(weeklyProfit > 0 ? 'text-teal-600' : '')}>
-            {formatMoney(Math.abs(weeklyProfit))}
-          </span>{' '}
-          this week. Tap here to see your summary!
-        </span>
-      </>
-    </NotificationFrame>
-  )
-}
-
 function BountyAwardedNotification(props: {
   notification: Notification
   highlighted: boolean
@@ -2322,244 +1899,6 @@ function AirdropNotification(props: {
   )
 }
 
-function ManifestAirdropNotification(props: {
-  notification: Notification
-  highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
-  isChildOfGroup?: boolean
-}) {
-  const { notification, highlighted, setHighlighted, isChildOfGroup } = props
-  const { amount } = notification.data as AirdropData
-
-  return (
-    <NotificationFrame
-      notification={notification}
-      isChildOfGroup={isChildOfGroup}
-      highlighted={highlighted}
-      setHighlighted={setHighlighted}
-      icon={<GiftIcon className="text-primary-500 h-8 w-8" />}
-      subtitle={<></>}
-    >
-      Congratulations! As a gift for attending Manifest, you just received{' '}
-      <span className="font-semibold">{formatMoney(amount)}</span> and{' '}
-      <SpiceCoin /> 5,000!
-    </NotificationFrame>
-  )
-}
-
-function ExtraPurchasedManaNotification(props: {
-  notification: Notification
-  highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
-  isChildOfGroup?: boolean
-}) {
-  const { notification, highlighted, setHighlighted, isChildOfGroup } = props
-  const { amount } = notification.data as ExtraPurchasedManaData
-
-  return (
-    <NotificationFrame
-      notification={notification}
-      isChildOfGroup={isChildOfGroup}
-      highlighted={highlighted}
-      setHighlighted={setHighlighted}
-      icon={<GiftIcon className="text-primary-500 h-8 w-8" />}
-      subtitle={<></>}
-    >
-      Thank you for buying mana in 2024! You just received{' '}
-      <span className="font-semibold">{formatMoney(amount)}</span>, which is 9
-      times what you purchased, as a gift from Manifold!
-    </NotificationFrame>
-  )
-}
-
-export function PaymentSuccessNotification(props: {
-  notification: Notification
-  highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
-  isChildOfGroup?: boolean
-}) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
-  const { amount, currency, paymentMethodType } =
-    notification.data as PaymentCompletedData
-  return (
-    <NotificationFrame
-      notification={notification}
-      isChildOfGroup={isChildOfGroup}
-      highlighted={highlighted}
-      setHighlighted={setHighlighted}
-      icon={<BsBank className="text-primary-500 h-8 w-8" />}
-      subtitle={
-        <span className="text-ink-600">
-          You should receive your funds within the next couple days.
-        </span>
-      }
-    >
-      <span>
-        Your {paymentMethodType} payment for {formatMoneyUSD(amount)} {currency}{' '}
-        was approved!
-      </span>
-    </NotificationFrame>
-  )
-}
-
-function PrizeDrawingCampaignNotification(props: {
-  notification: Notification
-  highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
-}) {
-  const { notification, highlighted, setHighlighted } = props
-  const data = notification.data as PrizeDrawingNotificationData
-  const prizeAmount = formatMoneyUSD(data.totalPrizeUsd)
-  const msUntilClose = data.closeTime - Date.now()
-  const hasEnded = msUntilClose <= 0
-  const timeLeft = formatDuration(msUntilClose)
-
-  return (
-    <NotificationFrame
-      notification={notification}
-      highlighted={highlighted}
-      setHighlighted={setHighlighted}
-      icon={<GiftIcon className="text-primary-500 h-8 w-8" />}
-      link={getSourceUrl(notification)}
-      subtitle={<></>}
-    >
-      {data.eventType === 'created' ? (
-        <span>
-          New prize drawing is live: <b>{prizeAmount}</b>
-          {data.winnerCount === 1
-            ? ' to one winner.'
-            : data.winnerCount && data.winnerCount > 1
-            ? ` across ${data.winnerCount} winners.`
-            : ' in prizes.'}
-        </span>
-      ) : hasEnded ? (
-        <span>
-          Prize Drawing #{data.sweepstakesNum} has ended. <b>{prizeAmount}</b>{' '}
-          in prizes.
-        </span>
-      ) : (
-        <span>
-          Prize Drawing #{data.sweepstakesNum} ends in {timeLeft}.{' '}
-          <b>{prizeAmount}</b> in prizes.
-        </span>
-      )}
-    </NotificationFrame>
-  )
-}
-
-function CharityGiveawayCampaignNotification(props: {
-  notification: Notification
-  highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
-}) {
-  const { notification, highlighted, setHighlighted } = props
-  const data = notification.data as CharityGiveawayNotificationData
-  const prizeAmount = formatMoneyUSD(data.prizeAmountUsd)
-  const msUntilClose = data.closeTime - Date.now()
-  const hasEnded = msUntilClose <= 0
-  const timeLeft = formatDuration(msUntilClose)
-
-  return (
-    <NotificationFrame
-      notification={notification}
-      highlighted={highlighted}
-      setHighlighted={setHighlighted}
-      icon={<GiftIcon className="text-primary-500 h-8 w-8" />}
-      link={getSourceUrl(notification)}
-      subtitle={<></>}
-    >
-      {data.eventType === 'created' ? (
-        <span>
-          New charity giveaway with <b>{prizeAmount}</b> prize amount.
-        </span>
-      ) : hasEnded ? (
-        <span>
-          Charity Giveaway #{data.giveawayNum} has ended. <b>{prizeAmount}</b>{' '}
-          prize amount.
-        </span>
-      ) : (
-        <span>
-          Charity Giveaway #{data.giveawayNum} ends in {timeLeft}.{' '}
-          <b>{prizeAmount}</b> prize amount.
-        </span>
-      )}
-    </NotificationFrame>
-  )
-}
-
-function PersonalizedManaOfferNotification(props: {
-  notification: Notification
-  highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
-}) {
-  const { notification, highlighted, setHighlighted } = props
-  // The stored text bakes in the discount on offer at send time ("up to 30%
-  // off" while crypto was on). Show today's best discount instead: an offer
-  // stays redeemable until 72h after it's opened, so an old notification
-  // could otherwise promise a price checkout no longer has.
-  const text = (notification.sourceText ?? '').replace(
-    /up to \d+% off/,
-    `up to ${OFFER_MAX_DISCOUNT_PCT}% off`
-  )
-  return (
-    <NotificationFrame
-      notification={notification}
-      highlighted={highlighted}
-      setHighlighted={setHighlighted}
-      icon={<SparklesIcon className="h-8 w-8 text-amber-500" />}
-      // ?showOffer=1 forces the offer card to render even if the user has
-      // previously dismissed it — clicking the notification is an explicit
-      // request to view the offer.
-      link="/checkout?showOffer=1"
-      subtitle={
-        <span className="text-ink-600 text-xs">
-          Limited-time discount on a mana bundle — tap to view.
-        </span>
-      }
-    >
-      <span>{text}</span>
-    </NotificationFrame>
-  )
-}
-
-function MerchOrderNotification(props: {
-  notification: Notification
-  highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
-}) {
-  const { notification, highlighted, setHighlighted } = props
-  const data = notification.data as {
-    itemName?: string
-    event?: string
-    refundAmount?: number
-  }
-  const isShipped = data?.event === 'shipped'
-
-  return (
-    <NotificationFrame
-      notification={notification}
-      highlighted={highlighted}
-      setHighlighted={setHighlighted}
-      icon={
-        <GiftIcon
-          className={
-            isShipped ? 'text-primary-500 h-8 w-8' : 'text-ink-500 h-8 w-8'
-          }
-        />
-      }
-      link="/shop"
-    >
-      <span>{notification.sourceText}</span>
-      {data?.refundAmount != null && (
-        <span className="text-ink-600">
-          {' '}
-          ({formatMoney(data.refundAmount)} refunded)
-        </span>
-      )}
-    </NotificationFrame>
-  )
-}
-
 function MarketMovementNotification(props: {
   notification: Notification
   highlighted: boolean
@@ -2640,93 +1979,6 @@ function MarketMovementNotification(props: {
   )
 }
 
-// Liquidation and ADL events from the perp engine. The backend composes the
-// full sentence in sourceText (margin lost / before→after notional); render
-// it verbatim so copy iterations stay a backend-only change.
-function PerpEngineNotification(props: {
-  notification: Notification
-  highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
-  isChildOfGroup?: boolean
-}) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
-  const { sourceText, reason } = notification
-  const isLiquidation = reason === 'perp_liquidation'
-  return (
-    <NotificationFrame
-      notification={notification}
-      isChildOfGroup={isChildOfGroup}
-      highlighted={highlighted}
-      setHighlighted={setHighlighted}
-      icon={
-        <div className="flex h-full w-full items-center justify-center">
-          {isLiquidation ? (
-            <FaBolt className="text-scarlet-500 h-6 w-6" />
-          ) : (
-            <FaScaleUnbalanced className="h-6 w-6 text-amber-500" />
-          )}
-        </div>
-      }
-      link={getSourceUrl(notification)}
-    >
-      <div className="line-clamp-4">{sourceText}</div>
-    </NotificationFrame>
-  )
-}
-
-function AIDescriptionUpdateNotification(props: {
-  notification: Notification
-  highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
-  isChildOfGroup?: boolean
-}) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
-  const { sourceContractTitle, sourceText, data } = notification
-  const isPending = (data as { isPendingClarification?: boolean })
-    ?.isPendingClarification
-
-  return (
-    <NotificationFrame
-      notification={notification}
-      isChildOfGroup={isChildOfGroup}
-      highlighted={highlighted}
-      setHighlighted={setHighlighted}
-      icon={
-        <NotificationIcon
-          symbol={'🤖'}
-          symbolBackgroundClass={
-            isPending
-              ? 'bg-gradient-to-br from-amber-500 to-amber-200'
-              : 'bg-gradient-to-br from-blue-500 to-blue-200'
-          }
-        />
-      }
-      link={getSourceUrl(notification)}
-      subtitle={sourceText}
-    >
-      <div className="line-clamp-3">
-        {isPending ? (
-          <span>
-            We identified a potential clarification
-            {isChildOfGroup ? null : (
-              <>
-                {' for '}
-                <PrimaryNotificationLink text={sourceContractTitle} />
-              </>
-            )}
-            . It will auto-apply in 1 hour if you don't dismiss it.
-          </span>
-        ) : (
-          <span>
-            Our AI added a clarification to the description of{' '}
-            <PrimaryNotificationLink text={sourceContractTitle} />
-          </span>
-        )}
-      </div>
-    </NotificationFrame>
-  )
-}
-
 function ReviewUpdatedNotification(props: {
   notification: Notification
   highlighted: boolean
@@ -2771,101 +2023,6 @@ function ReviewUpdatedNotification(props: {
             <PrimaryNotificationLink text={notification.sourceContractTitle} />
           </span>
         )}
-      </span>
-    </NotificationFrame>
-  )
-}
-
-function MembershipSubscriptionNotification(props: {
-  notification: Notification
-  highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
-  isChildOfGroup?: boolean
-}) {
-  const { notification, highlighted, setHighlighted, isChildOfGroup } = props
-  const data = notification.data as MembershipSubscriptionData | undefined
-  const tierName = data?.tierName ?? 'Membership'
-  const amount = data?.amount ?? 0
-  const type = data?.type ?? 'renewed'
-  const newExpiresTime = data?.newExpiresTime
-
-  const isRenewal = type === 'renewed'
-
-  const subtitle = isRenewal
-    ? newExpiresTime
-      ? `Your membership will renew again on ${new Date(
-          newExpiresTime
-        ).toLocaleDateString()}`
-      : undefined
-    : `Add funds to resubscribe at the shop`
-
-  return (
-    <NotificationFrame
-      notification={notification}
-      isChildOfGroup={isChildOfGroup}
-      highlighted={highlighted}
-      setHighlighted={setHighlighted}
-      link="/shop"
-      icon={
-        <NotificationIcon
-          symbol={isRenewal ? '✨' : '⚠️'}
-          symbolBackgroundClass={
-            isRenewal
-              ? 'bg-gradient-to-br from-amber-400 to-amber-200'
-              : 'bg-gradient-to-br from-red-400 to-red-200'
-          }
-        />
-      }
-      subtitle={subtitle}
-    >
-      {isRenewal ? (
-        <span>
-          Your <span className="font-semibold">{tierName}</span> membership was
-          auto-renewed for{' '}
-          <span className="font-semibold">{formatMoney(amount)}</span>
-        </span>
-      ) : (
-        <span>
-          Your <span className="font-semibold">{tierName}</span> membership was
-          cancelled due to insufficient balance (
-          <span className="font-semibold">{formatMoney(amount)}</span> needed)
-        </span>
-      )}
-    </NotificationFrame>
-  )
-}
-
-function PrizeWinnerNotification(props: {
-  notification: Notification
-  highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
-  isChildOfGroup?: boolean
-}) {
-  const { notification, highlighted, setHighlighted, isChildOfGroup } = props
-  const data = notification.data as PrizeWinnerData | undefined
-  const prizeLabel = data?.prizeLabel ?? '1st'
-  const prizeAmount = data?.prizeAmountUsdc ?? 0
-
-  return (
-    <NotificationFrame
-      notification={notification}
-      isChildOfGroup={isChildOfGroup}
-      highlighted={highlighted}
-      setHighlighted={setHighlighted}
-      link="/prize"
-      icon={
-        <NotificationIcon
-          symbol={'🎉'}
-          symbolBackgroundClass="bg-gradient-to-br from-teal-400 to-cyan-400"
-        />
-      }
-      subtitle="You'll receive your USDC prize via crypto wallet"
-    >
-      <span>
-        Congratulations! You won{' '}
-        <span className="font-semibold">{prizeLabel} place</span> in the Prize
-        Drawing:{' '}
-        <span className="font-semibold text-teal-600">${prizeAmount} USDC</span>
       </span>
     </NotificationFrame>
   )

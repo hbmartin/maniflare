@@ -244,14 +244,7 @@ export default function Leagues(props: LeaguesProps) {
             </Link>
           </Row>
           <p className="text-ink-500 text-sm">
-            Compete monthly for prizes based on your trading profit.{' '}
-            <Link
-              href="/community-guidelines/leagues"
-              className="text-primary-500 hover:underline"
-            >
-              See rules
-            </Link>
-            .
+            Compete monthly for prizes based on your trading profit.
           </p>
         </Col>
 
@@ -502,8 +495,6 @@ function UserLeagueStatus(props: {
                 username={userData.username}
                 size="xs"
                 noLink
-                entitlements={userData.entitlements}
-                displayContext="leagues"
               />
               <Link
                 href={`/${userData.username}`}
@@ -514,8 +505,6 @@ function UserLeagueStatus(props: {
                   userId={userData.id}
                   username={userData.username}
                   isBot={userData.isBot}
-                  entitlements={userData.entitlements}
-                  displayContext="leagues"
                 />
               </Link>
             </Row>

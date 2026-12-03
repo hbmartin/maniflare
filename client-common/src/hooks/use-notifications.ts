@@ -268,14 +268,8 @@ function groupGeneralNotifications(
     sortedNotifications.filter((n) => !except.includes(n.reason)),
     (n) =>
       new Date(n.createdTime).toDateString() +
-      (n.sourceType === 'betting_streak_bonus' || n.reason === 'quest_payout'
+      (n.reason === 'quest_payout'
         ? 'quest_payout'
-        : n.sourceType === 'love_like'
-        ? 'love_like'
-        : n.sourceType === 'love_ship'
-        ? 'love_ship'
-        : n.data?.isPartner
-        ? 'isPartner'
         : n.reason === 'market_movements'
         ? 'market_movements'
         : `${n.sourceTitle}${n.sourceContractId}`)

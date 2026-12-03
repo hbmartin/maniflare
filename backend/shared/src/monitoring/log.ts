@@ -1,27 +1,14 @@
 import { format } from 'node:util'
-import { isError, pick, omit } from 'lodash'
-import { dim, red, yellow } from 'colors/safe'
+import { isError } from 'lodash'
 import { getMonitoringContext } from './context'
 
-// mapping JS log levels (e.g. functions on console object) to GCP log levels
-const JS_TO_GCP_LEVELS = {
-  debug: 'DEBUG',
-  info: 'INFO',
-  warn: 'WARNING',
-  error: 'ERROR',
-} as const
+// One JSON object per line, which Workers Logs indexes field by field. The
+// level picks the console method, so the log viewer shows it too.
 
-const JS_LEVELS = Object.keys(JS_TO_GCP_LEVELS) as LogLevel[]
+const JS_LEVELS = ['debug', 'info', 'warn', 'error'] as const
 const DEFAULT_LEVEL = 'info'
-const IS_GCP = process.env.GOOGLE_CLOUD_PROJECT != null
 
-// keys to put in front to categorize a log line in the console
-const DISPLAY_CATEGORY_KEYS = ['endpoint', 'job'] as const
-
-// keys to ignore when printing out log details in the console
-const DISPLAY_EXCLUDED_KEYS = ['traceId', 'baseEndpoint'] as const
-
-export type LogLevel = keyof typeof JS_TO_GCP_LEVELS
+export type LogLevel = (typeof JS_LEVELS)[number]
 export type LogDetails = Record<string, unknown>
 export type TextLogger = (msg: unknown, ...args: unknown[]) => void
 export type StructuredLogger = (msg: unknown, props?: LogDetails) => void
@@ -55,10 +42,6 @@ function replacer(_key: string, value: unknown) {
   }
 }
 
-function ts() {
-  return `[${new Date().toISOString()}]`
-}
-
 // handles both the cases where someone wants to write unstructured
 // stream-of-consciousness console logging like log('count:', 1, 'user': u)
 // and also structured key/value logging with severity
@@ -72,36 +55,9 @@ function writeLog(
     const contextData = getMonitoringContext()
     const message = format(toString(msg), ...(rest ?? []))
     const data = { ...(contextData ?? {}), ...(props ?? {}) }
-    if (IS_GCP) {
-      const severity = JS_TO_GCP_LEVELS[level]
-      const output: LogDetails = {
-        severity,
-        port: process.env.PORT ?? 'unknown',
-        message,
-        ...data,
-      }
-      if (msg instanceof Error) {
-        // record error properties in GCP if you just do log(err)
-        output['error'] = msg
-      }
-      console.log(JSON.stringify(output, replacer))
-    } else {
-      const category = Object.values(pick(data, DISPLAY_CATEGORY_KEYS)).join()
-      const categoryLabel = category ? dim(category) + ' ' : ''
-      const details = Object.entries(
-        omit(data, [...DISPLAY_CATEGORY_KEYS, ...DISPLAY_EXCLUDED_KEYS])
-      ).map(([key, value]) => `\n  ${key}: ${JSON.stringify(value)}`)
-      const result = `${dim(ts())} ${categoryLabel}${message}${details}`
-      if (level === 'error') {
-        return console.error(red(result))
-      } else if (level === 'warn') {
-        return console.warn(yellow(result))
-      } else if (level === 'debug') {
-        return console.debug(dim(result))
-      } else {
-        return console[level](result)
-      }
-    }
+    const output: LogDetails = { level, message, ...data }
+    if (msg instanceof Error) output['error'] = msg
+    console[level](JSON.stringify(output, replacer))
   } catch (e) {
     console.error('Could not write log output.', e)
   }

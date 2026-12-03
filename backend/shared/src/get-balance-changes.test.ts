@@ -7,8 +7,6 @@ import { createSupabaseDirectClient } from 'shared/supabase/init'
 jest.mock('shared/supabase/init', () => ({
   createSupabaseDirectClient: jest.fn(),
 }))
-jest.mock('shared/helpers/openai-utils', () => ({}))
-jest.mock('shared/helpers/prompt-ai', () => ({}))
 jest.mock('shared/websockets/helpers', () => ({}))
 
 jest.setTimeout(60_000)
@@ -74,11 +72,6 @@ create table contract_bets (
   bet_id text primary key, contract_id text not null, user_id text not null,
   answer_id text, data jsonb not null, created_time timestamptz not null,
   updated_time timestamptz not null
-);
-create table contract_perp_events (
-  id text primary key, ts timestamptz not null, direction text,
-  size_delta numeric, original_cost_basis_delta numeric, oracle_price numeric,
-  contract_id text not null, user_id text, event_type text not null
 );
 `
 
@@ -157,7 +150,6 @@ beforeAll(async () => {
   await market('mc', 'cpmm-multi-2', 'public')
   await market('bin', 'cpmm-1', 'public')
   await market('hidden-mc', 'cpmm-multi-2', 'unlisted')
-  await market('perp', 'perp', 'public', { oracleFeedId: 'BTC' })
   for (const [id, contractId, index] of [
     ['mc-a0', 'mc', 0],
     ['mc-a1', 'mc', 1],
@@ -226,26 +218,12 @@ beforeAll(async () => {
     })
   }
 
-  const perpEvent = (id: string, eventType: string, userId = ME) =>
-    insert('contract_perp_events', {
-      id,
-      ts: new Date(nextTime()).toISOString(),
-      direction: 'long',
-      size_delta: 500,
-      original_cost_basis_delta: 100,
-      oracle_price: 62_000,
-      contract_id: 'perp',
-      user_id: userId,
-      event_type: eventType,
-    })
-
-  // Interleave the four sources over time.
+  // Interleave the three sources over time.
   for (let round = 0; round < 6; round++) {
     await txn(`in-${round}`, ['friend', 'USER'], [ME, 'USER'], 'MANA_PAYMENT')
     await liquidity(`liq-${round}`, { contractId: 'mc', answerId: 'mc-a1' })
     await bet(`buy-${round}`, 'bin', {})
     await txn(`out-${round}`, [ME, 'USER'], ['friend', 'USER'], 'MANA_PAYMENT')
-    await perpEvent(`liquidated-${round}`, 'liquidation')
     await txn(
       `streak-${round}`,
       ['BANK', 'BANK'],
@@ -298,8 +276,6 @@ beforeAll(async () => {
       ['other', 'USER'],
       'MANA_PAYMENT'
     )
-    await perpEvent(`opened-${round}`, 'open')
-    await perpEvent(`other-liquidated-${round}`, 'liquidation', 'other')
   }
   await txn('self-transfer', [ME, 'USER'], [ME, 'USER'], 'MANA_PAYMENT')
   // The ante, already shown by its txn, sits within 100 ms of the market.
@@ -466,7 +442,6 @@ describe('get-balance-changes', () => {
         'answer-buy',
       ])
         expect(keys).toContain(`${k}-${round}`)
-      expect(keys).toContain(`perp-liquidation-liquidated-${round}`)
       for (const k of [
         'no-contract-id',
         'gone-market',
@@ -476,8 +451,6 @@ describe('get-balance-changes', () => {
         'unrelated',
       ])
         expect(keys).not.toContain(`${k}-${round}`)
-      expect(keys).not.toContain(`perp-liquidation-opened-${round}`)
-      expect(keys).not.toContain(`perp-liquidation-other-liquidated-${round}`)
     }
     expect(keys).not.toContain('ante')
     expect(keys).not.toContain('late-ante')
@@ -514,7 +487,6 @@ describe('get-balance-changes', () => {
   it.each([
     ['everything', {}],
     ['subsidies', { changeType: 'ADD_SUBSIDY' }],
-    ['perp liquidations', { changeType: 'perp_liquidation' }],
     ['one txn category', { changeType: 'MANA_PAYMENT' }],
     ['one bet type', { changeType: 'create_bet' }],
   ])('pages %s exactly as the full log', async (_name, filter) => {

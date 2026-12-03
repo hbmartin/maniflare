@@ -4,7 +4,6 @@ import { Row } from '../layout/row'
 import { Avatar } from '../widgets/avatar'
 import Link from 'next/link'
 import { useState } from 'react'
-import { isUserLikelySpammer } from 'common/user'
 
 export const MAX_SHOWN = 9
 
@@ -16,19 +15,7 @@ export function UserResults(props: {
   const { userResults, showHeading = true, initialShown = MAX_SHOWN } = props
   const [expanded, setExpanded] = useState(false)
 
-  const nonSpamUsers = userResults.filter(
-    (user) => !isUserLikelySpammer(user, !!user.lastBetTime, false)
-  )
-  // Determine initial users: prefer non-spammers, but show spammers if they are the only results.
-  let initialUsersToShow: FullUser[]
-  if (nonSpamUsers.length > 0) {
-    initialUsersToShow = nonSpamUsers.slice(0, initialShown)
-  } else if (userResults.length > 0) {
-    // Show spammers if no non-spammers exist
-    initialUsersToShow = userResults.slice(0, initialShown)
-  } else {
-    initialUsersToShow = []
-  }
+  const initialUsersToShow = userResults.slice(0, initialShown)
 
   const shownUsers = expanded ? userResults : initialUsersToShow
   const numInitiallyHidden = userResults.length - initialUsersToShow.length

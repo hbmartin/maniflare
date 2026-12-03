@@ -23,10 +23,10 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
-      - name: Install Node 20
+      - name: Install Node 22
         uses: actions/setup-node@v6
         with:
-          node-version: 20
+          node-version: 22
           cache: 'yarn'
           cache-dependency-path: 'yarn.lock'
 
@@ -38,14 +38,12 @@ jobs:
             common/node_modules
             web/node_modules
             backend/api/node_modules
-            backend/discord-bot/node_modules
             backend/scheduler/node_modules
-            backend/scripts/node_modules
             backend/shared/node_modules
             client-common/node_modules
-          key: ${{ runner.os }}-node20-yarn1-modules-${{ hashFiles('yarn.lock') }}
+          key: ${{ runner.os }}-node22-yarn1-modules-${{ hashFiles('yarn.lock') }}
           restore-keys: |
-            ${{ runner.os }}-node20-yarn1-modules-
+            ${{ runner.os }}-node22-yarn1-modules-
 
       - name: Install dependencies
         # https://github.com/actions/setup-node/issues/1137#issuecomment-2508963254
@@ -59,6 +57,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: yarn typecheck
 
+      - name: Typecheck Worker
+        if: ${{ !cancelled() }}
+        run: yarn typecheck:worker
+
+      - name: Check migrations match the schema
+        if: ${{ !cancelled() }}
+        run: yarn db:generate && git diff --exit-code -- migrations && test -z "$(git status --porcelain -- migrations)"
+
       - name: Lint
         if: ${{ !cancelled() }}
         run: yarn lint
@@ -69,6 +75,8 @@ jobs:
 
       - name: Test
         if: ${{ !cancelled() }}
-        run: |
-          npm ci --prefix backend/scripts/tests/runtime --ignore-scripts --no-audit --no-fund
-          yarn test
+        run: yarn test
+
+      - name: Test Worker
+        if: ${{ !cancelled() }}
+        run: yarn test:worker

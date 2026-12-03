@@ -5,7 +5,6 @@ import {
 } from 'common/calculate-metrics'
 import { Contract, CPMMMultiContract, isMultiCpmm } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
-import { PERP_METRIC_PERIOD_MS } from 'common/perps/metric-periods'
 import { convertBet } from 'common/supabase/bets'
 import { convertAnswer, convertContract } from 'common/supabase/contracts'
 import { hasSignificantDeepChanges } from 'common/util/object'
@@ -16,7 +15,6 @@ import {
   SupabaseDirectClient,
 } from 'shared/supabase/init'
 import { contractColumnsToSelect, isProd, log } from 'shared/utils'
-import { calculatePerpPeriodMetricUpdates } from './perps/user-contract-metric-periods'
 import { bulkUpdateDataQuery, bulkUpdateQuery } from './supabase/utils'
 import { MULTI_CPMM_MECHANISMS_SQL } from 'common/contract'
 
@@ -31,13 +29,6 @@ export async function updateUserMetricPeriods(
   const eightDays = DAY_MS * 8
   const since = customSince ?? now - eightDays
   const daysAgo = Math.round((now - since) / DAY_MS)
-  // Keep closed PERPs active beyond the longest reported window so the month
-  // value gets several daily chances to receive its final zero update.
-  const perpSince = Math.min(
-    since,
-    now - PERP_METRIC_PERIOD_MS.month - eightDays
-  )
-  const perpDaysAgo = Math.ceil((now - perpSince) / DAY_MS)
   const pg = createSupabaseDirectClient()
 
   log('Loading active contract ids...')
@@ -59,16 +50,6 @@ export async function updateUserMetricPeriods(
       select distinct a.contract_id
       from answers a
       where a.resolution_time > now() - interval '${daysAgo} day'
-    ),
-    recent_perp_events as (
-      select distinct contract_id
-      from contract_perp_events
-      where user_id is not null
-        and applied_ts > now() - interval '${perpDaysAgo} day'
-    ),
-    open_perp_contracts as (
-      select distinct contract_id
-      from contract_perp_positions
     )
     select distinct contract_id
     from (
@@ -77,10 +58,6 @@ export async function updateUserMetricPeriods(
       select contract_id from recent_contracts
       union
       select contract_id from recent_answers
-      union
-      select contract_id from recent_perp_events
-      union
-      select contract_id from open_perp_contracts
     ) as combined_contracts;
     `,
         [],
@@ -95,19 +72,7 @@ export async function updateUserMetricPeriods(
         `
       select distinct ucm.user_id
       from user_contract_metrics ucm
-      join contracts c on c.id = ucm.contract_id
       where ucm.contract_id in ($1:list)
-        and (
-          c.mechanism != 'perp'
-          or ucm.has_shares = true
-          or exists (
-            select 1
-            from contract_perp_events e
-            where e.contract_id = ucm.contract_id
-              and e.user_id = ucm.user_id
-              and e.applied_ts > now() - interval '${perpDaysAgo} day'
-          )
-        )
       `,
         [activeContractIds],
         (r) => r.user_id as string
@@ -131,15 +96,9 @@ export async function updateUserMetricPeriods(
 
     log(`Finding contracts with recent metric activity...`)
     const contractIdsWithRecentActivity =
-      await getContractIdsWithRecentMetricActivity(
-        pg,
-        activeUserIds,
-        since,
-        perpSince
-      )
+      await getContractIdsWithRecentMetricActivity(pg, activeUserIds, since)
 
-    // Load ordinary bets for contracts with recent metric activity. PERP
-    // events are replayed separately below.
+    // Load bets for contracts with recent metric activity.
     log(`Loading bets for contracts with recent activity...`)
     const metricRelevantBets = await getUnresolvedOrRecentlyResolvedBets(
       pg,
@@ -245,30 +204,10 @@ export async function updateUserMetricPeriods(
       contractMetricsWithoutRecentActivity,
       (m) => m.userId
     )
-    const perpMetricTargets = currentContractMetrics
-      .filter(
-        (metric) =>
-          metric.answerId === null &&
-          contractsById[metric.contractId]?.mechanism === 'perp'
-      )
-      .map((metric) => ({
-        userId: metric.userId,
-        contractId: metric.contractId,
-      }))
-    const freshPerpMetrics = await calculatePerpPeriodMetricUpdates({
-      pg,
-      targets: perpMetricTargets,
-    })
-    const freshPerpMetricsByUserId = groupBy(
-      freshPerpMetrics,
-      (metric) => metric.userId
-    )
-
     const contractMetricUpdates: Pick<
       ContractMetric,
       'from' | 'id' | 'profit' | 'payout' | 'profitPercent'
     >[] = []
-    const perpPeriodUpdates: Pick<ContractMetric, 'from' | 'id'>[] = []
 
     log('Computing metric updates...')
     for (const userId of activeUserIds) {
@@ -276,7 +215,7 @@ export async function updateUserMetricPeriods(
       const userMetricsWithoutActivity =
         metricsWithoutActivityByUserId[userId] ?? []
 
-      // Calculate ordinary metrics for contracts with recent bets.
+      // Calculate metrics for contracts with recent bets.
       const metricRelevantBetsByContract = groupBy(
         userMetricRelevantBets,
         (b) => b.contractId
@@ -289,21 +228,16 @@ export async function updateUserMetricPeriods(
         currentMetricsForUser
       )
 
-      // Calculate ordinary metrics without recent activity using probability
-      // changes. PERPs reverse recent events from authoritative positions.
+      // Calculate metrics without recent activity using probability changes.
       const freshMetricsFromProbChanges =
         calculateMetricsFromProbabilityChanges(
-          userMetricsWithoutActivity.filter(
-            (metric) => contractsById[metric.contractId]?.mechanism !== 'perp'
-          ),
+          userMetricsWithoutActivity,
           contractsById
         )
-      const freshPerpMetricsForUser = freshPerpMetricsByUserId[userId] ?? []
 
       const freshMetrics = [
         ...freshMetricsFromBets,
         ...freshMetricsFromProbChanges,
-        ...freshPerpMetricsForUser,
       ]
 
       if (collectMetricsByUser) {
@@ -330,64 +264,42 @@ export async function updateUserMetricPeriods(
           }
           continue
         }
-        const isPerpMetric =
-          contractsById[freshMetric.contractId]?.mechanism === 'perp'
         if (
           !freshMetric.from ||
           !hasSignificantDeepChanges(
             currentMetric.from ?? {},
             freshMetric.from,
-            // Ordinary markets retain the historical write-noise threshold.
-            // PERPs need exact rolloff so a closed sub-M$0.10 result cannot
-            // remain in day/week/month indefinitely.
-            isPerpMetric ? 0 : 0.1
+            0.1
           )
         ) {
           continue
         }
 
-        if (isPerpMetric) {
-          // The PERP engine owns every current/lifetime field. This job may
-          // race a trade or funding tick, so atomically patch only history.
-          perpPeriodUpdates.push({
-            id: currentMetric.id,
-            from: freshMetric.from,
-          })
-        } else {
-          contractMetricUpdates.push({
-            id: currentMetric.id,
-            from: freshMetric.from,
-            payout: freshMetric.payout,
-            profit: freshMetric.profit,
-            profitPercent: freshMetric.profitPercent,
-          })
-        }
+        contractMetricUpdates.push({
+          id: currentMetric.id,
+          from: freshMetric.from,
+          payout: freshMetric.payout,
+          profit: freshMetric.profit,
+          profitPercent: freshMetric.profitPercent,
+        })
       }
     }
-    const totalUpdates = contractMetricUpdates.length + perpPeriodUpdates.length
+    const totalUpdates = contractMetricUpdates.length
     log(`Computed ${totalUpdates} metric updates.`)
 
     if (totalUpdates > 0 && !skipUpdates) {
       log('Writing updates')
-      const queries: string[] = []
-      if (contractMetricUpdates.length > 0) {
-        queries.push(
-          bulkUpdateDataQuery('user_contract_metrics', contractMetricUpdates),
-          bulkUpdateQuery(
-            'user_contract_metrics',
-            ['id'],
-            contractMetricUpdates.map((metric) => ({
-              id: metric.id,
-              profit: metric.profit,
-            })) as any[]
-          )
-        )
-      }
-      if (perpPeriodUpdates.length > 0) {
-        queries.push(
-          bulkUpdateDataQuery('user_contract_metrics', perpPeriodUpdates)
-        )
-      }
+      const queries: string[] = [
+        bulkUpdateDataQuery('user_contract_metrics', contractMetricUpdates),
+        bulkUpdateQuery(
+          'user_contract_metrics',
+          ['id'],
+          contractMetricUpdates.map((metric) => ({
+            id: metric.id,
+            profit: metric.profit,
+          })) as any[]
+        ),
+      ]
       await pg
         .multi(queries.join(';\n'))
         .catch((e) => log.error('Error updating contract metrics', e))
@@ -410,27 +322,16 @@ const metricKey = (m: Pick<ContractMetric, 'contractId' | 'answerId'>) =>
 const getContractIdsWithRecentMetricActivity = async (
   pg: SupabaseDirectClient,
   userIds: string[],
-  since: number,
-  perpSince: number
+  since: number
 ) => {
   const contractIds = await pg.map(
     `
-    select distinct contract_id
-    from (
-      select cb.contract_id
-      from contract_bets cb
-      where cb.user_id in ($1:list)
-        and cb.created_time > $2
-
-      union
-
-      select e.contract_id
-      from contract_perp_events e
-      where e.user_id in ($1:list)
-        and e.applied_ts > $3
-    ) recent_activity
+    select distinct cb.contract_id
+    from contract_bets cb
+    where cb.user_id in ($1:list)
+      and cb.created_time > $2
     `,
-    [userIds, new Date(since).toISOString(), new Date(perpSince).toISOString()],
+    [userIds, new Date(since).toISOString()],
     (r) => r.contract_id as string
   )
 

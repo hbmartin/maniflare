@@ -23,15 +23,6 @@ If you want to run queries against our supabase instance, for the remote prod db
   -c "SELECT * FROM contract_bets LIMIT 1;"
 ```
 
-## Mana/Sweepstakes Market Relationships (now deprecated)
-
-- Mana markets can have sweepstakes counterpart markets (siblingContractId)
-- The mana market is the source of truth - changes to mana markets should propagate to their sweepstakes counterparts
-- Changes that need to propagate include:
-  - Adding new answers to multiple choice markets
-  - Market metadata updates
-  - Market resolution
-
 ## Adding a New API Endpoint
 
 To add a new API endpoint, follow these steps:
@@ -97,21 +88,6 @@ export const myAuthenticatedEndpoint: APIHandler<
 
 - Use the `createSupabaseDirectClient` function from `shared/supabase/init` for database operations.
 - For environment-specific IDs and constants, check common/antes.ts first as it contains important platform-wide constants like HOUSE_LIQUIDITY_PROVIDER_ID.
-
-## Sports Markets
-
-- Each sports event can have at most one MANA market and one CASH market
-- If creation of the MANA market fails (e.g., due to duplicate sportsEventId), do not attempt to create the CASH market
-- The MANA market is considered the "source of truth" - the CASH market should only exist if there is a corresponding MANA market
-- Prefer lightweight check endpoints over complex validation in create/update endpoints when the check might be useful in other contexts
-
-## Boosts
-
-- The `contract_boosts` table supports boosting both contracts and posts
-- Either `contract_id` or `post_id` must be specified, but not both
-- The `purchase-boost` endpoint accepts either `contractId` or `postId` parameter
-- Boosted content gets higher importance scores and appears more prominently on the homepage
-- Boosts last for 24 hours and can be paid for with mana or cash
 
   This uses the pg promise library, where you pass raw sql strings like so:
 
@@ -260,13 +236,9 @@ if (isUserBanned(userBans, 'trading')) {
 
 - `create-market.ts` → `'createMarket'`
 - `create-comment.ts` → `'comment'`
-- `create-post.ts` → `'post'`
-- `update-post.ts` → `'post'`
 - `update-market.ts` → `'updateMarket'`
 - `create-answer-cpmm.ts` → `'createAnswer'`
-- `purchase-boost.ts` → `'boost'`
 - `add-topic-to-market.ts` → `'addTopic'`
-- `post.ts` (comments) → `'comment'`
 
 **Using manual ban checks:**
 
@@ -278,10 +250,6 @@ if (isUserBanned(userBans, 'trading')) {
 - `remove-liquidity.ts` → checks `trading`
 - `cast-poll-vote.ts` → checks all ban types via `getBanTypesForAction('pollVote')`
 - `managram.ts` → checks via `canSendMana()` (posting + trading)
-- `create-private-user-message.ts` → checks `posting`
-- `create-private-user-message-channel.ts` → checks `posting`
-- `create-public-chat-message.ts` → checks `posting`
-- `create-post-comment.ts` → checks `posting`
 
 ### Endpoints That Intentionally Skip Ban Checks
 
@@ -295,7 +263,6 @@ Some endpoints don't require ban checks because they don't represent user "actio
 These endpoints have ban checks but the restrictions are not shown in the UI ban descriptions (because the features are deprecated):
 
 - **`add-bounty.ts`** - Checks `trading` ban (bounties are deprecated)
-- **`donate.ts`** - Checks `trading` ban (old charity donation system deprecated; new lottery system handles this separately)
 
 ### Legacy Ban System
 

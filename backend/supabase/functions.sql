@@ -42,56 +42,6 @@ END;
 $function$;
 
 create
-or replace function public.can_access_private_messages (channel_id bigint, user_id text) returns boolean language sql parallel SAFE as $function$
-select exists (
-    select 1 from private_user_message_channel_members
-    where private_user_message_channel_members.channel_id = $1
-      and private_user_message_channel_members.user_id = $2
-)
-$function$;
-
-create
-or replace function public.close_contract_embeddings (
-  input_contract_id text,
-  similarity_threshold double precision,
-  match_count integer
-) returns table (
-  contract_id text,
-  similarity double precision,
-  data jsonb
-) language sql as $function$ WITH embedding AS (
-    SELECT embedding
-    FROM contract_embeddings
-    WHERE contract_id = input_contract_id
-)
-SELECT contract_id,
-      similarity,
-      data
-FROM public.search_contract_embeddings(
-            (
-                SELECT embedding
-                FROM embedding
-            ),
-            similarity_threshold,
-            match_count + 500
-    )
-        join contracts on contract_id = contracts.id
-where contract_id != input_contract_id
-  and resolution_time is null
-  and contracts.visibility = 'public'
-  and (
-    contracts.close_time > now()
-    or (
-      contracts.mechanism = 'perp'
-      and contracts.close_time is null
-      and public.is_valid_contract(contracts)
-    )
-  )
-order by similarity * similarity * importance_score desc
-limit match_count;
-$function$;
-
-create
 or replace function public.count_recent_comments (contract_id text) returns integer language sql as $function$
   SELECT COUNT(*)
   FROM contract_comments
@@ -191,25 +141,6 @@ END;
 $function$;
 
 create
-or replace function public.get_compatibility_questions_with_answer_count () returns setof love_question_with_count_type language plpgsql as $function$
-BEGIN
-    RETURN QUERY 
-    SELECT 
-        love_questions.*,
-        COUNT(love_compatibility_answers.question_id) as answer_count
-    FROM 
-        love_questions
-    LEFT JOIN 
-        love_compatibility_answers ON love_questions.id = love_compatibility_answers.question_id
-        WHERE love_questions.answer_type='compatibility_multiple_choice'
-    GROUP BY 
-        love_questions.id
-    ORDER BY 
-        answer_count DESC;
-END;
-$function$;
-
-create
 or replace function public.get_contracts_in_group_slugs_1 (
   contract_ids text[],
   p_group_slugs text[],
@@ -236,112 +167,11 @@ end
 $function$;
 
 create
-or replace function public.get_daily_claimed_boosts (user_id text) returns table (total numeric) language sql as $function$
-with daily_totals as (
-    select
-        SUM(t.amount) as total
-    from txns t
-    where t.created_time > now() - interval '1 day'
-      and t.category = 'MARKET_BOOST_REDEEM'
-      and t.to_id = user_id
-    group by date_trunc('day', t.created_time)
-)
-select total from daily_totals
-order by total desc;
-$function$;
-
-create
-or replace function public.get_donations_by_charity () returns table (
-  charity_id text,
-  num_supporters bigint,
-  total numeric
-) language sql security definer as $function$
-    select to_id as charity_id,
-      count(distinct from_id) as num_supporters,
-      sum(case
-        when token = 'M$' then amount / 100
-        when token = 'SPICE' then amount / 1000
-        when token = 'CASH' then amount
-        else 0
-        end
-      ) as total
-    from txns
-    where category = 'CHARITY'
-    group by to_id
-    order by total desc
-$function$;
-
-create
 or replace function public.get_group_contracts (this_group_id text) returns table (data json) language sql immutable parallel SAFE as $function$
 select contracts.data from 
     contracts join group_contracts on group_contracts.contract_id = contracts.id
     where group_contracts.group_id = this_group_id 
     $function$;
-
-create
-or replace function public.get_love_question_answers_and_lovers (p_question_id bigint) returns setof other_lover_answers_type language plpgsql as $function$
-BEGIN
-    RETURN QUERY
-    SELECT 
-        love_answers.question_id,
-        love_answers.created_time,
-        love_answers.free_response,
-        love_answers.multiple_choice,
-        love_answers.integer,
-        lovers.age,
-        lovers.gender,
-        lovers.city,
-        users.data
-    FROM
-        lovers
-    JOIN
-        love_answers ON lovers.user_id = love_answers.creator_id
-    join 
-        users on lovers.user_id = users.id 
-    WHERE
-        love_answers.question_id = p_question_id
-    order by love_answers.created_time desc;
-END;
-$function$;
-
-create
-or replace function public.get_non_empty_private_message_channel_ids (
-  p_user_id text,
-  p_limit integer default null::integer
-) returns table (id bigint) language plpgsql as $function$
-BEGIN
-    RETURN QUERY
-    SELECT pumc.id
-    FROM private_user_message_channels pumc
-    JOIN private_user_message_channel_members pumcm ON pumcm.channel_id = pumc.id 
-    WHERE pumcm.user_id = p_user_id
-    AND EXISTS (
-        SELECT 1 
-        FROM private_user_messages
-        WHERE pumc.id = private_user_messages.channel_id
-    )
-    ORDER BY pumc.last_updated_time DESC
-    LIMIT p_limit;
-END;
-$function$;
-
-create
-or replace function public.get_non_empty_private_message_channel_ids (
-  p_user_id text,
-  p_ignored_statuses text[],
-  p_limit integer
-) returns setof private_user_message_channels language sql as $function$
-select distinct pumc.*
-from private_user_message_channels pumc
-         join private_user_message_channel_members pumcm on pumcm.channel_id = pumc.id
-         left join private_user_messages pum on pumc.id = pum.channel_id
-    and (pum.visibility != 'introduction' or pum.user_id != p_user_id)
-where pumcm.user_id = p_user_id
-  and pumcm.status not in (select unnest(p_ignored_statuses))
-  and pum.id is not null
-order by pumc.last_updated_time desc
-limit p_limit;
-$function$;
 
 create
 or replace function public.get_noob_questions () returns setof contracts language sql as $function$with newbs as (
@@ -443,25 +273,6 @@ or replace function public.get_user_manalink_claims (creator_id text) returns ta
     join manalinks as m on mc.manalink_id = m.id
     join txns as tx on mc.txn_id = tx.id
     where m.creator_id = get_user_manalink_claims.creator_id
-$function$;
-
-create
-or replace function public.get_user_topic_interests_2 (p_user_id text) returns table (group_id text, score numeric) language plpgsql as $function$
-begin
-    return query
-        select
-            kv.key as group_id,
-            coalesce((kv.value->>'conversionScore')::numeric, 0.0) as score
-        from (
-                 select group_ids_to_activity
-                 from user_topic_interests
-                 where user_id = p_user_id
-                 order by created_time desc
-                 limit 1
-             ) as latest_record,
-             jsonb_each(latest_record.group_ids_to_activity) as kv
-        order by score desc;
-end;
 $function$;
 
 create
@@ -769,47 +580,6 @@ where
   and (contracts.data->>'uniqueBettorCount')::int >= trader_threshold
   and amount > 0
   and random() < p
-$function$;
-
-create
-or replace function public.save_user_topics_blank (p_user_id text) returns void language sql as $function$
-with
-    topic_embedding as (
-        select avg(embedding) as average
-        from topic_embeddings where topic not in (
-            select unnest(ARRAY['destiny.gg', 'stock', 'planecrash', 'proofnik', 'permanent', 'personal']::text[])
-        )
-    )
-insert into user_topics (user_id, topics, topic_embedding)
-values (
-           p_user_id,
-           ARRAY['']::text[],
-           (
-               select average
-               from topic_embedding
-           )
-       ) on conflict (user_id) do
-    update set topics = excluded.topics,
-               topic_embedding = excluded.topic_embedding;
-$function$;
-
-create
-or replace function public.search_contract_embeddings (
-  query_embedding vector,
-  similarity_threshold double precision,
-  match_count integer
-) returns table (contract_id text, similarity double precision) language plpgsql as $function$ begin return query
-    select contract_embeddings.contract_id as contract_id,
-           1 - (
-               contract_embeddings.embedding <=> query_embedding
-               ) as similarity
-    from contract_embeddings
-    where 1 - (
-        contract_embeddings.embedding <=> query_embedding
-        ) > similarity_threshold
-    order by contract_embeddings.embedding <=> query_embedding
-    limit match_count;
-end;
 $function$;
 
 create

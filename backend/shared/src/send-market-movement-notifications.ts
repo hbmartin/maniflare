@@ -1,6 +1,5 @@
 import { Answer } from 'common/answer'
 import { Contract, isMultiCpmm } from 'common/contract'
-import { Notification } from 'common/notification'
 import { convertAnswer, convertContract } from 'common/supabase/contracts'
 import { Row } from 'common/supabase/utils'
 import { PrivateUser } from 'common/user'
@@ -9,10 +8,8 @@ import { removeUndefinedProps } from 'common/util/object'
 import { nanoid } from 'common/util/random'
 import { HOUR_MS } from 'common/util/time'
 import { orderBy } from 'lodash'
-import { createPushNotifications } from 'shared/create-push-notifications'
 import { bulkInsert } from 'shared/supabase/utils'
 import { createMarketMovementNotification } from './create-notification'
-import { truncateText } from './send-unseen-notifications'
 import {
   createSupabaseDirectClient,
   SupabaseDirectClient,
@@ -38,14 +35,11 @@ export async function sendMarketMovementNotifications(debug = false) {
   const nowStart = now - nowPeriodHoursAgoStart * HOUR_MS
   const nowEnd = now
   // const where = `where c.id = ANY(ARRAY[${_TEST_CONTRACT_IDS}])`
-  // Perps use oracle-driven price movements which get their own notification
-  // path (update-perps + notifications/perps.ts); exclude from this job.
   const where = `
   where c.last_bet_time > now() - interval '${nowPeriodHoursAgoStart} hours'
   and c.resolution_time is null
   and c.deleted = false
-  and c.created_time < now() - interval '${pastPeriodHoursAgoStart} hours'
-  and coalesce(c.data->>'mechanism', '') <> 'perp'`
+  and c.created_time < now() - interval '${pastPeriodHoursAgoStart} hours'`
   const results = await pg.multi(
     `
     select ${contractColumnsToSelect} from contracts c ${where};
@@ -207,10 +201,9 @@ async function createMarketMovementNotifications(
         from private_users pu
          join users u on pu.id = u.id
          JOIN contract_follows cf ON cf.follow_id = u.id AND cf.contract_id = ANY($1)
-        where (pu.data->'notificationPreferences'->>'market_movements')::jsonb ?| array['email', 'browser', 'mobile']
+        where (pu.data->'notificationPreferences'->>'market_movements')::jsonb ?| array['email', 'browser']
         and NOT ((pu.data->'notificationPreferences'->>'opt_out_all')::jsonb @> '["email"]'
-              AND (pu.data->'notificationPreferences'->>'opt_out_all')::jsonb @> '["browser"]'
-              AND (pu.data->'notificationPreferences'->>'opt_out_all')::jsonb @> '["mobile"]');
+              AND (pu.data->'notificationPreferences'->>'opt_out_all')::jsonb @> '["browser"]');
       `,
       [contractIds],
       (r) =>
@@ -280,12 +273,6 @@ async function createMarketMovementNotifications(
     afterTime: Date
     answer?: Answer
   }> = []
-  const mobileNotificationsToSend: [
-    PrivateUser,
-    Notification,
-    string,
-    string
-  ][] = []
 
   for (const {
     contract,
@@ -314,8 +301,10 @@ async function createMarketMovementNotifications(
     // Create records and notifications
     for (const user of usersInterestedInContract) {
       // Check user notification preferences
-      const { sendToBrowser, sendToMobile } =
-        getNotificationDestinationsForUser(user, 'market_movements')
+      const { sendToBrowser } = getNotificationDestinationsForUser(
+        user,
+        'market_movements'
+      )
 
       const sumsToOne = isMultiCpmm(contract) && contract.shouldAnswersSumToOne
 
@@ -328,9 +317,7 @@ async function createMarketMovementNotifications(
             (sumsToOne ? true : notification.answer_id == (answer?.id ?? null))
         )
 
-      const hasSimilarRecentNotification = (
-        destination: 'browser' | 'mobile'
-      ) =>
+      const hasSimilarRecentNotification = (destination: 'browser') =>
         existingNotificationsForUserAndContract.some((notification) => {
           if (notification.destination !== destination) return false
           // Only one notification per sumsToOne contract per day per destination
@@ -374,56 +361,6 @@ async function createMarketMovementNotifications(
           answer,
         })
       }
-
-      // Handle Mobile Push Notifications
-      if (sendToMobile && !hasSimilarRecentNotification('mobile')) {
-        // Create record for tracking
-        const record: MovementRecord = removeUndefinedProps({
-          ...protoRecord,
-          destination: 'mobile',
-          notification_id: null, // No user_notification row needed for mobile-only
-        })
-        movementRecords.push(record)
-
-        // Prepare data for createPushNotifications
-        const answerText = answer?.text
-        const startProb = avgBefore
-        const endProb = avgAfter
-
-        const startProbText = `${Math.round(startProb * 100)}%`
-        const endProbText = `${Math.round(endProb * 100)}%`
-
-        // Basic title/body for the notification
-        const questionText = truncateText(
-          contract.question,
-          answerText ? 70 : 130
-        )
-        const answerSegment = answerText
-          ? `: ${truncateText(answerText, 60)}`
-          : ''
-        const title = 'Market movement'
-        const body = `${questionText}${answerSegment}: ${startProbText} → ${endProbText}`
-
-        const tempNotification: Notification = {
-          id: nanoid(6),
-          userId: user.id,
-          reason: 'market_movements',
-          createdTime: Date.now(),
-          isSeen: false,
-          sourceId: answer?.id ?? contract.id,
-          sourceType: answer?.id ? 'answer' : 'contract',
-          sourceContractId: contract.id,
-          sourceUserName: contract.creatorName,
-          sourceUserUsername: contract.creatorUsername,
-          sourceUserAvatarUrl: contract.creatorAvatarUrl ?? '',
-          sourceText: answerText ?? (contract.question || ''),
-          sourceContractTitle: contract.question,
-          sourceContractCreatorUsername: contract.creatorUsername,
-          sourceContractSlug: contract.slug,
-        }
-
-        mobileNotificationsToSend.push([user, tempNotification, title, body])
-      }
     }
   }
 
@@ -449,16 +386,6 @@ async function createMarketMovementNotifications(
       log(`Created ${notifications.length} browser notifications`)
     } catch (e) {
       log.error(`Error creating browser notifications: ${e}`)
-    }
-  }
-
-  // Send Mobile Push Notifications
-  if (mobileNotificationsToSend.length > 0) {
-    try {
-      log(`Sending ${mobileNotificationsToSend.length} push notifications`)
-      await createPushNotifications(mobileNotificationsToSend)
-    } catch (e) {
-      log.error(`Error sending push notifications: ${e}`)
     }
   }
 }

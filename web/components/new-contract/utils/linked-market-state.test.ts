@@ -437,7 +437,7 @@ test('RR-01: resetting a cached parent still reapplies its default', () => {
   assert.deepEqual(loadParentDefault(reset, movedParent), loaded)
 })
 
-test('pending AI suggestions are discarded after linking, editing the time, or changing the question', () => {
+test('pending suggested close times are discarded after linking, editing the time, or changing the question', () => {
   const updatedStates: FormState[] = [
     { ...state, linkedToContractId: 'game' },
     { ...state, hasManuallyEditedCloseDate: true },

@@ -2,8 +2,6 @@ import { CPMMMultiContract } from 'common/contract'
 import { getContractsDirect } from './contracts'
 import { SupabaseDirectClient } from './init'
 
-jest.mock('shared/helpers/openai-utils', () => ({}))
-jest.mock('shared/helpers/prompt-ai', () => ({}))
 jest.mock('shared/websockets/helpers', () => ({}))
 
 // Counts how often getContractsDirect reads an answer's market id.

@@ -13,35 +13,21 @@ import { Y_AXIS_MARGIN, useZoom } from '../charts/helpers'
 import { TimeRangePicker } from '../charts/time-range-picker'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
-import { SweepsToggle } from '../sweeps/sweeps-toggle'
 import { ColorType } from '../widgets/choices-toggle-group'
 import { TokenNumber } from '../widgets/token-number'
 import { PortfolioGraphNumber } from './portfolio-graph-number'
 import { PortfolioGraph, PortfolioMode } from './portfolio-graph'
 import { getPortfolioValues } from '../portfolio-helpers'
-import { useSweepstakes } from '../sweepstakes-provider'
-import { SPICE_TO_MANA_CONVERSION_RATE } from 'common/envs/constants'
 import { filterDefined } from 'common/util/array'
 import { DailyLeagueStat } from '../home/daily-league-stat'
-import { AddFundsButton } from '../profile/add-funds-button'
 import { DailyLoan } from '../home/daily-loan'
 import { useUser } from 'web/hooks/use-user'
-
-export type PortfolioHoveredGraphType =
-  | 'balance'
-  | 'investment'
-  | 'spice'
-  | undefined
 
 export type GraphValueType = {
   net?: number | null
   balance?: number | null
   invested?: number | null
   profit?: number | null
-  cashBalance?: number | null
-  cashInvested?: number | null
-  cashProfit?: number | null
-  netCash?: number | null
 }
 
 export type PortfolioValueType = Required<GraphValueType>
@@ -51,11 +37,6 @@ export const emptyGraphValues = {
   balance: undefined,
   invested: undefined,
   profit: undefined,
-  spice: undefined,
-  cashBalance: undefined,
-  cashInvested: undefined,
-  cashProfit: undefined,
-  netCash: undefined,
 }
 
 export const PortfolioValueSection = memo(
@@ -130,7 +111,6 @@ export const PortfolioValueSection = memo(
       setPortfolioFocus(mode)
       updateGraphValues(emptyGraphValues)
     }
-    const sweepsState = useSweepstakes()
 
     function noHistoryGraphElement(_width: number, height: number) {
       if (portfolioHistory) {
@@ -159,7 +139,6 @@ export const PortfolioValueSection = memo(
         <TwombaPortfolioValueSkeleton
           userId={user.id}
           hideSwitcher={true}
-          hideSweepsToggle={true}
           currentTimePeriod={currentTimePeriod}
           setCurrentTimePeriod={setCurrentTimePeriod}
           className={clsx(
@@ -176,47 +155,22 @@ export const PortfolioValueSection = memo(
       )
     }
 
-    const { balance, investmentValue, cashBalance, cashInvestmentValue } =
-      lastPortfolioMetrics
+    const { balance, investmentValue } = lastPortfolioMetrics
 
     const first = portfolioHistory?.[0]
 
     const { firstProfit, totalValue, calculatedProfit } = getPortfolioValues({
       first: first
         ? {
-            balance:
-              first.balance +
-              (first.spiceBalance ?? 0) * SPICE_TO_MANA_CONVERSION_RATE,
+            balance: first.balance,
             investmentValue: first.investmentValue,
             totalDeposits: first.totalDeposits,
           }
         : undefined,
       last: {
-        balance:
-          lastPortfolioMetrics.balance +
-          (lastPortfolioMetrics.spiceBalance ?? 0) *
-            SPICE_TO_MANA_CONVERSION_RATE,
+        balance: lastPortfolioMetrics.balance,
         investmentValue: lastPortfolioMetrics.investmentValue,
         totalDeposits: lastPortfolioMetrics.totalDeposits,
-      },
-    })
-
-    const {
-      firstProfit: firstCashProfit,
-      totalValue: totalCashValue,
-      calculatedProfit: calculatedCashProfit,
-    } = getPortfolioValues({
-      first: first
-        ? {
-            balance: first.cashBalance,
-            investmentValue: first.cashInvestmentValue,
-            totalDeposits: first.totalCashDeposits,
-          }
-        : undefined,
-      last: {
-        balance: lastPortfolioMetrics.cashBalance,
-        investmentValue: lastPortfolioMetrics.cashInvestmentValue,
-        totalDeposits: lastPortfolioMetrics.totalCashDeposits,
       },
     })
 
@@ -230,27 +184,17 @@ export const PortfolioValueSection = memo(
       invested: investmentValue,
       profit,
       net: totalValue,
-      cashBalance: cashBalance ?? 0,
-      cashInvested: cashInvestmentValue ?? 0,
-      cashProfit: calculatedCashProfit ?? 0,
-      netCash: totalCashValue,
     }
 
-    const hideSweepsToggle =
-      user.createdTime > new Date('2025-02-12').getTime() ||
-      portfolioValues.netCash <= 0
-    const prefersPlay = hideSweepsToggle ? true : sweepsState.prefersPlay
     return (
       <TwombaPortfolioValueSkeleton
         userId={user.id}
-        hideSweepsToggle={hideSweepsToggle}
         currentTimePeriod={currentTimePeriod}
         setCurrentTimePeriod={setTimePeriod}
         portfolioFocus={portfolioFocus}
         setPortfolioFocus={onSetPortfolioFocus}
         portfolioGraphElement={(width, height) => (
           <PortfolioGraph
-            prefersPlay={!!prefersPlay}
             duration={currentTimePeriod}
             portfolioHistory={updatedPortfolioHistory}
             width={width}
@@ -258,7 +202,6 @@ export const PortfolioValueSection = memo(
             zoomParams={zoomParams}
             hideXAxis={currentTimePeriod !== 'allTime' && isMobile}
             firstProfit={firstProfit}
-            firstCashProfit={firstCashProfit}
             updateGraphValues={updateGraphValues}
             portfolioFocus={portfolioFocus}
             setPortfolioFocus={onSetPortfolioFocus}
@@ -289,7 +232,6 @@ function TwombaPortfolioValueSkeleton(props: {
   graphValues: GraphValueType
   portfolioFocus: PortfolioMode
   setPortfolioFocus: (mode: PortfolioMode) => void
-  hideSweepsToggle?: boolean
 }) {
   const {
     currentTimePeriod,
@@ -303,7 +245,6 @@ function TwombaPortfolioValueSkeleton(props: {
     graphValues,
     portfolioFocus,
     setPortfolioFocus,
-    hideSweepsToggle,
     userId,
   } = props
 
@@ -312,46 +253,35 @@ function TwombaPortfolioValueSkeleton(props: {
     setPortfolioFocus(portfolioFocus === toggleTo ? 'all' : toggleTo)
   }
 
-  const sweepsState = useSweepstakes()
-  const prefersPlay = hideSweepsToggle ? true : sweepsState.prefersPlay
-
   return (
     <Col>
       <Col className={clsx('gap-2')}>
         <Row className="text-ink-800 w-full items-center justify-between text-xl font-semibold">
           Portfolio
           <Row className="items-center gap-2">
-            {!hideSweepsToggle && (
-              <SweepsToggle sweepsEnabled={true} isPlay={prefersPlay} />
-            )}
             <PortfolioLoanButton userId={userId} />
-            <AddFundsButton userId={userId} size="md" />
           </Row>
         </Row>
         <Col className="bg-canvas-0 w-full rounded-lg p-4">
           <Col>
+            {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
             <span
               className={clsx(
                 'cursor-pointer select-none transition-opacity',
                 portfolioFocus == 'all'
-                  ? prefersPlay
-                    ? 'text-violet-600 opacity-100 dark:text-violet-400'
-                    : 'text-amber-700 opacity-100 dark:text-amber-600'
+                  ? 'text-violet-600 opacity-100 dark:text-violet-400'
                   : 'text-ink-1000 opacity-50 hover:opacity-[85%]'
               )}
               onClick={() => togglePortfolioFocus('all')}
             >
               <TokenNumber
-                amount={displayAmounts(
-                  graphValues.net,
-                  prefersPlay ? portfolioValues?.net : portfolioValues?.netCash
-                )}
+                amount={displayAmounts(graphValues.net, portfolioValues?.net)}
                 className={clsx(
                   'text-3xl font-bold transition-all sm:text-4xl'
                 )}
                 isInline
                 coinClassName="top-[0.25rem] sm:top-[0.1rem]"
-                coinType={prefersPlay ? 'mana' : 'sweepies'}
+                coinType="mana"
               />
               <span
                 className={clsx(
@@ -363,61 +293,46 @@ function TwombaPortfolioValueSkeleton(props: {
             </span>
             <Row className="-mr-4 mt-2 gap-2">
               <PortfolioGraphNumber
-                prefersPlay={prefersPlay}
                 numberType={'balance'}
                 descriptor="balance"
                 portfolioFocus={portfolioFocus}
                 displayedAmount={displayAmounts(
                   graphValues.balance,
-                  prefersPlay
-                    ? portfolioValues?.balance
-                    : portfolioValues?.cashBalance
+                  portfolioValues?.balance
                 )}
                 className={clsx(
                   portfolioFocus == 'balance'
-                    ? prefersPlay
-                      ? 'bg-violet-700 text-white'
-                      : 'bg-amber-700 text-white'
+                    ? 'bg-violet-700 text-white'
                     : 'bg-canvas-50 text-ink-1000'
                 )}
                 onClick={() => togglePortfolioFocus('balance')}
               />
               <PortfolioGraphNumber
-                prefersPlay={prefersPlay}
                 numberType={'investment'}
                 descriptor="invested"
                 portfolioFocus={portfolioFocus}
                 displayedAmount={displayAmounts(
                   graphValues.invested,
-                  prefersPlay
-                    ? portfolioValues?.invested
-                    : portfolioValues?.cashInvested
+                  portfolioValues?.invested
                 )}
                 className={clsx(
                   portfolioFocus == 'investment'
-                    ? prefersPlay
-                      ? 'bg-violet-700 text-white'
-                      : 'bg-amber-700 text-white'
+                    ? 'bg-violet-700 text-white'
                     : 'bg-canvas-50 text-ink-1000'
                 )}
                 onClick={() => togglePortfolioFocus('investment')}
               />
               <PortfolioGraphNumber
-                prefersPlay={prefersPlay}
                 numberType={'profit'}
                 descriptor="profit"
                 portfolioFocus={portfolioFocus}
                 displayedAmount={displayAmounts(
                   graphValues.profit,
-                  prefersPlay
-                    ? portfolioValues?.profit
-                    : portfolioValues?.cashProfit
+                  portfolioValues?.profit
                 )}
                 className={clsx(
                   portfolioFocus == 'profit'
-                    ? prefersPlay
-                      ? 'bg-violet-700 text-white'
-                      : 'bg-amber-700 text-white'
+                    ? 'bg-violet-700 text-white'
                     : 'bg-canvas-50 text-ink-1000'
                 )}
                 onClick={() => togglePortfolioFocus('profit')}

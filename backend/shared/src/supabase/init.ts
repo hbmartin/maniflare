@@ -5,79 +5,23 @@ import { HOUR_MS, MINUTE_MS } from 'common/util/time'
 import * as pgPromise from 'pg-promise'
 import { IDatabase, ITask } from 'pg-promise'
 import { IClient } from 'pg-promise/typescript/pg-subset'
-import { getMonitoringContext } from 'shared/monitoring/context'
-import { FAST_TICK_TX_TAG } from 'shared/perps/oracle-tick-bounds'
-import { METRICS_INTERVAL_MS } from 'shared/monitoring/metric-writer'
-import { LOCAL_ONLY, isProd, log, metrics } from '../utils'
+import { LOCAL_ONLY, isProd, log } from '../utils'
 export { type SupabaseClient } from 'common/supabase/utils'
 
 export const pgp = pgPromise({
   error(err: any, e: pgPromise.IEventContext) {
     // Read more: https://node-postgres.com/apis/pool#error
-    // Serialization failures (40001) are expected contention under the perp
-    // engine's advisory-lock + SERIALIZABLE pattern and are retried by
-    // transactWithRetries. Log one line instead of the full client/event
-    // dump (the entire pg client state), and keep them below the ERROR
-    // severity that GCP log-based alerts page on.
+    // Serialization failures (40001) are expected contention and are retried
+    // by transactWithRetries. Log one line instead of the full client/event
+    // dump (the entire pg client state).
     if (err?.code === '40001') {
       log.warn(`pg serialization failure (retried): ${err.message}`)
-      return
-    }
-    // The fast oracle tick sets its own lock/statement timeouts and treats
-    // hitting them as a skipped slot, not a fault. This handler runs before
-    // any caller-level downgrade, so without scoping it here that deliberate
-    // behaviour still lands in ERROR telemetry on every contended tick.
-    // Narrow on the tag: the same codes from any other caller stay ERROR,
-    // because nobody else asked for them.
-    if (
-      e?.ctx?.tag === FAST_TICK_TX_TAG &&
-      (err?.code === '55P03' || err?.code === '57014')
-    ) {
-      log.warn(
-        `perp oracle tick gave up its slot (${err.code}): ${err.message}`
-      )
       return
     }
     log.error('pgPromise background error', {
       error: err,
       event: e,
     })
-  },
-  disconnect() {
-    metrics.inc('pg/connections_disconnected')
-  },
-  transact(e) {
-    if (e.ctx.finish) {
-      const { ctx } = e
-      const { duration, success } = ctx
-      if (!duration) return
-      const successStr = success ? 'true' : 'false'
-
-      const mctx = getMonitoringContext()
-      if (mctx?.baseEndpoint) {
-        metrics.push('pg/transaction_duration', duration, {
-          baseEndpoint: mctx.baseEndpoint,
-          successStr,
-        })
-      } else if (mctx?.job) {
-        metrics.push('pg/transaction_duration', duration, {
-          job: mctx.job,
-          successStr,
-        })
-      } else {
-        metrics.push('pg/transaction_duration', duration, { successStr })
-      }
-    }
-  },
-  query() {
-    const ctx = getMonitoringContext()
-    if (ctx?.baseEndpoint) {
-      metrics.inc('pg/query_count', { baseEndpoint: ctx.baseEndpoint })
-    } else if (ctx?.job) {
-      metrics.inc('pg/query_count', { job: ctx.job })
-    } else {
-      metrics.inc('pg/query_count')
-    }
   },
 })
 
@@ -234,17 +178,6 @@ export function createSupabaseDirectClient(opts?: {
     statement_timeout: statementTimeout,
     max: 40,
   })
-  const pool = client.$pool
-  pool.on('connect', () => metrics.inc('pg/connections_established'))
-  pool.on('remove', () => metrics.inc('pg/connections_terminated'))
-  pool.on('acquire', () => metrics.inc('pg/connections_acquired'))
-  pool.on('release', () => metrics.inc('pg/connections_released'))
-  setInterval(() => {
-    metrics.set('pg/pool_connections', pool.waitingCount, { state: 'waiting' })
-    metrics.set('pg/pool_connections', pool.idleCount, { state: 'idle' })
-    metrics.set('pg/pool_connections', pool.expiredCount, { state: 'expired' })
-    metrics.set('pg/pool_connections', pool.totalCount, { state: 'total' })
-  }, METRICS_INTERVAL_MS)
 
   pgpDirect = client
   return pgpDirect

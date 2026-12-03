@@ -15,8 +15,6 @@ import { useEffect, useState } from 'react'
 import { SEO } from 'web/components/SEO'
 import { BETTORS } from 'common/user'
 import { useUser } from 'web/hooks/use-user'
-import { InfoTooltip } from 'web/components/widgets/info-tooltip'
-import { getUserReferralsInfo } from 'common/supabase/referrals'
 import { db } from 'web/lib/supabase/db'
 import { getCreatorRank, getProfitRank } from 'web/lib/supabase/users'
 import { type LiteGroup, TOPIC_KEY } from 'common/group'
@@ -34,18 +32,16 @@ const LEADERBOARD_TYPES = [
   { name: 'Loss', value: 'loss' },
   { name: 'Volume', value: 'volume' },
   { name: 'Creators', value: 'creator' },
-  { name: 'Referrals', value: 'referral' },
 ] as const
 
 type LeaderboardType = (typeof LEADERBOARD_TYPES)[number]['value']
 
 type Entry = LeaderboardEntry & {
-  totalReferredProfit?: number
   isBannedFromPosting?: boolean
 }
 type MyEntry = Omit<Entry, 'userId'>
 type MyScores = {
-  [key in LeaderboardType]?: { mana: MyEntry; cash: MyEntry }
+  [key in LeaderboardType]?: MyEntry
 }
 
 export default function Leaderboards() {
@@ -62,47 +58,20 @@ export default function Leaderboards() {
     ;(async () => {
       const profitRank = await getProfitRank(user.id)
       const tradersRank = await getCreatorRank(user.id)
-      const referrerInfo = await getUserReferralsInfo(user.id, db)
 
       const p = await getCurrentPortfolio(user.id, db)
-      let manaProfit = 0,
-        cashProfit = 0
-      if (p) {
-        manaProfit =
-          p.profit ??
-          p.balance + p.spiceBalance + p.investmentValue - p.totalDeposits
-        cashProfit = p.cashBalance + p.cashInvestmentValue - p.totalCashDeposits
-      }
+      const manaProfit = p
+        ? p.profit ?? p.balance + p.investmentValue - p.totalDeposits
+        : 0
 
       const { count: numUsers } = await db
         .from('users')
         .select('*', { head: true, count: 'exact' })
 
       setMyScores({
-        profit: {
-          mana: { rank: profitRank, score: manaProfit },
-          cash: { rank: profitRank, score: cashProfit },
-        },
-        loss: {
-          mana: { rank: numUsers ?? NaN - profitRank, score: manaProfit },
-          cash: { rank: numUsers ?? NaN - profitRank, score: cashProfit },
-        },
-        creator: {
-          mana: { rank: tradersRank, score: user.creatorTraders.allTime },
-          cash: { rank: tradersRank, score: user.creatorTraders.allTime },
-        },
-        referral: {
-          mana: {
-            rank: referrerInfo.rank,
-            score: referrerInfo.total_referrals ?? 0,
-            totalReferredProfit: referrerInfo.total_referred_profit ?? 0,
-          },
-          cash: {
-            rank: referrerInfo.rank,
-            score: referrerInfo.total_referrals ?? 0,
-            totalReferredProfit: referrerInfo.total_referred_cash_profit ?? 0,
-          },
-        },
+        profit: { rank: profitRank, score: manaProfit },
+        loss: { rank: numUsers ?? NaN - profitRank, score: manaProfit },
+        creator: { rank: tradersRank, score: user.creatorTraders.allTime },
       })
     })()
   }, [user?.id])
@@ -134,7 +103,7 @@ export default function Leaderboards() {
 
   const shouldInsertMe =
     user && entries && !entries.find((e) => e.userId === user.id) && !topic
-  const data = myScores?.[type]?.mana
+  const data = myScores?.[type]
   const myEntry = shouldInsertMe && data ? { userId: user.id, ...data } : null
 
   const allColumns: { [key in LeaderboardType]: LeaderboardColumn<Entry>[] } = {
@@ -160,19 +129,6 @@ export default function Leaderboards() {
     creator: [
       { header: 'Traders', renderCell: (c) => formatWithCommas(c.score) },
     ],
-
-    referral: [
-      { header: 'Referrals', renderCell: (c) => c.score },
-      {
-        header: (
-          <span className="flex items-center gap-1">
-            Referred profits
-            <InfoTooltip text="Total profit earned by referred users" />
-          </span>
-        ),
-        renderCell: (c) => formatMoney(c.totalReferredProfit ?? 0, token),
-      },
-    ],
   }
 
   const columns = allColumns[type]
@@ -181,7 +137,7 @@ export default function Leaderboards() {
     <Page trackPageView={'leaderboards'}>
       <SEO
         title="Leaderboards"
-        description={`Manifold's leaderboards show the top ${BETTORS}, question creators, and referrers.`}
+        description={`Manifold's leaderboards show the top ${BETTORS} and question creators.`}
         url="/leaderboards"
       />
 
@@ -218,9 +174,7 @@ export default function Leaderboards() {
 
         {/* Filters */}
         <Row className="flex-wrap items-center gap-3">
-          {type !== 'referral' && (
-            <TopicPillSelector topic={topic} setTopic={setTopic} />
-          )}
+          <TopicPillSelector topic={topic} setTopic={setTopic} />
           <button
             onClick={refresh}
             className="text-ink-400 hover:text-ink-600 hover:bg-canvas-100 rounded p-1.5 transition-colors"

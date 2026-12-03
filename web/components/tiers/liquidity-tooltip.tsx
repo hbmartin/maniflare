@@ -1,15 +1,14 @@
 import { Placement } from '@floating-ui/react'
 import clsx from 'clsx'
-import { Contract, isMultiCpmm } from 'common/contract'
-import { getPerpBackingPool } from 'common/perps/amm'
-import { formatWithToken } from 'common/util/format'
-
-import { Tooltip } from '../widgets/tooltip'
 import { BsDroplet, BsDropletFill, BsDropletHalf } from 'react-icons/bs'
+
+import { Contract, isMultiCpmm } from 'common/contract'
 import {
   getTierIndexFromLiquidity,
   getTierIndexFromLiquidityAndAnswers,
 } from 'common/tier'
+import { formatWithToken } from 'common/util/format'
+import { Tooltip } from '../widgets/tooltip'
 
 export function LiquidityTooltip(props: {
   contract: Contract
@@ -20,33 +19,27 @@ export function LiquidityTooltip(props: {
   const { contract, className, placement = 'bottom', iconClassName } = props
   const { mechanism } = contract
 
-  const isCashContract = contract.token === 'CASH'
-  const isPerp = contract.mechanism === 'perp'
   const hasAnswers = isMultiCpmm(contract)
-  const totalLiquidity = isPerp
-    ? getPerpBackingPool(contract.poolLong, contract.poolShort)
-    : 'totalLiquidity' in contract
-    ? contract.totalLiquidity
-    : 0
+  const totalLiquidity =
+    'totalLiquidity' in contract ? contract.totalLiquidity : 0
   const liquidityTier = hasAnswers
     ? getTierIndexFromLiquidityAndAnswers(
         totalLiquidity,
         contract.answers.length
       ) - 1
     : getTierIndexFromLiquidity(totalLiquidity)
-  if (!isMultiCpmm(contract) && mechanism !== 'cpmm-1' && mechanism !== 'perp')
-    return <></>
+  if (!isMultiCpmm(contract) && mechanism !== 'cpmm-1') return <></>
   const amount = totalLiquidity
   return (
     <Tooltip
       text={`${formatWithToken({
         amount,
-        token: isCashContract ? 'CASH' : 'M$',
-      })} in ${isPerp ? 'current backing pools' : 'liquidity subsidies'} ${
+        token: 'M$',
+      })} in liquidity subsidies ${
         hasAnswers
           ? `(per answer: ${formatWithToken({
               amount: amount / contract.answers.length,
-              token: isCashContract ? 'CASH' : 'M$',
+              token: 'M$',
               short: true,
             })})`
           : ''
@@ -64,7 +57,7 @@ export function LiquidityTooltip(props: {
       )}
       {formatWithToken({
         amount,
-        token: isCashContract ? 'CASH' : 'M$',
+        token: 'M$',
         short: true,
       })}
     </Tooltip>

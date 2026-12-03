@@ -3,7 +3,6 @@ import {
   getDeterministicABTestVariant,
 } from 'common/ab-test'
 import { track } from 'web/lib/service/analytics'
-import { ensureDeviceToken } from 'web/lib/util/device-token'
 import { useEffectCheckEquality } from './use-effect-check-equality'
 import { useState } from 'react'
 import { auth } from 'web/lib/firebase/users'
@@ -47,7 +46,8 @@ export const useABTestAssignment = <T extends string>(
   useEffectCheckEquality(() => {
     if (!isReady) return
     const assignmentUnit = options?.userId ? 'user' : 'device'
-    const assignmentId = options?.userId ?? ensureDeviceToken()
+    // Only signed-in users are assigned; there's no anonymous device id.
+    const assignmentId = options?.userId
     if (!assignmentId) return
     const variant = getDeterministicABTestVariant(
       testName,

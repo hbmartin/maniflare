@@ -36,7 +36,6 @@ import {
 } from 'common/contract'
 import { ContractMetric, isSummary } from 'common/contract-metric'
 import { isAdminId, isModId } from 'common/envs/constants'
-import { canStaffAddSportsAnswers } from 'common/sports'
 import { User } from 'common/user'
 import { buildArray } from 'common/util/array'
 import { floatingEqual } from 'common/util/math'
@@ -227,8 +226,7 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
       !userHasAnyBan &&
       (addAnswersMode === 'ANYONE' ||
         (addAnswersMode === 'ONLY_CREATOR' &&
-          (user.id === contract.creatorId ||
-            canStaffAddSportsAnswers(contract, user.id)))) &&
+          user.id === contract.creatorId)) &&
       tradingAllowed(contract) &&
       !privateUser?.blockedByUserIds.includes(contract.creatorId) &&
       unresolvedAnswers.length < getMaximumAnswers(shouldAnswersSumToOne)

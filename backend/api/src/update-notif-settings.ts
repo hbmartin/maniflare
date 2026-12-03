@@ -1,5 +1,4 @@
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { updatePrivateUser } from 'shared/supabase/users'
 import { APIError, type APIHandler } from './helpers/endpoint'
 import { broadcastUpdatedPrivateUser } from 'shared/websockets/helpers'
 import {
@@ -20,11 +19,6 @@ export const updateNotifSettings: APIHandler<'update-notif-settings'> = async (
     throw new APIError(400, 'Invalid notification preference type')
   }
   const pg = createSupabaseDirectClient()
-  if (type === 'opt_out_all' && medium === 'mobile') {
-    await updatePrivateUser(pg, auth.uid, {
-      interestedInPushNotifications: !enabled,
-    })
-  }
   await pg.tx(async (tx) => {
     // Lock before resolving inherited settings so concurrent toggles keep
     // each other's changes.

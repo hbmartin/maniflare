@@ -2,40 +2,33 @@ import {
   log,
   revalidateContractStaticProps,
   getContract,
-  getUser,
   getUsers,
 } from 'shared/utils'
 import { Bet, LimitBet } from 'common/bet'
 import { Contract, isMultiCpmm } from 'common/contract'
-import { paysLegacyReferralHalves, User } from 'common/user'
+import { User } from 'common/user'
 import { groupBy, sortBy, sumBy } from 'lodash'
 import { filterDefined } from 'common/util/array'
 import {
   createBetFillNotification,
   createBetReplyToCommentNotification,
-  createFollowSuggestionNotification,
   createLimitBetCanceledNotification,
   createNewBettorNotification,
-  createReferralNotification,
 } from 'shared/create-notification'
-import { payBettingStreak } from 'shared/betting-streak-bonus'
 import {
   createSupabaseDirectClient,
   SupabaseDirectClient,
 } from 'shared/supabase/init'
-import { runTransactionWithRetries } from 'shared/transact-with-retries'
 import { addToLeagueIfNotInOne } from 'shared/generate-leagues'
 import { getCommentSafe } from 'shared/supabase/contract-comments'
 import { getBetsRepliedToComment } from 'shared/supabase/bets'
 import { updateData } from 'shared/supabase/utils'
 import {
-  LEGACY_REFERRAL_BET_BONUS,
   MAX_TRADERS_FOR_BIG_BONUS,
   SMALL_UNIQUE_BETTOR_LIQUIDITY,
   UNIQUE_BETTOR_LIQUIDITY,
 } from 'common/economy'
 import { UniqueBettorBonusTxn } from 'common/txn'
-import { payReferralBonus } from 'shared/referral-bonus'
 import { Answer } from 'common/answer'
 import {
   addHouseSubsidy,
@@ -180,28 +173,12 @@ export const onCreateBets = async (result: ExecuteNewBetResult) => {
     (b) => b.createdTime
   )
 
-  // We only update the following (streaks, etc.) for non-redemption, non-api bets
+  // We only update the following for non-redemption, non-api bets
   if (nonRedemptionNonApiBets.length === 0) return
 
   const earliestBet = nonRedemptionNonApiBets[0]
 
   await Promise.all([
-    !originalBettor.lastBetTime &&
-      (await createFollowSuggestionNotification(
-        originalBettor.id,
-        contract,
-        pg
-      )),
-    !originalBettor.lastBetTime &&
-      originalBettor.referredByUserId &&
-      (await payReferralBetBonus(originalBettor)),
-    streakIncremented &&
-      (await payBettingStreak(
-        originalBettor,
-        contract,
-        `/${contract.creatorUsername}/${contract.slug}/bets/${earliestBet.id}`,
-        earliestBet.id
-      )),
     replyBet &&
       (await handleBetReplyToComment(replyBet, contract, originalBettor, pg)),
     creatorBonusTxn &&
@@ -216,45 +193,6 @@ export const onCreateBets = async (result: ExecuteNewBetResult) => {
       ),
     addToLeagueIfNotInOne(pg, originalBettor.id),
   ])
-}
-
-// Pays the referrer the legacy first-bet half (LEGACY_REFERRAL_BET_BONUS) when
-// a user referred before signup-time referral payouts places their very first
-// bet. Referrals recorded since then were settled at signup (refer-user.ts),
-// even when the referrer's tier paid nothing, and never reach the payout.
-export const payReferralBetBonus = async (referredUser: User) => {
-  const referrerId = referredUser.referredByUserId
-  if (!referrerId || !paysLegacyReferralHalves(referredUser)) return
-  if (referrerId === referredUser.id) {
-    log(`Skipped referral first-bet bonus - self-referral for ${referredUser.id}`)
-    return
-  }
-
-  const referrer = await getUser(referrerId)
-  if (!referrer) return
-
-  // SERIALIZABLE isolation + retry: protects payReferralBonus's dedupe SELECT
-  // against concurrent first-bet calls (e.g. two tabs, parallel API requests)
-  // that would otherwise both miss the dedup and double-pay.
-  const result = await runTransactionWithRetries((tx) =>
-    payReferralBonus(tx, {
-      referrer,
-      referredUserId: referredUser.id,
-      referredContractId: referredUser.referredByContractId,
-      bonusType: 'first_bet',
-      baseAmount: LEGACY_REFERRAL_BET_BONUS,
-    })
-  )
-
-  if (result) {
-    await createReferralNotification(
-      referrer.id,
-      referredUser,
-      result.toString(),
-      undefined,
-      'first_bet'
-    )
-  }
 }
 
 const debounceRevalidateContractStaticProps = (contract: Contract) => {

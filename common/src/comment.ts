@@ -3,7 +3,7 @@ import { type ContractToken, type Visibility } from './contract'
 
 export const MAX_COMMENT_LENGTH = 10000
 
-export type AnyCommentType = OnContract | OnPost
+export type AnyCommentType = OnContract
 
 // Currently, comments are created after the bet, not atomically with the bet.
 // They're uniquely identified by the pair contractId/betId.
@@ -27,7 +27,6 @@ export type Comment<T extends AnyCommentType = AnyCommentType> = {
   hidden?: boolean
   hiddenTime?: number
   hiderId?: string
-  hiddenOnYap?: boolean
   pinned?: boolean
   pinnedTime?: number
   pinnerId?: string
@@ -73,10 +72,6 @@ export type OnContract = {
 
   bountyAwarded?: number
   betReplyAmountsByOutcome?: { [outcome: string]: number }
-
-  isRepost?: boolean
-  // The Yap post this comment was posted alongside
-  socialPostId?: string
 }
 
 // Comment content is capped by its serialized JSON size.
@@ -87,10 +82,3 @@ export type ContractComment = Comment<OnContract>
 export type CommentWithTotalReplies = ContractComment & {
   totalReplies?: number
 }
-export type OnPost = {
-  commentType: 'post'
-  postId: string
-  postSlug?: string // only available via get-comments api
-  postTitle?: string // only available via get-comments api
-}
-export type PostComment = Comment<OnPost>

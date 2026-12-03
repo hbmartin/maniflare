@@ -6,8 +6,6 @@ jest.mock('../websockets/helpers', () => ({
   broadcastUpdatedUser: jest.fn(),
 }))
 // Pulled in by ./contracts at import time; unused by the writes under test.
-jest.mock('shared/helpers/openai-utils', () => ({}))
-jest.mock('shared/helpers/prompt-ai', () => ({}))
 
 import { LimitBet } from 'common/bet'
 import { Row } from 'common/supabase/utils'

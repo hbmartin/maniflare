@@ -11,7 +11,7 @@ import { convertContract } from 'common/supabase/contracts'
 import { HOUR_MS } from 'common/util/time'
 import { log } from 'shared/monitoring/log'
 import { getContractsDirect } from 'shared/supabase/contracts'
-import { cleanContractForStaticProps } from 'api/get-related-markets'
+import { Contract } from 'common/contract'
 
 type cacheType = {
   groupContractIds: string[]
@@ -51,13 +51,7 @@ export const getRelatedMarketsByGroup: APIHandler<
         and other_contracts.resolution_time is null
         and other_contracts.visibility = 'public'
         and other_contracts.deleted = false
-        and (
-          other_contracts.close_time > now()
-          or (
-            other_contracts.mechanism = 'perp'
-            and other_contracts.close_time is null
-          )
-        )
+        and other_contracts.close_time > now()
         and other_contracts.id != $1
         and other_contracts.creator_id != contracts.creator_id
     ),
@@ -81,13 +75,7 @@ export const getRelatedMarketsByGroup: APIHandler<
         and other_contracts.resolution_time is null
         and other_contracts.visibility = 'public'
         and other_contracts.deleted = false
-        and (
-          other_contracts.close_time > now()
-          or (
-            other_contracts.mechanism = 'perp'
-            and other_contracts.close_time is null
-          )
-        )
+        and other_contracts.close_time > now()
         and other_contracts.id != $1
         and other_contracts.creator_id = contracts.creator_id
     ),
@@ -137,3 +125,14 @@ const refreshedRelatedMarkets = async (
     groupContracts: eligibleContracts.map(cleanContractForStaticProps),
   }
 }
+
+const cleanContractForStaticProps = (c: Contract) =>
+  ({
+    ...c,
+    description: '',
+    answers:
+      c.outcomeType === 'MULTI_NUMERIC' || c.outcomeType === 'DATE'
+        ? c.answers
+        : [],
+    groupSlugs: [],
+  } as Contract)

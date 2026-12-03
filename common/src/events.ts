@@ -37,10 +37,6 @@ const ShareEventNames = [
   'copy group link',
   'copy manalink',
   'copy ad link',
-  'copy post link',
-  'copy referral link',
-  'copy weekly profit link',
-  'copy twitch link',
   'copy styles link',
   'copy comment link',
 ] as const

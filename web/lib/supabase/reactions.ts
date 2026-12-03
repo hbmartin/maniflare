@@ -32,12 +32,7 @@ export async function getLikedContracts(userId: string) {
   const contracts = await run(
     db
       .from('contracts')
-      // The perp badge needs the ticker (and the feed id it falls back on);
-      // pulled as scalar JSON paths rather than loading every liked
-      // contract's full data blob for the sake of a few perps.
-      .select(
-        'id, question, slug, outcome_type, ticker:data->>ticker, oracle_feed_id:data->>oracleFeedId'
-      )
+      .select('id, question, slug, outcome_type')
       .in(
         'id',
         reacts.data.map((r) => r.content_id)
@@ -52,8 +47,6 @@ export type LikedContractRow = {
   question: string | null
   slug: string | null
   outcome_type: string | null
-  ticker: string | null
-  oracle_feed_id: string | null
 }
 
 export async function getLikedContractsCount(userId: string) {

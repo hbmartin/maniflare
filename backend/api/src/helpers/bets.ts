@@ -8,23 +8,13 @@ import { MarginalBet } from 'common/calculate-metrics'
 import { Contract, MarketContract, isMultiCpmm } from 'common/contract'
 import { ContractMetric, isSummary } from 'common/contract-metric'
 import { getUniqueBettorBonusAmount } from 'common/economy'
-import {
-  BANNED_TRADING_USER_IDS,
-  PARTNER_USER_IDS,
-} from 'common/envs/constants'
+import { BANNED_TRADING_USER_IDS } from 'common/envs/constants'
 import { CandidateBet } from 'common/new-bet'
 import { convertBet } from 'common/supabase/bets'
 import { convertAnswer, convertContract } from 'common/supabase/contracts'
 import { convertUser } from 'common/supabase/users'
 import { UniqueBettorBonusTxn } from 'common/txn'
-import { User, UserBan } from 'common/user'
-import {
-  getEffectiveBonusMultiplier,
-  resolveEffectiveTier,
-  roundTierBonus,
-  SUPPORTER_ENTITLEMENT_IDS,
-} from 'common/supporter-config'
-import { convertEntitlement } from 'common/shop/types'
+import { isBonusBlocked, User, UserBan } from 'common/user'
 import { floatingEqual } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
 import {
@@ -164,36 +154,14 @@ export const fetchContractBetDataAndValidate = async (
     select * from user_bans where user_id = $1 and ended_at is null and (end_time is null or end_time > now());
     -- Creator user for bonus eligibility check
     select * from users where id = (select creator_id from contracts where id = $2);
-    -- Creator's active supporter entitlements: subscription wins in
-    -- resolveEffectiveTier, so the creator's unique-trader bonus must see them.
-    -- (convertUser doesn't load entitlements, so without this a subscriber
-    -- creator would be mis-tiered as free.)
-    select user_id, entitlement_id, granted_time, expires_time, enabled, auto_renew, metadata
-      from user_entitlements
-      where user_id = (select creator_id from contracts where id = $2)
-        and entitlement_id in ($5:list)
-        and enabled = true
-        and (expires_time is null or expires_time > now());
   `,
-    [
-      uid,
-      contractId,
-      answerIds ?? null,
-      outcome,
-      [...SUPPORTER_ENTITLEMENT_IDS],
-    ]
+    [uid, contractId, answerIds ?? null, outcome]
   )
   const results = await pgTrans.multi(queries)
   const user = convertUser(results[0][0])
   const contract = convertContract(results[1][0])
   const creatorRow = results[8]?.[0]
   const creator = creatorRow ? convertUser(creatorRow) : undefined
-  // Attach the creator's active supporter entitlements (loaded above) so
-  // resolveEffectiveTier recognizes a subscriber creator — otherwise their
-  // unique-trader bonus is computed at the free tier.
-  if (creator) {
-    creator.entitlements = (results[9] ?? []).map(convertEntitlement)
-  }
   const answers = results[2].map(convertAnswer)
   const unfilledBets = results[3].map(convertBet) as (LimitBet & {
     balance: number
@@ -241,11 +209,6 @@ export const fetchContractBetDataAndValidate = async (
   if (!contract) throw new APIError(404, 'Contract not found.')
   if (contract.mechanism === 'none' || contract.mechanism === 'qf')
     throw new APIError(400, 'This is not a market')
-  if (contract.mechanism === 'perp')
-    throw new APIError(
-      400,
-      'Perp markets use the /place-perp-trade endpoint instead.'
-    )
 
   if (isMultiCpmm(contract))
     contract.answers = sortBy(
@@ -621,11 +584,6 @@ export const getUniqueBettorBonusQuery = (
   const isUnfilledLimitOrder =
     bet.limitProb !== undefined && (!bet.fills || bet.fills.length === 0)
 
-  const isPartner =
-    PARTNER_USER_IDS.includes(contract.creatorId) &&
-    // Require the contract creator to also be the answer creator for real-money bonus.
-    creatorId === contract.creatorId
-
   if (
     isCreator ||
     isBot ||
@@ -645,21 +603,11 @@ export const getUniqueBettorBonusQuery = (
     'answers' in contract ? contract.answers.length : 0
   )
 
-  // Scale by creator's effective tier. Bonus-blocked creators get a reduced
-  // amount (0.5x) instead of zero; everyone else (flagged included — see
-  // TIER_BENEFITS.restricted) gets the full base amount. If creator wasn't
-  // passed in, assume free for backwards compatibility.
-  const creatorTier = creator
-    ? resolveEffectiveTier({
-        entitlements: creator.entitlements,
-        bonusEligibility: creator.bonusEligibility,
-      })
-    : 'free'
-  const uniqueTraderMultiplier = getEffectiveBonusMultiplier(
-    creatorTier,
-    'uniqueTrader'
-  )
-  const bonusAmount = roundTierBonus(baseBonusAmount * uniqueTraderMultiplier)
+  // Bonus-blocked creators (e.g. super-banned) get a reduced amount (0.5x)
+  // instead of zero; everyone else gets the full base amount.
+  const uniqueTraderMultiplier = creator && isBonusBlocked(creator) ? 0.5 : 1
+  const bonusAmount =
+    Math.round(baseBonusAmount * uniqueTraderMultiplier * 100) / 100
 
   if (bonusAmount <= 0) {
     return {
@@ -672,8 +620,6 @@ export const getUniqueBettorBonusQuery = (
     contractId: contract.id,
     uniqueNewBettorId: bettor.id,
     answerId,
-    isPartner,
-    effectiveTier: creatorTier,
     uniqueTraderMultiplier,
   })
 

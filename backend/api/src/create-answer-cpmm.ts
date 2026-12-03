@@ -24,7 +24,6 @@ import { ContractMetric } from 'common/contract-metric'
 import { isAdminId } from 'common/envs/constants'
 import { noFees } from 'common/fees'
 import { getBetDownToOneMultiBetInfo } from 'common/new-bet'
-import { canStaffAddSportsAnswers } from 'common/sports'
 import { convertBet } from 'common/supabase/bets'
 import { getAnswerCostFromLiquidity } from 'common/tier'
 import { User } from 'common/user'
@@ -106,7 +105,7 @@ const verifyContract = async (contractId: string, creatorId: string) => {
   const contract = await getContractSupabase(contractId)
   if (!contract) throw new APIError(404, 'Contract not found')
   if (contract.token !== 'MANA') {
-    throw new APIError(403, 'Cannot add answers to sweepstakes question')
+    throw new APIError(403, 'Can only add answers to mana questions')
   }
   if (!isMultiCpmm(contract))
     throw new APIError(403, 'Requires a cpmm multiple choice contract')
@@ -126,8 +125,7 @@ const verifyContract = async (contractId: string, creatorId: string) => {
   if (
     contract.addAnswersMode === 'ONLY_CREATOR' &&
     contract.creatorId !== creatorId &&
-    !isAdminId(creatorId) &&
-    !canStaffAddSportsAnswers(contract, creatorId)
+    !isAdminId(creatorId)
   ) {
     throw new APIError(403, 'Only the creator or an admin can create an answer')
   }

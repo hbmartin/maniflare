@@ -1,0 +1,61 @@
+import { sql } from 'drizzle-orm'
+import {
+  check,
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core'
+
+import { nowMs } from './helpers'
+
+export const schedulerInfo = sqliteTable(
+  'scheduler_info',
+  {
+    id: integer('id').primaryKey(),
+    jobName: text('job_name').notNull(),
+    lastStartTime: integer('last_start_time'),
+    lastEndTime: integer('last_end_time'),
+    createdTime: integer('created_time').notNull().default(nowMs()),
+  },
+  (t) => [uniqueIndex('scheduler_info_job_name_key').on(t.jobName)]
+)
+
+// Admin kill switch for trading, keyed by token ('MANA').
+export const systemTradingStatus = sqliteTable('system_trading_status', {
+  token: text('token').primaryKey(),
+  status: integer('status', { mode: 'boolean' }).notNull(),
+})
+
+export const auditEvents = sqliteTable(
+  'audit_events',
+  {
+    id: integer('id').primaryKey(),
+    name: text('name').notNull(),
+    userId: text('user_id').notNull(),
+    contractId: text('contract_id'),
+    commentId: text('comment_id'),
+    betId: text('bet_id'),
+    data: text('data', { mode: 'json' }).$type<Record<string, any>>(),
+    createdTime: integer('created_time').notNull().default(nowMs()),
+  },
+  // New in the port: unresolve looks up a market's latest 'resolve market'.
+  (t) => [index('audit_events_contract_name').on(t.contractId, t.name)]
+)
+
+export const platformCalibration = sqliteTable('platform_calibration', {
+  id: integer('id').primaryKey(),
+  data: text('data', { mode: 'json' }).$type<Record<string, any>>().notNull(),
+  createdTime: integer('created_time').notNull().default(nowMs()),
+})
+
+// Always empty. The D1 facade's tx.assert() inserts ok = 0 here to abort an
+// atomic batch when an invariant is violated.
+export const assertions = sqliteTable(
+  '_assertions',
+  {
+    ok: integer('ok').notNull(),
+  },
+  () => [check('assertions_ok', sql`ok = 1`)]
+)

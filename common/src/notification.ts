@@ -61,52 +61,21 @@ export type notification_source_types =
   | 'group'
   | 'user'
   | 'bonus' // strictly unique bettor bonuses atm
-  | 'betting_streak_bonus'
   | 'betting_streak_expiring'
   | 'betting_streak_freeze_used'
   | 'loan'
   | 'tip_and_like'
   | 'badge'
-  | 'signup_bonus'
   | 'comment_like'
   | 'contract_like'
-  | 'weekly_portfolio_update'
   | 'quest_reward'
   | 'league_change'
   | 'bounty_added'
   | 'mana_payment'
-  | 'referral_program'
   | 'follow_suggestion'
   | 'market_review'
-  | 'comment_on_lover'
-  | 'new_match'
   | 'bet_reply'
-  | 'new_message'
-  | 'post'
-  | 'social_reply'
-  | 'social_mention'
-  | 'social_post_like'
-  | 'social_repost'
-  | 'post_like'
-  | 'post_comment_like'
-  | love_notification_source_types
-  | 'push_notification_bonus'
   | 'airdrop'
-  | 'manifest_airdrop'
-  | 'extra_purchased_mana'
-  | 'payment_status'
-  | 'membership_subscription'
-  | 'prize_winner'
-  | 'charity_champion'
-  | 'merch_order_update'
-  | 'personalized_mana_offer'
-
-export type love_notification_source_types =
-  | 'love_contract'
-  | 'love_comment'
-  | 'love_answer'
-  | 'love_like'
-  | 'love_ship'
 
 export type notification_source_update_types =
   | 'created'
@@ -121,12 +90,8 @@ export type notification_source_update_types =
 export type notification_reason_types =
   | 'on_new_follow'
   | 'contract_from_followed_user'
-  | 'you_referred_user'
-  | 'user_joined_to_bet_on_your_market'
   | 'bet_fill'
   | 'limit_order_cancelled'
-  | 'user_joined_from_your_group_invite'
-  | 'betting_streak_incremented'
   | 'loan_income'
   | 'comment_on_your_contract'
   | 'answer_on_your_contract'
@@ -153,9 +118,6 @@ export type notification_reason_types =
   | 'bounty_added'
   | 'bounty_canceled'
   | 'mana_payment_received'
-  | 'prize_winner'
-  | 'charity_champion_dethroned'
-  | 'charity_champion_eligible'
 
 type notification_descriptions = {
   [key in notification_preference]: {
@@ -166,11 +128,6 @@ type notification_descriptions = {
   }
 }
 export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
-  social_replies: {
-    simple: 'Replies on Yap',
-    detailed: 'Someone replied to your post on Yap',
-    verb: 'replied to your post',
-  },
   all_answers_on_my_markets: {
     simple: 'Answers on your questions',
     detailed: 'Answers on your own questions',
@@ -182,8 +139,8 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
     verb: 'commented on your market',
   },
   betting_streaks: {
-    simple: `Prediction streak bonuses & expirations`,
-    detailed: `Bonuses and expiration notices for prediction streaks made over consecutive days`,
+    simple: `Prediction streak expirations`,
+    detailed: `Expiration notices for prediction streaks made over consecutive days`,
   },
   all_answers_on_watched_markets: {
     simple: 'All new answers',
@@ -216,29 +173,9 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
     simple: 'A user followed you',
     detailed: 'A user followed you',
   },
-  onboarding_flow: {
-    simple: 'Emails to help you get started using Manifold',
-    detailed: 'Emails to help you learn how to use Manifold',
-  },
   probability_updates_on_watched_markets: {
     simple: 'Large changes in probability on questions that you watch',
     detailed: 'Large changes in probability on questions that you watch',
-  },
-  profit_loss_updates: {
-    simple: 'Weekly portfolio updates',
-    detailed: 'Weekly portfolio updates',
-  },
-  prize_drawings: {
-    simple: 'Prize drawings',
-    detailed: 'New prize drawings and prize drawings closing soon',
-  },
-  charity_giveaways: {
-    simple: 'Charity giveaways',
-    detailed: 'New charity giveaways and charity giveaways closing soon',
-  },
-  referral_bonuses: {
-    simple: 'Referring new users',
-    detailed: 'Bonuses you receive from referring a new user',
   },
   resolutions_on_watched_markets: {
     simple: 'All question resolutions',
@@ -266,14 +203,6 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
   league_changed: {
     simple: 'Your league changed',
     detailed: 'When you join, move up, or move down a league',
-  },
-  thank_you_for_purchases: {
-    simple: 'Thank you notes for your purchases',
-    detailed: 'Thank you notes for your purchases',
-  },
-  trending_markets: {
-    simple: 'Weekly interesting questions',
-    detailed: 'Weekly interesting questions',
   },
   unique_bettors_on_your_contract: {
     simple: 'Unique predictors on your questions',
@@ -308,8 +237,8 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
       'Opt out of all notifications excluding your own question closure notifications',
   },
   user_liked_your_content: {
-    simple: 'Likes and re-Yaps',
-    detailed: 'A user liked your content or re-yapped a post',
+    simple: 'Likes',
+    detailed: 'A user liked your content',
   },
   bounty_awarded: {
     simple: 'Bounties you receive',
@@ -347,55 +276,9 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
     simple: 'Review updates on your questions',
     detailed: 'When a user updates their review on your question',
   },
-  new_match: {
-    simple: 'New matches',
-    detailed: 'When you match with another user',
-  },
-  new_message: {
-    simple: 'New messages',
-    detailed: 'When another user messages you',
-  },
-  new_endorsement: {
-    simple: 'New endorsements',
-    detailed: 'When another user endorses you',
-  },
-  new_love_like: {
-    simple: 'New likes',
-    detailed: 'When another user likes you',
-  },
-  new_love_ship: {
-    simple: 'New ships',
-    detailed:
-      'When another user supports a relationship between you and someone else',
-  },
   airdrop: {
     simple: 'You received a gift of mana',
     detailed: 'Manifold has sent you a gift of mana',
-  },
-  manifest_airdrop: {
-    simple: 'You received a gift for attending Manifest',
-    detailed: 'Manifold has sent you a gift for attending Manifest',
-  },
-  extra_purchased_mana: {
-    simple: 'You just received 9x your purchased mana in 2024',
-    detailed: 'Manifold has sent you a gift of 9x your purchased mana in 2024.',
-  },
-  payment_status: {
-    simple: 'Payment updates',
-    detailed: 'Updates on your payment statuses',
-  },
-  membership_subscription: {
-    simple: 'Membership subscription updates',
-    detailed:
-      'Updates when your membership auto-renews or is cancelled due to insufficient balance',
-  },
-  merch_order_update: {
-    simple: 'Merch order updates',
-    detailed: 'Updates when your merch order ships or is canceled',
-  },
-  personalized_mana_offer: {
-    simple: 'Personalized mana sales',
-    detailed: 'Time-limited personalized discounts on mana purchases',
   },
   market_movements: {
     simple: 'Market movements',
@@ -411,37 +294,10 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
     simple: 'Admin notifications',
     detailed: 'Notifications from the Manifold team',
   },
-  all_comments_on_followed_posts: {
-    simple: 'All new comments on posts you follow',
-    detailed: 'All new comments on posts you follow',
-    verb: 'commented',
-  },
-  perp_liquidation: {
-    simple: 'Perp liquidations',
-    detailed: 'When one of your perpetual futures positions is liquidated',
-  },
-  perp_adl: {
-    simple: 'Perp auto-deleveraging',
-    detailed:
-      'When your perpetual futures position is auto-deleveraged (ADL) because the opposing pool is insolvent',
-  },
-  perp_order_failed: {
-    simple: 'Perp orders that did not fill',
-    detailed:
-      'When a queued perpetual futures order is rejected or expires instead of filling',
-  },
 }
 
 export type BettingStreakData = {
   streak: number
-  bonusAmount: number
-  cashAmount?: number
-  // Effective tier at the time the bonus was awarded, so the notification's
-  // flagged label and amounts reflect history and don't change if the user's
-  // standing later changes. Optional for notifications created before this.
-  // Older rows may hold the pre-optional-verification tiers 'unverified' /
-  // 'verified' — read through normalizeRecordedTier.
-  effectiveTier?: string
 }
 
 export type StreakFreezeUsedData = {
@@ -487,14 +343,10 @@ export type UniqueBettorData = {
   min?: number
   max?: number
   isLogScale?: boolean
-  isPartner?: boolean
   totalUniqueBettors?: number
   totalAmountBet?: number
   token?: ContractToken
   bonusAmount?: number
-  // Creator's effective tier at award time, so the flagged label reflects
-  // history rather than the creator's current tier.
-  effectiveTier?: string
 }
 
 export type ReviewNotificationData = {
@@ -529,56 +381,6 @@ export type ManaPaymentData = {
   token?: 'M$' | 'CASH'
 }
 
-export type ExtraPurchasedManaData = {
-  amount: number
-}
-
-export type PaymentCompletedData = {
-  userId: string
-  amount: number
-  currency: string
-  paymentMethodType: string
-  paymentAmountType: string
-}
-
-export type PrizeDrawingNotificationData = {
-  eventType: 'created' | 'ending_soon'
-  sweepstakesNum: number
-  totalPrizeUsd: number
-  closeTime: number
-  // Optional for backward compat — older 'created' notifications didn't
-  // include this. The in-app renderer falls back to a generic format
-  // when missing so historical notifications still render.
-  winnerCount?: number
-}
-
-export type CharityGiveawayNotificationData = {
-  eventType: 'created' | 'ending_soon'
-  giveawayNum: number
-  prizeAmountUsd: number
-  closeTime: number
-}
-
-export type ReferralData = {
-  manaAmount: number
-  cashAmount: number
-}
-
-export type MembershipSubscriptionData = {
-  tierName: string
-  amount: number
-  type: 'renewed' | 'cancelled' | 'expiring_soon'
-  daysUntilExpiry?: number
-  newExpiresTime?: number // Only for renewals
-}
-
-export type PrizeWinnerData = {
-  rank: number
-  prizeLabel: string
-  prizeAmountUsdc: number
-  sweepstakesNum: number
-}
-
 export function getSourceIdForLinkComponent(
   sourceId: string,
   sourceType?: notification_source_types
@@ -602,8 +404,6 @@ export function getSourceUrl(notification: Notification) {
     reason,
   } = notification
 
-  if (sourceType === 'weekly_portfolio_update')
-    return `/week/${sourceUserUsername}/${sourceSlug}`
   if (
     reason === 'market_follows' ||
     reason === 'unique_bettors_on_your_contract'
@@ -611,14 +411,12 @@ export function getSourceUrl(notification: Notification) {
     return `/${sourceContractCreatorUsername}/${sourceContractSlug}`
   if (sourceType === 'follow') return `/${sourceUserUsername}`
   if (sourceType === 'group' && sourceSlug) return `${groupPath(sourceSlug)}`
-  // User referral via contract:
   if (
     sourceContractCreatorUsername &&
     sourceContractSlug &&
     sourceType === 'user'
   )
     return `/${sourceContractCreatorUsername}/${sourceContractSlug}`
-  // User referral:
   if (sourceType === 'user' && !sourceContractSlug)
     return `/${sourceUserUsername}`
   if (sourceContractCreatorUsername && sourceContractSlug) {
@@ -644,36 +442,23 @@ export function getSourceUrl(notification: Notification) {
 export const ReactionNotificationTypes: Partial<notification_source_types>[] = [
   'comment_like',
   'contract_like',
-  'social_post_like',
-  'social_repost',
-  'post_like',
-  'post_comment_like',
 ]
 
 export const BalanceChangeNotificationTypes: NotificationReason[] = [
   'loan_income',
   // bonuses
-  'betting_streak_incremented',
   'unique_bettors_on_your_contract',
   // resolutions
   'resolution_on_contract_with_users_shares_in',
   'resolutions_on_watched_markets_with_shares_in',
-  // referrals
-  'you_referred_user',
-  'user_joined_to_bet_on_your_market',
-  'user_joined_from_your_group_invite',
   'quest_payout',
   'bet_fill',
   'mana_payment_received',
   'liquidity_returned',
 ]
 
-export const DELETE_PUSH_TOKEN = 'delete'
-
 export function combineReactionNotifications(notifications: Notification[]) {
   const groupedNotificationsBySourceType = groupBy(notifications, (n) => {
-    if (n.sourceType === 'social_post_like' || n.sourceType === 'social_repost')
-      return `${n.sourceType}-${n.sourceId}`
     const title = n.sourceTitle ?? n.sourceContractTitle ?? n.sourceContractId
     return `${n.sourceType}-${title}-${n.sourceText}`
   })
@@ -708,8 +493,7 @@ export function combineAndSumIncomeNotifications(
     const outcomeType = notification.data?.outcomeType
     return (
       (notification.sourceTitle ?? notification.sourceContractTitle) +
-      (outcomeType !== 'NUMBER' ? notification.data?.answerText ?? '' : '') +
-      notification.data?.isPartner
+      (outcomeType !== 'NUMBER' ? notification.data?.answerText ?? '' : '')
     )
   }
 

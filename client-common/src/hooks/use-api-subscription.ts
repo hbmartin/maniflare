@@ -24,5 +24,6 @@ export function useApiSubscription(opts: SubscriptionOptions) {
         ws.unsubscribe(opts.topics, opts.onBroadcast).catch(opts.onError)
       }
     }
+    return undefined
   }, [opts.enabled, JSON.stringify(opts.topics)])
 }

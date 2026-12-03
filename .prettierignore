@@ -8,6 +8,9 @@ node_modules
 **/out
 **/build
 **/.docusaurus
+**/.open-next
+**/.wrangler
+worker/worker-configuration.d.ts
 
 # Web generated/static artifacts already ignored by web/.prettierignore
 web/public/**/*.json

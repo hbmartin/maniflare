@@ -3,7 +3,7 @@ import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getContractFromSlugSupabase } from 'shared/utils'
 import {
   getCommentsDirect,
-  getPostAndContractComments,
+  getUserContractComments,
 } from 'shared/supabase/contract-comments'
 
 export const getComments: APIHandler<'comments'> = async (props) => {
@@ -25,5 +25,5 @@ export const getComments: APIHandler<'comments'> = async (props) => {
 export const getUserComments: APIHandler<'user-comments'> = async (props) => {
   const pg = createSupabaseDirectClient()
 
-  return await getPostAndContractComments(pg, props)
+  return await getUserContractComments(pg, props)
 }

@@ -1,20 +1,12 @@
-import { API, type APIPath } from 'common/api/schema'
-import { APIError, pathWithPrefix } from 'common/api/utils'
+import { APIError } from 'common/api/utils'
 import { randomString } from 'common/util/random'
-import { assertUnreachable } from 'common/util/types'
 import * as compression from 'compression'
 import * as cors from 'cors'
 import * as express from 'express'
 import { ErrorRequestHandler, RequestHandler } from 'express'
-import { hrtime } from 'node:process'
 import { withMonitoringContext } from 'shared/monitoring/context'
-import { log, metrics } from 'shared/utils'
-import { typedEndpoint } from './helpers/endpoint'
-import { ipRateLimitMiddleware } from './helpers/rate-limit'
-import { handleMcpRequest } from './mcp'
-import { MINUTE_MS } from 'common/util/time'
+import { log } from 'shared/utils'
 import { addOldRoutes } from './old-routes'
-import { handlers } from './routes'
 import { healthzLive, healthzReady } from './healthz'
 
 export const allowCorsUnrestricted: RequestHandler = cors({
@@ -22,20 +14,7 @@ export const allowCorsUnrestricted: RequestHandler = cors({
   maxAge: 86400, // 24 hours
 })
 
-function cacheController(policy?: string): RequestHandler {
-  return (_req, res, next) => {
-    if (policy) res.appendHeader('Cache-Control', policy)
-    next()
-  }
-}
-const ignoredEndpoints = [
-  '/internal-perp-broadcast',
-  '/get-channel-messages',
-  '/v0/user/by-id/',
-  '/get-channel-memberships',
-  '/v0/get-mod-reports',
-  '/get-channel-seen-time',
-]
+const ignoredEndpoints = ['/v0/user/by-id/']
 
 const requestMonitoring: RequestHandler = (req, res, next) => {
   const traceContext = req.get('X-Cloud-Trace-Context')
@@ -48,22 +27,12 @@ const requestMonitoring: RequestHandler = (req, res, next) => {
       next()
       return
     }
-    const startTs = hrtime.bigint()
     const isLocalhost = req.get('host')?.includes('localhost')
     if (!isLocalhost) {
       log(`${method} ${url} ${process.env.PORT}`)
     } else if (!ignoredEndpoints.some((e) => endpoint.startsWith(e))) {
       log(`${method} ${url}`)
     }
-    metrics.inc('http/request_count', { baseEndpoint, method })
-    res.on('close', () => {
-      const endTs = hrtime.bigint()
-      const latencyMs = Number(endTs - startTs) / 1e6 // Convert to milliseconds
-      metrics.push('http/request_latency', latencyMs, {
-        method,
-        baseEndpoint,
-      })
-    })
     next()
   })
 }
@@ -143,47 +112,7 @@ app.use(requestMonitoring)
 
 app.options('*', allowCorsUnrestricted)
 
-Object.entries(handlers).forEach(([path, handler]) => {
-  const api = API[path as APIPath]
-  const cache = cacheController((api as any).cache)
-  const url = '/' + pathWithPrefix(path as APIPath)
-
-  const apiRoute = [
-    url,
-    express.json(),
-    allowCorsUnrestricted,
-    cache,
-    typedEndpoint(path as any, handler as any),
-    apiErrorHandler,
-  ] as const
-
-  if (api.method === 'POST') {
-    app.post(...apiRoute)
-  } else if (api.method === 'GET') {
-    app.get(...apiRoute)
-    // } else if (api.method === 'PUT') {
-    //   app.put(...apiRoute)
-  } else {
-    assertUnreachable(api, 'Unsupported API method')
-  }
-})
-
-// Add MCP POST endpoint. The handler is unauthenticated (it wraps already-public
-// read-only tools), so rate-limit by client IP to prevent abuse / DoS. Limits
-// are intentionally generous for legitimate MCP sessions while bounding cost.
-app.post(
-  '/v0/mcp',
-  // CORS first so that 429 (and any other short-circuit) responses still
-  // include Access-Control-Allow-Origin; otherwise browser-based MCP clients
-  // see a CORS failure instead of the JSON-RPC rate-limit body + Retry-After.
-  allowCorsUnrestricted,
-  ipRateLimitMiddleware({
-    maxCalls: 60,
-    windowMs: MINUTE_MS,
-    metricName: 'mcp/rate_limit',
-  }),
-  express.json({ limit: '256kb' }),
-  handleMcpRequest
-)
-
+// The typed endpoints in ./routes are served by the Worker's Hono app
+// (./hono/app.ts) as each is ported to D1. Express serves only the untyped
+// routes until Phase 2 of the Cloudflare port moves them into the schema.
 addOldRoutes(app)

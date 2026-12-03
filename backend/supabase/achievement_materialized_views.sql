@@ -80,11 +80,7 @@ create materialized view if not exists
 with
   comment_counts as (
     select user_id, count(*) as number_of_comments
-    from (
-      select user_id from contract_comments
-      union all
-      select user_id from old_post_comments
-    ) c
+    from contract_comments
     group by user_id
   ),
   all_users as (
@@ -470,58 +466,6 @@ from all_users u
 left join creator_agg ca on ca.user_id = u.user_id;
 
 create unique index if not exists mv_ach_creator_contracts_user_id_idx on public.mv_ach_creator_contracts (user_id);
-
--- Referrals (count and referred profit)
-create materialized view if not exists
-  mv_ach_referrals as
-with
-  referrals as (
-    select
-      id as user_id,
-      coalesce(total_referrals, 0) as total_referrals,
-      coalesce(total_referred_profit, 0) as total_referred_profit_mana
-    from
-      user_referrals_profit
-  ),
-  all_users as (
-    select
-      id as user_id
-    from
-      users
-  )
-select
-  u.user_id,
-  coalesce(r.total_referrals, 0) as total_referrals,
-  coalesce(r.total_referred_profit_mana, 0) as total_referred_profit_mana,
-  rank() over (
-    order by
-      coalesce(r.total_referrals, 0) desc
-  ) as total_referrals_rank,
-  (
-    (
-      (count(*) over ()) - rank() over (
-        order by
-          coalesce(r.total_referrals, 0) desc
-      ) + 1
-    )::numeric / (count(*) over ())
-  ) * 100 as total_referrals_percentile,
-  rank() over (
-    order by
-      coalesce(r.total_referred_profit_mana, 0) desc
-  ) as total_referred_profit_rank,
-  (
-    (
-      (count(*) over ()) - rank() over (
-        order by
-          coalesce(r.total_referred_profit_mana, 0) desc
-      ) + 1
-    )::numeric / (count(*) over ())
-  ) * 100 as total_referred_profit_percentile
-from
-  all_users u
-  left join referrals r on r.user_id = u.user_id;
-
-create unique index if not exists mv_ach_referrals_user_id_idx on public.mv_ach_referrals (user_id);
 
 -- Creator traders (unique traders on your markets)
 create materialized view if not exists

@@ -1,21 +1,12 @@
-import Link from 'next/link'
 import { track } from 'web/lib/service/analytics'
 
-export const Footer = ({ showAbout = false }: { showAbout?: boolean }) => (
+export const Footer = () => (
   <footer
     role="contentinfo"
     className="text-ink-400 mb-4 mt-8 w-full text-center text-sm"
   >
     © Manifold Markets, Inc.
     <span className="mx-2">&bull;</span>
-    {showAbout && (
-      <>
-        <Link href="/about" className="hover:underline">
-          About
-        </Link>
-        <span className="mx-2">&bull;</span>
-      </>
-    )}
     <a
       href="/terms"
       target="_blank"

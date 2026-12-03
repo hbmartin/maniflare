@@ -396,9 +396,6 @@ export const unresolveInTransaction = async (
   const contract = await getContract(tx, contractId)
   if (!contract) throw new APIError(404, `Contract ${contractId} not found`)
 
-  if (contract.outcomeType === 'PERP')
-    throw new APIError(400, 'Perp markets cannot be unresolved')
-
   // A deleted market's page is unreachable, so unresolving one strands it
   // closed-and-unresolved with no way for the creator to resolve it again.
   if (contract.deleted)

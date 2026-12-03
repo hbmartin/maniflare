@@ -1,13 +1,8 @@
 import { SuggestionProps } from '@tiptap/suggestion'
 import clsx from 'clsx'
 import { Contract, contractPath } from 'common/contract'
-import {
-  formatPrice as formatPerpPrice,
-  inferPriceDecimals as inferPerpPriceDecimals,
-} from 'common/perps/format'
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
 import { Avatar } from '../../widgets/avatar'
-import { MarketTitleLabel } from '../../contract/market-title-label'
 
 // copied from https://tiptap.dev/api/nodes/mention#usage
 const MentionList = forwardRef((props: SuggestionProps<Contract>, ref) => {
@@ -51,9 +46,6 @@ const MentionList = forwardRef((props: SuggestionProps<Contract>, ref) => {
         <span className="m-1 whitespace-nowrap">No results found yet</span>
       ) : (
         contracts.map((contract, i) => {
-          const isPerp = contract.outcomeType === 'PERP'
-          const perpPrice = isPerp ? Number(contract.oraclePrice) : undefined
-
           return (
             <button
               className={clsx(
@@ -66,22 +58,9 @@ const MentionList = forwardRef((props: SuggestionProps<Contract>, ref) => {
               key={contract.id}
             >
               <Avatar avatarUrl={contract.creatorAvatarUrl} size="xs" />
-              <MarketTitleLabel contract={contract} />
               <span className="min-w-0 flex-1 truncate text-left">
                 {contract.question}
               </span>
-              {isPerp && (
-                <span className="inline-flex shrink-0 items-center gap-1">
-                  {perpPrice !== undefined && Number.isFinite(perpPrice) && (
-                    <span className="text-xs font-medium tabular-nums">
-                      {formatPerpPrice(
-                        perpPrice,
-                        inferPerpPriceDecimals([perpPrice])
-                      )}
-                    </span>
-                  )}
-                </span>
-              )}
             </button>
           )
         })

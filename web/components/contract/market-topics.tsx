@@ -2,7 +2,6 @@ import {
   useGroupsWhereUserHasRole,
   useTopicsWithContract,
 } from 'web/hooks/use-group-supabase'
-import Link from 'next/link'
 import { useState } from 'react'
 import { useUser } from 'web/hooks/use-user'
 import { PencilIcon, PlusIcon } from '@heroicons/react/solid'
@@ -10,63 +9,20 @@ import { Modal } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
 import { ContractTopicsList } from 'web/components/topics/contract-topics-list'
 import { useAdminOrMod } from 'web/hooks/use-admin'
-import { groupPath, Topic } from 'common/group'
+import { Topic } from 'common/group'
 import { track } from 'web/lib/service/analytics'
-import { removeEmojis } from 'common/util/string'
-import { Tooltip } from '../widgets/tooltip'
-import { SPICE_MARKET_TOOLTIP } from 'common/envs/constants'
-import { Row } from '../layout/row'
-import { SpiceCoin } from 'web/public/custom-components/spiceCoin'
 import clsx from 'clsx'
 import { TopicTag } from '../topics/topic-tag'
 import { MOD_ACTION_TEXT_CLASS } from '../moderation/mod-action'
 
-const DashboardLink = (props: {
-  dashboard: { slug: string; title: string }
-}) => {
-  const { dashboard } = props
-  return (
-    <Link
-      className={clsx(
-        'group items-center gap-1 text-teal-500 hover:bg-teal-100 hover:text-teal-700' +
-          ' whitespace-nowrap rounded px-1 py-0.5 text-sm transition-colors'
-      )}
-      href={`/news/${dashboard.slug}`}
-    >
-      {dashboard.title}
-    </Link>
-  )
-}
-
-const TopicLink = (props: { topic: Topic; contractId: string }) => {
-  const { topic, contractId } = props
-  return (
-    <Link
-      key={topic.id}
-      className="text-ink-500 hover:underline active:underline"
-      href={groupPath(topic.slug)}
-      onClick={() => {
-        track('click category pill on market', {
-          contractId: contractId,
-          categoryName: topic.name,
-        })
-      }}
-    >
-      {removeEmojis(topic.name)}
-    </Link>
-  )
-}
-
 type TopicRowProps = {
   contract: { id: string; creatorId: string }
-  dashboards: { slug: string; title: string }[]
   topics: Topic[]
-  isSpiceMarket: boolean
 }
 
 export function MarketTopics(props: TopicRowProps) {
   const [open, setOpen] = useState(false)
-  const { contract, dashboards, isSpiceMarket } = props
+  const { contract } = props
   const user = useUser()
   const isCreator = contract.creatorId === user?.id
   const myEditableGroupIds = useGroupsWhereUserHasRole(user?.id)
@@ -84,18 +40,6 @@ export function MarketTopics(props: TopicRowProps) {
   return (
     <>
       <div className="group mt-1 flex flex-wrap gap-x-1 gap-y-1 text-xs font-medium sm:text-sm">
-        {isSpiceMarket && (
-          <Link href="/browse?p=1&f=open">
-            <Tooltip text={SPICE_MARKET_TOOLTIP}>
-              <Row className="text-2xs select-none items-center gap-1 whitespace-nowrap rounded-full bg-amber-200 px-1.5 font-semibold text-amber-700 transition-colors hover:bg-amber-300 dark:hover:bg-amber-100">
-                <SpiceCoin /> Prize Market
-              </Row>
-            </Tooltip>
-          </Link>
-        )}
-        {dashboards.map((d) => (
-          <DashboardLink key={d.slug} dashboard={d} />
-        ))}
         {topics.map((t) => (
           <TopicTag
             key={t.id}

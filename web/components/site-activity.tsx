@@ -50,33 +50,6 @@ interface ActivityState {
   filterMode: FilterMode // Use the defined type
 }
 
-const defaultGroups: LiteGroup[] = [
-  {
-    id: 'IlzY3moWwOcpsVZXCVej',
-    slug: 'technology-default',
-    name: '🖥️ Technology',
-    totalMembers: 46584,
-    privacyStatus: 'public',
-    importanceScore: 0,
-  },
-  {
-    id: 'UCnpxVUdLOZYgoMsDlHD',
-    slug: 'politics-default',
-    name: '🗳️ Politics',
-    totalMembers: 21594,
-    privacyStatus: 'public',
-    importanceScore: 0,
-  },
-  {
-    id: 'yEWvvwFFIqzf8JklMewp',
-    slug: 'ai',
-    name: '🤖 AI',
-    totalMembers: 26072,
-    privacyStatus: 'public',
-    importanceScore: 0,
-  },
-]
-
 const ACTIVITY_TYPES = [
   {
     name: 'All activity',
@@ -103,7 +76,7 @@ export function SiteActivity(props: { className?: string }) {
   const [activityState, setActivityState] =
     usePersistentLocalState<ActivityState>(
       {
-        selectedTopics: [], //defaultGroups,
+        selectedTopics: [],
         types: [
           'bets',
           'comments',
@@ -445,17 +418,13 @@ const MarketCreatedLog = memo(
                 avatarUrl={creator?.avatarUrl ?? creatorAvatarUrl}
                 username={creator?.username ?? creatorUsername}
                 size="xs"
-                entitlements={creator?.entitlements}
-                displayContext="activity"
               />
               <UserLink
                 user={{
                   id: creatorId,
                   name: creator?.name ?? creatorName,
                   username: creator?.username ?? creatorUsername,
-                  entitlements: creator?.entitlements,
                 }}
-                displayContext="activity"
               />
             </Row>
           </UserHovercard>
@@ -681,17 +650,13 @@ const CommentLog = memo(function FeedComment(props: {
               avatarUrl={commenter?.avatarUrl ?? userAvatarUrl}
               username={commenter?.username ?? userUsername}
               size="xs"
-              entitlements={commenter?.entitlements}
-              displayContext="activity"
             />
             <UserLink
               user={{
                 id: userId,
                 name: commenter?.name ?? userName,
                 username: commenter?.username ?? userUsername,
-                entitlements: commenter?.entitlements,
               }}
-              displayContext="activity"
             />
           </Row>
         </UserHovercard>
@@ -853,7 +818,8 @@ function MultiTopicPillSelector(props: {
             type="text"
             className="bg-ink-200 dark:bg-ink-300 focus:ring-primary-500 my-1 ml-2 w-40 rounded-md border-none text-xs"
             placeholder="Search topics"
-            autoFocus={filterMode === 'custom-topics'} // Autofocus if in custom mode
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- focus the search when the custom-topics filter opens
+            autoFocus={filterMode === 'custom-topics'}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onClick={(e) => e.stopPropagation()} // Prevent dropdown close on click

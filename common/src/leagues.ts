@@ -18,7 +18,6 @@ export const EXCLUDED_LEAGUE_CONTRACT_SLUGS = new Set([
 export const isLeagueScorableContract = (contract: Contract) =>
   contract.token === 'MANA' &&
   contract.visibility === 'public' &&
-  contract.mechanism !== 'perp' &&
   contract.isRanked !== false &&
   !EXCLUDED_LEAGUE_CONTRACT_SLUGS.has(contract.slug)
 
