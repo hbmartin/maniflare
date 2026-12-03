@@ -1,14 +1,8 @@
-import { IS_PRIVATE_MANIFOLD } from 'common/envs/constants'
 import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
 import { Title } from 'web/components/widgets/title'
 
 export default function Custom404(props: { customText?: string }) {
-  if (IS_PRIVATE_MANIFOLD) {
-    // Since private Manifolds are client-side rendered, they'll blink the 404
-    // So we just show a blank page here:
-    return <Page trackPageView={'404'}></Page>
-  }
   return (
     <Page trackPageView={'404'}>
       <Custom404Content customText={props.customText} />

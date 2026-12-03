@@ -17,8 +17,7 @@ import {
 import type { Column, Row, TableName } from './types'
 
 // Converters from D1 rows (shared/db decodes JSON and booleans; timestamps are
-// epoch ms) to the app's types. They replace the Postgres-row converters in
-// common/supabase, which remain only for the browser's Supabase queries.
+// epoch ms) to the app's types. They replace the Postgres-row converters.
 
 type SnakeToCamel<S extends string> = S extends `${infer T}_${infer U}`
   ? `${Lowercase<T>}${Capitalize<SnakeToCamel<U>>}`

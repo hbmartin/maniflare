@@ -27,7 +27,7 @@ import { Input } from 'web/components/widgets/input'
 import { Title } from 'web/components/widgets/title'
 import { Tooltip } from 'web/components/widgets/tooltip'
 import { api } from 'web/lib/api/api'
-import { getUserById } from 'web/lib/supabase/users'
+import { getUserById } from 'web/lib/api/users'
 import { ModActionTag } from './mod-action'
 
 export function BanModal({

@@ -1,4 +1,4 @@
-import { User } from 'web/lib/firebase/users'
+import { User } from 'common/user'
 import { SEO } from 'web/components/SEO'
 import { Page } from 'web/components/layout/page'
 import { Avatar } from 'web/components/widgets/avatar'

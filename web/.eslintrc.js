@@ -41,6 +41,11 @@ module.exports = {
     ],
     '@next/next/no-img-element': 'off',
     'jsx-a11y/anchor-is-valid': 'off',
+    // Our Input component renders an <input>, so a label wrapping it labels it.
+    'jsx-a11y/label-has-associated-control': [
+      'error',
+      { controlComponents: ['Input'], depth: 3 },
+    ],
     'linebreak-style': [
       'error',
       process.platform === 'win32' ? 'windows' : 'unix',
@@ -50,7 +55,6 @@ module.exports = {
     'react-hooks/exhaustive-deps': 'off',
     'no-constant-condition': 'off',
   },
-  ignorePatterns: ['/public/mtg/*'],
   env: {
     browser: true,
     node: true,

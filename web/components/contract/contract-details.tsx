@@ -1,6 +1,7 @@
 import { PencilIcon } from '@heroicons/react/solid'
 import clsx from 'clsx'
 import dayjs from 'dayjs'
+import duration from 'dayjs/plugin/duration'
 import { Row } from '../layout/row'
 import { Contract } from 'common/contract'
 import { DateTimeTooltip } from '../widgets/datetime-tooltip'
@@ -19,7 +20,9 @@ import { FaClock } from 'react-icons/fa6'
 import { MdLockClock } from 'react-icons/md'
 import { MOD_ACTION_TEXT_CLASS } from '../moderation/mod-action'
 import { UserHovercard } from '../user/user-hovercard'
-import { useDisplayUserById } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById } from 'web/hooks/use-users'
+
+dayjs.extend(duration)
 
 export function AuthorInfo(props: {
   creatorId: string

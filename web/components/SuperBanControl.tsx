@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { superBanUser } from 'web/lib/supabase/super-ban-user'
+import { superBanUser } from 'web/lib/api/super-ban-user'
 import { Button } from './buttons/button'
 import { Col } from './layout/col'
 import { Modal } from './layout/modal'

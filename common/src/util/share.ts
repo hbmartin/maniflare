@@ -1,18 +1,18 @@
 import { Contract } from 'common/contract'
-import { ENV_CONFIG } from 'common/envs/constants'
+import { instanceUrl } from 'common/instance-origin'
 
 export const getShareUrl = (contract: Contract, username: string | undefined) =>
-  `https://${ENV_CONFIG.domain}/${contract.creatorUsername}/${contract.slug}${
-    username ? referralQuery(username) : ''
-  }`
+  instanceUrl(
+    `/${contract.creatorUsername}/${contract.slug}${
+      username ? referralQuery(username) : ''
+    }`
+  )
 
 export const getTopicShareUrl = (
   groupSlug: string,
   username: string | undefined
 ) =>
-  `https://${ENV_CONFIG.domain}/topic/${groupSlug}${
-    username ? referralQuery(username) : ''
-  }`
+  instanceUrl(`/topic/${groupSlug}${username ? referralQuery(username) : ''}`)
 
 export const referralQuery = (username: string) => {
   try {

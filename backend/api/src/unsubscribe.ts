@@ -1,6 +1,6 @@
 import { getPrivateUser } from 'shared/utils'
 import { PrivateUser } from 'common/user'
-import { DOMAIN } from 'common/envs/constants'
+import { instanceUrl } from 'common/instance-origin'
 import { NOTIFICATION_DESCRIPTIONS } from 'common/notification'
 import {
   getSavedNotificationDestinations,
@@ -157,7 +157,9 @@ const page = (body: string) => `<!DOCTYPE html>
 </head>
 <body>
   <main>
-    <a href="https://${DOMAIN}"><img alt="Manifold" src="https://${DOMAIN}/logo-banner.png"></a>
+    <a href="${instanceUrl('/')}"><img alt="" src="${instanceUrl(
+  '/logo-banner.png'
+)}"></a>
     ${body}
   </main>
 </body>

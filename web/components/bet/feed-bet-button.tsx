@@ -7,8 +7,8 @@ import { Modal, MODAL_CLASS } from '../layout/modal'
 import { BuyPanel } from './bet-panel'
 import { track } from 'web/lib/service/analytics'
 import { BinaryContract, StonkContract } from 'common/contract'
-import { User } from 'web/lib/firebase/users'
-import { firebaseLogin } from 'web/lib/firebase/users'
+import { User } from 'common/user'
+import { goToSignIn } from 'web/lib/auth/client'
 import { TRADE_TERM } from 'common/envs/constants'
 import { capitalize } from 'lodash'
 
@@ -42,7 +42,7 @@ export function BetButton(props: {
 
   const handleBetButtonClick = (outcome: 'YES' | 'NO') => {
     if (!user) {
-      firebaseLogin()
+      goToSignIn()
       return
     }
     track('bet intent', {

@@ -1,6 +1,5 @@
 import { createHmac, timingSafeEqual } from 'crypto'
-import { getApiUrl } from 'common/api/utils'
-import { DOMAIN } from 'common/envs/constants'
+import { instanceUrl } from 'common/instance-origin'
 import { NotificationReason } from 'common/notification'
 import { PrivateUser } from 'common/user'
 import {
@@ -39,8 +38,10 @@ export const verifyUnsubscribe = (
 }
 
 export const getNotificationSettingsUrl = (type?: string) =>
-  `https://${DOMAIN}/notifications?tab=settings` +
-  (type ? `&section=${encodeURIComponent(type)}` : '')
+  instanceUrl(
+    '/notifications?tab=settings' +
+      (type ? `&section=${encodeURIComponent(type)}` : '')
+  )
 
 // Without a signing key there is no one-click link; the settings page (which
 // requires signing in) is the fallback.
@@ -51,7 +52,7 @@ export const getUnsubscribeUrl = (
   const sig = signUnsubscribe(userId, type)
   if (!sig) return getNotificationSettingsUrl(type)
   const query = new URLSearchParams({ id: userId, type, sig })
-  return `${getApiUrl('unsubscribe')}?${query}`
+  return instanceUrl(`/api/unsubscribe?${query}`)
 }
 
 // getNotificationDestinationsForUser plus a signed unsubscribe link, for

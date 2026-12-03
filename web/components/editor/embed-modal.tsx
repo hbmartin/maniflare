@@ -1,5 +1,4 @@
 import { Editor } from '@tiptap/react'
-import { getManifoldMarketEmbedUrl } from 'common/util/manifold-url'
 import { useState } from 'react'
 import { Button } from '../buttons/button'
 import { Col } from '../layout/col'
@@ -97,12 +96,7 @@ function isAllowedDomain(url: string) {
   }
 }
 
-function embedCode(text: string, currentOrigin?: string) {
-  const manifoldEmbedUrl = getManifoldMarketEmbedUrl(text, currentOrigin)
-  if (manifoldEmbedUrl) {
-    return `<iframe src="${manifoldEmbedUrl}"></iframe>`
-  }
-
+function embedCode(text: string) {
   for (const pattern of embedPatterns) {
     const match = text.match(pattern.regex)
     if (match) {
@@ -126,9 +120,7 @@ export function EmbedModal(props: {
 }) {
   const { editor, open, setOpen } = props
   const [input, setInput] = useState('')
-  const currentOrigin =
-    typeof window === 'undefined' ? undefined : window.location.origin
-  const embed = embedCode(input, currentOrigin)
+  const embed = embedCode(input)
 
   return (
     <Modal open={open} setOpen={setOpen}>

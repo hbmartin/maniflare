@@ -10,7 +10,7 @@ import {
   VISIBILITIES,
 } from 'common/contract'
 import { MINIMUM_BOUNTY } from 'common/economy'
-import { DOMAIN } from 'common/envs/constants'
+import { instanceUrl } from 'common/instance-origin'
 import { MAX_ID_LENGTH } from 'common/group'
 import { MARKET_LINK_RELATIONS } from 'common/market-links'
 import { MAX_MULTI_NUMERIC_ANSWERS } from 'common/multi-numeric'
@@ -165,7 +165,7 @@ export function toLiteMarket(
         : closeTime,
     question,
     slug,
-    url: `https://${DOMAIN}/${creatorUsername}/${slug}`,
+    url: instanceUrl(`/${creatorUsername}/${slug}`),
     pool: 'pool' in contract ? contract.pool : undefined,
     probability,
     p,

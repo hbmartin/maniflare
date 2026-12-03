@@ -9,7 +9,6 @@ import {
 import clsx from 'clsx'
 import { RanksType } from 'common/achievements'
 import { DIVISION_NAMES, getLeaguePath } from 'common/leagues'
-import { getUserForStaticProps } from 'common/supabase/users'
 import { buildArray } from 'common/util/array'
 import { formatMoney, formatWithCommas } from 'common/util/format'
 import { removeUndefinedProps } from 'common/util/object'
@@ -25,7 +24,6 @@ import { UserSettingButton } from 'web/components/buttons/user-settings-button'
 import { UserCommentsList } from 'web/components/comments/profile-comments'
 import { BackButton } from 'web/components/contract/back-button'
 import { FollowList } from 'web/components/follow-list'
-import { JsonLd } from 'web/components/JsonLd'
 import { ManaCircleIcon } from 'web/components/icons/mana-circle-icon'
 import { Col } from 'web/components/layout/col'
 import { Modal } from 'web/components/layout/modal'
@@ -61,48 +59,32 @@ import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useLeagueInfo } from 'web/hooks/use-leagues'
 import { usePrivateUser, useUser, useWebsocketUser } from 'web/hooks/use-user'
 import { useUserBans } from 'web/hooks/use-user-bans'
-import { User } from 'web/lib/firebase/users'
-import { buildPersonProfile } from 'web/lib/json-ld'
+import { User } from 'common/user'
 import TrophyIcon from 'web/lib/icons/trophy-icon.svg'
-import { db } from 'web/lib/supabase/db'
-import { getAverageUserRating, getUserRating } from 'web/lib/supabase/reviews'
+import { api } from 'web/lib/api/api'
+import { withServerApi } from 'web/lib/api/server-api'
 import Custom404 from 'web/pages/404'
 import { UserPayments } from 'web/pages/payments'
 
-export const getStaticProps = async (props: {
-  params: {
-    username: string
-  }
-}) => {
-  const { username } = props.params
-
-  const user = await getUserForStaticProps(db, username)
-
-  const contracts = user
-    ? await db.from('contracts').select('id').eq('creator_id', user.id).limit(1)
-    : undefined
-  const hasCreatedQuestion = !!contracts?.data?.length
-  const { count, rating } = (user ? await getUserRating(user.id) : null) ?? {}
-  const averageRating = user ? await getAverageUserRating(user.id) : undefined
-  const shouldIgnoreUser = user ? !!user.userDeleted : false
-
+export const getServerSideProps = withServerApi(async (ctx, api) => {
+  const username = String(ctx.params?.username)
+  const user = await api('user/:username', { username })
+  const [created, { count, rating, averageRating }] = await Promise.all([
+    api('markets', { userId: user.id, limit: 1 }),
+    api('get-user-rating', { userId: user.id }),
+  ])
   return {
     props: removeUndefinedProps({
       user,
       username,
-      rating: rating,
+      rating,
       reviewCount: count,
-      averageRating: averageRating,
-      shouldIgnoreUser,
-      hasCreatedQuestion,
+      averageRating: averageRating ?? undefined,
+      shouldIgnoreUser: !!user.userDeleted,
+      hasCreatedQuestion: created.length > 0,
     }),
-    revalidate: 60,
   }
-}
-
-export const getStaticPaths = () => {
-  return { paths: [], fallback: 'blocking' }
-}
+})
 
 export default function UserPage(props: {
   user: User | null
@@ -195,15 +177,9 @@ function UserProfile(props: {
 
   useEffect(() => {
     if (currentUser && currentUser.id !== user.id) {
-      db.from('user_follows')
-        .select('user_id')
-        .eq('follow_id', currentUser.id)
-        .eq('user_id', user.id)
-        .then(({ data }) => {
-          setFollowsYou(
-            data?.some(({ user_id }) => user_id === user.id) ?? false
-          )
-        })
+      api('get-is-following', { userId: user.id, followId: currentUser.id })
+        .then(({ following }) => setFollowsYou(following))
+        .catch(() => setFollowsYou(false))
     }
   }, [currentUser?.id, user?.id])
 
@@ -221,22 +197,6 @@ function UserProfile(props: {
         description={shouldIgnoreUser ? '' : user.bio ?? ''}
         url={`/${user.username}`}
         shouldIgnore={shouldIgnoreUser}
-      />
-      <JsonLd
-        data={
-          shouldIgnoreUser
-            ? null
-            : buildPersonProfile({
-                name: user.name,
-                username: user.username,
-                avatarUrl: user.avatarUrl,
-                bio: user.bio,
-                website: user.website,
-                twitterHandle: user.twitterHandle,
-                createdTime: user.createdTime,
-              })
-        }
-        id="person"
       />
       {showConfetti && <FullscreenConfetti />}
 

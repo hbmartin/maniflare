@@ -2,7 +2,7 @@ import { uniqBy } from 'lodash'
 import { Contract } from 'common/contract'
 import { useEffect, useRef, useState } from 'react'
 import { usePrivateUser } from './use-user'
-import { isContractBlocked } from 'web/lib/firebase/users'
+import { isContractBlocked } from 'web/lib/util/contract-blocked'
 import { useEvent } from 'client-common/hooks/use-event'
 import { api } from 'web/lib/api/api'
 

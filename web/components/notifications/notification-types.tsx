@@ -61,6 +61,7 @@ import {
   PrimaryNotificationLink,
   QuestionOrGroupLink,
 } from './notification-helpers'
+import { useInstance } from 'web/lib/instance'
 
 export function NotificationItem(props: {
   notification: Notification
@@ -1882,6 +1883,7 @@ function AirdropNotification(props: {
 }) {
   const { notification, highlighted, setHighlighted, isChildOfGroup } = props
   const { amount } = notification.data as AirdropData
+  const { name } = useInstance()
 
   return (
     <NotificationFrame
@@ -1894,7 +1896,7 @@ function AirdropNotification(props: {
     >
       Congratulations! You just received{' '}
       <span className="font-semibold">{formatMoney(amount)}</span>as a gift from
-      Manifold for being active for 30 days this year!
+      {name} for being active for 30 days this year!
     </NotificationFrame>
   )
 }

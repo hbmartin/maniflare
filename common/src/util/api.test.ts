@@ -18,8 +18,8 @@ describe('the URL of a call', () => {
 
   it('carries the id on the first request and on one made again with the same params (the GPT reviewer: the modal)', async () => {
     const urls: string[] = []
-    const fetch = jest.fn(async (req: Request) => {
-      urls.push(req.url)
+    const fetch = jest.fn(async (url: string) => {
+      urls.push(url)
       return { ok: true, json: async () => ({}) } as Response
     })
     const saved = global.fetch
@@ -35,8 +35,9 @@ describe('the URL of a call', () => {
     for (const url of urls) {
       expect(url).toMatch(/\/market\/market1\/liquidity-withdrawal-preview\?/)
       expect(url).not.toContain(':contractId')
-      expect(new URL(url).searchParams.get('amount')).toBe('5')
-      expect(new URL(url).searchParams.get('contractId')).toBeNull()
+      const { searchParams } = new URL(url, 'https://maniflare.test')
+      expect(searchParams.get('amount')).toBe('5')
+      expect(searchParams.get('contractId')).toBeNull()
     }
   })
 })

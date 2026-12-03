@@ -1,0 +1,80 @@
+import { useRouter } from 'next/router'
+import { FormEvent, useState } from 'react'
+
+import { AuthCard, errorMessage, safeNext } from 'web/components/auth/auth-card'
+import { Button } from 'web/components/buttons/button'
+import { Col } from 'web/components/layout/col'
+import { Input } from 'web/components/widgets/input'
+import { api } from 'web/lib/api/api'
+import { signOut } from 'web/lib/auth/client'
+
+// An invitee's first sign-in: they pick a username, which makes their
+// account and grants the mana their Invitation set aside.
+
+export default function OnboardingPage() {
+  const router = useRouter()
+  const [username, setUsername] = useState('')
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+
+  const join = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setError(undefined)
+    try {
+      await api('createuser', {
+        username: username.trim(),
+        name: name.trim() || undefined,
+      })
+      window.location.href = safeNext(router.query.next)
+    } catch (err) {
+      setError(errorMessage(err))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <AuthCard title="Pick a username">
+      <form onSubmit={join}>
+        <Col className="gap-4">
+          <label className="text-ink-700 flex flex-col gap-1 text-sm">
+            Username
+            <Input
+              required
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- the form's one field
+              autoFocus
+              maxLength={25}
+              pattern="[A-Za-z0-9_]+"
+              title="Letters, numbers and underscores"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+            />
+            <span className="text-ink-500 text-xs">
+              Letters, numbers and underscores. It's in your profile's link.
+            </span>
+          </label>
+          <label className="text-ink-700 flex flex-col gap-1 text-sm">
+            Display name (optional)
+            <Input
+              maxLength={30}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <Button type="submit" size="lg" loading={busy} disabled={!username}>
+            Join
+          </Button>
+          <button
+            type="button"
+            className="text-ink-500 text-sm hover:underline"
+            onClick={signOut}
+          >
+            Sign out
+          </button>
+        </Col>
+      </form>
+      {error && <p className="text-scarlet-600 text-sm">{error}</p>}
+    </AuthCard>
+  )
+}

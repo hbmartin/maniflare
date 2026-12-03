@@ -1,15 +1,17 @@
 import { type Contract } from 'common/contract'
 import { useEffect, useState } from 'react'
-import { getContract, getContracts } from 'common/supabase/contracts'
-import { getPublicContractIdsInTopics } from 'web/lib/supabase/contracts'
+import {
+  getContract,
+  getContracts,
+  getPublicContractIdsInTopics,
+} from 'web/lib/api/contracts'
 import { useEffectCheckEquality } from './use-effect-check-equality'
 import { difference, uniqBy } from 'lodash'
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import { useIsPageVisible } from './use-page-visible'
 import { api } from 'web/lib/api/api'
-import { db } from 'web/lib/supabase/db'
 import { useBatchedGetter } from 'client-common/hooks/use-batched-getter'
-import { queryHandlers } from 'web/lib/supabase/batch-query-handlers'
+import { queryHandlers } from 'web/lib/api/batch-query-handlers'
 import { useContractUpdates } from 'client-common/hooks/use-contract-updates'
 
 export const usePublicContracts = (
@@ -33,7 +35,7 @@ export const usePublicContracts = (
         }
       )
     } else
-      getContracts(db, newIds, 'id', true).then((result) => {
+      getContracts(newIds, true).then((result) => {
         setContracts((old) => uniqBy([...result, ...(old ?? [])], 'id'))
       })
   }, [contractIds, topicSlugs, ignoreSlugs])
@@ -43,14 +45,13 @@ export const usePublicContracts = (
 
 export const useContracts = (
   contractIds: string[],
-  pk: 'id' | 'slug' = 'id',
   initial: Contract[] = []
 ) => {
   const [contracts, setContracts] = useState(initial)
 
   useEffectCheckEquality(() => {
     if (contractIds) {
-      getContracts(db, contractIds, pk).then((result) => {
+      getContracts(contractIds).then((result) => {
         setContracts(result)
       })
     }
@@ -66,7 +67,7 @@ export const useContract = (contractId: string | undefined) => {
 
   useEffect(() => {
     if (contractId) {
-      getContract(db, contractId).then((result) => {
+      getContract(contractId).then((result) => {
         setContract(result)
       })
     }

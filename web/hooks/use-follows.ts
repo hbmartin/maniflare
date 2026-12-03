@@ -1,12 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
-import {
-  getUserIdFollows,
-  getUserFollowers,
-  getUserIsFollowing,
-} from 'web/lib/supabase/follows'
-import { usePersistentLocalState } from './use-persistent-local-state'
-import { db } from 'web/lib/supabase/db'
-import { followUser, unfollowUser } from 'web/lib/api/api'
+import { api, followUser, unfollowUser } from 'web/lib/api/api'
 import toast from 'react-hot-toast'
 
 export const useFollows = (userId: string | null | undefined) => {
@@ -14,9 +7,9 @@ export const useFollows = (userId: string | null | undefined) => {
 
   useEffect(() => {
     if (userId) {
-      getUserIdFollows(userId).then((data) => {
-        setFollows(data?.map((r) => r.follow_id) ?? [])
-      })
+      api('get-user-follows', { userId }).then(({ following }) =>
+        setFollows(following)
+      )
     } else {
       setFollows(undefined)
     }
@@ -30,9 +23,9 @@ export const useFollowers = (userId: string | undefined) => {
 
   useEffect(() => {
     if (userId) {
-      getUserFollowers(userId).then((data) => {
-        setFollowers(data?.map((r) => r.user_id) ?? [])
-      })
+      api('get-user-follows', { userId }).then(({ followers }) =>
+        setFollowers(followers)
+      )
     } else {
       setFollowers(undefined)
     }
@@ -49,7 +42,9 @@ export const useIsFollowing = (
 
   useEffect(() => {
     if (userId) {
-      getUserIsFollowing(userId, followId).then(setIsFollowing)
+      api('get-is-following', { userId, followId }).then(({ following }) =>
+        setIsFollowing(following)
+      )
     }
   }, [userId, followId])
 
@@ -72,19 +67,4 @@ export const useIsFollowing = (
   }, [userId, followId, isFollowing])
 
   return { isFollowing, toggleFollow }
-}
-
-export const useFollowedIdsSupabase = (userId: string) => {
-  const [followedIds, setFollowedIds] = usePersistentLocalState<
-    string[] | undefined
-  >(undefined, `user-followed-${userId}`)
-  useEffect(() => {
-    db.from('user_follows')
-      .select('follow_id')
-      .eq('user_id', userId)
-      .then((res) => {
-        setFollowedIds(res.data?.map((r) => r.follow_id))
-      })
-  }, [userId])
-  return followedIds
 }

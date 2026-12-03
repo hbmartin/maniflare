@@ -1,4 +1,4 @@
-import { unauthedApi } from 'common/util/api'
+import { type ApiCaller, unauthedApi } from 'common/util/api'
 import { APIParams } from 'common/api/schema'
 import { groupBy, maxBy, minBy, sortBy, uniqBy } from 'lodash'
 import { buildArray, filterDefined } from 'common/util/array'
@@ -9,8 +9,11 @@ import { getInitialAnswerProbability } from './calculate'
 import { getCpmmProbability } from './calculate-cpmm'
 import { isMultiCpmm, MarketContract, MultiContract } from './contract'
 
-export async function getTotalBetCount(contractId: string) {
-  const res = (await unauthedApi('bets', {
+export async function getTotalBetCount(
+  contractId: string,
+  api: ApiCaller = unauthedApi
+) {
+  const res = (await api('bets', {
     contractId,
     count: true,
     filterRedemptions: true,
@@ -80,13 +83,16 @@ export const getBetPointsBetween = async (
 export const getBetPointsAndLatestBetTime = async (
   contract: MarketContract,
   options: Omit<APIParams<'bet-points'>, 'contractId'>,
-  getAnswerProbAtStart?: AnswerProbAtStart
+  getAnswerProbAtStart?: AnswerProbAtStart,
+  // The server passes its own; the browser's is the default.
+  api: ApiCaller = unauthedApi
 ) => {
   const { rows, complete } = await getSplitBetPoints(
     contract.id,
     options,
     // Only multiple choice charts reason from which bets are absent.
-    isMultiCpmm(contract)
+    isMultiCpmm(contract),
+    api
   )
   return {
     points: getPointsFromBetRows(
@@ -240,12 +246,13 @@ export const getPointsFromBetRows = (
 const getSplitBetPoints = async (
   contractId: string,
   options: Omit<APIParams<'bet-points'>, 'contractId'>,
-  chained: boolean
+  chained: boolean,
+  api: ApiCaller
 ) => {
   const { afterTime, beforeTime } = options
   const span = beforeTime - afterTime
   if (span <= SPLIT_QUERY_MIN_SPAN_MS) {
-    return await fetchBetPoints(contractId, options)
+    return await fetchBetPoints(contractId, options, api)
   }
 
   // Keep a small recent tail uncached/fresh while making the long history chunk
@@ -256,36 +263,40 @@ const getSplitBetPoints = async (
   )
   const splitTime = Math.floor(recentTailStart / HOUR_MS) * HOUR_MS
   if (splitTime <= afterTime || splitTime >= beforeTime) {
-    return await fetchBetPoints(contractId, options)
+    return await fetchBetPoints(contractId, options, api)
   }
 
   const settledOptions = { ...options, beforeTime: splitTime }
   if (!chained) {
     const [settled, recent] = await Promise.all([
-      fetchBetPoints(contractId, settledOptions),
+      fetchBetPoints(contractId, settledOptions, api),
       // Both ends of a request are exclusive, so a bet made on the split
       // itself would be in neither half. The recent half starts a millisecond
       // early to take it; a bet that lands in both is dropped as a duplicate.
-      fetchBetPoints(contractId, { ...options, afterTime: splitTime - 1 }),
+      fetchBetPoints(contractId, { ...options, afterTime: splitTime - 1 }, api),
     ])
     return joinParts(settled, recent)
   }
 
-  const settled = await fetchBetPoints(contractId, settledOptions)
+  const settled = await fetchBetPoints(contractId, settledOptions, api)
   const lastSettledBetTime = maxBy(
     settled.rows,
     (r) => r.createdTime
   )?.createdTime
-  const recent = await fetchBetPoints(contractId, {
-    ...options,
-    // A millisecond before that bet, so that it and any other row of its
-    // millisecond come back again (both ends of a request are exclusive).
-    // With no bet in the settled part, the whole window.
-    afterTime:
-      lastSettledBetTime === undefined
-        ? afterTime
-        : Math.max(afterTime, lastSettledBetTime - 1),
-  })
+  const recent = await fetchBetPoints(
+    contractId,
+    {
+      ...options,
+      // A millisecond before that bet, so that it and any other row of its
+      // millisecond come back again (both ends of a request are exclusive).
+      // With no bet in the settled part, the whole window.
+      afterTime:
+        lastSettledBetTime === undefined
+          ? afterTime
+          : Math.max(afterTime, lastSettledBetTime - 1),
+    },
+    api
+  )
   return joinParts(settled, recent)
 }
 
@@ -297,10 +308,11 @@ const joinParts = (settled: FetchedBetPoints, recent: FetchedBetPoints) => ({
 
 const fetchBetPoints = async (
   contractId: string,
-  options: Omit<APIParams<'bet-points'>, 'contractId'>
+  options: Omit<APIParams<'bet-points'>, 'contractId'>,
+  api: ApiCaller
 ) => {
   const limit = options.limit ?? BET_POINTS_REQUEST_LIMIT
-  const rows = await unauthedApi('bet-points', {
+  const rows = await api('bet-points', {
     ...options,
     limit,
     contractId,

@@ -23,6 +23,12 @@ export interface Env {
   /** `log` writes sign-in codes to Workers Logs instead of emailing them. */
   AUTH_EMAIL_DELIVERY?: 'log' | 'email'
   INSTANCE_NAME?: string
+  /**
+   * The instance's address, as https://markets.example.com, for links made
+   * outside a request (scheduled jobs and their emails). Requests use their
+   * own origin.
+   */
+  INSTANCE_URL?: string
   INSTANCE_TIMEZONE?: string
   /** Turns on GIF search in the editor. */
   GIPHY_KEY?: string

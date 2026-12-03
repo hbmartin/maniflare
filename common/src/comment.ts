@@ -21,7 +21,7 @@ export type Comment<T extends AnyCommentType = AnyCommentType> = {
   userName: string
   userUsername: string
   userAvatarUrl?: string
-  /** @deprecated Not actually deprecated, only in supabase column, and not in data column */
+  /** @deprecated Not actually deprecated: kept in its own database column, not in the data column */
   likes?: number
   dislikes?: number
   hidden?: boolean

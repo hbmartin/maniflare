@@ -1,10 +1,10 @@
 import { Contract } from 'common/contract'
-import { GroupResponse } from 'common/group'
-import { SupabaseDirectClient } from './supabase/init'
 import {
+  GroupResponse,
   UNRANKED_GROUP_ID,
   UNSUBSIDIZED_GROUP_ID,
-} from 'common/supabase/groups'
+} from 'common/group'
+import { SupabaseDirectClient } from './supabase/init'
 import { recordContractEdit } from 'shared/record-contract-edit'
 import { trackPublicEvent } from 'shared/analytics'
 import { GroupMember } from 'common/group-member'

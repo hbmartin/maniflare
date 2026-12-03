@@ -3,35 +3,20 @@ import { useState } from 'react'
 import { SEO } from 'web/components/SEO'
 import { Title } from 'web/components/widgets/title'
 import { claimManalink } from 'web/lib/api/api'
-import {
-  ManalinkInfo,
-  getManalink,
-  getNumClaims,
-} from 'web/lib/supabase/manalinks'
+import type { ManalinkInfo } from 'common/manalink'
 import { ManalinkCard } from 'web/components/manalink-card'
 import { useUser } from 'web/hooks/use-user'
-import { firebaseLogin } from 'web/lib/firebase/users'
 import { Row } from 'web/components/layout/row'
 import { Button } from 'web/components/buttons/button'
 import { ENV_CONFIG } from 'common/envs/constants'
 import { Page } from 'web/components/layout/page'
 import { formatMoney } from 'common/util/format'
-import { redirectIfLoggedOut } from 'web/lib/firebase/server-auth'
-import { initSupabaseAdmin } from 'web/lib/supabase/admin-db'
+import { withServerApi } from 'web/lib/api/server-api'
 
-export const getServerSideProps = redirectIfLoggedOut('/', async (ctx) => {
-  const slug = ctx.params?.slug
-  if (!slug || typeof slug !== 'string') {
-    return { notFound: true }
-  }
-  const adminDb = await initSupabaseAdmin()
-  const [link, numClaims] = await Promise.all([
-    getManalink(slug, adminDb),
-    getNumClaims(slug, adminDb),
-  ])
-  if (link == null) {
-    return { notFound: true }
-  }
+export const getServerSideProps = withServerApi(async (ctx, api) => {
+  const { numClaims, ...link } = await api('get-manalink', {
+    slug: String(ctx.params?.slug),
+  })
   return { props: { link, numClaims } }
 })
 
@@ -73,11 +58,11 @@ export default function ClaimPage(props: {
               setClaiming(true)
               try {
                 if (user == null) {
-                  await firebaseLogin()
+                  // Still loading: the page is for members only.
                   setClaiming(false)
                   return
                 }
-                if (user?.id == link.creatorId) {
+                if (user.id == link.creatorId) {
                   throw new Error("You can't claim your own manalink.")
                 }
                 await claimManalink({ slug: link.slug })
@@ -90,12 +75,10 @@ export default function ClaimPage(props: {
               }
               setClaiming(false)
             }}
-            disabled={claiming}
+            disabled={claiming || !user}
             size="lg"
           >
-            {user
-              ? `Claim ${ENV_CONFIG.moneyMoniker}${link.amount}`
-              : 'Login to claim'}
+            {`Claim ${ENV_CONFIG.moneyMoniker}${link.amount}`}
           </Button>
         </Row>
       </div>

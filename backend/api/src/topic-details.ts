@@ -1,9 +1,10 @@
 import { convertGroup } from 'common/db/convert'
+import { RATING_GROUP_SLUGS } from 'common/envs/constants'
 import type { GroupMember } from 'common/group-member'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import type { APIHandler } from './helpers/endpoint'
 
-// The caller's Topic memberships, and Topics by slug.
+// The caller's Topic memberships, Topics by slug, and the trending Topics.
 
 export const getMyGroupRoles: APIHandler<'get-my-group-roles'> = async (
   { groupId },
@@ -25,5 +26,15 @@ export const getGroupsBySlugs: APIHandler<'groups-by-slugs'> = async ({
   createSupabaseDirectClient().map(
     `select * from groups where slug in ($1:list)`,
     [slugs],
+    convertGroup
+  )
+
+export const getTrendingTopics: APIHandler<'trending-topics'> = async ({
+  limit,
+}) =>
+  createSupabaseDirectClient().map(
+    `select * from groups where slug not in ($1:list)
+     order by importance_score desc limit $2`,
+    [RATING_GROUP_SLUGS, limit],
     convertGroup
   )

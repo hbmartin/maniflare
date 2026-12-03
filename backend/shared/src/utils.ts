@@ -7,16 +7,13 @@ import {
 } from 'common/db/convert'
 import type { Row } from 'common/db/types'
 import { generateJSON } from '@tiptap/html'
-import { APIError, getCloudRunServiceUrl } from 'common/api/utils'
+import { APIError } from 'common/api/utils'
 import {
-  Contract,
-  contractPath,
   isMultiCpmm,
   MarketContract,
   nativeContractColumnsArray,
 } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
-
 
 import { extensions } from 'common/util/parse'
 import { pacificStartOfDayMs } from 'common/streak-snapshot'
@@ -74,26 +71,6 @@ export function sanitizeJsonContent(node: any): any {
   }
   return node
 }
-
-export const invokeFunction = async (name: string, body?: unknown) => {
-  const response = await fetch(getCloudRunServiceUrl(name), {
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    method: 'POST',
-    body: JSON.stringify(body ?? {}),
-  })
-
-  const json = await response.json()
-  if (response.ok) {
-    return json
-  } else {
-    throw new Error(
-      `${response.status} invoking ${name}: ${JSON.stringify(json)}`
-    )
-  }
-}
-
 
 /**
  * Auto-detected and set when running locally but still connecting to remote Supabase/Firebase.
@@ -278,10 +255,6 @@ export const getUserByUsername = async (
     username
   )
   return res ? convertUser(res) : null
-}
-
-export function contractUrl(contract: Contract) {
-  return `https://manifold.markets${contractPath(contract)}`
 }
 
 /** When betting streaks last reset: the start of today, Pacific time. */

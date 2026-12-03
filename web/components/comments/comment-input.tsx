@@ -14,9 +14,9 @@ import { useAdminOrMod } from 'web/hooks/use-admin'
 import { Tooltip } from 'web/components/widgets/tooltip'
 import { useAnswer } from 'web/hooks/use-answers'
 import { isBlocked, usePrivateUser, useUser } from 'web/hooks/use-user'
-import { useDisplayUserById } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById } from 'web/hooks/use-users'
 import { api, APIError } from 'web/lib/api/api'
-import { firebaseLogin } from 'web/lib/firebase/users'
+import { goToSignIn } from 'web/lib/auth/client'
 import { track } from 'web/lib/service/analytics'
 import { safeLocalStorage } from 'web/lib/util/local'
 import { CommentOnAnswer } from '../feed/comment-on-answer'
@@ -83,7 +83,7 @@ export function CommentInput(props: {
     setIsSubmitting(true)
     if (!user) {
       track('sign in to comment')
-      await firebaseLogin()
+      await goToSignIn()
       setIsSubmitting(false)
       return
     }

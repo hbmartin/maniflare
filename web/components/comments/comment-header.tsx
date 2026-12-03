@@ -12,7 +12,6 @@ import clsx from 'clsx'
 import { Bet } from 'common/bet'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
-import { isAdminId } from 'common/envs/constants'
 import { buildArray } from 'common/util/array'
 import { formatPercent, formatWithToken } from 'common/util/format'
 import { useState } from 'react'
@@ -22,7 +21,7 @@ import { TiPin } from 'react-icons/ti'
 import { useAdminOrMod } from 'web/hooks/use-admin'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
-import { useDisplayUserById } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById } from 'web/hooks/use-users'
 import { api } from 'web/lib/api/api'
 import { PaymentsModal } from 'web/pages/payments'
 import TipJar from 'web/public/custom-components/tipJar'
@@ -494,7 +493,7 @@ function DotMenu(props: {
               },
             },
           user &&
-            (comment.userId === user.id || isAdminId(user?.id)) && {
+            (comment.userId === user.id || user.role === 'admin') && {
               name: 'Edit',
               icon: <PencilIcon className="h-5 w-5" />,
               onClick: () => setEditingComment(true),

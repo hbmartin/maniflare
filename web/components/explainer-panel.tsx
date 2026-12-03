@@ -1,17 +1,17 @@
 import { ChevronDoubleDownIcon } from '@heroicons/react/solid'
 import clsx from 'clsx'
-import { ENV_CONFIG, TRADING_TERM } from 'common/envs/constants'
+import { ENV_CONFIG, TRADE_TERM, TRADING_TERM } from 'common/envs/constants'
+import Link from 'next/link'
 import React from 'react'
 import { GoGraph } from 'react-icons/go'
 import { TbTargetArrow } from 'react-icons/tb'
 import { track } from 'web/lib/service/analytics'
-import { AboutManifold } from './about-manifold'
+import { useInstance } from 'web/lib/instance'
 import { Col } from './layout/col'
 import { Row } from './layout/row'
 import { Card } from './widgets/card'
 
 import { ManaCoin } from 'web/public/custom-components/manaCoin'
-import { formatMoney } from 'common/util/format'
 
 export const ExplainerPanel = (props: {
   className?: string
@@ -61,54 +61,42 @@ const WhatIsManifold = ({
   onClick,
 }: {
   onClick: (sectionTitle: string) => void
-}) => (
-  <ExpandSection
-    title={
-      <>
-        <GoGraph className="mr-2  " /> What is Manifold?
-      </>
-    }
-    onClick={() => onClick('What is Manifold?')}
-  >
-    <AboutManifold />
-  </ExpandSection>
-)
+}) => {
+  const { name } = useInstance()
+  return (
+    <ExpandSection
+      title={
+        <>
+          <GoGraph className="mr-2  " /> What is {name}?
+        </>
+      }
+      onClick={() => onClick('What is this?')}
+    >
+      <div className="pb-2">
+        {name} is a prediction market for its members. Ask a question, and
+        members {TRADING_TERM} on the answer; the price of each answer is the
+        group's forecast of how likely it is.
+      </div>
+    </ExpandSection>
+  )
+}
 
 const Accuracy = ({ onClick }: { onClick: (sectionTitle: string) => void }) => (
   <ExpandSection
     title={
       <>
-        <TbTargetArrow className="mr-2" /> Are our predictions accurate?
+        <TbTargetArrow className="mr-2" /> Are the predictions accurate?
       </>
     }
     onClick={() => onClick('Are our forecasts accurate?')}
   >
     <div className="pb-2">
-      Yes! Manifold is{' '}
-      <a
-        className="text-primary-700 hover:underline"
-        target="_blank"
-        href="https://manifold.markets/calibration"
-      >
-        very well calibrated
-      </a>
-      , with forecasts on average within <strong>4 percentage points</strong> of
-      the true probability. Our probabilities are created by users buying and
-      selling shares of a market.
+      Markets with more traders tend to be better calibrated. The{' '}
+      <Link className="text-primary-700 hover:underline" href="/calibration">
+        calibration page
+      </Link>{' '}
+      compares the forecasts here with how their markets resolved.
     </div>
-    <div className="pb-2">
-      In the 2022 US midterm elections, we {''}
-      <a
-        className="text-primary-700 hover:underline"
-        target="_blank"
-        href="https://firstsigma.substack.com/p/midterm-elections-forecast-comparison-analysis"
-      >
-        outperformed all other prediction market platforms {''}
-      </a>
-      and were in line with FiveThirtyEight’s performance. Many people who don't
-      like {TRADING_TERM} still use Manifold to get reliable news.
-    </div>
-    <div></div>
   </ExpandSection>
 )
 
@@ -116,25 +104,26 @@ const PlayMoney = ({
   onClick,
 }: {
   onClick: (sectionTitle: string) => void
-}) => (
-  <ExpandSection
-    title={
-      <>
-        <ManaCoin className="!mr-2 h-4 w-4 grayscale" />
-        Why use play money?
-      </>
-    }
-    onClick={() => onClick('Why play money?')}
-  >
-    <div className="pb-2">
-      Mana ({ENV_CONFIG.moneyMoniker}) is the play-money currency used to bet on
-      Manifold. It cannot be converted to cash. All users start with{' '}
-      {formatMoney(1000)} for free.
-    </div>
-    <div className="pb-2">
-      Play money means it's much easier for anyone anywhere in the world to get
-      started and try out forecasting without any risk. It also means there's
-      more freedom to create and bet on any type of question.
-    </div>
-  </ExpandSection>
-)
+}) => {
+  const { name } = useInstance()
+  return (
+    <ExpandSection
+      title={
+        <>
+          <ManaCoin className="!mr-2 h-4 w-4 grayscale" />
+          Why use play money?
+        </>
+      }
+      onClick={() => onClick('Why play money?')}
+    >
+      <div className="pb-2">
+        Mana ({ENV_CONFIG.moneyMoniker}) is the play-money currency used to{' '}
+        {TRADE_TERM} on {name}. It cannot be converted to cash.
+      </div>
+      <div className="pb-2">
+        Play money means anyone can try forecasting without any risk, and
+        there's more freedom to ask and {TRADE_TERM} on any question.
+      </div>
+    </ExpandSection>
+  )
+}

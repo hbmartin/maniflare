@@ -1,7 +1,7 @@
 import {
   useGroupsWhereUserHasRole,
   useTopicsWithContract,
-} from 'web/hooks/use-group-supabase'
+} from 'web/hooks/use-groups'
 import { useState } from 'react'
 import { useUser } from 'web/hooks/use-user'
 import { PencilIcon, PlusIcon } from '@heroicons/react/solid'

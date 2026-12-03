@@ -14,6 +14,7 @@ export const displayUserColumns = (alias?: string) => {
     `${p}is_bot as "isBot"`,
     `${p}data ->> '$.avatarUrl' as "avatarUrl"`,
     `${p}data ->> '$.isBannedFromPosting' as "isBannedFromPosting"`,
+    `${p}role`,
   ].join(', ')
 }
 

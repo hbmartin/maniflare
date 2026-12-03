@@ -3,7 +3,6 @@ import { ReactNode, useEffect, useState } from 'react'
 import { Toaster } from 'react-hot-toast'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useTracking } from 'web/hooks/use-tracking'
-import { GoogleOneTapLogin } from 'web/lib/firebase/google-onetap-login'
 import { ConfettiOnDemand } from '../confetti-on-demand'
 import { BottomNavBar } from '../nav/bottom-nav-bar'
 import Sidebar from '../nav/sidebar'
@@ -28,7 +27,6 @@ export function Page(props: {
   rightSidebar?: ReactNode
   // Skip the Google One Tap sign-in prompt on this page (e.g. a landing page
   // where it would cover the content on a first visit).
-  hideGoogleOneTap?: boolean
 }) {
   const {
     trackPageView,
@@ -39,7 +37,6 @@ export function Page(props: {
     hideBottomBar,
     banner,
     rightSidebar,
-    hideGoogleOneTap,
   } = props
 
   // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -71,9 +68,6 @@ export function Page(props: {
   return (
     <>
       <ConfettiOnDemand />
-      {!hideGoogleOneTap && (
-        <GoogleOneTapLogin className="fixed bottom-12 right-4 z-[1000]" />
-      )}
       <Col
         className={clsx(
           !hideBottomBar && 'pb-[58px] lg:pb-0', // bottom bar padding

@@ -19,7 +19,13 @@ import { Mutex } from './mutex'
 // registered with `command()`. Calling it from anywhere runs it in the
 // coordinator; a call from inside a command runs at once, within it.
 
-export type Command = { name: string; args: unknown; uid?: string }
+export type Command = {
+  name: string
+  args: unknown
+  uid?: string
+  /** The origin of the request it came from, for absolute links. */
+  origin?: string
+}
 
 /** A command's outcome, as data: errors don't keep their type across RPC. */
 export type CommandResult =
@@ -45,7 +51,13 @@ export function command<A, R>(
 ): (args: A, opts?: { uid?: string }) => Promise<R> {
   if (registry.has(name)) throw new Error(`Command ${name} is defined twice`)
   registry.set(name, run)
-  return (args, opts) => coordinate<R>({ name, args, uid: opts?.uid })
+  return (args, opts) =>
+    coordinate<R>({
+      name,
+      args,
+      uid: opts?.uid,
+      origin: tryGetContext()?.origin,
+    })
 }
 
 export const hasCommand = (name: string) => registry.has(name)
@@ -87,7 +99,11 @@ export const createRunner = (): Runner => ({ mutex: new Mutex() })
 export async function runCommand(runner: Runner, cmd: Command) {
   const run = registry.get(cmd.name)
   if (!run) throw new Error(`Unknown command ${cmd.name}`)
-  const context = tryGetContext()
+  const caller = tryGetContext()
+  const context: RuntimeContext | undefined = caller && {
+    ...caller,
+    origin: cmd.origin ?? caller.origin,
+  }
   let held = false
   const scope: CommandScope = { holdsLock: () => held, after: [] }
   const body = async () => {

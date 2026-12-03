@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { User } from 'web/lib/firebase/users'
+import { User } from 'common/user'
 import { trackCallback } from 'web/lib/service/analytics'
 import { Avatar } from '../widgets/avatar'
 import { TokenNumber } from '../widgets/token-number'

@@ -1,12 +1,18 @@
-import { DOMAIN, ENV_CONFIG } from 'common/envs/constants'
+import { ENV_CONFIG } from 'common/envs/constants'
+import { instanceUrl } from 'common/instance-origin'
 import { Bet } from 'common/bet'
 import { getProbability } from 'common/calculate'
-import { Contract, MultiContract, renderResolution } from 'common/contract'
+import {
+  Contract,
+  contractUrl,
+  MultiContract,
+  renderResolution,
+} from 'common/contract'
 import { PrivateUser, User } from 'common/user'
 import { formatLargeNumber, formatMoney } from 'common/util/format'
 import { formatNumericProbability } from 'common/pseudo-numeric'
 import { sendTemplateEmail } from './send-email'
-import { contractUrl, getUser, log } from 'shared/utils'
+import { getUser, log } from 'shared/utils'
 import {
   notification_reason_types,
   NotificationReason,
@@ -64,7 +70,7 @@ export const getMarketResolutionEmail = (
     outcome,
     investment: displayedInvestment,
     payout: displayedPayout + creatorPayoutText,
-    url: `https://${DOMAIN}/${creator.username}/${contract.slug}`,
+    url: instanceUrl(`/${creator.username}/${contract.slug}`),
     unsubscribeUrl,
   }
 
@@ -184,7 +190,7 @@ export const sendMarketCloseEmail = async (
 
   const { question, slug, volume } = contract
 
-  const url = `https://${DOMAIN}/${username}/${slug}`
+  const url = instanceUrl(`/${username}/${slug}`)
 
   // We ignore if they were able to unsubscribe from market close emails, this is a necessary email
   return await sendTemplateEmail(
@@ -218,7 +224,9 @@ export const getNewCommentEmail = (
   )
   if (!privateUser || !privateUser.email || !sendToEmail) return
 
-  const marketUrl = `https://${DOMAIN}/${contract.creatorUsername}/${contract.slug}#${commentId}`
+  const marketUrl = instanceUrl(
+    `/${contract.creatorUsername}/${contract.slug}#${commentId}`
+  )
 
   const { name: commentorName, avatarUrl: commentorAvatarUrl } = commentCreator
 
@@ -270,7 +278,7 @@ export const sendNewAnswerEmail = async (
 
   const { question, creatorUsername, slug } = contract
 
-  const marketUrl = `https://${DOMAIN}/${creatorUsername}/${slug}`
+  const marketUrl = instanceUrl(`/${creatorUsername}/${slug}`)
 
   const subject = `New answer on ${question}`
   const from = `${name} <info@manifold.markets>`
@@ -292,7 +300,7 @@ export const sendNewAnswerEmail = async (
 
 // Social-preview (OG) images are cut, so emails show the cover image or the logo.
 function imageSourceUrl(contract: Contract) {
-  return contract.coverImageUrl ?? `https://${DOMAIN}/logo-cover.png`
+  return contract.coverImageUrl ?? instanceUrl(`/logo-cover.png`)
 }
 
 export const getNewFollowedMarketEmail = (

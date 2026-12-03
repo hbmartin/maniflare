@@ -21,7 +21,7 @@ import { FaSearch as SearchIconSolid } from 'react-icons/fa'
 import { NotificationsIcon } from 'web/components/notifications-icon'
 import { useIsIframe } from 'web/hooks/use-is-iframe'
 import { useUser } from 'web/hooks/use-user'
-import { firebaseLogin } from 'web/lib/firebase/users'
+import { goToSignIn } from 'web/lib/auth/client'
 import { trackCallback } from 'web/lib/service/analytics'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
@@ -77,7 +77,7 @@ const signedOutNavigation = [
   },
   {
     name: 'Sign in',
-    onClick: firebaseLogin,
+    onClick: () => goToSignIn(),
     icon: UserCircleIcon,
     solidIcon: UserCircleIconSolid,
   },

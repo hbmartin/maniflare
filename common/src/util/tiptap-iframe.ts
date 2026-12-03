@@ -1,7 +1,6 @@
 // Adopted from https://github.com/ueberdosis/tiptap/blob/main/demos/src/Experiments/Embeds/Vue/iframe.ts
 
 import { Node, mergeAttributes } from '@tiptap/core'
-import { getMarketUrlFromManifoldEmbedUrl } from './manifold-url'
 
 export interface IframeOptions {
   HTMLAttributes: {
@@ -94,38 +93,6 @@ export default Node.create<IframeOptions>({
     // Block dangerous protocols (javascript:, data:, vbscript:, etc.)
     if (!isSafeUrl(src)) {
       return ['div', { class: 'iframe-blocked' }]
-    }
-
-    // This is a hack to prevent native from opening the iframe in an in-app browser
-    // and mobile in another tab. In native, links with target='_blank' open in the in-app browser.
-    const manifoldMarketUrl = getMarketUrlFromManifoldEmbedUrl(src)
-    if (manifoldMarketUrl) {
-      return [
-        'div',
-        {
-          style: {
-            position: 'relative',
-          },
-          ...this.options.HTMLAttributes,
-        },
-        [
-          'a',
-          {
-            href: manifoldMarketUrl,
-            target: '_self',
-            style: {
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              zIndex: 20, // This is equivalent to tailwind's z-20
-              display: 'block',
-            },
-          },
-        ],
-        ['iframe', iframeAttributes],
-      ]
     }
 
     return ['iframe', iframeAttributes]

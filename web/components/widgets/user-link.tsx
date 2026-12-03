@@ -4,8 +4,6 @@ import {
   BOT_USERNAMES,
   VERIFIED_USERNAMES,
   MVP,
-  ENV_CONFIG,
-  MOD_IDS,
   BEING_DEAD_HEADS,
 } from 'common/envs/constants'
 import { Tooltip } from './tooltip'
@@ -19,9 +17,9 @@ import Foldy from 'web/public/logo.svg'
 import { Col } from 'web/components/layout/col'
 import { BsFillArrowThroughHeartFill } from 'react-icons/bs'
 import { UserHovercard } from '../user/user-hovercard'
-import { useDisplayUserById } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById } from 'web/hooks/use-users'
 import { GiBurningSkull } from 'react-icons/gi'
-import { User, UserBan } from 'common/user'
+import { User, UserBan, type UserRole } from 'common/user'
 import { LuSprout } from 'react-icons/lu'
 import { getActiveBlockingBans, getBanTypeDescription } from 'common/ban-utils'
 export const isFresh = (createdTime: number) =>
@@ -94,6 +92,7 @@ export function UserLink(props: {
         username?: string
         createdTime?: number
         isBot?: boolean
+        role?: UserRole
       }
     | undefined
     | null
@@ -132,6 +131,7 @@ export function UserLink(props: {
           userId={id}
           username={username}
           isBot={isBot}
+          role={user.role}
           fresh={fresh}
           marketCreator={marketCreator}
         />
@@ -245,19 +245,20 @@ export function UserBadge(props: {
   userId: string
   username: string
   isBot?: boolean
+  role?: UserRole
   fresh?: boolean
   marketCreator?: boolean
 }) {
-  const { userId, username, isBot, fresh, marketCreator } = props
+  const { userId, username, isBot, role, fresh, marketCreator } = props
 
   const badges = []
   if (isBot ?? BOT_USERNAMES.includes(username)) {
     badges.push(<BotBadge key="bot" />)
   }
-  if (ENV_CONFIG.adminIds.includes(userId)) {
+  if (role === 'admin') {
     badges.push(<CoreBadge key="core" />)
   }
-  if (MOD_IDS.includes(userId)) {
+  if (role === 'mod') {
     badges.push(<ModBadge key="mod" />)
   }
   if (MVP.includes(username)) {
@@ -281,7 +282,7 @@ export function UserBadge(props: {
 // Show a special checkmark next to Core team members
 function CoreBadge() {
   return (
-    <Tooltip text="I work on Manifold!" placement="right">
+    <Tooltip text="Admin" placement="right">
       <Foldy
         className="stoke-indigo-700 h-4 w-4 stroke-1 hover:rotate-12 dark:stroke-indigo-300"
         aria-hidden
@@ -367,6 +368,7 @@ export const StackedUserNames = (props: {
             userId={user.id}
             username={user.username}
             isBot={user.isBot}
+            role={user.role}
             fresh={user.createdTime ? isFresh(user.createdTime) : false}
           />
         }

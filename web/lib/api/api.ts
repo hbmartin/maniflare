@@ -1,4 +1,4 @@
-import { apiWithAuth, callWithAuth } from 'client-common/lib/api'
+import { apiCall, callApi } from 'client-common/lib/api'
 import { APIParams, APIPath } from 'common/api/schema'
 import { getApiUrl } from 'common/api/utils'
 import { BaseApiCallOptions } from 'common/util/api'
@@ -6,7 +6,6 @@ import { Bet } from 'common/bet'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
 import { Group } from 'common/group'
-import { auth } from '../firebase/users'
 export { APIError } from 'common/api/utils'
 
 export async function call(
@@ -14,23 +13,19 @@ export async function call(
   method: 'POST' | 'PUT' | 'GET',
   params?: any
 ) {
-  return callWithAuth(url, method, auth, params)
+  return callApi(url, method, params)
 }
 export async function api<P extends APIPath>(
   path: P,
   params: APIParams<P> = {},
   options?: BaseApiCallOptions
 ) {
-  return apiWithAuth(path, auth, params, options)
+  return apiCall(path, params, options)
 }
 
 // helper function for the old apis so we don't have to migrate them
 function curriedAPI<P extends APIPath>(path: P) {
   return (params: APIParams<P>) => api(path, params)
-}
-
-export function createUser(params: any) {
-  return call(getApiUrl('createuser'), 'POST', params)
 }
 
 export function claimManalink(params: any) {
@@ -55,10 +50,6 @@ export function getUserIsFollowingTopic(params: { groupSlug: string }) {
 
 export function completeQuest(params: any) {
   return call(getApiUrl('completequest'), 'POST', params)
-}
-
-export function getSupabaseToken() {
-  return call(getApiUrl('getsupabasetoken'), 'GET')
 }
 
 export const searchContracts = curriedAPI('search-markets-full')

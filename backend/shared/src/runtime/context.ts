@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 
+import { setServerOrigin } from 'common/instance-origin'
 import type { Outbox } from 'shared/realtime/outbox'
 import type { Env } from './env'
 
@@ -10,6 +11,8 @@ export type RuntimeContext = {
   waitUntil: (promise: Promise<unknown>) => void
   /** Where broadcasts go, to be sent to the Realtime object together. */
   outbox?: Outbox
+  /** The origin of the request being served, for absolute links. */
+  origin?: string
   /** Set while a write-coordinator command runs (see shared/coordinator). */
   command?: CommandScope
   /** Set in the write coordinator: queues a command on its own lock. */
@@ -40,5 +43,10 @@ export function getContext(): RuntimeContext {
 
 /** The context, or undefined outside one (as in unit tests). */
 export const tryGetContext = () => storage.getStore()
+
+setServerOrigin(() => {
+  const context = tryGetContext()
+  return context?.origin ?? context?.env.INSTANCE_URL
+})
 
 export const getEnv = () => getContext().env

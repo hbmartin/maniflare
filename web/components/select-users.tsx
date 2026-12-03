@@ -5,7 +5,7 @@ import { Menu, MenuItem, MenuItems, Transition } from '@headlessui/react'
 import { Avatar } from 'web/components/widgets/avatar'
 import { Row } from 'web/components/layout/row'
 import { UserLink } from 'web/components/widgets/user-link'
-import { searchUsers, DisplayUser } from 'web/lib/supabase/users'
+import { searchUsers, DisplayUser } from 'web/lib/api/users'
 import { Col } from 'web/components/layout/col'
 import { LoadingIndicator } from './widgets/loading-indicator'
 

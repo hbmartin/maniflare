@@ -10,7 +10,7 @@ import {
   MultiContract,
 } from 'common/contract'
 import { getFittedProbDomain } from 'common/multi-chart'
-import { ChartAnnotation } from 'common/supabase/chart-annotations'
+import { ChartAnnotation } from 'common/chart-annotation'
 import { buildArray } from 'common/util/array'
 import { formatWithToken, maybePluralize } from 'common/util/format'
 import { floatingEqual } from 'common/util/math'

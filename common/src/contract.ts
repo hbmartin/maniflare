@@ -1,40 +1,19 @@
 import { JSONContent } from '@tiptap/core'
 import { getDisplayProbability } from 'common/calculate'
 import { Topic } from 'common/group'
-import { ChartAnnotation } from 'common/supabase/chart-annotations'
+import { ChartAnnotation } from 'common/chart-annotation'
 import { sum } from 'lodash'
 import { Answer } from './answer'
 import { getLiquidity } from './calculate-cpmm'
 import { MultiBase64Points } from './chart'
 import { ContractComment } from './comment'
 import { ContractMetric } from './contract-metric'
-import { ENV, ENV_CONFIG } from './envs/constants'
+import { ENV } from './envs/constants'
+import { instanceUrl } from './instance-origin'
 import { Fees } from './fees'
 import { PollOption } from './poll-option'
 import { formatMoney, formatPercent } from './util/format'
 import { DAY_MS } from './util/time'
-
-/************************************************
-
-supabase status: columns exist for
-  slug: text
-  creatorId: text
-  question: text
-  visibility: text
-  mechanism: text
-  outcomeType: text
-  createdTime: timestamp (from millis)
-  closeTime?: timestamp (from millis)
-  resolutionTime?: timestamp (from millis)
-  resolution?: text
-  resolutionProbability?: numeric
-  popularityScore: numeric
-  importanceScore: numeric
-
-any changes to the type of these columns in firestore will require modifying
-the supabase trigger, or replication of contracts may fail!
-
-*************************************************/
 
 type AnyContractType =
   | (CPMM & Binary)
@@ -382,7 +361,7 @@ export function contractPathWithoutContract(
 }
 
 export function contractUrl(contract: Contract) {
-  return `https://${ENV_CONFIG.domain}${contractPath(contract)}`
+  return instanceUrl(contractPath(contract))
 }
 
 export function contractPool(contract: Contract) {
@@ -517,7 +496,7 @@ export const INDEPENDENT_LIQUIDITY_EARMARK_ENABLED = true
 // pools give anything back only on a market that keeps LP shares
 // (marketUsesLpUnits). Nothing else reads it, so it can go off again at any
 // time.
-// On for dev only. ENV is PROD when NEXT_PUBLIC_FIREBASE_ENV is unset (tests, scripts).
+// On for dev only. ENV is PROD when NEXT_PUBLIC_ENV is unset.
 export const LINKED_MULTI_POOL_WITHDRAWAL_ENABLED = ENV === 'DEV'
 
 // LP shares: ownership units of a market's liquidity (the `shares` of its

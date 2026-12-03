@@ -1,0 +1,100 @@
+import { expect, test, type Page } from '@playwright/test'
+
+import { codesSentTo, nextCode } from './codes'
+
+// The instance end to end: the Operator signs in with a logged code and
+// onboards, invites a member, and creates a market; the member signs in,
+// onboards and bets; the Operator's open page shows the bet live.
+
+const OPERATOR = 'operator@e2e.test'
+const MEMBER = 'member@e2e.test'
+
+// Typing before React hydrates the page is lost when it does, so a field is
+// filled until the form's button takes it.
+async function fillUntilEnabled(
+  page: Page,
+  label: string,
+  value: string,
+  button: string
+) {
+  await expect(async () => {
+    await page.getByLabel(label).fill(value)
+    await expect(page.getByRole('button', { name: button })).toBeEnabled({
+      timeout: 1000,
+    })
+  }).toPass({ timeout: 15_000 })
+}
+
+async function signIn(page: Page, email: string) {
+  await page.goto('/')
+  await expect(page).toHaveURL(/\/sign-in/)
+  const seen = codesSentTo(email)
+  await fillUntilEnabled(page, 'Email', email, 'Email me a code')
+  await page.getByRole('button', { name: 'Email me a code' }).click()
+  await fillUntilEnabled(page, 'Code', await nextCode(email, seen), 'Sign in')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+}
+
+async function onboard(page: Page, username: string) {
+  await expect(page).toHaveURL(/\/onboarding/)
+  await fillUntilEnabled(page, 'Username', username, 'Join')
+  await page.getByRole('button', { name: 'Join' }).click()
+  await expect(page).toHaveURL(/\/home/)
+}
+
+test('sign in, invite, create a market, bet, and see it live', async ({
+  browser,
+}) => {
+  // Any uncaught error in either page fails the test.
+  const pageErrors: string[] = []
+  const open = async () => {
+    const page = await (await browser.newContext()).newPage()
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    return page
+  }
+
+  const operator = await open()
+  await signIn(operator, OPERATOR)
+  await onboard(operator, 'operator')
+
+  // Invite the member.
+  await operator.goto('/admin/invitations')
+  await fillUntilEnabled(operator, 'Email', MEMBER, 'Invite')
+  await operator.getByRole('button', { name: 'Invite' }).click()
+  await expect(operator.getByText(`Invited ${MEMBER}.`)).toBeVisible()
+
+  // A market, made through the API as the signed-in Operator.
+  const created = await operator.evaluate(async () => {
+    const response = await fetch('/api/v0/market', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        question: 'Will the end-to-end test pass?',
+        outcomeType: 'BINARY',
+        initialProb: 50,
+        liquidityTier: 1000,
+      }),
+    })
+    return { status: response.status, body: await response.json() }
+  })
+  expect(created.status, JSON.stringify(created.body)).toBe(200)
+  const marketPath = new URL(created.body.url, 'http://x').pathname
+  await operator.goto(marketPath)
+  await expect(
+    operator.getByText('Will the end-to-end test pass?').first()
+  ).toBeVisible()
+
+  // The member joins and bets.
+  const member = await open()
+  await signIn(member, MEMBER)
+  await onboard(member, 'member')
+  await member.goto(marketPath)
+  await member.getByRole('button', { name: 'Bet YES' }).click()
+  await member.getByRole('textbox', { name: 'Bet amount' }).fill('100')
+  await member.getByRole('button', { name: /^Buy YES to win/ }).click()
+
+  // The Operator's page, open all along, shows the price the bet moved.
+  await expect(operator.getByText(/^(5[1-9]|[6-9]\d)%$/).first()).toBeVisible()
+
+  expect(pageErrors).toEqual([])
+})

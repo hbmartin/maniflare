@@ -3,7 +3,6 @@ import clsx from 'clsx'
 import Link from 'next/link'
 import { useState } from 'react'
 import { BsPeopleFill } from 'react-icons/bs'
-import { isAdminId, isModId } from 'common/envs/constants'
 import { LiteGroup, groupPath } from 'common/group'
 import { formatWithCommas } from 'common/util/format'
 import { IconButton } from 'web/components/buttons/button'
@@ -16,6 +15,7 @@ import {
 import { TopicSelector } from 'web/components/topics/topic-selector'
 import { useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
+import { isAdminOrMod } from 'common/user'
 
 /** A topic's main topics and subtopics, which mods can add to and remove. */
 export const TopicsSidebar = (props: {
@@ -64,7 +64,7 @@ export const TopicsSidebar = (props: {
   }
 
   const user = useUser()
-  const canEdit = !!user && (isAdminId(user.id) || isModId(user.id))
+  const canEdit = isAdminOrMod(user)
 
   return (
     <Col className={clsx(props.className, 'gap-4')}>

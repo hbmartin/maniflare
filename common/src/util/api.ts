@@ -2,26 +2,25 @@ import { API, APIParams, APIPath, APIResponse } from 'common/api/schema'
 import { APIError, ErrorCode, getApiUrl } from 'common/api/utils'
 import { forEach } from 'lodash'
 import { removeUndefinedProps } from 'common/util/object'
-import { User } from 'firebase/auth'
 
-// LOCAL_ONLY mode: set a user ID that will be sent as X-Local-User header.
-// Initialize from env var to avoid race conditions with async auth setup.
-let localOnlyUserId: string | null =
-  typeof process !== 'undefined' && process.env.NEXT_PUBLIC_LOCAL_TEST_USER_ID
-    ? process.env.NEXT_PUBLIC_LOCAL_TEST_USER_ID
-    : null
-export function setLocalOnlyUserId(userId: string | null) {
-  localOnlyUserId = userId
-}
-export function getLocalOnlyUserId() {
-  return localOnlyUserId
-}
+// The browser's API client. Calls go to /api on the page's own origin, and
+// the browser sends the session cookie with them, so no call carries a
+// token. A page rendered on the server calls the API through serverApi
+// (web/lib/api/server-api.ts) instead.
 
+/**
+ * Calls an API endpoint: the browser's `api()`, or the server's
+ * `serverApi(ctx)` while rendering a page. Code shared by both takes one.
+ */
+export type ApiCaller = <P extends APIPath>(
+  path: P,
+  params: APIParams<P>
+) => Promise<APIResponse<P>>
+
+/** Calls an endpoint from the browser, as the signed-in User. */
 export function unauthedApi<P extends APIPath>(path: P, params: APIParams<P>) {
   const { url, rest } = formatApiCall(path, params)
-  return baseApiCall(url, API[path].method, rest, null) as Promise<
-    APIResponse<P>
-  >
+  return baseApiCall(url, API[path].method, rest) as Promise<APIResponse<P>>
 }
 
 // The URL of a call, with the params that are part of its path (like
@@ -45,7 +44,7 @@ export const formatApiUrlWithParams = (
   params: APIParams<APIPath>
 ) => formatApiCall(path, params).url
 
-function appendQuery(url: string, props: Record<string, any>) {
+export function appendQuery(url: string, props: Record<string, any>) {
   const [base, query] = url.split(/\?(.+)/)
   const params = new URLSearchParams(query)
   forEach(removeUndefinedProps(props ?? {}), (v, k) => {
@@ -71,28 +70,19 @@ export async function baseApiCall(
   url: string,
   method: 'POST' | 'PUT' | 'GET',
   params: any,
-  user: User | null,
   options?: BaseApiCallOptions
 ) {
   const actualUrl = method === 'POST' ? url : appendQuery(url, params)
-  const headers: HeadersInit = {
-    'Content-Type': 'application/json',
-  }
-  if (localOnlyUserId) {
-    headers['X-Local-User'] = localOnlyUserId
-  } else if (user) {
-    const token = await user.getIdToken()
-    headers.Authorization = `Bearer ${token}`
-  }
-  const req = new Request(actualUrl, {
-    headers,
+  // The URL is relative: fetch resolves it against the page.
+  return fetch(actualUrl, {
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
     method: method,
     cache: options?.cache,
     signal: options?.signal,
     body:
       params == null || method === 'GET' ? undefined : JSON.stringify(params),
-  })
-  return fetch(req).then(async (resp) => {
+  }).then(async (resp) => {
     const json = (await resp.json()) as { [k: string]: any }
     if (!resp.ok) {
       throw new APIError(resp.status as ErrorCode, json?.message, json?.details)

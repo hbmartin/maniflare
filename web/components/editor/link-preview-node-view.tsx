@@ -6,11 +6,12 @@ import { JSONContent } from '@tiptap/core'
 import { filterDefined } from 'common/util/array'
 import { api } from 'web/lib/api/api'
 import {
-  matchManifoldMarketUrl,
+  matchMarketUrl,
   replaceManifoldUrlWithMention,
   replaceUrlWithTitleLink,
 } from 'web/components/editor/insert-manifold-mention'
 import { isFaviconAllowed } from 'common/favicon-allowlist'
+import { isInstanceUrl } from 'common/instance-origin'
 
 // Title-replacement is only safe when we recognise the destination host —
 // otherwise an attacker could host a page with a misleading `<title>` and the
@@ -59,7 +60,7 @@ export const LinkPreviewNodeView = (props: LinkPreviewProps) => {
         className="block"
         key={id}
         href={url}
-        target={url.includes('manifold.markets') ? '_self' : '_blank'}
+        target={isInstanceUrl(url) ? '_self' : '_blank'}
         rel="noreferrer ugc"
       >
         <img
@@ -89,7 +90,7 @@ export const insertLinkPreviews = async (
         try {
           // Manifold market URLs become inline contract-mention widgets
           // (same as typing % and picking from the dropdown).
-          const manifold = matchManifoldMarketUrl(link)
+          const manifold = matchMarketUrl(link)
           if (manifold) {
             await replaceManifoldUrlWithMention(editor, link, manifold.slug)
             // Don't re-process this URL on future transactions (e.g. if the

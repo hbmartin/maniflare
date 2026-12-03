@@ -1,7 +1,5 @@
 import { Contract } from 'common/contract'
 import { Button } from 'web/components/buttons/button'
-import { run } from 'common/supabase/utils'
-import { db } from 'web/lib/supabase/db'
 import { useEffect, useState } from 'react'
 import { Modal } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
@@ -15,6 +13,7 @@ import { CollapsibleContent } from '../widgets/collapsible-content'
 import { JSONContent } from '@tiptap/core'
 import { filterDefined } from 'common/util/array'
 import { DateTimeTooltip } from '../widgets/datetime-tooltip'
+import { api } from 'web/lib/api/api'
 
 type ContractEdit = {
   id: string
@@ -38,24 +37,20 @@ export const ContractHistoryButton = (props: {
   const [edits, setEdits] = useState<ContractEdit[] | undefined>(undefined)
 
   const getCount = async () => {
-    const { count } = await db
-      .from('contract_edits')
-      .select('*', { head: true, count: 'exact' })
-      .eq('contract_id', contract.id)
-    setContractHasEdits(count ? count > 0 : false)
+    const { count } = await api('market/:id/edits', {
+      id: contract.id,
+      countOnly: true,
+    })
+    setContractHasEdits(count > 0)
   }
   useEffect(() => {
     getCount()
   }, [contract.id])
 
   const loadEdits = async () => {
-    const { data } = await run(
-      db
-        .from('contract_edits')
-        .select('*')
-        .eq('contract_id', contract.id)
-        .order('created_time', { ascending: false })
-    )
+    const { edits: data = [] } = await api('market/:id/edits', {
+      id: contract.id,
+    })
 
     const rawEdits = uniqBy(
       data.map((edit) => {
@@ -63,7 +58,7 @@ export const ContractHistoryButton = (props: {
         return {
           rowId: edit.id,
           ...contract,
-          editCreated: new Date(edit.created_time).valueOf(),
+          editCreated: edit.created_time,
           idempotencyKey: edit.idempotency_key
             ? edit.idempotency_key
             : Math.random().toString(),

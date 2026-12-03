@@ -1,4 +1,3 @@
-import { ENV_CONFIG } from 'common/envs/constants'
 import { API, APIPath } from './schema'
 
 export type ErrorCode =
@@ -24,34 +23,28 @@ export class APIError extends Error {
   }
 }
 
-export function getCloudRunServiceUrl(name: string) {
-  const { cloudRunId, cloudRunRegion } = ENV_CONFIG
-  return `https://${name}-${cloudRunId}-${cloudRunRegion}.a.run.app`
-}
-
 export function pathWithPrefix(path: APIPath) {
   return API[path].visibility === 'public' ? `v0/${path}` : path
 }
 
+/**
+ * The realtime websocket, on the page's own origin. NEXT_PUBLIC_WS_URL
+ * points elsewhere where the page and the API are served apart, as under
+ * `next dev`.
+ */
 export function getWebsocketUrl() {
-  if (process.env.NEXT_PUBLIC_API_URL) {
-    return `ws://${process.env.NEXT_PUBLIC_API_URL}/ws`
-  } else {
-    const { apiEndpoint } = ENV_CONFIG
-    return `wss://${apiEndpoint}/ws`
-  }
+  if (process.env.NEXT_PUBLIC_WS_URL) return process.env.NEXT_PUBLIC_WS_URL
+  // Only called in the browser; common is also built without the DOM types.
+  const { protocol, host } = (
+    globalThis as unknown as { location: { protocol: string; host: string } }
+  ).location
+  return `${protocol === 'https:' ? 'wss' : 'ws'}://${host}/ws`
 }
 
-// TODO: strictly type
+/** An endpoint's path on the page's own origin, as `/api/v0/bets`. */
 export function getApiUrl(path: string) {
   if (path in API) {
     path = pathWithPrefix(path as APIPath)
   }
-
-  if (process.env.NEXT_PUBLIC_API_URL) {
-    return `http://${process.env.NEXT_PUBLIC_API_URL}/${path}`
-  } else {
-    const { apiEndpoint } = ENV_CONFIG
-    return `https://${apiEndpoint}/${path}`
-  }
+  return `/api/${path}`
 }

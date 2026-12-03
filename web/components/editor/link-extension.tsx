@@ -3,6 +3,7 @@ import { Link as TiptapLink } from '@tiptap/extension-link'
 import NextLink from 'next/link'
 import { ReactNode } from 'react'
 import { linkClass, LinkFavicon } from 'web/components/widgets/site-link'
+import { isInstanceUrl } from 'common/instance-origin'
 
 const LinkComponent = (props: { href: string; children: ReactNode }) => {
   const { href: rawHref, children } = props
@@ -64,22 +65,4 @@ const safeHref = (href: string | undefined | null): string => {
   return '#'
 }
 
-const INTERNAL_HOSTS = new Set([
-  'manifold.markets',
-  'manifold.love',
-  'localhost',
-])
-
-const isInternal = (href: string) => {
-  if (isLocalPath(href)) return true
-  try {
-    const { hostname } = new URL(href)
-    return (
-      INTERNAL_HOSTS.has(hostname) ||
-      hostname.endsWith('.manifold.markets') ||
-      hostname.endsWith('.manifold.love')
-    )
-  } catch {
-    return false
-  }
-}
+const isInternal = (href: string) => isLocalPath(href) || isInstanceUrl(href)

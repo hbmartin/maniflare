@@ -15,9 +15,9 @@ import { DisplayUser } from 'common/api/user-types'
 import { AmountInput } from 'web/components/widgets/amount-input'
 import { api } from 'web/lib/api/api'
 import { useUser } from 'web/hooks/use-user'
-import { ENV_CONFIG, isAdminId } from 'common/envs/constants'
+import { instanceUrl } from 'common/instance-origin'
 import { uniq } from 'lodash'
-import { useDisplayUserById, useUsers } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById, useUsers } from 'web/hooks/use-users'
 import { UserLink } from 'web/components/widgets/user-link'
 import {
   QrcodeIcon,
@@ -26,7 +26,7 @@ import {
   ArrowDownIcon,
   PaperAirplaneIcon,
 } from '@heroicons/react/outline'
-import { User } from 'web/lib/firebase/users'
+import { User } from 'common/user'
 import { Avatar } from 'web/components/widgets/avatar'
 import { formatSpice, formatWithToken } from 'common/util/format'
 import { Linkify } from 'web/components/widgets/linkify'
@@ -357,7 +357,7 @@ export const PaymentsModal = (props: {
   const [toUsers, setToUsers] = useState<DisplayUser[]>([])
   const [removedToUser, setRemovedToUser] = useState(false)
   const { canSend, message: cannotSendMessage } = useCanSendMana(fromUser)
-  const isAdmin = isAdminId(fromUser.id)
+  const isAdmin = fromUser.role === 'admin'
 
   useEffect(() => {
     if (toUser) setToUsers([toUser])
@@ -536,9 +536,8 @@ export const QRModal = (props: {
   const [message, setMessage] = useState('')
 
   const url =
-    `https://${ENV_CONFIG.domain}/${user.username}?tab=payments&a=${
-      amount ?? 10
-    }` + (message && `&msg=${encodeURIComponent(message)}`)
+    instanceUrl(`/${user.username}?tab=payments&a=${amount ?? 10}`) +
+    (message && `&msg=${encodeURIComponent(message)}`)
 
   return (
     <Modal open={show} setOpen={setShow} size="sm">

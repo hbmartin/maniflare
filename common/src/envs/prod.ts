@@ -1,88 +1,21 @@
+// Wording for mana and trades. An instance's name and address come from the
+// Worker's vars at runtime (INSTANCE_NAME; the request's origin), not from
+// here.
 export type EnvConfig = {
-  domain: string
-  firebaseConfig: FirebaseConfig
-  supabaseInstanceId: string
-  supabaseAnonKey: string
-  apiEndpoint: string
-  googleAnalyticsId: string
-
-  // IDs for v2 cloud functions -- find these by deploying a cloud function and
-  // examining the URL, https://[name]-[cloudRunId]-[cloudRunRegion].a.run.app
-  cloudRunId: string
-  cloudRunRegion: string
-
-  // Access controls
-  adminIds: string[]
-  visibility: 'PRIVATE' | 'PUBLIC'
-
-  // Branding
   moneyMoniker: string // e.g. 'Ṁ'
   spiceMoniker: string // e.g. 'S'
   bettor: string // e.g. 'predictor'
   nounBet: string // e.g. 'prediction'
   verbPastBet: string // e.g. 'predicted'
+  presentBet?: string // e.g. 'predict'
   faviconPath: string // Should be a file in /public
-  newQuestionPlaceholders: string[]
-}
-
-type FirebaseConfig = {
-  apiKey: string
-  authDomain: string
-  projectId: string
-  region?: string
-  storageBucket: string
-  privateBucket: string
-  messagingSenderId: string
-  appId: string
-  measurementId: string
 }
 
 export const PROD_CONFIG: EnvConfig = {
-  domain: 'manifold.markets',
-  supabaseInstanceId: 'pxidrgkatumlvfqaxcll',
-  supabaseAnonKey:
-    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4aWRyZ2thdHVtbHZmcWF4Y2xsIiwicm9sZSI6ImFub24iLCJpYXQiOjE2Njg5OTUzOTgsImV4cCI6MTk4NDU3MTM5OH0.d_yYtASLzAoIIGdXUBIgRAGLBnNow7JG2SoaNMQ8ySg',
-  googleAnalyticsId: 'GTM-MLMPXHJ6',
-  firebaseConfig: {
-    apiKey: 'AIzaSyDp3J57vLeAZCzxLD-vcPaGIkAmBoGOSYw',
-    authDomain: 'mantic-markets.firebaseapp.com',
-    projectId: 'mantic-markets',
-    region: 'us-central1',
-    storageBucket: 'mantic-markets.appspot.com',
-    privateBucket: 'mantic-markets-private',
-    messagingSenderId: '128925704902',
-    appId: '1:128925704902:web:f61f86944d8ffa2a642dc7',
-    measurementId: 'G-SSFK1Q138D',
-  },
-  apiEndpoint: 'api.manifold.markets',
-  cloudRunId: 'nggbo3neva',
-  cloudRunRegion: 'uc',
-
-  adminIds: [
-    'IPTOzEqrpkWmEzh6hwvAyY9PqFb2', // Manifold
-    'tlmGNz9kjXc2EteizMORes4qvWl2', // Stephen
-    'AJwLWoo3xue32XIiAVrL5SyR1WB2', // Ian
-    'KHX2ThSFtLQlau58hrjtCX7OL2h2', // stefanie
-    'cA1JupYR5AR8btHUs2xvkui7jA93', // Genzy
-    'HT8eUoGkBufqbNB7RayTEOV94VB2', // wasabipesto
-    '799tbR05zWe23KnLg5esZaHmuxi2', // Manifold Mod
-    'vuI5upWB8yU00rP7yxj95J2zd952', // Manifold Politics
-    '8lZo8X5lewh4hnCoreI7iSc0GxK2', // Manifold AI
-    'NnVY8olowYMYQGr346dfmHXBSpx2', // Manifold Sports
-    'mwaVAaKkabODsH8g5VrtbshsXz03', // Ian's alt
-  ],
-  visibility: 'PUBLIC',
-
   moneyMoniker: 'Ṁ',
   spiceMoniker: 'P',
   bettor: 'trader',
   verbPastBet: 'traded',
   nounBet: 'trade',
   faviconPath: '/favicon.ico',
-  newQuestionPlaceholders: [
-    'Will anyone I know get engaged this year?',
-    'Will humans set foot on Mars by the end of 2030?',
-    'Will any cryptocurrency eclipse Bitcoin by market cap this year?',
-    'Will the Democrats win the 2024 presidential election?',
-  ],
 }

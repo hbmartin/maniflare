@@ -73,7 +73,7 @@ import { useSaveContractVisitsLocally } from 'web/hooks/use-save-visits'
 import { useSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
 import { useTracking } from 'web/hooks/use-tracking'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
-import { useDisplayUserById } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById } from 'web/hooks/use-users'
 import { api } from 'web/lib/api/api'
 import { track } from 'web/lib/service/analytics'
 import { scrollIntoViewCentered } from 'web/lib/util/scroll'
@@ -81,6 +81,7 @@ import { FollowMarketButton } from '../buttons/follow-market-button'
 import { LogoIcon } from '../icons/logo-icon'
 import { CreatorSharePanel, NonCreatorSharePanel } from './creator-share-panel'
 import { YourTrades } from './your-trades'
+import { useInstance } from 'web/lib/instance'
 
 export function ContractPageContent(props: ContractParams) {
   const {
@@ -225,6 +226,7 @@ export function ContractPageContent(props: ContractParams) {
 
   const isCashContract = liveContract.token === 'CASH'
   const creatorUser = useDisplayUserById(props.contract.creatorId)
+  const { name: instanceName } = useInstance()
   return (
     <>
       {/* Mobile header for signed-out users */}
@@ -235,7 +237,9 @@ export function ContractPageContent(props: ContractParams) {
             className="flex items-center gap-1 text-indigo-700 dark:text-white"
           >
             <LogoIcon className="h-8 w-8 stroke-indigo-700 dark:stroke-white" />
-            <span className="text-lg font-thin">MANIFOLD</span>
+            <span className="text-lg font-thin">
+              {instanceName.toUpperCase()}
+            </span>
           </Link>
           <SignUpButton location="market page header" />
         </Row>

@@ -1,5 +1,5 @@
 import { completequest } from '../complete-quest'
-import { getLeagues } from '../get-leagues'
+import { getLeagueStandings, getLeagues } from '../get-leagues'
 import { getPredictle } from '../get-predictle-markets'
 import { getPredictlePercentile } from '../get-predictle-percentile'
 import { getPredictleResult } from '../get-predictle-result'
@@ -13,6 +13,7 @@ import type { Handlers } from './types'
 // Leagues and their seasons, quests, achievements, and the daily Predictle.
 export const gamificationHandlers: Handlers = {
   leagues: getLeagues,
+  'league-standings': getLeagueStandings,
   'get-season-info': getSeasonInfo,
   'league-activity': leagueActivity,
   completequest,

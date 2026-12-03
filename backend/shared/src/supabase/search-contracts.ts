@@ -1,12 +1,9 @@
+import { instanceOrigin } from 'common/instance-origin'
 import { Contract, isMultiCpmm } from 'common/contract'
 import { answerCostTiers, getTierIndexFromLiquidity } from 'common/tier'
 import { PrivateUser } from 'common/user'
 import { buildArray, filterDefined } from 'common/util/array'
-import {
-  ftsQuery,
-  searchWords,
-  withoutStopwords,
-} from 'shared/helpers/search'
+import { ftsQuery, searchWords, withoutStopwords } from 'shared/helpers/search'
 import { NOW_MS } from 'shared/db/sql'
 import { DAY_MS, HOUR_MS } from 'common/util/time'
 import {
@@ -123,7 +120,7 @@ export function getSearchContractSQL(
   const hideStonks = sort === 'score' && !term.length && !groupId
 
   const whereSql = getSearchContractWhereSQL({ ...args, hideStonks })
-  const isUrl = term.startsWith('https://manifold.markets/')
+  const isUrl = term.startsWith(instanceOrigin() + '/')
   if (isUrl) {
     const slug = term.split('/').pop()
     return renderSql(
@@ -158,8 +155,7 @@ export function getSearchContractSQL(
     userBetsJoin,
     whereSql,
     term.length && [
-      searchType === 'answer' &&
-        match(ftsQuery(significant), 'answers_fts'),
+      searchType === 'answer' && match(ftsQuery(significant), 'answers_fts'),
       searchType === 'prefix' &&
         match(ftsQuery(significant, { prefix: true, column: 'question' })),
       searchType === 'without-stopwords' &&

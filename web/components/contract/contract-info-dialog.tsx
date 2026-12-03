@@ -2,17 +2,12 @@ import { formatTimeWithTimezone } from 'client-common/lib/time'
 import clsx from 'clsx'
 import { ELASTICITY_BET_AMOUNT } from 'common/calculate-metrics'
 import { Contract, contractPool, isMultiCpmm } from 'common/contract'
-import {
-  ENV_CONFIG,
-  isAdminId,
-  isModId,
-  supabaseConsoleContractPath,
-  TRADED_TERM,
-} from 'common/envs/constants'
-import { UNRANKED_GROUP_ID } from 'common/supabase/groups'
+import { ENV_CONFIG, TRADED_TERM } from 'common/envs/constants'
+import { UNRANKED_GROUP_ID } from 'common/group'
 import { BETTORS, User } from 'common/user'
 import { formatWithCommas } from 'common/util/format'
 import dayjs from 'dayjs'
+import duration from 'dayjs/plugin/duration'
 import { capitalize, sumBy } from 'lodash'
 import { useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
@@ -33,6 +28,8 @@ import ShortToggle from '../widgets/short-toggle'
 import { Table } from '../widgets/table'
 import { ContractHistoryButton } from './contract-edit-history-button'
 
+dayjs.extend(duration)
+
 export const Stats = (props: {
   contract: Contract
   user?: User | null | undefined
@@ -50,8 +47,8 @@ export const Stats = (props: {
 
   const hideAdvanced = !user
   const isDev = useDev()
-  const isAdmin = !!user && isAdminId(user?.id)
-  const isTrusty = !!user && isModId(user?.id)
+  const isAdmin = user?.role === 'admin'
+  const isTrusty = user?.role === 'mod'
   const isMod = isAdmin || isTrusty
   const isCreator = user?.id === creatorId
   // Purple marks settings you can only change because you're a mod
@@ -517,18 +514,9 @@ export const Stats = (props: {
             <tr className="bg-purple-500/30">
               <td className={MOD_ACTION_TEXT_CLASS}>
                 <ModActionBadge className="mr-1 inline align-middle" />
-                Supabase link
+                ID
               </td>
-              <td>
-                <a
-                  href={supabaseConsoleContractPath(id)}
-                  target="_blank"
-                  className="text-primary-600"
-                  rel="noreferrer"
-                >
-                  {id}
-                </a>
-              </td>
+              <td>{id}</td>
             </tr>
             <tr className="bg-purple-500/30">
               <td className={MOD_ACTION_TEXT_CLASS}>

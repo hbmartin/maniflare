@@ -1,12 +1,8 @@
 import { ENV } from 'common/envs/constants'
-import { db } from 'web/lib/supabase/db'
-import { removeUndefinedProps } from 'common/util/object'
 import { ShareEvent } from 'common/events'
 import { api, completeQuest } from 'web/lib/api/api'
-import { auth } from 'web/lib/firebase/users'
+import { getSignedInUserId } from 'web/lib/auth/signed-in-user'
 import { QuestType } from 'common/quest'
-import { run, SupabaseClient } from 'common/supabase/utils'
-import { Json } from 'common/supabase/schema'
 
 type EventIds = {
   contractId?: string | null
@@ -14,19 +10,29 @@ type EventIds = {
   adId?: string | null
 }
 
+type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
 type EventData = Record<string, Json | undefined>
 
-// Resolves true once the event is stored and false if storing it failed.
-// Nothing here retries; a caller that must not lose an event can.
+// Resolves true once the event is recorded and false if recording it
+// failed. Nothing here retries; a caller that must not lose an event can.
+// Only market views and shares are recorded for now; other events are
+// logged outside production.
 export async function track(name: string, properties?: EventIds & EventData) {
-  const userId = auth.currentUser?.uid
+  const userId = getSignedInUserId()
 
-  const { contractId, adId, commentId, ...data } = properties ?? {}
+  const contractId = properties?.contractId
   try {
     if (ENV !== 'PROD') {
       console.log(name, userId, properties)
     }
-    await insertUserEvent(name, data, db, userId, contractId, commentId, adId)
+    await recordEvent(name, userId, contractId)
     return true
   } catch (e) {
     console.log('error tracking event:', e)
@@ -69,14 +75,10 @@ export async function trackShareEvent(
   completeQuest({ questType: 'SHARES' as QuestType }).catch(() => {})
 }
 
-function insertUserEvent(
+function recordEvent(
   name: string,
-  data: EventData,
-  db: SupabaseClient,
   userId?: string | null,
-  contractId?: string | null,
-  commentId?: string | null,
-  adId?: string | null
+  contractId?: string | null
 ) {
   if ((name === 'view market' || name === 'view market card') && contractId) {
     const kind = name === 'view market' ? 'page' : 'card'
@@ -92,14 +94,5 @@ function insertUserEvent(
       kind: 'page share',
     })
   }
-  return run(
-    db.from('user_events').insert({
-      name,
-      data: removeUndefinedProps(data) as Record<string, Json>,
-      user_id: userId,
-      contract_id: contractId,
-      comment_id: commentId,
-      ad_id: adId,
-    })
-  )
+  return undefined
 }

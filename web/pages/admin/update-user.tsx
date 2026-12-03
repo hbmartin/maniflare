@@ -14,7 +14,7 @@ import { ModActionTag } from 'web/components/moderation/mod-action'
 import { useAdmin } from 'web/hooks/use-admin'
 import { useRedirectIfSignedOut } from 'web/hooks/use-redirect-if-signed-out'
 import { api } from 'web/lib/api/api'
-import { DisplayUser, searchUsers } from 'web/lib/supabase/users'
+import { DisplayUser, searchUsers } from 'web/lib/api/users'
 
 export default function AdminUpdateUserPage() {
   useRedirectIfSignedOut()

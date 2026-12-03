@@ -17,7 +17,7 @@ import { CreateQuestionButton } from 'web/components/buttons/create-question-but
 import { NotificationsIcon } from 'web/components/notifications-icon'
 import { useTheme } from 'web/hooks/use-theme'
 import { useUser } from 'web/hooks/use-user'
-import { firebaseLogin, firebaseLogout } from 'web/lib/firebase/users'
+import { goToSignIn, signOut } from 'web/lib/auth/client'
 import TrophyIcon from 'web/lib/icons/trophy-icon.svg'
 import { withTracking } from 'web/lib/service/analytics'
 import { SidebarSignUpButton } from '../buttons/sign-up-button'
@@ -208,9 +208,12 @@ const bottomNav = (
       name: 'Sign out',
       icon: LogoutIcon,
       onClick: async () => {
-        await withTracking(firebaseLogout, 'sign out')()
-        await router.refresh()
+        await withTracking(signOut, 'sign out')()
       },
     },
-    !loggedIn && { name: 'Sign in', icon: LoginIcon, onClick: firebaseLogin }
+    !loggedIn && {
+      name: 'Sign in',
+      icon: LoginIcon,
+      onClick: () => goToSignIn(),
+    }
   )

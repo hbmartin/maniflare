@@ -1,6 +1,6 @@
 import { JSONContent } from '@tiptap/core'
 import { useContract } from 'web/hooks/use-contract'
-import { useDisplayUserById } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById } from 'web/hooks/use-users'
 import { JSONEmpty } from '../contract/contract-description'
 import { ContractMention } from '../contract/contract-mention'
 import { Row } from '../layout/row'

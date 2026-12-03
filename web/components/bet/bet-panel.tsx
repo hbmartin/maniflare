@@ -53,7 +53,7 @@ import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useShowOrderBook } from 'web/hooks/use-show-order-book'
 import { useUser } from 'web/hooks/use-user'
 import { api, APIError } from 'web/lib/api/api'
-import { firebaseLogin } from 'web/lib/firebase/users'
+import { goToSignIn } from 'web/lib/auth/client'
 import { track, withTracking } from 'web/lib/service/analytics'
 import { isAndroid, isIOS } from 'web/lib/util/device'
 import { showsSideProbability, versusSide, versusSideProb } from 'common/versus'
@@ -1170,9 +1170,13 @@ export const BuyPanelBody = (
               <Button
                 color={outcome === 'NO' ? 'red' : 'green'}
                 size="xl"
-                onClick={withTracking(firebaseLogin, 'login from bet panel', {
-                  token: contract.token,
-                })}
+                onClick={withTracking(
+                  () => goToSignIn(),
+                  'login from bet panel',
+                  {
+                    token: contract.token,
+                  }
+                )}
                 className="mb-2 flex-grow"
               >
                 Sign up to {TRADE_TERM}

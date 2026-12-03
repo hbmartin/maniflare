@@ -15,7 +15,7 @@ import { Row } from 'web/components/layout/row'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { contractPath } from 'common/contract'
-import { referralQuery } from 'common/util/share'
+import { instanceUrl } from 'common/instance-origin'
 import Link from 'next/link'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { useUser } from 'web/hooks/use-user'
@@ -588,7 +588,6 @@ function PredicteGame(props: {
             attempts={gameState.attempts}
             puzzleNumber={puzzleNumber}
             markets={orderedMarkets}
-            username={user?.username}
           />
         </Col>
       )}
@@ -720,9 +719,8 @@ function ShareButton(props: {
   attempts: { marketId: string; feedback: Feedback[] }[]
   puzzleNumber: number
   markets: Market[]
-  username?: string
 }) {
-  const { attempts, puzzleNumber, markets, username } = props
+  const { attempts, puzzleNumber, markets } = props
   const [copied, setCopied] = useState(false)
 
   const generateShareText = () => {
@@ -733,9 +731,7 @@ function ShareButton(props: {
       return marketAttempt.feedback.map(getFeedbackEmoji).join('')
     })
 
-    const url = `https://manifold.markets/predictle${
-      username ? referralQuery(username) : ''
-    }`
+    const url = instanceUrl('/predictle')
 
     return `Predictle #${puzzleNumber}
 ${feedbackLines.join('\n')}
@@ -801,7 +797,7 @@ export default function PredictlePage() {
         title="Predictle"
         description="A daily game where you arrange prediction markets by probability."
         url="/predictle"
-        image="https://manifold.markets/predictle-logo.png"
+        image="/predictle-logo.png"
       />
       {/* Wrapper needed for iOS absolute positioning */}
       <div

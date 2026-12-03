@@ -1,12 +1,11 @@
 import { formatWithToken } from 'common/util/format'
 
 import { ContractMetric } from 'common/contract-metric'
-import { getRanking } from 'common/supabase/contract-metrics'
 import { BETTORS, User } from 'common/user'
 import { removeUndefinedProps } from 'common/util/object'
 import { useEffect, useState } from 'react'
 import { Leaderboard } from 'web/components/leaderboard'
-import { db } from 'web/lib/supabase/db'
+import { api } from 'web/lib/api/api'
 
 export function ContractLeaderboard(props: {
   topContractMetrics: ContractMetric[]
@@ -32,9 +31,10 @@ export function ContractLeaderboard(props: {
   const [yourRank, setYourRank] = useState<number | undefined>(undefined)
   useEffect(() => {
     if (currentUserMetrics?.profit && !yourRank && !userIsAlreadyRanked) {
-      getRanking(contractId, currentUserMetrics.profit, db).then((rank) =>
-        setYourRank(rank)
-      )
+      api('market/:id/profit-rank', {
+        id: contractId,
+        profit: currentUserMetrics.profit,
+      }).then(({ rank }) => setYourRank(rank))
     }
   }, [currentUserMetrics?.profit, yourRank, contractId, userIsAlreadyRanked])
 

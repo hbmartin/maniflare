@@ -16,7 +16,7 @@ import {
   league_user_info,
 } from 'common/leagues'
 import { formatMoney } from 'common/util/format'
-import { useUsers } from 'web/hooks/use-user-supabase'
+import { useUsers } from 'web/hooks/use-users'
 import { Col } from '../layout/col'
 import { LoadingIndicator } from '../widgets/loading-indicator'
 import { Avatar } from '../widgets/avatar'

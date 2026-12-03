@@ -4,13 +4,12 @@ import dayjs from 'dayjs'
 import { useLayoutEffect, useMemo } from 'react'
 import { SingleValueHistoryChart } from 'web/components/charts/generic-charts'
 import { Period } from 'common/period'
-import { PortfolioSnapshot } from 'web/lib/supabase/portfolio-history'
+import { PortfolioMetrics } from 'common/portfolio-metrics'
 import { ZoomParams } from '../charts/helpers'
 import { Col } from '../layout/col'
 import { GraphValueType, emptyGraphValues } from './portfolio-value-section'
 import { findMinMax } from 'web/lib/util/minMax'
 import { HistoryPoint } from 'common/chart'
-import { PortfolioMetrics } from 'common/portfolio-metrics'
 
 export type PortfolioMode = 'balance' | 'investment' | 'all' | 'profit'
 const MANA_COLOR = '#7c3aed'
@@ -29,7 +28,7 @@ export const PortfolioTooltip = (props: { date: Date }) => {
 
 export const PortfolioGraph = (props: {
   duration?: Period
-  portfolioHistory: PortfolioSnapshot[]
+  portfolioHistory: PortfolioMetrics[]
   width: number
   height: number
   zoomParams?: ZoomParams
@@ -128,7 +127,7 @@ export const PortfolioGraph = (props: {
 }
 
 function usePortfolioPointsFromHistory(
-  portfolioHistory: PortfolioSnapshot[],
+  portfolioHistory: PortfolioMetrics[],
   firstProfit: number
 ) {
   return useMemo(() => {

@@ -1,8 +1,8 @@
-import { MAX_GROUPS_PER_MARKET } from 'common/group'
 import {
+  MAX_GROUPS_PER_MARKET,
   UNRANKED_GROUP_ID,
   UNSUBSIDIZED_GROUP_ID,
-} from 'common/supabase/groups'
+} from 'common/group'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { from, renderSql, select, where } from 'shared/supabase/sql-builder'
 import {

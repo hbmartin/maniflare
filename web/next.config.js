@@ -1,5 +1,3 @@
-const API_DOCS_URL = 'https://docs.manifold.markets/api'
-
 /** @type {import('next').NextConfig} */
 module.exports = {
   productionBrowserSourceMaps: true,
@@ -21,20 +19,8 @@ module.exports = {
   experimental: {
     scrollRestoration: true,
   },
-  images: {
-    dangerouslyAllowSVG: true,
-    remotePatterns: [
-      { hostname: 'manifold.markets' },
-      { hostname: 'dev.manifold.markets' },
-      { hostname: 'oaidalleapiprodscus.blob.core.windows.net' },
-      { hostname: 'lh3.googleusercontent.com' },
-      { hostname: 'i.imgur.com' },
-      { hostname: 'firebasestorage.googleapis.com' },
-      { hostname: 'storage.googleapis.com' },
-      { hostname: 'picsum.photos' },
-      { hostname: '*.giphy.com' },
-    ],
-  },
+  // Workers serve images as they are: there is no image optimizer.
+  images: { unoptimized: true },
   turbopack: {
     rules: {
       '*.svg': {
@@ -61,47 +47,22 @@ module.exports = {
 
     return config
   },
+  // In development the page and the API are served apart (`next dev`, and
+  // `wrangler dev worker/api-only.ts`): send the API's paths to it. Deployed,
+  // the Worker routes them before Next sees them.
+  async rewrites() {
+    if (process.env.NODE_ENV !== 'development') return []
+    const api = process.env.API_ORIGIN ?? 'http://localhost:8787'
+    return [
+      { source: '/api/:path*', destination: `${api}/api/:path*` },
+      { source: '/media/:path*', destination: `${api}/media/:path*` },
+    ]
+  },
   async redirects() {
     return [
       {
-        source: '/api',
-        destination: API_DOCS_URL,
-        permanent: false,
-      },
-      {
-        source: '/api/v0',
-        destination: API_DOCS_URL,
-        permanent: false,
-      },
-      {
-        source: '/versus',
-        destination: '/VersusBot?tab=questions',
-        permanent: false,
-      },
-      {
-        source: '/privacy',
-        destination: 'https://docs.manifold.markets/privacy-policy',
-        permanent: true,
-      },
-      {
-        source: '/terms',
-        destination: 'https://docs.manifold.markets/terms',
-        permanent: true,
-      },
-      {
-        source: '/mana-only-terms',
-        destination: 'https://docs.manifold.markets/terms',
-        permanent: true,
-      },
-      {
-        source: '/data',
-        destination: 'https://docs.manifold.markets/data',
-        permanent: true,
-      },
-      {
-        source: '/umami',
-        destination:
-          'https://analytics.umami.is/share/ARwUIC9GWLNyowjq/Manifold%20Markets',
+        source: '/login',
+        destination: '/sign-in',
         permanent: false,
       },
       {

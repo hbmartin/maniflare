@@ -56,7 +56,7 @@ export default function NotificationsPage() {
     <Page trackPageView={'notifications page'}>
       <div className="w-full">
         <Title className="hidden lg:block">Notifications</Title>
-        <SEO title="Notifications" description="Manifold user notifications" />
+        <SEO title="Notifications" description="Your notifications" />
         {privateUser && user && router.isReady ? (
           <NotificationsContent
             user={user}

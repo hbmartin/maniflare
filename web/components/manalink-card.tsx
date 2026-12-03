@@ -8,9 +8,9 @@ import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { IconButton } from './buttons/button'
 import { CopyLinkOrShareButton } from 'web/components/buttons/copy-link-button'
-import { ClaimInfo, ManalinkInfo } from 'web/lib/supabase/manalinks'
+import { ManalinkClaim, ManalinkInfo } from 'common/manalink'
 import Logo from 'web/public/logo.svg'
-import { useDisplayUserById } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById } from 'web/hooks/use-users'
 import { DateTimeTooltip } from './widgets/datetime-tooltip'
 
 export function linkClaimed(info: ManalinkInfo, numClaims: number) {
@@ -79,7 +79,7 @@ export function ManalinkCard(props: {
 
 export function ManalinkCardFromView(props: {
   info: ManalinkInfo
-  claims: ClaimInfo[]
+  claims: ManalinkClaim[]
   className?: string
   highlightedSlug: string
 }) {
@@ -176,7 +176,7 @@ export function ManalinkCardFromView(props: {
   )
 }
 
-function ClaimsList(props: { claims: ClaimInfo[]; className: string }) {
+function ClaimsList(props: { claims: ManalinkClaim[]; className: string }) {
   const { claims, className } = props
   return (
     <>
@@ -205,7 +205,7 @@ function ClaimsList(props: { claims: ClaimInfo[]; className: string }) {
   )
 }
 
-function Claim(props: { claim: ClaimInfo }) {
+function Claim(props: { claim: ManalinkClaim }) {
   const { claim } = props
   const who = useDisplayUserById(claim.userId)
   return (

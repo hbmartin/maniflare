@@ -5,7 +5,7 @@ import {
 } from 'shared/supabase/init'
 import { APIError } from 'common//api/utils'
 import { getPrivateUser } from 'shared/utils'
-import { TOPIC_IDS_YOU_CANT_FOLLOW } from 'common/supabase/groups'
+import { TOPIC_IDS_YOU_CANT_FOLLOW } from 'common/group'
 import { updatePrivateUser } from './users'
 import { FieldVal } from './utils'
 import type { GroupMember } from 'common/group-member'

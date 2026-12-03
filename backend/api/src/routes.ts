@@ -67,7 +67,7 @@ import { getFreeLoanAvailable } from './get-free-loan-available'
 import { getGroup } from './get-group'
 import { getGroups } from './get-groups'
 import { getLeaderboard } from './get-leaderboard'
-import { getLeagues } from './get-leagues'
+import { getLeagueStandings, getLeagues } from './get-leagues'
 import { getManagrams } from './get-managrams'
 import { getMarket } from './get-market'
 import { getMarketLoanMax } from './get-market-loan-max'
@@ -194,7 +194,11 @@ import {
   getPinnedComments,
 } from './comment-details'
 import { getMyReview, getUserRating, getUserReviews } from './reviews'
-import { getGroupsBySlugs, getMyGroupRoles } from './topic-details'
+import {
+  getGroupsBySlugs,
+  getMyGroupRoles,
+  getTrendingTopics,
+} from './topic-details'
 import {
   getIsFollowing,
   getLikedMarkets,
@@ -267,6 +271,7 @@ export const handlers: { [k in APIPath]: APIHandler<k> } = {
   'market/:contractId/unblock': unblockMarket,
   'get-user-limit-orders-with-contracts': getUserLimitOrdersWithContracts,
   leagues: getLeagues,
+  'league-standings': getLeagueStandings,
   markets: getMarkets,
   'search-markets': searchMarketsLite,
   'search-markets-full': searchMarketsFull,
@@ -403,6 +408,7 @@ export const handlers: { [k in APIPath]: APIHandler<k> } = {
   'get-my-review': getMyReview,
   'get-my-group-roles': getMyGroupRoles,
   'groups-by-slugs': getGroupsBySlugs,
+  'trending-topics': getTrendingTopics,
   'get-user-count': getUserCount,
   'get-user-ranks': getUserRanks,
   'get-unresolved-markets-count': getUnresolvedMarketsCount,

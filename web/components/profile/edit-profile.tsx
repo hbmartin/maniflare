@@ -11,7 +11,7 @@ import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { useEditableUserInfo } from 'web/hooks/use-editable-user-info'
 import { useUser } from 'web/hooks/use-user'
 import { api, updateUser } from 'web/lib/api/api'
-import { uploadPublicImage } from 'web/lib/firebase/storage'
+import { uploadPublicImage } from 'web/lib/api/upload'
 import { RefreshIcon } from '@heroicons/react/solid'
 
 export function EditUserField(props: {

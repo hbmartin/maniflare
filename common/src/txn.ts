@@ -1,5 +1,5 @@
 // A txn (pronounced "texan") respresents a payment between two ids on Manifold
-// Shortened from "transaction" to distinguish from Firebase transactions (and save chars)
+// Shortened from "transaction" to distinguish from database transactions (and save chars)
 
 import { QuestType } from 'common/quest'
 import { league_user_info } from './leagues'

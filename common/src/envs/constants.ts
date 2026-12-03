@@ -1,10 +1,8 @@
-import { escapeRegExp } from 'lodash'
 import { DEV_CONFIG } from './dev'
 import { EnvConfig, PROD_CONFIG } from './prod'
 
-export const ENV = (process.env.NEXT_PUBLIC_FIREBASE_ENV ?? 'PROD') as
-  | 'PROD'
-  | 'DEV'
+// DEV turns on features still in development (see common/contract.ts).
+export const ENV = (process.env.NEXT_PUBLIC_ENV ?? 'PROD') as 'PROD' | 'DEV'
 
 export const CONFIGS: { [env: string]: EnvConfig } = {
   PROD: PROD_CONFIG,
@@ -17,35 +15,6 @@ export const TRADING_TERM = 'betting'
 export const TRADER_TERM = 'trader'
 
 export const ENV_CONFIG = CONFIGS[ENV]
-
-export function isAdminId(id: string) {
-  return ENV_CONFIG.adminIds.includes(id)
-}
-
-export function isModId(id: string) {
-  return MOD_IDS.includes(id)
-}
-export const DOMAIN = ENV_CONFIG.domain
-export const FIREBASE_CONFIG = ENV_CONFIG.firebaseConfig
-export const PROJECT_ID = ENV_CONFIG.firebaseConfig.projectId
-export const IS_PRIVATE_MANIFOLD = ENV_CONFIG.visibility === 'PRIVATE'
-
-export const AUTH_COOKIE_NAME = `FBUSER_${PROJECT_ID.toUpperCase().replace(
-  /-/g,
-  '_'
-)}`
-
-// Manifold's domain or any subdomains thereof
-export const CORS_ORIGIN_MANIFOLD = new RegExp(
-  '^https?://(?:[a-zA-Z0-9\\-]+\\.)*' + escapeRegExp(ENV_CONFIG.domain) + '$'
-)
-
-// Vercel deployments, used for testing.
-export const CORS_ORIGIN_VERCEL = new RegExp(
-  '^https?://[a-zA-Z0-9\\-]+' + escapeRegExp('mantic.vercel.app') + '$'
-)
-// Any localhost server on any port
-export const CORS_ORIGIN_LOCALHOST = /^http:\/\/localhost:\d+$/
 
 // TODO: These should maybe be part of the env config?
 /** @deprecated Use is_bot column on users table. Kept only as fallback during transition. */
@@ -166,43 +135,6 @@ export const BOT_USERNAMES = [
   'Gluten',
   'Rice',
   'pythia',
-]
-
-export const MOD_IDS = [
-  'qnIAzz9RamaodeiJSiGZO6xRGC63', // Agh
-  'srFlJRuVlGa7SEJDM4cY9B5k4Lj2', // bayesian
-  'EJQOCF3MfLTFYbhiKncrNefQDBz1', // chrisjbillington
-  'MV9fTVHetcfp3h6CVYzpypIsbyN2', // CodeandSolder
-  'HTbxWFlzWGeHUTiwZvvF0qm8W433', // Conflux
-  '9dAaZrNSx5OT0su6rpusDoG9WPN2', // dglid
-  '5XMvQhA3YgcTzyoJRiNqGWyuB9k2', // dreev
-  '946iB1LqFIR06G7d8q89um57PHh2', // egroj
-  'hqdXgp0jK2YMMhPs067eFK4afEH3', // Eliza
-  'kbHiTAGBahXdX9Z4sW29JpNrB0l2', // Ernie
-  'W4yEF6idSMcNWEVUquowziSCZFI3', // EvanDaniel
-  '2VhlvfTaRqZbFn2jqxk2Am9jgsE2', // Gabrielle
-  'cA1JupYR5AR8btHUs2xvkui7jA93', // Gen
-  'YGZdZUSFQyM8j2YzPaBqki8NBz23', // jack
-  'cgrBqe2O3AU4Dnng7Nc9wuJHLKb2', // jskf
-  '4juQfJkFnwX9nws3dFOpz4gc1mi2', // jacksonpolack
-  'XeQf3ygmrGM1MxdsE3JSlmq8vL42', // Jacy
-  'eSqS9cD5mzYcP2o7FrST8aC5IWn2', // PlasmaBallin (previously JosephNoonan)
-  'JlVpsgzLsbOUT4pajswVMr0ZzmM2', // Joshua
-  '7HhTMy4xECaVKvl5MmEAfVUkRCS2', // KevinBurke
-  'jO7sUhIDTQbAJ3w86akzncTlpRG2', // MichaelWheatley
-  'lkkqZxiWCpOgtJ9ztJcAKz4d9y33', // NathanpmYoung
-  'fSrex43BDjeneNZ4ZLfxllSb8b42', // NcyRocks
-  'BgCeVUcOzkexeJpSPRNomWQaQaD3', // SemioticRivalry
-  'KHX2ThSFtLQlau58hrjtCX7OL2h2', // shankypanky (stefanie)
-  'hUM4SO8a8qhfqT1gEZ7ElTCGSEz2', // Stralor
-  'tO4DwIsujySUwtSnrr2hnU1WJtJ3', // WieDan
-  'oPxjIzlvC5fRbGCaVgkvAiyoXBB2', // mattyb
-  'Iua2KQvL6KYcfGLGNI6PVeGkseo1', // Ziddletwix
-  'Gg7t9vPD4WPD1iPgj9RUFLYTxgH2', // nikki
-  'XNrWcIrA22hpv20fHn4ApoTPsh63', // bagelfan
-  '0k1suGSJKVUnHbCPEhHNpgZPkUP2', // Sinclair
-  'sCOvPc5J2sOacn0DYjwL7OAMzcV2', // bens
-  '9pduED6AAYSDeHBRRvMNxONVzMJ2', // Quroe
 ]
 
 export const MVP = ['Eliza', 'Gabrielle', 'jacksonpolack']
@@ -352,26 +284,6 @@ export const BEING_DEAD_HEADS = [
 ]
 
 export const HOUSE_BOT_USERNAME = 'acc'
-
-export function supabaseUserConsolePath(userId: string) {
-  const tableId = ENV === 'DEV' ? 19247 : 25916
-  return `https://supabase.com/dashboard/project/${ENV_CONFIG.supabaseInstanceId}/editor/${tableId}/?filter=id%3Aeq%3A${userId}`
-}
-
-export function supabasePrivateUserConsolePath(userId: string) {
-  const tableId = ENV === 'DEV' ? 2189688 : 153495548
-  return `https://supabase.com/dashboard/project/${ENV_CONFIG.supabaseInstanceId}/editor/${tableId}/?filter=id%3Aeq%3A${userId}`
-}
-
-export function supabaseConsoleContractPath(contractId: string) {
-  const tableId = ENV === 'DEV' ? 19254 : 25924
-  return `https://supabase.com/dashboard/project/${ENV_CONFIG.supabaseInstanceId}/editor/${tableId}?filter=id%3Aeq%3A${contractId}`
-}
-
-export function supabaseConsoleTxnPath(txnId: string) {
-  const tableId = ENV === 'DEV' ? 20014 : 25940
-  return `https://supabase.com/dashboard/project/${ENV_CONFIG.supabaseInstanceId}/editor/${tableId}?filter=id%3Aeq%3A${txnId}`
-}
 
 export const TEN_YEARS_SECS = 60 * 60 * 24 * 365 * 10
 

@@ -28,7 +28,8 @@ import { LuShare } from 'react-icons/lu'
 import { Input } from 'web/components/widgets/input'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { api } from 'web/lib/api/api'
-import { firebaseLogin, User } from 'web/lib/firebase/users'
+import { goToSignIn } from 'web/lib/auth/client'
+import { User } from 'common/user'
 import { track, withTracking } from 'web/lib/service/analytics'
 import { Button } from '../buttons/button'
 import { getAnswerColor } from '../charts/contract/choice'
@@ -760,9 +761,13 @@ export default function LimitOrderPanel(props: {
             <Button
               color={outcome === 'NO' ? 'red' : 'green'}
               size="xl"
-              onClick={withTracking(firebaseLogin, 'login from bet panel', {
-                token: contract.token,
-              })}
+              onClick={withTracking(
+                () => goToSignIn(),
+                'login from bet panel',
+                {
+                  token: contract.token,
+                }
+              )}
               className="mb-2 flex-grow"
             >
               Sign up to {TRADE_TERM}

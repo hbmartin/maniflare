@@ -1,3 +1,4 @@
+import { instanceUrl } from 'common/instance-origin'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { log } from 'shared/utils'
 import { DAY_MS } from 'common/util/time'
@@ -141,7 +142,7 @@ export async function sendUnseenMarketMovementNotifications() {
 
           return {
             questionTitle: question!,
-            questionUrl: `https://manifold.markets/${creatorUsername}/${slug}`,
+            questionUrl: instanceUrl(`/${creatorUsername}/${slug}`),
             prob: `${Math.round(endProb * 100)}%`,
             probChangeStyle: endProb > startProb ? greenBg : redBg,
             startProb,

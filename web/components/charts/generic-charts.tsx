@@ -5,7 +5,7 @@ import { ChartPosition } from 'common/chart-position'
 import { CPMMNumericContract } from 'common/contract'
 import { NUMERIC_GRAPH_COLOR } from 'common/numeric-constants'
 import { getAnswerContainingValue, getPrecision } from 'common/src/number'
-import { ChartAnnotation } from 'common/supabase/chart-annotations'
+import { ChartAnnotation } from 'common/chart-annotation'
 import {
   formatMoneyNumber,
   formatPercent,

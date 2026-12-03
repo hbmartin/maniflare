@@ -44,7 +44,7 @@ import {
 } from 'web/hooks/use-next-market-prompt'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
-import { isContractBlocked } from 'web/lib/firebase/users'
+import { isContractBlocked } from 'web/lib/util/contract-blocked'
 import { track } from 'web/lib/service/analytics'
 import { Button } from '../buttons/button'
 import { Col } from '../layout/col'
@@ -61,8 +61,8 @@ const FALLBACK_MAX_PAGES = 3
 // One trigger event per bet, even if the page remounts.
 const trackedTriggerBets = new Set<string>()
 
-// Analytics uses Firebase's current identity, which can change before the
-// app's user context catches up (including while candidate requests run).
+// Analytics attributes events to the signed-in User, who may not be known
+// yet while the page loads (including while candidate requests run).
 const trackPromptEvent = (
   userId: string,
   name: string,

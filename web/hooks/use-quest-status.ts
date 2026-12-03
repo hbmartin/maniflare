@@ -1,11 +1,10 @@
 import { QUEST_DETAILS, QUEST_TYPES } from 'common/quest'
-import { getQuestScores } from 'common/supabase/set-scores'
 import { User } from 'common/user'
 import { filterDefined } from 'common/util/array'
 import { sum } from 'lodash'
 import { useEffect, useState } from 'react'
 import { hasCompletedStreakToday } from 'web/components/profile/betting-streak-modal'
-import { db } from 'web/lib/supabase/db'
+import { api } from 'web/lib/api/api'
 
 export const useQuestStatus = (user: User | undefined | null) => {
   const [questStatus, setQuestStatus] = useState<
@@ -25,7 +24,10 @@ const getQuestCompletionStatus = async (user: User) => {
     questTypes.map((t) => [t, { requiredCount: 0, currentCount: 0 }])
   )
   const keys = questTypes.map((questType) => QUEST_DETAILS[questType].scoreId)
-  const scores = await getQuestScores(user.id, keys, db)
+  const scores = await api('get-quest-scores', {
+    userId: user.id,
+    scoreIds: keys,
+  })
 
   questTypes.forEach((questType) => {
     const questData = QUEST_DETAILS[questType]

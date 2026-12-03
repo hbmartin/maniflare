@@ -13,7 +13,7 @@ import DropdownMenu, {
   DropdownItem,
 } from 'web/components/widgets/dropdown-menu'
 import { CreateTopicModal } from 'web/components/topics/create-topic-modal'
-import { useListGroupsBySlug } from 'web/hooks/use-group-supabase'
+import { useListGroupsBySlug } from 'web/hooks/use-groups'
 import { api } from 'web/lib/api/api'
 
 export const TopicDropdown = (props: {

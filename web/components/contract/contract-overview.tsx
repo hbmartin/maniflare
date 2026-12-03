@@ -27,11 +27,10 @@ import {
   isMultiCpmm,
   tradingAllowed,
 } from 'common/contract'
-import { isAdminId, isModId } from 'common/envs/constants'
 import { getDefaultGraphedAnswerIds } from 'common/multi-chart'
 import { Period, periodDurations } from 'common/period'
 import { NEW_GRAPH_COLOR } from 'common/src/number'
-import { type ChartAnnotation } from 'common/supabase/chart-annotations'
+import { type ChartAnnotation } from 'common/chart-annotation'
 import { filterDefined } from 'common/util/array'
 import { formatMoney, formatPercent } from 'common/util/format'
 import { searchInAny } from 'common/util/parse'
@@ -97,6 +96,7 @@ import { AlertBox } from '../widgets/alert-box'
 import { GradientContainer } from '../widgets/gradient-container'
 import { LoadingIndicator } from '../widgets/loading-indicator'
 import { Tooltip } from '../widgets/tooltip'
+import { isAdminOrMod } from 'common/user'
 
 export const ContractOverview = memo(
   (props: {
@@ -497,9 +497,7 @@ const ChoiceOverview = (props: {
       ((contract.sort && sort !== contract.sort) ||
         (!contract.sort && sort !== defaultSort)) &&
       currentUserId &&
-      (isModId(currentUserId) ||
-        isAdminId(currentUserId) ||
-        contract.creatorId === currentUserId)
+      (isAdminOrMod(currentUser) || contract.creatorId === currentUserId)
     )
       setShowSetDefaultSort(true)
   }, [sort, contract.sort])

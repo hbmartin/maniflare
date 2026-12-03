@@ -1,9 +1,5 @@
 import { CogIcon, DotsHorizontalIcon } from '@heroicons/react/outline'
 import clsx from 'clsx'
-import {
-  supabasePrivateUserConsolePath,
-  supabaseUserConsolePath,
-} from 'common/envs/constants'
 import { User, UserBan } from 'common/user'
 import { buildArray } from 'common/util/array'
 import { useRouter } from 'next/router'
@@ -171,18 +167,6 @@ export function UserSettingButton(props: { user: User }) {
             {isAdmin && (
               <Row className="mt-3 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/70">
                 <ModActionTag admin />
-                <a
-                  className="hover:text-white hover:underline"
-                  href={supabaseUserConsolePath(user.id)}
-                >
-                  supabase user
-                </a>
-                <a
-                  className="hover:text-white hover:underline"
-                  href={supabasePrivateUserConsolePath(user.id)}
-                >
-                  private user
-                </a>
                 <SimpleCopyTextButton
                   text={user.id}
                   tooltip="Copy user id"

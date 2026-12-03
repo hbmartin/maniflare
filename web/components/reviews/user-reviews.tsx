@@ -1,5 +1,5 @@
 import { useQuery } from 'web/hooks/use-query'
-import { getUserReviews } from 'web/lib/supabase/reviews'
+import { getUserReviews } from 'web/lib/api/reviews'
 import { Modal } from '../layout/modal'
 import { Title } from '../widgets/title'
 import { LoadingIndicator } from '../widgets/loading-indicator'
@@ -92,7 +92,7 @@ export function UserReviewsModal(props: {
         <Row className="-mt-4 mb-4 gap-1">
           <RatingDisplay
             title="Rating"
-            tooltip={`Manifold's weighted rating`}
+            tooltip="Weighted rating"
             rating={rating}
             className="w-1/2"
             ratingClassName={'text-primary-600'}

@@ -12,7 +12,6 @@ import {
   getSearchRequestDebounceMs,
   shouldRetryStaleSearchRequest,
 } from 'common/search-request-coordination'
-import { CONTRACTS_PER_SEARCH_PAGE } from 'common/supabase/contracts'
 import { buildArray } from 'common/util/array'
 import { capitalize, groupBy, sample, uniqBy } from 'lodash'
 import { ReactNode, useEffect, useRef, useState } from 'react'
@@ -23,12 +22,11 @@ import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { usePersistentQueriesState } from 'web/hooks/use-persistent-query-state'
 import { api, searchGroups } from 'web/lib/api/api'
 import { track } from 'web/lib/service/analytics'
-import { searchUsers } from 'web/lib/supabase/users'
+import { searchUsers } from 'web/lib/api/users'
 import { Col } from './layout/col'
 import { Row } from './layout/row'
 
 import { APIParams, APIResponse } from 'common/api/schema'
-import { getFollowedGroupsCount } from 'common/supabase/groups'
 import { SEARCH_TOPICS_TO_SUBTOPICS } from 'common/topics'
 import { removeEmojis } from 'common/util/string'
 import { DAY_MS } from 'common/util/time'
@@ -38,7 +36,6 @@ import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { useUser } from 'web/hooks/use-user'
-import { db } from 'web/lib/supabase/db'
 import { CombinedResults } from './contract/combined-results'
 import { LoadingContractRow } from './contract/contracts-table'
 import { Spacer } from './layout/spacer'
@@ -48,6 +45,8 @@ import { UserResults } from './search/user-results'
 import { BrowseTopicPills } from './topics/browse-topic-pills'
 import { Carousel } from './widgets/carousel'
 import { LiveRegion } from './widgets/live-region'
+
+const CONTRACTS_PER_SEARCH_PAGE = 40
 
 const USERS_PER_PAGE = 100
 const TOPICS_PER_PAGE = 100
@@ -171,7 +170,7 @@ export const GROUP_IDS_KEY = 'gids'
 export const LIQUIDITY_KEY = 'li'
 export const HAS_BETS_KEY = 'hb'
 
-export type SupabaseAdditionalFilter = {
+export type SearchAdditionalFilter = {
   creatorId?: string
   excludeContractIds?: string[]
   excludeGroupSlugs?: string[]
@@ -191,7 +190,7 @@ type SearchProps = {
   defaultFilter?: Filter
   defaultContractType?: ContractTypeType
   defaultSearchType?: SearchType
-  additionalFilter?: SupabaseAdditionalFilter
+  additionalFilter?: SearchAdditionalFilter
   highlightContractIds?: string[]
   onContractClick?: (contract: Contract) => void
   hideActions?: boolean
@@ -428,8 +427,8 @@ export function Search(props: SearchProps) {
   // Refresh the followed count when the page is visible
   useEffect(() => {
     if (visible && selectedFollowed && user?.id) {
-      getFollowedGroupsCount(db, user?.id).then((count) => {
-        setFollowedCount(count)
+      api('get-my-group-roles', {}).then((memberships) => {
+        setFollowedCount(memberships.length)
       })
     }
   }, [visible, selectedFollowed, user?.id])
@@ -888,13 +887,13 @@ export const useSearchResults = (props: {
   searchParams: SearchParams
   includeUsersAndTopics: boolean
   isReady: boolean
-  additionalFilter?: SupabaseAdditionalFilter
+  additionalFilter?: SearchAdditionalFilter
 }) => {
   const { persistPrefix, searchParams, isReady, additionalFilter } = props
 
   const [state, setState] = usePersistentInMemoryState<SearchState>(
     FRESH_SEARCH_CHANGED_STATE,
-    `${persistPrefix}-supabase-contract-search`
+    `${persistPrefix}-contract-search`
   )
   const [loading, setLoading] = useState(false)
   const [failedSearch, setFailedSearch] = useState<{

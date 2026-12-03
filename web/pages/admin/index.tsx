@@ -69,21 +69,12 @@ export default function AdminPage() {
           />
         </Row>
 
-        <LabCard
-          title="🍚 umami"
-          href="https://analytics.eu.umami.is/websites/ee5d6afd-5009-405b-a69f-04e3e4e3a685"
-        />
-        <LabCard
-          title="🍥 grafana"
-          description="db performance"
-          href="https://manifoldmarkets.grafana.net/d/TFZtEJh4k/supabase"
-        />
-        <LabCard
-          title="💤 postgres logs"
-          href="https://app.supabase.com/project/pxidrgkatumlvfqaxcll/logs/postgres-logs"
-        />
         <LabCard title="🎨 design system" href="/styles" />
-        <LabCard title="🌑 test new user" href="/admin/test-user" />
+        <LabCard
+          title="✉️ invitations"
+          description="invite, re-send, revoke"
+          href="/admin/invitations"
+        />
         <LabCard title="👤 update user" href="/admin/update-user" />
         <LabCard
           title="👤 user info & account management"

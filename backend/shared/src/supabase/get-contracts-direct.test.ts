@@ -6,10 +6,9 @@ jest.mock('shared/websockets/helpers', () => ({}))
 
 // Counts how often getContractsDirect reads an answer's market id.
 const mockCounter = { contractIdReads: 0 }
-jest.mock('common/supabase/contracts', () => {
-  const actual = jest.requireActual<typeof import('common/supabase/contracts')>(
-    'common/supabase/contracts'
-  )
+jest.mock('common/db/convert', () => {
+  const actual =
+    jest.requireActual<typeof import('common/db/convert')>('common/db/convert')
   return {
     ...actual,
     convertAnswer: (row: Parameters<typeof actual.convertAnswer>[0]) => {

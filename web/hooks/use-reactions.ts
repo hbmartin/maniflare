@@ -1,7 +1,7 @@
 import { Reaction, ReactionContentTypes } from 'common/reaction'
 
 import { useBatchedGetter } from 'client-common/hooks/use-batched-getter'
-import { queryHandlers } from 'web/lib/supabase/batch-query-handlers'
+import { queryHandlers } from 'web/lib/api/batch-query-handlers'
 
 export const useReactionsOnContent = (
   contentType: ReactionContentTypes,

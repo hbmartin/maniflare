@@ -2,19 +2,17 @@
 
 ### Server-Side Data Fetching
 
-When fetching data in getStaticProps or getServerSideProps:
+When fetching data in getServerSideProps:
 
-- Use the Supabase client (db) directly instead of the API client
-- API client won't work because it requires auth which isn't available during static generation
-- Import db from web/lib/supabase/db
-- Use contractFields and convertContract from common/supabase/contracts when querying contracts
+- Wrap it in `withServerApi` from web/lib/api/server-api.ts, which hands it an `api` that calls the same endpoints the browser does, as the request's User
+- A 401 from the API sends the visitor to sign-in, and a 404 is the page's 404
 - Example:
 
 ```ts
-const { data } = await db
-  .from('contracts')
-  .select(contractFields)
-  .eq('visibility', 'public')
+export const getServerSideProps = withServerApi(async (ctx, api) => {
+  const contract = await api('slug/:slug', { slug: ctx.params!.slug as string })
+  return { props: { contract } }
+})
 ```
 
 ### Component design patterns

@@ -4,7 +4,7 @@ import { ValueKind } from 'common/chart'
 import { ChartPosition } from 'common/chart-position'
 import { Contract } from 'common/contract'
 import { ENV_CONFIG } from 'common/envs/constants'
-import { ChartAnnotation } from 'common/supabase/chart-annotations'
+import { ChartAnnotation } from 'common/chart-annotation'
 import { buildArray } from 'common/util/array'
 import { Axis } from 'd3-axis'
 import { ScaleTime, scaleTime } from 'd3-scale'
@@ -25,6 +25,7 @@ import React, {
 } from 'react'
 import { useMeasureSize } from 'web/hooks/use-measure-size'
 import { ManaSvg, SpiceSvg, SweepiesSvg } from './mana-spice-chart'
+import { useInstance } from 'web/lib/instance'
 
 // min number of pixels to mouse drag over to trigger zoom
 export const ZOOM_DRAG_THRESHOLD = 16
@@ -319,6 +320,7 @@ export const SVGChart = <X, TT extends { x: number; y: number }>(props: {
   yKind?: ValueKind
   noWatermark?: boolean
 }) => {
+  const { name } = useInstance()
   const {
     children,
     w,
@@ -539,7 +541,7 @@ export const SVGChart = <X, TT extends { x: number; y: number }>(props: {
               fill="currentColor"
               fontWeight={100}
             >
-              MANIFOLD
+              {name.toUpperCase()}
             </text>
           </g>
         )}

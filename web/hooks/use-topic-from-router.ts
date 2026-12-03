@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { getGroupFromSlug } from 'web/lib/supabase/group'
+import { getGroupFromSlug } from 'web/lib/api/groups'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { Group } from 'common/group'
 

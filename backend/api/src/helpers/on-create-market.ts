@@ -7,7 +7,7 @@ import { createNewContractNotification } from 'shared/notifications/create-new-c
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { isContractNonPredictive } from 'shared/supabase/contracts'
 import { addGroupToContract } from 'shared/update-group-contracts-internal'
-import { UNRANKED_GROUP_ID } from 'common/supabase/groups'
+import { UNRANKED_GROUP_ID } from 'common/group'
 import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import { followContractInternal } from 'api/follow-contract'
 

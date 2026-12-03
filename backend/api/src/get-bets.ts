@@ -7,7 +7,7 @@ import {
 import { getContractIdFromSlug } from 'shared/supabase/contracts'
 import { getUserIdFromUsername } from 'shared/supabase/users'
 import { getBetsWithFilter } from 'shared/supabase/bets'
-import { NON_POINTS_BETS_LIMIT } from 'common/supabase/bets'
+import { NON_POINTS_BETS_LIMIT } from 'common/bet'
 import { filterDefined } from 'common/util/array'
 import { ValidatedAPIParams } from 'common/api/schema'
 

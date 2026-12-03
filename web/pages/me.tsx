@@ -1,25 +1,22 @@
-import { useEffect } from 'react'
-import { useRouter } from 'next/router'
+import { withServerApi } from 'web/lib/api/server-api'
 
-import { useUser } from 'web/hooks/use-user'
-import { redirectIfLoggedOut } from 'web/lib/firebase/server-auth'
-
-export const getServerSideProps = redirectIfLoggedOut('/')
+// /me is the signed-in User's own profile, with the same query.
+export const getServerSideProps = withServerApi(async (ctx, api) => {
+  const { username } = await api('me', {})
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(ctx.query)) {
+    if (key === 'username' || value === undefined) continue
+    for (const v of Array.isArray(value) ? value : [value]) query.append(key, v)
+  }
+  const qs = query.toString()
+  return {
+    redirect: {
+      destination: `/${username}${qs ? `?${qs}` : ''}`,
+      permanent: false,
+    },
+  }
+})
 
 export default function MePage() {
-  const router = useRouter()
-  const user = useUser()
-
-  useEffect(() => {
-    if (user) {
-      const query = { ...router.query }
-      delete query.username // Remove username if it exists
-      router.replace({
-        pathname: `/${user.username}`,
-        query,
-      })
-    }
-  }, [user, router.query])
-
-  return <></>
+  return null
 }

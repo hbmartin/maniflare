@@ -1,4 +1,4 @@
-import { DOMAIN, ENV_CONFIG } from './envs/constants'
+import { ENV_CONFIG } from './envs/constants'
 import { notification_preferences } from './user-notification-preferences'
 
 // New normalized user_bans table schema
@@ -29,6 +29,10 @@ export type ActiveBan = UserBan & {
 
 /** A User's role on this instance; most Users have none. */
 export type UserRole = 'admin' | 'mod'
+
+/** Whether the User is an Admin or a Mod. */
+export const isAdminOrMod = (user: { role?: UserRole } | null | undefined) =>
+  user?.role === 'admin' || user?.role === 'mod'
 
 export type User = {
   id: string
@@ -127,8 +131,8 @@ export const PAST_BET = ENV_CONFIG.verbPastBet // predicted (verb)
 export type UserAndPrivateUser = { user: User; privateUser: PrivateUser }
 export const MANIFOLD_USER_USERNAME = 'Manifold'
 export const MANIFOLD_USER_NAME = 'Manifold'
-export const MANIFOLD_AVATAR_URL = 'https://manifold.markets/logo.png'
-export const DEFAULT_AVATAR_URL = `https://${DOMAIN}/images/default-avatar.png`
+export const MANIFOLD_AVATAR_URL = '/logo.png'
+export const DEFAULT_AVATAR_URL = '/images/default-avatar.png'
 
 export function getCurrentUtcTime(): Date {
   const currentDate = new Date()

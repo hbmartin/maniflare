@@ -1,6 +1,6 @@
 import { filterDefined } from './util/array'
 import { notification_reason_types, NotificationReason } from './notification'
-import { DOMAIN } from './envs/constants'
+import { instanceUrl } from './instance-origin'
 import { PrivateUser } from './user'
 
 export type notification_destination_types = 'email' | 'browser'
@@ -204,7 +204,9 @@ export const getNotificationDestinationsForUser = (
     return {
       sendToEmail: destinations.includes('email') && !optedOutOfEmail,
       sendToBrowser: destinations.includes('browser') && !optedOutOfBrowser,
-      urlToManageThisNotification: `${DOMAIN}/notifications?tab=settings&section=${notificationPreference}`,
+      urlToManageThisNotification: instanceUrl(
+        `/notifications?tab=settings&section=${notificationPreference}`
+      ),
       notificationPreference,
     }
   } catch {

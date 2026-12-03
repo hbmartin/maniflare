@@ -4,8 +4,7 @@ import {
   EyeOffIcon,
   InformationCircleIcon,
 } from '@heroicons/react/solid'
-import { Contract, contractPath, isMultiCpmm } from 'common/contract'
-import { ENV_CONFIG } from 'common/envs/constants'
+import { Contract, contractUrl, isMultiCpmm } from 'common/contract'
 import { getShareUrl } from 'common/util/share'
 import { useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
@@ -17,7 +16,6 @@ import { CopyLinkOrShareButton } from 'web/components/buttons/copy-link-button'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 import { trackCallback, withTracking } from 'web/lib/service/analytics'
-import { db } from 'web/lib/supabase/db'
 import { PaymentsModal } from 'web/pages/payments'
 import TipJar from 'web/public/custom-components/tipJar'
 import { duplicateContractHref } from '../buttons/duplicate-contract-button'
@@ -79,13 +77,9 @@ export function HeaderActions(props: {
   const [followingOpen, setFollowingOpen] = useState(false)
   useEffect(() => {
     if (!user?.id) return
-    db.from('contract_follows')
-      .select('contract_id')
-      .eq('follow_id', user.id)
-      .eq('contract_id', contract.id)
-      .then((res) => {
-        setFollowing((res.data?.length ?? 0) > 0)
-      })
+    api('get-is-following-market', { contractId: contract.id }).then((res) =>
+      setFollowing(res.following)
+    )
   }, [user?.id, followingOpen])
 
   const dropdownItems = [
@@ -238,7 +232,7 @@ export function HeaderActions(props: {
           groupId={contract.id}
           defaultMessage={`Thanks for making this market! "${
             contract.question
-          }" https://${ENV_CONFIG.domain}${contractPath(contract)}`}
+          }" ${contractUrl(contract)}`}
         />
       )}
       <FollowMarketModal

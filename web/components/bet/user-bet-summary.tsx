@@ -25,7 +25,7 @@ import {
   useSavedContractMetrics,
 } from 'web/hooks/use-saved-contract-metrics'
 import { useUser } from 'web/hooks/use-user'
-import { useDisplayUserById } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById } from 'web/hooks/use-users'
 import { Button } from '../buttons/button'
 import { getWinningTweet, TweetButton } from '../buttons/tweet-button'
 import { getPseudonym } from '../charts/contract/choice'

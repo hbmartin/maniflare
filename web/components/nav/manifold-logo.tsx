@@ -1,10 +1,9 @@
 import Link from 'next/link'
 import clsx from 'clsx'
-import Image from 'next/image'
 import { useUser } from 'web/hooks/use-user'
-import { ENV } from 'common/envs/constants'
 import { isAprilFools } from 'common/util/time'
 import { LogoIcon } from '../icons/logo-icon'
+import { useInstance } from 'web/lib/instance'
 
 function JesterHatLogoSvg({ className }: { className?: string }) {
   return (
@@ -30,6 +29,7 @@ function JesterHatLogoSvg({ className }: { className?: string }) {
 export function ManifoldLogo(props: { className?: string; twoLine?: boolean }) {
   const { className } = props
   const user = useUser()
+  const { name } = useInstance()
   const aprilFools = isAprilFools()
 
   return (
@@ -52,7 +52,7 @@ export function ManifoldLogo(props: { className?: string; twoLine?: boolean }) {
         <div
           className={clsx('text-xl font-thin text-indigo-700 dark:text-white')}
         >
-          {aprilFools ? 'MANIFOOLD' : ENV == 'DEV' ? 'DEVIFOLD' : 'MANIFOLD'}
+          {name.toUpperCase()}
         </div>
       </Link>
     </div>

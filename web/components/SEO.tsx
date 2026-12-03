@@ -1,5 +1,10 @@
 import Head from 'next/head'
 
+import { useInstance } from 'web/lib/instance'
+
+// The page's title and description, and what a link to it unfurls as.
+// Pages are members-only, so `url` is only the page's path.
+
 export function SEO(props: {
   title: string
   description: string
@@ -10,16 +15,14 @@ export function SEO(props: {
   imageAlt?: string
   shouldIgnore?: boolean
 }) {
-  const { title, description, url, image, imageSize, imageAlt, shouldIgnore } =
-    props
+  const { title, description, image, imageSize, imageAlt, shouldIgnore } = props
+  const { name } = useInstance()
 
   const imageUrl = image
 
-  const absUrl = 'https://manifold.markets' + url
-
   return (
     <Head>
-      <title>{`${title} | Manifold`}</title>
+      <title>{`${title} | ${name}`}</title>
 
       <meta
         property="og:title"
@@ -35,10 +38,6 @@ export function SEO(props: {
         key="description2"
       />
       {shouldIgnore && <meta name="robots" content="noindex, nofollow" />}
-
-      {url && <link rel="canonical" href={absUrl} />}
-
-      {url && <meta property="og:url" content={absUrl} key="url" />}
 
       {imageUrl && (
         <>

@@ -1,0 +1,179 @@
+import { FormEvent, useState } from 'react'
+import { orderBy } from 'lodash'
+
+import { invitationStatus, type Invitation } from 'common/invitation'
+import { Button } from 'web/components/buttons/button'
+import { Col } from 'web/components/layout/col'
+import { Page } from 'web/components/layout/page'
+import { Row } from 'web/components/layout/row'
+import { NoSEO } from 'web/components/NoSEO'
+import { Input } from 'web/components/widgets/input'
+import { Title } from 'web/components/widgets/title'
+import { useAdmin } from 'web/hooks/use-admin'
+import { useAPIGetter } from 'web/hooks/use-api-getter'
+import { api } from 'web/lib/api/api'
+import { STARTING_BALANCE } from 'common/economy'
+
+// Admins invite people by email. An invitee signs in with a code sent to
+// that email and picks a username; the Invitation sets their starting mana
+// and any role. Invitations don't expire; an Admin can revoke or re-send one.
+
+export default function InvitationsPage() {
+  const isAdmin = useAdmin()
+  const { data, refresh } = useAPIGetter('admin-invitations', {})
+  if (!isAdmin) return <></>
+  const invitations = orderBy(data ?? [], 'createdTime', 'desc')
+
+  return (
+    <Page trackPageView={'admin invitations page'}>
+      <NoSEO />
+      <Col className="mx-auto w-full max-w-3xl gap-6 px-4">
+        <Title>Invitations</Title>
+        <InviteForm onInvited={refresh} />
+        <Col className="divide-ink-200 divide-y">
+          {invitations.map((invitation) => (
+            <InvitationRow
+              key={invitation.id}
+              invitation={invitation}
+              onChange={refresh}
+            />
+          ))}
+          {data && !invitations.length && (
+            <p className="text-ink-500 py-4">No invitations yet.</p>
+          )}
+        </Col>
+      </Col>
+    </Page>
+  )
+}
+
+function InviteForm(props: { onInvited: () => void }) {
+  const [email, setEmail] = useState('')
+  const [startingMana, setStartingMana] = useState(String(STARTING_BALANCE))
+  const [role, setRole] = useState<'' | 'admin' | 'mod'>('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string>()
+
+  const invite = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setMessage(undefined)
+    try {
+      const invitation = await api('admin-create-invitation', {
+        email: email.trim(),
+        startingMana: Number(startingMana),
+        role: role || undefined,
+        send: true,
+      })
+      setMessage(`Invited ${invitation.email}.`)
+      setEmail('')
+      props.onInvited()
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'Could not invite')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={invite}>
+      <Col className="bg-canvas-0 gap-3 rounded-lg p-4 shadow-sm">
+        <Row className="flex-wrap items-end gap-3">
+          <label className="text-ink-700 flex grow flex-col gap-1 text-sm">
+            Email
+            <Input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
+          <label className="text-ink-700 flex w-32 flex-col gap-1 text-sm">
+            Starting mana
+            <Input
+              type="number"
+              min={0}
+              required
+              value={startingMana}
+              onChange={(e) => setStartingMana(e.target.value)}
+            />
+          </label>
+          <label className="text-ink-700 flex flex-col gap-1 text-sm">
+            Role
+            <select
+              className="border-ink-300 bg-canvas-0 h-12 rounded-md border px-3"
+              value={role}
+              onChange={(e) => setRole(e.target.value as typeof role)}
+            >
+              <option value="">Member</option>
+              <option value="mod">Mod</option>
+              <option value="admin">Admin</option>
+            </select>
+          </label>
+          <Button type="submit" size="xl" loading={busy} disabled={!email}>
+            Invite
+          </Button>
+        </Row>
+        {message && <p className="text-ink-600 text-sm">{message}</p>}
+      </Col>
+    </form>
+  )
+}
+
+function InvitationRow(props: {
+  invitation: Invitation
+  onChange: () => void
+}) {
+  const { invitation, onChange } = props
+  const status = invitationStatus(invitation)
+  const [busy, setBusy] = useState(false)
+  const act = async (call: () => Promise<unknown>) => {
+    setBusy(true)
+    try {
+      await call()
+      onChange()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Row className="items-center gap-3 py-3">
+      <Col className="grow">
+        <span className="text-ink-900">{invitation.email}</span>
+        <span className="text-ink-500 text-xs">
+          {status}
+          {invitation.role ? ` · ${invitation.role}` : ''} · Ṁ
+          {invitation.startingMana}
+          {invitation.lastSentTime
+            ? ` · sent ${new Date(invitation.lastSentTime).toLocaleString()}`
+            : ''}
+        </span>
+      </Col>
+      {status === 'pending' && (
+        <>
+          <Button
+            size="xs"
+            color="gray-outline"
+            disabled={busy}
+            onClick={() =>
+              act(() => api('admin-send-invitation', { id: invitation.id }))
+            }
+          >
+            Re-send
+          </Button>
+          <Button
+            size="xs"
+            color="red-outline"
+            disabled={busy}
+            onClick={() =>
+              act(() => api('admin-revoke-invitation', { id: invitation.id }))
+            }
+          >
+            Revoke
+          </Button>
+        </>
+      )}
+    </Row>
+  )
+}

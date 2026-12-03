@@ -20,7 +20,7 @@ import { ReactNode, useEffect, useState } from 'react'
 import { useAnimatedNumber } from 'web/hooks/use-animated-number'
 import { useUser } from 'web/hooks/use-user'
 import { track } from 'web/lib/service/analytics'
-import { firebaseLogin } from 'web/lib/firebase/users'
+import { goToSignIn } from 'web/lib/auth/client'
 import { formatTime } from 'client-common/lib/time'
 import { MoneyDisplay } from '../bet/money-display'
 import { SellSharesModal } from '../bet/sell-row'
@@ -229,7 +229,7 @@ export const onAnswerBetPress = (
   })
   // Only once auth has settled on nobody: sign-in must not open at an account
   // that is still loading.
-  if (user === null) firebaseLogin()
+  if (user === null) goToSignIn()
 }
 
 export const MultiBettor = (props: {

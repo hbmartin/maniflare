@@ -31,7 +31,7 @@ import {
   Topic,
 } from 'common/group'
 import { MARKET_LINK_RELATIONS, MarketLinks } from 'common/market-links'
-import { League } from 'common/leagues'
+import { League, type league_user_info } from 'common/leagues'
 import { type LinkPreview } from 'common/link-preview'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import type { LiquidityWithdrawalPreview } from 'common/liquidity-withdrawal'
@@ -60,7 +60,7 @@ import { DisplayUser, FullUser } from './user-types'
 
 import { ContractMetric } from 'common/contract-metric'
 import { Notification } from 'common/notification'
-import { NON_POINTS_BETS_LIMIT } from 'common/supabase/bets'
+import { NON_POINTS_BETS_LIMIT } from 'common/bet'
 import { notification_preference } from 'common/user-notification-preferences'
 
 import { RanksType } from 'common/achievements'
@@ -187,17 +187,17 @@ export const API = (_apiTypeCheck = {
       })
       .strict(),
   },
+  // A whole Market, by id or by slug.
   'get-contract': {
     method: 'GET',
     visibility: 'undocumented',
     authed: false,
     cache: LIGHT_CACHE_STRATEGY,
     returns: {} as Contract,
-    props: z
-      .object({
-        contractId: z.string(),
-      })
-      .strict(),
+    props: z.union([
+      z.object({ contractId: z.string() }).strict(),
+      z.object({ slug: z.string() }).strict(),
+    ]),
   },
   'answer/:answerId': {
     method: 'GET',
@@ -983,6 +983,21 @@ export const API = (_apiTypeCheck = {
         userId: z.string().optional(),
         cohort: z.string().optional(),
         season: z.coerce.number().optional(),
+      })
+      .strict(),
+  },
+  'league-standings': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    cache: LIGHT_CACHE_STRATEGY,
+    // A season's league rows with each User's rank in their cohort, most
+    // mana earned first; only the User's own row, if userId is given.
+    returns: [] as league_user_info[],
+    props: z
+      .object({
+        season: z.coerce.number().int(),
+        userId: z.string().optional(),
       })
       .strict(),
   },
@@ -2604,6 +2619,17 @@ export const API = (_apiTypeCheck = {
     authed: false,
     returns: [] as Group[],
     props: z.object({ slugs: z.array(z.string()).max(100) }).strict(),
+  },
+  'trending-topics': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    cache: LIGHT_CACHE_STRATEGY,
+    // The most important Topics, leaving out the rating ones.
+    returns: [] as Group[],
+    props: z
+      .object({ limit: z.coerce.number().int().gte(1).lte(100) })
+      .strict(),
   },
 
   // Users

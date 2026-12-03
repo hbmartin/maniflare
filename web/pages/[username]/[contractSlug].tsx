@@ -1,63 +1,29 @@
 import { ContractParams, MaybeAuthedContractParams } from 'common/contract'
 import { getContractParams } from 'common/contract-params'
-import { getContractFromSlug } from 'common/supabase/contracts'
 import { removeUndefinedProps } from 'common/util/object'
 import { ContractPageContent } from 'web/components/contract/contract-page'
 import { ContractSEO } from 'web/components/contract/contract-seo'
 import { Page } from 'web/components/layout/page'
 import { Title } from 'web/components/widgets/title'
-import { initSupabaseAdmin } from 'web/lib/supabase/admin-db'
+import { withServerApi } from 'web/lib/api/server-api'
 import Custom404 from '../404'
 
-export async function getStaticProps(ctx: {
-  params: { username: string; contractSlug: string }
-}) {
-  const { contractSlug } = ctx.params
-  const adminDb = await initSupabaseAdmin()
+export const getServerSideProps = withServerApi<MaybeAuthedContractParams>(
+  async (ctx, api) => {
+    const contract = await api('get-contract', {
+      slug: String(ctx.params?.contractSlug),
+    })
 
-  let contract
-  try {
-    contract = await getContractFromSlug(adminDb, contractSlug)
-  } catch (error) {
-    console.error('DB error fetching contract:', contractSlug, error)
-    // Throw so ISR serves the previous static page and retries later.
-    throw error
-  }
+    if (contract.deleted) return { props: { state: 'deleted' } }
 
-  if (!contract) {
-    return { notFound: true }
-  }
-
-  if (contract.deleted) {
     return {
       props: {
-        state: 'deleted',
-        slug: contract.slug,
-        visibility: contract.visibility,
+        state: 'authed',
+        params: removeUndefinedProps(await getContractParams(contract, api)),
       },
     }
   }
-
-  let props
-  try {
-    props = await getContractParams(contract, adminDb)
-  } catch (error) {
-    console.error('DB error fetching contract params:', contractSlug, error)
-    // Throw so ISR serves the previous static page and retries later.
-    throw error
-  }
-
-  return {
-    props: {
-      state: 'authed',
-      params: removeUndefinedProps(props),
-    },
-  }
-}
-
-export async function getStaticPaths() {
-  return { paths: [], fallback: 'blocking' }
-}
+)
 
 export default function ContractPage(props: MaybeAuthedContractParams) {
   if (props.state === 'deleted') {

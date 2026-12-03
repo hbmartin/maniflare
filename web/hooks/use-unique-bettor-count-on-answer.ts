@@ -1,7 +1,6 @@
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
-import { getAnswerBettorCount } from 'common/supabase/answers'
 import { useEffect } from 'react'
-import { db } from 'web/lib/supabase/db'
+import { api } from 'web/lib/api/api'
 
 export const useUniqueBettorCountOnAnswer = (
   contractId: string,
@@ -14,8 +13,8 @@ export const useUniqueBettorCountOnAnswer = (
     )
   useEffect(() => {
     if (answerId)
-      getAnswerBettorCount(db, contractId, answerId).then(
-        setUniqueAnswerBettorCount
+      api('market/:id/position-counts', { id: contractId }).then((counts) =>
+        setUniqueAnswerBettorCount(counts.answers[answerId]?.total ?? 0)
       )
   }, [answerId])
   return uniqueAnswerBettorCount

@@ -81,6 +81,41 @@ describe('gamification', () => {
       await json(await apiCall(bob, 'leagues', {}), 400)
     })
 
+    it("ranks a season's league rows within each cohort", async () => {
+      const standings = await json(
+        await apiCall(carol, 'league-standings', { season: 2 })
+      )
+      expect(
+        standings.map((l: { user_id: string; rank: number }) => [
+          l.user_id,
+          l.rank,
+        ])
+      ).toEqual([
+        [alice.id, 1],
+        [bob.id, 2],
+      ])
+      const bobs = await json(
+        await apiCall(carol, 'league-standings', { season: 2, userId: bob.id })
+      )
+      expect(bobs).toEqual([
+        expect.objectContaining({
+          user_id: bob.id,
+          cohort: 'alpha',
+          division: 5,
+          mana_earned: 10,
+          rank: 2,
+        }),
+      ])
+      expect(
+        await json(
+          await apiCall(carol, 'league-standings', {
+            season: 1,
+            userId: bob.id,
+          })
+        )
+      ).toEqual([])
+    })
+
     it('tells when a season starts and ends', async () => {
       expect(
         await json(await apiCall(bob, 'get-season-info', { season: 2 }))

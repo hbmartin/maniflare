@@ -3,7 +3,7 @@ import { ReactRenderer } from '@tiptap/react'
 import { beginsWith } from 'common/util/parse'
 import { sortBy, uniqBy } from 'lodash'
 import tippy from 'tippy.js'
-import { getDisplayUsers, searchUsers } from 'web/lib/supabase/users'
+import { getDisplayUsers, searchUsers } from 'web/lib/api/users'
 import { MentionList } from './mention-list'
 type Render = Suggestion['render']
 

@@ -4,12 +4,10 @@ import {
   trackUserChanges,
 } from 'client-common/hooks/use-websocket-user'
 import { APIError } from 'common/api/utils'
-import { getLocalOnlyUserId } from 'common/util/api'
 import { useEffect, useSyncExternalStore } from 'react'
 import toast from 'react-hot-toast'
 import { useIsAuthorized, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
-import { auth } from 'web/lib/firebase/users'
 
 /** On/off settings saved on the account through me/update. */
 export type AccountToggleField = 'hideApiTrades' | 'showOrderBook'
@@ -18,13 +16,6 @@ export type AccountToggleField = 'hideApiTrades' | 'showOrderBook'
 // undefined if it was made before it was known who's signed in.
 // saved: this click's own me/update has gone through.
 type Click = { userId?: string | null; value: boolean; saved?: boolean }
-
-// Who api() sends as: the local user in local-only mode, otherwise the
-// Firebase user once its session has been restored on page load.
-const apiUserId = async () => {
-  await auth.authStateReady()
-  return getLocalOnlyUserId() ?? auth.currentUser?.uid
-}
 
 /**
  * A hook for an on/off setting that every toggle using it shares. For
@@ -74,9 +65,8 @@ export function createAccountToggle(
   }
 
   // Saves run one at a time in click order, so quick toggling can't leave the
-  // account on an earlier click. Each is skipped, and its click dropped,
-  // unless api() is about to send it as the account that clicked, which may
-  // have switched since.
+  // account on an earlier click. api() sends them with the page's session,
+  // which is the account that clicked: signing in or out reloads the page.
   let saving: Promise<unknown> = Promise.resolve()
 
   // Shows the click in every toggle and, if it's for an account, saves it.
@@ -86,12 +76,6 @@ export function createAccountToggle(
     if (!userId) return
     saving = saving
       .then(async () => {
-        if ((await apiUserId()) !== userId) {
-          // Unsaved, so it mustn't override the account's value if it signs
-          // back in.
-          if (lastClick === click) setLastClick(undefined)
-          return
-        }
         // What reaches the account from the request until it's been handled:
         // its own broadcast, and changes from other tabs or devices.
         const changes = trackUserChanges(userId)
@@ -118,9 +102,6 @@ export function createAccountToggle(
             }
             return
           }
-          // The last await, so nothing can arrive unseen between reading what
-          // arrived below and the tracker stopping.
-          const stillSignedIn = (await apiUserId()) === userId
           const values = changes.updates
             .filter((update) => field in update)
             .map((update) => update[field])
@@ -135,9 +116,8 @@ export function createAccountToggle(
           const superseded =
             !!values.length && values[values.length - 1] !== value
           // Otherwise the click waits for the account value to match, but only
-          // while a view using it is mounted (see subscribe) and its account
-          // is still the one signed in.
-          const keep = !!listeners.size && !superseded && stillSignedIn
+          // while a view using it is mounted (see subscribe).
+          const keep = !!listeners.size && !superseded
           if (lastClick === click)
             setLastClick(keep ? { ...click, saved: true } : undefined)
         } finally {

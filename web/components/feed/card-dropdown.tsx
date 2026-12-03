@@ -10,7 +10,7 @@ import {
   PlusCircleIcon,
 } from '@heroicons/react/solid'
 import { Contract } from 'common/contract'
-import { useDisplayUserById } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById } from 'web/hooks/use-users'
 
 export function FeedDropdown(props: {
   contract: Contract

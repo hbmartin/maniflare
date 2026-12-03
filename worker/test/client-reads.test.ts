@@ -392,6 +392,39 @@ describe('client reads', () => {
       ).toBe(group.id)
       await get(alice, 'group/:slug', { slug: 'no-such-topic' }, 404)
     })
+
+    it('lists the trending Topics by importance, without the rating ones', async () => {
+      const { group: low } = await get(alice, 'creategroup', {
+        name: 'Quiet Corner',
+        memberIds: [],
+        privacyStatus: 'public',
+      })
+      const { group: high } = await get(alice, 'creategroup', {
+        name: 'Busy Square',
+        memberIds: [],
+        privacyStatus: 'public',
+      })
+      const { group: rating } = await get(alice, 'creategroup', {
+        name: 'Not Predictive',
+        memberIds: [],
+        privacyStatus: 'public',
+      })
+      const score = (id: string, importance: number, slug?: string) =>
+        env.DB.prepare(
+          `update groups set importance_score = ?, slug = coalesce(?, slug)
+           where id = ?`
+        )
+          .bind(importance, slug ?? null, id)
+          .run()
+      await score(high.id, 0.9)
+      await score(low.id, 0.1)
+      await score(rating.id, 1, 'nonpredictive')
+      const trending = await get(alice, 'trending-topics', { limit: 100 })
+      const ids = trending.map((g: { id: string }) => g.id)
+      expect(ids).not.toContain(rating.id)
+      expect(ids.indexOf(high.id)).toBeLessThan(ids.indexOf(low.id))
+      expect(ids.indexOf(high.id)).toBeGreaterThanOrEqual(0)
+    })
   })
 
   describe('Users', () => {

@@ -200,10 +200,15 @@ describe('markets', () => {
       )
       expect(contract).toMatchObject({ id: 'multi', mechanism: 'cpmm-multi-1' })
       expect(contract.answers).toHaveLength(2)
+      const bySlug = await json(
+        await apiCall(bob, 'get-contract', { slug: contract.slug })
+      )
+      expect(bySlug).toMatchObject({ id: 'multi' })
       await json(
         await apiCall(bob, 'get-contract', { contractId: 'nope' }),
         404
       )
+      await json(await apiCall(bob, 'get-contract', { slug: 'nope' }), 404)
     })
 
     it('reads probabilities, now and over time', async () => {

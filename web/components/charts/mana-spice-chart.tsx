@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ChartAnnotation } from 'common/supabase/chart-annotations'
+import { ChartAnnotation } from 'common/chart-annotation'
 import { Axis } from 'd3-axis'
 import { ScaleTime } from 'd3-scale'
 import { pointer } from 'd3-selection'

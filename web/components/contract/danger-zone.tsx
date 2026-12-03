@@ -5,6 +5,7 @@ import {
 } from 'common/contract'
 import { WEEK_MS } from 'common/util/time'
 import dayjs from 'dayjs'
+import utc from 'dayjs/plugin/utc'
 import { useEffect } from 'react'
 import { useAdmin, useTrusted } from 'web/hooks/use-admin'
 import { useUser } from 'web/hooks/use-user'
@@ -13,6 +14,8 @@ import { DeleteMarketButton } from '../buttons/delete-market-button'
 import { UnresolveButton } from '../buttons/unresolve-button'
 import { ModActionBadge } from '../moderation/mod-action'
 import { Row } from '../layout/row'
+
+dayjs.extend(utc)
 
 export function DangerZone(props: {
   contract: Contract

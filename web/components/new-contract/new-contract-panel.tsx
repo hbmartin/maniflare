@@ -16,7 +16,7 @@ import { FaQuestion, FaUsers } from 'react-icons/fa'
 import { compareTwoStrings } from 'string-similarity'
 import { PollsDontCountNotice } from 'web/components/home/polls-dont-count-notice'
 import { useTextEditor } from 'web/components/widgets/editor'
-import { useListGroupsBySlug } from 'web/hooks/use-group-supabase'
+import { useListGroupsBySlug } from 'web/hooks/use-groups'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { api, searchContracts } from 'web/lib/api/api'
 import { track } from 'web/lib/service/analytics'
@@ -1143,29 +1143,6 @@ export function NewContractPanel(props: {
         {creator.createdTime > Date.now() - WEEK_MS && (
           <ExplainerPanel className="mt-8" />
         )}
-
-        {/* Footer */}
-        <div className="text-ink-500 mt-6 flex items-center justify-center gap-3 pb-0 text-sm">
-          <span>© Manifold Markets, Inc.</span>
-          <span>•</span>
-          <a
-            href="https://manifold.markets/terms"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-ink-700 underline"
-          >
-            Terms
-          </a>
-          <span>•</span>
-          <a
-            href="https://manifold.markets/privacy"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-ink-700 underline"
-          >
-            Privacy
-          </a>
-        </div>
       </Col>
 
       {/* Bottom Action Bar - Mobile */}

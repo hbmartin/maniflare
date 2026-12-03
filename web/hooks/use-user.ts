@@ -7,7 +7,7 @@ import { PrivateUser } from 'common/user'
 import { useContext } from 'react'
 import { AuthContext } from 'web/components/auth-context'
 import { api } from 'web/lib/api/api'
-import { getPrivateUserSafe } from 'web/lib/supabase/users'
+import { getPrivateUserSafe } from 'web/lib/api/users'
 import { useIsPageVisible } from './use-page-visible'
 
 export const useUser = () => {

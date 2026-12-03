@@ -1,5 +1,4 @@
 import { TopicLeaderboard } from 'web/components/topics/topic-leaderboard'
-import { isAdminId, isModId } from 'common/envs/constants'
 import { Group, LiteGroup, groupPath } from 'common/group'
 import { buildArray } from 'common/util/array'
 import { removeUndefinedProps } from 'common/util/object'
@@ -17,37 +16,29 @@ import { Search } from 'web/components/search'
 import { QuestionsTopicTitle } from 'web/components/topics/questions-topic-title'
 import { TopicsSidebar } from 'web/components/topics/topics-sidebar'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
-import { api, updateGroup } from 'web/lib/api/api'
-import { getGroupFromSlug } from 'web/lib/supabase/group'
+import { updateGroup } from 'web/lib/api/api'
+import { withServerApi } from 'web/lib/api/server-api'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { AboutEditor } from 'web/components/topics/about-editor'
 import { ActivityLog } from 'web/components/activity-log'
 import { removeEmojis } from 'common/util/string'
 import { formatWithCommas } from 'common/util/format'
+import { isAdminOrMod } from 'common/user'
 
-export async function getStaticProps(ctx: { params: { topicSlug: string } }) {
-  const { topicSlug } = ctx.params
-  const topic = await getGroupFromSlug(topicSlug)
-
-  if (!topic) {
-    return { notFound: true }
-  }
-
-  const { above, below } = await api('group/:slug/groups', { slug: topicSlug })
-
+export const getServerSideProps = withServerApi(async (ctx, api) => {
+  const slug = String(ctx.params?.topicSlug)
+  const [topic, { above, below }] = await Promise.all([
+    api('group/:slug', { slug }),
+    api('group/:slug/groups', { slug }),
+  ])
   return {
     props: {
       topic: removeUndefinedProps(topic),
       above,
       below,
     },
-    revalidate: 3600 * 12,
   }
-}
-
-export async function getStaticPaths() {
-  return { paths: [], fallback: 'blocking' }
-}
+})
 
 export default function TopicPage(props: {
   topic: Group
@@ -62,7 +53,7 @@ export default function TopicPage(props: {
   const privateUser = usePrivateUser()
 
   // TODO: let members edit
-  const canEdit = !!user && (isAdminId(user.id) || isModId(user.id))
+  const canEdit = isAdminOrMod(user)
   const [addingAbout, setAddingAbout] = useState(false)
   const showAbout =
     addingAbout || (!!topic.about && !JSONEmpty(topic.about)) || isMobile

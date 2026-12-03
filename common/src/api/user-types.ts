@@ -1,5 +1,6 @@
-import { BOT_USERNAMES, ENV_CONFIG, MOD_IDS } from 'common/envs/constants'
-import { User } from 'common/user'
+import { BOT_USERNAMES } from 'common/envs/constants'
+import { instanceUrl } from 'common/instance-origin'
+import { User, type UserRole } from 'common/user'
 
 export type DisplayUser = {
   id: string
@@ -8,6 +9,7 @@ export type DisplayUser = {
   avatarUrl: string
   isBot?: boolean
   isBannedFromPosting?: boolean
+  role?: UserRole
 }
 
 export type FullUser = User & {
@@ -21,9 +23,9 @@ export type FullUser = User & {
 export function toUserAPIResponse(user: User): FullUser {
   return {
     ...user,
-    url: `https://${ENV_CONFIG.domain}/${user.username}`,
+    url: instanceUrl(`/${user.username}`),
     isBot: user.isBot ?? BOT_USERNAMES.includes(user.username),
-    isAdmin: ENV_CONFIG.adminIds.includes(user.id),
-    isTrustworthy: MOD_IDS.includes(user.id),
+    isAdmin: user.role === 'admin',
+    isTrustworthy: user.role === 'mod',
   }
 }

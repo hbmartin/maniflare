@@ -79,5 +79,11 @@ export type _RowTypesMatch = [
   Check<Same<import('common/group-member').GroupMember, Row<'group_members'>>>,
   Check<Same<import('common/reaction').Reaction, Row<'user_reactions'>>>,
   Check<Same<import('common/leagues').league_row, Row<'leagues'>>>,
-  Check<Same<import('common/user').UserBan, Row<'user_bans'>>>
+  Check<Same<import('common/user').UserBan, Row<'user_bans'>>>,
+  Check<
+    Same<
+      import('common/chart-annotation').ChartAnnotation,
+      Row<'chart_annotations'>
+    >
+  >
 ]

@@ -54,12 +54,10 @@ import { LoadingIndicator } from './widgets/loading-indicator'
 import ShortToggle from './widgets/short-toggle'
 import { UserLink } from './widgets/user-link'
 import { track } from 'web/lib/service/analytics'
-import { getRecentCommentsOnContracts } from 'web/lib/supabase/comments'
-import { getRecentActiveContractsOnTopics } from 'web/lib/supabase/contracts'
 import { Bet } from 'common/bet'
 import { UserHovercard } from './user/user-hovercard'
 import { api } from 'web/lib/api/api'
-import { useDisplayUserById } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById } from 'web/hooks/use-users'
 import generateFilterDropdownItems from './search/search-dropdown-helpers'
 import { TopicSelector } from './topics/topic-selector'
 
@@ -169,11 +167,11 @@ export function ActivityLog(props: {
   const getRecentTopicalContent = async (topicSlugs: string[]) => {
     const requestId = ++topicalRequestId.current
     setLoading(true)
-    const recentContracts = await getRecentActiveContractsOnTopics(
+    const recentContracts = await api('markets-in-topics', {
       topicSlugs,
-      blockedGroupSlugs,
-      count
-    )
+      ignoreSlugs: blockedGroupSlugs,
+      limit: count,
+    })
     const recentContractIds = recentContracts.map((c) => c.id)
     const recentBets = await api('bets', {
       contractId: recentContractIds,
@@ -184,10 +182,18 @@ export function ActivityLog(props: {
       minAmount: selectedMinAmount,
       userId: selectedUserId,
     })
-    const recentComments = await getRecentCommentsOnContracts(
-      recentContractIds,
-      count
-    )
+    // The newest comments on those markets.
+    const recentComments = orderBy(
+      (
+        await Promise.all(
+          recentContractIds.map((contractId) =>
+            api('comments', { contractId, limit: count, order: 'newest' })
+          )
+        )
+      ).flat(),
+      'createdTime',
+      'desc'
+    ).slice(0, count)
     if (requestId !== topicalRequestId.current) return
     setRecentTopicalBets(recentBets)
     setRecentTopicalComments(recentComments)

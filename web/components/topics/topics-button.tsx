@@ -2,14 +2,13 @@ import { User } from 'common/user'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Row } from 'web/components/layout/row'
-import { firebaseLogin } from 'web/lib/firebase/users'
+import { goToSignIn } from 'web/lib/auth/client'
 import { track } from 'web/lib/service/analytics'
-import { unfollowTopic } from 'web/lib/supabase/groups'
+import { unfollowTopic } from 'web/lib/api/groups'
 import { Button, SizeType } from '../buttons/button'
 import { followTopic } from 'web/lib/api/api'
-import { Group, LiteGroup } from 'common/group'
+import { Group, LiteGroup, TOPIC_IDS_YOU_CANT_FOLLOW } from 'common/group'
 import { BookmarkIcon } from '@heroicons/react/outline'
-import { TOPIC_IDS_YOU_CANT_FOLLOW } from 'common/supabase/groups'
 
 export function FollowOrUnfolowTopicButton(props: {
   group: LiteGroup
@@ -29,14 +28,14 @@ export function FollowOrUnfolowTopicButton(props: {
   const unfollow = user
     ? () => {
         track('leave group', { slug: group.slug })
-        unfollowTopic(group.id, user.id)
+        unfollowTopic(group.id)
           .then(() => setIsMember(false))
           .catch((e) => {
             console.error(e)
             toast.error('Failed to unfollow category')
           })
       }
-    : firebaseLogin
+    : () => goToSignIn()
   const follow = user
     ? () => {
         track('join group', { slug: group.slug })
@@ -47,7 +46,7 @@ export function FollowOrUnfolowTopicButton(props: {
             toast.error('Failed to follow category')
           })
       }
-    : firebaseLogin
+    : () => goToSignIn()
 
   if (isMember) {
     return (
@@ -95,7 +94,7 @@ export const internalFollowTopic = async (
   group: Group
 ): Promise<boolean> => {
   if (!user) {
-    await firebaseLogin()
+    await goToSignIn()
     return false
   }
   const followed = await followTopic({ groupId: group.id })
@@ -117,10 +116,10 @@ export const internalUnfollowTopic = async (
   group: Group
 ): Promise<boolean> => {
   if (!user) {
-    await firebaseLogin()
+    await goToSignIn()
     return false
   }
-  const unfollowed = await unfollowTopic(group.id, user.id)
+  const unfollowed = await unfollowTopic(group.id)
     .then(() => {
       toast(`You won't see markets related to ${group.name} on your home feed.`)
       return true
