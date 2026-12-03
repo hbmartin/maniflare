@@ -1,67 +1,67 @@
+import { APIError } from 'common/api/utils'
+import { BountiedQuestionContract } from 'common/contract'
 import { BountyAddedTxn, BountyAwardedTxn, BountyCanceledTxn } from 'common/txn'
-import { APIError } from 'common//api/utils'
-import { runTxnInBetQueue } from './run-txn'
 import {
-  SupabaseTransaction,
   createSupabaseDirectClient,
+  SupabaseTransaction,
 } from 'shared/supabase/init'
+import { updateData } from 'shared/supabase/utils'
 import { getContract, getUser } from 'shared/utils'
-import { updateContract } from 'shared/supabase/contracts'
-import { FieldVal } from 'shared/supabase/utils'
+import { broadcastUpdatedContract } from 'shared/websockets/helpers'
+import { runTxn } from './run-txn'
+
+// A bountied question's bounty, added to, awarded and cancelled. Each runs in
+// the write coordinator: the question and the balances read, then the
+// transfer and the question's totals written in one batch.
+
+const getBountiedQuestion = async (
+  tx: SupabaseTransaction,
+  contractId: string,
+  status: 400 | 403 = 400
+) => {
+  const contract = await getContract(tx, contractId)
+  if (!contract) throw new APIError(404, `Contract ${contractId} not found`)
+  if (contract.outcomeType !== 'BOUNTIED_QUESTION')
+    throw new APIError(
+      status,
+      'Invalid contract, only bountied questions are supported'
+    )
+  return contract as BountiedQuestionContract
+}
+
+const writeBounty = async (
+  tx: SupabaseTransaction,
+  contract: BountiedQuestionContract,
+  update: Partial<BountiedQuestionContract>
+) => {
+  const values = { id: contract.id, ...update }
+  await updateData(tx, 'contracts', 'id', values)
+  tx.afterCommit(() => broadcastUpdatedContract(contract.visibility, values))
+}
 
 export async function runAddBountyTxn(
   txnData: Omit<BountyAddedTxn, 'id' | 'createdTime'>
 ) {
   const { amount, toId } = txnData
   const pg = createSupabaseDirectClient()
-
-  const txn = await pg.tx(async (tx) => {
-    // Lock the contract row for symmetry with award/cancel — keeps the
-    // bountyLeft accounting consistent across concurrent add/award/cancel.
-    await tx.oneOrNone('select 1 from contracts where id = $1 for update', [toId])
-
-    const contract = await getContract(tx, toId)
-    if (!contract) throw new APIError(404, `Contract ${toId} not found`)
-    if (contract.outcomeType !== 'BOUNTIED_QUESTION') {
-      throw new APIError(
-        403,
-        'Invalid contract, only bountied questions are supported'
-      )
-    }
-
-    const txn = await runTxnInBetQueue(tx, txnData)
-
-    // update bountied contract
-    await updateContract(tx, toId, {
-      totalBounty: FieldVal.increment(amount),
-      bountyLeft: FieldVal.increment(amount),
+  return await pg.tx(async (tx) => {
+    const contract = await getBountiedQuestion(tx, toId, 403)
+    const txn = await runTxn(tx, txnData)
+    await writeBounty(tx, contract, {
+      totalBounty: (contract.totalBounty ?? 0) + amount,
+      bountyLeft: (contract.bountyLeft ?? 0) + amount,
     })
-
     return txn
   })
-  return txn
 }
 
+/** Reads, then stages the award: call it before staging anything else. */
 export async function runAwardBountyTxn(
   tx: SupabaseTransaction,
   txnData: Omit<BountyAwardedTxn, 'id' | 'createdTime'>
 ) {
   const { amount, fromId } = txnData
-
-  // Lock the contract row to serialize concurrent bounty awards/cancels.
-  // Without this, two concurrent calls can both pass the bountyLeft check
-  // and double-spend, generating unbounded mana.
-  await tx.oneOrNone('select 1 from contracts where id = $1 for update', [fromId])
-
-  const contract = await getContract(tx, fromId)
-  if (!contract) throw new APIError(404, `Contract not found`)
-  if (contract.outcomeType !== 'BOUNTIED_QUESTION') {
-    throw new APIError(
-      400,
-      'Invalid contract, only bountied questions are supported'
-    )
-  }
-
+  const contract = await getBountiedQuestion(tx, fromId)
   const { bountyLeft } = contract
   if (bountyLeft < amount) {
     throw new APIError(
@@ -69,13 +69,8 @@ export async function runAwardBountyTxn(
       `There is only M${bountyLeft} of bounty left to award, which is less than M${amount}`
     )
   }
-
-  const txn = await runTxnInBetQueue(tx, txnData)
-
-  await updateContract(tx, fromId, {
-    bountyLeft: FieldVal.increment(-amount),
-  })
-
+  const txn = await runTxn(tx, txnData)
+  await writeBounty(tx, contract, { bountyLeft: bountyLeft - amount })
   return txn
 }
 
@@ -85,25 +80,10 @@ export async function runCancelBountyTxn(
 ) {
   const { fromId, toId } = txnData
   const pg = createSupabaseDirectClient()
-
   return await pg.tx(async (tx) => {
-    // Lock the contract row to serialize concurrent bounty awards/cancels.
-    // Prevents double-spend via race condition (see runAwardBountyTxn).
-    await tx.oneOrNone('select 1 from contracts where id = $1 for update', [fromId])
-
-    const contract = await getContract(tx, fromId)
-    if (!contract) throw new APIError(404, `Contract not found`)
-    if (contract.outcomeType !== 'BOUNTIED_QUESTION') {
-      throw new APIError(
-        400,
-        'Invalid contract, only bountied questions are supported'
-      )
-    }
-
+    const contract = await getBountiedQuestion(tx, fromId)
     const user = await getUser(toId, tx)
     if (!user) throw new APIError(404, `User ${toId} not found`)
-
-    const txn = await runTxnInBetQueue(tx, txnData)
 
     const amount = contract.bountyLeft
     if (amount != txnData.amount) {
@@ -112,23 +92,21 @@ export async function runCancelBountyTxn(
         'Amount changed since bounty transaction concluded. possible duplicate call'
       )
     }
+    const txn = await runTxn(tx, txnData)
 
-    // update bountied contract
     const resolutionTime = Date.now()
     const closeTime =
       !contractCloseTime || contractCloseTime > resolutionTime
         ? resolutionTime
         : contractCloseTime
-
-    await updateContract(tx, fromId, {
-      bountyLeft: FieldVal.increment(-amount),
+    await writeBounty(tx, contract, {
+      bountyLeft: 0,
       closeTime,
       isResolved: true,
       resolutionTime,
       resolverId: txn.toId,
       lastUpdatedTime: resolutionTime,
     })
-
     return txn
   })
 }

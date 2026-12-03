@@ -42,7 +42,9 @@ export const cancelbounty: APIHandler<'cancel-bounty'> = async (
     contract.closeTime
   )
 
-  await createBountyCanceledNotification(contract, contract.bountyLeft)
-
-  return { status: 'success', txn }
+  return {
+    result: { status: 'success' as const, txn },
+    continue: () =>
+      createBountyCanceledNotification(contract, contract.bountyLeft),
+  }
 }

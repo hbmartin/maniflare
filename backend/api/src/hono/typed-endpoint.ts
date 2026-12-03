@@ -68,7 +68,7 @@ async function bodyProps(c: Context): Promise<Record<string, unknown>> {
   }
 }
 
-const hasContinue = (
+export const hasContinue = (
   output: unknown
 ): output is { result: unknown; continue: () => Promise<unknown> } =>
   !!output &&

@@ -48,6 +48,12 @@ function scan(sql: string, onCode: (code: string, start: number) => void) {
   flush(sql.length)
 }
 
+/** A statement that does nothing: what a builder returns for no rows. */
+export const NO_OP_SQL = 'select 1 where false'
+
+export const isNoOp = (statement: string) =>
+  statement.trim().toLowerCase() === NO_OP_SQL
+
 /** Splits on top-level semicolons, dropping empty and comment-only statements. */
 export function splitStatements(sql: string): string[] {
   const cuts: number[] = []

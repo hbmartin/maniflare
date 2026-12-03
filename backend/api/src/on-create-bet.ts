@@ -44,12 +44,12 @@ import {
 import { followContractInternal } from 'api/follow-contract'
 import { getContractMetrics } from 'shared/helpers/user-contract-metrics'
 import { removeUndefinedProps } from 'common/util/object'
-import { executeNewBetResult } from './place-bet'
+import { executeBetResults } from './place-bet'
 import { broadcastUserUpdates } from 'shared/supabase/users'
 
 type ExecuteNewBetResult = Omit<
-  Awaited<ReturnType<typeof executeNewBetResult>>,
-  'betId' | 'betGroupId' | 'newBet'
+  Awaited<ReturnType<typeof executeBetResults>>,
+  'betId' | 'betGroupId' | 'newBet' | 'legs'
 > & {
   reloadMetrics?: boolean
 }

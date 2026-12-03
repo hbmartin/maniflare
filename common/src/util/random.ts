@@ -11,6 +11,12 @@ export const nanoid = (e = 21) => {
 export const randomStringRegex = new RegExp(`^[${a}]+$`)
 export const randomString = (length = 10) => nanoid(length)
 
+/** `bytes` random bytes as lowercase hex, as the schema's randomHexId makes. */
+export const randomHex = (bytes: number) =>
+  Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) =>
+    b.toString(16).padStart(2, '0')
+  ).join('')
+
 export function genHash(str: string) {
   // xmur3
 

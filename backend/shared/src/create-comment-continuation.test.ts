@@ -10,7 +10,7 @@ jest.mock('./supabase/init', () => ({ createSupabaseDirectClient: jest.fn() }))
 jest.mock('./supabase/utils', () => ({ updateData: jest.fn() }))
 jest.mock('./websockets/helpers', () => ({ broadcastNewComment: jest.fn() }))
 jest.mock('./tiptap', () => ({ anythingToRichText: jest.fn() }))
-jest.mock('./txn/run-txn', () => ({ runTxnInBetQueue: jest.fn() }))
+jest.mock('./txn/transfer', () => ({ transfer: jest.fn() }))
 jest.mock('api/helpers/rate-limit', () => ({
   onlyUsersWhoCanPerformAction: (_action: string, handler: unknown) => handler,
 }))
@@ -26,12 +26,14 @@ import { API } from 'common/api/schema'
 import { AuthedUser } from 'api/helpers/endpoint'
 import { onCreateCommentOnContract } from 'api/on-create-comment-on-contract'
 import { Contract } from 'common/contract'
+import { FLAT_COMMENT_FEE } from 'common/fees'
 import { User } from 'common/user'
 import {
   createSupabaseDirectClient,
   SupabaseTransaction,
 } from './supabase/init'
 import { updateData } from './supabase/utils'
+import { transfer } from './txn/transfer'
 import { getContract, getUser } from './utils'
 import { broadcastNewComment } from './websockets/helpers'
 
@@ -52,7 +54,10 @@ const contract = {
   mechanism: 'cpmm-1',
   prob: 0.4,
 } as unknown as Contract
-const auth = { uid: 'author', creds: { kind: 'session' } } as unknown as AuthedUser
+const auth = {
+  uid: 'author',
+  creds: { kind: 'session' },
+} as unknown as AuthedUser
 const content = {
   type: 'doc',
   content: [{ type: 'paragraph', content: [{ type: 'text', text: 'hi' }] }],
@@ -195,6 +200,41 @@ const storedComment = () =>
   pg.none.mock.calls.find(([sql]) =>
     /insert into contract_comments/.test(sql)
   )![1][2]
+
+test('a comment made with an API key pays the flat fee to the bank, once, after it is announced', async () => {
+  const { continue: next } = await createCommentOnContractInternal(
+    'market',
+    { ...auth, creds: { kind: 'key' } } as unknown as AuthedUser,
+    { content, id: 'c1' },
+    tx as unknown as SupabaseTransaction
+  )
+  // Nothing is charged in the caller's transaction.
+  expect(transfer).not.toHaveBeenCalled()
+  await next()
+  expect(jest.mocked(transfer).mock.calls).toEqual([
+    [
+      expect.objectContaining({
+        category: 'BOT_COMMENT_FEE',
+        fromId: 'author',
+        toType: 'BANK',
+        amount: FLAT_COMMENT_FEE,
+      }),
+    ],
+  ])
+  expect(
+    jest.mocked(broadcastNewComment).mock.invocationCallOrder[0]
+  ).toBeLessThan(jest.mocked(transfer).mock.invocationCallOrder[0])
+})
+
+test('a comment made in a session pays no fee', async () => {
+  const { continue: next } = await createCommentOnContractInternal(
+    'market',
+    auth,
+    { content }
+  )
+  await next()
+  expect(transfer).not.toHaveBeenCalled()
+})
 
 test('a market comment is stored as written, whatever its length or formatting', async () => {
   const formatted = {

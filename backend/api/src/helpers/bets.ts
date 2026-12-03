@@ -36,8 +36,8 @@ import {
   SupabaseDirectClient,
   SupabaseTransaction,
 } from 'shared/supabase/init'
-import { getInsertQuery } from 'shared/supabase/utils'
-import { txnToRow } from 'shared/txn/run-txn'
+import { NO_OP_SQL } from 'shared/db/statements'
+import { newTxn } from 'shared/txn/run-txn'
 import { contractColumnsToSelect } from 'shared/utils'
 import { NOW_MS } from 'shared/db/sql'
 
@@ -49,10 +49,7 @@ type BetDataBody = {
   outcome: 'YES' | 'NO'
 }
 
-// Shared SQL fragments for selecting a contract's open limit orders. These are
-// reused by both fetchContractBetDataAndValidate (pre-transaction read) and
-// lockContractAndGetBetData (in-transaction locked re-read) so the two paths
-// can't drift. The fragments assume the query is formatted with
+// SQL fragments for selecting a contract's open limit orders, formatted with
 // [uid, contractId, answerIds, outcome] bound to $1..$4.
 // NOTE: `isSumsToOne` makes both answer-load queries below fetch ALL of a linked contract's
 // answers, including resolved ones — safe today because linked answers cannot be individually
@@ -67,9 +64,9 @@ const getLimitOrderQueryFragments = (body: BetDataBody) => {
       ? [body.answerId]
       : undefined
 
-  const isSumsToOne = `(select coalesce((data->>'shouldAnswersSumToOne')::boolean, false) from contracts where id = $2)`
+  const isSumsToOne = `(select coalesce(data ->> 'shouldAnswersSumToOne', 0) = 1 from contracts where id = $2)`
   const whereLimitOrderBets = `
-    b.contract_id = $2 and not b.is_filled and not b.is_cancelled and
+    b.contract_id = $2 and b.is_filled = 0 and b.is_cancelled = 0 and
     (b.expires_at is null or b.expires_at > ${NOW_MS}) and
     (
       -- For sums to one markets:
@@ -88,13 +85,7 @@ const getLimitOrderQueryFragments = (body: BetDataBody) => {
   return { answerIds, isSumsToOne, whereLimitOrderBets }
 }
 
-// Contract-state guards shared by the pre-transaction validation and the
-// in-transaction locked re-read. fetchContractBetDataAndValidate runs before
-// the transaction, so a market that resolves or closes between that read and
-// the FOR UPDATE re-read — for example a sell that retries after losing a
-// serialization race with the resolution — must be re-checked against the
-// fresh row, or it would trade against an already-resolved market and pay out
-// on top of the resolution payout.
+// Whether a market still takes trades.
 export const assertContractTradeable = (contract: {
   deleted?: boolean
   closeTime?: number
@@ -277,71 +268,6 @@ export const fetchContractBetDataAndValidate = async (
   }
 }
 
-// Lock the contract row FOR UPDATE and re-read its fresh pool/answers/open limit
-// orders, inside the transaction. fetchContractBetDataAndValidate runs *before*
-// the transaction (to keep the heavy validation/metric reads out of it), so the
-// pool it read can be stale by the time we write, and the in-process betsQueue
-// only serializes bets within a single API replica. Without this, two bets on the
-// same contract on different replicas could each compute against the same pool and
-// blind-write conflicting absolute values (a lost update).
-//
-// Because this read is inside the transaction callback it reruns on every
-// runTransactionWithRetries attempt, so each retry recomputes against current
-// state; the FOR UPDATE serializes same-contract bets/sells across replicas,
-// surfacing a concurrent write as a 40001 retry instead of a silent race.
-export const lockContractAndGetBetData = async (
-  pgTrans: SupabaseTransaction,
-  body: BetDataBody,
-  uid: string
-) => {
-  const { contractId, outcome } = body
-  const { answerIds, isSumsToOne, whereLimitOrderBets } =
-    getLimitOrderQueryFragments(body)
-  const queries = pgp.as.format(
-    `
-    select ${contractColumnsToSelect} from contracts where id = $2 for update;
-    select * from answers
-      where contract_id = $2 and (
-        $3 is null or id in ($3:list) or ${isSumsToOne}
-      ) order by "index";
-    select b.*, u.balance from contract_bets b join users u on b.user_id = u.id
-      where ${whereLimitOrderBets};
-  `,
-    [uid, contractId, answerIds ?? null, outcome]
-  )
-  const results = await pgTrans.multi(queries)
-  const contract = convertContract(results[0][0]) as MarketContract
-  // Re-check on the freshly locked row: the pre-transaction validation may
-  // have seen the market open, and this read (and the enclosing transaction)
-  // reruns on every retry, so a resolution that committed in between is
-  // caught here instead of being traded against.
-  assertContractTradeable(contract)
-  const answers = results[1].map(convertAnswer)
-  // isMultiCpmm, matching the pre-transaction read above — the in-transaction locked
-  // re-read must merge the fresh SQL answers for BOTH multi mechanisms, or a
-  // cpmm-multi-2 bet executes against the stale denormalized blob answers.
-  if (isMultiCpmm(contract))
-    contract.answers = sortBy(
-      uniqBy([...answers, ...contract.answers], 'id'),
-      'index'
-    )
-  const unfilledBets = results[2].map(convertBet) as (LimitBet & {
-    balance: number
-  })[]
-  const balanceByUserId = Object.fromEntries(
-    uniqBy(unfilledBets, (b) => b.userId).map((bet) => [
-      bet.userId,
-      bet.balance,
-    ])
-  )
-  return {
-    contract,
-    answers,
-    unfilledBets,
-    balanceByUserId,
-  }
-}
-
 export const getUnfilledBets = async (
   pg: SupabaseDirectClient,
   contractId: string,
@@ -350,8 +276,8 @@ export const getUnfilledBets = async (
   return await pg.map(
     `select * from contract_bets
     where contract_id = $1
-    and contract_bets.is_filled = false
-    and contract_bets.is_cancelled = false
+    and contract_bets.is_filled = 0
+    and contract_bets.is_cancelled = 0
     ${answerId ? `and answer_id = $2` : ''}`,
     [contractId, answerId],
     (r) => convertBet(r) as LimitBet
@@ -387,7 +313,7 @@ export const getUserBalancesAndMetrics = async (
   return { balanceByUserId, contractMetrics }
 }
 export const getUnfilledBetsAndUserBalances = async (
-  pgTrans: SupabaseTransaction,
+  pgTrans: SupabaseDirectClient,
   contract: Contract,
   userId: string,
   answerId?: string
@@ -404,6 +330,7 @@ export const getUnfilledBetsAndUserBalances = async (
   return { unfilledBets, balanceByUserId, contractMetrics }
 }
 
+/** Records new fills on limit orders: one statement, patching each order. */
 export const getBulkUpdateLimitOrdersQueryAndValues = (
   updates: Array<
     {
@@ -411,25 +338,21 @@ export const getBulkUpdateLimitOrdersQueryAndValues = (
     } & Pick<LimitBet, 'fills' | 'isFilled' | 'amount' | 'shares'>
   >
 ) => {
-  if (updates.length === 0)
-    return { query: 'select 1 where false', updatedMakers: [] }
-  const results = updates.map((update) => {
-    const { bet, ...updateData } = update
-    const updatedBet = {
-      ...bet,
-      ...updateData,
-    }
-    const updateQ = `('${bet.id}', '${JSON.stringify(updateData)}'::jsonb)`
-    return { updatedBet, updateQ }
-  })
-
-  const values = results.map(({ updateQ }) => updateQ).join(',\n')
-  const updatedMakers = results.map(({ updatedBet }) => updatedBet)
-
-  const query = `UPDATE contract_bets AS c
-       SET data = data || v.update
-       FROM (VALUES ${values}) AS v(id, update)
-       WHERE c.bet_id = v.id`
+  if (updates.length === 0) return { query: NO_OP_SQL, updatedMakers: [] }
+  const updatedMakers = updates.map(({ bet, ...update }) => ({
+    ...bet,
+    ...update,
+  }))
+  const values = updates
+    .map(({ bet, ...update }) =>
+      pgp.as.format('($1, $2)', [bet.id, JSON.stringify(update)])
+    )
+    .join(',\n')
+  const query = `with v(id, patch) as (values ${values})
+    update contract_bets
+    set data = json_patch(contract_bets.data, v.patch)
+    from v
+    where contract_bets.bet_id = v.id`
   return { query, updatedMakers }
 }
 
@@ -495,7 +418,7 @@ export const updateMakers = async (
       betsToInsert: [],
       updatedMetrics: contractMetrics,
       balanceUpdates: [],
-      bulkUpdateLimitOrdersQuery: 'select 1 where false',
+      bulkUpdateLimitOrdersQuery: NO_OP_SQL,
       updatedMakers: [],
     }
   }
@@ -568,7 +491,11 @@ export const getMakerIdsFromBetResult = (result: NewBetResult) => {
   return uniq([...makerUserIds, ...cancelledUserIds])
 }
 
-export const getUniqueBettorBonusQuery = (
+/**
+ * The bonus a Market's creator earns for a new trader, if this bet earns
+ * one: the creator's balance change and the Txn recording it.
+ */
+export const getUniqueBettorBonus = (
   contract: MarketContract,
   bettor: User,
   bet: CandidateBet,
@@ -597,10 +524,7 @@ export const getUniqueBettorBonusQuery = (
     isUnfilledLimitOrder ||
     isApi
   )
-    return {
-      balanceUpdate: undefined,
-      txnQuery: 'select 1 where false',
-    }
+    return undefined
 
   // ian: removed the diminishing bonuses, but we could add them back via contract.uniqueBettorCount
   const baseBonusAmount = getUniqueBettorBonusAmount(
@@ -614,12 +538,7 @@ export const getUniqueBettorBonusQuery = (
   const bonusAmount =
     Math.round(baseBonusAmount * uniqueTraderMultiplier * 100) / 100
 
-  if (bonusAmount <= 0) {
-    return {
-      balanceUpdate: undefined,
-      txnQuery: 'select 1 where false',
-    }
-  }
+  if (bonusAmount <= 0) return undefined
 
   const bonusTxnData = removeUndefinedProps({
     contractId: contract.id,
@@ -628,7 +547,7 @@ export const getUniqueBettorBonusQuery = (
     uniqueTraderMultiplier,
   })
 
-  const bonusTxn: Omit<UniqueBettorBonusTxn, 'id' | 'createdTime'> = {
+  const txn = newTxn({
     fromType: 'BANK',
     fromId: 'BANK',
     toId: creatorId,
@@ -637,17 +556,12 @@ export const getUniqueBettorBonusQuery = (
     token: 'M$',
     category: 'UNIQUE_BETTOR_BONUS',
     data: bonusTxnData,
-  } as const
+  }) as UniqueBettorBonusTxn
   const balanceUpdate = {
-    id: bonusTxn.toId,
+    id: txn.toId,
     balance: bonusAmount,
     totalDeposits: bonusAmount,
   }
-  const txnQuery = getInsertQuery('txns', txnToRow(bonusTxn))
-
-  log(`Bonus txn for user: ${contract.creatorId} constructed:`, bonusTxn)
-  return {
-    balanceUpdate,
-    txnQuery,
-  }
+  log(`Bonus txn for user: ${contract.creatorId} constructed:`, txn)
+  return { balanceUpdate, txn }
 }

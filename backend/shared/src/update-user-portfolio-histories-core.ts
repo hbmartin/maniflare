@@ -6,7 +6,6 @@ import {
 import type { Row } from 'common/db/types'
 import {
   createSupabaseDirectClient,
-  READ_ONLY_REPEATABLE_MODE,
   SupabaseDirectClient,
 } from 'shared/supabase/init'
 import {
@@ -122,17 +121,11 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
   }
 
   log('Loading metrics, contracts, and answers...')
-  // One snapshot for all three reads. They are sent as one multi-statement
-  // query, but at READ COMMITTED each statement sees its own snapshot: a
-  // market that resolved between the metrics and the contracts statements
-  // was in `metrics` with no entry in `contractsById` (TypeError reading
-  // 'token' in getUnresolvedStatsForToken, about daily), and a metric row
-  // inserted between the contracts and answers statements put an answer in
-  // with no contract to attach it to (TypeError setting 'answers').
-  const { metrics, contracts, answers } = await pg.tx(
-    { mode: READ_ONLY_REPEATABLE_MODE },
-    (tx) => getUnresolvedContractMetricsContractsAnswers(tx, activeUserIds)
-  )
+  // One snapshot for all three reads: they run as one D1 batch, which reads
+  // as of one moment, so a market can't resolve between the metrics and the
+  // contracts, nor a metric row appear between the contracts and answers.
+  const { metrics, contracts, answers } =
+    await getUnresolvedContractMetricsContractsAnswers(pg, activeUserIds)
   log(`Loaded ${metrics.length} metrics.`)
   log(`Loaded ${contracts.length} contracts and their answers.`)
 

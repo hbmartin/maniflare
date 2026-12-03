@@ -4,10 +4,7 @@ import {
   toLiquidityWithdrawalPreview,
 } from 'common/liquidity-withdrawal'
 import { readLiquidityWithdrawalPlan } from 'shared/remove-contract-liquidity'
-import {
-  createSupabaseDirectClient,
-  READ_ONLY_REPEATABLE_MODE,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient } from 'shared/supabase/init'
 
 // What a withdrawal of `amount` by the caller would do now: the plan the
 // withdrawal itself works out (readLiquidityWithdrawalPlan), from one
@@ -17,7 +14,7 @@ export const getLiquidityWithdrawalPreview: APIHandler<
   'market/:contractId/liquidity-withdrawal-preview'
 > = async ({ contractId, amount }, auth) => {
   const pg = createSupabaseDirectClient()
-  const read = await pg.tx({ mode: READ_ONLY_REPEATABLE_MODE }, (tx) =>
+  const read = await pg.tx((tx) =>
     readLiquidityWithdrawalPlan(tx, {
       contractId,
       userId: auth.uid,

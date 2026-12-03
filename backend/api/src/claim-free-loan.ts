@@ -19,21 +19,18 @@ import {
 import { isUserBanned, getUserBanMessage } from 'common/ban-utils'
 import { UserBan } from 'common/user'
 import { Txn } from 'common/txn'
-import { txnToRow } from 'shared/txn/run-txn'
+import { insertTxnQuery, newTxn } from 'shared/txn/run-txn'
 import { filterDefined } from 'common/util/array'
 import {
   getUnresolvedContractMetricsContractsAnswers,
   getUnresolvedStatsForToken,
 } from 'shared/update-user-portfolio-histories-core'
 import { keyBy, sumBy } from 'lodash'
-import { getInsertQuery } from 'shared/supabase/utils'
 import {
   broadcastUserUpdates,
   bulkIncrementBalancesQuery,
-  UserUpdate,
+  projectBalances,
 } from 'shared/supabase/users'
-import { runTransactionWithRetries } from 'shared/transact-with-retries'
-import { betsQueue } from 'shared/helpers/fn-queue'
 import { incrementLoanFieldsQuery } from 'shared/helpers/user-contract-loans'
 import { NOW_MS } from 'shared/db/sql'
 
@@ -103,92 +100,60 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
     )
   }
 
-  const { userUpdates, amount, distributions } =
-    await betsQueue.enqueueFn(async () => {
-      return runTransactionWithRetries(
-        async (tx) => {
-          // Lock the user row to serialize concurrent loan operations for this
-          // user. Every loan input is read after this lock, so the amount and
-          // distribution can't be computed from state another request is about
-          // to change.
-          await tx.oneOrNone('select 1 from users where id = $1 for update', [
-            userId,
-          ])
+  // In the write coordinator: every loan input is read, then the loan
+  // written in one batch, so the amount and distribution can't be computed
+  // from state another request is changing.
+  const { amount, distributions } = await pg.tx(async (tx) => {
+    const midnightPT = getMidnightPacific()
+    const { amount, distributions } = await planFreeLoan(
+      tx,
+      userId,
+      midnightPT
+    )
 
-          // Re-check claim availability under the lock.
-          const lockedRow = await tx.oneOrNone<{
-            last_free_loan_claim: number | null
-          }>(`SELECT last_free_loan_claim FROM users WHERE id = $1`, [userId])
-          if (!canClaimDailyFreeLoan(lockedRow?.last_free_loan_claim ?? null)) {
-            throw new APIError(
-              400,
-              'You have already claimed your daily free loan today'
-            )
-          }
+    const txn: Omit<Txn, 'id' | 'createdTime'> = {
+      category: 'LOAN',
+      fromType: 'BANK',
+      fromId: 'BANK',
+      toType: 'USER',
+      toId: userId,
+      amount,
+      token: 'M$',
+      data: {
+        distributions: distributions.map((d) => ({
+          contractId: d.contractId,
+          answerId: d.answerId,
+          amount: d.loanAmount,
+        })),
+      },
+      description: 'Daily free loan claim',
+    }
+    const deltas = [{ id: userId, balance: amount }]
+    const userUpdates = await projectBalances(tx, deltas)
 
-          const midnightPT = getMidnightPacific()
+    await tx.multi(
+      [
+        bulkIncrementBalancesQuery(deltas),
+        insertTxnQuery(newTxn(txn)),
+        // The loan field (not marginLoan), relative to the stored value.
+        incrementLoanFieldsQuery(
+          userId,
+          distributions.map((d) => ({
+            contractId: d.contractId,
+            answerId: d.answerId,
+            loanDelta: d.loanAmount,
+          }))
+        ),
+        pgp.as.format(
+          `UPDATE users SET last_free_loan_claim = ${NOW_MS} WHERE id = $1`,
+          [userId]
+        ),
+      ].join(';\n')
+    )
+    tx.afterCommit(() => broadcastUserUpdates(userUpdates))
+    return { amount, distributions }
+  })
 
-          const { amount, distributions } = await planFreeLoan(
-            tx,
-            userId,
-            midnightPT
-          )
-
-          // Create transaction for the loan
-          const txn: Omit<Txn, 'id' | 'createdTime'> = {
-            category: 'LOAN',
-            fromType: 'BANK',
-            fromId: 'BANK',
-            toType: 'USER',
-            toId: userId,
-            amount,
-            token: 'M$',
-            data: {
-              distributions: distributions.map((d) => ({
-                contractId: d.contractId,
-                answerId: d.answerId,
-                amount: d.loanAmount,
-              })),
-            },
-            description: 'Daily free loan claim',
-          }
-
-          const txnQuery = getInsertQuery('txns', txnToRow(txn))
-          const balanceUpdateQuery = bulkIncrementBalancesQuery([
-            { id: userId, balance: amount },
-          ])
-          // Increment loan field (NOT marginLoan) relative to the stored value
-          const incrementLoansQ = incrementLoanFieldsQuery(
-            userId,
-            distributions.map((d) => ({
-              contractId: d.contractId,
-              answerId: d.answerId,
-              loanDelta: d.loanAmount,
-            }))
-          )
-          const updateLastClaimQuery = pgp.as.format(
-            `UPDATE users SET last_free_loan_claim = ${NOW_MS} WHERE id = $1`,
-            [userId]
-          )
-
-          const res = await tx.multi(
-            `${balanceUpdateQuery};
-           ${txnQuery};
-           ${incrementLoansQ};
-           ${updateLastClaimQuery}`
-          )
-          const userUpdates = res[0] as UserUpdate[]
-          return { userUpdates, amount, distributions }
-        },
-        3,
-        {
-          mode: 'default',
-          isExpectedError: (error) => error instanceof APIError,
-        }
-      )
-    }, [userId])
-
-  broadcastUserUpdates(userUpdates)
   log(`User ${userId} claimed daily free loan of ${amount}`)
 
   return {
@@ -202,7 +167,7 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
   }
 }
 
-// Must be called with the user row locked: the limits and the distribution
+// Must be called in the write coordinator: the limits and the distribution
 // are only valid against loan state no other request can change.
 const planFreeLoan = async (
   tx: SupabaseTransaction,

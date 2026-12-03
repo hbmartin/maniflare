@@ -10,7 +10,6 @@ import { EPSILON } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
 import { randomString } from 'common/util/random'
 import { keyBy } from 'lodash'
-import { betsQueue } from 'shared/helpers/fn-queue'
 import {
   getLoanTrackingRows,
   upsertLoanTrackingQuery,
@@ -25,7 +24,7 @@ import { createSupabaseDirectClient } from 'shared/supabase/init'
 import {
   broadcastUserUpdates,
   bulkIncrementBalancesQuery,
-  UserUpdate,
+  projectBalances,
 } from 'shared/supabase/users'
 import { getContract, log } from 'shared/utils'
 import {
@@ -56,9 +55,11 @@ export const rebalancePosition: APIHandler<
     )
   }
 
-  const { result } = await betsQueue.enqueueFn(
-    () => rebalanceInTransaction(pg, userId, contract as MarketContract),
-    [userId, contractId]
+  // In the write coordinator: reads, then the rebalance in one batch.
+  const { result } = await rebalanceInTransaction(
+    pg,
+    userId,
+    contract as MarketContract
   )
   return result
 }
@@ -279,26 +280,10 @@ const rebalanceInTransaction = async (
       balanceUpdate.balance = cashRedeemed - totalLoanPaid
     }
 
-    const insertBetsQuery = bulkInsertBetsQuery(bets)
-    const metricsQuery = bulkUpdateContractMetricsQuery(updatedMetrics)
-    const balanceQuery = bulkIncrementBalancesQuery([balanceUpdate])
-    const loanTrackingQuery =
-      loanTrackingUpdates.length > 0
-        ? upsertLoanTrackingQuery(loanTrackingUpdates)
-        : 'select 1 where false'
-
-    const queryResults = await tx.multi(
-      `${balanceQuery}; --0
-       ${insertBetsQuery}; --1
-       ${metricsQuery}; --2
-       ${loanTrackingQuery}; --3`
-    )
-    const userUpdates = queryResults[0] as UserUpdate[]
-
-    // Sell-shares-style guard: if loan repayment drove the balance negative
-    // from a non-negative starting point, fail. Matches place-bet.ts:628-636.
-    // Only relevant when we're decrementing — pure credit (no loans) can
-    // only move balance up.
+    const userUpdates = await projectBalances(tx, [balanceUpdate])
+    // Sell-shares-style guard: if loan repayment would drive the balance
+    // negative from a non-negative starting point, fail. Only relevant when
+    // we're decrementing: pure credit (no loans) can only move balance up.
     if (totalLoanPaid > 0 && userUpdates.length > 0) {
       const postBalance = Number(userUpdates[0].balance)
       if (postBalance < -EPSILON && postBalance < preBalance) {
@@ -308,9 +293,20 @@ const rebalanceInTransaction = async (
         )
       }
     }
-    broadcastUserUpdates(userUpdates)
-    broadcastUpdatedMetrics(updatedMetrics)
-    broadcastNewBets(contractId, contract.visibility, bets)
+
+    await tx.multi(
+      [
+        bulkIncrementBalancesQuery([balanceUpdate]),
+        bulkInsertBetsQuery(bets),
+        bulkUpdateContractMetricsQuery(updatedMetrics),
+        upsertLoanTrackingQuery(loanTrackingUpdates),
+      ].join(';\n')
+    )
+    tx.afterCommit(() => {
+      broadcastUserUpdates(userUpdates)
+      broadcastUpdatedMetrics(updatedMetrics)
+      broadcastNewBets(contractId, contract.visibility, bets)
+    })
 
     log(
       `rebalance-position ${userId} on ${contractId}: redeemed ${minShares} shares for ${cashRedeemed} ${contract.token}, loan repaid ${totalLoanPaid}, ${bets.length} synthetic bets`

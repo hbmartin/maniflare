@@ -8,7 +8,9 @@ import {
   broadcastUpdatedUser,
 } from 'shared/websockets/helpers'
 import { getBettingStreakResetTimeBeforeNow } from 'shared/utils'
-import { groupBy, mapValues, sumBy } from 'lodash'
+import { groupBy, keyBy, mapValues, sumBy } from 'lodash'
+import { NO_OP_SQL } from 'shared/db/statements'
+import { onceCommitted } from 'shared/db/client'
 
 // used for API to allow username as parm
 export const getUserIdFromUsername = async (
@@ -113,72 +115,93 @@ const assertManaOnly = (delta: BalanceDelta) => {
     throw new Error('Only mana balances exist on this instance')
 }
 
+/**
+ * Adds `deltas` to one User's mana and returns their new balance. Reads the
+ * balance first, so in a transaction call it before staging writes.
+ */
 export const incrementBalance = async (
   db: SupabaseDirectClient,
   id: string,
-  deltas: BalanceDelta,
-  options?: {
-    // Pass false inside a transaction that may be retried, and broadcast the
-    // returned user update once it has committed (see AnswerWriteOptions in
-    // ./answers.ts): an attempt that rolls back after the write would
-    // otherwise announce a balance that never existed.
-    broadcast?: boolean
-  }
+  deltas: BalanceDelta
 ): Promise<(Partial<User> & { id: string }) | undefined> => {
-  assertManaOnly(deltas)
-  const updates = [
-    ['balance', deltas.balance],
-    ['total_deposits', deltas.totalDeposits],
-  ].filter(([_, v]) => v) as [string, number][] // defined and not 0
-
-  if (updates.length === 0) {
-    return undefined
-  }
-
-  const result = await db.one<Pick<Row<'users'>, 'balance' | 'total_deposits'>>(
-    `update users set ${updates
-      .map(([k, v]) => `${k} = ${k} + ${pgp.as.value(v)}`)
-      .join(',')} where id = $1
-    returning id, balance, total_deposits`,
-    [id]
-  )
-
-  const userUpdate = {
+  if (!deltas.balance && !deltas.totalDeposits) return undefined
+  const [update] = await bulkIncrementBalances(db, [{ id, ...deltas }])
+  if (!update) throw new APIError(404, `User ${id} not found`)
+  return {
     id,
-    balance: result.balance,
-    totalDeposits: result.total_deposits,
+    balance: update.balance,
+    totalDeposits: update.total_deposits,
   }
-  if (options?.broadcast !== false) broadcastUpdatedUser(userUpdate)
-  return userUpdate
 }
 
 /**
  * Records a bet at newBetTime, extending the User's betting streak if it's
  * their first bet since the last streak reset. Decides from `user`, which
- * the caller reads in the same transaction. Returns one row,
- * `streak_incremented` (0 or 1).
+ * the caller reads in the same command.
  */
 export const incrementStreakQuery = (user: User, newBetTime: number) => {
   const incremented =
     (user.lastBetTime ?? 0) < getBettingStreakResetTimeBeforeNow()
   const streak = (user.currentBettingStreak ?? 0) + (incremented ? 1 : 0)
-  return pgp.as.format(
-    `update users
-     set data = json_set(data, '$.currentBettingStreak', $2, '$.lastBetTime', $3)
-     where id = $1
-     returning $4 as streak_incremented`,
-    [user.id, streak, newBetTime, incremented ? 1 : 0]
-  )
+  return {
+    query: pgp.as.format(
+      `update users
+       set data = json_set(data, '$.currentBettingStreak', $2, '$.lastBetTime', $3)
+       where id = $1`,
+      [user.id, streak, newBetTime]
+    ),
+    incremented,
+  }
 }
 
+/**
+ * Adds each delta to its User's mana, and announces the new balances once
+ * they are committed. Reads the balances first, so in a transaction call it
+ * before staging writes.
+ */
 export const bulkIncrementBalances = async (
   db: SupabaseDirectClient,
   userUpdates: (BalanceDelta & { id: string })[]
 ) => {
-  if (userUpdates.length === 0) return
-  const query = bulkIncrementBalancesQuery(userUpdates)
-  const results = await db.many(query)
-  broadcastUserUpdates(results)
+  const updates = await projectBalances(db, userUpdates)
+  if (!updates.length) return []
+  await db.runStatements([bulkIncrementBalancesQuery(userUpdates)])
+  onceCommitted(db, () => broadcastUserUpdates(updates))
+  return updates
+}
+
+/**
+ * The balances of the Users `deltas` touch, as they will be once the deltas
+ * apply: for checking or announcing them. Reads, so call it before staging
+ * the writes. In the write coordinator no other command changes them between.
+ */
+export const projectBalances = async (
+  db: SupabaseDirectClient,
+  deltas: (BalanceDelta & { id: string })[]
+): Promise<UserUpdate[]> => {
+  const summed = sumDeltas(deltas)
+  if (!summed.length) return []
+  const byId = keyBy(summed, 'id')
+  const rows = await db.manyOrNone<UserUpdate>(
+    `select id, balance, total_deposits from users where id in ($1:list)`,
+    [summed.map((u) => u.id)]
+  )
+  return rows.map((row) => ({
+    id: row.id,
+    balance: row.balance + byId[row.id].balance,
+    total_deposits: row.total_deposits + byId[row.id].totalDeposits,
+  }))
+}
+
+const sumDeltas = (deltas: (BalanceDelta & { id: string })[]) => {
+  deltas.forEach(assertManaOnly)
+  return Object.values(
+    mapValues(groupBy(deltas, 'id'), (updates) => ({
+      id: updates[0].id,
+      balance: sumBy(updates, (u) => u.balance ?? 0),
+      totalDeposits: sumBy(updates, (u) => u.totalDeposits ?? 0),
+    }))
+  ).filter((u) => u.balance || u.totalDeposits)
 }
 
 export type UserUpdate = Pick<Row<'users'>, 'id' | 'balance' | 'total_deposits'>
@@ -193,23 +216,14 @@ export const broadcastUserUpdates = (userUpdates: UserUpdate[]) => {
 }
 
 /**
- * One statement that adds each delta to its User's balance and deposits,
- * returning the new `id, balance, total_deposits` of each User changed.
+ * One statement that adds each delta to its User's balance and deposits.
+ * projectBalances gives the new balances, read before writing.
  */
 export const bulkIncrementBalancesQuery = (
   userUpdates: (BalanceDelta & { id: string })[]
 ) => {
-  if (userUpdates.length === 0) return 'select 1 where false'
-  userUpdates.forEach(assertManaOnly)
-
-  // Sum the changes for each User
-  const summed = Object.values(
-    mapValues(groupBy(userUpdates, 'id'), (updates) => ({
-      id: updates[0].id,
-      balance: sumBy(updates, (u) => u.balance ?? 0),
-      totalDeposits: sumBy(updates, (u) => u.totalDeposits ?? 0),
-    }))
-  )
+  const summed = sumDeltas(userUpdates)
+  if (summed.length === 0) return NO_OP_SQL
   const values = summed
     .map((u) =>
       pgp.as.format('($1, $2, $3)', [u.id, u.balance, u.totalDeposits])
@@ -222,6 +236,5 @@ export const bulkIncrementBalancesQuery = (
         balance = users.balance + v.balance,
         total_deposits = users.total_deposits + v.total_deposits
     from v
-    where users.id = v.id
-    returning id, balance, total_deposits`
+    where users.id = v.id`
 }

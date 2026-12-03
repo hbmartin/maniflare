@@ -5,15 +5,21 @@ import { createLimitBetExpiredNotification } from 'shared/create-notification'
 import { getContractsDirect } from 'shared/supabase/contracts'
 import { LimitBet } from 'common/bet'
 import { NOW_MS } from 'shared/db/sql'
+import { afterCommand, command } from 'shared/coordinator/commands'
+import { log } from 'shared/monitoring/log'
 
-export async function expireLimitOrders() {
+// Cancels the limit orders past their expiry. A command, so no trade in the
+// coordinator fills an order between reading it and this cancelling it.
+export const expireLimitOrders = () => expireLimitOrdersCommand({})
+
+const expireLimitOrdersCommand = command('expire-limit-orders', async () => {
   const pg = createSupabaseDirectClient()
   const unfilteredBets = await pg.map(
     `
     update contract_bets
     set data = json_set(data, '$.isCancelled', json('true'))
-    where is_filled = false
-    and is_cancelled = false
+    where is_filled = 0
+    and is_cancelled = 0
     and expires_at < ${NOW_MS}
     returning *
   `,
@@ -24,21 +30,23 @@ export async function expireLimitOrders() {
   // one market maker drew ~270k of these a day, one per expired order, all to
   // its own unread inbox.
   const bets = unfilteredBets.filter((bet) => !bet.silent && !bet.isApi)
-  const uniqueContractIds = uniq(bets.map((bet) => bet.contractId))
-  const contracts = await getContractsDirect(uniqueContractIds, pg)
-  await Promise.all(
-    bets.map(async (bet) => {
-      const contract = contracts.find((c) => c.id === bet.contractId)
-      if (!contract) {
-        console.error(`Contract not found for bet ${bet.id}`)
-        return
-      }
-      if (contract.closeTime && contract.closeTime < Date.now()) {
-        return
-      }
-      await createLimitBetExpiredNotification(bet as LimitBet, contract)
-    })
-  )
+  afterCommand(async () => {
+    const uniqueContractIds = uniq(bets.map((bet) => bet.contractId))
+    const contracts = await getContractsDirect(uniqueContractIds, pg)
+    await Promise.all(
+      bets.map(async (bet) => {
+        const contract = contracts.find((c) => c.id === bet.contractId)
+        if (!contract) {
+          log.error(`Contract not found for bet ${bet.id}`)
+          return
+        }
+        if (contract.closeTime && contract.closeTime < Date.now()) {
+          return
+        }
+        await createLimitBetExpiredNotification(bet as LimitBet, contract)
+      })
+    )
+  })
 
-  console.log(`Expired ${unfilteredBets.length} limit orders`)
-}
+  log(`Expired ${unfilteredBets.length} limit orders`)
+})

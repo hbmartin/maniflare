@@ -118,25 +118,21 @@ export async function autoLeaguesCycle() {
         { season: nextSeason }
       )
       await updateLeagueRanks(nextSeason, tx)
-
-      // 6. Send notifications and bonuses for the *completed* season
-      log(
-        `Sending end-of-season payouts/notifications for ${currentSeason} within transaction...`,
-        { season: currentSeason }
-      )
-      await sendEndOfSeasonNotificationsAndBonuses(
-        tx,
-        currentSeason,
-        nextSeason
-      )
-
-      // 7. Mark the current season as complete
-      log(
-        `Updating season ${currentSeason} status to 'complete' within transaction.`,
-        { season: currentSeason }
-      )
-      await updateSeasonStatus(tx, currentSeason, 'complete')
     })
+
+    // 6. Pay the prizes for the *completed* season, in the write
+    // coordinator. A prize already paid is not paid again, so a rollover
+    // retried from here pays each once.
+    log(`Sending end-of-season payouts/notifications for ${currentSeason}...`, {
+      season: currentSeason,
+    })
+    await sendEndOfSeasonNotificationsAndBonuses(currentSeason, currentSeason + 1)
+
+    // 7. Mark the current season as complete
+    log(`Updating season ${currentSeason} status to 'complete'.`, {
+      season: currentSeason,
+    })
+    await updateSeasonStatus(pg, currentSeason, 'complete')
 
     // If the transaction succeeded:
     log(

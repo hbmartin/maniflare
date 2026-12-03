@@ -7,8 +7,7 @@ import { answerToRow } from 'shared/supabase/answers'
 import { seed, type Member } from './helpers'
 
 // Markets, bets and positions written straight to D1, shaped as the app
-// writes them. Creating a Market or a bet through the API moves mana, which
-// waits for the write coordinator (Phase 3).
+// writes them, for tests that need them without going through trading.
 
 export const HOUR_MS = 60 * 60 * 1000
 export const DAY_MS = 24 * HOUR_MS
@@ -72,7 +71,10 @@ export async function seedMarket(
     importance_score: importanceScore,
   })
   await seed('contract_follows', { contract_id: id, follow_id: creator.id })
-  if (contract.mechanism === 'cpmm-multi-1')
+  if (
+    contract.mechanism === 'cpmm-multi-1' ||
+    contract.mechanism === 'cpmm-multi-2'
+  )
     await seed(
       'answers',
       (contract as CPMMMultiContract).answers.map(answerToRow)

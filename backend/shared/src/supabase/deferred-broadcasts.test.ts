@@ -139,7 +139,8 @@ describe('cancelLimitOrders', () => {
 })
 
 describe('balance and contract writes', () => {
-  const userRow = { id: 'u1', balance: 90, total_deposits: 40 }
+  // The User's balance before the change.
+  const userRow = { id: 'u1', balance: 100, total_deposits: 50 }
   const contractRow = {
     data: { id: 'c1', visibility: 'public', totalLiquidity: 1100 },
     importance_score: 0,
@@ -149,6 +150,7 @@ describe('balance and contract writes', () => {
   const clientReturning = (row: unknown) =>
     ({
       one: jest.fn(async () => row),
+      manyOrNone: jest.fn(async () => [row]),
       runStatements: jest.fn(async () => undefined),
     } as unknown as SupabaseDirectClient)
 
@@ -172,17 +174,7 @@ describe('balance and contract writes', () => {
     })
   })
 
-  it('return the row without broadcasting when asked not to', async () => {
-    const users = clientReturning(userRow)
-    const userUpdate = await incrementBalance(
-      users,
-      'u1',
-      { balance: -10, totalDeposits: -10 },
-      { broadcast: false }
-    )
-    expect(userUpdate).toEqual({ id: 'u1', balance: 90, totalDeposits: 40 })
-    expect(users.one).toHaveBeenCalledTimes(1)
-
+  it('return the contract without broadcasting when asked not to', async () => {
     const contracts = clientReturning(contractRow)
     const contract = await updateContract(
       contracts,
@@ -193,14 +185,14 @@ describe('balance and contract writes', () => {
     expect(contract).toMatchObject({ id: 'c1', totalLiquidity: 1100 })
     expect(contracts.one).toHaveBeenCalledTimes(1)
 
-    expect(broadcastUpdatedUser).not.toHaveBeenCalled()
     expect(broadcastUpdatedContract).not.toHaveBeenCalled()
   })
 
   it('incrementBalance writes and returns nothing for no change', async () => {
     const users = clientReturning(userRow)
     expect(await incrementBalance(users, 'u1', { balance: 0 })).toBeUndefined()
-    expect(users.one).not.toHaveBeenCalled()
+    expect(users.manyOrNone).not.toHaveBeenCalled()
+    expect(users.runStatements).not.toHaveBeenCalled()
     expect(broadcastUpdatedUser).not.toHaveBeenCalled()
   })
 })

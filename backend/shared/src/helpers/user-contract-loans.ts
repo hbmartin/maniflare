@@ -1,6 +1,7 @@
 import { pgp, SupabaseDirectClient } from 'shared/supabase/init'
 import { MS_PER_DAY } from 'common/loans'
 import { uniqBy } from 'lodash'
+import { NO_OP_SQL } from 'shared/db/statements'
 
 export type LoanTrackingRow = {
   id?: number
@@ -40,24 +41,27 @@ export const getLoanTrackingForContract = async (
 export const upsertLoanTrackingQuery = (
   rows: Omit<LoanTrackingRow, 'id'>[]
 ): string => {
-  if (rows.length === 0) return 'SELECT 1 WHERE FALSE'
+  if (rows.length === 0) return NO_OP_SQL
 
   const values = rows
-    .map(
-      (r) =>
-        `(${pgEscape(r.user_id)}, ${pgEscape(r.contract_id)}, ${pgEscape(
-          r.answer_id
-        )}, ${r.loan_day_integral}, ${r.last_loan_update_time})`
+    .map((r) =>
+      pgp.as.format('($1, $2, $3, $4, $5)', [
+        r.user_id,
+        r.contract_id,
+        r.answer_id,
+        r.loan_day_integral,
+        r.last_loan_update_time,
+      ])
     )
     .join(', ')
 
   return `
     INSERT INTO user_contract_loans (user_id, contract_id, answer_id, loan_day_integral, last_loan_update_time)
     VALUES ${values}
-    ON CONFLICT (user_id, contract_id, COALESCE(answer_id, ''))
+    ON CONFLICT (user_id, contract_id, answer_key)
     DO UPDATE SET
-      loan_day_integral = EXCLUDED.loan_day_integral,
-      last_loan_update_time = EXCLUDED.last_loan_update_time
+      loan_day_integral = excluded.loan_day_integral,
+      last_loan_update_time = excluded.last_loan_update_time
   `
 }
 
@@ -99,11 +103,11 @@ export const incrementLoanFieldsQuery = (
   const rows = [...merged.values()].filter(
     (d) => d.loanDelta !== 0 || d.marginLoanDelta !== 0
   )
-  if (rows.length === 0) return 'SELECT 1 WHERE FALSE'
+  if (rows.length === 0) return NO_OP_SQL
 
   const values = rows
     .map((d) =>
-      pgp.as.format('($1::text, $2::text, $3::numeric, $4::numeric)', [
+      pgp.as.format('($1, $2, $3, $4)', [
         d.contractId,
         d.answerId,
         d.loanDelta,
@@ -113,22 +117,22 @@ export const incrementLoanFieldsQuery = (
     .join(', ')
 
   // SET expressions all see the pre-update row, so the column and data
-  // mirror get the same value. `values` is already formatted, so it is
-  // concatenated rather than passed through a second format pass.
+  // mirror get the same value.
+  const loan = 'max(0, coalesce(user_contract_metrics.loan, 0) + v.loan_delta)'
+  const marginLoan =
+    'max(0, coalesce(user_contract_metrics.margin_loan, 0) + v.margin_loan_delta)'
   return (
-    `UPDATE user_contract_metrics ucm
-     SET loan = greatest(0, ucm.loan + v.loan_delta),
-         margin_loan = greatest(0, ucm.margin_loan + v.margin_loan_delta),
-         data = ucm.data || jsonb_build_object(
-           'loan', greatest(0, ucm.loan + v.loan_delta),
-           'marginLoan', greatest(0, ucm.margin_loan + v.margin_loan_delta)
-         )
-     FROM (VALUES ${values}) AS v(contract_id, answer_id, loan_delta, margin_loan_delta)` +
+    `WITH v(contract_id, answer_id, loan_delta, margin_loan_delta) AS (VALUES ${values})
+     UPDATE user_contract_metrics
+     SET loan = ${loan},
+         margin_loan = ${marginLoan},
+         data = json_set(data, '$.loan', ${loan}, '$.marginLoan', ${marginLoan})
+     FROM v` +
     pgp.as.format(
       `
-     WHERE ucm.user_id = $1
-       AND ucm.contract_id = v.contract_id
-       AND coalesce(ucm.answer_id, '') = coalesce(v.answer_id, '')`,
+     WHERE user_contract_metrics.user_id = $1
+       AND user_contract_metrics.contract_id = v.contract_id
+       AND coalesce(user_contract_metrics.answer_id, '') = coalesce(v.answer_id, '')`,
       [userId]
     )
   )
@@ -145,38 +149,32 @@ export const accrueLoanTrackingQuery = (
   keys: { contractId: string; answerId?: string | null }[],
   now: number
 ): string => {
-  if (keys.length === 0) return 'SELECT 1 WHERE FALSE'
+  if (keys.length === 0) return NO_OP_SQL
   const values = uniqBy(keys, (k) => `${k.contractId}-${k.answerId ?? ''}`)
-    .map((k) =>
-      pgp.as.format('($1::text, $2::text)', [k.contractId, k.answerId ?? null])
-    )
+    .map((k) => pgp.as.format('($1, $2)', [k.contractId, k.answerId ?? null]))
     .join(', ')
 
+  // `where true` keeps SQLite from reading the upsert's ON as a join's.
   return (
+    `WITH v(contract_id, answer_id) AS (VALUES ${values})
+     INSERT INTO user_contract_loans (user_id, contract_id, answer_id, loan_day_integral, last_loan_update_time)` +
     pgp.as.format(
-      `INSERT INTO user_contract_loans (user_id, contract_id, answer_id, loan_day_integral, last_loan_update_time)
-     SELECT $1, v.contract_id, v.answer_id, 0, $2::bigint
-     FROM (VALUES `,
+      `
+     SELECT $1, v.contract_id, v.answer_id, 0, $2 FROM v WHERE true`,
       [userId, now]
     ) +
-    values +
-    `) AS v(contract_id, answer_id)
-     ON CONFLICT (user_id, contract_id, COALESCE(answer_id, ''))
+    `
+     ON CONFLICT (user_id, contract_id, answer_key)
      DO UPDATE SET
        loan_day_integral = user_contract_loans.loan_day_integral
          + coalesce((
              SELECT ucm.margin_loan FROM user_contract_metrics ucm
              WHERE ucm.user_id = user_contract_loans.user_id
                AND ucm.contract_id = user_contract_loans.contract_id
-               AND coalesce(ucm.answer_id, '') = coalesce(user_contract_loans.answer_id, '')
+               AND coalesce(ucm.answer_id, '') = user_contract_loans.answer_key
            ), 0)
-         * greatest(0, EXCLUDED.last_loan_update_time - user_contract_loans.last_loan_update_time)
-         / ${MS_PER_DAY},
-       last_loan_update_time = EXCLUDED.last_loan_update_time`
+         * max(0, excluded.last_loan_update_time - user_contract_loans.last_loan_update_time)
+         / ${MS_PER_DAY}.0,
+       last_loan_update_time = excluded.last_loan_update_time`
   )
-}
-
-const pgEscape = (value: string | null): string => {
-  if (value === null) return 'NULL'
-  return `'${value.replace(/'/g, "''")}'`
 }

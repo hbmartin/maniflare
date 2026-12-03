@@ -1,6 +1,8 @@
 import { APIError, type APIHandler } from './helpers/endpoint'
-import { SupabaseTransaction } from 'shared/supabase/init'
-import { runTransactionWithRetries } from 'shared/transact-with-retries'
+import {
+  createSupabaseDirectClient,
+  SupabaseTransaction,
+} from 'shared/supabase/init'
 import { getUser, log } from 'shared/utils'
 import {
   calculateLoanWithInterest,
@@ -8,17 +10,16 @@ import {
   MS_PER_DAY,
 } from 'common/loans'
 import { Txn } from 'common/txn'
-import { txnToRow } from 'shared/txn/run-txn'
+import { insertTxnQuery, newTxn } from 'shared/txn/run-txn'
 import { filterDefined } from 'common/util/array'
 import { getUnresolvedContractMetricsContractsAnswers } from 'shared/update-user-portfolio-histories-core'
-import { keyBy, sumBy } from 'lodash'
-import { getInsertQuery } from 'shared/supabase/utils'
+import { keyBy, sumBy, uniq } from 'lodash'
+import { NO_OP_SQL } from 'shared/db/statements'
 import {
   broadcastUserUpdates,
   bulkIncrementBalancesQuery,
-  UserUpdate,
+  projectBalances,
 } from 'shared/supabase/users'
-import { betsQueue } from 'shared/helpers/fn-queue'
 import {
   getLoanTrackingRows,
   incrementLoanFieldsQuery,
@@ -43,33 +44,16 @@ export const repayLoan: APIHandler<'repay-loan'> = async (props, auth) => {
     throw new APIError(400, 'Insufficient balance')
   }
 
-  const { userUpdates, response } = await betsQueue.enqueueFn(async () => {
-    return runTransactionWithRetries(
-      async (tx) => {
-        // Lock the user row to serialize loan operations (and bets, which update
-        // the balance before writing metrics) for this user across replicas.
-        // Every loan input is read after this lock, so repayment can't be
-        // computed from state another request is about to change.
-        const locked = await tx.one<{ balance: number }>(
-          'select balance::float as balance from users where id = $1 for update',
-          [user.id]
-        )
-        if (locked.balance < amount) {
-          throw new APIError(400, 'Insufficient balance')
-        }
-        return repayLoanLocked(tx, user.id, amount, contractId, answerId)
-      },
-      3,
-      { mode: 'default', isExpectedError: (error) => error instanceof APIError }
-    )
-  }, [auth.uid])
-
-  broadcastUserUpdates(userUpdates)
-  return response
+  // In the write coordinator: every loan input is read, then the repayment
+  // written in one batch, so it can't be computed from state another request
+  // is changing.
+  return await createSupabaseDirectClient().tx((tx) =>
+    planRepayment(tx, user.id, amount, contractId, answerId)
+  )
 }
 
-// Must be called with the user row locked.
-const repayLoanLocked = async (
+// Must be called in the write coordinator.
+const planRepayment = async (
   tx: SupabaseTransaction,
   userId: string,
   amount: number,
@@ -279,17 +263,23 @@ const repayLoanLocked = async (
     const loanTrackingQ =
       loanTrackingUpdate.length > 0
         ? upsertLoanTrackingQuery(loanTrackingUpdate)
-        : 'SELECT 1'
+        : NO_OP_SQL
     const balanceUpdateQuery = bulkIncrementBalancesQuery([balanceUpdate])
-    const txnQuery = getInsertQuery('txns', txnToRow(loanPaymentTxn))
+    const txnQuery = insertTxnQuery(newTxn(loanPaymentTxn))
 
-    const res = await tx.multi(
-      `${balanceUpdateQuery};
-       ${txnQuery};
-       ${incrementLoansQ};
-       ${loanTrackingQ}`
+    const userUpdates = await projectBalances(tx, [balanceUpdate])
+
+    if ((userUpdates[0]?.balance ?? 0) < 0)
+
+      throw new APIError(400, 'Insufficient balance')
+
+    await tx.multi(
+
+      [balanceUpdateQuery, txnQuery, incrementLoansQ, loanTrackingQ].join(';\n')
+
     )
-    const userUpdates = res[0] as UserUpdate[]
+
+    tx.afterCommit(() => broadcastUserUpdates(userUpdates))
     log(
       `User ${userId} repaid ${repaymentAmount} on market ${contractId} (margin: ${totalMarginRepaid}, free: ${totalFreeLoanRepaid})`
     )
@@ -297,11 +287,8 @@ const repayLoanLocked = async (
     const remainingLoan = totalOwed - repaymentAmount
 
     return {
-      userUpdates,
-      response: {
-        repaid: repaymentAmount,
-        remainingLoan: Math.max(0, remainingLoan),
-      },
+      repaid: repaymentAmount,
+      remainingLoan: Math.max(0, remainingLoan),
     }
   }
 
@@ -315,7 +302,7 @@ const repayLoanLocked = async (
   }
 
   // Get loan tracking data for margin loans
-  const contractIds = [...new Set(metricsWithLoans.map((m) => m.contractId))]
+  const contractIds = uniq(metricsWithLoans.map((m) => m.contractId))
   const loanTracking = await getLoanTrackingRows(tx, userId, contractIds)
   const trackingByKey = keyBy(
     loanTracking,
@@ -478,27 +465,30 @@ const repayLoanLocked = async (
   const loanTrackingQ =
     loanTrackingUpdates.length > 0
       ? upsertLoanTrackingQuery(loanTrackingUpdates)
-      : 'SELECT 1'
+      : NO_OP_SQL
   const balanceUpdateQuery = bulkIncrementBalancesQuery([balanceUpdate])
-  const txnQuery = getInsertQuery('txns', txnToRow(loanPaymentTxn))
+  const txnQuery = insertTxnQuery(newTxn(loanPaymentTxn))
 
-  const res = await tx.multi(
-    `${balanceUpdateQuery};
-     ${txnQuery};
-     ${incrementLoansQ};
-     ${loanTrackingQ}`
+  const userUpdates = await projectBalances(tx, [balanceUpdate])
+
+  if ((userUpdates[0]?.balance ?? 0) < 0)
+
+    throw new APIError(400, 'Insufficient balance')
+
+  await tx.multi(
+
+    [balanceUpdateQuery, txnQuery, incrementLoansQ, loanTrackingQ].join(';\n')
+
   )
-  const userUpdates = res[0] as UserUpdate[]
+
+  tx.afterCommit(() => broadcastUserUpdates(userUpdates))
   log(`User ${userId} repaid ${repaymentAmount} in loans.`)
 
   // Calculate remaining loan
   const remainingLoan = totalOwed - repaymentAmount
 
   return {
-    userUpdates,
-    response: {
-      repaid: repaymentAmount,
-      remainingLoan: Math.max(0, remainingLoan),
-    },
+    repaid: repaymentAmount,
+    remainingLoan: Math.max(0, remainingLoan),
   }
 }

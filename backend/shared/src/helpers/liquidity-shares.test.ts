@@ -1,5 +1,3 @@
-jest.mock('shared/utils', () => ({ getContract: jest.fn() }))
-
 import {
   cpmmMulti2SumToOneCreationPools,
   getCpmmMultiSumToOneShareIssueValue,
@@ -9,7 +7,6 @@ import {
 import * as contractFlags from 'common/contract'
 import { DRIZZLE_PRICE_WINDOW_MS } from 'common/liquidity-drizzle'
 import { LiquidityProvision } from 'common/liquidity-provision'
-import { getContract } from 'shared/utils'
 import { getNewAnswerLiquidityIssue } from './liquidity-shares'
 
 const flags = contractFlags as { LP_UNITS_ENABLED: boolean }
@@ -53,9 +50,17 @@ const par = (userId: string, amount: number): LiquidityProvision => ({
   createdTime: 1,
 })
 
-// What the window's bets left, per answer (none unless a case says so).
-let bets: { answer_id: string; below: number; above: number; last: number }[] =
-  []
+// The window's price-moving bets (none unless a case says so), oldest first.
+type BetRow = {
+  answer_id: string
+  bet_id: string
+  created_time: number
+  prob_before: number | null
+  prob_after: number | null
+}
+let bets: BetRow[] = []
+// The market as the new answer leaves it.
+let contract: ReturnType<typeof market>
 const fakeTx = (rows: LiquidityProvision[]) => ({
   map: jest.fn(
     async (sql: string, _params: unknown[], cb: (r: any) => unknown) => {
@@ -63,16 +68,20 @@ const fakeTx = (rows: LiquidityProvision[]) => ({
         return rows.map((l) =>
           cb({ liquidity_id: l.id, contract_id: l.contractId, data: l })
         )
-      if (/join contract_bets/.test(sql)) return bets.map((b) => cb(b))
       throw new Error(`unexpected: ${sql}`)
     }
   ),
+  manyOrNone: jest.fn(async (sql: string, _params: unknown[]) => {
+    if (/from contract_bets/.test(sql)) return bets
+    throw new Error(`unexpected: ${sql}`)
+  }),
 })
 
 beforeEach(() => {
   jest.clearAllMocks()
   flags.LP_UNITS_ENABLED = false
   bets = []
+  contract = market()
 })
 
 describe("a new answer's liquidity", () => {
@@ -83,13 +92,13 @@ describe("a new answer's liquidity", () => {
 
   it("is issued LP shares at the pools as they are where no bets are in the window, whatever the answer's own stamp (the GPT reviewer)", async () => {
     flags.LP_UNITS_ENABLED = true
-    jest.mocked(getContract).mockResolvedValue(market() as never)
+    contract = market()
     const tx = fakeTx(rows)
     // a2 is the answer being created: its split is what the prices now
     // show, so it doesn't make the pools be priced at their centres.
     const issue = await getNewAnswerLiquidityIssue(
       tx as never,
-      'M',
+      contract as never,
       'u',
       25,
       'a2'
@@ -107,29 +116,53 @@ describe("a new answer's liquidity", () => {
 
   it("uses an answer's bets only while its price is the last one they left, and the price now for one the split moved", async () => {
     flags.LP_UNITS_ENABLED = true
-    jest.mocked(getContract).mockResolvedValue(market() as never)
+    contract = market()
     const prob = (id: string) => getCpmmProbability(pools[id].pool, pools[id].p)
+    const bet = (
+      answerId: string,
+      n: number,
+      before: number,
+      after: number
+    ): BetRow => ({
+      answer_id: answerId,
+      bet_id: `${answerId}-${n}`,
+      created_time: Date.now() - 60_000 + n,
+      prob_before: before,
+      prob_after: after,
+    })
     bets = [
       // a0 still at the price its last bet left: its bets count.
-      { answer_id: 'a0', below: 0.4, above: 0.6, last: prob('a0') },
+      bet('a0', 1, 0.4, 0.6),
+      bet('a0', 2, 0.6, prob('a0')),
       // a1 moved since (by the split): priced where it is now.
-      { answer_id: 'a1', below: 0.1, above: 0.31, last: prob('a1') + 0.05 },
+      bet('a1', 1, 0.1, 0.31),
+      bet('a1', 2, 0.31, prob('a1') + 0.05),
     ]
+    // a0's prices nearest its centre from below and above.
+    const centre = pools.a0.p
+    const prices = [0.4, 0.6, prob('a0')]
+    const below = Math.max(...prices.filter((q) => q <= centre))
+    const above = Math.min(...prices.filter((q) => q >= centre))
     const issue = await getNewAnswerLiquidityIssue(
       fakeTx(rows) as never,
-      'M',
+      contract as never,
       'u',
       25,
       'a2'
     )
     const value =
-      getCpmmMultiSumToOneShareIssueValue(pools, 50, { a0: [0.4, 0.6] }) - 25
+      getCpmmMultiSumToOneShareIssueValue(pools, 50, {
+        a0: [below, above].filter((q) => Number.isFinite(q)),
+      }) - 25
     expect(issue!.shares).toBeCloseTo((25 * 3000) / value, 9)
+    // a0's bets moved what the shares are priced at.
+    const unpriced = getCpmmMultiSumToOneShareIssueValue(pools, 50, {}) - 25
+    expect(Math.abs(value - unpriced)).toBeGreaterThan(1e-6)
   })
 
   it('is issued LP shares at the pools as they are where another answer was added in the window and nobody has bet in it, with only the joint pending, less its own cost (finding 3)', async () => {
     flags.LP_UNITS_ENABLED = true
-    jest.mocked(getContract).mockResolvedValue(market() as never)
+    contract = market()
     const tx = fakeTx(rows)
     // a2 was added in the window by someone else (the answer priced here
     // is another), and nobody has bet in the window: its stamp says nothing
@@ -138,7 +171,7 @@ describe("a new answer's liquidity", () => {
     // bet's prices, the highest value of the window.)
     const issue = await getNewAnswerLiquidityIssue(
       tx as never,
-      'M',
+      contract as never,
       'u',
       25,
       'a-new'
@@ -160,34 +193,43 @@ describe("a new answer's liquidity", () => {
 
   it("reads only the bets that moved a price (finding 10: a split's conversion rows move none)", async () => {
     flags.LP_UNITS_ENABLED = true
-    jest.mocked(getContract).mockResolvedValue(market() as never)
+    contract = market()
     const tx = fakeTx(rows)
-    await getNewAnswerLiquidityIssue(tx as never, 'M', 'u', 25, 'a2')
-    const [sql] = tx.map.mock.calls[1] as unknown as [string]
-    expect(sql).toMatch(/b\.prob_before is distinct from b\.prob_after/)
+    await getNewAnswerLiquidityIssue(
+      tx as never,
+      contract as never,
+      'u',
+      25,
+      'a2'
+    )
+    const [sql] = tx.manyOrNone.mock.calls[0] as unknown as [string]
+    expect(sql).toMatch(/prob_before is not prob_after/)
   })
 
   it('reads the prices of the bets of the last fifteen minutes', async () => {
     flags.LP_UNITS_ENABLED = true
     const opened = market()
     opened.answers.forEach((a) => (a.createdTime = OPENED))
-    jest.mocked(getContract).mockResolvedValue(opened as never)
+    contract = opened
     const tx = fakeTx(rows)
     const before = Date.now()
-    await getNewAnswerLiquidityIssue(tx as never, 'M', 'u', 25)
-    const [sql, params] = tx.map.mock.calls[1] as unknown as [string, number[]]
-    expect(sql).toMatch(/join contract_bets/)
+    await getNewAnswerLiquidityIssue(tx as never, contract as never, 'u', 25)
+    const [sql, params] = tx.manyOrNone.mock.calls[0] as unknown as [
+      string,
+      number[]
+    ]
+    expect(sql).toMatch(/from contract_bets/)
     expect(params[1]).toBeGreaterThanOrEqual(before - DRIZZLE_PRICE_WINDOW_MS)
     expect(params[1]).toBeLessThanOrEqual(Date.now() - DRIZZLE_PRICE_WINDOW_MS)
   })
 
   it("is main's row at par on a market that keeps no LP shares", async () => {
     // The switch off and no row with shares.
-    jest.mocked(getContract).mockResolvedValue(market() as never)
+    contract = market()
     expect(
       await getNewAnswerLiquidityIssue(
         fakeTx([par('house', 3000)]) as never,
-        'M',
+        contract as never,
         'u',
         25
       )
@@ -198,20 +240,26 @@ describe("a new answer's liquidity", () => {
       { mechanism: 'cpmm-multi-1' },
       { shouldAnswersSumToOne: false },
     ]) {
-      jest.mocked(getContract).mockResolvedValue(market(extra) as never)
+      contract = market(extra)
       const tx = fakeTx(rows)
       expect(
-        await getNewAnswerLiquidityIssue(tx as never, 'M', 'u', 25)
+        await getNewAnswerLiquidityIssue(
+          tx as never,
+          contract as never,
+          'u',
+          25
+        )
       ).toBeUndefined()
       expect(tx.map).not.toHaveBeenCalled()
+      expect(tx.manyOrNone).not.toHaveBeenCalled()
     }
   })
 
   it('counts in LP shares once a row carries them, with the switch off', async () => {
-    jest.mocked(getContract).mockResolvedValue(market() as never)
+    contract = market()
     const issue = await getNewAnswerLiquidityIssue(
       fakeTx(rows) as never,
-      'M',
+      contract as never,
       'u',
       25
     )
@@ -220,11 +268,14 @@ describe("a new answer's liquidity", () => {
 
   it('refuses a resolved market', async () => {
     flags.LP_UNITS_ENABLED = true
-    jest
-      .mocked(getContract)
-      .mockResolvedValue(market({ isResolved: true }) as never)
+    contract = market({ isResolved: true })
     await expect(
-      getNewAnswerLiquidityIssue(fakeTx(rows) as never, 'M', 'u', 25)
+      getNewAnswerLiquidityIssue(
+        fakeTx(rows) as never,
+        contract as never,
+        'u',
+        25
+      )
     ).rejects.toThrow('already resolved')
   })
 })

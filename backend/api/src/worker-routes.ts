@@ -3,12 +3,16 @@ import { commentsHandlers } from './worker-routes/comments'
 import { gamificationHandlers } from './worker-routes/gamification'
 import { loansHandlers } from './worker-routes/loans'
 import { manalinksHandlers } from './worker-routes/manalinks'
+import { marketSetupHandlers } from './worker-routes/market-setup'
 import { marketsHandlers } from './worker-routes/markets'
 import { membershipHandlers } from './worker-routes/membership'
 import { miscHandlers } from './worker-routes/misc'
 import { notificationsHandlers } from './worker-routes/notifications'
+import { resolutionHandlers } from './worker-routes/resolution'
+import { transfersHandlers } from './worker-routes/transfers'
 import { searchHandlers } from './worker-routes/search'
 import { topicsHandlers } from './worker-routes/topics'
+import { tradingHandlers } from './worker-routes/trading'
 import { mergeHandlers } from './worker-routes/types'
 import { usersHandlers } from './worker-routes/users'
 
@@ -28,4 +32,8 @@ export const workerHandlers = mergeHandlers({
   misc: miscHandlers,
   loans: loansHandlers,
   manalinks: manalinksHandlers,
+  trading: tradingHandlers,
+  marketSetup: marketSetupHandlers,
+  resolution: resolutionHandlers,
+  transfers: transfersHandlers,
 })

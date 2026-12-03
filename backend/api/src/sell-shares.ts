@@ -1,8 +1,9 @@
+import { isEqual } from 'lodash'
+
 import {
   fetchContractBetDataAndValidate,
   getMakerIdsFromBetResult,
   getUserBalancesAndMetrics,
-  lockContractAndGetBetData,
 } from 'api/helpers/bets'
 import { onCreateBets } from 'api/on-create-bet'
 import { Answer } from 'common/answer'
@@ -14,20 +15,20 @@ import { isCpmmDegenerateStateError } from 'common/calculate-cpmm'
 import { getCpmmMultiSellBetInfo, getCpmmSellBetInfo } from 'common/sell-bet'
 import { floatingLesserEqual } from 'common/util/math'
 import { randomString } from 'common/util/random'
-import { isEqual, keyBy } from 'lodash'
 import { trackPublicAuditBetEvent } from 'shared/audit-events'
 import { throwErrorIfNotAdmin } from 'shared/helpers/auth'
-import { betsQueue } from 'shared/helpers/fn-queue'
+import { NO_OP_SQL } from 'shared/db/statements'
 import {
   getLoanTrackingRows,
   upsertLoanTrackingQuery,
-  LoanTrackingRow,
 } from 'shared/helpers/user-contract-loans'
-import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { runTransactionWithRetries } from 'shared/transact-with-retries'
+import {
+  createSupabaseDirectClient,
+  type SupabaseDirectClient,
+} from 'shared/supabase/init'
 import { log } from 'shared/utils'
 import { APIError, type APIHandler } from './helpers/endpoint'
-import { executeNewBetResult } from './place-bet'
+import { executeBetResults } from './place-bet'
 
 const calculateSellResult = (
   contract: MarketContract,
@@ -154,25 +155,11 @@ const calculateSellResult = (
   }
 }
 
+/**
+ * Sells shares, or an Admin sells them for a User. Runs in the write
+ * coordinator: reads, then the sale, committed in one batch.
+ */
 export const sellShares: APIHandler<'market/:contractId/sell'> = async (
-  props,
-  auth,
-  req
-) => {
-  const { contractId, deps, sellForUserId } = props
-  // Check admin permissions when selling for another user
-  if (sellForUserId) {
-    throwErrorIfNotAdmin(auth)
-  }
-  const userId = sellForUserId || auth.uid
-  const fullDeps = [userId, contractId, ...(deps ?? [])]
-  return await betsQueue.enqueueFn(
-    () => sellSharesMain(props, auth, req),
-    fullDeps
-  )
-}
-
-const sellSharesMain: APIHandler<'market/:contractId/sell'> = async (
   props,
   auth
 ) => {
@@ -184,6 +171,7 @@ const sellSharesMain: APIHandler<'market/:contractId/sell'> = async (
     deterministic,
     sellForUserId,
   } = props
+  if (sellForUserId) throwErrorIfNotAdmin(auth)
   const uid = sellForUserId || auth.uid
   const isApi = auth.creds.kind === 'key'
   const pg = createSupabaseDirectClient()
@@ -194,7 +182,7 @@ const sellSharesMain: APIHandler<'market/:contractId/sell'> = async (
     answers,
     balanceByUserId,
     unfilledBets,
-    contractMetrics,
+    contractMetrics: fetchedMetrics,
   } = await fetchContractBetDataAndValidate(
     pg,
     { ...props, amount: undefined, outcome: oppositeOutcome },
@@ -202,12 +190,12 @@ const sellSharesMain: APIHandler<'market/:contractId/sell'> = async (
     isApi,
     !!sellForUserId
   )
-  const contractMetric = contractMetrics.find(
+  const ownMetric = fetchedMetrics.find(
     (m) => m.answerId == answerId && m.userId === uid
   )
-  if (!contractMetric)
+  if (!ownMetric)
     throw new APIError(403, `You don't have any ${outcome} shares to sell.`)
-  const simulatedResult = calculateSellResult(
+  const firstResult = calculateSellResult(
     contract,
     answers,
     unfilledBets,
@@ -215,143 +203,55 @@ const sellSharesMain: APIHandler<'market/:contractId/sell'> = async (
     answerId,
     outcome,
     shares,
-    contractMetric
+    ownMetric
   )
-  const simulatedMakerIds = getMakerIdsFromBetResult(simulatedResult)
-
-  const result = await runTransactionWithRetries(async (pgTrans) => {
-    log(
-      `Inside main transaction for user ${uid} selling ${shares} shares on contract id ${contractId}.`
-    )
-    // Re-read pool/answers/open limit orders under a FOR UPDATE lock on the
-    // contract row, so each retry recomputes against current state rather than the
-    // possibly-stale pre-transaction read.
-    const {
-      contract: lockedContract,
-      answers: lockedAnswers,
-      unfilledBets: lockedUnfilledBets,
-      balanceByUserId: lockedMakerBalances,
-    } = await lockContractAndGetBetData(
-      pgTrans,
-      { ...props, outcome: oppositeOutcome },
-      uid
-    )
-    const { balanceByUserId, contractMetrics } =
-      await getUserBalancesAndMetrics(
-        pgTrans,
-        [uid, ...simulatedMakerIds], // Fetch just the makers that matched in the simulation.
-        lockedContract,
-        answerId
+  // The metrics of the seller and of the makers whose orders the sale fills.
+  const { contractMetrics } = await getUserBalancesAndMetrics(
+    pg,
+    [uid, ...getMakerIdsFromBetResult(firstResult)],
+    contract,
+    answerId
+  )
+  const userMetric = contractMetrics.find(
+    (m) => m.answerId == answerId && m.userId === uid
+  )
+  if (!userMetric)
+    throw new APIError(403, `You don't have any ${outcome} shares to sell.`)
+  const newBetResult = isEqual(userMetric, ownMetric)
+    ? firstResult
+    : calculateSellResult(
+        contract,
+        answers,
+        unfilledBets,
+        balanceByUserId,
+        answerId,
+        outcome,
+        shares,
+        userMetric
       )
-    user.balance = balanceByUserId[uid]
+  log(`Calculated sale information for ${user.username} - auth ${uid}.`)
 
-    // As in placeBetMain: the other makers keep the balances read with their
-    // orders, so the sale is worked out here as it was simulated.
-    for (const [userId, balance] of Object.entries(lockedMakerBalances)) {
-      if (!(userId in balanceByUserId)) balanceByUserId[userId] = balance
-    }
+  const loanTrackingQuery = await marginLoanTrackingQuery(
+    pg,
+    uid,
+    contractId,
+    answerId,
+    userMetric,
+    -(newBetResult.newBet.loanAmount ?? 0)
+  )
 
-    const userMetric = contractMetrics.find(
-      (m) => m.answerId == answerId && m.userId === uid
-    )
-    if (!userMetric)
-      throw new APIError(403, `You don't have any ${outcome} shares to sell.`)
-
-    // Capture margin loan before selling for loan tracking update
-    const marginLoanBefore = userMetric.marginLoan ?? 0
-
-    const newBetResult = calculateSellResult(
-      lockedContract,
-      lockedAnswers,
-      lockedUnfilledBets,
-      balanceByUserId,
-      answerId,
-      outcome,
-      shares,
-      userMetric
-    )
-    log(`Calculated sale information for ${user.username} - auth ${uid}.`)
-    const actualMakerIds = getMakerIdsFromBetResult(newBetResult)
-    log(
-      'simulated makerIds',
-      simulatedMakerIds,
-      'actualMakerIds',
-      actualMakerIds
-    )
-    if (!isEqual(simulatedMakerIds, actualMakerIds)) {
-      log.warn('Matched limit orders changed from simulated values.')
-      throw new APIError(503, 'Please try betting again.')
-    }
-    const betGroupId = randomString(12)
-    const betResult = await executeNewBetResult(
-      pgTrans,
-      newBetResult,
-      lockedContract,
+  const result = await pg.tx(async (tx) => {
+    const betResult = await executeBetResults(
+      tx,
+      [newBetResult],
+      contract,
       user,
       undefined, // creator - not needed for sells (no unique bettor bonus)
       isApi,
       contractMetrics,
-      balanceByUserId,
-      undefined,
-      betGroupId,
-      deterministic
+      { betGroupId: randomString(12), deterministic }
     )
-
-    // Update loan tracking if margin loan was repaid
-    if (marginLoanBefore > 0) {
-      const now = Date.now()
-      const loanTracking = await getLoanTrackingRows(pgTrans, uid, [contractId])
-      const trackingKey = `${contractId}-${answerId ?? ''}`
-      const trackingByKey = keyBy(
-        loanTracking,
-        (t) => `${t.contract_id}-${t.answer_id ?? ''}`
-      )
-      const tracking = trackingByKey[trackingKey]
-
-      // Calculate loan repayment from the bet
-      const loanRepayment = -(newBetResult.newBet.loanAmount ?? 0)
-      if (loanRepayment > 0) {
-        // Calculate how much of the repayment went to margin loan (proportional split)
-        const totalLoanBefore =
-          (userMetric.loan ?? 0) + (userMetric.marginLoan ?? 0)
-        const marginLoanRatio =
-          totalLoanBefore > 0 ? marginLoanBefore / totalLoanBefore : 0
-        const marginLoanRepaid = loanRepayment * marginLoanRatio
-
-        if (marginLoanRepaid > 0) {
-          // Finalize the integral up to now
-          const lastUpdate = tracking?.last_loan_update_time ?? now
-          const daysSinceLastUpdate = (now - lastUpdate) / MS_PER_DAY
-          const finalIntegral =
-            (tracking?.loan_day_integral ?? 0) +
-            marginLoanBefore * daysSinceLastUpdate
-
-          // Reduce integral proportionally based on repayment
-          const repaymentRatio = Math.min(
-            1,
-            marginLoanRepaid / marginLoanBefore
-          )
-          const newIntegral = finalIntegral * (1 - repaymentRatio)
-
-          const loanTrackingUpdate: Omit<LoanTrackingRow, 'id'>[] = [
-            {
-              user_id: uid,
-              contract_id: contractId,
-              answer_id: answerId ?? null,
-              loan_day_integral: Math.max(0, newIntegral),
-              last_loan_update_time: now,
-            },
-          ]
-          await pgTrans.none(upsertLoanTrackingQuery(loanTrackingUpdate))
-          log(
-            `Updated loan tracking for ${uid} on ${contractId}: integral ${
-              tracking?.loan_day_integral ?? 0
-            } -> ${newIntegral}`
-          )
-        }
-      }
-    }
-
+    await tx.multi(loanTrackingQuery)
     return betResult
   })
 
@@ -368,8 +268,56 @@ const sellSharesMain: APIHandler<'market/:contractId/sell'> = async (
     )
   }
 
-  const continuation = async () => {
-    await onCreateBets(result)
+  return {
+    result: { ...newBet, betId },
+    continue: () => onCreateBets(result),
   }
-  return { result: { ...newBet, betId }, continue: continuation }
+}
+
+/**
+ * The loan tracking a sale changes when it repays part of a margin loan:
+ * the loan-day integral, finalized to now and cut by the share repaid.
+ */
+export const marginLoanTrackingQuery = async (
+  pg: SupabaseDirectClient,
+  uid: string,
+  contractId: string,
+  answerId: string | undefined,
+  metric: ContractMetric,
+  loanRepayment: number
+) => {
+  const marginLoanBefore = metric.marginLoan ?? 0
+  if (marginLoanBefore <= 0 || loanRepayment <= 0) return NO_OP_SQL
+  // How much of the repayment went to the margin loan (proportional split)
+  const totalLoanBefore = (metric.loan ?? 0) + marginLoanBefore
+  const marginLoanRepaid = (loanRepayment * marginLoanBefore) / totalLoanBefore
+  if (marginLoanRepaid <= 0) return NO_OP_SQL
+
+  const now = Date.now()
+  const loanTracking = await getLoanTrackingRows(pg, uid, [contractId])
+  const tracking = loanTracking.find(
+    (t) => (t.answer_id ?? '') === (answerId ?? '')
+  )
+  // Finalize the integral up to now
+  const lastUpdate = tracking?.last_loan_update_time ?? now
+  const finalIntegral =
+    (tracking?.loan_day_integral ?? 0) +
+    (marginLoanBefore * (now - lastUpdate)) / MS_PER_DAY
+  // Reduce integral proportionally based on repayment
+  const repaymentRatio = Math.min(1, marginLoanRepaid / marginLoanBefore)
+  const newIntegral = finalIntegral * (1 - repaymentRatio)
+  log(
+    `Updating loan tracking for ${uid} on ${contractId}: integral ${
+      tracking?.loan_day_integral ?? 0
+    } -> ${newIntegral}`
+  )
+  return upsertLoanTrackingQuery([
+    {
+      user_id: uid,
+      contract_id: contractId,
+      answer_id: answerId ?? null,
+      loan_day_integral: Math.max(0, newIntegral),
+      last_loan_update_time: now,
+    },
+  ])
 }

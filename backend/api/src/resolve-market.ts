@@ -17,19 +17,13 @@ import {
   resolveMultiSchema,
   resolvePseudoNumericSchema,
 } from 'common/api/market-types'
-import { betsQueue } from 'shared/helpers/fn-queue'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { broadcastUserUpdates } from 'shared/supabase/users'
 
 export const resolveMarket: APIHandler<'market/:contractId/resolve'> =
   onlyUsersWhoCanPerformAction(
     'resolveMarket',
-    async (props, auth, request) => {
-      return await betsQueue.enqueueFnFirst(
-        () => resolveMarketMain(props, auth, request),
-        [props.contractId, auth.uid]
-      )
-    }
+    // In the write coordinator, so no trade lands mid-resolution.
+    async (props, auth, request) => resolveMarketMain(props, auth, request)
   )
 
 export const resolveMarketMain: APIHandler<
@@ -84,18 +78,13 @@ export const resolveMarketMain: APIHandler<
     resolutionParams,
   })
 
-  const { userUpdates } = await resolveMarketHelper(
+  await resolveMarketHelper(
     contract as MarketContract,
     caller,
     creator,
     resolutionParams
   )
-  return {
-    result: { message: 'success' },
-    continue: async () => {
-      broadcastUserUpdates(userUpdates)
-    },
-  }
+  return { message: 'success' }
 }
 
 function getResolutionParams(

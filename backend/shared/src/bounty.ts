@@ -6,83 +6,85 @@ import { APIError } from 'common/api/utils'
 import { canSendMana } from 'common/can-send-mana'
 import { UserBan } from 'common/user'
 import { NOW_MS } from 'shared/db/sql'
+import { command } from 'shared/coordinator/commands'
+import { getComment } from 'shared/supabase/contract-comments'
 
-export const awardBounty = async (props: {
+// Awards part of a bountied question's bounty to a comment. A command: it
+// runs in the write coordinator, from the API or the scheduler.
+export const awardBounty = (props: {
   contractId: string
   fromUserId: string
   toUserId: string
   commentId: string
-  prevBountyAwarded: number | undefined
   amount: number
-}) => {
-  const {
-    contractId,
-    fromUserId,
-    toUserId,
-    commentId,
-    prevBountyAwarded,
-    amount,
-  } = props
+}) => awardBountyCommand(props, { uid: props.fromUserId })
 
-  const pg = createSupabaseDirectClient()
+const awardBountyCommand = command(
+  'award-bounty',
+  async (props: {
+    contractId: string
+    fromUserId: string
+    toUserId: string
+    commentId: string
+    amount: number
+  }) => {
+    const { contractId, fromUserId, toUserId, commentId, amount } = props
 
-  const user = await getUser(fromUserId)
-  if (!user) throw new APIError(404, 'User not found')
+    const pg = createSupabaseDirectClient()
 
-  // Fetch bans for the user
-  const userBans = await pg.manyOrNone<UserBan>(
-    `SELECT * FROM user_bans WHERE user_id = $1 AND ended_at IS NULL AND (end_time IS NULL OR end_time > ${NOW_MS})`,
-    [fromUserId]
-  )
+    const user = await getUser(fromUserId)
+    if (!user) throw new APIError(404, 'User not found')
 
-  const { canSend, message } = canSendMana(user, userBans)
-  if (!canSend) {
-    throw new APIError(403, message)
-  }
-
-  const contract = await getContractSupabase(contractId)
-
-  if (!contract) throw new APIError(404, 'Contract not found')
-  if (
-    contract.mechanism !== 'none' ||
-    contract.outcomeType !== 'BOUNTIED_QUESTION'
-  ) {
-    throw new APIError(
-      400,
-      'Invalid contract, only bountied questions are supported'
+    // Fetch bans for the user
+    const userBans = await pg.manyOrNone<UserBan>(
+      `SELECT * FROM user_bans WHERE user_id = $1 AND ended_at IS NULL AND (end_time IS NULL OR end_time > ${NOW_MS})`,
+      [fromUserId]
     )
-  }
 
-  if (contract.creatorId !== fromUserId) {
-    throw new APIError(
-      403,
-      'A bounty can only be given by the creator of the question'
-    )
-  }
+    const { canSend, message } = canSendMana(user, userBans)
+    if (!canSend) {
+      throw new APIError(403, message)
+    }
 
-  // we check this again within the firebase transaction
-  if (contract.bountyLeft < amount) {
-    throw new APIError(
-      400,
-      `There is only M${contract.bountyLeft} of bounty left to award, which is less than M${amount}`
-    )
-  }
+    const contract = await getContractSupabase(contractId)
 
-  return await pg.tx(async (tx) => {
-    await updateData(tx, 'contract_comments', 'comment_id', {
-      comment_id: commentId,
-      bountyAwarded: (prevBountyAwarded ?? 0) + amount,
+    if (!contract) throw new APIError(404, 'Contract not found')
+    if (
+      contract.mechanism !== 'none' ||
+      contract.outcomeType !== 'BOUNTIED_QUESTION'
+    ) {
+      throw new APIError(
+        400,
+        'Invalid contract, only bountied questions are supported'
+      )
+    }
+
+    if (contract.creatorId !== fromUserId) {
+      throw new APIError(
+        403,
+        'A bounty can only be given by the creator of the question'
+      )
+    }
+
+    return await pg.tx(async (tx) => {
+      const comment = await getComment(tx, commentId)
+      if (comment.contractId !== contractId)
+        throw new APIError(404, 'Comment not found on this question')
+      const txn = await runAwardBountyTxn(tx, {
+        fromId: contractId,
+        fromType: 'CONTRACT',
+        toId: toUserId,
+        toType: 'USER',
+        amount,
+        token: 'M$',
+        category: 'BOUNTY_AWARDED',
+        data: { comment: commentId },
+      })
+      await updateData(tx, 'contract_comments', 'comment_id', {
+        comment_id: commentId,
+        bountyAwarded: (comment.bountyAwarded ?? 0) + amount,
+      })
+      return txn
     })
-
-    return await runAwardBountyTxn(tx, {
-      fromId: contractId,
-      fromType: 'CONTRACT',
-      toId: toUserId,
-      toType: 'USER',
-      amount,
-      token: 'M$',
-      category: 'BOUNTY_AWARDED',
-      data: { comment: commentId },
-    })
-  })
-}
+  }
+)

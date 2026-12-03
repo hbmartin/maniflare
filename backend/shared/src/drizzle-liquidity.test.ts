@@ -12,15 +12,14 @@ jest.mock('shared/utils', () => ({
 jest.mock('shared/supabase/init', () => ({
   createSupabaseDirectClient: jest.fn(),
 }))
-jest.mock('shared/transact-with-retries', () => ({
-  runTransactionWithRetries: jest.fn(),
-}))
 jest.mock('shared/supabase/answers', () => ({
-  getAnswerForUpdate: jest.fn(),
-  updateAnswer: jest.fn(),
+  getAnswer: jest.fn(),
   updateAnswers: jest.fn(),
 }))
-jest.mock('shared/supabase/contracts', () => ({ updateContract: jest.fn() }))
+jest.mock('shared/supabase/utils', () => ({
+  ...jest.requireActual('shared/supabase/utils'),
+  updateData: jest.fn(),
+}))
 jest.mock('shared/websockets/helpers', () => ({
   broadcastUpdatedAnswers: jest.fn(),
   broadcastUpdatedContract: jest.fn(),
@@ -40,14 +39,9 @@ import {
   DrizzlePriceSnapshot,
   getDrizzlePriceSnapshot,
 } from 'shared/drizzle-price-snapshot'
-import {
-  getAnswerForUpdate,
-  updateAnswer,
-  updateAnswers,
-} from 'shared/supabase/answers'
-import { updateContract } from 'shared/supabase/contracts'
+import { getAnswer, updateAnswers } from 'shared/supabase/answers'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { runTransactionWithRetries } from 'shared/transact-with-retries'
+import { updateData } from 'shared/supabase/utils'
 import { getContract, log } from 'shared/utils'
 import { broadcastUpdatedContract } from 'shared/websockets/helpers'
 
@@ -123,14 +117,17 @@ const tx = {
   oneOrNone: jest.fn(async (sql: string, params: unknown[]) => {
     if (sql.includes('select mechanism'))
       return { mechanism: markets[params[0] as string]?.mechanism }
-    return { subsidy_pool: 0 }
+    throw new Error(`unexpected: ${sql}`)
   }),
   one: jest.fn(async (sql: string, params: unknown[]) => {
     if (sql.includes('as units'))
-      return { units: !!unitsRows[params[0] as string] }
+      return { units: unitsRows[params[0] as string] ? 1 : 0 }
     throw new Error(`unexpected: ${sql}`)
   }),
   manyOrNone: jest.fn(async (_sql: string, _params: unknown[]) => []),
+  // Staged writes.
+  none: jest.fn(async (_sql: string, _params: unknown) => undefined),
+  assert: jest.fn(),
 }
 const pg = {
   manyOrNone: jest.fn(async () =>
@@ -150,22 +147,12 @@ beforeEach(() => {
   pendingAnswers = []
   snapshots = {}
   mocked(createSupabaseDirectClient).mockReturnValue(pg as never)
-  mocked(runTransactionWithRetries).mockImplementation((async (
-    fn: (t: typeof tx) => unknown
-  ) => fn(tx)) as never)
   mocked(getContract).mockImplementation(
-    (async (_pg: unknown, id: string) => markets[id]) as never
+    (async (_pg: unknown, id: string) =>
+      markets[id] && { ...markets[id], visibility: 'public' }) as never
   )
-  // A write returns the market as written.
-  mocked(updateContract).mockImplementation((async (
-    _tx: unknown,
-    id: string,
-    update: object
-  ) => ({ ...markets[id], ...update, visibility: 'public' })) as never)
-  mocked(getAnswerForUpdate).mockImplementation((async (
-    _tx: unknown,
-    id: string
-  ) => pendingAnswers.find((a) => a.id === id)) as never)
+  mocked(getAnswer).mockImplementation((async (_tx: unknown, id: string) =>
+    pendingAnswers.find((a) => a.id === id)) as never)
   mocked(getDrizzlePriceSnapshot).mockImplementation((async (
     _pg: unknown,
     id: string
@@ -192,21 +179,15 @@ type ContractWrite = {
   p?: number
 }
 const contractWrites = () =>
-  mocked(updateContract).mock.calls.map(([, id, update]) => ({
-    id,
-    update: update as ContractWrite,
-  }))
-
-// A transaction that is run twice: `between` happens after the first run,
-// which doesn't commit.
-const runTwice = (between: () => void) =>
-  mocked(runTransactionWithRetries).mockImplementation((async (
-    fn: (t: typeof tx) => unknown
-  ) => {
-    await fn(tx)
-    between()
-    return fn(tx)
-  }) as never)
+  mocked(updateData)
+    .mock.calls.filter(([, table]) => table === 'contracts')
+    .map(([, , , values]) => {
+      const { id, ...update } = values as { id: string } & ContractWrite
+      return { id, update }
+    })
+// What the drizzle of answers' own pending wrote: one answer a write.
+const answerWrites = () =>
+  mocked(updateAnswers).mock.calls.map(([, , [update]]) => update)
 
 describe("the drizzle of a market's pending liquidity", () => {
   it('goes in where the price is where it has been', async () => {
@@ -215,7 +196,7 @@ describe("the drizzle of a market's pending liquidity", () => {
     await drizzleLiquidity()
 
     // Half of 30% of the 100 pending, at 40%.
-    expect(updateContract).toHaveBeenCalledTimes(1)
+    expect(contractWrites()).toHaveLength(1)
     const [{ id, update }] = contractWrites()
     expect(id).toBe('b')
     expect(update.subsidyPool).toBeCloseTo(85, 9)
@@ -233,7 +214,7 @@ describe("the drizzle of a market's pending liquidity", () => {
     snapshots.b = snapshot({ market: { ...at(0.4), referenceProbs: [0.2] } })
     await drizzleLiquidity()
 
-    expect(updateContract).not.toHaveBeenCalled()
+    expect(contractWrites()).toEqual([])
     expect(logged('have not settled')).toBe(true)
     expect(logged('left 1 markets and answers pending')).toBe(true)
     // Waiting is not a failure.
@@ -245,87 +226,35 @@ describe("the drizzle of a market's pending liquidity", () => {
     markets.b = binary('b', 0.41, 100)
     snapshots.b = snapshot({ market: at(0.4) })
     await drizzleLiquidity()
-    expect(updateContract).not.toHaveBeenCalled()
+    expect(contractWrites()).toEqual([])
     expect(logged('changed while it was being checked')).toBe(true)
     expect(log.error).not.toHaveBeenCalled()
   })
 
-  it("locks the market's row, then reads the prices, then the market, each time its transaction is run", async () => {
+  it('reads the prices, then the market, on its transaction, before writing anything', async () => {
     markets.b = binary('b', 0.4, 100)
     snapshots.b = snapshot({ market: at(0.4) })
-    runTwice(() => undefined)
     await drizzleLiquidity()
 
-    expect(getDrizzlePriceSnapshot).toHaveBeenCalledTimes(2)
-    expect(getContract).toHaveBeenCalledTimes(2)
-    // The prices on the scheduler's own connection, not the transaction's.
-    for (const [client] of mocked(getDrizzlePriceSnapshot).mock.calls)
-      expect(client).toBe(pg)
-    // And the answers' rows, before the prices are read.
-    const answerLocks = tx.manyOrNone.mock.calls
-      .map((call, i) => ({
-        sql: call[0],
-        order: tx.manyOrNone.mock.invocationCallOrder[i],
-      }))
-      .filter(({ sql }) => /from answers where contract_id = \$1/.test(sql))
-    expect(answerLocks).toHaveLength(2)
-    const lockCalls = tx.oneOrNone.mock.calls
-      .map((call, i) => ({
-        sql: call[0],
-        order: tx.oneOrNone.mock.invocationCallOrder[i],
-      }))
-      .filter(({ sql }) => /from contracts where id = \$1 for update/.test(sql))
-    expect(lockCalls).toHaveLength(2)
-    const checks = callOrder(getDrizzlePriceSnapshot)
-    const reads = callOrder(getContract)
-    for (const attempt of [0, 1]) {
-      expect(lockCalls[attempt].order).toBeLessThan(answerLocks[attempt].order)
-      expect(answerLocks[attempt].order).toBeLessThan(checks[attempt])
-      expect(lockCalls[attempt].order).toBeLessThan(checks[attempt])
-      expect(checks[attempt]).toBeLessThan(reads[attempt])
-    }
-    expect(reads[0]).toBeLessThan(lockCalls[1].order)
-  })
-
-  it('decides again each time its transaction is run again', async () => {
-    // The first run adds at 40% and fails to commit, as a bet got in first;
-    // the second finds that bet's price.
-    markets.b = binary('b', 0.4, 100)
-    snapshots.b = snapshot({ market: at(0.4) })
-    runTwice(() => (markets.b = binary('b', 0.6, 100)))
-    await drizzleLiquidity()
-    // Only the run that was rolled back wrote.
-    expect(updateContract).toHaveBeenCalledTimes(1)
-    expect(logged('left 1 markets and answers pending')).toBe(true)
-    expect(logged('left the subsidy of b pending')).toBe(true)
-
-    // The other way round: the run that counts added, so nothing waits, and
-    // nothing says it did.
-    jest.clearAllMocks()
-    markets.b = binary('b', 0.6, 100)
-    runTwice(() => (markets.b = binary('b', 0.4, 100)))
-    await drizzleLiquidity()
-    expect(updateContract).toHaveBeenCalledTimes(1)
-    expect(logged('markets and answers pending')).toBe(false)
-    expect(logged('left the subsidy')).toBe(false)
-
-    // Or the run that counts found nothing left to add.
-    jest.clearAllMocks()
-    markets.b = binary('b', 0.6, 100)
-    runTwice(() => (markets.b = binary('b', 0.6, 0)))
-    await drizzleLiquidity()
-    expect(updateContract).not.toHaveBeenCalled()
-    expect(logged('markets and answers pending')).toBe(false)
-    expect(logged('left the subsidy')).toBe(false)
-
-    // Or the prices read for the second run have settled.
-    jest.clearAllMocks()
-    markets.b = binary('b', 0.4, 100)
-    snapshots.b = snapshot({ market: { ...at(0.4), referenceProbs: [0.2] } })
-    runTwice(() => (snapshots.b = snapshot({ market: at(0.4) })))
-    await drizzleLiquidity()
-    expect(updateContract).toHaveBeenCalledTimes(1)
-    expect(logged('left the subsidy')).toBe(false)
+    expect(getDrizzlePriceSnapshot).toHaveBeenCalledTimes(1)
+    expect(getContract).toHaveBeenCalledTimes(1)
+    // On the transaction: in the write coordinator nothing changes a price
+    // between the check and the write.
+    expect(mocked(getDrizzlePriceSnapshot).mock.calls[0][0]).toBe(tx)
+    expect(mocked(getContract).mock.calls[0][0]).toBe(tx)
+    expect(mocked(updateData).mock.calls[0][0]).toBe(tx)
+    const [check] = callOrder(getDrizzlePriceSnapshot)
+    const [read] = callOrder(getContract)
+    const [write] = callOrder(updateData)
+    expect(check).toBeLessThan(read)
+    expect(read).toBeLessThan(write)
+    // No row locks.
+    const sqls = [
+      ...tx.oneOrNone.mock.calls,
+      ...tx.manyOrNone.mock.calls,
+      ...tx.none.mock.calls,
+    ].map(([sql]) => sql)
+    expect(sqls.filter((sql) => /for update/.test(sql))).toEqual([])
   })
 
   it('stays pending, and says so loudly, when the check cannot be made', async () => {
@@ -345,13 +274,13 @@ describe("the drizzle of a market's pending liquidity", () => {
     markets.b = binary('b', 0.4, 100)
     // The market was not there when the check looked.
     await drizzleLiquidity()
-    expect(updateContract).not.toHaveBeenCalled()
+    expect(contractWrites()).toEqual([])
     expect(logged('no price check')).toBe(true)
 
     // The check has no price for it.
     snapshots.b = snapshot({})
     await drizzleLiquidity()
-    expect(updateContract).not.toHaveBeenCalled()
+    expect(contractWrites()).toEqual([])
     expect(logged('has not seen')).toBe(true)
   })
 
@@ -364,7 +293,7 @@ describe("the drizzle of a market's pending liquidity", () => {
     })
     await drizzleLiquidity()
     expect(updateAnswers).not.toHaveBeenCalled()
-    expect(updateContract).not.toHaveBeenCalled()
+    expect(contractWrites()).toEqual([])
     expect(logged('have not settled')).toBe(true)
 
     snapshots.m = snapshot({ answers: { a1: at(0.6), a2: at(0.4) } })
@@ -411,7 +340,7 @@ describe("the drizzle of a market's pending liquidity", () => {
       return snapshots.b
     }) as never)
     await drizzleLiquidity()
-    expect(updateContract).not.toHaveBeenCalled()
+    expect(contractWrites()).toEqual([])
     expect(logged('a check that took too long')).toBe(true)
 
     // A second is fine.
@@ -421,7 +350,7 @@ describe("the drizzle of a market's pending liquidity", () => {
       return snapshots.b
     }) as never)
     await drizzleLiquidity()
-    expect(updateContract).toHaveBeenCalledTimes(1)
+    expect(contractWrites()).toHaveLength(1)
   })
 
   it('waits the same way on a multiple choice market and for one answer', async () => {
@@ -442,7 +371,6 @@ describe("the drizzle of a market's pending liquidity", () => {
     }) as never)
     await drizzleLiquidity()
     expect(updateAnswers).not.toHaveBeenCalled()
-    expect(updateAnswer).not.toHaveBeenCalled()
     expect(
       logged('left the subsidy of m pending: a check that took too long')
     ).toBe(true)
@@ -532,9 +460,9 @@ describe("the drizzle of an answer's own pending liquidity", () => {
     })
     await drizzleLiquidity()
 
-    expect(updateAnswer).toHaveBeenCalledTimes(1)
-    const [, id, update] = mocked(updateAnswer).mock.calls[0]
-    expect(id).toBe('a1')
+    expect(answerWrites()).toHaveLength(1)
+    const [update] = answerWrites()
+    expect(update.id).toBe('a1')
     // Half of 40% of the 40 pending.
     expect(update.subsidyPool).toBeCloseTo(32, 9)
     expect(update.prob).toBeCloseTo(0.3, 9)
@@ -542,7 +470,7 @@ describe("the drizzle of an answer's own pending liquidity", () => {
     expect(logged('left the subsidy of answer a2 pending')).toBe(true)
   })
 
-  it("reads the prices in the answer's transaction, once its row is locked", async () => {
+  it("reads the answer, then its prices, in the answer's transaction, before writing it", async () => {
     pendingAnswers = [answer('a1', 'm', 0.3, 40), answer('a2', 'm', 0.6, 40)]
     markets.m = multi('m', false, pendingAnswers, 0)
     snapshots.m = snapshot({ answers: { a1: at(0.3), a2: at(0.6) } })
@@ -560,14 +488,16 @@ describe("the drizzle of an answer's own pending liquidity", () => {
       ['m', 'a1'],
       ['m', 'a2'],
     ])
-    const locks = callOrder(getAnswerForUpdate)
+    const reads = callOrder(getAnswer)
     const checks = callOrder(getDrizzlePriceSnapshot)
-    const writes = callOrder(updateAnswer)
+    const writes = callOrder(updateAnswers)
     expect(writes).toHaveLength(2)
-    // Each answer: lock, then check, then write.
-    expect(Math.min(...locks)).toBeLessThan(Math.min(...checks))
+    for (const [client] of mocked(updateAnswers).mock.calls)
+      expect(client).toBe(tx)
+    // Each answer: read, then check, then write.
+    expect(Math.min(...reads)).toBeLessThan(Math.min(...checks))
     expect(Math.min(...checks)).toBeLessThan(Math.min(...writes))
-    expect(Math.max(...locks)).toBeLessThan(Math.max(...checks))
+    expect(Math.max(...reads)).toBeLessThan(Math.max(...checks))
     expect(Math.max(...checks)).toBeLessThan(Math.max(...writes))
   })
 
@@ -577,7 +507,7 @@ describe("the drizzle of an answer's own pending liquidity", () => {
     markets.m = multi('m', false, pendingAnswers, 0)
     snapshots.m = snapshot({ answers: { a1: at(0.995) } })
     await drizzleLiquidity()
-    expect(updateAnswer).not.toHaveBeenCalled()
+    expect(updateAnswers).not.toHaveBeenCalled()
     expect(getDrizzlePriceSnapshot).not.toHaveBeenCalled()
   })
 
@@ -588,7 +518,7 @@ describe("the drizzle of an answer's own pending liquidity", () => {
       answers: { a1: at(0.3), a2: { ...at(0.7), referenceProbs: [0.3] } },
     })
     await drizzleLiquidity()
-    expect(mocked(updateAnswer).mock.calls.map(([, id]) => id)).toEqual(['a1'])
+    expect(answerWrites().map((u) => u.id)).toEqual(['a1'])
   })
 
   it('stays pending, and says so loudly once a market, when the check cannot be made', async () => {
@@ -604,7 +534,7 @@ describe("the drizzle of an answer's own pending liquidity", () => {
     await drizzleLiquidity()
 
     // The other market's answer is not held up.
-    expect(mocked(updateAnswer).mock.calls.map(([, id]) => id)).toEqual(['b1'])
+    expect(answerWrites().map((u) => u.id)).toEqual(['b1'])
     // Once for the market, not once per answer.
     expect(log.error).toHaveBeenCalledTimes(1)
     expect(loggedErrors()[0][0]).toContain('m')
@@ -616,16 +546,13 @@ describe("the drizzle of an answer's own pending liquidity", () => {
     markets.n = multi('n', false, pendingAnswers.slice(1), 0)
     snapshots.m = snapshot({ answers: { a1: at(0.3) } })
     snapshots.n = snapshot({ answers: { b1: at(0.5) } })
-    mocked(getAnswerForUpdate).mockImplementation((async (
-      _tx: unknown,
-      id: string
-    ) => {
+    mocked(getAnswer).mockImplementation((async (_tx: unknown, id: string) => {
       if (id === 'a1') throw new Error('the row is gone')
       return pendingAnswers.find((a) => a.id === id)
     }) as never)
     await drizzleLiquidity()
 
-    expect(mocked(updateAnswer).mock.calls.map(([, id]) => id)).toEqual(['b1'])
+    expect(answerWrites().map((u) => u.id)).toEqual(['b1'])
     expect(log.error).toHaveBeenCalledTimes(1)
     expect(loggedErrors()[0][0]).toContain('a1')
   })
@@ -635,12 +562,12 @@ describe("the drizzle of an answer's own pending liquidity", () => {
     markets.m = multi('m', true, pendingAnswers, 0)
     // The market was not there when the check looked.
     await drizzleLiquidity()
-    expect(updateAnswer).not.toHaveBeenCalled()
+    expect(updateAnswers).not.toHaveBeenCalled()
     expect(logged('no price check')).toBe(true)
 
     snapshots.m = snapshot({ answers: {} })
     await drizzleLiquidity()
-    expect(updateAnswer).not.toHaveBeenCalled()
+    expect(updateAnswers).not.toHaveBeenCalled()
     expect(logged('has not seen')).toBe(true)
 
     snapshots.m = snapshot({
@@ -648,7 +575,7 @@ describe("the drizzle of an answer's own pending liquidity", () => {
       answerAddedInWindow: true,
     })
     await drizzleLiquidity()
-    expect(updateAnswer).not.toHaveBeenCalled()
+    expect(updateAnswers).not.toHaveBeenCalled()
     expect(logged('answer added')).toBe(true)
   })
 })
@@ -658,7 +585,7 @@ describe("the drizzle of a market's pending liquidity, past the magnitude limit 
     markets.b = { ...binary('b', 0.4, 100), subsidyPool: 2e15 }
     snapshots.b = snapshot({ market: at(0.4) })
     await drizzleLiquidity()
-    expect(updateContract).not.toHaveBeenCalled()
+    expect(contractWrites()).toEqual([])
     expect(logged('too large')).toBe(true)
     // An answer past it waits too.
     markets.b = binary('b', 0.4, 0)
@@ -666,7 +593,7 @@ describe("the drizzle of a market's pending liquidity, past the magnitude limit 
     snapshots.b = snapshot({ answers: { a: at(0.4) } })
     jest.clearAllMocks()
     await drizzleLiquidity()
-    expect(updateAnswer).not.toHaveBeenCalled()
+    expect(updateAnswers).not.toHaveBeenCalled()
     expect(logged('too large')).toBe(true)
   })
 
@@ -674,17 +601,14 @@ describe("the drizzle of a market's pending liquidity, past the magnitude limit 
     markets.b = binary('b', 0.4, 100)
     snapshots.b = snapshot({ market: at(0.4) })
     const committed = jest.fn()
-    mocked(runTransactionWithRetries).mockImplementation((async (
-      fn: (t: typeof tx) => unknown
-    ) => {
+    pg.tx.mockImplementationOnce(async (fn: (t: typeof tx) => unknown) => {
       const result = await fn(tx)
       committed()
       return result
-    }) as never)
-    await drizzleLiquidity()
-    expect(mocked(updateContract).mock.calls[0][3]).toEqual({
-      broadcast: false,
     })
+    await drizzleLiquidity()
+    // Staged in the transaction, and announced after it.
+    expect(mocked(updateData).mock.calls[0][0]).toBe(tx)
     expect(broadcastUpdatedContract).toHaveBeenCalledTimes(1)
     expect(callOrder(committed)[0]).toBeLessThan(
       callOrder(broadcastUpdatedContract)[0]
@@ -703,7 +627,7 @@ describe("the drizzle of a market's pending liquidity, at the magnitude limit", 
     markets.b = { ...binary('b', 0.5, 2e8), pool: { YES: 9.9e8, NO: 9.9e8 } }
     snapshots.b = snapshot({ market: at(0.5) })
     await drizzleLiquidity()
-    expect(updateContract).not.toHaveBeenCalled()
+    expect(contractWrites()).toEqual([])
     expect(logged('too large')).toBe(true)
     // An answer's pool, the same.
     markets.b = binary('b', 0.5, 0)
@@ -713,7 +637,7 @@ describe("the drizzle of a market's pending liquidity, at the magnitude limit", 
     snapshots.b = snapshot({ answers: { a: at(0.5) } })
     jest.clearAllMocks()
     await drizzleLiquidity()
-    expect(updateAnswer).not.toHaveBeenCalled()
+    expect(updateAnswers).not.toHaveBeenCalled()
     expect(logged('too large')).toBe(true)
   })
 })
@@ -733,7 +657,7 @@ describe("the drizzle of an independent market's pending liquidity, at the magni
     snapshots.m = snapshot({ answers: { a: at(0.5), b: at(0.995) } })
     await drizzleLiquidity()
     expect(updateAnswers).not.toHaveBeenCalled()
-    expect(updateContract).not.toHaveBeenCalled()
+    expect(contractWrites()).toEqual([])
     expect(logged('too large')).toBe(true)
     // Within it, the run goes as before.
     markets.m = multi(
@@ -744,7 +668,7 @@ describe("the drizzle of an independent market's pending liquidity, at the magni
     )
     jest.clearAllMocks()
     await drizzleLiquidity()
-    expect(updateContract).toHaveBeenCalledTimes(1)
+    expect(contractWrites()).toHaveLength(1)
   })
 
   it('drizzles past an answer it leaves as it is, with both sides at the limit (the GPT reviewer: it held the run)', async () => {
@@ -768,8 +692,9 @@ describe("the drizzle of an independent market's pending liquidity, at the magni
     const updates = mocked(updateAnswers).mock.calls[0][2]
     expect(updates.map((u) => u.id)).toEqual(['a'])
     expect(updates[0].poolYes).toBeCloseTo(507.5, 9)
-    expect(tx.oneOrNone).toHaveBeenCalledWith(
-      expect.stringContaining('subsidy_pool = coalesce(subsidy_pool, 0) + $1'),
+    // Its share on its pending, as read and added to.
+    expect(tx.none).toHaveBeenCalledWith(
+      'update answers set subsidy_pool = $1 where id = $2',
       [7.5, 'b']
     )
     expect(contractWrites()).toEqual([{ id: 'm', update: { subsidyPool: 85 } }])
@@ -791,7 +716,7 @@ describe("the drizzle of an independent market's pending liquidity, a hair under
     snapshots.m = snapshot({ answers: { a: at(0.5), b: at(0.995) } })
     await drizzleLiquidity()
     expect(updateAnswers).not.toHaveBeenCalled()
-    expect(updateContract).not.toHaveBeenCalled()
+    expect(contractWrites()).toEqual([])
     expect(logged('too large')).toBe(true)
   })
 })

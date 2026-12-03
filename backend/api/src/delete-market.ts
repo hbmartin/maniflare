@@ -2,20 +2,15 @@ import { getContract, log } from 'shared/utils'
 import { APIError, APIHandler } from './helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { updateContract } from 'shared/supabase/contracts'
-import { betsQueue } from 'shared/helpers/fn-queue'
 import { Actor, isAdmin } from 'shared/helpers/auth'
 
 export const deleteMarket: APIHandler<'delete-market'> = async (
   props,
   auth
 ) => {
-  const { contractId } = props
-  // Share the bets queue with unresolve so the resolved-N/A check below can't
-  // go stale between the read and the write.
-  return await betsQueue.enqueueFn(
-    () => deleteMarketMain(contractId, auth),
-    [contractId]
-  )
+  // In the write coordinator, with unresolve, so the resolved-N/A check below
+  // can't go stale between the read and the write.
+  return await deleteMarketMain(props.contractId, auth)
 }
 
 const deleteMarketMain = async (contractId: string, actor: Actor) => {

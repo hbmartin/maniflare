@@ -2,12 +2,11 @@
 // database adapter. Payout inputs are empty; no live database or network is used.
 jest.mock('./supabase/init', () => ({
   createSupabaseDirectClient: jest.fn(),
-  SERIAL_MODE: {},
 }))
 jest.mock('./utils', () => ({
   getContractAndMetricsAndLiquidities: jest.fn(),
   isProd: () => true,
-  log: jest.fn(),
+  log: Object.assign(jest.fn(), { warn: jest.fn(), error: jest.fn() }),
 }))
 jest.mock('./helpers/user-contract-loans', () => ({
   getLoanTrackingForContract: jest.fn().mockResolvedValue([]),
@@ -21,18 +20,25 @@ jest.mock('./helpers/user-contract-metrics', () => ({
   bulkUpdateContractMetricsQuery: () => 'select 1',
 }))
 jest.mock('./supabase/answers', () => ({
-  updateAnswer: jest.fn(),
-  updateAnswers: jest.fn(),
+  partialAnswerToRow: (answer: unknown) => answer,
 }))
 jest.mock('./supabase/users', () => ({
+  broadcastUserUpdates: jest.fn(),
   bulkIncrementBalancesQuery: () => 'select 1',
+  projectBalances: jest.fn().mockResolvedValue([]),
 }))
 jest.mock('./supabase/utils', () => ({
   bulkInsertQuery: () => 'select 1',
+  bulkUpdateQuery: () => 'select 1',
   updateDataQuery: () => 'update contracts',
 }))
-jest.mock('./txn/run-txn', () => ({ txnToRow: jest.fn() }))
+jest.mock('./txn/run-txn', () => ({
+  insertTxnQuery: jest.fn(),
+  newTxn: jest.fn(),
+  txnToRow: jest.fn(),
+}))
 jest.mock('./websockets/helpers', () => ({
+  broadcastUpdatedAnswers: jest.fn(),
   broadcastUpdatedContract: jest.fn(),
   broadcastUpdatedMetrics: jest.fn(),
 }))
@@ -45,6 +51,7 @@ import {
   SupabaseTransaction,
 } from './supabase/init'
 import { getContractAndMetricsAndLiquidities } from './utils'
+import { recordContractEdit } from './record-contract-edit'
 import { broadcastUpdatedContract } from './websockets/helpers'
 import { createContractResolvedNotifications } from './create-notification'
 import { resolveMarketHelper } from './resolve-market-helpers'
@@ -66,18 +73,12 @@ const contract = {
 } as unknown as MarketContract
 const user = { id: 'sports' } as User
 const multi = jest.fn().mockResolvedValue([[], [], [], []])
-// The market's row lock.
-const lock = jest.fn().mockResolvedValue({})
 const commit = jest.fn().mockResolvedValue(undefined)
+// The write coordinator's transaction: reads run as they come, and the
+// writes are committed together once the work returns.
 const tx = jest.fn(
-  async (
-    _options: unknown,
-    work: (task: SupabaseTransaction) => Promise<unknown>
-  ) => {
-    const result = await work({
-      multi,
-      oneOrNone: lock,
-    } as unknown as SupabaseTransaction)
+  async (work: (task: SupabaseTransaction) => Promise<unknown>) => {
+    const result = await work({ multi } as unknown as SupabaseTransaction)
     await commit()
     return result
   }
@@ -142,8 +143,8 @@ it('does not report commit when the commit acknowledgement is lost', async () =>
   expect(broadcastUpdatedContract).not.toHaveBeenCalled()
 })
 
-it('reports no transaction work when connection acquisition fails', async () => {
-  const error = new Error('connection acquisition failed')
+it('reports no transaction work when the transaction fails to start', async () => {
+  const error = new Error('coordinator unavailable')
   tx.mockRejectedValueOnce(error)
   const observe = jest.fn()
   await expect(
@@ -229,18 +230,18 @@ it('awaits an asynchronous refusal on the native transaction before any payout w
   expect(broadcastUpdatedContract).not.toHaveBeenCalled()
 })
 
-it("locks the market's row as the first statement of its transaction, before it reads or writes anything", async () => {
+it("records the resolution's edit under its key, in its transaction, before the one batch of writes", async () => {
   await resolveMarketHelper(contract, user, user, { outcome: 'YES' })
-  expect(lock).toHaveBeenCalledTimes(1)
-  expect(lock.mock.calls[0]).toEqual([
-    'select 1 from contracts where id = $1 for update',
-    ['game'],
-  ])
-  const locked = lock.mock.invocationCallOrder[0]
-  expect(locked).toBeLessThan(
-    jest.mocked(getContractAndMetricsAndLiquidities).mock.invocationCallOrder[0]
-  )
-  expect(locked).toBeLessThan(multi.mock.invocationCallOrder[0])
+  expect(multi).toHaveBeenCalledTimes(1)
+  const [[recorded, editorId, , key, transaction]] =
+    jest.mocked(recordContractEdit).mock.calls
+  expect(recorded).toBe(contract)
+  expect(editorId).toBe('sports')
+  expect(key).toMatch(/^resolution:market:\d+$/)
+  expect(transaction).toEqual(expect.objectContaining({ multi }))
+  expect(
+    jest.mocked(recordContractEdit).mock.invocationCallOrder[0]
+  ).toBeLessThan(multi.mock.invocationCallOrder[0])
 })
 
 it('tells a provider of their liquidity payout only where it is Ṁ0.001 or more, on a binary market too', async () => {

@@ -16,7 +16,7 @@ import {
 import { updateData } from 'shared/supabase/utils'
 import { anythingToRichText } from 'shared/tiptap'
 import { sanitizeJsonContent } from 'shared/utils'
-import { runTxnInBetQueue } from 'shared/txn/run-txn'
+import { transfer } from 'shared/txn/transfer'
 import { getContract, getUser, log } from 'shared/utils'
 import { broadcastNewComment } from 'shared/websockets/helpers'
 import { APIError, type APIHandler, AuthedUser } from './helpers/endpoint'
@@ -170,17 +170,15 @@ export const createCommentOnContractInternal = async (
     continue: async () => {
       announce()
       if (isApi) {
-        await pg.tx((tx) =>
-          runTxnInBetQueue(tx, {
-            category: 'BOT_COMMENT_FEE',
-            token: 'M$',
-            fromId: creator.id,
-            fromType: 'USER',
-            toId: 'BANK',
-            toType: 'BANK',
-            amount: FLAT_COMMENT_FEE,
-          })
-        )
+        await transfer({
+          category: 'BOT_COMMENT_FEE',
+          token: 'M$',
+          fromId: creator.id,
+          fromType: 'USER',
+          toId: 'BANK',
+          toType: 'BANK',
+          amount: FLAT_COMMENT_FEE,
+        })
       }
       let updatedComment = comment
       if (!replyToBetId) {

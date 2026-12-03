@@ -9,7 +9,8 @@ import {
   toNotificationQuestType,
 } from 'common/quest'
 import { QuestRewardTxn } from 'common/txn'
-import { runTxnOutsideBetQueue } from 'shared/txn/run-txn'
+import { runTxn } from 'shared/txn/run-txn'
+import { command } from 'shared/coordinator/commands'
 import {
   createSupabaseDirectClient,
   SupabaseDirectClient,
@@ -19,7 +20,7 @@ import { createQuestPayoutNotification } from 'shared/create-notification'
 import { setQuestScoreValue } from 'shared/supabase/quest-scores'
 import { pacificStartOfDayMs } from 'common/streak-snapshot'
 import { HOUR_MS } from 'common/util/time'
-import { log } from 'shared/utils'
+import { getUser, log } from 'shared/utils'
 
 // Pays the daily sharing quest once the user has shared a question today. Safe
 // to call any number of times, from any request: it pays whenever today's share
@@ -55,8 +56,9 @@ export const completeSharingQuest = async (user: User) => {
   log('completing quest', { questType, userId: user.id, count, ...period })
   if (count < requiredCount) return { count }
 
-  // Unlocked pre-check, so users who share many questions a day don't take the
-  // user row lock on every share. awardQuestBonus re-checks under the lock.
+  // A pre-check outside the write coordinator, so users who share many
+  // questions a day don't queue behind trades on every share. awardQuestBonus
+  // checks again inside it.
   const pg = createSupabaseDirectClient()
   const paid = await getQuestTypesPaidForPeriod(pg, user.id, period)
   if (paid.includes(questType)) return { count }
@@ -141,8 +143,9 @@ const payMarketCreationQuests = async (
   weekStart: number,
   count: number
 ) => {
-  // Unlocked pre-check, so prolific creators don't take the user row lock on
-  // every question. awardQuestBonus re-checks under the lock.
+  // A pre-check outside the write coordinator, so prolific creators don't
+  // queue behind trades on every question. awardQuestBonus checks again
+  // inside it.
   const unpaid = await getUnpaidMarketCreationQuests(
     createSupabaseDirectClient(),
     user.id,
@@ -237,54 +240,60 @@ const getQuestTypesPaidForPeriod = async (
   )
 
 // Pays the quest's reward once per period. Returns null if it already paid out
-// for the period, and no txn if the multiplier makes the reward zero. It pays
-// outside the bets queue, so it never waits on a bet of the user's.
-const awardQuestBonus = async (
-  user: User,
-  questType: QuestType,
-  period: QuestPeriod
-) => {
-  const pg = createSupabaseDirectClient()
-  return await pg.tx(async (tx) => {
-    // Two concurrent calls (or two questions created at once) can both pass
-    // the check below and both pay, until the write coordinator serializes
-    // payouts (Phase 3 of the Cloudflare port).
-    const paid = await getQuestTypesPaidForPeriod(tx, user.id, period)
-    if (paid.includes(questType)) return null
+// for the period, and no txn if the multiplier makes the reward zero. Runs in
+// the write coordinator, so two calls for one period can't both pay.
+const awardQuestBonus = (user: User, questType: QuestType, period: QuestPeriod) =>
+  payQuestReward({ userId: user.id, questType, period }, { uid: user.id })
 
-    // Bonus-blocked users (e.g. super-banned) earn a reduced 0.2x.
-    const questMultiplier = isBonusBlocked(user) ? 0.2 : 1
-    const { rewardAmount: baseReward, requiredCount } = QUEST_DETAILS[questType]
-    const rewardAmount = Math.round(baseReward * questMultiplier * 100) / 100
-    // runTxn rejects non-positive amounts.
-    if (!(rewardAmount > 0)) return { txn: undefined, bonusAmount: 0 }
+const payQuestReward = command(
+  'quest-reward',
+  async ({
+    userId,
+    questType,
+    period,
+  }: {
+    userId: string
+    questType: QuestType
+    period: QuestPeriod
+  }) => {
+    const pg = createSupabaseDirectClient()
+    const user = await getUser(userId, pg)
+    if (!user) return null
+    return await pg.tx(async (tx) => {
+      const paid = await getQuestTypesPaidForPeriod(tx, user.id, period)
+      if (paid.includes(questType)) return null
 
-    const bonusTxnData = {
-      questType,
-      // The quest's required count, not the count seen, as every reward before
-      // periodStart did: API instances still on older code during a deploy
-      // only treat a SHARES or MARKETS_CREATED reward with questCount 1 as
-      // already paid.
-      questCount: requiredCount,
-      periodStart: period.periodStart,
-      questMultiplier,
-    }
+      // Bonus-blocked users (e.g. super-banned) earn a reduced 0.2x.
+      const questMultiplier = isBonusBlocked(user) ? 0.2 : 1
+      const { rewardAmount: baseReward, requiredCount } =
+        QUEST_DETAILS[questType]
+      const rewardAmount = Math.round(baseReward * questMultiplier * 100) / 100
+      // runTxn rejects non-positive amounts.
+      if (!(rewardAmount > 0)) return { txn: undefined, bonusAmount: 0 }
 
-    const bonusTxn: Omit<QuestRewardTxn, 'id' | 'createdTime'> = {
-      fromId: 'BANK',
-      fromType: 'BANK',
-      toId: user.id,
-      toType: 'USER',
-      amount: rewardAmount,
-      token: 'M$',
-      category: 'QUEST_REWARD',
-      data: bonusTxnData,
-    }
-    // Locking is done above, so don't queue.
-    const txn = await runTxnOutsideBetQueue(tx, bonusTxn)
-    return { txn, bonusAmount: rewardAmount }
-  })
-}
+      const bonusTxnData = {
+        questType,
+        // The quest's required count, not the count seen.
+        questCount: requiredCount,
+        periodStart: period.periodStart,
+        questMultiplier,
+      }
+
+      const bonusTxn: Omit<QuestRewardTxn, 'id' | 'createdTime'> = {
+        fromId: 'BANK',
+        fromType: 'BANK',
+        toId: user.id,
+        toType: 'USER',
+        amount: rewardAmount,
+        token: 'M$',
+        category: 'QUEST_REWARD',
+        data: bonusTxnData,
+      }
+      const txn = await runTxn(tx, bonusTxn)
+      return { txn, bonusAmount: rewardAmount }
+    })
+  }
+)
 
 export async function getUserShareEventsCount(
   userId: string,

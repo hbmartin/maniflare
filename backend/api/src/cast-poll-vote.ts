@@ -1,8 +1,8 @@
 import { PollContract, PollType } from 'common/contract'
 import { PollOption } from 'common/poll-option'
 import { createVotedOnPollNotification } from 'shared/create-notification'
-import { pollQueue } from 'shared/helpers/fn-queue'
-import { updateContract } from 'shared/supabase/contracts'
+import { updateData } from 'shared/supabase/utils'
+import { broadcastUpdatedContract } from 'shared/websockets/helpers'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getContract, getUser } from 'shared/utils'
 import { APIError, APIHandler } from './helpers/endpoint'
@@ -12,15 +12,13 @@ export const castpollvote: APIHandler<'cast-poll-vote'> =
   onlyUsersWhoCanPerformAction('pollVote', async (props, auth) => {
     const { contractId, voteId, voteIds, rankedVoteIds } = props
 
-    return await pollQueue.enqueueFn(
-      () =>
-        castPollVoteMain(contractId, auth.uid, {
-          voteId,
-          voteIds,
-          rankedVoteIds,
-        }),
-      [contractId]
-    )
+    // In the write coordinator, so two votes can't count from the same
+    // read of the poll.
+    return await castPollVoteMain(contractId, auth.uid, {
+      voteId,
+      voteIds,
+      rankedVoteIds,
+    })
   })
 
 type VoteInput = {
@@ -136,10 +134,17 @@ const castPollVoteMain = async (
     })
 
     // Update contract with new vote counts
-    await updateContract(t, contractId, {
+    const update = {
       options: updatedOptions,
       uniqueBettorCount: contract.uniqueBettorCount + 1,
-    })
+    }
+    await updateData(t, 'contracts', 'id', { id: contractId, ...update })
+    t.afterCommit(() =>
+      broadcastUpdatedContract(contract.visibility, {
+        id: contractId,
+        ...update,
+      })
+    )
 
     // Create vote rows
     // For multi-select/ranked-choice, we create one row per option voted
@@ -165,7 +170,9 @@ const castPollVoteMain = async (
       ? res.votedOptions[0]?.text ?? ''
       : res.votedOptions.map((o) => o.text).join(', ')
 
-  await createVotedOnPollNotification(user, notificationText, res.contract)
-
-  return { status: 'success' as const, voteId: res.id }
+  return {
+    result: { status: 'success' as const, voteId: res.id },
+    continue: () =>
+      createVotedOnPollNotification(user, notificationText, res.contract),
+  }
 }

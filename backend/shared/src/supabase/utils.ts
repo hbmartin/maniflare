@@ -139,13 +139,14 @@ export async function bulkUpdateData<T extends TableName>(
   await db.runStatements(bulkUpdateDataSql(table, updates as any))
 }
 
-/** A shallow merge into the row's JSON `data`, returning the row. */
+/** A shallow merge into the row's JSON `data`, returning the row unless told not to. */
 export function updateDataQuery<T extends TableName>(
   table: T,
   idField: Column<T>,
-  data: DataUpdate<T>
+  data: DataUpdate<T>,
+  opts?: { returning?: boolean }
 ) {
-  return updateDataSql(table, idField, data as Values)
+  return updateDataSql(table, idField, data as Values, opts)
 }
 
 /** Replacement for firebase updateDoc: a shallow merge into `data`. */

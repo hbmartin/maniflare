@@ -7,6 +7,21 @@ import type { Env } from './env'
 export type RuntimeContext = {
   env: Env
   waitUntil: (promise: Promise<unknown>) => void
+  /** Set while a write-coordinator command runs (see shared/coordinator). */
+  command?: CommandScope
+  /** Set in the write coordinator: queues a command on its own lock. */
+  coordinator?: (command: {
+    name: string
+    args: unknown
+    uid?: string
+  }) => Promise<unknown>
+}
+
+export type CommandScope = {
+  /** Whether this command still holds the coordinator's lock. */
+  holdsLock: () => boolean
+  /** Work to start once the command has finished and let go of the lock. */
+  after: (() => Promise<unknown>)[]
 }
 
 const storage = new AsyncLocalStorage<RuntimeContext>()
@@ -19,5 +34,8 @@ export function getContext(): RuntimeContext {
   if (!context) throw new Error('No runtime context; run inside runWithContext')
   return context
 }
+
+/** The context, or undefined outside one (as in unit tests). */
+export const tryGetContext = () => storage.getStore()
 
 export const getEnv = () => getContext().env

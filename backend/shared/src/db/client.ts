@@ -1,5 +1,5 @@
 import { format } from './format'
-import { hasReturning, isWrite, splitStatements } from './statements'
+import { hasReturning, isNoOp, isWrite, splitStatements } from './statements'
 
 // The slice of D1's API the facade uses; D1Database satisfies it.
 export type D1Like = {
@@ -148,8 +148,15 @@ export abstract class Queryable {
   /** Runs every statement in one atomic batch and returns each one's rows. */
   async multi<T = any>(query: string, values?: unknown): Promise<T[][]> {
     const statements = splitStatements(format(query, values))
-    const needsResult = statements.some((s) => !isWrite(s) || hasReturning(s))
-    return (await this.run(statements, needsResult)).map((r) => r.rows as T[])
+    const needsResult = statements.some(
+      (s) => !isNoOp(s) && (!isWrite(s) || hasReturning(s))
+    )
+    if (needsResult)
+      return (await this.run(statements, true)).map((r) => r.rows as T[])
+    // Only writes: the no-ops a builder returns for no rows can go.
+    const writes = statements.filter((s) => !isNoOp(s))
+    if (writes.length) await this.run(writes, false)
+    return statements.map(() => [])
   }
 
   /**
@@ -158,14 +165,14 @@ export abstract class Queryable {
    * otherwise.
    */
   async runStatements(statements: string[]): Promise<void> {
-    const writes = statements.filter((s) => s.trim())
+    const writes = statements.filter((s) => s.trim() && !isNoOp(s))
     const reads = writes.filter((s) => !isWrite(s) || hasReturning(s))
     if (reads.length)
       throw new QueryResultError(
         'runStatements takes writes without returning; use multi',
         reads[0]
       )
-    await this.run(writes, false)
+    if (writes.length) await this.run(writes, false)
   }
 
   /** pg-promise's signature: `tx(cb)` or `tx(options, cb)`. */
@@ -199,6 +206,7 @@ export class Db extends Queryable {
     })
     const result = await cb(tx)
     await tx.commit()
+    tx.committed()
     return result
   }
 
@@ -213,6 +221,7 @@ export class Db extends Queryable {
 
 export class Tx extends Queryable {
   private staged: string[] = []
+  private onCommit: (() => void)[] = []
 
   protected async run(statements: string[], needsResult: boolean) {
     const writes = statements.some(isWrite)
@@ -263,10 +272,31 @@ export class Tx extends Queryable {
     )
   }
 
+  /**
+   * Runs `fn` once the transaction has committed, as broadcasts of what it
+   * wrote should; not at all if it fails.
+   */
+  afterCommit(fn: () => void) {
+    this.onCommit.push(fn)
+  }
+
   async commit() {
     const staged = this.staged
     this.staged = []
     await this.execute(staged)
+  }
+
+  /** Runs the afterCommit callbacks, once the outermost commit is done. */
+  committed() {
+    const callbacks = this.onCommit
+    this.onCommit = []
+    for (const fn of callbacks) {
+      try {
+        fn()
+      } catch (e) {
+        console.error('afterCommit callback failed', e)
+      }
+    }
   }
 }
 
@@ -293,4 +323,14 @@ async function execute(
   } catch (e) {
     throw new DbError(e, statements.join(';\n'))
   }
+}
+
+/**
+ * Runs `fn` once `db`'s transaction has committed, if it is one (Tx
+ * afterCommit), or now: what a write announces must not go out for a
+ * transaction that fails.
+ */
+export const onceCommitted = (db: Queryable, fn: () => void) => {
+  if (db instanceof Tx) db.afterCommit(fn)
+  else fn()
 }

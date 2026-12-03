@@ -1,4 +1,4 @@
-import type { Queryable, Tx, TxMode } from 'shared/db/client'
+import type { Queryable, Tx } from 'shared/db/client'
 import { as, format } from 'shared/db/format'
 import { getDb } from 'shared/runtime/db'
 
@@ -14,10 +14,3 @@ export const createSupabaseDirectClient = (_opts?: unknown) => getDb()
 
 /** pg-promise's `pgp.as` formatting helpers, on the facade's formatter. */
 export const pgp = { as: { ...as, format } }
-
-// Postgres transaction modes have no D1 equivalent. Until the write
-// coordinator (Phase 3) serializes mana-moving writes, a "serializable"
-// transaction runs in flushOnResult mode: atomic only between the points
-// where it reads a write's result. Read-only transactions need no mode.
-export const SERIAL_MODE: TxMode = 'flushOnResult'
-export const READ_ONLY_REPEATABLE_MODE: TxMode = 'strict'

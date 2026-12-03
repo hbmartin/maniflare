@@ -5,12 +5,14 @@ import {
   testDatabase,
   type TestDatabase,
 } from 'shared/test/d1'
+import { splitStatements } from 'shared/db/statements'
 import { getBettingStreakResetTimeBeforeNow } from 'shared/utils'
 import { broadcastUpdatedUser } from 'shared/websockets/helpers'
 import {
   bulkIncrementBalances,
   bulkIncrementBalancesQuery,
   incrementBalance,
+  projectBalances,
   incrementStreakQuery,
 } from './users'
 
@@ -52,26 +54,30 @@ describeSqlite('user balances and streaks', () => {
     user('a', 100)
     user('b', 50)
     user('untouched', 10)
-    const query = bulkIncrementBalancesQuery([
+    const deltas = [
       { id: 'a', balance: -30 },
       { id: 'b', balance: 5, totalDeposits: 5 },
       { id: 'a', balance: 10, totalDeposits: -2 },
-    ])
-    const [updates] = await t.db.multi(query)
-    expect(updates).toEqual(
+    ]
+    // The new balances, read before writing.
+    expect(await projectBalances(t.db, deltas)).toEqual(
       expect.arrayContaining([
         { id: 'a', balance: 80, total_deposits: 98 },
         { id: 'b', balance: 55, total_deposits: 55 },
       ])
     )
-    expect(updates).toHaveLength(2)
+    const query = bulkIncrementBalancesQuery(deltas)
+    expect(splitStatements(query)).toHaveLength(1)
+    await t.db.multi(query)
+    expect(row('a')).toMatchObject({ balance: 80, total_deposits: 98 })
+    expect(row('b')).toMatchObject({ balance: 55, total_deposits: 55 })
     expect(row('untouched').balance).toBe(10)
   })
 
-  it('returns no rows and changes nothing for no changes', async () => {
+  it('changes nothing for no changes', async () => {
     user('a', 100)
-    const [updates] = await t.db.multi(bulkIncrementBalancesQuery([]))
-    expect(updates).toEqual([])
+    expect(await projectBalances(t.db, [])).toEqual([])
+    await t.db.multi(bulkIncrementBalancesQuery([]))
     expect(row('a').balance).toBe(100)
   })
 
@@ -110,17 +116,16 @@ describeSqlite('user balances and streaks', () => {
       const lastBetTime = getBettingStreakResetTimeBeforeNow() + offset
       user('a', 0, { currentBettingStreak: streakBefore, lastBetTime })
       const newBetTime = Date.now()
-      const [[result]] = await t.db.multi(
-        incrementStreakQuery(
-          {
-            id: 'a',
-            currentBettingStreak: streakBefore,
-            lastBetTime,
-          } as User,
-          newBetTime
-        )
+      const streak = incrementStreakQuery(
+        {
+          id: 'a',
+          currentBettingStreak: streakBefore,
+          lastBetTime,
+        } as User,
+        newBetTime
       )
-      expect(result).toEqual({ streak_incremented: incremented })
+      expect(streak.incremented).toBe(!!incremented)
+      await t.db.multi(streak.query)
       expect(JSON.parse(row('a').data)).toEqual({
         currentBettingStreak: streakAfter,
         lastBetTime: newBetTime,

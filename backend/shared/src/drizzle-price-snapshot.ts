@@ -11,6 +11,7 @@ import {
   PoolDeepening,
   PricedPool,
 } from 'common/liquidity-drizzle'
+import { NOW_MS } from 'shared/db/sql'
 import { SupabaseDirectClient } from 'shared/supabase/init'
 
 // A price as the drizzle's check found it: what it was, its time-weighted
@@ -75,8 +76,7 @@ type SnapshotRow = {
 // pool had no price before it was made.
 //
 // One statement, so the pools and the bets are read as of the same moment,
-// and the window ends at that moment on the database's clock (the
-// statement's time, not its transaction's, which can be older). The price
+// and the window ends at that moment on the database's clock. The price
 // history is the bets that moved a price (prob_before <> prob_after), each
 // giving the price that stood before it. That includes a trade's legs on a
 // market's other answers, which are recorded as redemptions; rows whose two
@@ -87,22 +87,24 @@ type SnapshotRow = {
 // latest; bets from DRIZZLE_CLOCK_ERROR_MS before the opening are read too,
 // as their prices can have taken hold inside the window.
 //
-// A drizzle reads the pools it adds to under a lock that bets and new
-// answers take too, before it reads this: then nothing can have changed a
-// price in between, and the pools it reads are the ones this found
-// (getDrizzleLossWaitReason checks that they are). On a serializable
-// transaction, read this on a connection outside the transaction: one that
-// reads a busy market's bets can be made to fail by any bet anywhere (see
-// create-answer-cpmm.ts).
+// A drizzle reads this and the pools it adds to in the write coordinator,
+// where bets and new answers run too: then nothing can have changed a price
+// in between, and the pools it reads are the ones this found
+// (getDrizzleLossWaitReason checks that they are).
 export const getDrizzlePriceSnapshot = async (
   pg: SupabaseDirectClient,
   contractId: string,
   answerId?: string
 ): Promise<DrizzlePriceSnapshot | undefined> => {
-  const row = await pg.oneOrNone<SnapshotRow>(
+  const raw = await pg.oneOrNone<
+    Omit<SnapshotRow, 'pool' | 'answers' | 'moves'> & {
+      pool: string | null
+      answers: string
+      moves: string
+    }
+  >(
     `with clock as (
-      select statement_timestamp() as now_ts,
-        statement_timestamp() - $2 * interval '1 millisecond' as window_start
+      select ${NOW_MS} as now_ms, ${NOW_MS} - $2 as window_start
     ),
     market as (
       select c.id, c.mechanism, c.data, c.created_time
@@ -112,7 +114,7 @@ export const getDrizzlePriceSnapshot = async (
     moves as (
       select b.answer_id, b.created_time as stamped, b.bet_id,
         b.prob_before, b.prob_after,
-        greatest(clock.window_start,
+        max(clock.window_start,
           coalesce(a.created_time, m.created_time, clock.window_start))
           as opening
       from contract_bets b
@@ -120,23 +122,23 @@ export const getDrizzlePriceSnapshot = async (
       cross join market m
       left join answers a on a.id = b.answer_id
       where b.contract_id = $1
-        and ($4::text is null or b.answer_id = $4)
-        and b.created_time > clock.window_start - $3 * interval '1 millisecond'
+        and ($4 is null or b.answer_id = $4)
+        and b.created_time > clock.window_start - $3
         and b.prob_before is not null
         and b.prob_after is not null
         and b.prob_before <> b.prob_after
     ),
     timed as (
       select mv.*,
-        least(greatest(mv.stamped, mv.opening), clock.now_ts) as at
+        min(max(mv.stamped, mv.opening), clock.now_ms) as at
       from moves mv, clock
     ),
     segments as (
       select t.answer_id, t.at, t.prob_before, t.prob_after,
-        extract(epoch from t.at - coalesce(lag(t.at) over in_order, t.opening))
+        (t.at - coalesce(lag(t.at) over in_order, t.opening)) / 1000.0
           as seconds,
         abs(t.prob_before - lag(t.prob_after) over in_order)
-          / nullif(greatest(t.prob_before, lag(t.prob_after) over in_order), 0)
+          / nullif(max(t.prob_before, lag(t.prob_after) over in_order), 0)
           as path_break,
         t.stamped = lag(t.stamped) over in_order as tied,
         lead(t.bet_id) over in_order is null as is_last,
@@ -153,52 +155,51 @@ export const getDrizzlePriceSnapshot = async (
         max(at) as last_move,
         max(prob_after) filter (where is_last) as last_prob_after,
         coalesce(max(path_break), 0) as widest_break,
-        coalesce(bool_or(tied), false) as has_tie,
-        least(min(prob_before), min(prob_after)) as min_prob,
-        greatest(max(prob_before), max(prob_after)) as max_prob,
+        coalesce(max(tied), 0) as has_tie,
+        min(min(prob_before), min(prob_after)) as min_prob,
+        max(max(prob_before), max(prob_after)) as max_prob,
         sum(abs(prob_after - prob_before)) as total_movement,
-        bool_or(opened_in_window) as opened_in_window
+        max(opened_in_window) as opened_in_window
       from segments
       group by answer_id
     )
     select
-      (extract(epoch from clock.now_ts) * 1000)::float8 as now_ms,
-      m.mechanism,
-      m.data->'pool' as pool,
-      (m.data->>'p')::float8 as p,
-      (m.data->>'shouldAnswersSumToOne')::boolean as sums_to_one,
+      clock.now_ms as now_ms,
+      m.mechanism as mechanism,
+      m.data -> '$.pool' as pool,
+      m.data ->> '$.p' as p,
+      m.data ->> '$.shouldAnswersSumToOne' as sums_to_one,
       exists (
         select 1 from answers a
         where a.contract_id = m.id
-          and a.created_time > clock.window_start
-            - $3 * interval '1 millisecond'
+          and a.created_time > clock.window_start - $3
       ) as answer_added_in_window,
       (
-        select coalesce(jsonb_agg(jsonb_build_object(
+        select json_group_array(json_object(
           'id', a.id,
           'poolYes', a.pool_yes,
           'poolNo', a.pool_no,
           'p', a.p,
           'resolved', a.resolution is not null
-        )), '[]'::jsonb)
+        ))
         from answers a
         where a.contract_id = m.id
-          and ($4::text is null or a.id = $4)
+          and ($4 is null or a.id = $4)
       ) as answers,
       (
-        select coalesce(jsonb_agg(jsonb_build_object(
+        select json_group_array(json_object(
           'answerId', s.answer_id,
-          'weightedSeconds', s.weighted_seconds::float8,
-          'coveredSeconds', s.covered_seconds::float8,
-          'lastMoveMs', (extract(epoch from s.last_move) * 1000)::float8,
-          'lastProbAfter', s.last_prob_after::float8,
-          'widestBreak', s.widest_break::float8,
+          'weightedSeconds', s.weighted_seconds,
+          'coveredSeconds', s.covered_seconds,
+          'lastMoveMs', s.last_move,
+          'lastProbAfter', s.last_prob_after,
+          'widestBreak', s.widest_break,
           'hasTie', s.has_tie,
-          'minProb', s.min_prob::float8,
-          'maxProb', s.max_prob::float8,
-          'totalMovement', s.total_movement::float8,
+          'minProb', s.min_prob,
+          'maxProb', s.max_prob,
+          'totalMovement', s.total_movement,
           'openedInWindow', s.opened_in_window
-        )), '[]'::jsonb)
+        ))
         from by_answer s
       ) as moves
     from market m, clock`,
@@ -209,6 +210,16 @@ export const getDrizzlePriceSnapshot = async (
       answerId ?? null,
     ]
   )
+  const parse = <T>(json: unknown): T =>
+    (typeof json === 'string' ? JSON.parse(json) : json) as T
+  const row: SnapshotRow | undefined = raw
+    ? {
+        ...raw,
+        pool: parse(raw.pool),
+        answers: parse(raw.answers),
+        moves: parse(raw.moves),
+      }
+    : undefined
   if (!row) return undefined
 
   const now = Number(row.now_ms)

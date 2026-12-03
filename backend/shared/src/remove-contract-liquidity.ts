@@ -27,12 +27,10 @@ import {
 } from 'shared/helpers/liquidity-shares'
 import { createLiquidityReturnedNotifications } from 'shared/notifications/create-liquidity-returned-notifications'
 import { updateAnswers } from 'shared/supabase/answers'
-import { updateContract } from 'shared/supabase/contracts'
 import { SupabaseTransaction } from 'shared/supabase/init'
 import { insertLiquidity } from 'shared/supabase/liquidity'
-import { broadcastUserUpdates, UserUpdate } from 'shared/supabase/users'
-import { FieldVal } from 'shared/supabase/utils'
-import { runTxnOutsideBetQueue } from 'shared/txn/run-txn'
+import { updateData } from 'shared/supabase/utils'
+import { runTxns } from 'shared/txn/run-txn'
 import { getContract, getUser, log } from 'shared/utils'
 import {
   broadcastNewSubsidy,
@@ -40,11 +38,11 @@ import {
   broadcastUpdatedContract,
 } from 'shared/websockets/helpers'
 
-// A withdrawal of a market's liquidity, in the caller's transaction: the API
-// endpoint (backend/api/src/remove-liquidity.ts) and the sports kickoff job
-// both run it. The amounts all come from getLiquidityWithdrawalPlan
+// A withdrawal of a market's liquidity, in the caller's transaction, which
+// runs in the write coordinator (backend/api/src/remove-liquidity.ts). The
+// amounts all come from getLiquidityWithdrawalPlan
 // (common/src/liquidity-withdrawal.ts), worked out here from the market as
-// it is under its lock.
+// read.
 
 // Merged into the provisions and txns a withdrawal writes for the providers
 // it pays, and into nothing else: not the add rows whose pending liquidity
@@ -57,7 +55,7 @@ export type LiquidityWithdrawalProvisionData = {
 
 export type LiquidityWithdrawalWritten = {
   ok: true
-  // The plan it carried out, from the state read under the lock.
+  // The plan it carried out, from the state read.
   plan: LiquidityWithdrawalPlan
   // The market as it was read, before the withdrawal.
   contract: Contract
@@ -90,18 +88,11 @@ const refuse = (
   status: LiquidityWithdrawalRefusal['status'] = 403
 ): LiquidityWithdrawalRefusal => ({ ok: false, code, status, message })
 
-// Withdraws for `userId` from `contractId`, as `request` asks, inside `tx`.
-// Its first statement takes the market's row lock (as bets, adds, the
-// drizzle and unresolving do), held until the caller commits; taking it
-// again in the same transaction is a no-op. The answers' rows are locked
-// next, so nothing that writes them without the market's lock can change
-// what is read. A refusal is returned as data, with nothing written: the
-// caller decides whether to throw. Anything else that goes wrong throws,
-// and the caller's transaction should roll back.
-//
-// Run it in a SERIALIZABLE transaction (runTransactionWithRetries), as the
-// endpoint does: with the locks the reads are current under READ COMMITTED
-// too, but the credits' balance updates are increments either way.
+// Withdraws for `userId` from `contractId`, as `request` asks, inside `tx`,
+// a strict transaction in the write coordinator: every read, then the
+// writes, staged. A refusal is returned as data, with nothing written: the
+// caller decides whether to throw. Anything else that goes wrong throws, and
+// the caller's transaction should roll back.
 export const removeContractLiquidityInTx = async (
   tx: SupabaseTransaction,
   args: {
@@ -118,20 +109,6 @@ export const removeContractLiquidityInTx = async (
   const provisionData = args.provisionData ?? {}
   const switches = args.switches ?? getCommittedLiquidityWithdrawalSwitches()
 
-  // The market's row first, in a statement of its own, so that every read
-  // below sees what was committed before it, and nothing that writes the
-  // row can come in between: a bet, the drizzle, an add, a resolution or
-  // an unresolve that writes it after this waits for the caller to commit,
-  // and one that wrote it first makes a SERIALIZABLE caller start over.
-  const locked = await tx.oneOrNone(
-    `select 1 from contracts where id = $1 for update`,
-    [contractId]
-  )
-  if (!locked) return refuse('not-found', 'Contract not found', 404)
-  await tx.manyOrNone(
-    `select 1 from answers where contract_id = $1 order by id for update`,
-    [contractId]
-  )
   if (provisionData.kickoffActionKey !== undefined) {
     const done = await tx.oneOrNone(
       `select 1 from contract_liquidity
@@ -161,14 +138,10 @@ export const removeContractLiquidityInTx = async (
   const { contract, plan } = read
   if (!plan.ok) return plan
 
-  // Every provider's account has to be there to be paid. The credit below
-  // wouldn't notice one that isn't (its CONTRACT -> USER check reads the
-  // wrong result), and the provision that takes their part off them would
-  // be written anyway. FOR KEY SHARE keeps the rows from being deleted
-  // until this commits and blocks no balance update.
+  // Every provider's account has to be there to be paid.
   const recipientIds = sortBy(plan.providers.map((p) => p.userId))
   const found = await tx.map(
-    `select id from users where id in ($1:list) order by id for key share`,
+    `select id from users where id in ($1:list)`,
     [recipientIds],
     (r: { id: string }) => r.id
   )
@@ -179,14 +152,27 @@ export const removeContractLiquidityInTx = async (
       `Liquidity provider ${missing.join(', ')} of this market was not found`
     )
 
-  // Every pending balance below is lowered in SQL, as the exact decimal it
-  // is kept as less what leaves it, or set to 0 where all of it goes, as
-  // branch A (#4391) wrote the market's: written back from a double, Ṁ1e16
-  // less Ṁ1 is Ṁ1e16 again, and 0.3 less 0.1 is 0.19999999999999998. Never
-  // below 0: what is taken off is worked out from the double a balance was
-  // read as, which can be a rounding more than the decimal stored
-  // (0.89999999999999998 is read as 0.9), and that comes out as 0
-  // (takeOffPending, getPendingWriteSlack).
+  // One credit for each provider paid: the last read (their balances),
+  // before anything is staged.
+  const txnData =
+    Object.keys(provisionData).length > 0 ? { data: provisionData } : {}
+  const txns = await runTxns(
+    tx,
+    plan.providers.map((provider) => ({
+      fromType: 'CONTRACT' as const,
+      fromId: contractId,
+      toType: 'USER' as const,
+      toId: provider.userId,
+      category: 'REMOVE_SUBSIDY' as const,
+      amount: provider.credit,
+      token: 'M$' as const,
+      ...txnData,
+    }))
+  )
+
+  // Every pending balance below is lowered from the value read, never below
+  // 0, and set to 0 where all of it goes (takeOffPending,
+  // getPendingWriteSlack).
   // What leaves a bucket: finite for every finite part, a single part
   // being itself, and the plain sum where the parts are past what an exact
   // sum adds up (2^1000 and up).
@@ -196,12 +182,7 @@ export const removeContractLiquidityInTx = async (
   }
 
   // The add rows whose pending liquidity comes back, each from what it was
-  // read as: under the lock nothing else writes them, so a row that has
-  // changed means something wrote outside it, and nothing is paid. What it
-  // was read as is a double, and what is stored can be the exact decimal a
-  // decrement like this one left (99.66666666666666663, read as
-  // 99.66666666666667): the two are the same to within 1e-12 of it, where
-  // any write that changed it moves it by far more.
+  // read as.
   for (const row of plan.pendingRows) {
     const updated = await takeOffRowPending(tx, contractId, row.id, {
       taken: row.taken,
@@ -215,10 +196,9 @@ export const removeContractLiquidityInTx = async (
       )
   }
 
-  // The answers: their pools, if the withdrawal takes from them, as worked
-  // out under the locks, in one bulk update (every answer gets the same
-  // fields); then the own pending liquidity of each that gives some up.
-  // Announced after the commit.
+  // The answers: their pools, if the withdrawal takes from them, in one bulk
+  // update (every answer gets the same fields); then the own pending
+  // liquidity of each that gives some up. Announced after the commit.
   let answerUpdates: (Partial<Answer> & { id: string })[] = []
   if (isMultiCpmm(contract)) {
     const pools = Object.fromEntries(
@@ -273,84 +253,41 @@ export const removeContractLiquidityInTx = async (
   }
 
   // The market's own pending liquidity, and a binary market's pool.
+  const market = contract as CPMMContract | MultiContract
   const marketBucket = plan.buckets.find((b) => b.answerId === undefined)
-  if (marketBucket && takenFrom(marketBucket) > 0)
-    await takeOffPending(tx, contractId, undefined, {
-      taken: takenFrom(marketBucket),
-      read: marketBucket.before,
-      all: marketBucket.after === 0,
-    })
-  const updated = await updateContract(
-    tx,
-    contractId,
-    {
-      totalLiquidity: FieldVal.increment(-plan.amountPlanned),
-      ...(plan.after.pool && contract.mechanism === 'cpmm-1'
-        ? { pool: plan.after.pool, p: plan.after.p }
-        : {}),
-    },
-    { broadcast: false }
-  )
-  const changed = [
-    'subsidyPool',
-    'totalLiquidity',
-    ...(plan.after.pool && contract.mechanism === 'cpmm-1'
-      ? ['pool', 'p']
-      : []),
-  ]
+  const subsidyPool =
+    marketBucket && takenFrom(marketBucket) > 0
+      ? await takeOffPending(tx, contractId, undefined, {
+          taken: takenFrom(marketBucket),
+          read: marketBucket.before,
+          all: marketBucket.after === 0,
+        })
+      : market.subsidyPool ?? null
   const contractUpdate = {
     id: contractId,
-    ...Object.fromEntries(
-      changed.map((k) => [
-        k,
-        (updated as unknown as Record<string, unknown>)[k] ?? null,
-      ])
-    ),
+    totalLiquidity: market.totalLiquidity - plan.amountPlanned,
+    ...(plan.after.pool && contract.mechanism === 'cpmm-1'
+      ? { pool: plan.after.pool, p: plan.after.p }
+      : {}),
   }
+  await updateData(tx, 'contracts', 'id', contractUpdate)
 
-  // One credit and one provision for each provider paid. Balance updates
-  // are kept to announce once this commits, from this attempt only: one
-  // that fails to serialize and starts over announced nothing.
-  const userUpdates: UserUpdate[] = []
+  // One provision for each provider paid.
   const providers: LiquidityWithdrawalWritten['providers'] = []
   const provisions: LiquidityProvision[] = []
-  const txnData =
-    Object.keys(provisionData).length > 0 ? { data: provisionData } : {}
-  for (const provider of plan.providers) {
-    // Outside the bets queue: this transaction holds the market's row, and
-    // a bet waiting in the queue's slot for the market can be the one
-    // waiting for that row, which neither would ever give up. These are
-    // credits, increments to the providers' rows, so they need no place in
-    // the queue, and Postgres sees any wait on those rows.
-    const txn = await runTxnOutsideBetQueue(
-      tx,
-      {
-        fromType: 'CONTRACT',
-        fromId: contractId,
-        toType: 'USER',
-        toId: provider.userId,
-        category: 'REMOVE_SUBSIDY',
-        amount: provider.credit,
-        token: contract.token === 'CASH' ? 'CASH' : 'M$',
-        ...txnData,
-      },
-      false,
-      (updates) => userUpdates.push(...updates)
-    )
-    const provision = convertLiquidity(
-      await insertLiquidity(tx, {
-        ...getNewLiquidityProvision(
-          provider.userId,
-          provider.row.amount,
-          contract as CPMMContract | MultiContract
-        ),
-        ...(provider.row.shares !== undefined
-          ? { shares: provider.row.shares }
-          : {}),
-        ...(provider.userId !== userId ? { withdrawnBy: userId } : {}),
-        ...provisionData,
-      })
-    )
+  for (const [i, provider] of plan.providers.entries()) {
+    const provision = await insertLiquidity(tx, {
+      ...getNewLiquidityProvision(
+        provider.userId,
+        provider.row.amount,
+        contract as CPMMContract | MultiContract
+      ),
+      ...(provider.row.shares !== undefined
+        ? { shares: provider.row.shares }
+        : {}),
+      ...(provider.userId !== userId ? { withdrawnBy: userId } : {}),
+      ...provisionData,
+    })
     provisions.push(provision)
     providers.push({
       userId: provider.userId,
@@ -358,7 +295,7 @@ export const removeContractLiquidityInTx = async (
       ownPending: provider.ownPending,
       sharesBurned: provider.sharesBurned,
       provisionId: provision.id,
-      txnId: txn.id,
+      txnId: txns[i].id,
     })
   }
 
@@ -386,8 +323,10 @@ export const removeContractLiquidityInTx = async (
       after,
     })),
     postCommit: async () => {
-      broadcastUpdatedContract(contract.visibility, contractUpdate)
-      broadcastUserUpdates(userUpdates)
+      broadcastUpdatedContract(contract.visibility, {
+        ...contractUpdate,
+        subsidyPool,
+      })
       if (answerUpdates.length > 0)
         broadcastUpdatedAnswers(contractId, answerUpdates)
       broadcastNewSubsidy(contractId, contract.visibility, -plan.amountPlanned)
@@ -397,9 +336,9 @@ export const removeContractLiquidityInTx = async (
 }
 
 // The market, its rows and the plan of a withdrawal from them, read in
-// `tx` as the withdrawal reads them (removeContractLiquidityInTx, under the
-// market's lock) or its preview does (in a snapshot, with no lock): the
-// same rows, and the same bound on the providers' own positions.
+// `tx` as the withdrawal reads them (removeContractLiquidityInTx) or its
+// preview does: the same rows, and the same bound on the providers' own
+// positions.
 export const readLiquidityWithdrawalPlan = async (
   tx: SupabaseTransaction,
   args: {
@@ -444,7 +383,7 @@ export const readLiquidityWithdrawalPlan = async (
 // day, so twice covers about 9 years of it) plus the interest already
 // accrued. With the most the pools pay and what a cancellation refunds, it
 // bounds every amount a provider can be credited
-// (liquiditySettlementRoundsExactly). Read under the market's lock, so no
+// (liquiditySettlementRoundsExactly). Read in the write coordinator, so no
 // bet moves them before the caller commits.
 export const getProvidersLargestPosition = async (
   tx: SupabaseTransaction,

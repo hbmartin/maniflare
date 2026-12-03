@@ -1,32 +1,35 @@
-import { convertAnswer, convertLiquidity } from 'common/db/convert'
-import type { Row } from 'common/db/types'
 import { getNewLiquidityProvision } from 'common/add-liquidity'
-import { APIError, type APIHandler } from './helpers/endpoint'
-import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
-import { SUBSIDY_FEE } from 'common/economy'
-import { runTxnInBetQueue } from 'shared/txn/run-txn'
-import { runTransactionWithRetries } from 'shared/transact-with-retries'
-import { SupabaseTransaction } from 'shared/supabase/init'
-import { getContract, getUser } from 'shared/utils'
-import { onCreateLiquidityProvision } from './on-update-liquidity-provision'
-import { insertLiquidity } from 'shared/supabase/liquidity'
-import { getAddLiquidityFields } from 'common/liquidity-units'
+import { Answer } from 'common/answer'
 import {
+  Contract,
   convertsToCpmmMulti2,
   CPMM_MULTI_2_CONVERSION_UPDATE,
+  CPMMContract,
   INDEPENDENT_LIQUIDITY_EARMARK_ENABLED,
   isMultiCpmm,
+  MultiContract,
   usesLpUnits,
 } from 'common/contract'
+import { SUBSIDY_FEE } from 'common/economy'
+import { getAddLiquidityFields } from 'common/liquidity-units'
 import {
   marketKeepsLpUnits,
-  reconcileOwnPending,
+  readPendingReconciliation,
+  writePendingReconciliation,
 } from 'shared/helpers/liquidity-shares'
-import { FieldVal } from 'shared/supabase/utils'
-import { updateContract } from 'shared/supabase/contracts'
-import { addSubsidyToOpenAnswers, getAnswer } from 'shared/supabase/answers'
-import { broadcastUpdatedAnswers } from 'shared/websockets/helpers'
-import { Answer } from 'common/answer'
+import { addSubsidyToOpenAnswers } from 'shared/supabase/answers'
+import { createSupabaseDirectClient } from 'shared/supabase/init'
+import { insertLiquidity } from 'shared/supabase/liquidity'
+import { updateData } from 'shared/supabase/utils'
+import { runTxn } from 'shared/txn/run-txn'
+import { getContract, getUser } from 'shared/utils'
+import {
+  broadcastUpdatedAnswers,
+  broadcastUpdatedContract,
+} from 'shared/websockets/helpers'
+import { APIError, type APIHandler } from './helpers/endpoint'
+import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
+import { onCreateLiquidityProvision } from './on-update-liquidity-provision'
 
 export const addLiquidity: APIHandler<'market/:contractId/add-liquidity'> =
   onlyUsersWhoCanPerformAction(
@@ -43,17 +46,10 @@ export const addContractLiquidity = async (
   // When set, subsidize a single answer (its own binary CPMM) rather than the whole market.
   answerId?: string
 ) => {
-  // One transaction, so nothing can interleave with the balance check and the
-  // writes. The contract row is locked before any answer row, as bets,
-  // answer creation, the market drizzle and resolution lock them. Retried on a
-  // deadlock (runTransactionWithRetries); resolution isn't, so a resolution
-  // that loses one (on a user's row, say) fails with an error and has to be
-  // run again, as against a bet. At Postgres's
-  // default READ COMMITTED level, as before, not the helper's SERIALIZABLE:
-  // this transaction's snapshot starts before it waits in the bets queue, so
-  // under SERIALIZABLE every bet committing meanwhile would abort it, where
-  // READ COMMITTED applies its increments to the bet's row version.
-  const run = async (tx: SupabaseTransaction) => {
+  // In the write coordinator: every read, then the transfer and the writes,
+  // in one batch.
+  const pg = createSupabaseDirectClient()
+  return await pg.tx(async (tx) => {
     const contract = await getContract(tx, contractId)
     if (!contract) throw new APIError(404, 'Contract not found')
 
@@ -78,8 +74,15 @@ export const addContractLiquidity = async (
     if (contract.mechanism !== 'cpmm-1' && !isMultiCpmm(contract))
       throw new APIError(403, 'Only cpmm-1 and cpmm-multi-1 are supported')
 
+    // A resolved market has paid out its pools and pending subsidy, and would
+    // strand this subsidy. Resolving the whole market leaves each answer's
+    // resolution unset, so the answer's own guard below can't see it.
+    if (contract.resolution || contract.resolutionTime)
+      throw new APIError(403, 'This market has already resolved')
+
     // Per-answer subsidy: only meaningful for multi-choice CPMM (each answer is its own binary
     // pool). Validate the answer belongs to this contract before we move any mana.
+    let answer: Answer | undefined
     if (answerId !== undefined) {
       if (!isMultiCpmm(contract))
         throw new APIError(
@@ -99,9 +102,8 @@ export const addContractLiquidity = async (
           403,
           "Liquidity can't be added to a single answer on this market: it was created before multiple choice markets supported it."
         )
-      const answer = await getAnswer(tx, answerId)
-      if (!answer || answer.contractId !== contractId)
-        throw new APIError(404, 'Answer not found on this contract')
+      answer = contract.answers.find((a) => a.id === answerId)
+      if (!answer) throw new APIError(404, 'Answer not found on this contract')
       // A resolved answer has paid out its pools and subsidy, and never pays
       // out again, so a subsidy added to it would be lost.
       if (answer.resolution)
@@ -120,16 +122,6 @@ export const addContractLiquidity = async (
       throw new APIError(403, 'Your account has been deleted')
 
     if (user.balance < amount) throw new APIError(403, 'Insufficient balance')
-
-    await runTxnInBetQueue(tx, {
-      fromId: userId,
-      amount: amount,
-      toId: contractId,
-      toType: 'CONTRACT',
-      category: 'ADD_SUBSIDY',
-      token: contract.token === 'CASH' ? 'CASH' : 'M$',
-      fromType: 'USER',
-    })
 
     const subsidyAmount = (1 - SUBSIDY_FEE) * amount
 
@@ -151,69 +143,54 @@ export const addContractLiquidity = async (
           : undefined,
     }
 
-    // On a market that can keep LP shares, the market's row now, in a
-    // statement of its own and after the debit above (taken before it, the
-    // lock would wait on a bet that holds the bets queue's slot for the
-    // market while waiting for the row). Under it, before anything of this
-    // add is counted: pending the rows say they own beyond what a bucket
-    // holds is brought down to it, so this deposit is its provider's own
-    // whole (reconcileOwnPending); and whether the market keeps LP shares,
-    // which decides how the add is recorded.
-    let keepsUnits = false
-    if (usesLpUnits(kind)) {
-      await tx.oneOrNone(`select 1 from contracts where id = $1 for update`, [
-        contractId,
-      ])
-      await reconcileOwnPending(tx, contractId)
-      keepsUnits = await marketKeepsLpUnits(tx, contractId)
-    }
+    // On a market that can keep LP shares, before anything of this add is
+    // counted: pending the rows say they own beyond what a bucket holds is
+    // brought down to it, so this deposit is its provider's own whole
+    // (reconcileOwnPending); and whether the market keeps LP shares, which
+    // decides how the add is recorded.
+    const lpUnits = usesLpUnits(kind)
+    const keepsUnits = lpUnits && (await marketKeepsLpUnits(tx, contractId))
+    const reconciliation = lpUnits
+      ? await readPendingReconciliation(tx, contractId)
+      : []
 
-    // A resolution that committed after this transaction read the market has
-    // already paid out its pools and pending subsidy, and would strand this
-    // subsidy. Each branch below updates the market's row first, so this read
-    // is current: a resolution that has committed shows here, and one still
-    // to come has to wait for this transaction, then fails to serialize
-    // rather than pay out without it. Resolving the whole market leaves each
-    // answer's resolution unset, so the answer's own guard below can't see it.
-    const refuseIfResolved = async () => {
-      const { resolved } = await tx.one<{ resolved: boolean }>(
-        `select (resolution is not null or resolution_time is not null) as resolved
-        from contracts where id = $1`,
-        [contractId]
-      )
-      if (resolved) throw new APIError(403, 'This market has already resolved')
-    }
+    // The last read: the balances, before the transfer is staged.
+    await runTxn(tx, {
+      fromId: userId,
+      amount: amount,
+      toId: contractId,
+      toType: 'CONTRACT',
+      category: 'ADD_SUBSIDY',
+      token: 'M$',
+      fromType: 'USER',
+    })
+    await writePendingReconciliation(tx, contractId, reconciliation)
 
+    const market = contract as CPMMContract | MultiContract
+    const contractUpdate: Partial<Contract> & { id: string } = {
+      id: contractId,
+      totalLiquidity: market.totalLiquidity + subsidyAmount,
+      ...(shouldConvertToV2 ? CPMM_MULTI_2_CONVERSION_UPDATE : {}),
+    }
     let updatedAnswers: Answer[] = []
     // The answers a whole-market add on an independent market went to.
     let answerIds: string[] | undefined
-    if (answerId !== undefined) {
-      // contract-level totalLiquidity still tracks the whole market's subsidy; the conversion
-      // trigger applies just as for a whole-market add. Update the contract row before the
-      // answer row, the order bets, answer creation, the drizzle (drizzleMarket) and resolution
-      // lock them in.
-      await updateContract(tx, contractId, {
-        totalLiquidity: FieldVal.increment(subsidyAmount),
-        ...(shouldConvertToV2 ? CPMM_MULTI_2_CONVERSION_UPDATE : {}),
-      })
-      await refuseIfResolved()
+    if (answer) {
       // Per-answer: the subsidy lands in THAT answer's subsidyPool (drizzleAnswer deepens it
-      // losslessly), and in its totalLiquidity, as addHouseSubsidyToAnswer does. An atomic
-      // increment, so it can't interleave with the scheduler's drizzleAnswer, which
-      // read-modify-writes subsidyPool under a row lock in another process. The resolution
-      // check here also covers an answer resolved on its own since the check above. Both
-      // columns are nullable: a null counts as 0, or the sum would be null and the add lost.
-      const updated = await tx.oneOrNone<Row<'answers'>>(
-        `update answers
-        set
-          total_liquidity = coalesce(total_liquidity, 0) + $1,
-          subsidy_pool = coalesce(subsidy_pool, 0) + $1
-        where id = $2 and resolution is null
-        returning *`,
-        [subsidyAmount, answerId]
+      // losslessly), and in its totalLiquidity, as addHouseSubsidyToAnswer does; the market's
+      // totalLiquidity still tracks the whole market's subsidy. Both columns are nullable: a
+      // null counts as 0, or the sum would be null and the add lost.
+      const updated = {
+        ...answer,
+        totalLiquidity: (answer.totalLiquidity ?? 0) + subsidyAmount,
+        subsidyPool: (answer.subsidyPool ?? 0) + subsidyAmount,
+      }
+      await tx.none(
+        `update answers set total_liquidity = $1, subsidy_pool = $2
+        where id = $3`,
+        [updated.totalLiquidity, updated.subsidyPool, updated.id]
       )
-      if (!updated) throw new APIError(403, 'This answer is already resolved')
-      updatedAnswers = [convertAnswer(updated)]
+      updatedAnswers = [updated]
     } else if (
       INDEPENDENT_LIQUIDITY_EARMARK_ENABLED &&
       isMultiCpmm(contract) &&
@@ -222,15 +199,9 @@ export const addContractLiquidity = async (
       // An independent market's answers take the subsidy now, in equal shares
       // among those open, as their own pending subsidy: an answer added later
       // gets none of it, and a cancelled answer refunds exactly its share.
-      // Contract row first, as above.
-      await updateContract(tx, contractId, {
-        totalLiquidity: FieldVal.increment(subsidyAmount),
-        ...(shouldConvertToV2 ? CPMM_MULTI_2_CONVERSION_UPDATE : {}),
-      })
-      await refuseIfResolved()
       updatedAnswers = await addSubsidyToOpenAnswers(
         tx,
-        contractId,
+        contract.answers,
         subsidyAmount
       )
       // Resolving the last open answer resolves the market.
@@ -238,20 +209,16 @@ export const addContractLiquidity = async (
         throw new APIError(403, 'This market has already resolved')
       answerIds = updatedAnswers.map((a) => a.id)
     } else {
-      await updateContract(tx, contractId, {
-        subsidyPool: FieldVal.incrementFromZero(subsidyAmount),
-        totalLiquidity: FieldVal.increment(subsidyAmount),
-        ...(shouldConvertToV2 ? CPMM_MULTI_2_CONVERSION_UPDATE : {}),
-      })
-      await refuseIfResolved()
+      contractUpdate.subsidyPool = (market.subsidyPool ?? 0) + subsidyAmount
     }
+    await updateData(tx, 'contracts', 'id', contractUpdate)
 
     // On a market that keeps LP shares, the add is the provider's own
     // pending liquidity, with no shares yet: the drizzle issues them part by
     // part as it deploys it, at what the pools are worth then
     // (getAddLiquidityFields). Nothing is priced now. Otherwise main's row,
     // counted at par.
-    const newLiquidityProvision = {
+    const liquidity = await insertLiquidity(tx, {
       ...getNewLiquidityProvision(
         userId,
         subsidyAmount,
@@ -260,19 +227,14 @@ export const addContractLiquidity = async (
         answerIds
       ),
       ...getAddLiquidityFields(kind, subsidyAmount, keepsUnits),
-    }
-
-    const liquidityRow = await insertLiquidity(tx, newLiquidityProvision)
-    const liquidity = convertLiquidity(liquidityRow)
+    })
 
     return {
       result: liquidity,
       continue: async () => {
-        // The increments above skip updateAnswer, and with it the broadcast,
-        // so send the answers' new pending subsidy here, once it's committed.
+        broadcastUpdatedContract(contract.visibility, contractUpdate)
+        // Only what the add changed: the answers' new pending subsidy.
         // Without it, open pages count the subsidy as active until a reload.
-        // Only what the add changed: a bet or the drizzle can have changed
-        // and announced the rest of the row since it was read here.
         if (updatedAnswers.length > 0)
           broadcastUpdatedAnswers(
             contractId,
@@ -285,6 +247,5 @@ export const addContractLiquidity = async (
         await onCreateLiquidityProvision(liquidity)
       },
     }
-  }
-  return await runTransactionWithRetries(run, 3, { mode: 'default' })
+  })
 }

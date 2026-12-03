@@ -5,6 +5,7 @@ import type { APIPath } from 'common/api/schema'
 import { APIError } from 'common/api/utils'
 import { log } from 'shared/monitoring/log'
 import type { APIHandler } from '../helpers/api-handler'
+import { coordinated, isCoordinated } from '../coordinator'
 import { workerHandlers } from '../worker-routes'
 import { getAuth, type AppEnv } from './auth'
 import { serveMedia, upload } from './media'
@@ -28,7 +29,14 @@ export function createApiApp() {
   app.post('/upload', upload)
 
   for (const [name, handler] of Object.entries(workerHandlers)) {
-    registerEndpoint(app, name as APIPath, handler as APIHandler<APIPath>)
+    const path = name as APIPath
+    registerEndpoint(
+      app,
+      path,
+      isCoordinated(path)
+        ? coordinated(path, handler as APIHandler<APIPath>)
+        : (handler as APIHandler<APIPath>)
+    )
   }
 
   root.route('/api', app)
