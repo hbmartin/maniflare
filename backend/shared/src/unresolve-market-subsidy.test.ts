@@ -38,6 +38,7 @@
 // PostgreSQL, read and written by the handlers' own SQL. The contract row,
 // balances and positions are in-memory stand-ins. A transaction that fails
 // is rolled back, the stand-ins with it. No live database or network is used.
+import { convertAnswer } from 'common/db/convert'
 import { PGlite } from '@electric-sql/pglite'
 import * as pgPromise from 'pg-promise'
 import { sumBy } from 'lodash'
@@ -106,7 +107,6 @@ import { Answer } from 'common/answer'
 import { CPMMMultiContract, MarketContract } from 'common/contract'
 import { ENV_CONFIG } from 'common/envs/constants'
 import { LiquidityProvision } from 'common/liquidity-provision'
-import { convertAnswer } from 'common/supabase/contracts'
 import { User } from 'common/user'
 import { resolveMarketHelper } from './resolve-market-helpers'
 import { bulkUpdateContractMetrics } from './helpers/user-contract-metrics'

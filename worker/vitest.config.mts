@@ -37,6 +37,6 @@ export default defineConfig(async () => ({
   test: {
     root: import.meta.dirname,
     include: ['test/**/*.test.ts'],
-    setupFiles: ['./test/apply-migrations.ts'],
+    setupFiles: ['./test/setup.ts'],
   },
 }))

@@ -11,9 +11,14 @@ jest.mock('shared/supabase/init', () => {
   return { ...actual, createSupabaseDirectClient: jest.fn() }
 })
 
-import { PGlite } from '@electric-sql/pglite'
 import { API } from 'common/api/schema'
-import { createSupabaseDirectClient, pgp } from 'shared/supabase/init'
+import { as } from 'shared/db/format'
+import { createSupabaseDirectClient } from 'shared/supabase/init'
+import {
+  sqliteAvailable,
+  testDatabase,
+  type TestDatabase,
+} from 'shared/test/d1'
 import { getUser } from 'shared/utils'
 import { FieldVal, updateDataQuery } from './utils'
 import { blockUser, unblockUser } from 'api/block-user'
@@ -21,8 +26,10 @@ import { unblockMarket } from 'api/block-market'
 import { unblockGroup } from 'api/block-group'
 import { updateNotifSettings } from 'api/update-notif-settings'
 
+const describeSqlite = sqliteAvailable ? describe : describe.skip
+
 // Strips quoted literals ('...' with '' escapes) and quoted identifiers, so
-// whatever is left is the statement structure the server will parse.
+// whatever is left is the statement structure SQLite will parse.
 const structureOf = (sql: string) =>
   sql.replace(/'(?:[^']|'')*'/g, "''").replace(/"(?:[^"]|"")*"/g, '""')
 
@@ -35,14 +42,15 @@ const expectSingleStatement = (sql: string) => {
 
 const HOSTILE = [
   `x' returning *; select 1; --`,
-  `x}'::text[]) where false; select 1; --`,
   `x'); select 1; --`,
+  `x')) where false; select 1; --`,
   `$1`,
   `$1:raw`,
   `\${a}`,
   `a,b}`,
   `"quoted"`,
   `back\\slash`,
+  `$.a`,
 ]
 
 describe('updateDataQuery', () => {
@@ -52,26 +60,26 @@ describe('updateDataQuery', () => {
       blockedByUserIds: FieldVal.arrayConcat('u1'),
     })
     expectSingleStatement(sql)
-    expect(sql).toContain(`where id = ${pgp.as.text(id)} returning *`)
+    expect(sql).toContain(`where "id" = ${as.text(id)} returning *`)
   })
 
   it('does not re-format values already inside FieldVal fragments', () => {
     // basic data with a quote plus a fragment value that looks like a
-    // pg-promise variable: the variable must stay literal text.
+    // placeholder: the placeholder must stay literal text.
     const sql = updateDataQuery('private_users', 'id', {
       id: 'u1',
       email: "o'brien@example.com",
       blockedContractIds: FieldVal.arrayConcat('$3:raw', '$1'),
     } as any)
     expectSingleStatement(sql)
-    expect(sql).toContain('["$3:raw","$1"]')
-    expect(sql).toContain(`'{"email":"o''brien@example.com"}'`)
+    expect(sql).toContain(`'["$3:raw","$1"]'`)
+    expect(sql).toContain(`json('"o''brien@example.com"')`)
   })
 
-  it('keeps plain identifiers unquoted and escapes others', () => {
+  it('quotes identifiers', () => {
     const sql = updateDataQuery('contracts', 'id', { id: 'c1', question: 'q' })
-    expect(sql).toMatch(/^update contracts set data = data/)
-    expect(sql).toContain(`where id = 'c1' returning *`)
+    expect(sql).toMatch(/^update "contracts" set data = /)
+    expect(sql).toContain(`where "id" = 'c1' returning *`)
     const odd = updateDataQuery(
       'contracts' as any,
       'a"b' as any,
@@ -82,44 +90,28 @@ describe('updateDataQuery', () => {
     expect(odd).toContain(`where "a""b" = 'c1' returning *`)
     expectSingleStatement(odd)
   })
-
-  it('applies deletes before merges', () => {
-    const sql = updateDataQuery('private_users', 'id', {
-      id: 'u1',
-      blockedUserIds: FieldVal.arrayConcat('u2'),
-      pushToken: FieldVal.delete(),
-    })
-    expect(sql.indexOf(`- 'pushToken'`)).toBeLessThan(
-      sql.indexOf('blockedUserIds')
-    )
-  })
 })
 
 describe('FieldVal', () => {
-  it.each(HOSTILE)('arrayRemove keeps values as array elements: %s', (v) => {
+  it.each(HOSTILE)('arrayRemove keeps values as literals: %s', (v) => {
     const sql = updateDataQuery('private_users', 'id', {
       id: 'u1',
       blockedContractIds: FieldVal.arrayRemove(v),
     })
     expectSingleStatement(sql)
-    expect(sql).toContain(`- array[${pgp.as.text(v)}]::text[]`)
+    expect(sql).toContain(`not in (${as.text(v)})`)
   })
 
-  it('arrayRemove handles several values and none', () => {
-    expect(FieldVal.arrayRemove('a', 'b')('f')).toContain(
-      `- array['a','b']::text[]`
-    )
-    expect(FieldVal.arrayRemove()('f')).toContain(`- '{}'::text[]`)
-  })
-
-  it('increment renders a numeric parameter', () => {
-    expect(FieldVal.increment(5)('totalLiquidity')).toBe(
-      `|| jsonb_build_object('totalLiquidity', coalesce(data->'totalLiquidity', 'null'::jsonb)::numeric + 5)`
-    )
-    expect(FieldVal.increment(-2.5)('bountyLeft')).toContain('+ -2.5')
-    expect(FieldVal.incrementFromZero(5)('subsidyPool')).toBe(
-      `|| jsonb_build_object('subsidyPool', coalesce((data->>'subsidyPool')::numeric, 0) + 5)`
-    )
+  // A JSON path can't escape a double quote inside a key, so such keys are
+  // refused rather than written.
+  it.each(HOSTILE)('keeps a hostile field name inside a path: %s', (field) => {
+    const write = () =>
+      updateDataQuery('private_users', 'id', {
+        id: 'u1',
+        [field]: FieldVal.increment(1),
+      } as any)
+    if (field.includes('"')) expect(write).toThrow('Unsupported JSON key')
+    else expectSingleStatement(write())
   })
 
   it.each([NaN, Infinity, -Infinity, '1; select 1' as any])(
@@ -129,11 +121,6 @@ describe('FieldVal', () => {
       expect(() => FieldVal.incrementFromZero(n)).toThrow()
     }
   )
-
-  it('quotes field names', () => {
-    expect(FieldVal.delete()(`a'b`)).toBe(`- 'a''b'`)
-    expectSingleStatement(FieldVal.increment(1)(`a'); select 1; --`))
-  })
 })
 
 describe('route id validation', () => {
@@ -160,104 +147,71 @@ describe('route id validation', () => {
   })
 })
 
-// The handlers below run against PGlite with pg-promise formatting, as in
-// production. exec() uses the simple query protocol, which (like production)
-// would run a second statement if one were smuggled into the text; the canary
-// table is what such a statement would drop.
-describe('handlers against Postgres', () => {
+// The handlers below run against SQLite with the facade's formatting, as in
+// production. The canary table is what a statement smuggled into a literal
+// would drop.
+describeSqlite('handlers against SQLite', () => {
   type Handler = (props: any, auth: { uid: string }) => Promise<unknown>
-  let db: PGlite
-  let queries: string[]
+  let t: TestDatabase
 
-  const run = async (sql: string, values?: unknown) => {
-    const text = values === undefined ? sql : pgp.as.format(sql, values)
-    queries.push(text)
-    const results = await db.exec(text)
-    return results[results.length - 1]?.rows ?? []
+  const dataOf = (id: string) => {
+    const row = t.sqlite
+      .prepare('select data from private_users where id = ?')
+      .get(id) as { data: string }
+    return JSON.parse(row.data)
   }
-  const client: any = {
-    one: async (sql: string, values?: unknown) => {
-      const rows = await run(sql, values)
-      if (rows.length !== 1) throw new Error(`expected 1 row: ${sql}`)
-      return rows[0]
-    },
-    oneOrNone: async (sql: string, values?: unknown) =>
-      (await run(sql, values))[0] ?? null,
-    none: async (sql: string, values?: unknown) => {
-      await run(sql, values)
-    },
-    tx: async (f: (tx: unknown) => Promise<unknown>) => f(client),
-  }
-  const dataOf = async (id: string) =>
-    (
-      await db.query<{ data: any }>(
-        'select data from private_users where id = $1',
-        [id]
-      )
-    ).rows[0]?.data
-  const canaryExists = async () =>
-    (await db.query(`select to_regclass('canary') as t`)).rows[0] as any
+  const setData = (id: string, data: unknown) =>
+    t.sqlite
+      .prepare('update private_users set data = ? where id = ?')
+      .all(JSON.stringify(data), id)
 
-  beforeAll(async () => {
-    db = new PGlite()
-    await db.exec(
-      `create table private_users (id text primary key, data jsonb not null)`
-    )
-  })
-  afterAll(async () => {
-    await db.close()
-  })
-
-  beforeEach(async () => {
-    queries = []
-    await db.exec(
-      `truncate private_users; create table if not exists canary ()`
-    )
-    for (const id of ['me', 'target', ...HOSTILE]) {
-      await db.query(`insert into private_users values ($1, $2)`, [
+  beforeEach(() => {
+    t = testDatabase()
+    t.sqlite.exec('create table canary (x)')
+    t.insert(
+      'private_users',
+      ['me', 'target', ...HOSTILE].map((id) => ({
         id,
-        { id, blockedUserIds: [], blockedByUserIds: [] },
-      ])
-    }
-    jest.mocked(createSupabaseDirectClient).mockReturnValue(client)
+        data: { id, blockedUserIds: [], blockedByUserIds: [] },
+      }))
+    )
+    jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
     jest.mocked(getUser).mockResolvedValue({ id: 'target' } as any)
   })
 
-  afterEach(async () => {
-    expect((await canaryExists()).t).toBe('canary')
-    queries.forEach(expectSingleStatement)
+  afterEach(() => {
+    expect(
+      t.query(`select name from sqlite_master where name = 'canary'`)
+    ).toHaveLength(1)
+    t.calls.flat().forEach(expectSingleStatement)
   })
 
   it.each(HOSTILE)('block then unblock user %s', async (v) => {
     await (blockUser as Handler)({ id: v }, { uid: 'me' })
-    expect((await dataOf('me')).blockedUserIds).toEqual([v])
-    expect((await dataOf(v)).blockedByUserIds).toEqual(['me'])
+    expect(dataOf('me').blockedUserIds).toEqual([v])
+    expect(dataOf(v).blockedByUserIds).toEqual(['me'])
 
     await (unblockUser as Handler)({ id: v }, { uid: 'me' })
-    expect((await dataOf('me')).blockedUserIds).toEqual([])
-    expect((await dataOf(v)).blockedByUserIds).toEqual([])
-    expect((await dataOf('target')).blockedByUserIds).toEqual([])
+    expect(dataOf('me').blockedUserIds).toEqual([])
+    expect(dataOf(v).blockedByUserIds).toEqual([])
+    expect(dataOf('target').blockedByUserIds).toEqual([])
   })
 
   it.each(HOSTILE)('unblock market and group %s', async (v) => {
-    await db.query(`update private_users set data = $1 where id = 'me'`, [
-      {
-        blockedContractIds: ['a', v, 'b,c'],
-        blockedGroupSlugs: ['{x}', v],
-      },
-    ])
+    setData('me', {
+      blockedContractIds: ['a', v, 'b,c'],
+      blockedGroupSlugs: ['{x}', v],
+    })
     await (unblockMarket as Handler)({ contractId: v }, { uid: 'me' })
     await (unblockGroup as Handler)({ slug: v }, { uid: 'me' })
-    const data = await dataOf('me')
+    const data = dataOf('me')
     expect(data.blockedContractIds).toEqual(['a', 'b,c'])
     expect(data.blockedGroupSlugs).toEqual(['{x}'])
   })
 
   it('FieldVal operations keep their meaning', async () => {
-    await db.query(`update private_users set data = $1 where id = 'me'`, [
-      { n: 10, gone: true, list: ['a', 'b', 'c'] },
-    ])
-    await client.one(
+    setData('me', { n: 10, gone: true, list: ['a', 'b', 'c'] })
+    await t.db.one(
       updateDataQuery('private_users', 'id', {
         id: 'me',
         n: FieldVal.increment(-2.5),
@@ -267,7 +221,7 @@ describe('handlers against Postgres', () => {
         plain: "it's",
       } as any)
     )
-    expect(await dataOf('me')).toEqual({
+    expect(dataOf('me')).toEqual({
       n: 7.5,
       list: ['b'],
       added: ['x', "y'z"],
@@ -280,7 +234,7 @@ describe('handlers against Postgres', () => {
     await expect(
       (blockUser as Handler)({ id: 'nobody' }, { uid: 'me' })
     ).rejects.toMatchObject({ code: 404 })
-    expect(queries).toEqual([])
+    expect(t.calls).toEqual([])
   })
 
   it('update-notif-settings rejects unknown preference types', async () => {
@@ -292,20 +246,56 @@ describe('handlers against Postgres', () => {
         )
       ).rejects.toMatchObject({ code: 400 })
     }
-    expect(queries).toEqual([])
+    expect(t.calls).toEqual([])
   })
 
   it('update-notif-settings writes the preference', async () => {
-    await db.query(`update private_users set data = $1 where id = 'me'`, [
-      { notificationPreferences: { tagged_user: ['email'] } },
-    ])
+    setData('me', { notificationPreferences: { tagged_user: ['email'] } })
     await (updateNotifSettings as Handler)(
       { type: 'tagged_user', medium: 'browser', enabled: true },
       { uid: 'me' }
     )
-    expect((await dataOf('me')).notificationPreferences.tagged_user).toEqual([
+    expect(dataOf('me').notificationPreferences.tagged_user).toEqual([
       'email',
       'browser',
     ])
+  })
+
+  it('update-notif-settings writes a first preference', async () => {
+    setData('me', {})
+    await (updateNotifSettings as Handler)(
+      { type: 'tagged_user', medium: 'browser', enabled: true },
+      { uid: 'me' }
+    )
+    expect(dataOf('me').notificationPreferences.tagged_user).toContain(
+      'browser'
+    )
+  })
+
+  it('update-notif-settings keeps a toggle made between its read and write', async () => {
+    setData('me', { notificationPreferences: { tagged_user: ['email'] } })
+    const one = t.db.one.bind(t.db)
+    let raced = false
+    jest.spyOn(t.db, 'one').mockImplementation((async (...args: any[]) => {
+      const row = await (one as any)(...args)
+      if (!raced) {
+        raced = true
+        setData('me', {
+          notificationPreferences: {
+            tagged_user: ['email'],
+            on_new_follow: [],
+          },
+        })
+      }
+      return row
+    }) as any)
+    await (updateNotifSettings as Handler)(
+      { type: 'tagged_user', medium: 'browser', enabled: true },
+      { uid: 'me' }
+    )
+    expect(dataOf('me').notificationPreferences).toEqual({
+      tagged_user: ['email', 'browser'],
+      on_new_follow: [],
+    })
   })
 })

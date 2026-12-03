@@ -1,3 +1,4 @@
+import { convertUser } from 'common/db/convert'
 import {
   getLeaguePrize,
   league_user_info,
@@ -8,7 +9,6 @@ import { SupabaseTransaction } from './supabase/init'
 import { createLeagueChangedNotifications } from './create-notification'
 import { TxnData, insertTxns } from './txn/run-txn'
 import { bulkIncrementBalances } from './supabase/users'
-import { convertUser } from 'common/supabase/users'
 import { hasFullBonusAccess } from 'common/user'
 
 import { log } from './utils'
@@ -66,7 +66,7 @@ export const sendEndOfSeasonNotificationsAndBonuses = async (
   // Fetch user data to check full bonus access
   const usersWithEligibility =
     prizeUserIds.length > 0
-      ? await pg.manyOrNone(`SELECT * FROM users WHERE id = ANY($1)`, [
+      ? await pg.manyOrNone(`SELECT * FROM users WHERE id in ($1:list)`, [
           prizeUserIds,
         ])
       : []

@@ -1,3 +1,5 @@
+import { convertPortfolioHistory } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { type APIHandler } from './helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getUser, getContract } from 'shared/utils'
@@ -9,14 +11,12 @@ import {
   MS_PER_DAY,
   isMarketEligibleForLoan,
 } from 'common/loans'
-import { convertPortfolioHistory } from 'common/supabase/portfolio-metrics'
 import {
   getUnresolvedContractMetricsContractsAnswers,
   getUnresolvedStatsForToken,
 } from 'shared/update-user-portfolio-histories-core'
 import { keyBy, sumBy } from 'lodash'
 import { APIError } from './helpers/endpoint'
-import { type Row } from 'common/supabase/utils'
 
 export const getMarketLoanMax: APIHandler<'get-market-loan-max'> = async (
   props,
@@ -107,7 +107,7 @@ export const getMarketLoanMax: APIHandler<'get-market-loan-max'> = async (
      where to_id = $1
      and category = 'MARGIN_LOAN'
      and created_time >= $2`,
-    [auth.uid, new Date(oneDayAgo).toISOString()]
+    [auth.uid, oneDayAgo]
   )
   const todayLoans = todayLoansResult?.total ?? 0
   const availableToday = Math.max(0, dailyLimit - todayLoans)

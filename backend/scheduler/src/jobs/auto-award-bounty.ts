@@ -3,7 +3,7 @@ import { BountiedQuestionContract } from 'common/contract'
 import { sumBy } from 'lodash'
 import { awardBounty } from 'shared/bounty'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { log, revalidateContractStaticProps } from 'shared/utils'
+import { log, } from 'shared/utils'
 
 export const autoAwardBounty = async () => {
   const pg = createSupabaseDirectClient()
@@ -58,7 +58,6 @@ export const autoAwardBounty = async () => {
       })
     }
 
-    await revalidateContractStaticProps(contract)
   }
 
   log('Done awarding bounties')

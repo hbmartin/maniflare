@@ -1,5 +1,3 @@
-import { z } from 'zod'
-
 import { Bet } from 'common/bet'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
@@ -10,21 +8,14 @@ import {
 } from 'shared/supabase/init'
 import { getSeasonStartAndEnd } from 'shared/supabase/leagues'
 import { log } from 'shared/utils'
-import { authEndpoint, validate } from './helpers/endpoint'
+import { APIHandler } from './helpers/endpoint'
 
-const bodySchema = z
-  .object({
-    season: z.number(),
-    cohort: z.string(),
-  })
-  .strict()
-
-export const leagueActivity = authEndpoint(async (req) => {
-  const { season, cohort } = validate(bodySchema, req.body)
+export const leagueActivity: APIHandler<'league-activity'> = async (props) => {
+  const { season, cohort } = props
 
   const pg = createSupabaseDirectClient()
   return await getLeagueActivity(pg, season, cohort)
-})
+}
 
 export const getLeagueActivity = async (
   pg: SupabaseDirectClient,
@@ -51,10 +42,10 @@ export const getLeagueActivity = async (
       cb.data
     from contract_bets cb
     where
-      cb.user_id = any($1)
-      and cb.created_time >= millis_to_ts($2)
-      and cb.created_time < millis_to_ts($3)
-      and is_redemption = false
+      cb.user_id in ($1:list)
+      and cb.created_time >= $2
+      and cb.created_time < $3
+      and coalesce(cb.is_redemption, 0) = 0
     order by cb.created_time desc
     limit 10000
   `,
@@ -68,9 +59,9 @@ export const getLeagueActivity = async (
       cc.data
     from contract_comments cc
     where
-      cc.user_id = any($1)
-      and cc.created_time >= millis_to_ts($2)
-      and cc.created_time < millis_to_ts($3)
+      cc.user_id in ($1:list)
+      and cc.created_time >= $2
+      and cc.created_time < $3
     order by cc.created_time desc
     limit 1000
   `,
@@ -88,9 +79,8 @@ export const getLeagueActivity = async (
     `select
       data from contracts
     where
-      id = any($1)
+      id in ($1:list)
       and visibility = 'public'
-      and token = 'MANA'
       `,
     [contractIds],
     (row) => row.data

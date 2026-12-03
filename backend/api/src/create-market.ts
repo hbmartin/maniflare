@@ -1,3 +1,6 @@
+import { DAY_MS } from 'common/util/time'
+import { convertAnswer, convertUser } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { onCreateMarket } from 'api/helpers/on-create-market'
 import {
   DEV_HOUSE_LIQUIDITY_PROVIDER_ID,
@@ -28,14 +31,11 @@ import {
   nativeContractColumnsArray,
 } from 'common/contract'
 import { FREE_MARKET_USER_ID, getAnte } from 'common/economy'
-import { MAX_GROUPS_PER_MARKET } from 'common/group'
+import { GroupRole, MAX_GROUPS_PER_MARKET } from 'common/group'
 import { getAnswerProbsError, getNewContract } from 'common/new-contract'
 import { getMultiNumericAnswerBucketRangeNames } from 'common/number'
 import { getPseudoProbability } from 'common/pseudo-numeric'
 import { STONK_INITIAL_PROB } from 'common/stonk'
-import { convertAnswer } from 'common/supabase/contracts'
-import { convertUser } from 'common/supabase/users'
-import { Row } from 'common/supabase/utils'
 import { removeUndefinedProps } from 'common/util/object'
 import { randomString } from 'common/util/random'
 import { slugify } from 'common/util/slugify'
@@ -56,8 +56,6 @@ import {
 } from 'shared/supabase/init'
 import {
   getLinkParentCandidate,
-  lockMarketLinkContracts,
-  lockMarketLinkFundingUser,
   upsertMarketLink,
 } from 'shared/supabase/market-links'
 import { bulkInsertQuery } from 'shared/supabase/utils'
@@ -75,33 +73,8 @@ import {
 import { z } from 'zod'
 import { APIError, AuthedUser, type APIHandler } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
+import type { Actor } from 'shared/helpers/auth'
 type Body = ValidatedAPIParams<'market'>
-
-class LinkedCreationFundingBusy extends Error {}
-
-const LINKED_CREATION_MAX_ATTEMPTS = 5
-
-async function retryLinkedCreation<T>(run: () => Promise<T>) {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await run()
-    } catch (error) {
-      // Only the deliberate NOWAIT preflight is retryable here. Never rerun
-      // a creation that has reached ante movement or other side effects.
-      if (!(error instanceof LinkedCreationFundingBusy)) throw error
-      if (attempt + 1 === LINKED_CREATION_MAX_ATTEMPTS)
-        throw new APIError(
-          503,
-          'The funding account is busy. Please try again.'
-        )
-      // The failed transaction and local queue slot have both been released.
-      // Give normal payouts time to finish, with jitter to avoid replicas
-      // retrying together. Four waits total 1.5–3 seconds; no writes retry.
-      const delayMs = 100 * 2 ** attempt * (1 + Math.random())
-      await new Promise((resolve) => setTimeout(resolve, delayMs))
-    }
-  }
-}
 
 export const createMarket: APIHandler<'market'> = onlyUsersWhoCanPerformAction(
   'createMarket',
@@ -110,9 +83,7 @@ export const createMarket: APIHandler<'market'> = onlyUsersWhoCanPerformAction(
     const { groupIds } = body
     const groups = groupIds
       ? await Promise.all(
-          groupIds.map(async (gId) =>
-            getGroupCheckPermissions(pg, gId, auth.uid)
-          )
+          groupIds.map(async (gId) => getGroupCheckPermissions(pg, gId, auth))
         )
       : null
 
@@ -251,17 +222,12 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
     ? [userId, linkedToContractId]
     : [userId]
 
-  const enqueueCreation = <T>(run: () => Promise<T>) => {
-    const attempt = () => betsQueue.enqueueFn(run, queueDependencies)
-    return linkedToContractId ? retryLinkedCreation(attempt) : attempt()
-  }
-  return await enqueueCreation(async () => {
+  return await betsQueue.enqueueFn(async () => {
     return pg.tx(async (tx) => {
       let closeTime = defaultCloseTime
       if (linkedToContractId) {
-        // The child does not exist yet. Lock the existing parent before any
-        // inserts or funds move, then reread using a fresh statement snapshot.
-        await lockMarketLinkContracts(tx, [linkedToContractId])
+        // upsertMarketLink checks again at commit that the parent can
+        // still take a child.
         const parent = await getLinkParentCandidate(tx, linkedToContractId)
         const linkError = getLinkParentError(parent)
         if (linkError) throw new APIError(400, linkError)
@@ -278,21 +244,6 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
       )
         throw new APIError(400, 'Question must close in the future')
 
-      if (linkedToContractId) {
-        try {
-          await lockMarketLinkFundingUser(tx, providerId)
-        } catch (error: unknown) {
-          if (
-            typeof error === 'object' &&
-            error !== null &&
-            'code' in error &&
-            error.code === '55P03'
-          )
-            throw new LinkedCreationFundingBusy()
-          throw error
-        }
-      }
-
       const proposedSlug = slugify(question)
 
       const userAndSlugResult = await tx.multi(
@@ -307,8 +258,8 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
         throw new APIError(403, `Balance must be at least ${totalMarketCost}.`)
       if (isFree) {
         const contractsToday = await tx.oneOrNone(
-          `select count(*) from contracts where creator_id = $1 and created_time > now() - interval '1 day'`,
-          [userId]
+          `select count(*) as count from contracts where creator_id = $1 and created_time > $2`,
+          [userId, Date.now() - DAY_MS]
         )
         if (contractsToday && contractsToday.count >= 5)
           throw new APIError(
@@ -430,7 +381,7 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
 
       return { contract, user }
     })
-  })
+  }, queueDependencies)
 }
 
 async function getDuplicateSubmissionUrl(
@@ -708,10 +659,11 @@ function validateMarketType<T extends z.ZodType>(
 async function getGroupCheckPermissions(
   pg: SupabaseDirectClient,
   groupId: string,
-  userId: string
+  actor: Actor
 ) {
+  const userId = actor.uid
   const result = await pg.oneOrNone<
-    Row<'groups'> & { member_role: string | null }
+    Row<'groups'> & { member_role: GroupRole | null }
   >(
     `
     select g.*, gm.role as member_role
@@ -739,6 +691,7 @@ async function getGroupCheckPermissions(
   if (
     !canUserAddGroupToMarket({
       userId,
+      userRole: actor.role,
       group,
       membership,
     })

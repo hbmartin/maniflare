@@ -11,7 +11,7 @@ import {
   notification_reason_types,
   NotificationReason,
 } from 'common/notification'
-import { chunk, Dictionary } from 'lodash'
+import { Dictionary } from 'lodash'
 import { getEmailNotificationDestinations } from 'shared/unsubscribe-links'
 
 export const formatMoneyEmail = (amount: number) =>
@@ -161,41 +161,14 @@ export const sendBulkEmails = async (
   recipients: EmailAndTemplateEntry[],
   from = `Manifold <no-reply@manifold.markets>`
 ) => {
-  // Mailgun has a limit of 1000 recipients per batch
-  const emailChunks = chunk(recipients, 1000)
-  for (const chunk of emailChunks) {
-    const mailgunDomain = 'mg.manifold.markets'
-    const mailgunApiKey = process.env.MAILGUN_KEY as string
-    const url = `https://api.mailgun.net/v3/${mailgunDomain}/messages`
-    const data = new URLSearchParams()
-    data.append('from', from)
-    data.append('subject', subject)
-    data.append('template', template)
-    chunk.forEach(([recipientEmail, details]) => {
-      data.append('to', `${details.name} <${recipientEmail}>`)
-    })
-    data.append(
-      'recipient-variables',
-      JSON.stringify(Object.fromEntries(chunk))
-    )
-
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          Authorization: `Basic ${btoa(`api:${mailgunApiKey}`)}`,
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: data,
-      })
-      const json = await response.json()
-      log('Sent bulk emails for subject: ' + subject, json)
-    } catch (error) {
-      log.error('Error sending emails for subject: ' + subject, {
-        error,
-      })
-    }
-  }
+  // Phase 6 sends these one per recipient through the email queue; until then
+  // they are written to the log (see ./send-email.ts).
+  log('emails not sent', {
+    subject,
+    template,
+    from,
+    recipients: recipients.map(([email, data]) => ({ email, data })),
+  })
 }
 
 export const sendMarketCloseEmail = async (

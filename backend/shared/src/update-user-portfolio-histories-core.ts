@@ -1,4 +1,10 @@
 import {
+  convertAnswer,
+  convertContract,
+  convertPortfolioHistory,
+} from 'common/db/convert'
+import type { Row } from 'common/db/types'
+import {
   createSupabaseDirectClient,
   READ_ONLY_REPEATABLE_MODE,
   SupabaseDirectClient,
@@ -23,13 +29,10 @@ import {
 } from 'common/calculate-metrics'
 import { buildArray } from 'common/util/array'
 
-import { convertPortfolioHistory } from 'common/supabase/portfolio-metrics'
 import { PortfolioMetrics } from 'common/portfolio-metrics'
 import { ContractMetric } from 'common/contract-metric'
-import { Row } from 'common/supabase/utils'
 import { bulkInsert } from 'shared/supabase/utils'
 import { type User } from 'common/user'
-import { convertAnswer, convertContract } from 'common/supabase/contracts'
 import { Answer } from 'common/answer'
 import {
   renderSql,
@@ -40,6 +43,7 @@ import {
   where,
 } from './supabase/sql-builder'
 import { MULTI_CPMM_MECHANISMS_SQL } from 'common/contract'
+import { WEEK_MS } from 'common/util/time'
 
 const userToPortfolioMetrics: {
   [userId: string]: {
@@ -60,26 +64,25 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
     ? userIds
     : await pg.map(
         `
-      select distinct users.id, uph.last_calculated
+      select users.id
       from users
         left join user_portfolio_history_latest uph on uph.user_id = users.id
       where (
       users.id in (
-           select distinct user_id from user_contract_interactions
-           where created_time > now() - interval '6 weeks'
+           select user_id from user_contract_interactions
+           where created_time > $3
        ) or
-       (users.data -> 'lastBetTime')::bigint > ts_to_millis(now() - interval '6 weeks')
+       (users.data ->> '$.lastBetTime') > $3
        or
-       ($1 < 0.05 and id in (
-           select distinct users.id from users
-            join user_contract_metrics on users.id = user_contract_metrics.user_id
+       ($1 < 0.05 and users.id in (
+           select user_contract_metrics.user_id from user_contract_metrics
             join contracts on user_contract_metrics.contract_id = contracts.id
              where contracts.resolution_time is null
-             and user_contract_metrics.has_shares = true
+             and user_contract_metrics.has_shares = 1
       ))
     )
         order by uph.last_calculated nulls first limit $2`,
-        [random, LIMIT],
+        [random, LIMIT, now - 6 * WEEK_MS],
         (r) => r.id as string
       )
 
@@ -199,14 +202,10 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
     if (didPortfolioChange) {
       portfolioUpdates.push({
         user_id: user.id,
-        ts: new Date(newPortfolio.timestamp).toISOString(),
+        ts: newPortfolio.timestamp,
         investment_value: newPortfolio.investmentValue,
-        cash_investment_value: newPortfolio.cashInvestmentValue,
         balance: newPortfolio.balance,
-        spice_balance: newPortfolio.spiceBalance,
-        cash_balance: newPortfolio.cashBalance,
         total_deposits: newPortfolio.totalDeposits,
-        total_cash_deposits: newPortfolio.totalCashDeposits,
         loan_total: newPortfolio.loanTotal,
         profit: newPortfolio.profit,
       })
@@ -219,7 +218,7 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
   )
   log('Writing updates and inserts...')
   await Promise.all(
-    buildArray(
+    buildArray<Promise<unknown>>(
       portfolioUpdates.length > 0 &&
         bulkInsert(pg, 'user_portfolio_history', portfolioUpdates)
           .catch((e) => log.error('Error inserting user portfolio history', e))
@@ -229,12 +228,11 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
       userIdsNotWritten.length > 0 &&
         pg.query(
           `update user_portfolio_history_latest set last_calculated = $1 where user_id in ($2:list)`,
-          [new Date(now).toISOString(), userIdsNotWritten]
+          [now, userIdsNotWritten]
         )
     )
   )
 
-  // await revalidateStaticProps('/leaderboards')
 
   log('Done.')
 }
@@ -251,14 +249,14 @@ export const getUnresolvedContractMetricsContractsAnswers = async (
   const sharedClauses = [
     where('ucm.user_id in ($1:list)'),
     where('c.resolution_time is null'),
-    where('(a is null or a.resolution_time is null)'),
+    where('(a.id is null or a.resolution_time is null)'),
     where(
       `case when c.mechanism in ${MULTI_CPMM_MECHANISMS_SQL} then ucm.answer_id is not null else true end`
     ),
   ]
   const metricsSql = renderSql(
     select(
-      `ucm.data, ucm.loan, ucm.margin_loan, coalesce((c.data->'isRanked')::boolean, true) as is_ranked`
+      `ucm.data, ucm.loan, ucm.margin_loan, coalesce(c.data ->> '$.isRanked', 1) as is_ranked`
     ),
     from('user_contract_metrics ucm'),
     join('contracts as c on ucm.contract_id = c.id'),
@@ -266,14 +264,14 @@ export const getUnresolvedContractMetricsContractsAnswers = async (
     ...sharedClauses
   )
   const contractsSql = renderSql(
-    select(`distinct on (c.id) ${prefixedContractColumnsToSelect}`),
+    select(`distinct ${prefixedContractColumnsToSelect}`),
     from('contracts as c'),
     join('user_contract_metrics ucm on ucm.contract_id = c.id'),
     leftJoin('answers as a on ucm.answer_id = a.id'),
     ...sharedClauses
   )
   const answersSql = renderSql(
-    select('distinct on (a.id) a.*'),
+    select('distinct a.*'),
     from('answers as a'),
     join('user_contract_metrics ucm on ucm.answer_id = a.id'),
     join('contracts as c on ucm.contract_id = c.id'),
@@ -294,7 +292,7 @@ export const getUnresolvedContractMetricsContractsAnswers = async (
         ...r.data,
         loan: r.loan ?? r.data.loan ?? 0,
         marginLoan: r.margin_loan ?? r.data.marginLoan ?? 0,
-        isRanked: r.is_ranked,
+        isRanked: !!r.is_ranked,
       } as RankedContractMetric)
   )
   const contracts = results[1].map<MarketContract>(convertContract)

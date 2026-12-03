@@ -35,6 +35,7 @@ import {
 import { runTransactionWithRetries } from 'shared/transact-with-retries'
 import { betsQueue } from 'shared/helpers/fn-queue'
 import { incrementLoanFieldsQuery } from 'shared/helpers/user-contract-loans'
+import { NOW_MS } from 'shared/db/sql'
 
 export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
   const pg = createSupabaseDirectClient()
@@ -64,7 +65,7 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
      from user_bans
      where user_id = $1
        and ended_at is null
-       and (end_time is null or end_time > now())`,
+       and (end_time is null or end_time > ${NOW_MS})`,
     [userId]
   )
   if (isUserBanned(userBans, 'trading')) {
@@ -86,7 +87,9 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
   }
 
   // Get last claim time
-  const lastClaimResult = await pg.oneOrNone<{ last_free_loan_claim: Date }>(
+  const lastClaimResult = await pg.oneOrNone<{
+    last_free_loan_claim: number | null
+  }>(
     `SELECT last_free_loan_claim FROM users WHERE id = $1`,
     [userId]
   )
@@ -114,7 +117,7 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
 
           // Re-check claim availability under the lock.
           const lockedRow = await tx.oneOrNone<{
-            last_free_loan_claim: Date | null
+            last_free_loan_claim: number | null
           }>(`SELECT last_free_loan_claim FROM users WHERE id = $1`, [userId])
           if (!canClaimDailyFreeLoan(lockedRow?.last_free_loan_claim ?? null)) {
             throw new APIError(
@@ -164,7 +167,7 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
             }))
           )
           const updateLastClaimQuery = pgp.as.format(
-            `UPDATE users SET last_free_loan_claim = NOW() WHERE id = $1`,
+            `UPDATE users SET last_free_loan_claim = ${NOW_MS} WHERE id = $1`,
             [userId]
           )
 
@@ -229,12 +232,12 @@ const planFreeLoan = async (
 
   // Get today's loans (since midnight PT)
   const todayLoansResult = await tx.oneOrNone<{ total: number }>(
-    `select coalesce(sum(amount), 0)::float as total
+    `select coalesce(sum(amount), 0) as total
      from txns
      where to_id = $1
      and category IN ('MARGIN_LOAN', 'LOAN')
      and created_time >= $2`,
-    [userId, midnightPT.toISOString()]
+    [userId, midnightPT.getTime()]
   )
   const todayLoans = todayLoansResult?.total ?? 0
 

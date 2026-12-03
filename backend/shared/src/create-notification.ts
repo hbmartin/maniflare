@@ -1,3 +1,4 @@
+import { convertBet, convertPrivateUser, convertUser } from 'common/db/convert'
 import { Answer } from 'common/answer'
 import { Bet, LimitBet } from 'common/bet'
 import { ContractComment } from 'common/comment'
@@ -20,13 +21,8 @@ import {
 } from 'common/notification'
 import { answerToMidpoint, getRangeContainingValues } from 'common/number'
 import { QuestType } from 'common/quest'
-import { convertBet } from 'common/supabase/bets'
-import { convertPrivateUser, convertUser } from 'common/supabase/users'
 import { QuestRewardTxn, UniqueBettorBonusTxn } from 'common/txn'
-import {
-  PrivateUser,
-  User,
-} from 'common/user'
+import { PrivateUser, User } from 'common/user'
 import {
   getNotificationDestinationsForUser,
   notification_preference,
@@ -354,7 +350,7 @@ export const createBettingStreakExpiringNotification = async (
   pg: SupabaseDirectClient
 ) => {
   const privateUsers = await pg.map(
-    `select * from private_users where id = any($1)`,
+    `select * from private_users where id in ($1:list)`,
     [idsAndStreaks.map(([id]) => id)],
     convertPrivateUser
   )
@@ -403,7 +399,7 @@ export const createStreakFreezeUsedNotification = async (
   if (usersWithFreezeUsed.length === 0) return
 
   const privateUsers = await pg.map(
-    `select * from private_users where id = any($1)`,
+    `select * from private_users where id in ($1:list)`,
     [usersWithFreezeUsed.map((u) => u.id)],
     convertPrivateUser
   )
@@ -455,7 +451,7 @@ export const createLeagueChangedNotifications = async (
 
   // Fetch all relevant private users in bulk
   const privateUsers = await pg.map(
-    `select * from private_users where id = any($1)`,
+    `select * from private_users where id in ($1:list)`,
     [userIds],
     convertPrivateUser
   )
@@ -702,7 +698,7 @@ export const sendContractResolvedNotifications = async (
           join users on private_users.id = users.id
           where private_users.id in
           (select follow_id from contract_follows where contract_id = $1)
-          or private_users.id = any($2)`,
+          or private_users.id in ($2:list)`,
     [isIndependentMulti ? '_' : contract.id, Object.keys(userPayouts)],
     (r) => ({ ...convertPrivateUser(r), name: r.name })
   )

@@ -58,7 +58,7 @@ export const getMidnightPacific = (date: Date = new Date()): Date => {
  * Check if user can claim daily free loan (hasn't claimed since midnight PT today).
  */
 export const canClaimDailyFreeLoan = (
-  lastClaimTime: Date | null | undefined
+  lastClaimTime: number | null | undefined
 ): boolean => {
   if (!lastClaimTime) return true
   const midnightPT = getMidnightPacific()

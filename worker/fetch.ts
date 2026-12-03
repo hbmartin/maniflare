@@ -10,7 +10,10 @@ type Handler = {
 }
 
 const isApiPath = (pathname: string) =>
-  pathname === '/api' || pathname.startsWith('/api/') || pathname === '/ws'
+  pathname === '/api' ||
+  pathname.startsWith('/api/') ||
+  pathname === '/ws' ||
+  pathname.startsWith('/media/')
 
 // The API (better-auth, zod schemas, Hono) and the web app are each loaded on
 // the first request that needs them, which keeps Worker startup short and
@@ -19,7 +22,10 @@ let api: Promise<Handler> | undefined
 const loadApi = () =>
   (api ??= import('api/hono/app').then(({ createApiApp }) => createApiApp()))
 
-/** Routes /api and /ws to the Hono API and everything else to the web app. */
+/**
+ * Routes /api, /ws and /media to the Hono API and everything else to the web
+ * app.
+ */
 export function createFetchHandler(loadWeb?: () => Promise<Handler>) {
   return (request: Request, env: Env, ctx: ExecutionContext) =>
     runWithContext(

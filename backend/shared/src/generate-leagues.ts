@@ -12,7 +12,8 @@ import { genNewAdjectiveAnimal } from 'common/util/adjective-animal'
 import { groupBy, shuffle } from 'lodash'
 import { createLeagueChangedNotifications } from 'shared/create-notification'
 import { getCurrentPortfolio } from './helpers/portfolio'
-import { pgp, SupabaseDirectClient } from './supabase/init'
+import { insertSql } from './db/write'
+import { SupabaseDirectClient } from './supabase/init'
 import {
   getEffectiveCurrentSeason,
   getSeasonStartAndEnd,
@@ -75,16 +76,13 @@ export async function generateNextSeason(
   if (leagueInserts.length === 0) return
 
   // Bulk insert leagues.
-  const insertStatement =
-    pgp.helpers.insert(
-      leagueInserts,
-      Object.keys(leagueInserts[0]),
-      'leagues'
-    ) +
-    ` on conflict (user_id, season) do update set
-    division = excluded.division,
-    cohort = excluded.cohort`
-  await pg.none(insertStatement)
+  await pg.runStatements(
+    insertSql('leagues', leagueInserts, {
+      onConflict: `conflict (user_id, season) do update set
+        division = excluded.division,
+        cohort = excluded.cohort`,
+    })
+  )
 }
 
 const generateDivisions = (

@@ -1,32 +1,15 @@
-import {
-  GroupAboutSchema,
-  GroupNameSchema,
-  MAX_ID_LENGTH,
-} from 'common/group'
+import { convertGroup } from 'common/db/convert'
 import { randomString } from 'common/util/random'
 import { slugify } from 'common/util/slugify'
-import { isAdminId } from 'common/envs/constants'
 import { log, getUser } from 'shared/utils'
-import { z } from 'zod'
-import { APIError, authEndpoint, validate } from './helpers/endpoint'
+import { APIError, APIHandler } from './helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { bulkInsert, insert } from 'shared/supabase/utils'
-import { convertGroup } from 'common/supabase/groups'
+import { bulkInsert } from 'shared/supabase/utils'
+import type { Row } from 'common/db/types'
+import { isAdmin } from 'shared/helpers/auth'
 
-const bodySchema = z
-  .object({
-    name: GroupNameSchema,
-    memberIds: z.array(z.string().min(1).max(MAX_ID_LENGTH)),
-    about: GroupAboutSchema.optional(),
-    privacyStatus: z.enum(['public', 'curated']),
-  })
-  .strict()
-
-export const creategroup = authEndpoint(async (req, auth) => {
-  const { name, about, memberIds, privacyStatus } = validate(
-    bodySchema,
-    req.body
-  )
+export const creategroup: APIHandler<'creategroup'> = async (props, auth) => {
+  const { name, about, memberIds, privacyStatus } = props
 
   const creator = await getUser(auth.uid)
   if (!creator) throw new APIError(401, 'Your account was not found')
@@ -34,7 +17,7 @@ export const creategroup = authEndpoint(async (req, auth) => {
   // Reserve the official Manifold Sports topic namespace. These groups are
   // created server-side (ensureOfficialGroup), never through this endpoint, so
   // only admins are allowed to create anything under the prefix here.
-  if (/^ms-official(-|$)/.test(slugify(name)) && !isAdminId(auth.uid)) {
+  if (/^ms-official(-|$)/.test(slugify(name)) && !isAdmin(auth)) {
     throw new APIError(
       403,
       'Topics starting with "ms-official" are reserved for official Manifold Sports topics.'
@@ -64,27 +47,39 @@ export const creategroup = authEndpoint(async (req, auth) => {
 
   const slug = await getSlug(name)
 
-  const group = await insert(pg, 'groups', {
+  // The group and its members in one batch. The member-count trigger counts
+  // the members as they're inserted.
+  const group: Row<'groups'> = {
+    id: crypto.randomUUID(),
     creator_id: creator.id,
     slug,
     name,
-    about,
-    total_members: memberIds.length,
+    about: about ?? null,
+    banner_url: null,
     privacy_status: privacyStatus,
+    importance_score: 0,
+    total_members: 0,
+    created_time: Date.now(),
+  }
+  await pg.tx(async (tx) => {
+    await bulkInsert(tx, 'groups', [group])
+    await bulkInsert(
+      tx,
+      'group_members',
+      memberIds.map((memberId) => ({
+        group_id: group.id,
+        member_id: memberId,
+        role:
+          memberId === creator.id ? ('admin' as const) : ('member' as const),
+      }))
+    )
   })
 
-  await bulkInsert(
-    pg,
-    'group_members',
-    memberIds.map((memberId) => ({
-      group_id: group.id,
-      member_id: memberId,
-      role: memberId === creator.id ? 'admin' : 'member',
-    }))
-  )
-
-  return { status: 'success', group: convertGroup(group) }
-})
+  return {
+    status: 'success',
+    group: convertGroup({ ...group, total_members: memberIds.length }),
+  }
+}
 
 // we still need to do this because groups with different names may slugify the same
 export const getSlug = async (name: string) => {

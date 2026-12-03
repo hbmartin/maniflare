@@ -2,7 +2,13 @@ import { Contract, isMultiCpmm } from 'common/contract'
 import { answerCostTiers, getTierIndexFromLiquidity } from 'common/tier'
 import { PrivateUser } from 'common/user'
 import { buildArray, filterDefined } from 'common/util/array'
-import { constructPrefixTsQuery } from 'shared/helpers/search'
+import {
+  ftsQuery,
+  searchWords,
+  withoutStopwords,
+} from 'shared/helpers/search'
+import { NOW_MS } from 'shared/db/sql'
+import { DAY_MS, HOUR_MS } from 'common/util/time'
 import {
   SearchSort,
   SearchSortDirection,
@@ -56,7 +62,7 @@ export const basicSearchSQL = (
       hideStonks: true,
     }),
     privateUserBlocksSql(privateUser),
-    beforeTime && where(`created_time < millis_to_ts($1)`, [beforeTime]),
+    beforeTime && where(`created_time < $1`, [beforeTime]),
     lim(args.limit, beforeTime ? 0 : args.offset)
   )
   return sql
@@ -83,10 +89,10 @@ const groupsFilterSql = (args: {
       select 1 from group_contracts gc
       where ${
         token === 'CASH'
-          ? "gc.contract_id = contracts.data->>'siblingContractId'"
+          ? "gc.contract_id = contracts.data ->> '$.siblingContractId'"
           : 'gc.contract_id = contracts.id'
       }
-      and gc.group_id = any($1)
+      and gc.group_id in ($1:list)
     )`,
       [filterDefined([groupId, ...(groupIds ?? [])])]
     )
@@ -128,11 +134,18 @@ export function getSearchContractSQL(
     )
   }
 
-  const answersSubQuery = renderSql(
-    select('distinct a.contract_id'),
-    from('answers a'),
-    where(`a.text_fts @@ websearch_to_tsquery('english_extended', $1)`, [term])
-  )
+  // Each tier's FTS5 query. Only the most relevant tier keeps stopwords; an
+  // empty query (the term was all stopwords) matches nothing, as Postgres's
+  // did.
+  const words = searchWords(term)
+  const significant = withoutStopwords(words)
+  const match = (query: string, table = 'contracts_fts') =>
+    query
+      ? where(
+          `contracts.id in (select contract_id from ${table} where ${table} match $1)`,
+          [query]
+        )
+      : where('0')
 
   const groupsFilter = groupsFilterSql({ groupId, groupIds, token })
 
@@ -143,37 +156,22 @@ export function getSearchContractSQL(
     from('contracts'),
     groupsFilter,
     userBetsJoin,
-    searchType === 'answer' &&
-      join(
-        `(${answersSubQuery}) as matched_answers on matched_answers.contract_id = contracts.id`
-      ),
-
     whereSql,
     term.length && [
+      searchType === 'answer' &&
+        match(ftsQuery(significant), 'answers_fts'),
       searchType === 'prefix' &&
-        where(
-          `question_fts @@ to_tsquery('english_extended', $1)`,
-          constructPrefixTsQuery(term)
-        ),
+        match(ftsQuery(significant, { prefix: true, column: 'question' })),
       searchType === 'without-stopwords' &&
-        where(
-          `question_fts @@ websearch_to_tsquery('english_extended', $1)`,
-          term
-        ),
+        match(ftsQuery(significant, { column: 'question' })),
       searchType === 'with-stopwords' &&
-        where(
-          `question_nostop_fts @@ websearch_to_tsquery('english_nostop_with_prefix', $1)`,
-          term
-        ),
+        match(ftsQuery(words, { prefix: true, column: 'question' })),
       searchType === 'description' &&
-        where(
-          `description_fts @@ websearch_to_tsquery('english_extended', $1)`,
-          term
-        ),
+        match(ftsQuery(significant, { column: 'description' })),
     ],
 
     orderBy(getSearchContractSortSQL(sort)),
-    beforeTime && where(`created_time < millis_to_ts($1)`, [beforeTime]),
+    beforeTime && where(`created_time < $1`, [beforeTime]),
     sqlLimit(limit, beforeTime ? 0 : offset)
   )
   // log('Search SQL:', sql)
@@ -203,15 +201,19 @@ function getSearchContractWhereSQL(args: {
     hasBets,
   } = args
   type FilterSQL = Record<string, string>
+  const closingWithin = (days: number) =>
+    `close_time > ${NOW_MS} AND close_time < ${NOW_MS} + ${
+      days * DAY_MS + 7 * HOUR_MS
+    } AND resolution_time IS NULL`
   const filterSQL: FilterSQL = {
-    open: 'resolution_time IS NULL AND (close_time > NOW() or close_time is null)',
-    closed: 'close_time < NOW() AND resolution_time IS NULL',
-    'closing-day': `close_time > now() AND close_time < (now() + interval '1 day' + interval '7 hours') AND resolution_time IS NULL`,
-    'closing-week': `close_time > now() AND close_time < (now() + interval '7 days' + interval '7 hours') AND resolution_time IS NULL`,
-    'closing-month': `close_time > now() AND close_time < (now() + interval '30 days' + interval '7 hours') AND resolution_time IS NULL`,
-    'closing-90-days': `close_time > now() AND close_time < (now() + interval '90 days' + interval '7 hours') AND resolution_time IS NULL`,
+    open: `resolution_time IS NULL AND (close_time > ${NOW_MS} or close_time is null)`,
+    closed: `close_time < ${NOW_MS} AND resolution_time IS NULL`,
+    'closing-day': closingWithin(1),
+    'closing-week': closingWithin(7),
+    'closing-month': closingWithin(30),
+    'closing-90-days': closingWithin(90),
     resolved: 'resolution_time IS NOT NULL',
-    uncertain: `outcome_type = 'BINARY' AND resolution_time IS NULL AND (close_time > NOW() or close_time is null) AND (contracts.data->>'prob')::numeric BETWEEN 0.3 AND 0.7`,
+    uncertain: `outcome_type = 'BINARY' AND resolution_time IS NULL AND (close_time > ${NOW_MS} or close_time is null) AND contracts.data ->> '$.prob' BETWEEN 0.3 AND 0.7`,
     all: '',
   }
   const contractTypeFilter =
@@ -220,9 +222,9 @@ function getSearchContractWhereSQL(args: {
       : contractType === 'MULTIPLE_CHOICE'
       ? `outcome_type = 'FREE_RESPONSE' OR outcome_type = 'MULTIPLE_CHOICE'`
       : contractType === 'DEPENDENT_MULTIPLE_CHOICE'
-      ? `outcome_type = 'MULTIPLE_CHOICE' AND coalesce((contracts.data->>'shouldAnswersSumToOne')::boolean, true) = true`
+      ? `outcome_type = 'MULTIPLE_CHOICE' AND coalesce(contracts.data ->> '$.shouldAnswersSumToOne', 1) = 1`
       : contractType === 'INDEPENDENT_MULTIPLE_CHOICE'
-      ? `outcome_type = 'MULTIPLE_CHOICE' AND coalesce((contracts.data->>'shouldAnswersSumToOne')::boolean, true) = false`
+      ? `outcome_type = 'MULTIPLE_CHOICE' AND coalesce(contracts.data ->> '$.shouldAnswersSumToOne', 1) = 0`
       : contractType === 'PSEUDO_NUMERIC'
       ? `outcome_type = 'PSEUDO_NUMERIC' OR outcome_type = 'NUMBER' OR outcome_type = 'MULTI_NUMERIC'`
       : `outcome_type = '${contractType}'`
@@ -231,13 +233,12 @@ function getSearchContractWhereSQL(args: {
     hideStonks && contractType !== 'STONK' ? `outcome_type != 'STONK'` : ''
   const sortFilter =
     sort === 'close-date'
-      ? 'close_time > NOW()'
+      ? `close_time > ${NOW_MS}`
       : sort === '24-hour-vol'
-      ? "(contracts.data->>'volume24Hours')::numeric > 0"
+      ? "contracts.data ->> '$.volume24Hours' > 0"
       : sort === 'prob-50'
-      ? "outcome_type = 'BINARY' AND (contracts.data->>'prob') is not null"
+      ? "outcome_type = 'BINARY' AND contracts.data ->> '$.prob' is not null"
       : ''
-  const creatorFilter = creatorId ? `creator_id = '${creatorId}'` : ''
   const visibilitySQL = getContractPrivacyWhereSQLFilter(
     uid,
     'contracts.id',
@@ -248,9 +249,9 @@ function getSearchContractWhereSQL(args: {
   const liquidityFilter = liquidity
     ? `(
     CASE
-        WHEN mechanism in ${MULTI_CPMM_MECHANISMS_SQL} AND jsonb_typeof(contracts.data->'answers') = 'array' AND jsonb_array_length(contracts.data->'answers') > 0
-        THEN (coalesce((contracts.data->>'totalLiquidity')::numeric, 0) / jsonb_array_length(contracts.data->'answers'))
-        ELSE coalesce((contracts.data->>'totalLiquidity')::numeric, 0)
+        WHEN mechanism in ${MULTI_CPMM_MECHANISMS_SQL} AND json_type(contracts.data, '$.answers') = 'array' AND json_array_length(contracts.data, '$.answers') > 0
+        THEN (coalesce(contracts.data ->> '$.totalLiquidity', 0) * 1.0 / json_array_length(contracts.data, '$.answers'))
+        ELSE coalesce(contracts.data ->> '$.totalLiquidity', 0)
     END
   ) >= case when mechanism in ${MULTI_CPMM_MECHANISMS_SQL} then ${answerLiquidity} else ${liquidity} end`
     : ''
@@ -258,14 +259,8 @@ function getSearchContractWhereSQL(args: {
   // User bets filter
   const userBetsWhere =
     hasBets === '1' && uid && where('cm.user_id = $1', [uid])
-  const tokenFilter =
-    token === 'CASH'
-      ? `token = 'CASH'`
-      : token === 'MANA'
-      ? `token = 'MANA'`
-      : token === 'CASH_AND_MANA'
-      ? `contracts.data->>'siblingContractId' is not null`
-      : ''
+  // Every Market on this instance is a mana Market.
+  const tokenFilter = token === 'CASH' || token === 'CASH_AND_MANA' ? '0' : ''
 
   return [
     where(filterSQL[filter]),
@@ -274,7 +269,7 @@ function getSearchContractWhereSQL(args: {
     where(contractTypeFilter),
     where(liquidityFilter),
     where(visibilitySQL),
-    where(creatorFilter),
+    creatorId && where('creator_id = $1', [creatorId]),
     where(deletedFilter),
     where(tokenFilter),
     userBetsWhere,
@@ -301,7 +296,7 @@ type SortFields = Record<
 >
 export const sortFields: SortFields = {
   score: {
-    sql: `importance_score::numeric desc, unique_bettor_count`,
+    sql: `importance_score desc nulls first, unique_bettor_count`,
     // Term for term what `sql` says. A single callback that fell back to the
     // bettor count when importance was zero ranked popular zero-importance
     // markets above scored ones — an order the database never produces, and
@@ -325,17 +320,17 @@ export const sortFields: SortFields = {
     order: 'DESC',
   },
   '24-hour-vol': {
-    sql: "(contracts.data->>'volume24Hours')::numeric",
+    sql: "contracts.data ->> '$.volume24Hours'",
     sortCallback: (c: Contract) => c.volume24Hours,
     order: 'DESC',
   },
   liquidity: {
-    sql: `(contracts.data->>'elasticity')::numeric`,
+    sql: "contracts.data ->> '$.elasticity'",
     sortCallback: (c: Contract) => c.elasticity,
     order: 'ASC NULLS LAST',
   },
   subsidy: {
-    sql: `coalesce((contracts.data->>'totalLiquidity')::numeric, 0)`,
+    sql: "coalesce(contracts.data ->> '$.totalLiquidity', 0)",
     sortCallback: (c: Contract) =>
       c.mechanism === 'cpmm-1' || isMultiCpmm(c) ? c.totalLiquidity : 0,
     order: 'DESC',
@@ -372,13 +367,13 @@ export const sortFields: SortFields = {
     order: 'DESC',
   },
   'bounty-amount': {
-    sql: "COALESCE((contracts.data->>'bountyLeft')::numeric, -1)",
+    sql: "coalesce(contracts.data ->> '$.bountyLeft', -1)",
     sortCallback: (c: Contract) =>
       ('bountyLeft' in c ? c.bountyLeft : -1) ?? -1,
     order: 'DESC',
   },
   'prob-descending': {
-    sql: "resolution DESC, (contracts.data->>'prob')::numeric",
+    sql: "resolution DESC NULLS FIRST, contracts.data ->> '$.prob'",
     sortKeys: (c: Contract) => [c.resolution, 'prob' in c ? c.prob : null],
     keyDirections: [
       { order: 'desc', nullsFirst: true },
@@ -387,7 +382,7 @@ export const sortFields: SortFields = {
     order: 'DESC NULLS LAST',
   },
   'prob-ascending': {
-    sql: "resolution DESC, (contracts.data->>'prob')::numeric",
+    sql: "resolution DESC NULLS FIRST, contracts.data ->> '$.prob'",
     sortKeys: (c: Contract) => [c.resolution, 'prob' in c ? c.prob : null],
     keyDirections: [
       { order: 'desc', nullsFirst: true },
@@ -396,7 +391,7 @@ export const sortFields: SortFields = {
     order: 'ASC',
   },
   'prob-50': {
-    sql: "abs((contracts.data->>'prob')::numeric - 0.5)",
+    sql: "abs(contracts.data ->> '$.prob' - 0.5)",
     sortCallback: (c: Contract) =>
       Math.abs(((('prob' in c && c.prob) || 0) as number) - 0.5),
     order: 'ASC',
@@ -407,10 +402,20 @@ function getSearchContractSortSQL(sort: string) {
   // `limit 2n` return consistent prefixes and the JS side (sortLikeSql) can
   // reproduce the order exactly — pagination across the merged match tiers
   // depends on both.
-  return `${sortFields[sort].sql} ${sortFields[sort].order}, contracts.id`
+  const { sql, order } = sortFields[sort]
+  return `${sql} ${SQL_ORDER[order]}, contracts.id`
 }
 
-// Postgres puts nulls first for DESC and last for ASC unless told otherwise.
+// The orders keep Postgres's defaults, nulls first for DESC and last for ASC,
+// which the JS twin reproduces. SQLite's defaults are the opposite, so the
+// SQL spells them out.
+const SQL_ORDER: Record<SortOrder, string> = {
+  ASC: 'ASC NULLS LAST',
+  'ASC NULLS LAST': 'ASC NULLS LAST',
+  DESC: 'DESC NULLS FIRST',
+  'DESC NULLS LAST': 'DESC NULLS LAST',
+}
+
 const parseSortOrder = (order: SortOrder): SearchSortDirection => ({
   order: order.startsWith('DESC') ? 'desc' : 'asc',
   nullsFirst: order === 'DESC',
@@ -442,17 +447,17 @@ export const privateUserBlocksSql = (privateUser?: PrivateUser) => {
     from(`group_contracts gc`),
     join(`groups g on gc.group_id = g.id`),
     where(`gc.contract_id = contracts.id`),
-    where(`g.slug = any(array[$1])`, [blockedGroupSlugs])
+    where(`g.slug in ($1:list)`, [blockedGroupSlugs])
   )
   return buildArray(
     blockedIds.length > 0 &&
-      where(`contracts.creator_id <> all(array[$1])`, [blockedIds]),
+      where(`contracts.creator_id not in ($1:list)`, [blockedIds]),
     blockedContractIds.length > 0 &&
-      where(`contracts.id <> all(array[$1])`, [blockedContractIds]),
+      where(`contracts.id not in ($1:list)`, [blockedContractIds]),
     blockedGroupSlugs.length > 0 && where(`not exists (${blockedGroupsQuery})`)
   )
 }
 
 const userBetsJoinSql = join(
-  `user_contract_metrics cm on cm.contract_id = contracts.id and cm.answer_id is null and cm.has_shares`
+  `user_contract_metrics cm on cm.contract_id = contracts.id and cm.answer_id is null and cm.has_shares = 1`
 )

@@ -194,7 +194,7 @@ const comment = (props: Record<string, unknown>) =>
 const storedComment = () =>
   pg.none.mock.calls.find(([sql]) =>
     /insert into contract_comments/.test(sql)
-  )![1][4]
+  )![1][2]
 
 test('a market comment is stored as written, whatever its length or formatting', async () => {
   const formatted = {

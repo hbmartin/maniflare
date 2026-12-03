@@ -1,3 +1,4 @@
+import { convertBet } from 'common/db/convert'
 import { APIError, type APIHandler } from './helpers/endpoint'
 import {
   createSupabaseDirectClient,
@@ -6,7 +7,7 @@ import {
 import { getContractIdFromSlug } from 'shared/supabase/contracts'
 import { getUserIdFromUsername } from 'shared/supabase/users'
 import { getBetsWithFilter } from 'shared/supabase/bets'
-import { convertBet, NON_POINTS_BETS_LIMIT } from 'common/supabase/bets'
+import { NON_POINTS_BETS_LIMIT } from 'common/supabase/bets'
 import { filterDefined } from 'common/util/array'
 import { ValidatedAPIParams } from 'common/api/schema'
 
@@ -25,10 +26,7 @@ export const getBetsInternal = async (props: ValidatedAPIParams<'bets'>) => {
   const cacheKey = shouldUseCache ? getPointsCacheKey(props) : undefined
   if (cacheKey) {
     const cached = cachedPointsQueries.get(cacheKey)
-    if (
-      cached &&
-      Date.now() - cached.cachedAt <= POINTS_QUERY_CACHE_TTL_MS
-    ) {
+    if (cached && Date.now() - cached.cachedAt <= POINTS_QUERY_CACHE_TTL_MS) {
       return cached.result
     }
   }
@@ -137,7 +135,7 @@ export const getBetPointsBetween: APIHandler<'bet-points'> = async (props) =>
 async function getBetTime(pg: SupabaseDirectClient, id: string) {
   const created = await pg.oneOrNone(
     `
-  select ts_to_millis(created_time) as "createdTime" from postgres.public.contract_bets where bet_id = $1`,
+  select created_time as "createdTime" from contract_bets where bet_id = $1`,
     [id],
     (r) => r.createdTime
   )
@@ -146,11 +144,7 @@ async function getBetTime(pg: SupabaseDirectClient, id: string) {
 
 const shouldCachePointsQuery = (props: ValidatedAPIParams<'bets'>) => {
   return (
-    !!props.points &&
-    !props.count &&
-    !props.id &&
-    !props.before &&
-    !props.after
+    !!props.points && !props.count && !props.id && !props.before && !props.after
   )
 }
 

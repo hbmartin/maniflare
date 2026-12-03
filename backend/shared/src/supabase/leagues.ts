@@ -1,12 +1,12 @@
+import { convertLeague } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { APIError } from 'common/api/utils'
 import { getApproximateSeasonDates } from 'common/leagues'
-import { convertLeague } from 'common/supabase/leagues'
-import { type SupabaseClient, run } from 'common/supabase/utils'
 import { log } from '../utils' // Assuming log exists
 import { createSupabaseDirectClient, SupabaseDirectClient } from './init'
 
 export async function getLeaguesForUser(
-  db: SupabaseClient,
+  pg: SupabaseDirectClient,
   filters: {
     userId?: string
     cohort?: string
@@ -18,17 +18,15 @@ export async function getLeaguesForUser(
   if (!userId && !season && !cohort)
     throw new APIError(400, 'Must provide userId, season, or cohort')
 
-  let q = db
-    .from('leagues')
-    .select()
-    .order('created_time', { ascending: false } as any)
-
-  if (userId) q = q.eq('user_id', userId)
-  if (cohort) q = q.eq('cohort', cohort)
-  if (season) q = q.eq('season', season)
-
-  const res = await run(q)
-  return res.data.map(convertLeague)
+  const rows = await pg.manyOrNone<Row<'leagues'>>(
+    `select * from leagues
+     where ($(userId) is null or user_id = $(userId))
+       and ($(cohort) is null or cohort = $(cohort))
+       and ($(season) is null or season = $(season))
+     order by created_time desc`,
+    { userId: userId ?? null, cohort: cohort ?? null, season: season ?? null }
+  )
+  return rows.map(convertLeague)
 }
 
 export type SeasonStatus = 'active' | 'processing' | 'complete'
@@ -44,7 +42,7 @@ export const getSeasonEndTimeRow = async (
   season: number
 ): Promise<SeasonEndTimeInfo | null> => {
   const row = await pg.oneOrNone(
-    `SELECT season, ts_to_millis(end_time) as end_time, status
+    `SELECT season, end_time, status
      FROM leagues_season_end_times
      WHERE season = $1`,
     [season]
@@ -62,7 +60,7 @@ export const insertSeasonEndTime = async (
     `INSERT INTO leagues_season_end_times (season, end_time)
      VALUES ($1, $2)
      ON CONFLICT (season) DO NOTHING`,
-    [season, endTime.toISOString()]
+    [season, endTime.getTime()]
   )
 }
 

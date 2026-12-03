@@ -1,6 +1,5 @@
 import {
   log,
-  revalidateContractStaticProps,
   getContract,
   getUsers,
 } from 'shared/utils'
@@ -34,7 +33,6 @@ import {
   addHouseSubsidy,
   addHouseSubsidyToAnswer,
 } from 'shared/helpers/add-house-subsidy'
-import { debounce } from 'api/helpers/debounce'
 import {
   broadcastNewBets,
   broadcastOrders,
@@ -137,7 +135,6 @@ export const onCreateBets = async (result: ExecuteNewBetResult) => {
     ? await getContractMetrics(pg, [originalBettor.id], contract.id, [], true)
     : result.updatedMetrics
   broadcastUpdatedMetrics(updatedMetrics)
-  debounceRevalidateContractStaticProps(contract)
   const makersToNotify = updatedMakers.filter((m) => !m.silent)
   if (makersToNotify.length) {
     const makerUsers = await getUsers(makersToNotify.map((m) => m.userId))
@@ -195,17 +192,6 @@ export const onCreateBets = async (result: ExecuteNewBetResult) => {
   ])
 }
 
-const debounceRevalidateContractStaticProps = (contract: Contract) => {
-  const writeUpdates = async () => {
-    await revalidateContractStaticProps(contract)
-    log('Contract static props revalidated.')
-  }
-  debounce(
-    `update-contract-props-and-static-props-${contract.id}`,
-    writeUpdates,
-    3000
-  )
-}
 
 const handleBetReplyToComment = async (
   bet: Bet,

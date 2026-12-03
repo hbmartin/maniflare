@@ -1,8 +1,8 @@
+import { convertBet } from 'common/db/convert'
 import { APIError, type APIHandler } from './helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { type LimitBet } from 'common/bet'
 import { broadcastOrders } from 'shared/websockets/helpers'
-import { convertBet } from 'common/supabase/bets'
 import { cancelLimitOrdersQuery } from 'shared/supabase/bets'
 import { betsQueue } from 'shared/helpers/fn-queue'
 

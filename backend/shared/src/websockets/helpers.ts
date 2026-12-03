@@ -6,7 +6,7 @@ import { ContractMetric } from 'common/contract-metric'
 import { ChartAnnotation } from 'common/supabase/chart-annotations'
 import { User } from 'common/user'
 import { groupBy } from 'lodash'
-import { broadcast, broadcastMulti } from './server'
+import { broadcast, broadcastMulti } from './broadcast'
 
 export function broadcastUpdatedPrivateUser(userId: string) {
   // don't send private user info because it's private and anyone can listen

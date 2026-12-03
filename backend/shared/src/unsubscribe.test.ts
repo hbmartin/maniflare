@@ -1,5 +1,3 @@
-import { Request, Response } from 'express'
-
 import { unsubscribe } from 'api/unsubscribe'
 import { PrivateUser } from 'common/user'
 import { notification_preferences } from 'common/user-notification-preferences'
@@ -20,27 +18,34 @@ jest.mock('shared/supabase/init', () => ({
 }))
 jest.mock('shared/supabase/users', () => ({ updatePrivateUser: jest.fn() }))
 
-const response = {
-  status: jest.fn().mockReturnThis(),
-  send: jest.fn().mockReturnThis(),
-  set: jest.fn().mockReturnThis(),
+type Query = Record<string, string | undefined>
+let status = 0
+let body = ''
+const call = async (method: string, query: Query) => {
+  const url = new URL('https://maniflare.test/api/unsubscribe')
+  for (const [key, value] of Object.entries(query))
+    if (value !== undefined) url.searchParams.set(key, value)
+  const response = await unsubscribe(new Request(url, { method }))
+  status = response.status
+  body = await response.text()
+  expect(response.headers.get('cache-control')).toBe('no-store')
 }
-const call = (method: string, query: Request['query']) =>
-  unsubscribe({ method, query } as Request, response as unknown as Response)
 // A signed one-click POST, as from the confirmation page.
-const invoke = (query: Request['query']) =>
+const invoke = (query: Query) =>
   call('POST', {
     ...query,
     sig:
-      typeof query.id === 'string' && typeof query.type === 'string'
+      query.id && query.type
         ? signUnsubscribe(query.id, query.type)
         : undefined,
   })
-const sent = () => String(response.send.mock.calls[0]?.[0] ?? '')
+const sent = () => body
 
 let user: PrivateUser
 beforeEach(() => {
   jest.clearAllMocks()
+  status = 0
+  body = ''
   process.env.UNSUBSCRIBE_SIGNING_KEY = 'test-signing-key'
   // Legacy users lack the new tagged_all_traders preference.
   const notificationPreferences: Partial<notification_preferences> = {
@@ -63,37 +68,32 @@ beforeEach(() => {
     .mockReturnValue({} as ReturnType<typeof createSupabaseDirectClient>)
 })
 
-it.each<{ name: string; type: Request['query']['type'] }>([
+it.each<{ name: string; type: string | undefined }>([
   { name: 'unknown key', type: 'unknown_preference' },
   { name: 'prototype method', type: 'toString' },
   { name: 'constructor', type: 'constructor' },
   { name: 'prototype key', type: '__proto__' },
   { name: 'missing type', type: undefined },
   { name: 'empty type', type: '' },
-  { name: 'array type', type: ['tagged_user'] },
-  { name: 'object type', type: { value: 'tagged_user' } },
 ])('rejects $name before any lookup or mutation', async ({ type }) => {
   await invoke({ id: user.id, type })
-  expect(response.status).toHaveBeenCalledWith(400)
-  expect(response.send).toHaveBeenCalledTimes(1)
+  expect(status).toBe(400)
   expect(getPrivateUser).not.toHaveBeenCalled()
   expect(trackPublicEvent).not.toHaveBeenCalled()
   expect(createSupabaseDirectClient).not.toHaveBeenCalled()
   expect(updatePrivateUser).not.toHaveBeenCalled()
 })
 
-it.each<{ id: Request['query']['id'] }>([
-  { id: undefined },
-  { id: '' },
-  { id: ['trader'] },
-  { id: { value: 'trader' } },
-])('rejects an invalid id before any lookup', async ({ id }) => {
-  await invoke({ id, type: 'tagged_user' })
-  expect(response.status).toHaveBeenCalledWith(400)
-  expect(getPrivateUser).not.toHaveBeenCalled()
-  expect(trackPublicEvent).not.toHaveBeenCalled()
-  expect(updatePrivateUser).not.toHaveBeenCalled()
-})
+it.each<{ id: string | undefined }>([{ id: undefined }, { id: '' }])(
+  'rejects an invalid id before any lookup',
+  async ({ id }) => {
+    await invoke({ id, type: 'tagged_user' })
+    expect(status).toBe(400)
+    expect(getPrivateUser).not.toHaveBeenCalled()
+    expect(trackPublicEvent).not.toHaveBeenCalled()
+    expect(updatePrivateUser).not.toHaveBeenCalled()
+  }
+)
 
 it('removes email from a valid saved preference without changing other channels', async () => {
   user.notificationPreferences.tagged_all_traders = ['browser', 'email']
@@ -112,8 +112,7 @@ it('removes email from a valid saved preference without changing other channels'
       type: 'tagged_user',
     }
   )
-  expect(response.status).not.toHaveBeenCalled()
-  expect(response.send).toHaveBeenCalledTimes(1)
+  expect(status).toBe(200)
 })
 
 it('materializes an inherited traders preference without changing direct tags', async () => {
@@ -127,7 +126,7 @@ it('materializes an inherited traders preference without changing direct tags', 
   })
   expect(user.notificationPreferences.tagged_user).toEqual(['browser', 'email'])
   expect(user.notificationPreferences.tagged_all_traders).toBeUndefined()
-  expect(response.status).not.toHaveBeenCalled()
+  expect(status).toBe(200)
 })
 
 it('adds the global email opt-out without changing existing opt-outs', async () => {
@@ -140,7 +139,7 @@ it('adds the global email opt-out without changing existing opt-outs', async () 
     },
   })
   expect(user.notificationPreferences.opt_out_all).toEqual(['browser'])
-  expect(response.status).not.toHaveBeenCalled()
+  expect(status).toBe(200)
 })
 
 describe('signed links', () => {
@@ -150,7 +149,7 @@ describe('signed links', () => {
     expect(updatePrivateUser).not.toHaveBeenCalled()
   }
 
-  it.each<{ name: string; sig: Request['query']['sig'] }>([
+  it.each<{ name: string; sig: string | undefined }>([
     { name: 'a missing signature (legacy link)', sig: undefined },
     { name: 'an empty signature', sig: '' },
     {
@@ -159,7 +158,6 @@ describe('signed links', () => {
     },
     { name: "another type's signature", sig: 'other-type' },
     { name: "another user's signature", sig: 'other-user' },
-    { name: 'an array signature', sig: ['x'] },
   ])('changes nothing for $name', async ({ sig }) => {
     const signature =
       sig === 'other-type'

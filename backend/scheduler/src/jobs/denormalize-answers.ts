@@ -1,11 +1,11 @@
-import { chunk, sortBy } from 'lodash'
+import { chunk, groupBy, sortBy } from 'lodash'
+
+import { convertAnswer } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import {
   SupabaseDirectClient,
-  createSupabaseClient,
   createSupabaseDirectClient,
 } from 'shared/supabase/init'
-import { getAnswersForContracts } from 'common/supabase/contracts'
-import { SupabaseClient } from 'common/supabase/utils'
 import { updateContract } from 'shared/supabase/contracts'
 import { MULTI_CPMM_MECHANISMS_SQL } from 'common/contract'
 
@@ -13,22 +13,21 @@ export async function denormalizeAnswers() {
   const pg = createSupabaseDirectClient()
 
   // Fetch answers modified in the last minute (plus 5 seconds)
-  const oneMinuteAgo = new Date(Date.now() - 65 * 1000)
+  const oneMinuteAgo = Date.now() - 65 * 1000
   const contractIds = await pg.map(
     `
         select id from contracts
         where last_updated_time > $1
         and mechanism in ${MULTI_CPMM_MECHANISMS_SQL}
         `,
-    [oneMinuteAgo.toISOString()],
+    [oneMinuteAgo],
     (r) => r.id as string
   )
   console.log('Denormalizing answers for contracts: ', contractIds)
 
   const contractIdChunks = chunk(contractIds, 20)
-  const db = createSupabaseClient()
   for (const contractIdChunk of contractIdChunks) {
-    await denormalizeContractAnswers(pg, db, contractIdChunk)
+    await denormalizeContractAnswers(pg, contractIdChunk)
   }
 
   console.log('Done.')
@@ -36,10 +35,13 @@ export async function denormalizeAnswers() {
 
 const denormalizeContractAnswers = async (
   pg: SupabaseDirectClient,
-  db: SupabaseClient,
   contractIds: string[]
 ) => {
-  const answersByContractId = await getAnswersForContracts(db, contractIds)
+  const rows = await pg.manyOrNone<Row<'answers'>>(
+    `select * from answers where contract_id in ($1:list)`,
+    [contractIds]
+  )
+  const answersByContractId = groupBy(rows.map(convertAnswer), 'contractId')
   console.log('Got answers for chunk', contractIds)
   await Promise.all(
     Object.entries(answersByContractId).map(([contractId, answers]) => {

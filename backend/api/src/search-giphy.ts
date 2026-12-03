@@ -1,20 +1,15 @@
 import { GiphyFetch } from '@giphy/js-fetch-api'
-import { z } from 'zod'
-import { jsonEndpoint, validate } from './helpers/endpoint'
+import { getEnv } from 'shared/runtime/context'
+import { APIHandler } from './helpers/endpoint'
 
-const bodySchema = z
-  .object({
-    term: z.string(),
-    limit: z.number(),
-  })
-  .strict()
-
-export const searchgiphy = jsonEndpoint(async (req) => {
-  const { term, limit } = validate(bodySchema, req.body)
-  if (!process.env.REACT_APP_GIPHY_KEY) {
+// GIF search in the editor works only when the Operator sets GIPHY_KEY.
+export const searchgiphy: APIHandler<'searchgiphy'> = async (props) => {
+  const { term, limit } = props
+  const key = getEnv().GIPHY_KEY
+  if (!key) {
     return { status: 'failure', data: 'Missing GIPHY API key' }
   }
-  const giphy = new GiphyFetch(process.env.REACT_APP_GIPHY_KEY)
+  const giphy = new GiphyFetch(key)
 
   try {
     const res =
@@ -25,4 +20,4 @@ export const searchgiphy = jsonEndpoint(async (req) => {
   } catch (error) {
     return { status: 'failure', data: error }
   }
-})
+}

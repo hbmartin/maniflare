@@ -7,7 +7,7 @@ export const getReactions: APIHandler<'comment-reactions'> = async (props) => {
 
   const reactions = await pg.manyOrNone(
     `select * from user_reactions
-     where content_id = ANY($1) and content_type = $2`,
+     where content_id in ($1:list) and content_type = $2`,
     [contentIds, contentType]
   )
 

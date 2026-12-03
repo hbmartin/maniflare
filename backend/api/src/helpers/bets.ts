@@ -1,3 +1,9 @@
+import {
+  convertAnswer,
+  convertBet,
+  convertContract,
+  convertUser,
+} from 'common/db/convert'
 import { NewBetResult } from 'api/place-bet'
 import { redeemShares } from 'api/redeem-shares'
 import { Answer } from 'common/answer'
@@ -10,9 +16,6 @@ import { ContractMetric, isSummary } from 'common/contract-metric'
 import { getUniqueBettorBonusAmount } from 'common/economy'
 import { BANNED_TRADING_USER_IDS } from 'common/envs/constants'
 import { CandidateBet } from 'common/new-bet'
-import { convertBet } from 'common/supabase/bets'
-import { convertAnswer, convertContract } from 'common/supabase/contracts'
-import { convertUser } from 'common/supabase/users'
 import { UniqueBettorBonusTxn } from 'common/txn'
 import { isBonusBlocked, User, UserBan } from 'common/user'
 import { floatingEqual } from 'common/util/math'
@@ -36,6 +39,7 @@ import {
 import { getInsertQuery } from 'shared/supabase/utils'
 import { txnToRow } from 'shared/txn/run-txn'
 import { contractColumnsToSelect } from 'shared/utils'
+import { NOW_MS } from 'shared/db/sql'
 
 type BetDataBody = {
   contractId: string
@@ -66,7 +70,7 @@ const getLimitOrderQueryFragments = (body: BetDataBody) => {
   const isSumsToOne = `(select coalesce((data->>'shouldAnswersSumToOne')::boolean, false) from contracts where id = $2)`
   const whereLimitOrderBets = `
     b.contract_id = $2 and not b.is_filled and not b.is_cancelled and
-    (b.expires_at is null or b.expires_at > now()) and
+    (b.expires_at is null or b.expires_at > ${NOW_MS}) and
     (
       -- For sums to one markets:
       (${isSumsToOne} and (
@@ -126,7 +130,7 @@ export const fetchContractBetDataAndValidate = async (
     select * from answers
       where contract_id = $2 and (
         $3 is null or id in ($3:list) or ${isSumsToOne}
-      ) order by index;
+      ) order by "index";
     select b.*, u.balance from contract_bets b join users u on b.user_id = u.id
       where ${whereLimitOrderBets};
     -- My contract metrics
@@ -150,8 +154,8 @@ export const fetchContractBetDataAndValidate = async (
       and user_id in (select user_id from matching_user_answer_pairs)
       and (answer_id in (select answer_id from matching_user_answer_pairs)
         or answer_id is null);
-    select status from system_trading_status where token = (select token from contracts where id = $2);
-    select * from user_bans where user_id = $1 and ended_at is null and (end_time is null or end_time > now());
+    select status from system_trading_status where token = (select coalesce(data ->> '$.token', 'MANA') from contracts where id = $2);
+    select * from user_bans where user_id = $1 and ended_at is null and (end_time is null or end_time > ${NOW_MS});
     -- Creator user for bonus eligibility check
     select * from users where id = (select creator_id from contracts where id = $2);
   `,
@@ -198,7 +202,8 @@ export const fetchContractBetDataAndValidate = async (
   const systemStatus = results[6][0]
   const userBans = results[7] as UserBan[]
 
-  if (!systemStatus.status) {
+  // No row (a fresh instance) means trading is on.
+  if (systemStatus && !systemStatus.status) {
     throw new APIError(
       403,
       `Trading with ${contract.token} is currently disabled.`
@@ -298,7 +303,7 @@ export const lockContractAndGetBetData = async (
     select * from answers
       where contract_id = $2 and (
         $3 is null or id in ($3:list) or ${isSumsToOne}
-      ) order by index;
+      ) order by "index";
     select b.*, u.balance from contract_bets b join users u on b.user_id = u.id
       where ${whereLimitOrderBets};
   `,
@@ -364,8 +369,8 @@ export const getUserBalancesAndMetrics = async (
   const sumsToOne = isMultiCpmm(contract) && contract.shouldAnswersSumToOne
   const results = await pgTrans.multi(
     `
-      SELECT balance, id FROM users WHERE id = ANY($1);
-      select data, margin_loan, loan from user_contract_metrics where user_id = any($1) and contract_id = $2 and
+      SELECT balance, id FROM users WHERE id in ($1:list);
+      select data, margin_loan, loan from user_contract_metrics where user_id in ($1:list) and contract_id = $2 and
            ($3 is null or answer_id = $3 or answer_id is null);
     `,
     [userIds, contractId, sumsToOne ? null : answerId ?? null]

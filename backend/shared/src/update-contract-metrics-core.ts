@@ -1,10 +1,10 @@
+import { convertAnswer, convertContract } from 'common/db/convert'
 import { LimitBet } from 'common/bet'
 import { computeElasticity } from 'common/calculate-metrics'
 import { Contract, CPMM, isMultiCpmm } from 'common/contract'
-import { convertAnswer, convertContract } from 'common/supabase/contracts'
 import { hasChanges } from 'common/util/object'
 import { DAY_MS, MONTH_MS, WEEK_MS } from 'common/util/time'
-import { chunk, groupBy, mapValues } from 'lodash'
+import { chunk, groupBy, mapValues, uniq } from 'lodash'
 import {
   createSupabaseDirectClient,
   SupabaseDirectClient,
@@ -22,10 +22,10 @@ import { bulkUpdateData } from './supabase/utils'
 export async function updateContractMetricsCore(wholeMonth: boolean = false) {
   const pg = createSupabaseDirectClient()
   log('Loading contract data...')
-  const timeFrame = wholeMonth ? '32 days' : '8 days'
+  const since = Date.now() - (wholeMonth ? 32 : 8) * DAY_MS
   const where = `
-  where (c.resolution_time is null and c.last_bet_time > now() - interval '${timeFrame}')
-  or c.resolution_time > now() - interval '${timeFrame}'`
+  where (c.resolution_time is null and c.last_bet_time > $1)
+  or c.resolution_time > $1`
   const results = await pg.multi(
     `
     select ${contractColumnsToSelect} from contracts c
@@ -36,7 +36,7 @@ export async function updateContractMetricsCore(wholeMonth: boolean = false) {
       ${where}
     );
     `,
-    []
+    [since]
   )
   const allContracts = results[0].map(convertContract)
   const sumToOneContractIds = allContracts
@@ -180,10 +180,10 @@ const getUnfilledLimitOrders = async (
   const unfilledBets = await pg.manyOrNone(
     `select contract_id, data
     from contract_bets
-    where (data->'limitProb')::numeric > 0
-    and not contract_bets.is_filled
-    and not contract_bets.is_cancelled
-    and contract_id = any($1)`,
+    where data ->> '$.limitProb' > 0
+    and contract_bets.is_filled = 0
+    and contract_bets.is_cancelled = 0
+    and contract_id in ($1:list)`,
     [contractIds]
   )
   return mapValues(
@@ -200,28 +200,35 @@ const getVolumeAndCountSince = async (
     await pg.map(
       `with user_trades as (
          select contract_id, user_id, created_time,
-                abs(amount)::numeric as volume
+                abs(amount) as volume
          from contract_bets
-         where created_time >= millis_to_ts($1)
-           and not is_redemption
-           and contract_id = any($2)
+         where created_time >= $1
+           and coalesce(is_redemption, 0) = 0
+           and contract_id in ($2:list)
        )
        select contract_id, sum(volume) as volume,
               count(distinct case
-                when created_time > now() - interval '1 day' then user_id
-              end)::numeric as count_day
+                when created_time > $3 then user_id
+              end) as count_day
        from user_trades
        group by contract_id`,
-      [since, contractIds],
+      [since, contractIds, Date.now() - DAY_MS],
       (r) => [
         r.contract_id as string,
         {
-          volume: parseFloat(r.volume as string),
-          countDay: parseFloat(r.count_day as string),
+          volume: Number(r.volume),
+          countDay: Number(r.count_day),
         },
       ]
     )
   )
+}
+
+// The market's probability from its pool, as getCpmmProbability, and 1 for
+// an empty pool.
+const poolProb = (yes: number, no: number, p: number) => {
+  const yesWeight = (1 - p) * yes + p * no
+  return yesWeight === 0 ? 1 : (p * no) / yesWeight
 }
 
 const getCurrentProbs = async (
@@ -232,30 +239,33 @@ const getCurrentProbs = async (
     await pg.map(
       `select
          id, resolution_time as res_time,
-         get_cpmm_pool_prob(data->'pool', (data->>'p')::numeric) as pool_prob,
+         data ->> '$.pool.YES' as pool_yes, data ->> '$.pool.NO' as pool_no,
+         data ->> '$.p' as p,
          case when resolution = 'YES' then 1
               when resolution = 'NO' then 0
               when resolution = 'MKT' then resolution_probability
               else null end as res_prob
       from contracts
       where mechanism = 'cpmm-1'
-      and id = any($1)
+      and id in ($1:list)
       `,
       [contractIds],
       (r) => [
         r.id as string,
         {
-          resTime: r.res_time != null ? Date.parse(r.res_time as string) : null,
-          resProb: r.res_prob != null ? parseFloat(r.res_prob as string) : null,
-          poolProb: parseFloat(r.pool_prob),
+          resTime: r.res_time ?? null,
+          resProb: r.res_prob ?? null,
+          poolProb: poolProb(r.pool_yes, r.pool_no, r.p),
         },
       ]
     )
   )
 }
 
-// Uses LATERAL LIMIT 1 per (contract, answer) pair for efficient index seeks
-// instead of DISTINCT ON which scans all historical bets.
+// The probability at `when`: the first bet's prob_before at or after it, or
+// else the last bet's prob_after before it. Each lookup is a correlated
+// subquery with LIMIT 1, one index seek per (market, answer). Redemptions are
+// skipped, except on sums-to-one markets.
 const getBetProbsAt = async (
   pg: SupabaseDirectClient,
   when: number,
@@ -271,108 +281,62 @@ const getBetProbsAt = async (
     contract_id: string
     answer_id: string
   }>(
-    'SELECT contract_id, id as answer_id FROM answers WHERE contract_id = ANY($1)',
+    'SELECT contract_id, id as answer_id FROM answers WHERE contract_id in ($1:list)',
     [contractIds]
   )
 
   const multiContractIds = new Set(answerRows.map((r) => r.contract_id))
   const binaryIds = contractIds.filter((id) => !multiContractIds.has(id))
-  const nonS2OMultiIds = [
-    ...new Set(
-      answerRows
-        .filter((r) => !sumToOneSet.has(r.contract_id))
-        .map((r) => r.contract_id)
-    ),
-  ]
+  const nonS2OMultiIds = uniq(
+    answerRows
+      .filter((r) => !sumToOneSet.has(r.contract_id))
+      .map((r) => r.contract_id)
+  )
   const s2OMultiIds = sumToOneContractIds.filter((id) =>
     multiContractIds.has(id)
   )
 
+  const probAt = (
+    contractColumn: string,
+    answerMatch: string,
+    withRedemptions: boolean
+  ) => {
+    const bets = `contract_bets where contract_id = ${contractColumn}
+      and ${answerMatch}
+      ${withRedemptions ? '' : 'and coalesce(is_redemption, 0) = 0'}`
+    return `coalesce(
+      (select prob_before from ${bets} and created_time >= $1
+        order by created_time, rowid limit 1),
+      (select prob_after from ${bets} and created_time < $1
+        order by created_time desc, rowid desc limit 1)
+    )`
+  }
+  const answerProbs = (ids: string[], withRedemptions: boolean) =>
+    pg.map(
+      `select * from (
+        select a.contract_id, a.id as answer_id,
+          ${probAt('a.contract_id', 'answer_id = a.id', withRedemptions)} as prob
+        from answers a where a.contract_id in ($2:list)
+      ) where prob is not null`,
+      [when, ids],
+      (r) =>
+        [r.contract_id + r.answer_id, Number(r.prob)] as [string, number]
+    )
+
   const promises: Promise<[string, number][]>[] = []
-
-  // Multi-answer non-sumToOne: NOT is_redemption → uses partial covering index
-  if (nonS2OMultiIds.length > 0) {
-    promises.push(
-      pg.map(
-        `SELECT ap.contract_id, ap.answer_id, coalesce(pa.prob, pb.prob) as prob
-        FROM (SELECT contract_id, id as answer_id FROM answers WHERE contract_id = ANY($2)) ap
-        LEFT JOIN LATERAL (
-          SELECT prob_before AS prob FROM contract_bets
-          WHERE contract_id = ap.contract_id AND answer_id = ap.answer_id
-            AND created_time >= millis_to_ts($1) AND NOT is_redemption
-          ORDER BY created_time LIMIT 1
-        ) pa ON true
-        LEFT JOIN LATERAL (
-          SELECT prob_after AS prob FROM contract_bets
-          WHERE contract_id = ap.contract_id AND answer_id = ap.answer_id
-            AND created_time < millis_to_ts($1) AND NOT is_redemption
-          ORDER BY created_time DESC LIMIT 1
-        ) pb ON true
-        WHERE pa.prob IS NOT NULL OR pb.prob IS NOT NULL`,
-        [when, nonS2OMultiIds],
-        (r) =>
-          [r.contract_id + r.answer_id, parseFloat(r.prob as string)] as [
-            string,
-            number
-          ]
-      )
-    )
-  }
-
-  // Multi-answer sumToOne: includes redemption bets
-  if (s2OMultiIds.length > 0) {
-    promises.push(
-      pg.map(
-        `SELECT ap.contract_id, ap.answer_id, coalesce(pa.prob, pb.prob) as prob
-        FROM (SELECT contract_id, id as answer_id FROM answers WHERE contract_id = ANY($2)) ap
-        LEFT JOIN LATERAL (
-          SELECT prob_before AS prob FROM contract_bets
-          WHERE contract_id = ap.contract_id AND answer_id = ap.answer_id
-            AND created_time >= millis_to_ts($1)
-          ORDER BY created_time LIMIT 1
-        ) pa ON true
-        LEFT JOIN LATERAL (
-          SELECT prob_after AS prob FROM contract_bets
-          WHERE contract_id = ap.contract_id AND answer_id = ap.answer_id
-            AND created_time < millis_to_ts($1)
-          ORDER BY created_time DESC LIMIT 1
-        ) pb ON true
-        WHERE pa.prob IS NOT NULL OR pb.prob IS NOT NULL`,
-        [when, s2OMultiIds],
-        (r) =>
-          [r.contract_id + r.answer_id, parseFloat(r.prob as string)] as [
-            string,
-            number
-          ]
-      )
-    )
-  }
-
-  // Binary contracts: answer_id IS NULL, NOT is_redemption
+  if (nonS2OMultiIds.length > 0)
+    promises.push(answerProbs(nonS2OMultiIds, false))
+  if (s2OMultiIds.length > 0) promises.push(answerProbs(s2OMultiIds, true))
   if (binaryIds.length > 0) {
     promises.push(
       pg.map(
-        `SELECT u.contract_id, coalesce(pa.prob, pb.prob) as prob
-        FROM unnest($2::text[]) AS u(contract_id)
-        LEFT JOIN LATERAL (
-          SELECT prob_before AS prob FROM contract_bets
-          WHERE contract_id = u.contract_id AND answer_id IS NULL
-            AND created_time >= millis_to_ts($1) AND NOT is_redemption
-          ORDER BY created_time LIMIT 1
-        ) pa ON true
-        LEFT JOIN LATERAL (
-          SELECT prob_after AS prob FROM contract_bets
-          WHERE contract_id = u.contract_id AND answer_id IS NULL
-            AND created_time < millis_to_ts($1) AND NOT is_redemption
-          ORDER BY created_time DESC LIMIT 1
-        ) pb ON true
-        WHERE pa.prob IS NOT NULL OR pb.prob IS NOT NULL`,
+        `select * from (
+          select c.id as contract_id,
+            ${probAt('c.id', 'answer_id is null', false)} as prob
+          from contracts c where c.id in ($2:list)
+        ) where prob is not null`,
         [when, binaryIds],
-        (r) =>
-          [r.contract_id as string, parseFloat(r.prob as string)] as [
-            string,
-            number
-          ]
+        (r) => [r.contract_id as string, Number(r.prob)] as [string, number]
       )
     )
   }

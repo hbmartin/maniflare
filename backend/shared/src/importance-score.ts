@@ -1,3 +1,4 @@
+import { convertContract } from 'common/db/convert'
 import {
   BountiedQuestionContract,
   Contract,
@@ -20,7 +21,6 @@ import {
 import { getRecentContractLikes } from 'shared/supabase/likes'
 import { log, prefixedContractColumnsToSelect } from 'shared/utils'
 
-import { convertContract } from 'common/supabase/contracts'
 import { bulkUpdate } from 'shared/supabase/utils'
 
 export const IMPORTANCE_MINUTE_INTERVAL = 2
@@ -40,22 +40,9 @@ const updateContractScores = async (
   }[]
 ) => {
   if (!updates.length) return
-  await pg.tx(async (tx) => {
-    // .any, NOT .none: the lock select returns one row per contract, and
-    // pg-promise's none() rejects on any returned row ("No return data was
-    // expected"), which aborted the transaction before the score write.
-    await tx.any(
-      `select 1 from contracts where id in ($1:csv) order by id for update`,
-      [updates.map((u) => u.id)]
-    )
-    await bulkUpdate(tx, 'contracts', ['id'], updates)
-  })
+  // One batch: D1 applies it whole, and takes no row locks to deadlock on.
+  await bulkUpdate(pg, 'contracts', ['id'], updates)
 }
-
-const isDeadlock = (error: unknown) =>
-  typeof error === 'object' &&
-  error !== null &&
-  (error as { code?: unknown }).code === '40P01'
 
 export async function calculateImportanceScore(
   pg: SupabaseDirectClientTimeout,
@@ -69,7 +56,8 @@ export async function calculateImportanceScore(
   const weekAgo = now - 7 * DAY_MS
   const select = (whereClause: string) => `
     select ${prefixedContractColumnsToSelect},
-           case when count(a.prob) > 0 then json_agg(a.prob) end as answer_probs
+           case when count(a.prob) > 0 then json_group_array(a.prob) end
+             as answer_probs
     from contracts c
     left join answers a on c.id = a.contract_id
     ${whereClause}
@@ -77,15 +65,16 @@ export async function calculateImportanceScore(
        `
   const convertRow = (row: any) => {
     const { answer_probs, ...rest } = row
+    const probs: number[] = answer_probs ? JSON.parse(answer_probs) : []
     const contractData = {
-      answers: answer_probs?.map((p: number) => ({ prob: p as number })) ?? [],
+      answers: probs.map((p) => ({ prob: p })),
       ...rest,
     }
     return convertContract(contractData)
   }
   const activeContracts = await pg.map(
     select(
-      'where last_bet_time > millis_to_ts($1) or last_comment_time > millis_to_ts($1)'
+      'where last_bet_time > $1 or last_comment_time > $1'
     ),
     [now - IMPORTANCE_MINUTE_INTERVAL * MINUTE_MS],
     convertRow
@@ -276,37 +265,27 @@ export async function calculateImportanceScore(
       'id'
     )
     log('Updating', updates.length, 'contracts')
-    try {
-      await updateContractScores(pg, updates)
-    } catch (error) {
-      if (!isDeadlock(error)) throw error
-      // A writer with a different lock order beat us; back off with jitter so
-      // we don't re-collide in lockstep, and let a second loss crash the job
-      // (that is a real signal, not a race).
-      log.warn('contract score update lost a deadlock race, retrying once')
-      await new Promise((resolve) =>
-        setTimeout(resolve, 250 + Math.random() * 500)
-      )
-      await updateContractScores(pg, updates)
-    }
+    await updateContractScores(pg, updates)
   }
 }
 
 // One independent person's discussion signal per market per day. Repeated
 // comments cannot stack.
 export const getTodayDiscussion = async (pg: SupabaseDirectClient) => {
-  const counts = await pg.manyOrNone<{ contract_id: string; n: number }>(`
-    with activity as (
-      select cc.contract_id,cc.user_id from contract_comments cc
-      where cc.created_time>=now()-interval '1 day'
-        and not coalesce((cc.data->>'deleted')::boolean,false)
-        and not coalesce((cc.data->>'hidden')::boolean,false)
+  const counts = await pg.manyOrNone<{ contract_id: string; n: number }>(
+    `with activity as (
+      select cc.contract_id, cc.user_id from contract_comments cc
+      where cc.created_time >= $1
+        and coalesce(cc.data ->> 'deleted', 0) = 0
+        and coalesce(cc.data ->> 'hidden', 0) = 0
     )
-    select a.contract_id,count(distinct a.user_id)::int as n from activity a
-    join contracts c on c.id=a.contract_id join users u on u.id=a.user_id
-    where a.user_id<>c.creator_id and not u.is_bot and c.visibility='public'
-      and not coalesce((c.data->>'deleted')::boolean,false)
-    group by a.contract_id`)
+    select a.contract_id, count(distinct a.user_id) as n from activity a
+    join contracts c on c.id = a.contract_id join users u on u.id = a.user_id
+    where a.user_id != c.creator_id and u.is_bot = 0 and c.visibility = 'public'
+      and coalesce(c.data ->> 'deleted', 0) = 0
+    group by a.contract_id`,
+    [Date.now() - DAY_MS]
+  )
   return Object.fromEntries(counts.map((c) => [c.contract_id, Number(c.n)]))
 }
 
@@ -327,13 +306,13 @@ export const getContractTraders = async (
       `with user_trades as (
          select contract_id, user_id
          from contract_bets
-         where created_time >= millis_to_ts($1)
-           and contract_id = any($2)
+         where created_time >= $1
+           and contract_id in ($2:list)
        )
-       select ut.contract_id, count(distinct ut.user_id)::int as n
+       select ut.contract_id, count(distinct ut.user_id) as n
        from user_trades ut
        join users u on ut.user_id = u.id
-       where u.is_bot = false
+       where u.is_bot = 0
        group by ut.contract_id`,
       [since, inContractIds],
       (r) => [r.contract_id as string, r.n as number]
@@ -348,12 +327,12 @@ export const getContractVoters = async (
 ) => {
   return Object.fromEntries(
     await pg.map(
-      `select cb.contract_id, count(distinct cb.user_id)::int as n
+      `select cb.contract_id, count(distinct cb.user_id) as n
        from votes cb
                 join users u on cb.user_id = u.id
-       where cb.created_time >= millis_to_ts($1)
-         and u.is_bot = false
-          and cb.contract_id = ANY(ARRAY[$2])
+       where cb.created_time >= $1
+         and u.is_bot = 0
+          and cb.contract_id in ($2:list)
        group by cb.contract_id`,
       [since, inContractIds],
       (r) => [r.contract_id as string, r.n as number]

@@ -1,9 +1,9 @@
-import { isAdminId, isModId } from 'common/envs/constants'
-import { getContract, revalidateContractStaticProps } from 'shared/utils'
+import { getContract } from 'shared/utils'
 import { APIError, type APIHandler } from './helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getComment } from 'shared/supabase/contract-comments'
 import { updateData } from 'shared/supabase/utils'
+import { isAdmin, isMod } from 'shared/helpers/auth'
 
 export const pinComment: APIHandler<'pin-comment'> = async (
   { commentPath },
@@ -25,7 +25,7 @@ export const pinComment: APIHandler<'pin-comment'> = async (
 
   const isContractCreator = contract.creatorId === auth.uid
 
-  if (!isAdminId(auth.uid) && !isContractCreator && !isModId(auth.uid)) {
+  if (!isAdmin(auth) && !isContractCreator && !isMod(auth)) {
     throw new APIError(
       403,
       'Only the market creator or mod can pin/unpin comments'
@@ -43,6 +43,4 @@ export const pinComment: APIHandler<'pin-comment'> = async (
     pinnedTime: Date.now(),
     pinnerId: auth.uid,
   })
-
-  await revalidateContractStaticProps(contract)
 }

@@ -1,3 +1,5 @@
+import { convertPortfolioHistory } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { type APIHandler } from './helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getUser } from 'shared/utils'
@@ -14,8 +16,6 @@ import {
   getUnresolvedStatsForToken,
 } from 'shared/update-user-portfolio-histories-core'
 import { keyBy, sumBy } from 'lodash'
-import { convertPortfolioHistory } from 'common/supabase/portfolio-metrics'
-import { type Row } from 'common/supabase/utils'
 
 export const getNextLoanAmount: APIHandler<'get-next-loan-amount'> = async ({
   userId,
@@ -90,13 +90,15 @@ export const getNextLoanAmount: APIHandler<'get-next-loan-amount'> = async ({
      where to_id = $1
      and category IN ('MARGIN_LOAN', 'LOAN')
      and created_time >= $2`,
-    [userId, midnightPT.toISOString()]
+    [userId, midnightPT.getTime()]
   )
   const todayLoans = todayLoansResult?.total ?? 0
   const availableToday = Math.max(0, dailyLimit - todayLoans)
 
   // Get last free loan claim time
-  const lastClaimResult = await pg.oneOrNone<{ last_free_loan_claim: Date }>(
+  const lastClaimResult = await pg.oneOrNone<{
+    last_free_loan_claim: number | null
+  }>(
     `SELECT last_free_loan_claim FROM users WHERE id = $1`,
     [userId]
   )

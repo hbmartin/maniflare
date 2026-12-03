@@ -1,22 +1,31 @@
-import type { APIPath } from 'common/api/schema'
-import {
-  createInvitationHandler,
-  getInvitations,
-  revokeInvitationHandler,
-  sendInvitationHandler,
-} from './admin-invitations'
-import { createuser } from './create-user'
-import { getMe } from './get-me'
-import type { APIHandler } from './helpers/api-handler'
+import { adminHandlers } from './worker-routes/admin'
+import { commentsHandlers } from './worker-routes/comments'
+import { gamificationHandlers } from './worker-routes/gamification'
+import { loansHandlers } from './worker-routes/loans'
+import { manalinksHandlers } from './worker-routes/manalinks'
+import { marketsHandlers } from './worker-routes/markets'
+import { membershipHandlers } from './worker-routes/membership'
+import { miscHandlers } from './worker-routes/misc'
+import { notificationsHandlers } from './worker-routes/notifications'
+import { searchHandlers } from './worker-routes/search'
+import { topicsHandlers } from './worker-routes/topics'
+import { mergeHandlers } from './worker-routes/types'
+import { usersHandlers } from './worker-routes/users'
 
-// The endpoints the Worker serves: those ported to D1 so far. Phase 2 of the
-// Cloudflare port moves the rest over from ./routes domain by domain, and
-// this map then takes its place.
-export const workerHandlers: { [N in APIPath]?: APIHandler<N> } = {
-  me: getMe,
-  createuser,
-  'admin-invitations': getInvitations,
-  'admin-create-invitation': createInvitationHandler,
-  'admin-revoke-invitation': revokeInvitationHandler,
-  'admin-send-invitation': sendInvitationHandler,
-}
+// The endpoints the Worker serves: those ported to D1 so far, one map per
+// domain in ./worker-routes. Phase 2 of the Cloudflare port moves the rest
+// over from ./routes domain by domain, and this map then takes its place.
+export const workerHandlers = mergeHandlers({
+  membership: membershipHandlers,
+  users: usersHandlers,
+  markets: marketsHandlers,
+  search: searchHandlers,
+  comments: commentsHandlers,
+  topics: topicsHandlers,
+  notifications: notificationsHandlers,
+  gamification: gamificationHandlers,
+  admin: adminHandlers,
+  misc: miscHandlers,
+  loans: loansHandlers,
+  manalinks: manalinksHandlers,
+})

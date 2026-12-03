@@ -1,9 +1,9 @@
-import { isAdminId, isModId } from 'common/envs/constants'
+import type { Row } from 'common/db/types'
 import { log } from 'shared/utils'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { from, renderSql, select, where } from 'shared/supabase/sql-builder'
 import { APIError, type AuthedUser } from './helpers/endpoint'
-import { Row } from 'common/supabase/utils'
+import { isAdmin, isMod } from 'shared/helpers/auth'
 
 export const deleteGroup = async (
   props: { id: string } | { slug: string },
@@ -31,7 +31,7 @@ export const deleteGroup = async (
 
   const id = group.id
 
-  if (!isModId(auth.uid) && !isAdminId(auth.uid)) {
+  if (!isMod(auth) && !isAdmin(auth)) {
     const requester = await pg.oneOrNone(
       'select role from group_members where group_id = $1 and member_id = $2',
       [id, auth.uid]
@@ -46,7 +46,7 @@ export const deleteGroup = async (
   // we could just untag contracts like in scripts/deleteGroup.ts
   // but I don't trust the mods. I'm forcing them to manually untag or retag contracts to make them reckon with the responsibility of what deleting a group means.
   const { count: contractCount } = await pg.one(
-    `select count(*) from group_contracts where group_id = $1`,
+    `select count(*) as count from group_contracts where group_id = $1`,
     [id]
   )
 
@@ -60,6 +60,11 @@ export const deleteGroup = async (
   await pg.tx(async (tx) => {
     log('removing group members')
     await tx.none('delete from group_members where group_id = $1', [id])
+    // Postgres cascaded these; D1 has no foreign keys.
+    await tx.none(
+      'delete from group_groups where top_id = $1 or bottom_id = $1',
+      [id]
+    )
     log('deleting group ', id)
     await tx.none('delete from groups where id = $1', [id])
   })

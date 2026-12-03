@@ -1,11 +1,3 @@
-jest.mock('api/helpers/endpoint', () => ({
-  APIError:
-    jest.requireActual<typeof import('common/api/utils')>('common/api/utils')
-      .APIError,
-  authEndpoint: <T>(handler: T) => handler,
-  validate: (schema: { parse: (value: unknown) => unknown }, value: unknown) =>
-    schema.parse(value),
-}))
 jest.mock('api/helpers/rate-limit', () => ({
   getActiveUserBans: jest.fn(async () => []),
 }))
@@ -41,11 +33,12 @@ import { broadcastUserUpdates, UserUpdate } from 'shared/supabase/users'
 
 // Exercise the real retry helper and handler. Database scheduling, balances and
 // broadcasts require the separate opt-in PostgreSQL regression harness.
-const claim = claimmanalink as unknown as (
-  req: { body: { slug: string } },
-  auth: { uid: string }
-) => Promise<{ message: string }>
-const redeem = () => claim({ body: { slug: 'test-link' } }, { uid: 'claimant' })
+const redeem = () =>
+  claimmanalink(
+    { slug: 'test-link' },
+    { uid: 'claimant', role: null, creds: { kind: 'session' } },
+    {} as Request
+  )
 const transfer = jest.mocked(runTxnOutsideBetQueue)
 const readLink = jest.fn()
 const readClaims = jest.fn()

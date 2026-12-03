@@ -24,4 +24,6 @@ export interface Env {
   AUTH_EMAIL_DELIVERY?: 'log' | 'email'
   INSTANCE_NAME?: string
   INSTANCE_TIMEZONE?: string
+  /** Turns on GIF search in the editor. */
+  GIPHY_KEY?: string
 }

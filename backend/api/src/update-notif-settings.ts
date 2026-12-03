@@ -1,10 +1,11 @@
+import { uniq } from 'lodash'
+
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIError, type APIHandler } from './helpers/endpoint'
 import { broadcastUpdatedPrivateUser } from 'shared/websockets/helpers'
 import {
   getDefaultNotificationPreferences,
   getSavedNotificationDestinations,
-  notification_preferences,
 } from 'common/user-notification-preferences'
 
 const NOTIFICATION_PREFERENCE_KEYS = new Set(
@@ -19,29 +20,39 @@ export const updateNotifSettings: APIHandler<'update-notif-settings'> = async (
     throw new APIError(400, 'Invalid notification preference type')
   }
   const pg = createSupabaseDirectClient()
-  await pg.tx(async (tx) => {
-    // Lock before resolving inherited settings so concurrent toggles keep
-    // each other's changes.
-    const { notificationPreferences } = await tx.one<{
-      notificationPreferences: Partial<notification_preferences> | null
+  // D1 has no row locks. Write only if the preferences are still what was
+  // read, and otherwise read them again, so concurrent toggles keep each
+  // other's changes.
+  for (let attempt = 0; ; attempt++) {
+    const { preferences_json: preferences } = await pg.one<{
+      preferences_json: string | null
     }>(
-      `select data->'notificationPreferences' as "notificationPreferences"
-       from private_users where id = $1 for update`,
+      `select data -> '$.notificationPreferences' as preferences_json
+       from private_users where id = $1`,
       [auth.uid]
     )
     const previousDestinations = getSavedNotificationDestinations(
-      notificationPreferences ?? {},
+      preferences ? JSON.parse(preferences) : {},
       type
     )
     const destinations = enabled
-      ? Array.from(new Set([...previousDestinations, medium]))
+      ? uniq([...previousDestinations, medium])
       : previousDestinations.filter((destination) => destination !== medium)
-    await tx.none(
+    const { rowCount } = await pg.result(
       `update private_users
-       set data = jsonb_set(data, array['notificationPreferences', $1], $2::jsonb)
-       where id = $3`,
-      [type, JSON.stringify(destinations), auth.uid]
+       set data = json_set(data, '$.notificationPreferences', json_set(
+         coalesce(data -> '$.notificationPreferences', '{}'), $1, json($2)))
+       where id = $3 and data -> '$.notificationPreferences' is $4`,
+      [
+        `$.${JSON.stringify(type)}`,
+        JSON.stringify(destinations),
+        auth.uid,
+        preferences,
+      ]
     )
-  })
+    if (rowCount === 1) break
+    if (attempt === 4)
+      throw new APIError(503, 'Notification settings are busy; try again')
+  }
   broadcastUpdatedPrivateUser(auth.uid)
 }

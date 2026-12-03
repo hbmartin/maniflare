@@ -1,3 +1,4 @@
+import { convertAnswer, convertTxn } from 'common/db/convert'
 import { APIError, APIHandler } from 'api/helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from 'api/helpers/rate-limit'
 import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
@@ -8,9 +9,6 @@ import {
   MINUTES_ALLOWED_TO_UNRESOLVE,
   isMultiCpmm,
 } from 'common/contract'
-import { isAdminId, isModId } from 'common/envs/constants'
-import { convertAnswer } from 'common/supabase/contracts'
-import { convertTxn } from 'common/supabase/txns'
 import {
   ContractOldResolutionPayoutTxn,
   ContractUndoOldResolutionPayoutTxn,
@@ -42,6 +40,7 @@ import {
   broadcastUpdatedAnswers,
   broadcastUpdatedContract,
 } from 'shared/websockets/helpers'
+import { getUserRole } from 'shared/helpers/auth'
 
 const TXNS_PR_MERGED_ON = 1675693800000 // #PR 1476
 
@@ -91,7 +90,8 @@ const getResolutionEdit = async (
     [contractId, getResolutionEditKey(answerId, resolutionTime)]
   )
   if (edits.length === 1) return edits[0]
-  if (edits.length === 0 && isAdminId(userId)) return null
+  if (edits.length === 0 && (await getUserRole(pg, userId)) === 'admin')
+    return null
   throw new APIError(
     403,
     `This ${
@@ -431,10 +431,9 @@ const verifyUserCanUnresolve = async (
   userId: string,
   answerId?: string
 ) => {
-  const isMod = isModId(userId) || isAdminId(userId)
-
   const user = await getUser(userId, pg)
   if (!user) throw new APIError(404, 'User not found')
+  const isMod = !!user.role
   if (user.userDeleted) throw new APIError(403, 'Your account has been deleted')
 
   const { creatorId, mechanism, isSpicePayout, token } = contract
@@ -620,7 +619,7 @@ const undoResolution = async (
   if (balanceUpdates.length > 0) {
     const balanceUpdatesQuery = bulkIncrementBalancesQuery(balanceUpdates)
     const userUpdates = await pg.many<UserUpdate>(balanceUpdatesQuery)
-    if (!isAdminId(userId) && !isModId(userId)) {
+    if (!(await getUserRole(pg, userId))) {
       checkForNegativeBalancesAndPayouts(userUpdates, balanceUpdates)
     }
   }

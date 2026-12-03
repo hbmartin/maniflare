@@ -1,3 +1,4 @@
+import { DAY_MS } from 'common/util/time'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { log } from 'shared/utils'
 import { createStreakFreezeUsedNotification } from 'shared/create-notification'
@@ -6,43 +7,38 @@ export const resetBettingStreaksInternal = async () => {
   const pg = createSupabaseDirectClient()
   log('Resetting streaks')
 
-  // First, find users who will have their freeze used (so we can notify them)
-  const usersWithFreezeUsed = await pg.manyOrNone<{
-    id: string
-    streak: number
-    freezes_remaining: number
-  }>(
+  const now = Date.now()
+  const missedDay = `data ->> 'currentBettingStreak' > 0
+    and data ->> 'lastBetTime' < $1`
+  // In one batch: the users whose freeze gets used (to notify them), then
+  // the update, which uses a freeze where there is one and otherwise resets
+  // the streak.
+  const [usersWithFreezeUsed] = (await pg.multi(
     `select
       id,
-      (data->'currentBettingStreak')::int as streak,
-      (data->'streakForgiveness')::int - 1 as freezes_remaining
+      data ->> 'currentBettingStreak' as streak,
+      data ->> 'streakForgiveness' - 1 as freezes_remaining
     from users
-    where (data->'currentBettingStreak')::numeric > 0
-      and (data->'lastBetTime')::numeric < ts_to_millis(now() - interval '1 day')
-      and (data->'streakForgiveness')::numeric > 0`
-  )
+    where ${missedDay} and data ->> 'streakForgiveness' > 0;
 
-  // Now perform the update (both freeze decrements and streak resets)
-  await pg.none(
-    `update users
-    set data = data ||
-      case when (data->'streakForgiveness')::numeric > 0 then
-        jsonb_build_object(
-          'streakForgiveness', (data->'streakForgiveness')::numeric - 1,
-          'lastStreakFreezeTime', ts_to_millis(now())
-        )
-      else
-        jsonb_build_object('currentBettingStreak', 0)
+    update users
+    set data = case when coalesce(data ->> 'streakForgiveness', 0) > 0
+      then json_set(data,
+        '$.streakForgiveness', data ->> 'streakForgiveness' - 1,
+        '$.lastStreakFreezeTime', $2)
+      else json_set(data, '$.currentBettingStreak', 0)
       end
-    where (data->'currentBettingStreak')::numeric > 0
-    and (data->'lastBetTime')::numeric < ts_to_millis(now() - interval '1 day')`
-  )
+    where ${missedDay};`,
+    [now - DAY_MS, now]
+  )) as [{ id: string; streak: number; freezes_remaining: number }[]]
 
   log('Reset streaks complete')
 
   // Send notifications to users whose freeze was used
   if (usersWithFreezeUsed && usersWithFreezeUsed.length > 0) {
-    log(`Sending streak freeze notifications to ${usersWithFreezeUsed.length} users`)
+    log(
+      `Sending streak freeze notifications to ${usersWithFreezeUsed.length} users`
+    )
     await createStreakFreezeUsedNotification(
       usersWithFreezeUsed.map((u) => ({
         id: u.id,

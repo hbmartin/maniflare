@@ -1,12 +1,13 @@
+import { convertBet, convertContract } from 'common/db/convert'
 import { JSONContent } from '@tiptap/core'
 import { APIHandler } from 'api/helpers/endpoint'
 import { CommentWithTotalReplies } from 'common/comment'
-import { convertBet } from 'common/supabase/bets'
-import { convertContract } from 'common/supabase/contracts'
 import { filterDefined } from 'common/util/array'
 import { keyBy, mapValues, uniq, uniqBy } from 'lodash'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect } from 'shared/utils'
+import { isValidContractSql } from 'shared/supabase/contracts'
+import { HOUR_MS } from 'common/util/time'
 // todo: personalization based on followed users & topics
 // TODO: maybe run comments by gemini to make sure they're interesting
 export const getSiteActivity: APIHandler<'get-site-activity'> = async (
@@ -30,7 +31,7 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (
   let blockedTopicIds = []
   if (blockedGroupSlugs.length > 0) {
     const blockedTopics = await pg.manyOrNone(
-      `select id from groups where slug = ANY($1)`,
+      `select id from groups where slug in ($1:list)`,
       [blockedGroupSlugs]
     )
     blockedTopicIds = blockedTopics.map((t) => t.id)
@@ -87,150 +88,72 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (
     }
   }
 
-  const topicFilterPart = hasTopicFilter
-    ? 'JOIN group_contracts gc ON cb.contract_id = gc.contract_id'
-    : ''
-
-  const followedTopicsFilterPart =
-    onlyFollowedTopics && followedTopicIds.length > 0
-      ? 'JOIN group_contracts gct ON cb.contract_id = gct.contract_id'
-      : ''
-
-  const followedContractsFilterPart =
-    onlyFollowedContracts && followedContractIds.length > 0 ? '' : ''
-
-  // Filter bets by followed users if necessary
-  const followedUsersFilterPartBets =
-    onlyFollowedUsers && followedUserIds.length > 0
-      ? 'AND cb.user_id = ANY($10)'
-      : ''
-
-  const betsSelect = `SELECT distinct on (cb.created_time) cb.*
-       FROM contract_bets cb
-       ${topicFilterPart}
-       ${followedTopicsFilterPart}
-       ${followedContractsFilterPart}`
+  // The filters on a row's market and author. The topic and follow filters
+  // are `exists` tests, so a market in several topics appears once.
+  const filters = (contractCol: string, userCol: string) =>
+    [
+      `${userCol} not in ($1:list)`,
+      `${contractCol} not in ($2:list)`,
+      hasTopicFilter &&
+        `exists (select 1 from group_contracts gc
+          where gc.contract_id = ${contractCol} and gc.group_id in ($6:list))`,
+      followedTopicIds.length > 0 &&
+        `exists (select 1 from group_contracts gct
+          where gct.contract_id = ${contractCol} and gct.group_id in ($8:list))`,
+      followedContractIds.length > 0 && `${contractCol} in ($9:list)`,
+      followedUserIds.length > 0 && `${userCol} in ($10:list)`,
+    ]
+      .filter(Boolean)
+      .join('\n AND ')
 
   const betsEnd = `
-    AND cb.user_id != ALL($1)
-    AND cb.contract_id != ALL($2)
-    AND not cb.is_api
-    AND NOT cb.is_redemption
-    ${hasTopicFilter ? 'AND gc.group_id = ANY($6)' : ''}
-    ${
-      onlyFollowedTopics && followedTopicIds.length > 0
-        ? 'AND gct.group_id = ANY($8)'
-        : ''
-    }
-    ${
-      onlyFollowedContracts && followedContractIds.length > 0
-        ? 'AND cb.contract_id = ANY($9)'
-        : ''
-    }
-    ${followedUsersFilterPartBets}
-     ORDER BY cb.created_time DESC
+    AND coalesce(cb.is_api, 0) = 0
+    AND coalesce(cb.is_redemption, 0) = 0
+    AND ${filters('cb.contract_id', 'cb.user_id')}
+    ORDER BY cb.created_time DESC, cb.rowid DESC
     LIMIT $3 OFFSET $4;
   `
 
   // Build queries
   const recentBetsQuery = types.includes('bets')
-    ? `${betsSelect}
+    ? `SELECT cb.* FROM contract_bets cb
        WHERE abs(cb.amount) >= $7
        ${betsEnd}`
     : 'select null where false;'
 
   const limitOrdersQuery = types.includes('limit-orders')
-    ? `${betsSelect}
-       WHERE ((cb.data->>'orderAmount')::numeric - cb.amount) > $7 * 0.9
-         AND NOT cb.is_filled AND NOT cb.is_cancelled
+    ? `SELECT cb.* FROM contract_bets cb
+       WHERE (cb.data ->> '$.orderAmount') - cb.amount > $7 * 0.9
+         AND cb.is_filled = 0
+         AND cb.is_cancelled = 0
         ${betsEnd}`
     : 'select null where false;'
 
-  const topicFilterForComments = hasTopicFilter
-    ? 'JOIN group_contracts gc ON cc.contract_id = gc.contract_id'
-    : ''
-
-  const followedTopicsFilterForComments =
-    onlyFollowedTopics && followedTopicIds.length > 0
-      ? 'JOIN group_contracts gct ON cc.contract_id = gct.contract_id'
-      : ''
-
-  // Filter comments by followed users if necessary
-  const followedUsersFilterPartComments =
-    onlyFollowedUsers && followedUserIds.length > 0
-      ? 'AND cc.user_id = ANY($10)'
-      : ''
-
   const recentCommentsQuery = types.includes('comments')
-    ? `SELECT distinct on (cc.created_time)
+    ? `SELECT
            cc.contract_id,
            cc.comment_id,
            cc.data,
            cc2.data as reply_to_data
        FROM contract_comments cc
-       ${topicFilterForComments}
-       ${followedTopicsFilterForComments}
-       LEFT JOIN contract_comments cc2 ON cc2.comment_id = cc.data->>'replyToCommentId'
-      WHERE cc.user_id != ALL($1)
-         AND cc.contract_id != ALL($2)
-         AND cc.visibility = 'public'
-         ${hasTopicFilter ? 'AND gc.group_id = ANY($6)' : ''}
-         ${
-           onlyFollowedTopics && followedTopicIds.length > 0
-             ? 'AND gct.group_id = ANY($8)'
-             : ''
-         }
-         ${
-           onlyFollowedContracts && followedContractIds.length > 0
-             ? 'AND cc.contract_id = ANY($9)'
-             : ''
-         }
-         ${followedUsersFilterPartComments}
-       ORDER BY cc.created_time DESC
+       LEFT JOIN contract_comments cc2
+         ON cc2.comment_id = cc.data ->> '$.replyToCommentId'
+       WHERE cc.visibility = 'public'
+         AND ${filters('cc.contract_id', 'cc.user_id')}
+       ORDER BY cc.created_time DESC, cc.rowid DESC
        LIMIT $3 OFFSET $4;`
     : 'select null where false;'
 
-  const topicFilterForContracts = hasTopicFilter
-    ? 'JOIN group_contracts gc ON c.id = gc.contract_id'
-    : ''
-
-  const followedTopicsFilterForContracts =
-    onlyFollowedTopics && followedTopicIds.length > 0
-      ? 'JOIN group_contracts gct ON c.id = gct.contract_id'
-      : ''
-
-  // Filter contracts by followed users if necessary
-  const followedUsersFilterPartContracts =
-    onlyFollowedUsers && followedUserIds.length > 0
-      ? 'AND c.creator_id = ANY($10)'
-      : ''
-
   const newContractsQuery = types.includes('markets')
-    ? `SELECT distinct on (c.created_time) c.*
-       FROM contracts c
-       ${topicFilterForContracts}
-       ${followedTopicsFilterForContracts}
-       WHERE c.creator_id != ALL($1)
-         AND c.id != ALL($2)
-         AND is_valid_contract(c)
-         ${hasTopicFilter ? 'AND gc.group_id = ANY($6)' : ''}
-         ${
-           onlyFollowedTopics && followedTopicIds.length > 0
-             ? 'AND gct.group_id = ANY($8)'
-             : ''
-         }
-         ${
-           onlyFollowedContracts && followedContractIds.length > 0
-             ? 'AND c.id = ANY($9)'
-             : ''
-         }
-         ${followedUsersFilterPartContracts}
+    ? `SELECT c.* FROM contracts c
+       WHERE ${isValidContractSql('c')}
+         AND ${filters('c.id', 'c.creator_id')}
          AND NOT EXISTS (
            SELECT 1 FROM group_contracts gc2
            WHERE gc2.contract_id = c.id
-             AND gc2.group_id = ANY($5)
+             AND gc2.group_id in ($5:list)
          )
-       ORDER BY c.created_time DESC
+       ORDER BY c.created_time DESC, c.rowid DESC
        LIMIT $3 OFFSET $4;`
     : 'select null where false;'
 
@@ -256,12 +179,20 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (
 
   const recentBets = results[0] || []
   const limitOrders = results[1] || []
-  const recentCommentRecords = (results[2] || []) as {
-    contract_id: string
-    comment_id: string
-    data: CommentWithTotalReplies
-    reply_to_data?: CommentWithTotalReplies
-  }[]
+  // An aliased JSON column comes back as text.
+  const recentCommentRecords = (
+    (results[2] || []) as {
+      contract_id: string
+      comment_id: string
+      data: CommentWithTotalReplies
+      reply_to_data: string | null
+    }[]
+  ).map((rc) => ({
+    ...rc,
+    reply_to_data: rc.reply_to_data
+      ? (JSON.parse(rc.reply_to_data) as CommentWithTotalReplies)
+      : undefined,
+  }))
   const newContracts = results[3] || []
 
   const parentCommentIds = uniq(
@@ -311,7 +242,7 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (
       ? pg.manyOrNone<{ parent_id: string; total_replies: number }>(
           `SELECT data->>'replyToCommentId' as parent_id, COUNT(*) as total_replies
            FROM contract_comments
-           WHERE data->>'replyToCommentId' = ANY($1)
+           WHERE data ->> '$.replyToCommentId' in ($1:list)
            GROUP BY parent_id;`,
           [parentCommentIds]
         )
@@ -322,9 +253,9 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (
           and (resolution is null or resolution != 'CANCEL')
           and visibility = 'public'
           -- allow recently resolved contracts to be included
-          and (close_time is null or close_time > now() - interval '1 hour')
+          and (close_time is null or close_time > $2)
           `,
-          [contractIds],
+          [contractIds, Date.now() - HOUR_MS],
           convertContract
         )
       : Promise.resolve([]), // Resolve empty array if no contract IDs

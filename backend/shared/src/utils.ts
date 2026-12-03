@@ -1,3 +1,11 @@
+import {
+  convertAnswer,
+  convertContract,
+  convertLiquidity,
+  convertPrivateUser,
+  convertUser,
+} from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { generateJSON } from '@tiptap/html'
 import { APIError, getCloudRunServiceUrl } from 'common/api/utils'
 import {
@@ -8,20 +16,10 @@ import {
   nativeContractColumnsArray,
 } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
-import {
-  ENV_CONFIG,
-  GROUP_SLUGS_TO_IGNORE_IN_MARKETS_EMAIL,
-} from 'common/envs/constants'
-import { convertAnswer, convertContract } from 'common/supabase/contracts'
-import { convertLiquidity } from 'common/supabase/liquidity'
-import { convertPrivateUser, convertUser } from 'common/supabase/users'
-import { Row, tsToMillis } from 'common/supabase/utils'
-import { PrivateUser } from 'common/user'
+
+
 import { extensions } from 'common/util/parse'
-import * as dayjs from 'dayjs'
-import * as timezone from 'dayjs/plugin/timezone'
-import * as utc from 'dayjs/plugin/utc'
-import * as admin from 'firebase-admin'
+import { pacificStartOfDayMs } from 'common/streak-snapshot'
 import { first, uniq } from 'lodash'
 import { log } from 'shared/monitoring/log'
 import {
@@ -30,8 +28,6 @@ import {
   SupabaseTransaction,
 } from 'shared/supabase/init'
 export { log }
-dayjs.extend(utc)
-dayjs.extend(timezone)
 
 export const logMemory = () => {
   const used = process.memoryUsage()
@@ -98,45 +94,6 @@ export const invokeFunction = async (name: string, body?: unknown) => {
   }
 }
 
-export const revalidateStaticProps = async (
-  // Path after domain: e.g. "/JamesGrugett/will-pete-buttigieg-ever-be-us-pres"
-  pathToRevalidate: string
-) => {
-  if (isProd()) {
-    const apiSecret = process.env.API_SECRET as string
-    if (!apiSecret)
-      throw new Error('Revalidation failed because of missing API_SECRET.')
-
-    const queryStr = `?pathToRevalidate=${pathToRevalidate}&apiSecret=${apiSecret}`
-    const resp = await fetch(
-      `https://${ENV_CONFIG.domain}/api/v0/revalidate` + queryStr
-    )
-
-    if (resp.ok) {
-      log('Revalidated', pathToRevalidate)
-    } else {
-      try {
-        const json = await resp.json()
-        log.error(
-          `HTTP ${
-            resp.status
-          } revalidating ${pathToRevalidate}: ${JSON.stringify(json)}`
-        )
-      } catch (e) {
-        const error = e as Error
-        log.error(`failed to parse response: ${error.message ?? error}`)
-        log.error(`HTTP ${resp.status} revalidating ${pathToRevalidate}`)
-      }
-    }
-  }
-}
-
-export async function revalidateContractStaticProps(contract: {
-  creatorUsername: string
-  slug: string
-}) {
-  await revalidateStaticProps(contractPath(contract))
-}
 
 /**
  * Auto-detected and set when running locally but still connecting to remote Supabase/Firebase.
@@ -155,19 +112,11 @@ if (LOCAL_ONLY && !LOCAL_DEV) {
   throw new Error('LOCAL_ONLY cannot be true in a deployed environment')
 }
 
-/** @deprecated in favor of common/src/envs/is-prod.ts */
-export const isProd = () => {
-  if (LOCAL_ONLY) {
-    return false
-  }
-  // ian: The first clause is for the API server, and the
-  // second clause is for local scripts and cloud functions
-  if (process.env.NEXT_PUBLIC_FIREBASE_ENV) {
-    return process.env.NEXT_PUBLIC_FIREBASE_ENV === 'PROD'
-  } else {
-    return admin.app().options.projectId === 'mantic-markets'
-  }
-}
+/**
+ * A deployed instance, as opposed to a local stack run with LOCAL_ONLY.
+ * @deprecated in favor of common/src/envs/is-prod.ts
+ */
+export const isProd = () => !LOCAL_ONLY
 
 export const contractColumnsToSelect = nativeContractColumnsArray.join(',')
 export const prefixedContractColumnsToSelect = nativeContractColumnsArray
@@ -182,7 +131,7 @@ export const getContract = async (
 ) => {
   const res = await pg.multi(
     `select ${contractColumnsToSelect} from contracts where id = $1 limit 1;
-     select * from answers where contract_id = $1 order by index;`,
+     select * from answers where contract_id = $1 order by "index";`,
     [contractId]
   )
   const contract = first(res[0].map(convertContract))
@@ -224,7 +173,7 @@ export const getContractAndMetricsAndLiquidities = async (
 
   const results = await pg.multi(
     `select ${contractColumnsToSelect} from contracts where id = $1;
-     select * from answers where contract_id = $1 order by index;
+     select * from answers where contract_id = $1 order by "index";
      ${metricsQuery};
      select * from contract_liquidity where contract_id = $1`,
     [contractId, answerId]
@@ -303,7 +252,7 @@ export const getUsers = async (
   pg: SupabaseDirectClient = createSupabaseDirectClient()
 ) => {
   const res = await pg.map(
-    `select * from users where id = any($1)`,
+    `select * from users where id in ($1:list)`,
     [uniq(userIds)],
     (row) => convertUser(row)
   )
@@ -320,63 +269,6 @@ export const getPrivateUser = async (
     convertPrivateUser
   )
 }
-export const getPrivateUserSupabase = (userId: string) => {
-  const pg = createSupabaseDirectClient()
-
-  return pg.oneOrNone(
-    `select data from private_users where id = $1`,
-    [userId],
-    (row) => (row ? (row.data as PrivateUser) : null)
-  )
-}
-
-export const getUnbannedPrivateUserByKey = async (
-  apiKey: string,
-  pg: SupabaseDirectClient = createSupabaseDirectClient()
-) => {
-  return await pg.oneOrNone(
-    `select pu.* from private_users pu
-            join users u on pu.id = u.id
-            where pu.data->>'apiKey' = $1
-            and coalesce(u.data->>'isBannedFromPosting', 'false') = 'false'
-            limit 1`,
-    [apiKey],
-    convertPrivateUser
-  )
-}
-
-export const getPrivateUsersNotSent = async (
-  preference: 'trending_markets' | 'profit_loss_updates',
-  limit: number,
-  pg: SupabaseDirectClient
-) => {
-  return await pg.map(
-    `select pu.data, u.name,
-       u.created_time,
-       coalesce(((u.data->'creatorTraders'->>'weekly')::bigint),0) as weekly_traders,
-       coalesce(((u.data->>'currentBettingStreak')::bigint),0) as current_betting_streak
-         from private_users pu
-         join users u on pu.id = u.id
-         where (pu.data->'notificationPreferences'->>'${preference}')::jsonb @> '["email"]'
-         and ${
-           preference === 'trending_markets'
-             ? 'weekly_trending_email_sent'
-             : 'weekly_portfolio_email_sent'
-         } = false
-         and (pu.data->'notificationPreferences'->>'opt_out_all')::jsonb <> '["email"]'
-         and pu.data->>'email' is not null
-         limit $1`,
-    [limit],
-    (row) => ({
-      ...(row.data as PrivateUser),
-      createdTime: tsToMillis(row.created_time as string),
-      name: row.name as string,
-      weeklyTraders: row.weekly_traders as number,
-      currentBettingStreak: row.current_betting_streak as number,
-    })
-  )
-}
-
 export const getUserByUsername = async (
   username: string,
   pg: SupabaseDirectClient = createSupabaseDirectClient()
@@ -392,36 +284,6 @@ export function contractUrl(contract: Contract) {
   return `https://manifold.markets${contractPath(contract)}`
 }
 
-export async function getTrendingContractsToEmail() {
-  const pg = createSupabaseDirectClient()
-  return await pg.map(
-    `select data from contracts
-            where resolution_time is null
-              and visibility = 'public'
-              and not (group_slugs && $1)
-              and question not ilike '%stock%'
-              and question not ilike '%permanent%'
-              and ((close_time > current_date + interval '1 day') or close_time is null)
-              order by importance_score desc limit 25;`,
-    [GROUP_SLUGS_TO_IGNORE_IN_MARKETS_EMAIL],
-    (r) => r.data as Contract
-  )
-}
-
-export const getBettingStreakResetTimeBeforeNow = () => {
-  // Get current time in Pacific
-  const now = dayjs().tz('America/Los_Angeles')
-
-  // Get today's reset time (midnight Pacific)
-  const todayResetTime = now.startOf('day')
-
-  // Get yesterday's reset time
-  const yesterdayResetTime = todayResetTime.subtract(1, 'day')
-
-  // Use yesterday's reset time if we haven't hit today's yet
-  const resetTime = (
-    now.isBefore(todayResetTime) ? yesterdayResetTime : todayResetTime
-  ).valueOf()
-  log('betting streak reset time', resetTime)
-  return resetTime
-}
+/** When betting streaks last reset: the start of today, Pacific time. */
+export const getBettingStreakResetTimeBeforeNow = () =>
+  pacificStartOfDayMs(new Date())

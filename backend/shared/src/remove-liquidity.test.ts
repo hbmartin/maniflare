@@ -1,3 +1,4 @@
+import type { Row } from 'common/db/types'
 import { removeLiquidity } from 'api/remove-liquidity'
 import { AuthedUser } from 'api/helpers/endpoint'
 import {
@@ -12,7 +13,6 @@ import {
   getMultiLiquidityPoolPayouts,
 } from 'common/payouts-fixed'
 import { Answer } from 'common/answer'
-import { Row } from 'common/supabase/utils'
 import { User } from 'common/user'
 import { createLiquidityReturnedNotifications } from 'shared/notifications/create-liquidity-returned-notifications'
 import { updateContract } from 'shared/supabase/contracts'
@@ -88,7 +88,7 @@ const lp = (
 const row = (provision: LiquidityProvision): Row<'contract_liquidity'> => ({
   liquidity_id: provision.id,
   contract_id: provision.contractId,
-  created_time: new Date(provision.createdTime).toISOString(),
+  created_time: provision.createdTime,
   user_id: provision.userId,
   data: provision,
 })

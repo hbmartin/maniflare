@@ -1,5 +1,5 @@
+import { convertUser } from 'common/db/convert'
 import { toUserAPIResponse } from 'common/api/user-types'
-import { convertUser } from 'common/supabase/users'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import {
   from,

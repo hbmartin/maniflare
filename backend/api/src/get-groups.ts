@@ -1,4 +1,4 @@
-import { convertGroup } from 'common/supabase/groups'
+import { convertGroup } from 'common/db/convert'
 import { uniqBy } from 'lodash'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import {
@@ -19,8 +19,8 @@ export const getGroups: APIHandler<'groups'> = async (props) => {
       select('*'),
       from('groups'),
       where('privacy_status = $1', ['public']),
-      beforeTime && where('created_time < millis_to_ts($1)', [beforeTime]),
-      orderBy('created_time', 'desc'),
+      beforeTime && where('created_time < $1', [beforeTime]),
+      orderBy('created_time desc'),
       limitClause(limit)
     ),
     [],

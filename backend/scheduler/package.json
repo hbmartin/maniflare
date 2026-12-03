@@ -4,22 +4,13 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "nodemon src/index.ts --ext '*'",
-    "start": "NEXT_PUBLIC_FIREBASE_ENV=PROD nodemon src/index.ts --ext '*'",
-    "build": "tsc -b && (cd ../../common && tsc-alias) && (cd ../shared && tsc-alias) && tsc-alias && yarn dist:prepare && yarn dist:copy",
-    "dist:prepare": "rm -rf dist && mkdir -p dist/common/lib dist/backend/shared/lib dist/backend/scheduler/lib",
-    "dist:copy": "cp -R ../../common/lib/* dist/common/lib && cp -R ../shared/lib/* dist/backend/shared/lib && cp -R ./lib/* dist/backend/scheduler/lib && cp ../../yarn.lock dist && cp package.json dist && cp -R src/templates dist/backend/scheduler/lib",
-    "prune-images": "gcloud compute ssh scheduler --command 'sudo docker image prune -af'",
     "compile": "tsc -b",
-    "watch": "tsc -w",
-    "alias": "tsc-alias"
+    "watch": "tsc -w"
   },
   "engines": {
     "node": ">=20.0.0"
   },
   "dependencies": {
-    "@google-cloud/secret-manager": "4.2.1",
-    "@supabase/supabase-js": "2.38.5",
     "@tiptap/core": "2.0.0-beta.204",
     "@tiptap/extension-image": "2.0.0-beta.204",
     "@tiptap/extension-link": "2.0.0-beta.204",
@@ -30,14 +21,8 @@
     "colors": "1.4.0",
     "croner": "9.0.0",
     "dayjs": "1.11.4",
-    "express": "4.18.1",
-    "express-basic-auth": "1.2.1",
-    "firebase-admin": "11.11.1",
-    "handlebars": "4.7.8",
     "lodash": "4.17.21",
-    "mailgun-js": "0.22.0",
     "numeral": "2.0.6",
-    "pg-promise": "11.4.1",
     "string-similarity": "4.0.4",
     "typescript": "5.3.2",
     "zod": "3.21.4"

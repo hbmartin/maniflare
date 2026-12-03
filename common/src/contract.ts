@@ -679,10 +679,7 @@ export const nativeContractColumnsArray = [
   'home_page_score_adjustment',
   'home_page_score_adjustment_expires_at',
   'freshness_score',
-  'conversion_score',
   'view_count',
-  'token',
-  'boosted',
   'daily_score',
 ]
 

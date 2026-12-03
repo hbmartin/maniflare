@@ -1,3 +1,4 @@
+import { convertBet } from 'common/db/convert'
 import { groupBy, mapValues, min, orderBy, sum, sumBy } from 'lodash'
 
 import {
@@ -12,7 +13,6 @@ import { getNewSellBetInfo } from 'common/sell-bet'
 import * as crypto from 'crypto'
 import { getSellAllRedemptionPreliminaryBets } from 'common/calculate-cpmm-arbitrage'
 import { SupabaseDirectClient } from 'shared/supabase/init'
-import { convertBet } from 'common/supabase/bets'
 import { Bet, getNewBetId } from 'common/bet'
 import { Contract } from 'common/contract'
 import { MarginalBet } from 'common/calculate-metrics'
@@ -42,7 +42,7 @@ export const redeemShares = async (
   const bets =
     contract.outcomeType === 'NUMBER'
       ? await pgTrans.map(
-          `select * from contract_bets where contract_id = $1 and user_id = any($2);`,
+          `select * from contract_bets where contract_id = $1 and user_id in ($2:list);`,
           [contract.id, userIds],
           convertBet
         )

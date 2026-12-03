@@ -1,6 +1,3 @@
-import { Request } from 'express'
-import { getBestClientIp } from 'common/client-ip'
-
 import { tryOrLogError } from 'shared/helpers/try-or-log-error'
 import { trackAuditEvent } from 'shared/audit-events'
 
@@ -23,8 +20,4 @@ export const trackPublicEvent = async (
   return await tryOrLogError(
     trackAuditEvent(userId, eventName, contractId, commentId, data)
   )
-}
-
-export const getIp = (req: Request) => {
-  return getBestClientIp(req.headers, [req.socket.remoteAddress, req.ip])
 }

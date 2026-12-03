@@ -2,6 +2,7 @@ import { PollType } from 'common/contract'
 import { PollOption } from 'common/poll-option'
 import { createPollClosedNotification } from 'shared/create-notification'
 import { updateContract } from 'shared/supabase/contracts'
+import { NOW_MS } from 'shared/db/sql'
 import {
   createSupabaseDirectClient,
   SupabaseDirectClient,
@@ -10,7 +11,9 @@ import {
 export async function pollPollResolutions() {
   const pg = createSupabaseDirectClient()
   const closedPolls = await pg.manyOrNone(
-    `select data from contracts where outcome_type = 'POLL' and close_time < now() and resolution_time is null`
+    `select data from contracts
+     where outcome_type = 'POLL' and close_time < ${NOW_MS}
+       and resolution_time is null`
   )
 
   await Promise.all(

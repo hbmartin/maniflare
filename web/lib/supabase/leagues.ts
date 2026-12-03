@@ -21,7 +21,9 @@ export async function getLeagueRows(season: number) {
     .select('*')
     .filter('season', 'eq', season)
     .order('mana_earned', { ascending: false })
-  return (rows ?? []) as league_user_info[]
+  // Postgres rows (string timestamps), not the D1 league_user_info. This
+  // browser query goes away when the leagues page moves to the API.
+  return (rows ?? []) as unknown as league_user_info[]
 }
 
 export async function getLeagueChats(season: number) {

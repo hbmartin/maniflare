@@ -1,3 +1,4 @@
+import { convertUser } from 'common/db/convert'
 import { APIError, APIHandler, AuthedUser } from 'api/helpers/endpoint'
 import { APIPath, APISchema, ValidatedAPIParams } from 'common/api/schema'
 import { HOUR_MS } from 'common/util/time'
@@ -7,12 +8,12 @@ import {
   SupabaseDirectClient,
 } from 'shared/supabase/init'
 import { UserBan } from 'common/user'
-import { convertUser } from 'common/supabase/users'
 import {
   isUserBanned,
   getUserBanMessage,
   getBanTypesForAction,
 } from 'common/ban-utils'
+import { NOW_MS } from 'shared/db/sql'
 
 type RateLimitOptions = {
   maxCalls?: number // Maximum number of calls allowed in the time window
@@ -146,7 +147,7 @@ export async function getActiveUserBans(
     `SELECT * FROM user_bans
      WHERE user_id = $1
        AND ended_at IS NULL
-       AND (end_time IS NULL OR end_time > now())`,
+       AND (end_time IS NULL OR end_time > ${NOW_MS})`,
     [userId]
   )
 }
@@ -156,7 +157,7 @@ export const onlyUnbannedUsers = <N extends APIPath>(f: APIHandler<N>) => {
     const pg = createSupabaseDirectClient()
     const results = await pg.multi(
       `select * from users where id = $1;
-       select * from user_bans where user_id = $1 and ended_at is null and (end_time is null or end_time > now());`,
+       select * from user_bans where user_id = $1 and ended_at is null and (end_time is null or end_time > ${NOW_MS});`,
       [auth.uid]
     )
     const user = results[0][0] ? convertUser(results[0][0]) : null
@@ -211,7 +212,7 @@ export const onlyUsersWhoCanPerformAction = <N extends APIPath>(
     const pg = createSupabaseDirectClient()
     const results = await pg.multi(
       `select * from users where id = $1;
-       select * from user_bans where user_id = $1 and ended_at is null and (end_time is null or end_time > now());`,
+       select * from user_bans where user_id = $1 and ended_at is null and (end_time is null or end_time > ${NOW_MS});`,
       [auth.uid]
     )
     const user = results[0][0] ? convertUser(results[0][0]) : null
@@ -249,7 +250,7 @@ export const throwIfBannedFromAction = async (
   action: string
 ) => {
   const activeBans = await pg.manyOrNone<UserBan>(
-    `select * from user_bans where user_id = $1 and ended_at is null and (end_time is null or end_time > now())`,
+    `select * from user_bans where user_id = $1 and ended_at is null and (end_time is null or end_time > ${NOW_MS})`,
     [userId]
   )
   for (const banType of getBanTypesForAction(action)) {

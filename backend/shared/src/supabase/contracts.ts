@@ -1,3 +1,5 @@
+import { convertAnswer, convertContract } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { APIError } from 'common/api/utils'
 import {
   Contract,
@@ -5,14 +7,12 @@ import {
   isMultiCpmm,
   nativeContractColumnsArray,
 } from 'common/contract'
-import { isAdminId } from 'common/envs/constants'
-import { convertAnswer, convertContract } from 'common/supabase/contracts'
-import { Tables } from 'common/supabase/utils'
 import { camelCase, groupBy, mapValues, sortBy, uniq } from 'lodash'
 import { SupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect, log } from 'shared/utils'
 import { broadcastUpdatedContract } from 'shared/websockets/helpers'
-import { DataUpdate, update, updateData } from './utils'
+import { DataUpdate, update, updateDataQuery } from './utils'
+import { as } from 'shared/db/format'
 // used for API to allow slug as param
 export const getContractIdFromSlug = async (
   pg: SupabaseDirectClient,
@@ -99,7 +99,7 @@ export const getUniqueBettorIdsForAnswer = async (
       from contract_bets
       where contract_id = $1
       and answer_id = $2
-      and is_redemption = false`,
+      and coalesce(is_redemption, 0) = 0`,
     [contractId, answerId]
   )
   return res.map((r) => r.user_id as string)
@@ -143,7 +143,7 @@ export const getContractGroupMemberIds = async (
   if (groupIds.length === 0) return []
   const contractGroupMemberIds = await pg.manyOrNone<{ member_id: string }>(
     `select distinct member_id from group_members
-                where group_id = any($1)`,
+                where group_id in ($1:list)`,
     [groupIds]
   )
   return contractGroupMemberIds.map((r) => r.member_id)
@@ -165,13 +165,14 @@ export const getContractPrivacyWhereSQLFilter = (
   contractIdString: string,
   creatorId?: string
 ) => {
+  const id = as.text(uid)
   const otherVisibilitySQL = `
   OR (visibility = 'unlisted'
     AND (
-     creator_id='${uid}'
-     OR ${isAdminId(uid ?? '_')}
+     creator_id = ${id}
+     OR exists(select 1 from users where id = ${id} and role = 'admin')
      OR exists(
-         select 1 from contract_bets where contract_id = ${contractIdString} and user_id = '${uid}')
+         select 1 from contract_bets where contract_id = ${contractIdString} and user_id = ${id})
      ))`
   return !!creatorId && !!uid && creatorId === uid
     ? ''
@@ -210,7 +211,9 @@ export const updateContract = async (
   }
   const fullUpdate = { ...update, id: contractId }
   const newContract = convertContract(
-    await updateData(pg, 'contracts', 'id', fullUpdate)
+    await pg.one<Row<'contracts'>>(
+      updateDataQuery('contracts', 'id', fullUpdate)
+    )
   )
   log('updated contract', update)
   const updatedValues = mapValues(
@@ -226,7 +229,7 @@ export const updateContract = async (
 export const updateContractNativeColumns = async (
   pg: SupabaseDirectClient,
   contractId: string,
-  updated: Tables['contracts']['Update']
+  updated: Partial<Row<'contracts'>>
 ) => {
   const fullUpdate = { ...updated, id: contractId }
   const newContract = convertContract(
@@ -242,3 +245,12 @@ export const updateContractNativeColumns = async (
   broadcastUpdatedContract(newContract.visibility, updatedValues)
   return newContract
 }
+
+/**
+ * SQL that holds for a market open to trading for a while yet: listed,
+ * unresolved, and closing more than ten minutes after `now`, or never.
+ */
+export const isValidContractSql = (alias: string, now = Date.now()) =>
+  `(${alias}.resolution_time is null
+    and ${alias}.visibility = 'public'
+    and (${alias}.close_time > ${now + 10 * 60 * 1000} or ${alias}.close_time is null))`

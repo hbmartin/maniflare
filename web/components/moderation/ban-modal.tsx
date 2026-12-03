@@ -728,7 +728,7 @@ function BanBannerPreview({
   const allExistingBans: {
     type: BanType
     reason: string | null
-    endTime: string | null
+    endTime: number | null
   }[] = []
   for (const banType of activeBanTypes) {
     const ban = getActiveBan(existingBans, banType)

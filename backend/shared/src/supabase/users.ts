@@ -1,16 +1,14 @@
+import type { Row } from 'common/db/types'
 import { pgp, SupabaseDirectClient } from 'shared/supabase/init'
-import { WEEK_MS } from 'common/util/time'
 import { APIError } from 'common/api/utils'
-import { PrivateUser, User } from 'common/user'
-import { FieldValFunction, updateData } from './utils'
+import { User } from 'common/user'
+import { DataUpdate, updateData } from './utils'
 import {
   broadcastUpdatedPrivateUser,
   broadcastUpdatedUser,
 } from 'shared/websockets/helpers'
-import { removeUndefinedProps } from 'common/util/object'
 import { getBettingStreakResetTimeBeforeNow } from 'shared/utils'
 import { groupBy, mapValues, sumBy } from 'lodash'
-import { Row } from 'common/supabase/utils'
 
 // used for API to allow username as parm
 export const getUserIdFromUsername = async (
@@ -40,42 +38,6 @@ export const getUserFollowerIds = async (
 export const getAllUserIds = async (pg: SupabaseDirectClient) => {
   const userIds = await pg.map(`select id from users`, [], (r) => r.id)
   return userIds
-}
-
-export const getWhenToIgnoreUsersTime = () => {
-  // Always get the same time a month ago today so postgres can cache the query
-  const today = new Date()
-  today.setUTCHours(0, 0, 0, 0)
-  return today.getTime() - 2 * WEEK_MS
-}
-
-export const getMostlyActiveUserIds = async (
-  pg: SupabaseDirectClient,
-  randomNumberThreshold?: number,
-  userIds?: string[]
-) => {
-  const longAgo = getWhenToIgnoreUsersTime()
-  return await pg.map(
-    `select id
-            from users
-            join (
-             select ucv.user_id, max(
-               greatest(ucv.last_page_view_ts, ucv.last_promoted_view_ts, ucv.last_card_view_ts)
-             ) as max_created_time
-             from user_contract_views ucv
-             group by ucv.user_id
-         ) as ucv on id = ucv.user_id
-     where (
-         ((data->'lastBetTime')::bigint is not null and (data->'lastBetTime')::bigint >= $1) or
-         ((data->'lastBetTime')::bigint is null and users.created_time >= $2) or
-         (ucv.max_created_time >= $2) or
-         ($3 is null or (random() <=  $3))
-         )
-        and ($4 is null or id = any($4))
-       `,
-    [longAgo, new Date(longAgo).toISOString(), randomNumberThreshold, userIds],
-    (r: { id: string }) => r.id
-  )
 }
 
 /** Updates user data. Handles name/username as top-level columns automatically.
@@ -121,11 +83,7 @@ export const updateUser = async (
 }
 
 // private_users has 2 columns that aren't in the data column
-export type UpdateType =
-  | Partial<PrivateUser>
-  | {
-      [key in keyof PrivateUser]?: FieldValFunction
-    }
+export type UpdateType = DataUpdate<'private_users'>
 
 export const updatePrivateUser = async (
   db: SupabaseDirectClient,
@@ -136,16 +94,29 @@ export const updatePrivateUser = async (
   broadcastUpdatedPrivateUser(id)
 }
 
+/** A change to Users' mana. Only mana exists on this instance. */
+export type BalanceDelta = {
+  balance?: number
+  totalDeposits?: number
+  /** @deprecated There is no cash or spice: any nonzero value throws. */
+  cashBalance?: number
+  /** @deprecated */
+  spiceBalance?: number
+  /** @deprecated */
+  totalCashDeposits?: number
+}
+
+// Cash and spice were real-money balances, which this instance doesn't have.
+// A nonzero change to one is a bug in the caller, so stop before writing.
+const assertManaOnly = (delta: BalanceDelta) => {
+  if (delta.cashBalance || delta.spiceBalance || delta.totalCashDeposits)
+    throw new Error('Only mana balances exist on this instance')
+}
+
 export const incrementBalance = async (
   db: SupabaseDirectClient,
   id: string,
-  deltas: {
-    balance?: number
-    cashBalance?: number
-    spiceBalance?: number
-    totalDeposits?: number
-    totalCashDeposits?: number
-  },
+  deltas: BalanceDelta,
   options?: {
     // Pass false inside a transaction that may be retried, and broadcast the
     // returned user update once it has committed (see AnswerWriteOptions in
@@ -154,83 +125,55 @@ export const incrementBalance = async (
     broadcast?: boolean
   }
 ): Promise<(Partial<User> & { id: string }) | undefined> => {
+  assertManaOnly(deltas)
   const updates = [
     ['balance', deltas.balance],
-    ['cash_balance', deltas.cashBalance],
-    ['spice_balance', deltas.spiceBalance],
     ['total_deposits', deltas.totalDeposits],
-    ['total_cash_deposits', deltas.totalCashDeposits],
-  ].filter(([_, v]) => v) // defined and not 0
+  ].filter(([_, v]) => v) as [string, number][] // defined and not 0
 
   if (updates.length === 0) {
     return undefined
   }
 
-  const result = await db.one(
+  const result = await db.one<Pick<Row<'users'>, 'balance' | 'total_deposits'>>(
     `update users set ${updates
-      .map(([k, v]) => `${k} = ${k} + ${v}`)
+      .map(([k, v]) => `${k} = ${k} + ${pgp.as.value(v)}`)
       .join(',')} where id = $1
-    returning id, ${updates.map(([k]) => k).join(', ')}`,
+    returning id, balance, total_deposits`,
     [id]
   )
 
-  const userUpdate = removeUndefinedProps({
+  const userUpdate = {
     id,
     balance: result.balance,
-    cashBalance: result.cash_balance,
-    spiceBalance: result.spice_balance,
     totalDeposits: result.total_deposits,
-    totalCashDeposits: result.total_cash_deposits,
-  })
+  }
   if (options?.broadcast !== false) broadcastUpdatedUser(userUpdate)
   return userUpdate
 }
 
+/**
+ * Records a bet at newBetTime, extending the User's betting streak if it's
+ * their first bet since the last streak reset. Decides from `user`, which
+ * the caller reads in the same transaction. Returns one row,
+ * `streak_incremented` (0 or 1).
+ */
 export const incrementStreakQuery = (user: User, newBetTime: number) => {
-  const betStreakResetTime = getBettingStreakResetTimeBeforeNow()
-
+  const incremented =
+    (user.lastBetTime ?? 0) < getBettingStreakResetTimeBeforeNow()
+  const streak = (user.currentBettingStreak ?? 0) + (incremented ? 1 : 0)
   return pgp.as.format(
-    `
-    WITH old_data AS (
-      SELECT 
-        coalesce((data->>'lastBetTime')::bigint, 0) AS lastBetTime,
-        coalesce((data->>'currentBettingStreak')::int, 0) AS currentBettingStreak
-      FROM users
-      WHERE id = $1
-    )
-    UPDATE users SET 
-      data = jsonb_set(
-        jsonb_set(data, '{currentBettingStreak}', 
-          CASE
-            WHEN old_data.lastBetTime < $2
-            THEN (old_data.currentBettingStreak + 1)::text::jsonb
-            ELSE old_data.currentBettingStreak::text::jsonb
-          END
-        ),
-        '{lastBetTime}', to_jsonb($3)::jsonb
-      )
-    FROM old_data
-    WHERE users.id = $1
-    RETURNING 
-      CASE
-        WHEN old_data.lastBetTime < $2 THEN true
-        ELSE false
-      END AS streak_incremented
-  `,
-    [user.id, betStreakResetTime, newBetTime]
+    `update users
+     set data = json_set(data, '$.currentBettingStreak', $2, '$.lastBetTime', $3)
+     where id = $1
+     returning $4 as streak_incremented`,
+    [user.id, streak, newBetTime, incremented ? 1 : 0]
   )
 }
 
 export const bulkIncrementBalances = async (
   db: SupabaseDirectClient,
-  userUpdates: {
-    id: string
-    balance?: number
-    cashBalance?: number
-    spiceBalance?: number
-    totalDeposits?: number
-    totalCashDeposits?: number
-  }[]
+  userUpdates: (BalanceDelta & { id: string })[]
 ) => {
   if (userUpdates.length === 0) return
   const query = bulkIncrementBalancesQuery(userUpdates)
@@ -238,73 +181,47 @@ export const bulkIncrementBalances = async (
   broadcastUserUpdates(results)
 }
 
-export type UserUpdate = Pick<
-  Row<'users'>,
-  | 'id'
-  | 'balance'
-  | 'cash_balance'
-  | 'spice_balance'
-  | 'total_deposits'
-  | 'total_cash_deposits'
->
+export type UserUpdate = Pick<Row<'users'>, 'id' | 'balance' | 'total_deposits'>
 export const broadcastUserUpdates = (userUpdates: UserUpdate[]) => {
   for (const row of userUpdates) {
     broadcastUpdatedUser({
       id: row.id,
       balance: row.balance,
-      cashBalance: row.cash_balance,
-      spiceBalance: row.spice_balance,
       totalDeposits: row.total_deposits,
-      totalCashDeposits: row.total_cash_deposits,
     })
   }
 }
 
+/**
+ * One statement that adds each delta to its User's balance and deposits,
+ * returning the new `id, balance, total_deposits` of each User changed.
+ */
 export const bulkIncrementBalancesQuery = (
-  userUpdates: {
-    id: string
-    balance?: number
-    cashBalance?: number
-    spiceBalance?: number
-    totalDeposits?: number
-    totalCashDeposits?: number
-  }[]
+  userUpdates: (BalanceDelta & { id: string })[]
 ) => {
   if (userUpdates.length === 0) return 'select 1 where false'
+  userUpdates.forEach(assertManaOnly)
 
-  // Group and sum updates for duplicate user IDs
-  const groupedUpdates = groupBy(userUpdates, 'id')
-  const summedUpdates = mapValues(groupedUpdates, (updates) => ({
-    id: updates[0].id,
-    balance: sumBy(updates, 'balance') ?? 0,
-    cashBalance: sumBy(updates, 'cashBalance') ?? 0,
-    spiceBalance: sumBy(updates, 'spiceBalance') ?? 0,
-    totalDeposits: sumBy(updates, 'totalDeposits') ?? 0,
-    totalCashDeposits: sumBy(updates, 'totalCashDeposits') ?? 0,
-  }))
-
-  const values = Object.values(summedUpdates)
-    .map((update) =>
-      pgp.as.format(`($1, $2, $3, $4, $5, $6)`, [
-        update.id,
-        update.balance,
-        update.cashBalance,
-        update.spiceBalance,
-        update.totalDeposits,
-        update.totalCashDeposits,
-      ])
+  // Sum the changes for each User
+  const summed = Object.values(
+    mapValues(groupBy(userUpdates, 'id'), (updates) => ({
+      id: updates[0].id,
+      balance: sumBy(updates, (u) => u.balance ?? 0),
+      totalDeposits: sumBy(updates, (u) => u.totalDeposits ?? 0),
+    }))
+  )
+  const values = summed
+    .map((u) =>
+      pgp.as.format('($1, $2, $3)', [u.id, u.balance, u.totalDeposits])
     )
     .join(',\n')
 
-  return `update users as u
+  return `with v(id, balance, total_deposits) as (values ${values})
+    update users
     set
-        balance = u.balance + v.balance,
-        cash_balance = u.cash_balance + v.cash_balance,
-        spice_balance = u.spice_balance + v.spice_balance,
-        total_deposits = u.total_deposits + v.total_deposits,
-        total_cash_deposits = u.total_cash_deposits + v.total_cash_deposits
-    from (values ${values}) as v(id, balance, cash_balance, spice_balance, total_deposits, total_cash_deposits)
-    where u.id = v.id
-    returning u.id, u.balance, u.cash_balance, u.spice_balance, u.total_deposits, u.total_cash_deposits
-    `
+        balance = users.balance + v.balance,
+        total_deposits = users.total_deposits + v.total_deposits
+    from v
+    where users.id = v.id
+    returning id, balance, total_deposits`
 }

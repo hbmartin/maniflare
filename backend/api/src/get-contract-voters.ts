@@ -1,6 +1,9 @@
 import { APIError, APIHandler, AuthedUser } from 'api/helpers/endpoint'
-import { toUserAPIResponse } from 'common/api/user-types'
-import { convertUser, prefixedDisplayUserColumns } from 'common/supabase/users'
+import {
+  displayUserColumns,
+  toDisplayUser,
+  type DisplayUserRow,
+} from 'common/db/display-user'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getContract } from 'shared/utils'
 import { PollContract } from 'common/contract'
@@ -12,13 +15,12 @@ export const getContractVoters: APIHandler<'get-contract-voters'> = async (
   const { contractId } = props
   const pg = createSupabaseDirectClient()
   await checkAccess(contractId, auth)
-  const users = await pg.map(
-    `select ${prefixedDisplayUserColumns} from users u
+  return await pg.map(
+    `select ${displayUserColumns('u')} from users u
      join votes on votes.user_id = u.id where votes.contract_id = $1`,
     [contractId],
-    convertUser
+    (r: DisplayUserRow) => toDisplayUser(r)
   )
-  return users.map((u) => toUserAPIResponse(u))
 }
 const checkAccess = async (contractId: string, auth: AuthedUser) => {
   const pg = createSupabaseDirectClient()
@@ -41,11 +43,10 @@ export const getContractOptionVoters: APIHandler<
   const { contractId, optionId } = props
   const pg = createSupabaseDirectClient()
   await checkAccess(contractId, auth)
-  const users = await pg.map(
-    `select ${prefixedDisplayUserColumns} from users u
+  return await pg.map(
+    `select ${displayUserColumns('u')} from users u
      join votes on votes.user_id = u.id where votes.contract_id = $1 and votes.id = $2`,
     [contractId, optionId],
-    convertUser
+    (r: DisplayUserRow) => toDisplayUser(r)
   )
-  return users.map((u) => toUserAPIResponse(u))
 }

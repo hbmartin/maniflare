@@ -1,3 +1,4 @@
+import { convertAnswer } from 'common/db/convert'
 import { APIError, type APIHandler } from './helpers/endpoint'
 import { Bet, getNewBetId } from 'common/bet'
 import { computeRebalance } from 'common/rebalance'
@@ -31,7 +32,6 @@ import {
   broadcastNewBets,
   broadcastUpdatedMetrics,
 } from 'shared/websockets/helpers'
-import { convertAnswer } from 'common/supabase/contracts'
 
 export const rebalancePosition: APIHandler<
   'market/:contractId/rebalance'
@@ -73,7 +73,7 @@ const rebalanceInTransaction = async (
     const [metricRows, answerRows, userRows] = await tx.multi(
       `select data, margin_loan, loan from user_contract_metrics
          where contract_id = $1 and user_id = $2;
-       select * from answers where contract_id = $1 order by index;
+       select * from answers where contract_id = $1 order by "index";
        select balance, cash_balance from users where id = $2;`,
       [contractId, userId]
     )

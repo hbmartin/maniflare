@@ -152,12 +152,33 @@ export abstract class Queryable {
     return (await this.run(statements, needsResult)).map((r) => r.rows as T[])
   }
 
+  /**
+   * Runs already-formatted write statements, such as the chunks a bulk
+   * builder in ./write returns: staged in a transaction, one atomic batch
+   * otherwise.
+   */
+  async runStatements(statements: string[]): Promise<void> {
+    const writes = statements.filter((s) => s.trim())
+    const reads = writes.filter((s) => !isWrite(s) || hasReturning(s))
+    if (reads.length)
+      throw new QueryResultError(
+        'runStatements takes writes without returning; use multi',
+        reads[0]
+      )
+    await this.run(writes, false)
+  }
+
+  /** pg-promise's signature: `tx(cb)` or `tx(options, cb)`. */
+  abstract tx<T>(...args: TxArgs<T, Tx>): Promise<T>
+  abstract txIf<T>(...args: TxArgs<T, Tx>): Promise<T>
+  abstract task<T>(cb: (task: Queryable) => Promise<T>): Promise<T>
+
   protected execute(statements: string[]) {
     return execute(this.d1, statements, this.opts.decode)
   }
 }
 
-type TxArgs<T, Q> =
+export type TxArgs<T, Q> =
   | [cb: (tx: Q) => Promise<T>]
   | [opts: { mode?: TxMode }, cb: (tx: Q) => Promise<T>]
 
@@ -170,7 +191,6 @@ export class Db extends Queryable {
     return this.execute(statements)
   }
 
-  /** pg-promise's signature: `tx(cb)` or `tx(options, cb)`. */
   async tx<T>(...args: TxArgs<T, Tx>): Promise<T> {
     const [opts, cb] = args.length === 1 ? [{}, args[0]] : args
     const tx = new Tx(this.d1, {

@@ -1,6 +1,6 @@
+import { convertAnswer, convertContract } from 'common/db/convert'
 import { toFullMarket, toLiteMarket } from 'common/api/market-types'
 import { APIError } from 'common/api/utils'
-import { convertAnswer, convertContract } from 'common/supabase/contracts'
 import { first } from 'lodash'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect } from 'shared/utils'
@@ -14,7 +14,7 @@ export const getMarket = async (
 
   const res = await pg.multi(
     `select ${contractColumnsToSelect} from contracts where ${whereClause} = $1 limit 1;
-     select * from answers where contract_id = (select id from contracts where ${whereClause} = $1) order by index;`,
+     select * from answers where contract_id = (select id from contracts where ${whereClause} = $1) order by "index";`,
     [whereValue]
   )
 

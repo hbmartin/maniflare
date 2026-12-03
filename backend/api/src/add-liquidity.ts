@@ -1,3 +1,5 @@
+import { convertAnswer, convertLiquidity } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { getNewLiquidityProvision } from 'common/add-liquidity'
 import { APIError, type APIHandler } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
@@ -9,7 +11,6 @@ import { getContract, getUser } from 'shared/utils'
 import { onCreateLiquidityProvision } from './on-update-liquidity-provision'
 import { insertLiquidity } from 'shared/supabase/liquidity'
 import { getAddLiquidityFields } from 'common/liquidity-units'
-import { convertLiquidity } from 'common/supabase/liquidity'
 import {
   convertsToCpmmMulti2,
   CPMM_MULTI_2_CONVERSION_UPDATE,
@@ -25,8 +26,6 @@ import { FieldVal } from 'shared/supabase/utils'
 import { updateContract } from 'shared/supabase/contracts'
 import { addSubsidyToOpenAnswers, getAnswer } from 'shared/supabase/answers'
 import { broadcastUpdatedAnswers } from 'shared/websockets/helpers'
-import { convertAnswer } from 'common/supabase/contracts'
-import { Row } from 'common/supabase/utils'
 import { Answer } from 'common/answer'
 
 export const addLiquidity: APIHandler<'market/:contractId/add-liquidity'> =
@@ -63,7 +62,8 @@ export const addContractLiquidity = async (
       `select status from system_trading_status where token = $1`,
       [contract.token]
     )
-    if (!systemStatus?.status) {
+    // No row (a fresh instance) means trading is on.
+    if (systemStatus && !systemStatus.status) {
       throw new APIError(
         403,
         `Trading with ${contract.token} is currently disabled.`

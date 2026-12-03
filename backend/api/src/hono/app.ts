@@ -1,4 +1,4 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 
 import type { APIPath } from 'common/api/schema'
@@ -7,32 +7,17 @@ import { log } from 'shared/monitoring/log'
 import type { APIHandler } from '../helpers/api-handler'
 import { workerHandlers } from '../worker-routes'
 import { getAuth, type AppEnv } from './auth'
+import { serveMedia, upload } from './media'
 import { registerEndpoint } from './typed-endpoint'
 
-/** The API, mounted at /api by the Worker. */
+/** The API at /api, and uploaded files at /media. */
 export function createApiApp() {
-  const app = new Hono<AppEnv>().basePath('/api')
+  const root = new Hono<AppEnv>()
+  const app = new Hono<AppEnv>()
+  root.onError(onError)
+  app.onError(onError)
 
-  app.onError((error, c) => {
-    if (error instanceof APIError) {
-      const output: { message: string; details?: unknown } = {
-        message: error.message,
-      }
-      if (error.details != null) output.details = error.details
-      return c.json(output, error.code as ContentfulStatusCode)
-    }
-    // The stack goes to the logs only, never to the client.
-    log.error(error)
-    return c.json(
-      {
-        message:
-          'An unexpected error occurred. Please try again, and report it if it persists.',
-      },
-      500
-    )
-  })
-
-  app.notFound((c) =>
+  root.notFound((c) =>
     c.json({ message: `No API route ${c.req.method} ${c.req.path}` }, 404)
   )
 
@@ -40,9 +25,32 @@ export function createApiApp() {
 
   app.on(['GET', 'POST'], '/auth/*', (c) => getAuth(c).handler(c.req.raw))
 
+  app.post('/upload', upload)
+
   for (const [name, handler] of Object.entries(workerHandlers)) {
     registerEndpoint(app, name as APIPath, handler as APIHandler<APIPath>)
   }
 
-  return app
+  root.route('/api', app)
+  root.get('/media/*', serveMedia)
+  return root
+}
+
+function onError(error: Error, c: Context<AppEnv>) {
+  if (error instanceof APIError) {
+    const output: { message: string; details?: unknown } = {
+      message: error.message,
+    }
+    if (error.details != null) output.details = error.details
+    return c.json(output, error.code as ContentfulStatusCode)
+  }
+  // The stack goes to the logs only, never to the client.
+  log.error(error)
+  return c.json(
+    {
+      message:
+        'An unexpected error occurred. Please try again, and report it if it persists.',
+    },
+    500
+  )
 }

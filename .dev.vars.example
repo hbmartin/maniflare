@@ -9,3 +9,6 @@ INITIAL_ADMIN_EMAILS=
 
 # Print sign-in codes and invitations to the terminal instead of emailing them.
 AUTH_EMAIL_DELIVERY=log
+
+# Optional: a Giphy API key turns on GIF search in the editor.
+GIPHY_KEY=

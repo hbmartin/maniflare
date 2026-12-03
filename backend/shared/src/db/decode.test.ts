@@ -30,4 +30,17 @@ describe('decodeRow', () => {
     })
     expect(decodeRow({ data: { x: 1 } })).toEqual({ data: { x: 1 } })
   })
+
+  it('turns a camelCase alias of a boolean column into a boolean', () => {
+    expect(decodeRow({ isBot: 1, isRedemption: 0 })).toEqual({
+      isBot: true,
+      isRedemption: false,
+    })
+  })
+
+  it('leaves text that is not JSON under a JSON column name', () => {
+    expect(decodeRow({ about: 'plain words' })).toEqual({
+      about: 'plain words',
+    })
+  })
 })

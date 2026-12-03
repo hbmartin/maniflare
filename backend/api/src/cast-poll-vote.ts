@@ -4,11 +4,7 @@ import { createVotedOnPollNotification } from 'shared/create-notification'
 import { pollQueue } from 'shared/helpers/fn-queue'
 import { updateContract } from 'shared/supabase/contracts'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  getContract,
-  getUser,
-  revalidateContractStaticProps,
-} from 'shared/utils'
+import { getContract, getUser } from 'shared/utils'
 import { APIError, APIHandler } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 
@@ -16,7 +12,7 @@ export const castpollvote: APIHandler<'cast-poll-vote'> =
   onlyUsersWhoCanPerformAction('pollVote', async (props, auth) => {
     const { contractId, voteId, voteIds, rankedVoteIds } = props
 
-    const result = await pollQueue.enqueueFn(
+    return await pollQueue.enqueueFn(
       () =>
         castPollVoteMain(contractId, auth.uid, {
           voteId,
@@ -25,13 +21,6 @@ export const castpollvote: APIHandler<'cast-poll-vote'> =
         }),
       [contractId]
     )
-
-    // Fire-and-forget the continue function (revalidate static props)
-    result
-      .continue()
-      .catch((e) => console.error('castpollvote continue error', e))
-
-    return result.result
   })
 
 type VoteInput = {
@@ -66,9 +55,9 @@ const castPollVoteMain = async (
 
     // Check if user has already voted
     const hasVoted = await t.oneOrNone(
-      `select 1 as exists from votes where contract_id = $1 and user_id = $2`,
+      `select 1 as voted from votes where contract_id = $1 and user_id = $2`,
       [contractId, userId],
-      (r) => r?.exists
+      (r) => r?.voted
     )
 
     if (hasVoted) {
@@ -178,10 +167,5 @@ const castPollVoteMain = async (
 
   await createVotedOnPollNotification(user, notificationText, res.contract)
 
-  return {
-    result: { status: 'success', voteId: res.id },
-    continue: async () => {
-      await revalidateContractStaticProps(res.contract)
-    },
-  }
+  return { status: 'success' as const, voteId: res.id }
 }

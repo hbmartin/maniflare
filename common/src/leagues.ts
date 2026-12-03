@@ -3,7 +3,6 @@ import { Bet } from './bet'
 import { getProfitMetrics } from './calculate'
 import { Contract } from './contract'
 import { LeagueChangeData } from './notification'
-import { Row } from './supabase/utils'
 import { HOUR_MS } from './util/time'
 
 export const LEAGUES_START = new Date('2023-05-01T00:00:00-07:00') // Pacific Daylight Time (PDT) as time zone offset
@@ -368,8 +367,22 @@ export const getMaxDivisionBySeason = (season: number) => {
   return 6
 }
 
-export type league_row = Row<'leagues'>
-export type league_user_info = league_row & { rank: number }
+// Written out rather than derived from the D1 schema: the schema's txns
+// table types its data with Txn, which refers to these.
+/** A row of the leagues table. */
+export type league_row = {
+  id: string
+  user_id: string
+  season: number
+  division: number
+  cohort: string
+  mana_earned: number
+  mana_earned_breakdown: Record<string, number>
+  rank_snapshot: number | null
+  created_time: number
+}
+/** A row of the user_league_info view: a league row with the User's rank in their cohort. */
+export type league_user_info = Omit<league_row, 'id'> & { rank: number }
 
 export const MAX_COHORT_SIZE = 100
 

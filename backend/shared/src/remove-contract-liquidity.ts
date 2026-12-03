@@ -1,3 +1,4 @@
+import { convertLiquidity } from 'common/db/convert'
 import { sortBy, uniq } from 'lodash'
 import { getNewLiquidityProvision } from 'common/add-liquidity'
 import { Answer } from 'common/answer'
@@ -18,7 +19,6 @@ import {
   LiquidityWithdrawalSwitches,
 } from 'common/liquidity-withdrawal'
 import { LOAN_DAILY_INTEREST_RATE } from 'common/loans'
-import { convertLiquidity } from 'common/supabase/liquidity'
 import { formatMoneyWithDecimals } from 'common/util/format'
 import { sumExactlyIfPossible } from 'common/util/math'
 import {
@@ -168,7 +168,7 @@ export const removeContractLiquidityInTx = async (
   // until this commits and blocks no balance update.
   const recipientIds = sortBy(plan.providers.map((p) => p.userId))
   const found = await tx.map(
-    `select id from users where id = any($1) order by id for key share`,
+    `select id from users where id in ($1:list) order by id for key share`,
     [recipientIds],
     (r: { id: string }) => r.id
   )
@@ -458,14 +458,14 @@ export const getProvidersLargestPosition = async (
            abs(coalesce(m.total_shares_yes, 0))
            + abs(coalesce(m.total_shares_no, 0))
            + abs(m.loan) + 2 * abs(m.margin_loan)
-           + abs(coalesce((m.data->>'totalAmountInvested')::numeric, 0))
-           + abs(coalesce((m.data->>'totalAmountSold')::numeric, 0))
+           + abs(coalesce(m.data ->> '$.totalAmountInvested', 0))
+           + abs(coalesce(m.data ->> '$.totalAmountSold', 0))
          ) + coalesce((
            select sum(abs(l.loan_day_integral)) from user_contract_loans l
            where l.contract_id = $1 and l.user_id = m.user_id
          ), 0) * $3 as scale
        from user_contract_metrics m
-       where m.contract_id = $1 and m.user_id = any($2)
+       where m.contract_id = $1 and m.user_id in ($2:list)
        group by m.user_id
      ) as positions`,
     [contractId, userIds, LOAN_DAILY_INTEREST_RATE],

@@ -1,7 +1,6 @@
+import { convertTxn } from 'common/db/convert'
 import { APIHandler } from 'api/helpers/endpoint'
-import { convertTxn } from 'common/supabase/txns'
 import { toPublicTxn } from 'common/public-txn'
-import { millisToTs } from 'common/supabase/utils'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import {
   from,
@@ -39,20 +38,21 @@ export const getTxnsMain = async (props: {
     ignoreCategories,
   } = props
 
+  // Every txn on this instance moves mana.
+  if (token && token !== 'M$') return []
+
   const pg = createSupabaseDirectClient()
 
   const query = renderSql(
     select('*'),
     from('txns'),
-
-    token && where('token = ${token}', { token }),
-    before && where('created_time < ${before}', { before: millisToTs(before) }),
-    after && where('created_time > ${after}', { after: millisToTs(after) }),
+    before && where('created_time < ${before}', { before: before }),
+    after && where('created_time > ${after}', { after: after }),
     toId && where('to_id = ${toId}', { toId }),
     fromId && where('from_id = ${fromId}', { fromId }),
     category && where('category = ${category}', { category }),
     ignoreCategories && where('category not in ($1:list)', [ignoreCategories]),
-    orderBy('created_time desc'),
+    orderBy('created_time desc, rowid desc'),
     limit(limitValue, offset)
   )
 

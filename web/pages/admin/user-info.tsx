@@ -32,9 +32,9 @@ export default function AdminUserInfoPage() {
   const [isSearching, setIsSearching] = useState(false)
   const [selectedUser, setSelectedUser] = useState<FullUser | null>(null)
   const [userInfo, setUserInfo] = useState<{
-    supabaseEmail?: string
+    email?: string
     oldEmail?: string
-    firebaseEmail?: string
+    signInEmail?: string
   } | null>(null)
   const [isLoadingUserInfo, setIsLoadingUserInfo] = useState(false)
   const requestId = useRef(0)
@@ -265,16 +265,14 @@ export default function AdminUserInfoPage() {
                   <div className="space-y-2">
                     <div>
                       <span className="text-ink-600 text-sm">
-                        Current Supabase Email:{' '}
+                        Profile email:{' '}
                       </span>
                       <span
                         className={`font-mono text-sm ${
-                          userInfo.supabaseEmail
-                            ? 'text-green-600'
-                            : 'text-red-600'
+                          userInfo.email ? 'text-green-600' : 'text-red-600'
                         }`}
                       >
-                        {userInfo.supabaseEmail || 'None'}
+                        {userInfo.email || 'None'}
                       </span>
                     </div>
                     <div>
@@ -293,10 +291,10 @@ export default function AdminUserInfoPage() {
                     </div>
                     <div>
                       <span className="text-ink-600 text-sm">
-                        Firebase Auth Email:{' '}
+                        Sign-in email:{' '}
                       </span>
                       <span className="font-mono text-sm text-blue-600">
-                        {userInfo.firebaseEmail || 'Not available'}
+                        {userInfo.signInEmail || 'Not available'}
                       </span>
                     </div>
                   </div>

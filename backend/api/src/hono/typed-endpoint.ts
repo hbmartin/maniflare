@@ -43,11 +43,17 @@ export function registerEndpoint<N extends APIPath>(
   })
 }
 
-/** Repeated keys become arrays, as Express's query parser made them. */
-function queryProps(c: Context) {
+/**
+ * The query string as props, parsed as Express's query parser did: the web
+ * client sends an array as repeated `key[]` entries (common/util/api.ts),
+ * which become an array even with one entry, and other repeated keys
+ * become arrays too.
+ */
+export function queryProps(c: Pick<Context, 'req'>) {
   const props: Record<string, string | string[]> = {}
   for (const [key, values] of Object.entries(c.req.queries())) {
-    props[key] = values.length > 1 ? values : values[0]
+    if (key.endsWith('[]')) props[key.slice(0, -2)] = values
+    else props[key] = values.length > 1 ? values : values[0]
   }
   return props
 }

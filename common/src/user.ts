@@ -10,14 +10,15 @@ export type UserBan = {
   user_id: string
   ban_type: BanType
   reason: string | null
-  created_at: string // ISO timestamp
+  created_at: number // epoch ms
   created_by: string | null // mod user ID
-  // Scheduled expiry for temp bans (null = permanent)
-  end_time: string | null
+  // Scheduled expiry for temp bans, epoch ms (null = permanent)
+  end_time: number | null
   // Mod user ID, the user themself (modAlert dismissal), or 'system' (auto-expired temp ban)
   ended_by: string | null
-  // When the ban was lifted, by a mod or by auto-expiry (null = still active)
-  ended_at: string | null
+  // When the ban was lifted, epoch ms, by a mod or by auto-expiry (null =
+  // still active)
+  ended_at: number | null
 }
 
 // Helper type for active bans (not ended)
@@ -26,6 +27,9 @@ export type ActiveBan = UserBan & {
   ended_by: null
 }
 
+/** A User's role on this instance; most Users have none. */
+export type UserRole = 'admin' | 'mod'
+
 export type User = {
   id: string
   createdTime: number
@@ -33,6 +37,8 @@ export type User = {
   name: string
   username: string
   avatarUrl: string
+  /** An Admin or Mod of this instance; absent for everyone else. */
+  role?: UserRole
 
   // For their user page
   bio?: string

@@ -1,11 +1,12 @@
+import { convertContract } from 'common/db/convert'
 import { Bet } from 'common/bet'
 import { Contract } from 'common/contract'
 import {
   addLeagueProfitForContract,
   isLeagueScorableContract,
 } from 'common/leagues'
-import { convertContract } from 'common/supabase/contracts'
 import { chunk, groupBy, sum, zipObject } from 'lodash'
+import { DAY_MS } from 'common/util/time'
 import {
   SupabaseDirectClient,
   createSupabaseDirectClient,
@@ -55,12 +56,11 @@ export async function updateLeague(
     where exists (
       select 1 from contract_bets cb
       where cb.contract_id = contracts.id
-        and cb.created_time > millis_to_ts($2)
-        and cb.created_time < millis_to_ts($3)
+        and cb.created_time > $2
+        and cb.created_time < $3
     )
-      and contracts.token = 'MANA'
       and contracts.visibility = 'public'
-      and coalesce((contracts.data->'isRanked')::boolean, true) = true;`,
+      and coalesce(contracts.data ->> '$.isRanked', 1) = 1;`,
     [season, seasonStart, seasonEnd]
   )
 
@@ -88,18 +88,17 @@ export async function updateLeague(
     user_id: string
     amount: number
   }>(
-    `select txns.to_id as user_id, sum(txns.amount)::numeric as amount
+    `select txns.to_id as user_id, sum(txns.amount) as amount
     from txns
-    join contracts on contracts.id = (txns.data->'data'->>'contractId')
+    join contracts on contracts.id = txns.data ->> '$.data.contractId'
     where txns.category = 'UNIQUE_BETTOR_BONUS'
-      and txns.token = 'M$'
-      and txns.created_time > millis_to_ts($1)
-      and txns.created_time < millis_to_ts($2)
-      and txns.to_id = any($3)
-      and contracts.created_time >= (txns.created_time - interval '31 days')
+      and txns.created_time > $1
+      and txns.created_time < $2
+      and txns.to_id in ($3:list)
+      and contracts.created_time >= txns.created_time - $4
       and contracts.created_time <= txns.created_time
     group by txns.to_id`,
-    [seasonStart, seasonEnd, userIds]
+    [seasonStart, seasonEnd, userIds, 31 * DAY_MS]
   )
 
   const userUniqueBonuses: {
@@ -129,7 +128,7 @@ export async function updateLeague(
       user_id: userId,
       season,
       mana_earned: total,
-      mana_earned_breakdown: `${JSON.stringify(manaEarnedBreakdown)}::jsonb`,
+      mana_earned_breakdown: manaEarnedBreakdown,
     })
   }
 
@@ -142,10 +141,6 @@ export async function updateLeague(
 // How many contracts' bets are held in memory at once. 300 contracts of the
 // current season came back as 6,387 rows / 4.3 MB of bet JSON on 2026-10-09.
 const CONTRACT_CHUNK_SIZE = 250
-
-// A fill that matched another bet rather than the AMM. Passed as a parameter
-// so pg-promise never sees `$[` in the query text.
-const MATCHED_FILL_PATH = '$[*] ? (@.matchedBetId != null)'
 
 // Sums each league member's profit over the season's scorable contracts.
 //
@@ -173,7 +168,7 @@ const MATCHED_FILL_PATH = '$[*] ? (@.matchedBetId != null)'
 //    season's member rows were 722k non-zero, 29k zero with a matched fill,
 //    and 2.13M zero with only unmatched fills; keeping the first two and not
 //    the third cut the rows scored per run from 2.88M to 761k. Null amounts
-//    or shares are kept (`is distinct from 0`), as before.
+//    or shares are kept (`is not 0`), as before.
 //  - what remains is fetched CONTRACT_CHUNK_SIZE contracts at a time, joined
 //    to the season's league members (the only users ever scored), so the
 //    heap holds one chunk and the loop yields between chunks. The number of
@@ -205,20 +200,18 @@ export const computeSeasonProfit = async (
       from contract_bets cb
       join leagues l on l.user_id = cb.user_id and l.season = $1
       where cb.contract_id in ($2:list)
-        and cb.created_time > millis_to_ts($3)
-        and cb.created_time < millis_to_ts($4)
+        and cb.created_time > $3
+        and cb.created_time < $4
         and (
-          cb.amount is distinct from 0
-          or cb.shares is distinct from 0
-          or jsonb_path_exists(cb.data->'fills', $5::jsonpath)
+          cb.amount is not 0
+          or cb.shares is not 0
+          -- a fill that matched another bet rather than the AMM
+          or exists (
+            select 1 from json_each(cb.data, '$.fills') f
+            where f.value ->> 'matchedBetId' is not null
+          )
         )`,
-      [
-        season,
-        chunkContracts.map((c) => c.id),
-        seasonStart,
-        seasonEnd,
-        MATCHED_FILL_PATH,
-      ],
+      [season, chunkContracts.map((c) => c.id), seasonStart, seasonEnd],
       (r) => r.data as Bet
     )
     betCount += bets.length

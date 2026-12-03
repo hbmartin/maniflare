@@ -1,8 +1,9 @@
+import { convertUser } from 'common/db/convert'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIHandler } from './helpers/endpoint'
 import { throwErrorIfNotAdmin } from 'shared/helpers/auth'
-import { convertUser } from 'common/supabase/users'
 import { toUserAPIResponse } from 'common/api/user-types'
+import { likeContains } from 'shared/helpers/search'
 
 export const adminSearchUsersByEmail: APIHandler<
   'admin-search-users-by-email'
@@ -10,7 +11,7 @@ export const adminSearchUsersByEmail: APIHandler<
   const { email, limit } = props
 
   // Only admins can search by email
-  throwErrorIfNotAdmin(auth.uid)
+  throwErrorIfNotAdmin(auth)
 
   const pg = createSupabaseDirectClient()
 
@@ -23,12 +24,12 @@ export const adminSearchUsersByEmail: APIHandler<
       pu.data->>'old_e_mail' as matched_old_email
     from users u
     join private_users pu on u.id = pu.id
-    where pu.data->>'email' ilike $1
-       or pu.data->>'old_e_mail' ilike $1
-    order by u.data->>'lastBetTime' desc nulls last
+    where pu.data ->> 'email' like $1 escape '\\'
+       or pu.data ->> 'old_e_mail' like $1 escape '\\'
+    order by u.data ->> 'lastBetTime' desc nulls last
     limit $2
     `,
-    [`%${email}%`, limit]
+    [likeContains(email), limit]
   )
 
   return (results || []).map((row) => ({

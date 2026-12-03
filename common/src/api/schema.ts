@@ -12,11 +12,17 @@ import {
   Contract,
   CREATEABLE_OUTCOME_TYPES,
   MarketContract,
+  type OutcomeType,
 } from 'common/contract'
+import type { Row } from 'common/db/types'
+import type { ManalinkClaim, ManalinkInfo } from 'common/manalink'
+import type { Review, UserRating } from 'common/review'
 import { MANA_MIN_BET, STARTING_BALANCE } from 'common/economy'
 import type { Invitation } from 'common/invitation'
 import {
   Group,
+  GroupAboutSchema,
+  GroupNameSchema,
   LiteGroup,
   MAX_ID_LENGTH,
   MySearchGroupShape,
@@ -60,6 +66,7 @@ import { notification_preference } from 'common/user-notification-preferences'
 import { RanksType } from 'common/achievements'
 import { MarketDraft } from 'common/drafts'
 import { Reaction } from 'common/reaction'
+import type { GroupMember } from 'common/group-member'
 import {
   MarketProbsHistory,
   PROBS_HISTORY_MIN_STEP_MS,
@@ -110,7 +117,7 @@ export const API = (_apiTypeCheck = {
     authed: true,
     props: z
       .object({
-        token: z.enum(['MANA', 'CASH', 'LOAN']),
+        token: z.enum(['MANA', 'LOAN']),
       })
       .strict(),
     returns: {} as { status: boolean },
@@ -125,9 +132,11 @@ export const API = (_apiTypeCheck = {
       })
       .strict(),
     returns: {} as {
-      supabaseEmail?: string
+      /** The email on the User's profile (private user data). */
+      email?: string
       oldEmail?: string
-      firebaseEmail?: string
+      /** The email the User signs in with. */
+      signInEmail?: string
     },
   },
   'admin-search-users-by-email': {
@@ -358,6 +367,55 @@ export const API = (_apiTypeCheck = {
     authed: true,
     props: z.object({ id: z.string() }).strict(),
     returns: {} as Invitation,
+  },
+  // Admin, or Mod, or neither. The last Admin can't give up the role.
+  'admin-set-user-role': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    props: z
+      .object({
+        userId: z.string(),
+        role: z.enum(['admin', 'mod']).nullable(),
+      })
+      .strict(),
+    returns: {} as { role: 'admin' | 'mod' | null },
+  },
+  // Revokes every session and API key and blocks sign-in; content stays.
+  'admin-deactivate-user': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    props: z.object({ userId: z.string() }).strict(),
+    returns: {} as { success: true },
+  },
+  'admin-reactivate-user': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    props: z.object({ userId: z.string() }).strict(),
+    returns: {} as { success: true },
+  },
+  // Mana from the bank, shown in the User's balance changes with the message.
+  'admin-grant-mana': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    props: z
+      .object({
+        userId: z.string(),
+        amount: z.number().positive().lte(1_000_000),
+        message: z.string().trim().max(200).optional(),
+      })
+      .strict(),
+    returns: {} as { txnId: string },
+  },
+  'get-system-trading-status': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: true,
+    props: z.object({}).strict(),
+    returns: {} as { MANA: boolean; LOAN: boolean },
   },
   'multi-bet': {
     method: 'POST',
@@ -1053,10 +1111,14 @@ export const API = (_apiTypeCheck = {
       .object({
         id: z.string(),
         userId: z.string().optional(),
+        // Every position of these Users on the market.
+        userIds: z.array(z.string()).max(200).optional(),
         answerId: z.string().optional(),
         summaryOnly: z.boolean().optional(),
         top: z.undefined().or(z.coerce.number()),
         bottom: z.undefined().or(z.coerce.number()),
+        // Skips this many of both the top and the bottom.
+        offset: z.coerce.number().gte(0).default(0),
         order: z.enum(['shares', 'profit']).optional(),
       })
       .strict(),
@@ -1410,11 +1472,11 @@ export const API = (_apiTypeCheck = {
         user_id: string
         ban_type: string
         reason: string | null
-        created_at: string
+        created_at: number
         created_by: string | null
-        end_time: string | null
+        end_time: number | null
         ended_by: string | null
-        ended_at: string | null
+        ended_at: number | null
       }[]
     },
   },
@@ -2168,7 +2230,492 @@ export const API = (_apiTypeCheck = {
       .strict(),
     returns: {} as MarketLinks,
   },
+  // Formerly Express routes (old-routes.ts), at the same paths.
+  completequest: {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    returns: {} as { count: number; txn?: Txn; bonusAmount?: number },
+    props: z
+      .object({
+        questType: z.enum(['SHARES'] as const),
+      })
+      .strict(),
+  },
+  'create-chart-annotation': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    returns: {} as { success: true; id: number },
+    props: z
+      .object({
+        contractId: z.string().max(MAX_ID_LENGTH),
+        eventTime: z.number(),
+
+        text: z.string().min(1).max(MAX_ANSWER_LENGTH).optional(),
+        commentId: z.string().optional(),
+        thumbnailUrl: z.string().optional(),
+        externalUrl: z.string().optional(),
+        answerId: z.string().max(MAX_ANSWER_LENGTH).optional(),
+        probChange: z.number().max(1).min(-1).optional(),
+      })
+      .strict(),
+  },
+  creategroup: {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    returns: {} as { status: 'success'; group: Group },
+    props: z
+      .object({
+        name: GroupNameSchema,
+        memberIds: z.array(z.string().min(1).max(MAX_ID_LENGTH)),
+        about: GroupAboutSchema.optional(),
+        privacyStatus: z.enum(['public', 'curated']),
+      })
+      .strict(),
+  },
+  'delete-chart-annotation': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    returns: {} as { success: true; id: number },
+    props: z
+      .object({
+        id: z.number(),
+      })
+      .strict(),
+  },
+  'delete-market': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    returns: {} as { status: 'success' },
+    props: z
+      .object({
+        contractId: z.string(),
+      })
+      .strict(),
+  },
+  'edit-answer-cpmm': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    returns: {} as { status: 'success' },
+    props: z
+      .object({
+        contractId: z.string().max(MAX_ANSWER_LENGTH),
+        answerId: z.string().max(MAX_ANSWER_LENGTH),
+        text: z.string().min(1).max(MAX_ANSWER_LENGTH).optional(),
+        color: z
+          .string()
+          .regex(/^#[0-9a-fA-F]{6}$/)
+          .optional(),
+      })
+      .strict(),
+  },
+  'follow-topic': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    // member is the new membership when following.
+    returns: {} as { status: 'success'; member?: GroupMember },
+    props: z
+      .object({
+        groupId: z.string(),
+        follow: z.boolean().default(true),
+      })
+      .strict(),
+  },
+  getuserisgroupmember: {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    returns: {} as { isGroupMember: boolean },
+    props: z
+      .object({
+        groupSlug: z.string(),
+      })
+      .strict(),
+  },
+  'league-activity': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    returns: {} as {
+      contracts: Contract[]
+      bets: Bet[]
+      comments: ContractComment[]
+    },
+    props: z
+      .object({
+        season: z.number(),
+        cohort: z.string(),
+      })
+      .strict(),
+  },
+  updategroup: {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    returns: {} as { status: 'success' },
+    props: z
+      .object({
+        id: z.string(),
+        about: GroupAboutSchema.optional(),
+        name: GroupNameSchema.optional(),
+        bannerUrl: z.string().optional(),
+      })
+      .strict(),
+  },
+  updategroupprivacy: {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    returns: {} as { status: 'success'; message: string },
+    props: z
+      .object({
+        groupId: z.string(),
+        privacy: z.enum(['public', 'curated']),
+      })
+      .strict(),
+  },
+  updatememberrole: {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    returns: {} as { status: 'success'; member: GroupMember },
+    props: z
+      .object({
+        groupId: z.string(),
+        memberId: z.string(),
+        role: z.enum(['admin', 'member', 'moderator']),
+      })
+      .strict(),
+  },
+  'cancel-bounty': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    returns: {} as { status: 'success'; txn: Txn },
+    props: z
+      .object({
+        contractId: z.string(),
+      })
+      .strict(),
+  },
+  claimmanalink: {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    returns: {} as { message: string },
+    props: z.object({ slug: z.string() }).strict(),
+  },
+  searchgiphy: {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: false,
+    returns: {} as { status: 'success' | 'failure'; data: unknown },
+    props: z
+      .object({
+        term: z.string(),
+        limit: z.number(),
+      })
+      .strict(),
+  },
+  'follow-user': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    returns: {} as { success: true },
+    props: z
+      .object({
+        userId: z.string().describe('id of the person you want to follow'),
+        follow: z.boolean().describe('Whether you want to follow or unfollow'),
+      })
+      .strict(),
+  },
+  markallnotifications: {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    returns: {} as { success: true },
+    props: z.object({}).strict(),
+  },
+
+  // Reads that replace the web client's direct database queries.
+
+  // Positions on a market
+  'market/:id/position-counts': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    // total/yes/no count holders; profit/loss count every trader, holding
+    // or not. The top level is the market as a whole (its summary rows).
+    returns: {} as PositionCounts & {
+      profit: number
+      loss: number
+      answers: { [answerId: string]: PositionCounts }
+    },
+    props: z.object({ id: z.string() }).strict(),
+  },
+  'market/:id/profit-rank': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    returns: {} as { rank: number },
+    props: z.object({ id: z.string(), profit: z.coerce.number() }).strict(),
+  },
+  'market/:id/versus-positions': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    // User ids, largest combined holding first.
+    returns: {} as { yes: string[]; no: string[] },
+    props: z
+      .object({
+        id: z.string(),
+        mainAnswerId: z.string(),
+        otherAnswerId: z.string(),
+      })
+      .strict(),
+  },
+  'get-held-market-ids': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    // Of contractIds, those where the User holds shares.
+    returns: [] as string[],
+    props: z
+      .object({
+        userId: z.string(),
+        contractIds: z.array(z.string()).max(500),
+      })
+      .strict(),
+  },
+
+  // Market details
+  'market/:id/liquidity': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    returns: [] as LiquidityProvision[],
+    props: z.object({ id: z.string() }).strict(),
+  },
+  'market/:id/chart-annotations': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    returns: [] as Row<'chart_annotations'>[],
+    props: z.object({ id: z.string() }).strict(),
+  },
+  'market/:id/edits': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    // Newest first. Each row holds the market as it was before that edit.
+    returns: {} as { count: number; edits?: Row<'contract_edits'>[] },
+    props: z
+      .object({ id: z.string(), countOnly: coerceBoolean.optional() })
+      .strict(),
+  },
+  'get-my-poll-vote': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: true,
+    // The options the caller voted for, best ranked first.
+    returns: {} as { optionIds: string[] },
+    props: z.object({ contractId: z.string() }).strict(),
+  },
+  'get-is-following-market': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: true,
+    returns: {} as { following: boolean },
+    props: z.object({ contractId: z.string() }).strict(),
+  },
+  'get-platform-calibration': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    returns: {} as { calibration: Record<string, any> | null },
+    props: z.object({}).strict(),
+  },
+  'markets-in-topics': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    // Public markets tagged with any of topicSlugs and none of ignoreSlugs,
+    // most recently updated first; only those in contractIds, if given.
+    returns: [] as Contract[],
+    props: z
+      .object({
+        topicSlugs: z.array(z.string()).min(1).max(100),
+        ignoreSlugs: z.array(z.string()).max(100).optional(),
+        contractIds: z.array(z.string()).max(500).optional(),
+        limit: z.coerce.number().gte(1).lte(1000).default(100),
+      })
+      .strict(),
+  },
+
+  // Comments
+  'get-comment': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    returns: {} as ContractComment,
+    props: z.object({ commentId: z.string() }).strict(),
+  },
+  'pinned-comments': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    returns: [] as ContractComment[],
+    props: z.object({ contractId: z.string() }).strict(),
+  },
+  'comment-count': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    returns: {} as { count: number },
+    props: z.object({ contractId: z.string() }).strict(),
+  },
+  'comment-edits': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    // Newest first. Each row holds the comment as it was before that edit.
+    returns: [] as Row<'contract_comment_edits'>[],
+    props: z.object({ commentId: z.string() }).strict(),
+  },
+
+  // Topics
+  'get-my-group-roles': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: true,
+    // The Topics the caller follows, with their role in each.
+    returns: [] as { groupId: string; role: GroupMember['role'] }[],
+    props: z.object({ groupId: z.string().optional() }).strict(),
+  },
+  'groups-by-slugs': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    returns: [] as Group[],
+    props: z.object({ slugs: z.array(z.string()).max(100) }).strict(),
+  },
+
+  // Users
+  'get-user-count': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    // Active Users.
+    returns: {} as { count: number },
+    props: z.object({}).strict(),
+  },
+  'get-user-ranks': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    // Rank by all-time profit and by unique traders on their markets; null
+    // when the User has no portfolio yet.
+    returns: {} as { profitRank: number | null; creatorRank: number },
+    props: z.object({ userId: z.string() }).strict(),
+  },
+  'get-unresolved-markets-count': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    // The User's markets that closed and still await resolution.
+    returns: {} as { count: number },
+    props: z.object({ userId: z.string() }).strict(),
+  },
+  'get-liked-markets': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    // The 1000 most recently liked, and how many in all.
+    returns: {} as {
+      markets: {
+        id: string
+        question: string
+        slug: string
+        outcomeType: OutcomeType
+      }[]
+      count: number
+    },
+    props: z.object({ userId: z.string() }).strict(),
+  },
+  'get-user-follows': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    // Who the User follows, and who follows them.
+    returns: {} as { following: string[]; followers: string[] },
+    props: z.object({ userId: z.string() }).strict(),
+  },
+  'get-is-following': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    returns: {} as { following: boolean },
+    props: z.object({ userId: z.string(), followId: z.string() }).strict(),
+  },
+  'get-user-rating': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    returns: {} as UserRating,
+    props: z.object({ userId: z.string() }).strict(),
+  },
+  'get-user-reviews': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    // Reviews of the User's markets, newest first.
+    returns: [] as Review[],
+    props: z.object({ userId: z.string() }).strict(),
+  },
+  'get-my-review': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: true,
+    returns: {} as { review: Review | null },
+    props: z.object({ contractId: z.string() }).strict(),
+  },
+
+  // Quests and manalinks
+  'get-quest-scores': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    returns: {} as {
+      [scoreId: string]: { score: number; idempotencyKey: string | null }
+    },
+    props: z
+      .object({ userId: z.string(), scoreIds: z.array(z.string()).max(50) })
+      .strict(),
+  },
+  'get-manalink': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: false,
+    returns: {} as ManalinkInfo & { numClaims: number },
+    props: z.object({ slug: z.string() }).strict(),
+  },
+  'get-my-manalinks': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: true,
+    returns: {} as { manalinks: ManalinkInfo[]; claims: ManalinkClaim[] },
+    props: z.object({}).strict(),
+  },
 } as const)
+
+/** Holders of a market's (or an answer's) shares, and of each outcome. */
+type PositionCounts = { total: number; yes: number; no: number }
 
 export type APIPath = keyof typeof API
 export type APISchema<N extends APIPath> = (typeof API)[N]

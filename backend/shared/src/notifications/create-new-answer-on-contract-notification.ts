@@ -1,3 +1,4 @@
+import { convertPrivateUser } from 'common/db/convert'
 import { Notification, NotificationReason } from 'common/notification'
 import { User } from 'common/user'
 import { Contract } from 'common/contract'
@@ -10,7 +11,6 @@ import { mapAsync } from 'common/util/promise'
 import { sendNewAnswerEmail } from '../emails' // Adjusted path
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { bulkInsertNotifications } from 'shared/supabase/notifications'
-import { convertPrivateUser } from 'common/supabase/users'
 
 export const createNewAnswerOnContractNotification = async (
   sourceId: string,

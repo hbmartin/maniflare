@@ -1,7 +1,7 @@
+import { convertPortfolioHistory } from 'common/db/convert'
 import { sortBy } from 'lodash'
 
 import { getCutoff } from 'common/period'
-import { convertPortfolioHistory } from 'common/supabase/portfolio-metrics'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { type APIHandler } from './helpers/endpoint'
 
@@ -13,13 +13,13 @@ export const getUserPortfolioHistory: APIHandler<
   const isAllTime = period === 'allTime'
   const cutoff = isAllTime ? getCutoff('monthly') : getCutoff(period)
 
-  const startDate = new Date(cutoff).toISOString()
+  // All time: a sample of the last month, and every point before it.
   const allTimeQuery = isAllTime
     ? `select *
     from user_portfolio_history
     where
       user_id = $1
-      and ts < now() - interval '1 month';`
+      and ts <= $2;`
     : ''
   const data = await pg.multi(
     `select *
@@ -30,7 +30,7 @@ export const getUserPortfolioHistory: APIHandler<
     order by random()
     limit 1000;
     ${allTimeQuery}`,
-    [userId, startDate]
+    [userId, cutoff]
   )
   const latestPoints = data[0].map(convertPortfolioHistory)
   const laterPoints = isAllTime ? data[1].map(convertPortfolioHistory) : []

@@ -18,28 +18,26 @@ export async function updateCreatorMetricsCore() {
   log('Loading active creators...')
   const allActiveUserIds = await pg.map(
     `
-      select contracts.creator_id, latest_cph.ts
+      select c.creator_id,
+        (select max(ts) from creator_portfolio_history h
+          where h.user_id = c.creator_id) as latest_ts
       from (
         select distinct creator_id
         from contracts
         where outcome_type != 'POLL' and outcome_type != 'BOUNTY'
-        and close_time > now() - interval '1 week'
-      ) contracts
-        left join lateral (
-        select ts
-        from creator_portfolio_history
-        where user_id = contracts.creator_id
-        order by ts desc
-        limit 1
-      ) latest_cph on true
-      order by latest_cph.ts nulls first`,
-    [],
+        and close_time > $1
+      ) c
+      order by latest_ts nulls first`,
+    [weekAgo],
     (r) => r.creator_id as string
   )
   const updatesPerDay = (24 * 60) / CREATOR_UPDATE_FREQUENCY
+  // The least recently updated share, so each creator comes up about once a
+  // day, and at least one a run (a small instance has fewer creators than
+  // runs a day).
   const activeUserIds = allActiveUserIds.slice(
     0,
-    allActiveUserIds.length / updatesPerDay
+    Math.ceil(allActiveUserIds.length / updatesPerDay)
   )
   log(`Loaded ${activeUserIds.length} active creators.`)
 
@@ -47,10 +45,10 @@ export async function updateCreatorMetricsCore() {
   const creatorPortfolioUpdates = await pg.map(
     `
         select creator_id,
-        sum(contracts.view_count) as views,
-        sum((contracts.data->'volume')::numeric) as volume,
-        sum((contracts.data->'uniqueBettorCount')::bigint) as unique_bettors,
-        sum((contracts.data->'collectedFees'->'creatorFee')::numeric) as fees_earned
+        coalesce(sum(contracts.view_count), 0) as views,
+        coalesce(sum(contracts.data ->> '$.volume'), 0) as volume,
+        coalesce(sum(contracts.data ->> '$.uniqueBettorCount'), 0) as unique_bettors,
+        coalesce(sum(contracts.data ->> '$.collectedFees.creatorFee'), 0) as fees_earned
         from contracts
         where creator_id in ($1:list)
         and contracts.outcome_type != 'POLL' and contracts.outcome_type != 'BOUNTY'
@@ -151,11 +149,10 @@ const getCreatorTraders = async (
            and c.outcome_type != 'POLL'
            and c.outcome_type != 'BOUNTY'
        )
-       select creator_id,
-         count(distinct (contract_id, user_id))::int as total
-       from creator_trades
+       select creator_id, count(*) as total
+       from (select distinct creator_id, contract_id, user_id from creator_trades)
        group by creator_id`,
-      [userIds, new Date(since).toISOString()],
+      [userIds, since],
       (r) => [r.creator_id as string, r.total as number]
     )
   )

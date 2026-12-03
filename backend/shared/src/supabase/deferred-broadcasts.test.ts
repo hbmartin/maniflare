@@ -8,7 +8,7 @@ jest.mock('../websockets/helpers', () => ({
 // Pulled in by ./contracts at import time; unused by the writes under test.
 
 import { LimitBet } from 'common/bet'
-import { Row } from 'common/supabase/utils'
+import type { Row } from 'common/db/types'
 import { SupabaseDirectClient } from './init'
 import { insertAnswer, updateAnswer, updateAnswers } from './answers'
 import { cancelLimitOrders } from './bets'
@@ -28,7 +28,7 @@ const row = {
   contract_id: 'c1',
   user_id: 'u1',
   text: 'Answer',
-  created_time: '2026-10-04T00:00:00Z',
+  created_time: Date.parse('2026-10-04T00:00:00Z'),
   pool_yes: 10,
   pool_no: 10,
   p: 0.5,
@@ -73,6 +73,7 @@ beforeEach(() => {
   pg = {
     one: jest.fn(async () => row),
     none: jest.fn(async () => undefined),
+    runStatements: jest.fn(async () => undefined),
   } as unknown as SupabaseDirectClient
 })
 
@@ -108,7 +109,7 @@ describe('answer writes', () => {
     await updateAnswers(pg, 'c1', [{ id: 'ans', prob: 0.4 }], {
       broadcast: false,
     })
-    expect(pg.none).toHaveBeenCalledTimes(1)
+    expect(pg.runStatements).toHaveBeenCalledTimes(1)
 
     expect(broadcastNewAnswer).not.toHaveBeenCalled()
     expect(broadcastUpdatedAnswers).not.toHaveBeenCalled()
@@ -146,7 +147,10 @@ describe('balance and contract writes', () => {
     token: 'MANA',
   } as unknown as Row<'contracts'>
   const clientReturning = (row: unknown) =>
-    ({ one: jest.fn(async () => row) } as unknown as SupabaseDirectClient)
+    ({
+      one: jest.fn(async () => row),
+      runStatements: jest.fn(async () => undefined),
+    } as unknown as SupabaseDirectClient)
 
   it('broadcast by default', async () => {
     const users = clientReturning(userRow)

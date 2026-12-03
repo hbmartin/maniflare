@@ -55,7 +55,24 @@ export function chunkStatements(
   )
 }
 
-const columnsOf = (rows: Values[]) => Object.keys(rows[0])
+const sameColumns = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((c) => b.includes(c))
+
+/**
+ * Consecutive rows that have the same columns, in order. Each run is written
+ * with its own column list, so a column only some rows have is neither
+ * dropped nor written as NULL over a default or an existing value.
+ */
+const runsByColumns = (rows: Values[]) => {
+  const runs: { columns: string[]; rows: Values[] }[] = []
+  for (const row of rows) {
+    const columns = Object.keys(row)
+    const last = runs[runs.length - 1]
+    if (last && sameColumns(last.columns, columns)) last.rows.push(row)
+    else runs.push({ columns, rows: [row] })
+  }
+  return runs
+}
 const rowLiteral = (row: Values, columns: string[]) =>
   `(${columns.map((c) => as.value(row[c])).join(',')})`
 
@@ -64,14 +81,14 @@ export function insertSql(
   rows: Values[],
   opts: { returning?: boolean; onConflict?: string } = {}
 ) {
-  if (!rows.length) return []
-  const columns = columnsOf(rows)
-  return chunkStatements(
-    `insert into ${as.name(table)} (${as.name(columns)}) values `,
-    rows.map((row) => rowLiteral(row, columns)),
-    ',',
-    (opts.onConflict ? ` on ${opts.onConflict}` : '') +
-      (opts.returning ? ' returning *' : '')
+  return runsByColumns(rows).flatMap(({ columns, rows }) =>
+    chunkStatements(
+      `insert into ${as.name(table)} (${as.name(columns)}) values `,
+      rows.map((row) => rowLiteral(row, columns)),
+      ',',
+      (opts.onConflict ? ` on ${opts.onConflict}` : '') +
+        (opts.returning ? ' returning *' : '')
+    )
   )
 }
 
@@ -85,21 +102,22 @@ export function upsertSql(
   rows: Values[],
   opts: { onConflict?: string; updateExpressions?: Record<string, string> } = {}
 ) {
-  if (!rows.length) return []
   const keys = typeof keyColumns === 'string' ? [keyColumns] : keyColumns
-  const assigns = columnsOf(rows)
-    .filter((c) => !keys.includes(c))
-    .map(
-      (c) =>
-        `${as.name(c)} = ${
-          opts.updateExpressions?.[c] ?? `excluded.${as.name(c)}`
-        }`
-    )
   const target = opts.onConflict ?? `conflict (${as.name(keys)})`
-  return insertSql(table, rows, {
-    onConflict: `${target} ${
-      assigns.length ? `do update set ${assigns.join(', ')}` : 'do nothing'
-    }`,
+  return runsByColumns(rows).flatMap(({ columns, rows }) => {
+    const assigns = columns
+      .filter((c) => !keys.includes(c))
+      .map(
+        (c) =>
+          `${as.name(c)} = ${
+            opts.updateExpressions?.[c] ?? `excluded.${as.name(c)}`
+          }`
+      )
+    return insertSql(table, rows, {
+      onConflict: `${target} ${
+        assigns.length ? `do update set ${assigns.join(', ')}` : 'do nothing'
+      }`,
+    })
   })
 }
 
@@ -119,20 +137,24 @@ export function bulkUpdateSql(
   idFields: string[],
   rows: Values[]
 ) {
-  if (!rows.length) return []
-  const updateColumns = columnsOf(rows).filter((c) => !idFields.includes(c))
-  const columns = [...idFields, ...updateColumns]
   const t = as.name(table)
-  return chunkStatements(
-    `with v (${as.name(columns)}) as (values `,
-    rows.map((row) => rowLiteral(row, columns)),
-    ',',
-    `) update ${t} set ${updateColumns
-      .map((c) => `${as.name(c)} = v.${as.name(c)}`)
-      .join(', ')} from v where ${idFields
-      .map((f) => `${t}.${as.name(f)} = v.${as.name(f)}`)
-      .join(' and ')}`
-  )
+  return runsByColumns(rows).flatMap(({ columns: rowColumns, rows }) => {
+    const missing = idFields.filter((f) => !rowColumns.includes(f))
+    if (missing.length) throw new Error(`missing ${missing} in a row`)
+    const updateColumns = rowColumns.filter((c) => !idFields.includes(c))
+    if (!updateColumns.length) return []
+    const columns = [...idFields, ...updateColumns]
+    return chunkStatements(
+      `with v (${as.name(columns)}) as (values `,
+      rows.map((row) => rowLiteral(row, columns)),
+      ',',
+      `) update ${t} set ${updateColumns
+        .map((c) => `${as.name(c)} = v.${as.name(c)}`)
+        .join(', ')} from v where ${idFields
+        .map((f) => `${t}.${as.name(f)} = v.${as.name(f)}`)
+        .join(' and ')}`
+    )
+  })
 }
 
 // --- JSON data column ---
@@ -239,13 +261,21 @@ export function patchDataExpr(expr: string, update: Values) {
   return result
 }
 
-export function updateDataSql(table: string, idField: string, update: Values) {
+export function updateDataSql(
+  table: string,
+  idField: string,
+  update: Values,
+  opts: { returning?: boolean } = {}
+) {
   const { [idField]: id, ...rest } = update
   if (!id) throw new Error(`Missing id field ${idField} in data`)
-  return format(
-    `update $1:name set data = $2:raw where $3:name = $4 returning *`,
-    [table, patchDataExpr('data', rest), idField, id]
-  )
+  return format(`update $1:name set data = $2:raw where $3:name = $4$5:raw`, [
+    table,
+    patchDataExpr('data', rest),
+    idField,
+    id,
+    opts.returning === false ? '' : ' returning *',
+  ])
 }
 
 /** One shallow merge per row, as `case` arms, chunked under the statement limit. */

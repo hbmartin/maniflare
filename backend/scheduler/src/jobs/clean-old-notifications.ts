@@ -39,7 +39,7 @@ export async function cleanOldNotifications() {
                  notification_id,
                  row_number() over (
                      partition by user_id
-                     order by ((data->'createdTime')::bigint) desc
+                     order by data ->> 'createdTime' desc
                      ) as rn
              from
                  user_notifications

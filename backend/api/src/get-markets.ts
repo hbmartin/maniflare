@@ -1,5 +1,5 @@
+import { convertAnswer, convertContract } from 'common/db/convert'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { convertAnswer, convertContract } from 'common/supabase/contracts'
 import { contractColumnsToSelect } from 'shared/utils'
 import { CPMMMultiContract, isMultiCpmm } from 'common/contract'
 import { APIHandler } from './helpers/endpoint'

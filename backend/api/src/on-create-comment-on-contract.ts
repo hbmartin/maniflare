@@ -1,7 +1,7 @@
 import { followContractInternal } from 'api/follow-contract'
 import { Bet } from 'common/bet'
 import { ContractComment } from 'common/comment'
-import { Contract, contractPath } from 'common/contract'
+import { Contract } from 'common/contract'
 import { User } from 'common/user'
 import { parseMentions, richTextToString } from 'common/util/parse'
 import { compact } from 'lodash'
@@ -13,7 +13,6 @@ import {
   createSupabaseDirectClient,
   SupabaseDirectClient,
 } from 'shared/supabase/init'
-import { log, revalidateStaticProps } from 'shared/utils'
 
 export const onCreateCommentOnContract = async (props: {
   contract: Contract
@@ -30,14 +29,6 @@ export const onCreateCommentOnContract = async (props: {
       ? { lastUpdatedTime: Date.now() }
       : {}),
   })
-  await revalidateStaticProps(contractPath(contract)).catch((e) =>
-    log.error('Failed to revalidate contract after comment', {
-      e,
-      comment,
-      creator,
-    })
-  )
-
   await followContractInternal(pg, contract.id, true, creator.id)
 
   await handleCommentNotifications(pg, comment, contract, creator, bet)

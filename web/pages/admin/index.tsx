@@ -12,7 +12,6 @@ import { ModActionTag } from 'web/components/moderation/mod-action'
 import { useAdmin } from 'web/hooks/use-admin'
 import { useRedirectIfSignedOut } from 'web/hooks/use-redirect-if-signed-out'
 import { api } from 'web/lib/api/api'
-import { db } from 'web/lib/supabase/db'
 import { Card } from 'web/components/widgets/card'
 
 export default function AdminPage() {
@@ -23,13 +22,10 @@ export default function AdminPage() {
   const [togglesEnabled, setTogglesEnabled] = useState(false)
 
   useEffect(() => {
-    db.from('system_trading_status')
-      .select('*')
-      .then((result) => {
-        const statuses = result.data ?? []
-        setManaStatus(statuses.find((s) => s.token === 'MANA')?.status ?? true)
-        setLoanStatus(statuses.find((s) => s.token === 'LOAN')?.status ?? true)
-      })
+    api('get-system-trading-status', {}).then((statuses) => {
+      setManaStatus(statuses.MANA)
+      setLoanStatus(statuses.LOAN)
+    })
   }, [])
 
   const toggleStatus = async (token: 'MANA' | 'LOAN') => {

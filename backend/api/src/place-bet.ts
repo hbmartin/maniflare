@@ -1,3 +1,4 @@
+import { convertBet, convertContract, convertTxn } from 'common/db/convert'
 import {
   fetchContractBetDataAndValidate,
   getMakerIdsFromBetResult,
@@ -34,9 +35,6 @@ import {
   getBinaryCpmmBetInfo,
   getNewMultiCpmmBetInfo,
 } from 'common/new-bet'
-import { convertBet } from 'common/supabase/bets'
-import { convertContract } from 'common/supabase/contracts'
-import { convertTxn } from 'common/supabase/txns'
 import { UniqueBettorBonusTxn } from 'common/txn'
 import { User } from 'common/user'
 import { filterDefined } from 'common/util/array'

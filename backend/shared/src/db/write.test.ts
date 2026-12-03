@@ -122,6 +122,76 @@ describeSqlite('write statements on SQLite', () => {
     ])
   })
 
+  describe('rows with different columns', () => {
+    it('inserts each row with its own columns, in order', () => {
+      const statements = insertSql('t', [
+        { id: 'a', name: 'A' },
+        { id: 'b', name: 'B' },
+        { id: 'c', n: 3 },
+        { name: 'D', id: 'd' },
+      ])
+      // Runs are consecutive: d has a's columns (in another order), but
+      // follows c, so it starts a third statement.
+      expect(statements).toHaveLength(3)
+      run(statements)
+      expect(all('select id, name, n, data from t order by rowid')).toEqual([
+        { id: 'a', name: 'A', n: null, data: '{}' },
+        { id: 'b', name: 'B', n: null, data: '{}' },
+        { id: 'c', name: null, n: 3, data: '{}' },
+        { id: 'd', name: 'D', n: null, data: '{}' },
+      ])
+    })
+
+    it('keeps a default that only later rows set', () => {
+      run(insertSql('t', [{ id: 'a' }, { id: 'b', data: { set: true } }]))
+      expect(all('select id, data from t order by id')).toEqual([
+        { id: 'a', data: '{}' },
+        { id: 'b', data: '{"set":true}' },
+      ])
+    })
+
+    it('upserts each run with its own update columns', () => {
+      run(insertSql('pairs', [{ a: '1', b: '2', v: 1 }]))
+      run(
+        upsertSql(
+          'pairs',
+          ['a', 'b'],
+          [
+            { a: '1', b: '2' },
+            { a: '1', b: '2', v: 9 },
+          ]
+        )
+      )
+      expect(all('select v from pairs')).toEqual([{ v: 9 }])
+    })
+
+    it('bulk-updates only the columns each row has', () => {
+      run(
+        insertSql('t', [
+          { id: 'a', name: 'A', n: 1 },
+          { id: 'b', name: 'B', n: 2 },
+        ])
+      )
+      run(
+        bulkUpdateSql(
+          't',
+          ['id'],
+          [
+            { id: 'a', n: 10 },
+            { id: 'b', name: 'B2' },
+          ]
+        )
+      )
+      expect(all('select id, name, n from t order by id')).toEqual([
+        { id: 'a', name: 'A', n: 10 },
+        { id: 'b', name: 'B2', n: 2 },
+      ])
+      expect(() => bulkUpdateSql('t', ['id'], [{ name: 'no id' }])).toThrow(
+        'missing id'
+      )
+    })
+  })
+
   describe('data updates', () => {
     beforeEach(() => {
       run(

@@ -1,5 +1,4 @@
 import { APIError, type APIHandler } from 'api/helpers/endpoint'
-import { isAdminId } from 'common/envs/constants'
 import { trackPublicEvent } from 'shared/analytics'
 import { throwErrorIfNotMod } from 'shared/helpers/auth'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
@@ -15,13 +14,12 @@ export const setbotstatus: APIHandler<'set-bot-status'> = async (
   // Allow users to self-mark as bot (one-way only), mods can toggle anyone
   const isSelfMark = auth.uid === userId && isBot === true
   if (!isSelfMark) {
-    throwErrorIfNotMod(auth.uid)
+    throwErrorIfNotMod(auth)
   }
-  if (isAdminId(userId))
-    throw new APIError(403, 'Cannot modify admin bot status')
-
   const user = await getUser(userId)
   if (!user) throw new APIError(404, 'User not found')
+  if (user.role === 'admin')
+    throw new APIError(403, 'Cannot modify admin bot status')
 
   const pg = createSupabaseDirectClient()
   await updateUser(pg, userId, { isBot })

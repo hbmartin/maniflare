@@ -275,9 +275,9 @@ beforeEach(async () => {
   jest.mocked(insertLiquidity).mockImplementation(async (_tx, provision) => ({
     liquidity_id: `w-${provision.userId}`,
     contract_id: 'm',
-    created_time: new Date(0).toISOString(),
+    created_time: 0,
     user_id: provision.userId,
-    data: provision,
+    data: { ...provision, id: `w-${provision.userId}` },
     answer_id: null,
   }))
 })

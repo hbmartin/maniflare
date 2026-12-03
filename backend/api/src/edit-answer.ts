@@ -1,31 +1,20 @@
-import { MAX_ANSWER_LENGTH } from 'common/answer'
 import { isUserBanned } from 'common/ban-utils'
 import { isMultiCpmm } from 'common/contract'
-import { isAdminId, isModId } from 'common/envs/constants'
 import { removeUndefinedProps } from 'common/util/object'
 import { HOUR_MS } from 'common/util/time'
 import { recordContractEdit } from 'shared/record-contract-edit'
 import { getAnswer, updateAnswer } from 'shared/supabase/answers'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getContract, getUser } from 'shared/utils'
-import { z } from 'zod'
-import { APIError, authEndpoint, validate } from './helpers/endpoint'
+import { APIError, APIHandler } from './helpers/endpoint'
 import { getActiveUserBans } from './helpers/rate-limit'
+import { isAdmin, isMod } from 'shared/helpers/auth'
 
-const bodySchema = z
-  .object({
-    contractId: z.string().max(MAX_ANSWER_LENGTH),
-    answerId: z.string().max(MAX_ANSWER_LENGTH),
-    text: z.string().min(1).max(MAX_ANSWER_LENGTH).optional(),
-    color: z
-      .string()
-      .regex(/^#[0-9a-fA-F]{6}$/)
-      .optional(),
-  })
-  .strict()
-
-export const editanswercpmm = authEndpoint(async (req, auth) => {
-  const { contractId, answerId, text, color } = validate(bodySchema, req.body)
+export const editanswercpmm: APIHandler<'edit-answer-cpmm'> = async (
+  props,
+  auth
+) => {
+  const { contractId, answerId, text, color } = props
 
   const pg = createSupabaseDirectClient()
 
@@ -42,7 +31,7 @@ export const editanswercpmm = authEndpoint(async (req, auth) => {
   if (!isMultiCpmm(contract))
     throw new APIError(403, 'Requires a cpmm multiple choice contract')
 
-  const isModOrAdmin = isAdminId(auth.uid) || isModId(auth.uid)
+  const isModOrAdmin = isAdmin(auth) || isMod(auth)
 
   const { closeTime } = contract
   if (closeTime && Date.now() > closeTime && !isModOrAdmin)
@@ -78,4 +67,4 @@ export const editanswercpmm = authEndpoint(async (req, auth) => {
   await recordContractEdit(contract, auth.uid, ['answers'])
 
   return { status: 'success' }
-})
+}

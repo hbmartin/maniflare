@@ -1,5 +1,4 @@
 import { canSendMana } from 'common/can-send-mana'
-import { isAdminId } from 'common/envs/constants'
 import { buildArray } from 'common/util/array'
 import * as crypto from 'crypto'
 import { createManaPaymentNotification } from 'shared/create-notification'
@@ -17,6 +16,8 @@ import { UserBan } from 'common/user'
 
 import { BURN_MANA_USER_ID } from 'common/economy'
 import { betsQueue } from 'shared/helpers/fn-queue'
+import { isAdmin } from 'shared/helpers/auth'
+import { NOW_MS } from 'shared/db/sql'
 const IS_PAUSED = false
 
 export const managram: APIHandler<'managram'> = onlyUsersWhoCanPerformAction(
@@ -25,14 +26,14 @@ export const managram: APIHandler<'managram'> = onlyUsersWhoCanPerformAction(
     const { amount, toIds, message, token, groupId: passedGroupId } = props
     const fromId = auth.uid
 
-    if (IS_PAUSED && !isAdminId(fromId)) {
+    if (IS_PAUSED && !isAdmin(auth)) {
       throw new APIError(403, 'Managrams are paused')
     }
 
-    if (!isAdminId(fromId) && amount < 10) {
+    if (!isAdmin(auth) && amount < 10) {
       throw new APIError(403, 'Only admins can send less than 10 mana')
     }
-    if (!isAdminId(fromId) && token === 'CASH') {
+    if (!isAdmin(auth) && token === 'CASH') {
       throw new APIError(403, 'You cannot send cash.')
     }
     if (toIds.includes(fromId)) {
@@ -58,7 +59,7 @@ export const managram: APIHandler<'managram'> = onlyUsersWhoCanPerformAction(
 
         // Fetch bans for canSendMana check (handles other validations beyond bans)
         const fromUserBans = await tx.manyOrNone<UserBan>(
-          `SELECT * FROM user_bans WHERE user_id = $1 AND ended_at IS NULL AND (end_time IS NULL OR end_time > now())`,
+          `SELECT * FROM user_bans WHERE user_id = $1 AND ended_at IS NULL AND (end_time IS NULL OR end_time > ${NOW_MS})`,
           [fromId]
         )
 
@@ -111,9 +112,8 @@ export const managram: APIHandler<'managram'> = onlyUsersWhoCanPerformAction(
         // The relative debit above waits on any concurrent debit's row lock
         // and sees its result, so re-checking the sender's post-debit balance
         // here catches an overdraw that the pre-read check could not.
-        const balanceColumn = token === 'M$' ? 'balance' : 'cash_balance'
         const fromResult = balanceUpdates.find((u) => u.id === fromId)
-        if (fromResult && Number(fromResult[balanceColumn]) < 0) {
+        if (fromResult && Number(fromResult.balance) < 0) {
           throw new APIError(
             403,
             `Insufficient balance: ${fromUser.name} needed ${total} but only had ${balance}`

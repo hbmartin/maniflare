@@ -8,7 +8,6 @@ jest.mock('./utils', () => ({
   getContractAndMetricsAndLiquidities: jest.fn(),
   isProd: () => true,
   log: jest.fn(),
-  revalidateStaticProps: jest.fn(),
 }))
 jest.mock('./helpers/user-contract-loans', () => ({
   getLoanTrackingForContract: jest.fn().mockResolvedValue([]),
@@ -45,10 +44,7 @@ import {
   createSupabaseDirectClient,
   SupabaseTransaction,
 } from './supabase/init'
-import {
-  getContractAndMetricsAndLiquidities,
-  revalidateStaticProps,
-} from './utils'
+import { getContractAndMetricsAndLiquidities } from './utils'
 import { broadcastUpdatedContract } from './websockets/helpers'
 import { createContractResolvedNotifications } from './create-notification'
 import { resolveMarketHelper } from './resolve-market-helpers'
@@ -90,7 +86,6 @@ const tx = jest.fn(
 beforeEach(() => {
   jest.clearAllMocks()
   commit.mockReset().mockResolvedValue(undefined)
-  jest.mocked(revalidateStaticProps).mockReset().mockResolvedValue(undefined)
   jest
     .mocked(createSupabaseDirectClient)
     .mockReturnValue({ tx } as unknown as ReturnType<
@@ -134,17 +129,6 @@ it('reports commit only after the transaction promise succeeds, before post-comm
   expect(observe.mock.invocationCallOrder[1]).toBeLessThan(
     jest.mocked(broadcastUpdatedContract).mock.invocationCallOrder[0]
   )
-})
-
-it('preserves the committed outcome when revalidation rejects', async () => {
-  const error = new Error('revalidation failed')
-  jest.mocked(revalidateStaticProps).mockRejectedValueOnce(error)
-  const observe = jest.fn()
-  await expect(
-    resolveMarketHelper(contract, user, user, { outcome: 'YES' }, observe)
-  ).rejects.toBe(error)
-  expect(observe.mock.calls).toEqual([['started'], ['committed']])
-  expect(commit).toHaveBeenCalledTimes(1)
 })
 
 it('does not report commit when the commit acknowledgement is lost', async () => {

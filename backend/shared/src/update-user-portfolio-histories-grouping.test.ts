@@ -1,9 +1,8 @@
+import { convertAnswer, convertContract } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import * as calculations from 'common/calculate-metrics'
 import { Contract, CPMMMultiContract } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
-import { convertAnswer, convertContract } from 'common/supabase/contracts'
-import { Json } from 'common/supabase/schema'
-import { Row } from 'common/supabase/utils'
 import { SupabaseDirectClient } from './supabase/init'
 import { getUnresolvedContractMetricsContractsAnswers } from './update-user-portfolio-histories-core'
 
@@ -26,7 +25,7 @@ jest.mock('./utils', () => ({
   },
   isProd: () => false,
   log: Object.assign(jest.fn(), { error: jest.fn(), warn: jest.fn() }),
-  prefixedContractColumnsToSelect: 'c.data, c.token, c.importance_score',
+  prefixedContractColumnsToSelect: 'c.data, c.importance_score',
 }))
 
 type MetricRow = {
@@ -88,10 +87,10 @@ const contractRow = (
     outcomeType: 'BINARY',
     prob: 0.25,
     isResolved: false,
+    token,
     ...extra,
-  } as Json,
+  } as unknown as Contract,
   importance_score: 0,
-  token,
 })
 
 const answerRow = (

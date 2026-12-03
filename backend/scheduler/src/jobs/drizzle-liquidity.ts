@@ -1,3 +1,4 @@
+import { convertAnswer, convertLiquidity } from 'common/db/convert'
 import {
   CPMMContract,
   CPMMMultiContract,
@@ -15,7 +16,6 @@ import {
   LIQUIDITY_MAGNITUDE_WRITE_LIMIT,
 } from 'common/liquidity-units'
 import { exactSum } from 'common/util/math'
-import { convertLiquidity } from 'common/supabase/liquidity'
 import {
   insertLiquidityAdjustments,
   marketKeepsLpUnits,
@@ -42,7 +42,6 @@ import {
   SupabaseTransaction,
   createSupabaseDirectClient,
 } from 'shared/supabase/init'
-import { convertAnswer } from 'common/supabase/contracts'
 import {
   getAnswerForUpdate,
   updateAnswer,

@@ -114,7 +114,16 @@ import { searchUsers } from './search-users'
 import { rebalancePosition } from './rebalance-position'
 import { sellShares } from './sell-shares'
 import { superBanUser } from './super-ban-user'
-import { toggleSystemTradingStatus } from './toggle-system-status'
+import {
+  getSystemTradingStatus,
+  toggleSystemTradingStatus,
+} from './toggle-system-status'
+import {
+  deactivateUserByAdmin,
+  grantMana,
+  reactivateUserByAdmin,
+  setUserRole,
+} from './admin-users'
 import { unresolve } from './unresolve'
 import { updateMe } from './update-me'
 import { updateNotifSettings } from './update-notif-settings'
@@ -145,6 +154,57 @@ import {
   getMarketDrafts,
   saveMarketDraft,
 } from './market-drafts'
+
+import { completequest } from './complete-quest'
+import { createchartannotation } from './create-chart-annotation'
+import { creategroup } from './create-group'
+import { deletechartannotation } from './delete-chart-annotation'
+import { deleteMarket } from './delete-market'
+import { editanswercpmm } from './edit-answer'
+import { followtopic } from './follow-topic'
+import { getuserisgroupmember } from './get-user-is-group-member'
+import { leagueActivity } from './league-activity'
+import { updategroup } from './update-group'
+import { updategroupprivacy } from './update-group-privacy'
+import { updatememberrole } from './update-group-member-role'
+import { cancelbounty } from './cancel-bounty'
+import { claimmanalink } from './claim-manalink'
+import { searchgiphy } from './search-giphy'
+import { followUser } from './follow-user'
+import { markallnotifications } from './mark-all-notifications'
+import {
+  getHeldMarketIds,
+  getPositionCounts,
+  getProfitRank,
+  getVersusPositions,
+} from './position-stats'
+import {
+  getChartAnnotations,
+  getIsFollowingMarket,
+  getMarketEdits,
+  getMarketLiquidity,
+  getMarketsInTopics,
+  getMyPollVote,
+  getPlatformCalibration,
+} from './market-details'
+import {
+  getCommentById,
+  getCommentCount,
+  getCommentEdits,
+  getPinnedComments,
+} from './comment-details'
+import { getMyReview, getUserRating, getUserReviews } from './reviews'
+import { getGroupsBySlugs, getMyGroupRoles } from './topic-details'
+import {
+  getIsFollowing,
+  getLikedMarkets,
+  getUnresolvedMarketsCount,
+  getUserCount,
+  getUserFollows,
+  getUserRanks,
+} from './user-details'
+import { getQuestScores } from './quest-scores'
+import { getManalink, getMyManalinks } from './manalink-details'
 
 export const handlers: { [k in APIPath]: APIHandler<k> } = {
   'refresh-all-clients': refreshAllClients,
@@ -269,6 +329,11 @@ export const handlers: { [k in APIPath]: APIHandler<k> } = {
   'record-comment-view': recordCommentView,
   txns: getTxns,
   'toggle-system-trading-status': toggleSystemTradingStatus,
+  'get-system-trading-status': getSystemTradingStatus,
+  'admin-set-user-role': setUserRole,
+  'admin-deactivate-user': deactivateUserByAdmin,
+  'admin-reactivate-user': reactivateUserByAdmin,
+  'admin-grant-mana': grantMana,
   leaderboard: getLeaderboard,
   'get-daily-changed-metrics-and-contracts': getDailyChangedMetricsAndContracts,
   'cast-poll-vote': castpollvote,
@@ -300,4 +365,51 @@ export const handlers: { [k in APIPath]: APIHandler<k> } = {
   'unlink-market': unlinkMarket,
   'get-market-links': getMarketLinksHandler,
   'get-predictle-percentile': getPredictlePercentile,
+  // Formerly Express routes
+  completequest: completequest,
+  'create-chart-annotation': createchartannotation,
+  creategroup: creategroup,
+  'delete-chart-annotation': deletechartannotation,
+  'delete-market': deleteMarket,
+  'edit-answer-cpmm': editanswercpmm,
+  'follow-topic': followtopic,
+  getuserisgroupmember: getuserisgroupmember,
+  'league-activity': leagueActivity,
+  updategroup: updategroup,
+  updategroupprivacy: updategroupprivacy,
+  updatememberrole: updatememberrole,
+  'cancel-bounty': cancelbounty,
+  claimmanalink: claimmanalink,
+  searchgiphy: searchgiphy,
+  'follow-user': followUser,
+  markallnotifications: markallnotifications,
+  'market/:id/position-counts': getPositionCounts,
+  'market/:id/profit-rank': getProfitRank,
+  'market/:id/versus-positions': getVersusPositions,
+  'get-held-market-ids': getHeldMarketIds,
+  'market/:id/liquidity': getMarketLiquidity,
+  'market/:id/chart-annotations': getChartAnnotations,
+  'market/:id/edits': getMarketEdits,
+  'get-my-poll-vote': getMyPollVote,
+  'get-is-following-market': getIsFollowingMarket,
+  'get-platform-calibration': getPlatformCalibration,
+  'markets-in-topics': getMarketsInTopics,
+  'get-comment': getCommentById,
+  'pinned-comments': getPinnedComments,
+  'comment-count': getCommentCount,
+  'comment-edits': getCommentEdits,
+  'get-user-rating': getUserRating,
+  'get-user-reviews': getUserReviews,
+  'get-my-review': getMyReview,
+  'get-my-group-roles': getMyGroupRoles,
+  'groups-by-slugs': getGroupsBySlugs,
+  'get-user-count': getUserCount,
+  'get-user-ranks': getUserRanks,
+  'get-unresolved-markets-count': getUnresolvedMarketsCount,
+  'get-liked-markets': getLikedMarkets,
+  'get-user-follows': getUserFollows,
+  'get-is-following': getIsFollowing,
+  'get-quest-scores': getQuestScores,
+  'get-manalink': getManalink,
+  'get-my-manalinks': getMyManalinks,
 } as const

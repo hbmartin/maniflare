@@ -1,4 +1,3 @@
-import { run } from 'common/supabase/utils'
 import { db } from 'web/lib/supabase/db'
 import { api } from 'web/lib/api/api'
 import { getContractIdsWithMetrics } from 'common/supabase/contract-metrics'
@@ -12,46 +11,16 @@ export const queryHandlers: QueryHandlers = {
   markets: async ({ ids }: BatchQueryParams) => {
     return await api('markets-by-ids', { ids: Array.from(ids) })
   },
-  'comment-reactions': async ({ ids }: BatchQueryParams) => {
-    const { data: reactionsData } = await run(
-      db
-        .from('user_reactions')
-        .select()
-        .eq('content_type', 'comment')
-        .in('content_id', Array.from(ids))
-    )
-    return reactionsData
-  },
-  'post-reactions': async ({ ids }: BatchQueryParams) => {
-    const { data: reactionsData } = await run(
-      db
-        .from('user_reactions')
-        .select()
-        .eq('content_type', 'post')
-        .in('content_id', Array.from(ids))
-    )
-    return reactionsData
-  },
-  'contract-reactions': async ({ ids }: BatchQueryParams) => {
-    const { data: reactionsData } = await run(
-      db
-        .from('user_reactions')
-        .select()
-        .eq('content_type', 'contract')
-        .in('content_id', Array.from(ids))
-    )
-    return reactionsData
-  },
-  'post-comment-likes': async ({ ids }: BatchQueryParams) => {
-    const { data: reactionsData } = await run(
-      db
-        .from('user_reactions')
-        .select()
-        .eq('content_type', 'comment')
-        .in('content_id', Array.from(ids))
-    )
-    return reactionsData
-  },
+  'comment-reactions': async ({ ids }: BatchQueryParams) =>
+    await api('comment-reactions', {
+      contentIds: Array.from(ids),
+      contentType: 'comment',
+    }),
+  'contract-reactions': async ({ ids }: BatchQueryParams) =>
+    await api('comment-reactions', {
+      contentIds: Array.from(ids),
+      contentType: 'contract',
+    }),
 
   'contract-metrics': async ({ ids, userId }: BatchQueryParams) => {
     if (!userId) return []

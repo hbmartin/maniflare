@@ -66,29 +66,47 @@ async function computeHistory(
   // in SQL (frame k holds bets after frame k-1, up to and including its
   // time), so a busy market returns one row per frame, not one per bet.
   const [contracts, answers, buckets] = (await pg.multi(
-    `select id, mechanism, data->'p' as p, data->'pool' as pool
+    `select id, mechanism, data ->> '$.p' as p, data ->> '$.pool' as pool
      from contracts
-     where id = any($1);
+     where id in ($1:list);
      select contract_id, id, pool_yes, pool_no, p from answers
-     where contract_id = any($1);
-     select contract_id as "contractId", answer_id as "answerId",
-       ceil(extract(epoch from (created_time - millis_to_ts($2))) * 1000 / $3)::int
-         as frame,
-       (array_agg(prob_before order by created_time))[1] as "probBefore",
-       (array_agg(prob_after order by created_time desc))[1] as "probAfter"
-     from contract_bets
-     where contract_id = any($1)
-       and created_time > millis_to_ts($2)
-       and prob_before is not null
-       and prob_after is not null
-     group by 1, 2, 3;`,
+     where contract_id in ($1:list);
+     select contract_id as "contractId", answer_id as "answerId", frame,
+       first_prob_before as "probBefore", last_prob_after as "probAfter"
+     from (
+       select contract_id, answer_id, frame,
+         first_value(prob_before) over (
+           partition by contract_id, answer_id, frame order by created_time, seq
+         ) as first_prob_before,
+         first_value(prob_after) over (
+           partition by contract_id, answer_id, frame
+           order by created_time desc, seq desc
+         ) as last_prob_after,
+         row_number() over (
+           partition by contract_id, answer_id, frame order by created_time, seq
+         ) as n
+       from (
+         select contract_id, answer_id, prob_before, prob_after, created_time,
+           rowid as seq,
+           -- ceil((created_time - start) / step); created_time > start
+           cast((created_time - $2) * 1.0 / $3 as integer)
+             + ((created_time - $2) * 1.0 / $3
+               > cast((created_time - $2) * 1.0 / $3 as integer)) as frame
+         from contract_bets
+         where contract_id in ($1:list)
+           and created_time > $2
+           and prob_before is not null
+           and prob_after is not null
+       )
+     )
+     where n = 1;`,
     [ids, start, step]
   )) as [
     {
       id: string
       mechanism: string
       p: number
-      pool: { [outcome: string]: number }
+      pool: string
     }[],
     {
       contract_id: string
@@ -109,7 +127,7 @@ async function computeHistory(
     contracts.map((c) => [
       c.id,
       c.mechanism === 'cpmm-1'
-        ? { prob: getCpmmProbability(c.pool, c.p) }
+        ? { prob: getCpmmProbability(JSON.parse(c.pool), c.p) }
         : {
             answerProbs: Object.fromEntries(
               (answersByContract[c.id] ?? []).map((a) => [

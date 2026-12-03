@@ -1,5 +1,5 @@
+import { convertContract } from 'common/db/convert'
 import { APIHandler } from 'api/helpers/endpoint'
-import { convertContract } from 'common/supabase/contracts'
 import { MAX_WATCHED_MARKETS } from 'common/watched-markets'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 
@@ -12,19 +12,19 @@ export const getWatchedMarkets: APIHandler<'get-watched-markets'> = async (
   const cleanTerm = term?.trim()
   const { total_count: totalCount } = cleanTerm
     ? await pg.one<{ total_count: number }>(
-        `select count(*)::int as total_count
+        `select count(*) as total_count
          from (
            select 1
            from contract_follows cf
            join contracts c on c.id = cf.contract_id
            where cf.follow_id = $1
-             and c.question ilike '%' || $2 || '%'
+             and c.question like '%' || $2 || '%'
            limit $3
          ) t`,
         [userId, cleanTerm, MAX_WATCHED_MARKETS]
       )
     : await pg.one<{ total_count: number }>(
-        `select count(*)::int as total_count
+        `select count(*) as total_count
          from contract_follows
          where follow_id = $1`,
         [userId]
@@ -40,7 +40,7 @@ export const getWatchedMarkets: APIHandler<'get-watched-markets'> = async (
      from contract_follows cf
      join contracts c on c.id = cf.contract_id
      where cf.follow_id = $1
-       and ($2 is null or c.question ilike '%' || $2 || '%')
+       and ($2 is null or c.question like '%' || $2 || '%')
      order by cf.created_time desc
      limit $3 offset $4`,
     [userId, cleanTerm || null, effectiveLimit, offset],

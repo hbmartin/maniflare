@@ -1,14 +1,13 @@
+import { convertTxn } from 'common/db/convert'
+import type { Insert } from 'common/db/types'
 import { Txn } from 'common/txn'
-import { isAdminId } from 'common/envs/constants'
 import { bulkInsert, getInsertQuery, insert } from 'shared/supabase/utils'
 import { APIError } from 'common/api/utils'
 import { pgp, SupabaseTransaction } from 'shared/supabase/init'
-import { convertTxn } from 'common/supabase/txns'
 import { removeUndefinedProps } from 'common/util/object'
 import { broadcastUserUpdates, UserUpdate } from 'shared/supabase/users'
 import { betsQueue } from 'shared/helpers/fn-queue'
 import { buildArray } from 'common/util/array'
-import { Row } from 'common/supabase/utils'
 
 export type TxnData = Omit<Txn, 'id' | 'createdTime'>
 
@@ -82,34 +81,27 @@ async function runTxnInternal(
       throw new APIError(400, 'Invalid amount')
     }
 
-    if (!isAdminId(fromId) && amount <= 0 && !isAdmin) {
+    if (amount <= 0 && !isAdmin) {
       throw new APIError(400, 'Amount must be positive')
     }
 
-    if (token !== 'M$' && token !== 'CASH') {
+    if (token !== 'M$') {
       throw new APIError(400, `Invalid token type: ${token}`)
     }
 
     // Build queries for the multi transaction
     const queries: string[] = []
+    const depositsChange = (sign: '+' | '-') =>
+      affectsProfit ? '' : `, total_deposits = total_deposits ${sign} $2`
 
     if (fromType === 'BANK' || fromType === 'CONTRACT') {
       // Do nothing
     } else if (fromType === 'USER') {
-      const balanceField = token === 'CASH' ? 'cash_balance' : 'balance'
-      const totalDepositsField =
-        token === 'CASH' ? 'total_cash_deposits' : 'total_deposits'
-      const totalDepositsLine = `, ${totalDepositsField} = ${totalDepositsField} - $2`
       queries.push(
         pgp.as.format(
-          `
-          update users 
-          set ${balanceField} = ${balanceField} - $2 ${
-            affectsProfit ? '' : totalDepositsLine
-          }
+          `update users set balance = balance - $2${depositsChange('-')}
           where id = $1
-          returning id, balance, cash_balance, total_deposits, total_cash_deposits;
-        `,
+          returning id, username, balance, total_deposits;`,
           [fromId, amount]
         )
       )
@@ -121,38 +113,12 @@ async function runTxnInternal(
     }
 
     if (toType === 'USER') {
-      type userUpdateKey = Partial<
-        Pick<
-          Row<'users'>,
-          'cash_balance' | 'balance' | 'total_cash_deposits' | 'total_deposits'
-        >
-      >
-      const update: userUpdateKey = {}
-      if (token === 'CASH') {
-        update.cash_balance = amount
-        if (!affectsProfit) {
-          update.total_cash_deposits = amount
-        }
-      } else {
-        update.balance = amount
-        if (!affectsProfit) {
-          update.total_deposits = amount
-        }
-      }
-
-      const setClause = Object.entries(update)
-        .map(([field, val]) => `${field} = ${field} + ${val}`)
-        .join(', ')
-
       queries.push(
         pgp.as.format(
-          `
-          update users 
-          set ${setClause}
+          `update users set balance = balance + $2${depositsChange('+')}
           where id = $1
-          returning id, balance, cash_balance, total_deposits, total_cash_deposits;
-        `,
-          [toId]
+          returning id, balance, total_deposits;`,
+          [toId, amount]
         )
       )
     } else if (toType === 'BANK' || toType === 'CONTRACT') {
@@ -173,15 +139,7 @@ async function runTxnInternal(
       if (!fromUser) {
         throw new APIError(404, `User ${fromId} not found`)
       }
-
-      if (checkBalance && token === 'CASH' && fromUser.cash_balance < 0) {
-        throw new APIError(
-          403,
-          `Insufficient cash balance: ${
-            fromUser.username
-          } needed ${amount} but had ${fromUser.cash_balance + amount}`
-        )
-      } else if (checkBalance && token === 'M$' && fromUser.balance < 0) {
+      if (checkBalance && fromUser.balance < 0) {
         throw new APIError(
           403,
           `Insufficient balance: ${
@@ -192,7 +150,7 @@ async function runTxnInternal(
     }
 
     if (toType === 'USER') {
-      const toUser = results[1][0]
+      const toUser = results[fromType === 'USER' ? 1 : 0][0]
       if (!toUser) {
         throw new APIError(404, `User ${toId} not found`)
       }
@@ -243,18 +201,16 @@ export async function insertTxns(
   await bulkInsert(pgTransaction, 'txns', txns.map(txnToRow))
 }
 
-export const txnToRow = (data: TxnData) => {
-  return {
-    data: JSON.stringify(
-      // data is nested an extra level for legacy reasons
-      removeUndefinedProps({ data: data.data, description: data.description })
-    ),
-    amount: data.amount,
-    token: data.token,
-    from_id: data.fromId,
-    to_id: data.toId,
-    from_type: data.fromType,
-    to_type: data.toType,
-    category: data.category,
-  } as const
-}
+export const txnToRow = (data: TxnData): Insert<'txns'> => ({
+  // data is nested an extra level for legacy reasons
+  data: removeUndefinedProps({
+    data: data.data,
+    description: data.description,
+  }),
+  amount: data.amount,
+  from_id: data.fromId,
+  to_id: data.toId,
+  from_type: data.fromType,
+  to_type: data.toType,
+  category: data.category,
+})

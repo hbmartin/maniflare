@@ -1,6 +1,7 @@
 import { APIError, type APIHandler } from 'api/helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { log } from 'shared/utils'
+import { NOW_MS } from 'shared/db/sql'
 
 export const dismissmodalert: APIHandler<'dismiss-mod-alert'> = async (
   { alertId },
@@ -16,7 +17,7 @@ export const dismissmodalert: APIHandler<'dismiss-mod-alert'> = async (
     // - Prevents overwriting mod's ended_at timestamp with user's dismiss time
     result = await pg.result(
       `UPDATE user_bans
-       SET ended_by = $1, ended_at = now()
+       SET ended_by = $1, ended_at = ${NOW_MS}
        WHERE id = $2
          AND user_id = $1
          AND ban_type = 'modAlert'
@@ -27,7 +28,7 @@ export const dismissmodalert: APIHandler<'dismiss-mod-alert'> = async (
     // Dismiss all active mod alerts for this user (backwards compatible)
     result = await pg.result(
       `UPDATE user_bans
-       SET ended_by = $1, ended_at = now()
+       SET ended_by = $1, ended_at = ${NOW_MS}
        WHERE user_id = $1
          AND ban_type = 'modAlert'
          AND ended_at IS NULL`,

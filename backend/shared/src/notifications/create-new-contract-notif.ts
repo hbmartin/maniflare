@@ -1,3 +1,4 @@
+import { convertPrivateUser } from 'common/db/convert'
 import { Notification } from 'common/notification'
 import { User } from 'common/user'
 import { Contract } from 'common/contract'
@@ -15,7 +16,6 @@ import {
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 
 import { bulkInsertNotifications } from 'shared/supabase/notifications'
-import { convertPrivateUser } from 'common/supabase/users'
 import { NO_NEW_MARKET_EMAIL_CREATOR_IDS } from 'common/envs/constants'
 
 export const createNewContractNotification = async (

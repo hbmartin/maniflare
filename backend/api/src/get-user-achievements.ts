@@ -1,20 +1,18 @@
 import { APIHandler } from 'api/helpers/endpoint'
 // NOTE: Duplication warning
-// The ranks below (apart from trades) come from the materialized views in
-// backend/supabase/achievement_materialized_views.sql, refreshed nightly.
-// If you add/remove/rename achievement fields here, ALSO update that SQL file
-// and the API return type in common/src/api/schema.ts ('get-user-achievements').
-// Trades and their rank are live, from user_stats (dev-docs/user-stats.md).
+// The ranks below (apart from trades) come from the mv_ach_* tables, which a
+// nightly job rebuilds. If you add/remove/rename achievement fields here,
+// ALSO update that job and the API return type in common/src/api/schema.ts
+// ('get-user-achievements'). Trades and their rank are live, from user_stats
+// (dev-docs/user-stats.md).
 import { APIResponse } from 'common/api/schema'
-import { HOUR_MS, MINUTE_MS } from 'common/util/time'
+import { HOUR_MS } from 'common/util/time'
 import {
   SupabaseDirectClient,
   createSupabaseDirectClient,
 } from 'shared/supabase/init'
-import {
-  getUserTrades,
-  isUserStatsTradesReady,
-} from 'shared/user-stats-backfill'
+import { getUserTrades } from 'shared/user-stats'
+import { NOW_MS } from 'shared/db/sql'
 
 type Rank = { rank: number | null; percentile: number | null }
 type RankKey = keyof APIResponse<'get-user-achievements'>['ranks']
@@ -30,7 +28,7 @@ export async function loadUserAchievements(
   const pg = createSupabaseDirectClient()
   const [result, trades, N] = await Promise.all([
     pg.oneOrNone<StatsRow>(STATS_QUERY, [userId]),
-    loadTrades(pg, userId),
+    getUserTrades(pg, userId),
     getRankPopulation(pg),
   ])
 
@@ -38,7 +36,9 @@ export async function loadUserAchievements(
     rank && N > 0
       ? { rank, percentile: (rank / N) * 100 }
       : { rank: rank ?? null, percentile: null }
-  const mvRanks = result?.ranks_json ?? {}
+  const mvRanks: Partial<Record<RankKey, number | null>> = result?.ranks_json
+    ? JSON.parse(result.ranks_json)
+    : {}
   const ranks = Object.fromEntries(
     RANK_KEYS.map((key) => [
       key,
@@ -76,33 +76,6 @@ export async function loadUserAchievements(
   }
 }
 
-// Live from user_stats once its backfill is complete; until then the old
-// ach_trades table, whose refresh job has been off since Sep 2025.
-async function loadTrades(
-  pg: SupabaseDirectClient,
-  userId: string
-): Promise<{ count: number; rank: number | null }> {
-  if (await userStatsReady(pg)) return await getUserTrades(pg, userId)
-  const row = await pg.oneOrNone<{ count: number; rank: number | null }>(
-    `select total_trades_count as count, trades_rank as rank
-     from ach_trades where user_id = $1`,
-    [userId]
-  )
-  return { count: Number(row?.count ?? 0), rank: row?.rank ?? null }
-}
-
-// Once complete, user_stats stays complete, so only "not yet" is re-checked.
-let userStatsReadyCache: { ready: boolean; checkedAt: number } | undefined
-async function userStatsReady(pg: SupabaseDirectClient) {
-  const cached = userStatsReadyCache
-  if (cached && (cached.ready || Date.now() - cached.checkedAt < MINUTE_MS)) {
-    return cached.ready
-  }
-  const ready = await isUserStatsTradesReady(pg)
-  userStatsReadyCache = { ready, checkedAt: Date.now() }
-  return ready
-}
-
 // Percentiles are a rank over every account (the rows of mv_ach_volume, one
 // per user at its last refresh). Counted once an hour, not per request.
 let rankPopulationCache: { n: number; checkedAt: number } | undefined
@@ -110,7 +83,7 @@ async function getRankPopulation(pg: SupabaseDirectClient) {
   const cached = rankPopulationCache
   if (cached && Date.now() - cached.checkedAt < HOUR_MS) return cached.n
   const { n } = await pg.one<{ n: number }>(
-    'select count(*)::int as n from mv_ach_volume'
+    'select count(*) as n from mv_ach_volume'
   )
   rankPopulationCache = { n: Number(n ?? 0), checkedAt: Date.now() }
   return rankPopulationCache.n
@@ -151,21 +124,22 @@ type StatsRow = {
   largest_profitable_trade_value: number | null
   largest_unprofitable_trade_value: number | null
   longest_betting_streak: number | null
-  ranks_json: Partial<Record<RankKey, number | null>> | null
+  // json_object text, keyed by RankKey
+  ranks_json: string | null
 }
 
 // Every part reads only this user's rows through an index on the user.
 const STATS_QUERY = `with
   creators as (
-    select (data->'creatorTraders'->>'allTime')::int as creator_traders
+    select data ->> '$.creatorTraders.allTime' as creator_traders
     from users
     where id = $1
   ),
   -- Volume and the P&L counts in one pass over the user's market summaries.
   metrics as (
     select
-      sum(coalesce((ucm.data->>'totalAmountSold')::numeric, 0)
-        + coalesce((ucm.data->>'totalAmountInvested')::numeric, 0)) as total_volume_mana,
+      sum(coalesce(ucm.data ->> '$.totalAmountSold', 0)
+        + coalesce(ucm.data ->> '$.totalAmountInvested', 0)) as total_volume_mana,
       count(*) filter (where coalesce(ucm.profit, 0) > 0) as profitable_markets_count,
       count(*) filter (where coalesce(ucm.profit, 0) < 0) as unprofitable_markets_count,
       max(ucm.profit) filter (where coalesce(ucm.profit, 0) > 0) as largest_profitable_trade_value,
@@ -174,7 +148,6 @@ const STATS_QUERY = `with
     join contracts c on c.id = ucm.contract_id
     where ucm.user_id = $1
       and ucm.answer_id is null
-      and c.token = 'MANA'
   ),
   -- From leagues directly: the user_league_info view ranks every cohort.
   leagues_cte as (
@@ -190,30 +163,28 @@ const STATS_QUERY = `with
     select
       (select count(*) from contract_comments where user_id = $1) as number_of_comments
   ),
-  -- Markets created counts public mana markets: unlisted and deleted ones
-  -- don't count (same rule as mv_ach_creator_contracts, migration
-  -- 2026112221). Liquidity still sums every mana market the user created.
+  -- Markets created counts listed markets: unlisted and deleted ones don't
+  -- count (the same rule as mv_ach_creator_contracts). Liquidity still sums
+  -- every market the user created.
   created as (
     select
       count(*) filter (
-        where c.visibility = 'public' and not coalesce(c.deleted, false)
+        where c.visibility = 'public' and c.deleted = 0
       ) as total_markets_created,
-      coalesce(sum((c.data->>'totalLiquidity')::numeric), 0) as total_liquidity_created_markets
+      coalesce(sum(c.data ->> '$.totalLiquidity'), 0) as total_liquidity_created_markets
     from contracts c
-    where c.creator_id = $1 and c.token = 'MANA'
+    where c.creator_id = $1
   ),
   account_age as (
     select round(
-      (
-        extract(epoch from (now() - u.created_time)) / (365.25*24*60*60)
-      )::numeric,
+      (${NOW_MS} - u.created_time) / (365.25 * 24 * 60 * 60 * 1000.0),
       2
     ) as account_age_years
     from users u
     where u.id = $1
   ),
   longest_streak as (
-    select coalesce(max((tx.data->'data'->>'currentBettingStreak')::int), 0) as longest_betting_streak
+    select coalesce(max(tx.data ->> '$.data.currentBettingStreak'), 0) as longest_betting_streak
     from txns tx
     where tx.to_id = $1
       and tx.category = 'BETTING_STREAK_BONUS'
@@ -234,7 +205,7 @@ const STATS_QUERY = `with
     metrics.largest_profitable_trade_value,
     metrics.largest_unprofitable_trade_value,
     longest_streak.longest_betting_streak,
-    json_build_object(
+    json_object(
       'creatorTraders', (select creator_traders_rank from mv_ach_creator_traders where user_id = $1),
       'volume', (select volume_rank from mv_ach_volume where user_id = $1),
       'marketsCreated', (select markets_created_rank from mv_ach_creator_contracts where user_id = $1),

@@ -1,7 +1,7 @@
+import { convertGroup } from 'common/db/convert'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIHandler } from './helpers/endpoint'
 import { LiteGroup } from 'common/group'
-import { convertGroup } from 'common/supabase/groups'
 
 export const getContractTopics: APIHandler<
   'market/:contractId/groups'

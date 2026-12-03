@@ -19,7 +19,7 @@ export const getLoanTrackingRows = async (
   if (contractIds.length === 0) return []
   return pg.manyOrNone<LoanTrackingRow>(
     `SELECT * FROM user_contract_loans
-     WHERE user_id = $1 AND contract_id = ANY($2)`,
+     WHERE user_id = $1 AND contract_id in ($2:list)`,
     [userId, contractIds]
   )
 }
@@ -32,7 +32,7 @@ export const getLoanTrackingForContract = async (
   return pg.manyOrNone<LoanTrackingRow>(
     `SELECT * FROM user_contract_loans
      WHERE contract_id = $1
-       AND ($2::text IS NULL OR answer_id = $2 OR answer_id IS NULL)`,
+       AND ($2 IS NULL OR answer_id = $2 OR answer_id IS NULL)`,
     [contractId, answerId ?? null]
   )
 }

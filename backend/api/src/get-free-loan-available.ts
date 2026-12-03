@@ -41,7 +41,9 @@ export const getFreeLoanAvailable: APIHandler<
   }
 
   // Get last claim time from users table
-  const lastClaimResult = await pg.oneOrNone<{ last_free_loan_claim: Date }>(
+  const lastClaimResult = await pg.oneOrNone<{
+    last_free_loan_claim: number | null
+  }>(
     `SELECT last_free_loan_claim FROM users WHERE id = $1`,
     [userId]
   )
@@ -79,7 +81,7 @@ export const getFreeLoanAvailable: APIHandler<
      where to_id = $1
      and category IN ('MARGIN_LOAN', 'LOAN')
      and created_time >= $2`,
-    [userId, midnightPT.toISOString()]
+    [userId, midnightPT.getTime()]
   )
   const todayLoans = todayLoansResult?.total ?? 0
 
@@ -90,7 +92,7 @@ export const getFreeLoanAvailable: APIHandler<
      where to_id = $1
      and category = 'LOAN'
      and created_time >= $2`,
-    [userId, midnightPT.toISOString()]
+    [userId, midnightPT.getTime()]
   )
   const todaysFreeLoan = todaysFreeLoanResult?.total ?? 0
 

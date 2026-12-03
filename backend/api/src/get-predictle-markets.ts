@@ -3,6 +3,8 @@ import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIHandler } from 'api/helpers/endpoint'
 import { APIError } from 'common/api/utils'
 import { HIDE_FROM_NEW_USER_SLUGS } from 'common/envs/constants'
+import { DAY_MS } from 'common/util/time'
+import { NOW_MS } from 'shared/db/sql'
 
 type PredicleMarket = {
   id: string
@@ -75,16 +77,18 @@ async function fetchEligibleMarkets(
     FROM contracts
     WHERE visibility = 'public'
       AND resolution_time IS NULL
-      AND (close_time IS NULL OR close_time > NOW() + INTERVAL '7 days')
-      AND created_time < NOW() - INTERVAL '1 day'
+      AND (close_time IS NULL OR close_time > ${NOW_MS} + ${7 * DAY_MS})
+      AND created_time < ${NOW_MS} - ${DAY_MS}
       AND outcome_type = 'BINARY'
       AND mechanism = 'cpmm-1'
-      AND deleted = false
-      AND (data->>'uniqueBettorCount')::int > 20
-      AND token = 'MANA'
-      AND (data->>'prob')::numeric > 0.05
-      AND (data->>'prob')::numeric < 0.95
-      AND NOT (group_slugs && $1::text[])
+      AND deleted = 0
+      AND data ->> '$.uniqueBettorCount' > 20
+      AND data ->> '$.prob' > 0.05
+      AND data ->> '$.prob' < 0.95
+      AND NOT EXISTS (
+        SELECT 1 FROM json_each(contracts.data, '$.groupSlugs')
+        WHERE value IN ($1:list)
+      )
     ORDER BY importance_score DESC
     LIMIT 1000
     `,

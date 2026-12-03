@@ -1,14 +1,15 @@
+import { convertBet, convertContract } from 'common/db/convert'
 import { JSONContent } from '@tiptap/core'
 import { keyBy, mapValues, uniq, uniqBy } from 'lodash'
 
 import { APIHandler } from 'api/helpers/endpoint'
 import { CommentWithTotalReplies } from 'common/comment'
-import { convertBet } from 'common/supabase/bets'
-import { convertContract } from 'common/supabase/contracts'
 import { PrivateUser } from 'common/user'
 import { filterDefined } from 'common/util/array'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect, log } from 'shared/utils'
+import { isValidContractSql } from 'shared/supabase/contracts'
+import { HOUR_MS } from 'common/util/time'
 import { fetchFeed } from './get-feed'
 
 export const getUnifiedFeed: APIHandler<'get-unified-feed'> = async (props) => {
@@ -91,7 +92,7 @@ async function fetchSiteActivity(
   let blockedTopicIds: string[] = []
   if (blockedGroupSlugs.length > 0) {
     const blockedTopics = await pg.manyOrNone(
-      `select id from groups where slug = ANY($1)`,
+      `select id from groups where slug in ($1:list)`,
       [blockedGroupSlugs]
     )
     blockedTopicIds = blockedTopics.map((t) => t.id)
@@ -100,46 +101,46 @@ async function fetchSiteActivity(
   // Single combined query for bets, comments, and new contracts.
   const multiQuery = `
     -- Recent bets
-    SELECT distinct on (cb.created_time) cb.*
+    SELECT cb.*
     FROM contract_bets cb
     WHERE abs(cb.amount) >= $1
-      AND cb.user_id != ALL($2)
-      AND cb.contract_id != ALL($3)
-      AND not cb.is_api
-      AND NOT cb.is_redemption
-    ORDER BY cb.created_time DESC
+      AND cb.user_id not in ($2:list)
+      AND cb.contract_id not in ($3:list)
+      AND coalesce(cb.is_api, 0) = 0
+      AND coalesce(cb.is_redemption, 0) = 0
+    ORDER BY cb.created_time DESC, cb.rowid DESC
     LIMIT $4 OFFSET $5;
 
     -- Recent comments
-    SELECT distinct on (cc.created_time)
+    SELECT
       cc.contract_id,
       cc.comment_id,
       cc.data,
       cc2.data as reply_to_data
     FROM contract_comments cc
-    LEFT JOIN contract_comments cc2 ON cc2.comment_id = cc.data->>'replyToCommentId'
-    WHERE cc.user_id != ALL($2)
-      AND cc.contract_id != ALL($3)
+    LEFT JOIN contract_comments cc2 ON cc2.comment_id = cc.data ->> '$.replyToCommentId'
+    WHERE cc.user_id not in ($2:list)
+      AND cc.contract_id not in ($3:list)
       AND cc.visibility = 'public'
-    ORDER BY cc.created_time DESC
+    ORDER BY cc.created_time DESC, cc.rowid DESC
     LIMIT $4 OFFSET $5;
 
     -- New contracts
-    SELECT distinct on (c.created_time) c.*
+    SELECT c.*
     FROM contracts c
-    WHERE c.creator_id != ALL($2)
-      AND c.id != ALL($3)
-      AND is_valid_contract(c)
+    WHERE c.creator_id not in ($2:list)
+      AND c.id not in ($3:list)
+      AND ${isValidContractSql('c')}
       AND c.deleted = false
       ${
         blockedTopicIds.length > 0
           ? `AND NOT EXISTS (
         SELECT 1 FROM group_contracts gc2
-        WHERE gc2.contract_id = c.id AND gc2.group_id = ANY($6)
+        WHERE gc2.contract_id = c.id AND gc2.group_id in ($6:list)
       )`
           : ''
       }
-    ORDER BY c.created_time DESC
+    ORDER BY c.created_time DESC, c.rowid DESC
     LIMIT $4 OFFSET $5;
   `
 
@@ -153,12 +154,20 @@ async function fetchSiteActivity(
   ])
 
   const recentBets = results[0] || []
-  const recentCommentRecords = (results[1] || []) as {
-    contract_id: string
-    comment_id: string
-    data: CommentWithTotalReplies
-    reply_to_data?: CommentWithTotalReplies
-  }[]
+  // An aliased JSON column comes back as text.
+  const recentCommentRecords = (
+    (results[1] || []) as {
+      contract_id: string
+      comment_id: string
+      data: CommentWithTotalReplies
+      reply_to_data: string | null
+    }[]
+  ).map((rc) => ({
+    ...rc,
+    reply_to_data: rc.reply_to_data
+      ? (JSON.parse(rc.reply_to_data) as CommentWithTotalReplies)
+      : undefined,
+  }))
   const newContracts = results[2] || []
 
   // Filter and process comments
@@ -199,7 +208,7 @@ async function fetchSiteActivity(
       ? pg.manyOrNone<{ parent_id: string; total_replies: number }>(
           `SELECT data->>'replyToCommentId' as parent_id, COUNT(*) as total_replies
            FROM contract_comments
-           WHERE data->>'replyToCommentId' = ANY($1)
+           WHERE data ->> '$.replyToCommentId' in ($1:list)
            GROUP BY parent_id`,
           [parentCommentIds]
         )
@@ -210,8 +219,8 @@ async function fetchSiteActivity(
            and (resolution is null or resolution != 'CANCEL')
            and visibility = 'public'
            and deleted = false
-           and (close_time is null or close_time > now() - interval '1 hour')`,
-          [contractIds],
+           and (close_time is null or close_time > $2)`,
+          [contractIds, Date.now() - HOUR_MS],
           convertContract
         )
       : Promise.resolve([]),

@@ -1,33 +1,19 @@
-import * as mailgun from 'mailgun-js'
-import { tryOrLogError } from 'shared/helpers/try-or-log-error'
 import { log } from './utils'
 
-const initMailgun = () => {
-  const apiKey = process.env.MAILGUN_KEY as string
-  return mailgun({ apiKey, domain: 'mg.manifold.markets' })
-}
+// Phase 6 of the Cloudflare port sends these through Cloudflare Email Service,
+// from a queue, rendered from backend/email-templates. Until then they are
+// written to the log, as sign-in codes are with AUTH_EMAIL_DELIVERY=log.
+
+export type EmailOptions = { from?: string }
 
 export const sendTextEmail = async (
   to: string,
   subject: string,
   text: string,
-  options?: Partial<mailgun.messages.SendData>
+  options?: EmailOptions
 ) => {
-  const data: mailgun.messages.SendData = {
-    ...options,
-    from: options?.from ?? 'Manifold <info@manifold.markets>',
-    to,
-    subject,
-    text,
-    // Don't rewrite urls in plaintext emails
-    'o:tracking-clicks': 'htmlonly',
-  }
-  const mg = initMailgun().messages()
-  const result = await tryOrLogError(mg.send(data))
-  if (result != null) {
-    log(`Sent text email to ${to} with subject ${subject}`)
-  }
-  return result
+  log('email not sent', { to, subject, from: options?.from, text })
+  return null
 }
 
 export const sendTemplateEmail = async (
@@ -35,23 +21,14 @@ export const sendTemplateEmail = async (
   subject: string,
   templateId: string,
   templateData: Record<string, string>,
-  options?: Partial<mailgun.messages.SendTemplateData>
+  options?: EmailOptions
 ) => {
-  const data: mailgun.messages.SendTemplateData = {
-    ...options,
-    from: options?.from ?? 'Manifold <info@manifold.markets>',
+  log('email not sent', {
     to,
     subject,
-    template: templateId,
-    'h:X-Mailgun-Variables': JSON.stringify(templateData),
-    'o:tag': templateId,
-    'o:tracking': true,
-  }
-  log(`Sending template email ${templateId} to ${to} with subject ${subject}`)
-  const mg = initMailgun().messages()
-  const result = await tryOrLogError(mg.send(data))
-  if (result != null) {
-    log(`Sent template email ${templateId} to ${to} with subject ${subject}`)
-  }
-  return result
+    from: options?.from,
+    templateId,
+    templateData,
+  })
+  return null
 }

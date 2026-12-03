@@ -1,6 +1,6 @@
+import { convertGroup } from 'common/db/convert'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { type APIHandler } from './helpers/endpoint'
-import { convertGroup } from 'common/supabase/groups'
 import {
   renderSql,
   select,
@@ -10,8 +10,9 @@ import {
   where,
 } from 'shared/supabase/sql-builder'
 import {
-  constructIlikeQuery,
-  constructPrefixTsQuery,
+  likeContains,
+  likeStartsWith,
+  searchWords,
 } from 'shared/helpers/search'
 import { LiteGroup } from 'common/group'
 
@@ -56,32 +57,45 @@ function getSearchGroupSQL(props: {
   fieldSet?: string
 }) {
   const { term, fieldSet, memberGroupsOnly, uid, addingToContract } = props
+  const isMember = (roles?: string) =>
+    `exists (select 1 from group_members gm
+      where gm.group_id = groups.id and gm.member_id = $1
+      ${roles ? `and gm.role in (${roles})` : ''})`
+  // Topics are few, so names are matched by substring, every word of the
+  // term somewhere in the name; a name starting with the term ranks first.
+  const words = searchWords(term)
 
   return renderSql(
     select(fieldSet ?? '*'),
     from('groups'),
-    memberGroupsOnly && where(`is_group_member(id, $1) or is_admin($1)`, [uid]),
+    memberGroupsOnly &&
+      where(
+        `${isMember()} or exists (select 1 from users where id = $1 and role = 'admin')`,
+        [uid]
+      ),
 
     addingToContract &&
       where(
-        `privacy_status != 'curated' or has_moderator_or_above_role(id, $1)`,
+        `privacy_status != 'curated' or ${isMember(`'admin', 'moderator'`)}`,
         [uid]
       ),
 
     term
       ? [
-          where(
-            `name_fts @@ plainto_tsquery('english', $1)
-             or name_fts @@ to_tsquery('english', $2)
-             or name ilike $3`,
-            [term, constructPrefixTsQuery(term), constructIlikeQuery(term)]
-          ),
-          orderBy('importance_score * similarity($1, name) desc', term),
+          words.length
+            ? words.map((w) =>
+                where(`name like $1 escape '\\'`, [likeContains(w)])
+              )
+            : where('0'),
+          orderBy(`name like $1 escape '\\' desc, importance_score desc`, [
+            likeStartsWith(term),
+          ]),
         ]
       : !uid
       ? orderBy('importance_score desc')
       : orderBy(
-          `importance_score * (CASE WHEN is_group_member(id, '${uid}') THEN 1 ELSE 0.5 END) desc`
+          `importance_score * (case when ${isMember()} then 1 else 0.5 end) desc`,
+          [uid]
         ),
 
     limit(props.limit, props.offset)

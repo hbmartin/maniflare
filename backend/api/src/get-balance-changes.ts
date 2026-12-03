@@ -1,3 +1,4 @@
+import { convertTxn } from 'common/db/convert'
 import { APIHandler } from 'api/helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { Bet } from 'common/bet'
@@ -9,7 +10,6 @@ import {
 } from 'common/balance-change'
 import { Txn } from 'common/txn'
 import { filterDefined } from 'common/util/array'
-import { convertTxn } from 'common/supabase/txns'
 import { toPublicTxn } from 'common/public-txn'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import { isMultiCpmm, MultiContract } from 'common/contract'
@@ -81,56 +81,55 @@ const getTxnBalanceChanges = async (
 
   // The user's newest maxRows txns, plus the rest of the oldest millisecond
   // among them, oldest first. The log sorts by millisecond and keeps a
-  // millisecond's txns oldest first, so this holds every txn a page of
-  // maxRows can show, in the order it shows them; `id` breaks exact ties.
-  // Each side of the transfer reads its own index in time order
+  // millisecond's txns oldest first (in the order they were written: rowid),
+  // so this holds every txn a page of maxRows can show, in the order it shows
+  // them. Each side of the transfer reads its own index in time order
   // (txns_to_created_time, txns_from_created_time); the from side skips
   // self-transfers, so each txn appears once, as with `to_id or from_id`.
   const txns = await pg.map(
     `with newest as (
       select created_time from (
-        (select created_time from txns
+        select created_time from (
+          select created_time from txns
           where to_id = $3
-            and created_time >= millis_to_ts($2)
-            and ($1 is null or created_time < millis_to_ts($1))
+            and created_time >= $2
+            and ($1 is null or created_time < $1)
             and ($4 is null or category = $4)
           order by created_time desc
           limit $5)
         union all
-        (select created_time from txns
+        select created_time from (
+          select created_time from txns
           where from_id = $3
             and to_id <> $3
-            and created_time >= millis_to_ts($2)
-            and ($1 is null or created_time < millis_to_ts($1))
+            and created_time >= $2
+            and ($1 is null or created_time < $1)
             and ($4 is null or category = $4)
           order by created_time desc
           limit $5)
-      ) both_sides
+      )
       order by created_time desc
       limit $5
     ),
     cutoff as (
-      select case
-        when count(*) < $5 then '-infinity'::timestamptz
-        else date_trunc('milliseconds', min(created_time))
-      end as since
+      select case when count(*) < $5 then $2 else min(created_time) end as since
       from newest
     )
-    select * from txns
+    select txns.*, txns.rowid as seq from txns
       where to_id = $3
         and created_time >= (select since from cutoff)
-        and created_time >= millis_to_ts($2)
-        and ($1 is null or created_time < millis_to_ts($1))
+        and created_time >= $2
+        and ($1 is null or created_time < $1)
         and ($4 is null or category = $4)
     union all
-    select * from txns
+    select txns.*, txns.rowid as seq from txns
       where from_id = $3
         and to_id <> $3
         and created_time >= (select since from cutoff)
-        and created_time >= millis_to_ts($2)
-        and ($1 is null or created_time < millis_to_ts($1))
+        and created_time >= $2
+        and ($1 is null or created_time < $1)
         and ($4 is null or category = $4)
-    order by created_time, id`,
+    order by created_time, seq`,
     [before ?? null, after, userId, categoryFilter || null, maxRows],
     (row) => toPublicTxn(convertTxn(row))
   )
@@ -142,12 +141,11 @@ const getTxnBalanceChanges = async (
   )
   const contracts = await getContractsDirect(contractIds, pg)
   const contractsById = new Map(contracts.map((c) => [c.id, c]))
-  const users = await pg.map(
-    `select id, username, name from users
-    where id = any($1)`,
-    [userIds],
-    (row) => row
-  )
+  const users = await pg.manyOrNone<{
+    id: string
+    username: string
+    name: string
+  }>(`select id, username, name from users where id in ($1:list)`, [userIds])
   const usersById = new Map(users.map((u) => [u.id, u]))
   for (const txn of txns) {
     const contractId = getContractIdFromTxn(txn)
@@ -194,8 +192,7 @@ const getLiquidityBalanceChanges = async (
   // - no market: the loop looks the market up by the string data.contractId;
   // - the ante, already shown by its txn: within 100 ms of the market's
   //   creation. As in JS, a JSON null market time counts as 0, and a missing
-  //   one (NaN in JS, null here) never matches, hence `is not true`. Both
-  //   tables' triggers cast createdTime to bigint, so the casts cannot fail.
+  //   one (NaN in JS, null here) never matches, hence `is not true`.
   // - a row of amount 0, which only moves LP shares: no mana moved.
   // Plain `desc` (nulls first) matches the contract_liquidity_user_id index,
   // so the scan stops at the limit; a null created_time already fails the
@@ -203,20 +200,20 @@ const getLiquidityBalanceChanges = async (
   // breaks ties, so every limit agrees.
   const liquidityDocs = await pg.map(
     `select cl.data from contract_liquidity cl
-    join contracts c on c.id = cl.data->>'contractId'
+    join contracts c on c.id = cl.data ->> '$.contractId'
     where cl.user_id = $1
-    and cl.created_time >= millis_to_ts($2)
-    and ($3 is null or cl.created_time < millis_to_ts($3))
-    and cl.data->>'answerId' is not null
-    and jsonb_typeof(cl.data->'contractId') = 'string'
+    and cl.created_time >= $2
+    and ($3 is null or cl.created_time < $3)
+    and cl.data ->> '$.answerId' is not null
+    and json_type(cl.data, '$.contractId') = 'text'
     and (abs(
-      (cl.data->>'createdTime')::numeric
-      - case jsonb_typeof(c.data->'createdTime')
+      (cl.data ->> '$.createdTime')
+      - case json_type(c.data, '$.createdTime')
           when 'null' then 0
-          else (c.data->>'createdTime')::numeric
+          else c.data ->> '$.createdTime'
         end
     ) < 100) is not true
-    and ((cl.data->>'amount')::numeric = 0) is not true
+    and ((cl.data ->> '$.amount') = 0) is not true
     order by cl.created_time desc, cl.liquidity_id desc, cl.contract_id desc
     limit $4`,
     [userId, after, before ?? null, maxRows],
@@ -309,26 +306,26 @@ const getBetBalanceChanges = async (
   } = {}
   await pg.map(
     `select
-       json_agg(cb.data || jsonb_build_object('answerText', a.text)) as bets,
+       json_group_array(json_set(cb.data, '$.answerText', a.text)) as bets,
        c.id,
        c.question,
        c.slug,
        c.visibility,
-       c.data->>'creatorUsername' as creator_username,
-       c.token
+       c.data ->> '$.creatorUsername' as creator_username,
+       c.data ->> '$.token' as token
      from contract_bets cb
         join contracts c on cb.contract_id = c.id
         left join answers a on a.id = cb.answer_id
      where
-        ($1 is null or cb.updated_time < millis_to_ts($1))
-        and cb.updated_time >= millis_to_ts($2)
+        ($1 is null or cb.updated_time < $1)
+        and cb.updated_time >= $2
         and cb.user_id = $3
-     group by c.id;
-    `,
-    [before, after, userId],
+     group by c.id`,
+    [before ?? null, after, userId],
     (row) => {
+      const bets: (Bet & { answerText?: string })[] = JSON.parse(row.bets)
       contractToBets[row.id] = {
-        bets: orderBy(row.bets, (bet) => bet.createdTime, 'asc'),
+        bets: orderBy(bets, (bet) => bet.createdTime, 'asc'),
         contract: {
           question: row.question,
           slug: row.slug,

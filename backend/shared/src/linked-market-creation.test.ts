@@ -83,7 +83,7 @@ type Parent = {
   visibility: string
   deleted: boolean
   resolution: string | null
-  close_time: string | null
+  close_time: number | null
 }
 
 function database(
@@ -103,7 +103,7 @@ function database(
         visibility: 'public',
         deleted: false,
         resolution: null,
-        close_time: new Date(parentCloseTime).toISOString(),
+        close_time: parentCloseTime,
       },
     ])
   )
@@ -172,7 +172,7 @@ function database(
                   name: userName,
                   username: 'alice',
                   balance: 10000,
-                  created_time: new Date(NOW - 86400000).toISOString(),
+                  created_time: NOW - 86400000,
                   data: {},
                 },
               ],
@@ -296,7 +296,7 @@ it('holds the parent lock until creation commits, rejecting a competing reparent
 })
 
 it.each([
-  ['closed', { close_time: new Date(NOW).toISOString() }],
+  ['closed', { close_time: NOW }],
   ['resolved', { resolution: 'YES' }],
   ['unlisted', { visibility: 'unlisted' }],
   ['deleted', { deleted: true }],
@@ -418,7 +418,7 @@ it('survives contention lasting beyond the original two attempts and charges onc
 })
 
 it.each([
-  { close_time: new Date(NOW - 1).toISOString() },
+  { close_time: NOW - 1 },
   { resolution: 'YES' },
   { visibility: 'private' },
 ])(
@@ -493,7 +493,7 @@ it('uses the parent deadline reread under lock unless the creator supplied one',
   // Update after the preflight snapshot, at lock acquisition.
   const changing = database({
     afterLock: async () => {
-      changing.parents.get('game')!.close_time = new Date(revised).toISOString()
+      changing.parents.get('game')!.close_time = revised
     },
   })
   expect((await createMarketHelper(body, auth)).contract.closeTime).toBe(
@@ -536,9 +536,7 @@ describe.each(['STONK', 'BOUNTIED_QUESTION'] as const)(
     it('does not inherit either the preflight or locked parent deadline', async () => {
       const db = database({
         afterLock: async () => {
-          db.parents.get('game')!.close_time = new Date(
-            parentCloseTime + 60_000
-          ).toISOString()
+          db.parents.get('game')!.close_time = parentCloseTime + 60_000
         },
       })
       const { contract } = await createMarketHelper(request(), auth)

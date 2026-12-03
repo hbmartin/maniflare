@@ -2,7 +2,7 @@ import { Cron, CronOptions } from 'croner'
 import { log } from 'shared/monitoring/log'
 import { withMonitoringContext } from 'shared/monitoring/context'
 import * as crypto from 'crypto'
-import { createSupabaseClient } from 'shared/supabase/init'
+import { createSupabaseDirectClient } from 'shared/supabase/init'
 
 // type for scheduled job functions
 export type JobContext = {
@@ -80,17 +80,19 @@ export function createJob(
     const context = { job: name, traceId }
     return await withMonitoringContext(context, async () => {
       log('Starting up.')
-      const db = createSupabaseClient()
+      const pg = createSupabaseDirectClient()
 
       // Get last end/start time in case the function wants to use them.
       // Read before overwriting last_start_time below so the value reflects
       // the PREVIOUS run's start, not the current one.
-      const priorInfo = (
-        await db
-          .from('scheduler_info')
-          .select('last_end_time, last_start_time')
-          .eq('job_name', name)
-      ).data?.[0]
+      const priorInfo = await pg.oneOrNone<{
+        last_end_time: number | null
+        last_start_time: number | null
+      }>(
+        `select last_end_time, last_start_time from scheduler_info
+         where job_name = $1`,
+        [name]
+      )
       const lastEndTimeStamp = priorInfo?.last_end_time
       const lastStartTimeStamp = priorInfo?.last_start_time
       previousRunUnfinished.set(
@@ -101,12 +103,11 @@ export function createJob(
       )
 
       // Update last start time
-      await db
-        .from('scheduler_info')
-        .upsert(
-          { job_name: name, last_start_time: new Date().toISOString() },
-          { onConflict: 'job_name' }
-        )
+      await pg.none(
+        `insert into scheduler_info (job_name, last_start_time) values ($1, $2)
+         on conflict (job_name) do update set last_start_time = excluded.last_start_time`,
+        [name, Date.now()]
+      )
       log(`Last end time: ${lastEndTimeStamp ?? 'never'}`)
 
       const jobPromise = fn({
@@ -121,12 +122,11 @@ export function createJob(
       await jobPromise
       consecutiveFailures.delete(name)
       // Update last end time
-      await db
-        .from('scheduler_info')
-        .upsert(
-          { job_name: name, last_end_time: new Date().toISOString() },
-          { onConflict: 'job_name' }
-        )
+      await pg.none(
+        `insert into scheduler_info (job_name, last_end_time) values ($1, $2)
+         on conflict (job_name) do update set last_end_time = excluded.last_end_time`,
+        [name, Date.now()]
+      )
       log('Shutting down.')
     })
   })

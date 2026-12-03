@@ -64,7 +64,6 @@ jest.mock('./supabase/answers', () => ({
 
 const start = Date.parse('2026-11-11T12:00:00Z')
 let clock = start
-const iso = (ms: number) => new Date(ms).toISOString()
 const ZERO: ProbChanges = { day: 0, week: 0, month: 0 }
 // How far apart the scheduler's frequent runs are.
 const RUN_GAP_MS = 21 * MINUTE_MS
@@ -112,7 +111,7 @@ const fakeDb = (markets: FakeMarket[], bets: Record<string, FakeBet[]>) => {
           index,
           prob: a.prob,
           resolution: a.resolution ?? null,
-          resolution_time: a.resolutionTime ? iso(a.resolutionTime) : null,
+          resolution_time: a.resolutionTime ?? null,
           prob_change_day: a.probChanges.day,
           prob_change_week: a.probChanges.week,
           prob_change_month: a.probChanges.month,
@@ -120,7 +119,7 @@ const fakeDb = (markets: FakeMarket[], bets: Record<string, FakeBet[]>) => {
       ),
     ],
     manyOrNone: async (query: string, values: unknown[]) => {
-      if (query.includes('FROM answers WHERE contract_id = ANY($1)'))
+      if (query.includes('FROM answers WHERE contract_id in ($1:list)'))
         return find(values[0] as string[]).flatMap((m) =>
           (m.answers ?? []).map((a) => ({ contract_id: m.id, answer_id: a.id }))
         )
@@ -132,19 +131,22 @@ const fakeDb = (markets: FakeMarket[], bets: Record<string, FakeBet[]>) => {
       values: unknown[],
       cb: (row: Record<string, unknown>) => unknown
     ) => {
-      if (query.includes('get_cpmm_pool_prob'))
+      if (query.includes('pool_yes'))
         return find(values[0] as string[])
           .filter((m) => !m.answers)
           .map((m) =>
+            // An even pool, so the probability is p.
             cb({
               id: m.id,
-              res_time: m.resolutionTime ? iso(m.resolutionTime) : null,
-              pool_prob: String(m.poolProb),
+              res_time: m.resolutionTime ?? null,
+              pool_yes: 100,
+              pool_no: 100,
+              p: m.poolProb,
               res_prob: resProb(m.resolution),
             })
           )
       if (query.includes('user_trades')) return []
-      if (query.includes('LEFT JOIN LATERAL')) {
+      if (query.includes('prob_before')) {
         const when = values[0] as number
         const contractIds = values[1] as string[]
         lookups.push({ when, contractIds })
@@ -159,7 +161,7 @@ const fakeDb = (markets: FakeMarket[], bets: Record<string, FakeBet[]>) => {
               : [{ contract_id: m.id, prob: probAt(m.id, when) }]
           )
           .filter((row) => row.prob !== undefined)
-          .map((row) => cb({ ...row, prob: String(row.prob) }))
+          .map((row) => cb(row))
       }
       throw new Error('unexpected map query: ' + query)
     },

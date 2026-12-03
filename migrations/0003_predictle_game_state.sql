@@ -1,0 +1,1 @@
+ALTER TABLE `predictle_results` ADD `game_state` text;

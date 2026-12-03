@@ -1,3 +1,4 @@
+import { convertContract } from 'common/db/convert'
 import {
   createSupabaseDirectClient,
   SupabaseDirectClient,
@@ -7,7 +8,6 @@ import {
   isEligibleRelatedMarket,
   materializeEligibleRelatedMarkets,
 } from 'common/related-markets'
-import { convertContract } from 'common/supabase/contracts'
 import { HOUR_MS } from 'common/util/time'
 import { log } from 'shared/monitoring/log'
 import { getContractsDirect } from 'shared/supabase/contracts'
@@ -32,7 +32,7 @@ export const getRelatedMarketsByGroup: APIHandler<
 
   const query = `
     with group_related as (
-      select distinct on (other_contracts.importance_score, other_contracts.slug) 
+      select distinct
         other_contracts.data,
         other_contracts.importance_score,
         other_contracts.slug
@@ -51,12 +51,12 @@ export const getRelatedMarketsByGroup: APIHandler<
         and other_contracts.resolution_time is null
         and other_contracts.visibility = 'public'
         and other_contracts.deleted = false
-        and other_contracts.close_time > now()
+        and other_contracts.close_time > $4
         and other_contracts.id != $1
         and other_contracts.creator_id != contracts.creator_id
     ),
     group_and_creator_related as (
-      select distinct on (other_contracts.importance_score, other_contracts.slug) 
+      select distinct
         other_contracts.data,
         other_contracts.importance_score,
         other_contracts.slug
@@ -75,7 +75,7 @@ export const getRelatedMarketsByGroup: APIHandler<
         and other_contracts.resolution_time is null
         and other_contracts.visibility = 'public'
         and other_contracts.deleted = false
-        and other_contracts.close_time > now()
+        and other_contracts.close_time > $4
         and other_contracts.id != $1
         and other_contracts.creator_id = contracts.creator_id
     ),
@@ -87,11 +87,11 @@ export const getRelatedMarketsByGroup: APIHandler<
     select data
     from combined_results
     order by importance_score desc, slug
-    offset $3 limit $2
+    limit $2 offset $3
   `
   const groupContracts = await pg.map(
     query,
-    [contractId, limit, offset],
+    [contractId, limit, offset, Date.now()],
     convertContract
   )
   const eligibleGroupContracts = groupContracts.filter((contract) =>

@@ -1,3 +1,4 @@
+import { convertBet } from 'common/db/convert'
 import { followContractInternal } from 'api/follow-contract'
 import {
   getUnfilledBets,
@@ -21,10 +22,8 @@ import {
   Visibility,
 } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
-import { isAdminId } from 'common/envs/constants'
 import { noFees } from 'common/fees'
 import { getBetDownToOneMultiBetInfo } from 'common/new-bet'
-import { convertBet } from 'common/supabase/bets'
 import { getAnswerCostFromLiquidity } from 'common/tier'
 import { User } from 'common/user'
 import { filterDefined } from 'common/util/array'
@@ -81,6 +80,7 @@ import {
 import { APIError, APIHandler } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 import { redeemShares } from './redeem-shares'
+import { getUserRole } from 'shared/helpers/auth'
 
 // (GPnn labels cite machine-checked proofs: https://github.com/evand/manifold-math/tree/main/cpmm-multi-2/proofs)
 export const createAnswerCPMM: APIHandler<'market/:contractId/answer'> =
@@ -125,7 +125,7 @@ const verifyContract = async (contractId: string, creatorId: string) => {
   if (
     contract.addAnswersMode === 'ONLY_CREATOR' &&
     contract.creatorId !== creatorId &&
-    !isAdminId(creatorId)
+    (await getUserRole(createSupabaseDirectClient(), creatorId)) !== 'admin'
   ) {
     throw new APIError(403, 'Only the creator or an admin can create an answer')
   }

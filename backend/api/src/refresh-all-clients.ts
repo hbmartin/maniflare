@@ -1,13 +1,13 @@
-import { isAdminId } from 'common/envs/constants'
-import { broadcast } from 'shared/websockets/server'
+import { broadcast } from 'shared/websockets/broadcast'
 import { type APIHandler, APIError } from './helpers/endpoint'
+import { isAdmin } from 'shared/helpers/auth'
 
 export const refreshAllClients: APIHandler<'refresh-all-clients'> = async (
   { message },
   auth
 ) => {
-  if (!isAdminId(auth.uid))
-    throw new APIError(403, 'Only Manifold team members can refresh clients')
+  if (!isAdmin(auth))
+    throw new APIError(403, 'Only an admin can refresh clients')
 
   broadcast('refresh-all-clients', { time: Date.now(), message })
 }

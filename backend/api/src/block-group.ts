@@ -12,7 +12,7 @@ export const blockGroup: APIHandler<'group/:slug/block'> = async (
     `select id from groups where slug = $1`,
     slug
   )
-  if (group.id) {
+  if (group?.id) {
     await pg.none(
       `delete
        from group_members

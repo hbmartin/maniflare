@@ -1,4 +1,3 @@
-import { Request, Response } from 'express'
 import { getPrivateUser } from 'shared/utils'
 import { PrivateUser } from 'common/user'
 import { DOMAIN } from 'common/envs/constants'
@@ -21,22 +20,20 @@ import {
 // POST to the link with the params in the query string is also the RFC 8058
 // one-click form. Only a correctly signed link changes anything; any other
 // link points to the notification settings page.
-export const unsubscribe = async (req: Request, res: Response) => {
-  const { id, type, sig } = req.query
-  if (typeof id !== 'string' || !id || typeof type !== 'string' || !type) {
-    res.status(400).send('Empty or invalid id or subscription type parameter.')
-    return
-  }
-  if (!Object.prototype.hasOwnProperty.call(NOTIFICATION_DESCRIPTIONS, type)) {
-    res.status(400).send('Invalid subscription type parameter.')
-    return
-  }
+export const unsubscribe = async (req: Request): Promise<Response> => {
+  const query = new URL(req.url).searchParams
+  const id = query.get('id')
+  const type = query.get('type')
+  const sig = query.get('sig') ?? undefined
+  if (!id || !type)
+    return text('Empty or invalid id or subscription type parameter.', 400)
+  if (!Object.prototype.hasOwnProperty.call(NOTIFICATION_DESCRIPTIONS, type))
+    return text('Invalid subscription type parameter.', 400)
   const notificationSubscriptionType = type as notification_preference
   const description = NOTIFICATION_DESCRIPTIONS[notificationSubscriptionType]
-  res.set('Cache-Control', 'no-store')
 
   if (!verifyUnsubscribe(id, type, sig)) {
-    res.send(
+    return html(
       page(
         `<p>This link can't change your email settings. You can turn off
         <b>${escapeHtml(description.detailed)}</b> emails, or all emails, on
@@ -46,7 +43,6 @@ export const unsubscribe = async (req: Request, res: Response) => {
         )}">Manage notification settings</a></p>`
       )
     )
-    return
   }
 
   const optOutAllType: notification_preference = 'opt_out_all'
@@ -57,7 +53,7 @@ export const unsubscribe = async (req: Request, res: Response) => {
     const what = wantsToOptOutAll
       ? 'all non-essential Manifold emails'
       : `emails about: <b>${escapeHtml(description.detailed)}</b>`
-    res.send(
+    return html(
       page(
         `<p>Unsubscribe from ${what}?</p>
         <form method="post" action="${escapeHtml(thisUrl)}">
@@ -65,14 +61,12 @@ export const unsubscribe = async (req: Request, res: Response) => {
         </form>`
       )
     )
-    return
   }
 
   const user = await getPrivateUser(id)
 
   if (!user) {
-    res.send(page(`<p>This account is not subscribed to these emails.</p>`))
-    return
+    return html(page(`<p>This account is not subscribed to these emails.</p>`))
   }
 
   const previousDestinations = [
@@ -108,17 +102,16 @@ export const unsubscribe = async (req: Request, res: Response) => {
   )}">Manage the rest of your notification settings</a></p>`
 
   if (wantsToOptOutAll) {
-    res.send(
+    return html(
       page(
         `<p>You've opted out of all non-essential email notifications.</p>
         ${settingsLink}`
       )
     )
-    return
   }
 
   const optOutAllUrl = getUnsubscribeUrl(id, optOutAllType)
-  res.send(
+  return html(
     page(
       `<p>You've been unsubscribed from emails about:
       <b>${escapeHtml(description.detailed)}</b></p>
@@ -129,6 +122,14 @@ export const unsubscribe = async (req: Request, res: Response) => {
     )
   )
 }
+
+const NO_STORE = { 'cache-control': 'no-store' }
+const text = (body: string, status: number) =>
+  new Response(body, { status, headers: NO_STORE })
+const html = (body: string) =>
+  new Response(body, {
+    headers: { ...NO_STORE, 'content-type': 'text/html; charset=utf-8' },
+  })
 
 const escapeHtml = (text: string) =>
   text

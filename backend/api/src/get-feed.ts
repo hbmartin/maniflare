@@ -1,8 +1,8 @@
+import { convertContract } from 'common/db/convert'
 import { uniqBy } from 'lodash'
 
 import { APIHandler } from 'api/helpers/endpoint'
 import { Contract } from 'common/contract'
-import { convertContract } from 'common/supabase/contracts'
 import { PrivateUser } from 'common/user'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { privateUserBlocksSql } from 'shared/supabase/search-contracts'
@@ -44,16 +44,17 @@ export async function fetchFeed(
   userId: string | undefined,
   privateUser: PrivateUser | undefined
 ) {
+  const now = Date.now()
   const baseQuery = () => [
     select(contractColumnsToSelect),
     from('contracts'),
-    where('(close_time is null or close_time > now())'),
+    where('(close_time is null or close_time > $1)', [now]),
     where('resolution_time is null'),
     where(`visibility = 'public'`),
     where('deleted = false'),
     where(`outcome_type not in ('STONK', 'BOUNTIED_QUESTION')`),
     (ignoreContractIds?.length ?? 0) > 0 &&
-      where(`id <> all(array[$1])`, [ignoreContractIds]),
+      where(`id not in ($1:list)`, [ignoreContractIds]),
     privateUser && privateUserBlocksSql(privateUser),
     order('importance_score desc'),
     lim(limit, offset),

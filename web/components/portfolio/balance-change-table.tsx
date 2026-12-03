@@ -653,7 +653,7 @@ const txnTitle = (change: TxnBalanceChange) => {
     case 'QUEST_REWARD':
       return questType ? questTypeToDescription(questType) : ''
     case 'ADMIN_REWARD':
-      return 'Mod task completed'
+      return change.description ?? 'Granted by an Admin'
     case 'LOAN':
       return 'Loan'
     case 'MARGIN_LOAN':
@@ -683,7 +683,7 @@ const txnTypeToDescription = (txnCategory: string) => {
     case 'SIGNUP_BONUS':
       return 'New user bonuses'
     case 'ADMIN_REWARD':
-      return 'Thank you!'
+      return 'Admin grants'
     case 'QUEST_REWARD':
       return 'Quests'
     case 'CONTRACT_UNDO_RESOLUTION_PAYOUT':

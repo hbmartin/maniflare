@@ -1,3 +1,4 @@
+import { convertAnswer, convertBet, convertContract } from 'common/db/convert'
 import {
   calculateMetricsByContractAndAnswer,
   calculateMetricsFromProbabilityChanges,
@@ -5,8 +6,6 @@ import {
 } from 'common/calculate-metrics'
 import { Contract, CPMMMultiContract, isMultiCpmm } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
-import { convertBet } from 'common/supabase/bets'
-import { convertAnswer, convertContract } from 'common/supabase/contracts'
 import { hasSignificantDeepChanges } from 'common/util/object'
 import { DAY_MS } from 'common/util/time'
 import { chunk, groupBy, sortBy, sumBy, uniq, uniqBy } from 'lodash'
@@ -39,17 +38,17 @@ export async function updateUserMetricPeriods(
     with recent_bets as (
       select distinct contract_id
       from contract_bets
-      where created_time > now() - interval '${daysAgo} day'
+      where created_time > $1
     ),
     recent_contracts as (
       select distinct id as contract_id
       from contracts
-      where resolution_time > now() - interval '${daysAgo} day'
+      where resolution_time > $1
     ),
     recent_answers as (
       select distinct a.contract_id
       from answers a
-      where a.resolution_time > now() - interval '${daysAgo} day'
+      where a.resolution_time > $1
     )
     select distinct contract_id
     from (
@@ -60,7 +59,7 @@ export async function updateUserMetricPeriods(
       select contract_id from recent_answers
     ) as combined_contracts;
     `,
-        [],
+        [now - daysAgo * DAY_MS],
         (r) => r.contract_id as string
       )
   log('Loading active users...')
@@ -331,7 +330,7 @@ const getContractIdsWithRecentMetricActivity = async (
     where cb.user_id in ($1:list)
       and cb.created_time > $2
     `,
-    [userIds, new Date(since).toISOString()],
+    [userIds, since],
     (r) => r.contract_id as string
   )
 
@@ -356,12 +355,12 @@ const getContractMetricsWithoutRecentActivity = async (
     join contracts c on ucm.contract_id = c.id
     left join answers a on ucm.answer_id = a.id
     where ucm.user_id in ($1:list)
-      and ucm.has_shares = true
+      and ucm.has_shares = 1
       and (c.resolution_time is null or c.resolution_time > $2)
-      and (a is null or a.resolution_time is null or a.resolution_time > $2)
+      and (a.id is null or a.resolution_time is null or a.resolution_time > $2)
       ${excludeClause}
     `,
-    [userIds, new Date(since).toISOString(), contractIdsWithRecentActivity],
+    [userIds, since, contractIdsWithRecentActivity],
     (r) =>
       ({
         id: r.id as number,
@@ -393,11 +392,11 @@ const getUnresolvedOrRecentlyResolvedBets = async (
     where
       cb.user_id in ($1:list)
       and cb.contract_id in ($3:list)
-      and (c.mechanism not in ${MULTI_CPMM_MECHANISMS_SQL} or not cb.is_redemption)
+      and (c.mechanism not in ${MULTI_CPMM_MECHANISMS_SQL} or coalesce(cb.is_redemption, 0) = 0)
       and (c.resolution_time is null or c.resolution_time > $2)
-      and (a is null or a.resolution_time is null or a.resolution_time > $2)
+      and (a.id is null or a.resolution_time is null or a.resolution_time > $2)
     `,
-    [userIds, new Date(since).toISOString(), contractIds],
+    [userIds, since, contractIds],
     convertBet
   )
 

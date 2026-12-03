@@ -1,4 +1,3 @@
-import { Row } from './supabase/utils'
 import { JSONContent } from '@tiptap/core'
 import { z, ZodRawShape } from 'zod'
 import { contentSchema, coerceBoolean } from './api/zod-types'
@@ -17,7 +16,21 @@ export type Group = {
   importanceScore: number // native col only
 }
 
-export type GroupResponse = Row<'groups'>
+// Written out rather than derived from the D1 schema, which imports this
+// module's types (deriving would make the types circular).
+/** A row of the groups table. */
+export type GroupResponse = {
+  id: string
+  slug: string
+  name: string
+  about: NonNullable<Group['about']> | null
+  banner_url: string | null
+  creator_id: string | null
+  privacy_status: PrivacyStatusType | null
+  importance_score: number | null
+  total_members: number | null
+  created_time: number
+}
 
 export type PrivacyStatusType = 'public' | 'curated'
 export const MAX_GROUP_NAME_LENGTH = 75

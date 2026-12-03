@@ -1,3 +1,4 @@
+import { convertTxn } from 'common/db/convert'
 import { APIError } from 'common/api/utils'
 import { Answer } from 'common/answer'
 import {
@@ -7,7 +8,6 @@ import {
 import { calculateUpdatedMetricsForContracts } from 'common/calculate-metrics'
 import {
   Contract,
-  contractPath,
   ContractToken,
   CPMMMultiContract,
   isMultiCpmm,
@@ -15,12 +15,10 @@ import {
 } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
 import { PROFIT_FEE_FRACTION } from 'common/economy'
-import { isAdminId, isModId } from 'common/envs/constants'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import { getPayouts, groupPayoutsByUser, Payout } from 'common/payouts'
 import { LOAN_DAILY_INTEREST_RATE, MS_PER_DAY } from 'common/loans'
 import { getLoanTrackingForContract } from './helpers/user-contract-loans'
-import { convertTxn } from 'common/supabase/txns'
 import { CancelUniqueBettorBonusTxn, Txn } from 'common/txn'
 import { User } from 'common/user'
 import { sumExactlyIfPossible } from 'common/util/math'
@@ -48,7 +46,6 @@ import {
   getContractAndMetricsAndLiquidities,
   isProd,
   log,
-  revalidateStaticProps,
 } from './utils'
 import {
   broadcastUpdatedContract,
@@ -355,11 +352,7 @@ export const resolveMarketHelper = async (
       ${updateMetricsQuery}; -- 4
       `)
     const userUpdates = results[0] as UserUpdate[]
-    if (
-      outcome === 'CANCEL' &&
-      !isAdminId(resolver.id) &&
-      !isModId(resolver.id)
-    ) {
+    if (outcome === 'CANCEL' && !resolver.role) {
       checkForNegativeBalancesAndPayouts(userUpdates, balanceUpdates)
     }
 
@@ -400,7 +393,6 @@ export const resolveMarketHelper = async (
     contractId: resolvedContract.id,
   })
 
-  await revalidateStaticProps(contractPath(resolvedContract))
   const userIdToContractMetric = keyBy(
     updatedContractMetrics.filter((m) =>
       answerId ? m.answerId === answerId : m.answerId == null

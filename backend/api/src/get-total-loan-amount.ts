@@ -7,7 +7,7 @@ import {
 import {
   getUnresolvedContractMetricsContractsAnswers,
 } from 'shared/update-user-portfolio-histories-core'
-import { keyBy } from 'lodash'
+import { keyBy, uniq } from 'lodash'
 import {
   getLoanTrackingRows,
 } from 'shared/helpers/user-contract-loans'
@@ -38,7 +38,7 @@ export const getTotalLoanAmount: APIHandler<'get-total-loan-amount'> = async (
   }
 
   // Get loan tracking data
-  const contractIds = [...new Set(metricsWithLoans.map((m) => m.contractId))]
+  const contractIds = uniq(metricsWithLoans.map((m) => m.contractId))
   const loanTracking = await getLoanTrackingRows(pg, user.id, contractIds)
   const trackingByKey = keyBy(
     loanTracking,

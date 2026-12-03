@@ -22,6 +22,7 @@
 // (insertZeroAmountLimitBet), any other with the bulk insert. Markets are rows
 // for the filter and in-memory stand-ins for onCreateBets; users and the
 // notification are stand-ins. No live database or network is used.
+import { convertBet } from 'common/db/convert'
 import { PGlite } from '@electric-sql/pglite'
 
 jest.mock('shared/supabase/init', () => ({
@@ -71,7 +72,6 @@ import { Bet } from 'common/bet'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
 import { noFees } from 'common/fees'
-import { convertBet } from 'common/supabase/bets'
 import { User } from 'common/user'
 import { createBetReplyToCommentNotification } from 'shared/create-notification'
 import {

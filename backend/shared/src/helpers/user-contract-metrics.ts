@@ -1,3 +1,4 @@
+import type { Insert } from 'common/db/types'
 import { keyBy, uniq, uniqBy } from 'lodash'
 import {
   calculateAnswerMetricsWithNewBetsOnly,
@@ -9,9 +10,11 @@ import {
   SupabaseDirectClient,
 } from 'shared/supabase/init'
 import { ContractMetric } from 'common/contract-metric'
-import { Tables } from 'common/supabase/utils'
 import { log } from 'shared/utils'
 import { filterDefined } from 'common/util/array'
+
+// The unique index: answer_key is answer_id, or '' for a market's own row.
+const METRICS_CONFLICT = `conflict (user_id, contract_id, answer_key)`
 
 // Generates a unique key for deduplication matching the DB constraint
 const getMetricKey = (m: Omit<ContractMetric, 'id'>) =>
@@ -33,7 +36,7 @@ const getColumnsFromMetrics = (metrics: Omit<ContractMetric, 'id'>[]) =>
         answer_id: m.answerId,
         loan: m.loan,
         margin_loan: m.marginLoan ?? 0,
-      } as Tables['user_contract_metrics']['Insert'])
+      } as Insert<'user_contract_metrics'>)
   )
 
 export async function bulkUpdateContractMetrics(
@@ -56,7 +59,7 @@ export async function bulkUpdateContractMetrics(
     'user_contract_metrics',
     [],
     getColumnsFromMetrics(deduped),
-    `CONFLICT (user_id, contract_id, coalesce(answer_id, ''))`
+    METRICS_CONFLICT
   )
 }
 export function bulkUpdateContractMetricsQuery(
@@ -81,15 +84,15 @@ export function bulkUpdateContractMetricsQuery(
     'user_contract_metrics',
     [],
     getColumnsFromMetrics(deduped),
-    `CONFLICT (user_id, contract_id, coalesce(answer_id, ''))`,
+    METRICS_CONFLICT,
     options?.preserveFrom
       ? {
+          // Keep the stored `from` when the new metric has none.
           data: `case
-            when excluded.data ? 'from' then excluded.data
-            when user_contract_metrics.data ? 'from'
-              then excluded.data || jsonb_build_object(
-                'from', user_contract_metrics.data->'from'
-              )
+            when json_type(excluded.data, '$.from') is not null then excluded.data
+            when json_type(user_contract_metrics.data, '$.from') is not null
+              then json_set(excluded.data, '$.from',
+                json(user_contract_metrics.data -> '$.from'))
             else excluded.data
           end`,
         }
@@ -176,7 +179,7 @@ export const getContractMetrics = async (
   const hasAnswerIds = answerIds.length > 0
   const answerConditions: string[] = []
   if (hasAnswerIds) {
-    answerConditions.push('answer_id = any ($3)')
+    answerConditions.push('answer_id in ($3:list)')
   }
   if (includeNullAnswer) {
     answerConditions.push('answer_id is null')
@@ -190,7 +193,7 @@ export const getContractMetrics = async (
   return await pg.map<ContractMetric>(
     `select data, margin_loan, loan from user_contract_metrics
        where contract_id = $1
-         and user_id = any ($2)
+         and user_id in ($2:list)
          and ${answerClause}
     `,
     [contractId, userIds, hasAnswerIds ? answerIds : null],
@@ -210,9 +213,9 @@ export const getContractMetricsForContract = async (
   return await pg.map<ContractMetric>(
     `select data, margin_loan, loan from user_contract_metrics
        where contract_id = $1
-         and ($2 is null or answer_id = any ($2))
+         ${answerIds?.length ? 'and answer_id in ($2:list)' : ''}
     `,
-    [contractId, answerIds?.length ? answerIds : null],
+    [contractId, answerIds],
     (row) =>
       ({
         ...row.data,

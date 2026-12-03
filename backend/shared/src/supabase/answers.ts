@@ -1,6 +1,6 @@
+import { convertAnswer } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { Answer } from 'common/answer'
-import { convertAnswer } from 'common/supabase/contracts'
-import { millisToTs, Row } from 'common/supabase/utils'
 import { removeUndefinedProps } from 'common/util/object'
 import { groupBy, mapValues, sortBy } from 'lodash'
 import {
@@ -98,7 +98,7 @@ export const getAnswersForContract = async (
   // Answers must be sorted by index, or you get non-deterministic results
   return await pg.map(
     `select * from answers where contract_id = $1
-            order by index`,
+            order by "index"`,
     [contractId],
     convertAnswer
   )
@@ -199,14 +199,10 @@ export const answerToRow = (answer: Omit<Answer, 'id'> & { id?: string }) => {
     prob: answer.prob,
     total_liquidity: answer.totalLiquidity,
     subsidy_pool: answer.subsidyPool,
-    created_time: answer.createdTime
-      ? millisToTs(answer.createdTime) + '::timestamptz'
-      : undefined,
+    created_time: answer.createdTime || undefined,
     is_other: answer.isOther,
     resolution: answer.resolution,
-    resolution_time: answer.resolutionTime
-      ? millisToTs(answer.resolutionTime) + '::timestamptz'
-      : undefined,
+    resolution_time: answer.resolutionTime || undefined,
     resolution_probability: answer.resolutionProbability,
     resolver_id: answer.resolverId,
     prob_change_day: answer.probChanges?.day,

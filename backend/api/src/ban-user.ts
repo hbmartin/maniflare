@@ -1,20 +1,23 @@
 import { APIError, type APIHandler } from 'api/helpers/endpoint'
-import { isAdminId } from 'common/envs/constants'
 import { BanType, UserBan } from 'common/user'
 import { trackPublicEvent } from 'shared/analytics'
-import { throwErrorIfNotMod } from 'shared/helpers/auth'
+import { throwErrorIfNotMod, getUserRole } from 'shared/helpers/auth'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { updateUser } from 'shared/supabase/users'
 import { FieldVal } from 'shared/supabase/utils'
 import { getUser, log } from 'shared/utils'
+import { NOW_MS } from 'shared/db/sql'
 
 // Get active bans for a user (not ended)
-async function getActiveUserBans(pg: ReturnType<typeof createSupabaseDirectClient>, userId: string): Promise<UserBan[]> {
+async function getActiveUserBans(
+  pg: ReturnType<typeof createSupabaseDirectClient>,
+  userId: string
+): Promise<UserBan[]> {
   return pg.manyOrNone<UserBan>(
     `SELECT * FROM user_bans
      WHERE user_id = $1
        AND ended_at IS NULL
-       AND (end_time IS NULL OR end_time > now())
+       AND (end_time IS NULL OR end_time > ${NOW_MS})
      ORDER BY created_at DESC`,
     [userId]
   )
@@ -27,13 +30,12 @@ async function createBan(
   banType: BanType,
   reason: string,
   createdBy: string,
-  endTime?: Date
-): Promise<UserBan> {
-  return pg.one<UserBan>(
+  endTime?: number
+): Promise<void> {
+  await pg.none(
     `INSERT INTO user_bans (user_id, ban_type, reason, created_by, end_time)
-     VALUES ($1, $2, $3, $4, $5)
-     RETURNING *`,
-    [userId, banType, reason, createdBy, endTime?.toISOString() ?? null]
+     VALUES ($1, $2, $3, $4, $5)`,
+    [userId, banType, reason, createdBy, endTime ?? null]
   )
 }
 
@@ -45,7 +47,7 @@ async function endAllBans(
 ): Promise<number> {
   const result = await pg.result(
     `UPDATE user_bans
-     SET ended_by = $1, ended_at = now()
+     SET ended_by = $1, ended_at = ${NOW_MS}
      WHERE user_id = $2
        AND ended_at IS NULL
        AND ban_type != 'modAlert'`,
@@ -63,7 +65,7 @@ async function endBansByType(
 ): Promise<number> {
   const result = await pg.result(
     `UPDATE user_bans
-     SET ended_by = $1, ended_at = now()
+     SET ended_by = $1, ended_at = ${NOW_MS}
      WHERE user_id = $2
        AND ban_type = $3
        AND ended_at IS NULL`,
@@ -73,10 +75,21 @@ async function endBansByType(
 }
 
 export const banuser: APIHandler<'ban-user'> = async (props, auth) => {
-  const { userId, unban, bans, unbanTimes, reason, modAlert, allowUsernameChange, removeAllBans, clearAlertId } = props
+  const {
+    userId,
+    unban,
+    bans,
+    unbanTimes,
+    reason,
+    modAlert,
+    allowUsernameChange,
+    removeAllBans,
+    clearAlertId,
+  } = props
   const pg = createSupabaseDirectClient()
-  throwErrorIfNotMod(auth.uid)
-  if (isAdminId(userId)) throw new APIError(403, 'Cannot ban admin')
+  throwErrorIfNotMod(auth)
+  if ((await getUserRole(pg, userId)) === 'admin')
+    throw new APIError(403, 'Cannot ban admin')
 
   const user = await getUser(userId)
   if (!user) throw new APIError(404, 'User not found')
@@ -84,7 +97,7 @@ export const banuser: APIHandler<'ban-user'> = async (props, auth) => {
   // Handle clearing a specific mod alert by ID
   if (clearAlertId !== undefined) {
     await pg.none(
-      `UPDATE user_bans SET ended_by = $1, ended_at = now()
+      `UPDATE user_bans SET ended_by = $1, ended_at = ${NOW_MS}
        WHERE id = $2 AND user_id = $3 AND ban_type = 'modAlert' AND ended_at IS NULL`,
       [auth.uid, clearAlertId, userId]
     )
@@ -111,7 +124,11 @@ export const banuser: APIHandler<'ban-user'> = async (props, auth) => {
     await updateUser(pg, userId, {
       isBannedFromPosting: false,
     })
-    await trackPublicEvent(auth.uid, 'unban user', { userId, removeAll: true, bansEnded: count })
+    await trackPublicEvent(auth.uid, 'unban user', {
+      userId,
+      removeAll: true,
+      bansEnded: count,
+    })
     log('removed all bans', userId, { bansEnded: count })
     return { success: true }
   }
@@ -130,7 +147,7 @@ export const banuser: APIHandler<'ban-user'> = async (props, auth) => {
 
         // Create new ban
         const endTime = unbanTimes?.[typedBanType]
-          ? new Date(unbanTimes[typedBanType]!)
+          ? new Date(unbanTimes[typedBanType]!).getTime()
           : undefined
 
         await createBan(
@@ -162,12 +179,22 @@ export const banuser: APIHandler<'ban-user'> = async (props, auth) => {
     // Update legacy isBannedFromPosting - only true if ALL THREE ban types are permanently applied
     // Otherwise, clear it so the frontend can use the new granular ban system
     const activeBans = await getActiveUserBans(pg, userId)
-    const blockingBans = activeBans.filter(b => b.ban_type !== 'modAlert')
-    const hasPermanentPosting = blockingBans.some(b => b.ban_type === 'posting' && !b.end_time)
-    const hasPermanentMarketControl = blockingBans.some(b => b.ban_type === 'marketControl' && !b.end_time)
-    const hasPermanentTrading = blockingBans.some(b => b.ban_type === 'trading' && !b.end_time)
+    const blockingBans = activeBans.filter((b) => b.ban_type !== 'modAlert')
+    const hasPermanentPosting = blockingBans.some(
+      (b) => b.ban_type === 'posting' && !b.end_time
+    )
+    const hasPermanentMarketControl = blockingBans.some(
+      (b) => b.ban_type === 'marketControl' && !b.end_time
+    )
+    const hasPermanentTrading = blockingBans.some(
+      (b) => b.ban_type === 'trading' && !b.end_time
+    )
 
-    if (hasPermanentPosting && hasPermanentMarketControl && hasPermanentTrading) {
+    if (
+      hasPermanentPosting &&
+      hasPermanentMarketControl &&
+      hasPermanentTrading
+    ) {
       await updateUser(pg, userId, { isBannedFromPosting: true })
     } else {
       // Clear legacy field - partial/temporary bans are shown via the new system
@@ -175,21 +202,35 @@ export const banuser: APIHandler<'ban-user'> = async (props, auth) => {
     }
 
     if (bannedTypes.length > 0) {
-      await trackPublicEvent(auth.uid, 'ban user', { userId, bans: bannedTypes })
+      await trackPublicEvent(auth.uid, 'ban user', {
+        userId,
+        bans: bannedTypes,
+      })
     }
     if (unbannedTypes.length > 0) {
-      await trackPublicEvent(auth.uid, 'unban user', { userId, bans: unbannedTypes })
+      await trackPublicEvent(auth.uid, 'unban user', {
+        userId,
+        bans: unbannedTypes,
+      })
     }
-    log('updated user bans', userId, { added: bannedTypes, removed: unbannedTypes })
+    log('updated user bans', userId, {
+      added: bannedTypes,
+      removed: unbannedTypes,
+    })
   }
 
   // Handle standalone username change permission toggle
   if (!bans && allowUsernameChange !== undefined) {
     if (allowUsernameChange === true && user.canChangeUsername === false) {
       // Use FieldVal.delete() to remove the key from JSONB - setting undefined doesn't work
-      await updateUser(pg, userId, { canChangeUsername: FieldVal.delete() } as any)
+      await updateUser(pg, userId, {
+        canChangeUsername: FieldVal.delete(),
+      } as any)
       log('re-enabling username changes for user', userId)
-    } else if (allowUsernameChange === false && user.canChangeUsername !== false) {
+    } else if (
+      allowUsernameChange === false &&
+      user.canChangeUsername !== false
+    ) {
       await updateUser(pg, userId, { canChangeUsername: false })
       log('restricting username changes for user', userId)
     }

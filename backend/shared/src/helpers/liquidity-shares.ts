@@ -1,3 +1,4 @@
+import { convertLiquidity } from 'common/db/convert'
 import { answerP } from 'common/answer'
 import { APIError } from 'common/api/utils'
 import {
@@ -20,7 +21,6 @@ import {
   getPendingReconciliation,
   getPendingWriteSlack,
 } from 'common/liquidity-units'
-import { convertLiquidity } from 'common/supabase/liquidity'
 import { SupabaseTransaction } from 'shared/supabase/init'
 import { insertLiquidity } from 'shared/supabase/liquidity'
 import { getContract } from 'shared/utils'

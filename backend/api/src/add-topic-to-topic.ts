@@ -1,8 +1,6 @@
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIError, APIHandler } from './helpers/endpoint'
-import { isAdminId, isModId } from 'common/envs/constants'
-import { revalidateStaticProps } from 'shared/utils'
-import { groupPath } from 'common/group'
+import { isAdmin, isMod } from 'shared/helpers/auth'
 
 export const addOrRemoveTopicFromTopic: APIHandler<
   'group/by-id/:topId/group/:bottomId'
@@ -11,7 +9,7 @@ export const addOrRemoveTopicFromTopic: APIHandler<
 
   const pg = createSupabaseDirectClient()
 
-  if (!isModId(auth.uid) && !isAdminId(auth.uid)) {
+  if (!isMod(auth) && !isAdmin(auth)) {
     throw new APIError(
       403,
       'You do not have permission to update group relationships'
@@ -29,19 +27,5 @@ export const addOrRemoveTopicFromTopic: APIHandler<
       [topId, bottomId]
     )
   }
-  const continuation = async () => {
-    const data = await pg.many(
-      `select slug from groups where id = $1 or id = $2`,
-      [topId, bottomId]
-    )
-    await Promise.all([
-      revalidateStaticProps(groupPath(data[0].slug)),
-      revalidateStaticProps(groupPath(data[1].slug)),
-    ])
-  }
-
-  return {
-    result: { status: 'success' },
-    continue: continuation,
-  }
+  return { status: 'success' }
 }

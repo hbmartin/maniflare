@@ -6,7 +6,7 @@ export const superBanUser: APIHandler<'super-ban-user'> = async (
   { userId },
   auth
 ) => {
-  throwErrorIfNotMod(auth.uid)
+  throwErrorIfNotMod(auth)
   const result = await superBanUserCore(
     userId,
     auth.uid,

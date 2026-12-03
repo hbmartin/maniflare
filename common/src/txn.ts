@@ -340,14 +340,14 @@ type UndoResolutionFee = {
   }
 }
 
+// Mana an Admin grants a User; the Admin's message is the description.
 type AdminReward = {
   category: 'ADMIN_REWARD'
   fromType: 'BANK'
   toType: 'USER'
   token: 'M$'
   data: {
-    reportId: number
-    updateType: string
+    grantedBy: string
   }
 }
 

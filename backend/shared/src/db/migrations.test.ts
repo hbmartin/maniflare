@@ -158,4 +158,106 @@ describeSqlite('D1 migrations', () => {
       { user_id: 'u3', rank: 1 },
     ])
   })
+
+  describe('full-text search', () => {
+    const setContract = (id: string, data: Record<string, unknown>) =>
+      db
+        .prepare(
+          `insert into contracts (id, data) values (?, ?)
+           on conflict (id) do update set data = excluded.data`
+        )
+        .all(id, JSON.stringify(data))
+    const matching = (table: string, idColumn: string, query: string) =>
+      db
+        .prepare(
+          `select ${idColumn} as id from ${table} where ${table} match ? order by rank`
+        )
+        .all(query)
+        .map((r) => r.id)
+    const description = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'Resolves by the central bank' }],
+        },
+        {
+          type: 'bulletList',
+          content: [
+            {
+              type: 'listItem',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: 'Mortgages excluded' }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    }
+
+    it("indexes a Market's question, stemmed, and its description with its creator", () => {
+      setContract('m1', {
+        question: 'Will the Fed cut rates?',
+        creatorName: 'Alice Smith',
+        description,
+      })
+      setContract('m2', { question: 'Who wins?', description: 'Plain rates' })
+
+      expect(
+        matching('contracts_fts', 'contract_id', 'question : rate')
+      ).toEqual(['m1'])
+      expect(
+        matching('contracts_fts', 'contract_id', 'description : mortgage')
+      ).toEqual(['m1'])
+      expect(
+        matching('contracts_fts', 'contract_id', 'description : alice')
+      ).toEqual(['m1'])
+      expect(
+        matching('contracts_fts', 'contract_id', 'description : plain')
+      ).toEqual(['m2'])
+      expect(matching('contracts_fts', 'contract_id', '"cu"*')).toEqual(['m1'])
+    })
+
+    it('follows edits and deletes, but not trades', () => {
+      setContract('m1', { question: 'Old words', prob: 0.5 })
+      const entry = () =>
+        db.prepare(`select rowid, question from contracts_fts`).all()
+      const before = entry()
+      setContract('m1', { question: 'Old words', prob: 0.7 })
+      // A trade changes only the probability: the entry isn't rewritten.
+      expect(entry()).toEqual(before)
+
+      setContract('m1', { question: 'New words', prob: 0.7 })
+      expect(matching('contracts_fts', 'contract_id', 'old')).toEqual([])
+      expect(matching('contracts_fts', 'contract_id', 'new')).toEqual(['m1'])
+
+      db.exec(`delete from contracts where id = 'm1'`)
+      expect(entry()).toEqual([])
+    })
+
+    it('indexes answers and Users', () => {
+      db.exec(
+        `insert into answers (id, contract_id, text) values ('a1', 'm1', 'Running mate')`
+      )
+      expect(matching('answers_fts', 'contract_id', 'run')).toEqual(['m1'])
+      db.exec(`update answers set text = 'Vice president' where id = 'a1'`)
+      expect(matching('answers_fts', 'answer_id', 'run')).toEqual([])
+      expect(matching('answers_fts', 'answer_id', 'vice')).toEqual(['a1'])
+
+      db.exec(
+        `insert into users (id, name, username, data) values
+           ('u1', 'Zoë Adams', 'zadams', '{}'), ('u2', 'Bob', 'bobby', '{}')`
+      )
+      // Diacritics fold, and names aren't stemmed.
+      expect(matching('users_fts', 'user_id', 'zoe')).toEqual(['u1'])
+      expect(matching('users_fts', 'user_id', '"bob"*')).toEqual(['u2'])
+      db.exec(`update users set username = 'zoe' where id = 'u1'`)
+      expect(matching('users_fts', 'user_id', 'username : zoe')).toEqual(['u1'])
+      db.exec(`delete from users where id = 'u2'`)
+      expect(matching('users_fts', 'user_id', 'bob')).toEqual([])
+    })
+  })
 })

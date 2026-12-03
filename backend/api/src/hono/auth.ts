@@ -7,6 +7,7 @@ import { apiKeyFromHeaders } from 'shared/auth/options'
 import { getContext } from 'shared/runtime/context'
 import { getDb } from 'shared/runtime/db'
 import type { Env } from 'shared/runtime/env'
+import type { UserRole } from 'common/user'
 import type { AuthedUser } from '../helpers/api-handler'
 
 export type AppEnv = {
@@ -46,10 +47,10 @@ export async function requireMember(
   if (!session) throw new APIError(401, 'Sign in to continue')
 
   const uid = session.user.id
-  const user = await getDb().oneOrNone<{ deactivated_time: number | null }>(
-    `select deactivated_time from users where id = $1`,
-    [uid]
-  )
+  const user = await getDb().oneOrNone<{
+    deactivated_time: number | null
+    role: UserRole | null
+  }>(`select deactivated_time, role from users where id = $1`, [uid])
   if (user?.deactivated_time)
     throw new APIError(403, 'This account is deactivated')
   if (!user && !allowOnboarding)
@@ -59,6 +60,7 @@ export async function requireMember(
 
   return {
     uid,
+    role: user?.role ?? null,
     creds: { kind: apiKeyFromHeaders(headers) ? 'key' : 'session' },
   }
 }

@@ -10,7 +10,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 
-import type { BanType, PrivateUser, User } from 'common/user'
+import type { BanType, PrivateUser, User, UserRole } from 'common/user'
 import { nowMs } from './helpers'
 
 export const users = sqliteTable(
@@ -26,7 +26,7 @@ export const users = sqliteTable(
     totalDeposits: real('total_deposits').notNull().default(0),
     lastFreeLoanClaim: integer('last_free_loan_claim'),
     isBot: integer('is_bot', { mode: 'boolean' }).notNull().default(false),
-    role: text('role').$type<'admin' | 'mod'>(),
+    role: text('role').$type<UserRole>(),
     deactivatedTime: integer('deactivated_time'),
   },
   (t) => [

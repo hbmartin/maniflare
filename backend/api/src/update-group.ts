@@ -1,26 +1,15 @@
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { update } from 'shared/supabase/utils'
-import { z } from 'zod'
-import { APIError, authEndpoint, validate } from './helpers/endpoint'
-import { isAdminId, isModId } from 'common/envs/constants'
-import { GroupAboutSchema, GroupNameSchema } from 'common/group'
+import { APIError, APIHandler } from './helpers/endpoint'
 import { log } from 'shared/utils'
 import { removeUndefinedProps } from 'common/util/object'
+import { isAdmin, isMod } from 'shared/helpers/auth'
 
-const schema = z
-  .object({
-    id: z.string(),
-    about: GroupAboutSchema.optional(),
-    name: GroupNameSchema.optional(),
-    bannerUrl: z.string().optional(),
-  })
-  .strict()
-
-export const updategroup = authEndpoint(async (req, auth) => {
-  const data = validate(schema, req.body)
+export const updategroup: APIHandler<'updategroup'> = async (props, auth) => {
+  const data = props
   const pg = createSupabaseDirectClient()
 
-  if (!isModId(auth.uid) && !isAdminId(auth.uid)) {
+  if (!isMod(auth) && !isAdmin(auth)) {
     const requester = await pg.oneOrNone(
       'select role from group_members where group_id = $1 and member_id = $2',
       [data.id, auth.uid]
@@ -60,4 +49,4 @@ export const updategroup = authEndpoint(async (req, auth) => {
   )
 
   return { status: 'success' }
-})
+}

@@ -1,54 +1,65 @@
 import { APIError } from 'common/api/utils'
-import { Reaction, ReactionType } from 'common/reaction'
-import { SupabaseTransaction } from './init'
+import { Reaction, ReactionContentTypes, ReactionType } from 'common/reaction'
+import { SupabaseDirectClient } from './init'
 
-// Both clients vote on the same comment. Lock the comment across the vote and
-// recount so a later transaction always sees the previous committed choice.
-export async function writeCommentReaction(
-  tx: SupabaseTransaction,
-  commentId: string,
-  userId: string,
-  type: ReactionType,
-  remove: boolean
-) {
-  const comment = await tx.oneOrNone<{ user_id: string }>(
-    'select user_id from contract_comments where comment_id=$1 for update',
-    [commentId]
-  )
-  if (!comment && !remove) throw new APIError(404, 'Failed to find comment')
-  const args = [commentId, userId, type]
-  let inserted: Reaction | null = null
-  if (remove) {
-    await tx.none(
-      "delete from user_reactions where content_type='comment' and content_id=$1 and user_id=$2 and reaction_type=$3",
-      args
-    )
-  } else {
-    const kept = await tx.oneOrNone<{ reaction_id: string }>(
-      `select reaction_id from user_reactions where content_type='comment' and content_id=$1 and user_id=$2 and reaction_type=$3
-       order by created_time desc,reaction_id limit 1`,
-      args
-    )
-    await tx.none(
-      `delete from user_reactions where content_type='comment' and content_id=$1 and user_id=$2
-        and reaction_type in ('like','dislike') and reaction_id is distinct from $3`,
-      [commentId, userId, kept?.reaction_id ?? null]
-    )
-    if (!kept)
-      inserted = await tx.one<Reaction>(
-        `insert into user_reactions(content_id,content_type,content_owner_id,user_id,reaction_type)
-       values($1,'comment',$4,$2,$3) returning *`,
-        [...args, comment!.user_id]
-      )
+/**
+ * Sets or clears a User's like or dislike on a comment or Market, and keeps a
+ * comment's like and dislike counts. A User has at most one of the two on a
+ * piece of content: setting one clears the other. The change and the recount
+ * run as one atomic batch, so concurrent votes can't leave a duplicate or a
+ * stale count. Returns the reaction it added, if any.
+ */
+export async function writeReaction(
+  pg: SupabaseDirectClient,
+  props: {
+    contentType: ReactionContentTypes
+    contentId: string
+    userId: string
+    type: ReactionType
+    remove: boolean
   }
-  if (comment)
-    await tx.none(
-      `update contract_comments set (likes,dislikes)=
-      (select count(distinct user_id) filter (where reaction_type='like'),
-              count(distinct user_id) filter (where reaction_type='dislike')
-       from user_reactions where content_type='comment' and content_id=$1)
-      where comment_id=$1`,
-      [commentId]
+): Promise<Reaction | null> {
+  const { contentType, contentId, userId, type, remove } = props
+  const ownerId = await pg.oneOrNone(
+    contentType === 'comment'
+      ? 'select user_id as owner from contract_comments where comment_id = $1'
+      : 'select creator_id as owner from contracts where id = $1',
+    [contentId],
+    (r: { owner: string } | null) => r?.owner ?? null
+  )
+  if (!ownerId && !remove)
+    throw new APIError(
+      404,
+      `Failed to find ${contentType === 'comment' ? 'comment' : 'contract'}`
     )
-  return inserted
+
+  const values = { contentType, contentId, userId, type, ownerId }
+  const mine = `content_type = $<contentType> and content_id = $<contentId>
+    and user_id = $<userId>`
+  const statements = remove
+    ? [`delete from user_reactions where ${mine} and reaction_type = $<type>`]
+    : [
+        `delete from user_reactions where ${mine}
+           and reaction_type in ('like', 'dislike') and reaction_type != $<type>`,
+        `insert into user_reactions
+           (content_id, content_type, content_owner_id, user_id, reaction_type)
+         select $<contentId>, $<contentType>, $<ownerId>, $<userId>, $<type>
+         where not exists (
+           select 1 from user_reactions where ${mine} and reaction_type = $<type>
+         )
+         returning *`,
+      ]
+  if (contentType === 'comment' && ownerId)
+    statements.push(
+      `update contract_comments set (likes, dislikes) = (
+         select count(distinct user_id) filter (where reaction_type = 'like'),
+           count(distinct user_id) filter (where reaction_type = 'dislike')
+         from user_reactions
+         where content_type = 'comment' and content_id = $<contentId>
+       )
+       where comment_id = $<contentId>`
+    )
+
+  const results = await pg.multi<Reaction>(statements.join(';\n'), values)
+  return remove ? null : results[1][0] ?? null
 }

@@ -1,14 +1,13 @@
 import { JSONContent } from '@tiptap/core'
 import { APIError, APIHandler } from 'api/helpers/endpoint'
 import { Contract } from 'common/contract'
-import { isAdminId, isModId } from 'common/envs/constants'
 import { DAY_MS } from 'common/util/time'
 import { buildArray } from 'common/util/array'
 import { removeUndefinedProps } from 'common/util/object'
 import { isEmpty } from 'lodash'
 import { trackPublicEvent } from 'shared/analytics'
 import { trackAuditEvent } from 'shared/audit-events'
-import { throwErrorIfNotMod } from 'shared/helpers/auth'
+import { throwErrorIfNotMod, isAdmin, isMod } from 'shared/helpers/auth'
 import { recordContractEdit } from 'shared/record-contract-edit'
 import {
   updateContract,
@@ -17,7 +16,7 @@ import {
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { FieldVal } from 'shared/supabase/utils'
 import { anythingToRichText } from 'shared/tiptap'
-import { getContract, log, revalidateContractStaticProps } from 'shared/utils'
+import { getContract, log, } from 'shared/utils'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 
 export const updateMarket: APIHandler<'market/:contractId/update'> =
@@ -48,8 +47,8 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
     const pg = createSupabaseDirectClient()
     const contract = await getContract(pg, contractId)
     if (!contract) throw new APIError(404, `Contract ${contractId} not found`)
-    if (contract.creatorId !== auth.uid) throwErrorIfNotMod(auth.uid)
-    if (contract.deleted && !isAdminId(auth.uid))
+    if (contract.creatorId !== auth.uid) throwErrorIfNotMod(auth)
+    if (contract.deleted && !isAdmin(auth))
       throw new APIError(403, 'Deleted markets cannot be edited')
 
     const isUpdatingHomePageScoreAdjustment =
@@ -57,7 +56,7 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
       homePageScoreAdjustmentDays !== undefined
 
     if (isUpdatingHomePageScoreAdjustment) {
-      if (!isAdminId(auth.uid) && !isModId(auth.uid)) {
+      if (!isAdmin(auth) && !isMod(auth)) {
         throw new APIError(
           403,
           'Only admins or mods can update the home page score adjustment'
@@ -91,11 +90,7 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
 
     if (creatorBannedFromBetting !== undefined) {
       // Only the creator or a mod/admin can set this flag
-      if (
-        contract.creatorId !== auth.uid &&
-        !isAdminId(auth.uid) &&
-        !isModId(auth.uid)
-      ) {
+      if (contract.creatorId !== auth.uid && !isAdmin(auth) && !isMod(auth)) {
         throw new APIError(
           403,
           'Only the creator or a moderator can set the creator betting ban'
@@ -105,8 +100,8 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
       if (
         !creatorBannedFromBetting &&
         contract.creatorId === auth.uid &&
-        !isAdminId(auth.uid) &&
-        !isModId(auth.uid)
+        !isAdmin(auth) &&
+        !isMod(auth)
       ) {
         throw new APIError(
           403,
@@ -122,7 +117,7 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
     if (
       contract.siblingContractId &&
       (description != undefined || question != undefined) &&
-      !isAdminId(auth.uid) &&
+      !isAdmin(auth) &&
       contract.creatorId !== auth.uid
     ) {
       throw new APIError(
@@ -158,26 +153,23 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
     if (isUpdatingHomePageScoreAdjustment) {
       await updateContractNativeColumns(pg, contractId, {
         home_page_score_adjustment: homePageScoreAdjustment,
-        home_page_score_adjustment_expires_at:
-          homePageScoreAdjustmentExpiresAt == null
-            ? null
-            : new Date(homePageScoreAdjustmentExpiresAt).toISOString(),
+        home_page_score_adjustment_expires_at: homePageScoreAdjustmentExpiresAt,
       })
     }
 
     // Cancel creator's open limit orders when banning from betting
     if (creatorBannedFromBetting === true) {
-      const { convertBet } = await import('common/supabase/bets')
+      const { convertBet } = await import('common/db/convert')
       const { cancelLimitOrdersQuery } = await import('shared/supabase/bets')
       const { broadcastOrders } = await import('shared/websockets/helpers')
       const creatorLimitOrders = await pg.map(
         `select * from contract_bets
          where contract_id = $1
            and user_id = $2
-           and not is_filled
-           and not is_cancelled
-           and (expires_at is null or expires_at > now())`,
-        [contractId, contract.creatorId],
+           and is_filled = 0
+           and is_cancelled = 0
+           and (expires_at is null or expires_at > $3)`,
+        [contractId, contract.creatorId, Date.now()],
         convertBet
       )
       if (creatorLimitOrders.length > 0) {
@@ -228,7 +220,6 @@ export const updateMarketContinuation = async (
   creatorBannedFromBetting: boolean | undefined
 ) => {
   log(`Revalidating contract ${contract.id}.`)
-  await revalidateContractStaticProps(contract)
   await trackPublicEvent(
     userId,
     'update market',

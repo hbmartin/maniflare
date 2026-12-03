@@ -1,19 +1,12 @@
-import { z } from 'zod'
-
-import { isAdminId, isModId } from 'common/envs/constants'
-import { APIError, authEndpoint, validate } from './helpers/endpoint'
+import { APIError, APIHandler } from './helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
+import { isAdmin, isMod } from 'shared/helpers/auth'
 
-const bodySchema = z
-  .object({
-    groupId: z.string(),
-    memberId: z.string(),
-    role: z.enum(['admin', 'member', 'moderator']),
-  })
-  .strict()
-
-export const updatememberrole = authEndpoint(async (req, auth) => {
-  const { groupId, memberId, role } = validate(bodySchema, req.body)
+export const updatememberrole: APIHandler<'updatememberrole'> = async (
+  props,
+  auth
+) => {
+  const { groupId, memberId, role } = props
 
   const db = createSupabaseDirectClient()
 
@@ -37,8 +30,8 @@ export const updatememberrole = authEndpoint(async (req, auth) => {
       throw new APIError(404, 'Member cannot be found in group')
     if (!requesterUser) throw new APIError(401, 'Your account was not found')
 
-    const isAdminRequest = isAdminId(auth.uid)
-    const isModRequest = isModId(auth.uid)
+    const isAdminRequest = isAdmin(auth)
+    const isModRequest = isMod(auth)
 
     if (!isAdminRequest && !isModRequest) {
       const requesterMembership = await tx.oneOrNone(
@@ -58,13 +51,11 @@ export const updatememberrole = authEndpoint(async (req, auth) => {
         throw new APIError(403, 'You can only change your role to a lower role')
     }
 
-    const ret = await tx.one(
-      `update group_members
-       set role = $1 where member_id = $2 and group_id = $3
-       returning *`,
+    await tx.none(
+      `update group_members set role = $1 where member_id = $2 and group_id = $3`,
       [role, memberId, groupId]
     )
 
-    return { status: 'success', member: ret }
+    return { status: 'success', member: { ...affectedMember, role } }
   })
-})
+}

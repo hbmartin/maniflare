@@ -1,3 +1,4 @@
+import { convertContract } from 'common/db/convert'
 import {
   getMarketSearchRoute,
   MAX_MARKET_SEARCH_OFFSET,
@@ -5,7 +6,6 @@ import {
 } from 'common/api/market-search-types'
 import { toLiteMarket } from 'common/api/market-types'
 import { Contract } from 'common/contract'
-import { convertContract } from 'common/supabase/contracts'
 import {
   getSearchQueryPagination,
   getSearchResultPage,
@@ -22,7 +22,11 @@ import {
   getSearchSort,
   SearchTypes,
 } from 'shared/supabase/search-contracts'
-import { getPrivateUser, log } from 'shared/utils'
+import {
+  contractColumnsToSelectWithPrefix,
+  getPrivateUser,
+  log,
+} from 'shared/utils'
 import { z } from 'zod'
 import { APIError, type APIHandler } from './helpers/endpoint'
 
@@ -123,8 +127,8 @@ const search = async (
     )
   } else if (searchRoute === 'recent' && userId) {
     return await pg.map(
-      'select data from get_your_recent_contracts($1, $2, $3)',
-      [userId, limit, offset],
+      recentContractsSQL,
+      [userId, limit, offset, limit * 10 + offset * 5],
       convertContract
     )
   } else {
@@ -152,7 +156,6 @@ const search = async (
       .join(';')
 
     const results = await pg.multi(multiQuery).catch((e) => {
-      // to_tsquery is sensitive to special characters and can throw an error
       log.error(`Error executing search query for term: ${term}`, e)
       return Array(searchTypes.length).fill([])
     })
@@ -199,6 +202,35 @@ const search = async (
     )
   }
 }
+
+// The Markets the User bet on, viewed or liked, most recent first. Each
+// source contributes its latest few, as Postgres's get_your_recent_contracts
+// did; a like on a comment names no Market and drops out in the join.
+const recentContractsSQL = `
+  with recent(contract_id, ts) as (
+    select * from (
+      select contract_id, data ->> '$.lastBetTime' from user_contract_metrics
+      where user_id = $1 and data ->> '$.lastBetTime' is not null
+      order by data ->> '$.lastBetTime' desc limit $4
+    )
+    union all
+    select * from (
+      select contract_id, last_page_view_ts from user_contract_views
+      where user_id = $1 and last_page_view_ts is not null
+      order by last_page_view_ts desc limit $4
+    )
+    union all
+    select * from (
+      select content_id, created_time from user_reactions
+      where user_id = $1
+      order by created_time desc limit $4
+    )
+  )
+  select ${contractColumnsToSelectWithPrefix('contracts')}, max(recent.ts) as max_ts
+  from recent join contracts on contracts.id = recent.contract_id
+  group by contracts.id
+  order by max_ts desc
+  limit $2 offset $3`
 
 const getAllSubTopicsForParentTopicIds = async (
   pg: SupabaseDirectClient,

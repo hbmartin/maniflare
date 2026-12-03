@@ -1,0 +1,30 @@
+import type { DisplayUser } from 'common/api/user-types'
+import { removeNullOrUndefinedProps } from 'common/util/object'
+
+// The DisplayUser fields of a users row on D1. SQLite has no boolean type,
+// so read the rows through toDisplayUser.
+
+/** For `select ${displayUserColumns('u')} from users u`. */
+export const displayUserColumns = (alias?: string) => {
+  const p = alias ? `${alias}.` : ''
+  return [
+    `${p}id`,
+    `${p}name`,
+    `${p}username`,
+    `${p}is_bot as "isBot"`,
+    `${p}data ->> '$.avatarUrl' as "avatarUrl"`,
+    `${p}data ->> '$.isBannedFromPosting' as "isBannedFromPosting"`,
+  ].join(', ')
+}
+
+export type DisplayUserRow = Omit<DisplayUser, 'isBannedFromPosting'> & {
+  isBannedFromPosting?: number | boolean | null
+}
+
+export const toDisplayUser = (row: DisplayUserRow): DisplayUser =>
+  removeNullOrUndefinedProps({
+    ...row,
+    isBot: row.isBot == null ? undefined : !!row.isBot,
+    isBannedFromPosting:
+      row.isBannedFromPosting == null ? undefined : !!row.isBannedFromPosting,
+  }) as DisplayUser

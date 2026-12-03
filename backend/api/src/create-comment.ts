@@ -1,14 +1,13 @@
+import { convertBet } from 'common/db/convert'
 import { JSONContent } from '@tiptap/core'
 import { Bet } from 'common/bet'
 import { ContractComment, MAX_COMMENT_JSON_LENGTH } from 'common/comment'
 import { type Contract } from 'common/contract'
-import { isAdminId, isModId } from 'common/envs/constants'
 import { FLAT_COMMENT_FEE } from 'common/fees'
-import { convertBet } from 'common/supabase/bets'
-import { millisToTs } from 'common/supabase/utils'
 import { buildArray } from 'common/util/array'
 import { removeUndefinedProps } from 'common/util/object'
 import { first } from 'lodash'
+import { MINUTE_MS } from 'common/util/time'
 import {
   createSupabaseDirectClient,
   SupabaseDirectClient,
@@ -23,6 +22,7 @@ import { broadcastNewComment } from 'shared/websockets/helpers'
 import { APIError, type APIHandler, AuthedUser } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 import { onCreateCommentOnContract } from './on-create-comment-on-contract'
+import { isAdmin, isMod } from 'shared/helpers/auth'
 
 // TODO: generate ids in supabase instead
 export const newCommentId = () => Math.random().toString(36).substring(2, 15)
@@ -41,7 +41,7 @@ export const createComment: APIHandler<'comment'> =
       replyToBetId,
       isModComment,
     } = props
-    if (isModComment && !isModId(auth.uid) && !isAdminId(auth.uid)) {
+    if (isModComment && !isMod(auth) && !isAdmin(auth)) {
       throw new APIError(403, 'Only moderators can post mod comments')
     }
     return await createCommentOnContractInternal(contractId, auth, {
@@ -145,9 +145,9 @@ export const createCommentOnContractInternal = async (
   } as ContractComment)
   await db
     .none(
-      `insert into contract_comments (contract_id, comment_id, user_id, created_time, data)
-              values ($1, $2, $3, $4, $5)`,
-      [contractId, comment.id, creator.id, millisToTs(now), comment]
+      `insert into contract_comments (contract_id, comment_id, data)
+              values ($1, $2, $3)`,
+      [contractId, comment.id, comment]
     )
     .catch((e) => {
       log.error(e)
@@ -296,31 +296,31 @@ async function getMostRecentCommentableBet(
   commentCreatedTime: number,
   answerOutcome?: string
 ) {
-  const maxAge = '5 minutes'
+  const maxAge = 5 * MINUTE_MS
   const bet = await pg
     .map(
       `with prior_user_comments_with_bets as (
       select created_time, data->>'betId' as bet_id from contract_comments
       where contract_id in ($1:list) and user_id = $2
-      and created_time < millis_to_ts($3)
+      and created_time < $3
       and data ->> 'betId' is not null
-      and created_time > millis_to_ts($3) - interval $5
+      and created_time > $3 - $5
       order by created_time desc
       limit 1
     ),
     cutoff_time as (
       select coalesce(
          (select created_time from prior_user_comments_with_bets),
-         millis_to_ts($3) - interval $5)
+         $3 - $5)
       as cutoff
     )
     select * from contract_bets
       where contract_id in ($1:list)
       and user_id = $2
       and ($4 is null or answer_id = $4)
-      and created_time < millis_to_ts($3)
+      and created_time < $3
       and created_time > (select cutoff from cutoff_time)
-      and not is_redemption
+      and coalesce(is_redemption, 0) = 0
       order by created_time desc
       limit 1
     `,

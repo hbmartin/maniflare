@@ -1,3 +1,4 @@
+import { convertPrivateUser } from 'common/db/convert'
 import {
   CommentNotificationData,
   Notification,
@@ -23,9 +24,7 @@ import {
   getUniqueBettorIds,
   getUniqueVoterIds,
 } from 'shared/supabase/contracts'
-import { isAdminId, isModId } from 'common/envs/constants'
 import { bulkInsertNotifications } from 'shared/supabase/notifications'
-import { convertPrivateUser } from 'common/supabase/users'
 import { nanoid } from 'common/util/random'
 import { replied_users_info } from 'shared/create-notification'
 
@@ -92,9 +91,7 @@ export const createCommentOnContractNotification = async (
   let allTradersTaggedUserIds: string[] = []
   if (
     taggedUserIds?.includes(ALL_TRADERS_ID) &&
-    (sourceUser.id === sourceContract.creatorId ||
-      isAdminId(sourceUser.id) ||
-      isModId(sourceUser.id))
+    (sourceUser.id === sourceContract.creatorId || !!sourceUser.role)
   ) {
     const allBettors = await getUniqueBettorIds(sourceContract.id, pg)
     const allVoters = await getUniqueVoterIds(sourceContract.id, pg)
@@ -117,7 +114,7 @@ export const createCommentOnContractNotification = async (
   const privateUsers = await pg.map(
     `select private_users.*, users.name from private_users
            join users on private_users.id = users.id
-           where private_users.id = any($1)`,
+           where private_users.id in ($1:list)`,
     [allRelevantUserIds],
     (r) => ({ ...convertPrivateUser(r), name: r.name })
   )

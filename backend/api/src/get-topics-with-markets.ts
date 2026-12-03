@@ -1,7 +1,7 @@
+import { convertContract } from 'common/db/convert'
 import { APIHandler } from 'api/helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { Contract } from 'common/contract'
-import { convertContract } from 'common/supabase/contracts'
 import { getMemberTopics } from 'shared/supabase/groups'
 import { orderAndDedupeGroupContracts } from 'api/helpers/groups'
 
@@ -13,25 +13,23 @@ export const getGroupsWithTopContracts: APIHandler<
 
   const [groupContracts, topics] = await Promise.all([
     pg.map(
+      // Each of the User's Topics' most important listed Markets.
       `
-      with group_slugs as (
-        select slug
-        from groups as g
-        join group_members as gm on g.id = gm.group_id
+      select slug, data, importance_score from (
+        select g.slug, c.data, c.importance_score,
+          row_number() over (
+            partition by g.id order by c.importance_score desc
+          ) as n
+        from group_members as gm
+        join groups as g on g.id = gm.group_id
+        join group_contracts as gc on gc.group_id = g.id
+        join contracts as c on c.id = gc.contract_id
         where gm.member_id = $1
+          and c.visibility = 'public'
+          and c.deleted = 0
       )
-      select gs.slug, c.data, c.importance_score
-      from group_slugs as gs
-      cross join lateral (
-        select c.data, c.importance_score
-        from contracts as c
-        where c.visibility = 'public'
-          and c.deleted = false
-          and c.group_slugs @> array[gs.slug]
-        order by c.importance_score desc
-        limit $2
-      ) as c
-      order by gs.slug, c.importance_score desc
+      where n <= $2
+      order by slug, importance_score desc
       `,
       [auth.uid, CONTRACTS_PER_TOPIC * 4],
       (row) => [row.slug, convertContract(row)] as [string, Contract]

@@ -1,14 +1,14 @@
 import { Notification } from 'common/notification'
 import { SupabaseDirectClient } from 'shared/supabase/init'
 import { bulkInsert } from 'shared/supabase/utils'
-import { broadcast } from 'shared/websockets/server'
+import { broadcast } from 'shared/websockets/broadcast'
 
 export const insertNotificationToSupabase = async (
   notification: Notification,
   pg: SupabaseDirectClient
 ) => {
   const inserted = await pg.oneOrNone(
-    `insert into public.user_notifications (user_id, notification_id, data)
+    `insert into user_notifications (user_id, notification_id, data)
      values ($1, $2, $3)
      on conflict do nothing
      returning 1 as inserted`,

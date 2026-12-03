@@ -1,5 +1,6 @@
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { log } from 'shared/utils'
+import { DAY_MS } from 'common/util/time'
 import { getNotificationDestinationsForUser } from 'common/user-notification-preferences'
 import { PrivateUser } from 'common/user'
 import { MarketMovementData, Notification } from 'common/notification'
@@ -15,12 +16,18 @@ const MOVEMENTS_TO_SEND = 6
 export async function sendUnseenMarketMovementNotifications() {
   const pg = createSupabaseDirectClient()
 
-  const results = await pg.manyOrNone(`
+  const rows = await pg.manyOrNone(
+    `
     with latest_contract_notifications as (
-        select distinct on (cmn.contract_id, n.user_id)
+      select notification_id, contract_id, user_id from (
+        select
           cmn.notification_id,
           cmn.contract_id,
-          n.user_id
+          n.user_id,
+          row_number() over (
+            partition by cmn.contract_id, n.user_id
+            order by cmn.created_time desc
+          ) as rn
         from contract_movement_notifications cmn
           -- notification ids are 6-character random strings and are only
           -- unique per user (user_notifications' primary key is
@@ -32,9 +39,9 @@ export async function sendUnseenMarketMovementNotifications() {
             on n.notification_id = cmn.notification_id
             and n.user_id = cmn.user_id
         where cmn.destination = 'browser'
-          and cmn.created_time > now() - interval '24 hours'
-          and n.data->>'isSeen' = 'false'
-        order by cmn.contract_id, n.user_id, cmn.created_time desc
+          and cmn.created_time > $1
+          and n.data ->> 'isSeen' = 0
+      ) where rn = 1
     ),
     user_unseen_notifications as (
         select
@@ -51,12 +58,20 @@ export async function sendUnseenMarketMovementNotifications() {
           join users u on pu.id = u.id
           join contracts c on lcn.contract_id = c.id
         where c.resolution is null
-          and c.deleted = false
+          and c.deleted = 0
     )
     select * from user_unseen_notifications
     where importance_rank <= ${MOVEMENTS_TO_SEND}
     order by user_id, importance_rank
-  `)
+  `,
+    [Date.now() - DAY_MS]
+  )
+  // Aliased JSON columns come back as text.
+  const results = rows.map((r) => ({
+    ...r,
+    notification: JSON.parse(r.notification),
+    private_user: JSON.parse(r.private_user),
+  }))
 
   if (results.length === 0) {
     log('No unseen market movement notifications to process')

@@ -5,6 +5,7 @@ import { getContractSupabase, getUser } from 'shared/utils'
 import { APIError } from 'common/api/utils'
 import { canSendMana } from 'common/can-send-mana'
 import { UserBan } from 'common/user'
+import { NOW_MS } from 'shared/db/sql'
 
 export const awardBounty = async (props: {
   contractId: string
@@ -30,7 +31,7 @@ export const awardBounty = async (props: {
 
   // Fetch bans for the user
   const userBans = await pg.manyOrNone<UserBan>(
-    `SELECT * FROM user_bans WHERE user_id = $1 AND ended_at IS NULL AND (end_time IS NULL OR end_time > now())`,
+    `SELECT * FROM user_bans WHERE user_id = $1 AND ended_at IS NULL AND (end_time IS NULL OR end_time > ${NOW_MS})`,
     [fromUserId]
   )
 

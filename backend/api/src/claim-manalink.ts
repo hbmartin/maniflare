@@ -1,18 +1,18 @@
-import { z } from 'zod'
+import type { Row } from 'common/db/types'
 import { canSendMana } from 'common/can-send-mana'
-import { APIError, authEndpoint, validate } from './helpers/endpoint'
+import { APIError, APIHandler } from './helpers/endpoint'
 import { getActiveUserBans } from './helpers/rate-limit'
 import { runTxnOutsideBetQueue } from 'shared/txn/run-txn'
 import { SupabaseTransaction } from 'shared/supabase/init'
 import { runTransactionWithRetries } from 'shared/transact-with-retries'
-import { Row, tsToMillis } from 'common/supabase/utils'
 import { getUser } from 'shared/utils'
 import { broadcastUserUpdates, UserUpdate } from 'shared/supabase/users'
 
-const bodySchema = z.object({ slug: z.string() }).strict()
-
-export const claimmanalink = authEndpoint(async (req, auth) => {
-  const { slug } = validate(bodySchema, req.body)
+export const claimmanalink: APIHandler<'claimmanalink'> = async (
+  props,
+  auth
+) => {
+  const { slug } = props
 
   const run = async (tx: SupabaseTransaction) => {
     // Lock the manalink row so concurrent claims of the same link run one at a
@@ -46,7 +46,7 @@ export const claimmanalink = authEndpoint(async (req, auth) => {
     }
 
     // Disallow expired or maxed out links
-    if (expires_time != null && tsToMillis(expires_time) < Date.now()) {
+    if (expires_time != null && expires_time < Date.now()) {
       throw new APIError(
         403,
         `Manalink ${slug} expired on ${new Date(expires_time).toLocaleString()}`
@@ -114,4 +114,4 @@ export const claimmanalink = authEndpoint(async (req, auth) => {
   broadcastUserUpdates(userUpdates)
 
   return { message: 'Manalink claimed' }
-})
+}

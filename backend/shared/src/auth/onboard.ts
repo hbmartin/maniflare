@@ -5,7 +5,8 @@ import { getDefaultNotificationPreferences } from 'common/user-notification-pref
 import { cleanDisplayName, cleanUsername } from 'common/util/clean-username'
 import { DbError, type Db } from 'shared/db/client'
 import { insertSql } from 'shared/db/write'
-import { userFromRow, type UserRow } from 'shared/users/convert'
+import { convertUser } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { normalizeEmail, pendingInvitation } from './membership'
 
 export const STARTING_MANA_DESCRIPTION = 'Starting mana'
@@ -60,17 +61,18 @@ export async function onboardUser(
         shouldShowWelcome: true,
         creatorTraders: { daily: 0, weekly: 0, monthly: 0, allTime: 0 },
       }
-      const userRow: UserRow = {
+      const userRow: Row<'users'> = {
         id: userId,
         name,
         username,
         created_time: now,
-        data,
+        data: data as User,
         balance: startingMana,
         total_deposits: startingMana,
         is_bot: false,
         role: invitation.role,
         deactivated_time: null,
+        last_free_loan_claim: null,
       }
       const privateUser: PrivateUser = {
         id: userId,
@@ -111,7 +113,7 @@ export async function onboardUser(
         [invitation.id, userId]
       )
 
-      return { user: userFromRow(userRow), privateUser }
+      return { user: convertUser(userRow), privateUser }
     })
   } catch (e) {
     if (!(e instanceof DbError)) throw e

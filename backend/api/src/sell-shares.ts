@@ -162,7 +162,7 @@ export const sellShares: APIHandler<'market/:contractId/sell'> = async (
   const { contractId, deps, sellForUserId } = props
   // Check admin permissions when selling for another user
   if (sellForUserId) {
-    throwErrorIfNotAdmin(auth.uid)
+    throwErrorIfNotAdmin(auth)
   }
   const userId = sellForUserId || auth.uid
   const fullDeps = [userId, contractId, ...(deps ?? [])]

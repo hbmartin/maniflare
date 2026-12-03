@@ -12,13 +12,7 @@ jest.mock('shared/supabase/market-links', () => ({
   getLinkedChildCount: jest.fn(),
   getLinkParentCandidate: jest.fn(),
   getMarketLinkParent: jest.fn(),
-  lockMarketLinkContracts: jest.fn(),
   upsertMarketLink: jest.fn(),
-}))
-jest.mock('common/envs/constants', () => ({
-  ...jest.requireActual('common/envs/constants'),
-  isModId: (id: string) => id === 'mod',
-  isAdminId: () => false,
 }))
 
 import { getContract } from 'shared/utils'
@@ -32,9 +26,22 @@ import {
 } from 'shared/supabase/market-links'
 import { linkMarket, unlinkMarket } from './link-market'
 
-type Handler = (props: unknown, auth: { uid: string }) => Promise<unknown>
-const link = linkMarket as unknown as Handler
-const unlink = unlinkMarket as unknown as Handler
+type Handler = (
+  props: unknown,
+  auth: { uid: string; role: 'mod' | null },
+  req: Request
+) => Promise<unknown>
+// The user 'mod' is a Mod; everyone else has no role.
+const asUser =
+  (handler: unknown) =>
+  (props: unknown, { uid }: { uid: string }) =>
+    (handler as Handler)(
+      props,
+      { uid, role: uid === 'mod' ? 'mod' : null },
+      {} as Request
+    )
+const link = asUser(linkMarket)
+const unlink = asUser(unlinkMarket)
 
 const contracts: Record<string, { creatorId: string; visibility: string }> = {
   prop: { creatorId: 'alice', visibility: 'public' },

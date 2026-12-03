@@ -76,6 +76,11 @@ export const predictleResults = sqliteTable(
     puzzleNumber: integer('puzzle_number').notNull(),
     attempts: integer('attempts').notNull(),
     won: integer('won', { mode: 'boolean' }).notNull(),
+    // The whole game, so another device can show it.
+    gameState: text('game_state', { mode: 'json' }).$type<{
+      orderedMarketIds: string[]
+      attempts: { marketId: string; feedback: ('correct' | 'incorrect')[] }[]
+    }>(),
     createdTime: integer('created_time').default(nowMs()),
   },
   (t) => [
@@ -87,8 +92,8 @@ export const predictleResults = sqliteTable(
   ]
 )
 
-// Live trade count per user, kept by the bet write path (Postgres did it with
-// triggers on contract_bets; see the inventory for the port).
+// Live trade count per user, kept by triggers on contract_bets
+// (migrations/0001_views_triggers.sql).
 export const userStats = sqliteTable('user_stats', {
   userId: text('user_id').primaryKey(),
   trades: integer('trades').notNull().default(0),

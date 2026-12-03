@@ -29,7 +29,7 @@ export const updateMe: APIHandler<'me/update'> = async (props, auth) => {
 
   // If admin update, check admin permissions
   if (isAdminUpdate) {
-    throwErrorIfNotAdmin(auth.uid)
+    throwErrorIfNotAdmin(auth)
   } else {
     if (user.userDeleted) throw new APIError(403, 'Your account is deleted')
     // Only check bans for self-updates, allow admins to update banned users
@@ -106,11 +106,11 @@ const updateUserDenormalizedFields = async (
   })
 
   const contractIds = await pg.map(
-    `update contracts set data = data || $1 where creator_id = $2 returning id`,
+    `update contracts set data = json_patch(data, $1) where creator_id = $2 returning id`,
     [JSON.stringify(contractUpdate), userId],
     (row) => row.id
   )
-  log(`Updated ${contractIds} contracts.`)
+  log(`Updated ${contractIds.length} contracts.`)
 
   const commentUpdate: Partial<ContractComment> = removeUndefinedProps({
     userName: update.name,
@@ -120,7 +120,7 @@ const updateUserDenormalizedFields = async (
 
   const commentIds = await pg.map(
     `update contract_comments
-     set data = data || $2
+     set data = json_patch(data, $2)
      where user_id = $1
      returning comment_id`,
     [userId, JSON.stringify(commentUpdate)],

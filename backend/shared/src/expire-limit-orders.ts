@@ -1,19 +1,20 @@
+import { convertBet } from 'common/db/convert'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { uniq } from 'lodash'
-import { convertBet } from 'common/supabase/bets'
 import { createLimitBetExpiredNotification } from 'shared/create-notification'
 import { getContractsDirect } from 'shared/supabase/contracts'
 import { LimitBet } from 'common/bet'
+import { NOW_MS } from 'shared/db/sql'
 
 export async function expireLimitOrders() {
   const pg = createSupabaseDirectClient()
   const unfilteredBets = await pg.map(
     `
     update contract_bets
-    set data = data || '{"isCancelled": true}'
+    set data = json_set(data, '$.isCancelled', json('true'))
     where is_filled = false
     and is_cancelled = false
-    and expires_at < now()
+    and expires_at < ${NOW_MS}
     returning *
   `,
     [],

@@ -1,6 +1,6 @@
+import { convertPortfolioHistory } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { SupabaseDirectClient } from 'shared/supabase/init'
-import { type Row } from 'common/supabase/utils'
-import { convertPortfolioHistory } from 'common/supabase/portfolio-metrics'
 
 export const getCurrentPortfolio = async (
   pg: SupabaseDirectClient,

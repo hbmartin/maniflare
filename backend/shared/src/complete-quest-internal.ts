@@ -11,14 +11,12 @@ import {
 import { QuestRewardTxn } from 'common/txn'
 import { runTxnOutsideBetQueue } from 'shared/txn/run-txn'
 import {
-  createSupabaseClient,
   createSupabaseDirectClient,
   SupabaseDirectClient,
   SupabaseTransaction,
 } from 'shared/supabase/init'
 import { createQuestPayoutNotification } from 'shared/create-notification'
-import { setQuestScoreValue } from 'common/supabase/set-scores'
-import { millisToTs } from 'common/supabase/utils'
+import { setQuestScoreValue } from 'shared/supabase/quest-scores'
 import { pacificStartOfDayMs } from 'common/streak-snapshot'
 import { HOUR_MS } from 'common/util/time'
 import { log } from 'shared/utils'
@@ -42,13 +40,18 @@ export const completeSharingQuest = async (user: User) => {
   // pay both yesterday's reward and today's.
   const count = await getUserShareEventsCount(
     user.id,
-    millisToTs(period.periodStart),
-    millisToTs(period.periodEnd)
+    period.periodStart,
+    period.periodEnd
   )
   // The score shows today's progress in the quests modal. A call that took
   // yesterday's period and counted after midnight mustn't overwrite today's.
   if (getPacificDayPeriod().periodStart === period.periodStart)
-    await setQuestScoreValue(user.id, scoreId, count, createSupabaseClient())
+    await setQuestScoreValue(
+      createSupabaseDirectClient(),
+      user.id,
+      scoreId,
+      count
+    )
   log('completing quest', { questType, userId: user.id, count, ...period })
   if (count < requiredCount) return { count }
 
@@ -88,11 +91,11 @@ export const completeMarketCreationQuests = async (
   // Counts this contract even if the query can't see it yet. outcome_type is
   // nullable, and `<> 'POLL'` would drop nulls too.
   const { count } = await pg.one<{ count: number }>(
-    `select count(*)::int + 1 as count from contracts
+    `select count(*) + 1 as count from contracts
     where creator_id = $1
-    and created_time >= millis_to_ts($2)
-    and created_time < millis_to_ts($3)
-    and outcome_type is distinct from 'POLL'
+    and created_time >= $2
+    and created_time < $3
+    and outcome_type is not 'POLL'
     and id != $4`,
     [user.id, weekStart, getNextQuestWeekStart(weekStart), contract.id]
   )
@@ -103,10 +106,10 @@ export const completeMarketCreationQuests = async (
   // The score only shows the current week's progress in the quests modal.
   if (weekStart === getQuestWeekStart()) {
     await setQuestScoreValue(
+      createSupabaseDirectClient(),
       user.id,
       QUEST_DETAILS.MARKETS_CREATED.scoreId,
-      count,
-      createSupabaseClient()
+      count
     )
   }
   await payMarketCreationQuests(user, weekStart, count)
@@ -210,12 +213,12 @@ const weekPeriod = (weekStart: number): QuestPeriod => ({
 // still serving requests, must stay outside 23:50 to 00:10 Pacific, and for
 // the weekly creation quests, away from Monday 00:00 Pacific.
 const PAID_FOR_PERIOD_SQL = `
-  created_time >= millis_to_ts($/periodStart/)
+  created_time >= $/periodStart/
   and (
-    (data->'data'->>'periodStart')::bigint = $/periodStart/
+    data ->> '$.data.periodStart' = $/periodStart/
     or (
-      data->'data'->>'periodStart' is null
-      and created_time < millis_to_ts($/periodEnd/)
+      data ->> '$.data.periodStart' is null
+      and created_time < $/periodEnd/
     )
   )`
 
@@ -225,7 +228,7 @@ const getQuestTypesPaidForPeriod = async (
   period: QuestPeriod
 ) =>
   await pg.map(
-    `select distinct data->'data'->>'questType' as quest_type from txns
+    `select distinct data ->> '$.data.questType' as quest_type from txns
     where to_id = $/userId/
     and category = 'QUEST_REWARD'
     and ${PAID_FOR_PERIOD_SQL}`,
@@ -234,18 +237,8 @@ const getQuestTypesPaidForPeriod = async (
   )
 
 // Pays the quest's reward once per period. Returns null if it already paid out
-// for the period, and no txn if the multiplier makes the reward zero.
-//
-// Takes only the user row, waiting for it with nothing else held, and pays
-// outside the bets queue, so it can't deadlock with other payments:
-// - It must not wait for the user's queue slot while holding the row. A bet of
-//   the user's can hold that slot while waiting for the row. (Until 2026-11,
-//   runTxnFromBank queued inside this transaction, and the queue's 10 second
-//   expiry then failed the payout with a 503.)
-// - It must not wait for the row while holding the slot.
-// A bet that read this user's row before the payout committed may retry on a
-// serialization error, as it already would for a payout from another API
-// process.
+// for the period, and no txn if the multiplier makes the reward zero. It pays
+// outside the bets queue, so it never waits on a bet of the user's.
 const awardQuestBonus = async (
   user: User,
   questType: QuestType,
@@ -253,13 +246,9 @@ const awardQuestBonus = async (
 ) => {
   const pg = createSupabaseDirectClient()
   return await pg.tx(async (tx) => {
-    // Lock the user row to serialize concurrent quest reward grants for this
-    // user, including across API instances. Without it, two concurrent calls
-    // (or two questions created at once) can both pass the check below and
-    // both pay.
-    await tx.oneOrNone(`select 1 from users where id = $1 for no key update`, [
-      user.id,
-    ])
+    // Two concurrent calls (or two questions created at once) can both pass
+    // the check below and both pay, until the write coordinator serializes
+    // payouts (Phase 3 of the Cloudflare port).
     const paid = await getQuestTypesPaidForPeriod(tx, user.id, period)
     if (paid.includes(questType)) return null
 
@@ -299,12 +288,12 @@ const awardQuestBonus = async (
 
 export async function getUserShareEventsCount(
   userId: string,
-  startTs: string,
-  endTs: string
+  startTs: number,
+  endTs: number
 ) {
   const pg = createSupabaseDirectClient()
   const res = await pg.one(
-    `select count(*)::int from user_contract_interactions
+    `select count(*) as count from user_contract_interactions
                 where user_id = $1 and name = 'page share'
                   and created_time >= $2
                   and created_time < $3`,

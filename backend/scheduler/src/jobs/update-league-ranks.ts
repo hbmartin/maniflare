@@ -1,4 +1,4 @@
-import { log, revalidateStaticProps } from 'shared/utils'
+import { log, } from 'shared/utils'
 import {
   SupabaseDirectClient,
   createSupabaseDirectClient,
@@ -32,6 +32,5 @@ export async function updateLeagueRanks(
   })
 
   await bulkUpdate(pg, 'leagues', ['user_id', 'season'], rankUpdates)
-  await revalidateStaticProps('/leagues')
   log('Done.')
 }

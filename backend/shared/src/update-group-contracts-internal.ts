@@ -7,10 +7,10 @@ import {
 } from 'common/supabase/groups'
 import { recordContractEdit } from 'shared/record-contract-edit'
 import { trackPublicEvent } from 'shared/analytics'
-import { isAdminId, isModId } from 'common/envs/constants'
 import { GroupMember } from 'common/group-member'
 import { updateContract } from './supabase/contracts'
 import { FieldVal } from './supabase/utils'
+import { UserRole } from 'common/user'
 
 export async function addGroupToContract(
   pg: SupabaseDirectClient,
@@ -29,37 +29,29 @@ export async function addGroupToContract(
       (r) => r.slug
     )
   }
-  // RETURNING 1 lets us skip the slug append on duplicates —
-  // FieldVal.arrayConcat would otherwise double-append.
-  const inserted = await pg.oneOrNone(
-    `insert into group_contracts (contract_id, group_id) values ($1, $2)
-     on conflict (contract_id, group_id) do nothing
-     returning 1`,
-    [contract.id, group.id]
-  )
-  if (!inserted) return
-  await updateContract(pg, contract.id, {
-    groupSlugs: FieldVal.arrayConcat(slug),
-    lastUpdatedTime: Date.now(),
+  const linked = `select 1 from group_contracts
+    where contract_id = $1 and group_id = $2`
+  if (await pg.oneOrNone(linked, [contract.id, group.id])) return
+  // The slug is appended once: a concurrent add of the same Topic, landing
+  // between the read and this batch, aborts it (DbError 23514).
+  await pg.txIf(async (tx) => {
+    tx.assert(linked, [contract.id, group.id])
+    await tx.none(
+      `insert into group_contracts (contract_id, group_id) values ($1, $2)`,
+      [contract.id, group.id]
+    )
+    await updateContract(tx, contract.id, {
+      groupSlugs: FieldVal.arrayConcat(slug),
+      lastUpdatedTime: Date.now(),
+      ...(group.id === UNRANKED_GROUP_ID && { isRanked: false }),
+      ...(group.id === UNSUBSIDIZED_GROUP_ID && { isSubsidized: false }),
+    })
   })
 
-  if (group.id === UNRANKED_GROUP_ID) {
-    await updateContract(pg, contract.id, {
-      isRanked: false,
-    })
-    if (userId) {
-      await recordContractEdit(contract, userId, ['isRanked'])
-    }
-  }
-
-  if (group.id === UNSUBSIDIZED_GROUP_ID) {
-    await updateContract(pg, contract.id, {
-      isSubsidized: false,
-    })
-    if (userId) {
-      await recordContractEdit(contract, userId, ['isSubsidized'])
-    }
-  }
+  if (userId && group.id === UNRANKED_GROUP_ID)
+    await recordContractEdit(contract, userId, ['isRanked'])
+  if (userId && group.id === UNSUBSIDIZED_GROUP_ID)
+    await recordContractEdit(contract, userId, ['isSubsidized'])
 
   await trackPublicEvent(userId ?? contract.creatorId, 'add market to topic', {
     contractId: contract.id,
@@ -105,15 +97,16 @@ export async function removeGroupFromContract(
 
 export function canUserAddGroupToMarket(props: {
   userId: string
+  userRole: UserRole | null
   group: GroupResponse
   contract?: Contract
   membership?: GroupMember
 }) {
-  const { userId, group, contract, membership } = props
+  const { userId, userRole, group, contract, membership } = props
 
   const isMarketCreator = !contract || contract.creatorId === userId
-  const isManifoldAdmin = isAdminId(userId)
-  const trustworthy = isModId(userId)
+  const isManifoldAdmin = userRole === 'admin'
+  const trustworthy = userRole === 'mod'
 
   const isMember = membership != undefined
   const isAdminOrMod =

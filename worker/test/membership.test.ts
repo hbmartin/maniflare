@@ -1,91 +1,23 @@
 import { env } from 'cloudflare:test'
-import { exports } from 'cloudflare:workers'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+
+import {
+  call,
+  captureLogs,
+  codesFor,
+  json,
+  logsOf,
+  OPERATOR,
+  requestCode,
+  sentCode,
+  settle,
+  signIn,
+  verify,
+} from './helpers'
 
 // Members-only sign-in, end to end through the Worker: the Operator's
 // bootstrap, Invitations, onboarding, Deactivation and personal API keys.
 // The steps share one database and run in order.
-
-const ORIGIN = 'https://maniflare.test'
-const OPERATOR = 'operator@example.test'
-
-let requestCount = 0
-const logged: unknown[] = []
-
-type Init = { body?: unknown; cookie?: string; headers?: Record<string, string> }
-
-function call(path: string, init: Init = {}) {
-  requestCount++
-  return exports.default.fetch(
-    new Request(ORIGIN + path, {
-      method: init.body === undefined ? 'GET' : 'POST',
-      headers: {
-        origin: ORIGIN,
-        'content-type': 'application/json',
-        // A fresh address per request keeps better-auth's per-IP limits out of the way.
-        'cf-connecting-ip': `10.0.${requestCount >> 8}.${requestCount & 255}`,
-        ...(init.cookie ? { cookie: init.cookie } : {}),
-        ...init.headers,
-      },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
-    })
-  )
-}
-
-async function json<T = any>(response: Response, status = 200): Promise<T> {
-  const body = await response.text()
-  expect(response.status, body).toBe(status)
-  return JSON.parse(body)
-}
-
-const logsOf = (message: string) =>
-  logged.filter(
-    (entry): entry is Record<string, string> =>
-      typeof entry === 'object' &&
-      entry !== null &&
-      (entry as { message?: string }).message === message
-  )
-
-const codesFor = (email: string) =>
-  logsOf('sign-in code').filter((entry) => entry.email === email)
-
-async function requestCode(email: string) {
-  const before = codesFor(email).length
-  await json(
-    await call('/api/auth/email-otp/send-verification-otp', {
-      body: { email, type: 'sign-in' },
-    })
-  )
-  return { before }
-}
-
-/** The code sent after `requestCode`, which goes out in the background. */
-const sentCode = (email: string, before: number) =>
-  vi.waitFor(
-    () => {
-      const codes = codesFor(email)
-      if (codes.length <= before) throw new Error(`No code sent to ${email}`)
-      return codes[codes.length - 1].code
-    },
-    { timeout: 2000 }
-  )
-
-/** Lets background work finish before checking that nothing was sent. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 200))
-
-function verify(email: string, otp: string) {
-  return call('/api/auth/sign-in/email-otp', { body: { email, otp } })
-}
-
-async function signIn(email: string) {
-  const { before } = await requestCode(email)
-  const response = await verify(email, await sentCode(email, before))
-  await json(response)
-  return response.headers
-    .getSetCookie()
-    .map((cookie) => cookie.split(';')[0])
-    .join('; ')
-}
 
 const authUserCount = async (email: string) =>
   (
@@ -94,17 +26,7 @@ const authUserCount = async (email: string) =>
       .first<{ n: number }>()
   )?.n
 
-beforeAll(() => {
-  vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
-    for (const arg of args) {
-      try {
-        logged.push(typeof arg === 'string' ? JSON.parse(arg) : arg)
-      } catch {
-        logged.push(arg)
-      }
-    }
-  })
-})
+beforeAll(captureLogs)
 
 describe('membership', () => {
   let operatorCookie: string
@@ -189,7 +111,11 @@ describe('membership', () => {
     )
       .bind(me.id)
       .first()
-    expect(txn).toEqual({ from_type: 'BANK', amount: 500, category: 'SIGNUP_BONUS' })
+    expect(txn).toEqual({
+      from_type: 'BANK',
+      amount: 500,
+      category: 'SIGNUP_BONUS',
+    })
   })
 
   it('keeps Admin endpoints to Admins', async () => {
