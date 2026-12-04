@@ -3,7 +3,6 @@ jest.mock('./utils', () => ({
   log: Object.assign(jest.fn(), { warn: jest.fn(), error: jest.fn() }),
   getUser: jest.fn(),
   getContract: jest.fn(),
-  sanitizeJsonContent: (content: unknown) => content,
 }))
 jest.mock('./supabase/init', () => ({ createSupabaseDirectClient: jest.fn() }))
 jest.mock('./supabase/utils', () => ({ updateData: jest.fn() }))

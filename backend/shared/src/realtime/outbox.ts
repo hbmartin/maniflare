@@ -28,6 +28,9 @@ export function createOutbox(
     try {
       await (stub ??= realtimeStub(env)).broadcast(sending)
     } catch (error) {
+      // A stub whose call failed may be broken for good (the object was
+      // reset or moved): the next batch takes a new one.
+      stub = undefined
       log.error('broadcast failed', {
         error,
         topics: sending.flatMap((b) => b.topics),

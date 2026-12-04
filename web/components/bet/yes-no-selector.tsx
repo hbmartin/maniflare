@@ -26,7 +26,6 @@ export function YesNoSelector(props: {
     yesLabel,
     noLabel,
     disabled,
-    highlight,
     includeWordBet,
   } = props
 

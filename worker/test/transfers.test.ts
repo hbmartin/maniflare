@@ -31,9 +31,10 @@ const all = async <T = any>(sql: string, ...params: unknown[]) =>
   ).results
 
 const balanceOf = (who: Member) =>
-  one<{ balance: number }>(`select balance from users where id = ?`, who.id).then(
-    (r) => r.balance
-  )
+  one<{ balance: number }>(
+    `select balance from users where id = ?`,
+    who.id
+  ).then((r) => r.balance)
 const contractOf = (id: string) =>
   one<{ data: string }>(`select data from contracts where id = ?`, id).then(
     (r) => JSON.parse(r.data)

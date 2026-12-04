@@ -2,11 +2,7 @@ import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { Bet, LimitBet } from 'common/bet'
-import type {
-  CPMMContract,
-  CPMMMultiContract,
-  Contract,
-} from 'common/contract'
+import type { CPMMContract, CPMMMultiContract, Contract } from 'common/contract'
 import { getUniqueBettorBonusAmount } from 'common/economy'
 import type { CoordinatorStub } from 'shared/coordinator/commands'
 import { creatorOf, seedMarket } from './fixtures'
@@ -35,17 +31,19 @@ const all = async <T = any>(sql: string, ...params: unknown[]) =>
   ).results
 
 const balanceOf = (who: Member) =>
-  one<{ balance: number }>(`select balance from users where id = ?`, who.id).then(
-    (r) => r.balance
-  )
+  one<{ balance: number }>(
+    `select balance from users where id = ?`,
+    who.id
+  ).then((r) => r.balance)
 const contractOf = <T extends Contract = Contract>(id: string) =>
   one<{ data: string }>(`select data from contracts where id = ?`, id).then(
     (r) => JSON.parse(r.data) as T
   )
 const betOf = (id: string) =>
-  one<{ data: string }>(`select data from contract_bets where bet_id = ?`, id).then(
-    (r) => JSON.parse(r.data) as Bet
-  )
+  one<{ data: string }>(
+    `select data from contract_bets where bet_id = ?`,
+    id
+  ).then((r) => JSON.parse(r.data) as Bet)
 const betsOn = (contractId: string) =>
   all<{ data: string }>(
     `select data from contract_bets where contract_id = ? order by rowid`,
@@ -101,7 +99,9 @@ describe('trading', () => {
     it('places a bet, paying the creator a new-trader bonus', async () => {
       const before = await contractOf<CPMMContract>('coin')
       const operatorBefore = await balanceOf(operator)
-      const placed = await json(await bet(alice, { amount: 100, outcome: 'YES' }))
+      const placed = await json(
+        await bet(alice, { amount: 100, outcome: 'YES' })
+      )
       expect(placed).toMatchObject({ amount: 100, outcome: 'YES' })
       expect(await balanceOf(alice)).toBe(900)
 
@@ -150,10 +150,16 @@ describe('trading', () => {
       const order = await json(
         await bet(bob, { amount: 50, outcome: 'NO', limitProb: 0.65 })
       )
-      expect(order).toMatchObject({ amount: 0, orderAmount: 50, isFilled: false })
+      expect(order).toMatchObject({
+        amount: 0,
+        orderAmount: 50,
+        isFilled: false,
+      })
       expect(await balanceOf(bob)).toBe(1000)
 
-      const taker = await json(await bet(carol, { amount: 400, outcome: 'YES' }))
+      const taker = await json(
+        await bet(carol, { amount: 400, outcome: 'YES' })
+      )
       expect(taker.fills.map((f: any) => f.matchedBetId)).toContain(order.betId)
       expect(await balanceOf(carol)).toBeCloseTo(600, 10)
 
@@ -232,6 +238,27 @@ describe('trading', () => {
       })
       expect(await betOf(order.betId)).toMatchObject({ isCancelled: true })
       await json(await cancel(bob), 403)
+    })
+
+    it("cancels a creator's orders when they block themself from betting", async () => {
+      await seedMarket(creatorOf(alice, 'Alice'), 'alices-coin', {
+        ante: 1000,
+      })
+      const order = await json(
+        await apiCall(alice, 'bet', {
+          contractId: 'alices-coin',
+          amount: 20,
+          outcome: 'YES',
+          limitProb: 0.1,
+        })
+      )
+      await json(
+        await apiCall(alice, 'market/:contractId/update', {
+          contractId: 'alices-coin',
+          creatorBannedFromBetting: true,
+        })
+      )
+      expect(await betOf(order.betId)).toMatchObject({ isCancelled: true })
     })
 
     it('sells shares', async () => {
@@ -319,6 +346,60 @@ describe('trading', () => {
       for (const id of [red, green])
         expect((await metricOf(bob, 'pick', id)).has_shares).toBe(0)
     })
+
+    it("refuses to sell an answer that isn't in the market", async () => {
+      const [red] = await answerIds()
+      await json(
+        await apiCall(bob, 'multi-sell', {
+          contractId: 'pick',
+          answerIds: [red, 'not-an-answer'],
+        }),
+        400
+      )
+    })
+
+    it('refuses multi-sell and rebalance to a User banned from trading', async () => {
+      const [red, green] = await answerIds()
+      await json(
+        await apiCall(carol, 'multi-bet', {
+          contractId: 'pick',
+          answerIds: [red, green],
+          amount: 50,
+        })
+      )
+      await env.DB.prepare(
+        `insert into user_bans (user_id, ban_type, reason) values (?, 'trading', 'Test')`
+      )
+        .bind(carol.id)
+        .run()
+      try {
+        await json(
+          await apiCall(carol, 'multi-sell', {
+            contractId: 'pick',
+            answerIds: [red, green],
+          }),
+          403
+        )
+        await json(
+          await apiCall(carol, 'market/:contractId/rebalance', {
+            contractId: 'pick',
+          }),
+          403
+        )
+      } finally {
+        await env.DB.prepare(
+          `delete from user_bans where user_id = ? and ban_type = 'trading'`
+        )
+          .bind(carol.id)
+          .run()
+      }
+      // Unbanned, she can.
+      await json(
+        await apiCall(carol, 'market/:contractId/rebalance', {
+          contractId: 'pick',
+        })
+      )
+    })
   })
 
   // The coordinator runs trades one at a time, so many at once on one Market
@@ -382,9 +463,9 @@ describe('trading', () => {
         // The bet it matched exists, and records the match back.
         const matched = byId[fill.matchedBetId]
         expect(matched).toBeDefined()
-        expect(
-          (matched.fills ?? []).some((f) => f.matchedBetId === b.id)
-        ).toBe(true)
+        expect((matched.fills ?? []).some((f) => f.matchedBetId === b.id)).toBe(
+          true
+        )
       }
     }
 

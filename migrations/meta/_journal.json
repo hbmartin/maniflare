@@ -43,6 +43,34 @@
       "when": 1796342319316,
       "tag": "0005_public_visibility_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796416420604,
+      "tag": "0006_scheduler_lease_owner",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796417092835,
+      "tag": "0007_fts_rowids",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796417195536,
+      "tag": "0008_unique_group_slug",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796418195920,
+      "tag": "0009_drop_plaintext_api_keys",
+      "breakpoints": true
     }
   ]
 }

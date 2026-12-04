@@ -16,7 +16,7 @@ import {
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { FieldVal } from 'shared/supabase/utils'
 import { anythingToRichText } from 'shared/tiptap'
-import { getContract, log, } from 'shared/utils'
+import { getContract, log } from 'shared/utils'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 
 export const updateMarket: APIHandler<'market/:contractId/update'> =
@@ -159,29 +159,17 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
 
     // Cancel creator's open limit orders when banning from betting
     if (creatorBannedFromBetting === true) {
-      const { convertBet } = await import('common/db/convert')
-      const { cancelLimitOrdersQuery } = await import('shared/supabase/bets')
-      const { broadcastOrders } = await import('shared/websockets/helpers')
-      const creatorLimitOrders = await pg.map(
-        `select * from contract_bets
-         where contract_id = $1
-           and user_id = $2
-           and is_filled = 0
-           and is_cancelled = 0
-           and (expires_at is null or expires_at > $3)`,
-        [contractId, contract.creatorId, Date.now()],
-        convertBet
+      const { cancelOpenLimitOrdersCommand } = await import(
+        'shared/expire-limit-orders'
       )
-      if (creatorLimitOrders.length > 0) {
-        const { query, bets } = cancelLimitOrdersQuery(
-          creatorLimitOrders as any[]
-        )
-        await pg.none(query)
-        broadcastOrders(bets)
+      const cancelled = await cancelOpenLimitOrdersCommand({
+        contractId,
+        userId: contract.creatorId,
+      })
+      if (cancelled.length > 0)
         log(
-          `Cancelled ${creatorLimitOrders.length} limit orders for creator ${contract.creatorId} on contract ${contractId}`
+          `Cancelled ${cancelled.length} limit orders for creator ${contract.creatorId} on contract ${contractId}`
         )
-      }
     }
 
     log(`updated fields: ${Object.keys(fields).join(', ')}`)

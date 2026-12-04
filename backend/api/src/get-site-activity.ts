@@ -124,8 +124,8 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (
   const limitOrdersQuery = types.includes('limit-orders')
     ? `SELECT cb.* FROM contract_bets cb
        WHERE (cb.data ->> '$.orderAmount') - cb.amount > $7 * 0.9
-         AND cb.is_filled = 0
-         AND cb.is_cancelled = 0
+         AND cb.is_filled = false
+         AND cb.is_cancelled = false
         ${betsEnd}`
     : 'select null where false;'
 

@@ -8,14 +8,17 @@ import {
   introspectWorkflowInstance,
   waitOnExecutionContext,
 } from 'cloudflare:test'
+import { exports } from 'cloudflare:workers'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { JobStatus } from 'common/api/admin-types'
 import { seasonAt } from 'common/leagues'
+import { HOUR_MS, MINUTE_MS } from 'common/util/time'
 import type { EmailJob } from 'shared/email/send'
 import type { Env } from 'shared/runtime/env'
 import worker from '../api-only'
 import { backgroundOrigin } from '../origin'
+import { creatorOf, seedBet, seedMarket } from './fixtures'
 import {
   apiCall,
   call,
@@ -25,6 +28,7 @@ import {
   member,
   ORIGIN,
   operatorMember,
+  settle,
   type Member,
 } from './helpers'
 
@@ -159,6 +163,20 @@ describe('scheduled jobs', () => {
       await apiCall(alice, 'admin-run-job', { name: 'unban-users' }),
       403
     )
+
+    // Not while it runs.
+    await env.DB.prepare(
+      `update scheduler_info set lease_until = ? where job_name = 'unban-users'`
+    )
+      .bind(Date.now() + MINUTE_MS)
+      .run()
+    await json(
+      await apiCall(operator, 'admin-run-job', { name: 'unban-users' }),
+      409
+    )
+    await env.DB.prepare(
+      `update scheduler_info set lease_until = null where job_name = 'unban-users'`
+    ).run()
   })
 
   it('counts activity for Admins', async () => {
@@ -197,6 +215,17 @@ describe('scheduled jobs', () => {
     // The requests above came to ORIGIN.
     expect(await env.KV.get('instance-origin')).toBe(ORIGIN)
     expect(await backgroundOrigin(workerEnv)).toBe(ORIGIN)
+    // Requests elsewhere that the API didn't accept as a member's, cookie or
+    // not, change nothing.
+    const elsewhere = 'https://maniflare.someone.workers.dev'
+    for (const path of ['/api/v0/me', '/api/health', '/api/auth/get-session'])
+      await exports.default.fetch(
+        new Request(elsewhere + path, {
+          headers: { cookie: 'maniflare.session_token=made.up' },
+        })
+      )
+    await settle()
+    expect(await env.KV.get('instance-origin')).toBe(ORIGIN)
     // INSTANCE_URL, when set, says instead.
     expect(
       await backgroundOrigin({
@@ -239,5 +268,75 @@ describe('scheduled jobs', () => {
     expect(logged.text).toContain(
       'Will it?: https://maniflare.test/alice/will-it'
     )
+  })
+
+  // Last: its market and bet would count in the stats above.
+  it('ends a season, resuming a rollover left unfinished, and pays once', async () => {
+    const season = seasonAt(Date.now())
+    const run = (sql: string, ...params: unknown[]) =>
+      env.DB.prepare(sql)
+        .bind(...params)
+        .run()
+    // Alice bet this season, in a league of her own. She was unbanned once,
+    // so her data holds isBannedFromPosting: false.
+    await seedMarket(creatorOf(operator, 'Operator'), 'season-market')
+    await seedBet(alice, 'season-market', {
+      createdTime: Date.now() - 2 * HOUR_MS,
+    })
+    await run(
+      `update users set data = json_set(data, '$.isBannedFromPosting', json('false'))
+       where id = ?`,
+      alice.id
+    )
+    await run(
+      `insert into leagues (user_id, season, division, cohort)
+       values (?, ?, 1, 'alices-cohort')`,
+      alice.id,
+      season
+    )
+    // The season ended an hour ago, and its rollover stopped partway.
+    await run(
+      `insert into leagues_season_end_times (season, end_time, status)
+       values (?, ?, 'processing')
+       on conflict (season) do update
+       set end_time = excluded.end_time, status = excluded.status`,
+      season,
+      Date.now() - HOUR_MS
+    )
+
+    const seasons = () =>
+      env.DB.prepare(
+        `select season, status from leagues_season_end_times order by season`
+      )
+        .all<{ season: number; status: string }>()
+        .then((r) => r.results)
+    const leagueOf = (s: number) =>
+      env.DB.prepare(
+        `select division, mana_earned from leagues where user_id = ? and season = ?`
+      )
+        .bind(alice.id, s)
+        .first<{ division: number; mana_earned: number }>()
+    const prizes = () =>
+      env.DB.prepare(
+        `select amount from txns where category = 'LEAGUE_PRIZE' and to_id = ?`
+      )
+        .bind(alice.id)
+        .all<{ amount: number }>()
+        .then((r) => r.results.map((t) => t.amount))
+
+    await fire(AT + 10 * MINUTE_MS)
+    expect(await seasons()).toEqual([
+      { season, status: 'complete' },
+      { season: season + 1, status: 'active' },
+    ])
+    // Her final score counts her bet: the season, the instance's first,
+    // starts on its calendar start.
+    expect((await leagueOf(season))?.mana_earned).not.toBe(0)
+    expect(await leagueOf(season + 1)).not.toBeNull()
+    expect(await prizes()).toEqual([100])
+
+    // The next run finds nothing left to do.
+    await fire(AT + 20 * MINUTE_MS)
+    expect(await prizes()).toEqual([100])
   })
 })

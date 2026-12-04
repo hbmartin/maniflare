@@ -1,4 +1,4 @@
-import { log, } from 'shared/utils'
+import { log } from 'shared/utils'
 import {
   SupabaseDirectClient,
   createSupabaseDirectClient,

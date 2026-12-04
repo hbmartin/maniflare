@@ -375,7 +375,7 @@ const getBetBalanceChanges = async (
           token,
         },
         answer:
-          bet.answerText && bet.answerId
+          bet.answerText && bet.answerId && visibility === 'public'
             ? { text: bet.answerText, id: bet.answerId }
             : undefined,
       }

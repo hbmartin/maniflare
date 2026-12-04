@@ -15,7 +15,7 @@ import {
 } from 'shared/supabase/init'
 import { updateData } from 'shared/supabase/utils'
 import { anythingToRichText } from 'shared/tiptap'
-import { sanitizeJsonContent } from 'shared/utils'
+import { sanitizeRichText } from 'common/util/rich-text-sanitize'
 import { transfer } from 'shared/txn/transfer'
 import { getContract, getUser, log } from 'shared/utils'
 import { broadcastNewComment } from 'shared/websockets/helpers'
@@ -271,7 +271,7 @@ export const validateComment = async (
   }
 
   const contentJson =
-    (content ? sanitizeJsonContent(content) : null) ||
+    (content ? sanitizeRichText(content) : null) ||
     anythingToRichText({ html, markdown })
 
   if (!contentJson) {

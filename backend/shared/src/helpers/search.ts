@@ -57,9 +57,26 @@ export const ftsQuery = (
 }
 
 /** A LIKE pattern, for `like $1 escape '\'`, matching text containing `term`. */
-export const likeContains = (term: string) => `%${escapeLike(term.trim())}%`
+export const likeContains = (term: string) => likePattern(term, '%', '%')
 
 /** A LIKE pattern, for `like $1 escape '\'`, matching text starting with `term`. */
-export const likeStartsWith = (term: string) => `${escapeLike(term.trim())}%`
+export const likeStartsWith = (term: string) => likePattern(term, '', '%')
+
+// D1 refuses a LIKE pattern over 50 bytes ("LIKE or GLOB pattern too
+// complex"). A longer term is cut to fit, whole characters at a time: the
+// pattern of its start matches all the term's would, and a little more.
+const MAX_LIKE_BYTES = 50
+const utf8Bytes = (s: string) => new TextEncoder().encode(s).length
+
+function likePattern(term: string, before: string, after: string) {
+  const chars = Array.from(term.trim())
+  const make = () => before + escapeLike(chars.join('')) + after
+  let pattern = make()
+  while (utf8Bytes(pattern) > MAX_LIKE_BYTES) {
+    chars.pop()
+    pattern = make()
+  }
+  return pattern
+}
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => `\\${c}`)

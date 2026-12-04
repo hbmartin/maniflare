@@ -55,6 +55,17 @@ export function chunkStatements(
   )
 }
 
+/**
+ * `head + rows + tail` as one string of statements, each under the byte
+ * limit, for `multi` or `runStatements`; empty for no rows.
+ */
+export const chunkedSql = (
+  head: string,
+  rows: string[],
+  sep: string,
+  tail = ''
+) => chunkStatements(head, rows, sep, tail).join(';\n')
+
 const sameColumns = (a: string[], b: string[]) =>
   a.length === b.length && a.every((c) => b.includes(c))
 

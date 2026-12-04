@@ -43,8 +43,8 @@ export const adminJobs: APIHandler<'admin-jobs'> = async (_, auth) => {
 }
 
 // A run started here is a Workflow instance whatever the job's mode, so it
-// gets the Workflow's retries and shows in the dashboard. It waits its turn
-// if the job is already running.
+// gets the Workflow's retries and shows in the dashboard. A job already
+// running is refused: the run would find it busy and end without running.
 export const adminRunJob: APIHandler<'admin-run-job'> = async (
   { name },
   auth
@@ -53,6 +53,11 @@ export const adminRunJob: APIHandler<'admin-run-job'> = async (
   if (!isJobName(name)) throw new APIError(404, `No job named ${name}`)
   const { JOBS: workflow } = getContext().env
   if (!workflow) throw new APIError(503, 'The jobs Workflow is not bound')
+  const running = await createSupabaseDirectClient().oneOrNone(
+    `select 1 from scheduler_info where job_name = $1 and lease_until > $2`,
+    [name, Date.now()]
+  )
+  if (running) throw new APIError(409, `${name} is already running`)
   return { instanceId: await startJobWorkflow(workflow, name, 'manual') }
 }
 
@@ -69,7 +74,11 @@ const periods = (column: string, aggregate = 'count(*)') =>
 export const adminStats: APIHandler<'admin-stats'> = async (_, auth) => {
   throwErrorIfNotAdmin(auth)
   const now = Date.now()
-  const since = { day: now - DAY_MS, week: now - WEEK_MS, month: now - MONTH_MS }
+  const since = {
+    day: now - DAY_MS,
+    week: now - WEEK_MS,
+    month: now - MONTH_MS,
+  }
   const [
     [users],
     [activeUsers],

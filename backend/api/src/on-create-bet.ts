@@ -1,8 +1,4 @@
-import {
-  log,
-  getContract,
-  getUsers,
-} from 'shared/utils'
+import { log, getContract, getUsers } from 'shared/utils'
 import { Bet, LimitBet } from 'common/bet'
 import { Contract, isMultiCpmm } from 'common/contract'
 import { User } from 'common/user'
@@ -115,7 +111,7 @@ export const onCreateBets = async (result: ExecuteNewBetResult) => {
         // API orders can't be placed silent, so skip them here, as the
         // expiry sweep does.
         .filter((order) => !order.silent && !order.isApi)
-        .map((order) => {
+        .map((order) =>
           createLimitBetCanceledNotification(
             originalBettor,
             order.userId,
@@ -123,7 +119,7 @@ export const onCreateBets = async (result: ExecuteNewBetResult) => {
             makers?.find((m) => m.bet.id === order.id)?.amount ?? 0,
             contract
           )
-        })
+        )
     )
     log(
       `Creating limit order cancel notifications took ${
@@ -191,7 +187,6 @@ export const onCreateBets = async (result: ExecuteNewBetResult) => {
     addToLeagueIfNotInOne(pg, originalBettor.id),
   ])
 }
-
 
 const handleBetReplyToComment = async (
   bet: Bet,

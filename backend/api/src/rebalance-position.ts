@@ -1,5 +1,6 @@
 import { convertAnswer } from 'common/db/convert'
 import { APIError, type APIHandler } from './helpers/endpoint'
+import { assertCanTrade } from './helpers/bets'
 import { Bet, getNewBetId } from 'common/bet'
 import { computeRebalance } from 'common/rebalance'
 import { ContractMetric } from 'common/contract-metric'
@@ -47,13 +48,7 @@ export const rebalancePosition: APIHandler<
       'Rebalance is only supported on sum-to-one multi-choice markets.'
     )
   }
-  if (contract.isResolved) throw new APIError(403, 'Market is resolved.')
-  if (contract.creatorBannedFromBetting && userId === contract.creatorId) {
-    throw new APIError(
-      403,
-      'You have blocked yourself from betting on this market. Contact a moderator if you need this reversed.'
-    )
-  }
+  await assertCanTrade(pg, userId, contract, auth.creds.kind === 'key')
 
   // In the write coordinator: reads, then the rebalance in one batch.
   const { result } = await rebalanceInTransaction(
@@ -75,7 +70,7 @@ const rebalanceInTransaction = async (
       `select data, margin_loan, loan from user_contract_metrics
          where contract_id = $1 and user_id = $2;
        select * from answers where contract_id = $1 order by "index";
-       select balance, cash_balance from users where id = $2;`,
+       select balance from users where id = $2;`,
       [contractId, userId]
     )
     const contractMetrics: ContractMetric[] = metricRows.map(
@@ -96,10 +91,8 @@ const rebalanceInTransaction = async (
     if (userRows.length === 0) {
       throw new APIError(404, 'User not found.')
     }
-    const preBalance =
-      contract.token === 'CASH'
-        ? Number(userRows[0].cash_balance)
-        : Number(userRows[0].balance)
+    // Markets here are in mana only.
+    const preBalance = Number(userRows[0].balance)
 
     const answerIds = answers.map((a) => a.id)
     const perAnswerMetrics = contractMetrics.filter((m) => m.answerId != null)
@@ -192,15 +185,6 @@ const rebalanceInTransaction = async (
     }
     const totalLoanPaid = Object.values(loanByAnswer).reduce((a, b) => a + b, 0)
 
-    // Loans only exist on MANA markets (claim-free-loan gates on this). If we
-    // somehow see one on a CASH contract, something is very wrong — bail out.
-    if (contract.token === 'CASH' && totalLoanPaid > 0) {
-      throw new APIError(
-        500,
-        'Unexpected loan on CASH contract — aborting rebalance.'
-      )
-    }
-
     const betGroupId = randomString(12)
     const answersById = Object.fromEntries(answers.map((a) => [a.id, a]))
     const bets: Bet[] = []
@@ -265,20 +249,8 @@ const rebalanceInTransaction = async (
       false
     )
 
-    // Loans are always mana-denominated; cash redemption credits whichever
-    // token the contract is in.
-    const _cashField = contract.token === 'CASH' ? 'cashBalance' : 'balance'
-    const balanceUpdate: {
-      id: string
-      balance?: number
-      cashBalance?: number
-    } = { id: userId }
-    if (contract.token === 'CASH') {
-      balanceUpdate.cashBalance = cashRedeemed
-      // totalLoanPaid is guaranteed 0 here; no balance change.
-    } else {
-      balanceUpdate.balance = cashRedeemed - totalLoanPaid
-    }
+    // The redeemed shares pay out, less the loans they repay.
+    const balanceUpdate = { id: userId, balance: cashRedeemed - totalLoanPaid }
 
     const userUpdates = await projectBalances(tx, [balanceUpdate])
     // Sell-shares-style guard: if loan repayment would drive the balance

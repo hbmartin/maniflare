@@ -35,8 +35,11 @@ export async function dispatchScheduled(scheduledTime: number) {
   )
 }
 
-/** Runs a job now, here: the cron minute's inline jobs, and Workflow steps. */
-export const runScheduledJob = (job: JobName) =>
-  runJob(job, JOB_FUNCTIONS[job])
+/**
+ * Runs a job now, here: the cron minute's inline jobs, and Workflow steps,
+ * which pass their instance's id as `owner`.
+ */
+export const runScheduledJob = (job: JobName, owner?: string) =>
+  runJob(job, JOB_FUNCTIONS[job], { owner })
 
 export type { JobParams }

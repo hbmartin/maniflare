@@ -23,7 +23,7 @@ export const cancelBet: APIHandler<'bet/cancel/:betId'> = async (
     throw new APIError(403, 'Not a limit order. Cannot cancel.')
   if (bet.isCancelled) throw new APIError(403, 'Bet already cancelled')
   const { query, bets } = cancelLimitOrdersQuery([bet as LimitBet])
-  await pg.none(query)
+  await pg.multi(query)
   broadcastOrders(bets)
   return bets[0]
 }

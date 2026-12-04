@@ -1,12 +1,7 @@
 import { APIError } from 'common/api/utils'
 import { getDb } from 'shared/runtime/db'
 import { testDatabase } from 'shared/test/d1'
-import {
-  afterCommand,
-  command,
-  createRunner,
-  execCommand,
-} from './commands'
+import { afterCommand, command, createRunner, execCommand } from './commands'
 import { Mutex } from './mutex'
 
 // The write coordinator's lock and commands, run locally: without a
@@ -149,9 +144,9 @@ describe('commands', () => {
 
   it('refuses a command for a Deactivated or unknown User', async () => {
     const ping = command('test.ping', async () => 'pong')
-    await expect(
-      t.run(() => ping(undefined, { uid: 'active' }))
-    ).resolves.toBe('pong')
+    await expect(t.run(() => ping(undefined, { uid: 'active' }))).resolves.toBe(
+      'pong'
+    )
     await expect(
       t.run(() => ping(undefined, { uid: 'gone' }))
     ).rejects.toMatchObject({ code: 403 })

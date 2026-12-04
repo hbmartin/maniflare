@@ -311,7 +311,7 @@ export const FAVICON_ALLOWED_HOSTS = new Set<string>([
   // ===== Other (currently uncategorized) =====
   'imo-official.org',
   'eurovision.com',
-  'chess.com'
+  'chess.com',
 ])
 
 // Returns true if `hostname` is in the allowlist, OR is a subdomain of an

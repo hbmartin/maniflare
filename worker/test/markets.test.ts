@@ -717,6 +717,26 @@ describe('markets', () => {
       ).toEqual({ text: 'Crimson' })
     })
 
+    it("doesn't edit another Market's answer through one's own", async () => {
+      await seedMarket(creatorOf(bob, 'Bob'), 'bobs', {
+        outcomeType: 'MULTIPLE_CHOICE',
+        answers: ['Up', 'Down'],
+        addAnswersMode: 'DISABLED',
+        shouldAnswersSumToOne: true,
+      })
+      await json(
+        await apiCall(bob, 'edit-answer-cpmm', {
+          contractId: 'bobs',
+          answerId: multi.answers[0].id,
+          text: 'Hijacked',
+        }),
+        404
+      )
+      expect(
+        await one(`select text from answers where id = ?`, multi.answers[0].id)
+      ).toEqual({ text: 'Crimson' })
+    })
+
     it('adds and removes a chart annotation', async () => {
       await json(
         await apiCall(moddy, 'create-chart-annotation', {

@@ -12,6 +12,7 @@ import {
 } from 'web/components/editor/insert-manifold-mention'
 import { isFaviconAllowed } from 'common/favicon-allowlist'
 import { isInstanceUrl } from 'common/instance-origin'
+import { isSafeUrl } from 'common/util/safe-url'
 
 // Title-replacement is only safe when we recognise the destination host —
 // otherwise an attacker could host a page with a misleading `<title>` and the
@@ -59,16 +60,18 @@ export const LinkPreviewNodeView = (props: LinkPreviewProps) => {
       <a
         className="block"
         key={id}
-        href={url}
+        href={isSafeUrl(url, { allowRelative: true }) ? url : undefined}
         target={isInstanceUrl(url) ? '_self' : '_blank'}
-        rel="noreferrer ugc"
+        rel="noopener noreferrer ugc"
       >
-        <img
-          className="m-0 h-[200px] w-full object-cover"
-          src={image}
-          alt=""
-          height={200}
-        />
+        {isSafeUrl(image, { allowRelative: true }) && (
+          <img
+            className="m-0 h-[200px] w-full object-cover"
+            src={image}
+            alt=""
+            height={200}
+          />
+        )}
         <Col className="bg-canvas-0 p-2 hover:underline">
           <div className="text-ink-900 line-clamp-2 text-base">{title}</div>
           <div className="text-ink-600 line-clamp-3 text-xs">{description}</div>

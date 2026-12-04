@@ -8,8 +8,12 @@ import { SupabaseDirectClient } from './supabase/init'
 import { recordContractEdit } from 'shared/record-contract-edit'
 import { trackPublicEvent } from 'shared/analytics'
 import { GroupMember } from 'common/group-member'
+import { uniq } from 'lodash'
+
+import { onceCommitted } from './db/client'
 import { updateContract } from './supabase/contracts'
-import { FieldVal } from './supabase/utils'
+import { FieldVal, updateData } from './supabase/utils'
+import { broadcastUpdatedContract } from './websockets/helpers'
 import { UserRole } from 'common/user'
 
 export async function addGroupToContract(
@@ -32,20 +36,40 @@ export async function addGroupToContract(
   const linked = `select 1 from group_contracts
     where contract_id = $1 and group_id = $2`
   if (await pg.oneOrNone(linked, [contract.id, group.id])) return
+  const stored = await pg.oneOrNone<{ group_slugs: unknown }>(
+    `select data -> '$.groupSlugs' as group_slugs from contracts where id = $1`,
+    [contract.id]
+  )
+  const slugsBefore = parseSlugs(stored?.group_slugs)
+  const flags = {
+    ...(group.id === UNRANKED_GROUP_ID && { isRanked: false }),
+    ...(group.id === UNSUBSIDIZED_GROUP_ID && { isSubsidized: false }),
+  }
+  const lastUpdatedTime = Date.now()
   // The slug is appended once: a concurrent add of the same Topic, landing
-  // between the read and this batch, aborts it (DbError 23514).
+  // between the read and this batch, aborts it (DbError 23514). The writes
+  // are staged, not returned, so this works in a strict transaction too, as
+  // when creating a market in the write coordinator.
   await pg.txIf(async (tx) => {
     tx.assert(linked, [contract.id, group.id])
     await tx.none(
       `insert into group_contracts (contract_id, group_id) values ($1, $2)`,
       [contract.id, group.id]
     )
-    await updateContract(tx, contract.id, {
+    await updateData(tx, 'contracts', 'id', {
+      id: contract.id,
       groupSlugs: FieldVal.arrayConcat(slug),
-      lastUpdatedTime: Date.now(),
-      ...(group.id === UNRANKED_GROUP_ID && { isRanked: false }),
-      ...(group.id === UNSUBSIDIZED_GROUP_ID && { isSubsidized: false }),
+      lastUpdatedTime,
+      ...flags,
     })
+    onceCommitted(tx, () =>
+      broadcastUpdatedContract(contract.visibility, {
+        id: contract.id,
+        groupSlugs: uniq([...slugsBefore, slug]),
+        lastUpdatedTime,
+        ...flags,
+      })
+    )
   })
 
   if (userId && group.id === UNRANKED_GROUP_ID)
@@ -119,4 +143,12 @@ export function canUserAddGroupToMarket(props: {
     isMarketCreator ||
     (group.privacy_status === 'curated' && isMember)
   )
+}
+
+/** A contract's stored groupSlugs, read as JSON text. */
+const parseSlugs = (value: unknown): string[] => {
+  const slugs = typeof value === 'string' ? JSON.parse(value) : value
+  return Array.isArray(slugs)
+    ? slugs.filter((s): s is string => typeof s === 'string')
+    : []
 }

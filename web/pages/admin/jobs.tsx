@@ -20,7 +20,7 @@ import { api } from 'web/lib/api/api'
 export default function JobsPage() {
   const isAdmin = useAdmin()
   const { timezone } = useInstance()
-  const { data, refresh } = useAPIGetter('admin-jobs', {})
+  const { data, refresh } = useAPIGetter('admin-jobs', isAdmin ? {} : undefined)
   if (!isAdmin) return <></>
   // Failing jobs first, then the ones that ran longest ago.
   const jobs = orderBy(

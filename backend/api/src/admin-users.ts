@@ -4,10 +4,7 @@ import { deactivateUser, reactivateUser } from 'shared/auth/deactivation'
 import { DbError } from 'shared/db/client'
 import { throwErrorIfNotAdmin } from 'shared/helpers/auth'
 import { getEnv } from 'shared/runtime/context'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { runTxnFromBank } from 'shared/txn/run-txn'
 import { log } from 'shared/utils'
 import type { APIHandler } from './helpers/endpoint'
@@ -16,7 +13,7 @@ import type { APIHandler } from './helpers/endpoint'
 // reactivation, and granting them mana.
 
 /** Matches a row when no active Admin is left: the instance needs one. */
-const NO_ACTIVE_ADMIN = `select 1 where not exists (
+export const NO_ACTIVE_ADMIN = `select 1 where not exists (
   select 1 from users where role = 'admin' and deactivated_time is null
 )`
 
@@ -105,15 +102,3 @@ export const grantMana: APIHandler<'admin-grant-mana'> = async (
   await trackPublicEvent(auth.uid, 'grant mana', { userId, amount })
   return { txnId: txn.id }
 }
-
-/** Whether an active Admin other than `userId` exists. */
-export const otherActiveAdminExists = async (
-  pg: SupabaseDirectClient,
-  userId: string
-) =>
-  !!(await pg.oneOrNone(
-    `select 1 from users
-     where role = 'admin' and deactivated_time is null and id != $1
-     limit 1`,
-    [userId]
-  ))

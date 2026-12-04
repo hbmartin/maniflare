@@ -1,8 +1,6 @@
 import { instanceTimezone } from 'common/instance-timezone'
 import { SupabaseDirectClient } from 'shared/supabase/init'
 import {
-  SeasonEndTimeInfo,
-  SeasonStatus,
   getSeasonEndTimeRow,
   insertSeasonEndTime,
   updateSeasonStatus,
@@ -15,7 +13,6 @@ import { updateLeague } from './update-league'
 import { updateLeagueRanks } from './update-league-ranks'
 import { log } from 'shared/utils'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { HOUR_MS } from 'common/util/time'
 import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc'
 import timezone from 'dayjs/plugin/timezone'
@@ -24,6 +21,18 @@ dayjs.extend(timezone)
 
 export async function autoLeaguesCycle() {
   const pg = createSupabaseDirectClient()
+
+  // A rollover that stopped partway is finished first.
+  const unfinished = await pg.oneOrNone<{ season: number }>(
+    `select season from leagues_season_end_times
+     where status = 'processing' order by season limit 1`
+  )
+  if (unfinished) {
+    log(`Resuming the unfinished rollover of season ${unfinished.season}.`)
+    await rollOver(pg, unfinished.season)
+    return
+  }
+
   const currentSeason = await getEffectiveCurrentSeason()
 
   log(`Running autoLeaguesCycle for active season: ${currentSeason}`)
@@ -34,7 +43,7 @@ export async function autoLeaguesCycle() {
   // Initialization: Ensure the active season has an end time row.
   if (!seasonInfo) {
     log(`No row found for active season ${currentSeason}. Creating one.`)
-    const randomEndTime = calculateRandomEndTime(currentSeason, now)
+    const randomEndTime = calculateRandomEndTime(currentSeason)
     await insertSeasonEndTime(pg, currentSeason, randomEndTime) // Inserts with status 'active'
     await generateNextSeason(pg, currentSeason)
     await insertBots(pg, currentSeason)
@@ -65,84 +74,7 @@ export async function autoLeaguesCycle() {
   // Check if the season end time has passed and it is currently active.
   if (now >= seasonInfo.end_time && seasonInfo.status === 'active') {
     log(`Season ${currentSeason} end time has passed. Processing rollover...`)
-    let nextSeason: number | undefined // Declare outside to use in success log
-    // Wrap the sequence in a transaction
-    await pg.tx(async (tx) => {
-      // 1. Mark current season as processing
-      log(
-        `Updating season ${currentSeason} status to 'processing' within transaction.`,
-        { season: currentSeason }
-      )
-      await updateSeasonStatus(tx, currentSeason, 'processing')
-
-      // 2. Run final league updates for the season
-      log(
-        `Running updateLeague for season ${currentSeason} within transaction...`,
-        { season: currentSeason }
-      )
-      await updateLeague(currentSeason, tx)
-      log(
-        `Running updateLeagueRanks for season ${currentSeason} within transaction...`,
-        { season: currentSeason }
-      )
-      await updateLeagueRanks(currentSeason, tx)
-
-      // 3. Generate the *next* season's structure
-      nextSeason = currentSeason + 1 // Assign here
-      log(
-        `Generating leagues for next season ${nextSeason} within transaction...`,
-        { nextSeason }
-      )
-      await generateNextSeason(tx, nextSeason)
-      await insertBots(tx, nextSeason)
-
-      // 4. Create the row for the *next* season and set its status to active
-      log(
-        `Creating row for next season ${nextSeason} with status 'active' within transaction.`,
-        { nextSeason }
-      )
-      const nextSeasonEndTime = calculateRandomEndTime(nextSeason, now)
-      await insertSeasonEndTime(tx, nextSeason, nextSeasonEndTime)
-
-      // 5. Run first league updates for the *next* season
-      log(
-        `Running updateLeague for season ${nextSeason} within transaction...`,
-        { season: nextSeason }
-      )
-      await updateLeague(nextSeason, tx)
-
-      log(
-        `Running updateLeagueRanks for season ${nextSeason} within transaction...`,
-        { season: nextSeason }
-      )
-      await updateLeagueRanks(nextSeason, tx)
-    })
-
-    // 6. Pay the prizes for the *completed* season, in the write
-    // coordinator. A prize already paid is not paid again, so a rollover
-    // retried from here pays each once.
-    log(`Sending end-of-season payouts/notifications for ${currentSeason}...`, {
-      season: currentSeason,
-    })
-    await sendEndOfSeasonNotificationsAndBonuses(
-      currentSeason,
-      currentSeason + 1
-    )
-
-    // 7. Mark the current season as complete
-    log(`Updating season ${currentSeason} status to 'complete'.`, {
-      season: currentSeason,
-    })
-    await updateSeasonStatus(pg, currentSeason, 'complete')
-
-    // If the transaction succeeded:
-    log(
-      `Season ${currentSeason} rollover transaction complete. Season ${
-        nextSeason ?? '(unknown)'
-      } is now active.`
-    )
-  } else if (seasonInfo.status === 'processing') {
-    log(`Season ${currentSeason} is already processing. Skipping.`)
+    await rollOver(pg, currentSeason)
   } else if (seasonInfo.status === 'complete') {
     log(
       `Season ${currentSeason} has already been completed. Waiting for next active season.`
@@ -156,8 +88,39 @@ export async function autoLeaguesCycle() {
   }
 }
 
+/**
+ * Ends `season` and starts the next. The season is 'processing' until its
+ * prizes are paid, which marks it complete in the same batch. Every step
+ * can run again, so a rollover that fails partway is resumed on the next
+ * run (autoLeaguesCycle looks for a 'processing' season first); once the
+ * next season has started, only the prizes are left.
+ */
+async function rollOver(pg: SupabaseDirectClient, season: number) {
+  const next = season + 1
+  await updateSeasonStatus(pg, season, 'processing')
+
+  if (!(await getSeasonEndTimeRow(pg, next))) {
+    // The season's final scores, up to its end.
+    await updateLeague(season, pg, { final: true })
+    await updateLeagueRanks(season, pg)
+
+    // The next season's leagues, from this one's ranks.
+    await generateNextSeason(pg, next)
+    await insertBots(pg, next)
+    // Its row, as 'active': from here on, it is the current season.
+    await insertSeasonEndTime(pg, next, calculateRandomEndTime(next))
+    await updateLeague(next, pg)
+    await updateLeagueRanks(next, pg)
+  }
+
+  // The prizes, in the write coordinator, and the season complete.
+  log(`Paying the prizes of season ${season}...`, { season })
+  await sendEndOfSeasonNotificationsAndBonuses(season, next)
+  log(`Season ${season} is complete; season ${next} is active.`)
+}
+
 // Helper to calculate a random end time for a *given* season
-const calculateRandomEndTime = (season: number, now: number): Date => {
+const calculateRandomEndTime = (season: number): Date => {
   // Calculate the start date of the given season
   const seasonStartDate = dayjs(LEAGUES_START)
     .tz(instanceTimezone())

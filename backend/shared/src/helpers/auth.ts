@@ -14,6 +14,17 @@ export const isMod = (actor: Actor | undefined) => actor?.role === 'mod'
 export const isAdminOrMod = (actor: Actor | undefined) =>
   isAdmin(actor) || isMod(actor)
 
+/**
+ * Whether `viewer` sees `userId`'s activity on unlisted markets in a listing
+ * (their follows, likes, orders, comments, txns): only their own, or as an
+ * Admin. An unlisted market is open to anyone with its link, but a listing of
+ * someone else's activity mustn't hand out that link.
+ */
+export const seesUnlistedOf = (
+  viewer: Actor | undefined,
+  userId: string | undefined
+) => !!viewer && (isAdmin(viewer) || (!!userId && viewer.uid === userId))
+
 export const throwErrorIfNotMod = (actor: Actor) => {
   if (!isAdminOrMod(actor))
     throw new APIError(403, 'Only an admin or mod can do this.')

@@ -6,7 +6,10 @@ import { afterCommand, command } from 'shared/coordinator/commands'
 import { awardBountyCommand } from 'shared/bounty'
 import { payQuestReward } from 'shared/complete-quest-internal'
 import { drizzleAnswer, drizzleMarket } from 'shared/drizzle-liquidity'
-import { expireLimitOrdersCommand } from 'shared/expire-limit-orders'
+import {
+  cancelOpenLimitOrdersCommand,
+  expireLimitOrdersCommand,
+} from 'shared/expire-limit-orders'
 import {
   addHouseSubsidyCommand,
   addHouseSubsidyToAnswerCommand,
@@ -33,6 +36,7 @@ export const SHARED_COMMANDS = [
   drizzleMarket,
   drizzleAnswer,
   expireLimitOrdersCommand,
+  cancelOpenLimitOrdersCommand,
   addHouseSubsidyCommand,
   addHouseSubsidyToAnswerCommand,
   payLeaguePrizes,

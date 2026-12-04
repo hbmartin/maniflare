@@ -4,6 +4,12 @@ export default function TipJar({
   strokeWidth = 1.5,
   fill = '#66667C',
   opacity = 50,
+}: {
+  size?: number
+  color?: string
+  strokeWidth?: number
+  fill?: string
+  opacity?: number
 }) {
   return (
     <svg

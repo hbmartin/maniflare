@@ -16,7 +16,10 @@ const send = async (what: string, to: string, run: () => Promise<void>) => {
     await run()
   } catch (err) {
     log.error(`${what} not sent`, { to, err })
-    throw new APIError(503, `The ${what} email couldn't be sent. Try again soon.`)
+    throw new APIError(
+      503,
+      `The ${what} email couldn't be sent. Try again soon.`
+    )
   }
 }
 

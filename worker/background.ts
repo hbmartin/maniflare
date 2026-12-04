@@ -56,7 +56,8 @@ export const queue = (
 
 /**
  * A long scheduled job, run as one step: retried twice if it fails, and
- * stopped after 30 minutes.
+ * stopped after 30 minutes. The step holds the job's lease as this instance,
+ * so a retry takes it back.
  */
 export class JobWorkflow extends WorkflowEntrypoint<Env, JobParams> {
   async run(event: WorkflowEvent<JobParams>, step: WorkflowStep) {
@@ -70,7 +71,7 @@ export class JobWorkflow extends WorkflowEntrypoint<Env, JobParams> {
       () =>
         inBackground(this.env, this.ctx, async () => {
           const { runScheduledJob } = await import('scheduler/dispatch')
-          return await runScheduledJob(job)
+          return await runScheduledJob(job, event.instanceId)
         })
     )
   }

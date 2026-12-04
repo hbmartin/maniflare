@@ -48,7 +48,6 @@ export function ContractBetsTable(props: {
     isYourBets,
     hideRedemptionAndLoanMessages,
     paginate,
-    contractMetric,
     defaultExpanded = false,
   } = props
   const { mechanism, outcomeType } = contract

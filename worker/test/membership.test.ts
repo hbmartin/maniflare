@@ -159,6 +159,33 @@ describe('membership', () => {
     expect(await authUserCount('dave@example.test')).toBe(0)
   })
 
+  it('sends no more codes to an invitee who signed in, once revoked', async () => {
+    const invitation = await json(
+      await call('/api/admin-create-invitation', {
+        cookie: operatorCookie,
+        body: { email: 'erin@example.test', send: false },
+      })
+    )
+    // Signed in, so with an account, but not yet a User.
+    const erinCookie = await signIn('erin@example.test')
+    expect(await authUserCount('erin@example.test')).toBe(1)
+    await json(
+      await call('/api/admin-revoke-invitation', {
+        cookie: operatorCookie,
+        body: { id: invitation.id },
+      })
+    )
+
+    const { before } = await requestCode('erin@example.test')
+    await settle()
+    expect(codesFor('erin@example.test')).toHaveLength(before)
+    const onboarding = await call('/api/createuser', {
+      cookie: erinCookie,
+      body: { username: 'erin' },
+    })
+    expect(onboarding.ok).toBe(false)
+  })
+
   it('shuts out a Deactivated User at once', async () => {
     const { before } = await requestCode('bob@example.test')
     const code = await sentCode('bob@example.test', before)
@@ -199,6 +226,26 @@ describe('membership', () => {
       await call('/api/v0/me', { headers: { authorization: 'Key mf_nope' } }),
       401
     )
+
+    // A key can't make another, or reach anything else under /api/auth.
+    const keyHeaders: Record<string, string>[] = [
+      { authorization: `Key ${created.key}` },
+      { 'x-api-key': created.key },
+    ]
+    for (const headers of keyHeaders) {
+      await json(
+        await call('/api/auth/api-key/create', {
+          headers,
+          body: { name: 'more' },
+        }),
+        403
+      )
+      await json(await call('/api/auth/get-session', { headers }), 403)
+    }
+    const { apiKeys } = await json(
+      await call('/api/auth/api-key/list', { cookie: operatorCookie })
+    )
+    expect(apiKeys.map((k: { name: string }) => k.name)).toEqual(['scripts'])
   })
 
   it('signs in from next dev, which forwards with the page host', async () => {

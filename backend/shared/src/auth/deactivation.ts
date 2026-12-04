@@ -19,21 +19,37 @@ import { tryGetContext } from 'shared/runtime/context'
 export async function deactivateUser(
   db: Queryable,
   kv: KVNamespace,
-  userId: string
+  userId: string,
+  opts: {
+    // A check of the caller's, staged with the Deactivation: it aborts it
+    // when it returns a row (delete-me's: an active Admin is left).
+    assert?: string
+  } = {}
 ) {
+  // Deactivated first: from then on the session hook (./auth.ts) refuses the
+  // User a new session, so the tokens read next are all there will be.
+  await db.tx(async (tx) => {
+    const user = await tx.oneOrNone(`select 1 from users where id = $1`, [
+      userId,
+    ])
+    if (!user) throw new APIError(404, 'User not found')
+    await tx.none(
+      `update users set deactivated_time = coalesce(deactivated_time, $2)
+       where id = $1`,
+      [userId, Date.now()]
+    )
+    if (opts.assert) tx.assert(opts.assert)
+  })
   const tokens = await db.map(
     `select token from auth_session where user_id = $1`,
     [userId],
     (r: { token: string }) => r.token
   )
-  const [updated] = await db.multi(
-    `update users set deactivated_time = coalesce(deactivated_time, $2)
-       where id = $1 returning id;
-     delete from auth_session where user_id = $1;
+  await db.multi(
+    `delete from auth_session where user_id = $1;
      delete from auth_api_key where reference_id = $1`,
-    [userId, Date.now()]
+    [userId]
   )
-  if (!updated.length) throw new APIError(404, 'User not found')
   await Promise.all(
     [...tokens, `active-sessions-${userId}`].map((key) => kv.delete(key))
   )

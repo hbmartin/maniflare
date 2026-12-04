@@ -1,4 +1,5 @@
 import { GiphyFetch } from '@giphy/js-fetch-api'
+import { log } from 'shared/monitoring/log'
 import { getEnv } from 'shared/runtime/context'
 import { APIHandler } from './helpers/endpoint'
 
@@ -18,6 +19,8 @@ export const searchgiphy: APIHandler<'searchgiphy'> = async (props) => {
         : await giphy.search(term, { limit: limit })
     return { status: 'success', data: res.data }
   } catch (error) {
-    return { status: 'failure', data: error }
+    // The error carries the request, key and all: it goes to the logs only.
+    log.error('GIF search failed', { error: String(error) })
+    return { status: 'failure', data: 'GIF search failed' }
   }
 }

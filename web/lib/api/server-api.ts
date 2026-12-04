@@ -11,7 +11,8 @@ import { appendQuery, formatApiCall, type ApiCaller } from 'common/util/api'
 
 // The API for a page rendered on the server: the same endpoints the browser
 // calls, as the User whose request it is. In the Worker the API runs
-// in-process (common/api/in-process.ts); under `next dev` the request goes to
+// in-process (common/api/in-process.ts), which readdresses the request to the
+// page's own origin (worker/fetch.ts); under `next dev` the request goes to
 // the API process (API_ORIGIN, default http://localhost:8787).
 
 const apiFetch = (request: Request) =>

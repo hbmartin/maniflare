@@ -25,9 +25,10 @@ const all = async <T = any>(sql: string, ...params: unknown[]) =>
   ).results
 
 const balanceOf = (who: Member) =>
-  one<{ balance: number }>(`select balance from users where id = ?`, who.id).then(
-    (r) => r.balance
-  )
+  one<{ balance: number }>(
+    `select balance from users where id = ?`,
+    who.id
+  ).then((r) => r.balance)
 const contractOf = (id: string) =>
   one<{ data: string }>(`select data from contracts where id = ?`, id).then(
     (r) => JSON.parse(r.data)
@@ -89,8 +90,12 @@ describe('resolution', () => {
     await settled(creator)
     return market.id as string
   }
-  const bet = (who: Member, contractId: string, outcome: string, amount = 100) =>
-    apiCall(who, 'bet', { contractId, outcome, amount }).then((r) => json(r))
+  const bet = (
+    who: Member,
+    contractId: string,
+    outcome: string,
+    amount = 100
+  ) => apiCall(who, 'bet', { contractId, outcome, amount }).then((r) => json(r))
   const resolve = (contractId: string, props: Record<string, unknown>) =>
     apiCall(creator, 'market/:contractId/resolve', { contractId, ...props })
 
@@ -118,7 +123,10 @@ describe('resolution', () => {
       const payouts = await payoutsFrom(marketId)
       expect(paidTo(payouts, yes)).toBeGreaterThan(100)
       expect(paidTo(payouts, no)).toBe(0)
-      expect(await balanceOf(yes)).toBeCloseTo(yesBefore + paidTo(payouts, yes), 9)
+      expect(await balanceOf(yes)).toBeCloseTo(
+        yesBefore + paidTo(payouts, yes),
+        9
+      )
       expect(await balanceOf(no)).toBe(noBefore)
       expect(await balanceOf(creator)).toBeCloseTo(
         creatorBefore + paidTo(payouts, creator),
@@ -140,9 +148,7 @@ describe('resolution', () => {
     it('takes the payouts back when unresolved, and resolves again', async () => {
       const payouts = await payoutsFrom(marketId)
       const yesBefore = await balanceOf(yes)
-      await json(
-        await apiCall(creator, 'unresolve', { contractId: marketId })
-      )
+      await json(await apiCall(creator, 'unresolve', { contractId: marketId }))
       const contract = await contractOf(marketId)
       expect(contract.isResolved).toBe(false)
       expect(contract.resolution).toBeUndefined()
@@ -246,7 +252,10 @@ describe('resolution', () => {
         })
       )
       expect(
-        await one(`select resolution, resolution_time from answers where id = ?`, rain)
+        await one(
+          `select resolution, resolution_time from answers where id = ?`,
+          rain
+        )
       ).toEqual({ resolution: null, resolution_time: null })
 
       await json(await resolve(market.id, { answerId: rain, outcome: 'NO' }))
@@ -294,8 +303,8 @@ describe('resolution', () => {
       `select resolution_time from answers where contract_id = ?`,
       market.id
     )
-    expect(times.every((t) => t.resolution_time === contract.resolutionTime)).toBe(
-      true
-    )
+    expect(
+      times.every((t) => t.resolution_time === contract.resolutionTime)
+    ).toBe(true)
   })
 })

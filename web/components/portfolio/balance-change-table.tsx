@@ -381,7 +381,7 @@ export function ChangeIcon(props: {
   return (
     <div className="relative">
       {slug ? (
-        <Link href={slug} onClick={(e) => e.stopPropagation}>
+        <Link href={slug} onClick={(e) => e.stopPropagation()}>
           {image}
         </Link>
       ) : (

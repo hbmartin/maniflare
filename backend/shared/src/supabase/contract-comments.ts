@@ -177,6 +177,9 @@ export async function getCommentsDirect(
     commentId?: string
     afterTime?: number
     order?: 'likes' | 'newest' | 'oldest'
+    // Comments on unlisted markets, when listing without naming a market or
+    // comment: for the commenter themself or an Admin (seesUnlistedOf).
+    includeUnlisted?: boolean
   }
 ) {
   const {
@@ -188,6 +191,7 @@ export async function getCommentsDirect(
     commentId,
     afterTime,
     order = 'newest',
+    includeUnlisted = false,
   } = filters
 
   const params: any[] = [
@@ -198,6 +202,7 @@ export async function getCommentsDirect(
     replyToCommentId,
     commentId,
     afterTime ? afterTime : null,
+    includeUnlisted,
   ]
   const orderBy =
     order === 'likes'
@@ -215,7 +220,9 @@ export async function getCommentsDirect(
           and ($5 is null or cc.data->>'replyToCommentId' = $5) 
           and ($6 is null or cc.comment_id = $6)          
           and ($7 is null or cc.created_time > $7)
-          and ${NOT_DELETED}        
+          and ($3 is not null or $6 is not null or $8
+            or c.visibility = 'public')
+          and ${NOT_DELETED}
         order by ${orderBy}
         limit $1
         offset $2

@@ -83,7 +83,7 @@ export const searchProps = z
       ])
       .default('MANA'),
     gids: z.string().optional(),
-    liquidity: z.coerce.number().optional(),
+    liquidity: z.coerce.number().finite().optional(),
     hasBets: z.union([z.literal('1'), z.literal('0')]).optional(),
     includeLiteAnswers: coerceBoolean.optional(),
   })

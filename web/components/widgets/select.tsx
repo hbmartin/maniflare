@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 
-export const Select = (props: JSX.IntrinsicElements['select']) => {
+export const Select = (props: React.JSX.IntrinsicElements['select']) => {
   const { className, children, ...rest } = props
 
   return (

@@ -111,7 +111,6 @@ export type PrivateUser = {
   id: string // same as User.id
   email?: string
   old_e_mail?: string // saved from deleted users
-  apiKey?: string
   notificationPreferences: notification_preferences
   blockedUserIds: string[]
   blockedByUserIds: string[]

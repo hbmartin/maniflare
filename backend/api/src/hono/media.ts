@@ -27,7 +27,9 @@ const KEY = /^user-images\/[\w-]+\/[\w-]+\.[a-z]+$/
 /** POST /api/upload: the file in a multipart form field named `file`. */
 export async function upload(c: Context<AppEnv>) {
   const { uid } = await requireMember(c)
-  const length = Number(c.req.header('content-length') ?? 0)
+  // The form is read whole, so its size is checked first.
+  const length = Number(c.req.header('content-length'))
+  if (!length) throw new APIError(411, 'Send the upload with a Content-Length')
   if (length > MAX_BYTES + 64 * 1024)
     throw new APIError(413, 'File is over 20 MB')
   const file = (await c.req.formData()).get('file')
@@ -56,9 +58,14 @@ export async function upload(c: Context<AppEnv>) {
 /** GET /media/<key>: an uploaded file, for signed-in Users only. */
 export async function serveMedia(c: Context<AppEnv>) {
   await requireMember(c)
-  const key = decodeURIComponent(new URL(c.req.url).pathname).slice(
-    '/media/'.length
-  )
+  let key: string
+  try {
+    key = decodeURIComponent(new URL(c.req.url).pathname).slice(
+      '/media/'.length
+    )
+  } catch {
+    throw new APIError(400, 'Not a file path')
+  }
   if (!KEY.test(key)) throw new APIError(404, 'No such file')
   const object = await c.env.MEDIA.get(key, {
     onlyIf: c.req.raw.headers as unknown as WorkerHeaders,

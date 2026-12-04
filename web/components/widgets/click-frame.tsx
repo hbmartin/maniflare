@@ -60,6 +60,9 @@ export const ClickFrame = forwardRef(
         onMouseEnter={onMouseEnter}
         onMouseLeave={onMouseLeave}
       >
+        {/* Not a control: it only keeps clicks on the links and buttons
+            inside from reaching the frame. */}
+        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
         <div
           // pointer-events:none causes click events to fall through to parent.
           // we put pointer-events:auto on links, buttons, and elements with class stop-prop,

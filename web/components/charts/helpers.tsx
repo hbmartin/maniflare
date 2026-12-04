@@ -346,7 +346,6 @@ export const SVGChart = <X, TT extends { x: number; y: number }>(props: {
     yKind,
     chartPositions,
     hoveredChartPosition,
-    setHoveredChartPosition,
     noWatermark,
   } = props
 
@@ -752,7 +751,9 @@ export const useZoom = (
   onRescale?: (xScale: ScaleTime<number, number> | null) => void
 ): ZoomParams => {
   const svgRef = useRef<SVGSVGElement>(null)
-  const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown>>()
+  const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | undefined>(
+    undefined
+  )
   const xScaleRef = useRef<ScaleTime<number, number>>(scaleTime())
 
   const [viewXScale, setViewXScale] = useState<ScaleTime<number, number>>(

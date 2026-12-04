@@ -5,6 +5,7 @@ import type { Row } from 'common/db/types'
 import type { APIHandler } from 'api/helpers/endpoint'
 import { LimitBet } from 'common/bet'
 import { MarketContract } from 'common/contract'
+import { seesUnlistedOf } from 'shared/helpers/auth'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect } from 'shared/utils'
 
@@ -13,7 +14,7 @@ import { contractColumnsToSelect } from 'shared/utils'
 // (includeFilled: only filled ones); includeExpired includes cancelled ones.
 export const getUserLimitOrdersWithContracts: APIHandler<
   'get-user-limit-orders-with-contracts'
-> = async (props) => {
+> = async (props, auth) => {
   const { count, userId, includeExpired, includeCancelled, includeFilled } =
     props
   const pg = createSupabaseDirectClient()
@@ -36,8 +37,19 @@ export const getUserLimitOrdersWithContracts: APIHandler<
       and coalesce(is_redemption, 0) = 0
       and data ->> '$.limitProb' is not null
       and coalesce(data ->> '$.silent', 0) = 0
+      and ($6 or exists (
+        select 1 from contracts c
+        where c.id = contract_bets.contract_id and c.visibility = 'public'
+      ))
     order by created_time desc, rowid desc`,
-    [userId, !!includeExpired, !!includeFilled, !!includeCancelled, Date.now()]
+    [
+      userId,
+      !!includeExpired,
+      !!includeFilled,
+      !!includeCancelled,
+      Date.now(),
+      seesUnlistedOf(auth, userId),
+    ]
   )
   const contractIds = uniq(rows.map((r) => r.contract_id)).slice(0, count)
   if (contractIds.length === 0) return { bets: [], contracts: [] }

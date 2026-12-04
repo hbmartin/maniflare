@@ -344,7 +344,7 @@ export function broadcastUpdatedAnswers(
 
 ---
 
-There is no scripts directory. To look at or fix data, query D1 with Wrangler (`pnpm exec wrangler d1 execute DB --remote --command "select ..."`, or `--local` for the local copy), or add an Admin endpoint and page for anything an Operator will need again.
+`scripts/` holds only the deploy and bundle-check scripts: there are no scripts that fix data. To look at or fix data, query D1 with Wrangler (`pnpm exec wrangler d1 execute DB --remote --command "select ..."`, or `--local` for the local copy), or add an Admin endpoint and page for anything an Operator will need again.
 
 ---
 
@@ -461,27 +461,6 @@ import { keyBy, uniq } from 'lodash'
 
 const betsByUserId = keyBy(bets, 'userId')
 const betIds = uniq(bets, (b) => b.id)
-```
-
----
-
-Because we target es5, we can't iterate through a Set in a for loop, for example:
-
-```ts
-const betIds = []
-const betIdSet = new Set(array)
-for (const id of betIdSet) { // Is a compilation error, since a Set is not iterable without a polyfill.
-  ...
-}
-```
-
-Instead, you should just avoid using sets here. Consider using lodash's uniq function instead:
-
-```ts
-const betIds = uniq([])
-for (const id of betIds) {
-  ...
-}
 ```
 
 ---

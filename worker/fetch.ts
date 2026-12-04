@@ -45,20 +45,32 @@ export function createFetchHandler(loadWeb?: () => Promise<Handler>) {
   return (request: Request, env: Env, ctx: ExecutionContext) => {
     const waitUntil = (promise: Promise<unknown>) => ctx.waitUntil(promise)
     const { origin } = new URL(request.url)
-    rememberOrigin(env, origin, waitUntil)
     return runWithContext(
       {
         env,
         waitUntil,
         outbox: createOutbox(env, waitUntil),
         origin,
-        api: async (apiRequest) =>
-          (await loadApi()).fetch(apiRequest, env, ctx),
+        // A page's call comes addressed to the API process of `next dev`
+        // (server-api.ts in web). It goes to the API at the page's own
+        // origin, so better-auth reads the cookie the browser sent: over
+        // HTTPS, the session cookie's name has the __Secure- prefix.
+        api: async (apiRequest) => {
+          const { pathname, search } = new URL(apiRequest.url)
+          const sameOrigin = new Request(
+            new URL(pathname + search, origin),
+            apiRequest
+          )
+          return (await loadApi()).fetch(sameOrigin, env, ctx)
+        },
       },
       async () => {
         const { pathname } = new URL(request.url)
-        if (isApiPath(pathname))
-          return (await loadApi()).fetch(request, env, ctx)
+        if (isApiPath(pathname)) {
+          const response = await (await loadApi()).fetch(request, env, ctx)
+          rememberOrigin(env, request, response, waitUntil)
+          return response
+        }
         if (!loadWeb)
           return new Response('This Worker serves only /api and /ws.', {
             status: 404,

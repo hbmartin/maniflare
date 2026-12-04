@@ -1,5 +1,4 @@
 import clsx from 'clsx'
-import { range } from 'lodash'
 import { useState, useMemo } from 'react'
 
 import { scaleLinear } from 'd3-scale'
@@ -344,7 +343,6 @@ function StatCard({
 function TopicProfitRow({
   topic,
   profit,
-  volume,
   marketCount,
 }: {
   topic: string
@@ -387,8 +385,6 @@ function TopicProfitRow({
 }
 
 // Calibration Chart
-const CALIBRATION_POINTS = [1, 3, 5, ...range(10, 100, 10), 95, 97, 99]
-
 function UserCalibrationChart({
   yesPoints,
   noPoints,

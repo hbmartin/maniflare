@@ -1,9 +1,12 @@
 module.exports = {
+  root: true,
   parser: '@typescript-eslint/parser',
   settings: {
     react: {
       version: 'detect',
     },
+    // Where the pages are when ESLint runs from the repo root (lint-staged).
+    next: { rootDir: __dirname },
   },
   plugins: ['lodash', 'unused-imports', 'jsx-a11y'],
   extends: [

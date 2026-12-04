@@ -44,6 +44,7 @@ async function onboard(page: Page, username: string) {
 
 test('sign in, invite, create a market, bet, and see it live', async ({
   browser,
+  request,
 }) => {
   // Any uncaught error in either page fails the test.
   const pageErrors: string[] = []
@@ -56,6 +57,25 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   const operator = await open()
   await signIn(operator, OPERATOR)
   await onboard(operator, 'operator')
+
+  // An API key made in Settings works for scripts until it is deleted.
+  await operator.goto('/operator?tab=account%20settings')
+  await operator.getByLabel('Name for a new API key').fill('e2e')
+  await operator.getByRole('button', { name: 'Make a key' }).click()
+  const key = await operator
+    .getByLabel('New API key', { exact: true })
+    .inputValue()
+  expect(key).toMatch(/^mf_/)
+  const asKey = () =>
+    request.get('/api/v0/me', { headers: { authorization: `Key ${key}` } })
+  expect((await (await asKey()).json()).username).toBe('operator')
+  await operator.getByRole('button', { name: 'Done' }).click()
+  await operator.getByRole('button', { name: 'Delete the key e2e' }).click()
+  await operator.getByRole('button', { name: 'Delete key' }).click()
+  await expect(
+    operator.getByRole('button', { name: 'Delete the key e2e' })
+  ).toBeHidden()
+  expect((await asKey()).status()).toBe(401)
 
   // Invite the member.
   await operator.goto('/admin/invitations')
@@ -97,4 +117,33 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   await expect(operator.getByText(/^(5[1-9]|[6-9]\d)%$/).first()).toBeVisible()
 
   expect(pageErrors).toEqual([])
+})
+
+// A session cookie the API no longer accepts (revoked, its User
+// deactivated, the auth secret rotated) gets through the Worker's page gate,
+// which only sees that there is one. The page clears it and goes to sign-in,
+// rather than going round between / and /home.
+test('a session that has ended goes to sign-in, cleared', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext()
+  await context.addCookies([
+    { name: 'maniflare.session_token', value: 'ended.session', url: baseURL! },
+  ])
+  const page = await context.newPage()
+  await page.goto('/home')
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fhome$/)
+  const cookies = await context.cookies()
+  expect(cookies.map((c) => c.name)).not.toContain('maniflare.session_token')
+})
+
+test('pages carry the security headers', async ({ request }) => {
+  const res = await request.get('/sign-in')
+  expect(res.ok()).toBe(true)
+  const headers = res.headers()
+  expect(headers['content-security-policy']).toBe("frame-ancestors 'self'")
+  expect(headers['x-content-type-options']).toBe('nosniff')
+  expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin')
+  expect(headers['strict-transport-security']).toBe('max-age=31536000')
 })

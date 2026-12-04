@@ -10,7 +10,7 @@ import { PollOption } from 'common/poll-option'
 import { maybePluralize } from 'common/util/format'
 import { sortBy, sumBy } from 'lodash'
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useIsAuthorized, useUser } from 'web/hooks/use-user'
 import { api, castPollVote } from 'web/lib/api/api'
@@ -78,17 +78,6 @@ export function PollPanel(props: {
     if (!votingOpen) return true
     return false
   }, [hasVoted, votingOpen, isCreator])
-
-  // Determine which score to show for ranking
-  const getDisplayScore = useCallback(
-    (option: PollOption) => {
-      if (pollType === 'ranked-choice') {
-        return option.rankedVoteScore ?? 0
-      }
-      return option.votes
-    },
-    [pollType]
-  )
 
   // Sort options for display when showing results
   const sortedOptions = useMemo(() => {

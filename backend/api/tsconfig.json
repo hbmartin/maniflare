@@ -18,9 +18,6 @@
       "api/*": ["./src/*"]
     }
   },
-  "ts-node": {
-    "require": ["tsconfig-paths/register"]
-  },
   "references": [{ "path": "../../common" }, { "path": "../shared" }],
   "compileOnSave": true,
   "include": ["src/**/*.ts"]

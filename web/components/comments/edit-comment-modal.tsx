@@ -66,6 +66,7 @@ export const EditCommentModal = (props: {
       <Col className={'bg-canvas-50 rounded-md p-4'}>
         <Title>Edit Comment</Title>
         <CommentInputTextArea
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- the field just opened
           autoFocus
           editor={editor}
           user={user}

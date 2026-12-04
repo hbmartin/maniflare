@@ -27,6 +27,7 @@ export const autoAwardBounty = async () => {
     contracts.map((c) => c.question)
   )
 
+  let failed = 0
   for (const contract of contracts) {
     const totalPayout = getAutoBountyPayoutPerHour(contract)
     log('total payout', totalPayout)
@@ -49,16 +50,29 @@ export const autoAwardBounty = async () => {
     for (const comment of comments) {
       const { likes, commentId, userId } = comment
       const amount = (likes / totalLikes) * totalPayout
-      await awardBounty({
-        contractId: contract.id,
-        fromUserId: contract.creatorId,
-        toUserId: userId,
-        commentId,
-        amount,
-      })
+      // One award that can't be paid (its author banned, the bounty spent
+      // by a concurrent award) doesn't hold up the rest.
+      try {
+        await awardBounty({
+          contractId: contract.id,
+          fromUserId: contract.creatorId,
+          toUserId: userId,
+          commentId,
+          amount,
+        })
+      } catch (err) {
+        failed++
+        log.error('Could not award a bounty', {
+          contractId: contract.id,
+          commentId,
+          err,
+        })
+      }
     }
-
   }
 
+  // The run is recorded as failed, for the Jobs page, once all have had
+  // their turn.
+  if (failed) throw new Error(`${failed} bounty awards failed`)
   log('Done awarding bounties')
 }

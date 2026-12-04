@@ -1,23 +1,45 @@
+import { cookieHeaderHasSession } from 'common/auth/session-cookie'
 import type { Env } from 'shared/runtime/env'
 
 // Where the instance is served from, for absolute links in work that has no
 // request: scheduled jobs' emails, the email queue and Workflows. The
-// INSTANCE_URL var says, when set. Otherwise it's the origin of a recent
-// request, which each isolate records in KV the first time it serves one.
+// INSTANCE_URL var says, when set. Otherwise it's the origin a member's
+// browser last used, which each isolate records in KV.
 
 const KEY = 'instance-origin'
 let recorded: string | undefined
 
-/** Records the origin of a request served, once per isolate. */
+// API paths that answer without checking the session.
+const UNCHECKED = ['/api/health', '/api/unsubscribe']
+const UNCHECKED_PREFIXES = ['/api/auth/']
+
+/**
+ * Records the origin of an API request the API accepted from a signed-in
+ * browser: a session cookie is kept per host, so it was signed in at that
+ * origin. Anyone can send other requests, with any cookie, to any hostname
+ * the Worker answers on (its workers.dev address, a preview URL), so they
+ * say nothing. Written once per isolate, and only when it changed.
+ */
 export function rememberOrigin(
   env: Env,
-  origin: string,
+  request: Request,
+  response: Response,
   waitUntil: (promise: Promise<unknown>) => void
 ) {
-  if (env.INSTANCE_URL || recorded === origin) return
+  if (env.INSTANCE_URL || !response.ok) return
+  const { origin, pathname } = new URL(request.url)
+  if (recorded === origin) return
+  if (
+    UNCHECKED.includes(pathname) ||
+    UNCHECKED_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ||
+    !cookieHeaderHasSession(request.headers.get('cookie'))
+  )
+    return
   recorded = origin
   waitUntil(
-    env.KV.put(KEY, origin).catch(() => {
+    (async () => {
+      if ((await env.KV.get(KEY)) !== origin) await env.KV.put(KEY, origin)
+    })().catch(() => {
       recorded = undefined
     })
   )

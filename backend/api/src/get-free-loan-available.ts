@@ -43,10 +43,7 @@ export const getFreeLoanAvailable: APIHandler<
   // Get last claim time from users table
   const lastClaimResult = await pg.oneOrNone<{
     last_free_loan_claim: number | null
-  }>(
-    `SELECT last_free_loan_claim FROM users WHERE id = $1`,
-    [userId]
-  )
+  }>(`SELECT last_free_loan_claim FROM users WHERE id = $1`, [userId])
   const lastClaimTime = lastClaimResult?.last_free_loan_claim ?? null
 
   // Check if user can claim today (hasn't claimed since midnight PT)

@@ -1,5 +1,5 @@
 import { MAX_ANSWER_LENGTH, type Answer } from 'common/answer'
-import { coerceBoolean, contentSchema } from 'common/api/zod-types'
+import { coerceBoolean, richTextSchema } from 'common/api/zod-types'
 import { AnyBalanceChangeType } from 'common/balance-change'
 import type { Bet, LimitBet } from 'common/bet'
 import {
@@ -89,7 +89,7 @@ const MAX_EXPIRES_AT = 1_000 * YEAR_MS
 
 type APIGenericSchema = {
   // GET is for retrieval, POST is to mutate something, PUT is idempotent mutation (can be repeated safely)
-  method: 'GET' | 'POST' | 'PUT'
+  method: 'GET' | 'POST'
   //private APIs can only be called from manifold. undocumented endpoints can change or be deleted at any time!
   visibility: 'public' | 'undocumented' | 'private'
   // whether the endpoint requires authentication
@@ -167,7 +167,7 @@ export const API = (_apiTypeCheck = {
     props: z
       .object({
         contractId: z.string(),
-        content: contentSchema.optional(),
+        content: richTextSchema.optional(),
         html: z.string().optional(),
         markdown: z.string().optional(),
         replyToCommentId: z.string().optional(),
@@ -240,7 +240,7 @@ export const API = (_apiTypeCheck = {
       .object({
         contractId: z.string(),
         commentId: z.string(),
-        content: contentSchema.optional(),
+        content: richTextSchema.optional(),
         html: z.string().optional(),
         markdown: z.string().optional(),
       })
@@ -254,7 +254,7 @@ export const API = (_apiTypeCheck = {
     props: z
       .object({
         marketId: z.string(),
-        review: contentSchema.optional(),
+        review: richTextSchema.optional(),
         rating: z.number().gte(0).lte(5).int(),
       })
       .strict(),
@@ -1256,7 +1256,6 @@ export const API = (_apiTypeCheck = {
     props: z
       .object({
         email: z.string().email().optional(),
-        apiKey: z.string().optional(),
       })
       .strict(),
   },
@@ -1529,7 +1528,10 @@ export const API = (_apiTypeCheck = {
     authed: true,
     props: z.object({
       contractIds: z.array(z.string()),
-      types: z.array(z.enum(['page', 'card', 'promoted'])).optional(),
+      types: z
+        .array(z.enum(['page', 'card', 'promoted']))
+        .min(1)
+        .optional(),
       since: z.number(),
     }),
     returns: [] as string[],
@@ -2059,7 +2061,7 @@ export const API = (_apiTypeCheck = {
       .object({
         data: z.object({
           question: z.string(),
-          description: z.any().optional(),
+          description: richTextSchema.optional(),
           // The creatable types, not a free string: a draft is a market in
           // progress, so it must be a type create-market accepts.
           outcomeType: z.enum(CREATEABLE_OUTCOME_TYPES),
@@ -2483,8 +2485,8 @@ export const API = (_apiTypeCheck = {
     returns: {} as { status: 'success' | 'failure'; data: unknown },
     props: z
       .object({
-        term: z.string(),
-        limit: z.number(),
+        term: z.string().max(100),
+        limit: z.number().int().gte(1).lte(50),
       })
       .strict(),
   },

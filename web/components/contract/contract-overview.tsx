@@ -446,7 +446,9 @@ const ChoiceOverview = (props: {
   // new answer is typed, and the chart should not empty while one is.
   //
   // What the last render to reach the screen drew by default.
-  const previousDefaults = useRef<{ query: string; ids: string[] }>()
+  const previousDefaults = useRef<{ query: string; ids: string[] } | undefined>(
+    undefined
+  )
   const defaultAnswerIdsToGraph = useMemo(() => {
     const matches = query
       ? contract.answers.filter((a) => searchInAny(query, a.text))
@@ -472,7 +474,9 @@ const ChoiceOverview = (props: {
 
   // An answer already on the chart is highlighted at once. One that isn't is
   // previewed only once the pointer rests on its row.
-  const hoverTimer = useRef<ReturnType<typeof setTimeout>>()
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  )
   const onAnswerHover = useEvent((answer: Answer | undefined) => {
     clearTimeout(hoverTimer.current)
     if (!answer || graphedAnswerIds.includes(answer.id)) {

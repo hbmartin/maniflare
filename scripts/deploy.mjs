@@ -9,7 +9,8 @@
 import { spawnSync } from 'node:child_process'
 
 const wrangler = (args, { capture = false } = {}) =>
-  spawnSync('npx', ['wrangler', ...args], {
+  // The repo's wrangler: npx would fetch another if it were missing.
+  spawnSync('pnpm', ['exec', 'wrangler', ...args], {
     // Without a terminal, wrangler answers its confirmation prompts itself.
     stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
     encoding: 'utf8',

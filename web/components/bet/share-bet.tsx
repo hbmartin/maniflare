@@ -173,7 +173,7 @@ export const ShareBetCard = (props: ShareBetCardProps) => {
 }
 
 const generateBase64ImageData = async (
-  cardRef: React.RefObject<HTMLDivElement>
+  cardRef: React.RefObject<HTMLDivElement | null>
 ): Promise<string | null> => {
   if (!cardRef.current) return null
 

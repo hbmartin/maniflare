@@ -268,13 +268,12 @@ const useUserBalances = (
     onBroadcast: ({ data }) => {
       const { user } = data as { user: Partial<User> }
       if (!user) return
-      const prevUser = users.find((u) => u.id === user.id)
-      if (!prevUser) return
-      setUsers((prevUsers) => {
-        return prevUsers.map((prevU) =>
+      // Only Users already loaded are updated.
+      setUsers((prevUsers) =>
+        prevUsers.map((prevU) =>
           prevU.id === user.id ? { ...prevU, ...user } : prevU
         )
-      })
+      )
     },
     enabled: userIds.length > 0 && isPageVisible,
   })

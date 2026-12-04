@@ -173,16 +173,52 @@ describe('deliverEmail', () => {
 })
 
 describe('queueEmails', () => {
-  it('sends batches of at most 50 to the email queue', async () => {
-    const batches: unknown[][] = []
+  const queued = async (jobs: EmailJob[]) => {
+    const batches: { body: EmailJob }[][] = []
     const env = {
-      EMAIL_QUEUE: { sendBatch: async (b: unknown[]) => void batches.push(b) },
+      EMAIL_QUEUE: {
+        sendBatch: async (b: { body: EmailJob }[]) => void batches.push(b),
+      },
     } as unknown as Env
-    await runWithContext({ env, waitUntil: () => {} }, () =>
-      queueEmails(Array.from({ length: 120 }, () => job()))
-    )
-    expect(batches.map((b) => b.length)).toEqual([50, 50, 20])
+    await runWithContext({ env, waitUntil: () => {} }, () => queueEmails(jobs))
+    return batches
+  }
+  const bytes = (batch: { body: EmailJob }[]) =>
+    new TextEncoder().encode(JSON.stringify(batch.map((m) => m.body))).length
+
+  it('sends batches of at most 100 to the email queue', async () => {
+    const batches = await queued(Array.from({ length: 220 }, () => job()))
+    expect(batches.map((b) => b.length)).toEqual([100, 100, 20])
     expect(batches[0][0]).toEqual({ body: job() })
+  })
+
+  it('keeps a batch under the queue’s 256 KB', async () => {
+    // Comment emails quoting long comments: 15 KB each.
+    const long = (i: number) =>
+      job({ to: `u${i}@example.test`, data: { comment: 'x'.repeat(15_000) } })
+    const batches = await queued(Array.from({ length: 40 }, (_, i) => long(i)))
+    expect(batches.length).toBeGreaterThan(1)
+    for (const batch of batches) expect(bytes(batch)).toBeLessThan(256 * 1024)
+    expect(batches.flat().map((m) => m.body.to)).toEqual(
+      Array.from({ length: 40 }, (_, i) => `u${i}@example.test`)
+    )
+  })
+
+  it('leaves out a job too big for one message', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const huge = job({
+        to: 'huge@example.test',
+        data: { comment: 'x'.repeat(200_000) },
+      })
+      const batches = await queued([job(), huge, job()])
+      expect(batches.flat().map((m) => m.body.to)).toEqual([
+        'ann@example.test',
+        'ann@example.test',
+      ])
+    } finally {
+      error.mockRestore()
+    }
   })
 })
 

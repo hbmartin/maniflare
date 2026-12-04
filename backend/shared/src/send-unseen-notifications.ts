@@ -1,3 +1,5 @@
+import { chunk } from 'lodash'
+
 import { instanceUrl } from 'common/instance-origin'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { log } from 'shared/utils'
@@ -12,8 +14,12 @@ import {
 } from 'shared/emails'
 
 const MOVEMENTS_TO_SEND = 6
-// TODO: if we want to send these/check more often, we need to save rows
-//  to the market_movement_notifications table with 'mobile' destination
+// Emails queued, then recorded as sent, at a time: a run stopped partway
+// (a Workflow step retried) emails only those it hadn't reached.
+const EMAILS_PER_CHUNK = 50
+
+// Each movement emailed gets a copy of its row with destination 'email', so
+// it is never emailed again.
 export async function sendUnseenMarketMovementNotifications() {
   const pg = createSupabaseDirectClient()
 
@@ -42,10 +48,19 @@ export async function sendUnseenMarketMovementNotifications() {
         where cmn.destination = 'browser'
           and cmn.created_time > $1
           and n.data ->> 'isSeen' = 0
-      ) where rn = 1
+      ) latest
+      where rn = 1
+        -- The latest is the one to email, unless it went out already.
+        and not exists (
+          select 1 from contract_movement_notifications sent
+          where sent.destination = 'email'
+            and sent.user_id = latest.user_id
+            and sent.notification_id = latest.notification_id
+        )
     ),
     user_unseen_notifications as (
         select
+          n.notification_id,
           n.data as notification,
           pu.data as private_user,
           u.id as user_id,
@@ -96,7 +111,10 @@ export async function sendUnseenMarketMovementNotifications() {
   )
 
   // Prepare notifications for sending
-  const bulkEmails = []
+  const bulkEmails: {
+    entry: NonNullable<ReturnType<typeof getMarketMovementEmail>>
+    sent: { u: string; n: string }[]
+  }[] = []
 
   for (const [_, userResults] of userNotifications) {
     const privateUser = userResults[0].private_user as PrivateUser
@@ -155,7 +173,13 @@ export async function sendUnseenMarketMovementNotifications() {
         MOVEMENTS_TO_SEND
       )
       if (emailEntry) {
-        bulkEmails.push(emailEntry)
+        bulkEmails.push({
+          entry: emailEntry,
+          sent: renderable.map((r) => ({
+            u: privateUser.id,
+            n: r.notification_id as string,
+          })),
+        })
       }
     }
   }
@@ -163,10 +187,27 @@ export async function sendUnseenMarketMovementNotifications() {
   // Send emails
   if (bulkEmails.length > 0) {
     log(`Sending ${bulkEmails.length} market movement emails`)
+  }
+  for (const emails of chunk(bulkEmails, EMAILS_PER_CHUNK)) {
     await sendBulkEmails(
       'Questions you follow are moving',
       'market-movement-bulk',
-      bulkEmails
+      emails.map((e) => e.entry)
+    )
+    // Notification ids are only unique per User, so by (user, id) pairs.
+    await pg.none(
+      `insert into contract_movement_notifications (contract_id, answer_id,
+         user_id, prev_val, new_val, prev_val_start_time, new_val_start_time,
+         destination, notification_id)
+       select cmn.contract_id, cmn.answer_id, cmn.user_id, cmn.prev_val,
+         cmn.new_val, cmn.prev_val_start_time, cmn.new_val_start_time, 'email',
+         cmn.notification_id
+       from contract_movement_notifications cmn
+       join json_each($1) sent
+         on cmn.user_id = sent.value ->> '$.u'
+         and cmn.notification_id = sent.value ->> '$.n'
+       where cmn.destination = 'browser'`,
+      [JSON.stringify(emails.flatMap((e) => e.sent))]
     )
   }
 }

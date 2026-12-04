@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import clsx from 'clsx'
-import { QrcodeIcon } from '@heroicons/react/outline'
 import { DotsHorizontalIcon } from '@heroicons/react/solid'
 import { formatMoney } from 'common/util/format'
 import { fromNow } from 'client-common/lib/time'
@@ -86,9 +85,6 @@ export function ManalinkCardFromView(props: {
   const { info, claims, className, highlightedSlug } = props
   const { message, amount, expiresTime, maxUses } = info
   const [showDetails, setShowDetails] = useState(false)
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${200}x${200}&data=${getManalinkUrl(
-    info.slug
-  )}`
   return (
     <Col>
       <Col
@@ -141,14 +137,6 @@ export function ManalinkCardFromView(props: {
           >
             {formatMoney(amount)}
           </div>
-
-          <IconButton
-            size="2xs"
-            aria-label="Open QR code"
-            onClick={() => (window.location.href = qrUrl)}
-          >
-            <QrcodeIcon className="h-6 w-6" />
-          </IconButton>
 
           <CopyLinkOrShareButton
             url={getManalinkUrl(info.slug)}

@@ -11,7 +11,7 @@ export { APIError } from 'common/api/utils'
 
 export async function callApi(
   url: string,
-  method: 'POST' | 'PUT' | 'GET',
+  method: 'POST' | 'GET',
   params?: any,
   options?: BaseApiCallOptions
 ) {

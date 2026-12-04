@@ -130,8 +130,11 @@ export function PaginationArrow(props: {
 }) {
   const { onClick, disabled, nextOrPrev } = props
   return (
-    <div
+    <button
+      type="button"
       onClick={onClick}
+      disabled={disabled}
+      aria-label={nextOrPrev === 'prev' ? 'Previous page' : 'Next page'}
       className={clsx(
         'select-none rounded-lg transition-colors',
         disabled
@@ -145,7 +148,7 @@ export function PaginationArrow(props: {
       {nextOrPrev === 'next' && (
         <ChevronRightIcon className="h-[24px] w-[24px]" />
       )}
-    </div>
+    </button>
   )
 }
 

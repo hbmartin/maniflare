@@ -270,13 +270,10 @@ const planRepayment = async (
     const userUpdates = await projectBalances(tx, [balanceUpdate])
 
     if ((userUpdates[0]?.balance ?? 0) < 0)
-
       throw new APIError(400, 'Insufficient balance')
 
     await tx.multi(
-
       [balanceUpdateQuery, txnQuery, incrementLoansQ, loanTrackingQ].join(';\n')
-
     )
 
     tx.afterCommit(() => broadcastUserUpdates(userUpdates))
@@ -472,13 +469,10 @@ const planRepayment = async (
   const userUpdates = await projectBalances(tx, [balanceUpdate])
 
   if ((userUpdates[0]?.balance ?? 0) < 0)
-
     throw new APIError(400, 'Insufficient balance')
 
   await tx.multi(
-
     [balanceUpdateQuery, txnQuery, incrementLoansQ, loanTrackingQ].join(';\n')
-
   )
 
   tx.afterCommit(() => broadcastUserUpdates(userUpdates))

@@ -253,4 +253,6 @@ export const updateContractNativeColumns = async (
 export const isValidContractSql = (alias: string, now = Date.now()) =>
   `(${alias}.resolution_time is null
     and ${alias}.visibility = 'public'
-    and (${alias}.close_time > ${now + 10 * 60 * 1000} or ${alias}.close_time is null))`
+    and (${alias}.close_time > ${
+    now + 10 * 60 * 1000
+  } or ${alias}.close_time is null))`

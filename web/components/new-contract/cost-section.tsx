@@ -5,8 +5,6 @@ import {
 import { Col } from 'web/components/layout/col'
 
 import clsx from 'clsx'
-import { ENV_CONFIG } from 'common/envs/constants'
-import Link from 'next/link'
 
 import { TokenNumber } from '../widgets/token-number'
 import { liquidityTiers } from 'common/tier'
@@ -43,13 +41,8 @@ export const CostSection = (props: {
       )}
       {!isFreeMarket && ante > balance && (
         <div className="mb-2 mr-auto mt-2 self-center whitespace-nowrap text-xs font-medium tracking-wide">
+          {/* There is no buying mana here: an Admin grants it. */}
           <span className="text-scarlet-500 mr-2">Insufficient balance</span>
-          <Link
-            href="/checkout"
-            className="rounded bg-teal-500 px-2 py-1 text-white hover:bg-teal-600"
-          >
-            Get {ENV_CONFIG.moneyMoniker}
-          </Link>
         </div>
       )}
     </Col>
@@ -127,8 +120,18 @@ function Tier(props: {
         'bg-canvas-50 cursor-pointer ',
         'flex w-full select-none flex-row items-center gap-2 rounded px-4 py-2 ring transition-colors sm:flex-col sm:gap-0'
       )}
+      role="radio"
+      aria-checked={currentTier == liquidityTier}
+      aria-disabled={isTierDisabled}
+      tabIndex={0}
       onClick={() => {
         if (!isTierDisabled) {
+          setLiquidityTier(liquidityTier)
+        }
+      }}
+      onKeyDown={(e) => {
+        if ((e.key === 'Enter' || e.key === ' ') && !isTierDisabled) {
+          e.preventDefault()
           setLiquidityTier(liquidityTier)
         }
       }}

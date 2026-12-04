@@ -26,16 +26,20 @@ export function unauthedApi<P extends APIPath>(path: P, params: APIParams<P>) {
 // The URL of a call, with the params that are part of its path (like
 // market/:id) put in, and the params that are left to send. The caller's
 // params are left as they are: a caller that sends the same object again
-// (a refresh) gets the same URL.
+// (a refresh) gets the same URL. A param fills only a whole segment named
+// for it, encoded, so a value can't reach another path (`../admin`).
 export const formatApiCall = (path: APIPath, params: APIParams<APIPath>) => {
-  let url = getApiUrl(path)
   const rest: Record<string, unknown> = { ...params }
-  forEach(params, (v, k) => {
-    if (url.includes(`:${k}`)) {
-      url = url.replace(`:${k}`, v + '')
-      delete rest[k]
-    }
-  })
+  const url = getApiUrl(path)
+    .split('/')
+    .map((segment) => {
+      const key = segment.startsWith(':') ? segment.slice(1) : undefined
+      if (key === undefined || !(key in rest)) return segment
+      const value = rest[key]
+      delete rest[key]
+      return encodeURIComponent(String(value))
+    })
+    .join('/')
   return { url, rest }
 }
 
@@ -68,7 +72,7 @@ export type BaseApiCallOptions = {
 
 export async function baseApiCall(
   url: string,
-  method: 'POST' | 'PUT' | 'GET',
+  method: 'POST' | 'GET',
   params: any,
   options?: BaseApiCallOptions
 ) {
@@ -83,10 +87,23 @@ export async function baseApiCall(
     body:
       params == null || method === 'GET' ? undefined : JSON.stringify(params),
   }).then(async (resp) => {
-    const json = (await resp.json()) as { [k: string]: any }
-    if (!resp.ok) {
-      throw new APIError(resp.status as ErrorCode, json?.message, json?.details)
+    // An error page from in front of the API (a 502) isn't JSON.
+    const text = await resp.text()
+    let json: { [k: string]: any } | undefined
+    try {
+      json = text ? JSON.parse(text) : undefined
+    } catch {
+      json = undefined
     }
+    if (!resp.ok) {
+      throw new APIError(
+        resp.status as ErrorCode,
+        json?.message ?? (resp.statusText || 'The request failed'),
+        json?.details
+      )
+    }
+    if (json === undefined)
+      throw new APIError(500, 'The server sent a response that is not JSON')
     return json
   })
 }

@@ -17,7 +17,6 @@ import {
   getEffectiveCurrentSeason,
   getSeasonStartAndEnd,
 } from './supabase/leagues'
-import { bulkInsert } from './supabase/utils'
 import { log } from './utils'
 
 export async function generateNextSeason(
@@ -49,8 +48,8 @@ export async function generateNextSeason(
     )
     select user_id from active_user_ids
     join users on users.id = user_id
-    where coalesce(users.data->>'isBannedFromPosting', 'false') = 'false'
-    and coalesce(users.data->>'userDeleted', 'false') = 'false'
+    where coalesce(users.data ->> '$.isBannedFromPosting', 0) = 0
+    and coalesce(users.data ->> '$.userDeleted', 0) = 0
     and users.is_bot = false
     `,
     [startDate]
@@ -231,7 +230,12 @@ export const insertBots = async (pg: SupabaseDirectClient, season: number) => {
     cohort: 'prophetic-programs',
   }))
   console.log('botInserts', botInserts)
-  await bulkInsert(pg, 'leagues', botInserts)
+  // A rollover resumed after a failure inserts them again.
+  await pg.runStatements(
+    insertSql('leagues', botInserts, {
+      onConflict: 'conflict (user_id, season) do nothing',
+    })
+  )
 }
 
 const getSmallestCohort = async (

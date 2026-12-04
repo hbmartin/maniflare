@@ -13,7 +13,7 @@ import { useAPIGetter } from 'web/hooks/use-api-getter'
 
 export default function StatsPage() {
   const isAdmin = useAdmin()
-  const { data } = useAPIGetter('admin-stats', {})
+  const { data } = useAPIGetter('admin-stats', isAdmin ? {} : undefined)
   if (!isAdmin) return <></>
 
   return (

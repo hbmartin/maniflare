@@ -2,20 +2,12 @@
 
 import { Node, mergeAttributes } from '@tiptap/core'
 
+import { isInstanceUrl } from 'common/instance-origin'
+import { isSafeUrl } from './safe-url'
+
 export interface IframeOptions {
   HTMLAttributes: {
     [key: string]: any
-  }
-}
-
-/** Returns true if the URL uses a safe protocol (http or https). */
-function isSafeUrl(url: string | null | undefined): boolean {
-  if (!url) return false
-  try {
-    const parsed = new URL(url, 'https://placeholder.invalid')
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
-  } catch {
-    return false
   }
 }
 
@@ -64,38 +56,22 @@ export default Node.create<IframeOptions>({
   },
 
   renderHTML({ HTMLAttributes }) {
-    const iframeAttributes = mergeAttributes(
-      HTMLAttributes,
-      // Add options second, so they override originals, which prevents a XSS attack.
-      this.options.HTMLAttributes
-    )
+    const { src, title, frameBorder } = HTMLAttributes
 
-    const allowedAttributes = [
-      'src',
-      'frameborder',
-      'class',
-      'width',
-      'height',
-      'title',
-      'sandbox',
-      'style',
-      'allowfullscreen',
-      'allow',
-    ]
-    for (const key of Object.keys(iframeAttributes)) {
-      if (!allowedAttributes.includes(key.toLowerCase())) {
-        delete iframeAttributes[key]
-      }
-    }
-
-    const { src } = HTMLAttributes
-
-    // Block dangerous protocols (javascript:, data:, vbscript:, etc.)
-    if (!isSafeUrl(src)) {
+    // Another site's page only, over http(s). The sandbox lets the page run
+    // scripts as its own origin, which for a page of this site would be
+    // this site's (common/util/rich-text-sanitize.ts checks the same).
+    if (!isSafeUrl(src) || isInstanceUrl(src)) {
       return ['div', { class: 'iframe-blocked' }]
     }
 
-    return ['iframe', iframeAttributes]
+    // Only the embed's own attributes, then the options, which set its size
+    // and sandbox: a style or class from the content would let the embed
+    // cover the page.
+    return [
+      'iframe',
+      mergeAttributes({ src, title, frameBorder }, this.options.HTMLAttributes),
+    ]
   },
 
   addCommands() {

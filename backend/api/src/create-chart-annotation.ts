@@ -1,9 +1,5 @@
 import { APIError, APIHandler } from 'api/helpers/endpoint'
-import {
-  log,
-  getContractSupabase,
-  getUser,
-} from 'shared/utils'
+import { log, getContractSupabase, getUser } from 'shared/utils'
 import { throwErrorIfNotMod } from 'shared/helpers/auth'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getComment } from 'shared/supabase/contract-comments'

@@ -9,14 +9,17 @@ import { afterCommand, command } from './coordinator/commands'
 import { createSupabaseDirectClient } from './supabase/init'
 import { createLeagueChangedNotifications } from './create-notification'
 import { TxnData, insertTxns } from './txn/run-txn'
+import { updateSeasonStatus } from './supabase/leagues'
 import { bulkIncrementBalances } from './supabase/users'
 import { hasFullBonusAccess } from 'common/user'
 
 import { log } from './utils'
 
 // The prizes for a season just ended, and the notifications of each User's
-// new league. A command: the prizes are read, then paid in one batch. A
-// prize already paid for the season is not paid again.
+// new league. A command: the prizes are read, then paid in one batch that
+// also marks the season complete, so they go out once: a rollover resumed
+// after a failure pays what is left, and once the season is complete there
+// is nothing left to do.
 export const sendEndOfSeasonNotificationsAndBonuses = (
   prevSeason: number,
   newSeason: number
@@ -28,6 +31,14 @@ export const payLeaguePrizes = command(
   'league-prizes',
   async ({ prevSeason, newSeason }: Seasons) => {
     const pg = createSupabaseDirectClient()
+    const status = await pg.oneOrNone<{ status: string }>(
+      `select status from leagues_season_end_times where season = $1`,
+      [prevSeason]
+    )
+    if (status?.status === 'complete') {
+      log(`Season ${prevSeason} is complete: its prizes were paid.`)
+      return
+    }
     const prevRows = await pg.manyOrNone<league_user_info>(
       `select * from user_league_info
     where season = $1`,
@@ -167,55 +178,56 @@ export const payLeaguePrizes = command(
       })
     }
 
-    if (prizesToAward.length > 0) {
-      const balanceIncrements: Array<{
-        id: string
-        balance: number
-        totalDeposits: number
-      }> = []
-      const txnDatas: TxnData[] = []
-      const prizeNotifications: LeagueChangeNotificationData[] = []
+    const balanceIncrements: Array<{
+      id: string
+      balance: number
+      totalDeposits: number
+    }> = []
+    const txnDatas: TxnData[] = []
+    const prizeNotifications: LeagueChangeNotificationData[] = []
 
-      for (const prizeAward of prizesToAward) {
-        const { userId, prevRow, newRow, prize } = prizeAward
+    for (const prizeAward of prizesToAward) {
+      const { userId, prevRow, newRow, prize } = prizeAward
 
-        // Prepare balance increment data
-        balanceIncrements.push({
-          id: userId,
-          balance: prize,
-          totalDeposits: prize,
-        })
-
-        // Construct transaction data - including fromId now
-        const txnData: TxnData = {
-          fromId: 'BANK',
-          fromType: 'BANK',
-          toId: userId,
-          toType: 'USER',
-          amount: prize,
-          token: 'M$',
-          category: 'LEAGUE_PRIZE',
-          data: { ...prevRow, season: prevSeason },
-        }
-        txnDatas.push(txnData)
-
-        // Prepare notification data
-        prizeNotifications.push({
-          userId,
-          previousLeague: prevRow,
-          newLeague: newRow,
-          bonusAmount: prize,
-        })
-      }
-
-      await pg.tx(async (tx) => {
-        await bulkIncrementBalances(tx, balanceIncrements)
-        await insertTxns(tx, txnDatas)
+      // Prepare balance increment data
+      balanceIncrements.push({
+        id: userId,
+        balance: prize,
+        totalDeposits: prize,
       })
 
-      // Add notifications to the main list only if the transaction succeeds
-      notificationData.push(...prizeNotifications)
+      // Construct transaction data - including fromId now
+      const txnData: TxnData = {
+        fromId: 'BANK',
+        fromType: 'BANK',
+        toId: userId,
+        toType: 'USER',
+        amount: prize,
+        token: 'M$',
+        category: 'LEAGUE_PRIZE',
+        data: { ...prevRow, season: prevSeason },
+      }
+      txnDatas.push(txnData)
+
+      // Prepare notification data
+      prizeNotifications.push({
+        userId,
+        previousLeague: prevRow,
+        newLeague: newRow,
+        bonusAmount: prize,
+      })
     }
+
+    await pg.tx(async (tx) => {
+      if (balanceIncrements.length) {
+        await bulkIncrementBalances(tx, balanceIncrements)
+        await insertTxns(tx, txnDatas)
+      }
+      await updateSeasonStatus(tx, prevSeason, 'complete')
+    })
+
+    // Add notifications to the main list only if the transaction succeeds
+    notificationData.push(...prizeNotifications)
 
     // Call the bulk notification function after collecting all data
     if (notificationData.length > 0) {

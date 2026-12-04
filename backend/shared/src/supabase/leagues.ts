@@ -114,7 +114,8 @@ export type SeasonBoundaries = {
 /**
  * Gets the authoritative start and end times for a season.
  *
- * - Season start: Previous season's end_time (or calculated date for season 1)
+ * - Season start: Previous season's end_time (or its calendar start, for the
+ *   first season on record)
  * - Season end: Current season's end_time from leagues_season_end_times table
  */
 export const getSeasonStartAndEnd = async (
@@ -126,25 +127,14 @@ export const getSeasonStartAndEnd = async (
     return null
   }
 
-  let seasonStart: number
-
-  if (season === 1) {
-    // First season starts at the league start time
-    const { start } = getApproximateSeasonDates(1)
-    seasonStart = start.getTime()
-  } else {
-    // All other seasons start exactly when the previous season ends
-    const prevSeasonInfo = await getSeasonEndTimeRow(pg, season - 1)
-    if (!prevSeasonInfo) {
-      log.error(
-        `Previous season ${
-          season - 1
-        } not found in leagues_season_end_times. Cannot determine start time for season ${season}.`
-      )
-      return null
-    }
-    seasonStart = prevSeasonInfo.end_time
-  }
+  // A season starts when the one before it ended. The first season on
+  // record (season 1, or the first season of an instance started later)
+  // starts on its calendar start.
+  const prevSeasonInfo =
+    season > 1 ? await getSeasonEndTimeRow(pg, season - 1) : null
+  const seasonStart =
+    prevSeasonInfo?.end_time ??
+    getApproximateSeasonDates(season).start.getTime()
 
   return {
     seasonStart,

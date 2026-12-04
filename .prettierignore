@@ -18,7 +18,17 @@ web/public/**/*.json
 web/public/**/*.html
 web/next-env.d.ts
 
+# Migrations are as drizzle-kit writes them, and applied as written.
+migrations
+
+# Test output
+test-results
+playwright-report
+
 # Local/env files
+.agents
+.claude
+skills-lock.json
 .env
 .env.*
 *.log

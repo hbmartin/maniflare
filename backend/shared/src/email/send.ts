@@ -1,5 +1,3 @@
-import { chunk } from 'lodash'
-
 import type { Env } from 'shared/runtime/env'
 import { log } from 'shared/monitoring/log'
 import { tryGetContext } from 'shared/runtime/context'
@@ -92,9 +90,45 @@ export async function deliverEmail(env: Env, job: EmailJob) {
   })
 }
 
-// A queue batch holds at most 100 messages and 256 KB; an email job is a few
-// KB.
-const QUEUE_BATCH = 50
+// A queue batch holds at most 100 messages and 256 KB, and a message at most
+// 128 KB. A job's size is taken as its JSON's, with room to spare: a comment
+// email can carry a long comment.
+const BATCH_MESSAGES = 100
+const BATCH_BYTES = 240 * 1024
+const MESSAGE_BYTES = 120 * 1024
+
+const jsonBytes = (value: unknown) =>
+  new TextEncoder().encode(JSON.stringify(value)).length
+
+/**
+ * The jobs in batches the queue takes, in order. A job too big for a message
+ * is logged and left out.
+ */
+export function queueBatches(jobs: EmailJob[]) {
+  const batches: EmailJob[][] = []
+  let batch: EmailJob[] = []
+  let bytes = 0
+  for (const job of jobs) {
+    const size = jsonBytes(job)
+    if (size > MESSAGE_BYTES) {
+      log.error('email not sent: too big to queue', {
+        to: job.to,
+        template: job.template,
+        bytes: size,
+      })
+      continue
+    }
+    if (batch.length >= BATCH_MESSAGES || bytes + size > BATCH_BYTES) {
+      batches.push(batch)
+      batch = []
+      bytes = 0
+    }
+    batch.push(job)
+    bytes += size
+  }
+  if (batch.length) batches.push(batch)
+  return batches
+}
 
 /** Sends emails through the email queue (or, without one, one by one now). */
 export async function queueEmails(jobs: EmailJob[]) {
@@ -106,7 +140,7 @@ export async function queueEmails(jobs: EmailJob[]) {
   }
   const queue = env.EMAIL_QUEUE
   if (queue) {
-    for (const batch of chunk(jobs, QUEUE_BATCH))
+    for (const batch of queueBatches(jobs))
       await queue.sendBatch(batch.map((body) => ({ body })))
     return
   }

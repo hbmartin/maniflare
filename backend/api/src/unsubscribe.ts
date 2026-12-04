@@ -162,7 +162,7 @@ const page = (body: string) => `<!DOCTYPE html>
 </head>
 <body>
   <main>
-    <a class="name" href="${instanceUrl('/')}">${escapeHtml(
+    <a class="name" href="${escapeHtml(instanceUrl('/'))}">${escapeHtml(
   instanceName().toUpperCase()
 )}</a>
     ${body}

@@ -21,7 +21,7 @@ type CarouselProps = {
   showArrowsOnHover?: boolean
   /** Reveal the current link when the route or available choices change. */
   revealActiveKey?: string
-} & Omit<JSX.IntrinsicElements['div'], 'children' | 'className'>
+} & Omit<React.JSX.IntrinsicElements['div'], 'children' | 'className'>
 
 export function Carousel(props: CarouselProps) {
   const {

@@ -152,14 +152,14 @@ function ButtonSection() {
         </Button>
       </div>
       <div className="text-ink-600 flex gap-4">
-        <label className="flex items-center gap-2">
+        <div className="flex items-center gap-2">
           Disable
           <ShortToggle on={disabled} setOn={setDisabled} />
-        </label>
-        <label className="flex items-center gap-2">
+        </div>
+        <div className="flex items-center gap-2">
           Loading
           <ShortToggle on={loading} setOn={setLoading} />
-        </label>
+        </div>
       </div>
     </>
   )
@@ -173,10 +173,10 @@ function ToggleSection() {
 
   return (
     <div className="flex flex-col gap-2 text-sm">
-      <label className="flex items-center gap-2">
+      <div className="flex items-center gap-2">
         ShortToggle
         <ShortToggle on={on} setOn={setOn} disabled={disabled} />
-      </label>
+      </div>
       <div className="flex items-center gap-2">
         ChoicesToggleGroup
         <ChoicesToggleGroup
@@ -205,10 +205,10 @@ function ToggleSection() {
           <option>green</option>
         </Select>
       </div>
-      <label className="text-ink-600 flex items-center gap-2">
+      <div className="text-ink-600 flex items-center gap-2">
         Disable
         <ShortToggle on={disabled} setOn={setDisabled} />
-      </label>
+      </div>
     </div>
   )
 }

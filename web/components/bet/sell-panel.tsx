@@ -146,7 +146,7 @@ export function SellPanel(props: {
 
   const invested = metric?.invested ?? 0
   const costBasis = invested * saleFrac
-  const betDeps = useRef<LimitBet[]>()
+  const betDeps = useRef<LimitBet[] | undefined>(undefined)
 
   async function submitSell() {
     if (!user || betDisabled) return

@@ -9,7 +9,6 @@ import { Modal } from 'web/components/layout/modal'
 import dayjs from 'dayjs'
 import { Button } from '../buttons/button'
 import { getManalinkUrl } from 'web/pages/links'
-import { QRCode } from '../widgets/qr-code'
 import { Input } from '../widgets/input'
 import { ExpandingInput } from '../widgets/expanding-input'
 import { Select } from '../widgets/select'
@@ -223,7 +222,6 @@ function CreateManalinkForm(props: {
             preview
           />
           <CopyLinkRow url={url} eventTrackingName={'copy manalink'} />
-          <QRCode url={url} className="self-center" />
         </>
       )}
     </>

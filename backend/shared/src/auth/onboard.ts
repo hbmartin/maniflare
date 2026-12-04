@@ -1,5 +1,5 @@
 import { APIError } from 'common/api/utils'
-import { RESERVED_PATHS } from 'common/envs/constants'
+import { isReservedUsername } from 'common/envs/constants'
 import { DEFAULT_AVATAR_URL, type PrivateUser, type User } from 'common/user'
 import { getDefaultNotificationPreferences } from 'common/user-notification-preferences'
 import { cleanDisplayName, cleanUsername } from 'common/util/clean-username'
@@ -28,7 +28,7 @@ export async function onboardUser(
       400,
       'A username is 1 to 25 letters, numbers or underscores'
     )
-  if (RESERVED_PATHS.includes(username.toLowerCase()))
+  if (isReservedUsername(username))
     throw new APIError(400, 'That username is reserved')
 
   try {

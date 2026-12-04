@@ -29,6 +29,7 @@ export const EditableTopicName = (props: {
         maxLength={MAX_GROUP_NAME_LENGTH}
         value={text}
         onChange={(e) => setText(e.target.value || '')}
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- the field just opened
         autoFocus
         onFocus={(e) =>
           // Focus starts at end of text.
