@@ -117,3 +117,13 @@ test('a session that has ended goes to sign-in, cleared', async ({
   const cookies = await context.cookies()
   expect(cookies.map((c) => c.name)).not.toContain('maniflare.session_token')
 })
+
+test('pages carry the security headers', async ({ request }) => {
+  const res = await request.get('/sign-in')
+  expect(res.ok()).toBe(true)
+  const headers = res.headers()
+  expect(headers['content-security-policy']).toBe("frame-ancestors 'self'")
+  expect(headers['x-content-type-options']).toBe('nosniff')
+  expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin')
+  expect(headers['strict-transport-security']).toBe('max-age=31536000')
+})

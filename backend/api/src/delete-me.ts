@@ -1,8 +1,9 @@
 import { deactivateUser } from 'shared/auth/deactivation'
+import { DbError } from 'shared/db/client'
 import { getEnv } from 'shared/runtime/context'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getUser } from 'shared/utils'
-import { otherActiveAdminExists } from './admin-users'
+import { NO_ACTIVE_ADMIN } from './admin-users'
 import { APIError, APIHandler } from './helpers/endpoint'
 
 // A User leaving deactivates their own account: they're signed out
@@ -21,10 +22,18 @@ export const deleteMe: APIHandler<'me/delete'> = async (body, auth) => {
     )
   }
   const pg = createSupabaseDirectClient()
-  if (auth.role === 'admin' && !(await otherActiveAdminExists(pg, auth.uid)))
-    throw new APIError(
-      403,
-      'You are the only Admin. Make another User an Admin first.'
-    )
-  await deactivateUser(pg, getEnv().KV, auth.uid)
+  try {
+    // Checked in the same batch, so the last two Admins leaving at once
+    // can't both go.
+    await deactivateUser(pg, getEnv().KV, auth.uid, {
+      assert: NO_ACTIVE_ADMIN,
+    })
+  } catch (e) {
+    if (e instanceof DbError && e.code === '23514')
+      throw new APIError(
+        403,
+        'You are the only Admin. Make another User an Admin first.'
+      )
+    throw e
+  }
 }

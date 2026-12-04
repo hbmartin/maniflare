@@ -1,3 +1,5 @@
+// The image comes from api.qrserver.com, which so sees the URL: never use it
+// for a URL that works as a secret, like a manalink's.
 export function QRCode(props: {
   url: string
   className?: string

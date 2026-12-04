@@ -1,7 +1,9 @@
 import type { HTMLRewriter as WorkerHTMLRewriter } from '@cloudflare/workers-types'
 
+import { isInstanceUrl } from 'common/instance-origin'
 import type { LinkPreview } from 'common/link-preview'
 import { removeUndefinedProps } from 'common/util/object'
+import { isSafeUrl } from 'common/util/safe-url'
 import { log } from 'shared/utils'
 import { APIError, type APIHandler } from './helpers/endpoint'
 
@@ -10,6 +12,13 @@ import { APIError, type APIHandler } from './helpers/endpoint'
 // Workers HTMLRewriter, which streams the page and stops at <body>.
 
 const TIMEOUT_MS = 5000
+// Read at most this much of a page: its <head> is well within it.
+const MAX_BYTES = 512 * 1024
+const MAX_REDIRECTS = 3
+// The longest each field is kept.
+const MAX_TITLE = 300
+const MAX_DESCRIPTION = 1000
+const MAX_SITE_NAME = 100
 
 export const fetchLinkPreview: APIHandler<'fetch-link-preview'> = async (
   props
@@ -22,26 +31,15 @@ export const fetchLinkPreview: APIHandler<'fetch-link-preview'> = async (
 export async function getLinkPreview(
   url: string
 ): Promise<LinkPreview | undefined> {
-  let target: URL
-  try {
-    target = new URL(url.trim())
-  } catch {
-    return undefined
-  }
-  if (target.protocol !== 'https:' && target.protocol !== 'http:')
-    return undefined
-
   const stop = new AbortController()
+  const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(TIMEOUT_MS)])
   try {
-    const res = await fetch(target, {
-      headers: {
-        accept: 'text/html',
-        'user-agent': 'Mozilla/5.0 (compatible; link preview)',
-      },
-      signal: AbortSignal.any([stop.signal, AbortSignal.timeout(TIMEOUT_MS)]),
-    })
-    if (!res.ok || !res.headers.get('content-type')?.includes('text/html'))
+    const res = await fetchPage(url.trim(), signal)
+    if (!res) return undefined
+    if (!res.ok || !res.headers.get('content-type')?.includes('text/html')) {
+      await res.body?.cancel()
       return undefined
+    }
 
     const meta: Record<string, string> = {}
     let title = ''
@@ -60,7 +58,7 @@ export async function getLinkPreview(
       })
       .on('title', {
         text(t) {
-          title += t.text
+          if (title.length < MAX_TITLE * 4) title += t.text
         },
       })
       .on('body', {
@@ -70,21 +68,29 @@ export async function getLinkPreview(
         },
       })
       .transform(res as never) as unknown as Response
-    await drain(page)
+    await drain(page, stop)
 
-    const pick = (...keys: string[]) => {
+    const pick = (max: number, ...keys: string[]) => {
       const value = keys.map((k) => meta[k]).find((v) => v?.trim())
-      return value ? decodeEntities(value.trim()) : undefined
+      return value ? clip(decodeEntities(value.trim()), max) : undefined
     }
-    const pageTitle = pick('og:title', 'twitter:title') ?? cleanText(title)
+    const pageTitle =
+      pick(MAX_TITLE, 'og:title', 'twitter:title') ??
+      clip(cleanText(title), MAX_TITLE)
     if (!pageTitle) return undefined
-    const image = pick('og:image', 'og:image:url', 'twitter:image')
+    const image = pick(2000, 'og:image', 'og:image:url', 'twitter:image')
+    const imageUrl = image ? absolute(image, res.url || url) : undefined
     return removeUndefinedProps({
       url,
       title: pageTitle,
-      description: pick('og:description', 'twitter:description', 'description'),
-      siteName: pick('og:site_name'),
-      image: image ? absolute(image, res.url || target.href) : undefined,
+      description: pick(
+        MAX_DESCRIPTION,
+        'og:description',
+        'twitter:description',
+        'description'
+      ),
+      siteName: pick(MAX_SITE_NAME, 'og:site_name'),
+      image: isSafeUrl(imageUrl) ? imageUrl : undefined,
     }) as LinkPreview
   } catch (error) {
     log('link preview failed', { url, error: String(error) })
@@ -92,16 +98,58 @@ export async function getLinkPreview(
   }
 }
 
-/** Reads a body to its end, or until <body> aborts the fetch. */
-async function drain(page: Response) {
+/**
+ * The page at `url`, following at most a few redirects, each to another
+ * site's http(s) page; undefined for any other URL.
+ */
+async function fetchPage(url: string, signal: AbortSignal) {
+  let target = url
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (!isSafeUrl(target) || isInstanceUrl(target)) return undefined
+    const res = await fetch(target, {
+      headers: {
+        accept: 'text/html',
+        'user-agent': 'Mozilla/5.0 (compatible; link preview)',
+      },
+      redirect: 'manual',
+      signal,
+    })
+    const location = res.headers.get('location')
+    if (res.status < 300 || res.status >= 400 || !location) return res
+    await res.body?.cancel()
+    const next = absolute(location, target)
+    if (!next) return undefined
+    target = next
+  }
+  return undefined
+}
+
+/**
+ * Reads a body to its end, until <body> aborts the fetch, or until it has
+ * read MAX_BYTES.
+ */
+async function drain(page: Response, stop: AbortController) {
   const reader = page.body?.getReader()
   if (!reader) return
+  let bytes = 0
   try {
-    while (!(await reader.read()).done);
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) return
+      bytes += value?.byteLength ?? 0
+      if (bytes > MAX_BYTES) {
+        stop.abort()
+        await reader.cancel()
+        return
+      }
+    }
   } catch (e) {
     if (!(e instanceof Error && e.name === 'AbortError')) throw e
   }
 }
+
+const clip = (text: string | undefined, max: number) =>
+  text && text.length > max ? text.slice(0, max - 1) + '…' : text
 
 const cleanText = (text: string) =>
   decodeEntities(text.replace(/\s+/g, ' ').trim()) || undefined

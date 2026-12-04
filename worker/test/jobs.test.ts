@@ -8,6 +8,7 @@ import {
   introspectWorkflowInstance,
   waitOnExecutionContext,
 } from 'cloudflare:test'
+import { exports } from 'cloudflare:workers'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { JobStatus } from 'common/api/admin-types'
@@ -27,6 +28,7 @@ import {
   member,
   ORIGIN,
   operatorMember,
+  settle,
   type Member,
 } from './helpers'
 
@@ -213,6 +215,17 @@ describe('scheduled jobs', () => {
     // The requests above came to ORIGIN.
     expect(await env.KV.get('instance-origin')).toBe(ORIGIN)
     expect(await backgroundOrigin(workerEnv)).toBe(ORIGIN)
+    // Requests elsewhere that the API didn't accept as a member's, cookie or
+    // not, change nothing.
+    const elsewhere = 'https://maniflare.someone.workers.dev'
+    for (const path of ['/api/v0/me', '/api/health', '/api/auth/get-session'])
+      await exports.default.fetch(
+        new Request(elsewhere + path, {
+          headers: { cookie: 'maniflare.session_token=made.up' },
+        })
+      )
+    await settle()
+    expect(await env.KV.get('instance-origin')).toBe(ORIGIN)
     // INSTANCE_URL, when set, says instead.
     expect(
       await backgroundOrigin({

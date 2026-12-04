@@ -1256,7 +1256,6 @@ export const API = (_apiTypeCheck = {
     props: z
       .object({
         email: z.string().email().optional(),
-        apiKey: z.string().optional(),
       })
       .strict(),
   },
@@ -1529,7 +1528,10 @@ export const API = (_apiTypeCheck = {
     authed: true,
     props: z.object({
       contractIds: z.array(z.string()),
-      types: z.array(z.enum(['page', 'card', 'promoted'])).optional(),
+      types: z
+        .array(z.enum(['page', 'card', 'promoted']))
+        .min(1)
+        .optional(),
       since: z.number(),
     }),
     returns: [] as string[],
@@ -2483,8 +2485,8 @@ export const API = (_apiTypeCheck = {
     returns: {} as { status: 'success' | 'failure'; data: unknown },
     props: z
       .object({
-        term: z.string(),
-        limit: z.number(),
+        term: z.string().max(100),
+        limit: z.number().int().gte(1).lte(50),
       })
       .strict(),
   },

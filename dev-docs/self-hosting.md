@@ -105,18 +105,18 @@ Settings in `vars` are set again on every deploy, so change them in
 
 ## Settings
 
-| Name | Kind | What it does |
-| --- | --- | --- |
-| `BETTER_AUTH_SECRET` | secret, required | Signs sessions. Changing it signs everyone out. |
-| `INITIAL_ADMIN_EMAILS` | secret, required | Comma-separated addresses that sign in as Admins without an Invitation. |
-| `INSTANCE_NAME` | var | The name in the header, page titles and emails. Default `Maniflare`. |
-| `INSTANCE_TIMEZONE` | var | An IANA timezone: when a day starts for streaks, quests, free loans and the daily puzzle, and the clock daily jobs keep. Default `America/Los_Angeles`. |
-| `EMAIL_FROM` | var | The address emails come from. Empty: emails are written to the logs. |
-| `INSTANCE_URL` | var, optional | The address links in scheduled jobs' emails use. Without it, the address requests last came to. |
-| `UMAMI_WEBSITE_ID` | var, optional | Turns on Umami pageview analytics. |
-| `GIPHY_KEY` | secret, optional | Turns on GIF search in the editor. |
-| `UNSUBSCRIBE_SIGNING_KEY` | secret, optional | Signs unsubscribe links. Without it they are signed with a key derived from `BETTER_AUTH_SECRET`. |
-| `EMAIL_DELIVERY` | var, optional | `log` writes emails to the logs even with `EMAIL_FROM` set. |
+| Name                      | Kind             | What it does                                                                                                                                                                                                                             |
+| ------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`      | secret, required | Signs sessions. Changing it signs everyone out.                                                                                                                                                                                          |
+| `INITIAL_ADMIN_EMAILS`    | secret, required | Comma-separated addresses that sign in as Admins without an Invitation.                                                                                                                                                                  |
+| `INSTANCE_NAME`           | var              | The name in the header, page titles and emails. Default `Maniflare`.                                                                                                                                                                     |
+| `INSTANCE_TIMEZONE`       | var              | An IANA timezone: when a day starts for streaks, quests, free loans and the daily puzzle, and the clock daily jobs keep. Default `America/Los_Angeles`.                                                                                  |
+| `EMAIL_FROM`              | var              | The address emails come from. Empty: emails are written to the logs.                                                                                                                                                                     |
+| `INSTANCE_URL`            | var, recommended | The address links in scheduled jobs' emails use. Without it, the address a signed-in member's browser last used, which is right once members use one address. Set it if the Worker answers on several (a custom domain and workers.dev). |
+| `UMAMI_WEBSITE_ID`        | var, optional    | Turns on Umami pageview analytics.                                                                                                                                                                                                       |
+| `GIPHY_KEY`               | secret, optional | Turns on GIF search in the editor.                                                                                                                                                                                                       |
+| `UNSUBSCRIBE_SIGNING_KEY` | secret, optional | Signs unsubscribe links. Without it they are signed with a key derived from `BETTER_AUTH_SECRET`.                                                                                                                                        |
+| `EMAIL_DELIVERY`          | var, optional    | `log` writes emails to the logs even with `EMAIL_FROM` set.                                                                                                                                                                              |
 
 ## Running it
 
@@ -129,10 +129,17 @@ Settings in `vars` are set again on every deploy, so change them in
   [SQL API](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/):
 
   ```sql
-  SELECT blob1 AS event, SUM(_sample_interval) AS n
-  FROM maniflare_events
-  WHERE timestamp > NOW() - INTERVAL '1' DAY
-  GROUP BY event ORDER BY n DESC
+  SELECT
+    blob1 AS event,
+    SUM(_sample_interval) AS n
+  FROM
+    maniflare_events
+  WHERE
+    timestamp > NOW () - INTERVAL '1' DAY
+  GROUP BY
+    event
+  ORDER BY
+    n DESC
   ```
 
 - **Emails that keep failing** end up in the `maniflare-email-dlq` queue.

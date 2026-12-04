@@ -6,6 +6,7 @@ export type ErrorCode =
   | 403 // you aren't allowed to do it
   | 404 // we can't find it
   | 410 // the resource has been retired
+  | 411 // send it with a Content-Length
   | 413 // it's too big
   | 409 // it conflicts with current state (e.g. another action in progress)
   | 429 // you're too much for us

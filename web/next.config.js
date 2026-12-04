@@ -61,6 +61,24 @@ module.exports = {
       { source: '/media/:path*', destination: `${api}/media/:path*` },
     ]
   },
+  // Every page: not framed by another site, no type sniffing, the path kept
+  // from other sites' referrers, and HTTPS remembered (browsers ignore it
+  // over http, so local dev is unaffected). Only frame-ancestors from CSP:
+  // a script policy would need nonces through every page.
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+        ],
+      },
+    ]
+  },
   async redirects() {
     return [
       {

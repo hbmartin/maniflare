@@ -45,7 +45,6 @@ export function createFetchHandler(loadWeb?: () => Promise<Handler>) {
   return (request: Request, env: Env, ctx: ExecutionContext) => {
     const waitUntil = (promise: Promise<unknown>) => ctx.waitUntil(promise)
     const { origin } = new URL(request.url)
-    rememberOrigin(env, origin, waitUntil)
     return runWithContext(
       {
         env,
@@ -67,8 +66,11 @@ export function createFetchHandler(loadWeb?: () => Promise<Handler>) {
       },
       async () => {
         const { pathname } = new URL(request.url)
-        if (isApiPath(pathname))
-          return (await loadApi()).fetch(request, env, ctx)
+        if (isApiPath(pathname)) {
+          const response = await (await loadApi()).fetch(request, env, ctx)
+          rememberOrigin(env, request, response, waitUntil)
+          return response
+        }
         if (!loadWeb)
           return new Response('This Worker serves only /api and /ws.', {
             status: 404,

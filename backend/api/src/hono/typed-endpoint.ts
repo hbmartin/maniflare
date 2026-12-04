@@ -65,14 +65,49 @@ export function queryProps(c: Pick<Context, 'req'>) {
   return props
 }
 
+// Far more than any endpoint's props: a row is under D1's 100 KB anyway.
+const MAX_BODY_BYTES = 1024 * 1024
+
 async function bodyProps(c: Context): Promise<Record<string, unknown>> {
-  const text = await c.req.text()
+  const text = await readText(c.req.raw, MAX_BODY_BYTES)
   if (!text) return {}
+  let body: unknown
   try {
-    return JSON.parse(text)
+    body = JSON.parse(text)
   } catch {
     throw new APIError(400, 'The request body is not JSON')
   }
+  if (!body || typeof body !== 'object' || Array.isArray(body))
+    throw new APIError(400, 'The request body is not a JSON object')
+  return body as Record<string, unknown>
+}
+
+/** A request's body as text, refused once it is over `max` bytes. */
+async function readText(request: Request, max: number) {
+  const tooLarge = () =>
+    new APIError(413, `The request body is over ${max / 1024} KB`)
+  if (Number(request.headers.get('content-length') ?? 0) > max) throw tooLarge()
+  const reader = request.body?.getReader()
+  if (!reader) return ''
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > max) {
+      await reader.cancel()
+      throw tooLarge()
+    }
+    chunks.push(value)
+  }
+  const bytes = new Uint8Array(size)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return new TextDecoder().decode(bytes)
 }
 
 export const hasContinue = (

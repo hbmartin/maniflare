@@ -1,21 +1,16 @@
-import { RefreshIcon } from '@heroicons/react/solid'
 import Link from 'next/link'
 import toast from 'react-hot-toast'
-import { AiOutlineCopy } from 'react-icons/ai'
-import { copyToClipboard } from 'web/lib/util/copy'
 import { Button } from '../buttons/button'
-import { ConfirmationButton } from '../buttons/confirmation-button'
 import { Col } from '../layout/col'
 import { Modal } from '../layout/modal'
 import { Row } from '../layout/row'
 import { InfoTooltip } from '../widgets/info-tooltip'
-import { Input } from '../widgets/input'
 import ShortToggle from '../widgets/short-toggle'
 import { Title } from '../widgets/title'
 import { PrivateUser, User } from 'common/user'
 import { useEffect, useState } from 'react'
-import { generateNewApiKey } from 'web/lib/api/api-key'
 import { api } from 'web/lib/api/api'
+import { ApiKeys } from './api-keys'
 import { DeleteYourselfButton } from './delete-yourself'
 import { capitalize } from 'lodash'
 import { TRADE_TERM } from 'common/envs/constants'
@@ -25,15 +20,9 @@ export const AccountSettings = (props: {
   user: User
   privateUser: PrivateUser
 }) => {
-  const { user, privateUser } = props
+  const { user } = props
 
-  const [apiKey, setApiKey] = useState(privateUser.apiKey || '')
   const [betWarnings, setBetWarnings] = useState(!user.optOutBetWarnings)
-  const updateApiKey = async (e?: React.MouseEvent) => {
-    const newApiKey = await generateNewApiKey()
-    setApiKey(newApiKey ?? '')
-    e?.preventDefault()
-  }
 
   return (
     <Col className="gap-5">
@@ -60,52 +49,8 @@ export const AccountSettings = (props: {
         </Link>
       </div>
       <div>
-        <label htmlFor="api-key" className="mb-1 block">
-          API key
-        </label>
-        <Row className="items-stretch gap-3">
-          <Input
-            id="api-key"
-            type="text"
-            placeholder="Click refresh to generate key"
-            value={apiKey}
-            readOnly
-            className={'w-24'}
-          />
-
-          <Button
-            color={'indigo'}
-            onClick={() => {
-              copyToClipboard(apiKey)
-              toast.success('Copied to clipboard')
-            }}
-          >
-            <AiOutlineCopy className="h-5 w-5" />
-          </Button>
-          <ConfirmationButton
-            openModalBtn={{
-              className: 'p-2',
-              label: '',
-              icon: <RefreshIcon className="h-5 w-5" />,
-              color: 'red',
-            }}
-            submitBtn={{
-              label: 'Update key',
-            }}
-            onSubmitWithSuccess={async () => {
-              updateApiKey()
-              return true
-            }}
-          >
-            <Col>
-              <Title>Are you sure?</Title>
-              <div>
-                Updating your API key will break ALL existing applications
-                connected to your account!
-              </div>
-            </Col>
-          </ConfirmationButton>
-        </Row>
+        <div className="mb-1 block">API keys</div>
+        <ApiKeys />
       </div>
       {!user.isBot && (
         <div>

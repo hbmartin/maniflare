@@ -159,8 +159,10 @@ describe('users', () => {
       expect(JSON.parse(comment.data)).toMatchObject({ userName: 'Alice A.' })
     })
 
-    it("refuses a username that's taken", async () => {
+    it("refuses a username that's taken, or a page's path", async () => {
       await json(await apiCall(alice, 'me/update', { username: 'bob' }), 403)
+      for (const username of ['admin', 'Onboarding', 'linkaccount', 'MEDIA'])
+        await json(await apiCall(alice, 'me/update', { username }), 403)
     })
   })
 

@@ -64,6 +64,13 @@
       "when": 1796417195536,
       "tag": "0008_unique_group_slug",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796418195920,
+      "tag": "0009_drop_plaintext_api_keys",
+      "breakpoints": true
     }
   ]
 }

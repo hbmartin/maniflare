@@ -12,6 +12,7 @@ export const getSeenMarketIds: APIHandler<'get-seen-market-ids'> = async (
   auth
 ) => {
   const { contractIds, since } = body
+  if (contractIds.length === 0) return []
   const types = body.types ?? (['page', 'promoted', 'card'] as const)
   const pg = createSupabaseDirectClient()
   // The latest of the chosen kinds of view. SQLite's max() with one argument

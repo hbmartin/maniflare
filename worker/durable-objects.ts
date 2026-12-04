@@ -79,7 +79,12 @@ export class Realtime extends DurableObject<Env> {
   }
 
   webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
-    ws.send(this.hub.receive(ws, message))
+    const reply = this.hub.receive(ws, message)
+    try {
+      ws.send(reply)
+    } catch {
+      // Closed meanwhile: webSocketClose cleans up.
+    }
   }
 
   webSocketClose(ws: WebSocket) {

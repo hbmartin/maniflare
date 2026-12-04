@@ -2,7 +2,7 @@ import { toUserAPIResponse } from 'common/api/user-types'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
 import { DEFAULT_AVATAR_URL } from 'common/user'
-import { RESERVED_PATHS } from 'common/envs/constants'
+import { isReservedUsername } from 'common/envs/constants'
 import { cleanDisplayName, cleanUsername } from 'common/util/clean-username'
 import { removeUndefinedProps } from 'common/util/object'
 import { cloneDeep } from 'lodash'
@@ -51,8 +51,8 @@ export const updateMe: APIHandler<'me/update'> = async (props, auth) => {
     }
     const cleanedUsername = cleanUsername(update.username)
     if (!cleanedUsername) throw new APIError(400, 'Invalid username')
-    const reservedName = RESERVED_PATHS.includes(cleanedUsername)
-    if (reservedName) throw new APIError(403, 'This username is reserved')
+    if (isReservedUsername(cleanedUsername))
+      throw new APIError(403, 'This username is reserved')
     const otherUserExists = await getUserByUsername(cleanedUsername)
     if (otherUserExists && otherUserExists.id !== userId) {
       throw new APIError(403, 'Username already taken')

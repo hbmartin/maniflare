@@ -18,7 +18,8 @@ export function UserHandles(props: {
     >
       {website && (
         <a
-          target={'_blank'}
+          target="_blank"
+          rel="noopener noreferrer"
           href={
             'https://' + website.replace('http://', '').replace('https://', '')
           }
@@ -32,13 +33,16 @@ export function UserHandles(props: {
 
       {twitterHandle && (
         <a
-          target={'_blank'}
-          href={`https://twitter.com/${twitterHandle
-            .replace('https://www.twitter.com/', '')
-            .replace('https://twitter.com/', '')
-            .replace('www.twitter.com/', '')
-            .replace('twitter.com/', '')
-            .replace(/^@/, '')}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          href={`https://twitter.com/${encodeURIComponent(
+            twitterHandle
+              .replace('https://www.twitter.com/', '')
+              .replace('https://twitter.com/', '')
+              .replace('www.twitter.com/', '')
+              .replace('twitter.com/', '')
+              .replace(/^@/, '')
+          )}`}
         >
           <Row className="items-center gap-1">
             <PiXLogo className="h-4 w-4" aria-label="X" />

@@ -30,11 +30,16 @@ export function pendingInvitation(db: Queryable, email: string) {
   )
 }
 
-type Account = { id: string; deactivated_time: number | null }
+// user_id is null for an invitee who signed in but hasn't onboarded.
+type Account = {
+  id: string
+  user_id: string | null
+  deactivated_time: number | null
+}
 
 const accountByEmail = (db: Queryable, email: string) =>
   db.oneOrNone<Account>(
-    `select a.id, u.deactivated_time from auth_user a
+    `select a.id, u.id as user_id, u.deactivated_time from auth_user a
      left join users u on u.id = a.id
      where a.email = $1`,
     [normalizeEmail(email)]
@@ -62,7 +67,10 @@ export async function signInEligibility(
   email: string
 ): Promise<SignInEligibility> {
   const account = await accountByEmail(db, email)
-  if (account) return account.deactivated_time ? 'deactivated' : 'member'
+  if (account?.user_id)
+    return account.deactivated_time ? 'deactivated' : 'member'
+  // Not yet a User (signed in once, perhaps): it's the Invitation that
+  // counts, and one revoked since lets them in no more.
   return (await invitationFor(db, env, email)) ? 'invited' : 'none'
 }
 

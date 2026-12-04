@@ -3,12 +3,20 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { CPMMMultiContract } from 'common/contract'
 import { ratingFromReviewerAverages } from 'common/review'
-import { creatorOf, DAY_MS, HOUR_MS, seedMarket, seedMetric } from './fixtures'
+import {
+  creatorOf,
+  DAY_MS,
+  HOUR_MS,
+  seedBet,
+  seedMarket,
+  seedMetric,
+} from './fixtures'
 import {
   apiCall,
   captureLogs,
   json,
   member,
+  operatorMember,
   seed,
   type Member,
 } from './helpers'
@@ -580,6 +588,113 @@ describe('client reads', () => {
         manalinks: [],
         claims: [],
       })
+    })
+  })
+
+  describe('unlisted markets', () => {
+    // Carol's activity is all on an unlisted market.
+    beforeAll(async () => {
+      await seedMarket(creatorOf(alice, 'Alice'), 'reads-hidden', {
+        visibility: 'unlisted',
+      })
+      await seed('contract_follows', {
+        contract_id: 'reads-hidden',
+        follow_id: carol.id,
+      })
+      await seed('user_reactions', {
+        user_id: carol.id,
+        content_id: 'reads-hidden',
+        content_type: 'contract',
+        content_owner_id: alice.id,
+      })
+      await seed('contract_comments', {
+        contract_id: 'reads-hidden',
+        comment_id: 'hidden-comment',
+        data: {
+          id: 'hidden-comment',
+          contractId: 'reads-hidden',
+          userId: carol.id,
+          createdTime: Date.now(),
+          commentType: 'contract',
+          content: { type: 'doc', content: [] },
+          visibility: 'unlisted',
+        },
+      })
+      await seedBet(carol, 'reads-hidden', {
+        amount: 0,
+        shares: 0,
+        limitProb: 0.4,
+        orderAmount: 50,
+        isFilled: false,
+        isCancelled: false,
+        fills: [],
+        visibility: 'unlisted',
+      } as never)
+      await seed('txns', {
+        id: 'hidden-subsidy',
+        from_id: carol.id,
+        from_type: 'USER',
+        to_id: 'reads-hidden',
+        to_type: 'CONTRACT',
+        amount: 10,
+        category: 'ADD_SUBSIDY',
+        created_time: Date.now(),
+        data: {},
+      })
+    })
+
+    it("leaves them out of others' listings of a User's activity", async () => {
+      const listings = async (who: Member) => {
+        const userId = carol.id
+        const watched = await get(who, 'get-watched-markets', { userId })
+        const liked = await get(who, 'get-liked-markets', { userId })
+        const comments = await get(who, 'comments', { userId })
+        const orders = await get(who, 'get-user-limit-orders-with-contracts', {
+          userId,
+          count: 10,
+        })
+        const txns = await get(who, 'txns', { fromId: userId })
+        const ids = (rows: { id: string }[]) => rows.map((r) => r.id)
+        return {
+          watched: [ids(watched.contracts), watched.totalCount],
+          liked: [ids(liked.markets), liked.count],
+          comments: ids(comments),
+          orders: [ids(orders.contracts), orders.bets.length],
+          txns: ids(txns),
+        }
+      }
+      const all = {
+        watched: [['reads-hidden'], 1],
+        liked: [['reads-hidden'], 1],
+        comments: ['hidden-comment'],
+        orders: [['reads-hidden'], 1],
+        txns: ['hidden-subsidy'],
+      }
+      // Carol sees her own, and an Admin sees them;
+      expect(await listings(carol)).toEqual(all)
+      expect(await listings(await operatorMember())).toEqual(all)
+      // anyone else sees none of it,
+      expect(await listings(bob)).toEqual({
+        watched: [[], 0],
+        liked: [[], 0],
+        comments: [],
+        orders: [[], 0],
+        txns: [],
+      })
+      const everyTxn = await get(bob, 'txns', {})
+      expect(everyTxn.map((t: { id: string }) => t.id)).not.toContain(
+        'hidden-subsidy'
+      )
+      // but the market's own comments are there for anyone with its link.
+      const onMarket = await get(bob, 'comments', {
+        contractId: 'reads-hidden',
+      })
+      expect(onMarket.map((c: { id: string }) => c.id)).toEqual([
+        'hidden-comment',
+      ])
+      expect(
+        await get(bob, 'comments', { contractSlug: 'no-such-market' })
+      ).toEqual([])
     })
   })
 })

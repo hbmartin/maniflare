@@ -1,4 +1,5 @@
 import { NOW_MS } from 'shared/db/sql'
+import { seesUnlistedOf } from 'shared/helpers/auth'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import type { APIHandler } from './helpers/endpoint'
 
@@ -45,9 +46,10 @@ export const getUnresolvedMarketsCount: APIHandler<
     [userId]
   )
 
-export const getLikedMarkets: APIHandler<'get-liked-markets'> = async ({
-  userId,
-}) => {
+export const getLikedMarkets: APIHandler<'get-liked-markets'> = async (
+  { userId },
+  auth
+) => {
   const [markets, [{ count }]] = await createSupabaseDirectClient().multi(
     `select c.id, c.question, c.slug, c.outcome_type as "outcomeType"
      from (
@@ -56,10 +58,13 @@ export const getLikedMarkets: APIHandler<'get-liked-markets'> = async ({
        order by created_time desc limit 1000
      ) r
      join contracts c on c.id = r.content_id
+     where $2 or c.visibility = 'public'
      order by r.created_time desc;
-     select count(*) as count from user_reactions
-     where user_id = $1 and content_type = 'contract';`,
-    [userId]
+     select count(*) as count from user_reactions r
+     join contracts c on c.id = r.content_id
+     where r.user_id = $1 and r.content_type = 'contract'
+       and ($2 or c.visibility = 'public');`,
+    [userId, seesUnlistedOf(auth, userId)]
   )
   return { markets, count }
 }
