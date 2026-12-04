@@ -4,6 +4,7 @@ import toast from 'react-hot-toast'
 
 import { trackUserChanges } from 'client-common/hooks/use-websocket-user'
 import { APIError } from 'common/api/utils'
+import { safeJsonParse } from 'common/util/json'
 import {
   type PrivateUser,
   type User,
@@ -54,7 +55,8 @@ export function AuthProvider(props: {
   useEffect(() => {
     if (serverUser === undefined) {
       const cachedUser = safeLocalStorage?.getItem(CACHED_USER_KEY)
-      const parsed = cachedUser ? JSON.parse(cachedUser) : undefined
+      // A cache that doesn't parse is ignored; the User loads anyway.
+      const parsed = cachedUser ? safeJsonParse(cachedUser) : undefined
       if (parsed) {
         setUser(parsed.user)
         setPrivateUser(parsed.privateUser)

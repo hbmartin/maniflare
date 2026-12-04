@@ -1,0 +1,64 @@
+import { createSupabaseDirectClient } from 'shared/supabase/init'
+import {
+  sqliteAvailable,
+  testDatabase,
+  type TestDatabase,
+} from 'shared/test/d1'
+import { expireLimitOrders } from './expire-limit-orders'
+import { getBetsWithFilter } from './supabase/bets'
+import { getUnfilledBets } from 'api/helpers/bets'
+
+jest.mock('shared/supabase/init', () => ({
+  ...jest.requireActual('shared/supabase/init'),
+  createSupabaseDirectClient: jest.fn(),
+}))
+
+const describeSqlite = sqliteAvailable ? describe : describe.skip
+
+// SQLite uses a partial index only when the query's WHERE has the index's
+// own terms: `is_filled = 0` doesn't imply the index's `is_filled = false`.
+// An expression index is used only for the same expression, so
+// `data ->> '$.x'` misses an index on `data ->> 'x'`. These run the queries
+// the code sends and check their plans.
+describeSqlite('query plans', () => {
+  let t: TestDatabase
+
+  beforeEach(() => {
+    t = testDatabase()
+    jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+  })
+
+  /** The plan of each statement the call sent that mentions `marker`. */
+  const plansOf = async (marker: string, call: () => Promise<unknown>) => {
+    const before = t.calls.length
+    await t.run(call)
+    const sqls = t.calls
+      .slice(before)
+      .flat()
+      .filter((sql) => sql.includes(marker))
+    expect(sqls.length).toBeGreaterThan(0)
+    return sqls.map((sql) =>
+      t
+        .query<{ detail: string }>(`explain query plan ${sql}`)
+        .map((r) => r.detail)
+        .join(' | ')
+    )
+  }
+
+  it('finds expired limit orders by the expiring orders index', async () => {
+    const [plan] = await plansOf('expires_at <', () => expireLimitOrders())
+    expect(plan).toContain('contract_bets_expiring_limit_orders')
+  })
+
+  it("finds a market's open limit orders by a limit order index", async () => {
+    for (const plan of [
+      ...(await plansOf('is_filled', () => getUnfilledBets(t.db, 'c1'))),
+      ...(await plansOf('is_filled', () =>
+        getBetsWithFilter(t.db, { contractId: 'c1', kinds: 'open-limit' })
+      )),
+    ])
+      expect(plan).toMatch(
+        /^SEARCH contract_bets USING INDEX contract_bets_contract_(open_)?limit_orders/
+      )
+  })
+})

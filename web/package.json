@@ -8,7 +8,7 @@
     "dev": "concurrently -n NEXT,TS -c magenta,cyan \"pnpm run serve\" \"pnpm run ts-watch\"",
     "disk-space-info": "du -hs ./node_modules && du -hs ./.next && du -hs ./.next/cache",
     "clear-nextjs-cache": "rm -rf ./.next/cache",
-    "build": "next build",
+    "build": "next build --webpack",
     "build:cloudflare": "opennextjs-cloudflare build --config ../wrangler.jsonc",
     "start": "next start",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx --max-warnings=0",

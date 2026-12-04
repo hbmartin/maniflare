@@ -22,7 +22,7 @@ export const getUserContractMetricsWithContracts: APIHandler<
     `SELECT
         c.id as contract_id,
         sum(ucm.profit) as total_profit,
-        max(ucm.data ->> '$.lastBetTime') as last_bet_time
+        max(ucm.data ->> 'lastBetTime') as last_bet_time
       FROM contracts c
       JOIN user_contract_metrics ucm ON c.id = ucm.contract_id
       WHERE ${visibilitySQL}

@@ -5,6 +5,7 @@ import {
   real,
   sqliteTable,
   text,
+  uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 
 import type { Group, GroupRole, PrivacyStatusType } from 'common/group'
@@ -27,7 +28,9 @@ export const groups = sqliteTable(
     createdTime: integer('created_time').notNull().default(nowMs()),
   },
   (t) => [
-    index('group_slug').on(t.slug),
+    // A Topic's address: two created at once with the same name can't
+    // share one.
+    uniqueIndex('group_slug').on(t.slug),
     index('privacy_status_idx').on(t.privacyStatus),
     index('total_members').on(t.totalMembers),
   ]

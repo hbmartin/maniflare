@@ -10,6 +10,7 @@ import {
 import { getBettingStreakResetTimeBeforeNow } from 'shared/utils'
 import { groupBy, keyBy, mapValues, sumBy } from 'lodash'
 import { NO_OP_SQL } from 'shared/db/statements'
+import { chunkedSql } from 'shared/db/write'
 import { onceCommitted } from 'shared/db/client'
 
 // used for API to allow username as parm
@@ -81,7 +82,8 @@ export const updateUser = async (
     await updateData(db, 'users', 'id', { id, ...rest })
   }
 
-  broadcastUpdatedUser({ id, ...update })
+  // In a transaction, once it commits: a rolled-back change isn't sent.
+  onceCommitted(db, () => broadcastUpdatedUser({ id, ...update }))
 }
 
 // private_users has 2 columns that aren't in the data column
@@ -93,7 +95,7 @@ export const updatePrivateUser = async (
   update: UpdateType
 ) => {
   await updateData(db, 'private_users', 'id', { id, ...update })
-  broadcastUpdatedPrivateUser(id)
+  onceCommitted(db, () => broadcastUpdatedPrivateUser(id))
 }
 
 /** A change to Users' mana. Only mana exists on this instance. */
@@ -216,7 +218,8 @@ export const broadcastUserUpdates = (userUpdates: UserUpdate[]) => {
 }
 
 /**
- * One statement that adds each delta to its User's balance and deposits.
+ * Statements that add each delta to its User's balance and deposits, as many
+ * as keep each under D1's statement limit (for multi or runStatements).
  * projectBalances gives the new balances, read before writing.
  */
 export const bulkIncrementBalancesQuery = (
@@ -224,17 +227,18 @@ export const bulkIncrementBalancesQuery = (
 ) => {
   const summed = sumDeltas(userUpdates)
   if (summed.length === 0) return NO_OP_SQL
-  const values = summed
-    .map((u) =>
+  return chunkedSql(
+    'with v(id, balance, total_deposits) as (values ',
+    summed.map((u) =>
       pgp.as.format('($1, $2, $3)', [u.id, u.balance, u.totalDeposits])
-    )
-    .join(',\n')
-
-  return `with v(id, balance, total_deposits) as (values ${values})
+    ),
+    ',\n',
+    `)
     update users
     set
         balance = users.balance + v.balance,
         total_deposits = users.total_deposits + v.total_deposits
     from v
     where users.id = v.id`
+  )
 }

@@ -165,7 +165,10 @@ export abstract class Queryable {
    * otherwise.
    */
   async runStatements(statements: string[]): Promise<void> {
-    const writes = statements.filter((s) => s.trim() && !isNoOp(s))
+    // A builder's string may hold several statements (its chunks).
+    const writes = statements
+      .flatMap((s) => splitStatements(s))
+      .filter((s) => s.trim() && !isNoOp(s))
     const reads = writes.filter((s) => !isWrite(s) || hasReturning(s))
     if (reads.length)
       throw new QueryResultError(

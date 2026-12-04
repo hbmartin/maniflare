@@ -209,9 +209,9 @@ const search = async (
 const recentContractsSQL = `
   with recent(contract_id, ts) as (
     select * from (
-      select contract_id, data ->> '$.lastBetTime' from user_contract_metrics
-      where user_id = $1 and data ->> '$.lastBetTime' is not null
-      order by data ->> '$.lastBetTime' desc limit $4
+      select contract_id, data ->> 'lastBetTime' from user_contract_metrics
+      where user_id = $1 and data ->> 'lastBetTime' is not null
+      order by data ->> 'lastBetTime' desc limit $4
     )
     union all
     select * from (
@@ -226,7 +226,9 @@ const recentContractsSQL = `
       order by created_time desc limit $4
     )
   )
-  select ${contractColumnsToSelectWithPrefix('contracts')}, max(recent.ts) as max_ts
+  select ${contractColumnsToSelectWithPrefix(
+    'contracts'
+  )}, max(recent.ts) as max_ts
   from recent join contracts on contracts.id = recent.contract_id
   group by contracts.id
   order by max_ts desc

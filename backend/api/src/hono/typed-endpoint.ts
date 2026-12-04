@@ -2,6 +2,7 @@ import type { Context, Hono } from 'hono'
 
 import { API, type APIPath } from 'common/api/schema'
 import { APIError, pathWithPrefix } from 'common/api/utils'
+import { log } from 'shared/monitoring/log'
 import { getContext } from 'shared/runtime/context'
 import type { APIHandler } from '../helpers/api-handler'
 import { validate } from '../helpers/validate'
@@ -35,7 +36,13 @@ export function registerEndpoint<N extends APIPath>(
     )
     let result = output
     if (hasContinue(output)) {
-      getContext().waitUntil(output.continue())
+      // The response has gone; a failure after it is logged, with the
+      // endpoint, rather than lost as an unhandled rejection.
+      getContext().waitUntil(
+        output
+          .continue()
+          .catch((err) => log.error(`${name}: continuation failed`, { err }))
+      )
       result = output.result
     }
     c.header('Cache-Control', 'private, no-store')

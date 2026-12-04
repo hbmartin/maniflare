@@ -1,5 +1,8 @@
 import { convertBet } from 'common/db/convert'
-import { getUnfilledBetsAndUserBalances } from 'api/helpers/bets'
+import {
+  assertCanTrade,
+  getUnfilledBetsAndUserBalances,
+} from 'api/helpers/bets'
 import { onCreateBets } from 'api/on-create-bet'
 import { executeBetResults } from 'api/place-bet'
 import {
@@ -10,7 +13,7 @@ import { isSummary } from 'common/contract-metric'
 import { isMultiCpmm } from 'common/contract'
 import { getCpmmMultiSellSharesInfo } from 'common/sell-bet'
 import * as crypto from 'crypto'
-import { groupBy, keyBy, mapValues, sumBy } from 'lodash'
+import { groupBy, keyBy, mapValues, sumBy, uniq } from 'lodash'
 import { NO_OP_SQL } from 'shared/db/statements'
 import { getContractMetrics } from 'shared/helpers/user-contract-metrics'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
@@ -33,16 +36,7 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
 
   const contract = await getContract(pg, contractId)
   if (!contract) throw new APIError(404, 'Contract not found')
-  const { closeTime, isResolved } = contract
-  if (closeTime && Date.now() > closeTime)
-    throw new APIError(403, 'Trading is closed.')
-  if (isResolved) throw new APIError(403, 'Market is resolved.')
-  if (contract.creatorBannedFromBetting && uid === contract.creatorId) {
-    throw new APIError(
-      403,
-      'You have blocked yourself from betting on this market. Contact a moderator if you need this reversed.'
-    )
-  }
+  await assertCanTrade(pg, uid, contract, isApi)
   if (!isMultiCpmm(contract) || !('shouldAnswersSumToOne' in contract))
     throw new APIError(400, 'Contract type/mechanism not supported')
   // Selling every answer at once redeems full sets at M$1 each, which is
@@ -57,7 +51,8 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
     )
 
   const answersToSell = contract.answers.filter((a) => answerIds.includes(a.id))
-  if (!answersToSell) throw new APIError(404, 'Answers not found')
+  if (answersToSell.length !== uniq(answerIds).length)
+    throw new APIError(400, 'Some of those answers are not in this market')
 
   const unfilledBetsAndBalances = await Promise.all(
     answersToSell.map((answer) =>

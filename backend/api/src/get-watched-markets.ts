@@ -1,6 +1,7 @@
 import { convertContract } from 'common/db/convert'
 import { APIHandler } from 'api/helpers/endpoint'
 import { MAX_WATCHED_MARKETS } from 'common/watched-markets'
+import { likeContains } from 'shared/helpers/search'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 
 export const getWatchedMarkets: APIHandler<'get-watched-markets'> = async (
@@ -10,6 +11,7 @@ export const getWatchedMarkets: APIHandler<'get-watched-markets'> = async (
   const pg = createSupabaseDirectClient()
 
   const cleanTerm = term?.trim()
+  const pattern = cleanTerm ? likeContains(cleanTerm) : null
   const { total_count: totalCount } = cleanTerm
     ? await pg.one<{ total_count: number }>(
         `select count(*) as total_count
@@ -18,10 +20,10 @@ export const getWatchedMarkets: APIHandler<'get-watched-markets'> = async (
            from contract_follows cf
            join contracts c on c.id = cf.contract_id
            where cf.follow_id = $1
-             and c.question like '%' || $2 || '%'
+             and c.question like $2 escape '\\'
            limit $3
          ) t`,
-        [userId, cleanTerm, MAX_WATCHED_MARKETS]
+        [userId, pattern, MAX_WATCHED_MARKETS]
       )
     : await pg.one<{ total_count: number }>(
         `select count(*) as total_count
@@ -40,10 +42,10 @@ export const getWatchedMarkets: APIHandler<'get-watched-markets'> = async (
      from contract_follows cf
      join contracts c on c.id = cf.contract_id
      where cf.follow_id = $1
-       and ($2 is null or c.question like '%' || $2 || '%')
+       and ($2 is null or c.question like $2 escape '\\')
      order by cf.created_time desc
      limit $3 offset $4`,
-    [userId, cleanTerm || null, effectiveLimit, offset],
+    [userId, pattern, effectiveLimit, offset],
     convertContract
   )
 

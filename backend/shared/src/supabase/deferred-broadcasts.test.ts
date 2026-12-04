@@ -73,6 +73,7 @@ beforeEach(() => {
   pg = {
     one: jest.fn(async () => row),
     none: jest.fn(async () => undefined),
+    multi: jest.fn(async () => []),
     runStatements: jest.fn(async () => undefined),
   } as unknown as SupabaseDirectClient
 })
@@ -120,20 +121,20 @@ describe('cancelLimitOrders', () => {
   it('broadcasts the cancelled orders by default', async () => {
     const cancelled = await cancelLimitOrders(pg, [order])
     expect(cancelled).toEqual([{ ...order, isCancelled: true }])
-    expect(pg.none).toHaveBeenCalledTimes(1)
+    expect(pg.multi).toHaveBeenCalledTimes(1)
     expect(broadcastOrders).toHaveBeenCalledWith(cancelled)
   })
 
   it('returns them without broadcasting when asked not to', async () => {
     const cancelled = await cancelLimitOrders(pg, [order], { broadcast: false })
     expect(cancelled).toEqual([{ ...order, isCancelled: true }])
-    expect(pg.none).toHaveBeenCalledTimes(1)
+    expect(pg.multi).toHaveBeenCalledTimes(1)
     expect(broadcastOrders).not.toHaveBeenCalled()
   })
 
   it('does nothing for no orders', async () => {
     expect(await cancelLimitOrders(pg, [])).toEqual([])
-    expect(pg.none).not.toHaveBeenCalled()
+    expect(pg.multi).not.toHaveBeenCalled()
     expect(broadcastOrders).not.toHaveBeenCalled()
   })
 })

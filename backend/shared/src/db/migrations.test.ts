@@ -23,18 +23,28 @@ const describeSqlite = sqliteModule ? describe : describe.skip
 
 const migrationsDir = resolve(__dirname, '../../../../migrations')
 
-function migratedDb() {
-  const db = new (
-    sqliteModule as { DatabaseSync: new (p: string) => SqliteDb }
-  ).DatabaseSync(':memory:')
-  const files = readdirSync(migrationsDir)
+const migrationFiles = () =>
+  readdirSync(migrationsDir)
     .filter((f) => f.endsWith('.sql'))
     .sort()
+
+function applyMigrations(db: SqliteDb, files: string[]) {
   for (const file of files) {
     const sql = readFileSync(join(migrationsDir, file), 'utf8')
     for (const statement of sql.split('--> statement-breakpoint'))
       db.exec(statement)
   }
+}
+
+/** A database with the migrations applied, those before `before` only if given. */
+function migratedDb(before?: string) {
+  const db = new (
+    sqliteModule as { DatabaseSync: new (p: string) => SqliteDb }
+  ).DatabaseSync(':memory:')
+  applyMigrations(
+    db,
+    migrationFiles().filter((f) => !before || f < before)
+  )
   return db
 }
 
@@ -159,6 +169,52 @@ describeSqlite('D1 migrations', () => {
     ])
   })
 
+  it("renames a Topic that shares another's slug, and its Markets follow", () => {
+    const MIGRATION = '0008_unique_group_slug.sql'
+    db = migratedDb(MIGRATION)
+    db.exec(
+      `insert into groups (id, slug, name, created_time) values
+         ('aaaaaaaa-1', 'cats', 'Cats', 1),
+         ('bbbbbbbb-2', 'cats', 'Cats!', 2),
+         ('cccccccc-3', 'dogs', 'Dogs', 3)`
+    )
+    db.exec(
+      `insert into contracts (id, data) values
+         ('m1', '{"groupSlugs":["cats","dogs"]}'),
+         ('m2', '{"groupSlugs":["cats"]}')`
+    )
+    db.exec(
+      `insert into group_contracts (group_id, contract_id) values
+         ('bbbbbbbb-2', 'm1'), ('cccccccc-3', 'm1'), ('aaaaaaaa-1', 'm2')`
+    )
+    applyMigrations(db, [MIGRATION])
+
+    expect(db.prepare(`select id, slug from groups order by id`).all()).toEqual(
+      [
+        { id: 'aaaaaaaa-1', slug: 'cats' },
+        { id: 'bbbbbbbb-2', slug: 'cats-bbbbbbbb' },
+        { id: 'cccccccc-3', slug: 'dogs' },
+      ]
+    )
+    const slugsOf = (id: string) =>
+      JSON.parse(
+        String(
+          db
+            .prepare(
+              `select data ->> '$.groupSlugs' as s from contracts where id = ?`
+            )
+            .get(id)?.s
+        )
+      )
+    expect(slugsOf('m1').sort()).toEqual(['cats-bbbbbbbb', 'dogs'])
+    expect(slugsOf('m2')).toEqual(['cats'])
+    expect(() =>
+      db.exec(
+        `insert into groups (id, slug, name) values ('dddddddd-4', 'dogs', 'Dogs 2')`
+      )
+    ).toThrow(/UNIQUE/)
+  })
+
   describe('full-text search', () => {
     const setContract = (id: string, data: Record<string, unknown>) =>
       db
@@ -258,6 +314,60 @@ describeSqlite('D1 migrations', () => {
       expect(matching('users_fts', 'user_id', 'username : zoe')).toEqual(['u1'])
       db.exec(`delete from users where id = 'u2'`)
       expect(matching('users_fts', 'user_id', 'bob')).toEqual([])
+    })
+
+    it('finds an entry by its rowid, through the map', () => {
+      setContract('m1', { question: 'First words' })
+      expect(
+        db.prepare(`select contract_id from contracts_fts_ids`).all()
+      ).toEqual([{ contract_id: 'm1' }])
+      const plan = db
+        .prepare(
+          `explain query plan delete from contracts_fts where rowid =
+             (select fts_rowid from contracts_fts_ids where contract_id = 'm1')`
+        )
+        .all()
+        .map((r) => r.detail)
+      // A lookup by rowid (`0:=`), not a scan of every entry (`0:`).
+      expect(plan[0]).toBe('SCAN contracts_fts VIRTUAL TABLE INDEX 0:=')
+
+      db.exec(`delete from contracts where id = 'm1'`)
+      expect(db.prepare(`select * from contracts_fts_ids`).all()).toEqual([])
+    })
+
+    it('maps the entries made before the map', () => {
+      const MAP = '0007_fts_rowids.sql'
+      db = migratedDb(MAP)
+      setContract('m1', { question: 'Old words' })
+      db.exec(
+        `insert into answers (id, contract_id, text) values ('a1', 'm1', 'Running')`
+      )
+      db.exec(
+        `insert into users (id, name, username, data) values ('u1', 'Zoë', 'zoe', '{}')`
+      )
+      // A duplicate entry, which the migration drops.
+      db.exec(
+        `insert into contracts_fts (contract_id, question) values ('m1', 'Old words')`
+      )
+      applyMigrations(db, [MAP])
+
+      setContract('m1', { question: 'New words' })
+      db.exec(`update answers set text = 'Walking' where id = 'a1'`)
+      db.exec(`update users set name = 'Ann' where id = 'u1'`)
+      setContract('m2', { question: 'Other words' })
+
+      const all = (table: string, idColumn: string) =>
+        db
+          .prepare(`select ${idColumn} as id from ${table} order by rowid`)
+          .all()
+          .map((r) => r.id)
+      expect(all('contracts_fts', 'contract_id')).toEqual(['m1', 'm2'])
+      expect(matching('contracts_fts', 'contract_id', 'old')).toEqual([])
+      expect(matching('contracts_fts', 'contract_id', 'new')).toEqual(['m1'])
+      expect(all('answers_fts', 'answer_id')).toEqual(['a1'])
+      expect(matching('answers_fts', 'answer_id', 'walk')).toEqual(['a1'])
+      expect(all('users_fts', 'user_id')).toEqual(['u1'])
+      expect(matching('users_fts', 'user_id', 'ann')).toEqual(['u1'])
     })
   })
 })

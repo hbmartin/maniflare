@@ -164,11 +164,12 @@ export async function execCommand(
 
 /**
  * Runs `fn` once the current command has finished and let go of the lock,
- * as for notifications. Outside a command, it starts now.
+ * as for notifications. Outside a command, or in work that runs after one
+ * (whose list of such work has already run), it starts now.
  */
 export function afterCommand(fn: () => Promise<unknown>) {
   const context = tryGetContext()
-  if (context?.command) return void context.command.after.push(fn)
+  if (context?.command?.holdsLock()) return void context.command.after.push(fn)
   const started = fn().catch((error) =>
     log.error('background work failed', { error })
   )

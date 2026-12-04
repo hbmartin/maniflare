@@ -181,8 +181,8 @@ const getUnfilledLimitOrders = async (
     `select contract_id, data
     from contract_bets
     where data ->> '$.limitProb' > 0
-    and contract_bets.is_filled = 0
-    and contract_bets.is_cancelled = 0
+    and contract_bets.is_filled = false
+    and contract_bets.is_cancelled = false
     and contract_id in ($1:list)`,
     [contractIds]
   )
@@ -315,12 +315,15 @@ const getBetProbsAt = async (
     pg.map(
       `select * from (
         select a.contract_id, a.id as answer_id,
-          ${probAt('a.contract_id', 'answer_id = a.id', withRedemptions)} as prob
+          ${probAt(
+            'a.contract_id',
+            'answer_id = a.id',
+            withRedemptions
+          )} as prob
         from answers a where a.contract_id in ($2:list)
       ) where prob is not null`,
       [when, ids],
-      (r) =>
-        [r.contract_id + r.answer_id, Number(r.prob)] as [string, number]
+      (r) => [r.contract_id + r.answer_id, Number(r.prob)] as [string, number]
     )
 
   const promises: Promise<[string, number][]>[] = []

@@ -2,6 +2,10 @@ import { pgp, SupabaseDirectClient } from 'shared/supabase/init'
 import { MS_PER_DAY } from 'common/loans'
 import { uniqBy } from 'lodash'
 import { NO_OP_SQL } from 'shared/db/statements'
+import { chunkedSql } from 'shared/db/write'
+
+// The builders return statements for multi, as many as keep each under D1's
+// statement limit: a User can hold thousands of positions.
 
 export type LoanTrackingRow = {
   id?: number
@@ -43,8 +47,11 @@ export const upsertLoanTrackingQuery = (
 ): string => {
   if (rows.length === 0) return NO_OP_SQL
 
-  const values = rows
-    .map((r) =>
+  return chunkedSql(
+    `
+    INSERT INTO user_contract_loans (user_id, contract_id, answer_id, loan_day_integral, last_loan_update_time)
+    VALUES `,
+    rows.map((r) =>
       pgp.as.format('($1, $2, $3, $4, $5)', [
         r.user_id,
         r.contract_id,
@@ -52,17 +59,15 @@ export const upsertLoanTrackingQuery = (
         r.loan_day_integral,
         r.last_loan_update_time,
       ])
-    )
-    .join(', ')
-
-  return `
-    INSERT INTO user_contract_loans (user_id, contract_id, answer_id, loan_day_integral, last_loan_update_time)
-    VALUES ${values}
+    ),
+    ', ',
+    `
     ON CONFLICT (user_id, contract_id, answer_key)
     DO UPDATE SET
       loan_day_integral = excluded.loan_day_integral,
       last_loan_update_time = excluded.last_loan_update_time
   `
+  )
 }
 
 export type LoanDelta = {
@@ -105,36 +110,37 @@ export const incrementLoanFieldsQuery = (
   )
   if (rows.length === 0) return NO_OP_SQL
 
-  const values = rows
-    .map((d) =>
-      pgp.as.format('($1, $2, $3, $4)', [
-        d.contractId,
-        d.answerId,
-        d.loanDelta,
-        d.marginLoanDelta,
-      ])
-    )
-    .join(', ')
+  const values = rows.map((d) =>
+    pgp.as.format('($1, $2, $3, $4)', [
+      d.contractId,
+      d.answerId,
+      d.loanDelta,
+      d.marginLoanDelta,
+    ])
+  )
 
   // SET expressions all see the pre-update row, so the column and data
   // mirror get the same value.
   const loan = 'max(0, coalesce(user_contract_metrics.loan, 0) + v.loan_delta)'
   const marginLoan =
     'max(0, coalesce(user_contract_metrics.margin_loan, 0) + v.margin_loan_delta)'
-  return (
-    `WITH v(contract_id, answer_id, loan_delta, margin_loan_delta) AS (VALUES ${values})
+  return chunkedSql(
+    'WITH v(contract_id, answer_id, loan_delta, margin_loan_delta) AS (VALUES ',
+    values,
+    ', ',
+    `)
      UPDATE user_contract_metrics
      SET loan = ${loan},
          margin_loan = ${marginLoan},
          data = json_set(data, '$.loan', ${loan}, '$.marginLoan', ${marginLoan})
      FROM v` +
-    pgp.as.format(
-      `
+      pgp.as.format(
+        `
      WHERE user_contract_metrics.user_id = $1
        AND user_contract_metrics.contract_id = v.contract_id
        AND coalesce(user_contract_metrics.answer_id, '') = coalesce(v.answer_id, '')`,
-      [userId]
-    )
+        [userId]
+      )
   )
 }
 
@@ -150,20 +156,23 @@ export const accrueLoanTrackingQuery = (
   now: number
 ): string => {
   if (keys.length === 0) return NO_OP_SQL
-  const values = uniqBy(keys, (k) => `${k.contractId}-${k.answerId ?? ''}`)
-    .map((k) => pgp.as.format('($1, $2)', [k.contractId, k.answerId ?? null]))
-    .join(', ')
+  const values = uniqBy(keys, (k) => `${k.contractId}-${k.answerId ?? ''}`).map(
+    (k) => pgp.as.format('($1, $2)', [k.contractId, k.answerId ?? null])
+  )
 
   // `where true` keeps SQLite from reading the upsert's ON as a join's.
-  return (
-    `WITH v(contract_id, answer_id) AS (VALUES ${values})
+  return chunkedSql(
+    'WITH v(contract_id, answer_id) AS (VALUES ',
+    values,
+    ', ',
+    `)
      INSERT INTO user_contract_loans (user_id, contract_id, answer_id, loan_day_integral, last_loan_update_time)` +
-    pgp.as.format(
-      `
+      pgp.as.format(
+        `
      SELECT $1, v.contract_id, v.answer_id, 0, $2 FROM v WHERE true`,
-      [userId, now]
-    ) +
-    `
+        [userId, now]
+      ) +
+      `
      ON CONFLICT (user_id, contract_id, answer_key)
      DO UPDATE SET
        loan_day_integral = user_contract_loans.loan_day_integral

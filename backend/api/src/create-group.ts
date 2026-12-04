@@ -45,35 +45,47 @@ export const creategroup: APIHandler<'creategroup'> = async (props, auth) => {
     memberIds,
   })
 
-  const slug = await getSlug(name)
-
   // The group and its members in one batch. The member-count trigger counts
   // the members as they're inserted.
-  const group: Row<'groups'> = {
-    id: crypto.randomUUID(),
-    creator_id: creator.id,
-    slug,
-    name,
-    about: about ?? null,
-    banner_url: null,
-    privacy_status: privacyStatus,
-    importance_score: 0,
-    total_members: 0,
-    created_time: Date.now(),
+  const insertGroup = async (slug: string) => {
+    const group: Row<'groups'> = {
+      id: crypto.randomUUID(),
+      creator_id: creator.id,
+      slug,
+      name,
+      about: about ?? null,
+      banner_url: null,
+      privacy_status: privacyStatus,
+      importance_score: 0,
+      total_members: 0,
+      created_time: Date.now(),
+    }
+    await pg.tx(async (tx) => {
+      await bulkInsert(tx, 'groups', [group])
+      await bulkInsert(
+        tx,
+        'group_members',
+        memberIds.map((memberId) => ({
+          group_id: group.id,
+          member_id: memberId,
+          role:
+            memberId === creator.id ? ('admin' as const) : ('member' as const),
+        }))
+      )
+    })
+    return group
   }
-  await pg.tx(async (tx) => {
-    await bulkInsert(tx, 'groups', [group])
-    await bulkInsert(
-      tx,
-      'group_members',
-      memberIds.map((memberId) => ({
-        group_id: group.id,
-        member_id: memberId,
-        role:
-          memberId === creator.id ? ('admin' as const) : ('member' as const),
-      }))
-    )
-  })
+
+  const slug = await getSlug(name)
+  let group: Row<'groups'>
+  try {
+    group = await insertGroup(slug)
+  } catch (err) {
+    // Another Topic took the slug since it was checked.
+    if (!(err instanceof Error && 'code' in err && err.code === '23505'))
+      throw err
+    group = await insertGroup(slugify(name) + '-' + randomString())
+  }
 
   return {
     status: 'success',

@@ -91,7 +91,7 @@ export const SearchGroupParams = (shape: ZodRawShape) =>
 export const MySearchGroupShape = {
   term: z.string(),
   offset: z.coerce.number().gte(0).default(0),
-  limit: z.coerce.number().gt(0),
+  limit: z.coerce.number().int().gt(0).lte(200),
   addingToContract: coerceBoolean.optional(),
   type: z.enum(['full', 'lite']).default('full'),
 }

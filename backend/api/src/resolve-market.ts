@@ -1,4 +1,4 @@
-import { sumBy } from 'lodash'
+import { sumBy, uniqBy } from 'lodash'
 import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import {
   Contract,
@@ -151,6 +151,10 @@ function getResolutionParams(
       resolutions.forEach(({ answerId }) =>
         validateAnswerCpmm(contract, answerId)
       )
+      // Each answer once: the percentages below would sum to 100 with an
+      // answer twice, and the map made of them would keep only one.
+      if (uniqBy(resolutions, 'answerId').length !== resolutions.length)
+        throw new APIError(400, 'Each answer can be resolved only once')
       const pctSum = sumBy(resolutions, ({ pct }) => pct)
       if (Math.abs(pctSum - 100) > 0.1) {
         throw new APIError(400, 'Resolution percentages must sum to 100')

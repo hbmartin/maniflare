@@ -7,6 +7,7 @@ import { buildArray } from 'common/util/array'
 import { removeUndefinedProps } from 'common/util/object'
 import { bulkUpdateUserMetricsWithNewBetsOnly } from 'shared/helpers/user-contract-metrics'
 import { pgp, SupabaseDirectClient } from 'shared/supabase/init'
+import { chunkedSql } from 'shared/db/write'
 import { bulkInsert, bulkInsertQuery, insert } from 'shared/supabase/utils'
 import type { Insert } from 'common/db/types'
 import { broadcastOrders } from 'shared/websockets/helpers'
@@ -69,7 +70,7 @@ export const getBetsWithFilter = async (
     // Only a limit order has these flags; a market bet's are null.
     kinds == 'open-limit' &&
       where(
-        `contract_bets.is_filled = 0 and contract_bets.is_cancelled = 0`
+        `contract_bets.is_filled = false and contract_bets.is_cancelled = false`
       ),
 
     afterTime !== undefined &&
@@ -215,12 +216,15 @@ const betToRow = (bet: Bet | Omit<Bet, 'id'>): Insert<'contract_bets'> =>
 
 export const cancelLimitOrdersQuery = (limitOrders: LimitBet[]) => {
   if (!limitOrders.length) return { query: 'select 1 where false', bets: [] }
+  // Statements for multi, each under D1's statement limit.
   return {
-    query: pgp.as.format(
+    query: chunkedSql(
       `update contract_bets
     set data = json_set(data, '$.isCancelled', json('true'))
-    where bet_id in ($1:list)`,
-      [limitOrders.map((l) => l.id)]
+    where bet_id in (`,
+      limitOrders.map((l) => pgp.as.format('$1', [l.id])),
+      ',',
+      ')'
     ),
     bets: limitOrders.map((b) => ({ ...b, isCancelled: true })),
   }
@@ -237,7 +241,7 @@ export const cancelLimitOrders = async (
 ) => {
   if (limitOrders.length === 0) return []
   const { query, bets } = cancelLimitOrdersQuery(limitOrders)
-  await pg.none(query)
+  await pg.multi(query)
   if (options?.broadcast !== false) broadcastOrders(bets)
   return bets
 }
