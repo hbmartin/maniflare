@@ -98,10 +98,7 @@ export const getNextLoanAmount: APIHandler<'get-next-loan-amount'> = async ({
   // Get last free loan claim time
   const lastClaimResult = await pg.oneOrNone<{
     last_free_loan_claim: number | null
-  }>(
-    `SELECT last_free_loan_claim FROM users WHERE id = $1`,
-    [userId]
-  )
+  }>(`SELECT last_free_loan_claim FROM users WHERE id = $1`, [userId])
   const lastClaimTime = lastClaimResult?.last_free_loan_claim ?? null
   const canClaimFreeLoan = canClaimDailyFreeLoan(lastClaimTime)
 

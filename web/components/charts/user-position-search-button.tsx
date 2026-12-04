@@ -106,6 +106,7 @@ export const UserPositionSearchButton = (props: {
         <Col className={'relative mr-1 h-9'}>
           <Input
             ref={ref}
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- the field just opened
             autoFocus={true}
             placeholder={'Search users'}
             type={'text'}

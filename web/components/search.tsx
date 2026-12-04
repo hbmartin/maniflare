@@ -908,9 +908,11 @@ export const useSearchResults = (props: {
 
   const requestId = useRef(0)
   const paramsGeneration = useRef(0)
-  const failedParamsGeneration = useRef<number>()
-  const freshRequestAbortController = useRef<AbortController>()
-  const initialQuery = useRef<string>()
+  const failedParamsGeneration = useRef<number | undefined>(undefined)
+  const freshRequestAbortController = useRef<AbortController | undefined>(
+    undefined
+  )
+  const initialQuery = useRef<string | undefined>(undefined)
   const completedInThisMount = useRef(false)
 
   useEffect(

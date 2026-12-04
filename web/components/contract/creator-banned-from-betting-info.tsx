@@ -121,7 +121,7 @@ export function CreatorBannedFromBettingInfo(props: {
 
 function CreatorMetricRow(props: { metric: ContractMetric }) {
   const { metric } = props
-  const { invested, profit, profitPercent, totalShares } = metric
+  const { invested, profit, totalShares } = metric
   const isCashContract = false
 
   const yesShares = totalShares?.YES ?? 0

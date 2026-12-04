@@ -22,11 +22,12 @@ export default function AdminPage() {
   const [togglesEnabled, setTogglesEnabled] = useState(false)
 
   useEffect(() => {
+    if (!isAdmin) return
     api('get-system-trading-status', {}).then((statuses) => {
       setManaStatus(statuses.MANA)
       setLoanStatus(statuses.LOAN)
     })
-  }, [])
+  }, [isAdmin])
 
   const toggleStatus = async (token: 'MANA' | 'LOAN') => {
     if (!togglesEnabled) return

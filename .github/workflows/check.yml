@@ -1,8 +1,10 @@
 name: Check PRs
 
+# A new push to a PR replaces its running check; every push to main is
+# checked to the end.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 on:
   push:
@@ -18,6 +20,7 @@ jobs:
   check:
     name: Typecheck, Lint, Format, Test & Build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
@@ -38,17 +41,18 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm run build:ci
 
+      # The web app, API, scheduler, Worker and e2e tests.
       - name: Typecheck
         if: ${{ !cancelled() }}
         run: pnpm run typecheck
 
-      - name: Typecheck Worker
-        if: ${{ !cancelled() }}
-        run: pnpm run typecheck:worker
-
       - name: Check migrations match the schema
         if: ${{ !cancelled() }}
         run: pnpm run db:generate && git diff --exit-code -- migrations && test -z "$(git status --porcelain -- migrations)"
+
+      - name: Check the auth schema matches better-auth's config
+        if: ${{ !cancelled() }}
+        run: pnpm run auth:generate && git diff --exit-code -- common/src/db/schema/auth.ts
 
       - name: Lint
         if: ${{ !cancelled() }}

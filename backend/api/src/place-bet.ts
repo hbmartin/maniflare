@@ -29,11 +29,7 @@ import {
   getCpmmProbability,
   isDrainedPool,
 } from 'common/calculate-cpmm'
-import {
-  CPMM_MIN_POOL_QTY,
-  MarketContract,
-  isMultiCpmm,
-} from 'common/contract'
+import { CPMM_MIN_POOL_QTY, MarketContract, isMultiCpmm } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
 import { FLAT_TRADE_FEE } from 'common/fees'
 import {

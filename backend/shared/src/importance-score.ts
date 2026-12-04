@@ -73,9 +73,7 @@ export async function calculateImportanceScore(
     return convertContract(contractData)
   }
   const activeContracts = await pg.map(
-    select(
-      'where last_bet_time > $1 or last_comment_time > $1'
-    ),
+    select('where last_bet_time > $1 or last_comment_time > $1'),
     [now - IMPORTANCE_MINUTE_INTERVAL * MINUTE_MS],
     convertRow
   )

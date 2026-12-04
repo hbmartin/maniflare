@@ -117,7 +117,7 @@ export function AddMarketToGroupModal(props: {
 
 export function NewContractFromGroup(props: { group: Group; user: User }) {
   const { group, user } = props
-  const [params, setParams] = useState({
+  const [params] = useState({
     q: '',
     description: '',
     closeTime: Date.now() + 7 * DAY_MS,

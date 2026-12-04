@@ -13,7 +13,6 @@ import { Modal } from '../layout/modal'
 import { Row } from '../layout/row'
 import { ModActionTag } from '../moderation/mod-action'
 import { OutcomeLabel } from '../outcome-label'
-import { Title } from '../widgets/title'
 import { MoneyDisplay } from './money-display'
 import { SellPanel } from './sell-panel'
 

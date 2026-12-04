@@ -14,7 +14,16 @@ const SpoilerComponent = (props: { children: ReactNode }) => {
 
   return (
     <span
+      role="button"
+      tabIndex={open ? -1 : 0}
+      aria-label={open ? undefined : 'Show spoiler'}
       onClick={() => setOpen(true)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          setOpen(true)
+        }
+      }}
       className={
         open
           ? 'bg-ink-200 cursor-text rounded-sm'

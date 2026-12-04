@@ -111,7 +111,7 @@ export default function LimitOrderPanel(props: {
   )
   const [error, setError] = useState<string | undefined>()
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const betDeps = useRef<LimitBet[]>()
+  const betDeps = useRef<LimitBet[] | undefined>(undefined)
   const initTimeInMs = Number(Date.now() + (expiration ?? 5 * MINUTE_MS))
   const initDate = dayjs(initTimeInMs).format('YYYY-MM-DD')
   const initTime = dayjs(initTimeInMs).format('HH:mm')

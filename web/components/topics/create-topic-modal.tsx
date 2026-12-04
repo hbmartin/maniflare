@@ -73,8 +73,11 @@ export function CreateTopicModal(props: {
         {errorText && <div className={'text-error'}>{errorText}</div>}
 
         <Col>
-          <label className="mb-2 ml-1 mt-0">Topic name</label>
+          <label htmlFor="topic-name" className="mb-2 ml-1 mt-0">
+            Topic name
+          </label>
           <Input
+            id="topic-name"
             placeholder={'Your topic name'}
             disabled={isSubmitting}
             value={name}
@@ -84,7 +87,7 @@ export function CreateTopicModal(props: {
         </Col>
 
         <Col>
-          <label className="mb-2 ml-1 mt-0">Type</label>
+          <span className="mb-2 ml-1 mt-0">Type</span>
           <PrivacyStatusView
             viewStatus={'public'}
             isSelected={privacy == 'public'}

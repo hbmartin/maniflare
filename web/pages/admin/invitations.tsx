@@ -20,7 +20,10 @@ import { STARTING_BALANCE } from 'common/economy'
 
 export default function InvitationsPage() {
   const isAdmin = useAdmin()
-  const { data, refresh } = useAPIGetter('admin-invitations', {})
+  const { data, refresh } = useAPIGetter(
+    'admin-invitations',
+    isAdmin ? {} : undefined
+  )
   if (!isAdmin) return <></>
   const invitations = orderBy(data ?? [], 'createdTime', 'desc')
 

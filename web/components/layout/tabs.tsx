@@ -95,7 +95,9 @@ export function MinimalistTabs(props: TabProps & { activeIndex: number }) {
           <button
             type="button"
             key={tab.queryString ?? tab.title}
-            ref={(el) => (tabRefs.current[i] = el)}
+            ref={(el) => {
+              tabRefs.current[i] = el
+            }}
             role="tab"
             id={`minimal-tab-${i}`}
             aria-selected={activeIndex === i}
@@ -198,7 +200,9 @@ export function ControlledTabs(props: TabProps & { activeIndex: number }) {
           <button
             type="button"
             key={tab.queryString ?? tab.title}
-            ref={(el) => (tabRefs.current[i] = el)}
+            ref={(el) => {
+              tabRefs.current[i] = el
+            }}
             role="tab"
             id={`controlled-tab-${i}`}
             aria-selected={activeIndex === i}
@@ -241,7 +245,7 @@ export function ControlledTabs(props: TabProps & { activeIndex: number }) {
           >
             <Col
               className={clsx(
-                tab.stackedTabIcon && activeIndex !== i && 'opacity-85'
+                !!tab.stackedTabIcon && activeIndex !== i && 'opacity-85'
               )}
             >
               <Tooltip text={tab.tooltip}>

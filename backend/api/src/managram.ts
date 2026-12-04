@@ -120,7 +120,13 @@ export const managram: APIHandler<'managram'> = onlyUsersWhoCanPerformAction(
       continue: async () => {
         await Promise.all(
           toIds.map((toId) =>
-            createManaPaymentNotification(fromUser, toId, amount, message, token)
+            createManaPaymentNotification(
+              fromUser,
+              toId,
+              amount,
+              message,
+              token
+            )
           )
         )
       },

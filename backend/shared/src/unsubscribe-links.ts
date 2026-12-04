@@ -19,7 +19,8 @@ const SIGNATURE_VERSION = 'v1'
 // new instance needs no extra secret.
 const signingKey = () => {
   const env = tryGetContext()?.env
-  const key = env?.UNSUBSCRIBE_SIGNING_KEY ?? process.env.UNSUBSCRIBE_SIGNING_KEY
+  const key =
+    env?.UNSUBSCRIBE_SIGNING_KEY ?? process.env.UNSUBSCRIBE_SIGNING_KEY
   if (key) return key
   const secret = env?.BETTER_AUTH_SECRET ?? process.env.BETTER_AUTH_SECRET
   return secret

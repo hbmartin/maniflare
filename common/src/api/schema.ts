@@ -89,7 +89,7 @@ const MAX_EXPIRES_AT = 1_000 * YEAR_MS
 
 type APIGenericSchema = {
   // GET is for retrieval, POST is to mutate something, PUT is idempotent mutation (can be repeated safely)
-  method: 'GET' | 'POST' | 'PUT'
+  method: 'GET' | 'POST'
   //private APIs can only be called from manifold. undocumented endpoints can change or be deleted at any time!
   visibility: 'public' | 'undocumented' | 'private'
   // whether the endpoint requires authentication

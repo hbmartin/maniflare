@@ -24,6 +24,7 @@ import { ActivityLog } from 'web/components/activity-log'
 import { removeEmojis } from 'common/util/string'
 import { formatWithCommas } from 'common/util/format'
 import { isAdminOrMod } from 'common/user'
+import { useInstance } from 'web/lib/instance'
 
 export const getServerSideProps = withServerApi(async (ctx, api) => {
   const slug = String(ctx.params?.topicSlug)
@@ -46,6 +47,7 @@ export default function TopicPage(props: {
   below: LiteGroup[]
 }) {
   const { topic, above, below } = props
+  const { name: instanceName } = useInstance()
 
   const isMobile = useIsMobile()
 
@@ -66,7 +68,7 @@ export default function TopicPage(props: {
     >
       <SEO
         title={topic.name}
-        description={`${removeEmojis(topic.name)} odds on Manifold`}
+        description={`${removeEmojis(topic.name)} odds on ${instanceName}`}
         url={groupPath(topic.slug)}
       />
       <Col className="col-span-7 px-4 pt-4">

@@ -100,6 +100,16 @@ set up, Invitations and codes for invitees are in the logs too.
    such as `no-reply@example.com`, and deploy (push, with Workers Builds).
    Emails now go out.
 
+`EMAIL_FROM` has to be on a domain set up for Email Sending: the service
+refuses any other address. Sign-in codes and Invitations are sent at once,
+not queued: a refused Invitation shows the Admin an error, and a refused code
+is logged as `sign-in code not sent`. Notification emails go
+through the `maniflare-email` queue, which retries each one ten times; those
+still refused go to the dead-letter queue, `maniflare-email-dlq`. Nothing
+reads that queue: if emails stop arriving, look at it under **Queues** in the
+dashboard, fix the address or the domain, and expect the messages there to
+expire after the queue's retention period rather than be sent.
+
 Settings in `vars` are set again on every deploy, so change them in
 `wrangler.jsonc` rather than in the dashboard.
 
@@ -111,7 +121,7 @@ Settings in `vars` are set again on every deploy, so change them in
 | `INITIAL_ADMIN_EMAILS`    | secret, required | Comma-separated addresses that sign in as Admins without an Invitation.                                                                                                                                                                  |
 | `INSTANCE_NAME`           | var              | The name in the header, page titles and emails. Default `Maniflare`.                                                                                                                                                                     |
 | `INSTANCE_TIMEZONE`       | var              | An IANA timezone: when a day starts for streaks, quests, free loans and the daily puzzle, and the clock daily jobs keep. Default `America/Los_Angeles`.                                                                                  |
-| `EMAIL_FROM`              | var              | The address emails come from. Empty: emails are written to the logs.                                                                                                                                                                     |
+| `EMAIL_FROM`              | var              | The address emails come from, on a domain set up for Email Sending. Empty: emails are written to the logs.                                                                                                                               |
 | `INSTANCE_URL`            | var, recommended | The address links in scheduled jobs' emails use. Without it, the address a signed-in member's browser last used, which is right once members use one address. Set it if the Worker answers on several (a custom domain and workers.dev). |
 | `UMAMI_WEBSITE_ID`        | var, optional    | Turns on Umami pageview analytics.                                                                                                                                                                                                       |
 | `GIPHY_KEY`               | secret, optional | Turns on GIF search in the editor.                                                                                                                                                                                                       |

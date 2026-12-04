@@ -8,7 +8,9 @@ import { Button, ColorType, SizeType } from './button'
 export function ConfirmationButton(props: {
   openModalBtn: {
     label: string
-    icon?: JSX.Element
+    // The button's name when it shows only an icon.
+    ariaLabel?: string
+    icon?: React.JSX.Element
     className?: string
     color?: ColorType
     size?: SizeType
@@ -95,6 +97,7 @@ export function ConfirmationButton(props: {
         disabled={openModalBtn.disabled}
         color={openModalBtn.color}
         size={openModalBtn.size}
+        aria-label={openModalBtn.ariaLabel}
       >
         {openModalBtn.icon}
         {openModalBtn.label}

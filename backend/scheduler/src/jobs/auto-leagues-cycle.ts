@@ -1,8 +1,6 @@
 import { instanceTimezone } from 'common/instance-timezone'
 import { SupabaseDirectClient } from 'shared/supabase/init'
 import {
-  SeasonEndTimeInfo,
-  SeasonStatus,
   getSeasonEndTimeRow,
   insertSeasonEndTime,
   updateSeasonStatus,
@@ -15,7 +13,6 @@ import { updateLeague } from './update-league'
 import { updateLeagueRanks } from './update-league-ranks'
 import { log } from 'shared/utils'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { HOUR_MS } from 'common/util/time'
 import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc'
 import timezone from 'dayjs/plugin/timezone'
@@ -46,7 +43,7 @@ export async function autoLeaguesCycle() {
   // Initialization: Ensure the active season has an end time row.
   if (!seasonInfo) {
     log(`No row found for active season ${currentSeason}. Creating one.`)
-    const randomEndTime = calculateRandomEndTime(currentSeason, now)
+    const randomEndTime = calculateRandomEndTime(currentSeason)
     await insertSeasonEndTime(pg, currentSeason, randomEndTime) // Inserts with status 'active'
     await generateNextSeason(pg, currentSeason)
     await insertBots(pg, currentSeason)
@@ -111,11 +108,7 @@ async function rollOver(pg: SupabaseDirectClient, season: number) {
     await generateNextSeason(pg, next)
     await insertBots(pg, next)
     // Its row, as 'active': from here on, it is the current season.
-    await insertSeasonEndTime(
-      pg,
-      next,
-      calculateRandomEndTime(next, Date.now())
-    )
+    await insertSeasonEndTime(pg, next, calculateRandomEndTime(next))
     await updateLeague(next, pg)
     await updateLeagueRanks(next, pg)
   }
@@ -127,7 +120,7 @@ async function rollOver(pg: SupabaseDirectClient, season: number) {
 }
 
 // Helper to calculate a random end time for a *given* season
-const calculateRandomEndTime = (season: number, now: number): Date => {
+const calculateRandomEndTime = (season: number): Date => {
   // Calculate the start date of the given season
   const seasonStartDate = dayjs(LEAGUES_START)
     .tz(instanceTimezone())

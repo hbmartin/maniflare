@@ -151,7 +151,7 @@ function TriggeredNextMarketPrompt(props: {
     retiredIds: [],
   })
   const queueRef = useRef(queue)
-  const activeDialogId = useRef<string>()
+  const activeDialogId = useRef<string | undefined>(undefined)
   const candidateSources = useRef(
     new Map<string, 'related' | 'personalized-feed'>()
   )
@@ -177,7 +177,7 @@ function TriggeredNextMarketPrompt(props: {
     setQueue(next)
     return next
   }
-  const loadMore = useRef<(contractId: string) => void>()
+  const loadMore = useRef<(contractId: string) => void | undefined>(undefined)
   const prefetchedSeedIds = useRef(new Set<string>())
   const recentlyBetIds = useRef(new Set<string>())
   const trackedShownIds = useRef(new Set<string>())
@@ -602,7 +602,7 @@ function NextMarketRow(props: {
   const [openOutcome, setOpenOutcome] = useState<'YES' | 'NO' | undefined>()
   const [openMulti, setOpenMulti] = useState(false)
   const trackedBetIds = useRef(new Set<string>())
-  const activeDialog = useRef<PromptDialogSession>()
+  const activeDialog = useRef<PromptDialogSession | undefined>(undefined)
   const session = activeDialog.current
   const onDialogCloseRef = useRef(onDialogClose)
   onDialogCloseRef.current = onDialogClose

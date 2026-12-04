@@ -15,8 +15,8 @@ const BUDGET_KIB = 8 * 1024
 
 const outdir = mkdtempSync(join(tmpdir(), 'maniflare-bundle-'))
 const result = spawnSync(
-  'npx',
-  ['wrangler', 'deploy', '--dry-run', '--outdir', outdir],
+  'pnpm',
+  ['exec', 'wrangler', 'deploy', '--dry-run', '--outdir', outdir],
   {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],

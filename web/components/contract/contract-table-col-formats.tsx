@@ -17,7 +17,7 @@ import clsx from 'clsx'
 
 export type ColumnFormat = {
   header: string
-  content: (props: { contract: Contract }) => JSX.Element
+  content: (props: { contract: Contract }) => React.JSX.Element
   width: string
 }
 const TradersColumnComponent = (props: { contract: Contract }) => {

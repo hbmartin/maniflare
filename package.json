@@ -16,17 +16,20 @@
     "typecheck:web": "tsc --pretty --project web/tsconfig.json --noEmit",
     "typecheck:api": "tsc --pretty --project backend/api/tsconfig.json --noEmit --skipLibCheck",
     "typecheck:scheduler": "tsc --pretty --project backend/scheduler/tsconfig.json --noEmit --skipLibCheck",
-    "typecheck": "pnpm run typecheck:web && pnpm run typecheck:api && pnpm run typecheck:scheduler",
+    "typecheck": "pnpm run typecheck:web && pnpm run typecheck:api && pnpm run typecheck:scheduler && pnpm run typecheck:worker && pnpm run typecheck:e2e",
+    "typecheck:e2e": "tsc -p e2e/tsconfig.json",
     "lint:common": "pnpm --dir common run verify:dir",
     "lint:web": "pnpm --dir web run lint",
     "lint:api": "pnpm --dir backend/api run verify:dir",
     "lint:shared": "pnpm --dir backend/shared run verify:dir",
-    "lint": "pnpm run lint:common && pnpm run lint:api && pnpm run lint:shared",
-    "format:check": "prettier --check web package.json .github",
-    "format": "prettier --write web package.json .github",
+    "lint:others": "eslint .eslintrc.js .eslintrc.base.js drizzle.config.ts backend/scheduler worker client-common e2e scripts --ext .ts,.tsx,.mts,.mjs,.js --max-warnings 0",
+    "lint": "pnpm run lint:common && pnpm run lint:api && pnpm run lint:shared && pnpm run lint:web && pnpm run lint:others",
+    "format:check": "prettier --check .",
+    "format": "prettier --write .",
     "test:common": "pnpm --dir common run test",
     "test:shared": "pnpm --dir backend/shared run test",
-    "test:all": "pnpm run test:common && pnpm run test:shared",
+    "test:web": "cd web && tsx --test 'components/**/*.test.ts' 'components/**/*.test.tsx'",
+    "test:all": "pnpm run test:common && pnpm run test:shared && pnpm run test:web",
     "test": "pnpm run test:all",
     "verify": "pnpm run build:ci && pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run test",
     "prepare": "husky",
@@ -38,6 +41,15 @@
     "build:web": "pnpm --dir web run build:cloudflare",
     "types:worker": "wrangler types worker/worker-configuration.d.ts",
     "test:e2e": "playwright test --config e2e/playwright.config.ts"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx,mjs,mts}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,css,scss,yml,yaml}": [
+      "prettier --write"
+    ]
   },
   "dependencies": {},
   "devDependencies": {
@@ -54,11 +66,9 @@
     "eslint-plugin-unused-imports": "4.1.4",
     "husky": "9.1.7",
     "lint-staged": "15.5.2",
-    "nodemon": "2.0.20",
     "prettier": "2.8.4",
-    "ts-node": "10.9.1",
     "tsc-alias": "1.8.2",
-    "tsconfig-paths": "4.1.2",
+    "tsx": "4.23.15",
     "typescript": "5.5.4",
     "vite": "8.4.1",
     "vitest": "5.1.2",

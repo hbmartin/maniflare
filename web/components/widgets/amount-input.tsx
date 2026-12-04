@@ -34,7 +34,7 @@ export function AmountInput(
     allowNegative?: boolean
     disableClearButton?: boolean
     ariaLabel?: string
-  } & JSX.IntrinsicElements['input']
+  } & React.JSX.IntrinsicElements['input']
 ) {
   const {
     amount,

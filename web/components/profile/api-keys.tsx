@@ -129,6 +129,7 @@ function ApiKeyRow(props: {
         openModalBtn={{
           className: 'p-2',
           label: '',
+          ariaLabel: `Delete the key ${apiKey.name ?? ''}`.trim(),
           icon: <TrashIcon className="h-5 w-5" />,
           color: 'red',
         }}

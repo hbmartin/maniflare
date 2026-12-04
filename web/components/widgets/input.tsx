@@ -8,7 +8,7 @@ export const Input = forwardRef(
     props: {
       error?: boolean
       showSearchIcon?: boolean
-    } & JSX.IntrinsicElements['input'],
+    } & React.JSX.IntrinsicElements['input'],
     ref: Ref<HTMLInputElement>
   ) => {
     const { error, className, showSearchIcon, ...rest } = props

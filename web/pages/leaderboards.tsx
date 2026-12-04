@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react'
 import { SEO } from 'web/components/SEO'
 import { BETTORS } from 'common/user'
 import { useUser } from 'web/hooks/use-user'
+import { useInstance } from 'web/lib/instance'
 import { api } from 'web/lib/api/api'
 import { type LiteGroup, TOPIC_KEY } from 'common/group'
 import { TopicPillSelector } from 'web/components/topics/topic-selector'
@@ -43,6 +44,7 @@ type MyScores = {
 }
 
 export default function Leaderboards() {
+  const { name: instanceName } = useInstance()
   const [topicSlug, setTopicSlug] = usePersistentQueryState(TOPIC_KEY, '')
   const topicFromRouter = useTopicFromRouter(topicSlug)
   const [topic, setTopic] = useState<LiteGroup | undefined>()
@@ -154,7 +156,7 @@ export default function Leaderboards() {
             </Link>
           </Row>
           <p className="text-ink-500 text-sm">
-            All-time top traders on Manifold
+            All-time top traders on {instanceName}
           </p>
         </Col>
 

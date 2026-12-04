@@ -76,12 +76,12 @@ function MyApp({
           content="#fdfeff"
           media="(prefers-color-scheme: light)"
         />
-      </Head>
-      <style>
-        {`html {
+        <style key="font-main">
+          {`html {
           --font-main: ${mainFont.style.fontFamily};
         }`}
-      </style>
+        </style>
+      </Head>
       <ThemeProvider>
         <a
           href="#main-content"

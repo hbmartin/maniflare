@@ -132,17 +132,18 @@ const Swatch = (props: { color: string; label?: string }) => {
   const label = props.label ?? color.split('-')[2]
   // copy to clipboard on click
   return (
-    <div
+    <button
+      type="button"
       onClick={() => {
         copyToClipboard(color)
         toast(`Copied ${color}`, {
           icon: <div className={clsx('h-4 w-4 rounded', color)} />,
         })
       }}
-      className="cursor-pointer"
+      className="cursor-pointer text-left"
     >
       <div className={clsx('mb-1 h-10 rounded', color)} />
       <div className="text-ink-900 text-xs font-medium">{label}</div>
-    </div>
+    </button>
   )
 }

@@ -26,7 +26,7 @@ The API's endpoints, served by the instance's Worker under `/api` through Hono
 3. Register it in the domain's map in `backend/api/src/worker-routes/`.
 4. If it moves mana, add it to `COORDINATED` in `backend/api/src/coordinator.ts`.
 5. Call it from a test in `worker/test/<domain>.test.ts` (`apiCall(who, name,
-   props)` calls it the way the web client does).
+props)` calls it the way the web client does).
 
 ```typescript
 // backend/api/src/my-new-endpoint.ts
@@ -267,24 +267,9 @@ There is a legacy ban field `isBannedFromPosting` on the User object. During the
 
 ### Database Schema
 
-Bans are stored in the `user_bans` table:
+Bans are stored in the `user_bans` table, defined with the other tables in the Drizzle schema (`common/src/db/schema/`). Each row has the User, the `ban_type` (`'posting'`, `'marketControl'` or `'trading'`), a reason, who made it and when, an `end_time` (null for a permanent ban), and `ended_at` and `ended_by` once it is lifted, by a Mod, by the User dismissing a mod alert, or by the hourly unban-users job (`'system'`). Times are epoch milliseconds.
 
-```sql
-create table
-  user_bans (
-    id serial primary key,
-    user_id text not null references users (id),
-    ban_type text not null, -- 'posting', 'marketControl', or 'trading'
-    reason text,
-    created_at timestamptz not null default now (),
-    created_by text references users (id),
-    end_time timestamptz, -- null = permanent ban
-    ended_by text, -- mod user id, the user themself (modAlert dismissal), or 'system' (auto-expiry); deliberately no FK
-    ended_at timestamptz -- set when ban is lifted, manually or by the hourly unban-users job
-  );
-```
-
-Active bans are those where `ended_at IS NULL AND (end_time IS NULL OR end_time > now())`.
+Active bans are those where `ended_at is null and (end_time is null or end_time > NOW_MS)`.
 
 ### Mod Alerts
 

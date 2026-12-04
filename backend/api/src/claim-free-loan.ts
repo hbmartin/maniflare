@@ -86,10 +86,7 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
   // Get last claim time
   const lastClaimResult = await pg.oneOrNone<{
     last_free_loan_claim: number | null
-  }>(
-    `SELECT last_free_loan_claim FROM users WHERE id = $1`,
-    [userId]
-  )
+  }>(`SELECT last_free_loan_claim FROM users WHERE id = $1`, [userId])
   const lastClaimTime = lastClaimResult?.last_free_loan_claim ?? null
 
   // Check if user can claim (hasn't claimed since midnight PT)
@@ -105,11 +102,7 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
   // from state another request is changing.
   const { amount, distributions } = await pg.tx(async (tx) => {
     const midnightPT = getInstanceMidnight()
-    const { amount, distributions } = await planFreeLoan(
-      tx,
-      userId,
-      midnightPT
-    )
+    const { amount, distributions } = await planFreeLoan(tx, userId, midnightPT)
 
     const txn: Omit<Txn, 'id' | 'createdTime'> = {
       category: 'LOAN',

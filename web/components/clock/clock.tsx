@@ -63,7 +63,7 @@ export const Clock = (props: {
   size?: 'xs' | 'sm' | 'md' | 'lg'
   url?: string
 }) => {
-  const { year, ms, className, size = 'lg', url } = props
+  const { year, ms, className, size = 'lg' } = props
   const [timeUntil, setTimeUntil] = useState(
     ms !== undefined
       ? getTimeUntilFromMs(ms)

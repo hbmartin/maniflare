@@ -72,7 +72,7 @@ export type BaseApiCallOptions = {
 
 export async function baseApiCall(
   url: string,
-  method: 'POST' | 'PUT' | 'GET',
+  method: 'POST' | 'GET',
   params: any,
   options?: BaseApiCallOptions
 ) {
