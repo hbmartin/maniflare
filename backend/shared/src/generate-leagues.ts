@@ -1,4 +1,3 @@
-import { OPTED_OUT_OF_LEAGUES } from 'common/envs/constants'
 import {
   getCohortSize,
   getDemotionAndPromotionCount,
@@ -203,20 +202,6 @@ const generateCohorts = (usersByDivision: { [division: number]: string[] }) => {
 export const insertBots = async (pg: SupabaseDirectClient, season: number) => {
   const prevSeason = season - 1
 
-  // const alreadyAssignedBotIds = await pg.map(
-  //   `delete from leagues
-  //   where season = $1
-  //   and user_id in (
-  //     select id from users
-  //     where data.username in ($2:csv)
-  //   )
-  //   `,
-  //   [season, BOT_USERNAMES],
-  //   (r) => r.user_id
-  // )
-
-  // console.log('alreadyAssignedBotIds', alreadyAssignedBotIds)
-
   const prevBoundaries = await getSeasonStartAndEnd(pg, prevSeason)
   if (!prevBoundaries) {
     log(`No season ${prevSeason}, so no bots to place in season ${season}`)
@@ -342,10 +327,6 @@ export const addToLeagueIfNotInOne = async (
   pg: SupabaseDirectClient,
   userId: string
 ) => {
-  if (OPTED_OUT_OF_LEAGUES.includes(userId)) {
-    log('User opted out of leagues', userId)
-    return
-  }
   log('Adding user to league', userId)
   const season = await getEffectiveCurrentSeason()
 

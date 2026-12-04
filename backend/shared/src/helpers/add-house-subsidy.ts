@@ -1,8 +1,5 @@
 import { getNewLiquidityProvision } from 'common/add-liquidity'
-import {
-  DEV_HOUSE_LIQUIDITY_PROVIDER_ID,
-  HOUSE_LIQUIDITY_PROVIDER_ID,
-} from 'common/antes'
+import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import {
   Contract,
   CPMMContract,
@@ -24,7 +21,7 @@ import {
 } from 'shared/supabase/init'
 import { insertLiquidity } from 'shared/supabase/liquidity'
 import { updateData } from 'shared/supabase/utils'
-import { getContract, isProd } from 'shared/utils'
+import { getContract } from 'shared/utils'
 import {
   broadcastUpdatedAnswers,
   broadcastUpdatedContract,
@@ -34,8 +31,7 @@ import {
 // liquidity, so it runs in the write coordinator: each reads the Market, then
 // writes in one batch.
 
-const houseId = () =>
-  isProd() ? HOUSE_LIQUIDITY_PROVIDER_ID : DEV_HOUSE_LIQUIDITY_PROVIDER_ID
+const houseId = () => HOUSE_LIQUIDITY_PROVIDER_ID
 
 export const addHouseSubsidy = (contractId: string, amount: number) =>
   addHouseSubsidyCommand({ contractId, amount })

@@ -1,8 +1,12 @@
 import { BinaryContract, MultiContract } from './contract'
 import { removeUndefinedProps } from './util/object'
 
-export const HOUSE_LIQUIDITY_PROVIDER_ID = 'IPTOzEqrpkWmEzh6hwvAyY9PqFb2' // @ManifoldMarkets' id
-export const DEV_HOUSE_LIQUIDITY_PROVIDER_ID = '94YYTk1AFWfbWMpfYcvnnwI1veP2' // @ManifoldMarkets' id
+/**
+ * The house, which subsidizes Markets as the bank does. It is not a User:
+ * its subsidies come from nothing, and what a Market pays it leaves
+ * circulation.
+ */
+export const HOUSE_LIQUIDITY_PROVIDER_ID = 'IPTOzEqrpkWmEzh6hwvAyY9PqFb2'
 
 export function getCpmmInitialLiquidity(
   providerId: string,

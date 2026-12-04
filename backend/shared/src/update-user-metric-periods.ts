@@ -13,11 +13,11 @@ import {
   createSupabaseDirectClient,
   SupabaseDirectClient,
 } from 'shared/supabase/init'
-import { contractColumnsToSelect, isProd, log } from 'shared/utils'
+import { contractColumnsToSelect, log } from 'shared/utils'
 import { bulkUpdateDataQuery, bulkUpdateQuery } from './supabase/utils'
 import { MULTI_CPMM_MECHANISMS_SQL } from 'common/contract'
 
-const CHUNK_SIZE = isProd() ? 400 : 10
+const CHUNK_SIZE = 400
 export async function updateUserMetricPeriods(
   userIds?: string[],
   customSince?: number,

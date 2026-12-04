@@ -6,10 +6,6 @@ jest.mock('api/helpers/rate-limit', () => ({
   onlyUsersWhoCanPerformAction: (_action: string, handler: unknown) => handler,
 }))
 jest.mock('api/helpers/on-create-market', () => ({}))
-jest.mock('shared/utils', () => ({
-  ...jest.requireActual('shared/utils'),
-  isProd: () => false,
-}))
 jest.mock('shared/supabase/init', () => ({
   ...jest.requireActual('shared/supabase/init'),
   createSupabaseDirectClient: jest.fn(),
@@ -21,7 +17,7 @@ jest.mock('shared/websockets/helpers', () => ({
 
 import { createMarketHelper } from 'api/create-market'
 import { AuthedUser } from 'api/helpers/endpoint'
-import { DEV_HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
+import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import { createMarketProps } from 'common/api/market-types'
 import { ValidatedAPIParams } from 'common/api/schema'
 import { FREE_MARKET_USER_ID, MINIMUM_BOUNTY } from 'common/economy'
@@ -52,7 +48,7 @@ beforeEach(() => {
   t = testDatabase()
   jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
   seedUser(t, 'alice', 10_000, { name: 'Alice' })
-  seedUser(t, DEV_HOUSE_LIQUIDITY_PROVIDER_ID, 10_000)
+  seedUser(t, HOUSE_LIQUIDITY_PROVIDER_ID, 10_000)
   seedUser(t, FREE_MARKET_USER_ID, 0)
   seedParent()
 })
@@ -153,9 +149,9 @@ describeSqlite('a linked Market', () => {
   it('charges the house the ante of a free linked market', async () => {
     await createMarketHelper(body, { uid: FREE_MARKET_USER_ID } as AuthedUser)
     expect(antes()).toEqual([
-      { from_id: DEV_HOUSE_LIQUIDITY_PROVIDER_ID, amount: 100 },
+      { from_id: HOUSE_LIQUIDITY_PROVIDER_ID, amount: 100 },
     ])
-    expect(balanceOf(t, DEV_HOUSE_LIQUIDITY_PROVIDER_ID)).toBe(10_000 - 100)
+    expect(balanceOf(t, HOUSE_LIQUIDITY_PROVIDER_ID)).toBe(10_000 - 100)
     expect(balanceOf(t, FREE_MARKET_USER_ID)).toBe(0)
   })
 

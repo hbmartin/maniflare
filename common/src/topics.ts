@@ -1,7 +1,4 @@
-import {
-  HIDE_FROM_NEW_USER_SLUGS,
-  PROD_MANIFOLD_LOVE_GROUP_SLUG,
-} from 'common/envs/constants'
+import { HIDE_FROM_NEW_USER_SLUGS } from 'common/envs/constants'
 import { removeEmojis } from './util/string'
 
 type TopicInfo = { name: string; groupIds: string[]; hideFromSearch?: boolean }
@@ -253,7 +250,6 @@ export const GROUP_SLUGS_TO_HIDE_FROM_WELCOME_FLOW = [
   'manifold-drama',
   'permanent-markets',
   'testing',
-  PROD_MANIFOLD_LOVE_GROUP_SLUG,
   ...HIDE_FROM_NEW_USER_SLUGS,
 ]
 

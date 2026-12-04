@@ -6,7 +6,7 @@ import {
   MultiContract,
   isMultiCpmm,
 } from 'common/contract'
-import { getContract, getUser, isProd, log } from 'shared/utils'
+import { getContract, getUser, log } from 'shared/utils'
 import { APIError, type APIHandler, validate } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 import { resolveMarketHelper } from 'shared/resolve-market-helpers'
@@ -49,11 +49,7 @@ export const resolveMarketMain: APIHandler<
   const creator = caller.id === creatorId ? caller : await getUser(creatorId)
   if (!creator) throw new APIError(500, 'Creator not found')
 
-  if (
-    isProd() &&
-    contract.token === 'CASH' &&
-    auth.uid !== HOUSE_LIQUIDITY_PROVIDER_ID
-  ) {
+  if (contract.token === 'CASH' && auth.uid !== HOUSE_LIQUIDITY_PROVIDER_ID) {
     throw new APIError(
       403,
       'Only the Manifold account can resolve sweepcash markets'

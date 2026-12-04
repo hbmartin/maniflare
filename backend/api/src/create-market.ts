@@ -2,10 +2,7 @@ import { DAY_MS } from 'common/util/time'
 import { convertUser } from 'common/db/convert'
 import type { Row } from 'common/db/types'
 import { onCreateMarket } from 'api/helpers/on-create-market'
-import {
-  DEV_HOUSE_LIQUIDITY_PROVIDER_ID,
-  HOUSE_LIQUIDITY_PROVIDER_ID,
-} from 'common/antes'
+import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import {
   createBinarySchema,
   createBountySchema,
@@ -66,7 +63,7 @@ import {
   addGroupToContract,
   canUserAddGroupToMarket,
 } from 'shared/update-group-contracts-internal'
-import { htmlToRichText, isProd, log } from 'shared/utils'
+import { htmlToRichText, log } from 'shared/utils'
 import {
   broadcastNewAnswer,
   broadcastNewContract,
@@ -212,10 +209,7 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
     throw new APIError(400, 'Question must close in the future')
 
   const isFree = userId === FREE_MARKET_USER_ID && totalMarketCost <= 100
-  const house = isProd()
-    ? HOUSE_LIQUIDITY_PROVIDER_ID
-    : DEV_HOUSE_LIQUIDITY_PROVIDER_ID
-  const providerId = isFree ? house : userId
+  const providerId = isFree ? HOUSE_LIQUIDITY_PROVIDER_ID : userId
   // In the write coordinator: reads, then the Market and its antes, written
   // in one batch.
   return pg.tx(async (tx) => {

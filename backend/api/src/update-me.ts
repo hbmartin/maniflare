@@ -2,7 +2,7 @@ import { toUserAPIResponse } from 'common/api/user-types'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
 import { DEFAULT_AVATAR_URL } from 'common/user'
-import { BANNED_TRADING_USER_IDS, RESERVED_PATHS } from 'common/envs/constants'
+import { RESERVED_PATHS } from 'common/envs/constants'
 import { cleanDisplayName, cleanUsername } from 'common/util/clean-username'
 import { removeUndefinedProps } from 'common/util/object'
 import { cloneDeep } from 'lodash'
@@ -33,7 +33,7 @@ export const updateMe: APIHandler<'me/update'> = async (props, auth) => {
   } else {
     if (user.userDeleted) throw new APIError(403, 'Your account is deleted')
     // Only check bans for self-updates, allow admins to update banned users
-    if (user.isBannedFromPosting || BANNED_TRADING_USER_IDS.includes(user.id)) {
+    if (user.isBannedFromPosting) {
       throw new APIError(403, 'Your account is banned')
     }
   }

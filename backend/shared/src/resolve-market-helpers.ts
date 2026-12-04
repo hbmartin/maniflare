@@ -1,10 +1,7 @@
 import { convertTxn } from 'common/db/convert'
 import { APIError } from 'common/api/utils'
 import { Answer } from 'common/answer'
-import {
-  DEV_HOUSE_LIQUIDITY_PROVIDER_ID,
-  HOUSE_LIQUIDITY_PROVIDER_ID,
-} from 'common/antes'
+import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import { calculateUpdatedMetricsForContracts } from 'common/calculate-metrics'
 import {
   Contract,
@@ -48,7 +45,7 @@ import {
   updateDataQuery,
 } from './supabase/utils'
 import { insertTxnQuery, newTxn, TxnData, txnToRow } from './txn/run-txn'
-import { getContractAndMetricsAndLiquidities, isProd, log } from './utils'
+import { getContractAndMetricsAndLiquidities, log } from './utils'
 import {
   broadcastUpdatedAnswers,
   broadcastUpdatedContract,
@@ -494,16 +491,6 @@ export const getPayoutInfo = (
     ...traderPayouts,
   ]
 
-  if (!isProd())
-    console.log(
-      'trader payouts:',
-      traderPayouts,
-      'liquidity payout:',
-      liquidityPayouts,
-      'loan payouts:',
-      loanPayouts
-    )
-
   const payouts = [...payoutsWithoutLoans, ...loanPayouts].filter(
     (p) => p.payout !== 0
   )
@@ -609,9 +596,7 @@ async function getUndoUniqueBettorRewardsTxn(
   return newTxn({
     fromId: contract.creatorId,
     fromType: 'USER',
-    toId: isProd()
-      ? HOUSE_LIQUIDITY_PROVIDER_ID
-      : DEV_HOUSE_LIQUIDITY_PROVIDER_ID,
+    toId: HOUSE_LIQUIDITY_PROVIDER_ID,
     toType: 'BANK',
     amount: totalBonusAmount,
     token: 'M$',
@@ -693,9 +678,7 @@ export const getPayUsersQueries = (
       fromType: 'USER',
       fromId: userId,
       toType: 'BANK',
-      toId: isProd()
-        ? HOUSE_LIQUIDITY_PROVIDER_ID
-        : DEV_HOUSE_LIQUIDITY_PROVIDER_ID,
+      toId: HOUSE_LIQUIDITY_PROVIDER_ID,
       amount: -payout,
       token: payoutToken,
       data: removeUndefinedProps({

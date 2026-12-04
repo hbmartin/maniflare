@@ -485,11 +485,7 @@ function UserLeagueStatus(props: {
                 className="text-ink-900 inline-flex items-center gap-1 font-medium hover:underline"
               >
                 {userData.name}
-                <UserBadge
-                  userId={userData.id}
-                  username={userData.username}
-                  isBot={userData.isBot}
-                />
+                <UserBadge isBot={userData.isBot} />
               </Link>
             </Row>
           </UserHovercard>

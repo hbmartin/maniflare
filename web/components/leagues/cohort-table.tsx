@@ -290,11 +290,7 @@ const UserRow = (props: {
                 className="text-ink-900 inline-flex items-center gap-1 truncate text-sm font-medium hover:underline"
               >
                 <span className="truncate">{user.name}</span>
-                <UserBadge
-                  userId={user.id}
-                  username={user.username}
-                  isBot={user.isBot}
-                />
+                <UserBadge isBot={user.isBot} />
               </Link>
             </Row>
           </UserHovercard>

@@ -35,7 +35,7 @@ export const contracts = sqliteTable(
       mode: 'virtual',
     }),
     visibility: text('visibility')
-      .$type<'listed' | 'unlisted'>()
+      .$type<'public' | 'unlisted'>()
       .generatedAlwaysAs(fromData('visibility'), { mode: 'virtual' }),
     mechanism: text('mechanism').generatedAlwaysAs(fromData('mechanism'), {
       mode: 'virtual',
@@ -110,11 +110,11 @@ export const contracts = sqliteTable(
     index('contracts_freshness_score').on(t.freshnessScore),
     index('contracts_outcome_type').on(t.outcomeType),
     index('contracts_visibility').on(t.visibility),
+    // Open, listed Markets by creation, as isValidContractSql asks for them
+    // (a deleted Market is always resolved).
     index('contracts_feed_created')
       .on(t.createdTime)
-      .where(
-        sql`resolution_time is null and deleted = false and visibility = 'listed'`
-      ),
+      .where(sql`resolution_time is null and visibility = 'public'`),
   ]
 )
 

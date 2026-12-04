@@ -72,29 +72,6 @@ export function sanitizeJsonContent(node: any): any {
   return node
 }
 
-/**
- * Auto-detected and set when running locally but still connecting to remote Supabase/Firebase.
- * Uses local service account credentials.
- */
-export const LOCAL_DEV = process.env.GOOGLE_CLOUD_PROJECT == null
-
-/**
- * Set via `.env.local` for running the entire stack locally, including Supabase.
- * This is mainly for external contributors who don't have access to Supabase/Firebase.
- * Also useful for testing major backend changes.
- */
-export const LOCAL_ONLY = process.env.LOCAL_ONLY === 'true'
-
-if (LOCAL_ONLY && !LOCAL_DEV) {
-  throw new Error('LOCAL_ONLY cannot be true in a deployed environment')
-}
-
-/**
- * A deployed instance, as opposed to a local stack run with LOCAL_ONLY.
- * @deprecated in favor of common/src/envs/is-prod.ts
- */
-export const isProd = () => !LOCAL_ONLY
-
 export const contractColumnsToSelect = nativeContractColumnsArray.join(',')
 export const prefixedContractColumnsToSelect = nativeContractColumnsArray
   .map((col) => `c.${col}`)

@@ -18,7 +18,6 @@ jest.mock('shared/supabase/init', () => ({
   createSupabaseDirectClient: jest.fn(),
 }))
 jest.mock('shared/utils', () => ({
-  isProd: () => false,
   log: Object.assign(jest.fn(), { error: jest.fn() }),
 }))
 jest.mock('shared/supabase/contracts', () => ({
@@ -46,7 +45,7 @@ const contract = {
   question: 'Question?',
   slug: 'question',
 } as Contract
-const tradersTag = 'eMG8r3PEdRgtGArGGx1VUBGDwY53'
+const tradersTag = 'X3z4hxRXipWvGoFhxlDOVxmP5vL2'
 
 beforeEach(() => {
   jest.clearAllMocks()

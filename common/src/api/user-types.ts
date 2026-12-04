@@ -1,4 +1,3 @@
-import { BOT_USERNAMES } from 'common/envs/constants'
 import { instanceUrl } from 'common/instance-origin'
 import { User, type UserRole } from 'common/user'
 
@@ -24,7 +23,7 @@ export function toUserAPIResponse(user: User): FullUser {
   return {
     ...user,
     url: instanceUrl(`/${user.username}`),
-    isBot: user.isBot ?? BOT_USERNAMES.includes(user.username),
+    isBot: user.isBot ?? false,
     isAdmin: user.role === 'admin',
     isTrustworthy: user.role === 'mod',
   }

@@ -1,7 +1,3 @@
-jest.mock('shared/utils', () => ({
-  ...jest.requireActual('shared/utils'),
-  isProd: () => false,
-}))
 jest.mock('shared/supabase/init', () => ({
   ...jest.requireActual('shared/supabase/init'),
   createSupabaseDirectClient: jest.fn(),
@@ -12,7 +8,7 @@ jest.mock('shared/websockets/helpers', () => ({
   broadcastUpdatedContract: jest.fn(),
 }))
 
-import { DEV_HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
+import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import * as contractFlags from 'common/contract'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { sqliteAvailable, testDatabase, TestDatabase } from 'shared/test/d1'
@@ -107,7 +103,7 @@ describeSqlite("the house's liquidity on a market that keeps LP shares", () => {
       await run(contract, i === 1 ? [open('A')] : [])
       expect(provisions()).toEqual([
         expect.objectContaining({
-          userId: DEV_HOUSE_LIQUIDITY_PROVIDER_ID,
+          userId: HOUSE_LIQUIDITY_PROVIDER_ID,
           amount: 60,
           shares: 0,
           pending: 60,
@@ -236,7 +232,7 @@ describeSqlite("the house's liquidity for a boost", () => {
     ])
     expect(provisions()).toEqual([
       expect.objectContaining({
-        userId: DEV_HOUSE_LIQUIDITY_PROVIDER_ID,
+        userId: HOUSE_LIQUIDITY_PROVIDER_ID,
         amount: 60,
         answerIds: ['A', 'C'],
       }),
@@ -268,7 +264,7 @@ describeSqlite("the house's liquidity for a boost", () => {
     expect(readAnswers(t, 'M').map((a) => a.subsidyPool)).toEqual([0, 0])
     expect(provisions()).toEqual([
       expect.objectContaining({
-        userId: DEV_HOUSE_LIQUIDITY_PROVIDER_ID,
+        userId: HOUSE_LIQUIDITY_PROVIDER_ID,
         amount: 60,
       }),
     ])

@@ -34,10 +34,7 @@ import { sumBy, uniq } from 'lodash'
 
 import { removeLiquidity } from 'api/remove-liquidity'
 import { AuthedUser } from 'api/helpers/endpoint'
-import {
-  DEV_HOUSE_LIQUIDITY_PROVIDER_ID,
-  HOUSE_LIQUIDITY_PROVIDER_ID,
-} from 'common/antes'
+import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import { CPMMContract } from 'common/contract'
 import * as contractFlags from 'common/contract'
 import { LiquidityProvision } from 'common/liquidity-provision'
@@ -301,7 +298,7 @@ describeSqlite('removing liquidity', () => {
     ).toBe(true)
   })
 
-  it.each([HOUSE_LIQUIDITY_PROVIDER_ID, DEV_HOUSE_LIQUIDITY_PROVIDER_ID])(
+  it.each([HOUSE_LIQUIDITY_PROVIDER_ID])(
     'pays CASH providers and returns only the house caller provision (%s)',
     async (houseId) => {
       contract.token = 'CASH'
@@ -1110,9 +1107,9 @@ describeSqlite('removing liquidity', () => {
         }
       }
       // The batch's check of the row fails, and it is rolled back whole.
-    await expect(withdraw({ amount: 500 })).rejects.toMatchObject({
-      code: '23514',
-    })
+      await expect(withdraw({ amount: 500 })).rejects.toMatchObject({
+        code: '23514',
+      })
       expect(payments).toHaveLength(0)
       expect(inserted).toHaveLength(0)
       expect(liquidities.find((l) => l.id === 'b')).toMatchObject({

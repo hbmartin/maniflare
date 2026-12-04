@@ -23,7 +23,6 @@ jest.mock('./utils', () => ({
   getUsers: () => {
     throw new Error('Unexpected user lookup')
   },
-  isProd: () => false,
   log: Object.assign(jest.fn(), { error: jest.fn(), warn: jest.fn() }),
   prefixedContractColumnsToSelect: 'c.data, c.importance_score',
 }))

@@ -14,7 +14,6 @@ import { MarginalBet } from 'common/calculate-metrics'
 import { Contract, MarketContract, isMultiCpmm } from 'common/contract'
 import { ContractMetric, isSummary } from 'common/contract-metric'
 import { getUniqueBettorBonusAmount } from 'common/economy'
-import { BANNED_TRADING_USER_IDS } from 'common/envs/constants'
 import { CandidateBet } from 'common/new-bet'
 import { UniqueBettorBonusTxn } from 'common/txn'
 import { isBonusBlocked, User, UserBan } from 'common/user'
@@ -224,11 +223,8 @@ export const fetchContractBetDataAndValidate = async (
   if (amount !== undefined && balance < amount)
     throw new APIError(403, 'Insufficient balance.')
 
-  if (
-    (BANNED_TRADING_USER_IDS.includes(user.id) || user.userDeleted) &&
-    !isAdminTrade
-  ) {
-    throw new APIError(403, 'You are banned or deleted. And not #blessed.')
+  if (user.userDeleted && !isAdminTrade) {
+    throw new APIError(403, 'Your account is deleted.')
   }
 
   // Check new granular trading ban

@@ -1,5 +1,4 @@
 import { APIHandler } from 'api/helpers/endpoint'
-import { HIDE_FROM_LEADERBOARD_USER_IDS } from 'common/envs/constants'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import {
   renderSql,
@@ -29,9 +28,7 @@ export const getLeaderboard: APIHandler<'leaderboard'> = async ({
       `c.id in (select contract_id from group_contracts where group_id = $<groupId>)`,
       { groupId }
     )
-  const notBanned = where(
-    `coalesce(u.data ->> '$.isBannedFromPosting', 0) = 0`
-  )
+  const notBanned = where(`coalesce(u.data ->> '$.isBannedFromPosting', 0) = 0`)
   const ranked = where(`coalesce(c.data ->> '$.isRanked', 1) = 1`)
 
   if ((kind == 'profit' || kind == 'loss') && !groupId) {
@@ -40,7 +37,6 @@ export const getLeaderboard: APIHandler<'leaderboard'> = async ({
       join('users u on u.id = uph.user_id'),
       select('uph.user_id as user_id'),
       select('uph.profit as score'), // excludes unranked
-      where('user_id not in ($1:list)', [HIDE_FROM_LEADERBOARD_USER_IDS]),
       notBanned,
       orderBy(kind === 'loss' ? 'score asc' : 'score desc nulls last'),
       limit(limitValue)
@@ -83,7 +79,6 @@ export const getLeaderboard: APIHandler<'leaderboard'> = async ({
     (kind === 'profit' || kind === 'loss') && [
       select(`user_id, sum(profit) as score`),
       groupBy('user_id'),
-      where('user_id not in ($1:list)', [HIDE_FROM_LEADERBOARD_USER_IDS]),
     ],
 
     kind === 'volume' && [

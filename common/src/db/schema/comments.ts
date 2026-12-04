@@ -26,7 +26,7 @@ export const contractComments = sqliteTable(
       .notNull()
       .generatedAlwaysAs(fromData('createdTime'), { mode: 'virtual' }),
     visibility: text('visibility')
-      .$type<'listed' | 'unlisted'>()
+      .$type<'public' | 'unlisted'>()
       .generatedAlwaysAs(fromData('visibility'), { mode: 'virtual' }),
     likes: integer('likes').notNull().default(0),
     dislikes: integer('dislikes').default(0),
@@ -41,7 +41,7 @@ export const contractComments = sqliteTable(
     index('contract_comments_created_time_idx').on(t.createdTime),
     index('contract_comments_listed_created_time_idx')
       .on(t.createdTime)
-      .where(sql`visibility = 'listed'`),
+      .where(sql`visibility = 'public'`),
     index('contracts_comments_user_id').on(t.userId, t.createdTime),
     index('contract_replies').on(
       sql`(data ->> 'replyToCommentId')`,

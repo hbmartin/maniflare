@@ -1,4 +1,3 @@
-import { HIDE_FROM_LEADERBOARD_USER_IDS } from 'common/envs/constants'
 import { NOW_MS } from 'shared/db/sql'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import type { APIHandler } from './helpers/endpoint'
@@ -20,7 +19,7 @@ export const getUserRanks: APIHandler<'get-user-ranks'> = async ({
   const [[profit], [creator]] = await createSupabaseDirectClient().multi(
     `select case when mine.v is null then null else (
          select count(*) + 1 from user_portfolio_history_latest
-         where user_id not in ($2:list) and ${PROFIT} > mine.v
+         where ${PROFIT} > mine.v
        ) end as rank
      from (select (select ${PROFIT} from user_portfolio_history_latest
        where user_id = $1) as v) mine;
@@ -28,7 +27,7 @@ export const getUserRanks: APIHandler<'get-user-ranks'> = async ({
      where data ->> '$.creatorTraders.allTime' > (
        select data ->> '$.creatorTraders.allTime' from users where id = $1
      );`,
-    [userId, HIDE_FROM_LEADERBOARD_USER_IDS]
+    [userId]
   )
   return { profitRank: profit.rank, creatorRank: creator.rank }
 }

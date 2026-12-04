@@ -1,6 +1,5 @@
 // Runs the real comment creation and continuation against a fake client.
 jest.mock('./utils', () => ({
-  LOCAL_ONLY: true,
   log: Object.assign(jest.fn(), { warn: jest.fn(), error: jest.fn() }),
   getUser: jest.fn(),
   getContract: jest.fn(),

@@ -14,7 +14,7 @@ import {
   createSupabaseDirectClient,
   SupabaseDirectClient,
 } from './supabase/init'
-import { contractColumnsToSelect, isProd, log } from './utils'
+import { contractColumnsToSelect, log } from './utils'
 
 const pastPeriodHoursAgoStart = 24
 const TEST_USER_ID = 'AJwLWoo3xue32XIiAVrL5SyR1WB2'
@@ -221,7 +221,7 @@ async function createMarketMovementNotifications(
           contractId: r.contract_id as string,
         } as UserWithContractId)
     )
-  ).filter((u) => (debug && isProd() ? u.id === TEST_USER_ID : true))
+  ).filter((u) => (debug ? u.id === TEST_USER_ID : true))
   log(`Found ${allInterestedUsers.length} interested users`)
 
   // Get existing recent movement notifications for these contracts and users

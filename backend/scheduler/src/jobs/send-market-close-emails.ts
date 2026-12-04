@@ -6,14 +6,10 @@ import { createMarketClosedNotification } from 'shared/create-notification'
 import { updateContract } from 'shared/supabase/contracts'
 import { NOW_MS } from 'shared/db/sql'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { getUserAndPrivateUserOrThrow, isProd, log } from 'shared/utils'
+import { getUserAndPrivateUserOrThrow, log } from 'shared/utils'
 
 const SEND_NOTIFICATIONS_EVERY_DAYS = 5
 export async function sendMarketCloseEmails() {
-  if (!isProd()) {
-    log('Not prod, not sending emails')
-    return
-  }
   const pg = createSupabaseDirectClient()
   const contracts = await pg.map(
     `select * from contracts where

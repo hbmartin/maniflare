@@ -2,15 +2,12 @@ import { createRNG } from './util/random'
 
 export type StandardABTestVariant = 'control' | 'treatment'
 
-// These are permanent QA assignments for ordinary control/treatment tests.
-// They make it possible to compare both experiences throughout a rollout.
+// Permanent QA assignments for ordinary control/treatment tests, by User id:
+// add accounts here to compare both experiences throughout a rollout.
 // Always exclude forced accounts from experiment-effect estimates.
 export const AB_TEST_ACCOUNT_OVERRIDES: Readonly<
   Record<string, StandardABTestVariant>
-> = {
-  cA1JupYR5AR8btHUs2xvkui7jA93: 'treatment', // @Gen
-  IPTOzEqrpkWmEzh6hwvAyY9PqFb2: 'control', // @Manifold
-}
+> = {}
 
 export const getForcedABTestVariant = <T extends string>(
   userId: string | undefined,

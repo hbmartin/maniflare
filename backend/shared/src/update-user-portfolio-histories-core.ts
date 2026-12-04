@@ -8,12 +8,7 @@ import {
   createSupabaseDirectClient,
   SupabaseDirectClient,
 } from 'shared/supabase/init'
-import {
-  getUsers,
-  isProd,
-  log,
-  prefixedContractColumnsToSelect,
-} from 'shared/utils'
+import { getUsers, log, prefixedContractColumnsToSelect } from 'shared/utils'
 import { Dictionary, groupBy, sortBy, sumBy, uniq } from 'lodash'
 import {
   Contract,
@@ -52,7 +47,7 @@ const userToPortfolioMetrics: {
 type RankedContractMetric = ContractMetric & { isRanked: boolean }
 
 export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
-  const LIMIT = isProd() ? 400 : 10
+  const LIMIT = 400
 
   const now = Date.now()
   const pg = createSupabaseDirectClient()
@@ -225,7 +220,6 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
         )
     )
   )
-
 
   log('Done.')
 }

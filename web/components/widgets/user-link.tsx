@@ -1,13 +1,7 @@
 import Link from 'next/link'
 import clsx from 'clsx'
-import {
-  BOT_USERNAMES,
-  VERIFIED_USERNAMES,
-  MVP,
-  BEING_DEAD_HEADS,
-} from 'common/envs/constants'
 import { Tooltip } from './tooltip'
-import { BadgeCheckIcon, ShieldCheckIcon } from '@heroicons/react/outline'
+import { ShieldCheckIcon } from '@heroicons/react/outline'
 import { Row } from '../layout/row'
 import { Avatar, AvatarSizeType } from './avatar'
 import { DAY_MS } from 'common/util/time'
@@ -15,10 +9,8 @@ import ScalesIcon from 'web/lib/icons/scales-icon.svg'
 import { linkClass } from './site-link'
 import Foldy from 'web/public/logo.svg'
 import { Col } from 'web/components/layout/col'
-import { BsFillArrowThroughHeartFill } from 'react-icons/bs'
 import { UserHovercard } from '../user/user-hovercard'
 import { useDisplayUserById } from 'web/hooks/use-users'
-import { GiBurningSkull } from 'react-icons/gi'
 import { User, UserBan, type UserRole } from 'common/user'
 import { LuSprout } from 'react-icons/lu'
 import { getActiveBlockingBans, getBanTypeDescription } from 'common/ban-utils'
@@ -120,7 +112,7 @@ export function UserLink(props: {
     )
   }
 
-  const { id, name, username, createdTime, isBot } = user
+  const { name, username, createdTime, isBot } = user
   const fresh = createdTime ? isFresh(createdTime) : false
   const shortName = short ? shortenName(name, maxLength) : name
   const children = (
@@ -128,8 +120,6 @@ export function UserLink(props: {
       <span className="max-w-[200px] truncate">{shortName}</span>
       {!hideBadge && (
         <UserBadge
-          userId={id}
-          username={username}
           isBot={isBot}
           role={user.role}
           fresh={fresh}
@@ -242,17 +232,15 @@ export function RestrictedBadge({
 }
 
 export function UserBadge(props: {
-  userId: string
-  username: string
   isBot?: boolean
   role?: UserRole
   fresh?: boolean
   marketCreator?: boolean
 }) {
-  const { userId, username, isBot, role, fresh, marketCreator } = props
+  const { isBot, role, fresh, marketCreator } = props
 
   const badges = []
-  if (isBot ?? BOT_USERNAMES.includes(username)) {
+  if (isBot) {
     badges.push(<BotBadge key="bot" />)
   }
   if (role === 'admin') {
@@ -260,15 +248,6 @@ export function UserBadge(props: {
   }
   if (role === 'mod') {
     badges.push(<ModBadge key="mod" />)
-  }
-  if (MVP.includes(username)) {
-    badges.push(<MVPBadge key="mvp" />)
-  }
-  if (VERIFIED_USERNAMES.includes(username)) {
-    badges.push(<VerifiedBadge key="check" />)
-  }
-  if (BEING_DEAD_HEADS.includes(userId)) {
-    badges.push(<BeingDeadHead key="being-dead" />)
   }
   if (fresh) {
     badges.push(<FreshBadge key="fresh" />)
@@ -302,34 +281,6 @@ function ModBadge() {
     </Tooltip>
   )
 }
-function MVPBadge() {
-  return (
-    <Tooltip text="MVP" placement="right">
-      <BsFillArrowThroughHeartFill
-        className="h-4 w-4 text-purple-700 dark:text-purple-400"
-        aria-hidden="true"
-      />
-    </Tooltip>
-  )
-}
-
-// Show a normal checkmark next to our verified users
-function VerifiedBadge() {
-  return (
-    <Tooltip text="Verified" placement="right">
-      <BadgeCheckIcon className="text-primary-700 h-4 w-4" aria-hidden />
-    </Tooltip>
-  )
-}
-
-function BeingDeadHead() {
-  return (
-    <Tooltip text="Being Dead head (the band)" placement="right">
-      <GiBurningSkull className="text-primary-700 h-3.5 w-3.5" aria-hidden />
-    </Tooltip>
-  )
-}
-
 // Show a fresh badge next to new users
 function FreshBadge() {
   return (
@@ -365,8 +316,6 @@ export const StackedUserNames = (props: {
         <span className={clsx('break-anywhere ', className)}>{user.name}</span>
         {
           <UserBadge
-            userId={user.id}
-            username={user.username}
             isBot={user.isBot}
             role={user.role}
             fresh={user.createdTime ? isFresh(user.createdTime) : false}

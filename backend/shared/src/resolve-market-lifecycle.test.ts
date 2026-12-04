@@ -5,7 +5,6 @@ jest.mock('./supabase/init', () => ({
 }))
 jest.mock('./utils', () => ({
   getContractAndMetricsAndLiquidities: jest.fn(),
-  isProd: () => true,
   log: Object.assign(jest.fn(), { warn: jest.fn(), error: jest.fn() }),
 }))
 jest.mock('./helpers/user-contract-loans', () => ({

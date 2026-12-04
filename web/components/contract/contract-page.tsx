@@ -20,7 +20,6 @@ import {
 import { shouldHideGraph } from 'common/contract-params'
 import { movedProbability } from 'common/multi-chart'
 import { base64toPoints } from 'common/chart'
-import { HOUSE_BOT_USERNAME } from 'common/envs/constants'
 import { DAY_MS } from 'common/util/time'
 import { maxBy, uniqBy } from 'lodash'
 import Image from 'next/image'
@@ -546,9 +545,7 @@ export function ContractPageContent(props: ContractParams) {
             {isResolved && resolution !== 'CANCEL' && (
               <>
                 <ContractLeaderboard
-                  topContractMetrics={topContractMetrics.filter(
-                    (metric) => metric.userUsername !== HOUSE_BOT_USERNAME
-                  )}
+                  topContractMetrics={topContractMetrics}
                   contractId={liveContract.id}
                   currentUser={user}
                   currentUserMetrics={myContractMetrics}

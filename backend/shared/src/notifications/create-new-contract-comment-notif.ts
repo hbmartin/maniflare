@@ -6,7 +6,7 @@ import {
 } from 'common/notification'
 import { User } from 'common/user'
 import { Contract } from 'common/contract'
-import { isProd, log } from 'shared/utils'
+import { log } from 'shared/utils'
 import { uniq } from 'lodash'
 import { removeUndefinedProps } from 'common/util/object'
 import {
@@ -28,9 +28,9 @@ import { bulkInsertNotifications } from 'shared/supabase/notifications'
 import { nanoid } from 'common/util/random'
 import { replied_users_info } from 'shared/create-notification'
 
-const ALL_TRADERS_ID = isProd()
-  ? 'X3z4hxRXipWvGoFhxlDOVxmP5vL2'
-  : 'eMG8r3PEdRgtGArGGx1VUBGDwY53'
+// Manifold's @traders account. Nothing here mentions it yet: the editor has
+// no suggestion for it.
+const ALL_TRADERS_ID = 'X3z4hxRXipWvGoFhxlDOVxmP5vL2'
 
 export const createCommentOnContractNotification = async (
   sourceId: string,
