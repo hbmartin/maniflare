@@ -314,6 +314,49 @@ describe('comments', () => {
     })
   })
 
+  it("stores rich text with only the editor's nodes and attributes", async () => {
+    await seedMarket(creatorOf(alice, 'Alice'), 'rich', {
+      question: 'Will it snow?',
+    })
+    const hostile = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          attrs: {
+            dangerouslySetInnerHTML: { __html: '<img src=x onerror=alert(1)>' },
+            style: 'color:red',
+          },
+        },
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: 'click',
+              marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }],
+            },
+          ],
+        },
+        {
+          type: 'iframe',
+          attrs: { src: 'https://a.test/embed', style: 'position:fixed' },
+        },
+      ],
+    }
+    const posted = await json<ContractComment>(
+      await apiCall(bob, 'comment', { contractId: 'rich', content: hostile })
+    )
+    expect((await stored(posted.id)).content).toEqual({
+      type: 'doc',
+      content: [
+        { type: 'paragraph' },
+        { type: 'paragraph', content: [{ type: 'text', text: 'click' }] },
+        { type: 'iframe', attrs: { src: 'https://a.test/embed' } },
+      ],
+    })
+  })
+
   it('accepts comment views', async () => {
     expect(
       await json(

@@ -28,9 +28,10 @@ const all = async <T = any>(sql: string, ...params: unknown[]) =>
   ).results
 
 const balanceOf = (who: Member) =>
-  one<{ balance: number }>(`select balance from users where id = ?`, who.id).then(
-    (r) => r.balance
-  )
+  one<{ balance: number }>(
+    `select balance from users where id = ?`,
+    who.id
+  ).then((r) => r.balance)
 const contractOf = (id: string) =>
   one<{ data: string }>(`select data from contracts where id = ?`, id).then(
     (r) => (r ? JSON.parse(r.data) : undefined)
@@ -64,7 +65,10 @@ const provisionsOf = (contractId: string) =>
 
 // Work that runs after a command, such as a quest payout, lands a moment
 // after its response.
-const eventually = async <T>(read: () => Promise<T>, done: (v: T) => boolean) => {
+const eventually = async <T>(
+  read: () => Promise<T>,
+  done: (v: T) => boolean
+) => {
   for (let i = 0; i < 50; i++) {
     const value = await read()
     if (done(value)) return value
@@ -239,6 +243,33 @@ describe('market setup', () => {
       })
       expect((await provisionsOf(binaryId)).at(-1)).toMatchObject({
         amount: 25,
+      })
+    })
+
+    it("stores its description with only the editor's attributes", async () => {
+      const market = await json(
+        await create(maker, {
+          question: 'Will the description stay clean?',
+          description: {
+            type: 'doc',
+            content: [
+              {
+                type: 'paragraph',
+                attrs: {
+                  dangerouslySetInnerHTML: { __html: '<img src=x onerror=1>' },
+                },
+                content: [{ type: 'text', text: 'Hi' }],
+              },
+              { type: 'image', attrs: { src: 'javascript:alert(1)' } },
+            ],
+          },
+        })
+      )
+      expect((await contractOf(market.id)).description).toEqual({
+        type: 'doc',
+        content: [
+          { type: 'paragraph', content: [{ type: 'text', text: 'Hi' }] },
+        ],
       })
     })
   })

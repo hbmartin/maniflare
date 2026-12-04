@@ -16,6 +16,8 @@ import {
 import { ContractMetric } from 'common/contract-metric'
 
 import { extensions } from 'common/util/parse'
+import { sanitizeRichText } from 'common/util/rich-text-sanitize'
+import type { JSONContent } from '@tiptap/core'
 import { startOfDayMs } from 'common/streak-snapshot'
 import { first, uniq } from 'lodash'
 import { log } from 'shared/monitoring/log'
@@ -33,43 +35,13 @@ export const logMemory = () => {
   }
 }
 
-export function htmlToRichText(html: string) {
-  return sanitizeJsonContent(generateJSON(html, extensions))
-}
-
-function isSafeUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url, 'https://placeholder.invalid')
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
-  } catch {
-    return false
-  }
-}
-
-/** Recursively sanitize JSONContent: strip unsafe iframe nodes and link marks */
-export function sanitizeJsonContent(node: any): any {
-  if (!node) return node
-  if (node.type === 'iframe') {
-    const src = node.attrs?.src
-    if (!src || !isSafeUrl(src)) {
-      return null
+export function htmlToRichText(html: string): JSONContent {
+  return (
+    sanitizeRichText(generateJSON(html, extensions)) ?? {
+      type: 'doc',
+      content: [],
     }
-  }
-  // Sanitize link marks (blocks javascript: hrefs via crafted JSONContent)
-  if (node.marks) {
-    node.marks = node.marks.filter((mark: any) => {
-      if (mark.type === 'link' && mark.attrs?.href) {
-        return isSafeUrl(mark.attrs.href)
-      }
-      return true
-    })
-  }
-  if (node.content) {
-    node.content = node.content
-      .map((child: any) => sanitizeJsonContent(child))
-      .filter(Boolean)
-  }
-  return node
+  )
 }
 
 export const contractColumnsToSelect = nativeContractColumnsArray.join(',')

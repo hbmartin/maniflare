@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { type JSONContent } from '@tiptap/core'
 
+import { sanitizeRichText } from 'common/util/rich-text-sanitize'
+
 export const contentSchema: z.ZodType<JSONContent> = z.lazy(() =>
   z.intersection(
     z.record(z.any()),
@@ -23,6 +25,19 @@ export const contentSchema: z.ZodType<JSONContent> = z.lazy(() =>
     })
   )
 )
+
+/**
+ * Rich text from a User, as stored: cut down to the editor's nodes, marks and
+ * attributes (common/util/rich-text-sanitize.ts).
+ */
+export const richTextSchema = contentSchema.transform((doc, ctx) => {
+  const clean = sanitizeRichText(doc)
+  if (!clean) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Invalid rich text' })
+    return z.NEVER
+  }
+  return clean
+})
 
 export const DashboardQuestionItemSchema = z
   .object({

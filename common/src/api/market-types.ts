@@ -21,7 +21,7 @@ import { removeUndefinedProps } from 'common/util/object'
 import { richTextToString } from 'common/util/parse'
 import { randomStringRegex } from 'common/util/random'
 import { z } from 'zod'
-import { coerceBoolean, contentSchema } from './zod-types'
+import { coerceBoolean, richTextSchema } from './zod-types'
 
 export type LiteMarket = {
   // Unique identifier for this market
@@ -346,7 +346,7 @@ export const createPollSchema = z.object({
 export const createMarketProps = z
   .object({
     question: z.string().min(1).max(MAX_QUESTION_LENGTH),
-    description: contentSchema.or(z.string()).optional(),
+    description: richTextSchema.or(z.string()).optional(),
     descriptionHtml: z.string().optional(),
     descriptionMarkdown: z.string().optional(),
     descriptionJson: z.string().optional(),

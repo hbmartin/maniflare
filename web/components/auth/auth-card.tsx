@@ -2,6 +2,7 @@ import Head from 'next/head'
 import { ReactNode } from 'react'
 
 import { Col } from 'web/components/layout/col'
+import { isLocalPath } from 'common/util/safe-url'
 import { useInstance } from 'web/lib/instance'
 
 /** The sign-in and onboarding pages' frame: the instance's name over a card. */
@@ -28,11 +29,7 @@ export function AuthCard(props: { title: string; children: ReactNode }) {
 
 /** Where to go once signed in: a path on this site, or home. */
 export function safeNext(next: unknown) {
-  // `//host` and `/\host` would leave the site.
-  return typeof next === 'string' &&
-    next.startsWith('/') &&
-    !next.startsWith('//') &&
-    !next.startsWith('/\\') &&
+  return isLocalPath(next) &&
     !next.startsWith('/sign-in') &&
     !next.startsWith('/onboarding')
     ? next

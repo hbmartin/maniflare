@@ -1,5 +1,5 @@
 import { MAX_ANSWER_LENGTH, type Answer } from 'common/answer'
-import { coerceBoolean, contentSchema } from 'common/api/zod-types'
+import { coerceBoolean, richTextSchema } from 'common/api/zod-types'
 import { AnyBalanceChangeType } from 'common/balance-change'
 import type { Bet, LimitBet } from 'common/bet'
 import {
@@ -167,7 +167,7 @@ export const API = (_apiTypeCheck = {
     props: z
       .object({
         contractId: z.string(),
-        content: contentSchema.optional(),
+        content: richTextSchema.optional(),
         html: z.string().optional(),
         markdown: z.string().optional(),
         replyToCommentId: z.string().optional(),
@@ -240,7 +240,7 @@ export const API = (_apiTypeCheck = {
       .object({
         contractId: z.string(),
         commentId: z.string(),
-        content: contentSchema.optional(),
+        content: richTextSchema.optional(),
         html: z.string().optional(),
         markdown: z.string().optional(),
       })
@@ -254,7 +254,7 @@ export const API = (_apiTypeCheck = {
     props: z
       .object({
         marketId: z.string(),
-        review: contentSchema.optional(),
+        review: richTextSchema.optional(),
         rating: z.number().gte(0).lte(5).int(),
       })
       .strict(),
@@ -2059,7 +2059,7 @@ export const API = (_apiTypeCheck = {
       .object({
         data: z.object({
           question: z.string(),
-          description: z.any().optional(),
+          description: richTextSchema.optional(),
           // The creatable types, not a free string: a draft is a market in
           // progress, so it must be a type create-market accepts.
           outcomeType: z.enum(CREATEABLE_OUTCOME_TYPES),

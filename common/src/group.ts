@@ -1,6 +1,6 @@
 import { JSONContent } from '@tiptap/core'
 import { z, ZodRawShape } from 'zod'
-import { contentSchema, coerceBoolean } from './api/zod-types'
+import { richTextSchema, coerceBoolean } from './api/zod-types'
 import { pick } from 'lodash'
 
 // Topics that mark a Market rather than group it: adding one changes the
@@ -51,7 +51,7 @@ export const MAX_GROUP_NAME_LENGTH = 75
 export const MAX_ID_LENGTH = 60
 export const MAX_GROUPS_PER_MARKET = 5
 
-export const GroupAboutSchema = contentSchema.or(z.string())
+export const GroupAboutSchema = richTextSchema.or(z.string())
 
 export const GroupNameSchema = z
   .string()

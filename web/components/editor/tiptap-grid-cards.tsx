@@ -34,10 +34,14 @@ export default Node.create({
   },
 })
 
-function GridComponent(attrs: any) {
+function GridComponent(attrs: { contractIds?: unknown }) {
   const { contractIds } = attrs
+  const ids =
+    typeof contractIds === 'string'
+      ? contractIds.split(',').filter(Boolean)
+      : []
 
-  const contracts = useContracts(contractIds.split(','))
+  const contracts = useContracts(ids)
   const loaded = contracts.every((c) => c !== undefined)
 
   return (
