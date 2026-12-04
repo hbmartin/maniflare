@@ -118,5 +118,44 @@ describeSqlite('unseen market movement SQL', () => {
       question2Title: 'Q low',
     })
     expect((data as Record<string, string>).question3Title).toBe('')
+
+    // Run again (a retried step, or tomorrow's run within the day), it
+    // doesn't email them again.
+    jest.mocked(sendBulkEmails).mockClear()
+    await t.run(() => sendUnseenMarketMovementNotifications())
+    expect(sendBulkEmails).not.toHaveBeenCalled()
+    expect(
+      t.query(
+        `select notification_id from contract_movement_notifications
+         where destination = 'email' order by notification_id`
+      )
+    ).toEqual([{ notification_id: 'n2' }, { notification_id: 'n3' }])
+  })
+
+  it("doesn't record emails that weren't queued", async () => {
+    t.insert('users', { id: 'fan', name: 'Fan', username: 'fan', data: {} })
+    t.insert('private_users', {
+      id: 'fan',
+      data: {
+        id: 'fan',
+        email: 'fan@example.test',
+        notificationPreferences: {
+          market_movements: ['email', 'browser'],
+          opt_out_all: [],
+        },
+      },
+    })
+    market('m', 1)
+    movement('n1', 'm', HOUR_MS, false, 0.6)
+    jest
+      .mocked(sendBulkEmails)
+      .mockRejectedValueOnce(new Error('queue unavailable'))
+
+    await expect(
+      t.run(() => sendUnseenMarketMovementNotifications())
+    ).rejects.toThrow('queue unavailable')
+    // The retry sends it.
+    await t.run(() => sendUnseenMarketMovementNotifications())
+    expect(sendBulkEmails).toHaveBeenCalledTimes(2)
   })
 })

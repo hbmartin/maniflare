@@ -98,3 +98,22 @@ test('sign in, invite, create a market, bet, and see it live', async ({
 
   expect(pageErrors).toEqual([])
 })
+
+// A session cookie the API no longer accepts (revoked, its User
+// deactivated, the auth secret rotated) gets through the Worker's page gate,
+// which only sees that there is one. The page clears it and goes to sign-in,
+// rather than going round between / and /home.
+test('a session that has ended goes to sign-in, cleared', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext()
+  await context.addCookies([
+    { name: 'maniflare.session_token', value: 'ended.session', url: baseURL! },
+  ])
+  const page = await context.newPage()
+  await page.goto('/home')
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fhome$/)
+  const cookies = await context.cookies()
+  expect(cookies.map((c) => c.name)).not.toContain('maniflare.session_token')
+})

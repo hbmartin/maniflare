@@ -23,6 +23,11 @@ export const schedulerInfo = sqliteTable(
     lastSlot: integer('last_slot'),
     /** A run holds the job until then, so runs never overlap. */
     leaseUntil: integer('lease_until'),
+    /**
+     * Who holds the lease: a Workflow instance's id, so a retry of that
+     * instance takes it back; null for an inline run.
+     */
+    leaseOwner: text('lease_owner'),
     lastError: text('last_error'),
     lastErrorTime: integer('last_error_time'),
     createdTime: integer('created_time').notNull().default(nowMs()),

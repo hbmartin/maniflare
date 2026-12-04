@@ -17,6 +17,7 @@ describeSqlite('scheduled job runs', () => {
     t.query<{
       last_slot: number | null
       lease_until: number | null
+      lease_owner: string | null
       last_start_time: number | null
       last_end_time: number | null
       last_error: string | null
@@ -81,6 +82,30 @@ describeSqlite('scheduled job runs', () => {
     await t.run(async () => {
       expect(await runJob('unban-users', async () => {})).toBe('done')
     })
+  })
+
+  it("gives a Workflow instance's retry the lease it still holds", async () => {
+    // The instance's first attempt took the lease and was cut off (a step
+    // timeout, an evicted Worker) before letting go of it.
+    t.insert('scheduler_info', {
+      job_name: 'unban-users',
+      lease_until: Date.now() + MINUTE_MS,
+      lease_owner: 'unban-users-1000',
+    })
+    await t.run(async () => {
+      // Another run is still kept out.
+      expect(await runJob('unban-users', async () => {})).toBe('busy')
+      expect(
+        await runJob('unban-users', async () => {}, { owner: 'other' })
+      ).toBe('busy')
+      // The retry runs it.
+      expect(
+        await runJob('unban-users', async () => {}, {
+          owner: 'unban-users-1000',
+        })
+      ).toBe('done')
+    })
+    expect(row()).toMatchObject({ lease_until: null, lease_owner: null })
   })
 
   it('records a failure and lets go of the job', async () => {

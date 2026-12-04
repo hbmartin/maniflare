@@ -38,7 +38,9 @@ export const editanswercpmm: APIHandler<'edit-answer-cpmm'> = async (
     throw new APIError(403, 'Cannot edit answer after market closes')
 
   const answer = await getAnswer(pg, answerId)
-  if (!answer) throw new APIError(404, 'Answer not found')
+  // The checks below are of this market: the answer must be one of its own.
+  if (!answer || answer.contractId !== contractId)
+    throw new APIError(404, 'Answer not found')
 
   if (answer.resolution && !isModOrAdmin)
     throw new APIError(403, 'Cannot edit answer that is already resolved')

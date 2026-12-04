@@ -50,6 +50,24 @@ export function goToSignIn(next?: string) {
 
 /** Ends the session, forgets the cached User, and goes to sign-in. */
 export async function signOut() {
+  await endSession()
+  window.location.href = '/sign-in'
+}
+
+/**
+ * For a session the API no longer accepts (revoked, its User deactivated,
+ * the auth secret rotated): ends it and goes to sign-in, to come back here.
+ * The Worker lets a page through on the session cookie alone, so the cookie
+ * has to go, or pages would keep sending the visitor round in a loop.
+ */
+export async function leaveDeadSession() {
+  await endSession()
+  window.location.href = signInUrl()
+}
+
+// better-auth's sign-out clears the session cookie even when the session is
+// no longer valid.
+async function endSession() {
   await authClient()
     .signOut()
     .catch((e: unknown) => console.error('Sign-out failed', e))
@@ -58,5 +76,4 @@ export async function signOut() {
   } catch {
     // Storage blocked: nothing cached to forget.
   }
-  window.location.href = '/sign-in'
 }

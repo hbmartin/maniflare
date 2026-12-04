@@ -246,6 +246,29 @@ describe('market setup', () => {
       })
     })
 
+    it('adds the Topics it was created in', async () => {
+      const { group } = await json(
+        await apiCall(maker, 'creategroup', {
+          name: 'Weather',
+          memberIds: [],
+          privacyStatus: 'public',
+        })
+      )
+      const market = await json(
+        await create(maker, {
+          question: 'Will it hail this week?',
+          groupIds: [group.id],
+        })
+      )
+      expect((await contractOf(market.id)).groupSlugs).toEqual([group.slug])
+      expect(
+        await all(
+          `select group_id from group_contracts where contract_id = ?`,
+          market.id
+        )
+      ).toEqual([{ group_id: group.id }])
+    })
+
     it("stores its description with only the editor's attributes", async () => {
       const market = await json(
         await create(maker, {

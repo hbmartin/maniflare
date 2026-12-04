@@ -43,6 +43,13 @@
       "when": 1796342319316,
       "tag": "0005_public_visibility_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796416420604,
+      "tag": "0006_scheduler_lease_owner",
+      "breakpoints": true
     }
   ]
 }

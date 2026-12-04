@@ -87,10 +87,14 @@ export const createMarket: APIHandler<'market'> = onlyUsersWhoCanPerformAction(
 
     const { contract: market, user } = await createMarketHelper(body, auth)
     // TODO upload answer images to GCP if provided
-    if (groups) {
-      await Promise.allSettled(
-        groups.map(async (g) => {
-          await addGroupToContract(pg, market, g)
+    // The market exists by now, so a Topic that can't be added is logged
+    // rather than failing the request.
+    for (const g of groups ?? []) {
+      await addGroupToContract(pg, market, g).catch((e: unknown) =>
+        log.error('Could not add a new market to a topic', {
+          contractId: market.id,
+          groupId: g.id,
+          error: e instanceof Error ? e.message : String(e),
         })
       )
     }

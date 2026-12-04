@@ -18,9 +18,15 @@ import {
 import { bulkUpdate } from 'shared/supabase/utils'
 import { contractColumnsToSelectWithPrefix, log } from 'shared/utils'
 
+/**
+ * Scores a season's leagues from its bets so far. Once the season has ended
+ * it does nothing, unless `final`: the rollover's last scoring, up to the
+ * season's end.
+ */
 export async function updateLeague(
   manualSeason?: number,
-  tx?: SupabaseDirectClient
+  tx?: SupabaseDirectClient,
+  opts: { final?: boolean } = {}
 ) {
   const pg = tx ?? createSupabaseDirectClient()
 
@@ -37,7 +43,7 @@ export async function updateLeague(
     ).toISOString()}`
   )
 
-  if (Date.now() > seasonEnd) {
+  if (!opts.final && Date.now() > seasonEnd) {
     log('Season has ended. Exiting.')
     return
   }
