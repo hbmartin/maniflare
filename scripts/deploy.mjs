@@ -1,10 +1,10 @@
-// `yarn deploy`: applies the D1 migrations, then deploys the Worker that
-// `yarn build` built. The Deploy to Cloudflare button runs this after
+// `pnpm run deploy`: applies the D1 migrations, then deploys the Worker that
+// `pnpm build` built. The Deploy to Cloudflare button runs this after
 // creating the database; deploying from the command line the first time,
 // the database doesn't exist yet, and this creates it, with the name in
 // wrangler.jsonc. Arguments go on to `wrangler deploy`: the first deploy
 // from the command line needs the required secrets, as in
-// `yarn deploy --secrets-file .dev.vars.production`.
+// `pnpm run deploy --secrets-file .dev.vars.production`.
 
 import { spawnSync } from 'node:child_process'
 

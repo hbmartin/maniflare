@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// End-to-end: the built Worker (`yarn build:web` first) on a fresh local
-// database, driven in Chromium. `yarn test:e2e` runs it.
+// End-to-end: the built Worker (`pnpm build:web` first) on a fresh local
+// database, driven in Chromium. `pnpm test:e2e` runs it.
 
 const PORT = Number(process.env.E2E_PORT ?? 8799)
 

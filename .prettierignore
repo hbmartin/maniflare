@@ -2,6 +2,7 @@ node_modules
 **/node_modules
 
 # Build/generated outputs
+pnpm-lock.yaml
 **/lib
 **/dist
 **/.next

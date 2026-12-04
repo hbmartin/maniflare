@@ -8,7 +8,7 @@
 //      2-answer basket, M$100, with and without resting limit orders
 //   3. Scaling spot-check at n=50 answers
 //
-// Run with:  cd common && BENCH=1 npx jest cpmm-perf-bench --silent=false
+// Run with:  cd common && BENCH=1 pnpm exec jest cpmm-perf-bench --silent=false
 // Skipped (describe.skip) in normal test runs so it doesn't slow the suite.
 //
 // Headline (shallow-pool fixtures, single core): the v2 cost inverse itself is

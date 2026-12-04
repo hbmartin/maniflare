@@ -23,78 +23,63 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
       - name: Install Node 22
         uses: actions/setup-node@v6
         with:
-          node-version: 22
-          cache: 'yarn'
-          cache-dependency-path: 'yarn.lock'
-
-      - name: Cache node_modules
-        uses: actions/cache@v5
-        with:
-          path: |
-            node_modules
-            common/node_modules
-            web/node_modules
-            backend/api/node_modules
-            backend/scheduler/node_modules
-            backend/shared/node_modules
-            client-common/node_modules
-          key: ${{ runner.os }}-node22-yarn1-modules-${{ hashFiles('yarn.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-node22-yarn1-modules-
+          node-version-file: .node-version
+          cache: pnpm
 
       - name: Install dependencies
-        # https://github.com/actions/setup-node/issues/1137#issuecomment-2508963254
-        run: mkdir -p "$(yarn cache dir)" && yarn install --prefer-offline --frozen-lockfile --check-files
+        run: pnpm install --frozen-lockfile
 
       - name: Build common/shared
         if: ${{ !cancelled() }}
-        run: yarn build:ci
+        run: pnpm run build:ci
 
       - name: Typecheck
         if: ${{ !cancelled() }}
-        run: yarn typecheck
+        run: pnpm run typecheck
 
       - name: Typecheck Worker
         if: ${{ !cancelled() }}
-        run: yarn typecheck:worker
+        run: pnpm run typecheck:worker
 
       - name: Check migrations match the schema
         if: ${{ !cancelled() }}
-        run: yarn db:generate && git diff --exit-code -- migrations && test -z "$(git status --porcelain -- migrations)"
+        run: pnpm run db:generate && git diff --exit-code -- migrations && test -z "$(git status --porcelain -- migrations)"
 
       - name: Lint
         if: ${{ !cancelled() }}
-        run: yarn lint
+        run: pnpm run lint
 
       - name: Check formatting
         if: ${{ !cancelled() }}
-        run: yarn format:check
+        run: pnpm run format:check
 
       - name: Test
         if: ${{ !cancelled() }}
-        run: yarn test
+        run: pnpm run test
 
       - name: Test Worker
         if: ${{ !cancelled() }}
-        run: yarn test:worker
+        run: pnpm run test:worker
 
       - name: Build the Worker
         if: ${{ !cancelled() }}
-        run: yarn build
+        run: pnpm run build
 
       # Fails if the deploy bundle is over budget, or esbuild dropped an
       # import (scripts/check-bundle.mjs).
       - name: Check the deploy bundle
         if: ${{ !cancelled() }}
-        run: yarn check:bundle
+        run: pnpm run check:bundle
 
       - name: Install Playwright's Chromium
         if: ${{ !cancelled() }}
-        run: npx playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium
 
       - name: End-to-end test
         if: ${{ !cancelled() }}
-        run: yarn test:e2e
+        run: pnpm run test:e2e

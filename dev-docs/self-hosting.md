@@ -36,15 +36,19 @@ It asks for two secrets:
 - `INITIAL_ADMIN_EMAILS`: your email address. Each address listed signs in as
   an Admin without an Invitation.
 
-The build command is `yarn build` and the deploy command `yarn deploy`, which
-applies the database migrations before deploying.
+Workers Builds selects pnpm from `pnpm-lock.yaml` and uses the version pinned in
+`package.json`. The build command is `pnpm run build` and the deploy command is
+`pnpm run deploy`, which applies the database migrations before deploying. For
+an existing Workers Builds project, update both commands in **Settings → Build**.
 
 ## Deploy from the command line
 
+Install Node.js 22 and enable the pinned pnpm version with `corepack enable`.
+
 ```shell
 git clone https://github.com/hbmartin/maniflare && cd maniflare
-yarn install
-npx wrangler login
+pnpm install --frozen-lockfile
+pnpm exec wrangler login
 ```
 
 The first deploy needs the secrets, in a file that git ignores:
@@ -54,15 +58,15 @@ cat > .dev.vars.production <<EOF
 BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 INITIAL_ADMIN_EMAILS=you@example.com
 EOF
-yarn build
-yarn deploy --secrets-file .dev.vars.production
+pnpm build
+pnpm run deploy --secrets-file .dev.vars.production
 rm .dev.vars.production
 ```
 
-`yarn deploy` creates the database on the first run, applies the migrations,
+`pnpm run deploy` creates the database on the first run, applies the migrations,
 and deploys. The other resources are created by `wrangler deploy`. Later
-deploys are `yarn build && yarn deploy`; change a secret with
-`npx wrangler secret put NAME`.
+deploys are `pnpm build && pnpm run deploy`; change a secret with
+`pnpm exec wrangler secret put NAME`.
 
 ## First sign-in
 
@@ -70,7 +74,7 @@ deploys are `yarn build && yarn deploy`; change a secret with
    or your custom domain).
 2. Enter an address from `INITIAL_ADMIN_EMAILS`.
 3. Find the code in the Worker's logs: in the dashboard, open the Worker and
-   choose **Observability**, or run `npx wrangler tail` before asking for the
+   choose **Observability**, or run `pnpm exec wrangler tail` before asking for the
    code. It's the `sign-in code` line.
 4. Pick a username. You're an Admin.
 
@@ -89,7 +93,7 @@ set up, Invitations and codes for invitees are in the logs too.
 2. Set up the domain for Email Sending (this adds the DNS records it needs):
 
    ```shell
-   npx wrangler email sending enable example.com
+   pnpm exec wrangler email sending enable example.com
    ```
 
 3. Set `EMAIL_FROM` in `wrangler.jsonc` `vars` to an address on that domain,
@@ -133,12 +137,12 @@ Settings in `vars` are set again on every deploy, so change them in
 
 - **Emails that keep failing** end up in the `maniflare-email-dlq` queue.
 - **Backups:** D1 keeps 30 days of history
-  (`npx wrangler d1 time-travel restore maniflare --timestamp <time>`), and
-  `npx wrangler d1 export maniflare --remote --output backup.sql` writes a
+  (`pnpm exec wrangler d1 time-travel restore maniflare --timestamp <time>`), and
+  `pnpm exec wrangler d1 export maniflare --remote --output backup.sql` writes a
   copy.
 - **Deactivating a User** (Admin → User info) signs them out, revokes their
   API keys and keeps them from signing in; their Markets, trades and comments
   stay. It can be reversed.
 - **Updating:** pull this repository's changes into your copy and push (or
-  `yarn build && yarn deploy`). Migrations are applied before the new code
+  `pnpm build && pnpm run deploy`). Migrations are applied before the new code
   deploys.

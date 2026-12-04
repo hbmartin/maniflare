@@ -202,7 +202,7 @@ describe('membership', () => {
   })
 
   it('signs in from next dev, which forwards with the page host', async () => {
-    // yarn dev: the page is on localhost:3000 and next dev forwards /api to
+    // pnpm dev: the page is on localhost:3000 and next dev forwards /api to
     // the API Worker with x-forwarded-host. better-auth checks the Origin.
     const sendCode = (headers: Record<string, string>) =>
       call('/api/auth/email-otp/send-verification-otp', {

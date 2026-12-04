@@ -40,7 +40,7 @@ Scheduler holds the scheduled jobs (tasks that execute on a time interval). The 
 
 Each can import from shared and api. Scheduler should not be referenced, except internally (the Worker loads it). None of these should import from web.
 
-The schema of the database (Cloudflare D1, SQLite) is in `common/src/db/schema/` (Drizzle). After changing it, `yarn db:generate` writes a migration to `migrations/`.
+The schema of the database (Cloudflare D1, SQLite) is in `common/src/db/schema/` (Drizzle). After changing it, `pnpm db:generate` writes a migration to `migrations/`.
 
 ---
 
@@ -344,7 +344,7 @@ export function broadcastUpdatedAnswers(
 
 ---
 
-There is no scripts directory. To look at or fix data, query D1 with Wrangler (`npx wrangler d1 execute DB --remote --command "select ..."`, or `--local` for the local copy), or add an Admin endpoint and page for anything an Operator will need again.
+There is no scripts directory. To look at or fix data, query D1 with Wrangler (`pnpm exec wrangler d1 execute DB --remote --command "select ..."`, or `--local` for the local copy), or add an Admin endpoint and page for anything an Operator will need again.
 
 ---
 

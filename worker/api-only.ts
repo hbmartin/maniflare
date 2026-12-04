@@ -3,7 +3,7 @@ import type { Env } from 'shared/runtime/env'
 import { queue, scheduled } from './background'
 import { createFetchHandler } from './fetch'
 
-// The Worker without the web app, for local API work (`yarn dev:api`) and the
+// The Worker without the web app, for local API work (`pnpm dev:api`) and the
 // Worker tests. It needs no OpenNext build, and is never deployed.
 
 export { Realtime, WriteCoordinator } from './durable-objects'
@@ -18,7 +18,7 @@ export default {
 } satisfies ExportedHandler<Env, EmailJob>
 
 /**
- * Under `yarn dev`, next dev forwards /api and /media here with the page's
+ * Under `pnpm dev`, next dev forwards /api and /media here with the page's
  * host in x-forwarded-host (and its protocol in x-forwarded-proto). Serving
  * them as the page's origin keeps sign-in's origin check, and the links the
  * API makes, on the page's address. Only this entry trusts the headers: the

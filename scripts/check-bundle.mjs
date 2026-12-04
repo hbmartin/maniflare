@@ -1,4 +1,4 @@
-// `yarn check:bundle`, after `yarn build`: bundles the Worker as a deploy
+// `pnpm check:bundle`, after `pnpm build`: bundles the Worker as a deploy
 // would (`wrangler deploy --dry-run`) and fails when
 // - the gzipped upload is over the budget, below the Workers Paid limit of
 //   10 MiB, or

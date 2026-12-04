@@ -25,7 +25,7 @@ This ensures consistent admin checks across the application and avoids errors re
 
 We use jest to unit test some things, particularly market math.
 
-Run tests via `yarn run test`
+Run tests via `pnpm run test`
 
 Example:
 ```typescript

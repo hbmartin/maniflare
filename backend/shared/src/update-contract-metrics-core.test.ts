@@ -3,7 +3,7 @@ import { ProbChanges } from './prob-changes'
 import { updateContractMetricsCore } from './update-contract-metrics-core'
 
 // Included in the shared CI suite. To run just this regression:
-//   yarn --cwd backend/shared test --testPathPattern update-contract-metrics-core
+//   pnpm --dir backend/shared run test --testPathPattern update-contract-metrics-core
 
 type FakeBet = { time: number; probBefore: number; probAfter: number }
 type FakeAnswer = {

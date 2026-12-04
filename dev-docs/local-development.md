@@ -6,12 +6,16 @@ Objects, the email queue and the Workflow are local copies, kept in
 
 ## Prerequisites
 
-- Node.js 22 and [Yarn 1.x](https://classic.yarnpkg.com/lang/en/docs/install/)
+- Node.js 22 and [pnpm](https://pnpm.io/installation) (version pinned in `package.json`)
 
 ## Start
 
+With Corepack, run `corepack enable` once to use the pinned pnpm version.
+When switching an existing checkout from Yarn, remove the old `node_modules`
+directories before installing.
+
 ```shell
-yarn install
+pnpm install --frozen-lockfile
 cp .dev.vars.example .dev.vars
 ```
 
@@ -20,7 +24,7 @@ In `.dev.vars`, set `BETTER_AUTH_SECRET` to any 32+ characters and
 locally). Then:
 
 ```shell
-yarn dev
+pnpm dev
 ```
 
 This applies the migrations to the local database, then runs the API Worker
@@ -37,19 +41,19 @@ private window; their code is printed the same way.
 
 ## The whole Worker
 
-`yarn dev` serves pages with `next dev`. To run what deploys (OpenNext pages,
+`pnpm dev` serves pages with `next dev`. To run what deploys (OpenNext pages,
 the API, the Durable Objects and the cron trigger in one Worker):
 
 ```shell
-yarn build
-yarn preview
+pnpm build
+pnpm preview
 ```
 
 It serves http://localhost:8787.
 
 ## Scheduled jobs
 
-Both `yarn dev` and `yarn preview` accept cron firings:
+Both `pnpm dev` and `pnpm preview` accept cron firings:
 
 ```shell
 curl "http://localhost:8787/cdn-cgi/local/scheduled?cron=*+*+*+*+*"
@@ -62,23 +66,23 @@ run any job from **Admin → Scheduled jobs**.
 ## Database
 
 - The schema is in `common/src/db/schema/`. After changing it, run
-  `yarn db:generate` to write a migration to `migrations/`, then
-  `yarn db:migrate:local`.
+  `pnpm db:generate` to write a migration to `migrations/`, then
+  `pnpm db:migrate:local`.
 - Query the local database:
-  `npx wrangler d1 execute DB --local --command "select count(*) from users"`.
+  `pnpm exec wrangler d1 execute DB --local --command "select count(*) from users"`.
 - Start over: stop the servers and delete `.wrangler/state`.
 
 ## Checks
 
 | Command                 | What it runs                                                                   |
 | ----------------------- | ------------------------------------------------------------------------------ |
-| `yarn build:ci`         | Builds `common` and `backend/shared`, which the typechecks read.               |
-| `yarn typecheck`        | Web, API and scheduler.                                                        |
-| `yarn typecheck:worker` | The Worker and its tests, with types from `wrangler types`.                    |
-| `yarn lint`             | ESLint on common, API and shared.                                              |
-| `yarn test`             | Jest: common, and backend SQL on node:sqlite with every migration.             |
-| `yarn test:worker`      | Vitest in workerd: every endpoint, the Durable Objects, jobs and email.        |
-| `yarn test:e2e`         | Playwright against the built Worker (`yarn build` first).                      |
-| `yarn check:bundle`     | The deploy bundle's size, and that no import was dropped (`yarn build` first). |
+| `pnpm build:ci`         | Builds `common` and `backend/shared`, which the typechecks read.               |
+| `pnpm typecheck`        | Web, API and scheduler.                                                        |
+| `pnpm typecheck:worker` | The Worker and its tests, with types from `wrangler types`.                    |
+| `pnpm lint`             | ESLint on common, API and shared.                                              |
+| `pnpm test`             | Jest: common, and backend SQL on node:sqlite with every migration.             |
+| `pnpm test:worker`      | Vitest in workerd: every endpoint, the Durable Objects, jobs and email.        |
+| `pnpm test:e2e`         | Playwright against the built Worker (`pnpm build` first).                      |
+| `pnpm check:bundle`     | The deploy bundle's size, and that no import was dropped (`pnpm build` first). |
 
 The pre-commit hook runs ESLint and Prettier on staged files.

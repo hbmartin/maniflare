@@ -4,7 +4,7 @@ import { cloudflareTest, readD1Migrations } from '@cloudflare/vitest-plugin'
 import { defineConfig } from 'vitest/config'
 
 // Worker tests run inside workerd against the API-only Worker, with a local
-// D1 migrated from ../migrations. `yarn test:worker` runs them.
+// D1 migrated from ../migrations. `pnpm test:worker` runs them.
 
 const root = path.resolve(import.meta.dirname, '..')
 const packageAlias = (prefix: string, dir: string) => ({

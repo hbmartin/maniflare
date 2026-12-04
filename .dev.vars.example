@@ -1,6 +1,6 @@
 # Secrets. Copy to .dev.vars (git-ignored) for local development. The Deploy
 # to Cloudflare button asks for each one that isn't commented out; set the
-# others in production with `npx wrangler secret put NAME`.
+# others in production with `pnpm exec wrangler secret put NAME`.
 
 # Signs sessions. Any random string of 32+ characters: `openssl rand -hex 32`.
 BETTER_AUTH_SECRET=
