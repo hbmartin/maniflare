@@ -55,8 +55,17 @@ describeSqlite('Deactivation cleanup', () => {
       .mockRejectedValueOnce(new Error('KV unavailable'))
       .mockRejectedValueOnce(new Error('KV unavailable'))
 
-    // The Deactivation stands; only the KV copy is left to revoke.
-    await t.run(() => deactivateUser(t.db, env, 'member'))
+    // The Deactivation stands; only the KV copy is left to revoke. The log
+    // says why.
+    const logged = jest.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await t.run(() => deactivateUser(t.db, env, 'member'))
+      expect(logged.mock.calls.flat().join('\n')).toContain(
+        'Cleanup failed: KV deletion failed for 1 of 1 session(s): KV unavailable'
+      )
+    } finally {
+      logged.mockRestore()
+    }
     expect(disconnect).toHaveBeenCalledWith('member', expect.any(Number))
     expect(t.query('select id from auth_session')).toEqual([])
     expect(t.query('select user_id from deactivation_cleanup')).toEqual([
@@ -126,12 +135,17 @@ describeSqlite('Deactivation cleanup', () => {
       )
     const lastError = () => t.query('select last_error from scheduler_info')
 
-    await expect(runCleanupJob()).rejects.toThrow('still pending for 1 user')
+    await expect(runCleanupJob()).rejects.toThrow(
+      'still pending for 1 user(s); first: Cleanup failed: Realtime: Realtime unavailable'
+    )
     expect(t.query('select user_id from deactivation_cleanup')).toEqual([
       { user_id: 'member' },
     ])
     expect(lastError()).toEqual([
-      { last_error: 'Deactivation cleanup still pending for 1 user(s)' },
+      {
+        last_error:
+          'Deactivation cleanup still pending for 1 user(s); first: Cleanup failed: Realtime: Realtime unavailable',
+      },
     ])
 
     await runCleanupJob()
