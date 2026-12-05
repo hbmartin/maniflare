@@ -15,6 +15,7 @@ import {
   listApiKeys,
   type ApiKeySummary,
 } from 'web/lib/auth/client'
+import { copyToClipboard } from 'web/lib/util/copy'
 
 /**
  * The signed-in User's API keys: each made here is shown once, to copy, and
@@ -98,7 +99,11 @@ function NewKey(props: { apiKey: string; onDone: () => void }) {
           aria-label="Copy API key"
           onClick={async () => {
             try {
-              await navigator.clipboard.writeText(apiKey)
+              if (navigator.clipboard)
+                await navigator.clipboard.writeText(apiKey)
+              // Outside a secure context, as over http to a LAN address,
+              // there is no navigator.clipboard: copy a selected textarea.
+              else if (!copyToClipboard(apiKey)) throw new Error('Not copied')
               toast.success('Copied to clipboard')
             } catch {
               toast.error(

@@ -46,7 +46,6 @@ export const JOB_FUNCTIONS: Record<JobName, JobFn> = {
   'update-creator-metrics': updateCreatorMetricsCore,
   'send-market-close-emails': sendMarketCloseEmails,
   'unban-users': unbanUsers,
-  'update-league-ranks': () => updateLeague(),
   'reset-betting-streaks': resetBettingStreaksInternal,
   'reset-quests-stats': resetDailyQuestStatsInternal,
   'reset-weekly-quests-stats': resetWeeklyQuestStatsInternal,

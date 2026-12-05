@@ -1,4 +1,5 @@
-import { HOUR_MS } from 'common/util/time'
+import { instanceDateString } from 'common/instance-timezone'
+import { DAY_MS, HOUR_MS } from 'common/util/time'
 import {
   queueMovementDigests,
   deliverMovementDigest,
@@ -189,5 +190,31 @@ describeSqlite('unseen market movement SQL', () => {
         'select state, json_array_length(movement_ids) as movements from movement_digests'
       )
     ).toEqual([{ state: 'uncertain', movements: 6 }])
+  })
+
+  it('sends again the digests of the last few days still pending, and gives up older ones', async () => {
+    const now = Date.parse('2026-07-15T20:00:00Z')
+    const digest = (id: string, daysAgo: number) =>
+      t.insert('movement_digests', {
+        id,
+        day: instanceDateString(new Date(now - daysAgo * DAY_MS)),
+        user_id: `user-${id}`,
+        email_job: {},
+        movement_ids: [],
+      })
+    digest('two-days', 2)
+    digest('five-days', 5)
+    jest.mocked(queueMovementDigests).mockClear()
+
+    await t.run(() => sendUnseenMarketMovementNotifications({ startedAt: now }))
+    expect(jest.mocked(queueMovementDigests).mock.calls).toEqual([
+      [['two-days']],
+    ])
+    expect(
+      t.query('select id, state from movement_digests order by id')
+    ).toEqual([
+      { id: 'five-days', state: 'failed' },
+      { id: 'two-days', state: 'pending' },
+    ])
   })
 })

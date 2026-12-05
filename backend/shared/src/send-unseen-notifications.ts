@@ -206,14 +206,27 @@ export async function sendUnseenMarketMovementNotifications(
       onConflict: 'conflict (day, user_id) do nothing',
     })
   )
+  // Earlier days' digests still pending (rate limited until their queue
+  // message ran out of retries) go again, for a few days, then are given up.
+  const oldestDay = instanceDateString(
+    new Date(startedAt - PENDING_DIGEST_DAYS * DAY_MS)
+  )
+  await pg.none(
+    `update movement_digests set state = 'failed', email_job = 'null'
+     where state = 'pending' and day < $1`,
+    [oldestDay]
+  )
   const pending = await pg.map(
-    `select id from movement_digests where day = $1 and state = 'pending'
-     order by user_id`,
-    [day],
+    `select id from movement_digests where state = 'pending' and day >= $1
+     order by day, user_id`,
+    [oldestDay],
     (row) => row.id as string
   )
   for (const batch of chunk(pending, 50)) await queueMovementDigests(batch)
 }
+
+/** How many days a digest the email provider kept refusing is retried. */
+const PENDING_DIGEST_DAYS = 3
 
 export function truncateText(text: string | undefined, slice: number) {
   if (!text) {

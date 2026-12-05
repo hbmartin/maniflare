@@ -96,13 +96,20 @@ export const listenToOrderUpdates = (
     enabled,
   })
 }
+/**
+ * `isOwnOrders`: the signed-in User is `userId`. Only they may follow their
+ * orders on unlisted Markets.
+ */
 export const listenToUserOrders = (
   userId: string,
   setNewBets: Dispatch<SetStateAction<LimitBet[]>>,
-  enabled: boolean
+  enabled: boolean,
+  isOwnOrders: boolean
 ) => {
   useApiSubscription({
-    topics: [`user/${userId}/orders`, `user-unlisted-orders/${userId}`],
+    topics: isOwnOrders
+      ? [`user/${userId}/orders`, `user-unlisted-orders/${userId}`]
+      : [`user/${userId}/orders`],
     onBroadcast: (msg) => {
       const betUpdates = msg.data.bets as LimitBet[]
       console.log('betUpdates', betUpdates)
