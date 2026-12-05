@@ -80,5 +80,9 @@ export const movementDigests = sqliteTable(
       .default('pending'),
     sendingAt: integer('sending_at'),
   },
-  (t) => [uniqueIndex('movement_digests_day_user_id').on(t.day, t.userId)]
+  (t) => [
+    uniqueIndex('movement_digests_day_user_id').on(t.day, t.userId),
+    // Claims gone stale, which send-unseen-notifications looks for daily.
+    index('movement_digests_state_sending_at').on(t.state, t.sendingAt),
+  ]
 )

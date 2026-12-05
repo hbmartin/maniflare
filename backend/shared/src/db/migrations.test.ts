@@ -236,6 +236,61 @@ describeSqlite('D1 migrations', () => {
     ).toEqual({ slug: 'cats-bbbbbbbb' })
   })
 
+  it('publishes the live ranks of the seasons not complete when league snapshots ship', () => {
+    const backfill = '0014_league_standings_backfill.sql'
+    db = migratedDb(backfill)
+    const now = Date.now()
+    // Season 1 was paid. Season 2 ended, its rollover unfinished. Season 3
+    // runs. Each has a stale snapshot from the old update-league-ranks.
+    db.exec(`insert into leagues_season_end_times (season, end_time, status) values
+      (1, ${now - 60_000_000}, 'complete'),
+      (2, ${now - 60_000}, 'processing'),
+      (3, ${now + 60_000_000}, 'active')`)
+    for (const season of [1, 2, 3])
+      db.exec(`insert into leagues
+        (user_id, season, division, cohort, mana_earned, rank_snapshot) values
+        ('ann', ${season}, 1, 'c', 10, 2),
+        ('bob', ${season}, 1, 'c', 30, 2),
+        ('cat', ${season}, 1, 'c', 20, 9)`)
+    db.exec(`insert into scheduler_info (job_name) values
+      ('update-league-ranks'), ('update-league')`)
+
+    applyMigrations(db, [backfill])
+
+    const ranks = (season: number) =>
+      db
+        .prepare(
+          `select user_id, rank_snapshot from leagues where season = ?
+           order by user_id`
+        )
+        .all(season)
+        .map((r) => [r.user_id, r.rank_snapshot])
+    expect(ranks(1)).toEqual([
+      ['ann', 2],
+      ['bob', 2],
+      ['cat', 9],
+    ])
+    for (const season of [2, 3])
+      expect(ranks(season)).toEqual([
+        ['ann', 3],
+        ['bob', 1],
+        ['cat', 2],
+      ])
+    const published = db
+      .prepare(
+        `select season, standings_published_at as at, end_time
+         from leagues_season_end_times order by season`
+      )
+      .all() as { season: number; at: number | null; end_time: number }[]
+    expect(published[0].at).toBeNull()
+    expect(published[1].at).toBe(published[1].end_time - 1)
+    expect(published[2].at).toBeGreaterThanOrEqual(now)
+    expect(published[2].at).toBeLessThan(published[2].end_time)
+    expect(db.prepare('select job_name from scheduler_info').all()).toEqual([
+      { job_name: 'update-league' },
+    ])
+  })
+
   describe('full-text search', () => {
     const setContract = (id: string, data: Record<string, unknown>) =>
       db
