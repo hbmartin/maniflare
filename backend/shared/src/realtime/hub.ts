@@ -55,6 +55,11 @@ export const PONG = 'pong'
 /** A socket that has sent nothing, not even a ping, for this long is closed. */
 export const STALE_MS = 60_000
 export const MAX_TOPICS_PER_SOCKET = 1000
+/**
+ * How long a Deactivation's cutoff is kept: far longer than the User check of
+ * a socket being accepted, after which D1 refuses their old sessions itself.
+ */
+export const REVOCATION_MS = 60 * 60_000
 const MAX_TOPIC_LENGTH = 200
 
 /** Closed by the hub: no heartbeat, or the User was Deactivated. */
@@ -99,6 +104,26 @@ export class RealtimeHub {
     state.sql.exec(
       `create index if not exists subscriptions_sid on subscriptions (sid)`
     )
+    // The latest cutoff each Deactivated User's sockets were closed at, so a
+    // socket whose User check was in flight meanwhile isn't accepted after.
+    state.sql.exec(
+      `create table if not exists revocations (
+        uid text primary key,
+        cutoff integer not null,
+        recorded_at integer not null
+      ) without rowid`
+    )
+  }
+
+  /**
+   * Whether a socket authorized at `authorizedAt` may still be accepted: not
+   * if its User was disconnected since, as while the object checked them.
+   */
+  admits(uid: string, authorizedAt: number) {
+    const [revoked] = this.state.sql
+      .exec(`select cutoff from revocations where uid = ?`, uid)
+      .toArray() as { cutoff: number }[]
+    return !revoked || revoked.cutoff < authorizedAt
   }
 
   /** A new socket's attachment. */
@@ -217,8 +242,20 @@ export class RealtimeHub {
     return sent
   }
 
-  /** Closes every socket of a User, as on their Deactivation. */
-  disconnectUser(uid: string, cutoff = Date.now()) {
+  /**
+   * Closes every socket of a User authorized by `cutoff`, as on their
+   * Deactivation, and refuses any such socket still to be accepted.
+   */
+  disconnectUser(uid: string, cutoff = Date.now(), now = Date.now()) {
+    this.state.sql.exec(
+      `insert into revocations (uid, cutoff, recorded_at) values (?, ?, ?)
+      on conflict (uid) do update set
+        cutoff = max(cutoff, excluded.cutoff),
+        recorded_at = excluded.recorded_at`,
+      uid,
+      cutoff,
+      now
+    )
     const sockets = this.state
       .getWebSockets(userTag(uid))
       .filter((ws) => (attachmentOf(ws).authorizedAt ?? 0) <= cutoff)
@@ -228,7 +265,8 @@ export class RealtimeHub {
 
   /**
    * Closes the sockets that have gone quiet, and forgets the topics of any
-   * socket no longer open. Returns how many sockets stay open.
+   * socket no longer open, and revocations old enough that D1 refuses the
+   * socket by itself. Returns how many sockets stay open.
    */
   sweep(now = Date.now()) {
     const open: string[] = []
@@ -242,6 +280,10 @@ export class RealtimeHub {
       `delete from subscriptions
       where sid not in (select value from json_each(?))`,
       JSON.stringify(open)
+    )
+    this.state.sql.exec(
+      `delete from revocations where recorded_at < ?`,
+      now - REVOCATION_MS
     )
     return open.length
   }
