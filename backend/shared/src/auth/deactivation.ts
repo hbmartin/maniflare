@@ -14,7 +14,9 @@ import { tryGetContext } from 'shared/runtime/context'
 // User is refused at once. Sessions are also removed from KV, where
 // better-auth keeps a copy keyed by token plus an `active-sessions-<userId>`
 // list (better-auth-cloudflare adds no prefix), so none of them works again
-// after a reactivation. Their open websockets are closed.
+// after a reactivation. Their open websockets are closed. If that cleanup
+// fails, the finish-deactivations job retries it, and a reactivation
+// finishes it first.
 
 export async function deactivateUser(
   db: Queryable,
@@ -66,6 +68,25 @@ export async function deactivateUser(
     throw e
   }
 
+  try {
+    await finishDeactivationCleanup(db, kv, userId)
+  } catch (error) {
+    // The Deactivation stands: each request checks it. The
+    // finish-deactivations job retries the rest.
+    log.error('Deactivation cleanup pending', { userId, error })
+  }
+}
+
+/**
+ * Revokes what a Deactivation left to revoke outside D1: the old sessions'
+ * KV copies, and the User's open websockets. Throws if it couldn't, keeping
+ * the deactivation_cleanup row for the next try.
+ */
+export async function finishDeactivationCleanup(
+  db: Queryable,
+  kv: KVNamespace,
+  userId: string
+) {
   const cleanup = await db.oneOrNone<{
     cutoff: number
     session_tokens: string[]
@@ -75,27 +96,52 @@ export async function deactivateUser(
   )
   if (!cleanup) return
 
+  // Token keys are unique to the old sessions. The shared session list can
+  // expire on its own, without a retry risking a new session's list.
+  await Promise.all(cleanup.session_tokens.map((token) => kv.delete(token)))
+  const env = tryGetContext()?.env
+  if (env?.REALTIME)
+    await realtimeStub(env).disconnectUser(userId, cleanup.cutoff)
+  await db.none(
+    'delete from deactivation_cleanup where user_id = $1 and cutoff = $2',
+    [userId, cleanup.cutoff]
+  )
+}
+
+/** Finishes every Deactivation whose cleanup failed. */
+export async function finishPendingDeactivations(
+  db: Queryable,
+  kv: KVNamespace
+) {
+  const userIds = await db.map(
+    'select user_id from deactivation_cleanup',
+    [],
+    (r) => r.user_id as string
+  )
+  for (const userId of userIds) {
+    try {
+      await finishDeactivationCleanup(db, kv, userId)
+    } catch (error) {
+      log.error('Deactivation cleanup still pending', { userId, error })
+    }
+  }
+}
+
+export async function reactivateUser(
+  db: Queryable,
+  kv: KVNamespace,
+  userId: string
+) {
+  // Their old sessions must be gone before they can sign in again.
   try {
-    // Token keys are unique to the old sessions. The shared session list can
-    // expire on its own, without a retry risking a new session's list.
-    await Promise.all(cleanup.session_tokens.map((token) => kv.delete(token)))
-    const env = tryGetContext()?.env
-    if (env?.REALTIME)
-      await realtimeStub(env).disconnectUser(userId, cleanup.cutoff)
-    await db.none(
-      'delete from deactivation_cleanup where user_id = $1 and cutoff = $2',
-      [userId, cleanup.cutoff]
-    )
+    await finishDeactivationCleanup(db, kv, userId)
   } catch (error) {
     log.error('Deactivation cleanup pending', { userId, error })
     throw new APIError(
       503,
-      'User deactivated. Retry deactivation to finish credential cleanup.'
+      "Couldn't finish revoking their old sessions. Try again."
     )
   }
-}
-
-export async function reactivateUser(db: Queryable, userId: string) {
   const updated = await db.oneOrNone(
     `update users set deactivated_time = null where id = $1
      and not exists (select 1 from deactivation_cleanup where user_id = $1)
@@ -104,9 +150,10 @@ export async function reactivateUser(db: Queryable, userId: string) {
   )
   if (updated) return
   if (await db.oneOrNone('select id from users where id = $1', [userId]))
+    // Deactivated again meanwhile, with a new cleanup to finish.
     throw new APIError(
       409,
-      'Retry deactivation to finish credential cleanup before reactivating'
+      'Their sessions are still being revoked. Try again.'
     )
   throw new APIError(404, 'User not found')
 }

@@ -31,6 +31,11 @@ export const JOBS = {
     mode: 'inline',
     description: "Copies answers' probabilities onto their markets.",
   },
+  'finish-deactivations': {
+    schedule: '0 * * * * *',
+    mode: 'inline',
+    description: 'Retries revoking the sessions of Deactivated users.',
+  },
   'update-user-portfolio-histories': {
     schedule: '30 * * * * *',
     mode: 'inline',
