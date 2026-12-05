@@ -14,6 +14,7 @@ import { autoLeaguesCycle } from './jobs/auto-leagues-cycle'
 import { cleanOldNotifications } from './jobs/clean-old-notifications'
 import { denormalizeAnswers } from './jobs/denormalize-answers'
 import { drizzleLiquidity } from './jobs/drizzle-liquidity'
+import { finishDeactivations } from './jobs/finish-deactivations'
 import { pollPollResolutions } from './jobs/poll-poll-resolutions'
 import { refreshAchievements } from './jobs/refresh-achievement-mvs'
 import { resetBettingStreaksInternal } from './jobs/reset-betting-streaks'
@@ -31,6 +32,7 @@ export const JOB_FUNCTIONS: Record<JobName, JobFn> = {
   'expire-limit-orders': expireLimitOrders,
   'poll-poll-resolutions': pollPollResolutions,
   'denormalize-answers': denormalizeAnswers,
+  'finish-deactivations': finishDeactivations,
   'update-user-portfolio-histories': () => updateUserPortfolioHistoriesCore(),
   'score-contracts': scoreContracts,
   'drizzle-liquidity': drizzleLiquidity,
@@ -44,7 +46,6 @@ export const JOB_FUNCTIONS: Record<JobName, JobFn> = {
   'update-creator-metrics': updateCreatorMetricsCore,
   'send-market-close-emails': sendMarketCloseEmails,
   'unban-users': unbanUsers,
-  'update-league-ranks': () => updateLeague(),
   'reset-betting-streaks': resetBettingStreaksInternal,
   'reset-quests-stats': resetDailyQuestStatsInternal,
   'reset-weekly-quests-stats': resetWeeklyQuestStatsInternal,

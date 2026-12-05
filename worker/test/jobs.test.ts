@@ -179,6 +179,31 @@ describe('scheduled jobs', () => {
     ).run()
   })
 
+  it('lets go of a job once its Workflow run has failed for good', async () => {
+    const workflows = await introspectWorkflow(env.JOBS)
+    try {
+      await workflows.modifyAll(async (m) => {
+        await m.disableRetryDelays()
+        await m.mockStepError(
+          { name: 'refresh-achievements' },
+          new Error('D1 was unhappy')
+        )
+      })
+      await json(
+        await apiCall(operator, 'admin-run-job', {
+          name: 'refresh-achievements',
+        })
+      )
+      const [instance] = await workflows.get()
+      await instance.waitForStatus('errored')
+      expect(await schedulerRow('refresh-achievements')).toMatchObject({
+        lease_until: null,
+      })
+    } finally {
+      await workflows.dispose()
+    }
+  })
+
   it('counts activity for Admins', async () => {
     const stats = await json(await apiCall(operator, 'admin-stats'))
     expect(stats).toMatchObject({

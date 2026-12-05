@@ -81,7 +81,11 @@ export class Realtime extends DurableObject<Env> {
     )
       .bind(uid, authorizedAt)
       .first()
-    if (!user) return new Response('Sign in to continue', { status: 403 })
+    // A Deactivation can close the User's sockets while D1 answers, before
+    // this one is among them. The object's own storage reads synchronously,
+    // so nothing runs between this check and the accept.
+    if (!user || !this.hub.admits(uid, authorizedAt))
+      return new Response('Sign in to continue', { status: 403 })
     const [client, server] = Object.values(new WebSocketPair())
     const sid = crypto.randomUUID()
     this.ctx.acceptWebSocket(server, socketTags(sid, uid))

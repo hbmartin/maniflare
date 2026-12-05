@@ -68,7 +68,7 @@ export const reactivateUserByAdmin: APIHandler<
   'admin-reactivate-user'
 > = async ({ userId }, auth) => {
   throwErrorIfNotAdmin(auth)
-  await reactivateUser(createSupabaseDirectClient(), userId)
+  await reactivateUser(createSupabaseDirectClient(), getEnv().KV, userId)
   log('reactivated user', { userId, by: auth.uid })
   await trackPublicEvent(auth.uid, 'reactivate user', { userId })
   return { success: true }

@@ -82,7 +82,7 @@ export function LimitOrdersTable(props: {
     }
   )
   const [limitUpdates, setLimitUpdates] = useState<LimitBet[]>([])
-  listenToUserOrders(user.id, setLimitUpdates, true)
+  listenToUserOrders(user.id, setLimitUpdates, true, isYourBets)
   const allLimitBets = uniqBy([...limitUpdates, ...(data?.bets ?? [])], 'id')
   const [missingContracts, setMissingContracts] = useState<MarketContract[]>([])
   const contracts = [...(data?.contracts ?? []), ...missingContracts]

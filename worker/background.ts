@@ -58,30 +58,54 @@ export const queue = (
 /**
  * A long scheduled job, run as one step: retried twice if it fails, and
  * stopped after 30 minutes. The step holds the job's lease as this instance,
- * so a retry takes it back.
+ * so a retry takes it back, and the instance lets go of it once it fails for
+ * good.
+ *
+ * An inline job comes here only as an Admin's manual run. It isn't retried:
+ * its own firings run it again soon, and a retry would hold the job, and
+ * skip those firings, for as long as it waited.
  */
 export class JobWorkflow extends WorkflowEntrypoint<Env, JobParams> {
   async run(event: WorkflowEvent<JobParams>, step: WorkflowStep) {
     const { job } = event.payload
-    return await step.do(
-      job,
-      {
-        retries: { limit: 2, delay: '5 minutes', backoff: 'exponential' },
-        timeout: '30 minutes',
-      },
-      () =>
+    try {
+      return await step.do(
+        job,
+        {
+          retries: { limit: 2, delay: '5 minutes', backoff: 'exponential' },
+          timeout: '30 minutes',
+        },
+        () =>
+          inBackground(this.env, this.ctx, async () => {
+            const { runScheduledJob } = await import('scheduler/dispatch')
+            const { JOBS } = await import('shared/jobs/catalog')
+            let result: 'done' | 'busy'
+            try {
+              result = await runScheduledJob(
+                job,
+                event.instanceId,
+                event.payload.startedAt ?? event.timestamp.getTime(),
+                event.payload.reserved
+              )
+            } catch (err) {
+              if (JOBS[job].mode !== 'inline') throw err
+              throw new NonRetryableError(
+                err instanceof Error ? err.message : String(err)
+              )
+            }
+            if (result === 'busy' && event.payload.reserved)
+              throw new NonRetryableError('Manual job reservation was lost')
+            return result
+          })
+      )
+    } catch (err) {
+      await step.do(`${job}: release`, () =>
         inBackground(this.env, this.ctx, async () => {
-          const { runScheduledJob } = await import('scheduler/dispatch')
-          const result = await runScheduledJob(
-            job,
-            event.instanceId,
-            event.payload.startedAt ?? event.timestamp.getTime(),
-            event.payload.reserved
-          )
-          if (result === 'busy' && event.payload.reserved)
-            throw new NonRetryableError('Manual job reservation was lost')
-          return result
+          const { releaseJobLease } = await import('shared/jobs/run-job')
+          await releaseJobLease(job, event.instanceId)
         })
-    )
+      )
+      throw err
+    }
   }
 }

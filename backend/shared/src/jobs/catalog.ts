@@ -31,6 +31,11 @@ export const JOBS = {
     mode: 'inline',
     description: "Copies answers' probabilities onto their markets.",
   },
+  'finish-deactivations': {
+    schedule: '0 * * * * *',
+    mode: 'inline',
+    description: 'Retries revoking the sessions of Deactivated users.',
+  },
   'update-user-portfolio-histories': {
     schedule: '30 * * * * *',
     mode: 'inline',
@@ -91,11 +96,6 @@ export const JOBS = {
     mode: 'inline',
     description: 'Lifts bans that have ended.',
   },
-  'update-league-ranks': {
-    schedule: '0 0 0 * * *',
-    mode: 'workflow',
-    description: "Ranks each league's members.",
-  },
   'reset-betting-streaks': {
     schedule: '0 0 0 * * *',
     mode: 'inline',
@@ -114,7 +114,8 @@ export const JOBS = {
   'clean-old-notifications': {
     schedule: '0 30 1 * * *',
     mode: 'inline',
-    description: 'Deletes old notifications.',
+    description:
+      'Deletes old notifications, finished bounty runs and email digests.',
   },
   'update-user-metric-periods': {
     schedule: '0 0 2 * * *',

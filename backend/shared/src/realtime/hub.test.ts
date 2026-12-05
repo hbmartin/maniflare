@@ -4,6 +4,7 @@ import {
   CLOSE_STALE,
   MAX_TOPICS_PER_SOCKET,
   RealtimeHub,
+  REVOCATION_MS,
   STALE_MS,
   socketTags,
   type RealtimeSocket,
@@ -209,6 +210,27 @@ describeSqlite('RealtimeHub', () => {
     expect(first.closed?.code).toBe(CLOSE_DEACTIVATED)
     expect(second.closed?.code).toBe(CLOSE_DEACTIVATED)
     expect(bob.closed).toBeUndefined()
+  })
+
+  it('refuses a socket of a Deactivated User authorized by the cutoff, until the cutoff is forgotten', () => {
+    const now = 100 * REVOCATION_MS
+    const cutoff = now - 1000
+    hub.disconnectUser('ann', cutoff, now)
+    // A socket whose User check was in flight when they were disconnected.
+    expect(hub.admits('ann', cutoff - 1)).toBe(false)
+    expect(hub.admits('ann', cutoff)).toBe(false)
+    // A session from after a reactivation, and other Users.
+    expect(hub.admits('ann', cutoff + 1)).toBe(true)
+    expect(hub.admits('bob', cutoff)).toBe(true)
+
+    // A retried cleanup with an earlier cutoff keeps the later one.
+    hub.disconnectUser('ann', cutoff - 5000, now)
+    expect(hub.admits('ann', cutoff - 1)).toBe(false)
+
+    hub.sweep(now + REVOCATION_MS - 1)
+    expect(hub.admits('ann', cutoff)).toBe(false)
+    hub.sweep(now + REVOCATION_MS + 1)
+    expect(hub.admits('ann', cutoff)).toBe(true)
   })
 
   it('closes sockets with neither a message nor a ping for a minute, and keeps the rest', () => {
