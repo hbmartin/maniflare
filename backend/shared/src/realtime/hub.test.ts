@@ -4,7 +4,6 @@ import {
   CLOSE_STALE,
   MAX_TOPICS_PER_SOCKET,
   RealtimeHub,
-  REVOCATION_MS,
   STALE_MS,
   socketTags,
   type RealtimeSocket,
@@ -33,10 +32,7 @@ describeSqlite('RealtimeHub', () => {
     hub = new RealtimeHub({
       sql: {
         exec: (query, ...bindings) => {
-          const statement = db.prepare(query)
-          const rows = /^\s*select/i.test(query)
-            ? statement.all(...bindings)
-            : (db.prepare(query) as any).run(...bindings) && []
+          const rows = db.prepare(query).all(...bindings)
           return { toArray: () => rows }
         },
       },
@@ -46,8 +42,18 @@ describeSqlite('RealtimeHub', () => {
     })
   })
 
-  const connect = (sid: string, uid: string, now = Date.now()) => {
-    let attachment: SocketAttachment = hub.attachment(sid, uid, now)
+  const connect = (
+    sid: string,
+    uid: string,
+    now = Date.now(),
+    authGeneration = 0
+  ) => {
+    let attachment: SocketAttachment = hub.attachment(
+      sid,
+      uid,
+      authGeneration,
+      now
+    )
     const socket: FakeSocket = {
       tags: socketTags(sid, uid),
       sent: [],
@@ -206,31 +212,26 @@ describeSqlite('RealtimeHub', () => {
     const second = connect('s2', 'ann')
     const bob = connect('s3', 'bob')
     subscribe(first, ['global'])
-    hub.disconnectUser('ann')
+    hub.disconnectUser('ann', 1)
     expect(first.closed?.code).toBe(CLOSE_DEACTIVATED)
     expect(second.closed?.code).toBe(CLOSE_DEACTIVATED)
     expect(bob.closed).toBeUndefined()
   })
 
-  it('refuses a socket of a Deactivated User authorized by the cutoff, until the cutoff is forgotten', () => {
-    const now = 100 * REVOCATION_MS
-    const cutoff = now - 1000
-    hub.disconnectUser('ann', cutoff, now)
-    // A socket whose User check was in flight when they were disconnected.
-    expect(hub.admits('ann', cutoff - 1)).toBe(false)
-    expect(hub.admits('ann', cutoff)).toBe(false)
-    // A session from after a reactivation, and other Users.
-    expect(hub.admits('ann', cutoff + 1)).toBe(true)
-    expect(hub.admits('bob', cutoff)).toBe(true)
+  it('preserves the current generation across repeated cleanup and sweeps', () => {
+    hub.disconnectUser('ann', 2)
+    expect(hub.admits('ann', 1)).toBe(false)
+    expect(hub.admits('ann', 2)).toBe(true)
+    expect(hub.admits('bob', 0)).toBe(true)
 
-    // A retried cleanup with an earlier cutoff keeps the later one.
-    hub.disconnectUser('ann', cutoff - 5000, now)
-    expect(hub.admits('ann', cutoff - 1)).toBe(false)
+    const fresh = connect('fresh', 'ann', Date.now(), 2)
+    hub.disconnectUser('ann', 1)
+    hub.disconnectUser('ann', 2)
+    expect(fresh.closed).toBeUndefined()
 
-    hub.sweep(now + REVOCATION_MS - 1)
-    expect(hub.admits('ann', cutoff)).toBe(false)
-    hub.sweep(now + REVOCATION_MS + 1)
-    expect(hub.admits('ann', cutoff)).toBe(true)
+    hub.sweep(Date.now() + 24 * 60 * STALE_MS)
+    expect(hub.admits('ann', 1)).toBe(false)
+    expect(hub.admits('ann', 2)).toBe(true)
   })
 
   it('closes sockets with neither a message nor a ping for a minute, and keeps the rest', () => {

@@ -34,7 +34,8 @@ export const JOBS = {
   'finish-deactivations': {
     schedule: '0 * * * * *',
     mode: 'inline',
-    description: 'Retries revoking the sessions of Deactivated users.',
+    description:
+      'Retries revoking sessions and websockets of Deactivated users.',
   },
   'update-user-portfolio-histories': {
     schedule: '30 * * * * *',

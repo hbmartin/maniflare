@@ -204,6 +204,28 @@ describe('scheduled jobs', () => {
     }
   })
 
+  it.each([
+    ['unban-users', 1, 'errored'],
+    ['refresh-achievements', 2, 'complete'],
+  ] as const)(
+    'applies the retry policy to %s when its step times out',
+    async (job, timeouts, status) => {
+      const workflows = await introspectWorkflow(env.JOBS)
+      try {
+        await workflows.modifyAll(async (m) => {
+          await m.disableRetryDelays()
+          await m.forceStepTimeout({ name: job }, timeouts)
+        })
+        await json(await apiCall(operator, 'admin-run-job', { name: job }))
+        const [instance] = await workflows.get()
+        await instance.waitForStatus(status)
+        expect(await schedulerRow(job)).toMatchObject({ lease_until: null })
+      } finally {
+        await workflows.dispose()
+      }
+    }
+  )
+
   it('counts activity for Admins', async () => {
     const stats = await json(await apiCall(operator, 'admin-stats'))
     expect(stats).toMatchObject({
@@ -321,7 +343,7 @@ describe('scheduled jobs', () => {
     )
     // Publish standings before the cutoff, then simulate an interrupted rollover.
     await run(
-      `update leagues set mana_earned = 12, rank_snapshot = 1
+      `update leagues set mana_earned = 120, rank_snapshot = 1
        where user_id = ? and season = ?`,
       alice.id,
       season
@@ -365,8 +387,8 @@ describe('scheduled jobs', () => {
       { season, status: 'complete' },
       { season: season + 1, status: 'active' },
     ])
-    expect((await leagueOf(season))?.mana_earned).toBe(12)
-    expect(await leagueOf(season + 1)).not.toBeNull()
+    expect((await leagueOf(season))?.mana_earned).toBe(120)
+    expect(await leagueOf(season + 1)).toMatchObject({ division: 3 })
     expect(await prizes()).toEqual([100])
 
     // The next run finds nothing left to do.

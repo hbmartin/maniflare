@@ -1,11 +1,14 @@
+import type { PrivateUser } from 'common/user'
+import { getNotificationDestinationsForUser } from 'common/user-notification-preferences'
 import { MINUTE_MS } from 'common/util/time'
+import { normalizeEmail } from 'shared/auth/membership'
+import { log } from 'shared/monitoring/log'
 import { getContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
 import {
   createSupabaseDirectClient,
   type SupabaseDirectClient,
 } from 'shared/supabase/init'
-import { log } from 'shared/monitoring/log'
 import { deliverEmail, type EmailJob } from './send'
 
 const CLAIM_TIMEOUT_MS = 10 * MINUTE_MS
@@ -71,15 +74,33 @@ export async function deliverMovementDigest(
   id: string
 ): Promise<number | undefined> {
   const db = createSupabaseDirectClient()
-  const claimed = await db.oneOrNone<{ email_job: EmailJob }>(
+  const claimed = await db.oneOrNone<{
+    email_job: EmailJob
+    data: PrivateUser | null
+  }>(
     `update movement_digests set state = 'sending', sending_at = $2
-     where id = $1 and state = 'pending' returning email_job`,
+     where id = $1 and state = 'pending'
+     returning email_job, (
+       select pu.data from private_users pu join users u on u.id = pu.id
+       where pu.id = movement_digests.user_id and u.deactivated_time is null
+     ) as data`,
     [id, Date.now()]
   )
   if (!claimed) return undefined
 
+  const { data: privateUser, email_job: job } = claimed
+  if (
+    !privateUser?.email ||
+    normalizeEmail(privateUser.email) !== normalizeEmail(job.to) ||
+    !getNotificationDestinationsForUser(privateUser, 'market_movements')
+      .sendToEmail
+  ) {
+    await failDigest(db, id)
+    return undefined
+  }
+
   try {
-    await deliverEmail(env, claimed.email_job)
+    await deliverEmail(env, job)
   } catch (err) {
     const code = err instanceof Error && 'code' in err ? err.code : undefined
     if (code === 'E_RATE_LIMIT_EXCEEDED' || code === 'E_DAILY_LIMIT_EXCEEDED') {
@@ -95,11 +116,7 @@ export async function deliverMovementDigest(
       code === 'E_SENDER_DOMAIN_NOT_AVAILABLE' ||
       code === 'E_RECIPIENT_NOT_ALLOWED'
     ) {
-      await db.none(
-        `update movement_digests set state = 'failed', email_job = 'null'
-         where id = $1 and state = 'sending'`,
-        [id]
-      )
+      await failDigest(db, id)
       log.error('Movement digest rejected', { digestId: id, code })
       return undefined
     }
@@ -110,4 +127,12 @@ export async function deliverMovementDigest(
 
   await finishDigest(db, id, 'sent')
   return undefined
+}
+
+async function failDigest(db: SupabaseDirectClient, id: string) {
+  await db.none(
+    `update movement_digests set state = 'failed', email_job = 'null'
+     where id = $1 and state = 'sending'`,
+    [id]
+  )
 }

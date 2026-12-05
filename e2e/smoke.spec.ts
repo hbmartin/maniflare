@@ -72,11 +72,20 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     .inputValue()
   expect(key).toMatch(/^mf_/)
   await operator.evaluate(() => {
-    Object.defineProperty(navigator.clipboard, 'writeText', {
-      value: async () => {
-        throw new Error('Clipboard denied')
-      },
-    })
+    Object.defineProperty(navigator, 'clipboard', { value: undefined })
+    document.queryCommandSupported = (command) => command === 'copy'
+    document.execCommand = (command) => command === 'copy'
+  })
+  await operator.getByRole('button', { name: 'Copy API key' }).click()
+  await expect(operator.getByText('Copied to clipboard')).toBeVisible()
+
+  await operator.evaluate(() => {
+    document.execCommand = () => {
+      throw new Error('Clipboard denied')
+    }
+  })
+  operator.once('dialog', async (dialog) => {
+    await dialog.accept(dialog.defaultValue())
   })
   await operator.getByRole('button', { name: 'Copy API key' }).click()
   await expect(

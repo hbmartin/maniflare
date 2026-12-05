@@ -34,7 +34,7 @@ export function getAuth(c: Context<AppEnv>) {
 export async function requireMember(
   c: Context<AppEnv>,
   allowOnboarding = false
-): Promise<AuthedUser> {
+): Promise<AuthedUser & { authGeneration: number }> {
   const headers = c.req.raw.headers
   const session = await getAuth(c)
     .api.getSession({ headers })
@@ -48,20 +48,30 @@ export async function requireMember(
 
   const uid = session.user.id
   const isApiKey = !!apiKeyFromHeaders(headers)
+  // Better Auth uses the verified key's ID as the synthetic session's ID.
+  const credential = isApiKey ? session.session.id : session.session.token
   const user = await getDb().oneOrNone<{
     deactivated_time: number | null
     role: UserRole | null
     auth_revoked_before: number | null
-    has_session: number
+    has_credential: number
   }>(
-    `select deactivated_time, role, auth_revoked_before, exists (
-       select 1 from auth_session where token = $2 and user_id = $1
-     ) as has_session from users where id = $1`,
-    [uid, isApiKey ? null : session.session.token]
+    `select deactivated_time, role, auth_revoked_before,
+       case when $3 then exists (
+         select 1 from auth_api_key where id = $2 and reference_id = $1
+       ) else exists (
+         select 1 from auth_session where token = $2 and user_id = $1
+       ) end as has_credential
+     from users where id = $1`,
+    [uid, credential, isApiKey]
   )
   if (user?.deactivated_time)
     throw new APIError(403, 'This account is deactivated')
-  if (!isApiKey && user?.auth_revoked_before != null && !user.has_session)
+  if (
+    user &&
+    (isApiKey || user.auth_revoked_before != null) &&
+    !user.has_credential
+  )
     throw new APIError(401, 'Sign in to continue')
   if (!user && !allowOnboarding)
     throw new APIError(403, 'Pick a username to finish joining', {
@@ -72,5 +82,6 @@ export async function requireMember(
     uid,
     role: user?.role ?? null,
     creds: { kind: isApiKey ? 'key' : 'session' },
+    authGeneration: user?.auth_revoked_before ?? 0,
   }
 }

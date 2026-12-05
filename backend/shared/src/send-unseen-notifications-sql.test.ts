@@ -217,4 +217,76 @@ describeSqlite('unseen market movement SQL', () => {
       { id: 'two-days', state: 'pending' },
     ])
   })
+
+  it.each([
+    {
+      reason: 'opted out',
+      deactivatedTime: null,
+      optedOut: ['email'],
+      email: 'fan@example.test',
+    },
+    {
+      reason: 'deactivated',
+      deactivatedTime: NOW,
+      optedOut: [],
+      email: 'fan@example.test',
+    },
+    {
+      reason: 'changed email',
+      deactivatedTime: null,
+      optedOut: [],
+      email: 'other@example.test',
+    },
+  ])(
+    'discards a requeued digest when the recipient $reason',
+    async ({ deactivatedTime, optedOut, email }) => {
+      t.insert('users', {
+        id: 'fan',
+        name: 'Fan',
+        username: 'fan',
+        data: {},
+        deactivated_time: deactivatedTime,
+      })
+      t.insert('private_users', {
+        id: 'fan',
+        data: {
+          id: 'fan',
+          email,
+          notificationPreferences: {
+            market_movements: ['email'],
+            opt_out_all: optedOut,
+          },
+        },
+      })
+      t.insert('movement_digests', {
+        id: 'digest',
+        day: instanceDateString(new Date(NOW - DAY_MS)),
+        user_id: 'fan',
+        movement_ids: [],
+        email_job: {
+          to: 'fan@example.test',
+          subject: 'Digest',
+          template: 'market-movement-bulk',
+          data: {},
+          origin: 'https://example.test',
+        } satisfies EmailJob,
+      })
+
+      await t.run(() =>
+        sendUnseenMarketMovementNotifications({ startedAt: NOW })
+      )
+      expect(queueMovementDigests).toHaveBeenCalledWith(['digest'])
+      const send = jest.fn()
+      const env = {
+        EMAIL_FROM: 'site@example.test',
+        EMAIL: { send },
+      } as unknown as Env
+      await t.run(() => deliverMovementDigest(env, 'digest'))
+
+      expect(send).not.toHaveBeenCalled()
+      expect(t.query('select state, email_job from movement_digests')).toEqual([
+        { state: 'failed', email_job: 'null' },
+      ])
+    }
+  )
 })

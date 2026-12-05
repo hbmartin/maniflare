@@ -7,7 +7,7 @@ import {
   type Command,
 } from 'shared/coordinator/commands'
 import {
-  REALTIME_AUTHORIZED_AT_HEADER,
+  REALTIME_AUTH_GENERATION_HEADER,
   REALTIME_UID_HEADER,
 } from 'shared/realtime/client'
 import {
@@ -72,26 +72,31 @@ export class Realtime extends DurableObject<Env> {
     const uid = request.headers.get(REALTIME_UID_HEADER)
     if (!uid || request.headers.get('upgrade')?.toLowerCase() !== 'websocket')
       return new Response('Expected a websocket upgrade', { status: 426 })
-    const authorizedAt = Number(
-      request.headers.get(REALTIME_AUTHORIZED_AT_HEADER)
+    const generationHeader = request.headers.get(
+      REALTIME_AUTH_GENERATION_HEADER
     )
+    const authGeneration = Number(generationHeader)
+    if (
+      !generationHeader ||
+      !Number.isSafeInteger(authGeneration) ||
+      authGeneration < 0
+    )
+      return new Response('Sign in to continue', { status: 403 })
     const user = await this.env.DB.prepare(
       `select id from users where id = ? and deactivated_time is null
-       and coalesce(auth_revoked_before, 0) < ?`
+       and coalesce(auth_revoked_before, 0) = ?`
     )
-      .bind(uid, authorizedAt)
+      .bind(uid, authGeneration)
       .first()
     // A Deactivation can close the User's sockets while D1 answers, before
     // this one is among them. The object's own storage reads synchronously,
     // so nothing runs between this check and the accept.
-    if (!user || !this.hub.admits(uid, authorizedAt))
+    if (!user || !this.hub.admits(uid, authGeneration))
       return new Response('Sign in to continue', { status: 403 })
     const [client, server] = Object.values(new WebSocketPair())
     const sid = crypto.randomUUID()
     this.ctx.acceptWebSocket(server, socketTags(sid, uid))
-    server.serializeAttachment(
-      this.hub.attachment(sid, uid, Date.now(), authorizedAt)
-    )
+    server.serializeAttachment(this.hub.attachment(sid, uid, authGeneration))
     if ((await this.ctx.storage.getAlarm()) === null)
       await this.ctx.storage.setAlarm(Date.now() + STALE_MS)
     return new Response(null, { status: 101, webSocket: client })
@@ -124,7 +129,7 @@ export class Realtime extends DurableObject<Env> {
     return this.hub.broadcast(batch)
   }
 
-  disconnectUser(uid: string, cutoff?: number) {
-    this.hub.disconnectUser(uid, cutoff)
+  disconnectUser(uid: string, authGeneration: number) {
+    this.hub.disconnectUser(uid, authGeneration)
   }
 }

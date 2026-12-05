@@ -69,30 +69,26 @@ export class JobWorkflow extends WorkflowEntrypoint<Env, JobParams> {
   async run(event: WorkflowEvent<JobParams>, step: WorkflowStep) {
     const { job } = event.payload
     try {
+      const { JOBS } = await import('shared/jobs/catalog')
       return await step.do(
         job,
         {
-          retries: { limit: 2, delay: '5 minutes', backoff: 'exponential' },
+          retries: {
+            limit: JOBS[job].mode === 'inline' ? 0 : 2,
+            delay: '5 minutes',
+            backoff: 'exponential',
+          },
           timeout: '30 minutes',
         },
         () =>
           inBackground(this.env, this.ctx, async () => {
             const { runScheduledJob } = await import('scheduler/dispatch')
-            const { JOBS } = await import('shared/jobs/catalog')
-            let result: 'done' | 'busy'
-            try {
-              result = await runScheduledJob(
-                job,
-                event.instanceId,
-                event.payload.startedAt ?? event.timestamp.getTime(),
-                event.payload.reserved
-              )
-            } catch (err) {
-              if (JOBS[job].mode !== 'inline') throw err
-              throw new NonRetryableError(
-                err instanceof Error ? err.message : String(err)
-              )
-            }
+            const result = await runScheduledJob(
+              job,
+              event.instanceId,
+              event.payload.startedAt ?? event.timestamp.getTime(),
+              event.payload.reserved
+            )
             if (result === 'busy' && event.payload.reserved)
               throw new NonRetryableError('Manual job reservation was lost')
             return result
@@ -100,10 +96,17 @@ export class JobWorkflow extends WorkflowEntrypoint<Env, JobParams> {
       )
     } catch (err) {
       await step.do(`${job}: release`, () =>
-        inBackground(this.env, this.ctx, async () => {
-          const { releaseJobLease } = await import('shared/jobs/run-job')
-          await releaseJobLease(job, event.instanceId)
-        })
+        // Lease cleanup only needs D1, even if the job couldn't read its origin.
+        runWithContext(
+          {
+            env: this.env,
+            waitUntil: (promise) => this.ctx.waitUntil(promise),
+          },
+          async () => {
+            const { releaseJobLease } = await import('shared/jobs/run-job')
+            await releaseJobLease(job, event.instanceId)
+          }
+        )
       )
       throw err
     }
