@@ -6,6 +6,7 @@ import {
 } from 'shared/test/d1'
 import {
   claimSlot,
+  releaseJobLease,
   runJob,
   startJobWorkflow,
   startManualJobWorkflow,
@@ -143,6 +144,34 @@ describeSqlite('scheduled job runs', () => {
       ).toBe('done')
     })
     expect(row()).toMatchObject({ lease_until: null, lease_owner: null })
+  })
+
+  it("keeps a Workflow run's lease through a failed attempt, until the instance lets go", async () => {
+    await t.run(async () => {
+      await expect(
+        runJob(
+          'unban-users',
+          async () => {
+            throw new Error('D1 was unhappy')
+          },
+          { owner: 'unban-users-1000' }
+        )
+      ).rejects.toThrow('D1 was unhappy')
+    })
+    expect(row()).toMatchObject({
+      lease_owner: 'unban-users-1000',
+      last_error: 'D1 was unhappy',
+    })
+    expect(row().lease_until).toBeGreaterThan(Date.now())
+
+    // Another instance's release leaves it alone; its own lets go.
+    await t.run(() => releaseJobLease('unban-users', 'unban-users-2000'))
+    expect(row().lease_owner).toBe('unban-users-1000')
+    await t.run(() => releaseJobLease('unban-users', 'unban-users-1000'))
+    expect(row()).toMatchObject({ lease_until: null, lease_owner: null })
+    await t.run(async () => {
+      expect(await runJob('unban-users', async () => {})).toBe('done')
+    })
   })
 
   it('records a failure and lets go of the job', async () => {

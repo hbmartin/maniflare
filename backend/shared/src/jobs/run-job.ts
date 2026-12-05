@@ -52,6 +52,8 @@ export async function claimSlot(job: JobName, slot: number) {
  * same owner is taken back, so the retry of a step that timed out or whose
  * Worker was evicted runs the job, instead of finding its own lease and
  * returning 'busy', which would end the instance as if the job had run.
+ * A failed attempt of an owned run keeps the lease for the instance's next
+ * retry; the instance lets go of it with releaseJobLease once it gives up.
  */
 export async function runJob(
   job: JobName,
@@ -118,6 +120,19 @@ export async function runJob(
       log(`[${job}] Done in ${Date.now() - startTime} ms.`)
       return 'done' as const
     }
+  )
+}
+
+/**
+ * Lets go of the lease a Workflow instance holds on its job, once it has no
+ * retry left. A lease another run has taken since is left alone.
+ */
+export async function releaseJobLease(job: JobName, owner: string) {
+  await createSupabaseDirectClient().none(
+    `update scheduler_info
+     set lease_owner = null, lease_until = null, lease_attempt = null
+     where job_name = $1 and lease_owner = $2`,
+    [job, owner]
   )
 }
 
