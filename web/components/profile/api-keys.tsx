@@ -15,7 +15,6 @@ import {
   listApiKeys,
   type ApiKeySummary,
 } from 'web/lib/auth/client'
-import { copyToClipboard } from 'web/lib/util/copy'
 
 /**
  * The signed-in User's API keys: each made here is shown once, to copy, and
@@ -96,9 +95,16 @@ function NewKey(props: { apiKey: string; onDone: () => void }) {
         />
         <Button
           color="indigo"
-          onClick={() => {
-            copyToClipboard(apiKey)
-            toast.success('Copied to clipboard')
+          aria-label="Copy API key"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(apiKey)
+              toast.success('Copied to clipboard')
+            } catch {
+              toast.error(
+                'Clipboard unavailable. Select the key to copy it manually.'
+              )
+            }
           }}
         >
           <AiOutlineCopy className="h-5 w-5" />

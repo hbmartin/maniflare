@@ -52,14 +52,11 @@ export const getLikedMarkets: APIHandler<'get-liked-markets'> = async (
 ) => {
   const [markets, [{ count }]] = await createSupabaseDirectClient().multi(
     `select c.id, c.question, c.slug, c.outcome_type as "outcomeType"
-     from (
-       select content_id, created_time from user_reactions
-       where user_id = $1 and content_type = 'contract'
-       order by created_time desc limit 1000
-     ) r
+     from user_reactions r
      join contracts c on c.id = r.content_id
-     where $2 or c.visibility = 'public'
-     order by r.created_time desc;
+     where r.user_id = $1 and r.content_type = 'contract'
+       and ($2 or c.visibility = 'public')
+     order by r.created_time desc limit 1000;
      select count(*) as count from user_reactions r
      join contracts c on c.id = r.content_id
      where r.user_id = $1 and r.content_type = 'contract'

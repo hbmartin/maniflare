@@ -1,7 +1,6 @@
 import type { JSONContent } from '@tiptap/core'
 
-import { isInstanceUrl } from 'common/instance-origin'
-import { isAnchor, isLocalPath, isSafeUrl } from './safe-url'
+import { isAnchor, isLocalPath, isSafeEmbedUrl, isSafeUrl } from './safe-url'
 
 // Rich text (TipTap JSON) from Users, cut down to what the editor makes: its
 // node and mark types, each with only its own attributes, as plain values.
@@ -45,7 +44,7 @@ const image: Attr = (v) =>
  * An embed: another site's page only. The sandbox lets an embed run scripts
  * as its own origin, which for a page of this site would be this site's.
  */
-const embed: Attr = (v) => (isSafeUrl(v) && !isInstanceUrl(v) ? v : undefined)
+const embed: Attr = (v) => (isSafeEmbedUrl(v) ? v : undefined)
 
 const frameBorder: Attr = (v) =>
   typeof v === 'number' || (typeof v === 'string' && /^\d{1,3}$/.test(v))

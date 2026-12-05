@@ -2,7 +2,8 @@ import type { MessageBatch } from '@cloudflare/workers-types'
 
 import { log } from 'shared/monitoring/log'
 import type { Env } from 'shared/runtime/env'
-import { deliverEmail, type EmailJob } from './send'
+import { deliverEmail, type QueuedEmail } from './send'
+import { deliverMovementDigest } from './movement-digests'
 
 // Email Service error codes worth trying again, and after how long. Any
 // other code (a bad address, a refused recipient, too large) won't succeed
@@ -15,11 +16,25 @@ const RETRY_DELAY_SECONDS: Record<string, number> = {
 
 /** The email queue's consumer: sends each email, retrying what may yet go. */
 export async function handleEmailBatch(
-  batch: MessageBatch<EmailJob>,
+  batch: MessageBatch<QueuedEmail>,
   env: Env
 ) {
   for (const message of batch.messages) {
     const job = message.body
+    if ('digestId' in job) {
+      try {
+        const delay = await deliverMovementDigest(env, job.digestId)
+        if (delay === undefined) message.ack()
+        else message.retry({ delaySeconds: delay })
+      } catch (err) {
+        log.error('Could not process a queued movement digest', {
+          digestId: job.digestId,
+          err,
+        })
+        message.retry()
+      }
+      continue
+    }
     try {
       await deliverEmail(env, job)
       message.ack()

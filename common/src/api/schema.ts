@@ -526,6 +526,7 @@ export const API = (_apiTypeCheck = {
       minShares: number
       betCount: number
       loanPaid: number
+      interestPaid: number
     },
     props: z
       .object({
@@ -2110,6 +2111,7 @@ export const API = (_apiTypeCheck = {
     }),
     returns: {} as {
       season: number
+      standingsPublishedAt: number | null
       startTime: number // epoch ms
       endTime: number | null // epoch ms, null if a *mystery* for clients
       status: 'active' | 'processing' | 'complete'

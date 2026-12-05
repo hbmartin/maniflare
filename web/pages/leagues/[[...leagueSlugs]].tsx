@@ -228,8 +228,13 @@ export default function Leagues(props: LeaguesProps) {
             </Link>
           </Row>
           <p className="text-ink-500 text-sm">
-            Compete monthly for prizes based on your trading profit.
+            Prizes use the last standings published before the season ends.
           </p>
+          {seasonInfo?.standingsPublishedAt != null && (
+            <p className="text-ink-500 text-sm">
+              Standings updated {formatTime(seasonInfo.standingsPublishedAt)}
+            </p>
+          )}
         </Col>
 
         {/* Season Status Bar */}

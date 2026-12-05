@@ -3,7 +3,7 @@ import { APIError } from 'common/api/utils'
 import { DAY_MS, MONTH_MS, WEEK_MS } from 'common/util/time'
 import { throwErrorIfNotAdmin } from 'shared/helpers/auth'
 import { isJobName, JOB_NAMES, JOBS } from 'shared/jobs/catalog'
-import { startJobWorkflow } from 'shared/jobs/run-job'
+import { startManualJobWorkflow } from 'shared/jobs/run-job'
 import { getContext } from 'shared/runtime/context'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import type { APIHandler } from './helpers/endpoint'
@@ -53,12 +53,7 @@ export const adminRunJob: APIHandler<'admin-run-job'> = async (
   if (!isJobName(name)) throw new APIError(404, `No job named ${name}`)
   const { JOBS: workflow } = getContext().env
   if (!workflow) throw new APIError(503, 'The jobs Workflow is not bound')
-  const running = await createSupabaseDirectClient().oneOrNone(
-    `select 1 from scheduler_info where job_name = $1 and lease_until > $2`,
-    [name, Date.now()]
-  )
-  if (running) throw new APIError(409, `${name} is already running`)
-  return { instanceId: await startJobWorkflow(workflow, name, 'manual') }
+  return { instanceId: await startManualJobWorkflow(workflow, name) }
 }
 
 // The aggregate over the last day, week and month, as columns day, week

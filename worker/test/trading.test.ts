@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { Bet, LimitBet } from 'common/bet'
 import type { CPMMContract, CPMMMultiContract, Contract } from 'common/contract'
+import { getDefaultMetric } from 'common/calculate-metrics'
 import { getUniqueBettorBonusAmount } from 'common/economy'
 import type { CoordinatorStub } from 'shared/coordinator/commands'
 import { creatorOf, seedMarket } from './fixtures'
@@ -357,6 +358,93 @@ describe('trading', () => {
         400
       )
     })
+
+    it.each([0, 3])(
+      'settles the Market loan on rebalance with %i extra YES shares',
+      async (extraYes) => {
+        const trader = await member(`rebalance_loans_${extraYes}`, {
+          startingMana: 100,
+        })
+        const answers = await answerIds()
+        const marginPrincipal = extraYes ? 2 : 0
+        const interest = marginPrincipal ? 0.3 : 0
+        await env.DB.batch(
+          answers.map((answer, index) =>
+            env.DB.prepare(
+              `insert into user_contract_metrics (user_id, contract_id, answer_id, data, loan, margin_loan, has_shares, has_no_shares)
+           values (?, 'pick', ?, ?, 5, ?, 1, 1)`
+            ).bind(
+              trader.id,
+              answer,
+              JSON.stringify({
+                ...getDefaultMetric(trader.id, 'pick', answer),
+                totalShares: { YES: index === 0 ? extraYes : 0, NO: 10 },
+                marginLoan: index === 0 ? marginPrincipal : 0,
+                hasShares: true,
+                hasNoShares: true,
+                loan: 5,
+              }),
+              index === 0 ? marginPrincipal : 0
+            )
+          )
+        )
+        if (marginPrincipal)
+          await env.DB.prepare(
+            `insert into user_contract_loans (user_id, contract_id, answer_id, loan_day_integral, last_loan_update_time)
+           values (?, 'pick', ?, 1000, ?)`
+          )
+            .bind(trader.id, answers[0], Date.now())
+            .run()
+        await env.DB.prepare('update users set balance = -20 where id = ?')
+          .bind(trader.id)
+          .run()
+        await json(
+          await apiCall(trader, 'market/:contractId/rebalance', {
+            contractId: 'pick',
+          }),
+          403
+        )
+        const original = await one<{ total: number }>(
+          "select sum(loan) as total from user_contract_metrics where user_id = ? and contract_id = 'pick'",
+          trader.id
+        )
+        expect(original.total).toBe(answers.length * 5)
+        await env.DB.prepare('update users set balance = 100 where id = ?')
+          .bind(trader.id)
+          .run()
+        const before = await balanceOf(trader)
+        const expectedPrincipal = answers.length * 5 + marginPrincipal
+        const expectedRedeemed = (answers.length - 1) * 10
+        const result = await json(
+          await apiCall(trader, 'market/:contractId/rebalance', {
+            contractId: 'pick',
+          })
+        )
+        expect(result).toMatchObject({
+          loanPaid: expectedPrincipal,
+          cashRedeemed: expectedRedeemed,
+        })
+        expect(result.interestPaid).toBeCloseTo(interest, 6)
+        expect(await balanceOf(trader)).toBeCloseTo(
+          before + expectedRedeemed - expectedPrincipal - interest,
+          6
+        )
+        const rows = await all<{
+          loan: number
+          margin_loan: number
+          has_shares: number
+        }>(
+          `select loan, margin_loan, has_shares from user_contract_metrics
+         where user_id = ? and contract_id = 'pick' and answer_id is not null`,
+          trader.id
+        )
+        expect(rows).toHaveLength(answers.length)
+        expect(rows.every((row) => !row.loan && !row.margin_loan)).toBe(true)
+        expect(rows.filter((row) => row.has_shares)).toHaveLength(
+          extraYes ? 1 : 0
+        )
+      }
+    )
 
     it('refuses multi-sell and rebalance to a User banned from trading', async () => {
       const [red, green] = await answerIds()

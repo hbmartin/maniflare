@@ -3,14 +3,14 @@ name: Check PRs
 # A new push to a PR replaces its running check; every push to main is
 # checked to the end.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, cloudflare-port]
 
 env:
   FORCE_COLOR: 3

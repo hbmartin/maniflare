@@ -265,7 +265,7 @@ type LoanPayment = {
   fromType: 'USER'
   toType: 'BANK'
   token: 'M$'
-  data?: { amountRepaid: number }
+  data?: { amountRepaid: number; contractId?: string }
 }
 
 type LikePurchase = {

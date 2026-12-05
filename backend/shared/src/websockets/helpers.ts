@@ -7,6 +7,9 @@ import { ChartAnnotation } from 'common/chart-annotation'
 import { User } from 'common/user'
 import { groupBy } from 'lodash'
 import { broadcast, broadcastMulti } from './broadcast'
+import { tryGetContext } from 'shared/runtime/context'
+import { getDb } from 'shared/runtime/db'
+import { log } from 'shared/monitoring/log'
 
 export function broadcastUpdatedPrivateUser(userId: string) {
   // don't send private user info because it's private and anyone can listen
@@ -35,12 +38,35 @@ export function broadcastNewBets(
 
 export function broadcastOrders(bets: LimitBet[]) {
   if (bets.length === 0) return
-  const { contractId } = bets[0]
-  broadcast(`contract/${contractId}/orders`, { bets })
-  const betsByUser = groupBy(bets, (b) => b.userId)
-  for (const userBets of Object.values(betsByUser)) {
-    broadcast(`user/${userBets[0].userId}/orders`, { bets: userBets })
-  }
+  const byMarket = groupBy(bets, 'contractId')
+  for (const [contractId, marketBets] of Object.entries(byMarket))
+    broadcast(`contract/${contractId}/orders`, { bets: marketBets })
+
+  const ctx = tryGetContext()
+  if (!ctx) return
+  ctx.waitUntil(
+    getDb()
+      .manyOrNone<{ id: string; visibility: Visibility }>(
+        'select id, visibility from contracts where id in ($1:list)',
+        [Object.keys(byMarket)]
+      )
+      .then((markets) => {
+        for (const market of markets) {
+          for (const [uid, userBets] of Object.entries(
+            groupBy(byMarket[market.id], 'userId')
+          )) {
+            const topic =
+              market.visibility === 'public'
+                ? `user/${uid}/orders`
+                : `user-unlisted-orders/${uid}`
+            broadcast(topic, { bets: userBets })
+          }
+        }
+      })
+      .catch((err) =>
+        log.error('Could not publish user order updates', { err })
+      )
+  )
 }
 
 export function broadcastUpdatedMetrics(metrics: Omit<ContractMetric, 'id'>[]) {

@@ -9,7 +9,7 @@ import type { APIHandler } from '../helpers/api-handler'
 import { coordinated, isCoordinated } from '../coordinator'
 import { unsubscribe } from '../unsubscribe'
 import { workerHandlers } from '../worker-routes'
-import { getAuth, type AppEnv } from './auth'
+import { getAuth, requireMember, type AppEnv } from './auth'
 import { serveMedia, upload } from './media'
 import { connectRealtime } from './realtime'
 import { registerEndpoint } from './typed-endpoint'
@@ -57,12 +57,13 @@ export function createApiApp() {
 
   app.get('/health', (c) => c.json({ ok: true }))
 
-  app.on(['GET', 'POST'], '/auth/*', (c) => {
+  app.on(['GET', 'POST'], '/auth/*', async (c) => {
     // An API key stands for a session on the API's endpoints. Here it would
     // be one too (enableSessionForAPIKeys), and could make more keys or end
     // the owner's sessions: sign-in and keys are for the signed-in browser.
     if (apiKeyFromHeaders(c.req.raw.headers))
       throw new APIError(403, 'An API key cannot be used for /api/auth')
+    if (c.req.path.startsWith('/api/auth/api-key/')) await requireMember(c)
     return getAuth(c).handler(c.req.raw)
   })
 

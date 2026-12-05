@@ -1,3 +1,4 @@
+import type { Row } from 'common/db/types'
 import { convertContract } from 'common/db/convert'
 import { Bet } from 'common/bet'
 import { Contract } from 'common/contract'
@@ -7,6 +8,8 @@ import {
 } from 'common/leagues'
 import { chunk, groupBy, sum, zipObject } from 'lodash'
 import { DAY_MS } from 'common/util/time'
+import { DbError } from 'shared/db/client'
+import { NOW_MS } from 'shared/db/sql'
 import {
   SupabaseDirectClient,
   createSupabaseDirectClient,
@@ -18,16 +21,12 @@ import {
 import { bulkUpdate } from 'shared/supabase/utils'
 import { contractColumnsToSelectWithPrefix, log } from 'shared/utils'
 
-/**
- * Scores a season's leagues from its bets so far. Once the season has ended
- * it does nothing, unless `final`: the rollover's last scoring, up to the
- * season's end.
- */
+/** Calculates standings and publishes them only while the season is open. */
 export async function updateLeague(
   manualSeason?: number,
-  tx?: SupabaseDirectClient,
-  opts: { final?: boolean } = {}
+  tx?: SupabaseDirectClient
 ) {
+  const calculationStartedAt = Date.now()
   const pg = tx ?? createSupabaseDirectClient()
 
   const season = manualSeason ?? (await getEffectiveCurrentSeason())
@@ -43,7 +42,7 @@ export async function updateLeague(
     ).toISOString()}`
   )
 
-  if (!opts.final && Date.now() > seasonEnd) {
+  if (boundaries.status !== 'active' || calculationStartedAt >= seasonEnd) {
     log('Season has ended. Exiting.')
     return
   }
@@ -123,7 +122,7 @@ export async function updateLeague(
   ]
 
   const amountByUserId = groupBy(combined, 'user_id')
-  const manaEarnedUpdates = []
+  const manaEarnedUpdates: Partial<Row<'leagues'>>[] = []
   for (const [userId, manaEarned] of Object.entries(amountByUserId)) {
     const keys = manaEarned.map((a) => a.category)
     const amounts = manaEarned.map((a) => a.amount)
@@ -140,7 +139,47 @@ export async function updateLeague(
 
   log(`Mana earned updates: ${manaEarnedUpdates.length}`)
 
-  await bulkUpdate(pg, 'leagues', ['user_id', 'season'], manaEarnedUpdates)
+  try {
+    await pg.tx(async (publication) => {
+      publication.assert(
+        `select 1 where not exists (
+           select 1 from leagues_season_end_times where season = $1
+           and status = 'active' and end_time > ${NOW_MS}
+           and coalesce(standings_calculated_at, 0) < $2
+         )`,
+        [season, calculationStartedAt]
+      )
+      await bulkUpdate(
+        publication,
+        'leagues',
+        ['user_id', 'season'],
+        manaEarnedUpdates
+      )
+      await publication.none(
+        `with ranked as materialized (
+           select user_id, rank from user_league_info where season = $1
+         )
+         update leagues set rank_snapshot = ranked.rank from ranked
+         where leagues.season = $1 and leagues.user_id = ranked.user_id`,
+        [season]
+      )
+      await publication.none(
+        `update leagues_season_end_times
+         set standings_published_at = ${NOW_MS}, standings_calculated_at = $2
+         where season = $1`,
+        [season, calculationStartedAt]
+      )
+      publication.assert(
+        `select 1 from leagues_season_end_times
+         where season = $1 and standings_published_at >= end_time`,
+        [season]
+      )
+    })
+  } catch (err) {
+    if (!(err instanceof DbError && err.code === '23514')) throw err
+    log('Discarded a late or superseded league calculation', { season })
+    return
+  }
   log('Done.')
 }
 

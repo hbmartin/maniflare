@@ -25,7 +25,6 @@ import { scoreContracts } from './jobs/score-contracts'
 import { sendMarketCloseEmails } from './jobs/send-market-close-emails'
 import { unbanUsers } from './jobs/unban-users'
 import { updateLeague } from './jobs/update-league'
-import { updateLeagueRanks } from './jobs/update-league-ranks'
 
 // What each job in shared/jobs/catalog.ts runs. The catalog says when.
 export const JOB_FUNCTIONS: Record<JobName, JobFn> = {
@@ -45,7 +44,7 @@ export const JOB_FUNCTIONS: Record<JobName, JobFn> = {
   'update-creator-metrics': updateCreatorMetricsCore,
   'send-market-close-emails': sendMarketCloseEmails,
   'unban-users': unbanUsers,
-  'update-league-ranks': () => updateLeagueRanks(),
+  'update-league-ranks': () => updateLeague(),
   'reset-betting-streaks': resetBettingStreaksInternal,
   'reset-quests-stats': resetDailyQuestStatsInternal,
   'reset-weekly-quests-stats': resetWeeklyQuestStatsInternal,

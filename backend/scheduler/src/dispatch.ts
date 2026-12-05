@@ -25,7 +25,7 @@ export async function dispatchScheduled(scheduledTime: number) {
         if (JOBS[job].mode === 'workflow' && env.JOBS) {
           await startJobWorkflow(env.JOBS, job, scheduledTime)
         } else {
-          await runScheduledJob(job)
+          await runScheduledJob(job, undefined, scheduledTime)
         }
       } catch (err) {
         // runJob has recorded and logged a failed run.
@@ -39,7 +39,11 @@ export async function dispatchScheduled(scheduledTime: number) {
  * Runs a job now, here: the cron minute's inline jobs, and Workflow steps,
  * which pass their instance's id as `owner`.
  */
-export const runScheduledJob = (job: JobName, owner?: string) =>
-  runJob(job, JOB_FUNCTIONS[job], { owner })
+export const runScheduledJob = (
+  job: JobName,
+  owner?: string,
+  startedAt?: number,
+  reserved?: boolean
+) => runJob(job, JOB_FUNCTIONS[job], { owner, startedAt, reserved })
 
 export type { JobParams }

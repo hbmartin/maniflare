@@ -1,7 +1,7 @@
 import type { KVNamespace } from '@cloudflare/workers-types'
 
 import { APIError } from 'common/api/utils'
-import type { Queryable } from 'shared/db/client'
+import { DbError, type Queryable } from 'shared/db/client'
 import { log } from 'shared/monitoring/log'
 import { realtimeStub } from 'shared/realtime/client'
 import { tryGetContext } from 'shared/runtime/context'
@@ -21,51 +21,92 @@ export async function deactivateUser(
   kv: KVNamespace,
   userId: string,
   opts: {
-    // A check of the caller's, staged with the Deactivation: it aborts it
-    // when it returns a row (delete-me's: an active Admin is left).
     assert?: string
+    adminId?: string
   } = {}
 ) {
-  // Deactivated first: from then on the session hook (./auth.ts) refuses the
-  // User a new session, so the tokens read next are all there will be.
-  await db.tx(async (tx) => {
-    const user = await tx.oneOrNone(`select 1 from users where id = $1`, [
-      userId,
-    ])
-    if (!user) throw new APIError(404, 'User not found')
-    await tx.none(
-      `update users set deactivated_time = coalesce(deactivated_time, $2)
-       where id = $1`,
-      [userId, Date.now()]
-    )
-    if (opts.assert) tx.assert(opts.assert)
-  })
-  const tokens = await db.map(
-    `select token from auth_session where user_id = $1`,
-    [userId],
-    (r: { token: string }) => r.token
-  )
-  await db.multi(
-    `delete from auth_session where user_id = $1;
-     delete from auth_api_key where reference_id = $1`,
+  try {
+    await db.tx(async (tx) => {
+      const user = await tx.oneOrNone('select id from users where id = $1', [
+        userId,
+      ])
+      if (!user) throw new APIError(404, 'User not found')
+      if (opts.adminId) {
+        tx.assert(
+          `select 1 where exists (select 1 from users where id = $1 and role = 'admin')
+           or not exists (select 1 from users where id = $2 and role = 'admin' and deactivated_time is null)`,
+          [userId, opts.adminId]
+        )
+      }
+      await tx.none(
+        `update users set deactivated_time = coalesce(deactivated_time, $2),
+         auth_revoked_before = case when deactivated_time is null then $2
+           else coalesce(auth_revoked_before, deactivated_time) end
+         where id = $1`,
+        [userId, Date.now()]
+      )
+      if (opts.assert) tx.assert(opts.assert)
+      await tx.none(
+        `insert into deactivation_cleanup (user_id, cutoff, session_tokens)
+         select u.id, u.auth_revoked_before, (
+           select json_group_array(token) from auth_session where user_id = u.id
+         ) from users u where u.id = $1
+         on conflict (user_id) do nothing`,
+        [userId]
+      )
+      await tx.multi(
+        `delete from auth_session where user_id = $1;
+         delete from auth_api_key where reference_id = $1`,
+        [userId]
+      )
+    })
+  } catch (e) {
+    if (opts.adminId && e instanceof DbError && e.code === '23514')
+      throw new APIError(403, 'Only an active Admin may deactivate a non-Admin')
+    throw e
+  }
+
+  const cleanup = await db.oneOrNone<{
+    cutoff: number
+    session_tokens: string[]
+  }>(
+    'select cutoff, session_tokens from deactivation_cleanup where user_id = $1',
     [userId]
   )
-  await Promise.all(
-    [...tokens, `active-sessions-${userId}`].map((key) => kv.delete(key))
-  )
-  const env = tryGetContext()?.env
-  if (env?.REALTIME)
-    await realtimeStub(env)
-      .disconnectUser(userId)
-      .catch((error) =>
-        log.error('closing websockets failed', { userId, error })
-      )
+  if (!cleanup) return
+
+  try {
+    // Token keys are unique to the old sessions. The shared session list can
+    // expire on its own, without a retry risking a new session's list.
+    await Promise.all(cleanup.session_tokens.map((token) => kv.delete(token)))
+    const env = tryGetContext()?.env
+    if (env?.REALTIME)
+      await realtimeStub(env).disconnectUser(userId, cleanup.cutoff)
+    await db.none(
+      'delete from deactivation_cleanup where user_id = $1 and cutoff = $2',
+      [userId, cleanup.cutoff]
+    )
+  } catch (error) {
+    log.error('Deactivation cleanup pending', { userId, error })
+    throw new APIError(
+      503,
+      'User deactivated. Retry deactivation to finish credential cleanup.'
+    )
+  }
 }
 
 export async function reactivateUser(db: Queryable, userId: string) {
   const updated = await db.oneOrNone(
-    `update users set deactivated_time = null where id = $1 returning id`,
+    `update users set deactivated_time = null where id = $1
+     and not exists (select 1 from deactivation_cleanup where user_id = $1)
+     returning id`,
     [userId]
   )
-  if (!updated) throw new APIError(404, 'User not found')
+  if (updated) return
+  if (await db.oneOrNone('select id from users where id = $1', [userId]))
+    throw new APIError(
+      409,
+      'Retry deactivation to finish credential cleanup before reactivating'
+    )
+  throw new APIError(404, 'User not found')
 }

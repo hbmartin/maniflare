@@ -150,7 +150,7 @@ describe('scheduled jobs', () => {
       const { instanceId } = await json<{ instanceId: string }>(
         await apiCall(operator, 'admin-run-job', { name: 'unban-users' })
       )
-      expect(instanceId).toMatch(/^unban-users-manual-\d+$/)
+      expect(instanceId).toMatch(/^unban-users-manual-[0-9a-f-]+$/)
       const [instance] = await workflows.get()
       await instance.waitForStatus('complete')
       expect(await instance.getOutput()).toBe('done')
@@ -294,15 +294,26 @@ describe('scheduled jobs', () => {
       alice.id,
       season
     )
-    // The season ended an hour ago, and its rollover stopped partway.
+    // Publish standings before the cutoff, then simulate an interrupted rollover.
     await run(
-      `insert into leagues_season_end_times (season, end_time, status)
-       values (?, ?, 'processing')
-       on conflict (season) do update
-       set end_time = excluded.end_time, status = excluded.status`,
-      season,
-      Date.now() - HOUR_MS
+      `update leagues set mana_earned = 12, rank_snapshot = 1
+       where user_id = ? and season = ?`,
+      alice.id,
+      season
     )
+    await run(
+      `insert into leagues_season_end_times (season, end_time, status, standings_published_at)
+       values (?, ?, 'processing', ?)
+       on conflict (season) do update
+       set end_time = excluded.end_time, status = excluded.status,
+           standings_published_at = excluded.standings_published_at`,
+      season,
+      Date.now() - HOUR_MS,
+      Date.now() - HOUR_MS - MINUTE_MS
+    )
+    // Current odds now differ from the published standings.
+    await run(`update contracts set data = json_set(data, '$.resolution', 'NO')
+       where id = 'season-market'`)
 
     const seasons = () =>
       env.DB.prepare(
@@ -329,9 +340,7 @@ describe('scheduled jobs', () => {
       { season, status: 'complete' },
       { season: season + 1, status: 'active' },
     ])
-    // Her final score counts her bet: the season, the instance's first,
-    // starts on its calendar start.
-    expect((await leagueOf(season))?.mana_earned).not.toBe(0)
+    expect((await leagueOf(season))?.mana_earned).toBe(12)
     expect(await leagueOf(season + 1)).not.toBeNull()
     expect(await prizes()).toEqual([100])
 

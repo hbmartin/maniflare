@@ -31,6 +31,7 @@ export type SocketAttachment = {
   uid: string
   /** When the socket last sent a message. */
   seen: number
+  authorizedAt?: number
 }
 
 /** What the hub needs of the Durable Object's state. */
@@ -65,6 +66,7 @@ const OWNED_TOPIC_PREFIXES = [
   'private-user/',
   'user-notifications/',
   'user-notification-status/',
+  'user-unlisted-orders/',
 ]
 
 export const userTag = (uid: string) => `uid:${uid}`
@@ -100,8 +102,13 @@ export class RealtimeHub {
   }
 
   /** A new socket's attachment. */
-  attachment(sid: string, uid: string, now = Date.now()): SocketAttachment {
-    return { sid, uid, seen: now }
+  attachment(
+    sid: string,
+    uid: string,
+    now = Date.now(),
+    authorizedAt = now
+  ): SocketAttachment {
+    return { sid, uid, seen: now, authorizedAt }
   }
 
   /** Handles a message from a socket, and returns the reply to send it. */
@@ -211,8 +218,10 @@ export class RealtimeHub {
   }
 
   /** Closes every socket of a User, as on their Deactivation. */
-  disconnectUser(uid: string) {
-    const sockets = this.state.getWebSockets(userTag(uid))
+  disconnectUser(uid: string, cutoff = Date.now()) {
+    const sockets = this.state
+      .getWebSockets(userTag(uid))
+      .filter((ws) => (attachmentOf(ws).authorizedAt ?? 0) <= cutoff)
     this.forget(sockets.map((ws) => attachmentOf(ws).sid))
     for (const ws of sockets) closeQuietly(ws, CLOSE_DEACTIVATED, 'Deactivated')
   }

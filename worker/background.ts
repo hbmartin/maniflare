@@ -3,8 +3,9 @@ import {
   type WorkflowEvent,
   type WorkflowStep,
 } from 'cloudflare:workers'
+import { NonRetryableError } from 'cloudflare:workflows'
 
-import type { EmailJob } from 'shared/email/send'
+import type { QueuedEmail } from 'shared/email/send'
 import type { JobParams } from 'shared/jobs/run-job'
 import { createOutbox } from 'shared/realtime/outbox'
 import { runWithContext } from 'shared/runtime/context'
@@ -45,7 +46,7 @@ export const scheduled = (
 
 /** The email queue's consumer. */
 export const queue = (
-  batch: MessageBatch<EmailJob>,
+  batch: MessageBatch<QueuedEmail>,
   env: Env,
   ctx: WaitUntil
 ) =>
@@ -71,7 +72,15 @@ export class JobWorkflow extends WorkflowEntrypoint<Env, JobParams> {
       () =>
         inBackground(this.env, this.ctx, async () => {
           const { runScheduledJob } = await import('scheduler/dispatch')
-          return await runScheduledJob(job, event.instanceId)
+          const result = await runScheduledJob(
+            job,
+            event.instanceId,
+            event.payload.startedAt ?? event.timestamp.getTime(),
+            event.payload.reserved
+          )
+          if (result === 'busy' && event.payload.reserved)
+            throw new NonRetryableError('Manual job reservation was lost')
+          return result
         })
     )
   }

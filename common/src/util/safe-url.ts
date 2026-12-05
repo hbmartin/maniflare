@@ -1,3 +1,5 @@
+import { isInstanceUrl } from 'common/instance-origin'
+
 // Checks for URLs that come from Users: links and images in rich text, and a
 // sign-in page's `next`. Browsers drop tabs and newlines from a URL before
 // parsing it, so `/\t/evil.com` would be `//evil.com`, another site: a URL
@@ -49,3 +51,7 @@ export function isSameOrigin(url: string, origin: string) {
     return false
   }
 }
+
+/** Frames can only load another origin's absolute HTTP(S) URL. */
+export const isSafeEmbedUrl = (url: unknown): url is string =>
+  isSafeUrl(url) && !isInstanceUrl(url)

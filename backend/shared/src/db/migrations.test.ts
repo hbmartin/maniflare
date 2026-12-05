@@ -176,7 +176,9 @@ describeSqlite('D1 migrations', () => {
       `insert into groups (id, slug, name, created_time) values
          ('aaaaaaaa-1', 'cats', 'Cats', 1),
          ('bbbbbbbb-2', 'cats', 'Cats!', 2),
-         ('cccccccc-3', 'dogs', 'Dogs', 3)`
+         ('cccccccc-3', 'dogs', 'Dogs', 3),
+         ('dddddddd-4', 'cats-62626262626262622d32-0', 'Occupied', 4),
+         ('bbbbbbbb-5', 'cats', 'Cats?', 5)`
     )
     db.exec(
       `insert into contracts (id, data) values
@@ -192,8 +194,10 @@ describeSqlite('D1 migrations', () => {
     expect(db.prepare(`select id, slug from groups order by id`).all()).toEqual(
       [
         { id: 'aaaaaaaa-1', slug: 'cats' },
-        { id: 'bbbbbbbb-2', slug: 'cats-bbbbbbbb' },
+        { id: 'bbbbbbbb-2', slug: 'cats-62626262626262622d32-1' },
+        { id: 'bbbbbbbb-5', slug: 'cats-62626262626262622d35-0' },
         { id: 'cccccccc-3', slug: 'dogs' },
+        { id: 'dddddddd-4', slug: 'cats-62626262626262622d32-0' },
       ]
     )
     const slugsOf = (id: string) =>
@@ -206,13 +210,30 @@ describeSqlite('D1 migrations', () => {
             .get(id)?.s
         )
       )
-    expect(slugsOf('m1').sort()).toEqual(['cats-bbbbbbbb', 'dogs'])
+    expect(slugsOf('m1').sort()).toEqual([
+      'cats-62626262626262622d32-1',
+      'dogs',
+    ])
     expect(slugsOf('m2')).toEqual(['cats'])
     expect(() =>
       db.exec(
-        `insert into groups (id, slug, name) values ('dddddddd-4', 'dogs', 'Dogs 2')`
+        `insert into groups (id, slug, name) values ('eeeeeeee-4', 'dogs', 'Dogs 2')`
       )
     ).toThrow(/UNIQUE/)
+  })
+
+  it('keeps existing Topic slugs when only the follow-up migrations are pending', () => {
+    const firstFollowup = '0010_bounty_runs.sql'
+    db = migratedDb(firstFollowup)
+    db.exec(`insert into groups (id, slug, name) values
+      ('old-topic', 'cats-bbbbbbbb', 'Cats')`)
+    applyMigrations(
+      db,
+      migrationFiles().filter((file) => file >= firstFollowup)
+    )
+    expect(
+      db.prepare('select slug from groups where id = ?').get('old-topic')
+    ).toEqual({ slug: 'cats-bbbbbbbb' })
   })
 
   describe('full-text search', () => {

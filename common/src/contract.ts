@@ -82,6 +82,7 @@ export type Contract<T extends AnyContractType = AnyContractType> = {
   isSubsidized?: boolean // NOTE: not backfilled, undefined = true
   /** @deprecated - try to use group-contracts table instead */
   groupSlugs?: string[]
+  groupSlugsRevision?: number
   /** @deprecated - not deprecated, only updated in native column though*/
   popularityScore: number
   /** @deprecated - not deprecated, only updated in native column though*/

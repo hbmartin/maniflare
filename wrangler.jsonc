@@ -83,6 +83,9 @@
     // Empty: emails are written to the logs.
     "EMAIL_FROM": ""
   },
-  "observability": { "enabled": true },
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true, "head_sampling_rate": 0.05 }
+  },
   "upload_source_maps": true
 }

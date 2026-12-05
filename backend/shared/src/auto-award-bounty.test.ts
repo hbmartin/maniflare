@@ -57,11 +57,66 @@ describeSqlite('auto-award-bounty', () => {
       .mockRejectedValueOnce(new Error('User is banned'))
       .mockResolvedValue({} as never)
 
-    await expect(t.run(() => autoAwardBounty())).rejects.toThrow(
-      '1 bounty awards failed'
-    )
+    await expect(
+      t.run(() =>
+        autoAwardBounty({ runId: 'bounty-run', startedAt: Date.now() })
+      )
+    ).rejects.toThrow('1 bounty awards failed')
     expect(
       jest.mocked(awardBounty).mock.calls.map(([a]) => a.toUserId)
     ).toEqual(['banned', 'helper'])
+  })
+  it('commits a successful award once across retries with another award failing', async () => {
+    const real =
+      jest.requireActual<typeof import('shared/bounty')>('shared/bounty')
+    jest.mocked(awardBounty).mockImplementation(real.awardBounty)
+    const startedAt = Date.now()
+    for (const id of ['asker', 'blocked-asker', 'helper']) {
+      t.insert('users', {
+        id,
+        name: id,
+        username: id,
+        data: id === 'blocked-asker' ? { isBannedFromPosting: true } : {},
+      })
+    }
+    for (const [id, creatorId] of [
+      ['eligible', 'asker'],
+      ['blocked', 'blocked-asker'],
+    ]) {
+      t.insert('contracts', {
+        id,
+        data: {
+          id,
+          creatorId,
+          outcomeType: 'BOUNTIED_QUESTION',
+          mechanism: 'none',
+          bountyLeft: 1000,
+          isAutoBounty: true,
+          createdTime: startedAt - 3 * DAY_MS,
+        },
+      })
+      t.insert('contract_comments', {
+        contract_id: id,
+        comment_id: id,
+        likes: 1,
+        data: { id, contractId: id, userId: 'helper', createdTime: startedAt },
+      })
+    }
+
+    const run = () =>
+      t.run(() => autoAwardBounty({ runId: 'same-attempt', startedAt }))
+    await expect(run()).rejects.toThrow('1 bounty awards failed')
+    await expect(run()).rejects.toThrow('1 bounty awards failed')
+    expect(
+      t.query("select amount from txns where category = 'BOUNTY_AWARDED'")
+    ).toEqual([{ amount: 50 }])
+    expect(t.query("select balance from users where id = 'helper'")).toEqual([
+      { balance: 50 },
+    ])
+    expect(
+      t.query(
+        "select data ->> 'bountyLeft' as left from contracts where id = 'eligible'"
+      )
+    ).toEqual([{ left: 950 }])
   })
 })

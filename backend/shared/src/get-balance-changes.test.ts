@@ -18,9 +18,12 @@ type Props = {
   offset: number
   changeType?: string
 }
-const handler = getBalanceChanges as unknown as (
-  props: Props
-) => Promise<AnyBalanceChangeType[]>
+const handler = (props: Props, viewer = props.userId) =>
+  getBalanceChanges(
+    props as never,
+    { uid: viewer, role: null, creds: { kind: 'session' } },
+    new Request('http://test')
+  ) as Promise<AnyBalanceChangeType[]>
 
 const ME = 'me'
 const T0 = Date.parse('2026-06-01T00:00:00Z')
@@ -381,7 +384,7 @@ describeSqlite('get-balance-changes', () => {
     expect(times).toEqual([...times].sort((a, b) => b - a))
   })
 
-  it('names the answer only on public multiple choice markets', async () => {
+  it('names answers in the owner’s history and hides unlisted activity from others', async () => {
     const full = await fullLog({ userId: ME, after: 0 })
     const byKey = new Map(full.map((c) => [c.key, c]))
     expect(byKey.get('liq-0')).toMatchObject({
@@ -390,9 +393,14 @@ describeSqlite('get-balance-changes', () => {
       contract: { question: 'Question mc', slug: 'mc' },
     })
     expect(byKey.get('hidden-liq-0')).toMatchObject({
-      answerText: undefined,
-      contract: { question: '[unlisted question]', slug: '' },
+      answerText: 'Answer hidden-a0',
+      contract: { question: 'Question hidden-mc', slug: 'hidden-mc' },
     })
+    const observer = await handler(
+      { userId: ME, after: 0, limit: 1000, offset: 0 },
+      'friend'
+    )
+    expect(keysOf(observer)).not.toContain('hidden-liq-0')
     expect(byKey.get('in-0')).toMatchObject({
       user: { username: 'friend', name: 'Friend' },
     })

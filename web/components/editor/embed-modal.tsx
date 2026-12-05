@@ -7,30 +7,32 @@ import { Row } from '../layout/row'
 import { Spacer } from '../layout/spacer'
 import toast from 'react-hot-toast'
 
+import { isSafeEmbedUrl } from 'common/util/safe-url'
+
 type EmbedPattern = {
   // Regex should have a single capture group.
   regex: RegExp
   rewrite: (text: string) => string
 }
 
-function isSafeIframeSrc(html: string): boolean {
-  const srcMatch = html.match(/src\s*=\s*["']([^"']+)["']/)
-  if (!srcMatch) return false
-  try {
-    const url = new URL(srcMatch[1], 'https://placeholder.invalid')
-    return url.protocol === 'https:' || url.protocol === 'http:'
-  } catch {
-    return false
-  }
+const xPost = /^https?:\/\/(?:twitter|x)\.com\/.*\/status\/(\d+)/
+
+function validatedIframe(html: string) {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const src = doc.querySelector('iframe')?.getAttribute('src')
+  if (!isSafeEmbedUrl(src)) return null
+  const iframe = doc.createElement('iframe')
+  iframe.setAttribute('src', src)
+  return iframe.outerHTML
 }
 
 const embedPatterns: EmbedPattern[] = [
   {
     regex: /^(<iframe.*<\/iframe>)$/,
-    rewrite: (text: string) => (isSafeIframeSrc(text) ? text : ''),
+    rewrite: (text: string) => text,
   },
   {
-    regex: /^https?:\/\/(?:twitter|x)\.com\/.*\/status\/(\d+)/,
+    regex: xPost,
     // Hack: append a leading 't', to prevent tweetId from being interpreted as a number.
     // If it's a number, there may be numeric precision issues.
     rewrite: (id) => `<tiptap-tweet tweetid="t${id}"></tiptap-tweet>`,
@@ -100,7 +102,8 @@ function embedCode(text: string) {
   for (const pattern of embedPatterns) {
     const match = text.match(pattern.regex)
     if (match) {
-      return pattern.rewrite(match[1])
+      const html = pattern.rewrite(match[1])
+      return pattern.regex === xPost ? html : validatedIframe(html)
     }
   }
 
@@ -108,7 +111,7 @@ function embedCode(text: string) {
   const match = text.match(urlPattern)
   // If it's a URL, check against the allowed domains
   if (match && isAllowedDomain(match[1])) {
-    return `<iframe src="${match[1]}"></iframe>`
+    return validatedIframe(`<iframe src="${match[1]}"></iframe>`)
   }
   return null
 }
@@ -121,6 +124,7 @@ export function EmbedModal(props: {
   const { editor, open, setOpen } = props
   const [input, setInput] = useState('')
   const embed = embedCode(input)
+  const isXPost = xPost.test(input)
 
   return (
     <Modal open={open} setOpen={setOpen}>
@@ -129,7 +133,7 @@ export function EmbedModal(props: {
           htmlFor="embed"
           className="text-ink-700 block text-sm font-medium"
         >
-          Embed a Youtube video, Tweet, or other link
+          Embed a YouTube video or page, or link an X post
         </label>
         <input
           type="text"
@@ -142,7 +146,9 @@ export function EmbedModal(props: {
         />
 
         {embed && (
-          <div className="text-ink-500 text-sm">Embed preview ready</div>
+          <div className="text-ink-500 text-sm">
+            {isXPost ? 'X post link ready' : 'Embed ready'}
+          </div>
         )}
         <Spacer h={2} />
 
@@ -160,7 +166,7 @@ export function EmbedModal(props: {
               }
             }}
           >
-            Embed
+            {isXPost ? 'Insert link' : 'Embed'}
           </Button>
           <Button
             color="gray"

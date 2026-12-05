@@ -14,7 +14,13 @@ import {
   updateContractNativeColumns,
 } from 'shared/supabase/contracts'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { FieldVal } from 'shared/supabase/utils'
+import { getOpenLimitOrdersForUser } from 'shared/expire-limit-orders'
+import { cancelLimitOrdersQuery } from 'shared/supabase/bets'
+import {
+  broadcastOrders,
+  broadcastUpdatedContract,
+} from 'shared/websockets/helpers'
+import { FieldVal, updateData } from 'shared/supabase/utils'
 import { anythingToRichText } from 'shared/tiptap'
 import { getContract, log } from 'shared/utils'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
@@ -139,37 +145,61 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
       creatorBannedFromBetting,
       lastUpdatedTime: Date.now(),
     })
-    await updateContract(pg, contractId, {
+    const dataUpdate = {
       ...update,
       coverImageUrl:
         coverImageUrl === null
           ? FieldVal.delete()
           : update.coverImageUrl || undefined,
-    })
+    }
     const homePageScoreAdjustmentExpiresAt =
       homePageScoreAdjustment != null && homePageScoreAdjustmentDays != null
         ? Date.now() + homePageScoreAdjustmentDays * DAY_MS
         : null
-    if (isUpdatingHomePageScoreAdjustment) {
-      await updateContractNativeColumns(pg, contractId, {
-        home_page_score_adjustment: homePageScoreAdjustment,
-        home_page_score_adjustment_expires_at: homePageScoreAdjustmentExpiresAt,
+    if (creatorBannedFromBetting !== undefined || visibility !== undefined) {
+      await pg.tx(async (tx) => {
+        const orders = creatorBannedFromBetting
+          ? await getOpenLimitOrdersForUser(tx, contractId, contract.creatorId)
+          : []
+        const { query, bets } = cancelLimitOrdersQuery(orders)
+        await updateData(tx, 'contracts', 'id', {
+          id: contractId,
+          ...dataUpdate,
+        })
+        if (isUpdatingHomePageScoreAdjustment) {
+          await tx.none(
+            `update contracts set home_page_score_adjustment = $2,
+             home_page_score_adjustment_expires_at = $3 where id = $1`,
+            [
+              contractId,
+              homePageScoreAdjustment,
+              homePageScoreAdjustmentExpiresAt,
+            ]
+          )
+        }
+        if (orders.length) await tx.multi(query)
+        tx.afterCommit(() => {
+          broadcastUpdatedContract(visibility ?? contract.visibility, {
+            id: contractId,
+            ...update,
+            ...(coverImageUrl === null && { coverImageUrl: null }),
+            ...(isUpdatingHomePageScoreAdjustment && {
+              homePageScoreAdjustment,
+              homePageScoreAdjustmentExpiresAt,
+            }),
+          } as Partial<Contract> & { id: string })
+          broadcastOrders(bets)
+        })
       })
-    }
-
-    // Cancel creator's open limit orders when banning from betting
-    if (creatorBannedFromBetting === true) {
-      const { cancelOpenLimitOrdersCommand } = await import(
-        'shared/expire-limit-orders'
-      )
-      const cancelled = await cancelOpenLimitOrdersCommand({
-        contractId,
-        userId: contract.creatorId,
-      })
-      if (cancelled.length > 0)
-        log(
-          `Cancelled ${cancelled.length} limit orders for creator ${contract.creatorId} on contract ${contractId}`
-        )
+    } else {
+      await updateContract(pg, contractId, dataUpdate)
+      if (isUpdatingHomePageScoreAdjustment) {
+        await updateContractNativeColumns(pg, contractId, {
+          home_page_score_adjustment: homePageScoreAdjustment,
+          home_page_score_adjustment_expires_at:
+            homePageScoreAdjustmentExpiresAt,
+        })
+      }
     }
 
     log(`updated fields: ${Object.keys(fields).join(', ')}`)

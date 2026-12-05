@@ -10,7 +10,7 @@ import type {
   Workflow,
 } from '@cloudflare/workers-types'
 
-import type { EmailJob } from 'shared/email/send'
+import type { QueuedEmail } from 'shared/email/send'
 import type { JobParams } from 'shared/jobs/run-job'
 
 /** The Worker's bindings, vars and secrets, as declared in wrangler.jsonc. */
@@ -27,7 +27,7 @@ export interface Env {
   /** Cloudflare Email Service. */
   EMAIL?: SendEmail
   /** Notification emails, sent one by one by the queue consumer. */
-  EMAIL_QUEUE?: Queue<EmailJob>
+  EMAIL_QUEUE?: Queue<QueuedEmail>
   /** Workers Analytics Engine: what track() records. */
   ANALYTICS?: AnalyticsEngineDataset
 

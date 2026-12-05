@@ -8,7 +8,6 @@ import { AuthProvider, AuthUser } from 'web/components/auth-context'
 import { useHasLoaded } from 'web/hooks/use-has-loaded'
 import { useIOSBodyFix } from 'web/hooks/use-ios-body-fix'
 import { useMobileScrollRestoration } from 'web/hooks/use-mobile-scroll-restoration'
-import { useRefreshAllClients } from 'web/hooks/use-refresh-all-clients'
 import { ThemeProvider } from 'web/hooks/use-theme'
 import {
   DEFAULT_INSTANCE,
@@ -39,7 +38,6 @@ function MyApp({
   // it again is harmless.
   setInstanceTimezoneSource(() => instance.timezone)
   useHasLoaded()
-  useRefreshAllClients()
   useIOSBodyFix()
   useMobileScrollRestoration()
 

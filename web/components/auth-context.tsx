@@ -14,6 +14,7 @@ import { useEffectCheckEquality } from 'web/hooks/use-effect-check-equality'
 import { useStateCheckEquality } from 'web/hooks/use-state-check-equality'
 import { useWebsocketPrivateUser, useWebsocketUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
+import { useRefreshAllClients } from 'web/hooks/use-refresh-all-clients'
 import { setSignedInUserId } from 'web/lib/auth/signed-in-user'
 import { safeLocalStorage } from 'web/lib/util/local'
 import { Row } from './layout/row'
@@ -76,9 +77,10 @@ export function AuthProvider(props: {
   useEffect(() => {
     let current = true
     // Changes broadcast while it loads are applied on top of what it read.
-    const changes = shownUserId.current
-      ? trackUserChanges(shownUserId.current)
-      : undefined
+    const changes =
+      serverUser?.user && shownUserId.current
+        ? trackUserChanges(shownUserId.current)
+        : undefined
     loadSignedInUser()
       .then((loaded) => {
         if (!current || loaded === undefined) return
@@ -103,7 +105,9 @@ export function AuthProvider(props: {
   const uid = authUser ? authUser.user.id : authUser
   setSignedInUserId(uid ?? undefined)
 
-  const listenUser = useWebsocketUser(uid ?? undefined)
+  const realtimeUid = authLoaded ? uid ?? undefined : serverUser?.user.id
+  useRefreshAllClients(!!realtimeUid)
+  const listenUser = useWebsocketUser(realtimeUid)
   useEffectCheckEquality(() => {
     if (authLoaded && listenUser) {
       if (user) {
@@ -114,7 +118,7 @@ export function AuthProvider(props: {
     }
   }, [authLoaded, listenUser])
 
-  const listenPrivateUser = useWebsocketPrivateUser(uid ?? undefined)
+  const listenPrivateUser = useWebsocketPrivateUser(realtimeUid)
   useEffectCheckEquality(() => {
     if (authLoaded && listenPrivateUser) setPrivateUser(listenPrivateUser)
   }, [authLoaded, listenPrivateUser])

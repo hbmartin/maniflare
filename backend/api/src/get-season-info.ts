@@ -26,5 +26,6 @@ export const getSeasonInfo: APIHandler<'get-season-info'> = async (props) => {
     startTime: seasonStart,
     endTime,
     status,
+    standingsPublishedAt: boundaries.standingsPublishedAt,
   }
 }
