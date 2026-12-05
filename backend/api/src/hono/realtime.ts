@@ -2,7 +2,7 @@ import type { Context } from 'hono'
 
 import { APIError } from 'common/api/utils'
 import {
-  REALTIME_AUTHORIZED_AT_HEADER,
+  REALTIME_AUTH_GENERATION_HEADER,
   REALTIME_UID_HEADER,
   realtimeStub,
 } from 'shared/realtime/client'
@@ -19,11 +19,10 @@ export async function connectRealtime(c: Context<AppEnv>) {
   // A browser sends the session cookie on a websocket opened from any site.
   if (!fromThisSite(c.req.raw))
     throw new APIError(403, 'Websockets from other sites are refused')
-  const startedAt = Date.now()
-  const { uid } = await requireMember(c)
+  const { uid, authGeneration } = await requireMember(c)
   const headers = new Headers(c.req.raw.headers)
   headers.set(REALTIME_UID_HEADER, uid)
-  headers.set(REALTIME_AUTHORIZED_AT_HEADER, String(startedAt))
+  headers.set(REALTIME_AUTH_GENERATION_HEADER, String(authGeneration))
   return realtimeStub(c.env).fetch(new Request(c.req.raw, { headers }))
 }
 

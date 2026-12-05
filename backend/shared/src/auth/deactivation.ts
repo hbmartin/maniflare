@@ -1,10 +1,9 @@
-import type { KVNamespace } from '@cloudflare/workers-types'
-
 import { APIError } from 'common/api/utils'
 import { DbError, type Queryable } from 'shared/db/client'
+import { NOW_MS } from 'shared/db/sql'
 import { log } from 'shared/monitoring/log'
 import { realtimeStub } from 'shared/realtime/client'
-import { tryGetContext } from 'shared/runtime/context'
+import type { Env } from 'shared/runtime/env'
 
 // Deactivation: a User can no longer sign in or act, and every session and
 // API key they had is revoked. Their Markets, Bets and comments stay. An
@@ -18,9 +17,11 @@ import { tryGetContext } from 'shared/runtime/context'
 // fails, the finish-deactivations job retries it, and a reactivation
 // finishes it first.
 
+type CleanupBindings = Pick<Env, 'KV' | 'REALTIME'>
+
 export async function deactivateUser(
   db: Queryable,
-  kv: KVNamespace,
+  env: CleanupBindings,
   userId: string,
   opts: {
     assert?: string
@@ -41,11 +42,12 @@ export async function deactivateUser(
         )
       }
       await tx.none(
-        `update users set deactivated_time = coalesce(deactivated_time, $2),
-         auth_revoked_before = case when deactivated_time is null then $2
+        `update users set deactivated_time = coalesce(deactivated_time, ${NOW_MS}),
+         auth_revoked_before = case when deactivated_time is null
+           then max(${NOW_MS}, coalesce(auth_revoked_before, 0) + 1)
            else coalesce(auth_revoked_before, deactivated_time) end
          where id = $1`,
-        [userId, Date.now()]
+        [userId]
       )
       if (opts.assert) tx.assert(opts.assert)
       await tx.none(
@@ -69,7 +71,7 @@ export async function deactivateUser(
   }
 
   try {
-    await finishDeactivationCleanup(db, kv, userId)
+    await finishDeactivationCleanup(db, env, userId)
   } catch (error) {
     // The Deactivation stands: each request checks it. The
     // finish-deactivations job retries the rest.
@@ -82,9 +84,9 @@ export async function deactivateUser(
  * KV copies, and the User's open websockets. Throws if it couldn't, keeping
  * the deactivation_cleanup row for the next try.
  */
-export async function finishDeactivationCleanup(
+async function finishDeactivationCleanup(
   db: Queryable,
-  kv: KVNamespace,
+  env: CleanupBindings,
   userId: string
 ) {
   const cleanup = await db.oneOrNone<{
@@ -98,10 +100,17 @@ export async function finishDeactivationCleanup(
 
   // Token keys are unique to the old sessions. The shared session list can
   // expire on its own, without a retry risking a new session's list.
-  await Promise.all(cleanup.session_tokens.map((token) => kv.delete(token)))
-  const env = tryGetContext()?.env
-  if (env?.REALTIME)
-    await realtimeStub(env).disconnectUser(userId, cleanup.cutoff)
+  const [realtime, ...sessions] = await Promise.allSettled([
+    (async () => realtimeStub(env).disconnectUser(userId, cleanup.cutoff))(),
+    ...cleanup.session_tokens.map(async (token) => env.KV.delete(token)),
+  ])
+  const failedSessions = sessions.filter(
+    (result) => result.status === 'rejected'
+  ).length
+  if (realtime.status === 'rejected' || failedSessions)
+    throw new Error(
+      `Cleanup failed (Realtime: ${realtime.status}, KV session deletions failed: ${failedSessions})`
+    )
   await db.none(
     'delete from deactivation_cleanup where user_id = $1 and cutoff = $2',
     [userId, cleanup.cutoff]
@@ -111,30 +120,34 @@ export async function finishDeactivationCleanup(
 /** Finishes every Deactivation whose cleanup failed. */
 export async function finishPendingDeactivations(
   db: Queryable,
-  kv: KVNamespace
+  env: CleanupBindings
 ) {
   const userIds = await db.map(
     'select user_id from deactivation_cleanup',
     [],
     (r) => r.user_id as string
   )
+  let pending = 0
   for (const userId of userIds) {
     try {
-      await finishDeactivationCleanup(db, kv, userId)
+      await finishDeactivationCleanup(db, env, userId)
     } catch (error) {
+      pending++
       log.error('Deactivation cleanup still pending', { userId, error })
     }
   }
+  if (pending)
+    throw new Error(`Deactivation cleanup still pending for ${pending} user(s)`)
 }
 
 export async function reactivateUser(
   db: Queryable,
-  kv: KVNamespace,
+  env: CleanupBindings,
   userId: string
 ) {
   // Their old sessions must be gone before they can sign in again.
   try {
-    await finishDeactivationCleanup(db, kv, userId)
+    await finishDeactivationCleanup(db, env, userId)
   } catch (error) {
     log.error('Deactivation cleanup pending', { userId, error })
     throw new APIError(

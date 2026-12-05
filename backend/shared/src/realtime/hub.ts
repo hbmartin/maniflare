@@ -31,7 +31,7 @@ export type SocketAttachment = {
   uid: string
   /** When the socket last sent a message. */
   seen: number
-  authorizedAt?: number
+  authGeneration: number
 }
 
 /** What the hub needs of the Durable Object's state. */
@@ -55,11 +55,6 @@ export const PONG = 'pong'
 /** A socket that has sent nothing, not even a ping, for this long is closed. */
 export const STALE_MS = 60_000
 export const MAX_TOPICS_PER_SOCKET = 1000
-/**
- * How long a Deactivation's cutoff is kept: far longer than the User check of
- * a socket being accepted, after which D1 refuses their old sessions itself.
- */
-export const REVOCATION_MS = 60 * 60_000
 const MAX_TOPIC_LENGTH = 200
 
 /** Closed by the hub: no heartbeat, or the User was Deactivated. */
@@ -104,36 +99,32 @@ export class RealtimeHub {
     state.sql.exec(
       `create index if not exists subscriptions_sid on subscriptions (sid)`
     )
-    // The latest cutoff each Deactivated User's sockets were closed at, so a
-    // socket whose User check was in flight meanwhile isn't accepted after.
+    // Keep the latest generation from each User's Deactivation across wakes
+    // so an outstanding User check can't admit an old socket.
     state.sql.exec(
       `create table if not exists revocations (
         uid text primary key,
-        cutoff integer not null,
-        recorded_at integer not null
+        generation integer not null
       ) without rowid`
     )
   }
 
-  /**
-   * Whether a socket authorized at `authorizedAt` may still be accepted: not
-   * if its User was disconnected since, as while the object checked them.
-   */
-  admits(uid: string, authorizedAt: number) {
+  /** Whether the User's generation is still current after the D1 check. */
+  admits(uid: string, authGeneration: number) {
     const [revoked] = this.state.sql
-      .exec(`select cutoff from revocations where uid = ?`, uid)
-      .toArray() as { cutoff: number }[]
-    return !revoked || revoked.cutoff < authorizedAt
+      .exec(`select generation from revocations where uid = ?`, uid)
+      .toArray() as { generation: number }[]
+    return !revoked || authGeneration >= revoked.generation
   }
 
   /** A new socket's attachment. */
   attachment(
     sid: string,
     uid: string,
-    now = Date.now(),
-    authorizedAt = now
+    authGeneration: number,
+    now = Date.now()
   ): SocketAttachment {
-    return { sid, uid, seen: now, authorizedAt }
+    return { sid, uid, seen: now, authGeneration }
   }
 
   /** Handles a message from a socket, and returns the reply to send it. */
@@ -243,30 +234,29 @@ export class RealtimeHub {
   }
 
   /**
-   * Closes every socket of a User authorized by `cutoff`, as on their
-   * Deactivation, and refuses any such socket still to be accepted.
+   * Sets the User's minimum generation and closes their older sockets.
    */
-  disconnectUser(uid: string, cutoff = Date.now(), now = Date.now()) {
-    this.state.sql.exec(
-      `insert into revocations (uid, cutoff, recorded_at) values (?, ?, ?)
-      on conflict (uid) do update set
-        cutoff = max(cutoff, excluded.cutoff),
-        recorded_at = excluded.recorded_at`,
-      uid,
-      cutoff,
-      now
-    )
+  disconnectUser(uid: string, authGeneration: number) {
+    const [revoked] = this.state.sql
+      .exec(
+        `insert into revocations (uid, generation) values (?, ?)
+        on conflict (uid) do update set
+          generation = max(generation, excluded.generation)
+        returning generation`,
+        uid,
+        authGeneration
+      )
+      .toArray() as { generation: number }[]
     const sockets = this.state
       .getWebSockets(userTag(uid))
-      .filter((ws) => (attachmentOf(ws).authorizedAt ?? 0) <= cutoff)
+      .filter((ws) => attachmentOf(ws).authGeneration < revoked.generation)
     this.forget(sockets.map((ws) => attachmentOf(ws).sid))
     for (const ws of sockets) closeQuietly(ws, CLOSE_DEACTIVATED, 'Deactivated')
   }
 
   /**
    * Closes the sockets that have gone quiet, and forgets the topics of any
-   * socket no longer open, and revocations old enough that D1 refuses the
-   * socket by itself. Returns how many sockets stay open.
+   * socket no longer open. Returns how many sockets stay open.
    */
   sweep(now = Date.now()) {
     const open: string[] = []
@@ -280,10 +270,6 @@ export class RealtimeHub {
       `delete from subscriptions
       where sid not in (select value from json_each(?))`,
       JSON.stringify(open)
-    )
-    this.state.sql.exec(
-      `delete from revocations where recorded_at < ?`,
-      now - REVOCATION_MS
     )
     return open.length
   }

@@ -25,7 +25,7 @@ export const deleteMe: APIHandler<'me/delete'> = async (body, auth) => {
   try {
     // Checked in the same batch, so the last two Admins leaving at once
     // can't both go.
-    await deactivateUser(pg, getEnv().KV, auth.uid, {
+    await deactivateUser(pg, getEnv(), auth.uid, {
       assert: NO_ACTIVE_ADMIN,
     })
   } catch (e) {

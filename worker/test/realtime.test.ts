@@ -8,6 +8,7 @@ import {
   json,
   member,
   operatorMember,
+  signIn,
   type Member,
 } from './helpers'
 
@@ -268,5 +269,27 @@ describe('realtime', () => {
     // And they can't open another.
     const { response } = await connect(cat)
     expect(response.status).toBe(401)
+
+    await json(
+      await apiCall(operator, 'admin-reactivate-user', { userId: cat.id })
+    )
+    const cookie = await signIn('cat@example.test')
+    const { client: session } = await connect({ ...cat, cookie })
+    expect(await session!.request({ type: 'ping' })).toMatchObject({
+      success: true,
+    })
+
+    const { key } = await json<{ key: string }>(
+      await call('/api/auth/api-key/create', {
+        cookie,
+        body: { name: 'Realtime' },
+      })
+    )
+    const { client: keyClient } = await connect(null, {
+      authorization: `Key ${key}`,
+    })
+    expect(await keyClient!.request({ type: 'ping' })).toMatchObject({
+      success: true,
+    })
   })
 })

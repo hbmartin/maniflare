@@ -103,7 +103,8 @@ function NewKey(props: { apiKey: string; onDone: () => void }) {
                 await navigator.clipboard.writeText(apiKey)
               // Outside a secure context, as over http to a LAN address,
               // there is no navigator.clipboard: copy a selected textarea.
-              else if (!copyToClipboard(apiKey)) throw new Error('Not copied')
+              else if (copyToClipboard(apiKey) !== true)
+                throw new Error('Not copied')
               toast.success('Copied to clipboard')
             } catch {
               toast.error(

@@ -58,7 +58,7 @@ export const deactivateUserByAdmin: APIHandler<
   if (!user) throw new APIError(404, 'User not found')
   if (user.role === 'admin')
     throw new APIError(403, 'Remove their Admin role first')
-  await deactivateUser(pg, getEnv().KV, userId, { adminId: auth.uid })
+  await deactivateUser(pg, getEnv(), userId, { adminId: auth.uid })
   log('deactivated user', { userId, by: auth.uid })
   await trackPublicEvent(auth.uid, 'deactivate user', { userId })
   return { success: true }
@@ -68,7 +68,7 @@ export const reactivateUserByAdmin: APIHandler<
   'admin-reactivate-user'
 > = async ({ userId }, auth) => {
   throwErrorIfNotAdmin(auth)
-  await reactivateUser(createSupabaseDirectClient(), getEnv().KV, userId)
+  await reactivateUser(createSupabaseDirectClient(), getEnv(), userId)
   log('reactivated user', { userId, by: auth.uid })
   await trackPublicEvent(auth.uid, 'reactivate user', { userId })
   return { success: true }
