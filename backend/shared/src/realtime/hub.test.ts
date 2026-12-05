@@ -1,4 +1,4 @@
-import { emptySqlite, sqliteAvailable } from 'shared/test/d1'
+import { emptySqlite, sqliteAvailable, type SqliteDb } from 'shared/test/d1'
 import {
   CLOSE_DEACTIVATED,
   CLOSE_STALE,
@@ -26,10 +26,8 @@ describeSqlite('RealtimeHub', () => {
   let sockets: FakeSocket[]
   let hub: RealtimeHub
 
-  beforeEach(() => {
-    sockets = []
-    const db = emptySqlite()
-    hub = new RealtimeHub({
+  const hubOver = (db: SqliteDb) =>
+    new RealtimeHub({
       sql: {
         exec: (query, ...bindings) => {
           const rows = db.prepare(query).all(...bindings)
@@ -40,6 +38,10 @@ describeSqlite('RealtimeHub', () => {
         sockets.filter((s) => !s.closed && (!tag || s.tags.includes(tag))),
       lastPing: (ws) => (ws as FakeSocket).pingedAt ?? null,
     })
+
+  beforeEach(() => {
+    sockets = []
+    hub = hubOver(emptySqlite())
   })
 
   const connect = (
@@ -230,6 +232,26 @@ describeSqlite('RealtimeHub', () => {
     expect(fresh.closed).toBeUndefined()
 
     hub.sweep(Date.now() + 24 * 60 * STALE_MS)
+    expect(hub.admits('ann', 1)).toBe(false)
+    expect(hub.admits('ann', 2)).toBe(true)
+  })
+
+  it('replaces the timestamp revocations an earlier version kept', () => {
+    const db = emptySqlite()
+    db.exec(`create table revocations (
+      uid text primary key,
+      cutoff integer not null,
+      recorded_at integer not null
+    ) without rowid;
+    insert into revocations values ('ann', ${Date.now()}, ${Date.now()})`)
+    hub = hubOver(db)
+
+    expect(hub.admits('ann', 0)).toBe(true)
+    const old = connect('old', 'ann', Date.now(), 1)
+    const fresh = connect('fresh', 'ann', Date.now(), 2)
+    hub.disconnectUser('ann', 2)
+    expect(old.closed?.code).toBe(CLOSE_DEACTIVATED)
+    expect(fresh.closed).toBeUndefined()
     expect(hub.admits('ann', 1)).toBe(false)
     expect(hub.admits('ann', 2)).toBe(true)
   })

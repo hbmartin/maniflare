@@ -1,3 +1,5 @@
+import { uniq } from 'lodash'
+
 import { APIError } from 'common/api/utils'
 import { DbError, type Queryable } from 'shared/db/client'
 import { NOW_MS } from 'shared/db/sql'
@@ -104,13 +106,22 @@ async function finishDeactivationCleanup(
     (async () => realtimeStub(env).disconnectUser(userId, cleanup.cutoff))(),
     ...cleanup.session_tokens.map(async (token) => env.KV.delete(token)),
   ])
-  const failedSessions = sessions.filter(
-    (result) => result.status === 'rejected'
-  ).length
-  if (realtime.status === 'rejected' || failedSessions)
-    throw new Error(
-      `Cleanup failed (Realtime: ${realtime.status}, KV session deletions failed: ${failedSessions})`
-    )
+  const failedSessions = sessions.flatMap((result) =>
+    result.status === 'rejected' ? [messageOf(result.reason)] : []
+  )
+  const failures = [
+    ...(realtime.status === 'rejected'
+      ? [`Realtime: ${messageOf(realtime.reason)}`]
+      : []),
+    ...(failedSessions.length
+      ? [
+          `KV deletion failed for ${failedSessions.length} of ${
+            sessions.length
+          } session(s): ${uniq(failedSessions).join(', ')}`,
+        ]
+      : []),
+  ]
+  if (failures.length) throw new Error(`Cleanup failed: ${failures.join('; ')}`)
   await db.none(
     'delete from deactivation_cleanup where user_id = $1 and cutoff = $2',
     [userId, cleanup.cutoff]
@@ -127,18 +138,24 @@ export async function finishPendingDeactivations(
     [],
     (r) => r.user_id as string
   )
-  let pending = 0
+  const failures: string[] = []
   for (const userId of userIds) {
     try {
       await finishDeactivationCleanup(db, env, userId)
     } catch (error) {
-      pending++
+      failures.push(messageOf(error))
       log.error('Deactivation cleanup still pending', { userId, error })
     }
   }
-  if (pending)
-    throw new Error(`Deactivation cleanup still pending for ${pending} user(s)`)
+  // The job's last_error is this message: say why, not only how many.
+  if (failures.length)
+    throw new Error(
+      `Deactivation cleanup still pending for ${failures.length} user(s); first: ${failures[0]}`
+    )
 }
+
+const messageOf = (error: unknown) =>
+  error instanceof Error ? error.message : String(error)
 
 export async function reactivateUser(
   db: Queryable,

@@ -245,6 +245,8 @@ describeSqlite('D1 migrations', () => {
       values ('ann', 1, 1, 'c')`)
 
     applyMigrations(db, [migration])
+    // As where an earlier 0014 had made the index already.
+    expect(() => applyMigrations(db, [migration])).not.toThrow()
 
     expect(
       db

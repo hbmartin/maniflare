@@ -99,10 +99,14 @@ export class RealtimeHub {
     state.sql.exec(
       `create index if not exists subscriptions_sid on subscriptions (sid)`
     )
+    // An earlier version kept timestamp cutoffs in `revocations`. They mean
+    // nothing to generations, and only guarded the seconds a socket's User
+    // check ran: D1 refuses a Deactivated User by itself.
+    state.sql.exec(`drop table if exists revocations`)
     // Keep the latest generation from each User's Deactivation across wakes
     // so an outstanding User check can't admit an old socket.
     state.sql.exec(
-      `create table if not exists revocations (
+      `create table if not exists revoked_generations (
         uid text primary key,
         generation integer not null
       ) without rowid`
@@ -112,7 +116,7 @@ export class RealtimeHub {
   /** Whether the User's generation is still current after the D1 check. */
   admits(uid: string, authGeneration: number) {
     const [revoked] = this.state.sql
-      .exec(`select generation from revocations where uid = ?`, uid)
+      .exec(`select generation from revoked_generations where uid = ?`, uid)
       .toArray() as { generation: number }[]
     return !revoked || authGeneration >= revoked.generation
   }
@@ -239,7 +243,7 @@ export class RealtimeHub {
   disconnectUser(uid: string, authGeneration: number) {
     const [revoked] = this.state.sql
       .exec(
-        `insert into revocations (uid, generation) values (?, ?)
+        `insert into revoked_generations (uid, generation) values (?, ?)
         on conflict (uid) do update set
           generation = max(generation, excluded.generation)
         returning generation`,
