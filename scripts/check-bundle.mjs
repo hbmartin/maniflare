@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { stripVTControlCharacters } from 'node:util'
 
 const BUDGET_KIB = 8 * 1024
 
@@ -24,7 +25,7 @@ const result = spawnSync(
   }
 )
 rmSync(outdir, { recursive: true, force: true })
-const output = `${result.stdout}\n${result.stderr}`
+const output = stripVTControlCharacters(`${result.stdout}\n${result.stderr}`)
 if (result.status !== 0) {
   console.error(output)
   process.exit(result.status ?? 1)

@@ -7,7 +7,6 @@ import {
   STALE_MS,
   socketTags,
   type RealtimeSocket,
-  type SocketAttachment,
 } from './hub'
 
 // The hub over node:sqlite, with sockets as plain objects: what each was
@@ -50,12 +49,7 @@ describeSqlite('RealtimeHub', () => {
     now = Date.now(),
     authGeneration = 0
   ) => {
-    let attachment: SocketAttachment = hub.attachment(
-      sid,
-      uid,
-      authGeneration,
-      now
-    )
+    let attachment: unknown = hub.attachment(sid, uid, authGeneration, now)
     const socket: FakeSocket = {
       tags: socketTags(sid, uid),
       sent: [],
@@ -66,7 +60,7 @@ describeSqlite('RealtimeHub', () => {
         this.closed = { code, reason }
       },
       serializeAttachment: (value) => {
-        attachment = value as SocketAttachment
+        attachment = value
       },
       deserializeAttachment: () => attachment,
     }
@@ -236,20 +230,39 @@ describeSqlite('RealtimeHub', () => {
     expect(hub.admits('ann', 2)).toBe(true)
   })
 
-  it('replaces the timestamp revocations an earlier version kept', () => {
+  it('replaces timestamp revocations and disconnects legacy sockets for the deactivated User', () => {
     const db = emptySqlite()
+    const now = Date.now()
     db.exec(`create table revocations (
       uid text primary key,
       cutoff integer not null,
       recorded_at integer not null
     ) without rowid;
-    insert into revocations values ('ann', ${Date.now()}, ${Date.now()})`)
+    insert into revocations values ('ann', ${now}, ${now});
+    create table subscriptions (
+      topic text not null,
+      sid text not null,
+      primary key (topic, sid)
+    ) without rowid;
+    insert into subscriptions values ('global', 'legacy-ann'), ('global', 'legacy-bob')`)
+    const connectLegacy = (sid: string, uid: string) => {
+      const socket = connect(sid, uid, now)
+      socket.serializeAttachment({ sid, uid, seen: now, authorizedAt: now })
+      return socket
+    }
+    const legacy = connectLegacy('legacy-ann', 'ann')
+    const otherLegacy = connectLegacy('legacy-bob', 'bob')
     hub = hubOver(db)
 
     expect(hub.admits('ann', 0)).toBe(true)
-    const old = connect('old', 'ann', Date.now(), 1)
-    const fresh = connect('fresh', 'ann', Date.now(), 2)
+    const old = connect('old', 'ann', now, 1)
+    const fresh = connect('fresh', 'ann', now, 2)
     hub.disconnectUser('ann', 2)
+    expect(legacy.closed?.code).toBe(CLOSE_DEACTIVATED)
+    expect(otherLegacy.closed).toBeUndefined()
+    expect(
+      db.prepare('select sid from subscriptions order by sid').all()
+    ).toEqual([{ sid: 'legacy-bob' }])
     expect(old.closed?.code).toBe(CLOSE_DEACTIVATED)
     expect(fresh.closed).toBeUndefined()
     expect(hub.admits('ann', 1)).toBe(false)
