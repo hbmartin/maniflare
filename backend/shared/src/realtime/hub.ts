@@ -34,6 +34,11 @@ export type SocketAttachment = {
   authGeneration: number
 }
 
+type StoredSocketAttachment = Omit<SocketAttachment, 'authGeneration'> & {
+  // Older hibernated sockets were accepted before generations were recorded.
+  authGeneration?: number
+}
+
 /** What the hub needs of the Durable Object's state. */
 export type HubState = {
   sql: {
@@ -141,7 +146,7 @@ export class RealtimeHub {
     return JSON.stringify(this.handle(socket, parsed))
   }
 
-  private handle(socket: SocketAttachment, msg: ClientMessage) {
+  private handle(socket: StoredSocketAttachment, msg: ClientMessage) {
     switch (msg.type) {
       // The session names the User, so identify has nothing to change.
       case 'identify':
@@ -161,7 +166,11 @@ export class RealtimeHub {
   }
 
   // Follows the topics the User may follow, and says which they may not.
-  private subscribe(socket: SocketAttachment, txid: number, topics: string[]) {
+  private subscribe(
+    socket: StoredSocketAttachment,
+    txid: number,
+    topics: string[]
+  ) {
     const wanted = uniq(topics)
     const refused = wanted.filter((t) => topicRefusal(socket.uid, t))
     const allowed = wanted.filter((t) => !topicRefusal(socket.uid, t))
@@ -251,9 +260,10 @@ export class RealtimeHub {
         authGeneration
       )
       .toArray() as { generation: number }[]
-    const sockets = this.state
-      .getWebSockets(userTag(uid))
-      .filter((ws) => attachmentOf(ws).authGeneration < revoked.generation)
+    const sockets = this.state.getWebSockets(userTag(uid)).filter((ws) => {
+      const generation = attachmentOf(ws).authGeneration
+      return generation === undefined || generation < revoked.generation
+    })
     this.forget(sockets.map((ws) => attachmentOf(ws).sid))
     for (const ws of sockets) closeQuietly(ws, CLOSE_DEACTIVATED, 'Deactivated')
   }
@@ -288,7 +298,7 @@ export class RealtimeHub {
 }
 
 const attachmentOf = (ws: RealtimeSocket) =>
-  ws.deserializeAttachment() as SocketAttachment
+  ws.deserializeAttachment() as StoredSocketAttachment
 
 const closeQuietly = (ws: RealtimeSocket, code: number, reason: string) => {
   try {
