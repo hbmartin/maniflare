@@ -31,19 +31,32 @@ export const payLeaguePrizes = command(
   'league-prizes',
   async ({ prevSeason, newSeason }: Seasons) => {
     const pg = createSupabaseDirectClient()
-    const status = await pg.oneOrNone<{ status: string }>(
-      `select status from leagues_season_end_times where season = $1`,
+    const status = await pg.oneOrNone<{
+      status: string
+      standings_published_at: number | null
+    }>(
+      `select status, standings_published_at from leagues_season_end_times where season = $1`,
       [prevSeason]
     )
     if (status?.status === 'complete') {
       log(`Season ${prevSeason} is complete: its prizes were paid.`)
       return
     }
-    const prevRows = await pg.manyOrNone<league_user_info>(
-      `select * from user_league_info
-    where season = $1`,
-      [prevSeason]
-    )
+    if (status?.standings_published_at == null) {
+      log.warn(
+        'League prizes skipped: no pre-cutoff standings were published',
+        { season: prevSeason }
+      )
+      await updateSeasonStatus(pg, prevSeason, 'complete')
+      return
+    }
+    const prevRows = (
+      await pg.manyOrNone<league_user_info>(
+        `select * from user_league_info
+    where season = $1 and rank_snapshot is not null`,
+        [prevSeason]
+      )
+    ).map((row) => ({ ...row, rank: row.rank_snapshot! }))
     const newRows = await pg.manyOrNone<league_user_info>(
       `select * from user_league_info
     where season = $1`,

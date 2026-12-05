@@ -14,14 +14,17 @@ import { toPublicTxn } from 'common/public-txn'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import { isMultiCpmm, MultiContract } from 'common/contract'
 import { getContractsDirect } from 'shared/supabase/contracts'
+import { seesUnlistedOf } from 'shared/helpers/auth'
 
 const MAX_ARRAY_LENGTH = 2 ** 32 - 1
 
 // market creation fees
 export const getBalanceChanges: APIHandler<'get-balance-changes'> = async (
-  props
+  props,
+  auth
 ) => {
   const { userId, before, after, limit, offset } = props
+  const includeUnlisted = seesUnlistedOf(auth, userId)
   // An empty changeType has always meant no filter.
   const changeType = props.changeType || undefined
 
@@ -43,18 +46,27 @@ export const getBalanceChanges: APIHandler<'get-balance-changes'> = async (
 
   const [betBalanceChanges, txnBalanceChanges, liquidityChanges] =
     await Promise.all([
-      fetchBets ? getBetBalanceChanges(before, after, userId) : [],
+      fetchBets
+        ? getBetBalanceChanges(before, after, userId, includeUnlisted)
+        : [],
       fetchTxns
         ? getTxnBalanceChanges(
             before,
             after,
             userId,
             maxPerSource,
+            includeUnlisted,
             !isBetType ? changeType : undefined
           )
         : [],
       fetchLiquidity
-        ? getLiquidityBalanceChanges(before, after, userId, maxPerSource)
+        ? getLiquidityBalanceChanges(
+            before,
+            after,
+            userId,
+            maxPerSource,
+            includeUnlisted
+          )
         : [],
     ])
 
@@ -74,6 +86,7 @@ const getTxnBalanceChanges = async (
   after: number,
   userId: string,
   maxRows: number,
+  includeUnlisted: boolean,
   categoryFilter?: string
 ) => {
   const pg = createSupabaseDirectClient()
@@ -86,6 +99,14 @@ const getTxnBalanceChanges = async (
   // them. Each side of the transfer reads its own index in time order
   // (txns_to_created_time, txns_from_created_time); the from side skips
   // self-transfers, so each txn appears once, as with `to_id or from_id`.
+  const visible = `($6 or not exists (
+    select 1 from contracts c where c.visibility != 'public'
+    and c.id = case
+      when txns.from_type = 'CONTRACT' then txns.from_id
+      when txns.to_type = 'CONTRACT' then txns.to_id
+      else txns.data ->> '$.data.contractId'
+    end
+  ))`
   const txns = await pg.map(
     `with newest as (
       select created_time from (
@@ -95,6 +116,7 @@ const getTxnBalanceChanges = async (
             and created_time >= $2
             and ($1 is null or created_time < $1)
             and ($4 is null or category = $4)
+            and ${visible}
           order by created_time desc
           limit $5)
         union all
@@ -105,6 +127,7 @@ const getTxnBalanceChanges = async (
             and created_time >= $2
             and ($1 is null or created_time < $1)
             and ($4 is null or category = $4)
+            and ${visible}
           order by created_time desc
           limit $5)
       )
@@ -121,6 +144,7 @@ const getTxnBalanceChanges = async (
         and created_time >= $2
         and ($1 is null or created_time < $1)
         and ($4 is null or category = $4)
+            and ${visible}
     union all
     select txns.*, txns.rowid as seq from txns
       where from_id = $3
@@ -129,8 +153,16 @@ const getTxnBalanceChanges = async (
         and created_time >= $2
         and ($1 is null or created_time < $1)
         and ($4 is null or category = $4)
+            and ${visible}
     order by created_time, seq`,
-    [before ?? null, after, userId, categoryFilter || null, maxRows],
+    [
+      before ?? null,
+      after,
+      userId,
+      categoryFilter || null,
+      maxRows,
+      includeUnlisted,
+    ],
     (row) => toPublicTxn(convertTxn(row))
   )
   const contractIds = uniq(
@@ -161,12 +193,9 @@ const getTxnBalanceChanges = async (
       description: txn.description,
       contract: contract
         ? {
-            question:
-              contract.visibility === 'public'
-                ? contract.question
-                : '[unlisted question]',
+            question: contract.question,
             visibility: contract.visibility,
-            slug: contract.visibility === 'public' ? contract.slug : '',
+            slug: contract.slug,
             creatorUsername: contract.creatorUsername,
             token: contract.token,
           }
@@ -183,7 +212,8 @@ const getLiquidityBalanceChanges = async (
   before: number | undefined,
   after: number,
   userId: string,
-  maxRows: number
+  maxRows: number,
+  includeUnlisted: boolean
 ) => {
   const pg = createSupabaseDirectClient()
   // The newest maxRows rows the loop below will show. The join and the last
@@ -204,6 +234,7 @@ const getLiquidityBalanceChanges = async (
     where cl.user_id = $1
     and cl.created_time >= $2
     and ($3 is null or cl.created_time < $3)
+    and ($5 or c.visibility = 'public')
     and cl.data ->> '$.answerId' is not null
     and json_type(cl.data, '$.contractId') = 'text'
     and (abs(
@@ -216,7 +247,7 @@ const getLiquidityBalanceChanges = async (
     and ((cl.data ->> '$.amount') = 0) is not true
     order by cl.created_time desc, cl.liquidity_id desc, cl.contract_id desc
     limit $4`,
-    [userId, after, before ?? null, maxRows],
+    [userId, after, before ?? null, maxRows, includeUnlisted],
     (row) => row.data as LiquidityProvision
   )
 
@@ -251,19 +282,14 @@ const getLiquidityBalanceChanges = async (
       amount: -doc.amount,
       createdTime: doc.createdTime,
       contract: {
-        question:
-          contract.visibility === 'public'
-            ? contract.question
-            : '[unlisted question]',
+        question: contract.question,
         visibility: contract.visibility,
-        slug: contract.visibility === 'public' ? contract.slug : '',
+        slug: contract.slug,
         creatorUsername: contract.creatorUsername,
         token: contract.token,
       },
       answerText:
-        doc.answerId &&
-        contract.visibility === 'public' &&
-        isMultiCpmm(contract)
+        doc.answerId && isMultiCpmm(contract)
           ? getAnswerText(contract, doc.answerId)
           : undefined,
     }
@@ -295,7 +321,8 @@ const getContractIdFromTxn = (txn: Txn) => {
 const getBetBalanceChanges = async (
   before: number | undefined,
   after: number,
-  userId: string
+  userId: string,
+  includeUnlisted: boolean
 ) => {
   const pg = createSupabaseDirectClient()
   const contractToBets: {
@@ -320,8 +347,9 @@ const getBetBalanceChanges = async (
         ($1 is null or cb.updated_time < $1)
         and cb.updated_time >= $2
         and cb.user_id = $3
+        and ($4 or c.visibility = 'public')
      group by c.id`,
-    [before ?? null, after, userId],
+    [before ?? null, after, userId, includeUnlisted],
     (row) => {
       const bets: (Bet & { answerText?: string })[] = JSON.parse(row.bets)
       contractToBets[row.id] = {
@@ -368,14 +396,14 @@ const getBetBalanceChanges = async (
           shares,
         },
         contract: {
-          question: visibility === 'public' ? question : '[unlisted question]',
-          slug: visibility === 'public' ? slug : '',
+          question,
+          slug,
           visibility,
           creatorUsername,
           token,
         },
         answer:
-          bet.answerText && bet.answerId && visibility === 'public'
+          bet.answerText && bet.answerId
             ? { text: bet.answerText, id: bet.answerId }
             : undefined,
       }

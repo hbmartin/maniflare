@@ -5,7 +5,7 @@ import type { BroadcastBatch } from './hub'
 export type RealtimeStub = {
   fetch(request: Request): Promise<Response>
   broadcast(batch: BroadcastBatch): Promise<number>
-  disconnectUser(uid: string): Promise<void>
+  disconnectUser(uid: string, cutoff: number): Promise<void>
 }
 
 /**
@@ -14,6 +14,7 @@ export type RealtimeStub = {
  * overwrites whatever the client sent.
  */
 export const REALTIME_UID_HEADER = 'x-maniflare-uid'
+export const REALTIME_AUTHORIZED_AT_HEADER = 'x-maniflare-authorized-at'
 
 /** The one Realtime object, which holds every websocket. */
 export const realtimeStub = (env: Pick<Env, 'REALTIME'>) =>

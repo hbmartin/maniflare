@@ -186,7 +186,12 @@ export class APIRealtimeClient {
   }
 
   waitAndReconnect() {
-    if (this.closed || this.connectTimeout != null) return
+    if (
+      this.closed ||
+      this.connectTimeout != null ||
+      this.subscriptions.size === 0
+    )
+      return
     const wait = Math.min(
       RECONNECT_MAX_MS,
       RECONNECT_MIN_MS * 2 ** Math.min(this.attempts, 4)
@@ -304,6 +309,13 @@ export class APIRealtimeClient {
           droppedTopics.push(topic)
         }
       }
+    }
+    if (this.subscriptions.size === 0) {
+      clearTimeout(this.connectTimeout)
+      this.connectTimeout = undefined
+      this.attempts = 0
+      this.dropSocket(1000, 'No subscriptions')
+      return
     }
     if (droppedTopics.length > 0) {
       return await this.sendMessage('unsubscribe', { topics: droppedTopics })

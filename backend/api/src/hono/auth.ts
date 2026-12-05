@@ -47,12 +47,22 @@ export async function requireMember(
   if (!session) throw new APIError(401, 'Sign in to continue')
 
   const uid = session.user.id
+  const isApiKey = !!apiKeyFromHeaders(headers)
   const user = await getDb().oneOrNone<{
     deactivated_time: number | null
     role: UserRole | null
-  }>(`select deactivated_time, role from users where id = $1`, [uid])
+    auth_revoked_before: number | null
+    has_session: number
+  }>(
+    `select deactivated_time, role, auth_revoked_before, exists (
+       select 1 from auth_session where token = $2 and user_id = $1
+     ) as has_session from users where id = $1`,
+    [uid, isApiKey ? null : session.session.token]
+  )
   if (user?.deactivated_time)
     throw new APIError(403, 'This account is deactivated')
+  if (!isApiKey && user?.auth_revoked_before != null && !user.has_session)
+    throw new APIError(401, 'Sign in to continue')
   if (!user && !allowOnboarding)
     throw new APIError(403, 'Pick a username to finish joining', {
       onboarding: true,
@@ -61,6 +71,6 @@ export async function requireMember(
   return {
     uid,
     role: user?.role ?? null,
-    creds: { kind: apiKeyFromHeaders(headers) ? 'key' : 'session' },
+    creds: { kind: isApiKey ? 'key' : 'session' },
   }
 }

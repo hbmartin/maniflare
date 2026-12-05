@@ -1,7 +1,11 @@
 import { convertLeague } from 'common/db/convert'
 import type { Row } from 'common/db/types'
 import { APIError } from 'common/api/utils'
-import { getApproximateSeasonDates, seasonAt } from 'common/leagues'
+
+import { instanceDateString } from 'common/instance-timezone'
+import { startOfDayMs } from 'common/streak-snapshot'
+import { HOUR_MS } from 'common/util/time'
+import { LEAGUES_START, seasonAt } from 'common/leagues'
 import { log } from '../utils'
 import { createSupabaseDirectClient, SupabaseDirectClient } from './init'
 
@@ -29,11 +33,22 @@ export async function getLeaguesForUser(
   return rows.map(convertLeague)
 }
 
+/** A calendar day in the season's month, at midnight in the instance. */
+export const seasonCalendarDay = (season: number, day = 1) => {
+  const [year, month] = instanceDateString(LEAGUES_START).split('-').map(Number)
+  const target = Date.UTC(year, month + season - 2, day)
+  const noon = target + 12 * HOUR_MS
+  // At UTC noon, far eastern timezones may already be on the following day.
+  const localDateAtNoon = Date.parse(instanceDateString(new Date(noon)))
+  return startOfDayMs(new Date(noon + target - localDateAtNoon))
+}
+
 export type SeasonStatus = 'active' | 'processing' | 'complete'
 
 export type SeasonEndTimeInfo = {
   season: number
   end_time: number
+  standings_published_at: number | null
   status: SeasonStatus
 }
 
@@ -42,7 +57,7 @@ export const getSeasonEndTimeRow = async (
   season: number
 ): Promise<SeasonEndTimeInfo | null> => {
   const row = await pg.oneOrNone(
-    `SELECT season, end_time, status
+    `SELECT season, end_time, status, standings_published_at
      FROM leagues_season_end_times
      WHERE season = $1`,
     [season]
@@ -108,6 +123,7 @@ export const getEffectiveCurrentSeason = async (): Promise<number> => {
 export type SeasonBoundaries = {
   seasonStart: number
   seasonEnd: number
+  standingsPublishedAt: number | null
   status: SeasonStatus
 }
 
@@ -132,13 +148,12 @@ export const getSeasonStartAndEnd = async (
   // starts on its calendar start.
   const prevSeasonInfo =
     season > 1 ? await getSeasonEndTimeRow(pg, season - 1) : null
-  const seasonStart =
-    prevSeasonInfo?.end_time ??
-    getApproximateSeasonDates(season).start.getTime()
+  const seasonStart = prevSeasonInfo?.end_time ?? seasonCalendarDay(season)
 
   return {
     seasonStart,
     seasonEnd: seasonInfo.end_time,
+    standingsPublishedAt: seasonInfo.standings_published_at,
     status: seasonInfo.status,
   }
 }

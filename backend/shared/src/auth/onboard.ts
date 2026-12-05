@@ -72,6 +72,7 @@ export async function onboardUser(
         is_bot: false,
         role: invitation.role,
         deactivated_time: null,
+        auth_revoked_before: null,
         last_free_loan_claim: null,
       }
       const privateUser: PrivateUser = {

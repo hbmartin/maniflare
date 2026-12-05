@@ -102,7 +102,7 @@ export const listenToUserOrders = (
   enabled: boolean
 ) => {
   useApiSubscription({
-    topics: [`user/${userId}/orders`],
+    topics: [`user/${userId}/orders`, `user-unlisted-orders/${userId}`],
     onBroadcast: (msg) => {
       const betUpdates = msg.data.bets as LimitBet[]
       console.log('betUpdates', betUpdates)

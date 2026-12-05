@@ -6,6 +6,7 @@ import {
   real,
   sqliteTable,
   text,
+  uniqueIndex,
 } from 'drizzle-orm/sqlite-core'
 
 import type { Notification } from 'common/notification'
@@ -53,9 +54,31 @@ export const contractMovementNotifications = sqliteTable(
       t.userId,
       t.createdTime
     ),
+    index('contract_movement_email_markers')
+      .on(t.userId, t.notificationId)
+      .where(sql`destination in ('email', 'email-uncertain')`),
     index('contract_notifications_created_time_contract_idx').on(
       t.createdTime,
       t.contractId
     ),
   ]
+)
+
+export const movementDigests = sqliteTable(
+  'movement_digests',
+  {
+    id: text('id').primaryKey(),
+    day: text('day').notNull(),
+    userId: text('user_id').notNull(),
+    emailJob: text('email_job', { mode: 'json' }).notNull(),
+    movementIds: text('movement_ids', { mode: 'json' })
+      .$type<string[]>()
+      .notNull(),
+    state: text('state')
+      .$type<'pending' | 'sending' | 'sent' | 'uncertain' | 'failed'>()
+      .notNull()
+      .default('pending'),
+    sendingAt: integer('sending_at'),
+  },
+  (t) => [uniqueIndex('movement_digests_day_user_id').on(t.day, t.userId)]
 )

@@ -4,13 +4,12 @@ import {
   getSeasonEndTimeRow,
   insertSeasonEndTime,
   updateSeasonStatus,
+  seasonCalendarDay,
   getEffectiveCurrentSeason,
 } from 'shared/supabase/leagues'
-import { LEAGUES_START } from 'common/leagues'
 import { generateNextSeason, insertBots } from 'shared/generate-leagues'
 import { sendEndOfSeasonNotificationsAndBonuses } from 'shared/payout-leagues'
 import { updateLeague } from './update-league'
-import { updateLeagueRanks } from './update-league-ranks'
 import { log } from 'shared/utils'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import dayjs from 'dayjs'
@@ -100,17 +99,12 @@ async function rollOver(pg: SupabaseDirectClient, season: number) {
   await updateSeasonStatus(pg, season, 'processing')
 
   if (!(await getSeasonEndTimeRow(pg, next))) {
-    // The season's final scores, up to its end.
-    await updateLeague(season, pg, { final: true })
-    await updateLeagueRanks(season, pg)
-
     // The next season's leagues, from this one's ranks.
     await generateNextSeason(pg, next)
     await insertBots(pg, next)
     // Its row, as 'active': from here on, it is the current season.
     await insertSeasonEndTime(pg, next, calculateRandomEndTime(next))
     await updateLeague(next, pg)
-    await updateLeagueRanks(next, pg)
   }
 
   // The prizes, in the write coordinator, and the season complete.
@@ -119,38 +113,9 @@ async function rollOver(pg: SupabaseDirectClient, season: number) {
   log(`Season ${season} is complete; season ${next} is active.`)
 }
 
-// Helper to calculate a random end time for a *given* season
+// A random cutoff on the first local calendar day of the following month.
 const calculateRandomEndTime = (season: number): Date => {
-  // Calculate the start date of the given season
-  const seasonStartDate = dayjs(LEAGUES_START)
-    .tz(instanceTimezone())
-    .add(season - 1, 'month')
-
-  // Calculate the start of the month *after* the season month
-  const minEndTime = seasonStartDate
-    .add(1, 'month')
-    .startOf('month')
-    .tz(instanceTimezone())
-
-  // Calculate the latest possible end time (start of the day after the offset)
-  const latestEndTime = minEndTime
-    .add(1, 'day')
-    .startOf('day')
-    .tz(instanceTimezone())
-
-  // If the calculated latest end time is somehow *before* the minimum required time,
-  if (latestEndTime.isBefore(minEndTime)) {
-    log.warn(
-      `Calculated latest end time ${latestEndTime.toISOString()} is before minimum end time ${minEndTime.toISOString()} for season ${season}. Using minimum time.`
-    )
-    return minEndTime.toDate()
-  }
-
-  // Generate a random timestamp between min and max end times
-  const randomEndTimeMillis =
-    minEndTime.valueOf() +
-    Math.random() * (latestEndTime.valueOf() - minEndTime.valueOf())
-
-  // Return as a JS Date object
-  return dayjs(randomEndTimeMillis).tz(instanceTimezone()).toDate()
+  const start = seasonCalendarDay(season + 1)
+  const end = seasonCalendarDay(season + 1, 2)
+  return new Date(start + Math.random() * (end - start))
 }

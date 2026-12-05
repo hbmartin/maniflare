@@ -36,7 +36,7 @@ export async function generateNextSeason(
   const rows = await pg.manyOrNone<league_user_info>(
     `select * from user_league_info
     where season = $1
-    order by mana_earned desc`,
+    order by mana_earned desc, user_id`,
     [prevSeason]
   )
 
@@ -44,7 +44,7 @@ export async function generateNextSeason(
     `with active_user_ids as (
       select distinct user_id
       from contract_bets
-      where contract_bets.created_time > $1
+      where contract_bets.created_time > $1 and contract_bets.created_time < $2
     )
     select user_id from active_user_ids
     join users on users.id = user_id
@@ -52,11 +52,15 @@ export async function generateNextSeason(
     and coalesce(users.data ->> '$.userDeleted', 0) = 0
     and users.is_bot = false
     `,
-    [startDate]
+    [startDate.getTime(), prevBoundaries.seasonEnd]
   )
   const activeUserIdsSet = new Set(activeUserIds.map((u) => u.user_id))
 
-  const usersByDivision = generateDivisions(rows, activeUserIdsSet)
+  const usersByDivision = generateDivisions(
+    rows,
+    activeUserIdsSet,
+    prevBoundaries.standingsPublishedAt != null
+  )
   log(`usersByDivision`, { usersByDivision })
 
   const userCohorts = generateCohorts(usersByDivision)
@@ -86,7 +90,8 @@ export async function generateNextSeason(
 
 const generateDivisions = (
   rows: league_user_info[],
-  activeUserIds: Set<string>
+  activeUserIds: Set<string>,
+  hasPublishedStandings: boolean
 ) => {
   const usersByNewDivision: Record<number, string[]> = {}
 
@@ -95,16 +100,19 @@ const generateDivisions = (
   log(`rows: ${rows.length}, active rows: ${activeRows.length}`)
 
   for (const row of activeRows) {
-    const { user_id, division, cohort, rank, mana_earned } = row
+    const { user_id, division, cohort, rank_snapshot, mana_earned } = row
 
     const cohortRows = rowsByCohort[cohort]
 
-    let change = getDivisionChange(
-      division,
-      rank,
-      mana_earned,
-      cohortRows.length
-    )
+    let change =
+      hasPublishedStandings && rank_snapshot != null
+        ? getDivisionChange(
+            division,
+            rank_snapshot,
+            mana_earned,
+            cohortRows.filter((r) => r.rank_snapshot != null).length
+          )
+        : 0
     if (change > 0 && mana_earned <= 0) change = 0
 
     const newDivision = division + change
@@ -211,14 +219,14 @@ export const insertBots = async (pg: SupabaseDirectClient, season: number) => {
     `with active_user_ids as (
         select distinct user_id
         from contract_bets
-        where contract_bets.created_time > $1
+        where contract_bets.created_time > $1 and contract_bets.created_time < $2
       )
       select id from users
       where users.is_bot = true
       and users.username != 'acc'
       and id in (select user_id from active_user_ids)
     `,
-    [startDate],
+    [startDate.getTime(), prevBoundaries.seasonEnd],
     (r) => r.id
   )
 

@@ -1,0 +1,113 @@
+import { MINUTE_MS } from 'common/util/time'
+import { getContext } from 'shared/runtime/context'
+import type { Env } from 'shared/runtime/env'
+import {
+  createSupabaseDirectClient,
+  type SupabaseDirectClient,
+} from 'shared/supabase/init'
+import { log } from 'shared/monitoring/log'
+import { deliverEmail, type EmailJob } from './send'
+
+const CLAIM_TIMEOUT_MS = 10 * MINUTE_MS
+
+/** Mark a delivery whose sender stopped responding. Never take over its claim. */
+export async function expireDigestClaims(db: SupabaseDirectClient) {
+  const expired = await db.map(
+    `select id from movement_digests where state = 'sending' and sending_at < $1`,
+    [Date.now() - CLAIM_TIMEOUT_MS],
+    (row) => row.id as string
+  )
+  for (const id of expired) {
+    await finishDigest(db, id, 'uncertain', Date.now() - CLAIM_TIMEOUT_MS)
+    log.warn('Movement digest send outcome unknown', { digestId: id })
+  }
+}
+
+export async function queueMovementDigests(ids: string[]) {
+  const { env } = getContext()
+  if (env.EMAIL_QUEUE) {
+    await env.EMAIL_QUEUE.sendBatch(
+      ids.map((digestId) => ({ body: { digestId } }))
+    )
+    return
+  }
+  for (const id of ids) {
+    if ((await deliverMovementDigest(env, id)) !== undefined)
+      throw new Error('Movement digest provider requested a retry')
+  }
+}
+
+async function finishDigest(
+  db: SupabaseDirectClient,
+  id: string,
+  state: 'sent' | 'uncertain',
+  expireBefore?: number
+) {
+  await db.multi(
+    `insert into contract_movement_notifications (
+       contract_id, answer_id, user_id, prev_val, new_val,
+       prev_val_start_time, new_val_start_time, destination, notification_id
+     )
+     select m.contract_id, m.answer_id, m.user_id, m.prev_val, m.new_val,
+       m.prev_val_start_time, m.new_val_start_time, $2, m.notification_id
+     from movement_digests d join json_each(d.movement_ids) chosen
+     join contract_movement_notifications m on m.notification_id = chosen.value
+       and m.user_id = d.user_id and m.destination = 'browser'
+     where d.id = $1 and d.state = 'sending' and ($4 is null or d.sending_at < $4);
+     update movement_digests set state = $3, email_job = 'null'
+     where id = $1 and state = 'sending' and ($4 is null or sending_at < $4)`,
+    [
+      id,
+      state === 'sent' ? 'email' : 'email-uncertain',
+      state,
+      expireBefore ?? null,
+    ]
+  )
+}
+
+/** Returns a delay only when the provider confirms a retryable rejection. */
+export async function deliverMovementDigest(
+  env: Env,
+  id: string
+): Promise<number | undefined> {
+  const db = createSupabaseDirectClient()
+  const claimed = await db.oneOrNone<{ email_job: EmailJob }>(
+    `update movement_digests set state = 'sending', sending_at = $2
+     where id = $1 and state = 'pending' returning email_job`,
+    [id, Date.now()]
+  )
+  if (!claimed) return undefined
+
+  try {
+    await deliverEmail(env, claimed.email_job)
+  } catch (err) {
+    const code = err instanceof Error && 'code' in err ? err.code : undefined
+    if (code === 'E_RATE_LIMIT_EXCEEDED' || code === 'E_DAILY_LIMIT_EXCEEDED') {
+      await db.none(
+        `update movement_digests set state = 'pending'
+         where id = $1 and state = 'sending'`,
+        [id]
+      )
+      return code === 'E_DAILY_LIMIT_EXCEEDED' ? 60 * 60 : 60
+    }
+    if (
+      err instanceof TypeError ||
+      code === 'E_SENDER_DOMAIN_NOT_AVAILABLE' ||
+      code === 'E_RECIPIENT_NOT_ALLOWED'
+    ) {
+      await db.none(
+        `update movement_digests set state = 'failed', email_job = 'null'
+         where id = $1 and state = 'sending'`,
+        [id]
+      )
+      log.error('Movement digest rejected', { digestId: id, code })
+      return undefined
+    }
+    await finishDigest(db, id, 'uncertain')
+    log.warn('Movement digest send outcome unknown', { digestId: id, code })
+    return undefined
+  }
+
+  await finishDigest(db, id, 'sent')
+  return undefined
+}

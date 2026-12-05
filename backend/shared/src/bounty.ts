@@ -1,3 +1,4 @@
+import { convertTxn } from 'common/db/convert'
 import { runAwardBountyTxn } from './txn/run-bounty-txn'
 import { createSupabaseDirectClient } from './supabase/init'
 import { updateData } from './supabase/utils'
@@ -17,6 +18,7 @@ export const awardBounty = (props: {
   toUserId: string
   commentId: string
   amount: number
+  runId?: string
 }) => awardBountyCommand(props, { uid: props.fromUserId })
 
 export const awardBountyCommand = command(
@@ -27,8 +29,9 @@ export const awardBountyCommand = command(
     toUserId: string
     commentId: string
     amount: number
+    runId?: string
   }) => {
-    const { contractId, fromUserId, toUserId, commentId, amount } = props
+    const { contractId, fromUserId, toUserId, commentId, amount, runId } = props
 
     const pg = createSupabaseDirectClient()
 
@@ -67,6 +70,18 @@ export const awardBountyCommand = command(
     }
 
     return await pg.tx(async (tx) => {
+      if (runId) {
+        const planned = await tx.one<{ txn_id: string | null }>(
+          `select txn_id from scheduled_bounty_awards
+           where run_id = $1 and contract_id = $2 and comment_id = $3`,
+          [runId, contractId, commentId]
+        )
+        if (planned.txn_id) {
+          return convertTxn(
+            await tx.one('select * from txns where id = $1', [planned.txn_id])
+          )
+        }
+      }
       const comment = await getComment(tx, commentId)
       if (comment.contractId !== contractId)
         throw new APIError(404, 'Comment not found on this question')
@@ -84,6 +99,12 @@ export const awardBountyCommand = command(
         comment_id: commentId,
         bountyAwarded: (comment.bountyAwarded ?? 0) + amount,
       })
+      if (runId)
+        await tx.none(
+          `update scheduled_bounty_awards set txn_id = $4
+           where run_id = $1 and contract_id = $2 and comment_id = $3`,
+          [runId, contractId, commentId, txn.id]
+        )
       return txn
     })
   }

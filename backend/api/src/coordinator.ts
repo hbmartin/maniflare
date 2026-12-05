@@ -6,10 +6,7 @@ import { afterCommand, command } from 'shared/coordinator/commands'
 import { awardBountyCommand } from 'shared/bounty'
 import { payQuestReward } from 'shared/complete-quest-internal'
 import { drizzleAnswer, drizzleMarket } from 'shared/drizzle-liquidity'
-import {
-  cancelOpenLimitOrdersCommand,
-  expireLimitOrdersCommand,
-} from 'shared/expire-limit-orders'
+import { expireLimitOrdersCommand } from 'shared/expire-limit-orders'
 import {
   addHouseSubsidyCommand,
   addHouseSubsidyToAnswerCommand,
@@ -36,7 +33,6 @@ export const SHARED_COMMANDS = [
   drizzleMarket,
   drizzleAnswer,
   expireLimitOrdersCommand,
-  cancelOpenLimitOrdersCommand,
   addHouseSubsidyCommand,
   addHouseSubsidyToAnswerCommand,
   payLeaguePrizes,
@@ -60,6 +56,9 @@ const COORDINATED: { [N in APIPath]?: Rule<N> } = {
   'market/:contractId/sell': true,
   'multi-sell': true,
   market: true,
+  'market/:contractId/update': (props) =>
+    props.creatorBannedFromBetting !== undefined ||
+    props.visibility !== undefined,
   'market/:contractId/answer': true,
   'market/:contractId/add-liquidity': true,
   'market/:contractId/remove-liquidity': true,

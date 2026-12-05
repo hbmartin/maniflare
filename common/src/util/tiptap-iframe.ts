@@ -2,8 +2,7 @@
 
 import { Node, mergeAttributes } from '@tiptap/core'
 
-import { isInstanceUrl } from 'common/instance-origin'
-import { isSafeUrl } from './safe-url'
+import { isSafeEmbedUrl } from './safe-url'
 
 export interface IframeOptions {
   HTMLAttributes: {
@@ -61,7 +60,7 @@ export default Node.create<IframeOptions>({
     // Another site's page only, over http(s). The sandbox lets the page run
     // scripts as its own origin, which for a page of this site would be
     // this site's (common/util/rich-text-sanitize.ts checks the same).
-    if (!isSafeUrl(src) || isInstanceUrl(src)) {
+    if (!isSafeEmbedUrl(src)) {
       return ['div', { class: 'iframe-blocked' }]
     }
 

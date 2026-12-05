@@ -36,6 +36,8 @@ export const leaguesSeasonEndTimes = sqliteTable(
   {
     season: integer('season').primaryKey(),
     endTime: integer('end_time').notNull(),
+    standingsPublishedAt: integer('standings_published_at'),
+    standingsCalculatedAt: integer('standings_calculated_at'),
     status: text('status')
       .$type<'active' | 'processing' | 'complete'>()
       .notNull()

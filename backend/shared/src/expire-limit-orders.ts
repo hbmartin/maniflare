@@ -1,5 +1,8 @@
 import { convertBet } from 'common/db/convert'
-import { createSupabaseDirectClient } from 'shared/supabase/init'
+import {
+  createSupabaseDirectClient,
+  type SupabaseDirectClient,
+} from 'shared/supabase/init'
 import { uniq } from 'lodash'
 import { createLimitBetExpiredNotification } from 'shared/create-notification'
 import { getContractsDirect } from 'shared/supabase/contracts'
@@ -7,8 +10,6 @@ import { LimitBet } from 'common/bet'
 import { NOW_MS } from 'shared/db/sql'
 import { afterCommand, command } from 'shared/coordinator/commands'
 import { log } from 'shared/monitoring/log'
-import { cancelLimitOrdersQuery } from 'shared/supabase/bets'
-import { broadcastOrders } from 'shared/websockets/helpers'
 
 // Cancels the limit orders past their expiry. A command, so no trade in the
 // coordinator fills an order between reading it and this cancelling it.
@@ -56,30 +57,19 @@ export const expireLimitOrdersCommand = command(
   }
 )
 
-/**
- * Cancels a User's open limit orders on a market, as when its creator is
- * blocked from betting on it. A command, like the expiry above, so no trade
- * fills an order between reading it and cancelling it. Gives the orders
- * cancelled.
- */
-export const cancelOpenLimitOrdersCommand = command(
-  'cancel-open-limit-orders',
-  async ({ contractId, userId }: { contractId: string; userId: string }) => {
-    const pg = createSupabaseDirectClient()
-    const orders = (await pg.map(
-      `select * from contract_bets
-       where contract_id = $1
-         and user_id = $2
-         and is_filled = false
-         and is_cancelled = false
-         and (expires_at is null or expires_at > ${NOW_MS})`,
-      [contractId, userId],
-      convertBet
-    )) as LimitBet[]
-    if (!orders.length) return []
-    const { query, bets } = cancelLimitOrdersQuery(orders)
-    await pg.multi(query)
-    afterCommand(async () => broadcastOrders(bets))
-    return bets
-  }
-)
+/** Open orders to cancel, read inside the Market update's transaction. */
+export const getOpenLimitOrdersForUser = (
+  pg: SupabaseDirectClient,
+  contractId: string,
+  userId: string
+) =>
+  pg.map(
+    `select * from contract_bets
+     where contract_id = $1
+       and user_id = $2
+       and is_filled = false
+       and is_cancelled = false
+       and (expires_at is null or expires_at > ${NOW_MS})`,
+    [contractId, userId],
+    (row) => convertBet(row) as LimitBet
+  )

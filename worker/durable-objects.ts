@@ -6,7 +6,10 @@ import {
   runCommand,
   type Command,
 } from 'shared/coordinator/commands'
-import { REALTIME_UID_HEADER } from 'shared/realtime/client'
+import {
+  REALTIME_AUTHORIZED_AT_HEADER,
+  REALTIME_UID_HEADER,
+} from 'shared/realtime/client'
 import {
   PING,
   PONG,
@@ -69,10 +72,22 @@ export class Realtime extends DurableObject<Env> {
     const uid = request.headers.get(REALTIME_UID_HEADER)
     if (!uid || request.headers.get('upgrade')?.toLowerCase() !== 'websocket')
       return new Response('Expected a websocket upgrade', { status: 426 })
+    const authorizedAt = Number(
+      request.headers.get(REALTIME_AUTHORIZED_AT_HEADER)
+    )
+    const user = await this.env.DB.prepare(
+      `select id from users where id = ? and deactivated_time is null
+       and coalesce(auth_revoked_before, 0) < ?`
+    )
+      .bind(uid, authorizedAt)
+      .first()
+    if (!user) return new Response('Sign in to continue', { status: 403 })
     const [client, server] = Object.values(new WebSocketPair())
     const sid = crypto.randomUUID()
     this.ctx.acceptWebSocket(server, socketTags(sid, uid))
-    server.serializeAttachment(this.hub.attachment(sid, uid))
+    server.serializeAttachment(
+      this.hub.attachment(sid, uid, Date.now(), authorizedAt)
+    )
     if ((await this.ctx.storage.getAlarm()) === null)
       await this.ctx.storage.setAlarm(Date.now() + STALE_MS)
     return new Response(null, { status: 101, webSocket: client })
@@ -105,7 +120,7 @@ export class Realtime extends DurableObject<Env> {
     return this.hub.broadcast(batch)
   }
 
-  disconnectUser(uid: string) {
-    this.hub.disconnectUser(uid)
+  disconnectUser(uid: string, cutoff?: number) {
+    this.hub.disconnectUser(uid, cutoff)
   }
 }

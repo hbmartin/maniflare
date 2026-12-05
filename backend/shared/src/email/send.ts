@@ -32,6 +32,8 @@ export type EmailJob = {
   origin: string
 }
 
+export type QueuedEmail = EmailJob | { digestId: string }
+
 export const DEFAULT_INSTANCE_NAME = 'Maniflare'
 
 export const emailLogMode = (env: Env) =>

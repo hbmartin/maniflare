@@ -68,6 +68,10 @@ const getLimitOrderQueryFragments = (body: BetDataBody) => {
   const whereLimitOrderBets = `
     b.contract_id = $2 and b.is_filled = false and b.is_cancelled = false and
     (b.expires_at is null or b.expires_at > ${NOW_MS}) and
+    not exists (
+      select 1 from contracts c where c.id = $2 and c.creator_id = b.user_id
+      and c.data ->> '$.creatorBannedFromBetting' = 1
+    ) and
     (
       -- For sums to one markets:
       (${isSumsToOne} and (

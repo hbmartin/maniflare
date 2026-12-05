@@ -71,6 +71,34 @@
       "when": 1796418195920,
       "tag": "0009_drop_plaintext_api_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796484596816,
+      "tag": "0010_bounty_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796484835348,
+      "tag": "0011_league_and_digest_delivery",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796484878890,
+      "tag": "0012_job_lease_attempt",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796485045754,
+      "tag": "0013_deactivation_cleanup",
+      "breakpoints": true
     }
   ]
 }

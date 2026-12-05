@@ -1,27 +1,31 @@
 import { chunk } from 'lodash'
 
 import { instanceUrl } from 'common/instance-origin'
+import { instanceDateString } from 'common/instance-timezone'
+import { insertSql } from 'shared/db/write'
+import type { JobContext } from 'shared/jobs/run-job'
+import {
+  queueMovementDigests,
+  expireDigestClaims,
+} from 'shared/email/movement-digests'
+import { toEmailJob } from 'shared/send-email'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { log } from 'shared/utils'
 import { DAY_MS } from 'common/util/time'
 import { getNotificationDestinationsForUser } from 'common/user-notification-preferences'
 import { PrivateUser } from 'common/user'
 import { MarketMovementData, Notification } from 'common/notification'
-import {
-  getMarketMovementEmail,
-  MarketMovementEmailData,
-  sendBulkEmails,
-} from 'shared/emails'
+import { getMarketMovementEmail, MarketMovementEmailData } from 'shared/emails'
 
 const MOVEMENTS_TO_SEND = 6
-// Emails queued, then recorded as sent, at a time: a run stopped partway
-// (a Workflow step retried) emails only those it hadn't reached.
-const EMAILS_PER_CHUNK = 50
+const DIGEST_SUBJECT = 'Questions you follow are moving'
 
-// Each movement emailed gets a copy of its row with destination 'email', so
-// it is never emailed again.
-export async function sendUnseenMarketMovementNotifications() {
+export async function sendUnseenMarketMovementNotifications(
+  { startedAt }: Pick<JobContext, 'startedAt'> = { startedAt: Date.now() }
+) {
   const pg = createSupabaseDirectClient()
+  const day = instanceDateString(new Date(startedAt))
+  await expireDigestClaims(pg)
 
   const rows = await pg.manyOrNone(
     `
@@ -46,14 +50,14 @@ export async function sendUnseenMarketMovementNotifications() {
             on n.notification_id = cmn.notification_id
             and n.user_id = cmn.user_id
         where cmn.destination = 'browser'
-          and cmn.created_time > $1
+          and cmn.created_time > $1 and cmn.created_time <= $3
           and n.data ->> 'isSeen' = 0
       ) latest
       where rn = 1
         -- The latest is the one to email, unless it went out already.
         and not exists (
           select 1 from contract_movement_notifications sent
-          where sent.destination = 'email'
+          where sent.destination in ('email', 'email-uncertain')
             and sent.user_id = latest.user_id
             and sent.notification_id = latest.notification_id
         )
@@ -65,7 +69,7 @@ export async function sendUnseenMarketMovementNotifications() {
           pu.data as private_user,
           u.id as user_id,
           u.name as user_name,
-          row_number() over (partition by n.user_id order by c.importance_score desc) as importance_rank
+          row_number() over (partition by n.user_id order by c.importance_score desc, n.notification_id) as importance_rank
         from latest_contract_notifications lcn
           join user_notifications n
             on n.notification_id = lcn.notification_id
@@ -74,13 +78,18 @@ export async function sendUnseenMarketMovementNotifications() {
           join users u on pu.id = u.id
           join contracts c on lcn.contract_id = c.id
         where c.resolution is null
+          and u.deactivated_time is null
+          and not exists (
+            select 1 from movement_digests d
+            where d.day = $2 and d.user_id = u.id
+          )
           and c.deleted = 0
     )
     select * from user_unseen_notifications
     where importance_rank <= ${MOVEMENTS_TO_SEND}
     order by user_id, importance_rank
   `,
-    [Date.now() - DAY_MS]
+    [startedAt - DAY_MS, day, startedAt]
   )
   // Aliased JSON columns come back as text.
   const results = rows.map((r) => ({
@@ -91,7 +100,6 @@ export async function sendUnseenMarketMovementNotifications() {
 
   if (results.length === 0) {
     log('No unseen market movement notifications to process')
-    return
   }
 
   log(`Found ${results.length} unseen market movement notifications`)
@@ -111,9 +119,12 @@ export async function sendUnseenMarketMovementNotifications() {
   )
 
   // Prepare notifications for sending
-  const bulkEmails: {
-    entry: NonNullable<ReturnType<typeof getMarketMovementEmail>>
-    sent: { u: string; n: string }[]
+  const digests: {
+    id: string
+    day: string
+    user_id: string
+    email_job: ReturnType<typeof toEmailJob>
+    movement_ids: string[]
   }[] = []
 
   for (const [_, userResults] of userNotifications) {
@@ -173,43 +184,35 @@ export async function sendUnseenMarketMovementNotifications() {
         MOVEMENTS_TO_SEND
       )
       if (emailEntry) {
-        bulkEmails.push({
-          entry: emailEntry,
-          sent: renderable.map((r) => ({
-            u: privateUser.id,
-            n: r.notification_id as string,
-          })),
+        const [email, data] = emailEntry
+        digests.push({
+          id: crypto.randomUUID(),
+          day,
+          user_id: privateUser.id,
+          email_job: toEmailJob(
+            email,
+            DIGEST_SUBJECT,
+            'market-movement-bulk',
+            data
+          ),
+          movement_ids: renderable.map((row) => row.notification_id as string),
         })
       }
     }
   }
 
-  // Send emails
-  if (bulkEmails.length > 0) {
-    log(`Sending ${bulkEmails.length} market movement emails`)
-  }
-  for (const emails of chunk(bulkEmails, EMAILS_PER_CHUNK)) {
-    await sendBulkEmails(
-      'Questions you follow are moving',
-      'market-movement-bulk',
-      emails.map((e) => e.entry)
-    )
-    // Notification ids are only unique per User, so by (user, id) pairs.
-    await pg.none(
-      `insert into contract_movement_notifications (contract_id, answer_id,
-         user_id, prev_val, new_val, prev_val_start_time, new_val_start_time,
-         destination, notification_id)
-       select cmn.contract_id, cmn.answer_id, cmn.user_id, cmn.prev_val,
-         cmn.new_val, cmn.prev_val_start_time, cmn.new_val_start_time, 'email',
-         cmn.notification_id
-       from contract_movement_notifications cmn
-       join json_each($1) sent
-         on cmn.user_id = sent.value ->> '$.u'
-         and cmn.notification_id = sent.value ->> '$.n'
-       where cmn.destination = 'browser'`,
-      [JSON.stringify(emails.flatMap((e) => e.sent))]
-    )
-  }
+  await pg.runStatements(
+    insertSql('movement_digests', digests, {
+      onConflict: 'conflict (day, user_id) do nothing',
+    })
+  )
+  const pending = await pg.map(
+    `select id from movement_digests where day = $1 and state = 'pending'
+     order by user_id`,
+    [day],
+    (row) => row.id as string
+  )
+  for (const batch of chunk(pending, 50)) await queueMovementDigests(batch)
 }
 
 export function truncateText(text: string | undefined, slice: number) {

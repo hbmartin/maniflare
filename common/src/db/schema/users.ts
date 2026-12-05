@@ -28,6 +28,7 @@ export const users = sqliteTable(
     isBot: integer('is_bot', { mode: 'boolean' }).notNull().default(false),
     role: text('role').$type<UserRole>(),
     deactivatedTime: integer('deactivated_time'),
+    authRevokedBefore: integer('auth_revoked_before'),
   },
   (t) => [
     index('user_username_idx').on(t.username),
@@ -38,6 +39,15 @@ export const users = sqliteTable(
     check('users_role_check', sql`role in ('admin', 'mod')`),
   ]
 )
+
+// Retained until KV and realtime have both processed the revocation.
+export const deactivationCleanup = sqliteTable('deactivation_cleanup', {
+  userId: text('user_id').primaryKey(),
+  cutoff: integer('cutoff').notNull(),
+  sessionTokens: text('session_tokens', { mode: 'json' })
+    .$type<string[]>()
+    .notNull(),
+})
 
 export const privateUsers = sqliteTable('private_users', {
   id: text('id').primaryKey(),
