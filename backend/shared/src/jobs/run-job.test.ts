@@ -4,7 +4,13 @@ import {
   testDatabase,
   type TestDatabase,
 } from 'shared/test/d1'
-import { claimSlot, runJob, startJobWorkflow, type JobContext } from './run-job'
+import {
+  claimSlot,
+  runJob,
+  startJobWorkflow,
+  startManualJobWorkflow,
+  type JobContext,
+} from './run-job'
 
 // A job's firings and runs, recorded in scheduler_info: each firing is
 // claimed once, runs never overlap, and failures are kept for the Jobs page.
@@ -48,6 +54,8 @@ describeSqlite('scheduled job runs', () => {
       expect(await runJob('unban-users', job)).toBe('done')
     })
     expect(contexts[0]).toEqual({
+      runId: expect.any(String),
+      startedAt: expect.any(Number),
       lastStartTime: undefined,
       lastEndTime: undefined,
     })
@@ -71,6 +79,35 @@ describeSqlite('scheduled job runs', () => {
       finish()
       expect(await first).toBe('done')
       expect(await runJob('unban-users', async () => {})).toBe('done')
+    })
+  })
+
+  it('reserves a manual run before calling the Workflow binding', async () => {
+    let release = () => {}
+    const create = jest.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve
+        })
+    )
+    const workflow = { create } as unknown as Parameters<
+      typeof startManualJobWorkflow
+    >[0]
+    await t.run(async () => {
+      const first = startManualJobWorkflow(workflow, 'unban-users')
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      await expect(
+        startManualJobWorkflow(workflow, 'unban-users')
+      ).rejects.toMatchObject({ code: 409 })
+      expect(create).toHaveBeenCalledTimes(1)
+      release()
+      const owner = await first
+      expect(
+        await runJob('unban-users', async () => {}, { owner, reserved: true })
+      ).toBe('done')
+      expect(
+        await runJob('unban-users', async () => {}, { owner, reserved: true })
+      ).toBe('busy')
     })
   })
 

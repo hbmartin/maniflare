@@ -654,6 +654,10 @@ describe('client reads', () => {
           count: 10,
         })
         const txns = await get(who, 'txns', { fromId: userId })
+        const changes = await get(who, 'get-balance-changes', {
+          userId,
+          changeType: 'ADD_SUBSIDY',
+        })
         const ids = (rows: { id: string }[]) => rows.map((r) => r.id)
         return {
           watched: [ids(watched.contracts), watched.totalCount],
@@ -661,6 +665,9 @@ describe('client reads', () => {
           comments: ids(comments),
           orders: [ids(orders.contracts), orders.bets.length],
           txns: ids(txns),
+          changes: changes.map(
+            (change: { contract?: { slug: string } }) => change.contract?.slug
+          ),
         }
       }
       const all = {
@@ -669,6 +676,7 @@ describe('client reads', () => {
         comments: ['hidden-comment'],
         orders: [['reads-hidden'], 1],
         txns: ['hidden-subsidy'],
+        changes: ['reads-hidden'],
       }
       // Carol sees her own, and an Admin sees them;
       expect(await listings(carol)).toEqual(all)
@@ -680,6 +688,7 @@ describe('client reads', () => {
         comments: [],
         orders: [[], 0],
         txns: [],
+        changes: [],
       })
       const everyTxn = await get(bob, 'txns', {})
       expect(everyTxn.map((t: { id: string }) => t.id)).not.toContain(

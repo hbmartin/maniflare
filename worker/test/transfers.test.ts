@@ -392,8 +392,12 @@ describe("the coordinator's own commands", () => {
     // First of their cohort in season 900, and placed for season 901.
     await env.DB.batch([
       env.DB.prepare(
-        `insert into leagues (user_id, season, division, cohort, mana_earned)
-         values (?, 900, 3, 'c1', 100)`
+        `insert into leagues_season_end_times (season, end_time, status, standings_published_at)
+         values (900, 1000, 'processing', 900)`
+      ),
+      env.DB.prepare(
+        `insert into leagues (user_id, season, division, cohort, mana_earned, rank_snapshot)
+         values (?, 900, 3, 'c1', 100, 1)`
       ).bind(pat.id),
       env.DB.prepare(
         `insert into leagues (user_id, season, division, cohort, mana_earned)

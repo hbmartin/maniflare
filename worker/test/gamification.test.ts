@@ -124,6 +124,7 @@ describe('gamification', () => {
         startTime: season1End,
         endTime: null, // a secret while the season runs
         status: 'active',
+        standingsPublishedAt: null,
       })
       expect(
         (await json(await apiCall(bob, 'get-season-info', {}))).season
@@ -135,6 +136,7 @@ describe('gamification', () => {
         startTime: getApproximateSeasonDates(1).start.getTime(),
         endTime: season1End,
         status: 'complete',
+        standingsPublishedAt: null,
       })
       await json(await apiCall(bob, 'get-season-info', { season: 9 }), 404)
     })

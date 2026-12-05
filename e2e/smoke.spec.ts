@@ -55,7 +55,12 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   }
 
   const operator = await open()
+  const sockets: string[] = []
+  operator.on('websocket', (socket) => sockets.push(socket.url()))
   await signIn(operator, OPERATOR)
+  await expect(operator).toHaveURL(/\/onboarding/)
+  await expect(operator.getByLabel('Username')).toBeVisible()
+  expect(sockets).toEqual([])
   await onboard(operator, 'operator')
 
   // An API key made in Settings works for scripts until it is deleted.
@@ -66,6 +71,22 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     .getByLabel('New API key', { exact: true })
     .inputValue()
   expect(key).toMatch(/^mf_/)
+  await operator.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      value: async () => {
+        throw new Error('Clipboard denied')
+      },
+    })
+  })
+  await operator.getByRole('button', { name: 'Copy API key' }).click()
+  await expect(
+    operator.getByText(
+      'Clipboard unavailable. Select the key to copy it manually.'
+    )
+  ).toBeVisible()
+  await expect(operator.getByLabel('New API key', { exact: true })).toHaveValue(
+    key
+  )
   const asKey = () =>
     request.get('/api/v0/me', { headers: { authorization: `Key ${key}` } })
   expect((await (await asKey()).json()).username).toBe('operator')
@@ -93,6 +114,24 @@ test('sign in, invite, create a market, bet, and see it live', async ({
         outcomeType: 'BINARY',
         initialProb: 50,
         liquidityTier: 1000,
+        descriptionJson: JSON.stringify({
+          type: 'doc',
+          content: [
+            {
+              type: 'paragraph',
+              content: [
+                {
+                  type: 'text',
+                  text: 'Open the leaderboard',
+                  marks: [
+                    { type: 'spoiler' },
+                    { type: 'link', attrs: { href: '/leaderboards' } },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
       }),
     })
     return { status: response.status, body: await response.json() }
@@ -115,6 +154,16 @@ test('sign in, invite, create a market, bet, and see it live', async ({
 
   // The Operator's page, open all along, shows the price the bet moved.
   await expect(operator.getByText(/^(5[1-9]|[6-9]\d)%$/).first()).toBeVisible()
+
+  const spoiler = operator.getByRole('button', { name: 'Show spoiler' })
+  await spoiler.focus()
+  await operator.keyboard.press('Enter')
+  const spoilerLink = operator.getByRole('link', {
+    name: 'Open the leaderboard',
+  })
+  await spoilerLink.focus()
+  await operator.keyboard.press('Enter')
+  await expect(operator).toHaveURL(/\/leaderboards$/)
 
   expect(pageErrors).toEqual([])
 })

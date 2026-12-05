@@ -109,6 +109,37 @@ describe('realtime', () => {
     expect(response.status).toBe(403)
   })
 
+  it('sends unlisted orders only to the owner’s order timeline', async () => {
+    await seedMarket(creatorOf(operator, 'Operator'), 'unlisted-orders', {
+      ante: 1000,
+      visibility: 'unlisted',
+    })
+    const { client: owner } = await connect(bob)
+    const { client: other } = await connect(ann)
+    const privateTopic = `user-unlisted-orders/${bob.id}`
+    const publicTopic = `user/${bob.id}/orders`
+    expect(
+      await owner!.request({ type: 'subscribe', topics: [privateTopic] })
+    ).toMatchObject({ success: true })
+    expect(
+      await other!.request({ type: 'subscribe', topics: [privateTopic] })
+    ).toMatchObject({ success: false })
+    expect(
+      await other!.request({ type: 'subscribe', topics: [publicTopic] })
+    ).toMatchObject({ success: true })
+
+    await json(
+      await apiCall(bob, 'bet', {
+        contractId: 'unlisted-orders',
+        outcome: 'YES',
+        amount: 10,
+        limitProb: 0.2,
+      })
+    )
+    await owner!.next((m) => m.type === 'broadcast' && m.topic === privateTopic)
+    expect(broadcastsOn(other!, publicTopic)).toEqual([])
+  })
+
   it('sends a new bet to the sockets following its Market, once committed', async () => {
     const { client } = await connect(ann)
     expect(

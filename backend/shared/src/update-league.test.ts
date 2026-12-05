@@ -42,7 +42,7 @@ const SEASON = 42
 const START = Date.parse('2026-10-01T00:00:00Z')
 const DAY = 24 * 60 * 60 * 1000
 const HOUR = 60 * 60 * 1000
-const END = START + 30 * DAY
+const END = Date.now() + 30 * DAY
 const NOW = START + 3 * DAY
 let t: TestDatabase
 let chunkRequests: string[][]
@@ -53,6 +53,7 @@ let failOnChunk: number | undefined
 
 // The facade over the test database, recording what the job asks for.
 const client = {
+  tx: (...args: Parameters<TestDatabase['db']['tx']>) => t.db.tx(...args),
   multi: async (sql: string, params: unknown[]) => {
     const results = await t.db.multi(sql, params)
     candidateIds = (results[1] as { data: Contract }[]).map(
@@ -220,8 +221,10 @@ beforeEach(() => {
   jest.mocked(getSeasonStartAndEnd).mockResolvedValue({
     seasonStart: START,
     seasonEnd: END,
+    standingsPublishedAt: null,
     status: 'active',
   })
+  t.insert('leagues_season_end_times', { season: SEASON, end_time: END })
   chunkRequests = []
   returnedBetIds = []
   candidateIds = []
@@ -466,6 +469,23 @@ describeSqlite('updateLeague on the D1 schema', () => {
       expect(chunkRequests).toEqual([])
     }
   )
+
+  it('discards a score if its season has closed by publication', async () => {
+    await seedMembers(['member'])
+    const contract = binary('before-cutoff')
+    await seedContracts([contract])
+    await seedBets([bet('pre-cutoff', contract.id)])
+    t.sqlite.exec(
+      `update leagues_season_end_times set end_time = 1 where season = ${SEASON}`
+    )
+    await updateLeague(SEASON, client)
+    expect(t.query('select mana_earned from leagues')).toEqual([
+      { mana_earned: 0 },
+    ])
+    expect(
+      t.query('select standings_published_at from leagues_season_end_times')
+    ).toEqual([{ standings_published_at: null }])
+  })
 
   it('does not write partial standings when a later chunk fails', async () => {
     await seedMembers(['member'])

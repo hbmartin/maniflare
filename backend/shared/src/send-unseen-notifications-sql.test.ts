@@ -1,5 +1,10 @@
 import { HOUR_MS } from 'common/util/time'
-import { sendBulkEmails } from 'shared/emails'
+import {
+  queueMovementDigests,
+  deliverMovementDigest,
+} from 'shared/email/movement-digests'
+import type { EmailJob } from 'shared/email/send'
+import type { Env } from 'shared/runtime/env'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import {
   sqliteAvailable,
@@ -12,9 +17,9 @@ jest.mock('shared/supabase/init', () => ({
   ...jest.requireActual('shared/supabase/init'),
   createSupabaseDirectClient: jest.fn(),
 }))
-jest.mock('shared/emails', () => ({
-  ...jest.requireActual('shared/emails'),
-  sendBulkEmails: jest.fn(),
+jest.mock('shared/email/movement-digests', () => ({
+  ...jest.requireActual('shared/email/movement-digests'),
+  queueMovementDigests: jest.fn(),
 }))
 jest.mock('shared/utils', () => ({
   ...jest.requireActual('shared/utils'),
@@ -70,7 +75,7 @@ describeSqlite('unseen market movement SQL', () => {
   beforeEach(() => {
     t = testDatabase()
     jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
-    jest.mocked(sendBulkEmails).mockClear()
+    jest.mocked(queueMovementDigests).mockClear()
   })
 
   it('emails the latest unseen movement on each market', async () => {
@@ -106,11 +111,17 @@ describeSqlite('unseen market movement SQL', () => {
 
     await t.run(() => sendUnseenMarketMovementNotifications())
 
-    expect(sendBulkEmails).toHaveBeenCalledTimes(1)
-    const [[, , recipients]] = jest.mocked(sendBulkEmails).mock.calls
-    expect(recipients).toHaveLength(1)
-    const [email, data] = recipients[0]
-    expect(email).toBe('fan@example.test')
+    expect(queueMovementDigests).toHaveBeenCalledTimes(1)
+    const [[ids]] = jest.mocked(queueMovementDigests).mock.calls
+    expect(ids).toHaveLength(1)
+    const [{ email_job }] = t.query<{ email_job: string }>(
+      'select email_job from movement_digests'
+    )
+    const { to, data } = JSON.parse(email_job) as EmailJob
+    expect(to).toBe('fan@example.test')
+    await t.run(() =>
+      deliverMovementDigest({ EMAIL_DELIVERY: 'log' } as Env, ids[0])
+    )
     expect(data).toMatchObject({
       name: 'Fan',
       question1Title: 'Q high',
@@ -121,9 +132,9 @@ describeSqlite('unseen market movement SQL', () => {
 
     // Run again (a retried step, or tomorrow's run within the day), it
     // doesn't email them again.
-    jest.mocked(sendBulkEmails).mockClear()
+    jest.mocked(queueMovementDigests).mockClear()
     await t.run(() => sendUnseenMarketMovementNotifications())
-    expect(sendBulkEmails).not.toHaveBeenCalled()
+    expect(queueMovementDigests).not.toHaveBeenCalled()
     expect(
       t.query(
         `select notification_id from contract_movement_notifications
@@ -145,17 +156,38 @@ describeSqlite('unseen market movement SQL', () => {
         },
       },
     })
-    market('m', 1)
-    movement('n1', 'm', HOUR_MS, false, 0.6)
+    for (let i = 0; i < 7; i++) {
+      market(`m${i}`, i)
+      movement(`n${i}`, `m${i}`, HOUR_MS, false, 0.6)
+    }
     jest
-      .mocked(sendBulkEmails)
+      .mocked(queueMovementDigests)
       .mockRejectedValueOnce(new Error('queue unavailable'))
 
     await expect(
       t.run(() => sendUnseenMarketMovementNotifications())
     ).rejects.toThrow('queue unavailable')
-    // The retry sends it.
+    // Retries reuse the six selected movements, even if the queue accepted the
+    // first attempt before its response was lost.
     await t.run(() => sendUnseenMarketMovementNotifications())
-    expect(sendBulkEmails).toHaveBeenCalledTimes(2)
+    const [[first], [second]] = jest.mocked(queueMovementDigests).mock.calls
+    expect(second).toEqual(first)
+    const send = jest.fn().mockRejectedValue(new Error('response lost'))
+    const env = {
+      EMAIL_FROM: 'site@example.test',
+      EMAIL: { send },
+    } as unknown as Env
+    await t.run(async () => {
+      await deliverMovementDigest(env, first[0])
+      await deliverMovementDigest(env, first[0])
+      await sendUnseenMarketMovementNotifications()
+    })
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(queueMovementDigests).toHaveBeenCalledTimes(2)
+    expect(
+      t.query(
+        'select state, json_array_length(movement_ids) as movements from movement_digests'
+      )
+    ).toEqual([{ state: 'uncertain', movements: 6 }])
   })
 })
