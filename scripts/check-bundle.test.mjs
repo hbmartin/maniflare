@@ -33,7 +33,7 @@ function tempDir(t) {
   return dir
 }
 
-function checkFixture(t, launcher) {
+function checkFixture(t, launcher, nodeArgs = []) {
   const dir = tempDir(t)
   copyFileSync(checkScript, join(dir, 'check-bundle.mjs'))
   copyFileSync(processModule, join(dir, 'bundle-check-process.mjs'))
@@ -41,7 +41,9 @@ function checkFixture(t, launcher) {
     join(dir, 'package.json'),
     JSON.stringify({
       name: 'bundle-check-test',
-      scripts: { 'check:bundle': 'node check-bundle.mjs' },
+      scripts: {
+        'check:bundle': ['node', ...nodeArgs, 'check-bundle.mjs'].join(' '),
+      },
     })
   )
   if (launcher !== undefined) {
@@ -379,7 +381,17 @@ test('gives Wrangler time to clean up through pnpm after repeated SIGINT', async
     t,
     `const child = require('node:child_process').spawn(process.execPath,
       ['-e', ${JSON.stringify(wrangler)}], { stdio: 'inherit' })
-    process.on('SIGTERM', () => child.kill('SIGTERM'))`
+    process.on('SIGTERM', () => child.kill('SIGTERM'))`,
+    ['--require', './record-exit.cjs']
+  )
+  const exitStatus = join(dir, 'checker-exit-status')
+  writeFileSync(
+    join(dir, 'record-exit.cjs'),
+    `process.on('exit', (status) =>
+      require('node:fs').writeFileSync(${JSON.stringify(
+        exitStatus
+      )}, String(status))
+    )`
   )
   const child = spawn('pnpm', ['run', 'check:bundle'], {
     cwd: dir,
@@ -409,9 +421,11 @@ test('gives Wrangler time to clean up through pnpm after repeated SIGINT', async
   process.kill(-child.pid, 'SIGINT')
   await waitFor(() => existsSync(join(dir, 'wrangler-tmp', 'cleaning')))
   process.kill(-child.pid, 'SIGINT')
-  const { status, signal } = await closed
+  const { status } = await closed
 
-  assert.ok(status === 130 || signal === 'SIGINT', stderr)
+  // pnpm's shell can report a different status after receiving two signals.
+  assert.notEqual(status, 0, stderr)
+  assert.equal(readFileSync(exitStatus, 'utf8'), '130')
   assert.equal(
     stderr.match(/Bundle check interrupted by SIGINT\./g)?.length,
     1,
