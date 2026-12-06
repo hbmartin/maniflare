@@ -50,13 +50,18 @@ function session(request: Request, env: InstallerEnv) {
   }
 }
 
-// Keep provider bodies, request queries, and raw exceptions out of logs.
+// Keep provider bodies, request queries, and raw exceptions out of logs. A
+// runtime failure's name (TypeError, say) carries none of them.
 function logFailure(path: string, operation: string, error: unknown) {
+  const provider = error instanceof CloudflareError
   console.error('Installer request failed', {
     path,
     operation,
-    status: error instanceof CloudflareError ? error.status : 500,
-    category: error instanceof CloudflareError ? 'provider' : 'runtime',
+    status: provider ? error.status : 500,
+    category: provider ? 'provider' : 'runtime',
+    ...(!provider && {
+      name: error instanceof Error ? error.name : typeof error,
+    }),
   })
 }
 
@@ -68,6 +73,18 @@ function deployUrl(repository: string) {
 
 const expired = () =>
   problem('Setup expired', 'Connect to Cloudflare again to continue.', 401)
+
+// A domain is already being set up, chosen in another tab or before going
+// back to the domain list: choosing it again is harmless, another is refused.
+const reselect = (selection: SenderSelection, zoneId: string) =>
+  selection.zone.id === zoneId
+    ? redirect('/setup')
+    : problem(
+        'Domain selection changed',
+        'Another domain is already being set up.',
+        409,
+        { href: '/setup', label: 'Return to setup' }
+      )
 
 async function checkSender(
   session: DurableObjectStub<SetupSession>,
@@ -88,11 +105,13 @@ async function checkSender(
       return redirect('/setup')
     if (error instanceof CloudflareError && error.status === 401)
       return expired()
-    const status =
+    const failure =
       error instanceof CloudflareError && error.status === 403 ? 403 : 502
-    return pendingPage(selection, status)
+    await session.recordCheck(selection.id, failure)
+    return pendingPage({ ...selection, failure })
   }
   if (enabled) await session.complete(selection.id)
+  else if (selection.failure) await session.recordCheck(selection.id)
   return redirect('/setup')
 }
 
@@ -230,7 +249,6 @@ async function handle(request: Request, env: InstallerEnv) {
     const form = await request.formData()
     const action = form.get('action')
     if (action === 'select') {
-      if (setup.selection) return redirect('/setup')
       const id = form.get('zone')
       if (form.get('confirm') !== 'yes' || typeof id !== 'string') {
         return problem(
@@ -239,6 +257,7 @@ async function handle(request: Request, env: InstallerEnv) {
           400
         )
       }
+      if (setup.selection) return reselect(setup.selection, id)
       const zone = (await listZones(setup.token)).find(
         (entry) => entry.id === id
       )
@@ -250,8 +269,10 @@ async function handle(request: Request, env: InstallerEnv) {
         )
       }
       const selection = await setupSession.select(zone)
-      return selection
-        ? checkSender(setupSession, setup.token, selection)
+      if (selection) return checkSender(setupSession, setup.token, selection)
+      const current = await setupSession.current()
+      return current?.stage === 'authorized' && current.selection
+        ? reselect(current.selection, zone.id)
         : redirect('/setup')
     }
 

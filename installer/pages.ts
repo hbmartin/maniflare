@@ -89,19 +89,16 @@ export function zonePage(zones: Zone[]) {
   )
 }
 
-export function pendingPage(
-  { id, zone }: SenderSelection,
-  failureStatus?: 403 | 502
-) {
+export function pendingPage({ id, zone, failure }: SenderSelection) {
   const domain = escape(senderDomain(zone))
   const message =
-    failureStatus === 403
+    failure === 403
       ? `Cloudflare denied access to Email Sending for <code>${domain}</code>. You can <a href="/">reconnect Cloudflare</a> with sending permissions.`
-      : failureStatus
+      : failure
       ? `Cloudflare could not finish setting up <code>${domain}</code>.`
       : `Cloudflare has yet to enable sending for <code>${domain}</code>. DNS setup can take several minutes.`
   return page(
-    failureStatus ? 'Email Sending setup failed' : 'Waiting for Email Sending',
+    failure ? 'Email Sending setup failed' : 'Waiting for Email Sending',
     `<p>${message}</p>
     <form method="post" action="/sender">
       <input type="hidden" name="selectionId" value="${escape(id)}">
@@ -111,7 +108,7 @@ export function pendingPage(
     <p><a href="https://dash.cloudflare.com/${escape(
       zone.account.id
     )}/email-service">Open Cloudflare Email Service</a></p>`,
-    failureStatus
+    failure
   )
 }
 
@@ -139,10 +136,17 @@ export function handoffPage(zone: Zone, deployUrl: URL) {
   )
 }
 
-export function problem(title: string, message: string, status: number) {
+export function problem(
+  title: string,
+  message: string,
+  status: number,
+  next = { href: '/', label: 'Start again' }
+) {
   return page(
     title,
-    `<p>${escape(message)}</p><p><a href="/">Start again</a></p>`,
+    `<p>${escape(message)}</p><p><a href="${escape(next.href)}">${escape(
+      next.label
+    )}</a></p>`,
     status
   )
 }
