@@ -1,19 +1,26 @@
 import { spawn } from 'node:child_process'
 import { StringDecoder } from 'node:string_decoder'
 
-// The command runs in its own process group, so signals from the terminal no
-// longer reach it: on any of these the group gets SIGTERM, and SIGKILL if it
-// is still running after the grace period or on a second signal. If this
-// process exits first (an uncaught exception, say), the group gets SIGKILL.
-// SIGKILL to this process can't be caught and leaves the group running.
+// The launcher has its own process group. These signals start a graceful
+// shutdown. A Node 'exit' event during the run sends SIGKILL to the group.
 export const INTERRUPT_SIGNALS = ['SIGHUP', 'SIGINT', 'SIGQUIT', 'SIGTERM']
 
+const GROUP_POLL_MS = 50
 const SHUTDOWN_TIMEOUT_MS = 2000
 
 // write() holds back a character the output limit cut in two; end() is never
 // called, so it is dropped instead of becoming U+FFFD.
 const decode = (chunks) =>
   new StringDecoder('utf8').write(Buffer.concat(chunks))
+
+const launchFailure = (error) => ({
+  started: false,
+  status: null,
+  signal: null,
+  error,
+  stdout: '',
+  stderr: '',
+})
 
 export function runBundleProcess(
   command,
@@ -28,42 +35,60 @@ export function runBundleProcess(
         stdio: ['ignore', 'pipe', 'pipe'],
       })
     } catch (error) {
-      resolve({ status: null, signal: null, error, stdout: '', stderr: '' })
+      resolve(launchFailure(error))
       return
     }
+
+    const groupId = child.pid
+    if (!groupId) {
+      // A failed spawn emits 'error'. Starting signal watchers can itself
+      // abort Node if spawn failed because no file descriptors were available.
+      child.once('error', (error) => resolve(launchFailure(error)))
+      return
+    }
+
     const stdout = []
     const stderr = []
     let abortReason
     let spawnError
     let signalError
+    let closeResult
+    let groupExited = false
+    let finished = false
+    let groupPoll
     let killTimer
     let shutdownTimer
-    let finished = false
 
     const signalGroup = (signal) => {
-      if (!child.pid) return
+      if (groupExited) return
       try {
-        process.kill(-child.pid, signal)
+        process.kill(-groupId, signal)
       } catch (error) {
-        // The group may have exited just before we tried to signal it.
-        if (error.code !== 'ESRCH') signalError = error
+        if (error.code === 'ESRCH') {
+          groupExited = true
+          clearInterval(groupPoll)
+        } else {
+          signalError = error
+        }
       }
     }
     const killOnExit = () => signalGroup('SIGKILL')
     const interrupts = INTERRUPT_SIGNALS.map((signal) => [
       signal,
-      () => (abortReason ? kill() : abort(signal)),
+      () => abort(signal),
     ])
 
-    const finish = (status, signal, cleanupError) => {
+    const finish = ({ status = null, signal = null } = {}, cleanupError) => {
       if (finished) return
       finished = true
       clearTimeout(deadline)
+      clearInterval(groupPoll)
       clearTimeout(killTimer)
       clearTimeout(shutdownTimer)
       for (const [signal, listener] of interrupts) process.off(signal, listener)
       process.off('exit', killOnExit)
       resolve({
+        started: true,
         status,
         signal,
         error: spawnError,
@@ -74,33 +99,49 @@ export function runBundleProcess(
       })
     }
 
-    const unableToConfirmShutdown = (error) => {
-      child.stdout?.destroy()
-      child.stderr?.destroy()
-      child.unref()
-      finish(null, null, error)
+    const checkShutdown = () => {
+      signalGroup(0)
+      if (closeResult && groupExited) finish(closeResult)
     }
 
-    const kill = () => {
-      clearTimeout(killTimer)
+    const forceStop = () => {
       signalGroup('SIGKILL')
-      shutdownTimer ??= setTimeout(() => {
-        unableToConfirmShutdown(
+      if (closeResult && groupExited) {
+        finish(closeResult)
+        return
+      }
+      shutdownTimer = setTimeout(() => {
+        child.stdout?.destroy()
+        child.stderr?.destroy()
+        child.unref()
+        finish(
+          closeResult,
           signalError ??
             new Error(
-              'The launcher did not exit or its output pipes did not close.'
+              groupExited
+                ? 'The launcher did not exit or its output pipes did not close.'
+                : 'The process group is still present.'
             )
         )
       }, SHUTDOWN_TIMEOUT_MS)
     }
 
     const abort = (reason) => {
+      // pnpm can forward the terminal's signal to this process again.
       if (abortReason) return
       abortReason = reason
       clearTimeout(deadline)
-      // Signal first, so nothing onAbort does can keep the group running.
-      signalGroup('SIGTERM')
-      killTimer = setTimeout(kill, graceMs)
+      // Wrangler's launcher forwards SIGTERM to the CLI. Sending it to the
+      // group as well can interrupt the CLI while it is cleaning up.
+      if (child.exitCode === null && child.signalCode === null) {
+        try {
+          process.kill(groupId, 'SIGTERM')
+        } catch (error) {
+          if (error.code !== 'ESRCH') signalError = error
+        }
+      }
+      killTimer = setTimeout(forceStop, graceMs)
+      groupPoll = setInterval(checkShutdown, GROUP_POLL_MS)
       onAbort?.(reason)
     }
 
@@ -122,26 +163,21 @@ export function runBundleProcess(
       }
     }
 
-    const deadline = setTimeout(() => abort('timeout'), timeoutMs)
-    for (const [signal, listener] of interrupts) process.on(signal, listener)
-    if (child.pid) process.on('exit', killOnExit)
-    // Both are null when spawn ran out of file descriptors; 'error' follows.
-    child.stdout?.on('data', capture(stdout))
-    child.stderr?.on('data', capture(stderr))
     child.on('error', (error) => {
       spawnError = error
     })
-    // Descendants can hold these pipes open after the launcher exits.
     child.once('close', (status, signal) => {
       if (finished) return
-      if (signalError) {
-        try {
-          process.kill(-child.pid, 0)
-        } catch (error) {
-          if (error.code === 'ESRCH') signalError = undefined
-        }
-      }
-      finish(status, signal, signalError)
+      closeResult = { status, signal }
+      // Descendants with independent stdio can outlive the launcher and pipes.
+      if (abortReason) checkShutdown()
+      else finish(closeResult)
     })
+    child.stdout?.on('data', capture(stdout))
+    child.stderr?.on('data', capture(stderr))
+
+    const deadline = setTimeout(() => abort('timeout'), timeoutMs)
+    for (const [signal, listener] of interrupts) process.on(signal, listener)
+    process.on('exit', killOnExit)
   })
 }

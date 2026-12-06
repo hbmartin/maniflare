@@ -1,24 +1,29 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { fileURLToPath } from 'node:url'
 
 import { INTERRUPT_SIGNALS, runBundleProcess } from './bundle-check-process.mjs'
 
 const checkScript = new URL('./check-bundle.mjs', import.meta.url)
 const processModule = new URL('./bundle-check-process.mjs', import.meta.url)
-const spawnOptions = { encoding: 'utf8', timeout: 7000, killSignal: 'SIGKILL' }
+const spawnOptions = {
+  encoding: 'utf8',
+  timeout: 10000,
+  killSignal: 'SIGKILL',
+}
 const listenerCounts = () =>
   [...INTERRUPT_SIGNALS, 'exit'].map((event) => process.listenerCount(event))
 
@@ -28,29 +33,72 @@ function tempDir(t) {
   return dir
 }
 
-function runCheck(t, launcher) {
+function checkFixture(t, launcher) {
   const dir = tempDir(t)
-  symlinkSync(process.execPath, join(dir, 'node'))
-  if (launcher !== undefined) {
-    writeFileSync(join(dir, 'pnpm'), `#!/usr/bin/env node\n${launcher}\n`, {
-      mode: 0o755,
+  copyFileSync(checkScript, join(dir, 'check-bundle.mjs'))
+  copyFileSync(processModule, join(dir, 'bundle-check-process.mjs'))
+  writeFileSync(
+    join(dir, 'package.json'),
+    JSON.stringify({
+      name: 'bundle-check-test',
+      scripts: { 'check:bundle': 'node check-bundle.mjs' },
     })
+  )
+  if (launcher !== undefined) {
+    const packageDir = join(dir, 'node_modules', 'wrangler')
+    mkdirSync(packageDir, { recursive: true })
+    writeFileSync(
+      join(packageDir, 'package.json'),
+      JSON.stringify({
+        exports: { './package.json': './package.json' },
+        bin: { wrangler: './launcher.cjs' },
+      })
+    )
+    writeFileSync(join(packageDir, 'launcher.cjs'), launcher)
   }
-  const env = { ...process.env, PATH: dir, TMPDIR: dir }
+  const env = { ...process.env, TMPDIR: dir }
   delete env.NO_COLOR
   delete env.FORCE_COLOR
-  const result = spawnSync(process.execPath, [fileURLToPath(checkScript)], {
+  return { dir, env }
+}
+
+const bundleOutput = (dir) =>
+  readdirSync(dir).filter((name) => name.startsWith('maniflare-bundle-'))
+
+function runCheck(t, launcher, { preload, exhaustFiles, retainOutput } = {}) {
+  const { dir, env } = checkFixture(t, launcher)
+  const args = ['check-bundle.mjs']
+  if (preload) {
+    writeFileSync(join(dir, 'preload.cjs'), preload)
+    args.unshift('--require', './preload.cjs')
+  }
+  const command = exhaustFiles ? '/bin/sh' : process.execPath
+  const commandArgs = exhaustFiles
+    ? [
+        '-c',
+        'ulimit -c 0 && ulimit -n 64 && exec "$@"',
+        'bundle-check-test',
+        process.execPath,
+        ...args,
+      ]
+    : args
+  const result = spawnSync(command, commandArgs, {
     ...spawnOptions,
     cwd: dir,
     env,
   })
   assert.ifError(result.error)
-  assert.equal(
-    readdirSync(dir).some((name) => name.startsWith('maniflare-bundle-')),
-    false,
-    result.stderr
-  )
+  assert.equal(bundleOutput(dir).length, retainOutput ? 1 : 0, result.stderr)
   return result
+}
+
+async function waitFor(check) {
+  const end = performance.now() + 5000
+  while (performance.now() < end) {
+    if (check()) return
+    await sleep(25)
+  }
+  assert.fail('The launcher did not reach the expected state.')
 }
 
 for (const launcherExits of [false, true]) {
@@ -98,6 +146,64 @@ for (const launcherExits of [false, true]) {
     }
   )
 }
+
+test('keeps escalation armed after the launcher and its pipes close', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'bundle-check-test-'))
+  const heartbeatFile = join(dir, 'heartbeat')
+  const terminationFile = join(dir, 'term')
+  const pgidFile = join(dir, 'pgid')
+  let stopped = false
+  t.after(() => {
+    try {
+      if (!stopped && existsSync(pgidFile)) {
+        const pgid = Number(readFileSync(pgidFile, 'utf8'))
+        process.kill(-pgid, 'SIGKILL')
+      }
+    } catch (error) {
+      if (error.code !== 'ESRCH') throw error
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+  const descendant = `
+    const { appendFileSync, existsSync } = require('node:fs')
+    process.on('SIGTERM', () => {})
+    const heartbeat = setInterval(() => {
+      if (existsSync(process.argv[2])) appendFileSync(process.argv[1], '.')
+    }, 25)
+    setTimeout(() => clearInterval(heartbeat), 6000)
+  `
+  const launcher = `
+    const { spawn } = require('node:child_process')
+    const { writeFileSync } = require('node:fs')
+    process.on('SIGTERM', () => {
+      writeFileSync(process.argv[2], 'launcher exiting')
+      process.exit(0)
+    })
+    writeFileSync(process.argv[3], String(process.pid))
+    spawn(process.execPath, ['-e', ${JSON.stringify(
+      descendant
+    )}, ...process.argv.slice(1, 3)],
+      { stdio: 'ignore' }).unref()
+    setTimeout(() => {}, 5000)
+  `
+
+  const result = await runBundleProcess(
+    process.execPath,
+    ['-e', launcher, heartbeatFile, terminationFile, pgidFile],
+    { timeoutMs: 1000, maxOutputBytes: 1024, graceMs: 500 }
+  )
+
+  assert.equal(result.abortReason, 'timeout')
+  assert.equal(result.status, 0)
+  assert.ifError(result.error)
+  assert.ifError(result.cleanupError)
+  const beats = readFileSync(heartbeatFile, 'utf8')
+  assert.ok(beats.length > 0, 'The descendant must be alive during grace.')
+  await sleep(150)
+  assert.equal(readFileSync(heartbeatFile, 'utf8'), beats)
+  stopped = true
+})
 
 test('lets the group clean up after SIGTERM before killing it', async () => {
   const launcher = `
@@ -163,6 +269,7 @@ test('reports a launcher that spawn rejects outright', async () => {
     graceMs: 500,
   })
 
+  assert.equal(result.started, false)
   assert.equal(result.error?.code, 'ERR_INVALID_ARG_VALUE')
   assert.equal(result.stdout, '')
   assert.deepEqual(listenerCounts(), listeners)
@@ -236,10 +343,11 @@ for (const [signal, status] of [
     `
     const result = runCheck(
       t,
-      `require('node:child_process').spawn(process.execPath,
+      `const child = require('node:child_process').spawn(process.execPath,
         ['-e', ${JSON.stringify(descendant)}, String(process.ppid)],
         { stdio: 'inherit' }
-      )`
+      )
+      process.on('SIGTERM', () => child.kill('SIGTERM'))`
     )
 
     assert.equal(result.status, status)
@@ -250,41 +358,124 @@ for (const [signal, status] of [
   })
 }
 
-test('kills the group at once on a second SIGINT', (t) => {
-  // Both ignore SIGTERM, so only SIGKILL stops them before the 5 s grace.
-  const descendant = `
-    process.on('SIGTERM', () => {})
-    const check = Number(process.argv[1])
-    process.stderr.write('descendant ready\\n', () => {
-      process.kill(check, 'SIGINT')
-      setTimeout(() => process.kill(check, 'SIGINT'), 200)
+test('gives Wrangler time to clean up through pnpm after repeated SIGINT', async (t) => {
+  const wrangler = `
+    const { mkdirSync, rmdirSync, unlinkSync, writeFileSync } = require('node:fs')
+    const dir = process.env.TMPDIR + '/wrangler-tmp'
+    mkdirSync(dir)
+    const keepAlive = setTimeout(() => {}, 4000)
+    process.once('SIGTERM', () => {
+      writeFileSync(dir + '/cleaning', '')
+      setTimeout(() => {
+        unlinkSync(dir + '/cleaning')
+        rmdirSync(dir)
+        console.error('Wrangler cleaned up')
+        clearTimeout(keepAlive)
+      }, 750)
     })
-    setTimeout(() => {}, 10000)
+    writeFileSync(process.env.TMPDIR + '/wrangler-ready', '')
   `
-  const start = performance.now()
-  const result = runCheck(
+  const { dir, env } = checkFixture(
     t,
-    `process.on('SIGTERM', () => {})
-    require('node:child_process').spawn(process.execPath,
-      ['-e', ${JSON.stringify(descendant)}, String(process.ppid)],
-      { stdio: 'inherit' }
-    )`
+    `const child = require('node:child_process').spawn(process.execPath,
+      ['-e', ${JSON.stringify(wrangler)}], { stdio: 'inherit' })
+    process.on('SIGTERM', () => child.kill('SIGTERM'))`
   )
+  const child = spawn('pnpm', ['run', 'check:bundle'], {
+    cwd: dir,
+    env,
+    detached: true,
+  })
+  const closed = new Promise((resolve, reject) => {
+    child.once('error', reject)
+    child.once('close', (status, signal) => resolve({ status, signal }))
+  })
+  let stderr = ''
+  child.stdout.resume()
+  child.stderr.setEncoding('utf8').on('data', (chunk) => (stderr += chunk))
 
-  assert.ok(performance.now() - start < 3000)
-  assert.equal(result.status, 130)
+  t.after(async () => {
+    if (child.exitCode !== null || child.signalCode !== null || !child.pid)
+      return
+    try {
+      process.kill(-child.pid, 'SIGTERM')
+    } catch (error) {
+      if (error.code !== 'ESRCH') throw error
+    }
+    await closed
+  })
+
+  await waitFor(() => existsSync(join(dir, 'wrangler-ready')))
+  process.kill(-child.pid, 'SIGINT')
+  await waitFor(() => existsSync(join(dir, 'wrangler-tmp', 'cleaning')))
+  process.kill(-child.pid, 'SIGINT')
+  const { status, signal } = await closed
+
+  assert.ok(status === 130 || signal === 'SIGINT', stderr)
   assert.equal(
-    result.stderr.trim(),
-    'Bundle check interrupted by SIGINT.\n\ndescendant ready'
+    stderr.match(/Bundle check interrupted by SIGINT\./g)?.length,
+    1,
+    stderr
   )
+  assert.match(stderr, /Wrangler cleaned up/)
+  assert.equal(existsSync(join(dir, 'wrangler-tmp')), false)
+  assert.deepEqual(bundleOutput(dir), [])
 })
 
-test('reports a missing launcher', (t) => {
+test('reports a missing Wrangler package before allocating output', (t) => {
   const result = runCheck(t)
 
   assert.equal(result.status, 1)
-  assert.match(result.stderr, /^Couldn't start pnpm: /)
-  assert.match(result.stderr, /ENOENT/)
+  assert.match(result.stderr, /^Couldn't locate the installed Wrangler CLI: /)
+  assert.match(result.stderr, /wrangler\/package\.json/)
+})
+
+test('reports descriptor exhaustion and removes the empty output directory', (t) => {
+  const result = runCheck(t, '', {
+    exhaustFiles: true,
+    preload: `
+      const fs = require('node:fs')
+      const mkdtempSync = fs.mkdtempSync
+      fs.mkdtempSync = (...args) => {
+        const dir = mkdtempSync(...args)
+        const descriptors = []
+        try {
+          for (;;) descriptors.push(fs.openSync('/dev/null', 'r'))
+        } catch (error) {
+          if (error.code !== 'EMFILE') throw error
+        }
+        return dir
+      }
+      require('node:module').syncBuiltinESMExports()
+    `,
+  })
+
+  assert.equal(result.status, 1, result.stderr)
+  assert.match(result.stderr, /^Couldn't start Wrangler: .*EMFILE/)
+})
+
+test('retains temporary output when it cannot confirm shutdown', (t) => {
+  const result = runCheck(
+    t,
+    `setTimeout(() => process.kill(process.ppid, 'SIGINT'), 50)
+    setTimeout(() => {}, 1000)`,
+    {
+      retainOutput: true,
+      preload: `
+        const kill = process.kill
+        process.kill = (pid, signal) => {
+          if (pid < 0) {
+            throw Object.assign(new Error('Process group probe denied'), { code: 'EPERM' })
+          }
+          return kill(pid, signal)
+        }
+      `,
+    }
+  )
+
+  assert.equal(result.status, 130)
+  assert.match(result.stderr, /Could not confirm bundle check shutdown/)
+  assert.match(result.stderr, /Temporary output retained at /)
 })
 
 test("reports the command's nonzero status and keeps its output", (t) => {
@@ -296,7 +487,7 @@ test("reports the command's nonzero status and keeps its output", (t) => {
   assert.equal(result.status, 254)
   assert.match(
     result.stderr,
-    /^The command `pnpm exec wrangler deploy --dry-run` exited with status 254\./
+    /^The command `wrangler deploy --dry-run` exited with status 254\./
   )
   assert.match(result.stderr, /Command "wrangler" not found/)
 })
@@ -307,7 +498,7 @@ test('reports a signal that terminates the command', (t) => {
   assert.equal(result.status, 1)
   assert.match(
     result.stderr,
-    /^The command `pnpm exec wrangler deploy --dry-run` was terminated by SIGTERM\./
+    /^The command `wrangler deploy --dry-run` was terminated by SIGTERM\./
   )
 })
 
