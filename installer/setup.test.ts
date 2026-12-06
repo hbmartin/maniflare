@@ -12,6 +12,11 @@ const zone = {
 }
 const domain = 'maniflare-mail.example.net'
 const domains = '/client/v4/zones/zone-id/email/sending/subdomains'
+const sender = (enabled: boolean, name = domain) => ({
+  name,
+  tag: name + '-tag',
+  enabled,
+})
 
 function request(
   path: string,
@@ -19,15 +24,17 @@ function request(
     cookie?: string
     body?: Record<string, string>
     site?: string
+    ip?: string
   } = {}
 ) {
-  const { cookie, body, site = origin } = options
+  const { cookie, body, site = origin, ip } = options
   return worker.fetch(
     new Request(origin + path, {
       method: body ? 'POST' : 'GET',
       headers: {
         ...(cookie && { Cookie: cookie }),
         ...(body && { Origin: site }),
+        ...(ip && { 'CF-Connecting-IP': ip }),
       },
       body: body && new URLSearchParams(body),
     }),
@@ -47,25 +54,50 @@ async function start() {
   return { authorization, cookie, callback }
 }
 
-const envelope = (result: unknown) => Response.json({ success: true, result })
+async function connect() {
+  const session = await start()
+  const response = await request(session.callback + '&code=local-code', {
+    cookie: session.cookie,
+  })
+  expect(response.headers.get('Location')).toBe('/setup')
+  return session
+}
 
-afterEach(() => vi.unstubAllGlobals())
+const envelope = (result: unknown, cursor?: string) =>
+  Response.json({
+    success: true,
+    result,
+    ...(cursor !== undefined && { result_info: { cursor } }),
+  })
 
-test('new sender setup hands off to the pilot repository with three settings', async () => {
-  let domainReads = 0
-  let created = 0
+// Every outbound call goes through the real Request constructor, so the
+// installer's fetch options are checked by workerd as they would be in
+// production. Assertions in a handler surface as the installer's 502.
+function mockCloudflare(
+  options: {
+    token?: () => Response
+    list?: (url: URL, reads: number) => Response
+    create?: () => Response
+  } = {}
+) {
+  const calls = { token: 0, list: 0, create: 0 }
   const fetcher = vi.fn<typeof fetch>(async (input, init) => {
-    const url = new URL(String(input))
+    const request = new Request(input, init)
+    const url = new URL(request.url)
     if (url.pathname === '/oauth2/token') {
-      const body = new URLSearchParams(String(init?.body))
+      calls.token++
+      expect(url.origin).toBe('https://dash.cloudflare.com')
+      expect(request.method).toBe('POST')
+      const body = new URLSearchParams(await request.text())
       expect(body.get('code')).toBe('local-code')
       expect(body.get('code_verifier')).toMatch(/^[a-f0-9]{64}$/)
-      return Response.json({
-        access_token: 'local-oauth-token',
-        expires_in: 600,
-      })
+      return (
+        options.token?.() ??
+        Response.json({ access_token: 'local-oauth-token', expires_in: 600 })
+      )
     }
-    expect(new Headers(init?.headers).get('Authorization')).toBe(
+    expect(url.origin).toBe('https://api.cloudflare.com')
+    expect(request.headers.get('Authorization')).toBe(
       'Bearer local-oauth-token'
     )
     if (url.pathname === '/client/v4/zones') {
@@ -74,19 +106,27 @@ test('new sender setup hands off to the pilot repository with three settings', a
       return envelope([zone])
     }
     expect(url.pathname).toBe(domains)
-    if (init?.method === 'POST') {
-      created++
-      expect(JSON.parse(String(init.body))).toEqual({ name: domain })
-      return envelope({ name: domain, tag: 'sender-id', enabled: false })
+    if (request.method === 'POST') {
+      calls.create++
+      expect(await request.json()).toEqual({ name: domain })
+      return options.create?.() ?? envelope(sender(false))
     }
-    domainReads++
-    return envelope(
-      domainReads === 1
-        ? []
-        : [{ name: domain, tag: 'sender-id', enabled: true }]
-    )
+    calls.list++
+    return options.list?.(url, calls.list) ?? envelope([])
   })
   vi.stubGlobal('fetch', fetcher)
+  return { calls, fetcher }
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+test('new sender setup hands off to the pilot repository with three settings', async () => {
+  const { calls } = mockCloudflare({
+    list: (_, reads) => envelope(reads === 1 ? [] : [sender(true)]),
+  })
 
   const { authorization, cookie, callback } = await start()
   expect(authorization.origin).toBe('https://dash.cloudflare.com')
@@ -122,7 +162,7 @@ test('new sender setup hands off to the pilot repository with three settings', a
       })
     ).status
   ).toBe(403)
-  expect(created).toBe(0)
+  expect(calls.create).toBe(0)
   expect((await request('/sender', form)).headers.get('Location')).toBe(
     '/setup'
   )
@@ -133,7 +173,7 @@ test('new sender setup hands off to the pilot repository with three settings', a
   expect(
     (await request('/sender', { cookie, body: {} })).headers.get('Location')
   ).toBe('/setup')
-  expect(created).toBe(1)
+  expect(calls.create).toBe(1)
   const page = await request('/setup', { cookie })
   const handoff = await page.text()
   expect(page.headers.get('Cache-Control')).toBe('no-store')
@@ -152,9 +192,16 @@ test('new sender setup hands off to the pilot repository with three settings', a
   expect((await request('/setup', { cookie })).status).toBe(401)
 })
 
+test('pages keep the origin on form posts, which a null origin fails', async () => {
+  // Under `no-referrer` a browser sends `Origin: null` on these same-origin
+  // form posts, and the check below would refuse every one of them.
+  const page = await request('/')
+  expect(page.headers.get('Referrer-Policy')).toBe('same-origin')
+  expect((await request('/start', { body: {}, site: 'null' })).status).toBe(403)
+})
+
 test('denied authorization never exchanges a code or selects a domain', async () => {
-  const fetcher = vi.fn()
-  vi.stubGlobal('fetch', fetcher)
+  const { fetcher } = mockCloudflare()
   const { cookie, callback } = await start()
   const denial = await request(callback + '&error=access_denied', { cookie })
   expect(denial.status).toBe(403)
@@ -170,35 +217,47 @@ test('denied authorization never exchanges a code or selects a domain', async ()
   expect(fetcher).not.toHaveBeenCalled()
 })
 
-test('an existing sender is reused after Cloudflare reports a concurrent create', async () => {
-  let reads = 0
-  const fetcher = vi.fn<typeof fetch>(async (input, init) => {
-    const path = new URL(String(input)).pathname
-    if (path === '/oauth2/token') {
-      return Response.json({
-        access_token: 'local-oauth-token',
-        expires_in: 600,
-      })
-    }
-    if (path === '/client/v4/zones') return envelope([zone])
-    expect(path).toBe(domains)
-    if (init?.method === 'POST') return new Response(null, { status: 409 })
-    reads++
-    return envelope(
-      reads === 1 ? [] : [{ name: domain, tag: 'sender-id', enabled: true }]
-    )
+test('a failed token exchange asks to connect again and logs no credentials', async () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const { calls } = mockCloudflare({
+    token: () => new Response(null, { status: 500 }),
   })
-  vi.stubGlobal('fetch', fetcher)
   const { cookie, callback } = await start()
-  expect(
-    (await request(callback + '&code=local-code', { cookie })).status
-  ).toBe(303)
+  const failed = await request(callback + '&code=local-code', { cookie })
+  expect(calls.token).toBe(1)
+  expect(failed.status).toBe(502)
+  const text = await failed.text()
+  expect(text).toContain('Connect to Cloudflare again')
+  expect(text).not.toContain('Return to /setup')
+  const logged = JSON.stringify(errors.mock.calls)
+  expect(logged).toContain('/cloudflare/callback')
+  expect(logged).toContain('500')
+  expect(logged).not.toContain('local-code')
+  expect(logged).not.toContain(
+    new URL(origin + callback).searchParams.get('state')
+  )
+})
+
+test('a session cookie this installer did not issue reads as expired', async () => {
+  const response = await request('/setup', {
+    cookie: '__Host-maniflare-deploy=' + 'a'.repeat(64),
+  })
+  expect(response.status).toBe(401)
+  expect(await response.text()).toContain('Setup expired')
+})
+
+test('an existing sender is reused after Cloudflare reports a concurrent create', async () => {
+  const { calls } = mockCloudflare({
+    create: () => new Response(null, { status: 409 }),
+    list: (_, reads) => envelope(reads === 1 ? [] : [sender(true)]),
+  })
+  const { cookie } = await connect()
   const denied = await request('/sender', {
     cookie,
     body: { zone: 'foreign-zone', confirm: 'yes' },
   })
   expect(denied.status).toBe(400)
-  expect(reads).toBe(0)
+  expect(calls.list).toBe(0)
   const selected = await request('/sender', {
     cookie,
     body: { zone: zone.id, confirm: 'yes' },
@@ -207,4 +266,53 @@ test('an existing sender is reused after Cloudflare reports a concurrent create'
   expect(await (await request('/setup', { cookie })).text()).toContain(
     'Open Cloudflare deploy'
   )
+})
+
+test('a domain Cloudflare refuses to send from can be replaced', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const { calls } = mockCloudflare({
+    create: () => new Response(null, { status: 400 }),
+  })
+  const { cookie } = await connect()
+  const refused = await request('/sender', {
+    cookie,
+    body: { zone: zone.id, confirm: 'yes' },
+  })
+  expect(refused.status).toBe(502)
+  expect(calls.create).toBe(1)
+  const setup = await (await request('/setup', { cookie })).text()
+  expect(setup).toContain('Choose a sending domain')
+  expect(setup).not.toContain('Waiting for Email Sending')
+})
+
+test('sending subdomains are read past the first page', async () => {
+  const { calls } = mockCloudflare({
+    list: (url) =>
+      url.searchParams.get('cursor') === 'next'
+        ? envelope([sender(true)], '')
+        : envelope([sender(true, 'other.example.net')], 'next'),
+  })
+  const { cookie } = await connect()
+  const selected = await request('/sender', {
+    cookie,
+    body: { zone: zone.id, confirm: 'yes' },
+  })
+  expect(selected.status).toBe(303)
+  expect(calls).toMatchObject({ list: 2, create: 0 })
+  expect(await (await request('/setup', { cookie })).text()).toContain(
+    'Open Cloudflare deploy'
+  )
+})
+
+test('setup starts are limited per address', async () => {
+  const ip = '203.0.113.9'
+  for (let i = 0; i < 10; i++) {
+    expect((await request('/start', { body: {}, ip })).status).toBe(303)
+  }
+  const limited = await request('/start', { body: {}, ip })
+  expect(limited.status).toBe(429)
+  expect(limited.headers.get('Set-Cookie')).toBeNull()
+  expect(
+    (await request('/start', { body: {}, ip: '203.0.113.10' })).status
+  ).toBe(303)
 })

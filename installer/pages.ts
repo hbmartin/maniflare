@@ -4,7 +4,10 @@ export const pageHeaders = {
   'Content-Security-Policy':
     "default-src 'none'; script-src 'self'; style-src 'self'; form-action 'self' https://dash.cloudflare.com; base-uri 'none'; frame-ancestors 'none'",
   'Cache-Control': 'no-store',
-  'Referrer-Policy': 'no-referrer',
+  // Not `no-referrer`: under it browsers send `Origin: null` on the
+  // installer's own form posts, which the origin check refuses. This still
+  // sends no referrer to Cloudflare or any other site.
+  'Referrer-Policy': 'same-origin',
   'X-Content-Type-Options': 'nosniff',
 }
 

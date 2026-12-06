@@ -76,6 +76,15 @@ export class SetupSession extends DurableObject<InstallerEnv> {
     })
   }
 
+  /** Clears the selected zone, so another can be chosen. */
+  async deselect(zoneId: string) {
+    await this.ctx.storage.transaction(async (txn) => {
+      const setup = await txn.get<Setup>(key)
+      if (setup?.stage !== 'authorized' || setup.zone?.id !== zoneId) return
+      await txn.put<Setup>(key, { ...setup, zone: undefined })
+    })
+  }
+
   async complete() {
     const setup = await this.current()
     if (setup?.stage !== 'authorized' || !setup.zone) return
