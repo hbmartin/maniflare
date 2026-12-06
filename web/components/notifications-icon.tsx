@@ -13,7 +13,6 @@ import {
 } from 'react-icons/io5'
 import { Row } from 'web/components/layout/row'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
-import { useUnseenPrivateMessageChannels } from 'web/hooks/use-private-messages'
 import { usePrivateUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 
@@ -46,11 +45,9 @@ function UnseenNotificationsBubble(props: { privateUser: PrivateUser }) {
       usePersistentLocalState
     ) ?? []
 
-  const { unseenChannels } = useUnseenPrivateMessageChannels(false)
-
-  const unseenNotifs =
-    unseenNotificationGroups.filter((ng) => ng.latestCreatedTime > lastSeenTime)
-      .length + unseenChannels.length
+  const unseenNotifs = unseenNotificationGroups.filter(
+    (ng) => ng.latestCreatedTime > lastSeenTime
+  ).length
 
   useEffect(() => {
     if (pathname?.endsWith('notifications')) {

@@ -1,26 +1,28 @@
 import { JSONContent } from '@tiptap/core'
 import { APIError, APIHandler } from 'api/helpers/endpoint'
 import { Contract } from 'common/contract'
-import { ENV, isAdminId, isModId } from 'common/envs/constants'
-import { isMnxOwnedPerp } from 'common/perps/creator-accounts'
-import { getPerpFeedTicker } from 'common/perps/ticker'
 import { DAY_MS } from 'common/util/time'
 import { buildArray } from 'common/util/array'
 import { removeUndefinedProps } from 'common/util/object'
 import { isEmpty } from 'lodash'
 import { trackPublicEvent } from 'shared/analytics'
 import { trackAuditEvent } from 'shared/audit-events'
-import { throwErrorIfNotMod } from 'shared/helpers/auth'
-import { ALL_PERP_LAUNCH_MARKETS } from 'shared/perps/launch-manifest'
+import { throwErrorIfNotMod, isAdmin, isMod } from 'shared/helpers/auth'
 import { recordContractEdit } from 'shared/record-contract-edit'
 import {
   updateContract,
   updateContractNativeColumns,
 } from 'shared/supabase/contracts'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { FieldVal } from 'shared/supabase/utils'
+import { getOpenLimitOrdersForUser } from 'shared/expire-limit-orders'
+import { cancelLimitOrdersQuery } from 'shared/supabase/bets'
+import {
+  broadcastOrders,
+  broadcastUpdatedContract,
+} from 'shared/websockets/helpers'
+import { FieldVal, updateData } from 'shared/supabase/utils'
 import { anythingToRichText } from 'shared/tiptap'
-import { getContract, log, revalidateContractStaticProps } from 'shared/utils'
+import { getContract, log } from 'shared/utils'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 
 export const updateMarket: APIHandler<'market/:contractId/update'> =
@@ -40,7 +42,6 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
       homePageScoreAdjustment,
       homePageScoreAdjustmentDays,
       creatorBannedFromBetting,
-      ticker,
 
       description: raw,
       descriptionHtml: html,
@@ -52,52 +53,16 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
     const pg = createSupabaseDirectClient()
     const contract = await getContract(pg, contractId)
     if (!contract) throw new APIError(404, `Contract ${contractId} not found`)
-    if (contract.creatorId !== auth.uid) throwErrorIfNotMod(auth.uid)
-    if (contract.deleted && !isAdminId(auth.uid))
+    if (contract.creatorId !== auth.uid) throwErrorIfNotMod(auth)
+    if (contract.deleted && !isAdmin(auth))
       throw new APIError(403, 'Deleted markets cannot be edited')
-
-    const launchDefinition =
-      contract.outcomeType === 'PERP'
-        ? ALL_PERP_LAUNCH_MARKETS.find(
-            (market) => market.feedId === contract.oracleFeedId
-          )
-        : undefined
-    if (
-      launchDefinition &&
-      // MNX owns its display copy. The creator/mod permission check above
-      // still applies; oracle feed and ticker cannot be changed by the partner.
-      !isMnxOwnedPerp(contract, ENV) &&
-      question !== undefined &&
-      question !== launchDefinition.question
-    )
-      throw new APIError(
-        400,
-        `The launch title for ${launchDefinition.feedId} must be "${launchDefinition.question}". The ticker and market type are shown separately.`
-      )
-
-    if (ticker !== undefined) {
-      if (contract.outcomeType !== 'PERP')
-        throw new APIError(400, 'Only perpetual markets have a ticker')
-      // Perps are admin-created, and the ticker is how search and the /perps
-      // hub identify the market — not a creator-editable title.
-      if (!isAdminId(auth.uid))
-        throw new APIError(403, 'Only admins can change a perp market ticker')
-      // Same rule as create-perp: a feed named in PERP_FEED_TICKERS has one
-      // ticker for every market on it.
-      const canonicalTicker = getPerpFeedTicker(contract.oracleFeedId)
-      if (canonicalTicker && ticker !== canonicalTicker)
-        throw new APIError(
-          400,
-          `The ticker for ${contract.oracleFeedId} must be "${canonicalTicker}" (PERP_FEED_TICKERS in common/perps/ticker.ts). Change it there if the feed should be renamed.`
-        )
-    }
 
     const isUpdatingHomePageScoreAdjustment =
       homePageScoreAdjustment !== undefined ||
       homePageScoreAdjustmentDays !== undefined
 
     if (isUpdatingHomePageScoreAdjustment) {
-      if (!isAdminId(auth.uid) && !isModId(auth.uid)) {
+      if (!isAdmin(auth) && !isMod(auth)) {
         throw new APIError(
           403,
           'Only admins or mods can update the home page score adjustment'
@@ -131,11 +96,7 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
 
     if (creatorBannedFromBetting !== undefined) {
       // Only the creator or a mod/admin can set this flag
-      if (
-        contract.creatorId !== auth.uid &&
-        !isAdminId(auth.uid) &&
-        !isModId(auth.uid)
-      ) {
+      if (contract.creatorId !== auth.uid && !isAdmin(auth) && !isMod(auth)) {
         throw new APIError(
           403,
           'Only the creator or a moderator can set the creator betting ban'
@@ -145,8 +106,8 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
       if (
         !creatorBannedFromBetting &&
         contract.creatorId === auth.uid &&
-        !isAdminId(auth.uid) &&
-        !isModId(auth.uid)
+        !isAdmin(auth) &&
+        !isMod(auth)
       ) {
         throw new APIError(
           403,
@@ -162,7 +123,7 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
     if (
       contract.siblingContractId &&
       (description != undefined || question != undefined) &&
-      !isAdminId(auth.uid) &&
+      !isAdmin(auth) &&
       contract.creatorId !== auth.uid
     ) {
       throw new APIError(
@@ -182,54 +143,62 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
       description,
       display,
       creatorBannedFromBetting,
-      ticker,
       lastUpdatedTime: Date.now(),
     })
-    await updateContract(pg, contractId, {
+    const dataUpdate = {
       ...update,
       coverImageUrl:
         coverImageUrl === null
           ? FieldVal.delete()
           : update.coverImageUrl || undefined,
-    })
+    }
     const homePageScoreAdjustmentExpiresAt =
       homePageScoreAdjustment != null && homePageScoreAdjustmentDays != null
         ? Date.now() + homePageScoreAdjustmentDays * DAY_MS
         : null
-    if (isUpdatingHomePageScoreAdjustment) {
-      await updateContractNativeColumns(pg, contractId, {
-        home_page_score_adjustment: homePageScoreAdjustment,
-        home_page_score_adjustment_expires_at:
-          homePageScoreAdjustmentExpiresAt == null
-            ? null
-            : new Date(homePageScoreAdjustmentExpiresAt).toISOString(),
+    if (creatorBannedFromBetting !== undefined || visibility !== undefined) {
+      await pg.tx(async (tx) => {
+        const orders = creatorBannedFromBetting
+          ? await getOpenLimitOrdersForUser(tx, contractId, contract.creatorId)
+          : []
+        const { query, bets } = cancelLimitOrdersQuery(orders)
+        await updateData(tx, 'contracts', 'id', {
+          id: contractId,
+          ...dataUpdate,
+        })
+        if (isUpdatingHomePageScoreAdjustment) {
+          await tx.none(
+            `update contracts set home_page_score_adjustment = $2,
+             home_page_score_adjustment_expires_at = $3 where id = $1`,
+            [
+              contractId,
+              homePageScoreAdjustment,
+              homePageScoreAdjustmentExpiresAt,
+            ]
+          )
+        }
+        if (orders.length) await tx.multi(query)
+        tx.afterCommit(() => {
+          broadcastUpdatedContract(visibility ?? contract.visibility, {
+            id: contractId,
+            ...update,
+            ...(coverImageUrl === null && { coverImageUrl: null }),
+            ...(isUpdatingHomePageScoreAdjustment && {
+              homePageScoreAdjustment,
+              homePageScoreAdjustmentExpiresAt,
+            }),
+          } as Partial<Contract> & { id: string })
+          broadcastOrders(bets)
+        })
       })
-    }
-
-    // Cancel creator's open limit orders when banning from betting
-    if (creatorBannedFromBetting === true) {
-      const { convertBet } = await import('common/supabase/bets')
-      const { cancelLimitOrdersQuery } = await import('shared/supabase/bets')
-      const { broadcastOrders } = await import('shared/websockets/helpers')
-      const creatorLimitOrders = await pg.map(
-        `select * from contract_bets
-         where contract_id = $1
-           and user_id = $2
-           and not is_filled
-           and not is_cancelled
-           and (expires_at is null or expires_at > now())`,
-        [contractId, contract.creatorId],
-        convertBet
-      )
-      if (creatorLimitOrders.length > 0) {
-        const { query, bets } = cancelLimitOrdersQuery(
-          creatorLimitOrders as any[]
-        )
-        await pg.none(query)
-        broadcastOrders(bets)
-        log(
-          `Cancelled ${creatorLimitOrders.length} limit orders for creator ${contract.creatorId} on contract ${contractId}`
-        )
+    } else {
+      await updateContract(pg, contractId, dataUpdate)
+      if (isUpdatingHomePageScoreAdjustment) {
+        await updateContractNativeColumns(pg, contractId, {
+          home_page_score_adjustment: homePageScoreAdjustment,
+          home_page_score_adjustment_expires_at:
+            homePageScoreAdjustmentExpiresAt,
+        })
       }
     }
 
@@ -269,7 +238,6 @@ export const updateMarketContinuation = async (
   creatorBannedFromBetting: boolean | undefined
 ) => {
   log(`Revalidating contract ${contract.id}.`)
-  await revalidateContractStaticProps(contract)
   await trackPublicEvent(
     userId,
     'update market',

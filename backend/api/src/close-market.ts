@@ -1,8 +1,8 @@
-import { isAdminId } from 'common/envs/constants'
 import { APIError, type APIHandler } from './helpers/endpoint'
 import { getContract, log } from 'shared/utils'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { updateContract } from 'shared/supabase/contracts'
+import { isAdmin } from 'shared/helpers/auth'
 
 export const closeMarket: APIHandler<'market/:contractId/close'> = async (
   props,
@@ -14,7 +14,7 @@ export const closeMarket: APIHandler<'market/:contractId/close'> = async (
   if (!contract) throw new APIError(404, 'Contract not found')
   const { creatorId } = contract
 
-  if (creatorId !== auth.uid && !isAdminId(auth.uid))
+  if (creatorId !== auth.uid && !isAdmin(auth))
     throw new APIError(403, 'User is not creator of contract')
 
   const now = Date.now()

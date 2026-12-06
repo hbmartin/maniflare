@@ -1,6 +1,5 @@
-import { BOT_USERNAMES, ENV_CONFIG, MOD_IDS } from 'common/envs/constants'
-import { UserEntitlement } from 'common/shop/types'
-import { User } from 'common/user'
+import { instanceUrl } from 'common/instance-origin'
+import { User, type UserRole } from 'common/user'
 
 export type DisplayUser = {
   id: string
@@ -9,7 +8,7 @@ export type DisplayUser = {
   avatarUrl: string
   isBot?: boolean
   isBannedFromPosting?: boolean
-  entitlements?: UserEntitlement[]
+  role?: UserRole
 }
 
 export type FullUser = User & {
@@ -19,25 +18,13 @@ export type FullUser = User & {
   isTrustworthy?: boolean
 }
 
-/**
- * Convert user to API response format.
- *
- * Strips admin-only verification fields that must never reach the public User
- * surface. The user/:username and user/by-id/:id endpoints are unauthenticated,
- * so this is stripped centrally for every FullUser consumer. Admins read the
- * flag reason via the admin-gated get-user-info endpoint instead.
- */
+// Convert user to API response format.
 export function toUserAPIResponse(user: User): FullUser {
-  const {
-    verificationFlagReason: _adminOnlyReason,
-    previousBonusEligibility: _adminOnlyPreviousEligibility,
-    ...rest
-  } = user
   return {
-    ...rest,
-    url: `https://${ENV_CONFIG.domain}/${user.username}`,
-    isBot: user.isBot ?? BOT_USERNAMES.includes(user.username),
-    isAdmin: ENV_CONFIG.adminIds.includes(user.id),
-    isTrustworthy: MOD_IDS.includes(user.id),
+    ...user,
+    url: instanceUrl(`/${user.username}`),
+    isBot: user.isBot ?? false,
+    isAdmin: user.role === 'admin',
+    isTrustworthy: user.role === 'mod',
   }
 }

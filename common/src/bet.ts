@@ -3,20 +3,9 @@ import { Fees } from './fees'
 import { maxMinBin } from './chart'
 import { nanoid } from 'common/util/random'
 
-/************************************************
-
-supabase status: columns exist for
-  userId: text
-  createdTime: timestamp (from millis)
-  amount: number
-  shares: number
-  outcome: text
-  probBefore: number
-  probAfter: number
-  isRedemption: boolean
-  visibility: text
-
-*************************************************/
+// The most bets one call to the bets endpoint returns, unless it asks for
+// points only.
+export const NON_POINTS_BETS_LIMIT = 10_000
 
 export type Bet = {
   id: string
@@ -25,7 +14,7 @@ export type Bet = {
   contractId: string
   answerId?: string // For multi-binary contracts
   createdTime: number
-  updatedTime?: number // Generated on supabase, useful for limit orders
+  updatedTime?: number // Set when the bet's row changes, useful for limit orders
 
   amount: number // bet size; negative if SELL bet
   loanAmount?: number

@@ -1,7 +1,6 @@
-import { Request, Response } from 'express'
 import { getPrivateUser } from 'shared/utils'
 import { PrivateUser } from 'common/user'
-import { DOMAIN } from 'common/envs/constants'
+import { instanceUrl } from 'common/instance-origin'
 import { NOTIFICATION_DESCRIPTIONS } from 'common/notification'
 import {
   getSavedNotificationDestinations,
@@ -15,28 +14,30 @@ import {
   getUnsubscribeUrl,
   verifyUnsubscribe,
 } from 'shared/unsubscribe-links'
+import { tryGetContext } from 'shared/runtime/context'
+
+const instanceName = () =>
+  tryGetContext()?.env.INSTANCE_NAME?.trim() || 'Maniflare'
 
 // GET (the link in an email) shows a confirmation page; POST to the same URL
 // makes the change. Link scanners that prefetch email links only GET, and a
 // POST to the link with the params in the query string is also the RFC 8058
 // one-click form. Only a correctly signed link changes anything; any other
 // link points to the notification settings page.
-export const unsubscribe = async (req: Request, res: Response) => {
-  const { id, type, sig } = req.query
-  if (typeof id !== 'string' || !id || typeof type !== 'string' || !type) {
-    res.status(400).send('Empty or invalid id or subscription type parameter.')
-    return
-  }
-  if (!Object.prototype.hasOwnProperty.call(NOTIFICATION_DESCRIPTIONS, type)) {
-    res.status(400).send('Invalid subscription type parameter.')
-    return
-  }
+export const unsubscribe = async (req: Request): Promise<Response> => {
+  const query = new URL(req.url).searchParams
+  const id = query.get('id')
+  const type = query.get('type')
+  const sig = query.get('sig') ?? undefined
+  if (!id || !type)
+    return text('Empty or invalid id or subscription type parameter.', 400)
+  if (!Object.prototype.hasOwnProperty.call(NOTIFICATION_DESCRIPTIONS, type))
+    return text('Invalid subscription type parameter.', 400)
   const notificationSubscriptionType = type as notification_preference
   const description = NOTIFICATION_DESCRIPTIONS[notificationSubscriptionType]
-  res.set('Cache-Control', 'no-store')
 
   if (!verifyUnsubscribe(id, type, sig)) {
-    res.send(
+    return html(
       page(
         `<p>This link can't change your email settings. You can turn off
         <b>${escapeHtml(description.detailed)}</b> emails, or all emails, on
@@ -46,7 +47,6 @@ export const unsubscribe = async (req: Request, res: Response) => {
         )}">Manage notification settings</a></p>`
       )
     )
-    return
   }
 
   const optOutAllType: notification_preference = 'opt_out_all'
@@ -55,9 +55,9 @@ export const unsubscribe = async (req: Request, res: Response) => {
 
   if (req.method !== 'POST') {
     const what = wantsToOptOutAll
-      ? 'all non-essential Manifold emails'
+      ? `all non-essential emails from ${escapeHtml(instanceName())}`
       : `emails about: <b>${escapeHtml(description.detailed)}</b>`
-    res.send(
+    return html(
       page(
         `<p>Unsubscribe from ${what}?</p>
         <form method="post" action="${escapeHtml(thisUrl)}">
@@ -65,14 +65,12 @@ export const unsubscribe = async (req: Request, res: Response) => {
         </form>`
       )
     )
-    return
   }
 
   const user = await getPrivateUser(id)
 
   if (!user) {
-    res.send(page(`<p>This account is not subscribed to these emails.</p>`))
-    return
+    return html(page(`<p>This account is not subscribed to these emails.</p>`))
   }
 
   const previousDestinations = [
@@ -108,17 +106,16 @@ export const unsubscribe = async (req: Request, res: Response) => {
   )}">Manage the rest of your notification settings</a></p>`
 
   if (wantsToOptOutAll) {
-    res.send(
+    return html(
       page(
         `<p>You've opted out of all non-essential email notifications.</p>
         ${settingsLink}`
       )
     )
-    return
   }
 
   const optOutAllUrl = getUnsubscribeUrl(id, optOutAllType)
-  res.send(
+  return html(
     page(
       `<p>You've been unsubscribed from emails about:
       <b>${escapeHtml(description.detailed)}</b></p>
@@ -129,6 +126,14 @@ export const unsubscribe = async (req: Request, res: Response) => {
     )
   )
 }
+
+const NO_STORE = { 'cache-control': 'no-store' }
+const text = (body: string, status: number) =>
+  new Response(body, { status, headers: NO_STORE })
+const html = (body: string) =>
+  new Response(body, {
+    headers: { ...NO_STORE, 'content-type': 'text/html; charset=utf-8' },
+  })
 
 const escapeHtml = (text: string) =>
   text
@@ -144,11 +149,12 @@ const page = (body: string) => `<!DOCTYPE html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Unsubscribe from Manifold emails</title>
+  <title>Unsubscribe from ${escapeHtml(instanceName())} emails</title>
   <style>
     body { margin: 0; background: #F4F4F4; font-family: Arial, Helvetica, sans-serif; color: #000; }
     main { max-width: 550px; margin: 24px auto; padding: 24px; background: #fff; }
-    img { display: block; width: 100%; height: auto; margin-bottom: 16px; }
+    .name { display: block; margin-bottom: 16px; color: #4337c9; font-size: 20px;
+      letter-spacing: 2px; text-decoration: none; }
     p { font-size: 18px; line-height: 24px; }
     button { font-size: 18px; padding: 10px 20px; border: 0; border-radius: 6px;
       background: #4337c9; color: #fff; cursor: pointer; }
@@ -156,7 +162,9 @@ const page = (body: string) => `<!DOCTYPE html>
 </head>
 <body>
   <main>
-    <a href="https://${DOMAIN}"><img alt="Manifold" src="https://${DOMAIN}/logo-banner.png"></a>
+    <a class="name" href="${escapeHtml(instanceUrl('/'))}">${escapeHtml(
+  instanceName().toUpperCase()
+)}</a>
     ${body}
   </main>
 </body>

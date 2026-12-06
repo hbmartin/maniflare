@@ -1,10 +1,19 @@
 import {
+  groupBy,
+  isEqual,
+  keyBy,
+  mapValues,
+  maxBy,
+  sumBy,
+  uniqBy,
+} from 'lodash'
+
+import {
   fetchContractBetDataAndValidate,
   getMakerIdsFromBetResult,
   getRoundedLimitProb,
-  getUniqueBettorBonusQuery,
+  getUniqueBettorBonus,
   getUserBalancesAndMetrics,
-  lockContractAndGetBetData,
   updateMakers,
 } from 'api/helpers/bets'
 import { onCreateBets } from 'api/on-create-bet'
@@ -20,12 +29,7 @@ import {
   getCpmmProbability,
   isDrainedPool,
 } from 'common/calculate-cpmm'
-import {
-  CPMM_MIN_POOL_QTY,
-  MarketContract,
-  MultiContract,
-  isMultiCpmm,
-} from 'common/contract'
+import { CPMM_MIN_POOL_QTY, MarketContract, isMultiCpmm } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
 import { FLAT_TRADE_FEE } from 'common/fees'
 import {
@@ -34,217 +38,127 @@ import {
   getBinaryCpmmBetInfo,
   getNewMultiCpmmBetInfo,
 } from 'common/new-bet'
-import { convertBet } from 'common/supabase/bets'
-import { convertContract } from 'common/supabase/contracts'
-import { convertTxn } from 'common/supabase/txns'
 import { UniqueBettorBonusTxn } from 'common/txn'
 import { User } from 'common/user'
 import { filterDefined } from 'common/util/array'
 import { EPSILON, floatingEqual } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
-import { first, isEqual, maxBy, sumBy } from 'lodash'
-import { betsQueue, ordersQueue } from 'shared/helpers/fn-queue'
+import { NO_OP_SQL } from 'shared/db/statements'
 import {
   bulkUpdateContractMetricsQuery,
   bulkUpdateUserMetricsWithNewBetsOnly,
-  getContractMetrics,
 } from 'shared/helpers/user-contract-metrics'
 import { partialAnswerToRow } from 'shared/supabase/answers'
 import {
   bulkInsertBetsQuery,
   cancelLimitOrdersQuery,
-  insertZeroAmountLimitBet,
 } from 'shared/supabase/bets'
 import {
   createSupabaseDirectClient,
   SupabaseTransaction,
 } from 'shared/supabase/init'
 import {
-  broadcastUserUpdates,
+  BalanceDelta,
   bulkIncrementBalancesQuery,
   incrementStreakQuery,
+  projectBalances,
   UserUpdate,
 } from 'shared/supabase/users'
 import { bulkUpdateQuery, updateDataQuery } from 'shared/supabase/utils'
-import { runTransactionWithRetries } from 'shared/transact-with-retries'
+import { insertTxnQuery } from 'shared/txn/run-txn'
 import { log } from 'shared/utils'
-import {
-  broadcastUpdatedAnswers,
-  broadcastUpdatedContract,
-} from 'shared/websockets/helpers'
-import { APIError, AuthedUser, type APIHandler } from './helpers/endpoint'
+import { APIError, type APIHandler } from './helpers/endpoint'
 import { redeemShares } from './redeem-shares'
 
 export const placeBet: APIHandler<'bet'> = async (props, auth) => {
   const isApi = auth.creds.kind === 'key'
-  const { deps, contractId, dryRun } = props
-
-  if (deps === undefined || dryRun) {
-    return queueDependenciesThenBet(props, auth, isApi)
-  }
-
-  // Worst thing that could happen from wrong deps is contention
-  const fullDeps = [auth.uid, contractId, ...(deps ?? [])]
-  return await betsQueue.enqueueFn(() => {
-    return placeBetMain(props, auth.uid, isApi)
-  }, fullDeps)
+  if (props.dryRun) return await dryRunBet(props, auth.uid, isApi)
+  return await placeBetMain(props, auth.uid, isApi)
 }
 
-const queueDependenciesThenBet = async (
+/** What a bet would do now, without placing it. */
+const dryRunBet = async (
   props: ValidatedAPIParams<'bet'>,
-  auth: AuthedUser,
+  uid: string,
   isApi: boolean
 ) => {
-  const { dryRun, contractId } = props
-  const minimalDeps = [auth.uid, contractId]
-  return await ordersQueue.enqueueFn(async () => {
-    const { contract, answers, unfilledBets, balanceByUserId } =
-      await fetchContractBetDataAndValidate(
-        createSupabaseDirectClient(),
-        props,
-        auth.uid,
-        isApi
-      )
-    // Simulate bet to see whose limit orders you match.
-    const simulatedResult = calculateBetResult(
+  const { contract, answers, unfilledBets, balanceByUserId } =
+    await fetchContractBetDataAndValidate(
+      createSupabaseDirectClient(),
       props,
-      contract,
-      answers,
-      unfilledBets,
-      balanceByUserId
+      uid,
+      isApi
     )
-    if (dryRun)
-      return {
-        result: {
-          ...simulatedResult.newBet,
-          betId: 'dry-run',
-        },
-        continue: () => Promise.resolve(),
-      }
-
-    const makerIds = getMakerIdsFromBetResult(simulatedResult)
-    return await betsQueue.enqueueFn(async () => {
-      return placeBetMain(props, auth.uid, isApi)
-    }, [...minimalDeps, ...makerIds])
-  }, minimalDeps)
+  const { newBet } = calculateBetResult(
+    props,
+    contract,
+    answers,
+    unfilledBets,
+    balanceByUserId
+  )
+  return { ...newBet, betId: 'dry-run' }
 }
 
+/**
+ * Places a bet. Runs in the write coordinator: it reads the market, the
+ * open orders and the balances, computes the trade, and commits it in one
+ * batch, with no other trade in between.
+ */
 export const placeBetMain = async (
   body: ValidatedAPIParams<'bet'>,
   uid: string,
   isApi: boolean
 ) => {
   const startTime = Date.now()
-  const { contractId, replyToCommentId, deterministic, answerId, silent } = body
-  // Fetch data outside transaction first to avoid locking all limit orderers
+  const { replyToCommentId, deterministic, answerId, silent } = body
+  const pg = createSupabaseDirectClient()
   const { user, contract, creator, answers, unfilledBets, balanceByUserId } =
-    await fetchContractBetDataAndValidate(
-      createSupabaseDirectClient(),
-      body,
-      uid,
-      isApi
-    )
-  // Simulate bet to see whose limit orders you match.
-  const simulatedResult = calculateBetResult(
+    await fetchContractBetDataAndValidate(pg, body, uid, isApi)
+  const betResult = calculateBetResult(
     body,
     contract,
     answers,
     unfilledBets,
     balanceByUserId
   )
-  const simulatedMakerIds = getMakerIdsFromBetResult(simulatedResult)
+  const { newBet } = betResult
+  if (!newBet.amount && !newBet.orderAmount && !newBet.shares) {
+    throw new APIError(400, 'Betting allowed only between 1-99%.')
+  }
+  // The metrics of the bettor and of the makers whose orders it fills.
+  const { contractMetrics } = await getUserBalancesAndMetrics(
+    pg,
+    [uid, ...getMakerIdsFromBetResult(betResult)],
+    contract,
+    answerId
+  )
+  const betGroupId =
+    isMultiCpmm(contract) && contract.shouldAnswersSumToOne
+      ? getNewBetId()
+      : undefined
 
-  const result = await runTransactionWithRetries(async (pgTrans) => {
-    log(`Inside main transaction for ${uid} placing a bet on ${contractId}.`)
-    // Re-read pool/answers/open limit orders under a FOR UPDATE lock on the
-    // contract row, so each retry recomputes against current state rather than the
-    // possibly-stale pre-transaction read.
-    const {
-      contract: lockedContract,
-      answers: lockedAnswers,
-      unfilledBets: lockedUnfilledBets,
-      balanceByUserId: lockedMakerBalances,
-    } = await lockContractAndGetBetData(pgTrans, body, uid)
-    // Refetch just user balance and metrics in transaction, since queue only enforces contract and bets not changing.
-    const { balanceByUserId, contractMetrics } =
-      await getUserBalancesAndMetrics(
-        pgTrans,
-        [uid, ...simulatedMakerIds], // Fetch just the makers that matched in the simulation.
-        lockedContract,
-        answerId
-      )
-    user.balance = balanceByUserId[uid]
-    if (user.balance < body.amount)
-      throw new APIError(403, 'Insufficient balance.')
-
-    // The other makers keep the balances read with their orders above. Taking
-    // them to have all they need, as this did, fills any order the simulation
-    // passed by because its maker was out of balance. The check below then
-    // refuses the bet, and refuses it again every time it is retried.
-    for (const [userId, balance] of Object.entries(lockedMakerBalances)) {
-      if (!(userId in balanceByUserId)) balanceByUserId[userId] = balance
-    }
-    const newBetResult = calculateBetResult(
-      body,
-      lockedContract,
-      lockedAnswers,
-      lockedUnfilledBets,
-      balanceByUserId
-    )
-    log(`Calculated new bet information for ${user.username} - auth ${uid}.`)
-    const { newBet } = newBetResult
-    if (!newBet.amount && !newBet.orderAmount && !newBet.shares) {
-      throw new APIError(400, 'Betting allowed only between 1-99%.')
-    }
-    const actualMakerIds = getMakerIdsFromBetResult(newBetResult)
-    log(
-      'simulated makerIds',
-      simulatedMakerIds,
-      'actualMakerIds',
-      actualMakerIds
-    )
-    if (!isEqual(simulatedMakerIds, actualMakerIds)) {
-      log.warn('Matched limit orders changed from simulated values.')
-      throw new APIError(503, 'Please try betting again.')
-    }
-
-    const betGroupId =
-      isMultiCpmm(lockedContract) && lockedContract.shouldAnswersSumToOne
-        ? getNewBetId()
-        : undefined
-
-    return await executeNewBetResult(
-      pgTrans,
-      newBetResult,
-      lockedContract,
+  const result = await pg.tx((tx) =>
+    executeBetResults(
+      tx,
+      [betResult],
+      contract,
       user,
       creator,
       isApi,
       contractMetrics,
-      balanceByUserId,
-      replyToCommentId,
-      betGroupId,
-      deterministic,
-      false,
-      isApi ? undefined : silent
+      {
+        replyToCommentId,
+        betGroupId,
+        deterministic,
+        silent: isApi ? undefined : silent,
+      }
     )
-  })
-
-  const { newBet, betId, betGroupId } = result
-
-  log(`Main transaction finished - auth ${uid}.`)
-  // metrics.inc('app/bet_count', { contract_id: contractId })
-
-  const continuation = async () => {
-    await onCreateBets(result)
-  }
-
-  const time = Date.now() - startTime
-  log(`Place bet took ${time}ms.`)
+  )
+  log(`Place bet took ${Date.now() - startTime}ms.`)
 
   return {
-    result: { ...newBet, betId, betGroupId },
-    continue: continuation,
+    result: { ...newBet, betId: result.betId, betGroupId },
+    continue: () => onCreateBets(result),
   }
 }
 
@@ -340,31 +254,305 @@ export type NewBetResult = BetInfo & {
     ordersToCancel: LimitBet[]
   }[]
 }
-export const executeNewBetResult = async (
-  pgTrans: SupabaseTransaction,
-  newBetResult: NewBetResult,
+export type ExecuteBetOptions = {
+  replyToCommentId?: string
+  betGroupId?: string
+  deterministic?: boolean
+  silent?: boolean
+  /**
+   * The legs of one multi-answer trade: a buy, which can earn the creator's
+   * new-trader bonus once, or a sale, which earns none.
+   */
+  multi?: 'bet' | 'sell'
+}
+
+type AnswerUpdate = {
+  id: string
+  poolYes: number
+  poolNo: number
+  prob: number
+  volume: number
+}
+
+/**
+ * Writes a trade: each leg's bets, the limit orders they fill or cancel,
+ * redemptions, balances, metrics, the market and its answers, and any
+ * new-trader bonus. Every leg is computed first and the writes are staged
+ * together, so in the write coordinator the trade commits in one batch or
+ * not at all. Reads (missing metrics, balances) happen before any write.
+ */
+export const executeBetResults = async (
+  tx: SupabaseTransaction,
+  legs: NewBetResult[],
   contract: MarketContract,
   user: User,
   creator: User | undefined,
   isApi: boolean,
   contractMetrics: ContractMetric[],
-  balanceByUserId: Record<string, number>,
-  replyToCommentId?: string,
-  betGroupId?: string,
-  deterministic?: boolean,
-  firstBetInMultiBet?: boolean,
-  silent?: boolean,
-  isMultiBet?: boolean
+  opts: ExecuteBetOptions = {}
 ) => {
-  const {
-    newBet,
-    otherBetResults,
-    newPool,
-    newTotalLiquidity,
-    newP,
+  const { replyToCommentId, betGroupId, silent, multi } = opts
+  for (const leg of legs) assertLegWritable(leg, contract, !!multi)
+
+  const apiFee = isApi ? FLAT_TRADE_FEE : 0
+  const newBetOf = (bet: CandidateBet<Bet> | CandidateBet) =>
+    removeUndefinedProps({
+      id: getNewBetId(),
+      userId: user.id,
+      isApi,
+      silent,
+      replyToCommentId,
+      betGroupId,
+      ...bet,
+    }) as Bet
+  const answersById = keyBy(
+    isMultiCpmm(contract) ? (contract.answers as Answer[]) : [],
+    'id'
+  )
+  const answerUpdates = new Map<string, AnswerUpdate>()
+  // Pools and probabilities as the last leg leaves them; volume adds up.
+  const updateAnswer = (
+    id: string,
+    pool: CpmmState['pool'],
+    amount: number
+  ) => {
+    const answer = answersById[id]
+    if (!answer) throw new APIError(404, 'Answer not found')
+    const volume = answerUpdates.get(id)?.volume ?? answer.volume
+    answerUpdates.set(id, {
+      id,
+      poolYes: pool.YES,
+      poolNo: pool.NO,
+      // The answer's own p (cpmm-multi-2), so the denormalized `prob` matches
+      // the read-path `probability`; p=0.5 for cpmm-multi-1.
+      prob: getCpmmProbability(pool, answerP(answer)),
+      volume: volume + Math.abs(amount),
+    })
+  }
+
+  const legBets: Bet[] = [] // each leg's own bet, in order
+  const restingOrders: Bet[] = [] // limit orders that filled nothing
+  const takerBets: Bet[] = [] // bets that trade, including arbitrage
+  const makersByTakerBetId: Record<string, maker[]> = {}
+  const ordersToCancel: LimitBet[] = []
+  const balanceDeltas: (BalanceDelta & { id: string })[] = []
+  let cpmmUpdate: Partial<MarketContract> = {}
+
+  for (const leg of legs) {
+    const { newBet, otherBetResults, newPool, newP, newTotalLiquidity } = leg
+    const bet = newBetOf(newBet)
+    legBets.push(bet)
+    // Just an unfilled limit order: nothing else changes.
+    if (newBet.amount === 0) {
+      restingOrders.push(bet)
+      continue
+    }
+    takerBets.push(bet)
+    makersByTakerBetId[bet.id] = leg.makers ?? []
+    ordersToCancel.push(...filterDefined(leg.ordersToCancel ?? []))
+    balanceDeltas.push({
+      id: user.id,
+      balance: -newBet.amount - apiFee + (newBet.loanAmount ?? 0),
+    })
+    for (const other of otherBetResults ?? []) {
+      const otherBet = newBetOf(other.bet)
+      delete otherBet.replyToCommentId
+      delete otherBet.silent
+      takerBets.push(otherBet)
+      makersByTakerBetId[otherBet.id] = other.makers
+      ordersToCancel.push(...other.ordersToCancel)
+      updateAnswer(other.answer.id, other.cpmmState.pool, other.bet.amount)
+    }
+    if (newBet.answerId && newPool)
+      updateAnswer(newBet.answerId, newPool, newBet.amount)
+    if (contract.mechanism === 'cpmm-1')
+      cpmmUpdate = {
+        pool: newPool,
+        p: newP,
+        totalLiquidity: newTotalLiquidity,
+        prob: newPool && newP ? getCpmmProbability(newPool, newP) : undefined,
+      }
+  }
+
+  const legResults = legBets.map((bet, i) => ({
+    newBet: legs[i].newBet,
+    betId: bet.id,
+  }))
+  const makers = legs.flatMap((leg) => leg.makers ?? [])
+
+  if (takerBets.length === 0) {
+    await tx.multi(bulkInsertBetsQuery(restingOrders))
+    log(`Inserted limit bet for ${user.username} - auth ${user.id}.`)
+    return {
+      contract,
+      newBet: legs[0].newBet,
+      betId: legBets[0].id,
+      legs: legResults,
+      makers,
+      cancelledLimitOrders: [] as LimitBet[],
+      fullBets: restingOrders,
+      user,
+      betGroupId,
+      streakIncremented: false,
+      updatedMetrics: [] as ContractMetric[],
+      bonusTxn: undefined as UniqueBettorBonusTxn | undefined,
+      userUpdates: undefined as UserUpdate[] | undefined,
+      contractUpdate: undefined as
+        | (Partial<MarketContract> & { id: string })
+        | undefined,
+      answerUpdates: undefined as AnswerUpdate[] | undefined,
+      updatedMakers: [] as LimitBet[],
+    }
+  }
+
+  // The creator's bonus for a new trader: on a sale there is none.
+  const sumsToOne = isMultiCpmm(contract) && contract.shouldAnswersSumToOne
+  const firstBet = takerBets[0]
+  const bonus =
+    multi !== 'sell' &&
+    !contractMetrics.find(
+      (m) =>
+        m.userId === user.id && (sumsToOne || m.answerId == firstBet.answerId)
+    )
+      ? getUniqueBettorBonus(contract, user, firstBet, creator)
+      : undefined
+  if (bonus) balanceDeltas.push(bonus.balanceUpdate)
+
+  const isUniqueBettor =
+    multi !== 'sell' && !contractMetrics.some((m) => m.userId === user.id)
+  const lastBetTime =
+    maxBy(takerBets, (b) => b.createdTime)?.createdTime ?? Date.now()
+  const contractUpdate: Partial<MarketContract> & { id: string } =
+    removeUndefinedProps({
+      id: contract.id,
+      lastBetTime,
+      volume: contract.volume + sumBy(takerBets, (b) => Math.abs(b.amount)),
+      lastUpdatedTime: lastBetTime,
+      uniqueBettorCount: contract.uniqueBettorCount + (isUniqueBettor ? 1 : 0),
+      ...(contract.mechanism === 'cpmm-1'
+        ? cpmmUpdate
+        : isMultiCpmm(contract) &&
+          answerUpdates.size > 0 &&
+          contract.answers.length > 0
+        ? {
+            answers: contract.answers.map((answer) => {
+              const update = answerUpdates.get(answer.id)
+              return update ? { ...answer, ...update } : answer
+            }),
+          }
+        : {}),
+    })
+
+  const updatedMetrics = await bulkUpdateUserMetricsWithNewBetsOnly(
+    tx,
+    takerBets,
+    contractMetrics,
+    false
+  )
+  const makerResults = await updateMakers(
+    makersByTakerBetId,
+    contract,
+    updatedMetrics,
+    tx
+  )
+  // Redemption bets for the bettor's full sets.
+  const bettorRedemption = await redeemShares(
+    tx,
+    [user.id],
+    contract,
+    takerBets.filter((b) => legBets.includes(b)),
+    makerResults.updatedMetrics,
+    takerBets
+  )
+
+  const allDeltas = [
+    ...balanceDeltas,
+    ...makerResults.balanceUpdates,
+    ...bettorRedemption.balanceUpdates,
+  ]
+  // Read before staging anything: the balances once this trade applies.
+  const userUpdates = await projectBalances(tx, allDeltas)
+  const changeById = mapValues(groupBy(allDeltas, 'id'), (deltas) =>
+    sumBy(deltas, (d) => d.balance ?? 0)
+  )
+  for (const update of userUpdates) {
+    // A balance this trade takes below zero. One already negative may rise.
+    if (update.balance < -EPSILON && changeById[update.id] < 0)
+      throw new APIError(
+        403,
+        update.id === user.id
+          ? 'Insufficient balance.'
+          : 'Maker has insufficient balance.'
+      )
+  }
+
+  const insertedBets = [
+    ...restingOrders,
+    ...takerBets,
+    ...makerResults.betsToInsert,
+    ...bettorRedemption.betsToInsert,
+  ]
+  const newMetrics = bettorRedemption.updatedMetrics.filter((m) => {
+    const existing = contractMetrics.find(
+      (m2) =>
+        m2.userId === m.userId &&
+        m2.answerId === m.answerId &&
+        m2.contractId === m.contractId
+    )
+    return !existing || !isEqual(existing, m)
+  })
+  const streak = incrementStreakQuery(user, firstBet.createdTime)
+  const { query: cancelLimitsQuery, bets: cancelledLimitOrders } =
+    cancelLimitOrdersQuery(uniqBy(ordersToCancel, 'id'))
+  const startTime = Date.now()
+  await tx.multi(
+    [
+      bulkIncrementBalancesQuery(allDeltas),
+      streak.query,
+      bulkInsertBetsQuery(insertedBets),
+      bulkUpdateContractMetricsQuery(newMetrics),
+      updateDataQuery('contracts', 'id', contractUpdate, { returning: false }),
+      bulkUpdateQuery(
+        'answers',
+        ['id'],
+        [...answerUpdates.values()].map(partialAnswerToRow)
+      ),
+      cancelLimitsQuery,
+      makerResults.bulkUpdateLimitOrdersQuery,
+      bonus ? insertTxnQuery(bonus.txn) : NO_OP_SQL,
+    ].join(';\n')
+  )
+  log(`placeBet writes staged in ${Date.now() - startTime}ms`)
+
+  return {
+    contract,
+    newBet: legs[0].newBet,
+    betId: legBets[0].id,
+    legs: legResults,
     makers,
-    ordersToCancel,
-  } = newBetResult
+    cancelledLimitOrders: cancelledLimitOrders as LimitBet[],
+    fullBets: insertedBets,
+    user,
+    betGroupId,
+    streakIncremented: streak.incremented,
+    bonusTxn: bonus?.txn,
+    updatedMetrics: bettorRedemption.updatedMetrics,
+    answerUpdates: [...answerUpdates.values()] as AnswerUpdate[] | undefined,
+    contractUpdate: contractUpdate as
+      | (Partial<MarketContract> & { id: string })
+      | undefined,
+    userUpdates: userUpdates as UserUpdate[] | undefined,
+    updatedMakers: makerResults.updatedMakers as LimitBet[],
+  }
+}
+
+/** Refuses a leg the pools can't take or the math got wrong. */
+const assertLegWritable = (
+  leg: NewBetResult,
+  contract: MarketContract,
+  isMulti: boolean
+) => {
+  const { newBet, otherBetResults, newPool, newP } = leg
   const { mechanism } = contract
   if (
     mechanism == 'cpmm-1' &&
@@ -389,12 +577,12 @@ export const executeNewBetResult = async (
   // A single-answer cpmm-multi-2 trade the arbitrage couldn't price leaves the
   // probabilities missing summing to one, as one through an answer split off a
   // tiny Other can. Refuse it rather than write it. (A multi-answer trade
-  // writes its legs one call at a time.)
+  // checks all its legs together before writing.)
   if (
     mechanism === 'cpmm-multi-2' &&
     isMultiCpmm(contract) &&
     contract.shouldAnswersSumToOne &&
-    !isMultiBet &&
+    !isMulti &&
     newBet.answerId &&
     newPool &&
     cpmmMultiTradeMissesSumToOne(contract.answers, {
@@ -406,7 +594,6 @@ export const executeNewBetResult = async (
   ) {
     throw new APIError(403, CPMM_MULTI_2_UNPRICED_ERROR)
   }
-
   if (
     !isFinite(newBet.amount) ||
     !isFinite(newBet.shares) ||
@@ -416,305 +603,5 @@ export const executeNewBetResult = async (
       500,
       'Bet calculation produced invalid number, please try again later.'
     )
-  }
-
-  const candidateBet = removeUndefinedProps({
-    id: getNewBetId(),
-    userId: user.id,
-    isApi,
-    silent,
-    replyToCommentId,
-    betGroupId,
-    ...newBet,
-  })
-
-  // Just an unfilled limit order, no need to update metrics, maker shares, contract, etc.
-  if (newBet.amount === 0) {
-    const betRow = await insertZeroAmountLimitBet(candidateBet, pgTrans)
-    log(`Inserted limit bet for ${user.username} - auth ${user.id}.`)
-    return {
-      contract,
-      newBet,
-      betId: betRow.bet_id,
-      makers,
-      cancelledLimitOrders: [],
-      fullBets: [convertBet(betRow)],
-      user,
-      betGroupId,
-      streakIncremented: false,
-      updatedMetrics: [],
-      bonusTxn: undefined,
-      userUpdates: undefined,
-      contractUpdate: undefined,
-      answerUpdates: undefined,
-      updatedMakers: [],
-    }
-  }
-  const apiFee = isApi ? FLAT_TRADE_FEE : 0
-  const betsToInsert: Bet[] = [candidateBet]
-  const allOrdersToCancel: LimitBet[] = filterDefined(ordersToCancel ?? [])
-  const userBalanceUpdates = [
-    {
-      id: user.id,
-      balance: -newBet.amount - apiFee + (newBet.loanAmount ?? 0),
-    },
-  ]
-  const makersByTakerBetId: Record<string, maker[]> = {
-    [candidateBet.id]: makers ?? [],
-  }
-  const answerUpdates: {
-    id: string
-    poolYes: number
-    poolNo: number
-    prob: number
-    volume: number
-  }[] = []
-
-  const sumsToOne = isMultiCpmm(contract) && contract.shouldAnswersSumToOne
-  let bonusTxnQuery = 'select 1 where false'
-  if (
-    (!isMultiBet || firstBetInMultiBet) &&
-    !contractMetrics.find(
-      (m) =>
-        m.userId === user.id &&
-        (sumsToOne ? true : m.answerId == candidateBet.answerId)
-    )
-  ) {
-    const { balanceUpdate, txnQuery } = getUniqueBettorBonusQuery(
-      contract,
-      user,
-      newBet,
-      creator
-    )
-    if (balanceUpdate) {
-      userBalanceUpdates.push(balanceUpdate)
-    }
-    bonusTxnQuery = txnQuery
-  }
-
-  if (otherBetResults) {
-    const otherBetsToInsert = filterDefined(
-      otherBetResults.map((result) => {
-        const { answer, bet, cpmmState, ordersToCancel, makers } = result
-        // const { probBefore, probAfter } = bet
-        // const smallEnoughToIgnore =
-        //   probBefore < 0.001 &&
-        //   probAfter < 0.001 &&
-        //   Math.abs(probAfter - probBefore) < 0.00001
-
-        // if (deterministic || !smallEnoughToIgnore || Math.random() < 0.01) {
-        const candidateBet = removeUndefinedProps({
-          id: getNewBetId(),
-          userId: user.id,
-          isApi,
-          betGroupId,
-          ...bet,
-        })
-
-        const { YES: poolYes, NO: poolNo } = cpmmState.pool
-        // Use the answer's own p (cpmm-multi-2) so the denormalized `prob`
-        // matches the read-path `probability`; p=0.5 ⇒ byte-identical for v1.
-        const prob = getCpmmProbability(cpmmState.pool, answerP(answer))
-        answerUpdates.push({
-          id: answer.id,
-          poolYes,
-          poolNo,
-          prob,
-          volume: answer.volume + Math.abs(bet.amount),
-        })
-        makersByTakerBetId[candidateBet.id] = makers
-        allOrdersToCancel.push(...ordersToCancel)
-        return candidateBet
-        // }
-
-        // allOrdersToCancel.push(...ordersToCancel)
-        // return undefined
-      })
-    )
-    betsToInsert.push(...otherBetsToInsert)
-  }
-
-  // Multi-cpmm-1 contract: add main bet's answer update
-  if (newBet.answerId && newPool) {
-    const { YES: poolYes, NO: poolNo } = newPool
-    const answer = (contract as MultiContract).answers.find(
-      (a) => a.id === newBet.answerId
-    )
-    if (!answer) throw new APIError(404, 'Answer not found')
-    // newP is only set for cpmm-1; for multi the per-answer p is unchanged by a
-    // buy/sell, so use answer.p (= 0.5 for cpmm-multi-1 ⇒ byte-identical). This
-    // keeps the denormalized `prob` consistent with the read-path `probability`.
-    const prob = getCpmmProbability(newPool, answerP(answer))
-    answerUpdates.push({
-      id: newBet.answerId,
-      poolYes,
-      poolNo,
-      prob,
-      volume: answer.volume + Math.abs(newBet.amount),
-    })
-  }
-
-  const isUniqueBettor =
-    (!isMultiBet || firstBetInMultiBet) &&
-    !contractMetrics.find((m) => m.userId === user.id)
-  const lastBetTime =
-    maxBy(betsToInsert, (b) => b.createdTime)?.createdTime ?? Date.now()
-  const contractUpdate: Partial<MarketContract> & { id: string } =
-    removeUndefinedProps({
-      id: contract.id,
-      lastBetTime,
-      volume: contract.volume + sumBy(betsToInsert, (b) => Math.abs(b.amount)),
-      lastUpdatedTime: lastBetTime,
-      uniqueBettorCount: contract.uniqueBettorCount + (isUniqueBettor ? 1 : 0),
-      ...(contract.mechanism === 'cpmm-1'
-        ? {
-            pool: newPool,
-            p: newP,
-            totalLiquidity: newTotalLiquidity,
-            prob:
-              newPool && newP ? getCpmmProbability(newPool, newP) : undefined,
-          }
-        : isMultiCpmm(contract) &&
-          answerUpdates.length > 0 &&
-          contract.answers.length > 0
-        ? {
-            answers: contract.answers.map((answer) => {
-              const update = answerUpdates.find((au) => au.id === answer.id)
-              return update
-                ? {
-                    ...answer,
-                    poolYes: update.poolYes,
-                    poolNo: update.poolNo,
-                    prob: update.prob,
-                    volume: update.volume,
-                  }
-                : answer
-            }),
-          }
-        : {}),
-    })
-
-  const metrics =
-    isMultiBet && !firstBetInMultiBet
-      ? await getContractMetrics(
-          pgTrans,
-          [user.id],
-          contract.id,
-          filterDefined(betsToInsert.map((b) => b.answerId)),
-          true
-        )
-      : contractMetrics
-
-  const updatedMetrics = await bulkUpdateUserMetricsWithNewBetsOnly(
-    pgTrans,
-    betsToInsert,
-    metrics,
-    false
-  )
-
-  const {
-    betsToInsert: makerRedemptionBetsToInsert,
-    updatedMetrics: makerRedemptionAndFillUpdatedMetrics,
-    balanceUpdates: makerRedemptionAndFillBalanceUpdates,
-    bulkUpdateLimitOrdersQuery,
-    updatedMakers,
-  } = await updateMakers(makersByTakerBetId, contract, updatedMetrics, pgTrans)
-  // Create redemption bets for bettor w/o limit fills if needed:
-  const {
-    betsToInsert: bettorRedemptionBetsToInsert,
-    updatedMetrics: bettorRedemptionUpdatedMetrics,
-    balanceUpdates: bettorRedemptionBalanceUpdates,
-  } = await redeemShares(
-    pgTrans,
-    [user.id],
-    contract,
-    [candidateBet],
-    makerRedemptionAndFillUpdatedMetrics
-  )
-
-  const userBalanceUpdatesQuery = bulkIncrementBalancesQuery([
-    ...userBalanceUpdates,
-    ...makerRedemptionAndFillBalanceUpdates,
-    ...bettorRedemptionBalanceUpdates,
-  ])
-  const insertedBets = [
-    ...betsToInsert,
-    ...makerRedemptionBetsToInsert,
-    ...bettorRedemptionBetsToInsert,
-  ]
-  const insertBetsQuery = bulkInsertBetsQuery(insertedBets)
-  const newMetrics = bettorRedemptionUpdatedMetrics.filter((m) => {
-    const existingMetric = metrics.find(
-      (m2) =>
-        m2.userId === m.userId &&
-        m2.answerId === m.answerId &&
-        m2.contractId === m.contractId
-    )
-    return !existingMetric || !isEqual(existingMetric, m)
-  })
-  const metricsQuery = bulkUpdateContractMetricsQuery(newMetrics)
-  const streakIncrementedQuery = incrementStreakQuery(user, newBet.createdTime)
-  const contractUpdateQuery = updateDataQuery('contracts', 'id', contractUpdate)
-  const answerUpdateQuery = bulkUpdateQuery(
-    'answers',
-    ['id'],
-    answerUpdates.map(partialAnswerToRow)
-  )
-  const { query: cancelLimitsQuery, bets: cancelledLimitOrders } =
-    cancelLimitOrdersQuery(allOrdersToCancel)
-  const startTime = Date.now()
-  const results = await pgTrans.multi(
-    `
-    ${userBalanceUpdatesQuery}; --0
-    ${streakIncrementedQuery}; --1
-    ${insertBetsQuery}; --2
-    ${metricsQuery}; --3
-    ${contractUpdateQuery}; --4
-    ${answerUpdateQuery}; --5
-    ${cancelLimitsQuery}; --6
-    ${bulkUpdateLimitOrdersQuery}; --7
-    ${bonusTxnQuery}; --8
-     `
-  )
-  log(`placeBet bulk insert/update took ${Date.now() - startTime}ms`)
-  const userUpdates = results[0] as UserUpdate[]
-  if (userUpdates.length) {
-    // if negative balances, make sure the balance is higher than when they started
-    for (const userUpdate of userUpdates) {
-      const startBalance = balanceByUserId[userUpdate.id]
-      if (userUpdate.balance < -EPSILON && userUpdate.balance < startBalance) {
-        throw new APIError(403, 'Maker has insufficient balance.')
-      }
-    }
-  }
-  const streakIncremented = results[1][0].streak_incremented
-  const newContract = results[4].map(convertContract)[0]
-  const bonusTxn = first(results[8].map(convertTxn)) as
-    | UniqueBettorBonusTxn
-    | undefined
-
-  // On normal contracts, we do this in on-create-bet
-  if (isMultiBet) {
-    broadcastUserUpdates(userUpdates)
-    broadcastUpdatedContract(newContract.visibility, contractUpdate)
-    broadcastUpdatedAnswers(newContract.id, answerUpdates)
-  }
-
-  return {
-    contract,
-    newBet,
-    betId: betsToInsert[0].id,
-    makers,
-    cancelledLimitOrders: cancelledLimitOrders,
-    fullBets: insertedBets,
-    user,
-    betGroupId,
-    streakIncremented,
-    bonusTxn,
-    updatedMetrics: bettorRedemptionUpdatedMetrics,
-    answerUpdates,
-    contractUpdate,
-    userUpdates,
-    updatedMakers,
   }
 }

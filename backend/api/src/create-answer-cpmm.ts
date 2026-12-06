@@ -1,16 +1,13 @@
+import { groupBy, sortBy, sumBy, uniq } from 'lodash'
+
 import { followContractInternal } from 'api/follow-contract'
-import {
-  getUnfilledBets,
-  getUnfilledBetsAndUserBalances,
-  updateMakers,
-} from 'api/helpers/bets'
+import { getUnfilledBets } from 'api/helpers/bets'
 import { Answer, getMaximumAnswers } from 'common/answer'
 import { getCpmmInitialLiquidity } from 'common/antes'
-import { Bet, getNewBetId, LimitBet, maker } from 'common/bet'
+import { Bet, getNewBetId, LimitBet } from 'common/bet'
 import {
   AddAnswerRefusal,
   addAnswerToCpmmMulti2Pools,
-  addCpmmMultiLiquidityAnswersSumToOne,
   getCpmmLiquidity,
   getCpmmProbability,
 } from 'common/calculate-cpmm'
@@ -21,37 +18,30 @@ import {
   Visibility,
 } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
-import { isAdminId } from 'common/envs/constants'
+import { convertBet } from 'common/db/convert'
 import { noFees } from 'common/fees'
-import { getBetDownToOneMultiBetInfo } from 'common/new-bet'
-import { canStaffAddSportsAnswers } from 'common/sports'
-import { convertBet } from 'common/supabase/bets'
 import { getAnswerCostFromLiquidity } from 'common/tier'
 import { User } from 'common/user'
 import { filterDefined } from 'common/util/array'
-import { EPSILON, floatingEqual } from 'common/util/math'
+import { floatingEqual } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
 import { randomString } from 'common/util/random'
-import { groupBy, partition, sumBy, uniq } from 'lodash'
 import { createNewAnswerOnContractNotification } from 'shared/create-notification'
-import { betsQueue } from 'shared/helpers/fn-queue'
+import { getUserRole } from 'shared/helpers/auth'
+import {
+  getNewAnswerLiquidityIssue,
+  insertLiquidityAdjustments,
+} from 'shared/helpers/liquidity-shares'
 import {
   bulkUpdateContractMetricsQuery,
+  bulkUpdateUserMetricsWithNewBetsOnly,
   getContractMetrics,
 } from 'shared/helpers/user-contract-metrics'
+import { answerToRow, partialAnswerToRow } from 'shared/supabase/answers'
 import {
-  getAnswersForContract,
-  insertAnswer,
-  updateAnswer,
-  updateAnswers,
-} from 'shared/supabase/answers'
-import {
-  bulkInsertBets,
   bulkInsertBetsQuery,
-  cancelLimitOrders,
-  insertBet,
+  cancelLimitOrdersQuery,
 } from 'shared/supabase/bets'
-import { updateContract } from 'shared/supabase/contracts'
 import {
   createSupabaseDirectClient,
   SupabaseDirectClient,
@@ -59,18 +49,17 @@ import {
 } from 'shared/supabase/init'
 import { insertLiquidity } from 'shared/supabase/liquidity'
 import {
-  getNewAnswerLiquidityIssue,
-  insertLiquidityAdjustments,
-} from 'shared/helpers/liquidity-shares'
-import {
   broadcastUserUpdates,
   bulkIncrementBalancesQuery,
-  incrementBalance,
+  projectBalances,
   UserUpdate,
 } from 'shared/supabase/users'
-import { FieldVal } from 'shared/supabase/utils'
-import { runTransactionWithRetries } from 'shared/transact-with-retries'
-import { getContractSupabase, getUser, log } from 'shared/utils'
+import {
+  bulkInsertQuery,
+  bulkUpdateQuery,
+  updateDataQuery,
+} from 'shared/supabase/utils'
+import { getContract, getContractSupabase, getUser, log } from 'shared/utils'
 import {
   broadcastNewAnswer,
   broadcastOrders,
@@ -87,10 +76,7 @@ import { redeemShares } from './redeem-shares'
 export const createAnswerCPMM: APIHandler<'market/:contractId/answer'> =
   onlyUsersWhoCanPerformAction('createAnswer', async (props, auth) => {
     const { contractId, text } = props
-    return await betsQueue.enqueueFn(
-      () => createAnswerCpmmFull(contractId, text, auth.uid),
-      [contractId, auth.uid]
-    )
+    return await createAnswerCpmmFull(contractId, text, auth.uid)
   })
 const createAnswerCpmmFull = async (
   contractId: string,
@@ -106,7 +92,7 @@ const verifyContract = async (contractId: string, creatorId: string) => {
   const contract = await getContractSupabase(contractId)
   if (!contract) throw new APIError(404, 'Contract not found')
   if (contract.token !== 'MANA') {
-    throw new APIError(403, 'Cannot add answers to sweepstakes question')
+    throw new APIError(403, 'Can only add answers to mana questions')
   }
   if (!isMultiCpmm(contract))
     throw new APIError(403, 'Requires a cpmm multiple choice contract')
@@ -126,8 +112,7 @@ const verifyContract = async (contractId: string, creatorId: string) => {
   if (
     contract.addAnswersMode === 'ONLY_CREATOR' &&
     contract.creatorId !== creatorId &&
-    !isAdminId(creatorId) &&
-    !canStaffAddSportsAnswers(contract, creatorId)
+    (await getUserRole(createSupabaseDirectClient(), creatorId)) !== 'admin'
   ) {
     throw new APIError(403, 'Only the creator or an admin can create an answer')
   }
@@ -136,21 +121,14 @@ const verifyContract = async (contractId: string, creatorId: string) => {
 }
 
 // Websocket messages for the writes made inside the transaction, sent once it
-// has committed. A serializable attempt can fail after its writes (another
-// user's bet on the market commits mid-attempt) and be retried: broadcasting
-// as each write ran would announce an answer, prices, cancelled orders,
-// balances and liquidity that were rolled back. The client's new-answer hook
-// keys answers by id, so it would show the phantom answer until a reload, and
-// an attempt that fails for good (a 403 after the balance debit, or a third
-// serialization failure) would leave the creator's balance and the market's
-// liquidity wrong on every open page with no correcting message.
+// has committed.
 type PendingBroadcasts = {
-  // The creator's balance and deposits after the answer fee (incrementBalance).
+  // The creator's balance and deposits after the answer fee.
   creator?: Partial<User> & { id: string }
   newAnswer?: Answer
-  // One entry per updateAnswer(s) call, sent as separate messages in that
-  // order: the client applies the first update it finds for an answer in a
-  // message, so two updates to Other must not be merged into one.
+  // One entry per message, sent in that order: the client applies the first
+  // update it finds for an answer in a message, so two updates to Other must
+  // not be merged into one.
   answerUpdates: (Partial<Answer> & { id: string })[][]
   cancelledOrders: LimitBet[]
   // Balances and metrics of the Other holders whose positions
@@ -164,16 +142,9 @@ type PendingBroadcasts = {
   }
 }
 
-const newPendingBroadcasts = (): PendingBroadcasts => ({
-  answerUpdates: [],
-  cancelledOrders: [],
-  userUpdates: [],
-  metrics: [],
-})
-
-// The creator's balance first, as before; then the answer, its prices and the
-// cancelled orders in write order; then the Other holders' positions, which
-// refer to the new answer; then the contract's liquidity.
+// The creator's balance first; then the answer, its prices and the cancelled
+// orders in write order; then the Other holders' positions, which refer to
+// the new answer; then the contract's liquidity.
 const sendPendingBroadcasts = (
   contractId: string,
   pending: PendingBroadcasts
@@ -194,230 +165,195 @@ const sendPendingBroadcasts = (
   }
 }
 
+// The writes an answer split makes to a Market whose answers sum to one.
+type AnswerSplit = {
+  newAnswer: Answer
+  // The listed answers' and Other's new pools.
+  poolUpdates: (Partial<Answer> & { id: string })[]
+  // Other as the split leaves it, sent after the pools.
+  other: Answer
+  ordersToCancel: LimitBet[]
+  conversion: OtherAnswerConversion
+}
+
 const createAnswerCpmmMain = async (
   contract: Awaited<ReturnType<typeof verifyContract>>,
   text: string,
   creatorId: string
 ) => {
   const { shouldAnswersSumToOne } = contract
-
-  // Chosen once, so a retried attempt inserts the same answer rather than a
-  // second one under another id.
   const id = randomString()
 
-  // At Postgres's default READ COMMITTED level, not the helper's SERIALIZABLE,
-  // as in add-liquidity. On a big market this transaction reads thousands of
-  // bets and metrics (every position in Other), so Postgres widens its read
-  // locks to whole tables, and any serializable bet committing anywhere on the
-  // site meanwhile aborts it: at ~10 bets a second, every attempt failed. The
-  // row locks below order it against the writers it actually overlaps with
-  // instead.
-  const { newAnswer, user, pending } = await runTransactionWithRetries(
-    async (pgTrans) => {
-      const pending = newPendingBroadcasts()
-      // Taken first, as bets take it (lockContractAndGetBetData): bets and
-      // sells on this market wait for this transaction before reading, and
-      // liquidity adds, multi-sells and resolutions wait when they write the
-      // row, then retry or fail to serialize. The mechanism picks the split
-      // below, and a liquidity add can convert a cpmm-multi-1 market to
-      // cpmm-multi-2 after `contract` was read, so it's read here, under the
-      // lock.
-      const {
-        mechanism,
-        resolved,
-        closeTime,
-        totalLiquidity: lockedLiquidity,
-      } = await pgTrans.one<
-        Pick<CPMMMultiContract, 'mechanism'> & {
-          resolved: boolean
-          closeTime: number | null
-          totalLiquidity: number | null
-        }
-      >(
-        `select mechanism,
-            (resolution is not null or resolution_time is not null) as resolved,
-            (extract(epoch from close_time) * 1000)::float8 as "closeTime",
-            (data->>'totalLiquidity')::float8 as "totalLiquidity"
-          from contracts where id = $1 for update`,
-        [contract.id]
-      )
-      // verifyContract read the market before this transaction waited for
-      // the lock; a resolution since then has paid out the pools this answer
-      // is about to change.
-      if (resolved) throw new APIError(403, 'This market has already resolved')
-      const currentContract = { ...contract, mechanism }
-
-      // Every row this transaction overwrites with values computed from what
-      // it read (the answers' pools, the open orders' fills, the positions)
-      // is locked before it's read, along with the creator, whose balance is
-      // checked below. A writer that doesn't take the contract lock (the
-      // per-answer drizzle, loans, cancelling an order) then either commits
-      // first and is read here, or waits for this transaction, where under
-      // SERIALIZABLE the overlap aborted one of them. Balances change by
-      // atomic increments and need no lock. count(*), so the rows stay here.
-      await pgTrans.multi(
-        `select count(*) from (
-          select 1 from answers where contract_id = $1 for update
-        ) a;
-        select count(*) from (
-          select 1 from contract_bets
-          where contract_id = $1 and is_filled = false and is_cancelled = false
-          for update
-        ) b;
-        select count(*) from (
-          select 1 from user_contract_metrics where contract_id = $1 for update
-        ) m;
-        select 1 from users where id = $2 for update`,
-        [contract.id, creatorId]
-      )
-      // Checked once every lock is held: waiting for them can run past the
-      // close.
-      if (closeTime != null && Date.now() > closeTime)
-        throw new APIError(403, 'Trading is closed')
-
-      // The answer's cost, from the market and its answers as they are under
-      // the locks: a withdrawal or another answer committed since the market
-      // was first read changes it, and the cost is what goes into the pools
-      // and what the answer's LP shares are priced for.
-      const answers = await getAnswersForContract(pgTrans, contract.id)
-      const answerCost = getAnswerCostFromLiquidity(
-        lockedLiquidity ?? contract.totalLiquidity,
-        answers.length
+  // In the write coordinator: every read, then the writes in one batch.
+  const pg = createSupabaseDirectClient()
+  const { newAnswer, user, pending } = await pg.tx(async (tx) => {
+    const pending: PendingBroadcasts = {
+      answerUpdates: [],
+      cancelledOrders: [],
+      userUpdates: [],
+      metrics: [],
+    }
+    // The market as it is now: a liquidity add can have converted a
+    // cpmm-multi-1 market to cpmm-multi-2 since verifyContract read it, and
+    // the mechanism picks the split.
+    const current = (await getContract(tx, contract.id)) as
+      | CPMMMultiContract
+      | undefined
+    if (!current) throw new APIError(404, 'Contract not found')
+    if (current.resolution || current.resolutionTime)
+      throw new APIError(403, 'This market has already resolved')
+    if (current.closeTime && Date.now() > current.closeTime)
+      throw new APIError(403, 'Trading is closed')
+    const { answers, mechanism } = current
+    // Every multiple choice Market opens as cpmm-multi-2
+    // (CPMM_MULTI_2_CREATION_ENABLED), and only it splits Other losslessly.
+    if (shouldAnswersSumToOne && mechanism !== 'cpmm-multi-2')
+      throw new APIError(
+        403,
+        "Answers can't be added to this market: it uses the older multiple choice pools."
       )
 
-      const user = await getUser(creatorId, pgTrans)
-      if (!user) throw new APIError(401, 'Your account was not found')
+    // The answer's cost, from the market and its answers as they are now: a
+    // withdrawal or another answer changes it, and the cost is what goes into
+    // the pools and what the answer's LP shares are priced for.
+    const answerCost = getAnswerCostFromLiquidity(
+      current.totalLiquidity,
+      answers.length
+    )
 
-      if (user.balance < answerCost)
-        throw new APIError(403, 'Insufficient balance, need M' + answerCost)
+    const user = await getUser(creatorId, tx)
+    if (!user) throw new APIError(401, 'Your account was not found')
+    if (user.balance < answerCost)
+      throw new APIError(403, 'Insufficient balance, need M' + answerCost)
 
-      pending.creator = await incrementBalance(
-        pgTrans,
-        user.id,
-        { balance: -answerCost, totalDeposits: -answerCost },
-        { broadcast: false }
+    const unresolvedAnswers = answers.filter((a) => !a.resolution)
+    const maxAnswers = getMaximumAnswers(shouldAnswersSumToOne)
+    if (unresolvedAnswers.length >= maxAnswers) {
+      throw new APIError(
+        403,
+        `Cannot add an answer: Maximum number (${maxAnswers}) of open answers reached.`
       )
+    }
 
-      const unresolvedAnswers = answers.filter((a) => !a.resolution)
-      const maxAnswers = getMaximumAnswers(shouldAnswersSumToOne)
-      if (unresolvedAnswers.length >= maxAnswers) {
-        throw new APIError(
-          403,
-          `Cannot add an answer: Maximum number (${maxAnswers}) of open answers reached.`
-        )
-      }
+    const createdTime = Date.now()
+    const listed: Answer = removeUndefinedProps({
+      id,
+      index: answers.length,
+      contractId: contract.id,
+      createdTime,
+      userId: user.id,
+      text,
+      isOther: false,
+      poolYes: answerCost,
+      poolNo: answerCost,
+      p: 0.5, // balanced pool at p=0.5; v2 lossless split sets per-answer p (PR2 late add-on)
+      prob: 0.5,
+      totalLiquidity: answerCost,
+      subsidyPool: 0,
+      probChanges: { day: 0, week: 0, month: 0 },
+      volume: 0,
+    })
 
-      const poolYes = answerCost
-      const poolNo = answerCost
-      const totalLiquidity = answerCost
-      const prob = 0.5
-
-      const n = answers.length
-      const createdTime = Date.now()
-      const newAnswer: Answer = removeUndefinedProps({
-        id,
-        index: n,
-        contractId: contract.id,
-        createdTime,
-        userId: user.id,
-        text,
-        isOther: false,
-        poolYes,
-        poolNo,
-        p: 0.5, // balanced pool at p=0.5; v2 lossless split sets per-answer p (PR2 late add-on)
-        prob,
-        totalLiquidity,
-        subsidyPool: 0,
-        probChanges: { day: 0, week: 0, month: 0 },
-        volume: 0,
-      })
-
-      const updatedAnswers: Answer[] = []
-      if (shouldAnswersSumToOne) {
-        if (mechanism === 'cpmm-multi-2') {
-          await createAnswerAndSumAnswersToOneV2(
-            pgTrans,
-            currentContract,
-            answers,
+    const split = shouldAnswersSumToOne
+      ? await planAnswerSplitV2(tx, current, listed, answerCost)
+      : undefined
+    const newAnswer = split?.newAnswer ?? listed
+    const answersAfter = split
+      ? sortBy(
+          [
+            ...answers.map((a) =>
+              a.id === split.other.id
+                ? split.other
+                : {
+                    ...a,
+                    ...split.poolUpdates.find((u) => u.id === a.id),
+                  }
+            ),
             newAnswer,
-            answerCost,
-            pending
-          )
-        } else {
-          await createAnswerAndSumAnswersToOne(
-            pgTrans,
-            user,
-            currentContract,
-            answers,
-            newAnswer,
-            answerCost,
-            pending
-          )
-        }
-        const updatedAnswers = await getAnswersForContract(pgTrans, contract.id)
-        const redeemed = await convertOtherAnswerShares(
-          pgTrans,
-          currentContract,
-          updatedAnswers,
-          newAnswer.id
+          ],
+          'index'
         )
-        pending.userUpdates = redeemed.userUpdates
-        pending.metrics = redeemed.updatedMetrics
-      } else {
-        pending.newAnswer = await insertAnswer(pgTrans, newAnswer, {
-          broadcast: false,
-        })
-      }
+      : [...answers, newAnswer]
+    const totalLiquidity = current.totalLiquidity + answerCost
+    // On a market that keeps LP shares, the LP shares the answer's liquidity
+    // is issued: at what the pools are worth as the split leaves them, less
+    // the answer's own riskless Ṁ(answerCost) in every outcome
+    // (getNewAnswerLiquidityIssue). Elsewhere main's row, at par.
+    const priced = await getNewAnswerLiquidityIssue(
+      tx,
+      { ...current, answers: answersAfter, totalLiquidity },
+      user.id,
+      answerCost,
+      newAnswer.id
+    )
 
-      const updatedContract = (await updateContract(
-        pgTrans,
-        contract.id,
-        { totalLiquidity: FieldVal.increment(answerCost) },
-        { broadcast: false }
-      )) as CPMMMultiContract
-      // What updateContract would have broadcast: the updated field read back
-      // from the row.
-      pending.contract = {
-        visibility: updatedContract.visibility,
-        update: {
-          id: contract.id,
-          totalLiquidity: updatedContract.totalLiquidity,
-        },
-      }
-
-      const lp = getCpmmInitialLiquidity(
+    const deltas = [
+      { id: user.id, balance: -answerCost, totalDeposits: -answerCost },
+      ...(split?.conversion.balanceUpdates ?? []),
+    ]
+    // The last read: the balances once this applies.
+    const userUpdates = await projectBalances(tx, deltas)
+    const { query: cancelQuery, bets: cancelledOrders } =
+      cancelLimitOrdersQuery(split?.ordersToCancel ?? [])
+    await tx.multi(
+      [
+        bulkIncrementBalancesQuery(deltas),
+        bulkInsertQuery('answers', [answerToRow(newAnswer)], false),
+        bulkUpdateQuery(
+          'answers',
+          ['id'],
+          [
+            ...(split?.poolUpdates ?? []),
+            ...(split
+              ? [
+                  {
+                    id: split.other.id,
+                    index: split.other.index,
+                    totalLiquidity: split.other.totalLiquidity,
+                  },
+                ]
+              : []),
+          ].map(partialAnswerToRow)
+        ),
+        cancelQuery,
+        bulkInsertBetsQuery(split?.conversion.bets ?? []),
+        ...(split?.conversion.metrics ?? []).map((m) =>
+          bulkUpdateContractMetricsQuery(m)
+        ),
+        updateDataQuery(
+          'contracts',
+          'id',
+          { id: contract.id, totalLiquidity },
+          { returning: false }
+        ),
+      ].join(';\n')
+    )
+    await insertLiquidityAdjustments(tx, current, priced)
+    await insertLiquidity(tx, {
+      ...getCpmmInitialLiquidity(
         user.id,
-        currentContract,
+        current,
         answerCost,
         createdTime,
         newAnswer.id
-      )
+      ),
+      ...(priced ? { shares: priced.shares } : {}),
+    })
 
-      // On a market that keeps LP shares, the LP shares the answer's
-      // liquidity is issued, under the locks taken above, once the answer is
-      // in: at what the pools are worth now less the answer's own riskless
-      // Ṁ(answerCost) in every outcome, i.e. the old pools at the prices the
-      // split left (getNewAnswerLiquidityIssue). Priced before the split, the
-      // split's own repricing of the old pools would go to the answer's
-      // creator. Elsewhere main's row, at par.
-      const priced = await getNewAnswerLiquidityIssue(
-        pgTrans,
-        contract.id,
-        user.id,
-        answerCost,
-        newAnswer.id
-      )
-      await insertLiquidityAdjustments(pgTrans, currentContract, priced)
-      await insertLiquidity(pgTrans, {
-        ...lp,
-        ...(priced ? { shares: priced.shares } : {}),
-      })
-
-      return { newAnswer, updatedAnswers, user, pending }
-    },
-    3,
-    { mode: 'default' }
-  )
+    pending.creator = userUpdates.find((u) => u.id === user.id)
+    pending.userUpdates = userUpdates.filter((u) => u.id !== user.id)
+    pending.newAnswer = newAnswer
+    if (split) {
+      pending.answerUpdates.push(split.poolUpdates, [split.other])
+      pending.cancelledOrders = cancelledOrders as LimitBet[]
+      pending.metrics = split.conversion.metrics.flat()
+    }
+    pending.contract = {
+      visibility: current.visibility,
+      update: { id: contract.id, totalLiquidity },
+    }
+    return { newAnswer, user, pending }
+  })
   sendPendingBroadcasts(contract.id, pending)
 
   const continuation = async () => {
@@ -431,240 +367,6 @@ const createAnswerCpmmMain = async (
     await followContractInternal(pg, contract.id, true, creatorId)
   }
   return { result: { newAnswerId: newAnswer.id }, continue: continuation }
-}
-
-async function createAnswerAndSumAnswersToOne(
-  pgTrans: SupabaseTransaction,
-  user: User,
-  contract: CPMMMultiContract,
-  answers: Answer[],
-  newAnswer: Answer,
-  answerCost: number,
-  pending: PendingBroadcasts
-) {
-  const [otherAnswers, answersWithoutOther] = partition(
-    answers,
-    (a) => a.isOther
-  )
-  const otherAnswer = otherAnswers[0]
-  if (!otherAnswer) {
-    throw new APIError(
-      500,
-      '"Other" answer not found, and is required for adding new answers.'
-    )
-  }
-
-  // 1. Create a mana budget including answerCost, and shares from Other.
-  // 2. Keep track of excess Yes and No shares of Other. Other has been divided
-  // into three pieces: mana, excessYesShares, excessNoShares.
-  // 3a. Recreate liquidity for the new answer and other by spending mana.
-  // 3b. Add excessYesShares to both other and the new answer's pools.
-  // These Yes shares can be copied because, conceptually, if the new answer is split out of Other,
-  // then original yes shares in Other should pay out if either it or Other is chosen.
-  // Note that the new answer has up to answerCost liquidity, while the remainder of liquidity,
-  // which could be a lot, is spent on the other answer.
-  // 4. Convert excess No shares in Other into Yes shares in all the previous answers and add them
-  // to previous answers' pools.
-  // 5. Probability sum is now greater than 1. Bet it down equally.
-  // Proof of >1 prob sum:
-  // a. If there are excess Yes shares, then old answer probs are unchanged, so
-  // prob of new answer + prob of other answer must be > than previous prob of other answer. Empirically true...
-  // b. If there are excess No shares, then new answer & other answer each has 50% prob.
-  // 6. Betting it down to 1 produces mana, which we then insert as subsidy.
-  const mana = answerCost + Math.min(otherAnswer.poolYes, otherAnswer.poolNo)
-  const excessYesShares = Math.max(0, otherAnswer.poolYes - otherAnswer.poolNo)
-  const excessNoShares = Math.max(0, otherAnswer.poolNo - otherAnswer.poolYes)
-
-  const answerCostOrHalf = Math.min(answerCost, mana / 2)
-  const newAnswerPool = {
-    YES: answerCostOrHalf + excessYesShares,
-    NO: answerCostOrHalf,
-  }
-  const newOtherPool = {
-    YES: mana - answerCostOrHalf + excessYesShares,
-    NO: mana - answerCostOrHalf,
-  }
-
-  const newAnswerProb = getCpmmProbability(newAnswerPool, 0.5)
-  const otherProb = getCpmmProbability(newOtherPool, 0.5)
-  const n = answers.length
-
-  newAnswer = {
-    ...newAnswer,
-    index: n - 1,
-    poolYes: newAnswerPool.YES,
-    poolNo: newAnswerPool.NO,
-    prob: newAnswerProb,
-    totalLiquidity: answerCostOrHalf,
-  }
-
-  const updatedOtherAnswerProps = {
-    totalLiquidity: newOtherPool.NO,
-    index: n,
-  }
-
-  const updatedOtherAnswer = {
-    ...otherAnswer,
-    ...updatedOtherAnswerProps,
-    poolYes: newOtherPool.YES,
-    poolNo: newOtherPool.NO,
-    prob: otherProb,
-  }
-
-  const updatedPreviousAnswers = answersWithoutOther.map((a) => ({
-    ...a,
-    poolYes: a.poolYes + excessNoShares,
-  }))
-
-  const answersWithNewAnswer = [
-    ...updatedPreviousAnswers,
-    newAnswer,
-    updatedOtherAnswer,
-  ]
-  const { unfilledBets, balanceByUserId, contractMetrics } =
-    await getUnfilledBetsAndUserBalances(pgTrans, contract, user.id)
-
-  // Cancel limit orders on Other answer.
-  const [unfilledBetsOnOther, unfilledBetsExcludingOther] = partition(
-    unfilledBets,
-    (b) => b.answerId === otherAnswer.id
-  )
-
-  const { betResults, extraMana } = getBetDownToOneMultiBetInfo(
-    contract,
-    answersWithNewAnswer,
-    unfilledBetsExcludingOther,
-    balanceByUserId
-  )
-
-  log('New answer', { newAnswer })
-  log('Other answer', { updatedOtherAnswer })
-  log('extraMana ' + extraMana)
-  log('bet amounts', {
-    amounts: betResults.map((r) =>
-      sumBy(r.takers.slice(0, r.takers.length - 1), (t) => t.amount)
-    ),
-    shares: betResults.map((r) =>
-      sumBy(r.takers.slice(0, r.takers.length - 1), (t) => t.shares)
-    ),
-  })
-
-  const poolsByAnswer = Object.fromEntries(
-    betResults.map((r) => [
-      r.answer.id,
-      r.cpmmState.pool as { YES: number; NO: number },
-    ])
-  )
-  for (const [answerId, pool] of Object.entries(poolsByAnswer)) {
-    const { YES: poolYes, NO: poolNo } = pool
-    const prob = poolNo / (poolYes + poolNo)
-    log('After arbitrage answer ', {
-      answerText: newAnswer.text,
-      answerId,
-      poolYes,
-      poolNo,
-      prob,
-    })
-  }
-  const newPoolsByAnswer = addCpmmMultiLiquidityAnswersSumToOne(
-    poolsByAnswer,
-    extraMana
-  )
-
-  const answerUpdates: Pick<Answer, 'id' | 'poolNo' | 'poolYes' | 'prob'>[] = []
-  const allOrdersToCancel: LimitBet[] = []
-  const makerIDsByTakerBetId: Record<string, maker[]> = {}
-  let allUpdatedMetrics: ContractMetric[] = []
-  for (const result of betResults) {
-    const { answer, bet, makers, ordersToCancel } = result
-
-    const { insertedBet: betRow, updatedMetrics } = await insertBet(
-      {
-        userId: user.id,
-        isApi: false,
-        ...bet,
-      },
-      pgTrans,
-      contractMetrics
-    )
-    allUpdatedMetrics = updatedMetrics
-    const pool = newPoolsByAnswer[answer.id]
-    const { YES: poolYes, NO: poolNo } = pool
-    const prob = getCpmmProbability(pool, 0.5)
-    answerUpdates.push({
-      id: answer.id,
-      poolYes,
-      poolNo,
-      prob,
-    })
-    if (makers) {
-      makerIDsByTakerBetId[betRow.bet_id] = makers
-    }
-
-    allOrdersToCancel.push(...ordersToCancel)
-  }
-  const {
-    betsToInsert: makerRedemptionBetsToInsert,
-    updatedMetrics: makerRedemptionAndFillUpdatedMetrics,
-    balanceUpdates: makerRedemptionAndFillBalanceUpdates,
-    bulkUpdateLimitOrdersQuery,
-  } = await updateMakers(
-    makerIDsByTakerBetId,
-    contract,
-    allUpdatedMetrics,
-    pgTrans
-  )
-
-  const makerRedemptionBetsQuery = bulkInsertBetsQuery(
-    makerRedemptionBetsToInsert
-  )
-  const makerMetricsQuery = bulkUpdateContractMetricsQuery(
-    makerRedemptionAndFillUpdatedMetrics
-  )
-  const makerBalanceUpdatesQuery = bulkIncrementBalancesQuery(
-    makerRedemptionAndFillBalanceUpdates
-  )
-
-  const makerUpdateResults = await pgTrans.multi(`
-    ${makerRedemptionBetsQuery}; --0
-    ${makerMetricsQuery}; --1
-    ${makerBalanceUpdatesQuery}; --2
-    ${bulkUpdateLimitOrdersQuery}; --3
-  `)
-
-  const makerUserUpdates = makerUpdateResults[2] as UserUpdate[]
-  for (const userUpdate of makerUserUpdates) {
-    if (
-      userUpdate.balance < -EPSILON &&
-      userUpdate.balance < balanceByUserId[userUpdate.id]
-    ) {
-      throw new APIError(403, 'Maker has insufficient balance.')
-    }
-  }
-
-  log('inserting new answer')
-  pending.newAnswer = await insertAnswer(pgTrans, newAnswer, {
-    broadcast: false,
-  })
-  log('updating index and liquidity of Other')
-  pending.answerUpdates.push([
-    await updateAnswer(pgTrans, otherAnswer.id, updatedOtherAnswerProps, {
-      broadcast: false,
-    }),
-  ])
-
-  for (const answer of answerUpdates) {
-    log('Updating answer ', answer)
-  }
-  await updateAnswers(pgTrans, contract.id, answerUpdates, { broadcast: false })
-  pending.answerUpdates.push(answerUpdates)
-
-  allOrdersToCancel.push(...unfilledBetsOnOther)
-  pending.cancelledOrders = await cancelLimitOrders(
-    pgTrans,
-    allOrdersToCancel,
-    { broadcast: false }
-  )
 }
 
 // A probability as a percentage, with the decimals that tell it from 0% or
@@ -743,15 +445,14 @@ export const addAnswerRefusalMessage = (
 // where the pools can't back that, and not at all (a 403 that says why,
 // nothing charged) where they have no room for it at any price.
 // Users' own positions in Other are refined the same way by
-// convertOtherAnswerShares.
-async function createAnswerAndSumAnswersToOneV2(
-  pgTrans: SupabaseTransaction,
+// convertOtherAnswerShares. Reads only: returns the writes.
+async function planAnswerSplitV2(
+  tx: SupabaseTransaction,
   contract: CPMMMultiContract,
-  answers: Answer[],
   newAnswer: Answer,
-  answerCost: number,
-  pending: PendingBroadcasts
-) {
+  answerCost: number
+): Promise<AnswerSplit> {
+  const { answers } = contract
   const otherAnswer = answers.find((a) => a.isOther)
   if (!otherAnswer) {
     throw new APIError(
@@ -785,48 +486,35 @@ async function createAnswerAndSumAnswersToOneV2(
   }
 
   const n = answers.length
-  const newAnswerFields = poolFields(newAnswer.id)
-  pending.newAnswer = await insertAnswer(
-    pgTrans,
-    {
-      ...newAnswer,
-      ...newAnswerFields,
-      index: n - 1,
-      totalLiquidity: getCpmmLiquidity(
-        pools[newAnswer.id].pool,
-        pools[newAnswer.id].p
-      ),
-      subsidyPool: 0,
-    },
-    { broadcast: false }
-  )
-  const answerUpdates = answers.map((a) => ({ id: a.id, ...poolFields(a.id) }))
-  await updateAnswers(pgTrans, contract.id, answerUpdates, { broadcast: false })
-  pending.answerUpdates.push(answerUpdates)
-  pending.answerUpdates.push([
-    await updateAnswer(
-      pgTrans,
-      otherAnswer.id,
-      {
-        index: n,
-        totalLiquidity: getCpmmLiquidity(
-          pools[otherAnswer.id].pool,
-          pools[otherAnswer.id].p
-        ),
-      },
-      { broadcast: false }
+  const opened: Answer = {
+    ...newAnswer,
+    ...poolFields(newAnswer.id),
+    index: n - 1,
+    totalLiquidity: getCpmmLiquidity(
+      pools[newAnswer.id].pool,
+      pools[newAnswer.id].p
     ),
-  ])
+    subsidyPool: 0,
+  }
+  const poolUpdates = answers.map((a) => ({ id: a.id, ...poolFields(a.id) }))
+  const other: Answer = {
+    ...otherAnswer,
+    ...poolFields(otherAnswer.id),
+    index: n,
+    totalLiquidity: getCpmmLiquidity(
+      pools[otherAnswer.id].pool,
+      pools[otherAnswer.id].p
+    ),
+  }
 
   // Other's resting limit orders were priced against the old Other. Listed
   // answers keep theirs while their prices hold. Where they give some of their
   // price to the new answer (addAnswerToCpmmMulti2Pools), the YES orders their
   // new prices have passed are cancelled rather than left crossed. Every
   // listed answer gives price once Other is below 3%, so the market's order
-  // book is read once rather than once per answer while the contract row is
-  // locked.
+  // book is read once rather than once per answer.
   const unfilledBetsByAnswer = groupBy(
-    await getUnfilledBets(pgTrans, contract.id),
+    await getUnfilledBets(tx, contract.id),
     (bet) => bet.answerId
   )
   const ordersToCancel = [...(unfilledBetsByAnswer[otherAnswer.id] ?? [])]
@@ -840,19 +528,41 @@ async function createAnswerAndSumAnswersToOneV2(
       ...orders.filter((bet) => bet.outcome === 'YES' && bet.limitProb > prob)
     )
   }
-  pending.cancelledOrders = await cancelLimitOrders(pgTrans, ordersToCancel, {
-    broadcast: false,
-  })
+
+  const answersAfter = [
+    ...answers.map((a) =>
+      a.id === other.id ? other : { ...a, ...poolFields(a.id) }
+    ),
+    opened,
+  ]
+  const conversion = await convertOtherAnswerShares(
+    tx,
+    contract,
+    answersAfter,
+    opened.id
+  )
+  return { newAnswer: opened, poolUpdates, other, ordersToCancel, conversion }
 }
 
-// Returns the balance and metric updates of the users whose refined positions
-// were redeemed, for the caller to broadcast once its transaction commits.
+type OtherAnswerConversion = {
+  // The new positions' rows, then the redemptions of the sets they complete.
+  bets: Bet[]
+  // The holders' metrics, written in order: after the new positions, then
+  // after the redemptions.
+  metrics: ContractMetric[][]
+  balanceUpdates: { id: string; balance?: number }[]
+}
+
+// Each holder of Other gets, for each YES share in it, one in the new answer,
+// and each NO share in Other becomes a YES share in every listed answer.
+// Reads only: returns the rows to write, and the balances of the sets the
+// conversion completes, which are redeemed.
 async function convertOtherAnswerShares(
   pgTrans: SupabaseDirectClient,
   contract: CPMMMultiContract,
   answers: Answer[],
   newAnswerId: string
-): Promise<{ userUpdates: UserUpdate[]; updatedMetrics: ContractMetric[] }> {
+): Promise<OtherAnswerConversion> {
   const now = Date.now()
 
   const contractId = answers[0].contractId
@@ -867,90 +577,57 @@ async function convertOtherAnswerShares(
 
   const betsByUserId = groupBy(bets, (b) => b.userId)
   const newBets: Bet[] = []
+  const redemption = (
+    userId: string,
+    answer: Answer,
+    outcome: 'YES' | 'NO',
+    shares: number
+  ): Bet => ({
+    id: getNewBetId(),
+    contractId,
+    userId,
+    answerId: answer.id,
+    outcome,
+    shares,
+    amount: 0,
+    isCancelled: false,
+    isFilled: true,
+    loanAmount: 0,
+    probBefore: answer.prob,
+    probAfter: answer.prob,
+    createdTime: now,
+    fees: noFees,
+    isRedemption: true,
+    isApi: false,
+  })
 
-  // Gain YES shares in new answer for each YES share in Other.
+  const previousAnswers = answers.filter(
+    (a) => a.id !== newAnswer.id && a.id !== otherAnswer.id
+  )
   for (const [userId, bets] of Object.entries(betsByUserId)) {
     const position = sumBy(
       bets,
       (b) => b.shares * (b.outcome === 'YES' ? 1 : -1)
     )
-    if (!floatingEqual(position, 0) && position > 0) {
-      const freeYesSharesBet: Bet = {
-        id: getNewBetId(),
-        contractId,
-        userId,
-        answerId: newAnswer.id,
-        outcome: 'YES',
-        shares: position,
-        amount: 0,
-        isCancelled: false,
-        isFilled: true,
-        loanAmount: 0,
-        probBefore: newAnswer.prob,
-        probAfter: newAnswer.prob,
-        createdTime: now,
-        fees: noFees,
-        isRedemption: true,
-        isApi: false,
-      }
-      newBets.push(freeYesSharesBet)
-    }
+    // Gain YES shares in new answer for each YES share in Other.
+    if (!floatingEqual(position, 0) && position > 0)
+      newBets.push(redemption(userId, newAnswer, 'YES', position))
   }
-
-  // Convert NO shares in Other answer to YES shares in all other answers (excluding new answer).
   for (const [userId, bets] of Object.entries(betsByUserId)) {
-    const now = Date.now()
     const noPosition = sumBy(
       bets,
       (b) => b.shares * (b.outcome === 'YES' ? -1 : 1)
     )
+    // Convert NO shares in Other answer to YES shares in all other answers
+    // (excluding the new answer).
     if (!floatingEqual(noPosition, 0) && noPosition > 0) {
-      const convertNoSharesBet: Bet = {
-        id: getNewBetId(),
-        contractId,
-        userId,
-        answerId: otherAnswer.id,
-        outcome: 'NO',
-        shares: -noPosition,
-        amount: 0,
-        isCancelled: false,
-        isFilled: true,
-        loanAmount: 0,
-        probBefore: otherAnswer.prob,
-        probAfter: otherAnswer.prob,
-        createdTime: now,
-        fees: noFees,
-        isRedemption: true,
-        isApi: false,
-      }
-      newBets.push(convertNoSharesBet)
-
-      const previousAnswers = answers.filter(
-        (a) => a.id !== newAnswer.id && a.id !== otherAnswer.id
-      )
-      for (const answer of previousAnswers) {
-        const gainYesSharesBet: Bet = {
-          id: getNewBetId(),
-          contractId,
-          userId,
-          answerId: answer.id,
-          outcome: 'YES',
-          shares: noPosition,
-          amount: 0,
-          isCancelled: false,
-          isFilled: true,
-          loanAmount: 0,
-          probBefore: answer.prob,
-          probAfter: answer.prob,
-          createdTime: now,
-          fees: noFees,
-          isRedemption: true,
-          isApi: false,
-        }
-        newBets.push(gainYesSharesBet)
-      }
+      newBets.push(redemption(userId, otherAnswer, 'NO', -noPosition))
+      for (const answer of previousAnswers)
+        newBets.push(redemption(userId, answer, 'YES', noPosition))
     }
   }
+  if (newBets.length === 0) return { bets: [], metrics: [], balanceUpdates: [] }
+
   const contractMetrics = await getContractMetrics(
     pgTrans,
     newBets.map((b) => b.userId),
@@ -958,16 +635,17 @@ async function convertOtherAnswerShares(
     filterDefined(newBets.map((b) => b.answerId)),
     true
   )
-
-  const { updatedMetrics } = await bulkInsertBets(
+  const updatedMetrics = await bulkUpdateUserMetricsWithNewBetsOnly(
     pgTrans,
     newBets,
-    contractMetrics
+    contractMetrics,
+    false
   )
 
-  // Redeem shares for users who may now have both YES and NO on the same answers
-  // This happens when a user had NO on Other AND NO on other answers - the conversion
-  // gives them YES shares on previous answers, creating YES+NO pairs that should redeem
+  // Redeem shares for users who may now have both YES and NO on the same
+  // answers. This happens when a user had NO on Other AND NO on other
+  // answers: the conversion gives them YES shares on previous answers,
+  // creating YES+NO pairs that should redeem.
   const userIds = uniq(newBets.map((b) => b.userId))
   const {
     betsToInsert: redemptionBets,
@@ -975,28 +653,15 @@ async function convertOtherAnswerShares(
     balanceUpdates,
   } = await redeemShares(pgTrans, userIds, contract, newBets, updatedMetrics)
 
-  if (redemptionBets.length > 0) {
-    log('Redeeming shares after convertOtherAnswerShares', {
-      redemptionBetsCount: redemptionBets.length,
-      balanceUpdatesCount: balanceUpdates.length,
-    })
-
-    // Insert redemption bets, update metrics, and update balances in one query
-    // Note: We use the query builders instead of bulkInsertBets to avoid
-    // double-updating metrics (redeemShares already calculated the final metrics)
-    const insertBetsQuery = bulkInsertBetsQuery(redemptionBets)
-    const metricsQuery = bulkUpdateContractMetricsQuery(
-      redemptionUpdatedMetrics
-    )
-    const balanceQuery = bulkIncrementBalancesQuery(balanceUpdates)
-
-    const results = await pgTrans.multi(
-      `${insertBetsQuery}; ${metricsQuery}; ${balanceQuery}`
-    )
-
-    const userUpdates = results[2] as UserUpdate[]
-    return { userUpdates, updatedMetrics: redemptionUpdatedMetrics }
+  if (redemptionBets.length === 0)
+    return { bets: newBets, metrics: [updatedMetrics], balanceUpdates: [] }
+  log('Redeeming shares after convertOtherAnswerShares', {
+    redemptionBetsCount: redemptionBets.length,
+    balanceUpdatesCount: balanceUpdates.length,
+  })
+  return {
+    bets: [...newBets, ...redemptionBets],
+    metrics: [updatedMetrics, redemptionUpdatedMetrics],
+    balanceUpdates,
   }
-
-  return { userUpdates: [], updatedMetrics: [] }
 }

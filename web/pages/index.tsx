@@ -1,12 +1,11 @@
-import { redirectIfLoggedIn } from 'web/lib/firebase/server-auth'
-import BrowsePage from './browse'
+import type { GetServerSideProps } from 'next'
 
-export const getServerSideProps = redirectIfLoggedIn('/home', async (_) => {
-  return {
-    props: {},
-  }
+// Only members get this far (the Worker sends anyone else to sign-in), and a
+// member's front page is their home feed.
+export const getServerSideProps: GetServerSideProps = async () => ({
+  redirect: { destination: '/home', permanent: false },
 })
 
 export default function Index() {
-  return <BrowsePage />
+  return null
 }

@@ -5,8 +5,16 @@ const VERBOSE_LOGGING = false
 
 // mqp: no way should our server ever take 5 seconds to reply
 const TIMEOUT_MS = 5000
+// The heartbeat is the plain text `ping`, answered `pong` by the server's
+// runtime without waking it. A ping still unanswered when the next is due
+// means the connection is gone.
 const HEARTBEAT_MS = 10_000
-const RECONNECT_WAIT_MS = 5000
+const PING = 'ping'
+const PONG = 'pong'
+// Reconnecting waits 5 s, doubling up to a minute, each wait jittered so
+// every open page doesn't come back at the same moment after an outage.
+const RECONNECT_MIN_MS = 5000
+const RECONNECT_MAX_MS = 60_000
 
 type ConnectingState = typeof WebSocket.CONNECTING
 type OpenState = typeof WebSocket.OPEN
@@ -44,9 +52,10 @@ type OutstandingTxn = {
 
 /** Client for the API websocket realtime server. Automatically manages reconnection
  * and resubscription on disconnect, and allows subscribers to get a callback
- * when something is broadcasted. */
+ * when something is broadcasted. It connects on the first subscription, so a
+ * page that subscribes to nothing (sign-in, onboarding) opens no socket. */
 export class APIRealtimeClient {
-  ws!: WebSocket
+  ws?: WebSocket
   url: string
   txid: number
   // all txns that are in flight, with no ack/error/timeout
@@ -55,74 +64,82 @@ export class APIRealtimeClient {
   subscriptions: Map<string, BroadcastHandler[]>
   connectTimeout?: NodeJS.Timeout
   heartbeat?: NodeJS.Timeout
+  awaitingPong = false
+  // Reconnections since the socket was last open.
+  attempts = 0
+  closed = false
 
   constructor(url: string) {
     this.url = url
     this.txid = 0
     this.txns = new Map()
     this.subscriptions = new Map()
-    this.connect()
   }
 
   get state() {
-    return this.ws.readyState as ReadyState
+    return (this.ws?.readyState ?? WebSocket.CLOSED) as ReadyState
   }
 
   close() {
-    if (this.heartbeat) {
-      clearInterval(this.heartbeat)
-      this.heartbeat = undefined
-    }
-    this.ws.close(1000, 'Closed manually.')
+    this.closed = true
     clearTimeout(this.connectTimeout)
+    this.connectTimeout = undefined
+    this.dropSocket(1000, 'Closed manually.')
   }
 
   connect() {
     // you may wish to refer to https://websockets.spec.whatwg.org/
     // in order to check the semantics of events etc.
-    this.ws = new WebSocket(this.url)
-    this.ws.onmessage = (ev) => {
-      this.receiveMessage(JSON.parse(ev.data))
+    const ws = new WebSocket(this.url)
+    this.ws = ws
+    // A socket that has been replaced may still report: it is ignored.
+    const current = () => this.ws === ws
+    ws.onmessage = (ev) => {
+      if (!current()) return
+      if (ev.data === PONG) {
+        this.awaitingPong = false
+        return
+      }
+      let msg: ServerMessage
+      try {
+        msg = JSON.parse(ev.data)
+      } catch {
+        console.error('API websocket sent a message that is not JSON.')
+        return
+      }
+      this.receiveMessage(msg)
     }
-    this.ws.onerror = (ev) => {
+    ws.onerror = (ev) => {
+      if (!current()) return
       console.error('API websocket error: ', ev)
       // this can fire without an onclose if this is the first time we ever try
       // to connect, so we need to turn on our reconnect in that case
       this.waitAndReconnect()
     }
-    this.ws.onopen = (_ev) => {
+    ws.onopen = (_ev) => {
+      if (!current()) return
       if (VERBOSE_LOGGING) {
         console.info('API websocket opened.')
       }
+      this.attempts = 0
       if (this.heartbeat) {
         clearInterval(this.heartbeat)
       }
-      this.heartbeat = setInterval(
-        async () => this.sendMessage('ping', {}).catch(console.error),
-        HEARTBEAT_MS
-      )
+      this.awaitingPong = false
+      this.heartbeat = setInterval(() => this.ping(), HEARTBEAT_MS)
       if (this.subscriptions.size > 0) {
         this.sendMessage('subscribe', {
           topics: Array.from(this.subscriptions.keys()),
         }).catch(console.error)
       }
     }
-    this.ws.onclose = (ev) => {
+    ws.onclose = (ev) => {
+      if (!current()) return
       // note that if the connection closes due to an error, onerror fires and then this
       if (VERBOSE_LOGGING) {
         console.info(`API websocket closed with code=${ev.code}: ${ev.reason}`)
       }
-      clearInterval(this.heartbeat)
-
-      // mqp: we might need to change how the txn stuff works if we ever want to
-      // implement "wait until i am subscribed, and then do something" in a component.
-      // right now it cannot be reliably used to detect that in the presence of reconnects
-      for (const txn of Array.from(this.txns.values())) {
-        clearTimeout(txn.timeout)
-        txn.reject(new Error('Websocket was closed.'))
-      }
-      this.txns.clear()
-
+      this.endSocket()
       // 1000 is RFC code for normal on-purpose closure
       if (ev.code !== 1000) {
         this.waitAndReconnect()
@@ -130,13 +147,66 @@ export class APIRealtimeClient {
     }
   }
 
-  waitAndReconnect() {
-    if (this.connectTimeout == null) {
-      this.connectTimeout = setTimeout(() => {
-        this.connectTimeout = undefined
-        this.connect()
-      }, RECONNECT_WAIT_MS)
+  /**
+   * Stops the heartbeat and fails the messages awaiting an answer.
+   *
+   * mqp: we might need to change how the txn stuff works if we ever want to
+   * implement "wait until i am subscribed, and then do something" in a
+   * component. right now it cannot be reliably used to detect that in the
+   * presence of reconnects
+   */
+  private endSocket() {
+    clearInterval(this.heartbeat)
+    this.heartbeat = undefined
+    for (const txn of Array.from(this.txns.values())) {
+      clearTimeout(txn.timeout)
+      txn.reject(new Error('Websocket was closed.'))
     }
+    this.txns.clear()
+  }
+
+  /** Closes the socket and forgets it, so its late events are ignored. */
+  private dropSocket(code?: number, reason?: string) {
+    const ws = this.ws
+    this.ws = undefined
+    this.endSocket()
+    if (ws && ws.readyState !== WebSocket.CLOSED) ws.close(code, reason)
+  }
+
+  ping() {
+    if (this.state !== WebSocket.OPEN) return
+    if (this.awaitingPong) {
+      console.error('Heartbeat failed, attempting to reconnect.')
+      this.dropSocket()
+      this.waitAndReconnect()
+      return
+    }
+    this.awaitingPong = true
+    this.ws?.send(PING)
+  }
+
+  waitAndReconnect() {
+    if (
+      this.closed ||
+      this.connectTimeout != null ||
+      this.subscriptions.size === 0
+    )
+      return
+    const wait = Math.min(
+      RECONNECT_MAX_MS,
+      RECONNECT_MIN_MS * 2 ** Math.min(this.attempts, 4)
+    )
+    this.attempts++
+    this.connectTimeout = setTimeout(() => {
+      this.connectTimeout = undefined
+      this.connect()
+    }, wait / 2 + Math.random() * (wait / 2))
+  }
+
+  /** Connects, unless a socket is open, opening or about to be. */
+  private ensureConnected() {
+    if (this.closed || this.ws || this.connectTimeout != null) return
+    this.connect()
   }
 
   receiveMessage(msg: ServerMessage) {
@@ -194,25 +264,13 @@ export class APIRealtimeClient {
           reject(new Error(`Websocket message with txid ${txid} timed out.`))
         }, TIMEOUT_MS)
         this.txns.set(txid, { resolve, reject, timeout })
-        this.ws.send(JSON.stringify({ type, txid, ...data }))
-      }).catch((error) => {
-        // If this is a heartbeat message that failed, trigger reconnection
-        if (type === 'ping') {
-          console.error('Heartbeat failed, attempting to reconnect:', error)
-          this.ws.close()
-          this.waitAndReconnect()
-        }
-        throw error // Re-throw the error for other message types
+        this.ws?.send(JSON.stringify({ type, txid, ...data }))
       })
     } else {
       // expected if components in the code try to subscribe or unsubscribe
       // while the socket is closed -- in this case we expect to get the state
       // fixed up in the websocket onopen handler when we reconnect
     }
-  }
-
-  async identify(uid: string) {
-    return await this.sendMessage('identify', { uid })
   }
 
   async subscribe(topics: string[], handler: BroadcastHandler) {
@@ -230,6 +288,8 @@ export class APIRealtimeClient {
       }
     }
     if (newTopics.length > 0) {
+      // Once open, the socket subscribes to every topic held.
+      this.ensureConnected()
       return await this.sendMessage('subscribe', { topics: newTopics })
     }
   }
@@ -249,6 +309,13 @@ export class APIRealtimeClient {
           droppedTopics.push(topic)
         }
       }
+    }
+    if (this.subscriptions.size === 0) {
+      clearTimeout(this.connectTimeout)
+      this.connectTimeout = undefined
+      this.attempts = 0
+      this.dropSocket(1000, 'No subscriptions')
+      return
     }
     if (droppedTopics.length > 0) {
       return await this.sendMessage('unsubscribe', { topics: droppedTopics })

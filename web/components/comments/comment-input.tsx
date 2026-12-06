@@ -1,10 +1,3 @@
-import {
-  commentToSocialRichContent,
-  SocialRichContent,
-  socialRichContentToText,
-} from 'common/social-rich-content'
-import { richTextToString } from 'common/util/parse'
-import { RepostModal } from './repost-modal'
 import { PaperAirplaneIcon, ShieldCheckIcon } from '@heroicons/react/solid'
 import { ShieldCheckIcon as ShieldCheckOutlineIcon } from '@heroicons/react/outline'
 import { Editor } from '@tiptap/react'
@@ -14,18 +7,16 @@ import { Answer } from 'common/answer'
 import { Bet } from 'common/bet'
 import { ContractComment, MAX_COMMENT_LENGTH } from 'common/comment'
 import { Contract } from 'common/contract'
-import { canPostSocially, User } from 'common/user'
+import { User } from 'common/user'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { BiRepost } from 'react-icons/bi'
-import { NewAccountGateNotice } from 'web/components/user/new-account-gate-notice'
 import { useAdminOrMod } from 'web/hooks/use-admin'
 import { Tooltip } from 'web/components/widgets/tooltip'
 import { useAnswer } from 'web/hooks/use-answers'
 import { isBlocked, usePrivateUser, useUser } from 'web/hooks/use-user'
-import { useDisplayUserById } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById } from 'web/hooks/use-users'
 import { api, APIError } from 'web/lib/api/api'
-import { firebaseLogin } from 'web/lib/firebase/users'
+import { goToSignIn } from 'web/lib/auth/client'
 import { track } from 'web/lib/service/analytics'
 import { safeLocalStorage } from 'web/lib/util/local'
 import { CommentOnAnswer } from '../feed/comment-on-answer'
@@ -55,9 +46,6 @@ export function CommentInput(props: {
   autoFocus: boolean
   onClearInput?: () => void
   priorityUserIds?: string[] // user IDs to prioritize in mention suggestions (e.g., contract creator first, then commenters)
-  // Market creators can always comment on their own markets (create-comment
-  // exempts them from the new-account gate too).
-  skipNewAccountGate?: boolean
   // Mods and admins can mark a comment as a mod comment before sending it
   canPostAsMod?: boolean
 }) {
@@ -73,7 +61,6 @@ export function CommentInput(props: {
     commentTypes,
     onClearInput,
     priorityUserIds,
-    skipNewAccountGate,
     canPostAsMod,
   } = props
   const user = useUser()
@@ -93,11 +80,10 @@ export function CommentInput(props: {
 
   const submitComment = useEvent(async (type: CommentType) => {
     if (!editor || editor.isEmpty || isSubmitting) return
-    if (type === 'repost' && canPostAsMod && isModComment) return
     setIsSubmitting(true)
     if (!user) {
       track('sign in to comment')
-      await firebaseLogin()
+      await goToSignIn()
       setIsSubmitting(false)
       return
     }
@@ -124,8 +110,6 @@ export function CommentInput(props: {
         clearInput,
         !!canPostAsMod && isModComment
       )
-      // Sharing opens a second composer; keep the original draft until published.
-      if (type === 'repost') return
       clearInput()
     } catch (e) {
       console.error(e)
@@ -139,16 +123,6 @@ export function CommentInput(props: {
 
   if (user?.isBannedFromPosting) return <></>
 
-  // Market and post comments share the new-account social gate.
-  if (user && !skipNewAccountGate && !canPostSocially(user))
-    return (
-      <NewAccountGateNotice
-        user={user}
-        action="Commenting"
-        className={className}
-      />
-    )
-
   return blocked ? (
     <div className={'text-ink-500 mb-3 text-sm'}>
       You blocked the creator or they blocked you, so you can't comment.
@@ -160,8 +134,6 @@ export function CommentInput(props: {
           avatarUrl={user?.avatarUrl}
           username={user?.username}
           size="sm"
-          entitlements={user?.entitlements}
-          displayContext="market_comments"
         />
       </div>
       <CommentInputTextArea
@@ -196,7 +168,7 @@ const emojiMenuActive = (view: { state: any }) => {
   return active
 }
 
-export type CommentType = 'comment' | 'repost' | 'top-level-post'
+export type CommentType = 'comment'
 export function CommentInputTextArea(props: {
   user: User | undefined | null
   replyTo?: { id: string; username: string }
@@ -210,7 +182,6 @@ export function CommentInputTextArea(props: {
   modComment?: { on: boolean; setOn: (on: boolean) => void }
 }) {
   const {
-    user,
     hideToolbar,
     submitOnEnter,
     editor,
@@ -283,25 +254,6 @@ export function CommentInputTextArea(props: {
       )}
     >
       <Row className={''}>
-        {user && !isSubmitting && submit && commentTypes.includes('repost') && (
-          <Tooltip
-            text={
-              modCommentOn
-                ? 'Turn off mod comment to post to Yap'
-                : 'Post to Yap'
-            }
-            className={'mt-2'}
-          >
-            <button
-              aria-label="Post to Yap"
-              disabled={!editor || editor.isEmpty || modCommentOn}
-              className="text-ink-500 hover:text-ink-700 active:bg-ink-300 disabled:text-ink-300 px-2 transition-colors"
-              onClick={() => submit('repost')}
-            >
-              <BiRepost className="h-7 w-7" />
-            </button>
-          </Tooltip>
-        )}
         {modComment && !isSubmitting && submit && (
           <Tooltip
             text={
@@ -394,11 +346,6 @@ export function ContractCommentInput(props: {
   const isReplyToAnswer = replyTo && !isReplyToBet
   const replyToUserInfo =
     useDisplayUserById(replyTo?.userId) ?? props.replyToUserInfo
-  const [socialDraft, setSocialDraft] = useState<{
-    text: string
-    richContent: SocialRichContent | null
-    onPosted: () => void
-  }>()
   const onSubmitComment = useEvent(
     async (
       editor: Editor,
@@ -408,31 +355,14 @@ export function ContractCommentInput(props: {
     ) => {
       if (!user) return
 
-      let comment: ContractComment | undefined
-      if (type === 'comment') {
-        comment = await api('comment', {
-          contractId: playContract.id,
-          content: editor.getJSON(),
-          replyToAnswerId: isReplyToAnswer ? replyTo.id : undefined,
-          replyToCommentId: parentCommentId,
-          replyToBetId: isReplyToBet ? replyTo.id : undefined,
-          isModComment: isModComment || undefined,
-        })
-      } else {
-        const json = editor.getJSON()
-        const richContent = commentToSocialRichContent(json)
-        setSocialDraft({
-          text: richContent
-            ? socialRichContentToText(richContent)
-            : richTextToString(json),
-          richContent,
-          onPosted: () => {
-            clearInput()
-            clearReply?.()
-          },
-        })
-        return
-      }
+      const comment = await api('comment', {
+        contractId: playContract.id,
+        content: editor.getJSON(),
+        replyToAnswerId: isReplyToAnswer ? replyTo.id : undefined,
+        replyToCommentId: parentCommentId,
+        replyToBetId: isReplyToBet ? replyTo.id : undefined,
+        isModComment: isModComment || undefined,
+      })
       clearReply?.()
       onSubmit?.(comment)
       await track(type, {
@@ -472,20 +402,6 @@ export function ContractCommentInput(props: {
         <CommentOnAnswer answer={replyTo} clear={clearReply} />
       ) : null}
 
-      {socialDraft !== undefined && (
-        <RepostModal
-          playContract={playContract}
-          bet={isReplyToBet ? replyTo : undefined}
-          replyToCommentId={parentCommentId}
-          initialText={socialDraft.text}
-          initialRichContent={socialDraft.richContent}
-          onPosted={socialDraft.onPosted}
-          open
-          setOpen={(open) => {
-            if (!open) setSocialDraft(undefined)
-          }}
-        />
-      )}
       <CommentInput
         // eslint-disable-next-line jsx-a11y/no-autofocus
         autoFocus={autoFocus}
@@ -505,7 +421,6 @@ export function ContractCommentInput(props: {
         commentTypes={commentTypes}
         onClearInput={onClearInput}
         priorityUserIds={[playContract.creatorId, ...(commenterUserIds ?? [])]}
-        skipNewAccountGate={user?.id === playContract.creatorId}
         canPostAsMod={isAdminOrMod}
       />
     </>

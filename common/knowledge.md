@@ -4,30 +4,32 @@
 
 ### Checking Admin Status
 
-To check if a user is an admin, use the `isAdminId` function from `common/envs/constants` instead of checking for an `isAdmin` property on the user object.
+A User's role is the `role` column of `users`: `'admin'`, `'mod'` or none. Check it, never a list of ids:
 
-Example:
+- In the API, the signed-in User's role comes with the request: `isAdmin(auth)` and `isAdminOrMod(auth)` from `shared/helpers/auth`, or `throwErrorIfNotAdmin(auth)` and `throwErrorIfNotMod(auth)`.
+- In common, `isAdminOrMod(user)` from `common/user`.
+- In web, the `useAdmin()` and `useAdminOrMod()` hooks from `web/hooks/use-admin`.
+
 ```typescript
-import { isAdminId } from 'common/envs/constants'
+import { throwErrorIfNotAdmin } from 'shared/helpers/auth'
 
-// Correct way to check if a user is an admin
-if (user && isAdminId(user.id)) {
-  // Admin-specific code here
+export const someAdminEndpoint: APIHandler<'some-admin-endpoint'> = async (
+  props,
+  auth
+) => {
+  throwErrorIfNotAdmin(auth)
+  // ...
 }
-
-// Incorrect way (do not use)
-// if (user?.isAdmin) { ... }
 ```
-
-This ensures consistent admin checks across the application and avoids errors related to non-existent properties.
 
 ## Unit testing
 
 We use jest to unit test some things, particularly market math.
 
-Run tests via `yarn run test`
+Run tests via `pnpm run test`
 
 Example:
+
 ```typescript
 describe('addCpmmLiquidity', () => {
   it('should maintain probability after adding liquidity', () => {
@@ -53,5 +55,5 @@ describe('addCpmmLiquidity', () => {
     expect(newPool.NO).toBeCloseTo(pool.NO, 5)
     expect(newP).toBeCloseTo(p, 5)
   })
-});
+})
 ```

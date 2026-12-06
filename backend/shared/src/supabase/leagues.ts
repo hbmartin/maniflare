@@ -1,12 +1,16 @@
+import { convertLeague } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { APIError } from 'common/api/utils'
-import { getApproximateSeasonDates } from 'common/leagues'
-import { convertLeague } from 'common/supabase/leagues'
-import { type SupabaseClient, run } from 'common/supabase/utils'
-import { log } from '../utils' // Assuming log exists
+
+import { instanceDateString } from 'common/instance-timezone'
+import { startOfDayMs } from 'common/streak-snapshot'
+import { HOUR_MS } from 'common/util/time'
+import { LEAGUES_START, seasonAt } from 'common/leagues'
+import { log } from '../utils'
 import { createSupabaseDirectClient, SupabaseDirectClient } from './init'
 
 export async function getLeaguesForUser(
-  db: SupabaseClient,
+  pg: SupabaseDirectClient,
   filters: {
     userId?: string
     cohort?: string
@@ -18,17 +22,25 @@ export async function getLeaguesForUser(
   if (!userId && !season && !cohort)
     throw new APIError(400, 'Must provide userId, season, or cohort')
 
-  let q = db
-    .from('leagues')
-    .select()
-    .order('created_time', { ascending: false } as any)
+  const rows = await pg.manyOrNone<Row<'leagues'>>(
+    `select * from leagues
+     where ($(userId) is null or user_id = $(userId))
+       and ($(cohort) is null or cohort = $(cohort))
+       and ($(season) is null or season = $(season))
+     order by created_time desc`,
+    { userId: userId ?? null, cohort: cohort ?? null, season: season ?? null }
+  )
+  return rows.map(convertLeague)
+}
 
-  if (userId) q = q.eq('user_id', userId)
-  if (cohort) q = q.eq('cohort', cohort)
-  if (season) q = q.eq('season', season)
-
-  const res = await run(q)
-  return res.data.map(convertLeague)
+/** A calendar day in the season's month, at midnight in the instance. */
+export const seasonCalendarDay = (season: number, day = 1) => {
+  const [year, month] = instanceDateString(LEAGUES_START).split('-').map(Number)
+  const target = Date.UTC(year, month + season - 2, day)
+  const noon = target + 12 * HOUR_MS
+  // At UTC noon, far eastern timezones may already be on the following day.
+  const localDateAtNoon = Date.parse(instanceDateString(new Date(noon)))
+  return startOfDayMs(new Date(noon + target - localDateAtNoon))
 }
 
 export type SeasonStatus = 'active' | 'processing' | 'complete'
@@ -36,6 +48,7 @@ export type SeasonStatus = 'active' | 'processing' | 'complete'
 export type SeasonEndTimeInfo = {
   season: number
   end_time: number
+  standings_published_at: number | null
   status: SeasonStatus
 }
 
@@ -44,7 +57,7 @@ export const getSeasonEndTimeRow = async (
   season: number
 ): Promise<SeasonEndTimeInfo | null> => {
   const row = await pg.oneOrNone(
-    `SELECT season, ts_to_millis(end_time) as end_time, status
+    `SELECT season, end_time, status, standings_published_at
      FROM leagues_season_end_times
      WHERE season = $1`,
     [season]
@@ -62,7 +75,7 @@ export const insertSeasonEndTime = async (
     `INSERT INTO leagues_season_end_times (season, end_time)
      VALUES ($1, $2)
      ON CONFLICT (season) DO NOTHING`,
-    [season, endTime.toISOString()]
+    [season, endTime.getTime()]
   )
 }
 
@@ -90,36 +103,35 @@ export const getEffectiveCurrentSeason = async (): Promise<number> => {
     return activeSeason.season
   }
 
-  // If no season is active (error state or initialization), find the latest completed and return + 1
-  // This case *shouldn't* happen in normal operation after initialization.
-  log.error(
-    'No active season found in leagues_season_end_times! Falling back to latest completed + 1.'
-  )
+  // If no season is active (between seasons, or an error), the one after
+  // the latest completed. This *shouldn't* happen once leagues have started.
   const latestCompleted = await pg.oneOrNone<{ season: number }>(
     `SELECT max(season) as season FROM leagues_season_end_times WHERE status = 'complete'`
   )
 
   if (latestCompleted?.season) {
+    log.error(
+      'No active season found in leagues_season_end_times! Falling back to latest completed + 1.'
+    )
     return latestCompleted.season + 1
   }
 
-  // If the table is completely empty (very first run ever)
-  log.error(
-    'leagues_season_end_times table appears empty. Defaulting to season 1.'
-  )
-  return 1
+  // A new instance's leagues start with the season of the current month.
+  return seasonAt(Date.now())
 }
 
 export type SeasonBoundaries = {
   seasonStart: number
   seasonEnd: number
+  standingsPublishedAt: number | null
   status: SeasonStatus
 }
 
 /**
  * Gets the authoritative start and end times for a season.
  *
- * - Season start: Previous season's end_time (or calculated date for season 1)
+ * - Season start: Previous season's end_time (or its calendar start, for the
+ *   first season on record)
  * - Season end: Current season's end_time from leagues_season_end_times table
  */
 export const getSeasonStartAndEnd = async (
@@ -131,29 +143,17 @@ export const getSeasonStartAndEnd = async (
     return null
   }
 
-  let seasonStart: number
-
-  if (season === 1) {
-    // First season starts at the league start time
-    const { start } = getApproximateSeasonDates(1)
-    seasonStart = start.getTime()
-  } else {
-    // All other seasons start exactly when the previous season ends
-    const prevSeasonInfo = await getSeasonEndTimeRow(pg, season - 1)
-    if (!prevSeasonInfo) {
-      log.error(
-        `Previous season ${
-          season - 1
-        } not found in leagues_season_end_times. Cannot determine start time for season ${season}.`
-      )
-      return null
-    }
-    seasonStart = prevSeasonInfo.end_time
-  }
+  // A season starts when the one before it ended. The first season on
+  // record (season 1, or the first season of an instance started later)
+  // starts on its calendar start.
+  const prevSeasonInfo =
+    season > 1 ? await getSeasonEndTimeRow(pg, season - 1) : null
+  const seasonStart = prevSeasonInfo?.end_time ?? seasonCalendarDay(season)
 
   return {
     seasonStart,
     seasonEnd: seasonInfo.end_time,
+    standingsPublishedAt: seasonInfo.standings_published_at,
     status: seasonInfo.status,
   }
 }

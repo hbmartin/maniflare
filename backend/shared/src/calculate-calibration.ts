@@ -13,13 +13,8 @@ export const saveCalibrationData = async (pg: SupabaseDirectClient) => {
 
   console.log('calibration calculated, brier score', score)
 
-  const query = {
-    text: 'INSERT INTO platform_calibration (data) VALUES ($1)',
-    values: [JSON.stringify(data)],
-  }
-
   try {
-    await pg.query(query)
+    await pg.none('insert into platform_calibration (data) values ($1)', [data])
     console.log(`Row inserted into platform_calibration`)
   } catch (error) {
     console.error(`Error inserting row into platform_calibration: ${error}`)

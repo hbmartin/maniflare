@@ -1,20 +1,8 @@
 import { ENV } from 'common/envs/constants'
-import { db } from 'web/lib/supabase/db'
-import { removeUndefinedProps } from 'common/util/object'
-import { getIsNative } from '../native/is-native'
 import { ShareEvent } from 'common/events'
 import { api, completeQuest } from 'web/lib/api/api'
-import { auth } from 'web/lib/firebase/users'
-import { ensureDeviceToken } from 'web/lib/util/device-token'
+import { getSignedInUserId } from 'web/lib/auth/signed-in-user'
 import { QuestType } from 'common/quest'
-import { run, SupabaseClient } from 'common/supabase/utils'
-import { Json } from 'common/supabase/schema'
-import {
-  getStatSurface,
-  STAT_SURFACE_EVENT_KEY,
-  SURFACE_TRADE_EVENT,
-  SURFACE_TRADE_SOURCE_EVENTS,
-} from 'common/stat-surfaces'
 
 type EventIds = {
   contractId?: string | null
@@ -22,63 +10,87 @@ type EventIds = {
   adId?: string | null
 }
 
+type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
 type EventData = Record<string, Json | undefined>
 
-// Resolves true once the event is stored and false if storing it failed.
-// Nothing here retries; a caller that must not lose an event can.
+// Resolves true once the event is recorded and false if recording it
+// failed. Nothing here retries; a caller that must not lose an event can.
+// Market views and shares also count toward views and the sharing quest.
+// Every signed-in event goes to Analytics Engine, in batches.
 export async function track(name: string, properties?: EventIds & EventData) {
-  const userId = auth.currentUser?.uid
-  const deviceId = ensureDeviceToken()
-  const isNative = getIsNative()
-  // The /stats page funnel (Sports, Midterms, Perps) the event happened on.
-  const funnel =
-    typeof window === 'undefined'
-      ? undefined
-      : getStatSurface(window.location.pathname)
+  const userId = getSignedInUserId()
 
-  // mqp: did you know typescript can't type `const x = { a: b, ...c }` correctly?
-  // see https://github.com/microsoft/TypeScript/issues/27273
-  const allProperties = Object.assign(
-    properties ?? {},
-    { isNative, deviceId },
-    funnel ? { [STAT_SURFACE_EVENT_KEY]: funnel } : {}
-  )
-
-  const { contractId, adId, commentId, ...data } = allProperties
-  let stored = false
+  const contractId = properties?.contractId
   try {
     if (ENV !== 'PROD') {
-      console.log(name, userId, allProperties)
+      console.log(name, userId, properties)
     }
-    await insertUserEvent(name, data, db, userId, contractId, commentId, adId)
-    stored = true
+    if (userId) queueEvent(name, properties)
+    await recordEvent(name, userId, contractId)
+    return true
   } catch (e) {
     console.log('error tracking event:', e)
+    return false
   }
+}
 
-  // Bets become contract interactions rather than user_events rows, so a
-  // trade placed on a funnel page also gets a row of its own for the funnels.
-  if (funnel && userId && SURFACE_TRADE_SOURCE_EVENTS.includes(name)) {
-    try {
-      await insertUserEvent(
-        SURFACE_TRADE_EVENT,
-        removeUndefinedProps({
-          [STAT_SURFACE_EVENT_KEY]: funnel,
-          kind: name,
-          location: data.location,
-          token: data.token,
-          isNative,
-          deviceId,
-        }),
-        db,
-        userId,
-        contractId
-      )
-    } catch (e) {
-      console.log('error tracking event:', e)
-    }
+type QueuedEvent = {
+  name: string
+  contractId?: string
+  properties?: Record<string, unknown>
+}
+
+// Sent every few seconds, 50 at most at a time (the endpoint's limit), and
+// when the page is hidden or closed.
+const FLUSH_MS = 5000
+const MAX_BATCH = 50
+const queued: QueuedEvent[] = []
+let flushTimer: ReturnType<typeof setTimeout> | undefined
+
+function queueEvent(name: string, properties?: EventIds & EventData) {
+  const { contractId, commentId: _c, adId: _a, ...rest } = properties ?? {}
+  queued.push({
+    name: name.slice(0, 100),
+    contractId: contractId ?? undefined,
+    properties: rest,
+  })
+  if (queued.length >= MAX_BATCH) flushEvents()
+  else flushTimer ??= setTimeout(() => flushEvents(), FLUSH_MS)
+}
+
+function flushEvents(leaving = false) {
+  if (flushTimer) clearTimeout(flushTimer)
+  flushTimer = undefined
+  while (queued.length) {
+    const body = JSON.stringify({ events: queued.splice(0, MAX_BATCH) })
+    // A beacon outlives the page; it carries the session cookie.
+    if (leaving && navigator.sendBeacon?.(
+      '/api/track-events',
+      new Blob([body], { type: 'application/json' })
+    ))
+      continue
+    fetch('/api/track-events', {
+      method: 'POST',
+      body,
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      keepalive: true,
+    }).catch(() => {})
   }
-  return stored
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => flushEvents(true))
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushEvents(true)
+  })
 }
 
 // Convenience functions:
@@ -116,87 +128,24 @@ export async function trackShareEvent(
   completeQuest({ questType: 'SHARES' as QuestType }).catch(() => {})
 }
 
-function insertUserEvent(
+function recordEvent(
   name: string,
-  data: EventData,
-  db: SupabaseClient,
   userId?: string | null,
-  contractId?: string | null,
-  commentId?: string | null,
-  adId?: string | null
+  contractId?: string | null
 ) {
   if ((name === 'view market' || name === 'view market card') && contractId) {
-    const kind = !!data?.isPromoted
-      ? 'promoted'
-      : name === 'view market'
-      ? 'page'
-      : 'card'
+    const kind = name === 'view market' ? 'page' : 'card'
     if (userId == null) {
       return api('record-contract-view', { contractId, kind })
     } else {
       return api('record-contract-view', { userId, contractId, kind })
     }
-  } else if (
-    (name === 'click market card feed' ||
-      name === 'click browse contract' ||
-      name === 'bet' ||
-      name === 'copy market link' ||
-      name === 'comment' ||
-      name === 'repost' ||
-      name === 'like') &&
-    contractId
-  ) {
-    const feedReason = data?.feedReason as string
-    const isCardClick = name.includes('click market card')
-    const kind =
-      name === 'click browse contract'
-        ? 'browse click'
-        : name === 'copy market link'
-        ? 'page share'
-        : name === 'like' && feedReason
-        ? 'card like'
-        : name === 'like'
-        ? 'page like'
-        : name === 'comment'
-        ? 'page comment'
-        : name === 'repost'
-        ? 'page repost'
-        : !!data?.isPromoted && isCardClick
-        ? 'promoted click'
-        : isCardClick
-        ? 'card click'
-        : data?.location === 'feed card' ||
-          data?.location === 'feed' ||
-          !!feedReason
-        ? 'card bet'
-        : 'page bet'
-    if (userId != null) {
-      return api(
-        'record-contract-interaction',
-        removeUndefinedProps({
-          contractId,
-          commentId: commentId ?? undefined,
-          kind: kind as any,
-          feedType: feedReason,
-          betGroupId: data?.betGroupId as string,
-          betId: data?.betId as string,
-        })
-      )
-    }
-  } else if (name === 'view good comment' && contractId && commentId) {
-    return api('record-comment-view', {
+  } else if (name === 'copy market link' && contractId && userId != null) {
+    // Counts toward the daily sharing quest.
+    return api('record-contract-interaction', {
       contractId,
-      commentId,
+      kind: 'page share',
     })
   }
-  return run(
-    db.from('user_events').insert({
-      name,
-      data: removeUndefinedProps(data) as Record<string, Json>,
-      user_id: userId,
-      contract_id: contractId,
-      comment_id: commentId,
-      ad_id: adId,
-    })
-  )
+  return undefined
 }

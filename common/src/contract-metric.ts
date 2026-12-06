@@ -30,7 +30,7 @@ export type ContractMetric = {
   previousProfit?: number
   from:
     | {
-        // Most current UI consumers render day/week; PERPs also populate month.
+        // Most current UI consumers render day/week.
         [period: string]: {
           profit: number
           profitPercent: number

@@ -27,12 +27,10 @@ import {
   isMultiCpmm,
   tradingAllowed,
 } from 'common/contract'
-import { isAdminId, isModId } from 'common/envs/constants'
 import { getDefaultGraphedAnswerIds } from 'common/multi-chart'
 import { Period, periodDurations } from 'common/period'
-import { getIsLive } from 'common/sports-info'
 import { NEW_GRAPH_COLOR } from 'common/src/number'
-import { type ChartAnnotation } from 'common/supabase/chart-annotations'
+import { type ChartAnnotation } from 'common/chart-annotation'
 import { filterDefined } from 'common/util/array'
 import { formatMoney, formatPercent } from 'common/util/format'
 import { searchInAny } from 'common/util/parse'
@@ -93,12 +91,12 @@ import { TimeRangePicker } from '../charts/time-range-picker'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { CancelLabel } from '../outcome-label'
-import { PerpOverview } from '../perps/perp-overview'
 import { PollPanel } from '../poll/poll-panel'
 import { AlertBox } from '../widgets/alert-box'
 import { GradientContainer } from '../widgets/gradient-container'
 import { LoadingIndicator } from '../widgets/loading-indicator'
 import { Tooltip } from '../widgets/tooltip'
+import { isAdminOrMod } from 'common/user'
 
 export const ContractOverview = memo(
   (props: {
@@ -249,8 +247,6 @@ export const ContractOverview = memo(
         return <BountyPanel contract={contract} />
       case 'POLL':
         return <PollPanel contract={contract} />
-      case 'PERP':
-        return <PerpOverview contract={contract} />
       default:
         return <AlertBox title="Invalid contract" />
     }
@@ -450,7 +446,9 @@ const ChoiceOverview = (props: {
   // new answer is typed, and the chart should not empty while one is.
   //
   // What the last render to reach the screen drew by default.
-  const previousDefaults = useRef<{ query: string; ids: string[] }>()
+  const previousDefaults = useRef<{ query: string; ids: string[] } | undefined>(
+    undefined
+  )
   const defaultAnswerIdsToGraph = useMemo(() => {
     const matches = query
       ? contract.answers.filter((a) => searchInAny(query, a.text))
@@ -476,7 +474,9 @@ const ChoiceOverview = (props: {
 
   // An answer already on the chart is highlighted at once. One that isn't is
   // previewed only once the pointer rests on its row.
-  const hoverTimer = useRef<ReturnType<typeof setTimeout>>()
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined
+  )
   const onAnswerHover = useEvent((answer: Answer | undefined) => {
     clearTimeout(hoverTimer.current)
     if (!answer || graphedAnswerIds.includes(answer.id)) {
@@ -501,9 +501,7 @@ const ChoiceOverview = (props: {
       ((contract.sort && sort !== contract.sort) ||
         (!contract.sort && sort !== defaultSort)) &&
       currentUserId &&
-      (isModId(currentUserId) ||
-        isAdminId(currentUserId) ||
-        contract.creatorId === currentUserId)
+      (isAdminOrMod(currentUser) || contract.creatorId === currentUserId)
     )
       setShowSetDefaultSort(true)
   }, [sort, contract.sort])
@@ -754,7 +752,6 @@ const NumberOverview = (props: {
   const { points, contract, showResolver, resolutionRating, setShowResolver } =
     props
   const { min, max } = contract
-  const user = useUser()
   const {
     currentTimePeriod,
     setCustomTimePeriod,
@@ -1079,7 +1076,6 @@ const BinaryChoiceOverview = (props: {
     setShowResolver,
     zoomY,
   } = props
-  const user = useUser()
 
   const [showZoomer, setShowZoomer] = useState(false)
   const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } =
@@ -1111,12 +1107,6 @@ const BinaryChoiceOverview = (props: {
             {leadingAnswer.text}
           </span>
           <span>{formatPercent(leadingAnswer.prob)}</span>
-          {getIsLive(contract) && (
-            <Row className="items-center  gap-2 text-base text-red-500">
-              <div className="ml-2 h-2 w-2 animate-pulse rounded-full bg-red-500" />
-              Live
-            </Row>
-          )}
         </Row>
       )}
       <Row className="justify-between gap-2">

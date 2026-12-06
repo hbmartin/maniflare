@@ -20,15 +20,18 @@ export const addBounty: APIHandler<'market/:contractId/add-bounty'> =
       category: 'BOUNTY_ADDED',
     })
 
-    const contract = await getContract(pg, contractId)
-    if (contract && contract.creatorId !== auth.uid) {
-      await createBountyAddedNotification(
-        contract.creatorId,
-        contract,
-        auth.uid,
-        amount
-      )
+    return {
+      result: txn,
+      continue: async () => {
+        const contract = await getContract(pg, contractId)
+        if (contract && contract.creatorId !== auth.uid) {
+          await createBountyAddedNotification(
+            contract.creatorId,
+            contract,
+            auth.uid,
+            amount
+          )
+        }
+      },
     }
-
-    return txn
   })

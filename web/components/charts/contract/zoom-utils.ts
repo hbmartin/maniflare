@@ -244,7 +244,7 @@ export const useMultiChoiceDataZoomFetcher = (props: {
   const market = useRef(0)
   // The fetch that holds the most of the market's whole history, and the time
   // of the last bet in it. Read to place quiet answers in past windows.
-  const wholeHistory = useRef<CoveredMultiPoints>()
+  const wholeHistory = useRef<CoveredMultiPoints | undefined>(undefined)
 
   useEffect(() => {
     // A different market: drop what was fetched for the last one.

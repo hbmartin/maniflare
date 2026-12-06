@@ -284,6 +284,7 @@ export function TopicPillSelector(props: {
                 type="text"
                 className="bg-ink-200 dark:bg-ink-300 focus:ring-primary-500 mx-1 mb-1 w-full rounded-md border-none px-3 py-0.5 text-xs"
                 placeholder="search"
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- the field just opened
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}

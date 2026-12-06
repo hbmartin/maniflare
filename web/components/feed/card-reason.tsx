@@ -1,31 +1,17 @@
 import clsx from 'clsx'
 import { HiSparkles } from 'react-icons/hi'
-import { BsRocketTakeoff } from 'react-icons/bs'
 import { Row } from '../layout/row'
-import { RelativeTimestamp } from '../relative-timestamp'
 import { shortenedFromNow } from 'web/lib/util/shortenedFromNow'
-import { UserLink } from 'web/components/widgets/user-link'
-import { BiRepost } from 'react-icons/bi'
-import { Tooltip } from 'web/components/widgets/tooltip'
 import { FireIcon, UserIcon } from '@heroicons/react/outline'
-import { UserHovercard } from '../user/user-hovercard'
 import { FaGem } from 'react-icons/fa'
-import { Repost } from 'common/repost'
 
 export function CardReason(props: {
-  reason:
-    | 'importance'
-    | 'freshness'
-    | 'conversion'
-    | 'followed'
-    | 'reposted'
-    | 'boosted'
-  repost?: Repost
+  reason: 'importance' | 'freshness' | 'conversion' | 'followed'
   probChange?: number
   since?: number
   className?: string
 }) {
-  const { reason, repost, probChange, since, className } = props
+  const { reason, probChange, since, className } = props
 
   if (probChange) {
     return <ProbabilityChange probChange={probChange} since={since} />
@@ -64,40 +50,6 @@ export function CardReason(props: {
           following
         </Row>
       </span>
-    )
-  } else if (reason === 'reposted' && repost) {
-    return (
-      <Tooltip text={'Reposted by ' + repost.user_name}>
-        <Row className={clsx('text-ink-400 gap-1 text-sm', className)}>
-          <BiRepost className={'text-ink-400 h-5 w-5'} />
-          <UserHovercard userId={repost.user_id}>
-            <UserLink
-              short={true}
-              user={{
-                id: repost.user_id,
-                username: repost.user_username,
-                name: repost.user_name,
-              }}
-            />
-          </UserHovercard>
-          reposted
-          <RelativeTimestamp
-            time={new Date(repost.created_time).valueOf()}
-            shortened={true}
-            className="text-ink-400 -ml-1"
-          />
-        </Row>
-      </Tooltip>
-    )
-  } else if (reason === 'boosted') {
-    return (
-      <Tooltip text="Boosted market">
-        <Row
-          className={clsx('text-ink-400 items-center gap-1 text-sm', className)}
-        >
-          <BsRocketTakeoff className="h-4 w-4 text-fuchsia-500" />
-        </Row>
-      </Tooltip>
     )
   }
 

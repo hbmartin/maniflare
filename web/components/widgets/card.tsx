@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { forwardRef } from 'react'
 
 export const Card = forwardRef(function Card(
-  props: JSX.IntrinsicElements['div'],
+  props: React.JSX.IntrinsicElements['div'],
   ref: React.Ref<HTMLDivElement>
 ) {
   const { children, className, ...rest } = props

@@ -1,4 +1,5 @@
 module.exports = {
+  root: true,
   plugins: ['lodash', 'unused-imports'],
   extends: ['eslint:recommended'],
   ignorePatterns: ['dist', 'lib'],

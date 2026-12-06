@@ -1,8 +1,9 @@
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 
 // sending broadcast message from server left as an exercise for the coder. good luck!
-export const useRefreshAllClients = () => {
+export const useRefreshAllClients = (enabled: boolean) => {
   useApiSubscription({
+    enabled,
     topics: ['refresh-all-clients'],
     onBroadcast: ({ data }) => {
       console.log('reloading due to refresh-all-clients')

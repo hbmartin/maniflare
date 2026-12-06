@@ -1,0 +1,133 @@
+# Self-hosting
+
+An instance is one Cloudflare Worker with its own database and storage, for a
+community of up to a few thousand Users. Its Operator deploys it, signs in as
+its first Admin, and invites everyone else. Nobody can sign up without an
+Invitation.
+
+## Account requirements
+
+- A Cloudflare account with **Workers Paid**, **R2 enabled** and a registered
+  `workers.dev` subdomain.
+- An active domain in that account using Cloudflare DNS. The domain can be
+  different from your Maniflare site's address.
+
+## Deploy in a browser
+
+The browser installer sets up Email Sending, then opens Cloudflare’s native
+deploy form. Choose the same Cloudflare account in both screens.
+
+1. Connect Cloudflare and choose a DNS zone. The installer enables Email
+   Sending for `maniflare-mail.<zone>`. Cloudflare provisions the sender's DNS.
+2. Open Cloudflare deploy when the sender is ready. Paste `EMAIL_FROM` and the
+   generated `BETTER_AUTH_SECRET` from the installer. Set
+   `INITIAL_ADMIN_EMAILS` to the address you will use to sign in.
+3. Use the repository root with `pnpm run build` and `pnpm run deploy`.
+   Cloudflare creates your GitHub copy, provisions the Worker resources, and
+   connects Workers Builds. The deploy command applies D1 migrations before
+   uploading the Worker.
+
+The public installer link is pending a fresh-account deployment pilot.
+Use the command-line path below in the meantime.
+
+## Deploy from the command line
+
+Install Node.js 22 and enable the pinned pnpm version with `corepack enable`.
+Run these commands from a checkout of the Cloudflare port.
+
+```shell
+pnpm install --frozen-lockfile
+pnpm exec wrangler login
+pnpm exec wrangler email sending enable maniflare-mail.example.com
+```
+
+Use an active zone in your account. Wait for Cloudflare to enable Email Sending,
+then supply the three runtime secrets in a file that git ignores.
+
+```shell
+cat > .dev.vars.production <<EOF
+BETTER_AUTH_SECRET=$(openssl rand -hex 32)
+INITIAL_ADMIN_EMAILS=you@example.com
+EMAIL_FROM=no-reply@maniflare-mail.example.com
+EOF
+pnpm build
+pnpm run deploy --secrets-file .dev.vars.production
+rm .dev.vars.production
+```
+
+`pnpm run deploy` creates the database on first CLI deployment, applies the
+migrations, and deploys. Later deploys are `pnpm build && pnpm run deploy`.
+Use `pnpm exec wrangler secret put NAME` to change a secret.
+
+If an earlier Cloudflare port checkout used `vars.EMAIL_FROM`, remove that
+entry when upgrading and supply the same sender as a Worker secret on the
+first deploy of the new config.
+
+## First sign-in
+
+1. Open the deployed `workers.dev` address or your custom domain.
+2. Enter an address on the `INITIAL_ADMIN_EMAILS` list and use the code sent to
+   your inbox.
+3. Pick a username. You can invite Users from **Admin → Invitations**.
+
+Sign-in codes and invitations are sent immediately. Notification emails go
+through the email queue and are retried before they reach its dead-letter queue.
+
+## Custom domain
+
+To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
+
+```jsonc
+"routes": [{ "pattern": "markets.example.com", "custom_domain": true }]
+```
+
+## Settings
+
+| Name                      | Kind             | What it does                                                                                                                                                                                                                             |
+| ------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`      | secret, required | Signs sessions. Changing it signs everyone out.                                                                                                                                                                                          |
+| `INITIAL_ADMIN_EMAILS`    | secret, required | Comma-separated addresses that sign in as Admins without an Invitation.                                                                                                                                                                  |
+| `INSTANCE_NAME`           | var              | The name in the header, page titles and emails. Default `Maniflare`.                                                                                                                                                                     |
+| `INSTANCE_TIMEZONE`       | var              | An IANA timezone: when a day starts for streaks, quests, free loans and the daily puzzle, and the clock daily jobs keep. Default `America/Los_Angeles`.                                                                                  |
+| `EMAIL_FROM`              | secret, required | The address emails come from, on the account’s Email Sending domain.                                                                                                                                                                     |
+| `INSTANCE_URL`            | var, recommended | The address links in scheduled jobs' emails use. Without it, the address a signed-in member's browser last used, which is right once members use one address. Set it if the Worker answers on several (a custom domain and workers.dev). |
+| `UMAMI_WEBSITE_ID`        | var, optional    | Turns on Umami pageview analytics.                                                                                                                                                                                                       |
+| `GIPHY_KEY`               | secret, optional | Turns on GIF search in the editor.                                                                                                                                                                                                       |
+| `UNSUBSCRIBE_SIGNING_KEY` | secret, optional | Signs unsubscribe links. Without it they are signed with a key derived from `BETTER_AUTH_SECRET`.                                                                                                                                        |
+| `EMAIL_DELIVERY`          | local override   | The local dev and test commands set `log` to write email to Wrangler’s output.                                                                                                                                                           |
+
+## Running it
+
+- **Scheduled jobs** run from a cron trigger every minute; the long ones run
+  as Workflows. **Admin → Scheduled jobs** shows each job's last run and
+  failure and can run one now.
+- **Stats:** **Admin → Stats** counts Users, trades, Markets and comments over
+  the last day, week and month. Events recorded by the app are in Workers
+  Analytics Engine, dataset `maniflare_events`, for its
+  [SQL API](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/):
+
+  ```sql
+  SELECT
+    blob1 AS event,
+    SUM(_sample_interval) AS n
+  FROM
+    maniflare_events
+  WHERE
+    timestamp > NOW () - INTERVAL '1' DAY
+  GROUP BY
+    event
+  ORDER BY
+    n DESC
+  ```
+
+- **Emails that keep failing** end up in the `maniflare-email-dlq` queue.
+- **Backups:** D1 keeps 30 days of history
+  (`pnpm exec wrangler d1 time-travel restore maniflare --timestamp <time>`), and
+  `pnpm exec wrangler d1 export maniflare --remote --output backup.sql` writes a
+  copy.
+- **Deactivating a User** (Admin → User info) signs them out, revokes their
+  API keys and keeps them from signing in; their Markets, trades and comments
+  stay. It can be reversed.
+- **Updating:** pull this repository's changes into your copy and push (or
+  `pnpm build && pnpm run deploy`). Migrations are applied before the new code
+  deploys.

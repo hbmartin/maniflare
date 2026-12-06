@@ -1,3 +1,4 @@
+import { NOW_MS } from 'shared/db/sql'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 
 export async function unbanUsers() {
@@ -5,17 +6,21 @@ export async function unbanUsers() {
 
   // End all temporary bans that have expired
   // The end_time column indicates when the ban should automatically expire
-  // We set ended_by to 'system' and ended_at to now() for expired bans
+  // We set ended_by to 'system' and ended_at to now for expired bans
   const result = await pg.result(
     `UPDATE user_bans
-     SET ended_by = 'system', ended_at = now()
+     SET ended_by = 'system', ended_at = ${NOW_MS}
      WHERE ended_at IS NULL
        AND end_time IS NOT NULL
-       AND end_time <= now()
+       AND end_time <= ${NOW_MS}
      RETURNING id, user_id, ban_type`
   )
 
-  const expiredBans = result.rows as { id: number; user_id: string; ban_type: string }[]
+  const expiredBans = result.rows as {
+    id: number
+    user_id: string
+    ban_type: string
+  }[]
 
   if (expiredBans.length > 0) {
     console.log(`Auto-expired ${expiredBans.length} temporary bans:`)

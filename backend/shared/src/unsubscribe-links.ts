@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'crypto'
-import { getApiUrl } from 'common/api/utils'
-import { DOMAIN } from 'common/envs/constants'
+
+import { tryGetContext } from 'shared/runtime/context'
+import { instanceUrl } from 'common/instance-origin'
 import { NotificationReason } from 'common/notification'
 import { PrivateUser } from 'common/user'
 import {
@@ -14,7 +15,20 @@ import {
 // working in old emails. The version prefix allows rotating the key.
 const SIGNATURE_VERSION = 'v1'
 
-const signingKey = () => process.env.UNSUBSCRIBE_SIGNING_KEY
+// UNSUBSCRIBE_SIGNING_KEY, else a key derived from BETTER_AUTH_SECRET, so a
+// new instance needs no extra secret.
+const signingKey = () => {
+  const env = tryGetContext()?.env
+  const key =
+    env?.UNSUBSCRIBE_SIGNING_KEY ?? process.env.UNSUBSCRIBE_SIGNING_KEY
+  if (key) return key
+  const secret = env?.BETTER_AUTH_SECRET ?? process.env.BETTER_AUTH_SECRET
+  return secret
+    ? createHmac('sha256', secret)
+        .update('unsubscribe links')
+        .digest('base64url')
+    : undefined
+}
 
 export const signUnsubscribe = (userId: string, type: string) => {
   const key = signingKey()
@@ -39,8 +53,10 @@ export const verifyUnsubscribe = (
 }
 
 export const getNotificationSettingsUrl = (type?: string) =>
-  `https://${DOMAIN}/notifications?tab=settings` +
-  (type ? `&section=${encodeURIComponent(type)}` : '')
+  instanceUrl(
+    '/notifications?tab=settings' +
+      (type ? `&section=${encodeURIComponent(type)}` : '')
+  )
 
 // Without a signing key there is no one-click link; the settings page (which
 // requires signing in) is the fallback.
@@ -51,7 +67,7 @@ export const getUnsubscribeUrl = (
   const sig = signUnsubscribe(userId, type)
   if (!sig) return getNotificationSettingsUrl(type)
   const query = new URLSearchParams({ id: userId, type, sig })
-  return `${getApiUrl('unsubscribe')}?${query}`
+  return instanceUrl(`/api/unsubscribe?${query}`)
 }
 
 // getNotificationDestinationsForUser plus a signed unsubscribe link, for

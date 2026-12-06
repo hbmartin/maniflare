@@ -1,9 +1,5 @@
 import { CogIcon, DotsHorizontalIcon } from '@heroicons/react/outline'
 import clsx from 'clsx'
-import {
-  supabasePrivateUserConsolePath,
-  supabaseUserConsolePath,
-} from 'common/envs/constants'
 import { User, UserBan } from 'common/user'
 import { buildArray } from 'common/util/array'
 import { useRouter } from 'next/router'
@@ -11,15 +7,10 @@ import { useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { Button } from 'web/components/buttons/button'
 import { SimpleCopyTextButton } from 'web/components/buttons/copy-link-button'
-import {
-  Referrals,
-  useReferralCount,
-} from 'web/components/buttons/referrals-button'
 import { Col } from 'web/components/layout/col'
 import { Modal } from 'web/components/layout/modal'
 import { QueryUncontrolledTabs } from 'web/components/layout/tabs'
 import { BlockUser } from 'web/components/profile/block-user'
-import { ReportUser } from 'web/components/profile/report-user'
 import { useAdmin, useTrusted } from 'web/hooks/use-admin'
 import { usePrivateUser } from 'web/hooks/use-user'
 import { Row } from '../layout/row'
@@ -46,7 +37,6 @@ export function UserSettingButton(props: { user: User }) {
   const [togglingBot, setTogglingBot] = useState(false)
   const isAdmin = useAdmin()
   const isTrusted = useTrusted()
-  const numReferrals = useReferralCount(user)
   const router = useRouter()
 
   useEffect(() => {
@@ -58,7 +48,6 @@ export function UserSettingButton(props: { user: User }) {
       'edit profile': 0,
       'account settings': isYou ? 1 : 0,
       block: !isYou ? 0 : 0,
-      report: !isYou ? 1 : 0,
     }
 
     const index = tabMapping[tab]
@@ -178,18 +167,6 @@ export function UserSettingButton(props: { user: User }) {
             {isAdmin && (
               <Row className="mt-3 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/70">
                 <ModActionTag admin />
-                <a
-                  className="hover:text-white hover:underline"
-                  href={supabaseUserConsolePath(user.id)}
-                >
-                  supabase user
-                </a>
-                <a
-                  className="hover:text-white hover:underline"
-                  href={supabasePrivateUserConsolePath(user.id)}
-                >
-                  private user
-                </a>
                 <SimpleCopyTextButton
                   text={user.id}
                   tooltip="Copy user id"
@@ -237,15 +214,6 @@ export function UserSettingButton(props: { user: User }) {
                           />
                         ),
                       },
-                      {
-                        title: 'Report',
-                        content: (
-                          <ReportUser
-                            user={user}
-                            closeModal={() => setIsModalOpen(false)}
-                          />
-                        ),
-                      },
                     ],
                 isAdmin && {
                   title: 'Admin',
@@ -261,10 +229,6 @@ export function UserSettingButton(props: { user: User }) {
                     </span>
                   ),
                   content: <AdminPrivateUserData userId={userId} />,
-                },
-                {
-                  title: `${numReferrals} Referrals`,
-                  content: <Referrals user={user} />,
                 },
                 // TODO: if isYou include a tab for users you've blocked?
               ])}

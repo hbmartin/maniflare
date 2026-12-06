@@ -1,5 +1,6 @@
 import { CPMMNumericContract } from 'common/contract'
-import { firebaseLogin, User } from 'web/lib/firebase/users'
+import { goToSignIn } from 'web/lib/auth/client'
+import { User } from 'common/user'
 import { track } from 'web/lib/service/analytics'
 import { Button } from 'web/components/buttons/button'
 import { useState } from 'react'
@@ -26,7 +27,7 @@ export function NumericBetButton(props: {
           e.stopPropagation()
           track('bet intent', { location: 'feeed card', token: contract.token })
           if (!user) {
-            firebaseLogin()
+            goToSignIn()
             return
           }
           setDirection('less than')
@@ -43,7 +44,7 @@ export function NumericBetButton(props: {
           e.stopPropagation()
           track('bet intent', { location: 'feeed card', token: contract.token })
           if (!user) {
-            firebaseLogin()
+            goToSignIn()
             return
           }
           setDirection('more than')

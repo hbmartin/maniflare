@@ -96,13 +96,20 @@ export const listenToOrderUpdates = (
     enabled,
   })
 }
+/**
+ * `isOwnOrders`: the signed-in User is `userId`. Only they may follow their
+ * orders on unlisted Markets.
+ */
 export const listenToUserOrders = (
   userId: string,
   setNewBets: Dispatch<SetStateAction<LimitBet[]>>,
-  enabled: boolean
+  enabled: boolean,
+  isOwnOrders: boolean
 ) => {
   useApiSubscription({
-    topics: [`user/${userId}/orders`],
+    topics: isOwnOrders
+      ? [`user/${userId}/orders`, `user-unlisted-orders/${userId}`]
+      : [`user/${userId}/orders`],
     onBroadcast: (msg) => {
       const betUpdates = msg.data.bets as LimitBet[]
       console.log('betUpdates', betUpdates)
@@ -268,13 +275,12 @@ const useUserBalances = (
     onBroadcast: ({ data }) => {
       const { user } = data as { user: Partial<User> }
       if (!user) return
-      const prevUser = users.find((u) => u.id === user.id)
-      if (!prevUser) return
-      setUsers((prevUsers) => {
-        return prevUsers.map((prevU) =>
+      // Only Users already loaded are updated.
+      setUsers((prevUsers) =>
+        prevUsers.map((prevU) =>
           prevU.id === user.id ? { ...prevU, ...user } : prevU
         )
-      })
+      )
     },
     enabled: userIds.length > 0 && isPageVisible,
   })

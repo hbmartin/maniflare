@@ -52,7 +52,6 @@ const makeMC = (
     ante,
     closeTime: Date.now() + 1e9,
     visibility: 'public',
-    isTwitchContract: undefined,
     min: 0,
     max: 0,
     isLogScale: false,

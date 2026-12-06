@@ -1,9 +1,10 @@
+import { convertContract } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { APIHandler } from 'api/helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect } from 'shared/utils'
-import { convertContract } from 'common/supabase/contracts'
 import { Contract } from 'common/contract'
-import { Row } from 'common/supabase/utils'
+import { DAY_MS } from 'common/util/time'
 
 export const getTopMarketsYesterday: APIHandler<
   'get-top-markets-yesterday'
@@ -14,28 +15,27 @@ export const getTopMarketsYesterday: APIHandler<
   const topByTradersRows = await pg.manyOrNone<
     Row<'contracts'> & { traders_yesterday: number }
   >(
-    `select ${contractColumnsToSelect}, (data->>'uniqueBettorCountDay')::int as traders_yesterday
+    `select ${contractColumnsToSelect}, data ->> '$.uniqueBettorCountDay' as traders_yesterday
      from contracts
      where visibility = 'public'
        and deleted = false
-       and (data->>'uniqueBettorCountDay')::int > 0
-     order by (data->>'uniqueBettorCountDay')::int desc
+       and data ->> '$.uniqueBettorCountDay' > 0
+     order by data ->> '$.uniqueBettorCountDay' desc
      limit 10`
   )
 
-  // Get top markets by page views from yesterday
-  // Uses user_view_events which records each view with timestamp
+  // Top markets by Users who viewed their page in the past day
   const topByViewsRows = await pg.manyOrNone<{
     contract_id: string
     view_count: number
   }>(
     `select contract_id, count(*) as view_count
-     from user_view_events
-     where name = 'page'
-       and created_time >= now() - interval '1 day'
+     from user_contract_views
+     where last_page_view_ts >= $1
      group by contract_id
      order by view_count desc
-     limit 10`
+     limit 10`,
+    [Date.now() - DAY_MS]
   )
 
   // Fetch full contract data for top viewed markets

@@ -3,14 +3,12 @@ import {
   CodeIcon,
   PhotographIcon,
   PlusCircleIcon,
-  PresentationChartLineIcon,
 } from '@heroicons/react/solid'
 import { Editor } from '@tiptap/react'
 import { useState } from 'react'
 import { FileUploadButton } from '../buttons/file-upload-button'
 import { LoadingIndicator } from '../widgets/loading-indicator'
 import { EmbedModal } from './embed-modal'
-import { MarketModal } from './market-modal'
 import type { UploadMutation } from './upload-extension'
 import { PiGifFill } from 'react-icons/pi'
 import { GIFModal } from './gif-modal'
@@ -28,7 +26,6 @@ export function StickyFormatMenu(props: {
 
   const [iframeOpen, setIframeOpen] = useState(false)
   const [GIFOpen, setGIFOpen] = useState(false)
-  const [marketOpen, setMarketOpen] = useState(false)
 
   return (
     <Row className="text-ink-600 ml-2 h-8 items-center">
@@ -61,16 +58,6 @@ export function StickyFormatMenu(props: {
             icon: <CodeIcon className="h-5 w-5" aria-hidden="true" />,
           },
           {
-            name: 'Add question',
-            onClick: () => setMarketOpen(true),
-            icon: (
-              <PresentationChartLineIcon
-                className="h-5 w-5"
-                aria-hidden="true"
-              />
-            ),
-          },
-          {
             name: 'Add emoji',
             onClick: () => insertEmoji(editor),
             icon: <EmojiHappyIcon className="h-5 w-5" />,
@@ -79,7 +66,6 @@ export function StickyFormatMenu(props: {
       />
 
       <EmbedModal editor={editor} open={iframeOpen} setOpen={setIframeOpen} />
-      <MarketModal editor={editor} open={marketOpen} setOpen={setMarketOpen} />
       <GIFModal editor={editor} open={GIFOpen} setOpen={setGIFOpen} />
 
       <div className="grow" />

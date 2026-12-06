@@ -1,42 +1,19 @@
-import type { OracleFeedHealth } from './perps/oracle-health'
 import { JSONContent } from '@tiptap/core'
-import type { OgCardProps } from './contract-seo'
 import { getDisplayProbability } from 'common/calculate'
 import { Topic } from 'common/group'
-import { ChartAnnotation } from 'common/supabase/chart-annotations'
+import { ChartAnnotation } from 'common/chart-annotation'
 import { sum } from 'lodash'
 import { Answer } from './answer'
 import { getLiquidity } from './calculate-cpmm'
 import { MultiBase64Points } from './chart'
 import { ContractComment } from './comment'
 import { ContractMetric } from './contract-metric'
-import { ENV, ENV_CONFIG } from './envs/constants'
+import { ENV } from './envs/constants'
+import { instanceUrl } from './instance-origin'
 import { Fees } from './fees'
 import { PollOption } from './poll-option'
 import { formatMoney, formatPercent } from './util/format'
 import { DAY_MS } from './util/time'
-
-/************************************************
-
-supabase status: columns exist for
-  slug: text
-  creatorId: text
-  question: text
-  visibility: text
-  mechanism: text
-  outcomeType: text
-  createdTime: timestamp (from millis)
-  closeTime?: timestamp (from millis)
-  resolutionTime?: timestamp (from millis)
-  resolution?: text
-  resolutionProbability?: numeric
-  popularityScore: numeric
-  importanceScore: numeric
-
-any changes to the type of these columns in firestore will require modifying
-the supabase trigger, or replication of contracts may fail!
-
-*************************************************/
 
 type AnyContractType =
   | (CPMM & Binary)
@@ -49,7 +26,6 @@ type AnyContractType =
   | CPMMNumber
   | MultiNumeric
   | MultiDate
-  | (PerpMechanism & Perp)
 export type Contract<T extends AnyContractType = AnyContractType> = {
   id: string
   slug: string // auto-generated; must be unique
@@ -90,14 +66,11 @@ export type Contract<T extends AnyContractType = AnyContractType> = {
 
   unlistedById?: string
   featuredLabel?: string
-  isTwitchContract?: boolean
 
   coverImageUrl?: string
   isRanked?: boolean
 
   creatorBannedFromBetting?: boolean
-
-  gptCommentSummary?: string
 
   token: ContractToken
   siblingContractId?: string
@@ -105,16 +78,11 @@ export type Contract<T extends AnyContractType = AnyContractType> = {
   /** @deprecated - no longer used */
   takerAPIOrdersDisabled?: boolean
 
-  // Manifold.love
-  loverUserId1?: string // The user id's of the pair of lovers referenced in the question.
-  loverUserId2?: string // The user id's of the pair of lovers referenced in the question.
-  matchCreatorId?: string // The user id of the person who proposed the match.
-  isLove?: boolean
-
   /** @deprecated - no more auto-subsidization */
   isSubsidized?: boolean // NOTE: not backfilled, undefined = true
   /** @deprecated - try to use group-contracts table instead */
   groupSlugs?: string[]
+  groupSlugsRevision?: number
   /** @deprecated - not deprecated, only updated in native column though*/
   popularityScore: number
   /** @deprecated - not deprecated, only updated in native column though*/
@@ -155,7 +123,6 @@ export type QuadraticFundingContract = Contract & QuadraticFunding
 export type StonkContract = Contract & Stonk
 export type BountiedQuestionContract = Contract & BountiedQuestion
 export type PollContract = Contract & Poll
-export type SportsContract = Contract & Sports
 export type BinaryOrPseudoNumericContract =
   | BinaryContract
   | PseudoNumericContract
@@ -182,7 +149,6 @@ export type NonBet = {
 export const NON_BETTING_OUTCOMES: OutcomeType[] = ['BOUNTIED_QUESTION', 'POLL']
 export const NO_CLOSE_TIME_TYPES: OutcomeType[] = NON_BETTING_OUTCOMES.concat([
   'STONK',
-  'PERP',
 ])
 
 /**
@@ -313,83 +279,6 @@ export type Stonk = {
   initialProbability: number
 }
 
-// Perpetual futures (ManiPerp AMM). Dual liquidity pools, oracle-pegged.
-// See backend/shared/src/perps/README.md and common/src/perps/ for details.
-export type Perp = {
-  outcomeType: 'PERP'
-  maxLeverage: number // ℓ_max
-  maxFundingRate: number // f_max per period
-  fundingSensitivity: number // k
-  maxOraclePriceAgeMs: number // block trades if feed stale
-  // Taker fee in basis points of NOTIONAL, charged when opening or adding
-  // (closing is free) and paid into the trader's side backing pool. Missing
-  // on pre-fee contracts = PERP_TAKER_FEE_BPS_DEFAULT. Read via
-  // getPerpTakerFeeBps (common/perps/fees), never directly.
-  takerFeeBps?: number
-  // Size-impact coefficient of the taker fee: the marginal rate at
-  // pool-share s is takerFeeBps + takerFeeImpact·s² bps, integrated over the
-  // added notional (see calcPerpSizeFee). Missing or 0 = flat base fee only.
-  // NOT named k: the paper's k is fundingSensitivity above. Read via
-  // getPerpTakerFeeImpact (common/perps/fees), never directly.
-  takerFeeImpact?: number
-  // Base taker fee for API-key opens, in bps of notional. Applied as
-  // max(takerFeeBps, takerFeeApiBps) so it can only raise the API channel's
-  // rate, never discount it. Missing = API pays the same base as the web.
-  // Read via getPerpEffectiveTakerFeeBps (common/perps/fees), never directly.
-  takerFeeApiBps?: number
-  // ms between funding events: max(1h, feed updatePeriodMs), derived at
-  // create time and frozen so later feed-registry changes can't rewrite the
-  // economics of open positions. Missing on pre-period contracts = hourly.
-  // Read via getFundingPeriodMs (common/perps/funding), never directly.
-  fundingPeriodMs?: number
-  // Short on-site identifier ("BTC", "TRUMP") shown in front of the title in
-  // place of the market type, used as the row label on /perps, and matched
-  // by search — which is why it is stored here rather than only mapped in
-  // client code. Canonical per feed in PERP_FEED_TICKERS (common/perps/
-  // ticker); stamped by create-perp, and absent on markets created before it
-  // existed until backfill-perp-tickers.ts runs. Read via getPerpTicker
-  // (common/perps/ticker), never directly, so those rows still get a label.
-  ticker?: string
-  resolution?: 'MKT' | 'CANCEL'
-}
-
-export type PerpMechanism = {
-  mechanism: 'perp'
-  poolLong: number // L
-  poolShort: number // S
-  initialSubsidy: number
-  // Frozen creation-time allocation. Legacy prototypes only stored the total,
-  // which cannot prove that launch backing was not structurally one-sided
-  // after the live pools have moved.
-  initialPoolLong?: number
-  initialPoolShort?: number
-  // Aggregate open notional per side, refreshed by every engine transition
-  // that can change position size (open, close, funding, liquidation/ADL,
-  // resolution). Denormalized purely so read paths can show the funding rate
-  // without loading positions — the engine always recomputes from the
-  // positions it holds under the lock and never trusts these. Absent on
-  // contracts untouched since the field was added; treat as unknown, not
-  // zero exposure (see getPerpFundingRate).
-  openInterestLong?: number
-  openInterestShort?: number
-  oracleFeedId: string // free-text; matches oracle_prices.feed_id
-  oraclePrice: number // last applied P
-  oraclePriceTime?: number // ts of last applied P
-  oracleSourceTime?: number | null // provider-declared source data as-of
-  oracleFeedHealth?: OracleFeedHealth
-  lastFundingTime?: number
-  fundingRate?: number // last applied rate; +ve = longs pay
-  resolvedOraclePrice?: number
-  // Set when an oracle tick's post-transition state could not be made solvent
-  // even after ADL and the cross-side deficit transfer. The tick still commits
-  // the new price (a frozen mark is its own exploit surface), so the freshness
-  // gate no longer protects the book — this halts trading explicitly instead.
-  // Cleared by the first tick that applies cleanly, e.g. after add-perp-subsidy.
-  solvencyHaltTime?: number | null
-  solvencyHaltReason?: string | null
-}
-export type PerpContract = Contract & Perp & PerpMechanism
-
 export type BountiedQuestion = {
   outcomeType: 'BOUNTIED_QUESTION'
   totalBounty: number
@@ -413,103 +302,6 @@ export type Poll = {
   maxSelections?: number // For multi-select: max options user can pick (defaults to all)
 }
 
-/**
- * moneyline, spread, total, prop: markets about a game between two teams.
- * winner, podium: markets about one session of a field event (a Grand Prix),
- * whose answers are the entrants (see common/f1-markets.ts).
- * title: a season's championship, whose answers are the drivers or teams.
- */
-export type SportsMarketType =
-  | 'moneyline'
-  | 'spread'
-  | 'total'
-  | 'prop'
-  | 'winner'
-  | 'podium'
-  | 'title'
-
-export type Sports = {
-  sportsProvider?: import('./sports-provider').SportsProvider
-  sportsLeagueKey?: import('./bdl/leagues').BdlLeagueKey
-  /**
-   * The calendar competition the market was created for. The kickoff
-   * liquidity job reads it for every later plan: phases on one feed can
-   * overlap (the CFP and the bowls), so a date and a sport key don't name one.
-   */
-  sportsCompetitionId?: string
-  /** Calendar phase selected when funding this provider game. */
-  readonly sportsCompetitionPhase?: string
-  sportsHomeTeamId?: string
-  sportsAwayTeamId?: string
-  openingLineSource?: import('./sports-kickoff-interface').OpeningLineSource
-  openingProbs?: number[]
-  /** Bookmakers the opening line was averaged over; kickoff funding needs a good line. */
-  openingBookCount?: number
-  openingLineVendors?: string[]
-  openingSampledTime?: number
-  /** Kickoff as known at creation. Schedule changes only update sportsStartTimestamp. */
-  readonly sportsSeededStartTimestamp?: string
-  /** Latest provider trading deadline for participant markets. A separately edited native deadline remains authoritative. */
-  sportsScheduledCloseTime?: number
-  sportsStartKnown?: boolean
-  sportsKickoffBudget?: number
-  sportsObservedStartTime?: number
-  sportsFixture?: true
-  sportsLivePeriod?: number | string
-  sportsLiveClock?: string
-  sportsResumptionTime?: number
-  sportsFinalQualifier?: import('./sports-scoreboard').SportsFinalQualifier
-  sportsLiveDetail?: Record<string, import('./supabase/schema').Json>
-  sportsResultHash?: string
-  sportsVerification?: {
-    source: string
-    crossCheck: string | null
-    verifiedTime: number
-  }
-  sportsAttentionReason?: string
-  sportsAttentionSince?: number
-  sportsStartTimestamp: string
-  sportsEventId: string
-  sportsLeague: string
-  /**
-   * An esports series market's tournament facts, as the provider sent them:
-   * stage, round, teams and result. Tournament pages take their layout from
-   * these (common/esports/structure.ts).
-   */
-  esportsSeries?: import('./esports/types').EsportsSeriesFacts
-  /**
-   * A pipeline game market's teams, as the provider named them. The resolver
-   * reads scores by these names, whichever way round a score feed lists them.
-   */
-  sportsHomeTeam?: string
-  sportsAwayTeam?: string
-  /** What the market is about the game; the sports page files it by this. */
-  sportsMarketType?: SportsMarketType
-  /**
-   * A field event's entrants by answer index: the provider's id of the
-   * driver each answer stands for, null for the stand-in answer. The
-   * resolver matches results by id, never by name.
-   */
-  sportsEntrantIds?: (number | null)[]
-  /** Tournament/card and season identifying a participant market's official result feed. */
-  readonly sportsEntrantEvent?: { parentId: number; season: number }
-  /** Native answers issued to the original entrants at initial funding, by index. */
-  readonly sportsFundedAnswerIds?: string[]
-  /**
-   * A field event's session: when the pipeline first saw the provider mark
-   * it cancelled, cleared once it's seen otherwise. N/A waits for this to be
-   * old enough (common/f1-markets.ts F1_CANCEL_CONFIRM_HOURS).
-   */
-  sportsCanceledSince?: number
-  /**
-   * A field event's session: when the pipeline first saw it final, cleared
-   * once it's seen otherwise. A payout waits F1_RESOLVE_DELAY_HOURS from
-   * this as well as from the session's own time, so a stale or rewritten
-   * date can't bring it forward.
-   */
-  sportsFinalSince?: number
-}
-
 export type MultiContract =
   | CPMMMultiContract
   | CPMMNumericContract
@@ -527,17 +319,11 @@ type AnyOutcomeType =
   | PseudoNumeric
   | MultiNumeric
   | MultiDate
-  | Perp
 
 export type OutcomeType = AnyOutcomeType['outcomeType']
 export type resolution = 'YES' | 'NO' | 'MKT' | 'CANCEL'
 export const RESOLUTIONS = ['YES', 'NO', 'MKT', 'CANCEL'] as const
-// Outcome types a user can create through create-market. PERP is deliberately
-// absent: perps are created only by create-perp, which is admin-only, further
-// restricted to the official Manifold account, and limited to feeds in the
-// oracle registry — a perp with no data feed has nothing to price it. Listing
-// it here made PERP a valid draft outcomeType even though createMarketProps
-// can never accept it, so such a draft could only ever fail at submit.
+// Outcome types a user can create through create-market.
 export const CREATEABLE_OUTCOME_TYPES = [
   'BINARY',
   'MULTIPLE_CHOICE',
@@ -576,7 +362,7 @@ export function contractPathWithoutContract(
 }
 
 export function contractUrl(contract: Contract) {
-  return `https://${ENV_CONFIG.domain}${contractPath(contract)}`
+  return instanceUrl(contractPath(contract))
 }
 
 export function contractPool(contract: Contract) {
@@ -615,10 +401,6 @@ export const isBinaryMulti = (contract: Contract) =>
   contract.addAnswersMode === 'DISABLED' &&
   contract.shouldAnswersSumToOne
 // contract.createdTime > 1708574059795 // In case we don't want to convert pre-commit contracts
-
-export const isSportsContract = (
-  contract: Contract
-): contract is SportsContract => 'sportsEventId' in contract
 
 /**
  * The main (first) answer of a versus market, which the UI treats as the YES
@@ -688,9 +470,7 @@ export const convertsToCpmmMulti2 = (contract: Contract) =>
 // What converting a market to cpmm-multi-2 writes to its row: the mechanism
 // and nothing else. A cpmm-multi-1 answer is a cpmm-multi-2 answer with p =
 // 0.5, which answers.p already holds, so pools, p and probabilities stay as
-// they are. Both ways of converting write this: a user's liquidity add (when
-// the switch above is on) and the admin tool
-// (backend/shared/src/cpmm-multi-2-conversion).
+// they are. A user's liquidity add writes this when the switch above is on.
 export const CPMM_MULTI_2_CONVERSION_UPDATE = {
   mechanism: 'cpmm-multi-2',
 } as const
@@ -711,14 +491,11 @@ export const INDEPENDENT_LIQUIDITY_EARMARK_ENABLED = true
 
 // Withdrawing liquidity from the answers' pools of a linked (sum-to-one)
 // cpmm-multi-2 market (removeCpmmMulti2SumToOneLiquidity, remove-liquidity).
-// Off, such a market gives back only its pending liquidity. It goes on in a
-// commit of its own, for the kickoff withdrawals on sports markets. The
+// Off, such a market gives back only its pending liquidity. The
 // pools give anything back only on a market that keeps LP shares
 // (marketUsesLpUnits). Nothing else reads it, so it can go off again at any
 // time.
-// On for dev only, to stage the sports launch (agreed with the liquidity
-// rollout, 30 Nov 2026). Prod turns on in its own commit after #4415's dark
-// prod deploy. ENV is PROD when NEXT_PUBLIC_FIREBASE_ENV is unset (tests, scripts).
+// On for dev only. ENV is PROD when NEXT_PUBLIC_ENV is unset.
 export const LINKED_MULTI_POOL_WITHDRAWAL_ENABLED = ENV === 'DEV'
 
 // LP shares: ownership units of a market's liquidity (the `shares` of its
@@ -789,21 +566,10 @@ export function contractPath(contract: {
   return `/${contract.creatorUsername}/${contract.slug}`
 }
 
-export type CashType = {
-  contract: Contract
-  lastBetTime?: number
-  pointsString: string
-  multiPointsString: MultiBase64Points
-  totalPositions: number
-  totalBets: number
-}
-
 export type ContractParams = {
   contract: Contract
   lastBetTime?: number
   pointsString?: string
-  /** Social preview card props, built before answers are truncated for the page */
-  ogCardProps?: OgCardProps
   multiPointsString?: MultiBase64Points
   /** The time of the latest bet among the rows pointsString / multiPointsString were made from. The points say nothing about the market after it */
   pointsLatestBetTime?: number
@@ -817,7 +583,6 @@ export type ContractParams = {
   relatedContracts: Contract[]
   chartAnnotations: ChartAnnotation[]
   topics: Topic[]
-  dashboards: { slug: string; title: string }[]
   pinnedComments: ContractComment[]
 }
 
@@ -886,36 +651,13 @@ export const getAdjustedProfit = (
     : -1 * profit
 }
 
-// Add the AIGeneratedMarket type definition here, before the API object
-export type AIGeneratedMarket = Pick<
-  MarketContract,
-  'question' | 'description'
-> & {
-  outcomeType:
-    | 'INDEPENDENT_MULTIPLE_CHOICE'
-    | 'DEPENDENT_MULTIPLE_CHOICE'
-    | 'BINARY'
-    | 'POLL'
-  descriptionMarkdown: string
-  closeDate: string
-  shouldAnswersSumToOne?: boolean
-  initialProb?: number
-  answers?: string[]
-  reasoning?: string
-  addAnswersMode?: add_answers_mode
-  promptVersion: number
-}
-
 export const nativeContractColumnsArray = [
   'data',
   'importance_score',
   'home_page_score_adjustment',
   'home_page_score_adjustment_expires_at',
   'freshness_score',
-  'conversion_score',
   'view_count',
-  'token',
-  'boosted',
   'daily_score',
 ]
 

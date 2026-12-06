@@ -44,44 +44,28 @@ import { SelectDropdown } from 'web/components/widgets/select-dropdown'
 import { useEffectCheckEquality } from 'web/hooks/use-effect-check-equality'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useUser } from 'web/hooks/use-user'
-import { useUsers } from 'web/hooks/use-user-supabase'
-import { api } from 'web/lib/api/api'
-import { getLeagueRows } from 'web/lib/supabase/leagues'
+import { useUsers } from 'web/hooks/use-users'
+import { withServerApi } from 'web/lib/api/server-api'
+import { getLeagueRows } from 'web/lib/api/leagues'
 
-export async function getStaticPaths() {
-  return { paths: [], fallback: 'blocking' }
-}
-
-export async function getStaticProps(props: {
-  params: { leagueSlugs: string[] }
-}) {
-  try {
-    const leagueSlugs = props.params?.leagueSlugs || []
-    const seasonParam = leagueSlugs[0]
-    const season =
-      seasonParam && !isNaN(parseInt(seasonParam))
-        ? parseInt(seasonParam)
-        : undefined
-
-    const currentSeasonInfo = await api('get-season-info', {})
-    const seasonInfo = await api('get-season-info', season ? { season } : {})
-    return {
-      props: {
-        initialSeasonInfo: seasonInfo,
-        currentSeasonInfo,
-      },
-      revalidate: 60,
-    }
-  } catch (err) {
-    console.error('Error fetching season info:', err)
-    return {
-      props: {
-        initialSeasonInfo: null,
-      },
-      revalidate: 60,
-    }
+export const getServerSideProps = withServerApi(async (ctx, api) => {
+  const leagueSlugs = ctx.params?.leagueSlugs
+  const seasonParam = Array.isArray(leagueSlugs) ? leagueSlugs[0] : undefined
+  const season =
+    seasonParam && !isNaN(parseInt(seasonParam))
+      ? parseInt(seasonParam)
+      : undefined
+  const [currentSeasonInfo, seasonInfo] = await Promise.all([
+    api('get-season-info', {}),
+    season ? api('get-season-info', { season }) : undefined,
+  ])
+  return {
+    props: {
+      initialSeasonInfo: seasonInfo ?? currentSeasonInfo,
+      currentSeasonInfo,
+    },
   }
-}
+})
 
 interface LeaguesProps {
   initialSeasonInfo: APIResponse<'get-season-info'> | null
@@ -244,15 +228,13 @@ export default function Leagues(props: LeaguesProps) {
             </Link>
           </Row>
           <p className="text-ink-500 text-sm">
-            Compete monthly for prizes based on your trading profit.{' '}
-            <Link
-              href="/community-guidelines/leagues"
-              className="text-primary-500 hover:underline"
-            >
-              See rules
-            </Link>
-            .
+            Prizes use the last standings published before the season ends.
           </p>
+          {seasonInfo?.standingsPublishedAt != null && (
+            <p className="text-ink-500 text-sm">
+              Standings updated {formatTime(seasonInfo.standingsPublishedAt)}
+            </p>
+          )}
         </Col>
 
         {/* Season Status Bar */}
@@ -502,21 +484,13 @@ function UserLeagueStatus(props: {
                 username={userData.username}
                 size="xs"
                 noLink
-                entitlements={userData.entitlements}
-                displayContext="leagues"
               />
               <Link
                 href={`/${userData.username}`}
                 className="text-ink-900 inline-flex items-center gap-1 font-medium hover:underline"
               >
                 {userData.name}
-                <UserBadge
-                  userId={userData.id}
-                  username={userData.username}
-                  isBot={userData.isBot}
-                  entitlements={userData.entitlements}
-                  displayContext="leagues"
-                />
+                <UserBadge isBot={userData.isBot} />
               </Link>
             </Row>
           </UserHovercard>

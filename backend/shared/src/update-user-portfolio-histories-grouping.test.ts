@@ -1,9 +1,8 @@
+import { convertAnswer, convertContract } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import * as calculations from 'common/calculate-metrics'
 import { Contract, CPMMMultiContract } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
-import { convertAnswer, convertContract } from 'common/supabase/contracts'
-import { Json } from 'common/supabase/schema'
-import { Row } from 'common/supabase/utils'
 import { SupabaseDirectClient } from './supabase/init'
 import { getUnresolvedContractMetricsContractsAnswers } from './update-user-portfolio-histories-core'
 
@@ -24,9 +23,8 @@ jest.mock('./utils', () => ({
   getUsers: () => {
     throw new Error('Unexpected user lookup')
   },
-  isProd: () => false,
   log: Object.assign(jest.fn(), { error: jest.fn(), warn: jest.fn() }),
-  prefixedContractColumnsToSelect: 'c.data, c.token, c.importance_score',
+  prefixedContractColumnsToSelect: 'c.data, c.importance_score',
 }))
 
 type MetricRow = {
@@ -88,10 +86,10 @@ const contractRow = (
     outcomeType: 'BINARY',
     prob: 0.25,
     isResolved: false,
+    token,
     ...extra,
-  } as Json,
+  } as unknown as Contract,
   importance_score: 0,
-  token,
 })
 
 const answerRow = (
@@ -133,7 +131,6 @@ it('preserves ordered calculator inputs and exact financial results for interlea
       outcomeType: 'MULTIPLE_CHOICE',
       answers: [convertAnswer(answers[1])],
     }),
-    contractRow('perp', { mechanism: 'perp', outcomeType: 'PERP' }),
     contractRow('cancelled', { resolution: 'CANCEL' }),
     // The SQL normally deduplicates contracts; mapping must still keep its order.
     contractRow('mana'),
@@ -151,7 +148,6 @@ it('preserves ordered calculator inputs and exact financial results for interlea
       duplicate,
       row(metric(5, 'mana', 'alice')),
       row(metric(6, 'multi-v2', 'bob', { answerId: 'v2-b' })),
-      row(metric(7, 'perp', 'alice', { payout: 123, profit: 11 })),
       duplicate,
       // First metric wins for a binary user; sorting/deduplicating changes this.
       row(metric(8, 'mana', 'bob', { totalShares: { YES: 999, NO: 0 } })),
@@ -208,7 +204,7 @@ it('preserves ordered calculator inputs and exact financial results for interlea
     isRanked: false,
   })
   expect(loaded.metrics[1]).toMatchObject({ loan: 3, marginLoan: 4 })
-  expect(loaded.metrics[12]).toMatchObject({ loan: 0, marginLoan: 0 })
+  expect(loaded.metrics[11]).toMatchObject({ loan: 0, marginLoan: 0 })
   const { log } = jest.requireMock('./utils')
   expect(log.warn).toHaveBeenCalledTimes(1)
   expect(log.warn.mock.calls[0][0]).toContain(
@@ -225,10 +221,6 @@ it('preserves ordered calculator inputs and exact financial results for interlea
   expect(loaded.updatedMetricsByContract['cancelled'][0]).toMatchObject({
     payout: 12,
     profit: 0,
-  })
-  expect(loaded.updatedMetricsByContract['perp'][0]).toMatchObject({
-    payout: 123,
-    profit: 11,
   })
   expect(loaded.updatedMetricsByContract['no-metrics']).toBeUndefined()
   expect(loaded.updatedMetricsByContract['orphan']).toBeUndefined()

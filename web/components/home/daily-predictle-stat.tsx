@@ -7,14 +7,10 @@ import { Col } from '../layout/col'
 import { safeLocalStorage } from 'web/lib/util/local'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useUser } from 'web/hooks/use-user'
+import { instanceDateString } from 'common/instance-timezone'
 
-// Get today's date string in Pacific Time (matches predictle page logic)
-function getTodayDateStringPT(): string {
-  const now = new Date()
-  return now.toLocaleDateString('en-CA', {
-    timeZone: 'America/Los_Angeles',
-  })
-}
+// Today's date in the instance timezone (matches the predictle page).
+const getTodayDateStringPT = () => instanceDateString()
 
 export const DailyPredictleStat = (props: { className?: string }) => {
   const { className } = props

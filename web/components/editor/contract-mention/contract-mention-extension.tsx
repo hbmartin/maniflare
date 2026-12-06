@@ -2,6 +2,7 @@ import { mergeAttributes } from '@tiptap/core'
 import Mention from '@tiptap/extension-mention'
 import Link from 'next/link'
 import { ContractMention as LoadedContractMention } from 'web/components/contract/contract-mention'
+import { isLocalPath } from 'common/util/safe-url'
 import { useContract } from 'web/hooks/use-contract'
 import { contractMentionSuggestion } from './contract-mention-suggestion'
 
@@ -15,7 +16,7 @@ const ContractMention = (attrs: any) => {
     <span className="not-prose">
       {contract ? (
         <LoadedContractMention contract={contract} />
-      ) : label ? (
+      ) : isLocalPath(label) ? (
         <Link
           href={label}
           className="!text-primary-700 hover:bg-primary-100 rounded-sm"

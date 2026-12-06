@@ -1,0 +1,22 @@
+# Secrets. Copy to .dev.vars (git-ignored) for local development. The Deploy
+# to Cloudflare button asks for each one that isn't commented out; set the
+# others in production with `pnpm exec wrangler secret put NAME`.
+
+# Signs sessions. Any random string of 32+ characters: `openssl rand -hex 32`.
+BETTER_AUTH_SECRET=
+
+# The Operator's email(s), comma-separated. Each signs in as an Admin
+# without an Invitation.
+INITIAL_ADMIN_EMAILS=
+
+# Deployment: the sender address from Cloudflare Email Sending setup.
+# Local dev scripts explicitly write messages to their logs instead.
+EMAIL_FROM=
+
+# Optional: a Giphy API key turns on GIF search in the editor.
+# GIPHY_KEY=
+
+# Optional: signs unsubscribe links. Without it they are signed with a key
+# derived from BETTER_AUTH_SECRET, so changing that secret breaks the links
+# in emails already sent.
+# UNSUBSCRIBE_SIGNING_KEY=

@@ -26,7 +26,7 @@ import { formatPercent } from 'common/util/format'
 import { groupBy, keyBy, sortBy, sumBy, uniq } from 'lodash'
 import { useState } from 'react'
 import { useUser } from 'web/hooks/use-user'
-import { useDisplayUserById, useUsers } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById, useUsers } from 'web/hooks/use-users'
 import { api } from 'web/lib/api/api'
 import { Button } from '../buttons/button'
 import { getPseudonym } from '../charts/contract/choice'
@@ -37,16 +37,13 @@ import { Row } from '../layout/row'
 import { MultipleOrSingleAvatars } from '../multiple-or-single-avatars'
 import {
   BinaryOutcomeLabel,
-  NoLabel,
   OutcomeLabel,
   PseudoNumericOutcomeLabel,
-  YesLabel,
 } from '../outcome-label'
 import { SizedContainer } from '../sized-container'
 import { UserHovercard } from '../user/user-hovercard'
 import { Avatar } from '../widgets/avatar'
 import { InfoTooltip } from '../widgets/info-tooltip'
-import { Subtitle } from '../widgets/subtitle'
 import { Table } from '../widgets/table'
 import { Tooltip } from '../widgets/tooltip'
 import { UserLink } from '../widgets/user-link'
@@ -719,7 +716,8 @@ function OrderBookRow(props: {
               ? formatPercent(versusSideProb(outcome, limitProb))
               : formatPercent(limitProb)}
           </span>
-          <div
+          <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation()
               setExpanded((c) => !c)
@@ -734,7 +732,7 @@ function OrderBookRow(props: {
               spacing={0.3}
               startLeft={0.6}
             />
-          </div>
+          </button>
         </Row>
         <span className="text-ink-900 text-sm font-semibold">
           <MoneyDisplay

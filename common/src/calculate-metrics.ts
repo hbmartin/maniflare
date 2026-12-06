@@ -300,7 +300,10 @@ export const calculateUserMetricsWithNewBetsOnly = (
       const freeLoanRatio = um.loan / totalCurrentLoan
       const marginLoanRatio = (um.marginLoan ?? 0) / totalCurrentLoan
       newLoan = Math.max(0, um.loan - repayment * freeLoanRatio)
-      newMarginLoan = Math.max(0, (um.marginLoan ?? 0) - repayment * marginLoanRatio)
+      newMarginLoan = Math.max(
+        0,
+        (um.marginLoan ?? 0) - repayment * marginLoanRatio
+      )
     } else {
       // No existing loans - shouldn't happen but handle gracefully
       newLoan = 0
@@ -602,10 +605,6 @@ export const calculateUpdatedMetricsForContracts = (
           )
 
           return [...updatedAnswerMetrics, summaryMetric]
-        } else if (contract.mechanism === 'perp') {
-          // Perp metrics are authoritative from the engine's rebuild path; pass
-          // them through unchanged.
-          return userMetrics
         }
         return []
       }

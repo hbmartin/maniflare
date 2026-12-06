@@ -44,7 +44,7 @@ import {
 } from 'web/hooks/use-next-market-prompt'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
-import { isContractBlocked } from 'web/lib/firebase/users'
+import { isContractBlocked } from 'web/lib/util/contract-blocked'
 import { track } from 'web/lib/service/analytics'
 import { Button } from '../buttons/button'
 import { Col } from '../layout/col'
@@ -61,8 +61,8 @@ const FALLBACK_MAX_PAGES = 3
 // One trigger event per bet, even if the page remounts.
 const trackedTriggerBets = new Set<string>()
 
-// Analytics uses Firebase's current identity, which can change before the
-// app's user context catches up (including while candidate requests run).
+// Analytics attributes events to the signed-in User, who may not be known
+// yet while the page loads (including while candidate requests run).
 const trackPromptEvent = (
   userId: string,
   name: string,
@@ -151,7 +151,7 @@ function TriggeredNextMarketPrompt(props: {
     retiredIds: [],
   })
   const queueRef = useRef(queue)
-  const activeDialogId = useRef<string>()
+  const activeDialogId = useRef<string | undefined>(undefined)
   const candidateSources = useRef(
     new Map<string, 'related' | 'personalized-feed'>()
   )
@@ -177,7 +177,7 @@ function TriggeredNextMarketPrompt(props: {
     setQueue(next)
     return next
   }
-  const loadMore = useRef<(contractId: string) => void>()
+  const loadMore = useRef<(contractId: string) => void | undefined>(undefined)
   const prefetchedSeedIds = useRef(new Set<string>())
   const recentlyBetIds = useRef(new Set<string>())
   const trackedShownIds = useRef(new Set<string>())
@@ -217,8 +217,12 @@ function TriggeredNextMarketPrompt(props: {
       !cancelled && isABTestAssignmentCurrent(`user:${user.id}`)
     const load = async () => {
       const [related, recentlyBet] = await Promise.all([
-        api('get-related-markets', { contractId: contract.id, limit: 25 })
-          .then((r) => r.marketsFromEmbeddings)
+        api('get-related-markets-by-group', {
+          contractId: contract.id,
+          limit: 25,
+          offset: 0,
+        })
+          .then((r) => r.groupContracts)
           .catch(() => [] as Contract[]),
         api('get-user-contract-metrics-with-contracts', {
           userId: user.id,
@@ -333,14 +337,15 @@ function TriggeredNextMarketPrompt(props: {
           if (!isCurrent()) return
           let request = requests.get(seedId)
           if (!request) {
-            request = api('get-related-markets', {
+            request = api('get-related-markets-by-group', {
               contractId: seedId,
               limit: 25,
+              offset: 0,
             })
               .then(async (r) => {
                 if (!isCurrent()) return
                 const { ready } = await hydrate(
-                  r.marketsFromEmbeddings,
+                  r.groupContracts,
                   new Set([
                     ...options.excludeContractIds,
                     ...queueRef.current.shown.map((c) => c.id),
@@ -597,7 +602,7 @@ function NextMarketRow(props: {
   const [openOutcome, setOpenOutcome] = useState<'YES' | 'NO' | undefined>()
   const [openMulti, setOpenMulti] = useState(false)
   const trackedBetIds = useRef(new Set<string>())
-  const activeDialog = useRef<PromptDialogSession>()
+  const activeDialog = useRef<PromptDialogSession | undefined>(undefined)
   const session = activeDialog.current
   const onDialogCloseRef = useRef(onDialogClose)
   onDialogCloseRef.current = onDialogClose

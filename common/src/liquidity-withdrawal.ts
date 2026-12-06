@@ -1,8 +1,5 @@
 import { groupBy, mapValues } from 'lodash'
-import {
-  DEV_HOUSE_LIQUIDITY_PROVIDER_ID,
-  HOUSE_LIQUIDITY_PROVIDER_ID,
-} from './antes'
+import { HOUSE_LIQUIDITY_PROVIDER_ID } from './antes'
 import {
   getCpmmLiquidityPoolWeights,
   getCpmmMulti2SumToOneMaxPayout,
@@ -614,13 +611,10 @@ export function getLiquidityWithdrawalPlan(
   // Who may withdraw: the market's creator and, on a sweepcash market, the
   // house alone.
   if (contract.token === 'CASH') {
-    if (
-      userId !== HOUSE_LIQUIDITY_PROVIDER_ID &&
-      userId !== DEV_HOUSE_LIQUIDITY_PROVIDER_ID
-    )
+    if (userId !== HOUSE_LIQUIDITY_PROVIDER_ID)
       return refusal(
         'not-permitted',
-        'Only Manifold account is allowed to remove sweepcash liquidity. Complain to Sinclair'
+        'Only the house may remove sweepcash liquidity'
       )
   } else if (userId !== contract.creatorId)
     return refusal('not-permitted', 'You are not the creator of this market')

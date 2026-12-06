@@ -1,18 +1,13 @@
+import { convertBet } from 'common/db/convert'
 import { JSONContent } from '@tiptap/core'
 import { Bet } from 'common/bet'
 import { ContractComment, MAX_COMMENT_JSON_LENGTH } from 'common/comment'
 import { type Contract } from 'common/contract'
-import { isAdminId, isModId } from 'common/envs/constants'
 import { FLAT_COMMENT_FEE } from 'common/fees'
-import { convertBet } from 'common/supabase/bets'
-import { millisToTs } from 'common/supabase/utils'
-import {
-  newAccountGateMessage,
-  passesNewAccountGate,
-} from 'shared/new-account-gate'
 import { buildArray } from 'common/util/array'
 import { removeUndefinedProps } from 'common/util/object'
 import { first } from 'lodash'
+import { MINUTE_MS } from 'common/util/time'
 import {
   createSupabaseDirectClient,
   SupabaseDirectClient,
@@ -20,14 +15,14 @@ import {
 } from 'shared/supabase/init'
 import { updateData } from 'shared/supabase/utils'
 import { anythingToRichText } from 'shared/tiptap'
-import { sanitizeJsonContent } from 'shared/utils'
-import { runTxnInBetQueue } from 'shared/txn/run-txn'
+import { sanitizeRichText } from 'common/util/rich-text-sanitize'
+import { transfer } from 'shared/txn/transfer'
 import { getContract, getUser, log } from 'shared/utils'
 import { broadcastNewComment } from 'shared/websockets/helpers'
 import { APIError, type APIHandler, AuthedUser } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 import { onCreateCommentOnContract } from './on-create-comment-on-contract'
-import { linkCommentToOpenDiscussion } from 'shared/social-discussion'
+import { isAdmin, isMod } from 'shared/helpers/auth'
 
 // TODO: generate ids in supabase instead
 export const newCommentId = () => Math.random().toString(36).substring(2, 15)
@@ -46,13 +41,10 @@ export const createComment: APIHandler<'comment'> =
       replyToBetId,
       isModComment,
     } = props
-    if (isModComment && !isModId(auth.uid) && !isAdminId(auth.uid)) {
+    if (isModComment && !isMod(auth) && !isAdmin(auth)) {
       throw new APIError(403, 'Only moderators can post mod comments')
     }
-    // A comment written on the market is always the market's own comment, as
-    // written and under the market's rules. Whether it also shows on Yap never
-    // decides whether it is accepted or what is stored.
-    const created = await createCommentOnContractInternal(contractId, auth, {
+    return await createCommentOnContractInternal(contractId, auth, {
       content,
       html,
       markdown,
@@ -61,35 +53,7 @@ export const createComment: APIHandler<'comment'> =
       replyToBetId,
       isModComment,
     })
-    return {
-      result: created.result,
-      continue: async () => {
-        // Before the comment's own notifications, so people following the
-        // Yap thread are told once.
-        await joinSocialDiscussion(created.result, replyToBetId)
-        await created.continue()
-      },
-    }
   })
-
-// If the comment's thread, trade or market is already discussed on Yap, the
-// comment joins that discussion as a copy. Best effort: a failure here leaves
-// an ordinary market comment. Yap still lists it, read from the market, and
-// it gets its post when someone first acts on it there.
-const joinSocialDiscussion = async (
-  comment: ContractComment,
-  replyToBetId: string | undefined
-) => {
-  try {
-    const pg = createSupabaseDirectClient()
-    await linkCommentToOpenDiscussion(pg, comment, replyToBetId)
-  } catch (e) {
-    log.error('Failed to add a market comment to its Yap discussion', {
-      e,
-      commentId: comment.id,
-    })
-  }
-}
 
 export const createCommentOnContractInternal = async (
   contractId: string,
@@ -101,9 +65,7 @@ export const createCommentOnContractInternal = async (
     replyToCommentId?: string
     replyToAnswerId?: string
     replyToBetId?: string
-    isRepost?: boolean
     isModComment?: boolean
-    socialPostId?: string
     // Callers that must link the comment before it exists can assign its id
     id?: string
   },
@@ -118,8 +80,6 @@ export const createCommentOnContractInternal = async (
     replyToCommentId,
     replyToAnswerId,
     replyToBetId,
-    isRepost,
-    socialPostId,
     id,
     isModComment,
   } = options
@@ -181,15 +141,13 @@ export const createCommentOnContractInternal = async (
     ...denormalizeBet(bet, contract),
 
     isApi,
-    isRepost,
-    socialPostId,
     isModComment: isModComment || undefined,
   } as ContractComment)
   await db
     .none(
-      `insert into contract_comments (contract_id, comment_id, user_id, created_time, data)
-              values ($1, $2, $3, $4, $5)`,
-      [contractId, comment.id, creator.id, millisToTs(now), comment]
+      `insert into contract_comments (contract_id, comment_id, data)
+              values ($1, $2, $3)`,
+      [contractId, comment.id, comment]
     )
     .catch((e) => {
       log.error(e)
@@ -212,17 +170,15 @@ export const createCommentOnContractInternal = async (
     continue: async () => {
       announce()
       if (isApi) {
-        await pg.tx((tx) =>
-          runTxnInBetQueue(tx, {
-            category: 'BOT_COMMENT_FEE',
-            token: 'M$',
-            fromId: creator.id,
-            fromType: 'USER',
-            toId: 'BANK',
-            toType: 'BANK',
-            amount: FLAT_COMMENT_FEE,
-          })
-        )
+        await transfer({
+          category: 'BOT_COMMENT_FEE',
+          token: 'M$',
+          fromId: creator.id,
+          fromType: 'USER',
+          toId: 'BANK',
+          toType: 'BANK',
+          amount: FLAT_COMMENT_FEE,
+        })
       }
       let updatedComment = comment
       if (!replyToBetId) {
@@ -307,16 +263,6 @@ export const validateComment = async (
 
   if (!contract) throw new APIError(404, 'Contract not found')
 
-  // Market creators can always comment on their own markets. Everyone else
-  // must pass the new-account gate, which unlocks after
-  // NEW_USER_COMMENT_GATE_MS, KYC verification, any mana purchase, or any
-  // active subscription.
-  if (contract.creatorId !== you.id && !(await passesNewAccountGate(pg, you))) {
-    throw new APIError(
-      403,
-      newAccountGateMessage("Commenting on other users' markets")
-    )
-  }
   if (contract.token !== 'MANA') {
     throw new APIError(
       400,
@@ -325,7 +271,7 @@ export const validateComment = async (
   }
 
   const contentJson =
-    (content ? sanitizeJsonContent(content) : null) ||
+    (content ? sanitizeRichText(content) : null) ||
     anythingToRichText({ html, markdown })
 
   if (!contentJson) {
@@ -348,31 +294,31 @@ async function getMostRecentCommentableBet(
   commentCreatedTime: number,
   answerOutcome?: string
 ) {
-  const maxAge = '5 minutes'
+  const maxAge = 5 * MINUTE_MS
   const bet = await pg
     .map(
       `with prior_user_comments_with_bets as (
       select created_time, data->>'betId' as bet_id from contract_comments
       where contract_id in ($1:list) and user_id = $2
-      and created_time < millis_to_ts($3)
+      and created_time < $3
       and data ->> 'betId' is not null
-      and created_time > millis_to_ts($3) - interval $5
+      and created_time > $3 - $5
       order by created_time desc
       limit 1
     ),
     cutoff_time as (
       select coalesce(
          (select created_time from prior_user_comments_with_bets),
-         millis_to_ts($3) - interval $5)
+         $3 - $5)
       as cutoff
     )
     select * from contract_bets
       where contract_id in ($1:list)
       and user_id = $2
       and ($4 is null or answer_id = $4)
-      and created_time < millis_to_ts($3)
+      and created_time < $3
       and created_time > (select cutoff from cutoff_time)
-      and not is_redemption
+      and coalesce(is_redemption, 0) = 0
       order by created_time desc
       limit 1
     `,

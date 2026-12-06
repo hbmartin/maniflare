@@ -1,0 +1,56 @@
+import type {
+  AnalyticsEngineDataset,
+  D1Database,
+  DurableObjectNamespace,
+  Fetcher,
+  KVNamespace,
+  Queue,
+  R2Bucket,
+  SendEmail,
+  Workflow,
+} from '@cloudflare/workers-types'
+
+import type { QueuedEmail } from 'shared/email/send'
+import type { JobParams } from 'shared/jobs/run-job'
+
+/** The Worker's bindings, vars and secrets, as declared in wrangler.jsonc. */
+export interface Env {
+  DB: D1Database
+  KV: KVNamespace
+  MEDIA: R2Bucket
+  COORDINATOR: DurableObjectNamespace
+  REALTIME: DurableObjectNamespace
+  /** Absent in the API-only Worker used for local API work and tests. */
+  ASSETS?: Fetcher
+  /** The long scheduled jobs (shared/jobs/catalog.ts), one instance a run. */
+  JOBS?: Workflow<JobParams>
+  /** Cloudflare Email Service. */
+  EMAIL?: SendEmail
+  /** Notification emails, sent one by one by the queue consumer. */
+  EMAIL_QUEUE?: Queue<QueuedEmail>
+  /** Workers Analytics Engine: what track() records. */
+  ANALYTICS?: AnalyticsEngineDataset
+
+  BETTER_AUTH_SECRET: string
+  /** Comma-separated emails that may sign in as Admins without an Invitation. */
+  INITIAL_ADMIN_EMAILS?: string
+  /**
+   * The address emails are sent from, on a domain set up for Cloudflare
+   * Email Sending. Required in deployment, optional for local log mode.
+   */
+  EMAIL_FROM?: string
+  /** `log` explicitly enables local-development and test logging. */
+  EMAIL_DELIVERY?: 'log' | 'email'
+  /** Signs unsubscribe links. Defaults to one derived from BETTER_AUTH_SECRET. */
+  UNSUBSCRIBE_SIGNING_KEY?: string
+  INSTANCE_NAME?: string
+  /**
+   * The instance's address, as https://markets.example.com, for links made
+   * outside a request (scheduled jobs and their emails). Requests use their
+   * own origin.
+   */
+  INSTANCE_URL?: string
+  INSTANCE_TIMEZONE?: string
+  /** Turns on GIF search in the editor. */
+  GIPHY_KEY?: string
+}

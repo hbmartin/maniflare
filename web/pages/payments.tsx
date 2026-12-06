@@ -15,9 +15,9 @@ import { DisplayUser } from 'common/api/user-types'
 import { AmountInput } from 'web/components/widgets/amount-input'
 import { api } from 'web/lib/api/api'
 import { useUser } from 'web/hooks/use-user'
-import { ENV_CONFIG, isAdminId } from 'common/envs/constants'
+import { instanceUrl } from 'common/instance-origin'
 import { uniq } from 'lodash'
-import { useDisplayUserById, useUsers } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById, useUsers } from 'web/hooks/use-users'
 import { UserLink } from 'web/components/widgets/user-link'
 import {
   QrcodeIcon,
@@ -26,7 +26,7 @@ import {
   ArrowDownIcon,
   PaperAirplaneIcon,
 } from '@heroicons/react/outline'
-import { User } from 'web/lib/firebase/users'
+import { User } from 'common/user'
 import { Avatar } from 'web/components/widgets/avatar'
 import { formatSpice, formatWithToken } from 'common/util/format'
 import { Linkify } from 'web/components/widgets/linkify'
@@ -338,13 +338,11 @@ export const PaymentsModal = (props: {
   defaultMessage?: string
   defaultAmount?: number
   groupId?: string
-  postId?: string
   onSuccess?: (amount: number) => void
 }) => {
   const {
     fromUser,
     groupId,
-    postId,
     defaultMessage = '',
     defaultAmount = 10,
     onSuccess,
@@ -359,7 +357,7 @@ export const PaymentsModal = (props: {
   const [toUsers, setToUsers] = useState<DisplayUser[]>([])
   const [removedToUser, setRemovedToUser] = useState(false)
   const { canSend, message: cannotSendMessage } = useCanSendMana(fromUser)
-  const isAdmin = isAdminId(fromUser.id)
+  const isAdmin = fromUser.role === 'admin'
 
   useEffect(() => {
     if (toUser) setToUsers([toUser])
@@ -391,9 +389,7 @@ export const PaymentsModal = (props: {
 
           {/* Recipient Section */}
           <Col className="gap-2">
-            <label className="text-ink-600 text-sm font-medium">
-              Recipient
-            </label>
+            <div className="text-ink-600 text-sm font-medium">Recipient</div>
             {toUser && !removedToUser ? (
               <div className="border-ink-200 dark:border-ink-300 bg-canvas-50 flex items-center justify-between rounded-lg border px-4 py-3">
                 <Row className="items-center gap-3">
@@ -499,7 +495,6 @@ export const PaymentsModal = (props: {
                   amount,
                   message,
                   groupId,
-                  postId,
                   token: 'M$',
                 })
                 setError('')
@@ -541,9 +536,8 @@ export const QRModal = (props: {
   const [message, setMessage] = useState('')
 
   const url =
-    `https://${ENV_CONFIG.domain}/${user.username}?tab=payments&a=${
-      amount ?? 10
-    }` + (message && `&msg=${encodeURIComponent(message)}`)
+    instanceUrl(`/${user.username}?tab=payments&a=${amount ?? 10}`) +
+    (message && `&msg=${encodeURIComponent(message)}`)
 
   return (
     <Modal open={show} setOpen={setShow} size="sm">
@@ -577,10 +571,14 @@ export const QRModal = (props: {
             </summary>
             <Col className="mt-4 gap-4">
               <Col className="gap-2">
-                <label className="text-ink-600 text-sm font-medium">
+                <label
+                  htmlFor="default-amount"
+                  className="text-ink-600 text-sm font-medium"
+                >
                   Default Amount
                 </label>
                 <AmountInput
+                  id="default-amount"
                   amount={amount}
                   onChangeAmount={setAmount}
                   placeholder="10"
@@ -588,10 +586,14 @@ export const QRModal = (props: {
                 />
               </Col>
               <Col className="gap-2">
-                <label className="text-ink-600 text-sm font-medium">
+                <label
+                  htmlFor="default-message"
+                  className="text-ink-600 text-sm font-medium"
+                >
                   Default Message
                 </label>
                 <ExpandingInput
+                  id="default-message"
                   placeholder="What this transaction is for (e.g. tacos)"
                   className="min-h-[60px] w-full !py-3 text-sm"
                   value={message}

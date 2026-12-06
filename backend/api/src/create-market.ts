@@ -1,12 +1,8 @@
+import { DAY_MS } from 'common/util/time'
+import { convertUser } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { onCreateMarket } from 'api/helpers/on-create-market'
-import {
-  DEV_HOUSE_LIQUIDITY_PROVIDER_ID,
-  HOUSE_LIQUIDITY_PROVIDER_ID,
-} from 'common/antes'
-import {
-  newAccountGateMessage,
-  passesNewAccountGate,
-} from 'shared/new-account-gate'
+import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import {
   createBinarySchema,
   createBountySchema,
@@ -32,14 +28,11 @@ import {
   nativeContractColumnsArray,
 } from 'common/contract'
 import { FREE_MARKET_USER_ID, getAnte } from 'common/economy'
-import { MAX_GROUPS_PER_MARKET } from 'common/group'
+import { GroupRole, MAX_GROUPS_PER_MARKET } from 'common/group'
 import { getAnswerProbsError, getNewContract } from 'common/new-contract'
 import { getMultiNumericAnswerBucketRangeNames } from 'common/number'
 import { getPseudoProbability } from 'common/pseudo-numeric'
 import { STONK_INITIAL_PROB } from 'common/stonk'
-import { convertAnswer } from 'common/supabase/contracts'
-import { convertUser } from 'common/supabase/users'
-import { Row } from 'common/supabase/utils'
 import { removeUndefinedProps } from 'common/util/object'
 import { randomString } from 'common/util/random'
 import { slugify } from 'common/util/slugify'
@@ -49,14 +42,10 @@ import {
   getLinkChildError,
   getLinkParentError,
 } from 'common/market-links'
-import { generateAntes } from 'shared/create-contract-helpers'
-import { getCloseDate } from 'shared/helpers/ai-close-date'
-import { betsQueue } from 'shared/helpers/fn-queue'
+import { planAntes } from 'shared/create-contract-helpers'
+import { NO_OP_SQL } from 'shared/db/statements'
 import { answerToRow } from 'shared/supabase/answers'
-import {
-  generateContractEmbeddings,
-  getContractsDirect,
-} from 'shared/supabase/contracts'
+import { getContractsDirect } from 'shared/supabase/contracts'
 import {
   SupabaseDirectClient,
   createSupabaseDirectClient,
@@ -64,22 +53,17 @@ import {
 } from 'shared/supabase/init'
 import {
   getLinkParentCandidate,
-  lockMarketLinkContracts,
-  lockMarketLinkFundingUser,
   upsertMarketLink,
 } from 'shared/supabase/market-links'
 import { bulkInsertQuery } from 'shared/supabase/utils'
 import { anythingToRichText } from 'shared/tiptap'
-import { runTxnOutsideBetQueue } from 'shared/txn/run-txn'
+import { runTxns } from 'shared/txn/run-txn'
+import { insertLiquidity } from 'shared/supabase/liquidity'
 import {
   addGroupToContract,
   canUserAddGroupToMarket,
 } from 'shared/update-group-contracts-internal'
-import {
-  AUTO_TAG_API_MARKET_CREATIONS,
-  autoTagUntaggedContract,
-} from 'shared/helpers/topic-matching'
-import { htmlToRichText, isProd, log } from 'shared/utils'
+import { htmlToRichText, log } from 'shared/utils'
 import {
   broadcastNewAnswer,
   broadcastNewContract,
@@ -87,33 +71,8 @@ import {
 import { z } from 'zod'
 import { APIError, AuthedUser, type APIHandler } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
+import type { Actor } from 'shared/helpers/auth'
 type Body = ValidatedAPIParams<'market'>
-
-class LinkedCreationFundingBusy extends Error {}
-
-const LINKED_CREATION_MAX_ATTEMPTS = 5
-
-async function retryLinkedCreation<T>(run: () => Promise<T>) {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await run()
-    } catch (error) {
-      // Only the deliberate NOWAIT preflight is retryable here. Never rerun
-      // a creation that has reached ante movement or other side effects.
-      if (!(error instanceof LinkedCreationFundingBusy)) throw error
-      if (attempt + 1 === LINKED_CREATION_MAX_ATTEMPTS)
-        throw new APIError(
-          503,
-          'The funding account is busy. Please try again.'
-        )
-      // The failed transaction and local queue slot have both been released.
-      // Give normal payouts time to finish, with jitter to avoid replicas
-      // retrying together. Four waits total 1.5–3 seconds; no writes retry.
-      const delayMs = 100 * 2 ** attempt * (1 + Math.random())
-      await new Promise((resolve) => setTimeout(resolve, delayMs))
-    }
-  }
-}
 
 export const createMarket: APIHandler<'market'> = onlyUsersWhoCanPerformAction(
   'createMarket',
@@ -122,69 +81,35 @@ export const createMarket: APIHandler<'market'> = onlyUsersWhoCanPerformAction(
     const { groupIds } = body
     const groups = groupIds
       ? await Promise.all(
-          groupIds.map(async (gId) =>
-            getGroupCheckPermissions(pg, gId, auth.uid)
-          )
+          groupIds.map(async (gId) => getGroupCheckPermissions(pg, gId, auth))
         )
       : null
 
     const { contract: market, user } = await createMarketHelper(body, auth)
     // TODO upload answer images to GCP if provided
-    if (groups) {
-      await Promise.allSettled(
-        groups.map(async (g) => {
-          await addGroupToContract(pg, market, g)
+    // The market exists by now, so a Topic that can't be added is logged
+    // rather than failing the request.
+    for (const g of groups ?? []) {
+      await addGroupToContract(pg, market, g).catch((e: unknown) =>
+        log.error('Could not add a new market to a topic', {
+          contractId: market.id,
+          groupId: g.id,
+          error: e instanceof Error ? e.message : String(e),
         })
       )
     }
-    // Should have the embedding ready for the related contracts cache
     return {
       result: toLiteMarket(market),
       continue: async () => {
-        const embedding = await generateContractEmbeddings(market, pg).catch(
-          (e) =>
-            log.error(
-              `Failed to generate embeddings, returning ${market.id} `,
-              e
-            )
-        )
         broadcastNewContract(market, user)
         if ('answers' in market) {
           market.answers.forEach(broadcastNewAnswer)
         }
-        await onCreateMarket(market, embedding)
-        await maybeAutoTagApiMarket(pg, market, groupIds)
+        await onCreateMarket(market)
       },
     }
   }
 )
-
-// API counterpart to the web UI's getSimilarGroupsToContract suggester,
-// for markets created without groupIds. On; AUTO_TAG_API_MARKET_CREATIONS is
-// the kill switch.
-async function maybeAutoTagApiMarket(
-  pg: SupabaseDirectClient,
-  market: Contract,
-  groupIdsProvided: string[] | null | undefined
-) {
-  if (!AUTO_TAG_API_MARKET_CREATIONS) return
-  if (groupIdsProvided && groupIdsProvided.length > 0) return
-  if (market.visibility !== 'public') return
-  if (market.outcomeType === 'STONK' || market.outcomeType === 'POLL') return
-
-  try {
-    const matches = await autoTagUntaggedContract(pg, market)
-    if (matches.length > 0) {
-      log(
-        `Auto-tagged API market ${market.id} with: ${matches
-          .map((m) => m.slug)
-          .join(', ')}`
-      )
-    }
-  } catch (err) {
-    log.error('Auto-tag failed for market ' + market.id, { err })
-  }
-}
 
 export async function createMarketHelper(body: Body, auth: AuthedUser) {
   const {
@@ -196,8 +121,6 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
     closeTime: closeTimeRaw,
     outcomeType,
     extraLiquidity,
-    isTwitchContract,
-    utcOffset,
     min,
     max,
     initialProb,
@@ -209,9 +132,6 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
     isAutoBounty,
     visibility,
     idempotencyKey,
-    sportsStartTimestamp,
-    sportsEventId,
-    sportsLeague,
     answerShortTexts,
     answerImageUrls,
     answerProbs,
@@ -281,11 +201,9 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
     canInheritLinkedCloseTime(outcomeType)
   const defaultCloseTime = neverCloses
     ? undefined
-    : await getCloseTimestamp(
+    : getCloseTimestamp(
         shouldInheritCloseTime ? linkParentCloseTime : closeTimeRaw,
-        question,
-        outcomeType,
-        utcOffset
+        outcomeType
       )
 
   if (
@@ -295,212 +213,157 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
     throw new APIError(400, 'Question must close in the future')
 
   const isFree = userId === FREE_MARKET_USER_ID && totalMarketCost <= 100
-  const house = isProd()
-    ? HOUSE_LIQUIDITY_PROVIDER_ID
-    : DEV_HOUSE_LIQUIDITY_PROVIDER_ID
-  const providerId = isFree ? house : userId
-  // Resolution pays users before updating the parent. Share its queue key
-  // locally; the NOWAIT payer preflight prevents the inverse lock order
-  // from deadlocking across replicas.
-  const queueDependencies = linkedToContractId
-    ? [userId, linkedToContractId]
-    : [userId]
+  const providerId = isFree ? HOUSE_LIQUIDITY_PROVIDER_ID : userId
+  // In the write coordinator: reads, then the Market and its antes, written
+  // in one batch.
+  return pg.tx(async (tx) => {
+    let closeTime = defaultCloseTime
+    if (linkedToContractId) {
+      // upsertMarketLink checks again at commit that the parent can
+      // still take a child.
+      const parent = await getLinkParentCandidate(tx, linkedToContractId)
+      const linkError = getLinkParentError(parent)
+      if (linkError) throw new APIError(400, linkError)
+      if (shouldInheritCloseTime)
+        closeTime =
+          parent?.closeTime ??
+          (NO_CLOSE_TIME_TYPES.includes(outcomeType)
+            ? undefined
+            : defaultCloseTime)
+    }
+    if (
+      closeTime !== undefined &&
+      (!Number.isFinite(closeTime) || closeTime <= Date.now())
+    )
+      throw new APIError(400, 'Question must close in the future')
 
-  const enqueueCreation = <T>(run: () => Promise<T>) => {
-    const attempt = () => betsQueue.enqueueFn(run, queueDependencies)
-    return linkedToContractId ? retryLinkedCreation(attempt) : attempt()
-  }
-  return await enqueueCreation(async () => {
-    return pg.tx(async (tx) => {
-      let closeTime = defaultCloseTime
-      if (linkedToContractId) {
-        // The child does not exist yet. Lock the existing parent before any
-        // inserts or funds move, then reread using a fresh statement snapshot.
-        await lockMarketLinkContracts(tx, [linkedToContractId])
-        const parent = await getLinkParentCandidate(tx, linkedToContractId)
-        const linkError = getLinkParentError(parent)
-        if (linkError) throw new APIError(400, linkError)
-        if (shouldInheritCloseTime)
-          closeTime =
-            parent?.closeTime ??
-            (NO_CLOSE_TIME_TYPES.includes(outcomeType)
-              ? undefined
-              : defaultCloseTime)
-      }
-      if (
-        closeTime !== undefined &&
-        (!Number.isFinite(closeTime) || closeTime <= Date.now())
-      )
-        throw new APIError(400, 'Question must close in the future')
+    const proposedSlug = slugify(question)
 
-      if (linkedToContractId) {
-        try {
-          await lockMarketLinkFundingUser(tx, providerId)
-        } catch (error: unknown) {
-          if (
-            typeof error === 'object' &&
-            error !== null &&
-            'code' in error &&
-            error.code === '55P03'
-          )
-            throw new LinkedCreationFundingBusy()
-          throw error
-        }
-      }
-
-      const proposedSlug = slugify(question)
-
-      const userAndSlugResult = await tx.multi(
-        `select * from users where id = $1 limit 1;
+    const userAndSlugResult = await tx.multi(
+      `select * from users where id = $1 limit 1;
         select 1 from contracts where slug = $2 limit 1;`,
-        [userId, proposedSlug]
-      )
-      const user = first(userAndSlugResult[0].map(convertUser))
-      if (!user) throw new APIError(401, 'Your account was not found')
+      [userId, proposedSlug]
+    )
+    const user = first(userAndSlugResult[0].map(convertUser))
+    if (!user) throw new APIError(401, 'Your account was not found')
 
-      // Creating unlisted markets is a new-account anti-spam gate, not a
-      // bonus gate.
-      if (
-        visibility === 'unlisted' &&
-        !(await passesNewAccountGate(tx, user))
-      ) {
+    if (!isFree && totalMarketCost > user.balance)
+      throw new APIError(403, `Balance must be at least ${totalMarketCost}.`)
+    if (isFree) {
+      const contractsToday = await tx.oneOrNone(
+        `select count(*) as count from contracts where creator_id = $1 and created_time > $2`,
+        [userId, Date.now() - DAY_MS]
+      )
+      if (contractsToday && contractsToday.count >= 5)
         throw new APIError(
           403,
-          newAccountGateMessage('Creating unlisted markets')
+          'Tumblingnomics has reached its breaking point. No more free markets today.'
         )
-      }
+    }
+    const isCursedUser = user.name === 'Rima Akter'
 
-      if (!isFree && totalMarketCost > user.balance)
-        throw new APIError(403, `Balance must be at least ${totalMarketCost}.`)
-      if (isFree) {
-        const contractsToday = await tx.oneOrNone(
-          `select count(*) from contracts where creator_id = $1 and created_time > now() - interval '1 day'`,
-          [userId]
-        )
-        if (contractsToday && contractsToday.count >= 5)
-          throw new APIError(
-            403,
-            'Tumblingnomics has reached its breaking point. No more free markets today.'
-          )
-      }
-      const isCursedUser = user.name === 'Rima Akter'
+    const slug = getSlug(!!first(userAndSlugResult[1]), proposedSlug)
 
-      const slug = getSlug(!!first(userAndSlugResult[1]), proposedSlug)
-
-      const contract = getNewContract(
-        removeUndefinedProps({
-          id: idempotencyKey ?? randomString(),
-          slug,
-          creator: user,
-          question,
-          outcomeType,
-          description:
-            typeof description !== 'string' && description
-              ? description
-              : anythingToRichText({
-                  raw: description,
-                  html: descriptionHtml,
-                  markdown: descriptionMarkdown,
-                  jsonString: descriptionJson,
-                  // default: use a single empty space as the description
-                }) ?? htmlToRichText(`<p> </p>`),
-          initialProb: initialProb ?? 50,
-          ante,
-          closeTime,
-          visibility: isCursedUser ? 'unlisted' : visibility,
-          isTwitchContract,
-          min: min ?? 0,
-          max: max ?? 0,
-          isLogScale: isLogScale ?? false,
-          answers: answers ?? [],
-          answerShortTexts,
-          answerImageUrls,
-          answerProbs,
-          addAnswersMode,
-          shouldAnswersSumToOne,
-          isAutoBounty,
-          token: 'MANA',
-          sportsStartTimestamp,
-          sportsEventId,
-          sportsLeague,
-          takerAPIOrdersDisabled,
-          unit: unit ?? '',
-          midpoints: midpoints,
-          timezone: timezone,
-          voterVisibility: voterVisibility as PollVoterVisibility | undefined,
-          pollType: pollType as PollType | undefined,
-          maxSelections: maxSelections,
-        })
-      )
-      // Moderation can override the requested visibility. Check the actual
-      // child before inserting it or moving any mana.
-      if (linkedToContractId) {
-        const childError = getLinkChildError({
-          visibility: contract.visibility,
-          deleted: !!contract.deleted,
-          childCount: 0,
-        })
-        if (childError) throw new APIError(400, childError)
-      }
-      const nativeColumns = nativeContractColumnsArray.filter(
-        (column) => column !== 'data'
-      )
-      const nativeValues = nativeColumns.map((column) => {
-        const camelKey = camelCase(column) as keyof Contract
-        return camelKey in contract ? contract[camelKey] : null
+    const contract = getNewContract(
+      removeUndefinedProps({
+        id: idempotencyKey ?? randomString(),
+        slug,
+        creator: user,
+        question,
+        outcomeType,
+        description:
+          typeof description !== 'string' && description
+            ? description
+            : anythingToRichText({
+                raw: description,
+                html: descriptionHtml,
+                markdown: descriptionMarkdown,
+                jsonString: descriptionJson,
+                // default: use a single empty space as the description
+              }) ?? htmlToRichText(`<p> </p>`),
+        initialProb: initialProb ?? 50,
+        ante,
+        closeTime,
+        visibility: isCursedUser ? 'unlisted' : visibility,
+        min: min ?? 0,
+        max: max ?? 0,
+        isLogScale: isLogScale ?? false,
+        answers: answers ?? [],
+        answerShortTexts,
+        answerImageUrls,
+        answerProbs,
+        addAnswersMode,
+        shouldAnswersSumToOne,
+        isAutoBounty,
+        token: 'MANA',
+        takerAPIOrdersDisabled,
+        unit: unit ?? '',
+        midpoints: midpoints,
+        timezone: timezone,
+        voterVisibility: voterVisibility as PollVoterVisibility | undefined,
+        pollType: pollType as PollType | undefined,
+        maxSelections: maxSelections,
       })
-      const nativeKeys = nativeColumns.map(camelCase)
+    )
+    // Moderation can override the requested visibility. Check the actual
+    // child before inserting it or moving any mana.
+    if (linkedToContractId) {
+      const childError = getLinkChildError({
+        visibility: contract.visibility,
+        deleted: !!contract.deleted,
+        childCount: 0,
+      })
+      if (childError) throw new APIError(400, childError)
+    }
+    // The antes set the Market's totals, so plan them before writing it.
+    const { provisions, txns } = planAntes(
+      providerId,
+      contract,
+      ante,
+      totalMarketCost
+    )
+    const nativeColumns = nativeContractColumnsArray.filter(
+      (column) => column !== 'data'
+    )
+    const nativeValues = nativeColumns.map((column) => {
+      const camelKey = camelCase(column) as keyof Contract
+      return camelKey in contract ? contract[camelKey] : null
+    })
+    const nativeKeys = nativeColumns.map(camelCase)
 
-      const contractDataToInsert = Object.fromEntries(
-        Object.entries(contract).filter(([key]) => !nativeKeys.includes(key))
-      )
-      const insertAnswersQuery = isMultiCpmm(contract)
-        ? bulkInsertQuery('answers', contract.answers.map(answerToRow), true)
-        : 'select 1 where false'
-      const contractQuery = pgp.as.format(
-        `insert into contracts
+    const contractDataToInsert = Object.fromEntries(
+      Object.entries(contract).filter(([key]) => !nativeKeys.includes(key))
+    )
+    const insertAnswersQuery = isMultiCpmm(contract)
+      ? bulkInsertQuery('answers', contract.answers.map(answerToRow), false)
+      : NO_OP_SQL
+    const contractQuery = pgp.as.format(
+      `insert into contracts
         (id, data, ${nativeColumns.join(',')})
          values ($1, $2, ${nativeValues.map((_, i) => `$${i + 3}`)});`,
-        [contract.id, JSON.stringify(contractDataToInsert), ...nativeValues]
-      )
-      const result = await tx.multi(
-        `${contractQuery};
-       ${insertAnswersQuery};`
-      )
+      [contract.id, JSON.stringify(contractDataToInsert), ...nativeValues]
+    )
+    await runTxns(tx, txns)
+    await tx.multi(`${contractQuery};\n${insertAnswersQuery};`)
+    for (const provision of provisions) await insertLiquidity(tx, provision)
 
-      if (result[1].length > 0 && isMultiCpmm(contract)) {
-        contract.answers = result[1].map(convertAnswer)
-      }
-      await runTxnOutsideBetQueue(tx, {
-        fromId: providerId,
-        fromType: 'USER',
-        toId: contract.id,
-        toType: 'CONTRACT',
-        amount: ante,
-        token: 'M$',
-        category: 'CREATE_CONTRACT_ANTE',
-      })
-
-      log('created contract ', {
-        userUserName: user.username,
-        userId: user.id,
-        question,
-        ante: ante || 0,
-      })
-
-      await generateAntes(tx, providerId, contract, ante, totalMarketCost)
-
-      if (linkedToContractId) {
-        await upsertMarketLink(tx, {
-          childId: contract.id,
-          parentId: linkedToContractId,
-          relation: linkRelation ?? 'related',
-          createdBy: userId,
-        })
-      }
-
-      return { contract, user }
+    log('created contract ', {
+      userUserName: user.username,
+      userId: user.id,
+      question,
+      ante: ante || 0,
     })
+
+    if (linkedToContractId) {
+      await upsertMarketLink(tx, {
+        childId: contract.id,
+        parentId: linkedToContractId,
+        relation: linkRelation ?? 'related',
+        createdBy: userId,
+      })
+    }
+
+    return { contract, user }
   })
 }
 
@@ -516,20 +379,17 @@ async function getDuplicateSubmissionUrl(
   return undefined
 }
 
-async function getCloseTimestamp(
+function getCloseTimestamp(
   closeTime: number | Date | undefined,
-  question: string,
-  outcomeType: OutcomeType,
-  utcOffset?: number
-): Promise<number | undefined> {
+  outcomeType: OutcomeType
+): number | undefined {
   if (closeTime) {
     return typeof closeTime === 'number' ? closeTime : closeTime.getTime()
   }
   if (NO_CLOSE_TIME_TYPES.includes(outcomeType)) {
     return closeTime
   }
-  const aiResult = await getCloseDate(question, utcOffset)
-  return aiResult?.closeTime ?? Date.now() + 7 * 24 * 60 * 60 * 1000
+  return Date.now() + 7 * 24 * 60 * 60 * 1000
 }
 
 const getSlug = (preexistingContract: boolean, proposedSlug: string) => {
@@ -549,14 +409,9 @@ function validateMarketBody(body: Body) {
     outcomeType,
     groupIds,
     visibility = 'public',
-    isTwitchContract,
-    utcOffset,
     extraLiquidity,
     liquidityTier,
     idempotencyKey,
-    sportsStartTimestamp,
-    sportsEventId,
-    sportsLeague,
     takerAPIOrdersDisabled,
   } = body
 
@@ -746,8 +601,6 @@ function validateMarketBody(body: Body) {
     groupIds,
     visibility,
     extraLiquidity,
-    isTwitchContract,
-    utcOffset,
     min,
     max,
     initialProb,
@@ -759,9 +612,6 @@ function validateMarketBody(body: Body) {
     isAutoBounty,
     liquidityTier,
     idempotencyKey,
-    sportsStartTimestamp,
-    sportsEventId,
-    sportsLeague,
     answerShortTexts,
     answerImageUrls,
     answerProbs,
@@ -792,10 +642,11 @@ function validateMarketType<T extends z.ZodType>(
 async function getGroupCheckPermissions(
   pg: SupabaseDirectClient,
   groupId: string,
-  userId: string
+  actor: Actor
 ) {
+  const userId = actor.uid
   const result = await pg.oneOrNone<
-    Row<'groups'> & { member_role: string | null }
+    Row<'groups'> & { member_role: GroupRole | null }
   >(
     `
     select g.*, gm.role as member_role
@@ -823,6 +674,7 @@ async function getGroupCheckPermissions(
   if (
     !canUserAddGroupToMarket({
       userId,
+      userRole: actor.role,
       group,
       membership,
     })

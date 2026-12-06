@@ -1,14 +1,10 @@
 import { PollContract, PollType } from 'common/contract'
 import { PollOption } from 'common/poll-option'
 import { createVotedOnPollNotification } from 'shared/create-notification'
-import { pollQueue } from 'shared/helpers/fn-queue'
-import { updateContract } from 'shared/supabase/contracts'
+import { updateData } from 'shared/supabase/utils'
+import { broadcastUpdatedContract } from 'shared/websockets/helpers'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  getContract,
-  getUser,
-  revalidateContractStaticProps,
-} from 'shared/utils'
+import { getContract, getUser } from 'shared/utils'
 import { APIError, APIHandler } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 
@@ -16,22 +12,13 @@ export const castpollvote: APIHandler<'cast-poll-vote'> =
   onlyUsersWhoCanPerformAction('pollVote', async (props, auth) => {
     const { contractId, voteId, voteIds, rankedVoteIds } = props
 
-    const result = await pollQueue.enqueueFn(
-      () =>
-        castPollVoteMain(contractId, auth.uid, {
-          voteId,
-          voteIds,
-          rankedVoteIds,
-        }),
-      [contractId]
-    )
-
-    // Fire-and-forget the continue function (revalidate static props)
-    result
-      .continue()
-      .catch((e) => console.error('castpollvote continue error', e))
-
-    return result.result
+    // In the write coordinator, so two votes can't count from the same
+    // read of the poll.
+    return await castPollVoteMain(contractId, auth.uid, {
+      voteId,
+      voteIds,
+      rankedVoteIds,
+    })
   })
 
 type VoteInput = {
@@ -66,9 +53,9 @@ const castPollVoteMain = async (
 
     // Check if user has already voted
     const hasVoted = await t.oneOrNone(
-      `select 1 as exists from votes where contract_id = $1 and user_id = $2`,
+      `select 1 as voted from votes where contract_id = $1 and user_id = $2`,
       [contractId, userId],
-      (r) => r?.exists
+      (r) => r?.voted
     )
 
     if (hasVoted) {
@@ -147,10 +134,17 @@ const castPollVoteMain = async (
     })
 
     // Update contract with new vote counts
-    await updateContract(t, contractId, {
+    const update = {
       options: updatedOptions,
       uniqueBettorCount: contract.uniqueBettorCount + 1,
-    })
+    }
+    await updateData(t, 'contracts', 'id', { id: contractId, ...update })
+    t.afterCommit(() =>
+      broadcastUpdatedContract(contract.visibility, {
+        id: contractId,
+        ...update,
+      })
+    )
 
     // Create vote rows
     // For multi-select/ranked-choice, we create one row per option voted
@@ -176,12 +170,9 @@ const castPollVoteMain = async (
       ? res.votedOptions[0]?.text ?? ''
       : res.votedOptions.map((o) => o.text).join(', ')
 
-  await createVotedOnPollNotification(user, notificationText, res.contract)
-
   return {
-    result: { status: 'success', voteId: res.id },
-    continue: async () => {
-      await revalidateContractStaticProps(res.contract)
-    },
+    result: { status: 'success' as const, voteId: res.id },
+    continue: () =>
+      createVotedOnPollNotification(user, notificationText, res.contract),
   }
 }

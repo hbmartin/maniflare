@@ -5,94 +5,51 @@ import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import clsx from 'clsx'
 import { FullMarketSearchResult } from 'common/api/market-search-types'
 import { FullUser } from 'common/api/user-types'
-import { APIError } from 'common/api/utils'
 import { Contract, isMultiCpmm } from 'common/contract'
-import {
-  BrowseMode,
-  normalizeBrowseChange,
-} from 'common/browse-personalization'
-import {
-  DISCOVERY_EXPERIMENT_ACTIVE_VARIANTS,
-  DISCOVERY_EXPERIMENT_NAME,
-  DISCOVERY_EXPOSURE_EVENT,
-  DISCOVERY_RESULTS_EVENT,
-  DISCOVERY_SEARCH_ABORT_EVENT,
-  DISCOVERY_SEARCH_ERROR_EVENT,
-  DISCOVERY_SEARCH_REQUEST_EVENT,
-  DiscoveryExperimentAssignmentSource,
-  DiscoveryExperimentSurface,
-  DiscoveryExperimentVariant,
-  DiscoveryResultTracking,
-  getDiscoveryQueryLengthBucket,
-} from 'common/discovery-experiment'
 import { LiteGroup } from 'common/group'
 import {
-  getPostSearchThreshold,
-  orderCombinedSearchResults,
-  shouldPreserveBackendMarketOrder,
-} from 'common/search-result-order'
-import {
-  getSearchDiscoveryRetryOptions,
-  getSearchDiscoveryRetryMode,
   getLoadMoreRequestAction,
   getSearchRequestDebounceMs,
-  shouldSendDiscoveryOptions,
   shouldRetryStaleSearchRequest,
 } from 'common/search-request-coordination'
-import { CONTRACTS_PER_SEARCH_PAGE } from 'common/supabase/contracts'
 import { buildArray } from 'common/util/array'
-import { randomString } from 'common/util/random'
-import { capitalize, groupBy, orderBy, sample, uniqBy } from 'lodash'
-import Link from 'next/link'
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { capitalize, groupBy, sample, uniqBy } from 'lodash'
+import { ReactNode, useEffect, useRef, useState } from 'react'
 import { Button } from 'web/components/buttons/button'
 import { AddContractToGroupButton } from 'web/components/topics/add-contract-to-group-modal'
 import { useDebouncedEffect } from 'web/hooks/use-debounced-effect'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { usePersistentQueriesState } from 'web/hooks/use-persistent-query-state'
 import { api, searchGroups } from 'web/lib/api/api'
-import {
-  discoveryParams,
-  DiscoverySearchSession,
-  searchDiscoveryMarkets,
-} from 'web/lib/api/discovery-markets'
 import { track } from 'web/lib/service/analytics'
-import { searchUsers } from 'web/lib/supabase/users'
+import { searchUsers } from 'web/lib/api/users'
 import { Col } from './layout/col'
 import { Row } from './layout/row'
 
 import { APIParams, APIResponse } from 'common/api/schema'
-import { getFollowedGroupsCount } from 'common/supabase/groups'
-import { BinaryDigit } from 'common/tier'
-import { TopLevelPost } from 'common/top-level-post'
 import { SEARCH_TOPICS_TO_SUBTOPICS } from 'common/topics'
 import { removeEmojis } from 'common/util/string'
 import { DAY_MS } from 'common/util/time'
 import { isEqual } from 'lodash'
 import { LoadMoreUntilNotVisible } from 'web/components/widgets/visibility-observer'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
-import {
-  isABTestAssignmentCurrent,
-  useABTestAssignment,
-} from 'web/hooks/use-ab-test'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
-import { useIsAuthorized, useUser } from 'web/hooks/use-user'
-import { db } from 'web/lib/supabase/db'
+import { useUser } from 'web/hooks/use-user'
 import { CombinedResults } from './contract/combined-results'
 import { LoadingContractRow } from './contract/contracts-table'
 import { Spacer } from './layout/spacer'
 import { ContractFilters } from './search/contract-filters'
 import { SearchInput } from './search/search-input'
 import { UserResults } from './search/user-results'
-import { useSweepstakes } from './sweepstakes-provider'
 import { BrowseTopicPills } from './topics/browse-topic-pills'
 import { Carousel } from './widgets/carousel'
 import { LiveRegion } from './widgets/live-region'
 
+const CONTRACTS_PER_SEARCH_PAGE = 40
+
 const USERS_PER_PAGE = 100
 const TOPICS_PER_PAGE = 100
-const MAX_TRACKED_DISCOVERY_ITEMS = 100
 
 export const SORTS = [
   { label: 'Best', value: 'score' },
@@ -112,8 +69,6 @@ export const SORTS = [
   { label: 'Mid %', value: 'prob-50' },
   { label: '🎲 Random!', value: 'random' },
 ] as const
-
-export const SORTS_MIXING_POSTS_AND_MARKETS = ['score', 'newest']
 
 export const predictionMarketSorts = new Set([
   'daily-score',
@@ -159,7 +114,6 @@ export const FILTERS = [
   { label: 'Closing in 90 days', value: 'closing-90-days' },
   { label: 'Closed', value: 'closed' },
   { label: 'Resolved', value: 'resolved' },
-  { label: 'Recently changed', value: 'news' },
   { label: 'Uncertain', value: 'uncertain' },
 ] as const
 
@@ -176,8 +130,6 @@ export const CONTRACT_TYPES = [
   { label: 'Bounty', value: 'BOUNTIED_QUESTION' },
   { label: 'Stock', value: 'STONK' },
   { label: 'Poll', value: 'POLL' },
-  { label: 'Perpetual', value: 'PERP' },
-  { label: 'Posts', value: 'POSTS' },
 ] as const
 
 export const DEFAULT_SORT = 'score'
@@ -201,10 +153,7 @@ export type SearchParams = {
   [FILTER_KEY]: Filter
   [CONTRACT_TYPE_KEY]: ContractTypeType
   [SEARCH_TYPE_KEY]: SearchType
-  [PRIZE_MARKET_KEY]: BinaryDigit
-  [FOR_YOU_KEY]: BinaryDigit
   [TOPIC_FILTER_KEY]: string
-  [SWEEPIES_KEY]: '0' | '1' | '2'
   [GROUP_IDS_KEY]: string
   [LIQUIDITY_KEY]: string // empty string or stringified number
   [HAS_BETS_KEY]: '0' | '1'
@@ -215,58 +164,36 @@ export const SORT_KEY = 's'
 export const FILTER_KEY = 'f'
 export const CONTRACT_TYPE_KEY = 'ct'
 export const SEARCH_TYPE_KEY = 't'
-export const PRIZE_MARKET_KEY = 'p'
-export const FOR_YOU_KEY = 'fy'
 export const MARKET_TIER_KEY = 'mt'
 export const TOPIC_FILTER_KEY = 'tf'
-export const SWEEPIES_KEY = 'sw'
 export const GROUP_IDS_KEY = 'gids'
 export const LIQUIDITY_KEY = 'li'
 export const HAS_BETS_KEY = 'hb'
 
-export type SupabaseAdditionalFilter = {
+export type SearchAdditionalFilter = {
   creatorId?: string
   excludeContractIds?: string[]
   excludeGroupSlugs?: string[]
   excludeUserIds?: string[]
 }
 
-export type SearchState = {
+type SearchState = {
   contracts: FullMarketSearchResult[] | undefined
   users: FullUser[] | undefined
   topics: LiteGroup[] | undefined
   shouldLoadMore: boolean
-  posts: TopLevelPost[] | undefined
-  seenMarketCutoffTime: number | undefined
-  discoveryVariant: DiscoveryExperimentVariant | undefined
-  discoveryAssignmentSource: DiscoveryExperimentAssignmentSource | undefined
-  discoveryAssignmentKey: string | undefined
-  discoverySurface: DiscoveryExperimentSurface | undefined
-  discoveryResultSetId: string | undefined
-  discoveryLoadedPageCount: number
-  discoveryCompatibilityFallback: boolean
-  discoveryAnchorFallback: boolean
-  discoverySemanticEligible: boolean | undefined
-  discoverySemanticMarketCount: number | undefined
-  discoveryInitialLatencyMs: number | undefined
 }
 
 type SearchProps = {
   persistPrefix: string
-  // Analytics identity is stable even when browser storage is account-scoped.
-  discoverySourceComponent?: 'search'
-  sportsDiscovery?: 'home' | 'new'
   defaultSort?: Sort
   defaultFilter?: Filter
   defaultContractType?: ContractTypeType
   defaultSearchType?: SearchType
-  defaultForYou?: '1' | '0'
-  onBrowseModeChange?: (mode: BrowseMode) => void
-  additionalFilter?: SupabaseAdditionalFilter
+  additionalFilter?: SearchAdditionalFilter
   highlightContractIds?: string[]
   onContractClick?: (contract: Contract) => void
   hideActions?: boolean
-  hideSweepsToggle?: boolean
   headerClassName?: string
   isWholePage?: boolean
   // used to determine if search params should be updated in the URL
@@ -323,16 +250,12 @@ export function Search(props: SearchProps) {
     defaultFilter,
     defaultContractType,
     defaultSearchType,
-    defaultForYou,
-    onBrowseModeChange,
     additionalFilter,
     onContractClick,
     hideActions,
-    hideSweepsToggle,
     highlightContractIds,
     headerClassName,
     persistPrefix,
-    discoverySourceComponent,
     isWholePage,
     useUrlParams,
     autoFocus,
@@ -362,59 +285,23 @@ export function Search(props: SearchProps) {
     .slice(0, 30)
 
   const isMobile = useIsMobile()
-  const { prefersPlay, setPrefersPlay } = useSweepstakes()
   const user = useUser()
-  const isAuthorized = useIsAuthorized()
-  // The discovery-v1 experiment has concluded; only control is offered, so
-  // every account and device lands there. The assignment unit is kept so the
-  // discovery_v1 telemetry keeps its shape for the next test.
-  const discoveryAssignment = useABTestAssignment(
-    DISCOVERY_EXPERIMENT_NAME,
-    DISCOVERY_EXPERIMENT_ACTIVE_VARIANTS,
-    {
-      isReady: isAuthorized !== undefined,
-      userId: user?.id,
-    }
-  )
-  const discoveryVariant: DiscoveryExperimentVariant | undefined =
-    discoveryAssignment?.variant
-  const discoveryAssignmentKey = discoveryAssignment
-    ? `${discoveryAssignment.assignmentUnit}:${discoveryAssignment.assignmentId}`
-    : undefined
-  const discoveryAssignmentSource: DiscoveryExperimentAssignmentSource = user
-    ? 'user-hash'
-    : 'device-hash'
   const [searchParams, setSearchParams, isReady] = useSearchQueryState({
     defaultSort,
     defaultFilter,
     defaultContractType,
     defaultSearchType,
-    defaultForYou,
     useUrlParams,
     persistPrefix,
-    // defaultTopicFilter: topicSlug,
-    defaultSweepies: hideSweepsToggle ? '2' : prefersPlay ? '0' : '1',
   })
 
   const query = searchParams[QUERY_KEY]
   const searchType = searchParams[SEARCH_TYPE_KEY]
   const filter = searchParams[FILTER_KEY]
   const contractType = searchParams[CONTRACT_TYPE_KEY]
-  const prizeMarketState = searchParams[PRIZE_MARKET_KEY]
-  const sweepiesState = searchParams[SWEEPIES_KEY]
   const groupIds = searchParams[GROUP_IDS_KEY]
   const hasBets = searchParams[HAS_BETS_KEY] === '1'
-  // const actuallySearchParams = searchParams
   if (topicSlug) searchParams[TOPIC_FILTER_KEY] = topicSlug
-  // if (hideSweepsToggle) actuallySearchParams[SWEEPIES_KEY] = '2'
-
-  useEffect(() => {
-    const isSweeps = sweepiesState === '1'
-    if (prefersPlay !== isSweeps) return
-    setSearchParams({
-      [SWEEPIES_KEY]: prefersPlay ? '0' : '1',
-    })
-  }, [prefersPlay, sweepiesState])
 
   const selectedFollowed = searchParams[TOPIC_FILTER_KEY] === 'followed'
   const showSearchTypes =
@@ -429,28 +316,14 @@ export function Search(props: SearchProps) {
     shouldLoadMore,
     loadMoreContracts,
     refreshContracts,
-    posts,
-    discoveryTracking,
   } = useSearchResults({
     persistPrefix,
-    sportsDiscovery: props.sportsDiscovery,
-    discoverySourceComponent,
     searchParams: searchParams,
     includeUsersAndTopics: showSearchTypes,
-    isReady: isReady && discoveryVariant !== undefined,
-    discoveryVariant,
-    discoveryAssignmentSource,
-    discoveryAssignmentKey,
+    isReady,
     additionalFilter,
   })
   const visible = useIsPageVisible()
-  useTrackDiscoveryExposure({
-    contracts,
-    posts,
-    searchParams,
-    tracking: discoveryTracking,
-    visible,
-  })
   useEffect(() => {
     if (visible && refreshOnVisible) {
       refreshContracts()
@@ -472,32 +345,11 @@ export function Search(props: SearchProps) {
       : `${totalResults} results for ${query}`
 
   const onChange = (changes: Partial<SearchParams>) => {
-    const updatedParams = showTopicsFilterPills
-      ? normalizeBrowseChange(searchParams, changes)
-      : { ...changes }
-
-    if (changes.fy === '0' || changes.fy === '1') {
-      onBrowseModeChange?.(changes.fy === '1' ? 'for-you' : 'all')
-    }
-    if (updatedParams.sw === '0' && sweepiesState === '1') {
-      setPrefersPlay(true)
-    }
-
-    setSearchParams(updatedParams)
+    setSearchParams(changes)
     if (isWholePage) window.scrollTo(0, 0)
   }
 
   const setQuery = (query: string) => onChange({ [QUERY_KEY]: query })
-
-  const answersWithChanges = contracts?.flatMap((c) =>
-    isMultiCpmm(c)
-      ? orderBy(
-          c.answers.filter((a) => Math.abs(a.probChanges.day) > 0.02),
-          (a) => Math.abs(a.probChanges.day),
-          'desc'
-        ).slice(0, 2)
-      : []
-  )
 
   const answersMatchingQuery = contracts?.flatMap((c) =>
     isMultiCpmm(c)
@@ -507,43 +359,26 @@ export function Search(props: SearchProps) {
       : []
   )
   const answersByContractId =
-    answersWithChanges && filter === 'news'
-      ? groupBy(answersWithChanges, 'contractId')
-      : query !== ''
-      ? groupBy(answersMatchingQuery, 'contractId')
-      : undefined
+    query !== '' ? groupBy(answersMatchingQuery, 'contractId') : undefined
   const emptyContractsState =
     props.emptyState ??
-    (filter !== 'all' ||
-    contractType !== 'ALL' ||
-    prizeMarketState === '1' ||
-    sweepiesState === '1' ? (
+    (filter !== 'all' || contractType !== 'ALL' ? (
       <Col className="mt-2 items-center gap-3">
         <span className="text-ink-700 text-center">
-          No {prefersPlay ? 'questions' : 'sweeps questions'} found under this
-          filter.
+          No questions found under this filter.
         </span>
-        <Col className="gap-2">
-          {!prefersPlay && (
-            <Button onClick={() => setPrefersPlay(true)} color="purple">
-              See mana markets
-            </Button>
-          )}
-
-          <Button
-            onClick={() =>
-              onChange({
-                [FILTER_KEY]: 'all',
-                [CONTRACT_TYPE_KEY]: 'ALL',
-                [TOPIC_FILTER_KEY]: '',
-                p: '0',
-              })
-            }
-            color="gray-outline"
-          >
-            Clear filter
-          </Button>
-        </Col>
+        <Button
+          onClick={() =>
+            onChange({
+              [FILTER_KEY]: 'all',
+              [CONTRACT_TYPE_KEY]: 'ALL',
+              [TOPIC_FILTER_KEY]: '',
+            })
+          }
+          color="gray-outline"
+        >
+          Clear filter
+        </Button>
       </Col>
     ) : query ? (
       <NoResults />
@@ -571,16 +406,8 @@ export function Search(props: SearchProps) {
         (subtopic) => groupIds === subtopic.groupIds.join(',')
       )
     : undefined
-  const selectedForYou =
-    !!user &&
-    searchParams[FOR_YOU_KEY] === '1' &&
-    !groupIds &&
-    !searchParams[TOPIC_FILTER_KEY]
   const selectedAll =
-    !selectedForYou &&
-    !selectedTopic &&
-    !selectedFollowed &&
-    !searchParams[TOPIC_FILTER_KEY]
+    !selectedTopic && !selectedFollowed && !searchParams[TOPIC_FILTER_KEY]
   const {
     data: followedGroupsData,
     loading: isLoadingFollowedGroups,
@@ -600,8 +427,8 @@ export function Search(props: SearchProps) {
   // Refresh the followed count when the page is visible
   useEffect(() => {
     if (visible && selectedFollowed && user?.id) {
-      getFollowedGroupsCount(db, user?.id).then((count) => {
-        setFollowedCount(count)
+      api('get-my-group-roles', {}).then((memberships) => {
+        setFollowedCount(memberships.length)
       })
     }
   }, [visible, selectedFollowed, user?.id])
@@ -654,11 +481,9 @@ export function Search(props: SearchProps) {
                   selectedAll ? 'text-primary-600' : 'text-ink-500'
                 )}
                 onClick={() => {
-                  if (selectedAll) onBrowseModeChange?.('all')
                   if (!selectedAll) {
                     track('select search topic', { topic: 'all' })
                     const changes: Partial<SearchParams> = {
-                      [FOR_YOU_KEY]: '0',
                       [GROUP_IDS_KEY]: '',
                       [TOPIC_FILTER_KEY]: '',
                     }
@@ -668,22 +493,6 @@ export function Search(props: SearchProps) {
               >
                 All
               </button>
-              {!!user?.id && (
-                <button
-                  type="button"
-                  aria-pressed={selectedForYou}
-                  className={clsx(
-                    'shrink-0 whitespace-nowrap font-medium',
-                    selectedForYou ? 'text-primary-600' : 'text-ink-500'
-                  )}
-                  onClick={() => {
-                    track('select search topic', { topic: 'for-you' })
-                    onChange({ [FOR_YOU_KEY]: '1', [QUERY_KEY]: '' })
-                  }}
-                >
-                  For You
-                </button>
-              )}
               <Carousel
                 fadeEdges
                 showArrowsOnHover
@@ -710,51 +519,6 @@ export function Search(props: SearchProps) {
                     Followed
                   </button>
                 )}
-                <Link
-                  href="/sports"
-                  onClick={() =>
-                    track('select search topic', { topic: 'sports' })
-                  }
-                  className={clsx(
-                    'shrink-0 self-center whitespace-nowrap rounded-full px-2.5 py-0.5 font-medium',
-                    // Turf to leather: the brown is the league label's
-                    // saddle brown (SPORTS_LEAGUE_LABEL_CLASS), tinted to
-                    // sit with the other pills' pastels.
-                    'bg-gradient-to-r from-green-100 to-[#8b4513]/25 dark:from-green-900/50 dark:to-[#8b4513]/50',
-                    'text-ink-700 ring-ink-200 ring-1',
-                    'transition-all hover:brightness-105'
-                  )}
-                >
-                  Sports
-                </Link>
-                <Link
-                  href="/election"
-                  onClick={() =>
-                    track('select search topic', { topic: 'elections' })
-                  }
-                  className={clsx(
-                    'shrink-0 self-center whitespace-nowrap rounded-full px-2.5 py-0.5 font-medium',
-                    'bg-gradient-to-r from-blue-100 to-rose-100 dark:from-blue-900/50 dark:to-rose-900/50',
-                    'text-ink-700 ring-ink-200 ring-1',
-                    'transition-all hover:brightness-105'
-                  )}
-                >
-                  Elections
-                </Link>
-                <Link
-                  href="/perps"
-                  onClick={() =>
-                    track('select search topic', { topic: 'perps' })
-                  }
-                  className={clsx(
-                    'shrink-0 self-center whitespace-nowrap rounded-full px-2.5 py-0.5 font-medium',
-                    'bg-gradient-to-r from-teal-100 to-indigo-100 dark:from-teal-900/50 dark:to-indigo-900/50',
-                    'text-ink-700 ring-ink-200 ring-1',
-                    'transition-all hover:brightness-105'
-                  )}
-                >
-                  Perps
-                </Link>
                 {ALL_PARENT_TOPICS.map((topic) => (
                   <button
                     key={topic}
@@ -779,9 +543,7 @@ export function Search(props: SearchProps) {
                       }
                     }}
                   >
-                    {removeEmojis(topic) === 'Sports'
-                      ? 'Sports topics'
-                      : removeEmojis(topic)}
+                    {removeEmojis(topic)}
                   </button>
                 ))}
                 {showHotTopics &&
@@ -817,8 +579,8 @@ export function Search(props: SearchProps) {
         {!hideSearch && (
           <>
             <div id={searchInstructionsId} className="sr-only">
-              Search for markets, users, topics, and posts. Results update below
-              as you type.
+              Search for markets, users, and topics. Results update below as you
+              type.
             </div>
             <SearchInput
               value={query}
@@ -830,7 +592,7 @@ export function Search(props: SearchProps) {
                   ? 'Search questions'
                   : isMobile
                   ? 'Search'
-                  : 'Search questions, users, topics, and posts'
+                  : 'Search questions, users, and topics'
               }
               // eslint-disable-next-line jsx-a11y/no-autofocus -- intentional: only true when opening the search popover, where focusing the input is expected
               autoFocus={autoFocus}
@@ -907,7 +669,6 @@ export function Search(props: SearchProps) {
             className={
               searchType && searchType !== 'Questions' ? 'invisible' : ''
             }
-            hideSweepsToggle={hideSweepsToggle}
             extraFilterPills={extraFilterPills}
           />
         )}
@@ -1003,26 +764,19 @@ export function Search(props: SearchProps) {
         )}
 
         {searchError && (
-          <SearchErrorNotice
-            onRetry={retrySearch}
-            loading={loading}
-            onBrowseAll={
-              selectedForYou ? () => onChange({ fy: '0' }) : undefined
-            }
-          />
+          <SearchErrorNotice onRetry={retrySearch} loading={loading} />
         )}
-        {!contracts && !posts ? (
+        {!contracts ? (
           searchError ? null : (
             <LoadingContractResults />
           )
-        ) : contracts?.length === 0 && posts?.length === 0 ? (
+        ) : contracts.length === 0 ? (
           emptyContractsState
         ) : (
           <>
-            {contracts || posts ? (
+            {contracts ? (
               <CombinedResults
-                contracts={contracts ?? []}
-                posts={posts ?? []}
+                contracts={contracts}
                 searchParams={searchParams}
                 onContractClick={onContractClick}
                 highlightContractIds={highlightContractIds}
@@ -1030,8 +784,6 @@ export function Search(props: SearchProps) {
                 hideAvatars={hideAvatars}
                 hideActions={hideActions}
                 hasBets={hasBets}
-                discoveryVariant={discoveryVariant}
-                discoveryTracking={discoveryTracking}
               />
             ) : null}
             {!searchError && (
@@ -1083,22 +835,14 @@ export const LoadingContractResults = () => {
 export const SearchErrorNotice = (props: {
   onRetry: () => void
   loading: boolean
-  onBrowseAll?: () => void
 }) => {
-  const { onRetry, loading, onBrowseAll } = props
+  const { onRetry, loading } = props
   return (
     <Col role="alert" className="text-ink-700 my-6 items-center gap-3">
       <span>Questions couldn’t load. Please try again.</span>
-      <Row className="gap-2">
-        <Button color="gray-outline" onClick={onRetry} loading={loading}>
-          Retry
-        </Button>
-        {onBrowseAll && (
-          <Button color="gray-outline" onClick={onBrowseAll}>
-            Browse All
-          </Button>
-        )}
-      </Row>
+      <Button color="gray-outline" onClick={onRetry} loading={loading}>
+        Retry
+      </Button>
     </Col>
   )
 }
@@ -1109,10 +853,7 @@ export const NoMoreResults = (props: {
 }) => {
   const { params, onChange } = props
   const showReset =
-    params[FILTER_KEY] !== 'all' ||
-    params[CONTRACT_TYPE_KEY] !== 'ALL' ||
-    params[PRIZE_MARKET_KEY] === '1'
-  // params[SWEEPIES_KEY] === '1' //TODO
+    params[FILTER_KEY] !== 'all' || params[CONTRACT_TYPE_KEY] !== 'ALL'
 
   return (
     <div className="text-ink-500 mx-2 my-8 text-center">
@@ -1124,8 +865,6 @@ export const NoMoreResults = (props: {
             onChange({
               [FILTER_KEY]: 'all',
               [CONTRACT_TYPE_KEY]: 'ALL',
-              [PRIZE_MARKET_KEY]: '0',
-              // [SWEEPIES_KEY]: '0',
             })
           }}
         >
@@ -1141,57 +880,20 @@ const FRESH_SEARCH_CHANGED_STATE: SearchState = {
   users: undefined,
   topics: undefined,
   shouldLoadMore: true,
-  posts: undefined,
-  seenMarketCutoffTime: undefined,
-  discoveryVariant: undefined,
-  discoveryAssignmentSource: undefined,
-  discoveryAssignmentKey: undefined,
-  discoverySurface: undefined,
-  discoveryResultSetId: undefined,
-  discoveryLoadedPageCount: 0,
-  discoveryCompatibilityFallback: false,
-  discoveryAnchorFallback: false,
-  discoverySemanticEligible: undefined,
-  discoverySemanticMarketCount: undefined,
-  discoveryInitialLatencyMs: undefined,
 }
 
 export const useSearchResults = (props: {
   persistPrefix: string
-  discoverySourceComponent?: 'search'
-  sportsDiscovery?: 'home' | 'new'
   searchParams: SearchParams
   includeUsersAndTopics: boolean
   isReady: boolean
-  discoveryVariant?: DiscoveryExperimentVariant
-  discoveryAssignmentSource?: DiscoveryExperimentAssignmentSource
-  discoveryAssignmentKey?: string
-  additionalFilter?: SupabaseAdditionalFilter
+  additionalFilter?: SearchAdditionalFilter
 }) => {
-  const {
-    persistPrefix,
-    discoverySourceComponent = persistPrefix === 'search'
-      ? 'search'
-      : undefined,
-    searchParams,
-    isReady,
-    discoveryVariant,
-    discoveryAssignmentSource,
-    discoveryAssignmentKey,
-    additionalFilter,
-  } = props
-  // The treatment still applies to every Search instance, but the primary
-  // experiment scorecard is Browse-only. Avoid multiplying user_events write
-  // volume for embedded/topic search instances that the analysis excludes.
-  const trackDiscoveryExperiment = discoverySourceComponent !== undefined
+  const { persistPrefix, searchParams, isReady, additionalFilter } = props
 
-  const resultPrefix = props.sportsDiscovery
-    ? persistPrefix + '-' + props.sportsDiscovery
-    : persistPrefix
-  const discoverySession = useRef<DiscoverySearchSession>({})
   const [state, setState] = usePersistentInMemoryState<SearchState>(
     FRESH_SEARCH_CHANGED_STATE,
-    `${resultPrefix}-supabase-contract-search`
+    `${persistPrefix}-contract-search`
   )
   const [loading, setLoading] = useState(false)
   const [failedSearch, setFailedSearch] = useState<{
@@ -1201,20 +903,20 @@ export const useSearchResults = (props: {
   const [lastSearchParams, setLastSearchParams] =
     usePersistentInMemoryState<SearchParams | null>(
       null,
-      `${resultPrefix}-last-search-params`
+      `${persistPrefix}-last-search-params`
     )
 
   const requestId = useRef(0)
   const paramsGeneration = useRef(0)
-  const failedParamsGeneration = useRef<number>()
-  const freshRequestAbortController = useRef<AbortController>()
-  const discoveryScan = useRef<AbortController>()
-  const initialQuery = useRef<string>()
+  const failedParamsGeneration = useRef<number | undefined>(undefined)
+  const freshRequestAbortController = useRef<AbortController | undefined>(
+    undefined
+  )
+  const initialQuery = useRef<string | undefined>(undefined)
   const completedInThisMount = useRef(false)
 
   useEffect(
     () => () => {
-      discoveryScan.current?.abort()
       freshRequestAbortController.current?.abort()
     },
     []
@@ -1233,15 +935,11 @@ export const useSearchResults = (props: {
   }
 
   const requestParamsChanged = () =>
-    searchParamsChanged(searchParams, lastSearchParams) ||
-    state.discoveryAssignmentKey !== discoveryAssignmentKey ||
-    state.discoveryVariant !== discoveryVariant
+    searchParamsChanged(searchParams, lastSearchParams)
 
   const querySearchResults = useEvent(
     async (freshQuery?: boolean, contractsOnly?: boolean) => {
-      if (!isReady || !isABTestAssignmentCurrent(discoveryAssignmentKey)) {
-        return true
-      }
+      if (!isReady) return true
       // A visibility callback can be queued while the user changes filters.
       // Wait for the fresh page instead of paging new params from the old
       // offset. If that fresh request fails, stop the observer's timer loop.
@@ -1259,41 +957,11 @@ export const useSearchResults = (props: {
         s: sort,
         f: filter,
         ct: contractType,
-        p: isPrizeMarketString,
-        fy: forYou,
         tf: topicSlug,
-        sw: sweepState,
         gids,
         li: liquidity,
         hb: hasBets,
       } = searchParams
-      const usesForYouRoute =
-        forYou === '1' &&
-        query.length === 0 &&
-        filter !== 'news' &&
-        topicSlug.length === 0 &&
-        gids.length === 0 &&
-        (sort === 'score' || sort === 'freshness-score') &&
-        (sweepState === '0' || sweepState === '2')
-      const discoverySurface: DiscoveryExperimentSurface = query.trim()
-        ? 'text-search'
-        : usesForYouRoute
-        ? 'for-you'
-        : 'browse'
-
-      const shouldSearchPostsWithContracts =
-        SORTS_MIXING_POSTS_AND_MARKETS.includes(sort) &&
-        (!contractsOnly || !!state.posts?.length) &&
-        !topicSlug &&
-        forYou === '0' &&
-        isPrizeMarketString === '0' &&
-        !liquidity &&
-        hasBets === '0' &&
-        (contractType === 'ALL' || contractType === 'POSTS') &&
-        (filter === 'all' || filter === 'open') &&
-        !gids.length &&
-        // There aren't that many posts, so we don't need to wait up for them
-        (state.posts?.length ?? 0) < 20
 
       const includeUsersAndTopics =
         !contractsOnly && props.includeUsersAndTopics
@@ -1303,42 +971,14 @@ export const useSearchResults = (props: {
         // Keep a failed load-more observer unmounted until its retry finishes,
         // so remounting it cannot start a duplicate request at the same offset.
         if (failedSearch?.key === requestSearchKey) setLoading(true)
-        const discoveryResultSetId = freshQuery
-          ? randomString(16)
-          : state.discoveryResultSetId ?? randomString(16)
-        const discoveryPage = freshQuery
-          ? 0
-          : state.discoveryLoadedPageCount ?? 0
-        const requestStartedAt = Date.now()
-        let discoveryRequestAttemptId: string | undefined
-        let usedCompatibilityFallback = freshQuery
-          ? false
-          : state.discoveryCompatibilityFallback ?? false
-        let usedAnchorFallback = freshQuery
-          ? false
-          : state.discoveryAnchorFallback ?? false
-        const sendDiscoveryOptions = shouldSendDiscoveryOptions(
-          !!freshQuery,
-          usedCompatibilityFallback
-        )
         // A no-op load-more must not cancel an active fresh search. Only
         // replace the controller after we know this invocation will request.
         if (freshQuery) freshRequestAbortController.current?.abort()
         const abortController = new AbortController()
-        if (props.sportsDiscovery) {
-          discoveryScan.current?.abort()
-          discoveryScan.current = abortController
-        }
         if (freshQuery) {
           freshRequestAbortController.current = abortController
           failedParamsGeneration.current = undefined
         }
-        let seenMarketCutoffTime =
-          discoveryVariant === 'treatment'
-            ? freshQuery
-              ? Date.now()
-              : state.seenMarketCutoffTime
-            : undefined
         const requestParamsGeneration = paramsGeneration.current
         const id = ++requestId.current
         const shouldRetryAfterStaleResult = () =>
@@ -1363,199 +1003,43 @@ export const useSearchResults = (props: {
             }
           }, 500)
         }
-        const postApiParams: APIParams<'get-posts'> = {
-          sortBy: sort === 'score' ? 'importance_score' : 'created_time',
-          term: query,
-          limit: sort === 'score' ? 1 : 3,
-          userId: additionalFilter?.creatorId,
-          offset: freshQuery ? 0 : state.posts?.length ?? 0,
-        }
         try {
-          if (contractType === 'POSTS') {
-            const posts = await api('get-posts', postApiParams, {
-              signal: abortController.signal,
-            })
-            if (
-              id !== requestId.current ||
-              !isABTestAssignmentCurrent(discoveryAssignmentKey)
-            ) {
-              finishFreshRequest()
-              return shouldRetryAfterStaleResult()
-            }
-            const shouldLoadMore = posts.length === postApiParams.limit
-            setState({
-              contracts: [],
-              users: undefined,
-              topics: undefined,
-              posts: uniqBy(buildArray(state.posts, posts), 'id'),
-              shouldLoadMore,
-              seenMarketCutoffTime,
-              discoveryVariant,
-              discoveryAssignmentSource,
-              discoveryAssignmentKey,
-              discoverySurface,
-              discoveryResultSetId: undefined,
-              discoveryLoadedPageCount: 0,
-              discoveryCompatibilityFallback: false,
-              discoveryAnchorFallback: false,
-              discoverySemanticEligible: undefined,
-              discoverySemanticMarketCount: undefined,
-              discoveryInitialLatencyMs: undefined,
-            })
-
-            // Store the search params that were used for this query
-            if (freshQuery) {
-              setLastSearchParams(searchParams)
-              completedInThisMount.current = true
-            }
-
-            clearTimeout(timeoutId)
-            finishFreshRequest()
-            setFailedSearch(undefined)
-            setLoading(false)
-            return shouldLoadMore
-          }
           const endpoint =
             topicSlug === 'recent' ? 'recent-markets' : 'search-markets-full'
-          if (
-            trackDiscoveryExperiment &&
-            isABTestAssignmentCurrent(discoveryAssignmentKey) &&
-            discoveryVariant &&
-            discoveryAssignmentSource
-          ) {
-            discoveryRequestAttemptId = randomString(16)
-            void track(DISCOVERY_SEARCH_REQUEST_EVENT, {
-              schemaVersion: 1,
-              requestAttemptId: discoveryRequestAttemptId,
-              resultSetId: discoveryResultSetId,
-              variant: discoveryVariant,
-              assignmentSource: discoveryAssignmentSource,
-              sourceComponent: discoverySourceComponent,
-              surface: discoverySurface,
-              page: discoveryPage,
-              isFresh: !!freshQuery,
-            })
-          }
-          const marketApiParams: APIParams<'search-markets-full'> & {
-            limit: number
-          } = {
+          const useCursor =
+            !freshQuery && sort === 'newest' && !!state.contracts?.length
+          const marketApiParams: APIParams<'search-markets-full'> = {
             term: query,
             filter,
             sort,
             contractType,
-            ...(() => {
-              const useCursor =
-                !freshQuery && sort === 'newest' && !!state.contracts?.length
-              return useCursor
-                ? {
-                    offset: 0,
-                    beforeTime:
-                      state.contracts![state.contracts!.length - 1]
-                        ?.createdTime,
-                  }
-                : {
-                    offset: freshQuery ? 0 : state.contracts?.length ?? 0,
-                  }
-            })(),
+            ...(useCursor
+              ? {
+                  offset: 0,
+                  beforeTime:
+                    state.contracts![state.contracts!.length - 1]?.createdTime,
+                }
+              : {
+                  offset: freshQuery ? 0 : state.contracts?.length ?? 0,
+                }),
             limit: CONTRACTS_PER_SEARCH_PAGE,
             topicSlug: topicSlug !== '' ? topicSlug : undefined,
             creatorId: additionalFilter?.creatorId,
-            isPrizeMarket: isPrizeMarketString,
-            forYou,
-            token:
-              sweepState === '2' ? 'ALL' : sweepState === '1' ? 'CASH' : 'MANA',
+            token: 'MANA',
             gids,
             liquidity: liquidity === '' ? undefined : parseInt(liquidity),
             hasBets,
-            discoveryVariant: sendDiscoveryOptions
-              ? discoveryVariant
-              : undefined,
-            // The semantic tail on low-hit searches outlived the discovery-v1
-            // experiment; the legacy client-side sort already keeps semantic
-            // rows after the lexical results.
-            enableSemanticSearch:
-              sendDiscoveryOptions &&
-              endpoint === 'search-markets-full' &&
-              query.trim().length > 0
-                ? true
-                : undefined,
-            seenMarketCutoffTime:
-              sendDiscoveryOptions &&
-              discoveryVariant === 'treatment' &&
-              usesForYouRoute
-                ? seenMarketCutoffTime
-                : undefined,
-          }
-          if (freshQuery) discoverySession.current = {}
-          const session = discoverySession.current
-          const readMarkets = (params: typeof marketApiParams) => {
-            const options = { signal: abortController.signal }
-            if (endpoint === 'recent-markets' || !props.sportsDiscovery)
-              return api(endpoint, params, options)
-            const previous = freshQuery ? [] : state.contracts ?? []
-            return searchDiscoveryMarkets(
-              discoveryParams(params, props.sportsDiscovery, previous),
-              previous,
-              session,
-              options
-            )
-          }
-          const getMarkets = async () => {
-            try {
-              return await readMarkets(marketApiParams)
-            } catch (error) {
-              const retryMode = getSearchDiscoveryRetryMode({
-                freshQuery: !!freshQuery,
-                seenMarketCutoffTime: marketApiParams.seenMarketCutoffTime,
-                enableSemanticSearch: marketApiParams.enableSemanticSearch,
-                discoveryVariant: marketApiParams.discoveryVariant,
-                errorCode: error instanceof APIError ? error.code : undefined,
-                errorMessage:
-                  error instanceof APIError ? error.message : undefined,
-                errorDetails:
-                  error instanceof APIError ? error.details : undefined,
-                isForYouRoute: usesForYouRoute,
-              })
-              if (!retryMode) throw error
-
-              const anchorFallback = retryMode === 'anchor-clock-skew'
-              if (anchorFallback) {
-                seenMarketCutoffTime = undefined
-                usedAnchorFallback = true
-              } else {
-                usedCompatibilityFallback = true
-              }
-              const contracts = await readMarkets({
-                ...marketApiParams,
-                ...getSearchDiscoveryRetryOptions(retryMode, {
-                  enableSemanticSearch: marketApiParams.enableSemanticSearch,
-                  discoveryVariant: marketApiParams.discoveryVariant,
-                }),
-              })
-              // The anchor-only retry still came from a current treatment
-              // worker, including its explicit match markers and ranking.
-              if (anchorFallback) return contracts
-
-              // Semantic fallback never runs after page one, so any unmarked
-              // rows from an old worker are known to be lexical there. Keep a
-              // fresh unmarked response conservative: an intermediate worker
-              // may have returned an unmarked semantic tail.
-              return freshQuery
-                ? contracts
-                : contracts.map((contract) =>
-                    'searchMatchType' in contract
-                      ? contract
-                      : { ...contract, searchMatchType: 'lexical' as const }
-                  )
-            }
           }
           const searchPromises: Promise<
             | APIResponse<'recent-markets'>
             | APIResponse<'search-markets-full'>
-            | APIResponse<'get-posts'>
             | APIResponse<'search-users'>
             | APIResponse<'search-groups'>
-          >[] = [getMarkets()]
+          >[] = [
+            api(endpoint, marketApiParams, {
+              signal: abortController.signal,
+            }),
+          ]
 
           if (includeUsersAndTopics) {
             searchPromises.push(
@@ -1567,167 +1051,31 @@ export const useSearchResults = (props: {
               })
             )
           }
-          if (shouldSearchPostsWithContracts) {
-            searchPromises.push(
-              api('get-posts', postApiParams, {
-                signal: abortController.signal,
-              })
-            )
-          }
 
           const results = await Promise.all(searchPromises)
 
-          if (
-            id === requestId.current &&
-            isABTestAssignmentCurrent(discoveryAssignmentKey)
-          ) {
+          if (id === requestId.current) {
             const newContracts = results[0] as FullMarketSearchResult[]
-            let postResultIndex = 1
             const newUsers = includeUsersAndTopics
-              ? (results[postResultIndex++] as FullUser[])
+              ? (results[1] as FullUser[])
               : undefined
             const newTopics = includeUsersAndTopics
-              ? (results[postResultIndex++] as APIResponse<'search-groups'>)
+              ? (results[2] as APIResponse<'search-groups'>)
               : undefined
-
-            const newPostsResults =
-              shouldSearchPostsWithContracts &&
-              results.length >= postResultIndex
-                ? (results[postResultIndex] as TopLevelPost[])
-                : undefined
 
             const freshContracts = freshQuery
               ? newContracts
               : buildArray(state.contracts, newContracts)
 
-            // This is necessary bc the posts are in a different table than the contracts.
-            // TODO: this is bad and will leave posts out of the search results randomly.
-            // We should fix this by joining the posts table to the contracts table or something.
-            const contractsBeforeNewPosts =
-              !freshQuery && state.contracts?.length
-                ? state.contracts
-                : freshContracts
-            const postFilteringThreshold = getPostSearchThreshold(
-              contractsBeforeNewPosts,
-              sort === 'score' ? 'score' : 'newest'
-            )
-            const freshPosts =
-              freshQuery || !state.posts
-                ? newPostsResults
-                : uniqBy(
-                    buildArray(
-                      state.posts,
-                      newPostsResults?.filter((p) =>
-                        postFilteringThreshold === undefined
-                          ? true
-                          : sort === 'score'
-                          ? p.importanceScore <= postFilteringThreshold
-                          : p.createdTime <= postFilteringThreshold
-                      )
-                    ),
-                    'id'
-                  )
-
-            // Semantic rows only pad page one, so they never imply a page two.
             const shouldLoadMore =
-              newContracts.filter((c) => c.searchMatchType !== 'semantic')
-                .length === CONTRACTS_PER_SEARCH_PAGE
-
-            const lexicalMarketCount = newContracts.filter(
-              (contract) => contract.searchMatchType !== 'semantic'
-            ).length
-            const semanticMarketCount = newContracts.length - lexicalMarketCount
-            const requestLatencyMs = Date.now() - requestStartedAt
-            // Match the API's pre-embedding cleanup so the low-hit segment is
-            // classified identically in both experiment arms.
-            const normalizedQuery = query
-              .replace(/['"]/g, '')
-              .trim()
-              .replace(/\s+/g, ' ')
-            const lowerQuery = normalizedQuery.toLowerCase()
-            const semanticEligible =
-              !!freshQuery &&
-              endpoint === 'search-markets-full' &&
-              sort !== 'newest' &&
-              !lowerQuery.startsWith('https://') &&
-              !lowerQuery.startsWith('http://') &&
-              normalizedQuery.length >= 3 &&
-              normalizedQuery.length <= 200 &&
-              lexicalMarketCount < Math.min(CONTRACTS_PER_SEARCH_PAGE, 5)
-            const resultSetSemanticEligible = freshQuery
-              ? semanticEligible
-              : state.discoverySemanticEligible ?? false
-            const resultSetSemanticMarketCount = freshQuery
-              ? semanticMarketCount
-              : state.discoverySemanticMarketCount ?? 0
-            const resultSetInitialLatencyMs = freshQuery
-              ? requestLatencyMs
-              : state.discoveryInitialLatencyMs ?? requestLatencyMs
+              newContracts.length === CONTRACTS_PER_SEARCH_PAGE
 
             setState({
               contracts: freshContracts,
               users: includeUsersAndTopics ? newUsers : state.users,
               topics: includeUsersAndTopics ? newTopics?.lite : state.topics,
-              posts: freshPosts,
               shouldLoadMore,
-              seenMarketCutoffTime,
-              discoveryVariant,
-              discoveryAssignmentSource,
-              discoveryAssignmentKey,
-              discoverySurface,
-              discoveryResultSetId,
-              discoveryLoadedPageCount: discoveryPage + 1,
-              discoveryCompatibilityFallback: usedCompatibilityFallback,
-              discoveryAnchorFallback: usedAnchorFallback,
-              discoverySemanticEligible: resultSetSemanticEligible,
-              discoverySemanticMarketCount: resultSetSemanticMarketCount,
-              discoveryInitialLatencyMs: resultSetInitialLatencyMs,
             })
-
-            if (
-              trackDiscoveryExperiment &&
-              isABTestAssignmentCurrent(discoveryAssignmentKey) &&
-              discoveryVariant &&
-              discoveryAssignmentSource
-            ) {
-              void track(DISCOVERY_RESULTS_EVENT, {
-                schemaVersion: 1,
-                requestAttemptId: discoveryRequestAttemptId,
-                resultSetId: discoveryResultSetId,
-                variant: discoveryVariant,
-                assignmentSource: discoveryAssignmentSource,
-                sourceComponent: discoverySourceComponent,
-                surface: discoverySurface,
-                page: discoveryPage,
-                isFresh: !!freshQuery,
-                resultCount: freshContracts.length + (freshPosts?.length ?? 0),
-                pageResultCount:
-                  newContracts.length + (newPostsResults?.length ?? 0),
-                lexicalMarketCount,
-                semanticMarketCount,
-                semanticEligible,
-                postCount: freshPosts?.length ?? 0,
-                queryLengthBucket: getDiscoveryQueryLengthBucket(query),
-                sort,
-                filter,
-                compatibilityFallback: usedCompatibilityFallback,
-                anchorFallback: usedAnchorFallback,
-                latencyMs: requestLatencyMs,
-                // Store page deltas so telemetry stays linear as people load
-                // more. The exposure event records exact rendered ordering.
-                items: [
-                  ...newContracts.map((item) => ({
-                    id: item.id,
-                    itemType: 'market',
-                    matchType: item.searchMatchType ?? 'lexical',
-                  })),
-                  ...(newPostsResults ?? []).map((item) => ({
-                    id: item.id,
-                    itemType: 'post',
-                  })),
-                ],
-              })
-            }
 
             // Store the search params that were used for this query
             if (freshQuery) {
@@ -1748,51 +1096,11 @@ export const useSearchResults = (props: {
           clearTimeout(timeoutId)
           finishFreshRequest()
           if (error instanceof Error && error.name === 'AbortError') {
-            if (
-              discoveryRequestAttemptId &&
-              isABTestAssignmentCurrent(discoveryAssignmentKey) &&
-              discoveryVariant &&
-              discoveryAssignmentSource
-            ) {
-              void track(DISCOVERY_SEARCH_ABORT_EVENT, {
-                schemaVersion: 1,
-                requestAttemptId: discoveryRequestAttemptId,
-                variant: discoveryVariant,
-                assignmentSource: discoveryAssignmentSource,
-                sourceComponent: discoverySourceComponent,
-                surface: discoverySurface,
-                page: discoveryPage,
-                isFresh: !!freshQuery,
-                latencyMs: Date.now() - requestStartedAt,
-              })
-            }
             return false
           }
           if (id !== requestId.current) return shouldRetryAfterStaleResult()
           if (freshQuery) {
             failedParamsGeneration.current = requestParamsGeneration
-          }
-          if (
-            discoveryRequestAttemptId &&
-            isABTestAssignmentCurrent(discoveryAssignmentKey) &&
-            discoveryVariant &&
-            discoveryAssignmentSource
-          ) {
-            void track(DISCOVERY_SEARCH_ERROR_EVENT, {
-              schemaVersion: 1,
-              requestAttemptId: discoveryRequestAttemptId,
-              variant: discoveryVariant,
-              assignmentSource: discoveryAssignmentSource,
-              sourceComponent: discoverySourceComponent,
-              surface: discoverySurface,
-              page: discoveryPage,
-              isFresh: !!freshQuery,
-              compatibilityFallback: usedCompatibilityFallback,
-              anchorFallback: usedAnchorFallback,
-              errorCode: error instanceof APIError ? error.code : undefined,
-              errorType: error instanceof Error ? error.name : typeof error,
-              latencyMs: Date.now() - requestStartedAt,
-            })
           }
           console.error('Error fetching search results:', error)
           setFailedSearch({ key: requestSearchKey, fresh: !!freshQuery })
@@ -1812,7 +1120,6 @@ export const useSearchResults = (props: {
     // Pagination retries also set loading, but have no fresh controller.
     // Their stale completion cannot clear the busy state after invalidation.
     setLoading(false)
-    discoveryScan.current?.abort()
     const controller = freshRequestAbortController.current
     if (!controller) return
 
@@ -1823,11 +1130,7 @@ export const useSearchResults = (props: {
     controller.abort()
   })
 
-  const serializedSearchParams = JSON.stringify({
-    searchParams,
-    discoveryAssignmentKey,
-    discoveryVariant,
-  })
+  const serializedSearchParams = JSON.stringify(searchParams)
   useSafeLayoutEffect(() => {
     // Invalidate a superseded request immediately. Waiting for the next
     // debounced request would let the old response land during that delay.
@@ -1865,8 +1168,8 @@ export const useSearchResults = (props: {
     [isReady, serializedSearchParams]
   )
 
-  // Persistent results are shared by the component key, so never render one
-  // account's personalized rows (or stale params) while a replacement loads.
+  // Persistent results are shared by the component key, so never render
+  // stale params' rows while a replacement loads.
   const hasCurrentResults = !requestParamsChanged()
   const contracts =
     hasCurrentResults && state.contracts
@@ -1884,46 +1187,6 @@ export const useSearchResults = (props: {
         )
       : undefined
 
-  // A result set can be restored from the in-memory cache on a later visit.
-  // Give each mounted presentation its own denominator while keeping the
-  // result-set ID stable for response/page diagnostics.
-  const discoveryPresentationId = useMemo(
-    () => (state.discoveryResultSetId ? randomString(16) : undefined),
-    [state.discoveryResultSetId]
-  )
-
-  const stateAssignmentKey = state.discoveryAssignmentKey
-  const discoveryTracking: DiscoveryResultTracking | undefined =
-    discoverySourceComponent &&
-    stateAssignmentKey &&
-    state.discoveryResultSetId &&
-    discoveryPresentationId &&
-    state.discoveryVariant &&
-    state.discoveryAssignmentSource &&
-    state.discoverySurface &&
-    state.discoverySemanticEligible !== undefined &&
-    state.discoverySemanticMarketCount !== undefined &&
-    state.discoveryInitialLatencyMs !== undefined &&
-    stateAssignmentKey === discoveryAssignmentKey &&
-    state.discoveryVariant === discoveryVariant &&
-    isABTestAssignmentCurrent(discoveryAssignmentKey) &&
-    !requestParamsChanged()
-      ? {
-          assignmentKey: stateAssignmentKey,
-          resultSetId: state.discoveryResultSetId,
-          presentationId: discoveryPresentationId,
-          variant: state.discoveryVariant,
-          source: state.discoveryAssignmentSource,
-          sourceComponent: discoverySourceComponent,
-          surface: state.discoverySurface,
-          semanticEligible: state.discoverySemanticEligible,
-          semanticMarketCount: state.discoverySemanticMarketCount,
-          initialLatencyMs: state.discoveryInitialLatencyMs,
-          compatibilityFallback: state.discoveryCompatibilityFallback ?? false,
-          anchorFallback: state.discoveryAnchorFallback ?? false,
-        }
-      : undefined
-
   const searchError = failedSearch?.key === serializedSearchParams
   return {
     contracts,
@@ -1939,78 +1202,7 @@ export const useSearchResults = (props: {
       : true,
     loadMoreContracts: () => querySearchResults(false, true),
     refreshContracts: () => querySearchResults(true, true),
-    posts: hasCurrentResults ? state.posts : undefined,
-    discoveryTracking,
   }
-}
-
-const useTrackDiscoveryExposure = (props: {
-  contracts: FullMarketSearchResult[] | undefined
-  posts: TopLevelPost[] | undefined
-  searchParams: SearchParams
-  tracking: DiscoveryResultTracking | undefined
-  visible: boolean
-}) => {
-  const { contracts, posts, searchParams, tracking, visible } = props
-  const trackedPresentationId = useRef<string>()
-
-  useEffect(() => {
-    if (
-      !visible ||
-      !tracking ||
-      !isABTestAssignmentCurrent(tracking.assignmentKey) ||
-      (contracts === undefined && posts === undefined) ||
-      trackedPresentationId.current === tracking.presentationId
-    ) {
-      return
-    }
-    trackedPresentationId.current = tracking.presentationId
-
-    const sort =
-      searchParams[TOPIC_FILTER_KEY] === 'recent'
-        ? undefined
-        : searchParams[SORT_KEY]
-    const items = orderCombinedSearchResults(contracts ?? [], posts ?? [], {
-      sort,
-      preserveBackendMarketOrder: shouldPreserveBackendMarketOrder(
-        tracking.variant,
-        searchParams[QUERY_KEY],
-        searchParams[FOR_YOU_KEY] === '1'
-      ),
-    })
-
-    void track(DISCOVERY_EXPOSURE_EVENT, {
-      schemaVersion: 1,
-      presentationId: tracking.presentationId,
-      resultSetId: tracking.resultSetId,
-      variant: tracking.variant,
-      assignmentSource: tracking.source,
-      sourceComponent: tracking.sourceComponent,
-      surface: tracking.surface,
-      semanticEligible: tracking.semanticEligible,
-      semanticMarketCount: tracking.semanticMarketCount,
-      initialLatencyMs: tracking.initialLatencyMs,
-      compatibilityFallback: tracking.compatibilityFallback,
-      anchorFallback: tracking.anchorFallback,
-      resultCount: items.length,
-      marketCount: items.filter((item) => 'mechanism' in item).length,
-      postCount: items.filter((item) => !('mechanism' in item)).length,
-      items: items.slice(0, MAX_TRACKED_DISCOVERY_ITEMS).map((item, index) =>
-        'mechanism' in item
-          ? {
-              id: item.id,
-              itemType: 'market',
-              rank: index + 1,
-              matchType: item.searchMatchType ?? 'lexical',
-            }
-          : {
-              id: item.id,
-              itemType: 'post',
-              rank: index + 1,
-            }
-      ),
-    })
-  }, [visible, tracking, contracts, posts, searchParams])
 }
 
 export const useSearchQueryState = (props: {
@@ -2019,9 +1211,6 @@ export const useSearchQueryState = (props: {
   defaultFilter?: Filter
   defaultContractType?: ContractTypeType
   defaultSearchType?: SearchType
-  defaultPrizeMarket?: '1' | '0'
-  defaultSweepies?: '2' | '1' | '0'
-  defaultForYou?: '1' | '0'
   useUrlParams?: boolean
   defaultTopicFilter?: string
   defaultLiquidityTier?: string
@@ -2033,10 +1222,7 @@ export const useSearchQueryState = (props: {
     defaultContractType,
     defaultSearchType,
     useUrlParams,
-    defaultPrizeMarket,
-    defaultForYou,
     defaultTopicFilter,
-    defaultSweepies,
     defaultLiquidityTier,
   } = props
 
@@ -2046,10 +1232,7 @@ export const useSearchQueryState = (props: {
     [FILTER_KEY]: defaultFilter ?? 'all',
     [CONTRACT_TYPE_KEY]: defaultContractType ?? 'ALL',
     [SEARCH_TYPE_KEY]: defaultSearchType,
-    [PRIZE_MARKET_KEY]: defaultPrizeMarket ?? '0',
-    [FOR_YOU_KEY]: defaultForYou ?? '0',
     [TOPIC_FILTER_KEY]: defaultTopicFilter ?? '',
-    [SWEEPIES_KEY]: defaultSweepies ?? '0',
     [GROUP_IDS_KEY]: '',
     [LIQUIDITY_KEY]: defaultLiquidityTier ?? '',
     [HAS_BETS_KEY]: '0' as '0' | '1',

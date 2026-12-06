@@ -1,0 +1,156 @@
+import type { Env } from 'shared/runtime/env'
+import { log } from 'shared/monitoring/log'
+import { tryGetContext } from 'shared/runtime/context'
+import { htmlToText } from './html'
+import {
+  layout,
+  TEMPLATES,
+  type EmailData,
+  type EmailTemplate,
+} from './templates'
+
+// Sending email through Cloudflare Email Service, from EMAIL_FROM. Local
+// development and tests opt in to logging with EMAIL_DELIVERY=log.
+//
+// Notification emails go through the email queue, one message per
+// recipient, so a burst of them is sent at the pace the service allows and a
+// refused send is retried. Sign-in codes and Invitations are sent at once.
+
+export type EmailJob = {
+  to: string
+  subject: string
+  template: EmailTemplate
+  data: EmailData
+  /** Shown as the sender, as "Ann on Maniflare". Else the instance's name. */
+  fromName?: string
+  /** The recipient's one-click unsubscribe link for this kind of email. */
+  unsubscribeUrl?: string
+  /** The notification settings page. */
+  settingsUrl?: string
+  /** The instance's address when the email was made, for its header link. */
+  origin: string
+}
+
+export type QueuedEmail = EmailJob | { digestId: string }
+
+export const DEFAULT_INSTANCE_NAME = 'Maniflare'
+
+export const emailLogMode = (env: Env) => env.EMAIL_DELIVERY === 'log'
+
+export function renderEmail(job: EmailJob, instanceName: string) {
+  const body = TEMPLATES[job.template](job.data, instanceName)
+  const html = layout({
+    instanceName,
+    origin: job.origin,
+    body,
+    unsubscribeUrl: job.unsubscribeUrl,
+    settingsUrl: job.settingsUrl,
+  }).value
+  return { html, text: htmlToText(html) }
+}
+
+// RFC 8058 one-click unsubscribe: mail apps POST to the link. Only the
+// signed /api/unsubscribe links accept that, and Email Service takes only
+// https links.
+export function unsubscribeHeaders(url: string | undefined) {
+  if (!url?.startsWith('https://') || !url.includes('/api/unsubscribe?'))
+    return undefined
+  return {
+    'List-Unsubscribe': `<${url}>`,
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+  }
+}
+
+/** Sends one email now (or logs it). Email Service errors are thrown. */
+export async function deliverEmail(env: Env, job: EmailJob) {
+  const instanceName = env.INSTANCE_NAME?.trim() || DEFAULT_INSTANCE_NAME
+  const { html, text } = renderEmail(job, instanceName)
+  if (emailLogMode(env)) {
+    console.log(
+      JSON.stringify({
+        message: 'email',
+        to: job.to,
+        subject: job.subject,
+        template: job.template,
+        text,
+      })
+    )
+    return
+  }
+  const from = env.EMAIL_FROM?.trim()
+  if (!from || !env.EMAIL) {
+    throw new Error('Email Sending requires EMAIL_FROM and the EMAIL binding')
+  }
+  await env.EMAIL.send({
+    from: {
+      email: from,
+      name: job.fromName ? `${job.fromName} on ${instanceName}` : instanceName,
+    },
+    to: job.to,
+    subject: job.subject,
+    html,
+    text,
+    headers: unsubscribeHeaders(job.unsubscribeUrl),
+  })
+}
+
+// A queue batch holds at most 100 messages and 256 KB, and a message at most
+// 128 KB. A job's size is taken as its JSON's, with room to spare: a comment
+// email can carry a long comment.
+const BATCH_MESSAGES = 100
+const BATCH_BYTES = 240 * 1024
+const MESSAGE_BYTES = 120 * 1024
+
+const jsonBytes = (value: unknown) =>
+  new TextEncoder().encode(JSON.stringify(value)).length
+
+/**
+ * The jobs in batches the queue takes, in order. A job too big for a message
+ * is logged and left out.
+ */
+export function queueBatches(jobs: EmailJob[]) {
+  const batches: EmailJob[][] = []
+  let batch: EmailJob[] = []
+  let bytes = 0
+  for (const job of jobs) {
+    const size = jsonBytes(job)
+    if (size > MESSAGE_BYTES) {
+      log.error('email not sent: too big to queue', {
+        to: job.to,
+        template: job.template,
+        bytes: size,
+      })
+      continue
+    }
+    if (batch.length >= BATCH_MESSAGES || bytes + size > BATCH_BYTES) {
+      batches.push(batch)
+      batch = []
+      bytes = 0
+    }
+    batch.push(job)
+    bytes += size
+  }
+  if (batch.length) batches.push(batch)
+  return batches
+}
+
+/** Sends emails through the email queue (or, without one, one by one now). */
+export async function queueEmails(jobs: EmailJob[]) {
+  if (!jobs.length) return
+  const env = tryGetContext()?.env
+  if (!env) {
+    log('emails not sent: no runtime', { count: jobs.length })
+    return
+  }
+  const queue = env.EMAIL_QUEUE
+  if (queue) {
+    for (const batch of queueBatches(jobs))
+      await queue.sendBatch(batch.map((body) => ({ body })))
+    return
+  }
+  for (const job of jobs) {
+    await deliverEmail(env, job).catch((err) =>
+      log.error('email not sent', { to: job.to, err })
+    )
+  }
+}

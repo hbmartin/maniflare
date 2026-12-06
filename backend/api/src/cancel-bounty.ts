@@ -1,18 +1,14 @@
 import { createBountyCanceledNotification } from 'shared/create-notification'
 import { runCancelBountyTxn } from 'shared/txn/run-bounty-txn'
-import { z } from 'zod'
-import { APIError, authEndpoint, validate } from './helpers/endpoint'
+import { APIError, APIHandler } from './helpers/endpoint'
 import { getContractSupabase } from 'shared/utils'
-import { isAdminId } from 'common/envs/constants'
+import { isAdmin } from 'shared/helpers/auth'
 
-const bodySchema = z
-  .object({
-    contractId: z.string(),
-  })
-  .strict()
-
-export const cancelbounty = authEndpoint(async (req, auth) => {
-  const { contractId } = validate(bodySchema, req.body)
+export const cancelbounty: APIHandler<'cancel-bounty'> = async (
+  props,
+  auth
+) => {
+  const { contractId } = props
 
   const contract = await getContractSupabase(contractId)
 
@@ -26,7 +22,7 @@ export const cancelbounty = authEndpoint(async (req, auth) => {
 
   if (
     !contract.creatorId ||
-    (contract.creatorId !== auth.uid && !isAdminId(auth.uid))
+    (contract.creatorId !== auth.uid && !isAdmin(auth))
   )
     throw new APIError(403, 'You are not allowed to cancel this bounty')
 
@@ -46,7 +42,9 @@ export const cancelbounty = authEndpoint(async (req, auth) => {
     contract.closeTime
   )
 
-  await createBountyCanceledNotification(contract, contract.bountyLeft)
-
-  return { status: 'success', txn }
-})
+  return {
+    result: { status: 'success' as const, txn },
+    continue: () =>
+      createBountyCanceledNotification(contract, contract.bountyLeft),
+  }
+}

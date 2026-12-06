@@ -56,7 +56,7 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (
           AND c.outcome_type = 'BINARY'
           AND c.resolution IN ('YES', 'NO')
           AND cb.amount > 0
-          AND (cb.is_redemption IS NOT TRUE OR cb.is_redemption IS NULL)
+          AND coalesce(cb.is_redemption, 0) = 0
         ORDER BY cb.created_time DESC
         LIMIT 5000
       ),
@@ -87,9 +87,9 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (
       SELECT 
         prob_bucket,
         outcome,
-        SUM(shares)::float as total_shares,
-        SUM(CASE WHEN resolution = 'YES' THEN shares ELSE 0 END)::float as yes_shares,
-        COUNT(*)::int as bet_count
+        SUM(shares) as total_shares,
+        SUM(CASE WHEN resolution = 'YES' THEN shares ELSE 0 END) as yes_shares,
+        COUNT(*) as bet_count
       FROM bucketed
       GROUP BY prob_bucket, outcome
       ORDER BY prob_bucket, outcome
@@ -119,33 +119,29 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (
         balance: number
         investment_value: number
         total_deposits: number
-        spice_balance: number
       }>(
         `
-      WITH daily AS (
-        SELECT DISTINCT ON (DATE(ts))
-          EXTRACT(EPOCH FROM ts)::bigint * 1000 as timestamp,
+      WITH ranked AS (
+        SELECT
+          ts as timestamp,
           COALESCE(balance, 0) as balance,
           COALESCE(investment_value, 0) as investment_value,
           COALESCE(total_deposits, 0) as total_deposits,
-          COALESCE(spice_balance, 0) as spice_balance
+          -- the last point of each UTC day
+          row_number() over (partition by ts / 86400000 order by ts desc) as n
         FROM user_portfolio_history
         WHERE user_id = $1
-        ORDER BY DATE(ts), ts DESC
       ),
       recent AS (
-        SELECT * FROM daily ORDER BY timestamp DESC LIMIT 365
+        SELECT * FROM ranked WHERE n = 1 ORDER BY timestamp DESC LIMIT 365
       )
-      SELECT * FROM recent ORDER BY timestamp ASC
+      SELECT timestamp, balance, investment_value, total_deposits
+      FROM recent ORDER BY timestamp ASC
       `,
         [userId]
       ),
 
-      // Query 4: Get total volume. Perp trades live in contract_perp_events,
-      // not contract_bets; their volume is the margin the user moved
-      // (original cost basis), matching the engine's contract.volume
-      // convention — user opens/adds/closes count (a flip is two legs),
-      // forced settlement (liquidation/ADL/resolution) does not.
+      // Query 4: Get total volume.
       pg.oneOrNone<{ total_volume: number }>(
         `
       SELECT
@@ -153,14 +149,7 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (
           SELECT SUM(ABS(amount))
           FROM contract_bets
           WHERE user_id = $1
-            AND (is_redemption IS NOT TRUE OR is_redemption IS NULL)
-        ), 0) + COALESCE((
-          SELECT SUM(ABS(original_cost_basis_delta))
-          FROM contract_perp_events
-          WHERE user_id = $1
-            AND (event_type IN ('open', 'add')
-              OR (event_type = 'close'
-                AND data->>'reason' IS DISTINCT FROM 'resolve-market'))
+            AND coalesce(is_redemption, 0) = 0
         ), 0) as total_volume
       `,
         [userId]
@@ -200,7 +189,7 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (
       // Get resolved status for win rate calculation
       contractIds.length > 0
         ? pg.manyOrNone<{ id: string }>(
-            `SELECT id FROM contracts WHERE id = ANY($1) AND resolution IS NOT NULL`,
+            `SELECT id FROM contracts WHERE id in ($1:list) AND resolution IS NOT NULL`,
             [contractIds]
           )
         : Promise.resolve([]),
@@ -208,34 +197,20 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (
       // Get contract groups for topic breakdown
       contractIds.length > 0
         ? pg.manyOrNone<{ contract_id: string; group_id: string }>(
-            `SELECT contract_id, group_id FROM group_contracts WHERE contract_id = ANY($1)`,
+            `SELECT contract_id, group_id FROM group_contracts WHERE contract_id in ($1:list)`,
             [contractIds]
           )
         : Promise.resolve([]),
 
-      // Get volume per contract for topic stats. Same perp treatment as the
-      // total-volume query: without it, a topic row can show perp profit
-      // (user_contract_metrics includes perps) against zero volume.
+      // Get volume per contract for topic stats
       contractIds.length > 0
         ? pg.manyOrNone<{ contract_id: string; volume: number }>(
             `
-            SELECT contract_id, SUM(volume) as volume FROM (
-              SELECT contract_id, SUM(ABS(amount)) as volume
-              FROM contract_bets
-              WHERE user_id = $1
-                AND contract_id = ANY($2)
-                AND (is_redemption IS NOT TRUE OR is_redemption IS NULL)
-              GROUP BY contract_id
-              UNION ALL
-              SELECT contract_id, SUM(ABS(original_cost_basis_delta)) as volume
-              FROM contract_perp_events
-              WHERE user_id = $1
-                AND contract_id = ANY($2)
-                AND (event_type IN ('open', 'add')
-                  OR (event_type = 'close'
-                    AND data->>'reason' IS DISTINCT FROM 'resolve-market'))
-              GROUP BY contract_id
-            ) combined
+            SELECT contract_id, SUM(ABS(amount)) as volume
+            FROM contract_bets
+            WHERE user_id = $1
+              AND contract_id in ($2:list)
+              AND (is_redemption IS NOT TRUE OR is_redemption IS NULL)
             GROUP BY contract_id
             `,
             [userId, contractIds]
@@ -298,8 +273,8 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (
   // Format portfolio history and calculate returns
   const portfolioHistoryFormatted = portfolioHistory.map((h) => ({
     timestamp: h.timestamp,
-    value: h.balance + h.investment_value + h.spice_balance,
-    profit: h.balance + h.investment_value + h.spice_balance - h.total_deposits,
+    value: h.balance + h.investment_value,
+    profit: h.balance + h.investment_value - h.total_deposits,
   }))
 
   // Calculate total profit from portfolio history (current profit, consistent with profile page)

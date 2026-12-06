@@ -1,0 +1,18 @@
+packages:
+  - common
+  - backend/api
+  - backend/scheduler
+  - backend/shared
+  - web
+  - client-common
+
+# Keep the dependency layout used by the existing build and test tooling.
+nodeLinker: hoisted
+autoInstallPeers: false
+saveExact: true
+
+onlyBuiltDependencies:
+  - esbuild
+  - workerd
+ignoredBuiltDependencies:
+  - protobufjs

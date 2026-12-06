@@ -7,7 +7,7 @@ import { Row } from './layout/row'
 import { UserLink } from 'web/components/widgets/user-link'
 import { LoadingIndicator } from './widgets/loading-indicator'
 import { UserHovercard } from './user/user-hovercard'
-import { useDisplayUserById } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById } from 'web/hooks/use-users'
 
 export function FollowList(props: { userIds?: string[] }) {
   const { userIds } = props

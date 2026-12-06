@@ -1,8 +1,12 @@
+import { convertContractComment } from 'common/db/convert'
 import { APIError } from 'common/api/utils'
-import { ContractComment, PostComment } from 'common/comment'
-import { convertContractComment } from 'common/supabase/comments'
-import { millisToTs } from 'common/supabase/utils'
+import { ContractComment } from 'common/comment'
+import { likeContains } from 'shared/helpers/search'
 import { SupabaseDirectClient } from 'shared/supabase/init'
+
+// A comment not deleted. The flag is JSON true or false, which `->>` reads as
+// 1 or 0, or absent.
+const NOT_DELETED = `coalesce(cc.data ->> '$.deleted', 0) = 0`
 
 export async function getCommentSafe(
   pg: SupabaseDirectClient,
@@ -15,15 +19,9 @@ export async function getCommentSafe(
   )
 }
 
-export async function getComment(
-  pg: SupabaseDirectClient,
-  commentId: string,
-  forUpdate = false
-) {
+export async function getComment(pg: SupabaseDirectClient, commentId: string) {
   const comment = await pg.oneOrNone(
-    `select data from contract_comments where comment_id = $1 ${
-      forUpdate ? 'for update' : ''
-    }`,
+    `select data from contract_comments where comment_id = $1`,
     [commentId],
     (r) => (r ? convertContractComment(r.data) : null)
   )
@@ -49,8 +47,8 @@ export async function getCommentThreads(
       select cc.data, cc.likes, cc.comment_id from contract_comments cc
       where cc.contract_id = $1
       and (cc.data->>'replyToCommentId' is null)
-      and (cc.data->>'deleted' is null or cc.data->>'deleted' = 'false')
-      order by cc.created_time desc
+      and ${NOT_DELETED}
+      order by cc.created_time desc, cc.rowid desc
       limit $2
       offset $3
     )
@@ -59,7 +57,7 @@ export async function getCommentThreads(
     select cc.data, cc.likes, cc.comment_id from contract_comments cc
     where cc.contract_id = $1
     and (cc.data->>'replyToCommentId' in (select comment_id from parent_comments))
-    and (cc.data->>'deleted' is null or cc.data->>'deleted' = 'false')
+    and ${NOT_DELETED}
     `,
     [contractId, limit, page * limit],
     convertContractComment
@@ -67,8 +65,6 @@ export async function getCommentThreads(
 
   const parentComments = allComments.filter((c) => !c.replyToCommentId)
   const replyComments = allComments.filter((c) => c.replyToCommentId)
-  console.log('parentComments', parentComments.length)
-  console.log('replyComments', replyComments.length)
 
   return { parentComments, replyComments }
 }
@@ -124,23 +120,23 @@ export async function getCommentThread(
       select cc.data, cc.likes from contract_comments cc
       where cc.contract_id = $1
       and (cc.data->>'replyToCommentId' = $2)
-      and (cc.data->>'deleted' is null or cc.data->>'deleted' = 'false')
+      and ${NOT_DELETED}
       order by cc.created_time asc;
       select cc.data, cc.likes from contract_comments cc
       where cc.contract_id = $1
       and (cc.data->>'replyToCommentId' is null)
-      and (cc.data->>'deleted' is null or cc.data->>'deleted' = 'false')
+      and ${NOT_DELETED}
       and cc.created_time > $3
       order by cc.created_time desc;
       select cc.data, cc.likes from contract_comments cc
       where cc.contract_id = $1
       and (cc.data->>'replyToCommentId' is null)
-      and (cc.data->>'deleted' is null or cc.data->>'deleted' = 'false')
+      and ${NOT_DELETED}
       and cc.created_time < $3
       order by cc.created_time desc
       limit 3;
     `,
-    [contractId, parentId, millisToTs(parentComment.createdTime)]
+    [contractId, parentId, parentComment.createdTime]
   )
   const replyComments = results[0].map(convertContractComment)
   const parentComments = results[1].map(convertContractComment)
@@ -152,8 +148,8 @@ export async function getCommentThread(
           `
       select cc.data, cc.likes from contract_comments cc
       where cc.contract_id = $1
-      and (cc.data->>'replyToCommentId' in ($2:csv))
-      and (cc.data->>'deleted' is null or cc.data->>'deleted' = 'false')
+      and (cc.data->>'replyToCommentId' in ($2:list))
+      and ${NOT_DELETED}
       order by cc.created_time asc
     `,
           [contractId, nextParentComments.map((c) => c.id)],
@@ -181,6 +177,9 @@ export async function getCommentsDirect(
     commentId?: string
     afterTime?: number
     order?: 'likes' | 'newest' | 'oldest'
+    // Comments on unlisted markets, when listing without naming a market or
+    // comment: for the commenter themself or an Admin (seesUnlistedOf).
+    includeUnlisted?: boolean
   }
 ) {
   const {
@@ -192,6 +191,7 @@ export async function getCommentsDirect(
     commentId,
     afterTime,
     order = 'newest',
+    includeUnlisted = false,
   } = filters
 
   const params: any[] = [
@@ -201,25 +201,28 @@ export async function getCommentsDirect(
     userId,
     replyToCommentId,
     commentId,
-    afterTime ? millisToTs(afterTime) : null,
+    afterTime ? afterTime : null,
+    includeUnlisted,
   ]
   const orderBy =
     order === 'likes'
-      ? 'cc.likes desc'
+      ? 'cc.likes desc, cc.created_time desc'
       : !order || order === 'newest'
-      ? 'cc.created_time desc'
-      : 'cc.created_time asc'
+      ? 'cc.created_time desc, cc.rowid desc'
+      : 'cc.created_time asc, cc.rowid asc'
 
   return await pg.map(
     `
         select cc.data, cc.likes from contract_comments cc
           join contracts c on cc.contract_id = c.id
-        where ($3 is null or contract_id = $3)
-          and ($4 is null or user_id = $4)
+        where ($3 is null or cc.contract_id = $3)
+          and ($4 is null or cc.user_id = $4)
           and ($5 is null or cc.data->>'replyToCommentId' = $5) 
           and ($6 is null or cc.comment_id = $6)          
           and ($7 is null or cc.created_time > $7)
-          and (cc.data->>'deleted' is null or cc.data->>'deleted' = 'false')        
+          and ($3 is not null or $6 is not null or $8
+            or c.visibility = 'public')
+          and ${NOT_DELETED}
         order by ${orderBy}
         limit $1
         offset $2
@@ -229,7 +232,7 @@ export async function getCommentsDirect(
   )
 }
 
-export async function getPostAndContractComments(
+export async function getUserContractComments(
   pg: SupabaseDirectClient,
   filters: {
     userId: string
@@ -238,67 +241,34 @@ export async function getPostAndContractComments(
     afterTime?: number
     term?: string
   }
-): Promise<(ContractComment | PostComment)[]> {
+): Promise<ContractComment[]> {
   const { userId, limit = 5000, page = 0, afterTime, term } = filters
 
   const params: any[] = [
     limit,
     page * limit,
     userId,
-    afterTime ? millisToTs(afterTime) : null,
-    term ? `%${term}%` : null,
+    afterTime ? afterTime : null,
+    term ? likeContains(term) : null,
   ]
 
   const query = `
-      SELECT * FROM (
-        -- Contract Comments
-        SELECT
-            cc.data,
-            cc.created_time,
-            cc.comment_id,
-            c.slug,
-            c.question as title
+        SELECT cc.data
         FROM contract_comments cc
         JOIN contracts c ON cc.contract_id = c.id
         WHERE
             c.visibility = 'public'
             AND cc.user_id = $3                   -- userId (must be present here)
             AND ($4 IS NULL OR cc.created_time > $4) -- afterTime
-            AND (cc.data->>'deleted' IS NULL OR cc.data->>'deleted' = 'false')
-            AND ($5 IS NULL OR cc.data->>'text' ILIKE $5
-                            OR (cc.data->'content')::text ILIKE $5
-                            OR c.question ILIKE $5)
+            AND ${NOT_DELETED}
+            AND ($5 IS NULL OR cc.data ->> '$.text' LIKE $5 ESCAPE '\\'
+                            OR cc.data ->> '$.content' LIKE $5 ESCAPE '\\'
+                            OR c.question LIKE $5 ESCAPE '\\')
 
-        UNION ALL
-
-        -- Old Post Comments
-        SELECT
-            opc.data,
-            opc.created_time,
-            opc.comment_id,
-            op.data->>'slug' as slug,
-            op.data->>'title' as title
-        FROM old_post_comments opc
-        join old_posts op on opc.post_id = op.id
-        WHERE
-            opc.user_id = $3
-            AND ($4 IS NULL OR opc.created_time > $4)
-            and op.visibility = 'public'
-            AND ($5 IS NULL OR opc.data->>'text' ILIKE $5
-                            OR (opc.data->'content')::text ILIKE $5
-                            OR op.data->>'title' ILIKE $5)
-      ) AS combined_comments
-      ORDER BY created_time DESC
-      LIMIT $1 -- limit
-      OFFSET $2 -- offset
+        ORDER BY cc.created_time DESC
+        LIMIT $1 -- limit
+        OFFSET $2 -- offset
     `
 
-  return await pg.map(query, params, (r) => {
-    const comment = r.data as ContractComment | PostComment
-    if (comment.commentType === 'post') {
-      comment.postSlug = r.slug
-      comment.postTitle = r.title
-    }
-    return comment
-  })
+  return await pg.map(query, params, (r) => r.data as ContractComment)
 }

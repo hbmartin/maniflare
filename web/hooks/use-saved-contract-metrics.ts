@@ -1,8 +1,6 @@
 import { ContractMetric, isSummary } from 'common/contract-metric'
 import { Contract } from 'common/contract'
-import { getTopContractMetrics } from 'common/supabase/contract-metrics'
-import { db } from 'web/lib/supabase/db'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { usePersistentLocalState } from './use-persistent-local-state'
 import { useEvent } from 'client-common/hooks/use-event'
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
@@ -10,7 +8,8 @@ import { calculateUpdatedMetricsForContracts } from 'common/calculate-metrics'
 import { useUser } from './use-user'
 import { uniqBy } from 'lodash'
 import { useBatchedGetter } from 'client-common/hooks/use-batched-getter'
-import { queryHandlers } from 'web/lib/supabase/batch-query-handlers'
+import { api } from 'web/lib/api/api'
+import { queryHandlers } from 'web/lib/api/batch-query-handlers'
 
 export const useSavedContractMetrics = (
   contract: Contract,
@@ -48,18 +47,11 @@ export const useAllSavedContractMetrics = (
   const refreshMyMetrics = useEvent(async () => {
     if (!user?.id) return
 
-    let q = db
-      .from('user_contract_metrics')
-      .select('data, margin_loan, loan')
-      .eq('contract_id', contract.id)
-      .eq('user_id', user.id)
-    if (answerId) q = q.eq('answer_id', answerId)
-    const { data } = await q
-    const metrics = (data as any[] | null)?.map((m) => ({
-      ...(m.data as ContractMetric),
-      loan: m.loan ?? (m.data as any).loan ?? 0,
-      marginLoan: m.margin_loan ?? (m.data as any).marginLoan ?? 0,
-    })) as ContractMetric[]
+    const metrics = await api('market/:id/positions', {
+      id: contract.id,
+      userId: user.id,
+      answerId,
+    })
 
     if (!metrics.length) {
       setSavedMetrics([])
@@ -96,45 +88,6 @@ export const useAllSavedContractMetrics = (
   })
 
   return savedMetrics
-}
-
-export const useTopContractMetrics = (props: {
-  playContract: Contract
-  cashContract: Contract | null
-  defaultTopManaTraders: ContractMetric[]
-  defaultTopCashTraders: ContractMetric[]
-  prefersPlay: boolean
-}) => {
-  const {
-    playContract,
-    cashContract,
-    defaultTopManaTraders,
-    defaultTopCashTraders,
-    prefersPlay,
-  } = props
-
-  const [topManaTraders, setTopManaTraders] = useState<ContractMetric[]>(
-    defaultTopManaTraders
-  )
-  const [topCashTraders, setTopCashTraders] = useState<ContractMetric[]>(
-    defaultTopCashTraders
-  )
-
-  const topContractMetrics = prefersPlay ? topManaTraders : topCashTraders
-
-  // If the contract resolves while the user is on the page, get the top contract metrics
-  useEffect(() => {
-    if (playContract.resolution) {
-      getTopContractMetrics(playContract.id, 10, db).then(setTopManaTraders)
-    }
-  }, [playContract.resolution])
-  useEffect(() => {
-    if (cashContract?.resolution) {
-      getTopContractMetrics(cashContract.id, 10, db).then(setTopCashTraders)
-    }
-  }, [cashContract?.resolution])
-
-  return topContractMetrics
 }
 
 export const useHasContractMetrics = (contractId: string) => {

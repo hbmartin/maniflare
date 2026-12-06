@@ -1,5 +1,4 @@
 import { EyeOffIcon } from '@heroicons/react/outline'
-import { supabaseConsoleTxnPath } from 'common/envs/constants'
 import { type Txn } from 'common/txn'
 import { formatMoney } from 'common/util/format'
 import { useState } from 'react'
@@ -11,24 +10,32 @@ import { Avatar } from 'web/components/widgets/avatar'
 import { Table } from 'web/components/widgets/table'
 import { Title } from 'web/components/widgets/title'
 import { UserLink } from 'web/components/widgets/user-link'
+import { useAdmin } from 'web/hooks/use-admin'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
-import { useDisplayUserById } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById } from 'web/hooks/use-users'
 import { formatTime } from 'client-common/lib/time'
 import { uniq } from 'lodash'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 
 export default function TxnsPage() {
+  const isAdmin = useAdmin()
   const [ignoredCategories, setIgnoredCategories] = usePersistentInMemoryState<
     string[]
   >([], 'txns-ignored-categories')
   const [page, setPage] = useState(0)
-  const { data } = useAPIGetter('txns', {
-    limit: 50,
-    offset: page * 50,
-    token: 'M$',
-    fromId: 'BANK',
-    ignoreCategories: ignoredCategories,
-  })
+  const { data } = useAPIGetter(
+    'txns',
+    isAdmin
+      ? {
+          limit: 50,
+          offset: page * 50,
+          token: 'M$',
+          fromId: 'BANK',
+          ignoreCategories: ignoredCategories,
+        }
+      : undefined
+  )
+  if (!isAdmin) return <></>
 
   return (
     <Page trackPageView={false}>
@@ -92,14 +99,7 @@ const TxnRow = ({
 
   return (
     <tr>
-      <td>
-        <a
-          className="text-primary-700 hover-underline cursor-pointer"
-          href={supabaseConsoleTxnPath(txn.id)}
-        >
-          {txn.id}
-        </a>
-      </td>
+      <td>{txn.id}</td>
       <td>
         {txn.fromType === 'USER' && a ? (
           <Row className="gap-1">

@@ -17,4 +17,5 @@ module.exports = {
     prefix: '<rootDir>/',
   }),
   testMatch: ['**/*.test.ts'],
+  testPathIgnorePatterns: ['/node_modules/'],
 }

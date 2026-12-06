@@ -1,7 +1,7 @@
 import { SuggestionProps } from '@tiptap/suggestion'
 import clsx from 'clsx'
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
-import { DisplayUser } from 'web/lib/supabase/users'
+import { DisplayUser } from 'common/api/user-types'
 import { Avatar } from '../../widgets/avatar'
 
 // copied from https://tiptap.dev/api/nodes/mention#usage

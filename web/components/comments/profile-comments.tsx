@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { ContractComment, PostComment } from 'common/comment'
+import { ContractComment } from 'common/comment'
 import { User } from 'common/user'
 import { groupConsecutive } from 'common/util/array'
 import Link from 'next/link'
@@ -75,25 +75,16 @@ function UserCommentsListContent(props: { user: User; searchTerm: string }) {
         limit: p.limit,
         page,
         term: searchTerm || undefined,
-      })) as (ContractComment | PostComment)[]
+      })) as ContractComment[]
     },
     [user.id, searchTerm]
   )
   const pagination = usePagination({ pageSize: 50, q })
 
-  const items = groupConsecutive(pagination.items, (c) => {
-    if (c.commentType === 'contract') {
-      return {
-        slug: c.contractSlug,
-        title: c.contractQuestion,
-      }
-    } else {
-      return {
-        slug: c.postSlug ?? '',
-        title: c.postTitle ?? '',
-      }
-    }
-  })
+  const items = groupConsecutive(pagination.items, (c) => ({
+    slug: c.contractSlug,
+    title: c.contractQuestion,
+  }))
   if (items.length === 0) {
     if (pagination.isComplete) {
       return <p className="text-ink-500 mt-4">No comments yet</p>
@@ -117,12 +108,11 @@ function UserCommentsListContent(props: { user: User; searchTerm: string }) {
 
 function ProfileCommentGroup(props: {
   groupKey: Key
-  items: (ContractComment | PostComment)[]
+  items: ContractComment[]
 }) {
   const { groupKey, items } = props
   const { slug, title } = groupKey
-  const path =
-    items[0].commentType === 'contract' ? contractPath(slug) : `/post/${slug}`
+  const path = contractPath(slug)
   return (
     <div className="bg-canvas-0 border-ink-300 border-b p-2">
       <Link
@@ -143,10 +133,7 @@ function ProfileCommentGroup(props: {
   )
 }
 
-function ProfileComment(props: {
-  comment: ContractComment | PostComment
-  slug: string
-}) {
+function ProfileComment(props: { comment: ContractComment; slug: string }) {
   const { comment, slug } = props
   const {
     text,
@@ -161,11 +148,7 @@ function ProfileComment(props: {
 
   return (
     <Link
-      href={
-        comment.commentType === 'contract'
-          ? getCommentLink('market', slug, id)
-          : `/post/${slug}#${id}`
-      }
+      href={getCommentLink('market', slug, id)}
       className={
         'hover:bg-canvas-100 relative flex flex-row items-start space-x-3 rounded-lg p-2'
       }

@@ -12,15 +12,14 @@ jest.mock('shared/utils', () => ({
 jest.mock('shared/supabase/init', () => ({
   createSupabaseDirectClient: jest.fn(),
 }))
-jest.mock('shared/transact-with-retries', () => ({
-  runTransactionWithRetries: jest.fn(),
-}))
 jest.mock('shared/supabase/answers', () => ({
-  getAnswerForUpdate: jest.fn(),
-  updateAnswer: jest.fn(),
+  getAnswer: jest.fn(),
   updateAnswers: jest.fn(),
 }))
-jest.mock('shared/supabase/contracts', () => ({ updateContract: jest.fn() }))
+jest.mock('shared/supabase/utils', () => ({
+  ...jest.requireActual('shared/supabase/utils'),
+  updateData: jest.fn(),
+}))
 jest.mock('shared/supabase/liquidity', () => ({ insertLiquidity: jest.fn() }))
 jest.mock('shared/websockets/helpers', () => ({
   broadcastUpdatedAnswers: jest.fn(),
@@ -48,15 +47,10 @@ import {
   DrizzlePriceSnapshot,
   getDrizzlePriceSnapshot,
 } from 'shared/drizzle-price-snapshot'
-import {
-  getAnswerForUpdate,
-  updateAnswer,
-  updateAnswers,
-} from 'shared/supabase/answers'
-import { updateContract } from 'shared/supabase/contracts'
+import { getAnswer, updateAnswers } from 'shared/supabase/answers'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { insertLiquidity } from 'shared/supabase/liquidity'
-import { runTransactionWithRetries } from 'shared/transact-with-retries'
+import { updateData } from 'shared/supabase/utils'
 import { getContract, log } from 'shared/utils'
 
 const mocked = <T extends (...args: never[]) => unknown>(fn: T) =>
@@ -95,68 +89,60 @@ let snapshot: DrizzlePriceSnapshot | undefined
 // The answers listed for the drizzle's second phase.
 let pendingAnswers: Answer[]
 
+// What a staged check would find, were the batch committed now: a stored
+// balance not within 1e-12 of the one read aborts the batch.
+const changedSince = (stored: number, read: number) =>
+  Math.abs(stored - read) > 1e-12 * Math.max(1, Math.abs(read))
+
 const tx = {
-  oneOrNone: jest.fn(async (sql: string, params: unknown[]) => {
-    if (/update contract_liquidity/.test(sql)) {
-      const [, id, pending, shares, deploys, before] = params as [
-        string,
-        string,
-        number,
-        number,
-        string,
-        number
-      ]
-      const row = rows.find((l) => l.id === id)
-      if (!row || row.pending !== before) return null
-      Object.assign(row, { pending, shares, deploys: JSON.parse(deploys) })
-      return { liquidity_id: id }
-    }
+  oneOrNone: jest.fn(async (sql: string, _params: unknown[]) => {
     if (sql.includes('select mechanism'))
       return {
         mechanism: market.mechanism,
-        sums_to_one: market.shouldAnswersSumToOne ?? null,
+        sums_to_one: market.shouldAnswersSumToOne ? 1 : null,
       }
-    // The market's pending, or an answer's, lowered by what it gave, as
-    // takeOffPending writes it: never below 0, 0 within a rounding where
-    // all of it went, and nothing more than a rounding below 0.
-    const takenOff = (stored: number) => {
-      const [, gave, all, slack] = params as [string, number, boolean, number]
-      const left = stored - gave
-      if (left < -slack) return undefined
-      return all && left <= slack ? 0 : Math.max(0, left)
-    }
-    if (/update contracts/.test(sql)) {
-      const after = takenOff(market.subsidyPool)
-      if (after === undefined) return null
-      market.subsidyPool = after
-      return { subsidy_pool: market.subsidyPool }
-    }
-    if (/update answers/.test(sql)) {
-      const a = market.answers!.find((x) => x.id === params[0])!
-      const after = takenOff(a.subsidyPool ?? 0)
-      if (after === undefined) return null
-      a.subsidyPool = after
-      return { subsidy_pool: a.subsidyPool }
-    }
-    return {}
+    throw new Error(`unexpected: ${sql}`)
   }),
   one: jest.fn(async (sql: string, _params?: unknown[]) => {
     if (sql.includes('as units'))
-      return { units: rows.some((l) => l.shares !== undefined) }
+      return { units: rows.some((l) => l.shares !== undefined) ? 1 : 0 }
     throw new Error(`unexpected: ${sql}`)
   }),
   map: jest.fn(async (sql: string) => {
     if (/from contract_liquidity/.test(sql)) return rows.map((l) => ({ ...l }))
     throw new Error(`unexpected: ${sql}`)
   }),
-  // The answers' row locks, taken after the market's.
   manyOrNone: jest.fn(async (sql: string, _params: unknown[]) => {
-    if (
-      /^select 1 from answers where contract_id = \$1 order by id for update$/.test(
-        sql
-      )
-    )
-      return []
+    throw new Error(`unexpected: ${sql}`)
+  }),
+  // The staged checks, kept to look at.
+  assert: jest.fn(),
+  // The staged writes, applied as they come: a row, or the market's pending
+  // or an answer's, set to what the drizzle worked out from what it read.
+  none: jest.fn(async (sql: string, params: Record<string, unknown>) => {
+    if (/update contract_liquidity/.test(sql)) {
+      const { rowId, read, pending, shares, deploys } = params as {
+        rowId: string
+        read: number
+        pending: number
+        shares: number
+        deploys: string
+      }
+      const row = rows.find((l) => l.id === rowId)
+      if (!row || changedSince(row.pending ?? 0, read))
+        throw new Error(`the check on row ${rowId} failed`)
+      Object.assign(row, { pending, shares, deploys: JSON.parse(deploys) })
+      return
+    }
+    const { answerId, left } = params as { answerId?: string; left: number }
+    if (/update contracts/.test(sql)) {
+      market.subsidyPool = left
+      return
+    }
+    if (/update answers/.test(sql)) {
+      market.answers!.find((x) => x.id === answerId)!.subsidyPool = left
+      return
+    }
     throw new Error(`unexpected: ${sql}`)
   }),
 }
@@ -201,24 +187,22 @@ beforeEach(() => {
   pendingAnswers = []
   snapshot = { market: at(0.5), answers: {}, answerAddedInWindow: false }
   mocked(createSupabaseDirectClient).mockReturnValue(pg as never)
-  mocked(runTransactionWithRetries).mockImplementation((async (
-    fn: (t: typeof tx) => unknown
-  ) => fn(tx)) as never)
   mocked(getContract).mockImplementation((async () =>
     structuredClone(market)) as never)
   mocked(getDrizzlePriceSnapshot).mockImplementation(
     (async () => snapshot) as never
   )
   // What the drizzle writes, applied to the market it reads next.
-  mocked(updateContract).mockImplementation((async (
+  mocked(updateData).mockImplementation((async (
     _tx: unknown,
-    _id: string,
-    update: Partial<Market> & { subsidyPool?: unknown }
+    table: string,
+    _idField: string,
+    values: Partial<Market> & { subsidyPool?: unknown }
   ) => {
-    const { subsidyPool, ...rest } = update
+    if (table !== 'contracts') throw new Error(`unexpected: ${table}`)
+    const { subsidyPool, id: _id, ...rest } = values
     Object.assign(market, rest)
     if (typeof subsidyPool === 'number') market.subsidyPool = subsidyPool
-    return market
   }) as never)
   mocked(updateAnswers).mockImplementation((async (
     _tx: unknown,
@@ -242,7 +226,7 @@ afterEach(() => {
 })
 
 const rowUpdates = () =>
-  tx.oneOrNone.mock.calls.filter(([sql]) =>
+  tx.none.mock.calls.filter(([sql]) =>
     /update contract_liquidity/.test(sql as string)
   )
 
@@ -282,34 +266,34 @@ describe('the drizzle on a market that keeps LP shares', () => {
     expect(rows.find((l) => l.id === 'b1')!.amount).toBe(100)
   })
 
-  it('locks the market row first, then its answers, then reads the prices, then the market and its rows', async () => {
+  it('reads the prices, then the market, then its rows, before writing anything', async () => {
     market = binaryMarket(100)
     rows = [par('a', 1000), add('b', 100, 'b1')]
     await drizzleLiquidity()
-    expect(tx.oneOrNone.mock.calls[0][0]).toMatch(
-      /^select 1 from contracts where id = \$1 for update$/
-    )
-    expect(tx.manyOrNone.mock.calls[0]).toEqual([
-      'select 1 from answers where contract_id = $1 order by id for update',
-      [market.id],
-    ])
-    const lock = tx.oneOrNone.mock.invocationCallOrder[0]
-    const answerLocks = tx.manyOrNone.mock.invocationCallOrder[0]
+    expect(mocked(getDrizzlePriceSnapshot).mock.calls[0][0]).toBe(tx)
     const prices = mocked(getDrizzlePriceSnapshot).mock.invocationCallOrder[0]
     const read = mocked(getContract).mock.invocationCallOrder[0]
     const rowsRead = tx.map.mock.invocationCallOrder[0]
-    expect(lock).toBeLessThan(answerLocks)
-    expect(answerLocks).toBeLessThan(prices)
-    expect(lock).toBeLessThan(prices)
+    const writes = [
+      ...tx.none.mock.invocationCallOrder,
+      ...mocked(updateData).mock.invocationCallOrder,
+      ...mocked(insertLiquidity).mock.invocationCallOrder,
+    ]
+    expect(writes.length).toBeGreaterThan(0)
     expect(prices).toBeLessThan(read)
     expect(read).toBeLessThan(rowsRead)
+    expect(rowsRead).toBeLessThan(Math.min(...writes))
+    // No row locks.
+    expect(tx.manyOrNone).not.toHaveBeenCalled()
     // Each row's pending is lowered from what it was read as (a double, so
-    // to within 1e-12 of what is stored).
-    const [sql, params] = rowUpdates()[0] as [string, unknown[]]
-    expect(sql).toMatch(
-      /abs\(\(data->>'pending'\)::numeric - \$6::numeric\)\s+<= 1e-12 \* greatest\(1, abs\(\$6::numeric\)\)/
+    // to within 1e-12 of what is stored), checked when the batch commits.
+    const rowCheck = tx.assert.mock.calls.find(([sql]) =>
+      /from contract_liquidity/.test(sql as string)
+    ) as [string, { rowId: string; read: number }]
+    expect(rowCheck[0]).toMatch(
+      /abs\(coalesce\(data ->> '\$\.pending', 0\) - \$\(read\)\) > 1e-12 \* max\(1, abs\(\$\(read\)\)\)/
     )
-    expect(params[5]).toBe(100)
+    expect(rowCheck[1]).toMatchObject({ rowId: 'b1', read: 100 })
   })
 
   it('writes nothing while the prices have not settled', async () => {
@@ -322,7 +306,7 @@ describe('the drizzle on a market that keeps LP shares', () => {
       answerAddedInWindow: false,
     }
     await drizzleLiquidity()
-    expect(updateContract).not.toHaveBeenCalled()
+    expect(updateData).not.toHaveBeenCalled()
     expect(rowUpdates()).toHaveLength(0)
     expect(insertLiquidity).not.toHaveBeenCalled()
     expect(rows.find((l) => l.id === 'b1')).toMatchObject({
@@ -335,7 +319,7 @@ describe('the drizzle on a market that keeps LP shares', () => {
     // Nor without a check of the market at all.
     snapshot = undefined
     await drizzleLiquidity()
-    expect(updateContract).not.toHaveBeenCalled()
+    expect(updateData).not.toHaveBeenCalled()
     expect(rowUpdates()).toHaveLength(0)
   })
 
@@ -350,7 +334,7 @@ describe('the drizzle on a market that keeps LP shares', () => {
       return t
     })
     await drizzleLiquidity()
-    expect(updateContract).not.toHaveBeenCalled()
+    expect(updateData).not.toHaveBeenCalled()
     expect(rowUpdates()).toHaveLength(0)
     expect(insertLiquidity).not.toHaveBeenCalled()
     expect(
@@ -375,8 +359,8 @@ describe('the drizzle on a market that keeps LP shares', () => {
       expect.objectContaining({ userId: 'a', amount: 0, shares: 1000 }),
     ])
     expect(callOrder(insertLiquidity)[0]).toBeLessThan(
-      tx.oneOrNone.mock.invocationCallOrder[
-        tx.oneOrNone.mock.calls.findIndex(([sql]) =>
+      tx.none.mock.invocationCallOrder[
+        tx.none.mock.calls.findIndex(([sql]) =>
           /update contract_liquidity/.test(sql as string)
         )
       ]
@@ -457,8 +441,8 @@ describe('the drizzle on a market that keeps LP shares', () => {
         ['id', 'p', 'poolNo', 'poolYes', 'prob'],
       ])
       // Nothing of the second phase's.
-      expect(getAnswerForUpdate).not.toHaveBeenCalled()
-      expect(updateAnswer).not.toHaveBeenCalled()
+      expect(getAnswer).not.toHaveBeenCalled()
+      expect(updateAnswers).toHaveBeenCalledTimes(1)
     })
 
     it('holds every bucket while an answer added in the window has not settled', async () => {
@@ -467,7 +451,7 @@ describe('the drizzle on a market that keeps LP shares', () => {
       snapshot = { ...snapshot!, answerAddedInWindow: true }
       await drizzleLiquidity()
       expect(updateAnswers).not.toHaveBeenCalled()
-      expect(updateContract).not.toHaveBeenCalled()
+      expect(updateData).not.toHaveBeenCalled()
       expect(rowUpdates()).toHaveLength(0)
     })
 
@@ -475,11 +459,11 @@ describe('the drizzle on a market that keeps LP shares', () => {
       market = linked(0, 100)
       rows = [{ ...par('house', 2000) }, par('bob', 100, 'b1')]
       pendingAnswers = [market.answers![0]]
-      mocked(getAnswerForUpdate).mockImplementation(
+      mocked(getAnswer).mockImplementation(
         (async () => market.answers![0]) as never
       )
       await drizzleLiquidity()
-      expect(getAnswerForUpdate).toHaveBeenCalledTimes(1)
+      expect(getAnswer).toHaveBeenCalledTimes(1)
     })
   })
 })

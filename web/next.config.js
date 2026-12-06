@@ -1,7 +1,8 @@
-const API_DOCS_URL = 'https://docs.manifold.markets/api'
-
 /** @type {import('next').NextConfig} */
 module.exports = {
+  // next dev would otherwise write its own web/AGENTS.md; the repo's
+  // AGENTS.md says where Next's docs are.
+  agentRules: false,
   productionBrowserSourceMaps: true,
   reactStrictMode: true,
   // eslint config moved - run `next lint` separately in CI
@@ -21,24 +22,8 @@ module.exports = {
   experimental: {
     scrollRestoration: true,
   },
-  images: {
-    dangerouslyAllowSVG: true,
-    remotePatterns: [
-      { hostname: 'manifold.markets' },
-      { hostname: 'dev.manifold.markets' },
-      { hostname: 'oaidalleapiprodscus.blob.core.windows.net' },
-      { hostname: 'lh3.googleusercontent.com' },
-      { hostname: 'i.imgur.com' },
-      { hostname: 'firebasestorage.googleapis.com' },
-      { hostname: 'storage.googleapis.com' },
-      { hostname: 'picsum.photos' },
-      { hostname: '*.giphy.com' },
-      // Sentinel Bio charity logo (common/charity.ts). next/image throws at
-      // runtime on an unlisted hostname, so this is required for the legacy
-      // /old-charity pages, which render every charity's photo.
-      { hostname: 'sentinelbio.org' },
-    ],
-  },
+  // Workers serve images as they are: there is no image optimizer.
+  images: { unoptimized: true },
   turbopack: {
     rules: {
       '*.svg': {
@@ -65,107 +50,40 @@ module.exports = {
 
     return config
   },
+  // In development the page and the API are served apart (`next dev`, and
+  // `wrangler dev worker/api-only.ts`): send the API's paths to it. Deployed,
+  // the Worker routes them before Next sees them.
+  async rewrites() {
+    if (process.env.NODE_ENV !== 'development') return []
+    const api = process.env.API_ORIGIN ?? 'http://localhost:8787'
+    return [
+      { source: '/api/:path*', destination: `${api}/api/:path*` },
+      { source: '/media/:path*', destination: `${api}/media/:path*` },
+    ]
+  },
+  // Every page: not framed by another site, no type sniffing, the path kept
+  // from other sites' referrers, and HTTPS remembered (browsers ignore it
+  // over http, so local dev is unaffected). Only frame-ancestors from CSP:
+  // a script policy would need nonces through every page.
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+          { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+        ],
+      },
+    ]
+  },
   async redirects() {
     return [
       {
-        source: '/community-guidelines/prize-faq',
-        destination: '/community-guidelines/prize-drawings-faq',
-        permanent: true,
-      },
-      {
-        source: '/community-guidelines/prize-rules',
-        destination: '/community-guidelines/prize-drawings-rules',
-        permanent: true,
-      },
-      {
-        source: '/supporter',
-        destination: '/membership',
-        permanent: true,
-      },
-      {
-        source: '/politics',
-        destination: '/election',
-        permanent: true,
-      },
-      {
-        source: '/elections',
-        destination: '/election',
-        permanent: true,
-      },
-
-      {
-        source: '/api',
-        destination: API_DOCS_URL,
-        permanent: false,
-      },
-      {
-        source: '/api/v0',
-        destination: API_DOCS_URL,
-        permanent: false,
-      },
-      {
-        source: '/analytics',
-        destination: '/stats',
-        permanent: true,
-      },
-      {
-        source: '/labs',
-        destination: '/lab',
-        permanent: true,
-      },
-      {
-        source: '/store',
-        destination: '/shop',
-        permanent: true,
-      },
-      // Aliases that should land on the jobs board (/jobs).
-      ...[
-        '/job-board',
-        '/jobboard',
-        '/jobs-board',
-        '/jobsboard',
-        '/career',
-        '/careers',
-      ].map((source) => ({
-        source,
-        destination: '/jobs',
-        permanent: true,
-      })),
-
-      {
-        source: '/versus',
-        destination: '/VersusBot?tab=questions',
-        permanent: false,
-      },
-      {
-        source: '/privacy',
-        destination: 'https://docs.manifold.markets/privacy-policy',
-        permanent: true,
-      },
-      {
-        source: '/terms',
-        destination: 'https://docs.manifold.markets/terms',
-        permanent: true,
-      },
-      {
-        source: '/mana-only-terms',
-        destination: 'https://docs.manifold.markets/terms',
-        permanent: true,
-      },
-      {
-        source: '/sweepstakes-rules',
-        destination: 'https://docs.manifold.markets/sweepstakes-rules',
-        permanent: true,
-      },
-      {
-        source: '/data',
-        destination: 'https://docs.manifold.markets/data',
-        permanent: true,
-      },
-      {
-        source: '/umami',
-        destination:
-          'https://analytics.umami.is/share/ARwUIC9GWLNyowjq/Manifold%20Markets',
+        source: '/login',
+        destination: '/sign-in',
         permanent: false,
       },
       {
@@ -180,7 +98,7 @@ module.exports = {
       },
       {
         source: '/browse/for-you',
-        destination: '/browse?fy=1&f=open',
+        destination: '/browse',
         permanent: true,
       },
       {
@@ -204,111 +122,9 @@ module.exports = {
         permanent: false,
       },
       {
-        source: '/old-posts/:slug*',
-        destination: '/post/:slug*',
-        permanent: true,
-      },
-      {
         source: '/questions',
         destination: '/browse',
         permanent: true,
-      },
-      {
-        source: '/dashboard/:slug',
-        destination: '/news/:slug',
-        permanent: true,
-      },
-      {
-        source: '/sports/f1/f1',
-        destination: '/sports/f1',
-        permanent: true,
-      },
-      {
-        source: '/sports/world-cup',
-        destination: '/sports/world-cup-2026',
-        permanent: false,
-      },
-      // The racing family's pages moved to /sports/motorsport (its key, the
-      // API's, is still 'racing'). The query string carries over.
-      {
-        source: '/sports/racing',
-        destination: '/sports/motorsport',
-        permanent: true,
-      },
-      {
-        source: '/sports/racing/:topic',
-        destination: '/sports/motorsport/:topic',
-        permanent: true,
-      },
-      // All sports is /sports. With an old ?sport= picker, the page drops
-      // it instead: /sports/all has already said which.
-      {
-        source: '/sports/all',
-        missing: [{ type: 'query', key: 'sport' }],
-        destination: '/sports',
-        permanent: true,
-      },
-      // Old football-data dashboard links: their league on Soccer.
-      {
-        source: '/sports/cl-2026',
-        destination: '/sports/soccer?league=ucl',
-        permanent: false,
-      },
-      {
-        source: '/sports/pl-2526',
-        destination: '/sports/soccer?league=epl',
-        permanent: false,
-      },
-      // With the new sports navigation, Motorsports and Combat Sports are in
-      // the Motorsport and MMA families, whose pages are theirs. Its flag is
-      // read at build time, so a build with it off keeps their own pages.
-      ...(process.env.NEXT_PUBLIC_SPORTS_BDL_ENABLED !== 'false'
-        ? [
-            {
-              source: '/sports/motorsports',
-              destination: '/sports/motorsport',
-              permanent: false,
-            },
-            {
-              source: '/sports/motorsports/:topic',
-              destination: '/sports/motorsport/:topic',
-              permanent: false,
-            },
-            {
-              source: '/sports/combat-sports',
-              destination: '/sports/mma',
-              permanent: false,
-            },
-            {
-              source: '/sports/combat-sports/:topic',
-              destination: '/sports/mma/:topic',
-              permanent: false,
-            },
-          ]
-        : []),
-      {
-        source: '/home/:newsSlug*',
-        has: [
-          {
-            type: 'query',
-            key: 'tab',
-            value: '(?<tab>.*)',
-          },
-        ],
-        permanent: false,
-        destination: '/news/:tab',
-      },
-      {
-        source: '/news/:newsSlug*',
-        has: [
-          {
-            type: 'query',
-            key: 'tab',
-            value: '(?<tab>.*)',
-          },
-        ],
-        permanent: false,
-        destination: '/news/:tab',
       },
       {
         source: '/:username/portfolio',

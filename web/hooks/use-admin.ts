@@ -1,25 +1,15 @@
 import { useUser } from './use-user'
-import { isAdminId, isModId, isSweepstakesModId } from 'common/envs/constants'
 
-export const useAdmin = () => {
-  const user = useUser()
-  return user ? isAdminId(user.id) : false
-}
+// Roles are on the User (an Admin sets them); most Users have none.
+
+export const useAdmin = () => useUser()?.role === 'admin'
 
 export const useAdminOrMod = () => {
-  const user = useUser()
-  return user ? isAdminId(user.id) || isModId(user.id) : false
+  const role = useUser()?.role
+  return role === 'admin' || role === 'mod'
 }
 
-export const useTrusted = () => {
-  const user = useUser()
-  return user ? isModId(user.id) : false
-}
-
-export const useSweepstakesTrusted = () => {
-  const user = useUser()
-  return user ? isAdminId(user.id) || isSweepstakesModId(user.id) : false
-}
+export const useTrusted = () => useUser()?.role === 'mod'
 
 export const useDev = () => {
   return process.env.NODE_ENV === 'development'

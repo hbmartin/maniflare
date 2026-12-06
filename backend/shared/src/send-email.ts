@@ -1,57 +1,35 @@
-import * as mailgun from 'mailgun-js'
-import { tryOrLogError } from 'shared/helpers/try-or-log-error'
-import { log } from './utils'
+import { instanceOrigin } from 'common/instance-origin'
+import { queueEmails, type EmailJob } from 'shared/email/send'
+import type { EmailData, EmailTemplate } from 'shared/email/templates'
+import { getNotificationSettingsUrl } from 'shared/unsubscribe-links'
 
-const initMailgun = () => {
-  const apiKey = process.env.MAILGUN_KEY as string
-  return mailgun({ apiKey, domain: 'mg.manifold.markets' })
+export type EmailOptions = {
+  /** Shown as the sender, as "Ann on Maniflare". */
+  fromName?: string
 }
 
-export const sendTextEmail = async (
+export const toEmailJob = (
   to: string,
   subject: string,
-  text: string,
-  options?: Partial<mailgun.messages.SendData>
-) => {
-  const data: mailgun.messages.SendData = {
-    ...options,
-    from: options?.from ?? 'Manifold <info@manifold.markets>',
-    to,
-    subject,
-    text,
-    // Don't rewrite urls in plaintext emails
-    'o:tracking-clicks': 'htmlonly',
-  }
-  const mg = initMailgun().messages()
-  const result = await tryOrLogError(mg.send(data))
-  if (result != null) {
-    log(`Sent text email to ${to} with subject ${subject}`)
-  }
-  return result
-}
+  template: EmailTemplate,
+  data: EmailData,
+  options?: EmailOptions
+): EmailJob => ({
+  to,
+  subject,
+  template,
+  data,
+  fromName: options?.fromName,
+  unsubscribeUrl: data.unsubscribeUrl || undefined,
+  settingsUrl: getNotificationSettingsUrl(),
+  origin: instanceOrigin(),
+})
 
-export const sendTemplateEmail = async (
+/** Queues one notification email. */
+export const sendTemplateEmail = (
   to: string,
   subject: string,
-  templateId: string,
-  templateData: Record<string, string>,
-  options?: Partial<mailgun.messages.SendTemplateData>
-) => {
-  const data: mailgun.messages.SendTemplateData = {
-    ...options,
-    from: options?.from ?? 'Manifold <info@manifold.markets>',
-    to,
-    subject,
-    template: templateId,
-    'h:X-Mailgun-Variables': JSON.stringify(templateData),
-    'o:tag': templateId,
-    'o:tracking': true,
-  }
-  log(`Sending template email ${templateId} to ${to} with subject ${subject}`)
-  const mg = initMailgun().messages()
-  const result = await tryOrLogError(mg.send(data))
-  if (result != null) {
-    log(`Sent template email ${templateId} to ${to} with subject ${subject}`)
-  }
-  return result
-}
+  template: EmailTemplate,
+  data: EmailData,
+  options?: EmailOptions
+) => queueEmails([toEmailJob(to, subject, template, data, options)])

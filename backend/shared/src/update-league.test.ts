@@ -1,7 +1,3 @@
-import { PGlite } from '@electric-sql/pglite'
-import { readFileSync } from 'fs'
-import { resolve } from 'path'
-import * as pgPromise from 'pg-promise'
 import { groupBy, keyBy } from 'lodash'
 import { Answer } from 'common/answer'
 import { Bet, LimitBet } from 'common/bet'
@@ -14,10 +10,12 @@ import { getAnswerCostFromLiquidity } from 'common/tier'
 import { SupabaseDirectClient } from './supabase/init'
 import { getSeasonStartAndEnd } from './supabase/leagues'
 import { bulkUpdate } from './supabase/utils'
+import { sqliteAvailable, testDatabase, TestDatabase } from './test/d1'
 import { updateLeague } from '../../scheduler/src/jobs/update-league'
 
-// Only service boundaries are replaced. The scheduler emits its real SQL and
-// uses the real scorer; all reads execute against an in-memory PostgreSQL.
+// Only service boundaries are replaced. The scheduler runs its real SQL on
+// the real D1 schema (node:sqlite with every migration) and uses the real
+// scorer.
 jest.mock('./supabase/init', () => ({
   createSupabaseDirectClient: jest.fn(() => {
     throw new Error('This test must not create a network database client')
@@ -38,30 +36,30 @@ jest.mock('./utils', () => ({
 }))
 
 jest.setTimeout(30_000)
+const describeSqlite = sqliteAvailable ? describe : describe.skip
 
 const SEASON = 42
 const START = Date.parse('2026-10-01T00:00:00Z')
 const DAY = 24 * 60 * 60 * 1000
 const HOUR = 60 * 60 * 1000
-const END = START + 30 * DAY
+const END = Date.now() + 30 * DAY
 const NOW = START + 3 * DAY
-const pgp = pgPromise()
-let db: PGlite
+let t: TestDatabase
 let chunkRequests: string[][]
 let returnedBetIds: string[][]
 let candidateIds: string[]
 let bonusQueries: number
 let failOnChunk: number | undefined
 
-// pg-promise formats the production placeholders, including $2:list and arrays.
-// PGlite executes the resulting SQL rather than imitating its predicates in JS.
+// The facade over the test database, recording what the job asks for.
 const client = {
+  tx: (...args: Parameters<TestDatabase['db']['tx']>) => t.db.tx(...args),
   multi: async (sql: string, params: unknown[]) => {
-    const results = await db.exec(pgp.as.format(sql, params))
-    candidateIds = (results[1].rows as { data: Contract }[]).map(
+    const results = await t.db.multi(sql, params)
+    candidateIds = (results[1] as { data: Contract }[]).map(
       (row) => row.data.id
     )
-    return results.map((result) => result.rows)
+    return results
   },
   map: async (
     sql: string,
@@ -72,13 +70,13 @@ const client = {
     if (chunkRequests.length === failOnChunk) {
       throw new Error('Later chunk unavailable')
     }
-    const result = await db.query<{ data: Bet }>(pgp.as.format(sql, params))
-    returnedBetIds.push(result.rows.map((row) => row.data.id))
-    return result.rows.map(mapper)
+    const rows = await t.db.manyOrNone<{ data: Bet }>(sql, params)
+    returnedBetIds.push(rows.map((row) => row.data.id))
+    return rows.map(mapper)
   },
   manyOrNone: async (sql: string, params: unknown[]) => {
     bonusQueries++
-    return (await db.query(pgp.as.format(sql, params))).rows
+    return await t.db.manyOrNone(sql, params)
   },
 } as unknown as SupabaseDirectClient
 
@@ -118,39 +116,39 @@ const bet = (
 })
 
 const seedMembers = async (ids: string[], season = SEASON) => {
-  if (!ids.length) return
-  await db.query(
-    `insert into users select unnest($1::text[]) on conflict do nothing`,
-    [ids]
+  const known = new Set(
+    t.query<{ id: string }>('select id from users').map((r) => r.id)
   )
-  await db.query(
-    `insert into leagues (user_id, season) select unnest($1::text[]), $2`,
-    [ids, season]
-  )
+  const fresh = ids.filter((id) => !known.has(id))
+  if (fresh.length)
+    t.insert(
+      'users',
+      fresh.map((id) => ({ id, name: id, username: id, data: {} }))
+    )
+  if (ids.length)
+    t.insert(
+      'leagues',
+      ids.map((id) => ({ user_id: id, season, division: 1, cohort: 'c' }))
+    )
 }
 
-const seedContracts = async (contracts: Contract[]) => {
-  await db.query(
-    `insert into contracts
-       (id, data, token, visibility, mechanism, created_time, last_bet_time)
-     select value->>'id', value, value->>'token', value->>'visibility',
-       value->>'mechanism', millis_to_ts((value->>'createdTime')::bigint),
-       millis_to_ts((value->>'lastBetTime')::bigint)
-     from jsonb_array_elements($1::jsonb)`,
-    [JSON.stringify(contracts)]
+// The table's other columns are generated from data.
+const seedContracts = async (contracts: Contract[]) =>
+  t.insert(
+    'contracts',
+    contracts.map((c) => ({ id: c.id, data: c }))
   )
-}
 
-const seedBets = async (bets: Bet[]) => {
-  // amount, shares and user_id are populated by the repository's real trigger.
-  await db.query(
-    `insert into contract_bets (bet_id, contract_id, created_time, data)
-     select value->>'id', value->>'contractId',
-       millis_to_ts((value->>'createdTime')::bigint), value
-     from jsonb_array_elements($1::jsonb)`,
-    [JSON.stringify(bets)]
+const seedBets = async (bets: Bet[]) =>
+  t.insert(
+    'contract_bets',
+    bets.map((b) => ({
+      bet_id: b.id,
+      contract_id: b.contractId,
+      created_time: b.createdTime,
+      data: b,
+    }))
   )
-}
 
 type LeagueUpdate = { user_id: string; mana_earned: number }
 const writtenProfits = () => {
@@ -166,27 +164,26 @@ const writtenProfits = () => {
 // oracle. In particular, this does not use the optimized row predicate or the
 // new per-contract accumulator.
 const legacyProfit = async (userIds: string[]) => {
-  const contracts = await db.query<{ data: Contract }>(
+  const contracts = await t.db.manyOrNone<{ data: Contract }>(
     `select distinct c.data from contracts c
      join contract_bets cb on c.id = cb.contract_id
-     where cb.created_time > millis_to_ts($1)
-       and cb.created_time < millis_to_ts($2)
-       and c.token = 'MANA' and c.visibility = 'public'
-       and c.mechanism is distinct from 'perp'
-       and coalesce((c.data->'isRanked')::boolean, true) = true`,
+     where cb.created_time > $1
+       and cb.created_time < $2
+       and c.visibility = 'public'
+       and coalesce(c.data ->> '$.isRanked', 1) = 1`,
     [START, END]
   )
-  const bets = await db.query<{ data: Bet }>(
+  const bets = await t.db.manyOrNone<{ data: Bet }>(
     `select data from contract_bets
-     where created_time > millis_to_ts($1) and created_time < millis_to_ts($2)`,
+     where created_time > $1 and created_time < $2`,
     [START, END]
   )
   const contractsById = keyBy(
-    contracts.rows.map((row) => row.data),
+    contracts.map((row) => row.data),
     'id'
   )
   const betsByUser = groupBy(
-    bets.rows.map((row) => row.data),
+    bets.map((row) => row.data),
     'userId'
   )
   const excludedSlugs = new Set([
@@ -216,53 +213,18 @@ const legacyProfit = async (userIds: string[]) => {
   )
 }
 
-beforeAll(async () => {
-  db = new PGlite()
-  await db.exec(`
-    create function random_alphanumeric(n integer) returns text
-      language sql as $$ select repeat('x', n) $$;
-    create function millis_to_ts(n bigint) returns timestamptz
-      language sql as $$ select to_timestamp(n / 1000.0) $$;
-    create table users (id text primary key);
-    create table leagues (user_id text, season integer, unique(user_id, season));
-    create table contracts (
-      id text primary key, data jsonb not null, token text, visibility text,
-      mechanism text, created_time timestamptz, last_bet_time timestamptz,
-      importance_score numeric default 0, home_page_score_adjustment numeric,
-      home_page_score_adjustment_expires_at timestamptz,
-      freshness_score numeric default 0, conversion_score numeric default 0,
-      view_count bigint default 0, boosted boolean default false,
-      daily_score numeric default 0
-    );
-    create table txns (
-      to_id text, amount numeric, category text, token text,
-      created_time timestamptz, data jsonb
-    );
-  `)
-  const schema = readFileSync(
-    resolve(__dirname, '../../supabase/contract_bets.sql'),
-    'utf8'
-  )
-  const table = schema.split('-- Triggers')[0]
-  const triggers = schema.split('-- Triggers')[1].split('-- Functions')[0]
-  const functions = schema
-    .split('-- Functions')[1]
-    .split('-- Row Level Security')[0]
-  await db.exec(table + functions + triggers)
-  await db.exec(
-    'create index on contract_bets (contract_id, created_time desc)'
-  )
-})
-
-beforeEach(async () => {
-  await db.exec('truncate users, leagues, contracts, contract_bets, txns')
+beforeEach(() => {
+  if (!sqliteAvailable) return
+  t = testDatabase()
   jest.clearAllMocks()
   jest.spyOn(Date, 'now').mockReturnValue(NOW)
   jest.mocked(getSeasonStartAndEnd).mockResolvedValue({
     seasonStart: START,
     seasonEnd: END,
+    standingsPublishedAt: null,
     status: 'active',
   })
+  t.insert('leagues_season_end_times', { season: SEASON, end_time: END })
   chunkRequests = []
   returnedBetIds = []
   candidateIds = []
@@ -271,12 +233,8 @@ beforeEach(async () => {
 })
 
 afterEach(() => jest.restoreAllMocks())
-afterAll(async () => {
-  await db?.close()
-  pgp.end()
-})
 
-describe('updateLeague with real PostgreSQL queries', () => {
+describeSqlite('updateLeague on the D1 schema', () => {
   it.each([undefined, START - DAY])(
     'includes synthetic season shares with lastBetTime %s',
     async (lastBetTime) => {
@@ -511,6 +469,23 @@ describe('updateLeague with real PostgreSQL queries', () => {
       expect(chunkRequests).toEqual([])
     }
   )
+
+  it('discards a score if its season has closed by publication', async () => {
+    await seedMembers(['member'])
+    const contract = binary('before-cutoff')
+    await seedContracts([contract])
+    await seedBets([bet('pre-cutoff', contract.id)])
+    t.sqlite.exec(
+      `update leagues_season_end_times set end_time = 1 where season = ${SEASON}`
+    )
+    await updateLeague(SEASON, client)
+    expect(t.query('select mana_earned from leagues')).toEqual([
+      { mana_earned: 0 },
+    ])
+    expect(
+      t.query('select standings_published_at from leagues_season_end_times')
+    ).toEqual([{ standings_published_at: null }])
+  })
 
   it('does not write partial standings when a later chunk fails', async () => {
     await seedMembers(['member'])

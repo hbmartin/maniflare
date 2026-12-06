@@ -1,93 +1,89 @@
+import { sumBy } from 'lodash'
+
 import { getAutoBountyPayoutPerHour } from 'common/bounty'
-import { BountiedQuestionContract } from 'common/contract'
-import { sortBy, sumBy } from 'lodash'
+import type { BountiedQuestionContract } from 'common/contract'
+import type { Insert, Row } from 'common/db/types'
+import { HOUR_MS } from 'common/util/time'
 import { awardBounty } from 'shared/bounty'
-import { aiModels, promptAI } from 'shared/helpers/prompt-ai'
-import { updateContract } from 'shared/supabase/contracts'
+import type { JobContext } from 'shared/jobs/run-job'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { log, revalidateContractStaticProps } from 'shared/utils'
+import { bulkInsert } from 'shared/supabase/utils'
+import { log } from 'shared/utils'
 
-export const autoAwardBounty = async () => {
+export const autoAwardBounty = async ({ runId, startedAt }: JobContext) => {
   const pg = createSupabaseDirectClient()
-
-  const contracts = await pg.map(
-    `select data from contracts
-    where
-      outcome_type = 'BOUNTIED_QUESTION'
-      and (data->>'bountyLeft')::numeric > 1
-      and data->>'isAutoBounty' = 'true'
-      and created_time < now() - interval '1 hour'
-  `,
-    [],
-    (r) => r.data as BountiedQuestionContract
+  const planned = await pg.oneOrNone(
+    'select id from bounty_runs where id = $1',
+    [runId]
   )
-
-  log(
-    'Auto awarding bounties for contracts:',
-    contracts.map((c) => c.question)
-  )
-
-  for (const contract of contracts) {
-    const totalPayout = getAutoBountyPayoutPerHour(contract)
-    log('total payout', totalPayout)
-    const comments = await pg.map(
-      `select
-        comment_id, user_id, likes, (data->>'bountyAwarded')::numeric as bounty_awarded,
-        data->>'content' as content
-      from contract_comments
-      where contract_id = $1
-      and likes > 0`,
-      [contract.id],
-      (r) => ({
-        likes: Number(r.likes),
-        commentId: r.comment_id as string,
-        userId: r.user_id as string,
-        bountyAwarded: Number(r.bounty_awarded ?? 0),
-        content: r.content as string,
-      })
+  if (!planned) {
+    const contracts = await pg.map(
+      `select data from contracts
+       where outcome_type = 'BOUNTIED_QUESTION'
+       and data ->> '$.bountyLeft' > 1
+       and data ->> '$.isAutoBounty' = 1
+       and created_time < $1 - ${HOUR_MS}`,
+      [startedAt],
+      (r) => r.data as BountiedQuestionContract
     )
-    log('comments', comments)
-    const totalLikes = sumBy(comments, 'likes')
-
-    for (const comment of comments) {
-      const { likes, commentId, userId, bountyAwarded } = comment
-      const amount = (likes / totalLikes) * totalPayout
-      await awardBounty({
-        contractId: contract.id,
-        fromUserId: contract.creatorId,
-        toUserId: userId,
-        commentId,
-        prevBountyAwarded: bountyAwarded,
-        amount,
-      })
+    const awards: Insert<'scheduled_bounty_awards'>[] = []
+    for (const contract of contracts) {
+      const comments = await pg.manyOrNone<{
+        likes: number
+        comment_id: string
+        user_id: string
+      }>(
+        `select comment_id, user_id, likes from contract_comments
+         where contract_id = $1 and likes > 0`,
+        [contract.id]
+      )
+      const totalLikes = sumBy(comments, 'likes')
+      const totalPayout = getAutoBountyPayoutPerHour(contract, startedAt)
+      for (const comment of comments) {
+        awards.push({
+          run_id: runId,
+          contract_id: contract.id,
+          from_user_id: contract.creatorId,
+          to_user_id: comment.user_id,
+          comment_id: comment.comment_id,
+          amount: (comment.likes / totalLikes) * totalPayout,
+        })
+      }
     }
-
-    const sortedComments = sortBy(comments, 'likes').reverse()
-    const prompt =
-      `
-A user of our site has asked a question, and other users have written comments in reply.
-Each comment has a number of likes, which represent how many other users have clicked the "like" button on that comment.
-Please create one clear synthesis of all the comments that have been written in reply to the question, but put more emphasis on the comments that have received more likes.
-Do not mention any comment specifically or that you are attempting to summarize the comments -- rather, you should write one coherent viewpoint that borrows content from any or all of the comments, feeling free to ignore some parts.
-Instead of trying to cover all viewpoints expressed in the comments, try to create a single viewpoint that is closer to the median of the comments, but with more weight toward the most liked comments.
-Try not to use hedging language, like "possibly", "maybe", "might", "may", "seem to", or "lean toward" and instead write with confidence.
-
-Question: ${contract.question}
-
-Description: ${JSON.stringify(contract.description)}
-
-The following comments have been submitted:
-
-` + sortedComments.map((c) => `${c.likes} likes:\n${c.content}`).join('\n\n')
-    const resultMessage = await promptAI(prompt, { model: aiModels.gpt })
-    if (resultMessage) {
-      await updateContract(pg, contract.id, {
-        gptCommentSummary: resultMessage,
-      })
-    }
-
-    await revalidateContractStaticProps(contract)
+    await pg.tx(async (tx) => {
+      await tx.none(
+        'insert into bounty_runs (id, started_at) values ($1, $2)',
+        [runId, startedAt]
+      )
+      await bulkInsert(tx, 'scheduled_bounty_awards', awards)
+    })
   }
 
-  log('Done awarding bounties')
+  const unpaid = await pg.manyOrNone<Row<'scheduled_bounty_awards'>>(
+    `select * from scheduled_bounty_awards
+     where run_id = $1 and txn_id is null
+     order by contract_id, comment_id`,
+    [runId]
+  )
+  let failed = 0
+  for (const award of unpaid) {
+    try {
+      await awardBounty({
+        runId,
+        contractId: award.contract_id,
+        fromUserId: award.from_user_id,
+        toUserId: award.to_user_id,
+        commentId: award.comment_id,
+        amount: award.amount,
+      })
+    } catch (err) {
+      failed++
+      log.error('Could not award a bounty', {
+        runId,
+        commentId: award.comment_id,
+        err,
+      })
+    }
+  }
+  if (failed) throw new Error(`${failed} bounty awards failed`)
 }

@@ -1,0 +1,1 @@
+ALTER TABLE `scheduler_info` ADD `lease_attempt` text;

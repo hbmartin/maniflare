@@ -20,7 +20,7 @@
 //
 // Run:
 //   cd /home/evand/predictions/vendor/manifold/common && \
-//     PROBE=1 npx jest net-g-monotonicity-probe --silent=false
+//     PROBE=1 pnpm exec jest net-g-monotonicity-probe --silent=false
 // Skipped (describe.skip) in normal test runs.
 
 import { Dictionary, groupBy, mapValues, sumBy } from 'lodash'

@@ -1,7 +1,7 @@
 import { Group, GroupRole, PrivacyStatusType } from 'common/group'
 import { User } from 'common/user'
 import { useState } from 'react'
-import { useGroupRoleInfo } from 'web/hooks/use-group-supabase'
+import { useGroupRoleInfo } from 'web/hooks/use-groups'
 import { buildArray } from 'common/util/array'
 import {
   DotsVerticalIcon,

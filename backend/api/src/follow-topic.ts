@@ -1,16 +1,14 @@
-import { z } from 'zod'
-
-import { authEndpoint, validate } from './helpers/endpoint'
+import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { addUserToTopic } from 'shared/supabase/groups'
+import { APIHandler } from './helpers/endpoint'
 
-const bodySchema = z
-  .object({
-    groupId: z.string(),
-  })
-  .strict()
+export const followtopic: APIHandler<'follow-topic'> = async (props, auth) => {
+  const { groupId, follow } = props
+  if (follow) return addUserToTopic(groupId, auth.uid)
 
-export const followtopic = authEndpoint(async (req, auth) => {
-  const { groupId } = validate(bodySchema, req.body)
-
-  return addUserToTopic(groupId, auth.uid)
-})
+  await createSupabaseDirectClient().none(
+    `delete from group_members where group_id = $1 and member_id = $2`,
+    [groupId, auth.uid]
+  )
+  return { status: 'success' as const }
+}

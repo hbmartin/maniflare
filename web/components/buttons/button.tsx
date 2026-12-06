@@ -34,7 +34,7 @@ export type ColorType =
   | 'indigo-white'
 
 type NativeButtonProps = Omit<
-  JSX.IntrinsicElements['button'],
+  React.JSX.IntrinsicElements['button'],
   'className' | 'size' | 'color' | 'type' | 'disabled' | 'ref'
 >
 

@@ -1,31 +1,21 @@
-import { createSupabaseClient } from 'shared/supabase/init'
+import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIError, APIHandler } from './helpers/endpoint'
-import { millisToTs } from 'common/supabase/utils'
-import { isAdminId } from 'common/envs/constants'
+import { isAdmin } from 'shared/helpers/auth'
 
 export const createManalink: APIHandler<'manalink'> = async (props, auth) => {
   const { amount, expiresTime, maxUses, message } = props
-  if (!isAdminId(auth.uid)) {
+  if (!isAdmin(auth)) {
     throw new APIError(
       403,
       `User ${auth.uid} must be an admin to perform this action.`
     )
   }
-  const db = createSupabaseClient()
-  const { data, error } = await db
-    .from('manalinks')
-    .insert({
-      amount,
-      creator_id: auth.uid,
-      max_uses: maxUses,
-      expires_time: expiresTime ? millisToTs(expiresTime) : undefined,
-      message,
-    })
-    .select('id')
-    .single()
+  const { id } = await createSupabaseDirectClient().one<{ id: string }>(
+    `insert into manalinks (amount, creator_id, max_uses, expires_time, message)
+     values ($1, $2, $3, $4, $5)
+     returning id`,
+    [amount, auth.uid, maxUses ?? null, expiresTime ?? null, message ?? null]
+  )
 
-  if (error)
-    throw new APIError(500, 'failed to create manalink: ' + error.message)
-
-  return { slug: data.id }
+  return { slug: id }
 }

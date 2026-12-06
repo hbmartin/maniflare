@@ -9,15 +9,8 @@ import {
 import clsx from 'clsx'
 import { RanksType } from 'common/achievements'
 import { DIVISION_NAMES, getLeaguePath } from 'common/leagues'
-import { getUserForStaticProps } from 'common/supabase/users'
-import { isUserLikelySpammer } from 'common/user'
-import { unauthedApi } from 'common/util/api'
 import { buildArray } from 'common/util/array'
-import {
-  formatMoney,
-  formatMoneyUSD,
-  formatWithCommas,
-} from 'common/util/format'
+import { formatMoney, formatWithCommas } from 'common/util/format'
 import { removeUndefinedProps } from 'common/util/object'
 import Head from 'next/head'
 import Image from 'next/image'
@@ -31,7 +24,6 @@ import { UserSettingButton } from 'web/components/buttons/user-settings-button'
 import { UserCommentsList } from 'web/components/comments/profile-comments'
 import { BackButton } from 'web/components/contract/back-button'
 import { FollowList } from 'web/components/follow-list'
-import { JsonLd } from 'web/components/JsonLd'
 import { ManaCircleIcon } from 'web/components/icons/mana-circle-icon'
 import { Col } from 'web/components/layout/col'
 import { Modal } from 'web/components/layout/modal'
@@ -39,12 +31,10 @@ import { Page } from 'web/components/layout/page'
 import { Row } from 'web/components/layout/row'
 import { Spacer } from 'web/components/layout/spacer'
 import { QueryUncontrolledTabs, Tabs } from 'web/components/layout/tabs'
-import { SendMessageButton } from 'web/components/messaging/send-message-button'
 import { BalanceChangeTable } from 'web/components/portfolio/balance-change-table'
 import { PortfolioSummary } from 'web/components/portfolio/portfolio-summary'
 import { PortfolioValueSection } from 'web/components/portfolio/portfolio-value-section'
 import { BlockedUser } from 'web/components/profile/blocked-user'
-import { RedeemSweepsButtons } from 'web/components/profile/redeem-sweeps-buttons'
 import { UserContractsList } from 'web/components/profile/user-contracts-list'
 import { UserLikedContractsButton } from 'web/components/profile/user-liked-contracts-button'
 import {
@@ -54,7 +44,6 @@ import {
 import { UserWatchedContractsButton } from 'web/components/notifications/watched-markets'
 import { SEO } from 'web/components/SEO'
 import { UserHandles } from 'web/components/user/user-handles'
-import { FlaggedAccountBanner } from 'web/components/user/flagged-account-banner'
 import { Avatar } from 'web/components/widgets/avatar'
 import { FullscreenConfetti } from 'web/components/widgets/fullscreen-confetti'
 import ImageWithBlurredShadow from 'web/components/widgets/image-with-blurred-shadow'
@@ -68,63 +57,34 @@ import { useFollowers, useFollows } from 'web/hooks/use-follows'
 import { useHeaderIsStuck } from 'web/hooks/use-header-is-stuck'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useLeagueInfo } from 'web/hooks/use-leagues'
-import { useSaveReferral } from 'web/hooks/use-save-referral'
 import { usePrivateUser, useUser, useWebsocketUser } from 'web/hooks/use-user'
 import { useUserBans } from 'web/hooks/use-user-bans'
-import { User } from 'web/lib/firebase/users'
-import { buildPersonProfile } from 'web/lib/json-ld'
+import { User } from 'common/user'
 import TrophyIcon from 'web/lib/icons/trophy-icon.svg'
-import { db } from 'web/lib/supabase/db'
-import { getAverageUserRating, getUserRating } from 'web/lib/supabase/reviews'
+import { api } from 'web/lib/api/api'
+import { withServerApi } from 'web/lib/api/server-api'
 import Custom404 from 'web/pages/404'
 import { UserPayments } from 'web/pages/payments'
 
-export const getStaticProps = async (props: {
-  params: {
-    username: string
-  }
-}) => {
-  const { username } = props.params
-
-  const user = await getUserForStaticProps(db, username)
-
-  const [contracts, posts, perpEvents] = user
-    ? await Promise.all([
-        db.from('contracts').select('id').eq('creator_id', user.id).limit(1),
-        db.from('old_posts').select('id').eq('creator_id', user.id).limit(1),
-        db
-          .from('contract_perp_events')
-          .select('id')
-          .eq('user_id', user.id)
-          .in('event_type', ['open', 'add', 'close'])
-          .limit(1),
-      ])
-    : []
-  const hasCreatedQuestion = contracts?.data?.length || posts?.data?.length
-  const hasPerpTrade = !!perpEvents?.data?.length
-  const { count, rating } = (user ? await getUserRating(user.id) : null) ?? {}
-  const averageRating = user ? await getAverageUserRating(user.id) : undefined
-  const shouldIgnoreUser = user
-    ? await shouldIgnoreUserPage(user, !!hasCreatedQuestion, hasPerpTrade)
-    : false
-
+export const getServerSideProps = withServerApi(async (ctx, api) => {
+  const username = String(ctx.params?.username)
+  const user = await api('user/:username', { username })
+  const [created, { count, rating, averageRating }] = await Promise.all([
+    api('markets', { userId: user.id, limit: 1 }),
+    api('get-user-rating', { userId: user.id }),
+  ])
   return {
     props: removeUndefinedProps({
       user,
       username,
-      rating: rating,
+      rating,
       reviewCount: count,
-      averageRating: averageRating,
-      shouldIgnoreUser,
-      hasCreatedQuestion,
+      averageRating: averageRating ?? undefined,
+      shouldIgnoreUser: !!user.userDeleted,
+      hasCreatedQuestion: created.length > 0,
     }),
-    revalidate: 60,
   }
-}
-
-export const getStaticPaths = () => {
-  return { paths: [], fallback: 'blocking' }
-}
+})
 
 export default function UserPage(props: {
   user: User | null
@@ -147,23 +107,6 @@ export default function UserPage(props: {
     <BlockedUser user={user} privateUser={privateUser} />
   ) : (
     <UserProfile user={user} {...profileProps} />
-  )
-}
-
-const shouldIgnoreUserPage = async (
-  user: User,
-  hasCreatedQuestion: boolean,
-  hasPerpTrade: boolean
-) => {
-  // lastBetTime isn't always reliable, so use both trade logs to be sure.
-  let hasBet = false
-  try {
-    const bet = await unauthedApi('bets', { userId: user.id, limit: 1 })
-    hasBet = bet.length > 0
-  } catch {}
-  return (
-    user.userDeleted ||
-    isUserLikelySpammer(user, hasBet || hasPerpTrade, hasCreatedQuestion)
   )
 }
 
@@ -200,9 +143,6 @@ function UserProfile(props: {
   const isMobile = useIsMobile()
   const router = useRouter()
   const currentUser = useUser()
-  useSaveReferral(currentUser, {
-    defaultReferrerUsername: user.username,
-  })
   const isCurrentUser = user.id === currentUser?.id
   const [expandProfileInfo, setExpandProfileInfo] = useState(false)
   useEffect(() => {
@@ -237,15 +177,9 @@ function UserProfile(props: {
 
   useEffect(() => {
     if (currentUser && currentUser.id !== user.id) {
-      db.from('user_follows')
-        .select('user_id')
-        .eq('follow_id', currentUser.id)
-        .eq('user_id', user.id)
-        .then(({ data }) => {
-          setFollowsYou(
-            data?.some(({ user_id }) => user_id === user.id) ?? false
-          )
-        })
+      api('get-is-following', { userId: user.id, followId: currentUser.id })
+        .then(({ following }) => setFollowsYou(following))
+        .catch(() => setFollowsYou(false))
     }
   }, [currentUser?.id, user?.id])
 
@@ -263,22 +197,6 @@ function UserProfile(props: {
         description={shouldIgnoreUser ? '' : user.bio ?? ''}
         url={`/${user.username}`}
         shouldIgnore={shouldIgnoreUser}
-      />
-      <JsonLd
-        data={
-          shouldIgnoreUser
-            ? null
-            : buildPersonProfile({
-                name: user.name,
-                username: user.username,
-                avatarUrl: user.avatarUrl,
-                bio: user.bio,
-                website: user.website,
-                twitterHandle: user.twitterHandle,
-                createdTime: user.createdTime,
-              })
-        }
-        id="person"
       />
       {showConfetti && <FullscreenConfetti />}
 
@@ -335,9 +253,6 @@ function UserProfile(props: {
                       size={'lg'}
                       className="bg-ink-1000"
                       noLink
-                      entitlements={user.entitlements}
-                      displayContext="profile_page"
-                      animateHat={expandProfileInfo}
                     />
                   }
                   size={48}
@@ -355,7 +270,6 @@ function UserProfile(props: {
                 className={'font-bold sm:mr-0 sm:text-xl'}
                 user={user}
                 followsYou={followsYou}
-                displayContext="profile_page"
                 bans={userBans}
               />
             </button>
@@ -369,8 +283,6 @@ function UserProfile(props: {
                     size={'lg'}
                     className="bg-ink-1000"
                     noLink
-                    entitlements={user.entitlements}
-                    displayContext="profile_page"
                   />
                 }
                 size={48}
@@ -380,19 +292,13 @@ function UserProfile(props: {
                 className={'font-bold sm:mr-0 sm:text-xl'}
                 user={user}
                 followsYou={followsYou}
-                displayContext="profile_page"
                 bans={userBans}
               />
             </Row>
           )}
 
           <Row className={'items-center gap-1 sm:gap-2'}>
-            {!isCurrentUser && (
-              <>
-                <SendMessageButton toUser={user} currentUser={currentUser} />
-                <FollowButton userId={user.id} />
-              </>
-            )}
+            {!isCurrentUser && <FollowButton userId={user.id} />}
             {!isMobile && <UserSettingButton user={user} />}
           </Row>
         </Row>
@@ -418,22 +324,9 @@ function UserProfile(props: {
             <UserHandles
               website={user.website}
               twitterHandle={user.twitterHandle}
-              discordHandle={user.discordHandle}
               className="mt-2"
             />
           </Col>
-        )}
-
-        {isCurrentUser && (
-          <RedeemSweepsButtons
-            user={user}
-            className="m-2 w-48"
-            redeemableCash={user.cashBalance}
-          />
-        )}
-
-        {isCurrentUser && (
-          <FlaggedAccountBanner user={currentUser} className="mx-4 mt-2" />
         )}
 
         <Col className="mx-4">
@@ -642,8 +535,6 @@ function AchievementsSection(props: { userId: string }) {
   // Rank key per achievement id
   const rankKeyById: Record<string, keyof RanksType> = {
     totalVolumeMana: 'volume',
-    totalReferrals: 'totalReferrals',
-    totalReferredProfitMana: 'totalReferredProfit',
     creatorTraders: 'creatorTraders',
     totalLiquidityCreatedMarkets: 'liquidity',
     profitableMarketsCount: 'profitableMarkets',
@@ -659,8 +550,6 @@ function AchievementsSection(props: { userId: string }) {
     totalMarketsCreated: 'marketsCreated',
     accountAgeYears: 'accountAge',
     longestBettingStreak: 'longestBettingStreak',
-    modTicketsResolved: 'modTickets',
-    charityDonatedMana: 'charityDonated',
   }
 
   const defs = [
@@ -669,18 +558,6 @@ function AchievementsSection(props: { userId: string }) {
       title: 'Any Whales?',
       desc: 'Total trading volume.',
       fmt: () => formatMoney(data.totalVolumeMana, 'MANA'),
-    },
-    {
-      id: 'totalReferrals',
-      title: 'Manifold Hype Man',
-      desc: 'Friends you brought to Manifold.',
-      fmt: () => formatWithCommas(data.totalReferrals),
-    },
-    {
-      id: 'totalReferredProfitMana',
-      title: 'Proud Parent',
-      desc: 'Profit earned by your referrals.',
-      fmt: () => formatMoney(data.totalReferredProfitMana, 'MANA'),
     },
     {
       id: 'creatorTraders',
@@ -781,18 +658,6 @@ function AchievementsSection(props: { userId: string }) {
       desc: 'Longest consecutive days trading.',
       fmt: () => formatWithCommas(data.longestBettingStreak),
     },
-    {
-      id: 'modTicketsResolved',
-      title: 'Helpful Moderator',
-      desc: 'Mod tickets you’ve resolved (since mod rewards were introduced).',
-      fmt: () => formatWithCommas(data.modTicketsResolved),
-    },
-    {
-      id: 'charityDonatedMana',
-      title: 'Giver',
-      desc: 'Total donated to charity (USD).',
-      fmt: () => formatMoneyUSD(data.charityDonatedMana, true),
-    },
   ] as const
 
   const ACHS = defs.map(({ id, title, desc, fmt }) => {
@@ -877,8 +742,6 @@ function AchievementsSection(props: { userId: string }) {
                     const IMAGE_BY_ID: Record<string, string> = {
                       accountAgeYears:
                         '/achievement-badges/accountAgeYears.png',
-                      charityDonatedMana:
-                        '/achievement-badges/charityDonatedMana.png',
                       creatorTraders: '/achievement-badges/creatorTraders.png',
                       largestProfitableTradeValue:
                         '/achievement-badges/largestProfitableTradeValue.png',
@@ -888,8 +751,6 @@ function AchievementsSection(props: { userId: string }) {
                         '/achievement-badges/largestUnprofitableTradeValue.png',
                       longestBettingStreak:
                         '/achievement-badges/longestBettingStreak.png',
-                      modTicketsResolved:
-                        '/achievement-badges/modTicketsResolved.png',
                       numberOfComments:
                         '/achievement-badges/numberOfComments.png',
                       profitableMarketsCount:
@@ -903,9 +764,6 @@ function AchievementsSection(props: { userId: string }) {
                         '/achievement-badges/totalLiquidityCreatedMarkets.png',
                       totalMarketsCreated:
                         '/achievement-badges/totalMarketsCreated.png',
-                      totalReferrals: '/achievement-badges/totalReferrals.png',
-                      totalReferredProfitMana:
-                        '/achievement-badges/totalReferredProfitMana.png',
                       totalTradesCount:
                         '/achievement-badges/totalTradesCount.png',
                       totalVolumeMana:

@@ -1,12 +1,14 @@
+import { convertGroup } from 'common/db/convert'
 import {
   createSupabaseDirectClient,
   SupabaseDirectClient,
 } from 'shared/supabase/init'
 import { APIError } from 'common//api/utils'
 import { getPrivateUser } from 'shared/utils'
-import { convertGroup, TOPIC_IDS_YOU_CANT_FOLLOW } from 'common/supabase/groups'
+import { TOPIC_IDS_YOU_CANT_FOLLOW } from 'common/group'
 import { updatePrivateUser } from './users'
 import { FieldVal } from './utils'
+import type { GroupMember } from 'common/group-member'
 
 export const getMemberGroupSlugs = async (
   userId: string,
@@ -70,14 +72,18 @@ export async function addUserToTopic(groupId: string, userId: string) {
       })
     }
 
-    const member = { member_id: userId, group_id: groupId }
-    // insert and return row
-    const ret = await tx.one(
-      `insert into group_members (member_id, group_id) values ($1, $2)
-      returning *`,
-      [member.member_id, member.group_id]
+    const member: GroupMember = {
+      member_id: userId,
+      group_id: groupId,
+      role: 'member',
+      created_time: Date.now(),
+    }
+    await tx.none(
+      `insert into group_members (member_id, group_id, role, created_time)
+       values ($<member_id>, $<group_id>, $<role>, $<created_time>)`,
+      member
     )
 
-    return { status: 'success', member: ret }
+    return { status: 'success' as const, member }
   })
 }

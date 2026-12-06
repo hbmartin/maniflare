@@ -3,7 +3,7 @@ import { Contract } from 'common/contract'
 import { Group } from 'common/group'
 import { User } from 'common/user'
 import { useEffect, useState } from 'react'
-import { getGroupContractIds } from 'web/lib/supabase/group'
+import { getGroupContractIds } from 'web/lib/api/groups'
 import { SelectMarkets } from '../contract-select-modal'
 import { Col } from '../layout/col'
 import { Modal, SCROLLABLE_MODAL_CLASS } from '../layout/modal'
@@ -117,7 +117,7 @@ export function AddMarketToGroupModal(props: {
 
 export function NewContractFromGroup(props: { group: Group; user: User }) {
   const { group, user } = props
-  const [params, setParams] = useState({
+  const [params] = useState({
     q: '',
     description: '',
     closeTime: Date.now() + 7 * DAY_MS,

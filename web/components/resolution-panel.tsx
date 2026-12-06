@@ -19,9 +19,6 @@ import { Col } from './layout/col'
 import { removeUndefinedProps } from 'common/util/object'
 import { useUser } from 'web/hooks/use-user'
 import { EditCloseTimeModal } from 'web/components/contract/contract-details'
-import clsx from 'clsx'
-import { linkClass } from 'web/components/widgets/site-link'
-import Link from 'next/link'
 import { XIcon } from '@heroicons/react/solid'
 import {
   ModActionBadge,
@@ -385,17 +382,7 @@ export const ResolutionExplainer = (props: {
           right. <br />{' '}
         </>
       )}
-      If you need help, ask in the comments section below. Or, ask in our{' '}
-      <Link
-        onClick={(e) => {
-          e.stopPropagation()
-        }}
-        href="https://discord.gg/eHQBNBqXuh"
-        className={clsx(linkClass, 'underline')}
-      >
-        Discord
-      </Link>
-      !
+      If you need help, ask in the comments section below.
     </div>
   )
 }

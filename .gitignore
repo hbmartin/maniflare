@@ -2,7 +2,6 @@
 .idea/
 .vercel
 node_modules
-yarn-error.log
 dev
 firebase-debug.log
 dev-mantic-markets-firebase-adminsdk*.json
@@ -10,3 +9,14 @@ mantic-markets-firebase-adminsdk*.json
 
 .env
 .env.local
+# Cloudflare
+.wrangler
+.open-next
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+worker-configuration.d.ts
+
+# Playwright
+test-results/
+playwright-report/

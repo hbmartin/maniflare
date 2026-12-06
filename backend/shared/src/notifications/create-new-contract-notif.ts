@@ -1,3 +1,4 @@
+import { convertPrivateUser } from 'common/db/convert'
 import { Notification } from 'common/notification'
 import { User } from 'common/user'
 import { Contract } from 'common/contract'
@@ -15,8 +16,6 @@ import {
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 
 import { bulkInsertNotifications } from 'shared/supabase/notifications'
-import { convertPrivateUser } from 'common/supabase/users'
-import { NO_NEW_MARKET_EMAIL_CREATOR_IDS } from 'common/envs/constants'
 
 export const createNewContractNotification = async (
   contractCreator: User,
@@ -38,10 +37,6 @@ export const createNewContractNotification = async (
     (r) => ({ ...convertPrivateUser(r), name: r.name })
   )
   const followerUserIds = privateUsers.map((user) => user.id)
-  // Bulk creators' followers get the in-app notification but no email per market.
-  const emailFollowers = !NO_NEW_MARKET_EMAIL_CREATOR_IDS.includes(
-    contractCreator.id
-  )
   const privateUserMap = new Map(privateUsers.map((user) => [user.id, user]))
   const sendNotificationsIfSettingsAllow = (
     userId: string,
@@ -78,11 +73,7 @@ export const createNewContractNotification = async (
       }
       bulkNotifications.push(notification)
     }
-    if (
-      sendToEmail &&
-      reason === 'contract_from_followed_user' &&
-      emailFollowers
-    ) {
+    if (sendToEmail && reason === 'contract_from_followed_user') {
       const entry = getNewFollowedMarketEmail(
         reason,
         privateUser.name,
@@ -108,8 +99,8 @@ export const createNewContractNotification = async (
 
   await sendBulkEmails(
     `${contractCreator.name} asked ${contract.question}`,
-    'new-market-followed-user-bulk',
+    'new-market-from-followed-user-bulk',
     bulkEmails,
-    `${contractCreator.name} on Manifold <no-reply@manifold.markets>`
+    contractCreator.name
   )
 }

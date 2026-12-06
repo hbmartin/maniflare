@@ -10,7 +10,7 @@ import { UserHovercard } from 'web/components/user/user-hovercard'
 import { Avatar, AvatarSizeType } from 'web/components/widgets/avatar'
 import { InfoTooltip } from 'web/components/widgets/info-tooltip'
 import { UserLink } from 'web/components/widgets/user-link'
-import { useDisplayUserById } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById } from 'web/hooks/use-users'
 import { MoneyDisplay } from '../bet/money-display'
 
 export const MultiNumericBetGroup = memo(function FeedBet(props: {
@@ -33,8 +33,6 @@ export const MultiNumericBetGroup = memo(function FeedBet(props: {
               size={avatarSize}
               avatarUrl={first?.avatarUrl}
               username={first?.username}
-              entitlements={first?.entitlements}
-              displayContext="feed"
             />
           </UserHovercard>
           <BetGroupStatusText

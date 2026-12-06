@@ -23,7 +23,7 @@ import {
 
 /**
  * "This is about…": the market a new market is linked to. A linked market
- * can appear next to that one (under a game on /sports, for example).
+ * can appear next to that one.
  * The parent's deadline supplies the creation default unless overridden;
  * later parent updates do not change the created market's deadline.
  */

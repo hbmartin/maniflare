@@ -1,24 +1,25 @@
-import { z } from 'zod'
+import type { Row } from 'common/db/types'
 import { canSendMana } from 'common/can-send-mana'
-import { APIError, authEndpoint, validate } from './helpers/endpoint'
+import { APIError, APIHandler } from './helpers/endpoint'
 import { getActiveUserBans } from './helpers/rate-limit'
-import { runTxnOutsideBetQueue } from 'shared/txn/run-txn'
-import { SupabaseTransaction } from 'shared/supabase/init'
-import { runTransactionWithRetries } from 'shared/transact-with-retries'
-import { Row, tsToMillis } from 'common/supabase/utils'
+import { runTxn } from 'shared/txn/run-txn'
+import {
+  createSupabaseDirectClient,
+  SupabaseTransaction,
+} from 'shared/supabase/init'
 import { getUser } from 'shared/utils'
-import { broadcastUserUpdates, UserUpdate } from 'shared/supabase/users'
 
-const bodySchema = z.object({ slug: z.string() }).strict()
+export const claimmanalink: APIHandler<'claimmanalink'> = async (
+  props,
+  auth
+) => {
+  const { slug } = props
 
-export const claimmanalink = authEndpoint(async (req, auth) => {
-  const { slug } = validate(bodySchema, req.body)
-
+  // In the write coordinator, so concurrent claims of the same link run one
+  // at a time: each one then counts the claims committed before it.
   const run = async (tx: SupabaseTransaction) => {
-    // Lock the manalink row so concurrent claims of the same link run one at a
-    // time: each one then counts the claims committed before it.
     const manalink = await tx.oneOrNone<Row<'manalinks'>>(
-      `select * from manalinks where id = $1 for update`,
+      `select * from manalinks where id = $1`,
       [slug]
     )
 
@@ -46,7 +47,7 @@ export const claimmanalink = authEndpoint(async (req, auth) => {
     }
 
     // Disallow expired or maxed out links
-    if (expires_time != null && tsToMillis(expires_time) < Date.now()) {
+    if (expires_time != null && expires_time < Date.now()) {
       throw new APIError(
         403,
         `Manalink ${slug} expired on ${new Date(expires_time).toLocaleString()}`
@@ -89,29 +90,13 @@ export const claimmanalink = authEndpoint(async (req, auth) => {
       description: `Manalink claimed: ${amount} by ${toUser.username}`,
     } as const
 
-    // A converter can hold a user row between two queued transfers. Waiting in
-    // that same queue while holding the manalink lock creates a queue/row cycle.
-    const userUpdates: UserUpdate[] = []
-    const txn = await runTxnOutsideBetQueue(tx, data, false, (updates) => {
-      userUpdates.push(...updates)
-    })
+    const txn = await runTxn(tx, data)
     await tx.none(
       `insert into manalink_claims (txn_id, manalink_id) values ($1, $2)`,
       [txn.id, slug]
     )
-    return userUpdates
   }
 
-  // Opposite-direction transfers can still deadlock on user rows. Retry the
-  // whole claim, rechecking committed claims after reacquiring the link lock.
-  const userUpdates = await runTransactionWithRetries(run, 3, {
-    mode: 'default',
-    isExpectedError: (error) => error instanceof APIError,
-  })
-
-  // Only the successful attempt escapes the retry callback. Aborted attempts
-  // must never expose their uncommitted balances to websocket subscribers.
-  broadcastUserUpdates(userUpdates)
-
+  await createSupabaseDirectClient().tx(run)
   return { message: 'Manalink claimed' }
-})
+}

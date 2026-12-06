@@ -1,14 +1,12 @@
 import { JSONContent } from '@tiptap/core'
 import clsx from 'clsx'
 import { CreateableOutcomeType, PollType } from 'common/contract'
-import { getAnte } from 'common/economy'
 import { Group } from 'common/group'
 import { MarketLinkRelation } from 'common/market-links'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { ChoicesToggleGroup } from '../widgets/choices-toggle-group'
 import { Input } from '../widgets/input'
-import { BoostSection } from './boost-section'
 import { CostSection } from './cost-section'
 import { getAnteAnswerCount } from './utils/get-ante-answer-count'
 
@@ -50,7 +48,6 @@ export type FormState = {
   // Poll-specific options
   pollType?: PollType // 'single' | 'multi-select' | 'ranked-choice'
   maxSelections?: number // For multi-select polls
-  boostMarket?: boolean // Whether to also boost the market on creation
   // The market this one is about (common/market-links), and how.
   linkedToContractId?: string
   linkRelation?: MarketLinkRelation
@@ -64,8 +61,6 @@ export function ContextualEditorPanel(props: {
   formState: FormState
   onUpdate: (field: string, value: any) => void
   validationErrors: ValidationErrors
-  onGenerateAnswers?: () => void
-  isGeneratingAnswers?: boolean
   balance?: number
   submitState?: 'EDITING' | 'LOADING' | 'DONE'
   // Mirrors the backend FREE_MARKET_USER_ID waiver; suppresses the
@@ -82,13 +77,6 @@ export function ContextualEditorPanel(props: {
     addAnswersMode,
     formState.shouldAnswersSumToOne
   )
-  const marketCost = outcomeType
-    ? getAnte(
-        outcomeType as any,
-        numAnswersForCost > 0 ? numAnswersForCost : undefined,
-        liquidityTier
-      )
-    : 0
 
   return (
     <Col
@@ -123,14 +111,6 @@ export function ContextualEditorPanel(props: {
           )}
         </>
       )}
-
-      <BoostSection
-        enabled={!!formState.boostMarket}
-        setEnabled={(value) => onUpdate('boostMarket', value)}
-        visibility={formState.visibility}
-        marketCost={marketCost}
-        balance={balance ?? 0}
-      />
     </Col>
   )
 }

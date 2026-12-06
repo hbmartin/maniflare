@@ -11,17 +11,13 @@ import {
 } from 'web/components/buttons/button'
 import toast from 'react-hot-toast'
 import LinkIcon from 'web/lib/icons/link-icon.svg'
-import { NativeShareData } from 'common/native-share-data'
 import {
   CheckIcon,
   ClipboardCopyIcon,
   DuplicateIcon,
 } from '@heroicons/react/outline'
-import { getNativePlatform } from 'web/lib/native/is-native'
 import { useBrowserOS } from 'web/hooks/use-browser-os'
 import { ShareIcon } from '@heroicons/react/outline'
-import { postMessageToNative } from 'web/lib/native/post-message'
-import { useNativeInfo } from '../native-message-provider'
 import { LuShare } from 'react-icons/lu'
 
 export function CopyLinkOrShareButton(props: {
@@ -51,14 +47,13 @@ export function CopyLinkOrShareButton(props: {
     color,
     trackingInfo,
   } = props
-  const { isNative, platform } = useNativeInfo()
   const { os } = useBrowserOS()
 
   const onClick = () => {
     const link = getUrl?.() || url
     if (!link) return
     copyToClipboard(link)
-    if (!isNative) toast.success('Link copied!')
+    toast.success('Link copied!')
     trackShareEvent(eventTrackingName, link, trackingInfo)
   }
 
@@ -76,12 +71,12 @@ export function CopyLinkOrShareButton(props: {
         size={size}
         color={color ?? 'gray-white'}
       >
-        {(isNative && platform === 'ios') || os === 'ios' ? (
+        {os === 'ios' ? (
           <LuShare
             className={clsx('h-[1.4rem] w-[1.1rem]')}
             strokeWidth={'2.5'}
           />
-        ) : (isNative && platform === 'android') || os === 'android' ? (
+        ) : os === 'android' ? (
           <ShareIcon strokeWidth={'2.5'} className={clsx('h-[1.4rem]')} />
         ) : (
           <LinkIcon
@@ -117,8 +112,6 @@ export const CopyLinkRow = (props: {
   const { url, eventTrackingName, linkBoxClassName, linkButtonClassName } =
     props
 
-  const { isNative } = useNativeInfo()
-
   // "copied" success state animations
   const [bgPressed, setBgPressed] = useState(false)
   const [iconPressed, setIconPressed] = useState(false)
@@ -131,7 +124,7 @@ export const CopyLinkRow = (props: {
     setTimeout(() => setBgPressed(false), 300)
     setTimeout(() => setIconPressed(false), 1000)
     copyToClipboard(url)
-    if (!isNative) toast.success('Link copied!')
+    toast.success('Link copied!')
 
     trackShareEvent(eventTrackingName, url)
   }
@@ -171,19 +164,10 @@ export function SimpleCopyTextButton(props: {
   className?: string
 }) {
   const { text, eventTrackingName, className, tooltip } = props
-  const { isNative } = getNativePlatform()
-
   const onClick = () => {
     if (!text) return
-    if (isNative) {
-      // If we want to extend this: iOS can use a url and a message, Android can use a title and a message.
-      postMessageToNative('share', {
-        message: text,
-      } as NativeShareData)
-    }
-
     copyToClipboard(text)
-    if (!isNative) toast.success('Link copied!')
+    toast.success('Link copied!')
     track(eventTrackingName, { text })
   }
 

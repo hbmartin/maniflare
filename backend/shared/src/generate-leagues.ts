@@ -1,4 +1,3 @@
-import { OPTED_OUT_OF_LEAGUES } from 'common/envs/constants'
 import {
   getCohortSize,
   getDemotionAndPromotionCount,
@@ -12,12 +11,12 @@ import { genNewAdjectiveAnimal } from 'common/util/adjective-animal'
 import { groupBy, shuffle } from 'lodash'
 import { createLeagueChangedNotifications } from 'shared/create-notification'
 import { getCurrentPortfolio } from './helpers/portfolio'
-import { pgp, SupabaseDirectClient } from './supabase/init'
+import { insertSql } from './db/write'
+import { SupabaseDirectClient } from './supabase/init'
 import {
   getEffectiveCurrentSeason,
   getSeasonStartAndEnd,
 } from './supabase/leagues'
-import { bulkInsert } from './supabase/utils'
 import { log } from './utils'
 
 export async function generateNextSeason(
@@ -28,7 +27,8 @@ export async function generateNextSeason(
   const prevSeason = season - 1
   const prevBoundaries = await getSeasonStartAndEnd(pg, prevSeason)
   if (!prevBoundaries) {
-    log(`Error: Season ${prevSeason} not found in leagues_season_end_times`)
+    // The instance's first season: Users join as they sign up and bet.
+    log(`No season ${prevSeason}, so nobody to place in season ${season}`)
     return
   }
   const startDate = new Date(prevBoundaries.seasonStart)
@@ -36,7 +36,7 @@ export async function generateNextSeason(
   const rows = await pg.manyOrNone<league_user_info>(
     `select * from user_league_info
     where season = $1
-    order by mana_earned desc`,
+    order by mana_earned desc, user_id`,
     [prevSeason]
   )
 
@@ -44,19 +44,23 @@ export async function generateNextSeason(
     `with active_user_ids as (
       select distinct user_id
       from contract_bets
-      where contract_bets.created_time > $1
+      where contract_bets.created_time > $1 and contract_bets.created_time < $2
     )
     select user_id from active_user_ids
     join users on users.id = user_id
-    where coalesce(users.data->>'isBannedFromPosting', 'false') = 'false'
-    and coalesce(users.data->>'userDeleted', 'false') = 'false'
+    where coalesce(users.data ->> '$.isBannedFromPosting', 0) = 0
+    and coalesce(users.data ->> '$.userDeleted', 0) = 0
     and users.is_bot = false
     `,
-    [startDate]
+    [startDate.getTime(), prevBoundaries.seasonEnd]
   )
   const activeUserIdsSet = new Set(activeUserIds.map((u) => u.user_id))
 
-  const usersByDivision = generateDivisions(rows, activeUserIdsSet)
+  const usersByDivision = generateDivisions(
+    rows,
+    activeUserIdsSet,
+    prevBoundaries.standingsPublishedAt != null
+  )
   log(`usersByDivision`, { usersByDivision })
 
   const userCohorts = generateCohorts(usersByDivision)
@@ -75,21 +79,19 @@ export async function generateNextSeason(
   if (leagueInserts.length === 0) return
 
   // Bulk insert leagues.
-  const insertStatement =
-    pgp.helpers.insert(
-      leagueInserts,
-      Object.keys(leagueInserts[0]),
-      'leagues'
-    ) +
-    ` on conflict (user_id, season) do update set
-    division = excluded.division,
-    cohort = excluded.cohort`
-  await pg.none(insertStatement)
+  await pg.runStatements(
+    insertSql('leagues', leagueInserts, {
+      onConflict: `conflict (user_id, season) do update set
+        division = excluded.division,
+        cohort = excluded.cohort`,
+    })
+  )
 }
 
 const generateDivisions = (
   rows: league_user_info[],
-  activeUserIds: Set<string>
+  activeUserIds: Set<string>,
+  hasPublishedStandings: boolean
 ) => {
   const usersByNewDivision: Record<number, string[]> = {}
 
@@ -98,16 +100,19 @@ const generateDivisions = (
   log(`rows: ${rows.length}, active rows: ${activeRows.length}`)
 
   for (const row of activeRows) {
-    const { user_id, division, cohort, rank, mana_earned } = row
+    const { user_id, division, cohort, rank_snapshot, mana_earned } = row
 
     const cohortRows = rowsByCohort[cohort]
 
-    let change = getDivisionChange(
-      division,
-      rank,
-      mana_earned,
-      cohortRows.length
-    )
+    let change =
+      hasPublishedStandings && rank_snapshot != null
+        ? getDivisionChange(
+            division,
+            rank_snapshot,
+            mana_earned,
+            cohortRows.filter((r) => r.rank_snapshot != null).length
+          )
+        : 0
     if (change > 0 && mana_earned <= 0) change = 0
 
     const newDivision = division + change
@@ -204,23 +209,9 @@ const generateCohorts = (usersByDivision: { [division: number]: string[] }) => {
 export const insertBots = async (pg: SupabaseDirectClient, season: number) => {
   const prevSeason = season - 1
 
-  // const alreadyAssignedBotIds = await pg.map(
-  //   `delete from leagues
-  //   where season = $1
-  //   and user_id in (
-  //     select id from users
-  //     where data.username in ($2:csv)
-  //   )
-  //   `,
-  //   [season, BOT_USERNAMES],
-  //   (r) => r.user_id
-  // )
-
-  // console.log('alreadyAssignedBotIds', alreadyAssignedBotIds)
-
   const prevBoundaries = await getSeasonStartAndEnd(pg, prevSeason)
   if (!prevBoundaries) {
-    log(`Error: Season ${prevSeason} not found in leagues_season_end_times`)
+    log(`No season ${prevSeason}, so no bots to place in season ${season}`)
     return
   }
   const startDate = new Date(prevBoundaries.seasonStart)
@@ -228,14 +219,14 @@ export const insertBots = async (pg: SupabaseDirectClient, season: number) => {
     `with active_user_ids as (
         select distinct user_id
         from contract_bets
-        where contract_bets.created_time > $1
+        where contract_bets.created_time > $1 and contract_bets.created_time < $2
       )
       select id from users
       where users.is_bot = true
       and users.username != 'acc'
       and id in (select user_id from active_user_ids)
     `,
-    [startDate],
+    [startDate.getTime(), prevBoundaries.seasonEnd],
     (r) => r.id
   )
 
@@ -247,7 +238,12 @@ export const insertBots = async (pg: SupabaseDirectClient, season: number) => {
     cohort: 'prophetic-programs',
   }))
   console.log('botInserts', botInserts)
-  await bulkInsert(pg, 'leagues', botInserts)
+  // A rollover resumed after a failure inserts them again.
+  await pg.runStatements(
+    insertSql('leagues', botInserts, {
+      onConflict: 'conflict (user_id, season) do nothing',
+    })
+  )
 }
 
 const getSmallestCohort = async (
@@ -343,10 +339,6 @@ export const addToLeagueIfNotInOne = async (
   pg: SupabaseDirectClient,
   userId: string
 ) => {
-  if (OPTED_OUT_OF_LEAGUES.includes(userId)) {
-    log('User opted out of leagues', userId)
-    return
-  }
   log('Adding user to league', userId)
   const season = await getEffectiveCurrentSeason()
 

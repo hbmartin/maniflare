@@ -1,0 +1,272 @@
+import { env } from 'cloudflare:test'
+import { beforeAll, describe, expect, it } from 'vitest'
+
+import {
+  call,
+  captureLogs,
+  codesFor,
+  json,
+  logsOf,
+  OPERATOR,
+  requestCode,
+  sentCode,
+  settle,
+  signIn,
+  verify,
+} from './helpers'
+
+// Members-only sign-in, end to end through the Worker: the Operator's
+// bootstrap, Invitations, onboarding, Deactivation and personal API keys.
+// The steps share one database and run in order.
+
+const authUserCount = async (email: string) =>
+  (
+    await env.DB.prepare(`select count(*) as n from auth_user where email = ?`)
+      .bind(email)
+      .first<{ n: number }>()
+  )?.n
+
+beforeAll(captureLogs)
+
+describe('membership', () => {
+  let operatorCookie: string
+  let bobCookie: string
+
+  it('refuses the API without a session', async () => {
+    await json(await call('/api/v0/me'), 401)
+  })
+
+  it('lets the Operator sign in and onboard as an Admin', async () => {
+    operatorCookie = await signIn(OPERATOR)
+
+    const pending = await json(
+      await call('/api/v0/me', { cookie: operatorCookie }),
+      403
+    )
+    expect(pending.details).toEqual({ onboarding: true })
+
+    const { user } = await json(
+      await call('/api/createuser', {
+        cookie: operatorCookie,
+        body: { username: 'operator' },
+      })
+    )
+    expect(user).toMatchObject({ username: 'operator', balance: 1000 })
+
+    const me = await json(await call('/api/v0/me', { cookie: operatorCookie }))
+    expect(me).toMatchObject({
+      username: 'operator',
+      balance: 1000,
+      totalDeposits: 1000,
+      isAdmin: true,
+    })
+  })
+
+  it('lets an Admin invite someone, who signs in and picks a username', async () => {
+    const invitation = await json(
+      await call('/api/admin-create-invitation', {
+        cookie: operatorCookie,
+        body: { email: 'Bob@Example.test', startingMana: 500 },
+      })
+    )
+    expect(invitation).toMatchObject({
+      email: 'bob@example.test',
+      startingMana: 500,
+      role: null,
+    })
+    expect(invitation.lastSentTime).toEqual(expect.any(Number))
+    expect(logsOf('invitation').map((entry) => entry.email)).toContain(
+      'bob@example.test'
+    )
+
+    bobCookie = await signIn('bob@example.test')
+    await json(
+      await call('/api/createuser', {
+        cookie: bobCookie,
+        body: { username: 'OPERATOR' },
+      }),
+      403
+    )
+    const { user } = await json(
+      await call('/api/createuser', {
+        cookie: bobCookie,
+        body: { username: 'bob', name: 'Bob' },
+      })
+    )
+    expect(user).toMatchObject({ username: 'bob', name: 'Bob', balance: 500 })
+
+    const me = await json(await call('/api/v0/me', { cookie: bobCookie }))
+    expect(me).toMatchObject({ username: 'bob', isAdmin: false })
+
+    const [accepted] = await json(
+      await call('/api/admin-invitations', { cookie: operatorCookie })
+    )
+    expect(accepted).toMatchObject({
+      email: 'bob@example.test',
+      acceptedUserId: me.id,
+    })
+
+    const txn = await env.DB.prepare(
+      `select from_type, amount, category from txns where to_id = ?`
+    )
+      .bind(me.id)
+      .first()
+    expect(txn).toEqual({
+      from_type: 'BANK',
+      amount: 500,
+      category: 'SIGNUP_BONUS',
+    })
+  })
+
+  it('keeps Admin endpoints to Admins', async () => {
+    await json(
+      await call('/api/admin-create-invitation', {
+        cookie: bobCookie,
+        body: { email: 'eve@example.test' },
+      }),
+      403
+    )
+  })
+
+  it('sends no code to an uninvited email and creates no account for it', async () => {
+    const { before } = await requestCode('stranger@example.test')
+    await settle()
+    expect(codesFor('stranger@example.test')).toHaveLength(before)
+    await json(await verify('stranger@example.test', '000000'), 400)
+    expect(await authUserCount('stranger@example.test')).toBe(0)
+  })
+
+  it('creates no account once the Invitation is revoked, even with a sent code', async () => {
+    const invitation = await json(
+      await call('/api/admin-create-invitation', {
+        cookie: operatorCookie,
+        body: { email: 'dave@example.test', send: false },
+      })
+    )
+    const { before } = await requestCode('dave@example.test')
+    const code = await sentCode('dave@example.test', before)
+
+    const revoked = await json(
+      await call('/api/admin-revoke-invitation', {
+        cookie: operatorCookie,
+        body: { id: invitation.id },
+      })
+    )
+    expect(revoked.revokedTime).toEqual(expect.any(Number))
+
+    const response = await verify('dave@example.test', code)
+    expect(response.ok).toBe(false)
+    expect(await authUserCount('dave@example.test')).toBe(0)
+  })
+
+  it('sends no more codes to an invitee who signed in, once revoked', async () => {
+    const invitation = await json(
+      await call('/api/admin-create-invitation', {
+        cookie: operatorCookie,
+        body: { email: 'erin@example.test', send: false },
+      })
+    )
+    // Signed in, so with an account, but not yet a User.
+    const erinCookie = await signIn('erin@example.test')
+    expect(await authUserCount('erin@example.test')).toBe(1)
+    await json(
+      await call('/api/admin-revoke-invitation', {
+        cookie: operatorCookie,
+        body: { id: invitation.id },
+      })
+    )
+
+    const { before } = await requestCode('erin@example.test')
+    await settle()
+    expect(codesFor('erin@example.test')).toHaveLength(before)
+    const onboarding = await call('/api/createuser', {
+      cookie: erinCookie,
+      body: { username: 'erin' },
+    })
+    expect(onboarding.ok).toBe(false)
+  })
+
+  it('shuts out a Deactivated User at once', async () => {
+    const { before } = await requestCode('bob@example.test')
+    const code = await sentCode('bob@example.test', before)
+
+    await env.DB.prepare(
+      `update users set deactivated_time = ? where username = 'bob'`
+    )
+      .bind(Date.now())
+      .run()
+
+    // The existing session no longer works,
+    await json(await call('/api/v0/me', { cookie: bobCookie }), 403)
+    // a code sent before Deactivation doesn't sign in,
+    expect((await verify('bob@example.test', code)).ok).toBe(false)
+    // and no new code is sent.
+    const after = await requestCode('bob@example.test')
+    await settle()
+    expect(codesFor('bob@example.test')).toHaveLength(after.before)
+  })
+
+  it('accepts a personal API key as the User', async () => {
+    const created = await json(
+      await call('/api/auth/api-key/create', {
+        cookie: operatorCookie,
+        body: { name: 'scripts' },
+      })
+    )
+    expect(created.key).toMatch(/^mf_/)
+
+    const me = await json(
+      await call('/api/v0/me', {
+        headers: { authorization: `Key ${created.key}` },
+      })
+    )
+    expect(me.username).toBe('operator')
+
+    await json(
+      await call('/api/v0/me', { headers: { authorization: 'Key mf_nope' } }),
+      401
+    )
+
+    // A key can't make another, or reach anything else under /api/auth.
+    const keyHeaders: Record<string, string>[] = [
+      { authorization: `Key ${created.key}` },
+      { 'x-api-key': created.key },
+    ]
+    for (const headers of keyHeaders) {
+      await json(
+        await call('/api/auth/api-key/create', {
+          headers,
+          body: { name: 'more' },
+        }),
+        403
+      )
+      await json(await call('/api/auth/get-session', { headers }), 403)
+    }
+    const { apiKeys } = await json(
+      await call('/api/auth/api-key/list', { cookie: operatorCookie })
+    )
+    expect(apiKeys.map((k: { name: string }) => k.name)).toEqual(['scripts'])
+  })
+
+  it('signs in from next dev, which forwards with the page host', async () => {
+    // pnpm dev: the page is on localhost:3000 and next dev forwards /api to
+    // the API Worker with x-forwarded-host. better-auth checks the Origin.
+    const sendCode = (headers: Record<string, string>) =>
+      call('/api/auth/email-otp/send-verification-otp', {
+        body: { email: OPERATOR, type: 'sign-in' },
+        headers,
+      })
+    const page = 'http://localhost:3000'
+    expect((await sendCode({ origin: page })).status).toBe(403)
+    expect(
+      (
+        await sendCode({
+          origin: page,
+          'x-forwarded-host': 'localhost:3000',
+          'x-forwarded-proto': 'http',
+        })
+      ).status
+    ).toBe(200)
+    await settle()
+  })
+})

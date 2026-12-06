@@ -1,4 +1,4 @@
-import { MANIFOLD_SPORTS_USER_IDS } from 'common/sports'
+import { convertBet, convertPrivateUser, convertUser } from 'common/db/convert'
 import { Answer } from 'common/answer'
 import { Bet, LimitBet } from 'common/bet'
 import { ContractComment } from 'common/comment'
@@ -15,23 +15,14 @@ import {
   Notification,
   notification_reason_types,
   NotificationReason,
-  PaymentCompletedData,
   ReviewNotificationData,
   StreakFreezeUsedData,
   UniqueBettorData,
 } from 'common/notification'
 import { answerToMidpoint, getRangeContainingValues } from 'common/number'
 import { QuestType } from 'common/quest'
-import { convertBet } from 'common/supabase/bets'
-import { convertPrivateUser, convertUser } from 'common/supabase/users'
 import { QuestRewardTxn, UniqueBettorBonusTxn } from 'common/txn'
-import {
-  MANIFOLD_AVATAR_URL,
-  MANIFOLD_USER_NAME,
-  MANIFOLD_USER_USERNAME,
-  PrivateUser,
-  User,
-} from 'common/user'
+import { PrivateUser, User } from 'common/user'
 import {
   getNotificationDestinationsForUser,
   notification_preference,
@@ -70,10 +61,8 @@ import {
   insertNotificationToSupabase,
 } from 'shared/supabase/notifications'
 import { getPrivateUser, getUser, log } from 'shared/utils'
-import { createPushNotifications } from './create-push-notifications'
 import {
   EmailAndTemplateEntry,
-  formatMoneyEmail,
   getMarketResolutionEmail,
   sendBulkEmails,
   sendMarketCloseEmail,
@@ -102,11 +91,11 @@ export const createBetFillNotification = async (
 ) => {
   const privateUser = await getPrivateUser(toUser.id)
   if (!privateUser) return
-  const { sendToBrowser, sendToMobile } = getNotificationDestinationsForUser(
+  const { sendToBrowser } = getNotificationDestinationsForUser(
     privateUser,
     'bet_fill'
   )
-  if (!sendToBrowser && !sendToMobile) return
+  if (!sendToBrowser) return
 
   // The limit order fills array has a matchedBetId that does not match this bet id
   // (even though this bet has a fills array that is matched to the limit order)
@@ -164,20 +153,6 @@ export const createBetFillNotification = async (
   if (sendToBrowser) {
     const pg = createSupabaseDirectClient()
     await insertNotificationToSupabase(notification, pg)
-  }
-  if (sendToMobile) {
-    await createPushNotifications([
-      [
-        privateUser,
-        notification,
-        `Fill on ${limitBet.outcome} order at ${limitAt}: ${contract.question}`,
-        `${formatMoneyEmail(fillAmount)} filled by ${fromUser.name}: ${
-          floatingEqual(remainingAmount, 0)
-            ? 'Order complete.'
-            : `${formatMoneyEmail(remainingAmount)} remaining.`
-        }`,
-      ],
-    ])
   }
 }
 
@@ -303,59 +278,6 @@ export const createLimitBetExpiredNotification = async (
   await insertNotificationToSupabase(notification, pg)
 }
 
-export const createReferralNotification = async (
-  toUserId: string,
-  referredUser: User,
-  bonusAmount: string,
-  referredByContract?: Contract,
-  // Suffix the notification id so the legacy split payout (first_bet +
-  // verify) emits two notifications instead of having the second silently
-  // dropped by the ON CONFLICT DO NOTHING insert. Defaults to 'legacy' so
-  // existing callers and backfilled rows keep their stable id.
-  bonusType: 'signup' | 'first_bet' | 'verify' | 'legacy' = 'legacy'
-) => {
-  const privateUser = await getPrivateUser(toUserId)
-  if (!privateUser) return
-  const { sendToBrowser } = getNotificationDestinationsForUser(
-    privateUser,
-    'you_referred_user'
-  )
-  if (!sendToBrowser) return
-
-  const notification: Notification = {
-    id: `${referredUser.id}-signup-referral-bonus-${bonusType}`,
-    userId: toUserId,
-    reason:
-      referredByContract?.creatorId === toUserId
-        ? 'user_joined_to_bet_on_your_market'
-        : 'you_referred_user',
-    createdTime: Date.now(),
-    isSeen: false,
-    sourceId: referredUser.id,
-    sourceType: 'user',
-    sourceContractId: referredByContract?.id,
-
-    sourceUpdateType: 'updated',
-    sourceUserName: referredUser.name,
-    sourceUserUsername: referredUser.username,
-    sourceUserAvatarUrl: referredUser.avatarUrl,
-    sourceText: bonusAmount,
-    // Only pass the contract referral details if they weren't referred to a group
-    sourceContractCreatorUsername: referredByContract?.creatorUsername,
-    sourceContractTitle: referredByContract?.question,
-    sourceContractSlug: referredByContract?.slug,
-    sourceSlug: referredByContract?.slug,
-    sourceTitle: referredByContract?.question,
-    data: {
-      manaAmount: parseFloat(bonusAmount),
-      cashAmount: 0,
-    },
-  }
-  const pg = createSupabaseDirectClient()
-  await insertNotificationToSupabase(notification, pg)
-  // TODO send email notification
-}
-
 export const createLoanIncomeNotification = async (
   toUser: User,
   income: number
@@ -423,126 +345,20 @@ export const createManaPaymentNotification = async (
   await insertNotificationToSupabase(notification, pg)
 }
 
-export const createCharityChampionDethronedNotification = async (
-  previousHolderId: string,
-  newChampion: User
-) => {
-  const privateUser = await getPrivateUser(previousHolderId)
-  if (!privateUser) return
-  const optedOut = userOptedOutOfBrowserNotifications(privateUser)
-  if (optedOut) return
-
-  const notification: Notification = {
-    id: nanoid(6),
-    userId: previousHolderId,
-    reason: 'charity_champion_dethroned',
-    createdTime: Date.now(),
-    isSeen: false,
-    sourceId: newChampion.id,
-    sourceType: 'charity_champion',
-    sourceUpdateType: 'updated',
-    sourceUserName: newChampion.name,
-    sourceUserUsername: newChampion.username,
-    sourceUserAvatarUrl: newChampion.avatarUrl,
-    sourceText: `@${newChampion.username} claimed the Charity Champion Trophy from you!`,
-    sourceTitle: 'Charity Champion Trophy',
-  }
-  const pg = createSupabaseDirectClient()
-  await insertNotificationToSupabase(notification, pg)
-}
-
-export const createCharityChampionEligibleNotification = async (
-  championUserId: string,
-  totalTickets: number
-) => {
-  const privateUser = await getPrivateUser(championUserId)
-  if (!privateUser) return
-  const optedOut = userOptedOutOfBrowserNotifications(privateUser)
-  if (optedOut) return
-
-  const notification: Notification = {
-    id: nanoid(6),
-    userId: championUserId,
-    reason: 'charity_champion_eligible',
-    createdTime: Date.now(),
-    isSeen: false,
-    sourceId: championUserId,
-    sourceType: 'charity_champion',
-    sourceUpdateType: 'created',
-    sourceUserName: MANIFOLD_USER_NAME,
-    sourceUserUsername: MANIFOLD_USER_USERNAME,
-    sourceUserAvatarUrl: MANIFOLD_AVATAR_URL,
-    sourceText: `You're the #1 entry holder with ${totalTickets} entries! Claim the Charity Champion Trophy on the charity page.`,
-    sourceTitle: 'Charity Champion Trophy',
-  }
-  const pg = createSupabaseDirectClient()
-  await insertNotificationToSupabase(notification, pg)
-}
-
-export const createBettingStreakBonusNotification = async (
-  user: User,
-  txnId: string,
-  /** Link target — `/username/slug/bets/betId` for bets, the market page for perps. */
-  sourceSlug: string,
-  contract: Contract,
-  amount: number,
-  streak: number,
-  effectiveTier?: string
-) => {
-  const privateUser = await getPrivateUser(user.id)
-  if (!privateUser) return
-  const { sendToBrowser } = getNotificationDestinationsForUser(
-    privateUser,
-    'betting_streaks'
-  )
-  if (!sendToBrowser) return
-
-  const notification: Notification = {
-    id: nanoid(6),
-    userId: user.id,
-    reason: 'betting_streaks',
-    createdTime: Date.now(),
-    isSeen: false,
-    sourceId: txnId,
-    sourceType: 'betting_streak_bonus',
-    sourceUpdateType: 'created',
-    sourceUserName: user.name,
-    sourceUserUsername: user.username,
-    sourceUserAvatarUrl: user.avatarUrl,
-    sourceText: amount.toString(),
-    sourceSlug,
-    sourceTitle: 'Betting Streak Bonus',
-    sourceContractSlug: contract.slug,
-    sourceContractId: contract.id,
-    sourceContractTitle: contract.question,
-    sourceContractCreatorUsername: contract.creatorUsername,
-    data: {
-      streak: streak,
-      bonusAmount: amount,
-      cashAmount: 0,
-      effectiveTier,
-    } as BettingStreakData,
-  }
-  const pg = createSupabaseDirectClient()
-  await insertNotificationToSupabase(notification, pg)
-}
-
 export const createBettingStreakExpiringNotification = async (
   idsAndStreaks: [string, number][],
   pg: SupabaseDirectClient
 ) => {
   const privateUsers = await pg.map(
-    `select * from private_users where id = any($1)`,
+    `select * from private_users where id in ($1:list)`,
     [idsAndStreaks.map(([id]) => id)],
     convertPrivateUser
   )
-  const bulkPushNotifications: [PrivateUser, Notification, string, string][] =
-    []
   const bulkNotifications: Notification[] = []
   forEach(idsAndStreaks, async ([userId, streak]) => {
     const privateUser = privateUsers.find((user) => user.id === userId)
     if (!privateUser) return
-    const { sendToBrowser, sendToMobile } = getNotificationDestinationsForUser(
+    const { sendToBrowser } = getNotificationDestinationsForUser(
       privateUser,
       'betting_streaks'
     )
@@ -565,19 +381,10 @@ export const createBettingStreakExpiringNotification = async (
         streak: streak,
       } as BettingStreakData,
     }
-    if (sendToMobile) {
-      bulkPushNotifications.push([
-        privateUser,
-        notification,
-        `${streak} day streak expiring!`,
-        'Place a prediction in the next 3 hours to keep it.',
-      ])
-    }
     if (sendToBrowser) {
       bulkNotifications.push(notification)
     }
   })
-  await createPushNotifications(bulkPushNotifications)
   await bulkInsertNotifications(bulkNotifications, pg)
 }
 
@@ -592,18 +399,16 @@ export const createStreakFreezeUsedNotification = async (
   if (usersWithFreezeUsed.length === 0) return
 
   const privateUsers = await pg.map(
-    `select * from private_users where id = any($1)`,
+    `select * from private_users where id in ($1:list)`,
     [usersWithFreezeUsed.map((u) => u.id)],
     convertPrivateUser
   )
-  const bulkPushNotifications: [PrivateUser, Notification, string, string][] =
-    []
   const bulkNotifications: Notification[] = []
 
   for (const { id: userId, streak, freezesRemaining } of usersWithFreezeUsed) {
     const privateUser = privateUsers.find((user) => user.id === userId)
     if (!privateUser) continue
-    const { sendToBrowser, sendToMobile } = getNotificationDestinationsForUser(
+    const { sendToBrowser } = getNotificationDestinationsForUser(
       privateUser,
       'betting_streaks'
     )
@@ -627,25 +432,10 @@ export const createStreakFreezeUsedNotification = async (
         freezesRemaining,
       } as StreakFreezeUsedData,
     }
-    if (sendToMobile) {
-      const freezeText =
-        freezesRemaining === 0
-          ? "You're out of streak freezes!"
-          : `${freezesRemaining} freeze${
-              freezesRemaining === 1 ? '' : 's'
-            } remaining.`
-      bulkPushNotifications.push([
-        privateUser,
-        notification,
-        `🧊 Streak freeze used!`,
-        `Your ${streak} day streak was saved. ${freezeText}`,
-      ])
-    }
     if (sendToBrowser) {
       bulkNotifications.push(notification)
     }
   }
-  await createPushNotifications(bulkPushNotifications)
   await bulkInsertNotifications(bulkNotifications, pg)
 }
 
@@ -661,7 +451,7 @@ export const createLeagueChangedNotifications = async (
 
   // Fetch all relevant private users in bulk
   const privateUsers = await pg.map(
-    `select * from private_users where id = any($1)`,
+    `select * from private_users where id in ($1:list)`,
     [userIds],
     convertPrivateUser
   )
@@ -790,8 +580,6 @@ export const createNewBettorNotification = async (
         totalAmountBet: sumBy(bets, 'amount'),
         token: contract.token,
         bonusAmount: txn.amount,
-        effectiveTier: (txn.data as { effectiveTier?: string } | undefined)
-          ?.effectiveTier,
       } as UniqueBettorData),
     }
     await insertNotificationToSupabase(notification, pg)
@@ -842,29 +630,19 @@ export const createNewBettorNotification = async (
   )
   if (creatorHasSeenMarketSinceBet) return
 
-  // TODO: add back bonus amount to email
   await sendNewUniqueBettorsEmail(
     'unique_bettors_on_your_contract',
     privateUser,
     contract,
     uniqueBettorsExcludingCreator.length,
     mostRecentUniqueBettors,
-    bettorsToTheirBets,
-    txn.amount * TOTAL_NEW_BETTORS_TO_REPORT
+    bettorsToTheirBets
   )
 }
 
 export const createContractResolvedNotifications = (
   ...args: Parameters<typeof sendContractResolvedNotifications>
 ) => {
-  const [contract, resolver] = args
-  if (
-    'sportsPendingCorrection' in contract &&
-    contract.sportsPendingCorrection &&
-    contract.creatorId === resolver.id &&
-    MANIFOLD_SPORTS_USER_IDS.includes(resolver.id)
-  )
-    return Promise.resolve()
   return sendContractResolvedNotifications(...args)
 }
 
@@ -891,8 +669,6 @@ export const sendContractResolvedNotifications = async (
   const bulkNotifications: Notification[] = []
   const bulkNoPayoutEmails: EmailAndTemplateEntry[] = []
   const bulkEmails: EmailAndTemplateEntry[] = []
-  const bulkPushNotifications: [PrivateUser, Notification, string, string][] =
-    []
   const {
     userIdToContractMetric: userIdToContractMetrics,
     userPayouts,
@@ -920,7 +696,7 @@ export const sendContractResolvedNotifications = async (
           join users on private_users.id = users.id
           where private_users.id in
           (select follow_id from contract_follows where contract_id = $1)
-          or private_users.id = any($2)`,
+          or private_users.id in ($2:list)`,
     [isIndependentMulti ? '_' : contract.id, Object.keys(userPayouts)],
     (r) => ({ ...convertPrivateUser(r), name: r.name })
   )
@@ -976,8 +752,10 @@ export const sendContractResolvedNotifications = async (
   ) => {
     const privateUser = privateUsers.find((u) => u.id === userId)
     if (!privateUser) return
-    const { sendToBrowser, sendToEmail, sendToMobile } =
-      getNotificationDestinationsForUser(privateUser, reason)
+    const { sendToBrowser, sendToEmail } = getNotificationDestinationsForUser(
+      privateUser,
+      reason
+    )
 
     // Browser notifications
     if (sendToBrowser) {
@@ -985,7 +763,7 @@ export const sendContractResolvedNotifications = async (
     }
 
     // Emails notifications
-    if (sendToEmail && !contract.isTwitchContract) {
+    if (sendToEmail) {
       const email = getMarketResolutionEmail(
         reason,
         privateUser,
@@ -1006,34 +784,6 @@ export const sendContractResolvedNotifications = async (
         bulkEmails.push(email.entry)
       }
     }
-    if (sendToMobile) {
-      const notification = constructNotification(userId, reason)
-      const { userPayout, profitRank, userInvestment, totalShareholders } =
-        notification.data as ContractResolutionData
-      const betterThan = (totalShareholders ?? 0) - (profitRank ?? 0)
-      const comparison =
-        profitRank && totalShareholders && betterThan > 0
-          ? `, outperforming ${betterThan} other${betterThan > 1 ? 's' : ''}!`
-          : '.'
-      const profit = userPayout - userInvestment
-      const profitPercent = Math.round((profit / userInvestment) * 100)
-      const profitString = ` You made ${formatMoneyEmail(
-        profit,
-        token
-      )} (+${profitPercent}%)`
-      const lossString = ` You lost ${formatMoneyEmail(-profit, token)}`
-      bulkPushNotifications.push([
-        privateUser,
-        notification,
-        contract.question.length > 50
-          ? contract.question.slice(0, 50) + '...'
-          : contract.question,
-        `Resolved: ${resolutionText}.` +
-          (userInvestment === 0 || outcome === 'CANCEL'
-            ? ''
-            : (profit > 0 ? profitString : lossString) + comparison),
-      ])
-    }
   }
 
   await mapAsync(
@@ -1047,7 +797,6 @@ export const sendContractResolvedNotifications = async (
       ),
     20
   )
-  await createPushNotifications(bulkPushNotifications)
   if (correctionNoticeId)
     await mapAsync(
       bulkNotifications,
@@ -1101,44 +850,6 @@ export const createMarketClosedNotification = async (
   await insertNotificationToSupabase(notification, pg)
   await sendMarketCloseEmail(creator, privateUser, contract)
 }
-export const createWeeklyPortfolioUpdateNotification = async (
-  privateUser: PrivateUser,
-  userUsername: string,
-  weeklyProfit: number,
-  rangeEndDateSlug: string
-) => {
-  const { sendToBrowser } = getNotificationDestinationsForUser(
-    privateUser,
-    'profit_loss_updates'
-  )
-  if (!sendToBrowser) return
-
-  const id = rangeEndDateSlug + 'weekly_portfolio_update'
-
-  const notification: Notification = {
-    id,
-    userId: privateUser.id,
-    reason: 'profit_loss_updates',
-    createdTime: Date.now(),
-    isSeen: false,
-    sourceId: id,
-    sourceType: 'weekly_portfolio_update',
-    sourceUpdateType: 'created',
-    sourceUserName: '',
-    sourceUserUsername: userUsername,
-    sourceUserAvatarUrl: '',
-    sourceText: '',
-    sourceSlug: rangeEndDateSlug,
-    sourceTitle: `Weekly Portfolio Update for ${rangeEndDateSlug}`,
-    data: {
-      weeklyProfit,
-      rangeEndDateSlug,
-    },
-  }
-  const pg = createSupabaseDirectClient()
-  await insertNotificationToSupabase(notification, pg)
-}
-
 export const createQuestPayoutNotification = async (
   user: User,
   txnId: string,
@@ -1462,87 +1173,6 @@ export const createPollClosedNotification = async (
   await bulkInsertNotifications(bulkNotifications, pg)
 }
 
-export const createReferralsProgramNotification = async (
-  userId: string,
-  pg: SupabaseDirectClient
-) => {
-  const privateUser = await getPrivateUser(userId)
-  if (!privateUser) return
-
-  if (!userOptedOutOfBrowserNotifications(privateUser)) {
-    const notification: Notification = {
-      id: userId + 'referrals-program',
-      userId: privateUser.id,
-      reason: 'onboarding_flow',
-      createdTime: Date.now(),
-      isSeen: false,
-      sourceId: nanoid(6),
-      sourceType: 'referral_program',
-      sourceUpdateType: 'created',
-      sourceUserName: '',
-      sourceUserUsername: '',
-      sourceUserAvatarUrl: '',
-      sourceText: '',
-    }
-    await insertNotificationToSupabase(notification, pg)
-  }
-}
-export const createFollowAfterReferralNotification = async (
-  userId: string,
-  referredByUser: User,
-  pg: SupabaseDirectClient
-) => {
-  const privateUser = await getPrivateUser(userId)
-  if (!privateUser) return
-
-  if (!userOptedOutOfBrowserNotifications(privateUser)) {
-    const notification: Notification = {
-      id: referredByUser.id + 'follow-after-referral',
-      userId: privateUser.id,
-      reason: 'onboarding_flow',
-      createdTime: Date.now(),
-      isSeen: false,
-      sourceId: referredByUser.id,
-      sourceType: 'follow',
-      sourceUpdateType: 'created',
-      sourceUserName: referredByUser.name,
-      sourceUserUsername: referredByUser.username,
-      sourceUserAvatarUrl: referredByUser.avatarUrl,
-      sourceText: '',
-    }
-    await insertNotificationToSupabase(notification, pg)
-  }
-}
-
-export const createFollowSuggestionNotification = async (
-  userId: string,
-  contract: Contract,
-  pg: SupabaseDirectClient
-) => {
-  const privateUser = await getPrivateUser(userId)
-  if (!privateUser) return
-  const id = nanoid(6)
-  const contractCreator = await getUser(contract.creatorId)
-  if (!contractCreator) return
-
-  if (!userOptedOutOfBrowserNotifications(privateUser)) {
-    const notification: Notification = {
-      id,
-      userId: privateUser.id,
-      reason: 'onboarding_flow',
-      createdTime: Date.now(),
-      isSeen: false,
-      sourceId: id,
-      sourceType: 'follow_suggestion',
-      sourceUpdateType: 'created',
-      sourceUserName: contractCreator.name,
-      sourceUserUsername: contractCreator.username,
-      sourceUserAvatarUrl: contractCreator.avatarUrl,
-      sourceText: '',
-    }
-    await insertNotificationToSupabase(notification, pg)
-  }
-}
 export const createMarketReviewedNotification = async (
   userId: string,
   reviewer: User,
@@ -1678,33 +1308,6 @@ export const createBetReplyToCommentNotification = async (
   }
 }
 
-export const createPushNotificationBonusNotification = async (
-  privateUser: PrivateUser,
-  txnId: string,
-  amount: number,
-  idempotencyKey: string
-) => {
-  if (userOptedOutOfBrowserNotifications(privateUser)) return
-
-  const notification: Notification = {
-    id: idempotencyKey,
-    userId: privateUser.id,
-    reason: 'onboarding_flow',
-    createdTime: Date.now(),
-    isSeen: false,
-    sourceId: txnId,
-    sourceType: 'push_notification_bonus',
-    sourceUpdateType: 'created',
-    sourceUserName: MANIFOLD_USER_NAME,
-    sourceUserUsername: MANIFOLD_USER_USERNAME,
-    sourceUserAvatarUrl: MANIFOLD_AVATAR_URL,
-    sourceText: amount.toString(),
-    sourceTitle: 'Push Notification Bonus',
-  }
-  const pg = createSupabaseDirectClient()
-  await insertNotificationToSupabase(notification, pg)
-}
-
 export const createAirdropNotification = async (
   user: User,
   idempotencyKey: string,
@@ -1732,84 +1335,6 @@ export const createAirdropNotification = async (
   await insertNotificationToSupabase(notification, pg)
 }
 
-export const createManifestAirdropNotification = async (
-  user: User,
-  idempotencyKey: string,
-  amount: number
-) => {
-  const notification: Notification = {
-    id: idempotencyKey,
-    userId: user.id,
-    reason: 'manifest_airdrop',
-    createdTime: Date.now(),
-    isSeen: false,
-    sourceId: 'manifest_airdrop',
-    sourceType: 'manifest_airdrop',
-    sourceUpdateType: 'created',
-    sourceUserName: user.name,
-    sourceUserUsername: user.username,
-    sourceUserAvatarUrl: user.avatarUrl,
-    sourceText: '',
-    data: {
-      amount,
-    },
-  }
-
-  const pg = createSupabaseDirectClient()
-  await insertNotificationToSupabase(notification, pg)
-}
-
-export const createExtraPurchasedManaNotification = async (
-  user: User,
-  idempotencyKey: string,
-  amount: number
-) => {
-  const notification: Notification = {
-    id: idempotencyKey,
-    userId: user.id,
-    reason: 'extra_purchased_mana',
-    createdTime: Date.now(),
-    isSeen: false,
-    sourceId: 'extra_purchased_mana',
-    sourceType: 'extra_purchased_mana',
-    sourceUpdateType: 'created',
-    sourceUserName: user.name,
-    sourceUserUsername: user.username,
-    sourceUserAvatarUrl: user.avatarUrl,
-    sourceText: '',
-    data: {
-      amount,
-    },
-  }
-
-  const pg = createSupabaseDirectClient()
-  await insertNotificationToSupabase(notification, pg)
-}
-
-export const createPaymentSuccessNotification = async (
-  paymentData: PaymentCompletedData,
-  transactionId: string
-) => {
-  const notification: Notification = {
-    id: nanoid(6),
-    userId: paymentData.userId,
-    reason: 'payment_status',
-    createdTime: Date.now(),
-    isSeen: false,
-    sourceId: transactionId,
-    sourceType: 'payment_status',
-    sourceUpdateType: 'created',
-    sourceUserName: '',
-    sourceUserUsername: '',
-    sourceUserAvatarUrl: '',
-    sourceText: '',
-    data: paymentData,
-  }
-
-  const pg = createSupabaseDirectClient()
-  await insertNotificationToSupabase(notification, pg)
-}
-
 export const createMarketMovementNotification = async (
   params: Array<{
     contract: Contract
@@ -1827,8 +1352,6 @@ export const createMarketMovementNotification = async (
   // Arrays to collect bulk notifications
   const bulkNotifications: Notification[] = []
   // const bulkEmails: [PrivateUser, Notification, string, string][] = []
-  // const bulkPushNotifications: [PrivateUser, Notification, string, string][] =
-  //   []
 
   // Process each notification parameter set
   for (const {
@@ -1905,23 +1428,6 @@ export const createMarketMovementNotification = async (
 
     //   bulkEmails.push([privateUser, notification, subject, body])
     // }
-
-    // if (sendToMobile) {
-    //   const title = `${contract.question.substring(0, 50)}${
-    //     contract.question.length > 50 ? '...' : ''
-    //   }`
-    //   const probChange = Math.abs(afterProb - beforeProb) * 100
-    //   const direction = afterProb > beforeProb ? 'rose' : 'fell'
-    //   const body = answer?.text
-    //     ? `The answer "${answer.text}" ${direction} to ${Math.round(
-    //         afterProb * 100
-    //       )}% (${Math.round(probChange)}% change)`
-    //     : `The probability ${direction} to ${Math.round(
-    //         afterProb * 100
-    //       )}% (${Math.round(probChange)}% change)`
-
-    //   bulkPushNotifications.push([privateUser, notification, title, body])
-    // }
   }
 
   // Send the notifications in bulk
@@ -1935,79 +1441,5 @@ export const createMarketMovementNotification = async (
   //   // await sendMarketMovementEmails(bulkEmails)
   // }
 
-  // Handle bulk push notifications (commented out in original code)
-  // if (bulkPushNotifications.length > 0) {
-  //   await createPushNotifications(bulkPushNotifications)
-  // }
-
   return bulkNotifications
-}
-
-export const createAIDescriptionUpdateNotification = async (
-  contract: Contract,
-  updateText: string
-) => {
-  // Defensive: ensure question is a string (in case of data corruption)
-  const question =
-    typeof contract.question === 'string'
-      ? contract.question
-      : String(contract.question ?? 'Unknown')
-
-  const notification: Notification = {
-    id: nanoid(6),
-    userId: contract.creatorId,
-    reason: 'admin',
-    createdTime: Date.now(),
-    isSeen: false,
-    sourceId: contract.id,
-    sourceType: 'contract',
-    sourceUpdateType: 'updated',
-    sourceContractId: contract.id,
-    sourceUserName: 'Manifold AI',
-    sourceUserUsername: 'ManifoldAI',
-    sourceUserAvatarUrl: 'https://manifold.markets/logo.svg',
-    sourceText: updateText.slice(0, 150),
-    sourceContractTitle: question,
-    sourceContractCreatorUsername: contract.creatorUsername,
-    sourceContractSlug: contract.slug,
-  }
-
-  const pg = createSupabaseDirectClient()
-  await insertNotificationToSupabase(notification, pg)
-}
-
-export const createPendingClarificationNotification = async (
-  contract: Contract,
-  clarificationText: string,
-  pg: SupabaseDirectClient
-) => {
-  // Defensive: ensure question is a string (in case of data corruption)
-  const question =
-    typeof contract.question === 'string'
-      ? contract.question
-      : String(contract.question ?? 'Unknown')
-
-  const notification: Notification = {
-    id: nanoid(6),
-    userId: contract.creatorId,
-    reason: 'admin',
-    createdTime: Date.now(),
-    isSeen: false,
-    sourceId: contract.id,
-    sourceType: 'contract',
-    sourceUpdateType: 'updated',
-    sourceContractId: contract.id,
-    sourceUserName: 'Manifold AI',
-    sourceUserUsername: 'ManifoldAI',
-    sourceUserAvatarUrl: 'https://manifold.markets/logo.svg',
-    sourceText: clarificationText,
-    sourceContractTitle: question,
-    sourceContractCreatorUsername: contract.creatorUsername,
-    sourceContractSlug: contract.slug,
-    data: {
-      isPendingClarification: true,
-    },
-  }
-
-  await insertNotificationToSupabase(notification, pg)
 }

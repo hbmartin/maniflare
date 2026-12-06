@@ -1,0 +1,14 @@
+import { addBounty } from '../add-bounty'
+import { awardBounty } from '../award-bounty'
+import { cancelbounty } from '../cancel-bounty'
+import { managram } from '../managram'
+import type { Handlers } from './types'
+
+// Mana sent between Users, and bounties on questions. Each runs in the write
+// coordinator (see ../coordinator.ts).
+export const transfersHandlers: Handlers = {
+  managram,
+  'market/:contractId/add-bounty': addBounty,
+  'market/:contractId/award-bounty': awardBounty,
+  'cancel-bounty': cancelbounty,
+}

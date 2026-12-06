@@ -1,3 +1,5 @@
+import { convertAnswer, convertContract } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { APIError } from 'common/api/utils'
 import {
   Contract,
@@ -5,16 +7,12 @@ import {
   isMultiCpmm,
   nativeContractColumnsArray,
 } from 'common/contract'
-import { isAdminId } from 'common/envs/constants'
-import { convertAnswer, convertContract } from 'common/supabase/contracts'
-import { Tables } from 'common/supabase/utils'
 import { camelCase, groupBy, mapValues, sortBy, uniq } from 'lodash'
-import { generateEmbeddings } from 'shared/helpers/openai-utils'
-import { aiModels, promptAI } from 'shared/helpers/prompt-ai'
 import { SupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect, log } from 'shared/utils'
 import { broadcastUpdatedContract } from 'shared/websockets/helpers'
-import { DataUpdate, update, updateData } from './utils'
+import { DataUpdate, update, updateDataQuery } from './utils'
+import { as } from 'shared/db/format'
 // used for API to allow slug as param
 export const getContractIdFromSlug = async (
   pg: SupabaseDirectClient,
@@ -38,15 +36,7 @@ export const getUniqueBettorIds = async (
     `
       select distinct user_id
       from contract_bets
-      where contract_id = $1
-
-      union
-
-      select user_id
-      from contract_perp_events
-      where contract_id = $1
-        and user_id is not null
-        and event_type in ('open', 'add', 'close')`,
+      where contract_id = $1`,
     [contractId]
   )
   return res.map((r) => r.user_id as string)
@@ -109,7 +99,7 @@ export const getUniqueBettorIdsForAnswer = async (
       from contract_bets
       where contract_id = $1
       and answer_id = $2
-      and is_redemption = false`,
+      and coalesce(is_redemption, 0) = 0`,
     [contractId, answerId]
   )
   return res.map((r) => r.user_id as string)
@@ -153,13 +143,13 @@ export const getContractGroupMemberIds = async (
   if (groupIds.length === 0) return []
   const contractGroupMemberIds = await pg.manyOrNone<{ member_id: string }>(
     `select distinct member_id from group_members
-                where group_id = any($1)`,
+                where group_id in ($1:list)`,
     [groupIds]
   )
   return contractGroupMemberIds.map((r) => r.member_id)
 }
 
-export const isContractNonPredictive = async (contract: Contract) => {
+export const isContractNonPredictive = (contract: Contract) => {
   const isStonk = contract.outcomeType === 'STONK'
   if (isStonk) return true
 
@@ -167,87 +157,22 @@ export const isContractNonPredictive = async (contract: Contract) => {
     (contract.question.trim().toLowerCase().includes('coin') &&
       contract.question.trim().toLowerCase().includes('flip')) ||
     contract.question.trim().toLowerCase().includes('Daily 4 sided dice roll')
-  if (questionIncludesDailyCoinflip) return true
-
-  if (contract.creatorUsername === 'ManifoldLove') return true
-
-  // Check for self-referential markets using Gemini
-  const systemPrompt = `You are a market analysis assistant. Your task is to determine if a market question is self-referential - meaning it refers to itself, its own traders, or its own resolution in a way that makes it non-predictive. Non-sensical markets are not predictive, either.
-
-Examples of self-referential markets:
-${unrankedMarketExamples}
-
-Examples of non-self-referential markets:
-- "Will the S&P 500 be above 5000 by the end of 2024?"
-- "Will Biden win the 2024 election?"
-- "Will SpaceX launch Starship in 2024?"
-
-Respond with a JSON object containing:
-{
-  "isSelfReferential": boolean,
-}`
-
-  try {
-    const result = await promptAI<{ isSelfReferential?: boolean }>(
-      contract.question,
-      {
-        model: aiModels.haiku,
-        system: systemPrompt,
-        parseAsJson: true,
-      }
-    )
-    log('isContractNonPredictive AI result:', result)
-    return !!result.isSelfReferential
-  } catch (error) {
-    log.error('Error checking for self-referential market:', {
-      error: error instanceof Error ? error.message : String(error),
-    })
-    return false // Default to false if we can't determine
-  }
+  return questionIncludesDailyCoinflip
 }
-
-const unrankedMarketExamples = `
-Will all individual "YES" traders in this market a unique MAX PAYOUT when this market closes?
-
-One year from now, will the percentage that this question resolves YES (as shown by Manifold) be above 50%?
-
-Daily coinflip
-
-Will my net worth be above Ṁ20,000 in a week?
-
-Will the standard deviation of the bets on this question exceed 80?
-
-Will this question get X traders before April 1 first 2025
-
-Will this question get over 999.5 traders by 2030
-
-Will this market get at least 77 traders by the end of 2025?
-
-If this market stays ≥97% for 24 hours straight, it resolves YES. If it stays ≤3% for 24 hours straight, it resolves NO.
-Will 'Will the majority of traders hold "no" when this market closes?' close with a trader holding >=500 shares?
-
-Will this market have less than 25 participants on close (in one day)?
-
-Will this market resolve between 30.01% and 69.99%?
-
-This market resolves YES if chance >=50% at time of closing January 9th. Otherwise NO.
-`
 
 export const getContractPrivacyWhereSQLFilter = (
   uid: string | undefined,
   contractIdString: string,
   creatorId?: string
 ) => {
+  const id = as.text(uid)
   const otherVisibilitySQL = `
   OR (visibility = 'unlisted'
     AND (
-     creator_id='${uid}'
-     OR ${isAdminId(uid ?? '_')}
+     creator_id = ${id}
+     OR exists(select 1 from users where id = ${id} and role = 'admin')
      OR exists(
-         select 1 from contract_bets where contract_id = ${contractIdString} and user_id = '${uid}')
-     OR exists(
-         select 1 from contract_perp_events where contract_id = ${contractIdString} and user_id = '${uid}'
-           and event_type in ('open', 'add', 'close'))
+         select 1 from contract_bets where contract_id = ${contractIdString} and user_id = ${id})
      ))`
   return !!creatorId && !!uid && creatorId === uid
     ? ''
@@ -269,23 +194,6 @@ export const getUsersWithAccessToContract = async (
   )
 }
 
-export const generateContractEmbeddings = async (
-  contract: Contract,
-  pg: SupabaseDirectClient
-) => {
-  const embedding = await generateEmbeddings(contract.question)
-  if (!embedding) return
-
-  return await pg.one(
-    `insert into contract_embeddings (contract_id, embedding)
-            values ($1, $2)
-            on conflict (contract_id) do nothing
-            returning embedding
-          `,
-    [contract.id, embedding]
-  )
-}
-
 export const updateContract = async (
   pg: SupabaseDirectClient,
   contractId: string,
@@ -303,7 +211,9 @@ export const updateContract = async (
   }
   const fullUpdate = { ...update, id: contractId }
   const newContract = convertContract(
-    await updateData(pg, 'contracts', 'id', fullUpdate)
+    await pg.one<Row<'contracts'>>(
+      updateDataQuery('contracts', 'id', fullUpdate)
+    )
   )
   log('updated contract', update)
   const updatedValues = mapValues(
@@ -319,7 +229,7 @@ export const updateContract = async (
 export const updateContractNativeColumns = async (
   pg: SupabaseDirectClient,
   contractId: string,
-  updated: Tables['contracts']['Update']
+  updated: Partial<Row<'contracts'>>
 ) => {
   const fullUpdate = { ...updated, id: contractId }
   const newContract = convertContract(
@@ -336,15 +246,13 @@ export const updateContractNativeColumns = async (
   return newContract
 }
 
-export const boostContractImmediately = async (
-  pg: SupabaseDirectClient,
-  contract: Contract
-) => {
-  await updateContractNativeColumns(pg, contract.id, {
-    boosted: true,
-    importance_score: Math.min(
-      Math.max(contract.importanceScore + 0.5, 0.9),
-      1
-    ),
-  })
-}
+/**
+ * SQL that holds for a market open to trading for a while yet: listed,
+ * unresolved, and closing more than ten minutes after `now`, or never.
+ */
+export const isValidContractSql = (alias: string, now = Date.now()) =>
+  `(${alias}.resolution_time is null
+    and ${alias}.visibility = 'public'
+    and (${alias}.close_time > ${
+    now + 10 * 60 * 1000
+  } or ${alias}.close_time is null))`

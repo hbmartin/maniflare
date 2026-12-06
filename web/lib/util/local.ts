@@ -18,7 +18,7 @@ function getStorageProxy(store: Storage): Store | undefined {
     setItem: (key: string, value: string) => {
       try {
         store.setItem(key, value)
-      } catch (e) {
+      } catch {
         store.clear()
         // try again
         store.setItem(key, value)
@@ -31,13 +31,17 @@ function getStorageProxy(store: Storage): Store | undefined {
 export let safeLocalStorage: Store | undefined
 export let safeSessionStorage: Store | undefined
 
-try {
-  safeLocalStorage = getStorageProxy(localStorage)
-} catch {}
+// Server runtimes may define these globals without a usable store (Node 25+
+// exposes an undefined localStorage unless --localstorage-file is set).
+if (typeof window !== 'undefined') {
+  try {
+    safeLocalStorage = getStorageProxy(window.localStorage)
+  } catch {}
 
-try {
-  safeSessionStorage = getStorageProxy(sessionStorage)
-} catch {}
+  try {
+    safeSessionStorage = getStorageProxy(window.sessionStorage)
+  } catch {}
+}
 
 export function newInMemoryStore(): Store {
   const store: Record<string, string> = {}

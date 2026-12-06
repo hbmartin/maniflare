@@ -2,7 +2,7 @@ import { DAY_MS, HOUR_MS, MONTH_MS, WEEK_MS } from 'common/util/time'
 import { computeProbChanges, MonthSource } from './prob-changes'
 
 // Included in the shared CI suite. To run just these:
-//   yarn --cwd backend/shared test --testPathPattern prob-changes
+//   pnpm --dir backend/shared run test --testPathPattern prob-changes
 const now = Date.parse('2026-11-11T12:00:00Z')
 
 const changes = (

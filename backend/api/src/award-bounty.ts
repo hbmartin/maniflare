@@ -17,19 +17,21 @@ export const awardBounty: APIHandler<
     fromUserId: auth.uid,
     toUserId: comment.userId,
     commentId,
-    prevBountyAwarded: comment.bountyAwarded,
     amount,
   })
 
-  const contract = await getContract(pg, contractId)
-  if (contract) {
-    await createBountyAwardedNotification(
-      comment.userId,
-      contract,
-      contractId,
-      amount
-    )
+  return {
+    result: txn,
+    continue: async () => {
+      const contract = await getContract(pg, contractId)
+      if (contract) {
+        await createBountyAwardedNotification(
+          comment.userId,
+          contract,
+          contractId,
+          amount
+        )
+      }
+    },
   }
-
-  return txn
 }

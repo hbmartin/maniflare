@@ -59,9 +59,7 @@ export const filtersByQueryType: Record<string, FilterCallback<any>> = {
   markets: (data: Contract[], id: string) =>
     data.find((item) => item.id === id),
   'comment-reactions': reactionsFilter,
-  'post-reactions': reactionsFilter,
   'contract-reactions': reactionsFilter,
-  'post-comment-likes': reactionsFilter,
   'contract-metrics': (data: string[], id: string) => data.includes(id),
   user: (data: DisplayUser[], id: string) =>
     data.find((item) => item.id === id),
@@ -83,9 +81,7 @@ export const useBatchedGetter = <T>(
     | 'markets'
     | 'comment-reactions'
     | 'contract-reactions'
-    | 'post-reactions'
     | 'contract-metrics'
-    | 'post-comment-likes'
     | 'user'
     | 'users',
   id: string,

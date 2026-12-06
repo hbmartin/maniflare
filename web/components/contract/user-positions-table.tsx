@@ -11,19 +11,9 @@ import {
 } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
 import { getStonkDisplayShares } from 'common/stonk'
-import {
-  convertContractMetricRows,
-  getContractMetricsCount,
-  getContractProfitCounts,
-  getOrderedContractMetricRowsForContractId,
-} from 'common/supabase/contract-metrics'
-import {
-  getVersusPositionMetrics,
-  getVersusPositionUsers,
-} from 'common/supabase/versus-positions'
 import { User } from 'common/user'
 import { getVersusAnswers, mergeVersusMetricsByUser } from 'common/versus'
-import { first, orderBy, partition, uniqBy } from 'lodash'
+import { first, orderBy, partition, uniq, uniqBy } from 'lodash'
 import { memo, ReactNode, useEffect, useState } from 'react'
 import { FaArrowTrendUp } from 'react-icons/fa6'
 import { PillButton } from 'web/components/buttons/pill-button'
@@ -48,7 +38,6 @@ import { useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 import TriangleDownFillIcon from 'web/lib/icons/triangle-down-fill-icon.svg'
 import { track } from 'web/lib/service/analytics'
-import { db } from 'web/lib/supabase/db'
 import { MoneyDisplay } from '../bet/money-display'
 import { getPseudonym } from '../charts/contract/choice'
 import { RelativeTimestamp } from '../relative-timestamp'
@@ -169,43 +158,53 @@ export const UserPositionsTable = memo(
       let hasMore: boolean
       let users = versusPositionUsers
       if (versusAnswers && newSortBy === 'shares' && (!users || !loadMore)) {
-        users = await getVersusPositionUsers(
-          contractId,
-          db,
-          versusAnswers.main.id,
-          versusAnswers.other.id
-        )
+        users = await api('market/:id/versus-positions', {
+          id: contractId,
+          mainAnswerId: versusAnswers.main.id,
+          otherAnswerId: versusAnswers.other.id,
+        })
         setVersusPositionUsers(users)
         setTotalYesPositions(users.yes.length)
         setTotalNoPositions(users.no.length)
       }
       if (newSortBy === 'shares' && versusAnswers && users) {
         const end = offsetToUse + ROWS_PER_CALL
-        newMetrics = await getVersusPositionMetrics(
-          contractId,
-          db,
-          [versusAnswers.main.id, versusAnswers.other.id],
-          users.yes
-            .slice(offsetToUse, end)
-            .concat(users.no.slice(offsetToUse, end))
+        const versusIds = [versusAnswers.main.id, versusAnswers.other.id]
+        // Both answers' metrics, even one with no shares left: its cost
+        // basis and last trade still belong to the combined position.
+        const userMetrics = await api('market/:id/positions', {
+          id: contractId,
+          userIds: uniq(
+            users.yes
+              .slice(offsetToUse, end)
+              .concat(users.no.slice(offsetToUse, end))
+          ),
+        })
+        newMetrics = userMetrics.filter(
+          (m) => m.answerId != null && versusIds.includes(m.answerId)
         )
         hasMore = end < Math.max(users.yes.length, users.no.length)
       } else {
+        const answerId = newSortBy === 'profit' ? undefined : answerIdForShares
         const [rows, counts] = await Promise.all([
-          getOrderedContractMetricRowsForContractId(
-            contractId,
-            db,
-            newSortBy === 'profit' ? undefined : answerIdForShares,
-            newSortBy,
-            ROWS_PER_CALL,
-            offsetToUse
-          ),
+          api('market/:id/positions', {
+            id: contractId,
+            ...(answerId ? { answerId } : { summaryOnly: true }),
+            order: newSortBy,
+            top: ROWS_PER_CALL,
+            bottom: ROWS_PER_CALL,
+            offset: offsetToUse,
+          }),
           newSortBy === 'profit' && !loadMore
-            ? getContractProfitCounts(contractId, db)
+            ? api('market/:id/position-counts', { id: contractId })
             : undefined,
         ])
-        if (counts) setProfitCounts(counts)
-        newMetrics = convertContractMetricRows(rows)
+        if (counts)
+          setProfitCounts({ profit: counts.profit, loss: counts.loss })
+        newMetrics = uniqBy(
+          rows,
+          (cm) => cm.userId + cm.answerId + cm.contractId
+        )
         hasMore = rows.length > 0
       }
 
@@ -240,33 +239,26 @@ export const UserPositionsTable = memo(
     useEffect(() => {
       // Versus counts come from the same combined ranking as the rows.
       if (!versusAnswers) {
-        getContractMetricsCount(contractId, db, 'yes', currentAnswerId).then(
-          setTotalYesPositions
-        )
-        getContractMetricsCount(contractId, db, 'no', currentAnswerId).then(
-          setTotalNoPositions
-        )
+        api('market/:id/position-counts', { id: contractId }).then((counts) => {
+          const forAnswer = currentAnswerId
+            ? counts.answers[currentAnswerId]
+            : counts
+          setTotalYesPositions(forAnswer?.yes ?? 0)
+          setTotalNoPositions(forAnswer?.no ?? 0)
+        })
       }
     }, [currentAnswerId, contractId])
 
     // Fetch total positions for all answers (for multi-choice carousel/select)
     const getAllAnswerPositionCounts = async () => {
       if (!setTotalPositions) return
-      const count = await getContractMetricsCount(contractId, db)
-      setTotalPositions(count)
+      const counts = await api('market/:id/position-counts', {
+        id: contractId,
+      })
+      setTotalPositions(counts.total)
       if (contract.mechanism === 'cpmm-1' || answers.length === 0) return
       const allCounts = Object.fromEntries(
-        await Promise.all(
-          answers.map(async (ans) => {
-            const ansCount = await getContractMetricsCount(
-              contractId,
-              db,
-              undefined,
-              ans.id
-            )
-            return [ans.id, ansCount]
-          })
-        )
+        answers.map((ans) => [ans.id, counts.answers[ans.id]?.total ?? 0])
       )
       setMetricsCountsByAnswerId(allCounts)
     }
@@ -817,7 +809,12 @@ const PositionRow = memo(function PositionRow(props: {
           }
         }}
       >
-        <div onClick={(e) => e.stopPropagation()}>
+        {/* Clicks on the user's link stay off the row's toggle. */}
+        <div
+          role="presentation"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
           <Row
             className={clsx(
               'max-w-[7rem] shrink items-center gap-2 overflow-hidden sm:max-w-none'
@@ -917,13 +914,14 @@ const PositionRow = memo(function PositionRow(props: {
                 </>
               ))}
           </Col>
-          <div
+          <button
+            type="button"
             onClick={handleGraphTrades}
             className="text-primary-600 hover:bg-primary-100 flex w-fit cursor-pointer items-center gap-2 rounded-md py-1 text-sm font-medium transition-colors"
           >
             <FaArrowTrendUp className="h-4 w-4" />
             Graph trades
-          </div>
+          </button>
         </Col>
       )}
     </Col>

@@ -1,5 +1,5 @@
+import { convertGroup } from 'common/db/convert'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { convertGroup } from 'common/supabase/groups'
 import { APIError } from 'common/api/utils'
 
 export const getTopicTopics = async (

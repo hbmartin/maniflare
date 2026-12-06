@@ -22,9 +22,6 @@ export type NewQuestionParams = {
   // `answers`. Duplicating a cpmm-multi-2 market carries its current odds.
   answerProbs?: number[]
   precision?: number
-  sportsStartTimestamp?: string
-  sportsEventId?: string
-  sportsLeague?: string
   // The market this one is about (common/market-links), and how.
   linkedToContractId?: string
   linkRelation?: MarketLinkRelation

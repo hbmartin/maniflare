@@ -1,7 +1,7 @@
 import { sumBy } from 'lodash'
 import { PortfolioMetrics } from './portfolio-metrics'
 import { ContractMetric } from './contract-metric'
-import { Contract, ContractToken } from './contract'
+import { startOfDayMs } from 'common/streak-snapshot'
 
 export type LoanTrackingRow = {
   id?: number
@@ -21,55 +21,24 @@ export const MS_PER_DAY = 24 * 60 * 60 * 1000
 export const MIN_TRADERS_FOR_MARKET_LOAN = 10
 export const MIN_AGE_HOURS_FOR_MARKET_LOAN = 24
 
-// Pacific timezone offset handling for daily free loan reset
-export const PACIFIC_TIMEZONE = 'America/Los_Angeles'
+/** The start of the day in the instance timezone: free loans reset then. */
+export const getInstanceMidnight = (date: Date = new Date()): Date =>
+  new Date(startOfDayMs(date))
 
 /**
- * Get midnight Pacific Time for today or a given date.
- * Returns a Date representing 00:00:00 Pacific Time on the given date.
- */
-export const getMidnightPacific = (date: Date = new Date()): Date => {
-  // Get the date string in Pacific timezone (YYYY-MM-DD format)
-  const pacificDateStr = date.toLocaleDateString('en-CA', {
-    timeZone: PACIFIC_TIMEZONE,
-  })
-
-  // Parse it back as a date and get the Pacific timezone offset at that time
-  // We need to find what UTC time corresponds to midnight Pacific
-  const [year, month, day] = pacificDateStr.split('-').map(Number)
-
-  // Create a date at noon UTC on that day (to avoid DST edge cases)
-  const noonUtc = new Date(Date.UTC(year, month - 1, day, 12, 0, 0))
-
-  // Get the Pacific time string at noon UTC
-  const pacificTimeAtNoon = noonUtc.toLocaleString('en-US', {
-    timeZone: PACIFIC_TIMEZONE,
-    hour: 'numeric',
-    hour12: false,
-  })
-  const pacificHourAtNoon = parseInt(pacificTimeAtNoon, 10)
-
-  // The offset in hours from UTC is (12 - pacificHourAtNoon)
-  // So midnight Pacific = midnight UTC + offset hours
-  const offsetHours = 12 - pacificHourAtNoon
-  return new Date(Date.UTC(year, month - 1, day, offsetHours, 0, 0))
-}
-
-/**
- * Check if user can claim daily free loan (hasn't claimed since midnight PT today).
+ * Check if user can claim daily free loan (hasn't claimed since today's
+ * midnight in the instance timezone).
  */
 export const canClaimDailyFreeLoan = (
-  lastClaimTime: Date | null | undefined
+  lastClaimTime: number | null | undefined
 ): boolean => {
   if (!lastClaimTime) return true
-  const midnightPT = getMidnightPacific()
-  return new Date(lastClaimTime) < midnightPT
+  return new Date(lastClaimTime) < getInstanceMidnight()
 }
 
 /**
  * Calculate free loan available for a single position.
  * Free loan = min(X% of payout value, cost basis/invested amount)
- * Rate is tier-based: Free/Plus=1%, Pro=2%, Premium=3%
  */
 export const calculatePositionFreeLoan = (
   positionPayout: number,
@@ -156,75 +125,13 @@ export const calculateEquity = (
 }
 
 /**
- * Metrics that count as collateral for loan limits. Perp positions are
- * excluded: they are internally leveraged, can be liquidated to zero before
- * any loan is recovered, and never carry loans themselves — so counting their
- * oracle-marked value in equity would let users re-leverage perp exposure
- * into borrowing capacity against unrelated positions.
- */
-export const filterLoanEquityMetrics = <M extends { contractId: string }>(
-  metrics: M[],
-  contractsById: Record<string, Pick<Contract, 'mechanism'> | undefined>
-): M[] => {
-  return metrics.filter(
-    (m) => contractsById[m.contractId]?.mechanism !== 'perp'
-  )
-}
-
-/**
- * The position value that `filterLoanEquityMetrics` removes from the equity
- * base, for the given token. Purely informational: the loan endpoints return
- * it so the UI can explain why the portfolio value it shows is lower than the
- * one shown everywhere else on the site.
- */
-export const sumExcludedPerpEquity = (
-  metrics: { contractId: string; payout?: number }[],
-  contractsById: Record<
-    string,
-    Pick<Contract, 'mechanism' | 'token'> | undefined
-  >,
-  token: ContractToken = 'MANA'
-): number => {
-  const total = sumBy(metrics, (m) => {
-    const contract = contractsById[m.contractId]
-    if (contract?.mechanism !== 'perp' || contract.token !== token) return 0
-    const payout = m.payout ?? 0
-    return Number.isFinite(payout) ? payout : 0
-  })
-  return Math.max(0, total)
-}
-
-/**
- * Whether a user's bonusEligibility state permits taking loans (daily free
- * loans, and margin loans subject to their subscription entitlements).
- *
- * Loans are borrowed against the user's own positions rather than granted, so
- * never-verified users (bonusEligibility undefined) can take them — the same
- * accounts hasFullBonusAccess admits, but kept as its own predicate so this
- * module needs no User import and borrowing can diverge from bonuses later.
- *
- * Both explicit deny states stay denied, because bonusEligibility is overloaded
- * and they are the field's only load-bearing authorization signals:
- *
- *   'requires_verification' — admin/system flag for suspected alts and accounts
- *       under manual review; frozen pending that review.
- *   'ineligible' — superBanUserCore writes it alongside permanent bans, and
- *       older rows came from failed/expired iDenfy sessions (the callback no
- *       longer touches bonusEligibility on denial, so a flagged account can't
- *       launder its hold by letting a session expire). Allowing it would
- *       restore borrowing to superbanned users.
- *
- * This predicate is necessary but not sufficient: bonusEligibility is not a ban
- * record, so callers must ALSO check user_bans independently (see
- * claim-free-loan). Don't let this function grow into the ban check.
- *
- * Takes just the one field it reads, so this module needs no User import.
+ * Whether a user's bonusEligibility state permits taking loans. Super-banned
+ * users ('ineligible') can't borrow. This is necessary but not sufficient:
+ * callers must ALSO check user_bans independently (see claim-free-loan).
  */
 export const canTakeLoans = (user: {
   bonusEligibility?: string | undefined
-}): boolean =>
-  user.bonusEligibility !== 'requires_verification' &&
-  user.bonusEligibility !== 'ineligible'
+}): boolean => user.bonusEligibility !== 'ineligible'
 
 export const isUserEligibleForLoan = (portfolio: PortfolioMetrics) => {
   const { investmentValue, loanTotal } = portfolio

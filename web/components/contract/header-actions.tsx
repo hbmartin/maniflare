@@ -4,25 +4,18 @@ import {
   EyeOffIcon,
   InformationCircleIcon,
 } from '@heroicons/react/solid'
-import { Contract, contractPath, isMultiCpmm } from 'common/contract'
-import { ENV_CONFIG } from 'common/envs/constants'
+import { Contract, contractUrl, isMultiCpmm } from 'common/contract'
 import { getShareUrl } from 'common/util/share'
 import { useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
-import { BiRepost } from 'react-icons/bi'
 import { CgBlock, CgUnblock } from 'react-icons/cg'
 import { FaDroplet } from 'react-icons/fa6'
 import { GoGraph } from 'react-icons/go'
 import { IoDuplicate } from 'react-icons/io5'
-import { MdOutlineReport } from 'react-icons/md'
-import { TiVolumeMute } from 'react-icons/ti'
 import { CopyLinkOrShareButton } from 'web/components/buttons/copy-link-button'
-import { RepostButton, RepostModal } from 'web/components/comments/repost-modal'
-import { useNativeInfo } from 'web/components/native-message-provider'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
-import { api, updateUserDisinterestEmbedding } from 'web/lib/api/api'
+import { api } from 'web/lib/api/api'
 import { trackCallback, withTracking } from 'web/lib/service/analytics'
-import { db } from 'web/lib/supabase/db'
 import { PaymentsModal } from 'web/pages/payments'
 import TipJar from 'web/public/custom-components/tipJar'
 import { duplicateContractHref } from '../buttons/duplicate-contract-button'
@@ -31,7 +24,6 @@ import {
   FollowMarketIconButton,
   unfollowMarket,
 } from '../buttons/follow-market-button'
-import { ReportModal } from '../buttons/report-button'
 import { Row } from '../layout/row'
 import DropdownMenu from '../widgets/dropdown-menu'
 import { getLinkTarget } from '../widgets/linkify'
@@ -53,12 +45,9 @@ export function HeaderActions(props: {
     props
   const user = useUser()
   const privateUser = usePrivateUser()
-  const { isNative } = useNativeInfo()
   const isCreator = user?.id === contract.creatorId
 
   const [detailsOpen, setDetailsOpen] = useState(false)
-  const [repostOpen, setRepostOpen] = useState(false)
-  const [reportOpen, setReportOpen] = useState(false)
   const [liquidityOpen, setLiquidityOpen] = useState(false)
   const [tippingOpen, setTippingOpen] = useState(false)
 
@@ -81,16 +70,6 @@ export function HeaderActions(props: {
     await api('market/:contractId/unblock', { contractId: contract.id })
   }
 
-  const markUninteresting = async () => {
-    await updateUserDisinterestEmbedding({
-      contractId: contract.id,
-      creatorId: contract.creatorId,
-    })
-    toast(`We won't show you content like that again`, {
-      icon: <TiVolumeMute className={'h-5 w-5 text-teal-500'} />,
-    })
-  }
-
   const addLiquidityPossible =
     contract.mechanism == 'cpmm-1' || isMultiCpmm(contract)
 
@@ -98,13 +77,9 @@ export function HeaderActions(props: {
   const [followingOpen, setFollowingOpen] = useState(false)
   useEffect(() => {
     if (!user?.id) return
-    db.from('contract_follows')
-      .select('contract_id')
-      .eq('follow_id', user.id)
-      .eq('contract_id', contract.id)
-      .then((res) => {
-        setFollowing((res.data?.length ?? 0) > 0)
-      })
+    api('get-is-following-market', { contractId: contract.id }).then((res) =>
+      setFollowing(res.following)
+    )
   }, [user?.id, followingOpen])
 
   const dropdownItems = [
@@ -142,13 +117,6 @@ export function HeaderActions(props: {
               <EyeIcon className="h-5 w-5" />
             ),
           },
-          {
-            name: 'Post to Yap',
-            onClick: () => {
-              setRepostOpen(true)
-            },
-            icon: <BiRepost className="h-5 w-5" />,
-          },
         ]
       : []),
     ...(user && !isCreator
@@ -181,7 +149,7 @@ export function HeaderActions(props: {
             },
             linkProps: {
               href: duplicateHref,
-              target: getLinkTarget(duplicateHref, true, isNative),
+              target: getLinkTarget(duplicateHref, true),
             },
             icon: <IoDuplicate className="h-5 w-5" />,
           },
@@ -199,26 +167,6 @@ export function HeaderActions(props: {
             nonButtonContent: (
               <MenuSeparator className="bg-ink-400 mx-4 my-2 h-[1px]" />
             ),
-          },
-        ]
-      : []),
-    ...(user && !isCreator
-      ? [
-          {
-            name: 'Report',
-            onClick: () => {
-              setReportOpen(true)
-            },
-            icon: <MdOutlineReport className="h-5 w-5" />,
-            className:
-              'text-orange-600 dark:text-orange-400 data-[focus]:!text-orange-700 dark:data-[focus]:!text-orange-300 data-[focus]:!bg-orange-100 dark:data-[focus]:!bg-ink-100',
-          },
-          {
-            name: 'Uninterested',
-            onClick: markUninteresting,
-            icon: <TiVolumeMute className="h-5 w-5" />,
-            className:
-              'text-orange-600 dark:text-orange-400 data-[focus]:!text-orange-700 dark:data-[focus]:!text-orange-300 data-[focus]:!bg-orange-100 dark:data-[focus]:!bg-ink-100',
           },
         ]
       : []),
@@ -247,14 +195,6 @@ export function HeaderActions(props: {
       {!contract.coverImageUrl && isCreator && (
         <ChangeBannerButton contract={contract} className="ml-3 first:ml-0" />
       )}
-      {user && (
-        <RepostButton
-          playContract={contract}
-          size="xs"
-          className="text-ink-500 hover:text-ink-600"
-          iconClassName="h-5 w-5"
-        />
-      )}
       <FollowMarketIconButton contract={contract} user={user} />
       <CopyLinkOrShareButton
         url={getShareUrl(contract, user?.username)}
@@ -271,13 +211,6 @@ export function HeaderActions(props: {
         open={detailsOpen}
         setOpen={setDetailsOpen}
       />
-      {repostOpen && (
-        <RepostModal
-          playContract={contract}
-          open={repostOpen}
-          setOpen={setRepostOpen}
-        />
-      )}
       {addLiquidityPossible && (
         <AddLiquidityModal
           contract={contract}
@@ -285,16 +218,6 @@ export function HeaderActions(props: {
           setOpen={setLiquidityOpen}
         />
       )}
-      <ReportModal
-        isModalOpen={reportOpen}
-        label={'contract'}
-        setIsModalOpen={setReportOpen}
-        report={{
-          contentId: contract.id,
-          contentType: 'contract',
-          contentOwnerId: contract.creatorId,
-        }}
-      />
       {user && !isCreator && (
         <PaymentsModal
           fromUser={user}
@@ -309,7 +232,7 @@ export function HeaderActions(props: {
           groupId={contract.id}
           defaultMessage={`Thanks for making this market! "${
             contract.question
-          }" https://${ENV_CONFIG.domain}${contractPath(contract)}`}
+          }" ${contractUrl(contract)}`}
         />
       )}
       <FollowMarketModal

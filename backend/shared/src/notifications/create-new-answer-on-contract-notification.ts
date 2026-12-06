@@ -1,17 +1,16 @@
+import { convertPrivateUser } from 'common/db/convert'
 import { Notification, NotificationReason } from 'common/notification'
-import { PrivateUser, User } from 'common/user'
+import { User } from 'common/user'
 import { Contract } from 'common/contract'
 import {
   getNotificationDestinationsForUser,
   userIsBlocked,
 } from 'common/user-notification-preferences'
-import { createPushNotifications } from '../create-push-notifications' // Adjusted path
 import { removeUndefinedProps } from 'common/util/object'
 import { mapAsync } from 'common/util/promise'
 import { sendNewAnswerEmail } from '../emails' // Adjusted path
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { bulkInsertNotifications } from 'shared/supabase/notifications'
-import { convertPrivateUser } from 'common/supabase/users'
 
 export const createNewAnswerOnContractNotification = async (
   sourceId: string,
@@ -50,8 +49,6 @@ export const createNewAnswerOnContractNotification = async (
     return removeUndefinedProps(notification)
   }
   const bulkNotifications: Notification[] = []
-  const bulkPushNotifications: [PrivateUser, Notification, string, string][] =
-    []
   const privateUsers = await pg.map(
     `select * from private_users where id in
            (select follow_id from contract_follows where contract_id = $1)
@@ -71,22 +68,14 @@ export const createNewAnswerOnContractNotification = async (
     const privateUser = privateUserMap.get(userId)
     if (!privateUser || userIsBlocked(privateUser, sourceUser.id)) return
 
-    const { sendToBrowser, sendToEmail, sendToMobile } =
-      getNotificationDestinationsForUser(privateUser, reason)
+    const { sendToBrowser, sendToEmail } = getNotificationDestinationsForUser(
+      privateUser,
+      reason
+    )
 
     if (sendToBrowser) {
       const notification = constructNotification(userId, reason)
       bulkNotifications.push(notification)
-    }
-
-    if (sendToMobile) {
-      const notification = constructNotification(userId, reason)
-      bulkPushNotifications.push([
-        privateUser,
-        notification,
-        `${sourceUser.name} answered ${sourceContract.question}`,
-        sourceText,
-      ])
     }
 
     if (sendToEmail) {
@@ -95,12 +84,10 @@ export const createNewAnswerOnContractNotification = async (
         privateUser,
         sourceUser.name,
         sourceText,
-        sourceContract,
-        sourceUser.avatarUrl
+        sourceContract
       )
     }
   }
-  await createPushNotifications(bulkPushNotifications)
   await mapAsync(
     followerIds,
     async (userId) => sendNotificationsIfSettingsPermit(userId),

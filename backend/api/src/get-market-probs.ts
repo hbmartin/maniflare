@@ -7,22 +7,28 @@ export const getMarketProbs: APIHandler<'market-probs'> = async (props) => {
   const pg = createSupabaseDirectClient()
 
   const results = await pg.multi(
-    `select id, mechanism, data->'p' as p, data->'pool' as pool
+    `select id, mechanism, data ->> '$.p' as p, data ->> '$.pool' as pool
      from contracts
-     where id = ANY($1);
+     where id in ($1:list);
      select contract_id, id, prob from answers
-     where contract_id = ANY($1)
-     order by index;
+     where contract_id in ($1:list)
+     order by "index";
      `,
     [props.ids]
   )
 
-  const contracts = results[0] as {
-    id: string
-    mechanism: string
-    p: number
-    pool: { [outcome: string]: number }
-  }[]
+  // The pool comes back as JSON text.
+  const contracts = (
+    results[0] as {
+      id: string
+      mechanism: string
+      p: number
+      pool: string | null
+    }[]
+  ).map((c) => ({
+    ...c,
+    pool: c.pool ? (JSON.parse(c.pool) as { [outcome: string]: number }) : {},
+  }))
   const answers = results[1] as {
     contract_id: string
     id: string

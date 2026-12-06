@@ -1,5 +1,4 @@
 import { isUserBanned } from './ban-utils'
-import { BANNED_TRADING_USER_IDS } from './envs/constants'
 import { User, UserBan } from './user'
 
 export function canSendMana(user: User, bans: UserBan[]) {
@@ -10,8 +9,7 @@ export function canSendMana(user: User, bans: UserBan[]) {
     }
   }
 
-  // Check granular trading ban (or legacy hardcoded list)
-  if (isUserBanned(bans, 'trading') || BANNED_TRADING_USER_IDS.includes(user.id)) {
+  if (isUserBanned(bans, 'trading')) {
     return {
       canSend: false,
       message: 'You are banned from trading, which includes sending managrams.',

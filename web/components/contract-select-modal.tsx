@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { usePrivateUser } from 'web/hooks/use-user'
 import { Button } from './buttons/button'
 import { Row } from './layout/row'
-import { SupabaseAdditionalFilter, Search } from 'web/components/search'
+import { SearchAdditionalFilter, Search } from 'web/components/search'
 import { Col } from './layout/col'
 
 export function SelectMarkets(props: {
@@ -16,7 +16,7 @@ export function SelectMarkets(props: {
   onSubmit: (contracts: Contract[]) => void | Promise<void>
   onCancel?: () => void
   className?: string
-  additionalFilter?: SupabaseAdditionalFilter
+  additionalFilter?: SearchAdditionalFilter
 }) {
   const { submitLabel, onSubmit, onCancel, className, additionalFilter } = props
 

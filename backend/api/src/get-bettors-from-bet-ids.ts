@@ -27,7 +27,7 @@ export const getBettorsFromBetIds: APIHandler<
       u.name
     from contract_bets b
     join users u on b.user_id = u.id
-    where b.bet_id = any($1)`,
+    where b.bet_id in ($1:list)`,
     [betIds]
   )
 

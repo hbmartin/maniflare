@@ -6,11 +6,13 @@ import { JSONContent } from '@tiptap/core'
 import { filterDefined } from 'common/util/array'
 import { api } from 'web/lib/api/api'
 import {
-  matchManifoldMarketUrl,
+  matchMarketUrl,
   replaceManifoldUrlWithMention,
   replaceUrlWithTitleLink,
 } from 'web/components/editor/insert-manifold-mention'
 import { isFaviconAllowed } from 'common/favicon-allowlist'
+import { isInstanceUrl } from 'common/instance-origin'
+import { isSafeUrl } from 'common/util/safe-url'
 
 // Title-replacement is only safe when we recognise the destination host —
 // otherwise an attacker could host a page with a misleading `<title>` and the
@@ -58,16 +60,18 @@ export const LinkPreviewNodeView = (props: LinkPreviewProps) => {
       <a
         className="block"
         key={id}
-        href={url}
-        target={url.includes('manifold.markets') ? '_self' : '_blank'}
-        rel="noreferrer ugc"
+        href={isSafeUrl(url, { allowRelative: true }) ? url : undefined}
+        target={isInstanceUrl(url) ? '_self' : '_blank'}
+        rel="noopener noreferrer ugc"
       >
-        <img
-          className="m-0 h-[200px] w-full object-cover"
-          src={image}
-          alt=""
-          height={200}
-        />
+        {isSafeUrl(image, { allowRelative: true }) && (
+          <img
+            className="m-0 h-[200px] w-full object-cover"
+            src={image}
+            alt=""
+            height={200}
+          />
+        )}
         <Col className="bg-canvas-0 p-2 hover:underline">
           <div className="text-ink-900 line-clamp-2 text-base">{title}</div>
           <div className="text-ink-600 line-clamp-3 text-xs">{description}</div>
@@ -89,7 +93,7 @@ export const insertLinkPreviews = async (
         try {
           // Manifold market URLs become inline contract-mention widgets
           // (same as typing % and picking from the dropdown).
-          const manifold = matchManifoldMarketUrl(link)
+          const manifold = matchMarketUrl(link)
           if (manifold) {
             await replaceManifoldUrlWithMention(editor, link, manifold.slug)
             // Don't re-process this URL on future transactions (e.g. if the

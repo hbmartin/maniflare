@@ -7,12 +7,10 @@
 // left. No live database or network is used.
 jest.mock('./supabase/init', () => ({
   createSupabaseDirectClient: jest.fn(),
-  SERIAL_MODE: {},
 }))
 jest.mock('./utils', () => ({
   getContractAndMetricsAndLiquidities: jest.fn(),
-  isProd: () => true,
-  log: Object.assign(jest.fn(), { warn: jest.fn() }),
+  log: Object.assign(jest.fn(), { warn: jest.fn(), error: jest.fn() }),
   revalidateStaticProps: jest.fn(),
 }))
 jest.mock('./helpers/user-contract-loans', () => ({
@@ -27,23 +25,31 @@ jest.mock('./helpers/user-contract-metrics', () => ({
   bulkUpdateContractMetricsQuery: () => 'select 1',
 }))
 jest.mock('./supabase/answers', () => ({
-  updateAnswer: jest.fn(),
-  updateAnswers: jest.fn(),
+  partialAnswerToRow: (answer: unknown) => answer,
 }))
 jest.mock('./supabase/users', () => ({
+  broadcastUserUpdates: jest.fn(),
   bulkIncrementBalancesQuery: jest.fn(() => 'select 1'),
+  projectBalances: jest.fn().mockResolvedValue([]),
 }))
 jest.mock('./supabase/utils', () => ({
   bulkInsertQuery: () => 'select 1',
+  bulkUpdateQuery: jest.fn(() => 'update answers'),
   updateDataQuery: jest.fn(() => 'update contracts'),
 }))
-jest.mock('./txn/run-txn', () => ({ txnToRow: jest.fn() }))
+jest.mock('./txn/run-txn', () => ({
+  insertTxnQuery: jest.fn(),
+  newTxn: jest.fn(),
+  txnToRow: jest.fn(),
+}))
 jest.mock('./websockets/helpers', () => ({
+  broadcastUpdatedAnswers: jest.fn(),
   broadcastUpdatedContract: jest.fn(),
   broadcastUpdatedMetrics: jest.fn(),
 }))
 
-import { sumBy } from 'lodash'
+import { keyBy, sumBy } from 'lodash'
+
 import { Answer } from 'common/answer'
 import { calculateCpmmPurchase } from 'common/calculate-cpmm'
 import { getDefaultMetric } from 'common/calculate-metrics'
@@ -52,13 +58,12 @@ import { ContractMetric } from 'common/contract-metric'
 import { noFees } from 'common/fees'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import { User } from 'common/user'
-import { updateAnswer } from './supabase/answers'
 import {
   createSupabaseDirectClient,
   SupabaseTransaction,
 } from './supabase/init'
 import { bulkIncrementBalancesQuery } from './supabase/users'
-import { updateDataQuery } from './supabase/utils'
+import { bulkUpdateQuery, updateDataQuery } from './supabase/utils'
 import { getContractAndMetricsAndLiquidities, log } from './utils'
 import { resolveMarketHelper } from './resolve-market-helpers'
 
@@ -144,16 +149,10 @@ beforeEach(() => {
   paid = []
   paidTo = []
 
-  const multi = jest.fn().mockResolvedValue([[], [], [], []])
+  const multi = jest.fn().mockResolvedValue([])
   jest.mocked(createSupabaseDirectClient).mockReturnValue({
-    tx: async (
-      _options: unknown,
-      work: (task: SupabaseTransaction) => Promise<unknown>
-    ) =>
-      work({
-        multi,
-        oneOrNone: jest.fn().mockResolvedValue({}),
-      } as unknown as SupabaseTransaction),
+    tx: async (work: (task: SupabaseTransaction) => Promise<unknown>) =>
+      work({ multi } as unknown as SupabaseTransaction),
   } as unknown as ReturnType<typeof createSupabaseDirectClient>)
   // Each resolution reads the market as the last one's writes left it.
   jest
@@ -166,29 +165,35 @@ beforeEach(() => {
       liquidities,
       contractMetrics,
     }))
-  jest.mocked(updateAnswer).mockImplementation((async (
-    _tx: unknown,
-    answerId: string,
-    update: Partial<Answer>
+  // The answers' writes, each row an answer's changes (partialAnswerToRow is
+  // mocked to keep them as they are).
+  jest.mocked(bulkUpdateQuery).mockImplementation(((
+    table: string,
+    _idFields: string[],
+    updates: (Partial<Answer> & { id: string })[]
   ) => {
-    contract.answers = contract.answers.map((a) =>
-      a.id === answerId ? { ...a, ...update } : a
-    )
-  }) as unknown as typeof updateAnswer)
+    if (table !== 'answers') throw new Error(`unexpected update of ${table}`)
+    const byId = keyBy(updates, 'id')
+    contract.answers = contract.answers.map((a) => ({ ...a, ...byId[a.id] }))
+    return 'update answers'
+  }) as unknown as typeof bulkUpdateQuery)
   jest.mocked(updateDataQuery).mockImplementation(((
     _table: string,
     _idField: string,
     update: Partial<CPMMMultiContract>
   ) => {
-    // The answers are written by updateAnswer; the copy on the contract is
-    // for the metrics calculation.
+    // The answers are written by bulkUpdateQuery; the copy on the contract
+    // is for the metrics calculation.
     const { answers: _answers, ...rest } = update
     contract = { ...contract, ...rest } as CPMMMultiContract
     return 'update contracts'
   }) as unknown as typeof updateDataQuery)
+  // A resolution's payouts. It also builds one for the creator's cancelled
+  // bonuses, which an answer's resolution leaves empty.
   jest.mocked(bulkIncrementBalancesQuery).mockImplementation(((
     updates: { id: string; balance?: number }[]
   ) => {
+    if (updates.length === 0) return 'select 1'
     paid.push(sumBy(updates, (u) => u.balance ?? 0))
     paidTo.push(Object.fromEntries(updates.map((u) => [u.id, u.balance ?? 0])))
     return 'select 1'

@@ -1,32 +1,30 @@
+import { convertTxn } from 'common/db/convert'
 import { APIHandler } from 'api/helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { Bet } from 'common/bet'
 import { orderBy, uniq } from 'lodash'
 import {
   BetBalanceChange,
-  PerpBalanceChange,
   TxnBalanceChange,
   BET_BALANCE_CHANGE_TYPES,
 } from 'common/balance-change'
-import { inferPriceDecimals } from 'common/perps/format'
-import { formatOraclePrice } from 'common/perps/oracle-display'
-import { formatMoney, formatMoneyPrecise } from 'common/util/format'
 import { Txn } from 'common/txn'
 import { filterDefined } from 'common/util/array'
-import { charities } from 'common/charity'
-import { convertTxn } from 'common/supabase/txns'
 import { toPublicTxn } from 'common/public-txn'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import { isMultiCpmm, MultiContract } from 'common/contract'
 import { getContractsDirect } from 'shared/supabase/contracts'
+import { seesUnlistedOf } from 'shared/helpers/auth'
 
 const MAX_ARRAY_LENGTH = 2 ** 32 - 1
 
 // market creation fees
 export const getBalanceChanges: APIHandler<'get-balance-changes'> = async (
-  props
+  props,
+  auth
 ) => {
   const { userId, before, after, limit, offset } = props
+  const includeUnlisted = seesUnlistedOf(auth, userId)
   // An empty changeType has always meant no filter.
   const changeType = props.changeType || undefined
 
@@ -36,44 +34,44 @@ export const getBalanceChanges: APIHandler<'get-balance-changes'> = async (
   const fetchBets = !changeType || isBetType
   const fetchTxns = !changeType || !isBetType
   const fetchLiquidity = !changeType || changeType === 'ADD_SUBSIDY'
-  const fetchPerp = !changeType || changeType === 'perp_liquidation'
 
   // The page is the newest `offset + limit` changes across all sources, so no
-  // source needs more than its own newest `offset + limit`. Bounding the txn,
-  // liquidity and perp reads keeps one request for a large account (the house
+  // source needs more than its own newest `offset + limit`. Bounding the txn
+  // and liquidity reads keeps one request for a large account (the house
   // account has over a million txns) from loading its whole history.
   // No array is longer than MAX_ARRAY_LENGTH, so a larger offset is always an
   // empty page; checking first also keeps the SQL limit a valid bigint.
   if (!(offset < MAX_ARRAY_LENGTH)) return []
   const maxPerSource = Math.ceil(offset + limit)
 
-  const [betBalanceChanges, txnBalanceChanges, liquidityChanges, perpChanges] =
+  const [betBalanceChanges, txnBalanceChanges, liquidityChanges] =
     await Promise.all([
-      fetchBets ? getBetBalanceChanges(before, after, userId) : [],
+      fetchBets
+        ? getBetBalanceChanges(before, after, userId, includeUnlisted)
+        : [],
       fetchTxns
         ? getTxnBalanceChanges(
             before,
             after,
             userId,
             maxPerSource,
+            includeUnlisted,
             !isBetType ? changeType : undefined
           )
         : [],
       fetchLiquidity
-        ? getLiquidityBalanceChanges(before, after, userId, maxPerSource)
-        : [],
-      fetchPerp
-        ? getPerpBalanceChanges(before, after, userId, maxPerSource)
+        ? getLiquidityBalanceChanges(
+            before,
+            after,
+            userId,
+            maxPerSource,
+            includeUnlisted
+          )
         : [],
     ])
 
   let allChanges = orderBy(
-    [
-      ...betBalanceChanges,
-      ...txnBalanceChanges,
-      ...liquidityChanges,
-      ...perpChanges,
-    ],
+    [...betBalanceChanges, ...txnBalanceChanges, ...liquidityChanges],
     (change) => change.createdTime,
     'desc'
   )
@@ -83,116 +81,12 @@ export const getBalanceChanges: APIHandler<'get-balance-changes'> = async (
   return allChanges.slice(offset, offset + limit)
 }
 
-// Balance-log subtitle for perp txns, synthesized from the typed txn data so
-// the row reads like the bet rows ("Opened 5× long — Ṁ100 margin at 62,001").
-const perpTxnDescription = (
-  txn: Txn,
-  oracleFeedId?: string
-): string | undefined => {
-  const d = txn.data as any
-  if (!d) return undefined
-  const px = (v: number) =>
-    formatOraclePrice(oracleFeedId, v, inferPriceDecimals([v]))
-  if (txn.category === 'PERP_OPEN_MARGIN') {
-    const lev = Math.round(d.leverage) >= 2 ? `${Math.round(d.leverage)}× ` : ''
-    return `Opened ${lev}${d.direction} — ${formatMoney(
-      txn.amount
-    )} margin at ${px(d.entryPrice)}`
-  }
-  if (txn.category === 'PERP_CLOSE_PAYOUT') {
-    const pnlNumber = Number(d.pnl ?? 0)
-    const pnl = Number.isFinite(pnlNumber) ? pnlNumber : 0
-    // Realised PnL and settlement payouts are fractional; formatMoney would
-    // floor a +M$0.60 close to "+M$0" while the position history shows it.
-    const pnlText = `${pnl >= 0 ? '+' : ''}${formatMoneyPrecise(pnl)}`
-    if (d.reason === 'adl') {
-      return `Auto-deleveraged ${d.direction} at ${px(
-        d.closePrice
-      )} — ${formatMoneyPrecise(txn.amount)} margin returned, profit ${pnlText}`
-    }
-    const verb =
-      d.reason === 'flip'
-        ? 'Flipped out of'
-        : d.reason === 'resolve'
-        ? 'Settled'
-        : d.reason === 'partial-close'
-        ? 'Partly closed'
-        : 'Closed'
-    return `${verb} ${d.direction} at ${px(d.closePrice)} — profit ${pnlText}`
-  }
-  if (txn.category === 'PERP_TAKER_FEE') {
-    const bps = Number(d.feeBps)
-    const pct = Number.isFinite(bps) ? ` (${(bps / 100).toFixed(2)}%)` : ''
-    return `Opening fee${pct} on ${formatMoney(Number(d.sizeDelta) || 0)} ${
-      d.direction
-    } notional — paid into the market's backing pool`
-  }
-  if (txn.category === 'PERP_RESOLVE_RESIDUAL') {
-    return `Residual pools returned to creator (settled at ${px(d.finalPrice)})`
-  }
-  return undefined
-}
-
-// Ledger annotations for perp liquidations. No mana moves at liquidation
-// (margin left the balance at open), so amount is 0 — the row makes the loss
-// visible in the ledger on the day it became permanent.
-const getPerpBalanceChanges = async (
-  before: number | undefined,
-  after: number,
-  userId: string,
-  maxRows: number
-) => {
-  const pg = createSupabaseDirectClient()
-  return await pg.map(
-    `select e.id, e.ts, e.direction, e.size_delta, e.original_cost_basis_delta,
-            e.oracle_price,
-            c.question, c.slug, c.visibility, c.token,
-            c.data->>'oracleFeedId' as oracle_feed_id,
-            c.data->>'creatorUsername' as creator_username
-     from contract_perp_events e
-     join contracts c on c.id = e.contract_id
-     where e.user_id = $3
-       and e.event_type = 'liquidation'
-       and ($1 is null or e.ts < millis_to_ts($1))
-       and e.ts >= millis_to_ts($2)
-     order by e.ts desc, e.id desc
-     limit $4`,
-    [before ?? null, after, userId, maxRows],
-    (r): PerpBalanceChange => {
-      const margin = Math.abs(Number(r.original_cost_basis_delta))
-      const size = Math.abs(Number(r.size_delta))
-      const price = Number(r.oracle_price)
-      const leverage = margin > 0 ? Math.round(size / margin) : 0
-      const isPublic = r.visibility === 'public'
-      return {
-        key: `perp-liquidation-${r.id}`,
-        type: 'perp_liquidation',
-        amount: 0,
-        createdTime: new Date(r.ts).getTime(),
-        description: `${leverage >= 2 ? `${leverage}× ` : ''}${
-          r.direction
-        } liquidated at ${formatOraclePrice(
-          r.oracle_feed_id,
-          price,
-          inferPriceDecimals([price])
-        )} — ${formatMoney(margin)} margin forfeited to the pool`,
-        contract: {
-          question: isPublic ? r.question : '[unlisted question]',
-          visibility: r.visibility,
-          slug: isPublic ? r.slug : '',
-          creatorUsername: r.creator_username,
-          token: r.token,
-        },
-      }
-    }
-  )
-}
-
 const getTxnBalanceChanges = async (
   before: number | undefined,
   after: number,
   userId: string,
   maxRows: number,
+  includeUnlisted: boolean,
   categoryFilter?: string
 ) => {
   const pg = createSupabaseDirectClient()
@@ -200,57 +94,75 @@ const getTxnBalanceChanges = async (
 
   // The user's newest maxRows txns, plus the rest of the oldest millisecond
   // among them, oldest first. The log sorts by millisecond and keeps a
-  // millisecond's txns oldest first, so this holds every txn a page of
-  // maxRows can show, in the order it shows them; `id` breaks exact ties.
-  // Each side of the transfer reads its own index in time order
+  // millisecond's txns oldest first (in the order they were written: rowid),
+  // so this holds every txn a page of maxRows can show, in the order it shows
+  // them. Each side of the transfer reads its own index in time order
   // (txns_to_created_time, txns_from_created_time); the from side skips
   // self-transfers, so each txn appears once, as with `to_id or from_id`.
+  const visible = `($6 or not exists (
+    select 1 from contracts c where c.visibility != 'public'
+    and c.id = case
+      when txns.from_type = 'CONTRACT' then txns.from_id
+      when txns.to_type = 'CONTRACT' then txns.to_id
+      else txns.data ->> '$.data.contractId'
+    end
+  ))`
   const txns = await pg.map(
     `with newest as (
       select created_time from (
-        (select created_time from txns
+        select created_time from (
+          select created_time from txns
           where to_id = $3
-            and created_time >= millis_to_ts($2)
-            and ($1 is null or created_time < millis_to_ts($1))
+            and created_time >= $2
+            and ($1 is null or created_time < $1)
             and ($4 is null or category = $4)
+            and ${visible}
           order by created_time desc
           limit $5)
         union all
-        (select created_time from txns
+        select created_time from (
+          select created_time from txns
           where from_id = $3
             and to_id <> $3
-            and created_time >= millis_to_ts($2)
-            and ($1 is null or created_time < millis_to_ts($1))
+            and created_time >= $2
+            and ($1 is null or created_time < $1)
             and ($4 is null or category = $4)
+            and ${visible}
           order by created_time desc
           limit $5)
-      ) both_sides
+      )
       order by created_time desc
       limit $5
     ),
     cutoff as (
-      select case
-        when count(*) < $5 then '-infinity'::timestamptz
-        else date_trunc('milliseconds', min(created_time))
-      end as since
+      select case when count(*) < $5 then $2 else min(created_time) end as since
       from newest
     )
-    select * from txns
+    select txns.*, txns.rowid as seq from txns
       where to_id = $3
         and created_time >= (select since from cutoff)
-        and created_time >= millis_to_ts($2)
-        and ($1 is null or created_time < millis_to_ts($1))
+        and created_time >= $2
+        and ($1 is null or created_time < $1)
         and ($4 is null or category = $4)
+            and ${visible}
     union all
-    select * from txns
+    select txns.*, txns.rowid as seq from txns
       where from_id = $3
         and to_id <> $3
         and created_time >= (select since from cutoff)
-        and created_time >= millis_to_ts($2)
-        and ($1 is null or created_time < millis_to_ts($1))
+        and created_time >= $2
+        and ($1 is null or created_time < $1)
         and ($4 is null or category = $4)
-    order by created_time, id`,
-    [before ?? null, after, userId, categoryFilter || null, maxRows],
+            and ${visible}
+    order by created_time, seq`,
+    [
+      before ?? null,
+      after,
+      userId,
+      categoryFilter || null,
+      maxRows,
+      includeUnlisted,
+    ],
     (row) => toPublicTxn(convertTxn(row))
   )
   const contractIds = uniq(
@@ -261,12 +173,11 @@ const getTxnBalanceChanges = async (
   )
   const contracts = await getContractsDirect(contractIds, pg)
   const contractsById = new Map(contracts.map((c) => [c.id, c]))
-  const users = await pg.map(
-    `select id, username, name from users
-    where id = any($1)`,
-    [userIds],
-    (row) => row
-  )
+  const users = await pg.manyOrNone<{
+    id: string
+    username: string
+    name: string
+  }>(`select id, username, name from users where id in ($1:list)`, [userIds])
   const usersById = new Map(users.map((u) => [u.id, u]))
   for (const txn of txns) {
     const contractId = getContractIdFromTxn(txn)
@@ -279,33 +190,18 @@ const getTxnBalanceChanges = async (
       token: txn.token,
       amount: txn.toId === userId ? txn.amount : -txn.amount,
       createdTime: txn.createdTime,
-      description:
-        txn.description ??
-        perpTxnDescription(
-          txn,
-          contract?.mechanism === 'perp' ? contract.oracleFeedId : undefined
-        ),
+      description: txn.description,
       contract: contract
         ? {
-            question:
-              contract.visibility === 'public'
-                ? contract.question
-                : '[unlisted question]',
+            question: contract.question,
             visibility: contract.visibility,
-            slug: contract.visibility === 'public' ? contract.slug : '',
+            slug: contract.slug,
             creatorUsername: contract.creatorUsername,
             token: contract.token,
           }
         : undefined,
       questType: txn.data?.questType,
       user: user ? { username: user.username, name: user.name } : undefined,
-      charity:
-        txn.toType === 'CHARITY'
-          ? {
-              name: charities.find((c) => c.id === txn.toId)?.name ?? txn.toId,
-              slug: txn.toId,
-            }
-          : undefined,
     }
     balanceChanges.push(balanceChange)
   }
@@ -316,7 +212,8 @@ const getLiquidityBalanceChanges = async (
   before: number | undefined,
   after: number,
   userId: string,
-  maxRows: number
+  maxRows: number,
+  includeUnlisted: boolean
 ) => {
   const pg = createSupabaseDirectClient()
   // The newest maxRows rows the loop below will show. The join and the last
@@ -325,8 +222,7 @@ const getLiquidityBalanceChanges = async (
   // - no market: the loop looks the market up by the string data.contractId;
   // - the ante, already shown by its txn: within 100 ms of the market's
   //   creation. As in JS, a JSON null market time counts as 0, and a missing
-  //   one (NaN in JS, null here) never matches, hence `is not true`. Both
-  //   tables' triggers cast createdTime to bigint, so the casts cannot fail.
+  //   one (NaN in JS, null here) never matches, hence `is not true`.
   // - a row of amount 0, which only moves LP shares: no mana moved.
   // Plain `desc` (nulls first) matches the contract_liquidity_user_id index,
   // so the scan stops at the limit; a null created_time already fails the
@@ -334,23 +230,24 @@ const getLiquidityBalanceChanges = async (
   // breaks ties, so every limit agrees.
   const liquidityDocs = await pg.map(
     `select cl.data from contract_liquidity cl
-    join contracts c on c.id = cl.data->>'contractId'
+    join contracts c on c.id = cl.data ->> '$.contractId'
     where cl.user_id = $1
-    and cl.created_time >= millis_to_ts($2)
-    and ($3 is null or cl.created_time < millis_to_ts($3))
-    and cl.data->>'answerId' is not null
-    and jsonb_typeof(cl.data->'contractId') = 'string'
+    and cl.created_time >= $2
+    and ($3 is null or cl.created_time < $3)
+    and ($5 or c.visibility = 'public')
+    and cl.data ->> '$.answerId' is not null
+    and json_type(cl.data, '$.contractId') = 'text'
     and (abs(
-      (cl.data->>'createdTime')::numeric
-      - case jsonb_typeof(c.data->'createdTime')
+      (cl.data ->> '$.createdTime')
+      - case json_type(c.data, '$.createdTime')
           when 'null' then 0
-          else (c.data->>'createdTime')::numeric
+          else c.data ->> '$.createdTime'
         end
     ) < 100) is not true
-    and ((cl.data->>'amount')::numeric = 0) is not true
+    and ((cl.data ->> '$.amount') = 0) is not true
     order by cl.created_time desc, cl.liquidity_id desc, cl.contract_id desc
     limit $4`,
-    [userId, after, before ?? null, maxRows],
+    [userId, after, before ?? null, maxRows, includeUnlisted],
     (row) => row.data as LiquidityProvision
   )
 
@@ -385,19 +282,14 @@ const getLiquidityBalanceChanges = async (
       amount: -doc.amount,
       createdTime: doc.createdTime,
       contract: {
-        question:
-          contract.visibility === 'public'
-            ? contract.question
-            : '[unlisted question]',
+        question: contract.question,
         visibility: contract.visibility,
-        slug: contract.visibility === 'public' ? contract.slug : '',
+        slug: contract.slug,
         creatorUsername: contract.creatorUsername,
         token: contract.token,
       },
       answerText:
-        doc.answerId &&
-        contract.visibility === 'public' &&
-        isMultiCpmm(contract)
+        doc.answerId && isMultiCpmm(contract)
           ? getAnswerText(contract, doc.answerId)
           : undefined,
     }
@@ -429,7 +321,8 @@ const getContractIdFromTxn = (txn: Txn) => {
 const getBetBalanceChanges = async (
   before: number | undefined,
   after: number,
-  userId: string
+  userId: string,
+  includeUnlisted: boolean
 ) => {
   const pg = createSupabaseDirectClient()
   const contractToBets: {
@@ -440,26 +333,27 @@ const getBetBalanceChanges = async (
   } = {}
   await pg.map(
     `select
-       json_agg(cb.data || jsonb_build_object('answerText', a.text)) as bets,
+       json_group_array(json_set(cb.data, '$.answerText', a.text)) as bets,
        c.id,
        c.question,
        c.slug,
        c.visibility,
-       c.data->>'creatorUsername' as creator_username,
-       c.token
+       c.data ->> '$.creatorUsername' as creator_username,
+       c.data ->> '$.token' as token
      from contract_bets cb
         join contracts c on cb.contract_id = c.id
         left join answers a on a.id = cb.answer_id
      where
-        ($1 is null or cb.updated_time < millis_to_ts($1))
-        and cb.updated_time >= millis_to_ts($2)
+        ($1 is null or cb.updated_time < $1)
+        and cb.updated_time >= $2
         and cb.user_id = $3
-     group by c.id;
-    `,
-    [before, after, userId],
+        and ($4 or c.visibility = 'public')
+     group by c.id`,
+    [before ?? null, after, userId, includeUnlisted],
     (row) => {
+      const bets: (Bet & { answerText?: string })[] = JSON.parse(row.bets)
       contractToBets[row.id] = {
-        bets: orderBy(row.bets, (bet) => bet.createdTime, 'asc'),
+        bets: orderBy(bets, (bet) => bet.createdTime, 'asc'),
         contract: {
           question: row.question,
           slug: row.slug,
@@ -502,8 +396,8 @@ const getBetBalanceChanges = async (
           shares,
         },
         contract: {
-          question: visibility === 'public' ? question : '[unlisted question]',
-          slug: visibility === 'public' ? slug : '',
+          question,
+          slug,
           visibility,
           creatorUsername,
           token,

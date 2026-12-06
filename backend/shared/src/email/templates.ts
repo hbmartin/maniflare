@@ -1,0 +1,209 @@
+import { html, type SafeHtml } from './html'
+
+// The emails this instance sends. Each template turns its data (strings, as
+// the builders in shared/emails.ts make them) into the email's body; the
+// layout adds the instance's name and the unsubscribe footer.
+
+export type EmailData = Record<string, string>
+
+type Body = (data: EmailData, instanceName: string) => SafeHtml
+
+const INK = '#1f2937'
+const MUTED = '#6b7280'
+const ACCENT = '#4338ca'
+
+const para = (content: SafeHtml | string) =>
+  html`<p style="margin:0 0 16px;line-height:1.5">${content}</p>`
+
+const link = (href: string, label: string) =>
+  html`<a href="${href}" style="color:${ACCENT}">${label}</a>`
+
+const button = (href: string, label: string) =>
+  html`<p style="margin:24px 0">
+    <a
+      href="${href}"
+      style="background:${ACCENT};color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px;display:inline-block;font-weight:600"
+      >${label}</a
+    >
+  </p>`
+
+// The text's own line breaks become <br>s.
+const quote = (text: string) =>
+  html`<blockquote
+    style="margin:0 0 16px;padding:8px 12px;border-left:3px solid #d1d5db;color:${INK}"
+  >
+    ${text.split('\n').map((line, i) => (i ? [html`<br />`, line] : line))}
+  </blockquote>`
+
+const greeting = (name: string | undefined) => (name ? `Hi ${name},` : 'Hi,')
+
+// Numbered fields, as bettor1Name … bettor5Name, while they have a value.
+const numbered = (data: EmailData, field: (i: number) => string, max: number) =>
+  Array.from({ length: max }, (_, i) => i + 1).filter((i) => !!data[field(i)])
+
+export const TEMPLATES = {
+  'sign-in-code': ({ code, minutes }) =>
+    html`${para(`Your sign-in code is:`)}
+      <p
+        style="margin:0 0 16px;font-size:28px;font-weight:700;letter-spacing:4px"
+      >
+        ${code}
+      </p>
+      ${para(
+        `It works once, in the next ${minutes} minutes. If you didn't ask for it, you can ignore this email.`
+      )}`,
+
+  invitation: ({ signInUrl }, instanceName) =>
+    html`${para(
+      `You're invited to join ${instanceName}, a prediction market for its members.`
+    )}
+    ${para(
+      `Sign in with this email address. The first time, you'll pick a username.`
+    )}
+    ${button(signInUrl, 'Sign in')}`,
+
+  'market-close': ({ name, question, volume, url }) =>
+    html`${para(greeting(name))}
+    ${para(
+      html`Your question ${link(url, question)} has closed. It attracted
+      ${volume} in trades.`
+    )}
+    ${para(
+      `If you know the answer, please resolve it. If it closed too early, extend its close time to reopen trading.`
+    )}
+    ${button(url, 'View question')}`,
+
+  'market-answer': ({ name, answer, marketUrl }) =>
+    html`${para(`${name} added an answer:`)} ${quote(answer)}
+    ${button(marketUrl, 'View answer')}`,
+
+  'new-unique-traders': (data) =>
+    html`${para(greeting(data.name))}
+      ${para(
+        html`Your question ${link(data.marketUrl, data.marketTitle)} now has
+        ${data.totalPredictors} traders, ${data.newPredictors} of them new. The
+        newest:`
+      )}
+      <ul style="margin:0 0 16px;padding-left:20px;line-height:1.6">
+        ${numbered(data, (i) => `bettor${i}Name`, 5).map(
+          (i) =>
+            html`<li>
+              ${data[`bettor${i}Name`]} ${data[`bet${i}Description`]}
+            </li>`
+        )}
+      </ul>
+      ${button(data.marketUrl, 'View question')}`,
+
+  'market-resolved-bulk': (data) =>
+    html`${para(greeting(data.name))}
+    ${para(
+      html`${data.creatorName}'s question ${link(data.url, data.question)}
+        resolved <b>${data.outcome}</b>.`
+    )}
+    ${para(`You put in ${data.investment}. Your payout is ${data.payout}.`)}
+    ${button(data.url, 'View market')}`,
+
+  'market-resolved-no-bets-bulk': (data) =>
+    html`${para(greeting(data.name))}
+    ${para(
+      html`${data.creatorName}'s question ${link(data.url, data.question)},
+        which you follow, resolved <b>${data.outcome}</b>.`
+    )}
+    ${button(data.url, 'View market')}`,
+
+  'market-comment-bulk': (data) =>
+    html`${para(
+      data.betDescription
+        ? `${data.commentorName} (${data.betDescription}) commented:`
+        : `${data.commentorName} commented:`
+    )}
+    ${quote(data.comment)} ${button(data.marketUrl, 'View comment')}`,
+
+  'new-market-from-followed-user-bulk': (data) =>
+    html`${para(greeting(data.name))}
+    ${para(
+      html`${data.creatorName}, whom you follow, asked a new question:
+      ${link(data.questionUrl, data.questionTitle)}`
+    )}
+    ${button(data.questionUrl, 'View question')}`,
+
+  'market-movement-bulk': (data) =>
+    html`${para(greeting(data.name))}
+      ${para(`Some questions you follow have moved:`)}
+      <table
+        role="presentation"
+        style="border-collapse:collapse;margin:0 0 16px;width:100%"
+      >
+        ${numbered(data, (i) => `question${i}Title`, 6).map((i) => {
+          const up = data[`question${i}Up`] === '1'
+          return html`<tr>
+            <td style="padding:6px 0;border-bottom:1px solid #e5e7eb">
+              ${link(data[`question${i}Url`], data[`question${i}Title`])}
+              ${data[`question${i}AnswerText`]
+                ? html`<br /><span style="color:${MUTED}"
+                      >${data[`question${i}AnswerText`]}</span
+                    >`
+                : ''}
+            </td>
+            <td
+              style="padding:6px 0 6px 12px;border-bottom:1px solid #e5e7eb;white-space:nowrap;text-align:right"
+            >
+              ${data[`question${i}InitialProb`]} →
+              <b style="color:${up ? '#0d9488' : '#dc2626'}"
+                >${data[`question${i}Prob`]}</b
+              >
+            </td>
+          </tr>`
+        })}
+      </table>`,
+} satisfies Record<string, Body>
+
+export type EmailTemplate = keyof typeof TEMPLATES
+
+/** The whole email: the instance's name, the body, and the footer. */
+export function layout(opts: {
+  instanceName: string
+  origin: string
+  body: SafeHtml
+  unsubscribeUrl?: string
+  settingsUrl?: string
+}) {
+  const { instanceName, origin, body, unsubscribeUrl, settingsUrl } = opts
+  return html`<!DOCTYPE html>
+    <html>
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+      </head>
+      <body style="margin:0;padding:0;background:#f3f4f6">
+        <div
+          style="max-width:560px;margin:0 auto;padding:24px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;color:${INK}"
+        >
+          <div
+            style="margin:0 0 16px;font-size:20px;font-weight:300;letter-spacing:2px"
+          >
+            <a href="${origin}" style="color:${ACCENT};text-decoration:none"
+              >${instanceName.toUpperCase()}</a
+            >
+          </div>
+          <div style="background:#ffffff;border-radius:8px;padding:24px">
+            ${body}
+          </div>
+          <div
+            style="margin:16px 0 0;font-size:12px;color:${MUTED};line-height:1.5"
+          >
+            You're getting this email as a member of ${instanceName}.
+            ${unsubscribeUrl
+              ? html`<br />${link(
+                    unsubscribeUrl,
+                    'Unsubscribe from these emails'
+                  )}`
+              : ''}
+            ${settingsUrl
+              ? html`<br />${link(settingsUrl, 'Notification settings')}`
+              : ''}
+          </div>
+        </div>
+      </body>
+    </html>`
+}

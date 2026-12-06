@@ -1,14 +1,15 @@
+import { convertBet } from 'common/db/convert'
 import { APIParams } from 'common/api/schema'
 import { Bet, LimitBet } from 'common/bet'
 import { ContractComment } from 'common/comment'
 import { ContractMetric } from 'common/contract-metric'
-import { convertBet } from 'common/supabase/bets'
-import { millisToTs } from 'common/supabase/utils'
 import { buildArray } from 'common/util/array'
 import { removeUndefinedProps } from 'common/util/object'
 import { bulkUpdateUserMetricsWithNewBetsOnly } from 'shared/helpers/user-contract-metrics'
 import { pgp, SupabaseDirectClient } from 'shared/supabase/init'
+import { chunkedSql } from 'shared/db/write'
 import { bulkInsert, bulkInsertQuery, insert } from 'shared/supabase/utils'
+import type { Insert } from 'common/db/types'
 import { broadcastOrders } from 'shared/websockets/helpers'
 import {
   from,
@@ -61,11 +62,12 @@ export const getBetsWithFilter = async (
 
     contractId &&
       (Array.isArray(contractId)
-        ? where('contract_id = ANY(${contractId})', { contractId })
+        ? where('contract_id in (${contractId:list})', { contractId })
         : where('contract_id = ${contractId}', { contractId })),
 
     userId && where('user_id = ${userId}', { userId }),
 
+    // Only a limit order has these flags; a market bet's are null.
     kinds == 'open-limit' &&
       where(
         `contract_bets.is_filled = false and contract_bets.is_cancelled = false`
@@ -73,12 +75,12 @@ export const getBetsWithFilter = async (
 
     afterTime !== undefined &&
       where('contract_bets.created_time > ${afterTime}', {
-        afterTime: millisToTs(afterTime),
+        afterTime: afterTime,
       }),
 
     beforeTime !== undefined &&
       where('contract_bets.created_time < ${beforeTime}', {
-        beforeTime: millisToTs(beforeTime),
+        beforeTime: beforeTime,
       }),
 
     commentRepliesOnly && [
@@ -108,21 +110,23 @@ export const getBetsWithFilter = async (
 
     answerId !== undefined && where('answer_id = ${answerId}', { answerId }),
 
-    filterRedemptions && where('is_redemption = false'),
+    // A bet's flags are null in its JSON when absent.
+    filterRedemptions && where('coalesce(is_redemption, 0) = 0'),
 
     !includeZeroShareRedemptions &&
-      where(`(shares != 0 or is_redemption = false or loan_amount != 0)`),
+      where(
+        `(shares != 0 or coalesce(is_redemption, 0) = 0 or coalesce(loan_amount, 0) != 0)`
+      ),
 
-    excludeApi &&
-      where(`coalesce((contract_bets.data->>'isApi')::boolean, false) = false`),
+    excludeApi && where(`coalesce(contract_bets.is_api, 0) = 0`),
 
     minAmount !== undefined &&
-      where(`abs((contract_bets.data->>'amount')::numeric) >= ${minAmount}`, {
+      where(`abs(contract_bets.amount) >= ${minAmount}`, {
         minAmount,
       })
   )
   const selection = count
-    ? select('count(contract_bets.*)')
+    ? select('count(*) as count')
     : points
     ? select(
         'contract_bets.created_time, contract_bets.prob_before, contract_bets.prob_after, contract_bets.answer_id'
@@ -161,12 +165,7 @@ export const getBetsRepliedToComment = async (
     where data->>'replyToCommentId' = $1
     and created_time>=$2
     and (contract_id = $3 or contract_id = $4)`,
-    [
-      comment.id,
-      millisToTs(comment.createdTime),
-      contractId,
-      siblingContractId,
-    ],
+    [comment.id, comment.createdTime, contractId, siblingContractId],
     convertBet
   )
 }
@@ -205,24 +204,27 @@ export const bulkInsertBetsQuery = (bets: Bet[]) => {
   return bulkInsertQuery('contract_bets', bets.map(betToRow), false)
 }
 
-const betToRow = (bet: Bet | Omit<Bet, 'id'>) =>
+// user_id and the other bet columns are generated from data.
+const betToRow = (bet: Bet | Omit<Bet, 'id'>): Insert<'contract_bets'> =>
   removeUndefinedProps({
     contract_id: bet.contractId,
-    user_id: bet.userId,
-    expires_at: bet.expiresAt ? millisToTs(bet.expiresAt) : null,
+    expires_at: bet.expiresAt ?? null,
     bet_id: 'id' in bet ? bet.id : undefined,
-    created_time: millisToTs(bet.createdTime),
-    data: JSON.stringify(removeUndefinedProps(bet)) + '::jsonb',
+    created_time: bet.createdTime,
+    data: removeUndefinedProps(bet) as Bet,
   })
 
 export const cancelLimitOrdersQuery = (limitOrders: LimitBet[]) => {
   if (!limitOrders.length) return { query: 'select 1 where false', bets: [] }
+  // Statements for multi, each under D1's statement limit.
   return {
-    query: pgp.as.format(
+    query: chunkedSql(
       `update contract_bets
-    set data = data || '{"isCancelled":true}'
-    where bet_id in ($1:list)`,
-      [limitOrders.map((l) => l.id)]
+    set data = json_set(data, '$.isCancelled', json('true'))
+    where bet_id in (`,
+      limitOrders.map((l) => pgp.as.format('$1', [l.id])),
+      ',',
+      ')'
     ),
     bets: limitOrders.map((b) => ({ ...b, isCancelled: true })),
   }
@@ -239,7 +241,7 @@ export const cancelLimitOrders = async (
 ) => {
   if (limitOrders.length === 0) return []
   const { query, bets } = cancelLimitOrdersQuery(limitOrders)
-  await pg.none(query)
+  await pg.multi(query)
   if (options?.broadcast !== false) broadcastOrders(bets)
   return bets
 }

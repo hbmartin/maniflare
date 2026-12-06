@@ -1,41 +1,28 @@
-import { removeUndefinedProps } from 'common/util/object'
-import { buildOgUrl } from 'common/util/og'
 import Head from 'next/head'
 
-export function SEO<
-  P extends Record<string, string | string[] | undefined>
->(props: {
+import { useInstance } from 'web/lib/instance'
+
+// The page's title and description, and what a link to it unfurls as.
+// Pages are members-only, so `url` is only the page's path.
+
+export function SEO(props: {
   title: string
   description: string
   url?: string
-  ogProps?: { props: P; endpoint: string }
   image?: string
   /** Lets crawlers (Facebook, LinkedIn) render the image on first share */
   imageSize?: { width: number; height: number }
   imageAlt?: string
   shouldIgnore?: boolean
 }) {
-  const {
-    title,
-    description,
-    url,
-    image,
-    imageSize,
-    imageAlt,
-    ogProps,
-    shouldIgnore,
-  } = props
+  const { title, description, image, imageSize, imageAlt, shouldIgnore } = props
+  const { name } = useInstance()
 
-  const imageUrl =
-    image ??
-    (ogProps &&
-      buildOgUrl(removeUndefinedProps(ogProps.props) as any, ogProps.endpoint))
-
-  const absUrl = 'https://manifold.markets' + url
+  const imageUrl = image
 
   return (
     <Head>
-      <title>{`${title} | Manifold`}</title>
+      <title>{`${title} | ${name}`}</title>
 
       <meta
         property="og:title"
@@ -51,17 +38,6 @@ export function SEO<
         key="description2"
       />
       {shouldIgnore && <meta name="robots" content="noindex, nofollow" />}
-
-      {url && <link rel="canonical" href={absUrl} />}
-
-      {url && <meta property="og:url" content={absUrl} key="url" />}
-
-      {url && (
-        <meta
-          name="apple-itunes-app"
-          content={'app-id=6444136749, app-argument=' + absUrl}
-        />
-      )}
 
       {imageUrl && (
         <>

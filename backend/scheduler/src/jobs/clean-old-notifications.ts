@@ -1,5 +1,11 @@
 import { chunk } from 'lodash'
-import { createSupabaseDirectClient } from 'shared/supabase/init'
+
+import { instanceDateString } from 'common/instance-timezone'
+import { DAY_MS } from 'common/util/time'
+import {
+  createSupabaseDirectClient,
+  type SupabaseDirectClient,
+} from 'shared/supabase/init'
 import { log } from 'shared/utils'
 
 const MAX_NOTIFICATIONS_PER_USER = 1000
@@ -39,7 +45,7 @@ export async function cleanOldNotifications() {
                  notification_id,
                  row_number() over (
                      partition by user_id
-                     order by ((data->'createdTime')::bigint) desc
+                     order by data ->> 'createdTime' desc
                      ) as rn
              from
                  user_notifications
@@ -53,4 +59,37 @@ export async function cleanOldNotifications() {
     log(`Deleted notifications from ${batch.length} users`)
   }
   log(`Finished cleaning old notifications for ${userIds.length} user(s)`)
+  await deleteFinishedRecords(pg)
+}
+
+// How long the records that make a bounty run or an email digest happen once
+// are kept after it: long past any retry of it.
+const KEEP_FINISHED_MS = 7 * DAY_MS
+
+/**
+ * Deletes bounty runs whose awards were all paid, and digests that were
+ * sent or given up, once they're old. A run with an award left unpaid stays,
+ * as the record of it.
+ */
+export async function deleteFinishedRecords(
+  pg: SupabaseDirectClient,
+  now = Date.now()
+) {
+  const before = now - KEEP_FINISHED_MS
+  await pg.multi(
+    `delete from scheduled_bounty_awards where run_id in (
+       select id from bounty_runs r where r.started_at < $1
+       and not exists (
+         select 1 from scheduled_bounty_awards a
+         where a.run_id = r.id and a.txn_id is null
+       )
+     );
+     delete from bounty_runs where started_at < $1
+       and not exists (
+         select 1 from scheduled_bounty_awards a where a.run_id = bounty_runs.id
+       );
+     delete from movement_digests
+       where day < $2 and state in ('sent', 'uncertain', 'failed')`,
+    [before, instanceDateString(new Date(before))]
+  )
 }

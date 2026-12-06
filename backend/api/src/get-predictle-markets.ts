@@ -1,10 +1,11 @@
+import { instanceDateString } from 'common/instance-timezone'
 import { Contract } from 'common/contract'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIHandler } from 'api/helpers/endpoint'
 import { APIError } from 'common/api/utils'
 import { HIDE_FROM_NEW_USER_SLUGS } from 'common/envs/constants'
-import { promptAI, aiModels } from 'shared/helpers/prompt-ai'
-import { log } from 'shared/utils'
+import { DAY_MS } from 'common/util/time'
+import { NOW_MS } from 'shared/db/sql'
 
 type PredicleMarket = {
   id: string
@@ -22,86 +23,6 @@ type PredictleData = {
 
 const MIN_MARKETS_REQUIRED = 5
 
-// Check if a market question is clear, objective, and easy to understand
-async function isMarketQuestionClear(question: string): Promise<boolean> {
-  try {
-    const prompt = `### Role
-You are an expert Prediction Market Quality Controller. Your task is to determine if a question is tradable.
-
-### Evaluation Criteria
-A question is tradable (Output: Yes) ONLY if it meets all three:
-1. **Objective:** Outcome depends on facts, not opinions.
-2. **Specific:** Includes a clear deadline and a specific metric/source.
-3. **Resolvable:** A stranger could look at a data source on the end date and give an indisputable answer.
-
-A question is NOT tradable (Output: No) if it is Subjective, Vague, or lacks a clear timestamp/source.
-
-### Output Format
-Return ONLY the word "Yes" or "No". Do not include any other text, punctuation, or explanation.
-
-### Examples
-Input: "Will Venezuelans be better off at the end of 2026?"
-Output: No
-
-Input: "Will Trump finish his second term?"
-Output: Yes
-
-Input: "Will Elon Musk tweet something funny this week?"
-Output: No
-
-Input: "Bitcoin $95K in January?"
-Output: Yes
-
-### Evaluation Task
-Input: "${question}"
-Output: `
-
-    const response = await promptAI(prompt, {
-      model: aiModels.haiku,
-      thinkingLevel: 'minimal',
-    })
-
-    return response.toLowerCase().trim().startsWith('yes')
-  } catch (e) {
-    log.error('Error checking market question clarity:', { error: e })
-    // On error, assume the question is fine to avoid blocking
-    return true
-  }
-}
-
-// Filter markets for quality using LLM
-async function filterMarketsForQuality(
-  markets: Contract[]
-): Promise<Contract[]> {
-  // Check markets in batches for efficiency
-  const BATCH_SIZE = 10
-  const qualityMarkets: Contract[] = []
-
-  for (
-    let i = 0;
-    i < markets.length && qualityMarkets.length < 20;
-    i += BATCH_SIZE
-  ) {
-    const batch = markets.slice(i, i + BATCH_SIZE)
-    const results = await Promise.all(
-      batch.map(async (market) => ({
-        market,
-        isClear: await isMarketQuestionClear(market.question),
-      }))
-    )
-
-    for (const { market, isClear } of results) {
-      if (isClear) {
-        qualityMarkets.push(market)
-      } else {
-        log('Filtered out unclear market:', market.question)
-      }
-    }
-  }
-
-  return qualityMarkets
-}
-
 // Seeded random number generator for deterministic results
 function seededRandom(seed: number): number {
   const x = Math.sin(seed++) * 10000
@@ -117,14 +38,8 @@ function shuffleWithSeed<T>(array: T[], seed: number): T[] {
   return shuffled
 }
 
-// Get a date string for today in Pacific Time
-function getTodayDateString(): string {
-  const now = new Date()
-  // Format date in Pacific Time (YYYY-MM-DD)
-  return now.toLocaleDateString('en-CA', {
-    timeZone: 'America/Los_Angeles',
-  })
-}
+// Today's date in the instance timezone (YYYY-MM-DD).
+const getTodayDateString = () => instanceDateString()
 
 // Convert date string to a seed number
 function dateToSeed(dateString: string): number {
@@ -157,16 +72,18 @@ async function fetchEligibleMarkets(
     FROM contracts
     WHERE visibility = 'public'
       AND resolution_time IS NULL
-      AND (close_time IS NULL OR close_time > NOW() + INTERVAL '7 days')
-      AND created_time < NOW() - INTERVAL '1 day'
+      AND (close_time IS NULL OR close_time > ${NOW_MS} + ${7 * DAY_MS})
+      AND created_time < ${NOW_MS} - ${DAY_MS}
       AND outcome_type = 'BINARY'
       AND mechanism = 'cpmm-1'
-      AND deleted = false
-      AND (data->>'uniqueBettorCount')::int > 20
-      AND token = 'MANA'
-      AND (data->>'prob')::numeric > 0.05
-      AND (data->>'prob')::numeric < 0.95
-      AND NOT (group_slugs && $1::text[])
+      AND deleted = 0
+      AND data ->> '$.uniqueBettorCount' > 20
+      AND data ->> '$.prob' > 0.05
+      AND data ->> '$.prob' < 0.95
+      AND NOT EXISTS (
+        SELECT 1 FROM json_each(contracts.data, '$.groupSlugs')
+        WHERE value IN ($1:list)
+      )
     ORDER BY importance_score DESC
     LIMIT 1000
     `,
@@ -256,24 +173,12 @@ export const getPredictle: APIHandler<'get-predictle-markets'> = async () => {
 
   // No cache - compute today's markets
   const seed = dateToSeed(todayDate)
-  const rawMarkets = await fetchEligibleMarkets(pg)
-
-  if (rawMarkets.length < MIN_MARKETS_REQUIRED) {
-    throw new APIError(
-      500,
-      `Not enough markets available for today's puzzle. Found ${rawMarkets.length}, need ${MIN_MARKETS_REQUIRED}.`
-    )
-  }
-
-  // Filter markets for quality using LLM
-  log('Filtering markets for quality...')
-  const markets = await filterMarketsForQuality(rawMarkets)
-  log(`Filtered to ${markets.length} quality markets from ${rawMarkets.length}`)
+  const markets = await fetchEligibleMarkets(pg)
 
   if (markets.length < MIN_MARKETS_REQUIRED) {
     throw new APIError(
       500,
-      `Not enough quality markets for today's puzzle. Found ${markets.length} quality markets, need ${MIN_MARKETS_REQUIRED}.`
+      `Not enough markets available for today's puzzle. Found ${markets.length}, need ${MIN_MARKETS_REQUIRED}.`
     )
   }
 

@@ -92,8 +92,10 @@ export function useNotifications(
     }
   }, [userId, count, newOnly])
 
+  // The User's own topics, which only they may follow.
   useApiSubscription({
     topics: [`user-notifications/${userId}`],
+    enabled: !!userId,
     onBroadcast: ({ data }) => {
       console.log('new notification', data)
       setNotifications((notifs) => {
@@ -107,6 +109,7 @@ export function useNotifications(
   })
   useApiSubscription({
     topics: [`user-notification-status/${userId}`],
+    enabled: !!userId,
     onBroadcast: ({ data }) => {
       const payload = data as {
         type: 'marked_as_read' | 'marked_as_seen'
@@ -268,14 +271,8 @@ function groupGeneralNotifications(
     sortedNotifications.filter((n) => !except.includes(n.reason)),
     (n) =>
       new Date(n.createdTime).toDateString() +
-      (n.sourceType === 'betting_streak_bonus' || n.reason === 'quest_payout'
+      (n.reason === 'quest_payout'
         ? 'quest_payout'
-        : n.sourceType === 'love_like'
-        ? 'love_like'
-        : n.sourceType === 'love_ship'
-        ? 'love_ship'
-        : n.data?.isPartner
-        ? 'isPartner'
         : n.reason === 'market_movements'
         ? 'market_movements'
         : `${n.sourceTitle}${n.sourceContractId}`)

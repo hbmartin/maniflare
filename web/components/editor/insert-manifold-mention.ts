@@ -2,7 +2,7 @@ import { Editor } from '@tiptap/react'
 import { contractPath } from 'common/contract'
 import { api } from 'web/lib/api/api'
 
-export { matchManifoldMarketUrl } from 'common/util/manifold-url'
+export { matchMarketUrl } from 'common/util/market-url'
 
 // Find the [from, to] document range of `target` text inside the editor.
 // Matches whether or not the text is wrapped in a link mark (TipTap auto-

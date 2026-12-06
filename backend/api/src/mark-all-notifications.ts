@@ -3,22 +3,25 @@ import {
   broadcastAllNotificationsRead,
   broadcastNotificationsRead,
 } from 'shared/websockets/helpers'
-import { APIHandler, authEndpoint } from './helpers/endpoint'
+import { APIHandler } from './helpers/endpoint'
 
-export const markallnotifications = authEndpoint(async (_req, auth) => {
+export const markallnotifications: APIHandler<'markallnotifications'> = async (
+  props,
+  auth
+) => {
   const pg = createSupabaseDirectClient()
   await pg.none(
     `update user_notifications
-     SET data = jsonb_set(data, '{isSeen}', 'true'::jsonb)
+     set data = json_set(data, '$.isSeen', json('true'))
     where user_id = $1
-    and data->>'isSeen' = 'false'`,
+    and data ->> 'isSeen' = 0`,
     [auth.uid]
   )
 
   broadcastAllNotificationsRead(auth.uid, Date.now())
 
   return { success: true }
-})
+}
 
 export const markNotificationRead: APIHandler<
   'mark-notification-read'
@@ -27,7 +30,7 @@ export const markNotificationRead: APIHandler<
   const pg = createSupabaseDirectClient()
 
   await pg.none(
-    `update user_notifications set data = jsonb_set(data, '{markedAsRead}', 'true'::jsonb) where notification_id = $1 and user_id = $2`,
+    `update user_notifications set data = json_set(data, '$.markedAsRead', json('true')) where notification_id = $1 and user_id = $2`,
     [notificationId, auth.uid]
   )
 
@@ -45,7 +48,7 @@ export const markNotificationsRead: APIHandler<
   const pg = createSupabaseDirectClient()
 
   await pg.none(
-    `update user_notifications set data = jsonb_set(data, '{markedAsRead}', 'true'::jsonb) where notification_id = ANY($1) and user_id = $2`,
+    `update user_notifications set data = json_set(data, '$.markedAsRead', json('true')) where notification_id in ($1:list) and user_id = $2`,
     [notificationIds, auth.uid]
   )
 

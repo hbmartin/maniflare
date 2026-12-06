@@ -26,7 +26,6 @@ export const recordContractView: APIHandler<'record-contract-view'> = async (
   }
   if (!viewsByContract[contractId]) viewsByContract[contractId] = []
   viewsByContract[contractId].push(body)
-  // metrics.inc('app/contract_view_count', { contract_id: contractId })
 
   return {
     result: { status: 'success' },
@@ -56,24 +55,17 @@ const processViewQueue = async () => {
         // Returning count ensures we ignore consecutive views by the same user on same contract within 1 minute
         const count = await pg.oneOrNone(
           `insert into user_contract_views as ucv (user_id, contract_id, $3:name, $4:name)
-             values ($1, $2, now(), 1)
+             values ($1, $2, $5, 1)
              on conflict (user_id, contract_id) do update set $3:name = excluded.$3:name,
                                                               $4:name = ucv.$4:name + excluded.$4:name
              where $1 is null
                 or ucv.$3:name is null
-                or ucv.$3:name < now() - interval '1 minute'
+                or ucv.$3:name < $5 - 60000
                 returning $4:name as count`,
-          [userId ?? null, contractId, ts_column, count_column],
+          [userId ?? null, contractId, ts_column, count_column, Date.now()],
           (r) => r?.count
         )
         if (!count) return
-        if (userId) {
-          await pg.none(
-            `insert into user_view_events(user_id, contract_id, name)
-             values ($1, $2, $3)`,
-            [userId, contractId, kind]
-          )
-        }
         if (kind === 'page') {
           await pg.none(
             `update contracts set view_count = view_count + 1 where id = $1`,

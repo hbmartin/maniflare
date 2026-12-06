@@ -4,10 +4,7 @@ import { listenToOrderUpdates } from 'client-common/hooks/use-bets'
 import { useEvent } from 'client-common/hooks/use-event'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import clsx from 'clsx'
-import {
-  DEV_HOUSE_LIQUIDITY_PROVIDER_ID,
-  HOUSE_LIQUIDITY_PROVIDER_ID,
-} from 'common/antes'
+import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import { DisplayUser } from 'common/api/user-types'
 import { Bet } from 'common/bet'
 import { Contract, CPMMNumericContract, MarketContract } from 'common/contract'
@@ -138,7 +135,6 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
     (l) =>
       !l.isAnte &&
       l.userId !== HOUSE_LIQUIDITY_PROVIDER_ID &&
-      l.userId !== DEV_HOUSE_LIQUIDITY_PROVIDER_ID &&
       l.amount > 0 &&
       !minAmountFilterIndex &&
       !selectedUser // Hide liquidity when filtering by user

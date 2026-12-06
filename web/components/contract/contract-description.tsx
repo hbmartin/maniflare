@@ -1,6 +1,5 @@
 import { PencilIcon, PlusIcon } from '@heroicons/react/solid'
 import { JSONContent } from '@tiptap/core'
-import clsx from 'clsx'
 import { MAX_DESCRIPTION_LENGTH, Contract } from 'common/contract'
 import { useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
@@ -9,18 +8,14 @@ import { useAdminOrMod } from 'web/hooks/use-admin'
 import { useUser } from 'web/hooks/use-user'
 import { updateMarket } from 'web/lib/api/api'
 import { Button } from '../buttons/button'
-import { LogoIcon } from '../icons/logo-icon'
 import { Row } from '../layout/row'
 import { CollapsibleContent } from '../widgets/collapsible-content'
-import { PendingClarifications } from './pending-clarifications'
 import { CreatorBannedFromBettingInfo } from './creator-banned-from-betting-info'
-import { MnxTradeCta } from '../perps/mnx-cta'
 import { ModActionBadge } from '../moderation/mod-action'
 
 export function ContractDescription(props: {
   contractId: string // the description is stored on this contract
   creatorId: string
-  isSweeps: boolean
   description: string | JSONContent
   creatorBannedFromBetting?: boolean
   contract: Contract
@@ -28,7 +23,6 @@ export function ContractDescription(props: {
   const {
     contractId,
     creatorId,
-    isSweeps,
     description,
     creatorBannedFromBetting,
     contract,
@@ -56,30 +50,10 @@ export function ContractDescription(props: {
           />
         )}
 
-        <PendingClarifications contractId={contractId} isCreator={isCreator} />
-
-        <div
-          className={clsx(
-            !isSweeps && 'hidden',
-            'text-ink-600 bg-canvas-50 flex items-center justify-center space-x-2 rounded-md px-4 py-2 italic'
-          )}
-        >
-          <LogoIcon className="h-5 w-5 text-indigo-600" />
-          <span>This question is managed and resolved by Manifold.</span>
-          <LogoIcon className="h-5 w-5 text-indigo-600" />
-        </div>
-
         {creatorBannedFromBetting && (
           <CreatorBannedFromBettingInfo
             contract={contract}
             creatorId={creatorId}
-          />
-        )}
-        {contract.mechanism === 'perp' && (
-          <MnxTradeCta
-            contract={contract}
-            location="market page cta"
-            className="mt-4"
           />
         )}
       </div>

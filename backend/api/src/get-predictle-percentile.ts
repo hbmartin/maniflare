@@ -21,13 +21,13 @@ export const getPredictlePercentile: APIHandler<
 
   // Count users who did worse (more attempts or lost)
   // A user "did worse" if:
-  // - They lost (won = false), or
+  // - They lost, or
   // - They won but took more attempts
   const worseResult = await pg.one<{ count: number }>(
     `SELECT COUNT(*) as count 
      FROM predictle_results 
      WHERE puzzle_number = $1 
-     AND (won = false OR (won = true AND attempts > $2))`,
+     AND (won = 0 OR attempts > $2)`,
     [puzzleNumber, attempts]
   )
   const usersWhoDidWorse = Number(worseResult.count)

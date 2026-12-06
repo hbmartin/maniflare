@@ -1,10 +1,8 @@
-import { isAdminId, isModId } from 'common/envs/constants'
-import { MAX_GROUPS_PER_MARKET } from 'common/group'
 import {
+  MAX_GROUPS_PER_MARKET,
   UNRANKED_GROUP_ID,
   UNSUBSIDIZED_GROUP_ID,
-} from 'common/supabase/groups'
-import { upsertGroupEmbedding } from 'shared/helpers/embeddings'
+} from 'common/group'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { from, renderSql, select, where } from 'shared/supabase/sql-builder'
 import {
@@ -12,9 +10,11 @@ import {
   canUserAddGroupToMarket,
   removeGroupFromContract,
 } from 'shared/update-group-contracts-internal'
-import { getContract, revalidateContractStaticProps } from 'shared/utils'
+import { getContract } from 'shared/utils'
+import { DbError } from 'shared/db/client'
 import { APIError, type APIHandler } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
+import { isAdmin, isMod } from 'shared/helpers/auth'
 
 export const addOrRemoveTopicFromContract: APIHandler<'market/:contractId/group'> =
   onlyUsersWhoCanPerformAction('addTopic', async (props, auth) => {
@@ -38,7 +38,7 @@ export const addOrRemoveTopicFromContract: APIHandler<'market/:contractId/group'
 
     const { count: existingCount } = await pg.one(
       renderSql(
-        select('count(*)'),
+        select('count(*) as count'),
         from('group_contracts'),
         where('contract_id = ${contractId}', { contractId })
       )
@@ -47,8 +47,8 @@ export const addOrRemoveTopicFromContract: APIHandler<'market/:contractId/group'
     if (
       !remove &&
       (existingCount ?? 0) > MAX_GROUPS_PER_MARKET &&
-      !isModId(auth.uid) &&
-      !isAdminId(auth.uid) &&
+      !isMod(auth) &&
+      !isAdmin(auth) &&
       ![UNSUBSIDIZED_GROUP_ID, UNRANKED_GROUP_ID].includes(groupId)
     ) {
       throw new APIError(
@@ -59,6 +59,7 @@ export const addOrRemoveTopicFromContract: APIHandler<'market/:contractId/group'
 
     const canUpdate = canUserAddGroupToMarket({
       userId: auth.uid,
+      userRole: auth.role,
       group,
       contract,
       membership,
@@ -71,16 +72,11 @@ export const addOrRemoveTopicFromContract: APIHandler<'market/:contractId/group'
     if (remove) {
       await removeGroupFromContract(pg, contract, group, auth.uid)
     } else {
-      await addGroupToContract(pg, contract, group, auth.uid)
+      await addGroupToContract(pg, contract, group, auth.uid).catch((e) => {
+        // Someone else added it first: the Market is in the Topic.
+        if (!(e instanceof DbError && e.code === '23514')) throw e
+      })
     }
 
-    const continuation = async () => {
-      await revalidateContractStaticProps(contract)
-      await upsertGroupEmbedding(createSupabaseDirectClient(), groupId)
-    }
-
-    return {
-      result: { success: true },
-      continue: continuation,
-    }
+    return { success: true }
   })

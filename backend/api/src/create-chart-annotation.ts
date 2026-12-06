@@ -1,34 +1,14 @@
-import { z } from 'zod'
-import { MAX_ANSWER_LENGTH } from 'common/answer'
-import { APIError, authEndpoint, validate } from 'api/helpers/endpoint'
-import {
-  log,
-  getContractSupabase,
-  getUser,
-  revalidateContractStaticProps,
-} from 'shared/utils'
+import { APIError, APIHandler } from 'api/helpers/endpoint'
+import { log, getContractSupabase, getUser } from 'shared/utils'
 import { throwErrorIfNotMod } from 'shared/helpers/auth'
-import { MAX_ID_LENGTH } from 'common/group'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getComment } from 'shared/supabase/contract-comments'
 import { richTextToString } from 'common/util/parse'
 import { broadcastNewChartAnnotation } from 'shared/websockets/helpers'
 
-const bodySchema = z
-  .object({
-    contractId: z.string().max(MAX_ID_LENGTH),
-    eventTime: z.number(),
-
-    text: z.string().min(1).max(MAX_ANSWER_LENGTH).optional(),
-    commentId: z.string().optional(),
-    thumbnailUrl: z.string().optional(),
-    externalUrl: z.string().optional(),
-    answerId: z.string().max(MAX_ANSWER_LENGTH).optional(),
-    probChange: z.number().max(1).min(-1).optional(),
-  })
-  .strict()
-
-export const createchartannotation = authEndpoint(async (req, auth) => {
+export const createchartannotation: APIHandler<
+  'create-chart-annotation'
+> = async (props, auth) => {
   const {
     contractId,
     text: passedText,
@@ -38,11 +18,11 @@ export const createchartannotation = authEndpoint(async (req, auth) => {
     eventTime,
     answerId,
     probChange,
-  } = validate(bodySchema, req.body)
+  } = props
 
   const contract = await getContractSupabase(contractId)
   if (!contract) throw new APIError(404, `Contract ${contractId} not found`)
-  if (contract.creatorId !== auth.uid) await throwErrorIfNotMod(auth.uid)
+  if (contract.creatorId !== auth.uid) await throwErrorIfNotMod(auth)
 
   const creator = await getUser(auth.uid)
   if (!creator) throw new APIError(404, 'Your account was not found')
@@ -97,7 +77,6 @@ export const createchartannotation = authEndpoint(async (req, auth) => {
   )
 
   broadcastNewChartAnnotation(contractId, res)
-  await revalidateContractStaticProps(contract)
 
   return { success: true, id: Number(res.id) }
-})
+}

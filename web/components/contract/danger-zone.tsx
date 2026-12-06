@@ -5,18 +5,17 @@ import {
 } from 'common/contract'
 import { WEEK_MS } from 'common/util/time'
 import dayjs from 'dayjs'
+import utc from 'dayjs/plugin/utc'
 import { useEffect } from 'react'
-import {
-  useAdmin,
-  useSweepstakesTrusted,
-  useTrusted,
-} from 'web/hooks/use-admin'
+import { useAdmin, useTrusted } from 'web/hooks/use-admin'
 import { useUser } from 'web/hooks/use-user'
 import { Button } from '../buttons/button'
 import { DeleteMarketButton } from '../buttons/delete-market-button'
 import { UnresolveButton } from '../buttons/unresolve-button'
 import { ModActionBadge } from '../moderation/mod-action'
 import { Row } from '../layout/row'
+
+dayjs.extend(utc)
 
 export function DangerZone(props: {
   contract: Contract
@@ -55,7 +54,6 @@ export function DangerZone(props: {
 
   const isAdmin = useAdmin()
   const isMod = useTrusted()
-  const isSweepstakesTrusted = useSweepstakesTrusted()
   const user = useUser()
   const isCreator = user?.id === creatorId
   const isClosed = !!closeTime && closeTime < Date.now()
@@ -87,12 +85,8 @@ export function DangerZone(props: {
   const canResolve =
     !isResolved &&
     outcomeType !== 'STONK' &&
-    // Perps are perpetual: no user-facing resolution flow. Winding one down
-    // (settle everyone at oracle price) is a rare admin operation done via
-    // the API — a Resolve button here is just a footgun.
-    outcomeType !== 'PERP' &&
     mechanism !== 'none' &&
-    (token === 'CASH' ? isSweepstakesTrusted : isCreator || isAdmin || isMod)
+    (isCreator || isAdmin || isMod)
 
   const now = dayjs().utc()
   const creatorCanUnresolve =

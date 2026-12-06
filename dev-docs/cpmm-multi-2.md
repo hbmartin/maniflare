@@ -316,23 +316,15 @@ Both live in `common/src/contract.ts`.
 
 ## Deployment
 
-Apply `backend/supabase/migrations/2026092301_add_answers_p.sql` before
-deploying the API or the scheduler. It adds `answers.p` (`not null default
-0.5`), which every answer write includes from then on, `cpmm-multi-1` answers
-too, so until the column exists creating any market with answers (multiple
-choice, numeric, date) or adding an answer fails, and so does the scheduler's
-daily sports-market creation.
-The migration is additive and idempotent: existing rows read `p = 0.5`, which
-is what `cpmm-multi-1` pricing already assumes, so nothing changes for them.
-Answers in a market row's cached copy (`data.answers`) have no `p` until the
-market next changes, and the scheduler and the site price from that copy, so
-every read of an answer's `p` falls back to 0.5 (`answerP`).
+The D1 schema has `answers.p` (`not null default 0.5`) from its first
+migration, and the site, API and scheduled jobs deploy together as one Worker,
+so nothing has to go out in a particular order. Answers in a market row's
+cached copy (`data.answers`) can lack `p`, so every read of an answer's `p`
+falls back to 0.5 (`answerP`).
 
-Deploy the site before the API and the scheduler. Creation is on, so once
-either carries this code every new multiple choice market it opens is
-`cpmm-multi-2`, and a site without this code can't chart or properly trade
-one. Once a `cpmm-multi-2` market exists, the way back is turning creation
-off, not reverting: code from before `cpmm-multi-2` can't price those markets.
+Creation is on, so every new multiple choice market is `cpmm-multi-2`. Once
+one exists, the way back is turning creation off, not reverting: code from
+before `cpmm-multi-2` can't price those markets.
 
 While conversion is off, `cpmm-multi-1` bets, basket buys, answer adds,
 liquidity and payouts come out exactly as before, errors included, and so do

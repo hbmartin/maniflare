@@ -3,6 +3,7 @@ import { useApiSubscription } from './use-api-subscription'
 import { Contract, isMultiCpmmMechanism } from 'common/contract'
 import { Answer } from 'common/answer'
 import { uniqBy } from 'lodash'
+import { mergeContractUpdate } from 'common/util/contract-update'
 export const useContractUpdates = <C extends Contract | Pick<Contract, 'id'>>(
   initial: C,
   setContract: (value: SetStateAction<C>) => void
@@ -72,7 +73,7 @@ export const useContractUpdates = <C extends Contract | Pick<Contract, 'id'>>(
     topics: [`contract/${initial.id}`],
     onBroadcast: ({ data }) => {
       setContract((contract) => {
-        return { ...contract, ...(data.contract as C) }
+        return mergeContractUpdate(contract, data.contract as C)
       })
     },
   })

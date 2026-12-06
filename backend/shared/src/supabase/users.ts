@@ -1,17 +1,17 @@
+import type { Row } from 'common/db/types'
 import { pgp, SupabaseDirectClient } from 'shared/supabase/init'
-import { WEEK_MS } from 'common/util/time'
 import { APIError } from 'common/api/utils'
-import { PrivateUser, User } from 'common/user'
-import { FieldValFunction, updateData } from './utils'
+import { User } from 'common/user'
+import { DataUpdate, updateData } from './utils'
 import {
   broadcastUpdatedPrivateUser,
   broadcastUpdatedUser,
 } from 'shared/websockets/helpers'
-import { removeUndefinedProps } from 'common/util/object'
 import { getBettingStreakResetTimeBeforeNow } from 'shared/utils'
-import { log } from 'node:console'
-import { groupBy, mapValues, sumBy } from 'lodash'
-import { Row } from 'common/supabase/utils'
+import { groupBy, keyBy, mapValues, sumBy } from 'lodash'
+import { NO_OP_SQL } from 'shared/db/statements'
+import { chunkedSql } from 'shared/db/write'
+import { onceCommitted } from 'shared/db/client'
 
 // used for API to allow username as parm
 export const getUserIdFromUsername = async (
@@ -41,42 +41,6 @@ export const getUserFollowerIds = async (
 export const getAllUserIds = async (pg: SupabaseDirectClient) => {
   const userIds = await pg.map(`select id from users`, [], (r) => r.id)
   return userIds
-}
-
-export const getWhenToIgnoreUsersTime = () => {
-  // Always get the same time a month ago today so postgres can cache the query
-  const today = new Date()
-  today.setUTCHours(0, 0, 0, 0)
-  return today.getTime() - 2 * WEEK_MS
-}
-
-export const getMostlyActiveUserIds = async (
-  pg: SupabaseDirectClient,
-  randomNumberThreshold?: number,
-  userIds?: string[]
-) => {
-  const longAgo = getWhenToIgnoreUsersTime()
-  return await pg.map(
-    `select id
-            from users
-            join (
-             select ucv.user_id, max(
-               greatest(ucv.last_page_view_ts, ucv.last_promoted_view_ts, ucv.last_card_view_ts)
-             ) as max_created_time
-             from user_contract_views ucv
-             group by ucv.user_id
-         ) as ucv on id = ucv.user_id
-     where (
-         ((data->'lastBetTime')::bigint is not null and (data->'lastBetTime')::bigint >= $1) or
-         ((data->'lastBetTime')::bigint is null and users.created_time >= $2) or
-         (ucv.max_created_time >= $2) or
-         ($3 is null or (random() <=  $3))
-         )
-        and ($4 is null or id = any($4))
-       `,
-    [longAgo, new Date(longAgo).toISOString(), randomNumberThreshold, userIds],
-    (r: { id: string }) => r.id
-  )
 }
 
 /** Updates user data. Handles name/username as top-level columns automatically.
@@ -118,38 +82,12 @@ export const updateUser = async (
     await updateData(db, 'users', 'id', { id, ...rest })
   }
 
-  broadcastUpdatedUser({ id, ...update })
-}
-
-// Record a completed mana purchase on the user row: mark them a purchaser and,
-// if they have no bonusEligibility yet, promote them to 'eligible' (bonuses
-// without prizes). Monotonic — only promotes from an unset state, so it never
-// overrides 'verified'/'grandfathered'/'ineligible'/'requires_verification' and
-// never downgrades anyone. Deliberately leaves prizeEligibility untouched (a
-// purchase never unlocks cash raffles) and never pays the signup/referral lump
-// sum (that stays on the KYC path). Shared by the Stripe and Daimo purchase
-// webhooks so the promotion rule has a single source of truth.
-export const recordManaPurchase = async (
-  tx: SupabaseDirectClient,
-  userId: string
-) => {
-  const row = await tx.oneOrNone<{ bonusEligibility: string | null }>(
-    `select data->>'bonusEligibility' as "bonusEligibility"
-       from users where id = $1`,
-    [userId]
-  )
-  await updateUser(tx, userId, {
-    purchasedMana: true,
-    ...(row?.bonusEligibility ? {} : { bonusEligibility: 'eligible' as const }),
-  })
+  // In a transaction, once it commits: a rolled-back change isn't sent.
+  onceCommitted(db, () => broadcastUpdatedUser({ id, ...update }))
 }
 
 // private_users has 2 columns that aren't in the data column
-export type UpdateType =
-  | Partial<PrivateUser>
-  | {
-      [key in keyof PrivateUser]?: FieldValFunction
-    }
+export type UpdateType = DataUpdate<'private_users'>
 
 export const updatePrivateUser = async (
   db: SupabaseDirectClient,
@@ -157,219 +95,150 @@ export const updatePrivateUser = async (
   update: UpdateType
 ) => {
   await updateData(db, 'private_users', 'id', { id, ...update })
-  broadcastUpdatedPrivateUser(id)
+  onceCommitted(db, () => broadcastUpdatedPrivateUser(id))
 }
 
+/** A change to Users' mana. Only mana exists on this instance. */
+export type BalanceDelta = {
+  balance?: number
+  totalDeposits?: number
+  /** @deprecated There is no cash or spice: any nonzero value throws. */
+  cashBalance?: number
+  /** @deprecated */
+  spiceBalance?: number
+  /** @deprecated */
+  totalCashDeposits?: number
+}
+
+// Cash and spice were real-money balances, which this instance doesn't have.
+// A nonzero change to one is a bug in the caller, so stop before writing.
+const assertManaOnly = (delta: BalanceDelta) => {
+  if (delta.cashBalance || delta.spiceBalance || delta.totalCashDeposits)
+    throw new Error('Only mana balances exist on this instance')
+}
+
+/**
+ * Adds `deltas` to one User's mana and returns their new balance. Reads the
+ * balance first, so in a transaction call it before staging writes.
+ */
 export const incrementBalance = async (
   db: SupabaseDirectClient,
   id: string,
-  deltas: {
-    balance?: number
-    cashBalance?: number
-    spiceBalance?: number
-    totalDeposits?: number
-    totalCashDeposits?: number
-  },
-  options?: {
-    // Pass false inside a transaction that may be retried, and broadcast the
-    // returned user update once it has committed (see AnswerWriteOptions in
-    // ./answers.ts): an attempt that rolls back after the write would
-    // otherwise announce a balance that never existed.
-    broadcast?: boolean
-  }
+  deltas: BalanceDelta
 ): Promise<(Partial<User> & { id: string }) | undefined> => {
-  const updates = [
-    ['balance', deltas.balance],
-    ['cash_balance', deltas.cashBalance],
-    ['spice_balance', deltas.spiceBalance],
-    ['total_deposits', deltas.totalDeposits],
-    ['total_cash_deposits', deltas.totalCashDeposits],
-  ].filter(([_, v]) => v) // defined and not 0
-
-  if (updates.length === 0) {
-    return undefined
-  }
-
-  const result = await db.one(
-    `update users set ${updates
-      .map(([k, v]) => `${k} = ${k} + ${v}`)
-      .join(',')} where id = $1
-    returning id, ${updates.map(([k]) => k).join(', ')}`,
-    [id]
-  )
-
-  const userUpdate = removeUndefinedProps({
+  if (!deltas.balance && !deltas.totalDeposits) return undefined
+  const [update] = await bulkIncrementBalances(db, [{ id, ...deltas }])
+  if (!update) throw new APIError(404, `User ${id} not found`)
+  return {
     id,
-    balance: result.balance,
-    cashBalance: result.cash_balance,
-    spiceBalance: result.spice_balance,
-    totalDeposits: result.total_deposits,
-    totalCashDeposits: result.total_cash_deposits,
-  })
-  if (options?.broadcast !== false) broadcastUpdatedUser(userUpdate)
-  return userUpdate
+    balance: update.balance,
+    totalDeposits: update.total_deposits,
+  }
 }
 
+/**
+ * Records a bet at newBetTime, extending the User's betting streak if it's
+ * their first bet since the last streak reset. Decides from `user`, which
+ * the caller reads in the same command.
+ */
 export const incrementStreakQuery = (user: User, newBetTime: number) => {
-  const betStreakResetTime = getBettingStreakResetTimeBeforeNow()
-
-  return pgp.as.format(
-    `
-    WITH old_data AS (
-      SELECT 
-        coalesce((data->>'lastBetTime')::bigint, 0) AS lastBetTime,
-        coalesce((data->>'currentBettingStreak')::int, 0) AS currentBettingStreak
-      FROM users
-      WHERE id = $1
-    )
-    UPDATE users SET 
-      data = jsonb_set(
-        jsonb_set(data, '{currentBettingStreak}', 
-          CASE
-            WHEN old_data.lastBetTime < $2
-            THEN (old_data.currentBettingStreak + 1)::text::jsonb
-            ELSE old_data.currentBettingStreak::text::jsonb
-          END
-        ),
-        '{lastBetTime}', to_jsonb($3)::jsonb
-      )
-    FROM old_data
-    WHERE users.id = $1
-    RETURNING 
-      CASE
-        WHEN old_data.lastBetTime < $2 THEN true
-        ELSE false
-      END AS streak_incremented
-  `,
-    [user.id, betStreakResetTime, newBetTime]
-  )
+  const incremented =
+    (user.lastBetTime ?? 0) < getBettingStreakResetTimeBeforeNow()
+  const streak = (user.currentBettingStreak ?? 0) + (incremented ? 1 : 0)
+  return {
+    query: pgp.as.format(
+      `update users
+       set data = json_set(data, '$.currentBettingStreak', $2, '$.lastBetTime', $3)
+       where id = $1`,
+      [user.id, streak, newBetTime]
+    ),
+    incremented,
+  }
 }
 
+/**
+ * Adds each delta to its User's mana, and announces the new balances once
+ * they are committed. Reads the balances first, so in a transaction call it
+ * before staging writes.
+ */
 export const bulkIncrementBalances = async (
   db: SupabaseDirectClient,
-  userUpdates: {
-    id: string
-    balance?: number
-    cashBalance?: number
-    spiceBalance?: number
-    totalDeposits?: number
-    totalCashDeposits?: number
-  }[]
+  userUpdates: (BalanceDelta & { id: string })[]
 ) => {
-  if (userUpdates.length === 0) return
-  const query = bulkIncrementBalancesQuery(userUpdates)
-  const results = await db.many(query)
-  broadcastUserUpdates(results)
+  const updates = await projectBalances(db, userUpdates)
+  if (!updates.length) return []
+  await db.runStatements([bulkIncrementBalancesQuery(userUpdates)])
+  onceCommitted(db, () => broadcastUserUpdates(updates))
+  return updates
 }
 
-export type UserUpdate = Pick<
-  Row<'users'>,
-  | 'id'
-  | 'balance'
-  | 'cash_balance'
-  | 'spice_balance'
-  | 'total_deposits'
-  | 'total_cash_deposits'
->
+/**
+ * The balances of the Users `deltas` touch, as they will be once the deltas
+ * apply: for checking or announcing them. Reads, so call it before staging
+ * the writes. In the write coordinator no other command changes them between.
+ */
+export const projectBalances = async (
+  db: SupabaseDirectClient,
+  deltas: (BalanceDelta & { id: string })[]
+): Promise<UserUpdate[]> => {
+  const summed = sumDeltas(deltas)
+  if (!summed.length) return []
+  const byId = keyBy(summed, 'id')
+  const rows = await db.manyOrNone<UserUpdate>(
+    `select id, balance, total_deposits from users where id in ($1:list)`,
+    [summed.map((u) => u.id)]
+  )
+  return rows.map((row) => ({
+    id: row.id,
+    balance: row.balance + byId[row.id].balance,
+    total_deposits: row.total_deposits + byId[row.id].totalDeposits,
+  }))
+}
+
+const sumDeltas = (deltas: (BalanceDelta & { id: string })[]) => {
+  deltas.forEach(assertManaOnly)
+  return Object.values(
+    mapValues(groupBy(deltas, 'id'), (updates) => ({
+      id: updates[0].id,
+      balance: sumBy(updates, (u) => u.balance ?? 0),
+      totalDeposits: sumBy(updates, (u) => u.totalDeposits ?? 0),
+    }))
+  ).filter((u) => u.balance || u.totalDeposits)
+}
+
+export type UserUpdate = Pick<Row<'users'>, 'id' | 'balance' | 'total_deposits'>
 export const broadcastUserUpdates = (userUpdates: UserUpdate[]) => {
   for (const row of userUpdates) {
     broadcastUpdatedUser({
       id: row.id,
       balance: row.balance,
-      cashBalance: row.cash_balance,
-      spiceBalance: row.spice_balance,
       totalDeposits: row.total_deposits,
-      totalCashDeposits: row.total_cash_deposits,
     })
   }
 }
 
+/**
+ * Statements that add each delta to its User's balance and deposits, as many
+ * as keep each under D1's statement limit (for multi or runStatements).
+ * projectBalances gives the new balances, read before writing.
+ */
 export const bulkIncrementBalancesQuery = (
-  userUpdates: {
-    id: string
-    balance?: number
-    cashBalance?: number
-    spiceBalance?: number
-    totalDeposits?: number
-    totalCashDeposits?: number
-  }[]
+  userUpdates: (BalanceDelta & { id: string })[]
 ) => {
-  if (userUpdates.length === 0) return 'select 1 where false'
-
-  // Group and sum updates for duplicate user IDs
-  const groupedUpdates = groupBy(userUpdates, 'id')
-  const summedUpdates = mapValues(groupedUpdates, (updates) => ({
-    id: updates[0].id,
-    balance: sumBy(updates, 'balance') ?? 0,
-    cashBalance: sumBy(updates, 'cashBalance') ?? 0,
-    spiceBalance: sumBy(updates, 'spiceBalance') ?? 0,
-    totalDeposits: sumBy(updates, 'totalDeposits') ?? 0,
-    totalCashDeposits: sumBy(updates, 'totalCashDeposits') ?? 0,
-  }))
-
-  const values = Object.values(summedUpdates)
-    .map((update) =>
-      pgp.as.format(`($1, $2, $3, $4, $5, $6)`, [
-        update.id,
-        update.balance,
-        update.cashBalance,
-        update.spiceBalance,
-        update.totalDeposits,
-        update.totalCashDeposits,
-      ])
-    )
-    .join(',\n')
-
-  return `update users as u
+  const summed = sumDeltas(userUpdates)
+  if (summed.length === 0) return NO_OP_SQL
+  return chunkedSql(
+    'with v(id, balance, total_deposits) as (values ',
+    summed.map((u) =>
+      pgp.as.format('($1, $2, $3)', [u.id, u.balance, u.totalDeposits])
+    ),
+    ',\n',
+    `)
+    update users
     set
-        balance = u.balance + v.balance,
-        cash_balance = u.cash_balance + v.cash_balance,
-        spice_balance = u.spice_balance + v.spice_balance,
-        total_deposits = u.total_deposits + v.total_deposits,
-        total_cash_deposits = u.total_cash_deposits + v.total_cash_deposits
-    from (values ${values}) as v(id, balance, cash_balance, spice_balance, total_deposits, total_cash_deposits)
-    where u.id = v.id
-    returning u.id, u.balance, u.cash_balance, u.spice_balance, u.total_deposits, u.total_cash_deposits
-    `
-}
-
-export const getUserIdFromReferralCode = async (
-  pg: SupabaseDirectClient,
-  referralCode: string | undefined
-) => {
-  if (!referralCode) return undefined
-  const startOfId = referralCode.replace(/#/g, '0')
-  log('startOfId', startOfId)
-  return await pg.oneOrNone(
-    `select id, coalesce((data->>'sweepstakesVerified')::boolean, false) as sweeps_verified from users
-           where id ilike $1 || '%' limit 1`,
-    [startOfId],
-    (r) =>
-      r
-        ? {
-            id: r.id as string,
-            sweepsVerified: r.sweeps_verified as boolean,
-          }
-        : null
-  )
-}
-export const getReferrerInfo = async (
-  pg: SupabaseDirectClient,
-  referredByUserId: string | undefined
-) => {
-  if (!referredByUserId) return undefined
-  return await pg.oneOrNone(
-    `select id,
-       coalesce((data->>'sweepstakesVerified')::boolean, false) as sweeps_verified
-       from users where id = $1 
-      `,
-    [referredByUserId],
-    (row) =>
-      row
-        ? {
-            id: row.id as string,
-            sweepsVerified: row.sweeps_verified as boolean,
-          }
-        : null
+        balance = users.balance + v.balance,
+        total_deposits = users.total_deposits + v.total_deposits
+    from v
+    where users.id = v.id`
   )
 }

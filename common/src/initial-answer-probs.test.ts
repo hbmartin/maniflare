@@ -243,7 +243,6 @@ describe('getNewContract with answerProbs', () => {
       ante: props.ante ?? 1000,
       closeTime: undefined,
       visibility: 'public',
-      isTwitchContract: undefined,
       token: 'MANA',
       min: 0,
       max: 0,

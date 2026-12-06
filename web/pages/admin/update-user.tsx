@@ -14,7 +14,7 @@ import { ModActionTag } from 'web/components/moderation/mod-action'
 import { useAdmin } from 'web/hooks/use-admin'
 import { useRedirectIfSignedOut } from 'web/hooks/use-redirect-if-signed-out'
 import { api } from 'web/lib/api/api'
-import { DisplayUser, searchUsers } from 'web/lib/supabase/users'
+import { DisplayUser, searchUsers } from 'web/lib/api/users'
 
 export default function AdminUpdateUserPage() {
   useRedirectIfSignedOut()
@@ -30,7 +30,6 @@ export default function AdminUpdateUserPage() {
     bio: '',
     website: '',
     twitterHandle: '',
-    discordHandle: '',
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -60,7 +59,6 @@ export default function AdminUpdateUserPage() {
         bio: selectedUser.bio || '',
         website: selectedUser.website || '',
         twitterHandle: selectedUser.twitterHandle || '',
-        discordHandle: selectedUser.discordHandle || '',
       })
     }
   }, [selectedUser])
@@ -99,9 +97,6 @@ export default function AdminUpdateUserPage() {
       }
       if (formData.twitterHandle !== (selectedUser.twitterHandle || '')) {
         updates.twitterHandle = formData.twitterHandle
-      }
-      if (formData.discordHandle !== (selectedUser.discordHandle || '')) {
-        updates.discordHandle = formData.discordHandle
       }
 
       const result = await api('me/update', updates)
@@ -211,10 +206,14 @@ export default function AdminUpdateUserPage() {
               {/* Edit Form */}
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="text-ink-700 mb-2 block text-sm font-medium">
+                  <label
+                    htmlFor="display-name"
+                    className="text-ink-700 mb-2 block text-sm font-medium"
+                  >
                     Display Name
                   </label>
                   <Input
+                    id="display-name"
                     type="text"
                     value={formData.name}
                     onChange={(e) =>
@@ -225,10 +224,14 @@ export default function AdminUpdateUserPage() {
                 </div>
 
                 <div>
-                  <label className="text-ink-700 mb-2 block text-sm font-medium">
+                  <label
+                    htmlFor="username"
+                    className="text-ink-700 mb-2 block text-sm font-medium"
+                  >
                     Username
                   </label>
                   <Input
+                    id="username"
                     type="text"
                     value={formData.username}
                     onChange={(e) =>
@@ -242,11 +245,15 @@ export default function AdminUpdateUserPage() {
                 </div>
 
                 <div>
-                  <label className="text-ink-700 mb-2 block text-sm font-medium">
+                  <label
+                    htmlFor="avatar-url"
+                    className="text-ink-700 mb-2 block text-sm font-medium"
+                  >
                     Avatar URL
                   </label>
                   <Row className="gap-2">
                     <Input
+                      id="avatar-url"
                       type="url"
                       value={formData.avatarUrl}
                       onChange={(e) =>
@@ -270,10 +277,14 @@ export default function AdminUpdateUserPage() {
                 </div>
 
                 <div>
-                  <label className="text-ink-700 mb-2 block text-sm font-medium">
+                  <label
+                    htmlFor="bio"
+                    className="text-ink-700 mb-2 block text-sm font-medium"
+                  >
                     Bio
                   </label>
                   <ExpandingInput
+                    id="bio"
                     value={formData.bio}
                     onChange={(e) =>
                       setFormData((prev) => ({ ...prev, bio: e.target.value }))
@@ -289,10 +300,14 @@ export default function AdminUpdateUserPage() {
                 </div>
 
                 <div>
-                  <label className="text-ink-700 mb-2 block text-sm font-medium">
+                  <label
+                    htmlFor="website"
+                    className="text-ink-700 mb-2 block text-sm font-medium"
+                  >
                     Website
                   </label>
                   <Input
+                    id="website"
                     type="text"
                     value={formData.website}
                     onChange={(e) =>
@@ -307,10 +322,14 @@ export default function AdminUpdateUserPage() {
                 </div>
 
                 <div>
-                  <label className="text-ink-700 mb-2 block text-sm font-medium">
+                  <label
+                    htmlFor="twitter-handle"
+                    className="text-ink-700 mb-2 block text-sm font-medium"
+                  >
                     Twitter / X handle
                   </label>
                   <Input
+                    id="twitter-handle"
                     type="text"
                     value={formData.twitterHandle}
                     onChange={(e) =>
@@ -320,24 +339,6 @@ export default function AdminUpdateUserPage() {
                       }))
                     }
                     placeholder="username (no @)"
-                    className="w-full max-w-md"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-ink-700 mb-2 block text-sm font-medium">
-                    Discord handle
-                  </label>
-                  <Input
-                    type="text"
-                    value={formData.discordHandle}
-                    onChange={(e) =>
-                      setFormData((prev) => ({
-                        ...prev,
-                        discordHandle: e.target.value,
-                      }))
-                    }
-                    placeholder="username"
                     className="w-full max-w-md"
                   />
                 </div>

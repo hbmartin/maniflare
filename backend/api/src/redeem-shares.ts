@@ -1,3 +1,4 @@
+import { convertBet } from 'common/db/convert'
 import { groupBy, mapValues, min, orderBy, sum, sumBy } from 'lodash'
 
 import {
@@ -12,18 +13,23 @@ import { getNewSellBetInfo } from 'common/sell-bet'
 import * as crypto from 'crypto'
 import { getSellAllRedemptionPreliminaryBets } from 'common/calculate-cpmm-arbitrage'
 import { SupabaseDirectClient } from 'shared/supabase/init'
-import { convertBet } from 'common/supabase/bets'
 import { Bet, getNewBetId } from 'common/bet'
 import { Contract } from 'common/contract'
 import { MarginalBet } from 'common/calculate-metrics'
 import { ContractMetric, isSummary } from 'common/contract-metric'
 import { bulkUpdateUserMetricsWithNewBetsOnly } from 'shared/helpers/user-contract-metrics'
+/**
+ * Redeems the full sets of shares `userIds` hold once `newBets` apply.
+ * `pendingBets` are this trade's bets, not yet written, which a numeric
+ * Market's redemption counts along with the written ones.
+ */
 export const redeemShares = async (
   pgTrans: SupabaseDirectClient,
   userIds: string[],
   contract: Contract,
   newBets: MarginalBet[],
-  contractMetrics: ContractMetric[]
+  contractMetrics: ContractMetric[],
+  pendingBets: Bet[] = []
 ) => {
   const betsToInsert: Bet[] = []
   const balanceUpdates: {
@@ -41,11 +47,14 @@ export const redeemShares = async (
 
   const bets =
     contract.outcomeType === 'NUMBER'
-      ? await pgTrans.map(
-          `select * from contract_bets where contract_id = $1 and user_id = any($2);`,
-          [contract.id, userIds],
-          convertBet
-        )
+      ? [
+          ...(await pgTrans.map(
+            `select * from contract_bets where contract_id = $1 and user_id in ($2:list);`,
+            [contract.id, userIds],
+            convertBet
+          )),
+          ...pendingBets.filter((b) => userIds.includes(b.userId)),
+        ]
       : []
 
   for (const userId of userIds) {

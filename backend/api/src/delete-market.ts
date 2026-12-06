@@ -1,35 +1,26 @@
-import { z } from 'zod'
-import { contractPath } from 'common/contract'
-import { getContract, log, revalidateStaticProps } from 'shared/utils'
-import { isAdminId } from 'common/envs/constants'
-import { APIError, authEndpoint, validate } from './helpers/endpoint'
+import { getContract, log } from 'shared/utils'
+import { APIError, APIHandler } from './helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { updateContract } from 'shared/supabase/contracts'
-import { betsQueue } from 'shared/helpers/fn-queue'
+import { Actor, isAdmin } from 'shared/helpers/auth'
 
-const bodySchema = z
-  .object({
-    contractId: z.string(),
-  })
-  .strict()
+export const deleteMarket: APIHandler<'delete-market'> = async (
+  props,
+  auth
+) => {
+  // In the write coordinator, with unresolve, so the resolved-N/A check below
+  // can't go stale between the read and the write.
+  return await deleteMarketMain(props.contractId, auth)
+}
 
-export const deleteMarket = authEndpoint(async (req, auth) => {
-  const { contractId } = validate(bodySchema, req.body)
-  // Share the bets queue with unresolve so the resolved-N/A check below can't
-  // go stale between the read and the write.
-  return await betsQueue.enqueueFn(
-    () => deleteMarketMain(contractId, auth.uid),
-    [contractId]
-  )
-})
-
-const deleteMarketMain = async (contractId: string, userId: string) => {
+const deleteMarketMain = async (contractId: string, actor: Actor) => {
+  const userId = actor.uid
   const pg = createSupabaseDirectClient()
   const contract = await getContract(pg, contractId)
   if (!contract) throw new APIError(404, 'Contract not found')
   const { creatorId } = contract
 
-  if (creatorId !== userId && !isAdminId(userId))
+  if (creatorId !== userId && !isAdmin(actor))
     throw new APIError(403, 'User is not creator of contract')
 
   const { resolution, uniqueBettorCount, siblingContractId } = contract
@@ -51,7 +42,7 @@ const deleteMarketMain = async (contractId: string, userId: string) => {
 
   // duplicate checks for sibling contract
   if (siblingContractId) {
-    if (!isAdminId(userId))
+    if (!isAdmin(actor))
       throw new APIError(403, 'Only Manifold admins can delete cash markets')
 
     const cashContract = await getContract(pg, siblingContractId)
@@ -74,9 +65,8 @@ const deleteMarketMain = async (contractId: string, userId: string) => {
   }
 
   await updateContract(pg, contractId, { deleted: true })
-  await revalidateStaticProps(contractPath(contract))
 
   log('contract ' + contractId + ' deleted')
 
-  return { status: 'success' }
+  return { status: 'success' as const }
 }

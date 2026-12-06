@@ -153,6 +153,7 @@ export function FeedCommentThread(props: {
             trackingLocation={trackingLocation}
             className="w-full min-w-0 grow"
             commentTypes={['comment']}
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- the field just opened
             autoFocus
             commenterUserIds={threadUserIds}
           />

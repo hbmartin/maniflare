@@ -4,7 +4,6 @@ import clsx from 'clsx'
 import { DisplayUser } from 'common/api/user-types'
 import { ContractComment } from 'common/comment'
 import { Contract, MarketContract } from 'common/contract'
-import { DESTINY_GROUP_SLUG } from 'common/envs/constants'
 import { Group } from 'common/group'
 import { buildArray, filterDefined } from 'common/util/array'
 import {
@@ -41,11 +40,7 @@ import {
   usePublicContracts,
   useLiveAllNewContracts,
 } from 'web/hooks/use-contract'
-import {
-  usePrivateUser,
-  useShouldBlockDestiny,
-  useUser,
-} from 'web/hooks/use-user'
+import { usePrivateUser } from 'web/hooks/use-user'
 import { ContractMention } from './contract/contract-mention'
 import { FeedBet } from './feed/feed-bets'
 import { Col } from './layout/col'
@@ -59,12 +54,10 @@ import { LoadingIndicator } from './widgets/loading-indicator'
 import ShortToggle from './widgets/short-toggle'
 import { UserLink } from './widgets/user-link'
 import { track } from 'web/lib/service/analytics'
-import { getRecentCommentsOnContracts } from 'web/lib/supabase/comments'
-import { getRecentActiveContractsOnTopics } from 'web/lib/supabase/contracts'
 import { Bet } from 'common/bet'
 import { UserHovercard } from './user/user-hovercard'
 import { api } from 'web/lib/api/api'
-import { useDisplayUserById } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById } from 'web/hooks/use-users'
 import generateFilterDropdownItems from './search/search-dropdown-helpers'
 import { TopicSelector } from './topics/topic-selector'
 
@@ -93,13 +86,10 @@ export function ActivityLog(props: {
   } = props
 
   const privateUser = usePrivateUser()
-  const user = useUser()
-  const shouldBlockDestiny = useShouldBlockDestiny(user?.id)
 
-  const blockedGroupSlugs = buildArray(
-    privateUser?.blockedGroupSlugs ?? [],
-    shouldBlockDestiny && DESTINY_GROUP_SLUG
-  ).filter((t) => !topicSlugs?.includes(t))
+  const blockedGroupSlugs = (privateUser?.blockedGroupSlugs ?? []).filter(
+    (t) => !topicSlugs?.includes(t)
+  )
   const blockedContractIds = privateUser?.blockedContractIds ?? []
   const blockedUserIds = (privateUser?.blockedUserIds ?? []).concat(
     props.blockedUserIds ?? []
@@ -177,11 +167,11 @@ export function ActivityLog(props: {
   const getRecentTopicalContent = async (topicSlugs: string[]) => {
     const requestId = ++topicalRequestId.current
     setLoading(true)
-    const recentContracts = await getRecentActiveContractsOnTopics(
+    const recentContracts = await api('markets-in-topics', {
       topicSlugs,
-      blockedGroupSlugs,
-      count
-    )
+      ignoreSlugs: blockedGroupSlugs,
+      limit: count,
+    })
     const recentContractIds = recentContracts.map((c) => c.id)
     const recentBets = await api('bets', {
       contractId: recentContractIds,
@@ -192,10 +182,18 @@ export function ActivityLog(props: {
       minAmount: selectedMinAmount,
       userId: selectedUserId,
     })
-    const recentComments = await getRecentCommentsOnContracts(
-      recentContractIds,
-      count
-    )
+    // The newest comments on those markets.
+    const recentComments = orderBy(
+      (
+        await Promise.all(
+          recentContractIds.map((contractId) =>
+            api('comments', { contractId, limit: count, order: 'newest' })
+          )
+        )
+      ).flat(),
+      'createdTime',
+      'desc'
+    ).slice(0, count)
     if (requestId !== topicalRequestId.current) return
     setRecentTopicalBets(recentBets)
     setRecentTopicalComments(recentComments)
@@ -752,17 +750,13 @@ const MarketCreatedLog = memo((props: { contract: Contract }) => {
           avatarUrl={creator?.avatarUrl ?? creatorAvatarUrl}
           username={creator?.username ?? creatorUsername}
           size="xs"
-          entitlements={creator?.entitlements}
-          displayContext="feed"
         />
         <UserLink
           user={{
             id: creatorId,
             name: creator?.name ?? creatorName,
             username: creator?.username ?? creatorUsername,
-            entitlements: creator?.entitlements,
           }}
-          displayContext="feed"
         />
         <Row className="text-ink-400">
           created
@@ -800,8 +794,6 @@ const CommentLog = memo(function FeedComment(props: {
             size="xs"
             username={commenter?.username ?? userUsername}
             avatarUrl={commenter?.avatarUrl ?? userAvatarUrl}
-            entitlements={commenter?.entitlements}
-            displayContext="feed"
           />
         </UserHovercard>
         <span>
@@ -811,9 +803,7 @@ const CommentLog = memo(function FeedComment(props: {
                 id: userId,
                 name: commenter?.name ?? userName,
                 username: commenter?.username ?? userUsername,
-                entitlements: commenter?.entitlements,
               }}
-              displayContext="feed"
             />
           </UserHovercard>{' '}
           commented

@@ -45,6 +45,7 @@ export const SearchInput = (props: {
         onChange={(e) => setValue(e.target.value)}
         onBlur={trackCallback('search', { query: value })}
         placeholder={placeholder ?? 'Search'}
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- the field just opened
         autoFocus={autoFocus}
         className={clsx('w-full', hasQuery && 'pr-10')}
         showSearchIcon

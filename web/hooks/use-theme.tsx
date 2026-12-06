@@ -1,5 +1,4 @@
 'use client'
-import { postMessageToNative } from 'web/lib/native/post-message'
 import { usePersistentLocalState } from './use-persistent-local-state'
 import {
   createContext,
@@ -50,16 +49,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } else {
       document.documentElement.classList.remove('dark')
     }
-
-    // pass theme to app
-    const element = document.querySelector('.bg-canvas-0')
-    if (element === null) return
-    const con = getComputedStyle(element).getPropertyValue('--color-canvas-0')
-    const color = `rgba(${con.replaceAll(' ', ',')}, 1)`
-    postMessageToNative('theme', {
-      theme: theme,
-      backgroundColor: color,
-    })
   }, [themeState])
 
   // Handle system theme changes

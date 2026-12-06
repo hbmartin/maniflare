@@ -1,13 +1,6 @@
-import { getIp } from 'shared/analytics'
-import { APIHandler } from './helpers/endpoint'
-import { createUserMain } from 'shared/create-user-main'
+import { onboardUser } from 'shared/auth/onboard'
+import { getDb } from 'shared/runtime/db'
+import type { APIHandler } from './helpers/api-handler'
 
-export const createuser: APIHandler<'createuser'> = async (
-  props,
-  auth,
-  req
-) => {
-  const host = req.get('referer')
-  const ip = getIp(req)
-  return createUserMain(props, auth.uid, ip, host)
-}
+export const createuser: APIHandler<'createuser'> = async (props, auth) =>
+  onboardUser(getDb(), auth.uid, props)

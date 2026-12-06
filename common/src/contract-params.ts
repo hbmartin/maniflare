@@ -3,31 +3,22 @@ import {
   getInitialAnswerProbability,
   getInitialProbability,
 } from 'common/calculate'
-import { binAvg, maxMinBin, serializeMultiPoints } from 'common/chart'
+import {
+  binAvg,
+  maxMinBin,
+  pointsToBase64,
+  serializeMultiPoints,
+} from 'common/chart'
 import {
   Contract,
   ContractParams,
   isMultiCpmm,
   MultiContract,
 } from 'common/contract'
-import { getContractOGProps } from 'common/contract-seo'
-import { getChartAnnotations } from 'common/supabase/chart-annotations'
-import {
-  getPinnedComments,
-  getRecentTopLevelCommentsAndReplies,
-} from 'common/supabase/comments'
-import {
-  getContractMetricsCount,
-  getTopContractMetrics,
-} from 'common/supabase/contract-metrics'
-import { getTopicsOnContract } from 'common/supabase/groups'
-import { getPerpPositionCount, getPerpTradeCount } from 'common/supabase/perps'
-import { SupabaseClient } from 'common/supabase/utils'
+import { ContractComment } from 'common/comment'
 import { buildArray } from 'common/util/array'
 import { removeUndefinedProps } from 'common/util/object'
-import { pointsToBase64, pointsToBase64Float32 } from 'common/util/og'
 import { groupBy, mapValues, omit, orderBy, sortBy } from 'lodash'
-import { getNumContractComments } from 'web/lib/supabase/comments'
 import {
   ANSWERS_TO_HIDE_GRAPH,
   getDefaultSort,
@@ -36,12 +27,11 @@ import {
 } from './answer'
 import { getBetPointsAndLatestBetTime, getTotalBetCount } from './bets'
 import { MarketContract } from './contract'
-import { getDashboardsToDisplayOnContract } from './supabase/dashboards'
-import { unauthedApi } from './util/api'
+import { type ApiCaller } from './util/api'
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-const retryUnAuthedApi = async <T>(
+const withRetries = async <T>(
   contractSlug: string,
   endpoint: string,
   fetchValue: () => Promise<T>,
@@ -73,17 +63,16 @@ const retryUnAuthedApi = async <T>(
 
 export async function getContractParams(
   contract: Contract,
-  db: SupabaseClient
+  api: ApiCaller
 ): Promise<Omit<ContractParams, 'cash'>> {
   const contractSlug = contract.slug
   const isCpmm1 = contract.mechanism === 'cpmm-1'
   const hasMechanism = contract.mechanism !== 'none'
   const isMulti = isMultiCpmm(contract)
   const isNumber = contract.outcomeType === 'NUMBER'
-  const isPerp = contract.mechanism === 'perp'
   const numberContractBetCount = async () =>
-    retryUnAuthedApi(contractSlug, 'unique-bet-group-count', async () =>
-      unauthedApi('unique-bet-group-count', {
+    withRetries(contractSlug, 'unique-bet-group-count', async () =>
+      api('unique-bet-group-count', {
         contractId: contract.id,
       }).then((res) => res.count)
     )
@@ -101,20 +90,15 @@ export async function getContractParams(
     relatedContracts,
     chartAnnotations,
     topics,
-    dashboards,
   ] = await Promise.all([
     hasMechanism
       ? isNumber
         ? numberContractBetCount()
-        : isPerp
-        ? // Perp trades live in contract_perp_events, not contract_bets, so
-          // the regular count is always 0 for them.
-          getPerpTradeCount(contract.id, db)
-        : getTotalBetCount(contract.id)
+        : getTotalBetCount(contract.id, api)
       : 0,
     hasMechanism
-      ? retryUnAuthedApi(contractSlug, 'bets', () =>
-          unauthedApi('bets', {
+      ? withRetries(contractSlug, 'bets', () =>
+          api('bets', {
             contractId: contract.id,
             limit: 1,
             order: 'desc',
@@ -123,33 +107,36 @@ export async function getContractParams(
         )
       : ([] as Bet[]),
     hasMechanism && !shouldHideGraph(contract)
-      ? getBetPointsAndLatestBetTime(contract as MarketContract, {
-          filterRedemptions: !includeRedemptions,
-          includeZeroShareRedemptions: includeRedemptions,
-          beforeTime: (contract.lastBetTime ?? contract.createdTime) + 1,
-          afterTime: contract.createdTime,
-        })
+      ? getBetPointsAndLatestBetTime(
+          contract as MarketContract,
+          {
+            filterRedemptions: !includeRedemptions,
+            includeZeroShareRedemptions: includeRedemptions,
+            beforeTime: (contract.lastBetTime ?? contract.createdTime) + 1,
+            afterTime: contract.createdTime,
+          },
+          undefined,
+          api
+        )
       : { points: [], latestBetTime: undefined },
-    getRecentTopLevelCommentsAndReplies(db, contract.id, 25),
-    getPinnedComments(db, contract.id),
-    getNumContractComments(contract.id),
-    contract.resolution ? getTopContractMetrics(contract.id, 10, db) : [],
+    getRecentTopLevelCommentsAndReplies(api, contract.id, 25),
+    api('pinned-comments', { contractId: contract.id }),
+    api('comment-count', { contractId: contract.id }).then((r) => r.count),
+    contract.resolution ? getTopContractMetrics(api, contract.id, 10) : [],
     isCpmm1 || isMulti
-      ? getContractMetricsCount(contract.id, db)
-      : isPerp
-      ? getPerpPositionCount(contract.id, db)
+      ? api('market/:id/position-counts', { id: contract.id }).then(
+          (r) => r.total
+        )
       : 0,
-    retryUnAuthedApi(contractSlug, 'get-related-markets', () =>
-      unauthedApi('get-related-markets', {
+    withRetries(contractSlug, 'get-related-markets-by-group', () =>
+      api('get-related-markets-by-group', {
         contractId: contract.id,
         limit: 10,
-        question: contract.question,
-        uniqueBettorCount: contract.uniqueBettorCount,
+        offset: 0,
       })
     ),
-    getChartAnnotations(contract.id, db),
-    getTopicsOnContract(contract.id, db),
-    getDashboardsToDisplayOnContract(contract.slug, contract.creatorId, db),
+    api('market/:id/chart-annotations', { id: contract.id }),
+    api('market/:contractId/groups', { contractId: contract.id }),
   ])
 
   // TODO: getMultiBetPoints breaks NUMBER market time series charts and I think MULTI_NUMERIC as well when they get enough bets
@@ -157,16 +144,8 @@ export async function getContractParams(
   const multiPoints = isMulti ? getMultiBetPoints(allBetPoints, contract) : {}
   const multiPointsString = mapValues(multiPoints, (v) => pointsToBase64(v))
 
-  const ogPoints = isMulti ? [] : binAvg(allBetPoints)
-  const serializedPoints = ogPoints.map((p) => [p.x, p.y] as const)
-  const pointsString = pointsToBase64(serializedPoints)
-  // The social image doesn't need full precision, and its URL should stay short
-  const ogPointsString = pointsToBase64Float32(serializedPoints)
-  // Built before answers are truncated below so big markets rank all of them
-  const ogCardProps = removeUndefinedProps({
-    ...getContractOGProps(contract),
-    points: ogPointsString,
-  })
+  const points = isMulti ? [] : binAvg(allBetPoints)
+  const pointsString = pointsToBase64(points.map((p) => [p.x, p.y] as const))
 
   // Counted before the truncation below. The page loads the rest with the live
   // contract, and until then knows from the count that it doesn't hold them all
@@ -185,7 +164,6 @@ export async function getContractParams(
     contract,
     lastBetTime,
     pointsString,
-    ogCardProps,
     multiPointsString,
     // What the points are known to hold: the response they were made from can
     // be older than the contract above.
@@ -196,7 +174,7 @@ export async function getContractParams(
     totalBets,
     totalAnswers,
     topContractMetrics,
-    relatedContracts: relatedContracts.marketsFromEmbeddings as Contract[],
+    relatedContracts: relatedContracts.groupContracts,
     chartAnnotations,
     pinnedComments,
     topics: orderBy(
@@ -204,8 +182,46 @@ export async function getContractParams(
       (t) => t.importanceScore + (t.privacyStatus === 'public' ? 1 : 0),
       'desc'
     ).map(removeUndefinedProps),
-    dashboards,
   })
+}
+
+// The newest top-level comments with their replies, newest first: just
+// enough threads to reach about `approximateTotalComments` comments.
+async function getRecentTopLevelCommentsAndReplies(
+  api: ApiCaller,
+  contractId: string,
+  approximateTotalComments: number
+) {
+  const { parentComments, replyComments } = await api('comment-threads', {
+    contractId,
+    limit: approximateTotalComments,
+    page: 0,
+  })
+  const repliesByParent = groupBy(
+    orderBy(replyComments, 'createdTime', 'desc'),
+    'replyToCommentId'
+  )
+  const comments: ContractComment[] = []
+  for (const parent of orderBy(parentComments, 'createdTime', 'desc')) {
+    comments.push(parent, ...(repliesByParent[parent.id] ?? []))
+    if (comments.length >= approximateTotalComments) break
+  }
+  return comments
+}
+
+// The summary positions with the most profit, losses after gains.
+async function getTopContractMetrics(
+  api: ApiCaller,
+  contractId: string,
+  limit: number
+) {
+  const metrics = await api('market/:id/positions', {
+    id: contractId,
+    summaryOnly: true,
+    top: limit,
+    bottom: limit,
+  })
+  return orderBy(metrics, (m) => m.profit, 'desc').slice(0, limit)
 }
 
 export const getSingleBetPoints = (

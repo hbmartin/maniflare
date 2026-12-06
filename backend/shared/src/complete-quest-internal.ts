@@ -1,4 +1,4 @@
-import { User } from 'common/user'
+import { isBonusBlocked, User } from 'common/user'
 import { Contract } from 'common/contract'
 import {
   getNextQuestWeekStart,
@@ -9,25 +9,18 @@ import {
   toNotificationQuestType,
 } from 'common/quest'
 import { QuestRewardTxn } from 'common/txn'
-import { runTxnOutsideBetQueue } from 'shared/txn/run-txn'
+import { runTxn } from 'shared/txn/run-txn'
+import { command } from 'shared/coordinator/commands'
 import {
-  createSupabaseClient,
   createSupabaseDirectClient,
   SupabaseDirectClient,
   SupabaseTransaction,
 } from 'shared/supabase/init'
 import { createQuestPayoutNotification } from 'shared/create-notification'
-import { setQuestScoreValue } from 'common/supabase/set-scores'
-import { millisToTs } from 'common/supabase/utils'
-import { pacificStartOfDayMs } from 'common/streak-snapshot'
+import { setQuestScoreValue } from 'shared/supabase/quest-scores'
+import { startOfDayMs } from 'common/streak-snapshot'
 import { HOUR_MS } from 'common/util/time'
-import { log } from 'shared/utils'
-import {
-  getEffectiveBonusMultiplier,
-  resolveEffectiveTier,
-  roundTierBonus,
-} from 'common/supporter-config'
-import { getActiveSupporterEntitlements } from 'shared/supabase/entitlements'
+import { getUser, log } from 'shared/utils'
 
 // Pays the daily sharing quest once the user has shared a question today. Safe
 // to call any number of times, from any request: it pays whenever today's share
@@ -42,24 +35,30 @@ import { getActiveSupporterEntitlements } from 'shared/supabase/entitlements'
 export const completeSharingQuest = async (user: User) => {
   const questType = 'SHARES'
   const { scoreId, requiredCount } = QUEST_DETAILS[questType]
-  const period = getPacificDayPeriod()
+  const period = getDayPeriod()
   // Only the period's own shares: a call that took yesterday's period just
   // before midnight mustn't count a share made after it, or one share would
   // pay both yesterday's reward and today's.
   const count = await getUserShareEventsCount(
     user.id,
-    millisToTs(period.periodStart),
-    millisToTs(period.periodEnd)
+    period.periodStart,
+    period.periodEnd
   )
   // The score shows today's progress in the quests modal. A call that took
   // yesterday's period and counted after midnight mustn't overwrite today's.
-  if (getPacificDayPeriod().periodStart === period.periodStart)
-    await setQuestScoreValue(user.id, scoreId, count, createSupabaseClient())
+  if (getDayPeriod().periodStart === period.periodStart)
+    await setQuestScoreValue(
+      createSupabaseDirectClient(),
+      user.id,
+      scoreId,
+      count
+    )
   log('completing quest', { questType, userId: user.id, count, ...period })
   if (count < requiredCount) return { count }
 
-  // Unlocked pre-check, so users who share many questions a day don't take the
-  // user row lock on every share. awardQuestBonus re-checks under the lock.
+  // A pre-check outside the write coordinator, so users who share many
+  // questions a day don't queue behind trades on every share. awardQuestBonus
+  // checks again inside it.
   const pg = createSupabaseDirectClient()
   const paid = await getQuestTypesPaidForPeriod(pg, user.id, period)
   if (paid.includes(questType)) return { count }
@@ -94,11 +93,11 @@ export const completeMarketCreationQuests = async (
   // Counts this contract even if the query can't see it yet. outcome_type is
   // nullable, and `<> 'POLL'` would drop nulls too.
   const { count } = await pg.one<{ count: number }>(
-    `select count(*)::int + 1 as count from contracts
+    `select count(*) + 1 as count from contracts
     where creator_id = $1
-    and created_time >= millis_to_ts($2)
-    and created_time < millis_to_ts($3)
-    and outcome_type is distinct from 'POLL'
+    and created_time >= $2
+    and created_time < $3
+    and outcome_type is not 'POLL'
     and id != $4`,
     [user.id, weekStart, getNextQuestWeekStart(weekStart), contract.id]
   )
@@ -109,10 +108,10 @@ export const completeMarketCreationQuests = async (
   // The score only shows the current week's progress in the quests modal.
   if (weekStart === getQuestWeekStart()) {
     await setQuestScoreValue(
+      createSupabaseDirectClient(),
       user.id,
       QUEST_DETAILS.MARKETS_CREATED.scoreId,
-      count,
-      createSupabaseClient()
+      count
     )
   }
   await payMarketCreationQuests(user, weekStart, count)
@@ -144,8 +143,9 @@ const payMarketCreationQuests = async (
   weekStart: number,
   count: number
 ) => {
-  // Unlocked pre-check, so prolific creators don't take the user row lock on
-  // every question. awardQuestBonus re-checks under the lock.
+  // A pre-check outside the write coordinator, so prolific creators don't
+  // queue behind trades on every question. awardQuestBonus checks again
+  // inside it.
   const unpaid = await getUnpaidMarketCreationQuests(
     createSupabaseDirectClient(),
     user.id,
@@ -188,13 +188,13 @@ const notifyQuestPayout = async (
 // The day or week a quest reward pays for, as epoch ms [start, end).
 type QuestPeriod = { periodStart: number; periodEnd: number }
 
-// The Pacific calendar day containing `now`: 23 or 25 hours long on the DST
+// The calendar day (instance timezone) containing `now`: 23 or 25 hours long on the DST
 // changes. 36 hours past its start is always inside the next day.
-const getPacificDayPeriod = (now: Date = new Date()): QuestPeriod => {
-  const periodStart = pacificStartOfDayMs(now)
+const getDayPeriod = (now: Date = new Date()): QuestPeriod => {
+  const periodStart = startOfDayMs(now)
   return {
     periodStart,
-    periodEnd: pacificStartOfDayMs(new Date(periodStart + 36 * HOUR_MS)),
+    periodEnd: startOfDayMs(new Date(periodStart + 36 * HOUR_MS)),
   }
 }
 
@@ -213,15 +213,15 @@ const weekPeriod = (weekStart: number): QuestPeriod => ({
 // rolling deploy), an older instance can pay a period just after it ended, and
 // this code can't tell that reward from the next period's and may pay the
 // period again. So the whole rollout, until no instance on older code is
-// still serving requests, must stay outside 23:50 to 00:10 Pacific, and for
-// the weekly creation quests, away from Monday 00:00 Pacific.
+// still serving requests, must stay outside 23:50 to 00:10 in the instance timezone, and for
+// the weekly creation quests, away from Monday 00:00 there.
 const PAID_FOR_PERIOD_SQL = `
-  created_time >= millis_to_ts($/periodStart/)
+  created_time >= $/periodStart/
   and (
-    (data->'data'->>'periodStart')::bigint = $/periodStart/
+    data ->> '$.data.periodStart' = $/periodStart/
     or (
-      data->'data'->>'periodStart' is null
-      and created_time < millis_to_ts($/periodEnd/)
+      data ->> '$.data.periodStart' is null
+      and created_time < $/periodEnd/
     )
   )`
 
@@ -231,7 +231,7 @@ const getQuestTypesPaidForPeriod = async (
   period: QuestPeriod
 ) =>
   await pg.map(
-    `select distinct data->'data'->>'questType' as quest_type from txns
+    `select distinct data ->> '$.data.questType' as quest_type from txns
     where to_id = $/userId/
     and category = 'QUEST_REWARD'
     and ${PAID_FOR_PERIOD_SQL}`,
@@ -240,88 +240,72 @@ const getQuestTypesPaidForPeriod = async (
   )
 
 // Pays the quest's reward once per period. Returns null if it already paid out
-// for the period, and no txn if the tier multiplier makes the reward zero.
-//
-// Takes only the user row, waiting for it with nothing else held, and pays
-// outside the bets queue, so it can't deadlock with other payments:
-// - It must not wait for the user's queue slot while holding the row. A bet of
-//   the user's can hold that slot while waiting for the row. (Until 2026-11,
-//   runTxnFromBank queued inside this transaction, and the queue's 10 second
-//   expiry then failed the payout with a 503.)
-// - It must not wait for the row while holding the slot. Cash conversion and
-//   in-app purchases hold the row between two queued txns.
-// A bet that read this user's row before the payout committed may retry on a
-// serialization error, as it already would for a payout from another API
-// process.
-const awardQuestBonus = async (
+// for the period, and no txn if the multiplier makes the reward zero. Runs in
+// the write coordinator, so two calls for one period can't both pay.
+const awardQuestBonus = (
   user: User,
   questType: QuestType,
   period: QuestPeriod
-) => {
-  const pg = createSupabaseDirectClient()
-  return await pg.tx(async (tx) => {
-    // Lock the user row to serialize concurrent quest reward grants for this
-    // user, including across API instances. Without it, two concurrent calls
-    // (or two questions created at once) can both pass the check below and
-    // both pay.
-    await tx.oneOrNone(`select 1 from users where id = $1 for no key update`, [
-      user.id,
-    ])
-    const paid = await getQuestTypesPaidForPeriod(tx, user.id, period)
-    if (paid.includes(questType)) return null
+) => payQuestReward({ userId: user.id, questType, period }, { uid: user.id })
 
-    // Fetch user's supporter entitlements for bonus multiplier
-    const entitlements = await getActiveSupporterEntitlements(tx, user.id)
+export const payQuestReward = command(
+  'quest-reward',
+  async ({
+    userId,
+    questType,
+    period,
+  }: {
+    userId: string
+    questType: QuestType
+    period: QuestPeriod
+  }) => {
+    const pg = createSupabaseDirectClient()
+    const user = await getUser(userId, pg)
+    if (!user) return null
+    return await pg.tx(async (tx) => {
+      const paid = await getQuestTypesPaidForPeriod(tx, user.id, period)
+      if (paid.includes(questType)) return null
 
-    // Resolve effective tier (account standing + subscription) and apply
-    // its multiplier.
-    const effectiveTier = resolveEffectiveTier({
-      entitlements,
-      bonusEligibility: user.bonusEligibility,
+      // Bonus-blocked users (e.g. super-banned) earn a reduced 0.2x.
+      const questMultiplier = isBonusBlocked(user) ? 0.2 : 1
+      const { rewardAmount: baseReward, requiredCount } =
+        QUEST_DETAILS[questType]
+      const rewardAmount = Math.round(baseReward * questMultiplier * 100) / 100
+      // runTxn rejects non-positive amounts.
+      if (!(rewardAmount > 0)) return { txn: undefined, bonusAmount: 0 }
+
+      const bonusTxnData = {
+        questType,
+        // The quest's required count, not the count seen.
+        questCount: requiredCount,
+        periodStart: period.periodStart,
+        questMultiplier,
+      }
+
+      const bonusTxn: Omit<QuestRewardTxn, 'id' | 'createdTime'> = {
+        fromId: 'BANK',
+        fromType: 'BANK',
+        toId: user.id,
+        toType: 'USER',
+        amount: rewardAmount,
+        token: 'M$',
+        category: 'QUEST_REWARD',
+        data: bonusTxnData,
+      }
+      const txn = await runTxn(tx, bonusTxn)
+      return { txn, bonusAmount: rewardAmount }
     })
-    const questMultiplier = getEffectiveBonusMultiplier(effectiveTier, 'quest')
-    const { rewardAmount: baseReward, requiredCount } = QUEST_DETAILS[questType]
-    const rewardAmount = roundTierBonus(baseReward * questMultiplier)
-    // runTxn rejects non-positive amounts (flagged accounts earn 0x).
-    if (!(rewardAmount > 0)) return { txn: undefined, bonusAmount: 0 }
-
-    const bonusTxnData = {
-      questType,
-      // The quest's required count, not the count seen, as every reward before
-      // periodStart did: API instances still on older code during a deploy
-      // only treat a SHARES or MARKETS_CREATED reward with questCount 1 as
-      // already paid.
-      questCount: requiredCount,
-      periodStart: period.periodStart,
-      effectiveTier,
-      questMultiplier,
-      supporterBonus: questMultiplier > 1,
-    }
-
-    const bonusTxn: Omit<QuestRewardTxn, 'id' | 'createdTime'> = {
-      fromId: 'BANK',
-      fromType: 'BANK',
-      toId: user.id,
-      toType: 'USER',
-      amount: rewardAmount,
-      token: 'M$',
-      category: 'QUEST_REWARD',
-      data: bonusTxnData,
-    }
-    // Locking is done above, so don't queue.
-    const txn = await runTxnOutsideBetQueue(tx, bonusTxn)
-    return { txn, bonusAmount: rewardAmount }
-  })
-}
+  }
+)
 
 export async function getUserShareEventsCount(
   userId: string,
-  startTs: string,
-  endTs: string
+  startTs: number,
+  endTs: number
 ) {
   const pg = createSupabaseDirectClient()
   const res = await pg.one(
-    `select count(*)::int from user_contract_interactions
+    `select count(*) as count from user_contract_interactions
                 where user_id = $1 and name = 'page share'
                   and created_time >= $2
                   and created_time < $3`,

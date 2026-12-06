@@ -28,7 +28,8 @@ import { LuShare } from 'react-icons/lu'
 import { Input } from 'web/components/widgets/input'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { api } from 'web/lib/api/api'
-import { firebaseLogin, User } from 'web/lib/firebase/users'
+import { goToSignIn } from 'web/lib/auth/client'
+import { User } from 'common/user'
 import { track, withTracking } from 'web/lib/service/analytics'
 import { Button } from '../buttons/button'
 import { getAnswerColor } from '../charts/contract/choice'
@@ -37,7 +38,6 @@ import { Row } from '../layout/row'
 import { BinaryOutcomeLabel, PseudoNumericOutcomeLabel } from '../outcome-label'
 import { AmountInput, BuyAmountInput } from '../widgets/amount-input'
 import DropdownMenu from '../widgets/dropdown-menu'
-import { InfoTooltip } from '../widgets/info-tooltip'
 import { ProbabilitySlider } from '../widgets/probability-input'
 import { SliderColor } from '../widgets/slider'
 import { MoneyDisplay } from './money-display'
@@ -111,7 +111,7 @@ export default function LimitOrderPanel(props: {
   )
   const [error, setError] = useState<string | undefined>()
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const betDeps = useRef<LimitBet[]>()
+  const betDeps = useRef<LimitBet[] | undefined>(undefined)
   const initTimeInMs = Number(Date.now() + (expiration ?? 5 * MINUTE_MS))
   const initDate = dayjs(initTimeInMs).format('YYYY-MM-DD')
   const initTime = dayjs(initTimeInMs).format('HH:mm')
@@ -577,13 +577,6 @@ export default function LimitOrderPanel(props: {
                   <>
                     Max {!hideYesNo && <BinaryOutcomeLabel outcome={outcome} />}{' '}
                     payout
-                    {isCashContract && (
-                      <InfoTooltip
-                        text="Manifold takes a 10% cut of profits on sweepstakes markets."
-                        className="text-ink-600 ml-1 mt-0.5"
-                        size="sm"
-                      />
-                    )}
                   </>
                 )}
               </div>
@@ -768,9 +761,13 @@ export default function LimitOrderPanel(props: {
             <Button
               color={outcome === 'NO' ? 'red' : 'green'}
               size="xl"
-              onClick={withTracking(firebaseLogin, 'login from bet panel', {
-                token: contract.token,
-              })}
+              onClick={withTracking(
+                () => goToSignIn(),
+                'login from bet panel',
+                {
+                  token: contract.token,
+                }
+              )}
               className="mb-2 flex-grow"
             >
               Sign up to {TRADE_TERM}

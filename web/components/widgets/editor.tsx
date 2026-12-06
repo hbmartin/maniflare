@@ -35,6 +35,7 @@ import {
   insertLinkPreviews,
 } from 'web/components/editor/link-preview-node-view'
 import { Row } from 'web/components/layout/row'
+import { ErrorBoundary } from 'web/components/widgets/error-boundary'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { safeLocalStorage } from 'web/lib/util/local'
 
@@ -288,7 +289,15 @@ function RichContent(props: {
         String.raw`empty:prose-p:after:content-["\00a0"]` // make empty paragraphs have height
       )}
     >
-      {jsxContent}
+      <ErrorBoundary
+        fallback={
+          <span className="text-ink-500 italic">
+            This content couldn't be shown.
+          </span>
+        }
+      >
+        {jsxContent}
+      </ErrorBoundary>
     </div>
   )
 }

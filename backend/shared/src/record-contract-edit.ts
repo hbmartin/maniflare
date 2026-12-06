@@ -33,11 +33,12 @@ export const recordContractEdit = async (
         'This was resolved at the same moment as an earlier resolution. Please try again.'
       )
   }
+  // With a key, a second edit under it fails the insert, and the batch it is
+  // staged in, rather than going unrecorded.
   await pg.none(
     `insert into contract_edits
             (contract_id, editor_id, data, updated_keys, idempotency_key)
-            values ($1, $2, $3, $4, $5)
-            on conflict do nothing`,
+            values ($1, $2, $3, $4, $5)`,
     [contract.id, editorId, contract, updatedKeys, idempotencyKey ?? null]
   )
 }

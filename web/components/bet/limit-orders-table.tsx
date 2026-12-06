@@ -13,7 +13,7 @@ import { Avatar } from '../widgets/avatar'
 import { Modal, MODAL_CLASS } from '../layout/modal'
 import { Tooltip } from '../widgets/tooltip'
 import { api } from 'web/lib/api/api'
-import { User } from 'web/lib/firebase/users'
+import { User } from 'common/user'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { OrderTable } from './order-book'
 import { OutcomeLabel } from '../outcome-label'
@@ -30,8 +30,6 @@ import { ChoicesToggleGroup } from '../widgets/choices-toggle-group'
 import { Row } from '../layout/row'
 import { PencilIcon } from '@heroicons/react/solid'
 import { useLiveContract } from 'web/hooks/use-contract'
-import { getContracts } from 'common/supabase/contracts'
-import { db } from 'web/lib/supabase/db'
 import { SweepiesCoin } from 'web/public/custom-components/sweepiesCoin'
 import { linkClass } from '../widgets/site-link'
 import { DocumentDuplicateIcon } from '@heroicons/react/outline'
@@ -84,7 +82,7 @@ export function LimitOrdersTable(props: {
     }
   )
   const [limitUpdates, setLimitUpdates] = useState<LimitBet[]>([])
-  listenToUserOrders(user.id, setLimitUpdates, true)
+  listenToUserOrders(user.id, setLimitUpdates, true, isYourBets)
   const allLimitBets = uniqBy([...limitUpdates, ...(data?.bets ?? [])], 'id')
   const [missingContracts, setMissingContracts] = useState<MarketContract[]>([])
   const contracts = [...(data?.contracts ?? []), ...missingContracts]
@@ -93,7 +91,7 @@ export function LimitOrdersTable(props: {
       .map((b) => b.contractId)
       .filter((id) => !contracts.find((c) => c.id === id))
     if (missingContractIds.length > 0) {
-      getContracts(db, missingContractIds).then((c) =>
+      api('markets-by-ids', { ids: missingContractIds }).then((c) =>
         setMissingContracts(c as MarketContract[])
       )
     }
@@ -277,46 +275,51 @@ export function LimitOrdersTable(props: {
     <Col className={clsx(className, 'w-full')}>
       <div className="bg-canvas-0 grid-cols-16 sticky top-10 z-10 mb-1 grid gap-2 text-sm font-semibold sm:top-0">
         <div className="col-span-3">Price</div>
-        <div
+        <button
+          type="button"
           className="col-span-2 mr-1 flex cursor-pointer items-center justify-end sm:mr-0 "
           onClick={() => onSetSort('createTime')}
         >
           Created
           {sort.field === 'createTime' &&
             (sort.direction === 'asc' ? <BiCaretUp /> : <BiCaretDown />)}
-        </div>
-        <div
+        </button>
+        <button
+          type="button"
           className="col-span-2 flex cursor-pointer items-center justify-end"
           onClick={() => onSetSort('expiryTime')}
         >
           Expires
           {sort.field === 'expiryTime' &&
             (sort.direction === 'asc' ? <BiCaretUp /> : <BiCaretDown />)}
-        </div>
-        <div
+        </button>
+        <button
+          type="button"
           className="col-span-2 flex cursor-pointer items-center justify-end"
           onClick={() => onSetSort('updateTime')}
         >
           Fill
           {sort.field === 'updateTime' &&
             (sort.direction === 'asc' ? <BiCaretUp /> : <BiCaretDown />)}
-        </div>
-        <div
+        </button>
+        <button
+          type="button"
           className="col-span-4 flex cursor-pointer items-center justify-end sm:col-span-2"
           onClick={() => onSetSort('remainingAmount')}
         >
           Remaining
           {sort.field === 'remainingAmount' &&
             (sort.direction === 'asc' ? <BiCaretUp /> : <BiCaretDown />)}
-        </div>
-        <div
+        </button>
+        <button
+          type="button"
           className="col-span-2 hidden cursor-pointer items-center justify-end sm:flex"
           onClick={() => onSetSort('priceDiff')}
         >
           Price ∆
           {sort.field === 'priceDiff' &&
             (sort.direction === 'asc' ? <BiCaretUp /> : <BiCaretDown />)}
-        </div>
+        </button>
         <div className="col-span-3 flex justify-end sm:col-span-2"></div>
       </div>
 

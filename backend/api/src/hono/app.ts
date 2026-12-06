@@ -1,0 +1,109 @@
+import { Hono, type Context } from 'hono'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
+
+import type { APIPath } from 'common/api/schema'
+import { APIError } from 'common/api/utils'
+import { apiKeyFromHeaders } from 'shared/auth/options'
+import { log } from 'shared/monitoring/log'
+import type { APIHandler } from '../helpers/api-handler'
+import { coordinated, isCoordinated } from '../coordinator'
+import { unsubscribe } from '../unsubscribe'
+import { workerHandlers } from '../worker-routes'
+import { getAuth, requireMember, type AppEnv } from './auth'
+import { serveMedia, upload } from './media'
+import { connectRealtime } from './realtime'
+import { registerEndpoint } from './typed-endpoint'
+
+const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS']
+
+const setApiHeaders = (headers: Headers) => {
+  headers.set('x-content-type-options', 'nosniff')
+  headers.set('referrer-policy', 'strict-origin-when-cross-origin')
+}
+
+/** The API at /api, realtime updates at /ws, and uploaded files at /media. */
+export function createApiApp() {
+  const root = new Hono<AppEnv>()
+  const app = new Hono<AppEnv>()
+  root.onError(onError)
+  app.onError(onError)
+
+  root.notFound((c) =>
+    c.json({ message: `No API route ${c.req.method} ${c.req.path}` }, 404)
+  )
+
+  app.use('*', async (c, next) => {
+    // Defense in depth beside the SameSite=Lax session cookie: a write sent
+    // from another site's page is refused. A script with an API key and the
+    // pages' own server-side calls send no Origin. The unsubscribe link is
+    // signed, and mail providers post to it from anywhere.
+    const origin = c.req.header('origin')
+    if (
+      origin &&
+      !SAFE_METHODS.includes(c.req.method) &&
+      origin !== new URL(c.req.url).origin &&
+      c.req.path !== '/api/unsubscribe'
+    )
+      throw new APIError(403, 'A request from another site is refused')
+    await next()
+    try {
+      setApiHeaders(c.res.headers)
+    } catch {
+      // Headers that can't change (Response.redirect's): set on a copy.
+      c.res = new Response(c.res.body, c.res)
+      setApiHeaders(c.res.headers)
+    }
+  })
+
+  app.get('/health', (c) => c.json({ ok: true }))
+
+  app.on(['GET', 'POST'], '/auth/*', async (c) => {
+    // An API key stands for a session on the API's endpoints. Here it would
+    // be one too (enableSessionForAPIKeys), and could make more keys or end
+    // the owner's sessions: sign-in and keys are for the signed-in browser.
+    if (apiKeyFromHeaders(c.req.raw.headers))
+      throw new APIError(403, 'An API key cannot be used for /api/auth')
+    if (c.req.path.startsWith('/api/auth/api-key/')) await requireMember(c)
+    return getAuth(c).handler(c.req.raw)
+  })
+
+  app.post('/upload', upload)
+
+  // Links in emails: signed, so they work without a session.
+  app.on(['GET', 'POST'], '/unsubscribe', (c) => unsubscribe(c.req.raw))
+
+  for (const [name, handler] of Object.entries(workerHandlers)) {
+    const path = name as APIPath
+    registerEndpoint(
+      app,
+      path,
+      isCoordinated(path)
+        ? coordinated(path, handler as APIHandler<APIPath>)
+        : (handler as APIHandler<APIPath>)
+    )
+  }
+
+  root.route('/api', app)
+  root.get('/ws', connectRealtime)
+  root.get('/media/*', serveMedia)
+  return root
+}
+
+function onError(error: Error, c: Context<AppEnv>) {
+  if (error instanceof APIError) {
+    const output: { message: string; details?: unknown } = {
+      message: error.message,
+    }
+    if (error.details != null) output.details = error.details
+    return c.json(output, error.code as ContentfulStatusCode)
+  }
+  // The stack goes to the logs only, never to the client.
+  log.error(error)
+  return c.json(
+    {
+      message:
+        'An unexpected error occurred. Please try again, and report it if it persists.',
+    },
+    500
+  )
+}

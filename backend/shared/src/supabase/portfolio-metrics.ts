@@ -1,6 +1,5 @@
-import { millisToTs } from 'common/supabase/utils'
+import { convertPortfolioHistory } from 'common/db/convert'
 import { SupabaseDirectClient } from './init'
-import { convertPortfolioHistory } from 'common/supabase/portfolio-metrics'
 
 export async function getPortfolioHistory(
   userId: string,
@@ -16,7 +15,7 @@ export async function getPortfolioHistory(
     order by ts
     limit $3
     `,
-    [userId, millisToTs(start), limit],
+    [userId, start, limit],
     convertPortfolioHistory
   )
 }

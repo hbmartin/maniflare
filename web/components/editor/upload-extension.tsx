@@ -1,7 +1,7 @@
 import { Editor, Extension } from '@tiptap/core'
 import toast from 'react-hot-toast'
 import { useMutation } from 'web/hooks/use-mutation'
-import { uploadPublicImage } from 'web/lib/firebase/storage'
+import { uploadPublicImage } from 'web/lib/api/upload'
 
 export const Upload = Extension.create({
   name: 'upload',

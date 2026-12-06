@@ -35,8 +35,6 @@ import {
   tradingAllowed,
 } from 'common/contract'
 import { ContractMetric, isSummary } from 'common/contract-metric'
-import { isAdminId, isModId } from 'common/envs/constants'
-import { canStaffAddSportsAnswers } from 'common/sports'
 import { User } from 'common/user'
 import { buildArray } from 'common/util/array'
 import { floatingEqual } from 'common/util/math'
@@ -65,7 +63,7 @@ import { useIsClient } from 'web/hooks/use-is-client'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { useAllSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
-import { useDisplayUserByIdOrAnswer } from 'web/hooks/use-user-supabase'
+import { useDisplayUserByIdOrAnswer } from 'web/hooks/use-users'
 import { api, editAnswerCpmm, updateMarket } from 'web/lib/api/api'
 import {
   OrderBookPanel,
@@ -89,6 +87,7 @@ import {
   CreatorAndAnswerLabel,
 } from './answer-components'
 import { SearchCreateAnswerPanel } from './create-answer-panel'
+import { isAdminOrMod } from 'common/user'
 
 // the offset in which the top of answers is visible
 const SCROLL_OFFSET = 100
@@ -227,8 +226,7 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
       !userHasAnyBan &&
       (addAnswersMode === 'ANYONE' ||
         (addAnswersMode === 'ONLY_CREATOR' &&
-          (user.id === contract.creatorId ||
-            canStaffAddSportsAnswers(contract, user.id)))) &&
+          user.id === contract.creatorId)) &&
       tradingAllowed(contract) &&
       !privateUser?.blockedByUserIds.includes(contract.creatorId) &&
       unresolvedAnswers.length < getMaximumAnswers(shouldAnswersSumToOne)
@@ -919,8 +917,7 @@ export function canEditAnswer(
   return (
     user &&
     !answer.isOther &&
-    (isAdminId(user.id) ||
-      isModId(user.id) ||
+    (isAdminOrMod(user) ||
       user.id === contract.creatorId ||
       user.id === answer.userId)
   )

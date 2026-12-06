@@ -1,27 +1,26 @@
-import { type APIHandler } from './helpers/endpoint'
+import {
+  displayUserColumns,
+  toDisplayUser,
+  type DisplayUserRow,
+} from 'common/db/display-user'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { removeNullOrUndefinedProps } from 'common/util/object'
+import { type APIHandler } from './helpers/endpoint'
 
 export const getUsersByIds: APIHandler<'users/by-id'> = async (props) => {
   const pg = createSupabaseDirectClient()
-  const users = await pg.manyOrNone(
-    `select id, name, username, is_bot as "isBot", data->>'avatarUrl' as "avatarUrl", data->'isBannedFromPosting' as "isBannedFromPosting"
-     from users
-     where id = any($1)`,
+  const users = await pg.manyOrNone<DisplayUserRow>(
+    `select ${displayUserColumns()} from users where id in ($1:list)`,
     [props.ids]
   )
-  return users.map((user) => removeNullOrUndefinedProps(user))
+  return users.map(toDisplayUser)
 }
 
 export const getUserBalancesByIds: APIHandler<'users/by-id/balance'> = async (
   props
 ) => {
   const pg = createSupabaseDirectClient()
-  const users = await pg.manyOrNone(
-    `select id, balance
-     from users
-     where id = any($1)`,
+  return await pg.manyOrNone<{ id: string; balance: number }>(
+    `select id, balance from users where id in ($1:list)`,
     [props.ids]
   )
-  return users.map((user) => removeNullOrUndefinedProps(user))
 }

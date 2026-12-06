@@ -37,7 +37,7 @@ export function DeleteTopicModal(props: {
       {privacyStatus === 'public' && (
         <p className="mb-2">
           Topics should only be deleted if they are low quality or duplicate.
-          Ask @moderators on discord if you aren't sure.
+          Ask a moderator if you aren't sure.
         </p>
       )}
       <p className="mb-2">

@@ -2,10 +2,10 @@ import { useState, useEffect } from 'react'
 import { PointerMode } from 'web/components/charts/helpers'
 import { useUser } from 'web/hooks/use-user'
 import { Contract } from 'common/contract'
-import { isAdminId, isModId } from 'common/envs/constants'
-import { ChartAnnotation } from 'common/supabase/chart-annotations'
+import { ChartAnnotation } from 'common/chart-annotation'
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import { sortBy } from 'lodash'
+import { isAdminOrMod } from 'common/user'
 
 export const useAnnotateChartTools = (
   contract: Contract,
@@ -46,8 +46,7 @@ export const useAnnotateChartTools = (
   })
 
   const enableAdd =
-    user &&
-    (user.id === contract.creatorId || isModId(user.id) || isAdminId(user.id))
+    user && (user.id === contract.creatorId || isAdminOrMod(user))
   // Can only annotate because the user is a mod or admin
   const addIsModAction = !!enableAdd && user?.id !== contract.creatorId
 

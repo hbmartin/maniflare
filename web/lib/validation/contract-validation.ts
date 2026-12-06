@@ -184,13 +184,14 @@ export function validateContractForm(
       } else {
         const nonEmptyAnswers = answers.filter((a) => a.trim().length > 0)
 
-        // Check midpoints are generated and match the number of non-empty answers
+        // Check every non-empty range has a midpoint
         if (
           !state.midpoints ||
           state.midpoints.length < nonEmptyAnswers.length ||
           state.midpoints.some((m) => !Number.isFinite(m))
         ) {
-          errors.answers = 'Please wait for numeric buckets to generate'
+          errors.answers =
+            'Each range needs a number, like "10 - 20" or "Above 50"'
         } else if (nonEmptyAnswers.length < MIN_ANSWERS) {
           errors.answers = `At least ${MIN_ANSWERS} non-empty answers are required`
         }
@@ -208,13 +209,14 @@ export function validateContractForm(
       } else {
         const nonEmptyAnswers = answers.filter((a) => a.trim().length > 0)
 
-        // Check midpoints are generated and match the number of non-empty answers
+        // Check every non-empty range has a midpoint
         if (
           !state.midpoints ||
           state.midpoints.length < nonEmptyAnswers.length ||
           state.midpoints.some((m) => !Number.isFinite(m))
         ) {
-          errors.answers = 'Please wait for date buckets to generate'
+          errors.answers =
+            'Each range needs a date, like "2026", "Q1 2026", "Jan 2026" or "Before 2027"'
         } else if (nonEmptyAnswers.length < MIN_ANSWERS) {
           errors.answers = `At least ${MIN_ANSWERS} non-empty answers are required`
         }

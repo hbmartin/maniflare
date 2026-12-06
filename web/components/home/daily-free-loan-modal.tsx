@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { getBenefit } from 'common/supporter-config'
+import { FREE_LOAN_POSITION_PERCENT } from 'common/loans'
 import { User } from 'common/user'
 import { formatMoney } from 'common/util/format'
 import { GiOpenChest, GiTwoCoins } from 'react-icons/gi'
@@ -44,10 +44,6 @@ export function DailyFreeLoanModal(props: {
     freeLoanData.totalLoan >= freeLoanData.maxLoan && freeLoanData.maxLoan > 0
   const noEligiblePositions =
     !alreadyClaimedToday && !atMaxLoanLimit && freeLoanAvailable < 1
-  // Perps don't back loans, so a perp-only portfolio reads as "no positions".
-  // Say why instead of telling them to invest when they already have.
-  const perpValueExcluded = freeLoanData.perpValueExcluded ?? 0
-  const onlyPerpPositions = noEligiblePositions && perpValueExcluded >= 1
 
   return (
     <Modal open={isOpen} setOpen={setOpen} size="md">
@@ -167,22 +163,6 @@ export function DailyFreeLoanModal(props: {
                   🔒 Max loan ({formatMoney(freeLoanData.maxLoan)}) reached.
                   Repay some to unlock more.
                 </>
-              ) : onlyPerpPositions ? (
-                <>
-                  📊 Your {formatMoney(perpValueExcluded)} in{' '}
-                  <Tooltip text="Perps are already leveraged and can be liquidated to zero, so they don't earn or back loans.">
-                    <span className="cursor-help underline decoration-dotted">
-                      perps
-                    </span>
-                  </Tooltip>{' '}
-                  doesn't earn daily loans. Trade an{' '}
-                  <Tooltip text="Listed, ranked markets with 10+ traders that are 24+ hours old">
-                    <span className="cursor-help underline decoration-dotted">
-                      eligible market
-                    </span>
-                  </Tooltip>{' '}
-                  to start earning!
-                </>
               ) : noEligiblePositions ? (
                 <>
                   📊 Invest in{' '}
@@ -211,10 +191,7 @@ export function DailyFreeLoanModal(props: {
             <div className="bg-canvas-50 flex-1 rounded-lg p-3 text-center">
               <div className="mb-1 text-2xl">📈</div>
               <p className="text-ink-700 text-xs font-medium">
-                {Math.round(
-                  getBenefit(user.entitlements, 'freeLoanRate') * 100
-                )}
-                % of positions
+                {Math.round(FREE_LOAN_POSITION_PERCENT * 100)}% of positions
               </p>
               <p className="text-ink-500 text-xs">daily</p>
             </div>

@@ -1,20 +1,19 @@
 import { TrashIcon } from '@heroicons/react/solid'
-import router from 'next/router'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { auth } from 'web/lib/firebase/users'
 import { ConfirmationButton } from '../buttons/confirmation-button'
 import { Col } from '../layout/col'
 import { Input } from '../widgets/input'
 import { Title } from '../widgets/title'
 import { api } from 'web/lib/api/api'
+import { signOut } from 'web/lib/auth/client'
 
 export function DeleteYourselfButton(props: { username: string }) {
   const { username } = props
 
   const deleteAccount = async () => {
+    // Deactivates the account, which ends its sessions.
     await api('me/delete', { username })
-    await auth.signOut()
   }
 
   const [deleteAccountConfirmation, setDeleteAccountConfirmation] = useState('')
@@ -23,26 +22,26 @@ export function DeleteYourselfButton(props: { username: string }) {
     <ConfirmationButton
       openModalBtn={{
         className: 'p-2',
-        label: 'Permanently delete this account',
+        label: 'Deactivate this account',
         icon: <TrashIcon className="mr-1 h-5 w-5" />,
         color: 'red',
       }}
       submitBtn={{
-        label: 'Delete account',
+        label: 'Deactivate account',
         color:
-          deleteAccountConfirmation == 'delete my account' ? 'red' : 'gray',
+          deleteAccountConfirmation == 'deactivate my account' ? 'red' : 'gray',
       }}
       onSubmitWithSuccess={async () => {
-        if (deleteAccountConfirmation == 'delete my account') {
+        if (deleteAccountConfirmation == 'deactivate my account') {
           toast
             .promise(deleteAccount(), {
-              loading: 'Deleting account...',
+              loading: 'Deactivating account...',
               success: () => {
-                router.push('/')
-                return 'Account deleted'
+                signOut()
+                return 'Account deactivated'
               },
               error: () => {
-                return 'Failed to delete account'
+                return 'Failed to deactivate account'
               },
             })
             .then(() => {
@@ -58,17 +57,16 @@ export function DeleteYourselfButton(props: { username: string }) {
       <Col>
         <Title>Are you sure?</Title>
         <div className="mb-2">
-          Deleting your account means you will no longer be able to use your
-          account.
+          You'll be signed out and won't be able to sign in again. Only an Admin
+          can reactivate your account.
         </div>
         <div className="mb-6">
-          Your profile will be deleted, but people may still see your username,
-          trades, and comments on markets. Please consider changing your
-          username before deleting to mitigate this.
+          Other members will still see your username, trades, and comments on
+          markets. Consider changing your username first.
         </div>
         <Input
           type="text"
-          placeholder="Type 'delete my account' to confirm"
+          placeholder="Type 'deactivate my account' to confirm"
           className="w-full"
           value={deleteAccountConfirmation}
           onChange={(e) => setDeleteAccountConfirmation(e.target.value)}

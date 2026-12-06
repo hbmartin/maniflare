@@ -1,5 +1,5 @@
-import { runTransactionWithRetries } from 'shared/transact-with-retries'
 import { removeContractLiquidityInTx } from 'shared/remove-contract-liquidity'
+import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIError, type APIHandler } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 
@@ -21,7 +21,9 @@ export const removeContractLiquidity = async (
   totalAmount: number,
   userId: string
 ) => {
-  const written = await runTransactionWithRetries(async (tx) => {
+  // In the write coordinator.
+  const pg = createSupabaseDirectClient()
+  const written = await pg.tx(async (tx) => {
     const result = await removeContractLiquidityInTx(tx, {
       contractId,
       userId,

@@ -1,22 +1,17 @@
 import { XIcon } from '@heroicons/react/outline'
-import { getPerpTicker } from 'common/perps/ticker'
+import { APIResponse } from 'common/api/schema'
 import { User } from 'common/user'
 import Link from 'next/link'
 import { memo, useEffect, useState } from 'react'
 import { TextButton } from 'web/components/buttons/text-button'
 import { Col } from 'web/components/layout/col'
 import { Modal } from 'web/components/layout/modal'
-import { PerpTickerBadge } from 'web/components/perps/perp-market-badge'
 import { Row } from 'web/components/layout/row'
 import { Input } from 'web/components/widgets/input'
+import { api } from 'web/lib/api/api'
 import { withTracking } from 'web/lib/service/analytics'
-import {
-  getLikedContracts,
-  getLikedContractsCount,
-  unreact,
-} from 'web/lib/supabase/reactions'
 
-type SearchLikedContent = Awaited<ReturnType<typeof getLikedContracts>>[number]
+type SearchLikedContent = APIResponse<'get-liked-markets'>['markets'][number]
 
 // Note: this button does NOT live update
 export const UserLikedContractsButton = memo(
@@ -29,14 +24,15 @@ export const UserLikedContractsButton = memo(
     >(undefined)
     const [likedContentCount, setLikedContentCount] = useState(0)
     const [query, setQuery] = useState('')
+    // One call gives the count and the likes (the latest 1000).
     useEffect(() => {
-      getLikedContractsCount(user.id).then(setLikedContentCount)
+      api('get-liked-markets', { userId: user.id }).then(
+        ({ markets, count }) => {
+          setLikedContentCount(count)
+          setLikedContent(markets)
+        }
+      )
     }, [user.id])
-
-    useEffect(() => {
-      if (!isOpen || likedContent !== undefined) return
-      getLikedContracts(user.id).then(setLikedContent)
-    }, [likedContent, isOpen, user.id])
 
     // filter by query
     const filteredLikedContent = likedContent?.filter((c) => {
@@ -78,23 +74,18 @@ export const UserLikedContractsButton = memo(
                       href={`/market/${contract.slug}`}
                       className={'text-primary-700 line-clamp-2 text-sm'}
                     >
-                      {contract.outcome_type === 'PERP' && (
-                        <PerpTickerBadge
-                          ticker={getPerpTicker({
-                            ticker: contract.ticker ?? undefined,
-                            oracleFeedId: contract.oracle_feed_id ?? undefined,
-                            slug: contract.slug ?? undefined,
-                          })}
-                          className="mr-1"
-                        />
-                      )}
                       {contract.question}
                     </Link>
                   </Col>
                   <XIcon
                     className="ml-2 h-5 w-5 shrink-0 cursor-pointer"
                     onClick={() => {
-                      unreact(contract.id, 'contract', 'like')
+                      api('react', {
+                        remove: true,
+                        contentId: contract.id,
+                        contentType: 'contract',
+                        reactionType: 'like',
+                      })
                       setLikedContent(
                         filteredLikedContent.filter((c) => c.id !== contract.id)
                       )

@@ -1,12 +1,9 @@
+import { convertAnswer } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { Answer } from 'common/answer'
-import { convertAnswer } from 'common/supabase/contracts'
-import { millisToTs, Row } from 'common/supabase/utils'
 import { removeUndefinedProps } from 'common/util/object'
 import { groupBy, mapValues, sortBy } from 'lodash'
-import {
-  type SupabaseDirectClient,
-  type SupabaseTransaction,
-} from 'shared/supabase/init'
+import { pgp, type SupabaseDirectClient } from 'shared/supabase/init'
 import {
   broadcastNewAnswer,
   broadcastUpdatedAnswers,
@@ -18,59 +15,55 @@ export const getAnswer = async (pg: SupabaseDirectClient, id: string) => {
   return row ? convertAnswer(row) : null
 }
 
-// Like getAnswer, but takes a row lock (SELECT ... FOR UPDATE). Required whenever a
-// transaction read-modify-writes answer fields with concrete values, as the scheduler's
-// drizzleAnswer does with subsidyPool: the betsQueue serializes only within one process,
-// so another process's write (the per-answer addLiquidity path, which increments
-// subsidyPool atomically) would otherwise land between the read and the write, and
-// subsidy mana would be created or destroyed.
-export const getAnswerForUpdate = async (
-  pg: SupabaseDirectClient,
-  id: string
-) => {
-  const row = await pg.oneOrNone(
-    `select * from answers where id = $1 for update`,
-    [id]
-  )
-  return row ? convertAnswer(row) : null
-}
-
 // An independent multiple choice market splits liquidity added to the whole
 // market equally among the answers open at that moment, as each one's pending
 // subsidy: the drizzle deepens that answer's pool with it, and resolution pays
 // out what's left. The provision records these answers, so a cancelled answer
-// refunds exactly its share (getIndependentMultiFixedPayouts). The row locks
-// keep any of them from resolving, and paying out its subsidy, without this
-// share until the transaction commits. Returns the answers, none if every
-// answer has resolved.
+// refunds exactly its share (getIndependentMultiFixedPayouts). In the write
+// coordinator none of them can resolve, and pay out its subsidy, without
+// this share.
+/**
+ * The open answers, each with an even share of `amount` added to its pending
+ * subsidy and liquidity, in index order.
+ */
+export const withSubsidyOnOpenAnswers = (answers: Answer[], amount: number) => {
+  const open = sortBy(
+    answers.filter((a) => !a.resolution),
+    'index'
+  )
+  const share = amount / open.length
+  return open.map((a) => ({
+    ...a,
+    subsidyPool: (a.subsidyPool ?? 0) + share,
+    totalLiquidity: (a.totalLiquidity ?? 0) + share,
+  }))
+}
+
+/**
+ * Splits `amount` evenly over a Market's open answers as their pending
+ * subsidy. Takes the answers as the caller read them; stages the update and
+ * returns them updated.
+ */
 export const addSubsidyToOpenAnswers = async (
-  pg: SupabaseTransaction,
-  contractId: string,
+  pg: SupabaseDirectClient,
+  answers: Answer[],
   amount: number
 ) => {
-  const answerIds = await pg.map(
-    `select id from answers
-    where contract_id = $1 and resolution is null
-    order by id
-    for update`,
-    [contractId],
-    (r: { id: string }) => r.id
-  )
-  if (answerIds.length === 0) return []
-  const share = amount / answerIds.length
-  const answers = await pg.map(
-    // Both columns can be null, and null plus a share is still null: the
-    // provision would record an answer that got nothing.
-    `update answers
-    set
-      subsidy_pool = coalesce(subsidy_pool, 0) + $1,
-      total_liquidity = coalesce(total_liquidity, 0) + $1
-    where id in ($2:list)
-    returning *`,
-    [share, answerIds],
-    convertAnswer
-  )
-  return sortBy(answers, 'index')
+  const updated = withSubsidyOnOpenAnswers(answers, amount)
+  if (updated.length === 0) return []
+  // Both columns can be null, and null plus a share is still null: the
+  // provision would record an answer that got nothing.
+  await pg.runStatements([
+    pgp.as.format(
+      `update answers
+      set
+        subsidy_pool = coalesce(subsidy_pool, 0) + $1,
+        total_liquidity = coalesce(total_liquidity, 0) + $1
+      where id in ($2:list)`,
+      [amount / updated.length, updated.map((a) => a.id)]
+    ),
+  ])
+  return updated
 }
 
 export const getAnswersForContractsDirect = async (
@@ -98,7 +91,7 @@ export const getAnswersForContract = async (
   // Answers must be sorted by index, or you get non-deterministic results
   return await pg.map(
     `select * from answers where contract_id = $1
-            order by index`,
+            order by "index"`,
     [contractId],
     convertAnswer
   )
@@ -106,10 +99,9 @@ export const getAnswersForContract = async (
 
 export type AnswerWriteOptions = {
   // Each write below is broadcast over the websocket as soon as its SQL runs.
-  // Inside a transaction that may be retried (runTransactionWithRetries), pass
-  // false and broadcast the returned value once the transaction has committed:
-  // an attempt that rolls back after the write would otherwise announce an
-  // answer, or prices, that never existed.
+  // Inside a transaction, pass false and broadcast the returned value once
+  // the transaction has committed: one that aborts after the write would
+  // otherwise announce an answer, or prices, that never existed.
   broadcast?: boolean
 }
 
@@ -199,14 +191,10 @@ export const answerToRow = (answer: Omit<Answer, 'id'> & { id?: string }) => {
     prob: answer.prob,
     total_liquidity: answer.totalLiquidity,
     subsidy_pool: answer.subsidyPool,
-    created_time: answer.createdTime
-      ? millisToTs(answer.createdTime) + '::timestamptz'
-      : undefined,
+    created_time: answer.createdTime || undefined,
     is_other: answer.isOther,
     resolution: answer.resolution,
-    resolution_time: answer.resolutionTime
-      ? millisToTs(answer.resolutionTime) + '::timestamptz'
-      : undefined,
+    resolution_time: answer.resolutionTime || undefined,
     resolution_probability: answer.resolutionProbability,
     resolver_id: answer.resolverId,
     prob_change_day: answer.probChanges?.day,

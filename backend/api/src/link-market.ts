@@ -1,57 +1,74 @@
-import { isAdminId, isModId } from 'common/envs/constants'
 import { getLinkChildError, getLinkParentError } from 'common/market-links'
-import { createSupabaseDirectClient } from 'shared/supabase/init'
+import type { APIParams } from 'common/api/schema'
+import { DbError } from 'shared/db/client'
+import {
+  createSupabaseDirectClient,
+  type SupabaseDirectClient,
+} from 'shared/supabase/init'
 import {
   deleteMarketLink,
   getLinkedChildCount,
   getLinkParentCandidate,
   getMarketLinkParent,
-  lockMarketLinkContracts,
   upsertMarketLink,
 } from 'shared/supabase/market-links'
 import { getContract } from 'shared/utils'
-import { APIError, type APIHandler } from './helpers/endpoint'
+import { APIError, type APIHandler, type AuthedUser } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
-
-const isMod = (userId: string) => isModId(userId) || isAdminId(userId)
+import { isAdminOrMod } from 'shared/helpers/auth'
 
 // Links a market to the market it's about, or moves it to a new one. The
 // market's creator decides what it's about; mods can fix a wrong link.
 export const linkMarket: APIHandler<'link-market'> =
   onlyUsersWhoCanPerformAction('updateMarket', async (props, auth) => {
-    const { contractId, parentContractId, relation = 'related' } = props
-    const pg = createSupabaseDirectClient()
-
-    return pg.tx(async (tx) => {
-      await lockMarketLinkContracts(tx, [contractId, parentContractId])
-      const child = await getContract(tx, contractId)
-      if (!child) throw new APIError(404, 'Market not found')
-      if (child.creatorId !== auth.uid && !isMod(auth.uid))
+    try {
+      return await linkInTx(createSupabaseDirectClient(), props, auth)
+    } catch (e) {
+      // Another link committed since the checks below read the graph.
+      if (e instanceof DbError && e.code === '23514')
         throw new APIError(
-          403,
-          "Only the market's creator or a mod can link it to another market"
+          409,
+          'The links changed while linking. Please refresh and try again.'
         )
-
-      const childError = getLinkChildError({
-        visibility: child.visibility,
-        deleted: !!child.deleted,
-        childCount: await getLinkedChildCount(tx, contractId),
-      })
-      if (childError) throw new APIError(400, childError)
-
-      const parent = await getLinkParentCandidate(tx, parentContractId)
-      const parentError = getLinkParentError(parent, contractId)
-      if (parentError) throw new APIError(400, parentError)
-
-      await upsertMarketLink(tx, {
-        childId: contractId,
-        parentId: parentContractId,
-        relation,
-        createdBy: auth.uid,
-      })
-      return { success: true as const }
-    })
+      throw e
+    }
   })
+
+const linkInTx = (
+  pg: SupabaseDirectClient,
+  props: APIParams<'link-market'>,
+  auth: AuthedUser
+) => {
+  const { contractId, parentContractId, relation = 'related' } = props
+  return pg.tx(async (tx) => {
+    const child = await getContract(tx, contractId)
+    if (!child) throw new APIError(404, 'Market not found')
+    if (child.creatorId !== auth.uid && !isAdminOrMod(auth))
+      throw new APIError(
+        403,
+        "Only the market's creator or a mod can link it to another market"
+      )
+
+    const childError = getLinkChildError({
+      visibility: child.visibility,
+      deleted: !!child.deleted,
+      childCount: await getLinkedChildCount(tx, contractId),
+    })
+    if (childError) throw new APIError(400, childError)
+
+    const parent = await getLinkParentCandidate(tx, parentContractId)
+    const parentError = getLinkParentError(parent, contractId)
+    if (parentError) throw new APIError(400, parentError)
+
+    await upsertMarketLink(tx, {
+      childId: contractId,
+      parentId: parentContractId,
+      relation,
+      createdBy: auth.uid,
+    })
+    return { success: true as const }
+  })
+}
 
 // Removes a market's link. The parent's creator can unlink too, so nobody
 // can park an unrelated market under someone else's.
@@ -68,7 +85,7 @@ export const unlinkMarket: APIHandler<'unlink-market'> =
       getContract(pg, link.parent_contract_id),
     ])
     const allowed =
-      isMod(auth.uid) ||
+      isAdminOrMod(auth) ||
       child?.creatorId === auth.uid ||
       parent?.creatorId === auth.uid
     if (!allowed)

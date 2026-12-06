@@ -18,8 +18,6 @@ import {
   PollContract,
 } from 'common/contract'
 import { ENV_CONFIG } from 'common/envs/constants'
-import type { PerpTradeActivity } from 'common/perps/activity'
-import { formatPerpClosePercent } from 'common/perps/format'
 import { PrivateUser, User } from 'common/user'
 import { shortFormatNumber } from 'common/util/format'
 import { removeEmojis } from 'common/util/string'
@@ -39,7 +37,7 @@ import { Content } from 'web/components/widgets/editor'
 import { UserLink } from 'web/components/widgets/user-link'
 import { UserHovercard } from 'web/components/user/user-hovercard'
 import { LikeAndDislikeComment } from 'web/components/comments/comment-actions'
-import { useDisplayUserById } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById } from 'web/hooks/use-users'
 import { ClickFrame } from 'web/components/widgets/click-frame'
 import { track } from 'web/lib/service/analytics'
 import { BetButton } from 'web/components/bet/feed-bet-button'
@@ -48,9 +46,6 @@ import { SimpleAnswerBars } from 'web/components/answers/answers-panel'
 import { PollPanel } from 'web/components/poll/poll-panel'
 import { TradesButton } from 'web/components/contract/trades-button'
 import { ReactButton } from 'web/components/contract/react-button'
-import { RepostButton } from 'web/components/comments/repost-modal'
-import { FeedPerpPriceSparkline } from 'web/components/perps/feed-perp-price-sparkline'
-import { MarketTitleLabel } from 'web/components/contract/market-title-label'
 import { LiquidityTooltip } from 'web/components/tiers/liquidity-tooltip'
 
 type ActivityItemBase = {
@@ -66,7 +61,6 @@ export type ActivityItem =
       data: CommentWithTotalReplies
     })
   | (ActivityItemBase & { type: 'market'; data: Contract })
-  | (ActivityItemBase & { type: 'perp'; data: PerpTradeActivity })
 
 export type ActivityGroup = {
   contractId: string
@@ -172,7 +166,6 @@ export const ActivityCard = memo(function ActivityCard(props: {
           }}
         >
           <VisibilityIcon contract={contract} />{' '}
-          <MarketTitleLabel contract={contract} className="mr-1" />
           {removeEmojis(contract.question)}
         </Link>
 
@@ -235,25 +228,6 @@ export const ActivityCard = memo(function ActivityCard(props: {
               )}
           </Row>
         )}
-
-        {contract.outcomeType === 'PERP' && (
-          <>
-            <Row className="items-baseline gap-1.5">
-              <ContractStatusLabel
-                className="text-lg font-bold"
-                contract={contract}
-              />
-              <span className="text-ink-400 text-xs">oracle price</span>
-            </Row>
-            <FeedPerpPriceSparkline
-              contract={contract}
-              height={104}
-              className="mt-1"
-              showSummary
-              showYAxis
-            />
-          </>
-        )}
       </Col>
 
       {/* Bottom action row */}
@@ -277,7 +251,7 @@ export const ActivityCard = memo(function ActivityCard(props: {
           </BottomRowButtonWrapper>
         )}
 
-        {('totalLiquidity' in contract || contract.mechanism === 'perp') && (
+        {'totalLiquidity' in contract && (
           <BottomRowButtonWrapper>
             <LiquidityTooltip
               contract={contract}
@@ -288,14 +262,6 @@ export const ActivityCard = memo(function ActivityCard(props: {
           </BottomRowButtonWrapper>
         )}
 
-        <BottomRowButtonWrapper>
-          <RepostButton
-            playContract={contract}
-            size={'2xs'}
-            className={'h-full'}
-            iconClassName={'text-ink-500'}
-          />
-        </BottomRowButtonWrapper>
         <BottomRowButtonWrapper>
           <ReactButton
             contentId={contract.id}
@@ -324,8 +290,6 @@ export const ActivityCard = memo(function ActivityCard(props: {
                   bet={item.data}
                 />
               )
-            } else if (item.type === 'perp') {
-              return <PerpTradeLog key={`${item.id}-perp`} trade={item.data} />
             } else if (item.type === 'market') {
               return (
                 <MarketCreatedLog
@@ -422,7 +386,6 @@ const BetLog = memo(function BetLog(props: { bet: Bet; contract: Contract }) {
           avatarUrl={bettor?.avatarUrl}
           username={bettor?.username}
           size="xs"
-          entitlements={bettor?.entitlements}
           className="mt-0.5 shrink-0"
         />
       </UserHovercard>
@@ -454,90 +417,6 @@ const BetLog = memo(function BetLog(props: { bet: Bet; contract: Contract }) {
           )}
           <RelativeTimestamp
             time={createdTime}
-            shortened
-            className="text-ink-400"
-          />
-        </Row>
-      </Col>
-    </Row>
-  )
-})
-
-const PerpTradeLog = memo(function PerpTradeLog(props: {
-  trade: PerpTradeActivity
-}) {
-  const { trade } = props
-  const trader = useDisplayUserById(trade.userId)
-  const verb =
-    trade.eventType === 'open'
-      ? 'opened'
-      : trade.eventType === 'add'
-      ? 'added'
-      : 'closed'
-  const leverage =
-    trade.eventType !== 'close' &&
-    trade.leverage !== null &&
-    Number.isFinite(trade.leverage) &&
-    trade.leverage > 0
-      ? trade.leverage
-      : null
-  // A partial close leaves the position open. `margin` is already the amount
-  // this close actually took, so the sentence above stays true — what it
-  // cannot say is that the rest is still running, which goes in the detail
-  // row alongside where leverage sits for opens.
-  const partialPercent =
-    trade.eventType === 'close' &&
-    trade.fraction !== null &&
-    Number.isFinite(trade.fraction) &&
-    trade.fraction > 0 &&
-    trade.fraction < 1
-      ? formatPerpClosePercent(trade.fraction)
-      : null
-
-  return (
-    <Row className="items-start gap-2 py-1">
-      <UserHovercard userId={trade.userId}>
-        <Avatar
-          avatarUrl={trader?.avatarUrl}
-          username={trader?.username}
-          size="xs"
-          entitlements={trader?.entitlements}
-          className="mt-0.5 shrink-0"
-        />
-      </UserHovercard>
-      <Col className="min-w-0 gap-0.5">
-        <Row className="flex-wrap items-baseline gap-x-1.5 text-sm">
-          <span className="text-ink-900 font-semibold">
-            {trader?.name ?? 'Someone'}
-          </span>
-          <span className="text-ink-500">{verb}</span>
-          <span className="text-ink-700 font-semibold">
-            <MoneyDisplay amount={trade.margin} isCashContract={false} />
-          </span>
-          {trade.eventType === 'add' && (
-            <span className="text-ink-500">to</span>
-          )}
-          <span
-            className={
-              trade.direction === 'long' ? 'text-teal-500' : 'text-scarlet-500'
-            }
-          >
-            {trade.direction.toUpperCase()}
-          </span>
-        </Row>
-        <Row className="flex-wrap items-center gap-x-2 text-xs">
-          {leverage !== null && (
-            <span className="text-ink-600">
-              {shortFormatNumber(leverage)}× leverage
-            </span>
-          )}
-          {partialPercent !== null && (
-            <span className="text-ink-600">
-              {partialPercent} of the position — the rest stays open
-            </span>
-          )}
-          <RelativeTimestamp
-            time={trade.createdTime}
             shortened
             className="text-ink-400"
           />
@@ -608,7 +487,6 @@ const CommentLog = memo(function CommentLog(props: {
             avatarUrl={commenter?.avatarUrl ?? userAvatarUrl}
             username={commenter?.username ?? userUsername}
             size="xs"
-            entitlements={commenter?.entitlements}
             className="mt-0.5 shrink-0"
           />
         </UserHovercard>

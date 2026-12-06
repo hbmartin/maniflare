@@ -13,35 +13,26 @@ import {
   calculatePositionFreeLoan,
   canClaimDailyFreeLoan,
   canTakeLoans,
-  filterLoanEquityMetrics,
   isMarketEligibleForLoan,
-  getMidnightPacific,
+  getInstanceMidnight,
 } from 'common/loans'
-import { Contract } from 'common/contract'
 import { isUserBanned, getUserBanMessage } from 'common/ban-utils'
 import { UserBan } from 'common/user'
 import { Txn } from 'common/txn'
-import { txnToRow } from 'shared/txn/run-txn'
+import { insertTxnQuery, newTxn } from 'shared/txn/run-txn'
 import { filterDefined } from 'common/util/array'
 import {
   getUnresolvedContractMetricsContractsAnswers,
   getUnresolvedStatsForToken,
 } from 'shared/update-user-portfolio-histories-core'
 import { keyBy, sumBy } from 'lodash'
-import { getInsertQuery } from 'shared/supabase/utils'
 import {
   broadcastUserUpdates,
   bulkIncrementBalancesQuery,
-  UserUpdate,
+  projectBalances,
 } from 'shared/supabase/users'
-import { runTransactionWithRetries } from 'shared/transact-with-retries'
-import { betsQueue } from 'shared/helpers/fn-queue'
 import { incrementLoanFieldsQuery } from 'shared/helpers/user-contract-loans'
-import {
-  getFreeLoanRate,
-  getMaxLoanNetWorthPercent,
-} from 'common/supporter-config'
-import { getActiveSupporterEntitlements } from 'shared/supabase/entitlements'
+import { NOW_MS } from 'shared/db/sql'
 
 export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
   const pg = createSupabaseDirectClient()
@@ -52,14 +43,13 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
     throw new APIError(404, `User ${userId} not found`)
   }
 
-  // Daily free loans are open to everyone, verified or not — they're borrowed
-  // against the user's own positions. Accounts under an admin hold
-  // ('requires_verification') or explicitly blocked ('ineligible', which
-  // includes superbans and legacy expired/denied verification) are held back.
+  // Daily free loans are open to everyone — they're borrowed against the
+  // user's own positions. Bonus-blocked accounts ('ineligible', e.g.
+  // super-banned) are held back.
   if (!canTakeLoans(user)) {
     throw new APIError(
       403,
-      'Your account is not eligible for daily free loans. Complete identity verification, or contact info@manifold.markets if you think this is a mistake.'
+      'Your account is not eligible for daily free loans.'
     )
   }
 
@@ -72,7 +62,7 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
      from user_bans
      where user_id = $1
        and ended_at is null
-       and (end_time is null or end_time > now())`,
+       and (end_time is null or end_time > ${NOW_MS})`,
     [userId]
   )
   if (isUserBanned(userBans, 'trading')) {
@@ -94,10 +84,9 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
   }
 
   // Get last claim time
-  const lastClaimResult = await pg.oneOrNone<{ last_free_loan_claim: Date }>(
-    `SELECT last_free_loan_claim FROM users WHERE id = $1`,
-    [userId]
-  )
+  const lastClaimResult = await pg.oneOrNone<{
+    last_free_loan_claim: number | null
+  }>(`SELECT last_free_loan_claim FROM users WHERE id = $1`, [userId])
   const lastClaimTime = lastClaimResult?.last_free_loan_claim ?? null
 
   // Check if user can claim (hasn't claimed since midnight PT)
@@ -108,99 +97,56 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
     )
   }
 
-  const { userUpdates, amount, distributions } =
-    await betsQueue.enqueueFn(async () => {
-      return runTransactionWithRetries(
-        async (tx) => {
-          // Lock the user row to serialize concurrent loan operations for this
-          // user. Every loan input is read after this lock, so the amount and
-          // distribution can't be computed from state another request is about
-          // to change.
-          await tx.oneOrNone('select 1 from users where id = $1 for update', [
-            userId,
-          ])
+  // In the write coordinator: every loan input is read, then the loan
+  // written in one batch, so the amount and distribution can't be computed
+  // from state another request is changing.
+  const { amount, distributions } = await pg.tx(async (tx) => {
+    const midnightPT = getInstanceMidnight()
+    const { amount, distributions } = await planFreeLoan(tx, userId, midnightPT)
 
-          // Re-check claim availability under the lock.
-          const lockedRow = await tx.oneOrNone<{
-            last_free_loan_claim: Date | null
-          }>(`SELECT last_free_loan_claim FROM users WHERE id = $1`, [userId])
-          if (!canClaimDailyFreeLoan(lockedRow?.last_free_loan_claim ?? null)) {
-            throw new APIError(
-              400,
-              'You have already claimed your daily free loan today'
-            )
-          }
+    const txn: Omit<Txn, 'id' | 'createdTime'> = {
+      category: 'LOAN',
+      fromType: 'BANK',
+      fromId: 'BANK',
+      toType: 'USER',
+      toId: userId,
+      amount,
+      token: 'M$',
+      data: {
+        distributions: distributions.map((d) => ({
+          contractId: d.contractId,
+          answerId: d.answerId,
+          amount: d.loanAmount,
+        })),
+      },
+      description: 'Daily free loan claim',
+    }
+    const deltas = [{ id: userId, balance: amount }]
+    const userUpdates = await projectBalances(tx, deltas)
 
-          // Fetch user's supporter entitlements to determine loan rate
-          const entitlements = await getActiveSupporterEntitlements(tx, userId)
-          const freeLoanRate = getFreeLoanRate(entitlements)
-          const maxLoanPercent = getMaxLoanNetWorthPercent(entitlements)
+    await tx.multi(
+      [
+        bulkIncrementBalancesQuery(deltas),
+        insertTxnQuery(newTxn(txn)),
+        // The loan field (not marginLoan), relative to the stored value.
+        incrementLoanFieldsQuery(
+          userId,
+          distributions.map((d) => ({
+            contractId: d.contractId,
+            answerId: d.answerId,
+            loanDelta: d.loanAmount,
+          }))
+        ),
+        pgp.as.format(
+          `UPDATE users SET last_free_loan_claim = ${NOW_MS} WHERE id = $1`,
+          [userId]
+        ),
+      ].join(';\n')
+    )
+    tx.afterCommit(() => broadcastUserUpdates(userUpdates))
+    return { amount, distributions }
+  })
 
-          const midnightPT = getMidnightPacific()
-
-          const { amount, distributions } = await planFreeLoan(
-            tx,
-            userId,
-            freeLoanRate,
-            maxLoanPercent,
-            midnightPT
-          )
-
-          // Create transaction for the loan
-          const txn: Omit<Txn, 'id' | 'createdTime'> = {
-            category: 'LOAN',
-            fromType: 'BANK',
-            fromId: 'BANK',
-            toType: 'USER',
-            toId: userId,
-            amount,
-            token: 'M$',
-            data: {
-              distributions: distributions.map((d) => ({
-                contractId: d.contractId,
-                answerId: d.answerId,
-                amount: d.loanAmount,
-              })),
-            },
-            description: 'Daily free loan claim',
-          }
-
-          const txnQuery = getInsertQuery('txns', txnToRow(txn))
-          const balanceUpdateQuery = bulkIncrementBalancesQuery([
-            { id: userId, balance: amount },
-          ])
-          // Increment loan field (NOT marginLoan) relative to the stored value
-          const incrementLoansQ = incrementLoanFieldsQuery(
-            userId,
-            distributions.map((d) => ({
-              contractId: d.contractId,
-              answerId: d.answerId,
-              loanDelta: d.loanAmount,
-            }))
-          )
-          const updateLastClaimQuery = pgp.as.format(
-            `UPDATE users SET last_free_loan_claim = NOW() WHERE id = $1`,
-            [userId]
-          )
-
-          const res = await tx.multi(
-            `${balanceUpdateQuery};
-           ${txnQuery};
-           ${incrementLoansQ};
-           ${updateLastClaimQuery}`
-          )
-          const userUpdates = res[0] as UserUpdate[]
-          return { userUpdates, amount, distributions }
-        },
-        3,
-        {
-          mode: 'default',
-          isExpectedError: (error) => error instanceof APIError,
-        }
-      )
-    }, [userId])
-
-  broadcastUserUpdates(userUpdates)
   log(`User ${userId} claimed daily free loan of ${amount}`)
 
   return {
@@ -214,13 +160,11 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
   }
 }
 
-// Must be called with the user row locked: the limits and the distribution
+// Must be called in the write coordinator: the limits and the distribution
 // are only valid against loan state no other request can change.
 const planFreeLoan = async (
   tx: SupabaseTransaction,
   userId: string,
-  freeLoanRate: number,
-  maxLoanPercent: number,
   midnightPT: Date
 ) => {
   // Get all unresolved contract metrics and contracts
@@ -229,10 +173,9 @@ const planFreeLoan = async (
   const contractsById = keyBy(contracts, 'id')
 
   // Calculate portfolio value (net of loans) and loan totals.
-  // Perps neither receive loans nor collateralize them — exclude from equity.
   const { value: portfolioValueNet } = getUnresolvedStatsForToken(
     'MANA',
-    filterLoanEquityMetrics(metrics, contractsById),
+    metrics,
     contractsById
   )
 
@@ -241,18 +184,18 @@ const planFreeLoan = async (
   // Note: Balance is not included since loans are taken against positions.
   const equity = Math.max(0, portfolioValueNet)
 
-  // Calculate limits based on equity (tier-specific max loan)
-  const maxLoan = calculateMaxGeneralLoanAmount(equity, maxLoanPercent)
+  // Calculate limits based on equity
+  const maxLoan = calculateMaxGeneralLoanAmount(equity)
   const dailyLimit = calculateDailyLoanLimit(equity)
 
   // Get today's loans (since midnight PT)
   const todayLoansResult = await tx.oneOrNone<{ total: number }>(
-    `select coalesce(sum(amount), 0)::float as total
+    `select coalesce(sum(amount), 0) as total
      from txns
      where to_id = $1
      and category IN ('MARGIN_LOAN', 'LOAN')
      and created_time >= $2`,
-    [userId, midnightPT.toISOString()]
+    [userId, midnightPT.getTime()]
   )
   const todayLoans = todayLoansResult?.total ?? 0
 
@@ -262,7 +205,6 @@ const planFreeLoan = async (
     if (!contract) return false
     if (contract.token !== 'MANA') return false
     if (contract.isResolved) return false
-    if ((contract as Contract).mechanism === 'perp') return false // perps excluded from loans
     if ((m.payout ?? 0) <= 0 && (m.invested ?? 0) <= 0) return false
 
     // Check market eligibility
@@ -347,8 +289,7 @@ const planFreeLoan = async (
   const positionFreeLoan = eligibleMetrics.map((m) => {
     const baseFreeLoan = calculatePositionFreeLoan(
       m.payout ?? 0,
-      m.invested ?? 0,
-      freeLoanRate
+      m.invested ?? 0
     )
 
     const contract = contractsById[m.contractId]

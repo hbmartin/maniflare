@@ -29,18 +29,9 @@ import {
   MultiContract,
 } from 'common/contract'
 import { TRADE_TERM } from 'common/envs/constants'
-import {
-  getVerificationStatus,
-  PROMPT_USER_VERIFICATION_MESSAGES,
-} from 'common/gidx/user'
 import { CandidateBet } from 'common/new-bet'
 import { getFormattedMappedValue } from 'common/pseudo-numeric'
 import { getStonkDisplayShares, STONK_NO, STONK_YES } from 'common/stonk'
-import { STREAK_MILESTONES } from 'common/store-review'
-import {
-  getCustomYesButtonText,
-  getCustomNoButtonText,
-} from 'common/shop/items'
 import {
   getTierIndexFromLiquidity,
   getTierIndexFromLiquidityAndAnswers,
@@ -60,19 +51,16 @@ import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useShowOrderBook } from 'web/hooks/use-show-order-book'
-import { useStoreReviewNudge } from 'web/hooks/use-store-review-nudge'
-import { usePrivateUser, useUser } from 'web/hooks/use-user'
+import { useUser } from 'web/hooks/use-user'
 import { api, APIError } from 'web/lib/api/api'
-import { firebaseLogin } from 'web/lib/firebase/users'
+import { goToSignIn } from 'web/lib/auth/client'
 import { track, withTracking } from 'web/lib/service/analytics'
 import { isAndroid, isIOS } from 'web/lib/util/device'
-import { onSignedOutBetPress } from 'web/lib/util/signed-out-bet'
 import { showsSideProbability, versusSide, versusSideProb } from 'common/versus'
 import { getBetSharePrice } from 'common/share-bet'
 import { Button } from '../buttons/button'
 import { WarningConfirmationButton } from '../buttons/warning-confirmation-button'
 import { getAnswerColor, getPseudonym } from '../charts/contract/choice'
-import { LocationMonitor } from '../gidx/location-monitor'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { AmountInput, BuyAmountInput } from '../widgets/amount-input'
@@ -146,8 +134,6 @@ export function BuyPanel(
     !!user &&
     user.id === contract.creatorId &&
     contract.creatorBannedFromBetting === true
-  const customYesText = getCustomYesButtonText(user?.entitlements)
-  const customNoText = getCustomNoButtonText(user?.entitlements)
   const isPseudoNumeric = contract.outcomeType === 'PSEUDO_NUMERIC'
   const isStonk = contract.outcomeType === 'STONK'
 
@@ -177,15 +163,6 @@ export function BuyPanel(
         token: contract.token,
         boosted: contract.boosted,
       })
-      // Only once auth has settled on nobody: sign-in must not open at an
-      // account that is still loading.
-      if (user === null)
-        onSignedOutBetPress({
-          contractId: contract.id,
-          location,
-          surface: 'ticket',
-          outcome: choice,
-        })
 
       setOutcome(choice)
       setIsPanelBodyVisible(true)
@@ -215,20 +192,10 @@ export function BuyPanel(
                 onOutcomeChoice(choice)
               }}
               yesLabel={
-                isPseudoNumeric
-                  ? 'HIGHER'
-                  : isStonk
-                  ? STONK_YES
-                  : customYesText ?? 'YES'
+                isPseudoNumeric ? 'HIGHER' : isStonk ? STONK_YES : 'YES'
               }
-              noLabel={
-                isPseudoNumeric
-                  ? 'LOWER'
-                  : isStonk
-                  ? STONK_NO
-                  : customNoText ?? 'NO'
-              }
-              includeWordBet={!isStonk && !customYesText}
+              noLabel={isPseudoNumeric ? 'LOWER' : isStonk ? STONK_NO : 'NO'}
+              includeWordBet={!isStonk}
             />
           </Row>
         </Col>
@@ -298,20 +265,6 @@ export const BuyPanelBody = (
     !!user &&
     user.id === contract.creatorId &&
     contract.creatorBannedFromBetting === true
-  const customYesText = getCustomYesButtonText(user?.entitlements)
-  const customNoText = getCustomNoButtonText(user?.entitlements)
-  const privateUser = usePrivateUser()
-  const tryOfferReview = useStoreReviewNudge('streak-milestone')
-  const reviewNudgeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null
-  )
-  useEffect(() => {
-    return () => {
-      if (reviewNudgeTimeoutRef.current) {
-        clearTimeout(reviewNudgeTimeoutRef.current)
-      }
-    }
-  }, [])
   const liquidityTier =
     'answers' in contract
       ? getTierIndexFromLiquidityAndAnswers(
@@ -671,25 +624,6 @@ export const BuyPanelBody = (
             boosted: contract.boosted,
           })
         )
-        // The server may have just incremented the streak; the user object
-        // will reflect the new value within a beat. Defer past WAIT_TO_DISMISS
-        // so the bet-success modal isn't fighting the OS review modal.
-        if (
-          (STREAK_MILESTONES as readonly number[]).includes(
-            (user.currentBettingStreak ?? 0) + 1
-          ) ||
-          (STREAK_MILESTONES as readonly number[]).includes(
-            user.currentBettingStreak ?? 0
-          )
-        ) {
-          if (reviewNudgeTimeoutRef.current) {
-            clearTimeout(reviewNudgeTimeoutRef.current)
-          }
-          reviewNudgeTimeoutRef.current = setTimeout(
-            tryOfferReview,
-            WAIT_TO_DISMISS + 500
-          )
-        }
       } else {
         if (!toastId) {
           console.error('No toastId')
@@ -728,19 +662,12 @@ export const BuyPanelBody = (
       setLastBetDetails(null)
     }
   }
-  const [showLocationMonitor, setShowLocationMonitor] = useState(false)
-
-  const { status: verificationStatus, message: verificationMessage } =
-    getVerificationStatus(user, privateUser)
-
   const betDisabled =
     isSubmitting ||
     !betAmount ||
     outcome === undefined ||
     error === 'Insufficient balance' ||
-    showLocationMonitor ||
-    isCreatorBanned ||
-    (isCashContract && verificationStatus !== 'success')
+    isCreatorBanned
 
   const limits =
     contract.outcomeType === 'STONK'
@@ -795,15 +722,7 @@ export const BuyPanelBody = (
 
   const { pseudonymName: propPseudonymName, pseudonymColor } =
     props.pseudonym?.[outcome as 'YES' | 'NO'] ?? {}
-  // Use custom text as pseudonym when user has it enabled
-  const pseudonymName =
-    propPseudonymName ??
-    (outcome === 'YES' && customYesText ? customYesText : undefined) ??
-    (outcome === 'NO' && customNoText ? customNoText : undefined)
-
-  const shouldPromptVerification =
-    isCashContract &&
-    PROMPT_USER_VERIFICATION_MESSAGES.includes(verificationMessage)
+  const pseudonymName = propPseudonymName
 
   const betType = isStonk ? 'Market' : betTypeSetting
   const isMobile = useIsMobile()
@@ -1034,7 +953,6 @@ export const BuyPanelBody = (
                 showSlider={true}
                 token={isCashContract ? 'CASH' : 'M$'}
                 sliderColor={pseudonymColor}
-                disregardUserBalance={shouldPromptVerification}
                 quickButtonAmountSize={quickAddButtonSize}
               />
 
@@ -1191,85 +1109,74 @@ export const BuyPanelBody = (
         {betType !== 'Limit' && (
           <Col className="gap-2">
             {user ? (
-              shouldPromptVerification ? (
-                <span className="text-error">
-                  New sweepstakes signups disabled{' '}
-                </span>
-              ) : (
-                <>
-                  <LocationMonitor
-                    contract={contract}
-                    user={user}
-                    setShowPanel={setShowLocationMonitor}
-                    showPanel={showLocationMonitor}
-                  />
-                  {isCashContract && verificationStatus !== 'success' && (
-                    <div className="text-error">{verificationMessage}</div>
-                  )}
-                  <WarningConfirmationButton
-                    marketType="binary"
-                    amount={betAmount}
-                    warning={warning}
-                    userOptedOutOfWarning={user.optOutBetWarnings}
-                    onSubmit={submitBet}
-                    ButtonClassName={clsx('flex-grow')}
-                    actionLabelClassName={'line-clamp-1'}
-                    isSubmitting={isSubmitting}
-                    disabled={betDisabled}
-                    size="xl"
-                    color={
-                      // The compact ticket keeps the site's Yes=green, No=red,
-                      // whatever the answers' own colors.
-                      compact
-                        ? outcome === 'NO'
-                          ? 'red'
-                          : 'green'
-                        : pseudonymColor ??
-                          binaryMCColors?.[outcome == 'YES' ? 0 : 1] ??
-                          (outcome === 'NO' ? 'red' : 'green')
-                    }
-                    actionLabel={
-                      betDisabled && !outcome ? (
-                        `Select ${formatOutcomeLabel(
-                          contract,
-                          'YES'
-                        )} or ${formatOutcomeLabel(contract, 'NO')}`
-                      ) : isStonk ? (
-                        <span>
-                          {formatOutcomeLabel(contract, outcome, pseudonymName)}{' '}
-                          <MoneyDisplay
-                            amount={betAmount ?? 0}
-                            isCashContract={isCashContract}
-                          />
-                        </span>
-                      ) : (
-                        <span>
-                          {customYesText || customNoText ? '' : 'Buy '}
-                          {binaryMCOutcomeLabel ??
-                            formatOutcomeLabel(
-                              contract,
-                              outcome,
-                              pseudonymName
-                            )}{' '}
-                          to win{' '}
-                          <MoneyDisplay
-                            amount={currentPayout}
-                            isCashContract={isCashContract}
-                          />
-                        </span>
-                      )
-                    }
-                    inModal={compact || !!onClose}
-                  />
-                </>
-              )
+              <>
+                <WarningConfirmationButton
+                  marketType="binary"
+                  amount={betAmount}
+                  warning={warning}
+                  userOptedOutOfWarning={user.optOutBetWarnings}
+                  onSubmit={submitBet}
+                  ButtonClassName={clsx('flex-grow')}
+                  actionLabelClassName={'line-clamp-1'}
+                  isSubmitting={isSubmitting}
+                  disabled={betDisabled}
+                  size="xl"
+                  color={
+                    // The compact ticket keeps the site's Yes=green, No=red,
+                    // whatever the answers' own colors.
+                    compact
+                      ? outcome === 'NO'
+                        ? 'red'
+                        : 'green'
+                      : pseudonymColor ??
+                        binaryMCColors?.[outcome == 'YES' ? 0 : 1] ??
+                        (outcome === 'NO' ? 'red' : 'green')
+                  }
+                  actionLabel={
+                    betDisabled && !outcome ? (
+                      `Select ${formatOutcomeLabel(
+                        contract,
+                        'YES'
+                      )} or ${formatOutcomeLabel(contract, 'NO')}`
+                    ) : isStonk ? (
+                      <span>
+                        {formatOutcomeLabel(contract, outcome, pseudonymName)}{' '}
+                        <MoneyDisplay
+                          amount={betAmount ?? 0}
+                          isCashContract={isCashContract}
+                        />
+                      </span>
+                    ) : (
+                      <span>
+                        Buy{' '}
+                        {binaryMCOutcomeLabel ??
+                          formatOutcomeLabel(
+                            contract,
+                            outcome,
+                            pseudonymName
+                          )}{' '}
+                        to win{' '}
+                        <MoneyDisplay
+                          amount={currentPayout}
+                          isCashContract={isCashContract}
+                        />
+                      </span>
+                    )
+                  }
+                  inModal={compact || !!onClose}
+                />
+              </>
             ) : (
               <Button
                 color={outcome === 'NO' ? 'red' : 'green'}
                 size="xl"
-                onClick={withTracking(firebaseLogin, 'login from bet panel', {
-                  token: contract.token,
-                })}
+                onClick={withTracking(
+                  () => goToSignIn(),
+                  'login from bet panel',
+                  {
+                    token: contract.token,
+                  }
+                )}
                 className="mb-2 flex-grow"
               >
                 Sign up to {TRADE_TERM}

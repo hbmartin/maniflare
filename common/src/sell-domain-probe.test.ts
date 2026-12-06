@@ -15,7 +15,7 @@
 //   - calculateCpmmMultiArbitrageSellYesEqually
 //     (backend/api/src/multi-sell.ts -> common/src/sell-bet.ts:getCpmmMultiSellSharesInfo)
 //
-// Run with:  cd common && PROBE=1 npx jest sell-domain-probe --silent=false
+// Run with:  cd common && PROBE=1 pnpm exec jest sell-domain-probe --silent=false
 // Skipped (describe.skip) in normal test runs.
 
 import { sumBy } from 'lodash'

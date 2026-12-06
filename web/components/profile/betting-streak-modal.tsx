@@ -1,17 +1,11 @@
 import { Modal } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
-import {
-  BETTING_STREAK_BONUS_AMOUNT,
-  BETTING_STREAK_BONUS_MAX,
-} from 'common/economy'
-import { formatMoney } from 'common/util/format'
-import { getEffectiveTier, User } from 'common/user'
-import { getEffectiveBonusMultiplier } from 'common/supporter-config'
+import { User } from 'common/user'
 import dayjs from 'dayjs'
 import timezone from 'dayjs/plugin/timezone'
 import utc from 'dayjs/plugin/utc'
 import clsx from 'clsx'
-import { BonusStandingNotice } from 'web/components/upsell/bonus-standing-notice'
+import { instanceTimezone } from 'common/instance-timezone'
 
 // Initialize dayjs plugins
 dayjs.extend(utc)
@@ -28,13 +22,6 @@ export function BettingStreakModal(props: {
   const wasFrozen =
     previewFrozen || (currentUser && wasStreakFrozenRecently(currentUser))
   const showFrozen = previewFrozen || (missingStreak && wasFrozen)
-
-  // Streak multiplier driven by effective tier (account standing +
-  // subscription). Free: 1x, subscribers higher, flagged/blocked accounts less.
-  const effectiveTier = currentUser ? getEffectiveTier(currentUser) : 'free'
-  const streakMultiplier = getEffectiveBonusMultiplier(effectiveTier, 'streak')
-  const bonusAmount = Math.floor(BETTING_STREAK_BONUS_AMOUNT * streakMultiplier)
-  const bonusMax = Math.floor(BETTING_STREAK_BONUS_MAX * streakMultiplier)
 
   // Determine emoji visual state:
   // - Normal (colored): streak completed today
@@ -71,32 +58,22 @@ export function BettingStreakModal(props: {
             </span>
             <span className={'ml-2'}>
               If the fire icon is gray, this means you haven't predicted yet
-              today to get your streak bonus. Get out there and make a
-              prediction!
+              today. Get out there and make a prediction!
             </span>
           </Col>
         )}
         <span className="text-xl">Daily prediction streaks</span>
-        <BonusStandingNotice tier={effectiveTier} kind="streak" />
         <Col className={'gap-2'}>
           <span className={'text-primary-700'}>• What are they?</span>
           <span className={'ml-2'}>
-            You get {formatMoney(bonusAmount)} for each consecutive day of
-            predicting, up to {formatMoney(bonusMax)}. The more days you predict
-            in a row, the more you earn!
-            {streakMultiplier > 1 && (
-              <span className="text-primary-600">
-                {' '}
-                ({streakMultiplier}x membership bonus!)
-              </span>
-            )}
+            Your streak counts the consecutive days on which you've made at
+            least one prediction. Predict every day to keep it going!
           </span>
           <span className={'text-primary-700'}>
             • Can I save my streak if I forget?
           </span>
           <span className={'ml-2'}>
-            Streak freezes protect your streak from resetting. You can purchase
-            them in the shop.
+            Streak freezes protect your streak from resetting.
             {currentUser && (currentUser.streakForgiveness ?? 0) > 0 && (
               <span>
                 {' '}
@@ -117,10 +94,10 @@ export function BettingStreakModal(props: {
 export function hasCompletedStreakToday(user: User) {
   if (user.currentBettingStreak === 0) return false
 
-  // Get current time in Pacific
-  const now = dayjs().tz('America/Los_Angeles')
+  // The current time in the instance timezone
+  const now = dayjs().tz(instanceTimezone())
 
-  // Get today's reset time (midnight Pacific)
+  // Today's reset time (midnight there)
   const todayResetTime = now.startOf('day')
 
   // Get yesterday's reset time
@@ -138,10 +115,10 @@ export function hasCompletedStreakToday(user: User) {
 export function wasStreakFrozenRecently(user: User) {
   if (!user.lastStreakFreezeTime) return false
 
-  // Get current time in Pacific
-  const now = dayjs().tz('America/Los_Angeles')
+  // The current time in the instance timezone
+  const now = dayjs().tz(instanceTimezone())
 
-  // Get today's reset time (midnight Pacific)
+  // Today's reset time (midnight there)
   const todayResetTime = now.startOf('day')
 
   // Get yesterday's reset time

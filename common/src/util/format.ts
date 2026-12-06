@@ -142,7 +142,7 @@ export function formatMoneyWithDecimals(amount: number) {
 export const MONEY_PRECISE_DUST = 1e-6
 
 /**
- * Mana formatting for exact fractional financial values such as perp fees,
+ * Mana formatting for exact fractional financial values such as fees,
  * PnL, payouts and per-period funding. Values of at least 0.01 use cents;
  * smaller non-zero values use two significant digits so a real debit never
  * collapses to zero. Both go through formatNumber, so grouping and the

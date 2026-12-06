@@ -6,16 +6,8 @@
 // Internet Explorer: The clipboard feature may be disabled by
 // an administrator. By default a prompt is shown the first
 // time the clipboard is used (per session).
-import { getIsNative } from 'web/lib/native/is-native'
-import { NativeShareData } from 'common/native-share-data'
-import { postMessageToNative } from 'web/lib/native/post-message'
 
 export function copyToClipboard(text: string) {
-  if (getIsNative()) {
-    postMessageToNative('share', {
-      message: text,
-    } as NativeShareData)
-  }
   if (navigator.clipboard) {
     navigator.clipboard.writeText(text)
   } else if (

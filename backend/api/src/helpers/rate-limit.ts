@@ -1,194 +1,20 @@
-import { APIError, APIHandler, AuthedUser } from 'api/helpers/endpoint'
-import { APIPath, APISchema, ValidatedAPIParams } from 'common/api/schema'
-import { HOUR_MS, MINUTE_MS } from 'common/util/time'
-import { Request, RequestHandler } from 'express'
-import { getIp } from 'shared/analytics'
-import { log, metrics } from 'shared/utils'
-import type { MetricType } from 'shared/monitoring/metrics'
-import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
+import { convertUser } from 'common/db/convert'
+import { APIError, APIHandler } from 'api/helpers/endpoint'
+import { APIPath } from 'common/api/schema'
+import {
+  createSupabaseDirectClient,
+  SupabaseDirectClient,
+} from 'shared/supabase/init'
 import { UserBan } from 'common/user'
-import { convertUser } from 'common/supabase/users'
 import {
   isUserBanned,
   getUserBanMessage,
   getBanTypesForAction,
 } from 'common/ban-utils'
+import { NOW_MS } from 'shared/db/sql'
 
-type RateLimitOptions = {
-  maxCalls?: number // Maximum number of calls allowed in the time window
-  windowMs?: number // Time window in milliseconds (default: 1 hour)
-}
-
-// Store rate limit data with timestamps
-type RateLimitData = {
-  count: number
-  timestamps: number[]
-}
-
-export const rateLimitByUser = <N extends APIPath>(
-  f: APIHandler<N>,
-  options: RateLimitOptions = {}
-) => {
-  const { maxCalls = 25, windowMs = HOUR_MS } = options
-
-  // Track rate limits by user ID and endpoint
-  const rateLimits = new Map<string, Map<N, RateLimitData>>()
-
-  return async (
-    props: ValidatedAPIParams<N>,
-    auth: APISchema<N> extends { authed: true }
-      ? AuthedUser
-      : AuthedUser | undefined,
-    req: Request
-  ) => {
-    if (!auth) {
-      log.error('Using rate limit by user without authentication')
-      return f(props, auth, req)
-    }
-    const userId = auth.uid
-    const endpoint = req.path as N
-
-    if (!rateLimits.has(userId)) {
-      rateLimits.set(userId, new Map())
-    }
-    const userLimits = rateLimits.get(userId)!
-
-    if (!userLimits.has(endpoint)) {
-      userLimits.set(endpoint, { count: 0, timestamps: [] })
-    }
-    const limitData = userLimits.get(endpoint)!
-
-    const now = Date.now()
-
-    limitData.timestamps = limitData.timestamps.filter(
-      (time) => now - time < windowMs
-    )
-
-    if (limitData.timestamps.length >= maxCalls) {
-      const oldestCall = limitData.timestamps[0]
-      const timeToWait = Math.ceil((oldestCall + windowMs - now) / 1000)
-      throw new APIError(
-        429,
-        `Rate limit exceeded. Please wait ${timeToWait} seconds before trying again.`
-      )
-    }
-
-    limitData.timestamps.push(now)
-    limitData.count++
-
-    return f(props, auth, req)
-  }
-}
-
-export const rateLimitByIp = <N extends APIPath>(
-  f: APIHandler<N>,
-  options: RateLimitOptions = {}
-) => {
-  const { maxCalls = 25, windowMs = HOUR_MS } = options
-
-  // Track rate limits by IP address and endpoint
-  const rateLimits = new Map<string, Map<N, RateLimitData>>()
-
-  return async (
-    props: ValidatedAPIParams<N>,
-    auth: APISchema<N> extends { authed: true }
-      ? AuthedUser
-      : AuthedUser | undefined,
-    req: Request
-  ) => {
-    const ip = getIp(req) ?? 'unknown'
-    if (!ip) {
-      log.error('Using rate limit by IP without IP address')
-      return f(props, auth, req)
-    }
-    const endpoint = req.path as N
-
-    if (!rateLimits.has(ip)) {
-      rateLimits.set(ip, new Map())
-    }
-    const ipLimits = rateLimits.get(ip)!
-
-    if (!ipLimits.has(endpoint)) {
-      ipLimits.set(endpoint, { count: 0, timestamps: [] })
-    }
-    const limitData = ipLimits.get(endpoint)!
-
-    const now = Date.now()
-
-    limitData.timestamps = limitData.timestamps.filter(
-      (time) => now - time < windowMs
-    )
-
-    if (limitData.timestamps.length >= maxCalls) {
-      const oldestCall = limitData.timestamps[0]
-      const timeToWait = Math.ceil((oldestCall + windowMs - now) / 1000)
-      throw new APIError(
-        429,
-        `Rate limit exceeded. Please wait ${timeToWait} seconds before trying again.`
-      )
-    }
-
-    limitData.timestamps.push(now)
-    limitData.count++
-
-    return f(props, auth, req)
-  }
-}
-
-// Express middleware version of rateLimitByIp for use on raw routes that
-// don't go through typedEndpoint (e.g. /v0/mcp). Stores timestamps per IP in
-// memory; opportunistically evicts stale entries to bound memory growth.
-export const ipRateLimitMiddleware = (
-  options: RateLimitOptions & { metricName?: MetricType } = {}
-): RequestHandler => {
-  const { maxCalls = 60, windowMs = MINUTE_MS, metricName } = options
-  const buckets = new Map<string, number[]>()
-
-  // Periodic cleanup so abandoned IPs don't accumulate forever. unref() so the
-  // timer doesn't keep the process alive on its own.
-  const cleanupTimer = setInterval(() => {
-    const now = Date.now()
-    for (const [ip, timestamps] of buckets) {
-      const fresh = timestamps.filter((t) => now - t < windowMs)
-      if (fresh.length === 0) buckets.delete(ip)
-      else buckets.set(ip, fresh)
-    }
-  }, windowMs)
-  cleanupTimer.unref?.()
-
-  return (req, res, next) => {
-    const ip = getIp(req) ?? 'unknown'
-    const now = Date.now()
-    const fresh = (buckets.get(ip) ?? []).filter((t) => now - t < windowMs)
-
-    if (fresh.length >= maxCalls) {
-      const oldest = fresh[0]
-      const retryAfterSec = Math.max(
-        1,
-        Math.ceil((oldest + windowMs - now) / 1000)
-      )
-      buckets.set(ip, fresh)
-      if (metricName) metrics.inc(metricName, { result: 'limited' })
-      res.setHeader('Retry-After', String(retryAfterSec))
-      // JSON-RPC shaped error so MCP clients surface it cleanly; plain HTTP
-      // clients still see a 429 + Retry-After header.
-      res.status(429).json({
-        jsonrpc: '2.0',
-        error: {
-          code: -32000,
-          message: `Rate limit exceeded. Please wait ${retryAfterSec} seconds before trying again.`,
-        },
-        id: null,
-      })
-      return
-    }
-
-    fresh.push(now)
-    buckets.set(ip, fresh)
-    if (metricName) metrics.inc(metricName, { result: 'allowed' })
-    next()
-  }
-}
+// Ban checks for endpoints. (Manifold's in-memory rate limits were here; a
+// Worker isolate's memory is per isolate, so they limited nothing.)
 
 // Get active bans for a user from the database
 // Accepts optional pg client for use within transactions
@@ -201,7 +27,7 @@ export async function getActiveUserBans(
     `SELECT * FROM user_bans
      WHERE user_id = $1
        AND ended_at IS NULL
-       AND (end_time IS NULL OR end_time > now())`,
+       AND (end_time IS NULL OR end_time > ${NOW_MS})`,
     [userId]
   )
 }
@@ -211,7 +37,7 @@ export const onlyUnbannedUsers = <N extends APIPath>(f: APIHandler<N>) => {
     const pg = createSupabaseDirectClient()
     const results = await pg.multi(
       `select * from users where id = $1;
-       select * from user_bans where user_id = $1 and ended_at is null and (end_time is null or end_time > now());`,
+       select * from user_bans where user_id = $1 and ended_at is null and (end_time is null or end_time > ${NOW_MS});`,
       [auth.uid]
     )
     const user = results[0][0] ? convertUser(results[0][0]) : null
@@ -266,7 +92,7 @@ export const onlyUsersWhoCanPerformAction = <N extends APIPath>(
     const pg = createSupabaseDirectClient()
     const results = await pg.multi(
       `select * from users where id = $1;
-       select * from user_bans where user_id = $1 and ended_at is null and (end_time is null or end_time > now());`,
+       select * from user_bans where user_id = $1 and ended_at is null and (end_time is null or end_time > ${NOW_MS});`,
       [auth.uid]
     )
     const user = results[0][0] ? convertUser(results[0][0]) : null
@@ -304,7 +130,7 @@ export const throwIfBannedFromAction = async (
   action: string
 ) => {
   const activeBans = await pg.manyOrNone<UserBan>(
-    `select * from user_bans where user_id = $1 and ended_at is null and (end_time is null or end_time > now())`,
+    `select * from user_bans where user_id = $1 and ended_at is null and (end_time is null or end_time > ${NOW_MS})`,
     [userId]
   )
   for (const banType of getBanTypesForAction(action)) {

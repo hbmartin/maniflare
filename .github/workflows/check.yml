@@ -1,14 +1,16 @@
 name: Check PRs
 
+# A new push to a PR replaces its running check; every push to main is
+# checked to the end.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, cloudflare-port]
 
 env:
   FORCE_COLOR: 3
@@ -16,59 +18,76 @@ env:
 
 jobs:
   check:
-    name: Typecheck, Lint, Format & Test
+    name: Typecheck, Lint, Format, Test & Build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
-      - name: Install Node 20
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+      - name: Install Node 22
         uses: actions/setup-node@v6
         with:
-          node-version: 20
-          cache: 'yarn'
-          cache-dependency-path: 'yarn.lock'
-
-      - name: Cache node_modules
-        uses: actions/cache@v5
-        with:
-          path: |
-            node_modules
-            common/node_modules
-            web/node_modules
-            backend/api/node_modules
-            backend/discord-bot/node_modules
-            backend/scheduler/node_modules
-            backend/scripts/node_modules
-            backend/shared/node_modules
-            client-common/node_modules
-          key: ${{ runner.os }}-node20-yarn1-modules-${{ hashFiles('yarn.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-node20-yarn1-modules-
+          node-version-file: .node-version
+          cache: pnpm
 
       - name: Install dependencies
-        # https://github.com/actions/setup-node/issues/1137#issuecomment-2508963254
-        run: mkdir -p "$(yarn cache dir)" && yarn install --prefer-offline --frozen-lockfile --check-files
+        run: pnpm install --frozen-lockfile
 
       - name: Build common/shared
         if: ${{ !cancelled() }}
-        run: yarn build:ci
+        run: pnpm run build:ci
 
+      # The web app, API, scheduler, Worker and e2e tests.
       - name: Typecheck
         if: ${{ !cancelled() }}
-        run: yarn typecheck
+        run: pnpm run typecheck
+
+      - name: Check migrations match the schema
+        if: ${{ !cancelled() }}
+        run: pnpm run db:generate && git diff --exit-code -- migrations && test -z "$(git status --porcelain -- migrations)"
+
+      - name: Check the auth schema matches better-auth's config
+        if: ${{ !cancelled() }}
+        run: pnpm run auth:generate && git diff --exit-code -- common/src/db/schema/auth.ts
 
       - name: Lint
         if: ${{ !cancelled() }}
-        run: yarn lint
+        run: pnpm run lint
 
       - name: Check formatting
         if: ${{ !cancelled() }}
-        run: yarn format:check
+        run: pnpm run format:check
 
       - name: Test
         if: ${{ !cancelled() }}
-        run: |
-          npm ci --prefix backend/scripts/tests/runtime --ignore-scripts --no-audit --no-fund
-          yarn test
+        run: pnpm run test
+
+      - name: Test Worker
+        if: ${{ !cancelled() }}
+        run: pnpm run test:worker
+
+      - name: Test the deployment installer
+        if: ${{ !cancelled() }}
+        run: pnpm run test:installer
+
+      - name: Build the Worker
+        if: ${{ !cancelled() }}
+        run: pnpm run build
+
+      # Fails if the deploy bundle is over budget, or esbuild dropped an
+      # import (scripts/check-bundle.mjs).
+      - name: Check the deploy bundle
+        if: ${{ !cancelled() }}
+        run: pnpm run check:bundle
+
+      - name: Install Playwright's Chromium
+        if: ${{ !cancelled() }}
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: End-to-end test
+        if: ${{ !cancelled() }}
+        run: pnpm run test:e2e

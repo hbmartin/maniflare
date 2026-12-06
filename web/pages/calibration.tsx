@@ -3,213 +3,74 @@ import { axisBottom, axisRight } from 'd3-axis'
 import { scaleLinear } from 'd3-scale'
 import clsx from 'clsx'
 import { Col } from 'web/components/layout/col'
-import { Title } from 'web/components/widgets/title'
 import { Page } from 'web/components/layout/page'
 import { SEO } from 'web/components/SEO'
 import { SVGChart, formatPct } from 'web/components/charts/helpers'
 import { formatLargeNumber } from 'common/util/format'
 import { InfoTooltip } from 'web/components/widgets/info-tooltip'
-import { Linkify } from 'web/components/widgets/linkify'
 import { SizedContainer } from 'web/components/sized-container'
-import { TrustPanel } from 'web/components/trust-panel'
-import { FeedContractCard } from 'web/components/contract/feed-contract-card'
-import { Contract } from 'common/contract'
-import { initSupabaseAdmin } from 'web/lib/supabase/admin-db'
-import { getContract } from 'common/supabase/contracts'
 import { Row } from 'web/components/layout/row'
+import { withServerApi } from 'web/lib/api/server-api'
+import { useInstance } from 'web/lib/instance'
 
 const TRADER_THRESHOLD = 15
 const SAMPLING_P = 0.02
 
-export const getStaticProps = async () => {
-  const db = await initSupabaseAdmin()
-
-  try {
-    const result = await db
-      .from('platform_calibration')
-      .select('*')
-      .order('created_time', { ascending: false })
-      .limit(1)
-
-    const { points, score, n } = result.data?.[0]?.data as any
-    const trumpMarket = await getContract(db, 'AiEh38dIYVV5tOs1RmN3')
-    const gazaMarket = await getContract(db, 'KmWz1wvC8AmNX3a1iiUF')
-    const sbfMarket = await getContract(db, 'dRdXZtj8UXiXxkoF2rXE')
-
-    return {
-      props: {
-        points,
-        score,
-        n,
-        trumpMarket,
-        gazaMarket,
-        sbfMarket,
-      },
-      revalidate: 60 * 60,
-    }
-  } catch (err) {
-    console.error(err)
-    return {
-      props: {
-        points: [],
-        score: 0,
-        n: 0,
-        trumpMarket: null,
-        gazaMarket: null,
-        sbfMarket: null,
-      },
-      revalidate: 60,
-    }
+export const getServerSideProps = withServerApi(async (_ctx, api) => {
+  const { calibration } = await api('get-platform-calibration', {})
+  const {
+    points = [],
+    score = 0,
+    n = 0,
+  } = (calibration ?? {}) as {
+    points?: { x: number; y: number }[]
+    score?: number
+    n?: number
   }
-}
+  return { props: { points, score, n } }
+})
 
 export default function CalibrationPage(props: {
   points: { x: number; y: number }[]
   score: number
   n: number
-  trumpMarket: Contract | null
-  gazaMarket: Contract | null
-  sbfMarket: Contract | null
 }) {
-  const { points, score, n, trumpMarket, gazaMarket, sbfMarket } = props
+  const { points, score, n } = props
+  const { name } = useInstance()
   const [isMethodologyOpen, setIsMethodologyOpen] = useState(false)
-
-  if (!trumpMarket || !gazaMarket || !sbfMarket) {
-    return <div>Contracts not found</div>
-  }
 
   return (
     <Page trackPageView={'platform calibration page'}>
       <SEO
         title={`Platform calibration`}
-        description="Manifold's overall track record"
+        description={`${name}'s overall track record`}
       />
 
-      {/* Subtle background gradient */}
-      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="from-primary-100/30 via-canvas-0 to-canvas-0 dark:from-primary-900/10 absolute inset-0 bg-gradient-to-b" />
-        <div className="bg-primary-200/20 dark:bg-primary-800/5 absolute -right-64 -top-64 h-[600px] w-[600px] rounded-full blur-3xl" />
-        <div className="bg-yes-200/20 dark:bg-yes-800/5 absolute -bottom-32 -left-32 h-[400px] w-[400px] rounded-full blur-3xl" />
-      </div>
-
       <Col className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-        {/* Hero Section */}
         <div className="mb-12">
           <h1 className="text-ink-900 mb-4 text-4xl font-bold tracking-tight sm:text-5xl">
             Calibration
           </h1>
           <p className="text-ink-600 max-w-2xl text-lg leading-relaxed">
-            Explore how Manifold's predictions compare to real-world outcomes.
-            Our track record demonstrates the power of collective forecasting.
+            How {name}'s predictions compare with how its markets resolved.
           </p>
         </div>
 
-        {/* Trust Panel */}
-        <TrustPanel className="mb-12" />
-
-        {/* Main Calibration Card */}
         <section className="mb-12">
-          <CalibrationCard
-            points={points}
-            score={score}
-            n={n}
-            isMethodologyOpen={isMethodologyOpen}
-            setIsMethodologyOpen={setIsMethodologyOpen}
-          />
-        </section>
-
-        {/* Case Studies Section */}
-        <section className="mb-12">
-          <div className="mb-6">
-            <h2 className="text-ink-900 text-2xl font-semibold tracking-tight">
-              Case Studies
-            </h2>
-            <p className="text-ink-500 mt-1 text-sm">
-              Notable examples of prediction market accuracy
+          {n > 0 ? (
+            <CalibrationCard
+              points={points}
+              score={score}
+              n={n}
+              isMethodologyOpen={isMethodologyOpen}
+              setIsMethodologyOpen={setIsMethodologyOpen}
+            />
+          ) : (
+            <p className="text-ink-600">
+              There's no calibration yet: it's worked out daily once markets
+              have resolved.
             </p>
-          </div>
-
-          <div className="space-y-6">
-            <CaseStudyCard
-              title="Predicting Trump's arrest"
-              contract={trumpMarket}
-              description="On March 18th Trump posted on Truth Social that he believes he was about to be arrested, causing our market to spike to 88%. However, since December our market had already been hovering around 40% on average before anyone else was even discussing it as a true possibility."
-            />
-
-            <CaseStudyCard
-              title="Al-Ahli Arab hospital explosion"
-              contract={gazaMarket}
-              description={
-                <>
-                  Just 3 hours after initial local reports, this market was
-                  created. Within 1 hour it had already been pushed down to 6%,
-                  before settling between 6-20% as more news emerged. Meanwhile,
-                  major outlets still presented conflicting headlines, which led
-                  to the{' '}
-                  <a
-                    className="text-primary-600 dark:text-primary-400 decoration-primary-600/30 dark:decoration-primary-400/30 hover:decoration-primary-600 dark:hover:decoration-primary-400 underline transition-colors"
-                    target="_blank"
-                    href="https://www.theguardian.com/world/2023/oct/19/israel-accuses-bbc-of-modern-blood-libel-over-reporting-of-hospital-strike"
-                  >
-                    BBC conceding that a reporter had been wrong to speculate
-                  </a>
-                  .
-                </>
-              }
-            />
-
-            <CaseStudyCard
-              title="Predicting SBF fraud"
-              contract={sbfMarket}
-              description="Manifold had a market stable between 5-10% that SBF would be convicted of a felony 1-month before there was any news about it. It then immediately reacted correctly to rumors before any official statements were made."
-            />
-
-            {/* 2022 Midterms - Text Only */}
-            <div className="border-ink-200 dark:border-ink-300 bg-canvas-0 hover:border-ink-300 dark:hover:border-ink-200 hover:shadow-ink-900/5 group relative overflow-hidden rounded-2xl border p-6 transition-all duration-300 hover:shadow-lg">
-              <div className="from-primary-50/50 dark:from-primary-900/20 absolute inset-0 bg-gradient-to-br via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-              <div className="relative">
-                <h3 className="text-ink-900 mb-3 text-lg font-semibold">
-                  2022 US Midterm Elections
-                </h3>
-                <p className="text-ink-600 text-sm leading-relaxed">
-                  Manifold{' '}
-                  <a
-                    className="text-primary-600 dark:text-primary-400 decoration-primary-600/30 dark:decoration-primary-400/30 hover:decoration-primary-600 dark:hover:decoration-primary-400 underline transition-colors"
-                    target="_blank"
-                    href="https://firstsigma.substack.com/p/midterm-elections-forecast-comparison-analysis"
-                  >
-                    outperformed real money prediction markets
-                  </a>{' '}
-                  and was almost as accurate as FiveThirtyEight when forecasting
-                  the 2022 US midterm elections.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Resources Section */}
-        <section>
-          <div className="border-ink-200 dark:border-ink-300 from-canvas-0 to-canvas-50 hover:shadow-ink-900/5 group relative overflow-hidden rounded-2xl border bg-gradient-to-br p-6 transition-all duration-300 hover:shadow-lg">
-            <div className="from-primary-200/40 to-yes-200/40 dark:from-primary-800/20 dark:to-yes-800/20 absolute -right-8 -top-8 h-24 w-24 rounded-full bg-gradient-to-br blur-2xl transition-transform duration-300 group-hover:scale-150" />
-            <div className="relative">
-              <h2 className="text-ink-900 mb-2 text-lg font-semibold">
-                Additional Resources
-              </h2>
-              <p className="text-ink-600 text-sm leading-relaxed">
-                See more{' '}
-                <a
-                  className="text-primary-600 dark:text-primary-400 decoration-primary-600/30 dark:decoration-primary-400/30 hover:decoration-primary-600 dark:hover:decoration-primary-400 font-medium underline transition-colors"
-                  target="_blank"
-                  href="https://wasabipesto.com/manifold/markets/"
-                >
-                  charts and analysis
-                </a>{' '}
-                courtesy of <Linkify text="@wasabipesto" /> from our data in
-                2022.
-              </p>
-            </div>
-          </div>
+          )}
         </section>
       </Col>
     </Page>
@@ -393,33 +254,6 @@ function BrierScoreBadge(props: { score: number }) {
   )
 }
 
-function CaseStudyCard(props: {
-  title: string
-  contract: Contract
-  description: React.ReactNode
-}) {
-  const { title, contract, description } = props
-
-  return (
-    <div className="border-ink-200 dark:border-ink-300 bg-canvas-0 hover:border-ink-300 dark:hover:border-ink-200 hover:shadow-ink-900/5 group relative overflow-hidden rounded-2xl border transition-all duration-300 hover:shadow-lg">
-      {/* Subtle gradient overlay on hover */}
-      <div className="from-primary-50/50 dark:from-primary-900/20 absolute inset-0 bg-gradient-to-br via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
-
-      <div className="relative p-6">
-        <h3 className="text-ink-900 mb-4 text-lg font-semibold">{title}</h3>
-
-        {/* Contract Card */}
-        <div className="border-ink-100 dark:border-ink-200 mb-4 overflow-hidden rounded-xl border">
-          <FeedContractCard contract={contract} showGraph={true} />
-        </div>
-
-        {/* Description */}
-        <p className="text-ink-600 text-sm leading-relaxed">{description}</p>
-      </div>
-    </div>
-  )
-}
-
 function CalibrationChart(props: {
   points: { x: number; y: number }[]
   width: number
@@ -550,21 +384,5 @@ function CalibrationChart(props: {
         </g>
       ))}
     </SVGChart>
-  )
-}
-
-export function WasabiCharts() {
-  return (
-    <div className="text-ink-600 mt-8">
-      See more{' '}
-      <a
-        className="text-primary-700 hover:underline"
-        target="_blank"
-        href="https://wasabipesto.com/manifold/markets/"
-      >
-        charts
-      </a>{' '}
-      courtesy of <Linkify text="@wasabipesto" /> from our data in 2022.
-    </div>
   )
 }

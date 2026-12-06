@@ -1,14 +1,14 @@
 import {
+  convertAnswer,
+  convertContract,
+  convertPortfolioHistory,
+} from 'common/db/convert'
+import type { Row } from 'common/db/types'
+import {
   createSupabaseDirectClient,
-  READ_ONLY_REPEATABLE_MODE,
   SupabaseDirectClient,
 } from 'shared/supabase/init'
-import {
-  getUsers,
-  isProd,
-  log,
-  prefixedContractColumnsToSelect,
-} from 'shared/utils'
+import { getUsers, log, prefixedContractColumnsToSelect } from 'shared/utils'
 import { Dictionary, groupBy, sortBy, sumBy, uniq } from 'lodash'
 import {
   Contract,
@@ -23,13 +23,10 @@ import {
 } from 'common/calculate-metrics'
 import { buildArray } from 'common/util/array'
 
-import { convertPortfolioHistory } from 'common/supabase/portfolio-metrics'
 import { PortfolioMetrics } from 'common/portfolio-metrics'
 import { ContractMetric } from 'common/contract-metric'
-import { Row } from 'common/supabase/utils'
 import { bulkInsert } from 'shared/supabase/utils'
 import { type User } from 'common/user'
-import { convertAnswer, convertContract } from 'common/supabase/contracts'
 import { Answer } from 'common/answer'
 import {
   renderSql,
@@ -40,6 +37,7 @@ import {
   where,
 } from './supabase/sql-builder'
 import { MULTI_CPMM_MECHANISMS_SQL } from 'common/contract'
+import { WEEK_MS } from 'common/util/time'
 
 const userToPortfolioMetrics: {
   [userId: string]: {
@@ -49,7 +47,7 @@ const userToPortfolioMetrics: {
 type RankedContractMetric = ContractMetric & { isRanked: boolean }
 
 export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
-  const LIMIT = isProd() ? 400 : 10
+  const LIMIT = 400
 
   const now = Date.now()
   const pg = createSupabaseDirectClient()
@@ -60,26 +58,25 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
     ? userIds
     : await pg.map(
         `
-      select distinct users.id, uph.last_calculated
+      select users.id
       from users
         left join user_portfolio_history_latest uph on uph.user_id = users.id
       where (
       users.id in (
-           select distinct user_id from user_contract_interactions
-           where created_time > now() - interval '6 weeks'
+           select user_id from user_contract_interactions
+           where created_time > $3
        ) or
-       (users.data -> 'lastBetTime')::bigint > ts_to_millis(now() - interval '6 weeks')
+       (users.data ->> '$.lastBetTime') > $3
        or
-       ($1 < 0.05 and id in (
-           select distinct users.id from users
-            join user_contract_metrics on users.id = user_contract_metrics.user_id
+       ($1 < 0.05 and users.id in (
+           select user_contract_metrics.user_id from user_contract_metrics
             join contracts on user_contract_metrics.contract_id = contracts.id
              where contracts.resolution_time is null
-             and user_contract_metrics.has_shares = true
+             and user_contract_metrics.has_shares = 1
       ))
     )
         order by uph.last_calculated nulls first limit $2`,
-        [random, LIMIT],
+        [random, LIMIT, now - 6 * WEEK_MS],
         (r) => r.id as string
       )
 
@@ -119,17 +116,11 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
   }
 
   log('Loading metrics, contracts, and answers...')
-  // One snapshot for all three reads. They are sent as one multi-statement
-  // query, but at READ COMMITTED each statement sees its own snapshot: a
-  // market that resolved between the metrics and the contracts statements
-  // was in `metrics` with no entry in `contractsById` (TypeError reading
-  // 'token' in getUnresolvedStatsForToken, about daily), and a metric row
-  // inserted between the contracts and answers statements put an answer in
-  // with no contract to attach it to (TypeError setting 'answers').
-  const { metrics, contracts, answers } = await pg.tx(
-    { mode: READ_ONLY_REPEATABLE_MODE },
-    (tx) => getUnresolvedContractMetricsContractsAnswers(tx, activeUserIds)
-  )
+  // One snapshot for all three reads: they run as one D1 batch, which reads
+  // as of one moment, so a market can't resolve between the metrics and the
+  // contracts, nor a metric row appear between the contracts and answers.
+  const { metrics, contracts, answers } =
+    await getUnresolvedContractMetricsContractsAnswers(pg, activeUserIds)
   log(`Loaded ${metrics.length} metrics.`)
   log(`Loaded ${contracts.length} contracts and their answers.`)
 
@@ -199,14 +190,10 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
     if (didPortfolioChange) {
       portfolioUpdates.push({
         user_id: user.id,
-        ts: new Date(newPortfolio.timestamp).toISOString(),
+        ts: newPortfolio.timestamp,
         investment_value: newPortfolio.investmentValue,
-        cash_investment_value: newPortfolio.cashInvestmentValue,
         balance: newPortfolio.balance,
-        spice_balance: newPortfolio.spiceBalance,
-        cash_balance: newPortfolio.cashBalance,
         total_deposits: newPortfolio.totalDeposits,
-        total_cash_deposits: newPortfolio.totalCashDeposits,
         loan_total: newPortfolio.loanTotal,
         profit: newPortfolio.profit,
       })
@@ -219,7 +206,7 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
   )
   log('Writing updates and inserts...')
   await Promise.all(
-    buildArray(
+    buildArray<Promise<unknown>>(
       portfolioUpdates.length > 0 &&
         bulkInsert(pg, 'user_portfolio_history', portfolioUpdates)
           .catch((e) => log.error('Error inserting user portfolio history', e))
@@ -229,12 +216,10 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
       userIdsNotWritten.length > 0 &&
         pg.query(
           `update user_portfolio_history_latest set last_calculated = $1 where user_id in ($2:list)`,
-          [new Date(now).toISOString(), userIdsNotWritten]
+          [now, userIdsNotWritten]
         )
     )
   )
-
-  // await revalidateStaticProps('/leaderboards')
 
   log('Done.')
 }
@@ -251,14 +236,14 @@ export const getUnresolvedContractMetricsContractsAnswers = async (
   const sharedClauses = [
     where('ucm.user_id in ($1:list)'),
     where('c.resolution_time is null'),
-    where('(a is null or a.resolution_time is null)'),
+    where('(a.id is null or a.resolution_time is null)'),
     where(
       `case when c.mechanism in ${MULTI_CPMM_MECHANISMS_SQL} then ucm.answer_id is not null else true end`
     ),
   ]
   const metricsSql = renderSql(
     select(
-      `ucm.data, ucm.loan, ucm.margin_loan, coalesce((c.data->'isRanked')::boolean, true) as is_ranked`
+      `ucm.data, ucm.loan, ucm.margin_loan, coalesce(c.data ->> '$.isRanked', 1) as is_ranked`
     ),
     from('user_contract_metrics ucm'),
     join('contracts as c on ucm.contract_id = c.id'),
@@ -266,14 +251,14 @@ export const getUnresolvedContractMetricsContractsAnswers = async (
     ...sharedClauses
   )
   const contractsSql = renderSql(
-    select(`distinct on (c.id) ${prefixedContractColumnsToSelect}`),
+    select(`distinct ${prefixedContractColumnsToSelect}`),
     from('contracts as c'),
     join('user_contract_metrics ucm on ucm.contract_id = c.id'),
     leftJoin('answers as a on ucm.answer_id = a.id'),
     ...sharedClauses
   )
   const answersSql = renderSql(
-    select('distinct on (a.id) a.*'),
+    select('distinct a.*'),
     from('answers as a'),
     join('user_contract_metrics ucm on ucm.answer_id = a.id'),
     join('contracts as c on ucm.contract_id = c.id'),
@@ -294,7 +279,7 @@ export const getUnresolvedContractMetricsContractsAnswers = async (
         ...r.data,
         loan: r.loan ?? r.data.loan ?? 0,
         marginLoan: r.margin_loan ?? r.data.marginLoan ?? 0,
-        isRanked: r.is_ranked,
+        isRanked: !!r.is_ranked,
       } as RankedContractMetric)
   )
   const contracts = results[1].map<MarketContract>(convertContract)
@@ -390,20 +375,6 @@ export const getUnresolvedStatsForToken = (
       }
     }
 
-    // Perps: the engine already writes an authoritative synthetic metric
-    // row with payout (current position value at oracle price) and invested
-    // (gross originalCostBasis). Just plumb those through; perps are never
-    // eligible for loans so loan=0. `MarketContract` doesn't include
-    // PerpContract, so we widen through `Contract` for the check.
-    if ((contract as Contract).mechanism === 'perp') {
-      return {
-        value: cm.payout ?? 0,
-        invested: cm.invested ?? 0,
-        dailyProfit: cm.from?.day?.profit ?? 0,
-        loan: 0,
-      }
-    }
-
     // ignore summary metrics
     if (isMultiCpmm(contract)) {
       if (!cm.answerId)
@@ -465,7 +436,10 @@ export const calculateNewPortfolioMetricsWithContractMetrics = (
     contractsById
   ).value
   // Sum both free loans (loan) and margin loans (marginLoan)
-  const loanTotal = sumBy(contractMetrics, (cm) => (cm.loan ?? 0) + (cm.marginLoan ?? 0))
+  const loanTotal = sumBy(
+    contractMetrics,
+    (cm) => (cm.loan ?? 0) + (cm.marginLoan ?? 0)
+  )
   return {
     investmentValue: manaPayouts,
     cashInvestmentValue: cashPayouts,

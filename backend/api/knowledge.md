@@ -1,137 +1,107 @@
 # API Endpoints
 
-This directory contains the implementation of various API endpoints for the Manifold platform.
+The API's endpoints, served by the instance's Worker under `/api` through Hono
+(`src/hono/`). The schema of every endpoint is in `common/src/api/schema.ts`.
 
 ## Key Concepts
 
-- Each endpoint is typically implemented in its own file.
-- The `routes.ts` file serves as the main router, connecting endpoint handlers to their respective routes.
-- We use Supabase for database operations.
-- Authentication is handled using the `APIHandler` type, which automatically manages user authentication based on the schema definition.
-- The API VM is run on GCP as a single instance with 4 cores. One core is a write instance that handles all routes that write to the DB. The other cores are read-only instances and handle routes specified in `backend/api/url-map-config.yaml`.
-
-## Connecting to the Database to run test queries (do NOT write rows or make indexes on the prod database!)
-
-If you want to run queries against our supabase instance, for the remote prod db you can run them like so:
-
-```sh
- PGPASSWORD="$MANIFOLD_PROD_DB_PW" psql \
-  -h "$MANIFOLD_PROD_DB_HOST" \
-  -p 5432 \
-  -U "$MANIFOLD_PROD_DB_USER" \
-  -d postgres \
-  -c "SELECT * FROM contract_bets LIMIT 1;"
-```
-
-## Mana/Sweepstakes Market Relationships (now deprecated)
-
-- Mana markets can have sweepstakes counterpart markets (siblingContractId)
-- The mana market is the source of truth - changes to mana markets should propagate to their sweepstakes counterparts
-- Changes that need to propagate include:
-  - Adding new answers to multiple choice markets
-  - Market metadata updates
-  - Market resolution
+- Each endpoint is typically implemented in its own file in `src/`.
+- `src/worker-routes/<domain>.ts` maps endpoints to handlers, one map per
+  domain (users, markets, trading, admin…), merged in `src/worker-routes.ts`.
+  `worker/test/routes.test.ts` fails if a schema endpoint is in none of them.
+- The data is in Cloudflare D1 (SQLite). `createSupabaseDirectClient()` from
+  `shared/supabase/init` (the name is historical) returns the D1 facade, with
+  pg-promise's methods and placeholders; see "Database" below.
+- Endpoints that move mana run one at a time in the write coordinator, a
+  Durable Object: list them in `COORDINATED` in `src/coordinator.ts`.
+- Members only: every endpoint needs a signed-in, active User (a session
+  cookie or an API key), whatever `authed` says, except `createuser`
+  (onboarding), which an invitee calls before they are a User.
 
 ## Adding a New API Endpoint
 
-To add a new API endpoint, follow these steps:
-
-1. Create a new file for the endpoint in the `backend/api/src` directory. Each endpoint should be in a new file.
-2. Implement the endpoint logic in the new file.
-3. Add the endpoint schema to `common/src/api/schema.ts`, including props, return type, and other information. Note that we only use POST and GET methods.
-4. Update `backend/api/src/routes.ts`:
-   - Import the handler function from the new file.
-   - Add the handler to the `handlers` object.
-
-Example:
+1. Add the endpoint's schema to `common/src/api/schema.ts`: props, return
+   type, method (only GET and POST).
+2. Write the handler in a new file in `backend/api/src`.
+3. Register it in the domain's map in `backend/api/src/worker-routes/`.
+4. If it moves mana, add it to `COORDINATED` in `backend/api/src/coordinator.ts`.
+5. Call it from a test in `worker/test/<domain>.test.ts` (`apiCall(who, name,
+props)` calls it the way the web client does).
 
 ```typescript
-// 1. Create a new file: backend/api/src/my-new-endpoint.ts
-import { APIHandler } from 'api/helpers/endpoint'
+// backend/api/src/my-new-endpoint.ts
+import type { APIHandler } from './helpers/endpoint'
 
-export const myNewEndpoint: APIHandler<'my-new-endpoint'> = async (props, auth, req) => {
-  // Implement endpoint logic here
+export const myNewEndpoint: APIHandler<'my-new-endpoint'> = async (
+  props,
+  auth
+) => {
+  // auth.uid is the signed-in User
 }
 
-// 2. Add to common/src/api/schema.ts
+// common/src/api/schema.ts
 'my-new-endpoint': {
   method: 'POST',
   visibility: 'public',
   authed: true,
-  props: z.object({
-    // Define props here using Zod schema
-  }),
-  returns: z.object({
-    // Define return type here using Zod schema
-  }),
+  props: z.object({ /* … */ }).strict(),
+  returns: {} as { success: true },
 },
 
-// 3. Update backend/api/src/routes.ts
-import { myNewEndpoint } from './my-new-endpoint'
-
-const handlers: { [k in APIPath]: APIHandler<k> } = {
-  // ... existing handlers
+// backend/api/src/worker-routes/<domain>.ts
+import { myNewEndpoint } from '../my-new-endpoint'
+// … in the domain's map:
   'my-new-endpoint': myNewEndpoint,
-}
 ```
 
-## Authentication
+## Authentication and roles
 
-Authentication is managed automatically by the `APIHandler` type. The `authed` property in the schema determines the authentication behavior:
+The `auth` argument is the signed-in User: `auth.uid`, `auth.role` (`'admin'`,
+`'mod'` or none) and `auth.creds.kind` (`'session'` or `'key'`). Check roles
+with `throwErrorIfNotAdmin(auth)`, `throwErrorIfNotMod(auth)`, `isAdmin(auth)`
+and `isMod(auth)` from `shared/helpers/auth`, and another User's role with
+`getUserRole(pg, id)`.
 
-- `false`: The endpoint can be called without authentication.
-- `true`: The endpoint requires authentication. The `auth` object will be provided to the handler function.
-
-Example of an authenticated endpoint:
-
-```typescript
-export const myAuthenticatedEndpoint: APIHandler<
-  'my-authenticated-endpoint'
-> = async (props, auth, req) => {
-  const { uid } = auth // auth object is automatically provided for authenticated endpoints
-  // Implement endpoint logic here
-}
-```
-
-## Best Practices
-
-- Use the `createSupabaseDirectClient` function from `shared/supabase/init` for database operations.
-- For environment-specific IDs and constants, check common/antes.ts first as it contains important platform-wide constants like HOUSE_LIQUIDITY_PROVIDER_ID.
-
-## Sports Markets
-
-- Each sports event can have at most one MANA market and one CASH market
-- If creation of the MANA market fails (e.g., due to duplicate sportsEventId), do not attempt to create the CASH market
-- The MANA market is considered the "source of truth" - the CASH market should only exist if there is a corresponding MANA market
-- Prefer lightweight check endpoints over complex validation in create/update endpoints when the check might be useful in other contexts
-
-## Boosts
-
-- The `contract_boosts` table supports boosting both contracts and posts
-- Either `contract_id` or `post_id` must be specified, but not both
-- The `purchase-boost` endpoint accepts either `contractId` or `postId` parameter
-- Boosted content gets higher importance scores and appears more prominently on the homepage
-- Boosts last for 24 hours and can be paid for with mana or cash
-
-  This uses the pg promise library, where you pass raw sql strings like so:
+## Database
 
 ```ts
-import { createSupabaseClient } from 'shared/supabase/init'
+import { createSupabaseDirectClient } from 'shared/supabase/init'
 
-const pg = createSupabaseDirectConnection()
-const contractIds = await pg.manyOrNone(
-  `select id from contracts`,
-  [],
+const pg = createSupabaseDirectClient()
+const contractIds = await pg.map(
+  `select id from contracts where creator_id = $1`,
+  [userId],
   (r) => r.id as string
 )
 ```
 
+- SQL is SQLite. Timestamps are integers, epoch milliseconds: compare with
+  numbers, never ISO strings, and use `NOW_MS` (`shared/db/sql`) for now.
+- Placeholders follow pg-promise: `$1`, `$(name)`, and `:list`, `:csv`,
+  `:json`, `:raw` modifiers. `= any($1)` is `in ($1:list)`.
+- JSON columns (`data`): `data ->> '$.field'` reads a value; `data -> '$.x'`
+  returns JSON text, so parse objects in JS. Booleans in JSON read as 0 and 1.
+- Alias every aggregate a caller reads (`count(*) as count`): SQLite names an
+  unaliased column by its text.
+- There are no row locks or advisory locks. Mana-moving writes go through the
+  coordinator; elsewhere use a compare-and-swap update, or `tx.assert` to
+  abort the batch when a value changed since it was read.
+- Inside a coordinator command, read everything first, then stage the writes:
+  they commit in one atomic batch.
+- `pg.multi` runs its statements as one atomic batch.
+- The schema is `common/src/db/schema/` (Drizzle); `Row<'table'>` in
+  `common/db/types` types a row.
+
+## Best Practices
+
+- For platform-wide constants like HOUSE_LIQUIDITY_PROVIDER_ID, check
+  common/antes.ts first.
 - Keep endpoint logic modular and reusable when possible.
 - Use TypeScript types consistently to ensure type safety across the API.
 - Use Zod schemas in `common/src/api/schema.ts` to define prop and return types for strong type checking.
 - Use the `APIError` class from `api/helpers/endpoint` to throw standardized API errors.
 - Use lowercase SQL keywords in queries. Don't capitalize SQL keywords.
-- Avoid editing the SQL via `${}`, and instead when using pgpromise, use the argument following the query to pass parameters to the query.
+- Never put values in the SQL with `${}`; pass them as the query's parameters.
 
 ### Schema Definition
 
@@ -183,8 +153,8 @@ Example usage:
 ```typescript
 const query = renderSql(
   select('*'),
-  from('txns'),
-  where('token = ${token}', { token }),
+  from('contracts'),
+  where('creator_id = $1', [creatorId]),
   orderBy('created_time desc'),
   limit(limitValue)
 )
@@ -260,13 +230,9 @@ if (isUserBanned(userBans, 'trading')) {
 
 - `create-market.ts` → `'createMarket'`
 - `create-comment.ts` → `'comment'`
-- `create-post.ts` → `'post'`
-- `update-post.ts` → `'post'`
 - `update-market.ts` → `'updateMarket'`
 - `create-answer-cpmm.ts` → `'createAnswer'`
-- `purchase-boost.ts` → `'boost'`
 - `add-topic-to-market.ts` → `'addTopic'`
-- `post.ts` (comments) → `'comment'`
 
 **Using manual ban checks:**
 
@@ -278,10 +244,6 @@ if (isUserBanned(userBans, 'trading')) {
 - `remove-liquidity.ts` → checks `trading`
 - `cast-poll-vote.ts` → checks all ban types via `getBanTypesForAction('pollVote')`
 - `managram.ts` → checks via `canSendMana()` (posting + trading)
-- `create-private-user-message.ts` → checks `posting`
-- `create-private-user-message-channel.ts` → checks `posting`
-- `create-public-chat-message.ts` → checks `posting`
-- `create-post-comment.ts` → checks `posting`
 
 ### Endpoints That Intentionally Skip Ban Checks
 
@@ -295,7 +257,6 @@ Some endpoints don't require ban checks because they don't represent user "actio
 These endpoints have ban checks but the restrictions are not shown in the UI ban descriptions (because the features are deprecated):
 
 - **`add-bounty.ts`** - Checks `trading` ban (bounties are deprecated)
-- **`donate.ts`** - Checks `trading` ban (old charity donation system deprecated; new lottery system handles this separately)
 
 ### Legacy Ban System
 
@@ -306,24 +267,9 @@ There is a legacy ban field `isBannedFromPosting` on the User object. During the
 
 ### Database Schema
 
-Bans are stored in the `user_bans` table:
+Bans are stored in the `user_bans` table, defined with the other tables in the Drizzle schema (`common/src/db/schema/`). Each row has the User, the `ban_type` (`'posting'`, `'marketControl'` or `'trading'`), a reason, who made it and when, an `end_time` (null for a permanent ban), and `ended_at` and `ended_by` once it is lifted, by a Mod, by the User dismissing a mod alert, or by the hourly unban-users job (`'system'`). Times are epoch milliseconds.
 
-```sql
-create table
-  user_bans (
-    id serial primary key,
-    user_id text not null references users (id),
-    ban_type text not null, -- 'posting', 'marketControl', or 'trading'
-    reason text,
-    created_at timestamptz not null default now (),
-    created_by text references users (id),
-    end_time timestamptz, -- null = permanent ban
-    ended_by text, -- mod user id, the user themself (modAlert dismissal), or 'system' (auto-expiry); deliberately no FK
-    ended_at timestamptz -- set when ban is lifted, manually or by the hourly unban-users job
-  );
-```
-
-Active bans are those where `ended_at IS NULL AND (end_time IS NULL OR end_time > now())`.
+Active bans are those where `ended_at is null and (end_time is null or end_time > NOW_MS)`.
 
 ### Mod Alerts
 

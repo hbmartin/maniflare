@@ -1,7 +1,8 @@
+import type { UserRole } from 'common/user'
 import { getPrivateUser, getUser } from 'shared/utils'
 import { APIError, APIHandler } from './helpers/endpoint'
 import { throwErrorIfNotAdmin } from 'shared/helpers/auth'
-import * as admin from 'firebase-admin'
+import { createSupabaseDirectClient } from 'shared/supabase/init'
 
 export const adminGetUserInfo: APIHandler<'get-user-info'> = async (
   body,
@@ -10,7 +11,7 @@ export const adminGetUserInfo: APIHandler<'get-user-info'> = async (
   const { userId } = body
 
   // Only admins can view user info
-  throwErrorIfNotAdmin(auth.uid)
+  throwErrorIfNotAdmin(auth)
 
   // Get the user to verify they exist
   const user = await getUser(userId)
@@ -24,24 +25,23 @@ export const adminGetUserInfo: APIHandler<'get-user-info'> = async (
     throw new APIError(404, 'Private user not found')
   }
 
-  // Try to get Firebase Auth email
-  let firebaseEmail: string | undefined
-  try {
-    const firebaseUser = await admin.auth().getUser(userId)
-    firebaseEmail = firebaseUser.email
-  } catch (_error) {
-    // Firebase user might not exist or be inaccessible
-    firebaseEmail = undefined
-  }
+  const pg = createSupabaseDirectClient()
+  const [signIn, account] = await Promise.all([
+    pg.oneOrNone<{ email: string }>(
+      `select email from auth_user where id = $1`,
+      [userId]
+    ),
+    pg.one<{ role: UserRole | null; deactivated_time: number | null }>(
+      `select role, deactivated_time from users where id = $1`,
+      [userId]
+    ),
+  ])
 
   return {
-    supabaseEmail: privateUser.email,
+    email: privateUser.email,
     oldEmail: privateUser.old_e_mail,
-    firebaseEmail,
-    initialDeviceToken: privateUser.initialDeviceToken,
-    initialIpAddress: privateUser.initialIpAddress,
-    // Admin-only: surfaced here (admin-gated) since it's stripped from the
-    // public User response by toUserAPIResponse.
-    verificationFlagReason: user.verificationFlagReason,
+    signInEmail: signIn?.email,
+    role: account.role,
+    deactivatedTime: account.deactivated_time,
   }
 }

@@ -1,4 +1,3 @@
-import { isAdminId, isModId } from 'common/envs/constants'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getUser } from 'shared/utils'
 import { updatePrivateUser } from 'shared/supabase/users'
@@ -11,12 +10,10 @@ export const blockUser: APIHandler<'user/by-id/:id/block'> = async (
   auth
 ) => {
   if (auth.uid === id) throw new APIError(400, 'You cannot block yourself')
-  if (isAdminId(id) || isModId(id)) {
-    throw new APIError(400, 'You cannot block an admin or mod')
-  }
   const pg = createSupabaseDirectClient()
   const target = await getUser(id, pg)
   if (!target) throw new APIError(404, 'User not found')
+  if (target.role) throw new APIError(400, 'You cannot block an admin or mod')
   await pg.tx(async (tx) => {
     await updatePrivateUser(tx, auth.uid, {
       blockedUserIds: FieldVal.arrayConcat(id),

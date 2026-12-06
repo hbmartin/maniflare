@@ -3,13 +3,11 @@ import {
   getDeterministicABTestVariant,
 } from 'common/ab-test'
 import { track } from 'web/lib/service/analytics'
-import { ensureDeviceToken } from 'web/lib/util/device-token'
 import { useEffectCheckEquality } from './use-effect-check-equality'
 import { useState } from 'react'
-import { auth } from 'web/lib/firebase/users'
+import { getSignedInUserId } from 'web/lib/auth/signed-in-user'
 
 const AB_TEST_CACHE: Record<string, boolean> = {}
-const IS_LOCAL_ONLY = process.env.NEXT_PUBLIC_LOCAL_ONLY === 'true'
 
 export type ABTestAssignment<T extends string> = {
   assignmentId: string
@@ -17,11 +15,10 @@ export type ABTestAssignment<T extends string> = {
   variant: T
 }
 
-/** Reject the brief interval where Firebase auth and app-user state differ. */
+/** Whether an assignment is for the User this page is signed in as. */
 export const isABTestAssignmentCurrent = (assignmentKey?: string) => {
   if (!assignmentKey) return true
-  if (IS_LOCAL_ONLY) return true
-  const userId = auth.currentUser?.uid
+  const userId = getSignedInUserId()
   return userId
     ? assignmentKey === `user:${userId}`
     : assignmentKey.startsWith('device:')
@@ -47,7 +44,8 @@ export const useABTestAssignment = <T extends string>(
   useEffectCheckEquality(() => {
     if (!isReady) return
     const assignmentUnit = options?.userId ? 'user' : 'device'
-    const assignmentId = options?.userId ?? ensureDeviceToken()
+    // Only signed-in users are assigned; there's no anonymous device id.
+    const assignmentId = options?.userId
     if (!assignmentId) return
     const variant = getDeterministicABTestVariant(
       testName,
@@ -58,13 +56,10 @@ export const useABTestAssignment = <T extends string>(
 
     setAssignment({ assignmentId, assignmentUnit, variant })
 
-    // Firebase's identity can change between render and this effect, and
-    // track() attributes the exposure to whoever is signed in when it runs.
-    // If that isn't this unit, skip without caching so a later run logs it.
-    const signedInUserId = auth.currentUser?.uid
+    // track() attributes the exposure to the signed-in User, who may not be
+    // known yet. Skip without caching then, so a later run logs it.
     if (
-      !IS_LOCAL_ONLY &&
-      !canLogABTestExposure(assignmentUnit, assignmentId, signedInUserId)
+      !canLogABTestExposure(assignmentUnit, assignmentId, getSignedInUserId())
     )
       return
 

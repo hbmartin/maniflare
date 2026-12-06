@@ -3,7 +3,7 @@ import {
   SupabaseDirectClient,
 } from 'shared/supabase/init'
 import { APIHandler } from './helpers/endpoint'
-import { broadcast } from 'shared/websockets/server'
+import { broadcast } from 'shared/websockets/broadcast'
 import { getContract, getPrivateUser, getUser, log } from 'shared/utils'
 import { getNotificationDestinationsForUser } from 'common/user-notification-preferences'
 import { userIsBlocked } from 'common/user-notification-preferences'

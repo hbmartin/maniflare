@@ -12,34 +12,25 @@ import { CreateLinksButton } from 'web/components/manalinks/create-links-button'
 import { SEO } from 'web/components/SEO'
 import { Subtitle } from 'web/components/widgets/subtitle'
 import { Title } from 'web/components/widgets/title'
-import { redirectIfLoggedOut } from 'web/lib/firebase/server-auth'
-import { ENV_CONFIG, isAdminId } from 'common/envs/constants'
+import { withServerApi } from 'web/lib/api/server-api'
+import { ENV_CONFIG } from 'common/envs/constants'
 import { linkClaimed, ManalinkCardFromView } from 'web/components/manalink-card'
 import { Pagination } from 'web/components/widgets/pagination'
 import ShortToggle from 'web/components/widgets/short-toggle'
 import { useCanSendMana } from 'web/hooks/use-can-send-mana'
-import { initSupabaseAdmin } from 'web/lib/supabase/admin-db'
-import {
-  ClaimInfo,
-  ManalinkInfo,
-  getUserManalinks,
-  getUserManalinkClaims,
-} from 'web/lib/supabase/manalinks'
-import { getUserByIdForStaticProps } from 'common/supabase/users'
+import type { ManalinkClaim, ManalinkInfo } from 'common/manalink'
 
-type LinkAndClaims = { link: ManalinkInfo; claims: ClaimInfo[] }
+type LinkAndClaims = { link: ManalinkInfo; claims: ManalinkClaim[] }
 
 const LINKS_PER_PAGE = 24
 
-export const getServerSideProps = redirectIfLoggedOut('/', async (_, creds) => {
-  const adminDb = await initSupabaseAdmin()
-  const [user, links, claims] = await Promise.all([
-    getUserByIdForStaticProps(adminDb, creds.uid),
-    getUserManalinks(creds.uid, adminDb),
-    getUserManalinkClaims(creds.uid, adminDb),
+export const getServerSideProps = withServerApi(async (_ctx, api) => {
+  const [user, { manalinks, claims }] = await Promise.all([
+    api('me', {}),
+    api('get-my-manalinks', {}),
   ])
   const claimsByLinkId = groupBy(claims, (c) => c.manalinkId)
-  const userLinks = links.map((l) => ({
+  const userLinks = manalinks.map((l) => ({
     link: l,
     claims: claimsByLinkId[l.slug] ?? [],
   }))
@@ -66,13 +57,13 @@ export default function LinkPage(props: {
     <Page trackPageView={'manalinks page'}>
       <SEO
         title="Manalinks"
-        description="Send mana to others with a link, even if they don't have a Manifold account yet!"
+        description="Send mana to other members with a link"
         url="/links"
       />
       <Col className="mt-6 w-full px-8">
         <Row className="items-start justify-between">
           <Title>Manalinks</Title>
-          {user && isAdminId(user.id) && (
+          {user?.role === 'admin' && (
             <CreateLinksButton
               user={user}
               highlightedSlug={highlightedSlug}
@@ -81,9 +72,8 @@ export default function LinkPage(props: {
           )}
         </Row>
         <p>
-          Manalinks can send mana ({ENV_CONFIG.moneyMoniker}) to other people,
-          even if they don&apos;t yet have a Manifold account. As of April 2024
-          only the Manifold team can create new manalinks.
+          Manalinks send mana ({ENV_CONFIG.moneyMoniker}) to the members who
+          open them. Only Admins can create them.
         </p>
 
         <Row className="items-baseline justify-between">

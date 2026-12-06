@@ -1,16 +1,11 @@
-import { isAdminId, isModId } from 'common/envs/constants'
-import {
-  getContract,
-  getUser,
-  revalidateContractStaticProps,
-} from 'shared/utils'
+import { getContract, getUser } from 'shared/utils'
 import { getComment } from 'shared/supabase/contract-comments'
-import { lockSocialThread } from 'shared/social-posts'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { updateData } from 'shared/supabase/utils'
 import { APIError, type APIHandler } from './helpers/endpoint'
 import { trackPublicEvent } from 'shared/analytics'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
+import { isAdmin, isMod, getUserRole } from 'shared/helpers/auth'
 
 export const hideComment: APIHandler<'hide-comment'> =
   onlyUsersWhoCanPerformAction(
@@ -35,17 +30,17 @@ export const hideComment: APIHandler<'hide-comment'> =
       if (!contract) throw new APIError(404, 'Contract not found')
 
       const isContractCreator = contract.creatorId === auth.uid
-      const isAdmin = isAdminId(auth.uid)
-      const isMod = isModId(auth.uid)
+      const isAdminUser = isAdmin(auth)
+      const isModUser = isMod(auth)
 
       // For delete action, only admins and mods can delete (not contract creators)
       if (action === 'delete') {
-        if (!isAdmin && !isMod) {
+        if (!isAdminUser && !isModUser) {
           throw new APIError(403, 'Only admins and mods can delete comments')
         }
       } else {
         // For hide action, contract creators, admins, and mods can hide
-        if (!isAdmin && !isContractCreator && !isMod) {
+        if (!isAdminUser && !isContractCreator && !isModUser) {
           throw new APIError(
             403,
             'Only the market creator, admin, or mod can hide/unhide comments'
@@ -54,12 +49,12 @@ export const hideComment: APIHandler<'hide-comment'> =
       }
 
       const comment = await pg.tx(async (tx) => {
-        const comment = await getComment(tx, commentId, true)
+        const comment = await getComment(tx, commentId)
         if (comment.contractId !== contractId)
           throw new APIError(400, 'Comment does not belong to this market')
 
         if (
-          (isAdminId(comment.userId) || isModId(comment.userId)) &&
+          (await getUserRole(tx, comment.userId)) != null &&
           (action === 'delete' || !comment.hidden)
         ) {
           throw new APIError(
@@ -68,20 +63,8 @@ export const hideComment: APIHandler<'hide-comment'> =
           )
         }
 
-        const linked = await tx.oneOrNone<{ id: string }>(
-          'select id from social_posts where market_comment_id=$1 and deleted_time is null',
-          [commentId]
-        )
         if (action === 'delete') {
           if (comment.deleted) return comment
-          if (linked) {
-            const { withdrawLockedPost } = await import('./social-posts')
-            await withdrawLockedPost(
-              tx,
-              await lockSocialThread(tx, linked.id),
-              auth.uid
-            )
-          }
           await updateData(tx, 'contract_comments', 'comment_id', {
             comment_id: commentId,
             deleted: true,
@@ -90,35 +73,16 @@ export const hideComment: APIHandler<'hide-comment'> =
           })
         } else {
           const hide = !comment.hidden
-          // A market creator's hide collapses the comment on their market and
-          // goes no further. Only an admin or moderator hides or restores the
-          // comment's post on Yap as well.
-          const onYap = linked && (isAdmin || isMod) ? linked : null
-          if (onYap) await lockSocialThread(tx, onYap.id)
           await updateData(tx, 'contract_comments', 'comment_id', {
             comment_id: commentId,
             hidden: hide,
             hiddenTime: hide ? Date.now() : undefined,
             hiderId: auth.uid,
-            hiddenOnYap:
-              isAdmin || isMod
-                ? hide
-                : comment.hiddenOnYap ??
-                  (!!comment.hidden &&
-                    (!comment.hiderId ||
-                      isAdminId(comment.hiderId) ||
-                      isModId(comment.hiderId))),
           })
-          if (onYap)
-            await tx.none(
-              'update social_posts set hidden_time=case when $2 then clock_timestamp() else null end where id=$1',
-              [onYap.id, hide]
-            )
         }
         return comment
       })
 
-      await revalidateContractStaticProps(contract)
       return {
         result: { success: true },
         continue: async () => {

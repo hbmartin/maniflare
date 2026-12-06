@@ -11,7 +11,7 @@ import { RelativeTimestamp } from 'web/components/relative-timestamp'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import { UserLink } from 'web/components/widgets/user-link'
 import { UserHovercard } from '../user/user-hovercard'
-import { useDisplayUserById } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById } from 'web/hooks/use-users'
 import { DisplayUser } from 'common/api/user-types'
 import { MoneyDisplay } from '../bet/money-display'
 import clsx from 'clsx'
@@ -42,8 +42,6 @@ export function FeedLiquidity(props: {
           avatarUrl={user.avatarUrl}
           username={user.username}
           size={avatarSize}
-          entitlements={user.entitlements}
-          displayContext="feed"
         />
       ) : showUser && bettor ? (
         <UserHovercard userId={userId}>
@@ -51,8 +49,6 @@ export function FeedLiquidity(props: {
             avatarUrl={bettor.avatarUrl}
             username={bettor.username}
             size={avatarSize}
-            entitlements={bettor.entitlements}
-            displayContext="feed"
           />
         </UserHovercard>
       ) : (

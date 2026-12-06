@@ -1,8 +1,8 @@
+import type { Column } from 'common/db/types'
 import {
   createSupabaseDirectClient,
   SupabaseDirectClient,
 } from 'shared/supabase/init'
-import { Column } from 'common/supabase/utils'
 import { toLiteMarket } from 'common/api/market-types'
 import { type APIHandler } from './helpers/endpoint'
 import {
@@ -34,7 +34,8 @@ const getBeforeValue = async <T extends Column<'contracts'>>(
     return pg.oneOrNone(
       `select ${sortColumn} from contracts where id = $1`,
       [beforeId],
-      (r) => (r ? new Date(r[sortColumn]).toISOString() : undefined)
+      // Epoch ms, as the column holds it.
+      (r) => (r ? r[sortColumn] : undefined)
     )
   } else {
     return undefined

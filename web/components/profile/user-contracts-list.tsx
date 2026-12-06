@@ -1,5 +1,4 @@
 import clsx from 'clsx'
-import { getUnresolvedContractsCount } from 'common/supabase/contracts'
 import { User } from 'common/user'
 import { shortFormatNumber } from 'common/util/format'
 import { ReactNode, useEffect, useState } from 'react'
@@ -16,11 +15,6 @@ import {
 } from 'web/components/search'
 import { Tooltip } from 'web/components/widgets/tooltip'
 import { useUser } from 'web/hooks/use-user'
-import { db } from 'web/lib/supabase/db'
-import {
-  getCreatorRank,
-  getTotalPublicContractsCreated,
-} from 'web/lib/supabase/users'
 import { CreateQuestionButton } from '../buttons/create-question-button'
 import { UserReviews } from '../reviews/user-reviews'
 import { SearchInput } from '../search/search-input'
@@ -28,6 +22,7 @@ import { InfoTooltip } from '../widgets/info-tooltip'
 import { LoadMoreUntilNotVisible } from 'web/components/widgets/visibility-observer'
 import { ContractFilters } from '../search/contract-filters'
 import { CombinedResults } from '../contract/combined-results'
+import { api } from 'web/lib/api/api'
 
 export function UserContractsList(props: {
   creator: User
@@ -43,10 +38,14 @@ export function UserContractsList(props: {
   const [unresolvedMarkets, setUnresolvedMarkets] = useState<number>(0)
 
   useEffect(() => {
-    getTotalPublicContractsCreated(creator.id).then(setMarketsCreated)
-    getCreatorRank(creator.id).then(setCreatorRank)
-    getUnresolvedContractsCount(creator.id, db).then((count) =>
-      setUnresolvedMarkets(count)
+    api('get-user-achievements', { userId: creator.id }).then((a) =>
+      setMarketsCreated(a.totalMarketsCreated)
+    )
+    api('get-user-ranks', { userId: creator.id }).then((r) =>
+      setCreatorRank(r.creatorRank)
+    )
+    api('get-unresolved-markets-count', { userId: creator.id }).then((r) =>
+      setUnresolvedMarkets(r.count)
     )
   }, [creator.id, allTime])
 
@@ -58,7 +57,6 @@ export function UserContractsList(props: {
     defaultFilter: 'all',
     defaultSort: 'newest',
     persistPrefix,
-    defaultSweepies: '2',
   })
 
   const {
@@ -68,7 +66,6 @@ export function UserContractsList(props: {
     retrySearch,
     shouldLoadMore,
     loadMoreContracts,
-    posts,
   } = useSearchResults({
     persistPrefix,
     searchParams: params,
@@ -156,28 +153,22 @@ export function UserContractsList(props: {
               ? 'Search your questions'
               : `Search questions by ${creator.name}`
           }
+          // eslint-disable-next-line jsx-a11y/no-autofocus
           autoFocus={true}
           loading={loading}
         />
-        <ContractFilters
-          params={params}
-          updateParams={updateParams}
-          hideSweepsToggle
-        />
+        <ContractFilters params={params} updateParams={updateParams} />
       </Col>
       <Col className="w-full">
         {searchError && (
           <SearchErrorNotice onRetry={retrySearch} loading={loading} />
         )}
-        {searchError && !contracts?.length && !posts?.length ? null : loading &&
-          !contracts &&
-          !posts ? (
+        {searchError && !contracts?.length ? null : loading && !contracts ? (
           <LoadingContractResults />
-        ) : (!contracts || contracts.length === 0) &&
-          (!posts || posts.length === 0) ? (
+        ) : !contracts || contracts.length === 0 ? (
           <>
             <div className="text-ink-700 mx-2 mt-3 text-center">
-              No questions or posts found
+              No questions found
             </div>
             {creator.id === user?.id && (
               <Row className={'mt-6 justify-center'}>
@@ -189,7 +180,6 @@ export function UserContractsList(props: {
           <>
             <CombinedResults
               contracts={contracts ?? []}
-              posts={posts ?? []}
               searchParams={params}
               hideAvatars={true}
             />

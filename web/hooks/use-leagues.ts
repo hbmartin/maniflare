@@ -1,12 +1,7 @@
 import { useEffect } from 'react'
 
 import { league_user_info } from 'common/leagues'
-import {
-  getLeagueChats,
-  getLeagueInfo,
-  getOwnedLeagueChats,
-} from 'web/lib/supabase/leagues'
-import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
+import { getLeagueInfo } from 'web/lib/api/leagues'
 import { usePersistentLocalState } from './use-persistent-local-state'
 import { useAPIGetter } from './use-api-getter'
 
@@ -18,44 +13,9 @@ export const useLeagueInfo = (userId: string | null | undefined) => {
 
   useEffect(() => {
     if (userId && seasonInfo?.season) {
-      getLeagueInfo(userId, seasonInfo.season).then((result) => {
-        setLeagueInfo(result as league_user_info | null)
-      })
+      getLeagueInfo(userId, seasonInfo.season).then(setLeagueInfo)
     }
   }, [userId, seasonInfo?.season])
 
   return leagueInfo
-}
-
-export const useLeagueChats = (season: number) => {
-  const [leagueChats, setLeagueChats] = usePersistentInMemoryState<any[]>(
-    [],
-    `league-chats-${season}`
-  )
-
-  useEffect(() => {
-    getLeagueChats(season).then((result) => {
-      setLeagueChats(result)
-    })
-  }, [season])
-
-  return leagueChats
-}
-export const useOwnedLeagueChats = (
-  season: number,
-  userId: string | undefined
-) => {
-  const [leagueChats, setLeagueChats] = usePersistentInMemoryState<any[]>(
-    [],
-    `owned-league-chats-${season}`
-  )
-
-  useEffect(() => {
-    if (!userId) return
-    getOwnedLeagueChats(season, userId).then((result) => {
-      setLeagueChats(result)
-    })
-  }, [season, userId])
-
-  return leagueChats
 }

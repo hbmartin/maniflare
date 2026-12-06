@@ -7,9 +7,9 @@ export const markallnotificationsnew: APIHandler<
   const pg = createSupabaseDirectClient()
   await pg.none(
     `update user_notifications
-     SET data = jsonb_set(data, '{isSeen}', 'true'::jsonb)
+     set data = json_set(data, '$.isSeen', json('true'))
     where user_id = $1
-    and data->>'isSeen' = 'false'`,
+    and data ->> 'isSeen' = 0`,
     [auth.uid]
   )
 

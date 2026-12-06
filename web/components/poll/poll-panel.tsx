@@ -10,12 +10,11 @@ import { PollOption } from 'common/poll-option'
 import { maybePluralize } from 'common/util/format'
 import { sortBy, sumBy } from 'lodash'
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useIsAuthorized, useUser } from 'web/hooks/use-user'
-import { castPollVote } from 'web/lib/api/api'
-import { firebaseLogin } from 'web/lib/firebase/users'
-import { getUserVote } from 'web/lib/supabase/polls'
+import { api, castPollVote } from 'web/lib/api/api'
+import { goToSignIn } from 'web/lib/auth/client'
 import { AnswerBar } from '../answers/answer-components'
 import { Button } from '../buttons/button'
 import { Col } from '../layout/col'
@@ -64,16 +63,12 @@ export function PollPanel(props: {
       setHasVoted(false)
       setUserVotedIds([])
     } else {
-      getUserVote(contract.id, user?.id).then((result) => {
-        if (!result) {
-          setHasVoted(false)
-          setUserVotedIds([])
-        } else {
-          setHasVoted(true)
-          // result could be a single id or array depending on poll type
-          setUserVotedIds(Array.isArray(result) ? result : [result])
+      api('get-my-poll-vote', { contractId: contract.id }).then(
+        ({ optionIds }) => {
+          setHasVoted(optionIds.length > 0)
+          setUserVotedIds(optionIds)
         }
-      })
+      )
     }
   }, [contract.id, user, authed])
 
@@ -83,17 +78,6 @@ export function PollPanel(props: {
     if (!votingOpen) return true
     return false
   }, [hasVoted, votingOpen, isCreator])
-
-  // Determine which score to show for ranking
-  const getDisplayScore = useCallback(
-    (option: PollOption) => {
-      if (pollType === 'ranked-choice') {
-        return option.rankedVoteScore ?? 0
-      }
-      return option.votes
-    },
-    [pollType]
-  )
 
   // Sort options for display when showing results
   const sortedOptions = useMemo(() => {
@@ -106,7 +90,7 @@ export function PollPanel(props: {
 
   const castVote = async () => {
     if (!user) {
-      firebaseLogin()
+      goToSignIn()
       return
     }
 
@@ -136,7 +120,7 @@ export function PollPanel(props: {
 
   const castSingleVote = async (voteId: string) => {
     if (!user) {
-      firebaseLogin()
+      goToSignIn()
       return
     }
     setIsSubmitting(true)

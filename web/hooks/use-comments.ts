@@ -1,24 +1,17 @@
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { ContractComment } from 'common/comment'
-import { convertContractComment } from 'common/supabase/comments'
 import { groupBy, sortBy, uniqBy } from 'lodash'
 import { useEffect, useState } from 'react'
 import { api } from 'web/lib/api/api'
-import {
-  getAllCommentRows,
-  getComment,
-  getCommentThread,
-  getNumContractComments,
-} from 'web/lib/supabase/comments'
 
 export function useNumContractComments(contractId: string) {
   const [numComments, setNumComments] = useState<number>(0)
 
   useEffect(() => {
     if (contractId) {
-      getNumContractComments(contractId).then((result) =>
-        setNumComments(result)
+      api('comment-count', { contractId }).then(({ count }) =>
+        setNumComments(count)
       )
     }
   }, [contractId])
@@ -43,29 +36,11 @@ export function useCommentOnContract(commentId: string) {
     undefined
   )
   useEffect(() => {
-    getComment(commentId).then(setComment)
+    api('get-comment', { commentId })
+      .then(setComment)
+      .catch(() => setComment(null))
   }, [commentId])
   return comment
-}
-
-export function useCommentThread(commentId: string | undefined) {
-  const [thread, setThread] = useState<ContractComment[] | undefined>(undefined)
-
-  useEffect(() => {
-    if (!commentId) {
-      setThread(undefined)
-      return
-    }
-    console.log('fetching comment thread', commentId)
-
-    getCommentThread(commentId).then((comments) => {
-      if (comments) {
-        setThread(sortBy(comments, 'createdTime'))
-      }
-    })
-  }, [commentId])
-
-  return thread
 }
 
 export const useSubscribeGlobalComments = () => {
@@ -91,9 +66,10 @@ export const useGlobalComments = (limit: number) => {
     ContractComment[] | undefined
   >(undefined, `global-comments-${limit}`)
 
+  // The newest public comments.
   useEffect(() => {
-    getAllCommentRows(limit).then((rows) =>
-      setComments(rows.map(convertContractComment))
+    api('get-site-activity', { types: ['comments'], limit }).then(
+      ({ comments }) => setComments(comments.filter((c) => !c.deleted))
     )
   }, [limit])
 

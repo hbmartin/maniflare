@@ -23,7 +23,6 @@ import dayjs from 'dayjs'
 import { sumBy, uniq } from 'lodash'
 import { memo, useEffect, useState } from 'react'
 import { LuLineChart, LuReply, LuShare2 } from 'react-icons/lu'
-import { RepostButton } from 'web/components/comments/repost-modal'
 import { Col } from 'web/components/layout/col'
 import { Modal, MODAL_CLASS } from 'web/components/layout/modal'
 import { Row } from 'web/components/layout/row'
@@ -39,7 +38,7 @@ import { Tooltip } from 'web/components/widgets/tooltip'
 import { UserLink } from 'web/components/widgets/user-link'
 import { useUser } from 'web/hooks/use-user'
 import { useAnswer } from 'web/hooks/use-answers'
-import { useDisplayUserById, useUsers } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById, useUsers } from 'web/hooks/use-users'
 import { api } from 'web/lib/api/api'
 import { track } from 'web/lib/service/analytics'
 import { MoneyDisplay } from '../bet/money-display'
@@ -47,7 +46,6 @@ import { ShareBetModal } from '../bet/share-bet'
 import { getPseudonym } from '../charts/contract/choice'
 import { UserHovercard } from '../user/user-hovercard'
 import { InfoTooltip } from '../widgets/info-tooltip'
-import { DisplayContext } from 'common/shop/display-config'
 
 const MAX_FILLS_TO_SHOW = 10
 
@@ -374,17 +372,8 @@ export const FeedBet = memo(function FeedBet(props: {
   className?: string
   onReply?: (bet: Bet) => void
   hideActions?: boolean
-  displayContext?: DisplayContext
 }) {
-  const {
-    contract,
-    bet,
-    avatarSize,
-    className,
-    onReply,
-    hideActions,
-    displayContext = 'activity',
-  } = props
+  const { contract, bet, avatarSize, className, onReply, hideActions } = props
   const { createdTime, userId } = bet
   const user = useDisplayUserById(userId)
   const showUser = dayjs(createdTime).isAfter('2022-06-01')
@@ -405,8 +394,6 @@ export const FeedBet = memo(function FeedBet(props: {
                 size={avatarSize ?? 'sm'}
                 avatarUrl={user?.avatarUrl}
                 username={user?.username}
-                entitlements={user?.entitlements}
-                displayContext={displayContext}
                 className="mt-0.5 shrink-0"
               />
             </UserHovercard>
@@ -488,8 +475,6 @@ export const FeedBetWithGraphAction = memo(
                   size={avatarSize ?? 'sm'}
                   avatarUrl={user?.avatarUrl}
                   username={user?.username}
-                  entitlements={user?.entitlements}
-                  displayContext="feed"
                   className="mt-0.5 shrink-0"
                 />
               </UserHovercard>
@@ -567,8 +552,6 @@ export const FeedReplyBet = memo(function FeedReplyBet(props: {
               size={avatarSize}
               avatarUrl={users[0]?.avatarUrl}
               username={users[0]?.username}
-              entitlements={users[0]?.entitlements}
-              displayContext="feed"
             />
           </UserHovercard>
         ) : (
@@ -662,11 +645,7 @@ export function BetStatusesText(props: {
       {!inTimeline &&
         (uniqueUsers.length === 1 ? (
           <UserHovercard userId={userId}>
-            <UserLink
-              user={user}
-              className={'font-semibold'}
-              displayContext="feed"
-            />
+            <UserLink user={user} className={'font-semibold'} />
           </UserHovercard>
         ) : (
           <span>{`${uniq(bets.map((b) => b.userId)).length} traders`}</span>
@@ -749,11 +728,7 @@ export function BetStatusText(props: {
           <></>
         ) : !hideUser ? (
           <UserHovercard userId={bet.userId}>
-            <UserLink
-              user={betUser}
-              className={'font-semibold'}
-              displayContext="feed"
-            />
+            <UserLink user={betUser} className={'font-semibold'} />
           </UserHovercard>
         ) : (
           <span>{self?.id === bet.userId ? 'You' : `A ${BETTOR}`}</span>
@@ -814,20 +789,11 @@ function BetActions(props: {
   contract: MarketContract
 }) {
   const { onReply, bet, contract } = props
-  const user = useUser()
   const [isSharing, setIsSharing] = useState(false)
   const bettor = useDisplayUserById(bet.userId)
 
   return (
     <Row className="shrink-0 items-center gap-0.5 sm:gap-1">
-      {user && (
-        <RepostButton
-          bet={bet}
-          size={'2xs'}
-          className="text-ink-400 hover:text-ink-600 hover:bg-ink-100 !p-1.5 transition-colors"
-          playContract={contract}
-        />
-      )}
       <Tooltip text="Share" placement="top">
         <button
           className="text-ink-400 hover:text-ink-600 hover:bg-ink-100 rounded-md p-1.5 transition-colors"
@@ -908,7 +874,6 @@ function BetActionsWithGraph(props: {
     setGraphUser,
     setHideGraph,
   } = props
-  const currentUser = useUser()
   const [isSharing, setIsSharing] = useState(false)
 
   const handleGraphTrades = () => {

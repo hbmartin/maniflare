@@ -16,11 +16,19 @@ describe('the URL of a call', () => {
     expect(formatApiUrlWithParams(path, params)).toBe(first.url)
   })
 
+  it('fills only whole segments, encoded', () => {
+    const { url, rest } = formatApiCall('bet/cancel/:betId', {
+      betId: '../../admin/x?y',
+    })
+    expect(url).toMatch(/\/bet\/cancel\/\.\.%2F\.\.%2Fadmin%2Fx%3Fy$/)
+    expect(rest).toEqual({})
+  })
+
   it('carries the id on the first request and on one made again with the same params (the GPT reviewer: the modal)', async () => {
     const urls: string[] = []
-    const fetch = jest.fn(async (req: Request) => {
-      urls.push(req.url)
-      return { ok: true, json: async () => ({}) } as Response
+    const fetch = jest.fn(async (url: string) => {
+      urls.push(url)
+      return { ok: true, text: async () => '{}' } as Response
     })
     const saved = global.fetch
     global.fetch = fetch as unknown as typeof global.fetch
@@ -35,8 +43,9 @@ describe('the URL of a call', () => {
     for (const url of urls) {
       expect(url).toMatch(/\/market\/market1\/liquidity-withdrawal-preview\?/)
       expect(url).not.toContain(':contractId')
-      expect(new URL(url).searchParams.get('amount')).toBe('5')
-      expect(new URL(url).searchParams.get('contractId')).toBeNull()
+      const { searchParams } = new URL(url, 'https://maniflare.test')
+      expect(searchParams.get('amount')).toBe('5')
+      expect(searchParams.get('contractId')).toBeNull()
     }
   })
 })

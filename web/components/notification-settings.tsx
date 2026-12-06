@@ -5,11 +5,8 @@ import {
   ChevronUpIcon,
   CurrencyDollarIcon,
   ExclamationIcon,
-  InboxInIcon,
   InformationCircleIcon,
   LightBulbIcon,
-  RefreshIcon,
-  TrendingDownIcon,
   TrendingUpIcon,
   UserIcon,
 } from '@heroicons/react/outline'
@@ -30,18 +27,14 @@ import {
   useState,
 } from 'react'
 import toast from 'react-hot-toast'
-import { Button } from 'web/components/buttons/button'
 import { FollowMarketModal } from 'web/components/contract/follow-market-modal'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { UserWatchedContractsButton } from 'web/components/notifications/watched-markets'
 import { SwitchSetting } from 'web/components/switch-setting'
-import ShortToggle from 'web/components/widgets/short-toggle'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 import TrophyIcon from 'web/lib/icons/trophy-icon.svg'
-import { postMessageToNative } from 'web/lib/native/post-message'
-import { useNativeInfo } from './native-message-provider'
 
 const emailsEnabled: Array<notification_preference> = [
   'all_comments_on_watched_markets',
@@ -58,56 +51,19 @@ const emailsEnabled: Array<notification_preference> = [
   'resolutions_on_watched_markets_with_shares_in',
   'resolutions_on_watched_markets',
 
-  'trending_markets',
-  'onboarding_flow',
-  'thank_you_for_purchases',
-
   'tagged_user', // missing tagged on contract description email
   'tagged_all_traders',
   'contract_from_followed_user',
   'unique_bettors_on_your_contract',
-  'profit_loss_updates',
   'opt_out_all',
-  'new_endorsement',
-  'new_match',
-  'new_message',
   'market_movements',
   // TODO: add these
 
-  // 'referral_bonuses',
   // 'on_new_follow',
   // maybe the following?
   // 'probability_updates_on_watched_markets',
   // 'limit_order_fills',
 ]
-const browserDisabled: Array<notification_preference> = [
-  'trending_markets',
-  'onboarding_flow',
-  'thank_you_for_purchases',
-]
-
-const mobilePushEnabled: Array<notification_preference> = [
-  'resolutions_on_watched_markets',
-  'resolutions_on_watched_markets_with_shares_in',
-  'opt_out_all',
-  'all_replies_to_my_comments_on_watched_markets',
-  'all_replies_to_my_answers_on_watched_markets',
-  'all_comments_on_my_markets',
-  'all_answers_on_my_markets',
-  'tagged_user',
-  'tagged_all_traders',
-  'betting_streaks',
-  'market_movements',
-  'limit_order_fills',
-  'prize_drawings',
-  'charity_giveaways',
-  'all_comments_on_followed_posts',
-  'personalized_mana_offer',
-  // TODO: add these
-  // 'contract_from_followed_user',
-  // 'probability_updates_on_watched_markets',
-]
-
 export type NotificationSectionData = {
   label: string
   subscriptionTypes: Partial<notification_preference>[]
@@ -126,7 +82,6 @@ const comments: NotificationSectionData = {
     'all_replies_to_my_answers_on_watched_markets',
     'all_comments_on_contracts_with_shares_in_on_watched_markets',
     'all_comments_on_watched_markets',
-    'all_comments_on_followed_posts',
   ],
 }
 
@@ -160,7 +115,6 @@ const bonuses: NotificationSectionData = {
   label: 'Bonuses',
   subscriptionTypes: [
     'betting_streaks',
-    'referral_bonuses',
     'unique_bettors_on_your_contract',
     'quest_payout',
     'bounty_awarded',
@@ -168,16 +122,7 @@ const bonuses: NotificationSectionData = {
 }
 const otherBalances: NotificationSectionData = {
   label: 'Other',
-  subscriptionTypes: [
-    'loan_income',
-    'limit_order_fills',
-    'liquidity_returned',
-    'personalized_mana_offer',
-  ],
-}
-const perps: NotificationSectionData = {
-  label: 'Perps',
-  subscriptionTypes: ['perp_liquidation', 'perp_adl', 'perp_order_failed'],
+  subscriptionTypes: ['loan_income', 'limit_order_fills', 'liquidity_returned'],
 }
 const userInteractions: NotificationSectionData = {
   label: 'Users',
@@ -187,25 +132,12 @@ const userInteractions: NotificationSectionData = {
     'on_new_follow',
     'contract_from_followed_user',
     'user_liked_your_content',
-    'social_replies',
   ],
 }
 const leagues: NotificationSectionData = {
   label: 'Leagues',
   subscriptionTypes: ['league_changed'],
 }
-const generalOther: NotificationSectionData = {
-  label: 'Other',
-  subscriptionTypes: [
-    'trending_markets',
-    'thank_you_for_purchases',
-    'onboarding_flow',
-    'profit_loss_updates',
-    'prize_drawings',
-    'charity_giveaways',
-  ],
-}
-
 export const optOutAll: NotificationSectionData = {
   label: 'Opt Out',
   subscriptionTypes: ['opt_out_all'],
@@ -219,14 +151,13 @@ export function NotificationSettings(props: {
   navigateToSection: string | undefined
   privateUser: PrivateUser
 }) {
-  const { navigateToSection, privateUser } = props
+  const { navigateToSection } = props
   const user = useUser()
   const [showWatchModal, setShowWatchModal] = useState(false)
 
   return (
     <SectionRoutingContext.Provider value={navigateToSection}>
       <Col className={'gap-6 p-2'}>
-        <PushNotificationsBanner privateUser={privateUser} />
         <Row className={'text-ink-700 gap-2 text-xl'}>
           {user ? (
             <UserWatchedContractsButton user={user} />
@@ -265,10 +196,6 @@ export function NotificationSettings(props: {
           icon={<CashIcon className={'h-6 w-6'} />}
           data={otherBalances}
         />
-        <NotificationSection
-          icon={<TrendingDownIcon className={'h-6 w-6'} />}
-          data={perps}
-        />
         <Row className={'text-ink-700 gap-2 text-xl'}>
           <span>General</span>
         </Row>
@@ -281,69 +208,12 @@ export function NotificationSettings(props: {
           data={userInteractions}
         />
         <NotificationSection
-          icon={<InboxInIcon className={'h-6 w-6'} />}
-          data={generalOther}
-        />
-        <NotificationSection
           icon={<ExclamationIcon className={'h-6 w-6'} />}
           data={optOutAll}
         />
-        <AppReviewPromptToggle privateUser={privateUser} />
         <FollowMarketModal open={showWatchModal} setOpen={setShowWatchModal} />
       </Col>
     </SectionRoutingContext.Provider>
-  )
-}
-
-function AppReviewPromptToggle(props: { privateUser: PrivateUser }) {
-  const { privateUser } = props
-  const { isNative } = useNativeInfo()
-  const serverOptedOut = privateUser.optOutAppReviewPrompts === true
-  const [optedOut, setOptedOut] = useState(serverOptedOut)
-  const [saving, setSaving] = useState(false)
-
-  // Re-sync if the prop updates from a websocket push (e.g. user toggled in
-  // another tab) and we're not mid-save.
-  useEffect(() => {
-    if (!saving) setOptedOut(serverOptedOut)
-  }, [serverOptedOut, saving])
-
-  // Web users never see the OS review prompt — hide the toggle so they
-  // aren't presented with a setting that has no observable effect for them.
-  // (Their preference still persists if they later install the native app.)
-  if (!isNative) return null
-
-  const handleChange = async (newOptedOut: boolean) => {
-    setOptedOut(newOptedOut)
-    setSaving(true)
-    try {
-      await api('me/private/update', {
-        optOutAppReviewPrompts: newOptedOut,
-      })
-    } catch (e) {
-      setOptedOut(!newOptedOut)
-      toast.error('Failed to update preference')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <Col className="gap-2">
-      <Row className={'text-ink-700 gap-2 text-xl'}>
-        <span>App Store Review</span>
-      </Row>
-      <Row className="ml-3 items-center gap-3 text-sm">
-        <ShortToggle
-          on={!optedOut}
-          setOn={(on) => handleChange(!on)}
-          disabled={saving}
-        />
-        <span className="text-ink-700">
-          Ask me to rate the app on the store occasionally
-        </span>
-      </Row>
-    </Col>
   )
 }
 
@@ -356,10 +226,8 @@ function NotificationSettingLine(props: {
   const { description, subscriptionTypeKey, destinations, optOutAll } = props
   const previousInAppValue = destinations.includes('browser')
   const previousEmailValue = destinations.includes('email')
-  const previousMobileValue = destinations.includes('mobile')
   const [inAppEnabled, setInAppEnabled] = useState(previousInAppValue)
   const [emailEnabled, setEmailEnabled] = useState(previousEmailValue)
-  const [mobileEnabled, setMobileEnabled] = useState(previousMobileValue)
   const [error, setError] = useState<string>('')
 
   useEffect(() => {
@@ -368,9 +236,6 @@ function NotificationSettingLine(props: {
   useEffect(() => {
     setEmailEnabled(previousEmailValue)
   }, [previousEmailValue])
-  useEffect(() => {
-    setMobileEnabled(previousMobileValue)
-  }, [previousMobileValue])
 
   const navigateToSection = useContext(SectionRoutingContext)
   const highlight = navigateToSection === subscriptionTypeKey
@@ -388,25 +253,23 @@ function NotificationSettingLine(props: {
           <span>{description}</span>
         </Row>
         <Row className={'gap-4'}>
-          {!browserDisabled.includes(subscriptionTypeKey) && (
-            <SwitchSetting
-              checked={inAppEnabled}
-              onChange={(newVal) =>
-                attemptToChangeSetting({
-                  setting: 'browser',
-                  newValue: newVal,
-                  subscriptionTypeKey: subscriptionTypeKey,
-                  emailEnabled: emailEnabled,
-                  inAppEnabled: inAppEnabled,
-                  setError: setError,
-                  setEnabled: setInAppEnabled,
-                })
-              }
-              label={'Web'}
-              disabled={optOutAll.includes('browser')}
-              colorMode={isOptOutSection ? 'warning' : 'primary'}
-            />
-          )}
+          <SwitchSetting
+            checked={inAppEnabled}
+            onChange={(newVal) =>
+              attemptToChangeSetting({
+                setting: 'browser',
+                newValue: newVal,
+                subscriptionTypeKey: subscriptionTypeKey,
+                emailEnabled: emailEnabled,
+                inAppEnabled: inAppEnabled,
+                setError: setError,
+                setEnabled: setInAppEnabled,
+              })
+            }
+            label={'Web'}
+            disabled={optOutAll.includes('browser')}
+            colorMode={isOptOutSection ? 'warning' : 'primary'}
+          />
           {emailsEnabled.includes(subscriptionTypeKey) && (
             <SwitchSetting
               checked={emailEnabled}
@@ -424,25 +287,6 @@ function NotificationSettingLine(props: {
               colorMode={isOptOutSection ? 'warning' : 'primary'}
               label={'Email'}
               disabled={optOutAll.includes('email')}
-            />
-          )}
-          {mobilePushEnabled.includes(subscriptionTypeKey) && (
-            <SwitchSetting
-              checked={mobileEnabled}
-              onChange={(newVal) =>
-                attemptToChangeSetting({
-                  setting: 'mobile',
-                  newValue: newVal,
-                  subscriptionTypeKey: subscriptionTypeKey,
-                  emailEnabled: emailEnabled,
-                  inAppEnabled: inAppEnabled,
-                  setError: setError,
-                  setEnabled: setMobileEnabled,
-                })
-              }
-              colorMode={isOptOutSection ? 'warning' : 'primary'}
-              label={'Mobile'}
-              disabled={optOutAll.includes('mobile')}
             />
           )}
         </Row>
@@ -518,67 +362,8 @@ export const NotificationSection = (props: {
   )
 }
 
-export const PushNotificationsBanner = (props: {
-  privateUser: PrivateUser
-}) => {
-  const { privateUser } = props
-  const {
-    interestedInPushNotifications,
-    rejectedPushNotificationsOn,
-    pushToken,
-  } = privateUser
-
-  const { isNative } = useNativeInfo()
-
-  if (pushToken || !isNative) return <div />
-
-  // If they only said they weren't interested in push notifications to our modal
-  if (interestedInPushNotifications === false && !rejectedPushNotificationsOn) {
-    return (
-      <Row className="text-ink-700 items-center justify-center font-medium">
-        <span className={'bg-ink-100 rounded-md p-2'}>
-          You haven't enabled mobile push notifications.
-          <Button
-            size={'2xs'}
-            className={'ml-2 inline-block whitespace-nowrap'}
-            onClick={() => {
-              api('update-notif-settings', {
-                type: 'opt_out_all',
-                medium: 'mobile',
-                enabled: false,
-              })
-            }}
-          >
-            Turn on
-          </Button>
-        </span>
-      </Row>
-    )
-  }
-
-  // Otherwise, they rejected the system modal, so they've to re-enable it in their settings
-  return (
-    <Row className="text-ink-700 bg-ink-100 items-center justify-center gap-2 rounded-md p-2 text-sm">
-      <span className={''}>
-        Mobile push notifications are disabled. To enable them, go to your
-        phone's notification settings and turn them on for Manifold. Then tap
-        this button ➡️
-      </span>
-      <Button
-        onClick={() => {
-          postMessageToNative('tryToGetPushTokenWithoutPrompt', {})
-          postMessageToNative('promptEnablePushNotifications', {})
-        }}
-        className={'whitespace-nowrap'}
-      >
-        <RefreshIcon className={'h-4 w-4 '} />
-      </Button>
-    </Row>
-  )
-}
-
 export const notificationIsNecessary = (props: {
-  setting: 'browser' | 'email' | 'mobile'
+  setting: 'browser' | 'email'
   subscriptionTypeKey: notification_preference
   emailEnabled: boolean
   newValue: boolean
@@ -618,7 +403,7 @@ export const notificationIsNecessary = (props: {
 }
 
 const attemptToChangeSetting = (props: {
-  setting: 'browser' | 'email' | 'mobile'
+  setting: 'browser' | 'email'
   newValue: boolean
   subscriptionTypeKey: notification_preference
   emailEnabled: boolean
@@ -635,7 +420,6 @@ const attemptToChangeSetting = (props: {
     setError,
     setEnabled,
   } = props
-  // Mobile notifications not included in necessary destinations yet
   if (
     notificationIsNecessary({
       setting: setting,
@@ -658,7 +442,7 @@ const attemptToChangeSetting = (props: {
 }
 
 export const changeSetting = (props: {
-  setting: 'browser' | 'email' | 'mobile'
+  setting: 'browser' | 'email'
   newValue: boolean
   subscriptionTypeKey: notification_preference
   setEnabled?: (setting: boolean) => void

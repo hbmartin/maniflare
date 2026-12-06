@@ -3,6 +3,8 @@ import { Link as TiptapLink } from '@tiptap/extension-link'
 import NextLink from 'next/link'
 import { ReactNode } from 'react'
 import { linkClass, LinkFavicon } from 'web/components/widgets/site-link'
+import { isInstanceUrl } from 'common/instance-origin'
+import { isAnchor, isLocalPath, isSafeUrl } from 'common/util/safe-url'
 
 const LinkComponent = (props: { href: string; children: ReactNode }) => {
   const { href: rawHref, children } = props
@@ -17,7 +19,12 @@ const LinkComponent = (props: { href: string; children: ReactNode }) => {
   }
 
   return (
-    <a href={href} target="_blank" rel="noopener ugc" className={linkClass}>
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer ugc"
+      className={linkClass}
+    >
       <LinkFavicon href={href} />
       {children}
     </a>
@@ -50,36 +57,14 @@ export const DisplayLink = TiptapLink.extend({
   },
 })
 
-// Allow http(s) absolute URLs, root-relative paths, and in-page anchors only.
-// Reject protocol-relative (`//host`, `/\host`) and everything else
-// (javascript:, data:, vbscript:, file:, etc.) → '#'.
-const isLocalPath = (href: string) =>
-  (href.startsWith('/') && !href.startsWith('//') && !href.startsWith('/\\')) ||
-  href.startsWith('#')
-
+// Allow http(s) absolute URLs, paths on this site, and in-page anchors only.
+// Anything else (`//host`, `/\host`, a control character, javascript:,
+// data:, …) becomes '#'.
 const safeHref = (href: string | undefined | null): string => {
   if (!href) return '#'
-  if (isLocalPath(href)) return href
-  if (/^https?:\/\//i.test(href)) return href
+  if (isAnchor(href) || isSafeUrl(href, { allowRelative: true })) return href
   return '#'
 }
 
-const INTERNAL_HOSTS = new Set([
-  'manifold.markets',
-  'manifold.love',
-  'localhost',
-])
-
-const isInternal = (href: string) => {
-  if (isLocalPath(href)) return true
-  try {
-    const { hostname } = new URL(href)
-    return (
-      INTERNAL_HOSTS.has(hostname) ||
-      hostname.endsWith('.manifold.markets') ||
-      hostname.endsWith('.manifold.love')
-    )
-  } catch {
-    return false
-  }
-}
+const isInternal = (href: string) =>
+  isAnchor(href) || isLocalPath(href) || isInstanceUrl(href)

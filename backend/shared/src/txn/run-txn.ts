@@ -1,265 +1,159 @@
-import { Txn } from 'common/txn'
-import { isAdminId } from 'common/envs/constants'
-import { bulkInsert, getInsertQuery, insert } from 'shared/supabase/utils'
+import { keyBy } from 'lodash'
+
 import { APIError } from 'common/api/utils'
-import { pgp, SupabaseTransaction } from 'shared/supabase/init'
-import { convertTxn } from 'common/supabase/txns'
+import type { Insert } from 'common/db/types'
+import { Txn } from 'common/txn'
 import { removeUndefinedProps } from 'common/util/object'
-import { broadcastUserUpdates, UserUpdate } from 'shared/supabase/users'
-import { betsQueue } from 'shared/helpers/fn-queue'
-import { buildArray } from 'common/util/array'
-import { Row } from 'common/supabase/utils'
+import { randomHex } from 'common/util/random'
+import { SupabaseDirectClient } from 'shared/supabase/init'
+import {
+  broadcastUserUpdates,
+  bulkIncrementBalancesQuery,
+  projectBalances,
+} from 'shared/supabase/users'
+import { onceCommitted } from 'shared/db/client'
+import { insertSql } from 'shared/db/write'
+import { bulkInsert } from 'shared/supabase/utils'
 
 export type TxnData = Omit<Txn, 'id' | 'createdTime'>
 
-export async function runTxnOutsideBetQueue(
-  pgTransaction: SupabaseTransaction,
-  data: TxnData,
-  affectsProfit = false,
-  // A transaction owner can collect updates and publish only after commit.
-  onUserUpdates: (updates: UserUpdate[]) => void = broadcastUserUpdates
-) {
-  return await runTxnInternal(
-    pgTransaction,
-    data,
-    affectsProfit,
-    false,
-    true,
-    false,
-    onUserUpdates
-  )
+export type RunTxnOptions = {
+  /** Count the mana as profit or loss: leave total deposits alone. */
+  affectsProfit?: boolean
+  /** Let the sender's balance go negative, as for clawing back a bonus. */
+  ignoreBalance?: boolean
 }
 
-export async function runTxnInBetQueue(
-  pgTransaction: SupabaseTransaction,
+/**
+ * Moves mana between Users, Markets and the bank, and records it as a Txn.
+ * Reads the Users' balances first, so in a transaction call it before
+ * staging writes; the transfer itself is staged.
+ */
+export async function runTxn(
+  tx: SupabaseDirectClient,
   data: TxnData,
-  affectsProfit = false
-) {
-  return await runTxnInternal(pgTransaction, data, affectsProfit, true)
+  opts: RunTxnOptions = {}
+): Promise<Txn> {
+  const [txn] = await runTxns(tx, [data], opts)
+  return txn
 }
 
-// Could also be named: confiscateFunds
-export async function runTxnOutsideBetQueueIgnoringBalance(
-  pgTransaction: SupabaseTransaction,
-  data: TxnData,
-  affectsProfit = false
-) {
-  return await runTxnInternal(pgTransaction, data, affectsProfit, false, false)
-}
-
-export async function runAdminTxnOutsideBetQueue(
-  pgTransaction: SupabaseTransaction,
-  data: TxnData,
-  affectsProfit: boolean
-) {
-  return await runTxnInternal(
-    pgTransaction,
-    data,
-    affectsProfit,
-    false,
-    false,
-    true
-  )
-}
-
-async function runTxnInternal(
-  pgTransaction: SupabaseTransaction,
-  data: TxnData,
-  affectsProfit = false,
-  useQueue = true,
-  checkBalance = true,
-  isAdmin = false,
-  onUserUpdates: (updates: UserUpdate[]) => void = broadcastUserUpdates
-) {
-  const { amount, fromType, fromId, toId, toType, token } = data
-  const deps = buildArray(
-    (fromType === 'USER' || fromType === 'CONTRACT') && fromId,
-    (toType === 'USER' || toType === 'CONTRACT') && toId
-  )
-
-  const runTxn = async () => {
-    if (!isFinite(amount)) {
-      throw new APIError(400, 'Invalid amount')
-    }
-
-    if (!isAdminId(fromId) && amount <= 0 && !isAdmin) {
-      throw new APIError(400, 'Amount must be positive')
-    }
-
-    if (token !== 'M$' && token !== 'CASH') {
-      throw new APIError(400, `Invalid token type: ${token}`)
-    }
-
-    // Build queries for the multi transaction
-    const queries: string[] = []
-
-    if (fromType === 'BANK' || fromType === 'CONTRACT') {
-      // Do nothing
-    } else if (fromType === 'USER') {
-      const balanceField = token === 'CASH' ? 'cash_balance' : 'balance'
-      const totalDepositsField =
-        token === 'CASH' ? 'total_cash_deposits' : 'total_deposits'
-      const totalDepositsLine = `, ${totalDepositsField} = ${totalDepositsField} - $2`
-      queries.push(
-        pgp.as.format(
-          `
-          update users 
-          set ${balanceField} = ${balanceField} - $2 ${
-            affectsProfit ? '' : totalDepositsLine
-          }
-          where id = $1
-          returning id, balance, cash_balance, total_deposits, total_cash_deposits;
-        `,
-          [fromId, amount]
-        )
-      )
-    } else {
-      throw new APIError(
-        400,
-        `This method does not support transfers from ${fromType}`
-      )
-    }
-
-    if (toType === 'USER') {
-      type userUpdateKey = Partial<
-        Pick<
-          Row<'users'>,
-          'cash_balance' | 'balance' | 'total_cash_deposits' | 'total_deposits'
-        >
-      >
-      const update: userUpdateKey = {}
-      if (token === 'CASH') {
-        update.cash_balance = amount
-        if (!affectsProfit) {
-          update.total_cash_deposits = amount
-        }
-      } else {
-        update.balance = amount
-        if (!affectsProfit) {
-          update.total_deposits = amount
-        }
-      }
-
-      const setClause = Object.entries(update)
-        .map(([field, val]) => `${field} = ${field} + ${val}`)
-        .join(', ')
-
-      queries.push(
-        pgp.as.format(
-          `
-          update users 
-          set ${setClause}
-          where id = $1
-          returning id, balance, cash_balance, total_deposits, total_cash_deposits;
-        `,
-          [toId]
-        )
-      )
-    } else if (
-      toType === 'CHARITY' ||
-      toType === 'BANK' ||
-      toType === 'CONTRACT' ||
-      toType === 'AD'
-    ) {
-      // do nothing
-    } else {
-      throw new APIError(
-        400,
-        `This method does not support transfers to ${toType}`
-      )
-    }
-
-    queries.push(getInsertQuery('txns', txnToRow(data)))
-    const results = await pgTransaction.multi(queries.join('\n'))
-
-    // Validate results
-    if (fromType === 'USER') {
-      const fromUser = results[0][0]
-      if (!fromUser) {
-        throw new APIError(404, `User ${fromId} not found`)
-      }
-
-      if (checkBalance && token === 'CASH' && fromUser.cash_balance < 0) {
+/**
+ * Several transfers, with one read of the balances they touch: each sender
+ * must cover all they send. Stages the transfers, in order.
+ */
+export async function runTxns(
+  tx: SupabaseDirectClient,
+  txns: TxnData[],
+  opts: RunTxnOptions = {}
+): Promise<Txn[]> {
+  if (txns.length === 0) return []
+  txns.forEach(assertValidTxn)
+  const deposits = (amount: number) => (opts.affectsProfit ? 0 : amount)
+  const deltas = txns.flatMap(({ amount, fromType, fromId, toType, toId }) => [
+    ...(fromType === 'USER'
+      ? [{ id: fromId, balance: -amount, totalDeposits: -deposits(amount) }]
+      : []),
+    ...(toType === 'USER'
+      ? [{ id: toId, balance: amount, totalDeposits: deposits(amount) }]
+      : []),
+  ])
+  const updates = keyBy(await projectBalances(tx, deltas), 'id')
+  for (const { id } of deltas) {
+    // A transfer to oneself changes nothing, so projectBalances skips it.
+    const toSelf = txns.some(
+      (t) =>
+        t.fromType === 'USER' &&
+        t.toType === 'USER' &&
+        t.fromId === id &&
+        t.toId === id
+    )
+    if (!updates[id] && !toSelf) throw new APIError(404, `User ${id} not found`)
+  }
+  if (!opts.ignoreBalance) {
+    for (const t of txns) {
+      if (t.fromType !== 'USER') continue
+      const from = updates[t.fromId]
+      if (from && from.balance < 0)
         throw new APIError(
           403,
-          `Insufficient cash balance: ${
-            fromUser.username
-          } needed ${amount} but had ${fromUser.cash_balance + amount}`
+          `Insufficient balance: needed ${t.amount} but had ${
+            from.balance + t.amount
+          }`
         )
-      } else if (checkBalance && token === 'M$' && fromUser.balance < 0) {
-        throw new APIError(
-          403,
-          `Insufficient balance: ${
-            fromUser.username
-          } needed ${amount} but had ${fromUser.balance + amount}`
-        )
-      }
     }
-
-    if (toType === 'USER') {
-      const toUser = results[1][0]
-      if (!toUser) {
-        throw new APIError(404, `User ${toId} not found`)
-      }
-    }
-
-    const userUpdates = results
-      .slice(0, -1)
-      .map((r) => r[0])
-      .filter(Boolean)
-    onUserUpdates(userUpdates)
-    const txnRow = results[results.length - 1][0]
-    return convertTxn(txnRow)
   }
 
-  if (useQueue) {
-    return await betsQueue.enqueueFn(runTxn, deps)
-  } else {
-    return await runTxn()
-  }
+  const written = txns.map(newTxn)
+  await tx.runStatements([
+    bulkIncrementBalancesQuery(deltas),
+    ...insertSql('txns', written.map(txnToRow)),
+  ])
+  onceCommitted(tx, () => broadcastUserUpdates(Object.values(updates)))
+  return written
+}
+
+const assertValidTxn = ({ amount, fromType, toType, token }: TxnData) => {
+  if (!isFinite(amount)) throw new APIError(400, 'Invalid amount')
+  if (amount <= 0) throw new APIError(400, 'Amount must be positive')
+  if (token !== 'M$') throw new APIError(400, `Invalid token type: ${token}`)
+  if (!['BANK', 'CONTRACT', 'USER'].includes(fromType))
+    throw new APIError(
+      400,
+      `This method does not support transfers from ${fromType}`
+    )
+  if (!['BANK', 'CONTRACT', 'USER'].includes(toType))
+    throw new APIError(
+      400,
+      `This method does not support transfers to ${toType}`
+    )
 }
 
 export async function runTxnFromBank(
-  pgTransaction: SupabaseTransaction,
+  tx: SupabaseDirectClient,
   data: Omit<TxnData, 'fromId'> & { fromType: 'BANK' },
-  affectsProfit = false
+  opts?: RunTxnOptions
 ) {
-  return await runTxnInBetQueue(
-    pgTransaction,
-    { fromId: 'BANK', ...data },
-    affectsProfit
-  )
+  return await runTxn(tx, { fromId: 'BANK', ...data }, opts)
 }
 
-// inserts into supabase
-export async function insertTxn(
-  pgTransaction: SupabaseTransaction,
-  txn: TxnData
-) {
-  const row = await insert(pgTransaction, 'txns', txnToRow(txn))
-  return convertTxn(row)
+/** A Txn with its id and time, for writing without reading it back. */
+export const newTxn = (data: TxnData) =>
+  ({ ...data, id: randomHex(6), createdTime: Date.now() } as Txn)
+
+/** The statement that records a Txn made by newTxn. */
+export const insertTxnQuery = (txn: Txn) =>
+  insertSql('txns', [txnToRow(txn)])[0]
+
+/** Records a Txn without moving mana. */
+export async function insertTxn(tx: SupabaseDirectClient, data: TxnData) {
+  const txn = newTxn(data)
+  await tx.runStatements([insertTxnQuery(txn)])
+  return txn
 }
 
-// bulk insert into supabase
 export async function insertTxns(
-  pgTransaction: SupabaseTransaction,
+  pgTransaction: SupabaseDirectClient,
   txns: TxnData[]
 ) {
   await bulkInsert(pgTransaction, 'txns', txns.map(txnToRow))
 }
 
-export const txnToRow = (data: TxnData) => {
-  return {
-    data: JSON.stringify(
-      // data is nested an extra level for legacy reasons
-      removeUndefinedProps({ data: data.data, description: data.description })
-    ),
+export const txnToRow = (
+  data: TxnData & Partial<Pick<Txn, 'id' | 'createdTime'>>
+): Insert<'txns'> =>
+  removeUndefinedProps({
+    id: data.id,
+    created_time: data.createdTime,
+    // data is nested an extra level for legacy reasons
+    data: removeUndefinedProps({
+      data: data.data,
+      description: data.description,
+    }),
     amount: data.amount,
-    token: data.token,
     from_id: data.fromId,
     to_id: data.toId,
     from_type: data.fromType,
     to_type: data.toType,
     category: data.category,
-  } as const
-}
+  })

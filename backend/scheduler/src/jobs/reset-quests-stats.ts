@@ -11,7 +11,7 @@ export const resetWeeklyQuestStatsInternal = async () => {
     UPDATE user_quest_metrics
     SET score_value = 0
     WHERE score_value > 0
-    AND score_id = ANY($1)
+    AND score_id in ($1:list)
   `
   await pg.none(query, [scoreIds])
   console.log(`Reset weekly quest stats for score IDs: ${scoreIds.join(', ')}`)

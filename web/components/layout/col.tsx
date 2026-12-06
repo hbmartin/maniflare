@@ -2,7 +2,7 @@ import clsx from 'clsx'
 import { forwardRef } from 'react'
 
 export const Col = forwardRef(function Col(
-  props: JSX.IntrinsicElements['div'],
+  props: React.JSX.IntrinsicElements['div'],
   ref: React.Ref<HTMLDivElement>
 ) {
   const { children, className, ...rest } = props

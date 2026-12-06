@@ -3,13 +3,12 @@ import { useState } from 'react'
 import { Col } from '../layout/col'
 import { Title } from '../widgets/title'
 import { User } from 'common/user'
-import { ManalinkInfo } from 'web/lib/supabase/manalinks'
+import { ManalinkInfo } from 'common/manalink'
 import { ManalinkCard } from 'web/components/manalink-card'
 import { Modal } from 'web/components/layout/modal'
 import dayjs from 'dayjs'
 import { Button } from '../buttons/button'
 import { getManalinkUrl } from 'web/pages/links'
-import { QRCode } from '../widgets/qr-code'
 import { Input } from '../widgets/input'
 import { ExpandingInput } from '../widgets/expanding-input'
 import { Select } from '../widgets/select'
@@ -126,12 +125,15 @@ function CreateManalinkForm(props: {
 
           <div className="flex flex-col flex-wrap gap-x-5 gap-y-2">
             <div className="flex flex-auto flex-col">
-              <label className="px-1 py-2">Amount</label>
+              <label className="px-1 py-2" htmlFor="manalink-amount">
+                Amount
+              </label>
               <div className="relative">
                 <span className="text-ink-400 absolute mx-3 mt-3.5 text-sm">
                   {ENV_CONFIG.moneyMoniker}
                 </span>
                 <Input
+                  id="manalink-amount"
                   className="w-full pl-10"
                   type="number"
                   min="1"
@@ -146,8 +148,11 @@ function CreateManalinkForm(props: {
             </div>
             <div className="flex flex-col gap-2 md:flex-row">
               <div className="flex w-full flex-col md:w-1/2">
-                <label className="px-1 py-2">Uses</label>
+                <label className="px-1 py-2" htmlFor="manalink-uses">
+                  Uses
+                </label>
                 <Input
+                  id="manalink-uses"
                   type="number"
                   min="1"
                   value={newManalink.maxUses ?? ''}
@@ -159,8 +164,11 @@ function CreateManalinkForm(props: {
                 />
               </div>
               <div className="flex w-full flex-col md:w-1/2">
-                <label className="px-1 py-2">Expires in</label>
+                <label className="px-1 py-2" htmlFor="manalink-expires">
+                  Expires in
+                </label>
                 <Select
+                  id="manalink-expires"
                   value={expiresIn}
                   defaultValue={defaultExpire}
                   onChange={(e) => {
@@ -175,11 +183,13 @@ function CreateManalinkForm(props: {
               </div>
             </div>
             <div className="flex w-full flex-col">
-              <label className="px-1 py-2">Message</label>
+              <label className="px-1 py-2" htmlFor="manalink-message">
+                Message
+              </label>
               <ExpandingInput
+                id="manalink-message"
                 placeholder={defaultMessage}
                 maxLength={200}
-                autoFocus
                 value={newManalink.message}
                 rows="3"
                 onChange={(e) =>
@@ -212,7 +222,6 @@ function CreateManalinkForm(props: {
             preview
           />
           <CopyLinkRow url={url} eventTrackingName={'copy manalink'} />
-          <QRCode url={url} className="self-center" />
         </>
       )}
     </>

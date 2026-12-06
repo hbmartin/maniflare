@@ -1,5 +1,3 @@
-import { PGlite } from '@electric-sql/pglite'
-import * as pgPromise from 'pg-promise'
 import { Answer } from 'common/answer'
 import { addCpmmLiquidity } from 'common/calculate-cpmm'
 import { CPMMContract, CPMMMultiContract } from 'common/contract'
@@ -13,35 +11,12 @@ import {
   getDrizzleWaitReason,
 } from 'shared/drizzle-price-snapshot'
 import { SupabaseDirectClient } from 'shared/supabase/init'
+import { sqliteAvailable, testDatabase, TestDatabase } from 'shared/test/d1'
 
 jest.setTimeout(60_000)
 
-// The columns the price check reads.
-const SCHEMA = `
-create table contracts (
-  id text primary key, data jsonb not null, mechanism text,
-  created_time timestamptz
-);
-create table answers (
-  id text primary key, contract_id text, pool_yes numeric, pool_no numeric,
-  p numeric default 0.5 not null, resolution text,
-  created_time timestamptz default now()
-);
-create table contract_bets (
-  bet_id text primary key, contract_id text not null, answer_id text,
-  created_time timestamptz not null, prob_before numeric, prob_after numeric,
-  is_redemption boolean
-);
-`
-
-const pgp = pgPromise()
-let db: PGlite
-
-// pg-promise formats the values as in production; PGlite runs the result.
-const pg = {
-  oneOrNone: async (sql: string, params: unknown) =>
-    (await db.query(pgp.as.format(sql, params))).rows[0] ?? null,
-} as unknown as SupabaseDirectClient
+let t: TestDatabase
+let pg: SupabaseDirectClient
 
 const SECOND = 1000
 const MINUTE = 60 * SECOND
@@ -49,31 +24,32 @@ const DAY = 24 * 60 * MINUTE
 const WINDOW_SECONDS = DRIZZLE_PRICE_WINDOW_MS / 1000
 
 let nextId = 0
+// A bet that moved the price from `probBefore` to `probAfter`, `msAgo` ago,
+// or at `at`.
 const insertBet = (
   contractId: string,
   answerId: string | null,
   msAgo: number,
   probBefore: number | null,
   probAfter: number | null,
-  opts: { isRedemption?: boolean; betId?: string } = {}
-) =>
-  db.query(
-    pgp.as.format(
-      `insert into contract_bets
-        (bet_id, contract_id, answer_id, created_time, prob_before, prob_after,
-         is_redemption)
-      values ($1, $2, $3, now() - $4 * interval '1 millisecond', $5, $6, $7)`,
-      [
-        opts.betId ?? `bet-${++nextId}`,
-        contractId,
-        answerId,
-        msAgo,
-        probBefore,
-        probAfter,
-        opts.isRedemption ?? false,
-      ]
-    )
-  )
+  opts: { isRedemption?: boolean; betId?: string; at?: number } = {}
+) => {
+  const betId = opts.betId ?? `bet-${++nextId}`
+  t.insert('contract_bets', {
+    bet_id: betId,
+    contract_id: contractId,
+    created_time: opts.at ?? Date.now() - msAgo,
+    data: {
+      id: betId,
+      userId: 'trader',
+      contractId,
+      answerId: answerId ?? undefined,
+      probBefore,
+      probAfter,
+      isRedemption: opts.isRedemption ?? false,
+    },
+  })
+}
 
 // A pool of even weight priced at `prob`.
 const poolAt = (prob: number) => ({
@@ -83,15 +59,17 @@ const poolAt = (prob: number) => ({
 
 // A binary market whose pool sits at `prob`, made `madeMsAgo` ago.
 const insertBinary = (id: string, prob: number, madeMsAgo = 2 * DAY) =>
-  db.query(
-    pgp.as.format(
-      `insert into contracts (id, data, mechanism, created_time)
-      values ($1, $2, 'cpmm-1', now() - $3 * interval '1 millisecond')`,
-      [id, { id, mechanism: 'cpmm-1', ...poolAt(prob) }, madeMsAgo]
-    )
-  )
+  t.insert('contracts', {
+    id,
+    data: {
+      id,
+      mechanism: 'cpmm-1',
+      createdTime: Date.now() - madeMsAgo,
+      ...poolAt(prob),
+    },
+  })
 
-const insertMulti = async (
+const insertMulti = (
   id: string,
   sumsToOne: boolean,
   answers: {
@@ -102,36 +80,32 @@ const insertMulti = async (
   }[],
   mechanism = 'cpmm-multi-2'
 ) => {
-  await db.query(
-    pgp.as.format(
-      `insert into contracts (id, data, mechanism, created_time)
-      values ($1, $2, $3, now() - interval '2 days')`,
-      [
-        id,
-        { id, mechanism, shouldAnswersSumToOne: sumsToOne, answers: [] },
-        mechanism,
-      ]
-    )
-  )
-  // One statement, so answers of the same age share a creation time, as the
-  // answers a market opens with do (createAnswers stamps them together).
-  const rows = answers.map((a) =>
-    pgp.as.format(
-      `($1, $2, $3, $4, 0.5, $5, now() - $6 * interval '1 millisecond')`,
-      [
-        a.id,
-        id,
-        1000 * (1 - a.prob),
-        1000 * a.prob,
-        a.resolution ?? null,
-        a.msAgo ?? 2 * DAY,
-      ]
-    )
-  )
-  await db.query(
-    `insert into answers
-      (id, contract_id, pool_yes, pool_no, p, resolution, created_time)
-    values ${rows.join(', ')}`
+  const now = Date.now()
+  t.insert('contracts', {
+    id,
+    data: {
+      id,
+      mechanism,
+      shouldAnswersSumToOne: sumsToOne,
+      answers: [],
+      createdTime: now - 2 * DAY,
+    },
+  })
+  // Answers of the same age share a creation time, as the answers a market
+  // opens with do (createAnswers stamps them together).
+  t.insert(
+    'answers',
+    answers.map((a, index) => ({
+      id: a.id,
+      contract_id: id,
+      index,
+      text: a.id,
+      pool_yes: 1000 * (1 - a.prob),
+      pool_no: 1000 * a.prob,
+      p: 0.5,
+      resolution: a.resolution ?? null,
+      created_time: now - (a.msAgo ?? 2 * DAY),
+    }))
   )
 }
 
@@ -165,15 +139,15 @@ const expectRangeAroundAverage = (check: DrizzlePriceCheck | undefined) => {
   expect(high - low).toBeLessThan(0.005)
 }
 
-beforeAll(async () => {
-  db = new PGlite()
-  await db.exec(SCHEMA)
-})
-afterAll(async () => {
-  await db.close()
+beforeAll(() => {
+  if (!sqliteAvailable) return
+  t = testDatabase()
+  pg = t.db
 })
 
-describe('the price check the drizzle reads', () => {
+const describeWithSqlite = sqliteAvailable ? describe : describe.skip
+
+describeWithSqlite('the price check the drizzle reads', () => {
   it('is undefined for a market that is not there', async () => {
     expect(await getDrizzlePriceSnapshot(pg, 'nope')).toBeUndefined()
   })
@@ -307,18 +281,18 @@ describe('the price check the drizzle reads', () => {
       { id: 'lc', prob: 0.12 },
     ])
     // The legs of one trade carry one time.
-    await db.query(
-      `insert into contract_bets
-        (bet_id, contract_id, answer_id, created_time, prob_before, prob_after,
-         is_redemption)
-      select id, 'linked', answer, now() - interval '2 minutes', before, after,
-        redemption
-      from (values
-        ('leg-a', 'la', 0.5, 0.7, false),
-        ('leg-b', 'lb', 0.3, 0.18, true),
-        ('leg-c', 'lc', 0.2, 0.12, true)
-      ) as v(id, answer, before, after, redemption)`
-    )
+    const at = Date.now() - 2 * MINUTE
+    insertBet('linked', 'la', 0, 0.5, 0.7, { betId: 'leg-a', at })
+    insertBet('linked', 'lb', 0, 0.3, 0.18, {
+      betId: 'leg-b',
+      at,
+      isRedemption: true,
+    })
+    insertBet('linked', 'lc', 0, 0.2, 0.12, {
+      betId: 'leg-c',
+      at,
+      isRedemption: true,
+    })
     const { market, answers } = await snapshotOf('linked')
     expect(market).toBeUndefined()
     const expected = (before: number, now: number) =>
@@ -357,14 +331,9 @@ describe('the price check the drizzle reads', () => {
 
   it('does not rely on the order of moves made at the same instant', async () => {
     await insertBinary('ties', 0.7)
-    await db.query(
-      `insert into contract_bets
-        (bet_id, contract_id, answer_id, created_time, prob_before, prob_after)
-      select id, 'ties', null, t, before, after from (values
-        ('tie-1', now() - interval '5 minutes', 0.5, 0.6),
-        ('tie-2', now() - interval '5 minutes', 0.6, 0.7)
-      ) as v(id, t, before, after)`
-    )
+    const at = Date.now() - 5 * MINUTE
+    insertBet('ties', null, 0, 0.5, 0.6, { betId: 'tie-1', at })
+    insertBet('ties', null, 0, 0.6, 0.7, { betId: 'tie-2', at })
     const { market } = await snapshotOf('ties')
     // Read in the order of their ids, the price was 50% for 10 minutes and
     // the first move's price stood for no time.
@@ -454,46 +423,15 @@ describe('the price check the drizzle reads', () => {
     expect(one?.answerAddedInWindow).toBe(true)
   })
 
-  it('ends the window when it is read, not when its transaction began', async () => {
-    // 10% until 10 seconds ago, 90% since.
-    await insertBinary('waited', 0.9)
-    await insertBet('waited', null, 10 * SECOND, 0.1, 0.9)
-    // A transaction that waits two seconds (on a lock, say) before it reads
-    // the prices.
-    await db.exec('begin')
-    let inside: DrizzlePriceCheck | undefined
-    try {
-      await db.query(`select pg_sleep(2)`)
-      inside = (await snapshotOf('waited')).market
-    } finally {
-      await db.exec('commit')
-    }
-    const after = (await snapshotOf('waited')).market
-    // By the time it read them, 90% had stood two seconds longer: 0.18
-    // points more on the average than when the transaction began. Read just
-    // after it, the average is all but the same.
-    const twoSeconds = (0.8 * 2) / WINDOW_SECONDS
-    expect(twoSeconds).toBeGreaterThan(0.0017)
-    expect(inside?.timeWeightedProb).toBeCloseTo(
-      after?.timeWeightedProb ?? NaN,
-      3
-    )
-  })
-
   it('goes by every price in the window when the moves do not join up', async () => {
     // The price stood at 50%. Two seconds ago, at one instant, a bet took it
     // to 99% and another brought it back; a second ago a third took it to
     // 99% again. The ids put the bet that brought it back first, so the
     // long stretch before them reads as 99%.
     await insertBinary('crossed', 0.99)
-    await db.query(
-      `insert into contract_bets
-        (bet_id, contract_id, answer_id, created_time, prob_before, prob_after)
-      select id, 'crossed', null, t, before, after from (values
-        ('cross-1', now() - interval '2 seconds', 0.99, 0.5),
-        ('cross-2', now() - interval '2 seconds', 0.5, 0.99)
-      ) as v(id, t, before, after)`
-    )
+    const at = Date.now() - 2 * SECOND
+    insertBet('crossed', null, 0, 0.99, 0.5, { betId: 'cross-1', at })
+    insertBet('crossed', null, 0, 0.5, 0.99, { betId: 'cross-2', at })
     await insertBet('crossed', null, SECOND, 0.5, 0.99)
     const crossed = (await snapshotOf('crossed')).market
     expect(crossed?.timeWeightedProb).toBeGreaterThan(0.98)
@@ -548,15 +486,19 @@ describe('the price check the drizzle reads', () => {
   it('does not rely on the average of a price thrown back and forth all through the window', async () => {
     // 300 moves between 40% and 60%, two seconds apart, ending at 60%.
     await insertBinary('thrown', 0.6)
-    await db.query(
-      `insert into contract_bets
-        (bet_id, contract_id, answer_id, created_time, prob_before, prob_after)
-      select 'thrown-' || lpad(i::text, 4, '0'), 'thrown', null,
-        now() - (301 - i) * interval '2 seconds',
-        case when i % 2 = 1 then 0.4 else 0.6 end,
-        case when i % 2 = 1 then 0.6 else 0.4 end
-      from generate_series(1, 301) as i`
-    )
+    const start = Date.now()
+    for (let i = 1; i <= 301; i++)
+      insertBet(
+        'thrown',
+        null,
+        0,
+        i % 2 === 1 ? 0.4 : 0.6,
+        i % 2 === 1 ? 0.6 : 0.4,
+        {
+          betId: `thrown-${String(i).padStart(4, '0')}`,
+          at: start - (301 - i) * 2 * SECOND,
+        }
+      )
     const thrown = (await snapshotOf('thrown')).market
     expect(thrown?.unbroken).toBe(true)
     // Its moves add up to 60: times out by two seconds each could put the

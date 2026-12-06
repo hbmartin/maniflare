@@ -7,9 +7,8 @@ import { Button, IconButton } from 'web/components/buttons/button'
 import { FollowMarketModal } from 'web/components/contract/follow-market-modal'
 import { Row } from 'web/components/layout/row'
 import { Contract } from 'common/contract'
-import { firebaseLogin } from 'web/lib/firebase/users'
+import { goToSignIn } from 'web/lib/auth/client'
 import { track } from 'web/lib/service/analytics'
-import { db } from 'web/lib/supabase/db'
 import { api } from 'web/lib/api/api'
 import { BookmarkIcon as FilledBookmarkIcon } from '@heroicons/react/solid'
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
@@ -27,7 +26,7 @@ export const FollowMarketButton = (props: {
       size="sm"
       color="gray-outline"
       onClick={async () => {
-        if (!user) return firebaseLogin()
+        if (!user) return goToSignIn()
         if (following) {
           unfollowMarket(contract.id, contract.slug).then(() =>
             setFollowing(false)
@@ -75,7 +74,7 @@ export const FollowMarketIconButton = (props: {
       size="xs"
       aria-label={following ? 'Unfollow market' : 'Follow market'}
       onClick={async () => {
-        if (!user) return firebaseLogin()
+        if (!user) return goToSignIn()
         if (following) {
           unfollowMarket(contract.id, contract.slug).then(() =>
             setFollowing(false)
@@ -114,13 +113,9 @@ const useIsWatching = (contract: Contract, user: User | undefined | null) => {
 
   useEffect(() => {
     if (!user) return
-    db.from('contract_follows')
-      .select('contract_id')
-      .eq('follow_id', user.id)
-      .eq('contract_id', contract.id)
-      .then((res) => {
-        setFollowing((res.data?.length ?? 0) > 0)
-      })
+    api('get-is-following-market', { contractId: contract.id }).then((res) =>
+      setFollowing(res.following)
+    )
   }, [user?.id, contract.id, user?.lastBetTime])
 
   useApiSubscription({

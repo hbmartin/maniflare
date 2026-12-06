@@ -1,68 +1,29 @@
-import { isSportsBdlEnabled } from 'common/bdl/rollout'
-import { formatOraclePrice } from 'common/perps/oracle-display'
-import { DOMAIN, ENV_CONFIG } from 'common/envs/constants'
+import { ENV_CONFIG } from 'common/envs/constants'
+import { instanceUrl } from 'common/instance-origin'
 import { Bet } from 'common/bet'
 import { getProbability } from 'common/calculate'
 import {
   Contract,
-  ContractToken,
+  contractUrl,
   MultiContract,
   renderResolution,
 } from 'common/contract'
 import { PrivateUser, User } from 'common/user'
-import {
-  formatLargeNumber,
-  formatMoney,
-  formatSweepies,
-  SWEEPIES_MONIKER,
-} from 'common/util/format'
+import { formatLargeNumber, formatMoney } from 'common/util/format'
 import { formatNumericProbability } from 'common/pseudo-numeric'
-import { inferPriceDecimals } from 'common/perps/format'
-import { sendTemplateEmail, sendTextEmail } from './send-email'
-import { contractUrl, getPrivateUser, getUser, log } from 'shared/utils'
-import { getContractOGProps } from 'common/contract-seo'
+import { queueEmails } from 'shared/email/send'
+import type { EmailTemplate } from 'shared/email/templates'
+import { sendTemplateEmail, toEmailJob } from './send-email'
+import { getUser } from 'shared/utils'
 import {
   notification_reason_types,
   NotificationReason,
 } from 'common/notification'
-import { chunk, Dictionary } from 'lodash'
+import { Dictionary } from 'lodash'
 import { getEmailNotificationDestinations } from 'shared/unsubscribe-links'
-import { buildOgUrl } from 'common/util/og'
-import { removeUndefinedProps } from 'common/util/object'
-import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { HOUR_MS } from 'common/util/time'
 
-export type PerContractInvestmentsData = {
-  questionTitle: string
-  questionUrl: string
-  questionProb: string
-  profitStyle: string
-  currentValue: number
-  pastValue: number
-  profit: number
-  token: ContractToken
-}
-
-export type OverallPerformanceData = {
-  profit: string
-  prediction_streak: string
-  markets_traded: string
-  profit_style: string
-  likes_received: string
-  markets_created: string
-  unique_bettors: string
-  league_rank: string
-}
-
-export const formatMoneyEmail = (
-  amount: number,
-  token: ContractToken = 'MANA'
-) => {
-  if (token === 'CASH') {
-    return formatSweepies(amount).replace(SWEEPIES_MONIKER, 'S')
-  }
-  return formatMoney(amount).replace(ENV_CONFIG.moneyMoniker, 'M')
-}
+export const formatMoneyEmail = (amount: number) =>
+  formatMoney(amount).replace(ENV_CONFIG.moneyMoniker, 'M')
 
 export const getMarketResolutionEmail = (
   reason: NotificationReason,
@@ -94,20 +55,14 @@ export const getMarketResolutionEmail = (
 
   const creatorPayoutText =
     creatorPayout >= 1 && privateUser.id === creator.id
-      ? ` (plus ${formatMoneyEmail(
-          creatorPayout,
-          contract.token
-        )} in commissions)`
+      ? ` (plus ${formatMoneyEmail(creatorPayout)} in commissions)`
       : ''
 
   const correctedInvestment =
     Number.isNaN(investment) || investment < 0 ? 0 : investment
 
-  const displayedInvestment = formatMoneyEmail(
-    correctedInvestment,
-    contract.token
-  )
-  const displayedPayout = formatMoneyEmail(payout, contract.token)
+  const displayedInvestment = formatMoneyEmail(correctedInvestment)
+  const displayedPayout = formatMoneyEmail(payout)
 
   const templateData: market_resolved_template = {
     userId: privateUser.id,
@@ -117,12 +72,9 @@ export const getMarketResolutionEmail = (
     outcome,
     investment: displayedInvestment,
     payout: displayedPayout + creatorPayoutText,
-    url: `https://${DOMAIN}/${creator.username}/${contract.slug}`,
+    url: instanceUrl(`/${creator.username}/${contract.slug}`),
     unsubscribeUrl,
   }
-
-  // Modify template here:
-  // https://app.mailgun.com/app/sending/domains/mg.manifold.markets/templates/edit/market-resolved-bulk/initial
 
   return {
     entry: [privateUser.email, templateData] as EmailAndTemplateEntry,
@@ -171,18 +123,6 @@ export const toDisplayResolution = (
   if (contract.outcomeType === 'STONK') {
     return formatNumericProbability(getProbability(contract), contract)
   }
-  if (contract.outcomeType === 'PERP') {
-    const finalPrice =
-      typeof contract.resolvedOraclePrice === 'number' &&
-      Number.isFinite(contract.resolvedOraclePrice)
-        ? contract.resolvedOraclePrice
-        : contract.oraclePrice
-    return formatOraclePrice(
-      contract.oracleFeedId,
-      finalPrice,
-      inferPriceDecimals([finalPrice])
-    )
-  }
 
   if (contract.outcomeType === 'NUMBER') {
     if (!resolutions) return 'Invalid resolution data'
@@ -217,198 +157,20 @@ export const toDisplayResolution = (
   return resolution
 }
 
-export const sendWelcomeEmail = async (
-  user: User,
-  privateUser: PrivateUser
-) => {
-  if (!privateUser || !privateUser.email) return
-
-  const { name } = user
-  const firstName = name.split(' ')[0]
-
-  const { unsubscribeUrl } = getEmailNotificationDestinations(
-    privateUser,
-    'onboarding_flow'
-  )
-
-  return await sendTemplateEmail(
-    privateUser.email,
-    'Welcome to Manifold!',
-    'welcome',
-    {
-      name: firstName,
-      unsubscribeUrl,
-    },
-    {
-      from: 'Stefanie from Manifold <stefanie@manifold.markets>',
-      'o:deliverytime': new Date(Date.now() + 2 * HOUR_MS).toUTCString(),
-    }
-  )
-}
-
 export type EmailAndTemplateData = { name: string; [key: string]: string }
 export type EmailAndTemplateEntry = [string, EmailAndTemplateData]
 
+/** Queues one email per recipient, each with its own data. */
 export const sendBulkEmails = async (
   subject: string,
-  template: string,
+  template: EmailTemplate,
   recipients: EmailAndTemplateEntry[],
-  from = `Manifold <no-reply@manifold.markets>`
+  fromName?: string
 ) => {
-  // Mailgun has a limit of 1000 recipients per batch
-  const emailChunks = chunk(recipients, 1000)
-  for (const chunk of emailChunks) {
-    const mailgunDomain = 'mg.manifold.markets'
-    const mailgunApiKey = process.env.MAILGUN_KEY as string
-    const url = `https://api.mailgun.net/v3/${mailgunDomain}/messages`
-    const data = new URLSearchParams()
-    data.append('from', from)
-    data.append('subject', subject)
-    data.append('template', template)
-    chunk.forEach(([recipientEmail, details]) => {
-      data.append('to', `${details.name} <${recipientEmail}>`)
-    })
-    data.append(
-      'recipient-variables',
-      JSON.stringify(Object.fromEntries(chunk))
+  await queueEmails(
+    recipients.map(([email, data]) =>
+      toEmailJob(email, subject, template, data, { fromName })
     )
-
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          Authorization: `Basic ${btoa(`api:${mailgunApiKey}`)}`,
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: data,
-      })
-      const json = await response.json()
-      log('Sent bulk emails for subject: ' + subject, json)
-    } catch (error) {
-      log.error('Error sending emails for subject: ' + subject, {
-        error,
-      })
-    }
-  }
-}
-
-export const sendPersonalFollowupEmail = async (
-  user: User,
-  privateUser: PrivateUser,
-  sendTime: string
-) => {
-  if (!privateUser || !privateUser.email) return
-
-  const { name } = user
-  const firstName = name.split(' ')[0]
-
-  const emailBody = `Hi ${firstName},
-
-Thanks for signing up! I'm one of the cofounders of Manifold, and was wondering how you've found your experience on the platform so far?
-
-If you haven't already, I encourage you to try creating your own prediction market (https://manifold.markets/create) and joining our Discord chat (https://discord.com/invite/eHQBNBqXuh).
-
-Feel free to reply to this email with any questions or concerns you have.
-
-Cheers,
-
-James
-Cofounder of Manifold
-https://manifold.markets
- `
-
-  await sendTextEmail(
-    privateUser.email,
-    'How are you finding Manifold?',
-    emailBody,
-    {
-      from: 'James from Manifold <james@manifold.markets>',
-      'o:deliverytime': sendTime,
-    }
-  )
-}
-
-export const sendCreatorGuideEmail = async (
-  user: User,
-  privateUser: PrivateUser
-) => {
-  if (!privateUser || !privateUser.email) return
-
-  const { name } = user
-  const firstName = name.split(' ')[0]
-  const { unsubscribeUrl, sendToEmail } = getEmailNotificationDestinations(
-    privateUser,
-    'onboarding_flow'
-  )
-  if (!sendToEmail) return
-  return await sendTemplateEmail(
-    privateUser.email,
-    'Create your own prediction market',
-    'creating-market',
-    {
-      name: firstName,
-      unsubscribeUrl,
-    },
-    {
-      from: 'Stefanie from Manifold <stefanie@manifold.markets>',
-    }
-  )
-}
-
-export const sendUnactivatedNewUserEmail = async (
-  user: User,
-  templateId: string
-) => {
-  const pg = createSupabaseDirectClient()
-  const privateUser = await getPrivateUser(user.id, pg)
-  if (!privateUser || !privateUser.email) return
-
-  const { name } = user
-  const firstName = name.split(' ')[0]
-  const { unsubscribeUrl, sendToEmail } = getEmailNotificationDestinations(
-    privateUser,
-    'onboarding_flow'
-  )
-  if (!sendToEmail) return
-  return await sendTemplateEmail(
-    privateUser.email,
-    `Help improve Manifold + win $100 Amazon gift card`,
-    templateId,
-    {
-      name: firstName,
-      unsubscribeUrl,
-    },
-    {
-      from: 'Ian from Manifold <ian@manifold.markets>',
-    }
-  )
-}
-
-export const sendThankYouEmail = async (
-  user: User,
-  privateUser: PrivateUser
-) => {
-  if (!privateUser || !privateUser.email) return
-
-  const { name } = user
-  const firstName = name.split(' ')[0]
-  const { unsubscribeUrl, sendToEmail } = getEmailNotificationDestinations(
-    privateUser,
-    'thank_you_for_purchases'
-  )
-
-  if (!sendToEmail) return
-  return await sendTemplateEmail(
-    privateUser.email,
-    'Thanks for your Manifold purchase',
-    'thank-you',
-    {
-      name: firstName,
-      unsubscribeUrl,
-    },
-    {
-      from: 'Stefanie from Manifold <stefanie@manifold.markets>',
-    }
   )
 }
 
@@ -425,7 +187,7 @@ export const sendMarketCloseEmail = async (
 
   const { question, slug, volume } = contract
 
-  const url = `https://${DOMAIN}/${username}/${slug}`
+  const url = instanceUrl(`/${username}/${slug}`)
 
   // We ignore if they were able to unsubscribe from market close emails, this is a necessary email
   return await sendTemplateEmail(
@@ -438,7 +200,7 @@ export const sendMarketCloseEmail = async (
       unsubscribeUrl: '',
       userId,
       name: firstName,
-      volume: formatMoneyEmail(volume, contract.token),
+      volume: formatMoneyEmail(volume),
     }
   )
 }
@@ -459,16 +221,17 @@ export const getNewCommentEmail = (
   )
   if (!privateUser || !privateUser.email || !sendToEmail) return
 
-  const marketUrl = `https://${DOMAIN}/${contract.creatorUsername}/${contract.slug}#${commentId}`
+  const marketUrl = instanceUrl(
+    `/${contract.creatorUsername}/${contract.slug}#${commentId}`
+  )
 
-  const { name: commentorName, avatarUrl: commentorAvatarUrl } = commentCreator
+  const { name: commentorName } = commentCreator
 
   let betDescription = ''
   if (bet) {
     const { amount } = bet
     betDescription = `${amount < 0 ? 'sold' : 'bought'} ${formatMoneyEmail(
-      Math.abs(amount),
-      contract.token
+      Math.abs(amount)
     )}`
   }
 
@@ -483,7 +246,6 @@ export const getNewCommentEmail = (
     {
       name: userName,
       commentorName,
-      commentorAvatarUrl: commentorAvatarUrl ?? '',
       comment: commentText,
       marketUrl,
       unsubscribeUrl,
@@ -497,8 +259,7 @@ export const sendNewAnswerEmail = async (
   privateUser: PrivateUser,
   name: string,
   text: string,
-  contract: Contract,
-  avatarUrl?: string
+  contract: Contract
 ) => {
   const { creatorId } = contract
   // Don't send the creator's own answers.
@@ -512,144 +273,19 @@ export const sendNewAnswerEmail = async (
 
   const { question, creatorUsername, slug } = contract
 
-  const marketUrl = `https://${DOMAIN}/${creatorUsername}/${slug}`
+  const marketUrl = instanceUrl(`/${creatorUsername}/${slug}`)
 
   const subject = `New answer on ${question}`
-  const from = `${name} <info@manifold.markets>`
 
   return await sendTemplateEmail(
     privateUser.email,
     subject,
     'market-answer',
-    {
-      name,
-      avatarUrl: avatarUrl ?? '',
-      answer: text,
-      marketUrl,
-      unsubscribeUrl,
-    },
-    { from }
+    { name, answer: text, marketUrl, unsubscribeUrl },
+    { fromName: name }
   )
 }
 
-export const sendInterestingMarketsEmail = async (
-  userName: string,
-  privateUser: PrivateUser,
-  contractsToSend: Contract[]
-) => {
-  if (isSportsBdlEnabled() && contractsToSend.length < 6) return false
-  if (!privateUser || !privateUser.email) {
-    log.error('No private user or email to send interesting markets email to', {
-      userName,
-    })
-    return
-  }
-
-  const { unsubscribeUrl, sendToEmail } = getEmailNotificationDestinations(
-    privateUser,
-    'trending_markets'
-  )
-  if (!sendToEmail) return
-
-  const firstName = userName.split(' ')[0]
-
-  const sent = await sendTemplateEmail(
-    privateUser.email,
-    `${contractsToSend[0].question} & 5 more interesting markets on Manifold`,
-    'interesting-markets',
-    {
-      name: firstName,
-      unsubscribeUrl,
-      question1Title: contractsToSend[0].question,
-      question1Link: contractUrl(contractsToSend[0]),
-      question1ImgSrc: imageSourceUrl(contractsToSend[0]),
-      question2Title: contractsToSend[1].question,
-      question2Link: contractUrl(contractsToSend[1]),
-      question2ImgSrc: imageSourceUrl(contractsToSend[1]),
-      question3Title: contractsToSend[2].question,
-      question3Link: contractUrl(contractsToSend[2]),
-      question3ImgSrc: imageSourceUrl(contractsToSend[2]),
-      question4Title: contractsToSend[3].question,
-      question4Link: contractUrl(contractsToSend[3]),
-      question4ImgSrc: imageSourceUrl(contractsToSend[3]),
-      question5Title: contractsToSend[4].question,
-      question5Link: contractUrl(contractsToSend[4]),
-      question5ImgSrc: imageSourceUrl(contractsToSend[4]),
-      question6Title: contractsToSend[5].question,
-      question6Link: contractUrl(contractsToSend[5]),
-      question6ImgSrc: imageSourceUrl(contractsToSend[5]),
-    }
-  )
-  return isSportsBdlEnabled() ? Boolean(sent) : undefined
-}
-
-export const sendBonusWithInterestingMarketsEmail = async (
-  user: User,
-  privateUser: PrivateUser,
-  contractsToSend: Contract[],
-  bonusAmount: number
-) => {
-  if (!privateUser || !privateUser.email) return
-  let unsubscribeUrl = ''
-  // This is email is of both types, so try either
-  const { sendToEmail, unsubscribeUrl: unsub1 } =
-    getEmailNotificationDestinations(privateUser, 'onboarding_flow')
-  const { sendToEmail: trendingSendToEmail, unsubscribeUrl: unsub2 } =
-    getEmailNotificationDestinations(privateUser, 'trending_markets')
-
-  if (!sendToEmail && !trendingSendToEmail) return
-  unsubscribeUrl = !sendToEmail ? unsub2 : unsub1
-
-  const { name } = user
-  const firstName = name.split(' ')[0]
-
-  if (isSportsBdlEnabled() && contractsToSend.length < 6) {
-    await sendTextEmail(
-      privateUser.email,
-      `Your Manifold signup bonus`,
-      `Hi ${firstName},\n\nWe added ${formatMoneyEmail(
-        bonusAmount
-      )} to your balance.\n\nUnsubscribe: ${unsubscribeUrl}`
-    )
-    return
-  }
-
-  await sendTemplateEmail(
-    privateUser.email,
-    `Interesting questions on Manifold + ${bonusAmount} bonus mana`,
-    'signup-bonus-with-interesting-markets',
-    {
-      name: firstName,
-      unsubscribeUrl,
-      bonusAmount: formatMoney(bonusAmount),
-      question1Title: contractsToSend[0].question,
-      question1Link: contractUrl(contractsToSend[0]),
-      question1ImgSrc: imageSourceUrl(contractsToSend[0]),
-      question2Title: contractsToSend[1].question,
-      question2Link: contractUrl(contractsToSend[1]),
-      question2ImgSrc: imageSourceUrl(contractsToSend[1]),
-      question3Title: contractsToSend[2].question,
-      question3Link: contractUrl(contractsToSend[2]),
-      question3ImgSrc: imageSourceUrl(contractsToSend[2]),
-      question4Title: contractsToSend[3].question,
-      question4Link: contractUrl(contractsToSend[3]),
-      question4ImgSrc: imageSourceUrl(contractsToSend[3]),
-      question5Title: contractsToSend[4].question,
-      question5Link: contractUrl(contractsToSend[4]),
-      question5ImgSrc: imageSourceUrl(contractsToSend[4]),
-      question6Title: contractsToSend[5].question,
-      question6Link: contractUrl(contractsToSend[5]),
-      question6ImgSrc: imageSourceUrl(contractsToSend[5]),
-    }
-  )
-}
-
-function imageSourceUrl(contract: Contract) {
-  return buildOgUrl(
-    removeUndefinedProps(getContractOGProps(contract)),
-    'market'
-  )
-}
 export const getNewFollowedMarketEmail = (
   reason: notification_reason_types,
   userName: string,
@@ -664,7 +300,6 @@ export const getNewFollowedMarketEmail = (
   const firstName = userName.split(' ')[0]
   const creatorName = contract.creatorName
 
-  const questionImgSrc = imageSourceUrl(contract)
   return [
     privateUser.email,
     {
@@ -673,57 +308,17 @@ export const getNewFollowedMarketEmail = (
       unsubscribeUrl,
       questionTitle: contract.question,
       questionUrl: contractUrl(contract),
-      questionImgSrc,
     },
   ] as EmailAndTemplateEntry
 }
 
-export const sendNewPrivateMarketEmail = async (
-  reason: notification_reason_types,
-  privateUser: PrivateUser,
-  contract: Contract,
-  groupName: string
-) => {
-  const { sendToEmail, unsubscribeUrl } = getEmailNotificationDestinations(
-    privateUser,
-    reason
-  )
-  if (!privateUser.email || !sendToEmail) return
-  const user = await getUser(privateUser.id)
-  if (!user) return
-
-  const { name } = user
-  const firstName = name.split(' ')[0]
-  const creatorName = contract.creatorName
-
-  const questionImgSrc = imageSourceUrl(contract)
-  console.log('questionImgSrc', questionImgSrc)
-  return await sendTemplateEmail(
-    privateUser.email,
-    `${creatorName} asked ${contract.question} in private group, ${groupName}`,
-    'new-market-from-private-group',
-    {
-      name: firstName,
-      creatorName,
-      unsubscribeUrl,
-      questionTitle: contract.question,
-      questionUrl: contractUrl(contract),
-      questionImgSrc,
-      groupName,
-    },
-    {
-      from: `${creatorName} on Manifold <no-reply@manifold.markets>`,
-    }
-  )
-}
 export const sendNewUniqueBettorsEmail = async (
   reason: NotificationReason,
   privateUser: PrivateUser,
   contract: Contract,
   totalPredictors: number,
   newPredictors: User[],
-  userBets: Dictionary<[Bet, ...Bet[]]>,
-  bonusAmount: number
+  userBets: Dictionary<[Bet, ...Bet[]]>
 ) => {
   const { sendToEmail, unsubscribeUrl } = getEmailNotificationDestinations(
     privateUser,
@@ -735,99 +330,44 @@ export const sendNewUniqueBettorsEmail = async (
 
   const { name } = user
   const firstName = name.split(' ')[0]
-  const creatorName = contract.creatorName
-  // make the emails stack for the same contract
-  const subject = `You made a popular market! ${
+  const question =
     contract.question.length > 50
       ? contract.question.slice(0, 50) + '...'
       : contract.question
-  } just got ${
-    newPredictors.length
-  } new predictions. Check out who's predicting on it inside.`
+  const subject = `${question} has ${newPredictors.length} new traders`
   const templateData: Record<string, string> = {
     name: firstName,
-    creatorName,
     totalPredictors: totalPredictors.toString(),
     marketTitle: contract.question,
     marketUrl: contractUrl(contract),
-    bonusString: bonusAmount.toString(),
     unsubscribeUrl,
     newPredictors: newPredictors.length.toString(),
   }
 
   newPredictors.forEach((p, i) => {
     templateData[`bettor${i + 1}Name`] = p.name
-    if (p.avatarUrl) templateData[`bettor${i + 1}AvatarUrl`] = p.avatarUrl
     const bet = userBets[p.id][0]
     if (bet) {
       const { amount } = bet
       templateData[`bet${i + 1}Description`] = `${
         amount < 0 ? 'sold' : 'bought'
-      } ${formatMoneyEmail(Math.abs(amount), contract.token)}`
+      } ${formatMoneyEmail(Math.abs(amount))}`
     }
   })
 
+  // The template lists up to 5 traders.
   return await sendTemplateEmail(
     privateUser.email,
     subject,
-    // This template accepts 5 unique bettors
     'new-unique-traders',
-    templateData,
-    {
-      from: `Manifold <no-reply@manifold.markets>`,
-    }
+    templateData
   )
-}
-
-export const getWeeklyPortfolioUpdateEmail = (
-  userName: string,
-  privateUser: PrivateUser,
-  investments: PerContractInvestmentsData[],
-  overallPerformance: OverallPerformanceData,
-  moversToSend: number
-) => {
-  if (!privateUser || !privateUser.email) return
-
-  const { unsubscribeUrl, sendToEmail } = getEmailNotificationDestinations(
-    privateUser,
-    'profit_loss_updates'
-  )
-
-  if (!sendToEmail) return
-
-  const firstName = userName.split(' ')[0]
-  const templateData: Record<string, string> = {
-    name: firstName,
-    unsubscribeUrl,
-    ...overallPerformance,
-  }
-  for (let i = 0; i < moversToSend; i++) {
-    const investment = investments[i]
-    if (investment) {
-      templateData[`question${i + 1}Title`] = investment.questionTitle
-      templateData[`question${i + 1}Url`] = investment.questionUrl
-      templateData[`question${i + 1}Prob`] = investment.questionProb
-      templateData[`question${i + 1}Change`] = formatMoneyEmail(
-        investment.profit,
-        investment.token
-      )
-      templateData[`question${i + 1}ChangeStyle`] = investment.profitStyle
-      templateData[`question${i + 1}Display`] = 'display: table-row'
-    } else templateData[`question${i + 1}Display`] = 'display: none'
-  }
-
-  return [
-    privateUser.email,
-    // Math.random() > 0.5 ? 'iansphilips@gmail.com' : 'boawishbone@gmail.com',
-    templateData,
-  ] as EmailAndTemplateEntry
 }
 
 export type MarketMovementEmailData = {
   questionTitle: string
   questionUrl: string
   prob: string
-  probChangeStyle: string
   startProb: number
   endProb: number
   answerText?: string
@@ -854,56 +394,20 @@ export const getMarketMovementEmail = (
     unsubscribeUrl,
   }
 
+  // The template lists questions 1 to 6 while they have a title.
   for (let i = 0; i < movementsToSend; i++) {
     const movement = marketMovements[i]
-    if (movement) {
-      templateData[`question${i + 1}Title`] = movement.questionTitle
-      templateData[`question${i + 1}Url`] = movement.questionUrl
-      templateData[`question${i + 1}Prob`] = movement.prob
-      const arrowColor =
-        movement.endProb > movement.startProb
-          ? '#14b8a6' /* green-500 */
-          : '#ef4444' /* red-500 */
-      templateData[
-        `question${i + 1}ArrowStyle`
-      ] = `color: ${arrowColor}; font-weight: bold;`
-      templateData[`question${i + 1}InitialProb`] = `${Math.round(
-        movement.startProb * 100
-      )}%`
-      templateData[`question${i + 1}ChangeStyle`] = movement.probChangeStyle
-      templateData[`question${i + 1}Display`] = 'display: table-row'
-
-      // Add answer text to the template data if available
-      if (movement.answerText) {
-        // When answer exists
-        templateData[`question${i + 1}AnswerText`] = movement.answerText
-        templateData[`question${i + 1}AnswerDisplay`] = 'table-row'
-
-        // Show probability on answer row when answer exists
-        templateData[`question${i + 1}AnswerProbStyle`] = 'display: inline'
-
-        // Hide probability on question row when answer exists
-        templateData[`question${i + 1}ProbStyle`] = 'display: none'
-      } else {
-        // When no answer exists
-        templateData[`question${i + 1}AnswerText`] = ''
-        templateData[`question${i + 1}AnswerDisplay`] = 'none'
-
-        // Hide probability on answer row when no answer
-        templateData[`question${i + 1}AnswerProbStyle`] = 'display: none'
-
-        // Show probability on question row when no answer
-        templateData[`question${i + 1}ProbStyle`] = 'display: inline'
-      }
-    } else {
-      // When question doesn't exist
-      templateData[`question${i + 1}Display`] = 'display: none'
-      templateData[`question${i + 1}AnswerDisplay`] = 'none'
-      templateData[`question${i + 1}Title`] = ''
-      templateData[`question${i + 1}AnswerText`] = ''
-      templateData[`question${i + 1}ProbStyle`] = 'display: none'
-      templateData[`question${i + 1}AnswerProbStyle`] = 'display: none'
-    }
+    const n = i + 1
+    templateData[`question${n}Title`] = movement?.questionTitle ?? ''
+    if (!movement) continue
+    templateData[`question${n}Url`] = movement.questionUrl
+    templateData[`question${n}Prob`] = movement.prob
+    templateData[`question${n}InitialProb`] = `${Math.round(
+      movement.startProb * 100
+    )}%`
+    templateData[`question${n}Up`] =
+      movement.endProb > movement.startProb ? '1' : ''
+    templateData[`question${n}AnswerText`] = movement.answerText ?? ''
   }
 
   return [privateUser.email, templateData] as EmailAndTemplateEntry

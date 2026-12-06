@@ -1,13 +1,10 @@
+import { convertTxn } from 'common/db/convert'
 import { APIError } from 'common/api/utils'
 import { Answer } from 'common/answer'
-import {
-  DEV_HOUSE_LIQUIDITY_PROVIDER_ID,
-  HOUSE_LIQUIDITY_PROVIDER_ID,
-} from 'common/antes'
+import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import { calculateUpdatedMetricsForContracts } from 'common/calculate-metrics'
 import {
   Contract,
-  contractPath,
   ContractToken,
   CPMMMultiContract,
   isMultiCpmm,
@@ -15,12 +12,10 @@ import {
 } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
 import { PROFIT_FEE_FRACTION } from 'common/economy'
-import { isAdminId, isModId } from 'common/envs/constants'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import { getPayouts, groupPayoutsByUser, Payout } from 'common/payouts'
 import { LOAN_DAILY_INTEREST_RATE, MS_PER_DAY } from 'common/loans'
 import { getLoanTrackingForContract } from './helpers/user-contract-loans'
-import { convertTxn } from 'common/supabase/txns'
 import { CancelUniqueBettorBonusTxn, Txn } from 'common/txn'
 import { User } from 'common/user'
 import { sumExactlyIfPossible } from 'common/util/math'
@@ -31,26 +26,28 @@ import { recordContractEdit } from 'shared/record-contract-edit'
 import { getResolutionEditKey } from 'shared/resolution-edit-key'
 import { createContractResolvedNotifications } from './create-notification'
 import { bulkUpdateContractMetricsQuery } from './helpers/user-contract-metrics'
-import { updateAnswer, updateAnswers } from './supabase/answers'
+import { afterCommand } from './coordinator/commands'
+import { NO_OP_SQL } from './db/statements'
+import { partialAnswerToRow } from './supabase/answers'
 import {
   createSupabaseDirectClient,
-  SERIAL_MODE,
   SupabaseTransaction,
 } from './supabase/init'
-import { bulkIncrementBalancesQuery, UserUpdate } from './supabase/users'
-import { bulkInsertQuery, updateDataQuery } from './supabase/utils'
 import {
-  runTxnOutsideBetQueueIgnoringBalance,
-  TxnData,
-  txnToRow,
-} from './txn/run-txn'
+  broadcastUserUpdates,
+  bulkIncrementBalancesQuery,
+  projectBalances,
+  UserUpdate,
+} from './supabase/users'
 import {
-  getContractAndMetricsAndLiquidities,
-  isProd,
-  log,
-  revalidateStaticProps,
-} from './utils'
+  bulkInsertQuery,
+  bulkUpdateQuery,
+  updateDataQuery,
+} from './supabase/utils'
+import { insertTxnQuery, newTxn, TxnData, txnToRow } from './txn/run-txn'
+import { getContractAndMetricsAndLiquidities, log } from './utils'
 import {
+  broadcastUpdatedAnswers,
   broadcastUpdatedContract,
   broadcastUpdatedMetrics,
 } from './websockets/helpers'
@@ -84,25 +81,17 @@ export const resolveMarketHelper = async (
 ) => {
   const pg = createSupabaseDirectClient()
 
-  // TODO: Why not add this to front of bet queue?
+  // In the write coordinator: every read, then the writes in one batch.
   const {
     resolvedContract,
     updatedContractMetrics,
     notifiedPayouts,
     updatedContractAttrs,
     userUpdates,
-  } = await pg.tx({ mode: SERIAL_MODE }, async (tx) => {
+    answerUpdates,
+  } = await pg.tx(async (tx) => {
     onTransactionState?.('started')
     const { closeTime, id: contractId } = unresolvedContract
-    // The market's row first, in a statement of its own, as bets, adds, the
-    // drizzle and a withdrawal take it before they write the answers: a
-    // resolution that wrote an answer first could hold it while one of them
-    // waits for it, holding the market's row this then waits for. Taken
-    // first, the other waits, or this fails to serialize, but neither is
-    // stuck on the other.
-    await tx.oneOrNone(`select 1 from contracts where id = $1 for update`, [
-      contractId,
-    ])
     const {
       contract: c,
       liquidities,
@@ -286,32 +275,31 @@ export const resolveMarketHelper = async (
 
     log('negative payouts', { negativePayouts })
 
-    if (updateAnswerAttrs && answerId) {
-      const props = removeUndefinedProps({
-        ...updateAnswerAttrs,
-        subsidyPool: 0,
-      })
-      await updateAnswer(tx, answerId, props)
-    } else if (updateAnswerAttrs && isMultiCpmm(resolvedContract)) {
-      const answerUpdates = resolvedContract.answers.map((a) =>
-        removeUndefinedProps({
-          id: a.id,
-          ...updateAnswerAttrs,
-          prob: a.prob,
-          resolutionProbability: a.resolutionProbability,
-          subsidyPool: 0,
-        })
-      )
-      await updateAnswers(tx, contractId, answerUpdates)
-    }
+    const answerUpdates: (Partial<Answer> & { id: string })[] =
+      updateAnswerAttrs && answerId
+        ? [
+            removeUndefinedProps({
+              id: answerId,
+              ...updateAnswerAttrs,
+              subsidyPool: 0,
+            }),
+          ]
+        : updateAnswerAttrs && isMultiCpmm(resolvedContract)
+        ? resolvedContract.answers.map((a) =>
+            removeUndefinedProps({
+              id: a.id,
+              ...updateAnswerAttrs,
+              prob: a.prob,
+              resolutionProbability: a.resolutionProbability,
+              subsidyPool: 0,
+            })
+          )
+        : []
     const { metricsByContract } = calculateUpdatedMetricsForContracts(
       [{ contract: resolvedContract, metrics: contractMetrics }],
       isIndieMC
     )
     const updatedContractMetrics = metricsByContract[resolvedContract.id] ?? []
-    const updateMetricsQuery = bulkUpdateContractMetricsQuery(
-      updatedContractMetrics
-    )
     const { token } = resolvedContract
     const payoutFees =
       token === 'CASH'
@@ -327,18 +315,36 @@ export const resolveMarketHelper = async (
         payoutFees,
         resolutionTime
       )
-    const contractUpdateQuery = updateDataQuery(
-      'contracts',
-      'id',
-      updatedContractAttrs
-    )
+    const payoutUpdates = await projectBalances(tx, balanceUpdates)
+    if (outcome === 'CANCEL' && !resolver.role) {
+      checkForNegativeBalancesAndPayouts(payoutUpdates, balanceUpdates)
+    }
+
+    // TODO: we may want to support clawing back trader bonuses on MC markets too
+    const undoBonus =
+      !answerId && outcome === 'CANCEL'
+        ? await getUndoUniqueBettorRewardsTxn(tx, resolvedContract)
+        : undefined
+    const undoBonusDeltas = undoBonus
+      ? [
+          {
+            id: undoBonus.fromId,
+            balance: -undoBonus.amount,
+            totalDeposits: -undoBonus.amount,
+          },
+        ]
+      : []
+    // The balances once this resolution applies, to announce.
+    const userUpdates = undoBonus
+      ? await projectBalances(tx, [...balanceUpdates, ...undoBonusDeltas])
+      : payoutUpdates
 
     // The market as this resolution found it, under this resolution's key and
     // in its transaction, so the record exists exactly when the resolution
     // does. It holds the pending subsidy the resolution took (the market's
     // pool and the answers open to share it, each answer's own), which is
-    // what unresolving it puts back. Before anything is paid: it fails if
-    // another resolution holds the key.
+    // what unresolving it puts back. The last read checks the key is free,
+    // and the insert aborts the batch if another resolution holds it.
     await recordContractEdit(
       unresolvedContract,
       resolver.id,
@@ -348,25 +354,27 @@ export const resolveMarketHelper = async (
     )
 
     log('updating contract & processing payouts', { updatedContractAttrs })
-    const results = await tx.multi(`
-      ${balanceUpdatesQuery}; -- 1
-      ${insertTxnsQuery}; -- 2
-      ${contractUpdateQuery}; -- 3
-      ${updateMetricsQuery}; -- 4
-      `)
-    const userUpdates = results[0] as UserUpdate[]
-    if (
-      outcome === 'CANCEL' &&
-      !isAdminId(resolver.id) &&
-      !isModId(resolver.id)
-    ) {
-      checkForNegativeBalancesAndPayouts(userUpdates, balanceUpdates)
-    }
-
-    // TODO: we may want to support clawing back trader bonuses on MC markets too
-    if (!answerId && outcome === 'CANCEL') {
-      await undoUniqueBettorRewardsIfCancelResolution(tx, resolvedContract)
-    }
+    await tx.multi(
+      [
+        bulkUpdateQuery(
+          'answers',
+          ['id'],
+          answerUpdates.map(partialAnswerToRow)
+        ),
+        balanceUpdatesQuery,
+        insertTxnsQuery,
+        bulkIncrementBalancesQuery(undoBonusDeltas),
+        undoBonus ? insertTxnQuery(undoBonus) : NO_OP_SQL,
+        updateDataQuery('contracts', 'id', updatedContractAttrs, {
+          returning: false,
+        }),
+        bulkUpdateContractMetricsQuery(updatedContractMetrics),
+      ].join(';\n')
+    )
+    if (undoBonus)
+      log(
+        `Cancel Bonus txn for user: ${undoBonus.fromId} completed: ${undoBonus.id}`
+      )
 
     // Who is told of their payout: everyone paid, but a provider whose
     // liquidity payout is under Ṁ0.001 is told of none of it, on any market,
@@ -387,42 +395,48 @@ export const resolveMarketHelper = async (
       updatedContractAttrs,
       userUpdates,
       updatedContractMetrics,
+      answerUpdates,
     }
   })
 
   onTransactionState?.('committed')
+  if (answerUpdates.length > 0)
+    broadcastUpdatedAnswers(resolvedContract.id, answerUpdates)
   broadcastUpdatedContract(resolvedContract.visibility, updatedContractAttrs)
+  broadcastUserUpdates(userUpdates)
   broadcastUpdatedMetrics(updatedContractMetrics)
-  const userPayoutsWithoutLoans = groupPayoutsByUser(notifiedPayouts)
+  // Announced once the command is done, outside the write coordinator.
+  afterCommand(async () => {
+    const userPayoutsWithoutLoans = groupPayoutsByUser(notifiedPayouts)
 
-  await trackPublicEvent(resolver.id, 'resolve market', {
-    resolution: outcome,
-    contractId: resolvedContract.id,
+    await trackPublicEvent(resolver.id, 'resolve market', {
+      resolution: outcome,
+      contractId: resolvedContract.id,
+    })
+
+    const userIdToContractMetric = keyBy(
+      updatedContractMetrics.filter((m) =>
+        answerId ? m.answerId === answerId : m.answerId == null
+      ),
+      'userId'
+    )
+    await createContractResolvedNotifications(
+      resolvedContract,
+      resolver,
+      creator,
+      outcome,
+      probabilityInt,
+      value,
+      answerId,
+      {
+        userIdToContractMetric,
+        userPayouts: userPayoutsWithoutLoans,
+        creatorPayout: 0,
+        resolutionProbability: resolvedContract.resolutionProbability,
+        resolutions,
+      }
+    )
   })
-
-  await revalidateStaticProps(contractPath(resolvedContract))
-  const userIdToContractMetric = keyBy(
-    updatedContractMetrics.filter((m) =>
-      answerId ? m.answerId === answerId : m.answerId == null
-    ),
-    'userId'
-  )
-  await createContractResolvedNotifications(
-    resolvedContract,
-    resolver,
-    creator,
-    outcome,
-    probabilityInt,
-    value,
-    answerId,
-    {
-      userIdToContractMetric,
-      userPayouts: userPayoutsWithoutLoans,
-      creatorPayout: 0,
-      resolutionProbability: resolvedContract.resolutionProbability,
-      resolutions,
-    }
-  )
 
   return { contract: resolvedContract, userUpdates }
 }
@@ -476,16 +490,6 @@ export const getPayoutInfo = (
     ...liquidityPayouts.map((p) => ({ ...p, deposit: p.payout })),
     ...traderPayouts,
   ]
-
-  if (!isProd())
-    console.log(
-      'trader payouts:',
-      traderPayouts,
-      'liquidity payout:',
-      liquidityPayouts,
-      'loan payouts:',
-      loanPayouts
-    )
 
   const payouts = [...payoutsWithoutLoans, ...loanPayouts].filter(
     (p) => p.payout !== 0
@@ -566,14 +570,16 @@ const getLoanPayoutsWithInterest = (
   }))
 }
 
-async function undoUniqueBettorRewardsIfCancelResolution(
+// The creator's new-trader bonuses on a Market that is cancelled, taken
+// back: the txn that does it, or none if there were none.
+async function getUndoUniqueBettorRewardsTxn(
   pg: SupabaseTransaction,
   contract: Contract
 ) {
   const bonusTxnsOnThisContract = await pg.map<Txn>(
     `select * from txns where category = 'UNIQUE_BETTOR_BONUS'
       and to_id = $1
-      and data->'data'->>'contractId' = $2`,
+      and data ->> '$.data.contractId' = $2`,
     [contract.creatorId, contract.id],
     convertTxn
   )
@@ -584,15 +590,13 @@ async function undoUniqueBettorRewardsIfCancelResolution(
 
   if (totalBonusAmount === 0) {
     log('No bonus to cancel')
-    return
+    return undefined
   }
 
-  const undoBonusTxn = {
+  return newTxn({
     fromId: contract.creatorId,
     fromType: 'USER',
-    toId: isProd()
-      ? HOUSE_LIQUIDITY_PROVIDER_ID
-      : DEV_HOUSE_LIQUIDITY_PROVIDER_ID,
+    toId: HOUSE_LIQUIDITY_PROVIDER_ID,
     toType: 'BANK',
     amount: totalBonusAmount,
     token: 'M$',
@@ -600,10 +604,7 @@ async function undoUniqueBettorRewardsIfCancelResolution(
     data: {
       contractId: contract.id,
     },
-  } as Omit<CancelUniqueBettorBonusTxn, 'id' | 'createdTime'>
-
-  const txn = await runTxnOutsideBetQueueIgnoringBalance(pg, undoBonusTxn)
-  log(`Cancel Bonus txn for user: ${contract.creatorId} completed: ${txn.id}`)
+  } as Omit<CancelUniqueBettorBonusTxn, 'id' | 'createdTime'>)
 }
 
 export const getPayUsersQueries = (
@@ -677,9 +678,7 @@ export const getPayUsersQueries = (
       fromType: 'USER',
       fromId: userId,
       toType: 'BANK',
-      toId: isProd()
-        ? HOUSE_LIQUIDITY_PROVIDER_ID
-        : DEV_HOUSE_LIQUIDITY_PROVIDER_ID,
+      toId: HOUSE_LIQUIDITY_PROVIDER_ID,
       amount: -payout,
       token: payoutToken,
       data: removeUndefinedProps({

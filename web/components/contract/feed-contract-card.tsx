@@ -8,7 +8,7 @@ import {
   isMultiCpmm,
 } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
-import { ENV_CONFIG, SWEEPIES_NAME } from 'common/envs/constants'
+import { ENV_CONFIG } from 'common/envs/constants'
 import { ContractCardView } from 'common/events'
 import { User } from 'common/user'
 import { formatWithToken, shortFormatNumber } from 'common/util/format'
@@ -30,18 +30,14 @@ import { useLiveContract } from 'web/hooks/use-contract'
 import { useIsVisible } from 'web/hooks/use-is-visible'
 import { useSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
 import { useUser } from 'web/hooks/use-user'
-import { useDisplayUserById } from 'web/hooks/use-user-supabase'
+import { useDisplayUserById } from 'web/hooks/use-users'
 import { track } from 'web/lib/service/analytics'
-import { getMarketMovementInfo } from 'web/lib/supabase/feed-timeline/feed-market-movement-display'
-import { SpiceCoin } from 'web/public/custom-components/spiceCoin'
+import { getMarketMovementInfo } from 'web/lib/util/market-movement'
 import { SimpleAnswerBars } from '../answers/answers-panel'
 import { BetButton } from '../bet/feed-bet-button'
-import { RepostButton } from '../comments/repost-modal'
 import { FeedDropdown } from '../feed/card-dropdown'
 import { CardReason } from '../feed/card-reason'
 import { FeedBinaryChart } from '../feed/feed-chart'
-import { FeedPerpPriceSparkline } from '../perps/feed-perp-price-sparkline'
-import { MarketTitleLabel } from './market-title-label'
 import FeedContractCardDescription from '../feed/feed-contract-card-description'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
@@ -51,9 +47,6 @@ import { UserHovercard } from '../user/user-hovercard'
 import { ClickFrame } from '../widgets/click-frame'
 import { ReactButton } from './react-button'
 import { TradesButton } from './trades-button'
-import { SweepiesCoin } from 'web/public/custom-components/sweepiesCoin'
-import { capitalize } from 'lodash'
-import { getIsLive } from 'common/sports-info'
 
 const DEBUG_FEED_CARDS =
   typeof window != 'undefined' &&
@@ -107,7 +100,6 @@ export function FeedContractCard(props: {
   const isBinaryCpmm = outcomeType === 'BINARY' && mechanism === 'cpmm-1'
   const isStonk = outcomeType === 'STONK'
   const isNumber = outcomeType === 'NUMBER'
-  const isPerp = outcomeType === 'PERP'
   const isClosed = closeTime && closeTime < Date.now()
   const path = contractPath(contract)
   const metrics = useSavedContractMetrics(contract)
@@ -145,8 +137,6 @@ export function FeedContractCard(props: {
     )
 
   const nonTextDescription = !JSONEmpty(contract.description)
-  const isPrizeMarket = !!contract.isSpicePayout
-  const isCashContract = contract.token == 'CASH'
 
   return (
     <ClickFrame
@@ -171,27 +161,7 @@ export function FeedContractCard(props: {
       }}
       ref={ref}
     >
-      {isPrizeMarket ? (
-        <div
-          className={clsx(
-            'absolute right-4 top-0 z-40 -translate-y-1/2 transform bg-amber-200 text-amber-700',
-            'rounded-full px-2 py-0.5 text-xs font-semibold'
-          )}
-        >
-          <span>
-            <SpiceCoin className="-mt-0.5" /> Prize Market
-          </span>
-        </div>
-      ) : (
-        <></>
-      )}
       <Col className={clsx('w-full', size === 'xs' ? '' : 'gap-1.5 ', 'pt-4')}>
-        {getIsLive(contract) && (
-          <Row className="items-center gap-2 text-red-500">
-            <div className="ml-2 h-2 w-2 animate-pulse rounded-full bg-red-500" />
-            Live
-          </Row>
-        )}
         <Row className="w-full justify-between">
           <UserHovercard userId={creatorId}>
             <Row className={'text-ink-500 items-center gap-1 text-sm'}>
@@ -200,17 +170,13 @@ export function FeedContractCard(props: {
                 className={'mr-0.5'}
                 avatarUrl={creator?.avatarUrl ?? creatorAvatarUrl}
                 username={creator?.username ?? creatorUsername}
-                entitlements={creator?.entitlements}
-                displayContext="feed"
               />
               <UserLink
                 user={{
                   id: creatorId,
                   name: creator?.name ?? creatorName,
                   username: creator?.username ?? creatorUsername,
-                  entitlements: creator?.entitlements,
                 }}
-                displayContext="feed"
                 className={
                   'w-full max-w-[10rem] text-ellipsis sm:max-w-[12rem]'
                 }
@@ -218,16 +184,6 @@ export function FeedContractCard(props: {
             </Row>
           </UserHovercard>
           <Row className="gap-2">
-            {isCashContract && (
-              <span
-                className={clsx(
-                  'bg-amber-200 text-amber-700',
-                  'rounded-full px-2 pt-1 text-xs font-semibold'
-                )}
-              >
-                <SweepiesCoin className="-mt-0.5" /> {capitalize(SWEEPIES_NAME)}{' '}
-              </span>
-            )}
             {feedReason ? (
               <CardReason
                 reason={feedReason as any}
@@ -238,13 +194,7 @@ export function FeedContractCard(props: {
               <LiquidityTooltip contract={contract} />
             )}
             {hide && (
-              <FeedDropdown
-                contract={contract}
-                itemCreatorId={undefined}
-                interesting={true}
-                toggleInteresting={hide}
-                importanceScore={props.contract.importanceScore}
-              />
+              <FeedDropdown contract={contract} itemCreatorId={undefined} />
             )}
           </Row>
         </Row>
@@ -258,7 +208,6 @@ export function FeedContractCard(props: {
             style={{ fontWeight: 500 }}
           >
             <VisibilityIcon contract={contract} />{' '}
-            <MarketTitleLabel contract={contract} className="mr-1" />
             {removeEmojis(contract.question)}
           </Link>
           {contract.outcomeType !== 'MULTIPLE_CHOICE' && (
@@ -327,16 +276,6 @@ export function FeedContractCard(props: {
             contract={contract}
             className="my-4"
             startDate={startTime ? startTime : contract.createdTime}
-          />
-        )}
-
-        {isPerp && (
-          <FeedPerpPriceSparkline
-            contract={contract}
-            height={120}
-            className="my-4"
-            showSummary
-            showYAxis
           />
         )}
 
@@ -417,7 +356,7 @@ const BottomActionRow = (props: {
       )}
 
       {/* Market backing */}
-      {('totalLiquidity' in contract || contract.mechanism === 'perp') && (
+      {'totalLiquidity' in contract && (
         <BottomRowButtonWrapper>
           <LiquidityTooltip
             contract={contract}
@@ -428,14 +367,6 @@ const BottomActionRow = (props: {
         </BottomRowButtonWrapper>
       )}
 
-      <BottomRowButtonWrapper>
-        <RepostButton
-          playContract={contract}
-          size={'2xs'}
-          className={'h-full'}
-          iconClassName={'text-ink-500'}
-        />
-      </BottomRowButtonWrapper>
       <BottomRowButtonWrapper>
         <ReactButton
           contentId={contract.id}

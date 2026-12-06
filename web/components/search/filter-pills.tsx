@@ -3,17 +3,9 @@ import clsx from 'clsx'
 import { ReactNode } from 'react'
 
 import { Row } from '../layout/row'
-import {
-  FILTERS,
-  FOR_YOU_KEY,
-  Filter,
-  SearchParams,
-  TOPIC_FILTER_KEY,
-} from '../search'
+import { FILTERS, Filter } from '../search'
 import DropdownMenu from '../widgets/dropdown-menu'
 import { getLabelFromValue } from './search-dropdown-helpers'
-import { LiteGroup } from 'common/group'
-import { User } from 'common/user'
 
 export const minimalistIndigoSelectedClass =
   'bg-indigo-200 hover:bg-indigo-400 text-ink-600 dark:text-ink-800 dark:bg-indigo-900 dark:hover:bg-indigo-500'
@@ -27,12 +19,10 @@ export function FilterPill(props: {
   onSelect: () => void
   className?: string
   children: ReactNode
-  type?: 'spice' | 'sweepies'
   ariaLabel?: string
   role?: string
 }) {
-  const { children, selected, onSelect, className, type, color, disabled } =
-    props
+  const { children, selected, onSelect, className, color, disabled } = props
 
   return (
     <button
@@ -45,15 +35,7 @@ export function FilterPill(props: {
       className={clsx(
         'flex shrink-0 select-none flex-row items-center whitespace-nowrap rounded-full px-3 py-0.5 text-sm outline-none transition-colors',
         disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
-        type === 'spice'
-          ? selected
-            ? 'bg-amber-500 text-white hover:bg-amber-600'
-            : 'text-ink-600 bg-amber-500/10 hover:bg-amber-500/30 dark:bg-amber-500/20 dark:hover:bg-amber-500/30'
-          : type === 'sweepies'
-          ? selected
-            ? 'bg-amber-600 text-white hover:bg-amber-600'
-            : 'text-ink-600 bg-amber-500/10 hover:bg-amber-500/30 dark:bg-amber-500/20 dark:hover:bg-amber-500/30'
-          : color === 'gray' && selected
+        color === 'gray' && selected
           ? 'bg-ink-300 hover:bg-ink-400 text-ink-600 dark:text-ink-800 dark:bg-ink-500 dark:hover:bg-ink-500'
           : color === 'minimalist-indigo' && selected
           ? minimalistIndigoSelectedClass
@@ -127,77 +109,6 @@ export function FilterDropdownPill(props: {
   )
 }
 
-export function TopicDropdownPill(props: {
-  initialTopics: LiteGroup[]
-  currentTopicFilter?: string
-  user: User | null | undefined
-  forYou: boolean
-  updateParams: (params: Partial<SearchParams>) => void
-}) {
-  const { initialTopics, currentTopicFilter, user, forYou, updateParams } =
-    props
-
-  const currentTopicInInitialTopicsName = initialTopics.find(
-    (topic) => topic.slug == currentTopicFilter
-  )?.name
-  const currentTopicLabel = forYou
-    ? 'Your topics'
-    : currentTopicInInitialTopicsName ?? 'All topics'
-
-  const selectTopicFilter = (selection: string) => {
-    if (selection === currentTopicFilter) {
-      return
-    }
-
-    updateParams({
-      [TOPIC_FILTER_KEY]: selection,
-      [FOR_YOU_KEY]: '0',
-    })
-  }
-
-  const forYouItem = user
-    ? {
-        name: 'Your topics',
-        onClick: () =>
-          updateParams({
-            [FOR_YOU_KEY]: '1',
-            [TOPIC_FILTER_KEY]: '',
-          }),
-      }
-    : null
-
-  const items = [
-    ...(forYouItem ? [forYouItem] : []), // Include forYouItem only if it is not null
-    {
-      name: 'All topics',
-      onClick: () =>
-        updateParams({
-          [FOR_YOU_KEY]: '0',
-          [TOPIC_FILTER_KEY]: '',
-        }),
-    },
-    ...initialTopics.map((topic) => ({
-      name: topic.name,
-      onClick: () => selectTopicFilter(topic.slug),
-    })),
-  ]
-
-  return (
-    <DropdownMenu
-      withinOverflowContainer
-      items={items}
-      buttonContent={(open) => (
-        <DropdownPill color={'indigo'} open={open}>
-          {currentTopicLabel}
-        </DropdownPill>
-      )}
-      selectedItemName={currentTopicLabel}
-      closeOnClick
-      menuItemsClass="max-h-64 overflow-y-auto"
-    />
-  )
-}
-
 export function DropdownPill(props: {
   color?: 'indigo' | 'gray' | 'light-gray'
   open: boolean
@@ -208,6 +119,7 @@ export function DropdownPill(props: {
   const color = props.color ?? 'gray'
 
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
       className={clsx(
         'flex cursor-pointer select-none flex-row items-center whitespace-nowrap rounded-full py-0.5 pl-3 pr-1 text-sm outline-none transition-colors',

@@ -6,7 +6,7 @@ import {
 } from 'common/contract'
 import { User } from 'common/user'
 import { useState } from 'react'
-import { firebaseLogin } from 'web/lib/firebase/users'
+import { goToSignIn } from 'web/lib/auth/client'
 import { BetDialog, MultiBetDialog } from '../bet/bet-dialog'
 import { Button } from '../buttons/button'
 import { MODAL_CLASS, Modal } from '../layout/modal'
@@ -20,7 +20,6 @@ import {
 } from '../answers/answer-resolve-panel'
 import { useUser } from 'web/hooks/use-user'
 import { track } from 'web/lib/service/analytics'
-import { onSignedOutBetPress } from 'web/lib/util/signed-out-bet'
 import { PollPanel } from '../poll/poll-panel'
 import { TRADE_TERM } from 'common/envs/constants'
 import { capitalize } from 'lodash'
@@ -51,7 +50,7 @@ const VoteButton = (props: { contract: Contract }) => {
             e.preventDefault()
             e.stopPropagation()
             if (!user) {
-              firebaseLogin()
+              goToSignIn()
               return
             }
             setOpen(true)
@@ -111,12 +110,7 @@ export function BetButton(props: {
               signedOut: !user,
             })
             if (!user) {
-              onSignedOutBetPress({
-                contractId: contract.id,
-                location: 'contract table',
-                surface: 'button',
-                outcome: initialOutcome,
-              })
+              goToSignIn()
               return
             }
             if (contract.mechanism === 'cpmm-1') {

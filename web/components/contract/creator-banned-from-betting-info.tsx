@@ -3,7 +3,7 @@ import { ContractMetric } from 'common/contract-metric'
 import { Contract } from 'common/contract'
 import { formatMoney, formatShares } from 'common/util/format'
 import { useEffect, useState } from 'react'
-import { db } from 'web/lib/supabase/db'
+import { api } from 'web/lib/api/api'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 
@@ -17,20 +17,9 @@ export function CreatorBannedFromBettingInfo(props: {
 
   useEffect(() => {
     // Fetch the creator's metrics for all answers + summary
-    db.from('user_contract_metrics')
-      .select('data, loan')
-      .eq('contract_id', contract.id)
-      .eq('user_id', creatorId)
-      .then(({ data }) => {
-        if (data) {
-          const metrics = data.map((doc) => ({
-            ...(doc.data as ContractMetric),
-            loan: doc.loan ?? (doc.data as any).loan ?? 0,
-            marginLoan: (doc.data as any).marginLoan ?? 0,
-          })) as ContractMetric[]
-          setCreatorMetrics(metrics)
-        }
-      })
+    api('market/:id/positions', { id: contract.id, userId: creatorId }).then(
+      setCreatorMetrics
+    )
   }, [contract.id, creatorId])
 
   // Separate summary metric from per-answer metrics
@@ -132,7 +121,7 @@ export function CreatorBannedFromBettingInfo(props: {
 
 function CreatorMetricRow(props: { metric: ContractMetric }) {
   const { metric } = props
-  const { invested, profit, profitPercent, totalShares } = metric
+  const { invested, profit, totalShares } = metric
   const isCashContract = false
 
   const yesShares = totalShares?.YES ?? 0

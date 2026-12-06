@@ -4,13 +4,11 @@ import {
   useWebsocketUser as useWebsocketUserCommon,
 } from 'client-common/hooks/use-websocket-user'
 import { PrivateUser } from 'common/user'
-import { useContext, useEffect, useState } from 'react'
+import { useContext } from 'react'
 import { AuthContext } from 'web/components/auth-context'
 import { api } from 'web/lib/api/api'
-import { getShouldBlockDestiny } from 'web/lib/supabase/groups'
-import { getPrivateUserSafe } from 'web/lib/supabase/users'
+import { getPrivateUserSafe } from 'web/lib/api/users'
 import { useIsPageVisible } from './use-page-visible'
-import { db } from 'web/lib/supabase/db'
 
 export const useUser = () => {
   const authUser = useContext(AuthContext)
@@ -27,16 +25,10 @@ export const useIsAuthorized = () => {
   return authUser?.authLoaded || authUser === null ? !!authUser : undefined
 }
 
-export const useWebsocketUser = (
-  userId: string | undefined,
-  pollMembership = false
-) => {
+export const useWebsocketUser = (userId: string | undefined) => {
   const isPageVisible = useIsPageVisible()
-  return useWebsocketUserCommon(
-    userId,
-    isPageVisible,
-    (id) => api('user/by-id/:id', { id }),
-    pollMembership
+  return useWebsocketUserCommon(userId, isPageVisible, (id) =>
+    api('user/by-id/:id', { id })
   )
 }
 
@@ -57,20 +49,4 @@ export const isBlocked = (
     privateUser?.blockedUserIds?.includes(otherUserId) ||
     privateUser?.blockedByUserIds?.includes(otherUserId)
   )
-}
-
-export const useShouldBlockDestiny = (userId: string | undefined) => {
-  const [shouldBlockDestiny, setShouldBlockDestiny] = useState(true)
-
-  useEffect(() => {
-    if (userId) {
-      getShouldBlockDestiny(userId, db).then((result) =>
-        setShouldBlockDestiny(result)
-      )
-    } else {
-      setShouldBlockDestiny(true)
-    }
-  }, [userId])
-
-  return shouldBlockDestiny
 }

@@ -1,5 +1,4 @@
 import clsx from 'clsx'
-import { range } from 'lodash'
 import { useState, useMemo } from 'react'
 
 import { scaleLinear } from 'd3-scale'
@@ -10,15 +9,11 @@ import { Title } from 'web/components/widgets/title'
 import { Page } from 'web/components/layout/page'
 import { SEO } from 'web/components/SEO'
 import { SizedContainer } from 'web/components/sized-container'
-import { getFullUserByUsername } from 'web/lib/supabase/users'
+import { withServerApi } from 'web/lib/api/server-api'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
-import {
-  formatMoney,
-  formatPercent,
-  formatWithCommas,
-} from 'common/util/format'
+import { formatMoney, formatWithCommas } from 'common/util/format'
 import Custom404 from '../404'
-import { User } from 'web/lib/firebase/users'
+import { User } from 'common/user'
 import { Card } from 'web/components/widgets/card'
 import { Avatar } from 'web/components/widgets/avatar'
 import { UserLink } from 'web/components/widgets/user-link'
@@ -27,25 +22,12 @@ import { TRADE_TERM } from 'common/envs/constants'
 import { InfoTooltip } from 'web/components/widgets/info-tooltip'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 
-export const getStaticProps = async (props: {
-  params: {
-    username: string
-  }
-}) => {
-  const { username } = props.params
-  const user = await getFullUserByUsername(username)
-
-  return {
-    props: {
-      user,
-    },
-    revalidate: 60 * 60 * 24, // Regenerate after 24 hours
-  }
-}
-
-export async function getStaticPaths() {
-  return { paths: [], fallback: 'blocking' }
-}
+export const getServerSideProps = withServerApi(async (ctx, api) => {
+  const user = await api('user/:username', {
+    username: String(ctx.params?.username),
+  })
+  return { props: { user } }
+})
 
 export default function CalibrationPage(props: { user: User | null }) {
   const { user } = props
@@ -361,7 +343,6 @@ function StatCard({
 function TopicProfitRow({
   topic,
   profit,
-  volume,
   marketCount,
 }: {
   topic: string
@@ -404,8 +385,6 @@ function TopicProfitRow({
 }
 
 // Calibration Chart
-const CALIBRATION_POINTS = [1, 3, 5, ...range(10, 100, 10), 95, 97, 99]
-
 function UserCalibrationChart({
   yesPoints,
   noPoints,

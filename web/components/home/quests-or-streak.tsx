@@ -1,6 +1,6 @@
 import { memo, useEffect, useState } from 'react'
 import { useRouter } from 'next/router'
-import { getEffectiveTier, User } from 'common/user'
+import { User } from 'common/user'
 import clsx from 'clsx'
 import { track } from 'web/lib/service/analytics'
 import { Row } from 'web/components/layout/row'
@@ -16,19 +16,11 @@ import {
 } from 'web/components/profile/betting-streak-modal'
 import { Title } from 'web/components/widgets/title'
 import { ProgressBar } from 'web/components/progress-bar'
-import {
-  BETTING_STREAK_BONUS_AMOUNT,
-  BETTING_STREAK_BONUS_MAX,
-} from 'common/economy'
 import { QUEST_DETAILS } from 'common/quest'
-import { getEffectiveBonusMultiplier } from 'common/supporter-config'
 import { useQuestStatus } from 'web/hooks/use-quest-status'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import Link from 'next/link'
 import { linkClass } from '../widgets/site-link'
-import { StreakProgressBar } from '../profile/streak-progress-bar'
-import { BonusStandingNotice } from 'web/components/upsell/bonus-standing-notice'
-import { AddWidgetPrompt } from 'web/components/home/add-widget-prompt'
 import { PollsDontCountNotice } from 'web/components/home/polls-dont-count-notice'
 
 const QUEST_STATS_CLICK_EVENT = 'click quest stats button'
@@ -119,20 +111,6 @@ export function QuestsModal(props: {
   const createStatus = questToCompletionStatus['MARKETS_CREATED']
   const createThreeStatus = questToCompletionStatus['MARKETS_CREATED_3']
 
-  // Effective tier (account standing + subscription) drives the bonus
-  // multiplier. Free: 1x, subscribers higher, flagged/blocked accounts less.
-  const effectiveTier = getEffectiveTier(user)
-  const questMultiplier = getEffectiveBonusMultiplier(effectiveTier, 'quest')
-  const streakMultiplier = getEffectiveBonusMultiplier(effectiveTier, 'streak')
-
-  // Preview the streak bonus for the next-day streak.
-  const previewStreakAmount = Math.floor(
-    Math.min(
-      BETTING_STREAK_BONUS_AMOUNT * (user.currentBettingStreak || 1),
-      BETTING_STREAK_BONUS_MAX
-    ) * streakMultiplier
-  )
-
   return (
     <Modal open={open} setOpen={setOpen} size={'lg'}>
       <div className="bg-canvas-0 text-ink-1000 rounded-lg p-3">
@@ -146,11 +124,6 @@ export function QuestsModal(props: {
             max={1}
             className={'mb-1 w-1/2'}
           />
-          <BonusStandingNotice
-            tier={effectiveTier}
-            kind="quest"
-            className="mx-auto max-w-md"
-          />
         </Col>
         <Col className={'mb-4 gap-6'}>
           <Row className={'text-primary-700 '}>Daily</Row>
@@ -163,25 +136,14 @@ export function QuestsModal(props: {
             }
             complete={streakStatus.currentCount >= streakStatus.requiredCount}
             status={`(${streakStatus.currentCount}/${streakStatus.requiredCount})`}
-            reward={previewStreakAmount}
             onClick={() => setShowStreakModal(true)}
           />
-          {(user?.currentBettingStreak ?? 0) <= 5 && (
-            <Row className="-mt-2 w-full px-2 pl-12">
-              <StreakProgressBar
-                currentStreak={user?.currentBettingStreak ?? 0}
-                questMultiplier={streakMultiplier}
-              />
-            </Row>
-          )}
           <QuestRow
             emoji={'📤'}
             title={`Share ${shareStatus.requiredCount} market today`}
             complete={shareStatus.currentCount >= shareStatus.requiredCount}
             status={`(${shareStatus.currentCount}/${shareStatus.requiredCount})`}
-            reward={Math.floor(
-              QUEST_DETAILS.SHARES.rewardAmount * questMultiplier
-            )}
+            reward={QUEST_DETAILS.SHARES.rewardAmount}
             info={'Share a question with a friend!'}
           />
           <Col className="gap-2">
@@ -193,9 +155,7 @@ export function QuestsModal(props: {
             title={`Create a market this week`}
             complete={createStatus.currentCount >= createStatus.requiredCount}
             status={`(${createStatus.currentCount}/${createStatus.requiredCount})`}
-            reward={Math.floor(
-              QUEST_DETAILS.MARKETS_CREATED.rewardAmount * questMultiplier
-            )}
+            reward={QUEST_DETAILS.MARKETS_CREATED.rewardAmount}
             href={'/create'}
           />
           <QuestRow
@@ -205,26 +165,10 @@ export function QuestsModal(props: {
               createThreeStatus.currentCount >= createThreeStatus.requiredCount
             }
             status={`(${createThreeStatus.currentCount}/${createThreeStatus.requiredCount})`}
-            reward={Math.floor(
-              QUEST_DETAILS.MARKETS_CREATED_3.rewardAmount * questMultiplier
-            )}
+            reward={QUEST_DETAILS.MARKETS_CREATED_3.rewardAmount}
             href={'/create'}
           />
-          {/* <QuestRow
-            emoji={'🙋️'}
-            title={`Refer a friend this week`}
-            complete={
-              referralsStatus.currentCount >= referralsStatus.requiredCount
-            }
-            status={`(${referralsStatus.currentCount}/${referralsStatus.requiredCount})`}
-            reward={QUEST_DETAILS.REFERRALS.rewardAmount}
-            info={
-              'Just click the share button on a question and your referral code will be added to the link'
-            }
-            href={'/referrals'}
-          /> */}
         </Col>
-        <AddWidgetPrompt />
       </div>
       <BettingStreakModal
         isOpen={showStreakModal}
@@ -241,7 +185,7 @@ const QuestRow = (props: {
   title: string
   complete: boolean
   status: string
-  reward: number
+  reward?: number
   info?: string
   href?: string
   onClick?: () => void
@@ -287,16 +231,18 @@ const QuestRow = (props: {
           </Col>
         </Row>
       </Col>
-      <Col className={''}>
-        <span
-          className={clsx(
-            'text-lg sm:text-xl',
-            complete ? 'text-teal-600' : 'text-ink-500'
-          )}
-        >
-          +{formatMoney(reward)}
-        </span>
-      </Col>
+      {reward !== undefined && (
+        <Col className={''}>
+          <span
+            className={clsx(
+              'text-lg sm:text-xl',
+              complete ? 'text-teal-600' : 'text-ink-500'
+            )}
+          >
+            +{formatMoney(reward)}
+          </span>
+        </Col>
+      )}
     </Row>
   )
 }

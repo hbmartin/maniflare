@@ -1,5 +1,4 @@
 import { TopicLeaderboard } from 'web/components/topics/topic-leaderboard'
-import { isAdminId, isModId } from 'common/envs/constants'
 import { Group, LiteGroup, groupPath } from 'common/group'
 import { buildArray } from 'common/util/array'
 import { removeUndefinedProps } from 'common/util/object'
@@ -17,89 +16,38 @@ import { Search } from 'web/components/search'
 import { QuestionsTopicTitle } from 'web/components/topics/questions-topic-title'
 import { TopicsSidebar } from 'web/components/topics/topics-sidebar'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
-import { api, updateGroup } from 'web/lib/api/api'
-import { getGroupFromSlug } from 'web/lib/supabase/group'
+import { updateGroup } from 'web/lib/api/api'
+import { withServerApi } from 'web/lib/api/server-api'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { AboutEditor } from 'web/components/topics/about-editor'
 import { ActivityLog } from 'web/components/activity-log'
 import { removeEmojis } from 'common/util/string'
-import { sportsPathForTopic } from 'common/sports-schedule'
 import { formatWithCommas } from 'common/util/format'
-import { electionPathForTopic } from 'web/lib/politics/elections-2028-config'
+import { isAdminOrMod } from 'common/user'
+import { useInstance } from 'web/lib/instance'
 
-export async function getStaticProps(ctx: { params: { topicSlug: string } }) {
-  const { topicSlug } = ctx.params
-  const topic = await getGroupFromSlug(topicSlug)
-
-  if (!topic) {
-    return { notFound: true }
-  }
-
-  // The US elections topics live on /election.
-  const electionPath = electionPathForTopic(topic.slug)
-  if (electionPath) {
-    return {
-      redirect: { destination: electionPath, permanent: false },
-      revalidate: 3600,
-    }
-  }
-
-  // Sports, and every topic under it, live on the sports pages.
-  const { path, known } = await sportsPageForTopic(topic)
-  if (path) {
-    return {
-      redirect: { destination: path, permanent: false },
-      // Mods can move a topic in or out of Sports.
-      revalidate: 3600,
-    }
-  }
-
-  const { above, below } = await api('group/:slug/groups', { slug: topicSlug })
-  const dashboards = await api('group/:slug/dashboards', { slug: topicSlug })
-  const topQuestions = await api('search-markets', {
-    sort: 'score',
-    topicSlug,
-    limit: 3,
-  })
-
+export const getServerSideProps = withServerApi(async (ctx, api) => {
+  const slug = String(ctx.params?.topicSlug)
+  const [topic, { above, below }] = await Promise.all([
+    api('group/:slug', { slug }),
+    api('group/:slug/groups', { slug }),
+  ])
   return {
     props: {
       topic: removeUndefinedProps(topic),
       above,
       below,
-      dashboards,
-      topQuestions: topQuestions.map((m) => m.question),
     },
-    // 12 hours, or soon if the sports list was unavailable, so a topic under
-    // Sports doesn't stay a topic page for long.
-    revalidate: known ? 3600 * 12 : 600,
   }
-}
-
-async function sportsPageForTopic(topic: Group) {
-  try {
-    const index = await api('sports-index', {})
-    return { path: sportsPathForTopic(topic, index), known: true }
-  } catch (e) {
-    // Without the sports list (an older API, or it's down), only Sports
-    // itself is known; the rest keep their topic pages until the next try.
-    console.error('Could not load the sports index', e)
-    return { path: sportsPathForTopic(topic, { sports: [] }), known: false }
-  }
-}
-
-export async function getStaticPaths() {
-  return { paths: [], fallback: 'blocking' }
-}
+})
 
 export default function TopicPage(props: {
   topic: Group
   above: LiteGroup[]
   below: LiteGroup[]
-  dashboards: { id: string; title: string; slug: string; creatorId: string }[]
-  topQuestions: string[]
 }) {
-  const { topic, above, below, dashboards, topQuestions } = props
+  const { topic, above, below } = props
+  const { name: instanceName } = useInstance()
 
   const isMobile = useIsMobile()
 
@@ -107,7 +55,7 @@ export default function TopicPage(props: {
   const privateUser = usePrivateUser()
 
   // TODO: let members edit
-  const canEdit = !!user && (isAdminId(user.id) || isModId(user.id))
+  const canEdit = isAdminOrMod(user)
   const [addingAbout, setAddingAbout] = useState(false)
   const showAbout =
     addingAbout || (!!topic.about && !JSONEmpty(topic.about)) || isMobile
@@ -120,16 +68,8 @@ export default function TopicPage(props: {
     >
       <SEO
         title={topic.name}
-        description={`${removeEmojis(topic.name)} odds on Manifold`}
+        description={`${removeEmojis(topic.name)} odds on ${instanceName}`}
         url={groupPath(topic.slug)}
-        ogProps={{
-          props: {
-            name: topic.name,
-            totalMembers: String(topic.totalMembers ?? 0),
-            topQuestions,
-          },
-          endpoint: 'topic',
-        }}
       />
       <Col className="col-span-7 px-4 pt-4">
         <QuestionsTopicTitle

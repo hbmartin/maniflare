@@ -1,12 +1,12 @@
-import { isAdminId } from 'common/envs/constants'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIError, APIHandler } from './helpers/endpoint'
+import { isAdmin } from 'shared/helpers/auth'
 
 export const getUserPrivateData: APIHandler<'get-user-private-data'> = async (
   { userId },
   auth
 ) => {
-  if (!isAdminId(auth.uid)) {
+  if (!isAdmin(auth)) {
     throw new APIError(403, 'Only admins can access user private data')
   }
 

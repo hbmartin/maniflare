@@ -1,4 +1,4 @@
-import { User } from 'web/lib/firebase/users'
+import { User } from 'common/user'
 import { SEO } from 'web/components/SEO'
 import { Page } from 'web/components/layout/page'
 import { Avatar } from 'web/components/widgets/avatar'
@@ -38,13 +38,7 @@ export function BlockedUser(props: { user: User; privateUser: PrivateUser }) {
                 <span className="break-anywhere text-lg font-bold sm:text-2xl">
                   {user.name}
                   {' (Blocked) '}
-                  {
-                    <UserBadge
-                      userId={user.id}
-                      username={user.username}
-                      isBot={user.isBot}
-                    />
-                  }
+                  {<UserBadge isBot={user.isBot} />}
                   <RestrictedBadge user={user} />
                 </span>
                 <Row className="sm:text-md items-center gap-x-3 text-sm ">

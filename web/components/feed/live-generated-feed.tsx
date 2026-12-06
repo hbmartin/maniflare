@@ -10,29 +10,19 @@ import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-i
 import { useEffect, useState } from 'react'
 import { APIResponse } from 'common/api/schema'
 import { uniqBy } from 'lodash'
-import { RepostFeedCard } from 'web/components/feed/repost-feed-card'
-import { useUser } from 'web/hooks/use-user'
 import { Contract } from 'common/contract'
-import { Repost } from 'common/repost'
-import { ContractComment } from 'common/comment'
-import { Bet } from 'common/bet'
-import { User } from 'common/user'
 import { Row } from 'web/components/layout/row'
 import { api } from 'web/lib/api/api'
 import { useEvent } from 'client-common/hooks/use-event'
 
 const defaultValue: APIResponse<'get-feed'> & { offset: number } = {
   contracts: [],
-  comments: [],
   idsToReason: {},
-  bets: [],
-  reposts: [],
   offset: 0,
 }
 
 export function LiveGeneratedFeed(props: { userId: string; hidden?: boolean }) {
   const { userId, hidden } = props
-  const user = useUser()
 
   const limit = 7
   const [feedData, setFeedData] = usePersistentInMemoryState(
@@ -69,17 +59,14 @@ export function LiveGeneratedFeed(props: { userId: string; hidden?: boolean }) {
     if (!data) return
     setFeedData({
       contracts: uniqBy(feedData.contracts.concat(data.contracts), 'id'),
-      comments: uniqBy(feedData.comments.concat(data.comments), 'id'),
       idsToReason: { ...feedData.idsToReason, ...data.idsToReason },
-      bets: uniqBy(feedData.bets.concat(data.bets), 'id'),
-      reposts: uniqBy(feedData.reposts.concat(data.reposts), 'id'),
       offset: feedData.offset + limit,
     })
     setTimeout(() => {
       setLoading(false)
     }, 50)
   }, [data])
-  const { contracts, reposts, comments, bets, idsToReason } = feedData
+  const { contracts, idsToReason } = feedData
 
   if (hidden) return null
 
@@ -91,23 +78,13 @@ export function LiveGeneratedFeed(props: { userId: string; hidden?: boolean }) {
 
   return (
     <Col className={clsx('relative w-full gap-4')}>
-      {contracts.map((contract) => {
-        const repost = reposts.find((r) => r.contract_id === contract.id)
-        const comment = comments.find((c) => c.contractId === contract.id)
-        const bet = bets.find((b) => b.contractId === contract.id)
-
-        return (
-          <FeedCard
-            key={contract.id + comment?.id}
-            contract={contract}
-            repost={repost}
-            comment={comment}
-            bet={bet}
-            user={user}
-            reason={idsToReason[contract.id]}
-          />
-        )
-      })}
+      {contracts.map((contract) => (
+        <FeedCard
+          key={contract.id}
+          contract={contract}
+          reason={idsToReason[contract.id]}
+        />
+      ))}
       <div className="relative">
         {loading && <LoadingCards rows={1} />}
         <VisibilityObserver
@@ -138,15 +115,8 @@ export function LiveGeneratedFeed(props: { userId: string; hidden?: boolean }) {
   )
 }
 
-const FeedCard = (props: {
-  contract: Contract
-  repost: Repost | undefined
-  comment: ContractComment | undefined
-  bet: Bet | undefined
-  user: User | undefined | null
-  reason: string
-}) => {
-  const { contract, reason, user, repost, comment, bet } = props
+const FeedCard = (props: { contract: Contract; reason: string }) => {
+  const { contract, reason } = props
   const [hidden, setHidden] = useState(false)
   return hidden ? (
     <Col
@@ -158,16 +128,6 @@ const FeedCard = (props: {
         <i>Market hidden</i>
       </Row>
     </Col>
-  ) : repost && comment ? (
-    <RepostFeedCard
-      contract={contract}
-      comment={comment}
-      repost={repost}
-      trackingLocation={'feed'}
-      bet={bet}
-      user={user}
-      hide={() => setHidden(true)}
-    />
   ) : (
     <FeedContractCard
       trackingPostfix={'feed'}

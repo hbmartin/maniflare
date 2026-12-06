@@ -2,19 +2,33 @@ node_modules
 **/node_modules
 
 # Build/generated outputs
+pnpm-lock.yaml
 **/lib
 **/dist
 **/.next
 **/out
 **/build
 **/.docusaurus
+**/.open-next
+**/.wrangler
+**/worker-configuration.d.ts
 
 # Web generated/static artifacts already ignored by web/.prettierignore
 web/public/**/*.json
 web/public/**/*.html
 web/next-env.d.ts
 
+# Migrations are as drizzle-kit writes them, and applied as written.
+migrations
+
+# Test output
+test-results
+playwright-report
+
 # Local/env files
+.agents
+.claude
+skills-lock.json
 .env
 .env.*
 *.log

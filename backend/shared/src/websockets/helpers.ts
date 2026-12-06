@@ -1,15 +1,15 @@
 import { Answer } from 'common/answer'
 import { Bet, LimitBet } from 'common/bet'
-import { ContractComment, PostComment } from 'common/comment'
+import { ContractComment } from 'common/comment'
 import { Contract, Visibility } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
-import { PendingClarification } from 'common/pending-clarification'
-import { PerpQuote } from 'common/perps/quote'
-import { ChartAnnotation } from 'common/supabase/chart-annotations'
+import { ChartAnnotation } from 'common/chart-annotation'
 import { User } from 'common/user'
-import { SportsLiveScore } from 'common/sports-schedule'
 import { groupBy } from 'lodash'
-import { broadcast, broadcastMulti } from './server'
+import { broadcast, broadcastMulti } from './broadcast'
+import { tryGetContext } from 'shared/runtime/context'
+import { getDb } from 'shared/runtime/db'
+import { log } from 'shared/monitoring/log'
 
 export function broadcastUpdatedPrivateUser(userId: string) {
   // don't send private user info because it's private and anyone can listen
@@ -17,15 +17,7 @@ export function broadcastUpdatedPrivateUser(userId: string) {
 }
 
 export function broadcastUpdatedUser(user: Partial<User> & { id: string }) {
-  // Never broadcast admin-only verification fields: the user's own browser
-  // subscribes to user/{id}. Strip them before they go over the wire (they're
-  // also stripped from the public REST response).
-  const {
-    verificationFlagReason: _adminOnlyReason,
-    previousBonusEligibility: _adminOnlyPreviousEligibility,
-    ...safe
-  } = user
-  broadcast(`user/${user.id}`, { user: safe })
+  broadcast(`user/${user.id}`, { user })
 }
 
 export function broadcastNewBets(
@@ -46,12 +38,35 @@ export function broadcastNewBets(
 
 export function broadcastOrders(bets: LimitBet[]) {
   if (bets.length === 0) return
-  const { contractId } = bets[0]
-  broadcast(`contract/${contractId}/orders`, { bets })
-  const betsByUser = groupBy(bets, (b) => b.userId)
-  for (const userBets of Object.values(betsByUser)) {
-    broadcast(`user/${userBets[0].userId}/orders`, { bets: userBets })
-  }
+  const byMarket = groupBy(bets, 'contractId')
+  for (const [contractId, marketBets] of Object.entries(byMarket))
+    broadcast(`contract/${contractId}/orders`, { bets: marketBets })
+
+  const ctx = tryGetContext()
+  if (!ctx) return
+  ctx.waitUntil(
+    getDb()
+      .manyOrNone<{ id: string; visibility: Visibility }>(
+        'select id, visibility from contracts where id in ($1:list)',
+        [Object.keys(byMarket)]
+      )
+      .then((markets) => {
+        for (const market of markets) {
+          for (const [uid, userBets] of Object.entries(
+            groupBy(byMarket[market.id], 'userId')
+          )) {
+            const topic =
+              market.visibility === 'public'
+                ? `user/${uid}/orders`
+                : `user-unlisted-orders/${uid}`
+            broadcast(topic, { bets: userBets })
+          }
+        }
+      })
+      .catch((err) =>
+        log.error('Could not publish user order updates', { err })
+      )
+  )
 }
 
 export function broadcastUpdatedMetrics(metrics: Omit<ContractMetric, 'id'>[]) {
@@ -78,20 +93,6 @@ export function broadcastNewComment(
   }
   broadcastMulti(topics, payload)
 }
-export function broadcastNewPostComment(
-  postId: string,
-  visibility: Visibility,
-  creator: User,
-  comment: PostComment
-) {
-  const payload = { creator, comment }
-  const topics = [`post/${postId}/new-comment`]
-  if (visibility === 'public') {
-    topics.push('global', 'global/new-post-comment')
-  }
-  broadcastMulti(topics, payload)
-}
-
 export function broadcastNewContract(contract: Contract, creator: User) {
   const payload = { contract, creator }
   if (contract.visibility === 'public') {
@@ -124,27 +125,6 @@ export function broadcastUpdatedContract(
   broadcastMulti(topics, payload)
 }
 
-// Live sports score for a market, pushed by the sports-live poller. Its own
-// topic (the score fields live in contract.data, not on Contract) so only the
-// sports dashboard subscribes and the generic contract/global topics stay quiet.
-export function broadcastSportsLiveScore(
-  contractId: string,
-  score: SportsLiveScore
-) {
-  broadcast(`contract/${contractId}/sports-live`, { ...score })
-}
-
-// Live oracle price/pool state for a perp market, pushed on every tick. Its
-// own topic so only open perp pages pay for it — a 5s tick on the generic
-// contract/global topics would spam every feed and watchlist subscriber.
-//
-// Only the process that owns the websocket server can deliver this (see the
-// note in perps/publish-perp-quote.ts): the scheduler applies the tick, then
-// hands the quote to the API over `internal-perp-broadcast`, which calls this.
-export function broadcastPerpQuote(quote: PerpQuote) {
-  broadcast(`contract/${quote.contractId}/perp-quote`, { quote })
-}
-
 export function broadcastNewAnswer(answer: Answer) {
   const payload = { answer }
   const topics = [`contract/${answer.contractId}/new-answer`]
@@ -165,10 +145,6 @@ export function broadcastUpdatedAnswers(
   for (const a of answers) {
     broadcast(`answer/${a.id}/update`, { answer: a })
   }
-}
-
-export function broadcastTVScheduleUpdate() {
-  broadcast('tv_schedule', {})
 }
 
 export function broadcastNewChartAnnotation(
@@ -192,11 +168,4 @@ export function broadcastAllNotificationsRead(userId: string, since: number) {
     type: 'marked_as_seen',
     since,
   })
-}
-
-export function broadcastNewPendingClarification(
-  contractId: string,
-  clarification: PendingClarification
-) {
-  broadcast(`contract/${contractId}/pending-clarification`, { clarification })
 }

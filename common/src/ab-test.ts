@@ -2,15 +2,12 @@ import { createRNG } from './util/random'
 
 export type StandardABTestVariant = 'control' | 'treatment'
 
-// These are permanent QA assignments for ordinary control/treatment tests.
-// They make it possible to compare both experiences throughout a rollout.
+// Permanent QA assignments for ordinary control/treatment tests, by User id:
+// add accounts here to compare both experiences throughout a rollout.
 // Always exclude forced accounts from experiment-effect estimates.
 export const AB_TEST_ACCOUNT_OVERRIDES: Readonly<
   Record<string, StandardABTestVariant>
-> = {
-  cA1JupYR5AR8btHUs2xvkui7jA93: 'treatment', // @Gen
-  IPTOzEqrpkWmEzh6hwvAyY9PqFb2: 'control', // @Manifold
-}
+> = {}
 
 export const getForcedABTestVariant = <T extends string>(
   userId: string | undefined,
@@ -42,8 +39,7 @@ export const getDeterministicABTestVariant = <T extends string>(
   return orderedVariants[Math.floor(rand() * orderedVariants.length)]
 }
 
-// Analytics attributes an event to whoever Firebase has signed in when it is
-// sent. A user unit's exposure carries no other id, so it can only be logged
+// Analytics attributes an event to whoever is signed in when it is sent. A user unit's exposure carries no other id, so it can only be logged
 // while that user is signed in. A device unit's carries its device token, so
 // it can always be logged: device-assigned tests count signed-in visitors too.
 export const canLogABTestExposure = (

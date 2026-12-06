@@ -1,17 +1,12 @@
-import { z } from 'zod'
-import { isAdminId } from 'common/envs/constants'
-import { APIError, authEndpoint, validate } from './helpers/endpoint'
+import { APIError, APIHandler } from './helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
+import { isAdmin } from 'shared/helpers/auth'
 
-const bodySchema = z
-  .object({
-    groupId: z.string(),
-    privacy: z.enum(['public', 'curated']),
-  })
-  .strict()
-
-export const updategroupprivacy = authEndpoint(async (req, auth) => {
-  const { groupId, privacy } = validate(bodySchema, req.body)
+export const updategroupprivacy: APIHandler<'updategroupprivacy'> = async (
+  props,
+  auth
+) => {
+  const { groupId, privacy } = props
 
   const pg = createSupabaseDirectClient()
 
@@ -26,7 +21,7 @@ export const updategroupprivacy = authEndpoint(async (req, auth) => {
 
   if (!group) throw new APIError(404, 'Group cannot be found')
 
-  if (requester?.role !== 'admin' && !isAdminId(auth.uid))
+  if (requester?.role !== 'admin' && !isAdmin(auth))
     throw new APIError(
       403,
       'You do not have permission to change group privacy'
@@ -42,4 +37,4 @@ export const updategroupprivacy = authEndpoint(async (req, auth) => {
   ])
 
   return { status: 'success', message: 'Group privacy updated' }
-})
+}

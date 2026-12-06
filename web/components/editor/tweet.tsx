@@ -1,49 +1,34 @@
-import { TiptapTweet } from 'common/util/tiptap-tweet'
-
 import { NodeViewWrapper } from '@tiptap/react'
-import { TwitterTweetEmbed } from 'react-twitter-embed'
 import { PiXLogo } from 'react-icons/pi'
 
+import { TiptapTweet } from 'common/util/tiptap-tweet'
+import { linkClass } from 'web/components/widgets/site-link'
+
+// Twitter embeds are cut (ADR 0005): a tweet in old content is a link to it.
+
 export const DisplayTweet = TiptapTweet.extend({
-  renderReact: (attrs: any) => <TweetComponent {...attrs} />,
+  renderReact: (attrs: { tweetId?: unknown }) => (
+    <TweetLink tweetId={attrs.tweetId} />
+  ),
 })
 
-function TweetComponent(attrs: any) {
-  // Remove the leading 't' from the tweet id
-  const tweetId = attrs.tweetId.slice(1)
+function TweetLink(props: { tweetId?: unknown }) {
+  // Stored with a leading 't'.
+  const id =
+    typeof props.tweetId === 'string' ? props.tweetId.replace(/^t/, '') : ''
+  if (!/^\d+$/.test(id)) return null
 
   return (
-    <NodeViewWrapper className="tiptap-tweet [&_.twitter-tweet]:mx-auto">
-      {/* <TweetPlaceholder /> */}
-      <TwitterTweetEmbed tweetId={tweetId} placeholder={<TweetPlaceholder />} />
+    <NodeViewWrapper className="tiptap-tweet">
+      <a
+        href={`https://x.com/i/status/${id}`}
+        target="_blank"
+        rel="noopener noreferrer ugc"
+        className={linkClass}
+      >
+        <PiXLogo className="mr-1 inline h-4 w-4" />
+        View post on X
+      </a>
     </NodeViewWrapper>
-  )
-}
-
-// Simple placeholder resembling a tweet structure
-function TweetPlaceholder() {
-  return (
-    <div className="mx-auto h-[35rem] w-full animate-pulse rounded-lg border border-gray-200 bg-white p-1 shadow-sm  dark:border-gray-700 dark:bg-gray-800 sm:p-20">
-      <div className="flex space-x-4">
-        <div className="h-12 w-12 rounded-full bg-gray-300 dark:bg-gray-600"></div>
-        <div className="flex-1 space-y-1">
-          <div className="h-4 w-1/2 rounded bg-gray-300 dark:bg-gray-600"></div>
-          <div className="h-3 w-1/4 rounded bg-gray-300 dark:bg-gray-600"></div>
-        </div>
-        <PiXLogo className="h-8 w-8" />
-      </div>
-      <div className="mt-4 space-y-4">
-        <div className="h-4 rounded bg-gray-300 dark:bg-gray-600"></div>
-        <div className="h-4 rounded bg-gray-300 dark:bg-gray-600"></div>
-        <div className="h-4 w-5/6 rounded bg-gray-300 dark:bg-gray-600"></div>
-        <div className="h-4 rounded bg-gray-300 dark:bg-gray-600"></div>
-        <div className="h-4 w-3/4 rounded bg-gray-300 dark:bg-gray-600"></div>
-        <div className="h-4 rounded bg-gray-300 dark:bg-gray-600"></div>
-        <div className="h-4 w-4/5 rounded bg-gray-300 dark:bg-gray-600"></div>
-        <div className="h-4 rounded bg-gray-300 dark:bg-gray-600"></div>
-        <div className="h-4 w-2/3 rounded bg-gray-300 dark:bg-gray-600"></div>
-        <div className="h-4 rounded bg-gray-300 dark:bg-gray-600"></div>
-      </div>
-    </div>
   )
 }

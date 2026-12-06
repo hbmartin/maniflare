@@ -1,28 +1,22 @@
+import { convertContract } from 'common/db/convert'
 import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import { Contract } from 'common/contract'
-import { convertContract } from 'common/supabase/contracts'
 import { DAY_MS } from 'common/util/time'
 import { createMarketClosedNotification } from 'shared/create-notification'
 import { updateContract } from 'shared/supabase/contracts'
+import { NOW_MS } from 'shared/db/sql'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { getUserAndPrivateUserOrThrow, isProd, log } from 'shared/utils'
+import { getUserAndPrivateUserOrThrow, log } from 'shared/utils'
 
 const SEND_NOTIFICATIONS_EVERY_DAYS = 5
 export async function sendMarketCloseEmails() {
-  if (!isProd()) {
-    log('Not prod, not sending emails')
-    return
-  }
-  const manifoldLoveUserId = 'tRZZ6ihugZQLXPf6aPRneGpWLmz1'
-
   const pg = createSupabaseDirectClient()
   const contracts = await pg.map(
     `select * from contracts where
-      resolution_time is null and close_time < now()
-      and deleted = false
-      and outcome_type not in ('POLL', 'BOUNTIED_QUESTION')
-      and creator_id != $1`,
-    [manifoldLoveUserId],
+      resolution_time is null and close_time < ${NOW_MS}
+      and deleted = 0
+      and outcome_type not in ('POLL', 'BOUNTIED_QUESTION')`,
+    [],
     convertContract
   )
 

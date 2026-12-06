@@ -1,28 +1,27 @@
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { z } from 'zod'
-import { authEndpoint, validate } from './helpers/endpoint'
-const bodySchema = z
-  .object({
-    groupSlug: z.string(),
-  })
-  .strict()
+import { APIError, APIHandler } from './helpers/endpoint'
 
-export const getuserisgroupmember = authEndpoint(async (req, auth) => {
-  const { groupSlug } = validate(bodySchema, req.body)
+export const getuserisgroupmember: APIHandler<'getuserisgroupmember'> = async (
+  props,
+  auth
+) => {
+  const { groupSlug } = props
   if (!auth.uid) {
     return { isGroupMember: false }
   }
   const pg = createSupabaseDirectClient()
-  const { id: groupId } = await pg.one(
+  const group = await pg.oneOrNone<{ id: string }>(
     'select id from groups where slug = $1',
     [groupSlug]
   )
-  const userIsMember = await pg.one(
+  if (!group) throw new APIError(404, 'Group not found')
+  const isGroupMember = await pg.one(
     `select exists(
-        select * from group_members
+        select 1 from group_members
         where group_id = $1
-        and member_id= $2)`,
-    [groupId, auth.uid]
+        and member_id = $2) as is_member`,
+    [group.id, auth.uid],
+    (r: { is_member: number }) => !!r.is_member
   )
-  return { isGroupMember: userIsMember.exists }
-})
+  return { isGroupMember }
+}

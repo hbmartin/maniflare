@@ -6,8 +6,6 @@ import { groupBy, keyBy, orderBy, uniqBy } from 'lodash'
 import { Bet } from 'common/bet'
 import { CommentWithTotalReplies } from 'common/comment'
 import { Contract } from 'common/contract'
-import type { PerpTradeActivity } from 'common/perps/activity'
-import { Repost } from 'common/repost'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { useEvent } from 'client-common/hooks/use-event'
 import { Col } from 'web/components/layout/col'
@@ -17,23 +15,12 @@ import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 import { UnifiedFeedCard } from './unified-feed-card'
 import { ActivityCard, ActivityGroup, ActivityItem } from './activity-card'
-import { SocialPost } from 'common/social-post'
-import { SocialPostCard } from '../yap/social-post-card'
 
 type UnifiedFeedData = {
-  socialPosts: SocialPost[]
-  socialCursor?: string | null
-  // Personalized feed
   contracts: Contract[]
-  comments: CommentWithTotalReplies[]
-  bets: Bet[]
-  reposts: Repost[]
   idsToReason: Record<string, string>
-  // Boosted markets
-  boostedContracts: Contract[]
   // Activity
   activityBets: Bet[]
-  activityPerpTrades: PerpTradeActivity[]
   activityComments: CommentWithTotalReplies[]
   activityNewContracts: Contract[]
   activityRelatedContracts: Contract[]
@@ -44,28 +31,18 @@ type UnifiedFeedData = {
 
 // A feed item can be either a personalized contract card or an activity group
 type FeedItem =
-  | { type: 'social'; post: SocialPost; time: number }
   | {
       type: 'contract'
       contract: Contract
-      repost?: Repost
-      comment?: CommentWithTotalReplies
-      bet?: Bet
       reason?: string
       time: number
     }
   | { type: 'activity'; group: ActivityGroup; time: number }
 
 const defaultFeedData: UnifiedFeedData = {
-  socialPosts: [],
   contracts: [],
-  comments: [],
-  bets: [],
-  reposts: [],
   idsToReason: {},
-  boostedContracts: [],
   activityBets: [],
-  activityPerpTrades: [],
   activityComments: [],
   activityNewContracts: [],
   activityRelatedContracts: [],
@@ -88,9 +65,7 @@ export function UnifiedFeed(props: { className?: string }) {
 
   const [loading, setLoading] = useState(false)
   const [initialLoading, setInitialLoading] = useState(
-    feedData.contracts.length === 0 &&
-      feedData.activityBets.length === 0 &&
-      feedData.activityPerpTrades.length === 0
+    feedData.contracts.length === 0 && feedData.activityBets.length === 0
   )
 
   const blockedGroupSlugs = privateUser?.blockedGroupSlugs ?? []
@@ -112,8 +87,6 @@ export function UnifiedFeed(props: { className?: string }) {
         userId: user?.id,
         feedLimit,
         feedOffset: feedData.feedOffset,
-        socialCursor: feedData.socialCursor ?? undefined,
-        includeSocial: feedData.socialCursor === null ? 'false' : 'true',
         activityLimit,
         activityOffset: feedData.activityOffset,
         ignoreContractIds: existingContractIds,
@@ -123,33 +96,14 @@ export function UnifiedFeed(props: { className?: string }) {
         minBetAmount: 100,
       })
 
-      // Add 'boosted' reason for boosted contracts
-      const boostedReasons = Object.fromEntries(
-        data.boostedContracts.map((c) => [c.id, 'boosted'])
-      )
-
       setFeedData((prev) => ({
-        socialPosts: uniqBy([...prev.socialPosts, ...data.socialPosts], 'id'),
-        socialCursor: data.nextSocialCursor,
         contracts: uniqBy([...prev.contracts, ...data.contracts], 'id'),
-        comments: uniqBy([...prev.comments, ...data.comments], 'id'),
-        bets: uniqBy([...prev.bets, ...data.bets], 'id'),
-        reposts: uniqBy([...prev.reposts, ...data.reposts], 'id'),
         idsToReason: {
           ...prev.idsToReason,
           ...data.idsToReason,
-          ...boostedReasons,
         },
-        boostedContracts: uniqBy(
-          [...prev.boostedContracts, ...data.boostedContracts],
-          'id'
-        ),
         activityBets: uniqBy(
           [...prev.activityBets, ...data.activityBets],
-          'id'
-        ),
-        activityPerpTrades: uniqBy(
-          [...prev.activityPerpTrades, ...(data.activityPerpTrades ?? [])],
           'id'
         ),
         activityComments: uniqBy(
@@ -177,11 +131,7 @@ export function UnifiedFeed(props: { className?: string }) {
 
   // Initial fetch
   useEffect(() => {
-    if (
-      feedData.contracts.length === 0 &&
-      feedData.activityBets.length === 0 &&
-      feedData.activityPerpTrades.length === 0
-    ) {
+    if (feedData.contracts.length === 0 && feedData.activityBets.length === 0) {
       fetchMore()
     }
   }, [user?.id])
@@ -196,45 +146,11 @@ export function UnifiedFeed(props: { className?: string }) {
   return (
     <Col className={clsx('relative w-full gap-4', className)}>
       {feedItems.map((item) => {
-        if (item.type === 'social') {
-          return (
-            <div
-              key={`social-${item.post.id}`}
-              className="bg-canvas-0 border-ink-200 overflow-hidden rounded-xl border"
-            >
-              <SocialPostCard
-                post={item.post}
-                onChanged={async () => {
-                  const result = await api('get-social-post', {
-                    id: item.post.id,
-                  })
-                  setFeedData((prev) => ({
-                    ...prev,
-                    socialPosts: prev.socialPosts.map((post) =>
-                      post.id === result.post.id
-                        ? {
-                            ...result.post,
-                            feedTimeMs: Math.max(
-                              post.feedTimeMs ?? 0,
-                              result.post.feedTimeMs ?? 0
-                            ),
-                          }
-                        : post
-                    ),
-                  }))
-                }}
-              />
-            </div>
-          )
-        } else if (item.type === 'contract') {
+        if (item.type === 'contract') {
           return (
             <UnifiedFeedCard
               key={`contract-${item.contract.id}`}
               contract={item.contract}
-              repost={item.repost}
-              comment={item.comment}
-              bet={item.bet}
-              user={user}
               reason={item.reason ?? ''}
             />
           )
@@ -278,53 +194,20 @@ export function UnifiedFeed(props: { className?: string }) {
 }
 
 function buildUnifiedFeed(feedData: UnifiedFeedData): FeedItem[] {
-  const boostedItems: FeedItem[] = []
   const feedItems: FeedItem[] = []
   const activityFeedItems: FeedItem[] = []
   const seenContractIds = new Set<string>()
-  const sharedCommentIds = new Set(
-    feedData.socialPosts.map((p) => p.marketCommentId).filter(Boolean)
-  )
-
-  // Build boosted contract cards first (they appear at top)
-  for (const contract of feedData.boostedContracts) {
-    if (seenContractIds.has(contract.id)) continue
-    seenContractIds.add(contract.id)
-
-    boostedItems.push({
-      type: 'contract',
-      contract,
-      reason: 'boosted',
-      time: Date.now(), // Boosted items stay at top
-    })
-  }
 
   // Build personalized contract cards
   for (const contract of feedData.contracts) {
     if (seenContractIds.has(contract.id)) continue
     seenContractIds.add(contract.id)
 
-    const repost = feedData.reposts.find((r) => r.contract_id === contract.id)
-    const comment = feedData.comments.find((c) => c.contractId === contract.id)
-    if (comment && sharedCommentIds.has(comment.id)) continue
-    const bet = feedData.bets.find((b) => b.contractId === contract.id)
-    const reason = feedData.idsToReason[contract.id]
-
-    const time = Math.max(
-      contract.createdTime,
-      repost?.created_time ? new Date(repost.created_time).getTime() : 0,
-      comment?.createdTime ?? 0,
-      bet?.createdTime ?? 0
-    )
-
     feedItems.push({
       type: 'contract',
       contract,
-      repost,
-      comment,
-      bet,
-      reason,
-      time,
+      reason: feedData.idsToReason[contract.id],
+      time: contract.createdTime,
     })
   }
 
@@ -349,19 +232,7 @@ function buildUnifiedFeed(feedData: UnifiedFeedData): FeedItem[] {
     })
   }
 
-  for (const trade of feedData.activityPerpTrades) {
-    if (seenContractIds.has(trade.contractId)) continue
-    activityItems.push({
-      type: 'perp',
-      id: trade.id,
-      contractId: trade.contractId,
-      createdTime: trade.createdTime,
-      data: trade,
-    })
-  }
-
   for (const comment of feedData.activityComments) {
-    if (sharedCommentIds.has(comment.id)) continue
     if (seenContractIds.has(comment.contractId)) continue
     activityItems.push({
       type: 'comment',
@@ -410,78 +281,15 @@ function buildUnifiedFeed(feedData: UnifiedFeedData): FeedItem[] {
 
   // Alternate between feed items and activity items
   const mixedItems: FeedItem[] = []
-  const socialItems: FeedItem[] = orderBy(
-    feedData.socialPosts,
-    (p) => p.feedTimeMs ?? p.createdTimeMs,
-    'desc'
-  ).map((post) => ({
-    type: 'social',
-    post,
-    time: post.feedTimeMs ?? post.createdTimeMs,
-  }))
   const orderedActivityFeedItems = orderBy(activityFeedItems, 'time', 'desc')
-  const maxLen = Math.max(
-    feedItems.length,
-    orderedActivityFeedItems.length,
-    socialItems.length
-  )
+  const maxLen = Math.max(feedItems.length, orderedActivityFeedItems.length)
 
   for (let i = 0; i < maxLen; i++) {
-    if (i < socialItems.length) mixedItems.push(socialItems[i])
-    if (i < feedItems.length) {
-      mixedItems.push(feedItems[i])
-    }
+    if (i < feedItems.length) mixedItems.push(feedItems[i])
     if (i < orderedActivityFeedItems.length) {
       mixedItems.push(orderedActivityFeedItems[i])
     }
   }
 
-  // Interleave boosted items: first one near top, rest spread throughout
-  if (boostedItems.length === 0) {
-    return mixedItems
-  }
-
-  const result: FeedItem[] = []
-  let boostedIndex = 0
-
-  // Put first boosted item at position 1 (after first regular item)
-  if (mixedItems.length > 0) {
-    result.push(mixedItems[0])
-  }
-  if (boostedItems.length > 0) {
-    result.push(boostedItems[0])
-    boostedIndex = 1
-  }
-
-  // Spread remaining boosted items throughout the rest of the feed
-  const remainingMixed = mixedItems.slice(1)
-  const remainingBoosted = boostedItems.slice(1)
-
-  if (remainingBoosted.length === 0) {
-    result.push(...remainingMixed)
-    return result
-  }
-
-  // Calculate interval for remaining boosted items
-  const interval = Math.max(
-    4,
-    Math.floor(remainingMixed.length / remainingBoosted.length)
-  )
-
-  for (let i = 0; i < remainingMixed.length; i++) {
-    result.push(remainingMixed[i])
-    // Insert a boosted item every `interval` items
-    if (boostedIndex < boostedItems.length && (i + 1) % interval === 0) {
-      result.push(boostedItems[boostedIndex])
-      boostedIndex++
-    }
-  }
-
-  // Add any remaining boosted items at the end
-  while (boostedIndex < boostedItems.length) {
-    result.push(boostedItems[boostedIndex])
-    boostedIndex++
-  }
-
-  return result
+  return mixedItems
 }

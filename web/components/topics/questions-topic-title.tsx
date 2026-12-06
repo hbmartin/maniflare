@@ -1,4 +1,4 @@
-import { Group } from 'common/group'
+import { Group, TOPIC_IDS_YOU_CANT_FOLLOW } from 'common/group'
 import { BookmarkIcon, PlusCircleIcon } from '@heroicons/react/outline'
 import { BookmarkIcon as FilledBookmark } from '@heroicons/react/solid'
 import { CopyLinkOrShareButton } from 'web/components/buttons/copy-link-button'
@@ -11,10 +11,9 @@ import {
 import { TopicOptions } from 'web/components/topics/topic-options'
 import { Row } from 'web/components/layout/row'
 import { Col } from 'web/components/layout/col'
-import { useIsFollowingTopic } from 'web/hooks/use-group-supabase'
+import { useIsFollowingTopic } from 'web/hooks/use-groups'
 import { forwardRef, Ref, useState } from 'react'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
-import { TOPIC_IDS_YOU_CANT_FOLLOW } from 'common/supabase/groups'
 import { getTopicShareUrl } from 'common/util/share'
 import { useUser } from 'web/hooks/use-user'
 

@@ -6,17 +6,9 @@ import {
   Transition,
   TransitionChild,
 } from '@headlessui/react'
+import { SearchIcon, UserCircleIcon } from '@heroicons/react/outline'
 import {
-  ChatAlt2Icon,
-  QuestionMarkCircleIcon,
-  SearchIcon,
-  UserCircleIcon,
-} from '@heroicons/react/outline'
-import {
-  ChatAlt2Icon as ChatAlt2IconSolid,
   MenuAlt3Icon,
-  QuestionMarkCircleIcon as QuestionMarkCircleIconSolid,
-  // SearchIcon as SearchIconSolid,
   UserCircleIcon as UserCircleIconSolid,
   XIcon,
 } from '@heroicons/react/solid'
@@ -28,12 +20,8 @@ import { Fragment, useState } from 'react'
 import { FaSearch as SearchIconSolid } from 'react-icons/fa'
 import { NotificationsIcon } from 'web/components/notifications-icon'
 import { useIsIframe } from 'web/hooks/use-is-iframe'
-import {
-  mergeEntitlements,
-  useOptimisticEntitlements,
-} from 'web/hooks/use-optimistic-entitlements'
 import { useUser } from 'web/hooks/use-user'
-import { firebaseLogin } from 'web/lib/firebase/users'
+import { goToSignIn } from 'web/lib/auth/client'
 import { trackCallback } from 'web/lib/service/analytics'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
@@ -49,7 +37,6 @@ const itemClass =
 const selectedItemClass = 'text-primary-700'
 const touchItemClass = 'touch-press-effect'
 const iconClassName = 'mx-auto my-1 h-[1.6rem] w-[1.6rem]'
-const yapIconClassName = ' h-[1.8rem] w-[1.8rem] !mb-[0.19rem] !mt-[0.135rem]'
 
 // Wrapper components for NotificationsIcon to work with the navigation system
 const NotificationsIconOutline = (props: { className?: string }) => (
@@ -66,13 +53,6 @@ function getNavigation(user: User) {
       href: '/home',
       icon: SearchIcon,
       solidIcon: SearchIconSolid,
-    },
-    {
-      name: 'Yap',
-      href: '/yap',
-      icon: ChatAlt2Icon,
-      solidIcon: ChatAlt2IconSolid,
-      iconClassName: yapIconClassName,
     },
     {
       name: 'Profile',
@@ -96,14 +76,8 @@ const signedOutNavigation = [
     alwaysShowName: true,
   },
   {
-    name: 'About',
-    href: '/about',
-    icon: QuestionMarkCircleIcon,
-    solidIcon: QuestionMarkCircleIconSolid,
-  },
-  {
     name: 'Sign in',
-    onClick: firebaseLogin,
+    onClick: () => goToSignIn(),
     icon: UserCircleIcon,
     solidIcon: UserCircleIconSolid,
   },
@@ -129,6 +103,7 @@ export function BottomNavBar() {
       aria-label="Bottom navigation"
       className="border-ink-100/30 dark:border-ink-300 text-ink-700 bg-canvas-0 fixed inset-x-0 bottom-0 z-50 flex select-none items-center justify-between border-t text-xs lg:hidden"
     >
+      {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics from list-style: none lists */}
       <ul
         role="list"
         className="m-0 flex w-full list-none items-center justify-between p-0"
@@ -184,16 +159,9 @@ function NavBarItem(props: {
   const { item, currentPage, children, user, className } = props
   const track = trackCallback(`navbar: ${item.trackingEventName ?? item.name}`)
   const [touched, setTouched] = useState(false)
-  const optimisticContext = useOptimisticEntitlements()
 
   if (item.name === 'Profile' && user) {
     const isOnUserProfile = currentPage === `/${user.username}`
-
-    // Merge server entitlements with optimistic updates from shop
-    const effectiveEntitlements = mergeEntitlements(
-      user.entitlements,
-      optimisticContext?.optimisticEntitlements ?? []
-    )
 
     return (
       <Link
@@ -218,13 +186,7 @@ function NavBarItem(props: {
               isOnUserProfile && 'ring-2 ring-violet-600'
             )}
           >
-            <Avatar
-              size="sm"
-              avatarUrl={user.avatarUrl}
-              noLink
-              entitlements={effectiveEntitlements}
-              displayContext="profile_sidebar"
-            />
+            <Avatar size="sm" avatarUrl={user.avatarUrl} noLink />
           </div>
           <Row className="mt-0.5 gap-1">
             <TokenNumber

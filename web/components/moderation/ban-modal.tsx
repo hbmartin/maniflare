@@ -9,7 +9,6 @@ import {
 import { User, UserBan, BanType } from 'common/user'
 import {
   formatBanTimeRemaining,
-  getActiveBans,
   getActiveBan,
   getBanTimeRemaining,
   getActiveBanRecords,
@@ -28,8 +27,7 @@ import { Input } from 'web/components/widgets/input'
 import { Title } from 'web/components/widgets/title'
 import { Tooltip } from 'web/components/widgets/tooltip'
 import { api } from 'web/lib/api/api'
-import { getUserById } from 'web/lib/supabase/users'
-import { useAdmin } from 'web/hooks/use-admin'
+import { getUserById } from 'web/lib/api/users'
 import { ModActionTag } from './mod-action'
 
 export function BanModal({
@@ -43,7 +41,6 @@ export function BanModal({
   isOpen: boolean
   onClose: () => void
 }) {
-  const isAdmin = useAdmin()
   const [banTypes, setBanTypes] = useState({
     posting: false,
     marketControl: false,
@@ -61,7 +58,6 @@ export function BanModal({
   const [reason, setReason] = useState('')
   const [modAlertOnly, setModAlertOnly] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isIpBanSubmitting, setIsIpBanSubmitting] = useState(false)
   const [showCurrentBans, setShowCurrentBans] = useState(true)
   const [showBanHistory, setShowBanHistory] = useState(false)
   const [modNames, setModNames] = useState<Record<string, string>>({})
@@ -249,30 +245,6 @@ export function BanModal({
     }
   }
 
-  const handleIpBan = async () => {
-    const confirmed = window.confirm(
-      `Block future signups from ${user.name}'s signup IP?`
-    )
-    if (!confirmed) return
-
-    setIsIpBanSubmitting(true)
-    try {
-      const result = await api('admin-ip-ban-user', { userId: user.id })
-      toast.success(
-        result.added
-          ? `IP blocked: ${result.ipAddress}`
-          : `IP already blocked: ${result.ipAddress}`
-      )
-    } catch (error) {
-      toast.error(
-        'Failed to IP ban user: ' +
-          (error instanceof Error ? error.message : 'Unknown error')
-      )
-    } finally {
-      setIsIpBanSubmitting(false)
-    }
-  }
-
   const anyBanSelected = Object.values(banTypes).some((v) => v)
 
   return (
@@ -287,33 +259,6 @@ export function BanModal({
           <ModActionTag className="mr-2" />
           Ban User: {user.name}
         </Title>
-
-        {/* Bonus Eligibility Section */}
-        <BonusEligibilityControl user={user} />
-
-        {isAdmin && (
-          <div className="border-ink-200 rounded border">
-            <div className="space-y-3 p-3">
-              <div>
-                <span className="font-semibold">Signup IP</span>
-                <ModActionTag admin className="ml-2" />
-                <p className="text-ink-600 mt-1 text-sm">
-                  Admin-only action. Adds this user's recorded signup IP to the
-                  signup blocklist to prevent future account creation.
-                </p>
-              </div>
-              <Button
-                color="yellow-outline"
-                size="xs"
-                loading={isIpBanSubmitting}
-                disabled={isIpBanSubmitting}
-                onClick={handleIpBan}
-              >
-                IP ban
-              </Button>
-            </div>
-          </div>
-        )}
 
         {/* Current Bans/Alerts Section */}
         {hasCurrentBansOrAlerts && (
@@ -783,7 +728,7 @@ function BanBannerPreview({
   const allExistingBans: {
     type: BanType
     reason: string | null
-    endTime: string | null
+    endTime: number | null
   }[] = []
   for (const banType of activeBanTypes) {
     const ban = getActiveBan(existingBans, banType)
@@ -1067,147 +1012,6 @@ function BanHistoryRecord({
           </p>
         )}
       </div>
-    </div>
-  )
-}
-
-function BonusEligibilityControl({ user }: { user: User }) {
-  const [isExpanded, setIsExpanded] = useState(false)
-  const [isUpdating, setIsUpdating] = useState(false)
-  // 'requires_verification' is set via the dedicated flag endpoint on the
-  // user-info page; this control sticks to admin-set-bonus-eligibility's
-  // narrower enum. Normalize the initial value to undefined when flagged so
-  // the local state type matches.
-  const initialEligibility =
-    user.bonusEligibility === 'requires_verification'
-      ? undefined
-      : user.bonusEligibility
-  const [selectedEligibility, setSelectedEligibility] = useState<
-    'verified' | 'grandfathered' | 'eligible' | 'ineligible' | null | undefined
-  >(initialEligibility)
-
-  const eligibilityOptions = [
-    { value: 'verified' as const, label: 'Verified', color: 'text-green-600' },
-    {
-      value: 'grandfathered' as const,
-      label: 'Grandfathered',
-      color: 'text-blue-600',
-    },
-    {
-      value: 'eligible' as const,
-      label: 'Eligible (trusted, no KYC)',
-      color: 'text-teal-600',
-    },
-    {
-      value: 'ineligible' as const,
-      label: 'Ineligible',
-      color: 'text-red-600',
-    },
-    {
-      value: null,
-      label: 'Default (unset)',
-      color: 'text-ink-600',
-    },
-  ] as const
-
-  const currentEligibility = eligibilityOptions.find(
-    (o) => o.value === (user.bonusEligibility ?? null)
-  )
-
-  const handleUpdate = async (newValue: typeof selectedEligibility) => {
-    if (newValue === undefined) return
-    if ((newValue ?? null) === (user.bonusEligibility ?? null)) return
-
-    setIsUpdating(true)
-    try {
-      await api('admin-set-bonus-eligibility', {
-        userId: user.id,
-        bonusEligibility: newValue,
-      })
-      toast.success(
-        newValue === null
-          ? 'Cleared eligibility - back to default'
-          : `Bonus eligibility updated to '${newValue}'`
-      )
-      setSelectedEligibility(newValue)
-      window.location.reload()
-    } catch (error) {
-      toast.error(
-        'Failed to update: ' +
-          (error instanceof Error ? error.message : 'Unknown error')
-      )
-    } finally {
-      setIsUpdating(false)
-    }
-  }
-
-  return (
-    <div className="border-ink-200 rounded border">
-      <button
-        className="flex w-full items-center justify-between p-3 text-left"
-        onClick={() => setIsExpanded(!isExpanded)}
-      >
-        <Row className="items-center gap-2">
-          <span className="font-semibold">Bonus Eligibility</span>
-          <ModActionTag admin />
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-              user.bonusEligibility === 'verified'
-                ? 'bg-green-100 text-green-800'
-                : user.bonusEligibility === 'grandfathered'
-                ? 'bg-blue-100 text-blue-800'
-                : user.bonusEligibility === 'eligible'
-                ? 'bg-teal-100 text-teal-800'
-                : user.bonusEligibility === 'ineligible'
-                ? 'bg-red-100 text-red-800'
-                : user.bonusEligibility === 'requires_verification'
-                ? 'bg-orange-100 text-orange-800'
-                : 'bg-gray-100 text-gray-700'
-            }`}
-          >
-            {user.bonusEligibility === 'eligible'
-              ? 'Eligible (bonuses only)'
-              : user.bonusEligibility === 'requires_verification'
-              ? 'Requires Verification'
-              : currentEligibility?.label ?? 'Not Set'}
-          </span>
-        </Row>
-        {isExpanded ? (
-          <ChevronUpIcon className="h-5 w-5" />
-        ) : (
-          <ChevronDownIcon className="h-5 w-5" />
-        )}
-      </button>
-      {isExpanded && (
-        <div className="border-ink-200 space-y-3 border-t p-3">
-          <p className="text-ink-600 text-sm">
-            Controls whether this user can receive site bonuses (signup bonus,
-            referral bonus, quest rewards, league prizes, etc.)
-          </p>
-          <Row className="flex-wrap gap-2">
-            {eligibilityOptions.map((option) => {
-              const isCurrent = (user.bonusEligibility ?? null) === option.value
-              return (
-                <Button
-                  key={String(option.value)}
-                  onClick={() => handleUpdate(option.value)}
-                  loading={isUpdating && selectedEligibility === option.value}
-                  disabled={isUpdating || isCurrent}
-                  color={isCurrent ? 'indigo' : 'gray-outline'}
-                  size="xs"
-                >
-                  <span className={option.color}>{option.label}</span>
-                </Button>
-              )
-            })}
-          </Row>
-          <p className="text-ink-500 text-xs">
-            <strong>Default</strong> clears eligibility: full bonuses, but prize
-            drawings need iDenfy (useful for ending grandfathered status). To
-            pause bonuses until they verify, flag them from the user-info page.
-          </p>
-        </div>
-      )}
     </div>
   )
 }

@@ -5,10 +5,7 @@ import toast from 'react-hot-toast'
 import { api } from 'web/lib/api/api'
 import { AddMarketToGroupModal } from './add-market-modal'
 import { useUser } from 'web/hooks/use-user'
-import {
-  useGroupFromSlug,
-  useGroupRoleInfo,
-} from 'web/hooks/use-group-supabase'
+import { useGroupFromSlug, useGroupRoleInfo } from 'web/hooks/use-groups'
 import { Button } from 'web/components/buttons/button'
 import { useState } from 'react'
 import { getAddContractToGroupPermission } from 'web/components/topics/topic-options'

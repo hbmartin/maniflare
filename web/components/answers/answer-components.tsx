@@ -20,7 +20,7 @@ import { ReactNode, useEffect, useState } from 'react'
 import { useAnimatedNumber } from 'web/hooks/use-animated-number'
 import { useUser } from 'web/hooks/use-user'
 import { track } from 'web/lib/service/analytics'
-import { onSignedOutBetPress } from 'web/lib/util/signed-out-bet'
+import { goToSignIn } from 'web/lib/auth/client'
 import { formatTime } from 'client-common/lib/time'
 import { MoneyDisplay } from '../bet/money-display'
 import { SellSharesModal } from '../bet/sell-row'
@@ -212,7 +212,7 @@ export const AddComment = (props: { onClick: () => void }) => {
 }
 
 // The answer buttons open a trade ticket in place. With nobody signed in, the
-// press can also open sign-in (see common/signed-out-bet.ts).
+// press opens sign-in.
 export const onAnswerBetPress = (
   contract: CPMMMultiContract,
   answer: Answer,
@@ -229,13 +229,7 @@ export const onAnswerBetPress = (
   })
   // Only once auth has settled on nobody: sign-in must not open at an account
   // that is still loading.
-  if (user === null)
-    onSignedOutBetPress({
-      contractId: contract.id,
-      location: 'answer panel',
-      surface: 'ticket',
-      outcome,
-    })
+  if (user === null) goToSignIn()
 }
 
 export const MultiBettor = (props: {

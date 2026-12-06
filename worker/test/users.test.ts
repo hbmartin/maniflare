@@ -1,0 +1,586 @@
+import { env } from 'cloudflare:test'
+import { beforeAll, describe, expect, it } from 'vitest'
+
+import {
+  apiCall,
+  captureLogs,
+  codesFor,
+  json,
+  member,
+  operatorMember,
+  requestCode,
+  seed,
+  settle,
+  type Member,
+} from './helpers'
+
+// The users domain through the Worker: profiles, settings, blocks, follows,
+// portfolios, txns and leaderboards, against fixtures written to D1. The
+// steps share one database and run in order.
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const now = Date.now()
+
+const one = async <T = any>(sql: string, ...params: unknown[]) =>
+  (await env.DB.prepare(sql)
+    .bind(...params)
+    .first<T>()) as T
+
+beforeAll(captureLogs)
+
+describe('users', () => {
+  let admin: Member
+  let alice: Member
+  let bob: Member
+  let moddy: Member
+
+  beforeAll(async () => {
+    admin = await operatorMember()
+    alice = await member('alice', { startingMana: 1000 })
+    bob = await member('bob')
+    moddy = await member('moddy', { role: 'mod' })
+  })
+
+  describe('profiles', () => {
+    it('finds a User by id or username, in full or lite', async () => {
+      const byId = await json(
+        await apiCall(bob, 'user/by-id/:id', { id: alice.id })
+      )
+      expect(byId).toMatchObject({
+        id: alice.id,
+        username: 'alice',
+        balance: 1000,
+      })
+      const byName = await json(
+        await apiCall(bob, 'user/:username', { username: 'alice' })
+      )
+      expect(byName.id).toBe(alice.id)
+
+      const lite = await json(
+        await apiCall(bob, 'user/:username/lite', { username: 'alice' })
+      )
+      expect(lite).toEqual({
+        id: alice.id,
+        name: expect.any(String),
+        username: 'alice',
+        avatarUrl: expect.any(String),
+        isBot: false,
+      })
+      expect(
+        await json(await apiCall(bob, 'user/by-id/:id/lite', { id: alice.id }))
+      ).toEqual(lite)
+
+      await json(
+        await apiCall(bob, 'user/:username', { username: 'nobody' }),
+        404
+      )
+    })
+
+    it('lists Users, newest first, and pages with `before`', async () => {
+      const users = await json<{ id: string }[]>(await apiCall(bob, 'users'))
+      expect(users.map((u) => u.id)).toEqual([
+        moddy.id,
+        bob.id,
+        alice.id,
+        admin.id,
+      ])
+      const older = await json<{ id: string }[]>(
+        await apiCall(bob, 'users', { before: bob.id, limit: 1 })
+      )
+      expect(older.map((u) => u.id)).toEqual([alice.id])
+    })
+
+    it('looks up several Users, or one, by id', async () => {
+      const users = await json(
+        await apiCall(bob, 'users/by-id', { ids: [alice.id, bob.id] })
+      )
+      expect(users.map((u: { id: string }) => u.id).sort()).toEqual(
+        [alice.id, bob.id].sort()
+      )
+      // The client sends a one-element array as `ids[]=…`.
+      expect(
+        await json(await apiCall(bob, 'users/by-id', { ids: [alice.id] }))
+      ).toHaveLength(1)
+      expect(
+        await json(
+          await apiCall(bob, 'users/by-id/balance', { ids: [alice.id] })
+        )
+      ).toEqual([{ id: alice.id, balance: 1000 }])
+    })
+
+    it('updates the profile and the name shown on their markets and comments', async () => {
+      await seed('contracts', {
+        id: 'alices-market',
+        data: {
+          id: 'alices-market',
+          slug: 'alices-market',
+          question: 'Will it rain?',
+          creatorId: alice.id,
+          creatorName: 'alice',
+          creatorUsername: 'alice',
+          outcomeType: 'BINARY',
+          mechanism: 'cpmm-1',
+          visibility: 'public',
+          createdTime: now - DAY_MS,
+          token: 'MANA',
+        },
+      })
+      await seed('contract_comments', {
+        contract_id: 'alices-market',
+        comment_id: 'c1',
+        data: {
+          id: 'c1',
+          userId: alice.id,
+          userName: 'alice',
+          createdTime: now - DAY_MS,
+        },
+      })
+
+      const updated = await json(
+        await apiCall(alice, 'me/update', { name: 'Alice A.', bio: 'Hi' })
+      )
+      expect(updated).toMatchObject({ name: 'Alice A.', bio: 'Hi' })
+      expect(
+        (await json(await apiCall(bob, 'user/by-id/:id', { id: alice.id })))
+          .name
+      ).toBe('Alice A.')
+
+      const market = await one<{ data: string }>(
+        `select data from contracts where id = 'alices-market'`
+      )
+      expect(JSON.parse(market.data)).toMatchObject({
+        creatorName: 'Alice A.',
+        creatorUsername: 'alice',
+        question: 'Will it rain?',
+      })
+      const comment = await one<{ data: string }>(
+        `select data from contract_comments where comment_id = 'c1'`
+      )
+      expect(JSON.parse(comment.data)).toMatchObject({ userName: 'Alice A.' })
+    })
+
+    it("refuses a username that's taken, or a page's path", async () => {
+      await json(await apiCall(alice, 'me/update', { username: 'bob' }), 403)
+      for (const username of ['admin', 'Onboarding', 'linkaccount', 'MEDIA'])
+        await json(await apiCall(alice, 'me/update', { username }), 403)
+    })
+  })
+
+  describe('private data', () => {
+    it('shows Users their own private data, and Admins anyone’s', async () => {
+      const mine = await json(await apiCall(alice, 'me/private'))
+      expect(mine.id).toBe(alice.id)
+
+      await json(
+        await apiCall(alice, 'get-user-private-data', { userId: bob.id }),
+        403
+      )
+      const bobs = await json(
+        await apiCall(admin, 'get-user-private-data', { userId: bob.id })
+      )
+      expect(bobs.id).toBe(bob.id)
+    })
+
+    it('updates private settings', async () => {
+      await json(
+        await apiCall(alice, 'me/private/update', {
+          email: 'alice.new@example.test',
+        })
+      )
+      expect((await json(await apiCall(alice, 'me/private'))).email).toBe(
+        'alice.new@example.test'
+      )
+    })
+  })
+
+  describe('blocks and follows', () => {
+    it('blocks and unblocks a User, on both sides', async () => {
+      await json(await apiCall(alice, 'user/by-id/:id/block', { id: bob.id }))
+      expect(
+        (await json(await apiCall(alice, 'me/private'))).blockedUserIds
+      ).toEqual([bob.id])
+      expect(
+        (await json(await apiCall(bob, 'me/private'))).blockedByUserIds
+      ).toEqual([alice.id])
+
+      await json(await apiCall(alice, 'user/by-id/:id/unblock', { id: bob.id }))
+      expect(
+        (await json(await apiCall(alice, 'me/private'))).blockedUserIds
+      ).toEqual([])
+      expect(
+        (await json(await apiCall(bob, 'me/private'))).blockedByUserIds
+      ).toEqual([])
+    })
+
+    it("doesn't block Mods or oneself", async () => {
+      await json(
+        await apiCall(alice, 'user/by-id/:id/block', { id: moddy.id }),
+        400
+      )
+      await json(
+        await apiCall(alice, 'user/by-id/:id/block', { id: alice.id }),
+        400
+      )
+    })
+
+    it('follows and unfollows a User', async () => {
+      const follows = () =>
+        one<{ n: number }>(
+          `select count(*) as n from user_follows where user_id = ? and follow_id = ?`,
+          alice.id,
+          bob.id
+        )
+      await json(
+        await apiCall(alice, 'follow-user', { userId: bob.id, follow: true })
+      )
+      // Following twice is fine.
+      await json(
+        await apiCall(alice, 'follow-user', { userId: bob.id, follow: true })
+      )
+      expect((await follows()).n).toBe(1)
+      await json(
+        await apiCall(alice, 'follow-user', { userId: bob.id, follow: false })
+      )
+      expect((await follows()).n).toBe(0)
+    })
+  })
+
+  describe('bot status', () => {
+    it('lets a User mark themselves a bot, and only a Mod undo it', async () => {
+      await json(
+        await apiCall(alice, 'set-bot-status', {
+          userId: alice.id,
+          isBot: true,
+        })
+      )
+      expect(
+        (
+          await json(
+            await apiCall(bob, 'user/by-id/:id/lite', { id: alice.id })
+          )
+        ).isBot
+      ).toBe(true)
+      await json(
+        await apiCall(alice, 'set-bot-status', {
+          userId: alice.id,
+          isBot: false,
+        }),
+        403
+      )
+      await json(
+        await apiCall(moddy, 'set-bot-status', {
+          userId: alice.id,
+          isBot: false,
+        })
+      )
+      expect(
+        (
+          await json(
+            await apiCall(bob, 'user/by-id/:id/lite', { id: alice.id })
+          )
+        ).isBot
+      ).toBe(false)
+    })
+  })
+
+  describe('portfolios', () => {
+    beforeAll(async () => {
+      await seed('user_portfolio_history', [
+        {
+          user_id: alice.id,
+          ts: now - 60 * DAY_MS,
+          balance: 900,
+          investment_value: 0,
+          total_deposits: 1000,
+          loan_total: 0,
+          profit: -100,
+        },
+        {
+          user_id: alice.id,
+          ts: now - 2 * DAY_MS,
+          balance: 950,
+          investment_value: 0,
+          total_deposits: 1000,
+          loan_total: 0,
+          profit: -50,
+        },
+        {
+          user_id: alice.id,
+          ts: now - 2 * DAY_MS + 1000,
+          balance: 960,
+          investment_value: 0,
+          total_deposits: 1000,
+          loan_total: 0,
+          profit: -40,
+        },
+        {
+          user_id: alice.id,
+          ts: now - 60_000,
+          balance: 1000,
+          investment_value: 0,
+          total_deposits: 1000,
+          loan_total: 0,
+          profit: 0,
+        },
+      ])
+    })
+
+    it("shows a User's live portfolio", async () => {
+      const portfolio = await json(
+        await apiCall(bob, 'get-user-portfolio', { userId: alice.id })
+      )
+      expect(portfolio).toMatchObject({
+        userId: alice.id,
+        balance: 1000,
+        totalDeposits: 1000,
+        investmentValue: 0,
+        cashBalance: 0,
+      })
+    })
+
+    it('shows portfolio history for a period, or all of it', async () => {
+      const weekly = await json<{ timestamp: number }[]>(
+        await apiCall(bob, 'get-user-portfolio-history', {
+          userId: alice.id,
+          period: 'weekly',
+        })
+      )
+      expect(weekly).toHaveLength(3)
+      const allTime = await json<{ timestamp: number }[]>(
+        await apiCall(bob, 'get-user-portfolio-history', {
+          userId: alice.id,
+          period: 'allTime',
+        })
+      )
+      expect(allTime).toHaveLength(4)
+      expect(allTime.map((p) => p.timestamp)).toEqual(
+        [...allTime.map((p) => p.timestamp)].sort((a, b) => a - b)
+      )
+    })
+
+    it('shows the last day a User viewed a market', async () => {
+      expect(
+        await json(
+          await apiCall(bob, 'get-user-last-active-time', { userId: bob.id })
+        )
+      ).toEqual({ lastActiveTime: null })
+      const viewed = now - 3 * DAY_MS
+      await seed('user_contract_views', {
+        user_id: alice.id,
+        contract_id: 'alices-market',
+        page_views: 1,
+        card_views: 1,
+        last_page_view_ts: viewed,
+        last_card_view_ts: viewed - DAY_MS,
+      })
+      expect(
+        await json(
+          await apiCall(bob, 'get-user-last-active-time', { userId: alice.id })
+        )
+      ).toEqual({ lastActiveTime: viewed - (viewed % DAY_MS) })
+    })
+
+    it('shows calibration from resolved binary markets', async () => {
+      await seed('contracts', {
+        id: 'resolved',
+        data: {
+          id: 'resolved',
+          slug: 'resolved',
+          question: 'Did it?',
+          creatorId: bob.id,
+          outcomeType: 'BINARY',
+          mechanism: 'cpmm-1',
+          visibility: 'public',
+          createdTime: now - 10 * DAY_MS,
+          resolution: 'YES',
+          resolutionTime: now - DAY_MS,
+          token: 'MANA',
+        },
+      })
+      await seed('contract_bets', {
+        contract_id: 'resolved',
+        created_time: now - 5 * DAY_MS,
+        data: {
+          userId: alice.id,
+          contractId: 'resolved',
+          amount: 10,
+          shares: 20,
+          outcome: 'YES',
+          probBefore: 0.5,
+          probAfter: 0.52,
+          createdTime: now - 5 * DAY_MS,
+        },
+      })
+      const calibration = await json(
+        await apiCall(bob, 'get-user-calibration', { userId: alice.id })
+      )
+      expect(calibration.calibration.yesPoints).toEqual([{ x: 0.5, y: 1 }])
+      expect(calibration.performanceStats.totalVolume).toBe(10)
+      expect(calibration.portfolioHistory).toHaveLength(3)
+    })
+  })
+
+  describe('txns', () => {
+    beforeAll(async () => {
+      await seed('txns', [
+        {
+          id: 'gram',
+          created_time: now - 2 * DAY_MS,
+          from_id: alice.id,
+          from_type: 'USER',
+          to_id: bob.id,
+          to_type: 'USER',
+          amount: 25,
+          category: 'MANA_PAYMENT',
+          data: { description: 'thanks', data: { message: 'thanks' } },
+        },
+        {
+          id: 'reward',
+          created_time: now - DAY_MS,
+          from_id: 'BANK',
+          from_type: 'BANK',
+          to_id: bob.id,
+          to_type: 'USER',
+          amount: 5,
+          category: 'QUEST_REWARD',
+          data: { data: { questType: 'SHARES' } },
+        },
+      ])
+    })
+
+    it('lists txns, newest first, with filters', async () => {
+      const toBob = await json<{ id: string; category: string }[]>(
+        await apiCall(bob, 'txns', { toId: bob.id })
+      )
+      // Bob's starting mana came last.
+      expect(toBob.map((t) => t.id).slice(1)).toEqual(['reward', 'gram'])
+      const notRewards = await json<{ id: string; category: string }[]>(
+        await apiCall(bob, 'txns', {
+          toId: bob.id,
+          ignoreCategories: ['QUEST_REWARD'],
+        })
+      )
+      expect(notRewards.map((t) => t.id)).toEqual(
+        toBob.filter((t) => t.id !== 'reward').map((t) => t.id)
+      )
+      expect(await json(await apiCall(bob, 'txns', { token: 'CASH' }))).toEqual(
+        []
+      )
+    })
+
+    it('lists managrams', async () => {
+      const grams = await json<{ id: string; amount: number }[]>(
+        await apiCall(bob, 'managrams', { toId: bob.id })
+      )
+      expect(grams).toMatchObject([{ id: 'gram', amount: 25 }])
+    })
+
+    it("lists a User's balance changes", async () => {
+      const changes = await json(
+        await apiCall(bob, 'get-balance-changes', { userId: bob.id })
+      )
+      expect(changes.length).toBeGreaterThan(0)
+    })
+  })
+
+  describe('leaderboards', () => {
+    beforeAll(async () => {
+      // A trigger keeps this table from user_portfolio_history; set the
+      // profits directly.
+      for (const [userId, profit] of [
+        [alice.id, 50],
+        [bob.id, -20],
+      ] as const)
+        await env.DB.prepare(
+          `insert into user_portfolio_history_latest
+             (user_id, ts, balance, investment_value, total_deposits, profit, last_calculated)
+           values (?, ?, 0, 0, 0, ?, ?)
+           on conflict (user_id) do update set profit = excluded.profit`
+        )
+          .bind(userId, now, profit, now)
+          .run()
+      await seed('user_contract_metrics', [
+        {
+          user_id: alice.id,
+          contract_id: 'resolved',
+          answer_id: null,
+          profit: 10,
+          data: { totalAmountInvested: 10, totalAmountSold: 2 },
+        },
+      ])
+    })
+
+    it('ranks by profit and loss', async () => {
+      const profit = await json(
+        await apiCall(bob, 'leaderboard', { kind: 'profit' })
+      )
+      expect(profit.slice(0, 2)).toEqual([
+        { userId: alice.id, score: 50 },
+        { userId: bob.id, score: -20 },
+      ])
+      const loss = await json(
+        await apiCall(bob, 'leaderboard', { kind: 'loss' })
+      )
+      expect(loss[0]).toEqual({ userId: bob.id, score: -20 })
+    })
+
+    it('ranks creators by traders and Users by volume', async () => {
+      await env.DB.prepare(
+        `update contracts set data = json_set(data, '$.uniqueBettorCount', 3) where id = 'resolved'`
+      ).run()
+      // Alice's market has no traders yet.
+      expect(
+        await json(await apiCall(bob, 'leaderboard', { kind: 'creator' }))
+      ).toEqual([
+        { userId: bob.id, score: 3 },
+        { userId: alice.id, score: null },
+      ])
+      expect(
+        await json(await apiCall(bob, 'leaderboard', { kind: 'volume' }))
+      ).toEqual([{ userId: alice.id, score: 12 }])
+    })
+
+    it('has no cash leaderboard', async () => {
+      expect(
+        await json(
+          await apiCall(bob, 'leaderboard', { kind: 'profit', token: 'CASH' })
+        )
+      ).toEqual([])
+    })
+  })
+
+  describe('leaving', () => {
+    it('asks for the username before deactivating', async () => {
+      await json(await apiCall(bob, 'me/delete', { username: 'alice' }), 400)
+    })
+
+    it('deactivates the User, signing them out everywhere', async () => {
+      await json(await apiCall(bob, 'me/delete', { username: 'bob' }))
+      const row = await one<{ deactivated_time: number | null }>(
+        `select deactivated_time from users where id = ?`,
+        bob.id
+      )
+      expect(row.deactivated_time).toEqual(expect.any(Number))
+      expect(
+        (
+          await one<{ n: number }>(
+            `select count(*) as n from auth_session where user_id = ?`,
+            bob.id
+          )
+        ).n
+      ).toBe(0)
+      await json(await apiCall(bob, 'me'), 401)
+
+      // No sign-in code goes out to a deactivated User.
+      const { before } = await requestCode('bob@example.test')
+      await settle()
+      expect(codesFor('bob@example.test')).toHaveLength(before)
+
+      // Their profile stays.
+      expect(
+        (await json(await apiCall(alice, 'user/by-id/:id', { id: bob.id })))
+          .username
+      ).toBe('bob')
+    })
+  })
+})

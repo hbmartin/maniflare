@@ -1,6 +1,6 @@
 import { LiquidityProvision } from 'common/liquidity-provision'
 import { useEffect, useState } from 'react'
-import { getLiquidityDocs } from 'web/lib/supabase/liquidity'
+import { api } from 'web/lib/api/api'
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import { useIsPageVisible } from './use-page-visible'
 
@@ -17,16 +17,14 @@ export const useLiquidity = (contractId: string, revision?: string) => {
 
   useEffect(() => {
     if (isPageVisible) {
-      getLiquidityDocs(contractId).then(setLiquidities)
+      api('market/:id/liquidity', { id: contractId }).then(setLiquidities)
     }
   }, [contractId, isPageVisible, revision])
 
   useApiSubscription({
     topics: [`contract/${contractId}/new-subsidy`],
     onBroadcast: () => {
-      getLiquidityDocs(contractId).then((liqs) => {
-        if (liqs) setLiquidities(liqs)
-      })
+      api('market/:id/liquidity', { id: contractId }).then(setLiquidities)
     },
   })
 
