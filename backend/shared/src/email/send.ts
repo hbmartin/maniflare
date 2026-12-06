@@ -9,8 +9,10 @@ import {
   type EmailTemplate,
 } from './templates'
 
-// Sending email through Cloudflare Email Service, from EMAIL_FROM. Local
-// development and tests opt in to logging with EMAIL_DELIVERY=log.
+// Sending email through Cloudflare Email Service, from EMAIL_FROM. Without
+// EMAIL_FROM (or with EMAIL_DELIVERY=log) emails are written to Workers Logs
+// instead: that's how an instance deployed before it had a sender signs in,
+// and what local development and the tests read.
 //
 // Notification emails go through the email queue, one message per
 // recipient, so a burst of them is sent at the pace the service allows and a
@@ -35,7 +37,16 @@ export type QueuedEmail = EmailJob | { digestId: string }
 
 export const DEFAULT_INSTANCE_NAME = 'Maniflare'
 
-export const emailLogMode = (env: Env) => env.EMAIL_DELIVERY === 'log'
+export const emailLogMode = (env: Env) =>
+  env.EMAIL_DELIVERY === 'log' || !env.EMAIL_FROM?.trim() || !env.EMAIL
+
+/** Why a deployed instance logs emails, unless EMAIL_DELIVERY=log asked to. */
+export function emailLogWarning(env: Env) {
+  if (env.EMAIL_DELIVERY === 'log') return undefined
+  if (!env.EMAIL_FROM?.trim()) return 'EMAIL_FROM is not set'
+  if (!env.EMAIL) return 'The EMAIL binding is missing'
+  return undefined
+}
 
 export function renderEmail(job: EmailJob, instanceName: string) {
   const body = TEMPLATES[job.template](job.data, instanceName)
@@ -65,7 +76,8 @@ export function unsubscribeHeaders(url: string | undefined) {
 export async function deliverEmail(env: Env, job: EmailJob) {
   const instanceName = env.INSTANCE_NAME?.trim() || DEFAULT_INSTANCE_NAME
   const { html, text } = renderEmail(job, instanceName)
-  if (emailLogMode(env)) {
+  const from = env.EMAIL_FROM?.trim()
+  if (emailLogMode(env) || !env.EMAIL || !from) {
     console.log(
       JSON.stringify({
         message: 'email',
@@ -73,13 +85,10 @@ export async function deliverEmail(env: Env, job: EmailJob) {
         subject: job.subject,
         template: job.template,
         text,
+        warning: emailLogWarning(env),
       })
     )
     return
-  }
-  const from = env.EMAIL_FROM?.trim()
-  if (!from || !env.EMAIL) {
-    throw new Error('Email Sending requires EMAIL_FROM and the EMAIL binding')
   }
   await env.EMAIL.send({
     from: {

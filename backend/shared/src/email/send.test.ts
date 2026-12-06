@@ -149,36 +149,43 @@ describe('deliverEmail', () => {
     expect(sent[0].text).toContain('View market')
   })
 
-  it('writes the email to the log when explicitly configured', async () => {
+  it('writes the email to the log in log mode, without a warning', async () => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => {})
     try {
-      const { env, sent } = fakeEnv({
-        EMAIL_DELIVERY: 'log',
-        EMAIL_FROM: undefined,
-      })
+      const { env, sent } = fakeEnv({ EMAIL_DELIVERY: 'log' })
       await deliverEmail(env, job())
       expect(sent).toHaveLength(0)
       expect(log).toHaveBeenCalledTimes(1)
-      expect(JSON.parse(log.mock.calls[0][0])).toMatchObject({
+      const line = JSON.parse(log.mock.calls[0][0])
+      expect(line).toMatchObject({
         message: 'email',
         to: 'ann@example.test',
         subject: 'Resolved YES',
       })
+      expect(line).not.toHaveProperty('warning')
     } finally {
       log.mockRestore()
     }
   })
 
-  it('fails without email configuration and keeps the message out of logs', async () => {
+  it('writes the email to the log, with a warning, without a sender', async () => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => {})
     try {
-      for (const overrides of [{ EMAIL_FROM: '  ' }, { EMAIL: undefined }]) {
-        const { env } = fakeEnv(overrides)
-        await expect(deliverEmail(env, job())).rejects.toThrow(
-          'Email Sending requires EMAIL_FROM and the EMAIL binding'
-        )
+      for (const [overrides, warning] of [
+        [{ EMAIL_FROM: undefined }, 'EMAIL_FROM is not set'],
+        [{ EMAIL_FROM: '  ' }, 'EMAIL_FROM is not set'],
+        [{ EMAIL: undefined }, 'The EMAIL binding is missing'],
+      ] as const) {
+        log.mockClear()
+        const { env, sent } = fakeEnv(overrides)
+        await deliverEmail(env, job())
+        expect(sent).toHaveLength(0)
+        expect(JSON.parse(log.mock.calls[0][0])).toMatchObject({
+          message: 'email',
+          to: 'ann@example.test',
+          warning,
+        })
       }
-      expect(log).not.toHaveBeenCalled()
     } finally {
       log.mockRestore()
     }

@@ -15,9 +15,20 @@
     "bindings": [{ "name": "SETUP_SESSIONS", "class_name": "SetupSession" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SetupSession"] }],
+  // Each setup start creates a session Durable Object, so starts are limited
+  // per client address.
+  "ratelimits": [
+    {
+      "name": "START_LIMIT",
+      "namespace_id": "1001",
+      "simple": { "limit": 10, "period": 60 }
+    }
+  ],
+  // Invocation logs and traces would record request URLs, and the OAuth
+  // callback's URL carries the authorization code.
   "observability": {
     "enabled": true,
     "logs": { "invocation_logs": false },
-    "traces": { "enabled": true, "head_sampling_rate": 0.05 }
+    "traces": { "enabled": false }
   }
 }

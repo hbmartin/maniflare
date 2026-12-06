@@ -82,7 +82,7 @@
   "cloudflare": {
     "bindings": {
       "BETTER_AUTH_SECRET": {
-        "description": "Signs sessions. Paste the random value from Maniflare sender setup, or generate a random string of at least 32 characters."
+        "description": "Signs sessions. A random string of at least 32 characters: run `openssl rand -hex 32`, or paste the value the Maniflare installer generated."
       },
       "INITIAL_ADMIN_EMAILS": {
         "description": "Enter the inbox you will use for the first admin sign-in. Separate multiple addresses with commas."
@@ -94,7 +94,7 @@
         "description": "An IANA timezone, such as `Europe/London`: when a day starts for streaks, quests and free loans, and the clock daily jobs keep."
       },
       "EMAIL_FROM": {
-        "description": "Paste the sender address from Maniflare sender setup. It must be in an Email Sending domain on this Cloudflare account."
+        "description": "The address emails are sent from, on a domain set up for [Email Sending](https://developers.cloudflare.com/email-service/) in this account, such as `no-reply@maniflare-mail.example.com`. The Maniflare installer shows it."
       }
     }
   }

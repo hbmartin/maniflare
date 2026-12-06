@@ -1,3 +1,5 @@
+import path from 'node:path'
+
 import { cloudflareTest } from '@cloudflare/vitest-plugin'
 import { defineConfig } from 'vitest/config'
 
@@ -5,7 +7,7 @@ export default defineConfig({
   plugins: [
     cloudflareTest({
       wrangler: {
-        configPath: new URL('./wrangler.jsonc', import.meta.url).pathname,
+        configPath: path.join(import.meta.dirname, 'wrangler.jsonc'),
       },
       miniflare: {
         bindings: {

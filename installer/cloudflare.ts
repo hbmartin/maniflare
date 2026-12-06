@@ -16,7 +16,7 @@ type SendingDomain = { name: string; tag: string; enabled: boolean }
 type ApiResult<T> = {
   success: boolean
   result: T
-  result_info?: { total_pages?: number }
+  result_info?: { total_pages?: number; cursor?: string | null }
 }
 
 export class CloudflareError extends Error {
@@ -24,6 +24,13 @@ export class CloudflareError extends Error {
     super('Cloudflare could not complete the request')
   }
 }
+
+// A parse error quotes the body, which can hold credentials: report only
+// that the response was unusable.
+const json = <T>(response: Response) =>
+  response.json<T>().catch(() => {
+    throw new CloudflareError(502)
+  })
 
 export function randomToken() {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
@@ -66,7 +73,9 @@ export async function exchangeCode(
 ): Promise<OAuthToken> {
   const response = await fetch(dashboard + '/oauth2/token', {
     method: 'POST',
-    redirect: 'error',
+    // Workers support only `follow` and `manual`. A redirect is not ok, so
+    // it fails below like any other unexpected response.
+    redirect: 'manual',
     signal: AbortSignal.timeout(12_000),
     body: new URLSearchParams({
       grant_type: 'authorization_code',
@@ -78,10 +87,10 @@ export async function exchangeCode(
     }),
   })
   if (!response.ok) throw new CloudflareError(response.status)
-  const { access_token, expires_in } = await response.json<{
+  const { access_token, expires_in } = await json<{
     access_token?: string
     expires_in?: number
-  }>()
+  }>(response)
   if (!access_token || !expires_in || expires_in <= 0) {
     throw new CloudflareError(502)
   }
@@ -98,7 +107,7 @@ async function cloudflare<T>(
 ): Promise<ApiResult<T>> {
   const response = await fetch(api + path, {
     method: body ? 'POST' : 'GET',
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(12_000),
     headers: {
       Authorization: 'Bearer ' + token,
@@ -107,7 +116,7 @@ async function cloudflare<T>(
     body: body && JSON.stringify(body),
   })
   if (!response.ok) throw new CloudflareError(response.status)
-  const result = await response.json<ApiResult<T>>()
+  const result = await json<ApiResult<T>>(response)
   if (!result.success) throw new CloudflareError(502)
   return result
 }
@@ -134,10 +143,16 @@ export async function enableSender(token: string, zone: Zone) {
   const path =
     '/zones/' + encodeURIComponent(zone.id) + '/email/sending/subdomains'
   const name = senderDomain(zone)
-  const findDomain = async () =>
-    (await cloudflare<SendingDomain[]>(token, path)).result.find(
-      (domain) => domain.name === name
-    )
+  const findDomain = async () => {
+    let cursor: string | null | undefined
+    do {
+      const query = cursor ? '?cursor=' + encodeURIComponent(cursor) : ''
+      const response = await cloudflare<SendingDomain[]>(token, path + query)
+      const domain = response.result.find((entry) => entry.name === name)
+      if (domain) return domain
+      cursor = response.result_info?.cursor
+    } while (cursor)
+  }
   const existing = await findDomain()
   if (existing) return existing.enabled
 
