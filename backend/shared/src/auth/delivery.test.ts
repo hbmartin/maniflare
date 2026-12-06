@@ -18,10 +18,13 @@ describe('sign-in code delivery', () => {
   it('keeps codes out of logs when delivery is unavailable or fails', async () => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => {})
     const errors = jest.spyOn(console, 'error').mockImplementation(() => {})
-    const send = jest.fn().mockRejectedValue(new Error('Rejected code ' + code))
+    const send = jest.fn().mockRejectedValue(
+      Object.assign(new Error('Rejected code ' + code), {
+        code: 'E_SENDER_DOMAIN_NOT_AVAILABLE',
+      })
+    )
 
     const bindings: Partial<Env>[] = [
-      {},
       { EMAIL_FROM: sender },
       { EMAIL_FROM: sender, EMAIL: { send } },
     ]
@@ -33,8 +36,32 @@ describe('sign-in code delivery', () => {
 
     expect(send).toHaveBeenCalledTimes(1)
     expect(log).not.toHaveBeenCalled()
-    expect(errors).toHaveBeenCalledTimes(3)
+    expect(errors.mock.calls.map(([line]) => JSON.parse(line))).toEqual([
+      expect.objectContaining({
+        to: recipient,
+        error: 'EmailConfigurationError',
+        missingBinding: 'EMAIL',
+      }),
+      expect.objectContaining({
+        to: recipient,
+        error: 'Error',
+        code: 'E_SENDER_DOMAIN_NOT_AVAILABLE',
+      }),
+    ])
     expect(JSON.stringify(errors.mock.calls)).not.toContain(code)
+  })
+
+  // An instance deployed before EMAIL_FROM was required keeps an empty one,
+  // and its Operator signs in with the code from the logs.
+  it('writes the code, with a warning, while EMAIL_FROM is not set', async () => {
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+    await deliverSignInCode({ EMAIL_FROM: '' } as Env, recipient, code)
+    expect(JSON.parse(log.mock.calls[0][0])).toEqual({
+      message: 'sign-in code',
+      email: recipient,
+      code,
+      warning: 'EMAIL_FROM is not set',
+    })
   })
 
   it('writes the code when local log delivery is explicitly selected', async () => {

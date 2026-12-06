@@ -9,8 +9,10 @@ import {
   type EmailTemplate,
 } from './templates'
 
-// Send email through Cloudflare Email Service. Local development and tests
-// explicitly set EMAIL_DELIVERY=log to read messages from Wrangler.
+// Sending email through Cloudflare Email Service, from EMAIL_FROM. Without
+// EMAIL_FROM (or with EMAIL_DELIVERY=log) emails are written to Workers Logs
+// instead: that's how an instance deployed before it had a sender signs in,
+// and what local development and the tests read.
 //
 // Notification emails go through the email queue, one message per
 // recipient, so a burst of them is sent at the pace the service allows and a
@@ -35,12 +37,33 @@ export type QueuedEmail = EmailJob | { digestId: string }
 
 export const DEFAULT_INSTANCE_NAME = 'Maniflare'
 
-export const emailLogMode = (env: Env) => env.EMAIL_DELIVERY === 'log'
+export const emailLogMode = (env: Env) =>
+  env.EMAIL_DELIVERY === 'log' || !env.EMAIL_FROM?.trim()
 
+/** Why a deployed instance logs emails, unless EMAIL_DELIVERY=log asked to. */
+export const emailLogWarning = (env: Env) =>
+  emailLogMode(env) && env.EMAIL_DELIVERY !== 'log'
+    ? 'EMAIL_FROM is not set'
+    : undefined
+
+/** EMAIL_FROM is set but the EMAIL binding is missing: nothing can be sent. */
 export class EmailConfigurationError extends Error {
-  constructor(readonly missingBinding: 'EMAIL_FROM' | 'EMAIL') {
+  constructor(readonly missingBinding: 'EMAIL') {
     super(`Email Sending requires ${missingBinding}`)
     this.name = 'EmailConfigurationError'
+  }
+}
+
+/** What a failed send may log. Never the message: it can quote the email. */
+export function sendFailureFields(err: unknown) {
+  return {
+    error: err instanceof Error ? err.name : typeof err,
+    code:
+      typeof err === 'object' && err !== null && 'code' in err
+        ? err.code
+        : undefined,
+    missingBinding:
+      err instanceof EmailConfigurationError ? err.missingBinding : undefined,
   }
 }
 
@@ -72,7 +95,8 @@ export function unsubscribeHeaders(url: string | undefined) {
 export async function deliverEmail(env: Env, job: EmailJob) {
   const instanceName = env.INSTANCE_NAME?.trim() || DEFAULT_INSTANCE_NAME
   const { html, text } = renderEmail(job, instanceName)
-  if (emailLogMode(env)) {
+  const from = env.EMAIL_FROM?.trim()
+  if (emailLogMode(env) || !from) {
     console.log(
       JSON.stringify({
         message: 'email',
@@ -80,12 +104,11 @@ export async function deliverEmail(env: Env, job: EmailJob) {
         subject: job.subject,
         template: job.template,
         text,
+        warning: emailLogWarning(env),
       })
     )
     return
   }
-  const from = env.EMAIL_FROM?.trim()
-  if (!from) throw new EmailConfigurationError('EMAIL_FROM')
   if (!env.EMAIL) throw new EmailConfigurationError('EMAIL')
 
   await env.EMAIL.send({
@@ -157,7 +180,7 @@ export async function queueEmails(jobs: EmailJob[]) {
   }
   for (const job of jobs) {
     await deliverEmail(env, job).catch((err) =>
-      log.error('email not sent', { to: job.to, err })
+      log.error('email not sent', { to: job.to, ...sendFailureFields(err) })
     )
   }
 }
