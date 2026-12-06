@@ -70,6 +70,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm run test:worker
 
+      - name: Test the deployment installer
+        if: ${{ !cancelled() }}
+        run: pnpm run test:installer
+
       - name: Build the Worker
         if: ${{ !cancelled() }}
         run: pnpm run build

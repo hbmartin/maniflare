@@ -9,6 +9,10 @@ BETTER_AUTH_SECRET=
 # without an Invitation.
 INITIAL_ADMIN_EMAILS=
 
+# Deployment: the sender address from Cloudflare Email Sending setup.
+# Local dev scripts explicitly write messages to their logs instead.
+EMAIL_FROM=
+
 # Optional: a Giphy API key turns on GIF search in the editor.
 # GIPHY_KEY=
 
@@ -16,7 +20,3 @@ INITIAL_ADMIN_EMAILS=
 # derived from BETTER_AUTH_SECRET, so changing that secret breaks the links
 # in emails already sent.
 # UNSUBSCRIBE_SIGNING_KEY=
-
-# Local development only: write emails to the terminal even when EMAIL_FROM
-# is set in wrangler.jsonc. (With EMAIL_FROM empty they are anyway.)
-# EMAIL_DELIVERY=log

@@ -58,8 +58,7 @@
     ]
   },
   // Cloudflare Email Service. Emails are sent from EMAIL_FROM (below), an
-  // address on a domain set up for Email Sending; until it's set, they are
-  // written to the logs.
+  // address on a domain set up for Email Sending.
   "send_email": [{ "name": "EMAIL" }],
   // What track() records: events, by name, user and market.
   "analytics_engine_datasets": [
@@ -70,7 +69,9 @@
   "limits": { "cpu_ms": 300000 },
   // Set with `wrangler secret put`, or prompted for by the Deploy button.
   // INITIAL_ADMIN_EMAILS is a comma-separated list of the Operator's emails.
-  "secrets": { "required": ["BETTER_AUTH_SECRET", "INITIAL_ADMIN_EMAILS"] },
+  "secrets": {
+    "required": ["BETTER_AUTH_SECRET", "INITIAL_ADMIN_EMAILS", "EMAIL_FROM"]
+  },
   // Deploying sets these, so change them here rather than in the dashboard.
   // Optional, unset here: INSTANCE_URL (the address in links that scheduled
   // jobs' emails carry; otherwise the address requests last came to) and
@@ -79,9 +80,7 @@
     "INSTANCE_NAME": "Maniflare",
     // An IANA timezone: where a day starts for streaks, quests and loans,
     // and the clock daily jobs keep.
-    "INSTANCE_TIMEZONE": "America/Los_Angeles",
-    // Empty: emails are written to the logs.
-    "EMAIL_FROM": ""
+    "INSTANCE_TIMEZONE": "America/Los_Angeles"
   },
   "observability": {
     "enabled": true,

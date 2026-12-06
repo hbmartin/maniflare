@@ -6,10 +6,8 @@ import type { Env } from 'shared/runtime/env'
 import { OTP_TTL_SECONDS } from './options'
 
 // Sign-in codes and Invitations, sent at once rather than queued, so a
-// failure reaches whoever asked. Without EMAIL_FROM (or with
-// EMAIL_DELIVERY=log) they are written to Workers Logs, in the lines below:
-// that's how a new instance's Operator signs in, and what the end-to-end
-// tests read.
+// failure reaches whoever asked. Local development and end-to-end tests
+// explicitly enable EMAIL_DELIVERY=log to read messages from Wrangler.
 
 const send = async (what: string, to: string, run: () => Promise<void>) => {
   try {

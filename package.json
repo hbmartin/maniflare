@@ -3,10 +3,10 @@
   "private": true,
   "scripts": {
     "dev": "pnpm run db:migrate:local && concurrently -k -n api,web -c cyan,magenta \"pnpm run dev:api\" \"pnpm run dev:web\"",
-    "dev:api": "wrangler dev worker/api-only.ts --test-scheduled",
+    "dev:api": "wrangler dev worker/api-only.ts --test-scheduled --var EMAIL_DELIVERY:log",
     "dev:web": "NEXT_PUBLIC_WS_URL=ws://localhost:8787/ws pnpm --dir web run serve",
     "build": "pnpm run build:web",
-    "preview": "wrangler dev --test-scheduled",
+    "preview": "wrangler dev --test-scheduled --var EMAIL_DELIVERY:log",
     "deploy": "node scripts/deploy.mjs",
     "check:bundle": "node scripts/check-bundle.mjs",
     "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
@@ -16,13 +16,13 @@
     "typecheck:web": "tsc --pretty --project web/tsconfig.json --noEmit",
     "typecheck:api": "tsc --pretty --project backend/api/tsconfig.json --noEmit --skipLibCheck",
     "typecheck:scheduler": "tsc --pretty --project backend/scheduler/tsconfig.json --noEmit --skipLibCheck",
-    "typecheck": "pnpm run typecheck:web && pnpm run typecheck:api && pnpm run typecheck:scheduler && pnpm run typecheck:worker && pnpm run typecheck:e2e",
+    "typecheck": "pnpm run typecheck:web && pnpm run typecheck:api && pnpm run typecheck:scheduler && pnpm run typecheck:worker && pnpm run typecheck:e2e && pnpm run typecheck:installer",
     "typecheck:e2e": "tsc -p e2e/tsconfig.json",
     "lint:common": "pnpm --dir common run verify:dir",
     "lint:web": "pnpm --dir web run lint",
     "lint:api": "pnpm --dir backend/api run verify:dir",
     "lint:shared": "pnpm --dir backend/shared run verify:dir",
-    "lint:others": "eslint .eslintrc.js .eslintrc.base.js drizzle.config.ts backend/scheduler worker client-common e2e scripts --ext .ts,.tsx,.mts,.mjs,.js --max-warnings 0",
+    "lint:others": "eslint .eslintrc.js .eslintrc.base.js drizzle.config.ts backend/scheduler worker installer client-common e2e scripts --ext .ts,.tsx,.mts,.mjs,.js --max-warnings 0",
     "lint": "pnpm run lint:common && pnpm run lint:api && pnpm run lint:shared && pnpm run lint:web && pnpm run lint:others",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
@@ -41,7 +41,10 @@
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
     "build:web": "pnpm --dir web run build:cloudflare",
     "types:worker": "wrangler types worker/worker-configuration.d.ts",
-    "test:e2e": "playwright test --config e2e/playwright.config.ts"
+    "test:e2e": "playwright test --config e2e/playwright.config.ts",
+    "types:installer": "wrangler types --config installer/wrangler.jsonc --env-interface InstallerEnv --strict-vars=false installer/worker-configuration.d.ts",
+    "typecheck:installer": "pnpm run types:installer && tsc -p installer/tsconfig.json",
+    "test:installer": "vitest run --config installer/vitest.config.mts"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx,mjs,mts}": [
@@ -79,10 +82,10 @@
   "cloudflare": {
     "bindings": {
       "BETTER_AUTH_SECRET": {
-        "description": "Signs sessions. A random string of 32 or more characters: run `openssl rand -hex 32`."
+        "description": "Signs sessions. Paste the random value from Maniflare sender setup, or generate a random string of at least 32 characters."
       },
       "INITIAL_ADMIN_EMAILS": {
-        "description": "Your email address (separate several with commas). Each signs in as an Admin without an Invitation. Until email sending is set up, sign-in codes are written to the Worker's logs: open the Worker in the dashboard and choose **Observability**."
+        "description": "Enter the inbox you will use for the first admin sign-in. Separate multiple addresses with commas."
       },
       "INSTANCE_NAME": {
         "description": "The name shown in the header, page titles and emails."
@@ -91,7 +94,7 @@
         "description": "An IANA timezone, such as `Europe/London`: when a day starts for streaks, quests and free loans, and the clock daily jobs keep."
       },
       "EMAIL_FROM": {
-        "description": "Leave empty to start: emails are written to the logs. Once a domain is set up for [Email Sending](https://developers.cloudflare.com/email-service/), an address on it, such as `no-reply@example.com`."
+        "description": "Paste the sender address from Maniflare sender setup. It must be in an Email Sending domain on this Cloudflare account."
       }
     }
   }

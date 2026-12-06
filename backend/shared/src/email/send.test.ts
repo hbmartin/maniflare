@@ -149,23 +149,36 @@ describe('deliverEmail', () => {
     expect(sent[0].text).toContain('View market')
   })
 
-  it('writes the email to the log without EMAIL_FROM, or in log mode', async () => {
+  it('writes the email to the log when explicitly configured', async () => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => {})
     try {
-      for (const overrides of [
-        { EMAIL_FROM: undefined },
-        { EMAIL_DELIVERY: 'log' as const },
-      ]) {
-        const { env, sent } = fakeEnv(overrides)
-        await deliverEmail(env, job())
-        expect(sent).toHaveLength(0)
-      }
-      expect(log).toHaveBeenCalledTimes(2)
+      const { env, sent } = fakeEnv({
+        EMAIL_DELIVERY: 'log',
+        EMAIL_FROM: undefined,
+      })
+      await deliverEmail(env, job())
+      expect(sent).toHaveLength(0)
+      expect(log).toHaveBeenCalledTimes(1)
       expect(JSON.parse(log.mock.calls[0][0])).toMatchObject({
         message: 'email',
         to: 'ann@example.test',
         subject: 'Resolved YES',
       })
+    } finally {
+      log.mockRestore()
+    }
+  })
+
+  it('fails without email configuration and keeps the message out of logs', async () => {
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      for (const overrides of [{ EMAIL_FROM: '  ' }, { EMAIL: undefined }]) {
+        const { env } = fakeEnv(overrides)
+        await expect(deliverEmail(env, job())).rejects.toThrow(
+          'Email Sending requires EMAIL_FROM and the EMAIL binding'
+        )
+      }
+      expect(log).not.toHaveBeenCalled()
     } finally {
       log.mockRestore()
     }

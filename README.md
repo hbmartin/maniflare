@@ -6,12 +6,9 @@ a fork of [Manifold](https://github.com/manifoldmarkets/manifold): Markets
 and limit orders, comments, Topics, leagues, quests and achievements, loans,
 bounties and managrams. Nobody signs up: an Admin sends Invitations.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/hbmartin/maniflare)
-
-It needs the Workers Paid plan, and a domain on Cloudflare to send email.
-Before email is set up, sign-in codes are written to the Worker's logs. See
-[self-hosting](./dev-docs/self-hosting.md) for the first sign-in, a custom
-domain, email and the settings.
+Self-hosting requires Workers Paid, R2 and a domain that uses Cloudflare DNS.
+See the [deployment guide](./dev-docs/self-hosting.md) for account setup,
+Workers Builds and the first admin sign-in.
 
 ## How it runs
 

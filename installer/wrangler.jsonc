@@ -1,0 +1,23 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "maniflare-installer",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-06",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "INSTALLER_ORIGIN": "",
+    "DEPLOY_REPOSITORY": "https://github.com/hbmartin/maniflare",
+    "CLOUDFLARE_CLIENT_ID": ""
+  },
+  "secrets": { "required": ["CLOUDFLARE_CLIENT_SECRET"] },
+  "durable_objects": {
+    "bindings": [{ "name": "SETUP_SESSIONS", "class_name": "SetupSession" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SetupSession"] }],
+  "observability": {
+    "enabled": true,
+    "logs": { "invocation_logs": false },
+    "traces": { "enabled": true, "head_sampling_rate": 0.05 }
+  }
+}

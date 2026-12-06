@@ -9,9 +9,8 @@ import {
   type EmailTemplate,
 } from './templates'
 
-// Sending email through Cloudflare Email Service, from EMAIL_FROM. Without
-// EMAIL_FROM (or with EMAIL_DELIVERY=log) emails are written to Workers Logs
-// instead, which is how a fresh instance's Operator first signs in.
+// Sending email through Cloudflare Email Service, from EMAIL_FROM. Local
+// development and tests opt in to logging with EMAIL_DELIVERY=log.
 //
 // Notification emails go through the email queue, one message per
 // recipient, so a burst of them is sent at the pace the service allows and a
@@ -36,8 +35,7 @@ export type QueuedEmail = EmailJob | { digestId: string }
 
 export const DEFAULT_INSTANCE_NAME = 'Maniflare'
 
-export const emailLogMode = (env: Env) =>
-  env.EMAIL_DELIVERY === 'log' || !env.EMAIL_FROM || !env.EMAIL
+export const emailLogMode = (env: Env) => env.EMAIL_DELIVERY === 'log'
 
 export function renderEmail(job: EmailJob, instanceName: string) {
   const body = TEMPLATES[job.template](job.data, instanceName)
@@ -67,7 +65,7 @@ export function unsubscribeHeaders(url: string | undefined) {
 export async function deliverEmail(env: Env, job: EmailJob) {
   const instanceName = env.INSTANCE_NAME?.trim() || DEFAULT_INSTANCE_NAME
   const { html, text } = renderEmail(job, instanceName)
-  if (emailLogMode(env) || !env.EMAIL || !env.EMAIL_FROM) {
+  if (emailLogMode(env)) {
     console.log(
       JSON.stringify({
         message: 'email',
@@ -79,9 +77,13 @@ export async function deliverEmail(env: Env, job: EmailJob) {
     )
     return
   }
+  const from = env.EMAIL_FROM?.trim()
+  if (!from || !env.EMAIL) {
+    throw new Error('Email Sending requires EMAIL_FROM and the EMAIL binding')
+  }
   await env.EMAIL.send({
     from: {
-      email: env.EMAIL_FROM,
+      email: from,
       name: job.fromName ? `${job.fromName} on ${instanceName}` : instanceName,
     },
     to: job.to,
