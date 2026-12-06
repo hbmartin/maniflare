@@ -80,9 +80,11 @@ run any job from **Admin → Scheduled jobs**.
 | `pnpm typecheck`        | Web, API and scheduler.                                                        |
 | `pnpm typecheck:worker` | The Worker and its tests, with types from `wrangler types`.                    |
 | `pnpm lint`             | ESLint on common, API and shared.                                              |
-| `pnpm test`             | Jest: common, and backend SQL on node:sqlite with every migration.             |
+| `pnpm test`             | Common, backend SQL, web, and bundle-check script tests.                       |
 | `pnpm test:worker`      | Vitest in workerd: every endpoint, the Durable Objects, jobs and email.        |
 | `pnpm test:e2e`         | Playwright against the built Worker (`pnpm build` first).                      |
 | `pnpm check:bundle`     | The deploy bundle's size, and that no import was dropped (`pnpm build` first). |
+
+The bundle check runs on Linux and macOS.
 
 The pre-commit hook runs ESLint and Prettier on staged files.
