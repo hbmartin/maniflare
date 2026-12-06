@@ -9,6 +9,7 @@ Our code is all Typescript and split into a few packages. At the top level, ther
 - worker (the Cloudflare Worker's entry points, Durable Object and Workflow classes, and the Worker tests)
 - migrations (D1 migrations)
 - e2e (Playwright tests against the built Worker)
+- installer (a separate Worker that sets up Email Sending for a new instance, then hands off to the Deploy button; it imports nothing from the other packages)
 
 Common has lots of type definitions for our data structures, like Contract and User. It also contains many useful utility functions. We try not to add package dependencies to common.
 
