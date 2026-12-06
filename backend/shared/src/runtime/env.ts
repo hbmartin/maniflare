@@ -36,10 +36,11 @@ export interface Env {
   INITIAL_ADMIN_EMAILS?: string
   /**
    * The address emails are sent from, on a domain set up for Cloudflare
-   * Email Sending. Required in deployment, optional for local log mode.
+   * Email Sending. Without it, emails (sign-in codes too) are written to
+   * Workers Logs instead.
    */
   EMAIL_FROM?: string
-  /** `log` explicitly enables local-development and test logging. */
+  /** `log` writes emails to the logs even when EMAIL_FROM is set. */
   EMAIL_DELIVERY?: 'log' | 'email'
   /** Signs unsubscribe links. Defaults to one derived from BETTER_AUTH_SECRET. */
   UNSUBSCRIBE_SIGNING_KEY?: string
