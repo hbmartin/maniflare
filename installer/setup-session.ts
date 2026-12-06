@@ -11,7 +11,8 @@ type Pending = {
   expiresAt: number
 }
 
-export type SenderSelection = { id: string; zone: Zone }
+/** A domain chosen for sending, and how its last check failed, if it did. */
+export type SenderSelection = { id: string; zone: Zone; failure?: 403 | 502 }
 
 type Setup =
   | { stage: 'authorizing'; pending: Pending; expiresAt: number }
@@ -93,6 +94,18 @@ export class SetupSession extends DurableObject<InstallerEnv> {
       const setup = await txn.get<Setup>(key)
       if (!isCurrentSelection(setup, selectionId)) return
       await txn.put<Setup>(key, { ...setup, selection: undefined })
+    })
+  }
+
+  /** Keeps the last check's failure, so a reload still shows it. */
+  async recordCheck(selectionId: string, failure?: 403 | 502) {
+    await this.ctx.storage.transaction(async (txn) => {
+      const setup = await txn.get<Setup>(key)
+      if (!isCurrentSelection(setup, selectionId)) return
+      await txn.put<Setup>(key, {
+        ...setup,
+        selection: { ...setup.selection, failure },
+      })
     })
   }
 

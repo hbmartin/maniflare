@@ -36,7 +36,9 @@ export async function queueMovementDigests(ids: string[]) {
   }
   for (const id of ids) {
     if ((await deliverMovementDigest(env, id)) !== undefined)
-      throw new Error('Movement digest provider requested a retry')
+      throw new Error(
+        'Movement digests deferred: email is rate limited or unavailable; the rest stay pending for the next run'
+      )
   }
 }
 

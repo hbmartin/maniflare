@@ -372,10 +372,10 @@ test.each([zone, otherZone])(
 
     await stub.complete(previous.id)
     await stub.deselect(previous.id)
-    expect(await stub.current()).toMatchObject({
-      stage: 'authorized',
-      selection: current,
-    })
+    await stub.recordCheck(previous.id, 403)
+    const setup = await stub.current()
+    expect(setup).toMatchObject({ stage: 'authorized' })
+    expect(setup?.stage === 'authorized' && setup.selection).toEqual(current)
     await stub.complete(current.id)
     expect(await stub.current()).toEqual({
       stage: 'ready',
@@ -384,6 +384,53 @@ test.each([zone, otherZone])(
     })
   }
 )
+
+test('a failed check shows after a reload until a check succeeds', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  mockCloudflare({
+    list: (_, reads) =>
+      reads === 2
+        ? new Response(null, { status: 403 })
+        : envelope(reads === 1 ? [] : [sender(false)]),
+  })
+  const { cookie } = await connect()
+  expect(
+    (await request('/sender', { cookie, body: selectZone() })).status
+  ).toBe(303)
+  const selectionId = getSelectionId(
+    await (await request('/setup', { cookie })).text()
+  )
+  const check = () =>
+    request('/sender', { cookie, body: { action: 'check', selectionId } })
+
+  expect((await check()).status).toBe(403)
+  const failed = await request('/setup', { cookie })
+  expect(failed.status).toBe(403)
+  expect(await failed.text()).toContain('reconnect Cloudflare')
+
+  expect((await check()).headers.get('Location')).toBe('/setup')
+  const waiting = await request('/setup', { cookie })
+  expect(waiting.status).toBe(200)
+  expect(await waiting.text()).toContain('Waiting for Email Sending')
+})
+
+test('another domain is refused while one is being set up', async () => {
+  const { calls } = mockCloudflare({ zones: [zone, otherZone] })
+  const { cookie } = await connect()
+  expect(
+    (await request('/sender', { cookie, body: selectZone() })).status
+  ).toBe(303)
+  const refused = await request('/sender', {
+    cookie,
+    body: selectZone(otherZone.id),
+  })
+  expect(refused.status).toBe(409)
+  expect(await refused.text()).toContain('href="/setup"')
+  const again = await request('/sender', { cookie, body: selectZone() })
+  expect(again.headers.get('Location')).toBe('/setup')
+  expect(await (await request('/setup', { cookie })).text()).toContain(domain)
+  expect(calls).toMatchObject({ list: 1, create: 1 })
+})
 
 test('a stale sender form leaves the current selection pending', async () => {
   const { calls } = mockCloudflare()

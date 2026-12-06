@@ -167,31 +167,48 @@ describe('deliverEmail', () => {
         to: 'ann@example.test',
         subject: 'Resolved YES',
       })
+      expect(line).not.toHaveProperty('warning')
     } finally {
       log.mockRestore()
     }
   })
 
-  it.each([
-    [{ EMAIL_FROM: undefined }, 'EMAIL_FROM'],
-    [{ EMAIL_FROM: '  ' }, 'EMAIL_FROM'],
-    [{ EMAIL: undefined, EMAIL_DELIVERY: 'email' as const }, 'EMAIL'],
-  ])(
-    'fails with %j and keeps the message out of logs',
-    async (overrides, missingBinding) => {
+  // An instance deployed before EMAIL_FROM was required keeps an empty one.
+  it.each([{ EMAIL_FROM: undefined }, { EMAIL_FROM: '  ' }])(
+    'writes the email to the log, with a warning, given %j',
+    async (overrides) => {
       const log = jest.spyOn(console, 'log').mockImplementation(() => {})
       try {
         const { env, sent } = fakeEnv(overrides)
-        const delivery = deliverEmail(env, job())
-        await expect(delivery).rejects.toBeInstanceOf(EmailConfigurationError)
-        await expect(delivery).rejects.toMatchObject({ missingBinding })
+        await deliverEmail(env, job())
         expect(sent).toHaveLength(0)
-        expect(log).not.toHaveBeenCalled()
+        expect(JSON.parse(log.mock.calls[0][0])).toMatchObject({
+          message: 'email',
+          to: 'ann@example.test',
+          warning: 'EMAIL_FROM is not set',
+        })
       } finally {
         log.mockRestore()
       }
     }
   )
+
+  it('fails without the EMAIL binding and keeps the message out of logs', async () => {
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+    try {
+      const { env, sent } = fakeEnv({
+        EMAIL: undefined,
+        EMAIL_DELIVERY: 'email',
+      })
+      const delivery = deliverEmail(env, job())
+      await expect(delivery).rejects.toBeInstanceOf(EmailConfigurationError)
+      await expect(delivery).rejects.toMatchObject({ missingBinding: 'EMAIL' })
+      expect(sent).toHaveLength(0)
+      expect(log).not.toHaveBeenCalled()
+    } finally {
+      log.mockRestore()
+    }
+  })
 })
 
 describe('queueEmails', () => {
@@ -300,12 +317,27 @@ describe('handleEmailBatch', () => {
     )
     const error = jest.spyOn(console, 'error').mockImplementation(() => {})
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    let dropped: unknown[] = []
     try {
       await handleEmailBatch({ messages } as never, env)
+      dropped = error.mock.calls.map(([line]) => JSON.parse(line))
     } finally {
       error.mockRestore()
       warn.mockRestore()
     }
+    // What went wrong, but never the error's message.
+    expect(dropped).toEqual([
+      expect.objectContaining({
+        to: 'refused@example.test',
+        error: 'Error',
+        code: 'E_RECIPIENT_NOT_ALLOWED',
+      }),
+      expect.objectContaining({
+        to: 'malformed@example.test',
+        error: 'TypeError',
+      }),
+    ])
+    expect(JSON.stringify(dropped)).not.toContain('to is required')
     const outcome = Object.fromEntries(
       messages.map((m) => [m.body.to, m.acked ? 'ack' : m.retried])
     )
