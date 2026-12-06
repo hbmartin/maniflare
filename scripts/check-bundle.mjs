@@ -13,6 +13,25 @@ import { join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 
 const BUDGET_KIB = 8 * 1024
+// wrangler's output is held until it exits, so a stuck run would leave CI
+// silent until the job's own timeout. Past this, it is killed.
+const TIMEOUT_MIN = 10
+// Over the default 1 MiB, wrangler would be killed mid-run.
+const MAX_BUFFER_MIB = 16
+// On Windows the process launched is the shell, which then runs pnpm.
+const LAUNCHER = process.platform === 'win32' ? 'cmd.exe' : 'pnpm'
+
+const whyWranglerFailed = ({ error, signal, status }) => {
+  const killed = signal ? ` and was killed by ${signal}` : ''
+  if (error?.code === 'ETIMEDOUT')
+    return `wrangler ran past ${TIMEOUT_MIN} minutes${killed}.`
+  if (error?.code === 'ENOBUFS')
+    return `wrangler printed more than ${MAX_BUFFER_MIB} MiB${killed}.`
+  if (error) return `Couldn't run wrangler: ${error.message}`
+  if (signal)
+    return `Bundle check launcher (${LAUNCHER}) terminated by ${signal}`
+  return `wrangler exited with status ${status}.`
+}
 
 const outdir = mkdtempSync(join(tmpdir(), 'maniflare-bundle-'))
 const result = spawnSync(
@@ -22,8 +41,8 @@ const result = spawnSync(
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     shell: process.platform === 'win32',
-    // Over the default 1 MiB, wrangler would be killed mid-run.
-    maxBuffer: 16 * 1024 * 1024,
+    maxBuffer: MAX_BUFFER_MIB * 1024 * 1024,
+    timeout: TIMEOUT_MIN * 60 * 1000,
   }
 )
 rmSync(outdir, { recursive: true, force: true })
@@ -31,10 +50,7 @@ const output = stripVTControlCharacters(
   `${result.stdout ?? ''}\n${result.stderr ?? ''}`
 )
 if (result.error || result.signal || result.status !== 0) {
-  if (result.error)
-    console.error(`Couldn't run wrangler: ${result.error.message}`)
-  else if (result.signal)
-    console.error(`Bundle check launcher (pnpm) terminated by ${result.signal}`)
+  console.error(whyWranglerFailed(result))
   if (output.trim()) console.error(output)
   process.exitCode = result.error ? 1 : result.status ?? 1
 } else {

@@ -254,7 +254,8 @@ describeSqlite('RealtimeHub', () => {
     }
     const legacy = connectLegacy('legacy-ann', 'ann')
     const otherLegacy = connectLegacy('legacy-bob', 'bob')
-    hub = hubOver(db)
+    hubDb = db
+    hub = hubOver(hubDb)
 
     expect(hub.admits('ann', 0)).toBe(true)
     const old = connect('old', 'ann', now, 1)
