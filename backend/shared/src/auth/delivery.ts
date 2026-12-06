@@ -1,21 +1,28 @@
 import { APIError } from 'common/api/utils'
 import { instanceOrigin } from 'common/instance-origin'
-import { deliverEmail, emailLogMode, emailLogWarning } from 'shared/email/send'
+import {
+  deliverEmail,
+  EmailConfigurationError,
+  emailLogMode,
+} from 'shared/email/send'
 import { log } from 'shared/monitoring/log'
 import type { Env } from 'shared/runtime/env'
 import { OTP_TTL_SECONDS } from './options'
 
-// Sign-in codes and Invitations, sent at once rather than queued, so a
-// failure reaches whoever asked. Without EMAIL_FROM (or with
-// EMAIL_DELIVERY=log) they are written to Workers Logs, in the lines below:
-// that's how the Operator of an instance without a sender signs in, and
-// what local development and the end-to-end tests read.
+// Sign-in codes and Invitations are sent directly. Local development and
+// end-to-end tests explicitly enable log delivery.
 
 const send = async (what: string, to: string, run: () => Promise<void>) => {
   try {
     await run()
-  } catch (err) {
-    log.error(`${what} not sent`, { to, err })
+  } catch (error) {
+    log.error(`${what} not sent`, {
+      to,
+      missingBinding:
+        error instanceof EmailConfigurationError
+          ? error.missingBinding
+          : undefined,
+    })
     throw new APIError(
       503,
       `The ${what} email couldn't be sent. Try again soon.`
@@ -25,14 +32,7 @@ const send = async (what: string, to: string, run: () => Promise<void>) => {
 
 export async function deliverSignInCode(env: Env, email: string, code: string) {
   if (emailLogMode(env)) {
-    console.log(
-      JSON.stringify({
-        message: 'sign-in code',
-        email,
-        code,
-        warning: emailLogWarning(env),
-      })
-    )
+    console.log(JSON.stringify({ message: 'sign-in code', email, code }))
     return
   }
   await send('sign-in code', email, () =>
@@ -54,13 +54,7 @@ export async function deliverInvitation(
   const instance = env.INSTANCE_NAME?.trim() || 'Maniflare'
   if (emailLogMode(env)) {
     console.log(
-      JSON.stringify({
-        message: 'invitation',
-        email,
-        instance,
-        signInUrl,
-        warning: emailLogWarning(env),
-      })
+      JSON.stringify({ message: 'invitation', email, instance, signInUrl })
     )
     return
   }

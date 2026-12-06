@@ -1,0 +1,84 @@
+import type { Env } from 'shared/runtime/env'
+import { sqliteAvailable, testDatabase } from 'shared/test/d1'
+import { deliverSignInCode } from './delivery'
+import { sendInvitation } from './invitations'
+
+// Delivery only needs the expiry setting from Better Auth's ESM setup.
+jest.mock('./options', () => ({ OTP_TTL_SECONDS: 10 * 60 }))
+
+const recipient = 'member@example.test'
+const sender = 'no-reply@example.test'
+const code = '123456'
+
+afterEach(() => {
+  jest.restoreAllMocks()
+})
+
+describe('sign-in code delivery', () => {
+  it('keeps codes out of logs when delivery is unavailable or fails', async () => {
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+    const errors = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const send = jest.fn().mockRejectedValue(new Error('Rejected code ' + code))
+
+    const bindings: Partial<Env>[] = [
+      {},
+      { EMAIL_FROM: sender },
+      { EMAIL_FROM: sender, EMAIL: { send } },
+    ]
+    for (const env of bindings) {
+      await expect(
+        deliverSignInCode(env as Env, recipient, code)
+      ).rejects.toMatchObject({ code: 503 })
+    }
+
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(log).not.toHaveBeenCalled()
+    expect(errors).toHaveBeenCalledTimes(3)
+    expect(JSON.stringify(errors.mock.calls)).not.toContain(code)
+  })
+
+  it('writes the code when local log delivery is explicitly selected', async () => {
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+    await deliverSignInCode({ EMAIL_DELIVERY: 'log' } as Env, recipient, code)
+    expect(JSON.parse(log.mock.calls[0][0])).toEqual({
+      message: 'sign-in code',
+      email: recipient,
+      code,
+    })
+  })
+})
+
+const describeSqlite = sqliteAvailable ? describe : describe.skip
+describeSqlite('invitation delivery', () => {
+  it('records the sent time only after email delivery succeeds', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    const { db, insert, query } = testDatabase()
+    insert('invitations', {
+      id: 'invitation',
+      email: recipient,
+      starting_mana: 100,
+    })
+    const sendInvite = (env: Partial<Env>) =>
+      sendInvitation(
+        db,
+        env as Env,
+        'invitation',
+        'https://example.test/sign-in'
+      )
+
+    await expect(sendInvite({ EMAIL_FROM: sender })).rejects.toMatchObject({
+      code: 503,
+    })
+    expect(query('select last_sent_time from invitations')).toEqual([
+      { last_sent_time: null },
+    ])
+
+    const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+    await expect(
+      sendInvite({ EMAIL_FROM: sender, EMAIL: { send } })
+    ).resolves.toMatchObject({ lastSentTime: expect.any(Number) })
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ to: recipient })
+    )
+  })
+})

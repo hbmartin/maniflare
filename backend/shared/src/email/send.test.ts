@@ -4,6 +4,7 @@ import type { Env } from 'shared/runtime/env'
 import { handleEmailBatch } from './consumer'
 import {
   deliverEmail,
+  EmailConfigurationError,
   queueEmails,
   renderEmail,
   unsubscribeHeaders,
@@ -149,10 +150,14 @@ describe('deliverEmail', () => {
     expect(sent[0].text).toContain('View market')
   })
 
-  it('writes the email to the log in log mode, without a warning', async () => {
+  it('writes the email to the log when local log mode is selected', async () => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => {})
     try {
-      const { env, sent } = fakeEnv({ EMAIL_DELIVERY: 'log' })
+      const { env, sent } = fakeEnv({
+        EMAIL_DELIVERY: 'log',
+        EMAIL_FROM: undefined,
+        EMAIL: undefined,
+      })
       await deliverEmail(env, job())
       expect(sent).toHaveLength(0)
       expect(log).toHaveBeenCalledTimes(1)
@@ -162,34 +167,31 @@ describe('deliverEmail', () => {
         to: 'ann@example.test',
         subject: 'Resolved YES',
       })
-      expect(line).not.toHaveProperty('warning')
     } finally {
       log.mockRestore()
     }
   })
 
-  it('writes the email to the log, with a warning, without a sender', async () => {
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {})
-    try {
-      for (const [overrides, warning] of [
-        [{ EMAIL_FROM: undefined }, 'EMAIL_FROM is not set'],
-        [{ EMAIL_FROM: '  ' }, 'EMAIL_FROM is not set'],
-        [{ EMAIL: undefined }, 'The EMAIL binding is missing'],
-      ] as const) {
-        log.mockClear()
+  it.each([
+    [{ EMAIL_FROM: undefined }, 'EMAIL_FROM'],
+    [{ EMAIL_FROM: '  ' }, 'EMAIL_FROM'],
+    [{ EMAIL: undefined, EMAIL_DELIVERY: 'email' as const }, 'EMAIL'],
+  ])(
+    'fails with %j and keeps the message out of logs',
+    async (overrides, missingBinding) => {
+      const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+      try {
         const { env, sent } = fakeEnv(overrides)
-        await deliverEmail(env, job())
+        const delivery = deliverEmail(env, job())
+        await expect(delivery).rejects.toBeInstanceOf(EmailConfigurationError)
+        await expect(delivery).rejects.toMatchObject({ missingBinding })
         expect(sent).toHaveLength(0)
-        expect(JSON.parse(log.mock.calls[0][0])).toMatchObject({
-          message: 'email',
-          to: 'ann@example.test',
-          warning,
-        })
+        expect(log).not.toHaveBeenCalled()
+      } finally {
+        log.mockRestore()
       }
-    } finally {
-      log.mockRestore()
     }
-  })
+  )
 })
 
 describe('queueEmails', () => {
@@ -259,6 +261,22 @@ describe('handleEmailBatch', () => {
     return m
   }
   const withCode = (code: string) => Object.assign(new Error(code), { code })
+
+  it('retries a queued email when the binding is missing', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const { env } = fakeEnv({ EMAIL: undefined })
+      const queued = message(job(), 2)
+      await handleEmailBatch({ messages: [queued] } as never, env)
+      expect(queued.acked).toBe(false)
+      expect(queued.retried).toEqual({ delaySeconds: 60 })
+      expect(JSON.parse(warn.mock.calls[0][0])).toMatchObject({
+        missingBinding: 'EMAIL',
+      })
+    } finally {
+      warn.mockRestore()
+    }
+  })
 
   it('acks what was sent, retries what may yet go, and drops the rest', async () => {
     const errors: Record<string, unknown> = {

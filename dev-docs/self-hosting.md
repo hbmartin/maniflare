@@ -59,20 +59,6 @@ rm .dev.vars.production
 migrations, and deploys. Later deploys are `pnpm build && pnpm run deploy`.
 Use `pnpm exec wrangler secret put NAME` to change a secret.
 
-## Updating an instance without a sender
-
-An instance deployed before `EMAIL_FROM` was required keeps writing emails,
-sign-in codes too, to its logs after an update: open the Worker in the
-dashboard and choose **Observability**. Those lines carry
-`"warning": "EMAIL_FROM is not set"`. To send email instead, enable Email
-Sending on a domain in the account
-(`pnpm exec wrangler email sending enable maniflare-mail.example.com`). Then,
-in the dashboard, open the Worker's **Settings → Variables and Secrets**, edit
-`EMAIL_FROM`, change its type to **Secret** and enter an address on that
-domain, such as `no-reply@maniflare-mail.example.com`. If an update's deploy
-stops because `EMAIL_FROM` has not been set, add it there the same way, then
-retry the build.
-
 ## First sign-in
 
 1. Open the deployed `workers.dev` address or your custom domain.
@@ -99,7 +85,7 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
 | `INITIAL_ADMIN_EMAILS`    | secret, required | Comma-separated addresses that sign in as Admins without an Invitation.                                                                                                                                                                  |
 | `INSTANCE_NAME`           | var              | The name in the header, page titles and emails. Default `Maniflare`.                                                                                                                                                                     |
 | `INSTANCE_TIMEZONE`       | var              | An IANA timezone: when a day starts for streaks, quests, free loans and the daily puzzle, and the clock daily jobs keep. Default `America/Los_Angeles`.                                                                                  |
-| `EMAIL_FROM`              | secret, required | The address emails come from, on the account’s Email Sending domain. Without it, emails (sign-in codes too) are written to the Worker's logs.                                                                                            |
+| `EMAIL_FROM`              | secret, required | The address emails come from, on the account’s Email Sending domain.                                                                                                                                                                     |
 | `INSTANCE_URL`            | var, recommended | The address links in scheduled jobs' emails use. Without it, the address a signed-in member's browser last used, which is right once members use one address. Set it if the Worker answers on several (a custom domain and workers.dev). |
 | `UMAMI_WEBSITE_ID`        | var, optional    | Turns on Umami pageview analytics.                                                                                                                                                                                                       |
 | `GIPHY_KEY`               | secret, optional | Turns on GIF search in the editor.                                                                                                                                                                                                       |
