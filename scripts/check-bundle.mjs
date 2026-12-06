@@ -30,37 +30,35 @@ rmSync(outdir, { recursive: true, force: true })
 const output = stripVTControlCharacters(
   `${result.stdout ?? ''}\n${result.stderr ?? ''}`
 )
-// Wrangler didn't start, or was killed: say why, with what it printed.
-if (result.error) {
-  console.error(`Couldn't run wrangler: ${result.error.message}`)
+if (result.error || result.signal || result.status !== 0) {
+  if (result.error)
+    console.error(`Couldn't run wrangler: ${result.error.message}`)
+  else if (result.signal)
+    console.error(`Bundle check launcher (pnpm) terminated by ${result.signal}`)
   if (output.trim()) console.error(output)
-  process.exit(1)
-}
-if (result.status !== 0) {
-  console.error(output)
-  process.exit(result.status ?? 1)
-}
+  process.exitCode = result.error ? 1 : result.status ?? 1
+} else {
+  const failures = []
+  const size = /Total Upload: ([\d.]+) KiB \/ gzip: ([\d.]+) KiB/.exec(output)
+  if (!size) failures.push("Couldn't read the upload size from wrangler.")
+  else {
+    const gzip = Number(size[2])
+    console.log(
+      `Upload: ${size[1]} KiB, ${gzip} KiB gzipped (budget ${BUDGET_KIB} KiB).`
+    )
+    if (gzip > BUDGET_KIB)
+      failures.push(`The gzipped upload is over the ${BUDGET_KIB} KiB budget.`)
+  }
+  const dropped = output
+    .split('\n')
+    .filter((line) => line.includes('ignored-bare-import'))
+  if (dropped.length) {
+    failures.push('esbuild dropped bare imports:')
+    failures.push(...dropped)
+  }
 
-const failures = []
-const size = /Total Upload: ([\d.]+) KiB \/ gzip: ([\d.]+) KiB/.exec(output)
-if (!size) failures.push("Couldn't read the upload size from wrangler.")
-else {
-  const gzip = Number(size[2])
-  console.log(
-    `Upload: ${size[1]} KiB, ${gzip} KiB gzipped (budget ${BUDGET_KIB} KiB).`
-  )
-  if (gzip > BUDGET_KIB)
-    failures.push(`The gzipped upload is over the ${BUDGET_KIB} KiB budget.`)
-}
-const dropped = output
-  .split('\n')
-  .filter((line) => line.includes('ignored-bare-import'))
-if (dropped.length) {
-  failures.push('esbuild dropped bare imports:')
-  failures.push(...dropped)
-}
-
-if (failures.length) {
-  console.error(failures.join('\n'))
-  process.exit(1)
+  if (failures.length) {
+    console.error(failures.join('\n'))
+    process.exitCode = 1
+  }
 }

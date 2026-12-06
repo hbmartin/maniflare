@@ -24,6 +24,7 @@ const describeSqlite = sqliteAvailable ? describe : describe.skip
 describeSqlite('RealtimeHub', () => {
   let sockets: FakeSocket[]
   let hub: RealtimeHub
+  let hubDb: SqliteDb
 
   const hubOver = (db: SqliteDb) =>
     new RealtimeHub({
@@ -40,7 +41,8 @@ describeSqlite('RealtimeHub', () => {
 
   beforeEach(() => {
     sockets = []
-    hub = hubOver(emptySqlite())
+    hubDb = emptySqlite()
+    hub = hubOver(hubDb)
   })
 
   const connect = (
@@ -298,8 +300,17 @@ describeSqlite('RealtimeHub', () => {
     })
     const current = connect('current', 'cat', now, 0)
     for (const ws of [oldest, older, current]) subscribe(ws, ['global'])
+    const subscriptions = hubDb.prepare(
+      'select topic, sid from subscriptions order by topic, sid'
+    )
+    expect(subscriptions.all()).toEqual([
+      { topic: 'global', sid: 'current' },
+      { topic: 'global', sid: 'older' },
+      { topic: 'global', sid: 'oldest' },
+    ])
 
     expect(hub.sweep(now)).toBe(1)
+    expect(subscriptions.all()).toEqual([{ topic: 'global', sid: 'current' }])
     expect(oldest.closed?.code).toBe(CLOSE_STALE)
     expect(older.closed?.code).toBe(CLOSE_STALE)
     expect(current.closed).toBeUndefined()
