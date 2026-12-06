@@ -62,7 +62,11 @@ export const STALE_MS = 60_000
 export const MAX_TOPICS_PER_SOCKET = 1000
 const MAX_TOPIC_LENGTH = 200
 
-/** Closed by the hub: no heartbeat, or the User was Deactivated. */
+/**
+ * Closed by the hub: no heartbeat, or accepted before generations were
+ * recorded (the client reconnects at its current generation); or the User
+ * was Deactivated.
+ */
 export const CLOSE_STALE = 4000
 export const CLOSE_DEACTIVATED = 4001
 
@@ -269,14 +273,19 @@ export class RealtimeHub {
   }
 
   /**
-   * Closes the sockets that have gone quiet, and forgets the topics of any
-   * socket no longer open. Returns how many sockets stay open.
+   * Closes the sockets that have gone quiet, and those accepted before
+   * generations were recorded, and forgets the topics of any socket no longer
+   * open. Returns how many sockets stay open.
    */
   sweep(now = Date.now()) {
     const open: string[] = []
     for (const ws of this.state.getWebSockets()) {
-      const { sid, seen } = attachmentOf(ws)
-      if (Math.max(seen, this.state.lastPing(ws) ?? 0) < now - STALE_MS)
+      const { sid, seen, authGeneration } = attachmentOf(ws)
+      // A Deactivation while the previous version ran left these open, and
+      // nothing else will close them. The reconnect is checked as any is.
+      if (authGeneration === undefined)
+        closeQuietly(ws, CLOSE_STALE, 'Reconnect to reauthorize')
+      else if (Math.max(seen, this.state.lastPing(ws) ?? 0) < now - STALE_MS)
         closeQuietly(ws, CLOSE_STALE, 'No heartbeat')
       else open.push(sid)
     }

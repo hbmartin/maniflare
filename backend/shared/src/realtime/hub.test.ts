@@ -284,4 +284,25 @@ describeSqlite('RealtimeHub', () => {
     // The closed socket's topics are forgotten.
     expect(hub.broadcast([{ topics: ['global'], data: {} }])).toBe(0)
   })
+
+  it('closes every socket accepted before generations were recorded, however recent', () => {
+    const now = Date.now()
+    const oldest = connect('oldest', 'ann', now)
+    oldest.serializeAttachment({ sid: 'oldest', uid: 'ann', seen: now })
+    const older = connect('older', 'bob', now)
+    older.serializeAttachment({
+      sid: 'older',
+      uid: 'bob',
+      seen: now,
+      authorizedAt: now,
+    })
+    const current = connect('current', 'cat', now, 0)
+    for (const ws of [oldest, older, current]) subscribe(ws, ['global'])
+
+    expect(hub.sweep(now)).toBe(1)
+    expect(oldest.closed?.code).toBe(CLOSE_STALE)
+    expect(older.closed?.code).toBe(CLOSE_STALE)
+    expect(current.closed).toBeUndefined()
+    expect(hub.broadcast([{ topics: ['global'], data: {} }])).toBe(1)
+  })
 })

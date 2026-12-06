@@ -22,10 +22,20 @@ const result = spawnSync(
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     shell: process.platform === 'win32',
+    // Over the default 1 MiB, wrangler would be killed mid-run.
+    maxBuffer: 16 * 1024 * 1024,
   }
 )
 rmSync(outdir, { recursive: true, force: true })
-const output = stripVTControlCharacters(`${result.stdout}\n${result.stderr}`)
+const output = stripVTControlCharacters(
+  `${result.stdout ?? ''}\n${result.stderr ?? ''}`
+)
+// Wrangler didn't start, or was killed: say why, with what it printed.
+if (result.error) {
+  console.error(`Couldn't run wrangler: ${result.error.message}`)
+  if (output.trim()) console.error(output)
+  process.exit(1)
+}
 if (result.status !== 0) {
   console.error(output)
   process.exit(result.status ?? 1)
