@@ -9,7 +9,7 @@ import {
   createSupabaseDirectClient,
   type SupabaseDirectClient,
 } from 'shared/supabase/init'
-import { deliverEmail, type EmailJob } from './send'
+import { deliverEmail, EmailConfigurationError, type EmailJob } from './send'
 
 const CLAIM_TIMEOUT_MS = 10 * MINUTE_MS
 
@@ -68,7 +68,7 @@ async function finishDigest(
   )
 }
 
-/** Returns a delay only when the provider confirms a retryable rejection. */
+/** Returns a retry delay for failures known to have prevented delivery. */
 export async function deliverMovementDigest(
   env: Env,
   id: string
@@ -103,12 +103,22 @@ export async function deliverMovementDigest(
     await deliverEmail(env, job)
   } catch (err) {
     const code = err instanceof Error && 'code' in err ? err.code : undefined
-    if (code === 'E_RATE_LIMIT_EXCEEDED' || code === 'E_DAILY_LIMIT_EXCEEDED') {
+    if (
+      err instanceof EmailConfigurationError ||
+      code === 'E_RATE_LIMIT_EXCEEDED' ||
+      code === 'E_DAILY_LIMIT_EXCEEDED'
+    ) {
       await db.none(
         `update movement_digests set state = 'pending'
          where id = $1 and state = 'sending'`,
         [id]
       )
+      if (err instanceof EmailConfigurationError) {
+        log.warn('Movement digest email delivery is unavailable', {
+          digestId: id,
+          missingBinding: err.missingBinding,
+        })
+      }
       return code === 'E_DAILY_LIMIT_EXCEEDED' ? 60 * 60 : 60
     }
     if (

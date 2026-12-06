@@ -6,9 +6,49 @@ a fork of [Manifold](https://github.com/manifoldmarkets/manifold): Markets
 and limit orders, comments, Topics, leagues, quests and achievements, loans,
 bounties and managrams. Nobody signs up: an Admin sends Invitations.
 
-Self-hosting requires Workers Paid, R2 and a domain that uses Cloudflare DNS.
-See the [deployment guide](./dev-docs/self-hosting.md) for account setup,
-Workers Builds and the first admin sign-in.
+## Quickstart
+
+You'll need Node.js 22 with Corepack and a Cloudflare account with Workers
+Paid, R2 enabled, a registered `workers.dev` subdomain, and an active zone
+using Cloudflare DNS.
+
+Clone Maniflare and enable Email Sending on a dedicated subdomain in that
+account. Replace `maniflare-mail.example.com` with your own sending subdomain.
+
+```sh
+git clone https://github.com/hbmartin/maniflare.git
+cd maniflare
+corepack enable
+pnpm install --frozen-lockfile
+pnpm exec wrangler login
+pnpm exec wrangler email sending enable maniflare-mail.example.com
+```
+
+Once Cloudflare enables sending, replace the example inbox and sender address
+below. The deploy script provisions the D1 database on a first deployment and
+applies migrations before uploading the Worker.
+
+```sh
+(
+  umask 077
+  cat > .dev.vars.production <<EOF
+BETTER_AUTH_SECRET=$(openssl rand -hex 32)
+INITIAL_ADMIN_EMAILS=you@example.com
+EMAIL_FROM=no-reply@maniflare-mail.example.com
+EOF
+)
+pnpm build &&
+  pnpm run deploy --secrets-file .dev.vars.production &&
+  rm .dev.vars.production
+```
+
+Open the deployed URL, enter your admin email, and sign in with the code from
+your inbox. Pick a username, then send your first invitation from
+**Admin → Invitations**.
+
+See the [self-hosting guide](./dev-docs/self-hosting.md) for account setup and
+deployment details, or [local development](./dev-docs/local-development.md)
+to run Maniflare on your machine.
 
 ## How it runs
 

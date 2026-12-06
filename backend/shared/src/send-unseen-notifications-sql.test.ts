@@ -120,6 +120,17 @@ describeSqlite('unseen market movement SQL', () => {
     )
     const { to, data } = JSON.parse(email_job) as EmailJob
     expect(to).toBe('fan@example.test')
+    await expect(
+      t.run(() =>
+        deliverMovementDigest(
+          { EMAIL_FROM: 'site@example.test' } as Env,
+          ids[0]
+        )
+      )
+    ).resolves.toBe(60)
+    expect(t.query('select state, email_job from movement_digests')).toEqual([
+      { state: 'pending', email_job },
+    ])
     await t.run(() =>
       deliverMovementDigest({ EMAIL_DELIVERY: 'log' } as Env, ids[0])
     )

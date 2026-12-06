@@ -10,10 +10,18 @@ type Pending = {
   verifier: string
   expiresAt: number
 }
+
+export type SenderSelection = { id: string; zone: Zone }
+
 type Setup =
   | { stage: 'authorizing'; pending: Pending; expiresAt: number }
   | { stage: 'exchanging'; expiresAt: number }
-  | { stage: 'authorized'; token: string; zone?: Zone; expiresAt: number }
+  | {
+      stage: 'authorized'
+      token: string
+      selection?: SenderSelection
+      expiresAt: number
+    }
   | { stage: 'ready'; zone: Zone; expiresAt: number }
 
 export class SetupSession extends DurableObject<InstallerEnv> {
@@ -67,36 +75,54 @@ export class SetupSession extends DurableObject<InstallerEnv> {
   async select(zone: Zone) {
     return this.ctx.storage.transaction(async (txn) => {
       const setup = await txn.get<Setup>(key)
-      if (setup?.stage !== 'authorized' || setup.expiresAt <= Date.now()) {
-        return false
+      if (
+        setup?.stage !== 'authorized' ||
+        setup.expiresAt <= Date.now() ||
+        setup.selection
+      ) {
+        return null
       }
-      if (setup.zone) return setup.zone.id === zone.id
-      await txn.put<Setup>(key, { ...setup, zone })
-      return true
+      const selection = { id: randomToken(), zone }
+      await txn.put<Setup>(key, { ...setup, selection })
+      return selection
     })
   }
 
-  /** Clears the selected zone, so another can be chosen. */
-  async deselect(zoneId: string) {
+  async deselect(selectionId: string) {
     await this.ctx.storage.transaction(async (txn) => {
       const setup = await txn.get<Setup>(key)
-      if (setup?.stage !== 'authorized' || setup.zone?.id !== zoneId) return
-      await txn.put<Setup>(key, { ...setup, zone: undefined })
+      if (!isCurrentSelection(setup, selectionId)) return
+      await txn.put<Setup>(key, { ...setup, selection: undefined })
     })
   }
 
-  async complete() {
-    const setup = await this.current()
-    if (setup?.stage !== 'authorized' || !setup.zone) return
-    // The handoff needs the selected zone, but no longer needs OAuth access.
-    await this.ctx.storage.put<Setup>(key, {
-      stage: 'ready',
-      zone: setup.zone,
-      expiresAt: setup.expiresAt,
+  async complete(selectionId: string) {
+    await this.ctx.storage.transaction(async (txn) => {
+      const setup = await txn.get<Setup>(key)
+      if (!isCurrentSelection(setup, selectionId)) return
+      // Keep the verified zone and discard the OAuth token for handoff.
+      await txn.put<Setup>(key, {
+        stage: 'ready',
+        zone: setup.selection.zone,
+        expiresAt: setup.expiresAt,
+      })
     })
   }
 
   async alarm() {
     await this.ctx.storage.deleteAll()
   }
+}
+
+function isCurrentSelection(
+  setup: Setup | undefined,
+  selectionId: string
+): setup is Extract<Setup, { stage: 'authorized' }> & {
+  selection: SenderSelection
+} {
+  return (
+    setup?.stage === 'authorized' &&
+    setup.expiresAt > Date.now() &&
+    setup.selection?.id === selectionId
+  )
 }

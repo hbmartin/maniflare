@@ -16,6 +16,7 @@ import {
   stylesheet,
   zonePage,
 } from './pages'
+import type { SenderSelection, SetupSession } from './setup-session'
 
 export { SetupSession } from './setup-session'
 
@@ -49,15 +50,13 @@ function session(request: Request, env: InstallerEnv) {
   }
 }
 
-// Provider responses and callback URLs can contain OAuth credentials, so
-// this logs the path but never the query. Error messages come from
-// CloudflareError or the runtime, which carry neither.
-function logFailure(path: string, error: unknown) {
+// Keep provider bodies, request queries, and raw exceptions out of logs.
+function logFailure(path: string, operation: string, error: unknown) {
   console.error('Installer request failed', {
     path,
+    operation,
     status: error instanceof CloudflareError ? error.status : 500,
-    error:
-      error instanceof Error ? `${error.name}: ${error.message}` : 'unknown',
+    category: error instanceof CloudflareError ? 'provider' : 'runtime',
   })
 }
 
@@ -69,6 +68,33 @@ function deployUrl(repository: string) {
 
 const expired = () =>
   problem('Setup expired', 'Connect to Cloudflare again to continue.', 401)
+
+async function checkSender(
+  session: DurableObjectStub<SetupSession>,
+  token: string,
+  selection: SenderSelection
+) {
+  let enabled: boolean
+  try {
+    enabled = await enableSender(token, selection.zone)
+  } catch (error) {
+    logFailure('/sender', 'check-sender', error)
+    const current = await session.current()
+    if (!current) return expired()
+    if (
+      current.stage !== 'authorized' ||
+      current.selection?.id !== selection.id
+    )
+      return redirect('/setup')
+    if (error instanceof CloudflareError && error.status === 401)
+      return expired()
+    const status =
+      error instanceof CloudflareError && error.status === 403 ? 403 : 502
+    return pendingPage(selection, status)
+  }
+  if (enabled) await session.complete(selection.id)
+  return redirect('/setup')
+}
 
 async function handle(request: Request, env: InstallerEnv) {
   const url = new URL(request.url)
@@ -160,7 +186,7 @@ async function handle(request: Request, env: InstallerEnv) {
     } catch (error) {
       // The session was claimed and the code is single-use, so only a new
       // authorization can continue.
-      logFailure(pathname, error)
+      logFailure(pathname, 'exchange-code', error)
       return problem(
         'Cloudflare sign-in failed',
         'Connect to Cloudflare again to continue.',
@@ -178,12 +204,14 @@ async function handle(request: Request, env: InstallerEnv) {
     const setup = await setupSession?.current()
     if (!setupSession || !setup) return expired()
     if (setup.stage === 'ready') {
-      return handoffPage(setup.zone, deployUrl(env.DEPLOY_REPOSITORY))
+      return method === 'GET'
+        ? handoffPage(setup.zone, deployUrl(env.DEPLOY_REPOSITORY))
+        : redirect('/setup')
     }
     if (setup.stage !== 'authorized') return expired()
     if (method === 'GET') {
-      return setup.zone
-        ? pendingPage(setup.zone)
+      return setup.selection
+        ? pendingPage(setup.selection)
         : zonePage(await listZones(setup.token))
     }
 
@@ -199,10 +227,10 @@ async function handle(request: Request, env: InstallerEnv) {
       )
     }
 
-    let zone = setup.zone
-    let selected = false
-    if (!zone) {
-      const form = await request.formData()
+    const form = await request.formData()
+    const action = form.get('action')
+    if (action === 'select') {
+      if (setup.selection) return redirect('/setup')
       const id = form.get('zone')
       if (form.get('confirm') !== 'yes' || typeof id !== 'string') {
         return problem(
@@ -211,7 +239,9 @@ async function handle(request: Request, env: InstallerEnv) {
           400
         )
       }
-      zone = (await listZones(setup.token)).find((entry) => entry.id === id)
+      const zone = (await listZones(setup.token)).find(
+        (entry) => entry.id === id
+      )
       if (!zone) {
         return problem(
           'Domain unavailable',
@@ -219,25 +249,23 @@ async function handle(request: Request, env: InstallerEnv) {
           400
         )
       }
-      if (!(await setupSession.select(zone))) {
-        return problem(
-          'Domain selection changed',
-          'Return to setup and check the selected domain.',
-          409
-        )
-      }
-      selected = true
+      const selection = await setupSession.select(zone)
+      return selection
+        ? checkSender(setupSession, setup.token, selection)
+        : redirect('/setup')
     }
 
-    try {
-      if (await enableSender(setup.token, zone)) await setupSession.complete()
-    } catch (error) {
-      // A zone that can't send must not hold the session. Choosing it again
-      // is safe: enableSender reuses a subdomain it already created.
-      if (selected) await setupSession.deselect(zone.id)
-      throw error
+    if (action !== 'check' && action !== 'change') {
+      return problem('Invalid request', 'Return to the installer.', 400)
     }
-    return redirect('/setup')
+    const { selection } = setup
+    if (!selection || selection.id !== form.get('selectionId'))
+      return redirect('/setup')
+    if (action === 'change') {
+      await setupSession.deselect(selection.id)
+      return redirect('/setup')
+    }
+    return checkSender(setupSession, setup.token, selection)
   }
 
   return problem(
@@ -249,10 +277,9 @@ async function handle(request: Request, env: InstallerEnv) {
 
 export default {
   async fetch(request, env) {
-    try {
-      return await handle(request, env)
-    } catch (error) {
-      logFailure(new URL(request.url).pathname, error)
+    const { pathname } = new URL(request.url)
+    const response = await handle(request, env).catch((error: unknown) => {
+      logFailure(pathname, 'handle-request', error)
       if (error instanceof CloudflareError) {
         if (error.status === 401) return expired()
         if (error.status === 403) {
@@ -273,6 +300,9 @@ export default {
           },
         }
       )
-    }
+    })
+    if (pathname === callback)
+      response.headers.set('Referrer-Policy', 'no-referrer')
+    return response
   },
 } satisfies ExportedHandler<InstallerEnv>

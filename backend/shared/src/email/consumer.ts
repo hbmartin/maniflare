@@ -2,7 +2,7 @@ import type { MessageBatch } from '@cloudflare/workers-types'
 
 import { log } from 'shared/monitoring/log'
 import type { Env } from 'shared/runtime/env'
-import { deliverEmail, type QueuedEmail } from './send'
+import { deliverEmail, EmailConfigurationError, type QueuedEmail } from './send'
 import { deliverMovementDigest } from './movement-digests'
 
 // Email Service error codes worth trying again, and after how long. Any
@@ -26,10 +26,9 @@ export async function handleEmailBatch(
         const delay = await deliverMovementDigest(env, job.digestId)
         if (delay === undefined) message.ack()
         else message.retry({ delaySeconds: delay })
-      } catch (err) {
+      } catch {
         log.error('Could not process a queued movement digest', {
           digestId: job.digestId,
-          err,
         })
         message.retry()
       }
@@ -52,10 +51,18 @@ export async function handleEmailBatch(
           to: job.to,
           code,
           attempt: message.attempts,
+          missingBinding:
+            err instanceof EmailConfigurationError
+              ? err.missingBinding
+              : undefined,
         })
         message.retry({ delaySeconds: delay })
       } else {
-        log.error('email not sent', { to: job.to, template: job.template, err })
+        log.error('email not sent', {
+          to: job.to,
+          template: job.template,
+          code,
+        })
         message.ack()
       }
     }

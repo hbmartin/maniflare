@@ -58,8 +58,7 @@
     ]
   },
   // Cloudflare Email Service. Emails are sent from EMAIL_FROM (below), an
-  // address on a domain set up for Email Sending. Without it, as on an
-  // instance deployed before it was required, they are written to the logs.
+  // address on a domain set up for Email Sending.
   "send_email": [{ "name": "EMAIL" }],
   // What track() records: events, by name, user and market.
   "analytics_engine_datasets": [

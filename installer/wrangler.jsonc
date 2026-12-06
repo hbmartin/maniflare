@@ -28,6 +28,7 @@
   // callback's URL carries the authorization code.
   "observability": {
     "enabled": true,
+    "redact_query_string": true,
     "logs": { "invocation_logs": false },
     "traces": { "enabled": false }
   }

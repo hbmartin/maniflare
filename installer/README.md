@@ -40,15 +40,18 @@ Start with a billing-ready Cloudflare account with Workers Paid, R2, a
 test inboxes you control.
 
 - Open the installer, authorize that account, choose the zone, and confirm that
-  the sender becomes enabled. In Cloudflare’s native form choose that same account.
+  the sender becomes enabled and any existing sender is reused. Confirm sender
+  discovery on a zone with a paginated list where available. In Cloudflare’s
+  native form choose that same account.
 - Confirm the build token applies the remote D1 migrations without a manual token
   change. Confirm the Worker URL loads and the admin sign-in code, an invitation
   and an invited member’s sign-in code arrive in the inboxes.
 - Create a market, trade, then push a test change to the copy. Check that
   Workers Builds redeploys and that the active session, market, trade, and email
   still work.
+- Inspect the deployed installer's OAuth callback error logs and confirm that
+  request metadata omits query strings.
 
-After the pilot passes, merge the port and installer changes to `main`, point
-the hosted installer's `DEPLOY_REPOSITORY` at the canonical repository, and
-replace the README deployment guide link with a button to the hosted installer.
-Verify the public link. If the pilot fails, fix it before publishing the button.
+After the pilot passes, point the hosted installer's `DEPLOY_REPOSITORY` at
+the canonical repository and add the browser installer link to Quickstart in
+the root README. Verify the public link.

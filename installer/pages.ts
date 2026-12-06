@@ -1,4 +1,5 @@
 import { senderDomain, type Zone } from './cloudflare'
+import type { SenderSelection } from './setup-session'
 
 export const pageHeaders = {
   'Content-Security-Policy':
@@ -78,6 +79,7 @@ export function zonePage(zones: Zone[]) {
     'Choose a sending domain',
     `<p>Maniflare will use a dedicated <code>maniflare-mail</code> subdomain. Cloudflare configures the DNS records for Email Sending.</p>
     <form method="post" action="/sender">
+      <input type="hidden" name="action" value="select">
       <label for="zone">Cloudflare DNS zone</label>
       <select name="zone" id="zone" required><option value="">Select a domain</option>${options}</select>
       <label class="check"><input type="checkbox" name="confirm" value="yes" required>
@@ -87,17 +89,29 @@ export function zonePage(zones: Zone[]) {
   )
 }
 
-export function pendingPage(zone: Zone) {
+export function pendingPage(
+  { id, zone }: SenderSelection,
+  failureStatus?: 403 | 502
+) {
+  const domain = escape(senderDomain(zone))
+  const message =
+    failureStatus === 403
+      ? `Cloudflare denied access to Email Sending for <code>${domain}</code>. You can <a href="/">reconnect Cloudflare</a> with sending permissions.`
+      : failureStatus
+      ? `Cloudflare could not finish setting up <code>${domain}</code>.`
+      : `Cloudflare has yet to enable sending for <code>${domain}</code>. DNS setup can take several minutes.`
   return page(
-    'Waiting for Email Sending',
-    `<p>Cloudflare has yet to enable sending for <code>${escape(
-      senderDomain(zone)
-    )}</code>.
-    DNS setup can take several minutes.</p>
-    <form method="post" action="/sender"><button>Check again</button></form>
+    failureStatus ? 'Email Sending setup failed' : 'Waiting for Email Sending',
+    `<p>${message}</p>
+    <form method="post" action="/sender">
+      <input type="hidden" name="selectionId" value="${escape(id)}">
+      <button name="action" value="check">Check again</button>
+      <button name="action" value="change">Choose another domain</button>
+    </form>
     <p><a href="https://dash.cloudflare.com/${escape(
       zone.account.id
-    )}/email-service">Open Cloudflare Email Service</a></p>`
+    )}/email-service">Open Cloudflare Email Service</a></p>`,
+    failureStatus
   )
 }
 
