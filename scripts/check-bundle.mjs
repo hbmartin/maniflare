@@ -7,67 +7,68 @@
 //   (as registering a command) silently goes missing.
 
 import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { constants, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 
-import { runBundleProcess } from './bundle-check-process.mjs'
-
-if (process.platform === 'win32') {
-  console.error(
-    'The bundle check requires POSIX process groups. Run it on Linux or macOS.'
-  )
-  process.exit(1)
-}
+import { INTERRUPT_SIGNALS, runBundleProcess } from './bundle-check-process.mjs'
 
 const BUDGET_KIB = 8 * 1024
 const TIMEOUT_MIN = 10
 const MAX_BUFFER_MIB = 16
+// How long wrangler gets to run its exit hooks (removing .wrangler/tmp) after
+// SIGTERM, before SIGKILL.
+const GRACE_SEC = 5
+const COMMAND = ['pnpm', 'exec', 'wrangler', 'deploy', '--dry-run']
+const SHOWN_COMMAND = `The command \`${COMMAND.join(' ')}\``
 const abortFailures = {
   timeout: {
     message: `Bundle check timed out after ${TIMEOUT_MIN} minutes.`,
     exitCode: 1,
   },
   'output-limit': {
-    message: `Bundle check exceeded ${MAX_BUFFER_MIB} MiB of output.`,
+    message: `Bundle check printed more than ${MAX_BUFFER_MIB} MiB to stdout or stderr.`,
     exitCode: 1,
   },
-  SIGINT: { message: 'Bundle check interrupted by SIGINT.', exitCode: 130 },
-  SIGTERM: { message: 'Bundle check interrupted by SIGTERM.', exitCode: 143 },
+  ...Object.fromEntries(
+    INTERRUPT_SIGNALS.map((signal) => [
+      signal,
+      {
+        message: `Bundle check interrupted by ${signal}.`,
+        exitCode: 128 + constants.signals[signal],
+      },
+    ])
+  ),
 }
 
-const launcherFailure = ({ error, signal, status }) => {
+// pnpm passes on wrangler's exit status, so failures name the whole command.
+const commandFailure = ({ error, signal, status }) => {
   if (error)
-    return {
-      message: `Couldn't start bundle check launcher (pnpm): ${error.message}`,
-      exitCode: 1,
-    }
+    return { message: `Couldn't start pnpm: ${error.message}`, exitCode: 1 }
   if (signal)
     return {
-      message: `Bundle check launcher (pnpm) terminated by ${signal}.`,
+      message: `${SHOWN_COMMAND} was terminated by ${signal}.`,
       exitCode: 1,
     }
   if (status !== 0)
     return {
-      message: `Bundle check launcher (pnpm) exited with status ${status}.`,
+      message: `${SHOWN_COMMAND} exited with status ${status}.`,
       exitCode: status ?? 1,
     }
 }
 
 const outdir = mkdtempSync(join(tmpdir(), 'maniflare-bundle-'))
-const result = await runBundleProcess(
-  'pnpm',
-  ['exec', 'wrangler', 'deploy', '--dry-run', '--outdir', outdir],
-  {
-    timeoutMs: TIMEOUT_MIN * 60 * 1000,
-    maxOutputBytes: MAX_BUFFER_MIB * 1024 * 1024,
-    onAbort: (reason) => console.error(abortFailures[reason].message),
-  }
-)
+const [launcher, ...args] = COMMAND
+const result = await runBundleProcess(launcher, [...args, '--outdir', outdir], {
+  timeoutMs: TIMEOUT_MIN * 60 * 1000,
+  maxOutputBytes: MAX_BUFFER_MIB * 1024 * 1024,
+  graceMs: GRACE_SEC * 1000,
+  onAbort: (reason) => console.error(abortFailures[reason].message),
+})
 const output = stripVTControlCharacters(`${result.stdout}\n${result.stderr}`)
 const failure = result.abortReason
   ? abortFailures[result.abortReason]
-  : launcherFailure(result)
+  : commandFailure(result)
 if (failure) {
   if (!result.abortReason) console.error(failure.message)
   if (output.trim()) console.error(output)

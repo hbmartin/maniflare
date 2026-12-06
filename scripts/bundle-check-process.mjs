@@ -1,65 +1,90 @@
 import { spawn } from 'node:child_process'
+import { StringDecoder } from 'node:string_decoder'
+
+// The command runs in its own process group, so signals from the terminal no
+// longer reach it: on any of these the group gets SIGTERM, and SIGKILL if it
+// is still running after the grace period or on a second signal. If this
+// process exits first (an uncaught exception, say), the group gets SIGKILL.
+// SIGKILL to this process can't be caught and leaves the group running.
+export const INTERRUPT_SIGNALS = ['SIGHUP', 'SIGINT', 'SIGQUIT', 'SIGTERM']
 
 const SHUTDOWN_TIMEOUT_MS = 2000
+
+// write() holds back a character the output limit cut in two; end() is never
+// called, so it is dropped instead of becoming U+FFFD.
+const decode = (chunks) =>
+  new StringDecoder('utf8').write(Buffer.concat(chunks))
 
 export function runBundleProcess(
   command,
   args,
-  { timeoutMs, maxOutputBytes, onAbort }
+  { timeoutMs, maxOutputBytes, graceMs, onAbort }
 ) {
   return new Promise((resolve) => {
-    const child = spawn(command, args, {
-      detached: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
+    let child
+    try {
+      child = spawn(command, args, {
+        detached: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+    } catch (error) {
+      resolve({ status: null, signal: null, error, stdout: '', stderr: '' })
+      return
+    }
     const stdout = []
     const stderr = []
-    let capturedBytes = 0
     let abortReason
     let spawnError
     let signalError
+    let killTimer
     let shutdownTimer
     let finished = false
+
+    const signalGroup = (signal) => {
+      if (!child.pid) return
+      try {
+        process.kill(-child.pid, signal)
+      } catch (error) {
+        // The group may have exited just before we tried to signal it.
+        if (error.code !== 'ESRCH') signalError = error
+      }
+    }
+    const killOnExit = () => signalGroup('SIGKILL')
+    const interrupts = INTERRUPT_SIGNALS.map((signal) => [
+      signal,
+      () => (abortReason ? kill() : abort(signal)),
+    ])
 
     const finish = (status, signal, cleanupError) => {
       if (finished) return
       finished = true
       clearTimeout(deadline)
+      clearTimeout(killTimer)
       clearTimeout(shutdownTimer)
-      process.off('SIGINT', interrupt)
-      process.off('SIGTERM', terminate)
+      for (const [signal, listener] of interrupts) process.off(signal, listener)
+      process.off('exit', killOnExit)
       resolve({
         status,
         signal,
         error: spawnError,
         abortReason,
         cleanupError,
-        stdout: Buffer.concat(stdout).toString('utf8'),
-        stderr: Buffer.concat(stderr).toString('utf8'),
+        stdout: decode(stdout),
+        stderr: decode(stderr),
       })
     }
 
     const unableToConfirmShutdown = (error) => {
-      child.stdout.destroy()
-      child.stderr.destroy()
+      child.stdout?.destroy()
+      child.stderr?.destroy()
       child.unref()
       finish(null, null, error)
     }
 
-    const abort = (reason) => {
-      if (abortReason) return
-      abortReason = reason
-      clearTimeout(deadline)
-      onAbort?.(reason)
-      if (child.pid) {
-        try {
-          process.kill(-child.pid, 'SIGKILL')
-        } catch (error) {
-          // The group may have exited just before we tried to signal it.
-          if (error.code !== 'ESRCH') signalError = error
-        }
-      }
-      shutdownTimer = setTimeout(() => {
+    const kill = () => {
+      clearTimeout(killTimer)
+      signalGroup('SIGKILL')
+      shutdownTimer ??= setTimeout(() => {
         unableToConfirmShutdown(
           signalError ??
             new Error(
@@ -69,27 +94,40 @@ export function runBundleProcess(
       }, SHUTDOWN_TIMEOUT_MS)
     }
 
-    const capture = (chunks) => (chunk) => {
-      const remaining = maxOutputBytes - capturedBytes
-      if (chunk.length > remaining) {
-        if (remaining > 0) {
-          chunks.push(chunk.subarray(0, remaining))
-          capturedBytes += remaining
-        }
-        abort('output-limit')
-        return
-      }
-      chunks.push(chunk)
-      capturedBytes += chunk.length
+    const abort = (reason) => {
+      if (abortReason) return
+      abortReason = reason
+      clearTimeout(deadline)
+      // Signal first, so nothing onAbort does can keep the group running.
+      signalGroup('SIGTERM')
+      killTimer = setTimeout(kill, graceMs)
+      onAbort?.(reason)
     }
 
-    const interrupt = () => abort('SIGINT')
-    const terminate = () => abort('SIGTERM')
+    // Each stream gets the whole limit, as spawnSync's maxBuffer did.
+    const capture = (chunks) => {
+      let capturedBytes = 0
+      return (chunk) => {
+        const remaining = maxOutputBytes - capturedBytes
+        if (chunk.length > remaining) {
+          if (remaining > 0) {
+            chunks.push(chunk.subarray(0, remaining))
+            capturedBytes += remaining
+          }
+          abort('output-limit')
+          return
+        }
+        chunks.push(chunk)
+        capturedBytes += chunk.length
+      }
+    }
+
     const deadline = setTimeout(() => abort('timeout'), timeoutMs)
-    process.on('SIGINT', interrupt)
-    process.on('SIGTERM', terminate)
-    child.stdout.on('data', capture(stdout))
-    child.stderr.on('data', capture(stderr))
+    for (const [signal, listener] of interrupts) process.on(signal, listener)
+    if (child.pid) process.on('exit', killOnExit)
+    // Both are null when spawn ran out of file descriptors; 'error' follows.
+    child.stdout?.on('data', capture(stdout))
+    child.stderr?.on('data', capture(stderr))
     child.on('error', (error) => {
       spawnError = error
     })
