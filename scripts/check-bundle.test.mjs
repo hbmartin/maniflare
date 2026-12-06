@@ -15,7 +15,11 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-import { INTERRUPT_SIGNALS, runBundleProcess } from './bundle-check-process.mjs'
+import {
+  groupHasOnlyZombies,
+  INTERRUPT_SIGNALS,
+  runBundleProcess,
+} from './bundle-check-process.mjs'
 
 const checkScript = new URL('./check-bundle.mjs', import.meta.url)
 const processModule = new URL('./bundle-check-process.mjs', import.meta.url)
@@ -59,6 +63,8 @@ function checkFixture(t, launcher, nodeArgs = []) {
     writeFileSync(join(packageDir, 'launcher.cjs'), launcher)
   }
   const env = { ...process.env, TMPDIR: dir }
+  // Otherwise require.resolve can find a Wrangler installed elsewhere.
+  delete env.NODE_PATH
   delete env.NO_COLOR
   delete env.FORCE_COLOR
   return { dir, env }
@@ -67,7 +73,11 @@ function checkFixture(t, launcher, nodeArgs = []) {
 const bundleOutput = (dir) =>
   readdirSync(dir).filter((name) => name.startsWith('maniflare-bundle-'))
 
-function runCheck(t, launcher, { preload, exhaustFiles, retainOutput } = {}) {
+function runCheck(
+  t,
+  launcher,
+  { preload, exhaustFiles, retainOutput, timeout } = {}
+) {
   const { dir, env } = checkFixture(t, launcher)
   const args = ['check-bundle.mjs']
   if (preload) {
@@ -86,6 +96,7 @@ function runCheck(t, launcher, { preload, exhaustFiles, retainOutput } = {}) {
     : args
   const result = spawnSync(command, commandArgs, {
     ...spawnOptions,
+    timeout: timeout ?? spawnOptions.timeout,
     cwd: dir,
     env,
   })
@@ -101,6 +112,15 @@ async function waitFor(check) {
     await sleep(25)
   }
   assert.fail('The launcher did not reach the expected state.')
+}
+
+const groupGone = (groupId) => {
+  try {
+    process.kill(-groupId, 0)
+    return false
+  } catch (error) {
+    return error.code === 'ESRCH'
+  }
 }
 
 for (const launcherExits of [false, true]) {
@@ -145,6 +165,46 @@ for (const launcherExits of [false, true]) {
       assert.deepEqual(aborts, ['timeout'])
       assert.equal(result.status, launcherExits ? 0 : null)
       assert.equal(result.signal, launcherExits ? null : 'SIGKILL')
+    }
+  )
+}
+
+for (const launcherExits of [true, false]) {
+  test(
+    launcherExits
+      ? 'gives a descendant SIGTERM after its launcher exits'
+      : 'gives a descendant SIGTERM once its launcher stops',
+    async () => {
+      const descendant = `
+        const keepAlive = setTimeout(() => {}, 10000)
+        process.on('SIGTERM', () => {
+          console.log('descendant stopped')
+          clearTimeout(keepAlive)
+        })
+        console.log('descendant ready')
+      `
+      // A launcher still running stops on SIGTERM without passing it on.
+      const launcher = `
+        const { spawn } = require('node:child_process')
+        process.on('SIGTERM', () => process.exit(0))
+        const child = spawn(process.execPath, ['-e', ${JSON.stringify(
+          descendant
+        )}], { stdio: 'inherit' })
+        ${launcherExits ? 'child.unref()' : ''}
+      `
+      const start = performance.now()
+      const result = await runBundleProcess(
+        process.execPath,
+        ['-e', launcher],
+        { timeoutMs: 1500, maxOutputBytes: 1024, graceMs: 5000 }
+      )
+
+      // SIGKILL would come only after the five-second grace period.
+      assert.ok(performance.now() - start < 4500)
+      assert.ifError(result.cleanupError)
+      assert.equal(result.abortReason, 'timeout')
+      assert.equal(result.stdout, 'descendant ready\ndescendant stopped\n')
+      assert.equal(result.status, 0)
     }
   )
 }
@@ -205,6 +265,107 @@ test('keeps escalation armed after the launcher and its pipes close', async (t) 
   await sleep(150)
   assert.equal(readFileSync(heartbeatFile, 'utf8'), beats)
   stopped = true
+})
+
+test('stops processes left running after the launcher finishes', async (t) => {
+  const dir = tempDir(t)
+  const readyFile = join(dir, 'ready')
+  const stoppedFile = join(dir, 'stopped')
+  const pgidFile = join(dir, 'pgid')
+  let pgid
+  t.after(() => {
+    try {
+      if (pgid) process.kill(-pgid, 'SIGKILL')
+    } catch (error) {
+      if (error.code !== 'ESRCH') throw error
+    }
+  })
+  const descendant = `
+    const { writeFileSync } = require('node:fs')
+    const keepAlive = setTimeout(() => {}, 10000)
+    process.on('SIGTERM', () => {
+      writeFileSync(process.argv[2], '')
+      clearTimeout(keepAlive)
+    })
+    writeFileSync(process.argv[1], '')
+  `
+  const launcher = `
+    const { spawn } = require('node:child_process')
+    const { existsSync, writeFileSync } = require('node:fs')
+    const [readyFile, stoppedFile, pgidFile] = process.argv.slice(1)
+    writeFileSync(pgidFile, String(process.pid))
+    spawn(process.execPath, ['-e', ${JSON.stringify(
+      descendant
+    )}, readyFile, stoppedFile],
+      { stdio: 'ignore' }).unref()
+    const wait = setInterval(() => {
+      if (existsSync(readyFile)) clearInterval(wait)
+    }, 10)
+  `
+
+  const result = await runBundleProcess(
+    process.execPath,
+    ['-e', launcher, readyFile, stoppedFile, pgidFile],
+    { timeoutMs: 5000, maxOutputBytes: 1024, graceMs: 5000 }
+  )
+  pgid = Number(readFileSync(pgidFile, 'utf8'))
+
+  assert.equal(result.abortReason, undefined)
+  assert.equal(result.status, 0)
+  assert.ifError(result.cleanupError)
+  assert.ok(existsSync(stoppedFile), 'The leftover process must get SIGTERM.')
+  await waitFor(() => groupGone(pgid))
+})
+
+test('blames only the latest failure to signal the group', async (t) => {
+  const dir = tempDir(t)
+  const holderPidFile = join(dir, 'holder')
+  let holderPid
+  t.after(() => {
+    try {
+      if (holderPid) process.kill(holderPid, 'SIGKILL')
+    } catch (error) {
+      if (error.code !== 'ESRCH') throw error
+    }
+  })
+  // The holder runs in a group of its own and keeps the output pipes open
+  // after the launcher's group is gone.
+  const launcher = `
+    const holder = require('node:child_process').spawn(process.execPath,
+      ['-e', 'setTimeout(() => {}, 6000)'], { detached: true, stdio: 'inherit' })
+    require('node:fs').writeFileSync(process.argv[1], String(holder.pid))
+    holder.unref()
+    setTimeout(() => {}, 5000)
+  `
+  const kill = process.kill
+  let denied = false
+  process.kill = (pid, signal) => {
+    if (pid < 0 && !denied) {
+      denied = true
+      throw Object.assign(new Error('Process group signal denied'), {
+        code: 'EPERM',
+      })
+    }
+    return kill.call(process, pid, signal)
+  }
+  let result
+  try {
+    result = await runBundleProcess(
+      process.execPath,
+      ['-e', launcher, holderPidFile],
+      { timeoutMs: 1500, maxOutputBytes: 1024, graceMs: 200 }
+    )
+  } finally {
+    process.kill = kill
+  }
+  holderPid = Number(readFileSync(holderPidFile, 'utf8'))
+
+  assert.ok(denied)
+  assert.equal(result.abortReason, 'timeout')
+  assert.equal(
+    result.cleanupError?.message,
+    'The launcher did not exit or its output pipes did not close.'
+  )
 })
 
 test('lets the group clean up after SIGTERM before killing it', async () => {
@@ -319,15 +480,32 @@ test('stops the group when its caller crashes', async (t) => {
   pid = Number(readFileSync(pidFile, 'utf8'))
   let alive = true
   for (let tries = 0; alive && tries < 40; tries++) {
-    try {
-      process.kill(-pid, 0)
-      await sleep(50)
-    } catch (error) {
-      assert.equal(error.code, 'ESRCH')
-      alive = false
-    }
+    // macOS reports EPERM until the killed process is reaped.
+    alive = !groupGone(pid)
+    if (alive) await sleep(50)
   }
   assert.equal(alive, false, 'The group outlived the caller.')
+})
+
+test('treats a group whose members have all exited as gone', (t) => {
+  const procDir = tempDir(t)
+  const addProcess = (pid, stat) => {
+    mkdirSync(join(procDir, pid))
+    if (stat)
+      writeFileSync(join(procDir, pid, 'stat'), `${pid} ${stat} 0 0 0\n`)
+  }
+  addProcess('10', '(esbuild) Z 1 20')
+  addProcess('11', '(a) b) Z 1 20')
+  // Only the fields after the last parenthesis are real.
+  addProcess('12', '(fake) S 1 20) Z 1 99')
+  addProcess('13', '(node) S 1 30')
+  // Reaped after its directory was listed.
+  addProcess('14')
+  mkdirSync(join(procDir, 'self'))
+  assert.equal(groupHasOnlyZombies(20, procDir), true)
+
+  addProcess('15', '(node) S 1 20')
+  assert.equal(groupHasOnlyZombies(20, procDir), false)
 })
 
 for (const [signal, status] of [
@@ -436,6 +614,33 @@ test('gives Wrangler time to clean up through pnpm after repeated SIGINT', async
   assert.deepEqual(bundleOutput(dir), [])
 })
 
+test('removes temporary output when interrupted again after the run', (t) => {
+  const result = runCheck(
+    t,
+    `setTimeout(() => process.kill(process.ppid, 'SIGINT'), 50)
+    setTimeout(() => {}, 1000)`,
+    {
+      // The repeat arrives once runBundleProcess has stopped listening.
+      preload: `
+        const fs = require('node:fs')
+        const rmSync = fs.rmSync
+        fs.rmSync = (...args) => {
+          process.kill(process.pid, 'SIGINT')
+          return rmSync(...args)
+        }
+        require('node:module').syncBuiltinESMExports()
+      `,
+    }
+  )
+
+  assert.equal(result.status, 130, result.stderr)
+  assert.equal(
+    result.stderr.match(/Bundle check interrupted by SIGINT\./g)?.length,
+    1,
+    result.stderr
+  )
+})
+
 test('reports a missing Wrangler package before allocating output', (t) => {
   const result = runCheck(t)
 
@@ -468,29 +673,41 @@ test('reports descriptor exhaustion and removes the empty output directory', (t)
   assert.match(result.stderr, /^Couldn't start Wrangler: .*EMFILE/)
 })
 
-test('retains temporary output when it cannot confirm shutdown', (t) => {
-  const result = runCheck(
-    t,
-    `setTimeout(() => process.kill(process.ppid, 'SIGINT'), 50)
-    setTimeout(() => {}, 1000)`,
-    {
-      retainOutput: true,
-      preload: `
-        const kill = process.kill
-        process.kill = (pid, signal) => {
-          if (pid < 0) {
-            throw Object.assign(new Error('Process group probe denied'), { code: 'EPERM' })
-          }
-          return kill(pid, signal)
+for (const interrupted of [true, false]) {
+  test(
+    interrupted
+      ? 'retains temporary output when it cannot confirm shutdown'
+      : 'fails a passing check that cannot confirm shutdown',
+    (t) => {
+      const result = runCheck(
+        t,
+        interrupted
+          ? `setTimeout(() => process.kill(process.ppid, 'SIGINT'), 50)
+          setTimeout(() => {}, 1000)`
+          : `console.log('Total Upload: 1 KiB / gzip: 1 KiB')`,
+        {
+          retainOutput: true,
+          // It waits out the five-second grace period and the shutdown timeout.
+          timeout: 20000,
+          preload: `
+            const kill = process.kill
+            process.kill = (pid, signal) => {
+              if (pid < 0) {
+                throw Object.assign(new Error('Process group probe denied'), { code: 'EPERM' })
+              }
+              return kill(pid, signal)
+            }
+          `,
         }
-      `,
+      )
+
+      assert.equal(result.status, interrupted ? 130 : 1, result.stderr)
+      assert.match(result.stderr, /Could not confirm bundle check shutdown/)
+      assert.match(result.stderr, /Temporary output retained at /)
+      if (!interrupted) assert.match(result.stdout, /Upload: 1 KiB, 1 KiB/)
     }
   )
-
-  assert.equal(result.status, 130)
-  assert.match(result.stderr, /Could not confirm bundle check shutdown/)
-  assert.match(result.stderr, /Temporary output retained at /)
-})
+}
 
 test("reports the command's nonzero status and keeps its output", (t) => {
   const result = runCheck(

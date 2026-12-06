@@ -74,6 +74,13 @@ async function main() {
     return
   }
 
+  // runBundleProcess turns the first interrupt into a graceful stop and stops
+  // listening when the run ends. A repeat after that (pnpm passes the
+  // terminal's signal on again) must not end this process before it removes
+  // its temporary output; it exits right after anyway. The first listener
+  // opens a pipe, so it starts before file descriptors can run out.
+  for (const signal of INTERRUPT_SIGNALS) process.on(signal, () => {})
+
   const outdir = mkdtempSync(join(tmpdir(), 'maniflare-bundle-'))
   const result = await runBundleProcess(
     process.execPath,
@@ -99,6 +106,7 @@ async function main() {
     console.error(
       `Could not confirm bundle check shutdown (${result.cleanupError.message}). Temporary output retained at ${outdir}.`
     )
+    process.exitCode ??= 1
   } else {
     try {
       if (result.started) rmSync(outdir, { recursive: true, force: true })
