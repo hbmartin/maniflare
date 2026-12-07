@@ -1,6 +1,6 @@
 import type { PrivateUser } from 'common/user'
 import { getNotificationDestinationsForUser } from 'common/user-notification-preferences'
-import { MINUTE_MS } from 'common/util/time'
+import { HOUR_MS, MINUTE_MS } from 'common/util/time'
 import { normalizeEmail } from 'shared/auth/membership'
 import { log } from 'shared/monitoring/log'
 import { getContext } from 'shared/runtime/context'
@@ -17,6 +17,8 @@ import {
 } from './send'
 
 const CLAIM_TIMEOUT_MS = 10 * MINUTE_MS
+// A member gets at most one digest every 12 hours.
+const DIGEST_GAP_MS = 12 * HOUR_MS
 
 // A newer digest supersedes earlier ones even after it has been processed.
 const newerDigestExists = `exists (
@@ -103,7 +105,10 @@ async function finishDigest(
   )
 }
 
-/** Returns a retry delay for failures known to have prevented delivery. */
+/**
+ * Returns a retry delay for failures known to have prevented delivery, or
+ * while the member's older digest is still going out.
+ */
 export async function deliverMovementDigest(
   env: Env,
   id: string
@@ -115,19 +120,42 @@ export async function deliverMovementDigest(
     return undefined
   }
   const db = createSupabaseDirectClient()
-  const claimed = await db.oneOrNone<{
-    email_job: EmailJob
-    data: PrivateUser | null
-  }>(
-    `update movement_digests set state = 'sending', sending_at = $2
-     where id = $1 and state = 'pending' and not ${newerDigestExists}
+  const now = Date.now()
+  // The member's older digest may be going out now (claimed since $3), or
+  // may have gone out since $4. A claim from before $3 stopped responding
+  // and probably went out.
+  const olderDigestInFlight = `exists (
+    select 1 from movement_digests older
+    where older.user_id = movement_digests.user_id
+      and older.day < movement_digests.day
+      and older.state = 'sending' and older.sending_at >= $3
+  )`
+  const olderDigestWentOut = `exists (
+    select 1 from movement_digests older
+    where older.user_id = movement_digests.user_id
+      and older.day < movement_digests.day
+      and older.state in ('sending', 'sent', 'uncertain')
+      and older.sending_at >= $4
+      and not (older.state = 'sending' and older.sending_at >= $3)
+  )`
+  const [, claims, [digest]] = await db.multi(
+    `update movement_digests set state = 'failed', email_job = 'null'
+     where id = $1 and state = 'pending'
+       and (${newerDigestExists} or ${olderDigestWentOut});
+     update movement_digests set state = 'sending', sending_at = $2
+     where id = $1 and state = 'pending' and not ${olderDigestInFlight}
      returning email_job, (
        select pu.data from private_users pu join users u on u.id = pu.id
        where pu.id = movement_digests.user_id and u.deactivated_time is null
-     ) as data`,
-    [id, Date.now()]
+     ) as data;
+     select state from movement_digests where id = $1`,
+    [id, now, now - CLAIM_TIMEOUT_MS, now - DIGEST_GAP_MS]
   )
-  if (!claimed) return undefined
+  const claimed = claims[0] as
+    | { email_job: EmailJob; data: PrivateUser | null }
+    | undefined
+  // Still pending: the older digest is going out. Decide once it has.
+  if (!claimed) return digest?.state === 'pending' ? 60 : undefined
 
   const { data: privateUser, email_job: job } = claimed
   if (
@@ -149,9 +177,13 @@ export async function deliverMovementDigest(
       code === 'E_RATE_LIMIT_EXCEEDED' ||
       code === 'E_DAILY_LIMIT_EXCEEDED'
     ) {
-      await db.none(
-        `update movement_digests set state = 'pending'
-         where id = $1 and state = 'sending'`,
+      // If a newer digest replaced this one while it was going out, drop it.
+      const reset = await db.oneOrNone<{ state: string }>(
+        `update movement_digests set
+           state = case when ${newerDigestExists} then 'failed' else 'pending' end,
+           email_job = case when ${newerDigestExists} then 'null' else email_job end
+         where id = $1 and state = 'sending'
+         returning state`,
         [id]
       )
       if (err instanceof EmailConfigurationError) {
@@ -160,6 +192,7 @@ export async function deliverMovementDigest(
           missingBinding: err.missingBinding,
         })
       }
+      if (reset?.state !== 'pending') return undefined
       return code === 'E_DAILY_LIMIT_EXCEEDED' ? 60 * 60 : 60
     }
     if (
