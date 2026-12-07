@@ -1,5 +1,5 @@
 import { APIError } from 'common/api/utils'
-import type { Invitation } from 'common/invitation'
+import type { Invitation, InvitationSendResult } from 'common/invitation'
 import { DbError, type Queryable } from 'shared/db/client'
 import type { Env } from 'shared/runtime/env'
 import { deliverInvitation } from './delivery'
@@ -67,20 +67,26 @@ export async function revokeInvitation(db: Queryable, id: string) {
   return getInvitation(db, id)
 }
 
-/** Emails the invitee and records when, for pending Invitations only. */
+/** Delivers a pending Invitation and records when the provider accepts it. */
 export async function sendInvitation(
   db: Queryable,
   env: Env,
   id: string,
   signInUrl: string
-) {
+): Promise<InvitationSendResult> {
   const invitation = await getInvitation(db, id)
   if (invitation.acceptedTime || invitation.revokedTime)
     throw new APIError(403, 'Only a pending invitation can be sent')
-  await deliverInvitation(env, invitation.email, signInUrl)
+  const deliveryStatus = await deliverInvitation(
+    env,
+    invitation.email,
+    signInUrl
+  )
+  if (deliveryStatus === 'logged') return { ...invitation, deliveryStatus }
+
   await db.none(`update invitations set last_sent_time = $2 where id = $1`, [
     id,
     Date.now(),
   ])
-  return getInvitation(db, id)
+  return { ...(await getInvitation(db, id)), deliveryStatus }
 }

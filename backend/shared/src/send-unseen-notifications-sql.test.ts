@@ -1,10 +1,12 @@
 import { instanceDateString } from 'common/instance-timezone'
 import { DAY_MS, HOUR_MS } from 'common/util/time'
+import { handleEmailBatch } from 'shared/email/consumer'
 import {
   queueMovementDigests,
   deliverMovementDigest,
 } from 'shared/email/movement-digests'
 import type { EmailJob } from 'shared/email/send'
+import { getEnv, runWithContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import {
@@ -79,7 +81,7 @@ describeSqlite('unseen market movement SQL', () => {
     jest.mocked(queueMovementDigests).mockClear()
   })
 
-  it('emails the latest unseen movement on each market', async () => {
+  const addEmailSubscriber = () => {
     t.insert('users', {
       id: 'fan',
       name: 'Fan Person',
@@ -97,6 +99,10 @@ describeSqlite('unseen market movement SQL', () => {
         },
       },
     })
+  }
+
+  it('emails the latest unseen movement on each market', async () => {
+    addEmailSubscriber()
     market('low', 1)
     market('high', 5)
     market('done', 9, { resolution: 'YES' })
@@ -153,6 +159,58 @@ describeSqlite('unseen market movement SQL', () => {
          where destination = 'email' order by notification_id`
       )
     ).toEqual([{ notification_id: 'n2' }, { notification_id: 'n3' }])
+  })
+
+  it('defers queued and inline digests until a sender is configured', async () => {
+    addEmailSubscriber()
+    market('high', 5)
+    movement('n1', 'high', HOUR_MS, false, 0.6)
+    await t.run(() => sendUnseenMarketMovementNotifications())
+    const [[ids]] = jest.mocked(queueMovementDigests).mock.calls
+    const [digestId] = ids
+    const digests = () =>
+      t.query('select state, email_job from movement_digests')
+    const deliveries = () =>
+      t.query(`
+      select notification_id from contract_movement_notifications
+      where destination = 'email'
+    `)
+    const pending = digests()
+    expect(pending).toEqual([
+      { state: 'pending', email_job: expect.any(String) },
+    ])
+
+    const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+    const blankSender: Env = {
+      ...t.run(getEnv),
+      EMAIL_FROM: '  ',
+      EMAIL: { send },
+    }
+    const message = { body: { digestId }, ack: jest.fn(), retry: jest.fn() }
+    const batch = { messages: [message] } as never
+    await t.run(() => handleEmailBatch(batch, blankSender))
+    expect(message.retry).toHaveBeenCalledWith({ delaySeconds: 60 })
+    expect(message.ack).not.toHaveBeenCalled()
+
+    const { queueMovementDigests: queueInline } = jest.requireActual<
+      typeof import('shared/email/movement-digests')
+    >('shared/email/movement-digests')
+    await expect(
+      runWithContext({ env: blankSender, waitUntil: () => {} }, () =>
+        queueInline(ids)
+      )
+    ).rejects.toThrow('the rest stay pending for the next run')
+    expect(digests()).toEqual(pending)
+    expect(deliveries()).toEqual([])
+    expect(send).not.toHaveBeenCalled()
+
+    const configured = { ...blankSender, EMAIL_FROM: 'site@example.test' }
+    await t.run(() => handleEmailBatch(batch, configured))
+    expect(message.ack).toHaveBeenCalledTimes(1)
+    await t.run(() => deliverMovementDigest(configured, digestId))
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(digests()).toEqual([{ state: 'sent', email_job: 'null' }])
+    expect(deliveries()).toEqual([{ notification_id: 'n1' }])
   })
 
   it("doesn't record emails that weren't queued", async () => {

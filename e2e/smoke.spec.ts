@@ -111,7 +111,15 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   await operator.goto('/admin/invitations')
   await fillUntilEnabled(operator, 'Email', MEMBER, 'Invite')
   await operator.getByRole('button', { name: 'Invite' }).click()
-  await expect(operator.getByText(`Invited ${MEMBER}.`)).toBeVisible()
+  await expect(
+    operator.getByText(
+      'Invitation created. The email was written to Workers Logs.'
+    )
+  ).toBeVisible()
+  await operator.getByRole('button', { name: 'Re-send' }).click()
+  await expect(
+    operator.getByText('Invitation email written to Workers Logs.')
+  ).toBeVisible()
 
   // A market, made through the API as the signed-in Operator.
   const created = await operator.evaluate(async () => {

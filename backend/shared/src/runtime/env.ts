@@ -36,8 +36,8 @@ export interface Env {
   INITIAL_ADMIN_EMAILS?: string
   /**
    * The address emails are sent from, on a domain set up for Cloudflare
-   * Email Sending. Without it, emails (sign-in codes too) are written to
-   * Workers Logs instead.
+   * Email Sending. Without it, most emails, including sign-in codes, are
+   * written to Workers Logs. Movement digests wait for a sender.
    */
   EMAIL_FROM?: string
   /** `log` writes emails to the logs even when EMAIL_FROM is set. */

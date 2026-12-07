@@ -13,6 +13,16 @@ export type Invitation = {
   revokedTime: number | null
 }
 
+export type InvitationDeliveryStatus = 'sent' | 'logged'
+
+export type InvitationSendResult = Invitation & {
+  deliveryStatus: InvitationDeliveryStatus
+}
+
+export type InvitationCreateResult = Invitation & {
+  deliveryStatus?: InvitationDeliveryStatus | 'failed'
+}
+
 export type InvitationStatus = 'pending' | 'accepted' | 'revoked'
 
 export const invitationStatus = (invitation: Invitation): InvitationStatus =>

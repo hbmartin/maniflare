@@ -96,22 +96,26 @@ async function checkSender(
     enabled = await enableSender(token, selection.zone)
   } catch (error) {
     logFailure('/sender', 'check-sender', error)
-    const current = await session.current()
-    if (!current) return expired()
-    if (
-      current.stage !== 'authorized' ||
-      current.selection?.id !== selection.id
-    )
-      return redirect('/setup')
-    if (error instanceof CloudflareError && error.status === 401)
+    if (error instanceof CloudflareError && error.status === 401) {
+      const current = await session.current()
+      if (
+        current &&
+        (current.stage !== 'authorized' ||
+          current.selection?.id !== selection.id)
+      )
+        return redirect('/setup')
       return expired()
+    }
     const failure =
       error instanceof CloudflareError && error.status === 403 ? 403 : 502
-    await session.recordCheck(selection.id, failure)
+    const result = await session.recordCheck(selection.id, failure)
+    if (result === 'expired') return expired()
+    if (result === 'stale') return redirect('/setup')
     return pendingPage({ ...selection, failure })
   }
   if (enabled) await session.complete(selection.id)
-  else if (selection.failure) await session.recordCheck(selection.id)
+  else if ((await session.recordCheck(selection.id)) === 'expired')
+    return expired()
   return redirect('/setup')
 }
 

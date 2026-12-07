@@ -102,6 +102,9 @@ export async function deliverMovementDigest(
   }
 
   try {
+    // Keep the digest available for email delivery once a sender is configured.
+    if (env.EMAIL_DELIVERY !== 'log' && !env.EMAIL_FROM?.trim())
+      throw new EmailConfigurationError('EMAIL_FROM')
     await deliverEmail(env, job)
   } catch (err) {
     const code = err instanceof Error && 'code' in err ? err.code : undefined

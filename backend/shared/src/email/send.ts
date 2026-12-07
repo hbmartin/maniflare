@@ -46,9 +46,9 @@ export const emailLogWarning = (env: Env) =>
     ? 'EMAIL_FROM is not set'
     : undefined
 
-/** EMAIL_FROM is set but the EMAIL binding is missing: nothing can be sent. */
+/** A missing sender or Email Sending binding prevents provider delivery. */
 export class EmailConfigurationError extends Error {
-  constructor(readonly missingBinding: 'EMAIL') {
+  constructor(readonly missingBinding: 'EMAIL_FROM' | 'EMAIL') {
     super(`Email Sending requires ${missingBinding}`)
     this.name = 'EmailConfigurationError'
   }

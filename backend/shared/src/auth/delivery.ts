@@ -1,5 +1,6 @@
 import { APIError } from 'common/api/utils'
 import { instanceOrigin } from 'common/instance-origin'
+import type { InvitationDeliveryStatus } from 'common/invitation'
 import {
   deliverEmail,
   emailLogMode,
@@ -55,7 +56,7 @@ export async function deliverInvitation(
   env: Env,
   email: string,
   signInUrl: string
-) {
+): Promise<InvitationDeliveryStatus> {
   const instance = env.INSTANCE_NAME?.trim() || 'Maniflare'
   if (emailLogMode(env)) {
     console.log(
@@ -67,7 +68,7 @@ export async function deliverInvitation(
         warning: emailLogWarning(env),
       })
     )
-    return
+    return 'logged'
   }
   await send('invitation', email, () =>
     deliverEmail(env, {
@@ -78,4 +79,5 @@ export async function deliverInvitation(
       origin: instanceOrigin(),
     })
   )
+  return 'sent'
 }
