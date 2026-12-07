@@ -1,9 +1,10 @@
 import { instanceDateString } from 'common/instance-timezone'
-import { DAY_MS, HOUR_MS } from 'common/util/time'
+import { DAY_MS, HOUR_MS, MINUTE_MS } from 'common/util/time'
 import { handleEmailBatch } from 'shared/email/consumer'
 import {
   queueMovementDigests,
   deliverMovementDigest,
+  expireDigestClaims,
 } from 'shared/email/movement-digests'
 import type { EmailJob } from 'shared/email/send'
 import { getEnv, runWithContext } from 'shared/runtime/context'
@@ -82,18 +83,18 @@ describeSqlite('unseen market movement SQL', () => {
     jest.mocked(queueMovementDigests).mockReset()
   })
 
-  const addEmailSubscriber = () => {
+  const addEmailSubscriber = (id = 'fan') => {
     t.insert('users', {
-      id: 'fan',
+      id,
       name: 'Fan Person',
-      username: 'fan',
+      username: id,
       data: {},
     })
     t.insert('private_users', {
-      id: 'fan',
+      id,
       data: {
-        id: 'fan',
-        email: 'fan@example.test',
+        id,
+        email: `${id}@example.test`,
         notificationPreferences: {
           market_movements: ['email', 'browser'],
           opt_out_all: [],
@@ -102,8 +103,13 @@ describeSqlite('unseen market movement SQL', () => {
     })
   }
 
-  const consumeDigest = async (env: Env, digestId: string) => {
-    const message = { body: { digestId }, ack: jest.fn(), retry: jest.fn() }
+  const consumeDigest = async (env: Env, digestId: string, attempts = 1) => {
+    const message = {
+      body: { digestId },
+      attempts,
+      ack: jest.fn(),
+      retry: jest.fn(),
+    }
     await t.run(() => handleEmailBatch({ messages: [message] } as never, env))
     return message
   }
@@ -140,7 +146,7 @@ describeSqlite('unseen market movement SQL', () => {
           ids[0]
         )
       )
-    ).resolves.toBe(60)
+    ).resolves.toEqual({ kind: 'provider-retry', delaySeconds: 60 })
     expect(t.query('select state, email_job from movement_digests')).toEqual([
       { state: 'pending', email_job },
     ])
@@ -370,36 +376,207 @@ describeSqlite('unseen market movement SQL', () => {
     ])
   })
 
-  it('waits for an older digest still going out', async () => {
-    const { env, todaysDigest, subjects, digests } = withYesterdaysDigest({
-      state: 'sending',
-      sending_at: Date.now(),
-    })
-    await t.run(() => sendUnseenMarketMovementNotifications({ startedAt: NOW }))
-    const id = todaysDigest()
+  it('publishes a fresh message at the older claim deadline', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
+    try {
+      const { env, todaysDigest, subjects, digests } = withYesterdaysDigest({
+        state: 'sending',
+        sending_at: NOW - 12_345,
+      })
+      await t.run(() =>
+        sendUnseenMarketMovementNotifications({ startedAt: NOW })
+      )
+      const id = todaysDigest()
+      const publish = jest
+        .fn()
+        .mockRejectedValueOnce(new Error('queue unavailable'))
+      const queued: Env = {
+        ...env,
+        EMAIL_QUEUE: {
+          send: publish,
+          sendBatch: jest.fn(),
+          metrics: jest.fn(),
+        },
+      }
 
-    const waiting = await consumeDigest(env, id)
-    expect(waiting.retry).toHaveBeenCalledWith({ delaySeconds: 60 })
-    expect(waiting.ack).not.toHaveBeenCalled()
-    expect(digests()).toEqual([
-      { yesterday: 1, state: 'sending', dropped: 0 },
-      { yesterday: 0, state: 'pending', dropped: 0 },
-    ])
+      const failedPublish = await consumeDigest(queued, id)
+      expect(failedPublish.retry).toHaveBeenCalledWith()
+      expect(failedPublish.ack).not.toHaveBeenCalled()
+      expect(digests()).toEqual([
+        { yesterday: 1, state: 'sending', dropped: 0 },
+        { yesterday: 0, state: 'pending', dropped: 0 },
+      ])
 
-    // The older send was refused, so today's goes after all.
-    t.sqlite.exec(
-      `update movement_digests set state = 'failed' where id = 'yesterday'`
-    )
-    expect((await consumeDigest(env, id)).ack).toHaveBeenCalledTimes(1)
-    expect(subjects()).toEqual(['Questions you follow are moving'])
+      const waiting = await consumeDigest(queued, id, 11)
+      expect(publish).toHaveBeenLastCalledWith(
+        { digestId: id },
+        { delaySeconds: 588 }
+      )
+      expect(waiting.ack).toHaveBeenCalledTimes(1)
+      expect(waiting.retry).not.toHaveBeenCalled()
+
+      // The older attempt was definitively refused before the follow-up.
+      t.sqlite.exec(
+        `update movement_digests set state = 'failed', email_job = 'null' where id = 'yesterday'`
+      )
+      clock.mockReturnValue(NOW + 588_000)
+      expect((await consumeDigest(queued, id)).ack).toHaveBeenCalledTimes(1)
+      expect((await consumeDigest(queued, id)).ack).toHaveBeenCalledTimes(1)
+      expect(publish).toHaveBeenCalledTimes(2)
+      expect(subjects()).toEqual(['Questions you follow are moving'])
+    } finally {
+      clock.mockRestore()
+    }
   })
+
+  it('retries at the deadline without a queue producer and drops the digest if the older claim expires', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
+    try {
+      const sendingAt = NOW - 10 * MINUTE_MS + 1
+      const { env, todaysDigest, subjects, digests } = withYesterdaysDigest({
+        state: 'sending',
+        sending_at: sendingAt,
+      })
+      await t.run(() =>
+        sendUnseenMarketMovementNotifications({ startedAt: NOW })
+      )
+      const id = todaysDigest()
+
+      const waiting = await consumeDigest(env, id)
+      expect(waiting.retry).toHaveBeenCalledWith({ delaySeconds: 1 })
+      expect(waiting.ack).not.toHaveBeenCalled()
+
+      clock.mockReturnValue(NOW + 1)
+      expect((await consumeDigest(env, id)).ack).toHaveBeenCalledTimes(1)
+      expect(subjects()).toEqual([])
+      expect(digests()).toEqual([
+        { yesterday: 1, state: 'sending', dropped: 0 },
+        { yesterday: 0, state: 'failed', dropped: 1 },
+      ])
+
+      await expireDigestClaims(t.db)
+      expect(
+        t.query(
+          `select state, sending_at, delivery_outcome_at from movement_digests
+         where id = 'yesterday'`
+        )
+      ).toEqual([
+        {
+          state: 'uncertain',
+          sending_at: sendingAt,
+          delivery_outcome_at: null,
+        },
+      ])
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('sends unrelated inline batches before deferring the member who is waiting', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
+    try {
+      const { env, subjects } = withYesterdaysDigest({
+        state: 'sending',
+        sending_at: NOW,
+      })
+      const { queueMovementDigests: queueReal } = jest.requireActual<
+        typeof import('shared/email/movement-digests')
+      >('shared/email/movement-digests')
+      jest.mocked(queueMovementDigests).mockImplementation(queueReal)
+      const otherSubjects = Array.from({ length: 50 }, (_, i) => {
+        const id = `other-${i}`
+        const subject = `Digest for ${id}`
+        addEmailSubscriber(id)
+        t.insert('movement_digests', {
+          id,
+          day: instanceDateString(new Date(NOW)),
+          user_id: id,
+          movement_ids: [],
+          email_job: {
+            to: `${id}@example.test`,
+            subject,
+            template: 'market-movement-bulk',
+            data: {},
+            origin: 'https://example.test',
+          } satisfies EmailJob,
+        })
+        return subject
+      })
+      const runInline = () =>
+        runWithContext({ env, waitUntil: () => {} }, () =>
+          sendUnseenMarketMovementNotifications({ startedAt: NOW })
+        )
+
+      await expect(runInline()).rejects.toThrow(
+        'while an older claim is active'
+      )
+      expect(queueMovementDigests).toHaveBeenCalledTimes(2)
+      expect(subjects().sort()).toEqual(otherSubjects.sort())
+      t.sqlite.exec(
+        `update movement_digests set state = 'failed', email_job = 'null' where id = 'yesterday'`
+      )
+      clock.mockReturnValue(NOW + 10 * MINUTE_MS)
+      await runInline()
+      expect(subjects().sort()).toEqual(
+        [...otherSubjects, 'Questions you follow are moving'].sort()
+      )
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it.each([
+    { state: 'sent', remainingMs: 5000 },
+    { state: 'sent', remainingMs: 0 },
+    { state: 'uncertain', remainingMs: 5000 },
+  ])(
+    'uses the $state provider outcome time with $remainingMs ms left in the cooldown',
+    async ({ state, remainingMs }) => {
+      const outcomeAt = NOW - 12 * HOUR_MS + remainingMs
+      const sendingAt = outcomeAt - 10_000
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(sendingAt)
+      try {
+        const { send, env, todaysDigest, subjects } = withYesterdaysDigest()
+        send.mockImplementationOnce(async () => {
+          clock.mockReturnValue(outcomeAt)
+          if (state === 'uncertain') throw new Error('provider response lost')
+          return { messageId: 'sent' }
+        })
+
+        await consumeDigest(env, 'yesterday')
+        expect(
+          t.query(
+            `select state, sending_at, delivery_outcome_at from movement_digests
+           where id = 'yesterday'`
+          )
+        ).toEqual([
+          { state, sending_at: sendingAt, delivery_outcome_at: outcomeAt },
+        ])
+
+        clock.mockReturnValue(NOW)
+        await t.run(() =>
+          sendUnseenMarketMovementNotifications({ startedAt: NOW })
+        )
+        expect(
+          (await consumeDigest(env, todaysDigest())).ack
+        ).toHaveBeenCalledTimes(1)
+        expect(subjects()).toEqual(
+          remainingMs > 0
+            ? ["Yesterday's digest"]
+            : ["Yesterday's digest", 'Questions you follow are moving']
+        )
+      } finally {
+        clock.mockRestore()
+      }
+    }
+  )
 
   it.each([
     { state: 'sent', hoursAgo: 13, sendsToday: true },
     { state: 'sent', hoursAgo: 11, sendsToday: false },
     { state: 'uncertain', hoursAgo: 1, sendsToday: false },
   ])(
-    'sends a newer digest only 12 hours after an older one ($state $hoursAgo hours ago)',
+    'uses the claim time for a legacy digest ($state $hoursAgo hours ago)',
     async ({ state, hoursAgo, sendsToday }) => {
       const { env, todaysDigest, subjects } = withYesterdaysDigest({
         state,

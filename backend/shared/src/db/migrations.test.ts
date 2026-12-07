@@ -264,6 +264,28 @@ describeSqlite('D1 migrations', () => {
     })
   })
 
+  it('adds the digest outcome timestamp without changing existing claims', () => {
+    const migration = '0016_movement_digest_delivery_outcome.sql'
+    db = migratedDb(migration)
+    db.exec(`insert into movement_digests
+       (id, day, user_id, email_job, movement_ids, state, sending_at) values
+       ('previously-sent', '2026-12-06', 'ann', 'null', '[]', 'sent', 1000),
+       ('still-sending', '2026-12-07', 'ann', '{}', '[]', 'sending', 2000)`)
+
+    applyMigrations(db, [migration])
+
+    expect(
+      db
+        .prepare(
+          'select state, sending_at, delivery_outcome_at from movement_digests order by day'
+        )
+        .all()
+    ).toEqual([
+      { state: 'sent', sending_at: 1000, delivery_outcome_at: null },
+      { state: 'sending', sending_at: 2000, delivery_outcome_at: null },
+    ])
+  })
+
   describe('full-text search', () => {
     const setContract = (id: string, data: Record<string, unknown>) =>
       db

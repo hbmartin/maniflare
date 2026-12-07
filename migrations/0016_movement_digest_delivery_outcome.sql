@@ -1,0 +1,1 @@
+ALTER TABLE `movement_digests` ADD `delivery_outcome_at` integer;

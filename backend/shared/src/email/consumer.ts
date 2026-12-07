@@ -23,9 +23,24 @@ export async function handleEmailBatch(
     const job = message.body
     if ('digestId' in job) {
       try {
-        const delay = await deliverMovementDigest(env, job.digestId)
-        if (delay === undefined) message.ack()
-        else message.retry({ delaySeconds: delay })
+        const result = await deliverMovementDigest(env, job.digestId)
+        if (result?.kind === 'wait-for-older') {
+          const delaySeconds = Math.max(
+            1,
+            Math.ceil((result.retryAt - Date.now()) / 1000)
+          )
+          if (env.EMAIL_QUEUE) {
+            // A fresh message preserves the retry budget for the actual send.
+            await env.EMAIL_QUEUE.send(job, { delaySeconds })
+            message.ack()
+          } else {
+            message.retry({ delaySeconds })
+          }
+        } else if (result?.kind === 'provider-retry') {
+          message.retry({ delaySeconds: result.delaySeconds })
+        } else {
+          message.ack()
+        }
       } catch (err) {
         log.error('Could not process a queued movement digest', {
           digestId: job.digestId,
