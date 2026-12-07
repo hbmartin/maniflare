@@ -9,7 +9,7 @@ import {
   waitOnExecutionContext,
 } from 'cloudflare:test'
 import { exports } from 'cloudflare:workers'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { JobStatus } from 'common/api/admin-types'
 import { seasonAt } from 'common/leagues'
@@ -28,6 +28,7 @@ import {
   member,
   ORIGIN,
   operatorMember,
+  seed,
   settle,
   type Member,
 } from './helpers'
@@ -53,11 +54,11 @@ type SchedulerRow = {
 const workerEnv = env as unknown as Env
 
 /** One firing of the cron trigger, waiting for what it left running. */
-async function fire(scheduledTime: number) {
+async function fire(scheduledTime: number, cronEnv = workerEnv) {
   const ctx = createExecutionContext()
   await worker.scheduled(
     createScheduledController({ scheduledTime, cron: '* * * * *' }),
-    workerEnv,
+    cronEnv,
     ctx
   )
   await waitOnExecutionContext(ctx)
@@ -317,7 +318,7 @@ describe('scheduled jobs', () => {
     )
   })
 
-  // Last: its market and bet would count in the stats above.
+  // Run after the stats check, which would count this market and bet.
   it('ends a season, resuming a rollover left unfinished, and pays once', async () => {
     const season = seasonAt(Date.now())
     const run = (sql: string, ...params: unknown[]) =>
@@ -394,5 +395,91 @@ describe('scheduled jobs', () => {
     // The next run finds nothing left to do.
     await fire(AT + 20 * MINUTE_MS)
     expect(await prizes()).toEqual([100])
+  })
+
+  it('budgets a delayed digest run from handler entry and records a cron deferral', async () => {
+    // 13:00 in Los Angeles, delivered the following morning.
+    const scheduledTime = Date.parse('2026-07-15T20:00:00Z')
+    const invokedAt = scheduledTime + 18 * HOUR_MS
+    const market = await seedMarket(
+      creatorOf(operator, 'Operator'),
+      'cron-digest'
+    )
+    const recipients = [operator, alice]
+    for (const { id } of recipients) {
+      await env.DB.prepare(
+        `update private_users set data = json_set(
+           data, '$.notificationPreferences.market_movements', json('["email"]')
+         ) where id = ?`
+      )
+        .bind(id)
+        .run()
+      const notificationId = `digest-${id}`
+      await seed('user_notifications', {
+        user_id: id,
+        notification_id: notificationId,
+        data: {
+          id: notificationId,
+          userId: id,
+          isSeen: false,
+          sourceContractTitle: market.question,
+          sourceContractSlug: market.slug,
+          sourceContractCreatorUsername: operator.username,
+          data: { val_start: 0.4, val_end: 0.6 },
+        },
+      })
+      await seed('contract_movement_notifications', {
+        contract_id: market.id,
+        user_id: id,
+        prev_val: 0.4,
+        new_val: 0.6,
+        destination: 'browser',
+        notification_id: notificationId,
+        created_time: scheduledTime - 12 * HOUR_MS,
+      })
+    }
+
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(invokedAt)
+    // Advance through background setup and the first send without real waits.
+    const origin = vi
+      .fn(() => ORIGIN)
+      .mockImplementationOnce(() => {
+        clock.mockReturnValue(invokedAt + 13 * MINUTE_MS)
+        return ORIGIN
+      })
+    const send = vi.fn(async () => {
+      clock.mockReturnValue(invokedAt + 14 * MINUTE_MS)
+      return { messageId: 'sent' }
+    })
+    try {
+      await fire(scheduledTime, {
+        ...workerEnv,
+        JOBS: undefined,
+        EMAIL_QUEUE: undefined,
+        EMAIL_DELIVERY: undefined,
+        EMAIL_FROM: 'site@example.test',
+        EMAIL: { send },
+        get INSTANCE_URL() {
+          return origin()
+        },
+      })
+
+      expect(send).toHaveBeenCalledTimes(1)
+      const { results } = await env.DB.prepare(
+        `select day, state from movement_digests order by state`
+      ).all()
+      expect(results).toEqual([
+        { day: '2026-07-15', state: 'pending' },
+        { day: '2026-07-15', state: 'sent' },
+      ])
+      expect(await schedulerRow('send-unseen-notifications')).toMatchObject({
+        last_slot: scheduledTime,
+        last_start_time: invokedAt + 13 * MINUTE_MS,
+        lease_until: null,
+        last_error: 'Movement digests deferred at the cron cutoff (1 pending)',
+      })
+    } finally {
+      clock.mockRestore()
+    }
   })
 })

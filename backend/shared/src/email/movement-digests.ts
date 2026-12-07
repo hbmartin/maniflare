@@ -19,6 +19,8 @@ import {
 } from './send'
 
 const CLAIM_TIMEOUT_MS = 10 * MINUTE_MS
+// Leave time for the scheduler to record the outcome and release the lease.
+const CRON_FINISH_RESERVE_MS = MINUTE_MS
 // A member gets at most one digest every 12 hours.
 const DIGEST_GAP_MS = 12 * HOUR_MS
 
@@ -58,7 +60,10 @@ export async function expireDigestClaims(db: SupabaseDirectClient) {
   }
 }
 
-export async function queueMovementDigests(ids: string[]) {
+export async function queueMovementDigests(
+  ids: string[],
+  invocationDeadlineAt?: number
+) {
   const { env } = getContext()
   // Digests aren't logged like other email: they stay pending, and a daily
   // run after EMAIL_FROM is set sends them.
@@ -74,26 +79,33 @@ export async function queueMovementDigests(ids: string[]) {
     }
     return
   }
+  const cutoff = (invocationDeadlineAt ?? Infinity) - CRON_FINISH_RESERVE_MS
   const waiting: { id: string; retryAt: number }[] = []
-  for (const id of ids) {
+  for (const [index, id] of ids.entries()) {
+    if (Date.now() >= cutoff)
+      throw cronDeferral(ids.length - index + waiting.length)
     const result = await deliverInline(env, id)
     if (result) waiting.push({ id, retryAt: result.retryAt })
   }
-  if (waiting.length === 0) return
-  // One wait for the whole run, at most CLAIM_TIMEOUT_MS: within both a
-  // Workflow step (30 minutes) and a cron invocation (15). Past its deadline
-  // an older claim no longer holds a digest back, and no older digest can be
-  // claimed once a newer one exists, so a digest doesn't wait twice.
-  const retryAt = max(waiting.map((w) => w.retryAt)) ?? 0
-  await sleep(Math.max(0, retryAt - Date.now()))
-  for (const { id } of waiting) {
+  // Wait once for the latest claim that can expire before the cutoff.
+  // An older digest cannot acquire a new claim after a newer one exists.
+  const retries = waiting.filter(({ retryAt }) => retryAt < cutoff)
+  const delay = (max(retries.map(({ retryAt }) => retryAt)) ?? 0) - Date.now()
+  if (delay > 0) await sleep(delay)
+  for (const [index, { id }] of retries.entries()) {
+    if (Date.now() >= cutoff) throw cronDeferral(waiting.length - index)
     if (await deliverInline(env, id)) {
       log.warn('Movement digest still waits for an older claim', {
         digestId: id,
       })
     }
   }
+  const deferred = waiting.length - retries.length
+  if (deferred > 0) throw cronDeferral(deferred)
 }
+
+const cronDeferral = (count: number) =>
+  new Error(`Movement digests deferred at the cron cutoff (${count} pending)`)
 
 async function deliverInline(env: Env, id: string) {
   const result = await deliverMovementDigest(env, id)

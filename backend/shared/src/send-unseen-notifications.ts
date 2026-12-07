@@ -20,7 +20,12 @@ const MOVEMENTS_TO_SEND = 6
 const DIGEST_SUBJECT = 'Questions you follow are moving'
 
 export async function sendUnseenMarketMovementNotifications(
-  { startedAt }: Pick<JobContext, 'startedAt'> = { startedAt: Date.now() }
+  {
+    startedAt,
+    invocationDeadlineAt,
+  }: Pick<JobContext, 'startedAt' | 'invocationDeadlineAt'> = {
+    startedAt: Date.now(),
+  }
 ) {
   const pg = createSupabaseDirectClient()
   const day = instanceDateString(new Date(startedAt))
@@ -211,7 +216,8 @@ export async function sendUnseenMarketMovementNotifications(
     new Date(startedAt - PENDING_DIGEST_DAYS * DAY_MS)
   )
   const pending = await pruneAndListPendingMovementDigests(pg, oldestDay)
-  if (pending.length > 0) await queueMovementDigests(pending)
+  if (pending.length > 0)
+    await queueMovementDigests(pending, invocationDeadlineAt)
 }
 
 /**
