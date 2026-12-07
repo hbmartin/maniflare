@@ -68,7 +68,23 @@ function InviteForm(props: { onInvited: () => void }) {
         role: role || undefined,
         send: true,
       })
-      setMessage(`Invited ${invitation.email}.`)
+      switch (invitation.deliveryStatus) {
+        case 'sent':
+          setMessage(`Invitation emailed to ${invitation.email}.`)
+          break
+        case 'logged':
+          setMessage(
+            'Invitation created. The email was written to Workers Logs.'
+          )
+          break
+        case 'failed':
+          setMessage(
+            'Invitation created. Email delivery failed. Use Re-send to try again.'
+          )
+          break
+        default:
+          setMessage(`Invited ${invitation.email}.`)
+      }
       setEmail('')
       props.onInvited()
     } catch (err) {
@@ -117,7 +133,11 @@ function InviteForm(props: { onInvited: () => void }) {
             Invite
           </Button>
         </Row>
-        {message && <p className="text-ink-600 text-sm">{message}</p>}
+        {message && (
+          <p role="status" className="text-ink-600 text-sm">
+            {message}
+          </p>
+        )}
       </Col>
     </form>
   )
@@ -130,11 +150,19 @@ function InvitationRow(props: {
   const { invitation, onChange } = props
   const status = invitationStatus(invitation)
   const [busy, setBusy] = useState(false)
-  const act = async (call: () => Promise<unknown>) => {
+  const [message, setMessage] = useState<string>()
+  const act = async (call: () => Promise<string | void>) => {
     setBusy(true)
+    setMessage(undefined)
     try {
-      await call()
+      setMessage((await call()) ?? undefined)
       onChange()
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : 'Could not update the invitation.'
+      )
     } finally {
       setBusy(false)
     }
@@ -152,6 +180,11 @@ function InvitationRow(props: {
             ? ` · sent ${new Date(invitation.lastSentTime).toLocaleString()}`
             : ''}
         </span>
+        {message && (
+          <span role="status" className="text-ink-600 text-xs">
+            {message}
+          </span>
+        )}
       </Col>
       {status === 'pending' && (
         <>
@@ -160,7 +193,14 @@ function InvitationRow(props: {
             color="gray-outline"
             disabled={busy}
             onClick={() =>
-              act(() => api('admin-send-invitation', { id: invitation.id }))
+              act(async () => {
+                const { deliveryStatus } = await api('admin-send-invitation', {
+                  id: invitation.id,
+                })
+                return deliveryStatus === 'logged'
+                  ? 'Invitation email written to Workers Logs.'
+                  : 'Invitation email sent.'
+              })
             }
           >
             Re-send
@@ -170,7 +210,9 @@ function InvitationRow(props: {
             color="red-outline"
             disabled={busy}
             onClick={() =>
-              act(() => api('admin-revoke-invitation', { id: invitation.id }))
+              act(async () => {
+                await api('admin-revoke-invitation', { id: invitation.id })
+              })
             }
           >
             Revoke

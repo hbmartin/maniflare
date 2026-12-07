@@ -1,5 +1,12 @@
-import { env } from 'cloudflare:test'
-import { beforeAll, describe, expect, it } from 'vitest'
+import {
+  createExecutionContext,
+  env,
+  waitOnExecutionContext,
+} from 'cloudflare:test'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+
+import type { Env } from 'shared/runtime/env'
+import { createFetchHandler } from '../fetch'
 
 import {
   call,
@@ -8,6 +15,7 @@ import {
   json,
   logsOf,
   OPERATOR,
+  ORIGIN,
   requestCode,
   sentCode,
   settle,
@@ -73,11 +81,22 @@ describe('membership', () => {
       email: 'bob@example.test',
       startingMana: 500,
       role: null,
+      deliveryStatus: 'logged',
+      lastSentTime: null,
     })
-    expect(invitation.lastSentTime).toEqual(expect.any(Number))
     expect(logsOf('invitation').map((entry) => entry.email)).toContain(
       'bob@example.test'
     )
+    const resent = await json(
+      await call('/api/admin-send-invitation', {
+        cookie: operatorCookie,
+        body: { id: invitation.id },
+      })
+    )
+    expect(resent).toMatchObject({
+      deliveryStatus: 'logged',
+      lastSentTime: null,
+    })
 
     bobCookie = await signIn('bob@example.test')
     await json(
@@ -118,6 +137,62 @@ describe('membership', () => {
     })
   })
 
+  it('keeps an invitation available to resend when email delivery fails', async () => {
+    const send = vi.fn(() =>
+      Promise.reject(new Error('Email Service unavailable'))
+    )
+    const unavailable: Env = {
+      ...(env as unknown as Env),
+      EMAIL_DELIVERY: 'email',
+      EMAIL_FROM: 'no-reply@example.test',
+      EMAIL: { send },
+    }
+    const handle = createFetchHandler()
+    const post = async (path: string, body: Record<string, string>) => {
+      const ctx = createExecutionContext()
+      const response = await handle(
+        new Request(ORIGIN + path, {
+          method: 'POST',
+          headers: {
+            origin: ORIGIN,
+            'content-type': 'application/json',
+            cookie: operatorCookie,
+          },
+          body: JSON.stringify(body),
+        }),
+        unavailable,
+        ctx
+      )
+      await waitOnExecutionContext(ctx)
+      return response
+    }
+    const invitation = await json(
+      await post('/api/admin-create-invitation', {
+        email: 'retry@example.test',
+      })
+    )
+    expect(invitation).toMatchObject({
+      deliveryStatus: 'failed',
+      lastSentTime: null,
+    })
+    await json(
+      await post('/api/admin-send-invitation', { id: invitation.id }),
+      503
+    )
+    expect(send).toHaveBeenCalledTimes(2)
+    const invitations = await json(
+      await call('/api/admin-invitations', { cookie: operatorCookie })
+    )
+    expect(invitations).toContainEqual(
+      expect.objectContaining({
+        id: invitation.id,
+        lastSentTime: null,
+        acceptedTime: null,
+        revokedTime: null,
+      })
+    )
+  })
+
   it('keeps Admin endpoints to Admins', async () => {
     await json(
       await call('/api/admin-create-invitation', {
@@ -143,6 +218,7 @@ describe('membership', () => {
         body: { email: 'dave@example.test', send: false },
       })
     )
+    expect(invitation).not.toHaveProperty('deliveryStatus')
     const { before } = await requestCode('dave@example.test')
     const code = await sentCode('dave@example.test', before)
 

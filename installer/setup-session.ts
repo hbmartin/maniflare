@@ -98,14 +98,22 @@ export class SetupSession extends DurableObject<InstallerEnv> {
   }
 
   /** Keeps the last check's failure, so a reload still shows it. */
-  async recordCheck(selectionId: string, failure?: 403 | 502) {
-    await this.ctx.storage.transaction(async (txn) => {
+  async recordCheck(
+    selectionId: string,
+    failure?: 403 | 502
+  ): Promise<'current' | 'stale' | 'expired'> {
+    return this.ctx.storage.transaction(async (txn) => {
       const setup = await txn.get<Setup>(key)
-      if (!isCurrentSelection(setup, selectionId)) return
-      await txn.put<Setup>(key, {
-        ...setup,
-        selection: { ...setup.selection, failure },
-      })
+      if (!isCurrentSelection(setup, selectionId)) {
+        return !setup || setup.expiresAt <= Date.now() ? 'expired' : 'stale'
+      }
+      if (setup.selection.failure !== failure) {
+        await txn.put<Setup>(key, {
+          ...setup,
+          selection: { ...setup.selection, failure },
+        })
+      }
+      return 'current'
     })
   }
 

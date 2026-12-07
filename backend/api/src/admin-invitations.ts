@@ -41,7 +41,7 @@ export const createInvitationHandler: APIHandler<
   return sendInvitation(db, env, created.id, signInUrl(req)).catch(
     (e: unknown) => {
       console.error('Invitation not sent', e)
-      return created
+      return { ...created, deliveryStatus: 'failed' as const }
     }
   )
 }

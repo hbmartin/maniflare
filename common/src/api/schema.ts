@@ -18,7 +18,11 @@ import type { Row } from 'common/db/types'
 import type { ManalinkClaim, ManalinkInfo } from 'common/manalink'
 import type { Review, UserRating } from 'common/review'
 import { MANA_MIN_BET, STARTING_BALANCE } from 'common/economy'
-import type { Invitation } from 'common/invitation'
+import type {
+  Invitation,
+  InvitationCreateResult,
+  InvitationSendResult,
+} from 'common/invitation'
 import {
   Group,
   GroupAboutSchema,
@@ -356,7 +360,7 @@ export const API = (_apiTypeCheck = {
         send: z.boolean().default(true),
       })
       .strict(),
-    returns: {} as Invitation,
+    returns: {} as InvitationCreateResult,
   },
   'admin-revoke-invitation': {
     method: 'POST',
@@ -370,7 +374,7 @@ export const API = (_apiTypeCheck = {
     visibility: 'undocumented',
     authed: true,
     props: z.object({ id: z.string() }).strict(),
-    returns: {} as Invitation,
+    returns: {} as InvitationSendResult,
   },
   // Admin, or Mod, or neither. The last Admin can't give up the role.
   'admin-set-user-role': {

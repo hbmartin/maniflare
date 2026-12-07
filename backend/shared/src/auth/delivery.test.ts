@@ -79,6 +79,7 @@ const describeSqlite = sqliteAvailable ? describe : describe.skip
 describeSqlite('invitation delivery', () => {
   it('records the sent time only after email delivery succeeds', async () => {
     jest.spyOn(console, 'error').mockImplementation(() => {})
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {})
     const { db, insert, query } = testDatabase()
     insert('invitations', {
       id: 'invitation',
@@ -101,11 +102,33 @@ describeSqlite('invitation delivery', () => {
     ])
 
     const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
-    await expect(
-      sendInvite({ EMAIL_FROM: sender, EMAIL: { send } })
-    ).resolves.toMatchObject({ lastSentTime: expect.any(Number) })
+    const blankSender = { EMAIL_FROM: '', EMAIL: { send } }
+    await expect(sendInvite(blankSender)).resolves.toMatchObject({
+      deliveryStatus: 'logged',
+      lastSentTime: null,
+    })
+    expect(send).not.toHaveBeenCalled()
+    expect(log).toHaveBeenCalledTimes(1)
+    expect(query('select last_sent_time from invitations')).toEqual([
+      { last_sent_time: null },
+    ])
+
+    const sent = await sendInvite({ EMAIL_FROM: sender, EMAIL: { send } })
+    expect(sent).toMatchObject({
+      deliveryStatus: 'sent',
+      lastSentTime: expect.any(Number),
+    })
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({ to: recipient })
     )
+
+    await expect(sendInvite(blankSender)).resolves.toMatchObject({
+      deliveryStatus: 'logged',
+      lastSentTime: sent.lastSentTime,
+    })
+    expect(query('select last_sent_time from invitations')).toEqual([
+      { last_sent_time: sent.lastSentTime },
+    ])
+    expect(send).toHaveBeenCalledTimes(1)
   })
 })

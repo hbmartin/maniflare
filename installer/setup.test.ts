@@ -99,7 +99,7 @@ function mockCloudflare(
   options: {
     zones?: (typeof zone)[]
     token?: () => Response
-    list?: (url: URL, reads: number) => Response
+    list?: (url: URL, reads: number) => Response | Promise<Response>
     create?: () => Response
   } = {}
 ) {
@@ -145,6 +145,14 @@ function mockCloudflare(
   })
   vi.stubGlobal('fetch', fetcher)
   return { calls, fetcher }
+}
+
+function pauseResponse() {
+  let respond!: (value: Response) => void
+  const response = new Promise<Response>((resolve) => {
+    respond = resolve
+  })
+  return { response, respond }
 }
 
 afterEach(() => {
@@ -372,7 +380,7 @@ test.each([zone, otherZone])(
 
     await stub.complete(previous.id)
     await stub.deselect(previous.id)
-    await stub.recordCheck(previous.id, 403)
+    expect(await stub.recordCheck(previous.id, 403)).toBe('stale')
     const setup = await stub.current()
     expect(setup).toMatchObject({ stage: 'authorized' })
     expect(setup?.stage === 'authorized' && setup.selection).toEqual(current)
@@ -382,6 +390,9 @@ test.each([zone, otherZone])(
       zone: replacement,
       expiresAt: expect.any(Number),
     })
+    expect(await stub.recordCheck(current.id, 502)).toBe('stale')
+    await runDurableObjectAlarm(stub)
+    expect(await stub.recordCheck(current.id, 502)).toBe('expired')
   }
 )
 
@@ -413,6 +424,78 @@ test('a failed check shows after a reload until a check succeeds', async () => {
   expect(waiting.status).toBe(200)
   expect(await waiting.text()).toContain('Waiting for Email Sending')
 })
+
+test('a pending response clears a failure recorded during its check', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const held = pauseResponse()
+  const { calls } = mockCloudflare({
+    list: (_, reads) => {
+      if (reads === 2) return held.response
+      if (reads === 3) return new Response(null, { status: 502 })
+      return envelope([sender(false)])
+    },
+  })
+  const { cookie } = await connect()
+  expect(
+    (await request('/sender', { cookie, body: selectZone() })).status
+  ).toBe(303)
+  const selectionId = getSelectionId(
+    await (await request('/setup', { cookie })).text()
+  )
+  const check = () =>
+    request('/sender', { cookie, body: { action: 'check', selectionId } })
+
+  const pending = check()
+  await vi.waitFor(() => expect(calls.list).toBe(2))
+  expect((await check()).status).toBe(502)
+  expect((await request('/setup', { cookie })).status).toBe(502)
+  held.respond(envelope([sender(false)]))
+  expect((await pending).headers.get('Location')).toBe('/setup')
+  const waiting = await request('/setup', { cookie })
+  expect(waiting.status).toBe(200)
+  expect(await waiting.text()).toContain('Waiting for Email Sending')
+})
+
+test.each(['replacement', 'handoff'] as const)(
+  'an in-flight failure redirects after %s',
+  async (next) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const held = pauseResponse()
+    const { calls } = mockCloudflare({
+      list: (_, reads) =>
+        reads === 2 ? held.response : envelope([sender(false)]),
+    })
+    const { cookie } = await connect()
+    expect(
+      (await request('/sender', { cookie, body: selectZone() })).status
+    ).toBe(303)
+    const selectionId = getSelectionId(
+      await (await request('/setup', { cookie })).text()
+    )
+    const check = request('/sender', {
+      cookie,
+      body: { action: 'check', selectionId },
+    })
+    await vi.waitFor(() => expect(calls.list).toBe(2))
+
+    const stub = sessionStub(cookie)
+    if (next === 'replacement') {
+      await stub.deselect(selectionId)
+      expect(await stub.select(otherZone)).toMatchObject({ zone: otherZone })
+    } else {
+      await stub.complete(selectionId)
+    }
+    held.respond(new Response(null, { status: 403 }))
+    expect((await check).headers.get('Location')).toBe('/setup')
+    const setup = await request('/setup', { cookie })
+    expect(setup.status).toBe(200)
+    expect(await setup.text()).toContain(
+      next === 'replacement'
+        ? 'maniflare-mail.example.org'
+        : 'Open Cloudflare deploy'
+    )
+  }
+)
 
 test('another domain is refused while one is being set up', async () => {
   const { calls } = mockCloudflare({ zones: [zone, otherZone] })
