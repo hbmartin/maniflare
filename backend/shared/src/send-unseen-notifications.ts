@@ -5,8 +5,9 @@ import { instanceDateString } from 'common/instance-timezone'
 import { insertSql } from 'shared/db/write'
 import type { JobContext } from 'shared/jobs/run-job'
 import {
-  queueMovementDigests,
   expireDigestClaims,
+  pruneAndListPendingMovementDigests,
+  queueMovementDigests,
 } from 'shared/email/movement-digests'
 import { toEmailJob } from 'shared/send-email'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
@@ -206,31 +207,12 @@ export async function sendUnseenMarketMovementNotifications(
       onConflict: 'conflict (day, user_id) do nothing',
     })
   )
-  // A member's digest today replaces any older one still pending: it has the
-  // latest movements, and one email beats several arriving together.
-  await pg.none(
-    `update movement_digests set state = 'failed', email_job = 'null'
-     where state = 'pending' and day < $1
-       and user_id in (select user_id from movement_digests where day = $1)`,
-    [day]
-  )
-  // Earlier days' digests still pending (rate limited until their queue
-  // message ran out of retries, or waiting for EMAIL_FROM) go again, for a
-  // few days, then are given up.
+  // Retry each member's latest digest for a few days after a rate limit or
+  // when waiting for EMAIL_FROM.
   const oldestDay = instanceDateString(
     new Date(startedAt - PENDING_DIGEST_DAYS * DAY_MS)
   )
-  await pg.none(
-    `update movement_digests set state = 'failed', email_job = 'null'
-     where state = 'pending' and day < $1`,
-    [oldestDay]
-  )
-  const pending = await pg.map(
-    `select id from movement_digests where state = 'pending' and day >= $1
-     order by day, user_id`,
-    [oldestDay],
-    (row) => row.id as string
-  )
+  const pending = await pruneAndListPendingMovementDigests(pg, oldestDay)
   for (const batch of chunk(pending, 50)) await queueMovementDigests(batch)
 }
 

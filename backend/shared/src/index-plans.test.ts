@@ -1,3 +1,5 @@
+import { deliverMovementDigest } from 'shared/email/movement-digests'
+import { getEnv } from 'shared/runtime/context'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import {
   sqliteAvailable,
@@ -48,6 +50,13 @@ describeSqlite('query plans', () => {
   it('finds expired limit orders by the expiring orders index', async () => {
     const [plan] = await plansOf('expires_at <', () => expireLimitOrders())
     expect(plan).toContain('contract_bets_expiring_limit_orders')
+  })
+
+  it('checks for newer digests by user and day when claiming a delivery', async () => {
+    const [plan] = await plansOf('returning email_job', () =>
+      deliverMovementDigest({ ...getEnv(), EMAIL_DELIVERY: 'log' }, 'digest')
+    )
+    expect(plan).toContain('movement_digests_user_id_day (user_id=? AND day>?)')
   })
 
   it("finds a market's open limit orders by a limit order index", async () => {

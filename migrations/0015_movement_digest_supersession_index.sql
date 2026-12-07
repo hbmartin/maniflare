@@ -1,0 +1,1 @@
+CREATE INDEX `movement_digests_user_id_day` ON `movement_digests` (`user_id`,`day`);

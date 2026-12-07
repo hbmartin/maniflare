@@ -80,7 +80,7 @@ describeSqlite('invitation delivery', () => {
   it('records the sent time only after email delivery succeeds', async () => {
     jest.spyOn(console, 'error').mockImplementation(() => {})
     const log = jest.spyOn(console, 'log').mockImplementation(() => {})
-    const { db, insert, query } = testDatabase()
+    const { calls, db, insert, query } = testDatabase()
     insert('invitations', {
       id: 'invitation',
       email: recipient,
@@ -113,6 +113,7 @@ describeSqlite('invitation delivery', () => {
       { last_sent_time: null },
     ])
 
+    const beforeSend = calls.length
     const sent = await sendInvite({ EMAIL_FROM: sender, EMAIL: { send } })
     expect(sent).toMatchObject({
       deliveryStatus: 'sent',
@@ -121,6 +122,10 @@ describeSqlite('invitation delivery', () => {
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({ to: recipient })
     )
+    expect(calls.slice(beforeSend)).toEqual([
+      [expect.stringContaining('from invitations where id =')],
+      [expect.stringContaining('returning')],
+    ])
 
     await expect(sendInvite(blankSender)).resolves.toMatchObject({
       deliveryStatus: 'logged',
@@ -141,7 +146,7 @@ describeSqlite('invitation delivery', () => {
       starting_mana: 100,
     })
     const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
-    jest.spyOn(db, 'none').mockRejectedValueOnce(new Error('D1 is unavailable'))
+    jest.spyOn(db, 'one').mockRejectedValueOnce(new Error('D1 is unavailable'))
 
     await expect(
       sendInvitation(
@@ -160,7 +165,7 @@ describeSqlite('invitation delivery', () => {
       { last_sent_time: null },
     ])
     expect(errors.mock.calls.join('\n')).toContain(
-      'Invitation sent; its send time was not recorded'
+      'Invitation sent; could not confirm its send time was recorded'
     )
   })
 })
