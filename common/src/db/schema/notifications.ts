@@ -83,7 +83,8 @@ export const movementDigests = sqliteTable(
   (t) => [
     uniqueIndex('movement_digests_day_user_id').on(t.day, t.userId),
     index('movement_digests_user_id_day').on(t.userId, t.day),
-    // Claims gone stale, which send-unseen-notifications looks for daily.
+    // Claims gone stale, which send-unseen-notifications looks for daily, and
+    // claims in flight, which a member's newer digest waits for.
     index('movement_digests_state_sending_at').on(t.state, t.sendingAt),
   ]
 )

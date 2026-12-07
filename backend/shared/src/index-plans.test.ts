@@ -52,11 +52,18 @@ describeSqlite('query plans', () => {
     expect(plan).toContain('contract_bets_expiring_limit_orders')
   })
 
-  it('checks for newer digests by user and day when claiming a delivery', async () => {
-    const [plan] = await plansOf('returning email_job', () =>
+  it("checks the member's other digests by index when claiming a delivery", async () => {
+    const deliver = () =>
       deliverMovementDigest({ ...getEnv(), EMAIL_DELIVERY: 'log' }, 'digest')
+    // Whether a newer digest replaced it, or an older one went out recently.
+    const [drop] = await plansOf("set state = 'failed'", deliver)
+    expect(drop).toContain('movement_digests_user_id_day (user_id=? AND day>?)')
+    expect(drop).toContain('movement_digests_user_id_day (user_id=? AND day<?)')
+    // Whether an older one is going out now: only live claims are scanned.
+    const [claim] = await plansOf('returning email_job', deliver)
+    expect(claim).toContain(
+      'movement_digests_state_sending_at (state=? AND sending_at>?)'
     )
-    expect(plan).toContain('movement_digests_user_id_day (user_id=? AND day>?)')
   })
 
   it("finds a market's open limit orders by a limit order index", async () => {

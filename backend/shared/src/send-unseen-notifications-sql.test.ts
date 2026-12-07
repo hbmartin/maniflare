@@ -78,7 +78,8 @@ describeSqlite('unseen market movement SQL', () => {
   beforeEach(() => {
     t = testDatabase()
     jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
-    jest.mocked(queueMovementDigests).mockClear()
+    // Also drops a once-implementation a failed test left queued.
+    jest.mocked(queueMovementDigests).mockReset()
   })
 
   const addEmailSubscriber = () => {
@@ -283,7 +284,9 @@ describeSqlite('unseen market movement SQL', () => {
     ])
   })
 
-  it('acknowledges an older rate-limited retry once a newer digest exists', async () => {
+  // A member whose digest from yesterday is still to go out when today's
+  // daily run finds a new movement for them.
+  const withYesterdaysDigest = (extra: Record<string, unknown> = {}) => {
     addEmailSubscriber()
     market('high', 5)
     movement('n1', 'high', HOUR_MS, false, 0.6)
@@ -299,39 +302,118 @@ describeSqlite('unseen market movement SQL', () => {
         data: {},
         origin: 'https://example.test',
       } satisfies EmailJob,
+      ...extra,
     })
-
-    const send = jest
-      .fn()
-      .mockResolvedValue({ messageId: 'sent' })
-      .mockImplementationOnce(async () => {
-        // The old claim is still in flight when the daily job runs.
-        await sendUnseenMarketMovementNotifications({ startedAt: NOW })
-        throw Object.assign(new Error('Rate limited'), {
-          code: 'E_RATE_LIMIT_EXCEEDED',
-        })
-      })
+    const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
     const env = {
       ...t.run(getEnv),
       EMAIL_FROM: 'site@example.test',
       EMAIL: { send },
     } as Env
-    const first = await consumeDigest(env, 'yesterday')
-    expect(first.retry).toHaveBeenCalledWith({ delaySeconds: 60 })
-    const [[ids]] = jest.mocked(queueMovementDigests).mock.calls
-    expect(ids).toHaveLength(1)
-    const [today] = ids
-    expect(today).not.toBe('yesterday')
+    const todaysDigest = () => {
+      const [[ids]] = jest.mocked(queueMovementDigests).mock.calls
+      expect(ids).toHaveLength(1)
+      expect(ids[0]).not.toBe('yesterday')
+      return ids[0]
+    }
+    const subjects = () => send.mock.calls.map(([email]) => email.subject)
+    const digests = () =>
+      t.query(
+        `select id = 'yesterday' as yesterday, state, email_job = 'null' as dropped
+         from movement_digests order by day`
+      )
+    return { send, env, todaysDigest, subjects, digests }
+  }
 
-    expect((await consumeDigest(env, today)).ack).toHaveBeenCalledTimes(1)
-    const retry = await consumeDigest(env, 'yesterday')
-    expect(retry.ack).toHaveBeenCalledTimes(1)
-    expect(retry.retry).not.toHaveBeenCalled()
-    expect(send.mock.calls.map(([email]) => email.subject)).toEqual([
+  it('drops an older digest rate limited after a newer one exists', async () => {
+    const { send, env, todaysDigest, subjects, digests } =
+      withYesterdaysDigest()
+    send.mockImplementationOnce(async () => {
+      // The old claim is still in flight when the daily job runs.
+      await sendUnseenMarketMovementNotifications({ startedAt: NOW })
+      throw Object.assign(new Error('Rate limited'), {
+        code: 'E_RATE_LIMIT_EXCEEDED',
+      })
+    })
+
+    const first = await consumeDigest(env, 'yesterday')
+    expect(first.ack).toHaveBeenCalledTimes(1)
+    expect(first.retry).not.toHaveBeenCalled()
+    expect(digests()).toEqual([
+      { yesterday: 1, state: 'failed', dropped: 1 },
+      { yesterday: 0, state: 'pending', dropped: 0 },
+    ])
+
+    expect((await consumeDigest(env, todaysDigest())).ack).toHaveBeenCalled()
+    expect(subjects()).toEqual([
       "Yesterday's digest",
       'Questions you follow are moving',
     ])
   })
+
+  it("doesn't send a newer digest right after an older one went out", async () => {
+    const { send, env, todaysDigest, subjects, digests } =
+      withYesterdaysDigest()
+    send.mockImplementationOnce(async () => {
+      await sendUnseenMarketMovementNotifications({ startedAt: NOW })
+      return { messageId: 'sent' }
+    })
+
+    await consumeDigest(env, 'yesterday')
+    const today = await consumeDigest(env, todaysDigest())
+    expect(today.ack).toHaveBeenCalledTimes(1)
+    expect(today.retry).not.toHaveBeenCalled()
+    expect(subjects()).toEqual(["Yesterday's digest"])
+    expect(digests()).toEqual([
+      { yesterday: 1, state: 'sent', dropped: 1 },
+      { yesterday: 0, state: 'failed', dropped: 1 },
+    ])
+  })
+
+  it('waits for an older digest still going out', async () => {
+    const { env, todaysDigest, subjects, digests } = withYesterdaysDigest({
+      state: 'sending',
+      sending_at: Date.now(),
+    })
+    await t.run(() => sendUnseenMarketMovementNotifications({ startedAt: NOW }))
+    const id = todaysDigest()
+
+    const waiting = await consumeDigest(env, id)
+    expect(waiting.retry).toHaveBeenCalledWith({ delaySeconds: 60 })
+    expect(waiting.ack).not.toHaveBeenCalled()
+    expect(digests()).toEqual([
+      { yesterday: 1, state: 'sending', dropped: 0 },
+      { yesterday: 0, state: 'pending', dropped: 0 },
+    ])
+
+    // The older send was refused, so today's goes after all.
+    t.sqlite.exec(
+      `update movement_digests set state = 'failed' where id = 'yesterday'`
+    )
+    expect((await consumeDigest(env, id)).ack).toHaveBeenCalledTimes(1)
+    expect(subjects()).toEqual(['Questions you follow are moving'])
+  })
+
+  it.each([
+    { state: 'sent', hoursAgo: 13, sendsToday: true },
+    { state: 'sent', hoursAgo: 11, sendsToday: false },
+    { state: 'uncertain', hoursAgo: 1, sendsToday: false },
+  ])(
+    'sends a newer digest only 12 hours after an older one ($state $hoursAgo hours ago)',
+    async ({ state, hoursAgo, sendsToday }) => {
+      const { env, todaysDigest, subjects } = withYesterdaysDigest({
+        state,
+        sending_at: Date.now() - hoursAgo * HOUR_MS,
+      })
+      await t.run(() =>
+        sendUnseenMarketMovementNotifications({ startedAt: NOW })
+      )
+      expect((await consumeDigest(env, todaysDigest())).ack).toHaveBeenCalled()
+      expect(subjects()).toEqual(
+        sendsToday ? ['Questions you follow are moving'] : []
+      )
+    }
+  )
 
   it("doesn't record emails that weren't queued", async () => {
     t.insert('users', { id: 'fan', name: 'Fan', username: 'fan', data: {} })
