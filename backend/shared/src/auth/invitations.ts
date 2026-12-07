@@ -1,6 +1,7 @@
 import { APIError } from 'common/api/utils'
 import type { Invitation, InvitationSendResult } from 'common/invitation'
 import { DbError, type Queryable } from 'shared/db/client'
+import { NOW_MS } from 'shared/db/sql'
 import { log } from 'shared/monitoring/log'
 import type { Env } from 'shared/runtime/env'
 import { deliverInvitation } from './delivery'
@@ -88,13 +89,14 @@ export async function sendInvitation(
   // The email is out: failing to record when must not make it look unsent,
   // or the Admin re-sends it.
   try {
-    await db.none(`update invitations set last_sent_time = $2 where id = $1`, [
-      id,
-      Date.now(),
-    ])
-    return { ...(await getInvitation(db, id)), deliveryStatus }
+    const sentInvitation = await db.one<Invitation>(
+      `update invitations set last_sent_time = ${NOW_MS} where id = $1
+       returning ${invitationColumns}`,
+      [id]
+    )
+    return { ...sentInvitation, deliveryStatus }
   } catch (error) {
-    log.error('Invitation sent; its send time was not recorded', {
+    log.error('Invitation sent; could not confirm its send time was recorded', {
       invitationId: id,
       error: error instanceof Error ? error.name : typeof error,
     })

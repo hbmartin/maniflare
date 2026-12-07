@@ -18,6 +18,28 @@ import {
 
 const CLAIM_TIMEOUT_MS = 10 * MINUTE_MS
 
+// A newer digest supersedes earlier ones even after it has been processed.
+const newerDigestExists = `exists (
+  select 1 from movement_digests newer
+  where newer.user_id = movement_digests.user_id
+    and newer.day > movement_digests.day
+)`
+
+export async function pruneAndListPendingMovementDigests(
+  db: SupabaseDirectClient,
+  oldestDay: string
+) {
+  const [, pending] = await db.multi<{ id: string }>(
+    `update movement_digests set state = 'failed', email_job = 'null'
+     where state = 'pending' and (day < $1 or ${newerDigestExists});
+     select id from movement_digests
+     where state = 'pending' and day >= $1
+     order by day, user_id`,
+    [oldestDay]
+  )
+  return pending.map(({ id }) => id)
+}
+
 /** Mark a delivery whose sender stopped responding. Never take over its claim. */
 export async function expireDigestClaims(db: SupabaseDirectClient) {
   const expired = await db.map(
@@ -98,7 +120,7 @@ export async function deliverMovementDigest(
     data: PrivateUser | null
   }>(
     `update movement_digests set state = 'sending', sending_at = $2
-     where id = $1 and state = 'pending'
+     where id = $1 and state = 'pending' and not ${newerDigestExists}
      returning email_job, (
        select pu.data from private_users pu join users u on u.id = pu.id
        where pu.id = movement_digests.user_id and u.deactivated_time is null

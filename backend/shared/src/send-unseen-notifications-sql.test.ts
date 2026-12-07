@@ -101,6 +101,12 @@ describeSqlite('unseen market movement SQL', () => {
     })
   }
 
+  const consumeDigest = async (env: Env, digestId: string) => {
+    const message = { body: { digestId }, ack: jest.fn(), retry: jest.fn() }
+    await t.run(() => handleEmailBatch({ messages: [message] } as never, env))
+    return message
+  }
+
   it('emails the latest unseen movement on each market', async () => {
     addEmailSubscriber()
     market('low', 1)
@@ -165,7 +171,7 @@ describeSqlite('unseen market movement SQL', () => {
     addEmailSubscriber()
     market('high', 5)
     movement('n1', 'high', HOUR_MS, false, 0.6)
-    await t.run(() => sendUnseenMarketMovementNotifications())
+    await t.run(() => sendUnseenMarketMovementNotifications({ startedAt: NOW }))
     const [[ids]] = jest.mocked(queueMovementDigests).mock.calls
     const [digestId] = ids
     const digests = () =>
@@ -188,9 +194,7 @@ describeSqlite('unseen market movement SQL', () => {
       EMAIL_FROM: '  ',
       EMAIL: { send },
     }
-    const message = { body: { digestId }, ack: jest.fn(), retry: jest.fn() }
-    const batch = { messages: [message] } as never
-    await t.run(() => handleEmailBatch(batch, blankSender))
+    const message = await consumeDigest(blankSender, digestId)
     expect(message.ack).toHaveBeenCalledTimes(1)
     expect(message.retry).not.toHaveBeenCalled()
     expect(digests()).toEqual(pending)
@@ -213,9 +217,24 @@ describeSqlite('unseen market movement SQL', () => {
     expect(deliveries()).toEqual([])
     expect(send).not.toHaveBeenCalled()
 
-    const configured = { ...blankSender, EMAIL_FROM: 'site@example.test' }
-    await t.run(() => handleEmailBatch(batch, configured))
-    expect(message.ack).toHaveBeenCalledTimes(2)
+    const configured = {
+      ...blankSender,
+      EMAIL_FROM: 'site@example.test',
+      EMAIL_QUEUE: { sendBatch },
+    } as unknown as Env
+    jest.mocked(queueMovementDigests).mockImplementationOnce(queueReal)
+    await runWithContext({ env: configured, waitUntil: () => {} }, () =>
+      sendUnseenMarketMovementNotifications({ startedAt: NOW + DAY_MS })
+    )
+    expect(sendBatch).toHaveBeenCalledTimes(1)
+    expect(sendBatch).toHaveBeenCalledWith([{ body: { digestId } }])
+    const [enqueuedMessages] = sendBatch.mock.calls[0]
+    const restored = await consumeDigest(
+      configured,
+      enqueuedMessages[0].body.digestId
+    )
+    expect(restored.ack).toHaveBeenCalledTimes(1)
+    expect(restored.retry).not.toHaveBeenCalled()
     await t.run(() => deliverMovementDigest(configured, digestId))
     expect(send).toHaveBeenCalledTimes(1)
     expect(digests()).toEqual([
@@ -224,7 +243,7 @@ describeSqlite('unseen market movement SQL', () => {
     expect(deliveries()).toEqual([{ notification_id: 'n1' }])
   })
 
-  it("replaces a member's older pending digest with today's", async () => {
+  it("queues only each member's latest unexpired digest", async () => {
     addEmailSubscriber()
     market('high', 5)
     movement('n1', 'high', HOUR_MS, false, 0.6)
@@ -237,8 +256,10 @@ describeSqlite('unseen market movement SQL', () => {
         movement_ids: [],
       })
     olderDigest('fan-yesterday', 'fan', 1)
-    // Nothing new for this member today: theirs still goes.
+    // Nothing new for this member today. Only their newest older digest goes.
+    olderDigest('other-three-days', 'other', 3)
     olderDigest('other-two-days', 'other', 2)
+    olderDigest('expired-four-days', 'expired', 4)
 
     await t.run(() => sendUnseenMarketMovementNotifications({ startedAt: NOW }))
 
@@ -251,12 +272,64 @@ describeSqlite('unseen market movement SQL', () => {
     ])
     expect(
       t.query(
-        `select id, state from movement_digests
-         where id in ('fan-yesterday', 'other-two-days') order by id`
+        `select id, state, email_job from movement_digests
+         where id != '${today.id}' order by id`
       )
     ).toEqual([
-      { id: 'fan-yesterday', state: 'failed' },
-      { id: 'other-two-days', state: 'pending' },
+      { id: 'expired-four-days', state: 'failed', email_job: 'null' },
+      { id: 'fan-yesterday', state: 'failed', email_job: 'null' },
+      { id: 'other-three-days', state: 'failed', email_job: 'null' },
+      { id: 'other-two-days', state: 'pending', email_job: '{}' },
+    ])
+  })
+
+  it('acknowledges an older rate-limited retry once a newer digest exists', async () => {
+    addEmailSubscriber()
+    market('high', 5)
+    movement('n1', 'high', HOUR_MS, false, 0.6)
+    t.insert('movement_digests', {
+      id: 'yesterday',
+      day: instanceDateString(new Date(NOW - DAY_MS)),
+      user_id: 'fan',
+      movement_ids: [],
+      email_job: {
+        to: 'fan@example.test',
+        subject: "Yesterday's digest",
+        template: 'market-movement-bulk',
+        data: {},
+        origin: 'https://example.test',
+      } satisfies EmailJob,
+    })
+
+    const send = jest
+      .fn()
+      .mockResolvedValue({ messageId: 'sent' })
+      .mockImplementationOnce(async () => {
+        // The old claim is still in flight when the daily job runs.
+        await sendUnseenMarketMovementNotifications({ startedAt: NOW })
+        throw Object.assign(new Error('Rate limited'), {
+          code: 'E_RATE_LIMIT_EXCEEDED',
+        })
+      })
+    const env = {
+      ...t.run(getEnv),
+      EMAIL_FROM: 'site@example.test',
+      EMAIL: { send },
+    } as Env
+    const first = await consumeDigest(env, 'yesterday')
+    expect(first.retry).toHaveBeenCalledWith({ delaySeconds: 60 })
+    const [[ids]] = jest.mocked(queueMovementDigests).mock.calls
+    expect(ids).toHaveLength(1)
+    const [today] = ids
+    expect(today).not.toBe('yesterday')
+
+    expect((await consumeDigest(env, today)).ack).toHaveBeenCalledTimes(1)
+    const retry = await consumeDigest(env, 'yesterday')
+    expect(retry.ack).toHaveBeenCalledTimes(1)
+    expect(retry.retry).not.toHaveBeenCalled()
+    expect(send.mock.calls.map(([email]) => email.subject)).toEqual([
+      "Yesterday's digest",
+      'Questions you follow are moving',
     ])
   })
 
