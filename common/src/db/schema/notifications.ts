@@ -79,12 +79,12 @@ export const movementDigests = sqliteTable(
       .notNull()
       .default('pending'),
     sendingAt: integer('sending_at'),
+    deliveryOutcomeAt: integer('delivery_outcome_at'),
   },
   (t) => [
     uniqueIndex('movement_digests_day_user_id').on(t.day, t.userId),
     index('movement_digests_user_id_day').on(t.userId, t.day),
-    // Claims gone stale, which send-unseen-notifications looks for daily, and
-    // claims in flight, which a member's newer digest waits for.
+    // Global stale-claim cleanup. Delivery checks scope by member and day.
     index('movement_digests_state_sending_at').on(t.state, t.sendingAt),
   ]
 )

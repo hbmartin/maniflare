@@ -59,11 +59,14 @@ describeSqlite('query plans', () => {
     const [drop] = await plansOf("set state = 'failed'", deliver)
     expect(drop).toContain('movement_digests_user_id_day (user_id=? AND day>?)')
     expect(drop).toContain('movement_digests_user_id_day (user_id=? AND day<?)')
-    // Whether an older one is going out now: only live claims are scanned.
+    // Claim and deadline lookups both scope live sends to this member.
     const [claim] = await plansOf('returning email_job', deliver)
-    expect(claim).toContain(
-      'movement_digests_state_sending_at (state=? AND sending_at>?)'
-    )
+    const [deadline] = await plansOf('as older_sending_at', deliver)
+    for (const plan of [claim, deadline]) {
+      expect(plan).toContain(
+        'movement_digests_user_id_day (user_id=? AND day<?)'
+      )
+    }
   })
 
   it("finds a market's open limit orders by a limit order index", async () => {

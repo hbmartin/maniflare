@@ -44,18 +44,21 @@ export async function pruneAndListPendingMovementDigests(
 
 /** Mark a delivery whose sender stopped responding. Never take over its claim. */
 export async function expireDigestClaims(db: SupabaseDirectClient) {
+  const expireAtOrBefore = Date.now() - CLAIM_TIMEOUT_MS
   const expired = await db.map(
-    `select id from movement_digests where state = 'sending' and sending_at < $1`,
-    [Date.now() - CLAIM_TIMEOUT_MS],
+    `select id from movement_digests where state = 'sending' and sending_at <= $1`,
+    [expireAtOrBefore],
     (row) => row.id as string
   )
   for (const id of expired) {
-    await finishDigest(db, id, 'uncertain', Date.now() - CLAIM_TIMEOUT_MS)
+    await finishDigest(db, id, 'uncertain', { expireAtOrBefore })
     log.warn('Movement digest send outcome unknown', { digestId: id })
   }
 }
 
-export async function queueMovementDigests(ids: string[]) {
+export async function queueMovementDigests(
+  ids: string[]
+): Promise<'wait-for-older' | undefined> {
   const { env } = getContext()
   // Digests aren't logged like other email: they stay pending, and a daily
   // run after EMAIL_FROM is set sends them.
@@ -69,19 +72,27 @@ export async function queueMovementDigests(ids: string[]) {
     )
     return
   }
+  let waitingForOlder = false
   for (const id of ids) {
-    if ((await deliverMovementDigest(env, id)) !== undefined)
+    const result = await deliverMovementDigest(env, id)
+    if (result?.kind === 'provider-retry') {
       throw new Error(
         'Movement digests deferred: email is rate limited or unavailable; the rest stay pending for the next run'
       )
+    }
+    if (result?.kind === 'wait-for-older') waitingForOlder = true
   }
+  return waitingForOlder ? 'wait-for-older' : undefined
 }
 
 async function finishDigest(
   db: SupabaseDirectClient,
   id: string,
   state: 'sent' | 'uncertain',
-  expireBefore?: number
+  {
+    outcomeAt,
+    expireAtOrBefore,
+  }: { outcomeAt?: number; expireAtOrBefore?: number }
 ) {
   await db.multi(
     `insert into contract_movement_notifications (
@@ -93,26 +104,29 @@ async function finishDigest(
      from movement_digests d join json_each(d.movement_ids) chosen
      join contract_movement_notifications m on m.notification_id = chosen.value
        and m.user_id = d.user_id and m.destination = 'browser'
-     where d.id = $1 and d.state = 'sending' and ($4 is null or d.sending_at < $4);
-     update movement_digests set state = $3, email_job = 'null'
-     where id = $1 and state = 'sending' and ($4 is null or sending_at < $4)`,
+     where d.id = $1 and d.state = 'sending' and ($4 is null or d.sending_at <= $4);
+     update movement_digests set
+       state = $3, email_job = 'null', delivery_outcome_at = $5
+     where id = $1 and state = 'sending' and ($4 is null or sending_at <= $4)`,
     [
       id,
       state === 'sent' ? 'email' : 'email-uncertain',
       state,
-      expireBefore ?? null,
+      expireAtOrBefore ?? null,
+      outcomeAt ?? null,
     ]
   )
 }
 
-/**
- * Returns a retry delay for failures known to have prevented delivery, or
- * while the member's older digest is still going out.
- */
+type DigestRetry =
+  | { kind: 'provider-retry'; delaySeconds: number }
+  | { kind: 'wait-for-older'; retryAt: number }
+
+/** Returns undefined when the queue message can be acknowledged. */
 export async function deliverMovementDigest(
   env: Env,
   id: string
-): Promise<number | undefined> {
+): Promise<DigestRetry | undefined> {
   // Queued before the sender was removed. Leave it pending, unclaimed: a
   // daily run queues it again once there is a sender.
   if (missingSender(env)) {
@@ -121,41 +135,49 @@ export async function deliverMovementDigest(
   }
   const db = createSupabaseDirectClient()
   const now = Date.now()
-  // The member's older digest may be going out now (claimed since $3), or
-  // may have gone out since $4. A claim from before $3 stopped responding
-  // and probably went out.
-  const olderDigestInFlight = `exists (
-    select 1 from movement_digests older
+  const liveOlderClaims = `from movement_digests older indexed by movement_digests_user_id_day
     where older.user_id = movement_digests.user_id
       and older.day < movement_digests.day
-      and older.state = 'sending' and older.sending_at >= $3
-  )`
+      and older.state = 'sending' and older.sending_at > $3`
+  // An expired claim may have sent. For it and legacy rows, only the
+  // claim timestamp is available.
   const olderDigestWentOut = `exists (
-    select 1 from movement_digests older
+    select 1 from movement_digests older indexed by movement_digests_user_id_day
     where older.user_id = movement_digests.user_id
       and older.day < movement_digests.day
-      and older.state in ('sending', 'sent', 'uncertain')
-      and older.sending_at >= $4
-      and not (older.state = 'sending' and older.sending_at >= $3)
+      and (
+        (older.state in ('sent', 'uncertain')
+          and coalesce(older.delivery_outcome_at, older.sending_at) > $4)
+        or (older.state = 'sending' and older.sending_at <= $3 and older.sending_at > $4)
+      )
   )`
-  const [, claims, [digest]] = await db.multi(
+  const [, claims, [digest]] = (await db.multi(
     `update movement_digests set state = 'failed', email_job = 'null'
      where id = $1 and state = 'pending'
        and (${newerDigestExists} or ${olderDigestWentOut});
      update movement_digests set state = 'sending', sending_at = $2
-     where id = $1 and state = 'pending' and not ${olderDigestInFlight}
+     where id = $1 and state = 'pending' and not exists (select 1 ${liveOlderClaims})
      returning email_job, (
        select pu.data from private_users pu join users u on u.id = pu.id
        where pu.id = movement_digests.user_id and u.deactivated_time is null
      ) as data;
-     select state from movement_digests where id = $1`,
+     select (select max(older.sending_at) ${liveOlderClaims}) as older_sending_at
+     from movement_digests where id = $1 and state = 'pending'`,
     [id, now, now - CLAIM_TIMEOUT_MS, now - DIGEST_GAP_MS]
-  )
-  const claimed = claims[0] as
-    | { email_job: EmailJob; data: PrivateUser | null }
-    | undefined
-  // Still pending: the older digest is going out. Decide once it has.
-  if (!claimed) return digest?.state === 'pending' ? 60 : undefined
+  )) as [
+    unknown[],
+    { email_job: EmailJob; data: PrivateUser | null }[],
+    { older_sending_at: number | null }[]
+  ]
+  const claimed = claims[0]
+  if (!claimed) {
+    const olderSendingAt = digest?.older_sending_at
+    if (olderSendingAt == null) return undefined
+    return {
+      kind: 'wait-for-older',
+      retryAt: olderSendingAt + CLAIM_TIMEOUT_MS,
+    }
+  }
 
   const { data: privateUser, email_job: job } = claimed
   if (
@@ -193,7 +215,10 @@ export async function deliverMovementDigest(
         })
       }
       if (reset?.state !== 'pending') return undefined
-      return code === 'E_DAILY_LIMIT_EXCEEDED' ? 60 * 60 : 60
+      return {
+        kind: 'provider-retry',
+        delaySeconds: code === 'E_DAILY_LIMIT_EXCEEDED' ? 60 * 60 : 60,
+      }
     }
     if (
       err instanceof TypeError ||
@@ -204,12 +229,12 @@ export async function deliverMovementDigest(
       log.error('Movement digest rejected', { digestId: id, code })
       return undefined
     }
-    await finishDigest(db, id, 'uncertain')
+    await finishDigest(db, id, 'uncertain', { outcomeAt: Date.now() })
     log.warn('Movement digest send outcome unknown', { digestId: id, code })
     return undefined
   }
 
-  await finishDigest(db, id, 'sent')
+  await finishDigest(db, id, 'sent', { outcomeAt: Date.now() })
   return undefined
 }
 

@@ -213,7 +213,13 @@ export async function sendUnseenMarketMovementNotifications(
     new Date(startedAt - PENDING_DIGEST_DAYS * DAY_MS)
   )
   const pending = await pruneAndListPendingMovementDigests(pg, oldestDay)
-  for (const batch of chunk(pending, 50)) await queueMovementDigests(batch)
+  let waitingForOlder = false
+  for (const batch of chunk(pending, 50)) {
+    if ((await queueMovementDigests(batch)) === 'wait-for-older')
+      waitingForOlder = true
+  }
+  if (waitingForOlder)
+    throw new Error('Movement digests deferred while an older claim is active')
 }
 
 /**
