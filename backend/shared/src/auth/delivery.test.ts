@@ -131,4 +131,36 @@ describeSqlite('invitation delivery', () => {
     ])
     expect(send).toHaveBeenCalledTimes(1)
   })
+
+  it('reports a delivered invitation as sent even if its send time is lost', async () => {
+    const errors = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const { db, insert, query } = testDatabase()
+    insert('invitations', {
+      id: 'invitation',
+      email: recipient,
+      starting_mana: 100,
+    })
+    const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+    jest.spyOn(db, 'none').mockRejectedValueOnce(new Error('D1 is unavailable'))
+
+    await expect(
+      sendInvitation(
+        db,
+        { EMAIL_FROM: sender, EMAIL: { send } } as unknown as Env,
+        'invitation',
+        'https://example.test/sign-in'
+      )
+    ).resolves.toMatchObject({
+      id: 'invitation',
+      deliveryStatus: 'sent',
+      lastSentTime: null,
+    })
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(query('select last_sent_time from invitations')).toEqual([
+      { last_sent_time: null },
+    ])
+    expect(errors.mock.calls.join('\n')).toContain(
+      'Invitation sent; its send time was not recorded'
+    )
+  })
 })

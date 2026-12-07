@@ -156,7 +156,6 @@ function InvitationRow(props: {
     setMessage(undefined)
     try {
       setMessage((await call()) ?? undefined)
-      onChange()
     } catch (error) {
       setMessage(
         error instanceof Error
@@ -165,6 +164,8 @@ function InvitationRow(props: {
       )
     } finally {
       setBusy(false)
+      // Even a failure: another tab may have accepted or revoked it.
+      onChange()
     }
   }
 

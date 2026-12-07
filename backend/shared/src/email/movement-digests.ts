@@ -9,7 +9,12 @@ import {
   createSupabaseDirectClient,
   type SupabaseDirectClient,
 } from 'shared/supabase/init'
-import { deliverEmail, EmailConfigurationError, type EmailJob } from './send'
+import {
+  deliverEmail,
+  EmailConfigurationError,
+  missingSender,
+  type EmailJob,
+} from './send'
 
 const CLAIM_TIMEOUT_MS = 10 * MINUTE_MS
 
@@ -28,6 +33,12 @@ export async function expireDigestClaims(db: SupabaseDirectClient) {
 
 export async function queueMovementDigests(ids: string[]) {
   const { env } = getContext()
+  // Digests aren't logged like other email: they stay pending, and a daily
+  // run after EMAIL_FROM is set sends them.
+  if (missingSender(env)) {
+    log.warn('Movement digests wait for EMAIL_FROM', { count: ids.length })
+    return
+  }
   if (env.EMAIL_QUEUE) {
     await env.EMAIL_QUEUE.sendBatch(
       ids.map((digestId) => ({ body: { digestId } }))
@@ -75,6 +86,12 @@ export async function deliverMovementDigest(
   env: Env,
   id: string
 ): Promise<number | undefined> {
+  // Queued before the sender was removed. Leave it pending, unclaimed: a
+  // daily run queues it again once there is a sender.
+  if (missingSender(env)) {
+    log.warn('Movement digest waits for EMAIL_FROM', { digestId: id })
+    return undefined
+  }
   const db = createSupabaseDirectClient()
   const claimed = await db.oneOrNone<{
     email_job: EmailJob
@@ -102,9 +119,6 @@ export async function deliverMovementDigest(
   }
 
   try {
-    // Keep the digest available for email delivery once a sender is configured.
-    if (env.EMAIL_DELIVERY !== 'log' && !env.EMAIL_FROM?.trim())
-      throw new EmailConfigurationError('EMAIL_FROM')
     await deliverEmail(env, job)
   } catch (err) {
     const code = err instanceof Error && 'code' in err ? err.code : undefined

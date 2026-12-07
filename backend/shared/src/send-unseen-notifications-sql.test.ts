@@ -169,7 +169,7 @@ describeSqlite('unseen market movement SQL', () => {
     const [[ids]] = jest.mocked(queueMovementDigests).mock.calls
     const [digestId] = ids
     const digests = () =>
-      t.query('select state, email_job from movement_digests')
+      t.query('select state, sending_at, email_job from movement_digests')
     const deliveries = () =>
       t.query(`
       select notification_id from contract_movement_notifications
@@ -177,9 +177,11 @@ describeSqlite('unseen market movement SQL', () => {
     `)
     const pending = digests()
     expect(pending).toEqual([
-      { state: 'pending', email_job: expect.any(String) },
+      { state: 'pending', sending_at: null, email_job: expect.any(String) },
     ])
 
+    // A message queued before the sender was removed is acknowledged, not
+    // retried into the dead-letter queue, and the digest is never claimed.
     const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
     const blankSender: Env = {
       ...t.run(getEnv),
@@ -189,28 +191,73 @@ describeSqlite('unseen market movement SQL', () => {
     const message = { body: { digestId }, ack: jest.fn(), retry: jest.fn() }
     const batch = { messages: [message] } as never
     await t.run(() => handleEmailBatch(batch, blankSender))
-    expect(message.retry).toHaveBeenCalledWith({ delaySeconds: 60 })
-    expect(message.ack).not.toHaveBeenCalled()
+    expect(message.ack).toHaveBeenCalledTimes(1)
+    expect(message.retry).not.toHaveBeenCalled()
+    expect(digests()).toEqual(pending)
 
-    const { queueMovementDigests: queueInline } = jest.requireActual<
+    // Neither the queue nor the inline path takes digests without a sender.
+    const { queueMovementDigests: queueReal } = jest.requireActual<
       typeof import('shared/email/movement-digests')
     >('shared/email/movement-digests')
-    await expect(
-      runWithContext({ env: blankSender, waitUntil: () => {} }, () =>
-        queueInline(ids)
-      )
-    ).rejects.toThrow('the rest stay pending for the next run')
+    const sendBatch = jest.fn()
+    for (const env of [
+      blankSender,
+      { ...blankSender, EMAIL_QUEUE: { sendBatch } } as unknown as Env,
+    ]) {
+      await expect(
+        runWithContext({ env, waitUntil: () => {} }, () => queueReal(ids))
+      ).resolves.toBeUndefined()
+    }
+    expect(sendBatch).not.toHaveBeenCalled()
     expect(digests()).toEqual(pending)
     expect(deliveries()).toEqual([])
     expect(send).not.toHaveBeenCalled()
 
     const configured = { ...blankSender, EMAIL_FROM: 'site@example.test' }
     await t.run(() => handleEmailBatch(batch, configured))
-    expect(message.ack).toHaveBeenCalledTimes(1)
+    expect(message.ack).toHaveBeenCalledTimes(2)
     await t.run(() => deliverMovementDigest(configured, digestId))
     expect(send).toHaveBeenCalledTimes(1)
-    expect(digests()).toEqual([{ state: 'sent', email_job: 'null' }])
+    expect(digests()).toEqual([
+      { state: 'sent', sending_at: expect.any(Number), email_job: 'null' },
+    ])
     expect(deliveries()).toEqual([{ notification_id: 'n1' }])
+  })
+
+  it("replaces a member's older pending digest with today's", async () => {
+    addEmailSubscriber()
+    market('high', 5)
+    movement('n1', 'high', HOUR_MS, false, 0.6)
+    const olderDigest = (id: string, userId: string, daysAgo: number) =>
+      t.insert('movement_digests', {
+        id,
+        day: instanceDateString(new Date(NOW - daysAgo * DAY_MS)),
+        user_id: userId,
+        email_job: {},
+        movement_ids: [],
+      })
+    olderDigest('fan-yesterday', 'fan', 1)
+    // Nothing new for this member today: theirs still goes.
+    olderDigest('other-two-days', 'other', 2)
+
+    await t.run(() => sendUnseenMarketMovementNotifications({ startedAt: NOW }))
+
+    const [today] = t.query<{ id: string }>(
+      `select id from movement_digests
+       where user_id = 'fan' and id != 'fan-yesterday'`
+    )
+    expect(jest.mocked(queueMovementDigests).mock.calls).toEqual([
+      [['other-two-days', today.id]],
+    ])
+    expect(
+      t.query(
+        `select id, state from movement_digests
+         where id in ('fan-yesterday', 'other-two-days') order by id`
+      )
+    ).toEqual([
+      { id: 'fan-yesterday', state: 'failed' },
+      { id: 'other-two-days', state: 'pending' },
+    ])
   })
 
   it("doesn't record emails that weren't queued", async () => {

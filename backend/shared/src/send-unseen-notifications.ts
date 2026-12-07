@@ -206,8 +206,17 @@ export async function sendUnseenMarketMovementNotifications(
       onConflict: 'conflict (day, user_id) do nothing',
     })
   )
+  // A member's digest today replaces any older one still pending: it has the
+  // latest movements, and one email beats several arriving together.
+  await pg.none(
+    `update movement_digests set state = 'failed', email_job = 'null'
+     where state = 'pending' and day < $1
+       and user_id in (select user_id from movement_digests where day = $1)`,
+    [day]
+  )
   // Earlier days' digests still pending (rate limited until their queue
-  // message ran out of retries) go again, for a few days, then are given up.
+  // message ran out of retries, or waiting for EMAIL_FROM) go again, for a
+  // few days, then are given up.
   const oldestDay = instanceDateString(
     new Date(startedAt - PENDING_DIGEST_DAYS * DAY_MS)
   )
@@ -225,7 +234,10 @@ export async function sendUnseenMarketMovementNotifications(
   for (const batch of chunk(pending, 50)) await queueMovementDigests(batch)
 }
 
-/** How many days a digest the email provider kept refusing is retried. */
+/**
+ * How many days a digest the email provider kept refusing, or that waits for
+ * EMAIL_FROM, is retried.
+ */
 const PENDING_DIGEST_DAYS = 3
 
 export function truncateText(text: string | undefined, slice: number) {
