@@ -10,11 +10,18 @@ import { JOBS, jobInstanceId, type JobMode, type JobName } from './catalog'
 export type JobContext = {
   runId: string
   startedAt: number
+  /** Wall-time limit of the current invocation, in epoch milliseconds. */
+  invocationDeadlineAt?: number
   lastStartTime?: number
   lastEndTime?: number
 }
 export type JobFn = (ctx: JobContext) => Promise<unknown>
 export type JobParams = { job: JobName; startedAt?: number; reserved?: boolean }
+export type RunJobOptions = Pick<JobContext, 'invocationDeadlineAt'> & {
+  owner?: string
+  startedAt?: number
+  reserved?: boolean
+}
 
 // How long a run holds its job, so the next firing doesn't start it again
 // while it runs. An inline run lives at most as long as the cron invocation
@@ -58,7 +65,7 @@ export async function claimSlot(job: JobName, slot: number) {
 export async function runJob(
   job: JobName,
   fn: JobFn,
-  opts: { owner?: string; startedAt?: number; reserved?: boolean } = {}
+  opts: RunJobOptions = {}
 ): Promise<'done' | 'busy'> {
   const db = createSupabaseDirectClient()
   const startTime = Date.now()
@@ -95,6 +102,7 @@ export async function runJob(
         await fn({
           runId: owner ?? jobInstanceId(job, opts.startedAt ?? startTime),
           startedAt: opts.startedAt ?? startTime,
+          invocationDeadlineAt: opts.invocationDeadlineAt,
           lastStartTime: prior?.last_start_time ?? undefined,
           lastEndTime: prior?.last_end_time ?? undefined,
         })
