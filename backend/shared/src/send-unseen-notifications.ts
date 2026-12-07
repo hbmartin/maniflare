@@ -1,5 +1,3 @@
-import { chunk } from 'lodash'
-
 import { instanceUrl } from 'common/instance-origin'
 import { instanceDateString } from 'common/instance-timezone'
 import { insertSql } from 'shared/db/write'
@@ -213,13 +211,7 @@ export async function sendUnseenMarketMovementNotifications(
     new Date(startedAt - PENDING_DIGEST_DAYS * DAY_MS)
   )
   const pending = await pruneAndListPendingMovementDigests(pg, oldestDay)
-  let waitingForOlder = false
-  for (const batch of chunk(pending, 50)) {
-    if ((await queueMovementDigests(batch)) === 'wait-for-older')
-      waitingForOlder = true
-  }
-  if (waitingForOlder)
-    throw new Error('Movement digests deferred while an older claim is active')
+  if (pending.length > 0) await queueMovementDigests(pending)
 }
 
 /**
