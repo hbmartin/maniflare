@@ -30,9 +30,19 @@ export async function handleEmailBatch(
             Math.ceil((result.retryAt - Date.now()) / 1000)
           )
           if (env.EMAIL_QUEUE) {
-            // A fresh message preserves the retry budget for the actual send.
-            await env.EMAIL_QUEUE.send(job, { delaySeconds })
-            message.ack()
+            try {
+              // A fresh message preserves the retry budget for the actual send.
+              await env.EMAIL_QUEUE.send(job, { delaySeconds })
+              message.ack()
+            } catch (err) {
+              // Still wait for the deadline: retrying at once would use up
+              // the budget while the older claim is live.
+              log.warn('Could not requeue a waiting movement digest', {
+                digestId: job.digestId,
+                ...sendFailureFields(err),
+              })
+              message.retry({ delaySeconds })
+            }
           } else {
             message.retry({ delaySeconds })
           }

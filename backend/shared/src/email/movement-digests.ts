@@ -1,6 +1,8 @@
+import { chunk, max } from 'lodash'
+
 import type { PrivateUser } from 'common/user'
 import { getNotificationDestinationsForUser } from 'common/user-notification-preferences'
-import { HOUR_MS, MINUTE_MS } from 'common/util/time'
+import { HOUR_MS, MINUTE_MS, sleep } from 'common/util/time'
 import { normalizeEmail } from 'shared/auth/membership'
 import { log } from 'shared/monitoring/log'
 import { getContext } from 'shared/runtime/context'
@@ -56,9 +58,7 @@ export async function expireDigestClaims(db: SupabaseDirectClient) {
   }
 }
 
-export async function queueMovementDigests(
-  ids: string[]
-): Promise<'wait-for-older' | undefined> {
+export async function queueMovementDigests(ids: string[]) {
   const { env } = getContext()
   // Digests aren't logged like other email: they stay pending, and a daily
   // run after EMAIL_FROM is set sends them.
@@ -67,22 +67,42 @@ export async function queueMovementDigests(
     return
   }
   if (env.EMAIL_QUEUE) {
-    await env.EMAIL_QUEUE.sendBatch(
-      ids.map((digestId) => ({ body: { digestId } }))
-    )
-    return
-  }
-  let waitingForOlder = false
-  for (const id of ids) {
-    const result = await deliverMovementDigest(env, id)
-    if (result?.kind === 'provider-retry') {
-      throw new Error(
-        'Movement digests deferred: email is rate limited or unavailable; the rest stay pending for the next run'
+    for (const batch of chunk(ids, 50)) {
+      await env.EMAIL_QUEUE.sendBatch(
+        batch.map((digestId) => ({ body: { digestId } }))
       )
     }
-    if (result?.kind === 'wait-for-older') waitingForOlder = true
+    return
   }
-  return waitingForOlder ? 'wait-for-older' : undefined
+  const waiting: { id: string; retryAt: number }[] = []
+  for (const id of ids) {
+    const result = await deliverInline(env, id)
+    if (result) waiting.push({ id, retryAt: result.retryAt })
+  }
+  if (waiting.length === 0) return
+  // One wait for the whole run, at most CLAIM_TIMEOUT_MS: within both a
+  // Workflow step (30 minutes) and a cron invocation (15). Past its deadline
+  // an older claim no longer holds a digest back, and no older digest can be
+  // claimed once a newer one exists, so a digest doesn't wait twice.
+  const retryAt = max(waiting.map((w) => w.retryAt)) ?? 0
+  await sleep(Math.max(0, retryAt - Date.now()))
+  for (const { id } of waiting) {
+    if (await deliverInline(env, id)) {
+      log.warn('Movement digest still waits for an older claim', {
+        digestId: id,
+      })
+    }
+  }
+}
+
+async function deliverInline(env: Env, id: string) {
+  const result = await deliverMovementDigest(env, id)
+  if (result?.kind === 'provider-retry') {
+    throw new Error(
+      'Movement digests deferred: email is rate limited or unavailable; the rest stay pending for the next run'
+    )
+  }
+  return result
 }
 
 async function finishDigest(
@@ -173,6 +193,8 @@ export async function deliverMovementDigest(
   if (!claimed) {
     const olderSendingAt = digest?.older_sending_at
     if (olderSendingAt == null) return undefined
+    // Wait out the older claim in one step rather than polling: it rarely
+    // ends early, and a daily digest a few minutes late is harmless.
     return {
       kind: 'wait-for-older',
       retryAt: olderSendingAt + CLAIM_TIMEOUT_MS,
