@@ -68,7 +68,9 @@ dashboard and choose **Observability**. Those lines carry
 including through the [Metadata Read-Only role](https://developers.cloudflare.com/workers/authorization/workers/#workers-roles),
 can read live sign-in codes. Treat access to these logs as access to sign-in
 credentials.
-Market movement digests wait for a sender within their normal retry window.
+Market movement digests aren't sent without a sender. Each member's latest
+digest waits up to 3 days, and the first daily run (13:00 instance time) after
+`EMAIL_FROM` is set sends it.
 
 To send email, enable Email
 Sending on a domain in the account

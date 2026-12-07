@@ -40,15 +40,17 @@ export const DEFAULT_INSTANCE_NAME = 'Maniflare'
 export const emailLogMode = (env: Env) =>
   env.EMAIL_DELIVERY === 'log' || !env.EMAIL_FROM?.trim()
 
+/** Emails are logged only because EMAIL_FROM is blank, not by choice. */
+export const missingSender = (env: Env) =>
+  env.EMAIL_DELIVERY !== 'log' && !env.EMAIL_FROM?.trim()
+
 /** Why a deployed instance logs emails, unless EMAIL_DELIVERY=log asked to. */
 export const emailLogWarning = (env: Env) =>
-  emailLogMode(env) && env.EMAIL_DELIVERY !== 'log'
-    ? 'EMAIL_FROM is not set'
-    : undefined
+  missingSender(env) ? 'EMAIL_FROM is not set' : undefined
 
-/** A missing sender or Email Sending binding prevents provider delivery. */
+/** EMAIL_FROM is set but the EMAIL binding is missing: nothing can be sent. */
 export class EmailConfigurationError extends Error {
-  constructor(readonly missingBinding: 'EMAIL_FROM' | 'EMAIL') {
+  constructor(readonly missingBinding: 'EMAIL') {
     super(`Email Sending requires ${missingBinding}`)
     this.name = 'EmailConfigurationError'
   }

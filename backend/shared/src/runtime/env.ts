@@ -37,7 +37,8 @@ export interface Env {
   /**
    * The address emails are sent from, on a domain set up for Cloudflare
    * Email Sending. Without it, most emails, including sign-in codes, are
-   * written to Workers Logs. Movement digests wait for a sender.
+   * written to Workers Logs. Movement digests wait, up to 3 days, for a
+   * sender.
    */
   EMAIL_FROM?: string
   /** `log` writes emails to the logs even when EMAIL_FROM is set. */
