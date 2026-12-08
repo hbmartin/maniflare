@@ -766,6 +766,41 @@ describeSqlite('unseen market movement SQL', () => {
     ])
   })
 
+  it.each([
+    'E_RECIPIENT_SUPPRESSED',
+    'E_VALIDATION_ERROR',
+    'E_CONTENT_TOO_LARGE',
+  ])(
+    'drops a digest refused with %s, and still sends the next one',
+    async (code) => {
+      const { send, env, todaysDigest, subjects, digests } =
+        withYesterdaysDigest()
+      send.mockRejectedValueOnce(Object.assign(new Error('Refused'), { code }))
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        const refused = await consumeDigest(env, 'yesterday')
+        expect(refused.ack).toHaveBeenCalledTimes(1)
+        expect(JSON.parse(error.mock.calls[0][0])).toMatchObject({
+          message: 'Movement digest rejected',
+          code,
+        })
+      } finally {
+        error.mockRestore()
+      }
+      // Failed, not uncertain: a refused digest never went out.
+      expect(digests()).toEqual([{ yesterday: 1, state: 'failed', dropped: 1 }])
+
+      await t.run(() =>
+        sendUnseenMarketMovementNotifications({ startedAt: NOW })
+      )
+      expect((await consumeDigest(env, todaysDigest())).ack).toHaveBeenCalled()
+      expect(subjects()).toEqual([
+        "Yesterday's digest",
+        'Questions you follow are moving',
+      ])
+    }
+  )
+
   it("doesn't send a newer digest right after an older one went out", async () => {
     const { send, env, todaysDigest, subjects, digests } =
       withYesterdaysDigest()

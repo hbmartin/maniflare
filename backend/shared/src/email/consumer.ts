@@ -9,6 +9,7 @@ import {
   deliverEmail,
   EmailConfigurationError,
   EmailSendTimeoutError,
+  isPermanentEmailRefusal,
   sendFailureFields,
   type DigestMessage,
   type QueuedEmail,
@@ -29,14 +30,6 @@ import {
 const RETRY_DELAY_SECONDS = new Map([
   ['E_RATE_LIMIT_EXCEEDED', 60],
   ['E_DAILY_LIMIT_EXCEEDED', 60 * 60],
-])
-const PERMANENT_REFUSALS = new Set([
-  'E_SENDER_DOMAIN_NOT_AVAILABLE',
-  'E_SENDER_NOT_VERIFIED',
-  'E_RECIPIENT_NOT_ALLOWED',
-  'E_RECIPIENT_SUPPRESSED',
-  'E_CONTENT_TOO_LARGE',
-  'E_VALIDATION_ERROR',
 ])
 const EMAIL_MAX_AGE_MS = 14 * DAY_MS
 const EMAIL_CLAIM_RETENTION_MS = 15 * DAY_MS
@@ -179,15 +172,17 @@ async function handleOrdinaryEmail(
       return
     }
 
-    const rejected =
-      err instanceof TypeError ||
-      (typeof code === 'string' && PERMANENT_REFUSALS.has(code))
-    log.error(rejected ? 'email not sent' : 'email send outcome unknown', {
-      to: job.to,
-      deliveryId,
-      template: job.template,
-      ...fields,
-    })
+    log.error(
+      isPermanentEmailRefusal(err)
+        ? 'email not sent'
+        : 'email send outcome unknown',
+      {
+        to: job.to,
+        deliveryId,
+        template: job.template,
+        ...fields,
+      }
+    )
     message.ack()
   }
 }

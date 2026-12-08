@@ -22,6 +22,7 @@ import {
   deliverEmail,
   EmailConfigurationError,
   EmailSendTimeoutError,
+  isPermanentEmailRefusal,
   missingSender,
   sendFailureFields,
   type DigestClaimRepair,
@@ -537,11 +538,7 @@ export async function deliverMovementDigest(
         return inlineBudget ? retry : undefined
       }
     }
-    if (
-      err instanceof TypeError ||
-      code === 'E_SENDER_DOMAIN_NOT_AVAILABLE' ||
-      code === 'E_RECIPIENT_NOT_ALLOWED'
-    ) {
+    if (isPermanentEmailRefusal(err)) {
       await failDigest(db, id)
       log.error('Movement digest rejected', { digestId: id, code })
       return undefined
