@@ -140,6 +140,9 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
   ```
 
 - **Emails that keep failing** end up in the `maniflare-email-dlq` queue.
+  When replaying an ordinary email by hand, clear `previousAttempts` to give it
+  a fresh retry budget. Keep any `deliveryId`, `firstQueuedAt`, and `claimToken`
+  fields so the consumer can recognize and recover the original delivery.
 - **Backups:** D1 keeps 30 days of history
   (`pnpm exec wrangler d1 time-travel restore maniflare --timestamp <time>`), and
   `pnpm exec wrangler d1 export maniflare --remote --output backup.sql` writes a

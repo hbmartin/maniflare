@@ -21,6 +21,7 @@ import {
   unsubscribeHeaders,
   type EmailJob,
   type QueuedEmail,
+  type QueuedEmailJob,
 } from './send'
 
 // Rendering, sending through the Email Service binding (a fake here), the
@@ -322,32 +323,35 @@ describeSqlite('handleEmailBatch', () => {
     ...original.body,
     deliveryId: original.id,
     firstQueuedAt: original.timestamp.getTime(),
+    previousAttempts: original.attempts,
     claimToken: expect.any(String),
   })
 
-  // Fails the first D1 call whose SQL matches. A committed write goes through
-  // before its reply is lost.
-  const loseD1Reply = (pattern: RegExp, committed: boolean) => {
+  // A committed write goes through before its reply is lost.
+  const loseD1Reply = (pattern: RegExp, committed: boolean, times = 1) => {
     const { d1 } = db
     const prepare = d1.prepare.bind(d1)
     const batch = d1.batch.bind(d1)
-    let armed = true
     const intercept = async <R>(sqls: string[], run: () => Promise<R>) => {
-      if (!armed || !sqls.some((sql) => pattern.test(sql))) return run()
-      armed = false
+      if (times === 0 || !sqls.some((sql) => pattern.test(sql))) return run()
+      times--
       if (committed) await run()
       throw new Error('D1_ERROR: Network connection lost')
     }
-    jest.spyOn(d1, 'prepare').mockImplementation((sql) => {
+    const prepared = jest.spyOn(d1, 'prepare').mockImplementation((sql) => {
       const statement = prepare(sql)
       return { ...statement, all: () => intercept([sql], statement.all) }
     })
-    jest.spyOn(d1, 'batch').mockImplementation((statements) =>
+    const batched = jest.spyOn(d1, 'batch').mockImplementation((statements) =>
       intercept(
         statements.map((s) => (s as unknown as { sql: string }).sql),
         () => batch(statements)
       )
     )
+    return () => {
+      prepared.mockRestore()
+      batched.mockRestore()
+    }
   }
 
   it('retries a queued email when the binding is missing', async () => {
@@ -518,6 +522,7 @@ describeSqlite('handleEmailBatch', () => {
         ...original.body,
         deliveryId: original.id,
         firstQueuedAt: original.timestamp.getTime(),
+        previousAttempts: 0,
       })
       expect(publish).toHaveBeenCalledWith(copy.body, { delaySeconds: 30 })
       const deliver = (queued: typeof original) =>
@@ -653,44 +658,43 @@ describeSqlite('handleEmailBatch', () => {
     }
   )
 
-  it('retries an email whose send could not start when no copy can carry it', async () => {
-    const now = Date.now()
-    const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
-    try {
-      const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
-      const { env } = fakeEnv({ EMAIL: { send } })
-      loseD1Reply(/set retry_at = null/, false)
-      const queued = message(job())
-      await deliverOne(queued, env)
-      expect(queued.retried).toEqual({ delaySeconds: 60 })
-      expect(JSON.parse(error.mock.calls[0][0])).toMatchObject({
-        message: 'Could not start queued email; it may not be sent',
-        deliveryId: queued.id,
-      })
+  it.each([true, false])(
+    'repairs a start write without a recovery queue (write committed: %s)',
+    async (committed) => {
+      const now = Date.now()
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+        const { env } = fakeEnv({ EMAIL: { send } })
+        loseD1Reply(/set retry_at = null/, committed)
+        const queued = message(job())
+        await deliverOne(queued, env)
+        expect(queued.retried).toEqual({ delaySeconds: 60 })
+        expect(send).not.toHaveBeenCalled()
 
-      clock.mockReturnValue(now + QUEUED_EMAIL_CLAIM_LEASE_MS)
-      await deliverOne(redeliver(queued), env)
-      expect(queued.acked).toBe(true)
-      expect(send).toHaveBeenCalledTimes(1)
-    } finally {
-      clock.mockRestore()
-      warn.mockRestore()
-      error.mockRestore()
+        // The native retry can take over even before the original lease ends.
+        clock.mockReturnValue(now + 60_000)
+        await deliverOne(redeliver(queued), env)
+        expect(queued.acked).toBe(true)
+        expect(send).toHaveBeenCalledTimes(1)
+      } finally {
+        clock.mockRestore()
+        warn.mockRestore()
+      }
     }
-  })
+  )
 
   it.each([
     { published: true, committed: false },
+    { published: false, committed: false },
     { published: false, committed: true },
   ])(
-    'sends a refused email after its cooldown even when D1 lost the cooldown (copy published: $published)',
+    'recovers a lost cooldown (copy published: $published, write committed: $committed)',
     async ({ published, committed }) => {
       const now = Date.now()
       const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
       const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
-      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
       try {
         const send = jest
           .fn()
@@ -715,11 +719,12 @@ describeSqlite('handleEmailBatch', () => {
           expect(copy.acked).toBe(true)
         } else {
           expect(original.retried).toEqual({ delaySeconds: 60 })
-          expect(JSON.parse(error.mock.calls[0][0])).toMatchObject({
-            message:
-              'Could not record queued email refusal; it may not be sent',
-          })
-          // The cooldown went through after all, so the retry can claim it.
+          const [[copy]] = publish.mock.calls
+          // Simulate the original cooldown write landing after the repair.
+          await db.db.none(
+            'update queued_email_deliveries set retry_at = $3 where id = $1 and claim_token = $2',
+            [original.id, copy.claimToken, now + 3600_000]
+          )
           await deliverOne(redeliver(original), env)
           expect(original.acked).toBe(true)
         }
@@ -727,10 +732,146 @@ describeSqlite('handleEmailBatch', () => {
       } finally {
         clock.mockRestore()
         warn.mockRestore()
-        error.mockRestore()
       }
     }
   )
+
+  it.each(['start', 'cooldown'])(
+    'carries the budget through repeated %s failures to a replayable dead letter',
+    async (failure) => {
+      const now = Date.now()
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        const startFailed = failure === 'start'
+        const send = jest
+          .fn()
+          .mockRejectedValue(withCode('E_RATE_LIMIT_EXCEEDED'))
+        const publish = jest.fn()
+        const deadLetter = jest.fn()
+        const { env } = withQueue(send, publish)
+        env.EMAIL_DEAD_LETTERS = {
+          send: deadLetter,
+          sendBatch: jest.fn(),
+          metrics: jest.fn(),
+        }
+        const restoreD1 = loseD1Reply(
+          startFailed ? /set retry_at = null/ : /set retry_at = \d+ where id/,
+          startFailed,
+          11
+        )
+        const original = message<QueuedEmailJob>(job())
+        let current = original
+        const delays = [60, 120, 240, 480, 960, 1920, 3600, 3600, 3600, 3600]
+        for (const [index, delaySeconds] of delays.entries()) {
+          await deliverOne(current, env)
+          expect(current.acked).toBe(true)
+          expect(current.retried).toBeUndefined()
+          const [copy, delay] = publish.mock.calls[index]
+          expect(copy).toEqual({
+            ...copyOf(original),
+            previousAttempts: index + 1,
+          })
+          expect(delay).toEqual({ delaySeconds })
+          clock.mockReturnValue(Date.now() + delaySeconds * 1000)
+          current = message(copy)
+        }
+        await deliverOne(current, env)
+        expect(current.acked).toBe(true)
+        expect(publish).toHaveBeenCalledTimes(10)
+        const cooldown = startFailed ? 0 : 60
+        expect(deadLetter.mock.calls).toEqual([
+          [
+            { ...copyOf(original), previousAttempts: 11 },
+            { delaySeconds: cooldown },
+          ],
+        ])
+        expect(send).toHaveBeenCalledTimes(startFailed ? 0 : 11)
+
+        const [[deadLetterBody]] = deadLetter.mock.calls
+        restoreD1()
+        send.mockReset().mockResolvedValue({ messageId: 'sent' })
+        clock.mockReturnValue(Date.now() + cooldown * 1000)
+        const replay = message({
+          ...deadLetterBody,
+          previousAttempts: undefined,
+        })
+        await deliverOne(replay, env)
+        expect(replay.acked).toBe(true)
+        expect(send).toHaveBeenCalledTimes(1)
+      } finally {
+        clock.mockRestore()
+        warn.mockRestore()
+      }
+    }
+  )
+
+  it('uses a native retry after a failed dead-letter publish and skips sending over budget', async () => {
+    const now = Date.now()
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const send = jest.fn()
+      const publish = jest.fn()
+      const deadLetter = jest
+        .fn()
+        .mockRejectedValueOnce(new Error('Queue down'))
+      const { env } = withQueue(send, publish)
+      env.EMAIL_DEAD_LETTERS = {
+        send: deadLetter,
+        sendBatch: jest.fn(),
+        metrics: jest.fn(),
+      }
+      loseD1Reply(/set retry_at = null/, true)
+      const current = message({ ...job(), previousAttempts: 8 }, 3)
+      await deliverOne(current, env)
+      expect(current.acked).toBe(false)
+      expect(current.retried).toEqual({ delaySeconds: 3600 })
+      expect(deadLetter.mock.calls[0][0]).toMatchObject({
+        previousAttempts: 11,
+        claimToken: expect.any(String),
+      })
+      const d1Calls = db.calls.length
+
+      clock.mockReturnValue(now + 3600_000)
+      await deliverOne(redeliver(current), env)
+      expect(current.acked).toBe(true)
+      expect(deadLetter).toHaveBeenCalledTimes(2)
+      expect(db.calls).toHaveLength(d1Calls)
+      expect(publish).not.toHaveBeenCalled()
+      expect(send).not.toHaveBeenCalled()
+    } finally {
+      clock.mockRestore()
+      warn.mockRestore()
+    }
+  })
+
+  it('keeps a native retry when publication and claim repair both fail', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const send = jest.fn()
+      const publish = jest.fn().mockRejectedValue(new Error('Queue down'))
+      const { env } = withQueue(send, publish)
+      loseD1Reply(
+        /^update queued_email_deliveries set (retry_at = null|claim_token = .*retry_at)/,
+        false,
+        2
+      )
+      const current = message(job())
+      await deliverOne(current, env)
+      expect(current.acked).toBe(false)
+      expect(current.retried).toEqual({ delaySeconds: 60 })
+      expect(send).not.toHaveBeenCalled()
+      expect(JSON.parse(error.mock.calls[0][0])).toMatchObject({
+        message: 'Could not repair queued email claim; it may not be sent',
+        deliveryId: current.id,
+      })
+    } finally {
+      warn.mockRestore()
+      error.mockRestore()
+    }
+  })
 
   it.each([
     [1, 60],
@@ -794,6 +935,7 @@ describeSqlite('handleEmailBatch', () => {
               ...tail.body,
               deliveryId: tail.id,
               firstQueuedAt: tail.timestamp.getTime(),
+              previousAttempts: 10,
             },
             { delaySeconds: 30 },
           ],

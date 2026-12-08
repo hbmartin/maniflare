@@ -1017,12 +1017,90 @@ describeSqlite('unseen market movement SQL', () => {
         expect(subjects().sort()).toEqual(
           [...otherSubjects, ...todays.email].sort()
         )
-        expect(
-          t.query(
-            `select state from movement_digests
-             where user_id = 'fan' and id != 'yesterday'`
+        const [digest] = t.query<{ id: string; state: string }>(
+          `select id, state from movement_digests
+           where user_id = 'fan' and id != 'yesterday'`
+        )
+        expect(digest?.state).toBe(todays.state)
+
+        if (during === 'sending') {
+          clock.mockReturnValue(NOW + 12 * MINUTE_MS)
+          await repairMovementDigestRefusal({
+            kind: 'repair-movement-digest-refusal',
+            digestId: 'yesterday',
+            sendingAt: NOW,
+            retryNotBeforeAt: Date.now(),
+          })
+          clock.mockReturnValue(NOW + 22 * MINUTE_MS)
+          const recover = () => recoverPendingMovementDigests({})
+          const retryDaily = () => queueReal([digest.id])
+          await runWithContext({ env, waitUntil: () => {} }, () =>
+            Promise.all([recover(), retryDaily()])
           )
-        ).toEqual([{ state: todays.state }])
+          expect(subjects().sort()).toEqual(
+            [...otherSubjects, 'Questions you follow are moving'].sort()
+          )
+          expect(sleep).toHaveBeenCalledTimes(1)
+        }
+      } finally {
+        clock.mockRestore()
+      }
+    }
+  )
+
+  it.each(['cutoff', 'provider throttling'])(
+    'stops inline recovery at %s and resumes eligible digests on the next run',
+    async (stop) => {
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
+      const cutoff = NOW + 2 * MINUTE_MS
+      try {
+        for (const id of ['first', 'next', 'suppressed-by-cooldown']) {
+          addEmailSubscriber(id)
+          insertDigest(id, {
+            retry_not_before_at:
+              id === 'suppressed-by-cooldown' ? NOW + 15 * MINUTE_MS : null,
+          })
+        }
+        addWaitingDigest('waiting', NOW)
+        const send = jest
+          .fn()
+          .mockImplementationOnce(async () => {
+            if (stop === 'provider throttling')
+              throw Object.assign(new Error('Rate limited'), {
+                code: 'E_RATE_LIMIT_EXCEEDED',
+              })
+            clock.mockReturnValue(cutoff)
+            return { messageId: 'sent' }
+          })
+          .mockResolvedValue({ messageId: 'sent' })
+        const env: Env = {
+          ...t.run(getEnv),
+          EMAIL_FROM: 'site@example.test',
+          EMAIL: { send },
+        }
+        const recover = (invocationDeadlineAt: number) =>
+          runWithContext({ env, waitUntil: () => {} }, () =>
+            recoverPendingMovementDigests({ invocationDeadlineAt })
+          )
+        await recover(cutoff + INLINE_CLAIM_RESERVE_MS)
+        expect(send.mock.calls.map(([email]) => email.to)).toEqual([
+          'first@example.test',
+        ])
+
+        clock.mockReturnValue(NOW + 15 * MINUTE_MS)
+        await recover(NOW + 30 * MINUTE_MS)
+        expect(send.mock.calls.slice(1).map(([email]) => email.to)).toEqual([
+          ...(stop === 'provider throttling' ? ['first@example.test'] : []),
+          'next@example.test',
+          'suppressed-by-cooldown@example.test',
+        ])
+        expect(digestStates()).toEqual([
+          { id: 'first', state: 'sent' },
+          { id: 'next', state: 'sent' },
+          { id: 'suppressed-by-cooldown', state: 'sent' },
+          { id: 'waiting', state: 'pending' },
+        ])
+        expect(sleep).not.toHaveBeenCalled()
       } finally {
         clock.mockRestore()
       }

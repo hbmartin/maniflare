@@ -410,6 +410,7 @@ describe('scheduled jobs', () => {
           ...batch.messages[0].body,
           deliveryId: 'at-cutoff',
           firstQueuedAt: start,
+          previousAttempts: 0,
         },
         { delaySeconds: 30 }
       )
@@ -701,6 +702,82 @@ describe('scheduled jobs', () => {
       expect(sendBatch).toHaveBeenCalledWith([{ body: { digestId } }])
       expect(await schedulerRow('recover-movement-digests')).toMatchObject({
         last_slot: now,
+        last_error: null,
+      })
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('sends a waiting digest on the recovery cron after an older refusal is repaired', async () => {
+    const daily = Date.parse('2026-08-05T20:00:00Z')
+    const recipient = await member('inline_recovery')
+    const digestId = 'inline-recovery-today'
+    const olderId = 'inline-recovery-older'
+    const job: EmailJob = {
+      to: 'inline_recovery@example.test',
+      subject: 'Waiting movement digest',
+      template: 'market-movement-bulk',
+      data: {},
+      origin: ORIGIN,
+    }
+    await env.DB.prepare(
+      `update private_users set data = json_set(
+         data, '$.notificationPreferences.market_movements', json('["email"]')
+       ) where id = ?`
+    )
+      .bind(recipient.id)
+      .run()
+    await seed('movement_digests', [
+      {
+        id: digestId,
+        day: '2026-08-05',
+        user_id: recipient.id,
+        email_job: job,
+        movement_ids: [],
+      },
+      {
+        id: olderId,
+        day: '2026-08-04',
+        user_id: recipient.id,
+        email_job: job,
+        movement_ids: [],
+        state: 'sending',
+        sending_at: daily,
+      },
+    ])
+    const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
+    const inlineEnv: Env = {
+      ...workerEnv,
+      INSTANCE_URL: ORIGIN,
+      EMAIL_FROM: 'site@example.test',
+      EMAIL_DELIVERY: 'email',
+      EMAIL_QUEUE: undefined,
+      EMAIL: { send },
+    }
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(daily + 7 * MINUTE_MS)
+    try {
+      await fire(Date.now(), inlineEnv)
+      expect(send).not.toHaveBeenCalled()
+
+      clock.mockReturnValue(daily + 12 * MINUTE_MS)
+      await env.DB.prepare(
+        "update movement_digests set state = 'failed', email_job = 'null' where id = ?"
+      )
+        .bind(olderId)
+        .run()
+      clock.mockReturnValue(daily + 22 * MINUTE_MS)
+      await fire(Date.now(), inlineEnv)
+      expect(send).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ to: job.to, subject: job.subject })
+      )
+      expect(
+        await env.DB.prepare('select state from movement_digests where id = ?')
+          .bind(digestId)
+          .first()
+      ).toEqual({ state: 'sent' })
+      expect(await schedulerRow('recover-movement-digests')).toMatchObject({
+        last_slot: Date.now(),
         last_error: null,
       })
     } finally {
