@@ -1,9 +1,10 @@
-import { chunk, max } from 'lodash'
+import { chunk, sortBy } from 'lodash'
 
 import type { PrivateUser } from 'common/user'
 import { getNotificationDestinationsForUser } from 'common/user-notification-preferences'
 import { HOUR_MS, MINUTE_MS, sleep } from 'common/util/time'
 import { normalizeEmail } from 'shared/auth/membership'
+import { JobDeferredError } from 'shared/jobs/budget'
 import { log } from 'shared/monitoring/log'
 import { getContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
@@ -19,8 +20,12 @@ import {
 } from './send'
 
 const CLAIM_TIMEOUT_MS = 10 * MINUTE_MS
-// Leave time for the scheduler to record the outcome and release the lease.
+// Kept back from the invocation's time limit: room for one send started just
+// before the cutoff, then for the scheduler to record the outcome and release
+// the lease.
 const CRON_FINISH_RESERVE_MS = MINUTE_MS
+// One send's longest wait for the email binding, well inside the reserve.
+const DIGEST_SEND_TIMEOUT_MS = 30 * 1000
 // A member gets at most one digest every 12 hours.
 const DIGEST_GAP_MS = 12 * HOUR_MS
 
@@ -35,12 +40,19 @@ export async function pruneAndListPendingMovementDigests(
   db: SupabaseDirectClient,
   oldestDay: string
 ) {
+  // Members whose last digest went out longest ago, or never, come first, so
+  // a run that stops at its time limit doesn't leave out the same ones daily.
   const [, pending] = await db.multi<{ id: string }>(
     `update movement_digests set state = 'failed', email_job = 'null'
      where state = 'pending' and (day < $1 or ${newerDigestExists});
      select id from movement_digests
      where state = 'pending' and day >= $1
-     order by day, user_id`,
+     order by (
+       select max(coalesce(prev.delivery_outcome_at, prev.sending_at))
+       from movement_digests prev indexed by movement_digests_user_id_day
+       where prev.user_id = movement_digests.user_id
+         and prev.state in ('sent', 'uncertain')
+     ) nulls first, day, user_id`,
     [oldestDay]
   )
   return pending.map(({ id }) => id)
@@ -83,29 +95,35 @@ export async function queueMovementDigests(
   const waiting: { id: string; retryAt: number }[] = []
   for (const [index, id] of ids.entries()) {
     if (Date.now() >= cutoff)
-      throw cronDeferral(ids.length - index + waiting.length)
+      throw deferral(ids.length - index + waiting.length)
     const result = await deliverInline(env, id)
     if (result) waiting.push({ id, retryAt: result.retryAt })
   }
-  // Wait once for the latest claim that can expire before the cutoff.
-  // An older digest cannot acquire a new claim after a newer one exists.
-  const retries = waiting.filter(({ retryAt }) => retryAt < cutoff)
-  const delay = (max(retries.map(({ retryAt }) => retryAt)) ?? 0) - Date.now()
-  if (delay > 0) await sleep(delay)
-  for (const [index, { id }] of retries.entries()) {
-    if (Date.now() >= cutoff) throw cronDeferral(waiting.length - index)
+  // Send each waiting digest once its older claim expires, earliest first,
+  // so a claim that expires late doesn't hold back the others. An older
+  // digest can't be claimed again once a newer one exists, so each waits once.
+  const byRetryAt = sortBy(waiting, ({ retryAt }) => retryAt)
+  let stillWaiting = 0
+  for (const [index, { id, retryAt }] of byRetryAt.entries()) {
+    const rest = byRetryAt.length - index + stillWaiting
+    if (retryAt >= cutoff) throw deferral(rest)
+    const delay = retryAt - Date.now()
+    if (delay > 0) await sleep(delay)
+    if (Date.now() >= cutoff) throw deferral(rest)
     if (await deliverInline(env, id)) {
       log.warn('Movement digest still waits for an older claim', {
         digestId: id,
       })
+      stillWaiting++
     }
   }
-  const deferred = waiting.length - retries.length
-  if (deferred > 0) throw cronDeferral(deferred)
+  if (stillWaiting > 0) throw deferral(stillWaiting)
 }
 
-const cronDeferral = (count: number) =>
-  new Error(`Movement digests deferred at the cron cutoff (${count} pending)`)
+const deferral = (count: number) =>
+  new JobDeferredError(
+    `Movement digests deferred at the time limit (${count} pending)`
+  )
 
 async function deliverInline(env: Env, id: string) {
   const result = await deliverMovementDigest(env, id)
@@ -225,7 +243,7 @@ export async function deliverMovementDigest(
   }
 
   try {
-    await deliverEmail(env, job)
+    await deliverWithTimeout(env, job)
   } catch (err) {
     const code = err instanceof Error && 'code' in err ? err.code : undefined
     if (
@@ -270,6 +288,26 @@ export async function deliverMovementDigest(
 
   await finishDigest(db, id, 'sent', { outcomeAt: Date.now() })
   return undefined
+}
+
+// Past the timeout the email may still go out, so the caller records the
+// digest as uncertain.
+async function deliverWithTimeout(env: Env, job: EmailJob) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('Email send timed out')),
+      DIGEST_SEND_TIMEOUT_MS
+    )
+  })
+  const send = deliverEmail(env, job)
+  // A failure after the timeout changes nothing: the digest is uncertain.
+  send.catch(() => {})
+  try {
+    await Promise.race([send, timeout])
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 async function failDigest(db: SupabaseDirectClient, id: string) {

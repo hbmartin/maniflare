@@ -5,8 +5,10 @@ import {
   queueMovementDigests,
   deliverMovementDigest,
   expireDigestClaims,
+  pruneAndListPendingMovementDigests,
 } from 'shared/email/movement-digests'
 import type { EmailJob } from 'shared/email/send'
+import { JobDeferredError } from 'shared/jobs/budget'
 import { getEnv, runWithContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
@@ -156,6 +158,18 @@ describeSqlite('unseen market movement SQL', () => {
       queueReal(ids, deadlineAt)
     )
   }
+
+  // Each sleep moves the clock on, and each older claim that has run out by
+  // then was refused just before its deadline, so the newer digest can go.
+  const sleepThroughRefusedClaims = (clock: jest.SpyInstance<number, []>) =>
+    jest.mocked(sleep).mockImplementation(async (ms) => {
+      const now = Date.now() + ms
+      t.sqlite.exec(
+        `update movement_digests set state = 'failed', email_job = 'null'
+         where state = 'sending' and sending_at <= ${now - 10 * MINUTE_MS}`
+      )
+      clock.mockReturnValue(now)
+    })
 
   const consumeDigest = async (env: Env, digestId: string, attempts = 1) => {
     const message = {
@@ -619,7 +633,9 @@ describeSqlite('unseen market movement SQL', () => {
       await expect(
         inlineQueue(send, ['waiting', 'first', 'unvisited'], cutoff + MINUTE_MS)
       ).rejects.toThrow(
-        'Movement digests deferred at the cron cutoff (2 pending)'
+        new JobDeferredError(
+          'Movement digests deferred at the time limit (2 pending)'
+        )
       )
       expect(send).toHaveBeenCalledTimes(1)
       expect(sleep).not.toHaveBeenCalled()
@@ -633,32 +649,28 @@ describeSqlite('unseen market movement SQL', () => {
     }
   })
 
-  it('waits for the latest eligible claim and defers a claim that expires at the cutoff', async () => {
+  it('sends each waiting digest as its claim runs out, earliest first, and defers one that runs out at the cutoff', async () => {
     const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
     try {
       addWaitingDigest('at-cutoff', NOW - 2 * MINUTE_MS)
-      addWaitingDigest('earlier', NOW - 7 * MINUTE_MS)
       addWaitingDigest('later', NOW - 5 * MINUTE_MS)
-      jest.mocked(sleep).mockImplementationOnce(async (ms) => {
-        t.sqlite.exec(
-          `update movement_digests set state = 'failed', email_job = 'null'
-           where id in ('earlier-yesterday', 'later-yesterday')`
-        )
-        clock.mockReturnValue(NOW + ms)
-      })
+      addWaitingDigest('earlier', NOW - 7 * MINUTE_MS)
+      sleepThroughRefusedClaims(clock)
       const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
 
-      await expect(
-        inlineQueue(
-          send,
-          ['at-cutoff', 'earlier', 'later'],
-          NOW + 9 * MINUTE_MS
-        )
-      ).rejects.toThrow(
-        'Movement digests deferred at the cron cutoff (1 pending)'
+      const run = inlineQueue(
+        send,
+        ['at-cutoff', 'later', 'earlier'],
+        NOW + 9 * MINUTE_MS
       )
-      expect(sleep).toHaveBeenCalledTimes(1)
-      expect(sleep).toHaveBeenCalledWith(5 * MINUTE_MS)
+      await expect(run).rejects.toBeInstanceOf(JobDeferredError)
+      await expect(run).rejects.toThrow(
+        'Movement digests deferred at the time limit (1 pending)'
+      )
+      expect(jest.mocked(sleep).mock.calls).toEqual([
+        [3 * MINUTE_MS],
+        [2 * MINUTE_MS],
+      ])
       expect(send.mock.calls.map(([email]) => email.to)).toEqual([
         'earlier@example.test',
         'later@example.test',
@@ -671,6 +683,138 @@ describeSqlite('unseen market movement SQL', () => {
     } finally {
       clock.mockRestore()
     }
+  })
+
+  it("doesn't let a claim that runs out near the cutoff hold back an earlier one", async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
+    try {
+      // The cutoff is NOW + 10 minutes: B's claim runs out a second before it.
+      addWaitingDigest('a', NOW - 9 * MINUTE_MS)
+      addWaitingDigest('b', NOW - 1000)
+      sleepThroughRefusedClaims(clock)
+      // Each send takes two seconds.
+      const send = jest.fn(async (_email: { to: string }) => {
+        clock.mockReturnValue(Date.now() + 2000)
+        return { messageId: 'sent' }
+      })
+
+      await inlineQueue(send, ['b', 'a'], NOW + 11 * MINUTE_MS)
+
+      expect(jest.mocked(sleep).mock.calls).toEqual([
+        [MINUTE_MS],
+        [9 * MINUTE_MS - 3000],
+      ])
+      expect(send.mock.calls.map(([email]) => email.to)).toEqual([
+        'a@example.test',
+        'b@example.test',
+      ])
+      expect(digestStates()).toEqual([
+        { id: 'a', state: 'sent' },
+        { id: 'b', state: 'sent' },
+      ])
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('counts a digest that still waits after its sleep as deferred', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
+    try {
+      addWaitingDigest('early-wake', NOW - 5 * MINUTE_MS)
+      // The sleep ends without the clock reaching the claim's deadline.
+      const send = jest.fn()
+
+      await expect(
+        inlineQueue(send, ['early-wake'], NOW + 14 * MINUTE_MS)
+      ).rejects.toThrow(
+        new JobDeferredError(
+          'Movement digests deferred at the time limit (1 pending)'
+        )
+      )
+      expect(sleep).toHaveBeenCalledWith(5 * MINUTE_MS)
+      expect(send).not.toHaveBeenCalled()
+      expect(digestStates()).toEqual([{ id: 'early-wake', state: 'pending' }])
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('gives up on a send after 30 seconds, records it as uncertain and goes on', async () => {
+    addEmailSubscriber('slow')
+    insertDigest('slow')
+    addEmailSubscriber('next')
+    insertDigest('next')
+    let sendStarted = () => {}
+    const started = new Promise<void>((resolve) => (sendStarted = resolve))
+    const send = jest
+      .fn()
+      .mockResolvedValue({ messageId: 'sent' })
+      .mockImplementationOnce(() => {
+        sendStarted()
+        return new Promise(() => {})
+      })
+    jest.useFakeTimers({
+      doNotFake: [
+        'Date',
+        'hrtime',
+        'nextTick',
+        'performance',
+        'queueMicrotask',
+        'setImmediate',
+        'clearImmediate',
+      ],
+    })
+    try {
+      const run = inlineQueue(
+        send,
+        ['slow', 'next'],
+        Date.now() + 14 * MINUTE_MS
+      )
+      await started
+      jest.advanceTimersByTime(30 * 1000 - 1)
+      await Promise.resolve()
+      expect(send).toHaveBeenCalledTimes(1)
+      jest.advanceTimersByTime(1)
+      await run
+    } finally {
+      jest.useRealTimers()
+    }
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(digestStates()).toEqual([
+      { id: 'next', state: 'sent' },
+      { id: 'slow', state: 'uncertain' },
+    ])
+  })
+
+  it('lists members whose last digest went out longest ago, or never, first', async () => {
+    const yesterday = instanceDateString(new Date(NOW - DAY_MS))
+    const sentBefore = (userId: string, at: number) => {
+      insertDigest(userId)
+      insertDigest(userId, {
+        id: `${userId}-before`,
+        day: yesterday,
+        state: 'sent',
+        sending_at: at - 1000,
+        delivery_outcome_at: at,
+      })
+    }
+    sentBefore('a-recent', NOW - HOUR_MS)
+    sentBefore('b-long-ago', NOW - 2 * DAY_MS)
+    insertDigest('c-never')
+    insertDigest('d-uncertain')
+    insertDigest('d-uncertain', {
+      id: 'd-uncertain-before',
+      day: yesterday,
+      state: 'uncertain',
+      sending_at: NOW - 3 * DAY_MS,
+    })
+
+    expect(
+      await pruneAndListPendingMovementDigests(
+        t.db,
+        instanceDateString(new Date(NOW - 3 * DAY_MS))
+      )
+    ).toEqual(['c-never', 'd-uncertain', 'b-long-ago', 'a-recent'])
   })
 
   it('stops a slow second pass before starting another digest', async () => {
@@ -693,7 +837,9 @@ describeSqlite('unseen market movement SQL', () => {
       await expect(
         inlineQueue(send, ['a', 'b'], NOW + 10 * MINUTE_MS)
       ).rejects.toThrow(
-        'Movement digests deferred at the cron cutoff (1 pending)'
+        new JobDeferredError(
+          'Movement digests deferred at the time limit (1 pending)'
+        )
       )
       expect(sleep).toHaveBeenCalledTimes(1)
       expect(sleep).toHaveBeenCalledWith(7 * MINUTE_MS)

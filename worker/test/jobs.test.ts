@@ -476,7 +476,7 @@ describe('scheduled jobs', () => {
         last_slot: scheduledTime,
         last_start_time: invokedAt + 13 * MINUTE_MS,
         lease_until: null,
-        last_error: 'Movement digests deferred at the cron cutoff (1 pending)',
+        last_error: 'Movement digests deferred at the time limit (1 pending)',
       })
     } finally {
       clock.mockRestore()
