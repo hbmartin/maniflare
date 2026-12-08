@@ -224,7 +224,11 @@ export async function sendUnseenMarketMovementNotifications(
     queueRunId
   )
   if (pending.length > 0)
-    await queueMovementDigests(pending, { invocationDeadlineAt, queueRunId })
+    await queueMovementDigests(pending, {
+      invocationDeadlineAt,
+      queueRunId,
+      leaseOwner: runId,
+    })
 }
 
 export function truncateText(text: string | undefined, slice: number) {
