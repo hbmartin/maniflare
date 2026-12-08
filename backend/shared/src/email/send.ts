@@ -42,6 +42,8 @@ export type DigestMessage = { digestId: string; repair?: DigestClaimRepair }
 export type QueuedEmailJob = EmailJob & {
   deliveryId?: string
   firstQueuedAt?: number
+  /** A claim this copy may reopen: its sender knows the email was not sent. */
+  claimToken?: string
 }
 
 export type QueuedEmail = QueuedEmailJob | DigestMessage
