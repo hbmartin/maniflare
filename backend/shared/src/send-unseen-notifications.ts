@@ -7,6 +7,7 @@ import {
   pruneAndListPendingMovementDigests,
   queueMovementDigests,
 } from 'shared/email/movement-digests'
+import { getEnv } from 'shared/runtime/context'
 import { toEmailJob } from 'shared/send-email'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { log } from 'shared/utils'
@@ -23,7 +24,9 @@ export async function sendUnseenMarketMovementNotifications(
   {
     startedAt,
     invocationDeadlineAt,
-  }: Pick<JobContext, 'startedAt' | 'invocationDeadlineAt'> = {
+    runId,
+  }: Pick<JobContext, 'startedAt' | 'invocationDeadlineAt'> &
+    Partial<Pick<JobContext, 'runId'>> = {
     startedAt: Date.now(),
   }
 ) {
@@ -215,9 +218,14 @@ export async function sendUnseenMarketMovementNotifications(
   const oldestDay = instanceDateString(
     new Date(startedAt - PENDING_DIGEST_DAYS * DAY_MS)
   )
-  const pending = await pruneAndListPendingMovementDigests(pg, oldestDay)
+  const queueRunId = getEnv().EMAIL_QUEUE ? runId : undefined
+  const pending = await pruneAndListPendingMovementDigests(
+    pg,
+    oldestDay,
+    queueRunId
+  )
   if (pending.length > 0)
-    await queueMovementDigests(pending, invocationDeadlineAt)
+    await queueMovementDigests(pending, { invocationDeadlineAt, queueRunId })
 }
 
 /**

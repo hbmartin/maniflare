@@ -52,6 +52,7 @@ export const deactivationCleanup = sqliteTable('deactivation_cleanup', {
 export const privateUsers = sqliteTable('private_users', {
   id: text('id').primaryKey(),
   data: text('data', { mode: 'json' }).$type<PrivateUser>().notNull(),
+  lastMovementDigestOutcomeAt: integer('last_movement_digest_outcome_at'),
 })
 
 export const userFollows = sqliteTable(

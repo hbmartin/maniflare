@@ -8,15 +8,17 @@ import {
   introspectWorkflowInstance,
   waitOnExecutionContext,
 } from 'cloudflare:test'
-import { exports } from 'cloudflare:workers'
+import { exports, type WorkflowStep } from 'cloudflare:workers'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { JobStatus } from 'common/api/admin-types'
 import { seasonAt } from 'common/leagues'
 import { HOUR_MS, MINUTE_MS } from 'common/util/time'
 import type { EmailJob } from 'shared/email/send'
+import { JobDeferredError } from 'shared/jobs/budget'
 import type { Env } from 'shared/runtime/env'
 import worker from '../api-only'
+import { JobWorkflow } from '../background'
 import { backgroundOrigin } from '../origin'
 import { creatorOf, seedBet, seedMarket } from './fixtures'
 import {
@@ -444,7 +446,7 @@ describe('scheduled jobs', () => {
     const origin = vi
       .fn(() => ORIGIN)
       .mockImplementationOnce(() => {
-        clock.mockReturnValue(invokedAt + 13 * MINUTE_MS)
+        clock.mockReturnValue(invokedAt + 12 * MINUTE_MS)
         return ORIGIN
       })
     const send = vi.fn(async () => {
@@ -474,9 +476,93 @@ describe('scheduled jobs', () => {
       ])
       expect(await schedulerRow('send-unseen-notifications')).toMatchObject({
         last_slot: scheduledTime,
-        last_start_time: invokedAt + 13 * MINUTE_MS,
+        last_start_time: invokedAt + 12 * MINUTE_MS,
         lease_until: null,
         last_error: 'Movement digests deferred at the time limit (1 pending)',
+      })
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('resumes publishing after a Workflow deferral with the email queue enabled', async () => {
+    const startedAt = Date.parse('2026-07-20T20:00:00Z')
+    const job = 'send-unseen-notifications'
+    const instanceId = `${job}-${startedAt}`
+    const ids = Array.from(
+      { length: 51 },
+      (_, i) => `workflow-digest-${String(i).padStart(2, '0')}`
+    )
+    for (const id of ids) {
+      await seed('movement_digests', {
+        id,
+        day: '2026-07-20',
+        user_id: id,
+        email_job: {},
+        movement_ids: [],
+      })
+    }
+
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(startedAt)
+    const sendBatch = vi
+      .fn()
+      .mockResolvedValue(undefined)
+      .mockImplementationOnce(async () => {
+        clock.mockReturnValue(startedAt + 30 * MINUTE_MS - 90_000)
+      })
+    const workflowEnv: Env = {
+      ...workerEnv,
+      INSTANCE_URL: ORIGIN,
+      EMAIL_FROM: 'site@example.test',
+      EMAIL_QUEUE: { send: vi.fn(), sendBatch, metrics: vi.fn() },
+    }
+    // Drive the real step callback with a controlled retry and producer.
+    const step = {
+      async do(
+        _name: string,
+        configOrCleanup: unknown,
+        runAttempt?: () => Promise<unknown>
+      ) {
+        if (typeof configOrCleanup === 'function') return configOrCleanup()
+        if (!runAttempt) throw new Error('Expected a Workflow attempt')
+        const first = runAttempt()
+        await expect(first).rejects.toBeInstanceOf(JobDeferredError)
+        expect(await schedulerRow(job)).toMatchObject({
+          last_error: 'Movement digests deferred at the time limit (1 pending)',
+        })
+        expect(sendBatch).toHaveBeenCalledTimes(1)
+        const checkpoint = await env.DB.prepare(
+          'select count(*) as count from movement_digests where queue_published_run_id = ?'
+        )
+          .bind(instanceId)
+          .first<{ count: number }>()
+        expect(checkpoint?.count).toBe(50)
+
+        clock.mockReturnValue(startedAt + 35 * MINUTE_MS)
+        return runAttempt()
+      },
+    } as unknown as WorkflowStep
+
+    try {
+      await expect(
+        JobWorkflow.prototype.run.call(
+          { ctx: createExecutionContext(), env: workflowEnv },
+          {
+            payload: { job, startedAt },
+            timestamp: new Date(startedAt),
+            instanceId,
+            workflowName: 'maniflare-jobs',
+          },
+          step
+        )
+      ).resolves.toBe('done')
+      expect(sendBatch.mock.calls).toEqual([
+        [ids.slice(0, 50).map((digestId) => ({ body: { digestId } }))],
+        [[{ body: { digestId: ids[50] } }]],
+      ])
+      expect(await schedulerRow(job)).toMatchObject({
+        last_error: null,
+        lease_until: null,
       })
     } finally {
       clock.mockRestore()
