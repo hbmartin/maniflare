@@ -1,3 +1,5 @@
+import type { DatabaseSync } from 'node:sqlite'
+
 import { instanceDateString } from 'common/instance-timezone'
 import { DAY_MS, HOUR_MS, MINUTE_MS, sleep } from 'common/util/time'
 import { deleteFinishedRecords } from 'scheduler/jobs/clean-old-notifications'
@@ -66,6 +68,12 @@ const REAL_IO_TIMERS = [
   'setImmediate',
   'clearImmediate',
 ] as const
+
+function signal() {
+  let resolve = () => {}
+  const promise = new Promise<void>((done) => (resolve = done))
+  return { promise, resolve }
+}
 
 // The daily email of market movements a User didn't see in the browser:
 // the latest unseen one per market, most important markets first.
@@ -1040,10 +1048,13 @@ describeSqlite('unseen market movement SQL', () => {
             retryNotBeforeAt: Date.now(),
           })
           clock.mockReturnValue(NOW + 22 * MINUTE_MS)
-          const recover = () => recoverPendingMovementDigests({})
-          const retryDaily = () => queueReal([digest.id])
           await runWithContext({ env, waitUntil: () => {} }, () =>
-            Promise.all([recover(), retryDaily()])
+            Promise.all([
+              recoverPendingMovementDigests({}),
+              queueReal([digest.id]).catch((err) => {
+                if (!(err instanceof JobDeferredError)) throw err
+              }),
+            ])
           )
           expect(subjects().sort()).toEqual(
             [...otherSubjects, 'Questions you follow are moving'].sort()
@@ -1767,7 +1778,11 @@ describeSqlite('unseen market movement SQL', () => {
         return { messageId: 'sent' }
       })
 
-      await inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS)
+      await expect(
+        inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS)
+      ).rejects.toThrow(
+        new JobDeferredError('Inline movement digest delivery busy (1 pending)')
+      )
       expect(send).not.toHaveBeenCalled()
       clock.mockReturnValue(NOW + MINUTE_MS)
       await inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS)
@@ -1800,19 +1815,27 @@ describeSqlite('unseen market movement SQL', () => {
           'select lease_owner, lease_until, lease_attempt from scheduler_info where job_name = $1',
           [leaseKey]
         )
+      let heldLease: Awaited<ReturnType<typeof readLease>> | undefined
       const send = jest.fn(async () => {
-        expect(await readLease()).toEqual({
-          lease_owner: 'daily-run',
-          lease_until: NOW + 15 * MINUTE_MS + D1_OPERATION_BUDGET_MS,
-          lease_attempt: expect.not.stringMatching(/^evicted-attempt$/),
-        })
+        heldLease = await readLease()
         return { messageId: 'sent' }
       })
 
-      await inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS, 'another-run')
+      await expect(
+        inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS, 'another-run')
+      ).rejects.toThrow(
+        new JobDeferredError('Inline movement digest delivery busy (1 pending)')
+      )
       expect(send).not.toHaveBeenCalled()
       await inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS, 'daily-run')
       expect(send).toHaveBeenCalledTimes(1)
+      expect(heldLease).toEqual({
+        lease_owner: 'daily-run',
+        lease_until: NOW + 15 * MINUTE_MS + D1_OPERATION_BUDGET_MS,
+        lease_attempt: expect.any(String),
+      })
+      expect(heldLease?.lease_attempt).not.toBe('evicted-attempt')
+      expect(digestStates()).toEqual([{ id: 'fan', state: 'sent' }])
       expect(await readLease()).toEqual({
         lease_owner: null,
         lease_until: null,
@@ -1821,6 +1844,63 @@ describeSqlite('unseen market movement SQL', () => {
     } finally {
       clock.mockRestore()
       warn.mockRestore()
+    }
+  })
+
+  it('keeps a newer lease when an earlier attempt of the same run releases', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
+    for (const id of ['first', 'second']) {
+      addEmailSubscriber(id)
+      insertDigest(id)
+    }
+    const readAttempt = () =>
+      t.db.one<{ lease_attempt: string | null }>(
+        'select lease_attempt from scheduler_info where job_name = $1',
+        ['inline-movement-digest-delivery']
+      )
+    const firstStarted = signal()
+    const firstFinish = signal()
+    const secondStarted = signal()
+    const secondFinish = signal()
+    const send = jest
+      .fn()
+      .mockImplementationOnce(async () => {
+        firstStarted.resolve()
+        await firstFinish.promise
+        return { messageId: 'first-sent' }
+      })
+      .mockImplementationOnce(async () => {
+        secondStarted.resolve()
+        await secondFinish.promise
+        return { messageId: 'second-sent' }
+      })
+    const deadlineAt = NOW + 15 * MINUTE_MS
+    const first = inlineQueue(send, ['first'], deadlineAt, 'daily-run')
+    let second: Promise<void> | undefined
+    try {
+      await Promise.race([firstStarted.promise, first])
+      const initial = await readAttempt()
+      second = inlineQueue(send, ['second'], deadlineAt, 'daily-run')
+      await Promise.race([secondStarted.promise, second])
+      const successor = await readAttempt()
+      expect(successor.lease_attempt).toEqual(expect.any(String))
+      expect(successor).not.toEqual(initial)
+
+      firstFinish.resolve()
+      await first
+      expect(await readAttempt()).toEqual(successor)
+      secondFinish.resolve()
+      await second
+      expect(await readAttempt()).toEqual({ lease_attempt: null })
+      expect(digestStates()).toEqual([
+        { id: 'first', state: 'sent' },
+        { id: 'second', state: 'sent' },
+      ])
+    } finally {
+      firstFinish.resolve()
+      secondFinish.resolve()
+      await Promise.allSettled([first, second])
+      clock.mockRestore()
     }
   })
 
@@ -1860,6 +1940,53 @@ describeSqlite('unseen market movement SQL', () => {
     }
   })
 
+  it('rejects an inline acquire that reaches D1 after the timeout and cleanup', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
+    jest.useFakeTimers({ doNotFake: [...REAL_IO_TIMERS] })
+    const oneOrNone = t.db.oneOrNone.bind(t.db)
+    const sqlite = t.sqlite as typeof t.sqlite & Pick<DatabaseSync, 'function'>
+    let databaseTime = new Date().getTime()
+    sqlite.function('unixepoch', { varargs: true }, () => databaseTime / 1000)
+    const resumeWrite = signal()
+    const writeStarted = signal()
+    let lateWrite: Promise<unknown> | undefined
+    const delayedAcquire = jest
+      .spyOn(t.db, 'oneOrNone')
+      .mockImplementationOnce((query, values) => {
+        const write = resumeWrite.promise.then(() => oneOrNone(query, values))
+        lateWrite = write
+        writeStarted.resolve()
+        return write
+      })
+    try {
+      addEmailSubscriber('fan')
+      insertDigest('fan')
+      const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+      const timedOut = expect(
+        inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS)
+      ).rejects.toThrow('Timed out acquiring the inline movement digest lease')
+      await writeStarted.promise
+      jest.advanceTimersByTime(D1_OPERATION_BUDGET_MS)
+      await timedOut
+
+      // The cleanup completed with no lease to clear. The original statement
+      // now reaches D1 and must be rejected by the database-side cutoff.
+      databaseTime += D1_OPERATION_BUDGET_MS
+      resumeWrite.resolve()
+      expect(await lateWrite).toBeNull()
+      expect(send).not.toHaveBeenCalled()
+      databaseTime = new Date().getTime()
+      await inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS, 'next-run')
+      expect(digestStates()).toEqual([{ id: 'fan', state: 'sent' }])
+    } finally {
+      resumeWrite.resolve()
+      await lateWrite?.catch(() => {})
+      delayedAcquire.mockRestore()
+      jest.useRealTimers()
+      clock.mockRestore()
+    }
+  })
+
   it('leaves inline recovery to the daily run while it holds its lease', async () => {
     const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
     try {
@@ -1878,11 +2005,68 @@ describeSqlite('unseen market movement SQL', () => {
         )
       await recover()
       expect(send).not.toHaveBeenCalled()
+      expect(
+        t.query(
+          "select job_name from scheduler_info where job_name = 'inline-movement-digest-delivery'"
+        )
+      ).toEqual([])
 
       clock.mockReturnValue(NOW + 2 * MINUTE_MS)
       await recover()
       expect(send).toHaveBeenCalledTimes(1)
     } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('stops recovery from claiming an older digest after the daily run starts', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
+    const yesterday = instanceDateString(new Date(NOW - DAY_MS))
+    addEmailSubscriber('first')
+    insertDigest('first', { day: yesterday })
+    addEmailSubscriber('next')
+    insertDigest('next', { id: 'next-yesterday', day: yesterday })
+    const beganSending = signal()
+    const finishSending = signal()
+    const send = jest
+      .fn()
+      .mockImplementationOnce(async () => {
+        beganSending.resolve()
+        await finishSending.promise
+        return { messageId: 'sent' }
+      })
+      .mockResolvedValue({ messageId: 'sent' })
+    const recovery = runWithContext(
+      { env: inlineEnv(send), waitUntil: () => {} },
+      () => recoverPendingMovementDigests({ runId: 'recovery-run' })
+    )
+    try {
+      await Promise.race([beganSending.promise, recovery])
+      const deadlineAt = NOW + 15 * MINUTE_MS
+      t.insert('scheduler_info', {
+        job_name: 'send-unseen-notifications',
+        lease_until: deadlineAt,
+        lease_owner: 'daily-run',
+      })
+      finishSending.resolve()
+      await recovery
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(
+        t.query(
+          "select state from movement_digests where id = 'next-yesterday'"
+        )
+      ).toEqual([{ state: 'pending' }])
+
+      insertDigest('next')
+      await inlineQueue(send, ['next'], deadlineAt, 'daily-run')
+      expect(send.mock.calls.map(([email]) => email.to)).toEqual([
+        'first@example.test',
+        'next@example.test',
+      ])
+      expect(digestStates()).toEqual([{ id: 'next', state: 'sent' }])
+    } finally {
+      finishSending.resolve()
+      await recovery.catch(() => {})
       clock.mockRestore()
     }
   })

@@ -62,23 +62,23 @@ export async function handleEmailBatch(
   env: Env,
   invocationDeadlineAt: number
 ) {
-  // Hand back what's left rather than start a send the invocation can't
-  // finish: a batch killed at its time limit retries every unacked message.
-  for (const [index, message] of batch.messages.entries()) {
+  // Once a send won't fit, only start settlement checks that can still finish.
+  const deferred: Message<QueuedEmail>[] = []
+  for (const message of batch.messages) {
     const job = message.body
+    const settling = !('digestId' in job) && needsEmailSettlement(message, job)
     const reserve =
       'digestId' in job
         ? QUEUED_DIGEST_RESERVE_MS
-        : needsEmailSettlement(message, job)
+        : settling
         ? QUEUED_SETTLEMENT_RESERVE_MS
         : QUEUED_EMAIL_RESERVE_MS
-    if (Date.now() >= invocationDeadlineAt - reserve) {
-      await deferUnstartedMessages(
-        batch.messages.slice(index),
-        env,
-        invocationDeadlineAt
-      )
-      return
+    if (
+      (deferred.length > 0 && !settling) ||
+      Date.now() >= invocationDeadlineAt - reserve
+    ) {
+      deferred.push(message)
+      continue
     }
     if ('digestId' in job) {
       await handleDigest(message, job, env, invocationDeadlineAt)
@@ -86,6 +86,8 @@ export async function handleEmailBatch(
       await handleOrdinaryEmail(message, job, env)
     }
   }
+  if (deferred.length > 0)
+    await deferUnstartedMessages(deferred, env, invocationDeadlineAt)
 }
 
 function queueIdentity(message: Message<QueuedEmail>, job: QueuedEmailJob) {
@@ -112,8 +114,10 @@ const needsEmailSettlement = (
 const newClaimToken = (message: Message<QueuedEmail>) =>
   `${message.id}:${crypto.randomUUID()}`
 
-const claimedByThisMessage = (token: string, message: Message<QueuedEmail>) =>
-  token.startsWith(`${message.id}:`)
+function claimMessageId(token: string) {
+  const separator = token.lastIndexOf(':')
+  return separator < 0 ? undefined : token.slice(0, separator)
+}
 
 function queuedEmailExpired(firstQueuedAt: number, deliveryId: string) {
   if (Date.now() < firstQueuedAt + EMAIL_MAX_AGE_MS) return false
@@ -326,7 +330,14 @@ async function settleHeldEmail(
   // A started claim stays sealed unless this copy carries its token, which
   // means the email did not go out.
   if (claim?.retry_at === null && claim.claim_token !== job.claimToken) {
-    if (!claimedByThisMessage(claim.claim_token, message)) {
+    const owner = claimMessageId(claim.claim_token)
+    // Old tokens were bare UUIDs. This message could own one if it had any
+    // send attempts left when it was published, even if it is exhausted now.
+    const mayOwnLegacyClaim =
+      owner === undefined &&
+      !job.settleOnly &&
+      (job.previousAttempts ?? 0) < MAX_ORDINARY_EMAIL_ATTEMPTS
+    if (owner !== message.id && !mayOwnLegacyClaim) {
       log.warn('Queued email already claimed; dropping this copy', {
         deliveryId,
         attempt: attempts,
@@ -334,12 +345,13 @@ async function settleHeldEmail(
       message.ack()
       return
     }
-    // An earlier delivery of this message started the send. It may have been
-    // refused with every write after it lost, or sent with its ack lost.
-    log.warn('Queued email outcome unknown to its own retry', {
-      deliveryId,
-      attempt: attempts,
-    })
+    // Preserve the outcome for manual review without attaching a replay token.
+    log.warn(
+      mayOwnLegacyClaim
+        ? 'Queued email outcome unknown for a legacy claim'
+        : 'Queued email outcome unknown to its own retry',
+      { deliveryId, attempt: attempts }
+    )
   }
   const heldUntil = claim?.retry_at
   if (heldUntil != null && heldUntil > Date.now()) {
