@@ -42,6 +42,8 @@ export type DigestMessage = { digestId: string; repair?: DigestClaimRepair }
 export type QueuedEmailJob = EmailJob & {
   deliveryId?: string
   firstQueuedAt?: number
+  /** A claim this copy may reopen: its sender knows the email was not sent. */
+  claimToken?: string
 }
 
 export type QueuedEmail = QueuedEmailJob | DigestMessage
@@ -73,6 +75,25 @@ export class EmailSendTimeoutError extends Error {
     super('Email send timed out')
     this.name = 'EmailSendTimeoutError'
   }
+}
+
+// These refusals confirm the provider did not accept the email, and never will.
+const PERMANENT_REFUSALS = new Set([
+  'E_SENDER_DOMAIN_NOT_AVAILABLE',
+  'E_SENDER_NOT_VERIFIED',
+  'E_RECIPIENT_NOT_ALLOWED',
+  'E_RECIPIENT_SUPPRESSED',
+  'E_CONTENT_TOO_LARGE',
+  'E_VALIDATION_ERROR',
+])
+
+/** The email wasn't sent, and sending it again would be refused as well. */
+export function isPermanentEmailRefusal(err: unknown) {
+  const { code } = sendFailureFields(err)
+  return (
+    err instanceof TypeError ||
+    (typeof code === 'string' && PERMANENT_REFUSALS.has(code))
+  )
 }
 
 /** What a failed send may log. Never the message: it can quote the email. */

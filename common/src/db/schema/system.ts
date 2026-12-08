@@ -60,7 +60,9 @@ export const scheduledBountyAwards = sqliteTable(
   (t) => [primaryKey({ columns: [t.runId, t.contractId, t.commentId] })]
 )
 
-// The first claim seals a queued email until a definite refusal reopens it.
+// A queued email's claim. retry_at is when another delivery may claim it:
+// a short lease after a claim, a cooldown after a definite refusal. It is
+// null once a send has started, sealing the email against duplicates.
 export const queuedEmailDeliveries = sqliteTable(
   'queued_email_deliveries',
   {

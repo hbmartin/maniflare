@@ -22,6 +22,7 @@ import {
   deliverEmail,
   EmailConfigurationError,
   EmailSendTimeoutError,
+  isPermanentEmailRefusal,
   missingSender,
   sendFailureFields,
   type DigestClaimRepair,
@@ -167,8 +168,9 @@ export async function queueMovementDigests(
     })
     if (result) waiting.push({ id, retryAt: result.retryAt })
   }
-  // Recheck waiting digests in order of their next attempt. If the older
-  // claim is still repairable, defer the job so it can check again later.
+  // Recheck waiting digests once each, in order of their next attempt. One
+  // that still waits stays pending for the next daily run: deferring the job
+  // would only repeat the wait on each retry, then fail it.
   const byRetryAt = sortBy(waiting, ({ retryAt }) => retryAt)
   let stillWaiting = 0
   for (const [index, { id, retryAt }] of byRetryAt.entries()) {
@@ -186,7 +188,6 @@ export async function queueMovementDigests(
       stillWaiting++
     }
   }
-  if (stillWaiting > 0) throw deferral(stillWaiting)
 }
 
 async function publishMovementDigests(
@@ -537,11 +538,7 @@ export async function deliverMovementDigest(
         return inlineBudget ? retry : undefined
       }
     }
-    if (
-      err instanceof TypeError ||
-      code === 'E_SENDER_DOMAIN_NOT_AVAILABLE' ||
-      code === 'E_RECIPIENT_NOT_ALLOWED'
-    ) {
+    if (isPermanentEmailRefusal(err)) {
       await failDigest(db, id)
       log.error('Movement digest rejected', { digestId: id, code })
       return undefined

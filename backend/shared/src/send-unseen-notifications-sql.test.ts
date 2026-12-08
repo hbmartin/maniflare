@@ -766,6 +766,41 @@ describeSqlite('unseen market movement SQL', () => {
     ])
   })
 
+  it.each([
+    'E_RECIPIENT_SUPPRESSED',
+    'E_VALIDATION_ERROR',
+    'E_CONTENT_TOO_LARGE',
+  ])(
+    'drops a digest refused with %s, and still sends the next one',
+    async (code) => {
+      const { send, env, todaysDigest, subjects, digests } =
+        withYesterdaysDigest()
+      send.mockRejectedValueOnce(Object.assign(new Error('Refused'), { code }))
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        const refused = await consumeDigest(env, 'yesterday')
+        expect(refused.ack).toHaveBeenCalledTimes(1)
+        expect(JSON.parse(error.mock.calls[0][0])).toMatchObject({
+          message: 'Movement digest rejected',
+          code,
+        })
+      } finally {
+        error.mockRestore()
+      }
+      // Failed, not uncertain: a refused digest never went out.
+      expect(digests()).toEqual([{ yesterday: 1, state: 'failed', dropped: 1 }])
+
+      await t.run(() =>
+        sendUnseenMarketMovementNotifications({ startedAt: NOW })
+      )
+      expect((await consumeDigest(env, todaysDigest())).ack).toHaveBeenCalled()
+      expect(subjects()).toEqual([
+        "Yesterday's digest",
+        'Questions you follow are moving',
+      ])
+    }
+  )
+
   it("doesn't send a newer digest right after an older one went out", async () => {
     const { send, env, todaysDigest, subjects, digests } =
       withYesterdaysDigest()
@@ -974,9 +1009,8 @@ describeSqlite('unseen market movement SQL', () => {
         const run = runWithContext({ env, waitUntil: () => {} }, () =>
           sendUnseenMarketMovementNotifications({ startedAt: NOW })
         )
-        if (during === 'sending')
-          await expect(run).rejects.toBeInstanceOf(JobDeferredError)
-        else await run
+        // A digest that still waits stays pending, without deferring the job.
+        await run
 
         expect(queueMovementDigests).toHaveBeenCalledTimes(1)
         expect(sleep).toHaveBeenCalledTimes(1)
@@ -1104,20 +1138,14 @@ describeSqlite('unseen market movement SQL', () => {
     }
   })
 
-  it('counts a digest that still waits after its sleep as deferred', async () => {
+  it('leaves a digest that still waits after its sleep pending, and finishes', async () => {
     const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
     try {
       addWaitingDigest('early-wake', NOW - 3 * HOUR_MS + 5 * MINUTE_MS)
       // The sleep ends without the clock reaching the claim's deadline.
       const send = jest.fn()
 
-      await expect(
-        inlineQueue(send, ['early-wake'], NOW + 14 * MINUTE_MS)
-      ).rejects.toThrow(
-        new JobDeferredError(
-          'Movement digests deferred at the time limit (1 pending)'
-        )
-      )
+      await inlineQueue(send, ['early-wake'], NOW + 14 * MINUTE_MS)
       expect(sleep).toHaveBeenCalledWith(5 * MINUTE_MS)
       expect(send).not.toHaveBeenCalled()
       expect(digestStates()).toEqual([{ id: 'early-wake', state: 'pending' }])
