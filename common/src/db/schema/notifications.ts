@@ -80,6 +80,7 @@ export const movementDigests = sqliteTable(
       .default('pending'),
     sendingAt: integer('sending_at'),
     deliveryOutcomeAt: integer('delivery_outcome_at'),
+    queuePublishedRunId: text('queue_published_run_id'),
   },
   (t) => [
     uniqueIndex('movement_digests_day_user_id').on(t.day, t.userId),

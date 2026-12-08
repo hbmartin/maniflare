@@ -286,6 +286,44 @@ describeSqlite('D1 migrations', () => {
     ])
   })
 
+  it('backfills digest priority and advances it only for newer delivery outcomes', () => {
+    const migration = '0017_movement_digest_delivery_progress.sql'
+    db = migratedDb(migration)
+    db.exec(`
+      insert into private_users (id, data) values ('ann', '{}'), ('bob', '{}');
+      insert into movement_digests
+        (id, day, user_id, email_job, movement_ids, state, sending_at, delivery_outcome_at)
+      values
+        ('sent', '2026-12-03', 'ann', 'null', '[]', 'sent', 1000, 3000),
+        ('legacy', '2026-12-04', 'ann', 'null', '[]', 'uncertain', 2000, null),
+        ('expired', '2026-12-05', 'ann', '{}', '[]', 'sending', 4000, null),
+        ('older', '2026-12-06', 'ann', '{}', '[]', 'sending', 3500, null),
+        ('failed', '2026-12-07', 'bob', 'null', '[]', 'failed', 5000, null)
+    `)
+    applyMigrations(db, [migration])
+
+    const outcomes = () =>
+      db
+        .prepare(
+          'select id, last_movement_digest_outcome_at from private_users order by id'
+        )
+        .all()
+    expect(outcomes()).toEqual([
+      { id: 'ann', last_movement_digest_outcome_at: 3000 },
+      { id: 'bob', last_movement_digest_outcome_at: null },
+    ])
+    db.exec(
+      "update movement_digests set state = 'uncertain' where id = 'expired'"
+    )
+    db.exec(
+      "update movement_digests set state = 'sent', delivery_outcome_at = 3900 where id = 'older'"
+    )
+    expect(outcomes()).toEqual([
+      { id: 'ann', last_movement_digest_outcome_at: 4000 },
+      { id: 'bob', last_movement_digest_outcome_at: null },
+    ])
+  })
+
   describe('full-text search', () => {
     const setContract = (id: string, data: Record<string, unknown>) =>
       db
