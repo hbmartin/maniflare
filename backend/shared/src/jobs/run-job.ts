@@ -5,6 +5,11 @@ import { MINUTE_MS } from 'common/util/time'
 import { withMonitoringContext } from 'shared/monitoring/context'
 import { log } from 'shared/monitoring/log'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
+import {
+  CRON_WALL_TIME_MS,
+  JobDeferredError,
+  WORKFLOW_STEP_TIMEOUT_MS,
+} from './budget'
 import { JOBS, jobInstanceId, type JobMode, type JobName } from './catalog'
 
 export type JobContext = {
@@ -24,11 +29,11 @@ export type RunJobOptions = Pick<JobContext, 'invocationDeadlineAt'> & {
 }
 
 // How long a run holds its job, so the next firing doesn't start it again
-// while it runs. An inline run lives at most as long as the cron invocation
-// (15 minutes); a Workflow step times out at 30.
+// while it runs. An inline run lives at most as long as the cron invocation;
+// a Workflow step is held a little past its timeout.
 export const LEASE_MS: Record<JobMode, number> = {
-  inline: 15 * MINUTE_MS,
-  workflow: 35 * MINUTE_MS,
+  inline: CRON_WALL_TIME_MS,
+  workflow: WORKFLOW_STEP_TIMEOUT_MS + 5 * MINUTE_MS,
 }
 
 const ENSURE_ROW = `insert into scheduler_info (job_name) values ($1)
@@ -108,7 +113,11 @@ export async function runJob(
         })
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err)
-        log.error(`[${job}] Failed.`, { err })
+        if (err instanceof JobDeferredError) {
+          log.warn(`[${job}] Deferred.`, { reason: message })
+        } else {
+          log.error(`[${job}] Failed.`, { err })
+        }
         await db.none(
           `update scheduler_info set ${
             owner ? 'lease_attempt = null' : release

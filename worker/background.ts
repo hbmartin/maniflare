@@ -5,8 +5,8 @@ import {
 } from 'cloudflare:workers'
 import { NonRetryableError } from 'cloudflare:workflows'
 
-import { MINUTE_MS } from 'common/util/time'
 import type { QueuedEmail } from 'shared/email/send'
+import { CRON_WALL_TIME_MS, WORKFLOW_STEP_TIMEOUT_MS } from 'shared/jobs/budget'
 import type { JobParams } from 'shared/jobs/run-job'
 import { createOutbox } from 'shared/realtime/outbox'
 import { runWithContext } from 'shared/runtime/context'
@@ -20,8 +20,6 @@ import { backgroundOrigin } from './origin'
 // is no request to take one from.
 
 type WaitUntil = { waitUntil(promise: Promise<unknown>): void }
-
-const CRON_WALL_TIME_MS = 15 * MINUTE_MS
 
 const inBackground = async <T>(
   env: Env,
@@ -83,20 +81,24 @@ export class JobWorkflow extends WorkflowEntrypoint<Env, JobParams> {
             delay: '5 minutes',
             backoff: 'exponential',
           },
-          timeout: '30 minutes',
+          timeout: WORKFLOW_STEP_TIMEOUT_MS,
         },
-        () =>
-          inBackground(this.env, this.ctx, async () => {
+        () => {
+          // Each attempt has its own timeout.
+          const invocationDeadlineAt = Date.now() + WORKFLOW_STEP_TIMEOUT_MS
+          return inBackground(this.env, this.ctx, async () => {
             const { runScheduledJob } = await import('scheduler/dispatch')
             const result = await runScheduledJob(job, {
               owner: event.instanceId,
               startedAt: event.payload.startedAt ?? event.timestamp.getTime(),
               reserved: event.payload.reserved,
+              invocationDeadlineAt,
             })
             if (result === 'busy' && event.payload.reserved)
               throw new NonRetryableError('Manual job reservation was lost')
             return result
           })
+        }
       )
     } catch (err) {
       await step.do(`${job}: release`, () =>

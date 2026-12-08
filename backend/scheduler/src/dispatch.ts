@@ -1,4 +1,5 @@
 import { instanceTimezone } from 'common/instance-timezone'
+import { JobDeferredError } from 'shared/jobs/budget'
 import { JOBS, type JobName } from 'shared/jobs/catalog'
 import { dueJobs } from 'shared/jobs/due'
 import {
@@ -35,7 +36,8 @@ export async function dispatchScheduled(
           })
         }
       } catch (err) {
-        // runJob has recorded and logged a failed run.
+        // runJob has recorded and logged a failed or deferred run.
+        if (err instanceof JobDeferredError) return
         log.error(`[${job}] Couldn't be run or started.`, { err })
       }
     })
@@ -44,9 +46,12 @@ export async function dispatchScheduled(
 
 /**
  * Runs a job now, here: the cron minute's inline jobs, and Workflow steps,
- * which pass their instance's id as `owner`.
+ * which pass their instance's id as `owner`. Both know when their invocation
+ * ends, so a job can stop in time.
  */
-export const runScheduledJob = (job: JobName, opts: RunJobOptions) =>
-  runJob(job, JOB_FUNCTIONS[job], opts)
+export const runScheduledJob = (
+  job: JobName,
+  opts: RunJobOptions & { invocationDeadlineAt: number }
+) => runJob(job, JOB_FUNCTIONS[job], opts)
 
 export type { JobParams }

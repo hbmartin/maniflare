@@ -4,6 +4,7 @@ import {
   testDatabase,
   type TestDatabase,
 } from 'shared/test/d1'
+import { JobDeferredError } from './budget'
 import {
   claimSlot,
   releaseJobLease,
@@ -193,6 +194,32 @@ describeSqlite('scheduled job runs', () => {
       expect(await runJob('unban-users', async () => {})).toBe('done')
     })
     expect(row().last_error).toBeNull()
+  })
+
+  it('records a deferral like a failure, but warns instead of erroring', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await t.run(async () => {
+        await expect(
+          runJob('unban-users', async () => {
+            throw new JobDeferredError('3 left for the next run')
+          })
+        ).rejects.toBeInstanceOf(JobDeferredError)
+      })
+      expect(row()).toMatchObject({
+        lease_until: null,
+        last_end_time: null,
+        last_error: '3 left for the next run',
+      })
+      expect(error).not.toHaveBeenCalled()
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('[unban-users] Deferred.')
+      )
+    } finally {
+      warn.mockRestore()
+      error.mockRestore()
+    }
   })
 
   it('starts one Workflow instance per firing', async () => {
