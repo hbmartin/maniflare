@@ -149,6 +149,11 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
   the original was sent before replaying. Once its claim is deleted, the
   consumer can send a duplicate. A replay that successfully takes a claim
   keeps that claim for 15 days from the refreshed `firstQueuedAt`.
+  If the log shows `Could not repair queued email claim; it may not be sent`,
+  that email was refused and its claim may stay sealed under the logged
+  `claimToken`, which its dead-lettered copy may not carry. Set `claimToken`
+  to the logged value when replaying it, or the replay is dropped as already
+  claimed.
 - **Backups:** D1 keeps 30 days of history
   (`pnpm exec wrangler d1 time-travel restore maniflare --timestamp <time>`), and
   `pnpm exec wrangler d1 export maniflare --remote --output backup.sql` writes a

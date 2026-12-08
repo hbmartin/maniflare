@@ -881,7 +881,8 @@ describe('scheduled jobs', () => {
         expect(results).toEqual([{ state: 'sent' }, { state: 'sent' }])
       } finally {
         finish()
-        await firstRun
+        // Don't let a late failure here hide the assertion that failed.
+        await firstRun.catch(() => {})
         clock.mockRestore()
       }
     }

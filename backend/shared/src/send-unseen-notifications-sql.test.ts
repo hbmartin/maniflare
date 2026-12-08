@@ -173,16 +173,21 @@ describeSqlite('unseen market movement SQL', () => {
       )}' order by id`
     )
 
-  const inlineQueue = (send: jest.Mock, ids: string[], deadlineAt: number) => {
-    const env: Env = {
-      ...t.run(getEnv),
-      EMAIL_FROM: 'site@example.test',
-      EMAIL: { send },
-    }
-    return runWithContext({ env, waitUntil: () => {} }, () =>
-      queueReal(ids, { invocationDeadlineAt: deadlineAt })
+  const inlineEnv = (send: jest.Mock): Env => ({
+    ...t.run(getEnv),
+    EMAIL_FROM: 'site@example.test',
+    EMAIL: { send },
+  })
+
+  const inlineQueue = (
+    send: jest.Mock,
+    ids: string[],
+    deadlineAt: number,
+    leaseOwner?: string
+  ) =>
+    runWithContext({ env: inlineEnv(send), waitUntil: () => {} }, () =>
+      queueReal(ids, { invocationDeadlineAt: deadlineAt, leaseOwner })
     )
-  }
 
   // Each sleep moves the clock on, and each older claim that has run out by
   // then was refused just before its deadline, so the newer digest can go.
@@ -1773,6 +1778,112 @@ describeSqlite('unseen market movement SQL', () => {
     } finally {
       clock.mockRestore()
       warn.mockRestore()
+    }
+  })
+
+  it('lets a retry of the same run take back its inline lease', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const leaseKey = 'inline-movement-digest-delivery'
+    try {
+      addEmailSubscriber('fan')
+      insertDigest('fan')
+      // An earlier attempt of the daily run was evicted while holding it.
+      t.insert('scheduler_info', {
+        job_name: leaseKey,
+        lease_until: NOW + 10 * MINUTE_MS,
+        lease_owner: 'daily-run',
+        lease_attempt: 'evicted-attempt',
+      })
+      const readLease = () =>
+        t.db.one(
+          'select lease_owner, lease_until, lease_attempt from scheduler_info where job_name = $1',
+          [leaseKey]
+        )
+      const send = jest.fn(async () => {
+        expect(await readLease()).toEqual({
+          lease_owner: 'daily-run',
+          lease_until: NOW + 15 * MINUTE_MS + D1_OPERATION_BUDGET_MS,
+          lease_attempt: expect.not.stringMatching(/^evicted-attempt$/),
+        })
+        return { messageId: 'sent' }
+      })
+
+      await inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS, 'another-run')
+      expect(send).not.toHaveBeenCalled()
+      await inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS, 'daily-run')
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(await readLease()).toEqual({
+        lease_owner: null,
+        lease_until: null,
+        lease_attempt: null,
+      })
+    } finally {
+      clock.mockRestore()
+      warn.mockRestore()
+    }
+  })
+
+  it('releases the inline lease when the reply to taking it is lost', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      addEmailSubscriber('fan')
+      insertDigest('fan')
+      const oneOrNone = t.db.oneOrNone.bind(t.db)
+      const lostReply = jest
+        .spyOn(t.db, 'oneOrNone')
+        .mockImplementationOnce(async (sql, values) => {
+          await oneOrNone(sql, values)
+          throw new Error('D1 reply lost')
+        })
+      const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+      await expect(
+        inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS)
+      ).rejects.toThrow('D1 reply lost')
+      lostReply.mockRestore()
+      expect(send).not.toHaveBeenCalled()
+      expect(
+        t.query(
+          "select lease_owner, lease_until from scheduler_info where job_name = 'inline-movement-digest-delivery'"
+        )
+      ).toEqual([{ lease_owner: null, lease_until: null }])
+
+      // Recovery need not wait for the lost lease to run out.
+      await runWithContext({ env: inlineEnv(send), waitUntil: () => {} }, () =>
+        recoverPendingMovementDigests({})
+      )
+      expect(send).toHaveBeenCalledTimes(1)
+    } finally {
+      clock.mockRestore()
+      warn.mockRestore()
+    }
+  })
+
+  it('leaves inline recovery to the daily run while it holds its lease', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
+    try {
+      addEmailSubscriber('fan')
+      insertDigest('fan', { day: instanceDateString(new Date(NOW - DAY_MS)) })
+      // The daily run is still building today's digests.
+      t.insert('scheduler_info', {
+        job_name: 'send-unseen-notifications',
+        lease_until: NOW + MINUTE_MS,
+        lease_owner: 'daily-run',
+      })
+      const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+      const recover = () =>
+        runWithContext({ env: inlineEnv(send), waitUntil: () => {} }, () =>
+          recoverPendingMovementDigests({})
+        )
+      await recover()
+      expect(send).not.toHaveBeenCalled()
+
+      clock.mockReturnValue(NOW + 2 * MINUTE_MS)
+      await recover()
+      expect(send).toHaveBeenCalledTimes(1)
+    } finally {
+      clock.mockRestore()
     }
   })
 

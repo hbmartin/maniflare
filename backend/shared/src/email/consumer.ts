@@ -48,6 +48,10 @@ export const QUEUED_EMAIL_RESERVE_MS =
   QUEUED_EMAIL_TIMEOUT_MS +
   QUEUE_PUBLISH_TIMEOUT_MS +
   5000
+// Room to read a claim and publish the outcome. Settlement never holds a
+// claim, so it has none to repair.
+const QUEUED_SETTLEMENT_RESERVE_MS =
+  D1_OPERATION_BUDGET_MS + QUEUE_PUBLISH_TIMEOUT_MS + 5000
 // Give D1 a minute before replaying a refused digest's reset.
 const REPAIR_DELAY_SECONDS = 60
 const CUTOFF_RETRY_DELAY_SECONDS = 30
@@ -63,7 +67,11 @@ export async function handleEmailBatch(
   for (const [index, message] of batch.messages.entries()) {
     const job = message.body
     const reserve =
-      'digestId' in job ? QUEUED_DIGEST_RESERVE_MS : QUEUED_EMAIL_RESERVE_MS
+      'digestId' in job
+        ? QUEUED_DIGEST_RESERVE_MS
+        : needsEmailSettlement(message, job)
+        ? QUEUED_SETTLEMENT_RESERVE_MS
+        : QUEUED_EMAIL_RESERVE_MS
     if (Date.now() >= invocationDeadlineAt - reserve) {
       await deferUnstartedMessages(
         batch.messages.slice(index),
@@ -99,6 +107,14 @@ const needsEmailSettlement = (
   job.settleOnly ||
   ordinaryEmailAttempts(message, job) > MAX_ORDINARY_EMAIL_ATTEMPTS
 
+// A claim names the queue message that took it. A native retry keeps its
+// message's id, so it can tell its own earlier claim from another delivery's.
+const newClaimToken = (message: Message<QueuedEmail>) =>
+  `${message.id}:${crypto.randomUUID()}`
+
+const claimedByThisMessage = (token: string, message: Message<QueuedEmail>) =>
+  token.startsWith(`${message.id}:`)
+
 function queuedEmailExpired(firstQueuedAt: number, deliveryId: string) {
   if (Date.now() < firstQueuedAt + EMAIL_MAX_AGE_MS) return false
   log.warn('queued email expired', { deliveryId })
@@ -113,14 +129,8 @@ async function handleOrdinaryEmail(
   const { deliveryId, firstQueuedAt } = queueIdentity(message, job)
   const attempts = ordinaryEmailAttempts(message, job)
   const backoff = d1BackoffSeconds(attempts)
-  if (job.settleOnly) {
+  if (needsEmailSettlement(message, job)) {
     await settleHeldEmail(message, job, env, deliveryId)
-    return
-  }
-  // A native retry carries the original body. A sealed row could be its own
-  // claim after both the dead-letter handoff and the claim repair failed.
-  if (attempts > MAX_ORDINARY_EMAIL_ATTEMPTS) {
-    await retryOrdinaryEmail(message, job, env, { delaySeconds: backoff })
     return
   }
   if (queuedEmailExpired(firstQueuedAt, deliveryId)) {
@@ -132,7 +142,7 @@ async function handleOrdinaryEmail(
   // started, the claim stays sealed across redelivery, even if the outcome is
   // unknown. A delivery that knows the email didn't go can reset the row or
   // hand off its token to a copy that can reopen it.
-  const claimToken = crypto.randomUUID()
+  const claimToken = newClaimToken(message)
   let db: SupabaseDirectClient
   try {
     db = createSupabaseDirectClient()
@@ -276,7 +286,11 @@ async function handleOrdinaryEmail(
   }
 }
 
-/** Check whether another delivery started the email while this copy waited. */
+/**
+ * An email past its final attempt is never sent. It is dropped if another
+ * delivery started it, and otherwise goes to the dead-letter queue once no
+ * other delivery holds it.
+ */
 async function settleHeldEmail(
   message: Message<QueuedEmail>,
   job: QueuedEmailJob,
@@ -284,6 +298,8 @@ async function settleHeldEmail(
   deliveryId: string
 ) {
   const attempts = ordinaryEmailAttempts(message, job)
+  // Native retries left to wait out a hold or a D1 outage.
+  const canWait = message.attempts < MAX_ORDINARY_EMAIL_ATTEMPTS
   let claim: { retry_at: number | null; claim_token: string } | null = null
   try {
     claim = await withTimeout(
@@ -302,28 +318,41 @@ async function settleHeldEmail(
       deliveryId,
       ...sendFailureFields(err),
     })
+    if (canWait) {
+      message.retry({ delaySeconds: d1BackoffSeconds(message.attempts) })
+      return
+    }
   }
   // A started claim stays sealed unless this copy carries its token, which
   // means the email did not go out.
   if (claim?.retry_at === null && claim.claim_token !== job.claimToken) {
-    log.warn('Queued email already claimed; dropping this copy', {
+    if (!claimedByThisMessage(claim.claim_token, message)) {
+      log.warn('Queued email already claimed; dropping this copy', {
+        deliveryId,
+        attempt: attempts,
+      })
+      message.ack()
+      return
+    }
+    // An earlier delivery of this message started the send. It may have been
+    // refused with every write after it lost, or sent with its ack lost.
+    log.warn('Queued email outcome unknown to its own retry', {
       deliveryId,
       attempt: attempts,
     })
-    message.ack()
-    return
   }
   const heldUntil = claim?.retry_at
   if (heldUntil != null && heldUntil > Date.now()) {
     // Another delivery may have taken a new claim since we queued this check.
     // Native retry keeps this wait bounded even if the claim changes again.
-    if (message.attempts < MAX_ORDINARY_EMAIL_ATTEMPTS) {
+    if (canWait) {
       message.retry({ delaySeconds: secondsUntil(heldUntil) })
       return
     }
     log.warn('Queued email claim still held at settlement retry limit', {
       deliveryId,
-      attempt: message.attempts,
+      attempt: attempts,
+      settlementAttempt: message.attempts,
     })
   }
   await retryOrdinaryEmail(message, job, env, {
@@ -335,7 +364,7 @@ async function settleHeldEmail(
  * A claim token is carried only when this delivery knows the email did not
  * go out and D1 could not confirm a write that lets the original retry.
  * When another delivery holds the email, a final attempt waits for it as a
- * fresh copy, which settles over budget once the hold ends.
+ * fresh copy, which settles once the hold ends.
  */
 async function retryOrdinaryEmail(
   message: Message<QueuedEmail>,
@@ -408,9 +437,12 @@ async function retryOrdinaryEmail(
         () => new Error('Timed out repairing queued email claim')
       )
     } catch (err) {
+      // The email did not go out. Its row may stay sealed under this token,
+      // which a native retry doesn't carry: log it for a replay to reopen.
       log.error('Could not repair queued email claim; it may not be sent', {
         deliveryId: identity.deliveryId,
         attempt: attempts,
+        claimToken: claim.token,
         ...sendFailureFields(err),
       })
     }
@@ -530,7 +562,7 @@ async function publishFresh(
 /**
  * Hands back the messages the invocation won't start, each as a fresh
  * message, so being left out doesn't use up its send retries. Exhausted
- * emails keep their native retry budget for settlement or dead-lettering.
+ * emails mostly keep their native retry budget for settlement.
  */
 async function deferUnstartedMessages(
   messages: readonly Message<QueuedEmail>[],
@@ -546,17 +578,32 @@ async function deferUnstartedMessages(
           messages.map(async (message) => {
             let copy = message.body
             if (!('digestId' in copy)) {
-              if (needsEmailSettlement(message, copy)) return false
               const identity = queueIdentity(message, copy)
-              if (
-                queuedEmailExpired(identity.firstQueuedAt, identity.deliveryId)
-              )
-                return true
-              // Preserve earlier attempts without charging for this deferral.
-              copy = {
-                ...copy,
-                ...identity,
-                previousAttempts: ordinaryEmailAttempts(message, copy) - 1,
+              if (needsEmailSettlement(message, copy)) {
+                // An over-budget native retry keeps its message, whose id
+                // recognizes its own earlier claim. A settlement copy never
+                // claims, so on its last delivery a fresh copy takes over
+                // rather than the queue dead-lettering it unsettled.
+                if (
+                  !copy.settleOnly ||
+                  message.attempts < MAX_ORDINARY_EMAIL_ATTEMPTS
+                )
+                  return false
+                copy = { ...copy, ...identity }
+              } else {
+                if (
+                  queuedEmailExpired(
+                    identity.firstQueuedAt,
+                    identity.deliveryId
+                  )
+                )
+                  return true
+                // Preserve earlier attempts without charging for this deferral.
+                copy = {
+                  ...copy,
+                  ...identity,
+                  previousAttempts: ordinaryEmailAttempts(message, copy) - 1,
+                }
               }
             }
             return publishFresh(
