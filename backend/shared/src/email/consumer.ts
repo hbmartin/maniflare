@@ -1,14 +1,18 @@
 import type { Message, MessageBatch } from '@cloudflare/workers-types'
 
-import { withTimeout } from 'shared/jobs/budget'
+import { DAY_MS } from 'common/util/time'
+import { D1_OPERATION_BUDGET_MS, withTimeout } from 'shared/jobs/budget'
 import { log } from 'shared/monitoring/log'
 import type { Env } from 'shared/runtime/env'
+import { createSupabaseDirectClient } from 'shared/supabase/init'
 import {
   deliverEmail,
+  EmailConfigurationError,
   EmailSendTimeoutError,
   sendFailureFields,
   type DigestMessage,
   type QueuedEmail,
+  type QueuedEmailJob,
 } from './send'
 import {
   deliverMovementDigest,
@@ -18,16 +22,26 @@ import {
   QUEUED_EMAIL_TIMEOUT_MS,
   QUEUE_PUBLISH_TIMEOUT_MS,
   repairMovementDigestRefusal,
+  retryDigestRefusalHandoff,
 } from './movement-digests'
 
-// Email Service error codes worth trying again, and after how long. Any
-// other code (a bad address, a refused recipient, too large) won't succeed
-// on a retry, so the email is dropped and logged.
-const RETRY_DELAY_SECONDS: Record<string, number> = {
-  E_RATE_LIMIT_EXCEEDED: 60,
-  E_DAILY_LIMIT_EXCEEDED: 60 * 60,
-  E_INTERNAL_SERVER_ERROR: 60,
-}
+// These refusals confirm the provider did not accept the email.
+const RETRY_DELAY_SECONDS = new Map([
+  ['E_RATE_LIMIT_EXCEEDED', 60],
+  ['E_DAILY_LIMIT_EXCEEDED', 60 * 60],
+])
+const PERMANENT_REFUSALS = new Set([
+  'E_SENDER_DOMAIN_NOT_AVAILABLE',
+  'E_SENDER_NOT_VERIFIED',
+  'E_RECIPIENT_NOT_ALLOWED',
+  'E_RECIPIENT_SUPPRESSED',
+  'E_CONTENT_TOO_LARGE',
+  'E_VALIDATION_ERROR',
+])
+const EMAIL_MAX_AGE_MS = 14 * DAY_MS
+const EMAIL_CLAIM_RETENTION_MS = 15 * DAY_MS
+export const QUEUED_EMAIL_RESERVE_MS =
+  2 * D1_OPERATION_BUDGET_MS + QUEUED_EMAIL_TIMEOUT_MS + 5000
 // Give D1 a minute before replaying a refused digest's reset.
 const REPAIR_DELAY_SECONDS = 60
 const CUTOFF_RETRY_DELAY_SECONDS = 30
@@ -40,9 +54,11 @@ export async function handleEmailBatch(
 ) {
   // Hand back what's left rather than start a send the invocation can't
   // finish: a batch killed at its time limit retries every unacked message.
-  const stopAt = invocationDeadlineAt - QUEUED_DIGEST_RESERVE_MS
   for (const [index, message] of batch.messages.entries()) {
-    if (Date.now() >= stopAt) {
+    const job = message.body
+    const reserve =
+      'digestId' in job ? QUEUED_DIGEST_RESERVE_MS : QUEUED_EMAIL_RESERVE_MS
+    if (Date.now() >= invocationDeadlineAt - reserve) {
       await deferUnstartedMessages(
         batch.messages.slice(index),
         env,
@@ -50,54 +66,129 @@ export async function handleEmailBatch(
       )
       return
     }
-    const job = message.body
     if ('digestId' in job) {
       await handleDigest(message, job, env, invocationDeadlineAt)
-      continue
+    } else {
+      await handleOrdinaryEmail(message, job, env)
     }
-    try {
-      await withTimeout(
-        deliverEmail(env, job),
-        QUEUED_EMAIL_TIMEOUT_MS,
-        () => new EmailSendTimeoutError()
-      )
-      message.ack()
-    } catch (err) {
-      const fields = sendFailureFields(err)
-      if (err instanceof EmailSendTimeoutError) {
-        // It may still have gone out, and a retry could send it twice.
-        log.error('email send outcome unknown', {
-          to: job.to,
-          template: job.template,
-          ...fields,
-        })
+  }
+}
+
+function queueIdentity(message: Message<QueuedEmail>, job: QueuedEmailJob) {
+  return {
+    deliveryId: job.deliveryId ?? message.id,
+    firstQueuedAt: job.firstQueuedAt ?? message.timestamp.getTime(),
+  }
+}
+
+function queuedEmailExpired(firstQueuedAt: number, deliveryId: string) {
+  if (Date.now() < firstQueuedAt + EMAIL_MAX_AGE_MS) return false
+  log.warn('queued email expired', { deliveryId })
+  return true
+}
+
+async function handleOrdinaryEmail(
+  message: Message<QueuedEmail>,
+  job: QueuedEmailJob,
+  env: Env
+) {
+  const { deliveryId, firstQueuedAt } = queueIdentity(message, job)
+  if (queuedEmailExpired(firstQueuedAt, deliveryId)) {
+    message.ack()
+    return
+  }
+
+  const claimToken = crypto.randomUUID()
+  const backoff = 30 * message.attempts
+  // Keep the claim sealed across redelivery, even if the send outcome is
+  // unknown. Only the original claimant can reopen it after a known refusal.
+  let db: ReturnType<typeof createSupabaseDirectClient>
+  try {
+    db = createSupabaseDirectClient()
+    const now = Date.now()
+    const [claimed, [existing]] = await withTimeout(
+      db.multi<{ retry_at: number | null }>(
+        `insert into queued_email_deliveries (id, claim_token, expires_at)
+         values ($1, $2, $3)
+         on conflict (id) do update set claim_token = $2, retry_at = null
+         where queued_email_deliveries.retry_at <= $4
+         returning retry_at;
+         select retry_at from queued_email_deliveries where id = $1`,
+        [deliveryId, claimToken, firstQueuedAt + EMAIL_CLAIM_RETENTION_MS, now]
+      ),
+      D1_OPERATION_BUDGET_MS,
+      () => new Error('Timed out claiming queued email')
+    )
+    if (claimed.length === 0) {
+      if (existing?.retry_at != null) {
+        message.retry({ delaySeconds: secondsUntil(existing.retry_at) })
+      } else {
         message.ack()
-        continue
       }
-      const { code } = fields
-      const delay =
-        typeof code === 'string'
-          ? RETRY_DELAY_SECONDS[code]
-          : // No code: a network failure, unless the message was malformed.
-          err instanceof TypeError
-          ? undefined
-          : 30 * message.attempts
-      if (delay !== undefined) {
+      return
+    }
+  } catch (err) {
+    log.warn('Could not claim queued email', {
+      deliveryId,
+      ...sendFailureFields(err),
+    })
+    message.retry({ delaySeconds: backoff })
+    return
+  }
+
+  try {
+    await withTimeout(
+      deliverEmail(env, job),
+      QUEUED_EMAIL_TIMEOUT_MS,
+      () => new EmailSendTimeoutError()
+    )
+    message.ack()
+  } catch (err) {
+    const fields = sendFailureFields(err)
+    const { code } = fields
+    const delay =
+      err instanceof EmailConfigurationError
+        ? backoff
+        : typeof code === 'string'
+        ? RETRY_DELAY_SECONDS.get(code)
+        : undefined
+    if (delay !== undefined) {
+      const retryAt = Date.now() + delay * 1000
+      try {
+        await withTimeout(
+          db.none(
+            'update queued_email_deliveries set retry_at = $3 where id = $1 and claim_token = $2',
+            [deliveryId, claimToken, retryAt]
+          ),
+          D1_OPERATION_BUDGET_MS,
+          () => new Error('Timed out recording queued email refusal')
+        )
         log.warn('email send failed; retrying', {
           to: job.to,
+          deliveryId,
           attempt: message.attempts,
           ...fields,
         })
-        message.retry({ delaySeconds: delay })
-      } else {
-        log.error('email not sent', {
-          to: job.to,
-          template: job.template,
-          ...fields,
+      } catch (writeError) {
+        log.error('Could not record queued email refusal', {
+          deliveryId,
+          ...sendFailureFields(writeError),
         })
-        message.ack()
       }
+      message.retry({ delaySeconds: secondsUntil(retryAt) })
+      return
     }
+
+    const rejected =
+      err instanceof TypeError ||
+      (typeof code === 'string' && PERMANENT_REFUSALS.has(code))
+    log.error(rejected ? 'email not sent' : 'email send outcome unknown', {
+      to: job.to,
+      deliveryId,
+      template: job.template,
+      ...fields,
+    })
+    message.ack()
   }
 }
 
@@ -143,15 +234,16 @@ async function handleDigest(
     }
   } catch (err) {
     if (err instanceof DigestRefusalHandoffError) {
-      // Without the claim's time, a retry couldn't reset it: carry it along.
       const { sendingAt, retryNotBeforeAt } = err.repair
-      try {
-        const published = await publishFresh(
+      const handoff = (timeoutMs: number) =>
+        publishFresh(
           env,
           { digestId, repair: { sendingAt, retryNotBeforeAt } },
-          REPAIR_DELAY_SECONDS
+          REPAIR_DELAY_SECONDS,
+          timeoutMs
         )
-        if (published) {
+      try {
+        if (await handoff(QUEUE_PUBLISH_TIMEOUT_MS)) {
           log.warn('Queued movement digest refusal for repair', { digestId })
           message.ack()
           return
@@ -161,6 +253,20 @@ async function handleDigest(
           digestId,
           ...sendFailureFields(publishError),
         })
+      }
+      const repaired = await retryDigestRefusalHandoff(
+        err.repair,
+        deadlineAt - 5000,
+        false,
+        handoff
+      )
+      if (repaired === 'reset') {
+        message.retry({ delaySeconds: secondsUntil(retryNotBeforeAt) })
+        return
+      }
+      if (repaired === 'handed-off') {
+        message.ack()
+        return
       }
     }
     log.error('Could not process a queued movement digest', {
@@ -207,14 +313,22 @@ async function deferUnstartedMessages(
   const outcomes =
     remainingMs > 0
       ? await Promise.allSettled(
-          messages.map(({ body }) =>
-            publishFresh(
+          messages.map(async (message) => {
+            const { body } = message
+            const identity =
+              'digestId' in body ? undefined : queueIdentity(message, body)
+            if (
+              identity &&
+              queuedEmailExpired(identity.firstQueuedAt, identity.deliveryId)
+            )
+              return true
+            return publishFresh(
               env,
-              body,
+              identity ? { ...body, ...identity } : body,
               CUTOFF_RETRY_DELAY_SECONDS,
               Math.min(QUEUE_PUBLISH_TIMEOUT_MS, remainingMs)
             )
-          )
+          })
         )
       : []
   const requeuedDigests: string[] = []

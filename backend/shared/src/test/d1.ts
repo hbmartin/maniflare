@@ -42,17 +42,26 @@ const migrationsDir = resolve(__dirname, '../../../../migrations')
 
 /** A fresh in-memory database with every migration applied. */
 export function migratedSqlite(): SqliteDb {
-  if (!sqliteModule) throw new Error('node:sqlite is not available')
-  const db = new sqliteModule.DatabaseSync(':memory:')
+  const db = emptySqlite()
+  applySqliteMigrations(db)
+  return db
+}
+
+export function applySqliteMigrations(
+  db: SqliteDb,
+  { after = -1, through = Infinity } = {}
+) {
   const files = readdirSync(migrationsDir)
-    .filter((f) => f.endsWith('.sql'))
+    .filter((file) => {
+      const number = Number(file.slice(0, 4))
+      return file.endsWith('.sql') && number > after && number <= through
+    })
     .sort()
   for (const file of files) {
     const sql = readFileSync(join(migrationsDir, file), 'utf8')
     for (const statement of sql.split('--> statement-breakpoint'))
       db.exec(statement)
   }
-  return db
 }
 
 /**

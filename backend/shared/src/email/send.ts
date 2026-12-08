@@ -38,7 +38,13 @@ export type DigestClaimRepair = { sendingAt: number; retryNotBeforeAt: number }
 
 export type DigestMessage = { digestId: string; repair?: DigestClaimRepair }
 
-export type QueuedEmail = EmailJob | DigestMessage
+/** The original queue identity, copied onto any replacement message. */
+export type QueuedEmailJob = EmailJob & {
+  deliveryId?: string
+  firstQueuedAt?: number
+}
+
+export type QueuedEmail = QueuedEmailJob | DigestMessage
 
 export const DEFAULT_INSTANCE_NAME = 'Maniflare'
 
