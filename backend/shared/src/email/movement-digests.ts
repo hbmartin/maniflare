@@ -86,11 +86,19 @@ const newerDigestExists = `exists (
     and newer.day > movement_digests.day
 )`
 
-// Both publishers check this again when reserving, since an earlier selection
-// can race with the other publisher, a repair, or a delivery.
-const canPublishDigest = `
+const readyPendingDigest = `
   state = 'pending' and day >= $1 and not ${newerDigestExists}
   and (retry_not_before_at is null or retry_not_before_at <= $2)
+`
+
+const liveOlderClaims = `from movement_digests older indexed by movement_digests_user_id_day
+  where older.user_id = movement_digests.user_id
+    and older.day < movement_digests.day
+    and older.state = 'sending' and older.sending_at > $3`
+
+// Both publishers check this again when reserving, since an earlier selection
+// can race with the other publisher, a repair, or a delivery.
+const canPublishDigest = `${readyPendingDigest}
   and (queue_publish_lease_until is null or queue_publish_lease_until <= $2)
   and (
     queue_published_at is null
@@ -169,8 +177,7 @@ export async function queueMovementDigests(
     if (result) waiting.push({ id, retryAt: result.retryAt })
   }
   // Recheck waiting digests once each, in order of their next attempt. One
-  // that still waits stays pending for the next daily run: deferring the job
-  // would only repeat the wait on each retry, then fail it.
+  // that still waits stays pending for the recovery cron.
   const byRetryAt = sortBy(waiting, ({ retryAt }) => retryAt)
   let stillWaiting = 0
   for (const [index, { id, retryAt }] of byRetryAt.entries()) {
@@ -313,7 +320,11 @@ export async function recoverPendingMovementDigests({
   invocationDeadlineAt = Infinity,
 }: Pick<JobContext, 'invocationDeadlineAt'>) {
   const { env } = getContext()
-  if (!env.EMAIL_QUEUE || missingSender(env)) return
+  if (missingSender(env)) return
+  if (!env.EMAIL_QUEUE) {
+    await recoverInlineDigests(env, invocationDeadlineAt)
+    return
+  }
 
   const db = createSupabaseDirectClient()
   const pending = await db.map(
@@ -331,6 +342,45 @@ export async function recoverPendingMovementDigests({
     )
     if (published)
       log('Republished pending movement digests', { count: published })
+  }
+}
+
+async function recoverInlineDigests(env: Env, invocationDeadlineAt: number) {
+  const now = Date.now()
+  const cutoff = invocationDeadlineAt - INLINE_CLAIM_RESERVE_MS
+  if (now >= cutoff - D1_OPERATION_BUDGET_MS) return
+
+  const db = createSupabaseDirectClient()
+  const ids = await db.map(
+    `select id from movement_digests where ${readyPendingDigest}
+     and not exists (select 1 ${liveOlderClaims})
+     order by day, id limit $4`,
+    [
+      oldestPendingDigestDay(now),
+      now,
+      now - CLAIM_EXPIRY_MS,
+      RECOVERY_BATCH_LIMIT,
+    ],
+    (row) => row.id as string
+  )
+  for (const [index, id] of ids.entries()) {
+    if (Date.now() >= cutoff) return
+    try {
+      // Check each digest once. The delivery claim rechecks the selection.
+      const result = await deliverMovementDigest(env, id, {
+        invocationDeadlineAt,
+        pendingCount: ids.length - index,
+      })
+      if (result?.kind === 'provider-retry') {
+        log.warn('Inline movement digest recovery paused for email delivery', {
+          digestId: id,
+        })
+        return
+      }
+    } catch (err) {
+      if (err instanceof JobDeferredError) return
+      throw err
+    }
   }
 }
 
@@ -405,10 +455,6 @@ export async function deliverMovementDigest(
   }
   const db = createSupabaseDirectClient()
   const now = Date.now()
-  const liveOlderClaims = `from movement_digests older indexed by movement_digests_user_id_day
-    where older.user_id = movement_digests.user_id
-      and older.day < movement_digests.day
-      and older.state = 'sending' and older.sending_at > $3`
   // An expired claim may have sent. For it and legacy rows, only the
   // claim timestamp is available.
   const olderDigestWentOut = `exists (

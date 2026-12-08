@@ -147,7 +147,7 @@ export const JOBS = {
     schedule: '0 7,22,37,52 * * * *',
     mode: 'inline',
     description:
-      'Republishes eligible movement digests that are still pending.',
+      'Republishes eligible pending movement digests or sends them without an email queue.',
   },
 } satisfies Record<string, JobSpec>
 

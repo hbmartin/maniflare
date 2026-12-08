@@ -4,7 +4,10 @@ import { DAY_MS } from 'common/util/time'
 import { D1_OPERATION_BUDGET_MS, withTimeout } from 'shared/jobs/budget'
 import { log } from 'shared/monitoring/log'
 import type { Env } from 'shared/runtime/env'
-import { createSupabaseDirectClient } from 'shared/supabase/init'
+import {
+  createSupabaseDirectClient,
+  type SupabaseDirectClient,
+} from 'shared/supabase/init'
 import {
   deliverEmail,
   EmailConfigurationError,
@@ -33,12 +36,14 @@ const RETRY_DELAY_SECONDS = new Map([
 ])
 const EMAIL_MAX_AGE_MS = 14 * DAY_MS
 const EMAIL_CLAIM_RETENTION_MS = 15 * DAY_MS
+// One initial delivery and the ten retries configured in wrangler.jsonc.
+const MAX_ORDINARY_EMAIL_ATTEMPTS = 11
 // Room for a claim's reply and the write that starts its send. A claim that
 // hasn't started by then may be taken by another delivery.
 export const QUEUED_EMAIL_CLAIM_LEASE_MS = 2 * D1_OPERATION_BUDGET_MS + 5000
-// Room to claim, start, send, record a refusal, and hand it to a copy.
+// Room to claim, start, send, record a refusal, publish, and repair the claim.
 export const QUEUED_EMAIL_RESERVE_MS =
-  3 * D1_OPERATION_BUDGET_MS +
+  4 * D1_OPERATION_BUDGET_MS +
   QUEUED_EMAIL_TIMEOUT_MS +
   QUEUE_PUBLISH_TIMEOUT_MS +
   5000
@@ -81,6 +86,11 @@ function queueIdentity(message: Message<QueuedEmail>, job: QueuedEmailJob) {
   }
 }
 
+const ordinaryEmailAttempts = (
+  message: Message<QueuedEmail>,
+  job: QueuedEmailJob
+) => (job.previousAttempts ?? 0) + message.attempts
+
 function queuedEmailExpired(firstQueuedAt: number, deliveryId: string) {
   if (Date.now() < firstQueuedAt + EMAIL_MAX_AGE_MS) return false
   log.warn('queued email expired', { deliveryId })
@@ -97,14 +107,20 @@ async function handleOrdinaryEmail(
     message.ack()
     return
   }
+  const attempts = ordinaryEmailAttempts(message, job)
+  const backoff = d1BackoffSeconds(attempts)
+  if (attempts > MAX_ORDINARY_EMAIL_ATTEMPTS) {
+    await retryOrdinaryEmail(message, job, env, { delaySeconds: backoff })
+    return
+  }
 
   // A claim holds the email for a lease, until the write that starts its
   // send. Before that, a lost reply or an evicted Worker only delays it. Once
   // started, the claim stays sealed across redelivery, even if the outcome is
-  // unknown: only a copy carrying its token, sent on by a delivery that knows
-  // the email didn't go, can reopen it.
+  // unknown. A delivery that knows the email didn't go can reset the row or
+  // hand off its token to a copy that can reopen it.
   const claimToken = crypto.randomUUID()
-  let db: ReturnType<typeof createSupabaseDirectClient>
+  let db: SupabaseDirectClient
   try {
     db = createSupabaseDirectClient()
     const now = Date.now()
@@ -131,11 +147,13 @@ async function handleOrdinaryEmail(
     )
     if (claimed.length === 0) {
       if (existing?.retry_at != null) {
-        message.retry({ delaySeconds: secondsUntil(existing.retry_at) })
+        await retryOrdinaryEmail(message, job, env, {
+          delaySeconds: secondsUntil(existing.retry_at),
+        })
       } else {
         log.warn('Queued email already claimed; dropping this copy', {
           deliveryId,
-          attempt: message.attempts,
+          attempt: attempts,
         })
         message.ack()
       }
@@ -146,7 +164,7 @@ async function handleOrdinaryEmail(
       deliveryId,
       ...sendFailureFields(err),
     })
-    message.retry({ delaySeconds: d1BackoffSeconds(message.attempts) })
+    await retryOrdinaryEmail(message, job, env, { delaySeconds: backoff })
     return
   }
 
@@ -163,8 +181,8 @@ async function handleOrdinaryEmail(
     )
     if (!started) {
       // Another delivery took the claim after this one's lease ran out.
-      message.retry({
-        delaySeconds: secondsUntil(Date.now() + QUEUED_EMAIL_CLAIM_LEASE_MS),
+      await retryOrdinaryEmail(message, job, env, {
+        delaySeconds: Math.ceil(QUEUED_EMAIL_CLAIM_LEASE_MS / 1000),
       })
       return
     }
@@ -173,10 +191,9 @@ async function handleOrdinaryEmail(
       deliveryId,
       ...sendFailureFields(err),
     })
-    await reopenInCopy(message, job, env, {
-      claimToken,
-      delaySeconds: d1BackoffSeconds(message.attempts),
-      failure: 'Could not start queued email',
+    await retryOrdinaryEmail(message, job, env, {
+      delaySeconds: backoff,
+      claim: { db, token: claimToken },
     })
     return
   }
@@ -193,7 +210,7 @@ async function handleOrdinaryEmail(
     const { code } = fields
     const delay =
       err instanceof EmailConfigurationError
-        ? 30 * message.attempts
+        ? 30 * attempts
         : typeof code === 'string'
         ? RETRY_DELAY_SECONDS.get(code)
         : undefined
@@ -202,7 +219,7 @@ async function handleOrdinaryEmail(
       log.warn('email send failed; retrying', {
         to: job.to,
         deliveryId,
-        attempt: message.attempts,
+        attempt: attempts,
         ...fields,
       })
       try {
@@ -219,14 +236,17 @@ async function handleOrdinaryEmail(
           deliveryId,
           ...sendFailureFields(writeError),
         })
-        await reopenInCopy(message, job, env, {
-          claimToken,
-          delaySeconds: secondsUntil(retryAt),
-          failure: 'Could not record queued email refusal',
+        await retryOrdinaryEmail(message, job, env, {
+          delaySeconds: backoff,
+          cooldownUntil: retryAt,
+          claim: { db, token: claimToken },
         })
         return
       }
-      message.retry({ delaySeconds: secondsUntil(retryAt) })
+      await retryOrdinaryEmail(message, job, env, {
+        delaySeconds: 0,
+        cooldownUntil: retryAt,
+      })
       return
     }
 
@@ -241,47 +261,81 @@ async function handleOrdinaryEmail(
 }
 
 /**
- * For an email this delivery knows wasn't sent, when D1 couldn't record
- * that: a fresh copy carrying the claim's token reopens the claim, whether
- * the write went through or not. Without a copy the message is retried,
- * which helps only if the write went through after all.
+ * A claim token is carried only when this delivery knows the email did not
+ * go out and D1 could not confirm a write that lets the original retry.
  */
-async function reopenInCopy(
+async function retryOrdinaryEmail(
   message: Message<QueuedEmail>,
   job: QueuedEmailJob,
   env: Env,
-  {
-    claimToken,
-    delaySeconds,
-    failure,
-  }: { claimToken: string; delaySeconds: number; failure: string }
+  options: {
+    delaySeconds: number
+    cooldownUntil?: number
+    claim?: { db: SupabaseDirectClient; token: string }
+  }
 ) {
+  const { claim, cooldownUntil } = options
+  const cooldown = cooldownUntil == null ? 0 : secondsUntil(cooldownUntil)
+  const delaySeconds = Math.max(options.delaySeconds, cooldown)
+  const attempts = ordinaryEmailAttempts(message, job)
+  const exhausted = attempts >= MAX_ORDINARY_EMAIL_ATTEMPTS
+  if (!claim && !exhausted) {
+    message.retry({ delaySeconds })
+    return
+  }
+
   const identity = queueIdentity(message, job)
+  const body = {
+    ...job,
+    ...identity,
+    previousAttempts: attempts,
+    claimToken: claim?.token ?? job.claimToken,
+  }
+  const queue = exhausted ? env.EMAIL_DEAD_LETTERS : env.EMAIL_QUEUE
   try {
-    if (
-      await publishFresh(env, { ...job, ...identity, claimToken }, delaySeconds)
-    ) {
+    if (await publishFresh(queue, body, exhausted ? cooldown : delaySeconds)) {
+      if (exhausted) {
+        log.warn('Queued email retries exhausted; sent to dead-letter queue', {
+          deliveryId: identity.deliveryId,
+          attempt: attempts,
+        })
+      }
       message.ack()
       return
     }
   } catch (err) {
-    log.warn('Could not publish a copy of a queued email', {
+    log.warn('Could not publish queued email retry', {
       deliveryId: identity.deliveryId,
+      exhausted,
       ...sendFailureFields(err),
     })
   }
-  log.error(`${failure}; it may not be sent`, {
-    to: job.to,
-    deliveryId: identity.deliveryId,
-    template: job.template,
-  })
-  message.retry({
-    delaySeconds: Math.max(delaySeconds, d1BackoffSeconds(message.attempts)),
-  })
+
+  const retryAt = Date.now() + delaySeconds * 1000
+  if (claim) {
+    try {
+      // Rotating the token fences a late start or cooldown write.
+      await withTimeout(
+        claim.db.none(
+          `update queued_email_deliveries set claim_token = $3, retry_at = $4
+           where id = $1 and claim_token = $2`,
+          [identity.deliveryId, claim.token, crypto.randomUUID(), retryAt]
+        ),
+        D1_OPERATION_BUDGET_MS,
+        () => new Error('Timed out repairing queued email claim')
+      )
+    } catch (err) {
+      log.error('Could not repair queued email claim; it may not be sent', {
+        deliveryId: identity.deliveryId,
+        attempt: attempts,
+        ...sendFailureFields(err),
+      })
+    }
+  }
+  message.retry({ delaySeconds: secondsUntil(retryAt) })
 }
 
-// An ordinary email that runs out of retries is lost, so wait out hours of D1
-// trouble rather than minutes: 10 retries span about 5 hours.
+// Give D1 about five hours to recover before the last attempt.
 const d1BackoffSeconds = (attempts: number) =>
   Math.min(60 * 2 ** (Math.max(attempts, 1) - 1), 60 * 60)
 
@@ -305,7 +359,7 @@ async function handleDigest(
       let requeued = false
       try {
         // A fresh message preserves the retry budget for the actual send.
-        requeued = await publishFresh(env, job, delaySeconds)
+        requeued = await publishFresh(env.EMAIL_QUEUE, job, delaySeconds)
       } catch (err) {
         log.warn('Could not requeue a waiting movement digest', {
           digestId,
@@ -330,7 +384,7 @@ async function handleDigest(
       const { sendingAt, retryNotBeforeAt } = err.repair
       const handoff = (timeoutMs: number) =>
         publishFresh(
-          env,
+          env.EMAIL_QUEUE,
           { digestId, repair: { sendingAt, retryNotBeforeAt } },
           REPAIR_DELAY_SECONDS,
           timeoutMs
@@ -376,14 +430,14 @@ const secondsUntil = (at: number) =>
 
 /** Publishes a fresh message for one being handled. False without a queue. */
 async function publishFresh(
-  env: Env,
+  queue: Env['EMAIL_QUEUE'],
   body: QueuedEmail,
   delaySeconds: number,
   timeoutMs = QUEUE_PUBLISH_TIMEOUT_MS
 ) {
-  if (!env.EMAIL_QUEUE) return false
+  if (!queue) return false
   await withTimeout(
-    env.EMAIL_QUEUE.send(body, { delaySeconds }),
+    queue.send(body, { delaySeconds }),
     timeoutMs,
     () => new Error('Timed out publishing to the email queue')
   )
@@ -407,17 +461,23 @@ async function deferUnstartedMessages(
     remainingMs > 0
       ? await Promise.allSettled(
           messages.map(async (message) => {
-            const { body } = message
-            const identity =
-              'digestId' in body ? undefined : queueIdentity(message, body)
-            if (
-              identity &&
-              queuedEmailExpired(identity.firstQueuedAt, identity.deliveryId)
-            )
-              return true
+            let copy = message.body
+            if (!('digestId' in copy)) {
+              const identity = queueIdentity(message, copy)
+              if (
+                queuedEmailExpired(identity.firstQueuedAt, identity.deliveryId)
+              )
+                return true
+              // Preserve earlier attempts without charging for this deferral.
+              copy = {
+                ...copy,
+                ...identity,
+                previousAttempts: ordinaryEmailAttempts(message, copy) - 1,
+              }
+            }
             return publishFresh(
-              env,
-              identity ? { ...body, ...identity } : body,
+              env.EMAIL_QUEUE,
+              copy,
               CUTOFF_RETRY_DELAY_SECONDS,
               Math.min(QUEUE_PUBLISH_TIMEOUT_MS, remainingMs)
             )

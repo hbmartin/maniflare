@@ -28,6 +28,8 @@ export interface Env {
   EMAIL?: SendEmail
   /** Notification emails, sent one by one by the queue consumer. */
   EMAIL_QUEUE?: Queue<QueuedEmail>
+  /** Email deliveries that exhausted their retries. */
+  EMAIL_DEAD_LETTERS?: Queue<QueuedEmail>
   /** Workers Analytics Engine: what track() records. */
   ANALYTICS?: AnalyticsEngineDataset
 
