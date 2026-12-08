@@ -1,3 +1,6 @@
+import { readFileSync } from 'fs'
+import { join } from 'path'
+
 import { DAY_MS } from 'common/util/time'
 import { QUEUE_CONSUMER_WALL_TIME_MS } from 'shared/jobs/budget'
 import { runWithContext } from 'shared/runtime/context'
@@ -6,6 +9,7 @@ import { htmlToText } from './html'
 import type { Env } from 'shared/runtime/env'
 import {
   handleEmailBatch,
+  MAX_ORDINARY_EMAIL_ATTEMPTS,
   QUEUED_EMAIL_CLAIM_LEASE_MS,
   QUEUED_EMAIL_RESERVE_MS,
 } from './consumer'
@@ -837,12 +841,151 @@ describeSqlite('handleEmailBatch', () => {
       await deliverOne(redeliver(current), env)
       expect(current.acked).toBe(true)
       expect(deadLetter).toHaveBeenCalledTimes(2)
-      expect(db.calls).toHaveLength(d1Calls)
+      // Over budget, the claim is only read: the repair reopened it.
+      expect(db.calls.slice(d1Calls)).toEqual([
+        [expect.stringMatching(/^select retry_at, claim_token from/)],
+      ])
       expect(publish).not.toHaveBeenCalled()
       expect(send).not.toHaveBeenCalled()
     } finally {
       clock.mockRestore()
       warn.mockRestore()
+    }
+  })
+
+  const withDeadLetters = (send: jest.Mock, publish: jest.Mock) => {
+    const { env } = withQueue(send, publish)
+    const deadLetter = jest.fn()
+    env.EMAIL_DEAD_LETTERS = {
+      send: deadLetter,
+      sendBatch: jest.fn(),
+      metrics: jest.fn(),
+    }
+    return { env, deadLetter }
+  }
+
+  it('drops an over-budget copy of an email another delivery started', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+      const publish = jest.fn()
+      const { env, deadLetter } = withDeadLetters(send, publish)
+      const original = message(job())
+      await deliverOne(original, env)
+      expect(original.acked).toBe(true)
+
+      const late = message({
+        ...original.body,
+        deliveryId: original.id,
+        firstQueuedAt: original.timestamp.getTime(),
+        previousAttempts: 11,
+      })
+      await deliverOne(late, env)
+      expect(late.acked).toBe(true)
+      expect(deadLetter).not.toHaveBeenCalled()
+      expect(publish).not.toHaveBeenCalled()
+      expect(send).toHaveBeenCalledTimes(1)
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('dead-letters an over-budget email whose claim cannot be read', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const send = jest.fn()
+      const { env, deadLetter } = withDeadLetters(send, jest.fn())
+      loseD1Reply(/^select retry_at, claim_token from/, false)
+      const late = message({ ...job(), previousAttempts: 11 })
+      await deliverOne(late, env)
+      expect(late.acked).toBe(true)
+      expect(deadLetter.mock.calls).toEqual([
+        [
+          {
+            ...late.body,
+            deliveryId: late.id,
+            firstQueuedAt: late.timestamp.getTime(),
+            previousAttempts: 12,
+          },
+          { delaySeconds: 0 },
+        ],
+      ])
+      expect(send).not.toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it.each([true, false])(
+    "waits out another delivery's claim on the final attempt (the holder starts it: %s)",
+    async (holderStarts) => {
+      const now = Date.now()
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        const send = jest.fn()
+        const publish = jest.fn()
+        const { env, deadLetter } = withDeadLetters(send, publish)
+        const last = message({ ...job(), previousAttempts: 10 })
+        const leaseEnds = now + QUEUED_EMAIL_CLAIM_LEASE_MS
+        await db.db.none(
+          `insert into queued_email_deliveries (id, claim_token, retry_at, expires_at)
+           values ($1, 'holder', $2, $3)`,
+          [last.id, leaseEnds, now + DAY_MS]
+        )
+        await deliverOne(last, env)
+        expect(last.acked).toBe(true)
+        expect(deadLetter).not.toHaveBeenCalled()
+        expect(publish.mock.calls).toEqual([
+          [
+            {
+              ...last.body,
+              deliveryId: last.id,
+              firstQueuedAt: last.timestamp.getTime(),
+              previousAttempts: 11,
+            },
+            { delaySeconds: QUEUED_EMAIL_CLAIM_LEASE_MS / 1000 },
+          ],
+        ])
+
+        if (holderStarts) {
+          await db.db.none(
+            'update queued_email_deliveries set retry_at = null where id = $1',
+            [last.id]
+          )
+        }
+        clock.mockReturnValue(leaseEnds)
+        const copy = message(publish.mock.calls[0][0])
+        await deliverOne(copy, env)
+        expect(copy.acked).toBe(true)
+        expect(deadLetter).toHaveBeenCalledTimes(holderStarts ? 0 : 1)
+        expect(publish).toHaveBeenCalledTimes(1)
+        expect(send).not.toHaveBeenCalled()
+      } finally {
+        clock.mockRestore()
+        warn.mockRestore()
+      }
+    }
+  )
+
+  it('logs an exhausted email when no dead-letter queue is bound', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const { env } = withQueue(jest.fn(), jest.fn())
+      const late = message({ ...job(), previousAttempts: 11 })
+      await deliverOne(late, env)
+      expect(late.acked).toBe(false)
+      expect(late.retried).toEqual({ delaySeconds: 3600 })
+      expect(JSON.parse(error.mock.calls[0][0])).toMatchObject({
+        message:
+          'Queued email retries exhausted, but EMAIL_DEAD_LETTERS is not bound',
+        deliveryId: late.id,
+        attempt: 12,
+      })
+    } finally {
+      warn.mockRestore()
+      error.mockRestore()
     }
   })
 
@@ -952,4 +1095,15 @@ describeSqlite('handleEmailBatch', () => {
       }
     }
   )
+})
+
+describe('the email queue', () => {
+  it('gives the consumer one attempt for each delivery the queue makes', () => {
+    const config = readFileSync(
+      join(__dirname, '../../../../wrangler.jsonc'),
+      'utf8'
+    )
+    const maxRetries = /"max_retries":\s*(\d+)/.exec(config)?.[1]
+    expect(Number(maxRetries) + 1).toBe(MAX_ORDINARY_EMAIL_ATTEMPTS)
+  })
 })

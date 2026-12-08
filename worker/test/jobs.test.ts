@@ -785,6 +785,77 @@ describe('scheduled jobs', () => {
     }
   })
 
+  it('leaves inline digests to a daily run that is still sending', async () => {
+    const daily = Date.parse('2026-08-06T20:00:00Z')
+    const recipient = await member('inline_daily')
+    const digestId = 'inline-daily-today'
+    const job: EmailJob = {
+      to: 'inline_daily@example.test',
+      subject: 'Pending movement digest',
+      template: 'market-movement-bulk',
+      data: {},
+      origin: ORIGIN,
+    }
+    await env.DB.prepare(
+      `update private_users set data = json_set(
+         data, '$.notificationPreferences.market_movements', json('["email"]')
+       ) where id = ?`
+    )
+      .bind(recipient.id)
+      .run()
+    await seed('movement_digests', [
+      {
+        id: digestId,
+        day: '2026-08-06',
+        user_id: recipient.id,
+        email_job: job,
+        movement_ids: [],
+      },
+    ])
+    await env.DB.prepare(
+      `insert into scheduler_info (job_name, lease_until)
+       values ('send-unseen-notifications', ?)
+       on conflict (job_name) do update set lease_until = excluded.lease_until`
+    )
+      .bind(daily + 30 * MINUTE_MS)
+      .run()
+    const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
+    const inlineEnv: Env = {
+      ...workerEnv,
+      INSTANCE_URL: ORIGIN,
+      EMAIL_FROM: 'site@example.test',
+      EMAIL_DELIVERY: 'email',
+      EMAIL_QUEUE: undefined,
+      EMAIL: { send },
+    }
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(daily + 7 * MINUTE_MS)
+    try {
+      await fire(Date.now(), inlineEnv)
+      expect(send).not.toHaveBeenCalled()
+
+      // The daily run finished and released its lease.
+      await env.DB.prepare(
+        "update scheduler_info set lease_until = null where job_name = 'send-unseen-notifications'"
+      ).run()
+      clock.mockReturnValue(daily + 22 * MINUTE_MS)
+      await fire(Date.now(), inlineEnv)
+      expect(send).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ to: job.to, subject: job.subject })
+      )
+      expect(
+        await env.DB.prepare('select state from movement_digests where id = ?')
+          .bind(digestId)
+          .first()
+      ).toEqual({ state: 'sent' })
+      expect(await schedulerRow('recover-movement-digests')).toMatchObject({
+        last_slot: Date.now(),
+        last_error: null,
+      })
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
   it('runs the refusal repair Workflow against D1', async () => {
     const sendingAt = Date.now()
     const digestId = 'refusal-workflow-digest'

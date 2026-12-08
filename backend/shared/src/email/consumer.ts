@@ -36,8 +36,9 @@ const RETRY_DELAY_SECONDS = new Map([
 ])
 const EMAIL_MAX_AGE_MS = 14 * DAY_MS
 const EMAIL_CLAIM_RETENTION_MS = 15 * DAY_MS
-// One initial delivery and the ten retries configured in wrangler.jsonc.
-const MAX_ORDINARY_EMAIL_ATTEMPTS = 11
+// One initial delivery and the ten retries configured in wrangler.jsonc
+// (send.test.ts checks that they match).
+export const MAX_ORDINARY_EMAIL_ATTEMPTS = 11
 // Room for a claim's reply and the write that starts its send. A claim that
 // hasn't started by then may be taken by another delivery.
 export const QUEUED_EMAIL_CLAIM_LEASE_MS = 2 * D1_OPERATION_BUDGET_MS + 5000
@@ -110,7 +111,7 @@ async function handleOrdinaryEmail(
   const attempts = ordinaryEmailAttempts(message, job)
   const backoff = d1BackoffSeconds(attempts)
   if (attempts > MAX_ORDINARY_EMAIL_ATTEMPTS) {
-    await retryOrdinaryEmail(message, job, env, { delaySeconds: backoff })
+    await settleOverBudgetEmail(message, job, env, deliveryId)
     return
   }
 
@@ -149,6 +150,7 @@ async function handleOrdinaryEmail(
       if (existing?.retry_at != null) {
         await retryOrdinaryEmail(message, job, env, {
           delaySeconds: secondsUntil(existing.retry_at),
+          heldByAnother: true,
         })
       } else {
         log.warn('Queued email already claimed; dropping this copy', {
@@ -183,6 +185,7 @@ async function handleOrdinaryEmail(
       // Another delivery took the claim after this one's lease ran out.
       await retryOrdinaryEmail(message, job, env, {
         delaySeconds: Math.ceil(QUEUED_EMAIL_CLAIM_LEASE_MS / 1000),
+        heldByAnother: true,
       })
       return
     }
@@ -261,8 +264,58 @@ async function handleOrdinaryEmail(
 }
 
 /**
+ * An email over its budget is never sent. It goes to the dead-letter queue
+ * unless another delivery has already started it.
+ */
+async function settleOverBudgetEmail(
+  message: Message<QueuedEmail>,
+  job: QueuedEmailJob,
+  env: Env,
+  deliveryId: string
+) {
+  const attempts = ordinaryEmailAttempts(message, job)
+  let claim: { retry_at: number | null; claim_token: string } | null = null
+  try {
+    claim = await withTimeout(
+      createSupabaseDirectClient().oneOrNone<{
+        retry_at: number | null
+        claim_token: string
+      }>(
+        'select retry_at, claim_token from queued_email_deliveries where id = $1',
+        [deliveryId]
+      ),
+      D1_OPERATION_BUDGET_MS,
+      () => new Error('Timed out reading queued email claim')
+    )
+  } catch (err) {
+    log.warn('Could not read queued email claim', {
+      deliveryId,
+      ...sendFailureFields(err),
+    })
+  }
+  // A started claim stays sealed unless this copy carries its token, which
+  // means the email did not go out.
+  if (claim?.retry_at === null && claim.claim_token !== job.claimToken) {
+    log.warn('Queued email already claimed; dropping this copy', {
+      deliveryId,
+      attempt: attempts,
+    })
+    message.ack()
+    return
+  }
+  const heldUntil = claim?.retry_at
+  await retryOrdinaryEmail(message, job, env, {
+    delaySeconds: d1BackoffSeconds(attempts),
+    cooldownUntil:
+      heldUntil != null && heldUntil > Date.now() ? heldUntil : undefined,
+  })
+}
+
+/**
  * A claim token is carried only when this delivery knows the email did not
  * go out and D1 could not confirm a write that lets the original retry.
+ * When another delivery holds the email, a final attempt waits for it as a
+ * fresh copy, which settles over budget once the hold ends.
  */
 async function retryOrdinaryEmail(
   message: Message<QueuedEmail>,
@@ -272,14 +325,16 @@ async function retryOrdinaryEmail(
     delaySeconds: number
     cooldownUntil?: number
     claim?: { db: SupabaseDirectClient; token: string }
+    heldByAnother?: boolean
   }
 ) {
   const { claim, cooldownUntil } = options
   const cooldown = cooldownUntil == null ? 0 : secondsUntil(cooldownUntil)
   const delaySeconds = Math.max(options.delaySeconds, cooldown)
   const attempts = ordinaryEmailAttempts(message, job)
-  const exhausted = attempts >= MAX_ORDINARY_EMAIL_ATTEMPTS
-  if (!claim && !exhausted) {
+  const lastAttempt = attempts >= MAX_ORDINARY_EMAIL_ATTEMPTS
+  const exhausted = lastAttempt && !options.heldByAnother
+  if (!claim && !lastAttempt) {
     message.retry({ delaySeconds })
     return
   }
@@ -292,6 +347,12 @@ async function retryOrdinaryEmail(
     claimToken: claim?.token ?? job.claimToken,
   }
   const queue = exhausted ? env.EMAIL_DEAD_LETTERS : env.EMAIL_QUEUE
+  if (exhausted && !queue) {
+    log.error(
+      'Queued email retries exhausted, but EMAIL_DEAD_LETTERS is not bound',
+      { deliveryId: identity.deliveryId, attempt: attempts }
+    )
+  }
   try {
     if (await publishFresh(queue, body, exhausted ? cooldown : delaySeconds)) {
       if (exhausted) {

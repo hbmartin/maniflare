@@ -10,6 +10,7 @@ import {
   JobDeferredError,
   withTimeout,
 } from 'shared/jobs/budget'
+import type { JobName } from 'shared/jobs/catalog'
 import type { JobContext } from 'shared/jobs/run-job'
 import { log } from 'shared/monitoring/log'
 import { getContext } from 'shared/runtime/context'
@@ -75,6 +76,8 @@ const PENDING_DIGEST_DAYS = 3
 const RECOVERY_GRACE_MS = 30 * MINUTE_MS
 const PUBLICATION_LEASE_MS = 2 * MINUTE_MS
 const RECOVERY_BATCH_LIMIT = 500
+// The daily job that sends digests without an email queue.
+const DAILY_DIGEST_JOB: JobName = 'send-unseen-notifications'
 
 export const oldestPendingDigestDay = (now: number) =>
   instanceDateString(new Date(now - PENDING_DIGEST_DAYS * DAY_MS))
@@ -165,15 +168,21 @@ export async function queueMovementDigests(
     )
     return
   }
+  // When email is refused or unavailable, the rest stay pending and the
+  // recovery cron sends them once it goes through again.
   const cutoff = invocationDeadlineAt - INLINE_CLAIM_RESERVE_MS
   const waiting: { id: string; retryAt: number }[] = []
   for (const [index, id] of ids.entries()) {
     const pendingCount = ids.length - index + waiting.length
     if (Date.now() >= cutoff) throw deferral(pendingCount)
-    const result = await deliverInline(env, id, {
+    const result = await deliverMovementDigest(env, id, {
       invocationDeadlineAt,
       pendingCount,
     })
+    if (result?.kind === 'provider-retry') {
+      pauseForEmailDelivery(id, pendingCount)
+      return
+    }
     if (result) waiting.push({ id, retryAt: result.retryAt })
   }
   // Recheck waiting digests once each, in order of their next attempt. One
@@ -186,9 +195,15 @@ export async function queueMovementDigests(
     const delay = retryAt - Date.now()
     if (delay > 0) await sleep(delay)
     if (Date.now() >= cutoff) throw deferral(rest)
-    if (
-      await deliverInline(env, id, { invocationDeadlineAt, pendingCount: rest })
-    ) {
+    const result = await deliverMovementDigest(env, id, {
+      invocationDeadlineAt,
+      pendingCount: rest,
+    })
+    if (result?.kind === 'provider-retry') {
+      pauseForEmailDelivery(id, rest)
+      return
+    }
+    if (result) {
       log.warn('Movement digest still waits for an older claim', {
         digestId: id,
       })
@@ -196,6 +211,12 @@ export async function queueMovementDigests(
     }
   }
 }
+
+const pauseForEmailDelivery = (digestId: string, pending: number) =>
+  log.warn(
+    'Movement digests paused for email delivery; the recovery cron sends the rest',
+    { digestId, pending }
+  )
 
 async function publishMovementDigests(
   queue: NonNullable<Env['EMAIL_QUEUE']>,
@@ -350,16 +371,23 @@ async function recoverInlineDigests(env: Env, invocationDeadlineAt: number) {
   const cutoff = invocationDeadlineAt - INLINE_CLAIM_RESERVE_MS
   if (now >= cutoff - D1_OPERATION_BUDGET_MS) return
 
+  // While the daily run is sending, leave its digests to it rather than
+  // double the send rate. Its lease lapses on its own if the run dies.
   const db = createSupabaseDirectClient()
   const ids = await db.map(
     `select id from movement_digests where ${readyPendingDigest}
      and not exists (select 1 ${liveOlderClaims})
+     and not exists (
+       select 1 from scheduler_info
+       where job_name = $5 and coalesce(lease_until, 0) > $2
+     )
      order by day, id limit $4`,
     [
       oldestPendingDigestDay(now),
       now,
       now - CLAIM_EXPIRY_MS,
       RECOVERY_BATCH_LIMIT,
+      DAILY_DIGEST_JOB,
     ],
     (row) => row.id as string
   )
@@ -392,16 +420,6 @@ const deferral = (count: number) =>
 type InlineDigestBudget = {
   invocationDeadlineAt: number
   pendingCount: number
-}
-
-async function deliverInline(env: Env, id: string, budget: InlineDigestBudget) {
-  const result = await deliverMovementDigest(env, id, budget)
-  if (result?.kind === 'provider-retry') {
-    throw new Error(
-      'Movement digests deferred: email is rate limited or unavailable; the rest stay pending for the next run'
-    )
-  }
-  return result
 }
 
 async function finishDigest(

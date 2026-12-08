@@ -1315,25 +1315,45 @@ describeSqlite('unseen market movement SQL', () => {
     return { send, started }
   }
 
-  it('leaves an inline digest refused by the provider after 30 seconds pending', async () => {
-    addEmailSubscriber()
+  it('leaves inline digests pending for the recovery cron once the provider refuses one after 30 seconds', async () => {
+    addEmailSubscriber('fan')
     insertDigest('fan')
+    addEmailSubscriber('pal')
+    insertDigest('pal')
     const { send, started } = refusedAfter(31_000)
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
 
     jest.useFakeTimers({ doNotFake: [...REAL_IO_TIMERS] })
     try {
-      const run = expect(
-        inlineQueue(send, ['fan'], Date.now() + 14 * MINUTE_MS)
-      ).rejects.toThrow(
-        'Movement digests deferred: email is rate limited or unavailable'
-      )
+      const run = inlineQueue(send, ['fan', 'pal'], Date.now() + 14 * MINUTE_MS)
       await started
       jest.advanceTimersByTime(31_000)
       await run
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls.map(([line]) => JSON.parse(line))).toContainEqual(
+        expect.objectContaining({
+          message:
+            'Movement digests paused for email delivery; the recovery cron sends the rest',
+          digestId: 'fan',
+          pending: 2,
+        })
+      )
     } finally {
       jest.useRealTimers()
+      warn.mockRestore()
     }
-    expect(digestStates()).toEqual([{ id: 'fan', state: 'pending' }])
+    expect(digestStates()).toEqual([
+      { id: 'fan', state: 'pending' },
+      { id: 'pal', state: 'pending' },
+    ])
+    expect(
+      t.query(
+        'select id, retry_not_before_at is not null as cooling from movement_digests order by id'
+      )
+    ).toEqual([
+      { id: 'fan', cooling: 1 },
+      { id: 'pal', cooling: 0 },
+    ])
   })
 
   it('backs off a queued digest it could not process, so D1 trouble does not use up its retries', async () => {
@@ -1567,7 +1587,8 @@ describeSqlite('unseen market movement SQL', () => {
         )
         if (sends) {
           // The extended reserve leaves enough time for Workflow creation.
-          await expect(run).rejects.toThrow('rate limited or unavailable')
+          // The refusal leaves the digest for the recovery cron.
+          await expect(run).resolves.toBeUndefined()
           expect(create).toHaveBeenCalledTimes(1)
         } else {
           await expect(run).rejects.toThrow(
