@@ -1,9 +1,13 @@
 import type { MessageBatch } from '@cloudflare/workers-types'
 
+import { QUEUE_CONSUMER_WALL_TIME_MS } from 'shared/jobs/budget'
 import { log } from 'shared/monitoring/log'
 import type { Env } from 'shared/runtime/env'
 import { deliverEmail, sendFailureFields, type QueuedEmail } from './send'
-import { deliverMovementDigest } from './movement-digests'
+import {
+  deliverMovementDigest,
+  QUEUED_DIGEST_RESERVE_MS,
+} from './movement-digests'
 
 // Email Service error codes worth trying again, and after how long. Any
 // other code (a bad address, a refused recipient, too large) won't succeed
@@ -19,7 +23,15 @@ export async function handleEmailBatch(
   batch: MessageBatch<QueuedEmail>,
   env: Env
 ) {
+  // Hand back what's left rather than start a send the invocation can't
+  // finish: a batch killed at its time limit retries every unacked message.
+  const stopAt =
+    Date.now() + QUEUE_CONSUMER_WALL_TIME_MS - QUEUED_DIGEST_RESERVE_MS
   for (const message of batch.messages) {
+    if (Date.now() >= stopAt) {
+      message.retry()
+      continue
+    }
     const job = message.body
     if ('digestId' in job) {
       try {
@@ -56,7 +68,8 @@ export async function handleEmailBatch(
           digestId: job.digestId,
           ...sendFailureFields(err),
         })
-        message.retry()
+        // Back off, so a short D1 outage doesn't use up every retry.
+        message.retry({ delaySeconds: 30 * message.attempts })
       }
       continue
     }

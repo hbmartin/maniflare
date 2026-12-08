@@ -42,7 +42,8 @@ const { queueMovementDigests: queueReal } = jest.requireActual<
 >('shared/email/movement-digests')
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
-const INLINE_CLAIM_RESERVE_MS = 125_000
+// A claim (30s), a send (2 minutes), its outcome (30s) and the scheduler's.
+const INLINE_CLAIM_RESERVE_MS = 215_000
 const REAL_IO_TIMERS = [
   'Date',
   'hrtime',
@@ -379,14 +380,15 @@ describeSqlite('unseen market movement SQL', () => {
 
     jest.useFakeTimers({ doNotFake: [...REAL_IO_TIMERS] })
     try {
-      const deferred = expect(publish()).rejects.toThrow(
-        new JobDeferredError(
-          'Movement digests deferred at the time limit (1 pending)'
-        )
-      )
+      // A hung producer is reported as a failure, not as the time limit.
+      const failed = expect(publish()).rejects.toMatchObject({
+        name: 'Error',
+        message:
+          'Timed out publishing movement digests to the email queue (1 pending)',
+      })
       await started
       jest.advanceTimersByTime(30_000)
-      await deferred
+      await failed
       expect(
         await pruneAndListPendingMovementDigests(t.db, day, queueRunId)
       ).toEqual(['fan'])
@@ -400,17 +402,32 @@ describeSqlite('unseen market movement SQL', () => {
       [[{ body: { digestId: 'fan' } }]],
       [[{ body: { digestId: 'fan' } }]],
     ])
-    expect(
-      await pruneAndListPendingMovementDigests(t.db, day, queueRunId)
-    ).toEqual([])
-    expect(
-      await pruneAndListPendingMovementDigests(t.db, day, 'later-run')
-    ).toEqual(['fan'])
     for (const [batch] of sendBatch.mock.calls) {
       const message = await consumeDigest(env, batch[0].body.digestId)
       expect(message.ack).toHaveBeenCalledTimes(1)
     }
     expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('lists digests this run already published last, not never', async () => {
+    addEmailSubscriber('a')
+    insertDigest('a', { queue_published_run_id: 'run' })
+    addEmailSubscriber('b')
+    insertDigest('b')
+    const day = instanceDateString(new Date(NOW))
+
+    // A retry of the run reaches what it didn't publish first, then publishes
+    // again what's still pending, in case its message went to the DLQ.
+    expect(await pruneAndListPendingMovementDigests(t.db, day, 'run')).toEqual([
+      'b',
+      'a',
+    ])
+    // Another run, or the inline path, keeps the usual order.
+    for (const runId of ['later-run', undefined]) {
+      expect(
+        await pruneAndListPendingMovementDigests(t.db, day, runId)
+      ).toEqual(['a', 'b'])
+    }
   })
 
   it("queues only each member's latest unexpired digest", async () => {
@@ -828,7 +845,7 @@ describeSqlite('unseen market movement SQL', () => {
     }
   })
 
-  it('gives up on a send after 30 seconds, records it as uncertain and goes on', async () => {
+  it('gives up on a send after 2 minutes, records it as uncertain and goes on', async () => {
     addEmailSubscriber('slow')
     insertDigest('slow')
     addEmailSubscriber('next')
@@ -850,7 +867,7 @@ describeSqlite('unseen market movement SQL', () => {
         Date.now() + 14 * MINUTE_MS
       )
       await started
-      jest.advanceTimersByTime(30 * 1000 - 1)
+      jest.advanceTimersByTime(2 * MINUTE_MS - 1)
       await Promise.resolve()
       expect(send).toHaveBeenCalledTimes(1)
       jest.advanceTimersByTime(1)
@@ -865,11 +882,38 @@ describeSqlite('unseen market movement SQL', () => {
     ])
   })
 
-  it('retries a queued digest refused by the provider after 30 seconds', async () => {
+  it('gives up on a queued send after 2 minutes, records it as uncertain and acks', async () => {
     addEmailSubscriber()
-    market('q', 1)
-    movement('late', 'q', HOUR_MS, false, 0.6)
-    insertDigest('fan', { movement_ids: ['late'] })
+    insertDigest('fan')
+    let sendStarted = () => {}
+    const started = new Promise<void>((resolve) => (sendStarted = resolve))
+    const send = jest.fn(() => {
+      sendStarted()
+      return new Promise<never>(() => {})
+    })
+
+    jest.useFakeTimers({ doNotFake: [...REAL_IO_TIMERS] })
+    try {
+      const run = consumeDigest(
+        { ...t.run(getEnv), EMAIL_FROM: 'site@example.test', EMAIL: { send } },
+        'fan'
+      )
+      await started
+      jest.advanceTimersByTime(2 * MINUTE_MS - 1)
+      await Promise.resolve()
+      expect(digestStates()).toEqual([{ id: 'fan', state: 'sending' }])
+      jest.advanceTimersByTime(1)
+      const message = await run
+      expect(message.ack).toHaveBeenCalledTimes(1)
+      expect(message.retry).not.toHaveBeenCalled()
+    } finally {
+      jest.useRealTimers()
+    }
+    expect(digestStates()).toEqual([{ id: 'fan', state: 'uncertain' }])
+  })
+
+  // A send the provider refuses as rate limited after `ms`.
+  const refusedAfter = (ms: number) => {
     let sendStarted = () => {}
     const started = new Promise<void>((resolve) => (sendStarted = resolve))
     const send = jest.fn(() => {
@@ -878,9 +922,63 @@ describeSqlite('unseen market movement SQL', () => {
         code: 'E_RATE_LIMIT_EXCEEDED',
       })
       return new Promise<never>((_, reject) =>
-        setTimeout(() => reject(refusal), 31_000)
+        setTimeout(() => reject(refusal), ms)
       )
     })
+    return { send, started }
+  }
+
+  it('leaves an inline digest refused by the provider after 30 seconds pending', async () => {
+    addEmailSubscriber()
+    insertDigest('fan')
+    const { send, started } = refusedAfter(31_000)
+
+    jest.useFakeTimers({ doNotFake: [...REAL_IO_TIMERS] })
+    try {
+      const run = expect(
+        inlineQueue(send, ['fan'], Date.now() + 14 * MINUTE_MS)
+      ).rejects.toThrow(
+        'Movement digests deferred: email is rate limited or unavailable'
+      )
+      await started
+      jest.advanceTimersByTime(31_000)
+      await run
+    } finally {
+      jest.useRealTimers()
+    }
+    expect(digestStates()).toEqual([{ id: 'fan', state: 'pending' }])
+  })
+
+  it('backs off a queued digest it could not process, so D1 trouble does not use up its retries', async () => {
+    addEmailSubscriber()
+    insertDigest('fan')
+    const send = jest.fn()
+    const d1Down = jest
+      .spyOn(t.db, 'multi')
+      .mockRejectedValueOnce(new Error('D1_ERROR: Network connection lost'))
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const message = await consumeDigest(
+        { ...t.run(getEnv), EMAIL_FROM: 'site@example.test', EMAIL: { send } },
+        'fan',
+        3
+      )
+      expect(message.retry).toHaveBeenCalledWith({ delaySeconds: 90 })
+      expect(message.ack).not.toHaveBeenCalled()
+    } finally {
+      d1Down.mockRestore()
+      error.mockRestore()
+    }
+    expect(send).not.toHaveBeenCalled()
+    expect(digestStates()).toEqual([{ id: 'fan', state: 'pending' }])
+  })
+
+  it('retries a queued digest refused by the provider after 30 seconds', async () => {
+    addEmailSubscriber()
+    market('q', 1)
+    movement('late', 'q', HOUR_MS, false, 0.6)
+    insertDigest('fan', { movement_ids: ['late'] })
+    const { send, started } = refusedAfter(31_000)
 
     jest.useFakeTimers({ doNotFake: [...REAL_IO_TIMERS] })
     try {
@@ -921,8 +1019,9 @@ describeSqlite('unseen market movement SQL', () => {
           clock.mockReturnValue(Date.now() + delay)
           return result
         })
+      // A send that finishes just inside its 2-minute timeout.
       const send = jest.fn(async () => {
-        clock.mockReturnValue(Date.now() + 29_000)
+        clock.mockReturnValue(Date.now() + 119_000)
         return { messageId: 'sent' }
       })
       try {

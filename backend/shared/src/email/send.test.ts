@@ -1,7 +1,9 @@
+import { QUEUE_CONSUMER_WALL_TIME_MS } from 'shared/jobs/budget'
 import { runWithContext } from 'shared/runtime/context'
 import { htmlToText } from './html'
 import type { Env } from 'shared/runtime/env'
 import { handleEmailBatch } from './consumer'
+import { QUEUED_DIGEST_RESERVE_MS } from './movement-digests'
 import {
   deliverEmail,
   EmailConfigurationError,
@@ -349,5 +351,28 @@ describe('handleEmailBatch', () => {
       'network@example.test': { delaySeconds: 60 },
       'malformed@example.test': 'ack',
     })
+  })
+
+  it('hands back the rest of a batch near its time limit without sending it', async () => {
+    const start = Date.now()
+    const stopAt =
+      start + QUEUE_CONSUMER_WALL_TIME_MS - QUEUED_DIGEST_RESERVE_MS
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(start)
+    const send = jest.fn(async () => {
+      clock.mockReturnValue(stopAt)
+      return { messageId: 'x' }
+    })
+    try {
+      const { env } = fakeEnv({ EMAIL: { send } as unknown as Env['EMAIL'] })
+      const messages = [message(job()), message(job({ to: 'bo@example.test' }))]
+      await handleEmailBatch({ messages } as never, env)
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(messages.map((m) => (m.acked ? 'ack' : m.retried))).toEqual([
+        'ack',
+        {},
+      ])
+    } finally {
+      clock.mockRestore()
+    }
   })
 })

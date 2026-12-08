@@ -20,7 +20,9 @@ import {
 } from './send'
 
 const CLAIM_TIMEOUT_MS = 10 * MINUTE_MS
-const DIGEST_SEND_TIMEOUT_MS = 30 * 1000
+// Long enough for a slow refusal to come back and be retried, and well
+// inside the claim timeout, so a claim never outlives its send.
+const DIGEST_SEND_TIMEOUT_MS = 2 * MINUTE_MS
 const QUEUE_PUBLISH_TIMEOUT_MS = 30 * 1000
 const QUEUE_BATCH_SIZE = 50
 // D1 caps a query or batch at 30s. Leave that much time for the scheduler's
@@ -32,6 +34,12 @@ const INLINE_SEND_RESERVE_MS =
 const INLINE_CLAIM_RESERVE_MS = D1_OPERATION_BUDGET_MS + INLINE_SEND_RESERVE_MS
 const QUEUE_BATCH_RESERVE_MS =
   QUEUE_PUBLISH_TIMEOUT_MS + D1_OPERATION_BUDGET_MS + SCHEDULER_RESERVE_MS
+/**
+ * Room in a queue consumer's invocation to claim and send a digest, then
+ * record the outcome: two D1 operations around one send.
+ */
+export const QUEUED_DIGEST_RESERVE_MS =
+  2 * D1_OPERATION_BUDGET_MS + DIGEST_SEND_TIMEOUT_MS + 5000
 // A member gets at most one digest every 12 hours.
 const DIGEST_GAP_MS = 12 * HOUR_MS
 
@@ -49,14 +57,17 @@ export async function pruneAndListPendingMovementDigests(
 ) {
   // Members whose last digest went out longest ago, or never, come first, so
   // a run that stops at its time limit doesn't leave out the same ones daily.
+  // A retry of the same run publishes what it didn't reach first, then again
+  // what it published that's still pending, in case that message was lost.
+  // The claim makes sure a digest published twice is sent once.
   const [, pending] = await db.multi<{ id: string }>(
     `update movement_digests set state = 'failed', email_job = 'null'
      where state = 'pending' and (day < $1 or ${newerDigestExists});
      select d.id from movement_digests d
      left join private_users pu on pu.id = d.user_id
      where d.state = 'pending' and d.day >= $1
-       and ($2 is null or d.queue_published_run_id is not $2)
-     order by pu.last_movement_digest_outcome_at nulls first, d.day, d.user_id`,
+     order by ($2 is not null and d.queue_published_run_id is $2),
+       pu.last_movement_digest_outcome_at nulls first, d.day, d.user_id`,
     [oldestDay, queueRunId ?? null]
   )
   return pending.map(({ id }) => id)
@@ -96,12 +107,17 @@ export async function queueMovementDigests(
     let remaining = ids.length
     for (const batch of chunk(ids, QUEUE_BATCH_SIZE)) {
       if (Date.now() >= cutoff) throw deferral(remaining)
+      // A hung producer is a failure, not the time limit: report it as one.
+      // The Workflow retries it either way.
       await withTimeout(
         env.EMAIL_QUEUE.sendBatch(
           batch.map((digestId) => ({ body: { digestId } }))
         ),
         QUEUE_PUBLISH_TIMEOUT_MS,
-        () => deferral(remaining)
+        () =>
+          new Error(
+            `Timed out publishing movement digests to the email queue (${remaining} pending)`
+          )
       )
       // The consumer may already be processing the accepted messages. Keep
       // the checkpoint even if it has claimed a digest or is about to retry it.
@@ -287,16 +303,11 @@ export async function deliverMovementDigest(
   }
 
   try {
-    const send = deliverEmail(env, job)
-    if (inlineBudget) {
-      await withTimeout(
-        send,
-        DIGEST_SEND_TIMEOUT_MS,
-        () => new Error('Email send timed out')
-      )
-    } else {
-      await send
-    }
+    await withTimeout(
+      deliverEmail(env, job),
+      DIGEST_SEND_TIMEOUT_MS,
+      () => new Error('Email send timed out')
+    )
   } catch (err) {
     const code = err instanceof Error && 'code' in err ? err.code : undefined
     if (
@@ -342,12 +353,15 @@ async function withTimeout<T>(
   timeoutMs: number,
   timeoutError: () => Error
 ) {
+  const settled = Promise.resolve(operation)
+  // A failure after the timeout changes nothing the caller already decided.
+  settled.catch(() => {})
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(timeoutError()), timeoutMs)
   })
   try {
-    return await Promise.race([operation, timeout])
+    return await Promise.race([settled, timeout])
   } finally {
     clearTimeout(timer)
   }

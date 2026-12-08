@@ -7,6 +7,8 @@ import { MINUTE_MS } from 'common/util/time'
 export const CRON_WALL_TIME_MS = 15 * MINUTE_MS
 /** The jobs Workflow's step timeout. */
 export const WORKFLOW_STEP_TIMEOUT_MS = 30 * MINUTE_MS
+/** A queue consumer invocation's wall-time limit. */
+export const QUEUE_CONSUMER_WALL_TIME_MS = 15 * MINUTE_MS
 
 /**
  * A run that stopped at its time limit on purpose, leaving work for a later

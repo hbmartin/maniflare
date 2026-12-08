@@ -443,10 +443,11 @@ describe('scheduled jobs', () => {
 
     const clock = vi.spyOn(Date, 'now').mockReturnValue(invokedAt)
     // Advance through background setup and the first send without real waits.
+    // The job starts just inside the inline cutoff, 3m35s before the limit.
     const origin = vi
       .fn(() => ORIGIN)
       .mockImplementationOnce(() => {
-        clock.mockReturnValue(invokedAt + 12 * MINUTE_MS)
+        clock.mockReturnValue(invokedAt + 11 * MINUTE_MS)
         return ORIGIN
       })
     const send = vi.fn(async () => {
@@ -476,7 +477,7 @@ describe('scheduled jobs', () => {
       ])
       expect(await schedulerRow('send-unseen-notifications')).toMatchObject({
         last_slot: scheduledTime,
-        last_start_time: invokedAt + 12 * MINUTE_MS,
+        last_start_time: invokedAt + 11 * MINUTE_MS,
         lease_until: null,
         last_error: 'Movement digests deferred at the time limit (1 pending)',
       })
@@ -543,10 +544,11 @@ describe('scheduled jobs', () => {
       },
     } as unknown as WorkflowStep
 
+    const ctx = createExecutionContext()
     try {
       await expect(
         JobWorkflow.prototype.run.call(
-          { ctx: createExecutionContext(), env: workflowEnv },
+          { ctx, env: workflowEnv },
           {
             payload: { job, startedAt },
             timestamp: new Date(startedAt),
@@ -556,15 +558,20 @@ describe('scheduled jobs', () => {
           step
         )
       ).resolves.toBe('done')
+      // The retry publishes the digest it didn't reach first, then again the
+      // 50 still pending, since nothing consumed their messages.
+      const body = (digestId: string) => ({ body: { digestId } })
       expect(sendBatch.mock.calls).toEqual([
-        [ids.slice(0, 50).map((digestId) => ({ body: { digestId } }))],
-        [[{ body: { digestId: ids[50] } }]],
+        [ids.slice(0, 50).map(body)],
+        [[ids[50], ...ids.slice(0, 49)].map(body)],
+        [[body(ids[49])]],
       ])
       expect(await schedulerRow(job)).toMatchObject({
         last_error: null,
         lease_until: null,
       })
     } finally {
+      await waitOnExecutionContext(ctx)
       clock.mockRestore()
     }
   })
