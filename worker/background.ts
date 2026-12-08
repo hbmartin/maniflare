@@ -103,9 +103,11 @@ export class JobWorkflow extends WorkflowEntrypoint<Env, JobWorkflowParams> {
             )
         )
       } catch (err) {
+        // A D1 error, which doesn't quote the email.
         log.error('Movement digest refusal repair failed', {
           digestId: payload.digestId,
           instanceId: event.instanceId,
+          err,
         })
         throw err
       }

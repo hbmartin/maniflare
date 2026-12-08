@@ -134,6 +134,13 @@
       "when": 1796746692401,
       "tag": "0018_movement_digest_recovery",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1796749459228,
+      "tag": "0019_movement_digest_publication_backfill",
+      "breakpoints": true
     }
   ]
 }

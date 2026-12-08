@@ -324,7 +324,47 @@ describe('scheduled jobs', () => {
     )
   })
 
-  it('accounts for startup time and uses the queued origin without reading KV', async () => {
+  it('renders a queued email with the origin it was queued from, without reading KV', async () => {
+    const before = logsOf('email').length
+    const kvGet = vi.fn()
+    const batch = createMessageBatch<EmailJob>('maniflare-email', [
+      {
+        id: 'queued-origin',
+        timestamp: new Date(),
+        attempts: 1,
+        body: {
+          to: 'alice@example.test',
+          subject: 'Your question has closed',
+          template: 'market-close',
+          data: {
+            name: 'Alice',
+            question: 'Will it?',
+            volume: 'M100',
+            url: 'https://maniflare.test/alice/will-it',
+          },
+          origin: 'https://queued.example',
+        },
+      },
+    ])
+    const ctx = createExecutionContext()
+    await worker.queue(
+      batch,
+      {
+        ...workerEnv,
+        INSTANCE_URL: undefined,
+        KV: { get: kvGet } as unknown as Env['KV'],
+      },
+      ctx
+    )
+    expect((await getQueueResult(batch, ctx)).explicitAcks).toEqual([
+      'queued-origin',
+    ])
+    expect(kvGet).not.toHaveBeenCalled()
+    const [logged] = logsOf('email').slice(before)
+    expect(logged.text).toContain('https://queued.example')
+  })
+
+  it('accounts for startup time and hands back a message at the cutoff without reading KV', async () => {
     const start = Date.now()
     const cutoff =
       start + QUEUE_CONSUMER_WALL_TIME_MS - QUEUED_DIGEST_RESERVE_MS
@@ -334,6 +374,7 @@ describe('scheduled jobs', () => {
       .mockReturnValueOnce(start)
     const kvGet = vi.fn()
     const send = vi.fn()
+    const publish = vi.fn()
     const batch = createMessageBatch<EmailJob>('maniflare-email', [
       {
         id: 'at-cutoff',
@@ -357,12 +398,17 @@ describe('scheduled jobs', () => {
           INSTANCE_URL: undefined,
           KV: { get: kvGet } as unknown as Env['KV'],
           EMAIL: { send },
+          EMAIL_QUEUE: { send: publish, sendBatch: vi.fn(), metrics: vi.fn() },
         },
         ctx
       )
       const outcome = await getQueueResult(batch, ctx)
-      expect(outcome.explicitAcks).toEqual([])
-      expect(outcome.retryMessages).toEqual([{ msgId: 'at-cutoff' }])
+      // A fresh message, so being left out doesn't use up a retry.
+      expect(outcome.explicitAcks).toEqual(['at-cutoff'])
+      expect(outcome.retryMessages).toEqual([])
+      expect(publish).toHaveBeenCalledWith(batch.messages[0].body, {
+        delaySeconds: 30,
+      })
       expect(kvGet).not.toHaveBeenCalled()
       expect(send).not.toHaveBeenCalled()
     } finally {
@@ -493,11 +539,13 @@ describe('scheduled jobs', () => {
 
     const clock = vi.spyOn(Date, 'now').mockReturnValue(invokedAt)
     // Advance through background setup and the first send without real waits.
-    // The job starts just inside the inline cutoff, 3m35s before the limit.
+    // The job starts 4m30s before the limit, just inside the inline cutoff
+    // (4m05s).
+    const startedAt = invokedAt + 10.5 * MINUTE_MS
     const origin = vi
       .fn(() => ORIGIN)
       .mockImplementationOnce(() => {
-        clock.mockReturnValue(invokedAt + 11 * MINUTE_MS)
+        clock.mockReturnValue(startedAt)
         return ORIGIN
       })
     const send = vi.fn(async () => {
@@ -527,7 +575,7 @@ describe('scheduled jobs', () => {
       ])
       expect(await schedulerRow('send-unseen-notifications')).toMatchObject({
         last_slot: scheduledTime,
-        last_start_time: invokedAt + 11 * MINUTE_MS,
+        last_start_time: startedAt,
         lease_until: null,
         last_error: 'Movement digests deferred at the time limit (1 pending)',
       })

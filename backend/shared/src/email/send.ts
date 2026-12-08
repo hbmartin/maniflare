@@ -33,7 +33,12 @@ export type EmailJob = {
   origin: string
 }
 
-export type QueuedEmail = EmailJob | { digestId: string }
+/** A refused digest's claim that couldn't be reset when it was refused. */
+export type DigestClaimRepair = { sendingAt: number; retryNotBeforeAt: number }
+
+export type DigestMessage = { digestId: string; repair?: DigestClaimRepair }
+
+export type QueuedEmail = EmailJob | DigestMessage
 
 export const DEFAULT_INSTANCE_NAME = 'Maniflare'
 
@@ -53,6 +58,14 @@ export class EmailConfigurationError extends Error {
   constructor(readonly missingBinding: 'EMAIL') {
     super(`Email Sending requires ${missingBinding}`)
     this.name = 'EmailConfigurationError'
+  }
+}
+
+/** A send gave no answer in time. It may still have gone out. */
+export class EmailSendTimeoutError extends Error {
+  constructor() {
+    super('Email send timed out')
+    this.name = 'EmailSendTimeoutError'
   }
 }
 
