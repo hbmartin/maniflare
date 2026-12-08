@@ -14,6 +14,7 @@ import {
 } from 'shared/email/movement-digests'
 import type { DigestClaimRepair, EmailJob } from 'shared/email/send'
 import {
+  D1_OPERATION_BUDGET_MS,
   JobDeferredError,
   QUEUE_CONSUMER_WALL_TIME_MS,
 } from 'shared/jobs/budget'
@@ -52,8 +53,10 @@ const { queueMovementDigests: queueReal } = jest.requireActual<
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
 // A claim (30s), a send (2 minutes), its outcome (30s), a hand-off of a
-// failed refusal write (30s), a final reset/handoff (20s) and the scheduler's.
-const INLINE_CLAIM_RESERVE_MS = 265_000
+// failed refusal write (30s), a final reset/handoff (20s), the scheduler's
+// outcome write (35s), and releasing the shared lease (30s).
+const INLINE_CLAIM_RESERVE_MS = 295_000
+const INLINE_START_RESERVE_MS = INLINE_CLAIM_RESERVE_MS + D1_OPERATION_BUDGET_MS
 const REAL_IO_TIMERS = [
   'Date',
   'hrtime',
@@ -1544,7 +1547,7 @@ describeSqlite('unseen market movement SQL', () => {
 
   it.each([
     { deadlineInMs: 215_001, sends: false },
-    { deadlineInMs: INLINE_CLAIM_RESERVE_MS + 1, sends: true },
+    { deadlineInMs: INLINE_START_RESERVE_MS + 1, sends: true },
   ])(
     'starts an inline send only with time to hand off a slow refusal ($deadlineInMs ms left)',
     async ({ deadlineInMs, sends }) => {
@@ -1560,11 +1563,15 @@ describeSqlite('unseen market movement SQL', () => {
           if (sql.includes('returning email_job')) advance(29_999)
           return result
         })
+      const oneOrNone = t.db.oneOrNone.bind(t.db)
       const reset = jest
         .spyOn(t.db, 'oneOrNone')
-        .mockImplementationOnce(async () => {
-          advance(31_000)
-          throw new Error('D1 reply lost')
+        .mockImplementation(async (sql, values) => {
+          if (sql.startsWith('update movement_digests set')) {
+            advance(31_000)
+            throw new Error('D1 reply lost')
+          }
+          return oneOrNone(sql, values)
         })
       const send = jest.fn(async () => {
         advance(119_999)
@@ -1686,12 +1693,21 @@ describeSqlite('unseen market movement SQL', () => {
         return { messageId: 'sent' }
       })
       try {
-        const deadline = NOW + INLINE_CLAIM_RESERVE_MS + 1000
+        const sendDeadline = NOW + INLINE_CLAIM_RESERVE_MS + 1000
+        const deadline = sendDeadline + D1_OPERATION_BUDGET_MS
+        const oneOrNone = t.db.oneOrNone.bind(t.db)
+        const lease = jest
+          .spyOn(t.db, 'oneOrNone')
+          .mockImplementationOnce(async (sql, values) => {
+            const acquired = await oneOrNone(sql, values)
+            clock.mockReturnValue(NOW + D1_OPERATION_BUDGET_MS)
+            return acquired
+          })
         const run = inlineQueue(send, ['fan'], deadline)
         if (claimMs === 29_000) {
           await run
           expect(send).toHaveBeenCalledTimes(1)
-          expect(Date.now()).toBe(deadline - 88_000)
+          expect(Date.now()).toBe(deadline - 118_000)
           expect(digestStates()).toEqual([{ id: 'fan', state: 'sent' }])
         } else {
           await expect(run).rejects.toThrow(
@@ -1704,12 +1720,61 @@ describeSqlite('unseen market movement SQL', () => {
             t.query('select state, sending_at from movement_digests')
           ).toEqual([{ state: 'pending', sending_at: null }])
         }
+        lease.mockRestore()
       } finally {
         slowDb.mockRestore()
         clock.mockRestore()
       }
     }
   )
+
+  it('can take over an expired inline lease and release only its own lease', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const leaseKey = 'inline-movement-digest-delivery'
+    try {
+      addEmailSubscriber('fan')
+      insertDigest('fan')
+      t.insert('scheduler_info', {
+        job_name: leaseKey,
+        lease_until: NOW + MINUTE_MS,
+        lease_owner: 'abandoned',
+      })
+      const readLease = () =>
+        t.db.manyOrNone(
+          'select lease_owner, lease_until from scheduler_info where job_name = $1',
+          [leaseKey]
+        )
+      const send = jest.fn(async () => {
+        expect(await readLease()).toEqual([
+          {
+            lease_owner: expect.not.stringMatching(/^abandoned$/),
+            lease_until: NOW + 15 * MINUTE_MS + D1_OPERATION_BUDGET_MS,
+          },
+        ])
+        // A successor takes the lease after expiry before this release runs.
+        const successorUntil = NOW + 30 * MINUTE_MS
+        clock.mockReturnValue(NOW + 16 * MINUTE_MS)
+        await t.db.none(
+          'update scheduler_info set lease_owner = $1, lease_until = $2 where job_name = $3',
+          ['successor', successorUntil, leaseKey]
+        )
+        return { messageId: 'sent' }
+      })
+
+      await inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS)
+      expect(send).not.toHaveBeenCalled()
+      clock.mockReturnValue(NOW + MINUTE_MS)
+      await inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS)
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(await readLease()).toEqual([
+        { lease_owner: 'successor', lease_until: NOW + 30 * MINUTE_MS },
+      ])
+    } finally {
+      clock.mockRestore()
+      warn.mockRestore()
+    }
+  })
 
   it('lists members whose last digest went out longest ago, or never, first', async () => {
     const yesterday = instanceDateString(new Date(NOW - DAY_MS))

@@ -46,6 +46,8 @@ export type QueuedEmailJob = EmailJob & {
   previousAttempts?: number
   /** A claim this copy may reopen: its sender knows the email was not sent. */
   claimToken?: string
+  /** Resolve contention after the final attempt without starting a send. */
+  settleOnly?: true
 }
 
 export type QueuedEmail = QueuedEmailJob | DigestMessage

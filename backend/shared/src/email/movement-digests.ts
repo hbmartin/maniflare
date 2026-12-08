@@ -9,8 +9,8 @@ import {
   D1_OPERATION_BUDGET_MS,
   JobDeferredError,
   withTimeout,
+  WORKFLOW_STEP_TIMEOUT_MS,
 } from 'shared/jobs/budget'
-import type { JobName } from 'shared/jobs/catalog'
 import type { JobContext } from 'shared/jobs/run-job'
 import { log } from 'shared/monitoring/log'
 import { getContext } from 'shared/runtime/context'
@@ -76,8 +76,8 @@ const PENDING_DIGEST_DAYS = 3
 const RECOVERY_GRACE_MS = 30 * MINUTE_MS
 const PUBLICATION_LEASE_MS = 2 * MINUTE_MS
 const RECOVERY_BATCH_LIMIT = 500
-// The daily job that sends digests without an email queue.
-const DAILY_DIGEST_JOB: JobName = 'send-unseen-notifications'
+// An internal scheduler_info key shared by both inline senders.
+const INLINE_DIGEST_LEASE = 'inline-movement-digest-delivery'
 
 export const oldestPendingDigestDay = (now: number) =>
   instanceDateString(new Date(now - PENDING_DIGEST_DAYS * DAY_MS))
@@ -168,6 +168,23 @@ export async function queueMovementDigests(
     )
     return
   }
+  const deadlineAt = inlineInvocationDeadline(invocationDeadlineAt)
+  // Reserve a D1 operation for acquiring the lease and another for releasing it.
+  if (
+    Date.now() >=
+    deadlineAt - INLINE_CLAIM_RESERVE_MS - 2 * D1_OPERATION_BUDGET_MS
+  )
+    throw deferral(ids.length)
+  await withInlineDigestLease(deadlineAt, (deliveryDeadlineAt) =>
+    deliverInlineDigests(env, ids, deliveryDeadlineAt)
+  )
+}
+
+async function deliverInlineDigests(
+  env: Env,
+  ids: string[],
+  invocationDeadlineAt: number
+) {
   // When email is refused or unavailable, the rest stay pending and the
   // recovery cron sends them once it goes through again.
   const cutoff = invocationDeadlineAt - INLINE_CLAIM_RESERVE_MS
@@ -343,7 +360,16 @@ export async function recoverPendingMovementDigests({
   const { env } = getContext()
   if (missingSender(env)) return
   if (!env.EMAIL_QUEUE) {
-    await recoverInlineDigests(env, invocationDeadlineAt)
+    const deadlineAt = inlineInvocationDeadline(invocationDeadlineAt)
+    // Recovery also needs a D1 operation to select the pending digests.
+    if (
+      Date.now() >=
+      deadlineAt - INLINE_CLAIM_RESERVE_MS - 3 * D1_OPERATION_BUDGET_MS
+    )
+      return
+    await withInlineDigestLease(deadlineAt, (deliveryDeadlineAt) =>
+      recoverInlineDigests(env, deliveryDeadlineAt)
+    )
     return
   }
 
@@ -371,23 +397,16 @@ async function recoverInlineDigests(env: Env, invocationDeadlineAt: number) {
   const cutoff = invocationDeadlineAt - INLINE_CLAIM_RESERVE_MS
   if (now >= cutoff - D1_OPERATION_BUDGET_MS) return
 
-  // While the daily run is sending, leave its digests to it rather than
-  // double the send rate. Its lease lapses on its own if the run dies.
   const db = createSupabaseDirectClient()
   const ids = await db.map(
     `select id from movement_digests where ${readyPendingDigest}
      and not exists (select 1 ${liveOlderClaims})
-     and not exists (
-       select 1 from scheduler_info
-       where job_name = $5 and coalesce(lease_until, 0) > $2
-     )
      order by day, id limit $4`,
     [
       oldestPendingDigestDay(now),
       now,
       now - CLAIM_EXPIRY_MS,
       RECOVERY_BATCH_LIMIT,
-      DAILY_DIGEST_JOB,
     ],
     (row) => row.id as string
   )
@@ -408,6 +427,58 @@ async function recoverInlineDigests(env: Env, invocationDeadlineAt: number) {
     } catch (err) {
       if (err instanceof JobDeferredError) return
       throw err
+    }
+  }
+}
+
+const inlineInvocationDeadline = (invocationDeadlineAt: number) =>
+  Math.min(invocationDeadlineAt, Date.now() + WORKFLOW_STEP_TIMEOUT_MS)
+
+async function withInlineDigestLease(
+  invocationDeadlineAt: number,
+  send: (deliveryDeadlineAt: number) => Promise<void>
+) {
+  const db = createSupabaseDirectClient()
+  const owner = crypto.randomUUID()
+  const acquired = await withTimeout(
+    db.oneOrNone(
+      `insert into scheduler_info (job_name, lease_until, lease_owner)
+       values ($1, $2, $3)
+       on conflict (job_name) do update
+         set lease_until = excluded.lease_until, lease_owner = excluded.lease_owner
+       where coalesce(scheduler_info.lease_until, 0) <= $4
+       returning job_name`,
+      [
+        INLINE_DIGEST_LEASE,
+        invocationDeadlineAt + D1_OPERATION_BUDGET_MS,
+        owner,
+        Date.now(),
+      ]
+    ),
+    D1_OPERATION_BUDGET_MS,
+    () => new Error('Timed out acquiring the inline movement digest lease')
+  )
+  if (!acquired) {
+    log.warn('Inline movement digest delivery busy; leaving digests pending')
+    return
+  }
+  try {
+    await send(invocationDeadlineAt - D1_OPERATION_BUDGET_MS)
+  } finally {
+    try {
+      await withTimeout(
+        db.none(
+          `update scheduler_info set lease_until = null, lease_owner = null
+           where job_name = $1 and lease_owner = $2`,
+          [INLINE_DIGEST_LEASE, owner]
+        ),
+        D1_OPERATION_BUDGET_MS,
+        () => new Error('Timed out releasing the inline movement digest lease')
+      )
+    } catch (err) {
+      log.warn('Could not release the inline movement digest lease', {
+        ...sendFailureFields(err),
+      })
     }
   }
 }

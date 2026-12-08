@@ -92,6 +92,13 @@ const ordinaryEmailAttempts = (
   job: QueuedEmailJob
 ) => (job.previousAttempts ?? 0) + message.attempts
 
+const needsEmailSettlement = (
+  message: Message<QueuedEmail>,
+  job: QueuedEmailJob
+) =>
+  job.settleOnly ||
+  ordinaryEmailAttempts(message, job) > MAX_ORDINARY_EMAIL_ATTEMPTS
+
 function queuedEmailExpired(firstQueuedAt: number, deliveryId: string) {
   if (Date.now() < firstQueuedAt + EMAIL_MAX_AGE_MS) return false
   log.warn('queued email expired', { deliveryId })
@@ -104,17 +111,22 @@ async function handleOrdinaryEmail(
   env: Env
 ) {
   const { deliveryId, firstQueuedAt } = queueIdentity(message, job)
+  const attempts = ordinaryEmailAttempts(message, job)
+  const backoff = d1BackoffSeconds(attempts)
+  if (job.settleOnly) {
+    await settleHeldEmail(message, job, env, deliveryId)
+    return
+  }
+  // A native retry carries the original body. A sealed row could be its own
+  // claim after both the dead-letter handoff and the claim repair failed.
+  if (attempts > MAX_ORDINARY_EMAIL_ATTEMPTS) {
+    await retryOrdinaryEmail(message, job, env, { delaySeconds: backoff })
+    return
+  }
   if (queuedEmailExpired(firstQueuedAt, deliveryId)) {
     message.ack()
     return
   }
-  const attempts = ordinaryEmailAttempts(message, job)
-  const backoff = d1BackoffSeconds(attempts)
-  if (attempts > MAX_ORDINARY_EMAIL_ATTEMPTS) {
-    await settleOverBudgetEmail(message, job, env, deliveryId)
-    return
-  }
-
   // A claim holds the email for a lease, until the write that starts its
   // send. Before that, a lost reply or an evicted Worker only delays it. Once
   // started, the claim stays sealed across redelivery, even if the outcome is
@@ -129,7 +141,8 @@ async function handleOrdinaryEmail(
       db.multi<{ retry_at: number | null }>(
         `insert into queued_email_deliveries (id, claim_token, retry_at, expires_at)
          values ($1, $2, $3, $4)
-         on conflict (id) do update set claim_token = $2, retry_at = $3
+         on conflict (id) do update set claim_token = $2, retry_at = $3,
+           expires_at = max(queued_email_deliveries.expires_at, excluded.expires_at)
          where queued_email_deliveries.retry_at <= $5
            or queued_email_deliveries.claim_token = $6
          returning retry_at;
@@ -263,11 +276,8 @@ async function handleOrdinaryEmail(
   }
 }
 
-/**
- * An email over its budget is never sent. It goes to the dead-letter queue
- * unless another delivery has already started it.
- */
-async function settleOverBudgetEmail(
+/** Check whether another delivery started the email while this copy waited. */
+async function settleHeldEmail(
   message: Message<QueuedEmail>,
   job: QueuedEmailJob,
   env: Env,
@@ -304,10 +314,20 @@ async function settleOverBudgetEmail(
     return
   }
   const heldUntil = claim?.retry_at
+  if (heldUntil != null && heldUntil > Date.now()) {
+    // Another delivery may have taken a new claim since we queued this check.
+    // Native retry keeps this wait bounded even if the claim changes again.
+    if (message.attempts < MAX_ORDINARY_EMAIL_ATTEMPTS) {
+      message.retry({ delaySeconds: secondsUntil(heldUntil) })
+      return
+    }
+    log.warn('Queued email claim still held at settlement retry limit', {
+      deliveryId,
+      attempt: message.attempts,
+    })
+  }
   await retryOrdinaryEmail(message, job, env, {
     delaySeconds: d1BackoffSeconds(attempts),
-    cooldownUntil:
-      heldUntil != null && heldUntil > Date.now() ? heldUntil : undefined,
   })
 }
 
@@ -332,7 +352,7 @@ async function retryOrdinaryEmail(
   const cooldown = cooldownUntil == null ? 0 : secondsUntil(cooldownUntil)
   const delaySeconds = Math.max(options.delaySeconds, cooldown)
   const attempts = ordinaryEmailAttempts(message, job)
-  const lastAttempt = attempts >= MAX_ORDINARY_EMAIL_ATTEMPTS
+  const lastAttempt = job.settleOnly || attempts >= MAX_ORDINARY_EMAIL_ATTEMPTS
   const exhausted = lastAttempt && !options.heldByAnother
   if (!claim && !lastAttempt) {
     message.retry({ delaySeconds })
@@ -340,12 +360,14 @@ async function retryOrdinaryEmail(
   }
 
   const identity = queueIdentity(message, job)
-  const body = {
+  const body: QueuedEmailJob = {
     ...job,
     ...identity,
     previousAttempts: attempts,
     claimToken: claim?.token ?? job.claimToken,
   }
+  if (exhausted) delete body.settleOnly
+  else if (lastAttempt) body.settleOnly = true
   const queue = exhausted ? env.EMAIL_DEAD_LETTERS : env.EMAIL_QUEUE
   if (exhausted && !queue) {
     log.error(
@@ -507,8 +529,8 @@ async function publishFresh(
 
 /**
  * Hands back the messages the invocation won't start, each as a fresh
- * message, so being left out doesn't use up its retries. One that can't be
- * published is retried.
+ * message, so being left out doesn't use up its send retries. Exhausted
+ * emails keep their native retry budget for settlement or dead-lettering.
  */
 async function deferUnstartedMessages(
   messages: readonly Message<QueuedEmail>[],
@@ -524,6 +546,7 @@ async function deferUnstartedMessages(
           messages.map(async (message) => {
             let copy = message.body
             if (!('digestId' in copy)) {
+              if (needsEmailSettlement(message, copy)) return false
               const identity = queueIdentity(message, copy)
               if (
                 queuedEmailExpired(identity.firstQueuedAt, identity.deliveryId)

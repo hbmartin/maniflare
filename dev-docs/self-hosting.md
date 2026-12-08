@@ -140,13 +140,15 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
   ```
 
 - **Emails that keep failing** end up in the `maniflare-email-dlq` queue.
-  When replaying an ordinary email by hand, clear `previousAttempts` to give it
-  a fresh retry budget. Keep any `deliveryId`, `firstQueuedAt`, and `claimToken`
+  When replaying an ordinary email by hand, clear `previousAttempts` and
+  `settleOnly` to give it a fresh retry budget. Keep any `deliveryId`,
+  `firstQueuedAt`, and `claimToken`
   fields so the consumer can recognize and recover the original delivery.
-  The consumer drops an email 14 days after its `firstQueuedAt`. To replay an
-  older one, set `firstQueuedAt` to the current time; the consumer may then not
-  recognize an earlier copy that was already sent, since its record of the
-  delivery is deleted 15 days after the original `firstQueuedAt`.
+  An email is eligible to send for 14 days after its `firstQueuedAt`. To
+  replay an older one, set `firstQueuedAt` to the current time. Check whether
+  the original was sent before replaying. Once its claim is deleted, the
+  consumer can send a duplicate. A replay that successfully takes a claim
+  keeps that claim for 15 days from the refreshed `firstQueuedAt`.
 - **Backups:** D1 keeps 30 days of history
   (`pnpm exec wrangler d1 time-travel restore maniflare --timestamp <time>`), and
   `pnpm exec wrangler d1 export maniflare --remote --output backup.sql` writes a
