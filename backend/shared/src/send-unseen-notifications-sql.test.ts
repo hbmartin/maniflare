@@ -11,7 +11,7 @@ import {
   repairMovementDigestRefusal,
   type DigestRefusalRepair,
 } from 'shared/email/movement-digests'
-import type { EmailJob } from 'shared/email/send'
+import type { DigestClaimRepair, EmailJob } from 'shared/email/send'
 import {
   JobDeferredError,
   QUEUE_CONSUMER_WALL_TIME_MS,
@@ -48,8 +48,9 @@ const { queueMovementDigests: queueReal } = jest.requireActual<
 >('shared/email/movement-digests')
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
-// A claim (30s), a send (2 minutes), its outcome (30s) and the scheduler's.
-const INLINE_CLAIM_RESERVE_MS = 215_000
+// A claim (30s), a send (2 minutes), its outcome (30s), a hand-off of a
+// failed refusal write (30s) and the scheduler's.
+const INLINE_CLAIM_RESERVE_MS = 245_000
 const REAL_IO_TIMERS = [
   'Date',
   'hrtime',
@@ -189,9 +190,14 @@ describeSqlite('unseen market movement SQL', () => {
       clock.mockReturnValue(now)
     })
 
-  const consumeDigest = async (env: Env, digestId: string, attempts = 1) => {
+  const consumeDigest = async (
+    env: Env,
+    digestId: string,
+    attempts = 1,
+    repair?: DigestClaimRepair
+  ) => {
     const message = {
-      body: { digestId },
+      body: repair ? { digestId, repair } : { digestId },
       attempts,
       ack: jest.fn(),
       retry: jest.fn(),
@@ -567,6 +573,38 @@ describeSqlite('unseen market movement SQL', () => {
     }
   })
 
+  it('leaves recovery to a daily run that holds its lease', async () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
+    const sendBatch = jest.fn()
+    const env: Env = {
+      ...t.run(getEnv),
+      EMAIL_FROM: 'site@example.test',
+      EMAIL_QUEUE: { send: jest.fn(), sendBatch, metrics: jest.fn() },
+    }
+    const recover = () =>
+      runWithContext({ env, waitUntil: () => {} }, () =>
+        recoverPendingMovementDigests({})
+      )
+    try {
+      // Inserted by the daily run, which is about to publish it.
+      insertDigest('unpublished')
+      t.insert('scheduler_info', {
+        job_name: 'send-unseen-notifications',
+        lease_until: NOW + MINUTE_MS,
+      })
+      await recover()
+      expect(sendBatch).not.toHaveBeenCalled()
+
+      clock.mockReturnValue(NOW + MINUTE_MS)
+      await recover()
+      expect(sendBatch).toHaveBeenCalledWith([
+        { body: { digestId: 'unpublished' } },
+      ])
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
   it("queues only each member's latest unexpired digest", async () => {
     addEmailSubscriber()
     market('high', 5)
@@ -718,9 +756,14 @@ describeSqlite('unseen market movement SQL', () => {
 
       // A failed publish still waits for the deadline, not spending the
       // message's retries while the older claim is live.
+      const publishedAt = () =>
+        t.query(
+          `select queue_published_at from movement_digests where id = '${id}'`
+        )
       const failedPublish = await consumeDigest(queued, id)
       expect(failedPublish.retry).toHaveBeenCalledWith({ delaySeconds: 588 })
       expect(failedPublish.ack).not.toHaveBeenCalled()
+      expect(publishedAt()).toEqual([{ queue_published_at: null }])
       expect(digests()).toEqual([
         { yesterday: 1, state: 'sending', dropped: 0 },
         { yesterday: 0, state: 'pending', dropped: 0 },
@@ -733,6 +776,8 @@ describeSqlite('unseen market movement SQL', () => {
       )
       expect(waiting.ack).toHaveBeenCalledTimes(1)
       expect(waiting.retry).not.toHaveBeenCalled()
+      // Recovery leaves it alone while the fresh message waits.
+      expect(publishedAt()).toEqual([{ queue_published_at: NOW }])
 
       // The older attempt was definitively refused before the follow-up.
       t.sqlite.exec(
@@ -773,13 +818,20 @@ describeSqlite('unseen market movement SQL', () => {
         { yesterday: 0, state: 'failed', dropped: 1 },
       ])
 
-      await expireDigestClaims(t.db)
-      expect(
+      const yesterday = () =>
         t.query(
           `select state, sending_at, delivery_outcome_at from movement_digests
-         where id = 'yesterday'`
+           where id = 'yesterday'`
         )
-      ).toEqual([
+      // A refusal repair may still reset a claim this old.
+      await expireDigestClaims(t.db)
+      expect(yesterday()).toEqual([
+        { state: 'sending', sending_at: sendingAt, delivery_outcome_at: null },
+      ])
+
+      clock.mockReturnValue(sendingAt + 3 * HOUR_MS)
+      await expireDigestClaims(t.db)
+      expect(yesterday()).toEqual([
         {
           state: 'uncertain',
           sending_at: sendingAt,
@@ -1170,6 +1222,151 @@ describeSqlite('unseen market movement SQL', () => {
     }
   )
 
+  it.each([true, false])(
+    'carries a refusal no Workflow took in a fresh message (queue publish succeeds: %s)',
+    async (publishSucceeds) => {
+      addEmailSubscriber()
+      insertDigest('fan', { queue_published_at: NOW - MINUTE_MS })
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
+      const reset = jest
+        .spyOn(t.db, 'oneOrNone')
+        .mockRejectedValueOnce(new Error('D1 reply lost'))
+      const send = jest
+        .fn()
+        .mockRejectedValueOnce(
+          Object.assign(new Error('Rate limited'), {
+            code: 'E_RATE_LIMIT_EXCEEDED',
+          })
+        )
+        .mockResolvedValue({ messageId: 'sent' })
+      const publish = publishSucceeds
+        ? jest.fn().mockResolvedValue(undefined)
+        : jest.fn().mockRejectedValue(new Error('queue unavailable'))
+      const env = {
+        ...t.run(getEnv),
+        JOBS: { create: jest.fn().mockRejectedValue(new Error('unavailable')) },
+        EMAIL_FROM: 'site@example.test',
+        EMAIL: { send },
+        EMAIL_QUEUE: {
+          send: publish,
+          sendBatch: jest.fn(),
+          metrics: jest.fn(),
+        },
+      } as unknown as Env
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+      const repair = { sendingAt: NOW, retryNotBeforeAt: NOW + MINUTE_MS }
+      try {
+        const refused = await consumeDigest(env, 'fan', 2)
+        expect(publish).toHaveBeenCalledWith(
+          { digestId: 'fan', repair },
+          { delaySeconds: 60 }
+        )
+        expect(t.query('select state from movement_digests')).toEqual([
+          { state: 'sending' },
+        ])
+        if (!publishSucceeds) {
+          // Nothing kept the claim's time: it can only expire now.
+          expect(refused.retry).toHaveBeenCalledWith({ delaySeconds: 60 })
+          expect(refused.ack).not.toHaveBeenCalled()
+          return
+        }
+        expect(refused.ack).toHaveBeenCalledTimes(1)
+        expect(refused.retry).not.toHaveBeenCalled()
+
+        // The fresh message resets the claim and waits out the cooldown. It
+        // stays the digest's publication.
+        clock.mockReturnValue(NOW + 30_000)
+        const repaired = await consumeDigest(env, 'fan', 1, repair)
+        expect(repaired.retry).toHaveBeenCalledWith({ delaySeconds: 30 })
+        expect(
+          t.query(
+            'select state, retry_not_before_at, queue_published_at from movement_digests'
+          )
+        ).toEqual([
+          {
+            state: 'pending',
+            retry_not_before_at: NOW + MINUTE_MS,
+            queue_published_at: NOW - MINUTE_MS,
+          },
+        ])
+
+        clock.mockReturnValue(NOW + MINUTE_MS)
+        expect(
+          (await consumeDigest(env, 'fan', 2, repair)).ack
+        ).toHaveBeenCalledTimes(1)
+        expect(digestStates()).toEqual([{ id: 'fan', state: 'sent' }])
+        expect(send).toHaveBeenCalledTimes(2)
+      } finally {
+        reset.mockRestore()
+        clock.mockRestore()
+        error.mockRestore()
+      }
+    }
+  )
+
+  it.each([
+    { deadlineInMs: 215_001, sends: false },
+    { deadlineInMs: INLINE_CLAIM_RESERVE_MS + 1, sends: true },
+  ])(
+    'starts an inline send only with time to hand off a slow refusal ($deadlineInMs ms left)',
+    async ({ deadlineInMs, sends }) => {
+      addEmailSubscriber('fan')
+      insertDigest('fan')
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
+      const advance = (ms: number) => clock.mockReturnValue(Date.now() + ms)
+      const multi = t.db.multi.bind(t.db)
+      const slowClaim = jest
+        .spyOn(t.db, 'multi')
+        .mockImplementation(async (sql, values) => {
+          const result = await multi(sql, values)
+          if (sql.includes('returning email_job')) advance(29_999)
+          return result
+        })
+      const reset = jest
+        .spyOn(t.db, 'oneOrNone')
+        .mockImplementationOnce(async () => {
+          advance(31_000)
+          throw new Error('D1 reply lost')
+        })
+      const send = jest.fn(async () => {
+        advance(119_999)
+        throw Object.assign(new Error('Rate limited'), {
+          code: 'E_RATE_LIMIT_EXCEEDED',
+        })
+      })
+      const create = jest.fn().mockResolvedValue(undefined)
+      const env = {
+        ...t.run(getEnv),
+        JOBS: { create },
+        EMAIL_FROM: 'site@example.test',
+        EMAIL: { send },
+      } as unknown as Env
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        const run = runWithContext({ env, waitUntil: () => {} }, () =>
+          queueReal(['fan'], { invocationDeadlineAt: NOW + deadlineInMs })
+        )
+        if (sends) {
+          // A claim, a send and a reset that all ran long leave 29s.
+          await expect(run).rejects.toThrow('rate limited or unavailable')
+          expect(create).toHaveBeenCalledTimes(1)
+        } else {
+          await expect(run).rejects.toThrow(
+            'Movement digests deferred at the time limit (1 pending)'
+          )
+          expect(send).not.toHaveBeenCalled()
+        }
+      } finally {
+        slowClaim.mockRestore()
+        reset.mockRestore()
+        clock.mockRestore()
+        error.mockRestore()
+        warn.mockRestore()
+      }
+    }
+  )
+
   it('moves on when republishing a digest waiting for an older claim hangs', async () => {
     addWaitingDigest('fan', NOW)
     let publishStarted = () => {}
@@ -1255,7 +1452,7 @@ describeSqlite('unseen market movement SQL', () => {
         if (claimMs === 29_000) {
           await run
           expect(send).toHaveBeenCalledTimes(1)
-          expect(Date.now()).toBe(deadline - 38_000)
+          expect(Date.now()).toBe(deadline - 68_000)
           expect(digestStates()).toEqual([{ id: 'fan', state: 'sent' }])
         } else {
           await expect(run).rejects.toThrow(
