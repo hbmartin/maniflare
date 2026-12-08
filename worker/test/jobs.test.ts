@@ -860,6 +860,13 @@ describe('scheduled jobs', () => {
         clock.mockReturnValue(Math.max(daily, recovery))
         await fire(Date.now(), inlineEnv)
         expect(send).toHaveBeenCalledTimes(1)
+        if (recoveryOffset < 0) {
+          expect(await schedulerRow('send-unseen-notifications')).toMatchObject(
+            {
+              last_error: 'Inline movement digest delivery busy (1 pending)',
+            }
+          )
+        }
 
         finish()
         await firstRun
