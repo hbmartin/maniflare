@@ -50,7 +50,7 @@
     "consumers": [
       {
         "queue": "maniflare-email",
-        "max_batch_size": 10,
+        "max_batch_size": 4,
         "max_batch_timeout": 5,
         "max_retries": 10,
         "dead_letter_queue": "maniflare-email-dlq"

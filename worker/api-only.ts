@@ -1,4 +1,4 @@
-import type { EmailJob } from 'shared/email/send'
+import type { QueuedEmail } from 'shared/email/send'
 import type { Env } from 'shared/runtime/env'
 import { queue, scheduled } from './background'
 import { createFetchHandler } from './fetch'
@@ -15,7 +15,7 @@ export default {
   fetch: (request, env, ctx) => handle(asForwarded(request), env, ctx),
   scheduled,
   queue,
-} satisfies ExportedHandler<Env, EmailJob>
+} satisfies ExportedHandler<Env, QueuedEmail>
 
 /**
  * Under `pnpm dev`, next dev forwards /api and /media here with the page's

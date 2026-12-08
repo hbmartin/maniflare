@@ -14,8 +14,12 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { JobStatus } from 'common/api/admin-types'
 import { seasonAt } from 'common/leagues'
 import { HOUR_MS, MINUTE_MS } from 'common/util/time'
+import { QUEUED_DIGEST_RESERVE_MS } from 'shared/email/movement-digests'
 import type { EmailJob } from 'shared/email/send'
-import { JobDeferredError } from 'shared/jobs/budget'
+import {
+  JobDeferredError,
+  QUEUE_CONSUMER_WALL_TIME_MS,
+} from 'shared/jobs/budget'
 import type { Env } from 'shared/runtime/env'
 import worker from '../api-only'
 import { JobWorkflow } from '../background'
@@ -320,6 +324,52 @@ describe('scheduled jobs', () => {
     )
   })
 
+  it('accounts for startup time and uses the queued origin without reading KV', async () => {
+    const start = Date.now()
+    const cutoff =
+      start + QUEUE_CONSUMER_WALL_TIME_MS - QUEUED_DIGEST_RESERVE_MS
+    const clock = vi
+      .spyOn(Date, 'now')
+      .mockReturnValue(cutoff)
+      .mockReturnValueOnce(start)
+    const kvGet = vi.fn()
+    const send = vi.fn()
+    const batch = createMessageBatch<EmailJob>('maniflare-email', [
+      {
+        id: 'at-cutoff',
+        timestamp: new Date(start),
+        attempts: 1,
+        body: {
+          to: 'alice@example.test',
+          subject: 'Your question has closed',
+          template: 'market-close',
+          data: {},
+          origin: ORIGIN,
+        },
+      },
+    ])
+    const ctx = createExecutionContext()
+    try {
+      await worker.queue(
+        batch,
+        {
+          ...workerEnv,
+          INSTANCE_URL: undefined,
+          KV: { get: kvGet } as unknown as Env['KV'],
+          EMAIL: { send },
+        },
+        ctx
+      )
+      const outcome = await getQueueResult(batch, ctx)
+      expect(outcome.explicitAcks).toEqual([])
+      expect(outcome.retryMessages).toEqual([{ msgId: 'at-cutoff' }])
+      expect(kvGet).not.toHaveBeenCalled()
+      expect(send).not.toHaveBeenCalled()
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
   // Run after the stats check, which would count this market and bet.
   it('ends a season, resuming a rollover left unfinished, and pays once', async () => {
     const season = seasonAt(Date.now())
@@ -573,6 +623,81 @@ describe('scheduled jobs', () => {
     } finally {
       await waitOnExecutionContext(ctx)
       clock.mockRestore()
+    }
+  })
+
+  it('republishes a pending digest from an earlier successful run on the recovery cron', async () => {
+    const now = Date.parse('2026-08-03T20:07:00Z')
+    const digestId = 'cron-recovery-digest'
+    await seed('movement_digests', {
+      id: digestId,
+      day: '2026-08-03',
+      user_id: digestId,
+      email_job: {},
+      movement_ids: [],
+      queue_published_at: now - HOUR_MS,
+      queue_published_run_id: 'daily',
+    })
+    const sendBatch = vi.fn()
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+    try {
+      await fire(now, {
+        ...workerEnv,
+        INSTANCE_URL: ORIGIN,
+        EMAIL_FROM: 'site@example.test',
+        EMAIL_QUEUE: { send: vi.fn(), sendBatch, metrics: vi.fn() },
+      })
+      expect(sendBatch).toHaveBeenCalledWith([{ body: { digestId } }])
+      expect(await schedulerRow('recover-movement-digests')).toMatchObject({
+        last_slot: now,
+        last_error: null,
+      })
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it('runs the refusal repair Workflow against D1', async () => {
+    const sendingAt = Date.now()
+    const digestId = 'refusal-workflow-digest'
+    const retryNotBeforeAt = sendingAt + HOUR_MS
+    await seed('movement_digests', {
+      id: digestId,
+      day: '2026-08-04',
+      user_id: digestId,
+      email_job: {},
+      movement_ids: [],
+      state: 'sending',
+      sending_at: sendingAt,
+      queue_published_at: sendingAt - MINUTE_MS,
+    })
+    const id = `digest-refusal-${digestId}-${sendingAt}`
+    const instance = await introspectWorkflowInstance(env.JOBS, id)
+    try {
+      await env.JOBS.create({
+        id,
+        params: {
+          kind: 'repair-movement-digest-refusal',
+          digestId,
+          sendingAt,
+          retryNotBeforeAt,
+        },
+      })
+      await instance.waitForStatus('complete')
+      expect(
+        await env.DB.prepare(
+          'select state, sending_at, retry_not_before_at, queue_published_at from movement_digests where id = ?'
+        )
+          .bind(digestId)
+          .first()
+      ).toEqual({
+        state: 'pending',
+        sending_at: null,
+        retry_not_before_at: retryNotBeforeAt,
+        queue_published_at: null,
+      })
+    } finally {
+      await instance.dispose()
     }
   })
 })

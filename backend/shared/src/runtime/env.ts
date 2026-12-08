@@ -11,7 +11,7 @@ import type {
 } from '@cloudflare/workers-types'
 
 import type { QueuedEmail } from 'shared/email/send'
-import type { JobParams } from 'shared/jobs/run-job'
+import type { JobWorkflowParams } from 'shared/jobs/run-job'
 
 /** The Worker's bindings, vars and secrets, as declared in wrangler.jsonc. */
 export interface Env {
@@ -23,7 +23,7 @@ export interface Env {
   /** Absent in the API-only Worker used for local API work and tests. */
   ASSETS?: Fetcher
   /** The long scheduled jobs (shared/jobs/catalog.ts), one instance a run. */
-  JOBS?: Workflow<JobParams>
+  JOBS?: Workflow<JobWorkflowParams>
   /** Cloudflare Email Service. */
   EMAIL?: SendEmail
   /** Notification emails, sent one by one by the queue consumer. */

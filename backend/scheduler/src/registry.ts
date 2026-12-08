@@ -1,6 +1,7 @@
 import type { JobName } from 'shared/jobs/catalog'
 import type { JobFn } from 'shared/jobs/run-job'
 import { downsamplePortfolioHistory } from 'shared/downsample-portfolio-history'
+import { recoverPendingMovementDigests } from 'shared/email/movement-digests'
 import { expireLimitOrders } from 'shared/expire-limit-orders'
 import { calculateGroupImportanceScore } from 'shared/group-importance-score'
 import { sendMarketMovementNotifications } from 'shared/send-market-movement-notifications'
@@ -55,4 +56,5 @@ export const JOB_FUNCTIONS: Record<JobName, JobFn> = {
   'downsample-portfolio-history': downsamplePortfolioHistory,
   'update-contract-metrics-full': () => updateContractMetricsCore(true),
   'send-unseen-notifications': sendUnseenMarketMovementNotifications,
+  'recover-movement-digests': recoverPendingMovementDigests,
 }

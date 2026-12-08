@@ -1,6 +1,7 @@
 import type { Workflow } from '@cloudflare/workers-types'
 
 import { APIError } from 'common/api/utils'
+import type { DigestRefusalRepair } from 'shared/email/movement-digests'
 import { MINUTE_MS } from 'common/util/time'
 import { withMonitoringContext } from 'shared/monitoring/context'
 import { log } from 'shared/monitoring/log'
@@ -22,6 +23,7 @@ export type JobContext = {
 }
 export type JobFn = (ctx: JobContext) => Promise<unknown>
 export type JobParams = { job: JobName; startedAt?: number; reserved?: boolean }
+export type JobWorkflowParams = JobParams | DigestRefusalRepair
 export type RunJobOptions = Pick<JobContext, 'invocationDeadlineAt'> & {
   owner?: string
   startedAt?: number
@@ -158,7 +160,7 @@ export async function releaseJobLease(job: JobName, owner: string) {
  * already started for that firing counts as started.
  */
 export async function startJobWorkflow(
-  jobs: Workflow<JobParams>,
+  jobs: Workflow<JobWorkflowParams>,
   job: JobName,
   slot: number
 ) {
@@ -173,7 +175,7 @@ export async function startJobWorkflow(
 }
 
 export async function startManualJobWorkflow(
-  jobs: Workflow<JobParams>,
+  jobs: Workflow<JobWorkflowParams>,
   job: JobName
 ) {
   const startedAt = Date.now()

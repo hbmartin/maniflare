@@ -3,7 +3,10 @@ import { runWithContext } from 'shared/runtime/context'
 import { htmlToText } from './html'
 import type { Env } from 'shared/runtime/env'
 import { handleEmailBatch } from './consumer'
-import { QUEUED_DIGEST_RESERVE_MS } from './movement-digests'
+import {
+  QUEUED_DIGEST_RESERVE_MS,
+  QUEUED_EMAIL_TIMEOUT_MS,
+} from './movement-digests'
 import {
   deliverEmail,
   EmailConfigurationError,
@@ -11,6 +14,7 @@ import {
   renderEmail,
   unsubscribeHeaders,
   type EmailJob,
+  type QueuedEmail,
 } from './send'
 
 // Rendering, sending through the Email Service binding (a fake here), the
@@ -264,7 +268,7 @@ describe('queueEmails', () => {
 })
 
 describe('handleEmailBatch', () => {
-  const message = (body: EmailJob, attempts = 1) => {
+  const message = <T extends QueuedEmail>(body: T, attempts = 1) => {
     const m = {
       body,
       attempts,
@@ -286,7 +290,11 @@ describe('handleEmailBatch', () => {
     try {
       const { env } = fakeEnv({ EMAIL: undefined })
       const queued = message(job(), 2)
-      await handleEmailBatch({ messages: [queued] } as never, env)
+      await handleEmailBatch(
+        { messages: [queued] } as never,
+        env,
+        Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
+      )
       expect(queued.acked).toBe(false)
       expect(queued.retried).toEqual({ delaySeconds: 60 })
       expect(JSON.parse(warn.mock.calls[0][0])).toMatchObject({
@@ -321,7 +329,11 @@ describe('handleEmailBatch', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
     let dropped: unknown[] = []
     try {
-      await handleEmailBatch({ messages } as never, env)
+      await handleEmailBatch(
+        { messages } as never,
+        env,
+        Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
+      )
       dropped = error.mock.calls.map(([line]) => JSON.parse(line))
     } finally {
       error.mockRestore()
@@ -353,26 +365,71 @@ describe('handleEmailBatch', () => {
     })
   })
 
-  it('hands back the rest of a batch near its time limit without sending it', async () => {
-    const start = Date.now()
-    const stopAt =
-      start + QUEUE_CONSUMER_WALL_TIME_MS - QUEUED_DIGEST_RESERVE_MS
-    const clock = jest.spyOn(Date, 'now').mockReturnValue(start)
-    const send = jest.fn(async () => {
-      clock.mockReturnValue(stopAt)
-      return { messageId: 'x' }
-    })
+  it('backs off a hung ordinary email and continues draining the batch', async () => {
+    const send = jest
+      .fn()
+      .mockImplementationOnce(() => new Promise<never>(() => {}))
+      .mockResolvedValueOnce({ messageId: 'sent' })
+    const { env } = fakeEnv({ EMAIL: { send } })
+    const first = message(job(), 3)
+    const second = message(job({ to: 'bo@example.test' }))
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    jest.useFakeTimers()
     try {
-      const { env } = fakeEnv({ EMAIL: { send } as unknown as Env['EMAIL'] })
-      const messages = [message(job()), message(job({ to: 'bo@example.test' }))]
-      await handleEmailBatch({ messages } as never, env)
-      expect(send).toHaveBeenCalledTimes(1)
-      expect(messages.map((m) => (m.acked ? 'ack' : m.retried))).toEqual([
-        'ack',
-        {},
-      ])
+      const run = handleEmailBatch(
+        { messages: [first, second] } as never,
+        env,
+        Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
+      )
+      jest.advanceTimersByTime(QUEUED_EMAIL_TIMEOUT_MS)
+      await run
+      expect(first.retried).toEqual({ delaySeconds: 90 })
+      expect(second.acked).toBe(true)
     } finally {
-      clock.mockRestore()
+      jest.useRealTimers()
+      warn.mockRestore()
     }
   })
+
+  it.each([true, false])(
+    'keeps an unstarted final-attempt digest deliverable (queue publish succeeds: %s)',
+    async (publishSucceeds) => {
+      const start = Date.now()
+      const deadlineAt = start + QUEUE_CONSUMER_WALL_TIME_MS
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(start)
+      const send = jest.fn(async () => {
+        clock.mockReturnValue(deadlineAt - QUEUED_DIGEST_RESERVE_MS)
+        return { messageId: 'x' }
+      })
+      const sendBatch = publishSucceeds
+        ? jest.fn().mockResolvedValue(undefined)
+        : jest.fn().mockRejectedValue(new Error('queue unavailable'))
+      try {
+        const { env } = fakeEnv({
+          EMAIL: { send },
+          EMAIL_QUEUE: { send: jest.fn(), sendBatch, metrics: jest.fn() },
+        })
+        const ordinary = message(job())
+        const digest = message({ digestId: 'final' }, 11)
+        const tail = message(job({ to: 'bo@example.test' }))
+        await handleEmailBatch(
+          { messages: [ordinary, digest, tail] } as never,
+          env,
+          deadlineAt
+        )
+        expect(send).toHaveBeenCalledTimes(1)
+        expect(ordinary.acked).toBe(true)
+        expect(sendBatch).toHaveBeenCalledWith([
+          { body: { digestId: 'final' }, delaySeconds: 30 },
+        ])
+        expect(digest.acked).toBe(publishSucceeds)
+        expect(digest.retried).toEqual(
+          publishSucceeds ? undefined : { delaySeconds: 30 }
+        )
+        expect(tail.retried).toEqual({ delaySeconds: 30 })
+      } finally {
+        clock.mockRestore()
+      }
+    }
+  )
 })
