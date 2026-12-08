@@ -43,6 +43,17 @@ describeSqlite('deleteFinishedRecords', () => {
       state,
     })
 
+  it('deletes expired email claims and keeps active claims', async () => {
+    t.insert('queued_email_deliveries', [
+      { id: 'expired', claim_token: 'claim', expires_at: now },
+      { id: 'active', claim_token: 'claim', expires_at: now + DAY_MS },
+    ])
+    await t.run(() => deleteFinishedRecords(t.db, now))
+    expect(t.query('select id from queued_email_deliveries')).toEqual([
+      { id: 'active' },
+    ])
+  })
+
   it('deletes old paid bounty runs and finished digests, and keeps the rest', async () => {
     run('old-paid', 8, ['t1', 't2'])
     run('old-empty', 8, [])

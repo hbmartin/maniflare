@@ -14,7 +14,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { JobStatus } from 'common/api/admin-types'
 import { seasonAt } from 'common/leagues'
 import { HOUR_MS, MINUTE_MS } from 'common/util/time'
-import { QUEUED_DIGEST_RESERVE_MS } from 'shared/email/movement-digests'
+import { QUEUED_EMAIL_RESERVE_MS } from 'shared/email/consumer'
 import type { EmailJob } from 'shared/email/send'
 import {
   JobDeferredError,
@@ -366,8 +366,7 @@ describe('scheduled jobs', () => {
 
   it('accounts for startup time and hands back a message at the cutoff without reading KV', async () => {
     const start = Date.now()
-    const cutoff =
-      start + QUEUE_CONSUMER_WALL_TIME_MS - QUEUED_DIGEST_RESERVE_MS
+    const cutoff = start + QUEUE_CONSUMER_WALL_TIME_MS - QUEUED_EMAIL_RESERVE_MS
     const clock = vi
       .spyOn(Date, 'now')
       .mockReturnValue(cutoff)
@@ -406,9 +405,14 @@ describe('scheduled jobs', () => {
       // A fresh message, so being left out doesn't use up a retry.
       expect(outcome.explicitAcks).toEqual(['at-cutoff'])
       expect(outcome.retryMessages).toEqual([])
-      expect(publish).toHaveBeenCalledWith(batch.messages[0].body, {
-        delaySeconds: 30,
-      })
+      expect(publish).toHaveBeenCalledWith(
+        {
+          ...batch.messages[0].body,
+          deliveryId: 'at-cutoff',
+          firstQueuedAt: start,
+        },
+        { delaySeconds: 30 }
+      )
       expect(kvGet).not.toHaveBeenCalled()
       expect(send).not.toHaveBeenCalled()
     } finally {
@@ -540,7 +544,7 @@ describe('scheduled jobs', () => {
     const clock = vi.spyOn(Date, 'now').mockReturnValue(invokedAt)
     // Advance through background setup and the first send without real waits.
     // The job starts 4m30s before the limit, just inside the inline cutoff
-    // (4m05s).
+    // (4m25s).
     const startedAt = invokedAt + 10.5 * MINUTE_MS
     const origin = vi
       .fn(() => ORIGIN)
@@ -656,13 +660,12 @@ describe('scheduled jobs', () => {
           step
         )
       ).resolves.toBe('done')
-      // The retry publishes the digest it didn't reach first, then again the
-      // 50 still pending, since nothing consumed their messages.
+      // The retry publishes only the digest the first attempt didn't reach.
+      // The other fifty still have a fresh publication timestamp.
       const body = (digestId: string) => ({ body: { digestId } })
       expect(sendBatch.mock.calls).toEqual([
         [ids.slice(0, 50).map(body)],
-        [[ids[50], ...ids.slice(0, 49)].map(body)],
-        [[body(ids[49])]],
+        [[body(ids[50])]],
       ])
       expect(await schedulerRow(job)).toMatchObject({
         last_error: null,

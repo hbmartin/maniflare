@@ -5,8 +5,11 @@ import type { PrivateUser } from 'common/user'
 import { getNotificationDestinationsForUser } from 'common/user-notification-preferences'
 import { DAY_MS, HOUR_MS, MINUTE_MS, sleep } from 'common/util/time'
 import { normalizeEmail } from 'shared/auth/membership'
-import type { JobName } from 'shared/jobs/catalog'
-import { JobDeferredError, withTimeout } from 'shared/jobs/budget'
+import {
+  D1_OPERATION_BUDGET_MS,
+  JobDeferredError,
+  withTimeout,
+} from 'shared/jobs/budget'
 import type { JobContext } from 'shared/jobs/run-job'
 import { log } from 'shared/monitoring/log'
 import { getContext } from 'shared/runtime/context'
@@ -25,7 +28,7 @@ import {
   type EmailJob,
 } from './send'
 
-const CLAIM_TIMEOUT_MS = 10 * MINUTE_MS
+const OLDER_CLAIM_RECHECK_MS = 10 * MINUTE_MS
 // A claim still sending after this long is taken as dead. It outlasts a
 // refusal repair: the Workflow's 60 one-minute retries, or the queue's 10.
 const CLAIM_EXPIRY_MS = 3 * HOUR_MS
@@ -33,10 +36,14 @@ const CLAIM_EXPIRY_MS = 3 * HOUR_MS
 export const QUEUED_EMAIL_TIMEOUT_MS = 2 * MINUTE_MS
 export const QUEUE_PUBLISH_TIMEOUT_MS = 30_000
 const WORKFLOW_CREATE_TIMEOUT_MS = 30_000
+const REFUSAL_RETRY_PAUSE_MS = 1000
+const REFUSAL_RESET_RETRY_MS = 9000
+const REFUSAL_HANDOFF_RETRY_MS = 10_000
+const REFUSAL_RETRY_BUDGET_MS =
+  REFUSAL_RETRY_PAUSE_MS + REFUSAL_RESET_RETRY_MS + REFUSAL_HANDOFF_RETRY_MS
 const QUEUE_BATCH_SIZE = 50
 // D1 caps a query or batch at 30s. Leave that much time for the scheduler's
 // outcome write and another 5s for getting back to it.
-const D1_OPERATION_BUDGET_MS = 30 * 1000
 const SCHEDULER_RESERVE_MS = D1_OPERATION_BUDGET_MS + 5000
 // Room to send, record the outcome or hand off a failed refusal write, and
 // get back to the scheduler.
@@ -44,10 +51,11 @@ const INLINE_SEND_RESERVE_MS =
   QUEUED_EMAIL_TIMEOUT_MS +
   D1_OPERATION_BUDGET_MS +
   WORKFLOW_CREATE_TIMEOUT_MS +
+  REFUSAL_RETRY_BUDGET_MS +
   SCHEDULER_RESERVE_MS
 const INLINE_CLAIM_RESERVE_MS = D1_OPERATION_BUDGET_MS + INLINE_SEND_RESERVE_MS
 const QUEUE_BATCH_RESERVE_MS =
-  QUEUE_PUBLISH_TIMEOUT_MS + D1_OPERATION_BUDGET_MS + SCHEDULER_RESERVE_MS
+  QUEUE_PUBLISH_TIMEOUT_MS + 2 * D1_OPERATION_BUDGET_MS + SCHEDULER_RESERVE_MS
 /**
  * Room to replay a carried refusal repair, claim and send a digest, record
  * the outcome, and hand off a failed refusal write to a Workflow or, failing
@@ -58,11 +66,13 @@ export const QUEUED_DIGEST_RESERVE_MS =
   QUEUED_EMAIL_TIMEOUT_MS +
   WORKFLOW_CREATE_TIMEOUT_MS +
   QUEUE_PUBLISH_TIMEOUT_MS +
+  REFUSAL_RETRY_BUDGET_MS +
   5000
 // A member gets at most one digest every 12 hours.
 const DIGEST_GAP_MS = 12 * HOUR_MS
 const PENDING_DIGEST_DAYS = 3
 const RECOVERY_GRACE_MS = 30 * MINUTE_MS
+const PUBLICATION_LEASE_MS = 2 * MINUTE_MS
 const RECOVERY_BATCH_LIMIT = 500
 
 export const oldestPendingDigestDay = (now: number) =>
@@ -75,6 +85,17 @@ const newerDigestExists = `exists (
     and newer.day > movement_digests.day
 )`
 
+// Both publishers check this again when reserving, since an earlier selection
+// can race with the other publisher, a repair, or a delivery.
+const canPublishDigest = `
+  state = 'pending' and day >= $1 and not ${newerDigestExists}
+  and (retry_not_before_at is null or retry_not_before_at <= $2)
+  and (queue_publish_lease_until is null or queue_publish_lease_until <= $2)
+  and (
+    queue_published_at is null
+    or (queue_published_at <= $3 and (retry_not_before_at is null or retry_not_before_at <= $3))
+  )`
+
 export async function pruneAndListPendingMovementDigests(
   db: SupabaseDirectClient,
   oldestDay: string,
@@ -82,9 +103,8 @@ export async function pruneAndListPendingMovementDigests(
 ) {
   // Members whose last digest went out longest ago, or never, come first, so
   // a run that stops at its time limit doesn't leave out the same ones daily.
-  // A retry of the same run publishes what it didn't reach first, then again
-  // what it published that's still pending, in case that message was lost.
-  // The claim makes sure a digest published twice is sent once.
+  // A retry of the same run prioritizes digests it didn't reach. The publisher
+  // checks which previously published digests have waited long enough to retry.
   const [, pending] = await db.multi<{ id: string }>(
     `update movement_digests set state = 'failed', email_job = 'null'
      where state = 'pending' and (day < $1 or ${newerDigestExists});
@@ -128,12 +148,13 @@ export async function queueMovementDigests(
     return
   }
   if (env.EMAIL_QUEUE) {
-    return publishMovementDigests(
+    await publishMovementDigests(
       env.EMAIL_QUEUE,
       ids,
       invocationDeadlineAt,
       queueRunId
     )
+    return
   }
   const cutoff = invocationDeadlineAt - INLINE_CLAIM_RESERVE_MS
   const waiting: { id: string; retryAt: number }[] = []
@@ -146,9 +167,8 @@ export async function queueMovementDigests(
     })
     if (result) waiting.push({ id, retryAt: result.retryAt })
   }
-  // Send each waiting digest once its older claim expires, earliest first,
-  // so a claim that expires late doesn't hold back the others. An older
-  // digest can't be claimed again once a newer one exists, so each waits once.
+  // Recheck waiting digests in order of their next attempt. If the older
+  // claim is still repairable, defer the job so it can check again later.
   const byRetryAt = sortBy(waiting, ({ retryAt }) => retryAt)
   let stillWaiting = 0
   for (const [index, { id, retryAt }] of byRetryAt.entries()) {
@@ -178,35 +198,84 @@ async function publishMovementDigests(
   const cutoff = invocationDeadlineAt - QUEUE_BATCH_RESERVE_MS
   const db = createSupabaseDirectClient()
   let remaining = ids.length
+  let published = 0
   for (const batch of chunk(ids, QUEUE_BATCH_SIZE)) {
-    if (Date.now() >= cutoff) throw deferral(remaining)
-    await withTimeout(
-      queue.sendBatch(batch.map((digestId) => ({ body: { digestId } }))),
-      QUEUE_PUBLISH_TIMEOUT_MS,
-      () =>
-        new Error(
-          `Timed out publishing movement digests to the email queue (${remaining} pending)`
-        )
+    const now = Date.now()
+    if (now >= cutoff) throw deferral(remaining)
+    const token = crypto.randomUUID()
+    const reserved = await db.map(
+      `update movement_digests
+       set queue_publish_token = $5, queue_publish_lease_until = $6
+       where id in ($4:list) and ${canPublishDigest}
+       returning id`,
+      [
+        ...publicationEligibility(now),
+        batch,
+        token,
+        now + PUBLICATION_LEASE_MS,
+      ],
+      (row) => row.id as string
     )
-    await markDigestsPublished(db, batch, queueRunId)
     remaining -= batch.length
+    if (!reserved.length) continue
+    const reservedIds = new Set(reserved)
+    const messages = batch
+      .filter((digestId) => reservedIds.has(digestId))
+      .map((digestId) => ({ body: { digestId } }))
+    let started = false
+    try {
+      const operation = queue.sendBatch(messages)
+      started = true
+      await withTimeout(
+        operation,
+        QUEUE_PUBLISH_TIMEOUT_MS,
+        () =>
+          new Error('Timed out publishing movement digests to the email queue')
+      )
+    } catch (err) {
+      // Leave ambiguous publishes reserved until the lease expires. The
+      // producer can write successfully even when its response is lost.
+      if (!started || isQueuePublicationRefused(err)) {
+        await db
+          .none(
+            `update movement_digests
+             set queue_publish_token = null, queue_publish_lease_until = null
+             where id in ($1:list) and queue_publish_token = $2`,
+            [reserved, token]
+          )
+          .catch((releaseError) => {
+            log.warn(
+              'Could not release movement digest publication reservation',
+              {
+                ...sendFailureFields(releaseError),
+              }
+            )
+          })
+      }
+      throw err
+    }
+    await db.none(
+      `update movement_digests set
+         queue_published_run_id = coalesce($1, queue_published_run_id),
+         queue_published_at = max(coalesce(queue_published_at, $2), $2),
+         queue_publish_token = null, queue_publish_lease_until = null
+       where id in ($3:list) and queue_publish_token = $4`,
+      [queueRunId ?? null, Date.now(), reserved, token]
+    )
+    published += reserved.length
   }
+  return published
 }
 
-async function markDigestsPublished(
-  db: SupabaseDirectClient,
-  ids: string[],
-  queueRunId?: string
-) {
-  // Publication can race delivery or another producer. Preserve the daily
-  // run's marker when reconciling, and never move the timestamp backwards.
-  await db.none(
-    `update movement_digests set
-       queue_published_run_id = coalesce($1, queue_published_run_id),
-       queue_published_at = max(coalesce(queue_published_at, $2), $2)
-     where id in ($3:list)`,
-    [queueRunId ?? null, Date.now(), ids]
+function isQueuePublicationRefused(err: unknown) {
+  return (
+    err instanceof Error &&
+    /Too Many Requests|Storage Limit Exceeded/i.test(err.message)
   )
+}
+
+function publicationEligibility(now: number) {
+  return [oldestPendingDigestDay(now), now, now - RECOVERY_GRACE_MS]
 }
 
 /**
@@ -222,7 +291,12 @@ export async function markDigestsRequeued(ids: string[], deadlineAt: number) {
   if (ids.length === 0 || timeoutMs <= 0) return
   try {
     await withTimeout(
-      markDigestsPublished(createSupabaseDirectClient(), ids),
+      createSupabaseDirectClient().none(
+        `update movement_digests
+         set queue_published_at = max(coalesce(queue_published_at, $1), $1)
+         where id in ($2:list)`,
+        [Date.now(), ids]
+      ),
       timeoutMs,
       () => new Error('Timed out recording requeued movement digests')
     )
@@ -234,49 +308,28 @@ export async function markDigestsRequeued(ids: string[], deadlineAt: number) {
   }
 }
 
-// The only other publisher. It publishes every pending digest itself, and
-// leaves the digests it inserts unpublished for a moment.
-const DAILY_DIGEST_JOB: JobName = 'send-unseen-notifications'
-
 export async function recoverPendingMovementDigests({
   invocationDeadlineAt = Infinity,
 }: Pick<JobContext, 'invocationDeadlineAt'>) {
   const { env } = getContext()
   if (!env.EMAIL_QUEUE || missingSender(env)) return
 
-  const now = Date.now()
   const db = createSupabaseDirectClient()
-  // A Workflow keeps its job's lease between retries, so this also waits
-  // out a daily run that's about to try again.
-  const dailyRun = await db.oneOrNone(
-    `select 1 from scheduler_info where job_name = $1 and lease_until > $2`,
-    [DAILY_DIGEST_JOB, now]
-  )
-  if (dailyRun) {
-    log('Movement digest recovery waits for the daily run')
-    return
-  }
   const pending = await db.map(
-    `select id from movement_digests
-     where state = 'pending' and day >= $1 and not ${newerDigestExists}
-       and (retry_not_before_at is null or retry_not_before_at <= $2)
-       and (
-         queue_published_at is null
-         or (queue_published_at <= $3 and (retry_not_before_at is null or retry_not_before_at <= $3))
-       )
+    `select id from movement_digests where ${canPublishDigest}
      order by queue_published_at nulls first, day, id
      limit $4`,
-    [
-      oldestPendingDigestDay(now),
-      now,
-      now - RECOVERY_GRACE_MS,
-      RECOVERY_BATCH_LIMIT,
-    ],
+    [...publicationEligibility(Date.now()), RECOVERY_BATCH_LIMIT],
     (row) => row.id as string
   )
   if (pending.length > 0) {
-    await publishMovementDigests(env.EMAIL_QUEUE, pending, invocationDeadlineAt)
-    log('Republished pending movement digests', { count: pending.length })
+    const published = await publishMovementDigests(
+      env.EMAIL_QUEUE,
+      pending,
+      invocationDeadlineAt
+    )
+    if (published)
+      log('Republished pending movement digests', { count: published })
   }
 }
 
@@ -382,7 +435,7 @@ export async function deliverMovementDigest(
      select retry_not_before_at,
        (select max(older.sending_at) ${liveOlderClaims}) as older_sending_at
      from movement_digests where id = $1 and state = 'pending'`,
-    [id, now, now - CLAIM_TIMEOUT_MS, now - DIGEST_GAP_MS]
+    [id, now, now - CLAIM_EXPIRY_MS, now - DIGEST_GAP_MS]
   )) as [
     unknown[],
     { email_job: EmailJob; data: PrivateUser | null }[],
@@ -394,11 +447,13 @@ export async function deliverMovementDigest(
       return { kind: 'provider-retry', retryAt: digest.retry_not_before_at }
     const olderSendingAt = digest?.older_sending_at
     if (olderSendingAt == null) return undefined
-    // Wait out the older claim in one step rather than polling: it rarely
-    // ends early, and a daily digest a few minutes late is harmless.
+    // A refusal repair can resolve the blocker before the claim expires.
     return {
       kind: 'wait-for-older',
-      retryAt: olderSendingAt + CLAIM_TIMEOUT_MS,
+      retryAt: Math.min(
+        olderSendingAt + CLAIM_EXPIRY_MS,
+        now + OLDER_CLAIM_RECHECK_MS
+      ),
     }
   }
 
@@ -448,17 +503,37 @@ export async function deliverMovementDigest(
         const state = await resetDigestClaim(db, id, now, retryAt)
         return state === 'pending' ? retry : undefined
       } catch (writeError) {
-        await startDigestRefusalRepair(
-          env,
-          {
-            kind: 'repair-movement-digest-refusal',
-            digestId: id,
-            sendingAt: now,
-            retryNotBeforeAt: retryAt,
-          },
-          inlineBudget,
-          writeError
-        )
+        const repair: DigestRefusalRepair = {
+          kind: 'repair-movement-digest-refusal',
+          digestId: id,
+          sendingAt: now,
+          retryNotBeforeAt: retryAt,
+        }
+        try {
+          await startDigestRefusalRepair(env, repair, inlineBudget, writeError)
+        } catch (handoffError) {
+          if (
+            !inlineBudget ||
+            !(handoffError instanceof DigestRefusalHandoffError)
+          )
+            throw handoffError
+          const repaired = await retryDigestRefusalHandoff(
+            repair,
+            inlineBudget.invocationDeadlineAt - SCHEDULER_RESERVE_MS,
+            true,
+            async (timeoutMs) => {
+              await startDigestRefusalRepair(
+                env,
+                repair,
+                inlineBudget,
+                writeError,
+                timeoutMs
+              )
+              return true
+            }
+          )
+          if (repaired === 'exhausted') throw handoffError
+        }
         return inlineBudget ? retry : undefined
       }
     }
@@ -500,7 +575,8 @@ async function startDigestRefusalRepair(
   env: Env,
   repair: DigestRefusalRepair,
   inlineBudget: InlineDigestBudget | undefined,
-  writeError: unknown
+  writeError: unknown,
+  timeoutMs = WORKFLOW_CREATE_TIMEOUT_MS
 ) {
   const { digestId, sendingAt } = repair
   const remainingMs = inlineBudget
@@ -519,7 +595,7 @@ async function startDigestRefusalRepair(
         id: `digest-refusal-${digestId}-${sendingAt}`,
         params: repair,
       }),
-      Math.min(WORKFLOW_CREATE_TIMEOUT_MS, remainingMs),
+      Math.min(timeoutMs, remainingMs),
       () => new Error('Timed out starting movement digest refusal repair')
     )
   } catch (err) {
@@ -532,6 +608,61 @@ async function startDigestRefusalRepair(
     }
   }
   log.warn('Handed off movement digest refusal for repair', { digestId })
+}
+
+/**
+ * The last chance to preserve the refusal before this invocation loses its
+ * claim metadata. Both operations are safe to replay if a reply comes late.
+ */
+export async function retryDigestRefusalHandoff(
+  repair: DigestRefusalRepair,
+  deadlineAt: number,
+  clearPublication: boolean,
+  handoff: (timeoutMs: number) => Promise<boolean>
+) {
+  const { digestId, sendingAt } = repair
+  const remaining = (maximum: number) =>
+    Math.min(maximum, deadlineAt - Date.now())
+  if (remaining(REFUSAL_RETRY_PAUSE_MS + 1) > REFUSAL_RETRY_PAUSE_MS) {
+    await sleep(REFUSAL_RETRY_PAUSE_MS)
+  }
+  const resetMs = remaining(REFUSAL_RESET_RETRY_MS)
+  let resetError: unknown
+  let handoffError: unknown
+  if (resetMs > 0) {
+    try {
+      await withTimeout(
+        repairMovementDigestRefusal(repair, { clearPublication }),
+        resetMs,
+        () => new Error('Timed out retrying the movement digest refusal reset')
+      )
+      return 'reset'
+    } catch (err) {
+      resetError = err
+    }
+  }
+  const handoffMs = remaining(REFUSAL_HANDOFF_RETRY_MS)
+  if (handoffMs > 0) {
+    try {
+      if (await handoff(handoffMs)) {
+        log.warn('Handed off movement digest refusal on final attempt', {
+          digestId,
+          sendingAt,
+        })
+        return 'handed-off'
+      }
+    } catch (err) {
+      handoffError = err
+    }
+  }
+  log.error('Movement digest refusal repair exhausted', {
+    digestId,
+    sendingAt,
+    retryNotBeforeAt: repair.retryNotBeforeAt,
+    reset: sendFailureFields(resetError),
+    handoff: sendFailureFields(handoffError),
+  })
+  return 'exhausted'
 }
 
 /**
@@ -567,7 +698,10 @@ async function resetDigestClaim(
        email_job = case when ${newerDigestExists} then 'null' else email_job end,
        sending_at = null,
        retry_not_before_at = case when ${newerDigestExists} then null else $3 end,
-       queue_published_at = case when $4 then null else queue_published_at end
+       queue_published_at = case when $4 then null else queue_published_at end,
+       queue_published_run_id = case when $4 then null else queue_published_run_id end,
+       queue_publish_token = case when $4 then null else queue_publish_token end,
+       queue_publish_lease_until = case when $4 then null else queue_publish_lease_until end
      where id = $1 and state = 'sending' and sending_at = $2
      returning state`,
     [id, sendingAt, retryNotBeforeAt ?? null, clearPublication]

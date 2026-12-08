@@ -89,7 +89,8 @@ export async function deleteFinishedRecords(
          select 1 from scheduled_bounty_awards a where a.run_id = bounty_runs.id
        );
      delete from movement_digests
-       where day < $2 and state in ('sent', 'uncertain', 'failed')`,
-    [before, instanceDateString(new Date(before))]
+       where day < $2 and state in ('sent', 'uncertain', 'failed');
+     delete from queued_email_deliveries where expires_at <= $3`,
+    [before, instanceDateString(new Date(before)), now]
   )
 }

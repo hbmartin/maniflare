@@ -60,6 +60,18 @@ export const scheduledBountyAwards = sqliteTable(
   (t) => [primaryKey({ columns: [t.runId, t.contractId, t.commentId] })]
 )
 
+// The first claim seals a queued email until a definite refusal reopens it.
+export const queuedEmailDeliveries = sqliteTable(
+  'queued_email_deliveries',
+  {
+    id: text('id').primaryKey(),
+    claimToken: text('claim_token').notNull(),
+    retryAt: integer('retry_at'),
+    expiresAt: integer('expires_at').notNull(),
+  },
+  (t) => [index('queued_email_deliveries_expires_at').on(t.expiresAt)]
+)
+
 // Admin kill switch for trading, keyed by token ('MANA').
 export const systemTradingStatus = sqliteTable('system_trading_status', {
   token: text('token').primaryKey(),

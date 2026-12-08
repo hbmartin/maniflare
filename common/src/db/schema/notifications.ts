@@ -82,6 +82,8 @@ export const movementDigests = sqliteTable(
     deliveryOutcomeAt: integer('delivery_outcome_at'),
     queuePublishedRunId: text('queue_published_run_id'),
     queuePublishedAt: integer('queue_published_at'),
+    queuePublishToken: text('queue_publish_token'),
+    queuePublishLeaseUntil: integer('queue_publish_lease_until'),
     retryNotBeforeAt: integer('retry_not_before_at'),
   },
   (t) => [

@@ -1,8 +1,10 @@
+import { DAY_MS } from 'common/util/time'
 import { QUEUE_CONSUMER_WALL_TIME_MS } from 'shared/jobs/budget'
 import { runWithContext } from 'shared/runtime/context'
+import { sqliteAvailable, testDatabase } from 'shared/test/d1'
 import { htmlToText } from './html'
 import type { Env } from 'shared/runtime/env'
-import { handleEmailBatch } from './consumer'
+import { handleEmailBatch, QUEUED_EMAIL_RESERVE_MS } from './consumer'
 import {
   QUEUED_DIGEST_RESERVE_MS,
   QUEUED_EMAIL_TIMEOUT_MS,
@@ -267,10 +269,20 @@ describe('queueEmails', () => {
   })
 })
 
-describe('handleEmailBatch', () => {
+const describeSqlite = sqliteAvailable ? describe : describe.skip
+describeSqlite('handleEmailBatch', () => {
+  let db: ReturnType<typeof testDatabase>
+  beforeEach(() => {
+    db = testDatabase()
+  })
+  const handle = (...args: Parameters<typeof handleEmailBatch>) =>
+    db.run(() => handleEmailBatch(...args))
+
   const message = <T extends QueuedEmail>(body: T, attempts = 1) => {
     const m = {
       body,
+      id: crypto.randomUUID(),
+      timestamp: new Date(Date.now()),
       attempts,
       acked: false,
       retried: undefined as undefined | { delaySeconds?: number },
@@ -290,7 +302,7 @@ describe('handleEmailBatch', () => {
     try {
       const { env } = fakeEnv({ EMAIL: undefined })
       const queued = message(job(), 2)
-      await handleEmailBatch(
+      await handle(
         { messages: [queued] } as never,
         env,
         Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
@@ -311,6 +323,7 @@ describe('handleEmailBatch', () => {
       'daily@example.test': withCode('E_DAILY_LIMIT_EXCEEDED'),
       'refused@example.test': withCode('E_RECIPIENT_NOT_ALLOWED'),
       'network@example.test': new Error('connection reset'),
+      'internal@example.test': withCode('E_INTERNAL_SERVER_ERROR'),
       'malformed@example.test': new TypeError('to is required'),
     }
     const { env } = fakeEnv({
@@ -329,7 +342,7 @@ describe('handleEmailBatch', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
     let dropped: unknown[] = []
     try {
-      await handleEmailBatch(
+      await handle(
         { messages } as never,
         env,
         Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
@@ -342,12 +355,20 @@ describe('handleEmailBatch', () => {
     // What went wrong, but never the error's message.
     expect(dropped).toEqual([
       expect.objectContaining({
-        to: 'refused@example.test',
+        message: 'email not sent',
         error: 'Error',
         code: 'E_RECIPIENT_NOT_ALLOWED',
       }),
       expect.objectContaining({
-        to: 'malformed@example.test',
+        message: 'email send outcome unknown',
+        error: 'Error',
+      }),
+      expect.objectContaining({
+        message: 'email send outcome unknown',
+        code: 'E_INTERNAL_SERVER_ERROR',
+      }),
+      expect.objectContaining({
+        message: 'email not sent',
         error: 'TypeError',
       }),
     ])
@@ -360,15 +381,21 @@ describe('handleEmailBatch', () => {
       'rate@example.test': { delaySeconds: 60 },
       'daily@example.test': { delaySeconds: 3600 },
       'refused@example.test': 'ack',
-      'network@example.test': { delaySeconds: 60 },
+      'network@example.test': 'ack',
+      'internal@example.test': 'ack',
       'malformed@example.test': 'ack',
     })
   })
 
   it('drops a hung ordinary email rather than risk sending it twice, and goes on', async () => {
+    let sending = () => {}
+    const started = new Promise<void>((resolve) => (sending = resolve))
     const send = jest
       .fn()
-      .mockImplementationOnce(() => new Promise<never>(() => {}))
+      .mockImplementationOnce(() => {
+        sending()
+        return new Promise<never>(() => {})
+      })
       .mockResolvedValueOnce({ messageId: 'sent' })
     const { env } = fakeEnv({ EMAIL: { send } })
     const first = message(job(), 3)
@@ -376,11 +403,12 @@ describe('handleEmailBatch', () => {
     const error = jest.spyOn(console, 'error').mockImplementation(() => {})
     jest.useFakeTimers()
     try {
-      const run = handleEmailBatch(
+      const run = handle(
         { messages: [first, second] } as never,
         env,
         Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
       )
+      await started
       jest.advanceTimersByTime(QUEUED_EMAIL_TIMEOUT_MS)
       await run
       expect(first.acked).toBe(true)
@@ -394,6 +422,108 @@ describe('handleEmailBatch', () => {
     } finally {
       jest.useRealTimers()
       error.mockRestore()
+    }
+  })
+
+  it('claims only one copy when an ordinary cutoff publish settles late', async () => {
+    jest.useFakeTimers()
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const original = message(job())
+      let finishPublish = () => {}
+      const publish = jest.fn(
+        () =>
+          new Promise<
+            Awaited<ReturnType<NonNullable<Env['EMAIL_QUEUE']>['send']>>
+          >((resolve) => {
+            finishPublish = () =>
+              resolve({
+                metadata: { metrics: { backlogCount: 1, backlogBytes: 100 } },
+              })
+          })
+      )
+      const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+      const { env } = fakeEnv({
+        EMAIL: { send },
+        EMAIL_QUEUE: {
+          send: publish,
+          sendBatch: jest.fn(),
+          metrics: jest.fn(),
+        },
+      })
+      const cutoff = handle(
+        { messages: [original] } as never,
+        env,
+        Date.now() + QUEUED_EMAIL_RESERVE_MS
+      )
+      jest.advanceTimersByTime(30_000)
+      await cutoff
+      expect(original.retried).toEqual({ delaySeconds: 30 })
+      finishPublish()
+
+      const copy = message({
+        ...original.body,
+        deliveryId: original.id,
+        firstQueuedAt: original.timestamp.getTime(),
+      })
+      expect(publish).toHaveBeenCalledWith(copy.body, { delaySeconds: 30 })
+      const deliver = (queued: typeof original) =>
+        handle(
+          { messages: [queued] } as never,
+          env,
+          Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
+        )
+      await Promise.all([deliver(original), deliver(copy)])
+      expect(original.acked).toBe(true)
+      expect(copy.acked).toBe(true)
+      expect(send).toHaveBeenCalledTimes(1)
+    } finally {
+      warn.mockRestore()
+      jest.useRealTimers()
+    }
+  })
+
+  it('keeps a confirmed refusal in cooldown across copies and expires old copies', async () => {
+    const now = Date.now()
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const original = message(job())
+      const copiedBody = {
+        ...original.body,
+        deliveryId: original.id,
+        firstQueuedAt: original.timestamp.getTime(),
+      }
+      const send = jest
+        .fn()
+        .mockRejectedValueOnce(withCode('E_RATE_LIMIT_EXCEEDED'))
+        .mockResolvedValue({ messageId: 'sent' })
+      const { env } = fakeEnv({ EMAIL: { send } })
+      const deliver = (queued: typeof original) =>
+        handle(
+          { messages: [queued] } as never,
+          env,
+          Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
+        )
+      await deliver(original)
+      expect(original.retried).toEqual({ delaySeconds: 60 })
+      clock.mockReturnValue(now + 30_000)
+      const earlyCopy = message(copiedBody)
+      await deliver(earlyCopy)
+      expect(earlyCopy.retried).toEqual({ delaySeconds: 30 })
+      expect(send).toHaveBeenCalledTimes(1)
+      clock.mockReturnValue(now + 60_000)
+      await Promise.all([deliver(original), deliver(message(copiedBody))])
+      expect(send).toHaveBeenCalledTimes(2)
+      clock.mockReturnValue(now + 15 * DAY_MS)
+      db.sqlite.exec('delete from queued_email_deliveries')
+      const expired = message(copiedBody)
+      await deliver(expired)
+      expect(expired.acked).toBe(true)
+      expect(send).toHaveBeenCalledTimes(2)
+    } finally {
+      clock.mockRestore()
+      warn.mockRestore()
     }
   })
 
@@ -423,7 +553,7 @@ describe('handleEmailBatch', () => {
         const ordinary = message(job())
         const digest = message({ digestId: 'final' }, 11)
         const tail = message(job({ to: 'bo@example.test' }), 11)
-        await handleEmailBatch(
+        await handle(
           { messages: [ordinary, digest, tail] } as never,
           env,
           deadlineAt
@@ -432,7 +562,14 @@ describe('handleEmailBatch', () => {
         expect(ordinary.acked).toBe(true)
         expect(publish.mock.calls).toEqual([
           [{ digestId: 'final' }, { delaySeconds: 30 }],
-          [tail.body, { delaySeconds: 30 }],
+          [
+            {
+              ...tail.body,
+              deliveryId: tail.id,
+              firstQueuedAt: tail.timestamp.getTime(),
+            },
+            { delaySeconds: 30 },
+          ],
         ])
         for (const deferred of [digest, tail]) {
           expect(deferred.acked).toBe(publishSucceeds)

@@ -9,6 +9,8 @@ export const CRON_WALL_TIME_MS = 15 * MINUTE_MS
 export const WORKFLOW_STEP_TIMEOUT_MS = 30 * MINUTE_MS
 /** A queue consumer invocation's wall-time limit. */
 export const QUEUE_CONSUMER_WALL_TIME_MS = 15 * MINUTE_MS
+/** D1's duration limit for a query or an entire batch. */
+export const D1_OPERATION_BUDGET_MS = 30_000
 
 // The binding operation can still settle after the caller has timed out.
 export async function withTimeout<T>(
