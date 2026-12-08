@@ -6,8 +6,13 @@ import {
 import { NonRetryableError } from 'cloudflare:workflows'
 
 import type { QueuedEmail } from 'shared/email/send'
-import { CRON_WALL_TIME_MS, WORKFLOW_STEP_TIMEOUT_MS } from 'shared/jobs/budget'
-import type { JobParams } from 'shared/jobs/run-job'
+import {
+  CRON_WALL_TIME_MS,
+  QUEUE_CONSUMER_WALL_TIME_MS,
+  WORKFLOW_STEP_TIMEOUT_MS,
+} from 'shared/jobs/budget'
+import type { JobWorkflowParams } from 'shared/jobs/run-job'
+import { log } from 'shared/monitoring/log'
 import { createOutbox } from 'shared/realtime/outbox'
 import { runWithContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
@@ -15,9 +20,8 @@ import { backgroundOrigin } from './origin'
 
 // Work that isn't a request: the cron trigger's minute, the email queue, and
 // the long scheduled jobs' Workflow. Each runs in a runtime context like a
-// request's, with its own outbox for realtime broadcasts. Absolute links use
-// INSTANCE_URL, or the origin requests last came to (./origin.ts), as there
-// is no request to take one from.
+// request's. Scheduled jobs use an outbox and resolve the instance origin
+// for links they build. The email queue uses the origin stored on each job.
 
 type WaitUntil = { waitUntil(promise: Promise<unknown>): void }
 
@@ -52,11 +56,16 @@ export const queue = (
   batch: MessageBatch<QueuedEmail>,
   env: Env,
   ctx: WaitUntil
-) =>
-  inBackground(env, ctx, async () => {
-    const { handleEmailBatch } = await import('shared/email/consumer')
-    await handleEmailBatch(batch, env)
-  })
+) => {
+  const invocationDeadlineAt = Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
+  return runWithContext(
+    { env, waitUntil: (promise) => ctx.waitUntil(promise) },
+    async () => {
+      const { handleEmailBatch } = await import('shared/email/consumer')
+      await handleEmailBatch(batch, env, invocationDeadlineAt)
+    }
+  )
+}
 
 /**
  * A long scheduled job, run as one step: retried twice if it fails, and
@@ -68,9 +77,40 @@ export const queue = (
  * its own firings run it again soon, and a retry would hold the job, and
  * skip those firings, for as long as it waited.
  */
-export class JobWorkflow extends WorkflowEntrypoint<Env, JobParams> {
-  async run(event: WorkflowEvent<JobParams>, step: WorkflowStep) {
-    const { job } = event.payload
+export class JobWorkflow extends WorkflowEntrypoint<Env, JobWorkflowParams> {
+  async run(event: WorkflowEvent<JobWorkflowParams>, step: WorkflowStep) {
+    const { payload } = event
+    if ('kind' in payload) {
+      try {
+        return await step.do(
+          'repair movement digest refusal',
+          {
+            retries: { limit: 60, delay: '1 minute', backoff: 'constant' },
+            timeout: '1 minute',
+          },
+          () =>
+            runWithContext(
+              {
+                env: this.env,
+                waitUntil: (promise) => this.ctx.waitUntil(promise),
+              },
+              async () => {
+                const { repairMovementDigestRefusal } = await import(
+                  'shared/email/movement-digests'
+                )
+                await repairMovementDigestRefusal(payload)
+              }
+            )
+        )
+      } catch (err) {
+        log.error('Movement digest refusal repair failed', {
+          digestId: payload.digestId,
+          instanceId: event.instanceId,
+        })
+        throw err
+      }
+    }
+    const { job, startedAt, reserved } = payload
     try {
       const { JOBS } = await import('shared/jobs/catalog')
       return await step.do(
@@ -90,11 +130,11 @@ export class JobWorkflow extends WorkflowEntrypoint<Env, JobParams> {
             const { runScheduledJob } = await import('scheduler/dispatch')
             const result = await runScheduledJob(job, {
               owner: event.instanceId,
-              startedAt: event.payload.startedAt ?? event.timestamp.getTime(),
-              reserved: event.payload.reserved,
+              startedAt: startedAt ?? event.timestamp.getTime(),
+              reserved,
               invocationDeadlineAt,
             })
-            if (result === 'busy' && event.payload.reserved)
+            if (result === 'busy' && reserved)
               throw new NonRetryableError('Manual job reservation was lost')
             return result
           })

@@ -81,11 +81,17 @@ export const movementDigests = sqliteTable(
     sendingAt: integer('sending_at'),
     deliveryOutcomeAt: integer('delivery_outcome_at'),
     queuePublishedRunId: text('queue_published_run_id'),
+    queuePublishedAt: integer('queue_published_at'),
+    retryNotBeforeAt: integer('retry_not_before_at'),
   },
   (t) => [
     uniqueIndex('movement_digests_day_user_id').on(t.day, t.userId),
     index('movement_digests_user_id_day').on(t.userId, t.day),
     // Global stale-claim cleanup. Delivery checks scope by member and day.
     index('movement_digests_state_sending_at').on(t.state, t.sendingAt),
+    index('movement_digests_state_queue_published_at').on(
+      t.state,
+      t.queuePublishedAt
+    ),
   ]
 )

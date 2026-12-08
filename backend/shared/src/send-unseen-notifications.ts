@@ -4,6 +4,7 @@ import { insertSql } from 'shared/db/write'
 import type { JobContext } from 'shared/jobs/run-job'
 import {
   expireDigestClaims,
+  oldestPendingDigestDay,
   pruneAndListPendingMovementDigests,
   queueMovementDigests,
 } from 'shared/email/movement-digests'
@@ -215,9 +216,7 @@ export async function sendUnseenMarketMovementNotifications(
   )
   // Retry each member's latest digest for a few days after a rate limit or
   // when waiting for EMAIL_FROM.
-  const oldestDay = instanceDateString(
-    new Date(startedAt - PENDING_DIGEST_DAYS * DAY_MS)
-  )
+  const oldestDay = oldestPendingDigestDay(startedAt)
   const queueRunId = getEnv().EMAIL_QUEUE ? runId : undefined
   const pending = await pruneAndListPendingMovementDigests(
     pg,
@@ -227,12 +226,6 @@ export async function sendUnseenMarketMovementNotifications(
   if (pending.length > 0)
     await queueMovementDigests(pending, { invocationDeadlineAt, queueRunId })
 }
-
-/**
- * How many days a digest the email provider kept refusing, or that waits for
- * EMAIL_FROM, is retried.
- */
-const PENDING_DIGEST_DAYS = 3
 
 export function truncateText(text: string | undefined, slice: number) {
   if (!text) {

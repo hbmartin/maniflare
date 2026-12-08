@@ -143,6 +143,12 @@ export const JOBS = {
     mode: 'workflow',
     description: 'Emails users about markets that moved while they were away.',
   },
+  'recover-movement-digests': {
+    schedule: '0 7,22,37,52 * * * *',
+    mode: 'inline',
+    description:
+      'Republishes eligible movement digests that are still pending.',
+  },
 } satisfies Record<string, JobSpec>
 
 export type JobName = keyof typeof JOBS

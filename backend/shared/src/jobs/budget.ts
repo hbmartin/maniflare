@@ -10,6 +10,23 @@ export const WORKFLOW_STEP_TIMEOUT_MS = 30 * MINUTE_MS
 /** A queue consumer invocation's wall-time limit. */
 export const QUEUE_CONSUMER_WALL_TIME_MS = 15 * MINUTE_MS
 
+// The binding operation can still settle after the caller has timed out.
+export async function withTimeout<T>(
+  operation: Promise<T>,
+  timeoutMs: number,
+  timeoutError: () => Error
+) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(timeoutError()), timeoutMs)
+  })
+  try {
+    return await Promise.race([operation, timeout])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /**
  * A run that stopped at its time limit on purpose, leaving work for a later
  * run. It's recorded like a failure, so a Workflow retries it, but logged as

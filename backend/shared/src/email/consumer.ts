@@ -1,12 +1,14 @@
 import type { MessageBatch } from '@cloudflare/workers-types'
 
-import { QUEUE_CONSUMER_WALL_TIME_MS } from 'shared/jobs/budget'
+import { withTimeout } from 'shared/jobs/budget'
 import { log } from 'shared/monitoring/log'
 import type { Env } from 'shared/runtime/env'
 import { deliverEmail, sendFailureFields, type QueuedEmail } from './send'
 import {
   deliverMovementDigest,
   QUEUED_DIGEST_RESERVE_MS,
+  QUEUED_EMAIL_TIMEOUT_MS,
+  QUEUE_PUBLISH_TIMEOUT_MS,
 } from './movement-digests'
 
 // Email Service error codes worth trying again, and after how long. Any
@@ -21,16 +23,20 @@ const RETRY_DELAY_SECONDS: Record<string, number> = {
 /** The email queue's consumer: sends each email, retrying what may yet go. */
 export async function handleEmailBatch(
   batch: MessageBatch<QueuedEmail>,
-  env: Env
+  env: Env,
+  invocationDeadlineAt: number
 ) {
   // Hand back what's left rather than start a send the invocation can't
   // finish: a batch killed at its time limit retries every unacked message.
-  const stopAt =
-    Date.now() + QUEUE_CONSUMER_WALL_TIME_MS - QUEUED_DIGEST_RESERVE_MS
-  for (const message of batch.messages) {
+  const stopAt = invocationDeadlineAt - QUEUED_DIGEST_RESERVE_MS
+  for (const [index, message] of batch.messages.entries()) {
     if (Date.now() >= stopAt) {
-      message.retry()
-      continue
+      await deferUnstartedMessages(
+        batch.messages.slice(index),
+        env,
+        invocationDeadlineAt
+      )
+      return
     }
     const job = message.body
     if ('digestId' in job) {
@@ -44,7 +50,11 @@ export async function handleEmailBatch(
           if (env.EMAIL_QUEUE) {
             try {
               // A fresh message preserves the retry budget for the actual send.
-              await env.EMAIL_QUEUE.send(job, { delaySeconds })
+              await withTimeout(
+                env.EMAIL_QUEUE.send(job, { delaySeconds }),
+                QUEUE_PUBLISH_TIMEOUT_MS,
+                () => new Error('Timed out requeuing a waiting movement digest')
+              )
               message.ack()
             } catch (err) {
               // Still wait for the deadline: retrying at once would use up
@@ -59,7 +69,12 @@ export async function handleEmailBatch(
             message.retry({ delaySeconds })
           }
         } else if (result?.kind === 'provider-retry') {
-          message.retry({ delaySeconds: result.delaySeconds })
+          message.retry({
+            delaySeconds: Math.max(
+              1,
+              Math.ceil((result.retryAt - Date.now()) / 1000)
+            ),
+          })
         } else {
           message.ack()
         }
@@ -74,10 +89,15 @@ export async function handleEmailBatch(
       continue
     }
     try {
-      await deliverEmail(env, job)
+      await withTimeout(
+        deliverEmail(env, job),
+        QUEUED_EMAIL_TIMEOUT_MS,
+        () => new Error('Email send timed out')
+      )
       message.ack()
     } catch (err) {
-      const code = (err as { code?: unknown }).code
+      const fields = sendFailureFields(err)
+      const { code } = fields
       const delay =
         typeof code === 'string'
           ? RETRY_DELAY_SECONDS[code]
@@ -89,17 +109,53 @@ export async function handleEmailBatch(
         log.warn('email send failed; retrying', {
           to: job.to,
           attempt: message.attempts,
-          ...sendFailureFields(err),
+          ...fields,
         })
         message.retry({ delaySeconds: delay })
       } else {
         log.error('email not sent', {
           to: job.to,
           template: job.template,
-          ...sendFailureFields(err),
+          ...fields,
         })
         message.ack()
       }
     }
+  }
+}
+
+const CUTOFF_RETRY_DELAY_SECONDS = 30
+
+async function deferUnstartedMessages(
+  messages: MessageBatch<QueuedEmail>['messages'],
+  env: Env,
+  deadlineAt: number
+) {
+  const digests = messages.filter(({ body }) => 'digestId' in body)
+  const remainingMs = deadlineAt - Date.now() - 5000
+  let republished = false
+  if (env.EMAIL_QUEUE && digests.length > 0 && remainingMs > 0) {
+    try {
+      await withTimeout(
+        env.EMAIL_QUEUE.sendBatch(
+          digests.map(({ body }) => ({
+            body,
+            delaySeconds: CUTOFF_RETRY_DELAY_SECONDS,
+          }))
+        ),
+        Math.min(QUEUE_PUBLISH_TIMEOUT_MS, remainingMs),
+        () => new Error('Timed out deferring movement digests')
+      )
+      republished = true
+    } catch (err) {
+      log.warn('Could not republish unstarted movement digests', {
+        count: digests.length,
+        ...sendFailureFields(err),
+      })
+    }
+  }
+  for (const message of messages) {
+    if (republished && 'digestId' in message.body) message.ack()
+    else message.retry({ delaySeconds: CUTOFF_RETRY_DELAY_SECONDS })
   }
 }
