@@ -63,39 +63,39 @@ export async function handleEmailBatch(
   env: Env,
   invocationDeadlineAt: number
 ) {
-  // Hand back what's left rather than start a send the invocation can't
-  // finish: a batch killed at its time limit retries every unacked message.
-  // Once a send won't fit, the other sends are handed back at once, while
-  // there's time to republish them, and settlement checks that can still
-  // finish go on. A settlement check needs the least time, so once one
-  // won't fit, nothing left will.
+  // Hand back messages as soon as they can't fit, even if they're behind a
+  // settlement that can still run. Publish those handbacks while processing
+  // eligible messages so each can use the time left in the invocation.
+  const handbacks: Promise<string[]>[] = []
   let pending = [...batch.messages]
-  while (pending.length > 0) {
-    const [message, ...rest] = pending
-    const job = message.body
-    const settling = isSettlement(message)
-    const reserve =
-      'digestId' in job
-        ? QUEUED_DIGEST_RESERVE_MS
-        : settling
-        ? QUEUED_SETTLEMENT_RESERVE_MS
-        : QUEUED_EMAIL_RESERVE_MS
-    if (Date.now() >= invocationDeadlineAt - reserve) {
-      const [settlements, sends] = partition(pending, isSettlement)
-      await deferUnstartedMessages(
-        settling ? pending : sends,
-        env,
-        invocationDeadlineAt
+  try {
+    while (pending.length > 0) {
+      const now = Date.now()
+      const [deferred, ready] = partition(
+        pending,
+        (message) => now >= invocationDeadlineAt - messageReserve(message)
       )
-      pending = settling ? [] : settlements
-      continue
+      if (deferred.length > 0) {
+        handbacks.push(
+          deferUnstartedMessages(deferred, env, invocationDeadlineAt)
+        )
+      }
+      pending = ready
+      const [message, ...rest] = pending
+      if (!message) break
+      if (Date.now() >= invocationDeadlineAt - messageReserve(message)) continue
+      pending = rest
+
+      const job = message.body
+      if ('digestId' in job) {
+        await handleDigest(message, job, env, invocationDeadlineAt)
+      } else {
+        await handleOrdinaryEmail(message, job, env)
+      }
     }
-    pending = rest
-    if ('digestId' in job) {
-      await handleDigest(message, job, env, invocationDeadlineAt)
-    } else {
-      await handleOrdinaryEmail(message, job, env)
-    }
+  } finally {
+    const requeuedDigests = (await Promise.all(handbacks)).flat()
+    await markDigestsRequeued(requeuedDigests, invocationDeadlineAt)
   }
 }
 
@@ -118,8 +118,18 @@ const needsEmailSettlement = (
   job.settleOnly ||
   ordinaryEmailAttempts(message, job) > MAX_ORDINARY_EMAIL_ATTEMPTS
 
-const isSettlement = (message: Message<QueuedEmail>) =>
-  !('digestId' in message.body) && needsEmailSettlement(message, message.body)
+function messageReserve(message: Message<QueuedEmail>) {
+  const job = message.body
+  if ('digestId' in job) return QUEUED_DIGEST_RESERVE_MS
+  return needsEmailSettlement(message, job)
+    ? QUEUED_SETTLEMENT_RESERVE_MS
+    : QUEUED_EMAIL_RESERVE_MS
+}
+
+// An old bare UUID might be this delivery's claim if the message had any
+// send attempts left when it was published.
+const couldOwnLegacyClaim = (job: QueuedEmailJob) =>
+  !job.settleOnly && (job.previousAttempts ?? 0) < MAX_ORDINARY_EMAIL_ATTEMPTS
 
 // A claim names the queue message that took it. A native retry keeps its
 // message's id, so it can tell its own earlier claim from another delivery's.
@@ -343,13 +353,11 @@ async function settleHeldEmail(
   // means the email did not go out.
   if (claim?.retry_at === null && claim.claim_token !== job.claimToken) {
     const owner = claimMessageId(claim.claim_token)
-    // Old tokens were bare UUIDs. This message could own one if it had any
-    // send attempts left when it was published, even if it is exhausted now.
+    const source = job.settleOnly ? job.settlementSource : undefined
     const mayOwnLegacyClaim =
       owner === undefined &&
-      !job.settleOnly &&
-      (job.previousAttempts ?? 0) < MAX_ORDINARY_EMAIL_ATTEMPTS
-    if (owner !== message.id && !mayOwnLegacyClaim) {
+      (source?.mayOwnLegacyClaim ?? couldOwnLegacyClaim(job))
+    if (owner !== (source?.messageId ?? message.id) && !mayOwnLegacyClaim) {
       log.warn('Queued email already claimed; dropping this copy', {
         deliveryId,
         attempt: attempts,
@@ -419,8 +427,12 @@ async function retryOrdinaryEmail(
     previousAttempts: attempts,
     claimToken: claim?.token ?? job.claimToken,
   }
-  if (exhausted) delete body.settleOnly
-  else if (lastAttempt) body.settleOnly = true
+  if (exhausted) {
+    delete body.settleOnly
+    delete body.settlementSource
+  } else if (lastAttempt) {
+    body.settleOnly = true
+  }
   const queue = exhausted ? env.EMAIL_DEAD_LETTERS : env.EMAIL_QUEUE
   if (exhausted && !queue) {
     log.error(
@@ -594,36 +606,36 @@ async function deferUnstartedMessages(
   deadlineAt: number
 ) {
   const remainingMs = deadlineAt - Date.now() - 5000
-  // One message at a time: a batch takes at most 256 KB, and an email up to
+  // Publish separately: a batch takes at most 256 KB, and an email up to
   // 128 KB.
   const outcomes =
     remainingMs > 0
       ? await Promise.allSettled(
           messages.map(async (message) => {
-            let copy = message.body
-            if (!('digestId' in copy)) {
-              const identity = queueIdentity(message, copy)
-              if (needsEmailSettlement(message, copy)) {
-                // A settlement check with native retries left keeps its
-                // message, whose id recognizes its own earlier claim. On its
-                // last delivery, a fresh settleOnly copy takes over rather
-                // than the queue dead-lettering it unsettled. That copy
-                // treats every started claim as another delivery's.
-                if (message.attempts < MAX_ORDINARY_EMAIL_ATTEMPTS) return false
-                copy = { ...copy, ...identity, settleOnly: true }
-              } else {
-                if (
-                  queuedEmailExpired(
-                    identity.firstQueuedAt,
-                    identity.deliveryId
-                  )
-                )
-                  return true
-                // Preserve earlier attempts without charging for this deferral.
-                copy = {
-                  ...copy,
-                  ...identity,
-                  previousAttempts: ordinaryEmailAttempts(message, copy) - 1,
+            const job = message.body
+            let copy = job
+            if (!('digestId' in job)) {
+              const identity = queueIdentity(message, job)
+              const settling = needsEmailSettlement(message, job)
+              if (settling && message.attempts < MAX_ORDINARY_EMAIL_ATTEMPTS)
+                return false
+              if (
+                !settling &&
+                queuedEmailExpired(identity.firstQueuedAt, identity.deliveryId)
+              )
+                return true
+
+              copy = {
+                ...job,
+                ...identity,
+                // This delivery did no work, so leave its attempt to the copy.
+                previousAttempts: ordinaryEmailAttempts(message, job) - 1,
+              }
+              if (settling && !job.settleOnly) {
+                copy.settleOnly = true
+                copy.settlementSource = {
+                  messageId: message.id,
+                  mayOwnLegacyClaim: couldOwnLegacyClaim(job),
                 }
               }
             }
@@ -655,5 +667,5 @@ async function deferUnstartedMessages(
       ...sendFailureFields(failures[0]),
     })
   }
-  await markDigestsRequeued(requeuedDigests, deadlineAt)
+  return requeuedDigests
 }

@@ -863,6 +863,29 @@ describeSqlite('handleEmailBatch', () => {
         expect(db.calls).toHaveLength(d1Calls + 1)
         expect(publish).not.toHaveBeenCalled()
         expect(send).toHaveBeenCalledTimes(repairFails ? 1 : 0)
+        if (repairFails) {
+          expect(
+            warn.mock.calls.map(([line]) => JSON.parse(line))
+          ).toContainEqual(
+            expect.objectContaining({
+              message: 'Queued email outcome unknown to its own retry',
+              deliveryId: current.id,
+            })
+          )
+          const [settled] = deadLetter.mock.calls[1]
+          expect(settled.claimToken).toBeUndefined()
+          const repairLog = JSON.parse(error.mock.calls[0][0])
+          expect(repairLog.deliveryId).toBe(settled.deliveryId)
+          send.mockReset().mockResolvedValue({ messageId: 'sent' })
+          const replay = message({
+            ...settled,
+            previousAttempts: undefined,
+            claimToken: repairLog.claimToken,
+          })
+          await deliverOne(replay, env)
+          expect(replay.acked).toBe(true)
+          expect(send).toHaveBeenCalledTimes(1)
+        }
       } finally {
         clock.mockRestore()
         warn.mockRestore()
@@ -1434,7 +1457,7 @@ describeSqlite('handleEmailBatch', () => {
     }
   )
 
-  it('hands back unstarted settlements when even a settlement will not fit', async () => {
+  it('hands back settlements only when their last native delivery cannot fit', async () => {
     const start = Date.now()
     const clock = jest.spyOn(Date, 'now').mockReturnValue(start)
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
@@ -1458,42 +1481,26 @@ describeSqlite('handleEmailBatch', () => {
       // One with native retries left keeps its own message.
       const lastDelivery = settlement('waiting', MAX_ORDINARY_EMAIL_ATTEMPTS)
       const earlier = settlement('waiting', MAX_ORDINARY_EMAIL_ATTEMPTS - 1)
-      const overBudget = message<QueuedEmailJob>(
-        { ...job(), previousAttempts: 5 },
-        MAX_ORDINARY_EMAIL_ATTEMPTS
-      )
       await handle(
-        { messages: [lastDelivery, earlier, overBudget] } as never,
+        { messages: [lastDelivery, earlier] } as never,
         env,
         start + 10_000
       )
       expect(publish.mock.calls).toEqual([
-        [lastDelivery.body, { delaySeconds: 30 }],
-        [
-          {
-            ...overBudget.body,
-            deliveryId: overBudget.id,
-            firstQueuedAt: start,
-            settleOnly: true,
-          },
-          { delaySeconds: 30 },
-        ],
+        [{ ...lastDelivery.body, previousAttempts: 21 }, { delaySeconds: 30 }],
       ])
-      for (const handedOff of [lastDelivery, overBudget]) {
-        expect(handedOff.acked).toBe(true)
-        expect(handedOff.retried).toBeUndefined()
-      }
+      expect(lastDelivery.acked).toBe(true)
+      expect(lastDelivery.retried).toBeUndefined()
       expect(earlier.acked).toBe(false)
       expect(earlier.retried).toEqual({ delaySeconds: 30 })
       expect(deadLetter).not.toHaveBeenCalled()
-
-      // Another delivery started the send, so the copy settles by dropping.
+      // A settlement published before owner tracking cannot own a legacy claim.
       await db.db.none(
         `insert into queued_email_deliveries (id, claim_token, retry_at, expires_at)
          values ($1, $2, null, $3)`,
-        [overBudget.id, `holder:${crypto.randomUUID()}`, start + DAY_MS]
+        [lastDelivery.body.deliveryId, crypto.randomUUID(), start + DAY_MS]
       )
-      const copy = message<QueuedEmailJob>(publish.mock.calls[1][0])
+      const copy = message<QueuedEmailJob>(publish.mock.calls[0][0])
       await deliverOne(copy, env)
       expect(copy.acked).toBe(true)
       expect(deadLetter).not.toHaveBeenCalled()
@@ -1504,49 +1511,236 @@ describeSqlite('handleEmailBatch', () => {
     }
   })
 
-  it('hands back sends before a settlement check uses up the time', async () => {
-    const start = Date.now()
-    const clock = jest.spyOn(Date, 'now').mockReturnValue(start)
+  it.each([
+    { owner: 'original', priorAttempts: 5, handoffs: 1, deadLetters: 1 },
+    { owner: 'original', priorAttempts: 5, handoffs: 2, deadLetters: 1 },
+    { owner: 'legacy', priorAttempts: 5, handoffs: 1, deadLetters: 1 },
+    { owner: 'legacy', priorAttempts: 11, handoffs: 1, deadLetters: 0 },
+    { owner: 'another', priorAttempts: 5, handoffs: 1, deadLetters: 0 },
+  ])(
+    'settles a $owner claim after $handoffs last-delivery handoff(s), with $priorAttempts prior attempts',
+    async ({ owner, priorAttempts, handoffs, deadLetters }) => {
+      const start = Date.now()
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        const send = jest.fn()
+        const publish = jest.fn().mockResolvedValue(undefined)
+        const { env, deadLetter } = withDeadLetters(send, publish)
+        const original = message<QueuedEmailJob>(
+          { ...job(), firstQueuedAt: start, previousAttempts: priorAttempts },
+          MAX_ORDINARY_EMAIL_ATTEMPTS
+        )
+        const uuid = crypto.randomUUID()
+        const token =
+          owner === 'legacy'
+            ? uuid
+            : `${owner === 'original' ? original.id : 'another'}:${uuid}`
+        await db.db.none(
+          `insert into queued_email_deliveries (id, claim_token, retry_at, expires_at)
+           values ($1, $2, null, $3)`,
+          [original.id, token, start + DAY_MS]
+        )
+        let last = original
+        let replacement: QueuedEmailJob = original.body
+        for (let index = 0; index < handoffs; index++) {
+          await handle({ messages: [last] } as never, env, Date.now() + 10_000)
+          expect(last.acked).toBe(true)
+          expect(last.retried).toBeUndefined()
+          const [body, delay] = publish.mock.calls[index]
+          expect(delay).toEqual({ delaySeconds: 30 })
+          expect(body).toEqual({
+            ...original.body,
+            deliveryId: original.id,
+            previousAttempts:
+              priorAttempts + (index + 1) * (MAX_ORDINARY_EMAIL_ATTEMPTS - 1),
+            settleOnly: true,
+            settlementSource: {
+              messageId: original.id,
+              mayOwnLegacyClaim: priorAttempts < MAX_ORDINARY_EMAIL_ATTEMPTS,
+            },
+          })
+          replacement = body
+          last = message(replacement, MAX_ORDINARY_EMAIL_ATTEMPTS)
+        }
+
+        const copy = message(replacement)
+        await deliverOne(copy, env)
+        expect(copy.acked).toBe(true)
+        expect(copy.retried).toBeUndefined()
+        expect(deadLetter).toHaveBeenCalledTimes(deadLetters)
+        if (deadLetters) {
+          const [settled] = deadLetter.mock.calls[0]
+          expect(settled).toMatchObject({
+            deliveryId: original.id,
+            previousAttempts:
+              priorAttempts + handoffs * (MAX_ORDINARY_EMAIL_ATTEMPTS - 1) + 1,
+          })
+          expect(settled.claimToken).toBeUndefined()
+          expect(settled).not.toHaveProperty('settleOnly')
+          expect(settled).not.toHaveProperty('settlementSource')
+        }
+        expect(send).not.toHaveBeenCalled()
+      } finally {
+        warn.mockRestore()
+      }
+    }
+  )
+
+  it('falls back to native retry when the final settlement handoff fails', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
     try {
       const send = jest.fn()
-      const publish = jest.fn().mockResolvedValue(undefined)
+      const publish = jest.fn().mockRejectedValue(new Error('Queue down'))
       const { env, deadLetter } = withDeadLetters(send, publish)
-      // A slow dead-letter publish takes most of what's left.
-      deadLetter.mockImplementation(async () => {
-        clock.mockReturnValue(start + 66_000)
-      })
-      const ordinary = message(job())
-      const settles = message<QueuedEmailJob>({
-        ...job(),
-        deliveryId: 'unclaimed',
-        firstQueuedAt: start,
-        previousAttempts: MAX_ORDINARY_EMAIL_ATTEMPTS,
-      })
-      await handle(
-        { messages: [ordinary, settles] } as never,
-        env,
-        start + 70_000
+      const original = message(
+        { ...job(), previousAttempts: 5 },
+        MAX_ORDINARY_EMAIL_ATTEMPTS
       )
-      expect(publish.mock.calls).toEqual([
-        [
-          {
-            ...ordinary.body,
-            deliveryId: ordinary.id,
-            firstQueuedAt: start,
-            previousAttempts: 0,
-          },
-          { delaySeconds: 30 },
-        ],
-      ])
-      expect(ordinary.acked).toBe(true)
-      expect(settles.acked).toBe(true)
-      expect(deadLetter).toHaveBeenCalledTimes(1)
-      expect(publish.mock.invocationCallOrder[0]).toBeLessThan(
-        deadLetter.mock.invocationCallOrder[0]
-      )
+      await handle({ messages: [original] } as never, env, Date.now() + 10_000)
+      expect(publish).toHaveBeenCalledTimes(1)
+      expect(original.acked).toBe(false)
+      expect(original.retried).toEqual({ delaySeconds: 30 })
+      expect(deadLetter).not.toHaveBeenCalled()
       expect(send).not.toHaveBeenCalled()
     } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it.each([true, false])(
+    'hands back sends before a slow settlement (settlement comes first: %s)',
+    async (settlementFirst) => {
+      const start = Date.now()
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(start)
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        const send = jest.fn()
+        const publish = jest.fn().mockResolvedValue(undefined)
+        const { env, deadLetter } = withDeadLetters(send, publish)
+        // A slow dead-letter publish takes most of what's left.
+        deadLetter.mockImplementation(async () => {
+          clock.mockReturnValue(start + 66_000)
+        })
+        const ordinary = message(job(), MAX_ORDINARY_EMAIL_ATTEMPTS)
+        const settles = message<QueuedEmailJob>({
+          ...job(),
+          deliveryId: 'unclaimed',
+          firstQueuedAt: start,
+          previousAttempts: MAX_ORDINARY_EMAIL_ATTEMPTS,
+        })
+        const messages = settlementFirst
+          ? [settles, ordinary]
+          : [ordinary, settles]
+        await handle({ messages } as never, env, start + 70_000)
+        expect(publish.mock.calls).toEqual([
+          [
+            {
+              ...ordinary.body,
+              deliveryId: ordinary.id,
+              firstQueuedAt: start,
+              previousAttempts: MAX_ORDINARY_EMAIL_ATTEMPTS - 1,
+            },
+            { delaySeconds: 30 },
+          ],
+        ])
+        expect(ordinary.acked).toBe(true)
+        expect(settles.acked).toBe(true)
+        expect(deadLetter).toHaveBeenCalledTimes(1)
+        expect(publish.mock.invocationCallOrder[0]).toBeLessThan(
+          deadLetter.mock.invocationCallOrder[0]
+        )
+        expect(send).not.toHaveBeenCalled()
+      } finally {
+        clock.mockRestore()
+        warn.mockRestore()
+      }
+    }
+  )
+
+  it('starts settlement while a handback is in flight and waits for its result', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    let finishHandoff = () => {}
+    const handoff = new Promise<void>((resolve) => {
+      finishHandoff = resolve
+    })
+    const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+    const publish = jest.fn().mockReturnValue(handoff)
+    const { env, deadLetter } = withDeadLetters(send, publish)
+    const digest = message({ digestId: 'deferred-digest' })
+    const ordinary = message(job())
+    const settles = message({
+      ...job(),
+      previousAttempts: MAX_ORDINARY_EMAIL_ATTEMPTS,
+    })
+    let finished = false
+    const handling = handle(
+      { messages: [digest, ordinary, settles] } as never,
+      env,
+      Date.now() + 285_000
+    ).then(() => {
+      finished = true
+    })
+    try {
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      expect(publish).toHaveBeenCalledTimes(1)
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(deadLetter).toHaveBeenCalledTimes(1)
+      expect(send.mock.invocationCallOrder[0]).toBeLessThan(
+        deadLetter.mock.invocationCallOrder[0]
+      )
+      expect(ordinary.acked).toBe(true)
+      expect(settles.acked).toBe(true)
+      expect(digest.acked).toBe(false)
+      expect(finished).toBe(false)
+    } finally {
+      finishHandoff()
+      await handling
+      warn.mockRestore()
+    }
+    expect(digest.acked).toBe(true)
+  })
+
+  it('settles before recording a republished digest timestamp', async () => {
+    const start = Date.now()
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(start)
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const send = jest.fn()
+    const publish = jest.fn().mockResolvedValue(undefined)
+    const { env, deadLetter } = withDeadLetters(send, publish)
+    const digest = message({ digestId: 'deferred-digest' })
+    const settles = message({
+      ...job(),
+      previousAttempts: MAX_ORDINARY_EMAIL_ATTEMPTS,
+    })
+    const prepare = db.d1.prepare.bind(db.d1)
+    let settledBeforeStamp: boolean | undefined
+    const slowDb = jest.spyOn(db.d1, 'prepare').mockImplementation((sql) => {
+      const statement = prepare(sql)
+      if (!sql.includes('set queue_published_at = max')) return statement
+      return {
+        ...statement,
+        all: async () => {
+          settledBeforeStamp = settles.acked
+          clock.mockReturnValue(start + 26_000)
+          return statement.all()
+        },
+      }
+    })
+    try {
+      await handle(
+        { messages: [digest, settles] } as never,
+        env,
+        start + 90_000
+      )
+      expect(digest.acked).toBe(true)
+      expect(publish).toHaveBeenCalledTimes(1)
+      expect(settles.acked).toBe(true)
+      expect(settles.retried).toBeUndefined()
+      expect(deadLetter).toHaveBeenCalledTimes(1)
+      expect(settledBeforeStamp).toBe(true)
+      expect(send).not.toHaveBeenCalled()
+    } finally {
+      slowDb.mockRestore()
       clock.mockRestore()
       warn.mockRestore()
     }
