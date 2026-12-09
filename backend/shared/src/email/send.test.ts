@@ -939,6 +939,108 @@ describeSqlite('handleEmailBatch', () => {
     }
   )
 
+  it.each([
+    {
+      claim: 'own',
+      deadLetters: 1,
+      logged: 'Queued email outcome unknown to its own retry',
+    },
+    {
+      claim: 'legacy',
+      deadLetters: 1,
+      logged: 'Queued email outcome unknown for a legacy claim',
+    },
+    {
+      claim: 'another',
+      deadLetters: 0,
+      logged: 'Queued email already claimed; dropping this copy',
+    },
+  ])(
+    'dead-letters a retry that finds a sealed claim it may have started (claim: $claim)',
+    async ({ claim, deadLetters, logged }) => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        const send = jest.fn()
+        const { env, deadLetter } = withDeadLetters(send, jest.fn())
+        const retry = message(job(), 2)
+        const token =
+          claim === 'legacy'
+            ? crypto.randomUUID()
+            : `${
+                claim === 'own' ? retry.id : crypto.randomUUID()
+              }:${crypto.randomUUID()}`
+        await db.db.none(
+          `insert into queued_email_deliveries (id, claim_token, retry_at, expires_at)
+           values ($1, $2, null, $3)`,
+          [retry.id, token, Date.now() + DAY_MS]
+        )
+        await deliverOne(retry, env)
+        expect(retry.acked).toBe(true)
+        expect(retry.retried).toBeUndefined()
+        expect(deadLetter.mock.calls).toEqual(
+          deadLetters
+            ? [
+                [
+                  {
+                    ...job(),
+                    deliveryId: retry.id,
+                    firstQueuedAt: retry.timestamp.getTime(),
+                    previousAttempts: 2,
+                  },
+                  { delaySeconds: 0 },
+                ],
+              ]
+            : []
+        )
+        expect(
+          warn.mock.calls.map(([line]) => JSON.parse(line))
+        ).toContainEqual(
+          expect.objectContaining({ message: logged, deliveryId: retry.id })
+        )
+        expect(send).not.toHaveBeenCalled()
+      } finally {
+        warn.mockRestore()
+      }
+    }
+  )
+
+  it('drops a stray settlement source when a final attempt waits for another delivery', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const send = jest.fn()
+      const publish = jest.fn().mockResolvedValue(undefined)
+      const { env } = withQueue(send, publish)
+      const last = message<QueuedEmailJob>({
+        ...job(),
+        previousAttempts: MAX_ORDINARY_EMAIL_ATTEMPTS - 1,
+        settlementSource: { messageId: 'stale', mayOwnLegacyClaim: true },
+      })
+      await db.db.none(
+        `insert into queued_email_deliveries (id, claim_token, retry_at, expires_at)
+         values ($1, $2, $3, $4)`,
+        [
+          last.id,
+          `${crypto.randomUUID()}:${crypto.randomUUID()}`,
+          Date.now() + MINUTE_MS,
+          Date.now() + DAY_MS,
+        ]
+      )
+      await deliverOne(last, env)
+      expect(last.acked).toBe(true)
+      expect(publish).toHaveBeenCalledTimes(1)
+      const [copy] = publish.mock.calls[0]
+      expect(copy).toMatchObject({
+        deliveryId: last.id,
+        previousAttempts: MAX_ORDINARY_EMAIL_ATTEMPTS,
+        settleOnly: true,
+      })
+      expect(copy).not.toHaveProperty('settlementSource')
+      expect(send).not.toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
   it('replays a native dead letter with the delivery id and claim token from the repair log', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
     const error = jest.spyOn(console, 'error').mockImplementation(() => {})
@@ -1700,9 +1802,25 @@ describeSqlite('handleEmailBatch', () => {
     expect(digest.acked).toBe(true)
   })
 
-  it('settles before recording a republished digest timestamp', async () => {
-    const start = Date.now()
-    const clock = jest.spyOn(Date, 'now').mockReturnValue(start)
+  // Runs `before` as each requeued-digest timestamp write reaches D1.
+  const onDigestStamp = (before: () => void | Promise<void>) => {
+    const prepare = db.d1.prepare.bind(db.d1)
+    return jest.spyOn(db.d1, 'prepare').mockImplementation((sql) => {
+      const statement = prepare(sql)
+      if (!sql.includes('set queue_published_at = max')) return statement
+      return {
+        ...statement,
+        all: async () => {
+          await before()
+          return statement.all()
+        },
+      }
+    })
+  }
+  // D1 runs in memory here, so one turn lets every pending write finish.
+  const nextTurn = () => new Promise<void>((resolve) => setImmediate(resolve))
+
+  it('records a handed-back digest without holding up settlement', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
     const send = jest.fn()
     const publish = jest.fn().mockResolvedValue(undefined)
@@ -1712,39 +1830,173 @@ describeSqlite('handleEmailBatch', () => {
       ...job(),
       previousAttempts: MAX_ORDINARY_EMAIL_ATTEMPTS,
     })
-    const prepare = db.d1.prepare.bind(db.d1)
-    let settledBeforeStamp: boolean | undefined
-    const slowDb = jest.spyOn(db.d1, 'prepare').mockImplementation((sql) => {
-      const statement = prepare(sql)
-      if (!sql.includes('set queue_published_at = max')) return statement
-      return {
-        ...statement,
-        all: async () => {
-          settledBeforeStamp = settles.acked
-          clock.mockReturnValue(start + 26_000)
-          return statement.all()
-        },
-      }
+    let finishStamp = () => {}
+    const stampHeld = new Promise<void>((resolve) => {
+      finishStamp = resolve
+    })
+    const stamp = jest.fn(() => stampHeld)
+    const slowDb = onDigestStamp(stamp)
+    let finished = false
+    const handling = handle(
+      { messages: [digest, settles] } as never,
+      env,
+      Date.now() + 90_000
+    ).then(() => {
+      finished = true
     })
     try {
-      await handle(
-        { messages: [digest, settles] } as never,
-        env,
-        start + 90_000
-      )
+      await nextTurn()
+      // The digest is recorded as soon as it's handed back, and settlement
+      // goes on while that write is slow.
       expect(digest.acked).toBe(true)
-      expect(publish).toHaveBeenCalledTimes(1)
+      expect(stamp).toHaveBeenCalledTimes(1)
       expect(settles.acked).toBe(true)
       expect(settles.retried).toBeUndefined()
       expect(deadLetter).toHaveBeenCalledTimes(1)
-      expect(settledBeforeStamp).toBe(true)
-      expect(send).not.toHaveBeenCalled()
+      expect(finished).toBe(false)
     } finally {
+      finishStamp()
+      await handling
       slowDb.mockRestore()
-      clock.mockRestore()
       warn.mockRestore()
     }
+    expect(publish).toHaveBeenCalledTimes(1)
+    expect(send).not.toHaveBeenCalled()
   })
+
+  it('records a handed-back digest even when a later send runs to the deadline', async () => {
+    const start = Date.now()
+    const deadlineAt = start + 285_000
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(start)
+    const stampedAt: number[] = []
+    const stamps = onDigestStamp(() => void stampedAt.push(Date.now()))
+    const send = jest.fn(async () => {
+      // Let the handback land, then take up the rest of the invocation.
+      await nextTurn()
+      clock.mockReturnValue(deadlineAt - 4_000)
+      return { messageId: 'sent' }
+    })
+    const publish = jest.fn().mockResolvedValue(undefined)
+    const { env } = withQueue(send, publish)
+    const digest = message({ digestId: 'deferred-digest' })
+    const ordinary = message(job())
+    try {
+      await handle({ messages: [digest, ordinary] } as never, env, deadlineAt)
+      expect(digest.acked).toBe(true)
+      expect(ordinary.acked).toBe(true)
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(stampedAt).toEqual([start])
+    } finally {
+      stamps.mockRestore()
+      clock.mockRestore()
+    }
+  })
+
+  it('waits for every handback before failing the batch', async () => {
+    const start = Date.now()
+    const deadlineAt = start + 285_000
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(start)
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    let finishPublish = () => {}
+    const publish = jest
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          finishPublish = resolve
+        })
+      )
+    const send = jest.fn(async () => {
+      // Leave too little time for the next email, so it's handed back too.
+      clock.mockReturnValue(deadlineAt - 100_000)
+      return { messageId: 'sent' }
+    })
+    const { env } = withQueue(send, publish)
+    const ackFailed = new Error('ack failed')
+    const digest = message({ digestId: 'deferred-digest' })
+    digest.ack = () => {
+      throw ackFailed
+    }
+    const first = message(job())
+    const second = message(job({ to: 'bo@example.test' }))
+    let outcome: unknown = 'pending'
+    const handling = handle(
+      { messages: [digest, first, second] } as never,
+      env,
+      deadlineAt
+    )
+      .then(
+        () => 'resolved',
+        (err: unknown) => err
+      )
+      .then((result) => {
+        outcome = result
+      })
+    try {
+      await nextTurn()
+      expect(publish).toHaveBeenCalledTimes(2)
+      expect(first.acked).toBe(true)
+      // The first handback failed, but the second is still publishing.
+      expect(outcome).toBe('pending')
+      finishPublish()
+      await handling
+      expect(outcome).toBe(ackFailed)
+      expect(second.acked).toBe(true)
+      expect(error.mock.calls.map(([line]) => JSON.parse(line))).toContainEqual(
+        expect.objectContaining({
+          message: 'Could not hand back unstarted emails',
+        })
+      )
+    } finally {
+      finishPublish()
+      await handling
+      clock.mockRestore()
+      warn.mockRestore()
+      error.mockRestore()
+    }
+  })
+
+  it.each([true, false])(
+    'dead-letters an unreadable message and sends the rest (dead-letter queue bound: %s)',
+    async (bound) => {
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+        const { env, deadLetter } = withDeadLetters(send, jest.fn())
+        if (!bound) env.EMAIL_DEAD_LETTERS = undefined
+        const text = 'to: ann@example.test'
+        const unreadable = message(text as unknown as QueuedEmail)
+        const ordinary = message(job())
+        await handle(
+          { messages: [unreadable, ordinary] } as never,
+          env,
+          Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
+        )
+        expect(ordinary.acked).toBe(true)
+        expect(send).toHaveBeenCalledTimes(1)
+        if (bound) {
+          expect(deadLetter.mock.calls).toEqual([[text, { delaySeconds: 0 }]])
+          expect(unreadable.acked).toBe(true)
+        } else {
+          expect(unreadable.acked).toBe(false)
+          expect(unreadable.retried).toEqual({ delaySeconds: 30 })
+        }
+        const logged: string[] = error.mock.calls.map(([line]) => line)
+        expect(logged.map((line) => JSON.parse(line))).toContainEqual(
+          expect.objectContaining({
+            message:
+              'Unreadable queued email; sending it to the dead-letter queue',
+            messageId: unreadable.id,
+            bodyType: 'string',
+          })
+        )
+        expect(logged.join('\n')).not.toContain(text)
+      } finally {
+        error.mockRestore()
+      }
+    }
+  )
 })
 
 describe('the email queue', () => {
