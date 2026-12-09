@@ -168,9 +168,10 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
   A message logged as `Unreadable queued email; sending it to the dead-letter queue`
   is retained with its decoded value. The dashboard previews text and JSON,
   such as a job with a misspelled `template`. The consumer uses V8 for values
-  JSON would change, bodies containing lone surrogates, and text or JSON bodies
-  near the 128 KB message limit that are smaller as V8. Raw bytes and V8 bodies
-  appear as Base64.
+  JSON would change and for strings containing lone surrogates. Near the
+  128 KB message limit, it estimates which lossless encoding fits and can try
+  the other after a confirmed size rejection. Raw bytes and V8 bodies appear
+  as Base64.
   Decode raw bytes directly from Base64. Reading V8 bodies takes a Worker that
   consumes `maniflare-email-dlq`, which this repo doesn't configure. That
   consumer receives every dead letter, and each one it acknowledges, including
@@ -181,10 +182,11 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
   `dead_letter_queue` of its own: without one, a message that runs out of
   retries is deleted. If it publishes to a separate archive queue, explicitly
   choose an encoding that preserves the body, such as V8 for a map or an array
-  with named properties. That queue has the same 128 KB limit, so send a large
-  string in its smaller encoding: as V8, a string with any character above
-  U+00FF takes two bytes per character. Inspect the archived body and rebuild a
-  valid email job before replaying it.
+  with named properties. The archive queue has the same 128 KB limit. For
+  large strings, choose the smaller lossless encoding and leave room for
+  serialization overhead and queue metadata. Direct UTF-8 text replaces lone
+  surrogates, so use V8 for strings containing them. Inspect the archived body
+  and rebuild a valid email job before replaying it.
 
 - **Backups:** D1 keeps 30 days of history
   (`pnpm exec wrangler d1 time-travel restore maniflare --timestamp <time>`), and

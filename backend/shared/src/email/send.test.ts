@@ -2262,13 +2262,22 @@ describeSqlite('handleEmailBatch', () => {
       const detailAtLimit = `${'é'.repeat(63_943)}a`
       // As UTF-8, exactly the dead-letter budget.
       const textAtLimit = 'é'.repeat(63_950)
+      // 127,950 bytes as JSON. V8 stores the array-index keys as numbers.
+      const numericKeys = {
+        ...Object.fromEntries(
+          Array.from({ length: 6_200 }, (_, i) => [1_000_000_000 + i, 0])
+        ),
+        detail: 'a'.repeat(34_935) + 'Ā',
+      }
       const fixtures: [unknown, string][] = [
         [text, 'text'],
         [textAtLimit, 'text'],
-        // Over the budget, each goes in whichever encoding is smaller.
+        // Over the budget, estimate which encoding to try first.
         [textAtLimit + 'a', 'v8'],
         ['é'.repeat(64_000), 'v8'],
         ['a'.repeat(127_899) + 'Ā', 'text'],
+        ['a'.repeat(127_899) + 'é', 'text'],
+        [numericKeys, 'v8'],
         [bytes, 'bytes'],
         ['\uD800', 'v8'],
         [NaN, 'v8'],
@@ -2338,6 +2347,120 @@ describeSqlite('handleEmailBatch', () => {
       error.mockRestore()
     }
   })
+
+  const sizeRejection = new Error('Message size out of bounds (10204)')
+
+  it.each([
+    { body: 'a'.repeat(127_899) + 'é', first: 'text', alternate: 'v8' },
+    { body: 'é'.repeat(63_950) + 'a', first: 'v8', alternate: 'text' },
+    {
+      body: { detail: 'a'.repeat(127_886) + 'Ā' },
+      first: 'json',
+      alternate: 'v8',
+    },
+    {
+      body: { detail: 'é'.repeat(63_943) + 'ab' },
+      first: 'v8',
+      alternate: 'json',
+    },
+  ])(
+    'tries $alternate after a definitive $first size rejection',
+    async ({ body, first, alternate }) => {
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
+        const malformed = message(body)
+        deadLetter
+          .mockRejectedValueOnce(sizeRejection)
+          .mockImplementationOnce(async () => {
+            expect(malformed.acked).toBe(false)
+            expect(malformed.retried).toBeUndefined()
+          })
+
+        await handle(
+          { messages: [malformed] } as never,
+          env,
+          Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
+        )
+
+        expect(deadLetter.mock.calls).toEqual([
+          [body, { delaySeconds: 0, contentType: first }],
+          [body, { delaySeconds: 0, contentType: alternate }],
+        ])
+        expect(malformed.acked).toBe(true)
+        expect(malformed.retried).toBeUndefined()
+      } finally {
+        error.mockRestore()
+      }
+    }
+  )
+
+  it('uses a native retry when both encodings are rejected', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
+      const malformed = message('a'.repeat(127_899) + 'é')
+      deadLetter.mockRejectedValue(sizeRejection)
+
+      await handle(
+        { messages: [malformed] } as never,
+        env,
+        Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
+      )
+
+      expect(deadLetter).toHaveBeenCalledTimes(2)
+      expect(malformed.acked).toBe(false)
+      expect(malformed.retried).toEqual({ delaySeconds: 30 })
+    } finally {
+      warn.mockRestore()
+      error.mockRestore()
+    }
+  })
+
+  it.each([999, 1000])(
+    'enforces the alternate send budget with %i ms remaining',
+    async (remainingMs) => {
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+      try {
+        const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
+        const malformed = message('a'.repeat(127_899) + 'é')
+        const timeToRejection = QUEUE_PUBLISH_TIMEOUT_MS - remainingMs
+        deadLetter
+          .mockImplementationOnce(
+            () =>
+              new Promise<never>((_, reject) => {
+                setTimeout(() => reject(sizeRejection), timeToRejection)
+              })
+          )
+          .mockReturnValueOnce(new Promise<never>(() => {}))
+
+        const running = handle(
+          { messages: [malformed] } as never,
+          env,
+          Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
+        )
+        jest.advanceTimersByTime(timeToRejection)
+        await nextTurn()
+        expect(deadLetter).toHaveBeenCalledTimes(remainingMs === 999 ? 1 : 2)
+        if (remainingMs === 1000) {
+          jest.advanceTimersByTime(remainingMs - 1)
+          await nextTurn()
+          expect(malformed.retried).toBeUndefined()
+          jest.advanceTimersByTime(1)
+        }
+        await running
+        expect(malformed.acked).toBe(false)
+        expect(malformed.retried).toEqual({ delaySeconds: 30 })
+      } finally {
+        jest.useRealTimers()
+        warn.mockRestore()
+        error.mockRestore()
+      }
+    }
+  )
 
   it.each(
     ['missing', 'rejects', 'times out'].flatMap((mode) => [

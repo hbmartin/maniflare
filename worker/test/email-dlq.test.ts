@@ -38,22 +38,37 @@ it('preserves malformed bodies through the dead-letter queue binding', async () 
   // V8 string. Local queues don't count Cloudflare's ~100 bytes of metadata,
   // so this checks a lossless round trip, not the production size limit.
   const mixedWidthText = run.padEnd(127_899, 'a') + 'Ā'
+  // Fits as text (127,999 bytes). V8 framing pushes it over the limit.
+  const nearLimitText = run.padEnd(127_997, 'a') + 'é'
+  // JSON takes 128,001 bytes. V8 encodes the array-index keys as numbers.
+  const numericKeys = {
+    ...Object.fromEntries(
+      Array.from({ length: 6_200 }, (_, i) => [1_000_000_000 + i, 0])
+    ),
+    detail: run.padEnd(34_986, 'a') + 'Ā',
+  }
   const timestamp = new Date()
   const batch = createMessageBatch<unknown>('maniflare-email', [
     { id: 'array', timestamp, attempts: 1, body: arrayBody },
     { id: 'large', timestamp, attempts: 1, body: largeBody },
     { id: 'text', timestamp, attempts: 1, body: textBody },
     { id: 'mixed-width', timestamp, attempts: 1, body: mixedWidthText },
+    { id: 'near-limit-text', timestamp, attempts: 1, body: nearLimitText },
+    { id: 'numeric-keys', timestamp, attempts: 1, body: numericKeys },
   ])
   const ctx = createExecutionContext()
 
   await worker.queue(batch, env as unknown as Env, ctx)
 
   const result = await getQueueResult(batch, ctx)
-  expect(result.explicitAcks).toHaveLength(4)
-  expect(result.explicitAcks).toEqual(
-    expect.arrayContaining(['array', 'large', 'text', 'mixed-width'])
-  )
+  expect(result.explicitAcks.sort()).toEqual([
+    'array',
+    'large',
+    'mixed-width',
+    'near-limit-text',
+    'numeric-keys',
+    'text',
+  ])
   expect(result.retryMessages).toEqual([])
 
   await expect
@@ -73,6 +88,13 @@ it('preserves malformed bodies through the dead-letter queue binding', async () 
         ),
         receivedTextBody: bodies.includes(textBody),
         receivedMixedWidthText: bodies.includes(mixedWidthText),
+        receivedNearLimitText: bodies.includes(nearLimitText),
+        numericKeys: bodies.find(
+          (body) =>
+            body !== null &&
+            typeof body === 'object' &&
+            body.detail === numericKeys.detail
+        ),
       }
     })
     .toEqual({
@@ -80,5 +102,7 @@ it('preserves malformed bodies through the dead-letter queue binding', async () 
       receivedLargeBody: true,
       receivedTextBody: true,
       receivedMixedWidthText: true,
+      receivedNearLimitText: true,
+      numericKeys,
     })
 })
