@@ -2255,8 +2255,11 @@ describeSqlite('handleEmailBatch', () => {
       const { env, deadLetter } = withDeadLetters(send, jest.fn())
       const text = 'to: ann@example.test'
       const bytes = Uint8Array.of(0, 255).buffer
-      // The dashboard previews text and json, so only what JSON can't hold
-      // goes as bytes or v8.
+      const shared = { diagnostic: 'shared' }
+      const cycle: { self?: unknown } = {}
+      cycle.self = cycle
+      // The detail key and JSON punctuation add 13 bytes.
+      const detailAtLimit = `${'é'.repeat(63_943)}a`
       const fixtures: [unknown, string][] = [
         [text, 'text'],
         [bytes, 'bytes'],
@@ -2267,6 +2270,13 @@ describeSqlite('handleEmailBatch', () => {
         [null, 'json'],
         [{}, 'json'],
         [[], 'json'],
+        [Object.assign(['malformed'], { diagnostic: 'keep me' }), 'v8'],
+        [Object.assign(Array(1), { diagnostic: 'fills no index' }), 'v8'],
+        [{ detail: -0 }, 'v8'],
+        [{ first: shared, second: shared }, 'v8'],
+        [cycle, 'v8'],
+        [{ detail: detailAtLimit }, 'json'],
+        [{ detail: detailAtLimit + 'a' }, 'v8'],
         [{ ...job(), template: 'constructor' }, 'json'],
         [{ ...job(), template: 'market-closee' }, 'json'],
         [{ ...job(), data: { name: 42 } }, 'json'],

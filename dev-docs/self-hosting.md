@@ -166,13 +166,13 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
   `pnpm exec wrangler d1 execute maniflare --remote --command "delete from queued_email_deliveries where id = '<deliveryId>'"`.
 
   A message logged as `Unreadable queued email; sending it to the dead-letter queue`
-  is retained with its decoded value. Strings and JSON values, such as a job
-  with a misspelled `template`, can be previewed in the dashboard. Values JSON
-  can't hold, such as raw bytes, `NaN`, dates, or strings with lone surrogates,
-  are kept as bytes or V8 values, which the dashboard shows as Base64. Decoding
-  those takes a Worker that consumes `maniflare-email-dlq`, and this repo
-  doesn't configure one. Inspect the body and rebuild a valid email job before
-  replaying it.
+  is retained with its decoded value. The dashboard previews text and JSON,
+  such as a job with a misspelled `template`. The consumer uses V8 for values
+  JSON would change, bodies containing lone surrogates, and bodies whose JSON
+  encoding exceeds the queue's size budget. Raw bytes and V8 bodies appear as
+  Base64. Decode raw bytes directly from Base64. To read V8 bodies, configure
+  a Worker consumer for `maniflare-email-dlq` separately. Inspect the body and
+  rebuild a valid email job before replaying it.
 
 - **Backups:** D1 keeps 30 days of history
   (`pnpm exec wrangler d1 time-travel restore maniflare --timestamp <time>`), and
