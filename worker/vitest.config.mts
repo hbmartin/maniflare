@@ -26,6 +26,17 @@ export default defineConfig(async () => ({
       main: path.join(root, 'worker/api-only.ts'),
       wrangler: { configPath: path.join(root, 'wrangler.jsonc') },
       miniflare: {
+        serviceBindings: { TEST_EMAIL_DLQ: 'test-email-dlq' },
+        workers: [
+          {
+            name: 'test-email-dlq',
+            modules: true,
+            scriptPath: path.join(root, 'worker/test/email-dlq-sink.mjs'),
+            queueConsumers: {
+              'maniflare-email-dlq': { maxBatchSize: 1, maxBatchTimeout: 0 },
+            },
+          },
+        ],
         bindings: {
           TEST_MIGRATIONS: await readD1Migrations(
             path.join(root, 'migrations')

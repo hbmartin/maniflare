@@ -5,6 +5,7 @@ declare global {
     interface Env {
       TEST_MIGRATIONS: D1Migration[]
       EMAIL_DELIVERY: 'log'
+      TEST_EMAIL_DLQ: Fetcher
     }
     interface GlobalProps {
       // The tests run the API-only Worker (vitest.config.mts `main`).

@@ -4,7 +4,7 @@ import type {
   Queue,
   QueueContentType,
 } from '@cloudflare/workers-types'
-import { compact, isEqual, isPlainObject, partition, uniq } from 'lodash'
+import { compact, isPlainObject, partition, uniq } from 'lodash'
 
 import { DAY_MS } from 'common/util/time'
 import { D1_OPERATION_BUDGET_MS, withTimeout } from 'shared/jobs/budget'
@@ -850,24 +850,44 @@ async function deferUnstartedMessages(
   await markDigestsRequeued(requeuedDigests, deadlineAt)
 }
 
-// UTF-8 encoding replaces lone surrogates.
+// Direct text encoding replaces lone surrogates. Keep bodies with them in V8.
 const LONE_SURROGATE = /[\uD800-\uDFFF]/u
+// Queues allow 128,000 bytes per message, including about 100 bytes of metadata.
+const MAX_DLQ_JSON_BYTES = 128_000 - 100
 
-/** Whether the queue's json encoding hands back an equal value. */
-function survivesJson(value: unknown) {
-  let safe = true
-  try {
-    const json = JSON.stringify(value, (key, item: unknown) => {
-      if (
-        LONE_SURROGATE.test(key) ||
-        (typeof item === 'string' && LONE_SURROGATE.test(item))
+function isJsonTree(value: unknown, seen: WeakSet<object>): boolean {
+  if (value === null || typeof value === 'boolean') return true
+  if (typeof value === 'string') return !LONE_SURROGATE.test(value)
+  if (typeof value === 'number')
+    return Number.isFinite(value) && !Object.is(value, -0)
+  if (typeof value !== 'object' || seen.has(value)) return false
+
+  // JSON loses shared references. Check before stringify expands them.
+  seen.add(value)
+  if (Array.isArray(value)) {
+    const keys = Object.keys(value)
+    return (
+      keys.length === value.length &&
+      keys.every(
+        (key, index) => key === String(index) && isJsonTree(value[index], seen)
       )
-        safe = false
-      return item
-    })
-    return safe && json !== undefined && isEqual(JSON.parse(json), value)
+    )
+  }
+  return (
+    isRecord(value) &&
+    Object.entries(value).every(
+      ([key, item]) => !LONE_SURROGATE.test(key) && isJsonTree(item, seen)
+    )
+  )
+}
+
+function fitsLosslessJson(value: unknown) {
+  try {
+    if (!isJsonTree(value, new WeakSet())) return false
+    const json = JSON.stringify(value)
+    return new TextEncoder().encode(json).length <= MAX_DLQ_JSON_BYTES
   } catch {
-    // Cycles and BigInt.
+    // Deeply nested values can exceed the traversal or serializer stack.
     return false
   }
 }
@@ -899,7 +919,7 @@ async function deadLetterUnreadable(
           ? 'bytes'
           : typeof body === 'string' && !LONE_SURROGATE.test(body)
           ? 'text'
-          : survivesJson(body)
+          : fitsLosslessJson(body)
           ? 'json'
           : 'v8'
         if (
