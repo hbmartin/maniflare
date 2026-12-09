@@ -154,6 +154,13 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
   Use the `claimToken` from the matching log entry when replaying that email.
   If the dead-lettered body lacks `deliveryId`, copy it from the same log
   entry so the replay looks up the original delivery's claim.
+  A dead letter logged as `Queued email outcome unknown to its own retry` or
+  `Queued email outcome unknown for a legacy claim` is for review only: its
+  send started, so the email may have gone out, and its claim stays sealed
+  with no token that can reopen it. A replay done as above is dropped as
+  already claimed. To resend one after confirming the original didn't
+  arrive, delete its claim first:
+  `pnpm exec wrangler d1 execute maniflare --remote --command "delete from queued_email_deliveries where id = '<deliveryId>'"`.
 - **Backups:** D1 keeps 30 days of history
   (`pnpm exec wrangler d1 time-travel restore maniflare --timestamp <time>`), and
   `pnpm exec wrangler d1 export maniflare --remote --output backup.sql` writes a

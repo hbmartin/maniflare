@@ -1453,8 +1453,9 @@ describeSqlite('handleEmailBatch', () => {
           },
           attempts
         )
-      // Past the cutoff, a settlement copy on its last delivery continues as a
-      // fresh copy. An over-budget native retry keeps its own message.
+      // Past the cutoff, a settlement check on its last delivery continues as
+      // a fresh settleOnly copy rather than being dead-lettered unsettled.
+      // One with native retries left keeps its own message.
       const lastDelivery = settlement('waiting', MAX_ORDINARY_EMAIL_ATTEMPTS)
       const earlier = settlement('waiting', MAX_ORDINARY_EMAIL_ATTEMPTS - 1)
       const overBudget = message<QueuedEmailJob>(
@@ -1468,13 +1469,82 @@ describeSqlite('handleEmailBatch', () => {
       )
       expect(publish.mock.calls).toEqual([
         [lastDelivery.body, { delaySeconds: 30 }],
+        [
+          {
+            ...overBudget.body,
+            deliveryId: overBudget.id,
+            firstQueuedAt: start,
+            settleOnly: true,
+          },
+          { delaySeconds: 30 },
+        ],
       ])
-      expect(lastDelivery.acked).toBe(true)
-      for (const kept of [earlier, overBudget]) {
-        expect(kept.acked).toBe(false)
-        expect(kept.retried).toEqual({ delaySeconds: 30 })
+      for (const handedOff of [lastDelivery, overBudget]) {
+        expect(handedOff.acked).toBe(true)
+        expect(handedOff.retried).toBeUndefined()
       }
+      expect(earlier.acked).toBe(false)
+      expect(earlier.retried).toEqual({ delaySeconds: 30 })
       expect(deadLetter).not.toHaveBeenCalled()
+
+      // Another delivery started the send, so the copy settles by dropping.
+      await db.db.none(
+        `insert into queued_email_deliveries (id, claim_token, retry_at, expires_at)
+         values ($1, $2, null, $3)`,
+        [overBudget.id, `holder:${crypto.randomUUID()}`, start + DAY_MS]
+      )
+      const copy = message<QueuedEmailJob>(publish.mock.calls[1][0])
+      await deliverOne(copy, env)
+      expect(copy.acked).toBe(true)
+      expect(deadLetter).not.toHaveBeenCalled()
+      expect(send).not.toHaveBeenCalled()
+    } finally {
+      clock.mockRestore()
+      warn.mockRestore()
+    }
+  })
+
+  it('hands back sends before a settlement check uses up the time', async () => {
+    const start = Date.now()
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(start)
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const send = jest.fn()
+      const publish = jest.fn().mockResolvedValue(undefined)
+      const { env, deadLetter } = withDeadLetters(send, publish)
+      // A slow dead-letter publish takes most of what's left.
+      deadLetter.mockImplementation(async () => {
+        clock.mockReturnValue(start + 66_000)
+      })
+      const ordinary = message(job())
+      const settles = message<QueuedEmailJob>({
+        ...job(),
+        deliveryId: 'unclaimed',
+        firstQueuedAt: start,
+        previousAttempts: MAX_ORDINARY_EMAIL_ATTEMPTS,
+      })
+      await handle(
+        { messages: [ordinary, settles] } as never,
+        env,
+        start + 70_000
+      )
+      expect(publish.mock.calls).toEqual([
+        [
+          {
+            ...ordinary.body,
+            deliveryId: ordinary.id,
+            firstQueuedAt: start,
+            previousAttempts: 0,
+          },
+          { delaySeconds: 30 },
+        ],
+      ])
+      expect(ordinary.acked).toBe(true)
+      expect(settles.acked).toBe(true)
+      expect(deadLetter).toHaveBeenCalledTimes(1)
+      expect(publish.mock.invocationCallOrder[0]).toBeLessThan(
+        deadLetter.mock.invocationCallOrder[0]
+      )
       expect(send).not.toHaveBeenCalled()
     } finally {
       clock.mockRestore()
