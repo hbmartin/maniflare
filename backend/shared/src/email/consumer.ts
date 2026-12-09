@@ -758,6 +758,29 @@ async function handleDigest(
 const secondsUntil = (at: number) =>
   Math.max(1, Math.ceil((at - Date.now()) / 1000))
 
+/** A publish gave no answer in time. It may still have published. */
+class QueuePublishTimeoutError extends Error {
+  constructor() {
+    super('Timed out publishing to the email queue')
+    this.name = 'QueuePublishTimeoutError'
+  }
+}
+
+// Workerd ends a Queues error with the code Cloudflare sent, as in
+// "Message size out of bounds (10204)". Local queues send no code, so workerd
+// reports "Unknown Internal Error (15000)" instead.
+function queueErrorCode(error: unknown) {
+  if (!(error instanceof Error)) return undefined
+  const code = /\((\d+)\)$/.exec(error.message.trimEnd())?.[1]
+  return code === undefined ? undefined : Number(code)
+}
+
+// The code says why a publish failed without logging the error's message.
+const queueFailureFields = (error: unknown) => ({
+  ...sendFailureFields(error),
+  queueError: queueErrorCode(error),
+})
+
 /** Publishes a fresh message for one being handled. False without a queue. */
 async function publishFresh<Body>(
   queue: Queue<Body> | undefined,
@@ -773,7 +796,7 @@ async function publishFresh<Body>(
       contentType ? { delaySeconds, contentType } : { delaySeconds }
     ),
     timeoutMs,
-    () => new Error('Timed out publishing to the email queue')
+    () => new QueuePublishTimeoutError()
   )
   return true
 }
@@ -844,7 +867,7 @@ async function deferUnstartedMessages(
   if (failures.length > 0) {
     log.warn('Could not republish unstarted emails', {
       count: failures.length,
-      ...sendFailureFields(failures[0]),
+      ...queueFailureFields(failures[0]),
     })
   }
   await markDigestsRequeued(requeuedDigests, deadlineAt)
@@ -855,7 +878,7 @@ const LONE_SURROGATE = /[\uD800-\uDFFF]/u
 // Without the u flag this matches UTF-16 units, so surrogate pairs count too.
 const TWO_BYTE_CHAR = /[\u0100-\uFFFF]/
 // Queues allow 128,000 bytes per message, including about 100 bytes of
-// metadata.
+// metadata. Only a body within MAX_DLQ_BODY_BYTES can be expected to fit.
 const MAX_QUEUE_MESSAGE_BYTES = 128_000
 const MAX_DLQ_BODY_BYTES = MAX_QUEUE_MESSAGE_BYTES - 100
 // A send cut off by its timeout may still publish, so try the alternate only
@@ -863,12 +886,8 @@ const MAX_DLQ_BODY_BYTES = MAX_QUEUE_MESSAGE_BYTES - 100
 // At the retry limit, Queues forwards the original message to the native DLQ.
 const MIN_DLQ_ALTERNATE_MS = 10_000
 
-// Workerd ends a Queues error with the code Cloudflare sent, as in
-// "Message size out of bounds (10204)". Only that rejection confirms that a
-// send did not publish. Local queues send no code, so workerd reports
-// "Unknown Internal Error (15000)" instead.
-const isSizeRejection = (error: unknown) =>
-  error instanceof Error && error.message.trimEnd().endsWith('(10204)')
+// Only a size rejection confirms that a send did not publish.
+const isSizeRejection = (error: unknown) => queueErrorCode(error) === 10204
 
 function isJsonTree(value: unknown, seen: WeakSet<object>): boolean {
   if (value === null || typeof value === 'boolean') return true
@@ -915,30 +934,52 @@ function isArrayIndex(key: string) {
   )
 }
 
-// A string needs at least one byte per UTF-16 unit for Latin-1 and two
-// otherwise. V8 can encode array-index keys as numbers.
+// V8 writes lengths and counts as base-128 varints.
+function varintBytes(value: number) {
+  let bytes = 1
+  for (let rest = value; rest >= 128; rest = Math.floor(rest / 128)) bytes++
+  return bytes
+}
+
+// A lower bound on V8's serialized size for a string or a JSON value: a
+// two-byte header, a tag for each value, varint lengths and counts, and a
+// string's characters at one byte each for Latin-1 and two otherwise. It
+// leaves out two-byte padding and assumes each integer is small, so it stays
+// below what Node or workerd writes.
 function minimumV8Bytes(body: unknown) {
-  let bytes = 0
+  let bytes = 2
   // A loop, not recursion, so deep nesting can't overflow the stack.
   const pending = [body]
   while (pending.length > 0) {
     const value = pending.pop()
-    if (typeof value === 'string')
-      bytes += TWO_BYTE_CHAR.test(value) ? 2 * value.length : value.length
-    else if (Array.isArray(value)) value.forEach((item) => pending.push(item))
-    else if (isRecord(value)) {
-      for (const [key, item] of Object.entries(value)) {
-        if (!isArrayIndex(key)) pending.push(key)
+    if (typeof value === 'string') {
+      const length = TWO_BYTE_CHAR.test(value) ? 2 * value.length : value.length
+      bytes += 1 + varintBytes(length) + length
+    } else if (typeof value === 'number') {
+      // A small integer takes a tag and a varint, any other number a double.
+      bytes += Number.isInteger(value) ? 2 : 9
+    } else if (Array.isArray(value)) {
+      // Begin and end tags, the length twice, and a count of other properties.
+      bytes += 3 + 2 * varintBytes(value.length)
+      value.forEach((item) => pending.push(item))
+    } else if (isRecord(value)) {
+      const entries = Object.entries(value)
+      // Begin and end tags and the property count.
+      bytes += 2 + varintBytes(entries.length)
+      for (const [key, item] of entries) {
+        // V8 writes an array-index key as a number.
+        if (isArrayIndex(key)) bytes += 2
+        else pending.push(key)
         pending.push(item)
       }
-    }
+    } else bytes += 1 // null, true or false
   }
   return bytes
 }
 
 type DeadLetterEncoding = {
   contentType: QueueContentType
-  alternate?: 'text' | 'json' | 'v8'
+  alternate?: 'v8'
 }
 
 function readableDeadLetterEncoding(
@@ -947,19 +988,15 @@ function readableDeadLetterEncoding(
   body: unknown
 ): DeadLetterEncoding {
   const bytes = new TextEncoder().encode(encoded).length
-  if (bytes > MAX_QUEUE_MESSAGE_BYTES) return { contentType: 'v8' }
-
-  // A V8 string has a two-byte header, a tag, and a length prefix of up to
-  // three bytes. Padding and string storage can add more bytes.
-  const v8Bytes = minimumV8Bytes(body) + (readable === 'text' ? 6 : 0)
-  // Keep a readable body within the budget, or when V8 can't be smaller.
-  if (bytes <= MAX_DLQ_BODY_BYTES || bytes <= v8Bytes) {
-    // After a size rejection, V8 can fit only if it may be smaller.
+  const v8Bytes = minimumV8Bytes(body)
+  // Within the budget, keep the body readable. After a size rejection, V8
+  // can fit only if it may be smaller.
+  if (bytes <= MAX_DLQ_BODY_BYTES)
     return v8Bytes < bytes
       ? { contentType: readable, alternate: 'v8' }
       : { contentType: readable }
-  }
-  return { contentType: 'v8', alternate: readable }
+  // Over it, the readable body can't fit, so send whichever looks smaller.
+  return { contentType: v8Bytes < bytes ? 'v8' : readable }
 }
 
 // The dashboard shows bytes and V8 as Base64.
@@ -1003,7 +1040,7 @@ async function publishUnreadable(
     ) {
       log.warn(
         'The dead-letter queue rejected the body as too large; trying another encoding',
-        { messageId, contentType, alternate, ...sendFailureFields(error) }
+        { messageId, contentType, alternate, ...queueFailureFields(error) }
       )
       return publishFresh(queue, payload, 0, remainingMs, alternate)
     }
@@ -1037,7 +1074,7 @@ async function deadLetterUnreadable(
       } catch (err) {
         log.warn('Could not dead-letter an unreadable queued email', {
           messageId: message.id,
-          ...sendFailureFields(err),
+          ...queueFailureFields(err),
         })
       }
       message.retry({ delaySeconds: CUTOFF_RETRY_DELAY_SECONDS })
