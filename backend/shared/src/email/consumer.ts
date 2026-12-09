@@ -856,7 +856,9 @@ const LONE_SURROGATE = /[\uD800-\uDFFF]/u
 const TWO_BYTE_CHAR = /[\u0100-\uFFFF]/
 // Queues allow 128,000 bytes per message, including about 100 bytes of
 // metadata.
-const MAX_DLQ_BODY_BYTES = 128_000 - 100
+const MAX_QUEUE_MESSAGE_BYTES = 128_000
+const MAX_DLQ_BODY_BYTES = MAX_QUEUE_MESSAGE_BYTES - 100
+const MIN_DLQ_ALTERNATE_MS = 1000
 
 function isJsonTree(value: unknown, seen: WeakSet<object>): boolean {
   if (value === null || typeof value === 'boolean') return true
@@ -893,8 +895,18 @@ function losslessJson(value: unknown) {
   }
 }
 
-// V8 stores a string as one byte per character when all are Latin-1, and two
-// otherwise. Leaving out tags and lengths makes this a lower bound.
+function isArrayIndex(key: string) {
+  const index = Number(key)
+  return (
+    Number.isInteger(index) &&
+    index >= 0 &&
+    index < 2 ** 32 - 1 &&
+    String(index) === key
+  )
+}
+
+// A string needs at least one byte per UTF-16 unit for Latin-1 and two
+// otherwise. V8 can encode array-index keys as numbers.
 function minimumV8Bytes(body: unknown) {
   let bytes = 0
   // A loop, not recursion, so deep nesting can't overflow the stack.
@@ -904,48 +916,82 @@ function minimumV8Bytes(body: unknown) {
     if (typeof value === 'string')
       bytes += TWO_BYTE_CHAR.test(value) ? 2 * value.length : value.length
     else if (Array.isArray(value)) value.forEach((item) => pending.push(item))
-    else if (isRecord(value))
-      Object.entries(value).forEach(([key, item]) => pending.push(key, item))
+    else if (isRecord(value)) {
+      for (const [key, item] of Object.entries(value)) {
+        if (!isArrayIndex(key)) pending.push(key)
+        pending.push(item)
+      }
+    }
   }
   return bytes
 }
 
-// The dashboard previews text and JSON, so they're used within the budget.
-// Over it, the smaller encoding fits: the body arrived in one that did.
-function readableUnlessV8IsSmaller(
+type DeadLetterEncoding = {
+  contentType: QueueContentType
+  alternate?: 'text' | 'json' | 'v8'
+}
+
+function readableDeadLetterEncoding(
   readable: 'text' | 'json',
   encoded: string,
   body: unknown
-): QueueContentType {
+): DeadLetterEncoding {
   const bytes = new TextEncoder().encode(encoded).length
-  return bytes <= MAX_DLQ_BODY_BYTES || bytes <= minimumV8Bytes(body)
-    ? readable
-    : 'v8'
+  if (bytes <= MAX_DLQ_BODY_BYTES) return { contentType: readable }
+  if (bytes > MAX_QUEUE_MESSAGE_BYTES) return { contentType: 'v8' }
+
+  // Near the limit, a V8 string has a two-byte header, a tag, and a
+  // three-byte length prefix. Padding and string storage can add more bytes.
+  const v8Bytes = minimumV8Bytes(body) + (readable === 'text' ? 6 : 0)
+  return bytes <= v8Bytes
+    ? { contentType: readable, alternate: 'v8' }
+    : { contentType: 'v8', alternate: readable }
 }
 
 // The dashboard shows bytes and V8 as Base64.
-function deadLetterContentType(body: unknown): QueueContentType {
-  if (body instanceof ArrayBuffer) return 'bytes'
+function deadLetterEncoding(body: unknown): DeadLetterEncoding {
+  if (body instanceof ArrayBuffer) return { contentType: 'bytes' }
   if (typeof body === 'string')
     return LONE_SURROGATE.test(body)
-      ? 'v8'
-      : readableUnlessV8IsSmaller('text', body, body)
+      ? { contentType: 'v8' }
+      : readableDeadLetterEncoding('text', body, body)
   const json = losslessJson(body)
   return json === undefined
-    ? 'v8'
-    : readableUnlessV8IsSmaller('json', json, body)
+    ? { contentType: 'v8' }
+    : readableDeadLetterEncoding('json', json, body)
 }
 
-function publishUnreadable(queue: Queue<unknown> | undefined, body: unknown) {
+async function publishUnreadable(
+  queue: Queue<unknown> | undefined,
+  body: unknown
+) {
+  if (!queue) return false
+
   // Queue.send expects an ArrayBufferView for the bytes encoding.
   const payload = body instanceof ArrayBuffer ? new Uint8Array(body) : body
-  return publishFresh(
-    queue,
-    payload,
-    0,
-    QUEUE_PUBLISH_TIMEOUT_MS,
-    deadLetterContentType(body)
-  )
+  const { contentType, alternate } = deadLetterEncoding(body)
+  const deadline = Date.now() + QUEUE_PUBLISH_TIMEOUT_MS
+  try {
+    return await publishFresh(
+      queue,
+      payload,
+      0,
+      QUEUE_PUBLISH_TIMEOUT_MS,
+      contentType
+    )
+  } catch (error) {
+    const remainingMs = deadline - Date.now()
+    // Only a size rejection confirms the first send did not publish.
+    if (
+      alternate &&
+      remainingMs >= MIN_DLQ_ALTERNATE_MS &&
+      error instanceof Error &&
+      error.message.trimEnd().endsWith(' (10204)')
+    ) {
+      return publishFresh(queue, payload, 0, remainingMs, alternate)
+    }
+    throw error
+  }
 }
 
 /**
