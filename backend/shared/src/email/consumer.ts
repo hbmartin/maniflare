@@ -1,5 +1,5 @@
 import type { Message, MessageBatch } from '@cloudflare/workers-types'
-import { partition } from 'lodash'
+import { compact, partition } from 'lodash'
 
 import { DAY_MS } from 'common/util/time'
 import { D1_OPERATION_BUDGET_MS, withTimeout } from 'shared/jobs/budget'
@@ -63,39 +63,67 @@ export async function handleEmailBatch(
   env: Env,
   invocationDeadlineAt: number
 ) {
-  // Hand back messages as soon as they can't fit, even if they're behind a
-  // settlement that can still run. Publish those handbacks while processing
-  // eligible messages so each can use the time left in the invocation.
-  const handbacks: Promise<string[]>[] = []
-  let pending = [...batch.messages]
-  try {
-    while (pending.length > 0) {
-      const now = Date.now()
-      const [deferred, ready] = partition(
-        pending,
-        (message) => now >= invocationDeadlineAt - messageReserve(message)
-      )
-      if (deferred.length > 0) {
-        handbacks.push(
-          deferUnstartedMessages(deferred, env, invocationDeadlineAt)
-        )
-      }
-      pending = ready
-      const [message, ...rest] = pending
-      if (!message) break
-      if (Date.now() >= invocationDeadlineAt - messageReserve(message)) continue
-      pending = rest
+  // Handbacks run alongside the messages still being processed, each
+  // publishing its messages and recording its digests with the time left.
+  const handbacks: ReturnType<typeof caught>[] = []
+  const handBack = (work: Promise<void>) => void handbacks.push(caught(work))
+  const [readable, unreadable] = partition(
+    batch.messages,
+    (message) => typeof message.body === 'object' && message.body !== null
+  )
+  if (unreadable.length > 0) handBack(deadLetterUnreadable(unreadable, env))
+  const failed = await caught(
+    processMessages(readable, env, invocationDeadlineAt, handBack)
+  )
+  // Wait for every handback, so none acks after the invocation ends.
+  const handbackFailures = compact(await Promise.all(handbacks))
+  handbackFailures.forEach(({ error }) =>
+    log.error('Could not hand back unstarted emails', sendFailureFields(error))
+  )
+  // Failing the batch retries what a failed handback left unsettled.
+  const failure = failed ?? handbackFailures[0]
+  if (failure) throw failure.error
+}
 
-      const job = message.body
-      if ('digestId' in job) {
-        await handleDigest(message, job, env, invocationDeadlineAt)
-      } else {
-        await handleOrdinaryEmail(message, job, env)
-      }
+/** Settles to what a promise rejected with, so no rejection goes unhandled. */
+const caught = (promise: Promise<void>) =>
+  promise.then(
+    () => undefined,
+    (error: unknown) => ({ error })
+  )
+
+/**
+ * Processes messages in order. Hands back each as soon as it can't fit, even
+ * if it's behind a settlement that can still run.
+ */
+async function processMessages(
+  messages: readonly Message<QueuedEmail>[],
+  env: Env,
+  invocationDeadlineAt: number,
+  handBack: (work: Promise<void>) => void
+) {
+  let pending = [...messages]
+  while (pending.length > 0) {
+    const now = Date.now()
+    const [deferred, ready] = partition(
+      pending,
+      (message) => now >= invocationDeadlineAt - messageReserve(message)
+    )
+    if (deferred.length > 0) {
+      handBack(deferUnstartedMessages(deferred, env, invocationDeadlineAt))
     }
-  } finally {
-    const requeuedDigests = (await Promise.all(handbacks)).flat()
-    await markDigestsRequeued(requeuedDigests, invocationDeadlineAt)
+    pending = ready
+    const [message, ...rest] = pending
+    if (!message) break
+    if (Date.now() >= invocationDeadlineAt - messageReserve(message)) continue
+    pending = rest
+
+    const job = message.body
+    if ('digestId' in job) {
+      await handleDigest(message, job, env, invocationDeadlineAt)
+    } else {
+      await handleOrdinaryEmail(message, job, env)
+    }
   }
 }
 
@@ -141,6 +169,38 @@ function claimMessageId(token: string) {
   return separator < 0 ? undefined : token.slice(0, separator)
 }
 
+/**
+ * Who started a sealed claim: this delivery, whose outcome is then unknown to
+ * it; possibly this delivery, under an old bare UUID; or another delivery.
+ */
+function sealedClaimOwner(
+  token: string,
+  message: Message<QueuedEmail>,
+  job: QueuedEmailJob
+) {
+  const owner = claimMessageId(token)
+  const source = job.settleOnly ? job.settlementSource : undefined
+  if (owner === undefined) {
+    return source?.mayOwnLegacyClaim ?? couldOwnLegacyClaim(job)
+      ? 'legacy'
+      : 'another'
+  }
+  return owner === (source?.messageId ?? message.id) ? 'own' : 'another'
+}
+
+function warnOutcomeUnknown(
+  owner: 'own' | 'legacy',
+  deliveryId: string,
+  attempt: number
+) {
+  log.warn(
+    owner === 'legacy'
+      ? 'Queued email outcome unknown for a legacy claim'
+      : 'Queued email outcome unknown to its own retry',
+    { deliveryId, attempt }
+  )
+}
+
 function queuedEmailExpired(firstQueuedAt: number, deliveryId: string) {
   if (Date.now() < firstQueuedAt + EMAIL_MAX_AGE_MS) return false
   log.warn('queued email expired', { deliveryId })
@@ -174,7 +234,7 @@ async function handleOrdinaryEmail(
     db = createSupabaseDirectClient()
     const now = Date.now()
     const [claimed, [existing]] = await withTimeout(
-      db.multi<{ retry_at: number | null }>(
+      db.multi<{ retry_at: number | null; claim_token: string }>(
         `insert into queued_email_deliveries (id, claim_token, retry_at, expires_at)
          values ($1, $2, $3, $4)
          on conflict (id) do update set claim_token = $2, retry_at = $3,
@@ -182,7 +242,7 @@ async function handleOrdinaryEmail(
          where queued_email_deliveries.retry_at <= $5
            or queued_email_deliveries.claim_token = $6
          returning retry_at;
-         select retry_at from queued_email_deliveries where id = $1`,
+         select retry_at, claim_token from queued_email_deliveries where id = $1`,
         [
           deliveryId,
           claimToken,
@@ -201,13 +261,26 @@ async function handleOrdinaryEmail(
           delaySeconds: secondsUntil(existing.retry_at),
           heldByAnother: true,
         })
-      } else {
+        return
+      }
+      const owner = existing
+        ? sealedClaimOwner(existing.claim_token, message, job)
+        : 'another'
+      if (owner === 'another') {
         log.warn('Queued email already claimed; dropping this copy', {
           deliveryId,
           attempt: attempts,
         })
         message.ack()
+        return
       }
+      // This delivery started the send earlier, so no retry can tell whether
+      // it went. Keep it for manual review.
+      warnOutcomeUnknown(owner, deliveryId, attempts)
+      await retryOrdinaryEmail(message, job, env, {
+        delaySeconds: backoff,
+        deadLetter: true,
+      })
       return
     }
   } catch (err) {
@@ -352,12 +425,8 @@ async function settleHeldEmail(
   // A started claim stays sealed unless this copy carries its token, which
   // means the email did not go out.
   if (claim?.retry_at === null && claim.claim_token !== job.claimToken) {
-    const owner = claimMessageId(claim.claim_token)
-    const source = job.settleOnly ? job.settlementSource : undefined
-    const mayOwnLegacyClaim =
-      owner === undefined &&
-      (source?.mayOwnLegacyClaim ?? couldOwnLegacyClaim(job))
-    if (owner !== (source?.messageId ?? message.id) && !mayOwnLegacyClaim) {
+    const owner = sealedClaimOwner(claim.claim_token, message, job)
+    if (owner === 'another') {
       log.warn('Queued email already claimed; dropping this copy', {
         deliveryId,
         attempt: attempts,
@@ -366,12 +435,7 @@ async function settleHeldEmail(
       return
     }
     // Preserve the outcome for manual review without attaching a replay token.
-    log.warn(
-      mayOwnLegacyClaim
-        ? 'Queued email outcome unknown for a legacy claim'
-        : 'Queued email outcome unknown to its own retry',
-      { deliveryId, attempt: attempts }
-    )
+    warnOutcomeUnknown(owner, deliveryId, attempts)
   }
   const heldUntil = claim?.retry_at
   if (heldUntil != null && heldUntil > Date.now()) {
@@ -396,7 +460,8 @@ async function settleHeldEmail(
  * A claim token is carried only when this delivery knows the email did not
  * go out and D1 could not confirm a write that lets the original retry.
  * When another delivery holds the email, a final attempt waits for it as a
- * fresh copy, which settles once the hold ends.
+ * fresh copy, which settles once the hold ends. An email no attempt can send
+ * goes to the dead-letter queue at once.
  */
 async function retryOrdinaryEmail(
   message: Message<QueuedEmail>,
@@ -407,6 +472,7 @@ async function retryOrdinaryEmail(
     cooldownUntil?: number
     claim?: { db: SupabaseDirectClient; token: string }
     heldByAnother?: boolean
+    deadLetter?: boolean
   }
 ) {
   const { claim, cooldownUntil } = options
@@ -414,8 +480,9 @@ async function retryOrdinaryEmail(
   const delaySeconds = Math.max(options.delaySeconds, cooldown)
   const attempts = ordinaryEmailAttempts(message, job)
   const lastAttempt = job.settleOnly || attempts >= MAX_ORDINARY_EMAIL_ATTEMPTS
-  const exhausted = lastAttempt && !options.heldByAnother
-  if (!claim && !lastAttempt) {
+  const exhausted =
+    options.deadLetter || (lastAttempt && !options.heldByAnother)
+  if (!claim && !lastAttempt && !exhausted) {
     message.retry({ delaySeconds })
     return
   }
@@ -427,9 +494,11 @@ async function retryOrdinaryEmail(
     previousAttempts: attempts,
     claimToken: claim?.token ?? job.claimToken,
   }
+  // Only a handback names a settlement's source. One left over from a replay
+  // could pass another delivery's claim off as this one's.
+  delete body.settlementSource
   if (exhausted) {
     delete body.settleOnly
-    delete body.settlementSource
   } else if (lastAttempt) {
     body.settleOnly = true
   }
@@ -443,10 +512,12 @@ async function retryOrdinaryEmail(
   try {
     if (await publishFresh(queue, body, exhausted ? cooldown : delaySeconds)) {
       if (exhausted) {
-        log.warn('Queued email retries exhausted; sent to dead-letter queue', {
-          deliveryId: identity.deliveryId,
-          attempt: attempts,
-        })
+        log.warn(
+          options.deadLetter
+            ? 'Queued email outcome unknown; sent to dead-letter queue'
+            : 'Queued email retries exhausted; sent to dead-letter queue',
+          { deliveryId: identity.deliveryId, attempt: attempts }
+        )
       }
       message.ack()
       return
@@ -598,7 +669,8 @@ async function publishFresh(
 /**
  * Hands back the messages the invocation won't start, each as a fresh
  * message, so being left out doesn't use up its send retries. Exhausted
- * emails use their native retries for settlement, until the last one.
+ * emails use their native retries for settlement, until the last one. Then
+ * records the republished digests while there's time.
  */
 async function deferUnstartedMessages(
   messages: readonly Message<QueuedEmail>[],
@@ -667,5 +739,39 @@ async function deferUnstartedMessages(
       ...sendFailureFields(failures[0]),
     })
   }
-  return requeuedDigests
+  await markDigestsRequeued(requeuedDigests, deadlineAt)
+}
+
+/**
+ * Sends each message the consumer can't read to the dead-letter queue as it
+ * came, for review. If it can't, native retries take it there.
+ */
+async function deadLetterUnreadable(
+  messages: readonly Message<QueuedEmail>[],
+  env: Env
+) {
+  await Promise.all(
+    messages.map(async (message) => {
+      const body: unknown = message.body
+      log.error(
+        'Unreadable queued email; sending it to the dead-letter queue',
+        {
+          messageId: message.id,
+          bodyType: body === null ? 'null' : typeof body,
+        }
+      )
+      try {
+        if (await publishFresh(env.EMAIL_DEAD_LETTERS, message.body, 0)) {
+          message.ack()
+          return
+        }
+      } catch (err) {
+        log.warn('Could not dead-letter an unreadable queued email', {
+          messageId: message.id,
+          ...sendFailureFields(err),
+        })
+      }
+      message.retry({ delaySeconds: CUTOFF_RETRY_DELAY_SECONDS })
+    })
+  )
 }

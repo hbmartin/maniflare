@@ -155,14 +155,19 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
   If the dead-lettered body lacks `deliveryId`, copy it from the same log
   entry so the replay looks up the original delivery's claim.
   A dead letter logged as `Queued email outcome unknown to its own retry` or
-  `Queued email outcome unknown for a legacy claim` has a sealed claim at
-  settlement. If a matching repair-failure log records a token for that
-  claim, replay with it as described above. Otherwise, the email may have
-  gone out. A replay without a matching token is dropped while the claim
-  remains sealed. If you confirm the original didn't arrive and have no
-  matching token, delete the sealed claim before replaying.
+  `Queued email outcome unknown for a legacy claim` was found by a retry or
+  settlement check whose own earlier attempt may have sealed its claim. If a
+  matching repair-failure log records a token for that claim, replay with it
+  as described above. Otherwise, the email may have gone out. A replay
+  without a matching token is dropped while the claim remains sealed. If you
+  confirm the original didn't arrive and have no matching token, delete the
+  sealed claim before replaying.
 
   `pnpm exec wrangler d1 execute maniflare --remote --command "delete from queued_email_deliveries where id = '<deliveryId>'"`.
+
+  A message logged as `Unreadable queued email; sending it to the dead-letter queue`
+  is dead-lettered exactly as it arrived. Inspect it and rebuild a valid body
+  rather than replaying it as it is.
 
 - **Backups:** D1 keeps 30 days of history
   (`pnpm exec wrangler d1 time-travel restore maniflare --timestamp <time>`), and
