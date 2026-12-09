@@ -1,5 +1,10 @@
-import type { Message, MessageBatch } from '@cloudflare/workers-types'
-import { compact, partition } from 'lodash'
+import type {
+  Message,
+  MessageBatch,
+  Queue,
+  QueueContentType,
+} from '@cloudflare/workers-types'
+import { compact, isPlainObject, partition, uniq } from 'lodash'
 
 import { DAY_MS } from 'common/util/time'
 import { D1_OPERATION_BUDGET_MS, withTimeout } from 'shared/jobs/budget'
@@ -29,6 +34,7 @@ import {
   repairMovementDigestRefusal,
   retryDigestRefusalHandoff,
 } from './movement-digests'
+import { TEMPLATES } from './templates'
 
 // These refusals confirm the provider did not accept the email.
 const RETRY_DELAY_SECONDS = new Map([
@@ -59,7 +65,7 @@ const CUTOFF_RETRY_DELAY_SECONDS = 30
 
 /** The email queue's consumer: sends each email, retrying what may yet go. */
 export async function handleEmailBatch(
-  batch: MessageBatch<QueuedEmail>,
+  batch: MessageBatch<unknown>,
   env: Env,
   invocationDeadlineAt: number
 ) {
@@ -69,7 +75,7 @@ export async function handleEmailBatch(
   const handBack = (work: Promise<void>) => void handbacks.push(caught(work))
   const [readable, unreadable] = partition(
     batch.messages,
-    (message) => typeof message.body === 'object' && message.body !== null
+    (message): message is Message<QueuedEmail> => isQueuedEmail(message.body)
   )
   if (unreadable.length > 0) handBack(deadLetterUnreadable(unreadable, env))
   const failed = await caught(
@@ -91,6 +97,68 @@ const caught = (promise: Promise<void>) =>
     () => undefined,
     (error: unknown) => ({ error })
   )
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  isPlainObject(value)
+
+const isString = (value: unknown) => typeof value === 'string'
+const isNonemptyString = (value: unknown) => isString(value) && value.length > 0
+const isNonnegativeInteger = (value: unknown) =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+
+const optional = (value: unknown, check: (value: unknown) => boolean) =>
+  value === undefined || check(value)
+
+function isQueuedEmail(body: unknown): body is QueuedEmail {
+  if (!isRecord(body)) return false
+
+  if ('digestId' in body) {
+    return (
+      isNonemptyString(body.digestId) &&
+      optional(
+        body.repair,
+        (repair) =>
+          isRecord(repair) &&
+          isNonnegativeInteger(repair.sendingAt) &&
+          isNonnegativeInteger(repair.retryNotBeforeAt)
+      )
+    )
+  }
+
+  return (
+    isString(body.to) &&
+    isString(body.subject) &&
+    isString(body.origin) &&
+    isString(body.template) &&
+    Object.prototype.hasOwnProperty.call(TEMPLATES, body.template) &&
+    isRecord(body.data) &&
+    Object.values(body.data).every(isString) &&
+    [body.fromName, body.unsubscribeUrl, body.settingsUrl].every((value) =>
+      optional(value, isString)
+    ) &&
+    [body.deliveryId, body.claimToken].every((value) =>
+      optional(value, isNonemptyString)
+    ) &&
+    [body.firstQueuedAt, body.previousAttempts].every((value) =>
+      optional(value, isNonnegativeInteger)
+    ) &&
+    optional(body.settleOnly, (value) => value === true) &&
+    optional(
+      body.settlementSource,
+      (source) =>
+        isRecord(source) &&
+        isNonemptyString(source.messageId) &&
+        typeof source.mayOwnLegacyClaim === 'boolean'
+    ) &&
+    optional(
+      body.claimSourceMessageIds,
+      (ids) =>
+        Array.isArray(ids) &&
+        ids.length <= MAX_ORDINARY_EMAIL_ATTEMPTS &&
+        Array.from(ids).every(isNonemptyString)
+    )
+  )
+}
 
 /**
  * Processes messages in order. Hands back each as soon as it can't fit, even
@@ -154,10 +222,33 @@ function messageReserve(message: Message<QueuedEmail>) {
     : QUEUED_EMAIL_RESERVE_MS
 }
 
-// An old bare UUID might be this delivery's claim if the message had any
-// send attempts left when it was published.
-const couldOwnLegacyClaim = (job: QueuedEmailJob) =>
-  !job.settleOnly && (job.previousAttempts ?? 0) < MAX_ORDINARY_EMAIL_ATTEMPTS
+// A fresh delivery cannot have started a claim. A native retry may have
+// started one if its queue message was eligible to send when first delivered.
+const hadEligibleAttempt = (
+  message: Message<QueuedEmail>,
+  job: QueuedEmailJob
+) =>
+  message.attempts > 1 &&
+  !job.settleOnly &&
+  (job.previousAttempts ?? 0) < MAX_ORDINARY_EMAIL_ATTEMPTS
+
+function claimSourceIds(job: QueuedEmailJob) {
+  const ids = job.claimSourceMessageIds ?? []
+  return ids.length <= (job.previousAttempts ?? 0) ? ids : []
+}
+
+function carryClaimSources(
+  copy: QueuedEmailJob,
+  message: Message<QueuedEmail>,
+  job: QueuedEmailJob
+) {
+  const inherited = claimSourceIds(job)
+  const ids = hadEligibleAttempt(message, job)
+    ? uniq([...inherited, message.id]).slice(-MAX_ORDINARY_EMAIL_ATTEMPTS)
+    : inherited
+  if (ids.length) copy.claimSourceMessageIds = ids
+  else delete copy.claimSourceMessageIds
+}
 
 // A claim names the queue message that took it. A native retry keeps its
 // message's id, so it can tell its own earlier claim from another delivery's.
@@ -179,13 +270,20 @@ function sealedClaimOwner(
   job: QueuedEmailJob
 ) {
   const owner = claimMessageId(token)
-  const source = job.settleOnly ? job.settlementSource : undefined
+  const legacySource = job.settleOnly ? job.settlementSource : undefined
+  const sources = claimSourceIds(job)
   if (owner === undefined) {
-    return source?.mayOwnLegacyClaim ?? couldOwnLegacyClaim(job)
+    return legacySource?.mayOwnLegacyClaim ||
+      sources.length > 0 ||
+      hadEligibleAttempt(message, job)
       ? 'legacy'
       : 'another'
   }
-  return owner === (source?.messageId ?? message.id) ? 'own' : 'another'
+  return owner === message.id ||
+    owner === legacySource?.messageId ||
+    sources.includes(owner)
+    ? 'own'
+    : 'another'
 }
 
 function warnOutcomeUnknown(
@@ -494,13 +592,14 @@ async function retryOrdinaryEmail(
     previousAttempts: attempts,
     claimToken: claim?.token ?? job.claimToken,
   }
-  // Only a handback names a settlement's source. One left over from a replay
-  // could pass another delivery's claim off as this one's.
   delete body.settlementSource
+  delete body.claimSourceMessageIds
   if (exhausted) {
     delete body.settleOnly
   } else if (lastAttempt) {
     body.settleOnly = true
+    // The live claim could still be sealed by an earlier eligible attempt.
+    carryClaimSources(body, message, job)
   }
   const queue = exhausted ? env.EMAIL_DEAD_LETTERS : env.EMAIL_QUEUE
   if (exhausted && !queue) {
@@ -651,15 +750,19 @@ const secondsUntil = (at: number) =>
   Math.max(1, Math.ceil((at - Date.now()) / 1000))
 
 /** Publishes a fresh message for one being handled. False without a queue. */
-async function publishFresh(
-  queue: Env['EMAIL_QUEUE'],
-  body: QueuedEmail,
+async function publishFresh<Body>(
+  queue: Queue<Body> | undefined,
+  body: Body,
   delaySeconds: number,
-  timeoutMs = QUEUE_PUBLISH_TIMEOUT_MS
+  timeoutMs = QUEUE_PUBLISH_TIMEOUT_MS,
+  contentType?: QueueContentType
 ) {
   if (!queue) return false
   await withTimeout(
-    queue.send(body, { delaySeconds }),
+    queue.send(
+      body,
+      contentType ? { delaySeconds, contentType } : { delaySeconds }
+    ),
     timeoutMs,
     () => new Error('Timed out publishing to the email queue')
   )
@@ -703,13 +806,9 @@ async function deferUnstartedMessages(
                 // This delivery did no work, so leave its attempt to the copy.
                 previousAttempts: ordinaryEmailAttempts(message, job) - 1,
               }
-              if (settling && !job.settleOnly) {
-                copy.settleOnly = true
-                copy.settlementSource = {
-                  messageId: message.id,
-                  mayOwnLegacyClaim: couldOwnLegacyClaim(job),
-                }
-              }
+              if (settling) copy.settleOnly = true
+              if (!job.settleOnly) delete copy.settlementSource
+              carryClaimSources(copy, message, job)
             }
             return publishFresh(
               env.EMAIL_QUEUE,
@@ -743,16 +842,16 @@ async function deferUnstartedMessages(
 }
 
 /**
- * Sends each message the consumer can't read to the dead-letter queue as it
- * came, for review. If it can't, native retries take it there.
+ * Preserves the decoded body for review. If it can't be published, native
+ * retries take it to the dead-letter queue.
  */
 async function deadLetterUnreadable(
-  messages: readonly Message<QueuedEmail>[],
+  messages: readonly Message<unknown>[],
   env: Env
 ) {
   await Promise.all(
     messages.map(async (message) => {
-      const body: unknown = message.body
+      const { body } = message
       log.error(
         'Unreadable queued email; sending it to the dead-letter queue',
         {
@@ -761,7 +860,24 @@ async function deadLetterUnreadable(
         }
       )
       try {
-        if (await publishFresh(env.EMAIL_DEAD_LETTERS, message.body, 0)) {
+        // Queue.send expects an ArrayBufferView for the bytes encoding.
+        const bytes =
+          body instanceof ArrayBuffer ? new Uint8Array(body) : undefined
+        // Text replaces lone surrogates during UTF-8 encoding.
+        const contentType = bytes
+          ? 'bytes'
+          : typeof body === 'string' && !/[\uD800-\uDFFF]/u.test(body)
+          ? 'text'
+          : 'v8'
+        if (
+          await publishFresh(
+            env.EMAIL_DEAD_LETTERS,
+            bytes ?? body,
+            0,
+            QUEUE_PUBLISH_TIMEOUT_MS,
+            contentType
+          )
+        ) {
           message.ack()
           return
         }

@@ -141,8 +141,8 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
 
 - **Emails that keep failing** end up in the `maniflare-email-dlq` queue.
   When replaying an ordinary email by hand, clear `previousAttempts`,
-  `settleOnly`, and `settlementSource` to give it a fresh retry budget. Keep any `deliveryId`,
-  `firstQueuedAt`, and `claimToken`
+  `settleOnly`, `settlementSource`, and `claimSourceMessageIds` to give it a
+  fresh retry budget. Keep any `deliveryId`, `firstQueuedAt`, and `claimToken`
   fields so the consumer can recognize and recover the original delivery.
   An email is eligible to send for 14 days after its `firstQueuedAt`. To
   replay an older one, set `firstQueuedAt` to the current time. Check whether
@@ -166,8 +166,10 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
   `pnpm exec wrangler d1 execute maniflare --remote --command "delete from queued_email_deliveries where id = '<deliveryId>'"`.
 
   A message logged as `Unreadable queued email; sending it to the dead-letter queue`
-  is dead-lettered exactly as it arrived. Inspect it and rebuild a valid body
-  rather than replaying it as it is.
+  is retained with its decoded value. Cloudflare can preview text in the dashboard.
+  It displays byte and V8-encoded bodies as Base64. A Workers queue consumer can
+  read the decoded value. Inspect the body and rebuild a valid email job before
+  replaying it.
 
 - **Backups:** D1 keeps 30 days of history
   (`pnpm exec wrangler d1 time-travel restore maniflare --timestamp <time>`), and
