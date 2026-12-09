@@ -48,6 +48,8 @@ export type QueuedEmailJob = EmailJob & {
   claimToken?: string
   /** Resolve contention after the final attempt without starting a send. */
   settleOnly?: true
+  /** The original message that may have started a claim before handoff. */
+  settlementSource?: { messageId: string; mayOwnLegacyClaim: boolean }
 }
 
 export type QueuedEmail = QueuedEmailJob | DigestMessage

@@ -530,7 +530,9 @@ async function withInlineDigestLease(
          returning job_name;
          select ${NOW_MS} >= $6 as late,
            ($7 and ${dailyDigestLeaseActive}) as daily_run,
-           (select lease_until from scheduler_info where job_name = $1) as lease_until`,
+           (select lease_until from scheduler_info
+            where job_name = $1 and lease_until > $2
+              and lease_owner is not $4) as busy_until`,
         [
           INLINE_DIGEST_LEASE,
           Date.now(),
@@ -554,12 +556,15 @@ async function withInlineDigestLease(
   }
   const [acquired, [status]] = result
   if (acquired.length === 0) {
-    // An acquire D1 reached past its cutoff wrote nothing: that's a slow
-    // database, not a held lease.
+    // The status query can cross the cutoff after the write lost to a lease.
+    // Use the same lease eligibility as the acquire to confirm contention.
+    if (status?.daily_run) return { kind: 'daily-run' }
+    if (status?.busy_until != null)
+      return { kind: 'busy', leaseUntil: status.busy_until }
     if (status?.late) throw timedOut()
-    return status?.daily_run
-      ? { kind: 'daily-run' }
-      : { kind: 'busy', leaseUntil: status?.lease_until ?? null }
+    throw new Error(
+      'Inline movement digest lease was neither acquired nor held'
+    )
   }
   try {
     await send(deadlineAt - D1_OPERATION_BUDGET_MS)
@@ -572,12 +577,12 @@ async function withInlineDigestLease(
 type InlineLeaseStatus = {
   late: number
   daily_run: number
-  lease_until: number | null
+  busy_until: number | null
 }
 
 type InlineLeaseOutcome =
   | { kind: 'ran' }
-  | { kind: 'busy'; leaseUntil: number | null }
+  | { kind: 'busy'; leaseUntil: number }
   | { kind: 'daily-run' }
 
 const deferral = (count: number) =>

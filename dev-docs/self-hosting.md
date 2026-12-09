@@ -140,8 +140,8 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
   ```
 
 - **Emails that keep failing** end up in the `maniflare-email-dlq` queue.
-  When replaying an ordinary email by hand, clear `previousAttempts` and
-  `settleOnly` to give it a fresh retry budget. Keep any `deliveryId`,
+  When replaying an ordinary email by hand, clear `previousAttempts`,
+  `settleOnly`, and `settlementSource` to give it a fresh retry budget. Keep any `deliveryId`,
   `firstQueuedAt`, and `claimToken`
   fields so the consumer can recognize and recover the original delivery.
   An email is eligible to send for 14 days after its `firstQueuedAt`. To
@@ -155,12 +155,15 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
   If the dead-lettered body lacks `deliveryId`, copy it from the same log
   entry so the replay looks up the original delivery's claim.
   A dead letter logged as `Queued email outcome unknown to its own retry` or
-  `Queued email outcome unknown for a legacy claim` is for review only: its
-  send started, so the email may have gone out, and its claim stays sealed
-  with no token that can reopen it. A replay done as above is dropped as
-  already claimed. To resend one after confirming the original didn't
-  arrive, delete its claim first:
+  `Queued email outcome unknown for a legacy claim` has a sealed claim at
+  settlement. If a matching repair-failure log records a token for that
+  claim, replay with it as described above. Otherwise, the email may have
+  gone out. A replay without a matching token is dropped while the claim
+  remains sealed. If you confirm the original didn't arrive and have no
+  matching token, delete the sealed claim before replaying.
+
   `pnpm exec wrangler d1 execute maniflare --remote --command "delete from queued_email_deliveries where id = '<deliveryId>'"`.
+
 - **Backups:** D1 keeps 30 days of history
   (`pnpm exec wrangler d1 time-travel restore maniflare --timestamp <time>`), and
   `pnpm exec wrangler d1 export maniflare --remote --output backup.sql` writes a

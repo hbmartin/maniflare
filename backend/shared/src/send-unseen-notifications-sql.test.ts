@@ -2049,6 +2049,83 @@ describeSqlite('unseen market movement SQL', () => {
     }
   })
 
+  it.each([true, false])(
+    'keeps the contention outcome when the lease status read crosses cutoff (daily run: %s)',
+    async (dailyRunActive) => {
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const info = jest.spyOn(console, 'info').mockImplementation(() => {})
+      const prepare = t.sqlite.prepare.bind(t.sqlite)
+      const prepareSpy = jest.spyOn(t.sqlite, 'prepare')
+      try {
+        addEmailSubscriber('fan')
+        insertDigest('fan')
+        const leaseUntil = NOW + 15 * MINUTE_MS
+        t.insert('scheduler_info', {
+          job_name: 'inline-movement-digest-delivery',
+          lease_until: leaseUntil,
+          lease_owner: 'other-run',
+        })
+        if (dailyRunActive) {
+          t.insert('scheduler_info', {
+            job_name: 'send-unseen-notifications',
+            lease_until: leaseUntil,
+            lease_owner: 'daily-run',
+          })
+        }
+
+        const cutoff = new Date().getTime() + D1_OPERATION_BUDGET_MS - 5000
+        const beforeCutoff = cutoff - 1000
+        const afterCutoff = cutoff + 1000
+        let databaseTime = beforeCutoff
+        const clockReads: number[] = []
+        const sqlite = t.sqlite as typeof t.sqlite &
+          Pick<DatabaseSync, 'function'>
+        // Keep the clock fixed within each statement, like SQLite's built-in
+        // clock, even if the upsert evaluates the expression multiple times.
+        prepareSpy.mockImplementation((sql) => {
+          if (sql.includes(' as late,')) databaseTime = afterCutoff
+          return prepare(sql)
+        })
+        sqlite.function('unixepoch', { varargs: true }, () => {
+          clockReads.push(databaseTime)
+          return databaseTime / 1000
+        })
+        const send = jest.fn()
+        await runWithContext(
+          { env: inlineEnv(send), waitUntil: () => {} },
+          () => recoverPendingMovementDigests({ runId: 'recovery-run' })
+        )
+        expect(clockReads[0]).toBe(beforeCutoff)
+        expect(clockReads.at(-1)).toBe(afterCutoff)
+        expect(send).not.toHaveBeenCalled()
+        if (dailyRunActive) {
+          expect(info.mock.calls.map(([line]) => JSON.parse(line))).toEqual([
+            expect.objectContaining({
+              message:
+                'Inline movement digest recovery yields to the daily run',
+            }),
+          ])
+          expect(warn).not.toHaveBeenCalled()
+        } else {
+          expect(warn.mock.calls.map(([line]) => JSON.parse(line))).toEqual([
+            expect.objectContaining({
+              message:
+                'Inline movement digest delivery busy; leaving digests pending',
+              leaseUntil,
+            }),
+          ])
+          expect(info).not.toHaveBeenCalled()
+        }
+      } finally {
+        prepareSpy.mockRestore()
+        clock.mockRestore()
+        warn.mockRestore()
+        info.mockRestore()
+      }
+    }
+  )
+
   it('leaves inline recovery to the daily run while it holds its lease', async () => {
     const clock = jest.spyOn(Date, 'now').mockReturnValue(NOW)
     const info = jest.spyOn(console, 'info').mockImplementation(() => {})
