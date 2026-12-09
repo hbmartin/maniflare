@@ -852,8 +852,14 @@ async function deferUnstartedMessages(
 
 // Direct text encoding replaces lone surrogates. Keep bodies with them in V8.
 const LONE_SURROGATE = /[\uD800-\uDFFF]/u
-// Queues allow 128,000 bytes per message, including about 100 bytes of metadata.
-const MAX_DLQ_JSON_BYTES = 128_000 - 100
+// Queues allow 128,000 bytes per message, including about 100 bytes of
+// metadata. Text and JSON are sent as UTF-8, which can be up to twice the size
+// of the V8 message a string arrived in.
+const MAX_DLQ_UTF8_BYTES = 128_000 - 100
+
+function fitsUtf8Budget(text: string) {
+  return new TextEncoder().encode(text).length <= MAX_DLQ_UTF8_BYTES
+}
 
 function isJsonTree(value: unknown, seen: WeakSet<object>): boolean {
   if (value === null || typeof value === 'boolean') return true
@@ -884,12 +890,20 @@ function isJsonTree(value: unknown, seen: WeakSet<object>): boolean {
 function fitsLosslessJson(value: unknown) {
   try {
     if (!isJsonTree(value, new WeakSet())) return false
-    const json = JSON.stringify(value)
-    return new TextEncoder().encode(json).length <= MAX_DLQ_JSON_BYTES
+    return fitsUtf8Budget(JSON.stringify(value))
   } catch {
     // Deeply nested values can exceed the traversal or serializer stack.
     return false
   }
+}
+
+// The dashboard previews text and json; it shows the rest as Base64. V8 always
+// fits: a string too large as UTF-8 arrived as V8 and re-serializes the same.
+function deadLetterContentType(body: unknown): QueueContentType {
+  if (body instanceof ArrayBuffer) return 'bytes'
+  if (typeof body === 'string')
+    return !LONE_SURROGATE.test(body) && fitsUtf8Budget(body) ? 'text' : 'v8'
+  return fitsLosslessJson(body) ? 'json' : 'v8'
 }
 
 /**
@@ -914,14 +928,7 @@ async function deadLetterUnreadable(
         // Queue.send expects an ArrayBufferView for the bytes encoding.
         const bytes =
           body instanceof ArrayBuffer ? new Uint8Array(body) : undefined
-        // The dashboard previews text and json; it shows the rest as Base64.
-        const contentType = bytes
-          ? 'bytes'
-          : typeof body === 'string' && !LONE_SURROGATE.test(body)
-          ? 'text'
-          : fitsLosslessJson(body)
-          ? 'json'
-          : 'v8'
+        const contentType = deadLetterContentType(body)
         if (
           await publishFresh(
             env.EMAIL_DEAD_LETTERS,

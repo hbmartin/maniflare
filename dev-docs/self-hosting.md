@@ -168,11 +168,15 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
   A message logged as `Unreadable queued email; sending it to the dead-letter queue`
   is retained with its decoded value. The dashboard previews text and JSON,
   such as a job with a misspelled `template`. The consumer uses V8 for values
-  JSON would change, bodies containing lone surrogates, and bodies whose JSON
-  encoding exceeds the queue's size budget. Raw bytes and V8 bodies appear as
-  Base64. Decode raw bytes directly from Base64. To read V8 bodies, configure
-  a Worker consumer for `maniflare-email-dlq` separately. Inspect the body and
-  rebuild a valid email job before replaying it.
+  JSON would change, bodies containing lone surrogates, and text or JSON bodies
+  too large for a queue message. Raw bytes and V8 bodies appear as Base64.
+  Decode raw bytes directly from Base64. Reading V8 bodies takes a Worker that
+  consumes `maniflare-email-dlq`, which this repo doesn't configure. That
+  consumer receives every dead letter, and each one it acknowledges, including
+  by returning without error, is deleted from the queue and can no longer be
+  inspected or replayed there. Have it store or re-publish each body before
+  acknowledging it. Inspect the body and rebuild a valid email job before
+  replaying it.
 
 - **Backups:** D1 keeps 30 days of history
   (`pnpm exec wrangler d1 time-travel restore maniflare --timestamp <time>`), and
