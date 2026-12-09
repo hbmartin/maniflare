@@ -2260,8 +2260,12 @@ describeSqlite('handleEmailBatch', () => {
       cycle.self = cycle
       // The detail key and JSON punctuation add 13 bytes.
       const detailAtLimit = `${'é'.repeat(63_943)}a`
+      // As UTF-8, exactly the dead-letter budget.
+      const textAtLimit = 'é'.repeat(63_950)
       const fixtures: [unknown, string][] = [
         [text, 'text'],
+        [textAtLimit, 'text'],
+        [textAtLimit + 'a', 'v8'],
         [bytes, 'bytes'],
         ['\uD800', 'v8'],
         [NaN, 'v8'],
