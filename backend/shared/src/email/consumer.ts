@@ -4,7 +4,7 @@ import type {
   Queue,
   QueueContentType,
 } from '@cloudflare/workers-types'
-import { compact, isPlainObject, partition, uniq } from 'lodash'
+import { compact, isEqual, isPlainObject, partition, uniq } from 'lodash'
 
 import { DAY_MS } from 'common/util/time'
 import { D1_OPERATION_BUDGET_MS, withTimeout } from 'shared/jobs/budget'
@@ -232,6 +232,14 @@ const hadEligibleAttempt = (
   !job.settleOnly &&
   (job.previousAttempts ?? 0) < MAX_ORDINARY_EMAIL_ATTEMPTS
 
+// Copies published before claimSourceMessageIds existed don't name their
+// sources. One carrying earlier attempts with sends left may hold an old
+// bare-UUID claim from one of them. A replay clears previousAttempts.
+const mayHoldUntrackedLegacyClaim = (job: QueuedEmailJob) =>
+  !job.settleOnly &&
+  (job.previousAttempts ?? 0) > 0 &&
+  (job.previousAttempts ?? 0) < MAX_ORDINARY_EMAIL_ATTEMPTS
+
 function claimSourceIds(job: QueuedEmailJob) {
   const ids = job.claimSourceMessageIds ?? []
   return ids.length <= (job.previousAttempts ?? 0) ? ids : []
@@ -275,7 +283,8 @@ function sealedClaimOwner(
   if (owner === undefined) {
     return legacySource?.mayOwnLegacyClaim ||
       sources.length > 0 ||
-      hadEligibleAttempt(message, job)
+      hadEligibleAttempt(message, job) ||
+      mayHoldUntrackedLegacyClaim(job)
       ? 'legacy'
       : 'another'
   }
@@ -841,6 +850,28 @@ async function deferUnstartedMessages(
   await markDigestsRequeued(requeuedDigests, deadlineAt)
 }
 
+// UTF-8 encoding replaces lone surrogates.
+const LONE_SURROGATE = /[\uD800-\uDFFF]/u
+
+/** Whether the queue's json encoding hands back an equal value. */
+function survivesJson(value: unknown) {
+  let safe = true
+  try {
+    const json = JSON.stringify(value, (key, item: unknown) => {
+      if (
+        LONE_SURROGATE.test(key) ||
+        (typeof item === 'string' && LONE_SURROGATE.test(item))
+      )
+        safe = false
+      return item
+    })
+    return safe && json !== undefined && isEqual(JSON.parse(json), value)
+  } catch {
+    // Cycles and BigInt.
+    return false
+  }
+}
+
 /**
  * Preserves the decoded body for review. If it can't be published, native
  * retries take it to the dead-letter queue.
@@ -863,11 +894,13 @@ async function deadLetterUnreadable(
         // Queue.send expects an ArrayBufferView for the bytes encoding.
         const bytes =
           body instanceof ArrayBuffer ? new Uint8Array(body) : undefined
-        // Text replaces lone surrogates during UTF-8 encoding.
+        // The dashboard previews text and json; it shows the rest as Base64.
         const contentType = bytes
           ? 'bytes'
-          : typeof body === 'string' && !/[\uD800-\uDFFF]/u.test(body)
+          : typeof body === 'string' && !LONE_SURROGATE.test(body)
           ? 'text'
+          : survivesJson(body)
+          ? 'json'
           : 'v8'
         if (
           await publishFresh(
