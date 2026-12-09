@@ -1040,6 +1040,88 @@ describeSqlite('handleEmailBatch', () => {
   )
 
   it.each([
+    { previousAttempts: 3, claim: 'legacy', handedBack: false, deadLetters: 1 },
+    {
+      previousAttempts: 10,
+      claim: 'legacy',
+      handedBack: false,
+      deadLetters: 1,
+    },
+    { previousAttempts: 3, claim: 'legacy', handedBack: true, deadLetters: 1 },
+    {
+      previousAttempts: 3,
+      claim: 'another',
+      handedBack: false,
+      deadLetters: 0,
+    },
+  ] as const)(
+    'handles a sealed $claim claim found by a copy from before claim sources, with $previousAttempts previous attempts (handed back again: $handedBack)',
+    async ({ previousAttempts, claim, handedBack, deadLetters }) => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        const send = jest.fn()
+        const publish = jest.fn().mockResolvedValue(undefined)
+        const { env, deadLetter } = withDeadLetters(send, publish)
+        const original = message(job())
+        const uuid = crypto.randomUUID()
+        await db.db.none(
+          'insert into queued_email_deliveries (id, claim_token, retry_at, expires_at) values ($1, $2, null, $3)',
+          [
+            original.id,
+            claim === 'legacy' ? uuid : `another-message:${uuid}`,
+            Date.now() + DAY_MS,
+          ]
+        )
+        // Earlier releases handed back a copy without naming its sources.
+        let copy = message<QueuedEmailJob>({
+          ...original.body,
+          deliveryId: original.id,
+          firstQueuedAt: original.timestamp.getTime(),
+          previousAttempts,
+        })
+        if (handedBack) {
+          await handle({ messages: [copy] } as never, env, Date.now() + 10_000)
+          expect(copy.acked).toBe(true)
+          expect(publish.mock.calls).toEqual([
+            [copy.body, { delaySeconds: 30 }],
+          ])
+          copy = message<QueuedEmailJob>(publish.mock.calls[0][0])
+        }
+
+        await deliverOne(copy, env)
+        expect(copy.acked).toBe(true)
+        expect(copy.retried).toBeUndefined()
+        expect(deadLetter.mock.calls).toEqual(
+          deadLetters
+            ? [
+                [
+                  {
+                    ...copy.body,
+                    previousAttempts: previousAttempts + 1,
+                  },
+                  { delaySeconds: 0 },
+                ],
+              ]
+            : []
+        )
+        expect(
+          warn.mock.calls.map(([line]) => JSON.parse(line))
+        ).toContainEqual(
+          expect.objectContaining({
+            message: deadLetters
+              ? 'Queued email outcome unknown for a legacy claim'
+              : 'Queued email already claimed; dropping this copy',
+            deliveryId: original.id,
+          })
+        )
+        expect(send).not.toHaveBeenCalled()
+      } finally {
+        warn.mockRestore()
+      }
+    }
+  )
+
+  it.each([
     { owner: 'original', deadLetters: 1 },
     { owner: 'replacement', deadLetters: 1 },
     { owner: 'current', deadLetters: 1 },
@@ -2173,24 +2255,36 @@ describeSqlite('handleEmailBatch', () => {
       const { env, deadLetter } = withDeadLetters(send, jest.fn())
       const text = 'to: ann@example.test'
       const bytes = Uint8Array.of(0, 255).buffer
-      const malformed = [
-        text,
-        bytes,
-        '\uD800',
-        NaN,
-        Infinity,
-        null,
-        {},
-        [],
-        { ...job(), template: 'constructor' },
-        { ...job(), data: { name: 42 } },
-        { ...job(), firstQueuedAt: 'yesterday' },
-        { ...job(), previousAttempts: -1 },
-        { ...job(), claimSourceMessageIds: ['valid', 42] },
-        { ...job(), claimSourceMessageIds: Array(1), previousAttempts: 1 },
-        { digestId: '' },
-        { digestId: 'broken', repair: { sendingAt: Date.now() } },
-      ].map((body) => message(body))
+      // The dashboard previews text and json, so only what JSON can't hold
+      // goes as bytes or v8.
+      const fixtures: [unknown, string][] = [
+        [text, 'text'],
+        [bytes, 'bytes'],
+        ['\uD800', 'v8'],
+        [NaN, 'v8'],
+        [Infinity, 'v8'],
+        [BigInt(1), 'v8'],
+        [null, 'json'],
+        [{}, 'json'],
+        [[], 'json'],
+        [{ ...job(), template: 'constructor' }, 'json'],
+        [{ ...job(), template: 'market-closee' }, 'json'],
+        [{ ...job(), data: { name: 42 } }, 'json'],
+        [{ ...job(), firstQueuedAt: 'yesterday' }, 'json'],
+        [{ ...job(), previousAttempts: -1 }, 'json'],
+        [{ ...job(), claimSourceMessageIds: ['valid', 42] }, 'json'],
+        [
+          { ...job(), claimSourceMessageIds: Array(1), previousAttempts: 1 },
+          'v8',
+        ],
+        [{ ...job(), to: undefined }, 'v8'],
+        [{ ...job(), firstQueuedAt: new Date() }, 'v8'],
+        [{ ...job(), template: 'a\uD800' }, 'v8'],
+        [{ '\uDC00': 'key' }, 'v8'],
+        [{ digestId: '' }, 'json'],
+        [{ digestId: 'broken', repair: { sendingAt: Date.now() } }, 'json'],
+      ]
+      const malformed = fixtures.map(([body]) => message(body))
       const ordinary = message(job())
       const digest = message({ digestId: 'already-processed' })
       await handle(
@@ -2204,9 +2298,9 @@ describeSqlite('handleEmailBatch', () => {
       expect(send).toHaveBeenCalledTimes(1)
       expect(db.calls).toHaveLength(3) // Ordinary claim and start, then digest lookup.
       expect(deadLetter.mock.calls).toEqual(
-        malformed.map(({ body }, i) => [
+        fixtures.map(([body, contentType]) => [
           body instanceof ArrayBuffer ? new Uint8Array(body) : body,
-          { delaySeconds: 0, contentType: ['text', 'bytes'][i] ?? 'v8' },
+          { delaySeconds: 0, contentType },
         ])
       )
       expect(malformed.every((m) => m.acked && m.retried === undefined)).toBe(
