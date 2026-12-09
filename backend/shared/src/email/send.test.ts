@@ -2260,10 +2260,11 @@ describeSqlite('handleEmailBatch', () => {
       cycle.self = cycle
       // The detail key and JSON punctuation add 13 bytes.
       const detailAtLimit = `${'é'.repeat(63_943)}a`
-      // As UTF-8, exactly the dead-letter budget.
-      const textAtLimit = 'é'.repeat(63_950)
+      // As UTF-8, exactly the queue's hard limit.
+      const textAtLimit = 'é'.repeat(64_000)
       const fixtures: [unknown, string][] = [
         [text, 'text'],
+        ['a'.repeat(127_899) + 'Ā', 'text'],
         [textAtLimit, 'text'],
         [textAtLimit + 'a', 'v8'],
         [bytes, 'bytes'],
@@ -2335,6 +2336,83 @@ describeSqlite('handleEmailBatch', () => {
     }
   })
 
+  const textSizeError = new Error('Message size out of bounds (10204)')
+
+  it.each([true, false])(
+    'tries V8 after a text size rejection (fallback succeeds: %s)',
+    async (succeeds) => {
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
+        const malformed = message('é'.repeat(63_950) + 'a')
+        deadLetter
+          .mockRejectedValueOnce(textSizeError)
+          .mockImplementationOnce(async () => {
+            expect(malformed.acked).toBe(false)
+            if (!succeeds) throw new Error('Unavailable')
+          })
+
+        await handle(
+          { messages: [malformed] } as never,
+          env,
+          Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
+        )
+
+        expect(deadLetter.mock.calls).toEqual([
+          [malformed.body, { delaySeconds: 0, contentType: 'text' }],
+          [malformed.body, { delaySeconds: 0, contentType: 'v8' }],
+        ])
+        expect(malformed.acked).toBe(succeeds)
+        expect(malformed.retried).toEqual(
+          succeeds ? undefined : { delaySeconds: 30 }
+        )
+      } finally {
+        warn.mockRestore()
+        error.mockRestore()
+      }
+    }
+  )
+
+  it('shares one publish timeout across the text and V8 attempts', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+    try {
+      const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
+      const malformed = message('é'.repeat(63_950) + 'a')
+      const sizeRejectionAt = QUEUE_PUBLISH_TIMEOUT_MS - 1000
+      deadLetter
+        .mockImplementationOnce(
+          () =>
+            new Promise<never>((_, reject) => {
+              setTimeout(() => reject(textSizeError), sizeRejectionAt)
+            })
+        )
+        .mockReturnValueOnce(new Promise<never>(() => {}))
+
+      const running = handle(
+        { messages: [malformed] } as never,
+        env,
+        Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
+      )
+      jest.advanceTimersByTime(sizeRejectionAt)
+      await nextTurn()
+      expect(deadLetter).toHaveBeenCalledTimes(2)
+      expect(malformed.retried).toBeUndefined()
+
+      jest.advanceTimersByTime(1000)
+      await nextTurn()
+      expect(malformed.retried).toEqual({ delaySeconds: 30 })
+      expect(malformed.acked).toBe(false)
+      await running
+    } finally {
+      jest.useRealTimers()
+      warn.mockRestore()
+      error.mockRestore()
+    }
+  })
+
   it.each(['missing', 'rejects', 'times out'])(
     'uses a native retry for an unreadable body when the dead-letter binding %s',
     async (mode) => {
@@ -2350,7 +2428,7 @@ describeSqlite('handleEmailBatch', () => {
           deadLetter.mockRejectedValue(new Error('Unavailable'))
         if (mode === 'times out')
           deadLetter.mockReturnValue(new Promise<never>(() => {}))
-        const malformed = message([])
+        const malformed = message('é'.repeat(63_950) + 'a')
         const ordinary = message(job())
         const running = handle(
           { messages: [malformed, ordinary] } as never,
@@ -2365,6 +2443,7 @@ describeSqlite('handleEmailBatch', () => {
         }
         await running
         expect(ordinary.acked).toBe(true)
+        expect(deadLetter).toHaveBeenCalledTimes(mode === 'missing' ? 0 : 1)
         expect(malformed.acked).toBe(false)
         expect(malformed.retried).toEqual({ delaySeconds: 30 })
         expect(db.calls).toHaveLength(2)

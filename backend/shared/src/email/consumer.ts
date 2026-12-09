@@ -852,14 +852,9 @@ async function deferUnstartedMessages(
 
 // Direct text encoding replaces lone surrogates. Keep bodies with them in V8.
 const LONE_SURROGATE = /[\uD800-\uDFFF]/u
-// Queues allow 128,000 bytes per message, including about 100 bytes of
-// metadata. Text and JSON are sent as UTF-8, which can be up to twice the size
-// of the V8 message a string arrived in.
-const MAX_DLQ_UTF8_BYTES = 128_000 - 100
-
-function fitsUtf8Budget(text: string) {
-  return new TextEncoder().encode(text).length <= MAX_DLQ_UTF8_BYTES
-}
+const MAX_QUEUE_MESSAGE_BYTES = 128_000
+// Leave room for the queue's roughly 100 bytes of metadata when choosing JSON.
+const MAX_DLQ_JSON_BYTES = MAX_QUEUE_MESSAGE_BYTES - 100
 
 function isJsonTree(value: unknown, seen: WeakSet<object>): boolean {
   if (value === null || typeof value === 'boolean') return true
@@ -890,20 +885,55 @@ function isJsonTree(value: unknown, seen: WeakSet<object>): boolean {
 function fitsLosslessJson(value: unknown) {
   try {
     if (!isJsonTree(value, new WeakSet())) return false
-    return fitsUtf8Budget(JSON.stringify(value))
+    const json = JSON.stringify(value)
+    return new TextEncoder().encode(json).length <= MAX_DLQ_JSON_BYTES
   } catch {
     // Deeply nested values can exceed the traversal or serializer stack.
     return false
   }
 }
 
-// The dashboard previews text and json; it shows the rest as Base64. V8 always
-// fits: a string too large as UTF-8 arrived as V8 and re-serializes the same.
+// The dashboard previews text and JSON. It shows bytes and V8 as Base64.
 function deadLetterContentType(body: unknown): QueueContentType {
   if (body instanceof ArrayBuffer) return 'bytes'
   if (typeof body === 'string')
-    return !LONE_SURROGATE.test(body) && fitsUtf8Budget(body) ? 'text' : 'v8'
+    return !LONE_SURROGATE.test(body) &&
+      new TextEncoder().encode(body).length <= MAX_QUEUE_MESSAGE_BYTES
+      ? 'text'
+      : 'v8'
   return fitsLosslessJson(body) ? 'json' : 'v8'
+}
+
+async function publishUnreadable(
+  queue: Queue<unknown> | undefined,
+  body: unknown
+) {
+  // Queue.send expects an ArrayBufferView for the bytes encoding.
+  const payload = body instanceof ArrayBuffer ? new Uint8Array(body) : body
+  const contentType = deadLetterContentType(body)
+  const deadline = Date.now() + QUEUE_PUBLISH_TIMEOUT_MS
+  try {
+    return await publishFresh(
+      queue,
+      payload,
+      0,
+      QUEUE_PUBLISH_TIMEOUT_MS,
+      contentType
+    )
+  } catch (error) {
+    const remainingMs = deadline - Date.now()
+    // Text can fit where V8 does not. Switch only on Cloudflare's explicit
+    // size rejection because a timed-out publish can still succeed.
+    if (
+      contentType === 'text' &&
+      error instanceof Error &&
+      error.message.trimEnd().endsWith('(10204)') &&
+      remainingMs > 0
+    ) {
+      return publishFresh(queue, payload, 0, remainingMs, 'v8')
+    }
+    throw error
+  }
 }
 
 /**
@@ -925,19 +955,7 @@ async function deadLetterUnreadable(
         }
       )
       try {
-        // Queue.send expects an ArrayBufferView for the bytes encoding.
-        const bytes =
-          body instanceof ArrayBuffer ? new Uint8Array(body) : undefined
-        const contentType = deadLetterContentType(body)
-        if (
-          await publishFresh(
-            env.EMAIL_DEAD_LETTERS,
-            bytes ?? body,
-            0,
-            QUEUE_PUBLISH_TIMEOUT_MS,
-            contentType
-          )
-        ) {
+        if (await publishUnreadable(env.EMAIL_DEAD_LETTERS, body)) {
           message.ack()
           return
         }

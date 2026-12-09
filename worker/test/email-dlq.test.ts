@@ -10,53 +10,69 @@ import type { Env } from 'shared/runtime/env'
 import worker from '../api-only'
 
 type SinkBody =
+  | null
   | string
   | { items?: string[]; diagnostic?: string; run?: string; detail?: string }
 
+async function readSinkBodies() {
+  const response = await env.TEST_EMAIL_DLQ.fetch('http://test-email-dlq/')
+  return response.json<SinkBody[]>()
+}
+
 it('preserves malformed bodies through the dead-letter queue binding', async () => {
+  // Wait for an unrelated null before sending this run's fixtures.
+  await env.EMAIL_DEAD_LETTERS.send(null, { contentType: 'json' })
+  await expect.poll(readSinkBodies).toContain(null)
+
   // The sink keeps what earlier runs sent, so match only this run's bodies.
   const run = crypto.randomUUID()
   const arrayBody = Object.assign(['malformed'], { diagnostic: run })
   const largeBody = { run, detail: '\0'.repeat(32_000) }
   // About 100 KB as V8 but 200 KB as UTF-8, over the 128 KB message limit.
   const textBody = `${run}${'é'.repeat(100_000)}`
+  // 127,901 UTF-8 bytes. The final character makes the V8 string much larger.
+  const mixedWidthText = run.padEnd(127_899, 'a') + 'Ā'
   const timestamp = new Date()
   const batch = createMessageBatch<unknown>('maniflare-email', [
     { id: 'array', timestamp, attempts: 1, body: arrayBody },
     { id: 'large', timestamp, attempts: 1, body: largeBody },
     { id: 'text', timestamp, attempts: 1, body: textBody },
+    { id: 'mixed-width', timestamp, attempts: 1, body: mixedWidthText },
   ])
   const ctx = createExecutionContext()
 
   await worker.queue(batch, env as unknown as Env, ctx)
 
   const result = await getQueueResult(batch, ctx)
-  expect(result.explicitAcks).toHaveLength(3)
+  expect(result.explicitAcks).toHaveLength(4)
   expect(result.explicitAcks).toEqual(
-    expect.arrayContaining(['array', 'large', 'text'])
+    expect.arrayContaining(['array', 'large', 'text', 'mixed-width'])
   )
   expect(result.retryMessages).toEqual([])
 
   await expect
     .poll(async () => {
-      const response = await env.TEST_EMAIL_DLQ.fetch('http://test-email-dlq/')
-      const bodies = await response.json<SinkBody[]>()
+      const bodies = await readSinkBodies()
       return {
         array: bodies.find(
-          (body) => typeof body === 'object' && body.diagnostic === run
+          (body) =>
+            body !== null && typeof body === 'object' && body.diagnostic === run
         ),
         receivedLargeBody: bodies.some(
           (body) =>
+            body !== null &&
             typeof body === 'object' &&
             body.run === run &&
             body.detail === largeBody.detail
         ),
         receivedTextBody: bodies.includes(textBody),
+        receivedMixedWidthText: bodies.includes(mixedWidthText),
       }
     })
     .toEqual({
       array: { items: ['malformed'], diagnostic: run },
       receivedLargeBody: true,
       receivedTextBody: true,
+      receivedMixedWidthText: true,
     })
 })

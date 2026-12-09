@@ -174,9 +174,11 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
   consumes `maniflare-email-dlq`, which this repo doesn't configure. That
   consumer receives every dead letter, and each one it acknowledges, including
   by returning without error, is deleted from the queue and can no longer be
-  inspected or replayed there. Have it store or re-publish each body before
-  acknowledging it. Inspect the body and rebuild a valid email job before
-  replaying it.
+  inspected or replayed there. Have the consumer await a lossless archive write
+  before acknowledging each message. If it publishes to a separate archive queue,
+  explicitly choose an encoding that preserves the body, such as V8 for a map
+  or an array with named properties. Retry the message if archiving fails.
+  Inspect the archived body and rebuild a valid email job before replaying it.
 
 - **Backups:** D1 keeps 30 days of history
   (`pnpm exec wrangler d1 time-travel restore maniflare --timestamp <time>`), and
