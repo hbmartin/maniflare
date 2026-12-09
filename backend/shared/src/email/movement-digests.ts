@@ -190,11 +190,11 @@ export async function queueMovementDigests(
     deadlineAt - INLINE_CLAIM_RESERVE_MS - 2 * D1_OPERATION_BUDGET_MS
   )
     throw deferral(ids.length)
-  const acquired = await withInlineDigestLease(
+  const lease = await withInlineDigestLease(
     { owner: leaseOwner, deadlineAt, recovery: false },
     (deliveryDeadlineAt) => deliverInlineDigests(env, ids, deliveryDeadlineAt)
   )
-  if (!acquired)
+  if (lease.kind !== 'ran')
     throw new JobDeferredError(
       `Inline movement digest delivery busy (${ids.length} pending)`
     )
@@ -389,10 +389,20 @@ export async function recoverPendingMovementDigests({
       deadlineAt - INLINE_CLAIM_RESERVE_MS - 3 * D1_OPERATION_BUDGET_MS
     )
       return
-    await withInlineDigestLease(
+    const lease = await withInlineDigestLease(
       { owner: runId, deadlineAt, recovery: true },
       (deliveryDeadlineAt) => recoverInlineDigests(env, deliveryDeadlineAt)
     )
+    if (lease.kind === 'busy') {
+      log.warn(
+        'Inline movement digest delivery busy; leaving digests pending',
+        {
+          leaseUntil: lease.leaseUntil,
+        }
+      )
+    } else if (lease.kind === 'daily-run') {
+      log('Inline movement digest recovery yields to the daily run')
+    }
     return
   }
 
@@ -465,7 +475,9 @@ const inlineInvocationDeadline = (invocationDeadlineAt: number) =>
  * Runs `send` while holding the lease both inline senders share. `owner`
  * names the run, as in runJob: a retry of a Workflow step takes back the
  * lease its earlier attempt left behind, instead of finding it busy and
- * ending the run unsent. Each attempt releases only its own hold.
+ * ending the run unsent. Each attempt releases only its own hold. Without
+ * the lease, it says what held it: another sender, or for recovery, the
+ * daily run.
  */
 async function withInlineDigestLease(
   {
@@ -474,7 +486,7 @@ async function withInlineDigestLease(
     recovery,
   }: { owner: string | undefined; deadlineAt: number; recovery: boolean },
   send: (deliveryDeadlineAt: number) => Promise<void>
-) {
+): Promise<InlineLeaseOutcome> {
   const db = createSupabaseDirectClient()
   const leaseOwner = owner ?? crypto.randomUUID()
   const attempt = crypto.randomUUID()
@@ -499,10 +511,13 @@ async function withInlineDigestLease(
   // D1 uses wall time for this cutoff. Leave room for the database's clock
   // to pass it before cleanup runs, even if the acquire reply fails early.
   const acquireTimeoutAt = new Date().getTime() + D1_OPERATION_BUDGET_MS
-  let acquired: { job_name: string } | null
+  const timedOut = () =>
+    new Error('Timed out acquiring the inline movement digest lease')
+  let result: [acquired: unknown[], status: InlineLeaseStatus[]]
   try {
-    acquired = await withTimeout(
-      db.oneOrNone<{ job_name: string }>(
+    // The same batch reads why an acquire found no lease to take.
+    result = (await withTimeout(
+      db.multi(
         `insert into scheduler_info (job_name, lease_until, lease_owner, lease_attempt)
          select $1, $3, $4, $5 where ${NOW_MS} < $6
            and (not $7 or not ${dailyDigestLeaseActive})
@@ -512,7 +527,10 @@ async function withInlineDigestLease(
              lease_attempt = excluded.lease_attempt
          where coalesce(scheduler_info.lease_until, 0) <= $2
            or scheduler_info.lease_owner = excluded.lease_owner
-         returning job_name`,
+         returning job_name;
+         select ${NOW_MS} >= $6 as late,
+           ($7 and ${dailyDigestLeaseActive}) as daily_run,
+           (select lease_until from scheduler_info where job_name = $1) as lease_until`,
         [
           INLINE_DIGEST_LEASE,
           Date.now(),
@@ -524,8 +542,8 @@ async function withInlineDigestLease(
         ]
       ),
       D1_OPERATION_BUDGET_MS,
-      () => new Error('Timed out acquiring the inline movement digest lease')
-    )
+      timedOut
+    )) as typeof result
   } catch (err) {
     // A write can still arrive after the caller gets an error. Wait until
     // D1 would reject it, then clear any lease this attempt acquired.
@@ -534,14 +552,33 @@ async function withInlineDigestLease(
     await release()
     throw err
   }
-  if (!acquired) return false
+  const [acquired, [status]] = result
+  if (acquired.length === 0) {
+    // An acquire D1 reached past its cutoff wrote nothing: that's a slow
+    // database, not a held lease.
+    if (status?.late) throw timedOut()
+    return status?.daily_run
+      ? { kind: 'daily-run' }
+      : { kind: 'busy', leaseUntil: status?.lease_until ?? null }
+  }
   try {
     await send(deadlineAt - D1_OPERATION_BUDGET_MS)
   } finally {
     await release()
   }
-  return true
+  return { kind: 'ran' }
 }
+
+type InlineLeaseStatus = {
+  late: number
+  daily_run: number
+  lease_until: number | null
+}
+
+type InlineLeaseOutcome =
+  | { kind: 'ran' }
+  | { kind: 'busy'; leaseUntil: number | null }
+  | { kind: 'daily-run' }
 
 const deferral = (count: number) =>
   new JobDeferredError(

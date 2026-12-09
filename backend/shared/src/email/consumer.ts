@@ -1,4 +1,5 @@
 import type { Message, MessageBatch } from '@cloudflare/workers-types'
+import { partition } from 'lodash'
 
 import { DAY_MS } from 'common/util/time'
 import { D1_OPERATION_BUDGET_MS, withTimeout } from 'shared/jobs/budget'
@@ -62,32 +63,40 @@ export async function handleEmailBatch(
   env: Env,
   invocationDeadlineAt: number
 ) {
-  // Once a send won't fit, only start settlement checks that can still finish.
-  const deferred: Message<QueuedEmail>[] = []
-  for (const message of batch.messages) {
+  // Hand back what's left rather than start a send the invocation can't
+  // finish: a batch killed at its time limit retries every unacked message.
+  // Once a send won't fit, the other sends are handed back at once, while
+  // there's time to republish them, and settlement checks that can still
+  // finish go on. A settlement check needs the least time, so once one
+  // won't fit, nothing left will.
+  let pending = [...batch.messages]
+  while (pending.length > 0) {
+    const [message, ...rest] = pending
     const job = message.body
-    const settling = !('digestId' in job) && needsEmailSettlement(message, job)
+    const settling = isSettlement(message)
     const reserve =
       'digestId' in job
         ? QUEUED_DIGEST_RESERVE_MS
         : settling
         ? QUEUED_SETTLEMENT_RESERVE_MS
         : QUEUED_EMAIL_RESERVE_MS
-    if (
-      (deferred.length > 0 && !settling) ||
-      Date.now() >= invocationDeadlineAt - reserve
-    ) {
-      deferred.push(message)
+    if (Date.now() >= invocationDeadlineAt - reserve) {
+      const [settlements, sends] = partition(pending, isSettlement)
+      await deferUnstartedMessages(
+        settling ? pending : sends,
+        env,
+        invocationDeadlineAt
+      )
+      pending = settling ? [] : settlements
       continue
     }
+    pending = rest
     if ('digestId' in job) {
       await handleDigest(message, job, env, invocationDeadlineAt)
     } else {
       await handleOrdinaryEmail(message, job, env)
     }
   }
-  if (deferred.length > 0)
-    await deferUnstartedMessages(deferred, env, invocationDeadlineAt)
 }
 
 function queueIdentity(message: Message<QueuedEmail>, job: QueuedEmailJob) {
@@ -108,6 +117,9 @@ const needsEmailSettlement = (
 ) =>
   job.settleOnly ||
   ordinaryEmailAttempts(message, job) > MAX_ORDINARY_EMAIL_ATTEMPTS
+
+const isSettlement = (message: Message<QueuedEmail>) =>
+  !('digestId' in message.body) && needsEmailSettlement(message, message.body)
 
 // A claim names the queue message that took it. A native retry keeps its
 // message's id, so it can tell its own earlier claim from another delivery's.
@@ -574,7 +586,7 @@ async function publishFresh(
 /**
  * Hands back the messages the invocation won't start, each as a fresh
  * message, so being left out doesn't use up its send retries. Exhausted
- * emails mostly keep their native retry budget for settlement.
+ * emails use their native retries for settlement, until the last one.
  */
 async function deferUnstartedMessages(
   messages: readonly Message<QueuedEmail>[],
@@ -592,16 +604,13 @@ async function deferUnstartedMessages(
             if (!('digestId' in copy)) {
               const identity = queueIdentity(message, copy)
               if (needsEmailSettlement(message, copy)) {
-                // An over-budget native retry keeps its message, whose id
-                // recognizes its own earlier claim. A settlement copy never
-                // claims, so on its last delivery a fresh copy takes over
-                // rather than the queue dead-lettering it unsettled.
-                if (
-                  !copy.settleOnly ||
-                  message.attempts < MAX_ORDINARY_EMAIL_ATTEMPTS
-                )
-                  return false
-                copy = { ...copy, ...identity }
+                // A settlement check with native retries left keeps its
+                // message, whose id recognizes its own earlier claim. On its
+                // last delivery, a fresh settleOnly copy takes over rather
+                // than the queue dead-lettering it unsettled. That copy
+                // treats every started claim as another delivery's.
+                if (message.attempts < MAX_ORDINARY_EMAIL_ATTEMPTS) return false
+                copy = { ...copy, ...identity, settleOnly: true }
               } else {
                 if (
                   queuedEmailExpired(
