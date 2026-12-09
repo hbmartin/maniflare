@@ -2354,7 +2354,6 @@ describeSqlite('handleEmailBatch', () => {
   it.each([
     // Within the budget as text or JSON, but about half that size as V8.
     { body: 'é'.repeat(63_950), first: 'text', alternate: 'v8' },
-    { body: 'é'.repeat(63_950) + 'a', first: 'v8', alternate: 'text' },
     {
       body: { detail: 'é'.repeat(63_943) + 'a' },
       first: 'json',
@@ -2404,58 +2403,64 @@ describeSqlite('handleEmailBatch', () => {
     }
   )
 
-  it('falls back to JSON when V8 framing exceeds the queue limit', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
-    try {
-      const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
-      const body = { detail: 'a'.repeat(127_986) }
-      const malformed = message(body)
-      deadLetter.mockImplementation(
-        async (
-          payload: unknown,
-          { contentType }: { contentType: 'v8' | 'json' }
-        ) => {
-          expect(malformed.acked).toBe(false)
-          expect(malformed.retried).toBeUndefined()
-          const bytes =
-            contentType === 'v8'
-              ? serialize(payload).byteLength
-              : Buffer.byteLength(JSON.stringify(payload))
-          if (bytes > 128_000) throw sizeRejection
-        }
-      )
+  // A queue that measures V8 with Node's serializer and counts about 100
+  // bytes of metadata toward the 128,000-byte limit.
+  async function sendWithMetadata(
+    payload: unknown,
+    { contentType }: { contentType: 'text' | 'json' | 'v8' }
+  ) {
+    const bytes =
+      contentType === 'v8'
+        ? serialize(payload).byteLength
+        : Buffer.byteLength(
+            contentType === 'json' ? JSON.stringify(payload) : String(payload)
+          )
+    if (bytes + 100 > 128_000) throw sizeRejection
+  }
 
-      await handle(
-        { messages: [malformed] } as never,
-        env,
-        Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
-      )
+  it.each([
+    // V8's framing makes it 4 bytes larger than JSON, and neither fits.
+    { body: { detail: 'a'.repeat(127_986) }, sent: 'json', fits: false },
+    // Over the budget as text, but about half that size as V8.
+    { body: 'é'.repeat(63_950) + 'a', sent: 'v8', fits: true },
+    // Exactly the budget as JSON.
+    { body: { detail: 'é'.repeat(63_943) + 'a' }, sent: 'json', fits: true },
+  ])(
+    'sends a body near the limit once, as $sent, to a queue that counts metadata',
+    async ({ body, sent, fits }) => {
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
+        const malformed = message(body)
+        deadLetter.mockImplementation(sendWithMetadata)
 
-      expect(deadLetter.mock.calls).toEqual([
-        [body, { delaySeconds: 0, contentType: 'v8' }],
-        [body, { delaySeconds: 0, contentType: 'json' }],
-      ])
-      expect(malformed.acked).toBe(true)
-      expect(malformed.retried).toBeUndefined()
-      expect(warn.mock.calls.map(([line]) => JSON.parse(line))).toEqual([
-        expect.objectContaining({
-          messageId: malformed.id,
-          contentType: 'v8',
-          alternate: 'json',
-        }),
-      ])
-    } finally {
-      warn.mockRestore()
-      error.mockRestore()
+        await handle(
+          { messages: [malformed] } as never,
+          env,
+          Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
+        )
+
+        expect(deadLetter.mock.calls).toEqual([
+          [body, { delaySeconds: 0, contentType: sent }],
+        ])
+        expect(malformed.acked).toBe(fits)
+        expect(malformed.retried).toEqual(
+          fits ? undefined : { delaySeconds: 30 }
+        )
+      } finally {
+        warn.mockRestore()
+        error.mockRestore()
+      }
     }
-  })
+  )
 
   it.each([
     // Near the limit, V8 is no smaller, so it can't fit either.
     { body: 'a'.repeat(127_899) + 'é', first: 'text' },
     { body: { detail: 'a'.repeat(127_886) + 'Ā' }, first: 'json' },
-    // Over the limit as JSON, so only V8 can fit.
+    // Over the budget as text or JSON, so only V8 can fit.
+    { body: 'é'.repeat(63_950) + 'a', first: 'v8' },
     { body: { detail: 'é'.repeat(64_000) }, first: 'v8' },
   ])(
     'uses a native retry when a $first size rejection leaves no encoding that could fit',
@@ -2486,21 +2491,21 @@ describeSqlite('handleEmailBatch', () => {
   )
 
   it.each([
-    ['Message size out of bounds (10204)', true],
-    ['Message size out of bounds (10204) ', true],
+    ['Message size out of bounds (10204)', true, 10204],
+    ['Message size out of bounds (10204) ', true, 10204],
     // What local queues report for any failure, oversized bodies included.
-    ['Unknown Internal Error (15000)', false],
-    ['Timed out publishing to the email queue', false],
-    ['Batch size out of bounds (10205)', false],
-    ['Internal error (102040)', false],
+    ['Unknown Internal Error (15000)', false, 15000],
+    ['Timed out publishing to the email queue', false, undefined],
+    ['Batch size out of bounds (10205)', false, 10205],
+    ['Internal error (102040)', false, 102040],
   ])(
     'treats %j as a size rejection: %s',
-    async (errorMessage, isSizeRejection) => {
+    async (errorMessage, isSizeRejection, queueError) => {
       const error = jest.spyOn(console, 'error').mockImplementation(() => {})
       const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
       try {
         const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
-        const malformed = message('é'.repeat(63_950) + 'a')
+        const malformed = message('é'.repeat(63_950))
         deadLetter
           .mockRejectedValueOnce(new Error(errorMessage))
           .mockResolvedValueOnce(undefined)
@@ -2516,6 +2521,10 @@ describeSqlite('handleEmailBatch', () => {
         expect(malformed.retried).toEqual(
           isSizeRejection ? undefined : { delaySeconds: 30 }
         )
+        // The code Cloudflare sent, never the error's message.
+        const [line] = warn.mock.calls.map(([line]) => JSON.parse(line))
+        expect(line.queueError).toBe(queueError)
+        expect(JSON.stringify(line)).not.toContain(errorMessage.trim())
       } finally {
         warn.mockRestore()
         error.mockRestore()
@@ -2528,7 +2537,7 @@ describeSqlite('handleEmailBatch', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
     try {
       const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
-      const malformed = message('é'.repeat(63_950) + 'a')
+      const malformed = message('é'.repeat(63_950))
       deadLetter.mockRejectedValue(sizeRejection)
 
       await handle(
@@ -2540,6 +2549,14 @@ describeSqlite('handleEmailBatch', () => {
       expect(deadLetter).toHaveBeenCalledTimes(2)
       expect(malformed.acked).toBe(false)
       expect(malformed.retried).toEqual({ delaySeconds: 30 })
+      expect(warn.mock.calls.map(([line]) => JSON.parse(line))).toEqual([
+        expect.objectContaining({ contentType: 'text', queueError: 10204 }),
+        expect.objectContaining({
+          message: 'Could not dead-letter an unreadable queued email',
+          messageId: malformed.id,
+          queueError: 10204,
+        }),
+      ])
     } finally {
       warn.mockRestore()
       error.mockRestore()
@@ -2554,7 +2571,7 @@ describeSqlite('handleEmailBatch', () => {
       jest.useFakeTimers({ doNotFake: ['setImmediate'] })
       try {
         const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
-        const malformed = message('é'.repeat(63_950) + 'a')
+        const malformed = message('é'.repeat(63_950))
         const timeToRejection = QUEUE_PUBLISH_TIMEOUT_MS - remainingMs
         deadLetter
           .mockImplementationOnce(
@@ -2630,6 +2647,18 @@ describeSqlite('handleEmailBatch', () => {
         expect(malformed.acked).toBe(false)
         expect(malformed.retried).toEqual({ delaySeconds: 30 })
         expect(db.calls).toHaveLength(2)
+        if (mode !== 'missing') {
+          // A timed-out send may still have published.
+          expect(
+            warn.mock.calls.map(([line]) => JSON.parse(line))
+          ).toContainEqual(
+            expect.objectContaining({
+              message: 'Could not dead-letter an unreadable queued email',
+              error:
+                mode === 'times out' ? 'QueuePublishTimeoutError' : 'Error',
+            })
+          )
+        }
       } finally {
         if (mode === 'times out') jest.useRealTimers()
         warn.mockRestore()
