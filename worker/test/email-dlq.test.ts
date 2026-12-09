@@ -20,9 +20,13 @@ async function readSinkBodies() {
 }
 
 it('preserves malformed bodies through the dead-letter queue binding', async () => {
-  // Wait for an unrelated null before sending this run's fixtures.
+  // Wait for this run's unrelated null before sending its fixtures. Count
+  // nulls, since the sink keeps what earlier runs sent.
+  const countNulls = async () =>
+    (await readSinkBodies()).filter((body) => body === null).length
+  const nullsBefore = await countNulls()
   await env.EMAIL_DEAD_LETTERS.send(null, { contentType: 'json' })
-  await expect.poll(readSinkBodies).toContain(null)
+  await expect.poll(countNulls).toBeGreaterThan(nullsBefore)
 
   // The sink keeps what earlier runs sent, so match only this run's bodies.
   const run = crypto.randomUUID()
@@ -30,7 +34,9 @@ it('preserves malformed bodies through the dead-letter queue binding', async () 
   const largeBody = { run, detail: '\0'.repeat(32_000) }
   // About 100 KB as V8 but 200 KB as UTF-8, over the 128 KB message limit.
   const textBody = `${run}${'é'.repeat(100_000)}`
-  // 127,901 UTF-8 bytes. The final character makes the V8 string much larger.
+  // 127,901 UTF-8 bytes, sent as text since the final character doubles the
+  // V8 string. Local queues don't count Cloudflare's ~100 bytes of metadata,
+  // so this checks a lossless round trip, not the production size limit.
   const mixedWidthText = run.padEnd(127_899, 'a') + 'Ā'
   const timestamp = new Date()
   const batch = createMessageBatch<unknown>('maniflare-email', [

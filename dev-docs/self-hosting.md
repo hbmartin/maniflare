@@ -169,16 +169,22 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
   is retained with its decoded value. The dashboard previews text and JSON,
   such as a job with a misspelled `template`. The consumer uses V8 for values
   JSON would change, bodies containing lone surrogates, and text or JSON bodies
-  too large for a queue message. Raw bytes and V8 bodies appear as Base64.
+  near the 128 KB message limit that are smaller as V8. Raw bytes and V8 bodies
+  appear as Base64.
   Decode raw bytes directly from Base64. Reading V8 bodies takes a Worker that
   consumes `maniflare-email-dlq`, which this repo doesn't configure. That
   consumer receives every dead letter, and each one it acknowledges, including
   by returning without error, is deleted from the queue and can no longer be
   inspected or replayed there. Have the consumer await a lossless archive write
-  before acknowledging each message. If it publishes to a separate archive queue,
-  explicitly choose an encoding that preserves the body, such as V8 for a map
-  or an array with named properties. Retry the message if archiving fails.
-  Inspect the archived body and rebuild a valid email job before replaying it.
+  before acknowledging each message, and retry the message if archiving fails.
+  Give that consumer a `max_retries` above the default of 3 and a
+  `dead_letter_queue` of its own: without one, a message that runs out of
+  retries is deleted. If it publishes to a separate archive queue, explicitly
+  choose an encoding that preserves the body, such as V8 for a map or an array
+  with named properties. That queue has the same 128 KB limit, so send a large
+  string in its smaller encoding: as V8, a string with any character above
+  U+00FF takes two bytes per character. Inspect the archived body and rebuild a
+  valid email job before replaying it.
 
 - **Backups:** D1 keeps 30 days of history
   (`pnpm exec wrangler d1 time-travel restore maniflare --timestamp <time>`), and
