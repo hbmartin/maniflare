@@ -858,7 +858,16 @@ const TWO_BYTE_CHAR = /[\u0100-\uFFFF]/
 // metadata.
 const MAX_QUEUE_MESSAGE_BYTES = 128_000
 const MAX_DLQ_BODY_BYTES = MAX_QUEUE_MESSAGE_BYTES - 100
-const MIN_DLQ_ALTERNATE_MS = 1000
+// A send cut off by its timeout may still publish, so try the alternate only
+// with time for a normal send. A native retry starts over with the full budget.
+const MIN_DLQ_ALTERNATE_MS = 10_000
+
+// Workerd ends a Queues error with the code Cloudflare sent, as in
+// "Message size out of bounds (10204)". Only that rejection confirms that a
+// send did not publish. Local queues send no code, so workerd reports
+// "Unknown Internal Error (15000)" instead.
+const isSizeRejection = (error: unknown) =>
+  error instanceof Error && error.message.trimEnd().endsWith('(10204)')
 
 function isJsonTree(value: unknown, seen: WeakSet<object>): boolean {
   if (value === null || typeof value === 'boolean') return true
@@ -937,15 +946,19 @@ function readableDeadLetterEncoding(
   body: unknown
 ): DeadLetterEncoding {
   const bytes = new TextEncoder().encode(encoded).length
-  if (bytes <= MAX_DLQ_BODY_BYTES) return { contentType: readable }
   if (bytes > MAX_QUEUE_MESSAGE_BYTES) return { contentType: 'v8' }
 
-  // Near the limit, a V8 string has a two-byte header, a tag, and a
-  // three-byte length prefix. Padding and string storage can add more bytes.
+  // A V8 string has a two-byte header, a tag, and a length prefix of up to
+  // three bytes. Padding and string storage can add more bytes.
   const v8Bytes = minimumV8Bytes(body) + (readable === 'text' ? 6 : 0)
-  return bytes <= v8Bytes
-    ? { contentType: readable, alternate: 'v8' }
-    : { contentType: 'v8', alternate: readable }
+  // Keep a readable body within the budget, or when V8 can't be smaller.
+  if (bytes <= MAX_DLQ_BODY_BYTES || bytes <= v8Bytes) {
+    // After a size rejection, V8 can fit only if it may be smaller.
+    return v8Bytes < bytes
+      ? { contentType: readable, alternate: 'v8' }
+      : { contentType: readable }
+  }
+  return { contentType: 'v8', alternate: readable }
 }
 
 // The dashboard shows bytes and V8 as Base64.
@@ -981,13 +994,15 @@ async function publishUnreadable(
     )
   } catch (error) {
     const remainingMs = deadline - Date.now()
-    // Only a size rejection confirms the first send did not publish.
     if (
       alternate &&
       remainingMs >= MIN_DLQ_ALTERNATE_MS &&
-      error instanceof Error &&
-      error.message.trimEnd().endsWith(' (10204)')
+      isSizeRejection(error)
     ) {
+      log.warn(
+        'The dead-letter queue rejected the body as too large; trying another encoding',
+        { contentType, alternate, ...sendFailureFields(error) }
+      )
       return publishFresh(queue, payload, 0, remainingMs, alternate)
     }
     throw error

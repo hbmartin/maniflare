@@ -168,10 +168,11 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
   A message logged as `Unreadable queued email; sending it to the dead-letter queue`
   is retained with its decoded value. The dashboard previews text and JSON,
   such as a job with a misspelled `template`. The consumer uses V8 for values
-  JSON would change and for strings containing lone surrogates. Near the
-  128 KB message limit, it estimates which lossless encoding fits and can try
-  the other after a confirmed size rejection. Raw bytes and V8 bodies appear
-  as Base64.
+  JSON would change, for strings containing lone surrogates, and for text or
+  JSON over the 128 KB message limit. Just under that limit, it sends
+  whichever lossless encoding looks smaller. If the queue rejects a body as
+  too large, the consumer tries the other encoding once, when that one could
+  fit. Raw bytes and V8 bodies appear as Base64.
   Decode raw bytes directly from Base64. Reading V8 bodies takes a Worker that
   consumes `maniflare-email-dlq`, which this repo doesn't configure. That
   consumer receives every dead letter, and each one it acknowledges, including

@@ -37,10 +37,14 @@ it('preserves malformed bodies through the dead-letter queue binding', async () 
   // 127,901 UTF-8 bytes, sent as text since the final character doubles the
   // V8 string. Local queues don't count Cloudflare's ~100 bytes of metadata,
   // so this checks a lossless round trip, not the production size limit.
+  // Nor do they send Cloudflare's error codes: an oversized send fails as
+  // "Unknown Internal Error (15000)", not 10204. So the retry after a size
+  // rejection is tested in send.test.ts.
   const mixedWidthText = run.padEnd(127_899, 'a') + 'Ā'
   // Fits as text (127,999 bytes). V8 framing pushes it over the limit.
   const nearLimitText = run.padEnd(127_997, 'a') + 'é'
-  // JSON takes 128,001 bytes. V8 encodes the array-index keys as numbers.
+  // JSON takes 128,001 bytes, so this goes as V8. It checks that numeric keys
+  // survive the round trip; send.test.ts checks which encoding is chosen.
   const numericKeys = {
     ...Object.fromEntries(
       Array.from({ length: 6_200 }, (_, i) => [1_000_000_000 + i, 0])
