@@ -859,7 +859,8 @@ const TWO_BYTE_CHAR = /[\u0100-\uFFFF]/
 const MAX_QUEUE_MESSAGE_BYTES = 128_000
 const MAX_DLQ_BODY_BYTES = MAX_QUEUE_MESSAGE_BYTES - 100
 // A send cut off by its timeout may still publish, so try the alternate only
-// with time for a normal send. A native retry starts over with the full budget.
+// with time for a normal send. Another delivery gets a fresh publish budget.
+// At the retry limit, Queues forwards the original message to the native DLQ.
 const MIN_DLQ_ALTERNATE_MS = 10_000
 
 // Workerd ends a Queues error with the code Cloudflare sent, as in
@@ -976,7 +977,8 @@ function deadLetterEncoding(body: unknown): DeadLetterEncoding {
 
 async function publishUnreadable(
   queue: Queue<unknown> | undefined,
-  body: unknown
+  body: unknown,
+  messageId: string
 ) {
   if (!queue) return false
 
@@ -1001,7 +1003,7 @@ async function publishUnreadable(
     ) {
       log.warn(
         'The dead-letter queue rejected the body as too large; trying another encoding',
-        { contentType, alternate, ...sendFailureFields(error) }
+        { messageId, contentType, alternate, ...sendFailureFields(error) }
       )
       return publishFresh(queue, payload, 0, remainingMs, alternate)
     }
@@ -1028,7 +1030,7 @@ async function deadLetterUnreadable(
         }
       )
       try {
-        if (await publishUnreadable(env.EMAIL_DEAD_LETTERS, body)) {
+        if (await publishUnreadable(env.EMAIL_DEAD_LETTERS, body, message.id)) {
           message.ack()
           return
         }
