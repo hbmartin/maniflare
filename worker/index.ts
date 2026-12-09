@@ -1,4 +1,3 @@
-import type { QueuedEmail } from 'shared/email/send'
 import type { Env } from 'shared/runtime/env'
 import { queue, scheduled } from './background'
 import { createFetchHandler } from './fetch'
@@ -12,4 +11,4 @@ export default {
   ),
   scheduled,
   queue,
-} satisfies ExportedHandler<Env, QueuedEmail>
+} satisfies ExportedHandler<Env>

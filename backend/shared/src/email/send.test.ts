@@ -13,7 +13,10 @@ import {
   QUEUED_EMAIL_CLAIM_LEASE_MS,
   QUEUED_EMAIL_RESERVE_MS,
 } from './consumer'
-import { QUEUED_EMAIL_TIMEOUT_MS } from './movement-digests'
+import {
+  QUEUED_EMAIL_TIMEOUT_MS,
+  QUEUE_PUBLISH_TIMEOUT_MS,
+} from './movement-digests'
 import {
   deliverEmail,
   EmailConfigurationError,
@@ -284,7 +287,7 @@ describeSqlite('handleEmailBatch', () => {
   const handle = (...args: Parameters<typeof handleEmailBatch>) =>
     db.run(() => handleEmailBatch(...args))
 
-  const message = <T extends QueuedEmail>(body: T, attempts = 1) => {
+  const message = <T>(body: T, attempts = 1) => {
     const m = {
       body,
       id: crypto.randomUUID(),
@@ -1004,6 +1007,159 @@ describeSqlite('handleEmailBatch', () => {
     }
   )
 
+  it.each(['legacy', 'modern'])(
+    'drops a first tokenless replay of a sealed %s claim even with leftover source IDs',
+    async (style) => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        const send = jest.fn()
+        const { env, deadLetter } = withDeadLetters(send, jest.fn())
+        const original = message(job())
+        const claim = crypto.randomUUID()
+        await db.db.none(
+          'insert into queued_email_deliveries (id, claim_token, retry_at, expires_at) values ($1, $2, null, $3)',
+          [
+            original.id,
+            style === 'legacy' ? claim : original.id + ':' + claim,
+            Date.now() + DAY_MS,
+          ]
+        )
+        const replay = message({
+          ...original.body,
+          deliveryId: original.id,
+          claimSourceMessageIds: [original.id],
+        })
+        await deliverOne(replay, env)
+        expect(replay.acked).toBe(true)
+        expect(deadLetter).not.toHaveBeenCalled()
+        expect(send).not.toHaveBeenCalled()
+      } finally {
+        warn.mockRestore()
+      }
+    }
+  )
+
+  it.each([
+    { owner: 'original', deadLetters: 1 },
+    { owner: 'replacement', deadLetters: 1 },
+    { owner: 'current', deadLetters: 1 },
+    { owner: 'legacy', deadLetters: 1 },
+    { owner: 'other', deadLetters: 0 },
+  ] as const)(
+    'handles a sealed claim from $owner after two ordinary cutoff handbacks',
+    async ({ owner, deadLetters }) => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        const send = jest.fn()
+        const publish = jest.fn().mockResolvedValue(undefined)
+        const { env, deadLetter } = withDeadLetters(send, publish)
+        const original = message(job(), 2)
+        const handBack = (queued: typeof original) =>
+          handle({ messages: [queued] } as never, env, Date.now() + 10_000)
+        await handBack(original)
+        expect(original.acked).toBe(true)
+        expect(publish.mock.calls[0][0]).toMatchObject({
+          deliveryId: original.id,
+          previousAttempts: 1,
+          claimSourceMessageIds: [original.id],
+        })
+
+        const replacement = message<QueuedEmailJob>(publish.mock.calls[0][0], 2)
+        await handBack(replacement)
+        expect(replacement.acked).toBe(true)
+        expect(publish.mock.calls[1][0]).toMatchObject({
+          deliveryId: original.id,
+          previousAttempts: 2,
+          claimSourceMessageIds: [original.id, replacement.id],
+        })
+
+        const current = message<QueuedEmailJob>(
+          publish.mock.calls[1][0],
+          owner === 'current' ? 2 : 1
+        )
+        const ownerIds = {
+          original: original.id,
+          replacement: replacement.id,
+          current: current.id,
+          legacy: '',
+          other: 'another-message',
+        }
+        const claim = crypto.randomUUID()
+        const token = owner === 'legacy' ? claim : ownerIds[owner] + ':' + claim
+        await db.db.none(
+          'insert into queued_email_deliveries (id, claim_token, retry_at, expires_at) values ($1, $2, null, $3)',
+          [original.id, token, Date.now() + DAY_MS]
+        )
+
+        await deliverOne(current, env)
+        expect(current.acked).toBe(true)
+        expect(current.retried).toBeUndefined()
+        expect(send).not.toHaveBeenCalled()
+        expect(deadLetter).toHaveBeenCalledTimes(deadLetters)
+        if (deadLetters) {
+          expect(deadLetter.mock.calls[0][0]).not.toHaveProperty(
+            'claimSourceMessageIds'
+          )
+        }
+      } finally {
+        warn.mockRestore()
+      }
+    }
+  )
+
+  it('keeps earlier claim sources when a final attempt waits for a live claim', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const send = jest.fn()
+      const publish = jest.fn().mockResolvedValue(undefined)
+      const { env, deadLetter } = withDeadLetters(send, publish)
+      const original = message(job())
+      const last = message<QueuedEmailJob>(
+        {
+          ...original.body,
+          deliveryId: original.id,
+          previousAttempts: MAX_ORDINARY_EMAIL_ATTEMPTS - 2,
+          claimSourceMessageIds: [original.id],
+        },
+        2
+      )
+      await db.db.none(
+        'insert into queued_email_deliveries (id, claim_token, retry_at, expires_at) values ($1, $2, $3, $4)',
+        [
+          original.id,
+          original.id + ':' + crypto.randomUUID(),
+          Date.now() + MINUTE_MS,
+          Date.now() + DAY_MS,
+        ]
+      )
+
+      await deliverOne(last, env)
+      expect(last.acked).toBe(true)
+      expect(publish).toHaveBeenCalledTimes(1)
+      const [copy] = publish.mock.calls[0]
+      expect(copy).toMatchObject({
+        deliveryId: original.id,
+        settleOnly: true,
+        claimSourceMessageIds: [original.id, last.id],
+      })
+
+      await db.db.none(
+        'update queued_email_deliveries set retry_at = null where id = $1',
+        [original.id]
+      )
+      const settlement = message<QueuedEmailJob>(copy)
+      await deliverOne(settlement, env)
+      expect(settlement.acked).toBe(true)
+      expect(deadLetter).toHaveBeenCalledTimes(1)
+      expect(deadLetter.mock.calls[0][0]).not.toHaveProperty(
+        'claimSourceMessageIds'
+      )
+      expect(send).not.toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
   it('drops a stray settlement source when a final attempt waits for another delivery', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
     try {
@@ -1491,6 +1647,7 @@ describeSqlite('handleEmailBatch', () => {
               deliveryId: tail.id,
               firstQueuedAt: tail.timestamp.getTime(),
               previousAttempts: 10,
+              claimSourceMessageIds: [tail.id],
             },
             { delaySeconds: 30 },
           ],
@@ -1656,10 +1813,9 @@ describeSqlite('handleEmailBatch', () => {
             previousAttempts:
               priorAttempts + (index + 1) * (MAX_ORDINARY_EMAIL_ATTEMPTS - 1),
             settleOnly: true,
-            settlementSource: {
-              messageId: original.id,
-              mayOwnLegacyClaim: priorAttempts < MAX_ORDINARY_EMAIL_ATTEMPTS,
-            },
+            ...(priorAttempts < MAX_ORDINARY_EMAIL_ATTEMPTS
+              ? { claimSourceMessageIds: [original.id] }
+              : {}),
           })
           replacement = body
           last = message(replacement, MAX_ORDINARY_EMAIL_ATTEMPTS)
@@ -1681,6 +1837,58 @@ describeSqlite('handleEmailBatch', () => {
           expect(settled).not.toHaveProperty('settleOnly')
           expect(settled).not.toHaveProperty('settlementSource')
         }
+        expect(send).not.toHaveBeenCalled()
+      } finally {
+        warn.mockRestore()
+      }
+    }
+  )
+
+  it.each([
+    { modern: true, mayOwnLegacyClaim: false, deadLetters: 1 },
+    { modern: false, mayOwnLegacyClaim: true, deadLetters: 1 },
+    { modern: false, mayOwnLegacyClaim: false, deadLetters: 0 },
+  ])(
+    'keeps preexisting settlement ownership through cutoff ($modern, $mayOwnLegacyClaim)',
+    async ({ modern, mayOwnLegacyClaim, deadLetters }) => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        const send = jest.fn()
+        const publish = jest.fn().mockResolvedValue(undefined)
+        const { env, deadLetter } = withDeadLetters(send, publish)
+        const original = message(job())
+        const legacySettlement = message<QueuedEmailJob>(
+          {
+            ...original.body,
+            deliveryId: original.id,
+            previousAttempts: MAX_ORDINARY_EMAIL_ATTEMPTS,
+            settleOnly: true,
+            settlementSource: { messageId: original.id, mayOwnLegacyClaim },
+          },
+          MAX_ORDINARY_EMAIL_ATTEMPTS
+        )
+        const claim = crypto.randomUUID()
+        await db.db.none(
+          'insert into queued_email_deliveries (id, claim_token, retry_at, expires_at) values ($1, $2, null, $3)',
+          [
+            original.id,
+            modern ? original.id + ':' + claim : claim,
+            Date.now() + DAY_MS,
+          ]
+        )
+        await handle(
+          { messages: [legacySettlement] } as never,
+          env,
+          Date.now() + 10_000
+        )
+        expect(legacySettlement.acked).toBe(true)
+        const copy = message<QueuedEmailJob>(publish.mock.calls[0][0])
+        expect(copy.body.settlementSource).toEqual(
+          legacySettlement.body.settlementSource
+        )
+        await deliverOne(copy, env)
+        expect(copy.acked).toBe(true)
+        expect(deadLetter).toHaveBeenCalledTimes(deadLetters)
         expect(send).not.toHaveBeenCalled()
       } finally {
         warn.mockRestore()
@@ -1741,6 +1949,7 @@ describeSqlite('handleEmailBatch', () => {
               deliveryId: ordinary.id,
               firstQueuedAt: start,
               previousAttempts: MAX_ORDINARY_EMAIL_ATTEMPTS - 1,
+              claimSourceMessageIds: [ordinary.id],
             },
             { delaySeconds: 30 },
           ],
@@ -1957,42 +2166,103 @@ describeSqlite('handleEmailBatch', () => {
     }
   })
 
-  it.each([true, false])(
-    'dead-letters an unreadable message and sends the rest (dead-letter queue bound: %s)',
-    async (bound) => {
+  it('preserves malformed bodies for inspection while valid jobs continue', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+      const { env, deadLetter } = withDeadLetters(send, jest.fn())
+      const text = 'to: ann@example.test'
+      const bytes = Uint8Array.of(0, 255).buffer
+      const malformed = [
+        text,
+        bytes,
+        '\uD800',
+        NaN,
+        Infinity,
+        null,
+        {},
+        [],
+        { ...job(), template: 'constructor' },
+        { ...job(), data: { name: 42 } },
+        { ...job(), firstQueuedAt: 'yesterday' },
+        { ...job(), previousAttempts: -1 },
+        { ...job(), claimSourceMessageIds: ['valid', 42] },
+        { ...job(), claimSourceMessageIds: Array(1), previousAttempts: 1 },
+        { digestId: '' },
+        { digestId: 'broken', repair: { sendingAt: Date.now() } },
+      ].map((body) => message(body))
+      const ordinary = message(job())
+      const digest = message({ digestId: 'already-processed' })
+      await handle(
+        { messages: [...malformed, ordinary, digest] } as never,
+        env,
+        Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
+      )
+
+      expect(ordinary.acked).toBe(true)
+      expect(digest.acked).toBe(true)
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(db.calls).toHaveLength(3) // Ordinary claim and start, then digest lookup.
+      expect(deadLetter.mock.calls).toEqual(
+        malformed.map(({ body }, i) => [
+          body instanceof ArrayBuffer ? new Uint8Array(body) : body,
+          { delaySeconds: 0, contentType: ['text', 'bytes'][i] ?? 'v8' },
+        ])
+      )
+      expect(malformed.every((m) => m.acked && m.retried === undefined)).toBe(
+        true
+      )
+      const logged: string[] = error.mock.calls.map(([line]) => line)
+      expect(logged.map((line) => JSON.parse(line))).toContainEqual(
+        expect.objectContaining({
+          message:
+            'Unreadable queued email; sending it to the dead-letter queue',
+          messageId: malformed[0].id,
+          bodyType: 'string',
+        })
+      )
+      expect(logged.join('\n')).not.toContain(text)
+    } finally {
+      error.mockRestore()
+    }
+  })
+
+  it.each(['missing', 'rejects', 'times out'])(
+    'uses a native retry for an unreadable body when the dead-letter binding %s',
+    async (mode) => {
       const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      if (mode === 'times out')
+        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
       try {
         const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
         const { env, deadLetter } = withDeadLetters(send, jest.fn())
-        if (!bound) env.EMAIL_DEAD_LETTERS = undefined
-        const text = 'to: ann@example.test'
-        const unreadable = message(text as unknown as QueuedEmail)
+        if (mode === 'missing') env.EMAIL_DEAD_LETTERS = undefined
+        if (mode === 'rejects')
+          deadLetter.mockRejectedValue(new Error('Unavailable'))
+        if (mode === 'times out')
+          deadLetter.mockReturnValue(new Promise<never>(() => {}))
+        const malformed = message([])
         const ordinary = message(job())
-        await handle(
-          { messages: [unreadable, ordinary] } as never,
+        const running = handle(
+          { messages: [malformed, ordinary] } as never,
           env,
           Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
         )
-        expect(ordinary.acked).toBe(true)
-        expect(send).toHaveBeenCalledTimes(1)
-        if (bound) {
-          expect(deadLetter.mock.calls).toEqual([[text, { delaySeconds: 0 }]])
-          expect(unreadable.acked).toBe(true)
-        } else {
-          expect(unreadable.acked).toBe(false)
-          expect(unreadable.retried).toEqual({ delaySeconds: 30 })
+        if (mode === 'times out') {
+          await nextTurn()
+          expect(ordinary.acked).toBe(true)
+          expect(malformed.retried).toBeUndefined()
+          jest.advanceTimersByTime(QUEUE_PUBLISH_TIMEOUT_MS)
         }
-        const logged: string[] = error.mock.calls.map(([line]) => line)
-        expect(logged.map((line) => JSON.parse(line))).toContainEqual(
-          expect.objectContaining({
-            message:
-              'Unreadable queued email; sending it to the dead-letter queue',
-            messageId: unreadable.id,
-            bodyType: 'string',
-          })
-        )
-        expect(logged.join('\n')).not.toContain(text)
+        await running
+        expect(ordinary.acked).toBe(true)
+        expect(malformed.acked).toBe(false)
+        expect(malformed.retried).toEqual({ delaySeconds: 30 })
+        expect(db.calls).toHaveLength(2)
       } finally {
+        if (mode === 'times out') jest.useRealTimers()
+        warn.mockRestore()
         error.mockRestore()
       }
     }

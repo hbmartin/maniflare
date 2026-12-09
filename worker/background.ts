@@ -5,7 +5,6 @@ import {
 } from 'cloudflare:workers'
 import { NonRetryableError } from 'cloudflare:workflows'
 
-import type { QueuedEmail } from 'shared/email/send'
 import {
   CRON_WALL_TIME_MS,
   QUEUE_CONSUMER_WALL_TIME_MS,
@@ -53,7 +52,7 @@ export const scheduled = (
 
 /** The email queue's consumer. */
 export const queue = (
-  batch: MessageBatch<QueuedEmail>,
+  batch: MessageBatch<unknown>,
   env: Env,
   ctx: WaitUntil
 ) => {

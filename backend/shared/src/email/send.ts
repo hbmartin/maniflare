@@ -48,7 +48,9 @@ export type QueuedEmailJob = EmailJob & {
   claimToken?: string
   /** Resolve contention after the final attempt without starting a send. */
   settleOnly?: true
-  /** The original message that may have started a claim before handoff. */
+  /** Earlier queue messages whose native attempts may have started a claim. */
+  claimSourceMessageIds?: string[]
+  /** Ownership metadata carried by older settlement messages. */
   settlementSource?: { messageId: string; mayOwnLegacyClaim: boolean }
 }
 
