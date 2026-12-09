@@ -2351,10 +2351,11 @@ describeSqlite('handleEmailBatch', () => {
   const sizeRejection = new Error('Message size out of bounds (10204)')
 
   it.each([
-    { body: 'a'.repeat(127_899) + 'é', first: 'text', alternate: 'v8' },
+    // Within the budget as text or JSON, but about half that size as V8.
+    { body: 'é'.repeat(63_950), first: 'text', alternate: 'v8' },
     { body: 'é'.repeat(63_950) + 'a', first: 'v8', alternate: 'text' },
     {
-      body: { detail: 'a'.repeat(127_886) + 'Ā' },
+      body: { detail: 'é'.repeat(63_943) + 'a' },
       first: 'json',
       alternate: 'v8',
     },
@@ -2367,6 +2368,7 @@ describeSqlite('handleEmailBatch', () => {
     'tries $alternate after a definitive $first size rejection',
     async ({ body, first, alternate }) => {
       const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
       try {
         const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
         const malformed = message(body)
@@ -2389,7 +2391,86 @@ describeSqlite('handleEmailBatch', () => {
         ])
         expect(malformed.acked).toBe(true)
         expect(malformed.retried).toBeUndefined()
+        expect(warn.mock.calls.map(([line]) => JSON.parse(line))).toEqual([
+          expect.objectContaining({
+            message:
+              'The dead-letter queue rejected the body as too large; trying another encoding',
+            contentType: first,
+            alternate,
+            error: 'Error',
+          }),
+        ])
       } finally {
+        warn.mockRestore()
+        error.mockRestore()
+      }
+    }
+  )
+
+  it.each([
+    // Near the limit, V8 is no smaller, so it can't fit either.
+    { body: 'a'.repeat(127_899) + 'é', first: 'text' },
+    { body: { detail: 'a'.repeat(127_886) + 'Ā' }, first: 'json' },
+    // Over the limit as JSON, so only V8 can fit.
+    { body: { detail: 'é'.repeat(64_000) }, first: 'v8' },
+  ])(
+    'uses a native retry when a $first size rejection leaves no encoding that could fit',
+    async ({ body, first }) => {
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
+        const malformed = message(body)
+        deadLetter.mockRejectedValue(sizeRejection)
+
+        await handle(
+          { messages: [malformed] } as never,
+          env,
+          Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
+        )
+
+        expect(deadLetter.mock.calls).toEqual([
+          [body, { delaySeconds: 0, contentType: first }],
+        ])
+        expect(malformed.acked).toBe(false)
+        expect(malformed.retried).toEqual({ delaySeconds: 30 })
+      } finally {
+        warn.mockRestore()
+        error.mockRestore()
+      }
+    }
+  )
+
+  it.each([
+    ['Message size out of bounds (10204)', true],
+    ['Message size out of bounds (10204) ', true],
+    // What local queues report for any failure, oversized bodies included.
+    ['Unknown Internal Error (15000)', false],
+    ['Timed out publishing to the email queue', false],
+    ['Batch size out of bounds (10205)', false],
+    ['Internal error (102040)', false],
+  ])(
+    'treats %j as a size rejection: %s',
+    async (errorMessage, isSizeRejection) => {
+      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      try {
+        const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
+        const malformed = message('é'.repeat(63_950) + 'a')
+        deadLetter
+          .mockRejectedValueOnce(new Error(errorMessage))
+          .mockResolvedValueOnce(undefined)
+
+        await handle(
+          { messages: [malformed] } as never,
+          env,
+          Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
+        )
+
+        expect(deadLetter).toHaveBeenCalledTimes(isSizeRejection ? 2 : 1)
+        expect(malformed.acked).toBe(isSizeRejection)
+      } finally {
+        warn.mockRestore()
         error.mockRestore()
       }
     }
@@ -2400,7 +2481,7 @@ describeSqlite('handleEmailBatch', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
     try {
       const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
-      const malformed = message('a'.repeat(127_899) + 'é')
+      const malformed = message('é'.repeat(63_950) + 'a')
       deadLetter.mockRejectedValue(sizeRejection)
 
       await handle(
@@ -2418,7 +2499,7 @@ describeSqlite('handleEmailBatch', () => {
     }
   })
 
-  it.each([999, 1000])(
+  it.each([9_999, 10_000])(
     'enforces the alternate send budget with %i ms remaining',
     async (remainingMs) => {
       const error = jest.spyOn(console, 'error').mockImplementation(() => {})
@@ -2426,7 +2507,7 @@ describeSqlite('handleEmailBatch', () => {
       jest.useFakeTimers({ doNotFake: ['setImmediate'] })
       try {
         const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
-        const malformed = message('a'.repeat(127_899) + 'é')
+        const malformed = message('é'.repeat(63_950) + 'a')
         const timeToRejection = QUEUE_PUBLISH_TIMEOUT_MS - remainingMs
         deadLetter
           .mockImplementationOnce(
@@ -2444,8 +2525,8 @@ describeSqlite('handleEmailBatch', () => {
         )
         jest.advanceTimersByTime(timeToRejection)
         await nextTurn()
-        expect(deadLetter).toHaveBeenCalledTimes(remainingMs === 999 ? 1 : 2)
-        if (remainingMs === 1000) {
+        expect(deadLetter).toHaveBeenCalledTimes(remainingMs < 10_000 ? 1 : 2)
+        if (remainingMs === 10_000) {
           jest.advanceTimersByTime(remainingMs - 1)
           await nextTurn()
           expect(malformed.retried).toBeUndefined()
