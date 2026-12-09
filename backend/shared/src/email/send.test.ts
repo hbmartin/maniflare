@@ -1,5 +1,6 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
+import { serialize } from 'node:v8'
 
 import { DAY_MS, MINUTE_MS } from 'common/util/time'
 import { QUEUE_CONSUMER_WALL_TIME_MS } from 'shared/jobs/budget'
@@ -2359,13 +2360,8 @@ describeSqlite('handleEmailBatch', () => {
       first: 'json',
       alternate: 'v8',
     },
-    {
-      body: { detail: 'é'.repeat(63_943) + 'ab' },
-      first: 'v8',
-      alternate: 'json',
-    },
   ])(
-    'tries $alternate after a definitive $first size rejection',
+    'tries $alternate after a mocked $first size rejection',
     async ({ body, first, alternate }) => {
       const error = jest.spyOn(console, 'error').mockImplementation(() => {})
       const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
@@ -2395,6 +2391,7 @@ describeSqlite('handleEmailBatch', () => {
           expect.objectContaining({
             message:
               'The dead-letter queue rejected the body as too large; trying another encoding',
+            messageId: malformed.id,
             contentType: first,
             alternate,
             error: 'Error',
@@ -2406,6 +2403,53 @@ describeSqlite('handleEmailBatch', () => {
       }
     }
   )
+
+  it('falls back to JSON when V8 framing exceeds the queue limit', async () => {
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
+      const body = { detail: 'a'.repeat(127_986) }
+      const malformed = message(body)
+      deadLetter.mockImplementation(
+        async (
+          payload: unknown,
+          { contentType }: { contentType: 'v8' | 'json' }
+        ) => {
+          expect(malformed.acked).toBe(false)
+          expect(malformed.retried).toBeUndefined()
+          const bytes =
+            contentType === 'v8'
+              ? serialize(payload).byteLength
+              : Buffer.byteLength(JSON.stringify(payload))
+          if (bytes > 128_000) throw sizeRejection
+        }
+      )
+
+      await handle(
+        { messages: [malformed] } as never,
+        env,
+        Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
+      )
+
+      expect(deadLetter.mock.calls).toEqual([
+        [body, { delaySeconds: 0, contentType: 'v8' }],
+        [body, { delaySeconds: 0, contentType: 'json' }],
+      ])
+      expect(malformed.acked).toBe(true)
+      expect(malformed.retried).toBeUndefined()
+      expect(warn.mock.calls.map(([line]) => JSON.parse(line))).toEqual([
+        expect.objectContaining({
+          messageId: malformed.id,
+          contentType: 'v8',
+          alternate: 'json',
+        }),
+      ])
+    } finally {
+      warn.mockRestore()
+      error.mockRestore()
+    }
+  })
 
   it.each([
     // Near the limit, V8 is no smaller, so it can't fit either.
@@ -2469,6 +2513,9 @@ describeSqlite('handleEmailBatch', () => {
 
         expect(deadLetter).toHaveBeenCalledTimes(isSizeRejection ? 2 : 1)
         expect(malformed.acked).toBe(isSizeRejection)
+        expect(malformed.retried).toEqual(
+          isSizeRejection ? undefined : { delaySeconds: 30 }
+        )
       } finally {
         warn.mockRestore()
         error.mockRestore()

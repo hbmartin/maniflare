@@ -170,9 +170,12 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
   such as a job with a misspelled `template`. The consumer uses V8 for values
   JSON would change, for strings containing lone surrogates, and for text or
   JSON over the 128 KB message limit. Just under that limit, it sends
-  whichever lossless encoding looks smaller. If the queue rejects a body as
-  too large, the consumer tries the other encoding once, when that one could
-  fit. Raw bytes and V8 bodies appear as Base64.
+  whichever lossless encoding looks smaller. After a confirmed size rejection,
+  the consumer tries a potentially fitting alternate once per delivery if at
+  least 10 seconds remain in the 30-second publish budget. If it fails to
+  publish, the consumer requests a native retry. When retries are exhausted,
+  Cloudflare forwards the original message to the configured dead-letter
+  queue. Raw bytes and V8 bodies appear as Base64.
   Decode raw bytes directly from Base64. Reading V8 bodies takes a Worker that
   consumes `maniflare-email-dlq`, which this repo doesn't configure. That
   consumer receives every dead letter, and each one it acknowledges, including
