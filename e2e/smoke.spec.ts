@@ -147,6 +147,53 @@ test('sign in, invite, create a market, bet, and see it live', async ({
 
   // Invite the member.
   await operator.goto('/admin/invitations')
+  await test.step('invitation controls fit at desktop and mobile widths', async () => {
+    const originalViewport = operator.viewportSize()
+    if (!originalViewport) throw new Error('Expected the configured viewport')
+    const form = operator.locator('form').filter({
+      has: operator.getByLabel('Email', { exact: true }),
+    })
+
+    try {
+      for (const { viewport, stacked } of [
+        { viewport: { width: 1399, height: 1052 }, stacked: false },
+        { viewport: { width: 390, height: 844 }, stacked: true },
+      ]) {
+        await operator.setViewportSize(viewport)
+        await expect(form).toBeVisible()
+        const { left, right, controls } = await form.evaluate((form) => {
+          const { left, right } = form.getBoundingClientRect()
+          const controls = Array.from(
+            form.querySelectorAll('input, select, button[type="submit"]'),
+            (element) => {
+              const { left, right, top, bottom } =
+                element.getBoundingClientRect()
+              return { left, right, top, bottom }
+            }
+          )
+          return { left, right, controls }
+        })
+
+        expect(controls).toHaveLength(4)
+        for (const [index, control] of controls.entries()) {
+          expect(control.left).toBeGreaterThanOrEqual(left)
+          expect(control.right).toBeLessThanOrEqual(
+            Math.min(right, viewport.width)
+          )
+          const previous = controls[index - 1]
+          if (!previous) continue
+          if (stacked) {
+            expect(control.top).toBeGreaterThanOrEqual(previous.bottom)
+          } else {
+            expect(control.left).toBeGreaterThanOrEqual(previous.right)
+            expect(control.top).toBeCloseTo(previous.top, 0)
+          }
+        }
+      }
+    } finally {
+      await operator.setViewportSize(originalViewport)
+    }
+  })
   await fillUntilEnabled(operator, 'Email', MEMBER, 'Invite')
   await operator.getByRole('button', { name: 'Invite' }).click()
   await expect(
