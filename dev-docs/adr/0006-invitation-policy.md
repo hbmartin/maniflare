@@ -1,0 +1,23 @@
+# Admins choose who may invite: Admins only, any User, or any User with approval
+
+ADR 0003 made **Admins** the only source of **Invitations**. Each instance now has an **Invitation policy** that an Admin sets at run time:
+
+- `admins`: only Admins invite. This is the default, and the behavior before this decision.
+- `users`: any **User** invites an email address directly.
+- `approval`: any User makes a **Nomination**. An Admin approves it, which creates the Invitation, or declines it.
+
+**Mods** invite directly under every policy. An Invitation from a Mod or a User, and one made by approving a Nomination, carries the instance's starting **Mana**, an amount the Admins set next to the policy (it may be 0), and never a role. Admins' own Invitations still choose any amount and role. Sign-in still accepts only a member's email or one with a pending Invitation: a Nomination lets no one in.
+
+## Considered Options
+
+- **A Worker variable for the policy.** Changing it would need a redeploy by the **Operator**, so it would not be the Admins' to decide. The policy and amount live in one D1 row, `instance_settings`, read on each request like the trading kill switch.
+- **A Nomination as an unapproved row in `invitations`.** Every query that lets an email sign in (`pendingInvitation`, `invitationFor`, `signInEligibility`, onboarding) would have to learn to skip it, and one that didn't would let a nominee in. Nominations have their own table, and approving one inserts an ordinary Invitation in the same batch.
+- **Codes or links that anyone holding them can redeem.** They travel further than an email address, and the members-only boundary would rest on a forwarded secret.
+
+## Consequences
+
+- No referral bonus: ADR 0005 still cuts it. The inviter gets a notification when their invitee joins, nothing more.
+- A User or Mod who tries an email that already has an account or a pending Invitation gets one neutral refusal, which doesn't say whether the email belongs to a deactivated User. It does still tell them that the email is taken, which sign-in itself never reveals. Every attempt is an audit event.
+- Without a per-User limit, a User could invite their own email aliases to collect starting Mana. Admins can set that amount to 0, every Invitation shows who made it, and audit events record each one.
+- Invitations and Nominations made under a policy outlive a change of policy: Admins revoke or decide them as before. Deactivating a User revokes their pending Invitations and withdraws their pending Nominations.
+- Inviting needs a session, not an API key, and a posting **Ban** blocks it.
