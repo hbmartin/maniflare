@@ -823,9 +823,8 @@ describeSqlite('handleEmailBatch', () => {
           .fn()
           .mockRejectedValue(withCode('E_RATE_LIMIT_EXCEEDED'))
         const publish = jest.fn()
-        const deadLetter = jest
-          .fn()
-          .mockRejectedValueOnce(new Error('Queue down'))
+        const publishError = new Error('Queue disabled (10252)')
+        const deadLetter = jest.fn().mockRejectedValueOnce(publishError)
         const { env } = withQueue(send, publish)
         env.EMAIL_DEAD_LETTERS = {
           send: deadLetter,
@@ -845,6 +844,19 @@ describeSqlite('handleEmailBatch', () => {
         await deliverOne(current, env)
         expect(current.acked).toBe(false)
         expect(current.retried).toEqual({ delaySeconds: 3600 })
+        expect(
+          warn.mock.calls.map(([line]) => JSON.parse(line))
+        ).toContainEqual(
+          expect.objectContaining({
+            message: 'Could not publish queued email retry',
+            deliveryId: current.id,
+            exhausted: true,
+            queueError: 10252,
+          })
+        )
+        expect(warn.mock.calls.flat().join('')).not.toContain(
+          publishError.message
+        )
         expect(deadLetter.mock.calls[0][0]).toMatchObject({
           previousAttempts: 11,
           claimToken: expect.any(String),
@@ -1690,9 +1702,16 @@ describeSqlite('handleEmailBatch', () => {
         clock.mockReturnValue(deadlineAt - 60_000)
         return { messageId: 'x' }
       })
+      const rejectedPublishes = [
+        { error: new Error('Message size out of bounds (10204)'), code: 10204 },
+        { error: new Error('Queue disabled (10252)'), code: 10252 },
+      ]
       const publish = publishSucceeds
         ? jest.fn().mockResolvedValue(undefined)
-        : jest.fn().mockRejectedValue(new Error('queue unavailable'))
+        : jest
+            .fn()
+            .mockRejectedValueOnce(rejectedPublishes[0].error)
+            .mockRejectedValueOnce(rejectedPublishes[1].error)
       const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
       try {
         const { env } = fakeEnv({
@@ -1741,6 +1760,23 @@ describeSqlite('handleEmailBatch', () => {
             publishSucceeds ? undefined : { delaySeconds: 30 }
           )
         }
+        const warnings = warn.mock.calls
+          .map(([line]) => JSON.parse(line))
+          .filter(
+            ({ message }) => message === 'Could not republish unstarted emails'
+          )
+        expect(warnings).toEqual(
+          publishSucceeds
+            ? []
+            : [digest, tail].map(({ id }, index) =>
+                expect.objectContaining({
+                  messageId: id,
+                  queueError: rejectedPublishes[index].code,
+                })
+              )
+        )
+        for (const { error } of rejectedPublishes)
+          expect(warn.mock.calls.flat().join('')).not.toContain(error.message)
         for (const deferred of [expiredSettlement, exhausted]) {
           expect(deferred.acked).toBe(false)
           expect(deferred.retried).toEqual({ delaySeconds: 30 })
@@ -2255,7 +2291,7 @@ describeSqlite('handleEmailBatch', () => {
       const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
       const { env, deadLetter } = withDeadLetters(send, jest.fn())
       const text = 'to: ann@example.test'
-      const bytes = Uint8Array.of(0, 255).buffer
+      const bytes = Uint8Array.of(0, 255)
       const shared = { diagnostic: 'shared' }
       const cycle: { self?: unknown } = {}
       cycle.self = cycle
@@ -2279,7 +2315,11 @@ describeSqlite('handleEmailBatch', () => {
         ['a'.repeat(127_899) + 'Ā', 'text'],
         ['a'.repeat(127_899) + 'é', 'text'],
         [numericKeys, 'v8'],
+        [bytes.buffer, 'bytes'],
         [bytes, 'bytes'],
+        [bytes.subarray(1), 'v8'],
+        [bytes.subarray(0, 1), 'v8'],
+        [Uint8ClampedArray.of(0, 255), 'v8'],
         ['\uD800', 'v8'],
         [NaN, 'v8'],
         [Infinity, 'v8'],
@@ -2403,11 +2443,12 @@ describeSqlite('handleEmailBatch', () => {
     }
   )
 
-  // A queue that measures V8 with Node's serializer and counts about 100
-  // bytes of metadata toward the 128,000-byte limit.
+  // A queue that measures V8 with Node's serializer and counts metadata
+  // toward the 128,000-byte limit.
   async function sendWithMetadata(
     payload: unknown,
-    { contentType }: { contentType: 'text' | 'json' | 'v8' }
+    { contentType }: { contentType: 'text' | 'json' | 'v8' },
+    metadataBytes: number
   ) {
     const bytes =
       contentType === 'v8'
@@ -2415,25 +2456,57 @@ describeSqlite('handleEmailBatch', () => {
         : Buffer.byteLength(
             contentType === 'json' ? JSON.stringify(payload) : String(payload)
           )
-    if (bytes + 100 > 128_000) throw sizeRejection
+    if (bytes + metadataBytes > 128_000) throw sizeRejection
   }
 
+  // The V8 lower bound is 127,900 bytes, but serialization takes 127,907.
+  // The JSON body is 127,901 bytes and fits when less metadata is counted.
+  const jsonAlternate = { detail: 'a'.repeat(127_878), i: 1e21 }
   it.each([
     // V8's framing makes it 4 bytes larger than JSON, and neither fits.
-    { body: { detail: 'a'.repeat(127_986) }, sent: 'json', fits: false },
+    {
+      body: { detail: 'a'.repeat(127_986) },
+      sent: ['json'],
+      metadataBytes: 100,
+      fits: false,
+    },
     // Over the budget as text, but about half that size as V8.
-    { body: 'é'.repeat(63_950) + 'a', sent: 'v8', fits: true },
+    {
+      body: 'é'.repeat(63_950) + 'a',
+      sent: ['v8'],
+      metadataBytes: 100,
+      fits: true,
+    },
     // Exactly the budget as JSON.
-    { body: { detail: 'é'.repeat(63_943) + 'a' }, sent: 'json', fits: true },
+    {
+      body: { detail: 'é'.repeat(63_943) + 'a' },
+      sent: ['json'],
+      metadataBytes: 100,
+      fits: true,
+    },
+    {
+      body: jsonAlternate,
+      sent: ['v8', 'json'],
+      metadataBytes: 95,
+      fits: true,
+    },
+    {
+      body: jsonAlternate,
+      sent: ['v8', 'json'],
+      metadataBytes: 100,
+      fits: false,
+    },
   ])(
-    'sends a body near the limit once, as $sent, to a queue that counts metadata',
-    async ({ body, sent, fits }) => {
+    'tries $sent near the limit with $metadataBytes metadata bytes',
+    async ({ body, sent, metadataBytes, fits }) => {
       const error = jest.spyOn(console, 'error').mockImplementation(() => {})
       const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
       try {
         const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
         const malformed = message(body)
-        deadLetter.mockImplementation(sendWithMetadata)
+        deadLetter.mockImplementation((payload, options) =>
+          sendWithMetadata(payload, options, metadataBytes)
+        )
 
         await handle(
           { messages: [malformed] } as never,
@@ -2441,9 +2514,9 @@ describeSqlite('handleEmailBatch', () => {
           Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
         )
 
-        expect(deadLetter.mock.calls).toEqual([
-          [body, { delaySeconds: 0, contentType: sent }],
-        ])
+        expect(deadLetter.mock.calls).toEqual(
+          sent.map((contentType) => [body, { delaySeconds: 0, contentType }])
+        )
         expect(malformed.acked).toBe(fits)
         expect(malformed.retried).toEqual(
           fits ? undefined : { delaySeconds: 30 }
@@ -2459,8 +2532,8 @@ describeSqlite('handleEmailBatch', () => {
     // Near the limit, V8 is no smaller, so it can't fit either.
     { body: 'a'.repeat(127_899) + 'é', first: 'text' },
     { body: { detail: 'a'.repeat(127_886) + 'Ā' }, first: 'json' },
-    // Over the budget as text or JSON, so only V8 can fit.
-    { body: 'é'.repeat(63_950) + 'a', first: 'v8' },
+    // Over the absolute limit as text or JSON, so only V8 can fit.
+    { body: 'é'.repeat(64_000) + 'a', first: 'v8' },
     { body: { detail: 'é'.repeat(64_000) }, first: 'v8' },
   ])(
     'uses a native retry when a $first size rejection leaves no encoding that could fit',
@@ -2505,7 +2578,7 @@ describeSqlite('handleEmailBatch', () => {
       const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
       try {
         const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
-        const malformed = message('é'.repeat(63_950))
+        const malformed = message('é'.repeat(64_000))
         deadLetter
           .mockRejectedValueOnce(new Error(errorMessage))
           .mockResolvedValueOnce(undefined)
@@ -2610,8 +2683,8 @@ describeSqlite('handleEmailBatch', () => {
   it.each(
     ['missing', 'rejects', 'times out'].flatMap((mode) => [
       { mode, kind: 'JSON', body: [] },
-      // Over the budget as text, and larger as V8.
-      { mode, kind: 'text', body: 'a'.repeat(127_899) + 'Ā' },
+      // V8 sends first. A timeout must leave the readable alternate unused.
+      { mode, kind: 'V8-first text', body: 'é'.repeat(63_950) + 'a' },
     ])
   )(
     'uses a native retry for an unreadable $kind body when the dead-letter binding $mode',

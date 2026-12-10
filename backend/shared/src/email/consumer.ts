@@ -634,7 +634,7 @@ async function retryOrdinaryEmail(
     log.warn('Could not publish queued email retry', {
       deliveryId: identity.deliveryId,
       exhausted,
-      ...sendFailureFields(err),
+      ...queueFailureFields(err),
     })
   }
 
@@ -693,7 +693,7 @@ async function handleDigest(
       } catch (err) {
         log.warn('Could not requeue a waiting movement digest', {
           digestId,
-          ...sendFailureFields(err),
+          ...queueFailureFields(err),
         })
       }
       if (requeued) {
@@ -728,7 +728,7 @@ async function handleDigest(
       } catch (publishError) {
         log.error('Could not queue movement digest refusal for repair', {
           digestId,
-          ...sendFailureFields(publishError),
+          ...queueFailureFields(publishError),
         })
       }
       const repaired = await retryDigestRefusalHandoff(
@@ -852,7 +852,6 @@ async function deferUnstartedMessages(
         )
       : []
   const requeuedDigests: string[] = []
-  const failures: unknown[] = []
   messages.forEach((message, index) => {
     const outcome = outcomes[index]
     if (outcome?.status === 'fulfilled' && outcome.value) {
@@ -860,16 +859,15 @@ async function deferUnstartedMessages(
       if ('digestId' in message.body)
         requeuedDigests.push(message.body.digestId)
     } else {
-      if (outcome?.status === 'rejected') failures.push(outcome.reason)
+      if (outcome?.status === 'rejected') {
+        log.warn('Could not republish unstarted emails', {
+          messageId: message.id,
+          ...queueFailureFields(outcome.reason),
+        })
+      }
       message.retry({ delaySeconds: CUTOFF_RETRY_DELAY_SECONDS })
     }
   })
-  if (failures.length > 0) {
-    log.warn('Could not republish unstarted emails', {
-      count: failures.length,
-      ...queueFailureFields(failures[0]),
-    })
-  }
   await markDigestsRequeued(requeuedDigests, deadlineAt)
 }
 
@@ -877,8 +875,8 @@ async function deferUnstartedMessages(
 const LONE_SURROGATE = /[\uD800-\uDFFF]/u
 // Without the u flag this matches UTF-16 units, so surrogate pairs count too.
 const TWO_BYTE_CHAR = /[\u0100-\uFFFF]/
-// Queues allow 128,000 bytes per message, including about 100 bytes of
-// metadata. Only a body within MAX_DLQ_BODY_BYTES can be expected to fit.
+// Queues allow 128,000 bytes per message, including up to about 100 bytes
+// of metadata. Reserve those bytes when choosing the first encoding.
 const MAX_QUEUE_MESSAGE_BYTES = 128_000
 const MAX_DLQ_BODY_BYTES = MAX_QUEUE_MESSAGE_BYTES - 100
 // A send cut off by its timeout may still publish, so try the alternate only
@@ -979,7 +977,7 @@ function minimumV8Bytes(body: unknown) {
 
 type DeadLetterEncoding = {
   contentType: QueueContentType
-  alternate?: 'v8'
+  alternate?: 'text' | 'json' | 'v8'
 }
 
 function readableDeadLetterEncoding(
@@ -989,19 +987,40 @@ function readableDeadLetterEncoding(
 ): DeadLetterEncoding {
   const bytes = new TextEncoder().encode(encoded).length
   const v8Bytes = minimumV8Bytes(body)
-  // Within the budget, keep the body readable. After a size rejection, V8
-  // can fit only if it may be smaller.
+  if (v8Bytes >= bytes) return { contentType: readable }
+  // Keep the body readable when it fits the budget with metadata reserved.
   if (bytes <= MAX_DLQ_BODY_BYTES)
-    return v8Bytes < bytes
-      ? { contentType: readable, alternate: 'v8' }
-      : { contentType: readable }
-  // Over it, the readable body can't fit, so send whichever looks smaller.
-  return { contentType: v8Bytes < bytes ? 'v8' : readable }
+    return { contentType: readable, alternate: 'v8' }
+  // The V8 lower bound may underestimate the actual size. The readable body
+  // can still fit if the queue uses less metadata than we reserved.
+  return bytes <= MAX_QUEUE_MESSAGE_BYTES
+    ? { contentType: 'v8', alternate: readable }
+    : { contentType: 'v8' }
+}
+
+function rawDeadLetterPayload(body: unknown) {
+  if (body instanceof ArrayBuffer) return new Uint8Array(body)
+  if (
+    !(body instanceof Uint8Array) ||
+    Object.getPrototypeOf(body) !== Uint8Array.prototype
+  )
+    return undefined
+
+  // Workerd decodes bytes into a full Uint8Array. Other views can carry
+  // backing-buffer data or properties that the bytes encoding would lose.
+  const { buffer, byteOffset, byteLength } = body
+  if (
+    buffer instanceof ArrayBuffer &&
+    !('resizable' in buffer && buffer.resizable === true) &&
+    byteOffset === 0 &&
+    byteLength === buffer.byteLength
+  )
+    return body
+  return undefined
 }
 
 // The dashboard shows bytes and V8 as Base64.
 function deadLetterEncoding(body: unknown): DeadLetterEncoding {
-  if (body instanceof ArrayBuffer) return { contentType: 'bytes' }
   if (typeof body === 'string')
     return LONE_SURROGATE.test(body)
       ? { contentType: 'v8' }
@@ -1019,9 +1038,11 @@ async function publishUnreadable(
 ) {
   if (!queue) return false
 
-  // Queue.send expects an ArrayBufferView for the bytes encoding.
-  const payload = body instanceof ArrayBuffer ? new Uint8Array(body) : body
-  const { contentType, alternate } = deadLetterEncoding(body)
+  const bytes = rawDeadLetterPayload(body)
+  const payload = bytes ?? body
+  const { contentType, alternate }: DeadLetterEncoding = bytes
+    ? { contentType: 'bytes' }
+    : deadLetterEncoding(body)
   const deadline = Date.now() + QUEUE_PUBLISH_TIMEOUT_MS
   try {
     return await publishFresh(

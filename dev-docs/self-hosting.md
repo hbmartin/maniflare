@@ -165,19 +165,19 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
 
   `pnpm exec wrangler d1 execute maniflare --remote --command "delete from queued_email_deliveries where id = '<deliveryId>'"`.
 
-  A message logged as `Unreadable queued email; sending it to the dead-letter queue`
-  is republished by the consumer with its decoded value. The dashboard
-  previews text and JSON, such as a job with a misspelled `template`. The
-  consumer uses V8 for values JSON would change and for strings containing
-  lone surrogates. Text and JSON stay readable up to 127,900 bytes, the 128 KB
-  message limit less about 100 bytes of queue metadata. Over that, the
-  consumer sends whichever lossless encoding looks smaller, once. If the queue
-  rejects a readable body as too large, the consumer tries V8 once per
-  delivery when V8 may be smaller and at least 10 seconds remain in the
-  30-second publish budget. If a publish fails or times out, the consumer
-  requests a native retry. A publish that timed out, logged with
-  `QueuePublishTimeoutError`, may still have gone through, so the dead-letter
-  queue can hold more than one copy of a message. When retries are
+  The log `Unreadable queued email; sending it to the dead-letter queue`
+  marks an attempt to republish the decoded body. The dashboard previews text
+  and JSON, such as a job with a misspelled `template`. The consumer uses
+  `bytes` for raw byte messages and V8 for values that need structured
+  cloning, such as strings with lone surrogates or sliced typed arrays.
+  It prefers lossless text or JSON up to 127,900 bytes, reserving about 100
+  bytes of queue metadata. Above that threshold, it starts with whichever
+  lossless encoding looks smaller. After a confirmed size rejection, it tries
+  one alternate if that encoding could fit within the 128,000-byte limit
+  and at least 10 seconds remain in the 30-second publish budget. If the
+  consumer cannot publish the body, it requests a native retry. A publish
+  logged with `QueuePublishTimeoutError` may still have gone through, so the
+  dead-letter queue can hold more than one copy of a message. When retries are
   exhausted, Cloudflare forwards the original message, still in the
   producer's encoding, to the configured dead-letter queue. Raw bytes and V8
   bodies appear as Base64.
