@@ -50,6 +50,7 @@ export async function createNominationNotifications(
       sourceUserAvatarUrl: nominator.avatarUrl,
       sourceText: nomination.email,
       sourceSlug: '/admin/invitations',
+      data: { nominatorId: nomination.nominatedById },
     })
   }
 }

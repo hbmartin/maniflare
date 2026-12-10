@@ -3,11 +3,17 @@ import { orderBy } from 'lodash'
 
 import { invitationStatus, type Invitation } from 'common/invitation'
 import { Button } from 'web/components/buttons/button'
+import { AdminNominations } from 'web/components/invitations/admin-nominations'
+import { deliveryMessage } from 'web/components/invitations/delivery-message'
+import { InvitationSettingsForm } from 'web/components/invitations/invitation-settings-form'
+import { MadeBy } from 'web/components/invitations/made-by'
+import { useRowAction } from 'web/components/invitations/use-row-action'
 import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
 import { Row } from 'web/components/layout/row'
 import { NoSEO } from 'web/components/NoSEO'
 import { Input } from 'web/components/widgets/input'
+import { Subtitle } from 'web/components/widgets/subtitle'
 import { Title } from 'web/components/widgets/title'
 import { useAdmin } from 'web/hooks/use-admin'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
@@ -17,6 +23,8 @@ import { STARTING_BALANCE } from 'common/economy'
 // Admins invite people by email. An invitee signs in with a code sent to
 // that email and picks a username; the Invitation sets their starting mana
 // and any role. Invitations don't expire; an Admin can revoke or re-send one.
+// Admins also choose who else may invite (ADR 0006) and decide the
+// Nominations Users make under the approval policy.
 
 export default function InvitationsPage() {
   const isAdmin = useAdmin()
@@ -24,15 +32,43 @@ export default function InvitationsPage() {
     'admin-invitations',
     isAdmin ? {} : undefined
   )
+  const settings = useAPIGetter(
+    'get-invitation-settings',
+    isAdmin ? {} : undefined
+  )
+  const nominations = useAPIGetter(
+    'admin-nominations',
+    isAdmin ? {} : undefined
+  )
   if (!isAdmin) return <></>
   const invitations = orderBy(data ?? [], 'createdTime', 'desc')
+  const showNominations =
+    settings.data?.policy === 'approval' ||
+    (nominations.data ?? []).some((n) => !n.decidedTime)
+  const refreshAll = () => {
+    refresh()
+    nominations.refresh()
+  }
 
   return (
     <Page trackPageView={'admin invitations page'}>
       <NoSEO />
       <Col className="mx-auto w-full max-w-3xl gap-6 px-4">
         <Title>Invitations</Title>
-        <InviteForm onInvited={refresh} />
+        <InvitationSettingsForm
+          settings={settings.data}
+          onSaved={settings.refresh}
+        />
+        {showNominations && (
+          <Col>
+            <Subtitle>Nominations</Subtitle>
+            <AdminNominations
+              nominations={nominations.data ?? []}
+              onChange={refreshAll}
+            />
+          </Col>
+        )}
+        <AdminInviteForm onInvited={refresh} />
         <Col className="divide-ink-200 divide-y">
           {invitations.map((invitation) => (
             <InvitationRow
@@ -50,7 +86,7 @@ export default function InvitationsPage() {
   )
 }
 
-function InviteForm(props: { onInvited: () => void }) {
+function AdminInviteForm(props: { onInvited: () => void }) {
   const [email, setEmail] = useState('')
   const [startingMana, setStartingMana] = useState(String(STARTING_BALANCE))
   const [role, setRole] = useState<'' | 'admin' | 'mod'>('')
@@ -68,23 +104,7 @@ function InviteForm(props: { onInvited: () => void }) {
         role: role || undefined,
         send: true,
       })
-      switch (invitation.deliveryStatus) {
-        case 'sent':
-          setMessage(`Invitation emailed to ${invitation.email}.`)
-          break
-        case 'logged':
-          setMessage(
-            'Invitation created. The email was written to Workers Logs.'
-          )
-          break
-        case 'failed':
-          setMessage(
-            'Invitation created. Email delivery failed. Use Re-send to try again.'
-          )
-          break
-        default:
-          setMessage(`Invited ${invitation.email}.`)
-      }
+      setMessage(deliveryMessage(invitation))
       setEmail('')
       props.onInvited()
     } catch (err) {
@@ -157,25 +177,7 @@ function InvitationRow(props: {
 }) {
   const { invitation, onChange } = props
   const status = invitationStatus(invitation)
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState<string>()
-  const act = async (call: () => Promise<string | void>) => {
-    setBusy(true)
-    setMessage(undefined)
-    try {
-      setMessage((await call()) ?? undefined)
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : 'Could not update the invitation.'
-      )
-    } finally {
-      setBusy(false)
-      // Even a failure: another tab may have accepted or revoked it.
-      onChange()
-    }
-  }
+  const { busy, message, act } = useRowAction(onChange)
 
   return (
     <Row className="items-center gap-3 py-3">
@@ -188,6 +190,12 @@ function InvitationRow(props: {
           {invitation.lastSentTime
             ? ` · sent ${new Date(invitation.lastSentTime).toLocaleString()}`
             : ''}
+          {invitation.invitedById && (
+            <>
+              {' · '}
+              <MadeBy userId={invitation.invitedById} verb="invited" />
+            </>
+          )}
         </span>
         {message && (
           <span role="status" className="text-ink-600 text-xs">
