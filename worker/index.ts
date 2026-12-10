@@ -17,7 +17,7 @@ export default {
       env.INSTANCE_URL === `https://${url.host}`
     ) {
       url.protocol = 'https:'
-      return Response.redirect(url, 308)
+      return Response.redirect(url.href, 308)
     }
     return fetchApp(request, env, ctx)
   },
