@@ -52,10 +52,16 @@ export async function deliverSignInCode(env: Env, email: string, code: string) {
   )
 }
 
+/**
+ * Emails an Invitation. The inviter's display name goes in the body, where
+ * it is escaped, never in the subject: it is free text, and a subject from
+ * the instance's own domain would lend it weight.
+ */
 export async function deliverInvitation(
   env: Env,
   email: string,
-  signInUrl: string
+  signInUrl: string,
+  inviterName?: string
 ): Promise<InvitationDeliveryStatus> {
   const instance = env.INSTANCE_NAME?.trim() || 'Maniflare'
   if (emailLogMode(env)) {
@@ -64,6 +70,7 @@ export async function deliverInvitation(
         message: 'invitation',
         email,
         instance,
+        inviterName,
         signInUrl,
         warning: emailLogWarning(env),
       })
@@ -75,7 +82,7 @@ export async function deliverInvitation(
       to: email,
       subject: `You're invited to ${instance}`,
       template: 'invitation',
-      data: { signInUrl },
+      data: { signInUrl, inviterName: inviterName ?? '' },
       origin: instanceOrigin(),
     })
   )

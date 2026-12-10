@@ -65,6 +65,15 @@ export async function deactivateUser(
          delete from auth_api_key where reference_id = $1`,
         [userId]
       )
+      // What they asked for lapses with them: their pending Invitations
+      // are revoked and their pending Nominations withdrawn (ADR 0006).
+      await tx.multi(
+        `update invitations set revoked_time = ${NOW_MS}
+         where invited_by_id = $1 and accepted_time is null and revoked_time is null;
+         update invitation_nominations set decided_time = ${NOW_MS}, decision = 'withdrawn'
+         where nominated_by_id = $1 and decided_time is null`,
+        [userId]
+      )
     })
   } catch (e) {
     if (opts.adminId && e instanceof DbError && e.code === '23514')
