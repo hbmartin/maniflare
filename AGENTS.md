@@ -1,5 +1,7 @@
 Hello this is a short guide to coding on Maniflare, a fork of Manifold that runs on Cloudflare! It was written to provide context to Claude, so he can know how to code for us. `GLOSSARY.md` defines the domain terms, and `dev-docs/adr/` records the design decisions.
 
+**Deployment approval.** Every deployment requires a pull request covering the changes and explicit approval from the Operator before deployment starts. This applies to manual and automated deployments.
+
 Our code is all Typescript and split into a few packages. At the top level, there are these code directories:
 
 - common

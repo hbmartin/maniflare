@@ -39,6 +39,7 @@ export function BrowsePageContent() {
   // Allow users to browse without keyboard popping up on mobile.
   const autoFocus = !isMobile && !q
   const privateUser = usePrivateUser()
+  const persistPrefix = `browse-${user?.id ?? 'anonymous'}`
 
   const trendingTopics = useTrendingTopics(
     50,
@@ -54,9 +55,10 @@ export function BrowsePageContent() {
   return (
     <Col className={clsx('relative col-span-8 mx-auto w-full')}>
       <Search
+        key={persistPrefix}
         showTopicsFilterPills
         showHotTopics
-        persistPrefix={`browse-${user?.id ?? 'anonymous'}`}
+        persistPrefix={persistPrefix}
         // eslint-disable-next-line jsx-a11y/no-autofocus -- Keep desktop Browse keyboard search ready on a blank visit; mobile and linked queries skip focus.
         autoFocus={autoFocus}
         additionalFilter={{
