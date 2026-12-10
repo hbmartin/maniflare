@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+const generator = fileURLToPath(
+  new URL('./generate-production-config.mjs', import.meta.url)
+)
+const outputName = '.wrangler-production.json'
+const variable = 'MANIFLARE_PRODUCTION_OVERRIDES'
+const overrides = {
+  accountId: 'a'.repeat(32),
+  hostname: 'markets.example.com',
+  databaseId: '12345678-0123-4567-89ab-0123456789ab',
+  kvNamespaceId: 'b'.repeat(32),
+  mediaBucketName: 'example-media',
+}
+const base = {
+  name: 'maniflare',
+  main: 'worker/index.ts',
+  assets: { directory: 'web/.open-next/assets', binding: 'ASSETS' },
+  d1_databases: [
+    { binding: 'OTHER' },
+    { binding: 'DB', database_name: 'maniflare', migrations_dir: 'migrations' },
+  ],
+  kv_namespaces: [{ binding: 'KV' }],
+  r2_buckets: [{ binding: 'MEDIA' }],
+  vars: { INSTANCE_NAME: 'Maniflare' },
+  triggers: { crons: ['* * * * *'] },
+  secrets: { required: ['BETTER_AUTH_SECRET'] },
+}
+
+function runGenerator(t, baseConfig, input) {
+  const cwd = mkdtempSync(join(tmpdir(), 'maniflare-production-config-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  const outputPath = join(cwd, outputName)
+  const env = { ...process.env }
+  delete env[variable]
+  if (input !== undefined) env[variable] = input
+  writeFileSync(
+    join(cwd, 'wrangler.jsonc'),
+    `// Shared config\n${JSON.stringify(baseConfig)}`
+  )
+  writeFileSync(outputPath, 'stale output')
+  const result = spawnSync(process.execPath, [generator], {
+    cwd,
+    env,
+    encoding: 'utf8',
+    timeout: 10000,
+  })
+  assert.ifError(result.error)
+  return { ...result, outputPath }
+}
+
+test('generates a production config from JSONC and preserves shared settings', (t) => {
+  const result = runGenerator(t, base, JSON.stringify(overrides))
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(JSON.parse(readFileSync(result.outputPath, 'utf8')), {
+    ...base,
+    account_id: overrides.accountId,
+    workers_dev: false,
+    preview_urls: false,
+    routes: [{ pattern: overrides.hostname, custom_domain: true }],
+    vars: { ...base.vars, INSTANCE_URL: `https://${overrides.hostname}` },
+    d1_databases: [
+      base.d1_databases[0],
+      { ...base.d1_databases[1], database_id: overrides.databaseId },
+    ],
+    kv_namespaces: [{ binding: 'KV', id: overrides.kvNamespaceId }],
+    r2_buckets: [{ binding: 'MEDIA', bucket_name: overrides.mediaBucketName }],
+  })
+})
+
+test('rejects invalid overrides without printing their values or retaining stale output', async (t) => {
+  const marker = 'raw-input-marker'
+  const missingDatabase = { ...overrides }
+  delete missingDatabase.databaseId
+  const cases = [
+    ['missing variable', undefined, /Set the Cloudflare Build variable/],
+    ['malformed JSON', marker, /must contain valid JSON/],
+    ['wrong shape', '[]', /must contain a JSON object/],
+    [
+      'missing field',
+      JSON.stringify(missingDatabase),
+      /databaseId is missing or invalid/,
+    ],
+    [
+      'bad value',
+      JSON.stringify({ ...overrides, hostname: `https://${marker}` }),
+      /hostname is missing or invalid/,
+    ],
+    [
+      'extra field',
+      JSON.stringify({ ...overrides, extra: marker }),
+      /unexpected field/,
+    ],
+  ]
+  for (const [label, input, expected] of cases) {
+    await t.test(label, (subtest) => {
+      const result = runGenerator(subtest, base, input)
+      assert.equal(result.status, 1)
+      assert.match(result.stderr, expected)
+      assert.doesNotMatch(result.stderr, /raw-input-marker/)
+      assert.equal(result.stdout, '')
+      assert.equal(existsSync(result.outputPath), false)
+    })
+  }
+})
+
+test('requires the production bindings in the shared config', (t) => {
+  const result = runGenerator(
+    t,
+    { ...base, r2_buckets: [{ binding: 'OTHER_BUCKET' }] },
+    JSON.stringify(overrides)
+  )
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /wrangler\.jsonc is missing the MEDIA binding/)
+  assert.equal(existsSync(result.outputPath), false)
+})
