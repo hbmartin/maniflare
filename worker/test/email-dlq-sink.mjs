@@ -19,8 +19,21 @@ function toJson(body) {
 }
 
 export default {
-  queue(batch) {
-    for (const { body } of batch.messages) entries.push(toJson(body))
+  async queue(batch) {
+    for (const { body } of batch.messages) {
+      // The local broker delivers the bytes encoding as an ArrayBuffer.
+      if (body instanceof ArrayBuffer) {
+        const digest = await crypto.subtle.digest('SHA-256', body)
+        entries.push(
+          toJson({
+            byteLength: body.byteLength,
+            sha256: Array.from(new Uint8Array(digest)),
+          })
+        )
+      } else {
+        entries.push(toJson(body))
+      }
+    }
   },
   fetch() {
     return new Response(`[${entries.join(',')}]`, {

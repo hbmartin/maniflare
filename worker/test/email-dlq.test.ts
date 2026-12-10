@@ -12,7 +12,14 @@ import worker from '../api-only'
 type SinkBody =
   | null
   | string
-  | { items?: string[]; diagnostic?: string; run?: string; detail?: string }
+  | {
+      items?: string[]
+      diagnostic?: string
+      run?: string
+      detail?: string
+      byteLength?: number
+      sha256?: number[]
+    }
 
 async function readSinkBodies() {
   const response = await env.TEST_EMAIL_DLQ.fetch('http://test-email-dlq/')
@@ -110,3 +117,45 @@ it('preserves malformed bodies through the dead-letter queue binding', async () 
       numericKeys,
     })
 })
+
+it.each(['local queue', 'Workerd Uint8Array'])(
+  'republishes a raw byte message at the local queue size limit from %s',
+  async (delivery) => {
+    // The body fits as bytes. V8 framing would put it over the local limit.
+    const byteLength = 128_000
+    const body = new Uint8Array(byteLength)
+    body.fill(0xff)
+    body.set(new TextEncoder().encode(crypto.randomUUID()))
+    const digest = await crypto.subtle.digest('SHA-256', body)
+    const sha256 = Array.from(new Uint8Array(digest))
+
+    if (delivery === 'local queue') {
+      await env.EMAIL_QUEUE.send(body, { contentType: 'bytes' })
+    } else {
+      // The local broker delivers ArrayBuffer. Supply the Uint8Array shape
+      // from Workerd's native bytes decoder and use the real DLQ binding.
+      const batch = createMessageBatch<unknown>('maniflare-email', [
+        { id: 'bytes', timestamp: new Date(), attempts: 1, body },
+      ])
+      const ctx = createExecutionContext()
+      await worker.queue(batch, env as unknown as Env, ctx)
+      expect(await getQueueResult(batch, ctx)).toMatchObject({
+        explicitAcks: ['bytes'],
+        retryMessages: [],
+      })
+    }
+
+    await expect
+      .poll(
+        async () => {
+          const bodies = await readSinkBodies()
+          return bodies.filter(
+            (body) => body !== null && typeof body === 'object' && body.sha256
+          )
+        },
+        { timeout: 10_000 }
+      )
+      .toContainEqual({ byteLength, sha256 })
+  },
+  15_000
+)
