@@ -148,6 +148,13 @@
       "when": 1796751523441,
       "tag": "0020_email_delivery_recovery",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1796939048425,
+      "tag": "0021_invitation_policy",
+      "breakpoints": true
     }
   ]
 }

@@ -13,7 +13,7 @@ A person with a username who can sign in, hold **Mana**, and trade on **Markets*
 _Avoid_: member, account, player
 
 **Admin**:
-A **User** role that manages **Invitations**, roles, **Deactivation**, and **Mana** grants.
+A **User** role that manages **Invitations**, the **Invitation policy**, **Nominations**, roles, **Deactivation**, and **Mana** grants.
 _Avoid_: operator, staff
 
 **Mod**:
@@ -21,8 +21,16 @@ A **User** role that acts on content directly: hiding comments, applying **Bans*
 _Avoid_: moderator queue, reviewer
 
 **Invitation**:
-An **Admin**'s permission for one email address to become a **User**. It carries a starting **Mana** amount and an optional role, and it becomes a **User** when the invitee first signs in and picks a username.
+Permission for one email address to become a **User**, made by an **Admin**, a **Mod**, or any **User** when the **Invitation policy** allows. It carries a starting **Mana** amount and, from an **Admin**, an optional role, and it becomes a **User** when the invitee first signs in and picks a username.
 _Avoid_: invite code, signup, registration
+
+**Invitation policy**:
+The **Admins**' choice of who may invite: only **Admins**, any **User**, or any **User** through a **Nomination**. **Mods** invite under every policy.
+_Avoid_: signup mode, registration setting
+
+**Nomination**:
+A **User**'s request that an **Admin** invite an email address. Approving it creates an **Invitation**; until then the email cannot sign in.
+_Avoid_: referral, invite request
 
 **Deactivation**:
 A reversible removal of a **User**'s ability to sign in or act. Their **Markets**, **Bets**, and comments remain.

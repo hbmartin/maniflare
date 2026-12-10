@@ -367,6 +367,24 @@ export function NotificationItem(props: {
         setHighlighted={setHighlighted}
       />
     )
+  } else if (reason === 'invitee_joined') {
+    return (
+      <InviteeJoinedNotification
+        notification={notification}
+        isChildOfGroup={isChildOfGroup}
+        highlighted={highlighted}
+        setHighlighted={setHighlighted}
+      />
+    )
+  } else if (reason === 'invitation_nominated') {
+    return (
+      <NominationNotification
+        notification={notification}
+        isChildOfGroup={isChildOfGroup}
+        highlighted={highlighted}
+        setHighlighted={setHighlighted}
+      />
+    )
   } else if (reason === 'market_movements') {
     return (
       <MarketMovementNotification
@@ -1428,6 +1446,84 @@ function FollowNotification(props: {
           username={sourceUserUsername}
         />{' '}
         followed you
+      </>
+    </NotificationFrame>
+  )
+}
+
+function InviteeJoinedNotification(props: {
+  notification: Notification
+  highlighted: boolean
+  setHighlighted: (highlighted: boolean) => void
+  isChildOfGroup?: boolean
+}) {
+  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { sourceId, sourceUserName, sourceUserUsername } = notification
+  return (
+    <NotificationFrame
+      notification={notification}
+      isChildOfGroup={isChildOfGroup}
+      highlighted={highlighted}
+      setHighlighted={setHighlighted}
+      icon={
+        <AvatarNotificationIcon
+          notification={notification}
+          symbol={
+            <Col className="from-ink-400 to-ink-200 h-5 w-5 items-center rounded-lg bg-gradient-to-br text-sm">
+              🎉
+            </Col>
+          }
+        />
+      }
+      link={getSourceUrl(notification)}
+    >
+      <>
+        <NotificationUserLink
+          userId={sourceId}
+          name={sourceUserName}
+          username={sourceUserUsername}
+        />{' '}
+        joined from your invitation
+      </>
+    </NotificationFrame>
+  )
+}
+
+// Admins only: a User asked them to invite someone.
+function NominationNotification(props: {
+  notification: Notification
+  highlighted: boolean
+  setHighlighted: (highlighted: boolean) => void
+  isChildOfGroup?: boolean
+}) {
+  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { data, sourceUserName, sourceUserUsername, sourceText } = notification
+  return (
+    <NotificationFrame
+      notification={notification}
+      isChildOfGroup={isChildOfGroup}
+      highlighted={highlighted}
+      setHighlighted={setHighlighted}
+      icon={
+        <AvatarNotificationIcon
+          notification={notification}
+          symbol={
+            <Col className="from-ink-400 to-ink-200 h-5 w-5 items-center rounded-lg bg-gradient-to-br text-sm">
+              ✉️
+            </Col>
+          }
+        />
+      }
+      link={getSourceUrl(notification)}
+    >
+      <>
+        <NotificationUserLink
+          userId={data?.nominatorId}
+          name={sourceUserName}
+          username={sourceUserUsername}
+        />{' '}
+        nominated <PrimaryNotificationLink text={sourceText} /> for an
+        invitation
       </>
     </NotificationFrame>
   )

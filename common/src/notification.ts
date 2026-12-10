@@ -76,6 +76,7 @@ export type notification_source_types =
   | 'market_review'
   | 'bet_reply'
   | 'airdrop'
+  | 'invitation'
 
 export type notification_source_update_types =
   | 'created'
@@ -289,6 +290,16 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
     simple: 'Someone followed your market',
     detailed: 'Get notified when someone follows one of your markets',
     verb: 'followed your market',
+  },
+  invitation_nominated: {
+    simple: 'Someone was nominated for an invitation',
+    detailed: 'A User asked the Admins to invite someone (sent to Admins only)',
+    verb: 'nominated someone for an invitation',
+  },
+  invitee_joined: {
+    simple: 'Someone you invited joined',
+    detailed: 'Someone you invited signed in and picked a username',
+    verb: 'joined from your invitation',
   },
   admin: {
     simple: 'Admin notifications',

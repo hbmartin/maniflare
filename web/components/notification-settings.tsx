@@ -8,6 +8,7 @@ import {
   InformationCircleIcon,
   LightBulbIcon,
   TrendingUpIcon,
+  UserAddIcon,
   UserIcon,
 } from '@heroicons/react/outline'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
@@ -134,6 +135,13 @@ const userInteractions: NotificationSectionData = {
     'user_liked_your_content',
   ],
 }
+// Admins also hear of each Nomination; for anyone else it never comes.
+const invitations = (isAdmin: boolean): NotificationSectionData => ({
+  label: 'Invitations',
+  subscriptionTypes: isAdmin
+    ? ['invitee_joined', 'invitation_nominated']
+    : ['invitee_joined'],
+})
 const leagues: NotificationSectionData = {
   label: 'Leagues',
   subscriptionTypes: ['league_changed'],
@@ -206,6 +214,10 @@ export function NotificationSettings(props: {
         <NotificationSection
           icon={<UserIcon className={'h-6 w-6'} />}
           data={userInteractions}
+        />
+        <NotificationSection
+          icon={<UserAddIcon className={'h-6 w-6'} />}
+          data={invitations(user?.role === 'admin')}
         />
         <NotificationSection
           icon={<ExclamationIcon className={'h-6 w-6'} />}

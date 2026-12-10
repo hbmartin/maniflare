@@ -137,6 +137,35 @@ describeSqlite('invitation delivery', () => {
     expect(send).toHaveBeenCalledTimes(1)
   })
 
+  it('names the inviter in the body, escaped, and never in the subject', async () => {
+    const { db, insert } = testDatabase()
+    insert('users', {
+      id: 'ann',
+      name: 'Ann <b>Smith</b>',
+      username: 'ann',
+      data: {},
+    })
+    insert('invitations', {
+      id: 'invitation',
+      email: recipient,
+      starting_mana: 100,
+      invited_by_id: 'ann',
+    })
+    const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+
+    const sent = await sendInvitation(
+      db,
+      { EMAIL_FROM: sender, EMAIL: { send } } as unknown as Env,
+      'invitation',
+      'https://example.test/sign-in'
+    )
+    expect(sent).not.toHaveProperty('inviterName')
+    const [message] = send.mock.calls[0]
+    expect(message.subject).not.toContain('Ann')
+    expect(message.html).toContain('Ann &lt;b&gt;Smith&lt;/b&gt; invited you')
+    expect(message.html).not.toContain('<b>Smith')
+  })
+
   it('reports a delivered invitation as sent even if its send time is lost', async () => {
     const errors = jest.spyOn(console, 'error').mockImplementation(() => {})
     const { db, insert, query } = testDatabase()
