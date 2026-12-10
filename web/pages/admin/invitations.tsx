@@ -96,20 +96,22 @@ function InviteForm(props: { onInvited: () => void }) {
 
   return (
     <form onSubmit={invite}>
-      <Col className="bg-canvas-0 gap-3 rounded-lg p-4 shadow-sm">
-        <Row className="flex-wrap items-end gap-3">
-          <label className="text-ink-700 flex grow flex-col gap-1 text-sm">
+      <Col className="@container bg-canvas-0 gap-3 rounded-lg p-4 shadow-sm">
+        <div className="@xl:grid-cols-[minmax(0,1fr)_8rem_7rem_auto] grid grid-cols-1 items-end gap-3">
+          <label className="text-ink-700 flex min-w-0 flex-col gap-1 text-sm">
             Email
             <Input
+              className="w-full min-w-0"
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
           </label>
-          <label className="text-ink-700 flex w-32 flex-col gap-1 text-sm">
+          <label className="text-ink-700 flex min-w-0 flex-col gap-1 text-sm">
             Starting mana
             <Input
+              className="w-full min-w-0"
               type="number"
               min={0}
               required
@@ -117,10 +119,10 @@ function InviteForm(props: { onInvited: () => void }) {
               onChange={(e) => setStartingMana(e.target.value)}
             />
           </label>
-          <label className="text-ink-700 flex flex-col gap-1 text-sm">
+          <label className="text-ink-700 flex min-w-0 flex-col gap-1 text-sm">
             Role
             <select
-              className="border-ink-300 bg-canvas-0 h-12 rounded-md border px-3"
+              className="border-ink-300 bg-canvas-0 h-12 w-full min-w-0 rounded-md border pl-3 pr-8"
               value={role}
               onChange={(e) => setRole(e.target.value as typeof role)}
             >
@@ -129,10 +131,16 @@ function InviteForm(props: { onInvited: () => void }) {
               <option value="admin">Admin</option>
             </select>
           </label>
-          <Button type="submit" size="xl" loading={busy} disabled={!email}>
+          <Button
+            type="submit"
+            size="xl"
+            className="h-12"
+            loading={busy}
+            disabled={!email}
+          >
             Invite
           </Button>
-        </Row>
+        </div>
         {message && (
           <p role="status" className="text-ink-600 text-sm">
             {message}
