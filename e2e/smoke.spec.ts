@@ -63,6 +63,44 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   expect(sockets).toEqual([])
   await onboard(operator, 'operator')
 
+  await test.step('keeps home search loaded when the signed-in User arrives', async () => {
+    let finishLoadingUser!: () => void
+    const waitForSearch = new Promise<void>((resolve) => {
+      finishLoadingUser = resolve
+    })
+    const privateUserRequest = (url: URL) =>
+      url.pathname === '/api/v0/me/private'
+    await operator.route(privateUserRequest, async (route) => {
+      await waitForSearch
+      await route.continue()
+    })
+    try {
+      await operator.evaluate(() => localStorage.clear())
+      await operator.reload()
+      const anonymousResults = operator.locator(
+        '#browse-anonymous-search-results'
+      )
+      await expect(
+        anonymousResults.getByText('No questions yet.')
+      ).toBeVisible()
+      const signedInSearch = operator.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/search-markets-full' &&
+          response.ok(),
+        { timeout: 10_000 }
+      )
+      finishLoadingUser()
+      await signedInSearch
+      const signedInResults = operator.locator(
+        '[id^="browse-"][id$="-search-results"]:not([id^="browse-anonymous-"])'
+      )
+      await expect(signedInResults.getByText('No questions yet.')).toBeVisible()
+    } finally {
+      finishLoadingUser()
+      await operator.unroute(privateUserRequest)
+    }
+  })
+
   // An API key made in Settings works for scripts until it is deleted.
   await operator.goto('/operator?tab=account%20settings')
   await operator.getByLabel('Name for a new API key').fill('e2e')
