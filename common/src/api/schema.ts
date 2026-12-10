@@ -18,10 +18,14 @@ import type { Row } from 'common/db/types'
 import type { ManalinkClaim, ManalinkInfo } from 'common/manalink'
 import type { Review, UserRating } from 'common/review'
 import { MANA_MIN_BET, STARTING_BALANCE } from 'common/economy'
-import type {
-  Invitation,
-  InvitationCreateResult,
-  InvitationSendResult,
+import {
+  INVITATION_POLICIES,
+  type CreateInvitationResult,
+  type Invitation,
+  type InvitationCreateResult,
+  type InvitationNomination,
+  type InvitationSendResult,
+  type InvitationSettings,
 } from 'common/invitation'
 import {
   Group,
@@ -375,6 +379,81 @@ export const API = (_apiTypeCheck = {
     authed: true,
     props: z.object({ id: z.string() }).strict(),
     returns: {} as InvitationSendResult,
+  },
+  // Who may invite (the Invitation policy) and the starting Mana of an
+  // Invitation an Admin doesn't make. Any User may read them.
+  'get-invitation-settings': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: true,
+    props: z.object({}).strict(),
+    returns: {} as InvitationSettings,
+  },
+  'admin-update-invitation-settings': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    props: z
+      .object({
+        policy: z.enum(INVITATION_POLICIES).optional(),
+        startingMana: z.number().gte(0).optional(),
+      })
+      .strict(),
+    returns: {} as InvitationSettings,
+  },
+  // A Mod's or User's invite, as the policy allows: an Invitation with the
+  // instance's starting Mana and no role, or a Nomination for the Admins.
+  'create-invitation': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    props: z.object({ email: z.string().trim().email() }).strict(),
+    returns: {} as CreateInvitationResult,
+  },
+  'my-invitations': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: true,
+    props: z.object({}).strict(),
+    returns: {} as {
+      settings: InvitationSettings
+      invitations: Invitation[]
+      nominations: InvitationNomination[]
+    },
+  },
+  'revoke-my-invitation': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    props: z.object({ id: z.string() }).strict(),
+    returns: {} as Invitation,
+  },
+  'withdraw-nomination': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    props: z.object({ id: z.string() }).strict(),
+    returns: {} as InvitationNomination,
+  },
+  'admin-nominations': {
+    method: 'GET',
+    visibility: 'undocumented',
+    authed: true,
+    props: z.object({}).strict(),
+    returns: [] as InvitationNomination[],
+  },
+  // Approving makes the Invitation, in the nominator's name, and sends it.
+  'admin-decide-nomination': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    props: z
+      .object({ id: z.string(), decision: z.enum(['approved', 'declined']) })
+      .strict(),
+    returns: {} as {
+      nomination: InvitationNomination
+      invitation?: InvitationCreateResult
+    },
   },
   // Admin, or Mod, or neither. The last Admin can't give up the role.
   'admin-set-user-role': {

@@ -1,61 +1,120 @@
-import { APIError } from 'common/api/utils'
+import {
+  getInvitationSettings,
+  updateInvitationSettings,
+} from 'shared/auth/invitation-settings'
 import {
   createInvitation,
   listInvitations,
   revokeInvitation,
   sendInvitation,
+  sendNewInvitation,
 } from 'shared/auth/invitations'
+import {
+  approveNomination,
+  declineNomination,
+  getNomination,
+  listNominations,
+} from 'shared/auth/nominations'
+import { trackAuditEvent } from 'shared/audit-events'
+import { throwErrorIfNotAdmin } from 'shared/helpers/auth'
 import { getContext } from 'shared/runtime/context'
 import { getDb } from 'shared/runtime/db'
 import type { APIHandler } from './helpers/api-handler'
 
-async function requireAdmin(userId: string) {
-  const row = await getDb().oneOrNone<{ role: string | null }>(
-    `select role from users where id = $1`,
-    [userId]
-  )
-  if (row?.role !== 'admin') throw new APIError(403, 'Admins only')
-}
+// The Admins' side of membership: their own Invitations, the Invitation
+// policy, and the Nominations Users make under it (ADR 0006).
 
-const signInUrl = (req: Request) => new URL('/sign-in', req.url).toString()
+export const signInUrl = (req: Request) =>
+  new URL('/sign-in', req.url).toString()
 
 export const getInvitations: APIHandler<'admin-invitations'> = async (
   _,
   auth
 ) => {
-  await requireAdmin(auth.uid)
+  throwErrorIfNotAdmin(auth)
   return listInvitations(getDb())
 }
 
 export const createInvitationHandler: APIHandler<
   'admin-create-invitation'
 > = async (props, auth, req) => {
-  await requireAdmin(auth.uid)
+  throwErrorIfNotAdmin(auth)
   const { send, ...invitation } = props
   const db = getDb()
   const created = await createInvitation(db, auth.uid, invitation)
   if (!send) return created
-  // Sending is a courtesy: the invitee can sign in with their email anyway,
-  // so a failed send leaves the Invitation in place to be re-sent.
-  const { env } = getContext()
-  return sendInvitation(db, env, created.id, signInUrl(req)).catch(
-    (e: unknown) => {
-      console.error('Invitation not sent', e)
-      return { ...created, deliveryStatus: 'failed' as const }
-    }
-  )
+  return sendNewInvitation(db, getContext().env, created, signInUrl(req))
 }
 
 export const revokeInvitationHandler: APIHandler<
   'admin-revoke-invitation'
 > = async ({ id }, auth) => {
-  await requireAdmin(auth.uid)
+  throwErrorIfNotAdmin(auth)
   return revokeInvitation(getDb(), id)
 }
 
 export const sendInvitationHandler: APIHandler<
   'admin-send-invitation'
 > = async ({ id }, auth, req) => {
-  await requireAdmin(auth.uid)
+  throwErrorIfNotAdmin(auth)
   return sendInvitation(getDb(), getContext().env, id, signInUrl(req))
+}
+
+export const updateInvitationSettingsHandler: APIHandler<
+  'admin-update-invitation-settings'
+> = async (props, auth) => {
+  throwErrorIfNotAdmin(auth)
+  const settings = await updateInvitationSettings(getDb(), props)
+  await trackAuditEvent(
+    auth.uid,
+    'update invitation settings',
+    undefined,
+    undefined,
+    props
+  )
+  return settings
+}
+
+export const getNominations: APIHandler<'admin-nominations'> = async (
+  _,
+  auth
+) => {
+  throwErrorIfNotAdmin(auth)
+  return listNominations(getDb())
+}
+
+export const decideNomination: APIHandler<'admin-decide-nomination'> = async (
+  { id, decision },
+  auth,
+  req
+) => {
+  throwErrorIfNotAdmin(auth)
+  const db = getDb()
+  if (decision === 'declined') {
+    const nomination = await declineNomination(db, id, auth.uid)
+    await trackAuditEvent(
+      auth.uid,
+      'decline nomination',
+      undefined,
+      undefined,
+      {
+        nominationId: id,
+      }
+    )
+    return { nomination }
+  }
+
+  const { startingMana } = await getInvitationSettings(db)
+  const created = await approveNomination(db, id, auth.uid, startingMana)
+  await trackAuditEvent(auth.uid, 'approve nomination', undefined, undefined, {
+    nominationId: id,
+    invitationId: created.id,
+  })
+  const invitation = await sendNewInvitation(
+    db,
+    getContext().env,
+    created,
+    signInUrl(req)
+  )
+  return { nomination: await getNomination(db, id), invitation }
 }

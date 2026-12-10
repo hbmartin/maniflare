@@ -56,6 +56,10 @@ export type notification_preferences = {
   on_new_follow: notification_destination_types[]
   contract_from_followed_user: notification_destination_types[]
 
+  // Membership
+  invitation_nominated: notification_destination_types[] // Admins only
+  invitee_joined: notification_destination_types[]
+
   // General
   opt_out_all: notification_destination_types[]
   admin: notification_destination_types[] // Atm this preference isn't checked, it's always assumed true
@@ -118,6 +122,10 @@ export const getDefaultNotificationPreferences = (isDev?: boolean) => {
     on_new_follow: constructPref(true, true),
     contract_from_followed_user: constructPref(true, false),
     user_liked_your_content: constructPref(true, false),
+
+    // Membership
+    invitation_nominated: constructPref(true, false),
+    invitee_joined: constructPref(true, false),
 
     // General
     probability_updates_on_watched_markets: constructPref(true, false),

@@ -22,6 +22,14 @@ const initialAdminEmails = (env: Env) =>
     .map(normalizeEmail)
     .filter(Boolean)
 
+/**
+ * Whether `email` is one of the Operator's bootstrap Admins. Only an Admin
+ * may invite it: an Invitation from anyone else would be found first at
+ * sign-in and make them a User without the Admin role.
+ */
+export const isInitialAdminEmail = (env: Env, email: string) =>
+  initialAdminEmails(env).includes(normalizeEmail(email))
+
 export function pendingInvitation(db: Queryable, email: string) {
   return db.oneOrNone<Invitation>(
     `select id, email, starting_mana, role from invitations
