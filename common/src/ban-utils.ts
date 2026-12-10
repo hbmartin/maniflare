@@ -99,6 +99,7 @@ export function getBanTypesForAction(action: string): BanType[] {
     removeLiquidity: ['trading'],
     addLiquidity: ['trading'],
     editComment: ['posting'],
+    invite: ['posting'],
     review: ['posting'],
     addTopic: ['marketControl'],
     // Poll voting affects market outcome (trading), market structure (marketControl), and is a form of participation (posting)

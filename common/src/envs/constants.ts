@@ -107,6 +107,7 @@ export const RESERVED_PATHS = [
   'groups',
   'help',
   'home',
+  'invite',
   'jobboard',
   'jobs',
   'jobsboard',
