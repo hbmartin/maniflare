@@ -1,0 +1,76 @@
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+
+import ts from 'typescript'
+
+const inputPath = 'wrangler.jsonc'
+const outputPath = '.wrangler-production.json'
+const variable = 'MANIFLARE_PRODUCTION_OVERRIDES'
+const domainLabel = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
+const overridePatterns = {
+  accountId: /^[a-f0-9]{32}$/i,
+  hostname: new RegExp(
+    `^(?=.{3,253}$)(?:${domainLabel}\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$`
+  ),
+  databaseId: /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,
+  kvNamespaceId: /^[a-f0-9]{32}$/i,
+  mediaBucketName: /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/,
+}
+
+function readOverrides() {
+  const raw = process.env[variable]
+  if (!raw) throw new Error(`Set the Cloudflare Build variable ${variable}.`)
+
+  let overrides
+  try {
+    overrides = JSON.parse(raw)
+  } catch {
+    throw new Error(`${variable} must contain valid JSON.`)
+  }
+  if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)) {
+    throw new Error(`${variable} must contain a JSON object.`)
+  }
+  if (
+    Object.keys(overrides).some((key) => !Object.hasOwn(overridePatterns, key))
+  ) {
+    throw new Error(`${variable} contains an unexpected field.`)
+  }
+  for (const [key, pattern] of Object.entries(overridePatterns)) {
+    if (typeof overrides[key] !== 'string' || !pattern.test(overrides[key])) {
+      throw new Error(`${variable}.${key} is missing or invalid.`)
+    }
+  }
+  return overrides
+}
+
+function getBinding(bindings, name) {
+  const binding = bindings?.find((entry) => entry.binding === name)
+  if (!binding) throw new Error(`${inputPath} is missing the ${name} binding.`)
+  return binding
+}
+
+try {
+  rmSync(outputPath, { force: true })
+  const { accountId, hostname, databaseId, kvNamespaceId, mediaBucketName } =
+    readOverrides()
+  const { config, error } = ts.parseConfigFileTextToJson(
+    inputPath,
+    readFileSync(inputPath, 'utf8')
+  )
+  if (error) throw new Error(`${inputPath} could not be parsed.`)
+
+  config.account_id = accountId
+  config.workers_dev = false
+  config.preview_urls = false
+  config.routes = [{ pattern: hostname, custom_domain: true }]
+  config.vars = { ...config.vars, INSTANCE_URL: `https://${hostname}` }
+  getBinding(config.d1_databases, 'DB').database_id = databaseId
+  getBinding(config.kv_namespaces, 'KV').id = kvNamespaceId
+  getBinding(config.r2_buckets, 'MEDIA').bucket_name = mediaBucketName
+
+  writeFileSync(outputPath, `${JSON.stringify(config, null, 2)}\n`, {
+    mode: 0o600,
+  })
+} catch (error) {
+  console.error(error.message)
+  process.exitCode = 1
+}

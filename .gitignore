@@ -11,6 +11,7 @@ mantic-markets-firebase-adminsdk*.json
 .env.local
 # Cloudflare
 .wrangler
+/.wrangler-production.json
 .open-next
 .dev.vars
 .dev.vars.*
