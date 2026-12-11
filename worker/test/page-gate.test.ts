@@ -30,6 +30,12 @@ describe('the page gate', () => {
     )
   })
 
+  it('never sends a visitor back to a step of signing in', () => {
+    expect(
+      signInRedirect(page('/onboarding?next=%2Fhome'))?.headers.get('location')
+    ).toBe('https://maniflare.test/sign-in')
+  })
+
   it('lets through the sign-in page, and a request with a session cookie', () => {
     expect(signInRedirect(page('/sign-in'))).toBeUndefined()
     for (const name of [

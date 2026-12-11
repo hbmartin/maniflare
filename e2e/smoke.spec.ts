@@ -141,8 +141,8 @@ async function fillUntilEnabled(
   }).toPass({ timeout: 15_000 })
 }
 
-async function signIn(page: Page, email: string) {
-  await page.goto('/')
+async function signIn(page: Page, email: string, from = '/') {
+  await page.goto(from)
   await expect(page).toHaveURL(/\/sign-in/)
   const seen = codesSentTo(email)
   await fillUntilEnabled(page, 'Email', email, 'Email me a code')
@@ -151,11 +151,31 @@ async function signIn(page: Page, email: string) {
   await page.getByRole('button', { name: 'Sign in' }).click()
 }
 
-async function onboard(page: Page, username: string) {
+/**
+ * Each sign-in step replaced its own history entry, so the page signed in
+ * to is the tab's first page of ours, with no sign-in form to go back to.
+ */
+async function expectFirstPageOfTab(page: Page) {
+  const index = await page.evaluate(
+    () =>
+      (
+        window as unknown as {
+          navigation: { currentEntry: { index: number } }
+        }
+      ).navigation.currentEntry.index
+  )
+  expect(index).toBe(0)
+}
+
+async function onboard(
+  page: Page,
+  username: string,
+  landsOn: RegExp = /\/home/
+) {
   await expect(page).toHaveURL(/\/onboarding/)
   await fillUntilEnabled(page, 'Username', username, 'Join')
   await page.getByRole('button', { name: 'Join' }).click()
-  await expect(page).toHaveURL(/\/home/)
+  await expect(page).toHaveURL(landsOn)
 }
 
 test('sign in, invite, create a market, bet, and see it live', async ({
@@ -414,6 +434,21 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   await member.getByRole('button', { name: 'Join' }).click()
   await expect(member).toHaveURL((url) => url.pathname === marketPath)
 
+  await test.step('signing in leaves no sign-in page to go back to', async () => {
+    await expectFirstPageOfTab(member)
+    await expect(
+      member.getByRole('link', { name: 'Back to home' })
+    ).toBeVisible()
+    await member.goBack()
+    await expect(member).not.toHaveURL(/\/(sign-in|onboarding)/)
+    // A member who opens a sign-in step anyway is sent on.
+    await member.goto(`/sign-in?next=${encodeURIComponent(marketPath)}`)
+    await expect(member).toHaveURL((url) => url.pathname === marketPath)
+    await member.goto('/onboarding')
+    await expect(member).toHaveURL(/\/home$/)
+    await member.goto(marketPath)
+  })
+
   await member.getByRole('button', { name: 'Bet YES' }).click()
   await member.getByRole('textbox', { name: 'Bet amount' }).fill('100')
   await member.getByRole('button', { name: /^Buy YES to win/ }).click()
@@ -472,8 +507,11 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     data: { email: adminEmail, role: 'admin', send: false },
   })
   expect(response.ok(), await response.text()).toBe(true)
-  await signIn(admin, adminEmail)
-  await onboard(admin, 'policy_admin')
+  // Opening a page signed out, typing the code and onboarding lands on that
+  // page, with nothing of the sign-in steps behind it.
+  await signIn(admin, adminEmail, '/operator')
+  await onboard(admin, 'policy_admin', /\/operator$/)
+  await expectFirstPageOfTab(admin)
 
   const updatePolicy = async (by: Page, policy: string) => {
     const response = await by.request.post(

@@ -3,37 +3,32 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import clsx from 'clsx'
+
+import { isAuthPage } from 'common/auth/auth-pages'
 import { Button, buttonClass, SizeType } from 'web/components/buttons/button'
 
-export function BackButton(props: {
-  className?: string
-  size?: SizeType
-  // Landing pages: when there is no Manifold page to go back to (a visitor
-  // arrived from a tweet or a search result), render a link to Home instead of
-  // calling history.back(), which would take them off-site or to about:blank.
-  homeFallback?: boolean
-}) {
-  const { className, size, homeFallback } = props
+/**
+ * Back to the page before this one, when that is a page of ours. When there
+ * is none (the visitor opened a link from an email or a chat, or signed in on
+ * the way here), a link to Home, rather than going back off-site, to
+ * about:blank, or to the sign-in form.
+ */
+export function BackButton(props: { className?: string; size?: SizeType }) {
+  const { className, size } = props
   const router = useRouter()
   const [mode, setMode] = useState<'back' | 'home' | 'hidden'>('hidden')
 
   // Can't put this in a useMemo to avoid the page jump else we'll get hydration errors.
   useEffect(() => {
-    if (typeof window === 'undefined') return
-    if (homeFallback) {
-      setMode(hasInSiteHistory() ? 'back' : 'home')
-    } else {
-      setMode(window.history.length > 1 ? 'back' : 'hidden')
-    }
-  }, [homeFallback])
+    setMode(previousPageIsOurs(historyHere()) ? 'back' : 'home')
+  }, [])
 
   if (mode === 'hidden') return null
 
   if (mode === 'home') {
     return (
       <Link
-        // "/" sends signed-in users on to /home and shows everyone else the
-        // landing page.
+        // "/" sends members on to /home.
         href="/"
         className={clsx(
           buttonClass(size ?? 'md', 'gray-white'),
@@ -42,7 +37,7 @@ export function BackButton(props: {
         )}
       >
         <ArrowLeftIcon className="h-5 w-5" aria-hidden />
-        <div className="sr-only">Home</div>
+        <div className="sr-only">Back to home</div>
       </Link>
     )
   }
@@ -60,25 +55,59 @@ export function BackButton(props: {
   )
 }
 
-// Whether the previous history entry is a Manifold page. history.length can't
-// tell: a tab opened from a tweet has a length of 2 with an off-site entry
-// behind it. The Navigation API lists only same-origin entries, so a current
-// index above 0 means there is one of ours to return to. Where it is missing,
-// fall back to a same-origin referrer (a full-page navigation from Manifold).
-function hasInSiteHistory(): boolean {
-  const navigation = (
-    window as unknown as {
-      navigation?: { currentEntry?: { index?: number } | null }
-    }
-  ).navigation
-  const index = navigation?.currentEntry?.index
-  if (typeof index === 'number' && index >= 0) return index > 0
+export type HistoryHere = {
+  /** This page's place among the tab's entries on our origin, if known. */
+  index?: number
+  /** The URL of the entry before it, when the Navigation API gives it. */
+  previousUrl?: string
+  referrer: string
+  origin: string
+}
+
+/**
+ * Whether the tab's previous entry is one of our pages worth going back to:
+ * not another site, and not a step of signing in. history.length can't tell:
+ * a tab opened from a tweet has a length of 2 with an off-site entry behind
+ * it. The Navigation API lists only same-origin entries, so an index above 0
+ * means there is one of ours, and its URL says which. Where it is missing,
+ * the referrer stands in (a full-page load from one of our pages). A page
+ * reached from sign-in has it as its referrer even though sign-in replaced
+ * its own history entry, so sign-in never counts.
+ */
+export function previousPageIsOurs(here: HistoryHere): boolean {
+  const { index, previousUrl, referrer, origin } = here
+  if (index !== undefined && index >= 0)
+    return index > 0 && (!previousUrl || isOurPage(previousUrl, origin))
+  return !!referrer && isOurPage(referrer, origin)
+}
+
+const isOurPage = (url: string, origin: string) => {
   try {
-    return (
-      !!document.referrer &&
-      new URL(document.referrer).origin === window.location.origin
-    )
+    const { origin: from, pathname } = new URL(url)
+    return from === origin && !isAuthPage(pathname)
   } catch {
     return false
+  }
+}
+
+type NavigationEntry = { index: number; url: string | null }
+type Navigation = {
+  currentEntry?: NavigationEntry | null
+  entries?: () => NavigationEntry[]
+}
+
+function historyHere(): HistoryHere {
+  const navigation = (window as unknown as { navigation?: Navigation })
+    .navigation
+  const index = navigation?.currentEntry?.index
+  const previous =
+    index !== undefined && index > 0
+      ? navigation?.entries?.()[index - 1]
+      : undefined
+  return {
+    index,
+    previousUrl: previous?.url ?? undefined,
+    referrer: document.referrer,
+    origin: window.location.origin,
   }
 }

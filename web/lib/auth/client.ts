@@ -1,11 +1,19 @@
 import { createAuthClient } from 'better-auth/react'
 import { emailOTPClient } from 'better-auth/client/plugins'
 
+import { isOnboardingError } from 'common/api/utils'
+import {
+  onboardingPath,
+  safeNext,
+  SIGN_IN_PATH,
+  signInPath,
+} from 'common/auth/auth-pages'
 import {
   AUTOMATIC_SIGN_IN_HEADER,
   SIGN_IN_CONFIRMATION_REQUIRED,
   SIGN_IN_REQUEST_HEADER,
 } from 'common/auth/sign-in-link'
+import { api } from 'web/lib/api/api'
 import { forgetSignInRequest, rememberSignInRequest } from './sign-in-request'
 import { CACHED_USER_KEY } from './signed-in-user'
 
@@ -107,27 +115,46 @@ export async function signInWithCode(
   } catch {}
 }
 
-/** The sign-in page, coming back to `next` (this page by default). */
-export function signInUrl(next?: string) {
-  const back =
-    next ??
-    (typeof window === 'undefined'
-      ? undefined
-      : window.location.pathname + window.location.search)
-  return back && back !== '/' && !back.startsWith('/sign-in')
-    ? `/sign-in?next=${encodeURIComponent(back)}`
-    : '/sign-in'
+// Going into and out of signing in. Each step replaces the page it leaves in
+// the tab's history: the sign-in and onboarding pages are never left behind
+// to go back to, and neither is a page that only sent its visitor to them.
+// Back from the page a visitor signed in to goes where they were before.
+const go = (path: string) => window.location.replace(path)
+
+const here = () => window.location.pathname + window.location.search
+
+/** Goes to sign-in, to come back to `next` (this page by default). */
+export function goToSignIn(next = here()) {
+  go(signInPath(next))
 }
 
-/** Goes to the sign-in page, to come back here once signed in. */
-export function goToSignIn(next?: string) {
-  window.location.href = signInUrl(next)
+/** Sends an invitee to pick a username, then on to `next` (this page). */
+export function goToOnboarding(next = here()) {
+  go(onboardingPath(next))
+}
+
+/**
+ * Once signed in: on to `next`, by way of onboarding for an invitee. Throws
+ * if the API can't say which, for the page to offer to try again.
+ */
+export async function finishSignIn(next: unknown) {
+  go((await needsOnboarding()) ? onboardingPath(next) : safeNext(next))
+}
+
+/** On from the sign-in page to `path`, for a visitor signed in already. */
+export function leaveSignIn(path: string) {
+  go(path)
+}
+
+/** Once the invitee has a username: on to `next`. */
+export function finishOnboarding(next: unknown) {
+  go(safeNext(next))
 }
 
 /** Ends the session, forgets the cached User, and goes to sign-in. */
 export async function signOut() {
   await endSession()
-  window.location.href = '/sign-in'
+  go(SIGN_IN_PATH)
 }
 
 /**
@@ -138,7 +165,18 @@ export async function signOut() {
  */
 export async function leaveDeadSession() {
   await endSession()
-  window.location.href = signInUrl()
+  go(signInPath(here()))
+}
+
+/** Whether the signed-in email is an invitee's, with no account yet. */
+async function needsOnboarding() {
+  try {
+    await api('me', {})
+    return false
+  } catch (e) {
+    if (isOnboardingError(e)) return true
+    throw e
+  }
 }
 
 // better-auth's sign-out clears the session cookie even when the session is

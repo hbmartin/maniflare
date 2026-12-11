@@ -6,11 +6,14 @@ import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { Input } from 'web/components/widgets/input'
 import { api } from 'web/lib/api/api'
-import { signOut } from 'web/lib/auth/client'
-import { safeNext } from 'common/auth/sign-in-link'
+import { onboardingPageProps } from 'web/lib/api/server-api'
+import { finishOnboarding, signOut } from 'web/lib/auth/client'
 
 // An invitee's first sign-in: they pick a username, which makes their
 // account and grants the mana their Invitation set aside.
+
+// A member who already has a username goes straight on.
+export const getServerSideProps = onboardingPageProps
 
 export default function OnboardingPage() {
   const router = useRouter()
@@ -28,7 +31,7 @@ export default function OnboardingPage() {
         username: username.trim(),
         name: name.trim() || undefined,
       })
-      window.location.href = safeNext(router.query.next)
+      finishOnboarding(router.query.next)
     } catch (err) {
       setError(errorMessage(err))
       setBusy(false)

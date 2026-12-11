@@ -1,0 +1,60 @@
+import { APIError, isOnboardingError } from 'common/api/utils'
+import { isAuthPage, onboardingPath, safeNext, signInPath } from './auth-pages'
+
+describe('where to go once signed in', () => {
+  it('is a page on this site', () => {
+    for (const path of ['/home', '/alice/market?tab=bets', '/a#b'])
+      expect(safeNext(path)).toBe(path)
+  })
+
+  it('is home instead of another site or a step of signing in', () => {
+    for (const next of [
+      '//evil.com',
+      '/\\evil.com',
+      'https://evil.com',
+      '/sign-in',
+      '/sign-in?next=%2Fhome',
+      '/onboarding?next=%2Fhome',
+      '',
+      undefined,
+      ['/home'],
+    ])
+      expect(safeNext(next)).toBe('/')
+  })
+})
+
+describe('the sign-in and onboarding addresses', () => {
+  it('carry where to go back to', () => {
+    expect(signInPath('/alice/will-it-rain?tab=bets')).toBe(
+      '/sign-in?next=%2Falice%2Fwill-it-rain%3Ftab%3Dbets'
+    )
+    expect(onboardingPath('/alice/market')).toBe(
+      '/onboarding?next=%2Falice%2Fmarket'
+    )
+  })
+
+  it('leave out home, other sites and the sign-in steps', () => {
+    for (const next of ['/', '//evil.com', '/onboarding?next=%2Fa', undefined])
+      expect(signInPath(next)).toBe('/sign-in')
+    expect(onboardingPath('/sign-in?next=%2Fa')).toBe('/onboarding')
+  })
+
+  it('are the sign-in steps', () => {
+    expect(isAuthPage('/sign-in')).toBe(true)
+    expect(isAuthPage('/onboarding?next=%2Fa')).toBe(true)
+    expect(isAuthPage('/home')).toBe(false)
+  })
+})
+
+describe("the API's answer to an invitee without a username", () => {
+  it('is a 403 that says so', () => {
+    expect(
+      isOnboardingError(new APIError(403, 'Pick', { onboarding: true }))
+    ).toBe(true)
+    expect(
+      isOnboardingError(new APIError(403, 'This account is deactivated'))
+    ).toBe(false)
+    expect(isOnboardingError(new APIError(401, 'Sign in'))).toBe(false)
+    expect(isOnboardingError(new Error('Pick'))).toBe(false)
+  })
+})
