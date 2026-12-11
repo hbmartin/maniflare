@@ -90,4 +90,9 @@ run any job from **Admin → Scheduled jobs**.
 
 The bundle check runs on Linux and macOS.
 
+The browser suite starts with all branding overrides enabled. To run its
+signed-out branding check with the defaults or with a custom description and
+unavailable images, set `E2E_BRANDING=default` or `E2E_BRANDING=partial` and
+run `pnpm test:e2e -g 'renders instance branding before hydration'`.
+
 The pre-commit hook runs ESLint and Prettier on staged files.

@@ -156,6 +156,33 @@ the edge rule or resolve the DNS or certificate issue before proceeding.
 | `UNSUBSCRIBE_SIGNING_KEY` | secret, optional | Signs unsubscribe links. Without it they are signed with a key derived from `BETTER_AUTH_SECRET`.                                                                                                                                        |
 | `EMAIL_DELIVERY`          | local override   | The local dev and test commands set `log` to write email to Wrangler’s output.                                                                                                                                                           |
 
+### Branding
+
+Set any of these Worker variables under `vars` in `wrangler.jsonc`. Each
+setting falls back to the instance's default when empty or omitted.
+
+| Variable                | Value                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------- |
+| `INSTANCE_NAME`         | Display name for the site and emails.                                         |
+| `INSTANCE_DESCRIPTION`  | Default page and link-preview description. Individual pages can override it.  |
+| `INSTANCE_LOGO_FILE`    | PNG or WebP filename for sign-in, onboarding and navigation.                  |
+| `INSTANCE_FAVICON_FILE` | PNG or ICO filename for the browser tab.                                      |
+| `INSTANCE_ACCENT_COLOR` | Six-digit hex color such as `#006c67`. The app derives light and dark shades. |
+
+Upload the files to the R2 bucket bound as `MEDIA`. For a file at
+`branding/community.png`, set the corresponding variable to `community.png`.
+Filenames start with a letter or number and can contain letters, numbers,
+periods, dashes, and underscores. The Worker serves the selected files at
+`/media/branding/logo` and `/media/branding/favicon`, including on the signed-out
+page. Keep the bucket private. To replace an image without changing the Worker
+configuration, upload its replacement to the same object key and reload the page.
+
+For the production build that generates its Wrangler config from
+`MANIFLARE_PRODUCTION_OVERRIDES`, put the desired Worker variable names and
+string values in the optional `branding` object. These values take precedence
+over `wrangler.jsonc`. To restore the defaults, remove the overrides from
+your deployment configuration and redeploy.
+
 ## Running it
 
 - **Scheduled jobs** run from a cron trigger every minute; the long ones run

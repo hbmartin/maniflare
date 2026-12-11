@@ -428,6 +428,8 @@ module.exports = {
           800: 'rgb(var(--color-primary-800) / <alpha-value>)',
           900: 'rgb(var(--color-primary-900) / <alpha-value>)',
           950: 'rgb(var(--color-primary-950) / <alpha-value>)',
+          'solid-hover':
+            'rgb(var(--color-primary-solid-hover) / <alpha-value>)',
         },
         gray: {
           50: 'hsl(240, 40%, 98%)',

@@ -82,7 +82,10 @@ export function buttonClass(size: SizeType, color: ColorType) {
     ],
     color === 'violet' && [solid, 'bg-violet-500 hover:bg-violet-700'],
     color === 'sky-outline' && [outline, 'text-sky-500 hover:bg-sky-500'],
-    color === 'indigo' && [solid, 'bg-primary-500 hover:bg-primary-600'],
+    color === 'indigo' && [
+      solid,
+      'bg-primary-500 hover:bg-primary-solid-hover',
+    ],
     color === 'indigo-outline' && [
       outline,
       'text-primary-600 hover:bg-primary-600',
