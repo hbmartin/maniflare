@@ -392,8 +392,10 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     await expect(
       user.getByText('@invite', { exact: true }).first()
     ).toBeVisible()
-    await user.getByRole('button', { name: /More$/ }).click()
-    await user.getByText('Invitations', { exact: true }).click()
+    await user
+      .getByRole('navigation', { name: 'Sidebar' })
+      .getByRole('link', { name: 'Invites', exact: true })
+      .click()
     await expect(user).toHaveURL(/\/me\/invitations/)
     await expect(user.getByText(nomineeEmail, { exact: true })).toBeVisible()
     await expect(user.getByRole('button', { name: 'Withdraw' })).toBeEnabled()
