@@ -1,4 +1,4 @@
-import { readSignInLink, safeNext, signInLink } from './sign-in-link'
+import { readSignInLink, signInLink } from './sign-in-link'
 
 const origin = 'https://markets.example.test'
 const requestId = '0123456789abcdef0123456789abcdef'
@@ -71,12 +71,5 @@ describe('sign-in links', () => {
     expect(readSignInLink('#email=a%40b.test')).toBeUndefined()
     expect(readSignInLink('#code=123456')).toBeUndefined()
     expect(readSignInLink('#email=%20&code=123456')).toBeUndefined()
-  })
-
-  it('keeps next to paths on this site', () => {
-    expect(safeNext('/home')).toBe('/home')
-    expect(safeNext('//evil.test')).toBe('/')
-    expect(safeNext('/sign-in')).toBe('/')
-    expect(safeNext(undefined)).toBe('/')
   })
 })

@@ -2,18 +2,16 @@ import { useRouter } from 'next/router'
 import { FormEvent, useEffect, useRef, useState } from 'react'
 
 import { useEvent } from 'client-common/hooks/use-event'
-import { APIError } from 'common/api/utils'
-import {
-  readSignInLink,
-  safeNext,
-  type SignInLink,
-} from 'common/auth/sign-in-link'
+import { safeNext } from 'common/auth/auth-pages'
+import { readSignInLink, type SignInLink } from 'common/auth/sign-in-link'
 import { AuthCard, errorMessage } from 'web/components/auth/auth-card'
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { Input } from 'web/components/widgets/input'
-import { api } from 'web/lib/api/api'
+import { signInPageProps } from 'web/lib/api/server-api'
 import {
+  finishSignIn,
+  leaveSignIn,
   sendSignInCode,
   SignInConfirmationRequired,
   signInWithCode,
@@ -29,7 +27,10 @@ import { takeMatchingSignInRequest } from 'web/lib/auth/sign-in-request'
 const LINK_FAILED =
   "That sign-in link didn't work. It may have been used already or expired. Email yourself a new code."
 
-export default function SignInPage() {
+export const getServerSideProps = signInPageProps
+
+export default function SignInPage(props: { continueTo: string | null }) {
+  const { continueTo } = props
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
@@ -40,6 +41,8 @@ export default function SignInPage() {
   const [confirmation, setConfirmation] = useState<SignInLink>()
   const [linkEmail, setLinkEmail] = useState<string>()
   const [signedInNext, setSignedInNext] = useState<string>()
+  // Signed in already, and on the way on unless a sign-in link turns up.
+  const [goingOn, setGoingOn] = useState(continueTo !== null)
   const inFlight = useRef(false)
   const signedIn = useRef(false)
   const receivedLink = useRef(false)
@@ -49,9 +52,7 @@ export default function SignInPage() {
   const continueAfterSignIn = async (destination: string) => {
     signedIn.current = true
     setSignedInNext(destination)
-    window.location.href = (await needsOnboarding())
-      ? onboardingUrl(destination)
-      : destination
+    await finishSignIn(destination)
   }
 
   const run = async (step: () => Promise<void>) => {
@@ -108,11 +109,11 @@ export default function SignInPage() {
   })
 
   useEffect(() => {
-    let active = true
     const readFragment = () => {
       const fragment = takeSignInFragment()
       if (!fragment) return
       receivedLink.current = true
+      setGoingOn(false)
       const link = readSignInLink(fragment)
       if (link) openLink(link)
     }
@@ -120,32 +121,14 @@ export default function SignInPage() {
     readFragment()
     window.addEventListener('hashchange', readFragment)
     router.events.on('hashChangeComplete', readFragment)
-    if (!receivedLink.current) {
-      // Preserve the usual redirect for a pending invitee visiting directly.
-      void needsOnboarding()
-        .then((onboarding) => {
-          if (
-            active &&
-            onboarding &&
-            !receivedLink.current &&
-            !inFlight.current
-          ) {
-            const values = new URLSearchParams(location.search).getAll('next')
-            location.href = onboardingUrl(
-              safeNext(values.length === 1 && values[0])
-            )
-          }
-        })
-        .catch(() => {
-          // A signed-out visitor can use the sign-in form.
-        })
-    }
+    // Signed in already (back to this page, or a bookmark of it), and no
+    // link to sign in with afresh: straight on, to onboarding for an invitee.
+    if (!receivedLink.current && continueTo !== null) leaveSignIn(continueTo)
     return () => {
-      active = false
       window.removeEventListener('hashchange', readFragment)
       router.events.off('hashChangeComplete', readFragment)
     }
-  }, [openLink, router.events])
+  }, [openLink, router.events, continueTo])
 
   const sendCode = (e: FormEvent) => {
     e.preventDefault()
@@ -165,7 +148,11 @@ export default function SignInPage() {
 
   return (
     <AuthCard title="Sign in">
-      {signedInNext !== undefined ? (
+      {goingOn ? (
+        <p className="text-ink-700 text-sm" role="status">
+          You&apos;re signed in. Taking you on…
+        </p>
+      ) : signedInNext !== undefined ? (
         <Button
           size="lg"
           loading={busy}
@@ -262,23 +249,4 @@ export default function SignInPage() {
       )}
     </AuthCard>
   )
-}
-
-const onboardingUrl = (next: string) =>
-  next === '/' ? '/onboarding' : `/onboarding?next=${encodeURIComponent(next)}`
-
-/** Whether the signed-in email is an invitee's, with no account yet. */
-async function needsOnboarding() {
-  try {
-    await api('me', {})
-    return false
-  } catch (error) {
-    if (
-      error instanceof APIError &&
-      error.code === 403 &&
-      (error.details as { onboarding?: boolean } | undefined)?.onboarding
-    )
-      return true
-    throw error
-  }
 }

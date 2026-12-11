@@ -6,7 +6,17 @@ import type {
 
 import { inProcessApi } from 'common/api/in-process'
 import { API, type APIPath } from 'common/api/schema'
-import { APIError, type ErrorCode } from 'common/api/utils'
+import {
+  APIError,
+  isOnboardingError,
+  type ErrorCode,
+} from 'common/api/utils'
+import {
+  onboardingPath,
+  safeNext,
+  signInPath,
+} from 'common/auth/auth-pages'
+import { cookieHeaderHasSession } from 'common/auth/session-cookie'
 import { appendQuery, formatApiCall, type ApiCaller } from 'common/util/api'
 
 // The API for a page rendered on the server: the same endpoints the browser
@@ -76,18 +86,73 @@ export function withServerApi<P extends Record<string, any>>(
       return await fn(ctx, serverApi(ctx))
     } catch (error) {
       if (!(error instanceof APIError)) throw error
-      if (error.code === 401)
-        return redirect(
-          `/sign-in?next=${encodeURIComponent(ctx.resolvedUrl ?? '/')}`
-        )
-      if (
-        error.code === 403 &&
-        (error.details as { onboarding?: boolean } | undefined)?.onboarding
-      )
-        return redirect('/onboarding')
+      if (error.code === 401) return redirect(signInPath(ctx.resolvedUrl))
+      if (isOnboardingError(error))
+        return redirect(onboardingPath(ctx.resolvedUrl))
       if (error.code === 404) return { notFound: true }
       throw error
     }
+  }
+}
+
+/**
+ * The sign-in page's getServerSideProps: for a visitor who is signed in
+ * already (they came back to the page, or kept a bookmark of it), where to
+ * go on to instead of the form: `next`, or onboarding first for an invitee.
+ * The page goes on by itself rather than being redirected here: only it can
+ * see a sign-in link's fragment, which signs in afresh and carries its own
+ * `next`.
+ */
+export const signInPageProps: GetServerSideProps<{
+  continueTo: string | null
+}> = async (ctx) => {
+  ctx.res.setHeader('Cache-Control', 'private, no-store')
+  const { next } = ctx.query
+  const session = await sessionOf(ctx)
+  const continueTo =
+    session === 'member'
+      ? safeNext(next)
+      : session === 'invitee'
+      ? onboardingPath(next)
+      : null
+  return { props: { continueTo } }
+}
+
+/**
+ * The onboarding page's getServerSideProps: a member who has a username
+ * already goes on to `next`, and a visitor whose session has ended signs in
+ * again, which brings an invitee back here on the way to `next`.
+ */
+export const onboardingPageProps: GetServerSideProps = async (ctx) => {
+  ctx.res.setHeader('Cache-Control', 'private, no-store')
+  const { next } = ctx.query
+  switch (await sessionOf(ctx)) {
+    case 'member':
+      return redirect(safeNext(next))
+    case 'none':
+      return redirect(signInPath(next))
+    default:
+      return { props: {} }
+  }
+}
+
+/**
+ * What the API makes of the request's session. The cookie alone can't say:
+ * trusting it would send a visitor whose session has ended round between
+ * sign-in and the page they were going to.
+ */
+async function sessionOf(
+  ctx: GetServerSidePropsContext
+): Promise<'member' | 'invitee' | 'none' | 'unknown'> {
+  if (!cookieHeaderHasSession(ctx.req.headers.cookie)) return 'none'
+  try {
+    await serverApi(ctx)('me', {})
+    return 'member'
+  } catch (error) {
+    if (isOnboardingError(error)) return 'invitee'
+    if (error instanceof APIError && error.code === 401) return 'none'
+    // A deactivated account, or the API failing: the page shows as it is.
+    return 'unknown'
   }
 }
 

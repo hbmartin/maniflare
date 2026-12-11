@@ -108,6 +108,12 @@ test('keeps the destination when a pending invitee opens a link', async ({
       json: { message: 'Pick a username', details: { onboarding: true } },
     })
   )
+  // The API doesn't know this session, so the real onboarding page would
+  // send the visitor to sign in again: only where the link goes matters.
+  await page.route(
+    (url) => url.pathname === '/onboarding',
+    (route) => route.fulfill({ contentType: 'text/html', body: '' })
+  )
   let finishVerification!: () => void
   const verifying = new Promise<void>((resolve) => {
     finishVerification = resolve

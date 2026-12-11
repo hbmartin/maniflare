@@ -3,7 +3,8 @@ import { createContext, ReactNode, useEffect, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
 import { trackUserChanges } from 'client-common/hooks/use-websocket-user'
-import { APIError } from 'common/api/utils'
+import { APIError, isOnboardingError } from 'common/api/utils'
+import { isAuthPage } from 'common/auth/auth-pages'
 import { safeJsonParse } from 'common/util/json'
 import {
   type PrivateUser,
@@ -15,6 +16,7 @@ import { useStateCheckEquality } from 'web/hooks/use-state-check-equality'
 import { useWebsocketPrivateUser, useWebsocketUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 import { useRefreshAllClients } from 'web/hooks/use-refresh-all-clients'
+import { goToOnboarding } from 'web/lib/auth/client'
 import { CACHED_USER_KEY, setSignedInUserId } from 'web/lib/auth/signed-in-user'
 import { safeLocalStorage } from 'web/lib/util/local'
 import { Row } from './layout/row'
@@ -143,12 +145,8 @@ async function loadSignedInUser(): Promise<
   } catch (e) {
     if (!(e instanceof APIError)) throw e
     if (e.code === 401) return null
-    if (
-      e.code === 403 &&
-      (e.details as { onboarding?: boolean } | undefined)?.onboarding
-    ) {
-      if (window.location.pathname !== '/onboarding')
-        window.location.href = '/onboarding'
+    if (isOnboardingError(e)) {
+      if (!isAuthPage(window.location.pathname)) goToOnboarding()
       return undefined
     }
     throw e

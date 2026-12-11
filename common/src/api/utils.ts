@@ -24,6 +24,12 @@ export class APIError extends Error {
   }
 }
 
+/** The API's answer to a signed-in invitee who has no username yet. */
+export const isOnboardingError = (e: unknown): boolean =>
+  e instanceof APIError &&
+  e.code === 403 &&
+  !!(e.details as { onboarding?: boolean } | undefined)?.onboarding
+
 export function pathWithPrefix(path: APIPath) {
   return API[path].visibility === 'public' ? `v0/${path}` : path
 }

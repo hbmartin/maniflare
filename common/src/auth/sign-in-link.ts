@@ -1,19 +1,10 @@
-import { isLocalPath } from 'common/util/safe-url'
+import { safeNext } from 'common/auth/auth-pages'
 
 // The link in a sign-in code email, which signs in with one click: the
 // sign-in page, with the email, the code and where to go next in the
 // fragment. Browsers never send a fragment to the server, so the code stays
 // out of request logs and Referer headers. The page reads it, drops it from
 // the address bar, and signs in with the code as if it had been typed.
-
-/** Where to go once signed in: a path on this site, or home. */
-export function safeNext(next: unknown) {
-  return isLocalPath(next) &&
-    !next.startsWith('/sign-in') &&
-    !next.startsWith('/onboarding')
-    ? next
-    : '/'
-}
 
 export const SIGN_IN_REQUEST_HEADER = 'x-maniflare-sign-in-request'
 export const AUTOMATIC_SIGN_IN_HEADER = 'x-maniflare-automatic-sign-in'
