@@ -8,12 +8,14 @@ import { AuthCard, errorMessage } from 'web/components/auth/auth-card'
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { Input } from 'web/components/widgets/input'
-import { signInPageProps } from 'web/lib/api/server-api'
+import { signInPageProps, type SignInPageProps } from 'web/lib/api/server-api'
 import {
+  canAutomaticallySignIn,
   finishSignIn,
   forgetCachedUser,
   leaveSignIn,
   sendSignInCode,
+  SignInAccountDenied,
   SignInCodeRejected,
   SignInConfirmationRequired,
   signedInDestination,
@@ -32,8 +34,8 @@ const LINK_FAILED =
 
 export const getServerSideProps = signInPageProps
 
-export default function SignInPage(props: { continueTo: string | null }) {
-  const { continueTo } = props
+export default function SignInPage(props: SignInPageProps) {
+  const { continueTo, session } = props
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
@@ -42,6 +44,7 @@ export default function SignInPage(props: { continueTo: string | null }) {
   const [error, setError] = useState<string>()
   const [linkNext, setLinkNext] = useState<string>()
   const [confirmation, setConfirmation] = useState<SignInLink>()
+  const [checkingLink, setCheckingLink] = useState(false)
   const [linkEmail, setLinkEmail] = useState<string>()
   const [signedInNext, setSignedInNext] = useState<string>()
   // Signed in already, and on the way on unless a sign-in link turns up.
@@ -78,32 +81,33 @@ export default function SignInPage(props: { continueTo: string | null }) {
     }
   }
 
-  const redeemLink = (link: SignInLink, automatic = false) =>
-    run(async () => {
-      setConfirmation(undefined)
-      setLinkEmail(link.email)
-      try {
-        await signInWithCode(link.email, link.code, automatic)
-      } catch (err) {
-        if (err instanceof SignInCodeRejected) {
-          setEmail(link.email)
-          setCode('')
-          setCodeSent(false)
-          setError(LINK_FAILED)
-        } else {
-          // Switching accounts needs a click. Any other failure (too many
-          // requests, the API or the network) may leave the code good, so
-          // the link stays to try again.
-          setConfirmation(link)
-          if (!(err instanceof SignInConfirmationRequired))
-            setError(errorMessage(err))
-        }
-        return
-      } finally {
-        setLinkEmail(undefined)
+  const redeemLink = async (link: SignInLink, automatic = false) => {
+    setConfirmation(undefined)
+    setLinkEmail(link.email)
+    try {
+      await signInWithCode(link.email, link.code, automatic)
+    } catch (err) {
+      if (
+        err instanceof SignInCodeRejected ||
+        err instanceof SignInAccountDenied
+      ) {
+        setEmail(link.email)
+        setCode('')
+        setCodeSent(false)
+        setError(err instanceof SignInCodeRejected ? LINK_FAILED : err.message)
+      } else {
+        // The server can also ask for confirmation if the session changed.
+        // Temporary failures may leave the code usable for a retry.
+        setConfirmation(link)
+        if (!(err instanceof SignInConfirmationRequired))
+          setError(errorMessage(err))
       }
-      await continueAfterSignIn(link.next)
-    })
+      return
+    } finally {
+      setLinkEmail(undefined)
+    }
+    await continueAfterSignIn(link.next)
+  }
 
   const openLink = useEvent((link: SignInLink): void => {
     receivedLink.current = true
@@ -116,20 +120,28 @@ export default function SignInPage(props: { continueTo: string | null }) {
     }
     setLinkNext(link.next)
     setError(undefined)
-    // A link this browser asked for signs straight in, unless someone was
-    // signed in when the page loaded: switching accounts takes a click, and
-    // an automatic try would only be refused, using up one of the few
-    // sign-in requests allowed a minute.
-    const requested = takeMatchingSignInRequest(link)
-    if (requested && continueTo === null) void redeemLink(link, true)
-    else setConfirmation(link)
+    if (!takeMatchingSignInRequest(link)) {
+      setConfirmation(link)
+      return
+    }
+    void run(async () => {
+      setConfirmation(undefined)
+      setCheckingLink(session !== 'none')
+      const automatic =
+        session === 'none' || (await canAutomaticallySignIn(link.email))
+      setCheckingLink(false)
+      if (queuedLink.current || window.location.pathname !== SIGN_IN_PATH)
+        return
+      if (automatic) await redeemLink(link, true)
+      else setConfirmation(link)
+    })
   })
 
   // No session: the profile cached for whoever was signed in here last
   // (their email, blocks and settings among it) goes too.
   useEffect(() => {
-    if (continueTo === null) forgetCachedUser()
-  }, [continueTo])
+    if (session === 'none') forgetCachedUser()
+  }, [session])
 
   useEffect(() => {
     const readFragment = () => {
@@ -237,13 +249,17 @@ export default function SignInPage(props: { continueTo: string | null }) {
         >
           Continue
         </Button>
+      ) : checkingLink ? (
+        <p className="text-ink-700 text-sm" role="status">
+          Checking your session…
+        </p>
       ) : linkEmail ? (
         <p className="text-ink-700 text-sm" role="status">
           Signing you in as {linkEmail}…
         </p>
       ) : confirmation ? (
         <Col className="gap-4">
-          <Button size="lg" onClick={() => redeemLink(confirmation)}>
+          <Button size="lg" onClick={() => run(() => redeemLink(confirmation))}>
             Sign in as {confirmation.email}
           </Button>
           <button

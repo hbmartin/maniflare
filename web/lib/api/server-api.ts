@@ -95,6 +95,13 @@ export function withServerApi<P extends Record<string, any>>(
   }
 }
 
+type PageSession = 'member' | 'invitee' | 'none' | 'unknown'
+
+export type SignInPageProps = {
+  continueTo: string | null
+  session: PageSession
+}
+
 /**
  * The sign-in page's getServerSideProps: for a visitor who is signed in
  * already (they came back to the page, or kept a bookmark of it), where to
@@ -103,9 +110,9 @@ export function withServerApi<P extends Record<string, any>>(
  * see a sign-in link's fragment, which signs in afresh and carries its own
  * `next`.
  */
-export const signInPageProps: GetServerSideProps<{
-  continueTo: string | null
-}> = async (ctx) => {
+export const signInPageProps: GetServerSideProps<SignInPageProps> = async (
+  ctx
+) => {
   ctx.res.setHeader('Cache-Control', 'private, no-store')
   const { next } = ctx.query
   const session = await sessionOf(ctx)
@@ -115,7 +122,7 @@ export const signInPageProps: GetServerSideProps<{
       : session === 'invitee'
       ? onboardingPath(next)
       : null
-  return { props: { continueTo } }
+  return { props: { continueTo, session } }
 }
 
 /**
@@ -143,7 +150,7 @@ export const onboardingPageProps: GetServerSideProps = async (ctx) => {
  */
 async function sessionOf(
   ctx: GetServerSidePropsContext
-): Promise<'member' | 'invitee' | 'none' | 'unknown'> {
+): Promise<PageSession> {
   if (!cookieHeaderHasSession(ctx.req.headers.cookie)) return 'none'
   try {
     await serverApi(ctx)('me', {})

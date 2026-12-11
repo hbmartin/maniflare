@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
+import { codesSentTo, nextCode, nextLink } from './codes'
+
 const EMAIL = 'member@example.test'
 const CODE = '654321'
 const NEXT = '/member/example?tab=bets'
@@ -22,23 +24,29 @@ async function expectScrubbed(page: Page) {
   expect(state).not.toContain(encodeURIComponent(EMAIL))
 }
 
-/** Asks for a code on the sign-in page, as a visitor who isn't signed in. */
+async function requestCodeFromPage(page: Page, email: string, next?: string) {
+  await page.goto(
+    next ? '/sign-in?next=' + encodeURIComponent(next) : '/sign-in'
+  )
+  const send = page.getByRole('button', { name: 'Email me a code' })
+  await expect(async () => {
+    await page.getByLabel('Email').fill(email)
+    await expect(send).toBeEnabled({ timeout: 1000 })
+  }).toPass()
+  const sent = page.waitForRequest(SEND_CODE)
+  await send.click()
+  await expect(page.getByLabel('Code')).toBeVisible()
+  return (await sent).headers()['x-maniflare-sign-in-request']
+}
+
+/** Asks for a code on the sign-in page with a mocked delivery. */
 async function requestCode(page: Page) {
   await page.route(me, (route) => route.fulfill({ status: 401, json: {} }))
   await page.route(SEND_CODE, (route) =>
     route.fulfill({ json: { success: true } })
   )
-  await page.goto('/sign-in')
-  const send = page.getByRole('button', { name: 'Email me a code' })
-  await expect(async () => {
-    await page.getByLabel('Email').fill(EMAIL)
-    await expect(send).toBeEnabled({ timeout: 1000 })
-  }).toPass()
-  const sent = page.waitForRequest(SEND_CODE)
-  await send.click()
-  const requestId = (await sent).headers()['x-maniflare-sign-in-request']
+  const requestId = await requestCodeFromPage(page, EMAIL)
   expect(requestId).toMatch(/^[a-f0-9]{32}$/)
-  await expect(page.getByLabel('Code')).toBeVisible()
   return requestId
 }
 
@@ -69,9 +77,8 @@ test('redeems a link opened in the tab that requested it', async ({ page }) => {
   await expect(page.getByText("That sign-in link didn't work.")).toBeVisible()
 })
 
-// Too many requests, or the API or network failing, leaves the code unused:
-// the link stays on the page to try again, and only a code the API turns
-// down sends the visitor back to the email form.
+// Temporary failures can leave the code usable. A rejected code sends the
+// visitor back to the email form.
 test('keeps the link when signing in fails for another reason', async ({
   page,
 }) => {
@@ -107,6 +114,69 @@ test('keeps the link when signing in fails for another reason', async ({
   await expect(page.getByLabel('Email')).toHaveValue(EMAIL)
   expect(verifications).toBe(3)
 })
+
+test('retries a bodyless server failure with the same code', async ({
+  page,
+}) => {
+  const submissions: unknown[] = []
+  await page.route(VERIFY_CODE, (route) => {
+    submissions.push(route.request().postDataJSON())
+    return submissions.length === 1
+      ? route.fulfill({ status: 503 })
+      : route.fulfill({ json: { user: { email: EMAIL } } })
+  })
+  const requestId = await requestCode(page)
+  await page.route(me, (route) => route.fulfill({ json: {} }))
+  await page.route(
+    (url) => url.pathname === '/member/example',
+    (route) => route.fulfill({ contentType: 'text/html', body: '' })
+  )
+  await page.goto(signInLink(requestId))
+
+  await expect(
+    page.getByText('Sign-in is temporarily unavailable. Please try again.')
+  ).toBeVisible()
+  await page.getByRole('button', { name: `Sign in as ${EMAIL}` }).click()
+  await expect(page).toHaveURL(NEXT)
+  expect(submissions).toEqual([
+    { email: EMAIL, otp: CODE },
+    { email: EMAIL, otp: CODE },
+  ])
+})
+
+for (const { code, message } of [
+  {
+    code: 'SIGN_IN_INVITATION_REQUIRED',
+    message: 'This email has no invitation',
+  },
+  {
+    code: 'SIGN_IN_ACCOUNT_DEACTIVATED',
+    message: 'This account is deactivated',
+  },
+]) {
+  test(`returns to the email form after ${message.toLowerCase()}`, async ({
+    page,
+  }) => {
+    await page.route(VERIFY_CODE, (route) =>
+      route.fulfill({ status: 403, json: { code, message } })
+    )
+    const requestId = await requestCode(page)
+    await page.goto(signInLink(requestId))
+
+    await expect(
+      page.getByRole('alert').filter({ hasText: message })
+    ).toBeVisible()
+    await expect(page.getByLabel('Email')).toHaveValue(EMAIL)
+    await expect(
+      page.getByRole('button', { name: `Sign in as ${EMAIL}` })
+    ).toHaveCount(0)
+    const replacement = page.waitForRequest(SEND_CODE)
+    await page.getByRole('button', { name: 'Email me a code' }).click()
+    expect(new URL((await replacement).url()).searchParams.get('next')).toBe(
+      NEXT
+    )
+  })
+}
 
 test('confirms an unbound link and preserves next on a replacement request', async ({
   page,
@@ -169,21 +239,24 @@ test('keeps the destination when a pending invitee opens a link', async ({
     await verifying
     await route.fulfill({ json: { user: { email: EMAIL } } })
   })
-  await page.addInitScript(() => {
-    if (location.pathname === '/sign-in') {
-      localStorage.setItem('CACHED_USER_KEY_V2', 'previous profile')
-      localStorage.setItem('a preference', 'kept')
-    }
-  })
   await page.goto(signInLink())
+  const confirm = page.getByRole('button', { name: `Sign in as ${EMAIL}` })
+  await expect(confirm).toBeVisible()
+  await page.evaluate(() => {
+    localStorage.setItem('CACHED_USER_KEY_V2', 'previous profile')
+    localStorage.setItem('a preference', 'kept')
+  })
   const verification = page.waitForRequest(VERIFY_CODE)
-  await page.getByRole('button', { name: `Sign in as ${EMAIL}` }).click()
+  await confirm.click()
   try {
     await verification
     await expect(page.getByRole('status')).toHaveText(
       `Signing you in as ${EMAIL}…`
     )
     await expect(page).toHaveURL(/\/sign-in$/)
+    expect(
+      await page.evaluate(() => localStorage.getItem('CACHED_USER_KEY_V2'))
+    ).toBe('previous profile')
   } finally {
     finishVerification()
   }
@@ -216,4 +289,116 @@ test('forgets the cached profile when no one is signed in', async ({
   expect(await page.evaluate(() => localStorage.getItem('a preference'))).toBe(
     'kept'
   )
+})
+
+async function onboardLinkFixture(page: Page, username: string, next: string) {
+  const join = page.getByRole('button', { name: 'Join' })
+  await expect(async () => {
+    await page.getByLabel('Username').fill(username)
+    await expect(join).toBeEnabled({ timeout: 1000 })
+  }).toPass()
+  await join.click()
+  await expect(page).toHaveURL(next)
+}
+
+test('redeems a same-account link and confirms an account switch', async ({
+  browser,
+  baseURL,
+}) => {
+  const currentEmail = 'sign-in-current@e2e.test'
+  const switchEmail = 'sign-in-switch@e2e.test'
+  const next = '/home?from=sign-in-link'
+  const onboarding = '/onboarding?next=' + encodeURIComponent(next)
+  const current = await browser.newContext({
+    baseURL,
+    extraHTTPHeaders: { 'cf-connecting-ip': '10.0.2.1' },
+  })
+  try {
+    const currentPage = await current.newPage()
+    const seen = codesSentTo(currentEmail)
+    await requestCodeFromPage(currentPage, currentEmail, next)
+    await currentPage
+      .getByLabel('Code')
+      .fill(await nextCode(currentEmail, seen))
+    await currentPage
+      .getByRole('button', { name: 'Sign in', exact: true })
+      .click()
+    await expect(currentPage).toHaveURL(onboarding)
+    await onboardLinkFixture(currentPage, 'signinfixture', next)
+    const cookies = await current.cookies()
+
+    const cases = [
+      {
+        name: 'sign in to the same account',
+        email: currentEmail,
+        ip: '10.0.2.2',
+        automatic: true,
+      },
+      {
+        name: 'confirm the switch',
+        email: switchEmail,
+        ip: '10.0.2.3',
+        automatic: false,
+      },
+      {
+        name: 'confirm when the session lookup fails',
+        email: currentEmail,
+        ip: '10.0.2.4',
+        automatic: false,
+        sessionUnavailable: true,
+      },
+    ]
+    for (const { name, email, ip, automatic, sessionUnavailable } of cases) {
+      await test.step(name, async () => {
+        const requester = await browser.newContext({
+          baseURL,
+          extraHTTPHeaders: { 'cf-connecting-ip': ip },
+        })
+        try {
+          const requestPage = await requester.newPage()
+          const seen = codesSentTo(email)
+          await requestCodeFromPage(requestPage, email, next)
+          const link = await nextLink(email, seen)
+          await requestPage.close()
+          await requester.addCookies(cookies)
+
+          const linkPage = await requester.newPage()
+          if (sessionUnavailable) {
+            await linkPage.route(
+              (url) => url.pathname === '/api/auth/get-session',
+              (route) => route.fulfill({ status: 503 })
+            )
+          }
+          const headers: (string | undefined)[] = []
+          await linkPage.route(VERIFY_CODE, async (route) => {
+            headers.push(
+              route.request().headers()['x-maniflare-automatic-sign-in']
+            )
+            await route.continue()
+          })
+          await linkPage.goto(link)
+          if (!automatic) {
+            const confirm = linkPage.getByRole('button', {
+              name: `Sign in as ${email}`,
+            })
+            await expect(confirm).toBeVisible()
+            expect(headers).toEqual([])
+            await confirm.click()
+          }
+          await expect(linkPage).toHaveURL(
+            email === switchEmail ? onboarding : next
+          )
+          expect(headers).toEqual([automatic ? '1' : undefined])
+          const session = await linkPage.request.get('/api/auth/get-session')
+          expect(await session.json()).toMatchObject({ user: { email } })
+          if (email === switchEmail)
+            await onboardLinkFixture(linkPage, 'switchfixture', next)
+        } finally {
+          await requester.close()
+        }
+      })
+    }
+  } finally {
+    await current.close()
+  }
 })

@@ -9,6 +9,8 @@ import { safeNext } from 'common/auth/auth-pages'
 export const SIGN_IN_REQUEST_HEADER = 'x-maniflare-sign-in-request'
 export const AUTOMATIC_SIGN_IN_HEADER = 'x-maniflare-automatic-sign-in'
 export const SIGN_IN_CONFIRMATION_REQUIRED = 'SIGN_IN_CONFIRMATION_REQUIRED'
+export const SIGN_IN_INVITATION_REQUIRED = 'SIGN_IN_INVITATION_REQUIRED'
+export const SIGN_IN_ACCOUNT_DEACTIVATED = 'SIGN_IN_ACCOUNT_DEACTIVATED'
 
 export const isSignInRequestId = (value: unknown): value is string =>
   typeof value === 'string' && value.length === 32 && /^[a-f0-9]+$/.test(value)

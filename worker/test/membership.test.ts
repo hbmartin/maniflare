@@ -8,7 +8,9 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   AUTOMATIC_SIGN_IN_HEADER,
   readSignInLink,
+  SIGN_IN_ACCOUNT_DEACTIVATED,
   SIGN_IN_CONFIRMATION_REQUIRED,
+  SIGN_IN_INVITATION_REQUIRED,
   SIGN_IN_REQUEST_HEADER,
 } from 'common/auth/sign-in-link'
 import type { Env } from 'shared/runtime/env'
@@ -309,7 +311,10 @@ describe('membership', () => {
     expect(revoked.revokedTime).toEqual(expect.any(Number))
 
     const response = await verify('dave@example.test', code)
-    expect(response.ok).toBe(false)
+    expect(await json(response, 403)).toMatchObject({
+      code: SIGN_IN_INVITATION_REQUIRED,
+      message: 'This email has no invitation',
+    })
     expect(await authUserCount('dave@example.test')).toBe(0)
   })
 
@@ -353,7 +358,12 @@ describe('membership', () => {
     // The existing session no longer works,
     await json(await call('/api/v0/me', { cookie: bobCookie }), 403)
     // a code sent before Deactivation doesn't sign in,
-    expect((await verify('bob@example.test', code)).ok).toBe(false)
+    expect(
+      await json(await verify('bob@example.test', code), 403)
+    ).toMatchObject({
+      code: SIGN_IN_ACCOUNT_DEACTIVATED,
+      message: 'This account is deactivated',
+    })
     // and no new code is sent.
     const after = await requestCode('bob@example.test')
     await settle()
