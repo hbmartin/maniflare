@@ -88,6 +88,44 @@ export async function assertInvitable(
   throw new APIError(403, 'That email already belongs to a User')
 }
 
+const retryAtSql = `max(
+  coalesce(last_delivery_attempt_time, 0) + ${MINUTE_MS},
+  coalesce(last_sent_time, 0) + ${DAY_MS},
+  coalesce(delivery_retry_not_before_at, 0)
+)`
+
+// A revoked Invitation keeps its cooldown. Nothing settles a send that was
+// still unresolved at revocation, so count it as delivered: a day.
+const reinviteAtSql = `max(${retryAtSql}, case
+  when delivery_attempt_token is not null
+    then coalesce(last_delivery_attempt_time, 0) + ${DAY_MS}
+  else 0 end)`
+const revokedInvitationsSql = `from invitations
+  where invited_by_id = $1 and email = $2 and revoked_time is not null`
+
+/**
+ * Refuses a self-serve invite to an email until the inviter could have
+ * re-sent their revoked Invitation to it, so revoking can't skip a cooldown.
+ * Only the inviter's own Invitations count: the answer tells them nothing new.
+ */
+async function assertReinviteAllowed(
+  db: Queryable,
+  invitedById: string,
+  email: string
+) {
+  const row = await db.oneOrNone<{ retryAt: number | null }>(
+    `select max(${reinviteAtSql}) as "retryAt" ${revokedInvitationsSql}`,
+    [invitedById, email]
+  )
+  const retryAt = row?.retryAt
+  if (retryAt != null && retryAt > Date.now())
+    throw new APIError(
+      429,
+      'You invited that email recently. Please wait before inviting it again.',
+      { retryAt }
+    )
+}
+
 export async function createInvitation(
   db: Queryable,
   invitedById: string,
@@ -95,16 +133,27 @@ export async function createInvitation(
   opts: InvitationActorOptions & {
     neutral?: boolean
     deliveryAttemptToken?: string
+    /**
+     * A User's or Mod's own invite: waits out the cooldown of their revoked
+     * Invitation to the same email.
+     */
+    selfServe?: boolean
   } = {}
 ) {
   const email = normalizeEmail(props.email)
   await assertInvitable(db, email, opts)
+  if (opts.selfServe) await assertReinviteAllowed(db, invitedById, email)
   const id = randomHex(9)
 
   try {
     await db.tx({ mode: 'strict' }, async (tx) => {
       assertInvitationActor(tx, invitedById, opts)
       tx.assert(enrolledEmailSql, [email])
+      if (opts.selfServe)
+        tx.assert(
+          `select 1 ${revokedInvitationsSql} and ${reinviteAtSql} > ${NOW_MS}`,
+          [invitedById, email]
+        )
       await tx.none(
         `insert into invitations
            (id, email, starting_mana, role, invited_by_id,
@@ -132,6 +181,7 @@ export async function createInvitation(
     if (e instanceof DbError && e.code === '23514') {
       await checkInvitationActor(db, invitedById, opts)
       await assertInvitable(db, email, opts)
+      if (opts.selfServe) await assertReinviteAllowed(db, invitedById, email)
       throw invitationModeChanged()
     }
     throw e
@@ -214,11 +264,6 @@ export async function revokeInvitation(
   return getInvitation(db, id)
 }
 
-const retryAtSql = `max(
-  coalesce(last_delivery_attempt_time, 0) + ${MINUTE_MS},
-  coalesce(last_sent_time, 0) + ${DAY_MS},
-  coalesce(delivery_retry_not_before_at, 0)
-)`
 const requiresPendingInvitation = 'Only a pending invitation can be sent'
 const deliveryHeld =
   'An invitation email is still being sent or delivery could not be confirmed. Ask an Admin if another email is needed.'

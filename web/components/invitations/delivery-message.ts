@@ -1,3 +1,4 @@
+import { APIError } from 'common/api/utils'
 import type { InvitationCreateResult } from 'common/invitation'
 
 /** What became of a new Invitation's email, for the person who made it. */
@@ -14,4 +15,10 @@ export function deliveryMessage(invitation: InvitationCreateResult) {
     default:
       return `Invited ${invitation.email}.`
   }
+}
+
+/** When a refused email can go out, from a cooldown's 429. */
+export function retryAtFrom(error: unknown) {
+  if (!(error instanceof APIError) || error.code !== 429) return undefined
+  return (error.details as { retryAt?: number } | undefined)?.retryAt
 }

@@ -235,6 +235,19 @@ describe('invitation policy', () => {
           await apiCall(alice, 'revoke-my-invitation', { id: invitation.id })
         )
       ).toMatchObject({ revokedTime: expect.any(Number) })
+
+      // Revoking doesn't skip the cooldown of the email just sent.
+      await expect(
+        json(await invite(alice, 'gone@example.test'), 429)
+      ).resolves.toMatchObject({ details: { retryAt: expect.any(Number) } })
+      expect(await refusedAudit('gone@example.test')).toEqual({
+        user_id: alice.id,
+      })
+      await env.DB.prepare(
+        'update invitations set last_delivery_attempt_time = 1 where id = ?'
+      )
+        .bind(invitation.id)
+        .run()
       await json(await invite(alice, 'gone@example.test'))
 
       const mine = await json(await apiCall(alice, 'my-invitations'))
@@ -246,6 +259,21 @@ describe('invitation policy', () => {
           'gone@example.test',
         ])
       )
+    })
+
+    it('lets an Admin invite a revoked email again at once', async () => {
+      const email = 'dropped@example.test'
+      const { invitation } = await json(await invite(operator, email, 'admin'))
+      await json(
+        await apiCall(operator, 'admin-revoke-invitation', {
+          id: invitation.id,
+        })
+      )
+      await expect(
+        json(await invite(operator, email, 'admin'))
+      ).resolves.toMatchObject({
+        invitation: { email, invitedById: operator.id },
+      })
     })
   })
 

@@ -85,7 +85,12 @@ export const createInvitationForUser: APIHandler<'create-invitation'> = async (
       db,
       auth.uid,
       { email },
-      { ...actor, neutral: mode !== 'admin', deliveryAttemptToken }
+      {
+        ...actor,
+        neutral: mode !== 'admin',
+        selfServe: mode !== 'admin',
+        deliveryAttemptToken,
+      }
     )
     await audit(auth.uid, 'create invitation', { invitationId: invitation.id })
     return {
@@ -99,7 +104,7 @@ export const createInvitationForUser: APIHandler<'create-invitation'> = async (
       ),
     }
   } catch (e) {
-    if (e instanceof APIError && (e.code === 403 || e.code === 409))
+    if (e instanceof APIError && [403, 409, 429].includes(e.code))
       await audit(auth.uid, 'invitation refused', {
         email,
         mode,
