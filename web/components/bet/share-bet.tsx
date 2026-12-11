@@ -10,7 +10,7 @@ import { toPng } from 'html-to-image'
 import { TokenNumber } from '../widgets/token-number'
 import clsx from 'clsx'
 import { DisplayUser } from 'common/api/user-types'
-import { useInstance } from 'web/lib/instance'
+import { instanceWordmark, useInstance } from 'web/lib/instance'
 
 type ShareBetCardProps = {
   questionText: string
@@ -55,7 +55,7 @@ export const ShareBetCard = (props: ShareBetCardProps) => {
       <div className="flex items-center justify-center pb-4 pt-5">
         <div className="flex items-center gap-2">
           <LogoIcon className="-mt-2 h-14 w-14 text-white" />
-          <span className="text-3xl text-white">{name.toUpperCase()}</span>
+          <span className="text-3xl text-white">{instanceWordmark(name)}</span>
         </div>
       </div>
 

@@ -214,7 +214,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   if (fullBranding) {
     const sidebar = operator.getByRole('navigation', { name: 'Sidebar' })
     await expect(
-      sidebar.getByText('E2E MARKETS', { exact: true })
+      sidebar.getByText('E2E Markets', { exact: true })
     ).toBeVisible()
     await expect(sidebar.locator(BRANDING_LOGO)).toBeVisible()
     await expect(operator.locator('meta[name="description"]')).toHaveAttribute(
@@ -223,6 +223,9 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     )
     await sidebar.getByRole('link', { name: 'Notifications' }).click()
     await expect(operator).toHaveURL(/\/notifications/)
+    await expect(
+      sidebar.getByText('E2E Markets', { exact: true })
+    ).toBeVisible()
     await expect(sidebar.locator(BRANDING_LOGO)).toBeVisible()
     await expect(operator.locator('link[rel="icon"]')).toHaveAttribute(
       'href',
