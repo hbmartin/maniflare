@@ -110,10 +110,12 @@ export const logsOf = (message: string) =>
 export const codesFor = (email: string) =>
   logsOf('sign-in code').filter((entry) => entry.email === email)
 
-export async function requestCode(email: string) {
+/** Asks for a code, from a sign-in page whose `next` is `next`, if given. */
+export async function requestCode(email: string, next?: string) {
   const before = codesFor(email).length
+  const query = next ? `?next=${encodeURIComponent(next)}` : ''
   await json(
-    await call('/api/auth/email-otp/send-verification-otp', {
+    await call(`/api/auth/email-otp/send-verification-otp${query}`, {
       body: { email, type: 'sign-in' },
     })
   )

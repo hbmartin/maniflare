@@ -1,4 +1,5 @@
 import { APIError } from 'common/api/utils'
+import { signInLink } from 'common/auth/sign-in-link'
 import { instanceOrigin } from 'common/instance-origin'
 import type { Invitation, InvitationDeliveryStatus } from 'common/invitation'
 import { MINUTE_MS } from 'common/util/time'
@@ -20,7 +21,8 @@ import { OTP_TTL_SECONDS } from './options'
 // failure reaches whoever asked. Without EMAIL_FROM (or with
 // EMAIL_DELIVERY=log) they are written to Workers Logs, in the lines below:
 // that's how the Operator of an instance without a sender signs in, and
-// what local development and the end-to-end tests read.
+// what local development and the end-to-end tests read. A logged sign-in
+// link is as good as its code.
 
 const send = async (what: string, to: string, run: () => Promise<void>) => {
   try {
@@ -34,13 +36,25 @@ const send = async (what: string, to: string, run: () => Promise<void>) => {
   }
 }
 
-export async function deliverSignInCode(env: Env, email: string, code: string) {
+/**
+ * Sends `email` its sign-in code, and a link that signs in with it and goes
+ * on to `next` (a path on this site; anything else is left out).
+ */
+export async function deliverSignInCode(
+  env: Env,
+  email: string,
+  code: string,
+  next?: unknown
+) {
+  const origin = instanceOrigin()
+  const url = signInLink(origin, { email, code, next })
   if (emailLogMode(env)) {
     console.log(
       JSON.stringify({
         message: 'sign-in code',
         email,
         code,
+        url,
         warning: emailLogWarning(env),
       })
     )
@@ -51,8 +65,8 @@ export async function deliverSignInCode(env: Env, email: string, code: string) {
       to: email,
       subject: `Your sign-in code: ${code}`,
       template: 'sign-in-code',
-      data: { code, minutes: String(OTP_TTL_SECONDS / 60) },
-      origin: instanceOrigin(),
+      data: { code, url, minutes: String(OTP_TTL_SECONDS / 60) },
+      origin,
     })
   )
 }

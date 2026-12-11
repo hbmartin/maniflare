@@ -42,8 +42,8 @@ pnpm build &&
   rm .dev.vars.production
 ```
 
-Open the deployed URL, enter your admin email, and sign in with the code from
-your inbox. Pick a username, then send your first invitation from
+Open the deployed URL, enter your admin email, and sign in with the link or
+code from your inbox. Pick a username, then send your first invitation from
 **Admin → Invitations**.
 
 See the [self-hosting guide](./dev-docs/self-hosting.md) for account setup and

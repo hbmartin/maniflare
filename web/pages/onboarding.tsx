@@ -1,12 +1,13 @@
 import { useRouter } from 'next/router'
 import { FormEvent, useState } from 'react'
 
-import { AuthCard, errorMessage, safeNext } from 'web/components/auth/auth-card'
+import { AuthCard, errorMessage } from 'web/components/auth/auth-card'
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { Input } from 'web/components/widgets/input'
 import { api } from 'web/lib/api/api'
 import { signOut } from 'web/lib/auth/client'
+import { safeNext } from 'common/auth/sign-in-link'
 
 // An invitee's first sign-in: they pick a username, which makes their
 // account and grants the mana their Invitation set aside.

@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { codesSentTo, nextCode } from './codes'
+import { codesSentTo, nextCode, nextLink } from './codes'
 
 // The instance end to end: the Operator signs in with a logged code and
-// onboards, invites a member, and creates a market; the member signs in,
-// onboards and bets; the Operator's open page shows the bet live.
+// onboards, invites a member, and creates a market; the member opens the
+// market, signs in with the email's link, onboards and bets; the Operator's
+// open page shows the bet live.
 
 const OPERATOR = 'operator@e2e.test'
 const MEMBER = 'member@e2e.test'
@@ -245,11 +246,29 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     operator.getByText('Will the end-to-end test pass?').first()
   ).toBeVisible()
 
-  // The member joins and bets.
+  // The member opens the market, signs in with the email's link, joins,
+  // lands back on the market and bets.
   const member = await open()
-  await signIn(member, MEMBER)
-  await onboard(member, 'invite')
   await member.goto(marketPath)
+  await expect(member).toHaveURL(/\/sign-in\?next=/)
+  const seen = codesSentTo(MEMBER)
+  await fillUntilEnabled(member, 'Email', MEMBER, 'Email me a code')
+  await member.getByRole('button', { name: 'Email me a code' }).click()
+  const link = await nextLink(MEMBER, seen)
+  expect(new URL(link).search).toBe('')
+  await member.goto(link)
+  await expect(member).toHaveURL(/\/onboarding\?next=/)
+  await fillUntilEnabled(member, 'Username', 'invite', 'Join')
+  await member.getByRole('button', { name: 'Join' }).click()
+  await expect(member).toHaveURL((url) => url.pathname === marketPath)
+
+  // The link works once; opened again, it asks for a new code.
+  const stale = await open()
+  await stale.goto(link)
+  await expect(stale.getByText("That sign-in link didn't work.")).toBeVisible()
+  await expect(stale.getByLabel('Email')).toHaveValue(MEMBER)
+  expect(new URL(stale.url()).hash).toBe('')
+
   await member.getByRole('button', { name: 'Bet YES' }).click()
   await member.getByRole('textbox', { name: 'Bet amount' }).fill('100')
   await member.getByRole('button', { name: /^Buy YES to win/ }).click()

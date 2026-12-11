@@ -52,11 +52,15 @@ export async function deleteApiKey(keyId: string) {
   if (error) throw new Error(error.message ?? 'Could not delete the API key')
 }
 
-/** Sends a sign-in code to `email`, if it has an Invitation or an account. */
-export async function sendSignInCode(email: string) {
+/**
+ * Sends a sign-in code to `email`, if it has an Invitation or an account.
+ * The email's sign-in link goes on to `next` once it has signed in.
+ */
+export async function sendSignInCode(email: string, next = '/') {
   const { error } = await authClient().emailOtp.sendVerificationOtp({
     email,
     type: 'sign-in',
+    fetchOptions: next !== '/' ? { query: { next } } : undefined,
   })
   if (error) throw new Error(error.message ?? 'Could not send a code')
 }

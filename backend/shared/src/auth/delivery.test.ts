@@ -1,4 +1,5 @@
 import { DAY_MS, MINUTE_MS } from 'common/util/time'
+import { runWithContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
 import { sqliteAvailable, testDatabase } from 'shared/test/d1'
 import { deliverSignInCode } from './delivery'
@@ -18,6 +19,14 @@ const recipient = 'member@example.test'
 const sender = 'no-reply@example.test'
 const code = '123456'
 const signInUrl = 'https://example.test/sign-in'
+
+// A code requested from https://example.test, on its way to `next`.
+const sendCode = (env: Partial<Env>, next?: unknown) =>
+  runWithContext(
+    { env: env as Env, waitUntil: () => {}, origin: 'https://example.test' },
+    () => deliverSignInCode(env as Env, recipient, code, next)
+  )
+const codeLink = `${signInUrl}#email=member%40example.test&code=${code}`
 
 afterEach(() => {
   jest.useRealTimers()
@@ -63,25 +72,48 @@ describe('sign-in code delivery', () => {
 
   // An instance deployed before EMAIL_FROM was required keeps an empty one,
   // and its Operator signs in with the code from the logs.
-  it('writes the code, with a warning, while EMAIL_FROM is not set', async () => {
+  it('writes the code and its link, with a warning, while EMAIL_FROM is not set', async () => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => {})
-    await deliverSignInCode({ EMAIL_FROM: '' } as Env, recipient, code)
+    await sendCode({ EMAIL_FROM: '' })
     expect(JSON.parse(log.mock.calls[0][0])).toEqual({
       message: 'sign-in code',
       email: recipient,
       code,
+      url: codeLink,
       warning: 'EMAIL_FROM is not set',
     })
   })
 
-  it('writes the code when local log delivery is explicitly selected', async () => {
+  it('writes the code and its link when local log delivery is explicitly selected', async () => {
     const log = jest.spyOn(console, 'log').mockImplementation(() => {})
-    await deliverSignInCode({ EMAIL_DELIVERY: 'log' } as Env, recipient, code)
+    await sendCode({ EMAIL_DELIVERY: 'log' }, '/ann/rain')
     expect(JSON.parse(log.mock.calls[0][0])).toEqual({
       message: 'sign-in code',
       email: recipient,
       code,
+      url: `${codeLink}&next=%2Fann%2Frain`,
     })
+  })
+
+  it('emails a link that signs in with the code, as well as the code', async () => {
+    const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+    await sendCode({ EMAIL_FROM: sender, EMAIL: { send } }, '/ann/rain?x=1')
+    const link = `${codeLink}&next=%2Fann%2Frain%3Fx%3D1`
+    const [{ subject, html, text }] = send.mock.calls[0]
+    expect(subject).toBe(`Your sign-in code: ${code}`)
+    expect(html).toContain(`href="${link.replace(/&/g, '&amp;')}"`)
+    expect(text).toContain(`Sign in: ${link}`)
+    expect(text).toContain(code)
+    expect(text).toContain('in the next 10 minutes')
+  })
+
+  it('leaves a next off this site out of the link', async () => {
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+    for (const next of ['https://evil.test/', '//evil.test', '/sign-in', 7])
+      await sendCode({ EMAIL_DELIVERY: 'log' }, next)
+    expect(
+      log.mock.calls.map(([line]) => JSON.parse(line as string).url)
+    ).toEqual([codeLink, codeLink, codeLink, codeLink])
   })
 })
 

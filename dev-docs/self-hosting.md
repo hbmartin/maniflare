@@ -66,8 +66,8 @@ codes and most emails to its logs after an update. Open the Worker in the
 dashboard and choose **Observability**. Those lines carry
 `"warning": "EMAIL_FROM is not set"`. Anyone with access to the Worker's logs,
 including through the [Metadata Read-Only role](https://developers.cloudflare.com/workers/authorization/workers/#workers-roles),
-can read live sign-in codes. Treat access to these logs as access to sign-in
-credentials.
+can read live sign-in codes, and the one-click links that carry them. Treat
+access to these logs as access to sign-in credentials.
 Market movement digests aren't sent without a sender. Each member's latest
 digest waits up to 3 days, and the first daily run (13:00 instance time) after
 `EMAIL_FROM` is set sends it.
@@ -85,8 +85,8 @@ retry the build.
 
 1. If you use a custom domain, first [verify the redirect](#verify-the-redirect).
    Open your custom domain or the deployed `workers.dev` address.
-2. Enter an address on the `INITIAL_ADMIN_EMAILS` list and use the code sent to
-   your inbox.
+2. Enter an address on the `INITIAL_ADMIN_EMAILS` list and use the link or the
+   code sent to your inbox.
 3. Pick a username. You can invite Users from **Admin → Invitations**.
 
 With a configured sender, sign-in codes and invitations are sent immediately.
