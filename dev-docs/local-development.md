@@ -33,11 +33,12 @@ This applies the migrations to the local database, then runs the API Worker
 `web/.env.local.template` lists `next dev`'s optional settings.
 
 Open http://localhost:3000, sign in with your `INITIAL_ADMIN_EMAILS` address,
-and copy the code from the `sign-in code` line in the `api` output. Emails are
-printed there too. The local dev scripts pass `EMAIL_DELIVERY=log`.
+and open the `url` from the `sign-in code` line in the `api` output (or copy
+its `code`). Emails are printed there too. The local dev scripts pass
+`EMAIL_DELIVERY=log`.
 
 To invite someone, use **Admin → Invitations**, then sign in as them in a
-private window; their code is printed the same way.
+private window; their code and link are printed the same way.
 
 ## The whole Worker
 

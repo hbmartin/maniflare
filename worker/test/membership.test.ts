@@ -5,6 +5,7 @@ import {
 } from 'cloudflare:test'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { readSignInLink } from 'common/auth/sign-in-link'
 import type { Env } from 'shared/runtime/env'
 import { createFetchHandler } from '../fetch'
 
@@ -68,6 +69,31 @@ describe('membership', () => {
       totalDeposits: 1000,
       isAdmin: true,
     })
+  })
+
+  it('emails a link that signs in with the code and comes back to next', async () => {
+    const next = '/operator/will-it-rain?tab=trades'
+    const { before } = await requestCode(OPERATOR, next)
+    const code = await sentCode(OPERATOR, before)
+    const url = new URL(codesFor(OPERATOR).at(-1)!.url)
+    // Everything is in the fragment, which browsers keep to themselves.
+    expect(url.origin + url.pathname + url.search).toBe(`${ORIGIN}/sign-in`)
+    const link = readSignInLink(url.hash)
+    expect(link).toEqual({ email: OPERATOR, code, next })
+
+    const response = await verify(link!.email, link!.code)
+    await json(response)
+    expect(response.headers.getSetCookie().join()).toContain('session_token')
+    // The link and the code are one credential: either works once.
+    await json(await verify(OPERATOR, code), 400)
+
+    // A next off this site never makes it into the link.
+    for (const offSite of ['https://evil.test/', '//evil.test']) {
+      const sent = await requestCode(OPERATOR, offSite)
+      await sentCode(OPERATOR, sent.before)
+      const { hash } = new URL(codesFor(OPERATOR).at(-1)!.url)
+      expect(readSignInLink(hash)?.next).toBe('/')
+    }
   })
 
   it('lets an Admin invite someone, who signs in and picks a username', async () => {

@@ -42,15 +42,18 @@ const numbered = (data: EmailData, field: (i: number) => string, max: number) =>
   Array.from({ length: max }, (_, i) => i + 1).filter((i) => !!data[field(i)])
 
 export const TEMPLATES = {
-  'sign-in-code': ({ code, minutes }) =>
-    html`${para(`Your sign-in code is:`)}
+  // The link signs in with the code; the code is for typing on another
+  // device. Using either uses up both.
+  'sign-in-code': ({ code, url, minutes }) =>
+    html`${para(`Sign in with one click:`)} ${button(url, 'Sign in')}
+      ${para(`Or enter this code on the sign-in page:`)}
       <p
         style="margin:0 0 16px;font-size:28px;font-weight:700;letter-spacing:4px"
       >
         ${code}
       </p>
       ${para(
-        `It works once, in the next ${minutes} minutes. If you didn't ask for it, you can ignore this email.`
+        `The link and the code work once, in the next ${minutes} minutes. If you didn't ask for them, you can ignore this email.`
       )}`,
 
   invitation: ({ signInUrl, inviterName }, instanceName) =>

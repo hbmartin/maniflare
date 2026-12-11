@@ -48,13 +48,15 @@ export function createAuth(
           // doesn't tell the requester whether the email is a member's.
           backgroundTasks: { handler: waitUntil },
         },
-        plugins: authPlugins(async ({ email, otp, type }) => {
+        plugins: authPlugins(async ({ email, otp, type }, ctx) => {
           if (type !== 'sign-in') return
           // Nothing tells the requester whether a code went out, so the
           // endpoint can't be used to find out who is a member.
           const eligibility = await signInEligibility(db, env, email)
           if (eligibility === 'member' || eligibility === 'invited')
-            await deliverSignInCode(env, email, otp)
+            // The sign-in page sends its `next` in the query, so the email's
+            // link can go back there.
+            await deliverSignInCode(env, email, otp, ctx?.query?.next)
         }),
         databaseHooks: {
           user: {
