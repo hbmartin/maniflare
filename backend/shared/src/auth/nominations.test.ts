@@ -1,6 +1,7 @@
 import { APIError } from 'common/api/utils'
 import { sqliteAvailable, testDatabase } from 'shared/test/d1'
 import { deactivateUser } from './deactivation'
+import { updateInvitationSettings } from './invitation-settings'
 import { NEUTRAL_REFUSAL, createInvitation } from './invitations'
 import {
   approveNomination,
@@ -23,7 +24,13 @@ describeSqlite('Nominations', () => {
     const t = testDatabase()
     const now = Date.now()
     for (const id of ['admin', 'nominator', 'member']) {
-      t.insert('users', { id, name: id, username: id, data: {} })
+      t.insert('users', {
+        id,
+        name: id,
+        username: id,
+        role: id === 'admin' ? 'admin' : null,
+        data: {},
+      })
       t.insert('auth_user', {
         id,
         name: id,
@@ -48,12 +55,8 @@ describeSqlite('Nominations', () => {
       decision: null,
     })
 
-    const invitation = await approveNomination(
-      t.db,
-      nomination.id,
-      'admin',
-      250
-    )
+    await updateInvitationSettings(t.db, { startingMana: 250 })
+    const invitation = await approveNomination(t.db, nomination.id, 'admin')
     expect(invitation).toMatchObject({
       email: 'new@example.test',
       invitedById: 'nominator',
@@ -75,7 +78,7 @@ describeSqlite('Nominations', () => {
     expect(await listMyNominations(t.db, 'nominator')).toEqual([])
 
     await expect(
-      approveNomination(t.db, nomination.id, 'admin', 250)
+      approveNomination(t.db, nomination.id, 'admin')
     ).rejects.toEqual(refusal(403, 'Only a pending nomination can be approved'))
     expect(t.query(`select id from invitations`)).toHaveLength(1)
   })
@@ -112,13 +115,95 @@ describeSqlite('Nominations', () => {
       startingMana: 1000,
     })
     await expect(
-      approveNomination(t.db, nomination.id, 'admin', 1000)
+      approveNomination(t.db, nomination.id, 'admin')
     ).rejects.toEqual(
       refusal(403, 'That email already has a pending invitation')
     )
     expect(t.query(`select decision from invitation_nominations`)).toEqual([
       { decision: null },
     ])
+  })
+
+  it.each(['invitation', 'nomination'] as const)(
+    'enforces active membership for a %s in the write batch',
+    async (kind) => {
+      const t = setup()
+      const email = 'new@example.test'
+      const batch = t.d1.batch
+      jest.spyOn(t.d1, 'batch').mockImplementationOnce((statements) => {
+        t.sqlite.exec(
+          "update users set deactivated_time = 1 where id = 'nominator'"
+        )
+        return batch(statements)
+      })
+
+      const created =
+        kind === 'invitation'
+          ? createInvitation(t.db, 'nominator', { email })
+          : createNomination(t.db, 'nominator', email)
+      await expect(created).rejects.toMatchObject({ code: 403 })
+      expect(t.query('select id from invitations')).toEqual([])
+      expect(t.query('select id from invitation_nominations')).toEqual([])
+    }
+  )
+
+  it('enforces recipient eligibility in the nomination batch', async () => {
+    const t = setup()
+    const email = 'new@example.test'
+    const batch = t.d1.batch
+    jest.spyOn(t.d1, 'batch').mockImplementationOnce((statements) => {
+      t.insert('invitations', { email, starting_mana: 100 })
+      return batch(statements)
+    })
+
+    await expect(createNomination(t.db, 'nominator', email)).rejects.toEqual(
+      refusal(403, NEUTRAL_REFUSAL)
+    )
+    expect(t.query('select id from invitation_nominations')).toEqual([])
+  })
+
+  it('checks the site invitation mode and reads starting Mana at commit', async () => {
+    const t = setup()
+    await updateInvitationSettings(t.db, { policy: 'users', startingMana: 100 })
+    const batch = t.d1.batch
+    const spy = jest.spyOn(t.d1, 'batch')
+    spy.mockImplementationOnce((statements) => {
+      t.sqlite.exec(
+        "update instance_settings set invitation_policy = 'approval'"
+      )
+      return batch(statements)
+    })
+    const props = { email: 'new@example.test' }
+    const actor = { expectedMode: 'direct' as const }
+    await expect(
+      createInvitation(t.db, 'nominator', props, actor)
+    ).rejects.toMatchObject({ code: 409 })
+    expect(t.query('select id from invitations')).toEqual([])
+
+    await updateInvitationSettings(t.db, { policy: 'users' })
+    spy.mockImplementationOnce((statements) => {
+      t.sqlite.exec('update instance_settings set starting_mana = 12.345')
+      return batch(statements)
+    })
+    await expect(
+      createInvitation(t.db, 'nominator', props, actor)
+    ).resolves.toMatchObject({ startingMana: 12.345 })
+  })
+
+  it('refuses approval while the nominator is deactivated', async () => {
+    const t = setup()
+    const nomination = await createNomination(
+      t.db,
+      'nominator',
+      'new@example.test'
+    )
+    t.sqlite.exec(
+      "update users set deactivated_time = 1 where id = 'nominator'"
+    )
+    await expect(
+      approveNomination(t.db, nomination.id, 'admin')
+    ).rejects.toMatchObject({ code: 403 })
+    expect(t.query('select id from invitations')).toEqual([])
   })
 
   it('lets only the nominator withdraw, and a declined email be nominated again', async () => {

@@ -20,6 +20,7 @@ import type { Review, UserRating } from 'common/review'
 import { MANA_MIN_BET, STARTING_BALANCE } from 'common/economy'
 import {
   INVITATION_POLICIES,
+  INVITE_MODES,
   type CreateInvitationResult,
   type Invitation,
   type InvitationCreateResult,
@@ -359,7 +360,7 @@ export const API = (_apiTypeCheck = {
     props: z
       .object({
         email: z.string().trim().email(),
-        startingMana: z.number().gte(0).default(STARTING_BALANCE),
+        startingMana: z.number().finite().gte(0).default(STARTING_BALANCE),
         role: z.enum(['admin', 'mod']).optional(),
         send: z.boolean().default(true),
       })
@@ -396,7 +397,7 @@ export const API = (_apiTypeCheck = {
     props: z
       .object({
         policy: z.enum(INVITATION_POLICIES).optional(),
-        startingMana: z.number().gte(0).optional(),
+        startingMana: z.number().finite().gte(0).optional(),
       })
       .strict(),
     returns: {} as InvitationSettings,
@@ -407,7 +408,12 @@ export const API = (_apiTypeCheck = {
     method: 'POST',
     visibility: 'undocumented',
     authed: true,
-    props: z.object({ email: z.string().trim().email() }).strict(),
+    props: z
+      .object({
+        email: z.string().trim().email(),
+        expectedMode: z.enum(INVITE_MODES),
+      })
+      .strict(),
     returns: {} as CreateInvitationResult,
   },
   'my-invitations': {
@@ -420,6 +426,13 @@ export const API = (_apiTypeCheck = {
       invitations: Invitation[]
       nominations: InvitationNomination[]
     },
+  },
+  'resend-my-invitation': {
+    method: 'POST',
+    visibility: 'undocumented',
+    authed: true,
+    props: z.object({ id: z.string() }).strict(),
+    returns: {} as InvitationSendResult,
   },
   'revoke-my-invitation': {
     method: 'POST',

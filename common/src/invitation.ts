@@ -58,7 +58,8 @@ export const DEFAULT_INVITATION_SETTINGS: InvitationSettings = {
  * direct Invitation with the instance's starting Mana, a Nomination for an
  * Admin to decide, or not at all.
  */
-export type InviteMode = 'admin' | 'direct' | 'nominate' | null
+export const INVITE_MODES = ['admin', 'direct', 'nominate'] as const
+export type InviteMode = (typeof INVITE_MODES)[number] | null
 
 export function inviteModeFor(
   role: UserRole | null | undefined,

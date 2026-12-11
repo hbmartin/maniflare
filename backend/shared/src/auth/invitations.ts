@@ -4,11 +4,20 @@ import type {
   InvitationCreateResult,
   InvitationSendResult,
 } from 'common/invitation'
+import { randomHex } from 'common/util/random'
 import { DbError, type Queryable } from 'shared/db/client'
 import { NOW_MS } from 'shared/db/sql'
 import { log } from 'shared/monitoring/log'
 import type { Env } from 'shared/runtime/env'
 import { deliverInvitation } from './delivery'
+import {
+  assertInvitationActor,
+  checkInvitationActor,
+  hasActivePostingBanSql,
+  invitationModeChanged,
+  invitationStartingManaSql,
+  type InvitationActorOptions,
+} from './invitation-settings'
 import { normalizeEmail } from './membership'
 
 export const invitationColumns = `
@@ -23,6 +32,10 @@ export const invitationColumns = `
  */
 export const NEUTRAL_REFUSAL =
   'That email already has an account or an invitation'
+
+const enrolledEmailFromSql = `from auth_user a join users u on u.id = a.id
+  where a.email = $1`
+export const enrolledEmailSql = `select 1 ${enrolledEmailFromSql}`
 
 export const listInvitations = (db: Queryable) =>
   db.manyOrNone<Invitation>(
@@ -63,8 +76,7 @@ export async function assertInvitable(
   opts: { neutral?: boolean } = {}
 ) {
   const user = await db.oneOrNone<{ deactivated_time: number | null }>(
-    `select u.deactivated_time from auth_user a join users u on u.id = a.id
-     where a.email = $1`,
+    `select u.deactivated_time ${enrolledEmailFromSql}`,
     [normalizeEmail(email)]
   )
   if (!user) return
@@ -77,19 +89,25 @@ export async function assertInvitable(
 export async function createInvitation(
   db: Queryable,
   invitedById: string,
-  props: { email: string; startingMana: number; role?: 'admin' | 'mod' },
-  opts: { neutral?: boolean } = {}
+  props: { email: string; startingMana?: number; role?: 'admin' | 'mod' },
+  opts: InvitationActorOptions & { neutral?: boolean; send?: boolean } = {}
 ) {
   const email = normalizeEmail(props.email)
   await assertInvitable(db, email, opts)
+  const id = randomHex(9)
 
   try {
-    const { id } = await db.one<{ id: string }>(
-      `insert into invitations (email, starting_mana, role, invited_by_id)
-       values ($1, $2, $3, $4) returning id`,
-      [email, props.startingMana, props.role ?? null, invitedById]
-    )
-    return getInvitation(db, id)
+    await db.tx({ mode: 'strict' }, async (tx) => {
+      assertInvitationActor(tx, invitedById, opts)
+      tx.assert(enrolledEmailSql, [email])
+      await tx.none(
+        `insert into invitations
+           (id, email, starting_mana, role, invited_by_id, last_delivery_attempt_time)
+         values ($1, $2, coalesce($3, ${invitationStartingManaSql}), $4, $5,
+           case when $6 then ${NOW_MS} end)`,
+        [id, email, props.startingMana, props.role, invitedById, opts.send]
+      )
+    })
   } catch (e) {
     if (e instanceof DbError && e.code === '23505')
       throw new APIError(
@@ -98,8 +116,14 @@ export async function createInvitation(
           ? NEUTRAL_REFUSAL
           : 'That email already has a pending invitation'
       )
+    if (e instanceof DbError && e.code === '23514') {
+      await checkInvitationActor(db, invitedById, opts)
+      await assertInvitable(db, email, opts)
+      throw invitationModeChanged()
+    }
     throw e
   }
+  return getInvitation(db, id)
 }
 
 /** Revokes a pending Invitation; with `invitedById`, only that User's. */
@@ -121,13 +145,59 @@ export async function revokeInvitation(
   return getInvitation(db, id)
 }
 
+const RESEND_COOLDOWN_MS = 60_000
+const lastDeliveryAttempt =
+  'max(coalesce(last_delivery_attempt_time, 0), coalesce(last_sent_time, 0))'
+
+/** Claim one self-serve retry before contacting the provider. */
+export async function resendOwnInvitation(
+  db: Queryable,
+  env: Env,
+  id: string,
+  userId: string,
+  signInUrl: string
+) {
+  const claimed = await db.oneOrNone<{ id: string }>(
+    `update invitations set last_delivery_attempt_time = ${NOW_MS}
+     where id = $1 and invited_by_id = $2
+       and accepted_time is null and revoked_time is null
+       and ${lastDeliveryAttempt} <= ${NOW_MS} - $3
+       and exists (select 1 from users where id = $2 and deactivated_time is null)
+       and not ${hasActivePostingBanSql('$2')}
+     returning id`,
+    [id, userId, RESEND_COOLDOWN_MS]
+  )
+  if (claimed) return sendInvitation(db, env, id, signInUrl, { reserved: true })
+
+  await checkInvitationActor(db, userId, { checkPostingBan: true })
+  const invitation = await getInvitation(db, id, userId)
+  if (invitation.acceptedTime || invitation.revokedTime)
+    throw new APIError(403, 'Only a pending invitation can be sent')
+
+  const { retryAt } = await db.one<{ retryAt: number }>(
+    `select ${lastDeliveryAttempt} + $2 as "retryAt" from invitations where id = $1`,
+    [id, RESEND_COOLDOWN_MS]
+  )
+  throw new APIError(429, 'Please wait a minute between invitation emails.', {
+    retryAt,
+  })
+}
+
 /** Delivers a pending Invitation and records when the provider accepts it. */
 export async function sendInvitation(
   db: Queryable,
   env: Env,
   id: string,
-  signInUrl: string
+  signInUrl: string,
+  { reserved }: { reserved?: boolean } = {}
 ): Promise<InvitationSendResult> {
+  if (!reserved) {
+    await db.none(
+      `update invitations set last_delivery_attempt_time = ${NOW_MS}
+       where id = $1 and accepted_time is null and revoked_time is null`,
+      [id]
+    )
+  }
   // The inviter's name goes in the email; a bootstrap Invitation has none.
   const found = await db.oneOrNone<Invitation & { inviterName: string | null }>(
     `select ${invitationColumns},
@@ -177,10 +247,10 @@ export function sendNewInvitation(
   invitation: Invitation,
   signInUrl: string
 ): Promise<InvitationCreateResult> {
-  return sendInvitation(db, env, invitation.id, signInUrl).catch(
-    (e: unknown) => {
-      console.error('Invitation not sent', e)
-      return { ...invitation, deliveryStatus: 'failed' as const }
-    }
-  )
+  return sendInvitation(db, env, invitation.id, signInUrl, {
+    reserved: true,
+  }).catch((e: unknown) => {
+    console.error('Invitation not sent', e)
+    return { ...invitation, deliveryStatus: 'failed' as const }
+  })
 }

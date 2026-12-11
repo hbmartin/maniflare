@@ -1,7 +1,4 @@
-import {
-  getInvitationSettings,
-  updateInvitationSettings,
-} from 'shared/auth/invitation-settings'
+import { updateInvitationSettings } from 'shared/auth/invitation-settings'
 import {
   createInvitation,
   listInvitations,
@@ -41,7 +38,10 @@ export const createInvitationHandler: APIHandler<
   throwErrorIfNotAdmin(auth)
   const { send, ...invitation } = props
   const db = getDb()
-  const created = await createInvitation(db, auth.uid, invitation)
+  const created = await createInvitation(db, auth.uid, invitation, {
+    expectedMode: 'admin',
+    send,
+  })
   if (!send) return created
   return sendNewInvitation(db, getContext().env, created, signInUrl(req))
 }
@@ -104,8 +104,7 @@ export const decideNomination: APIHandler<'admin-decide-nomination'> = async (
     return { nomination }
   }
 
-  const { startingMana } = await getInvitationSettings(db)
-  const created = await approveNomination(db, id, auth.uid, startingMana)
+  const created = await approveNomination(db, id, auth.uid)
   await trackAuditEvent(auth.uid, 'approve nomination', undefined, undefined, {
     nominationId: id,
     invitationId: created.id,

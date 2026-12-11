@@ -248,7 +248,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   // The member joins and bets.
   const member = await open()
   await signIn(member, MEMBER)
-  await onboard(member, 'member')
+  await onboard(member, 'invite')
   await member.goto(marketPath)
   await member.getByRole('button', { name: 'Bet YES' }).click()
   await member.getByRole('textbox', { name: 'Bet amount' }).fill('100')
@@ -267,6 +267,8 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   await operator.keyboard.press('Enter')
   await expect(operator).toHaveURL(/\/leaderboards$/)
 
+  const secondAdmin = await open()
+  await checkInvitationPolicy(operator, secondAdmin, member)
   expect(pageErrors).toEqual([])
 })
 
@@ -298,3 +300,102 @@ test('pages carry the security headers', async ({ request }) => {
   expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin')
   expect(headers['strict-transport-security']).toBe('max-age=31536000')
 })
+
+async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
+  const adminEmail = 'policy-admin@e2e.test'
+  const nomineeEmail = 'policy-nominee@e2e.test'
+  const response = await operator.request.post('/api/admin-create-invitation', {
+    data: { email: adminEmail, role: 'admin', send: false },
+  })
+  expect(response.ok(), await response.text()).toBe(true)
+  await signIn(admin, adminEmail)
+  await onboard(admin, 'policy_admin')
+
+  const updatePolicy = async (by: Page, policy: string) => {
+    const response = await by.request.post(
+      '/api/admin-update-invitation-settings',
+      {
+        data: { policy },
+      }
+    )
+    expect(response.ok(), await response.text()).toBe(true)
+  }
+
+  await test.step('saving Mana keeps another Admin’s policy change', async () => {
+    await updatePolicy(operator, 'users')
+    await operator.goto('/admin/invitations')
+    await expect(operator.getByLabel('Who can invite')).toHaveValue('users')
+    await operator.getByLabel('Their starting mana').fill('12.345')
+    await updatePolicy(admin, 'admins')
+    await operator.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(operator.getByRole('status').getByText('Saved.')).toBeVisible()
+    const settings = await admin.request.get('/api/get-invitation-settings')
+    expect(await settings.json()).toEqual({
+      policy: 'admins',
+      startingMana: 12.345,
+    })
+  })
+
+  await test.step('a stale Nominate button asks the user to review the new action', async () => {
+    await updatePolicy(admin, 'approval')
+    await user.goto('/me/invitations')
+    await expect(user.getByText(/12\.345/)).toBeVisible()
+    await fillUntilEnabled(user, 'Email', nomineeEmail, 'Nominate')
+    await updatePolicy(admin, 'users')
+    await user.getByRole('button', { name: 'Nominate', exact: true }).click()
+    await expect(
+      user.getByRole('status').getByText(/Invitation permissions changed/)
+    ).toBeVisible()
+    await expect(
+      user.getByRole('button', { name: 'Invite', exact: true })
+    ).toBeEnabled()
+    await expect(user.getByLabel('Email')).toHaveValue(nomineeEmail)
+    const mine = await user.request.get('/api/my-invitations')
+    expect(await mine.json()).toMatchObject({
+      invitations: [],
+      nominations: [],
+    })
+  })
+
+  await test.step('following a notification opens the refreshed nomination queue', async () => {
+    await updatePolicy(admin, 'approval')
+    await operator.goto('/admin/invitations')
+    await expect(operator.getByText('No nominations yet.')).toBeVisible()
+    await operator
+      .getByRole('navigation', { name: 'Sidebar' })
+      .getByRole('link', { name: /Notifications$/ })
+      .click()
+    await expect(operator).toHaveURL(/\/notifications/)
+    await user.reload()
+    await fillUntilEnabled(user, 'Email', nomineeEmail, 'Nominate')
+    await user.getByRole('button', { name: 'Nominate', exact: true }).click()
+    await expect(user.getByText(/An Admin will decide/)).toBeVisible()
+    await expect(
+      operator.getByText(nomineeEmail, { exact: true })
+    ).toBeVisible()
+    await operator
+      .getByRole('link', { name: 'Open notification' })
+      .and(operator.locator('a[href="/admin/invitations"]'))
+      .click()
+    await expect(operator).toHaveURL(/\/admin\/invitations/)
+    await expect(
+      operator.getByText(nomineeEmail, { exact: true })
+    ).toBeVisible()
+    await expect(
+      operator.getByRole('button', { name: 'Approve' })
+    ).toBeEnabled()
+  })
+
+  await test.step('the legacy profile and existing nomination have separate destinations', async () => {
+    await updatePolicy(admin, 'admins')
+    await user.goto('/invite')
+    await expect(
+      user.getByText('@invite', { exact: true }).first()
+    ).toBeVisible()
+    await user.getByRole('button', { name: /More$/ }).click()
+    await user.getByText('Invitations', { exact: true }).click()
+    await expect(user).toHaveURL(/\/me\/invitations/)
+    await expect(user.getByText(nomineeEmail, { exact: true })).toBeVisible()
+    await expect(user.getByRole('button', { name: 'Withdraw' })).toBeEnabled()
+  })
+}

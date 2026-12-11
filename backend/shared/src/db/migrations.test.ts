@@ -73,6 +73,28 @@ describeSqlite('D1 migrations', () => {
         .map((r) => [r.user_id, r.trades])
     )
 
+  it('adds the delivery attempt timestamp without changing existing invitations', () => {
+    const migration = migrationFiles().find((file) => file.startsWith('0022_'))!
+    const prior = migratedDb(migration)
+    prior.exec(`
+      insert into invitations (id, email, starting_mana, role, last_sent_time)
+      values ('i1', 'invitee@example.test', 123.5, 'mod', 2000)
+    `)
+    applyMigrations(prior, [migration])
+    expect(
+      prior.prepare('select * from invitations where id = ?').get('i1')
+    ).toMatchObject({
+      email: 'invitee@example.test',
+      starting_mana: 123.5,
+      role: 'mod',
+      last_sent_time: 2000,
+      last_delivery_attempt_time: null,
+    })
+    expect(prior.prepare('pragma integrity_check').get()).toEqual({
+      integrity_check: 'ok',
+    })
+  })
+
   it('counts trades, but not redemptions, API bets or empty orders', () => {
     insertBet('b1', { userId: 'u1', amount: 10 })
     insertBet('b2', { userId: 'u1', amount: -5 })

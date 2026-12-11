@@ -9,7 +9,8 @@ import {
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
-import { api } from 'web/lib/api/api'
+import { APIError, api } from 'web/lib/api/api'
+import { deliveryMessage } from './delivery-message'
 import { useRowAction } from './use-row-action'
 
 // The Invitations and Nominations a User made, newest first. Pending ones
@@ -69,6 +70,24 @@ function MyInvitationRow(props: {
   const { invitation, onChange } = props
   const status = invitationStatus(invitation)
   const { busy, message, act } = useRowAction(onChange)
+  const resend = () =>
+    act(async () => {
+      try {
+        return deliveryMessage(
+          await api('resend-my-invitation', { id: invitation.id })
+        )
+      } catch (error) {
+        if (error instanceof APIError && error.code === 429) {
+          const { retryAt } = (error.details ?? {}) as { retryAt?: number }
+          if (retryAt) {
+            return `You can resend at ${new Date(
+              retryAt
+            ).toLocaleTimeString()}.`
+          }
+        }
+        throw error
+      }
+    })
   return (
     <ItemRow
       email={invitation.email}
@@ -76,18 +95,28 @@ function MyInvitationRow(props: {
       message={message}
     >
       {status === 'pending' && (
-        <Button
-          size="xs"
-          color="red-outline"
-          disabled={busy}
-          onClick={() =>
-            act(async () => {
-              await api('revoke-my-invitation', { id: invitation.id })
-            })
-          }
-        >
-          Revoke
-        </Button>
+        <>
+          <Button
+            size="xs"
+            color="gray-outline"
+            disabled={busy}
+            onClick={resend}
+          >
+            Re-send
+          </Button>
+          <Button
+            size="xs"
+            color="red-outline"
+            disabled={busy}
+            onClick={() =>
+              act(async () => {
+                await api('revoke-my-invitation', { id: invitation.id })
+              })
+            }
+          >
+            Revoke
+          </Button>
+        </>
       )}
     </ItemRow>
   )

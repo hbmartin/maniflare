@@ -1,10 +1,14 @@
 import { APIError } from 'common/api/utils'
-import { inviteModeFor } from 'common/invitation'
-import { getInvitationSettings } from 'shared/auth/invitation-settings'
+import { inviteModeFor, type InviteMode } from 'common/invitation'
+import {
+  getInvitationSettings,
+  invitationModeChanged,
+} from 'shared/auth/invitation-settings'
 import {
   NEUTRAL_REFUSAL,
   createInvitation,
   listMyInvitations,
+  resendOwnInvitation,
   revokeInvitation,
   sendNewInvitation,
 } from 'shared/auth/invitations'
@@ -35,25 +39,34 @@ export const getInvitationSettingsHandler: APIHandler<
 > = async () => getInvitationSettings(getDb())
 
 export const createInvitationForUser: APIHandler<'create-invitation'> = async (
-  { email },
+  { email, expectedMode },
   auth,
   req
 ) => {
-  if (auth.creds.kind === 'key')
-    throw new APIError(403, 'Invite people from the site, not with an API key')
   const db = getDb()
-  await throwIfBannedFromAction(db, auth.uid, 'invite')
-  const settings = await getInvitationSettings(db)
-  const mode = inviteModeFor(auth.role, settings.policy)
-  if (!mode) throw new APIError(403, 'Only Admins can invite people here')
-  const { env } = getContext()
-
+  let mode: InviteMode = null
   try {
+    if (auth.creds.kind === 'key')
+      throw new APIError(
+        403,
+        'Invite people from the site, not with an API key'
+      )
+    await throwIfBannedFromAction(db, auth.uid, 'invite')
+    const settings = await getInvitationSettings(db)
+    mode = inviteModeFor(auth.role, settings.policy)
+    if (!mode)
+      throw new APIError(403, 'Only Admins can invite people here', {
+        invitationModeChanged: true,
+      })
+    if (mode !== expectedMode) throw invitationModeChanged()
+    const { env } = getContext()
+    const actor = { expectedMode, checkPostingBan: true }
+
     if (mode !== 'admin' && isInitialAdminEmail(env, email))
       throw new APIError(403, NEUTRAL_REFUSAL)
 
     if (mode === 'nominate') {
-      const nomination = await createNomination(db, auth.uid, email)
+      const nomination = await createNomination(db, auth.uid, email, actor)
       await audit(auth.uid, 'nominate invitee', {
         nominationId: nomination.id,
       })
@@ -70,8 +83,8 @@ export const createInvitationForUser: APIHandler<'create-invitation'> = async (
     const invitation = await createInvitation(
       db,
       auth.uid,
-      { email, startingMana: settings.startingMana },
-      { neutral: mode !== 'admin' }
+      { email },
+      { ...actor, neutral: mode !== 'admin', send: true }
     )
     await audit(auth.uid, 'create invitation', { invitationId: invitation.id })
     return {
@@ -79,7 +92,7 @@ export const createInvitationForUser: APIHandler<'create-invitation'> = async (
       invitation: await sendNewInvitation(db, env, invitation, signInUrl(req)),
     }
   } catch (e) {
-    if (e instanceof APIError && e.code === 403)
+    if (e instanceof APIError && (e.code === 403 || e.code === 409))
       await audit(auth.uid, 'invitation refused', {
         email,
         mode,
@@ -100,6 +113,29 @@ export const getMyInvitations: APIHandler<'my-invitations'> = async (
     listMyNominations(db, auth.uid),
   ])
   return { settings, invitations, nominations }
+}
+
+export const resendMyInvitation: APIHandler<'resend-my-invitation'> = async (
+  { id },
+  auth,
+  req
+) => {
+  if (auth.creds.kind === 'key')
+    throw new APIError(
+      403,
+      'Send invitations from the site, not with an API key'
+    )
+  const db = getDb()
+  await throwIfBannedFromAction(db, auth.uid, 'invite')
+  const invitation = await resendOwnInvitation(
+    db,
+    getContext().env,
+    id,
+    auth.uid,
+    signInUrl(req)
+  )
+  await audit(auth.uid, 'resend own invitation', { invitationId: id })
+  return invitation
 }
 
 export const revokeMyInvitation: APIHandler<'revoke-my-invitation'> = async (

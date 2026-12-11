@@ -1,11 +1,10 @@
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useState } from 'react'
 
 import {
   INVITATION_POLICIES,
   type InvitationPolicy,
   type InvitationSettings,
 } from 'common/invitation'
-import { clearAPIGetterCache } from 'client-common/hooks/use-api-getter'
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { Input } from 'web/components/widgets/input'
@@ -22,32 +21,35 @@ const POLICY_LABELS: Record<InvitationPolicy, string> = {
 
 export function InvitationSettingsForm(props: {
   settings: InvitationSettings | undefined
-  onSaved: () => void
+  onSaved: (settings: InvitationSettings) => void
 }) {
   const { settings, onSaved } = props
-  const [policy, setPolicy] = useState<InvitationPolicy>('admins')
-  const [startingMana, setStartingMana] = useState('')
+  const [draftPolicy, setDraftPolicy] = useState<InvitationPolicy>()
+  const [draftMana, setDraftMana] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string>()
-
-  useEffect(() => {
-    if (!settings) return
-    setPolicy(settings.policy)
-    setStartingMana(String(settings.startingMana))
-  }, [settings?.policy, settings?.startingMana])
+  const policy = draftPolicy ?? settings?.policy ?? 'admins'
+  const startingMana = draftMana ?? String(settings?.startingMana ?? '')
+  const policyChanged = !!settings && policy !== settings.policy
+  const manaChanged =
+    !!settings &&
+    draftMana !== undefined &&
+    Number(draftMana) !== settings.startingMana
 
   const save = async (e: FormEvent) => {
     e.preventDefault()
+    if (!policyChanged && !manaChanged) return
     setBusy(true)
     setMessage(undefined)
     try {
-      await api('admin-update-invitation-settings', {
-        policy,
-        startingMana: Number(startingMana),
+      const saved = await api('admin-update-invitation-settings', {
+        ...(policyChanged ? { policy } : {}),
+        ...(manaChanged ? { startingMana: Number(startingMana) } : {}),
       })
-      clearAPIGetterCache('get-invitation-settings')
+      onSaved(saved)
+      setDraftPolicy(undefined)
+      setDraftMana(undefined)
       setMessage('Saved.')
-      onSaved()
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'Could not save')
     } finally {
@@ -64,7 +66,11 @@ export function InvitationSettingsForm(props: {
             <select
               className="border-ink-300 bg-canvas-0 h-12 w-full min-w-0 rounded-md border pl-3 pr-8"
               value={policy}
-              onChange={(e) => setPolicy(e.target.value as InvitationPolicy)}
+              disabled={!settings || busy}
+              onChange={(e) => {
+                const value = e.target.value as InvitationPolicy
+                setDraftPolicy(value === settings?.policy ? undefined : value)
+              }}
             >
               {INVITATION_POLICIES.map((p) => (
                 <option key={p} value={p}>
@@ -79,9 +85,16 @@ export function InvitationSettingsForm(props: {
               className="w-full min-w-0"
               type="number"
               min={0}
+              step="any"
               required
+              disabled={!settings || busy}
               value={startingMana}
-              onChange={(e) => setStartingMana(e.target.value)}
+              onChange={(e) => {
+                const value = e.target.value
+                setDraftMana(
+                  value === String(settings?.startingMana) ? undefined : value
+                )
+              }}
             />
           </label>
           <Button
@@ -89,7 +102,7 @@ export function InvitationSettingsForm(props: {
             size="xl"
             className="h-12"
             loading={busy}
-            disabled={!settings}
+            disabled={!policyChanged && !manaChanged}
           >
             Save
           </Button>

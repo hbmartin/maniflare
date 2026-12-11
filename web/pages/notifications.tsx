@@ -1,4 +1,5 @@
 import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/solid'
+import { useEvent } from 'client-common/hooks/use-event'
 import {
   NOTIFICATIONS_PER_PAGE,
   useGroupedNotifications,
@@ -36,7 +37,7 @@ import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useRedirectIfSignedOut } from 'web/hooks/use-redirect-if-signed-out'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
-import { api, markAllNotifications } from 'web/lib/api/api'
+import { api } from 'web/lib/api/api'
 
 export default function NotificationsPage() {
   const privateUser = usePrivateUser()
@@ -240,17 +241,16 @@ export function NotificationsList(props: {
   }, [JSON.stringify(groupedNotifications), page])
 
   const isPageVisible = useIsPageVisible()
+  const markSeen = useEvent(markAllAsSeen)
+  const userId = privateUser?.id
 
   useEffect(() => {
-    if (!privateUser || !isPageVisible) return
-    markAllNotifications({ seen: true })
-    markAllAsSeen?.()
-  }, [
-    privateUser?.id,
-    isPageVisible,
-    mostRecentNotification?.id,
-    markAllAsSeen,
-  ])
+    if (!userId || !isPageVisible) return
+    api('markallnotifications').catch((error) =>
+      console.error('Could not mark notifications as seen', error)
+    )
+    markSeen?.()
+  }, [userId, isPageVisible, mostRecentNotification?.id, markSeen])
 
   return (
     <Col className="gap-2">
