@@ -111,6 +111,10 @@ function MyApp({
         <Script
           src="https://analytics.umami.is/script.js"
           data-website-id={instance.umamiWebsiteId}
+          // A sign-in link's code is in the fragment, and a link opened in
+          // a sign-in tab passes through history.replaceState, which the
+          // tracker reports, before the page can drop it.
+          data-exclude-hash="true"
         />
       )}
     </InstanceContext.Provider>

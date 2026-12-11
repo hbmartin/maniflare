@@ -11,8 +11,10 @@ import { Input } from 'web/components/widgets/input'
 import { signInPageProps } from 'web/lib/api/server-api'
 import {
   finishSignIn,
+  forgetCachedUser,
   leaveSignIn,
   sendSignInCode,
+  SignInCodeRejected,
   SignInConfirmationRequired,
   signedInDestination,
   signInWithCode,
@@ -83,13 +85,18 @@ export default function SignInPage(props: { continueTo: string | null }) {
       try {
         await signInWithCode(link.email, link.code, automatic)
       } catch (err) {
-        if (automatic && err instanceof SignInConfirmationRequired) {
-          setConfirmation(link)
-        } else {
+        if (err instanceof SignInCodeRejected) {
           setEmail(link.email)
           setCode('')
           setCodeSent(false)
           setError(LINK_FAILED)
+        } else {
+          // Switching accounts needs a click. Any other failure (too many
+          // requests, the API or the network) may leave the code good, so
+          // the link stays to try again.
+          setConfirmation(link)
+          if (!(err instanceof SignInConfirmationRequired))
+            setError(errorMessage(err))
         }
         return
       } finally {
@@ -109,9 +116,20 @@ export default function SignInPage(props: { continueTo: string | null }) {
     }
     setLinkNext(link.next)
     setError(undefined)
-    if (takeMatchingSignInRequest(link)) void redeemLink(link, true)
+    // A link this browser asked for signs straight in, unless someone was
+    // signed in when the page loaded: switching accounts takes a click, and
+    // an automatic try would only be refused, using up one of the few
+    // sign-in requests allowed a minute.
+    const requested = takeMatchingSignInRequest(link)
+    if (requested && continueTo === null) void redeemLink(link, true)
     else setConfirmation(link)
   })
+
+  // No session: the profile cached for whoever was signed in here last
+  // (their email, blocks and settings among it) goes too.
+  useEffect(() => {
+    if (continueTo === null) forgetCachedUser()
+  }, [continueTo])
 
   useEffect(() => {
     const readFragment = () => {
@@ -236,6 +254,7 @@ export default function SignInPage(props: { continueTo: string | null }) {
               setCode('')
               setCodeSent(true)
               setConfirmation(undefined)
+              setError(undefined)
             }}
           >
             Enter the code instead
