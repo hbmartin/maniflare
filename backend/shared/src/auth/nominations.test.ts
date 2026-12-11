@@ -270,4 +270,27 @@ describeSqlite('Nominations', () => {
       )
     ).toEqual([{ decision: 'withdrawn' }])
   })
+
+  it('releases the delivery hold of an approval that could not be read back', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    const t = setup()
+    const nomination = await createNomination(
+      t.db,
+      'nominator',
+      'new@example.test'
+    )
+    jest
+      .spyOn(t.db, 'oneOrNone')
+      .mockRejectedValueOnce(new Error('D1 is unavailable'))
+    await expect(
+      approveNomination(t.db, nomination.id, 'admin', crypto.randomUUID())
+    ).rejects.toThrow('D1 is unavailable')
+    expect(
+      t.query(
+        `select delivery_attempt_token from invitations
+         where email = 'new@example.test'`
+      )
+    ).toEqual([{ delivery_attempt_token: null }])
+    jest.restoreAllMocks()
+  })
 })

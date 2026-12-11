@@ -15,6 +15,7 @@ import {
   assertInvitable,
   enrolledEmailSql,
   getInvitation,
+  releaseHoldOnFailure,
 } from './invitations'
 import { normalizeEmail, pendingInvitation } from './membership'
 
@@ -171,7 +172,9 @@ export async function approveNomination(
     }
     throw e
   }
-  return getInvitation(db, invitationId)
+  return releaseHoldOnFailure(db, invitationId, deliveryAttemptToken, () =>
+    getInvitation(db, invitationId)
+  )
 }
 
 /** Records a decision on a pending Nomination; with `nominatedById`, only that User's. */

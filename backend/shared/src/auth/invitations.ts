@@ -136,7 +136,56 @@ export async function createInvitation(
     }
     throw e
   }
-  return getInvitation(db, id)
+  return releaseHoldOnFailure(db, id, opts.deliveryAttemptToken, () =>
+    getInvitation(db, id)
+  )
+}
+
+/**
+ * Gives up a delivery hold this attempt still holds, so self-serve re-sends
+ * can follow. `startCooldown` restarts the minute-long wait. Never throws:
+ * a hold that can't be released stays for an Admin to settle.
+ */
+export async function releaseDeliveryHold(
+  db: Queryable,
+  id: string,
+  token: string,
+  { startCooldown = false }: { startCooldown?: boolean } = {}
+) {
+  try {
+    const { rowCount } = await db.result(
+      `update invitations set delivery_attempt_token = null,
+         last_delivery_attempt_time = case when $3 then ${NOW_MS}
+           else last_delivery_attempt_time end
+       where id = $1 and delivery_attempt_token = $2`,
+      [id, token, startCooldown]
+    )
+    return rowCount > 0
+  } catch (error) {
+    log.error('Could not release invitation delivery hold', {
+      invitationId: id,
+      error: error instanceof Error ? error.name : typeof error,
+    })
+    return false
+  }
+}
+
+/**
+ * Runs a step between reserving a send and contacting the provider. If it
+ * throws, no email went out, so the reservation's hold is released.
+ */
+export async function releaseHoldOnFailure<T>(
+  db: Queryable,
+  id: string,
+  token: string | undefined,
+  step: () => Promise<T>
+) {
+  try {
+    return await step()
+  } catch (error) {
+    if (token) await releaseDeliveryHold(db, id, token)
+    throw error
+  }
 }
 
 /** Revokes a pending Invitation; with `invitedById`, only that User's. */
@@ -223,7 +272,7 @@ export async function resendOwnInvitation(
      left join invitations i on i.id = $1 and i.invited_by_id = actor.user_id`,
     [id, userId, token]
   )
-  if (claimed) return sendReservedInvitation(db, env, id, signInUrl, { token })
+  if (claimed) return sendReservedInvitation(db, env, id, signInUrl, token)
 
   switch (decision.status) {
     case 'deactivated':
@@ -249,7 +298,10 @@ export async function resendOwnInvitation(
   }
 }
 
-/** An Admin can start a send even while a previous delivery is uncertain. */
+/**
+ * An Admin can start a send even while a previous delivery is uncertain. The
+ * Admin's attempt then settles the hold, as any other attempt would.
+ */
 export async function sendInvitation(
   db: Queryable,
   env: Env,
@@ -257,22 +309,19 @@ export async function sendInvitation(
   signInUrl: string
 ): Promise<InvitationSendResult> {
   const token = crypto.randomUUID()
-  const [[previous], [claimed]] = await db.multi<{ token: string | null }>(
-    `select delivery_attempt_token as token from invitations where id = $1;
+  const [[found], [claimed]] = await db.multi(
+    `select id from invitations where id = $1;
      update invitations set last_delivery_attempt_time = ${NOW_MS},
        delivery_attempt_token = $2
      where id = $1 and accepted_time is null and revoked_time is null
-     returning delivery_attempt_token as token`,
+     returning id`,
     [id, token]
   )
   if (!claimed) {
-    if (!previous) throw new APIError(404, 'Invitation not found')
+    if (!found) throw new APIError(404, 'Invitation not found')
     throw new APIError(403, requiresPendingInvitation)
   }
-  return sendReservedInvitation(db, env, id, signInUrl, {
-    token,
-    replacedHold: previous.token != null,
-  })
+  return sendReservedInvitation(db, env, id, signInUrl, token)
 }
 
 class InvitationSendError extends APIError {
@@ -286,17 +335,14 @@ class InvitationSendError extends APIError {
   }
 }
 
-async function sendReservedInvitation(
-  db: Queryable,
-  env: Env,
-  id: string,
-  signInUrl: string,
-  { token, replacedHold }: { token: string; replacedHold?: boolean }
-): Promise<InvitationSendResult> {
+type PendingInvitation = Invitation & {
+  inviterName: string | null
+  attemptToken: string | null
+}
+
+async function readPendingInvitation(db: Queryable, id: string) {
   // The inviter's name goes in the email; a bootstrap Invitation has none.
-  const found = await db.oneOrNone<
-    Invitation & { inviterName: string | null; attemptToken: string | null }
-  >(
+  const found = await db.oneOrNone<PendingInvitation>(
     `select ${invitationColumns}, delivery_attempt_token as "attemptToken",
        (select u.name from users u where u.id = invitations.invited_by_id)
          as "inviterName"
@@ -304,9 +350,39 @@ async function sendReservedInvitation(
     [id]
   )
   if (!found) throw new APIError(404, 'Invitation not found')
-  const { inviterName, attemptToken, ...invitation } = found
-  if (invitation.acceptedTime != null || invitation.revokedTime != null)
+  if (found.acceptedTime != null || found.revokedTime != null)
     throw new APIError(403, requiresPendingInvitation)
+  return found
+}
+
+/**
+ * Sends under the hold `token` reserved. Only an uncertain outcome keeps the
+ * hold. An accepted email clears it and starts the day-long wait. A refused
+ * or logged email, or a failure before the provider is contacted, releases
+ * it, so an Admin's Re-send can always settle an earlier uncertain send.
+ */
+async function sendReservedInvitation(
+  db: Queryable,
+  env: Env,
+  id: string,
+  signInUrl: string,
+  token: string
+): Promise<InvitationSendResult> {
+  let found: PendingInvitation
+  try {
+    found = await readPendingInvitation(db, id)
+  } catch (error) {
+    // Nothing was sent, so the hold this attempt reserved can go.
+    const released = await releaseDeliveryHold(db, id, token)
+    if (error instanceof APIError) throw error
+    log.error('Could not read invitation before sending', {
+      invitationId: id,
+      error: error instanceof Error ? error.name : typeof error,
+    })
+    throw new InvitationSendError(!released)
+  }
+  const { inviterName, attemptToken, ...invitation } = found
+  // Another attempt took over the hold: it is the one to settle it.
   if (attemptToken !== token) throw new APIError(409, deliveryHeld)
 
   const deliveryStatus = await deliverInvitation(
@@ -318,25 +394,11 @@ async function sendReservedInvitation(
   if (deliveryStatus === 'uncertain') throw new InvitationSendError(true)
 
   if (deliveryStatus !== 'sent') {
-    let released = false
-    // A refused or log-only Admin override cannot settle the earlier send.
-    if (!replacedHold) {
-      try {
-        const { rowCount } = await db.result(
-          `update invitations set delivery_attempt_token = null,
-             last_delivery_attempt_time = case when $3 then ${NOW_MS}
-               else last_delivery_attempt_time end
-           where id = $1 and delivery_attempt_token = $2`,
-          [id, token, deliveryStatus === 'refused']
-        )
-        released = rowCount > 0
-      } catch (error) {
-        log.error('Could not release invitation delivery hold', {
-          invitationId: id,
-          error: error instanceof Error ? error.name : typeof error,
-        })
-      }
-    }
+    // No email reached anyone, so this attempt settles the hold, even one an
+    // Admin took over from an uncertain send.
+    const released = await releaseDeliveryHold(db, id, token, {
+      startCooldown: deliveryStatus === 'refused',
+    })
     if (deliveryStatus === 'logged') return { ...invitation, deliveryStatus }
     throw new InvitationSendError(!released)
   }
@@ -374,19 +436,19 @@ export function sendNewInvitation(
   signInUrl: string,
   token: string
 ): Promise<InvitationCreateResult> {
-  return sendReservedInvitation(db, env, invitation.id, signInUrl, {
-    token,
-  }).catch((error: unknown) => {
-    if (error instanceof InvitationSendError) {
-      return {
-        ...invitation,
-        deliveryStatus: error.needsAdmin ? 'needs-admin' : 'failed',
+  return sendReservedInvitation(db, env, invitation.id, signInUrl, token).catch(
+    (error: unknown) => {
+      if (error instanceof InvitationSendError) {
+        return {
+          ...invitation,
+          deliveryStatus: error.needsAdmin ? 'needs-admin' : 'failed',
+        }
       }
+      log.error('Could not complete invitation delivery', {
+        invitationId: invitation.id,
+        error: error instanceof Error ? error.name : typeof error,
+      })
+      return { ...invitation, deliveryStatus: 'needs-admin' }
     }
-    log.error('Could not complete invitation delivery', {
-      invitationId: invitation.id,
-      error: error instanceof Error ? error.name : typeof error,
-    })
-    return { ...invitation, deliveryStatus: 'needs-admin' }
-  })
+  )
 }

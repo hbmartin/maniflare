@@ -132,7 +132,7 @@ describeSqlite('invitation delivery', () => {
     )
     expect(calls.slice(beforeSend)).toEqual([
       [
-        expect.stringContaining('select delivery_attempt_token'),
+        expect.stringContaining('select id from invitations'),
         expect.stringContaining('set last_delivery_attempt_time'),
       ],
       [expect.stringContaining('from invitations where id =')],
@@ -285,10 +285,11 @@ describeSqlite('invitation delivery', () => {
     await expect(resend()).rejects.toMatchObject({ code: 429 })
   })
 
-  it('keeps a timed-out send on hold until an Admin records a successful send', async () => {
+  // A User's send times out, so its outcome is unknown and it holds re-sends.
+  async function timedOutResend(setup: ReturnType<typeof resendSetup>) {
     jest.useFakeTimers()
     jest.spyOn(console, 'error').mockImplementation(() => {})
-    const { sqlite, query, send, resend, adminSend } = resendSetup('users')
+    const { sqlite, send, resend } = setup
     const provider = pauseProvider(send)
     const failed = expect(resend()).rejects.toMatchObject({ code: 503 })
     await provider.started
@@ -297,10 +298,13 @@ describeSqlite('invitation delivery', () => {
     sqlite.exec('update invitations set last_delivery_attempt_time = 1')
     await expect(resend()).rejects.toMatchObject({ code: 409 })
     expect(send).toHaveBeenCalledTimes(1)
+    return provider
+  }
 
-    send.mockRejectedValueOnce(providerRefusal())
-    await expect(adminSend()).rejects.toMatchObject({ code: 503 })
-    await expect(resend()).rejects.toMatchObject({ code: 409 })
+  it("clears a timed-out send's hold once an Admin's email is accepted", async () => {
+    const setup = resendSetup('users')
+    const { query, send, resend, adminSend } = setup
+    const provider = await timedOutResend(setup)
 
     send.mockResolvedValueOnce({ messageId: 'admin-sent' })
     const recovered = await adminSend()
@@ -312,7 +316,55 @@ describeSqlite('invitation delivery', () => {
       code: 429,
       details: { retryAt: recovered.lastSentTime! + DAY_MS },
     })
-    expect(send).toHaveBeenCalledTimes(3)
+    expect(send).toHaveBeenCalledTimes(2)
+    provider.accept()
+  })
+
+  it("releases a timed-out send's hold when the Admin's email is refused", async () => {
+    const setup = resendSetup('users')
+    const { query, send, resend, adminSend } = setup
+    const provider = await timedOutResend(setup)
+
+    send.mockRejectedValueOnce(providerRefusal())
+    await expect(adminSend()).rejects.toMatchObject({
+      code: 503,
+      needsAdmin: false,
+    })
+    const [held] = query<{ token: string | null; lastAttempt: number }>(
+      `select delivery_attempt_token as token,
+         last_delivery_attempt_time as lastAttempt from invitations`
+    )
+    expect(held.token).toBeNull()
+    await expect(resend()).rejects.toMatchObject({
+      code: 429,
+      details: { retryAt: held.lastAttempt + MINUTE_MS },
+    })
+    expect(send).toHaveBeenCalledTimes(2)
+    provider.accept()
+  })
+
+  it("releases a timed-out send's hold when the Admin's email is only logged", async () => {
+    const setup = resendSetup('users')
+    const { db, query, sqlite, send, resend } = setup
+    const provider = await timedOutResend(setup)
+
+    jest.spyOn(console, 'log').mockImplementation(() => {})
+    await expect(
+      sendInvitation(
+        db,
+        { EMAIL_DELIVERY: 'log' } as Env,
+        'invitation',
+        signInUrl
+      )
+    ).resolves.toMatchObject({ deliveryStatus: 'logged' })
+    expect(query('select delivery_attempt_token from invitations')).toEqual([
+      { delivery_attempt_token: null },
+    ])
+
+    sqlite.exec('update invitations set last_delivery_attempt_time = 1')
+    send.mockResolvedValueOnce({ messageId: 'sent' })
+    await expect(resend()).resolves.toMatchObject({ deliveryStatus: 'sent' })
+    expect(send).toHaveBeenCalledTimes(2)
     provider.accept()
   })
 
@@ -414,5 +466,76 @@ describeSqlite('invitation delivery', () => {
     expect(errors.mock.calls.join('\n')).toContain(
       'Invitation sent; could not confirm its send time was recorded'
     )
+  })
+
+  // D1 fails after the hold is reserved but before the provider is called.
+  const failReadOnce = (db: ReturnType<typeof testDatabase>['db'], n = 1) => {
+    const oneOrNone = db.oneOrNone.bind(db)
+    const spy = jest.spyOn(db, 'oneOrNone')
+    for (let i = 1; i < n; i++)
+      spy.mockImplementationOnce((sql, args) => oneOrNone(sql, args))
+    spy.mockRejectedValueOnce(new Error('D1 is unavailable'))
+  }
+
+  it('releases the hold when a re-send fails before contacting the provider', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    const { db, query, sqlite, send, resend } = resendSetup('users')
+    failReadOnce(db)
+    await expect(resend()).rejects.toMatchObject({
+      code: 503,
+      needsAdmin: false,
+    })
+    expect(send).not.toHaveBeenCalled()
+    expect(query('select delivery_attempt_token from invitations')).toEqual([
+      { delivery_attempt_token: null },
+    ])
+
+    sqlite.exec('update invitations set last_delivery_attempt_time = 1')
+    send.mockResolvedValueOnce({ messageId: 'sent' })
+    await expect(resend()).resolves.toMatchObject({ deliveryStatus: 'sent' })
+  })
+
+  it('reports a failed initial send, not one needing an Admin, when nothing reached the provider', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    const { db, env, query, send } = resendSetup('users')
+    const token = crypto.randomUUID()
+    const invitation = await createInvitation(
+      db,
+      'ann',
+      { email: 'new@example.test' },
+      { deliveryAttemptToken: token }
+    )
+    failReadOnce(db)
+    await expect(
+      sendNewInvitation(db, env, invitation, signInUrl, token)
+    ).resolves.toMatchObject({ id: invitation.id, deliveryStatus: 'failed' })
+    expect(send).not.toHaveBeenCalled()
+    expect(
+      query(
+        `select delivery_attempt_token from invitations
+         where id = '${invitation.id}'`
+      )
+    ).toEqual([{ delivery_attempt_token: null }])
+  })
+
+  it('releases the hold of a new invitation that could not be read back', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    const { db, query } = resendSetup('users')
+    // The first read checks the email; the second reads the new Invitation.
+    failReadOnce(db, 2)
+    await expect(
+      createInvitation(
+        db,
+        'ann',
+        { email: 'new@example.test' },
+        { deliveryAttemptToken: crypto.randomUUID() }
+      )
+    ).rejects.toThrow('D1 is unavailable')
+    expect(
+      query(
+        `select delivery_attempt_token from invitations
+         where email = 'new@example.test'`
+      )
+    ).toEqual([{ delivery_attempt_token: null }])
   })
 })
