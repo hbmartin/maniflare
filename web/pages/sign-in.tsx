@@ -2,7 +2,7 @@ import { useRouter } from 'next/router'
 import { FormEvent, useEffect, useRef, useState } from 'react'
 
 import { useEvent } from 'client-common/hooks/use-event'
-import { safeNext } from 'common/auth/auth-pages'
+import { safeNext, SIGN_IN_PATH } from 'common/auth/auth-pages'
 import { readSignInLink, type SignInLink } from 'common/auth/sign-in-link'
 import { AuthCard, errorMessage } from 'web/components/auth/auth-card'
 import { Button } from 'web/components/buttons/button'
@@ -14,6 +14,7 @@ import {
   leaveSignIn,
   sendSignInCode,
   SignInConfirmationRequired,
+  signedInDestination,
   signInWithCode,
 } from 'web/lib/auth/client'
 import { takeSignInFragment } from 'web/lib/auth/sign-in-fragment'
@@ -44,6 +45,7 @@ export default function SignInPage(props: { continueTo: string | null }) {
   // Signed in already, and on the way on unless a sign-in link turns up.
   const [goingOn, setGoingOn] = useState(continueTo !== null)
   const inFlight = useRef(false)
+  const sessionCheck = useRef<AbortController | undefined>(undefined)
   const signedIn = useRef(false)
   const receivedLink = useRef(false)
   const queuedLink = useRef<SignInLink | undefined>(undefined)
@@ -58,6 +60,7 @@ export default function SignInPage(props: { continueTo: string | null }) {
   const run = async (step: () => Promise<void>) => {
     if (inFlight.current) return
     inFlight.current = true
+    sessionCheck.current?.abort()
     setBusy(true)
     setError(undefined)
     try {
@@ -97,6 +100,8 @@ export default function SignInPage(props: { continueTo: string | null }) {
 
   const openLink = useEvent((link: SignInLink): void => {
     receivedLink.current = true
+    sessionCheck.current?.abort()
+    setGoingOn(false)
     if (signedIn.current) return
     if (inFlight.current) {
       queuedLink.current = link
@@ -112,10 +117,10 @@ export default function SignInPage(props: { continueTo: string | null }) {
     const readFragment = () => {
       const fragment = takeSignInFragment()
       if (!fragment) return
-      receivedLink.current = true
-      setGoingOn(false)
       const link = readSignInLink(fragment)
       if (link) openLink(link)
+      else if (continueTo === null && !receivedLink.current)
+        setError(LINK_FAILED)
     }
 
     readFragment()
@@ -129,6 +134,60 @@ export default function SignInPage(props: { continueTo: string | null }) {
       router.events.off('hashChangeComplete', readFragment)
     }
   }, [openLink, router.events, continueTo])
+
+  // An email link can finish signing in in another tab of this browser.
+  useEffect(() => {
+    if (continueTo !== null) return
+
+    const canContinue = () =>
+      !document.hidden &&
+      window.location.pathname === SIGN_IN_PATH &&
+      !receivedLink.current &&
+      !inFlight.current &&
+      !signedIn.current
+
+    const refreshSession = async () => {
+      if (!canContinue() || sessionCheck.current) return
+      const check = new AbortController()
+      sessionCheck.current = check
+      const { search } = window.location
+      const destinations = new URLSearchParams(search).getAll('next')
+      try {
+        const destination = await signedInDestination(
+          destinations.length === 1 ? destinations[0] : undefined,
+          check.signal
+        )
+        if (
+          !check.signal.aborted &&
+          canContinue() &&
+          search === location.search
+        ) {
+          signedIn.current = true
+          setGoingOn(true)
+          leaveSignIn(destination)
+        }
+      } catch {
+        // Without a confirmed session, the visitor can still use the form.
+      } finally {
+        if (sessionCheck.current === check) sessionCheck.current = undefined
+      }
+    }
+
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) void refreshSession()
+    }
+
+    window.addEventListener('focus', refreshSession)
+    window.addEventListener('pageshow', restore)
+    document.addEventListener('visibilitychange', refreshSession)
+    return () => {
+      sessionCheck.current?.abort()
+      sessionCheck.current = undefined
+      window.removeEventListener('focus', refreshSession)
+      window.removeEventListener('pageshow', restore)
+      document.removeEventListener('visibilitychange', refreshSession)
+    }
+  }, [continueTo])
 
   const sendCode = (e: FormEvent) => {
     e.preventDefault()

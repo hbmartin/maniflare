@@ -1,5 +1,5 @@
 import { setInProcessApi } from 'common/api/in-process'
-import { signInPath } from 'common/auth/auth-pages'
+import { signInPathForPage } from 'common/auth/auth-pages'
 import {
   cookieHeaderHasSession,
   PUBLIC_PAGE_PATHS,
@@ -94,6 +94,6 @@ export function signInRedirect(request: Request) {
   const url = new URL(request.url)
   if (PUBLIC_PAGE_PATHS.includes(url.pathname)) return undefined
   if (cookieHeaderHasSession(request.headers.get('cookie'))) return undefined
-  const signIn = new URL(signInPath(url.pathname + url.search), url)
+  const signIn = new URL(signInPathForPage(url), url)
   return Response.redirect(signIn.toString(), 302)
 }

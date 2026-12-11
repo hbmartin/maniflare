@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
+
+import { trackBackHistoryScript } from 'web/lib/back-history'
 
 import { previousPageIsOurs } from './back-button'
 
 const origin = 'https://maniflare.test'
-const here = { referrer: '', origin }
+const here = { referrer: '', origin, historyLength: 2 }
 
 test('the Navigation API: a page of ours before this one', () => {
   assert.equal(
@@ -48,4 +51,56 @@ test('without the Navigation API, the referrer stands in', () => {
       previousPageIsOurs({ ...here, referrer: origin + step }),
       false
     )
+})
+
+test('client-side history takes precedence over the original referrer', () => {
+  assert.equal(previousPageIsOurs({ ...here, recordedPath: '/home' }), true)
+  const referred = { ...here, referrer: `${origin}/home` }
+  assert.equal(previousPageIsOurs({ ...referred, recordedPath: null }), false)
+  assert.equal(
+    previousPageIsOurs({ ...referred, recordedPath: '/onboarding' }),
+    false
+  )
+  assert.equal(previousPageIsOurs({ ...referred, historyLength: 1 }), false)
+})
+
+test('an auth-like username is a page of ours', () => {
+  const pathname = '/onboardingfan/market'
+  assert.equal(
+    previousPageIsOurs({ ...here, index: 1, previousUrl: origin + pathname }),
+    true
+  )
+  assert.equal(previousPageIsOurs({ ...here, recordedPath: pathname }), true)
+})
+
+test('the inline tracker carries the predecessor through a router replacement', () => {
+  const states = runInNewContext(`
+    const location = { origin: 'https://maniflare.test', pathname: '/home' }
+    const history = {
+      state: null,
+      length: 1,
+      pushState(state, unused, url) {
+        this.state = state
+        this.length++
+        location.pathname = url
+      },
+      replaceState(state, unused, url) {
+        this.state = state
+        location.pathname = url
+      }
+    }
+    const document = { referrer: 'https://maniflare.test/another-tab' }
+    const window = { history, location, dispatchEvent() {} }
+    class Event {}
+    ${trackBackHistoryScript}
+    history.replaceState({ key: 'home' }, '', '/home')
+    const first = history.state
+    history.pushState({ key: 'profile' }, '', '/profile')
+    history.replaceState({ key: 'updated' }, '', '/updated')
+    JSON.stringify([first, history.state])
+  `)
+  assert.deepEqual(JSON.parse(states), [
+    { key: 'home', maniflarePreviousPath: null },
+    { key: 'updated', maniflarePreviousPath: '/home' },
+  ])
 })

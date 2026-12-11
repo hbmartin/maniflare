@@ -1,0 +1,141 @@
+import { expect, test, type Page } from '@playwright/test'
+
+import { codesSentTo, nextLink } from './codes'
+
+const EMAIL = 'auth-history@e2e.test'
+const USERNAME = 'onboardingfan'
+const DESTINATION = '/home?from=saved-onboarding'
+
+async function returnToTab(page: Page) {
+  await page.bringToFront()
+  // Headless Chromium can keep tabs visible without sending a focus event.
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+}
+
+test('offers recovery for an incomplete link when signed out', async ({
+  page,
+}) => {
+  await page.goto('/sign-in?next=%2Fhome#code=incomplete')
+  await expect(page.getByText("That sign-in link didn't work.")).toBeVisible()
+  await expect(page.getByLabel('Email')).toBeVisible()
+  expect(new URL(page.url()).hash).toBe('')
+})
+
+test('preserves auth destinations and Back in an older browser', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+    extraHTTPHeaders: { 'cf-connecting-ip': '10.0.1.1' },
+  })
+  const pageErrors: string[] = []
+  context.on('weberror', (error) => pageErrors.push(error.error().message))
+  try {
+    await context.addInitScript(() => {
+      Object.defineProperty(window, 'navigation', { value: undefined })
+    })
+
+    const requester = await context.newPage()
+    const pending = await context.newPage()
+    const member = await context.newPage()
+    await requester.goto('/onboarding?next=' + encodeURIComponent(DESTINATION))
+    await expect(requester).toHaveURL(
+      (url) =>
+        url.pathname === '/sign-in' &&
+        url.searchParams.get('next') === DESTINATION
+    )
+    await pending.goto('/sign-in?next=%2Fhome')
+    await expect(pending.getByLabel('Email')).toBeVisible()
+
+    const seen = codesSentTo(EMAIL)
+    await requester.bringToFront()
+    const send = requester.getByRole('button', { name: 'Email me a code' })
+    await expect(async () => {
+      await requester.getByLabel('Email').fill(EMAIL)
+      await expect(send).toBeEnabled({ timeout: 1000 })
+    }).toPass()
+    await send.click()
+    await expect(requester.getByLabel('Code')).toBeVisible()
+
+    await member.bringToFront()
+    await member.goto(await nextLink(EMAIL, seen))
+    await expect(member).toHaveURL(
+      (url) =>
+        url.pathname === '/onboarding' &&
+        url.searchParams.get('next') === DESTINATION
+    )
+
+    await test.step('a returning tab recognizes an invitee session', async () => {
+      await returnToTab(pending)
+      await expect(pending).toHaveURL('/onboarding?next=%2Fhome')
+    })
+
+    await test.step('onboarding and a returning request tab keep their destination', async () => {
+      await member.bringToFront()
+      const join = member.getByRole('button', { name: 'Join' })
+      await expect(async () => {
+        await member.getByLabel('Username').fill(USERNAME)
+        await expect(join).toBeEnabled({ timeout: 1000 })
+      }).toPass()
+      await join.click()
+      await expect(member).toHaveURL(DESTINATION)
+
+      await returnToTab(requester)
+      await expect(requester).toHaveURL(DESTINATION)
+    })
+
+    await test.step('an incomplete fragment leaves signed-in continuation available', async () => {
+      await member.goto(
+        '/sign-in?next=' + encodeURIComponent(DESTINATION) + '#code=incomplete'
+      )
+      await expect(member).toHaveURL(DESTINATION)
+    })
+
+    const home = await context.newPage()
+    await home.goto('/home')
+    const profile = home
+      .getByRole('navigation', { name: 'Bottom navigation' })
+      .getByRole('link', { name: 'Profile' })
+    const profilePath = '/' + USERNAME
+    await test.step('a same-origin link in a fresh tab offers Home', async () => {
+      await profile.evaluate((link) => link.setAttribute('target', '_blank'))
+      const [fresh] = await Promise.all([
+        home.waitForEvent('popup'),
+        profile.click(),
+      ])
+      await expect(fresh).toHaveURL(profilePath)
+      expect(await fresh.evaluate(() => document.referrer)).toMatch(/\/home$/)
+      await expect(
+        fresh.getByRole('link', { name: 'Back to home' })
+      ).toBeVisible()
+      await fresh.close()
+      await profile.evaluate((link) => link.removeAttribute('target'))
+    })
+
+    await test.step('a Next link, replacement, and Forward preserve Back', async () => {
+      expect(await home.evaluate(() => document.referrer)).toBe('')
+      await profile.click()
+      await expect(home).toHaveURL(profilePath)
+      const back = home.getByRole('button', { name: 'Back', exact: true })
+      await expect(back).toBeVisible()
+
+      const updated = profilePath + '?tab=achievements'
+      // Profile tabs use Next's shallow replacement.
+      await home.getByRole('tab', { name: 'Achievements' }).click()
+      await expect(home).toHaveURL(updated)
+      await expect(back).toBeVisible()
+      await back.click({ timeout: 5000 })
+      await expect(home).toHaveURL('/home')
+      await home.goForward()
+      await expect(home).toHaveURL(updated)
+      await expect(back).toBeVisible()
+      await home.reload()
+      await expect(back).toBeVisible()
+    })
+    expect(pageErrors).toEqual([])
+  } finally {
+    await context.close()
+  }
+})

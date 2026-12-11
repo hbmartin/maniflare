@@ -1,9 +1,20 @@
 import { APIError, isOnboardingError } from 'common/api/utils'
-import { isAuthPage, onboardingPath, safeNext, signInPath } from './auth-pages'
+import {
+  isAuthPage,
+  onboardingPath,
+  safeNext,
+  signInPath,
+  signInPathForPage,
+} from './auth-pages'
 
 describe('where to go once signed in', () => {
   it('is a page on this site', () => {
-    for (const path of ['/home', '/alice/market?tab=bets', '/a#b'])
+    for (const path of [
+      '/home',
+      '/alice/market?tab=bets',
+      '/onboardingfan/market',
+      '/a#b',
+    ])
       expect(safeNext(path)).toBe(path)
   })
 
@@ -15,6 +26,8 @@ describe('where to go once signed in', () => {
       '/sign-in',
       '/sign-in?next=%2Fhome',
       '/onboarding?next=%2Fhome',
+      '/onboarding/#username',
+      '/somewhere/../sign-in',
       '',
       undefined,
       ['/home'],
@@ -43,6 +56,26 @@ describe('the sign-in and onboarding addresses', () => {
     expect(isAuthPage('/sign-in')).toBe(true)
     expect(isAuthPage('/onboarding?next=%2Fa')).toBe(true)
     expect(isAuthPage('/home')).toBe(false)
+    expect(isAuthPage('/onboardingfan')).toBe(false)
+  })
+
+  it('continues a saved onboarding destination after signing in again', () => {
+    const from = (path: string) => new URL(path, 'https://maniflare.test')
+    expect(
+      signInPathForPage(
+        from('/onboarding/?next=%2Falice%2Fmarket%3Ftab%3Dbets')
+      )
+    ).toBe('/sign-in?next=%2Falice%2Fmarket%3Ftab%3Dbets')
+    expect(signInPathForPage(from('/onboardingfan?tab=bets'))).toBe(
+      '/sign-in?next=%2Fonboardingfan%3Ftab%3Dbets'
+    )
+    for (const path of [
+      '/onboarding',
+      '/onboarding?next=%2Fone&next=%2Ftwo',
+      '/onboarding?next=%2Fsign-in',
+      '/onboarding?next=https%3A%2F%2Fother.test',
+    ])
+      expect(signInPathForPage(from(path))).toBe('/sign-in')
   })
 })
 
