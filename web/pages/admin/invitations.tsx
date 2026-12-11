@@ -1,7 +1,14 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import { orderBy } from 'lodash'
 
-import { invitationStatus, type Invitation } from 'common/invitation'
+import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
+import { useEvent } from 'client-common/hooks/use-event'
+import {
+  invitationStatus,
+  type Invitation,
+  type InvitationNomination,
+} from 'common/invitation'
+import type { Notification } from 'common/notification'
 import { Button } from 'web/components/buttons/button'
 import { AdminNominations } from 'web/components/invitations/admin-nominations'
 import { deliveryMessage } from 'web/components/invitations/delivery-message'
@@ -15,8 +22,8 @@ import { NoSEO } from 'web/components/NoSEO'
 import { Input } from 'web/components/widgets/input'
 import { Subtitle } from 'web/components/widgets/subtitle'
 import { Title } from 'web/components/widgets/title'
-import { useAdmin } from 'web/hooks/use-admin'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
+import { useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 import { STARTING_BALANCE } from 'common/economy'
 
@@ -27,7 +34,8 @@ import { STARTING_BALANCE } from 'common/economy'
 // Nominations Users make under the approval policy.
 
 export default function InvitationsPage() {
-  const isAdmin = useAdmin()
+  const user = useUser()
+  const isAdmin = user?.role === 'admin'
   const { data, refresh } = useAPIGetter(
     'admin-invitations',
     isAdmin ? {} : undefined
@@ -36,18 +44,60 @@ export default function InvitationsPage() {
     'get-invitation-settings',
     isAdmin ? {} : undefined
   )
-  const nominations = useAPIGetter(
-    'admin-nominations',
-    isAdmin ? {} : undefined
-  )
+  const [nominations, setNominations] = useState<InvitationNomination[]>()
+  const [nominationsError, setNominationsError] = useState(false)
+  const [loadingNominations, setLoadingNominations] = useState(false)
+  const nominationsRequest = useRef(0)
+
+  const refreshNominations = useEvent(async () => {
+    if (!isAdmin) return
+    const request = ++nominationsRequest.current
+    setLoadingNominations(true)
+    setNominationsError(false)
+    try {
+      const fresh = await api('admin-nominations', {})
+      if (request === nominationsRequest.current) setNominations(fresh)
+    } catch {
+      if (request === nominationsRequest.current) setNominationsError(true)
+    } finally {
+      if (request === nominationsRequest.current) setLoadingNominations(false)
+    }
+  })
+
+  const refreshSettings = useEvent(settings.refresh)
+  const adminId = isAdmin ? user?.id : undefined
+  useEffect(() => {
+    if (!adminId) return
+    setNominations(undefined)
+    const refreshOnEntry = () => {
+      if (!document.hidden) {
+        void refreshNominations()
+        void refreshSettings()
+      }
+    }
+    refreshOnEntry()
+    document.addEventListener('visibilitychange', refreshOnEntry)
+    return () => {
+      document.removeEventListener('visibilitychange', refreshOnEntry)
+      ++nominationsRequest.current
+    }
+  }, [adminId, refreshNominations, refreshSettings])
+
+  useApiSubscription({
+    enabled: !!adminId,
+    topics: adminId ? [`user-notifications/${adminId}`] : [],
+    onBroadcast: ({ data }) => {
+      const notification = data.notification as Notification | undefined
+      if (notification?.reason === 'invitation_nominated')
+        void refreshNominations()
+    },
+  })
+
   if (!isAdmin) return <></>
   const invitations = orderBy(data ?? [], 'createdTime', 'desc')
-  const showNominations =
-    settings.data?.policy === 'approval' ||
-    (nominations.data ?? []).some((n) => !n.decidedTime)
   const refreshAll = () => {
-    refresh()
-    nominations.refresh()
+    void refresh()
+    void refreshNominations()
   }
 
   return (
@@ -57,17 +107,32 @@ export default function InvitationsPage() {
         <Title>Invitations</Title>
         <InvitationSettingsForm
           settings={settings.data}
-          onSaved={settings.refresh}
+          onSaved={(saved) => {
+            settings.setData(saved)
+            void settings.refresh()
+          }}
         />
-        {showNominations && (
-          <Col>
+        <Col>
+          <Row className="items-center justify-between gap-3">
             <Subtitle>Nominations</Subtitle>
-            <AdminNominations
-              nominations={nominations.data ?? []}
-              onChange={refreshAll}
-            />
-          </Col>
-        )}
+            <Button
+              size="xs"
+              color="gray-outline"
+              loading={loadingNominations}
+              onClick={refreshNominations}
+            >
+              Refresh nominations
+            </Button>
+          </Row>
+          {nominationsError && (
+            <p className="text-ink-600 py-2" role="status">
+              Could not refresh nominations.
+            </p>
+          )}
+          {nominations && (
+            <AdminNominations nominations={nominations} onChange={refreshAll} />
+          )}
+        </Col>
         <AdminInviteForm onInvited={refresh} />
         <Col className="divide-ink-200 divide-y">
           {invitations.map((invitation) => (

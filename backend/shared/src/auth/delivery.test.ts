@@ -1,7 +1,7 @@
 import type { Env } from 'shared/runtime/env'
 import { sqliteAvailable, testDatabase } from 'shared/test/d1'
 import { deliverSignInCode } from './delivery'
-import { sendInvitation } from './invitations'
+import { resendOwnInvitation, sendInvitation } from './invitations'
 
 // Delivery only needs the expiry setting from Better Auth's ESM setup.
 jest.mock('./options', () => ({ OTP_TTL_SECONDS: 10 * 60 }))
@@ -123,6 +123,7 @@ describeSqlite('invitation delivery', () => {
       expect.objectContaining({ to: recipient })
     )
     expect(calls.slice(beforeSend)).toEqual([
+      [expect.stringContaining('set last_delivery_attempt_time')],
       [expect.stringContaining('from invitations where id =')],
       [expect.stringContaining('returning')],
     ])
@@ -135,6 +136,42 @@ describeSqlite('invitation delivery', () => {
       { last_sent_time: sent.lastSentTime },
     ])
     expect(send).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a failed resend on cooldown and records only accepted delivery as sent', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    const { db, insert, query, sqlite } = testDatabase()
+    insert('users', { id: 'ann', name: 'Ann', username: 'ann', data: {} })
+    insert('invitations', {
+      id: 'invitation',
+      email: recipient,
+      starting_mana: 100,
+      invited_by_id: 'ann',
+    })
+    const send = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('Provider unavailable'))
+      .mockResolvedValueOnce({ messageId: 'sent' })
+    const resend = () =>
+      resendOwnInvitation(
+        db,
+        { EMAIL_FROM: sender, EMAIL: { send } } as unknown as Env,
+        'invitation',
+        'ann',
+        'https://example.test/sign-in'
+      )
+    await expect(resend()).rejects.toMatchObject({ code: 503 })
+    await expect(resend()).rejects.toMatchObject({ code: 429 })
+    expect(query('select last_sent_time from invitations')).toEqual([
+      { last_sent_time: null },
+    ])
+
+    sqlite.exec('update invitations set last_delivery_attempt_time = 1')
+    await expect(resend()).resolves.toMatchObject({
+      deliveryStatus: 'sent',
+      lastSentTime: expect.any(Number),
+    })
+    expect(send).toHaveBeenCalledTimes(2)
   })
 
   it('names the inviter in the body, escaped, and never in the subject', async () => {

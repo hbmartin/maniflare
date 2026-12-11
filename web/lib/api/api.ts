@@ -40,10 +40,6 @@ export function updateGroup(params: { id: string } & Partial<Group>) {
   return call(getApiUrl('updategroup'), 'POST', params)
 }
 
-export function markAllNotifications(params: any) {
-  return call(getApiUrl('markallnotifications'), 'POST', params)
-}
-
 export function getUserIsFollowingTopic(params: { groupSlug: string }) {
   return call(getApiUrl('getuserisgroupmember'), 'POST', params)
 }

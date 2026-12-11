@@ -1,0 +1,1 @@
+ALTER TABLE `invitations` ADD `last_delivery_attempt_time` integer;

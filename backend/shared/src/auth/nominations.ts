@@ -3,8 +3,23 @@ import type { InvitationNomination } from 'common/invitation'
 import { randomHex } from 'common/util/random'
 import { DbError, type Queryable } from 'shared/db/client'
 import { NOW_MS } from 'shared/db/sql'
-import { NEUTRAL_REFUSAL, assertInvitable, getInvitation } from './invitations'
+import {
+  assertInvitationActor,
+  checkInvitationActor,
+  invitationModeChanged,
+  invitationStartingManaSql,
+  type InvitationActorOptions,
+} from './invitation-settings'
+import {
+  NEUTRAL_REFUSAL,
+  assertInvitable,
+  enrolledEmailSql,
+  getInvitation,
+} from './invitations'
 import { normalizeEmail, pendingInvitation } from './membership'
+
+const pendingInvitationSql = `select 1 from invitations
+  where email = $1 and accepted_time is null and revoked_time is null`
 
 // Nominations: a User asks the Admins to invite an email address. A
 // Nomination lets no one sign in, which is why it has its own table rather
@@ -56,24 +71,39 @@ export async function getNomination(
 export async function createNomination(
   db: Queryable,
   nominatedById: string,
-  rawEmail: string
+  rawEmail: string,
+  actor: InvitationActorOptions = {}
 ) {
   const email = normalizeEmail(rawEmail)
   await assertInvitable(db, email, { neutral: true })
   if (await pendingInvitation(db, email))
     throw new APIError(403, NEUTRAL_REFUSAL)
+  const id = randomHex(9)
+
   try {
-    const { id } = await db.one<{ id: string }>(
-      `insert into invitation_nominations (email, nominated_by_id)
-       values ($1, $2) returning id`,
-      [email, nominatedById]
-    )
-    return getNomination(db, id)
+    await db.tx({ mode: 'strict' }, async (tx) => {
+      assertInvitationActor(tx, nominatedById, actor)
+      tx.assert(enrolledEmailSql, [email])
+      tx.assert(pendingInvitationSql, [email])
+      await tx.none(
+        `insert into invitation_nominations (id, email, nominated_by_id)
+         values ($1, $2, $3)`,
+        [id, email, nominatedById]
+      )
+    })
   } catch (e) {
     if (e instanceof DbError && e.code === '23505')
       throw new APIError(403, 'That email has already been nominated')
+    if (e instanceof DbError && e.code === '23514') {
+      await checkInvitationActor(db, nominatedById, actor)
+      await assertInvitable(db, email, { neutral: true })
+      if (await pendingInvitation(db, email))
+        throw new APIError(403, NEUTRAL_REFUSAL)
+      throw invitationModeChanged()
+    }
     throw e
   }
+  return getNomination(db, id)
 }
 
 /**
@@ -85,8 +115,7 @@ export async function createNomination(
 export async function approveNomination(
   db: Queryable,
   id: string,
-  adminId: string,
-  startingMana: number
+  adminId: string
 ) {
   const invitationId = randomHex(9)
   try {
@@ -98,10 +127,14 @@ export async function approveNomination(
       if (await pendingInvitation(tx, nomination.email))
         throw new APIError(403, 'That email already has a pending invitation')
 
+      assertInvitationActor(tx, adminId, { expectedMode: 'admin' })
+      assertInvitationActor(tx, nomination.nominatedById)
+      tx.assert(enrolledEmailSql, [nomination.email])
       await tx.none(
-        `insert into invitations (id, email, starting_mana, role, invited_by_id)
-         values ($1, $2, $3, null, $4)`,
-        [invitationId, nomination.email, startingMana, nomination.nominatedById]
+        `insert into invitations
+           (id, email, starting_mana, invited_by_id, last_delivery_attempt_time)
+         values ($1, $2, ${invitationStartingManaSql}, $3, ${NOW_MS})`,
+        [invitationId, nomination.email, nomination.nominatedById]
       )
       await tx.none(
         `update invitation_nominations set decided_time = ${NOW_MS},
@@ -114,24 +147,19 @@ export async function approveNomination(
          where id = $1 and invitation_id is not $2`,
         [id, invitationId]
       )
-      tx.assert(
-        `select 1 from auth_user a join users u on u.id = a.id
-         where a.email = $1`,
-        [nomination.email]
-      )
     })
   } catch (e) {
     if (!(e instanceof DbError)) throw e
     if (e.code === '23505')
       throw new APIError(403, 'That email already has a pending invitation')
     if (e.code === '23514') {
-      const { decidedTime } = await getNomination(db, id)
-      throw new APIError(
-        403,
-        decidedTime
-          ? 'Only a pending nomination can be approved'
-          : 'That email already belongs to a User'
-      )
+      const nomination = await getNomination(db, id)
+      if (nomination.decidedTime)
+        throw new APIError(403, 'Only a pending nomination can be approved')
+      await checkInvitationActor(db, adminId)
+      await checkInvitationActor(db, nomination.nominatedById)
+      await assertInvitable(db, nomination.email)
+      throw invitationModeChanged()
     }
     throw e
   }

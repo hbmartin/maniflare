@@ -16,7 +16,6 @@ import { IoCompassOutline } from 'react-icons/io5'
 import { buildArray } from 'common/util/array'
 import { CreateQuestionButton } from 'web/components/buttons/create-question-button'
 import { NotificationsIcon } from 'web/components/notifications-icon'
-import { useInviteMode } from 'web/hooks/use-invite-mode'
 import { useTheme } from 'web/hooks/use-theme'
 import { useUser } from 'web/hooks/use-user'
 import { goToSignIn, signOut } from 'web/lib/auth/client'
@@ -36,7 +35,6 @@ export default function Sidebar(props: {
   const router = useRouter()
   const currentPage = usePathname() ?? undefined
   const user = useUser()
-  const canInvite = !!useInviteMode()
 
   const { theme, setTheme } = useTheme()
 
@@ -51,8 +49,7 @@ export default function Sidebar(props: {
     theme,
     toggleTheme,
     router,
-    isMobile,
-    canInvite
+    isMobile
   )
 
   const createMarketButton = user && !user.isBannedFromPosting && (
@@ -172,8 +169,7 @@ const bottomNav = (
   theme: 'light' | 'dark' | 'auto',
   toggleTheme: () => void,
   router: AppRouterInstance,
-  isMobile: boolean | undefined,
-  canInvite: boolean
+  isMobile: boolean | undefined
 ) =>
   buildArray<NavItem>(
     loggedIn &&
@@ -182,9 +178,9 @@ const bottomNav = (
         href: '/explore',
         icon: IoCompassOutline,
       },
-    canInvite && {
-      name: 'Invite people',
-      href: '/invite',
+    loggedIn && {
+      name: 'Invitations',
+      href: '/me/invitations',
       icon: UserAddIcon,
     },
     {

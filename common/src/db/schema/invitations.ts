@@ -24,6 +24,7 @@ export const invitations = sqliteTable(
     invitedById: text('invited_by_id'),
     createdTime: integer('created_time').notNull().default(nowMs()),
     lastSentTime: integer('last_sent_time'),
+    lastDeliveryAttemptTime: integer('last_delivery_attempt_time'),
     acceptedTime: integer('accepted_time'),
     acceptedUserId: text('accepted_user_id'),
     revokedTime: integer('revoked_time'),

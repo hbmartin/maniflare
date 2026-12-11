@@ -13,6 +13,7 @@ import {
   createInvitationForUser,
   getInvitationSettingsHandler,
   getMyInvitations,
+  resendMyInvitation,
   revokeMyInvitation,
   withdrawMyNomination,
 } from '../invitations'
@@ -31,6 +32,7 @@ export const membershipHandlers: Handlers = {
   'admin-update-invitation-settings': updateInvitationSettingsHandler,
   'create-invitation': createInvitationForUser,
   'my-invitations': getMyInvitations,
+  'resend-my-invitation': resendMyInvitation,
   'revoke-my-invitation': revokeMyInvitation,
   'withdraw-nomination': withdrawMyNomination,
   'admin-nominations': getNominations,

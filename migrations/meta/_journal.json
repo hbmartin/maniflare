@@ -155,6 +155,13 @@
       "when": 1796939048425,
       "tag": "0021_invitation_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1796947794245,
+      "tag": "0022_invitation_delivery_attempt",
+      "breakpoints": true
     }
   ]
 }
