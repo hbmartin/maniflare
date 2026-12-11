@@ -1,0 +1,1 @@
+ALTER TABLE `invitations` ADD `delivery_attempt_token` text;

@@ -80,16 +80,23 @@ export const createInvitationForUser: APIHandler<'create-invitation'> = async (
       }
     }
 
+    const deliveryAttemptToken = crypto.randomUUID()
     const invitation = await createInvitation(
       db,
       auth.uid,
       { email },
-      { ...actor, neutral: mode !== 'admin', send: true }
+      { ...actor, neutral: mode !== 'admin', deliveryAttemptToken }
     )
     await audit(auth.uid, 'create invitation', { invitationId: invitation.id })
     return {
       kind: 'invitation' as const,
-      invitation: await sendNewInvitation(db, env, invitation, signInUrl(req)),
+      invitation: await sendNewInvitation(
+        db,
+        env,
+        invitation,
+        signInUrl(req),
+        deliveryAttemptToken
+      ),
     }
   } catch (e) {
     if (e instanceof APIError && (e.code === 403 || e.code === 409))

@@ -19,9 +19,10 @@ import { useRowAction } from './use-row-action'
 export function MyInvitations(props: {
   invitations: Invitation[]
   nominations: InvitationNomination[]
+  canResend: boolean
   onChange: () => void
 }) {
-  const { invitations, nominations, onChange } = props
+  const { invitations, nominations, canResend, onChange } = props
   const items = orderBy(
     [
       ...invitations.map((invitation) => ({
@@ -49,6 +50,7 @@ export function MyInvitations(props: {
           <MyInvitationRow
             key={item.invitation.id}
             invitation={item.invitation}
+            canResend={canResend}
             onChange={onChange}
           />
         ) : (
@@ -65,9 +67,10 @@ export function MyInvitations(props: {
 
 function MyInvitationRow(props: {
   invitation: Invitation
+  canResend: boolean
   onChange: () => void
 }) {
-  const { invitation, onChange } = props
+  const { invitation, canResend, onChange } = props
   const status = invitationStatus(invitation)
   const { busy, message, act } = useRowAction(onChange)
   const resend = () =>
@@ -94,14 +97,16 @@ function MyInvitationRow(props: {
     >
       {status === 'pending' && (
         <>
-          <Button
-            size="xs"
-            color="gray-outline"
-            disabled={busy}
-            onClick={resend}
-          >
-            Re-send
-          </Button>
+          {canResend && (
+            <Button
+              size="xs"
+              color="gray-outline"
+              disabled={busy}
+              onClick={resend}
+            >
+              Re-send
+            </Button>
+          )}
           <Button
             size="xs"
             color="red-outline"

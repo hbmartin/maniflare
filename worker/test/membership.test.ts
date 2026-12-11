@@ -137,7 +137,7 @@ describe('membership', () => {
     })
   })
 
-  it('keeps an invitation available to resend when email delivery fails', async () => {
+  it('keeps an invitation available for Admin recovery after an uncertain send', async () => {
     const send = vi.fn(() =>
       Promise.reject(new Error('Email Service unavailable'))
     )
@@ -172,9 +172,14 @@ describe('membership', () => {
       })
     )
     expect(invitation).toMatchObject({
-      deliveryStatus: 'failed',
+      deliveryStatus: 'needs-admin',
       lastSentTime: null,
     })
+    await json(
+      await post('/api/resend-my-invitation', { id: invitation.id }),
+      409
+    )
+    expect(send).toHaveBeenCalledTimes(1)
     await json(
       await post('/api/admin-send-invitation', { id: invitation.id }),
       503

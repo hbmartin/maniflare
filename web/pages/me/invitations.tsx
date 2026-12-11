@@ -103,6 +103,7 @@ export default function MyInvitationsPage(props: { user: User; mine: Mine }) {
           <MyInvitations
             invitations={mine.invitations}
             nominations={mine.nominations}
+            canResend={mode != null}
             onChange={refresh}
           />
         </Col>

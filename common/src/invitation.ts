@@ -24,7 +24,7 @@ export type InvitationSendResult = Invitation & {
 }
 
 export type InvitationCreateResult = Invitation & {
-  deliveryStatus?: InvitationDeliveryStatus | 'failed'
+  deliveryStatus?: InvitationDeliveryStatus | 'failed' | 'needs-admin'
 }
 
 export type InvitationStatus = 'pending' | 'accepted' | 'revoked'
