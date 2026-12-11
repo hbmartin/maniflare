@@ -1,9 +1,14 @@
 import type { IncomingRequestCfProperties } from '@cloudflare/workers-types'
 import { betterAuth } from 'better-auth'
-import { APIError } from 'better-auth/api'
+import { APIError, createAuthMiddleware, getSession } from 'better-auth/api'
 import { withCloudflare } from 'better-auth-cloudflare'
 import { drizzle } from 'drizzle-orm/d1'
 
+import {
+  AUTOMATIC_SIGN_IN_HEADER,
+  SIGN_IN_CONFIRMATION_REQUIRED,
+  SIGN_IN_REQUEST_HEADER,
+} from 'common/auth/sign-in-link'
 import * as authSchema from 'common/db/schema/auth'
 import { createDb } from 'shared/db/decode'
 import { deliverSignInCode } from './delivery'
@@ -54,10 +59,43 @@ export function createAuth(
           // endpoint can't be used to find out who is a member.
           const eligibility = await signInEligibility(db, env, email)
           if (eligibility === 'member' || eligibility === 'invited')
-            // The sign-in page sends its `next` in the query, so the email's
-            // link can go back there.
-            await deliverSignInCode(env, email, otp, ctx?.query?.next)
+            await deliverSignInCode(env, email, otp, {
+              next: ctx?.query?.next,
+              requestId: ctx?.headers?.get(SIGN_IN_REQUEST_HEADER),
+            })
         }),
+        hooks: {
+          before: createAuthMiddleware(async (ctx) => {
+            const { headers } = ctx
+            if (
+              ctx.path !== '/sign-in/email-otp' ||
+              headers?.get(AUTOMATIC_SIGN_IN_HEADER) !== '1'
+            )
+              return
+
+            // Check the session on the redemption request before Better Auth
+            // consumes the code. A confirmation can still use that same code.
+            const email = ctx.body?.email
+            if (typeof email !== 'string') return
+            const session = await getSession()({
+              ...ctx,
+              headers,
+              method: 'GET',
+              query: { disableCookieCache: true, disableRefresh: true },
+              asResponse: false,
+              returnHeaders: false,
+              returnStatus: false,
+            })
+            if (
+              session &&
+              normalizeEmail(session.user.email) !== normalizeEmail(email)
+            )
+              throw APIError.from('CONFLICT', {
+                code: SIGN_IN_CONFIRMATION_REQUIRED,
+                message: 'Confirm before switching accounts.',
+              })
+          }),
+        },
         databaseHooks: {
           user: {
             create: {

@@ -1,6 +1,7 @@
 import { readSignInLink, safeNext, signInLink } from './sign-in-link'
 
 const origin = 'https://markets.example.test'
+const requestId = '0123456789abcdef0123456789abcdef'
 
 const hashOf = (link: string) => {
   expect(link.startsWith(`${origin}/sign-in#`)).toBe(true)
@@ -13,12 +14,14 @@ describe('sign-in links', () => {
       email: 'a+b@example.test',
       code: '123456',
       next: '/ann/will-it-rain?tab=trades',
+      requestId,
     })
     expect(new URL(link).search).toBe('')
     expect(readSignInLink(hashOf(link))).toEqual({
       email: 'a+b@example.test',
       code: '123456',
       next: '/ann/will-it-rain?tab=trades',
+      requestId,
     })
   })
 
@@ -27,6 +30,7 @@ describe('sign-in links', () => {
       undefined,
       '/',
       '//evil.test',
+      '//placeholder.invalid/path',
       'https://evil.test/',
       '/\\evil.test',
       '/\t/evil.test',
@@ -44,6 +48,20 @@ describe('sign-in links', () => {
     expect(
       readSignInLink('#email=a%40b.test&code=1&next=%2F%2Fevil.test')
     ).toEqual({ email: 'a@b.test', code: '1', next: '/' })
+  })
+
+  it('treats missing or malformed request IDs as unbound links', () => {
+    const link = signInLink(origin, {
+      email: 'a@b.test',
+      code: '1',
+      requestId: 'invalid',
+    })
+    const hash = hashOf(link)
+    expect(hash).toBe('#email=a%40b.test&code=1')
+    expect(readSignInLink(hash)?.requestId).toBeUndefined()
+    expect(
+      readSignInLink(hash + '&requestId=invalid')?.requestId
+    ).toBeUndefined()
   })
 
   it('reads nothing from a fragment without both an email and a code', () => {

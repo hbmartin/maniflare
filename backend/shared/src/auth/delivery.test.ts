@@ -21,10 +21,10 @@ const code = '123456'
 const signInUrl = 'https://example.test/sign-in'
 
 // A code requested from https://example.test, on its way to `next`.
-const sendCode = (env: Partial<Env>, next?: unknown) =>
+const sendCode = (env: Partial<Env>, next?: unknown, requestId?: string) =>
   runWithContext(
     { env: env as Env, waitUntil: () => {}, origin: 'https://example.test' },
-    () => deliverSignInCode(env as Env, recipient, code, next)
+    () => deliverSignInCode(env as Env, recipient, code, { next, requestId })
   )
 const codeLink = `${signInUrl}#email=member%40example.test&code=${code}`
 
@@ -97,8 +97,13 @@ describe('sign-in code delivery', () => {
 
   it('emails a link that signs in with the code, as well as the code', async () => {
     const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
-    await sendCode({ EMAIL_FROM: sender, EMAIL: { send } }, '/ann/rain?x=1')
-    const link = `${codeLink}&next=%2Fann%2Frain%3Fx%3D1`
+    const requestId = '0123456789abcdef0123456789abcdef'
+    await sendCode(
+      { EMAIL_FROM: sender, EMAIL: { send } },
+      '/ann/rain?x=1',
+      requestId
+    )
+    const link = `${codeLink}&next=%2Fann%2Frain%3Fx%3D1&requestId=${requestId}`
     const [{ subject, html, text }] = send.mock.calls[0]
     expect(subject).toBe(`Your sign-in code: ${code}`)
     expect(html).toContain(`href="${link.replace(/&/g, '&amp;')}"`)

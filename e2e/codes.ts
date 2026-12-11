@@ -38,7 +38,7 @@ async function nextSent(email: string, seen: number) {
 export const nextCode = async (email: string, seen: number) =>
   (await nextSent(email, seen)).code!
 
-/** The one-click link of the next sign-in email to `email`. */
+/** The link in the next sign-in email to `email`. */
 export const nextLink = async (email: string, seen: number) =>
   (await nextSent(email, seen)).url!
 

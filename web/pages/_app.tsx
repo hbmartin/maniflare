@@ -32,6 +32,7 @@ type ManifoldPageProps = { auth?: AuthUser }
 function MyApp({
   Component,
   pageProps,
+  router,
   instance,
 }: AppProps<ManifoldPageProps> & { instance: Instance }) {
   // Before any page renders a date: the same for every request, so setting
@@ -87,9 +88,13 @@ function MyApp({
         >
           Skip to main content
         </a>
-        <AuthProvider serverUser={pageProps.auth}>
+        {router.pathname === '/sign-in' ? (
           <Component {...pageProps} />
-        </AuthProvider>
+        ) : (
+          <AuthProvider serverUser={pageProps.auth}>
+            <Component {...pageProps} />
+          </AuthProvider>
+        )}
       </ThemeProvider>
 
       {instance.umamiWebsiteId && (

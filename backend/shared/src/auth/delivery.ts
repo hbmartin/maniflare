@@ -44,10 +44,10 @@ export async function deliverSignInCode(
   env: Env,
   email: string,
   code: string,
-  next?: unknown
+  options?: { next?: unknown; requestId?: unknown }
 ) {
   const origin = instanceOrigin()
-  const url = signInLink(origin, { email, code, next })
+  const url = signInLink(origin, { email, code, ...options })
   if (emailLogMode(env)) {
     console.log(
       JSON.stringify({
