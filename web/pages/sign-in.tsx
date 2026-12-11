@@ -58,7 +58,10 @@ export default function SignInPage() {
             <label className="text-ink-700 flex flex-col gap-1 text-sm">
               Email
               <Input
+                className="w-full"
                 type="email"
+                // A name lets browsers remember the email and offer it again.
+                name="email"
                 autoComplete="email"
                 required
                 // eslint-disable-next-line jsx-a11y/no-autofocus -- the form's one field
@@ -82,6 +85,7 @@ export default function SignInPage() {
             <label className="text-ink-700 flex flex-col gap-1 text-sm">
               Code
               <Input
+                className="w-full"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 required
