@@ -42,7 +42,7 @@ export default function Sidebar(props: {
     setTheme(theme === 'auto' ? 'dark' : theme === 'dark' ? 'light' : 'auto')
   }
 
-  const navOptions = isMobile ? getMobileNav() : getDesktopNav(!!user)
+  const navOptions = isMobile ? getMobileNav(!!user) : getDesktopNav(!!user)
 
   const bottomNavOptions = bottomNav(
     !!user,
@@ -140,6 +140,12 @@ export default function Sidebar(props: {
   )
 }
 
+const invitesNavItem: NavItem = {
+  name: 'Invites',
+  href: '/me/invitations',
+  icon: UserAddIcon,
+}
+
 const getDesktopNav = (loggedIn: boolean) => {
   if (loggedIn)
     return buildArray<NavItem>(
@@ -149,7 +155,8 @@ const getDesktopNav = (loggedIn: boolean) => {
         href: `/notifications`,
         icon: NotificationsIcon,
       },
-      { name: 'Leagues', href: '/leagues', icon: TrophyIcon }
+      { name: 'Leagues', href: '/leagues', icon: TrophyIcon },
+      invitesNavItem
     )
 
   return buildArray<NavItem>(
@@ -158,10 +165,11 @@ const getDesktopNav = (loggedIn: boolean) => {
   )
 }
 
-const getMobileNav = () =>
+const getMobileNav = (loggedIn: boolean) =>
   buildArray<NavItem>(
     { name: 'Leagues', href: '/leagues', icon: TrophyIcon },
-    { name: 'Explore', href: '/explore', icon: IoCompassOutline }
+    { name: 'Explore', href: '/explore', icon: IoCompassOutline },
+    loggedIn && invitesNavItem
   )
 
 const bottomNav = (
@@ -178,11 +186,6 @@ const bottomNav = (
         href: '/explore',
         icon: IoCompassOutline,
       },
-    loggedIn && {
-      name: 'Invitations',
-      href: '/me/invitations',
-      icon: UserAddIcon,
-    },
     {
       name: theme ?? 'auto',
       children:
