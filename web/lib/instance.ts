@@ -33,6 +33,10 @@ export const DEFAULT_INSTANCE: Instance = {
   timezone: DEFAULT_INSTANCE_TIMEZONE,
 }
 
+/** The bundled wordmark is uppercase. Custom names use the Operator's casing. */
+export const instanceWordmark = (name: string) =>
+  name === DEFAULT_INSTANCE.name ? name.toUpperCase() : name
+
 /** The branding from the Worker's vars. Server only. */
 export const readInstance = (): Instance => fromVars(process.env as Vars)
 

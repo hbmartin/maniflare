@@ -80,7 +80,7 @@ import { FollowMarketButton } from '../buttons/follow-market-button'
 import { LogoIcon } from '../icons/logo-icon'
 import { CreatorSharePanel, NonCreatorSharePanel } from './creator-share-panel'
 import { YourTrades } from './your-trades'
-import { useInstance } from 'web/lib/instance'
+import { instanceWordmark, useInstance } from 'web/lib/instance'
 
 export function ContractPageContent(props: ContractParams) {
   const {
@@ -237,7 +237,7 @@ export function ContractPageContent(props: ContractParams) {
           >
             <LogoIcon className="h-8 w-8 stroke-indigo-700 dark:stroke-white" />
             <span className="text-lg font-thin">
-              {instanceName.toUpperCase()}
+              {instanceWordmark(instanceName)}
             </span>
           </Link>
           <SignUpButton location="market page header" />

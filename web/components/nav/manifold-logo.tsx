@@ -3,7 +3,7 @@ import clsx from 'clsx'
 import { useUser } from 'web/hooks/use-user'
 import { isAprilFools } from 'common/util/time'
 import { LogoIcon } from '../icons/logo-icon'
-import { useInstance } from 'web/lib/instance'
+import { instanceWordmark, useInstance } from 'web/lib/instance'
 import { InstanceLogoImage } from './instance-logo-image'
 
 function JesterHatLogoSvg({ className }: { className?: string }) {
@@ -66,7 +66,7 @@ export function ManifoldLogo(props: { className?: string; twoLine?: boolean }) {
             accentColor ? 'text-primary-700' : 'text-indigo-700 dark:text-white'
           )}
         >
-          {name.toUpperCase()}
+          {instanceWordmark(name)}
         </div>
       </Link>
     </div>

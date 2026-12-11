@@ -214,7 +214,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   if (fullBranding) {
     const sidebar = operator.getByRole('navigation', { name: 'Sidebar' })
     await expect(
-      sidebar.getByText('E2E MARKETS', { exact: true })
+      sidebar.getByText('E2E Markets', { exact: true })
     ).toBeVisible()
     await expect(sidebar.locator(BRANDING_LOGO)).toBeVisible()
     await expect(operator.locator('meta[name="description"]')).toHaveAttribute(
@@ -223,6 +223,9 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     )
     await sidebar.getByRole('link', { name: 'Notifications' }).click()
     await expect(operator).toHaveURL(/\/notifications/)
+    await expect(
+      sidebar.getByText('E2E Markets', { exact: true })
+    ).toBeVisible()
     await expect(sidebar.locator(BRANDING_LOGO)).toBeVisible()
     await expect(operator.locator('link[rel="icon"]')).toHaveAttribute(
       'href',
@@ -233,26 +236,33 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   }
 
   await test.step('keeps home search loaded when the signed-in User arrives', async () => {
+    // Keep the session cookie and start with no cached User.
+    const freshHome = await browser.newPage({
+      storageState: {
+        cookies: await operator.context().cookies(),
+        origins: [],
+      },
+    })
+    freshHome.on('pageerror', (error) => pageErrors.push(error.message))
     let finishLoadingUser!: () => void
     const waitForSearch = new Promise<void>((resolve) => {
       finishLoadingUser = resolve
     })
     const privateUserRequest = (url: URL) =>
       url.pathname === '/api/v0/me/private'
-    await operator.route(privateUserRequest, async (route) => {
+    await freshHome.route(privateUserRequest, async (route) => {
       await waitForSearch
       await route.continue()
     })
     try {
-      await operator.evaluate(() => localStorage.clear())
-      await operator.reload()
-      const anonymousResults = operator.locator(
+      await freshHome.goto('/home')
+      const anonymousResults = freshHome.locator(
         '#browse-anonymous-search-results'
       )
       await expect(
         anonymousResults.getByText('No questions yet.')
       ).toBeVisible()
-      const signedInSearch = operator.waitForResponse(
+      const signedInSearch = freshHome.waitForResponse(
         (response) =>
           new URL(response.url()).pathname === '/api/search-markets-full' &&
           response.ok(),
@@ -260,13 +270,14 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       )
       finishLoadingUser()
       await signedInSearch
-      const signedInResults = operator.locator(
+      const signedInResults = freshHome.locator(
         '[id^="browse-"][id$="-search-results"]:not([id^="browse-anonymous-"])'
       )
       await expect(signedInResults.getByText('No questions yet.')).toBeVisible()
     } finally {
       finishLoadingUser()
-      await operator.unroute(privateUserRequest)
+      await freshHome.unrouteAll({ behavior: 'wait' })
+      await freshHome.close()
     }
   })
 
