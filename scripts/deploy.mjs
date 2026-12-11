@@ -8,13 +8,15 @@
 
 import { spawnSync } from 'node:child_process'
 
-const deployArgs = process.argv.slice(2)
+// pnpm passes on the `--` in `pnpm run deploy -- --dry-run`, where npm drops
+// it, so a `--` anywhere is dropped: the options after it are still for this
+// script and wrangler deploy, and a dry run must not apply migrations.
+const deployArgs = process.argv.slice(2).filter((arg) => arg !== '--')
 const targetArgs = []
 let dryRun = false
 
 for (let index = 0; index < deployArgs.length; index++) {
   const arg = deployArgs[index]
-  if (arg === '--') break
   const [flag] = arg.split('=', 1)
   const inlineValue = arg === flag ? undefined : arg.slice(flag.length + 1)
   const next = deployArgs[index + 1]
