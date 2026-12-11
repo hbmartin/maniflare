@@ -238,7 +238,10 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   await test.step('keeps home search loaded when the signed-in User arrives', async () => {
     // Keep the session cookie and start with no cached User.
     const freshHome = await browser.newPage({
-      storageState: { cookies: await operator.context().cookies(), origins: [] },
+      storageState: {
+        cookies: await operator.context().cookies(),
+        origins: [],
+      },
     })
     freshHome.on('pageerror', (error) => pageErrors.push(error.message))
     let finishLoadingUser!: () => void
