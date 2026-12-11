@@ -9,8 +9,8 @@ import {
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
-import { APIError, api } from 'web/lib/api/api'
-import { deliveryMessage } from './delivery-message'
+import { api } from 'web/lib/api/api'
+import { deliveryMessage, retryAtFrom } from './delivery-message'
 import { useRowAction } from './use-row-action'
 
 // The Invitations and Nominations a User made, newest first. Pending ones
@@ -80,12 +80,9 @@ function MyInvitationRow(props: {
           await api('resend-my-invitation', { id: invitation.id })
         )
       } catch (error) {
-        if (error instanceof APIError && error.code === 429) {
-          const { retryAt } = (error.details ?? {}) as { retryAt?: number }
-          if (retryAt) {
-            return `You can resend at ${new Date(retryAt).toLocaleString()}.`
-          }
-        }
+        const retryAt = retryAtFrom(error)
+        if (retryAt)
+          return `You can resend at ${new Date(retryAt).toLocaleString()}.`
         throw error
       }
     })

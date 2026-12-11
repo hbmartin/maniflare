@@ -8,7 +8,7 @@ import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { Input } from 'web/components/widgets/input'
 import { api } from 'web/lib/api/api'
-import { deliveryMessage } from './delivery-message'
+import { deliveryMessage, retryAtFrom } from './delivery-message'
 
 // A Mod's or User's invite: an Invitation straight away, or a Nomination
 // for the Admins to decide, as the caller's mode says. The server decides
@@ -50,7 +50,15 @@ export function InviteForm(props: {
       onEmailChange('')
       onInvited()
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Could not invite')
+      const retryAt = retryAtFrom(err)
+      const when = retryAt && new Date(retryAt).toLocaleString()
+      setMessage(
+        when
+          ? `You can invite ${email.trim()} again at ${when}.`
+          : err instanceof Error
+          ? err.message
+          : 'Could not invite'
+      )
       if (
         err instanceof APIError &&
         (err.details as { invitationModeChanged?: boolean } | undefined)

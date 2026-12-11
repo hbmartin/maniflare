@@ -5,6 +5,7 @@ import { deliverSignInCode } from './delivery'
 import {
   createInvitation,
   resendOwnInvitation,
+  revokeInvitation,
   sendInvitation,
   sendNewInvitation,
 } from './invitations'
@@ -742,5 +743,103 @@ describeSqlite('invitation delivery', () => {
          where email = 'new@example.test'`
       )
     ).toEqual([{ delivery_attempt_token: null }])
+  })
+
+  describe('inviting a revoked email again', () => {
+    // A User's own invite, as create-invitation makes it.
+    const reinvite = (
+      db: ReturnType<typeof testDatabase>['db'],
+      inviter = 'ann'
+    ) =>
+      createInvitation(db, inviter, { email: recipient }, { selfServe: true })
+    const revoke = (db: ReturnType<typeof testDatabase>['db']) =>
+      revokeInvitation(db, 'invitation', { invitedById: 'ann' })
+    const lastAttempt = (query: ReturnType<typeof testDatabase>['query']) =>
+      query<{ lastAttempt: number }>(
+        `select last_delivery_attempt_time as lastAttempt from invitations
+         where id = 'invitation'`
+      )[0].lastAttempt
+
+    it('waits a day after an accepted send', async () => {
+      const { db, query, sqlite, send, resend } = resendSetup('users')
+      send.mockResolvedValue({ messageId: 'sent' })
+      const { lastSentTime } = await resend()
+      await revoke(db)
+
+      await expect(reinvite(db)).rejects.toMatchObject({
+        code: 429,
+        details: { retryAt: lastSentTime! + DAY_MS },
+      })
+      expect(query('select count(*) as n from invitations')).toEqual([{ n: 1 }])
+
+      sqlite.exec(
+        `update invitations set last_delivery_attempt_time = 1,
+           last_sent_time = ${Date.now() - DAY_MS - 1}`
+      )
+      await expect(reinvite(db)).resolves.toMatchObject({
+        email: recipient,
+        invitedById: 'ann',
+        revokedTime: null,
+      })
+      expect(send).toHaveBeenCalledTimes(1)
+    })
+
+    it('waits a minute after a confirmed refusal', async () => {
+      jest.spyOn(console, 'error').mockImplementation(() => {})
+      const { db, query, send, resend } = resendSetup('users')
+      send.mockRejectedValueOnce(providerRefusal())
+      await expect(resend()).rejects.toMatchObject({ code: 503 })
+      await revoke(db)
+      await expect(reinvite(db)).rejects.toMatchObject({
+        code: 429,
+        details: { retryAt: lastAttempt(query) + MINUTE_MS },
+      })
+    })
+
+    it('counts a send unresolved at revocation as delivered', async () => {
+      const { db, sqlite } = resendSetup('users')
+      // Long enough ago that the one-minute cooldown alone has passed.
+      const attemptedAt = Date.now() - 2 * MINUTE_MS
+      sqlite.exec(
+        `update invitations set delivery_attempt_token = 'unresolved',
+           last_delivery_attempt_time = ${attemptedAt}`
+      )
+      await revoke(db)
+      await expect(reinvite(db)).rejects.toMatchObject({
+        code: 429,
+        details: { retryAt: attemptedAt + DAY_MS },
+      })
+    })
+
+    it('holds back only the inviter, and only a self-serve invite', async () => {
+      const { db, insert, send, resend } = resendSetup('users')
+      insert('users', { id: 'bo', name: 'Bo', username: 'bo', data: {} })
+      send.mockResolvedValue({ messageId: 'sent' })
+      await resend()
+      await revoke(db)
+
+      const other = await reinvite(db, 'bo')
+      expect(other).toMatchObject({ invitedById: 'bo' })
+      await revokeInvitation(db, other.id)
+      // As an Admin's invite: no cooldown.
+      await expect(
+        createInvitation(db, 'ann', { email: recipient })
+      ).resolves.toMatchObject({ invitedById: 'ann', revokedTime: null })
+    })
+
+    it('refuses with the deadline when the cooldown starts during the invite', async () => {
+      const { db, sqlite } = resendSetup('users')
+      await revoke(db)
+      const sentAt = Date.now()
+      const tx = db.tx.bind(db)
+      jest.spyOn(db, 'tx').mockImplementationOnce(async (...args) => {
+        sqlite.exec(`update invitations set last_sent_time = ${sentAt}`)
+        return tx(...args)
+      })
+      await expect(reinvite(db)).rejects.toMatchObject({
+        code: 429,
+        details: { retryAt: sentAt + DAY_MS },
+      })
+    })
   })
 })
