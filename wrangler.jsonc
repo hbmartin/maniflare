@@ -80,6 +80,12 @@
   // UMAMI_WEBSITE_ID (Umami pageview analytics).
   "vars": {
     "INSTANCE_NAME": "Maniflare",
+    // Set the filenames of objects in the MEDIA bucket's branding/ prefix.
+    "INSTANCE_LOGO_FILE": "",
+    "INSTANCE_FAVICON_FILE": "",
+    "INSTANCE_DESCRIPTION": "",
+    // A six-digit hex color, such as #006c67.
+    "INSTANCE_ACCENT_COLOR": "",
     // An IANA timezone: where a day starts for streaks, quests and loans,
     // and the clock daily jobs keep.
     "INSTANCE_TIMEZONE": "America/Los_Angeles"

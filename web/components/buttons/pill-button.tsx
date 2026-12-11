@@ -21,7 +21,7 @@ export function PillButton(props: {
             ? 'bg-amber-600 text-white hover:bg-amber-600'
             : 'text-ink-600 bg-amber-500/10 hover:bg-amber-500/30 dark:bg-amber-500/20 dark:hover:bg-amber-500/30'
           : selected
-          ? 'bg-primary-500 hover:bg-primary-600 focus-visible:bg-primary-600 text-white'
+          ? 'bg-primary-500 hover:bg-primary-solid-hover focus-visible:bg-primary-solid-hover text-white'
           : 'bg-ink-200 hover:bg-ink-300 focus-visible:bg-ink-300 text-ink-600 dark:bg-ink-300 dark:hover:bg-ink-400',
         className
       )}

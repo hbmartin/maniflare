@@ -1,6 +1,11 @@
 import { createContext, useContext } from 'react'
 
 import {
+  BRANDING_ASSET_PATHS,
+  getBrandingAsset,
+  type BrandingAssetVars,
+} from 'common/instance-branding'
+import {
   DEFAULT_INSTANCE_TIMEZONE,
   isValidTimezone,
 } from 'common/instance-timezone'
@@ -13,6 +18,10 @@ import {
 export type Instance = {
   /** Shown in titles, the nav and emails. */
   name: string
+  description?: string
+  logoUrl?: string
+  faviconUrl?: string
+  accentColor?: string
   /** Where a day starts, for streaks, quests and the daily puzzle. */
   timezone: string
   /** Umami pageview analytics, when the Operator sets UMAMI_WEBSITE_ID. */
@@ -27,19 +36,32 @@ export const DEFAULT_INSTANCE: Instance = {
 /** The branding from the Worker's vars. Server only. */
 export const readInstance = (): Instance => fromVars(process.env as Vars)
 
-type Vars = {
+type Vars = BrandingAssetVars & {
   INSTANCE_NAME?: string
+  INSTANCE_DESCRIPTION?: string
+  INSTANCE_ACCENT_COLOR?: string
   INSTANCE_TIMEZONE?: string
   UMAMI_WEBSITE_ID?: string
 }
-const fromVars = (vars: Vars): Instance => ({
-  name: vars.INSTANCE_NAME?.trim() || DEFAULT_INSTANCE.name,
-  timezone:
-    vars.INSTANCE_TIMEZONE && isValidTimezone(vars.INSTANCE_TIMEZONE.trim())
-      ? vars.INSTANCE_TIMEZONE.trim()
-      : DEFAULT_INSTANCE_TIMEZONE,
-  umamiWebsiteId: vars.UMAMI_WEBSITE_ID?.trim() || undefined,
-})
+const fromVars = (vars: Vars): Instance => {
+  const accent = vars.INSTANCE_ACCENT_COLOR?.trim()
+  return {
+    name: vars.INSTANCE_NAME?.trim() || DEFAULT_INSTANCE.name,
+    description: vars.INSTANCE_DESCRIPTION?.trim() || undefined,
+    logoUrl: getBrandingAsset(vars, 'logo')
+      ? BRANDING_ASSET_PATHS.logo
+      : undefined,
+    faviconUrl: getBrandingAsset(vars, 'favicon')
+      ? BRANDING_ASSET_PATHS.favicon
+      : undefined,
+    accentColor: accent && /^#[\da-f]{6}$/i.test(accent) ? accent : undefined,
+    timezone:
+      vars.INSTANCE_TIMEZONE && isValidTimezone(vars.INSTANCE_TIMEZONE.trim())
+        ? vars.INSTANCE_TIMEZONE.trim()
+        : DEFAULT_INSTANCE_TIMEZONE,
+    umamiWebsiteId: vars.UMAMI_WEBSITE_ID?.trim() || undefined,
+  }
+}
 
 export const InstanceContext = createContext<Instance>(DEFAULT_INSTANCE)
 

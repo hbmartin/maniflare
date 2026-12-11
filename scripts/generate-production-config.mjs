@@ -5,6 +5,13 @@ import ts from 'typescript'
 const inputPath = 'wrangler.jsonc'
 const outputPath = '.wrangler-production.json'
 const variable = 'MANIFLARE_PRODUCTION_OVERRIDES'
+const brandingVars = [
+  'INSTANCE_NAME',
+  'INSTANCE_DESCRIPTION',
+  'INSTANCE_LOGO_FILE',
+  'INSTANCE_FAVICON_FILE',
+  'INSTANCE_ACCENT_COLOR',
+]
 const domainLabel = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
 const overridePatterns = {
   accountId: /^[a-f0-9]{32}$/i,
@@ -30,7 +37,9 @@ function readOverrides() {
     throw new Error(`${variable} must contain a JSON object.`)
   }
   if (
-    Object.keys(overrides).some((key) => !Object.hasOwn(overridePatterns, key))
+    Object.keys(overrides).some(
+      (key) => key !== 'branding' && !Object.hasOwn(overridePatterns, key)
+    )
   ) {
     throw new Error(`${variable} contains an unexpected field.`)
   }
@@ -38,6 +47,21 @@ function readOverrides() {
     if (typeof overrides[key] !== 'string' || !pattern.test(overrides[key])) {
       throw new Error(`${variable}.${key} is missing or invalid.`)
     }
+  }
+  const { branding } = overrides
+  if (
+    branding !== undefined &&
+    (!branding ||
+      typeof branding !== 'object' ||
+      Array.isArray(branding) ||
+      Object.entries(branding).some(
+        ([key, value]) =>
+          !brandingVars.includes(key) || typeof value !== 'string'
+      ))
+  ) {
+    throw new Error(
+      `${variable}.branding must contain only supported branding vars as strings.`
+    )
   }
   return overrides
 }
@@ -50,8 +74,14 @@ function getBinding(bindings, name) {
 
 try {
   rmSync(outputPath, { force: true })
-  const { accountId, hostname, databaseId, kvNamespaceId, mediaBucketName } =
-    readOverrides()
+  const {
+    accountId,
+    hostname,
+    databaseId,
+    kvNamespaceId,
+    mediaBucketName,
+    branding,
+  } = readOverrides()
   const { config, error } = ts.parseConfigFileTextToJson(
     inputPath,
     readFileSync(inputPath, 'utf8')
@@ -62,7 +92,11 @@ try {
   config.workers_dev = false
   config.preview_urls = false
   config.routes = [{ pattern: hostname, custom_domain: true }]
-  config.vars = { ...config.vars, INSTANCE_URL: `https://${hostname}` }
+  config.vars = {
+    ...config.vars,
+    ...branding,
+    INSTANCE_URL: `https://${hostname}`,
+  }
   getBinding(config.d1_databases, 'DB').database_id = databaseId
   getBinding(config.kv_namespaces, 'KV').id = kvNamespaceId
   getBinding(config.r2_buckets, 'MEDIA').bucket_name = mediaBucketName

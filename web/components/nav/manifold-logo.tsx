@@ -4,6 +4,7 @@ import { useUser } from 'web/hooks/use-user'
 import { isAprilFools } from 'common/util/time'
 import { LogoIcon } from '../icons/logo-icon'
 import { useInstance } from 'web/lib/instance'
+import { InstanceLogoImage } from './instance-logo-image'
 
 function JesterHatLogoSvg({ className }: { className?: string }) {
   return (
@@ -29,7 +30,7 @@ function JesterHatLogoSvg({ className }: { className?: string }) {
 export function ManifoldLogo(props: { className?: string; twoLine?: boolean }) {
   const { className } = props
   const user = useUser()
-  const { name } = useInstance()
+  const { name, accentColor } = useInstance()
   const aprilFools = isAprilFools()
 
   return (
@@ -41,16 +42,29 @@ export function ManifoldLogo(props: { className?: string; twoLine?: boolean }) {
           className
         )}
       >
-        {aprilFools ? (
-          <JesterHatLogoSvg className="h-10 w-10 shrink-0 transition-transform group-hover:rotate-12" />
-        ) : (
-          <LogoIcon
-            className="h-10 w-10 shrink-0 stroke-indigo-700 transition-transform group-hover:rotate-12 dark:stroke-white"
-            aria-hidden
-          />
-        )}
+        <InstanceLogoImage
+          className="h-10 w-10"
+          fallback={
+            aprilFools ? (
+              <JesterHatLogoSvg className="h-10 w-10 shrink-0 transition-transform group-hover:rotate-12" />
+            ) : (
+              <LogoIcon
+                className={clsx(
+                  'h-10 w-10 shrink-0 transition-transform group-hover:rotate-12',
+                  accentColor
+                    ? 'stroke-primary-700'
+                    : 'stroke-indigo-700 dark:stroke-white'
+                )}
+                aria-hidden
+              />
+            )
+          }
+        />
         <div
-          className={clsx('text-xl font-thin text-indigo-700 dark:text-white')}
+          className={clsx(
+            'text-xl font-thin',
+            accentColor ? 'text-primary-700' : 'text-indigo-700 dark:text-white'
+          )}
         >
           {name.toUpperCase()}
         </div>

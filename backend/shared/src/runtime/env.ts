@@ -10,11 +10,12 @@ import type {
   Workflow,
 } from '@cloudflare/workers-types'
 
+import type { BrandingAssetVars } from 'common/instance-branding'
 import type { QueuedEmail } from 'shared/email/send'
 import type { JobWorkflowParams } from 'shared/jobs/run-job'
 
 /** The Worker's bindings, vars and secrets, as declared in wrangler.jsonc. */
-export interface Env {
+export interface Env extends BrandingAssetVars {
   DB: D1Database
   KV: KVNamespace
   MEDIA: R2Bucket
