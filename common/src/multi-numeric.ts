@@ -4,6 +4,7 @@ import { filterDefined } from './util/array'
 import { getInitialAnswerProbability } from './calculate'
 import { MultiDateContract, MultiNumericContract } from './contract'
 import { formatLargeNumber } from './util/format'
+import { numberFormat } from './util/intl'
 export const MAX_MULTI_NUMERIC_ANSWERS = 12
 
 export function getExpectedValue(
@@ -68,7 +69,7 @@ export function formatExpectedValue(
     return value.toFixed(includeUnit ? 1 : 0)
   }
 
-  const formatter = new Intl.NumberFormat('en-US', {
+  const formatter = numberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
     maximumFractionDigits: max - min < 10 ? 2 : max - min < 100 ? 1 : 0,

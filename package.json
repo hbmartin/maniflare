@@ -22,7 +22,7 @@
     "lint:web": "pnpm --dir web run lint",
     "lint:api": "pnpm --dir backend/api run verify:dir",
     "lint:shared": "pnpm --dir backend/shared run verify:dir",
-    "lint:others": "eslint .eslintrc.js .eslintrc.base.js drizzle.config.ts backend/scheduler worker installer client-common e2e scripts --ext .ts,.tsx,.mts,.mjs,.js --max-warnings 0",
+    "lint:others": "eslint .eslintrc.js .eslintrc.base.js .eslintrc.hook-args.js drizzle.config.ts backend/scheduler worker installer client-common e2e scripts --ext .ts,.tsx,.mts,.mjs,.js --max-warnings 0",
     "lint": "pnpm run lint:common && pnpm run lint:api && pnpm run lint:shared && pnpm run lint:web && pnpm run lint:others",
     "format:check": "prettier --check .",
     "format": "prettier --write .",

@@ -39,6 +39,11 @@ export function SelectUsers(props: {
   const requestId = useRef(0)
   const queryReady = query.length > 1
 
+  // Callers pass arrays built in render (`ignoreUserIds={[user.id]}`): key the
+  // search on what they hold, or every parent render would search again.
+  const selectedNamesKey = selectedUsers.map(({ name }) => name).join('\n')
+  const ignoreUserIdsKey = ignoreUserIds.join(',')
+
   useEffect(() => {
     const id = ++requestId.current
     if (queryReady) {
@@ -61,7 +66,7 @@ export function SelectUsers(props: {
       setFilteredUsers([])
       setIsSearching(false)
     }
-  }, [query, selectedUsers, ignoreUserIds])
+  }, [query, selectedNamesKey, ignoreUserIdsKey, searchLimit])
 
   const shouldShow = maxUsers ? selectedUsers.length < maxUsers : true
 

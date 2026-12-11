@@ -8,6 +8,7 @@ import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { Content, TextEditor, useTextEditor } from '../widgets/editor'
 import { ModActionBadge, ModActionTag } from '../moderation/mod-action'
+import { useEvent } from 'client-common/hooks/use-event'
 
 export const AboutEditor = (props: {
   initialContent?: JSONContent | string | undefined
@@ -87,10 +88,19 @@ function AboutTextEditor(props: {
     autofocus: true,
   })
 
-  const editorContent = editor?.getJSON()
+  // Follow the editor's own update event. getJSON() is a new object on every
+  // render, so an effect depending on it set the parent's state on every
+  // render, which re-rendered this editor: a loop.
+  const onChange = useEvent(setContent)
   useEffect(() => {
-    if (editor && editorContent) setContent(editorContent)
-  }, [editorContent])
+    if (!editor) return
+    const update = () => onChange(editor.getJSON())
+    update()
+    editor.on('update', update)
+    return () => {
+      editor.off('update', update)
+    }
+  }, [editor])
 
   return <TextEditor editor={editor} className="border-none drop-shadow-md" />
 }

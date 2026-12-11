@@ -1,6 +1,7 @@
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import { DAY_MS } from 'common/util/time'
+import { dateTimeFormat } from 'common/util/intl'
 
 dayjs.extend(relativeTime)
 
@@ -26,10 +27,9 @@ const FORMATTER_WITH_TIMEZONE = new Intl.DateTimeFormat('default', {
 export const formatTime = FORMATTER.format
 export const formatTimeWithTimezone = FORMATTER_WITH_TIMEZONE.format
 
+// Formatting today each call keeps the name right across a DST change.
 export function getLocalTimezoneShort() {
-  return new Intl.DateTimeFormat('default', {
-    timeZoneName: 'short',
-  })
+  return dateTimeFormat('default', { timeZoneName: 'short' })
     .formatToParts(new Date())
     .find((part) => part.type === 'timeZoneName')?.value
 }

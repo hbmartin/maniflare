@@ -2,6 +2,7 @@ import { uniq } from 'lodash'
 import { instanceTimezone } from 'common/instance-timezone'
 import { startOfDayMs } from 'common/streak-snapshot'
 import { DAY_MS, HOUR_MS } from 'common/util/time'
+import { dateTimeFormat } from 'common/util/intl'
 
 export const QUEST_TYPES = [
   'BETTING_STREAK',
@@ -89,7 +90,7 @@ export function getQuestWeekStart(
   now: Date = new Date(),
   timeZone: string = instanceTimezone()
 ): number {
-  const weekday = new Intl.DateTimeFormat('en-US', {
+  const weekday = dateTimeFormat('en-US', {
     timeZone,
     weekday: 'short',
   }).format(now)

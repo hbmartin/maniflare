@@ -262,9 +262,12 @@ export const UserPositionsTable = memo(
       )
       setMetricsCountsByAnswerId(allCounts)
     }
+    // `answers` is a new array on every render: key on the ids it holds, or
+    // every render would fetch the counts again.
+    const answerIdsKey = answers.map((a) => a.id).join(',')
     useEffect(() => {
       getAllAnswerPositionCounts()
-    }, [contract.id, contract.mechanism, answers, setTotalPositions]) // Added dependencies
+    }, [contract.id, contract.mechanism, answerIdsKey, setTotalPositions])
 
     const positionsToDisplay = !contractMetricsOrderedByShares
       ? undefined

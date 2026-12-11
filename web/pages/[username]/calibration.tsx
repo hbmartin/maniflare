@@ -3,6 +3,7 @@ import { useState, useMemo } from 'react'
 
 import { scaleLinear } from 'd3-scale'
 
+import { dateTimeFormat } from 'common/util/intl'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { Title } from 'web/components/widgets/title'
@@ -764,7 +765,9 @@ function PortfolioChart({
   // Format dates for X axis
   const formatDate = (ts: number) => {
     const date = new Date(ts)
-    return date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' })
+    return dateTimeFormat('en-US', { month: 'short', year: '2-digit' }).format(
+      date
+    )
   }
 
   return (

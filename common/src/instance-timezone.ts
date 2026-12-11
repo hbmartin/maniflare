@@ -3,6 +3,8 @@
 // The Operator sets INSTANCE_TIMEZONE (an IANA name such as Europe/London);
 // the backend and the web app each tell this module where to read it.
 
+import { dateTimeFormat } from 'common/util/intl'
+
 export const DEFAULT_INSTANCE_TIMEZONE = 'America/Los_Angeles'
 
 let source: () => string | undefined = () => undefined
@@ -36,4 +38,10 @@ export function instanceTimezone(): string {
 
 /** The date in the instance timezone, as YYYY-MM-DD. */
 export const instanceDateString = (at: Date = new Date()) =>
-  at.toLocaleDateString('en-CA', { timeZone: instanceTimezone() })
+  // The year, month and day toLocaleDateString('en-CA', …) would add.
+  dateTimeFormat('en-CA', {
+    timeZone: instanceTimezone(),
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+  }).format(at)

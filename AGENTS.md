@@ -139,12 +139,13 @@ This stores the result in memory, and allows you to call refresh() to get an upd
 
 We frequently use `usePersistentInMemoryState` or `usePersistentLocalState` as an alternative to `useState`. These cache data. Most of the time you want in memory caching so that navigating back to a page will preserve the same state and appear to load instantly.
 
-Here's the definition of usePersistentInMemoryState:
+Here's the definition of usePersistentInMemoryState (`client-common/src/hooks/use-persistent-in-memory-state.ts`):
 
 ```ts
 export const usePersistentInMemoryState = <T>(initialValue: T, key: string) => {
-  const [state, setState] = useStateCheckEquality<T>(
-    safeJsonParse(store[key]) ?? initialValue
+  // A function, so the stored JSON is parsed once, not on every render.
+  const [state, setState] = useState<T>(
+    () => safeJsonParse(store[key]) ?? initialValue
   )
 
   useEffect(() => {
@@ -442,6 +443,53 @@ Writing SQL for SQLite:
 - `pg.multi` runs its statements as one atomic batch.
 
 In tests, `testDatabase()` from `shared/test/d1` gives a real D1 schema on node:sqlite for Jest.
+
+### React rules: render loops and render cost
+
+/create once rendered about 2,400 times a second, forever, from the moment it loaded. `useListGroupsBySlug(params?.groupSlugs ?? [])` passed a new `[]` on every render. The hook's effect depended on it, so it ran after every render and set state to the result, which caused another render. A shortcut in `listGroupsBySlug` (`if (!groupSlugs.length) return []`) made each pass instant. In production React doesn't stop a loop like this; it just burns a core. Each render also did avoidable work, which the loop multiplied. These rules come from that.
+
+1. Never pass a fresh `[]` or `{}` into a hook that might depend on it. Pass `undefined` or a module constant. Lint enforces the commonest forms (`.eslintrc.hook-args.js`).
+
+   ```ts
+   useListGroupsBySlug(params?.groupSlugs ?? []) // a new array every render
+   useListGroupsBySlug(params?.groupSlugs) // the hook treats undefined as none
+   ```
+
+2. Effect dependencies are primitives or keys built from them. An array, object or `getJSON()` result computed while rendering is new every time.
+
+   ```ts
+   useEffect(load, [answers]) // answers = answer ? [answer] : []
+   useEffect(load, [answers.map((a) => a.id).join(',')])
+   ```
+
+   A hook that takes an array or object keys its effect on `JSON.stringify` of it, as `useAPIGetter` and `useAsyncData` do.
+
+3. An effect that sets state to a new object or array must not depend on anything that changes on every render. That's an endless loop.
+
+4. An async effect only sets state if it's still current. Use a cancelled flag in the cleanup (`useAsyncData`) or a generation counter (`useAPIGetterWithCall`). Keep callbacks out of the dependencies by wrapping them in `useEvent`; React 19.0 has no `useEffectEvent`.
+
+5. To follow an editor or other outside object, subscribe to its events in an effect. Don't depend on something read from it during render.
+
+   ```ts
+   useEffect(() => {
+     if (!editor) return
+     const update = () => onChange(editor.getJSON())
+     editor.on('update', update)
+     return () => {
+       editor.off('update', update)
+     }
+   }, [editor])
+   ```
+
+6. `useState(expensive())` runs `expensive()` on every render and keeps only the first result. For storage reads, JSON parsing or large objects, pass a function: `useState(() => expensive())`, or `useState(getDefaults)`.
+
+7. Don't build an `Intl` formatter per call where it runs often: in render, in shared helpers, per list row or per animation frame. `toLocaleString(locale, options)` and `toLocaleDateString(locale, options)` build one each call. Use the cached formatters in `common/util/intl`: `numberFormat(locale, options).format(n)` and `dateTimeFormat(locale, options).format(date)` give the same output. `toLocaleString()` with no arguments is cached by the engine and fine.
+
+8. A render body only computes. Calls that do work, such as `editor.setOptions(...)` (which also updates the editor's view), go in an effect.
+
+9. When you make an async function return immediately (`if (!ids.length) return []`), check the hooks that call it. Network time may have been slowing a loop down enough to hide it.
+
+10. To check a page, record a Chrome Performance trace of it sitting idle: the main thread should be idle too. React DevTools' "Highlight updates when components render" shows a looping component flashing. The smoke test's "the create page sits idle" step measures this for /create.
 
 ### Misc coding tips
 

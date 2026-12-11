@@ -28,6 +28,7 @@ module.exports = {
         ],
         'unused-imports/no-unused-imports': 'warn',
         'no-constant-condition': 'off',
+        ...require('./.eslintrc.hook-args.js'),
       },
     },
   ],

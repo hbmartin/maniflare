@@ -2,6 +2,7 @@ import { ENV_CONFIG } from '../envs/constants'
 import { ContractToken, isMultiCpmm, MarketContract } from 'common/contract'
 import { STONK_NO, STONK_YES } from 'common/stonk'
 import { floatingEqual } from './math'
+import { numberFormat } from './intl'
 
 const formatter = new Intl.NumberFormat('en-US', {
   style: 'currency',
@@ -78,10 +79,10 @@ export function formatSweepiesNumber(
     return formatLargeNumber(amount)
   }
   const toDecimalPlace = toDecimal ?? 2
-  return amount.toLocaleString('en-US', {
+  return numberFormat('en-US', {
     minimumFractionDigits: toDecimalPlace,
     maximumFractionDigits: toDecimalPlace,
-  })
+  }).format(amount)
 }
 
 export function formatSpice(amount: number) {
@@ -192,10 +193,10 @@ export function formatWithCommas(amount: number) {
 export function formatShares(amount: number, isCashContract: boolean) {
   if (isCashContract) {
     // Format with locale, but ensure 2 decimal places
-    return amount.toLocaleString(undefined, {
+    return numberFormat(undefined, {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
-    })
+    }).format(amount)
   } else {
     return formatWithCommas(getMoneyNumber(amount))
   }
@@ -308,9 +309,9 @@ export function formatNumber(
     maximumFractionDigits?: number
   }
 ) {
-  // Use toLocaleString - it uses Intl.NumberFormat internally and respects locale
-  return amount.toLocaleString(undefined, {
+  // The runtime's locale, as toLocaleString would use, from a cached formatter.
+  return numberFormat(undefined, {
     minimumFractionDigits: options?.minimumFractionDigits ?? 0,
     maximumFractionDigits: options?.maximumFractionDigits ?? 0,
-  })
+  }).format(amount)
 }

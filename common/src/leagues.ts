@@ -5,6 +5,7 @@ import { Contract } from './contract'
 import { instanceDateString } from './instance-timezone'
 import { LeagueChangeData } from './notification'
 import { HOUR_MS } from './util/time'
+import { dateTimeFormat } from './util/intl'
 
 export const LEAGUES_START = new Date('2023-05-01T00:00:00-07:00') // Pacific Daylight Time (PDT) as time zone offset
 
@@ -161,9 +162,9 @@ export const seasonAt = (at: number) =>
   yearMonth(new Date(at)) - yearMonth(LEAGUES_START) + 1
 
 export const getSeasonMonth = (season: number) => {
-  return getApproximateSeasonDates(season).start.toLocaleString('default', {
-    month: 'long',
-  })
+  return dateTimeFormat('default', { month: 'long' }).format(
+    getApproximateSeasonDates(season).start
+  )
 }
 
 // NOTE: This function calculates approximate dates for display purposes.

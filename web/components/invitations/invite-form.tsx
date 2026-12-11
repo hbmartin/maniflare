@@ -1,5 +1,6 @@
 import { FormEvent, useState } from 'react'
 
+import { numberFormat } from 'common/util/intl'
 import { APIError } from 'common/api/utils'
 import { ENV_CONFIG } from 'common/envs/constants'
 import type { InviteMode } from 'common/invitation'
@@ -27,9 +28,9 @@ export function InviteForm(props: {
   const nominate = mode === 'nominate'
   const amount =
     ENV_CONFIG.moneyMoniker +
-    startingMana.toLocaleString(undefined, {
-      maximumSignificantDigits: 17,
-    })
+    numberFormat(undefined, { maximumSignificantDigits: 17 }).format(
+      startingMana
+    )
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string>()
 

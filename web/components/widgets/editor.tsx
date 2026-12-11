@@ -1,13 +1,13 @@
 import CharacterCount from '@tiptap/extension-character-count'
 import Placeholder from '@tiptap/extension-placeholder'
-import type { Content, JSONContent } from '@tiptap/react'
+import type { Content, EditorOptions, JSONContent } from '@tiptap/react'
 import { Editor, EditorContent, Extensions, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import clsx from 'clsx'
 import Iframe from 'common/util/tiptap-iframe'
 import { TiptapSpoiler } from 'common/util/tiptap-spoiler'
 import { debounce, noop } from 'lodash'
-import { ReactNode, useCallback, useEffect, useMemo, useRef } from 'react'
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { DisplayContractMention } from '../editor/contract-mention/contract-mention-extension'
 import { EmojiExtension } from '../editor/emoji/emoji-extension'
 import { FloatingFormatMenu } from '../editor/floating-format-menu'
@@ -104,17 +104,19 @@ export function useTextEditor(props: {
   >(undefined, getEditorLocalStorageKey(key ?? ''))
   const fetchingLinks = useRef<boolean>(false)
 
-  const save = useCallback(
-    debounce((newContent: JSONContent) => {
-      const oldText = richTextToString(content)
-      const newText = richTextToString(newContent)
-      if (oldText.length === 0 && newText.length === 0) {
-        safeLocalStorage?.removeItem(getEditorLocalStorageKey(key ?? ''))
-      } else {
-        setContent(newContent)
-      }
-    }, 500),
-    []
+  // Compares against the latest saved draft, not the first render's.
+  const saveNow = useEvent((newContent: JSONContent) => {
+    const oldText = richTextToString(content)
+    const newText = richTextToString(newContent)
+    if (oldText.length === 0 && newText.length === 0) {
+      safeLocalStorage?.removeItem(getEditorLocalStorageKey(key ?? ''))
+    } else {
+      setContent(newContent)
+    }
+  })
+  // Made once, so a pending save survives re-renders.
+  const [save] = useState(() =>
+    debounce((newContent: JSONContent) => saveNow(newContent), 500)
   )
 
   const getEditorProps = () => ({
@@ -131,7 +133,9 @@ export function useTextEditor(props: {
     },
   })
 
-  const editor = useEditor({
+  // useEditor reads its options only when it makes the editor, on mount. Build
+  // them once, not again (extensions and all) on every render.
+  const [editorOptions] = useState<Partial<EditorOptions>>(() => ({
     editorProps: getEditorProps(),
     onTransaction: !key
       ? noop
@@ -152,7 +156,8 @@ export function useTextEditor(props: {
     content: defaultValue ?? (key && content ? content : ''),
     // idk why but `autofocus: undefined` and `autofocus: false` don't work right
     ...(autofocus ? { autofocus: true } : {}),
-  })
+  }))
+  const editor = useEditor(editorOptions)
 
   useEffect(() => {
     // Using a dep array in the useEditor hook doesn't work, so we have to use a useEffect
@@ -160,11 +165,6 @@ export function useTextEditor(props: {
       editorProps: getEditorProps(),
     })
   }, [className])
-
-  const debouncedAddPreviewIfLinkPresent = useCallback(
-    debounce(() => addPreviewIfLinkPresent(), 500),
-    []
-  )
 
   const addPreviewIfLinkPresent = useEvent(async () => {
     if (!editor) return
@@ -174,39 +174,61 @@ export function useTextEditor(props: {
     await insertLinkPreviews(editor, links, key)
     fetchingLinks.current = false
   })
+  const [debouncedAddPreviewIfLinkPresent] = useState(() =>
+    debounce(() => addPreviewIfLinkPresent(), 500)
+  )
+
+  // On unmount, save a pending draft now; a link preview has no editor left.
+  useEffect(
+    () => () => {
+      save.flush()
+      debouncedAddPreviewIfLinkPresent.cancel()
+    },
+    []
+  )
 
   const upload = useUploadMutation(editor)
+  const uploadImages = useEvent((files: File[]) => upload.mutate(files))
+
+  // Set the paste and drop handlers once per editor. setOptions also updates
+  // the editor's view, so calling it on every render costs every render.
+  // ProseMirror merges these props with the `attributes` set above.
+  useEffect(() => {
+    if (!editor) return
+    editor.setOptions({
+      editorProps: {
+        handlePaste(_view, event) {
+          const imageFiles = getImages(event.clipboardData)
+          if (imageFiles.length) {
+            event.preventDefault()
+            uploadImages(imageFiles)
+            return true // Prevent image in text/html from getting pasted again
+          }
+
+          // If the pasted content is iframe code, directly inject it
+          const text = event.clipboardData?.getData('text/plain').trim() ?? ''
+          if (isValidIframe(text)) {
+            insertContent(editor, text)
+            return true // Prevent the code from getting pasted as text
+          }
+
+          // Otherwise, use default paste handler
+        },
+        handleDrop(_view, event, _slice, moved) {
+          // if dragged from outside
+          if (!moved) {
+            event.preventDefault()
+            uploadImages(getImages(event.dataTransfer))
+          }
+        },
+      },
+    })
+  }, [editor])
+
   if (!editor) return null
+  // The toolbar reads the upload's state from here while it renders, so this
+  // assignment stays in render: from an effect it would show the last one.
   editor.storage.upload.mutation = upload
-
-  editor.setOptions({
-    editorProps: {
-      handlePaste(view, event) {
-        const imageFiles = getImages(event.clipboardData)
-        if (imageFiles.length) {
-          event.preventDefault()
-          upload.mutate(imageFiles)
-          return true // Prevent image in text/html from getting pasted again
-        }
-
-        // If the pasted content is iframe code, directly inject it
-        const text = event.clipboardData?.getData('text/plain').trim() ?? ''
-        if (isValidIframe(text)) {
-          insertContent(editor, text)
-          return true // Prevent the code from getting pasted as text
-        }
-
-        // Otherwise, use default paste handler
-      },
-      handleDrop(_view, event, _slice, moved) {
-        // if dragged from outside
-        if (!moved) {
-          event.preventDefault()
-          upload.mutate(getImages(event.dataTransfer))
-        }
-      },
-    },
-  })
 
   return editor
 }

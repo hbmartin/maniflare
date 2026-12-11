@@ -8,6 +8,7 @@ import {
 import { JSONContent } from '@tiptap/core'
 import { Editor } from '@tiptap/react'
 import clsx from 'clsx'
+import { dateTimeFormat } from 'common/util/intl'
 import { MAX_ANSWERS } from 'common/answer'
 import {
   roundAnswerProbs,
@@ -1859,7 +1860,7 @@ export function MarketPreview(props: {
                       <Row className="items-center justify-center gap-1 text-xs sm:justify-between sm:gap-2">
                         <span className="text-ink-600 min-w-0 shrink text-[10px] sm:text-xs">
                           <span className="hidden sm:inline">📅 </span>
-                          {new Intl.DateTimeFormat('en-US', {
+                          {dateTimeFormat('en-US', {
                             month: 'short',
                             year: 'numeric',
                           }).format(minDate)}
@@ -1867,7 +1868,7 @@ export function MarketPreview(props: {
                         <span className="text-ink-400 shrink-0">→</span>
                         <Col className="shrink-0 items-center gap-0.5">
                           <span className="text-ink-900 text-[11px] font-semibold sm:text-xs">
-                            {new Intl.DateTimeFormat('en-US', {
+                            {dateTimeFormat('en-US', {
                               month: 'short',
                               day: 'numeric',
                               year: 'numeric',
@@ -1880,7 +1881,7 @@ export function MarketPreview(props: {
                         <span className="text-ink-400 shrink-0">→</span>
                         <span className="text-ink-600 min-w-0 shrink text-[10px] sm:text-xs">
                           <span className="hidden sm:inline">📅 </span>
-                          {new Intl.DateTimeFormat('en-US', {
+                          {dateTimeFormat('en-US', {
                             month: 'short',
                             year: 'numeric',
                           }).format(maxDate)}

@@ -87,7 +87,7 @@ const BlockedTopicsModal = (props: {
   show: boolean
 }) => {
   const { privateUser, show, setShowEditingBlockedTopics } = props
-  const groups = useListGroupsBySlug(privateUser.blockedGroupSlugs ?? [])
+  const groups = useListGroupsBySlug(privateUser.blockedGroupSlugs)
 
   return (
     <Modal

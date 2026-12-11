@@ -386,6 +386,31 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     operator.getByText('Invitation email written to Workers Logs.')
   ).toBeVisible()
 
+  await test.step('the create page sits idle', async () => {
+    // /create once re-rendered without end from the moment it loaded (see
+    // "React rules" in AGENTS.md). Left alone, it leaves the main thread idle.
+    await operator.goto('/create')
+    await expect(
+      operator.getByPlaceholder("What's your question?")
+    ).toBeVisible()
+    const cdp = await operator.context().newCDPSession(operator)
+    await cdp.send('Performance.enable')
+    const taskSeconds = async () => {
+      const { metrics } = await cdp.send('Performance.getMetrics')
+      return metrics.find((m) => m.name === 'TaskDuration')?.value ?? 0
+    }
+    // Let loading finish (requests, fonts, the editor) before measuring.
+    await operator.waitForTimeout(1000)
+    const before = await taskSeconds()
+    await operator.waitForTimeout(2000)
+    const busy = (await taskSeconds()) - before
+    await cdp.detach()
+    // The loop kept the main thread busy for about 1.9 s of every 2 s.
+    expect(busy, `main thread busy ${busy.toFixed(3)} s of 2 s`).toBeLessThan(
+      0.3
+    )
+  })
+
   // A market, made through the API as the signed-in Operator.
   const created = await operator.evaluate(async () => {
     const response = await fetch('/api/v0/market', {

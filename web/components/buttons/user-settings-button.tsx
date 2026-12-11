@@ -1,5 +1,6 @@
 import { CogIcon, DotsHorizontalIcon } from '@heroicons/react/outline'
 import clsx from 'clsx'
+import { dateTimeFormat } from 'common/util/intl'
 import { User, UserBan } from 'common/user'
 import { buildArray } from 'common/util/array'
 import { useRouter } from 'next/router'
@@ -72,10 +73,10 @@ export function UserSettingButton(props: { user: User }) {
 
   if (!currentPrivateUser) return <div />
 
-  const createdTime = new Date(user.createdTime).toLocaleDateString('en-us', {
+  const createdTime = dateTimeFormat('en-us', {
     year: 'numeric',
     month: 'short',
-  })
+  }).format(new Date(user.createdTime))
 
   const isYou = currentPrivateUser.id === userId
 

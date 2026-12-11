@@ -1,5 +1,10 @@
 import { ENV_CONFIG } from '../envs/constants'
-import { formatMoneyPrecise } from './format'
+import {
+  formatMoneyPrecise,
+  formatNumber,
+  formatShares,
+  formatSweepiesNumber,
+} from './format'
 
 describe('formatMoneyPrecise', () => {
   const mana = ENV_CONFIG.moneyMoniker
@@ -54,5 +59,64 @@ describe('formatMoneyPrecise', () => {
     expect(formatMoneyPrecise(Number.NaN)).toBe(`${mana}0`)
     expect(formatMoneyPrecise(Number.POSITIVE_INFINITY)).toBe(`${mana}0`)
     expect(formatMoneyPrecise(Number.NEGATIVE_INFINITY)).toBe(`${mana}0`)
+  })
+})
+
+// These take a cached Intl formatter instead of calling toLocaleString, which
+// builds a new one on every call. The output must not change.
+describe('formatters from the cache match toLocaleString', () => {
+  const values = [0, 1, -1, 0.5, 12.345, 1_234.5678, -98_765.4321, 1e9 + 0.005]
+
+  it('formatNumber', () => {
+    for (const n of values) {
+      expect(formatNumber(n)).toBe(
+        n.toLocaleString(undefined, {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 0,
+        })
+      )
+      for (const [min, max] of [
+        [2, 2],
+        [0, 2],
+        [1, 4],
+      ]) {
+        expect(
+          formatNumber(n, {
+            minimumFractionDigits: min,
+            maximumFractionDigits: max,
+          })
+        ).toBe(
+          n.toLocaleString(undefined, {
+            minimumFractionDigits: min,
+            maximumFractionDigits: max,
+          })
+        )
+      }
+    }
+  })
+
+  it('formatShares for cash', () => {
+    for (const n of values) {
+      expect(formatShares(n, true)).toBe(
+        n.toLocaleString(undefined, {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })
+      )
+    }
+  })
+
+  it('formatSweepiesNumber', () => {
+    for (const n of values) {
+      for (const toDecimal of [undefined, 0, 2, 4]) {
+        const digits = toDecimal ?? 2
+        expect(formatSweepiesNumber(n, { toDecimal })).toBe(
+          n.toLocaleString('en-US', {
+            minimumFractionDigits: digits,
+            maximumFractionDigits: digits,
+          })
+        )
+      }
+    }
   })
 })
