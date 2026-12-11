@@ -98,6 +98,27 @@ test('runs only Wrangler deploy when dry-run is enabled', () => {
   }
 })
 
+test('reads options after the -- that pnpm passes on', () => {
+  const dryRun = runDeploy([
+    '--',
+    '--config',
+    '.wrangler-production.json',
+    '--dry-run',
+  ])
+  assert.equal(dryRun.status, 0, dryRun.stderr)
+  assert.deepEqual(dryRun.calls, [
+    wrangler('deploy', '--config', '.wrangler-production.json', '--dry-run'),
+  ])
+
+  const target = ['--config', '.wrangler-production.json', '--env', 'prod']
+  const result = runDeploy([...target.slice(0, 2), '--', ...target.slice(2)])
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(result.calls, [
+    migrate(...target),
+    wrangler('deploy', ...target),
+  ])
+})
+
 test('applies migrations when dry-run is explicitly disabled', () => {
   for (const args of [
     ['--dry-run=false'],
