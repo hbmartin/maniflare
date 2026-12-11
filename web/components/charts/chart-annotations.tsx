@@ -8,6 +8,7 @@ import {
   ControlledCarousel,
   useCarousel,
 } from 'web/components/widgets/carousel'
+import { dateTimeFormat } from 'common/util/intl'
 import { ReadChartAnnotationModal } from 'web/components/annotate-chart'
 import { useEvent } from 'client-common/hooks/use-event'
 import { Avatar } from 'web/components/widgets/avatar'
@@ -147,10 +148,10 @@ const ChartAnnotation = (props: {
             )}
             <span className={'ml-1 shrink-0 text-xs'}>
               {isClient &&
-                new Date(event_time).toLocaleDateString('en-US', {
+                dateTimeFormat('en-US', {
                   month: 'short',
                   day: 'numeric',
-                })}
+                }).format(new Date(event_time))}
             </span>
           </Row>
         </div>

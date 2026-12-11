@@ -1,4 +1,5 @@
 import { instanceTimezone } from 'common/instance-timezone'
+import { dateTimeFormat } from 'common/util/intl'
 
 export const MINUTE_MS = 60 * 1000
 export const HOUR_MS = 60 * MINUTE_MS
@@ -12,10 +13,10 @@ export const sleep = (ms: number) =>
   new Promise((resolve) => setTimeout(resolve, ms))
 
 export const isAprilFools = (): boolean => {
-  const sf = new Date().toLocaleDateString('en-US', {
+  const sf = dateTimeFormat('en-US', {
     timeZone: instanceTimezone(),
     month: 'numeric',
     day: 'numeric',
-  })
+  }).format(new Date())
   return sf === '4/1'
 }

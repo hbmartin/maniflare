@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { useEffect, useRef, useState } from 'react'
 import { FaArrowTrendDown, FaArrowTrendUp } from 'react-icons/fa6'
 
+import { dateTimeFormat } from 'common/util/intl'
 import { useEvent } from 'client-common/hooks/use-event'
 import { Answer } from 'common/answer'
 import { ChartPosition } from 'common/chart-position'
@@ -136,21 +137,21 @@ const ChartPositionCard = (props: {
       )}
       <Tooltip
         className="w-fit"
-        text={new Date(createdTime).toLocaleString('en-US', {
+        text={dateTimeFormat('en-US', {
           year: 'numeric',
           month: 'short',
           day: 'numeric',
           hour: 'numeric',
           minute: '2-digit',
           second: '2-digit',
-        })}
+        }).format(new Date(createdTime))}
       >
         <span className={'text-ink-500 mt-1 text-xs'}>
           {isClient &&
-            new Date(createdTime).toLocaleDateString('en-US', {
+            dateTimeFormat('en-US', {
               month: 'short',
               day: 'numeric',
-            })}
+            }).format(new Date(createdTime))}
         </span>
       </Tooltip>
     </Col>

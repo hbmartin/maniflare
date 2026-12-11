@@ -34,7 +34,7 @@ export default function Create() {
     }
   }
 
-  const [params, setParams] = useState(getURLParams())
+  const [params, setParams] = useState(getURLParams)
 
   useEffect(() => {
     const params = getURLParams()

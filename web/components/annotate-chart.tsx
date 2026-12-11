@@ -1,3 +1,4 @@
+import { dateTimeFormat } from 'common/util/intl'
 import { Modal, MODAL_CLASS } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
 import clsx from 'clsx'
@@ -51,13 +52,13 @@ export const AnnotateChartModal = (props: {
           <span className={'text-primary-700 text-xl'}>
             Add a note at{' '}
             <span>
-              {new Date(editedTime).toLocaleDateString('en-US', {
+              {dateTimeFormat('en-US', {
                 hour: 'numeric',
                 minute: 'numeric',
                 month: 'short',
                 day: 'numeric',
                 year: 'numeric',
-              })}
+              }).format(new Date(editedTime))}
             </span>
           </span>
         </Row>
@@ -177,11 +178,11 @@ export const ReadChartAnnotationModal = (props: {
                   <UserLink user={author} />
                 </UserHovercard>
                 <span className={'text-ink-500 text-xs'}>
-                  {new Date(event_time).toLocaleDateString('en-US', {
+                  {dateTimeFormat('en-US', {
                     month: 'short',
                     day: 'numeric',
                     year: 'numeric',
-                  })}
+                  }).format(new Date(event_time))}
                 </span>
               </Col>
             </Row>

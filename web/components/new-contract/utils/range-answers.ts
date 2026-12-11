@@ -1,5 +1,6 @@
 import dayjs, { Dayjs } from 'dayjs'
 
+import { numberFormat } from 'common/util/intl'
 import { CreateableOutcomeType } from 'common/contract'
 import { MAX_MULTI_NUMERIC_ANSWERS } from 'common/multi-numeric'
 
@@ -112,7 +113,7 @@ function getTypicalStep(numbers: number[][], firsts: (number | undefined)[]) {
 const round = (n: number) => Number(n.toPrecision(12))
 
 const formatNumber = (n: number) =>
-  n.toLocaleString('en-US', { maximumFractionDigits: 6 })
+  numberFormat('en-US', { maximumFractionDigits: 6 }).format(n)
 
 // Date ranges
 

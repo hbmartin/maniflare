@@ -135,13 +135,15 @@ export function NewContractPanel(props: {
     linkRelation: params?.linkRelation,
   })
 
+  // Built once: the persistent state reads it only when it mounts.
+  const [initialFormState] = useState(getDefaultFormState)
   const [formState, setFormState] = usePersistentLocalState<FormState>(
-    getDefaultFormState(),
+    initialFormState,
     'new-contract-form'
   )
 
   // Fetch groups from slugs when duplicating a market
-  const groupsFromSlugs = useListGroupsBySlug(params?.groupSlugs ?? [])
+  const groupsFromSlugs = useListGroupsBySlug(params?.groupSlugs)
 
   // When groups are loaded from slugs (duplication), set them in form state
   useEffect(() => {

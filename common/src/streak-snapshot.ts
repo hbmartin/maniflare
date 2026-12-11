@@ -1,4 +1,5 @@
 import { instanceTimezone } from 'common/instance-timezone'
+import { dateTimeFormat } from 'common/util/intl'
 
 // Where a day starts in the instance timezone: the boundary of betting
 // streaks, daily quests and free loans. A day is 23 or 25 hours long on the
@@ -9,7 +10,7 @@ export function wallClockMsPastMidnight(
   at: Date,
   timeZone: string = instanceTimezone()
 ): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
+  const parts = dateTimeFormat('en-US', {
     timeZone,
     hour: '2-digit',
     minute: '2-digit',

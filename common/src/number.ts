@@ -6,6 +6,7 @@ import {
   getInitialAnswerProbability,
 } from 'common/calculate'
 import { Answer } from 'common/answer'
+import { numberFormat } from 'common/util/intl'
 
 export const getMultiNumericAnswerMidpoints = (
   contract: CPMMNumericContract
@@ -113,7 +114,7 @@ export function formatNumberExpectedValue(
   if (isNaN(value) || min === undefined || max === undefined || max === min)
     return 'N/A'
   if (answers.length == 0) return '' // probably from static props
-  const formatter = new Intl.NumberFormat('en-US', {
+  const formatter = numberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
     maximumFractionDigits: getDecimalPlaces(min, max, answers.length),

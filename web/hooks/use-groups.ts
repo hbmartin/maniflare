@@ -164,8 +164,12 @@ export async function getTranslatedMemberRole(
 export function useGroupFromSlug(groupSlug: string) {
   return useAsyncData(groupSlug, (slug) => getGroupFromSlug(slug))
 }
-export function useListGroupsBySlug(groupSlugs: string[]) {
-  return useAsyncData(groupSlugs, listGroupsBySlug)
+// Null while loading, and for no slugs.
+export function useListGroupsBySlug(groupSlugs: string[] | undefined) {
+  return useAsyncData(
+    groupSlugs?.length ? groupSlugs : undefined,
+    listGroupsBySlug
+  )
 }
 
 // The Topics the signed-in User administers or moderates.
