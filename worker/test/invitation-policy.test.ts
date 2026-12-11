@@ -141,23 +141,38 @@ describe('invitation policy', () => {
       friendInvitationId = invitation.id
     })
 
-    it('refuses taken emails with one neutral answer', async () => {
-      await env.DB.prepare(`update users set deactivated_time = ? where id = ?`)
-        .bind(Date.now(), bea.id)
-        .run()
+    it('refuses occupied emails with one neutral answer during a cooldown', async () => {
+      const emails = [
+        'mona@example.test', // a User
+        'bea@example.test', // a deactivated User
+        'modfriend@example.test', // a pending Invitation from Mona
+      ]
+      const historyIds = emails.map((_, index) => `cooldown-history-${index}`)
+      const now = Date.now()
+      await env.DB.batch([
+        env.DB.prepare(
+          'update users set deactivated_time = ? where id = ?'
+        ).bind(now, bea.id),
+        ...emails.map((email, index) =>
+          env.DB.prepare(
+            `insert into invitations
+              (id, email, starting_mana, invited_by_id, revoked_time, last_sent_time)
+             values (?, ?, 0, ?, ?, ?)`
+          ).bind(historyIds[index], email, alice.id, now, now)
+        ),
+      ])
       try {
-        for (const email of [
-          'mona@example.test', // a User
-          'bea@example.test', // a deactivated User
-          'friend@example.test', // a pending Invitation
-        ])
+        for (const email of emails)
           expect(await refusal(await invite(alice, email), 403)).toBe(NEUTRAL)
       } finally {
-        await env.DB.prepare(
-          `update users set deactivated_time = null where id = ?`
-        )
-          .bind(bea.id)
-          .run()
+        await env.DB.batch([
+          env.DB.prepare(
+            'update users set deactivated_time = null where id = ?'
+          ).bind(bea.id),
+          ...historyIds.map((id) =>
+            env.DB.prepare('delete from invitations where id = ?').bind(id)
+          ),
+        ])
       }
       // An Admin still hears which it is.
       expect(
@@ -237,9 +252,22 @@ describe('invitation policy', () => {
       ).toMatchObject({ revokedTime: expect.any(Number) })
 
       // Revoking doesn't skip the cooldown of the email just sent.
+      const deliveries = () =>
+        logsOf('invitation').filter(
+          ({ email }) => email === 'gone@example.test'
+        ).length
+      expect(deliveries()).toBe(1)
       await expect(
         json(await invite(alice, 'gone@example.test'), 429)
       ).resolves.toMatchObject({ details: { retryAt: expect.any(Number) } })
+      expect(deliveries()).toBe(1)
+      expect(
+        await env.DB.prepare(
+          'select count(*) as n from invitations where email = ?'
+        )
+          .bind('gone@example.test')
+          .first('n')
+      ).toBe(1)
       expect(await refusedAudit('gone@example.test')).toEqual({
         user_id: alice.id,
       })

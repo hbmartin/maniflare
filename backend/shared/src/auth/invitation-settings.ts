@@ -71,10 +71,10 @@ export type InvitationActorOptions = {
   checkPostingBan?: boolean
 }
 
-export function hasActivePostingBanSql(userIdSql: string) {
+export function hasActivePostingBanSql(userIdSql: string, nowSql = NOW_MS) {
   return `exists (
     select 1 from user_bans where user_id = ${userIdSql} and ban_type = 'posting'
-      and ended_at is null and (end_time is null or end_time > ${NOW_MS})
+      and ended_at is null and (end_time is null or end_time > ${nowSql})
   )`
 }
 
