@@ -13,7 +13,9 @@ import {
 } from 'common/auth/auth-pages'
 import {
   AUTOMATIC_SIGN_IN_HEADER,
+  SIGN_IN_ACCOUNT_DEACTIVATED,
   SIGN_IN_CONFIRMATION_REQUIRED,
+  SIGN_IN_INVITATION_REQUIRED,
   SIGN_IN_REQUEST_HEADER,
 } from 'common/auth/sign-in-link'
 import { api } from 'web/lib/api/api'
@@ -96,6 +98,9 @@ export async function sendSignInCode(email: string, next = '/') {
 
 export class SignInConfirmationRequired extends Error {}
 
+/** Account policy refused redemption after verification consumed the code. */
+export class SignInAccountDenied extends Error {}
+
 /** The code itself won't sign in: wrong, expired, used, or tried too often. */
 export class SignInCodeRejected extends Error {}
 
@@ -106,10 +111,28 @@ const REJECTED_CODE_ERRORS: string[] = [
 ]
 
 /**
- * Signs in with the code sent to `email`, setting the session cookie. A
- * failure other than SignInCodeRejected (too many requests, the API or the
- * network failing) may leave the code good to try again.
+ * Reads the current browser session before redeeming a link this browser
+ * requested. The server checks the session again during redemption.
  */
+export async function canAutomaticallySignIn(email: string) {
+  try {
+    const { data, error } = await authClient().getSession({
+      query: { disableCookieCache: true, disableRefresh: true },
+      fetchOptions: { cache: 'no-store', jsonParser: JSON.parse, timeout: 5000 },
+    })
+    if (error) return false
+    if (data === null) return true
+    const sessionEmail = data?.user?.email
+    return (
+      typeof sessionEmail === 'string' &&
+      sessionEmail.trim().toLowerCase() === email.trim().toLowerCase()
+    )
+  } catch {
+    return false
+  }
+}
+
+/** Signs in with the code sent to the email, setting the session cookie. */
 export async function signInWithCode(
   email: string,
   otp: string,
@@ -124,9 +147,19 @@ export async function signInWithCode(
   })
   if (error) {
     const code = 'code' in error ? error.code : undefined
-    const message = error.message ?? 'That code did not work'
+    const message =
+      typeof error.message === 'string' && error.message.trim()
+        ? error.message
+        : error.status >= 500
+        ? 'Sign-in is temporarily unavailable. Please try again.'
+        : 'That code did not work'
     if (code === SIGN_IN_CONFIRMATION_REQUIRED)
       throw new SignInConfirmationRequired(message)
+    if (
+      code === SIGN_IN_INVITATION_REQUIRED ||
+      code === SIGN_IN_ACCOUNT_DEACTIVATED
+    )
+      throw new SignInAccountDenied(message)
     if (typeof code === 'string' && REJECTED_CODE_ERRORS.includes(code))
       throw new SignInCodeRejected(message)
     throw new Error(message)

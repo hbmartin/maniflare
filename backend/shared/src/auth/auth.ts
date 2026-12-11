@@ -6,7 +6,9 @@ import { drizzle } from 'drizzle-orm/d1'
 
 import {
   AUTOMATIC_SIGN_IN_HEADER,
+  SIGN_IN_ACCOUNT_DEACTIVATED,
   SIGN_IN_CONFIRMATION_REQUIRED,
+  SIGN_IN_INVITATION_REQUIRED,
   SIGN_IN_REQUEST_HEADER,
 } from 'common/auth/sign-in-link'
 import * as authSchema from 'common/db/schema/auth'
@@ -101,7 +103,8 @@ export function createAuth(
             create: {
               before: async (user) => {
                 if (!(await invitationFor(db, env, user.email)))
-                  throw new APIError('FORBIDDEN', {
+                  throw APIError.from('FORBIDDEN', {
+                    code: SIGN_IN_INVITATION_REQUIRED,
                     message: 'This email has no invitation',
                   })
                 return { data: { ...user, email: normalizeEmail(user.email) } }
@@ -112,7 +115,8 @@ export function createAuth(
             create: {
               before: async (session) => {
                 if (await isDeactivated(db, session.userId))
-                  throw new APIError('FORBIDDEN', {
+                  throw APIError.from('FORBIDDEN', {
+                    code: SIGN_IN_ACCOUNT_DEACTIVATED,
                     message: 'This account is deactivated',
                   })
               },
