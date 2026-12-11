@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
-import { signInPath } from 'common/auth/auth-pages'
+import { signInPathForPage } from 'common/auth/auth-pages'
 import { hasSessionCookie, PUBLIC_PAGE_PATHS } from 'common/auth/session-cookie'
 
 // Members only: a page request without a session cookie goes to sign-in, to
@@ -22,9 +22,7 @@ export function proxy(req: NextRequest) {
   if (hasSessionCookie((name) => req.cookies.has(name)))
     return NextResponse.next()
 
-  return NextResponse.redirect(
-    new URL(signInPath(url.pathname + url.search), req.url)
-  )
+  return NextResponse.redirect(new URL(signInPathForPage(url), req.url))
 }
 
 export const config = {

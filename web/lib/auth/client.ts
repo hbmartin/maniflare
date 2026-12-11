@@ -138,7 +138,7 @@ export function goToOnboarding(next = here()) {
  * if the API can't say which, for the page to offer to try again.
  */
 export async function finishSignIn(next: unknown) {
-  go((await needsOnboarding()) ? onboardingPath(next) : safeNext(next))
+  go(await signedInDestination(next))
 }
 
 /** On from the sign-in page to `path`, for a visitor signed in already. */
@@ -168,13 +168,13 @@ export async function leaveDeadSession() {
   go(signInPath(here()))
 }
 
-/** Whether the signed-in email is an invitee's, with no account yet. */
-async function needsOnboarding() {
+/** Resolves the next page against the session the API actually accepts. */
+export async function signedInDestination(next: unknown, signal?: AbortSignal) {
   try {
-    await api('me', {})
-    return false
+    await api('me', {}, { cache: 'no-store', signal })
+    return safeNext(next)
   } catch (e) {
-    if (isOnboardingError(e)) return true
+    if (isOnboardingError(e)) return onboardingPath(next)
     throw e
   }
 }

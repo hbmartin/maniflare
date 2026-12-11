@@ -1,5 +1,6 @@
 import { Html, Head, Main, NextScript } from 'next/document'
 import { captureSignInFragmentScript } from 'web/lib/auth/sign-in-fragment'
+import { trackBackHistoryScript } from 'web/lib/back-history'
 
 // Sets the "dark" class from the user's theme preference before the page is painted.
 // This must be a plain inline <script>: next/script's beforeInteractive strategy
@@ -34,6 +35,7 @@ export default function Document() {
         <script
           dangerouslySetInnerHTML={{ __html: captureSignInFragmentScript }}
         />
+        <script dangerouslySetInnerHTML={{ __html: trackBackHistoryScript }} />
         <script dangerouslySetInnerHTML={{ __html: initThemeScript }} />
       </Head>
       <body className="bg-canvas-0 text-ink-1000">

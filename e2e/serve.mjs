@@ -26,7 +26,7 @@ if (migrate.status !== 0) process.exit(migrate.status ?? 1)
 
 const vars = {
   BETTER_AUTH_SECRET: 'e2e-secret-that-is-at-least-32-characters-long',
-  INITIAL_ADMIN_EMAILS: OPERATOR_EMAIL,
+  INITIAL_ADMIN_EMAILS: [OPERATOR_EMAIL, 'auth-history@e2e.test'].join(','),
   EMAIL_DELIVERY: 'log',
 }
 const branding = process.env.E2E_BRANDING ?? 'full'

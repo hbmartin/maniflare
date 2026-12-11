@@ -30,10 +30,27 @@ describe('the page gate', () => {
     )
   })
 
-  it('never sends a visitor back to a step of signing in', () => {
-    expect(
-      signInRedirect(page('/onboarding?next=%2Fhome'))?.headers.get('location')
-    ).toBe('https://maniflare.test/sign-in')
+  it('preserves a saved onboarding destination when there is no cookie', () => {
+    const next = '/alice/will-it-rain?tab=bets'
+    const path = `/onboarding?next=${encodeURIComponent(next)}`
+    expect(signInRedirect(page(path))?.headers.get('location')).toBe(
+      `https://maniflare.test/sign-in?next=${encodeURIComponent(next)}`
+    )
+    expect(signInRedirect(page(path, 'maniflare.session_token=abc.def'))).toBe(
+      undefined
+    )
+  })
+
+  it('rejects ambiguous and invalid onboarding destinations', () => {
+    for (const path of [
+      '/onboarding?next=%2Fhome&next=%2Foperator',
+      '/onboarding?next=%2Fsign-in',
+      '/onboarding?next=https%3A%2F%2Fother.test',
+    ]) {
+      expect(signInRedirect(page(path))?.headers.get('location')).toBe(
+        'https://maniflare.test/sign-in'
+      )
+    }
   })
 
   it('lets through the sign-in page, and a request with a session cookie', () => {
