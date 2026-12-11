@@ -35,9 +35,9 @@ export const invitationColumns = `
 export const NEUTRAL_REFUSAL =
   'That email already has an account or an invitation'
 
-const enrolledEmailFromSql = `from auth_user a join users u on u.id = a.id
-  where a.email = $1`
-export const enrolledEmailSql = `select 1 ${enrolledEmailFromSql}`
+const enrolledEmailFromSql = (emailSql: string) =>
+  `from auth_user a join users u on u.id = a.id where a.email = ${emailSql}`
+export const enrolledEmailSql = `select 1 ${enrolledEmailFromSql('$1')}`
 
 export const listInvitations = (db: Queryable) =>
   db.manyOrNone<Invitation>(
@@ -78,7 +78,7 @@ export async function assertInvitable(
   opts: { neutral?: boolean } = {}
 ) {
   const user = await db.oneOrNone<{ deactivated_time: number | null }>(
-    `select u.deactivated_time ${enrolledEmailFromSql}`,
+    `select u.deactivated_time ${enrolledEmailFromSql('$1')}`,
     [normalizeEmail(email)]
   )
   if (!user) return
@@ -94,37 +94,83 @@ const retryAtSql = `max(
   coalesce(delivery_retry_not_before_at, 0)
 )`
 
-// A revoked Invitation keeps its cooldown. Nothing settles a send that was
-// still unresolved at revocation, so count it as delivered: a day.
-const reinviteAtSql = `max(${retryAtSql}, case
-  when delivery_attempt_token is not null
-    then coalesce(last_delivery_attempt_time, 0) + ${DAY_MS}
-  else 0 end)`
-const revokedInvitationsSql = `from invitations
-  where invited_by_id = $1 and email = $2 and revoked_time is not null`
+const unresolvedRetryAtSql = `coalesce(last_delivery_attempt_time, 0) + ${DAY_MS}`
+const revokedDeliveryFloorSql = `max(
+  coalesce(delivery_retry_not_before_at, 0), ${unresolvedRetryAtSql}
+)`
 
-/**
- * Refuses a self-serve invite to an email until the inviter could have
- * re-sent their revoked Invitation to it, so revoking can't skip a cooldown.
- * Only the inviter's own Invitations count: the answer tells them nothing new.
- */
-async function assertReinviteAllowed(
-  db: Queryable,
-  invitedById: string,
-  email: string
-) {
-  const row = await db.oneOrNone<{ retryAt: number | null }>(
-    `select max(${reinviteAtSql}) as "retryAt" ${revokedInvitationsSql}`,
-    [invitedById, email]
-  )
-  const retryAt = row?.retryAt
-  if (retryAt != null && retryAt > Date.now())
-    throw new APIError(
-      429,
-      'You invited that email recently. Please wait before inviting it again.',
-      { retryAt }
-    )
+// While a revoked Invitation still has an unresolved send, count the attempt
+// as possibly delivered. Settlement carries that floor into the stored wait.
+const reinviteAtSql = `max(${retryAtSql}, case
+  when delivery_attempt_token is not null then ${unresolvedRetryAtSql}
+  else 0 end)`
+
+const selfServeInvitationDecisionSql = `with cooldown as (
+  select max(${reinviteAtSql}) as retry_at from invitations
+  where invited_by_id = $(invitedById) and email = $(email)
+    and revoked_time is not null
+), decision as (
+  select case
+    when u.id is null or u.deactivated_time is not null then 'deactivated'
+    when $(checkPostingBan) and ${hasActivePostingBanSql(
+      '$(invitedById)',
+      '$(now)'
+    )}
+      then 'banned'
+    when $(expectedMode) is not null
+      and ${inviteModeCaseSql('u')} is not $(expectedMode) then 'mode'
+    when exists (select 1 ${enrolledEmailFromSql('$(email)')})
+      or exists (
+        select 1 from invitations where email = $(email)
+          and accepted_time is null and revoked_time is null
+      ) then 'occupied'
+    when cooldown.retry_at > $(now) then 'cooldown'
+    else 'eligible'
+  end as status, cooldown.retry_at as "retryAt"
+  from cooldown left join users u on u.id = $(invitedById)
+)`
+
+type InvitationCreateDecision =
+  | { status: 'cooldown'; retryAt: number }
+  | {
+      status:
+        | 'banned'
+        | 'created'
+        | 'deactivated'
+        | 'eligible'
+        | 'mode'
+        | 'occupied'
+    }
+
+function throwInvitationRefusal(decision: InvitationCreateDecision): never {
+  switch (decision.status) {
+    case 'deactivated':
+      throw new APIError(403, 'This account is deactivated')
+    case 'banned':
+      throw new APIError(403, 'You are banned from inviting')
+    case 'mode':
+      throw invitationModeChanged()
+    case 'occupied':
+      throw new APIError(403, NEUTRAL_REFUSAL)
+    case 'cooldown':
+      throw new APIError(
+        429,
+        'You invited that email recently. Please wait before inviting it again.',
+        { retryAt: decision.retryAt }
+      )
+    default:
+      throw new APIError(409, 'Invitation state changed. Try again.')
+  }
 }
+
+const insertInvitationSql = `insert into invitations
+  (id, email, starting_mana, role, invited_by_id,
+   last_delivery_attempt_time, delivery_attempt_token)`
+const invitationValuesSql = `
+  $(id), $(email), coalesce($(startingMana), ${invitationStartingManaSql}),
+  $(role), $(invitedById),
+  case when $(deliveryAttemptToken) is not null then ${NOW_MS} end,
+  $(deliveryAttemptToken)`
 
 export async function createInvitation(
   db: Queryable,
@@ -133,58 +179,65 @@ export async function createInvitation(
   opts: InvitationActorOptions & {
     neutral?: boolean
     deliveryAttemptToken?: string
-    /**
-     * A User's or Mod's own invite: waits out the cooldown of their revoked
-     * Invitation to the same email.
-     */
+    /** A User's or Mod's own invite, subject to their revoked invites' cooldown. */
     selfServe?: boolean
   } = {}
 ) {
-  const email = normalizeEmail(props.email)
-  await assertInvitable(db, email, opts)
-  if (opts.selfServe) await assertReinviteAllowed(db, invitedById, email)
   const id = randomHex(9)
+  const email = normalizeEmail(props.email)
+  const values = {
+    id,
+    email,
+    invitedById,
+    startingMana: props.startingMana,
+    role: props.role,
+    deliveryAttemptToken: opts.deliveryAttemptToken,
+  }
 
-  try {
-    await db.tx({ mode: 'strict' }, async (tx) => {
-      assertInvitationActor(tx, invitedById, opts)
-      tx.assert(enrolledEmailSql, [email])
-      if (opts.selfServe)
-        tx.assert(
-          `select 1 ${revokedInvitationsSql} and ${reinviteAtSql} > ${NOW_MS}`,
-          [invitedById, email]
+  if (opts.selfServe) {
+    // Both statements see the same state before the insert. Fix the decision
+    // time for the batch so an expiring cooldown or ban can't change the result.
+    const [[decision], [created]] = await db.multi<InvitationCreateDecision>(
+      `${selfServeInvitationDecisionSql}
+       select status, "retryAt" from decision;
+       ${selfServeInvitationDecisionSql}
+       ${insertInvitationSql}
+       select ${invitationValuesSql} from decision where status = 'eligible'
+       returning 'created' as status`,
+      {
+        ...values,
+        expectedMode: opts.expectedMode,
+        checkPostingBan: opts.checkPostingBan ?? false,
+        now: Date.now(),
+      }
+    )
+    if (!created) throwInvitationRefusal(decision)
+  } else {
+    await assertInvitable(db, email, opts)
+    try {
+      await db.tx({ mode: 'strict' }, async (tx) => {
+        assertInvitationActor(tx, invitedById, opts)
+        tx.assert(enrolledEmailSql, [email])
+        await tx.none(
+          `${insertInvitationSql} values (${invitationValuesSql})`,
+          values
         )
-      await tx.none(
-        `insert into invitations
-           (id, email, starting_mana, role, invited_by_id,
-            last_delivery_attempt_time, delivery_attempt_token)
-         values ($1, $2, coalesce($3, ${invitationStartingManaSql}), $4, $5,
-           case when $6 is not null then ${NOW_MS} end, $6)`,
-        [
-          id,
-          email,
-          props.startingMana,
-          props.role,
-          invitedById,
-          opts.deliveryAttemptToken,
-        ]
-      )
-    })
-  } catch (e) {
-    if (e instanceof DbError && e.code === '23505')
-      throw new APIError(
-        403,
-        opts.neutral
-          ? NEUTRAL_REFUSAL
-          : 'That email already has a pending invitation'
-      )
-    if (e instanceof DbError && e.code === '23514') {
-      await checkInvitationActor(db, invitedById, opts)
-      await assertInvitable(db, email, opts)
-      if (opts.selfServe) await assertReinviteAllowed(db, invitedById, email)
-      throw invitationModeChanged()
+      })
+    } catch (e) {
+      if (e instanceof DbError && e.code === '23505')
+        throw new APIError(
+          403,
+          opts.neutral
+            ? NEUTRAL_REFUSAL
+            : 'That email already has a pending invitation'
+        )
+      if (e instanceof DbError && e.code === '23514') {
+        await checkInvitationActor(db, invitedById, opts)
+        await assertInvitable(db, email, opts)
+        throw invitationModeChanged()
+      }
+      throw e
     }
-    throw e
   }
   return releaseHoldOnFailure(db, id, opts.deliveryAttemptToken, () =>
     getInvitation(db, id)
@@ -208,6 +261,8 @@ export async function releaseDeliveryHold(
       attemptToken: string | null
     }>(
       `update invitations set delivery_attempt_token = null,
+         delivery_retry_not_before_at = case when revoked_time is not null
+           then ${revokedDeliveryFloorSql} else delivery_retry_not_before_at end,
          last_delivery_attempt_time = case when $3 then ${NOW_MS}
            else last_delivery_attempt_time end
        where id = $1 and delivery_attempt_token = $2
@@ -468,6 +523,9 @@ async function sendReservedInvitation(
     const sentInvitation = await db.one<Invitation>(
       `update invitations
        set last_sent_time = max(coalesce(last_sent_time, 0), ${NOW_MS}),
+           delivery_retry_not_before_at = case
+             when revoked_time is not null and delivery_attempt_token = $2
+             then ${revokedDeliveryFloorSql} else delivery_retry_not_before_at end,
            delivery_attempt_token = case when delivery_attempt_token = $2
              then null else delivery_attempt_token end
        where id = $1

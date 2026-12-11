@@ -783,7 +783,12 @@ describeSqlite('invitation delivery', () => {
       db: ReturnType<typeof testDatabase>['db'],
       inviter = 'ann'
     ) =>
-      createInvitation(db, inviter, { email: recipient }, { selfServe: true })
+      createInvitation(
+        db,
+        inviter,
+        { email: recipient },
+        { expectedMode: 'direct', checkPostingBan: true, selfServe: true }
+      )
     const revoke = (db: ReturnType<typeof testDatabase>['db']) =>
       revokeInvitation(db, 'invitation', { invitedById: 'ann' })
     const lastAttempt = (query: ReturnType<typeof testDatabase>['query']) =>
@@ -843,6 +848,72 @@ describeSqlite('invitation delivery', () => {
       })
     })
 
+    it.each([
+      { deadline: 'the original attempt', takeoverDelay: 0 },
+      { deadline: 'a later Admin takeover', takeoverDelay: MINUTE_MS },
+    ])(
+      'keeps the 24-hour floor from $deadline after a late refusal',
+      async ({ takeoverDelay }) => {
+        jest.spyOn(console, 'error').mockImplementation(() => {})
+        const { db, query, sqlite, send, resend } = resendSetup('users')
+        const provider = pauseProvider(send)
+        const refused = expect(resend()).rejects.toMatchObject({ code: 503 })
+        await provider.started
+
+        const attemptedAt = Date.now() - 2 * MINUTE_MS
+        const retryAt = attemptedAt + DAY_MS + takeoverDelay
+        sqlite.exec(`
+        update invitations set last_delivery_attempt_time = ${attemptedAt},
+          delivery_retry_not_before_at = ${takeoverDelay ? retryAt : 'null'}
+        where id = 'invitation'
+      `)
+        await revoke(db)
+        provider.refuse(providerRefusal())
+        await refused
+
+        expect(
+          query(`select delivery_attempt_token, delivery_retry_not_before_at
+          from invitations where id = 'invitation'`)
+        ).toEqual([
+          {
+            delivery_attempt_token: null,
+            delivery_retry_not_before_at: retryAt,
+          },
+        ])
+        await expect(reinvite(db)).rejects.toMatchObject({
+          code: 429,
+          details: { retryAt },
+        })
+        jest.spyOn(Date, 'now').mockReturnValue(retryAt)
+        await expect(reinvite(db)).resolves.toMatchObject({ revokedTime: null })
+      }
+    )
+
+    it('applies a late acceptance using the recorded send time', async () => {
+      const { db, query, send, resend } = resendSetup('users')
+      const provider = pauseProvider(send)
+      const delivered = resend()
+      await provider.started
+      const attemptedAt = lastAttempt(query)
+
+      await revoke(db)
+      provider.accept()
+      const { lastSentTime } = await delivered
+      expect(
+        query(`select delivery_attempt_token, delivery_retry_not_before_at
+          from invitations where id = 'invitation'`)
+      ).toEqual([
+        {
+          delivery_attempt_token: null,
+          delivery_retry_not_before_at: attemptedAt + DAY_MS,
+        },
+      ])
+      await expect(reinvite(db)).rejects.toMatchObject({
+        code: 429,
+        details: { retryAt: lastSentTime! + DAY_MS },
+      })
+    })
+
     it('holds back only the inviter, and only a self-serve invite', async () => {
       const { db, insert, send, resend } = resendSetup('users')
       insert('users', { id: 'bo', name: 'Bo', username: 'bo', data: {} })
@@ -859,19 +930,47 @@ describeSqlite('invitation delivery', () => {
       ).resolves.toMatchObject({ invitedById: 'ann', revokedTime: null })
     })
 
-    it('refuses with the deadline when the cooldown starts during the invite', async () => {
-      const { db, sqlite } = resendSetup('users')
+    it('keeps the batch cooldown decision when the deadline passes before the response', async () => {
+      const { db, query, sqlite } = resendSetup('users')
       await revoke(db)
-      const sentAt = Date.now()
-      const tx = db.tx.bind(db)
-      jest.spyOn(db, 'tx').mockImplementationOnce(async (...args) => {
-        sqlite.exec(`update invitations set last_sent_time = ${sentAt}`)
-        return tx(...args)
+      const now = Date.now()
+      const retryAt = now + 1
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
+      const multi = db.multi.bind(db)
+      jest.spyOn(db, 'multi').mockImplementationOnce(async (...args) => {
+        sqlite.exec(
+          `update invitations set last_sent_time = ${retryAt - DAY_MS}`
+        )
+        const result = await multi(...args)
+        clock.mockReturnValue(retryAt)
+        return result
       })
+
       await expect(reinvite(db)).rejects.toMatchObject({
         code: 429,
-        details: { retryAt: sentAt + DAY_MS },
+        details: { retryAt },
       })
+      expect(query('select count(*) as n from invitations')).toEqual([{ n: 1 }])
+      await expect(reinvite(db)).resolves.toMatchObject({ revokedTime: null })
+    })
+
+    it('reports a changed mode ahead of an active cooldown', async () => {
+      const { db, query, sqlite } = resendSetup('users')
+      await revoke(db)
+      const multi = db.multi.bind(db)
+      jest.spyOn(db, 'multi').mockImplementationOnce((...args) => {
+        sqlite.exec(`
+          update instance_settings set invitation_policy = 'approval';
+          update invitations set last_sent_time = ${Date.now()}
+        `)
+        return multi(...args)
+      })
+
+      await expect(reinvite(db)).rejects.toMatchObject({
+        code: 409,
+        details: { invitationModeChanged: true },
+      })
+      expect(query('select count(*) as n from invitations')).toEqual([{ n: 1 }])
     })
   })
 })
