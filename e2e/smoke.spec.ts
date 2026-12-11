@@ -9,6 +9,121 @@ import { codesSentTo, nextCode, nextLink } from './codes'
 
 const OPERATOR = 'operator@e2e.test'
 const MEMBER = 'member@e2e.test'
+const BRANDING_LOGO = 'img[src$="/media/branding/logo"]'
+
+test('renders instance branding before hydration', async ({
+  browser,
+  baseURL,
+  page,
+}) => {
+  const branding = process.env.E2E_BRANDING ?? 'full'
+  const full = branding === 'full'
+  const name = full ? 'E2E Markets' : 'Maniflare'
+  const description =
+    branding === 'default'
+      ? 'Maniflare, a prediction market for its members.'
+      : 'Forecasts for our test community.'
+  const noJs = await browser.newContext({ baseURL, javaScriptEnabled: false })
+  try {
+    const signInPage = await noJs.newPage()
+    await signInPage.goto('/sign-in')
+    await expect(signInPage).toHaveTitle(`Sign in · ${name}`)
+    await expect(signInPage.getByText(name, { exact: true })).toBeVisible()
+    for (const meta of [
+      'meta[name="description"]',
+      'meta[property="og:description"]',
+    ])
+      await expect(signInPage.locator(meta)).toHaveAttribute(
+        'content',
+        description
+      )
+    const icon = signInPage.locator('link[rel="icon"]')
+    const iconPath =
+      branding === 'default' ? '/favicon.ico' : '/media/branding/favicon'
+    await expect(icon).toHaveAttribute('href', iconPath)
+    const iconResponse = await signInPage.request.get(iconPath)
+    expect(iconResponse.ok()).toBe(true)
+    if (!full) expect(iconResponse.url()).toMatch(/\/favicon\.ico$/)
+    const shade = await signInPage
+      .locator('html')
+      .evaluate((html) =>
+        getComputedStyle(html).getPropertyValue('--color-primary-500').trim()
+      )
+    if (full) {
+      expect(shade).not.toBe('99 102 241')
+      await expect(signInPage.locator(BRANDING_LOGO)).toHaveJSProperty(
+        'complete',
+        true
+      )
+      expect(
+        await signInPage
+          .locator(BRANDING_LOGO)
+          .evaluate((img: HTMLImageElement) => img.naturalWidth)
+      ).toBeGreaterThan(0)
+    } else {
+      expect(shade).toBe('99 102 241')
+    }
+  } finally {
+    await noJs.close()
+  }
+
+  await page.goto('/sign-in')
+  if (branding === 'partial') {
+    await expect(page.locator(BRANDING_LOGO)).toHaveCount(0)
+  }
+  if (full) {
+    const button = page.getByRole('button', { name: 'Email me a code' })
+    const email = page.getByLabel('Email')
+    await fillUntilEnabled(page, 'Email', 'visitor@e2e.test', 'Email me a code')
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme })
+      await expect
+        .poll(() =>
+          page
+            .locator('html')
+            .evaluate((html) => html.classList.contains('dark'))
+        )
+        .toBe(colorScheme === 'dark')
+      await email.focus()
+      await page.keyboard.press('Tab')
+      await expect(button).toBeFocused()
+      await expect(button).toHaveCSS('outline-style', 'solid')
+      const [outline, canvas] = await button.evaluate((el) => {
+        const style = getComputedStyle(el)
+        return [style.outlineColor, style.getPropertyValue('--color-canvas-50')]
+      })
+      expect(contrastRatio(outline, canvas)).toBeGreaterThanOrEqual(3)
+
+      const hoverColor = await page.evaluate(() => {
+        const probe = document.createElement('div')
+        probe.style.backgroundColor = 'rgb(var(--color-primary-solid-hover))'
+        document.body.append(probe)
+        const color = getComputedStyle(probe).backgroundColor
+        probe.remove()
+        return color
+      })
+      await button.hover()
+      await expect(button).toHaveCSS('background-color', hoverColor)
+      const text = await button.evaluate((el) => getComputedStyle(el).color)
+      expect(contrastRatio(text, hoverColor)).toBeGreaterThanOrEqual(4.5)
+    }
+  }
+})
+
+function contrastRatio(first: string, second: string) {
+  const luminance = (color: string) => {
+    const channels = color.match(/\d+(?:\.\d+)?/g)!.map(Number)
+    return [0.2126, 0.7152, 0.0722].reduce((sum, weight, index) => {
+      const srgb = channels[index] / 255
+      const linear =
+        srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4
+      return sum + weight * linear
+    }, 0)
+  }
+  const a = luminance(first)
+  const b = luminance(second)
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+}
 
 // Typing before React hydrates the page is lost when it does, so a field is
 // filled until the form's button takes it.
@@ -49,8 +164,13 @@ test('sign in, invite, create a market, bet, and see it live', async ({
 }) => {
   // Any uncaught error in either page fails the test.
   const pageErrors: string[] = []
+  let browserCount = 0
   const open = async () => {
-    const page = await (await browser.newContext()).newPage()
+    // Simulate separate visitors instead of sharing one sign-in rate limit.
+    const context = await browser.newContext({
+      extraHTTPHeaders: { 'cf-connecting-ip': `10.0.0.${++browserCount}` },
+    })
+    const page = await context.newPage()
     page.on('pageerror', (error) => pageErrors.push(error.message))
     return page
   }
@@ -62,7 +182,35 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   await expect(operator).toHaveURL(/\/onboarding/)
   await expect(operator.getByLabel('Username')).toBeVisible()
   expect(sockets).toEqual([])
+  const fullBranding = (process.env.E2E_BRANDING ?? 'full') === 'full'
+  if (fullBranding) {
+    await expect(
+      operator.getByText('E2E Markets', { exact: true })
+    ).toBeVisible()
+    await expect(operator.locator(BRANDING_LOGO)).toBeVisible()
+  }
   await onboard(operator, 'operator')
+
+  if (fullBranding) {
+    const sidebar = operator.getByRole('navigation', { name: 'Sidebar' })
+    await expect(
+      sidebar.getByText('E2E MARKETS', { exact: true })
+    ).toBeVisible()
+    await expect(sidebar.locator(BRANDING_LOGO)).toBeVisible()
+    await expect(operator.locator('meta[name="description"]')).toHaveAttribute(
+      'content',
+      'Browse all questions'
+    )
+    await sidebar.getByRole('link', { name: 'Notifications' }).click()
+    await expect(operator).toHaveURL(/\/notifications/)
+    await expect(sidebar.locator(BRANDING_LOGO)).toBeVisible()
+    await expect(operator.locator('link[rel="icon"]')).toHaveAttribute(
+      'href',
+      '/media/branding/favicon'
+    )
+    await sidebar.getByRole('link', { name: 'Browse' }).click()
+    await expect(operator).toHaveURL(/\/home/)
+  }
 
   await test.step('keeps home search loaded when the signed-in User arrives', async () => {
     let finishLoadingUser!: () => void

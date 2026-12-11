@@ -3,8 +3,10 @@
 // applied, sign-in codes logged instead of emailed. Its output goes to
 // .wrangler/e2e/dev.log, where the tests read the codes.
 import { spawn, spawnSync } from 'node:child_process'
-import { createWriteStream, mkdirSync, rmSync } from 'node:fs'
+import { createWriteStream, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+
+import { getPlatformProxy } from 'wrangler'
 
 const root = join(import.meta.dirname, '..')
 const state = join(root, '.wrangler/e2e')
@@ -26,7 +28,40 @@ const vars = {
   BETTER_AUTH_SECRET: 'e2e-secret-that-is-at-least-32-characters-long',
   INITIAL_ADMIN_EMAILS: OPERATOR_EMAIL,
   EMAIL_DELIVERY: 'log',
-  INSTANCE_NAME: 'E2E Markets',
+}
+const branding = process.env.E2E_BRANDING ?? 'full'
+if (branding === 'full') {
+  Object.assign(vars, {
+    INSTANCE_NAME: 'E2E Markets',
+    INSTANCE_DESCRIPTION: 'Forecasts for our test community.',
+    INSTANCE_LOGO_FILE: 'community.png',
+    INSTANCE_FAVICON_FILE: 'community.ico',
+    INSTANCE_ACCENT_COLOR: '#006c67',
+  })
+  const local = await getPlatformProxy({
+    configPath: join(root, 'wrangler.jsonc'),
+    persist: { path: join(state, 'v3') },
+    remoteBindings: false,
+  })
+  try {
+    await local.env.MEDIA.put(
+      'branding/community.png',
+      readFileSync(join(root, 'web/public/logo.png'))
+    )
+    await local.env.MEDIA.put(
+      'branding/community.ico',
+      readFileSync(join(root, 'web/public/favicon.ico'))
+    )
+  } finally {
+    await local.dispose()
+  }
+} else if (branding === 'partial') {
+  Object.assign(vars, {
+    INSTANCE_DESCRIPTION: 'Forecasts for our test community.',
+    INSTANCE_LOGO_FILE: 'missing.png',
+    INSTANCE_FAVICON_FILE: 'missing.ico',
+    INSTANCE_ACCENT_COLOR: 'not-a-color',
+  })
 }
 const log = createWriteStream(join(state, 'dev.log'))
 const dev = spawn(

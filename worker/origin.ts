@@ -1,4 +1,5 @@
 import { cookieHeaderHasSession } from 'common/auth/session-cookie'
+import { BRANDING_ASSET_PATHS } from 'common/instance-branding'
 import type { Env } from 'shared/runtime/env'
 
 // Where the instance is served from, for absolute links in work that has no
@@ -10,7 +11,12 @@ const KEY = 'instance-origin'
 let recorded: string | undefined
 
 // API paths that answer without checking the session.
-const UNCHECKED = ['/api/health', '/api/unsubscribe']
+const UNCHECKED = [
+  '/api/health',
+  '/api/unsubscribe',
+  BRANDING_ASSET_PATHS.logo,
+  BRANDING_ASSET_PATHS.favicon,
+]
 const UNCHECKED_PREFIXES = ['/api/auth/']
 
 /**

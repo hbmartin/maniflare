@@ -3,6 +3,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status'
 
 import type { APIPath } from 'common/api/schema'
 import { APIError } from 'common/api/utils'
+import { BRANDING_ASSET_PATHS } from 'common/instance-branding'
 import { apiKeyFromHeaders } from 'shared/auth/options'
 import { log } from 'shared/monitoring/log'
 import type { APIHandler } from '../helpers/api-handler'
@@ -10,6 +11,7 @@ import { coordinated, isCoordinated } from '../coordinator'
 import { unsubscribe } from '../unsubscribe'
 import { workerHandlers } from '../worker-routes'
 import { getAuth, requireMember, type AppEnv } from './auth'
+import { serveBrandingAsset } from './branding-assets'
 import { serveMedia, upload } from './media'
 import { connectRealtime } from './realtime'
 import { registerEndpoint } from './typed-endpoint'
@@ -85,6 +87,10 @@ export function createApiApp() {
 
   root.route('/api', app)
   root.get('/ws', connectRealtime)
+  root.get(BRANDING_ASSET_PATHS.logo, (c) => serveBrandingAsset(c, 'logo'))
+  root.get(BRANDING_ASSET_PATHS.favicon, (c) =>
+    serveBrandingAsset(c, 'favicon')
+  )
   root.get('/media/*', serveMedia)
   return root
 }

@@ -80,6 +80,27 @@ test('generates a production config from JSONC and preserves shared settings', (
   })
 })
 
+test('applies optional branding vars to the generated Worker configuration', (t) => {
+  const branding = {
+    INSTANCE_NAME: 'Example Markets',
+    INSTANCE_DESCRIPTION: 'Forecasts for our community.',
+    INSTANCE_LOGO_FILE: 'logo.webp',
+    INSTANCE_FAVICON_FILE: 'favicon.png',
+    INSTANCE_ACCENT_COLOR: '#006c67',
+  }
+  const result = runGenerator(
+    t,
+    base,
+    JSON.stringify({ ...overrides, branding })
+  )
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(JSON.parse(readFileSync(result.outputPath, 'utf8')).vars, {
+    ...base.vars,
+    ...branding,
+    INSTANCE_URL: `https://${overrides.hostname}`,
+  })
+})
+
 test('rejects invalid overrides without printing their values or retaining stale output', async (t) => {
   const marker = 'raw-input-marker'
   const missingDatabase = { ...overrides }
@@ -102,6 +123,16 @@ test('rejects invalid overrides without printing their values or retaining stale
       'extra field',
       JSON.stringify({ ...overrides, extra: marker }),
       /unexpected field/,
+    ],
+    [
+      'unknown branding var',
+      JSON.stringify({ ...overrides, branding: { INSTANCE_URL: marker } }),
+      /branding must contain only supported branding vars/,
+    ],
+    [
+      'non-string branding var',
+      JSON.stringify({ ...overrides, branding: { INSTANCE_NAME: [marker] } }),
+      /branding must contain only supported branding vars/,
     ],
   ]
   for (const [label, input, expected] of cases) {

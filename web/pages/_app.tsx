@@ -4,6 +4,8 @@ import { Figtree } from 'next/font/google'
 import Head from 'next/head'
 import Script from 'next/script'
 
+import { ENV_CONFIG } from 'common/envs/constants'
+import { setInstanceTimezoneSource } from 'common/instance-timezone'
 import { AuthProvider, AuthUser } from 'web/components/auth-context'
 import { useHasLoaded } from 'web/hooks/use-has-loaded'
 import { useIOSBodyFix } from 'web/hooks/use-ios-body-fix'
@@ -15,7 +17,7 @@ import {
   readInstance,
   type Instance,
 } from 'web/lib/instance'
-import { setInstanceTimezoneSource } from 'common/instance-timezone'
+import { instanceAccentStyles } from 'web/lib/instance-accent'
 import '../styles/globals.css'
 // See https://nextjs.org/docs/basic-features/font-optimization#google-fonts
 // and if you add a font, you must add it to tailwind config as well for it to work.
@@ -42,12 +44,15 @@ function MyApp({
   useMobileScrollRestoration()
 
   const title = instance.name
-  const description = `${instance.name}, a prediction market for its members.`
+  const description =
+    instance.description ??
+    `${instance.name}, a prediction market for its members.`
 
   return (
     <InstanceContext.Provider value={instance}>
       <Head>
         <title>{title}</title>
+        <link rel="icon" href={instance.faviconUrl ?? ENV_CONFIG.faviconPath} />
 
         <meta property="og:title" content={title} key="title" />
         <meta name="description" content={description} key="description1" />
@@ -79,6 +84,11 @@ function MyApp({
           --font-main: ${mainFont.style.fontFamily};
         }`}
         </style>
+        {instance.accentColor && (
+          <style key="instance-accent">
+            {instanceAccentStyles(instance.accentColor)}
+          </style>
+        )}
       </Head>
       <ThemeProvider>
         <a

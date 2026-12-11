@@ -2,9 +2,10 @@ import Head from 'next/head'
 import { ReactNode } from 'react'
 
 import { Col } from 'web/components/layout/col'
+import { InstanceLogoImage } from 'web/components/nav/instance-logo-image'
 import { useInstance } from 'web/lib/instance'
 
-/** The sign-in and onboarding pages' frame: the instance's name over a card. */
+/** The sign-in and onboarding pages' frame with the instance's branding. */
 export function AuthCard(props: { title: string; children: ReactNode }) {
   const { title, children } = props
   const { name } = useInstance()
@@ -14,8 +15,9 @@ export function AuthCard(props: { title: string; children: ReactNode }) {
         <title>{`${title} · ${name}`}</title>
       </Head>
       <Col className="w-full max-w-sm gap-6">
-        <div className="text-primary-700 text-center text-3xl font-semibold">
-          {name}
+        <div className="text-primary-700 flex items-center justify-center gap-2 text-center text-3xl font-semibold">
+          <InstanceLogoImage className="h-10 w-10" />
+          <span>{name}</span>
         </div>
         <Col className="bg-canvas-0 gap-5 rounded-lg p-6 shadow-md">
           <h1 className="text-ink-900 text-xl font-medium">{title}</h1>

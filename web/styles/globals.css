@@ -79,6 +79,7 @@
     --color-primary-800: 55 48 163;
     --color-primary-900: 49 46 129;
     --color-primary-950: 30 27 75;
+    --color-primary-solid-hover: var(--color-primary-600);
 
     --color-no-50: 255 243 241;
     --color-no-100: 255 235 231;
