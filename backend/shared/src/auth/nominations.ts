@@ -115,7 +115,8 @@ export async function createNomination(
 export async function approveNomination(
   db: Queryable,
   id: string,
-  adminId: string
+  adminId: string,
+  deliveryAttemptToken?: string
 ) {
   const invitationId = randomHex(9)
   try {
@@ -132,9 +133,16 @@ export async function approveNomination(
       tx.assert(enrolledEmailSql, [nomination.email])
       await tx.none(
         `insert into invitations
-           (id, email, starting_mana, invited_by_id, last_delivery_attempt_time)
-         values ($1, $2, ${invitationStartingManaSql}, $3, ${NOW_MS})`,
-        [invitationId, nomination.email, nomination.nominatedById]
+           (id, email, starting_mana, invited_by_id,
+            last_delivery_attempt_time, delivery_attempt_token)
+         values ($1, $2, ${invitationStartingManaSql}, $3,
+           case when $4 is not null then ${NOW_MS} end, $4)`,
+        [
+          invitationId,
+          nomination.email,
+          nomination.nominatedById,
+          deliveryAttemptToken,
+        ]
       )
       await tx.none(
         `update invitation_nominations set decided_time = ${NOW_MS},

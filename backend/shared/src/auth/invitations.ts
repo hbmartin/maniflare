@@ -5,6 +5,7 @@ import type {
   InvitationSendResult,
 } from 'common/invitation'
 import { randomHex } from 'common/util/random'
+import { DAY_MS, MINUTE_MS } from 'common/util/time'
 import { DbError, type Queryable } from 'shared/db/client'
 import { NOW_MS } from 'shared/db/sql'
 import { log } from 'shared/monitoring/log'
@@ -91,7 +92,10 @@ export async function createInvitation(
   db: Queryable,
   invitedById: string,
   props: { email: string; startingMana?: number; role?: 'admin' | 'mod' },
-  opts: InvitationActorOptions & { neutral?: boolean; send?: boolean } = {}
+  opts: InvitationActorOptions & {
+    neutral?: boolean
+    deliveryAttemptToken?: string
+  } = {}
 ) {
   const email = normalizeEmail(props.email)
   await assertInvitable(db, email, opts)
@@ -103,10 +107,18 @@ export async function createInvitation(
       tx.assert(enrolledEmailSql, [email])
       await tx.none(
         `insert into invitations
-           (id, email, starting_mana, role, invited_by_id, last_delivery_attempt_time)
+           (id, email, starting_mana, role, invited_by_id,
+            last_delivery_attempt_time, delivery_attempt_token)
          values ($1, $2, coalesce($3, ${invitationStartingManaSql}), $4, $5,
-           case when $6 then ${NOW_MS} end)`,
-        [id, email, props.startingMana, props.role, invitedById, opts.send]
+           case when $6 is not null then ${NOW_MS} end, $6)`,
+        [
+          id,
+          email,
+          props.startingMana,
+          props.role,
+          invitedById,
+          opts.deliveryAttemptToken,
+        ]
       )
     })
   } catch (e) {
@@ -146,12 +158,27 @@ export async function revokeInvitation(
   return getInvitation(db, id)
 }
 
-// A failed send can be retried after a minute; an email the provider took
-// can go again only a day later, so an inviter can't flood the address.
-const RESEND_COOLDOWN_MS = 60_000
-const RESEND_AFTER_SENT_MS = 24 * 60 * 60_000
-const lastDeliveryAttempt =
-  'max(coalesce(last_delivery_attempt_time, 0), coalesce(last_sent_time, 0))'
+const retryAtSql = `max(
+  coalesce(last_delivery_attempt_time, 0) + ${MINUTE_MS},
+  coalesce(last_sent_time, 0) + ${DAY_MS}
+)`
+const requiresPendingInvitation = 'Only a pending invitation can be sent'
+const deliveryHeld =
+  'An invitation email is still being sent or delivery could not be confirmed. Ask an Admin if another email is needed.'
+
+type ResendDecision = {
+  status:
+    | 'claimed'
+    | 'deactivated'
+    | 'banned'
+    | 'missing'
+    | 'closed'
+    | 'policy'
+    | 'held'
+    | 'cooldown'
+    | 'changed'
+  retryAt: number | null
+}
 
 /**
  * Claim one self-serve retry before contacting the provider. Only while the
@@ -165,86 +192,166 @@ export async function resendOwnInvitation(
   userId: string,
   signInUrl: string
 ) {
-  const claimed = await db.oneOrNone<{ id: string }>(
-    `update invitations set last_delivery_attempt_time = ${NOW_MS}
+  const token = crypto.randomUUID()
+  // The refusal reads the same D1 transaction as the claim. An Admin can
+  // change the policy as soon as the batch commits.
+  const [[claimed], [decision]] = await db.multi<ResendDecision>(
+    `update invitations set last_delivery_attempt_time = ${NOW_MS},
+       delivery_attempt_token = $3
      where id = $1 and invited_by_id = $2
        and accepted_time is null and revoked_time is null
-       and ${lastDeliveryAttempt} <= ${NOW_MS} - $3
-       and coalesce(last_sent_time, 0) <= ${NOW_MS} - $4
+       and delivery_attempt_token is null
+       and ${retryAtSql} <= ${NOW_MS}
        and exists (
          select 1 from users u where u.id = $2 and u.deactivated_time is null
            and ${inviteModeCaseSql('u')} is not null
        )
        and not ${hasActivePostingBanSql('$2')}
-     returning id`,
-    [id, userId, RESEND_COOLDOWN_MS, RESEND_AFTER_SENT_MS]
+     returning 'claimed' as status, null as "retryAt";
+     select case
+       when u.id is null or u.deactivated_time is not null then 'deactivated'
+       when ${hasActivePostingBanSql('$2')} then 'banned'
+       when i.id is null then 'missing'
+       when i.accepted_time is not null or i.revoked_time is not null then 'closed'
+       when ${inviteModeCaseSql('u')} is null then 'policy'
+       when i.delivery_attempt_token is not null then 'held'
+       when ${retryAtSql} > ${NOW_MS} then 'cooldown'
+       else 'changed'
+     end as status, ${retryAtSql} as "retryAt"
+     from (select $2 as user_id) actor
+     left join users u on u.id = actor.user_id
+     left join invitations i on i.id = $1 and i.invited_by_id = actor.user_id`,
+    [id, userId, token]
   )
-  if (claimed) return sendInvitation(db, env, id, signInUrl, { reserved: true })
+  if (claimed) return sendReservedInvitation(db, env, id, signInUrl, { token })
 
-  await checkInvitationActor(db, userId, { checkPostingBan: true })
-  const invitation = await getInvitation(db, id, userId)
-  if (invitation.acceptedTime || invitation.revokedTime)
-    throw new APIError(403, 'Only a pending invitation can be sent')
-
-  const { mode } = await db.one<{ mode: string | null }>(
-    `select ${inviteModeCaseSql('u')} as mode from users u where u.id = $1`,
-    [userId]
-  )
-  if (!mode) throw new APIError(403, 'Only Admins can invite people here')
-
-  const { retryAt } = await db.one<{ retryAt: number }>(
-    `select max(${lastDeliveryAttempt} + $2, coalesce(last_sent_time, 0) + $3)
-       as "retryAt"
-     from invitations where id = $1`,
-    [id, RESEND_COOLDOWN_MS, RESEND_AFTER_SENT_MS]
-  )
-  throw new APIError(429, 'Please wait before sending this invitation again.', {
-    retryAt,
-  })
+  switch (decision.status) {
+    case 'deactivated':
+      throw new APIError(403, 'This account is deactivated')
+    case 'banned':
+      throw new APIError(403, 'You are banned from inviting')
+    case 'missing':
+      throw new APIError(404, 'Invitation not found')
+    case 'closed':
+      throw new APIError(403, requiresPendingInvitation)
+    case 'policy':
+      throw new APIError(403, 'Only Admins can invite people here')
+    case 'held':
+      throw new APIError(409, deliveryHeld)
+    case 'cooldown':
+      throw new APIError(
+        429,
+        'Please wait before sending this invitation again.',
+        { retryAt: decision.retryAt }
+      )
+    default:
+      throw new APIError(409, 'Invitation state changed. Try again.')
+  }
 }
 
-/** Delivers a pending Invitation and records when the provider accepts it. */
+/** An Admin can start a send even while a previous delivery is uncertain. */
 export async function sendInvitation(
   db: Queryable,
   env: Env,
   id: string,
-  signInUrl: string,
-  { reserved }: { reserved?: boolean } = {}
+  signInUrl: string
 ): Promise<InvitationSendResult> {
-  if (!reserved) {
-    await db.none(
-      `update invitations set last_delivery_attempt_time = ${NOW_MS}
-       where id = $1 and accepted_time is null and revoked_time is null`,
-      [id]
+  const token = crypto.randomUUID()
+  const [[previous], [claimed]] = await db.multi<{ token: string | null }>(
+    `select delivery_attempt_token as token from invitations where id = $1;
+     update invitations set last_delivery_attempt_time = ${NOW_MS},
+       delivery_attempt_token = $2
+     where id = $1 and accepted_time is null and revoked_time is null
+     returning delivery_attempt_token as token`,
+    [id, token]
+  )
+  if (!claimed) {
+    if (!previous) throw new APIError(404, 'Invitation not found')
+    throw new APIError(403, requiresPendingInvitation)
+  }
+  return sendReservedInvitation(db, env, id, signInUrl, {
+    token,
+    replacedHold: previous.token != null,
+  })
+}
+
+class InvitationSendError extends APIError {
+  constructor(readonly needsAdmin: boolean) {
+    super(
+      503,
+      needsAdmin
+        ? 'The invitation email could not be confirmed. An Admin can check before sending again.'
+        : "The invitation email couldn't be sent. Try again soon."
     )
   }
+}
+
+async function sendReservedInvitation(
+  db: Queryable,
+  env: Env,
+  id: string,
+  signInUrl: string,
+  { token, replacedHold }: { token: string; replacedHold?: boolean }
+): Promise<InvitationSendResult> {
   // The inviter's name goes in the email; a bootstrap Invitation has none.
-  const found = await db.oneOrNone<Invitation & { inviterName: string | null }>(
-    `select ${invitationColumns},
+  const found = await db.oneOrNone<
+    Invitation & { inviterName: string | null; attemptToken: string | null }
+  >(
+    `select ${invitationColumns}, delivery_attempt_token as "attemptToken",
        (select u.name from users u where u.id = invitations.invited_by_id)
          as "inviterName"
      from invitations where id = $1`,
     [id]
   )
   if (!found) throw new APIError(404, 'Invitation not found')
-  const { inviterName, ...invitation } = found
-  if (invitation.acceptedTime || invitation.revokedTime)
-    throw new APIError(403, 'Only a pending invitation can be sent')
+  const { inviterName, attemptToken, ...invitation } = found
+  if (invitation.acceptedTime != null || invitation.revokedTime != null)
+    throw new APIError(403, requiresPendingInvitation)
+  if (attemptToken !== token) throw new APIError(409, deliveryHeld)
+
   const deliveryStatus = await deliverInvitation(
     env,
-    invitation.email,
+    invitation,
     signInUrl,
     inviterName ?? undefined
   )
-  if (deliveryStatus === 'logged') return { ...invitation, deliveryStatus }
+  if (deliveryStatus === 'uncertain') throw new InvitationSendError(true)
 
-  // The email is out: failing to record when must not make it look unsent,
-  // or the Admin re-sends it.
+  if (deliveryStatus !== 'sent') {
+    let released = false
+    // A refused or log-only Admin override cannot settle the earlier send.
+    if (!replacedHold) {
+      try {
+        const { rowCount } = await db.result(
+          `update invitations set delivery_attempt_token = null,
+             last_delivery_attempt_time = case when $3 then ${NOW_MS}
+               else last_delivery_attempt_time end
+           where id = $1 and delivery_attempt_token = $2`,
+          [id, token, deliveryStatus === 'refused']
+        )
+        released = rowCount > 0
+      } catch (error) {
+        log.error('Could not release invitation delivery hold', {
+          invitationId: id,
+          error: error instanceof Error ? error.name : typeof error,
+        })
+      }
+    }
+    if (deliveryStatus === 'logged') return { ...invitation, deliveryStatus }
+    throw new InvitationSendError(!released)
+  }
+
+  // Record acceptance even if an Admin started another attempt meanwhile.
+  // A failed write leaves the hold in place and still reports the email sent.
   try {
     const sentInvitation = await db.one<Invitation>(
-      `update invitations set last_sent_time = ${NOW_MS} where id = $1
+      `update invitations
+       set last_sent_time = max(coalesce(last_sent_time, 0), ${NOW_MS}),
+           delivery_attempt_token = case when delivery_attempt_token = $2
+             then null else delivery_attempt_token end
+       where id = $1
        returning ${invitationColumns}`,
-      [id]
+      [id, token]
     )
     return { ...sentInvitation, deliveryStatus }
   } catch (error) {
@@ -257,20 +364,29 @@ export async function sendInvitation(
 }
 
 /**
- * Sends a just-made Invitation. Sending is a courtesy: the invitee can sign
- * in with their email anyway, so a failed send leaves the Invitation in
- * place to be re-sent, and says so.
+ * Sends an Invitation reserved at creation. The Invitation remains usable
+ * for sign-in even when its email could not be sent or confirmed.
  */
 export function sendNewInvitation(
   db: Queryable,
   env: Env,
   invitation: Invitation,
-  signInUrl: string
+  signInUrl: string,
+  token: string
 ): Promise<InvitationCreateResult> {
-  return sendInvitation(db, env, invitation.id, signInUrl, {
-    reserved: true,
-  }).catch((e: unknown) => {
-    console.error('Invitation not sent', e)
-    return { ...invitation, deliveryStatus: 'failed' as const }
+  return sendReservedInvitation(db, env, invitation.id, signInUrl, {
+    token,
+  }).catch((error: unknown) => {
+    if (error instanceof InvitationSendError) {
+      return {
+        ...invitation,
+        deliveryStatus: error.needsAdmin ? 'needs-admin' : 'failed',
+      }
+    }
+    log.error('Could not complete invitation delivery', {
+      invitationId: invitation.id,
+      error: error instanceof Error ? error.name : typeof error,
+    })
+    return { ...invitation, deliveryStatus: 'needs-admin' }
   })
 }

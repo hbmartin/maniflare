@@ -1,12 +1,17 @@
 import { APIError } from 'common/api/utils'
 import { instanceOrigin } from 'common/instance-origin'
-import type { InvitationDeliveryStatus } from 'common/invitation'
+import type { Invitation, InvitationDeliveryStatus } from 'common/invitation'
+import { MINUTE_MS } from 'common/util/time'
 import {
   deliverEmail,
+  EmailConfigurationError,
   emailLogMode,
   emailLogWarning,
+  EmailSendTimeoutError,
+  isPermanentEmailRefusal,
   sendFailureFields,
 } from 'shared/email/send'
+import { withTimeout } from 'shared/jobs/budget'
 import { log } from 'shared/monitoring/log'
 import type { Env } from 'shared/runtime/env'
 import { OTP_TTL_SECONDS } from './options'
@@ -59,10 +64,10 @@ export async function deliverSignInCode(env: Env, email: string, code: string) {
  */
 export async function deliverInvitation(
   env: Env,
-  email: string,
+  { id, email }: Pick<Invitation, 'id' | 'email'>,
   signInUrl: string,
   inviterName?: string
-): Promise<InvitationDeliveryStatus> {
+): Promise<InvitationDeliveryStatus | 'refused' | 'uncertain'> {
   const instance = env.INSTANCE_NAME?.trim() || 'Maniflare'
   if (emailLogMode(env)) {
     console.log(
@@ -77,14 +82,34 @@ export async function deliverInvitation(
     )
     return 'logged'
   }
-  await send('invitation', email, () =>
-    deliverEmail(env, {
-      to: email,
-      subject: `You're invited to ${instance}`,
-      template: 'invitation',
-      data: { signInUrl, inviterName: inviterName ?? '' },
-      origin: instanceOrigin(),
-    })
-  )
-  return 'sent'
+  try {
+    await withTimeout(
+      deliverEmail(env, {
+        to: email,
+        subject: `You're invited to ${instance}`,
+        template: 'invitation',
+        data: { signInUrl, inviterName: inviterName ?? '' },
+        origin: instanceOrigin(),
+      }),
+      2 * MINUTE_MS,
+      () => new EmailSendTimeoutError()
+    )
+    return 'sent'
+  } catch (error) {
+    const fields = sendFailureFields(error)
+    const refused =
+      error instanceof EmailConfigurationError ||
+      isPermanentEmailRefusal(error) ||
+      fields.code === 'E_RATE_LIMIT_EXCEEDED' ||
+      fields.code === 'E_DAILY_LIMIT_EXCEEDED' ||
+      fields.code === 'E_EMAIL_SENDING_NOT_READY'
+    log.error(
+      refused ? 'Invitation refused' : 'Invitation send outcome unknown',
+      {
+        invitationId: id,
+        ...fields,
+      }
+    )
+    return refused ? 'refused' : 'uncertain'
+  }
 }

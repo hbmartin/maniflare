@@ -328,6 +328,21 @@ describe('invitation policy', () => {
         )
       ).toBe('Only a pending nomination can be changed')
 
+      const invitationId = decided.invitation.id
+      const resend = () =>
+        apiCall(alice, 'resend-my-invitation', { id: invitationId })
+      await json(await resend(), 429)
+      await env.DB.prepare(
+        'update invitations set last_delivery_attempt_time = 1 where id = ?'
+      )
+        .bind(invitationId)
+        .run()
+      await expect(json(await resend())).resolves.toMatchObject({
+        id: invitationId,
+        invitedById: alice.id,
+        deliveryStatus: 'logged',
+      })
+
       await signIn('nominee@example.test')
     })
 
@@ -422,7 +437,7 @@ describe('invitation policy', () => {
     })
   })
 
-  it('lets an Invitation owner re-send while they may invite: a minute after a failed send, a day after a delivered one', async () => {
+  it('lets an Invitation owner re-send after the cooldown while policy allows it', async () => {
     await json(await setPolicy({ policy: 'users' }))
     const email = 'resend@example.test'
     const {
@@ -480,10 +495,12 @@ describe('invitation policy', () => {
     )
     expect(sentTo()).toHaveLength(1)
 
-    // A Nominator still may: Admins approve their Invitations.
+    // An existing direct Invitation remains valid under approval.
     await json(await setPolicy({ policy: 'approval' }))
     const results = await Promise.all([resend(alice), resend(alice)])
-    expect(results.map((res) => res.status).sort()).toEqual([200, 429])
+    const [sent, blocked] = results.map((res) => res.status).sort()
+    expect(sent).toBe(200)
+    expect([409, 429]).toContain(blocked)
     expect(sentTo()).toHaveLength(2)
 
     // A delivered email holds the next one back for a day.
@@ -492,6 +509,17 @@ describe('invitation policy', () => {
     await expect(json(await resend(alice), 429)).resolves.toMatchObject({
       details: { retryAt: sentAt + 24 * 60 * 60_000 },
     })
+    expect(sentTo()).toHaveLength(2)
+
+    await env.DB.prepare(
+      'update invitations set delivery_attempt_token = ? where id = ?'
+    )
+      .bind('unsettled-attempt', id)
+      .run()
+    await setTimes(1, null)
+    await expect(refusal(await resend(alice), 409)).resolves.toContain(
+      'Ask an Admin'
+    )
     expect(sentTo()).toHaveLength(2)
 
     await json(await apiCall(alice, 'revoke-my-invitation', { id }))

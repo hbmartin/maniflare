@@ -38,12 +38,19 @@ export const createInvitationHandler: APIHandler<
   throwErrorIfNotAdmin(auth)
   const { send, ...invitation } = props
   const db = getDb()
+  const deliveryAttemptToken = send ? crypto.randomUUID() : undefined
   const created = await createInvitation(db, auth.uid, invitation, {
     expectedMode: 'admin',
-    send,
+    deliveryAttemptToken,
   })
-  if (!send) return created
-  return sendNewInvitation(db, getContext().env, created, signInUrl(req))
+  if (!deliveryAttemptToken) return created
+  return sendNewInvitation(
+    db,
+    getContext().env,
+    created,
+    signInUrl(req),
+    deliveryAttemptToken
+  )
 }
 
 export const revokeInvitationHandler: APIHandler<
@@ -104,7 +111,13 @@ export const decideNomination: APIHandler<'admin-decide-nomination'> = async (
     return { nomination }
   }
 
-  const created = await approveNomination(db, id, auth.uid)
+  const deliveryAttemptToken = crypto.randomUUID()
+  const created = await approveNomination(
+    db,
+    id,
+    auth.uid,
+    deliveryAttemptToken
+  )
   await trackAuditEvent(auth.uid, 'approve nomination', undefined, undefined, {
     nominationId: id,
     invitationId: created.id,
@@ -113,7 +126,8 @@ export const decideNomination: APIHandler<'admin-decide-nomination'> = async (
     db,
     getContext().env,
     created,
-    signInUrl(req)
+    signInUrl(req),
+    deliveryAttemptToken
   )
   return { nomination: await getNomination(db, id), invitation }
 }

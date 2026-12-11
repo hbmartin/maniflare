@@ -398,4 +398,23 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     await expect(user.getByText(nomineeEmail, { exact: true })).toBeVisible()
     await expect(user.getByRole('button', { name: 'Withdraw' })).toBeEnabled()
   })
+
+  await test.step('a User can revoke a pending Invitation after policy blocks Re-send', async () => {
+    await updatePolicy(admin, 'users')
+    const response = await user.request.post('/api/create-invitation', {
+      data: { email: 'policy-resend@e2e.test', expectedMode: 'direct' },
+    })
+    expect(response.ok(), await response.text()).toBe(true)
+    await user.reload()
+    const resend = user.getByRole('button', { name: 'Re-send', exact: true })
+    const revoke = user.getByRole('button', { name: 'Revoke', exact: true })
+    await expect(resend).toBeEnabled()
+
+    await updatePolicy(admin, 'admins')
+    await user.reload()
+    await expect(resend).toBeHidden()
+    await expect(revoke).toBeEnabled()
+    await revoke.click()
+    await expect(user.getByText('revoked', { exact: true })).toBeVisible()
+  })
 }
