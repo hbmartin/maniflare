@@ -95,6 +95,25 @@ describeSqlite('D1 migrations', () => {
     })
   })
 
+  it('adds the delivery retry deadline and preserves existing holds', () => {
+    const migration = '0024_invitation_delivery_recovery.sql'
+    const prior = migratedDb(migration)
+    prior.exec(`
+      insert into invitations
+        (id, email, starting_mana, last_sent_time, last_delivery_attempt_time, delivery_attempt_token)
+      values ('i1', 'invitee@example.test', 1000, 100, 200, 'held')
+    `)
+    applyMigrations(prior, [migration])
+    expect(
+      prior.prepare('select * from invitations where id = ?').get('i1')
+    ).toMatchObject({
+      last_sent_time: 100,
+      last_delivery_attempt_time: 200,
+      delivery_attempt_token: 'held',
+      delivery_retry_not_before_at: null,
+    })
+  })
+
   it('counts trades, but not redemptions, API bets or empty orders', () => {
     insertBet('b1', { userId: 'u1', amount: 10 })
     insertBet('b2', { userId: 'u1', amount: -5 })

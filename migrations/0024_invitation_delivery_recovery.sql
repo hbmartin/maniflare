@@ -1,0 +1,1 @@
+ALTER TABLE `invitations` ADD `delivery_retry_not_before_at` integer;

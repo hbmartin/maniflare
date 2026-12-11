@@ -141,32 +141,39 @@ export async function createInvitation(
   )
 }
 
+type DeliveryHoldRelease = 'released' | 'superseded' | 'unconfirmed'
+
 /**
- * Gives up a delivery hold this attempt still holds, so self-serve re-sends
- * can follow. `startCooldown` restarts the minute-long wait. Never throws:
- * a hold that can't be released stays for an Admin to settle.
+ * Releases this attempt's hold and optionally starts a fresh minute of cooldown.
+ * If the token changed, check for a remaining hold in the same D1 batch.
  */
 export async function releaseDeliveryHold(
   db: Queryable,
   id: string,
   token: string,
   { startCooldown = false }: { startCooldown?: boolean } = {}
-) {
+): Promise<DeliveryHoldRelease> {
   try {
-    const { rowCount } = await db.result(
+    const [[released], [current]] = await db.multi<{
+      attemptToken: string | null
+    }>(
       `update invitations set delivery_attempt_token = null,
          last_delivery_attempt_time = case when $3 then ${NOW_MS}
            else last_delivery_attempt_time end
-       where id = $1 and delivery_attempt_token = $2`,
+       where id = $1 and delivery_attempt_token = $2
+       returning delivery_attempt_token as "attemptToken";
+       select delivery_attempt_token as "attemptToken"
+       from invitations where id = $1`,
       [id, token, startCooldown]
     )
-    return rowCount > 0
+    if (released) return 'released'
+    return current?.attemptToken === null ? 'superseded' : 'unconfirmed'
   } catch (error) {
     log.error('Could not release invitation delivery hold', {
       invitationId: id,
       error: error instanceof Error ? error.name : typeof error,
     })
-    return false
+    return 'unconfirmed'
   }
 }
 
@@ -209,7 +216,8 @@ export async function revokeInvitation(
 
 const retryAtSql = `max(
   coalesce(last_delivery_attempt_time, 0) + ${MINUTE_MS},
-  coalesce(last_sent_time, 0) + ${DAY_MS}
+  coalesce(last_sent_time, 0) + ${DAY_MS},
+  coalesce(delivery_retry_not_before_at, 0)
 )`
 const requiresPendingInvitation = 'Only a pending invitation can be sent'
 const deliveryHeld =
@@ -299,8 +307,9 @@ export async function resendOwnInvitation(
 }
 
 /**
- * An Admin can start a send even while a previous delivery is uncertain. The
- * Admin's attempt then settles the hold, as any other attempt would.
+ * An Admin can send during a cooldown or take over an unresolved delivery.
+ * Reserve a day of self-serve cooldown when taking over, since acceptance
+ * of the previous email may have gone unrecorded.
  */
 export async function sendInvitation(
   db: Queryable,
@@ -312,7 +321,10 @@ export async function sendInvitation(
   const [[found], [claimed]] = await db.multi(
     `select id from invitations where id = $1;
      update invitations set last_delivery_attempt_time = ${NOW_MS},
-       delivery_attempt_token = $2
+       delivery_attempt_token = $2,
+       delivery_retry_not_before_at = case when delivery_attempt_token is not null
+         then max(coalesce(delivery_retry_not_before_at, 0), ${NOW_MS} + ${DAY_MS})
+         else delivery_retry_not_before_at end
      where id = $1 and accepted_time is null and revoked_time is null
      returning id`,
     [id, token]
@@ -324,14 +336,19 @@ export async function sendInvitation(
   return sendReservedInvitation(db, env, id, signInUrl, token)
 }
 
+const invitationSendMessages: Record<DeliveryHoldRelease, string> = {
+  released: "The invitation email couldn't be sent. Try again soon.",
+  superseded: 'Invitation delivery changed. Refresh before trying again.',
+  unconfirmed:
+    'The invitation email could not be confirmed. An Admin can check before sending again.',
+}
+
 class InvitationSendError extends APIError {
-  constructor(readonly needsAdmin: boolean) {
-    super(
-      503,
-      needsAdmin
-        ? 'The invitation email could not be confirmed. An Admin can check before sending again.'
-        : "The invitation email couldn't be sent. Try again soon."
-    )
+  readonly needsAdmin: boolean
+
+  constructor(status: DeliveryHoldRelease) {
+    super(status === 'superseded' ? 409 : 503, invitationSendMessages[status])
+    this.needsAdmin = status === 'unconfirmed'
   }
 }
 
@@ -356,10 +373,8 @@ async function readPendingInvitation(db: Queryable, id: string) {
 }
 
 /**
- * Sends under the hold `token` reserved. Only an uncertain outcome keeps the
- * hold. An accepted email clears it and starts the day-long wait. A refused
- * or logged email, or a failure before the provider is contacted, releases
- * it, so an Admin's Re-send can always settle an earlier uncertain send.
+ * Settles the hold this attempt reserved. An unconfirmed send keeps it.
+ * If an Admin took over an earlier hold, its cooldown survives settlement.
  */
 async function sendReservedInvitation(
   db: Queryable,
@@ -373,16 +388,16 @@ async function sendReservedInvitation(
     found = await readPendingInvitation(db, id)
   } catch (error) {
     // Nothing was sent, so the hold this attempt reserved can go.
-    const released = await releaseDeliveryHold(db, id, token)
+    const release = await releaseDeliveryHold(db, id, token)
     if (error instanceof APIError) throw error
     log.error('Could not read invitation before sending', {
       invitationId: id,
       error: error instanceof Error ? error.name : typeof error,
     })
-    throw new InvitationSendError(!released)
+    throw new InvitationSendError(release)
   }
   const { inviterName, attemptToken, ...invitation } = found
-  // Another attempt took over the hold: it is the one to settle it.
+  if (attemptToken === null) throw new InvitationSendError('superseded')
   if (attemptToken !== token) throw new APIError(409, deliveryHeld)
 
   const deliveryStatus = await deliverInvitation(
@@ -391,16 +406,15 @@ async function sendReservedInvitation(
     signInUrl,
     inviterName ?? undefined
   )
-  if (deliveryStatus === 'uncertain') throw new InvitationSendError(true)
+  if (deliveryStatus === 'uncertain')
+    throw new InvitationSendError('unconfirmed')
 
   if (deliveryStatus !== 'sent') {
-    // No email reached anyone, so this attempt settles the hold, even one an
-    // Admin took over from an uncertain send.
-    const released = await releaseDeliveryHold(db, id, token, {
+    const release = await releaseDeliveryHold(db, id, token, {
       startCooldown: deliveryStatus === 'refused',
     })
     if (deliveryStatus === 'logged') return { ...invitation, deliveryStatus }
-    throw new InvitationSendError(!released)
+    throw new InvitationSendError(release)
   }
 
   // Record acceptance even if an Admin started another attempt meanwhile.

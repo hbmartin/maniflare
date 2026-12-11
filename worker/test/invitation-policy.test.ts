@@ -2,6 +2,7 @@ import { env } from 'cloudflare:test'
 import { exports } from 'cloudflare:workers'
 
 import type { InviteMode } from 'common/invitation'
+import { DAY_MS } from 'common/util/time'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -524,6 +525,47 @@ describe('invitation policy', () => {
 
     await json(await apiCall(alice, 'revoke-my-invitation', { id }))
     await json(await resend(alice), 403)
+  })
+
+  it('returns the self-serve deadline after a log-only Admin takeover', async () => {
+    await json(await setPolicy({ policy: 'users' }))
+    const {
+      invitation: { id },
+    } = await json(await invite(alice, 'takeover@example.test'))
+    const resend = () => apiCall(alice, 'resend-my-invitation', { id })
+    await env.DB.prepare(
+      'update invitations set delivery_attempt_token = ? where id = ?'
+    )
+      .bind('unresolved-attempt', id)
+      .run()
+    await json(await resend(), 409)
+    await expect(
+      json(await apiCall(operator, 'admin-send-invitation', { id }))
+    ).resolves.toMatchObject({ deliveryStatus: 'logged', lastSentTime: null })
+
+    const settled = await env.DB.prepare(
+      `select delivery_attempt_token as token, last_delivery_attempt_time as lastAttempt,
+         delivery_retry_not_before_at as retryAt from invitations where id = ?`
+    )
+      .bind(id)
+      .first<{ token: string | null; lastAttempt: number; retryAt: number }>()
+    expect(settled).toMatchObject({
+      token: null,
+      retryAt: settled!.lastAttempt + DAY_MS,
+    })
+    await expect(json(await resend(), 429)).resolves.toMatchObject({
+      details: { retryAt: settled!.retryAt },
+    })
+
+    await env.DB.prepare(
+      `update invitations set last_delivery_attempt_time = 1, delivery_retry_not_before_at = 1
+       where id = ?`
+    )
+      .bind(id)
+      .run()
+    await expect(json(await resend())).resolves.toMatchObject({
+      deliveryStatus: 'logged',
+    })
   })
 
   it('revokes and withdraws what a deactivated User asked for', async () => {
