@@ -9,6 +9,7 @@ describe('a path on this site', () => {
   it('refuses whatever would leave the site', () => {
     for (const path of [
       '//evil.com',
+      '//placeholder.invalid/path',
       '/\\evil.com',
       '/\t/evil.com',
       '/\n/evil.com',

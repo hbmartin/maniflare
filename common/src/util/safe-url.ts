@@ -12,7 +12,8 @@ const PLACEHOLDER = 'https://placeholder.invalid'
 /** A path on this site, such as `/alice/market`, never `//host` or `/\host`. */
 export function isLocalPath(path: unknown): path is string {
   if (typeof path !== 'string' || !path.startsWith('/')) return false
-  if (CONTROL.test(path) || path.includes('\\')) return false
+  if (path.startsWith('//') || CONTROL.test(path) || path.includes('\\'))
+    return false
   try {
     return new URL(path, PLACEHOLDER).origin === PLACEHOLDER
   } catch {

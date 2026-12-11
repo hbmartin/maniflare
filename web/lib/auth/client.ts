@@ -1,6 +1,13 @@
 import { createAuthClient } from 'better-auth/react'
 import { emailOTPClient } from 'better-auth/client/plugins'
 
+import {
+  AUTOMATIC_SIGN_IN_HEADER,
+  SIGN_IN_CONFIRMATION_REQUIRED,
+  SIGN_IN_REQUEST_HEADER,
+} from 'common/auth/sign-in-link'
+import { forgetSignInRequest, rememberSignInRequest } from './sign-in-request'
+import { CACHED_USER_KEY } from './signed-in-user'
 
 // Sign-in is by a one-time code sent to an invited email address
 // (better-auth emailOTP, served by the API at /api/auth). The session is a
@@ -57,18 +64,47 @@ export async function deleteApiKey(keyId: string) {
  * The email's sign-in link goes on to `next` once it has signed in.
  */
 export async function sendSignInCode(email: string, next = '/') {
-  const { error } = await authClient().emailOtp.sendVerificationOtp({
-    email,
-    type: 'sign-in',
-    fetchOptions: next !== '/' ? { query: { next } } : undefined,
-  })
-  if (error) throw new Error(error.message ?? 'Could not send a code')
+  const requestId = rememberSignInRequest(email)
+  try {
+    const { error } = await authClient().emailOtp.sendVerificationOtp({
+      email,
+      type: 'sign-in',
+      fetchOptions: {
+        query: next !== '/' ? { next } : undefined,
+        headers: requestId
+          ? { [SIGN_IN_REQUEST_HEADER]: requestId }
+          : undefined,
+      },
+    })
+    if (error) throw new Error(error.message ?? 'Could not send a code')
+  } catch (error) {
+    if (requestId) forgetSignInRequest(requestId)
+    throw error
+  }
 }
 
+export class SignInConfirmationRequired extends Error {}
+
 /** Signs in with the code sent to `email`, setting the session cookie. */
-export async function signInWithCode(email: string, otp: string) {
-  const { error } = await authClient().signIn.emailOtp({ email, otp })
+export async function signInWithCode(
+  email: string,
+  otp: string,
+  automatic = false
+) {
+  const { error } = await authClient().signIn.emailOtp({
+    email,
+    otp,
+    fetchOptions: automatic
+      ? { headers: { [AUTOMATIC_SIGN_IN_HEADER]: '1' } }
+      : undefined,
+  })
+  if (error && 'code' in error && error.code === SIGN_IN_CONFIRMATION_REQUIRED)
+    throw new SignInConfirmationRequired(error.message)
   if (error) throw new Error(error.message ?? 'That code did not work')
+  try {
+    // The destination may hydrate before fetching the new session's profile.
+    window.localStorage.removeItem(CACHED_USER_KEY)
+  } catch {}
 }
 
 /** The sign-in page, coming back to `next` (this page by default). */

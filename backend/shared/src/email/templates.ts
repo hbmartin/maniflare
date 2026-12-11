@@ -45,7 +45,10 @@ export const TEMPLATES = {
   // The link signs in with the code; the code is for typing on another
   // device. Using either uses up both.
   'sign-in-code': ({ code, url, minutes }) =>
-    html`${para(`Sign in with one click:`)} ${button(url, 'Sign in')}
+    html`${para(
+        `Open this link to sign in. If you open it in a different browser, confirm your account on the sign-in page.`
+      )}
+      ${button(url, 'Sign in')}
       ${para(`Or enter this code on the sign-in page:`)}
       <p
         style="margin:0 0 16px;font-size:28px;font-weight:700;letter-spacing:4px"

@@ -15,16 +15,29 @@ export function safeNext(next: unknown) {
     : '/'
 }
 
-export type SignInLink = { email: string; code: string; next: string }
+export const SIGN_IN_REQUEST_HEADER = 'x-maniflare-sign-in-request'
+export const AUTOMATIC_SIGN_IN_HEADER = 'x-maniflare-automatic-sign-in'
+export const SIGN_IN_CONFIRMATION_REQUIRED = 'SIGN_IN_CONFIRMATION_REQUIRED'
+
+export const isSignInRequestId = (value: unknown): value is string =>
+  typeof value === 'string' && value.length === 32 && /^[a-f0-9]+$/.test(value)
+
+export type SignInLink = {
+  email: string
+  code: string
+  next: string
+  requestId?: string
+}
 
 /** The link that signs `email` in with `code`, then goes to `next`. */
 export function signInLink(
   origin: string,
-  link: { email: string; code: string; next?: unknown }
+  link: { email: string; code: string; next?: unknown; requestId?: unknown }
 ) {
   const params = new URLSearchParams({ email: link.email, code: link.code })
   const next = safeNext(link.next)
   if (next !== '/') params.set('next', next)
+  if (isSignInRequestId(link.requestId)) params.set('requestId', link.requestId)
   return `${origin}/sign-in#${params.toString()}`
 }
 
@@ -34,5 +47,11 @@ export function readSignInLink(hash: string): SignInLink | undefined {
   const email = params.get('email')?.trim()
   const code = params.get('code')?.trim()
   if (!email || !code) return undefined
-  return { email, code, next: safeNext(params.get('next')) }
+  const requestId = params.get('requestId')
+  return {
+    email,
+    code,
+    next: safeNext(params.get('next')),
+    ...(isSignInRequestId(requestId) && { requestId }),
+  }
 }

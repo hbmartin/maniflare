@@ -5,7 +5,12 @@ import {
 } from 'cloudflare:test'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { readSignInLink } from 'common/auth/sign-in-link'
+import {
+  AUTOMATIC_SIGN_IN_HEADER,
+  readSignInLink,
+  SIGN_IN_CONFIRMATION_REQUIRED,
+  SIGN_IN_REQUEST_HEADER,
+} from 'common/auth/sign-in-link'
 import type { Env } from 'shared/runtime/env'
 import { createFetchHandler } from '../fetch'
 
@@ -73,15 +78,31 @@ describe('membership', () => {
 
   it('emails a link that signs in with the code and comes back to next', async () => {
     const next = '/operator/will-it-rain?tab=trades'
-    const { before } = await requestCode(OPERATOR, next)
+    const requestId = '0123456789abcdef0123456789abcdef'
+    const before = codesFor(OPERATOR).length
+    await json(
+      await call(
+        `/api/auth/email-otp/send-verification-otp?next=${encodeURIComponent(
+          next
+        )}`,
+        {
+          body: { email: OPERATOR, type: 'sign-in' },
+          headers: { [SIGN_IN_REQUEST_HEADER]: requestId },
+        }
+      )
+    )
     const code = await sentCode(OPERATOR, before)
     const url = new URL(codesFor(OPERATOR).at(-1)!.url)
     // Everything is in the fragment, which browsers keep to themselves.
     expect(url.origin + url.pathname + url.search).toBe(`${ORIGIN}/sign-in`)
     const link = readSignInLink(url.hash)
-    expect(link).toEqual({ email: OPERATOR, code, next })
+    expect(link).toEqual({ email: OPERATOR, code, next, requestId })
 
-    const response = await verify(link!.email, link!.code)
+    const response = await call('/api/auth/sign-in/email-otp', {
+      body: { email: link!.email, otp: link!.code },
+      cookie: operatorCookie,
+      headers: { [AUTOMATIC_SIGN_IN_HEADER]: '1' },
+    })
     await json(response)
     expect(response.headers.getSetCookie().join()).toContain('session_token')
     // The link and the code are one credential: either works once.
@@ -92,7 +113,8 @@ describe('membership', () => {
       const sent = await requestCode(OPERATOR, offSite)
       await sentCode(OPERATOR, sent.before)
       const { hash } = new URL(codesFor(OPERATOR).at(-1)!.url)
-      expect(readSignInLink(hash)?.next).toBe('/')
+      expect(new URLSearchParams(hash.slice(1)).has('next')).toBe(false)
+      expect(readSignInLink(hash)?.requestId).toBeUndefined()
     }
   })
 
@@ -161,6 +183,31 @@ describe('membership', () => {
       amount: 500,
       category: 'SIGNUP_BONUS',
     })
+  })
+
+  it('requires confirmation before automatic link sign-in switches accounts', async () => {
+    const email = 'bob@example.test'
+    const { before } = await requestCode(email)
+    const otp = await sentCode(email, before)
+    const path = '/api/auth/sign-in/email-otp'
+    const request = { cookie: operatorCookie, body: { email, otp } }
+
+    const blocked = await call(path, {
+      ...request,
+      headers: { [AUTOMATIC_SIGN_IN_HEADER]: '1' },
+    })
+    expect(await json(blocked, 409)).toMatchObject({
+      code: SIGN_IN_CONFIRMATION_REQUIRED,
+    })
+    expect(blocked.headers.getSetCookie()).toEqual([])
+    expect(
+      await json(await call('/api/v0/me', { cookie: operatorCookie }))
+    ).toMatchObject({ username: 'operator' })
+
+    const confirmed = await call(path, request)
+    expect(await json(confirmed)).toMatchObject({ user: { email } })
+    expect(confirmed.headers.getSetCookie().join()).toContain('session_token')
+    await json(await verify(email, otp), 400)
   })
 
   it('keeps an invitation available for Admin recovery after an uncertain send', async () => {

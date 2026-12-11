@@ -34,7 +34,9 @@ This applies the migrations to the local database, then runs the API Worker
 
 Open http://localhost:3000, sign in with your `INITIAL_ADMIN_EMAILS` address,
 and open the `url` from the `sign-in code` line in the `api` output (or copy
-its `code`). Emails are printed there too. The local dev scripts pass
+its `code`). Open the link in the browser that requested it for automatic
+sign-in. In a different browser or private window, confirm the displayed
+account. Emails are printed there too. The local dev scripts pass
 `EMAIL_DELIVERY=log`.
 
 To invite someone, use **Admin → Invitations**, then sign in as them in a

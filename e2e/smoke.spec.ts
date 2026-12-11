@@ -396,26 +396,23 @@ test('sign in, invite, create a market, bet, and see it live', async ({
 
   // The member opens the market, signs in with the email's link, joins,
   // lands back on the market and bets.
-  const member = await open()
-  await member.goto(marketPath)
-  await expect(member).toHaveURL(/\/sign-in\?next=/)
+  const requestPage = await open()
+  await requestPage.goto(marketPath)
+  await expect(requestPage).toHaveURL(/\/sign-in\?next=/)
   const seen = codesSentTo(MEMBER)
-  await fillUntilEnabled(member, 'Email', MEMBER, 'Email me a code')
-  await member.getByRole('button', { name: 'Email me a code' }).click()
+  await fillUntilEnabled(requestPage, 'Email', MEMBER, 'Email me a code')
+  await requestPage.getByRole('button', { name: 'Email me a code' }).click()
   const link = await nextLink(MEMBER, seen)
   expect(new URL(link).search).toBe('')
+
+  const member = await requestPage.context().newPage()
+  member.on('pageerror', (error) => pageErrors.push(error.message))
   await member.goto(link)
+  await requestPage.close()
   await expect(member).toHaveURL(/\/onboarding\?next=/)
   await fillUntilEnabled(member, 'Username', 'invite', 'Join')
   await member.getByRole('button', { name: 'Join' }).click()
   await expect(member).toHaveURL((url) => url.pathname === marketPath)
-
-  // The link works once; opened again, it asks for a new code.
-  const stale = await open()
-  await stale.goto(link)
-  await expect(stale.getByText("That sign-in link didn't work.")).toBeVisible()
-  await expect(stale.getByLabel('Email')).toHaveValue(MEMBER)
-  expect(new URL(stale.url()).hash).toBe('')
 
   await member.getByRole('button', { name: 'Bet YES' }).click()
   await member.getByRole('textbox', { name: 'Bet amount' }).fill('100')

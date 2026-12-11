@@ -15,7 +15,7 @@ import { useStateCheckEquality } from 'web/hooks/use-state-check-equality'
 import { useWebsocketPrivateUser, useWebsocketUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 import { useRefreshAllClients } from 'web/hooks/use-refresh-all-clients'
-import { setSignedInUserId } from 'web/lib/auth/signed-in-user'
+import { CACHED_USER_KEY, setSignedInUserId } from 'web/lib/auth/signed-in-user'
 import { safeLocalStorage } from 'web/lib/util/local'
 import { Row } from './layout/row'
 import { TokenNumber } from './widgets/token-number'
@@ -26,7 +26,6 @@ export type AuthUser =
   | undefined
   | null
   | (UserAndPrivateUser & { authLoaded: boolean })
-const CACHED_USER_KEY = 'CACHED_USER_KEY_V2'
 
 export const AuthContext = createContext<AuthUser>(undefined)
 
