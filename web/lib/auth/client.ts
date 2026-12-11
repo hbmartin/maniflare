@@ -110,25 +110,28 @@ const REJECTED_CODE_ERRORS: string[] = [
   EMAIL_OTP_ERROR_CODES.TOO_MANY_ATTEMPTS.code,
 ]
 
+/** This browser's session, next to the account a sign-in link is for. */
+export type LinkSession = 'none' | 'same-account' | 'other-account' | 'unknown'
+
 /**
- * Reads the current browser session before redeeming a link this browser
- * requested. The server checks the session again during redemption.
+ * Reads the current browser session before acting on a sign-in link. The
+ * server checks the session again during an automatic redemption.
  */
-export async function canAutomaticallySignIn(email: string) {
+export async function sessionForLink(email: string): Promise<LinkSession> {
   try {
     const { data, error } = await authClient().getSession({
       query: { disableCookieCache: true, disableRefresh: true },
       fetchOptions: { cache: 'no-store', jsonParser: JSON.parse, timeout: 5000 },
     })
-    if (error) return false
-    if (data === null) return true
+    if (error) return 'unknown'
+    if (data === null) return 'none'
     const sessionEmail = data?.user?.email
-    return (
-      typeof sessionEmail === 'string' &&
-      sessionEmail.trim().toLowerCase() === email.trim().toLowerCase()
-    )
+    if (typeof sessionEmail !== 'string') return 'unknown'
+    return sessionEmail.trim().toLowerCase() === email.trim().toLowerCase()
+      ? 'same-account'
+      : 'other-account'
   } catch {
-    return false
+    return 'unknown'
   }
 }
 

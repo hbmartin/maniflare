@@ -301,7 +301,17 @@ async function onboardLinkFixture(page: Page, username: string, next: string) {
   await expect(page).toHaveURL(next)
 }
 
-test('redeems a same-account link and confirms an account switch', async ({
+/** The automatic-sign-in header of each code redemption the page sends. */
+async function watchVerifications(page: Page) {
+  const headers: (string | undefined)[] = []
+  await page.route(VERIFY_CODE, async (route) => {
+    headers.push(route.request().headers()['x-maniflare-automatic-sign-in'])
+    await route.continue()
+  })
+  return headers
+}
+
+test('goes on as the same account and confirms an account switch', async ({
   browser,
   baseURL,
 }) => {
@@ -317,6 +327,7 @@ test('redeems a same-account link and confirms an account switch', async ({
     const currentPage = await current.newPage()
     const seen = codesSentTo(currentEmail)
     await requestCodeFromPage(currentPage, currentEmail, next)
+    const typedCodeLink = await nextLink(currentEmail, seen)
     await currentPage
       .getByLabel('Code')
       .fill(await nextCode(currentEmail, seen))
@@ -327,28 +338,53 @@ test('redeems a same-account link and confirms an account switch', async ({
     await onboardLinkFixture(currentPage, 'signinfixture', next)
     const cookies = await current.cookies()
 
+    // Typing the code leaves this browser's request behind, and the code is
+    // used: the link in the same email still goes on.
+    await test.step('go on from the link of a typed code', async () => {
+      const linkPage = await current.newPage()
+      const headers = await watchVerifications(linkPage)
+      await linkPage.goto(typedCodeLink)
+      await expect(linkPage).toHaveURL(next)
+      expect(headers).toEqual([])
+      await linkPage.close()
+    })
+
     const cases = [
       {
-        name: 'sign in to the same account',
+        name: 'go on as the same account',
         email: currentEmail,
         ip: '10.0.2.2',
-        automatic: true,
+        confirm: false,
+      },
+      {
+        name: 'go on as the same account from a link requested elsewhere',
+        email: currentEmail,
+        ip: '10.0.2.5',
+        confirm: false,
+        requestedElsewhere: true,
       },
       {
         name: 'confirm the switch',
         email: switchEmail,
         ip: '10.0.2.3',
-        automatic: false,
+        confirm: true,
       },
       {
         name: 'confirm when the session lookup fails',
         email: currentEmail,
         ip: '10.0.2.4',
-        automatic: false,
+        confirm: true,
         sessionUnavailable: true,
       },
     ]
-    for (const { name, email, ip, automatic, sessionUnavailable } of cases) {
+    for (const {
+      name,
+      email,
+      ip,
+      confirm,
+      requestedElsewhere,
+      sessionUnavailable,
+    } of cases) {
       await test.step(name, async () => {
         const requester = await browser.newContext({
           baseURL,
@@ -359,6 +395,9 @@ test('redeems a same-account link and confirms an account switch', async ({
           const seen = codesSentTo(email)
           await requestCodeFromPage(requestPage, email, next)
           const link = await nextLink(email, seen)
+          // Forgets the request, as if another browser had made it.
+          if (requestedElsewhere)
+            await requestPage.evaluate(() => localStorage.clear())
           await requestPage.close()
           await requester.addCookies(cookies)
 
@@ -369,26 +408,21 @@ test('redeems a same-account link and confirms an account switch', async ({
               (route) => route.fulfill({ status: 503 })
             )
           }
-          const headers: (string | undefined)[] = []
-          await linkPage.route(VERIFY_CODE, async (route) => {
-            headers.push(
-              route.request().headers()['x-maniflare-automatic-sign-in']
-            )
-            await route.continue()
-          })
+          const headers = await watchVerifications(linkPage)
           await linkPage.goto(link)
-          if (!automatic) {
-            const confirm = linkPage.getByRole('button', {
+          if (confirm) {
+            const button = linkPage.getByRole('button', {
               name: `Sign in as ${email}`,
             })
-            await expect(confirm).toBeVisible()
+            await expect(button).toBeVisible()
             expect(headers).toEqual([])
-            await confirm.click()
+            await button.click()
           }
           await expect(linkPage).toHaveURL(
             email === switchEmail ? onboarding : next
           )
-          expect(headers).toEqual([automatic ? '1' : undefined])
+          // The same account goes on with the session it has.
+          expect(headers).toEqual(confirm ? [undefined] : [])
           const session = await linkPage.request.get('/api/auth/get-session')
           expect(await session.json()).toMatchObject({ user: { email } })
           if (email === switchEmail)

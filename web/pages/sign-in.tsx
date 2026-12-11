@@ -10,11 +10,11 @@ import { Col } from 'web/components/layout/col'
 import { Input } from 'web/components/widgets/input'
 import { signInPageProps, type SignInPageProps } from 'web/lib/api/server-api'
 import {
-  canAutomaticallySignIn,
   finishSignIn,
   forgetCachedUser,
   leaveSignIn,
   sendSignInCode,
+  sessionForLink,
   SignInAccountDenied,
   SignInCodeRejected,
   SignInConfirmationRequired,
@@ -120,19 +120,23 @@ export default function SignInPage(props: SignInPageProps) {
     }
     setLinkNext(link.next)
     setError(undefined)
-    if (!takeMatchingSignInRequest(link)) {
+    const requested = takeMatchingSignInRequest(link)
+    if (session === 'none' && !requested) {
       setConfirmation(link)
       return
     }
     void run(async () => {
       setConfirmation(undefined)
       setCheckingLink(session !== 'none')
-      const automatic =
-        session === 'none' || (await canAutomaticallySignIn(link.email))
+      const current =
+        session === 'none' ? 'none' : await sessionForLink(link.email)
       setCheckingLink(false)
       if (queuedLink.current || window.location.pathname !== SIGN_IN_PATH)
         return
-      if (automatic) await redeemLink(link, true)
+      // Signed in as the link's account already, perhaps with this very
+      // code: it isn't needed, and may be used up.
+      if (current === 'same-account') await continueAfterSignIn(link.next)
+      else if (requested && current === 'none') await redeemLink(link, true)
       else setConfirmation(link)
     })
   })
