@@ -83,7 +83,8 @@ retry the build.
 
 ## First sign-in
 
-1. Open the deployed `workers.dev` address or your custom domain.
+1. If you use a custom domain, first [verify the redirect](#verify-the-redirect).
+   Open your custom domain or the deployed `workers.dev` address.
 2. Enter an address on the `INITIAL_ADMIN_EMAILS` list and use the code sent to
    your inbox.
 3. Pick a username. You can invite Users from **Admin → Invitations**.
@@ -94,16 +95,50 @@ reach its dead-letter queue.
 
 ## Custom domain
 
-To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
+Set up the HTTP-to-HTTPS redirect at Cloudflare's edge before deploying the
+custom domain. Cloudflare can serve static files before the Worker runs, so
+the edge redirect covers both pages and assets.
+
+- If every proxied hostname in the zone should use HTTPS and a `301` redirect
+  meets your needs, turn on **Always Use HTTPS** under **SSL/TLS → Edge
+  Certificates**. [Cloudflare's zone settings](https://developers.cloudflare.com/ssl/edge-certificates/additional-options/always-use-https/)
+- If other hostnames still need HTTP or clients rely on preserving POST
+  requests, use a hostname-scoped Single Redirect. In the zone's **Rules**
+  overview, choose **Create rule → Redirect Rule** and select **Wildcard
+  pattern**. Set the request URL to `http://markets.example.com/*` and the
+  target URL to `https://markets.example.com/${1}`. Select `308`, enable
+  **Preserve query string**, and deploy the rule.
+  [Cloudflare's redirect settings](https://developers.cloudflare.com/rules/url-forwarding/single-redirects/settings/)
+
+Point API clients directly at the HTTPS URL. Some clients turn a POST into a
+GET and drop the request body after a `301`. A `308` preserves the method and
+body. [HTTP redirect semantics](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.4.2)
+
+Once the edge redirect is configured, add the route in `wrangler.jsonc` and
+deploy. For a new hostname, wait for Cloudflare to provision DNS and issue
+its certificate, then verify the redirect before sharing the URL or signing in.
 
 ```jsonc
 "routes": [{ "pattern": "markets.example.com", "custom_domain": true }]
 ```
 
-Then turn on **Always Use HTTPS** for the domain's zone, under **SSL/TLS →
-Edge Certificates**, so that plain-HTTP requests redirect to HTTPS. The Worker
-doesn't redirect them itself: Cloudflare serves static files before the
-Worker runs.
+### Verify the redirect
+
+Replace `markets.example.com` with your custom hostname and check one static
+asset and one page. Run the checks before and after upgrading an instance
+that uses a custom domain.
+
+```shell
+curl -sSI --max-time 15 'http://markets.example.com/favicon.ico'
+curl -sSI --max-time 15 'http://markets.example.com/sign-in?redirect-check=1'
+curl -sSI --max-time 15 'https://markets.example.com/favicon.ico'
+curl -sSI --max-time 15 'https://markets.example.com/sign-in?redirect-check=1'
+```
+
+Each HTTP response should show the status you configured (`301` or `308`) and
+a `Location` header with `https://` and the same hostname, path, and query
+string. The HTTPS requests should both return `200`. If any check fails, fix
+the edge rule or resolve the DNS or certificate issue before proceeding.
 
 ## Settings
 
@@ -209,6 +244,9 @@ Worker runs.
 - **Deactivating a User** (Admin → User info) signs them out, revokes their
   API keys and keeps them from signing in; their Markets, trades and comments
   stay. It can be reversed.
-- **Updating:** pull this repository's changes into your copy and push (or
-  `pnpm build && pnpm run deploy`). Migrations are applied before the new code
-  deploys.
+- **Updating** an instance with a custom domain starts with
+  [verifying the redirect](#verify-the-redirect) before you push to Workers
+  Builds or deploy from the command line. Pull this repository's changes into
+  your copy and push, or run `pnpm build && pnpm run deploy`. Migrations are
+  applied before the new code deploys. For a custom domain, check the redirect
+  again after deployment.
