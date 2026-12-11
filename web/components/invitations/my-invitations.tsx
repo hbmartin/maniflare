@@ -80,9 +80,7 @@ function MyInvitationRow(props: {
         if (error instanceof APIError && error.code === 429) {
           const { retryAt } = (error.details ?? {}) as { retryAt?: number }
           if (retryAt) {
-            return `You can resend at ${new Date(
-              retryAt
-            ).toLocaleTimeString()}.`
+            return `You can resend at ${new Date(retryAt).toLocaleString()}.`
           }
         }
         throw error

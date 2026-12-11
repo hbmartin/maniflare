@@ -16,6 +16,7 @@ import {
   hasActivePostingBanSql,
   invitationModeChanged,
   invitationStartingManaSql,
+  inviteModeCaseSql,
   type InvitationActorOptions,
 } from './invitation-settings'
 import { normalizeEmail } from './membership'
@@ -145,11 +146,18 @@ export async function revokeInvitation(
   return getInvitation(db, id)
 }
 
+// A failed send can be retried after a minute; an email the provider took
+// can go again only a day later, so an inviter can't flood the address.
 const RESEND_COOLDOWN_MS = 60_000
+const RESEND_AFTER_SENT_MS = 24 * 60 * 60_000
 const lastDeliveryAttempt =
   'max(coalesce(last_delivery_attempt_time, 0), coalesce(last_sent_time, 0))'
 
-/** Claim one self-serve retry before contacting the provider. */
+/**
+ * Claim one self-serve retry before contacting the provider. Only while the
+ * policy still lets the inviter invite: a Nominator may re-send what an
+ * Admin approved, but a User may not once the policy is 'admins'.
+ */
 export async function resendOwnInvitation(
   db: Queryable,
   env: Env,
@@ -162,10 +170,14 @@ export async function resendOwnInvitation(
      where id = $1 and invited_by_id = $2
        and accepted_time is null and revoked_time is null
        and ${lastDeliveryAttempt} <= ${NOW_MS} - $3
-       and exists (select 1 from users where id = $2 and deactivated_time is null)
+       and coalesce(last_sent_time, 0) <= ${NOW_MS} - $4
+       and exists (
+         select 1 from users u where u.id = $2 and u.deactivated_time is null
+           and ${inviteModeCaseSql('u')} is not null
+       )
        and not ${hasActivePostingBanSql('$2')}
      returning id`,
-    [id, userId, RESEND_COOLDOWN_MS]
+    [id, userId, RESEND_COOLDOWN_MS, RESEND_AFTER_SENT_MS]
   )
   if (claimed) return sendInvitation(db, env, id, signInUrl, { reserved: true })
 
@@ -174,11 +186,19 @@ export async function resendOwnInvitation(
   if (invitation.acceptedTime || invitation.revokedTime)
     throw new APIError(403, 'Only a pending invitation can be sent')
 
-  const { retryAt } = await db.one<{ retryAt: number }>(
-    `select ${lastDeliveryAttempt} + $2 as "retryAt" from invitations where id = $1`,
-    [id, RESEND_COOLDOWN_MS]
+  const { mode } = await db.one<{ mode: string | null }>(
+    `select ${inviteModeCaseSql('u')} as mode from users u where u.id = $1`,
+    [userId]
   )
-  throw new APIError(429, 'Please wait a minute between invitation emails.', {
+  if (!mode) throw new APIError(403, 'Only Admins can invite people here')
+
+  const { retryAt } = await db.one<{ retryAt: number }>(
+    `select max(${lastDeliveryAttempt} + $2, coalesce(last_sent_time, 0) + $3)
+       as "retryAt"
+     from invitations where id = $1`,
+    [id, RESEND_COOLDOWN_MS, RESEND_AFTER_SENT_MS]
+  )
+  throw new APIError(429, 'Please wait before sending this invitation again.', {
     retryAt,
   })
 }

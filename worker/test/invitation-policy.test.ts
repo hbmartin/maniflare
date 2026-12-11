@@ -422,7 +422,7 @@ describe('invitation policy', () => {
     })
   })
 
-  it('allows a pending Invitation owner one browser-session resend per minute', async () => {
+  it('lets an Invitation owner re-send while they may invite: a minute after a failed send, a day after a delivered one', async () => {
     await json(await setPolicy({ policy: 'users' }))
     const email = 'resend@example.test'
     const {
@@ -460,19 +460,40 @@ describe('invitation policy', () => {
         .run()
     }
 
-    await json(await setPolicy({ policy: 'admins' }))
-    await env.DB.prepare(
-      'update invitations set last_delivery_attempt_time = 1 where id = ?'
-    )
-      .bind(id)
-      .run()
-    const results = await Promise.all([resend(alice), resend(alice)])
-    expect(results.map((res) => res.status).sort()).toEqual([200, 429])
-    expect(
+    const setTimes = (lastAttempt: number, lastSent: number | null) =>
+      env.DB.prepare(
+        `update invitations
+         set last_delivery_attempt_time = ?, last_sent_time = ? where id = ?`
+      )
+        .bind(lastAttempt, lastSent, id)
+        .run()
+    const sentTo = () =>
       logsOf('invitation').filter(
         (entry) => (entry as { email?: string }).email === email
       )
-    ).toHaveLength(2)
+
+    // Once only Admins may invite, the cooldown no longer matters.
+    await json(await setPolicy({ policy: 'admins' }))
+    await setTimes(1, null)
+    await expect(refusal(await resend(alice), 403)).resolves.toBe(
+      'Only Admins can invite people here'
+    )
+    expect(sentTo()).toHaveLength(1)
+
+    // A Nominator still may: Admins approve their Invitations.
+    await json(await setPolicy({ policy: 'approval' }))
+    const results = await Promise.all([resend(alice), resend(alice)])
+    expect(results.map((res) => res.status).sort()).toEqual([200, 429])
+    expect(sentTo()).toHaveLength(2)
+
+    // A delivered email holds the next one back for a day.
+    const sentAt = Date.now()
+    await setTimes(1, sentAt)
+    await expect(json(await resend(alice), 429)).resolves.toMatchObject({
+      details: { retryAt: sentAt + 24 * 60 * 60_000 },
+    })
+    expect(sentTo()).toHaveLength(2)
+
     await json(await apiCall(alice, 'revoke-my-invitation', { id }))
     await json(await resend(alice), 403)
   })
