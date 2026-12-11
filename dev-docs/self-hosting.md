@@ -100,6 +100,11 @@ To serve the app on a custom domain, add a route in `wrangler.jsonc` and deploy.
 "routes": [{ "pattern": "markets.example.com", "custom_domain": true }]
 ```
 
+Then turn on **Always Use HTTPS** for the domain's zone, under **SSL/TLS →
+Edge Certificates**, so that plain-HTTP requests redirect to HTTPS. The Worker
+doesn't redirect them itself: Cloudflare serves static files before the
+Worker runs.
+
 ## Settings
 
 | Name                      | Kind             | What it does                                                                                                                                                                                                                             |
