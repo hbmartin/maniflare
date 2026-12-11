@@ -138,9 +138,15 @@ describeSqlite('invitation delivery', () => {
     expect(send).toHaveBeenCalledTimes(1)
   })
 
-  it('keeps a failed resend on cooldown and records only accepted delivery as sent', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {})
-    const { db, insert, query, sqlite } = testDatabase()
+  // Ann is a User who invited someone; the policy decides if she may re-send.
+  const resendSetup = (policy?: 'users' | 'admins') => {
+    const database = testDatabase()
+    const { insert, sqlite } = database
+    if (policy)
+      sqlite.exec(
+        `insert into instance_settings (id, invitation_policy, starting_mana)
+         values (1, '${policy}', 100)`
+      )
     insert('users', { id: 'ann', name: 'Ann', username: 'ann', data: {} })
     insert('invitations', {
       id: 'invitation',
@@ -148,18 +154,24 @@ describeSqlite('invitation delivery', () => {
       starting_mana: 100,
       invited_by_id: 'ann',
     })
-    const send = jest
-      .fn()
-      .mockRejectedValueOnce(new Error('Provider unavailable'))
-      .mockResolvedValueOnce({ messageId: 'sent' })
+    const send = jest.fn()
     const resend = () =>
       resendOwnInvitation(
-        db,
+        database.db,
         { EMAIL_FROM: sender, EMAIL: { send } } as unknown as Env,
         'invitation',
         'ann',
         'https://example.test/sign-in'
       )
+    return { ...database, send, resend }
+  }
+
+  it('keeps a failed resend on cooldown and records only accepted delivery as sent', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    const { query, sqlite, send, resend } = resendSetup('users')
+    send
+      .mockRejectedValueOnce(new Error('Provider unavailable'))
+      .mockResolvedValueOnce({ messageId: 'sent' })
     await expect(resend()).rejects.toMatchObject({ code: 503 })
     await expect(resend()).rejects.toMatchObject({ code: 429 })
     expect(query('select last_sent_time from invitations')).toEqual([
@@ -172,6 +184,40 @@ describeSqlite('invitation delivery', () => {
       lastSentTime: expect.any(Number),
     })
     expect(send).toHaveBeenCalledTimes(2)
+  })
+
+  it('waits a day after an email the provider accepted', async () => {
+    const day = 24 * 60 * 60_000
+    const { sqlite, send, resend } = resendSetup('users')
+    send.mockResolvedValue({ messageId: 'sent' })
+    const { lastSentTime } = await resend()
+
+    // A minute has passed, but not a day.
+    sqlite.exec('update invitations set last_delivery_attempt_time = 1')
+    sqlite.exec(
+      `update invitations set last_sent_time = ${lastSentTime! - 60_001}`
+    )
+    await expect(resend()).rejects.toMatchObject({
+      code: 429,
+      details: { retryAt: lastSentTime! - 60_001 + day },
+    })
+
+    sqlite.exec(
+      `update invitations set last_sent_time = ${Date.now() - day - 1}`
+    )
+    await expect(resend()).resolves.toMatchObject({ deliveryStatus: 'sent' })
+    expect(send).toHaveBeenCalledTimes(2)
+  })
+
+  it('refuses a re-send once only Admins may invite', async () => {
+    for (const policy of ['admins', undefined] as const) {
+      const { send, resend } = resendSetup(policy)
+      await expect(resend()).rejects.toMatchObject({
+        code: 403,
+        message: 'Only Admins can invite people here',
+      })
+      expect(send).not.toHaveBeenCalled()
+    }
   })
 
   it('names the inviter in the body, escaped, and never in the subject', async () => {

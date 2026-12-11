@@ -78,6 +78,19 @@ export function hasActivePostingBanSql(userIdSql: string) {
   )`
 }
 
+/**
+ * The InviteMode of the `users` row `alias`, with inviteModeFor's precedence,
+ * so a statement can check the policy as it writes. Null when it may not.
+ */
+export const inviteModeCaseSql = (alias: string) => `(case
+  when ${alias}.role = 'admin' then 'admin'
+  when ${alias}.role = 'mod' then 'direct'
+  else case (select invitation_policy from instance_settings where id = 1)
+    when 'users' then 'direct'
+    when 'approval' then 'nominate'
+  end
+end)`
+
 export function assertInvitationActor(
   tx: Tx,
   userId: string,
@@ -90,17 +103,9 @@ export function assertInvitationActor(
     [userId]
   )
   if (expectedMode) {
-    // This is the same precedence as inviteModeFor, evaluated inside the batch.
     tx.assert(
-      `select 1 from users
-       where id = $1 and (case
-         when role = 'admin' then 'admin'
-         when role = 'mod' then 'direct'
-         else case (select invitation_policy from instance_settings where id = 1)
-           when 'users' then 'direct'
-           when 'approval' then 'nominate'
-         end
-       end) is not $2`,
+      `select 1 from users u
+       where u.id = $1 and ${inviteModeCaseSql('u')} is not $2`,
       [userId, expectedMode]
     )
   }
