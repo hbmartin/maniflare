@@ -1,5 +1,8 @@
 import { createAuthClient } from 'better-auth/react'
-import { emailOTPClient } from 'better-auth/client/plugins'
+import {
+  EMAIL_OTP_ERROR_CODES,
+  emailOTPClient,
+} from 'better-auth/client/plugins'
 
 import { isOnboardingError } from 'common/api/utils'
 import {
@@ -93,7 +96,20 @@ export async function sendSignInCode(email: string, next = '/') {
 
 export class SignInConfirmationRequired extends Error {}
 
-/** Signs in with the code sent to `email`, setting the session cookie. */
+/** The code itself won't sign in: wrong, expired, used, or tried too often. */
+export class SignInCodeRejected extends Error {}
+
+const REJECTED_CODE_ERRORS: string[] = [
+  EMAIL_OTP_ERROR_CODES.INVALID_OTP.code,
+  EMAIL_OTP_ERROR_CODES.OTP_EXPIRED.code,
+  EMAIL_OTP_ERROR_CODES.TOO_MANY_ATTEMPTS.code,
+]
+
+/**
+ * Signs in with the code sent to `email`, setting the session cookie. A
+ * failure other than SignInCodeRejected (too many requests, the API or the
+ * network failing) may leave the code good to try again.
+ */
 export async function signInWithCode(
   email: string,
   otp: string,
@@ -106,13 +122,26 @@ export async function signInWithCode(
       ? { headers: { [AUTOMATIC_SIGN_IN_HEADER]: '1' } }
       : undefined,
   })
-  if (error && 'code' in error && error.code === SIGN_IN_CONFIRMATION_REQUIRED)
-    throw new SignInConfirmationRequired(error.message)
-  if (error) throw new Error(error.message ?? 'That code did not work')
+  if (error) {
+    const code = 'code' in error ? error.code : undefined
+    const message = error.message ?? 'That code did not work'
+    if (code === SIGN_IN_CONFIRMATION_REQUIRED)
+      throw new SignInConfirmationRequired(message)
+    if (typeof code === 'string' && REJECTED_CODE_ERRORS.includes(code))
+      throw new SignInCodeRejected(message)
+    throw new Error(message)
+  }
+  // The destination may hydrate before fetching the new session's profile.
+  forgetCachedUser()
+}
+
+/** Drops the profile cached for whoever was signed in in this browser last. */
+export function forgetCachedUser() {
   try {
-    // The destination may hydrate before fetching the new session's profile.
     window.localStorage.removeItem(CACHED_USER_KEY)
-  } catch {}
+  } catch {
+    // Storage blocked: nothing cached to forget.
+  }
 }
 
 // Going into and out of signing in. Each step replaces the page it leaves in
