@@ -8,7 +8,7 @@ export function deliveryMessage(invitation: InvitationCreateResult) {
     case 'logged':
       return 'Invitation created. The email was written to Workers Logs.'
     case 'failed':
-      return 'Invitation created. Email delivery failed. Use Re-send to try again.'
+      return 'Invitation created. This attempt did not send an email. Use Re-send if another email is needed.'
     case 'needs-admin':
       return 'Invitation created. Ask an Admin if another invitation email is needed.'
     default:
