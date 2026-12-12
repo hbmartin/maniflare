@@ -384,6 +384,31 @@ test('goes on as the same account and recovers from session changes', async ({
       await signedOutTab.close()
     })
 
+    await test.step("retry the invitee's session check without using the code", async () => {
+      const linkPage = await current.newPage()
+      const headers = await watchVerifications(linkPage)
+      // The second lookup is the one after the onboarding check.
+      let lookups = 0
+      await linkPage.route(getSession, (route) =>
+        ++lookups === 2 ? route.fulfill({ status: 503 }) : route.fallback()
+      )
+      await linkPage.goto(typedCodeLink)
+      await expect(
+        linkPage.getByText('Could not check your session. Please try again.')
+      ).toBeVisible()
+      expect(headers).toEqual([])
+      await linkPage
+        .getByRole('button', { name: 'Continue', exact: true })
+        .click()
+      await expect(linkPage).toHaveURL(onboarding)
+      expect(headers).toEqual([])
+      const session = await linkPage.request.get('/api/auth/get-session')
+      expect(await session.json()).toMatchObject({
+        session: { id: currentSessionId },
+      })
+      await linkPage.close()
+    })
+
     await onboardLinkFixture(currentPage, 'signinfixture', next)
     const cookies = await current.cookies()
 

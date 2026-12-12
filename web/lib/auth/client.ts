@@ -262,8 +262,12 @@ export async function destinationForLink(
     if (destination.kind === 'member')
       return destination.userId === userId ? ready : { kind: 'other-account' }
 
-    // The onboarding response does not identify the invitee.
+    // The onboarding response does not identify the invitee. The session
+    // matched a moment ago: if it can't be read now, try again rather than
+    // ask to sign in with a code that may be used up.
     const session = await sessionForLink(email)
+    if (session.kind === 'unknown')
+      throw new Error('Could not check your session. Please try again.')
     if (session.kind !== 'same-account') return session
     return session.userId === userId ? ready : { kind: 'other-account' }
   } catch (error) {
