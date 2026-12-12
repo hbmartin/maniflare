@@ -28,6 +28,7 @@ test('preserves auth destinations and Back in an older browser', async ({
   const context = await browser.newContext({
     baseURL,
     viewport: { width: 390, height: 844 },
+    reducedMotion: 'no-preference',
     extraHTTPHeaders: { 'cf-connecting-ip': '10.0.1.1' },
   })
   const pageErrors: string[] = []
@@ -97,9 +98,28 @@ test('preserves auth destinations and Back in an older browser', async ({
         ).toBe(true)
       }
 
-      await username.fill(paddedUsername)
-      await username.press('Enter')
+      let releaseJoin = () => {}
+      const pendingJoin = new Promise<void>(
+        (resolve) => (releaseJoin = resolve)
+      )
+      await member.route(
+        '**/api/createuser',
+        async (route) => {
+          await pendingJoin
+          await route.continue()
+        },
+        { times: 1 }
+      )
+      try {
+        await username.fill(paddedUsername)
+        await username.press('Enter')
+        await expect(join).toHaveAttribute('aria-busy', 'true')
+        await expect(member.getByTestId('sign-in-confetti')).toBeVisible()
+      } finally {
+        releaseJoin()
+      }
       await expect(member).toHaveURL(DESTINATION)
+      await expect(member.getByTestId('sign-in-confetti')).toHaveCount(0)
       await expect(member.getByTestId('auth-background')).toHaveCount(0)
 
       await returnToTab(requester)
