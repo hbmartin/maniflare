@@ -144,7 +144,7 @@ Both are built on `usePersistentState` (`client-common/src/hooks/use-persistent-
 - `usePersistentInMemoryState(initialValue, key)` returns `[state, setState]`. It keeps the values themselves in a module-level store for the page session.
 - `usePersistentLocalState(initialValue, key)` returns `[state, setState, ready]`. It keeps values in localStorage. While hydrating it shows `initialValue` with `ready` false, then the stored value and `ready: true` together; later mounts get both on their first render. Writes reach localStorage in a batch a moment later, and at once when the page is hidden or closed (`web/lib/util/persistent-local.ts`).
 
-Each component keeps its own copy: a later mount with the same key starts from the last value set, but mounted components don't see each other's changes. The setter has a stable identity, runs an updater function once, writes straight away, and ignores the value it already has. Stored `false`, `0`, `''` and `null` are kept.
+Each component keeps its own copy: a later mount with the same key starts from the last value set, but mounted components don't see each other's changes. The setter has a stable identity, runs an updater function once and writes straight away. Setting the value the component already has doesn't render again but is still written, so the latest set wins over another component's or tab's. Once the component unmounts, setting does nothing: a request that lands late can't overwrite a newer mount's value. Stored `false`, `0`, `''` and `null` are kept.
 
 ```ts
 const [sort, setSort] = usePersistentInMemoryState<Sort>(

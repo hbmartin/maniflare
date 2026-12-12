@@ -29,8 +29,11 @@ type Entry<T> = { key: string; value: T; loaded: boolean }
  *
  * The setter has a stable identity, works out the next value outside React
  * (so an updater runs once and can't be replayed), and writes it to the
- * backend straight away, even while unmounting. Setting the value it already
- * has does nothing.
+ * backend straight away. Setting the value this component already has
+ * doesn't render again, but is still written: another component or tab may
+ * have written something else since, and the latest set must win. Once the
+ * component unmounts, setting does nothing, so a request that lands late
+ * can't overwrite what a newer mount has saved.
  */
 export function usePersistentState<T>(
   initialValue: T,
@@ -64,7 +67,17 @@ export function usePersistentState<T>(
       unrendered.current = undefined
   })
 
+  // Reset on mount, so Strict Mode's second mount can set again.
+  const unmounted = useRef(false)
+  useSafeLayoutEffect(() => {
+    unmounted.current = false
+    return () => {
+      unmounted.current = true
+    }
+  }, [])
+
   const setValue = useEvent((next: T | ((prevState: T) => T)) => {
+    if (unmounted.current) return
     const set = unrendered.current
     const prev =
       set && set.key === key
@@ -73,9 +86,9 @@ export function usePersistentState<T>(
         ? current.value
         : readOr(backend, key, current.value)
     const value = isFunction(next) ? next(prev) : next
+    backend.write(key, value)
     if (Object.is(value, prev)) return
     unrendered.current = { key, value }
-    backend.write(key, value)
     setEntry({ key, value, loaded: true })
   })
 

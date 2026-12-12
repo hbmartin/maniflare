@@ -8,6 +8,7 @@ import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import {
   clearPersistentLocalState,
   flushPersistentLocalState,
+  getPersistentLocalState,
   removePersistentLocalState,
 } from 'web/lib/util/persistent-local'
 
@@ -194,4 +195,27 @@ test("a value that can't be saved doesn't keep others from saving", () => {
     console.warn = warn
   }
   assert.equal(stored('fine'), '"y"')
+})
+
+test('an update that changes nothing here still writes over another mount', () => {
+  // Two notification hooks keep the latest time they've seen. The other one
+  // saved 200; this one's response tops out at 100, which it already has.
+  const mine: Setter<number>[] = []
+  const other: Setter<number>[] = []
+  mount(<Probe initial={100} storeKey="cursor" setters={mine} />)
+  mount(<Probe initial={100} storeKey="cursor" setters={other} />)
+  act(() => other[0](200))
+  act(() => mine[0]((prev) => Math.max(prev, 100)))
+  // It saved its list as well, so the time it saves must go with that list.
+  assert.equal(getPersistentLocalState('cursor'), 100)
+})
+
+test("setting the value it already has wins over another tab's", () => {
+  const setters: Setter<boolean>[] = []
+  mount(<Probe initial={false} storeKey="limit-orders" setters={setters} />)
+  // The other tab switched to limit orders.
+  localStorage.setItem('limit-orders', 'true')
+  act(() => setters[0](false))
+  flushPersistentLocalState()
+  assert.equal(stored('limit-orders'), 'false')
 })

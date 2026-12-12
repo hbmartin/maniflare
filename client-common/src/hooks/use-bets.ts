@@ -59,8 +59,14 @@ export const useContractBets = (
   const isPageVisible = useIsPageVisible()
 
   useEffect(() => {
-    if (isPageVisible && enabled) {
-      api(apiOptions).then(addBets)
+    if (!isPageVisible || !enabled) return
+    // A response for options since changed would land under the new key.
+    let cancelled = false
+    api(apiOptions).then((bets) => {
+      if (!cancelled) addBets(bets)
+    })
+    return () => {
+      cancelled = true
     }
   }, [optionsKey, enabled, isPageVisible])
 
@@ -212,11 +218,15 @@ export const useUnfilledBets = (
   const isPageVisible = useIsPageVisible()
 
   useEffect(() => {
-    if (enabled)
-      api({ contractId, kinds: 'open-limit', order: 'asc' }).then(
-        // Reset bets instead of adding to existing, since we want to exclude those recently filled/cancelled.
-        (bets) => setBets(bets as LimitBet[])
-      )
+    if (!enabled) return
+    let cancelled = false
+    api({ contractId, kinds: 'open-limit', order: 'asc' }).then((bets) => {
+      // Reset bets instead of adding to existing, since we want to exclude those recently filled/cancelled.
+      if (!cancelled) setBets(bets as LimitBet[])
+    })
+    return () => {
+      cancelled = true
+    }
   }, [enabled, contractId, isPageVisible])
 
   useApiSubscription({
@@ -269,9 +279,13 @@ const useUserBalances = (
   // Load initial data
   useEffect(() => {
     if (!userIds.length || !isPageVisible) return
+    let cancelled = false
     api({ ids: userIds }).then((users) => {
-      setUsers(users)
+      if (!cancelled) setUsers(users)
     })
+    return () => {
+      cancelled = true
+    }
   }, [userIds.join(','), isPageVisible])
 
   // Subscribe to updates
