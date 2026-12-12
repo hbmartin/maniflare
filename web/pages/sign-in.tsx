@@ -2,8 +2,13 @@ import { useRouter } from 'next/router'
 import { FormEvent, useEffect, useRef, useState } from 'react'
 
 import { useEvent } from 'client-common/hooks/use-event'
-import { safeNext, SIGN_IN_PATH } from 'common/auth/auth-pages'
-import { readSignInLink, type SignInLink } from 'common/auth/sign-in-link'
+import { onboardingPath, safeNext, SIGN_IN_PATH } from 'common/auth/auth-pages'
+import {
+  readInvitationSignInLink,
+  readSignInLink,
+  type InvitationSignInLink,
+  type SignInLink,
+} from 'common/auth/sign-in-link'
 import { AuthCard, errorMessage } from 'web/components/auth/auth-card'
 import {
   SIGN_IN_CODE_LENGTH,
@@ -18,6 +23,7 @@ import {
   destinationForLink,
   finishSignIn,
   forgetCachedUser,
+  InvitationLinkRejected,
   leaveSignIn,
   sendSignInCode,
   sessionForLink,
@@ -26,6 +32,7 @@ import {
   SignInConfirmationRequired,
   signedInDestination,
   signInWithCode,
+  signInWithInvitation,
 } from 'web/lib/auth/client'
 import { takeSignInFragment } from 'web/lib/auth/sign-in-fragment'
 import { takeMatchingSignInRequest } from 'web/lib/auth/sign-in-request'
@@ -35,7 +42,11 @@ import { takeMatchingSignInRequest } from 'web/lib/auth/sign-in-request'
 // invited email or a member's gets one, and the page doesn't say which
 // emails do.
 
-type PendingLink = { link: SignInLink; requestedHere: boolean }
+type EmailLink =
+  | (SignInLink & { kind: 'code' })
+  | (InvitationSignInLink & { kind: 'invitation'; next: '/' })
+
+type PendingLink = { link: EmailLink; requestedHere: boolean }
 
 const LINK_FAILED =
   "That sign-in link didn't work. It may have been used already or expired. Email yourself a new code."
@@ -51,7 +62,7 @@ export default function SignInPage(props: SignInPageProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const [linkNext, setLinkNext] = useState<string>()
-  const [confirmation, setConfirmation] = useState<SignInLink>()
+  const [confirmation, setConfirmation] = useState<EmailLink>()
   const [retryLink, setRetryLink] = useState<PendingLink>()
   const [checkingLink, setCheckingLink] = useState(false)
   const [linkEmail, setLinkEmail] = useState<string>()
@@ -62,7 +73,7 @@ export default function SignInPage(props: SignInPageProps) {
   const sessionCheck = useRef<AbortController | undefined>(undefined)
   const signedIn = useRef(false)
   const receivedLink = useRef(false)
-  const queuedLink = useRef<SignInLink | undefined>(undefined)
+  const queuedLink = useRef<EmailLink | undefined>(undefined)
   const next = linkNext ?? safeNext(router.query.next)
 
   const continueAfterSignIn = async (destination: string) => {
@@ -90,22 +101,25 @@ export default function SignInPage(props: SignInPageProps) {
     }
   }
 
-  const returnToEmail = (link: SignInLink, message: string) => {
+  const returnToEmail = (link: EmailLink, message?: string) => {
     setEmail(link.email)
     setCode('')
     setCodeSent(false)
     setError(message)
   }
 
-  const redeemLink = async (link: SignInLink, automatic = false) => {
+  const redeemLink = async (link: EmailLink, automatic = false) => {
     setConfirmation(undefined)
     setLinkEmail(link.email)
     try {
-      await signInWithCode(link.email, link.code, automatic)
+      if (link.kind === 'invitation')
+        await signInWithInvitation(link.email, link.token, automatic)
+      else await signInWithCode(link.email, link.code, automatic)
     } catch (err) {
       if (
         err instanceof SignInCodeRejected ||
-        err instanceof SignInAccountDenied
+        err instanceof SignInAccountDenied ||
+        err instanceof InvitationLinkRejected
       ) {
         returnToEmail(
           link,
@@ -122,7 +136,11 @@ export default function SignInPage(props: SignInPageProps) {
     } finally {
       setLinkEmail(undefined)
     }
-    await continueAfterSignIn(link.next)
+    if (link.kind === 'invitation') {
+      signedIn.current = true
+      setGoingOn(true)
+      leaveSignIn(onboardingPath())
+    } else await continueAfterSignIn(link.next)
   }
 
   const followLink = async (
@@ -161,14 +179,17 @@ export default function SignInPage(props: SignInPageProps) {
       leaveSignIn(destination.path)
     } else if (destination.kind === 'denied') {
       returnToEmail(link, destination.message)
-    } else if (destination.kind === 'none' && requestedHere) {
+    } else if (
+      destination.kind === 'none' &&
+      (link.kind === 'invitation' || requestedHere)
+    ) {
       await redeemLink(link, true)
     } else {
       setConfirmation(link)
     }
   }
 
-  const openLink = useEvent((link: SignInLink, fromDocument = false): void => {
+  const openLink = useEvent((link: EmailLink, fromDocument = false): void => {
     receivedLink.current = true
     sessionCheck.current?.abort()
     if (signedIn.current) return
@@ -178,7 +199,10 @@ export default function SignInPage(props: SignInPageProps) {
       return
     }
     setLinkNext(link.next)
-    const pending = { link, requestedHere: takeMatchingSignInRequest(link) }
+    const pending = {
+      link,
+      requestedHere: link.kind === 'code' && takeMatchingSignInRequest(link),
+    }
     void run(() => followLink(pending, fromDocument && session === 'none'))
   })
 
@@ -192,8 +216,15 @@ export default function SignInPage(props: SignInPageProps) {
     const readFragment = () => {
       const captured = takeSignInFragment()
       if (!captured) return
-      const link = readSignInLink(captured.fragment)
-      if (link) openLink(link, captured.fromDocument)
+      const invitation = readInvitationSignInLink(captured.fragment)
+      const codeLink = readSignInLink(captured.fragment)
+      if (invitation)
+        openLink(
+          { ...invitation, kind: 'invitation', next: '/' },
+          captured.fromDocument
+        )
+      else if (codeLink)
+        openLink({ ...codeLink, kind: 'code' }, captured.fromDocument)
       else if (continueTo === null && !receivedLink.current)
         setError(LINK_FAILED)
     }
@@ -272,13 +303,19 @@ export default function SignInPage(props: SignInPageProps) {
     })
   }
 
-  const signIn = (e: FormEvent) => {
-    e.preventDefault()
-    if (code.length !== SIGN_IN_CODE_LENGTH) return
+  const submitCode = (value: string) => {
+    if (value.length !== SIGN_IN_CODE_LENGTH || !/^\d+$/.test(value)) return
     void run(async () => {
-      await signInWithCode(email.trim(), code.trim())
+      await signInWithCode(email.trim(), value)
       await continueAfterSignIn(next)
     })
+  }
+
+  const changeCode = (value: string) => {
+    if (inFlight.current || value === code) return
+    setCode(value)
+    setError(undefined)
+    submitCode(value)
   }
 
   return (
@@ -316,14 +353,14 @@ export default function SignInPage(props: SignInPageProps) {
             type="button"
             className="text-primary-600 text-sm hover:underline"
             onClick={() => {
-              setEmail(confirmation.email)
-              setCode('')
-              setCodeSent(true)
               setConfirmation(undefined)
-              setError(undefined)
+              returnToEmail(confirmation)
+              if (confirmation.kind === 'code') setCodeSent(true)
             }}
           >
-            Enter the code instead
+            {confirmation.kind === 'invitation'
+              ? 'Use a sign-in code instead'
+              : 'Enter the code instead'}
           </button>
         </Col>
       ) : !codeSent ? (
@@ -336,13 +373,22 @@ export default function SignInPage(props: SignInPageProps) {
           </Col>
         </form>
       ) : (
-        <form onSubmit={signIn}>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            submitCode(code)
+          }}
+        >
           <Col className="gap-4">
             <p className="text-ink-700 text-sm">
               If {email.trim()} has an invitation or an account, a sign-in code
               is on its way. It works for 10 minutes.
             </p>
-            <SignInCodeInput value={code} onChange={setCode} />
+            <SignInCodeInput
+              value={code}
+              onChange={changeCode}
+              readOnly={busy}
+            />
             <SignInSubmitButton
               loading={busy}
               disabled={code.length !== SIGN_IN_CODE_LENGTH}
@@ -351,6 +397,7 @@ export default function SignInPage(props: SignInPageProps) {
             </SignInSubmitButton>
             <button
               type="button"
+              disabled={busy}
               className="text-primary-600 text-sm hover:underline"
               onClick={() => {
                 setCodeSent(false)

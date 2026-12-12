@@ -6,6 +6,7 @@ import { drizzle } from 'drizzle-orm/d1'
 
 import {
   AUTOMATIC_SIGN_IN_HEADER,
+  INVITATION_SIGN_IN_PATH,
   SIGN_IN_ACCOUNT_DEACTIVATED,
   SIGN_IN_CONFIRMATION_REQUIRED,
   SIGN_IN_INVITATION_REQUIRED,
@@ -13,8 +14,9 @@ import {
 } from 'common/auth/sign-in-link'
 import * as authSchema from 'common/db/schema/auth'
 import { createDb } from 'shared/db/decode'
-import { deliverSignInCode } from './delivery'
 import type { Env } from 'shared/runtime/env'
+import { deliverSignInCode } from './delivery'
+import { invitationSignIn } from './invitation-sign-in'
 import {
   invitationFor,
   isDeactivated,
@@ -55,28 +57,32 @@ export function createAuth(
           // doesn't tell the requester whether the email is a member's.
           backgroundTasks: { handler: waitUntil },
         },
-        plugins: authPlugins(async ({ email, otp, type }, ctx) => {
-          if (type !== 'sign-in') return
-          // Nothing tells the requester whether a code went out, so the
-          // endpoint can't be used to find out who is a member.
-          const eligibility = await signInEligibility(db, env, email)
-          if (eligibility === 'member' || eligibility === 'invited')
-            await deliverSignInCode(env, email, otp, {
-              next: ctx?.query?.next,
-              requestId: ctx?.headers?.get(SIGN_IN_REQUEST_HEADER),
-            })
-        }),
+        plugins: [
+          ...authPlugins(async ({ email, otp, type }, ctx) => {
+            if (type !== 'sign-in') return
+            // Nothing tells the requester whether a code went out, so the
+            // endpoint can't be used to find out who is a member.
+            const eligibility = await signInEligibility(db, env, email)
+            if (eligibility === 'member' || eligibility === 'invited')
+              await deliverSignInCode(env, email, otp, {
+                next: ctx?.query?.next,
+                requestId: ctx?.headers?.get(SIGN_IN_REQUEST_HEADER),
+              })
+          }),
+          invitationSignIn(db),
+        ],
         hooks: {
           before: createAuthMiddleware(async (ctx) => {
             const { headers } = ctx
             if (
-              ctx.path !== '/sign-in/email-otp' ||
+              (ctx.path !== '/sign-in/email-otp' &&
+                ctx.path !== INVITATION_SIGN_IN_PATH) ||
               headers?.get(AUTOMATIC_SIGN_IN_HEADER) !== '1'
             )
               return
 
             // Check the session on the redemption request before Better Auth
-            // consumes the code. A confirmation can still use that same code.
+            // consumes the credential. Confirmation can still use that link.
             const email = ctx.body?.email
             if (typeof email !== 'string') return
             const session = await getSession()({

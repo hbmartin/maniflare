@@ -1,11 +1,16 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-import { codesSentTo, nextCode, nextLink } from './codes'
+import {
+  codesSentTo,
+  invitationsSentTo,
+  nextCode,
+  nextInvitationLink,
+} from './codes'
 import { expectPageIdle } from './idle'
 
 // The instance end to end: the Operator signs in with a logged code and
-// onboards, invites a member, and creates a market; the member opens the
-// market, signs in with the email's link, onboards and bets; the Operator's
+// onboards, invites a member, and creates a market; the member signs in with
+// the invitation email's link, onboards and bets; the Operator's
 // open page shows the bet live.
 
 const OPERATOR = 'operator@e2e.test'
@@ -155,8 +160,7 @@ async function signIn(page: Page, email: string, from = '/') {
   const seen = codesSentTo(email)
   await fillUntilEnabled(page, 'Email', email, 'Email me a code')
   await page.getByRole('button', { name: 'Email me a code' }).click()
-  await fillUntilEnabled(page, 'Code', await nextCode(email, seen), 'Sign in')
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await page.getByLabel('Code').fill(await nextCode(email, seen))
 }
 
 /**
@@ -405,6 +409,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       await operator.setViewportSize(originalViewport)
     }
   })
+  const previousInvitations = invitationsSentTo(MEMBER)
   await fillUntilEnabled(operator, 'Email', MEMBER, 'Invite')
   await operator.getByRole('button', { name: 'Invite' }).click()
   await expect(
@@ -550,24 +555,19 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     operator.getByText('Will the end-to-end test pass?').first()
   ).toBeVisible()
 
-  // The member opens the market, signs in with the email's link, joins,
-  // lands back on the market and bets.
-  const requestPage = await open()
-  await requestPage.goto(marketPath)
-  await expect(requestPage).toHaveURL(/\/sign-in\?next=/)
+  // The first invitation signs in a fresh browser and goes to onboarding.
   const seen = codesSentTo(MEMBER)
-  await fillUntilEnabled(requestPage, 'Email', MEMBER, 'Email me a code')
-  await requestPage.getByRole('button', { name: 'Email me a code' }).click()
-  const link = await nextLink(MEMBER, seen)
+  const link = await nextInvitationLink(MEMBER, previousInvitations)
   expect(new URL(link).search).toBe('')
 
-  const member = await requestPage.context().newPage()
-  member.on('pageerror', (error) => pageErrors.push(error.message))
+  const member = await open()
+  await member.emulateMedia({ reducedMotion: 'reduce' })
+  await member.bringToFront()
   await member.goto(link)
-  await requestPage.close()
-  await expect(member).toHaveURL(/\/onboarding\?next=/)
-  await fillUntilEnabled(member, 'Username', 'invite', 'Join')
-  await member.getByRole('button', { name: 'Join' }).click()
+  await expect(member).toHaveURL(/\/onboarding$/)
+  expect(codesSentTo(MEMBER)).toBe(seen)
+  await onboard(member, 'invite')
+  await member.evaluate((path) => window.location.replace(path), marketPath)
   await expect(member).toHaveURL((url) => url.pathname === marketPath)
 
   await test.step('signing in leaves no sign-in page to go back to', async () => {
