@@ -1,7 +1,7 @@
 import 'web/lib/util/test-dom'
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, test } from 'node:test'
-import { act, type ReactNode } from 'react'
+import { act, type ReactNode, useLayoutEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
 import type { PrivateUser, User } from 'common/user'
@@ -95,4 +95,98 @@ test('an icon outside a provider counts for itself', async () => {
   const container = await mount(<NotificationsIcon />)
   assert.equal(notificationRequests, 1)
   assert.equal(container.querySelector('.bg-primary-500')?.textContent, '2')
+})
+
+// The badges as each commit leaves them: layout effects run after React has
+// changed the DOM, before the browser can paint.
+function badges(container: HTMLElement) {
+  return Array.from(container.querySelectorAll('.bg-primary-500'))
+    .map((bubble) => bubble.textContent)
+    .join(',')
+}
+function CommitLog(props: { container: HTMLElement; log: string[] }) {
+  useLayoutEffect(() => {
+    props.log.push(badges(props.container))
+  })
+  return null
+}
+
+const user2 = { id: 'u2', username: 'u2', balance: 0 } as User
+const privateUser2 = { id: 'u2' } as PrivateUser
+
+function renderAs(
+  root: Root,
+  container: HTMLElement,
+  log: string[],
+  auth: { user: User; privateUser: PrivateUser }
+) {
+  act(() =>
+    root.render(
+      <AuthContext.Provider value={{ ...auth, authLoaded: true }}>
+        <UnseenNotificationsProvider>
+          <NotificationsIcon />
+          <CommitLog container={container} log={log} />
+        </UnseenNotificationsProvider>
+      </AuthContext.Provider>
+    )
+  )
+}
+
+test('a client-side mount shows the cached count on its first commit', () => {
+  localStorage.setItem(
+    'notifications-u1',
+    JSON.stringify([unseen('a', 'First'), unseen('b', 'Second')])
+  )
+  // The response never comes: the count is the cached one.
+  globalThis.fetch = (() => new Promise(() => {})) as typeof fetch
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  roots.push(root)
+  const log: string[] = []
+  renderAs(root, container, log, { user, privateUser })
+  assert.equal(log[0], '2')
+})
+
+test("switching accounts never shows the last account's count", () => {
+  localStorage.setItem(
+    'notifications-u1',
+    JSON.stringify([unseen('a', 'First'), unseen('b', 'Second')])
+  )
+  localStorage.setItem('notifications-u2', JSON.stringify([]))
+  globalThis.fetch = (() => new Promise(() => {})) as typeof fetch
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  roots.push(root)
+  const log: string[] = []
+  renderAs(root, container, log, { user, privateUser })
+  assert.equal(log.at(-1), '2')
+  const before = log.length
+  renderAs(root, container, log, { user: user2, privateUser: privateUser2 })
+  assert.deepEqual(log.slice(before), [''])
+})
+
+test('a second account with as many unseen notifications counts its own', () => {
+  // Seen 10 s ago: the first account's two are newer, the second's older.
+  localStorage.setItem('notifications-seen-time', String(Date.now() - 10_000))
+  localStorage.setItem(
+    'notifications-u1',
+    JSON.stringify([unseen('a', 'First'), unseen('b', 'Second')])
+  )
+  const old = (id: string, title: string) => ({
+    ...unseen(id, title),
+    createdTime: Date.now() - 100_000,
+  })
+  localStorage.setItem(
+    'notifications-u2',
+    JSON.stringify([old('c', 'Third'), old('d', 'Fourth')])
+  )
+  globalThis.fetch = (() => new Promise(() => {})) as typeof fetch
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  roots.push(root)
+  const log: string[] = []
+  renderAs(root, container, log, { user, privateUser })
+  assert.equal(log.at(-1), '2')
+  renderAs(root, container, log, { user: user2, privateUser: privateUser2 })
+  assert.equal(log.at(-1), '')
 })

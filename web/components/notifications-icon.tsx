@@ -4,15 +4,8 @@ import {
   NOTIFICATIONS_PER_PAGE,
   useGroupedUnseenNotifications,
 } from 'client-common/hooks/use-notifications'
-import { PrivateUser } from 'common/user'
 import { usePathname } from 'next/navigation'
-import {
-  createContext,
-  type ReactNode,
-  useContext,
-  useEffect,
-  useState,
-} from 'react'
+import { createContext, type ReactNode, useContext, useEffect } from 'react'
 import {
   IoNotificationsOutline as BellIcon,
   IoNotifications as BellIconSolid,
@@ -39,7 +32,7 @@ export function NotificationsIcon(props: {
     <Row className="relative justify-center">
       {privateUser &&
         (sharedCount === undefined ? (
-          <OwnUnseenBubble privateUser={privateUser} />
+          <OwnUnseenBubble userId={privateUser.id} />
         ) : (
           <UnseenBubble count={sharedCount} />
         ))}
@@ -52,37 +45,27 @@ export function NotificationsIcon(props: {
  * Counts unseen notifications once for the icons under it. The sidebar and
  * the bottom bar are both mounted (CSS shows one), and each icon counting
  * for itself fetched, subscribed and stored the notifications twice.
+ *
+ * The count is worked out while rendering, not passed up from an effect, so
+ * the first commit already shows the cached count, and a change of account
+ * never shows the last account's.
  */
 export function UnseenNotificationsProvider(props: { children: ReactNode }) {
   const privateUser = usePrivateUser()
-  const [count, setCount] = useState(0)
+  const count = useUnseenCount(privateUser?.id)
   return (
     <UnseenCountContext.Provider value={privateUser ? count : 0}>
-      {privateUser && (
-        <UnseenCounter privateUser={privateUser} onCount={setCount} />
-      )}
       {props.children}
     </UnseenCountContext.Provider>
   )
 }
 
-function UnseenCounter(props: {
-  privateUser: PrivateUser
-  onCount: (count: number) => void
-}) {
-  const { privateUser, onCount } = props
-  const count = useUnseenCount(privateUser)
-  useEffect(() => {
-    onCount(count)
-  }, [count, onCount])
-  return null
+function OwnUnseenBubble(props: { userId: string }) {
+  return <UnseenBubble count={useUnseenCount(props.userId)} />
 }
 
-function OwnUnseenBubble(props: { privateUser: PrivateUser }) {
-  return <UnseenBubble count={useUnseenCount(props.privateUser)} />
-}
-
-function useUnseenCount(privateUser: PrivateUser) {
+// With no User, nothing is fetched or followed, and the count is 0.
+function useUnseenCount(userId: string | undefined) {
   const pathname = usePathname()
   const [lastSeenTime, setLastSeenTime] = usePersistentLocalState(
     0,
@@ -90,7 +73,7 @@ function useUnseenCount(privateUser: PrivateUser) {
   )
   const unseenNotificationGroups =
     useGroupedUnseenNotifications(
-      privateUser.id,
+      userId ?? '',
       (params) => api('get-notifications', params),
       usePersistentLocalState
     ) ?? []
@@ -100,10 +83,10 @@ function useUnseenCount(privateUser: PrivateUser) {
   ).length
 
   useEffect(() => {
-    if (pathname?.endsWith('notifications')) {
+    if (userId && pathname?.endsWith('notifications')) {
       setLastSeenTime(Date.now())
     }
-  }, [pathname, unseenNotifs])
+  }, [userId, pathname, unseenNotifs])
 
   return unseenNotifs
 }
