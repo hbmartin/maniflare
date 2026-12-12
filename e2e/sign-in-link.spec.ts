@@ -51,6 +51,94 @@ async function requestCode(page: Page) {
   return requestId
 }
 
+test('submits the email and a pasted code with the keyboard', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+
+  let sends = 0
+  await page.route(SEND_CODE, (route) => {
+    sends++
+    return route.fulfill({ json: { success: true } })
+  })
+  const submissions: unknown[] = []
+  let finishVerification = () => {}
+  const pending = new Promise<void>((resolve) => (finishVerification = resolve))
+  await page.route(VERIFY_CODE, async (route) => {
+    submissions.push(route.request().postDataJSON())
+    await pending
+    await route.fulfill({ status: 400, json: EXPIRED })
+  })
+
+  await page.goto('/sign-in')
+  const email = page.getByLabel('Email', { exact: true })
+  const send = page.getByRole('button', { name: 'Email me a code' })
+  await expect(email).toHaveAttribute('autocomplete', 'email')
+  await expect(async () => {
+    await email.fill('invalid-email')
+    await expect(send).toBeEnabled({ timeout: 1000 })
+  }).toPass()
+  await email.press('Enter')
+  expect(
+    await email.evaluate((el: HTMLInputElement) => el.validity.typeMismatch)
+  ).toBe(true)
+  expect(sends).toBe(0)
+
+  await email.fill(EMAIL)
+  await send.hover()
+  await expect(send.locator('canvas')).toHaveCount(0)
+  await email.press('Enter')
+
+  const code = page.getByLabel('Code', { exact: true })
+  const submit = page.getByRole('button', { name: 'Sign in', exact: true })
+  await expect(code).toBeFocused()
+  await expect(code).toHaveAttribute('autocomplete', 'one-time-code')
+  const slots = page.locator('[data-slot="input-otp-slot"]')
+  await expect(slots).toHaveCount(6)
+  expect(await page.locator('html').evaluate((el) => el.scrollWidth)).toBe(320)
+
+  await code.pressSequentially('06a5')
+  await expect(code).toHaveValue('065')
+  await expect(submit).toBeDisabled()
+  await code.press('Enter')
+  expect(submissions).toEqual([])
+
+  const pastedCode = '065432'
+  await code.selectText()
+  await page.evaluate(
+    (value) => navigator.clipboard.writeText(value),
+    pastedCode
+  )
+  await code.press('ControlOrMeta+V')
+  await expect(code).toHaveValue(pastedCode)
+  await expect(slots).toHaveText(pastedCode.split(''))
+  await expect(submit).toBeEnabled()
+  expect(submissions).toEqual([])
+
+  try {
+    await code.press('Enter')
+    await expect(submit).toHaveAttribute('aria-busy', 'true')
+    await expect(submit).toBeDisabled()
+    await code.press('Enter')
+  } finally {
+    finishVerification()
+  }
+  await expect(
+    page.getByRole('alert').filter({ hasText: EXPIRED.message })
+  ).toBeVisible()
+  expect(submissions).toEqual([{ email: EMAIL, otp: pastedCode }])
+
+  await page.getByRole('button', { name: 'Use another email' }).click()
+  await expect(email).toBeFocused()
+  await expect(email).toHaveValue(EMAIL)
+  await send.click()
+  await expect(code).toHaveValue('')
+  await expect(submit).toBeDisabled()
+})
+
 test('redeems a link opened in the tab that requested it', async ({ page }) => {
   await page.route(VERIFY_CODE, (route) =>
     route.request().headers()['x-maniflare-automatic-sign-in']

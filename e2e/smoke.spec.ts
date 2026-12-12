@@ -96,18 +96,21 @@ test('renders instance branding before hydration', async ({
       })
       expect(contrastRatio(outline, canvas)).toBeGreaterThanOrEqual(3)
 
-      const hoverColor = await page.evaluate(() => {
-        const probe = document.createElement('div')
-        probe.style.backgroundColor = 'rgb(var(--color-primary-solid-hover))'
-        document.body.append(probe)
-        const color = getComputedStyle(probe).backgroundColor
-        probe.remove()
-        return color
-      })
       await button.hover()
-      await expect(button).toHaveCSS('background-color', hoverColor)
-      const text = await button.evaluate((el) => getComputedStyle(el).color)
-      expect(contrastRatio(text, hoverColor)).toBeGreaterThanOrEqual(4.5)
+      await expect(button.locator('canvas')).toBeVisible()
+      const [text, gradient] = await button
+        .locator('[data-slot="sign-in-submit-face"]')
+        .evaluate((face) => {
+          const style = getComputedStyle(face)
+          return [style.color, style.backgroundImage]
+        })
+      const colors = gradient.match(/rgb\([^)]+\)/g) ?? []
+      expect(colors).toHaveLength(3)
+      for (const color of colors)
+        expect(contrastRatio(text, color)).toBeGreaterThanOrEqual(4.5)
+
+      await page.mouse.move(0, 0)
+      await expect(button.locator('canvas')).toHaveCount(0)
     }
   }
 })

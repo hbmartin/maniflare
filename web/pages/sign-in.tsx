@@ -5,9 +5,14 @@ import { useEvent } from 'client-common/hooks/use-event'
 import { safeNext, SIGN_IN_PATH } from 'common/auth/auth-pages'
 import { readSignInLink, type SignInLink } from 'common/auth/sign-in-link'
 import { AuthCard, errorMessage } from 'web/components/auth/auth-card'
+import {
+  SIGN_IN_CODE_LENGTH,
+  SignInCodeInput,
+} from 'web/components/auth/sign-in-code-input'
+import { SignInEmailInput } from 'web/components/auth/sign-in-email-input'
+import { SignInSubmitButton } from 'web/components/auth/sign-in-submit-button'
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
-import { Input } from 'web/components/widgets/input'
 import { signInPageProps, type SignInPageProps } from 'web/lib/api/server-api'
 import {
   destinationForLink,
@@ -269,6 +274,7 @@ export default function SignInPage(props: SignInPageProps) {
 
   const signIn = (e: FormEvent) => {
     e.preventDefault()
+    if (code.length !== SIGN_IN_CODE_LENGTH) return
     void run(async () => {
       await signInWithCode(email.trim(), code.trim())
       await continueAfterSignIn(next)
@@ -323,24 +329,10 @@ export default function SignInPage(props: SignInPageProps) {
       ) : !codeSent ? (
         <form onSubmit={sendCode}>
           <Col className="gap-4">
-            <label className="text-ink-700 flex flex-col gap-1 text-sm">
-              Email
-              <Input
-                className="w-full"
-                type="email"
-                // A name lets browsers remember the email and offer it again.
-                name="email"
-                autoComplete="email"
-                required
-                // eslint-disable-next-line jsx-a11y/no-autofocus -- the form's one field
-                autoFocus
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </label>
-            <Button type="submit" size="lg" loading={busy} disabled={!email}>
+            <SignInEmailInput value={email} onChange={setEmail} />
+            <SignInSubmitButton loading={busy} disabled={!email}>
               Email me a code
-            </Button>
+            </SignInSubmitButton>
           </Col>
         </form>
       ) : (
@@ -350,22 +342,13 @@ export default function SignInPage(props: SignInPageProps) {
               If {email.trim()} has an invitation or an account, a sign-in code
               is on its way. It works for 10 minutes.
             </p>
-            <label className="text-ink-700 flex flex-col gap-1 text-sm">
-              Code
-              <Input
-                className="w-full"
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                required
-                // eslint-disable-next-line jsx-a11y/no-autofocus -- the form's one field
-                autoFocus
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-              />
-            </label>
-            <Button type="submit" size="lg" loading={busy} disabled={!code}>
+            <SignInCodeInput value={code} onChange={setCode} />
+            <SignInSubmitButton
+              loading={busy}
+              disabled={code.length !== SIGN_IN_CODE_LENGTH}
+            >
               Sign in
-            </Button>
+            </SignInSubmitButton>
             <button
               type="button"
               className="text-primary-600 text-sm hover:underline"
