@@ -17,9 +17,7 @@ import { BETTORS } from 'common/user'
 import { useUser } from 'web/hooks/use-user'
 import { useInstance } from 'web/lib/instance'
 import { api } from 'web/lib/api/api'
-import { type LiteGroup, TOPIC_KEY } from 'common/group'
 import { TopicPillSelector } from 'web/components/topics/topic-selector'
-import { usePersistentQueryState } from 'web/hooks/use-persistent-query-state'
 import { useTopicFromRouter } from 'web/hooks/use-topic-from-router'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { Button } from 'web/components/buttons/button'
@@ -45,9 +43,7 @@ type MyScores = {
 
 export default function Leaderboards() {
   const { name: instanceName } = useInstance()
-  const [topicSlug, setTopicSlug] = usePersistentQueryState(TOPIC_KEY, '')
-  const topicFromRouter = useTopicFromRouter(topicSlug)
-  const [topic, setTopic] = useState<LiteGroup | undefined>()
+  const { topic, setTopicSlug, topicLoading } = useTopicFromRouter()
   const [type, setType] = useState<LeaderboardType>('profit')
 
   const [myScores, setMyScores] = useState<MyScores>()
@@ -76,17 +72,6 @@ export default function Leaderboards() {
     })()
   }, [user?.id])
 
-  useEffect(() => {
-    setTopic(topicFromRouter)
-  }, [topicFromRouter])
-  useEffect(() => {
-    if (topic) {
-      setTopicSlug(topic.slug)
-    } else {
-      setTopicSlug('')
-    }
-  }, [topic])
-
   const token = 'MANA'
 
   const {
@@ -94,12 +79,14 @@ export default function Leaderboards() {
     error,
     refresh,
     loading,
-  } = useAPIGetter('leaderboard', {
-    kind: type,
-    groupId: topic?.id,
-    token,
-    limit: 50,
-  })
+  } = useAPIGetter(
+    'leaderboard',
+    topicLoading
+      ? undefined
+      : { kind: type, groupId: topic?.id, token, limit: 50 },
+    undefined,
+    `leaderboard-${topic?.id ?? 'overall'}`
+  )
 
   const shouldInsertMe =
     user && entries && !entries.find((e) => e.userId === user.id) && !topic
@@ -174,7 +161,10 @@ export default function Leaderboards() {
 
         {/* Filters */}
         <Row className="flex-wrap items-center gap-3">
-          <TopicPillSelector topic={topic} setTopic={setTopic} />
+          <TopicPillSelector
+            topic={topic}
+            setTopic={(next) => setTopicSlug(next?.slug ?? null)}
+          />
           <button
             onClick={refresh}
             className="text-ink-400 hover:text-ink-600 hover:bg-canvas-100 rounded p-1.5 transition-colors"
@@ -209,7 +199,7 @@ export default function Leaderboards() {
 
         {/* Leaderboard Table */}
         <div className="bg-canvas-0 border-ink-200 overflow-hidden rounded-lg border">
-          {loading ? (
+          {topicLoading || loading ? (
             <LoadingLeaderboard columns={columns} />
           ) : entries ? (
             <Leaderboard

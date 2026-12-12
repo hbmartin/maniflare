@@ -3,6 +3,7 @@ import App from 'next/app'
 import { Figtree } from 'next/font/google'
 import Head from 'next/head'
 import Script from 'next/script'
+import { NuqsAdapter } from 'nuqs/adapters/next/pages'
 
 import { ENV_CONFIG } from 'common/envs/constants'
 import { setInstanceTimezoneSource } from 'common/instance-timezone'
@@ -102,7 +103,9 @@ function MyApp({
           <Component {...pageProps} />
         ) : (
           <AuthProvider serverUser={pageProps.auth}>
-            <Component {...pageProps} />
+            <NuqsAdapter>
+              <Component {...pageProps} />
+            </NuqsAdapter>
           </AuthProvider>
         )}
       </ThemeProvider>
