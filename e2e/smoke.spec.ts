@@ -31,6 +31,9 @@ test('renders instance branding before hydration', async ({
     await signInPage.goto('/sign-in')
     await expect(signInPage).toHaveTitle(`Sign in · ${name}`)
     await expect(signInPage.getByText(name, { exact: true })).toBeVisible()
+    const background = signInPage.getByTestId('auth-background')
+    await expect(background).toHaveCSS('background-image', /radial-gradient/)
+    await expect(background.locator('canvas')).toHaveCount(0)
     for (const meta of [
       'meta[name="description"]',
       'meta[property="og:description"]',

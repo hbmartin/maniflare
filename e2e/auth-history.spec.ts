@@ -66,6 +66,7 @@ test('preserves auth destinations and Back in an older browser', async ({
         url.pathname === '/onboarding' &&
         url.searchParams.get('next') === DESTINATION
     )
+    await expect(member.getByTestId('auth-background')).toBeVisible()
 
     await test.step('a returning tab recognizes an invitee session', async () => {
       await returnToTab(pending)
@@ -81,6 +82,7 @@ test('preserves auth destinations and Back in an older browser', async ({
       }).toPass()
       await join.click()
       await expect(member).toHaveURL(DESTINATION)
+      await expect(member.getByTestId('auth-background')).toHaveCount(0)
 
       await returnToTab(requester)
       await expect(requester).toHaveURL(DESTINATION)
