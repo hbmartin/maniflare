@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import { usePathname, ReadonlyURLSearchParams } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { useRouter } from 'next/router'
 
 import { KeyboardEvent, ReactNode, useEffect, useRef } from 'react'
@@ -9,6 +9,7 @@ import { Tooltip } from 'web/components/widgets/tooltip'
 import { Row } from 'web/components/layout/row'
 import { Carousel } from 'web/components/widgets/carousel'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
+import { useEvent } from 'client-common/hooks/use-event'
 import { useDefinedSearchParams } from 'web/hooks/use-defined-search-params'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 
@@ -306,20 +307,7 @@ export function UncontrolledTabs(props: TabProps & { defaultIndex?: number }) {
   )
 }
 
-const isTabSelected = (
-  params: ReadonlyURLSearchParams,
-  queryParam: string,
-  tab: Tab
-) => {
-  const selected = params.get(queryParam)
-  if (typeof selected === 'string') {
-    return (
-      (tab.queryString?.toLowerCase() ?? tab.title.toLowerCase()) === selected
-    )
-  } else {
-    return false
-  }
-}
+const tabKey = (tab: Tab) => (tab.queryString ?? tab.title).toLowerCase()
 
 export function QueryUncontrolledTabs(
   props: TabProps & {
@@ -342,27 +330,40 @@ export function QueryUncontrolledTabs(
   const router = useRouter()
   const pathName = usePathname()
   const { searchParams, createQueryString } = useDefinedSearchParams()
-  const selectedIdx = tabs.findIndex((t) =>
-    isTabSelected(searchParams, tabInUrlKey, t)
+  const selectedIndex = tabs.findIndex(
+    (tab) => tabKey(tab) === searchParams.get(tabInUrlKey)
   )
-  const [savedTabIndex, setSavedTabIndex] = usePersistentLocalState<
-    number | undefined
+  const [savedTab, setSavedTab, storageReady] = usePersistentLocalState<
+    string | number | undefined
   >(undefined, saveTabInLocalStorageKey ?? '')
-  const defaultIndex =
-    (saveTabInLocalStorageKey ? savedTabIndex : undefined) ??
-    props.defaultIndex ??
-    0
-  const activeIndex = selectedIdx !== -1 ? selectedIdx : defaultIndex
+  // An older numeric index may point to a different tab after the list changes.
+  const savedIndex =
+    saveTabInLocalStorageKey && typeof savedTab === 'string'
+      ? tabs.findIndex((tab) => tabKey(tab) === savedTab)
+      : -1
+  const defaultIndex = tabs[props.defaultIndex ?? 0]
+    ? props.defaultIndex ?? 0
+    : 0
+  const activeIndex =
+    selectedIndex >= 0
+      ? selectedIndex
+      : savedIndex >= 0
+      ? savedIndex
+      : defaultIndex
+  const activeTab = tabs[activeIndex]
+  const activeTitle = activeTab?.queryString ?? activeTab?.title
+  const activeKey = activeTab && tabKey(activeTab)
+  const onTabChange = useEvent(onClick)
 
   useEffect(() => {
-    if (onClick) {
-      onClick(
-        tabs[activeIndex].queryString ?? tabs[activeIndex].title,
-        activeIndex
-      )
+    if (activeTitle !== undefined) onTabChange(activeTitle, activeIndex)
+  }, [activeTitle, activeIndex, onTabChange])
+
+  useEffect(() => {
+    if (saveTabInLocalStorageKey && storageReady && activeKey !== undefined) {
+      setSavedTab(activeKey)
     }
-    if (saveTabInLocalStorageKey) setSavedTabIndex(activeIndex)
-  }, [activeIndex])
+  }, [saveTabInLocalStorageKey, storageReady, activeKey, setSavedTab])
   if (minimalist) {
     return (
       <MinimalistTabs

@@ -64,6 +64,7 @@ export const YES_GRAPH_COLOR = '#11b981'
 // Top-level paths a username can't take, since a profile is /<username>.
 // Compared lowercased (isReservedUsername).
 export const RESERVED_PATHS = [
+  '404',
   '_next',
   'about',
   'activity',

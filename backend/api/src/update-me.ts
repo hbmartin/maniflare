@@ -51,7 +51,10 @@ export const updateMe: APIHandler<'me/update'> = async (props, auth) => {
     }
     const cleanedUsername = cleanUsername(update.username)
     if (!cleanedUsername) throw new APIError(400, 'Invalid username')
-    if (isReservedUsername(cleanedUsername))
+    if (
+      cleanedUsername !== user.username &&
+      isReservedUsername(cleanedUsername)
+    )
       throw new APIError(403, 'This username is reserved')
     const otherUserExists = await getUserByUsername(cleanedUsername)
     if (otherUserExists && otherUserExists.id !== userId) {
