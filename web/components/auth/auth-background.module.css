@@ -1,3 +1,9 @@
+.gestureSurface {
+  position: absolute;
+  inset: 0;
+  touch-action: pinch-zoom;
+}
+
 .background {
   position: absolute;
   inset: 0;
