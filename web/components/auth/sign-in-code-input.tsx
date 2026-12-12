@@ -3,7 +3,7 @@ import {
   OTPInputContext,
   REGEXP_ONLY_DIGITS,
 } from '@animate-ui/react/primitives/input-otp'
-import { useContext } from 'react'
+import { Fragment, useContext } from 'react'
 
 import styles from './sign-in-controls.module.css'
 
@@ -30,18 +30,28 @@ export function SignInCodeInput(props: {
         maxLength={SIGN_IN_CODE_LENGTH}
         minLength={SIGN_IN_CODE_LENGTH}
         pattern={REGEXP_ONLY_DIGITS}
+        pasteTransformer={(value) =>
+          value.trim().replace(/^(\d{3})-(\d{3})$/, '$1$2')
+        }
         required
         // eslint-disable-next-line jsx-a11y/no-autofocus -- the form's one field
         autoFocus
         containerClassName={styles.otp}
         {...props}
       >
-        {codeGroups.map((group) => (
-          <div key={group[0]} className={styles.otpGroup} aria-hidden="true">
-            {group.map((index) => (
-              <CodeSlot key={index} index={index} />
-            ))}
-          </div>
+        {codeGroups.map((group, groupIndex) => (
+          <Fragment key={group[0]}>
+            {groupIndex > 0 && (
+              <span className={styles.otpSeparator} aria-hidden="true">
+                -
+              </span>
+            )}
+            <div className={styles.otpGroup} aria-hidden="true">
+              {group.map((index) => (
+                <CodeSlot key={index} index={index} />
+              ))}
+            </div>
+          </Fragment>
         ))}
       </OTPInput>
     </div>
@@ -49,8 +59,7 @@ export function SignInCodeInput(props: {
 }
 
 function CodeSlot(props: { index: number }) {
-  const { char, hasFakeCaret, isActive } =
-    useContext(OTPInputContext).slots[props.index]
+  const { char, isActive } = useContext(OTPInputContext).slots[props.index]
   return (
     <div
       className={styles.otpSlot}
@@ -58,7 +67,6 @@ function CodeSlot(props: { index: number }) {
       data-active={isActive || undefined}
     >
       {char}
-      {hasFakeCaret && <span className={styles.otpCaret} />}
     </div>
   )
 }
