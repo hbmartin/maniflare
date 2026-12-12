@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { codesSentTo, nextCode, nextLink } from './codes'
+import { expectMainThreadIdle } from './idle'
 
 // The instance end to end: the Operator signs in with a logged code and
 // onboards, invites a member, and creates a market; the member opens the
@@ -411,36 +412,12 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   ).toBeVisible()
 
   await test.step('the create page sits idle', async () => {
-    // /create once re-rendered without end from the moment it loaded (see
-    // "React rules" in AGENTS.md). Left alone, it leaves the main thread idle.
     await operator.goto('/create')
     await expect(
       operator.getByPlaceholder("What's your question?")
     ).toBeVisible()
     await expect(operator.locator(DESCRIPTION_EDITOR)).toBeVisible()
-    const cdp = await operator.context().newCDPSession(operator)
-    try {
-      await cdp.send('Performance.enable')
-      const taskSeconds = async () => {
-        const { metrics } = await cdp.send('Performance.getMetrics')
-        const value = metrics.find((m) => m.name === 'TaskDuration')?.value
-        if (value === undefined || !Number.isFinite(value)) {
-          throw new Error('Chromium did not report a finite TaskDuration')
-        }
-        return value
-      }
-      // Allow any remaining startup work (requests, fonts) to finish.
-      await operator.waitForTimeout(1000)
-      const before = await taskSeconds()
-      await operator.waitForTimeout(2000)
-      const busy = (await taskSeconds()) - before
-      // The loop kept the main thread busy for about 1.9 s of every 2 s.
-      expect(busy, `main thread busy ${busy.toFixed(3)} s of 2 s`).toBeLessThan(
-        0.3
-      )
-    } finally {
-      await cdp.detach()
-    }
+    await expectMainThreadIdle(operator, '/create')
   })
 
   await test.step('shows the current timezone in the same create tab', async () => {
@@ -607,6 +584,25 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   // The Operator's page, open all along, shows the price the bet moved.
   await expect(operator.getByText(/^(5[1-9]|[6-9]\d)%$/).first()).toBeVisible()
 
+  await test.step('the main pages sit idle, with a market and a bet', async () => {
+    // In another tab, so the Operator's market page stays open for the steps
+    // after this one.
+    const tab = await operator.context().newPage()
+    tab.on('pageerror', (error) => pageErrors.push(error.message))
+    for (const path of [
+      '/home',
+      marketPath,
+      '/operator',
+      '/notifications',
+      '/explore',
+      '/invite',
+    ]) {
+      await tab.goto(path)
+      await expectMainThreadIdle(tab, path)
+    }
+    await tab.close()
+  })
+
   await test.step('updates an open binary Holders tab after a sale and buy', async () => {
     await operator.getByRole('tab', { name: /Holders?$/ }).click()
     await expect(
@@ -725,6 +721,22 @@ test('pages carry the security headers', async ({ request }) => {
   expect(headers['x-content-type-options']).toBe('nosniff')
   expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin')
   expect(headers['strict-transport-security']).toBe('max-age=31536000')
+})
+
+test('static files named by their content are cached for a year', async ({
+  request,
+}) => {
+  const html = await (await request.get('/sign-in')).text()
+  const script = html.match(/\/_next\/static\/[^"]+\.js/)?.[0]
+  expect(script, 'the page loads a script from /_next/static').toBeTruthy()
+  const res = await request.get(script!)
+  expect(res.ok()).toBe(true)
+  expect(res.headers()['cache-control']).toBe(
+    'public, max-age=31536000, immutable'
+  )
+  // A public file that can change under the same name is not.
+  const logo = await request.get('/favicon.ico')
+  expect(logo.headers()['cache-control']).not.toContain('immutable')
 })
 
 async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {

@@ -1,0 +1,6 @@
+# Cache headers for files served from web/.open-next/assets, before the
+# Worker runs. Next names the files under /_next/static by their content, so
+# browsers may keep them for a year without asking again. Other public files
+# (fonts, logos) keep the default: they can change under the same name.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
