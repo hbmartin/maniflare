@@ -10,7 +10,10 @@ import { Button } from 'web/components/buttons/button'
 import { SimpleCopyTextButton } from 'web/components/buttons/copy-link-button'
 import { Col } from 'web/components/layout/col'
 import { Modal } from 'web/components/layout/modal'
-import { QueryUncontrolledTabs } from 'web/components/layout/tabs'
+import {
+  QueryUncontrolledTabs,
+  useTabQueryState,
+} from 'web/components/layout/tabs'
 import { BlockUser } from 'web/components/profile/block-user'
 import { useAdmin, useTrusted } from 'web/hooks/use-admin'
 import { usePrivateUser } from 'web/hooks/use-user'
@@ -39,24 +42,23 @@ export function UserSettingButton(props: { user: User }) {
   const isAdmin = useAdmin()
   const isTrusted = useTrusted()
   const router = useRouter()
+  const [tab] = useTabQueryState()
+  const viewerId = currentPrivateUser?.id
 
   useEffect(() => {
-    const tab = router.query.tab?.toString().toLowerCase()
-    if (!tab) return
-
-    const isYou = currentPrivateUser?.id === userId
-    const tabMapping: Record<string, number> = {
-      'edit profile': 0,
-      'account settings': isYou ? 1 : 0,
-      block: !isYou ? 0 : 0,
-    }
-
-    const index = tabMapping[tab]
-    if (index !== undefined) {
+    const selected = tab?.toLowerCase()
+    if (
+      viewerId &&
+      (selected === 'edit profile' ||
+        selected === 'account settings' ||
+        selected === 'block')
+    ) {
       setIsModalOpen(true)
-      setTabIndex(index)
+      setTabIndex(
+        selected === 'account settings' && viewerId === userId ? 1 : 0
+      )
     }
-  }, [router.query, currentPrivateUser, userId])
+  }, [tab, viewerId, userId])
 
   // Fetch bans when ban modal is opened
   useEffect(() => {

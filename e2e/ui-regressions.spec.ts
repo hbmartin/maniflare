@@ -14,6 +14,8 @@ const visitorAddresses = {
   headers: '10.0.2.5',
   'sign-out': '10.0.2.6',
   'profile-viewer': '10.0.2.7',
+  'topic-urls': '10.0.2.8',
+  'query-navigation': '10.0.2.9',
 }
 
 async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
@@ -66,6 +68,178 @@ function latch() {
   })
   return { ready, release }
 }
+
+test('keeps Live and Leaderboards in sync with the topic URL', async ({
+  page,
+}) => {
+  await signIn(page, 'topic-urls')
+  await join(page, 'topic-urls')
+  const slowTopic = latch()
+  await page.route('**/api/v0/group/slow?*', async (route) => {
+    await slowTopic.ready
+    await route.fulfill({
+      json: { id: 'slow-id', slug: 'slow', name: 'Slow topic' },
+    })
+  })
+  await page.route('**/api/v0/group/fast?*', (route) =>
+    route.fulfill({
+      json: { id: 'fast-id', slug: 'fast', name: 'Fast topic' },
+    })
+  )
+  try {
+    const pending = page.waitForRequest((request) =>
+      new URL(request.url()).pathname.endsWith('/group/slow')
+    )
+    await page.goto('/live?topic=slow&extra=a&extra=b#activity')
+    await pending
+    await page.evaluate(async () => {
+      const { next } = window as Window & {
+        next?: {
+          router: {
+            replace: (
+              href: string,
+              as: undefined,
+              options: { shallow: boolean; scroll: boolean }
+            ) => Promise<boolean>
+          }
+        }
+      }
+      if (!next) throw new Error('Next.js Pages Router did not start')
+      await next.router.replace(
+        '/live?topic=fast&extra=a&extra=b#activity',
+        undefined,
+        { shallow: true, scroll: false }
+      )
+    })
+    await expect(page.getByText('Fast topic activity feed')).toBeVisible()
+    const finished = page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith('/group/slow')
+    )
+    slowTopic.release()
+    await (await finished).finished()
+    await expect(page.getByText('Fast topic activity feed')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Clear topic filter' }).click()
+    await expect(page).toHaveURL(
+      (url) =>
+        !url.searchParams.has('topic') &&
+        url.searchParams.getAll('extra').join(',') === 'a,b' &&
+        url.hash === '#activity'
+    )
+    await expect(page.getByText('Site activity feed')).toBeVisible()
+
+    const ranks = page.waitForRequest((request) => {
+      const url = new URL(request.url())
+      return (
+        url.pathname === '/api/v0/leaderboard' &&
+        url.searchParams.get('groupId') === 'fast-id'
+      )
+    })
+    await page.goto('/leaderboards?topic=fast')
+    await ranks
+    await expect(page).toHaveURL(/\/leaderboards\?topic=fast$/)
+  } finally {
+    slowTopic.release()
+  }
+})
+
+test('preserves sibling parameters and history for profile and notification controls', async ({
+  page,
+}) => {
+  await signIn(page, 'query-navigation')
+  const { id: userId, username } = await join(page, 'query-navigation')
+  const market = await createMarket(
+    page,
+    'Will query navigation retain this trade?'
+  )
+  const bet = await page.request.post('/api/v0/bet', {
+    data: { contractId: market.id, outcome: 'YES', amount: 20 },
+  })
+  expect(bet.ok(), await bet.text()).toBe(true)
+
+  await page.goto(`/${username}?tab=trades&b=100%25&extra=kept#profile`)
+  const betSearch = page.getByPlaceholder('Search your bets')
+  await expect(betSearch).toHaveValue('100%')
+  const pageDataRequests: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (
+      url.pathname.startsWith('/_next/data/') &&
+      url.pathname.endsWith(`/${username}.json`) &&
+      (url.searchParams.has('b') || url.searchParams.has('tab'))
+    ) {
+      pageDataRequests.push(url.pathname)
+    }
+  })
+  await betSearch.fill('query navigation')
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === `/${username}` &&
+      url.searchParams.get('tab') === 'trades' &&
+      url.searchParams.get('b') === 'query navigation' &&
+      url.searchParams.get('extra') === 'kept' &&
+      url.hash === '#profile'
+  )
+  await expect(
+    page
+      .getByRole('tabpanel', { name: 'Trades' })
+      .getByText('Will query navigation retain this trade?', { exact: true })
+  ).toBeVisible()
+  await page.getByRole('tab', { name: 'Achievements' }).click()
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get('tab') === 'achievements' &&
+      url.searchParams.get('b') === 'query navigation'
+  )
+  expect(pageDataRequests).toEqual([])
+
+  const time = Date.now()
+  await page.route(
+    (url) => url.pathname === '/api/get-notifications',
+    (route) =>
+      route.fulfill({
+        json: Array.from({ length: 31 }, (_, index) => ({
+          id: `notice-${index}`,
+          userId,
+          reason: 'on_new_follow',
+          createdTime: time - index * 1000,
+          isSeen: true,
+          sourceId: `follower-${index}`,
+          sourceType: 'follow',
+          sourceUserName: `Pagination fixture ${index}`,
+          sourceUserUsername: `pagination_${index}`,
+          sourceUserAvatarUrl: '',
+          sourceTitle: `Pagination fixture ${index}`,
+          sourceText: '',
+        })),
+      })
+  )
+  await page.goto('/notifications?tab=general&p=1&extra=kept')
+  const firstItem = page.getByText('Pagination fixture 0', { exact: true })
+  const lastItem = page.getByText('Pagination fixture 30', { exact: true })
+  await expect(lastItem).toBeVisible()
+  await page.reload()
+  await expect(lastItem).toBeVisible()
+  await page.getByRole('button', { name: 'Previous page' }).click()
+  await expect(page).toHaveURL((url) => url.searchParams.get('p') === '0')
+  await expect(firstItem).toBeVisible()
+  await page.goBack()
+  await expect(lastItem).toBeVisible()
+  await page.goForward()
+  await expect(firstItem).toBeVisible()
+  await page.getByRole('tab', { name: 'Settings' }).click()
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get('tab') === 'settings' &&
+      url.searchParams.get('p') === '0' &&
+      url.searchParams.get('extra') === 'kept'
+  )
+  await page.goto('/notifications?p=99')
+  await expect(lastItem).toBeVisible()
+  await expect(page).toHaveURL(/\?p=99$/)
+  await page.goto('/notifications?p=1bad')
+  await expect(firstItem).toBeVisible()
+})
 
 test('opens Account from a missing profile on desktop and mobile', async ({
   page,
@@ -208,7 +382,7 @@ test('preserves Browse topic focus across delayed search results', async ({
   page,
 }) => {
   await signIn(page, 'browse')
-  await join(page, 'browse')
+  const { id: userId } = await join(page, 'browse')
   const question = 'Will the isolated Browse fixtures render?'
   const { id } = await createMarket(page, question)
   const response = await page.request.get('/api/search-markets-full', {
@@ -333,6 +507,26 @@ test('preserves Browse topic focus across delayed search results', async ({
     await expect
       .poll(() => new URL(page.url()).searchParams.get('tf') ?? '')
       .toBe('')
+
+    await page.goto('/home?q=100%25%20%2B%20caf%C3%A9')
+    await expect(search).toHaveValue('100% + café')
+    await expect
+      .poll(() =>
+        page.evaluate((key) => {
+          const saved = localStorage.getItem(key)
+          return saved && JSON.parse(saved).q
+        }, `browse-${userId}-local-state`)
+      )
+      .toBe('100% + café')
+    await page.goto('/browse?extra=kept')
+    await expect(search).toHaveValue('100% + café')
+    await search.fill('')
+    await expect(page).toHaveURL(
+      (url) =>
+        !url.searchParams.has('q') &&
+        url.searchParams.get('f') === 'all' &&
+        url.searchParams.get('extra') === 'kept'
+    )
   } finally {
     ten.release()
     keepRow.release()

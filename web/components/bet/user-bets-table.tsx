@@ -26,6 +26,7 @@ import { floatingEqual } from 'common/util/math'
 import { searchInAny } from 'common/util/parse'
 import { Dictionary, mapValues, partition, sortBy, sum } from 'lodash'
 import Link from 'next/link'
+import { parseAsString, useQueryState } from 'nuqs'
 import { useEffect, useMemo, useState } from 'react'
 import { ContractBetsTable } from 'web/components/bet/contract-bets-table'
 import { OrderTable } from 'web/components/bet/order-book'
@@ -34,7 +35,6 @@ import { Input } from 'web/components/widgets/input'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
-import { usePersistentQueryState } from 'web/hooks/use-persistent-query-state'
 import { useIsAuthorized, useUser } from 'web/hooks/use-user'
 import { api, APIError } from 'web/lib/api/api'
 import { User } from 'common/user'
@@ -166,7 +166,7 @@ export function UserBetsTable(props: { user: User }) {
     }
   }, [user.id, isAuth, setMetricsByContract, setContracts])
 
-  const [query, setQuery] = usePersistentQueryState('b', '')
+  const [query, setQuery] = useQueryState('b', parseAsString.withDefault(''))
 
   const onSetFilter = (f: BetFilter | 'limit_orders') => {
     if (f === 'limit_orders') {
