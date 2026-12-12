@@ -1,9 +1,13 @@
 import { ENV_CONFIG } from '../envs/constants'
 import {
+  formatMoneyNumberUSLocale,
   formatMoneyPrecise,
+  formatMoneyUSD,
   formatNumber,
   formatShares,
+  formatSpice,
   formatSweepiesNumber,
+  formatSweepsToUSD,
 } from './format'
 
 describe('formatMoneyPrecise', () => {
@@ -118,5 +122,16 @@ describe('formatters from the cache match toLocaleString', () => {
         )
       }
     }
+  })
+})
+
+describe('US dollar formatting', () => {
+  // Always en-US, whatever the runtime locale.
+  it('rounds to whole dollars, or keeps cents when asked', () => {
+    expect(formatMoneyUSD(1234.4)).toBe('$1,234')
+    expect(formatMoneyUSD(1234.5, true)).toBe('$1,234.50')
+    expect(formatSweepsToUSD(0.5)).toBe('$0.50')
+    expect(formatMoneyNumberUSLocale(1234.4)).toBe('1,234')
+    expect(formatSpice(1234.4)).toBe('P 1,234')
   })
 })
