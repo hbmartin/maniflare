@@ -29,7 +29,6 @@ import { Linkify } from './linkify'
 import { useEvent } from 'client-common/hooks/use-event'
 import { LinkPreviewExtension } from 'web/components/editor/link-preview-extension'
 
-import { richTextToString } from 'common/util/parse'
 import {
   findLinksInContent,
   insertLinkPreviews,
@@ -37,8 +36,9 @@ import {
 import { Row } from 'web/components/layout/row'
 import { ErrorBoundary } from 'web/components/widgets/error-boundary'
 import {
+  getPersistentLocalState,
   removePersistentLocalState,
-  usePersistentLocalState,
+  setPersistentLocalState,
 } from 'web/hooks/use-persistent-local-state'
 
 const editorExtensions = (
@@ -101,24 +101,13 @@ export function useTextEditor(props: {
     priorityUserIds,
   } = props
   const simple = size === 'sm'
-  const [content, setContent] = usePersistentLocalState<
-    JSONContent | undefined
-  >(undefined, getEditorLocalStorageKey(key ?? ''))
   const fetchingLinks = useRef<boolean>(false)
 
-  // Compares against the latest saved draft, not the first render's.
-  const saveNow = useEvent((newContent: JSONContent) => {
-    const oldText = richTextToString(content)
-    const newText = richTextToString(newContent)
-    if (oldText.length === 0 && newText.length === 0) {
-      removePersistentLocalState(getEditorLocalStorageKey(key ?? ''))
-    } else {
-      setContent(newContent)
-    }
-  })
   // Made once, so a pending save survives re-renders.
   const [save] = useState(() =>
-    debounce((newContent: JSONContent) => saveNow(newContent), 500)
+    debounce((draftKey: string, content: JSONContent) => {
+      setPersistentLocalState(draftKey, content)
+    }, 500)
   )
 
   const getEditorProps = () => ({
@@ -141,9 +130,16 @@ export function useTextEditor(props: {
     editorProps: getEditorProps(),
     onTransaction: !key
       ? noop
-      : ({ editor }) => {
-          save(editor.getJSON())
+      : ({ editor, transaction }) => {
           debouncedAddPreviewIfLinkPresent()
+          if (!transaction.docChanged) return
+          const draftKey = getEditorLocalStorageKey(key)
+          if (editor.isEmpty) {
+            save.cancel()
+            removePersistentLocalState(draftKey)
+          } else {
+            save(draftKey, editor.getJSON())
+          }
         },
     extensions: [
       ...editorExtensions(simple, priorityUserIds),
@@ -155,7 +151,10 @@ export function useTextEditor(props: {
       CharacterCount.configure({ limit: max }),
       ...(props.extensions ?? []),
     ],
-    content: defaultValue ?? (key && content ? content : ''),
+    content:
+      defaultValue ??
+      (key ? getPersistentLocalState(getEditorLocalStorageKey(key)) : null) ??
+      '',
     // idk why but `autofocus: undefined` and `autofocus: false` don't work right
     ...(autofocus ? { autofocus: true } : {}),
   }))

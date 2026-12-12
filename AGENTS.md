@@ -451,6 +451,8 @@ In tests, `testDatabase()` from `shared/test/d1` gives a real D1 schema on node:
    useEffect(load, [answers.map((a) => a.id).join(',')])
    ```
 
+   React compares dependency entries individually. A fallback for the entire dependency list, such as `useMemo(compute, deps ?? [])`, is safe.
+
    A hook that takes an array or object keys its effect on `JSON.stringify` of it, as `useAPIGetter` and `useAsyncData` do.
 
 3. An effect that sets state to a new object or array must not depend on anything that changes on every render. That's an endless loop.
@@ -472,7 +474,7 @@ In tests, `testDatabase()` from `shared/test/d1` gives a real D1 schema on node:
 
 6. `useState(expensive())` runs `expensive()` on every render and keeps only the first result. For storage reads, JSON parsing or large objects, pass a function: `useState(() => expensive())`, or `useState(getDefaults)`.
 
-7. Don't build an `Intl` formatter per call where it runs often: in render, in shared helpers, per list row or per animation frame. `toLocaleString(locale, options)` and `toLocaleDateString(locale, options)` build one each call. Use the cached formatters in `common/util/intl`: `numberFormat(locale, options).format(n)` and `dateTimeFormat(locale, options).format(date)` give the same output. `toLocaleString()` with no arguments is cached by the engine and fine.
+7. Don't build an `Intl` formatter per call where it runs often: in render, in shared helpers, per list row or per animation frame. `toLocaleString(locale, options)` and `toLocaleDateString(locale, options)` build one each call. Use the cached formatters in `common/util/intl`: `numberFormat(locale, options).format(n)` and `dateTimeFormat(locale, options).format(date)` give the same output for valid numbers and dates. Date formatters cache explicit timezones. For browser-local output on animation frames, resolve the local timezone once per render and pass it explicitly. `toLocaleString()` with no arguments is cached by the engine and fine.
 
 8. A render body only computes. Calls that do work, such as `editor.setOptions(...)` (which also updates the editor's view), go in an effect.
 

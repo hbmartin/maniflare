@@ -10,20 +10,26 @@ export const getPositionCounts: APIHandler<
 > = async ({ id }) => {
   const rows = await createSupabaseDirectClient().manyOrNone<{
     answer_id: string | null
+    market_total: number
     total: number
     yes: number
     no: number
     profit: number
     loss: number
   }>(
-    `select answer_id,
+    `with metrics as (
+       select user_id, answer_id, has_shares, has_yes_shares, has_no_shares, profit
+       from user_contract_metrics
+       where contract_id = $1
+     )
+     select answer_id,
+       (select count(distinct user_id) from metrics where has_shares = 1) as market_total,
        coalesce(sum(has_shares = 1), 0) as total,
        coalesce(sum(has_shares = 1 and has_yes_shares = 1), 0) as yes,
        coalesce(sum(has_shares = 1 and has_no_shares = 1), 0) as no,
        coalesce(sum(profit > 0), 0) as profit,
        coalesce(sum(profit < 0), 0) as loss
-     from user_contract_metrics
-     where contract_id = $1
+     from metrics
      group by answer_id`,
     [id]
   )
@@ -34,7 +40,9 @@ export const getPositionCounts: APIHandler<
   for (const { answer_id, total, yes, no } of rows)
     if (answer_id !== null) answers[answer_id] = { total, yes, no }
   return {
-    total: summary?.total ?? 0,
+    // Multiple-choice shares live on answer rows, with one User able to
+    // hold more than one answer. Summary rows still provide profit and loss.
+    total: rows[0]?.market_total ?? 0,
     yes: summary?.yes ?? 0,
     no: summary?.no ?? 0,
     profit: summary?.profit ?? 0,

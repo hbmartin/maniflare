@@ -19,6 +19,7 @@ import {
   getNumberExpectedValue,
 } from 'common/src/number'
 import { formatLargeNumber, formatPercent } from 'common/util/format'
+import { getLocalTimezone } from 'common/util/intl'
 import { getTextColor } from 'web/components/contract/text-color'
 import { Row } from 'web/components/layout/row'
 import {
@@ -230,7 +231,13 @@ export function MultiDateResolutionOrExpectation(props: {
   const { answers, resolution, timezone, display } = contract
   const resolvedAnswer = answers.find((a) => a.id === resolution)
   const value = getExpectedDate(contract)
-  const formattedValue = formatExpectedDate(value, contract)
+  const localTimezone = getLocalTimezone()
+  const formattedValue = formatExpectedDate(
+    value,
+    contract,
+    true,
+    localTimezone
+  )
   const spring = useAnimatedNumber(value)
 
   return (
@@ -258,7 +265,9 @@ export function MultiDateResolutionOrExpectation(props: {
       ) : (
         <Tooltip text={`tz: ${timezone}`} placement="bottom">
           <animated.div className={'mr-2 inline-block'}>
-            {spring.to((val) => formatExpectedDate(val, contract))}
+            {spring.to((val) =>
+              formatExpectedDate(val, contract, true, localTimezone)
+            )}
           </animated.div>
         </Tooltip>
       )}

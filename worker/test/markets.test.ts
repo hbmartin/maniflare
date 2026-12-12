@@ -765,6 +765,20 @@ describe('markets', () => {
       ).toEqual([])
     })
 
+    it('rejects a chart annotation timestamp outside the Date range', async () => {
+      await json(
+        await apiCall(moddy, 'create-chart-annotation', {
+          contractId: 'bin',
+          eventTime: Number.MAX_SAFE_INTEGER,
+          text: 'Out of range',
+        }),
+        400
+      )
+      expect(
+        await all(`select id from chart_annotations where contract_id = 'bin'`)
+      ).toEqual([])
+    })
+
     it('links a Market to another and unlinks it', async () => {
       await json(
         await apiCall(alice, 'link-market', {

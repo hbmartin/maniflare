@@ -29,6 +29,16 @@ describe('dateTimeFormat', () => {
     ).not.toBe(a)
   })
 
+  it('gets a fresh formatter for the current runtime timezone', () => {
+    const options = { timeZoneName: 'short' } as const
+    expect(dateTimeFormat('en-US', options)).not.toBe(
+      dateTimeFormat('en-US', options)
+    )
+    expect(dateTimeFormat('en-US', options).resolvedOptions().timeZone).toBe(
+      new Intl.DateTimeFormat().resolvedOptions().timeZone
+    )
+  })
+
   it('formats as toLocaleDateString does', () => {
     const at = new Date('2026-04-01T06:30:00Z')
     for (const timeZone of ['America/Los_Angeles', 'Pacific/Auckland']) {

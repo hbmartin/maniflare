@@ -13,7 +13,10 @@ import { useUser } from 'web/hooks/use-user'
 import { useCommentOnContract } from 'web/hooks/use-comments'
 import { Content } from 'web/components/widgets/editor'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
-import { ChartAnnotation } from 'common/chart-annotation'
+import {
+  ChartAnnotation,
+  formatChartAnnotationDate,
+} from 'common/chart-annotation'
 import { ContractComment } from 'common/comment'
 import { richTextToString } from 'common/util/parse'
 import { FaArrowTrendDown, FaArrowTrendUp } from 'react-icons/fa6'
@@ -178,11 +181,11 @@ export const ReadChartAnnotationModal = (props: {
                   <UserLink user={author} />
                 </UserHovercard>
                 <span className={'text-ink-500 text-xs'}>
-                  {dateTimeFormat('en-US', {
+                  {formatChartAnnotationDate(event_time, {
                     month: 'short',
                     day: 'numeric',
                     year: 'numeric',
-                  }).format(new Date(event_time))}
+                  })}
                 </span>
               </Col>
             </Row>
