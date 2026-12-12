@@ -1,5 +1,5 @@
 import { Sparkle } from 'lucide-react'
-import { useContext, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 
 import { SignInConfettiContext } from './auth-card'
 import { SignInButtonParticles } from './sign-in-button-particles'
@@ -15,6 +15,12 @@ export function SignInSubmitButton(props: {
   const [hovering, setHovering] = useState(false)
   const playConfetti = useContext(SignInConfettiContext)
   const inactive = disabled || loading
+
+  // Some browsers (Safari) send no pointerleave to a disabled button, so a
+  // pointer that left while it was busy would bring the sparkles back.
+  useEffect(() => {
+    if (inactive) setHovering(false)
+  }, [inactive])
 
   return (
     <button

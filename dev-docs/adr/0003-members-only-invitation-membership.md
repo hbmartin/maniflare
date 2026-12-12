@@ -1,6 +1,6 @@
 # Members-only instance with Invitation-only membership
 
-Every page, API route and websocket requires a session; only sign-in is public. There is no self-service sign-up: an **Admin** creates an **Invitation** for an email address, and the invitee signs in and picks a username. The invitation email has a single-use sign-in link that expires after 24 hours. Invitees can also request an emailed one-time code. The **Operator** bootstraps the first Admins through `INITIAL_ADMIN_EMAILS`. This removes public-API abuse, SEO, unauthenticated websockets, most visibility rules on reads, and all anti-abuse machinery for sign-ups.
+Every page, API route and websocket requires a session; only sign-in is public. There is no self-service sign-up: an **Admin** creates an **Invitation** for an email address, and the invitee signs in and picks a username. The invitation email has a single-use sign-in link that expires after 24 hours. Opening it asks the invitee to confirm before it signs them in, so a mail scanner that opens links can't use it up or keep a session, and a forwarded link doesn't sign in whoever opens it. Invitees can also request an emailed one-time code. The **Operator** bootstraps the first Admins through `INITIAL_ADMIN_EMAILS`. This removes public-API abuse, SEO, unauthenticated websockets, most visibility rules on reads, and all anti-abuse machinery for sign-ups.
 
 ## Consequences
 

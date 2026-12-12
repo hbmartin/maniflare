@@ -133,14 +133,25 @@ test('renders instance branding before hydration', async ({
 
       await button.hover()
       await expect(button.locator('canvas')).toBeVisible()
-      const [text, gradient] = await button
+      const [text, gradient, accent] = await button
         .locator('[data-slot="sign-in-submit-face"]')
         .evaluate((face) => {
           const style = getComputedStyle(face)
-          return [style.color, style.backgroundImage]
+          // The accent's solid shades, as the browser resolves them.
+          const accent = ['from', 'via', 'to'].map((stop) => {
+            const probe = document.createElement('div')
+            probe.style.backgroundColor = `rgb(var(--color-primary-solid-${stop}))`
+            document.body.append(probe)
+            const color = getComputedStyle(probe).backgroundColor
+            probe.remove()
+            return color
+          })
+          return [style.color, style.backgroundImage, accent] as const
         })
       const colors = gradient.match(/rgb\([^)]+\)/g) ?? []
-      expect(colors).toHaveLength(3)
+      // The button follows the instance's accent, not the default blue.
+      expect(colors).toEqual(accent)
+      expect(colors[0]).not.toBe('rgb(30, 64, 175)')
       for (const color of colors)
         expect(contrastRatio(text, color)).toBeGreaterThanOrEqual(4.5)
 
@@ -741,7 +752,8 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     }
   })
 
-  // The first invitation signs in a fresh browser and goes to onboarding.
+  // The first invitation, once confirmed, signs in a fresh browser and goes
+  // to onboarding.
   const seen = codesSentTo(MEMBER)
   const link = await nextInvitationLink(MEMBER, previousInvitations)
   expect(new URL(link).search).toBe('')
@@ -750,6 +762,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   await member.emulateMedia({ reducedMotion: 'reduce' })
   await member.bringToFront()
   await member.goto(link)
+  await member.getByRole('button', { name: `Sign in as ${MEMBER}` }).click()
   await expect(member).toHaveURL(/\/onboarding$/)
   const inviteeDestination = '/home?from=invitation'
   const inviteeHome = await member.request.get(inviteeDestination, {
@@ -1045,6 +1058,13 @@ async function expectInvitesInSidebars(page: Page, visible: boolean) {
   }
 }
 
+const myInvitationsRead = (page: Page) =>
+  page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/my-invitations' &&
+      response.ok()
+  )
+
 async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
   const adminEmail = 'policy-admin@e2e.test'
   const nomineeEmail = 'policy-nominee@e2e.test'
@@ -1140,30 +1160,55 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     ).toBeEnabled()
   })
 
-  await test.step('Admins only hides member navigation but keeps existing nominations accessible', async () => {
+  await test.step('Invites stays while a page checks it, and while a nomination is pending', async () => {
+    const sidebar = user.getByRole('navigation', { name: 'Sidebar' })
+    const profileLink = sidebar.locator('a[href="/invite"]')
+    const profile = user.getByText('@invite', { exact: true }).first()
     await user.bringToFront()
     await expectInvitesInSidebars(user, true)
-    await updatePolicy(admin, 'admins')
-    const settingsRead = user.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === '/api/get-invitation-settings' &&
-        response.ok()
-    )
-    await user
-      .getByRole('navigation', { name: 'Sidebar' })
-      .locator('a[href="/invite"]')
-      .click()
-    const settings = await settingsRead
-    expect(await settings.json()).toMatchObject({ policy: 'admins' })
-    await expect(
-      user.getByText('@invite', { exact: true }).first()
-    ).toBeVisible()
-    await expectInvitesInSidebars(user, false)
 
-    await user.goto('/me/invitations')
+    // The next page shows the last answer while it asks again.
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    let checks = 0
+    await user.route('**/api/my-invitations', async (route) => {
+      checks++
+      await held
+      await route.continue()
+    })
+    try {
+      await profileLink.click()
+      await expect(profile).toBeVisible()
+      await expect.poll(() => checks).toBeGreaterThan(0)
+      await expectInvitesInSidebars(user, true)
+    } finally {
+      // Let the held check finish first, so it isn't taken for a later one.
+      const answered = myInvitationsRead(user)
+      release()
+      await answered
+      await user.unroute('**/api/my-invitations')
+    }
+
+    // Under Admins only, the pending Nomination keeps the way to withdraw it.
+    await updatePolicy(admin, 'admins')
+    let read = myInvitationsRead(user)
+    await sidebar.getByRole('link', { name: 'Invites', exact: true }).click()
+    expect(await (await read).json()).toMatchObject({
+      settings: { policy: 'admins' },
+    })
+    await expect(user).toHaveURL(/\/me\/invitations$/)
+    await expectInvitesInSidebars(user, true)
     await expect(user.getByText(nomineeEmail, { exact: true })).toBeVisible()
     await user.getByRole('button', { name: 'Withdraw' }).click()
     await expect(user.getByText('withdrawn', { exact: true })).toBeVisible()
+
+    // With nothing pending, the next page leaves it out.
+    read = myInvitationsRead(user)
+    await profileLink.click()
+    await read
+    await expect(profile).toBeVisible()
+    await expectInvitesInSidebars(user, false)
+    await user.goto('/me/invitations')
   })
 
   await test.step('a User can revoke a pending Invitation after policy blocks Re-send', async () => {
@@ -1182,6 +1227,7 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     await user.reload()
     await expect(resend).toBeHidden()
     await expect(revoke).toBeEnabled()
+    await expectInvitesInSidebars(user, true)
     await revoke.click()
     await expect(user.getByText('revoked', { exact: true })).toBeVisible()
   })

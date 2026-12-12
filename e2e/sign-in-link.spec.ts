@@ -229,13 +229,26 @@ test('automatically submits typed, pasted, and autofilled codes', async ({
   await expect(alert).toBeVisible()
   await expect(code).toHaveValue('045678')
 
+  // A copied code often brings a newline or spaces with it.
+  const messyPaste = ' 012 345\n'
+  const cleanedCode = '012345'
+  await code.selectText()
+  await page.evaluate(
+    (value) => navigator.clipboard.writeText(value),
+    messyPaste
+  )
+  await code.press('ControlOrMeta+V')
+  await expect.poll(() => submissions.length).toBe(3)
+  await expect(code).toHaveValue(cleanedCode)
+  await expect(alert).toBeVisible()
+
   // Autofill supplies the full value in one input event, as fill does here.
   const autofilledCode = '098765'
   await code.fill(autofilledCode)
-  await expect.poll(() => submissions.length).toBe(3)
+  await expect.poll(() => submissions.length).toBe(4)
   await expect(alert).toBeVisible()
   expect(submissions).toEqual(
-    [typedCode, '045678', autofilledCode].map((otp) => ({
+    [typedCode, '045678', cleanedCode, autofilledCode].map((otp) => ({
       email: EMAIL,
       otp,
     }))
@@ -263,10 +276,22 @@ test('scrubs an invitation link and offers a code if it has expired', async ({
       },
     })
   )
-  const verification = page.waitForRequest(VERIFY_INVITATION)
+  let verifications = 0
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/auth/sign-in/invitation')
+      verifications++
+  })
   await page.goto('/sign-in#' + hash.toString())
+  // A link scanner that loads the page doesn't use the invitation up.
+  const confirm = page.getByRole('button', { name: `Sign in as ${EMAIL}` })
+  await expect(confirm).toBeVisible()
+  await expectScrubbed(page)
+  expect(verifications).toBe(0)
+
+  const verification = page.waitForRequest(VERIFY_INVITATION)
+  await confirm.click()
   const request = await verification
-  expect(request.headers()['x-maniflare-automatic-sign-in']).toBe('1')
+  expect(request.headers()['x-maniflare-automatic-sign-in']).toBeUndefined()
   expect(request.postDataJSON()).toEqual({ email: EMAIL, token })
   await expect(
     page.getByRole('alert').filter({
@@ -283,7 +308,9 @@ test('scrubs an invitation link and offers a code if it has expired', async ({
   ).not.toContain(token)
 })
 
-test('opens onboarding as soon as an invitation signs in', async ({ page }) => {
+test('opens onboarding as soon as a confirmed invitation signs in', async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const hash = new URLSearchParams({
     email: EMAIL,
@@ -307,6 +334,10 @@ test('opens onboarding as soon as an invitation signs in', async ({ page }) => {
   )
 
   await page.goto('/sign-in#' + hash.toString())
+  const confirm = page.getByRole('button', { name: `Sign in as ${EMAIL}` })
+  await expect(confirm).toBeVisible()
+  expect(requests).toEqual([])
+  await confirm.click()
   await expect(page).toHaveURL('/onboarding')
   await expect(
     page.getByRole('heading', { name: 'Username setup' })

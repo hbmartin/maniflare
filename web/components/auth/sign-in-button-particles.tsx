@@ -22,6 +22,7 @@ export function SignInButtonParticles() {
     const start = async () => {
       const engine = await loadEngine()
       if (stopped) return
+      const options = particleOptions(sparkleColors(element))
       particles = await engine.load({ element, options })
       if (stopped) stop()
     }
@@ -56,8 +57,46 @@ function loadEngine() {
   return enginePromise
 }
 
+// The button's gradient, an instance's accent or else blue to violet, with a
+// lighter tint of each stop.
+const GRADIENT_STOPS = [
+  '--color-primary-solid-from',
+  '--color-primary-solid-via',
+  '--color-primary-solid-to',
+]
+const DEFAULT_COLORS = [
+  '#7c3aed',
+  '#bae6fd',
+  '#a78bfa',
+  '#93c5fd',
+  '#0284c7',
+  '#38bdf8',
+]
+
+function sparkleColors(element: Element) {
+  const style = getComputedStyle(element)
+  const stops = GRADIENT_STOPS.map((name) =>
+    style.getPropertyValue(name).trim().split(/\s+/).map(Number)
+  ).filter((rgb) => rgb.length === 3 && rgb.every(Number.isFinite))
+  if (stops.length === 0) return DEFAULT_COLORS
+  return stops.flatMap((rgb) => [
+    hex(rgb),
+    hex(rgb.map((channel) => channel + (255 - channel) * 0.6)),
+  ])
+}
+
+const hex = (rgb: number[]) =>
+  '#' +
+  rgb
+    .map((channel) =>
+      Math.round(Math.min(255, Math.max(0, channel)))
+        .toString(16)
+        .padStart(2, '0')
+    )
+    .join('')
+
 const center = { x: 50, y: 50 }
-const options: ISourceOptions = {
+const particleOptions = (colors: string[]): ISourceOptions => ({
   fullScreen: { enable: false },
   fpsLimit: 60,
   particles: {
@@ -65,16 +104,7 @@ const options: ISourceOptions = {
     paint: {
       fill: {
         enable: true,
-        color: {
-          value: [
-            '#7c3aed',
-            '#bae6fd',
-            '#a78bfa',
-            '#93c5fd',
-            '#0284c7',
-            '#38bdf8',
-          ],
-        },
+        color: { value: colors },
       },
     },
     shape: { type: 'star', options: { star: { sides: 4 } } },
@@ -98,4 +128,4 @@ const options: ISourceOptions = {
       position: center,
     },
   ],
-}
+})

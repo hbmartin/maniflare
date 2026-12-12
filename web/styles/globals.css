@@ -2,7 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
-/* iOS zooms on focus when an editable field's text is smaller than 16px. */
+/* iOS zooms on focus when an editable field's text is smaller than 16px.
+   This rule overrides a field's own text size, so the fallback is 1em: the
+   size of the text around the field, which a field without a size of its own
+   would have taken anyway. A field that sets 18px or more on itself sets
+   --editable-font-size to that size too. */
 @supports (-webkit-touch-callout: none) {
   :is(
       input:not([type]),
@@ -17,7 +21,7 @@
       select,
       [contenteditable]:where(:not([contenteditable='false']))
     ) {
-    font-size: max(16px, var(--editable-font-size, 1rem));
+    font-size: max(16px, var(--editable-font-size, 1em));
   }
 }
 
@@ -99,6 +103,11 @@
     --color-primary-900: 49 46 129;
     --color-primary-950: 30 27 75;
     --color-primary-solid-hover: var(--color-primary-600);
+    /* A gradient behind white text, the same in light and dark mode, so these
+       stay out of .dark. An instance accent sets its own (instance-accent.ts). */
+    --color-primary-solid-from: 30 64 175;
+    --color-primary-solid-via: 29 78 216;
+    --color-primary-solid-to: 109 40 217;
 
     --color-no-50: 255 243 241;
     --color-no-100: 255 235 231;
