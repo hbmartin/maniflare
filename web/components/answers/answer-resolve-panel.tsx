@@ -46,7 +46,7 @@ function ResolutionSearchInput(props: {
       <Input
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        className="!bg-canvas-50 !h-8 w-full !rounded-full !pl-7 !text-sm"
+        className="!bg-canvas-50 !h-8 w-full !rounded-full !pl-7 text-sm"
         placeholder="Search answers"
       />
       <FaSearch className="text-ink-400 absolute left-2 top-2 h-4 w-4" />

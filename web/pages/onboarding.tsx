@@ -21,14 +21,16 @@ export default function OnboardingPage() {
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
+  const trimmedUsername = username.trim()
 
   const join = async (e: FormEvent) => {
     e.preventDefault()
+    setUsername(trimmedUsername)
     setBusy(true)
     setError(undefined)
     try {
       await api('createuser', {
-        username: username.trim(),
+        username: trimmedUsername,
         name: name.trim() || undefined,
       })
       finishOnboarding(router.query.next)
@@ -48,14 +50,15 @@ export default function OnboardingPage() {
               required
               // eslint-disable-next-line jsx-a11y/no-autofocus -- the form's one field
               autoFocus
-              maxLength={25}
-              pattern="[A-Za-z0-9_]+"
-              title="Letters, numbers and underscores"
+              pattern={String.raw`\s*[A-Za-z0-9_]{1,25}\s*`}
+              title="1 to 25 letters, numbers or underscores"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
+              onBlur={(e) => setUsername(e.currentTarget.value.trim())}
             />
             <span className="text-ink-500 text-xs">
-              Letters, numbers and underscores. It's in your profile's link.
+              Use 1 to 25 letters, numbers or underscores. Your username is in
+              your profile's link.
             </span>
           </label>
           <label className="text-ink-700 flex flex-col gap-1 text-sm">
@@ -66,7 +69,12 @@ export default function OnboardingPage() {
               onChange={(e) => setName(e.target.value)}
             />
           </label>
-          <Button type="submit" size="lg" loading={busy} disabled={!username}>
+          <Button
+            type="submit"
+            size="lg"
+            loading={busy}
+            disabled={!trimmedUsername}
+          >
             Join
           </Button>
           <button

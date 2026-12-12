@@ -594,6 +594,7 @@ export function MarketPreview(props: {
           placeholder="What's your question?"
           className={clsx(
             'text-ink-1000 placeholder:text-ink-400 bg-canvas-0 w-full resize-none overflow-hidden rounded-md border px-4 py-3 text-lg font-semibold shadow-sm transition-colors focus:outline-none sm:text-xl',
+            '[--editable-font-size:theme(fontSize.lg.0)] sm:[--editable-font-size:theme(fontSize.xl.0)]',
             fieldErrors.question
               ? 'border-0 ring-2 ring-red-500 hover:ring-red-500 focus:ring-2 focus:ring-red-500 dark:ring-red-600 dark:hover:ring-red-600 dark:focus:ring-red-600'
               : 'border-ink-300 hover:ring-primary-500 focus:ring-primary-500 focus:border-primary-500 hover:ring-1 focus:ring-1'

@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { codesSentTo, nextLink } from './codes'
 
 const EMAIL = 'auth-history@e2e.test'
-const USERNAME = 'onboardingfan'
+const USERNAME = 'onboardingfan_12345678901'
 const DESTINATION = '/home?from=saved-onboarding'
 
 async function returnToTab(page: Page) {
@@ -75,12 +75,30 @@ test('preserves auth destinations and Back in an older browser', async ({
 
     await test.step('onboarding and a returning request tab keep their destination', async () => {
       await member.bringToFront()
+      const username = member.getByLabel('Username')
       const join = member.getByRole('button', { name: 'Join' })
+      const paddedUsername = `  ${USERNAME}  `
       await expect(async () => {
-        await member.getByLabel('Username').fill(USERNAME)
+        await username.fill(paddedUsername)
         await expect(join).toBeEnabled({ timeout: 1000 })
       }).toPass()
-      await join.click()
+      await expect(username).toHaveValue(paddedUsername)
+      await member.getByLabel('Display name (optional)').focus()
+      await expect(username).toHaveValue(USERNAME)
+
+      await username.fill('   ')
+      await expect(join).toBeDisabled()
+      for (const invalid of ['middle space', `${USERNAME}a`]) {
+        await username.fill(invalid)
+        expect(
+          await username.evaluate(
+            (input: HTMLInputElement) => input.validity.patternMismatch
+          )
+        ).toBe(true)
+      }
+
+      await username.fill(paddedUsername)
+      await username.press('Enter')
       await expect(member).toHaveURL(DESTINATION)
       await expect(member.getByTestId('auth-background')).toHaveCount(0)
 
