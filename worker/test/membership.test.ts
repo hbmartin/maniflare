@@ -7,12 +7,16 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import {
   AUTOMATIC_SIGN_IN_HEADER,
+  INVITATION_LINK_REJECTED,
+  INVITATION_SIGN_IN_PATH,
+  readInvitationSignInLink,
   readSignInLink,
   SIGN_IN_ACCOUNT_DEACTIVATED,
   SIGN_IN_CONFIRMATION_REQUIRED,
   SIGN_IN_INVITATION_REQUIRED,
   SIGN_IN_REQUEST_HEADER,
 } from 'common/auth/sign-in-link'
+import { DAY_MS } from 'common/util/time'
 import type { Env } from 'shared/runtime/env'
 import { createFetchHandler } from '../fetch'
 
@@ -41,6 +45,21 @@ const authUserCount = async (email: string) =>
       .bind(email)
       .first<{ n: number }>()
   )?.n
+
+function invitationLinkFor(email: string) {
+  const url = new URL(
+    logsOf('invitation')
+      .filter((entry) => entry.email === email)
+      .at(-1)!.signInUrl
+  )
+  expect(url.origin + url.pathname + url.search).toBe(`${ORIGIN}/sign-in`)
+  const link = readInvitationSignInLink(url.hash)
+  expect(link?.email).toBe(email)
+  return link!
+}
+
+const invitationSignInPath = '/api/auth' + INVITATION_SIGN_IN_PATH
+const automaticSignInHeaders = { [AUTOMATIC_SIGN_IN_HEADER]: '1' }
 
 beforeAll(captureLogs)
 
@@ -134,9 +153,18 @@ describe('membership', () => {
       deliveryStatus: 'logged',
       lastSentTime: null,
     })
-    expect(logsOf('invitation').map((entry) => entry.email)).toContain(
-      'bob@example.test'
+    const email = 'bob@example.test'
+    const firstLink = invitationLinkFor(email)
+    const firstVerification = await env.DB.prepare(
+      'select identifier, value, expires_at - created_at as ttl from auth_verification where value = ?'
     )
+      .bind(invitation.id)
+      .first<{ identifier: string; value: string; ttl: number }>()
+    expect(firstVerification?.identifier).toMatch(
+      /^invitation-sign-in:[a-f0-9]{64}$/
+    )
+    expect(firstVerification?.identifier).not.toContain(firstLink.token)
+    expect(firstVerification?.ttl).toBe(DAY_MS)
     const resent = await json(
       await call('/api/admin-send-invitation', {
         cookie: operatorCookie,
@@ -148,7 +176,38 @@ describe('membership', () => {
       lastSentTime: null,
     })
 
-    bobCookie = await signIn('bob@example.test')
+    const resentLink = invitationLinkFor(email)
+    expect(resentLink.token).not.toBe(firstLink.token)
+    expect(
+      await json(
+        await call(invitationSignInPath, {
+          body: { ...firstLink, email: 'wrong@example.test' },
+          headers: automaticSignInHeaders,
+        }),
+        400
+      )
+    ).toMatchObject({ code: INVITATION_LINK_REJECTED })
+
+    const responses = await Promise.all(
+      [firstLink, firstLink].map((body) =>
+        call(invitationSignInPath, { body, headers: automaticSignInHeaders })
+      )
+    )
+    const [success, replay] = responses.sort((a, b) => a.status - b.status)
+    expect(await json(success)).toEqual({ success: true })
+    expect(await json(replay, 400)).toMatchObject({
+      code: INVITATION_LINK_REJECTED,
+    })
+    expect(replay.headers.getSetCookie()).toEqual([])
+    bobCookie = success.headers
+      .getSetCookie()
+      .map((cookie) => cookie.split(';')[0])
+      .join('; ')
+    expect(bobCookie).toContain('session_token')
+    expect(codesFor(email)).toHaveLength(0)
+    expect(
+      await json(await call('/api/v0/me', { cookie: bobCookie }), 403)
+    ).toMatchObject({ details: { onboarding: true } })
     await json(
       await call('/api/createuser', {
         cookie: bobCookie,
@@ -174,6 +233,9 @@ describe('membership', () => {
       email: 'bob@example.test',
       acceptedUserId: me.id,
     })
+    expect(
+      await json(await call(invitationSignInPath, { body: resentLink }), 400)
+    ).toMatchObject({ code: INVITATION_LINK_REJECTED })
 
     const txn = await env.DB.prepare(
       `select from_type, amount, category from txns where to_id = ?`
@@ -185,6 +247,82 @@ describe('membership', () => {
       amount: 500,
       category: 'SIGNUP_BONUS',
     })
+  })
+
+  it('allows confirming an invitation link after refusing an automatic account switch', async () => {
+    const email = 'switch-invitation@example.test'
+    await json(
+      await call('/api/admin-create-invitation', {
+        cookie: operatorCookie,
+        body: { email },
+      })
+    )
+    const request = { cookie: operatorCookie, body: invitationLinkFor(email) }
+    const blocked = await call(invitationSignInPath, {
+      ...request,
+      headers: automaticSignInHeaders,
+    })
+    expect(await json(blocked, 409)).toMatchObject({
+      code: SIGN_IN_CONFIRMATION_REQUIRED,
+    })
+    expect(blocked.headers.getSetCookie()).toEqual([])
+    const confirmed = await call(invitationSignInPath, request)
+    expect(await json(confirmed)).toEqual({ success: true })
+    expect(confirmed.headers.getSetCookie().join()).toContain('session_token')
+  })
+
+  it('rejects expired and revoked invitation links, even after a new invitation', async () => {
+    const email = 'expired-invitation@example.test'
+    const invitation = await json(
+      await call('/api/admin-create-invitation', {
+        cookie: operatorCookie,
+        body: { email },
+      })
+    )
+    const expired = invitationLinkFor(email)
+    await env.DB.prepare(
+      'update auth_verification set expires_at = ? where value = ?'
+    )
+      .bind(Date.now(), invitation.id)
+      .run()
+    const expectRejected = async (
+      body: ReturnType<typeof invitationLinkFor>
+    ) => {
+      const response = await call(invitationSignInPath, {
+        body,
+        headers: automaticSignInHeaders,
+      })
+      expect(await json(response, 400)).toMatchObject({
+        code: INVITATION_LINK_REJECTED,
+      })
+      expect(response.headers.getSetCookie()).toEqual([])
+    }
+    await expectRejected(expired)
+    const { before } = await requestCode(email)
+    await sentCode(email, before)
+
+    await json(
+      await call('/api/admin-send-invitation', {
+        cookie: operatorCookie,
+        body: { id: invitation.id },
+      })
+    )
+    const revoked = invitationLinkFor(email)
+    await json(
+      await call('/api/admin-revoke-invitation', {
+        cookie: operatorCookie,
+        body: { id: invitation.id },
+      })
+    )
+    await expectRejected(revoked)
+    await json(
+      await call('/api/admin-create-invitation', {
+        cookie: operatorCookie,
+        body: { email },
+      })
+    )
+    await expectRejected(revoked)
+    expect(await authUserCount(email)).toBe(0)
   })
 
   it('requires confirmation before automatic link sign-in switches accounts', async () => {

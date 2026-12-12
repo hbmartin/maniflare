@@ -7,6 +7,7 @@ const CODE = '654321'
 const NEXT = '/member/example?tab=bets'
 const SEND_CODE = '**/api/auth/email-otp/send-verification-otp*'
 const VERIFY_CODE = '**/api/auth/sign-in/email-otp'
+const VERIFY_INVITATION = '**/api/auth/sign-in/invitation'
 const me = (url: URL) => url.pathname === '/api/v0/me'
 const getSession = (url: URL) => url.pathname === '/api/auth/get-session'
 // What Better Auth answers for a code past its 10 minutes.
@@ -84,7 +85,7 @@ test('centers a typed digit during its entrance animation', async ({
     .toBeLessThan(1)
 })
 
-test('submits the email and a pasted code with the keyboard', async ({
+test('automatically submits typed, pasted, and autofilled codes', async ({
   page,
   context,
 }) => {
@@ -133,36 +134,48 @@ test('submits the email and a pasted code with the keyboard', async ({
   await expect(slots).toHaveCount(6)
   expect(await page.locator('html').evaluate((el) => el.scrollWidth)).toBe(320)
 
-  await code.pressSequentially('06a5')
-  await expect(code).toHaveValue('065')
+  await code.pressSequentially('06a543')
+  await expect(code).toHaveValue('06543')
   await expect(submit).toBeDisabled()
   await code.press('Enter')
   expect(submissions).toEqual([])
 
-  const pastedCode = '065432'
-  await code.selectText()
-  await page.evaluate(
-    (value) => navigator.clipboard.writeText(value),
-    pastedCode
-  )
-  await code.press('ControlOrMeta+V')
-  await expect(code).toHaveValue(pastedCode)
-  await expect(slots).toHaveText(pastedCode.split(''))
-  await expect(submit).toBeEnabled()
-  expect(submissions).toEqual([])
-
+  const typedCode = '065432'
   try {
-    await code.press('Enter')
+    await code.press('2')
+    await expect(code).toHaveValue(typedCode)
+    await expect(slots).toHaveText(typedCode.split(''))
     await expect(submit).toHaveAttribute('aria-busy', 'true')
     await expect(submit).toBeDisabled()
     await code.press('Enter')
   } finally {
     finishVerification()
   }
-  await expect(
-    page.getByRole('alert').filter({ hasText: EXPIRED.message })
-  ).toBeVisible()
-  expect(submissions).toEqual([{ email: EMAIL, otp: pastedCode }])
+  const alert = page.getByRole('alert').filter({ hasText: EXPIRED.message })
+  await expect(alert).toBeVisible()
+  expect(submissions).toEqual([{ email: EMAIL, otp: typedCode }])
+
+  const pastedCode = '045678'
+  await code.selectText()
+  await page.evaluate(
+    (value) => navigator.clipboard.writeText(value),
+    pastedCode
+  )
+  await code.press('ControlOrMeta+V')
+  await expect.poll(() => submissions.length).toBe(2)
+  await expect(alert).toBeVisible()
+
+  // Autofill supplies the full value in one input event, as fill does here.
+  const autofilledCode = '098765'
+  await code.fill(autofilledCode)
+  await expect.poll(() => submissions.length).toBe(3)
+  await expect(alert).toBeVisible()
+  expect(submissions).toEqual(
+    [typedCode, pastedCode, autofilledCode].map((otp) => ({
+      email: EMAIL,
+      otp,
+    }))
+  )
 
   await page.getByRole('button', { name: 'Use another email' }).click()
   await expect(email).toBeFocused()
@@ -170,6 +183,71 @@ test('submits the email and a pasted code with the keyboard', async ({
   await send.click()
   await expect(code).toHaveValue('')
   await expect(submit).toBeDisabled()
+})
+
+test('scrubs an invitation link and offers a code if it has expired', async ({
+  page,
+}) => {
+  const token = 'ab'.repeat(32)
+  const hash = new URLSearchParams({ email: EMAIL, invitationToken: token })
+  await page.route(VERIFY_INVITATION, (route) =>
+    route.fulfill({
+      status: 400,
+      json: {
+        code: 'INVITATION_LINK_REJECTED',
+        message: 'This invitation link is no longer available.',
+      },
+    })
+  )
+  const verification = page.waitForRequest(VERIFY_INVITATION)
+  await page.goto('/sign-in#' + hash.toString())
+  const request = await verification
+  expect(request.headers()['x-maniflare-automatic-sign-in']).toBe('1')
+  expect(request.postDataJSON()).toEqual({ email: EMAIL, token })
+  await expect(
+    page.getByRole('alert').filter({
+      hasText: 'This invitation link is no longer available.',
+    })
+  ).toBeVisible()
+  await expect(page.getByLabel('Email')).toHaveValue(EMAIL)
+  await expect(
+    page.getByRole('button', { name: 'Email me a code' })
+  ).toBeEnabled()
+  await expectScrubbed(page)
+  expect(
+    await page.evaluate(() => JSON.stringify(history.state))
+  ).not.toContain(token)
+})
+
+test('opens onboarding as soon as an invitation signs in', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const hash = new URLSearchParams({
+    email: EMAIL,
+    invitationToken: 'ab'.repeat(32),
+  })
+  const requests: string[] = []
+  await page.route(VERIFY_INVITATION, (route) => {
+    requests.push('invitation')
+    return route.fulfill({ json: { success: true } })
+  })
+  await page.route(SEND_CODE, (route) => {
+    requests.push('code')
+    return route.abort()
+  })
+  await page.route(me, (route) => {
+    requests.push('profile')
+    return route.abort()
+  })
+  await page.route('**/onboarding', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<h1>Username setup</h1>' })
+  )
+
+  await page.goto('/sign-in#' + hash.toString())
+  await expect(page).toHaveURL('/onboarding')
+  await expect(
+    page.getByRole('heading', { name: 'Username setup' })
+  ).toBeVisible()
+  expect(requests).toEqual(['invitation'])
 })
 
 test('redeems a link opened in the tab that requested it', async ({ page }) => {
@@ -481,9 +559,6 @@ test('goes on as the same account and recovers from session changes', async ({
     await currentPage
       .getByLabel('Code')
       .fill(await nextCode(currentEmail, seen))
-    await currentPage
-      .getByRole('button', { name: 'Sign in', exact: true })
-      .click()
     await expect(currentPage).toHaveURL(onboarding)
     const initialSession = await currentPage.request.get(
       '/api/auth/get-session'

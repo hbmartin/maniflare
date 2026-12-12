@@ -6,7 +6,13 @@ import { join } from 'node:path'
 
 const LOG = join(__dirname, '../.wrangler/e2e/dev.log')
 
-type Logged = { message?: string; email?: string; code?: string; url?: string }
+type Logged = {
+  message?: string
+  email?: string
+  code?: string
+  url?: string
+  signInUrl?: string
+}
 
 const logged = (): Logged[] =>
   readFileSync(LOG, 'utf8')
@@ -21,27 +27,44 @@ const logged = (): Logged[] =>
       }
     })
 
-/** The newest sign-in code sent to `email` after `seen` earlier ones. */
-async function nextSent(email: string, seen: number) {
+const signInCodes = (email: string) =>
+  logged().filter(
+    (l) => l.message === 'sign-in code' && l.email === email && l.code
+  )
+
+const invitationEmails = (email: string) =>
+  logged().filter(
+    (l) => l.message === 'invitation' && l.email === email && l.signInUrl
+  )
+
+async function nextSent(
+  emails: (email: string) => Logged[],
+  email: string,
+  seen: number
+) {
   const deadline = Date.now() + 15_000
   for (;;) {
-    const codes = logged().filter(
-      (l) => l.message === 'sign-in code' && l.email === email && l.code
-    )
-    if (codes.length > seen) return codes[codes.length - 1]
-    if (Date.now() > deadline) throw new Error(`No sign-in code for ${email}`)
+    const sent = emails(email)
+    if (sent.length > seen) return sent[seen]
+    if (Date.now() > deadline)
+      throw new Error(`No new sign-in email for ${email}`)
     await new Promise((r) => setTimeout(r, 200))
   }
 }
 
 /** The code of the next sign-in email to `email`. */
 export const nextCode = async (email: string, seen: number) =>
-  (await nextSent(email, seen)).code!
+  (await nextSent(signInCodes, email, seen)).code!
 
 /** The link in the next sign-in email to `email`. */
 export const nextLink = async (email: string, seen: number) =>
-  (await nextSent(email, seen)).url!
+  (await nextSent(signInCodes, email, seen)).url!
 
-export const codesSentTo = (email: string) =>
-  logged().filter((l) => l.message === 'sign-in code' && l.email === email)
-    .length
+export const codesSentTo = (email: string) => signInCodes(email).length
+
+export const invitationsSentTo = (email: string) =>
+  invitationEmails(email).length
+
+/** The sign-in link in the next invitation sent to `email`. */
+export const nextInvitationLink = async (email: string, seen: number) =>
+  (await nextSent(invitationEmails, email, seen)).signInUrl!

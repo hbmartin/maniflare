@@ -173,7 +173,13 @@ describeSqlite('invitation delivery', () => {
       lastSentTime: expect.any(Number),
     })
     expect(send).toHaveBeenCalledWith(
-      expect.objectContaining({ to: recipient })
+      expect.objectContaining({
+        to: recipient,
+        html: expect.stringMatching(
+          /href="https:\/\/example\.test\/sign-in#email=member%40example\.test&amp;invitationToken=[a-f0-9]{64}"/
+        ),
+        text: expect.stringContaining('once within 24 hours'),
+      })
     )
     expect(calls.slice(beforeSend)).toEqual([
       [
@@ -181,6 +187,7 @@ describeSqlite('invitation delivery', () => {
         expect.stringContaining('set last_delivery_attempt_time'),
       ],
       [expect.stringContaining('from invitations where id =')],
+      [expect.stringContaining('insert into auth_verification')],
       [expect.stringContaining('returning')],
     ])
 

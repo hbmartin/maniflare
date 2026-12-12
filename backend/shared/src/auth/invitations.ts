@@ -11,6 +11,7 @@ import { NOW_MS } from 'shared/db/sql'
 import { log } from 'shared/monitoring/log'
 import type { Env } from 'shared/runtime/env'
 import { deliverInvitation } from './delivery'
+import { discardInvitationLink, issueInvitationLink } from './invitation-link'
 import {
   assertInvitationActor,
   checkInvitationActor,
@@ -484,32 +485,44 @@ async function sendReservedInvitation(
   token: string
 ): Promise<InvitationSendResult> {
   let found: PendingInvitation
+  let link: string
   try {
     found = await readPendingInvitation(db, id)
+    if (found.attemptToken === null) throw new InvitationSendError('superseded')
+    if (found.attemptToken !== token) throw new APIError(409, deliveryHeld)
+    const issued = await issueInvitationLink(db, found, signInUrl, token)
+    if (!issued) throw new InvitationSendError('superseded')
+    link = issued
   } catch (error) {
     // Nothing was sent, so the hold this attempt reserved can go.
     const release = await releaseDeliveryHold(db, id, token)
     if (error instanceof APIError) throw error
-    log.error('Could not read invitation before sending', {
+    log.error('Could not prepare invitation before sending', {
       invitationId: id,
       error: error instanceof Error ? error.name : typeof error,
     })
     throw new InvitationSendError(release)
   }
-  const { inviterName, attemptToken, ...invitation } = found
-  if (attemptToken === null) throw new InvitationSendError('superseded')
-  if (attemptToken !== token) throw new APIError(409, deliveryHeld)
+  const { inviterName, attemptToken: _attemptToken, ...invitation } = found
 
   const deliveryStatus = await deliverInvitation(
     env,
     invitation,
-    signInUrl,
+    link,
     inviterName ?? undefined
   )
   if (deliveryStatus === 'uncertain')
     throw new InvitationSendError('unconfirmed')
 
   if (deliveryStatus !== 'sent') {
+    if (deliveryStatus === 'refused') {
+      await discardInvitationLink(db, token).catch((error: unknown) => {
+        log.error('Could not discard refused invitation link', {
+          invitationId: id,
+          error: error instanceof Error ? error.name : typeof error,
+        })
+      })
+    }
     const release = await releaseDeliveryHold(db, id, token, {
       startCooldown: deliveryStatus === 'refused',
     })

@@ -13,6 +13,8 @@ import {
 } from 'common/auth/auth-pages'
 import {
   AUTOMATIC_SIGN_IN_HEADER,
+  INVITATION_LINK_REJECTED,
+  INVITATION_SIGN_IN_PATH,
   SIGN_IN_ACCOUNT_DEACTIVATED,
   SIGN_IN_CONFIRMATION_REQUIRED,
   SIGN_IN_INVITATION_REQUIRED,
@@ -106,6 +108,8 @@ export class SignInAccountDenied extends Error {}
 /** The code itself won't sign in: wrong, expired, used, or tried too often. */
 export class SignInCodeRejected extends Error {}
 
+export class InvitationLinkRejected extends Error {}
+
 const REJECTED_CODE_ERRORS: string[] = [
   EMAIL_OTP_ERROR_CODES.INVALID_OTP.code,
   EMAIL_OTP_ERROR_CODES.OTP_EXPIRED.code,
@@ -152,31 +156,53 @@ export async function signInWithCode(
   const { error } = await authClient().signIn.emailOtp({
     email,
     otp,
-    fetchOptions: automatic
-      ? { headers: { [AUTOMATIC_SIGN_IN_HEADER]: '1' } }
-      : undefined,
+    fetchOptions: linkFetchOptions(automatic),
   })
-  if (error) {
-    const code = 'code' in error ? error.code : undefined
-    const message =
-      typeof error.message === 'string' && error.message.trim()
-        ? error.message
-        : error.status >= 500
-        ? 'Sign-in is temporarily unavailable. Please try again.'
-        : 'That code did not work'
-    if (code === SIGN_IN_CONFIRMATION_REQUIRED)
-      throw new SignInConfirmationRequired(message)
-    if (
-      code === SIGN_IN_INVITATION_REQUIRED ||
-      code === SIGN_IN_ACCOUNT_DEACTIVATED
-    )
-      throw new SignInAccountDenied(message)
-    if (typeof code === 'string' && REJECTED_CODE_ERRORS.includes(code))
-      throw new SignInCodeRejected(message)
-    throw new Error(message)
-  }
+  if (error) throw signInError(error, 'That code did not work')
   // The destination may hydrate before fetching the new session's profile.
   forgetCachedUser()
+}
+
+export async function signInWithInvitation(
+  email: string,
+  token: string,
+  automatic: boolean
+) {
+  const { error } = await authClient().$fetch(INVITATION_SIGN_IN_PATH, {
+    method: 'POST',
+    body: { email, token },
+    ...linkFetchOptions(automatic),
+  })
+  if (error) throw signInError(error, 'That invitation link did not work')
+  forgetCachedUser()
+}
+
+const linkFetchOptions = (automatic: boolean) =>
+  automatic ? { headers: { [AUTOMATIC_SIGN_IN_HEADER]: '1' } } : undefined
+
+function signInError(
+  error: { status: number; code?: unknown; message?: unknown },
+  fallback: string
+) {
+  const { code } = error
+  const message =
+    typeof error.message === 'string' && error.message.trim()
+      ? error.message
+      : error.status >= 500
+      ? 'Sign-in is temporarily unavailable. Please try again.'
+      : fallback
+  if (code === SIGN_IN_CONFIRMATION_REQUIRED)
+    return new SignInConfirmationRequired(message)
+  if (code === INVITATION_LINK_REJECTED)
+    return new InvitationLinkRejected(message)
+  if (
+    code === SIGN_IN_INVITATION_REQUIRED ||
+    code === SIGN_IN_ACCOUNT_DEACTIVATED
+  )
+    return new SignInAccountDenied(message)
+  if (typeof code === 'string' && REJECTED_CODE_ERRORS.includes(code))
+    return new SignInCodeRejected(message)
+  return new Error(message)
 }
 
 /** Drops the profile cached for whoever was signed in in this browser last. */

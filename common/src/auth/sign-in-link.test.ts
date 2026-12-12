@@ -1,4 +1,9 @@
-import { readSignInLink, signInLink } from './sign-in-link'
+import {
+  invitationSignInLink,
+  readInvitationSignInLink,
+  readSignInLink,
+  signInLink,
+} from './sign-in-link'
 
 const origin = 'https://markets.example.test'
 const requestId = '0123456789abcdef0123456789abcdef'
@@ -71,5 +76,22 @@ describe('sign-in links', () => {
     expect(readSignInLink('#email=a%40b.test')).toBeUndefined()
     expect(readSignInLink('#code=123456')).toBeUndefined()
     expect(readSignInLink('#email=%20&code=123456')).toBeUndefined()
+  })
+})
+
+describe('invitation sign-in links', () => {
+  const link = { email: 'a+b@example.test', token: 'ab'.repeat(32) }
+
+  it('keeps the invitation credential in the fragment', () => {
+    const url = invitationSignInLink(origin, link)
+    expect(new URL(url).search).toBe('')
+    expect(readInvitationSignInLink(hashOf(url))).toEqual(link)
+  })
+
+  it('rejects malformed tokens and links carrying both types of credential', () => {
+    const hash = hashOf(invitationSignInLink(origin, link))
+    expect(readInvitationSignInLink(hash.slice(0, -1))).toBeUndefined()
+    expect(readInvitationSignInLink(hash + '&code=123456')).toBeUndefined()
+    expect(readSignInLink(hash + '&code=123456')).toBeUndefined()
   })
 })

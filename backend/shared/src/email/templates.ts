@@ -1,3 +1,4 @@
+import { INVITATION_LINK_HOURS } from 'common/auth/sign-in-link'
 import { html, type SafeHtml } from './html'
 
 // The emails this instance sends. Each template turns its data (strings, as
@@ -71,7 +72,7 @@ export const TEMPLATES = {
         : `You're invited to join ${instanceName}, a prediction market for its members.`
     )}
     ${para(
-      `Sign in with this email address. The first time, you'll pick a username.`
+      `Sign in to pick a username. This link works once within ${INVITATION_LINK_HOURS} hours.`
     )}
     ${button(signInUrl, 'Sign in', accentButton)}`,
 

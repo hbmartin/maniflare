@@ -16,6 +16,7 @@ export const SIGN_IN_CODE_LENGTH = 6
 export function SignInCodeInput(props: {
   value: string
   onChange: (value: string) => void
+  readOnly?: boolean
 }) {
   return (
     <div className="text-ink-700 flex flex-col gap-1 text-sm">
