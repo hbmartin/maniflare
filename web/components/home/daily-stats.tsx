@@ -24,15 +24,25 @@ export function DailyStats(props: {
       <QuestsOrStreak user={user} />
       <DailyLeagueStat userId={user?.id} />
       <DailyPredictleStat />
-      {showBalance && user && (
-        <dl className={dailyStatsClass}>
-          <dt className="text-ink-600 text-xs">Balance</dt>
-          <dd className="order-first">
-            <TokenNumber amount={user.balance} numberType="animated" isInline />
-          </dd>
-        </dl>
-      )}
-      <DailyProfit user={user} />
+      <div
+        className={
+          showBalance && user ? 'flex max-w-full gap-2 sm:gap-3' : 'contents'
+        }
+      >
+        {showBalance && user && (
+          <dl className={dailyStatsClass}>
+            <dt className="text-ink-600 text-xs">Balance</dt>
+            <dd className="order-first">
+              <TokenNumber
+                amount={user.balance}
+                numberType="animated"
+                isInline
+              />
+            </dd>
+          </dl>
+        )}
+        <DailyProfit user={user} />
+      </div>
       {user && <DailyLoan user={user} />}
       {children}
     </Row>

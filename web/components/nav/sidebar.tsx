@@ -1,5 +1,6 @@
 import {
   LoginIcon,
+  CogIcon,
   UserAddIcon,
   SearchIcon,
   SparklesIcon,
@@ -76,7 +77,15 @@ export default function Sidebar(props: {
 const invitesNavItem: NavItem = {
   name: 'Invites',
   href: '/me/invitations',
+  exact: true,
   icon: UserAddIcon,
+}
+
+const accountNavItem: NavItem = {
+  name: 'Account',
+  href: '/me/account',
+  exact: true,
+  icon: CogIcon,
 }
 
 const getDesktopNav = (loggedIn: boolean) => {
@@ -89,7 +98,8 @@ const getDesktopNav = (loggedIn: boolean) => {
         icon: NotificationsIcon,
       },
       { name: 'Leagues', href: '/leagues', icon: TrophyIcon },
-      invitesNavItem
+      invitesNavItem,
+      accountNavItem
     )
 
   return buildArray<NavItem>(
@@ -102,7 +112,8 @@ const getMobileNav = (loggedIn: boolean) =>
   buildArray<NavItem>(
     { name: 'Leagues', href: '/leagues', icon: TrophyIcon },
     { name: 'Explore', href: '/explore', icon: IoCompassOutline },
-    loggedIn && invitesNavItem
+    loggedIn && invitesNavItem,
+    loggedIn && accountNavItem
   )
 
 const signInNavItem: NavItem = {

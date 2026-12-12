@@ -31,6 +31,13 @@ const vars = {
     'auth-history@e2e.test',
     'sign-in-current@e2e.test',
     'sign-in-switch@e2e.test',
+    'ui-account@e2e.test',
+    'ui-profile@e2e.test',
+    'ui-profile-viewer@e2e.test',
+    'ui-browse@e2e.test',
+    'ui-home@e2e.test',
+    'ui-headers@e2e.test',
+    'ui-sign-out@e2e.test',
   ].join(','),
   EMAIL_DELIVERY: 'log',
 }

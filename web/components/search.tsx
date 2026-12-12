@@ -14,7 +14,7 @@ import {
 } from 'common/search-request-coordination'
 import { buildArray } from 'common/util/array'
 import { capitalize, groupBy, sample, uniqBy } from 'lodash'
-import { ReactNode, useEffect, useRef, useState } from 'react'
+import { FocusEvent, ReactNode, useEffect, useRef, useState } from 'react'
 import { Button } from 'web/components/buttons/button'
 import { AddContractToGroupButton } from 'web/components/topics/add-contract-to-group-modal'
 import { useDebouncedEffect } from 'web/hooks/use-debounced-effect'
@@ -304,7 +304,8 @@ export function Search(props: SearchProps) {
   const hasBets = searchParams[HAS_BETS_KEY] === '1'
   if (topicSlug) searchParams[TOPIC_FILTER_KEY] = topicSlug
 
-  const selectedFollowed = searchParams[TOPIC_FILTER_KEY] === 'followed'
+  const topicFilter = searchParams[TOPIC_FILTER_KEY]
+  const selectedFollowed = topicFilter === 'followed'
   const showSearchTypes =
     !!query && !hideSearchTypes && !contractsOnly && !selectedFollowed
   const {
@@ -351,17 +352,75 @@ export function Search(props: SearchProps) {
   }
 
   const setQuery = (query: string) => onChange({ [QUERY_KEY]: query })
+  const nonTopicSearchKey = JSON.stringify({
+    ...searchParams,
+    [GROUP_IDS_KEY]: '',
+    [TOPIC_FILTER_KEY]: '',
+  })
+  const hasCurrentContracts = contracts !== undefined
+  const hasEnoughMarkets = (contracts?.length ?? 0) >= MIN_MARKETS_FOR_TOPIC_ROW
+  const [topicRowSearchKey, setTopicRowSearchKey] = useState<string>()
+  useSafeLayoutEffect(() => {
+    if (showTopicsFilterPills && hasCurrentContracts) {
+      setTopicRowSearchKey(hasEnoughMarkets ? nonTopicSearchKey : undefined)
+    }
+  }, [
+    showTopicsFilterPills,
+    hasCurrentContracts,
+    hasEnoughMarkets,
+    nonTopicSearchKey,
+  ])
+
+  // Keep controls and their scroll position while a topic replaces results.
+  // A different text search or other filter starts with its own result count.
   const showTopicRow =
     showTopicsFilterPills &&
-    (contracts?.length ?? 0) >= MIN_MARKETS_FOR_TOPIC_ROW
+    (hasCurrentContracts
+      ? hasEnoughMarkets
+      : !searchError && topicRowSearchKey === nonTopicSearchKey)
+  const hasTopicFilter = !!(groupIds || topicFilter)
   const showClearTopic =
-    showTopicsFilterPills &&
-    !showTopicRow &&
-    (groupIds || searchParams[TOPIC_FILTER_KEY])
+    showTopicsFilterPills && !showTopicRow && hasTopicFilter
 
-  const clearTopicFilter = () => {
+  const focusedTopic = useRef<HTMLButtonElement | undefined>(undefined)
+  const clearTopicButton = useRef<HTMLButtonElement>(null)
+  const changeTopic = (
+    changes: Partial<SearchParams>,
+    trigger: HTMLButtonElement
+  ) => {
+    focusedTopic.current =
+      document.activeElement === trigger ? trigger : undefined
+    onChange(changes)
+  }
+  const onTopicBlur = (event: FocusEvent<HTMLElement>) => {
+    if (event.target === focusedTopic.current && event.relatedTarget) {
+      focusedTopic.current = undefined
+    }
+  }
+  useSafeLayoutEffect(() => {
+    const trigger = focusedTopic.current
+    if (!trigger) return
+    if (!trigger.isConnected) {
+      focusedTopic.current = undefined
+      if (document.activeElement === document.body) {
+        const next =
+          clearTopicButton.current ?? document.getElementById(searchInputId)
+        next?.focus({ preventScroll: true })
+      }
+    } else if (hasCurrentContracts || searchError) {
+      focusedTopic.current = undefined
+    }
+  }, [
+    showTopicRow,
+    showClearTopic,
+    hasCurrentContracts,
+    searchError,
+    searchInputId,
+  ])
+
+  const clearTopicFilter = (trigger: HTMLButtonElement) => {
     track('select search topic', { topic: 'all' })
-    onChange({ [GROUP_IDS_KEY]: '', [TOPIC_FILTER_KEY]: '' })
+    changeTopic({ [GROUP_IDS_KEY]: '', [TOPIC_FILTER_KEY]: '' }, trigger)
   }
 
   const answersMatchingQuery = contracts?.flatMap((c) =>
@@ -419,8 +478,25 @@ export function Search(props: SearchProps) {
         (subtopic) => groupIds === subtopic.groupIds.join(',')
       )
     : undefined
-  const selectedAll =
-    !selectedTopic && !selectedFollowed && !searchParams[TOPIC_FILTER_KEY]
+  const selectedAll = !hasTopicFilter
+  const knownTopicName = initialTopics?.find(
+    (topic) => topic.slug === topicFilter
+  )?.name
+  const { data: lookedUpTopic } = useAPIGetter(
+    'group/:slug',
+    showClearTopic && topicFilter && !selectedFollowed && !knownTopicName
+      ? { slug: topicFilter }
+      : undefined
+  )
+  const activeTopicName = selectedFollowed
+    ? 'Followed'
+    : topicFilter
+    ? removeEmojis(
+        knownTopicName ||
+          (lookedUpTopic?.slug === topicFilter ? lookedUpTopic.name : '') ||
+          topicFilter.replace(/[-_]+/g, ' ')
+      )
+    : removeEmojis(selectedSubTopic?.name ?? selectedTopic ?? 'Selected topics')
   const {
     data: followedGroupsData,
     loading: isLoadingFollowedGroups,
@@ -487,7 +563,10 @@ export function Search(props: SearchProps) {
           className={clsx((showTopicRow || !showTopicsFilterPills) && 'mb-2')}
         >
           {showTopicRow && (
-            <Row className="border-ink-100 dark:border-ink-200 items-baseline gap-4 border-b pb-2">
+            <Row
+              className="border-ink-100 dark:border-ink-200 items-baseline gap-4 border-b pb-2"
+              onBlurCapture={onTopicBlur}
+            >
               <button
                 type="button"
                 aria-pressed={selectedAll}
@@ -495,8 +574,8 @@ export function Search(props: SearchProps) {
                   'shrink-0 font-medium',
                   selectedAll ? 'text-primary-600' : 'text-ink-500'
                 )}
-                onClick={() => {
-                  if (!selectedAll) clearTopicFilter()
+                onClick={(event) => {
+                  if (!selectedAll) clearTopicFilter(event.currentTarget)
                 }}
               >
                 All
@@ -509,18 +588,20 @@ export function Search(props: SearchProps) {
               >
                 {!!user?.id && (
                   <button
+                    type="button"
+                    aria-pressed={selectedFollowed}
                     className={clsx(
                       'font-medium',
                       selectedFollowed ? 'text-primary-600' : 'text-ink-500'
                     )}
-                    onClick={() => {
+                    onClick={(event) => {
                       if (!selectedFollowed) {
                         track('select search topic', { topic: 'followed' })
                         const changes: Partial<SearchParams> = {
                           [TOPIC_FILTER_KEY]: 'followed',
                           [GROUP_IDS_KEY]: '',
                         }
-                        onChange(changes)
+                        changeTopic(changes, event.currentTarget)
                       }
                     }}
                   >
@@ -530,13 +611,15 @@ export function Search(props: SearchProps) {
                 {ALL_PARENT_TOPICS.map((topic) => (
                   <button
                     key={topic}
+                    type="button"
+                    aria-pressed={selectedTopic === topic}
                     className={clsx(
                       'whitespace-nowrap font-medium',
                       selectedTopic === topic
                         ? 'text-primary-600'
                         : 'text-ink-500'
                     )}
-                    onClick={() => {
+                    onClick={(event) => {
                       if (selectedTopic != topic) {
                         track('select search topic', { topic })
                         // Join all group IDs for this topic's subtopics
@@ -547,7 +630,7 @@ export function Search(props: SearchProps) {
                           [GROUP_IDS_KEY]: allGroupIds.join(','),
                           [TOPIC_FILTER_KEY]: '', // Clear direct topicSlug when a parent topic is selected
                         }
-                        onChange(changes)
+                        changeTopic(changes, event.currentTarget)
                       }
                     }}
                   >
@@ -556,23 +639,24 @@ export function Search(props: SearchProps) {
                 ))}
                 {showHotTopics &&
                   hotTopics.map((topic) => {
-                    const isSelected =
-                      searchParams[TOPIC_FILTER_KEY] === topic.slug
+                    const isSelected = topicFilter === topic.slug
                     return (
                       <button
                         key={topic.id}
+                        type="button"
+                        aria-pressed={isSelected}
                         className={clsx(
                           'whitespace-nowrap font-medium',
                           isSelected ? 'text-primary-600' : 'text-ink-500'
                         )}
-                        onClick={() => {
+                        onClick={(event) => {
                           if (!isSelected) {
                             track('select search topic', { topic: topic.slug })
                             const changes: Partial<SearchParams> = {
                               [TOPIC_FILTER_KEY]: topic.slug,
                               [GROUP_IDS_KEY]: '',
                             }
-                            onChange(changes)
+                            changeTopic(changes, event.currentTarget)
                           }
                         }}
                       >
@@ -615,13 +699,18 @@ export function Search(props: SearchProps) {
         )}
 
         {showClearTopic && (
-          <button
-            type="button"
-            className="text-primary-700 border-primary-200 hover:bg-primary-50 mt-2 self-start rounded-full border px-3 py-0.5 text-sm"
-            onClick={clearTopicFilter}
-          >
-            Clear topic filter
-          </button>
+          <Row className="mt-2 flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
+            <span className="text-ink-600">Topic: {activeTopicName}</span>
+            <button
+              ref={clearTopicButton}
+              type="button"
+              className="text-primary-700 border-primary-200 hover:bg-primary-50 rounded-full border px-3 py-0.5"
+              onBlur={onTopicBlur}
+              onClick={(event) => clearTopicFilter(event.currentTarget)}
+            >
+              Clear topic filter
+            </button>
+          </Row>
         )}
 
         {/* Subtopics row */}

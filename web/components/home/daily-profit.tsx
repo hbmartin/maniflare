@@ -5,22 +5,27 @@ import { TrendingUpIcon } from '@heroicons/react/outline'
 import { User } from 'common/user'
 import { withTracking } from 'web/lib/service/analytics'
 import { Row } from 'web/components/layout/row'
-import { formatMoney, shortFormatNumber } from 'common/util/format'
+import {
+  formatMoney,
+  formatNumber,
+  shortFormatNumber,
+} from 'common/util/format'
+import { shortenNumber } from 'common/util/formatNumber'
 import { ContractMetric } from 'common/contract-metric'
 import { ContractToken, CPMMContract, MarketContract } from 'common/contract'
 import { Modal, MODAL_CLASS } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
-import { keyBy, partition, sortBy } from 'lodash'
+import { keyBy, partition, round, sortBy } from 'lodash'
 import { ContractMention } from 'web/components/contract/contract-mention'
 import { dailyStatsClass } from 'web/components/home/daily-stats'
 import { Pagination } from 'web/components/widgets/pagination'
 import { getFormattedMappedValue } from 'common/pseudo-numeric'
-import { TRADE_TERM } from 'common/envs/constants'
+import { ENV_CONFIG, TRADE_TERM } from 'common/envs/constants'
 import { api } from 'web/lib/api/api'
 import { APIResponse } from 'common/api/schema'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
-import { TokenNumber } from '../widgets/token-number'
+import { ManaCoin } from 'web/public/custom-components/manaCoin'
 import { floatingEqual } from 'common/util/math'
 import { MINUTE_MS } from 'common/util/time'
 
@@ -29,6 +34,35 @@ const DAILY_PROFIT_CLICK_EVENT = 'click daily profit button'
 const DAILY_PROFIT_REFRESH_MS = MINUTE_MS
 
 type DailyProfitData = APIResponse<'get-daily-changed-metrics-and-contracts'>
+
+type NetWorthSnapshot = {
+  balance: number
+  manaInvestmentValue: number
+  total: number
+}
+
+const SNAPSHOT_PRECISION = 3
+
+// Round each displayed component so the displayed total reconciles with it.
+function netWorthSnapshot(data: DailyProfitData): NetWorthSnapshot {
+  const balance = round(data.balance, SNAPSHOT_PRECISION)
+  const manaInvestmentValue =
+    Math.sign(data.manaInvestmentValue) *
+    round(Math.abs(data.manaInvestmentValue), SNAPSHOT_PRECISION)
+  const total = round(balance + manaInvestmentValue, SNAPSHOT_PRECISION)
+  return { balance, manaInvestmentValue, total }
+}
+
+function formatSnapshotNumber(amount: number) {
+  return formatNumber(amount || 0, {
+    maximumFractionDigits: SNAPSHOT_PRECISION,
+  })
+}
+
+function formatSnapshotMana(amount: number) {
+  const sign = amount < 0 ? '-' : ''
+  return sign + ENV_CONFIG.moneyMoniker + formatSnapshotNumber(Math.abs(amount))
+}
 
 // Module-level so remounts (navigation, StrictMode) share one request per user
 // and the throttle survives them.
@@ -145,6 +179,13 @@ export const DailyProfit = function DailyProfit(props: {
   const manaNetWorth = data
     ? data.balance + data.manaInvestmentValue
     : undefined
+  const breakdown = data && netWorthSnapshot(data)
+  const total = breakdown?.total
+  const exactTotal = total === undefined ? '---' : formatSnapshotNumber(total)
+  const abbreviatedTotal =
+    total !== undefined && Math.abs(total) >= 1000
+      ? '≈' + (total < 0 ? '-' : '') + shortenNumber(Math.abs(total))
+      : undefined
 
   // The modal shows loading rows until the effect above has data.
   const [openMana, setOpenMana] = useState(false)
@@ -158,7 +199,17 @@ export const DailyProfit = function DailyProfit(props: {
         className={dailyStatsClass}
       >
         <Row>
-          <TokenNumber amount={manaNetWorth} numberType="short" isInline />
+          <Row className="items-center">
+            <ManaCoin />
+            {abbreviatedTotal ? (
+              <>
+                <span aria-hidden="true">{abbreviatedTotal}</span>
+                <span className="sr-only">{exactTotal}</span>
+              </>
+            ) : (
+              exactTotal
+            )}
+          </Row>
           {!floatingEqual(manaProfit, 0) && (
             <span
               className={clsx(
@@ -181,7 +232,7 @@ export const DailyProfit = function DailyProfit(props: {
         contracts={data?.contracts}
         dailyProfit={manaProfit}
         netWorth={manaNetWorth}
-        breakdown={data}
+        breakdown={breakdown}
         token="MANA"
       />
     </>
@@ -195,7 +246,7 @@ export function DailyProfitModal(props: {
   contracts?: MarketContract[]
   dailyProfit: number
   netWorth: number | undefined
-  breakdown?: Pick<DailyProfitData, 'balance' | 'manaInvestmentValue'>
+  breakdown?: NetWorthSnapshot
   token: ContractToken
 }) {
   const {
@@ -226,7 +277,11 @@ export function DailyProfitModal(props: {
                 Net Worth
               </span>
               <span className="text-ink-1000 text-3xl font-semibold tabular-nums tracking-tight sm:text-4xl">
-                {netWorth === undefined ? '—' : formatMoney(netWorth, token)}
+                {breakdown
+                  ? formatSnapshotMana(breakdown.total)
+                  : netWorth === undefined
+                  ? '—'
+                  : formatMoney(netWorth, token)}
               </span>
             </Col>
 
@@ -271,11 +326,11 @@ export function DailyProfitModal(props: {
             <dl className="text-ink-600 mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
               <div className="flex gap-1">
                 <dt>Balance at last refresh</dt>
-                <dd>{formatMoney(breakdown.balance, token)}</dd>
+                <dd>{formatSnapshotMana(breakdown.balance)}</dd>
               </div>
               <div className="flex gap-1">
                 <dt>Position value after loans</dt>
-                <dd>{formatMoney(breakdown.manaInvestmentValue, token)}</dd>
+                <dd>{formatSnapshotMana(breakdown.manaInvestmentValue)}</dd>
               </div>
             </dl>
           )}

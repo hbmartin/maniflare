@@ -13,6 +13,7 @@ export type NavItem = {
   /** Analytics name for clicks, when it should differ from the label. */
   trackingEventName?: string
   href?: string
+  exact?: boolean
   onClick?: () => void
   icon?: React.ComponentType<{ className?: string }>
   solidIcon?: React.ComponentType<{ className?: string }>
@@ -40,7 +41,10 @@ export function SidebarItem(props: { item: NavItem; currentPage?: string }) {
       ? '/' + queryCleanedHref.split('/')[1]
       : queryCleanedHref
   const isCurrentPage =
-    currentBasePath === segmentCleanedHref && !item.href?.startsWith('https://')
+    (item.exact
+      ? currentPage === queryCleanedHref
+      : currentBasePath === segmentCleanedHref) &&
+    !item.href?.startsWith('https://')
 
   const onClick = () => {
     track('sidebar: ' + (item.trackingEventName ?? item.name))
