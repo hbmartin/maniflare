@@ -14,7 +14,11 @@ export default function Home() {
     <Page trackPageView={'home'} className="min-w-0 lg:px-4">
       <SEO title={`Home`} description={`Browse all questions`} url={`/home`} />
       <DowntimeBanner />
-      <DailyStats className="w-full px-3 pb-1 pt-2 lg:px-0" user={user} />
+      <DailyStats
+        className="w-full px-3 pb-1 pt-2 lg:px-0"
+        user={user}
+        showBalance
+      />
       <BrowsePageContent />
     </Page>
   )

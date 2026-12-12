@@ -11,6 +11,7 @@ import { useEffect, useMemo } from 'react'
 
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import { APIParams, APIResponse } from 'common/api/schema'
+import { APIError } from 'common/api/utils'
 
 export const NOTIFICATIONS_PER_PAGE = 30
 
@@ -51,7 +52,7 @@ export function useNotifications(
         limit: count,
         after: newOnly ? latestCreatedTime : undefined,
       }
-      api(params).then((newData) => {
+      const request = api(params).then((newData) => {
         setNotifications((oldData) => {
           const byId = new Map<string, Notification>()
 
@@ -88,6 +89,10 @@ export function useNotifications(
           setLatestCreatedTime(newLatestCreatedTime)
           return updatedNotifications
         })
+      })
+      request.catch((error: unknown) => {
+        if (error instanceof APIError && error.code === 401) return
+        console.error('Failed to load notifications', error)
       })
     }
   }, [userId, count, newOnly])

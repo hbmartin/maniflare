@@ -35,6 +35,7 @@ import { BalanceChangeTable } from 'web/components/portfolio/balance-change-tabl
 import { PortfolioSummary } from 'web/components/portfolio/portfolio-summary'
 import { PortfolioValueSection } from 'web/components/portfolio/portfolio-value-section'
 import { BlockedUser } from 'web/components/profile/blocked-user'
+import { ProfileAccount } from 'web/components/profile/profile-account'
 import { UserContractsList } from 'web/components/profile/user-contracts-list'
 import { UserLikedContractsButton } from 'web/components/profile/user-liked-contracts-button'
 import {
@@ -422,6 +423,10 @@ function UserProfile(props: {
                     <UserPayments userId={user.id} />
                   </>
                 ),
+              },
+              isCurrentUser && {
+                title: 'Account',
+                content: <ProfileAccount />,
               }
             )}
           />
