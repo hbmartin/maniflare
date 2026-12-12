@@ -10,6 +10,7 @@ import { Col } from 'web/components/layout/col'
 import { Input } from 'web/components/widgets/input'
 import { signInPageProps, type SignInPageProps } from 'web/lib/api/server-api'
 import {
+  destinationForLink,
   finishSignIn,
   forgetCachedUser,
   leaveSignIn,
@@ -29,6 +30,8 @@ import { takeMatchingSignInRequest } from 'web/lib/auth/sign-in-request'
 // invited email or a member's gets one, and the page doesn't say which
 // emails do.
 
+type PendingLink = { link: SignInLink; requestedHere: boolean }
+
 const LINK_FAILED =
   "That sign-in link didn't work. It may have been used already or expired. Email yourself a new code."
 
@@ -44,6 +47,7 @@ export default function SignInPage(props: SignInPageProps) {
   const [error, setError] = useState<string>()
   const [linkNext, setLinkNext] = useState<string>()
   const [confirmation, setConfirmation] = useState<SignInLink>()
+  const [retryLink, setRetryLink] = useState<PendingLink>()
   const [checkingLink, setCheckingLink] = useState(false)
   const [linkEmail, setLinkEmail] = useState<string>()
   const [signedInNext, setSignedInNext] = useState<string>()
@@ -81,6 +85,13 @@ export default function SignInPage(props: SignInPageProps) {
     }
   }
 
+  const returnToEmail = (link: SignInLink, message: string) => {
+    setEmail(link.email)
+    setCode('')
+    setCodeSent(false)
+    setError(message)
+  }
+
   const redeemLink = async (link: SignInLink, automatic = false) => {
     setConfirmation(undefined)
     setLinkEmail(link.email)
@@ -91,10 +102,10 @@ export default function SignInPage(props: SignInPageProps) {
         err instanceof SignInCodeRejected ||
         err instanceof SignInAccountDenied
       ) {
-        setEmail(link.email)
-        setCode('')
-        setCodeSent(false)
-        setError(err instanceof SignInCodeRejected ? LINK_FAILED : err.message)
+        returnToEmail(
+          link,
+          err instanceof SignInCodeRejected ? LINK_FAILED : err.message
+        )
       } else {
         // The server can also ask for confirmation if the session changed.
         // Temporary failures may leave the code usable for a retry.
@@ -109,36 +120,61 @@ export default function SignInPage(props: SignInPageProps) {
     await continueAfterSignIn(link.next)
   }
 
-  const openLink = useEvent((link: SignInLink): void => {
+  const followLink = async (
+    pending: PendingLink,
+    initiallySignedOut = false
+  ) => {
+    const { link, requestedHere } = pending
+    const isCurrentLink = () =>
+      !queuedLink.current && window.location.pathname === SIGN_IN_PATH
+
+    setConfirmation(undefined)
+    setRetryLink(undefined)
+    setCheckingLink(!initiallySignedOut)
+    let destination: Awaited<ReturnType<typeof destinationForLink>>
+    try {
+      const current = initiallySignedOut
+        ? ({ kind: 'none' } as const)
+        : await sessionForLink(link.email)
+      if (!isCurrentLink()) return
+      destination =
+        current.kind === 'same-account'
+          ? await destinationForLink(link.email, current.userId, link.next)
+          : current
+    } catch (error) {
+      if (!isCurrentLink()) return
+      setRetryLink(pending)
+      throw error
+    } finally {
+      setCheckingLink(false)
+    }
+    if (!isCurrentLink()) return
+
+    if (destination.kind === 'ready') {
+      signedIn.current = true
+      setGoingOn(true)
+      leaveSignIn(destination.path)
+    } else if (destination.kind === 'denied') {
+      returnToEmail(link, destination.message)
+    } else if (destination.kind === 'none' && requestedHere) {
+      await redeemLink(link, true)
+    } else {
+      setConfirmation(link)
+    }
+  }
+
+  const openLink = useEvent((link: SignInLink, fromDocument = false): void => {
     receivedLink.current = true
     sessionCheck.current?.abort()
-    setGoingOn(false)
     if (signedIn.current) return
+    setGoingOn(false)
     if (inFlight.current) {
       queuedLink.current = link
       return
     }
     setLinkNext(link.next)
-    setError(undefined)
-    const requested = takeMatchingSignInRequest(link)
-    if (session === 'none' && !requested) {
-      setConfirmation(link)
-      return
-    }
-    void run(async () => {
-      setConfirmation(undefined)
-      setCheckingLink(session !== 'none')
-      const current =
-        session === 'none' ? 'none' : await sessionForLink(link.email)
-      setCheckingLink(false)
-      if (queuedLink.current || window.location.pathname !== SIGN_IN_PATH)
-        return
-      // Signed in as the link's account already, perhaps with this very
-      // code: it isn't needed, and may be used up.
-      if (current === 'same-account') await continueAfterSignIn(link.next)
-      else if (requested && current === 'none') await redeemLink(link, true)
-      else setConfirmation(link)
-    })
+    const pending = { link, requestedHere: takeMatchingSignInRequest(link) }
+    void run(() => followLink(pending, fromDocument && session === 'none'))
   })
 
   // No session: the profile cached for whoever was signed in here last
@@ -149,10 +185,10 @@ export default function SignInPage(props: SignInPageProps) {
 
   useEffect(() => {
     const readFragment = () => {
-      const fragment = takeSignInFragment()
-      if (!fragment) return
-      const link = readSignInLink(fragment)
-      if (link) openLink(link)
+      const captured = takeSignInFragment()
+      if (!captured) return
+      const link = readSignInLink(captured.fragment)
+      if (link) openLink(link, captured.fromDocument)
       else if (continueTo === null && !receivedLink.current)
         setError(LINK_FAILED)
     }
@@ -245,11 +281,15 @@ export default function SignInPage(props: SignInPageProps) {
         <p className="text-ink-700 text-sm" role="status">
           You&apos;re signed in. Taking you on…
         </p>
-      ) : signedInNext !== undefined ? (
+      ) : signedInNext !== undefined || retryLink ? (
         <Button
           size="lg"
           loading={busy}
-          onClick={() => run(() => continueAfterSignIn(signedInNext))}
+          onClick={() => {
+            if (retryLink) void run(() => followLink(retryLink))
+            else if (signedInNext !== undefined)
+              void run(() => continueAfterSignIn(signedInNext))
+          }}
         >
           Continue
         </Button>

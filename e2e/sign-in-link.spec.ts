@@ -8,6 +8,7 @@ const NEXT = '/member/example?tab=bets'
 const SEND_CODE = '**/api/auth/email-otp/send-verification-otp*'
 const VERIFY_CODE = '**/api/auth/sign-in/email-otp'
 const me = (url: URL) => url.pathname === '/api/v0/me'
+const getSession = (url: URL) => url.pathname === '/api/auth/get-session'
 // What Better Auth answers for a code past its 10 minutes.
 const EXPIRED = { code: 'OTP_EXPIRED', message: 'OTP expired' }
 
@@ -311,7 +312,31 @@ async function watchVerifications(page: Page) {
   return headers
 }
 
-test('goes on as the same account and confirms an account switch', async ({
+test('redeems a requested link on a fresh signed-out page without a session lookup', async ({
+  page,
+  context,
+}) => {
+  const requestId = await requestCode(page)
+  const fresh = await context.newPage()
+  let sessionLookups = 0
+  await fresh.route(getSession, (route) => {
+    sessionLookups++
+    return route.fulfill({ json: null })
+  })
+  await fresh.route(VERIFY_CODE, (route) =>
+    route.fulfill({ status: 400, json: EXPIRED })
+  )
+
+  const verification = fresh.waitForRequest(VERIFY_CODE)
+  await fresh.goto(signInLink(requestId))
+  expect((await verification).headers()['x-maniflare-automatic-sign-in']).toBe(
+    '1'
+  )
+  await expect(fresh.getByText("That sign-in link didn't work.")).toBeVisible()
+  expect(sessionLookups).toBe(0)
+})
+
+test('goes on as the same account and recovers from session changes', async ({
   browser,
   baseURL,
 }) => {
@@ -324,6 +349,10 @@ test('goes on as the same account and confirms an account switch', async ({
     extraHTTPHeaders: { 'cf-connecting-ip': '10.0.2.1' },
   })
   try {
+    const signedOutTab = await current.newPage()
+    await signedOutTab.goto('/sign-in')
+    await expect(signedOutTab.getByLabel('Email')).toBeVisible()
+
     const currentPage = await current.newPage()
     const seen = codesSentTo(currentEmail)
     await requestCodeFromPage(currentPage, currentEmail, next)
@@ -335,12 +364,30 @@ test('goes on as the same account and confirms an account switch', async ({
       .getByRole('button', { name: 'Sign in', exact: true })
       .click()
     await expect(currentPage).toHaveURL(onboarding)
+    const initialSession = await currentPage.request.get(
+      '/api/auth/get-session'
+    )
+    const {
+      session: { id: currentSessionId },
+    } = await initialSession.json()
+    expect(typeof currentSessionId).toBe('string')
+
+    await test.step('a tab loaded signed out sends the signed-in invitee to onboarding', async () => {
+      const headers = await watchVerifications(signedOutTab)
+      expect(await signedOutTab.goto(typedCodeLink)).toBeNull()
+      await expect(signedOutTab).toHaveURL(onboarding)
+      expect(headers).toEqual([])
+      const session = await signedOutTab.request.get('/api/auth/get-session')
+      expect(await session.json()).toMatchObject({
+        session: { id: currentSessionId },
+      })
+      await signedOutTab.close()
+    })
+
     await onboardLinkFixture(currentPage, 'signinfixture', next)
     const cookies = await current.cookies()
 
-    // Typing the code leaves this browser's request behind, and the code is
-    // used: the link in the same email still goes on.
-    await test.step('go on from the link of a typed code', async () => {
+    await test.step('reopen the used link after onboarding', async () => {
       const linkPage = await current.newPage()
       const headers = await watchVerifications(linkPage)
       await linkPage.goto(typedCodeLink)
@@ -349,41 +396,77 @@ test('goes on as the same account and confirms an account switch', async ({
       await linkPage.close()
     })
 
-    const cases = [
+    const cases: {
+      name: string
+      ip: string
+      email?: string
+      verification?: 'confirm' | 'automatic'
+      requestedElsewhere?: boolean
+      change?:
+        | 'lookup-failed'
+        | 'signed-out'
+        | 'switched'
+        | 'unavailable'
+        | 'denied'
+    }[] = [
       {
         name: 'go on as the same account',
-        email: currentEmail,
         ip: '10.0.2.2',
-        confirm: false,
       },
       {
         name: 'go on as the same account from a link requested elsewhere',
-        email: currentEmail,
         ip: '10.0.2.5',
-        confirm: false,
         requestedElsewhere: true,
       },
       {
         name: 'confirm the switch',
         email: switchEmail,
         ip: '10.0.2.3',
-        confirm: true,
+        verification: 'confirm',
       },
       {
         name: 'confirm when the session lookup fails',
-        email: currentEmail,
         ip: '10.0.2.4',
-        confirm: true,
-        sessionUnavailable: true,
+        verification: 'confirm',
+        change: 'lookup-failed',
+      },
+      {
+        name: 'automatically redeem a link requested here if the session ends',
+        ip: '10.0.2.6',
+        verification: 'automatic',
+        change: 'signed-out',
+      },
+      {
+        name: 'confirm a link requested elsewhere if the session ends',
+        ip: '10.0.2.7',
+        verification: 'confirm',
+        requestedElsewhere: true,
+        change: 'signed-out',
+      },
+      {
+        name: 'confirm if the destination check sees a different account',
+        ip: '10.0.2.8',
+        verification: 'confirm',
+        change: 'switched',
+      },
+      {
+        name: 'retry a temporary destination-check failure without using the code',
+        ip: '10.0.2.9',
+        change: 'unavailable',
+      },
+      {
+        name: 'return to the email form if the destination rejects the account',
+        ip: '10.0.2.10',
+        change: 'denied',
       },
     ]
     for (const {
       name,
-      email,
       ip,
-      confirm,
+      email = currentEmail,
+      verification,
       requestedElsewhere,
-      sessionUnavailable,
+      change,
     } of cases) {
       await test.step(name, async () => {
         const requester = await browser.newContext({
@@ -402,15 +485,74 @@ test('goes on as the same account and confirms an account switch', async ({
           await requester.addCookies(cookies)
 
           const linkPage = await requester.newPage()
-          if (sessionUnavailable) {
+          if (change === 'lookup-failed')
+            await linkPage.route(getSession, (route) =>
+              route.fulfill({ status: 503 })
+            )
+          if (change === 'signed-out') {
             await linkPage.route(
-              (url) => url.pathname === '/api/auth/get-session',
-              (route) => route.fulfill({ status: 503 })
+              getSession,
+              async (route) => {
+                const response = await route.fetch()
+                await requester.clearCookies({ name: /session_token$/ })
+                await route.fulfill({ response })
+              },
+              { times: 1 }
             )
           }
+          if (change === 'switched') {
+            await linkPage.route(
+              me,
+              (route) =>
+                route.fulfill({
+                  json: { id: 'different-user' },
+                }),
+              { times: 1 }
+            )
+          }
+          if (change === 'unavailable') {
+            await linkPage.route(
+              me,
+              (route) =>
+                route.fulfill({
+                  status: 503,
+                  json: { message: 'Membership check unavailable' },
+                }),
+              { times: 1 }
+            )
+          }
+          if (change === 'denied') {
+            await linkPage.route(
+              me,
+              (route) =>
+                route.fulfill({
+                  status: 403,
+                  json: { message: 'This account is deactivated' },
+                }),
+              { times: 1 }
+            )
+          }
+
           const headers = await watchVerifications(linkPage)
           await linkPage.goto(link)
-          if (confirm) {
+          if (change === 'denied') {
+            await expect(
+              linkPage.getByText('This account is deactivated')
+            ).toBeVisible()
+            await expect(linkPage.getByLabel('Email')).toHaveValue(email)
+            expect(headers).toEqual([])
+            return
+          }
+          if (change === 'unavailable') {
+            await expect(
+              linkPage.getByText('Membership check unavailable')
+            ).toBeVisible()
+            expect(headers).toEqual([])
+            await linkPage
+              .getByRole('button', { name: 'Continue', exact: true })
+              .click()
+          }
+          if (verification === 'confirm') {
             const button = linkPage.getByRole('button', {
               name: `Sign in as ${email}`,
             })
@@ -421,10 +563,14 @@ test('goes on as the same account and confirms an account switch', async ({
           await expect(linkPage).toHaveURL(
             email === switchEmail ? onboarding : next
           )
-          // The same account goes on with the session it has.
-          expect(headers).toEqual(confirm ? [undefined] : [])
-          const session = await linkPage.request.get('/api/auth/get-session')
-          expect(await session.json()).toMatchObject({ user: { email } })
+          const expectedHeaders = { confirm: [undefined], automatic: ['1'] }
+          expect(headers).toEqual(
+            verification ? expectedHeaders[verification] : []
+          )
+          const response = await linkPage.request.get('/api/auth/get-session')
+          const session = await response.json()
+          expect(session).toMatchObject({ user: { email } })
+          if (!verification) expect(session.session.id).toBe(currentSessionId)
           if (email === switchEmail)
             await onboardLinkFixture(linkPage, 'switchfixture', next)
         } finally {

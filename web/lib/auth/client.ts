@@ -4,7 +4,7 @@ import {
   emailOTPClient,
 } from 'better-auth/client/plugins'
 
-import { isOnboardingError } from 'common/api/utils'
+import { APIError, isOnboardingError } from 'common/api/utils'
 import {
   onboardingPath,
   safeNext,
@@ -110,8 +110,9 @@ const REJECTED_CODE_ERRORS: string[] = [
   EMAIL_OTP_ERROR_CODES.TOO_MANY_ATTEMPTS.code,
 ]
 
-/** This browser's session, next to the account a sign-in link is for. */
-export type LinkSession = 'none' | 'same-account' | 'other-account' | 'unknown'
+type LinkSession =
+  | { kind: 'same-account'; userId: string }
+  | { kind: 'none' | 'other-account' | 'unknown' }
 
 /**
  * Reads the current browser session before acting on a sign-in link. The
@@ -121,17 +122,22 @@ export async function sessionForLink(email: string): Promise<LinkSession> {
   try {
     const { data, error } = await authClient().getSession({
       query: { disableCookieCache: true, disableRefresh: true },
-      fetchOptions: { cache: 'no-store', jsonParser: JSON.parse, timeout: 5000 },
+      fetchOptions: {
+        cache: 'no-store',
+        jsonParser: JSON.parse,
+        timeout: 5000,
+      },
     })
-    if (error) return 'unknown'
-    if (data === null) return 'none'
-    const sessionEmail = data?.user?.email
-    if (typeof sessionEmail !== 'string') return 'unknown'
-    return sessionEmail.trim().toLowerCase() === email.trim().toLowerCase()
-      ? 'same-account'
-      : 'other-account'
+    if (error) return { kind: 'unknown' }
+    if (data === null) return { kind: 'none' }
+    const user = data?.user
+    if (typeof user?.email !== 'string' || typeof user.id !== 'string')
+      return { kind: 'unknown' }
+    return user.email.trim().toLowerCase() === email.trim().toLowerCase()
+      ? { kind: 'same-account', userId: user.id }
+      : { kind: 'other-account' }
   } catch {
-    return 'unknown'
+    return { kind: 'unknown' }
   }
 }
 
@@ -235,12 +241,47 @@ export async function leaveDeadSession() {
 
 /** Resolves the next page against the session the API actually accepts. */
 export async function signedInDestination(next: unknown, signal?: AbortSignal) {
+  return (await resolveSignedInDestination(next, signal)).path
+}
+
+type LinkDestination =
+  | Exclude<LinkSession, { kind: 'same-account' }>
+  | { kind: 'ready'; path: string }
+  | { kind: 'denied'; message: string }
+
+/** A same-account link can continue only with the account it matched. */
+export async function destinationForLink(
+  email: string,
+  userId: string,
+  next: string
+): Promise<LinkDestination> {
   try {
-    await api('me', {}, { cache: 'no-store', signal })
-    return safeNext(next)
-  } catch (e) {
-    if (isOnboardingError(e)) return onboardingPath(next)
-    throw e
+    const destination = await resolveSignedInDestination(next)
+    const ready = { kind: 'ready', path: destination.path } as const
+    if (destination.kind === 'member')
+      return destination.userId === userId ? ready : { kind: 'other-account' }
+
+    // The onboarding response does not identify the invitee.
+    const session = await sessionForLink(email)
+    if (session.kind !== 'same-account') return session
+    return session.userId === userId ? ready : { kind: 'other-account' }
+  } catch (error) {
+    if (error instanceof APIError) {
+      if (error.code === 401) return { kind: 'none' }
+      if (error.code === 403) return { kind: 'denied', message: error.message }
+    }
+    throw error
+  }
+}
+
+async function resolveSignedInDestination(next: unknown, signal?: AbortSignal) {
+  try {
+    const user = await api('me', {}, { cache: 'no-store', signal })
+    return { kind: 'member', path: safeNext(next), userId: user.id } as const
+  } catch (error) {
+    if (isOnboardingError(error))
+      return { kind: 'invitee', path: onboardingPath(next) } as const
+    throw error
   }
 }
 

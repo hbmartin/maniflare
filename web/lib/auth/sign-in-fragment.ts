@@ -30,7 +30,8 @@ export function takeSignInFragment() {
   delete window.__maniflareSignInFragment
   const { pathname, search, hash } = window.location
   const hasCode = new URLSearchParams(hash.slice(1)).has('code')
-  if (!hasCode && !initial) return
+  const fragment = hasCode ? hash : initial
+  if (!fragment) return
 
   const state = window.history.state
   window.history.replaceState(
@@ -44,5 +45,5 @@ export function takeSignInFragment() {
     '',
     pathname + search + (hasCode ? '' : hash)
   )
-  return hasCode ? hash : initial
+  return { fragment, fromDocument: !hasCode }
 }
