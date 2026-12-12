@@ -4,19 +4,18 @@ import { STONK_NO, STONK_YES } from 'common/stonk'
 import { floatingEqual } from './math'
 import { numberFormat } from './intl'
 
-const formatter = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  maximumFractionDigits: 0,
-  minimumFractionDigits: 0,
-})
-
-const formatterWithFraction = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  maximumFractionDigits: 2,
-  minimumFractionDigits: 2,
-})
+// Built on first use, not when the module loads: the first Intl formatter in
+// a fresh Worker isolate costs tens of milliseconds, which every cold start
+// paid here, even for API requests that format no money.
+const usd = (fractionDigits: number) =>
+  numberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: fractionDigits,
+    minimumFractionDigits: fractionDigits,
+  })
+const formatter = { format: (n: number) => usd(0).format(n) }
+const formatterWithFraction = { format: (n: number) => usd(2).format(n) }
 
 export const SWEEPIES_MONIKER = '𝕊'
 
