@@ -1,20 +1,24 @@
-import { useEffect } from 'react'
-import { getGroupFromSlug } from 'web/lib/api/groups'
-import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
-import { Group } from 'common/group'
+import { parseAsString, useQueryState } from 'nuqs'
 
-export const useTopicFromRouter = (topicSlug: string | undefined) => {
-  const [categoryFromRouter, setCategoryFromRouter] =
-    usePersistentInMemoryState<Group | undefined>(
-      undefined,
-      'categoryFromRouter'
-    )
-  useEffect(() => {
-    if (topicSlug)
-      getGroupFromSlug(topicSlug).then((g) =>
-        setCategoryFromRouter(g ?? undefined)
-      )
-    else setCategoryFromRouter(undefined)
-  }, [topicSlug])
-  return categoryFromRouter
+import { TOPIC_KEY } from 'common/group'
+import { useAsyncData } from 'web/hooks/use-async-data'
+import { getGroupFromSlug } from 'web/lib/api/groups'
+
+export function useTopicFromRouter() {
+  const [topicSlug, setTopicSlug] = useQueryState(TOPIC_KEY, parseAsString)
+  const topic = useAsyncData(topicSlug || undefined, async (slug) => {
+    try {
+      return (await getGroupFromSlug(slug)) ?? undefined
+    } catch (error) {
+      console.error('Could not load the selected topic', error)
+      return undefined
+    }
+  })
+
+  return {
+    topicSlug,
+    setTopicSlug,
+    topic: topic ?? undefined,
+    topicLoading: !!topicSlug && topic === null,
+  }
 }

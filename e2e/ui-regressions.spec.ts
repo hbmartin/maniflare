@@ -14,6 +14,7 @@ const visitorAddresses = {
   headers: '10.0.2.5',
   'sign-out': '10.0.2.6',
   'profile-viewer': '10.0.2.7',
+  'topic-urls': '10.0.2.8',
 }
 
 async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
@@ -66,6 +67,80 @@ function latch() {
   })
   return { ready, release }
 }
+
+test('keeps Live and Leaderboards in sync with the topic URL', async ({
+  page,
+}) => {
+  await signIn(page, 'topic-urls')
+  await join(page, 'topic-urls')
+  const slowTopic = latch()
+  await page.route('**/api/v0/group/slow?*', async (route) => {
+    await slowTopic.ready
+    await route.fulfill({
+      json: { id: 'slow-id', slug: 'slow', name: 'Slow topic' },
+    })
+  })
+  await page.route('**/api/v0/group/fast?*', (route) =>
+    route.fulfill({
+      json: { id: 'fast-id', slug: 'fast', name: 'Fast topic' },
+    })
+  )
+  try {
+    const pending = page.waitForRequest((request) =>
+      new URL(request.url()).pathname.endsWith('/group/slow')
+    )
+    await page.goto('/live?topic=slow&extra=a&extra=b#activity')
+    await pending
+    await page.evaluate(async () => {
+      const { next } = window as Window & {
+        next?: {
+          router: {
+            replace: (
+              href: string,
+              as: undefined,
+              options: { shallow: boolean; scroll: boolean }
+            ) => Promise<boolean>
+          }
+        }
+      }
+      if (!next) throw new Error('Next.js Pages Router did not start')
+      await next.router.replace(
+        '/live?topic=fast&extra=a&extra=b#activity',
+        undefined,
+        { shallow: true, scroll: false }
+      )
+    })
+    await expect(page.getByText('Fast topic activity feed')).toBeVisible()
+    const finished = page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith('/group/slow')
+    )
+    slowTopic.release()
+    await (await finished).finished()
+    await expect(page.getByText('Fast topic activity feed')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Clear topic filter' }).click()
+    await expect(page).toHaveURL(
+      (url) =>
+        !url.searchParams.has('topic') &&
+        url.searchParams.getAll('extra').join(',') === 'a,b' &&
+        url.hash === '#activity'
+    )
+    await expect(page.getByText('Site activity feed')).toBeVisible()
+
+    const ranks = page.waitForRequest((request) => {
+      const url = new URL(request.url())
+      return (
+        url.pathname === '/api/v0/leaderboard' &&
+        url.searchParams.get('groupId') === 'fast-id'
+      )
+    })
+    await page.goto('/leaderboards?topic=fast')
+    await ranks
+    await expect(page).toHaveURL(/\/leaderboards\?topic=fast$/)
+  } finally {
+    slowTopic.release()
+  }
+})
 
 test('opens Account from a missing profile on desktop and mobile', async ({
   page,
