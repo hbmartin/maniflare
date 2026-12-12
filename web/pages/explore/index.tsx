@@ -9,7 +9,7 @@ import { useUser } from 'web/hooks/use-user'
 export function ExploreContent(props: { render: boolean }) {
   const { render } = props
   const user = useUser()
-  useSaveScroll('explore', true)
+  useSaveScroll('explore')
 
   if (!render) return null
   if (user === undefined) {

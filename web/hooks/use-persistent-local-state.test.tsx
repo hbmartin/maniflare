@@ -10,6 +10,7 @@ import {
   flushPersistentLocalState,
   getPersistentLocalState,
   removePersistentLocalState,
+  setPersistentLocalState,
 } from 'web/lib/util/persistent-local'
 
 let roots: Root[] = []
@@ -28,10 +29,12 @@ function Probe<T>(props: {
   renders?: Seen<T>[]
   setters?: Setter<T>[]
   onMount?: (set: Setter<T>) => void
+  immediate?: boolean
 }) {
   const [value, setValue, ready] = usePersistentLocalState(
     props.initial,
-    props.storeKey
+    props.storeKey,
+    { immediate: props.immediate }
   )
   props.renders?.push({ value, ready })
   props.setters?.push(setValue)
@@ -197,17 +200,36 @@ test("a value that can't be saved doesn't keep others from saving", () => {
   assert.equal(stored('fine'), '"y"')
 })
 
-test('an update that changes nothing here still writes over another mount', () => {
-  // Two notification hooks keep the latest time they've seen. The other one
-  // saved 200; this one's response tops out at 100, which it already has.
+test('a no-op updater preserves a value written by another mount', () => {
   const mine: Setter<number>[] = []
   const other: Setter<number>[] = []
   mount(<Probe initial={100} storeKey="cursor" setters={mine} />)
   mount(<Probe initial={100} storeKey="cursor" setters={other} />)
   act(() => other[0](200))
   act(() => mine[0]((prev) => Math.max(prev, 100)))
-  // It saved its list as well, so the time it saves must go with that list.
-  assert.equal(getPersistentLocalState('cursor'), 100)
+  assert.equal(getPersistentLocalState('cursor'), 200)
+})
+
+test('the later immediate preference wins without waiting for unrelated writes', () => {
+  const first: Setter<boolean>[] = []
+  const second: Setter<boolean>[] = []
+  mount(
+    <Probe initial={false} storeKey="preference" setters={first} immediate />
+  )
+  mount(
+    <Probe initial={false} storeKey="preference" setters={second} immediate />
+  )
+  setPersistentLocalState('unrelated', 1)
+
+  act(() => first[0](true))
+  assert.equal(stored('preference'), 'true')
+  act(() => second[0](false))
+  assert.equal(stored('preference'), 'false')
+  assert.equal(stored('unrelated'), null)
+
+  flushPersistentLocalState()
+  assert.equal(stored('preference'), 'false')
+  assert.equal(stored('unrelated'), '1')
 })
 
 test("setting the value it already has wins over another tab's", () => {

@@ -6,6 +6,7 @@ import { Dispatch, SetStateAction, useEffect, useMemo, useRef } from 'react'
 import { useApiSubscription } from './use-api-subscription'
 import { useEffectCheckEquality } from './use-effect-check-equality'
 import { usePersistentInMemoryState } from './use-persistent-in-memory-state'
+import { useRequestGeneration } from './use-request-generation'
 
 export function useBetsOnce(
   api: (params: APIParams<'bets'>) => Promise<APIResponse<'bets'>>,
@@ -57,18 +58,16 @@ export const useContractBets = (
   }
 
   const isPageVisible = useIsPageVisible()
+  const requestKey = JSON.stringify([optionsKey, enabled, isPageVisible])
+  const generation = useRequestGeneration(requestKey)
 
   useEffect(() => {
     if (!isPageVisible || !enabled) return
-    // A response for options since changed would land under the new key.
-    let cancelled = false
+    const request = generation.current
     api(apiOptions).then((bets) => {
-      if (!cancelled) addBets(bets)
+      if (request === generation.current) addBets(bets)
     })
-    return () => {
-      cancelled = true
-    }
-  }, [optionsKey, enabled, isPageVisible])
+  }, [requestKey])
 
   useApiSubscription({
     topics: [`contract/${contractId}/new-bet`],
@@ -216,18 +215,17 @@ export const useUnfilledBets = (
   }
 
   const isPageVisible = useIsPageVisible()
+  const requestKey = JSON.stringify([contractId, enabled, isPageVisible])
+  const generation = useRequestGeneration(requestKey)
 
   useEffect(() => {
     if (!enabled) return
-    let cancelled = false
+    const request = generation.current
     api({ contractId, kinds: 'open-limit', order: 'asc' }).then((bets) => {
-      // Reset bets instead of adding to existing, since we want to exclude those recently filled/cancelled.
-      if (!cancelled) setBets(bets as LimitBet[])
+      // Reset bets to exclude recently filled and cancelled orders.
+      if (request === generation.current) setBets(bets as LimitBet[])
     })
-    return () => {
-      cancelled = true
-    }
-  }, [enabled, contractId, isPageVisible])
+  }, [requestKey])
 
   useApiSubscription({
     enabled,
@@ -273,23 +271,22 @@ const useUserBalances = (
   ) => Promise<APIResponse<'users/by-id/balance'>>,
   useIsPageVisible: () => boolean
 ) => {
+  const idsKey = JSON.stringify(userIds)
   const [users, setUsers] = usePersistentInMemoryState<UserBalance[]>(
     [],
-    `user-balances-${userIds.join('-')}`
+    `user-balances-${idsKey}`
   )
   const isPageVisible = useIsPageVisible()
+  const requestKey = JSON.stringify([idsKey, isPageVisible])
+  const generation = useRequestGeneration(requestKey)
 
-  // Load initial data
   useEffect(() => {
     if (!userIds.length || !isPageVisible) return
-    let cancelled = false
+    const request = generation.current
     api({ ids: userIds }).then((users) => {
-      if (!cancelled) setUsers(users)
+      if (request === generation.current) setUsers(users)
     })
-    return () => {
-      cancelled = true
-    }
-  }, [userIds.join(','), isPageVisible])
+  }, [requestKey])
 
   // Subscribe to updates
   useApiSubscription({

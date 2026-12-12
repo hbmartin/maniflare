@@ -23,7 +23,7 @@ export const getUserLimitOrdersWithContracts: APIHandler<
     `select * from contract_bets
     where user_id = $1
       and (
-        ($2 and expires_at < $5)
+        ($2 and expires_at <= $5)
         or (not $2 and (expires_at > $5 or expires_at is null))
       )
       and (

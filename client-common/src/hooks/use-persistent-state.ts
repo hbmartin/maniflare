@@ -29,11 +29,9 @@ type Entry<T> = { key: string; value: T; loaded: boolean }
  *
  * The setter has a stable identity, works out the next value outside React
  * (so an updater runs once and can't be replayed), and writes it to the
- * backend straight away. Setting the value this component already has
- * doesn't render again, but is still written: another component or tab may
- * have written something else since, and the latest set must win. Once the
- * component unmounts, setting does nothing, so a request that lands late
- * can't overwrite what a newer mount has saved.
+ * backend straight away. An explicit value is written even if it already
+ * matches this component's state. An updater that returns the same value
+ * skips the write and render. Sets after unmount are ignored.
  */
 export function usePersistentState<T>(
   initialValue: T,
@@ -85,9 +83,12 @@ export function usePersistentState<T>(
         : current.loaded
         ? current.value
         : readOr(backend, key, current.value)
-    const value = isFunction(next) ? next(prev) : next
+    const update = isFunction(next)
+    const value = update ? next(prev) : next
+    const unchanged = Object.is(value, prev)
+    if (update && unchanged) return
     backend.write(key, value)
-    if (Object.is(value, prev)) return
+    if (unchanged) return
     unrendered.current = { key, value }
     setEntry({ key, value, loaded: true })
   })

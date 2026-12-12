@@ -23,13 +23,16 @@ export function flushPersistentLocalState() {
   for (const key of Object.keys(unwritten)) {
     const { value } = unwritten[key]
     delete unwritten[key]
-    try {
-      if (value === undefined) safeLocalStorage?.removeItem(key)
-      else safeLocalStorage?.setItem(key, JSON.stringify(value))
-    } catch (e) {
-      // One value that can't be saved mustn't keep the others from it.
-      console.warn(`Couldn't save ${key} to local storage`, e)
-    }
+    writeToStorage(key, value)
+  }
+}
+
+function writeToStorage(key: string, value: unknown) {
+  try {
+    if (value === undefined) safeLocalStorage?.removeItem(key)
+    else safeLocalStorage?.setItem(key, JSON.stringify(value))
+  } catch (e) {
+    console.warn(`Couldn't save ${key} to local storage`, e)
   }
 }
 
@@ -63,6 +66,14 @@ export const persistentLocalBackend: PersistentBackend = {
     listenForLeaving()
     if (writeTimer === undefined)
       writeTimer = setTimeout(flushPersistentLocalState, WRITE_DELAY_MS)
+  },
+}
+
+export const immediateLocalBackend: PersistentBackend = {
+  read: persistentLocalBackend.read,
+  write: (key, value) => {
+    delete unwritten[key]
+    writeToStorage(key, value)
   },
 }
 

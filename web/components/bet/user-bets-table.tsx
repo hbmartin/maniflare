@@ -6,6 +6,7 @@ import {
   ArrowSmUpIcon,
   ChevronDownIcon,
 } from '@heroicons/react/solid'
+import { clearAPIGetterCache } from 'client-common/hooks/use-api-getter'
 import { useContractBets } from 'client-common/hooks/use-bets'
 import { useEvent } from 'client-common/hooks/use-event'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
@@ -103,10 +104,21 @@ export function UserBetsTable(props: { user: User }) {
     BetSort[]
   >(['value', 'position', 'priceDiff'], 'bets-visible-columns-1')
 
-  const [showLimitOrders, setShowLimitOrders] = usePersistentLocalState(
+  const [legacyShowLimitOrders] = usePersistentLocalState(
     false,
     'show-limit-orders-view'
   )
+  const [legacyFilter] = usePersistentLocalState<BetFilter>(
+    'open',
+    'bets-list-filter'
+  )
+  const [view, setView] = usePersistentLocalState<
+    { showLimitOrders: boolean; filter: BetFilter } | undefined
+  >(undefined, 'portfolio-bet-view', { immediate: true })
+  const { showLimitOrders, filter } = view ?? {
+    showLimitOrders: legacyShowLimitOrders || legacyFilter === 'limit_bet',
+    filter: legacyFilter === 'limit_bet' ? 'open' : legacyFilter,
+  }
   type LimitOrderFilter = 'active' | 'filled' | 'expired' | 'cancelled'
   // Add state for showing different order types
   const [orderFilter, setOrderFilter] =
@@ -114,7 +126,13 @@ export function UserBetsTable(props: { user: User }) {
       'active',
       'limit-orders-filter'
     )
+  const invalidateLimitOrders = () =>
+    clearAPIGetterCache(
+      'get-user-limit-orders-with-contracts',
+      (params) => params.userId === user.id
+    )
   const updateOrderFilter = (newFilter: LimitOrderFilter) => {
+    invalidateLimitOrders()
     setOrderFilter(orderFilter === newFilter ? 'active' : newFilter)
   }
 
@@ -148,28 +166,15 @@ export function UserBetsTable(props: { user: User }) {
     }
   }, [user.id, isAuth, setMetricsByContract, setContracts])
 
-  const [filter, setFilter] = usePersistentLocalState<BetFilter>(
-    'open',
-    'bets-list-filter'
-  )
-
-  // Remove limit_bet filter
-  useEffect(() => {
-    if (filter === 'limit_bet') {
-      setShowLimitOrders(true)
-    }
-  }, [filter])
-
   const [query, setQuery] = usePersistentQueryState('b', '')
 
   const onSetFilter = (f: BetFilter | 'limit_orders') => {
     if (f === 'limit_orders') {
-      setShowLimitOrders(true)
+      invalidateLimitOrders()
+      setView({ showLimitOrders: true, filter })
       return
     }
-    // When selecting any other filter, turn off limit orders view
-    setShowLimitOrders(false)
-    setFilter(f as BetFilter)
+    setView({ showLimitOrders: false, filter: f })
   }
 
   const nullableMetricsByContract = useMemo(() => {

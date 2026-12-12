@@ -1,34 +1,16 @@
 import { useEffect } from 'react'
-import { debounce } from 'lodash'
-import { safeLocalStorage } from 'web/lib/util/local'
-import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 
-export const useSaveScroll = (
-  locationKey: string,
-  clearWhenMemoryClears?: boolean
-) => {
-  const key = `${locationKey}-scroll`
-  const [savedInMemory, setSavedInMemory] = usePersistentInMemoryState(
-    false,
-    key
-  )
+const scrollPositions = new Map<string, number>()
+
+export const useSaveScroll = (locationKey: string) => {
   useEffect(() => {
-    const onScroll = debounce(() => {
-      safeLocalStorage?.setItem(key, window.scrollY.toString())
-      setSavedInMemory(true)
-    }, 100)
-    window.addEventListener('scroll', onScroll)
+    const scrollY = scrollPositions.get(locationKey)
+    if (scrollY !== undefined) window.scrollTo(0, scrollY)
+
+    const onScroll = () => {
+      scrollPositions.set(locationKey, window.scrollY)
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
     return () => window.removeEventListener('scroll', onScroll)
-  }, [])
-
-  useEffect(() => {
-    const scrollY = safeLocalStorage?.getItem(key)
-    if (scrollY && !savedInMemory && clearWhenMemoryClears) {
-      safeLocalStorage?.removeItem(key)
-      return
-    }
-    if (scrollY) {
-      window.scrollTo(0, parseInt(scrollY))
-    }
-  }, [])
+  }, [locationKey])
 }

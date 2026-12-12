@@ -1,6 +1,9 @@
 import { usePersistentState } from 'client-common/hooks/use-persistent-state'
 import { useIsHydrated } from 'web/hooks/use-is-client'
-import { persistentLocalBackend } from 'web/lib/util/persistent-local'
+import {
+  immediateLocalBackend,
+  persistentLocalBackend,
+} from 'web/lib/util/persistent-local'
 
 export {
   getPersistentLocalState,
@@ -16,6 +19,16 @@ export {
  * The server can't see localStorage, so while hydrating this shows
  * `initialValue` with `ready` false. The stored value and `ready: true` then
  * arrive in the same render. Components mounted later get both at once.
+ * Use immediate writes for preferences selected in multiple tabs.
  */
-export const usePersistentLocalState = <T>(initialValue: T, key: string) =>
-  usePersistentState(initialValue, key, persistentLocalBackend, useIsHydrated())
+export const usePersistentLocalState = <T>(
+  initialValue: T,
+  key: string,
+  options?: { immediate?: boolean }
+) =>
+  usePersistentState(
+    initialValue,
+    key,
+    options?.immediate ? immediateLocalBackend : persistentLocalBackend,
+    useIsHydrated()
+  )
