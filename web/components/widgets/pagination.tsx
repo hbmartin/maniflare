@@ -2,10 +2,7 @@ import clsx from 'clsx'
 import { Spacer } from '../layout/spacer'
 import { Row } from '../layout/row'
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/solid'
-import { useEffect } from 'react'
 import { range } from 'lodash'
-import { usePathname, useRouter } from 'next/navigation'
-import { useDefinedSearchParams } from 'web/hooks/use-defined-search-params'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { buttonClass } from 'web/components/buttons/button'
 export const PAGE_ELLIPSES = '...'
@@ -50,29 +47,8 @@ export function Pagination(props: {
   totalItems: number
   setPage: (page: number) => void
   className?: string
-  savePageToQuery?: boolean
 }) {
-  const { page, pageSize, totalItems, setPage, className, savePageToQuery } =
-    props
-  const router = useRouter()
-  const { searchParams, createQueryString } = useDefinedSearchParams()
-  const pathname = usePathname()
-
-  useEffect(() => {
-    if (!savePageToQuery) return
-    const p = searchParams.get('p')
-    if (p && page !== parseInt(p as string)) {
-      setPage(parseInt(p as string))
-    } else if (!p && page !== 0) {
-      setPage(0)
-    }
-  }, [searchParams])
-
-  const onClick = (page: number) => {
-    if (savePageToQuery) {
-      router.push(pathname + '?' + createQueryString('p', page.toString()))
-    } else setPage(page)
-  }
+  const { page, pageSize, totalItems, setPage, className } = props
 
   const maxPage = Math.ceil(totalItems / pageSize) - 1
 
@@ -91,7 +67,7 @@ export function Pagination(props: {
         <PaginationArrow
           onClick={(e) => {
             e?.stopPropagation()
-            onClick(page - 1)
+            setPage(page - 1)
           }}
           disabled={page <= 0}
           nextOrPrev="prev"
@@ -105,7 +81,7 @@ export function Pagination(props: {
                   : pageNumber
               }
               pageNumber={pageNumber}
-              setPage={onClick}
+              setPage={setPage}
               page={page}
             />
           ))}
@@ -113,7 +89,7 @@ export function Pagination(props: {
         <PaginationArrow
           onClick={(e) => {
             e?.stopPropagation()
-            onClick(page + 1)
+            setPage(page + 1)
           }}
           disabled={page >= maxPage}
           nextOrPrev="next"

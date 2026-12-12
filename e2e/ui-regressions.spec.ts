@@ -15,6 +15,7 @@ const visitorAddresses = {
   'sign-out': '10.0.2.6',
   'profile-viewer': '10.0.2.7',
   'topic-urls': '10.0.2.8',
+  'query-navigation': '10.0.2.9',
 }
 
 async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
@@ -140,6 +141,104 @@ test('keeps Live and Leaderboards in sync with the topic URL', async ({
   } finally {
     slowTopic.release()
   }
+})
+
+test('preserves sibling parameters and history for profile and notification controls', async ({
+  page,
+}) => {
+  await signIn(page, 'query-navigation')
+  const { id: userId, username } = await join(page, 'query-navigation')
+  const market = await createMarket(
+    page,
+    'Will query navigation retain this trade?'
+  )
+  const bet = await page.request.post('/api/v0/bet', {
+    data: { contractId: market.id, outcome: 'YES', amount: 20 },
+  })
+  expect(bet.ok(), await bet.text()).toBe(true)
+
+  await page.goto(`/${username}?tab=trades&b=100%25&extra=kept#profile`)
+  const betSearch = page.getByPlaceholder('Search your bets')
+  await expect(betSearch).toHaveValue('100%')
+  const pageDataRequests: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (
+      url.pathname.startsWith('/_next/data/') &&
+      url.pathname.endsWith(`/${username}.json`) &&
+      (url.searchParams.has('b') || url.searchParams.has('tab'))
+    ) {
+      pageDataRequests.push(url.pathname)
+    }
+  })
+  await betSearch.fill('query navigation')
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === `/${username}` &&
+      url.searchParams.get('tab') === 'trades' &&
+      url.searchParams.get('b') === 'query navigation' &&
+      url.searchParams.get('extra') === 'kept' &&
+      url.hash === '#profile'
+  )
+  await expect(
+    page
+      .getByRole('tabpanel', { name: 'Trades' })
+      .getByText('Will query navigation retain this trade?', { exact: true })
+  ).toBeVisible()
+  await page.getByRole('tab', { name: 'Achievements' }).click()
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get('tab') === 'achievements' &&
+      url.searchParams.get('b') === 'query navigation'
+  )
+  expect(pageDataRequests).toEqual([])
+
+  const time = Date.now()
+  await page.route(
+    (url) => url.pathname === '/api/get-notifications',
+    (route) =>
+      route.fulfill({
+        json: Array.from({ length: 31 }, (_, index) => ({
+          id: `notice-${index}`,
+          userId,
+          reason: 'on_new_follow',
+          createdTime: time - index * 1000,
+          isSeen: true,
+          sourceId: `follower-${index}`,
+          sourceType: 'follow',
+          sourceUserName: `Pagination fixture ${index}`,
+          sourceUserUsername: `pagination_${index}`,
+          sourceUserAvatarUrl: '',
+          sourceTitle: `Pagination fixture ${index}`,
+          sourceText: '',
+        })),
+      })
+  )
+  await page.goto('/notifications?tab=general&p=1&extra=kept')
+  const firstItem = page.getByText('Pagination fixture 0', { exact: true })
+  const lastItem = page.getByText('Pagination fixture 30', { exact: true })
+  await expect(lastItem).toBeVisible()
+  await page.reload()
+  await expect(lastItem).toBeVisible()
+  await page.getByRole('button', { name: 'Previous page' }).click()
+  await expect(page).toHaveURL((url) => url.searchParams.get('p') === '0')
+  await expect(firstItem).toBeVisible()
+  await page.goBack()
+  await expect(lastItem).toBeVisible()
+  await page.goForward()
+  await expect(firstItem).toBeVisible()
+  await page.getByRole('tab', { name: 'Settings' }).click()
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get('tab') === 'settings' &&
+      url.searchParams.get('p') === '0' &&
+      url.searchParams.get('extra') === 'kept'
+  )
+  await page.goto('/notifications?p=99')
+  await expect(lastItem).toBeVisible()
+  await expect(page).toHaveURL(/\?p=99$/)
+  await page.goto('/notifications?p=1bad')
+  await expect(firstItem).toBeVisible()
 })
 
 test('opens Account from a missing profile on desktop and mobile', async ({

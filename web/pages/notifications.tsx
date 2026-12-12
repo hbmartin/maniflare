@@ -16,6 +16,7 @@ import { PrivateUser, User } from 'common/user'
 import { maybePluralize } from 'common/util/format'
 import { groupBy, sortBy } from 'lodash'
 import { useRouter } from 'next/router'
+import { createParser, useQueryState } from 'nuqs'
 import { Fragment, ReactNode, useEffect, useMemo, useState } from 'react'
 import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
@@ -38,6 +39,16 @@ import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useRedirectIfSignedOut } from 'web/hooks/use-redirect-if-signed-out'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
+
+const notificationPage = createParser<number>({
+  parse: (value) => {
+    const page = Number(value)
+    return /^\d+$/.test(value) && Number.isSafeInteger(page) ? page : null
+  },
+  serialize: String,
+})
+  .withDefault(0)
+  .withOptions({ history: 'push', scroll: true, clearOnDefault: false })
 
 export default function NotificationsPage() {
   const privateUser = usePrivateUser()
@@ -76,6 +87,8 @@ function NotificationsContent(props: {
   section?: string
 }) {
   const { privateUser, user, section } = props
+  const [requestedPage, setPage] = useQueryState('p', notificationPage)
+  const pagination = { requestedPage, setPage }
   const {
     groupedNotifications,
     pinnedNotifications,
@@ -108,6 +121,7 @@ function NotificationsContent(props: {
               title: 'General',
               content: (
                 <NotificationsList
+                  {...pagination}
                   privateUser={privateUser}
                   groupedNotifications={groupedNotifications}
                   pinnedNotifications={pinnedNotifications}
@@ -130,6 +144,7 @@ function NotificationsContent(props: {
                 ) : undefined,
               content: (
                 <NotificationsList
+                  {...pagination}
                   groupedNotifications={groupedNewMarketNotifications}
                   emptyTitle={
                     "You don't have any new question notifications from followed users, yet. Try following some users to see more."
@@ -142,6 +157,7 @@ function NotificationsContent(props: {
               title: 'Mentions',
               content: (
                 <NotificationsList
+                  {...pagination}
                   groupedNotifications={groupedMentionNotifications}
                   markAllAsSeen={markAllAsSeen}
                 />
@@ -204,7 +220,6 @@ function RenderNotificationGroups(props: {
           pageSize={NOTIFICATIONS_PER_PAGE}
           totalItems={totalItems}
           setPage={setPage}
-          savePageToQuery={true}
         />
       )}
     </>
@@ -212,6 +227,8 @@ function RenderNotificationGroups(props: {
 }
 
 export function NotificationsList(props: {
+  requestedPage: number
+  setPage: (page: number) => void
   groupedNotifications: NotificationGroup[] | undefined
   pinnedNotifications?: Notification[]
   privateUser?: PrivateUser
@@ -226,8 +243,14 @@ export function NotificationsList(props: {
     mostRecentNotification,
     markAllAsSeen,
     pinnedNotifications,
+    requestedPage,
+    setPage,
   } = props
-  const [page, setPage] = useState(0)
+  const lastPage = Math.max(
+    0,
+    Math.ceil((groupedNotifications?.length ?? 0) / NOTIFICATIONS_PER_PAGE) - 1
+  )
+  const page = Math.min(requestedPage, lastPage)
   const user = useUser()
   const [pinnedExpanded, setPinnedExpanded] = usePersistentLocalState(
     true,
