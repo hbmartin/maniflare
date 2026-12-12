@@ -66,6 +66,26 @@ const fakeEnv = (overrides: Partial<Env> = {}) => {
   return { env, sent }
 }
 
+function linkStyles(html: string) {
+  return Object.fromEntries(
+    Array.from(
+      html.matchAll(/<a\s+[^>]*style="([^"]+)"[^>]*>([\s\S]*?)<\/a\s*>/g),
+      ([, styles, label]) => [
+        label.trim(),
+        Object.fromEntries(styles.split(';').map((style) => style.split(':'))),
+      ]
+    )
+  )
+}
+
+function relativeLuminance(hex: string) {
+  const [red, green, blue] = [1, 3, 5].map((offset) => {
+    const srgb = parseInt(hex.slice(offset, offset + 2), 16) / 255
+    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+}
+
 describe('renderEmail', () => {
   it('escapes what users wrote and keeps the links', () => {
     const { html, text } = renderEmail(job(), 'Test Markets')
@@ -82,6 +102,34 @@ describe('renderEmail', () => {
     )
     expect(text).toContain(`Unsubscribe from these emails: ${UNSUBSCRIBE}`)
     expect(text).not.toMatch(/<\/?(p|div|a|table)\b/)
+  })
+
+  it.each([undefined, '  ', 'teal'])('uses default indigo for %j', (color) => {
+    const { html } = renderEmail(job(), 'Test Markets', color)
+    const styles = linkStyles(html)
+    expect(styles['TEST MARKETS'].color).toBe('#4338ca')
+    expect(styles['View market']['background-color']).toBe('#4338ca')
+    expect(styles['Notification settings'].color).toBe('#4338ca')
+  })
+
+  it('keeps brand text and button labels readable with a light accent', () => {
+    const { html } = renderEmail(job(), 'Test Markets', '#ffeb3b')
+    const styles = linkStyles(html)
+    const header = styles['TEST MARKETS'].color
+    const bodyLink =
+      styles['Will &lt;script&gt;alert(1)&lt;/script&gt; run?'].color
+    const button = styles['View market']
+    expect(header).toBe('#595214')
+    expect(bodyLink).toBe(header)
+    expect(button.color).toBe('#ffffff')
+    expect(button['background-color']).toBe('#81771d')
+    const contrast = (light: string, dark: string) =>
+      (relativeLuminance(light) + 0.05) / (relativeLuminance(dark) + 0.05)
+    expect(contrast('#f3f4f6', header)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast('#ffffff', bodyLink)).toBeGreaterThanOrEqual(4.5)
+    expect(
+      contrast(button.color, button['background-color'])
+    ).toBeGreaterThanOrEqual(4.5)
   })
 
   it('lists only the questions given', () => {
@@ -319,6 +367,7 @@ describeSqlite('handleEmailBatch', () => {
       env,
       Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
     )
+
   const withQueue = (send: jest.Mock, publish: jest.Mock) =>
     fakeEnv({
       EMAIL: { send },
@@ -358,6 +407,23 @@ describeSqlite('handleEmailBatch', () => {
       batched.mockRestore()
     }
   }
+
+  it('uses the configured accent when it sends a queued notification', async () => {
+    const queued = message(job())
+    const { env, sent } = fakeEnv({ INSTANCE_ACCENT_COLOR: ' #B00a20 ' })
+    await deliverOne(queued, env)
+
+    expect(queued.acked).toBe(true)
+    expect(sent).toHaveLength(1)
+    const accentText = { color: '#a4091d' }
+    expect(linkStyles(sent[0].html)).toMatchObject({
+      'TEST MARKETS': accentText,
+      'View market': { 'background-color': '#c54c5c', color: '#ffffff' },
+      'Will &lt;script&gt;alert(1)&lt;/script&gt; run?': accentText,
+      'Unsubscribe from these emails': accentText,
+      'Notification settings': accentText,
+    })
+  })
 
   it('retries a queued email when the binding is missing', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})

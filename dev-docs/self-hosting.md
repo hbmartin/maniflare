@@ -193,13 +193,16 @@ the edge rule or resolve the DNS or certificate issue before proceeding.
 Set any of these Worker variables under `vars` in `wrangler.jsonc`. Each
 setting falls back to the instance's default when empty or omitted.
 
-| Variable                | Value                                                                         |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| `INSTANCE_NAME`         | Display name for the site and emails.                                         |
-| `INSTANCE_DESCRIPTION`  | Default page and link-preview description. Individual pages can override it.  |
-| `INSTANCE_LOGO_FILE`    | PNG or WebP filename for sign-in, onboarding and navigation.                  |
-| `INSTANCE_FAVICON_FILE` | PNG or ICO filename for the browser tab.                                      |
-| `INSTANCE_ACCENT_COLOR` | Six-digit hex color such as `#006c67`. The app derives light and dark shades. |
+| Variable                | Value                                                                        |
+| ----------------------- | ---------------------------------------------------------------------------- |
+| `INSTANCE_NAME`         | Display name for the site and emails.                                        |
+| `INSTANCE_DESCRIPTION`  | Default page and link-preview description. Individual pages can override it. |
+| `INSTANCE_LOGO_FILE`    | PNG or WebP filename for sign-in, onboarding and navigation.                 |
+| `INSTANCE_FAVICON_FILE` | PNG or ICO filename for the browser tab.                                     |
+| `INSTANCE_ACCENT_COLOR` | Six-digit hex color such as `#006c67`.                                       |
+
+The site derives light and dark shades from the accent. Emails use the light
+palette for the header, links and buttons.
 
 Upload the files to the R2 bucket bound as `MEDIA`. For a file at
 `branding/community.png`, set the corresponding variable to `community.png`.

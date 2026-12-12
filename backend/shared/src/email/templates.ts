@@ -6,23 +6,28 @@ import { html, type SafeHtml } from './html'
 
 export type EmailData = Record<string, string>
 
-type Body = (data: EmailData, instanceName: string) => SafeHtml
+type EmailBranding = {
+  instanceName: string
+  accentText: string
+  accentButton: string
+}
+
+type Body = (data: EmailData, branding: EmailBranding) => SafeHtml
 
 const INK = '#1f2937'
 const MUTED = '#6b7280'
-const ACCENT = '#4338ca'
 
 const para = (content: SafeHtml | string) =>
   html`<p style="margin:0 0 16px;line-height:1.5">${content}</p>`
 
-const link = (href: string, label: string) =>
-  html`<a href="${href}" style="color:${ACCENT}">${label}</a>`
+const link = (href: string, label: string, color: string) =>
+  html`<a href="${href}" style="color:${color}">${label}</a>`
 
-const button = (href: string, label: string) =>
+const button = (href: string, label: string, background: string) =>
   html`<p style="margin:24px 0">
     <a
       href="${href}"
-      style="background:${ACCENT};color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px;display:inline-block;font-weight:600"
+      style="background-color:${background};color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px;display:inline-block;font-weight:600"
       >${label}</a
     >
   </p>`
@@ -44,11 +49,11 @@ const numbered = (data: EmailData, field: (i: number) => string, max: number) =>
 export const TEMPLATES = {
   // The link signs in with the code; the code is for typing on another
   // device. Using either uses up both.
-  'sign-in-code': ({ code, url, minutes }) =>
+  'sign-in-code': ({ code, url, minutes }, { accentButton }) =>
     html`${para(
         `Open this link to sign in. If you open it in a different browser, confirm your account on the sign-in page.`
       )}
-      ${button(url, 'Sign in')}
+      ${button(url, 'Sign in', accentButton)}
       ${para(`Or enter this code on the sign-in page:`)}
       <p
         style="margin:0 0 16px;font-size:28px;font-weight:700;letter-spacing:4px"
@@ -59,7 +64,7 @@ export const TEMPLATES = {
         `The link and the code work once, in the next ${minutes} minutes. If you didn't ask for them, you can ignore this email.`
       )}`,
 
-  invitation: ({ signInUrl, inviterName }, instanceName) =>
+  invitation: ({ signInUrl, inviterName }, { instanceName, accentButton }) =>
     html`${para(
       inviterName
         ? `${inviterName} invited you to join ${instanceName}, a prediction market for its members.`
@@ -68,29 +73,32 @@ export const TEMPLATES = {
     ${para(
       `Sign in with this email address. The first time, you'll pick a username.`
     )}
-    ${button(signInUrl, 'Sign in')}`,
+    ${button(signInUrl, 'Sign in', accentButton)}`,
 
-  'market-close': ({ name, question, volume, url }) =>
+  'market-close': (
+    { name, question, volume, url },
+    { accentText, accentButton }
+  ) =>
     html`${para(greeting(name))}
     ${para(
-      html`Your question ${link(url, question)} has closed. It attracted
-      ${volume} in trades.`
+      html`Your question ${link(url, question, accentText)} has closed. It
+      attracted ${volume} in trades.`
     )}
     ${para(
       `If you know the answer, please resolve it. If it closed too early, extend its close time to reopen trading.`
     )}
-    ${button(url, 'View question')}`,
+    ${button(url, 'View question', accentButton)}`,
 
-  'market-answer': ({ name, answer, marketUrl }) =>
+  'market-answer': ({ name, answer, marketUrl }, { accentButton }) =>
     html`${para(`${name} added an answer:`)} ${quote(answer)}
-    ${button(marketUrl, 'View answer')}`,
+    ${button(marketUrl, 'View answer', accentButton)}`,
 
-  'new-unique-traders': (data) =>
+  'new-unique-traders': (data, { accentText, accentButton }) =>
     html`${para(greeting(data.name))}
       ${para(
-        html`Your question ${link(data.marketUrl, data.marketTitle)} now has
-        ${data.totalPredictors} traders, ${data.newPredictors} of them new. The
-        newest:`
+        html`Your question ${link(data.marketUrl, data.marketTitle, accentText)}
+        now has ${data.totalPredictors} traders, ${data.newPredictors} of them
+        new. The newest:`
       )}
       <ul style="margin:0 0 16px;padding-left:20px;line-height:1.6">
         ${numbered(data, (i) => `bettor${i}Name`, 5).map(
@@ -100,42 +108,45 @@ export const TEMPLATES = {
             </li>`
         )}
       </ul>
-      ${button(data.marketUrl, 'View question')}`,
+      ${button(data.marketUrl, 'View question', accentButton)}`,
 
-  'market-resolved-bulk': (data) =>
+  'market-resolved-bulk': (data, { accentText, accentButton }) =>
     html`${para(greeting(data.name))}
     ${para(
-      html`${data.creatorName}'s question ${link(data.url, data.question)}
-        resolved <b>${data.outcome}</b>.`
+      html`${data.creatorName}'s question
+        ${link(data.url, data.question, accentText)} resolved
+        <b>${data.outcome}</b>.`
     )}
     ${para(`You put in ${data.investment}. Your payout is ${data.payout}.`)}
-    ${button(data.url, 'View market')}`,
+    ${button(data.url, 'View market', accentButton)}`,
 
-  'market-resolved-no-bets-bulk': (data) =>
+  'market-resolved-no-bets-bulk': (data, { accentText, accentButton }) =>
     html`${para(greeting(data.name))}
     ${para(
-      html`${data.creatorName}'s question ${link(data.url, data.question)},
-        which you follow, resolved <b>${data.outcome}</b>.`
+      html`${data.creatorName}'s question
+        ${link(data.url, data.question, accentText)}, which you follow, resolved
+        <b>${data.outcome}</b>.`
     )}
-    ${button(data.url, 'View market')}`,
+    ${button(data.url, 'View market', accentButton)}`,
 
-  'market-comment-bulk': (data) =>
+  'market-comment-bulk': (data, { accentButton }) =>
     html`${para(
       data.betDescription
         ? `${data.commentorName} (${data.betDescription}) commented:`
         : `${data.commentorName} commented:`
     )}
-    ${quote(data.comment)} ${button(data.marketUrl, 'View comment')}`,
+    ${quote(data.comment)}
+    ${button(data.marketUrl, 'View comment', accentButton)}`,
 
-  'new-market-from-followed-user-bulk': (data) =>
+  'new-market-from-followed-user-bulk': (data, { accentText, accentButton }) =>
     html`${para(greeting(data.name))}
     ${para(
       html`${data.creatorName}, whom you follow, asked a new question:
-      ${link(data.questionUrl, data.questionTitle)}`
+      ${link(data.questionUrl, data.questionTitle, accentText)}`
     )}
-    ${button(data.questionUrl, 'View question')}`,
+    ${button(data.questionUrl, 'View question', accentButton)}`,
 
-  'market-movement-bulk': (data) =>
+  'market-movement-bulk': (data, { accentText }) =>
     html`${para(greeting(data.name))}
       ${para(`Some questions you follow have moved:`)}
       <table
@@ -146,7 +157,11 @@ export const TEMPLATES = {
           const up = data[`question${i}Up`] === '1'
           return html`<tr>
             <td style="padding:6px 0;border-bottom:1px solid #e5e7eb">
-              ${link(data[`question${i}Url`], data[`question${i}Title`])}
+              ${link(
+                data[`question${i}Url`],
+                data[`question${i}Title`],
+                accentText
+              )}
               ${data[`question${i}AnswerText`]
                 ? html`<br /><span style="color:${MUTED}"
                       >${data[`question${i}AnswerText`]}</span
@@ -169,14 +184,22 @@ export const TEMPLATES = {
 export type EmailTemplate = keyof typeof TEMPLATES
 
 /** The whole email: the instance's name, the body, and the footer. */
-export function layout(opts: {
-  instanceName: string
-  origin: string
-  body: SafeHtml
-  unsubscribeUrl?: string
-  settingsUrl?: string
-}) {
-  const { instanceName, origin, body, unsubscribeUrl, settingsUrl } = opts
+export function layout(
+  opts: Pick<EmailBranding, 'instanceName' | 'accentText'> & {
+    origin: string
+    body: SafeHtml
+    unsubscribeUrl?: string
+    settingsUrl?: string
+  }
+) {
+  const {
+    instanceName,
+    accentText,
+    origin,
+    body,
+    unsubscribeUrl,
+    settingsUrl,
+  } = opts
   return html`<!DOCTYPE html>
     <html>
       <head>
@@ -190,7 +213,7 @@ export function layout(opts: {
           <div
             style="margin:0 0 16px;font-size:20px;font-weight:300;letter-spacing:2px"
           >
-            <a href="${origin}" style="color:${ACCENT};text-decoration:none"
+            <a href="${origin}" style="color:${accentText};text-decoration:none"
               >${instanceName.toUpperCase()}</a
             >
           </div>
@@ -204,11 +227,16 @@ export function layout(opts: {
             ${unsubscribeUrl
               ? html`<br />${link(
                     unsubscribeUrl,
-                    'Unsubscribe from these emails'
+                    'Unsubscribe from these emails',
+                    accentText
                   )}`
               : ''}
             ${settingsUrl
-              ? html`<br />${link(settingsUrl, 'Notification settings')}`
+              ? html`<br />${link(
+                    settingsUrl,
+                    'Notification settings',
+                    accentText
+                  )}`
               : ''}
           </div>
         </div>
