@@ -2,6 +2,25 @@
 @tailwind components;
 @tailwind utilities;
 
+/* iOS zooms on focus when an editable field's text is smaller than 16px. */
+@supports (-webkit-touch-callout: none) {
+  :is(
+      input:not([type]),
+      input[type='text'],
+      input[type='email'],
+      input[type='number'],
+      input[type='password'],
+      input[type='search'],
+      input[type='tel'],
+      input[type='url'],
+      textarea,
+      select,
+      [contenteditable]:where(:not([contenteditable='false']))
+    ) {
+    font-size: max(16px, var(--editable-font-size, 1rem));
+  }
+}
+
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;

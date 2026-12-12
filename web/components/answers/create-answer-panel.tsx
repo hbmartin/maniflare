@@ -135,7 +135,7 @@ export function SearchCreateAnswerPanel(props: {
                 setIsAddingAnswer(false)
               }
             }}
-            className="!bg-canvas-50 !h-8 w-full flex-grow !rounded-full !pl-7 !text-sm"
+            className="!bg-canvas-50 !h-8 w-full flex-grow !rounded-full !pl-7 text-sm"
             placeholder={
               isAddingAnswer
                 ? 'Enter new answer'

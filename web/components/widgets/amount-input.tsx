@@ -91,7 +91,11 @@ export function AmountInput(
         <Input
           {...rest}
           aria-label={ariaLabel ?? 'Bet amount'}
-          className={clsx(label && 'pl-9', 'text-lg', inputClassName)}
+          className={clsx(
+            label && 'pl-9',
+            'text-lg [--editable-font-size:theme(fontSize.lg.0)]',
+            inputClassName
+          )}
           style={inputStyle}
           ref={inputRef}
           type={allowFloat ? 'number' : 'text'}
