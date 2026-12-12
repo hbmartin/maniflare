@@ -264,6 +264,8 @@ export const useUnfilledBetsAndBalanceByUserId = (
   return { unfilledBets, balanceByUserId }
 }
 
+type UserBalance = { id: string; balance: number }
+
 const useUserBalances = (
   userIds: string[],
   api: (
@@ -271,9 +273,10 @@ const useUserBalances = (
   ) => Promise<APIResponse<'users/by-id/balance'>>,
   useIsPageVisible: () => boolean
 ) => {
-  const [users, setUsers] = usePersistentInMemoryState<
-    { id: string; balance: number }[]
-  >([], `user-balances-${userIds.join('-')}`)
+  const [users, setUsers] = usePersistentInMemoryState<UserBalance[]>(
+    [],
+    `user-balances-${userIds.join('-')}`
+  )
   const isPageVisible = useIsPageVisible()
 
   // Load initial data
@@ -294,15 +297,27 @@ const useUserBalances = (
     onBroadcast: ({ data }) => {
       const { user } = data as { user: Partial<User> }
       if (!user) return
-      // Only Users already loaded are updated.
-      setUsers((prevUsers) =>
-        prevUsers.map((prevU) =>
-          prevU.id === user.id ? { ...prevU, ...user } : prevU
-        )
-      )
+      setUsers((prevUsers) => applyBalanceUpdate(prevUsers, user))
     },
     enabled: userIds.length > 0 && isPageVisible,
   })
 
   return users
+}
+
+/**
+ * The balances with this User update applied. Only a User already loaded,
+ * and only a changed balance, counts: for anything else (a profile edit) the
+ * list keeps its identity, so the trade previews that depend on it don't
+ * work out their prices again.
+ */
+export function applyBalanceUpdate(
+  balances: UserBalance[],
+  user: Partial<User>
+) {
+  const { id, balance } = user
+  if (balance === undefined) return balances
+  if (!balances.some((b) => b.id === id && b.balance !== balance))
+    return balances
+  return balances.map((b) => (b.id === id ? { ...b, balance } : b))
 }
