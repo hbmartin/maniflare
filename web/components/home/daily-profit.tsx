@@ -142,8 +142,9 @@ export const DailyProfit = function DailyProfit(props: {
   }, [userId, balance])
 
   const manaProfit = data?.manaProfit ?? 0
-  const manaInvestmentValue = data?.manaInvestmentValue ?? 0
-  const manaNetWorth = manaInvestmentValue + (data?.balance ?? 0)
+  const manaNetWorth = data
+    ? data.balance + data.manaInvestmentValue
+    : undefined
 
   // The modal shows loading rows until the effect above has data.
   const [openMana, setOpenMana] = useState(false)
@@ -157,11 +158,7 @@ export const DailyProfit = function DailyProfit(props: {
         className={dailyStatsClass}
       >
         <Row>
-          <TokenNumber
-            amount={data ? manaNetWorth : undefined}
-            numberType="short"
-            isInline
-          />
+          <TokenNumber amount={manaNetWorth} numberType="short" isInline />
           {!floatingEqual(manaProfit, 0) && (
             <span
               className={clsx(
@@ -184,6 +181,7 @@ export const DailyProfit = function DailyProfit(props: {
         contracts={data?.contracts}
         dailyProfit={manaProfit}
         netWorth={manaNetWorth}
+        breakdown={data}
         token="MANA"
       />
     </>
@@ -196,14 +194,23 @@ export function DailyProfitModal(props: {
   metrics?: ContractMetric[]
   contracts?: MarketContract[]
   dailyProfit: number
-  netWorth: number
+  netWorth: number | undefined
+  breakdown?: Pick<DailyProfitData, 'balance' | 'manaInvestmentValue'>
   token: ContractToken
 }) {
-  const { open, setOpen, metrics, contracts, dailyProfit, netWorth, token } =
-    props
+  const {
+    open,
+    setOpen,
+    metrics,
+    contracts,
+    dailyProfit,
+    netWorth,
+    breakdown,
+    token,
+  } = props
 
   const profitPercent =
-    netWorth !== 0
+    netWorth !== undefined && netWorth !== 0 && netWorth !== dailyProfit
       ? ((dailyProfit / (netWorth - dailyProfit)) * 100).toFixed(2)
       : '0'
 
@@ -219,7 +226,7 @@ export function DailyProfitModal(props: {
                 Net Worth
               </span>
               <span className="text-ink-1000 text-3xl font-semibold tabular-nums tracking-tight sm:text-4xl">
-                {formatMoney(netWorth, token)}
+                {netWorth === undefined ? '—' : formatMoney(netWorth, token)}
               </span>
             </Col>
 
@@ -260,6 +267,18 @@ export function DailyProfitModal(props: {
               </Row>
             </Col>
           </Row>
+          {breakdown && (
+            <dl className="text-ink-600 mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              <div className="flex gap-1">
+                <dt>Balance at last refresh</dt>
+                <dd>{formatMoney(breakdown.balance, token)}</dd>
+              </div>
+              <div className="flex gap-1">
+                <dt>Position value after loans</dt>
+                <dd>{formatMoney(breakdown.manaInvestmentValue, token)}</dd>
+              </div>
+            </dl>
+          )}
         </div>
 
         {/* Content Section */}

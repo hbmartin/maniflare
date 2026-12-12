@@ -19,6 +19,7 @@ import { useRouter } from 'next/router'
 import { Fragment, ReactNode, useEffect, useMemo, useState } from 'react'
 import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
+import { PageHeader } from 'web/components/layout/page-header'
 import { Row } from 'web/components/layout/row'
 import { QueryUncontrolledTabs } from 'web/components/layout/tabs'
 import { NotificationSettings } from 'web/components/notification-settings'
@@ -32,7 +33,6 @@ import { SEO } from 'web/components/SEO'
 import { ShowMoreLessButton } from 'web/components/widgets/collapsible-content'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { Pagination } from 'web/components/widgets/pagination'
-import { Title } from 'web/components/widgets/title'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useRedirectIfSignedOut } from 'web/hooks/use-redirect-if-signed-out'
@@ -55,8 +55,8 @@ export default function NotificationsPage() {
 
   return (
     <Page trackPageView={'notifications page'}>
-      <div className="w-full">
-        <Title className="hidden lg:block">Notifications</Title>
+      <div className="w-full px-4">
+        <PageHeader>Notifications</PageHeader>
         <SEO title="Notifications" description="Your notifications" />
         {privateUser && user && router.isReady ? (
           <NotificationsContent
@@ -93,7 +93,7 @@ function NotificationsContent(props: {
   )
 
   return (
-    <div className="relative mt-2 h-full w-full">
+    <div className="relative h-full w-full">
       {privateUser && (
         <QueryUncontrolledTabs
           trackingName={'notification tabs'}

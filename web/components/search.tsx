@@ -47,6 +47,7 @@ import { Carousel } from './widgets/carousel'
 import { LiveRegion } from './widgets/live-region'
 
 const CONTRACTS_PER_SEARCH_PAGE = 40
+const MIN_MARKETS_FOR_TOPIC_ROW = 10
 
 const USERS_PER_PAGE = 100
 const TOPICS_PER_PAGE = 100
@@ -350,6 +351,18 @@ export function Search(props: SearchProps) {
   }
 
   const setQuery = (query: string) => onChange({ [QUERY_KEY]: query })
+  const showTopicRow =
+    showTopicsFilterPills &&
+    (contracts?.length ?? 0) >= MIN_MARKETS_FOR_TOPIC_ROW
+  const showClearTopic =
+    showTopicsFilterPills &&
+    !showTopicRow &&
+    (groupIds || searchParams[TOPIC_FILTER_KEY])
+
+  const clearTopicFilter = () => {
+    track('select search topic', { topic: 'all' })
+    onChange({ [GROUP_IDS_KEY]: '', [TOPIC_FILTER_KEY]: '' })
+  }
 
   const answersMatchingQuery = contracts?.flatMap((c) =>
     isMultiCpmm(c)
@@ -470,8 +483,10 @@ export function Search(props: SearchProps) {
   return (
     <Col className="w-full">
       <Col className={clsx('bg-canvas-0 sticky top-0 z-20', headerClassName)}>
-        <Col className="mb-2">
-          {showTopicsFilterPills && (
+        <Col
+          className={clsx((showTopicRow || !showTopicsFilterPills) && 'mb-2')}
+        >
+          {showTopicRow && (
             <Row className="border-ink-100 dark:border-ink-200 items-baseline gap-4 border-b pb-2">
               <button
                 type="button"
@@ -481,14 +496,7 @@ export function Search(props: SearchProps) {
                   selectedAll ? 'text-primary-600' : 'text-ink-500'
                 )}
                 onClick={() => {
-                  if (!selectedAll) {
-                    track('select search topic', { topic: 'all' })
-                    const changes: Partial<SearchParams> = {
-                      [GROUP_IDS_KEY]: '',
-                      [TOPIC_FILTER_KEY]: '',
-                    }
-                    onChange(changes)
-                  }
+                  if (!selectedAll) clearTopicFilter()
                 }}
               >
                 All
@@ -604,6 +612,16 @@ export function Search(props: SearchProps) {
             />
             <LiveRegion message={searchAnnouncement} />
           </>
+        )}
+
+        {showClearTopic && (
+          <button
+            type="button"
+            className="text-primary-700 border-primary-200 hover:bg-primary-50 mt-2 self-start rounded-full border px-3 py-0.5 text-sm"
+            onClick={clearTopicFilter}
+          >
+            Clear topic filter
+          </button>
         )}
 
         {/* Subtopics row */}
