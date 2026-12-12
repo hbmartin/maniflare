@@ -36,8 +36,10 @@ import {
 } from 'web/components/editor/link-preview-node-view'
 import { Row } from 'web/components/layout/row'
 import { ErrorBoundary } from 'web/components/widgets/error-boundary'
-import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
-import { safeLocalStorage } from 'web/lib/util/local'
+import {
+  removePersistentLocalState,
+  usePersistentLocalState,
+} from 'web/hooks/use-persistent-local-state'
 
 const editorExtensions = (
   simple = false,
@@ -109,7 +111,7 @@ export function useTextEditor(props: {
     const oldText = richTextToString(content)
     const newText = richTextToString(newContent)
     if (oldText.length === 0 && newText.length === 0) {
-      safeLocalStorage?.removeItem(getEditorLocalStorageKey(key ?? ''))
+      removePersistentLocalState(getEditorLocalStorageKey(key ?? ''))
     } else {
       setContent(newContent)
     }

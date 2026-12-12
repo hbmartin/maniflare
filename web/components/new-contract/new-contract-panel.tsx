@@ -17,7 +17,10 @@ import { compareTwoStrings } from 'string-similarity'
 import { PollsDontCountNotice } from 'web/components/home/polls-dont-count-notice'
 import { useTextEditor } from 'web/components/widgets/editor'
 import { useListGroupsBySlug } from 'web/hooks/use-groups'
-import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
+import {
+  removePersistentLocalState,
+  usePersistentLocalState,
+} from 'web/hooks/use-persistent-local-state'
 import { api, searchContracts } from 'web/lib/api/api'
 import { track } from 'web/lib/service/analytics'
 import {
@@ -748,8 +751,8 @@ export function NewContractPanel(props: {
       const result = await api('market', payload)
 
       // Clear form state and editor autosave
-      localStorage.removeItem('new-contract-form')
-      localStorage.removeItem('text new-contract-description')
+      removePersistentLocalState('new-contract-form')
+      removePersistentLocalState('text new-contract-description')
 
       // Redirect to new market
       if (result && result.slug) {

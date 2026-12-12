@@ -7,7 +7,7 @@ import { CommentInputTextArea } from 'web/components/comments/comment-input'
 import { Modal } from 'web/components/layout/modal'
 import { useEffect, useState } from 'react'
 import { User } from 'common/user'
-import { safeLocalStorage } from 'web/lib/util/local'
+import { removePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { getApiUrl } from 'common/api/utils'
 import { call } from 'web/lib/api/api'
 import { Title } from 'web/components/widgets/title'
@@ -57,7 +57,7 @@ export const EditCommentModal = (props: {
     setIsSubmitting(false)
     editor.commands.clearContent(true)
     // force clear save, because it can fail if editor unrenders
-    safeLocalStorage?.removeItem(`text ${key}`)
+    removePersistentLocalState(`text ${key}`)
     setOpen(false)
   }
 

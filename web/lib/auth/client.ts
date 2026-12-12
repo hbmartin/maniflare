@@ -19,6 +19,7 @@ import {
   SIGN_IN_REQUEST_HEADER,
 } from 'common/auth/sign-in-link'
 import { api } from 'web/lib/api/api'
+import { clearPersistentLocalState } from 'web/lib/util/persistent-local'
 import { forgetSignInRequest, rememberSignInRequest } from './sign-in-request'
 import { CACHED_USER_KEY } from './signed-in-user'
 
@@ -291,9 +292,6 @@ async function endSession() {
   await authClient()
     .signOut()
     .catch((e: unknown) => console.error('Sign-out failed', e))
-  try {
-    window.localStorage.clear()
-  } catch {
-    // Storage blocked: nothing cached to forget.
-  }
+  // Also drops values not written yet, which leaving the page would write.
+  clearPersistentLocalState()
 }

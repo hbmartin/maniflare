@@ -81,14 +81,12 @@ export function useNotifications(
             }
           }
 
-          const updatedNotifications = Array.from(byId.values())
-          const newLatestCreatedTime = Math.max(
-            ...updatedNotifications.map((n) => n.createdTime),
-            latestCreatedTime ?? 0
-          )
-          setLatestCreatedTime(newLatestCreatedTime)
-          return updatedNotifications
+          return Array.from(byId.values())
         })
+        // Not from inside the updater above: updaters must have no effects.
+        setLatestCreatedTime((prevTime) =>
+          Math.max(prevTime ?? 0, ...newData.map((n) => n.createdTime))
+        )
       })
       request.catch((error: unknown) => {
         if (error instanceof APIError && error.code === 401) return
@@ -103,13 +101,11 @@ export function useNotifications(
     enabled: !!userId,
     onBroadcast: ({ data }) => {
       console.log('new notification', data)
-      setNotifications((notifs) => {
-        const newNotification = data.notification as Notification
-        setLatestCreatedTime((prevTime) =>
-          Math.max(prevTime ?? 0, newNotification.createdTime)
-        )
-        return [newNotification, ...(notifs ?? [])]
-      })
+      const newNotification = data.notification as Notification
+      setNotifications((notifs) => [newNotification, ...(notifs ?? [])])
+      setLatestCreatedTime((prevTime) =>
+        Math.max(prevTime ?? 0, newNotification.createdTime)
+      )
     },
   })
   useApiSubscription({

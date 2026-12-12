@@ -139,30 +139,19 @@ This stores the result in memory, and allows you to call refresh() to get an upd
 
 We frequently use `usePersistentInMemoryState` or `usePersistentLocalState` as an alternative to `useState`. These cache data. Most of the time you want in memory caching so that navigating back to a page will preserve the same state and appear to load instantly.
 
-Here's the definition of usePersistentInMemoryState (`client-common/src/hooks/use-persistent-in-memory-state.ts`):
+Both are built on `usePersistentState` (`client-common/src/hooks/use-persistent-state.ts`), with a different place to keep values:
+
+- `usePersistentInMemoryState(initialValue, key)` returns `[state, setState]`. It keeps the values themselves in a module-level store for the page session.
+- `usePersistentLocalState(initialValue, key)` returns `[state, setState, ready]`. It keeps values in localStorage. While hydrating it shows `initialValue` with `ready` false, then the stored value and `ready: true` together; later mounts get both on their first render. Writes reach localStorage in a batch a moment later, and at once when the page is hidden or closed (`web/lib/util/persistent-local.ts`).
+
+Each component keeps its own copy: a later mount with the same key starts from the last value set, but mounted components don't see each other's changes. The setter has a stable identity, runs an updater function once, writes straight away, and ignores the value it already has. Stored `false`, `0`, `''` and `null` are kept.
 
 ```ts
-export const usePersistentInMemoryState = <T>(initialValue: T, key: string) => {
-  // A function, so the stored JSON is parsed once, not on every render.
-  const [state, setState] = useState<T>(
-    () => safeJsonParse(store[key]) ?? initialValue
-  )
-
-  useEffect(() => {
-    const storedValue = safeJsonParse(store[key]) ?? initialValue
-    setState(storedValue as T)
-  }, [key])
-
-  const saveState = useEvent((newState: T | ((prevState: T) => T)) => {
-    setState((prevState) => {
-      const updatedState = isFunction(newState) ? newState(prevState) : newState
-      store[key] = JSON.stringify(updatedState)
-      return updatedState
-    })
-  })
-
-  return [state, saveState] as const
-}
+const [sort, setSort] = usePersistentInMemoryState<Sort>(
+  DEFAULT_SORT,
+  'bets-sort'
+)
+setSort((prev) => ({ ...prev, direction: 'desc' })) // a new object, never prev changed in place
 ```
 
 ---
@@ -490,6 +479,21 @@ In tests, `testDatabase()` from `shared/test/d1` gives a real D1 schema on node:
 9. When you make an async function return immediately (`if (!ids.length) return []`), check the hooks that call it. Network time may have been slowing a loop down enough to hide it.
 
 10. To check a page, record a Chrome Performance trace of it sitting idle: the main thread should be idle too. React DevTools' "Highlight updates when components render" shows a looping component flashing. The smoke test's "the create page sits idle" step measures this for /create.
+
+11. A `setState` updater function only computes the next value from the previous one. Don't call another setter, write storage or call an API inside it: React may run it twice (Strict Mode does) or later than you expect. Call the setters one after another instead.
+
+    ```ts
+    setNotifications((old) => {
+      setLatestTime(Math.max(...)) // a side effect inside an updater
+      return [n, ...old]
+    })
+    setNotifications((old) => [n, ...old])
+    setLatestTime((prev) => Math.max(prev ?? 0, n.createdTime))
+    ```
+
+12. State from `usePersistentInMemoryState`, `usePersistentLocalState` and the hooks built on them (`useAPIGetter`, the bet and contract hooks) is shared with later mounts by reference. Never change it in place (`.sort()`, `.push()`, assigning a property): copy first (`sortBy`, `[...list].sort()`, `{ ...obj }`).
+
+13. Remove a key `usePersistentLocalState` uses with `removePersistentLocalState(key)`, and clear storage with `clearPersistentLocalState()`, not `localStorage.removeItem` or `clear()`: a value still waiting to be written would come back.
 
 ### Misc coding tips
 
