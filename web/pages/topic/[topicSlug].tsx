@@ -2,7 +2,6 @@ import { TopicLeaderboard } from 'web/components/topics/topic-leaderboard'
 import { Group, LiteGroup, groupPath } from 'common/group'
 import { buildArray } from 'common/util/array'
 import { removeUndefinedProps } from 'common/util/object'
-import router from 'next/router'
 import { useState } from 'react'
 import { HiOutlineUserGroup } from 'react-icons/hi'
 import { SEO } from 'web/components/SEO'
@@ -10,7 +9,10 @@ import { JSONEmpty } from 'web/components/contract/contract-description'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { Page } from 'web/components/layout/page'
-import { QueryUncontrolledTabs } from 'web/components/layout/tabs'
+import {
+  QueryUncontrolledTabs,
+  useTabQueryState,
+} from 'web/components/layout/tabs'
 import { RelativeTimestamp } from 'web/components/relative-timestamp'
 import { Search } from 'web/components/search'
 import { QuestionsTopicTitle } from 'web/components/topics/questions-topic-title'
@@ -48,6 +50,7 @@ export default function TopicPage(props: {
 }) {
   const { topic, above, below } = props
   const { name: instanceName } = useInstance()
+  const [, setTab] = useTabQueryState()
 
   const isMobile = useIsMobile()
 
@@ -76,7 +79,7 @@ export default function TopicPage(props: {
           topic={topic}
           addAbout={() => {
             setAddingAbout(true)
-            router.replace(groupPath(topic.slug) + '?tab=about')
+            void setTab('about')
           }}
         />
         <Details topic={topic} />
