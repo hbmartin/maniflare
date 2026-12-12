@@ -14,13 +14,15 @@ import { getAuth, requireMember, type AppEnv } from './auth'
 import { serveBrandingAsset } from './branding-assets'
 import { serveMedia, upload } from './media'
 import { connectRealtime } from './realtime'
+import { serverTiming, startTimings } from './server-timing'
 import { registerEndpoint } from './typed-endpoint'
 
 const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS']
 
-const setApiHeaders = (headers: Headers) => {
+const setApiHeaders = (headers: Headers, timing: string) => {
   headers.set('x-content-type-options', 'nosniff')
   headers.set('referrer-policy', 'strict-origin-when-cross-origin')
+  headers.append('server-timing', timing)
 }
 
 /** The API at /api, realtime updates at /ws, and uploaded files at /media. */
@@ -47,13 +49,15 @@ export function createApiApp() {
       c.req.path !== '/api/unsubscribe'
     )
       throw new APIError(403, 'A request from another site is refused')
+    const start = startTimings(c)
     await next()
+    const timing = serverTiming(c.get('timings') ?? [], start)
     try {
-      setApiHeaders(c.res.headers)
+      setApiHeaders(c.res.headers, timing)
     } catch {
       // Headers that can't change (Response.redirect's): set on a copy.
       c.res = new Response(c.res.body, c.res)
-      setApiHeaders(c.res.headers)
+      setApiHeaders(c.res.headers, timing)
     }
   })
 

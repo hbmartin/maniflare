@@ -9,10 +9,11 @@ import { getDb } from 'shared/runtime/db'
 import type { Env } from 'shared/runtime/env'
 import type { UserRole } from 'common/user'
 import type { AuthedUser } from '../helpers/api-handler'
+import { timed, type TimingVariables } from './server-timing'
 
 export type AppEnv = {
   Bindings: Env
-  Variables: { betterAuth: Auth }
+  Variables: { betterAuth: Auth } & TimingVariables
 }
 
 /** better-auth for this request; its origin and Cloudflare properties vary. */
@@ -36,34 +37,38 @@ export async function requireMember(
   allowOnboarding = false
 ): Promise<AuthedUser & { authGeneration: number }> {
   const headers = c.req.raw.headers
-  const session = await getAuth(c)
-    .api.getSession({ headers })
-    .catch((e: unknown) => {
-      // better-auth rejects a bad API key rather than returning no session.
-      if (e instanceof AuthAPIError && e.statusCode < 500)
-        throw new APIError(401, e.body?.message ?? 'Invalid credentials')
-      throw e
-    })
+  const session = await timed(c, 'session', () =>
+    getAuth(c)
+      .api.getSession({ headers })
+      .catch((e: unknown) => {
+        // better-auth rejects a bad API key rather than returning no session.
+        if (e instanceof AuthAPIError && e.statusCode < 500)
+          throw new APIError(401, e.body?.message ?? 'Invalid credentials')
+        throw e
+      })
+  )
   if (!session) throw new APIError(401, 'Sign in to continue')
 
   const uid = session.user.id
   const isApiKey = !!apiKeyFromHeaders(headers)
   // Better Auth uses the verified key's ID as the synthetic session's ID.
   const credential = isApiKey ? session.session.id : session.session.token
-  const user = await getDb().oneOrNone<{
-    deactivated_time: number | null
-    role: UserRole | null
-    auth_revoked_before: number | null
-    has_credential: number
-  }>(
-    `select deactivated_time, role, auth_revoked_before,
-       case when $3 then exists (
-         select 1 from auth_api_key where id = $2 and reference_id = $1
-       ) else exists (
-         select 1 from auth_session where token = $2 and user_id = $1
-       ) end as has_credential
-     from users where id = $1`,
-    [uid, credential, isApiKey]
+  const user = await timed(c, 'member', () =>
+    getDb().oneOrNone<{
+      deactivated_time: number | null
+      role: UserRole | null
+      auth_revoked_before: number | null
+      has_credential: number
+    }>(
+      `select deactivated_time, role, auth_revoked_before,
+         case when $3 then exists (
+           select 1 from auth_api_key where id = $2 and reference_id = $1
+         ) else exists (
+           select 1 from auth_session where token = $2 and user_id = $1
+         ) end as has_credential
+       from users where id = $1`,
+      [uid, credential, isApiKey]
+    )
   )
   if (user?.deactivated_time)
     throw new APIError(403, 'This account is deactivated')
