@@ -109,12 +109,13 @@ describe('sign-in code delivery', () => {
     )
     const link = `${codeLink}&next=%2Fann%2Frain%3Fx%3D1&requestId=${requestId}`
     const [{ subject, html, text }] = send.mock.calls[0]
-    expect(subject).toBe(`Your sign-in code: ${code}`)
+    expect(subject).toBe('Your sign-in code: 123-456')
     expect(html).toContain(`href="${link.replace(/&/g, '&amp;')}"`)
+    expect(html).toContain('123-456')
     expect(html).toContain('style="color:#005b57;text-decoration:none"')
     expect(html).toContain('style="background-color:#26827e;color:#ffffff;')
     expect(text).toContain(`Sign in: ${link}`)
-    expect(text).toContain(code)
+    expect(text).toContain('123-456')
     expect(text).toContain('in the next 10 minutes')
   })
 

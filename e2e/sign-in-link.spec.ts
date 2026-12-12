@@ -191,8 +191,14 @@ test('automatically submits typed, pasted, and autofilled codes', async ({
   await expect(code).toBeFocused()
   await expect(page.getByTestId('sign-in-confetti')).toHaveCount(0)
   await expect(code).toHaveAttribute('autocomplete', 'one-time-code')
-  const slots = page.locator('[data-slot="input-otp-slot"]')
+  const otp = page.locator('[data-input-otp-container]')
+  const slots = otp.locator('[data-slot="input-otp-slot"]')
   await expect(slots).toHaveCount(6)
+  await expect(slots.first()).toHaveAttribute('data-active', 'true')
+  await expect(slots.first().locator(':scope > *')).toHaveCount(0)
+  const separator = otp.getByText('-', { exact: true })
+  await expect(separator).toBeVisible()
+  await expect(separator).toHaveAttribute('aria-hidden', 'true')
   expect(await page.locator('html').evaluate((el) => el.scrollWidth)).toBe(320)
 
   await code.pressSequentially('06a543')
@@ -216,15 +222,12 @@ test('automatically submits typed, pasted, and autofilled codes', async ({
   await expect(alert).toBeVisible()
   expect(submissions).toEqual([{ email: EMAIL, otp: typedCode }])
 
-  const pastedCode = '045678'
   await code.selectText()
-  await page.evaluate(
-    (value) => navigator.clipboard.writeText(value),
-    pastedCode
-  )
+  await page.evaluate(() => navigator.clipboard.writeText('045-678'))
   await code.press('ControlOrMeta+V')
   await expect.poll(() => submissions.length).toBe(2)
   await expect(alert).toBeVisible()
+  await expect(code).toHaveValue('045678')
 
   // Autofill supplies the full value in one input event, as fill does here.
   const autofilledCode = '098765'
@@ -232,7 +235,7 @@ test('automatically submits typed, pasted, and autofilled codes', async ({
   await expect.poll(() => submissions.length).toBe(3)
   await expect(alert).toBeVisible()
   expect(submissions).toEqual(
-    [typedCode, pastedCode, autofilledCode].map((otp) => ({
+    [typedCode, '045678', autofilledCode].map((otp) => ({
       email: EMAIL,
       otp,
     }))
