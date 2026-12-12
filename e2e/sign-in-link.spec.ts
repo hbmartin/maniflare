@@ -85,6 +85,66 @@ test('centers a typed digit during its entrance animation', async ({
     .toBeLessThan(1)
 })
 
+test('shows full-screen confetti for manual sign-in submissions', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+
+  let sends = 0
+  let releaseSend = () => {}
+  const pending = new Promise<void>((resolve) => (releaseSend = resolve))
+  await page.route(SEND_CODE, async (route) => {
+    sends++
+    await pending
+    await route.fulfill({ json: { success: true } })
+  })
+  await page.route(VERIFY_CODE, (route) =>
+    route.fulfill({ status: 400, json: EXPIRED })
+  )
+
+  await page.goto('/sign-in')
+  const confetti = page.getByTestId('sign-in-confetti')
+  const send = page.getByRole('button', { name: 'Email me a code' })
+  await send.evaluate((button: HTMLButtonElement) => button.click())
+  await expect(confetti).toHaveCount(0)
+  await expect(async () => {
+    await page.getByLabel('Email').fill(EMAIL)
+    await expect(send).toBeEnabled({ timeout: 1000 })
+  }).toPass()
+
+  try {
+    await send.click()
+    await expect(send).toBeDisabled()
+    await expect(confetti).toBeVisible()
+    await expect(confetti).toHaveCSS('position', 'fixed')
+    await expect(confetti).toHaveCSS('pointer-events', 'none')
+    await expect(confetti).toHaveCSS('width', '320px')
+    await expect(confetti).toHaveCSS('height', '640px')
+  } finally {
+    releaseSend()
+  }
+
+  const code = page.getByLabel('Code', { exact: true })
+  await expect(code).toBeFocused()
+  await expect(confetti).toBeVisible()
+  expect(sends).toBe(1)
+  await expect(confetti).toHaveCount(0)
+
+  await code.fill(CODE)
+  await expect(
+    page.getByRole('alert').filter({ hasText: EXPIRED.message })
+  ).toBeVisible()
+  await expect(confetti).toHaveCount(0)
+
+  const verification = page.waitForRequest(VERIFY_CODE)
+  await page
+    .getByRole('button', { name: 'Sign in', exact: true })
+    .press('Enter')
+  await verification
+  await expect(confetti).toBeVisible()
+})
+
 test('automatically submits typed, pasted, and autofilled codes', async ({
   page,
   context,
@@ -129,6 +189,7 @@ test('automatically submits typed, pasted, and autofilled codes', async ({
   const code = page.getByLabel('Code', { exact: true })
   const submit = page.getByRole('button', { name: 'Sign in', exact: true })
   await expect(code).toBeFocused()
+  await expect(page.getByTestId('sign-in-confetti')).toHaveCount(0)
   await expect(code).toHaveAttribute('autocomplete', 'one-time-code')
   const slots = page.locator('[data-slot="input-otp-slot"]')
   await expect(slots).toHaveCount(6)
