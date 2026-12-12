@@ -205,8 +205,8 @@ export const NumericSellPanel = (props: {
   }, [
     JSON.stringify(userBets),
     stringifiedAnswers,
-    JSON.stringify(unfilledBets),
-    JSON.stringify(balanceByUserId),
+    unfilledBets,
+    balanceByUserId,
     debouncedRange,
   ])
   const isLoanOwed = loanPaid > 0

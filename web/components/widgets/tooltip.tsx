@@ -52,6 +52,9 @@ export function Tooltip({
     setMounted(true)
   }, [])
 
+  // New text restarts the timer, so it shows for the whole duration. Only text
+  // that's a string counts: JSX is a new object on every render.
+  const textKey = typeof text === 'string' ? text : undefined
   useEffect(() => {
     if (open && autoHideDuration) {
       const timer = setTimeout(() => {
@@ -59,7 +62,7 @@ export function Tooltip({
       }, autoHideDuration)
       return () => clearTimeout(timer)
     }
-  }, [open, autoHideDuration, text])
+  }, [open, autoHideDuration, textKey])
 
   const {
     refs,

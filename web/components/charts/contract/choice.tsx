@@ -119,6 +119,9 @@ export function useChartAnswers(contract: MultiContract) {
   return useMemo(() => getAnswers(contract), [contract])
 }
 
+// One empty object when no points are passed, so the memos below keep theirs.
+const NO_POINTS: MultiPoints = {}
+
 export const ChoiceContractChart = (props: {
   contract: CPMMMultiContract
   multiPoints: MultiPoints
@@ -139,7 +142,7 @@ export const ChoiceContractChart = (props: {
 }) => {
   const {
     contract,
-    multiPoints = {},
+    multiPoints = NO_POINTS,
     width,
     height,
     zoomParams,

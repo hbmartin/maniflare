@@ -2,7 +2,7 @@ import { APIParams, APIResponse } from 'common/api/schema'
 import { Bet, LimitBet } from 'common/bet'
 import { User } from 'common/user'
 import { sortBy, uniq, uniqBy } from 'lodash'
-import { Dispatch, SetStateAction, useEffect, useRef } from 'react'
+import { Dispatch, SetStateAction, useEffect, useMemo, useRef } from 'react'
 import { useApiSubscription } from './use-api-subscription'
 import { useEffectCheckEquality } from './use-effect-check-equality'
 import { usePersistentInMemoryState } from './use-persistent-in-memory-state'
@@ -230,6 +230,9 @@ export const useUnfilledBets = (
   return bets
 }
 
+// One empty list while orders load, so memos that depend on it don't rerun.
+const NO_BETS: LimitBet[] = []
+
 export const useUnfilledBetsAndBalanceByUserId = (
   contractId: string,
   api: (params: APIParams<'bets'>) => Promise<APIResponse<'bets'>>,
@@ -239,12 +242,14 @@ export const useUnfilledBetsAndBalanceByUserId = (
   useIsPageVisible: () => boolean
 ) => {
   const unfilledBets =
-    useUnfilledBets(contractId, api, useIsPageVisible, { enabled: true }) ?? []
+    useUnfilledBets(contractId, api, useIsPageVisible, { enabled: true }) ??
+    NO_BETS
   const userIds = uniq(unfilledBets.map((b) => b.userId))
-  const balances = useUserBalances(userIds, usersApi, useIsPageVisible) ?? []
+  const balances = useUserBalances(userIds, usersApi, useIsPageVisible)
 
-  const balanceByUserId = Object.fromEntries(
-    balances.map(({ id, balance }) => [id, balance])
+  const balanceByUserId = useMemo(
+    () => Object.fromEntries(balances.map(({ id, balance }) => [id, balance])),
+    [balances]
   )
   return { unfilledBets, balanceByUserId }
 }
