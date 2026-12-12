@@ -586,6 +586,39 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   // The Operator's page, open all along, shows the price the bet moved.
   await expect(operator.getByText(/^(5[1-9]|[6-9]\d)%$/).first()).toBeVisible()
 
+  await test.step('the latest portfolio filter selection persists across tabs', async () => {
+    await member.evaluate(() =>
+      localStorage.setItem('bets-list-filter', '"closed"')
+    )
+    const earlier = await member.context().newPage()
+    const later = await member.context().newPage()
+    try {
+      for (const tab of [earlier, later]) {
+        await tab.goto('/invite')
+        await tab.getByRole('tab', { name: 'Trades', exact: true }).click()
+      }
+      const closed = (tab: Page) =>
+        tab.getByRole('button', { name: 'Closed', exact: true })
+      await closed(earlier).click()
+      await earlier
+        .getByRole('menuitem', { name: 'Limit Orders', exact: true })
+        .click()
+      await closed(later).click()
+      await later.getByRole('menuitem', { name: 'Open', exact: true }).click()
+
+      const saved = await earlier.evaluate(() =>
+        localStorage.getItem('portfolio-bet-view')
+      )
+      expect(JSON.parse(saved ?? 'null')).toEqual({
+        showLimitOrders: false,
+        filter: 'open',
+      })
+    } finally {
+      await earlier.close()
+      await later.close()
+    }
+  })
+
   await test.step('the main pages sit idle, with a market and a bet', async () => {
     // In another tab, so the Operator's market page stays open for the steps
     // after this one.

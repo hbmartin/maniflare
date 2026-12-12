@@ -61,7 +61,7 @@ const FILTERS: Record<BetFilter, (b: DetailedBet, now: number) => boolean> = {
       b.contract.answers.find((a) => a.id === b.answerId)?.resolutionTime
     ),
   closed: (b, now) =>
-    !FILTERS.resolved(b, now) && (b.contract.closeTime ?? Infinity) < now,
+    !FILTERS.resolved(b, now) && (b.contract.closeTime ?? Infinity) <= now,
   open: (b, now) => !(FILTERS.closed(b, now) || FILTERS.resolved(b, now)),
   all: () => true,
   sold: () => true,
@@ -211,9 +211,16 @@ export function LimitOrdersTable(props: {
       .filter(Boolean) as DetailedBet[]
   }, [allLimitBets, contractsById, now])
 
-  // Filter bets by search query and expired status
+  // A fetched order can change status while this table is open.
   const filteredByQueryAndExpiredBets = useMemo(() => {
-    let filtered = betWithDetails.filter((b) => FILTERS[filter](b, now))
+    let filtered = betWithDetails.filter(
+      (b) =>
+        FILTERS[filter](b, now) &&
+        b.isExpired === includeExpired &&
+        !!b.isFilled === includeFilled &&
+        ((includeExpired && !includeCancelled) ||
+          !!b.isCancelled === includeCancelled)
+    )
 
     // Filter by search query
     if (query) {
@@ -238,7 +245,15 @@ export function LimitOrdersTable(props: {
     }
 
     return filtered
-  }, [betWithDetails, query, filter, now])
+  }, [
+    betWithDetails,
+    query,
+    filter,
+    now,
+    includeExpired,
+    includeFilled,
+    includeCancelled,
+  ])
 
   // Apply sorting
   const sortedBets = useMemo(() => {

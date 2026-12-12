@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test'
+import { expect, type Frame, type Locator, type Page } from '@playwright/test'
 
 // A page left alone should leave the main thread idle. /create once
 // re-rendered without end from the moment it loaded (see "React rules" in
@@ -42,8 +42,31 @@ export async function expectPageIdle(
   loaded: Locator
 ) {
   const response = await page.goto(path)
-  expect(response?.status(), `${path}: status`).toBe(200)
-  expect(new URL(page.url()).pathname, `${path}: not redirected`).toBe(path)
-  await expect(loaded, `${path}: its content`).toBeVisible()
-  await expectMainThreadIdle(page, path)
+  if (!response) throw new Error(`${path} returned no navigation response`)
+  expect(response.status(), `${path}: status`).toBe(200)
+  expect(
+    response.request().redirectedFrom(),
+    `${path}: no HTTP redirect`
+  ).toBeNull()
+
+  const expected = new URL(path, response.url())
+  const checkLocation = () => {
+    const current = new URL(page.url())
+    expect(current.origin, `${path}: origin`).toBe(expected.origin)
+    expect(current.pathname, `${path}: pathname`).toBe(expected.pathname)
+  }
+  const navigations: string[] = []
+  const onNavigation = (frame: Frame) => {
+    if (frame === page.mainFrame()) navigations.push(frame.url())
+  }
+  page.on('framenavigated', onNavigation)
+  try {
+    checkLocation()
+    await expect(loaded, `${path}: its content`).toBeVisible()
+    await expectMainThreadIdle(page, path)
+    expect(navigations, `${path}: stayed on the page`).toEqual([])
+    checkLocation()
+  } finally {
+    page.off('framenavigated', onNavigation)
+  }
 }

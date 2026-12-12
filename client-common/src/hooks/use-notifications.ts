@@ -6,17 +6,18 @@ import {
   NotificationReason,
 } from 'common/notification'
 import { User } from 'common/user'
-import { Dictionary, first, groupBy, sortBy } from 'lodash'
+import { Dictionary, first, groupBy, maxBy, sortBy } from 'lodash'
 import { useEffect, useMemo } from 'react'
 
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
+import { useRequestGeneration } from 'client-common/hooks/use-request-generation'
 import { APIParams, APIResponse } from 'common/api/schema'
 import { APIError } from 'common/api/utils'
 
 export const NOTIFICATIONS_PER_PAGE = 30
 
 export function useNotifications(
-  userId: string,
+  userId: string | undefined,
   api: (
     params: APIParams<'get-notifications'>
   ) => Promise<APIResponse<'get-notifications'>>,
@@ -24,35 +25,47 @@ export function useNotifications(
     initialValue: T,
     key: string
   ) => readonly [T, (newState: T | ((prevState: T) => T)) => void, boolean],
+  enabled: boolean,
   count = 15 * NOTIFICATIONS_PER_PAGE,
   newOnly?: boolean
 ) {
-  const [notifications, setNotifications] = usePersistentLocalState<
-    Notification[] | undefined
-  >(undefined, 'notifications-' + userId)
-  const [latestCreatedTime, setLatestCreatedTime] = usePersistentLocalState<
-    number | undefined
-  >(undefined, 'latest-notification-time-' + userId)
+  const [cachedNotifications, setNotifications, ready] =
+    usePersistentLocalState<Notification[] | undefined>(
+      undefined,
+      userId ? `notifications-${userId}` : ''
+    )
+  const notifications = useMemo(
+    () =>
+      userId
+        ? cachedNotifications?.filter((n) => n.userId === userId)
+        : undefined,
+    [cachedNotifications, userId]
+  )
+  const active = !!userId && enabled && ready
+  const requestKey = JSON.stringify([userId, active, count, newOnly])
+  const generation = useRequestGeneration(requestKey)
 
   const markAllAsSeen = () => {
-    if (!notifications) return
-
-    setNotifications((oldData) => {
-      if (!oldData) return oldData
-      return oldData.map((n) => ({
-        ...n,
-        isSeen: true,
-      }))
-    })
+    if (!active) return
+    setNotifications((current) =>
+      updateNotifications(current, (n) => !n.isSeen, { isSeen: true })
+    )
   }
 
   useEffect(() => {
-    if (userId) {
-      const params = {
-        limit: count,
-        after: newOnly ? latestCreatedTime : undefined,
-      }
-      const request = api(params).then((newData) => {
+    if (!active) return
+    const request = generation.current
+    // The cursor must describe the same list this mount loaded.
+    const after = newOnly
+      ? maxBy(notifications, 'createdTime')?.createdTime
+      : undefined
+    api({ limit: count, after })
+      .then((newData) => {
+        if (
+          request !== generation.current ||
+          newData.some((n) => n.userId !== userId)
+        )
+          return
         setNotifications((oldData) => {
           const byId = new Map<string, Notification>()
 
@@ -61,6 +74,7 @@ export function useNotifications(
 
           // Merge in local data
           for (const o of oldData ?? []) {
+            if (o.userId !== userId) continue
             const existing = byId.get(o.id)
             if (existing) {
               // Notification exists in both: use server's markedAsRead, merge isSeen
@@ -83,35 +97,36 @@ export function useNotifications(
 
           return Array.from(byId.values())
         })
-        // Not from inside the updater above: updaters must have no effects.
-        setLatestCreatedTime((prevTime) =>
-          Math.max(prevTime ?? 0, ...newData.map((n) => n.createdTime))
-        )
       })
-      request.catch((error: unknown) => {
+      .catch((error: unknown) => {
+        if (request !== generation.current) return
         if (error instanceof APIError && error.code === 401) return
         console.error('Failed to load notifications', error)
       })
-    }
-  }, [userId, count, newOnly])
+  }, [requestKey])
 
   // The User's own topics, which only they may follow.
+  const notificationTopic = `user-notifications/${userId}`
   useApiSubscription({
-    topics: [`user-notifications/${userId}`],
-    enabled: !!userId,
-    onBroadcast: ({ data }) => {
-      console.log('new notification', data)
-      const newNotification = data.notification as Notification
-      setNotifications((notifs) => [newNotification, ...(notifs ?? [])])
-      setLatestCreatedTime((prevTime) =>
-        Math.max(prevTime ?? 0, newNotification.createdTime)
+    topics: [notificationTopic],
+    enabled: active,
+    onBroadcast: ({ data, topic }) => {
+      if (!active || topic !== notificationTopic) return
+      const notification = data.notification as Notification
+      if (notification.userId !== userId) return
+      setNotifications((current) =>
+        current?.some((n) => n.id === notification.id)
+          ? current
+          : [notification, ...(current ?? [])]
       )
     },
   })
+  const statusTopic = `user-notification-status/${userId}`
   useApiSubscription({
-    topics: [`user-notification-status/${userId}`],
-    enabled: !!userId,
-    onBroadcast: ({ data }) => {
+    topics: [statusTopic],
+    enabled: active,
+    onBroadcast: ({ data, topic }) => {
+      if (!active || topic !== statusTopic) return
       const payload = data as {
         type: 'marked_as_read' | 'marked_as_seen'
         notificationIds?: string[]
@@ -119,17 +134,20 @@ export function useNotifications(
       }
       const { type, notificationIds, since } = payload
       if (type === 'marked_as_read' && notificationIds) {
-        // Handle notification read update
-        setNotifications((notifs) =>
-          notifs?.map((n) =>
-            notificationIds.includes(n.id) ? { ...n, markedAsRead: true } : n
+        setNotifications((current) =>
+          updateNotifications(
+            current,
+            (n) => n.markedAsRead !== true && notificationIds.includes(n.id),
+            { markedAsRead: true }
           )
         )
       }
-      if (type === 'marked_as_seen' && since) {
-        setNotifications((notifs) =>
-          notifs?.map((n) =>
-            n.createdTime < since ? { ...n, isSeen: true } : n
+      if (type === 'marked_as_seen' && since !== undefined) {
+        setNotifications((current) =>
+          updateNotifications(
+            current,
+            (n) => !n.isSeen && n.createdTime < since,
+            { isSeen: true }
           )
         )
       }
@@ -138,20 +156,31 @@ export function useNotifications(
   return { notifications, markAllAsSeen }
 }
 
+function updateNotifications(
+  notifications: Notification[] | undefined,
+  shouldUpdate: (notification: Notification) => boolean,
+  update: Partial<Pick<Notification, 'isSeen' | 'markedAsRead'>>
+) {
+  if (!notifications?.some(shouldUpdate)) return notifications
+  return notifications.map((n) => (shouldUpdate(n) ? { ...n, ...update } : n))
+}
+
 export function useGroupedUnseenNotifications(
-  userId: string,
+  userId: string | undefined,
   api: (
     params: APIParams<'get-notifications'>
   ) => Promise<APIResponse<'get-notifications'>>,
   usePersistentLocalState: <T>(
     initialValue: T,
     key: string
-  ) => readonly [T, (newState: T | ((prevState: T) => T)) => void, boolean]
+  ) => readonly [T, (newState: T | ((prevState: T) => T)) => void, boolean],
+  enabled: boolean
 ) {
   const { notifications: unseenNotifs } = useNotifications(
     userId,
     api,
     usePersistentLocalState,
+    enabled,
     NOTIFICATIONS_PER_PAGE,
     true
   )
@@ -175,13 +204,15 @@ export function useGroupedNotifications(
     initialValue: T,
     key: string
   ) => readonly [T, (newState: T | ((prevState: T) => T)) => void, boolean],
+  enabled: boolean,
   selectTypes?: notification_source_types[],
   selectReasons?: NotificationReason[]
 ) {
   const { notifications, markAllAsSeen } = useNotifications(
     user.id,
     api,
-    usePersistentLocalState
+    usePersistentLocalState,
+    enabled
   )
   const filteredNotifications = notifications?.filter(
     (n) =>

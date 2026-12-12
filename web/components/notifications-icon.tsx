@@ -12,7 +12,7 @@ import {
 } from 'react-icons/io5'
 import { Row } from 'web/components/layout/row'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
-import { usePrivateUser } from 'web/hooks/use-user'
+import { useIsAuthorized, usePrivateUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 
 // How many notification groups are new since the User last opened
@@ -67,15 +67,17 @@ function OwnUnseenBubble(props: { userId: string }) {
 // With no User, nothing is fetched or followed, and the count is 0.
 function useUnseenCount(userId: string | undefined) {
   const pathname = usePathname()
+  const enabled = useIsAuthorized() === true
   const [lastSeenTime, setLastSeenTime] = usePersistentLocalState(
     0,
-    'notifications-seen-time'
+    userId ? `notifications-seen-time-${userId}` : ''
   )
   const unseenNotificationGroups =
     useGroupedUnseenNotifications(
-      userId ?? '',
+      userId,
       (params) => api('get-notifications', params),
-      usePersistentLocalState
+      usePersistentLocalState,
+      enabled
     ) ?? []
 
   const unseenNotifs = unseenNotificationGroups.filter(
@@ -83,10 +85,10 @@ function useUnseenCount(userId: string | undefined) {
   ).length
 
   useEffect(() => {
-    if (userId && pathname?.endsWith('notifications')) {
+    if (userId && enabled && pathname === '/notifications') {
       setLastSeenTime(Date.now())
     }
-  }, [userId, pathname, unseenNotifs])
+  }, [userId, enabled, pathname, unseenNotifs])
 
   return unseenNotifs
 }

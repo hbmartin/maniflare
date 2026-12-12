@@ -36,7 +36,7 @@ import { Pagination } from 'web/components/widgets/pagination'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useRedirectIfSignedOut } from 'web/hooks/use-redirect-if-signed-out'
-import { usePrivateUser, useUser } from 'web/hooks/use-user'
+import { useIsAuthorized, usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 
 export default function NotificationsPage() {
@@ -76,6 +76,7 @@ function NotificationsContent(props: {
   section?: string
 }) {
   const { privateUser, user, section } = props
+  const isAuthorized = useIsAuthorized() === true
   const {
     groupedNotifications,
     pinnedNotifications,
@@ -86,7 +87,8 @@ function NotificationsContent(props: {
   } = useGroupedNotifications(
     user,
     (params) => api('get-notifications', params),
-    usePersistentLocalState
+    usePersistentLocalState,
+    isAuthorized
   )
   const [unseenNewMarketNotifs, setNewMarketNotifsAsSeen] = useState(
     groupedNewMarketNotifications?.filter((n) => !n.isSeen).length ?? 0
@@ -243,14 +245,21 @@ export function NotificationsList(props: {
   const isPageVisible = useIsPageVisible()
   const markSeen = useEvent(markAllAsSeen)
   const userId = privateUser?.id
+  const isAuthorized = useIsAuthorized() === true
 
   useEffect(() => {
-    if (!userId || !isPageVisible) return
+    if (!userId || !isAuthorized || !isPageVisible) return
     api('markallnotifications').catch((error) =>
       console.error('Could not mark notifications as seen', error)
     )
     markSeen?.()
-  }, [userId, isPageVisible, mostRecentNotification?.id, markSeen])
+  }, [
+    userId,
+    isAuthorized,
+    isPageVisible,
+    mostRecentNotification?.id,
+    markSeen,
+  ])
 
   return (
     <Col className="gap-2">
