@@ -7,6 +7,7 @@ import type {
   Queue,
   R2Bucket,
   SendEmail,
+  WorkerVersionMetadata,
   Workflow,
 } from '@cloudflare/workers-types'
 
@@ -33,6 +34,8 @@ export interface Env extends BrandingAssetVars {
   EMAIL_DEAD_LETTERS?: Queue<unknown>
   /** Workers Analytics Engine: what track() records. */
   ANALYTICS?: AnalyticsEngineDataset
+  /** The serving Worker version: its id and its tag, the deployed commit. */
+  CF_VERSION_METADATA?: WorkerVersionMetadata
 
   BETTER_AUTH_SECRET: string
   /** Comma-separated emails that may sign in as Admins without an Invitation. */

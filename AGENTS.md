@@ -1,6 +1,6 @@
 Hello this is a short guide to coding on Maniflare, a fork of Manifold that runs on Cloudflare! It was written to provide context to Claude, so he can know how to code for us. `GLOSSARY.md` defines the domain terms, and `dev-docs/adr/` records the design decisions.
 
-**Production deployments.** Cloudflare Workers Builds deploys `martins.club` when a pull request merges to `main`. GitHub blocks direct pushes to `main`. The merge authorizes the automatic deployment. Manual deployments still require a pull request covering the changes and explicit Operator approval before deployment starts.
+**Production deployments.** Cloudflare Workers Builds deploys `martins.club` when a pull request merges to `main`, with the settings in `dev-docs/self-hosting.md` ("Deploy on every merge"). GitHub blocks direct pushes to `main` and requires the CI check on an up-to-date branch. The merge authorizes the automatic deployment. Manual deployments still require a pull request covering the changes and explicit Operator approval before deployment starts. `https://martins.club/api/health` reports the live version and its commit tag: check it against `main` before diagnosing production behavior.
 
 Our code is all Typescript and split into a few packages. At the top level, there are these code directories:
 

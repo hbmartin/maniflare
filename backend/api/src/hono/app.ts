@@ -57,7 +57,15 @@ export function createApiApp() {
     }
   })
 
-  app.get('/health', (c) => c.json({ ok: true }))
+  // Says which version is serving, and which commit it was deployed from, so
+  // checking that main is live takes one request.
+  app.get('/health', (c) => {
+    const version = c.env.CF_VERSION_METADATA
+    return c.json({
+      ok: true,
+      version: version ? { id: version.id, tag: version.tag || null } : null,
+    })
+  })
 
   app.on(['GET', 'POST'], '/auth/*', async (c) => {
     // An API key stands for a session on the API's endpoints. Here it would

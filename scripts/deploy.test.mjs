@@ -10,13 +10,19 @@ const mock = `
 
   const responses = JSON.parse(process.env.MANIFLARE_TEST_DEPLOY_RESPONSES)
   childProcess.spawnSync = (command, args) => {
+    // The commit the deploy is tagged with, when a test names one.
+    if (command === 'git')
+      return { status: 0, stdout: process.env.MANIFLARE_TEST_GIT_HEAD ?? '' }
     console.log('CALL ' + JSON.stringify([command, ...args]))
     return responses.shift() ?? { status: 0 }
   }
   syncBuiltinESMExports()
 `
 
-function runDeploy(args, responses = []) {
+function runDeploy(args, responses = [], env = {}) {
+  // Only the commit a test names, not the one Workers Builds or git would.
+  const inherited = { ...process.env }
+  delete inherited.WORKERS_CI_COMMIT_SHA
   const result = spawnSync(
     process.execPath,
     [
@@ -28,8 +34,9 @@ function runDeploy(args, responses = []) {
     ],
     {
       env: {
-        ...process.env,
+        ...inherited,
         MANIFLARE_TEST_DEPLOY_RESPONSES: JSON.stringify(responses),
+        ...env,
       },
       encoding: 'utf8',
       timeout: 10000,
@@ -144,4 +151,45 @@ test('rejects a missing target option value before any Wrangler command', () => 
   assert.equal(result.status, 1)
   assert.match(result.stderr, /--config requires a value/)
   assert.deepEqual(result.calls, [])
+})
+
+test('tags the deployed version with the commit, and only the deploy', () => {
+  const target = ['--config', '.wrangler-production.json']
+  const sha = '0123456789abcdef0123456789abcdef01234567'
+  const tag = ['--tag', '0123456789ab']
+
+  // Workers Builds names the commit it built.
+  const built = runDeploy(target, [], { WORKERS_CI_COMMIT_SHA: sha })
+  assert.equal(built.status, 0, built.stderr)
+  assert.deepEqual(built.calls, [
+    migrate(...target),
+    wrangler('deploy', ...target, ...tag),
+  ])
+
+  // From a checkout, git does.
+  const local = runDeploy(target, [], { MANIFLARE_TEST_GIT_HEAD: `${sha}\n` })
+  assert.equal(local.status, 0, local.stderr)
+  assert.deepEqual(local.calls, [
+    migrate(...target),
+    wrangler('deploy', ...target, ...tag),
+  ])
+})
+
+test('keeps a tag given on the command line', () => {
+  const args = ['--config', '.wrangler-production.json', '--tag=hotfix']
+  const result = runDeploy(args, [], {
+    WORKERS_CI_COMMIT_SHA: '0123456789abcdef0123456789abcdef01234567',
+  })
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(result.calls, [
+    migrate('--config', '.wrangler-production.json'),
+    wrangler('deploy', ...args),
+  ])
+})
+
+test('leaves the version untagged without a commit', () => {
+  const args = ['--config', '.wrangler-production.json', '--dry-run']
+  const result = runDeploy(args, [], { WORKERS_CI_COMMIT_SHA: 'not a commit' })
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(result.calls, [wrangler('deploy', ...args)])
 })
