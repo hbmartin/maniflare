@@ -24,12 +24,15 @@ import { NavItem, SidebarItem } from './sidebar-item'
 export default function Sidebar(props: {
   className?: string
   isMobile?: boolean
+  showInvites: boolean
 }) {
-  const { className, isMobile } = props
+  const { className, isMobile, showInvites } = props
   const currentPage = usePathname() ?? undefined
   const user = useUser()
 
-  const navOptions = isMobile ? getMobileNav(!!user) : getDesktopNav(!!user)
+  const navOptions = isMobile
+    ? getMobileNav(!!user, showInvites)
+    : getDesktopNav(!!user, showInvites)
 
   const createMarketButton = user && !user.isBannedFromPosting && (
     <CreateQuestionButton
@@ -88,7 +91,7 @@ const accountNavItem: NavItem = {
   icon: CogIcon,
 }
 
-const getDesktopNav = (loggedIn: boolean) => {
+const getDesktopNav = (loggedIn: boolean, showInvites: boolean) => {
   if (loggedIn)
     return buildArray<NavItem>(
       { name: 'Browse', href: '/home', icon: SearchIcon },
@@ -98,7 +101,7 @@ const getDesktopNav = (loggedIn: boolean) => {
         icon: NotificationsIcon,
       },
       { name: 'Leagues', href: '/leagues', icon: TrophyIcon },
-      invitesNavItem,
+      showInvites && invitesNavItem,
       accountNavItem
     )
 
@@ -108,11 +111,11 @@ const getDesktopNav = (loggedIn: boolean) => {
   )
 }
 
-const getMobileNav = (loggedIn: boolean) =>
+const getMobileNav = (loggedIn: boolean, showInvites: boolean) =>
   buildArray<NavItem>(
     { name: 'Leagues', href: '/leagues', icon: TrophyIcon },
     { name: 'Explore', href: '/explore', icon: IoCompassOutline },
-    loggedIn && invitesNavItem,
+    showInvites && invitesNavItem,
     loggedIn && accountNavItem
   )
 

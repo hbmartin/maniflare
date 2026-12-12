@@ -809,6 +809,30 @@ test('static files named by their content are cached for a year', async ({
   expect(logo.headers()['cache-control']).not.toContain('immutable')
 })
 
+async function expectInvitesInSidebars(page: Page, visible: boolean) {
+  const invites = page
+    .getByRole('navigation', { name: 'Sidebar' })
+    .getByRole('link', { name: 'Invites', exact: true })
+  const check = () =>
+    visible
+      ? expect(invites).toHaveAttribute('href', '/me/invitations')
+      : expect(invites).toHaveCount(0)
+  await check()
+
+  const desktopViewport = page.viewportSize()!
+  await page.setViewportSize({ width: 390, height: 844 })
+  try {
+    await page.getByRole('button', { name: 'More menu' }).click()
+    const drawer = page.getByRole('dialog')
+    await expect(drawer).toBeVisible()
+    await check()
+    await page.keyboard.press('Escape')
+    await expect(drawer).toBeHidden()
+  } finally {
+    await page.setViewportSize(desktopViewport)
+  }
+}
+
 async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
   const adminEmail = 'policy-admin@e2e.test'
   const nomineeEmail = 'policy-nominee@e2e.test'
@@ -854,8 +878,10 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
 
   await test.step('a stale Nominate button asks the user to review the new action', async () => {
     await updatePolicy(admin, 'approval')
+    await user.bringToFront()
     await user.goto('/me/invitations')
     await expect(user.getByText(/12\.345/)).toBeVisible()
+    await expectInvitesInSidebars(user, true)
     await fillUntilEnabled(user, 'Email', nomineeEmail, 'Nominate')
     await updatePolicy(admin, 'users')
     await user.getByRole('button', { name: 'Nominate', exact: true }).click()
@@ -902,19 +928,30 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     ).toBeEnabled()
   })
 
-  await test.step('the legacy profile and existing nomination have separate destinations', async () => {
+  await test.step('Admins only hides member navigation but keeps existing nominations accessible', async () => {
+    await user.bringToFront()
+    await expectInvitesInSidebars(user, true)
     await updatePolicy(admin, 'admins')
-    await user.goto('/invite')
+    const settingsRead = user.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/get-invitation-settings' &&
+        response.ok()
+    )
+    await user
+      .getByRole('navigation', { name: 'Sidebar' })
+      .locator('a[href="/invite"]')
+      .click()
+    const settings = await settingsRead
+    expect(await settings.json()).toMatchObject({ policy: 'admins' })
     await expect(
       user.getByText('@invite', { exact: true }).first()
     ).toBeVisible()
-    await user
-      .getByRole('navigation', { name: 'Sidebar' })
-      .getByRole('link', { name: 'Invites', exact: true })
-      .click()
-    await expect(user).toHaveURL(/\/me\/invitations/)
+    await expectInvitesInSidebars(user, false)
+
+    await user.goto('/me/invitations')
     await expect(user.getByText(nomineeEmail, { exact: true })).toBeVisible()
-    await expect(user.getByRole('button', { name: 'Withdraw' })).toBeEnabled()
+    await user.getByRole('button', { name: 'Withdraw' }).click()
+    await expect(user.getByText('withdrawn', { exact: true })).toBeVisible()
   })
 
   await test.step('a User can revoke a pending Invitation after policy blocks Re-send', async () => {
@@ -927,6 +964,7 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     const resend = user.getByRole('button', { name: 'Re-send', exact: true })
     const revoke = user.getByRole('button', { name: 'Revoke', exact: true })
     await expect(resend).toBeEnabled()
+    await expectInvitesInSidebars(user, true)
 
     await updatePolicy(admin, 'admins')
     await user.reload()
@@ -934,5 +972,28 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     await expect(revoke).toBeEnabled()
     await revoke.click()
     await expect(user.getByText('revoked', { exact: true })).toBeVisible()
+  })
+
+  await test.step('Admins and Mods keep Invites under Admins only', async () => {
+    await operator.bringToFront()
+    await expectInvitesInSidebars(operator, true)
+
+    const me = await user.request.get('/api/v0/me')
+    expect(me.ok(), await me.text()).toBe(true)
+    const { id: userId } = await me.json()
+    const setRole = async (role: 'mod' | null) => {
+      const response = await admin.request.post('/api/admin-set-user-role', {
+        data: { userId, role },
+      })
+      expect(response.ok(), await response.text()).toBe(true)
+    }
+    await setRole('mod')
+    try {
+      await user.bringToFront()
+      await user.reload()
+      await expectInvitesInSidebars(user, true)
+    } finally {
+      await setRole(null)
+    }
   })
 }

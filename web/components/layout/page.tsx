@@ -1,19 +1,24 @@
 import clsx from 'clsx'
+import { usePathname } from 'next/navigation'
 import { ReactNode, useEffect, useState } from 'react'
 import { Toaster } from 'react-hot-toast'
+
+import { DEFAULT_INVITATION_SETTINGS, inviteModeFor } from 'common/invitation'
+import { isAdminOrMod, type UserBan } from 'common/user'
+import { useAsyncData } from 'web/hooks/use-async-data'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
+import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { useTracking } from 'web/hooks/use-tracking'
+import { useUser } from 'web/hooks/use-user'
+import { api } from 'web/lib/api/api'
 import { ConfettiOnDemand } from '../confetti-on-demand'
+import { Footer } from '../footer'
+import { BanBanner } from '../moderation/ban-banner'
 import { BottomNavBar } from '../nav/bottom-nav-bar'
 import Sidebar from '../nav/sidebar'
-import { Col } from './col'
-import { useUser } from 'web/hooks/use-user'
-import { BanBanner } from '../moderation/ban-banner'
-import { UserBan } from 'common/user'
-import { api } from 'web/lib/api/api'
-
-import { Footer } from '../footer'
 import { UnseenNotificationsProvider } from '../notifications-icon'
+import { Col } from './col'
+
 export function Page(props: {
   trackPageView: string | false
   trackPageProps?: Record<string, any>
@@ -44,6 +49,23 @@ export function Page(props: {
   if (trackPageView) useTracking(`view ${trackPageView}`, trackPageProps)
   const isMobile = useIsMobile()
   const user = useUser()
+  const pathname = usePathname()
+  const isPageVisible = useIsPageVisible()
+  const invitationSettings = useAsyncData(
+    user &&
+      !isAdminOrMod(user) &&
+      isPageVisible &&
+      (!hideSidebar || !hideBottomBar)
+      ? `${user.id}:${pathname}`
+      : undefined,
+    () => api('get-invitation-settings')
+  )
+  const showInvites =
+    !!user &&
+    inviteModeFor(
+      user.role,
+      invitationSettings?.policy ?? DEFAULT_INVITATION_SETTINGS.policy
+    ) !== null
   const [bans, setBans] = useState<UserBan[]>([])
 
   useEffect(() => {
@@ -89,7 +111,10 @@ export function Page(props: {
         {hideSidebar ? (
           <div className="lg:col-span-2 lg:flex" />
         ) : (
-          <Sidebar className="sticky top-0 hidden self-start px-2 lg:col-span-2 lg:flex" />
+          <Sidebar
+            className="sticky top-0 hidden self-start px-2 lg:col-span-2 lg:flex"
+            showInvites={showInvites}
+          />
         )}
         <main
           id="main-content"
@@ -106,7 +131,7 @@ export function Page(props: {
           </aside>
         )}
       </Col>
-      {!hideBottomBar && <BottomNavBar />}
+      {!hideBottomBar && <BottomNavBar showInvites={showInvites} />}
     </UnseenNotificationsProvider>
   )
 }
