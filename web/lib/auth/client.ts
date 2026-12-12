@@ -22,6 +22,7 @@ import { api } from 'web/lib/api/api'
 import { clearPersistentLocalState } from 'web/lib/util/persistent-local'
 import { forgetSignInRequest, rememberSignInRequest } from './sign-in-request'
 import { CACHED_USER_KEY } from './signed-in-user'
+import { markSigningOut } from './signing-out'
 
 // Sign-in is by a one-time code sent to an invited email address
 // (better-auth emailOTP, served by the API at /api/auth). The session is a
@@ -293,6 +294,8 @@ async function resolveSignedInDestination(next: unknown, signal?: AbortSignal) {
 // better-auth's sign-out clears the session cookie even when the session is
 // no longer valid.
 async function endSession() {
+  // Requests this page already started now get 401s; they're expected.
+  markSigningOut()
   await authClient()
     .signOut()
     .catch((e: unknown) => console.error('Sign-out failed', e))

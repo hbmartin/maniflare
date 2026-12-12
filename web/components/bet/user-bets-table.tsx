@@ -35,7 +35,7 @@ import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { usePersistentQueryState } from 'web/hooks/use-persistent-query-state'
 import { useIsAuthorized, useUser } from 'web/hooks/use-user'
-import { api } from 'web/lib/api/api'
+import { api, APIError } from 'web/lib/api/api'
 import { User } from 'common/user'
 import { ContractStatusLabel } from '../contract/contracts-table'
 import { Col } from '../layout/col'
@@ -119,7 +119,9 @@ export function UserBetsTable(props: { user: User }) {
   }
 
   useEffect(() => {
-    if (isAuth === undefined) return
+    // The API answers members only. Signing out flips isAuth to false while
+    // this page is still up, and asking then would only get a 401.
+    if (!isAuth) return
     let cancelled = false
     // NOTE: this only returns the currently used contract props to save on bandwidth
     api('get-user-contract-metrics-with-contracts', {
@@ -127,13 +129,20 @@ export function UserBetsTable(props: { user: User }) {
       offset: 0,
       // Hack for Ziddletwix
       limit: user.id === 'Iua2KQvL6KYcfGLGNI6PVeGkseo1' ? 10000 : 5000,
-    }).then(({ contracts, metricsByContract }) => {
-      if (cancelled) return
-      setMetricsByContract(
-        mapValues(metricsByContract, (metrics) => metrics[0])
-      )
-      setContracts(contracts)
     })
+      .then(({ contracts, metricsByContract }) => {
+        if (cancelled) return
+        setMetricsByContract(
+          mapValues(metricsByContract, (metrics) => metrics[0])
+        )
+        setContracts(contracts)
+      })
+      .catch((error: unknown) => {
+        // A session that ends mid-request is the sign-out above, not a fault.
+        if (cancelled || (error instanceof APIError && error.code === 401))
+          return
+        console.error('Failed to load positions', error)
+      })
     return () => {
       cancelled = true
     }

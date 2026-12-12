@@ -1,26 +1,40 @@
 import { apiCall, callApi } from 'client-common/lib/api'
 import { APIParams, APIPath } from 'common/api/schema'
-import { getApiUrl } from 'common/api/utils'
+import { APIError, getApiUrl } from 'common/api/utils'
 import { BaseApiCallOptions } from 'common/util/api'
 import { Bet } from 'common/bet'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
 import { Group } from 'common/group'
+import { isSigningOut } from 'web/lib/auth/signing-out'
 export { APIError } from 'common/api/utils'
+
+/**
+ * `request`, except that once this page is signing out, a 401 leaves it
+ * pending instead of rejecting: the page is on its way to sign-in, and the
+ * component that asked has nothing to show or report.
+ */
+export function untilSignedOut<T>(request: Promise<T>): Promise<T> {
+  return request.catch((error: unknown) => {
+    if (isSigningOut() && error instanceof APIError && error.code === 401)
+      return new Promise<T>(() => {})
+    throw error
+  })
+}
 
 export async function call(
   url: string,
   method: 'POST' | 'GET',
   params?: any
 ) {
-  return callApi(url, method, params)
+  return untilSignedOut(callApi(url, method, params))
 }
 export async function api<P extends APIPath>(
   path: P,
   params: APIParams<P> = {},
   options?: BaseApiCallOptions
 ) {
-  return apiCall(path, params, options)
+  return untilSignedOut(apiCall(path, params, options))
 }
 
 // helper function for the old apis so we don't have to migrate them

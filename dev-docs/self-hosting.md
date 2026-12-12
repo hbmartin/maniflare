@@ -59,6 +59,38 @@ rm .dev.vars.production
 migrations, and deploys. Later deploys are `pnpm build && pnpm run deploy`.
 Use `pnpm exec wrangler secret put NAME` to change a secret.
 
+## Deploy on every merge
+
+Workers Builds can deploy each merge to `main`. In the dashboard, open
+**Workers & Pages → your Worker → Settings → Build** and connect the
+repository with these settings:
+
+| Setting                 | Value                                                           |
+| ----------------------- | --------------------------------------------------------------- |
+| Production branch       | `main`                                                          |
+| Root directory          | `/`                                                             |
+| Build command           | `node scripts/generate-production-config.mjs && pnpm run build` |
+| Deploy command          | `pnpm run deploy --config .wrangler-production.json`            |
+| Non-production branches | Off                                                             |
+| Build variable          | `MANIFLARE_PRODUCTION_OVERRIDES` (below)                        |
+
+`MANIFLARE_PRODUCTION_OVERRIDES` is a JSON object with `accountId`,
+`hostname`, `databaseId`, `kvNamespaceId` and `mediaBucketName`, and an
+optional `branding` object ([Branding](#branding)). The build turns it and
+`wrangler.jsonc` into `.wrangler-production.json`.
+
+Workers Builds doesn't wait for GitHub's checks. Require the
+`Typecheck, Lint, Format, Test & Build` check on `main`, with branches kept
+up to date before merging, so only a tested combination merges and deploys.
+
+Each deploy tags the Worker version with its commit. To see which commit is
+live, ask the instance:
+
+```shell
+curl -s https://markets.example.com/api/health
+# {"ok":true,"version":{"id":"…","tag":"0123456789ab"}}
+```
+
 ## Updating an instance without a sender
 
 An instance deployed before `EMAIL_FROM` was required keeps writing sign-in

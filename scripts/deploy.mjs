@@ -72,7 +72,26 @@ const migrate = () => {
   return result
 }
 
-const deploy = () => wrangler(['deploy', ...deployArgs]).status ?? 1
+// The deployed commit tags the Worker version, so /api/health can say which
+// commit is live. Workers Builds names the commit it built; elsewhere git
+// does. A --tag given here wins.
+const commit = () => {
+  const built = process.env.WORKERS_CI_COMMIT_SHA
+  if (built) return built
+  const head = spawnSync('git', ['rev-parse', 'HEAD'], {
+    stdio: ['ignore', 'pipe', 'ignore'],
+    encoding: 'utf8',
+  })
+  return head.status === 0 ? head.stdout?.trim() : undefined
+}
+const tagged = deployArgs.some(
+  (arg) => arg === '--tag' || arg.startsWith('--tag=')
+)
+const sha = tagged ? undefined : commit()
+const tagArgs =
+  sha && /^[0-9a-f]{7,40}$/i.test(sha) ? ['--tag', sha.slice(0, 12)] : []
+
+const deploy = () => wrangler(['deploy', ...deployArgs, ...tagArgs]).status ?? 1
 
 if (dryRun) process.exit(deploy())
 
