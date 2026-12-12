@@ -115,10 +115,11 @@ export const useAPIGetterWithCall = <P extends APIPath>(
     }
   }, [propsStringToTriggerRefresh, enabled])
 
-  const refresh = async () => {
+  // Stable, so callers can list it in effect and callback dependencies.
+  const refresh = useEvent(async () => {
     promiseCache[key] = undefined
     await getAndSetData()
-  }
+  })
 
   return { data, error, refresh, setData, loading }
 }

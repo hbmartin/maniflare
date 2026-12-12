@@ -49,6 +49,38 @@ type DetailedBet = LimitBet & {
   timeToExpiry: number
   isExpired: boolean
 }
+
+// Module-level, so the memos below that use them don't rerun on every render.
+const FILTERS: Record<BetFilter, (b: DetailedBet) => boolean> = {
+  resolved: (b) =>
+    !!b.contract.resolutionTime ||
+    !!(
+      isMultiCpmm(b.contract) &&
+      b.contract.answers.find((a) => a.id === b.answerId)?.resolutionTime
+    ),
+  closed: (b) =>
+    !FILTERS.resolved(b) && (b.contract.closeTime ?? Infinity) < Date.now(),
+  open: (c) => !(FILTERS.closed(c) || FILTERS.resolved(c)),
+  all: () => true,
+  sold: () => true,
+  limit_bet: () => true,
+}
+
+const currentProb = (bet: LimitBet & { contract: MarketContract }) => {
+  const contract = bet.contract
+  if (contract.mechanism === 'cpmm-1') {
+    return contract.prob
+  } else if (bet.answerId && 'answers' in contract) {
+    const answer = contract.answers.find((a) => a.id === bet.answerId)
+    return answer?.prob ?? 0
+  }
+  return 0
+}
+
+const lastFillTime = (bet: LimitBet) => {
+  return maxBy(bet.fills, 'timestamp')?.timestamp
+}
+
 // Function to toggle expired filter - will be exported to allow parent to use it
 export function LimitOrdersTable(props: {
   query: string | undefined
@@ -83,9 +115,15 @@ export function LimitOrdersTable(props: {
   )
   const [limitUpdates, setLimitUpdates] = useState<LimitBet[]>([])
   listenToUserOrders(user.id, setLimitUpdates, true, isYourBets)
-  const allLimitBets = uniqBy([...limitUpdates, ...(data?.bets ?? [])], 'id')
+  const allLimitBets = useMemo(
+    () => uniqBy([...limitUpdates, ...(data?.bets ?? [])], 'id'),
+    [limitUpdates, data?.bets]
+  )
   const [missingContracts, setMissingContracts] = useState<MarketContract[]>([])
-  const contracts = [...(data?.contracts ?? []), ...missingContracts]
+  const contracts = useMemo(
+    () => [...(data?.contracts ?? []), ...missingContracts],
+    [data?.contracts, missingContracts]
+  )
   useEffect(() => {
     const missingContractIds = limitUpdates
       .map((b) => b.contractId)
@@ -96,21 +134,6 @@ export function LimitOrdersTable(props: {
       )
     }
   }, [limitUpdates, data?.contracts])
-
-  const FILTERS: Record<BetFilter, (b: DetailedBet) => boolean> = {
-    resolved: (b) =>
-      !!b.contract.resolutionTime ||
-      !!(
-        isMultiCpmm(b.contract) &&
-        b.contract.answers.find((a) => a.id === b.answerId)?.resolutionTime
-      ),
-    closed: (b) =>
-      !FILTERS.resolved(b) && (b.contract.closeTime ?? Infinity) < Date.now(),
-    open: (c) => !(FILTERS.closed(c) || FILTERS.resolved(c)),
-    all: () => true,
-    sold: () => true,
-    limit_bet: () => true,
-  }
 
   // Removed dismissedOrders state and cleanup logic
 
@@ -129,17 +152,6 @@ export function LimitOrdersTable(props: {
     } else {
       setSort({ field, direction: 'asc' })
     }
-  }
-
-  const currentProb = (bet: LimitBet & { contract: MarketContract }) => {
-    const contract = bet.contract
-    if (contract.mechanism === 'cpmm-1') {
-      return contract.prob
-    } else if (bet.answerId && 'answers' in contract) {
-      const answer = contract.answers.find((a) => a.id === bet.answerId)
-      return answer?.prob ?? 0
-    }
-    return 0
   }
 
   // Group bets by contract
@@ -184,10 +196,6 @@ export function LimitOrdersTable(props: {
       })
       .filter(Boolean) as DetailedBet[]
   }, [allLimitBets, contractsById])
-
-  const lastFillTime = (bet: LimitBet) => {
-    return maxBy(bet.fills, 'timestamp')?.timestamp
-  }
 
   // Filter bets by search query and expired status
   const filteredByQueryAndExpiredBets = useMemo(() => {
@@ -240,7 +248,7 @@ export function LimitOrdersTable(props: {
     return sort.direction === 'desc'
       ? sortBy(filteredByQueryAndExpiredBets, sortFn).reverse()
       : sortBy(filteredByQueryAndExpiredBets, sortFn)
-  }, [filteredByQueryAndExpiredBets, sort, lastFillTime])
+  }, [filteredByQueryAndExpiredBets, sort])
   const [showLimitModal, setShowLimitModal] = useState<LimitBet | null>(null)
   const [contractModalId, setContractModalId] = useState<string | null>(null)
   const openContractModal = (contractId: string) =>

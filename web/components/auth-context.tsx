@@ -1,5 +1,12 @@
 'use client'
-import { createContext, ReactNode, useEffect, useRef, useState } from 'react'
+import {
+  createContext,
+  ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import toast from 'react-hot-toast'
 
 import { trackUserChanges } from 'client-common/hooks/use-websocket-user'
@@ -47,11 +54,18 @@ export function AuthProvider(props: {
   const shownUserId = useRef(user?.id)
   shownUserId.current = user?.id
 
-  const authUser = !user
-    ? user
-    : !privateUser
-    ? privateUser
-    : { user, privateUser, authLoaded }
+  // The context value. Kept while nothing in it changed, so a re-render here
+  // (a websocket message, the tab coming back) doesn't re-render every
+  // component that reads it, or re-write the cached User.
+  const authUser: AuthUser = useMemo(
+    () =>
+      !user
+        ? user
+        : !privateUser
+        ? privateUser
+        : { user, privateUser, authLoaded },
+    [user, privateUser, authLoaded]
+  )
 
   // Shows the User cached from last time while theirs loads.
   useEffect(() => {
@@ -104,6 +118,8 @@ export function AuthProvider(props: {
   }, [])
 
   const uid = authUser ? authUser.user.id : authUser
+  // Set while rendering, not in an effect: children's effects run before this
+  // component's, and they read it. Setting the same id again changes nothing.
   setSignedInUserId(uid ?? undefined)
 
   const realtimeUid = authLoaded ? uid ?? undefined : serverUser?.user.id

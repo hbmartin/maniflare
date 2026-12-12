@@ -254,7 +254,7 @@ export const NumericBetPanel = (props: {
     debouncedAmount,
     stringifiedAnswers,
     unfilledBets,
-    JSON.stringify(balanceByUserId),
+    balanceByUserId,
     debouncedRange,
     mode,
   ])
