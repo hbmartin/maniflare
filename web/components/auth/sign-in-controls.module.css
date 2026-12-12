@@ -1,0 +1,276 @@
+.emailField {
+  position: relative;
+  isolation: isolate;
+}
+
+.emailShadow,
+.emailEdge {
+  position: absolute;
+  inset: 0;
+  border-radius: 0.75rem;
+  background-image: linear-gradient(
+    90deg,
+    #8b5cf6,
+    #ec4899,
+    #f59e0b,
+    #06b6d4,
+    #8b5cf6
+  );
+  background-size: 200% 100%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 250ms ease;
+}
+
+.emailShadow {
+  filter: blur(12px);
+  transition: transform 600ms ease, opacity 250ms ease;
+}
+
+.emailInput {
+  position: relative;
+  width: 100%;
+  height: 3rem;
+  padding: 0 1rem;
+  border: 1px solid rgb(var(--color-ink-300));
+  border-radius: 0.75rem;
+  background: rgb(var(--color-canvas-0));
+  color: rgb(var(--color-ink-900));
+  font-size: 1rem;
+  transition: transform 600ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+
+.emailInput:focus {
+  border-color: rgb(var(--color-primary-500));
+  box-shadow: none;
+}
+
+.emailField:focus-within .emailInput {
+  transform: translateY(-4px);
+  transition-duration: 250ms;
+  transition-timing-function: cubic-bezier(0.3, 0.7, 0.4, 1.5);
+}
+
+.emailField:focus-within .emailEdge,
+.emailField:focus-within .emailShadow {
+  animation: rainbow 2s linear infinite;
+}
+
+.emailField:focus-within .emailEdge {
+  opacity: 1;
+}
+
+.emailField:focus-within .emailShadow {
+  transform: translateY(4px);
+  opacity: 0.65;
+}
+
+.otp {
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.otpGroup {
+  display: flex;
+  flex: 0 1 6.75rem;
+  min-width: 0;
+}
+
+.otpSlot {
+  position: relative;
+  display: grid;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 3rem;
+  place-items: center;
+  border: 1px solid rgb(var(--color-ink-300));
+  background: rgb(var(--color-canvas-0));
+  color: rgb(var(--color-ink-900));
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.otpSlot + .otpSlot {
+  margin-left: -1px;
+}
+
+.otpSlot:first-child {
+  border-radius: 0.5rem 0 0 0.5rem;
+}
+
+.otpSlot:last-child {
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+
+.otpSlot[data-active='true'] {
+  z-index: 1;
+  border-color: rgb(var(--color-primary-500));
+  box-shadow: 0 0 0 2px rgb(var(--color-primary-500));
+}
+
+.otpCaret {
+  width: 1px;
+  height: 1.125rem;
+  background: currentColor;
+  animation: caret 1s step-end infinite;
+}
+
+.submitButton {
+  position: relative;
+  isolation: isolate;
+  min-height: 3rem;
+  padding: 0.25rem;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #1d4ed855, #6d28d955);
+  color: white;
+  transition: transform 180ms ease;
+}
+
+.submitButton:disabled {
+  cursor: not-allowed;
+}
+
+.submitButton:disabled:not([aria-busy='true']) {
+  opacity: 0.55;
+}
+
+.submitFace {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0 1rem;
+  border-radius: inherit;
+  background-image: linear-gradient(90deg, #1e40af, #1d4ed8 40%, #6d28d9);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.sparkles {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.sparkles svg {
+  position: absolute;
+  width: 1rem;
+  height: 1rem;
+  top: 0.25rem;
+  left: 0.25rem;
+  fill: currentColor;
+  animation: sparkle 2s ease-in-out infinite;
+}
+
+.sparkles svg:nth-child(2) {
+  width: 0.375rem;
+  height: 0.375rem;
+  top: 1rem;
+  left: 0;
+  animation-delay: 1s;
+}
+
+.sparkles svg:nth-child(3) {
+  width: 0.25rem;
+  height: 0.25rem;
+  top: 0.125rem;
+  left: 1.125rem;
+  animation-delay: 1.5s;
+}
+
+.sparkles svg:nth-child(4) {
+  width: 0.25rem;
+  height: 0.25rem;
+  top: 0.125rem;
+  left: 0.125rem;
+  animation-delay: 0.5s;
+}
+
+.submitSpinner {
+  display: block;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0 0.25rem;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+
+.particles {
+  position: absolute;
+  inset: -1rem;
+  pointer-events: none;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .submitButton:enabled:hover {
+    transform: scale(1.025);
+  }
+
+  .submitButton:enabled:active {
+    transform: scale(0.99);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .emailField:focus-within .emailInput,
+  .emailField:focus-within .emailShadow {
+    transform: none;
+  }
+
+  .emailField:focus-within .emailEdge,
+  .emailField:focus-within .emailShadow,
+  .otpCaret,
+  .sparkles svg,
+  .submitSpinner {
+    animation: none;
+  }
+
+  .emailInput,
+  .emailEdge,
+  .emailShadow,
+  .submitButton {
+    transition: none;
+  }
+}
+
+@keyframes rainbow {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 200% 50%;
+  }
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes sparkle {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

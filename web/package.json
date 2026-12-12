@@ -19,6 +19,7 @@
     "verify:dir": "pnpm run lint && prettier --check . && tsc --pretty --project tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@animate-ui/react": "2.5.1",
     "@floating-ui/react": "0.26.28",
     "@headlessui/react": "2.2.9",
     "@hello-pangea/dnd": "16.3.0",
@@ -34,6 +35,7 @@
     "@tiptap/react": "2.0.0-beta.204",
     "@tiptap/starter-kit": "2.0.0-beta.204",
     "@tiptap/suggestion": "2.0.0-beta.204",
+    "@tsparticles/engine": "4.6.0",
     "better-auth": "1.7.29",
     "client-common": "workspace:*",
     "clsx": "1.1.1",
@@ -48,6 +50,9 @@
     "d3-zoom": "3.0.0",
     "dayjs": "1.11.4",
     "html-to-image": "1.11.13",
+    "input-otp": "1.5.0",
+    "lucide-react": "0.475.0",
+    "motion": "14.14.0",
     "next": "16.4.6",
     "nuqs": "2.10.3",
     "prosemirror-state": "1.4.2",
@@ -63,7 +68,8 @@
     "react-popper": "2.3.0",
     "react-snowfall": "2.2.0",
     "string-similarity": "4.0.4",
-    "tippy.js": "6.3.7"
+    "tippy.js": "6.3.7",
+    "tsparticles": "4.6.0"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "21.0.4",
