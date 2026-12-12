@@ -1,7 +1,7 @@
 'use client'
 import { useState, useMemo, useEffect } from 'react'
 import clsx from 'clsx'
-import { groupBy, maxBy, sortBy, uniqBy } from 'lodash'
+import { groupBy, isNumber, maxBy, sortBy, uniqBy } from 'lodash'
 import { BiCaretDown, BiCaretUp } from 'react-icons/bi'
 import { contractPath, isMultiCpmm, MarketContract } from 'common/contract'
 import { LimitBet } from 'common/bet'
@@ -30,6 +30,7 @@ import { ChoicesToggleGroup } from '../widgets/choices-toggle-group'
 import { Row } from '../layout/row'
 import { PencilIcon } from '@heroicons/react/solid'
 import { useLiveContract } from 'web/hooks/use-contract'
+import { useNowAtDeadlines } from 'web/hooks/use-now-at-deadlines'
 import { SweepiesCoin } from 'web/public/custom-components/sweepiesCoin'
 import { linkClass } from '../widgets/site-link'
 import { DocumentDuplicateIcon } from '@heroicons/react/outline'
@@ -51,16 +52,17 @@ type DetailedBet = LimitBet & {
 }
 
 // Module-level, so the memos below that use them don't rerun on every render.
-const FILTERS: Record<BetFilter, (b: DetailedBet) => boolean> = {
+// They're given the time, so a memo that uses them can depend on it.
+const FILTERS: Record<BetFilter, (b: DetailedBet, now: number) => boolean> = {
   resolved: (b) =>
     !!b.contract.resolutionTime ||
     !!(
       isMultiCpmm(b.contract) &&
       b.contract.answers.find((a) => a.id === b.answerId)?.resolutionTime
     ),
-  closed: (b) =>
-    !FILTERS.resolved(b) && (b.contract.closeTime ?? Infinity) < Date.now(),
-  open: (c) => !(FILTERS.closed(c) || FILTERS.resolved(c)),
+  closed: (b, now) =>
+    !FILTERS.resolved(b, now) && (b.contract.closeTime ?? Infinity) < now,
+  open: (b, now) => !(FILTERS.closed(b, now) || FILTERS.resolved(b, now)),
   all: () => true,
   sold: () => true,
   limit_bet: () => true,
@@ -154,6 +156,18 @@ export function LimitOrdersTable(props: {
     }
   }
 
+  // Renders again as each order expires and each market closes, so a row
+  // doesn't keep offering an expired order, or an Open view a closed market.
+  const deadlines = useMemo(
+    () =>
+      [
+        ...allLimitBets.map((b) => b.expiresAt),
+        ...contracts.map((c) => c.closeTime),
+      ].filter(isNumber),
+    [allLimitBets, contracts]
+  )
+  const now = useNowAtDeadlines(deadlines)
+
   // Group bets by contract
   const betsByContract = useMemo(() => {
     return groupBy(allLimitBets, 'contractId')
@@ -183,7 +197,7 @@ export function LimitOrdersTable(props: {
 
         // Calculate time to expiry
         const expiryTime = bet.expiresAt ?? Infinity
-        const timeToExpiry = expiryTime - Date.now()
+        const timeToExpiry = expiryTime - now
 
         return {
           ...bet,
@@ -195,11 +209,11 @@ export function LimitOrdersTable(props: {
         }
       })
       .filter(Boolean) as DetailedBet[]
-  }, [allLimitBets, contractsById])
+  }, [allLimitBets, contractsById, now])
 
   // Filter bets by search query and expired status
   const filteredByQueryAndExpiredBets = useMemo(() => {
-    let filtered = betWithDetails.filter((b) => FILTERS[filter](b))
+    let filtered = betWithDetails.filter((b) => FILTERS[filter](b, now))
 
     // Filter by search query
     if (query) {
@@ -224,7 +238,7 @@ export function LimitOrdersTable(props: {
     }
 
     return filtered
-  }, [betWithDetails, query, filter])
+  }, [betWithDetails, query, filter, now])
 
   // Apply sorting
   const sortedBets = useMemo(() => {
@@ -334,7 +348,7 @@ export function LimitOrdersTable(props: {
       {sortedBets.map((bet) => {
         const contract = bet.contract
         const isOpen =
-          !contract.isResolved && (contract.closeTime ?? Infinity) > Date.now()
+          !contract.isResolved && (contract.closeTime ?? Infinity) > now
         const isFilledOrCancelled = bet.isFilled || bet.isCancelled
         const isExpired = bet.isExpired
         const prob = getProb(bet, contract)

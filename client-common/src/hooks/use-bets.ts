@@ -59,8 +59,14 @@ export const useContractBets = (
   const isPageVisible = useIsPageVisible()
 
   useEffect(() => {
-    if (isPageVisible && enabled) {
-      api(apiOptions).then(addBets)
+    if (!isPageVisible || !enabled) return
+    // A response for options since changed would land under the new key.
+    let cancelled = false
+    api(apiOptions).then((bets) => {
+      if (!cancelled) addBets(bets)
+    })
+    return () => {
+      cancelled = true
     }
   }, [optionsKey, enabled, isPageVisible])
 
@@ -212,11 +218,15 @@ export const useUnfilledBets = (
   const isPageVisible = useIsPageVisible()
 
   useEffect(() => {
-    if (enabled)
-      api({ contractId, kinds: 'open-limit', order: 'asc' }).then(
-        // Reset bets instead of adding to existing, since we want to exclude those recently filled/cancelled.
-        (bets) => setBets(bets as LimitBet[])
-      )
+    if (!enabled) return
+    let cancelled = false
+    api({ contractId, kinds: 'open-limit', order: 'asc' }).then((bets) => {
+      // Reset bets instead of adding to existing, since we want to exclude those recently filled/cancelled.
+      if (!cancelled) setBets(bets as LimitBet[])
+    })
+    return () => {
+      cancelled = true
+    }
   }, [enabled, contractId, isPageVisible])
 
   useApiSubscription({
@@ -254,6 +264,8 @@ export const useUnfilledBetsAndBalanceByUserId = (
   return { unfilledBets, balanceByUserId }
 }
 
+type UserBalance = { id: string; balance: number }
+
 const useUserBalances = (
   userIds: string[],
   api: (
@@ -261,17 +273,22 @@ const useUserBalances = (
   ) => Promise<APIResponse<'users/by-id/balance'>>,
   useIsPageVisible: () => boolean
 ) => {
-  const [users, setUsers] = usePersistentInMemoryState<
-    { id: string; balance: number }[]
-  >([], `user-balances-${userIds.join('-')}`)
+  const [users, setUsers] = usePersistentInMemoryState<UserBalance[]>(
+    [],
+    `user-balances-${userIds.join('-')}`
+  )
   const isPageVisible = useIsPageVisible()
 
   // Load initial data
   useEffect(() => {
     if (!userIds.length || !isPageVisible) return
+    let cancelled = false
     api({ ids: userIds }).then((users) => {
-      setUsers(users)
+      if (!cancelled) setUsers(users)
     })
+    return () => {
+      cancelled = true
+    }
   }, [userIds.join(','), isPageVisible])
 
   // Subscribe to updates
@@ -280,15 +297,27 @@ const useUserBalances = (
     onBroadcast: ({ data }) => {
       const { user } = data as { user: Partial<User> }
       if (!user) return
-      // Only Users already loaded are updated.
-      setUsers((prevUsers) =>
-        prevUsers.map((prevU) =>
-          prevU.id === user.id ? { ...prevU, ...user } : prevU
-        )
-      )
+      setUsers((prevUsers) => applyBalanceUpdate(prevUsers, user))
     },
     enabled: userIds.length > 0 && isPageVisible,
   })
 
   return users
+}
+
+/**
+ * The balances with this User update applied. Only a User already loaded,
+ * and only a changed balance, counts: for anything else (a profile edit) the
+ * list keeps its identity, so the trade previews that depend on it don't
+ * work out their prices again.
+ */
+export function applyBalanceUpdate(
+  balances: UserBalance[],
+  user: Partial<User>
+) {
+  const { id, balance } = user
+  if (balance === undefined) return balances
+  if (!balances.some((b) => b.id === id && b.balance !== balance))
+    return balances
+  return balances.map((b) => (b.id === id ? { ...b, balance } : b))
 }

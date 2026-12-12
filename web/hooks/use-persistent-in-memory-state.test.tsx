@@ -144,3 +144,46 @@ test('setting the value it already has renders nothing', () => {
   act(() => setters[0]('same'))
   assert.equal(renders.length, 1)
 })
+
+test('a set after unmounting leaves what a newer mount saved', () => {
+  const oldSetters: Setter<string>[] = []
+  const oldMount = mount(
+    <Probe
+      initial="none"
+      storeKey="unmounted"
+      renders={[]}
+      setters={oldSetters}
+    />
+  )
+  const newSetters: Setter<string>[] = []
+  mount(
+    <Probe
+      initial="none"
+      storeKey="unmounted"
+      renders={[]}
+      setters={newSetters}
+    />
+  )
+  act(() => newSetters[0]('three bets'))
+  act(() => oldMount.unmount())
+  // The old mount's request lands late.
+  act(() => oldSetters[0]('two bets'))
+
+  const later: string[] = []
+  mount(<Probe initial="none" storeKey="unmounted" renders={later} />)
+  assert.deepEqual(later, ['three bets'])
+})
+
+test('setting the value it already has still wins over another mount', () => {
+  const a: Setter<number>[] = []
+  const b: Setter<number>[] = []
+  mount(<Probe initial={0} storeKey="last-set" renders={[]} setters={a} />)
+  mount(<Probe initial={0} storeKey="last-set" renders={[]} setters={b} />)
+  act(() => b[0](1))
+  // A still has 0, and sets 0 again.
+  act(() => a[0](0))
+
+  const later: number[] = []
+  mount(<Probe initial={-1} storeKey="last-set" renders={later} />)
+  assert.deepEqual(later, [0])
+})

@@ -1,7 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { codesSentTo, nextCode, nextLink } from './codes'
-import { expectMainThreadIdle } from './idle'
+import { expectPageIdle } from './idle'
 
 // The instance end to end: the Operator signs in with a logged code and
 // onboards, invites a member, and creates a market; the member opens the
@@ -412,12 +412,14 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   ).toBeVisible()
 
   await test.step('the create page sits idle', async () => {
-    await operator.goto('/create')
+    await expectPageIdle(
+      operator,
+      '/create',
+      operator.locator(DESCRIPTION_EDITOR)
+    )
     await expect(
       operator.getByPlaceholder("What's your question?")
     ).toBeVisible()
-    await expect(operator.locator(DESCRIPTION_EDITOR)).toBeVisible()
-    await expectMainThreadIdle(operator, '/create')
   })
 
   await test.step('shows the current timezone in the same create tab', async () => {
@@ -589,16 +591,19 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     // after this one.
     const tab = await operator.context().newPage()
     tab.on('pageerror', (error) => pageErrors.push(error.message))
-    for (const path of [
-      '/home',
-      marketPath,
-      '/operator',
-      '/notifications',
-      '/explore',
-      '/invite',
-    ]) {
-      await tab.goto(path)
-      await expectMainThreadIdle(tab, path)
+    const question = tab.getByText('Will the end-to-end test pass?').first()
+    const pages: [string, Locator][] = [
+      ['/home', question],
+      [marketPath, question],
+      ['/operator', tab.getByText('@operator', { exact: true }).first()],
+      // Shown once the signed-in notifications have mounted.
+      ['/notifications', tab.getByRole('tab', { name: 'General' })],
+      ['/explore', question],
+      // The member's profile.
+      ['/invite', tab.getByText('@invite', { exact: true }).first()],
+    ]
+    for (const [path, loaded] of pages) {
+      await expectPageIdle(tab, path, loaded)
     }
     await tab.close()
   })
@@ -726,16 +731,42 @@ test('pages carry the security headers', async ({ request }) => {
 test('static files named by their content are cached for a year', async ({
   request,
 }) => {
+  // Each file must come back itself, not a redirect to sign-in: that page's
+  // own Cache-Control would answer for it.
+  const direct = { maxRedirects: 0 }
   const html = await (await request.get('/sign-in')).text()
-  const script = html.match(/\/_next\/static\/[^"]+\.js/)?.[0]
-  expect(script, 'the page loads a script from /_next/static').toBeTruthy()
-  const res = await request.get(script!)
-  expect(res.ok()).toBe(true)
-  expect(res.headers()['cache-control']).toBe(
-    'public, max-age=31536000, immutable'
+  const scripts = new Set(html.match(/\/_next\/static\/[^"]+\.js/g))
+  expect(scripts.size, 'the page loads scripts from /_next/static').toBeTruthy()
+
+  // A source map isn't: it changes under the same name when only line
+  // numbers or comments do, so DevTools must ask again. (The polyfills have
+  // none.)
+  let mapPath: string | undefined
+  for (const script of scripts) {
+    const res = await request.get(script, direct)
+    expect(res.status(), script).toBe(200)
+    expect(res.headers()['cache-control'], script).toBe(
+      'public, max-age=31536000, immutable'
+    )
+    const mapName = (await res.text()).match(
+      /\/\/# sourceMappingURL=(\S+\.map)\s*$/
+    )?.[1]
+    if (mapName) {
+      mapPath = script.replace(/[^/]+$/, '') + mapName
+      break
+    }
+  }
+  expect(mapPath, 'a script names its source map').toBeTruthy()
+  const map = await request.get(mapPath!, direct)
+  expect(map.status()).toBe(200)
+  expect(map.headers()['cache-control']).toBe(
+    'public, max-age=0, must-revalidate'
   )
-  // A public file that can change under the same name is not.
-  const logo = await request.get('/favicon.ico')
+
+  // Nor is a public file that can change under the same name.
+  const logo = await request.get('/favicon.ico', direct)
+  expect(logo.status()).toBe(200)
+  expect(logo.headers()['content-type']).toMatch(/^image\//)
   expect(logo.headers()['cache-control']).not.toContain('immutable')
 })
 

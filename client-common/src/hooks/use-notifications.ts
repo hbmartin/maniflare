@@ -157,11 +157,13 @@ export function useGroupedUnseenNotifications(
   )
   const filteredUnseenNotifs = unseenNotifs?.filter((n) => !n.isSeen)
 
+  // Keyed on the ids, not how many there are: another account, or one
+  // notification seen as another arrives, can leave the count the same.
   return useMemo(() => {
     return filteredUnseenNotifs
       ? groupNotificationsForIcon(filteredUnseenNotifs)
       : undefined
-  }, [filteredUnseenNotifs?.length])
+  }, [userId, filteredUnseenNotifs?.map((n) => n.id).join(',')])
 }
 
 export function useGroupedNotifications(
