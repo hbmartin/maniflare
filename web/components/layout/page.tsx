@@ -13,6 +13,7 @@ import { UserBan } from 'common/user'
 import { api } from 'web/lib/api/api'
 
 import { Footer } from '../footer'
+import { UnseenNotificationsProvider } from '../notifications-icon'
 export function Page(props: {
   trackPageView: string | false
   trackPageProps?: Record<string, any>
@@ -66,7 +67,7 @@ export function Page(props: {
   }, [])
 
   return (
-    <>
+    <UnseenNotificationsProvider>
       <ConfettiOnDemand />
       <Col
         className={clsx(
@@ -106,6 +107,6 @@ export function Page(props: {
         )}
       </Col>
       {!hideBottomBar && <BottomNavBar />}
-    </>
+    </UnseenNotificationsProvider>
   )
 }
