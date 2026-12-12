@@ -68,7 +68,9 @@ export function createFetchHandler(loadWeb?: () => Promise<Handler>) {
       async () => {
         const { pathname } = new URL(request.url)
         if (isApiPath(pathname)) {
-          const response = await (await loadApi()).fetch(request, env, ctx)
+          const cold = api === undefined
+          let response = await (await loadApi()).fetch(request, env, ctx)
+          if (cold && pathname !== '/ws') response = markApiLoad(response)
           rememberOrigin(env, request, response, waitUntil)
           return response
         }
@@ -81,6 +83,24 @@ export function createFetchHandler(loadWeb?: () => Promise<Handler>) {
         return (await loadWeb()).fetch(request, env, ctx)
       }
     )
+  }
+}
+
+/**
+ * Marks the response to the request that loaded the API in this isolate, in
+ * its Server-Timing: a slow request with this mark paid for the load. Loading
+ * is CPU work, which a Worker's clock doesn't measure, so it has no duration.
+ */
+function markApiLoad(response: Response) {
+  const mark = 'api-load;desc="first API request in this isolate"'
+  try {
+    response.headers.append('server-timing', mark)
+    return response
+  } catch {
+    // Headers that can't change (a redirect's): mark a copy.
+    const copy = new Response(response.body, response)
+    copy.headers.append('server-timing', mark)
+    return copy
   }
 }
 

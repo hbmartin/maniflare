@@ -7,6 +7,7 @@ import { getContext } from 'shared/runtime/context'
 import type { APIHandler } from '../helpers/api-handler'
 import { validate } from '../helpers/validate'
 import { requireMember, type AppEnv } from './auth'
+import { timed } from './server-timing'
 
 // Serves an endpoint from common/api/schema.ts: validates the props from the
 // query string (GET) or JSON body (POST) plus the path params, runs the
@@ -29,10 +30,8 @@ export function registerEndpoint<N extends APIPath>(
       ...(method === 'GET' ? queryProps(c) : await bodyProps(c)),
       ...c.req.param(),
     }
-    const output: unknown = await handler(
-      validate(schema, props),
-      auth,
-      c.req.raw
+    const output: unknown = await timed(c, 'handler', () =>
+      Promise.resolve(handler(validate(schema, props), auth, c.req.raw))
     )
     let result = output
     if (hasContinue(output)) {

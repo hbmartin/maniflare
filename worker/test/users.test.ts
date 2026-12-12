@@ -42,6 +42,23 @@ describe('users', () => {
   })
 
   describe('profiles', () => {
+    it('says in Server-Timing where an API request spent its time', async () => {
+      const response = await apiCall(alice, 'me')
+      await json(response)
+      const timings = (response.headers.get('server-timing') ?? '')
+        .split(',')
+        .map((entry) => entry.trim().split(';')[0])
+      expect(timings).toEqual(
+        expect.arrayContaining(['session', 'member', 'handler', 'total'])
+      )
+      // Without a session, the request ends at the session lookup.
+      const signedOut = await apiCall(null, 'me')
+      expect(signedOut.status).toBe(401)
+      expect(signedOut.headers.get('server-timing')).toMatch(
+        /^session;dur=[\d.]+, total;dur=[\d.]+$/
+      )
+    })
+
     it('finds a User by id or username, in full or lite', async () => {
       const byId = await json(
         await apiCall(bob, 'user/by-id/:id', { id: alice.id })
