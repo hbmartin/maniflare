@@ -1,3 +1,7 @@
+import {
+  getInstanceAccentColor,
+  getInstanceAccentShades,
+} from 'common/instance-accent'
 import type { Env } from 'shared/runtime/env'
 import { log } from 'shared/monitoring/log'
 import { tryGetContext } from 'shared/runtime/context'
@@ -57,6 +61,7 @@ export type QueuedEmailJob = EmailJob & {
 export type QueuedEmail = QueuedEmailJob | DigestMessage
 
 export const DEFAULT_INSTANCE_NAME = 'Maniflare'
+const DEFAULT_EMAIL_ACCENT = '#4338ca'
 
 export const emailLogMode = (env: Env) =>
   env.EMAIL_DELIVERY === 'log' || !env.EMAIL_FROM?.trim()
@@ -117,10 +122,39 @@ export function sendFailureFields(err: unknown) {
   }
 }
 
-export function renderEmail(job: EmailJob, instanceName: string) {
-  const body = TEMPLATES[job.template](job.data, instanceName)
+function emailAccentColors(configuredColor?: string) {
+  const color = getInstanceAccentColor(configuredColor)
+  if (!color) {
+    return {
+      accentText: DEFAULT_EMAIL_ACCENT,
+      accentButton: DEFAULT_EMAIL_ACCENT,
+    }
+  }
+
+  // Match the site's light-theme text and button shades. Round channels down
+  // so converting to hex preserves contrast against light backgrounds.
+  const [accentText, accentButton] = getInstanceAccentShades(
+    color,
+    [700, 500]
+  ).map(
+    (rgb) =>
+      `#${rgb
+        .map((channel) => Math.floor(channel).toString(16).padStart(2, '0'))
+        .join('')}`
+  )
+  return { accentText, accentButton }
+}
+
+export function renderEmail(
+  job: EmailJob,
+  instanceName: string,
+  accentColor?: string
+) {
+  const branding = { instanceName, ...emailAccentColors(accentColor) }
+  const body = TEMPLATES[job.template](job.data, branding)
   const html = layout({
     instanceName,
+    accentText: branding.accentText,
     origin: job.origin,
     body,
     unsubscribeUrl: job.unsubscribeUrl,
@@ -144,7 +178,11 @@ export function unsubscribeHeaders(url: string | undefined) {
 /** Sends one email now (or logs it). Email Service errors are thrown. */
 export async function deliverEmail(env: Env, job: EmailJob) {
   const instanceName = env.INSTANCE_NAME?.trim() || DEFAULT_INSTANCE_NAME
-  const { html, text } = renderEmail(job, instanceName)
+  const { html, text } = renderEmail(
+    job,
+    instanceName,
+    env.INSTANCE_ACCENT_COLOR
+  )
   const from = env.EMAIL_FROM?.trim()
   if (emailLogMode(env) || !from) {
     console.log(

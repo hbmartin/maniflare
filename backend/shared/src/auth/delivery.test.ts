@@ -99,7 +99,11 @@ describe('sign-in code delivery', () => {
     const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
     const requestId = '0123456789abcdef0123456789abcdef'
     await sendCode(
-      { EMAIL_FROM: sender, EMAIL: { send } },
+      {
+        EMAIL_FROM: sender,
+        EMAIL: { send },
+        INSTANCE_ACCENT_COLOR: ' #006c67 ',
+      },
       '/ann/rain?x=1',
       requestId
     )
@@ -107,6 +111,8 @@ describe('sign-in code delivery', () => {
     const [{ subject, html, text }] = send.mock.calls[0]
     expect(subject).toBe(`Your sign-in code: ${code}`)
     expect(html).toContain(`href="${link.replace(/&/g, '&amp;')}"`)
+    expect(html).toContain('style="color:#005b57;text-decoration:none"')
+    expect(html).toContain('style="background-color:#26827e;color:#ffffff;')
     expect(text).toContain(`Sign in: ${link}`)
     expect(text).toContain(code)
     expect(text).toContain('in the next 10 minutes')

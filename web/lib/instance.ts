@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 
+import { getInstanceAccentColor } from 'common/instance-accent'
 import {
   BRANDING_ASSET_PATHS,
   getBrandingAsset,
@@ -48,7 +49,6 @@ type Vars = BrandingAssetVars & {
   UMAMI_WEBSITE_ID?: string
 }
 const fromVars = (vars: Vars): Instance => {
-  const accent = vars.INSTANCE_ACCENT_COLOR?.trim()
   return {
     name: vars.INSTANCE_NAME?.trim() || DEFAULT_INSTANCE.name,
     description: vars.INSTANCE_DESCRIPTION?.trim() || undefined,
@@ -58,7 +58,7 @@ const fromVars = (vars: Vars): Instance => {
     faviconUrl: getBrandingAsset(vars, 'favicon')
       ? BRANDING_ASSET_PATHS.favicon
       : undefined,
-    accentColor: accent && /^#[\da-f]{6}$/i.test(accent) ? accent : undefined,
+    accentColor: getInstanceAccentColor(vars.INSTANCE_ACCENT_COLOR),
     timezone:
       vars.INSTANCE_TIMEZONE && isValidTimezone(vars.INSTANCE_TIMEZONE.trim())
         ? vars.INSTANCE_TIMEZONE.trim()
