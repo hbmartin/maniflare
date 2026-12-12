@@ -84,7 +84,8 @@ const signedOutNavigation = [
 ]
 
 // From https://codepen.io/chris__sev/pen/QWGvYbL
-export function BottomNavBar() {
+export function BottomNavBar(props: { showInvites: boolean }) {
+  const { showInvites } = props
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   const currentPage = usePathname() ?? ''
@@ -142,6 +143,7 @@ export function BottomNavBar() {
           <MobileSidebar
             sidebarOpen={sidebarOpen}
             setSidebarOpen={setSidebarOpen}
+            showInvites={showInvites}
           />
         </>
       )}
@@ -276,8 +278,9 @@ function NavItemLabel(props: { name: string; subLabel?: string }) {
 export function MobileSidebar(props: {
   sidebarOpen: boolean
   setSidebarOpen: (open: boolean) => void
+  showInvites: boolean
 }) {
-  const { sidebarOpen, setSidebarOpen } = props
+  const { sidebarOpen, setSidebarOpen, showInvites } = props
   return (
     <div>
       <Transition show={sidebarOpen} as={Fragment}>
@@ -308,7 +311,11 @@ export function MobileSidebar(props: {
             leaveTo="translate-x-full"
           >
             <DialogPanel className="bg-canvas-0 relative w-full max-w-xs">
-              <Sidebar className="mx-2 overflow-y-auto" isMobile />
+              <Sidebar
+                className="mx-2 overflow-y-auto"
+                isMobile
+                showInvites={showInvites}
+              />
               <CloseButton className="hover:text-primary-600 focus:text-primary-600 text-ink-500 absolute left-0 top-0 z-50 -translate-x-full outline-none">
                 <XIcon className="m-2 h-8 w-8" />
               </CloseButton>
