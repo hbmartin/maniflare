@@ -79,11 +79,13 @@
 
 .otpSlot {
   position: relative;
-  display: grid;
+  /* Animate UI copies these flex alignment properties to the animated digit. */
+  display: flex;
   flex: 1 1 0;
   min-width: 0;
   height: 3rem;
-  place-items: center;
+  align-items: center;
+  justify-content: center;
   border: 1px solid rgb(var(--color-ink-300));
   background: rgb(var(--color-canvas-0));
   color: rgb(var(--color-ink-900));
