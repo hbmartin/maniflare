@@ -757,7 +757,7 @@ export default function LimitOrderPanel(props: {
                 />
               )}
             </>
-          ) : (
+          ) : user === null ? (
             <Button
               color={outcome === 'NO' ? 'red' : 'green'}
               size="xl"
@@ -770,9 +770,9 @@ export default function LimitOrderPanel(props: {
               )}
               className="mb-2 flex-grow"
             >
-              Sign up to {TRADE_TERM}
+              Sign in to {TRADE_TERM}
             </Button>
-          )}
+          ) : null}
         </Col>
       </Col>
     </>

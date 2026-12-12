@@ -7,7 +7,8 @@ import { NuqsAdapter } from 'nuqs/adapters/next/pages'
 
 import { ENV_CONFIG } from 'common/envs/constants'
 import { setInstanceTimezoneSource } from 'common/instance-timezone'
-import { AuthProvider, AuthUser } from 'web/components/auth-context'
+import type { User } from 'common/user'
+import { AuthProvider } from 'web/components/auth-context'
 import { useHasLoaded } from 'web/hooks/use-has-loaded'
 import { useIOSBodyFix } from 'web/hooks/use-ios-body-fix'
 import { useMobileScrollRestoration } from 'web/hooks/use-mobile-scroll-restoration'
@@ -30,7 +31,7 @@ const mainFont = Figtree({
 })
 
 // specially treated props that may be present in the server/static props
-type ManifoldPageProps = { auth?: AuthUser }
+type ManifoldPageProps = { auth?: User | null }
 
 function MyApp({
   Component,

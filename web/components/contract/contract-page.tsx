@@ -29,9 +29,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { UserBetsSummary } from 'web/components/bet/user-bet-summary'
 import { ScrollToTopButton } from 'web/components/buttons/scroll-to-top-button'
 import {
-  SidebarSignUpButton,
-  SignUpButton,
-} from 'web/components/buttons/sign-up-button'
+  SignInButton,
+  SignInCallout,
+} from 'web/components/buttons/sign-in-button'
 import { BackButton } from 'web/components/contract/back-button'
 import { ChangeBannerButton } from 'web/components/contract/change-banner-button'
 import { ContractDescription } from 'web/components/contract/contract-description'
@@ -229,7 +229,7 @@ export function ContractPageContent(props: ContractParams) {
   return (
     <>
       {/* Mobile header for signed-out users */}
-      {!user && (
+      {user === null && (
         <Row className="bg-canvas-0 sticky top-0 z-50 flex items-center justify-between px-4 py-2 md:hidden">
           <Link
             href="/"
@@ -240,7 +240,7 @@ export function ContractPageContent(props: ContractParams) {
               {instanceWordmark(instanceName)}
             </span>
           </Link>
-          <SignUpButton location="market page header" />
+          <SignInButton location="market page header" />
         </Row>
       )}
       <Row className="w-full items-start justify-center gap-8">
@@ -292,7 +292,7 @@ export function ContractPageContent(props: ContractParams) {
                   ? 'dark:bg-canvas-50/80 bg-white/80 backdrop-blur-sm'
                   : '',
                 // Hide on mobile for signed-out users (they have the logo header instead)
-                !user && 'hidden md:flex'
+                user === null && 'hidden md:flex'
               )}
             >
               <Row className="mr-4 grow items-center">
@@ -335,7 +335,7 @@ export function ContractPageContent(props: ContractParams) {
               className={clsx(
                 'h-10 w-full justify-between',
                 // Hide on mobile for signed-out users (they have the logo header instead)
-                !user && 'hidden md:flex'
+                user === null && 'hidden md:flex'
               )}
             >
               {/* Wrap in div so that justify-between works when BackButton is null. */}
@@ -535,8 +535,8 @@ export function ContractPageContent(props: ContractParams) {
             </Row>
 
             <Row className="my-2 flex-wrap items-center justify-between gap-y-2"></Row>
-            {!user && (
-              <SidebarSignUpButton
+            {user === null && (
+              <SignInCallout
                 className="mb-4 flex md:hidden"
                 location="market page"
               />

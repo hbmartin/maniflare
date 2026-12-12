@@ -16,7 +16,6 @@ import { ThemeSelect } from 'web/components/widgets/theme-select'
 import { useUser } from 'web/hooks/use-user'
 import { goToSignIn } from 'web/lib/auth/client'
 import TrophyIcon from 'web/lib/icons/trophy-icon.svg'
-import { SidebarSignUpButton } from '../buttons/sign-up-button'
 import { ManifoldLogo } from './manifold-logo'
 import { ProfileSummary } from './profile-summary'
 import { NavItem, SidebarItem } from './sidebar-item'
@@ -32,7 +31,7 @@ export default function Sidebar(props: {
 
   const navOptions = isMobile
     ? getMobileNav(!!user, showInvites)
-    : getDesktopNav(!!user, showInvites)
+    : getDesktopNav(user, showInvites)
 
   const createMarketButton = user && !user.isBannedFromPosting && (
     <CreateQuestionButton
@@ -56,11 +55,6 @@ export default function Sidebar(props: {
             <SidebarItem item={item} currentPage={currentPage} />
           </li>
         ))}
-        {!user && (
-          <li>
-            <SidebarSignUpButton />
-          </li>
-        )}
         {createMarketButton && <li>{createMarketButton}</li>}
       </ul>
       {!isMobile && user === null && (
@@ -91,8 +85,11 @@ const accountNavItem: NavItem = {
   icon: CogIcon,
 }
 
-const getDesktopNav = (loggedIn: boolean, showInvites: boolean) => {
-  if (loggedIn)
+const getDesktopNav = (
+  user: ReturnType<typeof useUser>,
+  showInvites: boolean
+) => {
+  if (user)
     return buildArray<NavItem>(
       { name: 'Browse', href: '/home', icon: SearchIcon },
       {
@@ -106,8 +103,12 @@ const getDesktopNav = (loggedIn: boolean, showInvites: boolean) => {
     )
 
   return buildArray<NavItem>(
-    { name: 'Browse', href: '/', icon: SearchIcon },
-    { name: 'Predictle', href: '/predictle', icon: SparklesIcon }
+    { name: 'Browse', href: '/home', icon: SearchIcon },
+    user === null && {
+      name: 'Predictle',
+      href: '/predictle',
+      icon: SparklesIcon,
+    }
   )
 }
 

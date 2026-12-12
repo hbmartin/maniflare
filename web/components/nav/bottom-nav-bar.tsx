@@ -67,14 +67,18 @@ function getNavigation(user: User) {
   ]
 }
 
-const signedOutNavigation = [
+const pendingNavigation = [
   {
     name: 'Browse',
-    href: '/browse',
+    href: '/home',
     icon: SearchIcon,
     solidIcon: SearchIconSolid,
     alwaysShowName: true,
   },
+]
+
+const signedOutNavigation = [
+  ...pendingNavigation,
   {
     name: 'Sign in',
     onClick: () => goToSignIn(),
@@ -97,7 +101,11 @@ export function BottomNavBar(props: { showInvites: boolean }) {
     return null
   }
 
-  const navigationOptions = user ? getNavigation(user) : signedOutNavigation
+  const navigationOptions = user
+    ? getNavigation(user)
+    : user === null
+    ? signedOutNavigation
+    : pendingNavigation
 
   return (
     <nav

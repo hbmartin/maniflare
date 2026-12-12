@@ -20,6 +20,9 @@ export const usePrivateUser = () => {
   return authUser ? authUser.privateUser : authUser
 }
 
+export const usePrivateUserLoadFailed = () =>
+  useContext(AuthContext)?.profileLoadFailed ?? false
+
 export const useIsAuthorized = () => {
   const authUser = useContext(AuthContext)
   return authUser?.authLoaded || authUser === null ? !!authUser : undefined
