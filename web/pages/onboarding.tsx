@@ -2,7 +2,7 @@ import { useRouter } from 'next/router'
 import { FormEvent, useState } from 'react'
 
 import { AuthCard, errorMessage } from 'web/components/auth/auth-card'
-import { Button } from 'web/components/buttons/button'
+import { SignInSubmitButton } from 'web/components/auth/sign-in-submit-button'
 import { Col } from 'web/components/layout/col'
 import { Input } from 'web/components/widgets/input'
 import { api } from 'web/lib/api/api'
@@ -69,14 +69,9 @@ export default function OnboardingPage() {
               onChange={(e) => setName(e.target.value)}
             />
           </label>
-          <Button
-            type="submit"
-            size="lg"
-            loading={busy}
-            disabled={!trimmedUsername}
-          >
+          <SignInSubmitButton loading={busy} disabled={!trimmedUsername}>
             Join
-          </Button>
+          </SignInSubmitButton>
           <button
             type="button"
             className="text-ink-500 text-sm hover:underline"
