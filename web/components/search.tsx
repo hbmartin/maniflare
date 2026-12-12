@@ -18,8 +18,6 @@ import { FocusEvent, ReactNode, useEffect, useRef, useState } from 'react'
 import { Button } from 'web/components/buttons/button'
 import { AddContractToGroupButton } from 'web/components/topics/add-contract-to-group-modal'
 import { useDebouncedEffect } from 'web/hooks/use-debounced-effect'
-import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
-import { usePersistentQueriesState } from 'web/hooks/use-persistent-query-state'
 import { api, searchGroups } from 'web/lib/api/api'
 import { track } from 'web/lib/service/analytics'
 import { searchUsers } from 'web/lib/api/users'
@@ -30,7 +28,7 @@ import { APIParams, APIResponse } from 'common/api/schema'
 import { SEARCH_TOPICS_TO_SUBTOPICS } from 'common/topics'
 import { removeEmojis } from 'common/util/string'
 import { DAY_MS } from 'common/util/time'
-import { isEqual } from 'lodash'
+import { useRouter } from 'next/router'
 import { LoadMoreUntilNotVisible } from 'web/components/widgets/visibility-observer'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
@@ -45,6 +43,15 @@ import { UserResults } from './search/user-results'
 import { BrowseTopicPills } from './topics/browse-topic-pills'
 import { Carousel } from './widgets/carousel'
 import { LiveRegion } from './widgets/live-region'
+import {
+  useBrowseSearchQueryState,
+  useSearchQueryState,
+} from './search/search-query-state'
+
+export {
+  searchLocalKey,
+  useSearchQueryState,
+} from './search/search-query-state'
 
 const CONTRACTS_PER_SEARCH_PAGE = 40
 const MIN_MARKETS_FOR_TOPIC_ROW = 10
@@ -105,7 +112,7 @@ export const PREDICTION_MARKET_PROB_SORTS = SORTS.filter(
   (item) => !bountySorts.has(item.value)
 )
 
-export type Sort = (typeof SORTS)[number]['value']
+export type Sort = NonNullable<APIParams<'search-markets-full'>['sort']>
 
 export const FILTERS = [
   { label: 'Any status', value: 'all' },
@@ -118,7 +125,7 @@ export const FILTERS = [
   { label: 'Uncertain', value: 'uncertain' },
 ] as const
 
-export type Filter = (typeof FILTERS)[number]['value']
+export type Filter = NonNullable<APIParams<'search-markets-full'>['filter']>
 
 export const CONTRACT_TYPES = [
   { label: 'Any type', value: 'ALL' },
@@ -145,7 +152,9 @@ export const DEFAULT_CONTRACT_TYPES = []
 
 export const DEFAULT_TIER = '00000'
 
-export type ContractTypeType = (typeof CONTRACT_TYPES)[number]['value']
+export type ContractTypeType = NonNullable<
+  APIParams<'search-markets-full'>['contractType']
+>
 type SearchType = 'Users' | 'Questions' | undefined
 
 export type SearchParams = {
@@ -246,11 +255,29 @@ const DEFAULT_TOPIC_GROUP_IDS = getDefaultTopicGroupIds()
 const DEFAULT_TOPIC_NAMES = getDefaultTopicNames()
 
 export function Search(props: SearchProps) {
+  return props.useUrlParams ? (
+    <SearchWithUrlState {...props} />
+  ) : (
+    <SearchWithLocalState {...props} />
+  )
+}
+
+function SearchWithLocalState(props: SearchProps) {
+  const queryState = useSearchQueryState(props)
+  return <SearchContent {...props} queryState={queryState} />
+}
+
+function SearchWithUrlState(props: SearchProps) {
+  const router = useRouter()
+  const queryState = useBrowseSearchQueryState(props, router.isReady)
+  return <SearchContent {...props} queryState={queryState} />
+}
+
+function SearchContent(
+  props: SearchProps & { queryState: ReturnType<typeof useSearchQueryState> }
+) {
   const {
-    defaultSort,
-    defaultFilter,
-    defaultContractType,
-    defaultSearchType,
+    queryState,
     additionalFilter,
     onContractClick,
     hideActions,
@@ -258,7 +285,6 @@ export function Search(props: SearchProps) {
     headerClassName,
     persistPrefix,
     isWholePage,
-    useUrlParams,
     autoFocus,
     hideContractFilters,
     topicSlug = '',
@@ -287,14 +313,10 @@ export function Search(props: SearchProps) {
 
   const isMobile = useIsMobile()
   const user = useUser()
-  const [searchParams, setSearchParams, isReady] = useSearchQueryState({
-    defaultSort,
-    defaultFilter,
-    defaultContractType,
-    defaultSearchType,
-    useUrlParams,
-    persistPrefix,
-  })
+  const [params, setSearchParams, isReady] = queryState
+  const searchParams = topicSlug
+    ? { ...params, [TOPIC_FILTER_KEY]: topicSlug }
+    : params
 
   const query = searchParams[QUERY_KEY]
   const searchType = searchParams[SEARCH_TYPE_KEY]
@@ -302,7 +324,6 @@ export function Search(props: SearchProps) {
   const contractType = searchParams[CONTRACT_TYPE_KEY]
   const groupIds = searchParams[GROUP_IDS_KEY]
   const hasBets = searchParams[HAS_BETS_KEY] === '1'
-  if (topicSlug) searchParams[TOPIC_FILTER_KEY] = topicSlug
 
   const topicFilter = searchParams[TOPIC_FILTER_KEY]
   const selectedFollowed = topicFilter === 'followed'
@@ -1311,97 +1332,3 @@ export const useSearchResults = (props: {
     refreshContracts: () => querySearchResults(true, true),
   }
 }
-
-export const useSearchQueryState = (props: {
-  persistPrefix: string
-  defaultSort?: Sort
-  defaultFilter?: Filter
-  defaultContractType?: ContractTypeType
-  defaultSearchType?: SearchType
-  useUrlParams?: boolean
-  defaultTopicFilter?: string
-  defaultLiquidityTier?: string
-}) => {
-  const {
-    persistPrefix,
-    defaultSort,
-    defaultFilter,
-    defaultContractType,
-    defaultSearchType,
-    useUrlParams,
-    defaultTopicFilter,
-    defaultLiquidityTier,
-  } = props
-
-  const defaults = {
-    [QUERY_KEY]: '',
-    [SORT_KEY]: defaultSort ?? 'score',
-    [FILTER_KEY]: defaultFilter ?? 'all',
-    [CONTRACT_TYPE_KEY]: defaultContractType ?? 'ALL',
-    [SEARCH_TYPE_KEY]: defaultSearchType,
-    [TOPIC_FILTER_KEY]: defaultTopicFilter ?? '',
-    [GROUP_IDS_KEY]: '',
-    [LIQUIDITY_KEY]: defaultLiquidityTier ?? '',
-    [HAS_BETS_KEY]: '0' as '0' | '1',
-  }
-
-  const useHook = useUrlParams ? usePersistentQueriesState : useNothing
-  const [queryState, updateQueryState, queryReady] = useHook(
-    defaults,
-    persistPrefix
-  )
-  const [localState, updateLocalState, localReady] = useLocalPartialUpdater(
-    defaults,
-    persistPrefix
-  )
-
-  // copy query state -> local state iff we are using query params and any params are set
-  // only do this once on first load.
-  useEffect(() => {
-    if (
-      queryReady &&
-      localReady &&
-      useUrlParams &&
-      !isEqual(queryState, defaults)
-    ) {
-      updateLocalState(queryState)
-    }
-  }, [queryReady, localReady])
-
-  const setState = useEvent((newState: Partial<SearchParams>) => {
-    updateLocalState(newState)
-    if (useUrlParams) updateQueryState(newState)
-  })
-
-  return [localState, setState, queryReady && localReady] as const
-}
-
-// shim for hook rules and types
-const useNothing = <T,>(x: T, _: string) =>
-  [x, (_: Partial<T>) => {}, true] as const satisfies any[]
-
-const useLocalPartialUpdater = <T extends Record<string, string | undefined>>(
-  defaults: T,
-  persistPrefix: string
-) => {
-  const [state, setState, ready] = usePersistentLocalState(
-    defaults,
-    searchLocalKey(persistPrefix)
-  )
-
-  const updateState = (
-    newState: Partial<T> | ((prevState: T) => Partial<T>)
-  ) => {
-    if (typeof newState === 'function') {
-      setState((prevState) => ({ ...prevState, ...newState(prevState) }))
-    } else {
-      setState((prevState) => ({ ...prevState, ...newState }))
-    }
-  }
-
-  // the first copy of data from local state may be missing values, so we return the full state
-  return [{ ...defaults, ...state }, updateState, ready] as const
-}
-
-export const searchLocalKey = (persistPrefix: string) =>
-  `${persistPrefix}-local-state`

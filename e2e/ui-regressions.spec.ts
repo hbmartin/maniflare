@@ -283,7 +283,7 @@ test('preserves Browse topic focus across delayed search results', async ({
   page,
 }) => {
   await signIn(page, 'browse')
-  await join(page, 'browse')
+  const { id: userId } = await join(page, 'browse')
   const question = 'Will the isolated Browse fixtures render?'
   const { id } = await createMarket(page, question)
   const response = await page.request.get('/api/search-markets-full', {
@@ -408,6 +408,26 @@ test('preserves Browse topic focus across delayed search results', async ({
     await expect
       .poll(() => new URL(page.url()).searchParams.get('tf') ?? '')
       .toBe('')
+
+    await page.goto('/home?q=100%25%20%2B%20caf%C3%A9')
+    await expect(search).toHaveValue('100% + café')
+    await expect
+      .poll(() =>
+        page.evaluate((key) => {
+          const saved = localStorage.getItem(key)
+          return saved && JSON.parse(saved).q
+        }, `browse-${userId}-local-state`)
+      )
+      .toBe('100% + café')
+    await page.goto('/browse?extra=kept')
+    await expect(search).toHaveValue('100% + café')
+    await search.fill('')
+    await expect(page).toHaveURL(
+      (url) =>
+        !url.searchParams.has('q') &&
+        url.searchParams.get('f') === 'all' &&
+        url.searchParams.get('extra') === 'kept'
+    )
   } finally {
     ten.release()
     keepRow.release()
