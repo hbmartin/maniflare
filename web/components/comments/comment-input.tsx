@@ -18,7 +18,7 @@ import { useDisplayUserById } from 'web/hooks/use-users'
 import { api, APIError } from 'web/lib/api/api'
 import { goToSignIn } from 'web/lib/auth/client'
 import { track } from 'web/lib/service/analytics'
-import { safeLocalStorage } from 'web/lib/util/local'
+import { removePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { CommentOnAnswer } from '../feed/comment-on-answer'
 import { Row } from '../layout/row'
 import { Avatar } from '../widgets/avatar'
@@ -99,7 +99,7 @@ export function CommentInput(props: {
       const clearInput = () => {
         if (!editor.isDestroyed) editor.commands.clearContent(true)
         // Force clear save, because it can fail if the editor unmounts.
-        safeLocalStorage?.removeItem(`text ${key}`)
+        removePersistentLocalState(`text ${key}`)
         onClearInput?.()
         // Mod comments are opt-in for each market comment.
         setIsModComment(false)

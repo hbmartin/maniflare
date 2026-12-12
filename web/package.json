@@ -65,6 +65,7 @@
     "tippy.js": "6.3.7"
   },
   "devDependencies": {
+    "@happy-dom/global-registrator": "21.0.4",
     "@opennextjs/cloudflare": "1.20.19",
     "@svgr/webpack": "8.1.0",
     "@tailwindcss/container-queries": "0.1.1",
@@ -81,6 +82,7 @@
     "eslint-config-next": "15.0.4",
     "eslint-config-prettier": "9.0.0",
     "eslint-plugin-jsx-a11y": "6.10.2",
+    "happy-dom": "21.0.4",
     "postcss": "8.4.31",
     "prettier-plugin-tailwindcss": "^0.2.1",
     "tailwindcss": "3.3.3",

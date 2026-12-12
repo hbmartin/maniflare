@@ -1,8 +1,17 @@
-import { useEffect } from 'react'
-import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
+import { useSyncExternalStore } from 'react'
 
-export const useIsClient = () => {
-  const [isClient, setIsClient] = usePersistentInMemoryState(false, 'is-client')
-  useEffect(() => setIsClient(true), [setIsClient])
-  return isClient
-}
+const neverChanges = () => () => {}
+
+/**
+ * False on the server and while hydrating, true from then on: content that
+ * only the browser can render waits for this. After hydration React renders
+ * again with true; components mounted later get true on their first render.
+ */
+export const useIsHydrated = () =>
+  useSyncExternalStore(
+    neverChanges,
+    () => true,
+    () => false
+  )
+
+export const useIsClient = useIsHydrated

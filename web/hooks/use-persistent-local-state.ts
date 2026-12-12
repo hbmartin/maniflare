@@ -1,50 +1,21 @@
-import { safeJsonParse } from 'common/util/json'
-import { useEffect, useState } from 'react'
-import { safeLocalStorage } from 'web/lib/util/local'
-import { isFunction } from 'client-common/hooks/use-persistent-in-memory-state'
-import { useEvent } from 'client-common/hooks/use-event'
-import { useIsClient } from 'web/hooks/use-is-client'
+import { usePersistentState } from 'client-common/hooks/use-persistent-state'
+import { useIsHydrated } from 'web/hooks/use-is-client'
+import { persistentLocalBackend } from 'web/lib/util/persistent-local'
 
-export const usePersistentLocalState = <T>(initialValue: T, key: string) => {
-  const isClient = useIsClient()
-  // A function, so storage is read and parsed once, not on every render.
-  const [state, setState] = useState<T>(
-    () =>
-      (isClient && safeJsonParse(safeLocalStorage?.getItem(key))) ||
-      initialValue
-  )
-  const [ready, setReady] = useState(false)
-  const saveState = useEvent((newState: T | ((prevState: T) => T)) => {
-    setState((prevState: T) => {
-      const updatedState = isFunction(newState) ? newState(prevState) : newState
-      setPersistentLocalState(key, updatedState)
-      return updatedState
-    })
-  })
+export {
+  getPersistentLocalState,
+  removePersistentLocalState,
+  setPersistentLocalState,
+} from 'web/lib/util/persistent-local'
 
-  useEffect(() => {
-    // Set initial state.
-    if (safeLocalStorage) {
-      const storedJson = getPersistentLocalState(key)
-      const storedValue = storedJson == null ? initialValue : storedJson
-      setState(storedValue as T)
-    }
-    // Persistence is optional. Blocked storage must not leave consumers
-    // waiting forever before they can fetch or render their default state.
-    setReady(true)
-  }, [key])
-
-  return [state, saveState, ready] as const
-}
-
-export const getPersistentLocalState = (key: string) => {
-  if (safeLocalStorage) {
-    return safeJsonParse(safeLocalStorage.getItem(key))
-  } else {
-    return null
-  }
-}
-
-export const setPersistentLocalState = <T>(key: string, value: T) => {
-  safeLocalStorage?.setItem(key, JSON.stringify(value))
-}
+/**
+ * Like useState, but kept in localStorage: a later mount with the same key,
+ * in this tab or a later visit, starts from the last value set. Each
+ * component keeps its own copy.
+ *
+ * The server can't see localStorage, so while hydrating this shows
+ * `initialValue` with `ready` false. The stored value and `ready: true` then
+ * arrive in the same render. Components mounted later get both at once.
+ */
+export const usePersistentLocalState = <T>(initialValue: T, key: string) =>
+  usePersistentState(initialValue, key, persistentLocalBackend, useIsHydrated())

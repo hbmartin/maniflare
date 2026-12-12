@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { dailyStatsClass } from 'web/components/home/daily-stats'
 import { track } from 'web/lib/service/analytics'
 import { Col } from '../layout/col'
-import { safeLocalStorage } from 'web/lib/util/local'
+import { getPersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useUser } from 'web/hooks/use-user'
 import { instanceDateString } from 'common/instance-timezone'
@@ -61,21 +61,18 @@ export const DailyPredictleStat = (props: { className?: string }) => {
     }
 
     // Use localStorage (for non-logged-in users or if no server result)
-    const stored = safeLocalStorage?.getItem('predictle-game-state')
-    if (stored) {
-      try {
-        const state = JSON.parse(stored)
-        const todayPT = getTodayDateStringPT()
-        const isToday = state.dateString === todayPT
-        const attemptCount = state.attempts?.[0]?.feedback?.length ?? 0
-        setGameStatus({
-          completed: isToday && state.completed,
-          won: isToday && state.won,
-          attempts: isToday ? attemptCount : 0,
-        })
-      } catch {
-        setGameStatus({ completed: false, won: false, attempts: 0 })
-      }
+    // Through the hook's store, which holds a game set moments ago that
+    // localStorage doesn't have yet.
+    const state = getPersistentLocalState('predictle-game-state')
+    if (state) {
+      const todayPT = getTodayDateStringPT()
+      const isToday = state.dateString === todayPT
+      const attemptCount = state.attempts?.[0]?.feedback?.length ?? 0
+      setGameStatus({
+        completed: isToday && state.completed,
+        won: isToday && state.won,
+        attempts: isToday ? attemptCount : 0,
+      })
     } else {
       setGameStatus({ completed: false, won: false, attempts: 0 })
     }
