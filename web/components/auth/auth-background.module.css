@@ -1,0 +1,27 @@
+.background {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background-image: radial-gradient(
+      ellipse at 0% 58%,
+      rgb(var(--color-primary-500) / 0.16),
+      transparent 60%
+    ),
+    radial-gradient(
+      ellipse at 100% 40%,
+      rgb(var(--color-primary-500) / 0.12),
+      transparent 55%
+    );
+}
+
+.background::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background-image: linear-gradient(
+    rgb(var(--color-canvas-50)),
+    rgb(var(--color-canvas-50) / 0.9) 7rem,
+    transparent 17rem
+  );
+}
