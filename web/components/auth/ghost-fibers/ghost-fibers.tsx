@@ -1,6 +1,12 @@
 'use client'
 
-import { useEffect, useRef, type HTMLAttributes } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type HTMLAttributes,
+  type RefObject,
+} from 'react'
 
 import styles from './ghost-fibers.module.css'
 
@@ -43,6 +49,7 @@ export interface GhostFibersProps extends HTMLAttributes<HTMLDivElement> {
   brightness?: number
   vignette?: number
   grain?: number
+  gestureSurface?: RefObject<HTMLDivElement | null>
   mouseInteraction?: boolean
   hoverEffect?: GhostFibersHoverEffect
   mouseStrength?: number
@@ -110,6 +117,7 @@ type Camera = { eye: number[]; viewProj: number[]; orient: number[] }
 type Nearest = { gap: number; s: number; ribbon: number; depth: number }
 
 const MAX_RENDER_DIM = 2400
+const MAX_RENDER_PIXELS = 400_000
 const FRAME_INTERVAL_MS = 1000 / 30
 const BLOOM_LEVELS = 5
 const INTRO_SECONDS = 2.6
@@ -717,6 +725,7 @@ const GhostFibers = ({
   brightness = 1,
   vignette = 0.3,
   grain = 0.06,
+  gestureSurface,
   mouseInteraction = true,
   hoverEffect = 'focus',
   mouseStrength = 1,
@@ -729,7 +738,12 @@ const GhostFibers = ({
 }: GhostFibersProps) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const wakeRef = useRef<(() => void) | null>(null)
+  const renderer = useRef<{
+    wake: () => void
+    resize: () => void
+    loseContext: () => void
+  } | null>(null)
+  const [contextRevision, setContextRevision] = useState(0)
   const settings: Settings = {
     glowColor: String(glowColor),
     lineColor: lineColor ? String(lineColor) : '',
@@ -772,6 +786,26 @@ const GhostFibers = ({
   const settingsRef = useRef(settings)
 
   useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    const onContextLost = (event: Event) => {
+      event.preventDefault()
+      canvas.style.visibility = 'hidden'
+      renderer.current?.loseContext()
+    }
+    const onContextRestored = () =>
+      setContextRevision((revision) => revision + 1)
+
+    canvas.addEventListener('webglcontextlost', onContextLost)
+    canvas.addEventListener('webglcontextrestored', onContextRestored)
+    return () => {
+      canvas.removeEventListener('webglcontextlost', onContextLost)
+      canvas.removeEventListener('webglcontextrestored', onContextRestored)
+    }
+  }, [])
+
+  useEffect(() => {
     const container = containerRef.current
     const canvas = canvasRef.current
     const gl = canvas?.getContext('webgl2', {
@@ -780,8 +814,10 @@ const GhostFibers = ({
       antialias: false,
       depth: false,
       stencil: false,
+      failIfMajorPerformanceCaveat: true,
     })
-    if (!container || !canvas || !gl) return undefined
+    if (!container || !canvas || !gl || gl.isContextLost()) return undefined
+    const pointerTarget = gestureSurface?.current ?? window
 
     const floatTargets = !!gl.getExtension('EXT_color_buffer_float')
     const dots = link(gl, DOT_VERTEX, DOT_FRAGMENT, DOT_UNIFORMS)
@@ -857,7 +893,7 @@ const GhostFibers = ({
       glow: [0.55, 0.36, 0.96],
       line: [1, 0.85, 0.98],
       secondary: [0.44, 0.29, 0.77],
-      pointer: { x: 0, y: 0, inside: false },
+      pointer: { x: 0, y: 0, inside: false, touchId: null as number | null },
       hover: { x: 0, y: 0, presence: 0, placed: false },
       look: { x: 0, y: 0, vx: 0, vy: 0 },
       focus: CAMERA + settingsRef.current.focusDepth * 3,
@@ -869,6 +905,7 @@ const GhostFibers = ({
     let visible = true
     let alive = true
     let contextLost = false
+    let drawn = false
 
     const toRgb = (value: string, fallback: number[]): number[] => {
       if (!probeContext || !value) return fallback
@@ -986,12 +1023,12 @@ const GhostFibers = ({
       const s = settingsRef.current
       const width = Math.max(1, container.clientWidth)
       const height = Math.max(1, container.clientHeight)
-      const baseDpr = Math.min(s.dpr || window.devicePixelRatio || 1, 2)
-      const longest = Math.max(width, height) * baseDpr
-      const ratio =
-        longest > MAX_RENDER_DIM
-          ? (baseDpr * MAX_RENDER_DIM) / longest
-          : baseDpr
+      const ratio = Math.min(
+        s.dpr || window.devicePixelRatio || 1,
+        2,
+        MAX_RENDER_DIM / Math.max(width, height),
+        Math.sqrt(MAX_RENDER_PIXELS / (width * height))
+      )
       const pixelWidth = Math.max(1, Math.round(width * ratio))
       const pixelHeight = Math.max(1, Math.round(height * ratio))
       if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
@@ -1001,7 +1038,7 @@ const GhostFibers = ({
       state.width = width
       state.height = height
       state.fit = clamp(width / height / 1.5, 0.6, 1)
-      render()
+      wake()
     }
 
     const drawPass = (
@@ -1198,45 +1235,60 @@ const GhostFibers = ({
       gl.activeTexture(gl.TEXTURE0)
       gl.bindTexture(gl.TEXTURE_2D, null)
       gl.bindVertexArray(null)
+      if (!drawn) {
+        drawn = true
+        canvas.style.visibility = ''
+      }
     }
 
     const frame = (now: number) => {
       raf = 0
       if (!alive || contextLost || !visible || document.hidden) return
       const s = settingsRef.current
-      const moving = !s.paused
-      if (moving && last && now - last < FRAME_INTERVAL_MS - 1) {
-        raf = requestAnimationFrame(frame)
+      const { pointer, hover, look } = state
+      const resting = CAMERA + s.focusDepth * 3
+      if (s.paused) {
+        last = 0
+        pointer.inside = false
+        pointer.touchId = null
+        hover.presence = 0
+        hover.placed = false
+        look.x = look.y = look.vx = look.vy = 0
+        state.intro = INTRO_SECONDS
+        state.focus = resting
+        state.pulse.age = 9
+        state.pulse.strength = 0
+        render()
+        return
+      }
+      if (last && now - last < FRAME_INTERVAL_MS - 1) {
+        wake()
         return
       }
       const elapsed = last ? (now - last) / 1000 : 1 / 60
       const dt = Math.min(0.05, elapsed)
       last = now
-      if (moving) {
-        state.frame += 1
-        state.time += dt * s.speed
-        state.roll += dt * s.speed * s.rollSpeed
-        state.flow += dt * s.flow * 12
-        state.intro += Math.min(elapsed, 1)
-      } else if (state.intro < INTRO_SECONDS) {
-        state.intro = INTRO_SECONDS
-      }
+      state.frame += 1
+      state.time += dt * s.speed
+      state.roll += dt * s.speed * s.rollSpeed
+      state.flow += dt * s.flow * 12
+      state.intro += Math.min(elapsed, 1)
       state.pulse.age += dt
       state.pulse.strength = Math.max(0, 1 - state.pulse.age / 1.8) ** 2
 
-      const { pointer, hover, look } = state
-      const active = s.mouseInteraction && pointer.inside && moving
+      const active = s.mouseInteraction && pointer.inside
       if (active && !hover.placed) {
         hover.x = pointer.x
         hover.y = pointer.y
         hover.placed = true
       }
-      hover.x += (pointer.x - hover.x) * (1 - Math.exp(-dt / 0.08))
-      hover.y += (pointer.y - hover.y) * (1 - Math.exp(-dt / 0.08))
+      const tracking = 1 - Math.exp(-dt / 0.05)
+      hover.x += (pointer.x - hover.x) * tracking
+      hover.y += (pointer.y - hover.y) * tracking
       const goal = active ? 1 : 0
       hover.presence +=
         (goal - hover.presence) *
-        (1 - Math.exp(-dt / (goal > hover.presence ? 0.3 : 0.6)))
+        (1 - Math.exp(-dt / (goal > hover.presence ? 0.06 : 0.3)))
       if (!active && hover.presence < 0.001) hover.placed = false
       const lookX = active ? (pointer.x / state.width - 0.5) * 0.5 : 0
       const lookY = active ? (0.5 - pointer.y / state.height) * 0.5 : 0
@@ -1245,7 +1297,6 @@ const GhostFibers = ({
       look.x += look.vx * dt
       look.y += look.vy * dt
 
-      const resting = CAMERA + s.focusDepth * 3
       let focusGoal = resting
       if (active && s.hover === 0) {
         const near = nearestOnRibbon(s, hover.x, hover.y)
@@ -1259,14 +1310,7 @@ const GhostFibers = ({
       state.focus += (focusGoal - state.focus) * (1 - Math.exp(-dt / 0.35))
 
       render()
-      const settling =
-        Math.abs(goal - hover.presence) > 0.002 ||
-        Math.abs(lookX - look.x) > 0.0002 ||
-        Math.abs(lookY - look.y) > 0.0002 ||
-        Math.abs(focusGoal - state.focus) > 0.001 ||
-        state.pulse.strength > 0.001
-      if (moving || settling) raf = requestAnimationFrame(frame)
-      else last = 0
+      wake()
     }
 
     const wake = () => {
@@ -1274,9 +1318,7 @@ const GhostFibers = ({
         raf = requestAnimationFrame(frame)
     }
 
-    const onPointerMove = (event: PointerEvent) => {
-      if (!settingsRef.current.mouseInteraction || settingsRef.current.paused)
-        return
+    const trackPointer = (event: PointerEvent) => {
       const rect = container.getBoundingClientRect()
       const x = event.clientX - rect.left
       const y = event.clientY - rect.top
@@ -1284,16 +1326,29 @@ const GhostFibers = ({
       state.pointer.y = y
       state.pointer.inside =
         x >= 0 && y >= 0 && x <= rect.width && y <= rect.height
+    }
+
+    const onPointerMove = (event: PointerEvent) => {
+      const { mouseInteraction, paused } = settingsRef.current
+      const { touchId } = state.pointer
+      if (!mouseInteraction || paused || contextLost) return
+      if (event.pointerType === 'touch' || touchId !== null) {
+        if (event.pointerId !== touchId) return
+      }
+      trackPointer(event)
       wake()
     }
 
-    const onPointerDown = (event: PointerEvent) => {
+    const onPointerDown = (event: Event) => {
       const s = settingsRef.current
       if (
+        !(event instanceof PointerEvent) ||
         !s.mouseInteraction ||
-        !s.pulseOnClick ||
         event.button !== 0 ||
-        s.paused
+        !event.isPrimary ||
+        s.paused ||
+        contextLost ||
+        state.pointer.touchId !== null
       )
         return
       if (
@@ -1303,66 +1358,88 @@ const GhostFibers = ({
         )
       )
         return
-      const rect = container.getBoundingClientRect()
-      const x = event.clientX - rect.left
-      const y = event.clientY - rect.top
-      if (x < 0 || y < 0 || x > rect.width || y > rect.height) return
-      const near = nearestOnRibbon(s, x, y)
-      if (near)
-        state.pulse = { s: near.s, age: 0, strength: 1, ribbon: near.ribbon }
+      trackPointer(event)
+      const { pointer, hover } = state
+      if (!pointer.inside) return
+      if (event.pointerType === 'touch') {
+        pointer.touchId = event.pointerId
+        hover.x = pointer.x
+        hover.y = pointer.y
+        hover.presence = Math.max(hover.presence, 0.35)
+        hover.placed = true
+      }
+      if (s.pulseOnClick) {
+        const near = nearestOnRibbon(s, pointer.x, pointer.y)
+        if (near)
+          state.pulse = { s: near.s, age: 0, strength: 1, ribbon: near.ribbon }
+      }
       wake()
+    }
+
+    const onPointerEnd = (event: PointerEvent) => {
+      if (event.pointerId !== state.pointer.touchId) return
+      state.pointer.touchId = null
+      state.pointer.inside = false
     }
 
     const onPointerLeave = () => {
-      if (!state.pointer.inside) return
-      state.pointer.inside = false
-      wake()
+      if (state.pointer.touchId === null) state.pointer.inside = false
     }
 
-    const onVisibility = () => {
+    const stop = () => {
+      cancelAnimationFrame(raf)
+      raf = 0
       last = 0
+      state.pointer.touchId = null
+      state.pointer.inside = false
+    }
+    const onVisibility = () => {
+      stop()
       wake()
     }
-    const onContextLost = () => {
+    const loseContext = () => {
       contextLost = true
-      cancelAnimationFrame(raf)
-      canvas.style.visibility = 'hidden'
+      stop()
     }
 
     const resizeObserver = new ResizeObserver(resize)
     resizeObserver.observe(container)
     const intersection = new IntersectionObserver((entries) => {
       visible = entries.some((entry) => entry.isIntersecting)
-      if (visible) {
-        last = 0
-        wake()
-      }
+      onVisibility()
     })
     intersection.observe(container)
     window.addEventListener('pointermove', onPointerMove, { passive: true })
-    window.addEventListener('pointerdown', onPointerDown)
+    pointerTarget.addEventListener('pointerdown', onPointerDown, {
+      passive: true,
+    })
+    window.addEventListener('pointerup', onPointerEnd)
+    window.addEventListener('pointercancel', onPointerEnd)
     document.documentElement.addEventListener('pointerleave', onPointerLeave)
     document.addEventListener('visibilitychange', onVisibility)
-    canvas.addEventListener('webglcontextlost', onContextLost)
+    window.addEventListener('pagehide', stop)
+    window.addEventListener('pageshow', onVisibility)
+    renderer.current = { wake, resize, loseContext }
     resize()
-    wake()
-
-    wakeRef.current = wake
 
     return () => {
       alive = false
-      cancelAnimationFrame(raf)
-      wakeRef.current = null
+      stop()
+      renderer.current = null
       resizeObserver.disconnect()
       intersection.disconnect()
       window.removeEventListener('pointermove', onPointerMove)
-      window.removeEventListener('pointerdown', onPointerDown)
+      pointerTarget.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('pointerup', onPointerEnd)
+      window.removeEventListener('pointercancel', onPointerEnd)
       document.documentElement.removeEventListener(
         'pointerleave',
         onPointerLeave
       )
       document.removeEventListener('visibilitychange', onVisibility)
-      canvas.removeEventListener('webglcontextlost', onContextLost)
+      window.removeEventListener('pagehide', stop)
+      window.removeEventListener('pageshow', onVisibility)
+      if (contextLost) return
       gl.deleteVertexArray(vao)
       ;[scene, ...chain].forEach((target) => {
         if (target.texture) gl.deleteTexture(target.texture)
@@ -1372,11 +1449,13 @@ const GhostFibers = ({
         gl.deleteProgram(entry.program)
       )
     }
-  }, [])
+  }, [contextRevision, gestureSurface])
 
   useEffect(() => {
+    const resolutionChanged = settingsRef.current.dpr !== settings.dpr
     settingsRef.current = settings
-    wakeRef.current?.()
+    if (resolutionChanged) renderer.current?.resize()
+    else renderer.current?.wake()
   })
 
   const { className = '', ...attributes } = rest

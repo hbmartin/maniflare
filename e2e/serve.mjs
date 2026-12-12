@@ -29,6 +29,7 @@ const vars = {
   INITIAL_ADMIN_EMAILS: [
     OPERATOR_EMAIL,
     'auth-history@e2e.test',
+    'auth-viewport@e2e.test',
     'sign-in-current@e2e.test',
     'sign-in-switch@e2e.test',
     'ui-account@e2e.test',
