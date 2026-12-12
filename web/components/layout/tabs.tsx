@@ -1,6 +1,5 @@
 import clsx from 'clsx'
-import { usePathname } from 'next/navigation'
-import { useRouter } from 'next/router'
+import { parseAsString, useQueryState } from 'nuqs'
 
 import { KeyboardEvent, ReactNode, useEffect, useRef } from 'react'
 import { track } from 'web/lib/service/analytics'
@@ -10,7 +9,6 @@ import { Row } from 'web/components/layout/row'
 import { Carousel } from 'web/components/widgets/carousel'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { useEvent } from 'client-common/hooks/use-event'
-import { useDefinedSearchParams } from 'web/hooks/use-defined-search-params'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 
 export type Tab = {
@@ -309,6 +307,9 @@ export function UncontrolledTabs(props: TabProps & { defaultIndex?: number }) {
 
 const tabKey = (tab: Tab) => (tab.queryString ?? tab.title).toLowerCase()
 
+export const useTabQueryState = (key = 'tab') =>
+  useQueryState(key, parseAsString)
+
 export function QueryUncontrolledTabs(
   props: TabProps & {
     defaultIndex?: number
@@ -327,12 +328,8 @@ export function QueryUncontrolledTabs(
     tabInUrlKey = 'tab',
     ...rest
   } = props
-  const router = useRouter()
-  const pathName = usePathname()
-  const { searchParams, createQueryString } = useDefinedSearchParams()
-  const selectedIndex = tabs.findIndex(
-    (tab) => tabKey(tab) === searchParams.get(tabInUrlKey)
-  )
+  const [selectedTab, setSelectedTab] = useTabQueryState(tabInUrlKey)
+  const selectedIndex = tabs.findIndex((tab) => tabKey(tab) === selectedTab)
   const [savedTab, setSavedTab, storageReady] = usePersistentLocalState<
     string | number | undefined
   >(undefined, saveTabInLocalStorageKey ?? '')
@@ -364,35 +361,15 @@ export function QueryUncontrolledTabs(
       setSavedTab(activeKey)
     }
   }, [saveTabInLocalStorageKey, storageReady, activeKey, setSavedTab])
-  if (minimalist) {
-    return (
-      <MinimalistTabs
-        {...rest}
-        tabs={tabs}
-        activeIndex={activeIndex}
-        onClick={(title) => {
-          if (scrollToTop) window.scrollTo({ top: 0 })
-          router.replace(
-            pathName + '?' + createQueryString(tabInUrlKey, title),
-            undefined,
-            { shallow: true }
-          )
-        }}
-      />
-    )
-  }
+  const TabList = minimalist ? MinimalistTabs : ControlledTabs
   return (
-    <ControlledTabs
+    <TabList
       {...rest}
       tabs={tabs}
       activeIndex={activeIndex}
       onClick={(title) => {
         if (scrollToTop) window.scrollTo({ top: 0 })
-        router.replace(
-          pathName + '?' + createQueryString(tabInUrlKey, title),
-          undefined,
-          { shallow: true }
-        )
+        void setSelectedTab(title)
       }}
     />
   )

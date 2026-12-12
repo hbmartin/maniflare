@@ -36,6 +36,7 @@ const vars = {
     'ui-profile-viewer@e2e.test',
     'ui-browse@e2e.test',
     'ui-topic-urls@e2e.test',
+    'ui-query-navigation@e2e.test',
     'ui-home@e2e.test',
     'ui-headers@e2e.test',
     'ui-sign-out@e2e.test',
