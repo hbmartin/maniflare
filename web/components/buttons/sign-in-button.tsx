@@ -8,10 +8,10 @@ import { Col } from '../layout/col'
 import { Row } from 'web/components/layout/row'
 
 // Where the button sits, so sign-up clicks can be told apart by page.
-const signUp = (location: string) =>
+const signIn = (location: string) =>
   withTracking(() => goToSignIn(), 'click sign up button', { location })
 
-export const SidebarSignUpButton = (props: {
+export const SignInCallout = (props: {
   className?: string
   location?: string
 }) => {
@@ -22,17 +22,17 @@ export const SidebarSignUpButton = (props: {
       <Button
         color="gradient"
         size="xl"
-        onClick={signUp(location)}
+        onClick={signIn(location)}
         className="w-full"
       >
-        Sign up
+        Sign in
       </Button>
       <PlayMoneyDisclaimer />
     </Col>
   )
 }
 
-export const SignUpButton = (props: {
+export const SignInButton = (props: {
   className?: string
   location: string
 }) => {
@@ -42,10 +42,10 @@ export const SignUpButton = (props: {
     <Button
       color="gradient"
       size="md"
-      onClick={signUp(location)}
+      onClick={signIn(location)}
       className={className}
     >
-      Sign up
+      Sign in
     </Button>
   )
 }

@@ -8,9 +8,10 @@ import { useUser } from './use-user'
  * page request without a session cookie never gets here (the Worker sends it
  * to sign-in), so this is a cookie whose session has ended: it is cleared.
  */
-export const useRedirectIfSignedOut = () => {
+export const useRedirectIfSignedOut = (sessionRejected = false) => {
   const user = useUser()
+  const signedOut = sessionRejected || user === null
   useEffect(() => {
-    if (user === null) leaveDeadSession()
-  }, [user])
+    if (signedOut) leaveDeadSession()
+  }, [signedOut])
 }

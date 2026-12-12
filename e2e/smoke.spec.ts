@@ -17,6 +17,33 @@ const OPERATOR = 'operator@e2e.test'
 const MEMBER = 'member@e2e.test'
 const BRANDING_LOGO = 'img[src$="/media/branding/logo"]'
 const DESCRIPTION_EDITOR = '.ProseMirror[contenteditable="true"]'
+const PRIVATE_PROFILE = (url: URL) => url.pathname === '/api/v0/me/private'
+
+async function watchAuthPrompts(page: Page) {
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      const found = Array.from(document.querySelectorAll('button, a')).some(
+        (element) =>
+          /^sign (?:in|up)(?: to .+)?$/i.test(element.textContent?.trim() ?? '')
+      )
+      if (found) {
+        document.documentElement.dataset.sawAuthPrompt = 'true'
+        observer.disconnect()
+      }
+    })
+    observer.observe(document, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    })
+  })
+}
+
+const expectNoAuthPrompt = (page: Page) =>
+  expect(page.locator('html')).not.toHaveAttribute(
+    'data-saw-auth-prompt',
+    'true'
+  )
 
 test('renders instance branding before hydration', async ({
   browser,
@@ -209,6 +236,7 @@ async function onboard(
 }
 
 test('sign in, invite, create a market, bet, and see it live', async ({
+  baseURL,
   browser,
   request,
 }) => {
@@ -264,52 +292,6 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     await sidebar.getByRole('link', { name: 'Browse' }).click()
     await expect(operator).toHaveURL(/\/home/)
   }
-
-  await test.step('keeps home search loaded when the signed-in User arrives', async () => {
-    // Keep the session cookie and start with no cached User.
-    const freshHome = await browser.newPage({
-      storageState: {
-        cookies: await operator.context().cookies(),
-        origins: [],
-      },
-    })
-    freshHome.on('pageerror', (error) => pageErrors.push(error.message))
-    let finishLoadingUser!: () => void
-    const waitForSearch = new Promise<void>((resolve) => {
-      finishLoadingUser = resolve
-    })
-    const privateUserRequest = (url: URL) =>
-      url.pathname === '/api/v0/me/private'
-    await freshHome.route(privateUserRequest, async (route) => {
-      await waitForSearch
-      await route.continue()
-    })
-    try {
-      await freshHome.goto('/home')
-      const anonymousResults = freshHome.locator(
-        '#browse-anonymous-search-results'
-      )
-      await expect(
-        anonymousResults.getByText('No questions yet.')
-      ).toBeVisible()
-      const signedInSearch = freshHome.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname === '/api/search-markets-full' &&
-          response.ok(),
-        { timeout: 10_000 }
-      )
-      finishLoadingUser()
-      await signedInSearch
-      const signedInResults = freshHome.locator(
-        '[id^="browse-"][id$="-search-results"]:not([id^="browse-anonymous-"])'
-      )
-      await expect(signedInResults.getByText('No questions yet.')).toBeVisible()
-    } finally {
-      finishLoadingUser()
-      await freshHome.unrouteAll({ behavior: 'wait' })
-      await freshHome.close()
-    }
-  })
 
   // An API key made in Settings works for scripts until it is deleted.
   await operator.goto('/operator?tab=account%20settings')
@@ -555,6 +537,210 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     operator.getByText('Will the end-to-end test pass?').first()
   ).toBeVisible()
 
+  const cookieOnly = {
+    cookies: await operator.context().cookies(),
+    origins: [],
+  }
+
+  await test.step('Home starts signed in and waits for search exclusions', async () => {
+    const noJs = await browser.newContext({
+      baseURL,
+      javaScriptEnabled: false,
+      storageState: cookieOnly,
+    })
+    try {
+      const page = await noJs.newPage()
+      const response = await page.goto('/home')
+      expect(response?.headers()['cache-control']).toContain('no-store')
+      await expect(
+        page.getByRole('navigation', { name: 'Sidebar' }).getByRole('link', {
+          name: 'Notifications',
+        })
+      ).toBeVisible()
+      const data = JSON.parse(
+        (await page.locator('#__NEXT_DATA__').textContent()) ?? '{}'
+      )
+      expect(data.props.pageProps.auth.username).toBe('operator')
+      expect(data.props.pageProps.auth).not.toHaveProperty('privateUser')
+      await expect(
+        page.getByRole('button', { name: /^sign (up|in)$/i })
+      ).toHaveCount(0)
+    } finally {
+      await noJs.close()
+    }
+
+    const freshHome = await browser.newPage({
+      baseURL,
+      storageState: cookieOnly,
+    })
+    freshHome.on('pageerror', (error) => pageErrors.push(error.message))
+    await watchAuthPrompts(freshHome)
+    let releaseProfile!: () => void
+    const held = new Promise<void>((resolve) => {
+      releaseProfile = resolve
+    })
+    const searchRequests: string[] = []
+    freshHome.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/search-markets-full')
+        searchRequests.push(request.url())
+    })
+    await freshHome.route(PRIVATE_PROFILE, async (route) => {
+      await held
+      const response = await route.fetch()
+      const profile = await response.json()
+      await route.fulfill({
+        response,
+        json: { ...profile, blockedContractIds: [created.body.id] },
+      })
+    })
+
+    try {
+      await freshHome.goto('/home')
+      await expect(
+        freshHome
+          .getByRole('navigation', { name: 'Sidebar' })
+          .getByRole('link', {
+            name: 'Notifications',
+          })
+      ).toBeVisible()
+      await expect(freshHome.getByText('Loading questions…')).toBeVisible()
+      expect(searchRequests).toEqual([])
+
+      const firstSearch = freshHome.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/search-markets-full' &&
+          response.ok()
+      )
+      releaseProfile()
+      expect(await (await firstSearch).json()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: created.body.id }),
+        ])
+      )
+      const results = freshHome.locator(
+        '[id^="browse-"][id$="-search-results"]'
+      )
+      await expect(
+        results.getByText('Does publishing clear the draft?').first()
+      ).toBeVisible()
+      await expect(
+        results.getByText('Will the end-to-end test pass?')
+      ).toHaveCount(0)
+      await expect(
+        freshHome.locator('#browse-anonymous-search-results')
+      ).toHaveCount(0)
+      await expectNoAuthPrompt(freshHome)
+
+      await expect
+        .poll(() =>
+          freshHome.evaluate(() => !!localStorage.getItem('CACHED_USER_KEY_V2'))
+        )
+        .toBe(true)
+      const warmHome = await browser.newPage({
+        baseURL,
+        storageState: await freshHome.context().storageState(),
+        viewport: { width: 390, height: 844 },
+      })
+      try {
+        await watchAuthPrompts(warmHome)
+        await warmHome.route(PRIVATE_PROFILE, (route) =>
+          route.fulfill({
+            status: 503,
+            json: { message: 'Test profile failure' },
+          })
+        )
+        await warmHome.goto('/home')
+        await expect(
+          warmHome
+            .getByRole('navigation', { name: 'Bottom navigation' })
+            .getByRole('link', {
+              name: 'Profile',
+            })
+        ).toBeVisible()
+        await expect(
+          warmHome.getByText('Could not load your questions.')
+        ).toBeVisible()
+        await expect(
+          warmHome.getByRole('button', { name: 'Reload' })
+        ).toBeVisible()
+        await expectNoAuthPrompt(warmHome)
+      } finally {
+        await warmHome.close()
+      }
+    } finally {
+      releaseProfile()
+      await freshHome.unrouteAll({ behavior: 'wait' })
+      await freshHome.close()
+    }
+  })
+
+  await test.step('the mobile market keeps auth prompts hidden during session lookup', async () => {
+    const coldMarket = await browser.newPage({
+      baseURL,
+      storageState: cookieOnly,
+      viewport: { width: 390, height: 844 },
+    })
+    let releaseProfile!: () => void
+    const held = new Promise<void>((resolve) => {
+      releaseProfile = resolve
+    })
+    try {
+      await watchAuthPrompts(coldMarket)
+      await coldMarket.route(PRIVATE_PROFILE, async (route) => {
+        await held
+        await route.continue()
+      })
+      const profileRequested = coldMarket.waitForRequest((request) =>
+        PRIVATE_PROFILE(new URL(request.url()))
+      )
+      await coldMarket.goto(marketPath)
+      await profileRequested
+      await expect(
+        coldMarket.getByText('Will the end-to-end test pass?').first()
+      ).toBeVisible()
+      await expect(
+        coldMarket.getByRole('button', { name: 'More menu' })
+      ).toHaveCount(0)
+      releaseProfile()
+      await expect(
+        coldMarket.getByRole('button', { name: 'More menu' })
+      ).toBeVisible()
+      await expectNoAuthPrompt(coldMarket)
+    } finally {
+      releaseProfile()
+      await coldMarket.unrouteAll({ behavior: 'wait' })
+      await coldMarket.close()
+    }
+  })
+
+  await test.step('a client navigation to Home clears a rejected session', async () => {
+    const tab = await browser.newPage({ baseURL, storageState: cookieOnly })
+    try {
+      await tab.goto('/browse')
+      const sidebar = tab.getByRole('navigation', { name: 'Sidebar' })
+      await expect(
+        sidebar.getByRole('link', { name: 'Notifications' })
+      ).toBeVisible()
+      const cookie = cookieOnly.cookies.find(
+        ({ name }) => name === 'maniflare.session_token'
+      )
+      if (!cookie) throw new Error('Expected a signed-in browser')
+      await tab.context().addCookies([{ ...cookie, value: 'ended.session' }])
+
+      await sidebar.getByRole('link', { name: 'Browse' }).click()
+      await expect(tab).toHaveURL(
+        (url) =>
+          url.pathname === '/sign-in' &&
+          url.searchParams.get('next') === '/home'
+      )
+      expect(
+        (await tab.context().cookies()).map(({ name }) => name)
+      ).not.toContain(cookie.name)
+    } finally {
+      await tab.close()
+    }
+  })
+
   // The first invitation signs in a fresh browser and goes to onboarding.
   const seen = codesSentTo(MEMBER)
   const link = await nextInvitationLink(MEMBER, previousInvitations)
@@ -565,6 +751,14 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   await member.bringToFront()
   await member.goto(link)
   await expect(member).toHaveURL(/\/onboarding$/)
+  const inviteeDestination = '/home?from=invitation'
+  const inviteeHome = await member.request.get(inviteeDestination, {
+    maxRedirects: 0,
+  })
+  expect(inviteeHome.status()).toBe(307)
+  const inviteeRedirect = new URL(inviteeHome.headers().location, baseURL)
+  expect(inviteeRedirect.pathname).toBe('/onboarding')
+  expect(inviteeRedirect.searchParams.get('next')).toBe(inviteeDestination)
   expect(codesSentTo(MEMBER)).toBe(seen)
   await onboard(member, 'invite')
   await member.evaluate((path) => window.location.replace(path), marketPath)
@@ -746,15 +940,33 @@ test('a session that has ended goes to sign-in, cleared', async ({
   browser,
   baseURL,
 }) => {
-  const context = await browser.newContext()
-  await context.addCookies([
-    { name: 'maniflare.session_token', value: 'ended.session', url: baseURL! },
-  ])
-  const page = await context.newPage()
-  await page.goto('/home')
-  await expect(page).toHaveURL(/\/sign-in\?next=%2Fhome$/)
-  const cookies = await context.cookies()
-  expect(cookies.map((c) => c.name)).not.toContain('maniflare.session_token')
+  const context = await browser.newContext({ baseURL })
+  const next = '/home?q=will+it+rain'
+  const signedOut = (url: URL) =>
+    url.pathname === '/sign-in' && url.searchParams.get('next') === next
+  try {
+    const missingCookie = await context.request.get(next, { maxRedirects: 0 })
+    expect(missingCookie.status()).toBe(302)
+    expect(signedOut(new URL(missingCookie.headers().location, baseURL))).toBe(
+      true
+    )
+
+    await context.addCookies([
+      {
+        name: 'maniflare.session_token',
+        value: 'ended.session',
+        url: baseURL!,
+      },
+    ])
+    const page = await context.newPage()
+    await page.goto(next)
+    await expect(page).toHaveURL(signedOut)
+    expect((await context.cookies()).map(({ name }) => name)).not.toContain(
+      'maniflare.session_token'
+    )
+  } finally {
+    await context.close()
+  }
 })
 
 test('pages carry the security headers', async ({ request }) => {

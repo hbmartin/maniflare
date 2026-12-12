@@ -1166,7 +1166,7 @@ export const BuyPanelBody = (
                   inModal={compact || !!onClose}
                 />
               </>
-            ) : (
+            ) : user === null ? (
               <Button
                 color={outcome === 'NO' ? 'red' : 'green'}
                 size="xl"
@@ -1179,9 +1179,9 @@ export const BuyPanelBody = (
                 )}
                 className="mb-2 flex-grow"
               >
-                Sign up to {TRADE_TERM}
+                Sign in to {TRADE_TERM}
               </Button>
-            )}
+            ) : null}
           </Col>
         )}
         {lastBetDetails && (
