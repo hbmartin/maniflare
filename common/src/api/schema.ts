@@ -1254,7 +1254,10 @@ export const API = (_apiTypeCheck = {
         // Every position of these Users on the market.
         userIds: z.array(z.string()).max(200).optional(),
         answerId: z.string().optional(),
-        summaryOnly: z.boolean().optional(),
+        summaryOnly: z
+          .boolean()
+          .or(z.enum(['true', 'false']).transform((value) => value === 'true'))
+          .optional(),
         top: z.undefined().or(z.coerce.number()),
         bottom: z.undefined().or(z.coerce.number()),
         // Skips this many of both the top and the bottom.
@@ -2415,7 +2418,12 @@ export const API = (_apiTypeCheck = {
     props: z
       .object({
         contractId: z.string().max(MAX_ID_LENGTH),
-        eventTime: z.number(),
+        eventTime: z
+          .number()
+          .refine(
+            (value) => Number.isFinite(new Date(value).getTime()),
+            'Invalid annotation date'
+          ),
 
         text: z.string().min(1).max(MAX_ANSWER_LENGTH).optional(),
         commentId: z.string().optional(),
@@ -2615,8 +2623,8 @@ export const API = (_apiTypeCheck = {
     method: 'GET',
     visibility: 'undocumented',
     authed: false,
-    // total/yes/no count holders; profit/loss count every trader, holding
-    // or not. The top level is the market as a whole (its summary rows).
+    // total counts unique holders across the whole market. Top-level yes/no
+    // and profit/loss come from summary rows, and answers have their own counts.
     returns: {} as PositionCounts & {
       profit: number
       loss: number

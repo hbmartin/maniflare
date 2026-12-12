@@ -104,6 +104,52 @@ describe('client reads', () => {
       ).toEqual([])
     })
 
+    it('counts each holder once across multiple-choice answers', async () => {
+      const multi = (await seedMarket(
+        creatorOf(alice, 'Alice'),
+        'reads-multi',
+        {
+          outcomeType: 'MULTIPLE_CHOICE',
+          answers: ['Red', 'Blue', 'Green'],
+          addAnswersMode: 'DISABLED',
+          shouldAnswersSumToOne: true,
+        }
+      )) as CPMMMultiContract
+      const [red, blue] = multi.answers
+      await seedMetric(bob, multi.id, { answerId: red.id })
+      await seedMetric(bob, multi.id, { answerId: blue.id })
+      await seedMetric(carol, multi.id, { answerId: blue.id })
+      await seedMetric(alice, multi.id, {
+        answerId: red.id,
+        hasShares: false,
+        hasYesShares: false,
+        totalShares: {},
+      })
+
+      const counts = await get(alice, 'market/:id/position-counts', {
+        id: multi.id,
+      })
+      expect(counts.total).toBe(2)
+      expect(counts.answers).toEqual({
+        [red.id]: { total: 1, yes: 1, no: 0 },
+        [blue.id]: { total: 2, yes: 2, no: 0 },
+      })
+      expect(
+        await get(alice, 'market/:id/positions', {
+          id: multi.id,
+          userId: bob.id,
+          summaryOnly: true,
+        })
+      ).toEqual([])
+      expect(
+        await get(alice, 'market/:id/positions', {
+          id: multi.id,
+          userId: bob.id,
+          summaryOnly: false,
+        })
+      ).toHaveLength(2)
+    })
+
     it('ranks the two sides of a versus market', async () => {
       const versus = (await seedMarket(creatorOf(alice, 'Alice'), 'reads-vs', {
         outcomeType: 'MULTIPLE_CHOICE',

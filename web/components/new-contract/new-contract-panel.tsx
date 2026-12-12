@@ -232,11 +232,11 @@ export function NewContractPanel(props: {
   }, [formState.outcomeType])
 
   useEffect(() => {
-    if (descriptionEditor) {
+    if (descriptionEditor && !isSubmitting) {
       const content = descriptionEditor.getJSON()
       updateField('description', content)
     }
-  }, [descriptionEditor?.state.doc])
+  }, [descriptionEditor?.state.doc, isSubmitting])
 
   // Update form state
   const updateField = (field: string, value: any) => {
@@ -750,7 +750,10 @@ export function NewContractPanel(props: {
       // Call API to create market
       const result = await api('market', payload)
 
-      // Clear form state and editor autosave
+      // Clear the editor before navigation so its pending autosave is canceled.
+      if (descriptionEditor && !descriptionEditor.isDestroyed) {
+        descriptionEditor.commands.clearContent()
+      }
       removePersistentLocalState('new-contract-form')
       removePersistentLocalState('text new-contract-description')
 

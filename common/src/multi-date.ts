@@ -70,7 +70,8 @@ export function getExpectedDate(
 export function formatExpectedDate(
   value: number,
   contract: MultiDateContract,
-  contractPageView = true
+  contractPageView = true,
+  timeZone?: string
 ) {
   const { answers } = contract
   const { min, max } = getMinMax(contract)
@@ -80,25 +81,12 @@ export function formatExpectedDate(
   if (answers.length == 0) return '' // probably from static props
 
   const manyYearSpan = max - min > YEAR_MS * 10
-  const formatter = dateTimeFormat(
-    'en-US',
-    contractPageView
-      ? {
-          year: 'numeric',
-          month: 'long',
-          day: 'numeric',
-        }
-      : manyYearSpan
-      ? {
-          year: 'numeric',
-        }
-      : {
-          month: 'numeric',
-          day: 'numeric',
-          year: '2-digit',
-        }
-  )
-  return formatter.format(value)
+  const options: Intl.DateTimeFormatOptions = contractPageView
+    ? { year: 'numeric', month: 'long', day: 'numeric' }
+    : manyYearSpan
+    ? { year: 'numeric' }
+    : { month: 'numeric', day: 'numeric', year: '2-digit' }
+  return dateTimeFormat('en-US', { ...options, timeZone }).format(value)
 }
 
 export function getFormattedExpectedDate(

@@ -16,6 +16,7 @@ import { MultiPoints } from 'common/chart'
 import { getMinMax } from 'common/src/multi-numeric'
 import { formatExpectedDate, getExpectedDate } from 'common/multi-date'
 import { getAnswerProbAtEveryBetTime } from 'common/contract-params'
+import { getLocalTimezone } from 'common/util/intl'
 
 export const getDateBetPoints = (
   contract: MultiDateContract,
@@ -132,6 +133,7 @@ export const MultiDateContractChart = (props: {
   const start = contract.createdTime
   const end = getEndDate(contract)
   const endP = getExpectedDate(contract)
+  const localTimezone = getLocalTimezone()
   const stringifiedMultiPoints = JSON.stringify(multiPoints)
   const betPoints = useMemo(
     () => getDateBetPoints(contract, multiPoints),
@@ -180,7 +182,7 @@ export const MultiDateContractChart = (props: {
         <SingleContractChartTooltip
           ttProps={props}
           xScale={zoomParams?.viewXScale ?? xScale}
-          formatY={(y) => formatExpectedDate(y, contract)}
+          formatY={(y) => formatExpectedDate(y, contract, true, localTimezone)}
         />
       )}
       color={NUMERIC_GRAPH_COLOR}

@@ -10,6 +10,7 @@ import { codesSentTo, nextCode, nextLink } from './codes'
 const OPERATOR = 'operator@e2e.test'
 const MEMBER = 'member@e2e.test'
 const BRANDING_LOGO = 'img[src$="/media/branding/logo"]'
+const DESCRIPTION_EDITOR = '.ProseMirror[contenteditable="true"]'
 
 test('renders instance branding before hydration', async ({
   browser,
@@ -165,6 +166,24 @@ async function expectFirstPageOfTab(page: Page) {
       ).navigation.currentEntry.index
   )
   expect(index).toBe(0)
+}
+
+async function setPendingDescription(page: Page, html: string) {
+  // Keep the autosave pending even if navigation or submission is slow.
+  await page.locator(DESCRIPTION_EDITOR).evaluate((element, content) => {
+    const { editor } = element as unknown as {
+      editor: { commands: { setContent: (html: string) => void } }
+    }
+    const timers: Pick<Window, 'setTimeout'> = window
+    const schedule = timers.setTimeout
+    timers.setTimeout = (handler, delay, ...args) =>
+      schedule.call(window, handler, delay === 500 ? 60_000 : delay, ...args)
+    try {
+      editor.commands.setContent(content)
+    } finally {
+      timers.setTimeout = schedule
+    }
+  }, html)
 }
 
 async function onboard(
@@ -393,22 +412,113 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     await expect(
       operator.getByPlaceholder("What's your question?")
     ).toBeVisible()
+    await expect(operator.locator(DESCRIPTION_EDITOR)).toBeVisible()
     const cdp = await operator.context().newCDPSession(operator)
-    await cdp.send('Performance.enable')
-    const taskSeconds = async () => {
-      const { metrics } = await cdp.send('Performance.getMetrics')
-      return metrics.find((m) => m.name === 'TaskDuration')?.value ?? 0
+    try {
+      await cdp.send('Performance.enable')
+      const taskSeconds = async () => {
+        const { metrics } = await cdp.send('Performance.getMetrics')
+        const value = metrics.find((m) => m.name === 'TaskDuration')?.value
+        if (value === undefined || !Number.isFinite(value)) {
+          throw new Error('Chromium did not report a finite TaskDuration')
+        }
+        return value
+      }
+      // Allow any remaining startup work (requests, fonts) to finish.
+      await operator.waitForTimeout(1000)
+      const before = await taskSeconds()
+      await operator.waitForTimeout(2000)
+      const busy = (await taskSeconds()) - before
+      // The loop kept the main thread busy for about 1.9 s of every 2 s.
+      expect(busy, `main thread busy ${busy.toFixed(3)} s of 2 s`).toBeLessThan(
+        0.3
+      )
+    } finally {
+      await cdp.detach()
     }
-    // Let loading finish (requests, fonts, the editor) before measuring.
-    await operator.waitForTimeout(1000)
-    const before = await taskSeconds()
-    await operator.waitForTimeout(2000)
-    const busy = (await taskSeconds()) - before
-    await cdp.detach()
-    // The loop kept the main thread busy for about 1.9 s of every 2 s.
-    expect(busy, `main thread busy ${busy.toFixed(3)} s of 2 s`).toBeLessThan(
-      0.3
+  })
+
+  await test.step('shows the current timezone in the same create tab', async () => {
+    const client = await operator.context().newCDPSession(operator)
+    const label = operator.getByText(/Times are shown in your local timezone/)
+    try {
+      await client.send('Emulation.setTimezoneOverride', {
+        timezoneId: 'America/Los_Angeles',
+      })
+      await operator.getByRole('button', { name: /^close date/i }).click()
+      await operator.getByRole('radio', { name: 'A day', exact: true }).click()
+      await expect(label).toHaveText(/\(P[DS]T\)/)
+
+      await client.send('Emulation.setTimezoneOverride', {
+        timezoneId: 'Asia/Tokyo',
+      })
+      await operator.getByRole('radio', { name: 'A week', exact: true }).click()
+      await expect(label).toHaveText(/\(GMT\+9\)/)
+      await operator.getByRole('button', { name: 'Done', exact: true }).click()
+    } finally {
+      await client.send('Emulation.setTimezoneOverride', { timezoneId: '' })
+      await client.detach()
+    }
+  })
+
+  await test.step('flushes a pending draft on client navigation and saves image-only drafts', async () => {
+    const editor = operator.locator(DESCRIPTION_EDITOR)
+    const storageKey = 'text new-contract-description'
+    const readDraft = () =>
+      operator.evaluate((key) => localStorage.getItem(key), storageKey)
+    await editor.fill('Saved prefix')
+    await expect.poll(readDraft).toContain('Saved prefix')
+
+    await setPendingDescription(operator, '<p>Saved prefix and final edits</p>')
+    expect(await readDraft()).not.toContain('and final edits')
+    await operator
+      .getByRole('navigation', { name: 'Sidebar' })
+      .getByRole('link', { name: 'Browse' })
+      .click()
+    await expect(operator).toHaveURL(/\/home$/)
+    // Saves reach localStorage in a batch a moment later.
+    await expect.poll(readDraft).toContain('Saved prefix and final edits')
+    await operator.goto('/create')
+    await expect(editor).toHaveText('Saved prefix and final edits')
+
+    await setPendingDescription(
+      operator,
+      '<img src="/logo.png" alt="Draft image">'
     )
+    await operator
+      .getByRole('navigation', { name: 'Sidebar' })
+      .getByRole('link', { name: 'Browse' })
+      .click()
+    await expect(operator).toHaveURL(/\/home$/)
+    await expect.poll(readDraft).toContain('Draft image')
+    await operator.goto('/create')
+    await expect(editor.getByRole('img', { name: 'Draft image' })).toBeVisible()
+
+    await editor.evaluate((element) => {
+      const { editor } = element as unknown as {
+        editor: { commands: { clearContent: () => void } }
+      }
+      editor.commands.clearContent()
+    })
+    expect(await readDraft()).toBeNull()
+
+    await operator
+      .getByPlaceholder("What's your question?")
+      .fill('Does publishing clear the draft?')
+    await setPendingDescription(operator, '<p>Published description</p>')
+    await operator.getByRole('button', { name: /^Create for / }).click()
+    await expect(operator).toHaveURL(
+      /\/operator\/does-publishing-clear-the-draft/
+    )
+    await expect(
+      operator
+        .getByText('Does publishing clear the draft?', { exact: true })
+        .first()
+    ).toBeVisible()
+    expect(await readDraft()).toBeNull()
+    expect(
+      await operator.evaluate(() => localStorage.getItem('new-contract-form'))
+    ).toBeNull()
   })
 
   // A market, made through the API as the signed-in Operator.
@@ -420,7 +530,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
         question: 'Will the end-to-end test pass?',
         outcomeType: 'BINARY',
         initialProb: 50,
-        liquidityTier: 1000,
+        liquidityTier: 100,
         descriptionJson: JSON.stringify({
           type: 'doc',
           content: [
@@ -492,6 +602,30 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   // The Operator's page, open all along, shows the price the bet moved.
   await expect(operator.getByText(/^(5[1-9]|[6-9]\d)%$/).first()).toBeVisible()
 
+  await test.step('updates an open binary Holders tab after a sale and buy', async () => {
+    await operator.getByRole('tab', { name: /Holders?$/ }).click()
+    await expect(
+      operator.getByRole('tab', { name: '1 Holder', exact: true })
+    ).toBeVisible()
+    const sold = await member.request.post(
+      `/api/v0/market/${created.body.id}/sell`,
+      {
+        data: { outcome: 'YES' },
+      }
+    )
+    expect(sold.ok(), await sold.text()).toBe(true)
+    await expect(
+      operator.getByRole('tab', { name: 'Holders', exact: true })
+    ).toBeVisible()
+    const bought = await member.request.post('/api/v0/bet', {
+      data: { contractId: created.body.id, outcome: 'YES', amount: 20 },
+    })
+    expect(bought.ok(), await bought.text()).toBe(true)
+    await expect(
+      operator.getByRole('tab', { name: '1 Holder', exact: true })
+    ).toBeVisible()
+  })
+
   const spoiler = operator.getByRole('button', { name: 'Show spoiler' })
   await spoiler.focus()
   await operator.keyboard.press('Enter')
@@ -501,6 +635,57 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   await spoilerLink.focus()
   await operator.keyboard.press('Enter')
   await expect(operator).toHaveURL(/\/leaderboards$/)
+
+  await test.step('updates multiple-choice counts when the answer IDs stay the same', async () => {
+    const response = await operator.request.post('/api/v0/market', {
+      data: {
+        question: 'Which color will have two holders?',
+        outcomeType: 'MULTIPLE_CHOICE',
+        answers: ['Red', 'Blue', 'Green'],
+        addAnswersMode: 'DISABLED',
+        shouldAnswersSumToOne: true,
+        liquidityTier: 100,
+      },
+    })
+    expect(response.ok(), await response.text()).toBe(true)
+    const market = await response.json()
+    const marketDetail = await operator.request.get(
+      `/api/v0/market/${market.id}`
+    )
+    expect(marketDetail.ok(), await marketDetail.text()).toBe(true)
+    const { answers } = await marketDetail.json()
+    const blue = answers.find(
+      (answer: { text: string }) => answer.text === 'Blue'
+    )
+    const trade = {
+      data: {
+        contractId: market.id,
+        answerId: blue.id,
+        outcome: 'YES',
+        amount: 20,
+      },
+    }
+    const firstBet = await operator.request.post('/api/v0/bet', trade)
+    expect(firstBet.ok(), await firstBet.text()).toBe(true)
+    await operator.goto(new URL(market.url, 'http://x').pathname)
+    await operator.getByRole('tab', { name: /Holders?$/ }).click()
+    await expect(
+      operator.getByRole('tab', { name: '1 Holder', exact: true })
+    ).toBeVisible()
+    const holders = operator.getByRole('tabpanel', { name: /Holder/ })
+    await expect(
+      holders.getByRole('button', { name: 'Blue (1)' })
+    ).toBeVisible()
+
+    const secondBet = await member.request.post('/api/v0/bet', trade)
+    expect(secondBet.ok(), await secondBet.text()).toBe(true)
+    await expect(
+      operator.getByRole('tab', { name: '2 Holders', exact: true })
+    ).toBeVisible()
+    await expect(
+      holders.getByRole('button', { name: 'Blue (2)' })
+    ).toBeVisible()
+  })
 
   const secondAdmin = await open()
   await checkInvitationPolicy(operator, secondAdmin, member)
@@ -776,8 +961,13 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
 
   await test.step('saving Mana keeps another Admin’s policy change', async () => {
     await updatePolicy(operator, 'users')
-    await operator.goto('/admin/invitations')
-    await expect(operator.getByLabel('Who can invite')).toHaveValue('users')
+    await operator.bringToFront()
+    await expect(async () => {
+      await operator.goto('/admin/invitations')
+      await expect(operator.getByLabel('Who can invite')).toHaveValue('users', {
+        timeout: 5_000,
+      })
+    }).toPass({ timeout: 20_000 })
     await operator.getByLabel('Their starting mana').fill('12.345')
     await updatePolicy(admin, 'admins')
     await operator.getByRole('button', { name: 'Save', exact: true }).click()

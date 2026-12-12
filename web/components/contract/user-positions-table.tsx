@@ -1,5 +1,7 @@
 import clsx from 'clsx'
+import { useEvent } from 'client-common/hooks/use-event'
 import { Answer } from 'common/answer'
+import { APIResponse } from 'common/api/schema'
 import { DisplayUser } from 'common/api/user-types'
 import {
   BinaryContract,
@@ -13,8 +15,8 @@ import { ContractMetric } from 'common/contract-metric'
 import { getStonkDisplayShares } from 'common/stonk'
 import { User } from 'common/user'
 import { getVersusAnswers, mergeVersusMetricsByUser } from 'common/versus'
-import { first, orderBy, partition, uniq, uniqBy } from 'lodash'
-import { memo, ReactNode, useEffect, useState } from 'react'
+import { first, orderBy, partition, throttle, uniq, uniqBy } from 'lodash'
+import { memo, ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { FaArrowTrendUp } from 'react-icons/fa6'
 import { PillButton } from 'web/components/buttons/pill-button'
 import { Col } from 'web/components/layout/col'
@@ -45,6 +47,8 @@ import { Select } from '../widgets/select'
 
 const ROWS_PER_CALL = 50 // Number of items to fetch per backend call, per side
 const USER_TABLE_PAGE_SIZE = 20 // Number of items displayed per page in the UI
+const POSITION_COUNT_REFRESH_MS = 150
+type PositionCounts = APIResponse<'market/:id/position-counts'>
 
 export const UserPositionsTable = memo(
   function UserPositionsTableContent(props: {
@@ -85,13 +89,24 @@ export const UserPositionsTable = memo(
       no: string[]
     }>()
 
-    const [metricsCountsByAnswerId, setMetricsCountsByAnswerId] = useState<{
-      [key: string]: number
-    }>(
-      answerDetails
-        ? { [answerDetails.answer.id]: answerDetails.totalPositions }
-        : {}
-    )
+    const [positionCounts, setPositionCounts] = useState<{
+      contractId: string
+      counts: PositionCounts
+    }>()
+    const counts =
+      positionCounts?.contractId === contractId
+        ? positionCounts.counts
+        : undefined
+    const getAnswerPositionCount = (answerId: string) =>
+      counts
+        ? counts.answers[answerId]?.total ?? 0
+        : answerDetails?.answer.id === answerId
+        ? answerDetails.totalPositions
+        : undefined
+    const formatAnswerPositionCount = (answerId: string) => {
+      const count = getAnswerPositionCount(answerId)
+      return count ? ` (${count})` : ''
+    }
     const answers = answer
       ? [answer]
       : !isMultiCpmm(contract)
@@ -106,9 +121,14 @@ export const UserPositionsTable = memo(
     )
     const [page, setPage] = useState(0)
     const [loading, setLoading] = useState(false)
-    const [totalYesPositions, setTotalYesPositions] = useState(0)
-    const [totalNoPositions, setTotalNoPositions] = useState(0)
-    const [profitCounts, setProfitCounts] = useState({ profit: 0, loss: 0 })
+    const selectedCounts = currentAnswerId
+      ? counts?.answers[currentAnswerId]
+      : counts
+    const totalYesPositions =
+      (versusAnswers ? versusPositionUsers?.yes.length : selectedCounts?.yes) ??
+      0
+    const totalNoPositions =
+      (versusAnswers ? versusPositionUsers?.no.length : selectedCounts?.no) ?? 0
     const [sortBy, setSortBy] = useState<'profit' | 'shares'>(
       contract.isResolved ? 'profit' : 'shares'
     )
@@ -164,8 +184,6 @@ export const UserPositionsTable = memo(
           otherAnswerId: versusAnswers.other.id,
         })
         setVersusPositionUsers(users)
-        setTotalYesPositions(users.yes.length)
-        setTotalNoPositions(users.no.length)
       }
       if (newSortBy === 'shares' && versusAnswers && users) {
         const end = offsetToUse + ROWS_PER_CALL
@@ -186,21 +204,14 @@ export const UserPositionsTable = memo(
         hasMore = end < Math.max(users.yes.length, users.no.length)
       } else {
         const answerId = newSortBy === 'profit' ? undefined : answerIdForShares
-        const [rows, counts] = await Promise.all([
-          api('market/:id/positions', {
-            id: contractId,
-            ...(answerId ? { answerId } : { summaryOnly: true }),
-            order: newSortBy,
-            top: ROWS_PER_CALL,
-            bottom: ROWS_PER_CALL,
-            offset: offsetToUse,
-          }),
-          newSortBy === 'profit' && !loadMore
-            ? api('market/:id/position-counts', { id: contractId })
-            : undefined,
-        ])
-        if (counts)
-          setProfitCounts({ profit: counts.profit, loss: counts.loss })
+        const rows = await api('market/:id/positions', {
+          id: contractId,
+          ...(answerId ? { answerId } : { summaryOnly: true }),
+          order: newSortBy,
+          top: ROWS_PER_CALL,
+          bottom: ROWS_PER_CALL,
+          offset: offsetToUse,
+        })
         newMetrics = uniqBy(
           rows,
           (cm) => cm.userId + cm.answerId + cm.contractId
@@ -235,39 +246,39 @@ export const UserPositionsTable = memo(
       updateContractMetrics(sortBy, currentAnswerId, false)
     }, []) // sortBy and currentAnswerId are stable initially from props/useState
 
-    // Fetch total counts for YES/NO labels (independent of paged positions)
+    const countRequest = useRef(0)
+    const reportTotalPositions = useEvent((total: number) => {
+      setTotalPositions?.(total)
+    })
+    const refreshPositionCounts = useMemo(
+      () =>
+        throttle(async () => {
+          const request = ++countRequest.current
+          try {
+            const counts = await api('market/:id/position-counts', {
+              id: contractId,
+            })
+            if (request !== countRequest.current) return
+            setPositionCounts({ contractId, counts })
+            reportTotalPositions(counts.total)
+          } catch (error) {
+            if (request === countRequest.current) console.error(error)
+          }
+        }, POSITION_COUNT_REFRESH_MS),
+      [contractId, reportTotalPositions]
+    )
     useEffect(() => {
-      // Versus counts come from the same combined ranking as the rows.
-      if (!versusAnswers) {
-        api('market/:id/position-counts', { id: contractId }).then((counts) => {
-          const forAnswer = currentAnswerId
-            ? counts.answers[currentAnswerId]
-            : counts
-          setTotalYesPositions(forAnswer?.yes ?? 0)
-          setTotalNoPositions(forAnswer?.no ?? 0)
-        })
+      return () => {
+        refreshPositionCounts.cancel()
+        countRequest.current++
       }
-    }, [currentAnswerId, contractId])
+    }, [refreshPositionCounts])
 
-    // Fetch total positions for all answers (for multi-choice carousel/select)
-    const getAllAnswerPositionCounts = async () => {
-      if (!setTotalPositions) return
-      const counts = await api('market/:id/position-counts', {
-        id: contractId,
-      })
-      setTotalPositions(counts.total)
-      if (contract.mechanism === 'cpmm-1' || answers.length === 0) return
-      const allCounts = Object.fromEntries(
-        answers.map((ans) => [ans.id, counts.answers[ans.id]?.total ?? 0])
-      )
-      setMetricsCountsByAnswerId(allCounts)
-    }
-    // `answers` is a new array on every render: key on the ids it holds, or
-    // every render would fetch the counts again.
+    // A trade can change the counts while the set of answers stays the same.
     const answerIdsKey = answers.map((a) => a.id).join(',')
     useEffect(() => {
-      getAllAnswerPositionCounts()
-    }, [contract.id, contract.mechanism, answerIdsKey, setTotalPositions])
+      void refreshPositionCounts()
+    }, [refreshPositionCounts, contract.lastBetTime, answerIdsKey])
 
     const positionsToDisplay = !contractMetricsOrderedByShares
       ? undefined
@@ -369,10 +380,10 @@ export const UserPositionsTable = memo(
             positionsByShares={positionsToDisplay}
             positionsByProfit={profitPositionsToDisplay}
             totalYesPositions={
-              sortBy === 'profit' ? profitCounts.profit : totalYesPositions
+              sortBy === 'profit' ? counts?.profit ?? 0 : totalYesPositions
             }
             totalNoPositions={
-              sortBy === 'profit' ? profitCounts.loss : totalNoPositions
+              sortBy === 'profit' ? counts?.loss ?? 0 : totalNoPositions
             }
             sortBy={sortBy}
             page={page}
@@ -390,7 +401,7 @@ export const UserPositionsTable = memo(
             <Carousel labelsParentClassName={'gap-1'}>
               {orderBy(
                 answers,
-                (answer) => metricsCountsByAnswerId[answer.id] ?? answer.text,
+                (answer) => getAnswerPositionCount(answer.id) ?? answer.text,
                 'desc'
               ).map((answer) => (
                 <PillButton
@@ -405,9 +416,7 @@ export const UserPositionsTable = memo(
                     <span className={'max-w-[60px] truncate text-ellipsis'}>
                       {answer.text}
                     </span>
-                    {metricsCountsByAnswerId[answer.id]
-                      ? ` (${metricsCountsByAnswerId[answer.id]})`
-                      : ''}
+                    {formatAnswerPositionCount(answer.id)}
                   </Row>
                 </PillButton>
               ))}
@@ -430,14 +439,11 @@ export const UserPositionsTable = memo(
                   {orderBy(
                     answers,
                     (answer) =>
-                      metricsCountsByAnswerId[answer.id] ?? answer.text,
+                      getAnswerPositionCount(answer.id) ?? answer.text,
                     'desc'
                   ).map((answer) => (
                     <option key={answer.id} value={answer.id}>
-                      {answer.text}{' '}
-                      {metricsCountsByAnswerId[answer.id]
-                        ? ` (${metricsCountsByAnswerId[answer.id]})`
-                        : ''}
+                      {answer.text} {formatAnswerPositionCount(answer.id)}
                     </option>
                   ))}
                 </Select>
@@ -466,10 +472,10 @@ export const UserPositionsTable = memo(
             positionsByShares={positionsToDisplay}
             positionsByProfit={profitPositionsToDisplay}
             totalYesPositions={
-              sortBy === 'profit' ? profitCounts.profit : totalYesPositions
+              sortBy === 'profit' ? counts?.profit ?? 0 : totalYesPositions
             }
             totalNoPositions={
-              sortBy === 'profit' ? profitCounts.loss : totalNoPositions
+              sortBy === 'profit' ? counts?.loss ?? 0 : totalNoPositions
             }
             sortBy={sortBy}
             page={page}

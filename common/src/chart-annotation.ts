@@ -1,3 +1,5 @@
+import { dateTimeFormat } from './util/intl'
+
 // A note pinned to a point on a Market's chart, as its row is stored:
 // written out here, since a domain type can't import the schema's Row (the
 // schema types its JSON columns with domain types). common/db/types checks
@@ -20,4 +22,13 @@ export type ChartAnnotation = {
   up_votes: number
   down_votes: number
   created_time: number
+}
+
+export function formatChartAnnotationDate(
+  timestamp: number,
+  options: Intl.DateTimeFormatOptions
+) {
+  const date = new Date(timestamp)
+  if (Number.isNaN(date.getTime())) return 'Invalid Date'
+  return dateTimeFormat('en-US', options).format(date)
 }

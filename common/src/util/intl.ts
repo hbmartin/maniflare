@@ -45,10 +45,17 @@ export function dateTimeFormat(
   locale: string | undefined,
   options?: Intl.DateTimeFormatOptions
 ) {
+  // The runtime timezone can change while a browser tab stays open.
+  if (options?.timeZone === undefined)
+    return new Intl.DateTimeFormat(locale, options)
   return cached(
     dateTimeFormats,
     locale,
     options,
     () => new Intl.DateTimeFormat(locale, options)
   )
+}
+
+export function getLocalTimezone() {
+  return new Intl.DateTimeFormat().resolvedOptions().timeZone
 }
