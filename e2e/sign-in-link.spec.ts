@@ -51,6 +51,39 @@ async function requestCode(page: Page) {
   return requestId
 }
 
+test('centers a typed digit during its entrance animation', async ({
+  page,
+}) => {
+  await requestCode(page)
+  const firstFrame = await page
+    .locator('[data-slot="input-otp-ghosts"]')
+    .evaluateHandle((layer) => {
+      const slot = layer.parentElement!.querySelector(
+        '[data-slot="input-otp-slot"]'
+      )!
+      const position = { offset: Infinity }
+      const observer = new MutationObserver(() => {
+        const digit = layer.querySelector('[data-glyph="enter"]')
+        if (!digit) return
+        observer.disconnect()
+        const range = document.createRange()
+        range.selectNodeContents(digit)
+        const text = range.getBoundingClientRect()
+        const box = slot.getBoundingClientRect()
+        position.offset = Math.abs(
+          text.left + text.width / 2 - (box.left + box.width / 2)
+        )
+      })
+      observer.observe(layer, { childList: true })
+      return position
+    })
+
+  await page.getByLabel('Code', { exact: true }).press('1')
+  await expect
+    .poll(() => firstFrame.evaluate(({ offset }) => offset), { timeout: 2000 })
+    .toBeLessThan(1)
+})
+
 test('submits the email and a pasted code with the keyboard', async ({
   page,
   context,
