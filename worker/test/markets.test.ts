@@ -425,6 +425,14 @@ describe('markets', () => {
         })
       )
       expect(daily.balance).toBe(1000)
+      // One row per market, though 'multi' has a metric per answer as well.
+      expect(
+        daily.manaMetrics.map((m: ContractMetric) => m.contractId).sort()
+      ).toEqual(['bin', 'multi'])
+      expect(daily.contracts.map((c: Contract) => c.id).sort()).toEqual([
+        'bin',
+        'multi',
+      ])
       await json(
         await apiCall(alice, 'get-daily-changed-metrics-and-contracts', {
           userId: bob.id,
