@@ -251,9 +251,6 @@ importers:
 
   web:
     dependencies:
-      '@animate-ui/react':
-        specifier: 2.5.1
-        version: 2.5.1(@floating-ui/react@0.26.28(react-dom@19.0.1(react@19.0.1))(react@19.0.1))(input-otp@1.5.0(react-dom@19.0.1(react@19.0.1))(react@19.0.1))(motion@14.14.0(react-dom@19.0.1(react@19.0.1))(react@19.0.1))(react-dom@19.0.1(react@19.0.1))(react@19.0.1)
       '@floating-ui/react':
         specifier: 0.26.28
         version: 0.26.28(react-dom@19.0.1(react@19.0.1))(react@19.0.1)
@@ -299,9 +296,30 @@ importers:
       '@tiptap/suggestion':
         specifier: 2.0.0-beta.204
         version: 2.0.0-beta.204(@tiptap/core@2.0.0-beta.204)
+      '@tsparticles/basic':
+        specifier: 4.6.0
+        version: 4.6.0
       '@tsparticles/engine':
         specifier: 4.6.0
         version: 4.6.0
+      '@tsparticles/plugin-absorbers':
+        specifier: 4.6.0
+        version: 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
+      '@tsparticles/plugin-emitters':
+        specifier: 4.6.0
+        version: 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
+      '@tsparticles/plugin-emitters-shape-square':
+        specifier: 4.6.0
+        version: 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-emitters@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0)))
+      '@tsparticles/plugin-interactivity':
+        specifier: 4.6.0
+        version: 4.6.0(@tsparticles/engine@4.6.0)
+      '@tsparticles/shape-star':
+        specifier: 4.6.0
+        version: 4.6.0(@tsparticles/engine@4.6.0)
+      '@tsparticles/updater-rotate':
+        specifier: 4.6.0
+        version: 4.6.0(@tsparticles/engine@4.6.0)
       better-auth:
         specifier: 1.7.29
         version: 1.7.29(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(kysely@0.29.9)(pg@8.10.0))(next@16.4.6(@playwright/test@1.65.2)(@types/node@22.20.7)(react-dom@19.0.1(react@19.0.1))(react@19.0.1))(pg@8.10.0)(react-dom@19.0.1(react@19.0.1))(react@19.0.1)(vitest@5.1.2(@types/node@22.20.7)(happy-dom@21.0.4)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(terser@5.46.0)(tsx@4.23.15)(yaml@2.9.1)))
@@ -350,9 +368,6 @@ importers:
       lucide-react:
         specifier: 0.475.0
         version: 0.475.0(react@19.0.1)
-      motion:
-        specifier: 14.14.0
-        version: 14.14.0(react-dom@19.0.1(react@19.0.1))(react@19.0.1)
       next:
         specifier: 16.4.6
         version: 16.4.6(@playwright/test@1.65.2)(@types/node@22.20.7)(react-dom@19.0.1(react@19.0.1))(react@19.0.1)
@@ -368,9 +383,6 @@ importers:
       react:
         specifier: 19.0.1
         version: 19.0.1
-      react-color:
-        specifier: 2.19.3
-        version: 2.19.3(react@19.0.1)
       react-confetti:
         specifier: 6.1.0
         version: 6.1.0(react@19.0.1)
@@ -401,9 +413,6 @@ importers:
       tippy.js:
         specifier: 6.3.7
         version: 6.3.7
-      tsparticles:
-        specifier: 4.6.0
-        version: 4.6.0(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
     devDependencies:
       '@opennextjs/cloudflare':
         specifier: 1.20.19
@@ -426,9 +435,6 @@ importers:
       '@types/react':
         specifier: 19.0.14
         version: 19.0.14
-      '@types/react-color':
-        specifier: 3.0.11
-        version: 3.0.11
       '@types/react-dom':
         specifier: 19.0.6
         version: 19.0.6(@types/react@19.0.14)
@@ -482,41 +488,6 @@ packages:
   '@ampproject/remapping@2.2.1':
     resolution: {integrity: sha512-lFMjJTrFL3j7L9yBxwYfCq2k6qqwHyzuUl/XBnif78PWTJYyL/dfowQHWE3sp6U6ZzqWiiIZnpTMO96zhkjwtg==}
     engines: {node: '>=6.0.0'}
-
-  '@animate-ui/react@2.5.1':
-    resolution: {integrity: sha512-kYXLzaruhpFQ7CPE4xrgI9NYEcw0yfSjch97vRCJIXTlooduuqcDgMjuLbdHHTzS0R7VUMt7dNv2R77bGCKnsg==}
-    peerDependencies:
-      '@base-ui/react': ^1.8.0
-      '@floating-ui/react': ^0.27.20
-      '@shadcn/react': ^0.3.1
-      embla-carousel: ^8.6.0
-      embla-carousel-react: ^8.6.0
-      input-otp: ^1.5.0
-      motion: ^14.0.0 || ^15.0.0
-      radix-ui: ^1.6.0
-      react: ^19.0.0
-      react-aria-components: ^1.21.0
-      react-dom: ^19.0.0
-      shiki: ^4.5.0
-    peerDependenciesMeta:
-      '@base-ui/react':
-        optional: true
-      '@floating-ui/react':
-        optional: true
-      '@shadcn/react':
-        optional: true
-      embla-carousel:
-        optional: true
-      embla-carousel-react:
-        optional: true
-      input-otp:
-        optional: true
-      radix-ui:
-        optional: true
-      react-aria-components:
-        optional: true
-      shiki:
-        optional: true
 
   '@ast-grep/napi-darwin-arm64@0.45.3':
     resolution: {integrity: sha512-rMZJ6frSpR/xSbeV4hiA9WR5hHqk3rVYX8lOqEoUCaUnjEuFXvHdGN4WawJ8pVDq/IqM1UnTtsDSYgUdVmO5DA==}
@@ -2089,11 +2060,6 @@ packages:
     resolution: {integrity: sha512-6EwiSjwWYP7pTckG6I5eyFANjPhmPjUX9JRLUSfNPC7FX7zK9gyZAfUEaECL6ALTpGX5AjnBq3C9XmVWPitNpw==}
     deprecated: Use @eslint/object-schema instead
 
-  '@icons/material@0.2.4':
-    resolution: {integrity: sha512-QPcGmICAPbGLGb6F/yNf/KzKqvFx8z5qx3D1yFqVAjoFmXK35EgyW+cJ57Te3CNsmzblwtzakLGFqHPqrfb4Tw==}
-    peerDependencies:
-      react: '*'
-
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
     engines: {node: '>=18'}
@@ -3305,115 +3271,8 @@ packages:
   '@tsparticles/basic@4.6.0':
     resolution: {integrity: sha512-3GBa7RSHOxvFIiHLHt+OwI1OuBh0PPr5RND7ncb68VbV9H0n87dK4pKZ+ggcpkelou0V2Ch+XPzOCSsoT/7fPg==}
 
-  '@tsparticles/canvas-utils@4.6.0':
-    resolution: {integrity: sha512-ocS7EG+itvs9GUpdUgd0dCFR7I2pzQXCWkxXYis1MeyBQ9WZArdtqLF8uiMtXOWXvvVKcfmDkPRT/7n+5hwvPg==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-
   '@tsparticles/engine@4.6.0':
     resolution: {integrity: sha512-/c1R4s9BqQLeYXMYh2q0fzk2jZxkv2SlqA713FDr40BmgJhy3/ECaKUJNi22GiMmFSXiAGPzGWwB93k5BibmKw==}
-
-  '@tsparticles/interaction-external-attract@4.6.0':
-    resolution: {integrity: sha512-NN6xeC2N1+WnBb/v9Svu2Ruc6xpRrfmal3OkaBOQ42HdzCJtTgEKA/n3KagLp2hI5BT/MOSRw7QmikqPS+VBbA==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0
-
-  '@tsparticles/interaction-external-bounce@4.6.0':
-    resolution: {integrity: sha512-pxQMn6scQrOe2YARcCj6Y5/FxDnUBV5nk/H+1v3NfZgTcmqo9+YilJDvew4zgD20TFK00FazDgqFpvYGDrP3Pw==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0
-
-  '@tsparticles/interaction-external-bubble@4.6.0':
-    resolution: {integrity: sha512-aZcauV0YM9hrL2ITWLdedL9+O2OSBYhQGs9mJc4vkQNK4ePNzAzwCsHxV2TkV40R3HTRmgigSUhF60zzAVXvnQ==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0
-
-  '@tsparticles/interaction-external-connect@4.6.0':
-    resolution: {integrity: sha512-FK6B9PqUV9oH0FETGxcApvtZ5o1Q5OB5YoKYGCamcdiHteD/VB/GD8JdW4XCOkGEAxLgikzL5o867GW6vMvNSQ==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0
-
-  '@tsparticles/interaction-external-destroy@4.6.0':
-    resolution: {integrity: sha512-ZR8eTkb7kfKN2yLPmkzDz/OS20jJF3S2ypVWi1O8tYs/CkZxu67a4526ZvJSDPfbiKWnn0mFhl2jgqvK7CGotg==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0
-
-  '@tsparticles/interaction-external-drag@4.6.0':
-    resolution: {integrity: sha512-pBiF5kz2uo0+6N6zpQ1CX0RMJT2C85RRBNreTcEwYOmvizhkBhrS++ggQcbQsXJky9qh+Kqa0VxZ/ai/l6XcaQ==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0
-
-  '@tsparticles/interaction-external-grab@4.6.0':
-    resolution: {integrity: sha512-seigwg5PToam9AtvcMrLY8YfcVcGv2HV8LZKJUDRvMEwi/fET1oYH3c7UIuCPl4Vw3G1Vo6SR/ZgrYOEtW5ktQ==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0
-
-  '@tsparticles/interaction-external-parallax@4.6.0':
-    resolution: {integrity: sha512-bhdt9AEU+oENk2vlGiZBGZ+hhLC0aKkkXQ/RfSA351oYe7PXuecUivXn0hWbI0iI16QQ40K9PRbnMeZiRc1DiQ==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0
-
-  '@tsparticles/interaction-external-pause@4.6.0':
-    resolution: {integrity: sha512-H61s3XzAbeZva/jiZtK5La6mY0dxmRuVUxskoAx4wgAZsFTORxE/pR6H7O4hq0FTqLMho8fT//Rrd7mNEUWJZA==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0
-
-  '@tsparticles/interaction-external-push@4.6.0':
-    resolution: {integrity: sha512-aL02DP/G6ZigFetj8gFkaQpgCNF/rEY7rn99g9ZZYjvbMl+337i2dE4Ykci7LelBA5oMcqEUB3k+pm6Sx3lZiQ==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0
-
-  '@tsparticles/interaction-external-remove@4.6.0':
-    resolution: {integrity: sha512-XwF7uvqaglnHJMF+WgwA70vKJE+7FcRvrkPHHPEm7ohIl1QO4ksppGlN2Ls6T67UdTtxm3TNS7V/ihOkRBtghQ==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0
-
-  '@tsparticles/interaction-external-repulse@4.6.0':
-    resolution: {integrity: sha512-B7kwtFHa00S00sos1jp09bm2Y8JCfmw98As14tgIK0Ad2r0oBc708GggQooSMYwJ5zaFF1wcrYjd1jKD4icdOw==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0
-
-  '@tsparticles/interaction-external-slow@4.6.0':
-    resolution: {integrity: sha512-605MBut5uBtVrl4FW1ertjeFtlQ/iwA4tLK5nY2o7hBWDemzOKeuZmHGSmBvn8Drues9U4kvS3jJXoPU4m0BRg==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0
-
-  '@tsparticles/interaction-external-trail@4.6.0':
-    resolution: {integrity: sha512-gM0qXYBVX9DnYL/ofPfrAOfsFFxULhDjlaxaO1jWPCwPEuTbyvP6MfSwo0WiBLe8J82zgmLL726lyfBGRwNNIA==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0
-
-  '@tsparticles/interaction-particles-attract@4.6.0':
-    resolution: {integrity: sha512-7O6kw7DAPmIz2lqKuxO6MUXc0vu17VyvB0eXkR+OOV+nl5fo0/KJ/bJ09IJADtALZPRNzALE8HPK976sPHjMlw==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0
-
-  '@tsparticles/interaction-particles-collisions@4.6.0':
-    resolution: {integrity: sha512-gFg19zBtL2xsB6F10pYT6dnJU2rBxDAk8tE0RL0Ah+2/dth3lsEzWhSXFCs0VaEC3bjcjRiR76o8BSumSLIcsQ==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0
-
-  '@tsparticles/interaction-particles-links@4.6.0':
-    resolution: {integrity: sha512-W4UfB8OI3UmipsX79Tb/HiSnNQCveCqPRMW+2xypdGmyMeWE8f1DCxdK/zUcf1M/hrsHAbwzXXYP1h/TcnaywQ==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0
 
   '@tsparticles/plugin-absorbers@4.6.0':
     resolution: {integrity: sha512-MV8mDrC4fyrR0uj8S5Q4+H5zNv92dKSi+y5MegTdZi7e91NvstInNp/J8bnI5B8doFYi+hEOicXbJ2T0X7CqFg==}
@@ -3428,17 +3287,6 @@ packages:
     resolution: {integrity: sha512-no1EBayoglSzd2+/t5+epV1Y4YYvPyxdXiNtXcO5QBImeyeQZbnxBQTxZcQFMZpwPXyHq9pn8g4k53AGsi93Iw==}
     peerDependencies:
       '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/plugin-easing-quad@4.6.0':
-    resolution: {integrity: sha512-1hnorjANde2dCiMYIdlshsoMamxzxCGG6JJWt8y37YkyQvldxr1V/Vz3NjYTd5mLzQVikPWDZtFPqIrHyE/ncw==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/plugin-emitters-shape-circle@4.6.0':
-    resolution: {integrity: sha512-qX5xr98Y3UFoK18UlUapAp16UQzGC6vcGo5E2DTOp27FGGrWOb2NtIGKbQ4/NikqnYa04lYsJaCkagwU39z5Ug==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-emitters': 4.6.0
 
   '@tsparticles/plugin-emitters-shape-square@4.6.0':
     resolution: {integrity: sha512-EuaNlenzM9vBRvp/fVokf+Y8ITtSfpTnABWWOeYKV3gONjj53+dndFPHCWiMpqP0sjGeTeEpFD5dJCY86Vl0XA==}
@@ -3485,51 +3333,8 @@ packages:
     peerDependencies:
       '@tsparticles/engine': 4.6.0
 
-  '@tsparticles/shape-emoji@4.6.0':
-    resolution: {integrity: sha512-zR1I5PqN18oxr0VWG8+n4xYQY3ZIV/ZTzlSHEkBeW7qy7e4Aos2yybWubUeY2KFREy5VvFwmMimfuoRf812zNA==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/shape-image@4.6.0':
-    resolution: {integrity: sha512-ebbZWp6/Uy9ti5tYHKXaGnDeANrwx3p27Fq2Clk/B2eA86s74XSGkvWIhhV28gvCaaA4nCjKLNFkOD29/x/U3w==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/shape-line@4.6.0':
-    resolution: {integrity: sha512-K8rseLe1Juj9NqDei36A/1TKUzEplLbp7bsppQO6Ml4m2n2ef0ZCNjaYU/JGmnqD1tomfIqXrY0U2IpiuTZYNQ==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/shape-polygon@4.6.0':
-    resolution: {integrity: sha512-MKfbfDuM57PJXVg2KAdKYdL69UT69n+k6wp74+tLMZ1MCMDL4zl1Ya5SxPP7s0IoYgMgw7nUFunZd8FjIVlY/Q==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/shape-square@4.6.0':
-    resolution: {integrity: sha512-B+ZPrrFUIgxCZLHBE7Vf62UrfGKq5s+QtbBmUJ2LU7Pwonij54yQMcR3ElFc/5gSTh+zXy9zYQ9Pz3bTvdg/NQ==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-
   '@tsparticles/shape-star@4.6.0':
     resolution: {integrity: sha512-qHTvkpn3w7PPvSACi4RI8hChUSrdqlp+7g6qYLaYlMUv3bVh0wCKXlSpO1/gtnrpT4APYwYrYAFJHlGO/IELXg==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/shape-text@4.6.0':
-    resolution: {integrity: sha512-v8kaDNNwlslaB7j/xjgx1t53x4VLAn9ZoPF0/fXgbsN4V0yTMWO/iOs9CnYtqzhBqb1YHcPbqt1PRxuuv1uZjQ==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/slim@4.6.0':
-    resolution: {integrity: sha512-iFMenaVc4qMHR36EVovkVaiHtlVgfh5wozlXBuB/s/+EsHwar0m+Lf1zhToRHqAXp+hsrH8BcfBRBgDYOIVF5w==}
-
-  '@tsparticles/updater-destroy@4.6.0':
-    resolution: {integrity: sha512-xg0wZupOEfdSPkHkwagOOYMsWBvTLlMQvakdgmKLaIzk21wj7XA0Kf6SyXSVeHw/gVQtcqZOzvTnVPJmURss5A==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/updater-life@4.6.0':
-    resolution: {integrity: sha512-IGjlZrZD6oaioDjycu/UsR5GL0P0i5Wh4OAkak0umSGvT7rFoc/oGJuqKOgKz+tulRAPJuyi3gmxrjr5MEoTbA==}
     peerDependencies:
       '@tsparticles/engine': 4.6.0
 
@@ -3548,11 +3353,6 @@ packages:
     peerDependencies:
       '@tsparticles/engine': 4.6.0
 
-  '@tsparticles/updater-roll@4.6.0':
-    resolution: {integrity: sha512-Bh8j8WgCIjHN7aWSrltV9qeB/F2VB6xWQh1vYDyfMMuP+hsUwwuhtR+pijYTrjwzKv9ikiQ1r1klxKZGb3M/Mg==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-
   '@tsparticles/updater-rotate@4.6.0':
     resolution: {integrity: sha512-xn7+vq2oOJWBRl9WUhkBmAsRV4bCpRgWZXF0Oi1UDzR/wYqtLk4Ys7uabpkopBAUe1zHzRNBFkrCfxw+7vn3Og==}
     peerDependencies:
@@ -3560,21 +3360,6 @@ packages:
 
   '@tsparticles/updater-size@4.6.0':
     resolution: {integrity: sha512-Irm8n2T/hOO/BqUTyIP8FBanZ4H38en3L1Toj7vdTDq67Q2C1W7r46G4oWi8qFTo6tyzMToWj+9idZ+xtL+K8Q==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/updater-tilt@4.6.0':
-    resolution: {integrity: sha512-lhH/GwmO77A4F6uuGI6HTR9/IBZBTboU8xYOFypSqc5tT1UAPMF42b6Tmn4NVz/yLiKR3AEWD6AzB+xXDqs5Ng==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/updater-twinkle@4.6.0':
-    resolution: {integrity: sha512-9MnBdPKi6zeLg4TizM8qmglh6CpHdgelPYOzPGy+6aumxLNGQGkBeT5caQG96scdmUvUsCk/G82PLC+kd9o9vQ==}
-    peerDependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/updater-wobble@4.6.0':
-    resolution: {integrity: sha512-qldViLI18i6zfpHLcIK3SDAoyOqMMsJ+SNs2wKnCON/aBvTyUYaqQ9ZDIG+068MSd2EC1sBg5MkSYabT9rTj4A==}
     peerDependencies:
       '@tsparticles/engine': 4.6.0
 
@@ -3707,9 +3492,6 @@ packages:
   '@types/numeral@2.0.5':
     resolution: {integrity: sha512-kH8I7OSSwQu9DS9JYdFWbuvhVzvFRoCPCkGxNwoGgaPeDfEPJlcxNvEOypZhQ3XXHsGbfIuYcxcJxKUfJHnRfw==}
 
-  '@types/react-color@3.0.11':
-    resolution: {integrity: sha512-20m5GpzmdqwmSdnPeMs4UPPUuvkS4ESwakL6u2YN1hbo+ajWiiTwGYIMGhdcJFGeoLyAsr7TVonbZrMhU3+pdw==}
-
   '@types/react-dom@19.0.6':
     resolution: {integrity: sha512-lo6MuY+rFr8kIiFnr+7TzO+Av0wUPcEcepiPV4epGP0eTQpkDfp9czudg73isV8UxKauCUNlL1N8fXhcnx4iBw==}
     peerDependencies:
@@ -3717,9 +3499,6 @@ packages:
 
   '@types/react@19.0.14':
     resolution: {integrity: sha512-ixLZ7zG7j1fM0DijL9hDArwhwcCb4vqmePgwtV0GfnkHRSCUEv4LvzarcTdhoqgyMznUx/EhoTUv31CKZzkQlw==}
-
-  '@types/reactcss@1.2.11':
-    resolution: {integrity: sha512-0fFy0ubuPlhksId8r9V8nsLcxBAPQnn15g/ERAElgE9L6rOquMj2CapsxqfyBuHlkp0/ndEUVnkYI7MkTtkGpw==}
 
   '@types/string-similarity@4.0.0':
     resolution: {integrity: sha512-dMS4S07fbtY1AILG/RhuwmptmzK1Ql8scmAebOTJ/8iBtK/KI17NwGwKzu1uipjj8Kk+3mfPxum56kKZE93mzQ==}
@@ -5019,20 +4798,6 @@ packages:
   fraction.js@4.2.0:
     resolution: {integrity: sha512-MhLuK+2gUcnZe8ZHlaaINnQLl0xRIGRfcGk2yl8xoQAfHrSsL3rYu6FCmBdkdbhc9EPlwyGHewaRsvwRMJtAlA==}
 
-  framer-motion@14.14.0:
-    resolution: {integrity: sha512-fidRX0VzkZdA9OovFiBSzJtt9/jLcJpna78Z+KCqQQZIWoIpN3tOhEXAhhAw/FObUUh+o3Y18yx1F4BP0mVJ8Q==}
-    peerDependencies:
-      react: ^18.0.0 || ^19.0.0
-      react-dom: ^18.0.0 || ^19.0.0
-      remix: ^3.1.0
-    peerDependenciesMeta:
-      react:
-        optional: true
-      react-dom:
-        optional: true
-      remix:
-        optional: true
-
   fresh@2.0.0:
     resolution: {integrity: sha512-Rx/WycZ60HOaqLKAi6cHRKKI7zxWbJ31MhntmtwMoaTeF7XFH9hhBp8vITaMidfljRQ6eYWCKkaTK+ykVJHP2A==}
     engines: {node: '>= 0.8'}
@@ -5561,9 +5326,6 @@ packages:
     resolution: {integrity: sha512-iPZK6eYjbxRu3uB4/WZ3EsEIMJFMqAoopl3R+zuq0UjcAm/MO6KCweDgPfP3elTztoKP3KtnVHxTn2NHBSDVUw==}
     engines: {node: '>=10'}
 
-  lodash-es@4.17.21:
-    resolution: {integrity: sha512-mKnC+QJ9pWVzv+C4/U3rRsHapFfHvQFoFB92e52xeyGMcX6/OlIl78je1u8vePzYZSkkogMPJ2yjxxsb89cxyw==}
-
   lodash.castarray@4.4.0:
     resolution: {integrity: sha512-aVx8ztPv7/2ULbArGJ2Y42bG1mEQ5mGjpdvrbJcJFU3TbYybe+QlLS4pst9zV52ymy2in1KpFPiZnAOATxD4+Q==}
 
@@ -5609,9 +5371,6 @@ packages:
     resolution: {integrity: sha512-0cNMnTcUJPxbA6uWmCmjWz4NJRe/0Xfk2NhXCUHjew9qJzFN20krFnsUe7QynwqOwa5m1fZ4UDg0ycKFVC0ccw==}
     engines: {node: '>= 12'}
     hasBin: true
-
-  material-colors@1.2.6:
-    resolution: {integrity: sha512-6qE4B9deFBIa9YSpOc9O0Sgc43zTeVYbgDT5veRKSlB2+ZuHNoVVxA1L/ckMUayV9Ay9y7Z/SZCLcGteW9i7bg==}
 
   math-intrinsics@1.1.0:
     resolution: {integrity: sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g==}
@@ -5702,26 +5461,6 @@ packages:
 
   mnemonist@0.38.3:
     resolution: {integrity: sha512-2K9QYubXx/NAjv4VLq1d1Ly8pWNC5L3BrixtdkyTegXWJIqY+zLNDhhX/A+ZwWt70tB1S8H4BE8FLYEFyNoOBw==}
-
-  motion-dom@14.14.0:
-    resolution: {integrity: sha512-IAxcKhYkuQA2W0Tlx1AvVgImfqEoF3/t3IovbPQJlYkefmGsmrXjn967lMII5VmFmLpQEab4+ZkHo/ijJ4Esig==}
-
-  motion-utils@14.7.0:
-    resolution: {integrity: sha512-woO0/Nb7ys75f94fjvQi/6leiHGvZUYkeHUPEZ3vxsV+9OpEVhkxp01x8MlRwX0zt31EqgXsKDAoBoJLC148Tw==}
-
-  motion@14.14.0:
-    resolution: {integrity: sha512-a306U6sV5VKq1abtzKiinB+UQjiY88jrsvQzWORP3WPv/DFANyoYVlPbdnmJPMEbusyPXB4GyQJVANaq/pSIYQ==}
-    peerDependencies:
-      react: ^18.0.0 || ^19.0.0
-      react-dom: ^18.0.0 || ^19.0.0
-      remix: ^3.1.0
-    peerDependenciesMeta:
-      react:
-        optional: true
-      react-dom:
-        optional: true
-      remix:
-        optional: true
 
   ms@2.1.3:
     resolution: {integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==}
@@ -6185,11 +5924,6 @@ packages:
     resolution: {integrity: sha512-K5zQjDllxWkf7Z5xJdV0/B0WTNqx6vxG70zJE4N0kBs4LovmEYWJzQGxC9bS9RAKu3bgM40lrd5zoLJ12MQ5BA==}
     engines: {node: '>= 0.10'}
 
-  react-color@2.19.3:
-    resolution: {integrity: sha512-LEeGE/ZzNLIsFWa1TMe8y5VYqr7bibneWmvJwm1pCn/eNmrabWDh659JSPn9BuaMpEfU83WTOJfnCcjDZwNQTA==}
-    peerDependencies:
-      react: '*'
-
   react-confetti@6.1.0:
     resolution: {integrity: sha512-7Ypx4vz0+g8ECVxr88W9zhcQpbeujJAVqL14ZnXJ3I23mOI9/oBVTQ3dkJhUmB0D6XOtCZEM6N0Gm9PMngkORw==}
     engines: {node: '>=10.18'}
@@ -6274,11 +6008,6 @@ packages:
   react@19.0.1:
     resolution: {integrity: sha512-nVRaZCuEyvu69sWrkdwjP6QY57C+lY+uMNNMyWUFJb9Z/JlaBOQus7mSMfGYsblv7R691u6SSJA/dX9IRnyyLQ==}
     engines: {node: '>=0.10.0'}
-
-  reactcss@1.2.3:
-    resolution: {integrity: sha512-KiwVUcFu1RErkI97ywr8nvx8dNOpT03rbnma0SSalTYjkrPYaEajR4a/MRt6DZ46K6arDRbWMNHF+xH7G7n/8A==}
-    peerDependencies:
-      react: '*'
 
   read-cache@1.0.0:
     resolution: {integrity: sha512-Owdv/Ft7IjOgm/i0xvNDZ1LrRANRfew4b2prF3OWMQLxLfu3bS8FVhCsrSCMK4lR56Y9ya+AThoTpDCTxCmpRA==}
@@ -6672,9 +6401,6 @@ packages:
     resolution: {integrity: sha512-b/8GRMdnY4cqkfCLyaFpTGIv1qwfi3oT0mWaepwT++6Z/ZrYehNfZZ2JDKVLKGhNoEkS3IIB1ELtCT0XS5DtOA==}
     engines: {node: '>=20.0.0'}
 
-  tinycolor2@1.6.0:
-    resolution: {integrity: sha512-XPaBkWQJdsf3pLKJV9p4qN/S+fm2Oj8AIPo1BTUhg5oxkvm9+SVEGFdhyOz7tTdUTfvxMiAs4sp6/eZO2Ew+pw==}
-
   tinyexec@1.4.0:
     resolution: {integrity: sha512-PV6lIcJQh57aFeJDwx16JNHmgFRh5xguzallrDW1qe8nAghYgr5MKz2K5k7wEyV/ygZhdnIAP8+HZSarHPBCsg==}
     engines: {node: '>=18'}
@@ -6738,9 +6464,6 @@ packages:
 
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
-
-  tsparticles@4.6.0:
-    resolution: {integrity: sha512-PUEPQ81LESIEj6aZ48kOnGRcyHCHshTakvT03zGL6sfE5cKaL42YfQvmpzjlG1Ljn1Ig1YYMa9jyXYFiNDnDZw==}
 
   tsx@4.23.15:
     resolution: {integrity: sha512-Yiex1Ovn8z2xPpOWckIiysV1SSyRMY9BkLF++q0yKiDxCqRhosKfMg3janKkiLBwZ5c/YryloKwGZcrEmtwxKw==}
@@ -7103,15 +6826,6 @@ snapshots:
     dependencies:
       '@jridgewell/gen-mapping': 0.3.13
       '@jridgewell/trace-mapping': 0.3.31
-
-  '@animate-ui/react@2.5.1(@floating-ui/react@0.26.28(react-dom@19.0.1(react@19.0.1))(react@19.0.1))(input-otp@1.5.0(react-dom@19.0.1(react@19.0.1))(react@19.0.1))(motion@14.14.0(react-dom@19.0.1(react@19.0.1))(react@19.0.1))(react-dom@19.0.1(react@19.0.1))(react@19.0.1)':
-    dependencies:
-      motion: 14.14.0(react-dom@19.0.1(react@19.0.1))(react@19.0.1)
-      react: 19.0.1
-      react-dom: 19.0.1(react@19.0.1)
-    optionalDependencies:
-      '@floating-ui/react': 0.26.28(react-dom@19.0.1(react@19.0.1))(react@19.0.1)
-      input-otp: 1.5.0(react-dom@19.0.1(react@19.0.1))(react@19.0.1)
 
   '@ast-grep/napi-darwin-arm64@0.45.3':
     optional: true
@@ -8927,10 +8641,6 @@ snapshots:
 
   '@humanwhocodes/object-schema@2.0.2': {}
 
-  '@icons/material@0.2.4(react@19.0.1)':
-    dependencies:
-      react: 19.0.1
-
   '@img/colour@1.1.0': {}
 
   '@img/sharp-darwin-arm64@0.35.5':
@@ -10054,99 +9764,7 @@ snapshots:
       '@tsparticles/updater-paint': 4.6.0(@tsparticles/engine@4.6.0)
       '@tsparticles/updater-size': 4.6.0(@tsparticles/engine@4.6.0)
 
-  '@tsparticles/canvas-utils@4.6.0(@tsparticles/engine@4.6.0)':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-
   '@tsparticles/engine@4.6.0': {}
-
-  '@tsparticles/interaction-external-attract@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
-
-  '@tsparticles/interaction-external-bounce@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
-
-  '@tsparticles/interaction-external-bubble@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
-
-  '@tsparticles/interaction-external-connect@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/canvas-utils': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
-
-  '@tsparticles/interaction-external-destroy@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
-
-  '@tsparticles/interaction-external-drag@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
-
-  '@tsparticles/interaction-external-grab@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/canvas-utils': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
-
-  '@tsparticles/interaction-external-parallax@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
-
-  '@tsparticles/interaction-external-pause@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
-
-  '@tsparticles/interaction-external-push@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
-
-  '@tsparticles/interaction-external-remove@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
-
-  '@tsparticles/interaction-external-repulse@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
-
-  '@tsparticles/interaction-external-slow@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
-
-  '@tsparticles/interaction-external-trail@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
-
-  '@tsparticles/interaction-particles-attract@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
-
-  '@tsparticles/interaction-particles-collisions@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
-
-  '@tsparticles/interaction-particles-links@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
-    dependencies:
-      '@tsparticles/canvas-utils': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
 
   '@tsparticles/plugin-absorbers@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))':
     dependencies:
@@ -10157,15 +9775,6 @@ snapshots:
   '@tsparticles/plugin-blend@4.6.0(@tsparticles/engine@4.6.0)':
     dependencies:
       '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/plugin-easing-quad@4.6.0(@tsparticles/engine@4.6.0)':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/plugin-emitters-shape-circle@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-emitters@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0)))':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/plugin-emitters': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
 
   '@tsparticles/plugin-emitters-shape-square@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-emitters@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0)))':
     dependencies:
@@ -10202,72 +9811,7 @@ snapshots:
     dependencies:
       '@tsparticles/engine': 4.6.0
 
-  '@tsparticles/shape-emoji@4.6.0(@tsparticles/engine@4.6.0)':
-    dependencies:
-      '@tsparticles/canvas-utils': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/shape-image@4.6.0(@tsparticles/engine@4.6.0)':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/shape-line@4.6.0(@tsparticles/engine@4.6.0)':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/shape-polygon@4.6.0(@tsparticles/engine@4.6.0)':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/shape-square@4.6.0(@tsparticles/engine@4.6.0)':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-
   '@tsparticles/shape-star@4.6.0(@tsparticles/engine@4.6.0)':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/shape-text@4.6.0(@tsparticles/engine@4.6.0)':
-    dependencies:
-      '@tsparticles/canvas-utils': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/slim@4.6.0':
-    dependencies:
-      '@tsparticles/basic': 4.6.0
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/interaction-external-attract': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/interaction-external-bounce': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/interaction-external-bubble': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/interaction-external-connect': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/interaction-external-destroy': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/interaction-external-grab': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/interaction-external-parallax': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/interaction-external-pause': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/interaction-external-push': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/interaction-external-remove': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/interaction-external-repulse': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/interaction-external-slow': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/interaction-particles-attract': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/interaction-particles-collisions': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/interaction-particles-links': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/plugin-easing-quad': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/plugin-interactivity': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/shape-emoji': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/shape-image': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/shape-line': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/shape-polygon': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/shape-square': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/shape-star': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/updater-life': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/updater-paint': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/updater-rotate': 4.6.0(@tsparticles/engine@4.6.0)
-
-  '@tsparticles/updater-destroy@4.6.0(@tsparticles/engine@4.6.0)':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/updater-life@4.6.0(@tsparticles/engine@4.6.0)':
     dependencies:
       '@tsparticles/engine': 4.6.0
 
@@ -10284,10 +9828,6 @@ snapshots:
     dependencies:
       '@tsparticles/engine': 4.6.0
 
-  '@tsparticles/updater-roll@4.6.0(@tsparticles/engine@4.6.0)':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-
   '@tsparticles/updater-rotate@4.6.0(@tsparticles/engine@4.6.0)':
     dependencies:
       '@tsparticles/animation-utils': 4.6.0(@tsparticles/engine@4.6.0)
@@ -10296,19 +9836,6 @@ snapshots:
   '@tsparticles/updater-size@4.6.0(@tsparticles/engine@4.6.0)':
     dependencies:
       '@tsparticles/animation-utils': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/updater-tilt@4.6.0(@tsparticles/engine@4.6.0)':
-    dependencies:
-      '@tsparticles/animation-utils': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/updater-twinkle@4.6.0(@tsparticles/engine@4.6.0)':
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-
-  '@tsparticles/updater-wobble@4.6.0(@tsparticles/engine@4.6.0)':
-    dependencies:
       '@tsparticles/engine': 4.6.0
 
   '@types/chai@5.2.3':
@@ -10465,11 +9992,6 @@ snapshots:
 
   '@types/numeral@2.0.5': {}
 
-  '@types/react-color@3.0.11':
-    dependencies:
-      '@types/react': 19.0.14
-      '@types/reactcss': 1.2.11
-
   '@types/react-dom@19.0.6(@types/react@19.0.14)':
     dependencies:
       '@types/react': 19.0.14
@@ -10477,10 +9999,6 @@ snapshots:
   '@types/react@19.0.14':
     dependencies:
       csstype: 3.1.3
-
-  '@types/reactcss@1.2.11':
-    dependencies:
-      '@types/react': 19.0.14
 
   '@types/string-similarity@4.0.0': {}
 
@@ -12012,15 +11530,6 @@ snapshots:
 
   fraction.js@4.2.0: {}
 
-  framer-motion@14.14.0(react-dom@19.0.1(react@19.0.1))(react@19.0.1):
-    dependencies:
-      motion-dom: 14.14.0
-      motion-utils: 14.7.0
-      tslib: 2.9.1
-    optionalDependencies:
-      react: 19.0.1
-      react-dom: 19.0.1(react@19.0.1)
-
   fresh@2.0.0: {}
 
   fs.realpath@1.0.0: {}
@@ -12515,8 +12024,6 @@ snapshots:
     dependencies:
       p-locate: 5.0.0
 
-  lodash-es@4.17.21: {}
-
   lodash.castarray@4.4.0: {}
 
   lodash.debounce@4.0.8: {}
@@ -12558,8 +12065,6 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   marked@4.1.1: {}
-
-  material-colors@1.2.6: {}
 
   math-intrinsics@1.1.0: {}
 
@@ -12633,20 +12138,6 @@ snapshots:
   mnemonist@0.38.3:
     dependencies:
       obliterator: 1.6.1
-
-  motion-dom@14.14.0:
-    dependencies:
-      motion-utils: 14.7.0
-
-  motion-utils@14.7.0: {}
-
-  motion@14.14.0(react-dom@19.0.1(react@19.0.1))(react@19.0.1):
-    dependencies:
-      framer-motion: 14.14.0(react-dom@19.0.1(react@19.0.1))(react@19.0.1)
-      tslib: 2.9.1
-    optionalDependencies:
-      react: 19.0.1
-      react-dom: 19.0.1(react@19.0.1)
 
   ms@2.1.3: {}
 
@@ -13081,17 +12572,6 @@ snapshots:
       iconv-lite: 0.7.3
       unpipe: 1.0.0
 
-  react-color@2.19.3(react@19.0.1):
-    dependencies:
-      '@icons/material': 0.2.4(react@19.0.1)
-      lodash: 4.17.21
-      lodash-es: 4.17.21
-      material-colors: 1.2.6
-      prop-types: 15.8.1
-      react: 19.0.1
-      reactcss: 1.2.3(react@19.0.1)
-      tinycolor2: 1.6.0
-
   react-confetti@6.1.0(react@19.0.1):
     dependencies:
       react: 19.0.1
@@ -13166,11 +12646,6 @@ snapshots:
       tslib: 2.9.1
 
   react@19.0.1: {}
-
-  reactcss@1.2.3(react@19.0.1):
-    dependencies:
-      lodash: 4.17.21
-      react: 19.0.1
 
   read-cache@1.0.0:
     dependencies:
@@ -13709,8 +13184,6 @@ snapshots:
 
   tinybench@6.2.5: {}
 
-  tinycolor2@1.6.0: {}
-
   tinyexec@1.4.0: {}
 
   tinyglobby@0.2.17:
@@ -13767,25 +13240,6 @@ snapshots:
       strip-bom: 3.0.0
 
   tslib@2.9.1: {}
-
-  tsparticles@4.6.0(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0)):
-    dependencies:
-      '@tsparticles/engine': 4.6.0
-      '@tsparticles/interaction-external-drag': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/interaction-external-trail': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/plugin-absorbers': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/plugin-emitters': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0))
-      '@tsparticles/plugin-emitters-shape-circle': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-emitters@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0)))
-      '@tsparticles/plugin-emitters-shape-square': 4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-emitters@4.6.0(@tsparticles/engine@4.6.0)(@tsparticles/plugin-interactivity@4.6.0(@tsparticles/engine@4.6.0)))
-      '@tsparticles/shape-text': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/slim': 4.6.0
-      '@tsparticles/updater-destroy': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/updater-roll': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/updater-tilt': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/updater-twinkle': 4.6.0(@tsparticles/engine@4.6.0)
-      '@tsparticles/updater-wobble': 4.6.0(@tsparticles/engine@4.6.0)
-    transitivePeerDependencies:
-      - '@tsparticles/plugin-interactivity'
 
   tsx@4.23.15:
     dependencies:
