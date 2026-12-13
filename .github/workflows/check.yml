@@ -91,3 +91,14 @@ jobs:
       - name: End-to-end test
         if: ${{ !cancelled() }}
         run: pnpm run test:e2e
+
+      # Playwright keeps a trace of each failed test: open one with
+      # `pnpm exec playwright show-trace <trace.zip>`.
+      - name: Keep the end-to-end traces
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-traces
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore

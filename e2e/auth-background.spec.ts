@@ -7,6 +7,7 @@ import {
 } from '@playwright/test'
 
 import { codesSentTo, nextCode } from './codes'
+import { withoutWebGL } from './webgl'
 
 test.use({
   hasTouch: true,
@@ -19,18 +20,7 @@ test('keeps the themed sign-in background when WebGL is unavailable', async ({
 }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await page.emulateMedia({ colorScheme: 'light' })
-  await page.addInitScript(() => {
-    HTMLCanvasElement.prototype.getContext = new Proxy(
-      HTMLCanvasElement.prototype.getContext,
-      {
-        apply(getContext, canvas, args) {
-          return args[0] === 'webgl2'
-            ? null
-            : Reflect.apply(getContext, canvas, args)
-        },
-      }
-    )
-  })
+  await withoutWebGL(page)
 
   await page.goto('/sign-in')
   const background = page.getByTestId('auth-background')
@@ -84,7 +74,7 @@ test('keeps sign-in, code entry, and onboarding in the visual viewport', async (
   await expect(page).toHaveURL(/\/onboarding/)
   await expectKeyboardFit(
     page,
-    page.getByLabel('Display name (optional)'),
+    page.getByLabel('Username'),
     page.getByRole('button', { name: 'Join' })
   )
 })

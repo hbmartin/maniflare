@@ -244,8 +244,9 @@ test('preserves sibling parameters and history for profile and notification cont
       })
   )
   await page.goto('/notifications?tab=general&p=1&extra=kept')
-  const firstItem = page.getByText('Pagination fixture 0', { exact: true })
-  const lastItem = page.getByText('Pagination fixture 30', { exact: true })
+  // Notifications name people by username.
+  const firstItem = page.getByText('pagination_0', { exact: true })
+  const lastItem = page.getByText('pagination_30', { exact: true })
   await expect(lastItem).toBeVisible()
   await page.reload()
   await expect(lastItem).toBeVisible()

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { codesSentTo, nextCode, nextLink } from './codes'
+import { withoutWebGL } from './webgl'
 
 const EMAIL = 'member@example.test'
 const CODE = '654321'
@@ -90,6 +91,9 @@ test('shows full-screen confetti for manual sign-in submissions', async ({
 }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
+  // The confetti moves once per frame: at the frame rate the animated
+  // background leaves it, it would still be falling when the test checks.
+  await withoutWebGL(page)
 
   let sends = 0
   let releaseSend = () => {}
@@ -634,6 +638,9 @@ test('goes on as the same account and recovers from session changes', async ({
   browser,
   baseURL,
 }) => {
+  // A dozen sign-ins, each in a fresh context: about 1.5 minutes in CI, too
+  // close to the 2-minute default.
+  test.slow()
   const currentEmail = 'sign-in-current@e2e.test'
   const switchEmail = 'sign-in-switch@e2e.test'
   const next = '/home?from=sign-in-link'
