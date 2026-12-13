@@ -533,6 +533,65 @@ describe('calculateCpmmMultiArbitrageYesBets', () => {
     }
   })
 
+  // dev-docs/cpmm-multi-2-follow-ups.md #3, as multi-sell meets it: every
+  // leg used to be priced against the maker's whole balance, so the second
+  // leg bought too few shares and the sale paid for sets it didn't hold.
+  it('backs every multi-sell leg when one maker funds orders on two answers', async () => {
+    const answers: Answer[] = [
+      getAnswer(0, 0.4),
+      getAnswer(1, 0.3),
+      getAnswer(2, 0.2),
+      getAnswer(3, 0.1),
+    ].map((a) => ({ ...a, poolYes: a.poolYes * 10, poolNo: a.poolNo * 10 }))
+    const [a0, a1, a2, a3] = answers
+    const ask = (answer: Answer, limitProb: number) =>
+      ({
+        id: `ask-${answer.id}`,
+        userId: 'maker',
+        contractId: 'c1',
+        answerId: answer.id,
+        createdTime: 0,
+        amount: 0,
+        loanAmount: 0,
+        outcome: 'NO',
+        shares: 0,
+        probBefore: answer.prob,
+        probAfter: answer.prob,
+        fees: noFees,
+        isRedemption: false,
+        visibility: 'public',
+        orderAmount: 500,
+        limitProb,
+        isFilled: false,
+        isCancelled: false,
+        fills: [],
+      } as LimitBet)
+    const holding = (answer: Answer) =>
+      ({ answerId: answer.id, outcome: 'YES', shares: 300 } as Bet)
+
+    const { otherBetResults } = calculateCpmmMultiArbitrageSellYesEqually(
+      answers,
+      { [a0.id]: [holding(a0)], [a1.id]: [holding(a1)] },
+      [ask(a2, 0.21), ask(a3, 0.11)],
+      // Enough for one leg's fill, not both.
+      { maker: 60 },
+      noFees
+    )
+
+    for (const result of otherBetResults) {
+      const bought = sumBy(
+        result.takers.filter((t) => t.shares > 0),
+        'shares'
+      )
+      expect(bought).toBeCloseTo(300)
+    }
+    const makerFills = sumBy(
+      otherBetResults.flatMap((r) => r.makers),
+      'amount'
+    )
+    expect(makerFills).toBeLessThanOrEqual(60 + 1e-9)
+  })
+
   // it('should not fill limit orders outside the final price range in multi-bet (BUG)', async () => {
   //   // This test demonstrates the bug where multi-bet trades fill limit orders
   //   // at prices outside the [initial, final] range due to auto-arbitrage overshoot.

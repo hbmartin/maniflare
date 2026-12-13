@@ -7,6 +7,7 @@ import { onCreateBets } from 'api/on-create-bet'
 import { executeBetResults } from 'api/place-bet'
 import {
   cpmmMultiTradeMissesSumToOne,
+  MultiSellPricingError,
   poolsAfterResults,
 } from 'common/calculate-cpmm-arbitrage'
 import { isSummary } from 'common/contract-metric'
@@ -102,13 +103,30 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
       `You specified an answer to sell in which you have 0 shares.`
     )
 
-  const betResults = getCpmmMultiSellSharesInfo(
-    contract,
-    nonRedemptionBetsByAnswerId,
-    unfilledBets,
-    balancesByUserId,
-    loanAmountByAnswerId
-  )
+  const unpriceable = () =>
+    new APIError(
+      403,
+      "This sale can't be priced accurately at these odds. Try selling each answer on its own."
+    )
+  let betResults: ReturnType<typeof getCpmmMultiSellSharesInfo>
+  try {
+    betResults = getCpmmMultiSellSharesInfo(
+      contract,
+      nonRedemptionBetsByAnswerId,
+      unfilledBets,
+      balancesByUserId,
+      loanAmountByAnswerId
+    )
+  } catch (e) {
+    if (e instanceof MultiSellPricingError) {
+      log.warn('Multi-sell legs would not back the sale', {
+        contractId,
+        error: e.message,
+      })
+      throw unpriceable()
+    }
+    throw e
+  }
   // A cpmm-multi-2 sale this solve can't price leaves the probabilities
   // missing summing to one, as one beside an answer bought up on an
   // all-but-empty pool can. Refuse it before writing anything:
@@ -120,10 +138,7 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
       poolsAfterResults(betResults)
     )
   )
-    throw new APIError(
-      403,
-      "This sale can't be priced accurately at these odds. Try selling each answer on its own."
-    )
+    throw unpriceable()
   log(`Calculated new bet information for ${user.username} - auth ${uid}.`)
 
   // Margin loans the sale repays: their loan tracking, read before writing.
