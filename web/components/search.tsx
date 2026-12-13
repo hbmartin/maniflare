@@ -21,7 +21,6 @@ import { useRouter } from 'next/router'
 import { LoadMoreUntilNotVisible } from 'web/components/widgets/visibility-observer'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
-import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { useUser } from 'web/hooks/use-user'
 import { CombinedResults } from './contract/combined-results'
 import { LoadingContractRow } from './contract/contracts-table'
@@ -36,8 +35,7 @@ import {
   useBrowseSearchQueryState,
   useSearchQueryState,
 } from './search/search-query-state'
-import { useBrowseRefresh } from './search/use-browse-refresh'
-import { isLiveBrowseView, useSearchResults } from './search/use-search-results'
+import { useSearchResults } from './search/use-search-results'
 
 export {
   searchLocalKey,
@@ -346,6 +344,7 @@ function SearchContent(
     contracts,
     users,
     topics,
+    visible,
     loading,
     searchError,
     refreshError,
@@ -360,6 +359,7 @@ function SearchContent(
     searchParams: searchParams,
     includeUsersAndTopics: showSearchTypes,
     isReady,
+    enableLiveRefresh: !!props.useUrlParams && !!user,
     additionalFilter,
     beforeRefreshCommit: captureResultAnchor,
   })
@@ -371,12 +371,6 @@ function SearchContent(
       if (shift) window.scrollBy(0, shift)
     }
   }, [refreshRevision])
-  const visible = useIsPageVisible()
-  useBrowseRefresh(
-    !!props.useUrlParams && !!user && isReady && isLiveBrowseView(searchParams),
-    visible,
-    refreshBrowseResults
-  )
   useEffect(() => {
     if (visible && refreshOnVisible) {
       refreshContracts()
@@ -566,8 +560,7 @@ function SearchContent(
   const followedMembership = useRef<
     { userId: string; ids: string } | undefined
   >(undefined)
-  // Whether the results refresh started: it doesn't in a hidden tab, or
-  // before the search params are ready.
+  // Browse can accept a refresh while another request is still active.
   const refreshFollowedResults = useEvent(() => {
     void refreshFollowedGroups()
     if (props.useUrlParams) return refreshBrowseResults()
@@ -587,8 +580,7 @@ function SearchContent(
         )
         const previous = followedMembership.current
         if (previous?.userId === userId && previous.ids === ids) return
-        // Recorded only once the refresh started, so a dropped one is
-        // tried again the next time the tab is visible.
+        // If Browse cannot accept the refresh yet, check again on return.
         if (refreshFollowedResults())
           followedMembership.current = { userId, ids }
       })

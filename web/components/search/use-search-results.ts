@@ -22,8 +22,10 @@ import type {
   SearchParams,
 } from 'web/components/search'
 import { useDebouncedEffect } from 'web/hooks/use-debounced-effect'
+import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { api, searchGroups } from 'web/lib/api/api'
 import { searchUsers } from 'web/lib/api/users'
+import { useBrowseRefresh } from './use-browse-refresh'
 
 const CONTRACTS_PER_SEARCH_PAGE = 40
 const USERS_PER_PAGE = 100
@@ -57,10 +59,12 @@ export function useSearchResults(props: {
   searchParams: SearchParams
   includeUsersAndTopics: boolean
   isReady: boolean
+  enableLiveRefresh?: boolean
   additionalFilter?: SearchAdditionalFilter
   beforeRefreshCommit?: () => void
 }) {
   const { persistPrefix, searchParams, isReady, additionalFilter } = props
+  const visible = useIsPageVisible()
   const live = isLiveBrowseView(searchParams)
   const [state, setState] = usePersistentInMemoryState(
     EMPTY_SEARCH,
@@ -72,9 +76,8 @@ export function useSearchResults(props: {
   const [failed, setFailed] = useState<{ key: string; kind: RequestKind }>()
   const failure = failed?.key === key ? failed.kind : undefined
   const [refreshRevision, setRefreshRevision] = useState(0)
-  const [refreshRequested, setRefreshRequested] = useState(0)
-  const refreshHandled = useRef(0)
-  const refreshQueued = useRef(false)
+  const [refreshCheck, setRefreshCheck] = useState(0)
+  const refreshPending = useRef(false)
   const active = useRef<AbortController | undefined>(undefined)
   const generation = useRef(0)
   const failedGeneration = useRef<number | undefined>(undefined)
@@ -91,9 +94,16 @@ export function useSearchResults(props: {
 
   const refreshBrowseResults = useEvent(() => {
     if (!isReady || document.hidden) return false
-    setRefreshRequested((count) => count + 1)
+    refreshPending.current = true
+    setRefreshCheck((count) => count + 1)
     return true
   })
+  // Enqueue the live refresh before checking pending work on visibility.
+  useBrowseRefresh(
+    !!props.enableLiveRefresh && isReady && live,
+    visible,
+    refreshBrowseResults
+  )
 
   const querySearchResults = useEvent(
     async (kind: RequestKind, withUsersAndTopics = kind === 'search') => {
@@ -108,10 +118,12 @@ export function useSearchResults(props: {
         if (action !== 'load') return action === 'wait'
         if (!state.shouldLoadMore) return false
       } else if (kind === 'refresh' && active.current) {
-        refreshQueued.current = true
+        refreshPending.current = true
         return false
       }
 
+      // A new search or refresh reads the current results from the top.
+      if (kind !== 'more') refreshPending.current = false
       active.current?.abort()
       const controller = new AbortController()
       active.current = controller
@@ -219,10 +231,7 @@ export function useSearchResults(props: {
         if (active.current === controller) {
           active.current = undefined
           setLoading(false)
-          if (refreshQueued.current) {
-            refreshQueued.current = false
-            refreshBrowseResults()
-          }
+          if (refreshPending.current) setRefreshCheck((count) => count + 1)
         }
       }
     }
@@ -230,8 +239,7 @@ export function useSearchResults(props: {
 
   const invalidate = useEvent(() => {
     generation.current++
-    refreshQueued.current = false
-    refreshHandled.current = refreshRequested
+    refreshPending.current = false
     active.current?.abort()
     active.current = undefined
     setLoading(false)
@@ -242,20 +250,21 @@ export function useSearchResults(props: {
     if (
       !isReady ||
       document.hidden ||
-      refreshHandled.current === refreshRequested
+      active.current ||
+      !refreshPending.current
     )
       return
-    refreshHandled.current = refreshRequested
-    if (active.current) {
-      refreshQueued.current = true
-    } else if (hasCurrentResults) {
+    if (hasCurrentResults) {
       // Outside the live view, the results start again from the top.
       void querySearchResults(live ? 'refresh' : 'search', false)
     } else if (failure === 'search') {
       void querySearchResults('search')
     }
   })
-  useEffect(runBrowseRefresh, [refreshRequested, runBrowseRefresh])
+  // Recheck accepted requests when the active request ends or the tab returns.
+  useEffect(() => {
+    if (visible) runBrowseRefresh()
+  }, [refreshCheck, visible, runBrowseRefresh])
 
   const requestDebounceMs = getSearchRequestDebounceMs(
     searchParams.q,
@@ -291,6 +300,7 @@ export function useSearchResults(props: {
     contracts,
     users: hasCurrentResults ? state.users : undefined,
     topics: hasCurrentResults ? state.topics : undefined,
+    visible,
     loading,
     searchError,
     refreshError: failure === 'refresh',
