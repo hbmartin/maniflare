@@ -1,4 +1,5 @@
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
+import { useRequestGeneration } from 'client-common/hooks/use-request-generation'
 import { useEffect, useState } from 'react'
 import { Contract } from 'common/contract'
 import { Reaction } from 'common/reaction'
@@ -96,6 +97,7 @@ export const useBatchedGetter = <T>(
   userId?: string
 ) => {
   const key = batchKey(queryType, userId, id)
+  const generation = useRequestGeneration(JSON.stringify([key, enabled]))
   const [state, setState] = usePersistentInMemoryState<T>(initialValue, key)
   const [loadedKey, setLoadedKey] = useState<string>()
 
@@ -103,6 +105,7 @@ export const useBatchedGetter = <T>(
 
   useEffect(() => {
     if (!enabled) return
+    const requestGeneration = generation.current
 
     // Find the latest batch for this query type and User
     let currentBatch = pendingRequests.findLast(
@@ -127,6 +130,7 @@ export const useBatchedGetter = <T>(
     // Live updates can change state before the batch query finishes. Keep
     // successful loading separate from those updates and from cached state.
     const onLoad = (data: T) => {
+      if (generation.current !== requestGeneration) return
       setState(data)
       setLoadedKey(data == null ? undefined : key)
     }
