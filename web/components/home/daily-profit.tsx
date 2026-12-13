@@ -21,13 +21,15 @@ import { dailyStatsClass } from 'web/components/home/daily-stats'
 import { Pagination } from 'web/components/widgets/pagination'
 import { getFormattedMappedValue } from 'common/pseudo-numeric'
 import { ENV_CONFIG, TRADE_TERM } from 'common/envs/constants'
-import { api, APIError } from 'web/lib/api/api'
+import { isBusyError } from 'common/api/utils'
+import { api } from 'web/lib/api/api'
 import { APIResponse } from 'common/api/schema'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import { ManaCoin } from 'web/public/custom-components/manaCoin'
 import { floatingEqual } from 'common/util/math'
 import { MINUTE_MS } from 'common/util/time'
+import { DAILY_CHANGES_MAX_LIMIT } from 'common/portfolio-metrics'
 
 const DAILY_PROFIT_CLICK_EVENT = 'click daily profit button'
 // Matches the server's per-user cache TTL for this endpoint.
@@ -72,22 +74,41 @@ const lastFetchTimeByUserId: Record<string, number> = {}
 const lastResultByUserId: Record<string, DailyProfitData | undefined> = {}
 const inFlightByUserId: Record<string, Promise<DailyProfitData> | undefined> =
   {}
+// A busy server asks for a retry in a moment. Kept here too, so a remount or
+// a balance change while the user waits keeps the short wait.
+const busyRetryAtByUserId: Record<string, number | undefined> = {}
+const busyRetriesByUserId: Record<string, number | undefined> = {}
 
 const fetchDailyProfit = (userId: string, balance: number) => {
   const pending = inFlightByUserId[userId]
   if (pending) return pending
   lastFetchTimeByUserId[userId] = Date.now()
-  const request = api(
-    'get-daily-changed-metrics-and-contracts',
-    { limit: 24, userId, balance },
-    // The server caches this for a minute. The endpoint's 15-minute HTTP
-    // cache would replay a stale snapshot stored under this balance's URL.
-    { cache: 'no-store' }
-  )
-    .then((result) => {
-      lastResultByUserId[userId] = result
-      return result
-    })
+  const request = api('get-daily-changed-metrics-and-contracts', {
+    limit: DAILY_CHANGES_MAX_LIMIT,
+    userId,
+    balance,
+  })
+    .then(
+      (result) => {
+        lastResultByUserId[userId] = result
+        delete busyRetryAtByUserId[userId]
+        delete busyRetriesByUserId[userId]
+        return result
+      },
+      (error) => {
+        const retries = busyRetriesByUserId[userId] ?? 0
+        // Only the server's own busy answer. Another 503, such as an isolate
+        // that ran out of memory, waits the full minute like any failure.
+        if (isBusyError(error) && retries < MAX_BUSY_RETRIES) {
+          busyRetriesByUserId[userId] = retries + 1
+          busyRetryAtByUserId[userId] = Date.now() + DAILY_PROFIT_BUSY_RETRY_MS
+        } else {
+          delete busyRetryAtByUserId[userId]
+          delete busyRetriesByUserId[userId]
+        }
+        throw error
+      }
+    )
     .finally(() => {
       delete inFlightByUserId[userId]
       // Time the next refetch from the response: the server caches the result
@@ -128,29 +149,26 @@ export const DailyProfit = function DailyProfit(props: {
     let timeout: ReturnType<typeof setTimeout> | undefined
     let fetched = false
     let cancelled = false
-    let busyRetries = 0
-    let retryAfter: number | undefined
     const refresh = () => {
       timeout = undefined
       if (fetched || cancelled || document.visibilityState === 'hidden') return
       const lastFetchTime = lastFetchTimeByUserId[userId]
       // Joining the request in flight costs nothing, and a user's first
       // request goes out at once. Otherwise wait a minute after the last
-      // response, whatever is on screen.
+      // response, whatever is on screen, or a moment if the server was busy.
       const wait =
         inFlightByUserId[userId] || lastFetchTime === undefined
           ? 0
-          : (retryAfter ?? lastFetchTime + DAILY_PROFIT_REFRESH_MS) - Date.now()
+          : (busyRetryAtByUserId[userId] ??
+              lastFetchTime + DAILY_PROFIT_REFRESH_MS) - Date.now()
       if (wait > 0) {
         timeout = setTimeout(refresh, wait)
         return
       }
       fetched = true
-      retryAfter = undefined
       fetchDailyProfit(userId, balance).then(
         (result) => {
           if (cancelled || currentUserIdRef.current !== userId) return
-          busyRetries = 0
           setData(result)
           // A cached or shared response can predate this balance. Try again
           // once the server's cache has expired so the last trade shows up.
@@ -161,16 +179,8 @@ export const DailyProfit = function DailyProfit(props: {
         },
         (error) => {
           if (cancelled || currentUserIdRef.current !== userId) return
-          if (
-            error instanceof APIError &&
-            error.code === 503 &&
-            busyRetries < MAX_BUSY_RETRIES
-          ) {
-            busyRetries++
-            retryAfter = Date.now() + DAILY_PROFIT_BUSY_RETRY_MS
-          } else {
+          if (busyRetryAtByUserId[userId] === undefined)
             console.error('Failed to load daily profit', error)
-          }
           fetched = false
           refresh()
         }
