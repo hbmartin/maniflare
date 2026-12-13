@@ -544,6 +544,31 @@ describe('trading', () => {
       }
     )
 
+    // An earlier sale can leave a holding of rounding error. Selling it would
+    // price a leg whose proceeds are noise on either side of zero.
+    it('skips an answer that holds only rounding error', async () => {
+      const id = 'dust-sale'
+      const [red, green] = await seedMultiSale(id, false, [200, 1e-13])
+      await json(
+        await apiCall(alice, 'multi-sell', {
+          contractId: id,
+          answerIds: [green],
+        }),
+        400
+      )
+      const sellerBefore = await balanceOf(alice)
+      const sold = await json<Bet[]>(
+        await apiCall(alice, 'multi-sell', {
+          contractId: id,
+          answerIds: [red, green],
+        })
+      )
+      expect(sold.map((leg) => leg.answerId)).toEqual([red])
+      expect(await balanceOf(alice)).toBeGreaterThan(sellerBefore)
+      expect((await metricOf(alice, id, red)).has_shares).toBe(0)
+      expect(await probSum(id)).toBeCloseTo(1, 6)
+    })
+
     it("refuses to sell an answer that isn't in the market", async () => {
       const [red] = await answerIds()
       await json(

@@ -11,8 +11,8 @@ import type { CPMMNumericContract } from 'common/contract'
 import { noFees } from 'common/fees'
 import { getNewContract } from 'common/new-contract'
 
-test('the numeric sell preview recovers when the selected range can be priced', async (t) => {
-  // Next loads these SVG imports as React components in the browser.
+// Next loads these SVG imports as React components in the browser.
+async function loadPanel() {
   const extensions = createRequire(import.meta.url).extensions
   const original = extensions['.svg']
   extensions['.svg'] = (module) => {
@@ -24,6 +24,10 @@ test('the numeric sell preview recovers when the selected range can be priced', 
       else delete extensions['.svg']
     }
   )
+  return NumericSellPanel
+}
+
+function numericMarket() {
   const market = getNewContract({
     id: 'numeric-sale-preview',
     slug: 'numeric-sale-preview',
@@ -42,17 +46,32 @@ test('the numeric sell preview recovers when the selected range can be priced', 
     const poolYes = 100 * Math.sqrt((1 - prob) / prob)
     return { ...answer, prob, poolYes, poolNo: 10000 / poolYes, p: 0.5 }
   })
-  const contract = { ...market, answers, collectedFees: noFees }
-  const userBets = [10, 200].map(
-    (shares, i) =>
+  return { ...market, answers, collectedFees: noFees }
+}
+
+// YES holdings in the market's answers, in order.
+const holdings = (contract: CPMMNumericContract, shares: number[]) =>
+  shares.map(
+    (s, i) =>
       ({
         id: `holding-${i}`,
-        answerId: answers[i].id,
+        answerId: contract.answers[i].id,
         outcome: 'YES',
-        shares,
-        amount: shares / 3,
+        shares: s,
+        amount: s / 3,
       } as Bet)
   )
+
+const sellButton = (host: HTMLElement) =>
+  [...host.querySelectorAll('button')].find((b) =>
+    b.textContent?.startsWith('Sell ')
+  )
+
+test('the numeric sell preview recovers when the selected range can be priced', async (t) => {
+  const NumericSellPanel = await loadPanel()
+  const contract = numericMarket()
+  const { answers } = contract
+  const userBets = holdings(contract, [10, 200])
   const order = (
     i: number,
     userId: string,
@@ -97,10 +116,7 @@ test('the numeric sell preview recovers when the selected range can be priced', 
   })
   const host = document.body.appendChild(document.createElement('div'))
   const root = createRoot(host)
-  const sell = () =>
-    [...host.querySelectorAll('button')].find((b) =>
-      b.textContent?.startsWith('Sell ')
-    )
+  const sell = () => sellButton(host)
   try {
     await act(async () =>
       root.render(
@@ -130,6 +146,55 @@ test('the numeric sell preview recovers when the selected range can be priced', 
     await act(() => new Promise((resolve) => setTimeout(resolve, 325)))
     assert.doesNotMatch(host.textContent ?? '', /current odds/)
     assert.equal(sell()?.disabled, false)
+  } finally {
+    act(() => root.unmount())
+    host.remove()
+  }
+})
+
+test('the numeric sell panel leaves out an answer holding only rounding error', async (t) => {
+  const NumericSellPanel = await loadPanel()
+  const contract = numericMarket()
+  const [low, , high] = contract.answers
+  // The middle bucket holds what an earlier sale left behind.
+  const userBets = holdings(contract, [10, 1e-13, 200])
+  const sold: unknown[] = []
+  t.mock.method(APIRealtimeClient.prototype, 'subscribe', async () => {})
+  t.mock.method(APIRealtimeClient.prototype, 'unsubscribe', async () => {})
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (input: string, init?: RequestInit) => {
+      const pathname = new URL(input, window.location.href).pathname
+      if (pathname.endsWith('/bets')) return Response.json([])
+      if (pathname.endsWith('/users/by-id/balance')) return Response.json([])
+      if (pathname.endsWith('/multi-sell')) {
+        sold.push(JSON.parse(String(init?.body)))
+        return Response.json([])
+      }
+      throw new Error(`Unexpected API request: ${pathname}`)
+    }
+  )
+  const host = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(host)
+  try {
+    await act(async () =>
+      root.render(
+        <NumericSellPanel
+          contract={contract}
+          contractMetrics={[]}
+          userBets={userBets}
+          cancel={() => {}}
+        />
+      )
+    )
+    const sell = sellButton(host)
+    assert.match(sell?.textContent ?? '', /between 0 and 3/)
+    assert.equal(sell?.disabled, false)
+    await act(async () => sell?.click())
+    assert.deepEqual(sold, [
+      { contractId: contract.id, answerIds: [low.id, high.id] },
+    ])
   } finally {
     act(() => root.unmount())
     host.remove()

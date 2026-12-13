@@ -12,6 +12,7 @@ import {
   calculateCpmmMultiArbitrageSellYesEqually,
   calculateCpmmMultiArbitrageYesBets,
   CpmmMulti2InvariantError,
+  MultiSellPricingError,
   verifyCpmmMulti2BetResult,
 } from './calculate-cpmm-arbitrage'
 import { getFeeTotal, getTakerFee, noFees } from './fees'
@@ -590,6 +591,34 @@ describe('calculateCpmmMultiArbitrageYesBets', () => {
       'amount'
     )
     expect(makerFills).toBeLessThanOrEqual(60 + 1e-9)
+  })
+
+  // A holding of rounding error left by an earlier sale is sold alone in the
+  // first round, and that leg's proceeds are noise. The sell panel and the
+  // server both price through here, so both refuse it.
+  it('refuses a multi-sell leg that pays the seller nothing', async () => {
+    const answers: Answer[] = [
+      getAnswer(0, 0.5),
+      getAnswer(1, 0.3),
+      getAnswer(2, 0.2),
+    ].map((a) => ({ ...a, poolYes: a.poolYes * 10, poolNo: a.poolNo * 10 }))
+    const [a0, a1] = answers
+    const holding = (answer: Answer, shares: number) =>
+      ({ answerId: answer.id, outcome: 'YES', shares } as Bet)
+    const sell = (dust: number) =>
+      calculateCpmmMultiArbitrageSellYesEqually(
+        answers,
+        { [a0.id]: [holding(a0, 200)], [a1.id]: [holding(a1, dust)] },
+        [],
+        {},
+        noFees
+      )
+
+    expect(() => sell(1e-13)).toThrow(MultiSellPricingError)
+    // Just above the rounding error multi-sell skips, the leg still pays.
+    const { newBetResults } = sell(1.01e-8)
+    for (const leg of newBetResults)
+      expect(sumBy(leg.takers, 'amount')).toBeLessThan(0)
   })
 
   // it('should not fill limit orders outside the final price range in multi-bet (BUG)', async () => {

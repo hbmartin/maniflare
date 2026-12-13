@@ -85,7 +85,9 @@ export const NumericSellPanel = (props: {
     return (
       answerRange[0] >= bounds[0] &&
       answerRange[1] <= bounds[1] &&
-      answersToSharesIn[a.id] > 0
+      // Leftover rounding error from an earlier sale isn't worth selling,
+      // and multi-sell skips it.
+      floatingGreater(answersToSharesIn[a.id], 0)
     )
   }
   const answerIdsToSell = answers
