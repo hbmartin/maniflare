@@ -1,4 +1,11 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+  type Request,
+  type Route,
+} from '@playwright/test'
 
 import {
   codesSentTo,
@@ -195,9 +202,9 @@ async function fillUntilEnabled(
 // One Invitation's row on /admin/invitations. Other specs leave theirs pending
 // too, such as the bootstrap Admin one of a test that stops at onboarding.
 const invitationRow = (page: Page, email: string) =>
-  page
-    .getByText(email, { exact: true })
-    .locator('xpath=ancestor::div[.//button][1]')
+  page.getByTestId('admin-invitation-row').filter({
+    has: page.getByText(email, { exact: true }),
+  })
 
 async function signIn(page: Page, email: string, from = '/') {
   await page.goto(from)
@@ -419,11 +426,18 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       'Invitation created. The email was written to Workers Logs.'
     )
   ).toBeVisible()
+  const memberLink = await nextInvitationLink(MEMBER, previousInvitations)
+  const beforeResend = invitationsSentTo(MEMBER)
   const memberInvitation = invitationRow(operator, MEMBER)
-  await memberInvitation.getByRole('button', { name: 'Re-send' }).click()
+  await memberInvitation
+    .getByRole('button', { name: 'Re-send', exact: true })
+    .click()
   await expect(
     memberInvitation.getByText('Invitation email written to Workers Logs.')
   ).toBeVisible()
+  await expect
+    .poll(() => invitationsSentTo(MEMBER))
+    .toBeGreaterThan(beforeResend)
 
   await test.step('the create page sits idle', async () => {
     await expectPageIdle(
@@ -765,13 +779,12 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   // The first invitation, once confirmed, signs in a fresh browser and goes
   // to onboarding.
   const seen = codesSentTo(MEMBER)
-  const link = await nextInvitationLink(MEMBER, previousInvitations)
-  expect(new URL(link).search).toBe('')
+  expect(new URL(memberLink).search).toBe('')
 
   const member = await open()
   await member.emulateMedia({ reducedMotion: 'reduce' })
   await member.bringToFront()
-  await member.goto(link)
+  await member.goto(memberLink)
   await member.getByRole('button', { name: `Sign in as ${MEMBER}` }).click()
   await expect(member).toHaveURL(/\/onboarding$/)
   const inviteeDestination = '/home?from=invitation'
@@ -992,6 +1005,61 @@ test('a session that has ended goes to sign-in, cleared', async ({
   }
 })
 
+test('clears both rejected session cookie variants from Browse and SSR pages', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const browse = '/browse?f=open'
+  const links = '/links?from=old-session'
+  const addCookie = (name: string) =>
+    context.addCookies([
+      {
+        name,
+        value: 'ended.session',
+        url: baseURL!,
+        secure: name.startsWith('__Secure-'),
+        httpOnly: true,
+      },
+    ])
+  const expectCleared = async (cookie: string) => {
+    expect((await context.cookies()).map(({ name }) => name)).not.toContain(
+      cookie
+    )
+  }
+
+  const names = ['maniflare.session_token', '__Secure-maniflare.session_token']
+  for (const cookie of names) {
+    await addCookie(cookie)
+    await page.goto(browse)
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === '/sign-in' && url.searchParams.get('next') === browse
+    )
+    await expectCleared(cookie)
+
+    await addCookie(cookie)
+    const response = await context.request.get(links, { maxRedirects: 0 })
+    expect(response.status()).toBe(307)
+    const destination = new URL(response.headers().location, baseURL)
+    expect(destination.pathname).toBe('/sign-in')
+    expect(destination.searchParams.get('next')).toBe(links)
+    const cookies = response
+      .headersArray()
+      .filter(({ name }) => name.toLowerCase() === 'set-cookie')
+      .map(({ value }) => value)
+    for (const name of names) {
+      expect(
+        cookies.some(
+          (value) =>
+            value.startsWith(`${name}=;`) && value.includes('Max-Age=0')
+        )
+      ).toBe(true)
+    }
+    await expectCleared(cookie)
+  }
+})
+
 // A member deactivated while signed in: the API refuses their session with
 // a 403 rather than a 401, and the page treats it the same way.
 test('a deactivated member goes to sign-in, cleared', async ({
@@ -1112,12 +1180,94 @@ async function expectInvitesInSidebars(page: Page, visible: boolean) {
   }
 }
 
-const myInvitationsRead = (page: Page) =>
-  page.waitForResponse(
+const MY_INVITATIONS = (url: URL) => url.pathname === '/api/my-invitations'
+const INVITATIONS_RESPONSE_TIMEOUT = 10_000
+
+async function myInvitationsRead(page: Page, request?: Request) {
+  const response = await page.waitForResponse(
     (response) =>
-      new URL(response.url()).pathname === '/api/my-invitations' &&
-      response.ok()
+      request
+        ? response.request() === request
+        : MY_INVITATIONS(new URL(response.url())),
+    { timeout: INVITATIONS_RESPONSE_TIMEOUT }
   )
+  expect(
+    response.ok(),
+    `GET /api/my-invitations returned HTTP ${response.status()}`
+  ).toBe(true)
+  return response
+}
+
+async function withHeldInvitationsRead(
+  page: Page,
+  check: (hasStarted: () => boolean) => Promise<void>
+) {
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  let intercepted: Request | undefined
+  const handler = async (route: Route) => {
+    if (!intercepted) {
+      intercepted = route.request()
+      await held
+    }
+    await route.continue()
+  }
+  await page.route(MY_INVITATIONS, handler)
+
+  let failure: { error: unknown } | undefined
+  const rememberFailure = (error: unknown) => {
+    failure ??= { error }
+  }
+  try {
+    await check(() => intercepted !== undefined)
+  } catch (error) {
+    rememberFailure(error)
+  } finally {
+    // Subscribe before releasing the request. Later reads have their own waiters.
+    const answer = intercepted && myInvitationsRead(page, intercepted)
+    release()
+    await answer?.catch(rememberFailure)
+    await page.unroute(MY_INVITATIONS, handler).catch(rememberFailure)
+  }
+  if (failure) throw failure.error
+}
+
+test('the held invitation check removes its route on failure', async ({
+  page,
+}) => {
+  await page.goto('/api/health')
+  await page.route(MY_INVITATIONS, (route) => route.fulfill({ status: 204 }))
+  const read = () =>
+    page.evaluate(async () => (await fetch('/api/my-invitations?')).status)
+  const failure = new Error('The sidebar assertion failed')
+
+  await expect(
+    withHeldInvitationsRead(page, async () => {
+      throw failure
+    })
+  ).rejects.toBe(failure)
+  expect(await read()).toBe(204)
+
+  let intercepted: Promise<number> | undefined
+  await expect(
+    withHeldInvitationsRead(page, async (hasStarted) => {
+      intercepted = read()
+      await expect.poll(hasStarted).toBe(true)
+      throw failure
+    })
+  ).rejects.toBe(failure)
+  expect(await intercepted).toBe(401)
+  expect(await read()).toBe(204)
+
+  await expect(
+    withHeldInvitationsRead(page, async (hasStarted) => {
+      intercepted = read()
+      await expect.poll(hasStarted).toBe(true)
+    })
+  ).rejects.toThrow('GET /api/my-invitations returned HTTP 401')
+  expect(await intercepted).toBe(401)
+  expect(await read()).toBe(204)
+})
 
 async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
   const adminEmail = 'policy-admin@e2e.test'
@@ -1221,37 +1371,21 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     await user.bringToFront()
     await expectInvitesInSidebars(user, true)
 
-    // The next page shows the last answer while it asks again. GET calls
-    // always carry a query string, if only `?`.
-    const check = '**/api/my-invitations?*'
-    let release = () => {}
-    const held = new Promise<void>((resolve) => (release = resolve))
-    let checks = 0
-    await user.route(check, async (route) => {
-      checks++
-      await held
-      await route.continue()
-    })
-    try {
+    // The next page shows the last answer while it asks again.
+    await withHeldInvitationsRead(user, async (hasStarted) => {
       await profileLink.click()
       await expect(profile).toBeVisible()
-      await expect.poll(() => checks).toBeGreaterThan(0)
+      await expect.poll(hasStarted).toBe(true)
       await expectInvitesInSidebars(user, true)
-    } finally {
-      // Let the held check finish first, so it isn't taken for a later one.
-      // With none held, there is nothing to wait for, and waiting would hide
-      // the failure above until the test times out.
-      const answered = checks > 0 ? myInvitationsRead(user) : undefined
-      release()
-      await answered
-      await user.unroute(check)
-    }
+    })
 
     // Under Admins only, the pending Nomination keeps the way to withdraw it.
     await updatePolicy(admin, 'admins')
-    let read = myInvitationsRead(user)
-    await sidebar.getByRole('link', { name: 'Invites', exact: true }).click()
-    expect(await (await read).json()).toMatchObject({
+    const [read] = await Promise.all([
+      myInvitationsRead(user),
+      sidebar.getByRole('link', { name: 'Invites', exact: true }).click(),
+    ])
+    expect(await read.json()).toMatchObject({
       settings: { policy: 'admins' },
     })
     await expect(user).toHaveURL(/\/me\/invitations$/)
@@ -1261,9 +1395,7 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     await expect(user.getByText('withdrawn', { exact: true })).toBeVisible()
 
     // With nothing pending, the next page leaves it out.
-    read = myInvitationsRead(user)
-    await profileLink.click()
-    await read
+    await Promise.all([myInvitationsRead(user), profileLink.click()])
     await expect(profile).toBeVisible()
     await expectInvitesInSidebars(user, false)
     await user.goto('/me/invitations')

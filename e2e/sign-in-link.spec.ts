@@ -181,8 +181,11 @@ test('plays no confetti for a form the browser stops', async ({ page }) => {
 
 // An extension that blocks canvas, or Safari past its canvas memory, gives
 // the confetti no 2D context; react-confetti then throws as it mounts.
-test('sends the code when the confetti has no canvas', async ({ page }) => {
+test('completes sign-in submissions and retries confetti after a canvas failure', async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await withoutWebGL(page)
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext
     HTMLCanvasElement.prototype.getContext = function (
@@ -190,7 +193,8 @@ test('sends the code when the confetti has no canvas', async ({ page }) => {
       type: string,
       ...rest: unknown[]
     ) {
-      return type === '2d'
+      return type === '2d' &&
+        document.documentElement.dataset.allowConfetti !== 'true'
         ? null
         : (getContext as (...args: unknown[]) => unknown).call(
             this,
@@ -214,8 +218,19 @@ test('sends the code when the confetti has no canvas', async ({ page }) => {
     await expect(send).toBeEnabled({ timeout: 1000 })
   }).toPass()
   await send.click()
-  await expect(page.getByLabel('Code', { exact: true })).toBeFocused()
+  const code = page.getByLabel('Code', { exact: true })
+  await expect(code).toBeFocused()
   expect(sends).toBe(1)
+  const verify = page.waitForRequest(VERIFY_CODE)
+  await page.route(VERIFY_CODE, (route) =>
+    route.fulfill({ status: 400, json: EXPIRED })
+  )
+  await page.evaluate(() => {
+    document.documentElement.dataset.allowConfetti = 'true'
+  })
+  await code.fill('123456')
+  await verify
+  await expect(page.getByTestId('sign-in-confetti')).toBeVisible()
   await expect(page.getByText('Something went wrong')).toHaveCount(0)
   expect(pageErrors).toEqual([])
 })

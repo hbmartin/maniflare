@@ -1,14 +1,9 @@
 import { SEO } from 'web/components/SEO'
-import { Button } from 'web/components/buttons/button'
 import { DailyStats } from 'web/components/home/daily-stats'
+import { HomeQuestions } from 'web/components/home/home-questions'
 import { Page } from 'web/components/layout/page'
 import { DowntimeBanner } from 'web/components/nav/banner'
-import { useRedirectIfSignedOut } from 'web/hooks/use-redirect-if-signed-out'
-import {
-  usePrivateUser,
-  usePrivateUserLoadFailed,
-  useUser,
-} from 'web/hooks/use-user'
+import { useUser } from 'web/hooks/use-user'
 import { homePageProps, type HomePageProps } from 'web/lib/api/server-api'
 import { BrowsePageContent } from '../browse'
 
@@ -16,9 +11,6 @@ export const getServerSideProps = homePageProps
 
 export default function Home({ auth }: HomePageProps) {
   const user = useUser()
-  const privateUser = usePrivateUser()
-  const profileLoadFailed = usePrivateUserLoadFailed()
-  useRedirectIfSignedOut(auth === null)
 
   if (auth === null || user === null)
     return (
@@ -36,20 +28,9 @@ export default function Home({ auth }: HomePageProps) {
         user={user}
         showBalance
       />
-      {user && privateUser ? (
+      <HomeQuestions>
         <BrowsePageContent />
-      ) : profileLoadFailed ? (
-        <div className="flex items-center gap-3 p-3">
-          <p role="status">Could not load your questions.</p>
-          <Button color="gray-outline" onClick={() => window.location.reload()}>
-            Reload
-          </Button>
-        </div>
-      ) : (
-        <p role="status" className="text-ink-500 p-3">
-          Loading questions…
-        </p>
-      )}
+      </HomeQuestions>
     </Page>
   )
 }

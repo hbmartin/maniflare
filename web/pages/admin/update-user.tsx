@@ -12,12 +12,10 @@ import { Input } from 'web/components/widgets/input'
 import { Title } from 'web/components/widgets/title'
 import { ModActionTag } from 'web/components/moderation/mod-action'
 import { useAdmin } from 'web/hooks/use-admin'
-import { useRedirectIfSignedOut } from 'web/hooks/use-redirect-if-signed-out'
 import { api } from 'web/lib/api/api'
 import { DisplayUser, searchUsers } from 'web/lib/api/users'
 
 export default function AdminUpdateUserPage() {
-  useRedirectIfSignedOut()
   const isAdmin = useAdmin()
 
   const [query, setQuery] = useState('')
