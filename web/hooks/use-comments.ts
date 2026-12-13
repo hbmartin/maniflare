@@ -31,16 +31,27 @@ export function useCommentsOnContract(contractId: string) {
   return comments
 }
 
-export function useCommentOnContract(commentId: string) {
+/** The comment, null if it can't be loaded, undefined while loading or with no id. */
+export function useCommentOnContract(commentId: string | null | undefined) {
   const [comment, setComment] = useState<ContractComment | undefined | null>(
     undefined
   )
   useEffect(() => {
+    setComment(undefined)
+    if (!commentId) return
+    let cancelled = false
     api('get-comment', { commentId })
-      .then(setComment)
-      .catch(() => setComment(null))
+      .then((loaded) => {
+        if (!cancelled) setComment(loaded)
+      })
+      .catch(() => {
+        if (!cancelled) setComment(null)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [commentId])
-  return comment
+  return commentId ? comment : undefined
 }
 
 export const useSubscribeGlobalComments = () => {

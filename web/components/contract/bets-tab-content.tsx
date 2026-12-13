@@ -1,6 +1,6 @@
 import { Menu, MenuItem, MenuItems, Transition } from '@headlessui/react'
 import { ChevronDownIcon, PencilIcon, XIcon } from '@heroicons/react/solid'
-import { listenToOrderUpdates } from 'client-common/hooks/use-bets'
+import { useOrderUpdates } from 'client-common/hooks/use-bets'
 import { useEvent } from 'client-common/hooks/use-event'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import clsx from 'clsx'
@@ -126,7 +126,7 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
   const filteredInitialBets = props.bets.filter(passesBetFilters)
   const filteredOlderBets = olderBets.filter(passesBetFilters)
   const bets = [...filteredInitialBets, ...filteredOlderBets]
-  listenToOrderUpdates(contract.id, setOlderBets, true)
+  useOrderUpdates(contract.id, setOlderBets, true)
 
   const oldestBet = minBy(bets, (b) => b.createdTime)
 

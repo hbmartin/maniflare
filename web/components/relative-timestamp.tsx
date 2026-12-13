@@ -8,11 +8,8 @@ export function RelativeTimestamp(props: {
   className?: string
   placement?: Placement
   shortened?: boolean
-  useUseClient?: boolean
 }) {
-  const { time, className, placement, shortened, useUseClient } = props
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  const isClient = useUseClient ? useIsClient() : true
+  const { time, className, placement, shortened } = props
   return (
     <DateTimeTooltip
       className="text-ink-400 ml-1 whitespace-nowrap"
@@ -20,7 +17,7 @@ export function RelativeTimestamp(props: {
       placement={placement}
     >
       <span className={className}>
-        {isClient ? shortened ? shortenedFromNow(time) : fromNow(time) : <></>}
+        {shortened ? shortenedFromNow(time) : fromNow(time)}
       </span>
     </DateTimeTooltip>
   )

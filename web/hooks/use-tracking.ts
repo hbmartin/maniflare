@@ -3,15 +3,16 @@ import { track } from 'web/lib/service/analytics'
 import { inIframe } from './use-is-iframe'
 import { useIsAuthorized } from './use-user'
 
+/** Tracks `eventName` once the auth state is known; nothing when it's undefined. */
 export const useTracking = (
-  eventName: string,
+  eventName: string | undefined,
   eventProperties?: any,
   excludeIframe?: boolean,
   extraDeps?: any[]
 ) => {
   const isAuthed = useIsAuthorized()
   useEffect(() => {
-    if (isAuthed === undefined) return
+    if (eventName === undefined || isAuthed === undefined) return
     if (excludeIframe && inIframe()) return
     track(eventName, eventProperties)
   }, [isAuthed, eventName, excludeIframe, ...(extraDeps ?? [])])

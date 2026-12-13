@@ -259,11 +259,12 @@ export function NotificationsList(props: {
     'pinned-notifications-expanded'
   )
 
+  // groupedNotifications keeps its identity until the list changes.
   const paginatedGroupedNotifications = useMemo(() => {
     const start = page * NOTIFICATIONS_PER_PAGE
     const end = start + NOTIFICATIONS_PER_PAGE
     return groupedNotifications?.slice(start, end)
-  }, [JSON.stringify(groupedNotifications), page])
+  }, [groupedNotifications, page])
 
   const isPageVisible = useIsPageVisible()
   const markSeen = useEvent(markAllAsSeen)

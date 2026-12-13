@@ -9,6 +9,10 @@ thread on #4102. Each is meant to be its own PR stacked on the #4102 branch
 
 ### 1. Multi-sell fills one resting order once per round, past its size
 
+**Fixed:** each round now prices against the book and balances the previous
+round left (`calculate-cpmm-arbitrage.test.ts`, "fills a resting order once
+across multi-sell rounds").
+
 `calculateCpmmMultiArbitrageSellYesEqually` (`common/src/calculate-cpmm-arbitrage.ts`
 ~2291-2330) passes the original `unfilledBets` and `unfilledBetsByAnswer` into
 every round of its `while` loop; `getBetResultsAndUpdatedAnswers` rebuilds a
@@ -23,6 +27,10 @@ the next, as `calculateCpmmMultiArbitrageBetsYes` does.
 
 ### 2. Multi-sell ignores resting orders on answers it is not selling
 
+**Fixed:** multi-sell loads the whole book (`worker/test/trading.test.ts`,
+"fills an order resting on an answer it is not selling"). That exposed it to
+3 as well, fixed for multi-sell below.
+
 `backend/api/src/multi-sell.ts` ~72-76 loads unfilled bets only for the
 answers being sold (`getUnfilledBets` appends `and answer_id = $2`), but the
 sale buys YES in every other answer and NO in all of them, so those legs move
@@ -31,6 +39,14 @@ pools through any order resting on a non-sold answer without filling it.
 multi-sell should too. Same PR as 1.
 
 ### 3. A maker short of balance on a later leg leaves the taker unbacked YES
+
+**Fixed for multi-sell only:** `calculateCpmmMultiArbitrageSellYesEqually`
+prices each YES leg against the book and balances the earlier legs leave
+(`calculate-cpmm-arbitrage.test.ts`, "backs every multi-sell leg when one
+maker funds orders on two answers"; the old code bought 249.6 of 300 shares
+in the second leg and paid for all 300). It also refuses, with a 403, a sale
+whose legs still wouldn't buy every share it pays for, or whose dropped NO
+legs fill an order. The single-answer paths below are still open.
 
 `buyNoSharesInOtherAnswersThenYesInAnswer` (~1349-1476) and its mirror
 `buyYesSharesInOtherAnswersThenNoInAnswer` (~1628) price every other-answer

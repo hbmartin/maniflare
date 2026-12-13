@@ -42,8 +42,10 @@ export function Page(props: {
     rightSidebar,
   } = props
 
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  if (trackPageView) useTracking(`view ${trackPageView}`, trackPageProps)
+  useTracking(
+    trackPageView ? `view ${trackPageView}` : undefined,
+    trackPageProps
+  )
   const isMobile = useIsMobile()
   const user = useUser()
   const showInvites = useShowInvites(!hideSidebar || !hideBottomBar)

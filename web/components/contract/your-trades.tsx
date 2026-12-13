@@ -34,16 +34,14 @@ export function YourTrades(props: {
     (bet) => !bet.isRedemption && bet.amount !== 0
   )
 
-  const allLimitBets =
-    contract.mechanism === 'cpmm-1'
-      ? // eslint-disable-next-line react-hooks/rules-of-hooks
-        useUnfilledBets(
-          contract.id,
-          (params) => api('bets', params),
-          useIsPageVisible,
-          { enabled: true }
-        ) ?? []
-      : []
+  const isCpmm1 = contract.mechanism === 'cpmm-1'
+  const unfilledBets = useUnfilledBets(
+    contract.id,
+    (params) => api('bets', params),
+    useIsPageVisible,
+    { enabled: isCpmm1 }
+  )
+  const allLimitBets = (isCpmm1 && unfilledBets) || []
   const userLimitBets = allLimitBets.filter(
     (bet) => bet.userId === user?.id
   ) as LimitBet[]

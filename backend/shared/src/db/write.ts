@@ -234,15 +234,19 @@ export const FieldVal = {
         )}) union all select value from json_each(${as.value(values)})))))`
     )
   },
+  // With no values, removes nothing: `not in (null)` would drop every element.
   arrayRemove: (...values: string[]) => {
     assertStrings('arrayRemove', values)
+    const filter = values.length
+      ? ` where value not in (${as.csv(values)})`
+      : ''
     return new FieldOp(
       false,
       (expr, path) =>
         `json_set(${expr}, ${path}, json((select json_group_array(value) from json_each(${arrayOf(
           expr,
           path
-        )}) where value not in (${as.csv(values) || 'null'}))))`
+        )})${filter})))`
     )
   },
 }

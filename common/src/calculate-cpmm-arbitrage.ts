@@ -876,6 +876,16 @@ function calculateCpmmMultiArbitrageBetsYesV2(
   return { newBetResults, otherBetResults, updatedAnswers }
 }
 
+// A multi-sell whose legs wouldn't back the full sets it pays for. Typed, not
+// APIError, for the module-cycle reason given at CpmmMulti2InvariantError
+// below; multi-sell maps it to a 403.
+export class MultiSellPricingError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'MultiSellPricingError'
+  }
+}
+
 // --- cpmm-multi-2 post-hoc solve verification -------------------------------------------------
 // The v2 solve above searches on the premise that net(g) is strictly increasing. That premise is
 // proven only at p = 1/2 with no resting limits (GP12a); production runs general p against a live
@@ -2277,7 +2287,10 @@ export const calculateCpmmMultiArbitrageSellYesEqually = (
   balanceByUserId: { [userId: string]: number },
   collectedFees: Fees
 ) => {
-  const unfilledBetsByAnswer = groupBy(unfilledBets, (bet) => bet.answerId)
+  // The book and balances as earlier rounds left them: an order a round
+  // filled is smaller (or gone) in the next, and its maker poorer.
+  let workingUnfilledBetsByAnswer = groupBy(unfilledBets, (bet) => bet.answerId)
+  let workingBalanceByUserId = { ...balanceByUserId }
   const allAnswersToSell = initialAnswers.filter(
     (a) => userBetsByAnswerIdToSell[a.id]?.length
   )
@@ -2302,32 +2315,82 @@ export const calculateCpmmMultiArbitrageSellYesEqually = (
     )
     let saleBets: PreliminaryBetResults[]
     if (answersToSellNow.length !== initialAnswers.length) {
+      // Price each leg against the book and balances the legs before it
+      // leave, in the order getBetResultsAndUpdatedAnswers fills them, so a
+      // maker's balance backs only one leg (follow-up #3).
+      const pricingBetsByAnswer = groupBy(
+        Object.values(workingUnfilledBetsByAnswer).flat(),
+        (bet) => bet.answerId
+      )
+      const pricingBalanceByUserId = { ...workingBalanceByUserId }
       const yesAmounts = oppositeAnswersFromSaleToBuyYesShares.map(
         ({ id, poolYes, poolNo, p = 0.5 }) => {
-          return calculateAmountToBuySharesFixedP(
-            { pool: { YES: poolYes, NO: poolNo }, p, collectedFees },
+          const state = { pool: { YES: poolYes, NO: poolNo }, p, collectedFees }
+          const orders = pricingBetsByAnswer[id] ?? []
+          const amount = calculateAmountToBuySharesFixedP(
+            state,
             sharesToSell,
             'YES',
-            unfilledBetsByAnswer[id] ?? [],
-            balanceByUserId,
+            orders,
+            pricingBalanceByUserId,
             // Zero fees on arbitrage bets
             true
           )
+          const { makers, ordersToCancel } = computeFills(
+            state,
+            'YES',
+            amount,
+            undefined,
+            orders,
+            pricingBalanceByUserId,
+            undefined,
+            true
+          )
+          applyMakersToWorkingState(
+            makers,
+            ordersToCancel,
+            pricingBetsByAnswer,
+            pricingBalanceByUserId
+          )
+          return amount
         }
       )
-      const { newUpdatedAnswers, yesBets, noBuyResults } =
-        getBetResultsAndUpdatedAnswers(
-          oppositeAnswersFromSaleToBuyYesShares,
-          yesAmounts,
-          updatedAnswers,
-          undefined,
-          unfilledBets,
-          balanceByUserId,
-          collectedFees,
-          // Charge fees on sale bets
-          answerIdsToSellNow
+      const {
+        newUpdatedAnswers,
+        yesBets,
+        noBuyResults,
+        updatedUnfilledBetsByAnswer,
+        updatedBalanceByUserId,
+      } = getBetResultsAndUpdatedAnswers(
+        oppositeAnswersFromSaleToBuyYesShares,
+        yesAmounts,
+        updatedAnswers,
+        undefined,
+        Object.values(workingUnfilledBetsByAnswer).flat(),
+        workingBalanceByUserId,
+        collectedFees,
+        // Charge fees on sale bets
+        answerIdsToSellNow
+      )
+      // The sale pays for sharesToSell full sets, so each leg must buy that
+      // many shares, and the NO legs it drops below must have filled no order.
+      for (const yesBet of yesBets) {
+        const bought = sumBy(yesBet.takers, 'shares')
+        if (!floatingEqual(bought, sharesToSell, 1e-6))
+          throw new MultiSellPricingError(
+            `Bought ${bought} of ${sharesToSell} shares in ${yesBet.answer.id}`
+          )
+      }
+      const droppedFill = noBuyResults.noBetResults.find(
+        (r) => !answerIdsToSellNow.includes(r.answer.id) && r.makers.length > 0
+      )
+      if (droppedFill)
+        throw new MultiSellPricingError(
+          `The NO leg in ${droppedFill.answer.id} filled an order`
         )
       updatedAnswers = newUpdatedAnswers
+      workingUnfilledBetsByAnswer = updatedUnfilledBetsByAnswer
+      workingBalanceByUserId = updatedBalanceByUserId
       for (const yesBet of yesBets) {
         const redemptionFill = {
           matchedBetId: null,

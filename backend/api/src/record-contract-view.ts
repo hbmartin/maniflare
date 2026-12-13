@@ -1,8 +1,6 @@
 import { APIError, APIHandler } from 'api/helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { ValidatedAPIParams } from 'common/api/schema'
-import { log } from 'shared/utils'
-import { filterDefined } from 'common/util/array'
 
 const VIEW_COLUMNS = {
   card: ['last_card_view_ts', 'card_views'],
@@ -10,74 +8,46 @@ const VIEW_COLUMNS = {
   page: ['last_page_view_ts', 'page_views'],
 } as const
 
-const viewsByContract: Record<
-  string,
-  ValidatedAPIParams<'record-contract-view'>[]
-> = {}
-let queueProcessing = false
-
 export const recordContractView: APIHandler<'record-contract-view'> = async (
   body,
   auth
 ) => {
-  const { userId, contractId } = body
+  const { userId } = body
   if (userId !== auth?.uid) {
     throw new APIError(401, 'Can only insert views for own user ID.')
   }
-  if (!viewsByContract[contractId]) viewsByContract[contractId] = []
-  viewsByContract[contractId].push(body)
 
+  // Each request records its own view after responding. A queue shared by
+  // the isolate's requests would be drained inside one request's waitUntil,
+  // and once that was cut off the queue would stop for good.
   return {
     result: { status: 'success' },
-    continue: async () => {
-      if (!queueProcessing) {
-        queueProcessing = true
-        await processViewQueue()
-          .catch((e) => log.error('Error processing view queue', e))
-          .finally(() => (queueProcessing = false))
-      }
-    },
+    continue: () => recordView(body),
   }
 }
 
-const processViewQueue = async () => {
+const recordView = async (view: ValidatedAPIParams<'record-contract-view'>) => {
+  const { userId, kind, contractId } = view
+  const [tsColumn, countColumn] = VIEW_COLUMNS[kind]
   const pg = createSupabaseDirectClient()
-  while (Object.values(viewsByContract).length > 0) {
-    const contractIds = Object.keys(viewsByContract)
-    const oldestViewsUniqueByContract = filterDefined(
-      contractIds.map((contractId) => viewsByContract[contractId].shift())
-    )
-    await Promise.all(
-      oldestViewsUniqueByContract.map(async (viewEvent) => {
-        const { userId, kind, contractId } = viewEvent
-        const [ts_column, count_column] = VIEW_COLUMNS[kind]
 
-        // Returning count ensures we ignore consecutive views by the same user on same contract within 1 minute
-        const count = await pg.oneOrNone(
-          `insert into user_contract_views as ucv (user_id, contract_id, $3:name, $4:name)
-             values ($1, $2, $5, 1)
-             on conflict (user_id, contract_id) do update set $3:name = excluded.$3:name,
-                                                              $4:name = ucv.$4:name + excluded.$4:name
-             where $1 is null
-                or ucv.$3:name is null
-                or ucv.$3:name < $5 - 60000
-                returning $4:name as count`,
-          [userId ?? null, contractId, ts_column, count_column, Date.now()],
-          (r) => r?.count
-        )
-        if (!count) return
-        if (kind === 'page') {
-          await pg.none(
-            `update contracts set view_count = view_count + 1 where id = $1`,
-            [contractId]
-          )
-        }
-      })
-    )
-    for (const contractId of contractIds) {
-      if (viewsByContract[contractId].length === 0) {
-        delete viewsByContract[contractId]
-      }
-    }
-  }
+  // Returns the count only when the view counts: the same User's views of the
+  // same Market within a minute are one view.
+  const count = await pg.oneOrNone(
+    `insert into user_contract_views as ucv (user_id, contract_id, $3:name, $4:name)
+       values ($1, $2, $5, 1)
+       on conflict (user_id, contract_id) do update set $3:name = excluded.$3:name,
+                                                        $4:name = ucv.$4:name + excluded.$4:name
+       where $1 is null
+          or ucv.$3:name is null
+          or ucv.$3:name < $5 - 60000
+          returning $4:name as count`,
+    [userId ?? null, contractId, tsColumn, countColumn, Date.now()],
+    (r) => r?.count
+  )
+  if (!count || kind !== 'page') return
+  await pg.none(
+    `update contracts set view_count = view_count + 1 where id = $1`,
+    [contractId]
+  )
 }

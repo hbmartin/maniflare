@@ -10,19 +10,23 @@ import {
   probsHistoryFrameTimes,
 } from 'common/market-probs-history'
 import { MINUTE_MS } from 'common/util/time'
-import { createSingleFlightCache } from 'shared/helpers/single-flight-cache'
+import { createTtlCache } from 'shared/helpers/ttl-cache'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIError, APIHandler } from './helpers/endpoint'
 
 // The election map's rewind asks every viewer for the same few keys within a
 // step, and on election night one key reads tens of thousands of bets, so
-// each process computes a key at most once a minute.
-const historyCache = createSingleFlightCache<MarketProbsHistory>({
+// each isolate keeps a key's result for a minute.
+const historyCache = createTtlCache<MarketProbsHistory>({
   ttlMs: MINUTE_MS,
   maxEntries: 100,
 })
-// Distinct id sets miss the cache and each scan their bets, so a process
-// runs only a few at once. The map needs five keys (446 markets).
+// Each miss scans its bets, so an isolate runs only a few at once. The map
+// needed five keys (446 markets). Requests that miss the same key together
+// each compute it (see ttl-cache) and each take a slot, so a burst of
+// identical cold requests can also get the 503; a retry a moment later finds
+// the key cached. Bounding the scans matters more than those retries, and
+// nothing in the app calls this endpoint now.
 const MAX_CONCURRENT_COMPUTES = 8
 let computing = 0
 

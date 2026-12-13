@@ -2,7 +2,7 @@ import { APIError, APIHandler } from './helpers/endpoint'
 import { updateUserMetricPeriods } from 'shared/update-user-metric-periods'
 import { DAY_MS, MINUTE_MS } from 'common/util/time'
 import { getUnresolvedStatsForToken } from 'shared/update-user-portfolio-histories-core'
-import { createSingleFlightCache } from 'shared/helpers/single-flight-cache'
+import { createTtlCache } from 'shared/helpers/ttl-cache'
 import { sortBy, uniqBy } from 'lodash'
 import { MarketContract } from 'common/contract'
 import { ValidatedAPIParams } from 'common/api/schema'
@@ -13,7 +13,7 @@ import { ValidatedAPIParams } from 'common/api/schema'
 // worker (2026-11-03). Serve one computation per user per minute per process.
 // The cached result carries the balance it was computed with, so net worth
 // (investment value + balance) stays one consistent snapshot.
-const dailyChangesCache = createSingleFlightCache<
+const dailyChangesCache = createTtlCache<
   Awaited<ReturnType<typeof computeDailyChanges>>
 >({ ttlMs: MINUTE_MS, maxEntries: 1000 })
 

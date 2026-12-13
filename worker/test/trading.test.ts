@@ -287,10 +287,11 @@ describe('trading', () => {
   describe('a multi-choice Market whose answers sum to one', () => {
     const answerIds = async () =>
       (await contractOf<CPMMMultiContract>('pick')).answers.map((a) => a.id)
-    const probSum = async () =>
+    const probSum = async (contractId = 'pick') =>
       (
         await all<{ prob: number }>(
-          `select prob from answers where contract_id = 'pick'`
+          `select prob from answers where contract_id = ?`,
+          contractId
         )
       ).reduce((sum, a) => sum + a.prob, 0)
 
@@ -346,6 +347,69 @@ describe('trading', () => {
       expect(await probSum()).toBeCloseTo(1, 6)
       for (const id of [red, green])
         expect((await metricOf(bob, 'pick', id)).has_shares).toBe(0)
+    })
+
+    // dev-docs/cpmm-multi-2-follow-ups.md #2: the sale buys YES in the
+    // answers it isn't selling, which moves their pools through any order
+    // resting there; multi-sell used to load only the sold answers' orders.
+    it('fills an order resting on an answer it is not selling', async () => {
+      await seedMarket(creatorOf(operator, 'Operator'), 'stack', {
+        outcomeType: 'MULTIPLE_CHOICE',
+        answers: ['Red', 'Green', 'Blue'],
+        shouldAnswersSumToOne: true,
+        addAnswersMode: 'DISABLED',
+        cpmmMulti2Enabled: false,
+        ante: 1000,
+      })
+      const [red, green, blue] = (
+        await contractOf<CPMMMultiContract>('stack')
+      ).answers.map((a) => a.id)
+      const blueProb = async () =>
+        (
+          await one<{ prob: number }>(
+            `select prob from answers where id = ?`,
+            blue
+          )
+        ).prob
+      const blueAtStart = await blueProb()
+      await json(
+        await apiCall(alice, 'multi-bet', {
+          contractId: 'stack',
+          answerIds: [red, green],
+          amount: 200,
+        })
+      )
+      const blueAfterBuy = await blueProb()
+      // Between where Blue fell to and where the sale will take it back.
+      const limitProb =
+        Math.round(((blueAfterBuy + blueAtStart) / 2) * 100) / 100
+      expect(limitProb).toBeGreaterThan(blueAfterBuy)
+      expect(limitProb).toBeLessThan(blueAtStart)
+      const { betId } = await json(
+        await apiCall(carol, 'bet', {
+          contractId: 'stack',
+          answerId: blue,
+          outcome: 'NO',
+          amount: 20,
+          limitProb,
+        })
+      )
+      const carolBefore = await balanceOf(carol)
+      expect((await betOf(betId)).fills ?? []).toEqual([])
+
+      await json(
+        await apiCall(alice, 'multi-sell', {
+          contractId: 'stack',
+          answerIds: [red, green],
+        })
+      )
+
+      const order = (await betOf(betId)) as LimitBet
+      expect(order.fills.length).toBeGreaterThan(0)
+      expect(order.amount).toBeGreaterThan(0)
+      expect(order.amount).toBeLessThanOrEqual(order.orderAmount + 1e-9)
+      expect(await balanceOf(carol)).toBeCloseTo(carolBefore - order.amount, 6)
+      expect(await probSum('stack')).toBeCloseTo(1, 6)
     })
 
     it("refuses to sell an answer that isn't in the market", async () => {

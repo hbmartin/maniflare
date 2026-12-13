@@ -11,13 +11,18 @@ export const pendingRequests: {
   userId?: string
 }[] = []
 
+// A query that depends on the User (contract-metrics) is batched, answered
+// and cached per User, so one User's answer is never handed to another's
+// hook, as when the cached User gives way to the signed-in one.
+const batchKey = (queryType: string, userId: string | undefined, id: string) =>
+  `${queryType}-${userId ?? ''}-${id}`
+
 export const pendingCallbacks: Map<string, ((data: any) => void)[]> = new Map()
 
 type FilterCallback<T> = (data: T[], id: string) => T | undefined
 
 export const executeBatchQuery = debounce(async (handlers: QueryHandlers) => {
   const requestsToProcess = pendingRequests.splice(0, pendingRequests.length)
-  const key = (queryType: string, id: string) => `${queryType}-${id}`
 
   const batchPromises = requestsToProcess.map(
     async ({ queryType, ids, userId }) => {
@@ -33,8 +38,9 @@ export const executeBatchQuery = debounce(async (handlers: QueryHandlers) => {
         const data = await handler({ ids, userId })
 
         ids.forEach((id) => {
-          const callbacks = pendingCallbacks.get(key(queryType, id)) || []
-          pendingCallbacks.delete(key(queryType, id))
+          const key = batchKey(queryType, userId, id)
+          const callbacks = pendingCallbacks.get(key) || []
+          pendingCallbacks.delete(key)
           const filteredData = filtersByQueryType[queryType](data, id)
           callbacks.forEach((callback) => callback(filteredData))
         })
@@ -89,7 +95,7 @@ export const useBatchedGetter = <T>(
   enabled = true,
   userId?: string
 ) => {
-  const key = `${queryType}-${id}`
+  const key = batchKey(queryType, userId, id)
   const [state, setState] = usePersistentInMemoryState<T>(initialValue, key)
   const [loadedKey, setLoadedKey] = useState<string>()
 
@@ -98,9 +104,9 @@ export const useBatchedGetter = <T>(
   useEffect(() => {
     if (!enabled) return
 
-    // Find the latest batch for this query type
+    // Find the latest batch for this query type and User
     let currentBatch = pendingRequests.findLast(
-      (batch) => batch.queryType === queryType
+      (batch) => batch.queryType === queryType && batch.userId === userId
     )
 
     // Create new batch if needed
