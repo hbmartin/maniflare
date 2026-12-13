@@ -13,7 +13,8 @@ The API's endpoints, served by the instance's Worker under `/api` through Hono
   `shared/supabase/init` (the name is historical) returns the D1 facade, with
   pg-promise's methods and placeholders; see "Database" below.
 - Endpoints that move mana run one at a time in the write coordinator, a
-  Durable Object: list them in `COORDINATED` in `src/coordinator.ts`.
+  Durable Object: declare `coordinated` on the endpoint in
+  `common/src/api/schema.ts` (`true`, or a predicate of its props).
 - Members only: every endpoint needs a signed-in, active User (a session
   cookie or an API key), except `createuser` (onboarding), which an invitee
   calls before they are a User.
@@ -27,7 +28,8 @@ The API's endpoints, served by the instance's Worker under `/api` through Hono
    type, method (only GET and POST).
 2. Write the handler in a new file in `backend/api/src`.
 3. Register it in the domain's map in `backend/api/src/worker-routes/`.
-4. If it moves mana, add it to `COORDINATED` in `backend/api/src/coordinator.ts`.
+4. If it moves mana, declare `coordinated` on it in `common/src/api/schema.ts`,
+   and add it to the pinned list in `scripts/mana-coordination.test.mjs`.
 5. Call it from a test in `worker/test/<domain>.test.ts` (`apiCall(who, name,
    props)` calls it the way the web client does).
 

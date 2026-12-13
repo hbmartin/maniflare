@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process'
-import path from 'node:path'
-import { pathToFileURL } from 'node:url'
+
 import ts from 'typescript'
+
+import { isMain } from './is-main.mjs'
 
 const testFile = /\.(?:test|spec)\.[cm]?[jt]sx?$/
 const scriptFile = /\.[cm]?[jt]sx?$/
@@ -27,33 +28,53 @@ function visit(node, callback) {
   node.forEachChild((child) => visit(child, callback))
 }
 
-function suppressedHookChecks(source) {
-  const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.JSX, source)
+// Every comment in the file, in order. A bare scanner can't tell where a
+// template's `${…}` ends or a regex literal starts, so it read what followed as
+// code and missed the comments in it: take them from the trivia before each of
+// the parsed file's tokens instead. JSX text isn't trivia, so a `//` in it is
+// text, as it is to ESLint.
+function comments(source, file) {
+  const tree = syntax(source, file)
+  const found = new Map()
+  const collect = (ranges) => {
+    for (const { pos, end } of ranges ?? []) found.set(pos, source.slice(pos, end))
+  }
+  const walk = (node) => {
+    if (ts.isJSDoc(node)) return
+    const children = node.getChildren(tree)
+    if (children.length) {
+      for (const child of children) walk(child)
+      return
+    }
+    if (ts.isJsxText(node)) return
+    collect(ts.getLeadingCommentRanges(source, node.getFullStart()))
+    collect(ts.getTrailingCommentRanges(source, node.getFullStart()))
+  }
+  walk(tree)
+  return [...found.entries()].sort(([a], [b]) => a - b).map(([, text]) => text)
+}
+
+function suppressedHookChecks(source, file) {
   const directives = []
-  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
-    if (
-      token !== ts.SyntaxKind.SingleLineCommentTrivia &&
-      token !== ts.SyntaxKind.MultiLineCommentTrivia
-    )
-      continue
-    const comment = scanner
-      .getTokenText()
-      .replace(/^\/\/|^\/\*|\*\/$/g, '')
-      .trim()
+  for (const text of comments(source, file)) {
+    const comment = text.replace(/^\/\/|^\/\*|\*\/$/g, '').trim()
     const disable = /^eslint-disable(?:-next-line|-line)?\b(.*)/.exec(comment)
     const targets = disable?.[1].split('--')[0].trim()
     if (disable && (!targets || targets.split(/[\s,]+/).includes('no-restricted-syntax'))) {
       directives.push(disable[0].split('--')[0].trim())
-    } else if (
-      /^eslint\s+.*(?:no-restricted-syntax|hook-args).*:\s*(?:\[\s*)?(?:0|['"](?:off|warn)['"])/.test(
-        comment
-      )
-    ) {
+    } else if (/^eslint\s[\s\S]*\b(?:no-restricted-syntax|hook-args)['"]?\s*:/.test(comment)) {
+      // Any setting turns the hook check off: a severity of off or 0 does, and
+      // so do new options, which replace its selectors.
       directives.push(comment)
     }
   }
   return directives
 }
+
+// Each skips a test, runs it only some of the time, focuses a run on it, or
+// passes it when it fails: Vitest's skip, only, skipIf, runIf, todo and fails,
+// Playwright's skip, only, fixme and fail.
+const testModifiers = new Set(['skip', 'only', 'skipIf', 'runIf', 'todo', 'fixme', 'fail', 'fails'])
 
 function alteredTests(source, file) {
   const names = new Set(['describe', 'it', 'test', 'suite'])
@@ -79,7 +100,7 @@ function alteredTests(source, file) {
       : ts.isElementAccessExpression(call) && ts.isStringLiteral(call.argumentExpression)
         ? call.argumentExpression.text
         : undefined
-    if ((method === 'skip' || method === 'only') && runner(call.expression)) {
+    if (testModifiers.has(method) && runner(call.expression)) {
       const arg = node.arguments[0]
       tests.push(method + ' ' + (arg && ts.isStringLiteralLike(arg) ? arg.text : ''))
     }
@@ -114,7 +135,10 @@ function bundleBudget(source) {
 export function policyViolations(file, before, after) {
   const issues = []
   if (scriptFile.test(file)) {
-    for (const directive of newEntries(suppressedHookChecks(before), suppressedHookChecks(after))) {
+    for (const directive of newEntries(
+      suppressedHookChecks(before, file),
+      suppressedHookChecks(after, file)
+    )) {
       issues.push('New hook lint suppression: ' + directive)
     }
   }
@@ -155,7 +179,7 @@ function run(base, head) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   const [, , base, head = 'HEAD'] = process.argv
   if (!base) throw new Error('Usage: pnpm check:diff-policy <base> [head]')
   run(base, head)

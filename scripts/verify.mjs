@@ -1,8 +1,9 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 
+import { isMain } from './is-main.mjs'
 import { readSourceGraph } from './source-graph.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -62,9 +63,28 @@ function sourceFiles(dir) {
   return files
 }
 
+// Worker suites that call endpoints of several domains over HTTP, so no import
+// ties them to the API files they exercise: any API change runs them.
+export const crossDomainSuites = [
+  'client-reads',
+  'coordinator',
+  'invitation-policy',
+  'jobs',
+  'realtime',
+  'realtime-hibernation',
+].map((name) => `worker/test/${name}.test.ts`)
+
+// Worker suites that exercise the Worker's own routing, email queues or
+// static assets, which only changes to worker/, backend/shared or
+// configuration reach, and those run every suite.
+export const fullRunOnlySuites = ['branding-assets', 'email-dlq', 'page-gate'].map(
+  (name) => `worker/test/${name}.test.ts`
+)
+
 function domainTests(changed) {
   const files = sourceFiles('backend/api/src')
-  const graph = readSourceGraph(root, { files })
+  const suiteFiles = sourceFiles('worker/test')
+  const graph = readSourceGraph(root, { files: [...files, ...suiteFiles] })
   const routes = files.filter((file) => file.startsWith(routeDir) && !file.endsWith('/types.ts'))
   const suites = new Set()
 
@@ -78,6 +98,10 @@ function domainTests(changed) {
     }
     const matching = routes.filter((route) => reaches(path.join(root, route)))
     if (!matching.length) return []
+    // Suites that import the changed module, such as daily-profit's handler.
+    for (const suite of suiteFiles.filter(workerSuite)) {
+      if (reaches(path.join(root, suite))) suites.add(suite)
+    }
     for (const route of matching) {
       const domain = path.basename(route, '.ts')
       const suite = 'worker/test/' + (domain === 'manalinks' ? 'transfers' : domain) + '.test.ts'
@@ -178,11 +202,14 @@ export function affectedPlan(files, chooseDomains = domainTests) {
     add('lint:typed', 'checks scoped Worker or backend promises')
   if (files.length) add('format:check', 'check formatting')
   if (changes.length) add('check:architecture', 'check resolved import boundaries and cycles')
+  if (changes.some((file) => sourcePath.test(file)))
+    add('check:dead-code', 'a change can leave an export or file without a use')
   if (common) add('test:common', 'common changed')
   if (common || shared || scheduler || migrations || api)
     add('test:backend', 'backend or a dependency changed')
   if (common || web || client) add('test:web', 'web or a client dependency changed')
-  if (scripts) add('test:scripts', 'check scripts changed')
+  if (scripts || common || shared || api || scheduler || worker)
+    add('test:scripts', 'check scripts, or the sources the coordination check reads, changed')
   if (installer) add('test:installer', 'installer changed')
   if (common || shared || scheduler || migrations || worker || api) {
     const workerPaths = changes.filter((file) => file.startsWith('worker/'))
@@ -197,7 +224,8 @@ export function affectedPlan(files, chooseDomains = domainTests) {
       add('test:worker', 'shared changes can affect every Worker domain')
     } else {
       const resolved = api ? chooseDomains(apiPaths) : []
-      const suites = [...new Set([...resolved, ...workerPaths])].sort()
+      const crossDomain = resolved.length ? crossDomainSuites : []
+      const suites = [...new Set([...resolved, ...crossDomain, ...workerPaths])].sort()
       if (api && !resolved.length)
         add('test:worker', 'API impact could not be mapped to route domains')
       else add('test:worker', 'matching Worker domain or changed Worker test', ...suites)
@@ -310,6 +338,6 @@ function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   main()
 }

@@ -25,6 +25,37 @@ test('rejects missing classes and modifications to old migrations', () => {
   ).toThrow('unique')
 })
 
+test('requires a migration for every bound durable object class', () => {
+  const bind = (...names) => ({
+    durable_objects: { bindings: names.map((class_name) => ({ class_name })) },
+  })
+  const withNew = (...later) => ({ migrations: [oldMigration, ...later] })
+  const check = (config) => () => checkConfig(config, base, new Set(['Realtime', 'Other', 'Next']))
+
+  expect(check({ ...bind('Realtime', 'Other'), ...withNew() })).toThrow('Other')
+  expect(
+    check({ ...bind('Realtime'), ...withNew({ tag: 'v2', deleted_classes: ['Realtime'] }) })
+  ).toThrow('Realtime')
+  expect(
+    check({
+      ...bind('Next'),
+      ...withNew({ tag: 'v2', renamed_classes: [{ from: 'Realtime', to: 'Next' }] }),
+    })
+  ).not.toThrow()
+  expect(
+    check({
+      ...bind('Next'),
+      ...withNew({ tag: 'v2', renamed_classes: [{ from: 'Missing', to: 'Next' }] }),
+    })
+  ).toThrow('Missing')
+  expect(
+    check({
+      durable_objects: { bindings: [{ class_name: 'Elsewhere', script_name: 'other-worker' }] },
+      ...withNew(),
+    })
+  ).not.toThrow()
+})
+
 test('compares binding kinds and recognizes explicitly optional runtime vars', () => {
   const handwritten = new Map([
     ['EMAIL_DELIVERY', { kind: 'string', optional: true }],

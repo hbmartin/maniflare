@@ -2,10 +2,12 @@ import { execFileSync } from 'node:child_process'
 import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
 
 import ts from 'typescript'
+
+import { isMain } from './is-main.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 
@@ -13,8 +15,13 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 // worker/test/env.d.ts and never participate in the production type check.
 const optionalRuntimeVars = new Set(['EMAIL_DELIVERY', 'GIPHY_KEY', 'UNSUBSCRIBE_SIGNING_KEY'])
 
+// A binding with script_name names another Worker's class, which this one
+// neither exports nor migrates.
+const ownBindings = (config) =>
+  (config.durable_objects?.bindings ?? []).filter((binding) => !binding.script_name)
+
 const configuredClasses = (config) => [
-  ...(config.durable_objects?.bindings ?? []).map((binding) => binding.class_name),
+  ...ownBindings(config).map((binding) => binding.class_name),
   ...(config.workflows ?? []).map((workflow) => workflow.class_name),
 ]
 
@@ -32,6 +39,35 @@ export function checkConfig(config, base, exports) {
     throw new Error(
       'Existing Durable Object migrations must remain an exact prefix. Append a new migration.'
     )
+
+  // Cloudflare refuses a deploy that binds a class no migration created, and
+  // Wrangler only warns when there are no migrations at all. Workers Builds
+  // applies D1 migrations before it deploys, so that would upgrade the
+  // database under the old Worker.
+  const live = liveClasses(migrations)
+  for (const binding of ownBindings(config)) {
+    if (!live.has(binding.class_name))
+      throw new Error(
+        `Durable Object ${binding.class_name} has no migration that creates it. Append one.`
+      )
+  }
+}
+
+function liveClasses(migrations) {
+  const live = new Set()
+  for (const migration of migrations) {
+    for (const name of migration.new_classes ?? []) live.add(name)
+    for (const name of migration.new_sqlite_classes ?? []) live.add(name)
+    for (const { from, to } of migration.renamed_classes ?? []) {
+      if (!live.has(from))
+        throw new Error(`Migration ${migration.tag} renames ${from}, which no earlier one created.`)
+      live.delete(from)
+      live.add(to)
+    }
+    for (const { to } of migration.transferred_classes ?? []) live.add(to)
+    for (const name of migration.deleted_classes ?? []) live.delete(name)
+  }
+  return live
 }
 
 export function checkBindings(generated, handwritten) {
@@ -205,7 +241,7 @@ function verify(baseRef) {
   }
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+if (isMain(import.meta.url)) {
   try {
     const { values } = parseArgs({ options: { base: { type: 'string' } } })
     verify(values.base)
