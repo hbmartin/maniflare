@@ -29,31 +29,14 @@ function cached<F>(
 }
 
 // `locale` undefined means the runtime's default locale, as in toLocaleString.
-export function numberFormat(
-  locale: string | undefined,
-  options?: Intl.NumberFormatOptions
-) {
-  return cached(
-    numberFormats,
-    locale,
-    options,
-    () => new Intl.NumberFormat(locale, options)
-  )
+export function numberFormat(locale: string | undefined, options?: Intl.NumberFormatOptions) {
+  return cached(numberFormats, locale, options, () => new Intl.NumberFormat(locale, options))
 }
 
-export function dateTimeFormat(
-  locale: string | undefined,
-  options?: Intl.DateTimeFormatOptions
-) {
+export function dateTimeFormat(locale: string | undefined, options?: Intl.DateTimeFormatOptions) {
   // The runtime timezone can change while a browser tab stays open.
-  if (options?.timeZone === undefined)
-    return new Intl.DateTimeFormat(locale, options)
-  return cached(
-    dateTimeFormats,
-    locale,
-    options,
-    () => new Intl.DateTimeFormat(locale, options)
-  )
+  if (options?.timeZone === undefined) return new Intl.DateTimeFormat(locale, options)
+  return cached(dateTimeFormats, locale, options, () => new Intl.DateTimeFormat(locale, options))
 }
 
 export function getLocalTimezone() {

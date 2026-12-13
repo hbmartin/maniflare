@@ -1,8 +1,5 @@
 import { DAY_MS } from 'common/util/time'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import { log } from 'shared/utils'
 
 import { buildArray } from 'common/util/array'
@@ -76,9 +73,7 @@ export async function updateCreatorMetricsCore() {
     id,
     creatorTraders: {
       ...traders,
-      allTime:
-        creatorPortfolioUpdates.find((c) => c.user_id === id)?.unique_bettors ??
-        0,
+      allTime: creatorPortfolioUpdates.find((c) => c.user_id === id)?.unique_bettors ?? 0,
     },
   }))
   const chunkSize = 50
@@ -89,14 +84,8 @@ export async function updateCreatorMetricsCore() {
       creatorPortfolioUpdates.length > 0 &&
         bulkInsert(pg, 'creator_portfolio_history', creatorPortfolioUpdates)
           .catch((e) => log.error('Error inserting user portfolio history', e))
-          .then(() =>
-            log('Finished creating Supabase portfolio history entries...')
-          ),
-      Promise.all(
-        userUpdateChunks.map(async (chunk) =>
-          bulkUpdateData(pg, 'users', chunk)
-        )
-      )
+          .then(() => log('Finished creating Supabase portfolio history entries...')),
+      Promise.all(userUpdateChunks.map(async (chunk) => bulkUpdateData(pg, 'users', chunk)))
         .catch((e) => log.error('Error bulk writing user updates', e))
         .then(() => log('Committed Firestore writes.'))
     )
@@ -114,9 +103,7 @@ const getPeriodTradersByUserId = async (
 ) => {
   log('Loading creator trader counts...')
   const [yesterdayTraders, weeklyTraders, monthlyTraders] = await Promise.all(
-    [yesterday, weekAgo, monthAgo].map((t) =>
-      getCreatorTraders(pg, activeUserIds, t)
-    )
+    [yesterday, weekAgo, monthAgo].map((t) => getCreatorTraders(pg, activeUserIds, t))
   )
   log(`Loaded creator trader counts.`)
   return Object.fromEntries(
@@ -131,11 +118,7 @@ const getPeriodTradersByUserId = async (
   )
 }
 
-const getCreatorTraders = async (
-  pg: SupabaseDirectClient,
-  userIds: string[],
-  since: number
-) => {
+const getCreatorTraders = async (pg: SupabaseDirectClient, userIds: string[], since: number) => {
   // Drive from the creators' contracts so we only read trades on those
   // contracts, rather than materializing every recent trade on the site.
   return Object.fromEntries(

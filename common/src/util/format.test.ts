@@ -1,11 +1,7 @@
 import { describe, it, expect } from 'vitest'
 
 import { ENV_CONFIG } from '../envs/constants'
-import {
-  formatMoneyNumberUSLocale,
-  formatMoneyPrecise,
-  formatNumber,
-} from './format'
+import { formatMoneyNumberUSLocale, formatMoneyPrecise, formatNumber } from './format'
 
 describe('formatMoneyPrecise', () => {
   const mana = ENV_CONFIG.moneyMoniker

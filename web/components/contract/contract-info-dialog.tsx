@@ -37,12 +37,8 @@ export const Stats = (props: {
 }) => {
   const { contract, user, onRequestCreatorBan } = props
   const { creatorId } = contract
-  const shouldAnswersSumToOne = isMultiCpmm(contract)
-    ? contract.shouldAnswersSumToOne
-    : false
-  const addAnswersMode = isMultiCpmm(contract)
-    ? contract.addAnswersMode
-    : 'DISABLED'
+  const shouldAnswersSumToOne = isMultiCpmm(contract) ? contract.shouldAnswersSumToOne : false
+  const addAnswersMode = isMultiCpmm(contract) ? contract.addAnswersMode : 'DISABLED'
 
   const hideAdvanced = !user
   const isDev = useDev()
@@ -57,9 +53,7 @@ export const Stats = (props: {
   const addAnswersPossible =
     isMulti && (shouldAnswersSumToOne ? addAnswersMode !== 'DISABLED' : true)
   const creatorOnly = isMulti && addAnswersMode === 'ONLY_CREATOR'
-  const wasUnlistedByCreator = contract.unlistedById
-    ? contract.unlistedById === creatorId
-    : false
+  const wasUnlistedByCreator = contract.unlistedById ? contract.unlistedById === creatorId : false
 
   const {
     createdTime,
@@ -77,14 +71,14 @@ export const Stats = (props: {
     outcomeType === 'BINARY'
       ? 'YES / NO'
       : outcomeType === 'MULTIPLE_CHOICE'
-      ? 'Multiple choice'
-      : outcomeType === 'BOUNTIED_QUESTION'
-      ? 'Bounty'
-      : outcomeType === 'POLL'
-      ? 'Poll'
-      : outcomeType === 'PSEUDO_NUMERIC' || outcomeType === 'NUMBER'
-      ? 'Numeric'
-      : outcomeType.toLowerCase()
+        ? 'Multiple choice'
+        : outcomeType === 'BOUNTIED_QUESTION'
+          ? 'Bounty'
+          : outcomeType === 'POLL'
+            ? 'Poll'
+            : outcomeType === 'PSEUDO_NUMERIC' || outcomeType === 'NUMBER'
+              ? 'Numeric'
+              : outcomeType.toLowerCase()
 
   const mechanismDisplay =
     mechanism === 'cpmm-1'
@@ -93,27 +87,25 @@ export const Stats = (props: {
           desc: `Each YES share is worth ${ENV_CONFIG.moneyMoniker}1 if YES wins`,
         }
       : isMultiCpmm(contract)
-      ? contract.shouldAnswersSumToOne
-        ? {
-            label: 'Dependent',
-            desc: `Each share in an outcome is worth ${ENV_CONFIG.moneyMoniker}1 if it is chosen. Only one outcome can be chosen`,
-          }
-        : {
-            label: 'Independent',
-            desc: `Each answer is a separate binary contract with shares worth ${ENV_CONFIG.moneyMoniker}1 if chosen. Any number of answers can be chosen`,
-          }
-      : mechanism == 'none'
-      ? undefined
-      : { label: 'Mistake', desc: "Likely one of Austin's bad ideas" }
+        ? contract.shouldAnswersSumToOne
+          ? {
+              label: 'Dependent',
+              desc: `Each share in an outcome is worth ${ENV_CONFIG.moneyMoniker}1 if it is chosen. Only one outcome can be chosen`,
+            }
+          : {
+              label: 'Independent',
+              desc: `Each answer is a separate binary contract with shares worth ${ENV_CONFIG.moneyMoniker}1 if chosen. Any number of answers can be chosen`,
+            }
+        : mechanism == 'none'
+          ? undefined
+          : { label: 'Mistake', desc: "Likely one of Austin's bad ideas" }
 
   const isBettingContract = contract.mechanism !== 'none'
   const drizzler = mechanism === 'cpmm-1' || isMultiCpmm(contract)
   const drizzled = drizzler
     ? contract.totalLiquidity -
       (contract.subsidyPool ?? 0) -
-      ('answers' in contract
-        ? sumBy(contract.answers, (a) => a.subsidyPool ?? 0)
-        : 0)
+      ('answers' in contract ? sumBy(contract.answers, (a) => a.subsidyPool ?? 0) : 0)
     : 0
 
   return (
@@ -126,8 +118,7 @@ export const Stats = (props: {
             {mechanismDisplay && (
               <>
                 <div className="mx-1 select-none">&middot;</div>
-                {mechanismDisplay.label}{' '}
-                <InfoTooltip text={mechanismDisplay.desc} />
+                {mechanismDisplay.label} <InfoTooltip text={mechanismDisplay.desc} />
               </>
             )}
           </td>
@@ -142,8 +133,7 @@ export const Stats = (props: {
           <>
             <tr>
               <td>
-                Total bounty{' '}
-                <InfoTooltip text="The total bounty the creator has put up" />
+                Total bounty <InfoTooltip text="The total bounty the creator has put up" />
               </td>
               <td>
                 <MoneyDisplay amount={contract.totalBounty} />
@@ -160,22 +150,18 @@ export const Stats = (props: {
           </>
         )}
 
-        {closeTime &&
-          (isBettingContract ||
-            contract.outcomeType == 'BOUNTIED_QUESTION') && (
-            <tr>
-              <td>Question close{closeTime > Date.now() ? 's' : 'd'}</td>
+        {closeTime && (isBettingContract || contract.outcomeType == 'BOUNTIED_QUESTION') && (
+          <tr>
+            <td>Question close{closeTime > Date.now() ? 's' : 'd'}</td>
 
-              <td>
-                {!closeTime ||
-                dayjs(closeTime).isAfter(
-                  dayjs(contract.createdTime).add(dayjs.duration(900, 'year'))
-                )
-                  ? 'Never'
-                  : formatTimeWithTimezone(closeTime)}
-              </td>
-            </tr>
-          )}
+            <td>
+              {!closeTime ||
+              dayjs(closeTime).isAfter(dayjs(contract.createdTime).add(dayjs.duration(900, 'year')))
+                ? 'Never'
+                : formatTimeWithTimezone(closeTime)}
+            </td>
+          </tr>
+        )}
 
         {resolutionTime && isBettingContract && (
           <tr>
@@ -239,14 +225,12 @@ export const Stats = (props: {
                   text={
                     mechanism === 'cpmm-1' ? (
                       <>
-                        Log-odds change between a{' '}
-                        <MoneyDisplay amount={ELASTICITY_BET_AMOUNT} />{' '}
+                        Log-odds change between a <MoneyDisplay amount={ELASTICITY_BET_AMOUNT} />{' '}
                         {TRADED_TERM} on YES and NO
                       </>
                     ) : (
                       <>
-                        Log-odds change from a{' '}
-                        <MoneyDisplay amount={ELASTICITY_BET_AMOUNT} />{' '}
+                        Log-odds change from a <MoneyDisplay amount={ELASTICITY_BET_AMOUNT} />{' '}
                         {TRADED_TERM}
                       </>
                     )
@@ -296,28 +280,20 @@ export const Stats = (props: {
                     Math.round(contract.pool.YES)
                   )} YES, ${formatWithCommas(Math.round(contract.pool.NO))} NO`
                 : mechanism === 'cpmm-1' && outcomeType === 'PSEUDO_NUMERIC'
-                ? `${formatWithCommas(
-                    Math.round(contract.pool.YES)
-                  )} HIGHER, ${formatWithCommas(
-                    Math.round(contract.pool.NO)
-                  )} LOWER`
-                : contractPool(contract)}
+                  ? `${formatWithCommas(Math.round(contract.pool.YES))} HIGHER, ${formatWithCommas(
+                      Math.round(contract.pool.NO)
+                    )} LOWER`
+                  : contractPool(contract)}
             </td>
           </tr>
         )}
         {addAnswersPossible && (isCreator || isAdmin || isMod) && (
           <tr className={clsx(modOverridesCreator && 'bg-purple-500/30')}>
             <td className={clsx(modOverridesCreator && MOD_ACTION_TEXT_CLASS)}>
-              {modOverridesCreator && (
-                <ModActionBadge className="mr-1 inline align-middle" />
-              )}
+              {modOverridesCreator && <ModActionBadge className="mr-1 inline align-middle" />}
               Creator only{' '}
               <InfoTooltip
-                text={
-                  creatorOnly
-                    ? 'Only creator can add answers'
-                    : 'Anyone can add answers'
-                }
+                text={creatorOnly ? 'Only creator can add answers' : 'Anyone can add answers'}
               />
             </td>
             <td>
@@ -339,15 +315,11 @@ export const Stats = (props: {
         {!hideAdvanced && (
           <tr className={clsx(modOverridesCreator && 'bg-purple-500/30')}>
             <td className={clsx(modOverridesCreator && MOD_ACTION_TEXT_CLASS)}>
-              {modOverridesCreator && (
-                <ModActionBadge className="mr-1 inline align-middle" />
-              )}
-              🔎 Publicly listed{' '}
+              {modOverridesCreator && <ModActionBadge className="mr-1 inline align-middle" />}🔎
+              Publicly listed{' '}
               <InfoTooltip
                 text={
-                  isPublic
-                    ? 'Visible on home page and search results'
-                    : 'Only visible via link'
+                  isPublic ? 'Visible on home page and search results' : 'Only visible via link'
                 }
               />
             </td>
@@ -370,11 +342,8 @@ export const Stats = (props: {
         {!hideAdvanced && isBettingContract && (
           <tr className={clsx(isMod && 'bg-purple-500/30')}>
             <td className={clsx(isMod && MOD_ACTION_TEXT_CLASS)}>
-              {isMod && <ModActionBadge className="mr-1 inline align-middle" />}
-              🏆 Ranked{' '}
-              <InfoTooltip
-                text={'Profit from this market count towards leagues'}
-              />
+              {isMod && <ModActionBadge className="mr-1 inline align-middle" />}🏆 Ranked{' '}
+              <InfoTooltip text={'Profit from this market count towards leagues'} />
             </td>
             <td>
               <CheckOrSwitch
@@ -389,15 +358,11 @@ export const Stats = (props: {
                       remove: on,
                     }),
                     {
-                      loading: `${
-                        on ? 'Removing' : 'Adding'
-                      } question to the unranked topic...`,
+                      loading: `${on ? 'Removing' : 'Adding'} question to the unranked topic...`,
                       success: `Successfully ${
                         on ? 'removed' : 'added'
                       } question to the unranked topic!`,
-                      error: `Error ${
-                        on ? 'removing' : 'adding'
-                      } topic. Try again?`,
+                      error: `Error ${on ? 'removing' : 'adding'} topic. Try again?`,
                     }
                   )
                 }}
@@ -409,10 +374,8 @@ export const Stats = (props: {
         {!hideAdvanced && isBettingContract && (
           <tr className={clsx(modOverridesCreator && 'bg-purple-500/30')}>
             <td className={clsx(modOverridesCreator && MOD_ACTION_TEXT_CLASS)}>
-              {modOverridesCreator && (
-                <ModActionBadge className="mr-1 inline align-middle" />
-              )}
-              🚫 Disable creator betting{' '}
+              {modOverridesCreator && <ModActionBadge className="mr-1 inline align-middle" />}🚫
+              Disable creator betting{' '}
               <InfoTooltip
                 text={
                   'Prevent the creator from placing bets on this market. This cannot be undone except by a moderator or admin.'
@@ -452,13 +415,9 @@ export const Stats = (props: {
         {!hideAdvanced && contract.outcomeType === 'DATE' && (
           <tr className={clsx(modOverridesCreator && 'bg-purple-500/30')}>
             <td className={clsx(modOverridesCreator && MOD_ACTION_TEXT_CLASS)}>
-              {modOverridesCreator && (
-                <ModActionBadge className="mr-1 inline align-middle" />
-              )}
-              🕒 Clock mode{' '}
-              <InfoTooltip
-                text={'Display date as a clock instead of the default view'}
-              />
+              {modOverridesCreator && <ModActionBadge className="mr-1 inline align-middle" />}🕒
+              Clock mode{' '}
+              <InfoTooltip text={'Display date as a clock instead of the default view'} />
             </td>
             <td>
               <CheckOrSwitch
@@ -479,10 +438,7 @@ export const Stats = (props: {
         {(isAdmin || isMod || isDev) && (
           <>
             {(isAdmin || isMod) && (
-              <AdminHomePageScoreAdjustmentRows
-                contract={contract}
-                canEdit={isAdmin || isMod}
-              />
+              <AdminHomePageScoreAdjustmentRows contract={contract} canEdit={isAdmin || isMod} />
             )}
             <tr className="bg-purple-500/30">
               <td className={MOD_ACTION_TEXT_CLASS}>
@@ -514,25 +470,16 @@ export const Stats = (props: {
   )
 }
 
-function AdminHomePageScoreAdjustmentRows(props: {
-  contract: Contract
-  canEdit: boolean
-}) {
+function AdminHomePageScoreAdjustmentRows(props: { contract: Contract; canEdit: boolean }) {
   const { contract, canEdit } = props
-  const [adjustment, setAdjustment] = useState(
-    contract.homePageScoreAdjustment?.toString() ?? ''
-  )
+  const [adjustment, setAdjustment] = useState(contract.homePageScoreAdjustment?.toString() ?? '')
   const [days, setDays] = useState('')
   const [isSaving, setIsSaving] = useState(false)
 
   useEffect(() => {
     setAdjustment(contract.homePageScoreAdjustment?.toString() ?? '')
     setDays('')
-  }, [
-    contract.homePageScoreAdjustment,
-    contract.homePageScoreAdjustmentExpiresAt,
-    contract.id,
-  ])
+  }, [contract.homePageScoreAdjustment, contract.homePageScoreAdjustmentExpiresAt, contract.id])
 
   const saveAdjustment = async () => {
     const parsedAdjustment = Number(adjustment)
@@ -548,11 +495,7 @@ function AdminHomePageScoreAdjustmentRows(props: {
       return
     }
 
-    if (
-      days.trim() === '' ||
-      !Number.isInteger(parsedDays) ||
-      parsedDays <= 0
-    ) {
+    if (days.trim() === '' || !Number.isInteger(parsedDays) || parsedDays <= 0) {
       toast.error('Duration must be a positive whole number of days.')
       return
     }
@@ -598,8 +541,7 @@ function AdminHomePageScoreAdjustmentRows(props: {
   const expiresAt = contract.homePageScoreAdjustmentExpiresAt
   const hasValidExpiry = expiresAt !== undefined && Number.isFinite(expiresAt)
   const hasActiveAdjustment =
-    contract.homePageScoreAdjustment !== undefined &&
-    (!hasValidExpiry || expiresAt > Date.now())
+    contract.homePageScoreAdjustment !== undefined && (!hasValidExpiry || expiresAt > Date.now())
 
   return (
     <>
@@ -629,9 +571,7 @@ function AdminHomePageScoreAdjustmentRows(props: {
               {hasActiveAdjustment ? (
                 <span>
                   {contract.homePageScoreAdjustment?.toFixed(3)}
-                  {hasValidExpiry
-                    ? ` until ${formatTimeWithTimezone(expiresAt)}`
-                    : ''}
+                  {hasValidExpiry ? ` until ${formatTimeWithTimezone(expiresAt)}` : ''}
                 </span>
               ) : contract.homePageScoreAdjustment !== undefined ? (
                 <span>
@@ -692,11 +632,7 @@ function AdminHomePageScoreAdjustmentRows(props: {
               </button>
               <button
                 type="button"
-                disabled={
-                  isSaving ||
-                  !canEdit ||
-                  contract.homePageScoreAdjustment === undefined
-                }
+                disabled={isSaving || !canEdit || contract.homePageScoreAdjustment === undefined}
                 onClick={clearAdjustment}
                 className="border-ink-300 text-ink-700 hover:bg-canvas-50 disabled:text-ink-400 w-full rounded-md border px-3 py-2 text-sm font-medium sm:w-auto"
               >
@@ -704,8 +640,7 @@ function AdminHomePageScoreAdjustmentRows(props: {
               </button>
             </div>
             <div className="text-ink-600 max-w-sm text-sm">
-              Negative values derank the market on home. Positive values boost
-              it.
+              Negative values derank the market on home. Positive values boost it.
             </div>
           </div>
         </td>
@@ -722,12 +657,7 @@ export const CheckOrSwitch = (props: {
 }) => {
   const { on, setOn, canToggle, disabled } = props
   return canToggle ? (
-    <ShortToggle
-      className="align-middle"
-      disabled={disabled}
-      on={on}
-      setOn={setOn}
-    />
+    <ShortToggle className="align-middle" disabled={disabled} on={on} setOn={setOn} />
   ) : on ? (
     <>✅</>
   ) : (
@@ -747,11 +677,7 @@ export function ContractInfoDialog(props: {
   const [showCreatorBanConfirm, setShowCreatorBanConfirm] = useState(false)
 
   return (
-    <Modal
-      open={open}
-      setOpen={setOpen}
-      className="bg-canvas-0 flex flex-col gap-4 rounded p-6"
-    >
+    <Modal open={open} setOpen={setOpen} className="bg-canvas-0 flex flex-col gap-4 rounded p-6">
       <Stats
         contract={contract}
         user={user}
@@ -765,9 +691,7 @@ export function ContractInfoDialog(props: {
         </Row>
       )}
 
-      {(isAdmin || isTrusted) && (
-        <SuperBanControl userId={contract.creatorId} />
-      )}
+      {(isAdmin || isTrusted) && <SuperBanControl userId={contract.creatorId} />}
 
       <Modal
         open={showCreatorBanConfirm}
@@ -775,20 +699,14 @@ export function ContractInfoDialog(props: {
         className="bg-canvas-0 rounded-lg"
       >
         <Col className="gap-4 p-6">
-          <h3 className="text-ink-1000 text-lg font-semibold">
-            Block yourself from betting?
-          </h3>
+          <h3 className="text-ink-1000 text-lg font-semibold">Block yourself from betting?</h3>
           <p className="text-ink-700 text-sm">
-            You are about to block yourself from betting on this market. This
-            action <strong>cannot be undone</strong> except by a moderator or
-            admin. Your existing limit orders will be cancelled and you will not
-            be able to buy or sell any shares.
+            You are about to block yourself from betting on this market. This action{' '}
+            <strong>cannot be undone</strong> except by a moderator or admin. Your existing limit
+            orders will be cancelled and you will not be able to buy or sell any shares.
           </p>
           <Row className="justify-end gap-2">
-            <Button
-              color="gray"
-              onClick={() => setShowCreatorBanConfirm(false)}
-            >
+            <Button color="gray" onClick={() => setShowCreatorBanConfirm(false)}>
               Cancel
             </Button>
             <Button

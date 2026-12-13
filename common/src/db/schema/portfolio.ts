@@ -1,10 +1,4 @@
-import {
-  index,
-  integer,
-  real,
-  sqliteTable,
-  text,
-} from 'drizzle-orm/sqlite-core'
+import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
 import { nowMs } from './helpers'
 
@@ -25,34 +19,28 @@ export const userPortfolioHistory = sqliteTable(
   (t) => [index('user_portfolio_history_user_ts').on(t.userId, t.ts)]
 )
 
-export const userPortfolioHistoryLatest = sqliteTable(
-  'user_portfolio_history_latest',
-  {
-    userId: text('user_id').primaryKey(),
-    ts: integer('ts').notNull(),
-    balance: real('balance').notNull(),
-    investmentValue: real('investment_value').notNull(),
-    totalDeposits: real('total_deposits').notNull(),
-    loanTotal: real('loan_total'),
-    profit: real('profit'),
-    lastCalculated: integer('last_calculated').notNull(),
-  }
-)
+export const userPortfolioHistoryLatest = sqliteTable('user_portfolio_history_latest', {
+  userId: text('user_id').primaryKey(),
+  ts: integer('ts').notNull(),
+  balance: real('balance').notNull(),
+  investmentValue: real('investment_value').notNull(),
+  totalDeposits: real('total_deposits').notNull(),
+  loanTotal: real('loan_total'),
+  profit: real('profit'),
+  lastCalculated: integer('last_calculated').notNull(),
+})
 
 // Rows moved out of user_portfolio_history by downsample-portfolio-history.
-export const userPortfolioHistoryArchive = sqliteTable(
-  'user_portfolio_history_archive',
-  {
-    id: integer('id').primaryKey(),
-    userId: text('user_id').notNull(),
-    ts: integer('ts'),
-    balance: real('balance'),
-    investmentValue: real('investment_value'),
-    totalDeposits: real('total_deposits'),
-    loanTotal: real('loan_total'),
-    profit: real('profit'),
-  }
-)
+export const userPortfolioHistoryArchive = sqliteTable('user_portfolio_history_archive', {
+  id: integer('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  ts: integer('ts'),
+  balance: real('balance'),
+  investmentValue: real('investment_value'),
+  totalDeposits: real('total_deposits'),
+  loanTotal: real('loan_total'),
+  profit: real('profit'),
+})
 
 export const portfoliosProcessed = sqliteTable('portfolios_processed', {
   userId: text('user_id').primaryKey(),

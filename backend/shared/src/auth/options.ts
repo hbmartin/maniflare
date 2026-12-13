@@ -46,8 +46,7 @@ export function authPlugins(send: EmailOTPOptions['sendVerificationOTP']) {
     }),
     apiKey({
       schema: { apikey: { modelName: 'auth_api_key' } },
-      customAPIKeyGetter: (ctx) =>
-        ctx.headers ? apiKeyFromHeaders(ctx.headers) : null,
+      customAPIKeyGetter: (ctx) => (ctx.headers ? apiKeyFromHeaders(ctx.headers) : null),
       enableSessionForAPIKeys: true,
       defaultPrefix: 'mf_',
       rateLimit: { enabled: false },

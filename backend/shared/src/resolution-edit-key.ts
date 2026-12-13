@@ -13,13 +13,9 @@
 // below, so a later resolution of the same answer or market in the same
 // millisecond, which would have the same key, cannot be taken for the one
 // already undone.
-export const getResolutionEditKey = (
-  answerId: string | undefined,
-  resolutionTime: number
-) => `resolution:${answerId ?? 'market'}:${resolutionTime}`
+export const getResolutionEditKey = (answerId: string | undefined, resolutionTime: number) =>
+  `resolution:${answerId ?? 'market'}:${resolutionTime}`
 
 // The key of the edit of a resolution that has been undone.
-export const getUndoneResolutionEditKey = (
-  resolutionEditKey: string,
-  editId: number
-) => `undone:${editId}:${resolutionEditKey}`
+export const getUndoneResolutionEditKey = (resolutionEditKey: string, editId: number) =>
+  `undone:${editId}:${resolutionEditKey}`

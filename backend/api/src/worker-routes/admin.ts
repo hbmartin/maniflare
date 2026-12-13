@@ -11,10 +11,7 @@ import { banuser } from '../ban-user'
 import { getUserBans } from '../get-user-bans'
 import { refreshAllClients } from '../refresh-all-clients'
 import { superBanUser } from '../super-ban-user'
-import {
-  getSystemTradingStatus,
-  toggleSystemTradingStatus,
-} from '../toggle-system-status'
+import { getSystemTradingStatus, toggleSystemTradingStatus } from '../toggle-system-status'
 import type { Handlers } from './types'
 
 // What Admins and Mods do to other Users: roles, Deactivation, mana grants,

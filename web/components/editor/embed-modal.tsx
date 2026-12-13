@@ -39,25 +39,21 @@ const embedPatterns: EmbedPattern[] = [
   },
   {
     regex: /^https?:\/\/www\.youtube\.com\/watch\?v=([^&]+)/,
-    rewrite: (id) =>
-      `<iframe src="https://www.youtube.com/embed/${id}"></iframe>`,
+    rewrite: (id) => `<iframe src="https://www.youtube.com/embed/${id}"></iframe>`,
   },
   // Also rewrite youtube links like `https://youtu.be/IOlKZDgyQRQ`
   {
     regex: /^https?:\/\/youtu\.be\/([^&]+)/,
-    rewrite: (id) =>
-      `<iframe src="https://www.youtube.com/embed/${id}"></iframe>`,
+    rewrite: (id) => `<iframe src="https://www.youtube.com/embed/${id}"></iframe>`,
   },
   {
     regex: /^https?:\/\/www\.metaculus\.com\/questions\/(\d+)/,
-    rewrite: (id) =>
-      `<iframe src="https://www.metaculus.com/questions/embed/${id}"></iframe>`,
+    rewrite: (id) => `<iframe src="https://www.metaculus.com/questions/embed/${id}"></iframe>`,
   },
   // Metaforecast: https://metaforecast.org/questions/kalshi-1ca58f9a-a299-4d69-9984-c11001b130c8
   {
     regex: /^https?:\/\/metaforecast\.org\/questions\/([^\/]+)/,
-    rewrite: (id) =>
-      `<iframe src="https://metaforecast.org/questions/embed/${id}"></iframe>`,
+    rewrite: (id) => `<iframe src="https://metaforecast.org/questions/embed/${id}"></iframe>`,
   },
   {
     regex: /^(https?:\/\/www\.figma\.com\/(?:file|proto)\/[^\/]+\/[^\/]+)/,
@@ -67,14 +63,12 @@ const embedPatterns: EmbedPattern[] = [
   {
     // Strawpoll: https://strawpoll.com/polls/PbZqoPJelnN
     regex: /^https?:\/\/strawpoll\.com\/polls\/(\w+)/,
-    rewrite: (id) =>
-      `<iframe src="https://strawpoll.com/embed/polls/${id}"></iframe>`,
+    rewrite: (id) => `<iframe src="https://strawpoll.com/embed/polls/${id}"></iframe>`,
   },
   {
     // Tiktok: https://www.tiktok.com/@tiktok/video/6959980000000000001
     regex: /^https?:\/\/www\.tiktok\.com\/@[^\/]+\/video\/(\d+)/,
-    rewrite: (id) =>
-      `<iframe src="https://www.tiktok.com/embed/v2/${id}"></iframe>`,
+    rewrite: (id) => `<iframe src="https://www.tiktok.com/embed/v2/${id}"></iframe>`,
   },
   {
     // FRED: https://fred.stlouisfed.org/graph/?g=1dyEg
@@ -90,8 +84,7 @@ function isAllowedDomain(url: string) {
   try {
     const { hostname } = new URL(url)
     return allowedDomains.some(
-      (allowedDomain) =>
-        hostname === allowedDomain || hostname.endsWith('.' + allowedDomain)
+      (allowedDomain) => hostname === allowedDomain || hostname.endsWith('.' + allowedDomain)
     )
   } catch {
     return false
@@ -129,10 +122,7 @@ export function EmbedModal(props: {
   return (
     <Modal open={open} setOpen={setOpen}>
       <Col className="bg-canvas-0 gap-2 rounded p-6">
-        <label
-          htmlFor="embed"
-          className="text-ink-700 block text-sm font-medium"
-        >
+        <label htmlFor="embed" className="text-ink-700 block text-sm font-medium">
           Embed a YouTube video or page, or link an X post
         </label>
         <input

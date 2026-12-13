@@ -1,29 +1,18 @@
 import { convertPrivateUser } from 'common/db/convert'
-import {
-  CommentNotificationData,
-  Notification,
-  NotificationReason,
-} from 'common/notification'
+import { CommentNotificationData, Notification, NotificationReason } from 'common/notification'
 import { User } from 'common/user'
 import { Contract } from 'common/contract'
 import { log } from 'shared/utils'
 import { uniq } from 'lodash'
 import { removeUndefinedProps } from 'common/util/object'
-import {
-  sendBulkEmails,
-  getNewCommentEmail,
-  EmailAndTemplateEntry,
-} from '../emails'
+import { sendBulkEmails, getNewCommentEmail, EmailAndTemplateEntry } from '../emails'
 import {
   getNotificationDestinationsForUser,
   notification_destination_types,
   userIsBlocked,
 } from 'common/user-notification-preferences'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  getUniqueBettorIds,
-  getUniqueVoterIds,
-} from 'shared/supabase/contracts'
+import { getUniqueBettorIds, getUniqueVoterIds } from 'shared/supabase/contracts'
 import { bulkInsertNotifications } from 'shared/supabase/notifications'
 import { nanoid } from 'common/util/random'
 import { replied_users_info } from 'shared/create-notification'
@@ -47,10 +36,7 @@ export const createCommentOnContractNotification = async (
 
   const pg = createSupabaseDirectClient()
 
-  const usersToReceivedNotifications: Record<
-    string,
-    notification_destination_types[]
-  > = {}
+  const usersToReceivedNotifications: Record<string, notification_destination_types[]> = {}
 
   const followerIds = await pg.map(
     `select follow_id from contract_follows where contract_id = $1`,
@@ -121,24 +107,17 @@ export const createCommentOnContractNotification = async (
   )
   const privateUserMap = new Map(privateUsers.map((user) => [user.id, user]))
 
-  const sendNotificationsIfSettingsPermit = async (
-    userId: string,
-    reason: NotificationReason
-  ) => {
+  const sendNotificationsIfSettingsPermit = async (userId: string, reason: NotificationReason) => {
     const privateUser = privateUserMap.get(userId)
     if (
       !privateUser ||
       sourceUser.id == userId ||
       userIsBlocked(privateUser, sourceUser.id) ||
-      (!followerIds.some((id) => id === userId) &&
-        !needNotFollowContractReasons.includes(reason))
+      (!followerIds.some((id) => id === userId) && !needNotFollowContractReasons.includes(reason))
     )
       return
 
-    const { sendToBrowser, sendToEmail } = getNotificationDestinationsForUser(
-      privateUser,
-      reason
-    )
+    const { sendToBrowser, sendToEmail } = getNotificationDestinationsForUser(privateUser, reason)
 
     const receivedNotifications = usersToReceivedNotifications[userId] ?? []
 
@@ -197,26 +176,17 @@ export const createCommentOnContractNotification = async (
     )
   }
   log('notifying creator')
-  await sendNotificationsIfSettingsPermit(
-    sourceContract.creatorId,
-    'all_comments_on_my_markets'
-  )
+  await sendNotificationsIfSettingsPermit(sourceContract.creatorId, 'all_comments_on_my_markets')
   log('notifying bettors')
   await Promise.all(
     bettorIds.map(async (userId) =>
-      sendNotificationsIfSettingsPermit(
-        userId,
-        'comment_on_contract_with_users_shares_in'
-      )
+      sendNotificationsIfSettingsPermit(userId, 'comment_on_contract_with_users_shares_in')
     )
   )
   log('notifying followers')
   await Promise.all(
     followerIds.map(async (userId) =>
-      sendNotificationsIfSettingsPermit(
-        userId,
-        'comment_on_contract_you_follow'
-      )
+      sendNotificationsIfSettingsPermit(userId, 'comment_on_contract_you_follow')
     )
   )
   await bulkInsertNotifications(bulkNotifications, pg)

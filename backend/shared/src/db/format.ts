@@ -36,10 +36,7 @@ const SKIPPED = [
 ].join('|')
 // The placeholder is tried first at each position, so `$[name]` is read as a
 // placeholder rather than `[name]` as a quoted identifier.
-const POSITIONAL = new RegExp(
-  `\\$([1-9][0-9]{0,5})(?![0-9])${MODIFIER}|${SKIPPED}`,
-  'g'
-)
+const POSITIONAL = new RegExp(`\\$([1-9][0-9]{0,5})(?![0-9])${MODIFIER}|${SKIPPED}`, 'g')
 const NAMED = new RegExp(
   `\\$(?:\\{${NAME}\\}|\\(${NAME}\\)|<${NAME}>|\\[${NAME}\\]|\\/${NAME}\\/)|${SKIPPED}`,
   'g'
@@ -51,18 +48,13 @@ type Formatter = (value: unknown) => string
 export function format(query: string, values?: unknown): string {
   if (values === undefined) return query
   if (Array.isArray(values)) {
-    return query.replace(
-      POSITIONAL,
-      (match, index?: string, modifier?: string) => {
-        if (index === undefined) return match
-        const i = Number(index)
-        if (i > values.length)
-          throw new Error(
-            `Variable $${i} out of range. Parameters array length: ${values.length}`
-          )
-        return formatterFor(modifier)(resolve(values[i - 1], values))
-      }
-    )
+    return query.replace(POSITIONAL, (match, index?: string, modifier?: string) => {
+      if (index === undefined) return match
+      const i = Number(index)
+      if (i > values.length)
+        throw new Error(`Variable $${i} out of range. Parameters array length: ${values.length}`)
+      return formatterFor(modifier)(resolve(values[i - 1], values))
+    })
   }
   if (isPlainObject(values)) {
     return query.replace(NAMED, (...groups: (string | undefined)[]) => {
@@ -140,8 +132,7 @@ function text(s: string) {
 }
 
 function raw(v: unknown) {
-  if (v == null)
-    throw new Error('Values null/undefined cannot be used as raw text.')
+  if (v == null) throw new Error('Values null/undefined cannot be used as raw text.')
   if (v instanceof SqlFragment) return v.sql
   return typeof v === 'string' ? v : literal(v)
 }
@@ -156,15 +147,13 @@ function openValue(v: unknown) {
 function name(v: unknown): string {
   if (Array.isArray(v)) return v.map(name).join(',')
   if (isPlainObject(v)) return Object.keys(v).map(name).join(',')
-  if (typeof v !== 'string' || !v.trim())
-    throw new Error(`Invalid sql name: ${String(v)}`)
+  if (typeof v !== 'string' || !v.trim()) throw new Error(`Invalid sql name: ${String(v)}`)
   if (v.trim() === '*') return '*'
   return `"${v.replace(/"/g, '""')}"`
 }
 
 function alias(v: unknown) {
-  if (typeof v !== 'string' || !v.trim())
-    throw new Error(`Invalid sql alias: ${String(v)}`)
+  if (typeof v !== 'string' || !v.trim()) throw new Error(`Invalid sql alias: ${String(v)}`)
   return v
     .split('.')
     .map((part) => (SIMPLE_ALIAS.test(part) ? part : name(part)))

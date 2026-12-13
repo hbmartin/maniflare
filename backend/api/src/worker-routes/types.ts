@@ -11,9 +11,7 @@ export function mergeHandlers(domains: Record<string, Handlers>): Handlers {
   for (const [domain, handlers] of Object.entries(domains)) {
     for (const [path, handler] of Object.entries(handlers)) {
       if (path in merged)
-        throw new Error(
-          `Endpoint ${path} is in both ${domainOf[path]} and ${domain}`
-        )
+        throw new Error(`Endpoint ${path} is in both ${domainOf[path]} and ${domain}`)
       merged[path] = handler
       domainOf[path] = domain
     }

@@ -21,15 +21,10 @@ export function CreatorSharePanel(props: { contract: Contract }) {
     <GradientContainer className="mt-4 flex w-full">
       <Col className="w-full gap-4">
         <Row className="flex-wrap items-center gap-2">
-          {contract.outcomeType == 'BOUNTIED_QUESTION' && (
-            <AddBountyButton contract={contract} />
-          )}
+          {contract.outcomeType == 'BOUNTIED_QUESTION' && <AddBountyButton contract={contract} />}
           <ShareLinkButton contract={contract} preferLink={true} />
           <TweetButton
-            tweetText={
-              'I created a question. ' +
-              getShareUrl(contract, contract.creatorUsername)
-            }
+            tweetText={'I created a question. ' + getShareUrl(contract, contract.creatorUsername)}
           />
           {contract.outcomeType == 'BOUNTIED_QUESTION' && (
             <CancelBountyButton contract={contract} />
@@ -53,17 +48,12 @@ export function CreatorSharePanel(props: { contract: Contract }) {
   )
 }
 
-export function NonCreatorSharePanel(props: {
-  contract: Contract
-  children?: React.ReactNode
-}) {
+export function NonCreatorSharePanel(props: { contract: Contract; children?: React.ReactNode }) {
   const { contract, children } = props
 
   return (
     <Row className="my-4 flex-wrap items-center gap-2">
-      {contract.outcomeType == 'BOUNTIED_QUESTION' && (
-        <AddBountyButton contract={contract} />
-      )}
+      {contract.outcomeType == 'BOUNTIED_QUESTION' && <AddBountyButton contract={contract} />}
       {children}
       <ShareLinkButton contract={contract} />
       <TweetButton
@@ -92,12 +82,7 @@ const ShareLinkButton = (props: {
   }
 
   return (
-    <Button
-      color="gray-outline"
-      size="sm"
-      onClick={onClick}
-      className={clsx('gap-1.5', className)}
-    >
+    <Button color="gray-outline" size="sm" onClick={onClick} className={clsx('gap-1.5', className)}>
       <LinkIcon className={'h-4 w-4'} aria-hidden />
       {preferLink ? (
         <span>Link</span>

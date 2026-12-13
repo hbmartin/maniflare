@@ -1,11 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 
 import { DAY_MS } from 'common/util/time'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import { refreshAchievementTables } from './refresh-achievement-tables'
 
 // The refresh's SQL runs on the real D1 schema (node:sqlite with every
@@ -69,12 +65,7 @@ describeSqlite('refreshAchievementTables', () => {
     })
   }
 
-  const league = (
-    userId: string,
-    season: number,
-    division: number,
-    manaEarned: number
-  ) =>
+  const league = (userId: string, season: number, division: number, manaEarned: number) =>
     t.insert('leagues', {
       user_id: userId,
       season,
@@ -84,12 +75,7 @@ describeSqlite('refreshAchievementTables', () => {
     })
 
   let txnCount = 0
-  const txn = (
-    category: string,
-    fromId: string,
-    toId: string,
-    data: object = {}
-  ) =>
+  const txn = (category: string, fromId: string, toId: string, data: object = {}) =>
     t.insert('txns', {
       id: `txn-${txnCount++}`,
       category,
@@ -102,12 +88,7 @@ describeSqlite('refreshAchievementTables', () => {
     })
 
   // Each user's value, rank and percentile for one ranked column, by user id.
-  const ranked = (
-    table: string,
-    value: string,
-    rank: string,
-    percentile: string
-  ) =>
+  const ranked = (table: string, value: string, rank: string, percentile: string) =>
     t.query(
       `select user_id, ${value} as value, ${rank} as rank, ${percentile} as percentile
        from ${table} order by user_id`
@@ -121,8 +102,7 @@ describeSqlite('refreshAchievementTables', () => {
       percentile,
     }))
 
-  const count = (table: string) =>
-    t.query<{ n: number }>(`select count(*) as n from ${table}`)[0].n
+  const count = (table: string) => t.query<{ n: number }>(`select count(*) as n from ${table}`)[0].n
 
   beforeEach(() => {
     t = testDatabase()
@@ -193,12 +173,7 @@ describeSqlite('refreshAchievementTables', () => {
     for (const table of TABLES) expect(count(table)).toBe(4)
 
     expect(
-      ranked(
-        'mv_ach_volume',
-        'total_volume_mana',
-        'volume_rank',
-        'volume_percentile'
-      )
+      ranked('mv_ach_volume', 'total_volume_mana', 'volume_rank', 'volume_percentile')
     ).toEqual(
       rows([
         ['a', 150, 2, 75],
@@ -209,12 +184,7 @@ describeSqlite('refreshAchievementTables', () => {
     )
 
     expect(
-      ranked(
-        'mv_ach_comments',
-        'number_of_comments',
-        'comments_rank',
-        'comments_percentile'
-      )
+      ranked('mv_ach_comments', 'number_of_comments', 'comments_rank', 'comments_percentile')
     ).toEqual(
       rows([
         ['a', 3, 1, 100],
@@ -310,11 +280,7 @@ describeSqlite('refreshAchievementTables', () => {
     const pnl = (column: string, rank: string, percentile: string) =>
       ranked('mv_ach_pnl', column, rank, percentile)
     expect(
-      pnl(
-        'profitable_markets_count',
-        'profitable_markets_rank',
-        'profitable_markets_percentile'
-      )
+      pnl('profitable_markets_count', 'profitable_markets_rank', 'profitable_markets_percentile')
     ).toEqual(
       rows([
         ['a', 1, 1, 100],
@@ -483,9 +449,7 @@ describeSqlite('refreshAchievementTables', () => {
 
   it('replaces the previous rows on the next run', async () => {
     await refreshAchievementTables(t.db)
-    expect(
-      t.query(`select user_id from mv_ach_volume where user_id = 'gone'`)
-    ).toEqual([])
+    expect(t.query(`select user_id from mv_ach_volume where user_id = 'gone'`)).toEqual([])
 
     user('e', 0.1)
     for (let i = 0; i < 4; i++) comment('d')
@@ -493,12 +457,7 @@ describeSqlite('refreshAchievementTables', () => {
 
     for (const table of TABLES) expect(count(table)).toBe(5)
     expect(
-      ranked(
-        'mv_ach_comments',
-        'number_of_comments',
-        'comments_rank',
-        'comments_percentile'
-      )
+      ranked('mv_ach_comments', 'number_of_comments', 'comments_rank', 'comments_percentile')
     ).toEqual(
       rows([
         ['a', 3, 2, 80],
@@ -521,9 +480,7 @@ describeSqlite('refreshAchievementTables', () => {
     )
     await expect(refreshAchievementTables(t.db)).rejects.toThrow('boom')
 
-    expect(t.query('select * from mv_ach_volume order by user_id')).toEqual(
-      before
-    )
+    expect(t.query('select * from mv_ach_volume order by user_id')).toEqual(before)
     expect(count('mv_ach_account_age')).toBe(4)
   })
 })

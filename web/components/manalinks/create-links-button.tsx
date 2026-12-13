@@ -48,11 +48,7 @@ export function CreateLinksButton(props: {
         </Col>
       </Modal>
 
-      <Button
-        color={'purple'}
-        onClick={() => setOpen(true)}
-        className={clsx('whitespace-nowrap')}
-      >
+      <Button color={'purple'} onClick={() => setOpen(true)} className={clsx('whitespace-nowrap')}>
         <ModActionBadge admin className="mr-1" />
         Create a Manalink
       </Button>
@@ -98,8 +94,7 @@ function CreateManalinkForm(props: {
   })
 
   function setExpireTime(timeDelta: dayjs.ManipulateType | 'never') {
-    const expiresTime =
-      timeDelta === 'never' ? null : dayjs().add(1, timeDelta).valueOf()
+    const expiresTime = timeDelta === 'never' ? null : dayjs().add(1, timeDelta).valueOf()
     setNewManalink((m) => {
       return {
         ...m,
@@ -173,9 +168,7 @@ function CreateManalinkForm(props: {
                   defaultValue={defaultExpire}
                   onChange={(e) => {
                     setExpiresIn(e.target.value)
-                    setExpireTime(
-                      e.target.value as dayjs.ManipulateType | 'never'
-                    )
+                    setExpireTime(e.target.value as dayjs.ManipulateType | 'never')
                   }}
                 >
                   {expireOptions}
@@ -203,10 +196,7 @@ function CreateManalinkForm(props: {
           <Button
             type="submit"
             color={'indigo'}
-            className={clsx(
-              'mt-8 whitespace-nowrap drop-shadow-md',
-              isCreating ? 'disabled' : ''
-            )}
+            className={clsx('mt-8 whitespace-nowrap drop-shadow-md', isCreating ? 'disabled' : '')}
           >
             Create
           </Button>
@@ -215,12 +205,7 @@ function CreateManalinkForm(props: {
       {finishedCreating && (
         <>
           <Title className="!my-0">Manalink Created!</Title>
-          <ManalinkCard
-            className="my-4"
-            info={newManalink}
-            numClaims={0}
-            preview
-          />
+          <ManalinkCard className="my-4" info={newManalink} numClaims={0} preview />
           <CopyLinkRow url={url} eventTrackingName={'copy manalink'} />
         </>
       )}

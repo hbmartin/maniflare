@@ -30,11 +30,7 @@ export type InvitationCreateResult = Invitation & {
 export type InvitationStatus = 'pending' | 'accepted' | 'revoked'
 
 export const invitationStatus = (invitation: Invitation): InvitationStatus =>
-  invitation.acceptedTime
-    ? 'accepted'
-    : invitation.revokedTime
-    ? 'revoked'
-    : 'pending'
+  invitation.acceptedTime ? 'accepted' : invitation.revokedTime ? 'revoked' : 'pending'
 
 // Who may invite: only Admins, any User directly, or any User through a
 // Nomination an Admin approves. Mods invite directly under every policy.
@@ -87,9 +83,8 @@ export type InvitationNomination = {
 
 export type NominationStatus = 'pending' | 'approved' | 'declined' | 'withdrawn'
 
-export const nominationStatus = (
-  nomination: InvitationNomination
-): NominationStatus => nomination.decision ?? 'pending'
+export const nominationStatus = (nomination: InvitationNomination): NominationStatus =>
+  nomination.decision ?? 'pending'
 
 /** What `create-invitation` made, as the caller's InviteMode decided. */
 export type CreateInvitationResult =

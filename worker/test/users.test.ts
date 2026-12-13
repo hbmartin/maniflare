@@ -48,9 +48,7 @@ describe('users', () => {
       const timings = (response.headers.get('server-timing') ?? '')
         .split(',')
         .map((entry) => entry.trim().split(';')[0])
-      expect(timings).toEqual(
-        expect.arrayContaining(['session', 'member', 'handler', 'total'])
-      )
+      expect(timings).toEqual(expect.arrayContaining(['session', 'member', 'handler', 'total']))
       // Without a session, the request ends at the session lookup.
       const signedOut = await apiCall(null, 'me')
       expect(signedOut.status).toBe(401)
@@ -67,22 +65,16 @@ describe('users', () => {
     })
 
     it('finds a User by id or username, in full or lite', async () => {
-      const byId = await json(
-        await apiCall(bob, 'user/by-id/:id', { id: alice.id })
-      )
+      const byId = await json(await apiCall(bob, 'user/by-id/:id', { id: alice.id }))
       expect(byId).toMatchObject({
         id: alice.id,
         username: 'alice',
         balance: 1000,
       })
-      const byName = await json(
-        await apiCall(bob, 'user/:username', { username: 'alice' })
-      )
+      const byName = await json(await apiCall(bob, 'user/:username', { username: 'alice' }))
       expect(byName.id).toBe(alice.id)
 
-      const lite = await json(
-        await apiCall(bob, 'user/:username/lite', { username: 'alice' })
-      )
+      const lite = await json(await apiCall(bob, 'user/:username/lite', { username: 'alice' }))
       expect(lite).toEqual({
         id: alice.id,
         name: expect.any(String),
@@ -90,24 +82,14 @@ describe('users', () => {
         avatarUrl: expect.any(String),
         isBot: false,
       })
-      expect(
-        await json(await apiCall(bob, 'user/by-id/:id/lite', { id: alice.id }))
-      ).toEqual(lite)
+      expect(await json(await apiCall(bob, 'user/by-id/:id/lite', { id: alice.id }))).toEqual(lite)
 
-      await json(
-        await apiCall(bob, 'user/:username', { username: 'nobody' }),
-        404
-      )
+      await json(await apiCall(bob, 'user/:username', { username: 'nobody' }), 404)
     })
 
     it('lists Users, newest first, and pages with `before`', async () => {
       const users = await json<{ id: string }[]>(await apiCall(bob, 'users'))
-      expect(users.map((u) => u.id)).toEqual([
-        moddy.id,
-        bob.id,
-        alice.id,
-        admin.id,
-      ])
+      expect(users.map((u) => u.id)).toEqual([moddy.id, bob.id, alice.id, admin.id])
       const older = await json<{ id: string }[]>(
         await apiCall(bob, 'users', { before: bob.id, limit: 1 })
       )
@@ -115,21 +97,13 @@ describe('users', () => {
     })
 
     it('looks up several Users, or one, by id', async () => {
-      const users = await json(
-        await apiCall(bob, 'users/by-id', { ids: [alice.id, bob.id] })
-      )
-      expect(users.map((u: { id: string }) => u.id).sort()).toEqual(
-        [alice.id, bob.id].sort()
-      )
+      const users = await json(await apiCall(bob, 'users/by-id', { ids: [alice.id, bob.id] }))
+      expect(users.map((u: { id: string }) => u.id).sort()).toEqual([alice.id, bob.id].sort())
       // The client sends a one-element array as `ids[]=…`.
-      expect(
-        await json(await apiCall(bob, 'users/by-id', { ids: [alice.id] }))
-      ).toHaveLength(1)
-      expect(
-        await json(
-          await apiCall(bob, 'users/by-id/balance', { ids: [alice.id] })
-        )
-      ).toEqual([{ id: alice.id, balance: 1000 }])
+      expect(await json(await apiCall(bob, 'users/by-id', { ids: [alice.id] }))).toHaveLength(1)
+      expect(await json(await apiCall(bob, 'users/by-id/balance', { ids: [alice.id] }))).toEqual([
+        { id: alice.id, balance: 1000 },
+      ])
     })
 
     it('only accepts username changes and updates existing attributions atomically', async () => {
@@ -180,8 +154,7 @@ describe('users', () => {
           question: 'Will it rain tomorrow?',
         },
       })
-      const search = (term: string) =>
-        apiCall(bob, 'search-users', { term }).then((r) => json(r))
+      const search = (term: string) => apiCall(bob, 'search-users', { term }).then((r) => json(r))
       expect(await search('Former')).toEqual([])
       expect(await search('ali')).toEqual([
         expect.objectContaining({ name: 'alice', username: 'alice' }),
@@ -199,13 +172,12 @@ describe('users', () => {
         username: 'alice_new',
         bio: 'Hi',
       })
-      await json(
-        await apiCall(alice, 'me/update', { username: 'BOB', bio: 'Rejected' }),
-        403
-      )
-      expect(
-        await json(await apiCall(bob, 'user/by-id/:id', { id: alice.id }))
-      ).toMatchObject({ name: 'alice_new', username: 'alice_new', bio: 'Hi' })
+      await json(await apiCall(alice, 'me/update', { username: 'BOB', bio: 'Rejected' }), 403)
+      expect(await json(await apiCall(bob, 'user/by-id/:id', { id: alice.id }))).toMatchObject({
+        name: 'alice_new',
+        username: 'alice_new',
+        bio: 'Hi',
+      })
 
       const market = await one<{ data: string }>(
         `select data from contracts where id = 'alices-market'`
@@ -222,15 +194,11 @@ describe('users', () => {
         userName: 'alice_new',
         userUsername: 'alice_new',
       })
-      expect(
-        await one(`select * from chart_annotations where id = 1`)
-      ).toMatchObject({
+      expect(await one(`select * from chart_annotations where id = 1`)).toMatchObject({
         creator_name: 'alice_new',
         creator_username: 'alice_new',
       })
-      const { edits } = await json(
-        await apiCall(bob, 'market/:id/edits', { id: 'alices-market' })
-      )
+      const { edits } = await json(await apiCall(bob, 'market/:id/edits', { id: 'alices-market' }))
       expect(edits[0].data).toMatchObject({
         creatorName: 'alice_new',
         creatorUsername: 'alice_new',
@@ -250,13 +218,8 @@ describe('users', () => {
       const mine = await json(await apiCall(alice, 'me/private'))
       expect(mine.id).toBe(alice.id)
 
-      await json(
-        await apiCall(alice, 'get-user-private-data', { userId: bob.id }),
-        403
-      )
-      const bobs = await json(
-        await apiCall(admin, 'get-user-private-data', { userId: bob.id })
-      )
+      await json(await apiCall(alice, 'get-user-private-data', { userId: bob.id }), 403)
+      const bobs = await json(await apiCall(admin, 'get-user-private-data', { userId: bob.id }))
       expect(bobs.id).toBe(bob.id)
     })
 
@@ -266,40 +229,24 @@ describe('users', () => {
           email: 'alice.new@example.test',
         })
       )
-      expect((await json(await apiCall(alice, 'me/private'))).email).toBe(
-        'alice.new@example.test'
-      )
+      expect((await json(await apiCall(alice, 'me/private'))).email).toBe('alice.new@example.test')
     })
   })
 
   describe('blocks and follows', () => {
     it('blocks and unblocks a User, on both sides', async () => {
       await json(await apiCall(alice, 'user/by-id/:id/block', { id: bob.id }))
-      expect(
-        (await json(await apiCall(alice, 'me/private'))).blockedUserIds
-      ).toEqual([bob.id])
-      expect(
-        (await json(await apiCall(bob, 'me/private'))).blockedByUserIds
-      ).toEqual([alice.id])
+      expect((await json(await apiCall(alice, 'me/private'))).blockedUserIds).toEqual([bob.id])
+      expect((await json(await apiCall(bob, 'me/private'))).blockedByUserIds).toEqual([alice.id])
 
       await json(await apiCall(alice, 'user/by-id/:id/unblock', { id: bob.id }))
-      expect(
-        (await json(await apiCall(alice, 'me/private'))).blockedUserIds
-      ).toEqual([])
-      expect(
-        (await json(await apiCall(bob, 'me/private'))).blockedByUserIds
-      ).toEqual([])
+      expect((await json(await apiCall(alice, 'me/private'))).blockedUserIds).toEqual([])
+      expect((await json(await apiCall(bob, 'me/private'))).blockedByUserIds).toEqual([])
     })
 
     it("doesn't block Mods or oneself", async () => {
-      await json(
-        await apiCall(alice, 'user/by-id/:id/block', { id: moddy.id }),
-        400
-      )
-      await json(
-        await apiCall(alice, 'user/by-id/:id/block', { id: alice.id }),
-        400
-      )
+      await json(await apiCall(alice, 'user/by-id/:id/block', { id: moddy.id }), 400)
+      await json(await apiCall(alice, 'user/by-id/:id/block', { id: alice.id }), 400)
     })
 
     it('follows and unfollows a User', async () => {
@@ -309,17 +256,11 @@ describe('users', () => {
           alice.id,
           bob.id
         )
-      await json(
-        await apiCall(alice, 'follow-user', { userId: bob.id, follow: true })
-      )
+      await json(await apiCall(alice, 'follow-user', { userId: bob.id, follow: true }))
       // Following twice is fine.
-      await json(
-        await apiCall(alice, 'follow-user', { userId: bob.id, follow: true })
-      )
+      await json(await apiCall(alice, 'follow-user', { userId: bob.id, follow: true }))
       expect((await follows()).n).toBe(1)
-      await json(
-        await apiCall(alice, 'follow-user', { userId: bob.id, follow: false })
-      )
+      await json(await apiCall(alice, 'follow-user', { userId: bob.id, follow: false }))
       expect((await follows()).n).toBe(0)
     })
   })
@@ -332,13 +273,9 @@ describe('users', () => {
           isBot: true,
         })
       )
-      expect(
-        (
-          await json(
-            await apiCall(bob, 'user/by-id/:id/lite', { id: alice.id })
-          )
-        ).isBot
-      ).toBe(true)
+      expect((await json(await apiCall(bob, 'user/by-id/:id/lite', { id: alice.id }))).isBot).toBe(
+        true
+      )
       await json(
         await apiCall(alice, 'set-bot-status', {
           userId: alice.id,
@@ -352,13 +289,9 @@ describe('users', () => {
           isBot: false,
         })
       )
-      expect(
-        (
-          await json(
-            await apiCall(bob, 'user/by-id/:id/lite', { id: alice.id })
-          )
-        ).isBot
-      ).toBe(false)
+      expect((await json(await apiCall(bob, 'user/by-id/:id/lite', { id: alice.id }))).isBot).toBe(
+        false
+      )
     })
   })
 
@@ -405,9 +338,7 @@ describe('users', () => {
     })
 
     it("shows a User's live portfolio", async () => {
-      const portfolio = await json(
-        await apiCall(bob, 'get-user-portfolio', { userId: alice.id })
-      )
+      const portfolio = await json(await apiCall(bob, 'get-user-portfolio', { userId: alice.id }))
       expect(portfolio).toMatchObject({
         userId: alice.id,
         balance: 1000,
@@ -415,12 +346,7 @@ describe('users', () => {
         investmentValue: 0,
       })
       // Only mana exists: the old real-money balances are gone.
-      for (const key of [
-        'cashBalance',
-        'spiceBalance',
-        'totalCashDeposits',
-        'cashInvestmentValue',
-      ])
+      for (const key of ['cashBalance', 'spiceBalance', 'totalCashDeposits', 'cashInvestmentValue'])
         expect(portfolio).not.toHaveProperty(key)
     })
 
@@ -446,9 +372,7 @@ describe('users', () => {
 
     it('shows the last day a User viewed a market', async () => {
       expect(
-        await json(
-          await apiCall(bob, 'get-user-last-active-time', { userId: bob.id })
-        )
+        await json(await apiCall(bob, 'get-user-last-active-time', { userId: bob.id }))
       ).toEqual({ lastActiveTime: null })
       const viewed = now - 3 * DAY_MS
       await seed('user_contract_views', {
@@ -460,9 +384,7 @@ describe('users', () => {
         last_card_view_ts: viewed - DAY_MS,
       })
       expect(
-        await json(
-          await apiCall(bob, 'get-user-last-active-time', { userId: alice.id })
-        )
+        await json(await apiCall(bob, 'get-user-last-active-time', { userId: alice.id }))
       ).toEqual({ lastActiveTime: viewed - (viewed % DAY_MS) })
     })
 
@@ -604,16 +526,12 @@ describe('users', () => {
     })
 
     it('ranks by profit and loss', async () => {
-      const profit = await json(
-        await apiCall(bob, 'leaderboard', { kind: 'profit' })
-      )
+      const profit = await json(await apiCall(bob, 'leaderboard', { kind: 'profit' }))
       expect(profit.slice(0, 2)).toEqual([
         { userId: alice.id, score: 50 },
         { userId: bob.id, score: -20 },
       ])
-      const loss = await json(
-        await apiCall(bob, 'leaderboard', { kind: 'loss' })
-      )
+      const loss = await json(await apiCall(bob, 'leaderboard', { kind: 'loss' }))
       expect(loss[0]).toEqual({ userId: bob.id, score: -20 })
     })
 
@@ -622,26 +540,19 @@ describe('users', () => {
         `update contracts set data = json_set(data, '$.uniqueBettorCount', 3) where id = 'resolved'`
       ).run()
       // Alice's market has no traders yet.
-      expect(
-        await json(await apiCall(bob, 'leaderboard', { kind: 'creator' }))
-      ).toEqual([
+      expect(await json(await apiCall(bob, 'leaderboard', { kind: 'creator' }))).toEqual([
         { userId: bob.id, score: 3 },
         { userId: alice.id, score: null },
       ])
-      expect(
-        await json(await apiCall(bob, 'leaderboard', { kind: 'volume' }))
-      ).toEqual([{ userId: alice.id, score: 12 }])
+      expect(await json(await apiCall(bob, 'leaderboard', { kind: 'volume' }))).toEqual([
+        { userId: alice.id, score: 12 },
+      ])
     })
 
     it('has only a mana leaderboard', async () => {
-      await json(
-        await apiCall(bob, 'leaderboard', { kind: 'profit', token: 'CASH' }),
-        400
-      )
+      await json(await apiCall(bob, 'leaderboard', { kind: 'profit', token: 'CASH' }), 400)
       expect(
-        await json(
-          await apiCall(bob, 'leaderboard', { kind: 'volume', token: 'MANA' })
-        )
+        await json(await apiCall(bob, 'leaderboard', { kind: 'volume', token: 'MANA' }))
       ).toEqual([{ userId: alice.id, score: 12 }])
     })
   })
@@ -674,10 +585,9 @@ describe('users', () => {
       expect(codesFor('bob@example.test')).toHaveLength(before)
 
       // Their profile stays.
-      expect(
-        (await json(await apiCall(alice, 'user/by-id/:id', { id: bob.id })))
-          .username
-      ).toBe('bob')
+      expect((await json(await apiCall(alice, 'user/by-id/:id', { id: bob.id }))).username).toBe(
+        'bob'
+      )
     })
   })
 })

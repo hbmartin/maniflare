@@ -21,14 +21,12 @@ import {
 } from './new-contract'
 import { User } from './user'
 
-const probOf = (pool: { YES: number; NO: number }) =>
-  pool.NO / (pool.YES + pool.NO)
+const probOf = (pool: { YES: number; NO: number }) => pool.NO / (pool.YES + pool.NO)
 
 // What the liquidity providers are paid if answer k is the one that resolves
 // YES: their YES shares in k, plus their NO shares in every other answer.
 const payoutIfAnswerWins = (pools: { YES: number; NO: number }[], k: number) =>
-  pools[k].YES +
-  pools.reduce((total, pool, i) => total + (i === k ? 0 : pool.NO), 0)
+  pools[k].YES + pools.reduce((total, pool, i) => total + (i === k ? 0 : pool.NO), 0)
 
 describe('getInitialAnswerPools', () => {
   it('matches the even-split formula when every answer starts equal', () => {
@@ -68,9 +66,7 @@ describe('getInitialAnswerPools', () => {
     const ante = 1000
     for (const probs of cases) {
       const pools = getInitialAnswerPools(probs, ante, true)
-      pools.forEach((_, k) =>
-        expect(payoutIfAnswerWins(pools, k)).toBeLessThanOrEqual(ante + 1e-6)
-      )
+      pools.forEach((_, k) => expect(payoutIfAnswerWins(pools, k)).toBeLessThanOrEqual(ante + 1e-6))
     }
   })
 
@@ -104,9 +100,7 @@ describe('getAnswerProbsError', () => {
   }
 
   it('accepts probabilities that add up to 100', () => {
-    expect(
-      getAnswerProbsError({ ...sumToOne, answerProbs: [50, 30, 20] })
-    ).toBeUndefined()
+    expect(getAnswerProbsError({ ...sumToOne, answerProbs: [50, 30, 20] })).toBeUndefined()
   })
 
   it('tolerates rounding, but not a real mistake', () => {
@@ -116,17 +110,13 @@ describe('getAnswerProbsError', () => {
         answerProbs: [33, 33, 33 + ANSWER_PROB_SUM_TOLERANCE],
       })
     ).toBeUndefined()
-    expect(
-      getAnswerProbsError({ ...sumToOne, answerProbs: [50, 30, 30] })
-    ).toContain('110')
+    expect(getAnswerProbsError({ ...sumToOne, answerProbs: [50, 30, 30] })).toContain('110')
   })
 
   it.each([{ answerProbs: [50, 49.5, 1] }, { answerProbs: [99, 1, 1] }])(
     'rejects $answerProbs when normalization crosses the lower bound',
     ({ answerProbs }) => {
-      expect(getAnswerProbsError({ ...sumToOne, answerProbs })).toContain(
-        'After normalization'
-      )
+      expect(getAnswerProbsError({ ...sumToOne, answerProbs })).toContain('After normalization')
     }
   )
 
@@ -135,23 +125,18 @@ describe('getAnswerProbsError', () => {
     { answerProbs: [34, 34, 33] },
     { answerProbs: [99, 1] },
     { answerProbs: [1, 15.1, 48.2, 35.7] },
-  ])(
-    'accepts $answerProbs when normalized probabilities stay in bounds',
-    ({ answerProbs }) => {
-      expect(
-        getAnswerProbsError({
-          ...sumToOne,
-          numAnswers: answerProbs.length,
-          answerProbs,
-        })
-      ).toBeUndefined()
-    }
-  )
+  ])('accepts $answerProbs when normalized probabilities stay in bounds', ({ answerProbs }) => {
+    expect(
+      getAnswerProbsError({
+        ...sumToOne,
+        numAnswers: answerProbs.length,
+        answerProbs,
+      })
+    ).toBeUndefined()
+  })
 
   it('rejects a count that does not match the answers', () => {
-    expect(
-      getAnswerProbsError({ ...sumToOne, answerProbs: [50, 50] })
-    ).toContain('got 2')
+    expect(getAnswerProbsError({ ...sumToOne, answerProbs: [50, 50] })).toContain('got 2')
   })
 
   it('rejects probabilities outside the tradeable range', () => {
@@ -172,17 +157,11 @@ describe('getAnswerProbsError', () => {
 
   it('keeps the Other answer inside the same bounds', () => {
     const withOther = { ...sumToOne, hasOtherAnswer: true }
-    expect(
-      getAnswerProbsError({ ...withOther, answerProbs: [50, 20, 10] })
-    ).toBeUndefined()
+    expect(getAnswerProbsError({ ...withOther, answerProbs: [50, 20, 10] })).toBeUndefined()
     // Nothing left for Other
-    expect(
-      getAnswerProbsError({ ...withOther, answerProbs: [50, 30, 20] })
-    ).toContain('Other')
+    expect(getAnswerProbsError({ ...withOther, answerProbs: [50, 30, 20] })).toContain('Other')
     // Everything left for Other, which would open it at 100%
-    expect(
-      getAnswerProbsError({ ...withOther, numAnswers: 0, answerProbs: [] })
-    ).toContain('Other')
+    expect(getAnswerProbsError({ ...withOther, numAnswers: 0, answerProbs: [] })).toContain('Other')
   })
 
   it.each([{ answerProbs: [99] }, { answerProbs: [1] }])(
@@ -276,10 +255,7 @@ describe('getNewContract with answerProbs', () => {
     })
     expect(answers.map((a) => a.prob)).toEqual([0.6, 0.3, 0.1])
     answers.forEach((answer) =>
-      expect(answer.poolNo / (answer.poolYes + answer.poolNo)).toBeCloseTo(
-        answer.prob,
-        6
-      )
+      expect(answer.poolNo / (answer.poolYes + answer.poolNo)).toBeCloseTo(answer.prob, 6)
     )
   })
 
@@ -327,9 +303,7 @@ describe('getNewContract with answerProbs', () => {
   it('leaves the even split unrecorded, so old markets are unaffected', () => {
     const contract = makeMultiContract({ answers: ['A', 'B', 'C', 'D'] })
     expect(contract.initialProbabilities).toBeUndefined()
-    expect(getInitialAnswerProbability(contract, contract.answers[0])).toBe(
-      0.25
-    )
+    expect(getInitialAnswerProbability(contract, contract.answers[0])).toBe(0.25)
   })
 
   it('starts a converted market at the even split it opened at', () => {
@@ -344,9 +318,7 @@ describe('getNewContract with answerProbs', () => {
         i === 0 ? { ...a, poolYes: a.poolYes / 9, prob: 0.75 } : a
       ),
     }
-    expect(getInitialAnswerProbability(converted, converted.answers[0])).toBe(
-      0.25
-    )
+    expect(getInitialAnswerProbability(converted, converted.answers[0])).toBe(0.25)
   })
 })
 
@@ -447,9 +419,7 @@ describe('fitting live odds to seed a duplicate market', () => {
     for (let n = 2; n <= 100; n++) {
       const fitted = fitAnswerProbs(Array(n).fill(100 / n), true, 1, 99)!
       expect(fitted).toHaveLength(n)
-      fitted.forEach((prob) =>
-        expect(Math.abs(prob - 100 / n)).toBeLessThan(0.1)
-      )
+      fitted.forEach((prob) => expect(Math.abs(prob - 100 / n)).toBeLessThan(0.1))
       expect(passes(fitted)).toBe(true)
     }
     let seed = 11
@@ -469,8 +439,7 @@ describe('fitting live odds to seed a duplicate market', () => {
       const probs = weights.map((w) => (w / total) * 100)
       const fitted = fitAnswerProbs(probs, true, 1, 99)
       // Only odds that can't fit at all are left behind.
-      if (probs.every((prob) => prob >= 1 && prob <= 99))
-        expect(fitted).toBeDefined()
+      if (probs.every((prob) => prob >= 1 && prob <= 99)) expect(fitted).toBeDefined()
       if (fitted) expect(passes(fitted)).toBe(true)
     }
   })
@@ -486,8 +455,7 @@ describe('fitting the odds of a market with an Other answer to seed a copy', () 
       shouldAnswersSumToOne: true,
       hasOtherAnswer: true,
     }) === undefined
-  const fit = (probs: number[]) =>
-    fitCopiedAnswerProbs(probs, true, true, 1, 99)
+  const fit = (probs: number[]) => fitCopiedAnswerProbs(probs, true, true, 1, 99)
 
   it('carries the listed answers, leaving Other its share', () => {
     expect(fit([40, 30, 30])).toEqual([40, 30])
@@ -512,9 +480,7 @@ describe('fitting the odds of a market with an Other answer to seed a copy', () 
   })
 
   it('carries independent answers, which have no Other, one by one', () => {
-    expect(fitCopiedAnswerProbs([80, 20, 50], false, false, 1, 99)).toEqual([
-      80, 20, 50,
-    ])
+    expect(fitCopiedAnswerProbs([80, 20, 50], false, false, 1, 99)).toEqual([80, 20, 50])
   })
 
   it('gives up when the answers can’t all fit', () => {
@@ -527,9 +493,7 @@ describe('fitting the odds of a market with an Other answer to seed a copy', () 
       expect(fitted).toHaveLength(n - 1)
       expect(passes(fitted)).toBe(true)
       // Within the rounding, plus the tenth that keeps Other off the floor.
-      fitted.forEach((prob) =>
-        expect(Math.abs(prob - 100 / n)).toBeLessThan(0.2)
-      )
+      fitted.forEach((prob) => expect(Math.abs(prob - 100 / n)).toBeLessThan(0.2))
     }
     let seed = 13
     const rng = () => {
@@ -542,8 +506,7 @@ describe('fitting the odds of a market with an Other answer to seed a copy', () 
       const total = weights.reduce((a, b) => a + b, 0)
       const probs = weights.map((w) => (w / total) * 100)
       const fitted = fit(probs)
-      if (probs.every((prob) => prob >= 1.5 && prob <= 98.5))
-        expect(fitted).toBeDefined()
+      if (probs.every((prob) => prob >= 1.5 && prob <= 98.5)) expect(fitted).toBeDefined()
       if (fitted) expect(passes(fitted)).toBe(true)
     }
   })
@@ -558,9 +521,7 @@ describe('fitting the odds of a market with an Other answer to seed a copy', () 
     for (let i = 0; i < 3000; i++) {
       const n = 2 + Math.floor(rng() * 99)
       // Mostly ordinary weights, with some answers far under 1%.
-      const weights = Array.from({ length: n }, () =>
-        rng() < 0.2 ? rng() * 1e-6 : rng() ** 3
-      )
+      const weights = Array.from({ length: n }, () => (rng() < 0.2 ? rng() * 1e-6 : rng() ** 3))
       const total = weights.reduce((a, b) => a + b, 0)
       const probs = weights.map((w) => (w / total) * 100)
       const fitted = fit(probs)
@@ -569,9 +530,7 @@ describe('fitting the odds of a market with an Other answer to seed a copy', () 
       expect(fitted).toHaveLength(n - 1)
       expect(passes(fitted)).toBe(true)
       if (probs.every((prob) => prob >= 1.5 && prob <= 98.5))
-        fitted.forEach((prob, j) =>
-          expect(Math.abs(prob - probs[j])).toBeLessThan(0.2)
-        )
+        fitted.forEach((prob, j) => expect(Math.abs(prob - probs[j])).toBeLessThan(0.2))
     }
     expect(carried).toBeGreaterThan(2000)
   })
@@ -593,12 +552,9 @@ describe('getCopiedAnswerProbs', () => {
   })
 
   it('carries the odds of a market the page holds every answer of', () => {
-    expect(
-      getCopiedAnswerProbs(
-        market([answer(0.5), answer(0.3), answer(0.2)]),
-        true
-      )
-    ).toEqual([50, 30, 20])
+    expect(getCopiedAnswerProbs(market([answer(0.5), answer(0.3), answer(0.2)]), true)).toEqual([
+      50, 30, 20,
+    ])
     // Fitted along with Other, then Other is dropped to be recreated.
     expect(
       getCopiedAnswerProbs(
@@ -615,10 +571,7 @@ describe('getCopiedAnswerProbs', () => {
     // 70% in all. Fitted on their own they'd fill the 100% as 5% each.
     const top20 = market(Array.from({ length: 20 }, () => answer(0.035)))
     expect(getCopiedAnswerProbs(top20, false)).toBeUndefined()
-    const all51 = market([
-      ...top20.answers,
-      ...Array.from({ length: 31 }, () => answer(0.3 / 31)),
-    ])
+    const all51 = market([...top20.answers, ...Array.from({ length: 31 }, () => answer(0.3 / 31))])
     const fitted = getCopiedAnswerProbs(all51, true)!
     expect(fitted).toHaveLength(51)
     fitted.slice(0, 20).forEach((prob) => expect(prob).toBeCloseTo(3.5, 0))
@@ -632,19 +585,13 @@ describe('getCopiedAnswerProbs', () => {
       getCopiedAnswerProbs(market(answers, { mechanism: 'cpmm-multi-1' }), true)
     ).toBeUndefined()
     expect(
-      getCopiedAnswerProbs(
-        market(answers, { outcomeType: 'MULTI_NUMERIC' }),
-        true
-      )
+      getCopiedAnswerProbs(market(answers, { outcomeType: 'MULTI_NUMERIC' }), true)
     ).toBeUndefined()
   })
 
   it('carries nothing once the market or an answer is resolved', () => {
     expect(
-      getCopiedAnswerProbs(
-        market([answer(1), answer(0)], { isResolved: true }),
-        true
-      )
+      getCopiedAnswerProbs(market([answer(1), answer(0)], { isResolved: true }), true)
     ).toBeUndefined()
     expect(
       getCopiedAnswerProbs(
@@ -668,10 +615,7 @@ describe('getCopiedAnswerProbs', () => {
     ).toBeUndefined()
     // The copy would have Other but the market does not.
     expect(
-      getCopiedAnswerProbs(
-        market([answer(0.6), answer(0.4)], { addAnswersMode: 'ANYONE' }),
-        true
-      )
+      getCopiedAnswerProbs(market([answer(0.6), answer(0.4)], { addAnswersMode: 'ANYONE' }), true)
     ).toBeUndefined()
   })
 })

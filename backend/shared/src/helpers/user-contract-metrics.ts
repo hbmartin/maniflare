@@ -1,14 +1,8 @@
 import type { Insert } from 'common/db/types'
 import { keyBy, uniq, uniqBy } from 'lodash'
-import {
-  calculateAnswerMetricsWithNewBetsOnly,
-  MarginalBet,
-} from 'common/calculate-metrics'
+import { calculateAnswerMetricsWithNewBetsOnly, MarginalBet } from 'common/calculate-metrics'
 import { bulkUpsert, bulkUpsertQuery } from 'shared/supabase/utils'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import { ContractMetric } from 'common/contract-metric'
 import { log } from 'shared/utils'
 import { filterDefined } from 'common/util/array'
@@ -36,7 +30,7 @@ const getColumnsFromMetrics = (metrics: Omit<ContractMetric, 'id'>[]) =>
         answer_id: m.answerId,
         loan: m.loan,
         margin_loan: m.marginLoan ?? 0,
-      } as Insert<'user_contract_metrics'>)
+      }) as Insert<'user_contract_metrics'>
   )
 
 export async function bulkUpdateContractMetrics(
@@ -119,16 +113,11 @@ export const bulkUpdateUserMetricsWithNewBetsOnly = async (
   const missingMetricsBets = marginalBets.filter(
     (b) =>
       !contractMetrics.some(
-        (m) =>
-          m.userId === b.userId &&
-          m.contractId === b.contractId &&
-          m.answerId == b.answerId
+        (m) => m.userId === b.userId && m.contractId === b.contractId && m.answerId == b.answerId
       )
   )
   if (missingMetricsBets.length > 0) {
-    const missingAnswerIds = filterDefined(
-      missingMetricsBets.map((b) => b.answerId)
-    )
+    const missingAnswerIds = filterDefined(missingMetricsBets.map((b) => b.answerId))
     // Check if any bets have null/undefined answerId (e.g. interest claim bets during resolution)
     const hasNullAnswerBets = missingMetricsBets.some((b) => b.answerId == null)
     const missingContractMetrics = await getContractMetrics(
@@ -202,7 +191,7 @@ export const getContractMetrics = async (
         ...row.data,
         loan: row.loan ?? row.data.loan ?? 0,
         marginLoan: row.margin_loan ?? row.data.marginLoan ?? 0,
-      } as ContractMetric)
+      }) as ContractMetric
   )
 }
 export const getContractMetricsForContract = async (
@@ -221,6 +210,6 @@ export const getContractMetricsForContract = async (
         ...row.data,
         loan: row.loan ?? row.data.loan ?? 0,
         marginLoan: row.margin_loan ?? row.data.marginLoan ?? 0,
-      } as ContractMetric)
+      }) as ContractMetric
   )
 }

@@ -1,14 +1,6 @@
 import { convertUser } from 'common/db/convert'
 import { ftsQuery, searchWords } from 'shared/helpers/search'
-import {
-  from,
-  join,
-  limit,
-  orderBy,
-  renderSql,
-  select,
-  where,
-} from 'shared/supabase/sql-builder'
+import { from, join, limit, orderBy, renderSql, select, where } from 'shared/supabase/sql-builder'
 import { type APIHandler } from './helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { toUserAPIResponse } from 'common/api/user-types'
@@ -58,9 +50,7 @@ function getSearchUserSQL(props: {
         ? [
             join('users_fts on users_fts.user_id = users.id'),
             where('users_fts match $1', [query]),
-            orderBy(
-              `users_fts.rank, users.data ->> '$.lastBetTime' desc nulls last`
-            ),
+            orderBy(`users_fts.rank, users.data ->> '$.lastBetTime' desc nulls last`),
           ]
         : where('0')
       : orderBy(`users.data ->> '$.creatorTraders.allTime' desc nulls last`),

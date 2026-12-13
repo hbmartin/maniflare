@@ -30,17 +30,13 @@ const neverOption = (html: string) => {
 }
 
 test('a linked poll awaiting its parent does not display Never as selected', () => {
-  const html = renderToStaticMarkup(
-    <CloseTimeSection {...props} inheritedCloseTimePending />
-  )
+  const html = renderToStaticMarkup(<CloseTimeSection {...props} inheritedCloseTimePending />)
   assert.match(neverOption(html), /aria-checked="false"/)
   assert.match(html, /Loading the linked market/)
 })
 
 test('a loaded parent deadline is displayed without selecting Never', () => {
-  const html = renderToStaticMarkup(
-    <CloseTimeSection {...props} closeDate="2026-11-01" />
-  )
+  const html = renderToStaticMarkup(<CloseTimeSection {...props} closeDate="2026-11-01" />)
   assert.match(neverOption(html), /aria-checked="false"/)
   assert.match(html, /value="2026-11-01"/)
 })
@@ -52,11 +48,7 @@ test('an explicit Never choice remains selected', () => {
 
 test('an ordinary market never offers the poll Never choice while awaiting a parent', () => {
   const html = renderToStaticMarkup(
-    <CloseTimeSection
-      {...props}
-      outcomeType="BINARY"
-      inheritedCloseTimePending
-    />
+    <CloseTimeSection {...props} outcomeType="BINARY" inheritedCloseTimePending />
   )
   assert.doesNotMatch(html, />Never</)
   assert.match(html, /type="date"/)

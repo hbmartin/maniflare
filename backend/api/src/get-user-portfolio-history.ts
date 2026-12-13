@@ -5,9 +5,7 @@ import { getCutoff } from 'common/period'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { type APIHandler } from './helpers/endpoint'
 
-export const getUserPortfolioHistory: APIHandler<
-  'get-user-portfolio-history'
-> = async (props) => {
+export const getUserPortfolioHistory: APIHandler<'get-user-portfolio-history'> = async (props) => {
   const pg = createSupabaseDirectClient()
   const { userId, period } = props
   const isAllTime = period === 'allTime'

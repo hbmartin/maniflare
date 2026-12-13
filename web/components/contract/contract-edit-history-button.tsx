@@ -27,10 +27,7 @@ type ContractEdit = {
   editorId: string
   answers?: string[]
 }
-export const ContractHistoryButton = (props: {
-  contract: Contract
-  className?: string
-}) => {
+export const ContractHistoryButton = (props: { contract: Contract; className?: string }) => {
   const { contract, className } = props
   const [showEditHistory, setShowEditHistory] = useState(false)
   const [contractHasEdits, setContractHasEdits] = useState(false)
@@ -59,9 +56,7 @@ export const ContractHistoryButton = (props: {
           rowId: edit.id,
           ...contract,
           editCreated: edit.created_time,
-          idempotencyKey: edit.idempotency_key
-            ? edit.idempotency_key
-            : Math.random().toString(),
+          idempotencyKey: edit.idempotency_key ? edit.idempotency_key : Math.random().toString(),
           updatedKeys: edit.updated_keys,
           editorId: edit.editor_id,
         }
@@ -88,14 +83,10 @@ export const ContractHistoryButton = (props: {
       const answers =
         edit && prev && 'answers' in edit && 'answers' in prev
           ? filterDefined([
-              prev.answers.find(
-                (a) =>
-                  a.text !== edit.answers.find((a2) => a2.id === a.id)?.text
-              )?.text,
-              edit.answers.find(
-                (a) =>
-                  a.text !== prev.answers.find((a2) => a2.id === a.id)?.text
-              )?.text,
+              prev.answers.find((a) => a.text !== edit.answers.find((a2) => a2.id === a.id)?.text)
+                ?.text,
+              edit.answers.find((a) => a.text !== prev.answers.find((a2) => a2.id === a.id)?.text)
+                ?.text,
             ])
           : undefined
       if (prev) {
@@ -103,15 +94,9 @@ export const ContractHistoryButton = (props: {
           rowId: edit.rowId,
           id: edit.id,
           question: edit.question != prev.question ? edit.question : undefined,
-          description: !isEqual(edit.description, prev.description)
-            ? edit.description
-            : undefined,
-          closeTime:
-            edit.closeTime != prev.closeTime ? edit.closeTime : undefined,
-          resolution:
-            edit.resolution != prev.resolution
-              ? edit.resolution ?? false
-              : undefined,
+          description: !isEqual(edit.description, prev.description) ? edit.description : undefined,
+          closeTime: edit.closeTime != prev.closeTime ? edit.closeTime : undefined,
+          resolution: edit.resolution != prev.resolution ? (edit.resolution ?? false) : undefined,
           updatedKeys: prev.updatedKeys,
           editCreated: prev.editCreated,
           editorId: prev.editorId,
@@ -172,9 +157,7 @@ export const ContractHistoryButton = (props: {
 
                   <Col className="gap-1">
                     {edit.question && (
-                      <div className="text-ink-1000 text-xl font-medium">
-                        {edit.question}
-                      </div>
+                      <div className="text-ink-1000 text-xl font-medium">{edit.question}</div>
                     )}
                     {edit.description && (
                       <div className="bg-canvas-0 rounded-lg p-2">
@@ -193,10 +176,7 @@ export const ContractHistoryButton = (props: {
                       </Col>
                     )}
                     {edit.closeTime && !edit.resolution && (
-                      <CloseDate
-                        closeTime={edit.closeTime}
-                        contract={contract}
-                      />
+                      <CloseDate closeTime={edit.closeTime} contract={contract} />
                     )}
 
                     {edit.resolution != null &&
@@ -206,12 +186,8 @@ export const ContractHistoryButton = (props: {
                         <div>Unresolved</div>
                       ))}
 
-                    {edit.updatedKeys?.includes('isRanked') && (
-                      <div>Toggled ranked</div>
-                    )}
-                    {edit.updatedKeys?.includes('isSubsidized') && (
-                      <div>Toggled subsidized</div>
-                    )}
+                    {edit.updatedKeys?.includes('isRanked') && <div>Toggled ranked</div>}
+                    {edit.updatedKeys?.includes('isSubsidized') && <div>Toggled subsidized</div>}
                   </Col>
                 </div>
               )

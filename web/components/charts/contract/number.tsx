@@ -25,12 +25,11 @@ const getBetPoints = (contract: CPMMNumericContract, bets: MultiPoints) => {
   const filledInBetPoints = getAnswerProbAtEveryBetTime(bets, contract)
   const answerTexts = keyBy(contract.answers, 'id')
   // multiply the prob value by the value of the bucket
-  const expectedValues = Object.entries(filledInBetPoints).map(
-    ([answerId, pts]) =>
-      pts.map((pt) => ({
-        x: pt.x,
-        y: pt.y * answerTextToMidpoint(answerTexts[answerId].text),
-      }))
+  const expectedValues = Object.entries(filledInBetPoints).map(([answerId, pts]) =>
+    pts.map((pt) => ({
+      x: pt.x,
+      y: pt.y * answerTextToMidpoint(answerTexts[answerId].text),
+    }))
   )
   return map(zip(...expectedValues), (group) => ({
     y: sum(group.map((pt) => pt.y)) ?? 0,
@@ -64,25 +63,14 @@ export const NumberContractChart = (props: {
   showZoomer?: boolean
   zoomY?: boolean
 }) => {
-  const {
-    contract,
-    width,
-    multiPoints,
-    height,
-    zoomParams,
-    showZoomer,
-    zoomY,
-  } = props
+  const { contract, width, multiPoints, height, zoomParams, showZoomer, zoomY } = props
   const { min, max } = contract
   const start = contract.createdTime
   const end = getEndDate(contract)
   const startP = getNumberExpectedValue(contract, true)
   const endP = getNumberExpectedValue(contract)
   const stringifiedMultiPoints = JSON.stringify(multiPoints)
-  const betPoints = useMemo(
-    () => getBetPoints(contract, multiPoints),
-    [stringifiedMultiPoints]
-  )
+  const betPoints = useMemo(() => getBetPoints(contract, multiPoints), [stringifiedMultiPoints])
   const now = useMemo(() => Date.now(), [stringifiedMultiPoints])
 
   const singlePointData = useMemo(

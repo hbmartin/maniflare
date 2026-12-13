@@ -18,20 +18,14 @@ vi.mock('api/on-create-comment-on-contract', () => ({
   onCreateCommentOnContract: vi.fn(),
 }))
 
-import {
-  createComment,
-  createCommentOnContractInternal,
-} from 'api/create-comment'
+import { createComment, createCommentOnContractInternal } from 'api/create-comment'
 import { API } from 'common/api/schema'
 import { AuthedUser } from 'api/helpers/endpoint'
 import { onCreateCommentOnContract } from 'api/on-create-comment-on-contract'
 import { Contract } from 'common/contract'
 import { FLAT_COMMENT_FEE } from 'common/fees'
 import { User } from 'common/user'
-import {
-  createSupabaseDirectClient,
-  SupabaseTransaction,
-} from './supabase/init'
+import { createSupabaseDirectClient, SupabaseTransaction } from './supabase/init'
 import { updateData } from './supabase/utils'
 import { transfer } from './txn/transfer'
 import { getContract, getUser } from './utils'
@@ -75,9 +69,7 @@ beforeEach(() => {
   pg = {
     none: vi.fn().mockResolvedValue(undefined),
     // The commenter's largest position.
-    oneOrNone: vi
-      .fn()
-      .mockResolvedValue({ answer_id: null, outcome: 'YES', shares: 10 }),
+    oneOrNone: vi.fn().mockResolvedValue({ answer_id: null, outcome: 'YES', shares: 10 }),
     // No recent commentable bet.
     map: vi.fn().mockResolvedValue([]),
   }
@@ -145,11 +137,7 @@ test('the continuation merges only its own fields, so later edits and moderation
   expect(updateData).toHaveBeenCalledTimes(1)
   const [client, table, idField, patch] = vi.mocked(updateData).mock.calls[0]
   // A fresh client: the caller's transaction has ended by now.
-  expect([client, table, idField]).toEqual([
-    pg,
-    'contract_comments',
-    'comment_id',
-  ])
+  expect([client, table, idField]).toEqual([pg, 'contract_comments', 'comment_id'])
   expect(patch).toMatchObject({
     comment_id: 'c1',
     commentorPositionShares: 10,
@@ -159,9 +147,7 @@ test('the continuation merges only its own fields, so later edits and moderation
   for (const field of ['content', 'deleted', 'hidden', 'editedTime', 'userId'])
     expect(patch).not.toHaveProperty(field)
   // Notifications still see the whole comment.
-  expect(
-    vi.mocked(onCreateCommentOnContract).mock.calls[0][0].comment
-  ).toMatchObject({
+  expect(vi.mocked(onCreateCommentOnContract).mock.calls[0][0].comment).toMatchObject({
     id: 'c1',
     content,
     commentorPositionShares: 10,
@@ -169,11 +155,7 @@ test('the continuation merges only its own fields, so later edits and moderation
 })
 
 test('without a transaction, the comment is written and announced at once', async () => {
-  const { continue: next } = await createCommentOnContractInternal(
-    'market',
-    auth,
-    { content }
-  )
+  const { continue: next } = await createCommentOnContractInternal('market', auth, { content })
   expect(getContract).toHaveBeenCalledWith(pg, 'market')
   expect(pg.none).toHaveBeenCalledWith(
     expect.stringContaining('insert into contract_comments'),
@@ -195,9 +177,7 @@ const comment = (props: Record<string, unknown>) =>
     continue: () => Promise<void>
   }>
 const storedComment = () =>
-  pg.none.mock.calls.find(([sql]) =>
-    /insert into contract_comments/.test(sql)
-  )![1][2]
+  pg.none.mock.calls.find(([sql]) => /insert into contract_comments/.test(sql))![1][2]
 
 test('a comment made with an API key pays the flat fee to the bank, once, after it is announced', async () => {
   const { continue: next } = await createCommentOnContractInternal(
@@ -219,17 +199,13 @@ test('a comment made with an API key pays the flat fee to the bank, once, after 
       }),
     ],
   ])
-  expect(
-    vi.mocked(broadcastNewComment).mock.invocationCallOrder[0]
-  ).toBeLessThan(vi.mocked(transfer).mock.invocationCallOrder[0])
+  expect(vi.mocked(broadcastNewComment).mock.invocationCallOrder[0]).toBeLessThan(
+    vi.mocked(transfer).mock.invocationCallOrder[0]
+  )
 })
 
 test('a comment made in a session pays no fee', async () => {
-  const { continue: next } = await createCommentOnContractInternal(
-    'market',
-    auth,
-    { content }
-  )
+  const { continue: next } = await createCommentOnContractInternal('market', auth, { content })
   await next()
   expect(transfer).not.toHaveBeenCalled()
 })
@@ -254,9 +230,7 @@ test('a market comment is stored as written, whatever its length or formatting',
         content: [
           {
             type: 'listItem',
-            content: [
-              { type: 'paragraph', content: [{ type: 'text', text: 'one' }] },
-            ],
+            content: [{ type: 'paragraph', content: [{ type: 'text', text: 'one' }] }],
           },
         ],
       },

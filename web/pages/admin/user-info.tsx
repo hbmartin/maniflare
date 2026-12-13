@@ -135,8 +135,8 @@ export default function AdminUserInfoPage() {
           <div>
             <h2 className="mb-4 text-lg font-semibold">Search for User</h2>
             <p className="text-ink-600 mb-4 text-sm">
-              Search by username, user ID, or email address. Deleted accounts
-              will still appear in search results.
+              Search by username, user ID, or email address. Deleted accounts will still appear in
+              search results.
             </p>
             <div className="relative">
               <Input
@@ -148,9 +148,7 @@ export default function AdminUserInfoPage() {
               />
 
               {isSearching && query.includes('@') && (
-                <div className="text-ink-600 mt-2 text-sm">
-                  Searching by email...
-                </div>
+                <div className="text-ink-600 mt-2 text-sm">Searching by email...</div>
               )}
 
               {searchResults.length > 0 && (
@@ -161,25 +159,17 @@ export default function AdminUserInfoPage() {
                       className="hover:bg-canvas-50 flex w-full items-center gap-3 p-3 text-left"
                       onClick={() => selectUser(user)}
                     >
-                      <Avatar
-                        username={user.username}
-                        avatarUrl={user.avatarUrl}
-                        size="sm"
-                      />
+                      <Avatar username={user.username} avatarUrl={user.avatarUrl} size="sm" />
                       <div className="min-w-0 flex-1">
                         <div className="font-medium">
                           @{user.username}
                           {(user as any).userDeleted && (
-                            <span className="ml-2 text-xs text-red-600">
-                              [DELETED]
-                            </span>
+                            <span className="ml-2 text-xs text-red-600">[DELETED]</span>
                           )}
                           {(user as any).isBannedFromPosting && (
                             <span
                               className="ml-2 text-xs text-orange-600"
-                              title={
-                                (user as any).banReason ?? 'No reason provided'
-                              }
+                              title={(user as any).banReason ?? 'No reason provided'}
                             >
                               [BANNED]
                             </span>
@@ -211,9 +201,7 @@ export default function AdminUserInfoPage() {
                 />
                 <div>
                   <div className="font-medium">@{selectedUser.username}</div>
-                  <div className="text-ink-500 text-sm">
-                    ID: {selectedUser.id}
-                  </div>
+                  <div className="text-ink-500 text-sm">ID: {selectedUser.id}</div>
                 </div>
               </Row>
 
@@ -225,23 +213,17 @@ export default function AdminUserInfoPage() {
                     <span className="text-ink-600 text-sm">Deleted: </span>
                     <span
                       className={`font-medium ${
-                        selectedUser.userDeleted
-                          ? 'text-red-600'
-                          : 'text-green-600'
+                        selectedUser.userDeleted ? 'text-red-600' : 'text-green-600'
                       }`}
                     >
                       {selectedUser.userDeleted ? 'Yes' : 'No'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-ink-600 text-sm">
-                      Banned from posting:{' '}
-                    </span>
+                    <span className="text-ink-600 text-sm">Banned from posting: </span>
                     <span
                       className={`font-medium ${
-                        selectedUser.isBannedFromPosting
-                          ? 'text-red-600'
-                          : 'text-green-600'
+                        selectedUser.isBannedFromPosting ? 'text-red-600' : 'text-green-600'
                       }`}
                     >
                       {selectedUser.isBannedFromPosting ? 'Yes' : 'No'}
@@ -263,15 +245,11 @@ export default function AdminUserInfoPage() {
               <div className="border-ink-200 mb-4 space-y-3 rounded border p-4">
                 <h3 className="font-semibold">Email Status</h3>
                 {isLoadingUserInfo ? (
-                  <div className="text-ink-600 text-sm">
-                    Loading email status...
-                  </div>
+                  <div className="text-ink-600 text-sm">Loading email status...</div>
                 ) : userInfo ? (
                   <div className="space-y-2">
                     <div>
-                      <span className="text-ink-600 text-sm">
-                        Profile email:{' '}
-                      </span>
+                      <span className="text-ink-600 text-sm">Profile email: </span>
                       <span
                         className={`font-mono text-sm ${
                           userInfo.email ? 'text-green-600' : 'text-red-600'
@@ -281,23 +259,17 @@ export default function AdminUserInfoPage() {
                       </span>
                     </div>
                     <div>
-                      <span className="text-ink-600 text-sm">
-                        Saved old_e_mail:{' '}
-                      </span>
+                      <span className="text-ink-600 text-sm">Saved old_e_mail: </span>
                       <span
                         className={`font-mono text-sm ${
-                          userInfo.oldEmail
-                            ? 'text-green-600'
-                            : 'text-orange-600'
+                          userInfo.oldEmail ? 'text-green-600' : 'text-orange-600'
                         }`}
                       >
                         {userInfo.oldEmail || 'None'}
                       </span>
                     </div>
                     <div>
-                      <span className="text-ink-600 text-sm">
-                        Sign-in email:{' '}
-                      </span>
+                      <span className="text-ink-600 text-sm">Sign-in email: </span>
                       <span className="font-mono text-sm text-blue-600">
                         {userInfo.signInEmail || 'Not available'}
                       </span>
@@ -307,11 +279,7 @@ export default function AdminUserInfoPage() {
               </div>
 
               <Row className="gap-3">
-                <Button
-                  type="button"
-                  color="gray"
-                  onClick={() => setSelectedUser(null)}
-                >
+                <Button type="button" color="gray" onClick={() => setSelectedUser(null)}>
                   Cancel
                 </Button>
               </Row>

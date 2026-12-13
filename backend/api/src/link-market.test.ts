@@ -37,11 +37,7 @@ type Handler = (
 const asUser =
   (handler: unknown) =>
   (props: unknown, { uid }: { uid: string }) =>
-    (handler as Handler)(
-      props,
-      { uid, role: uid === 'mod' ? 'mod' : null },
-      {} as Request
-    )
+    (handler as Handler)(props, { uid, role: uid === 'mod' ? 'mod' : null }, {} as Request)
 const link = asUser(linkMarket)
 const unlink = asUser(unlinkMarket)
 
@@ -60,9 +56,7 @@ const openParent = {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  vi.mocked(getContract).mockImplementation(
-    async (_pg, id) => contracts[id] as Contract
-  )
+  vi.mocked(getContract).mockImplementation(async (_pg, id) => contracts[id] as Contract)
   vi.mocked(getLinkedChildCount).mockResolvedValue(0)
   vi.mocked(deleteMarketLink).mockResolvedValue(true)
   vi.mocked(getLinkParentCandidate).mockResolvedValue(openParent)
@@ -134,25 +128,21 @@ describe('unlink-market', () => {
     await expect(unlink({ contractId: 'prop' }, { uid })).resolves.toEqual({
       success: true,
     })
-    expect(deleteMarketLink).toHaveBeenCalledWith(
-      expect.anything(),
-      'prop',
-      'game'
-    )
+    expect(deleteMarketLink).toHaveBeenCalledWith(expect.anything(), 'prop', 'game')
   })
 
   it('refuses anyone else', async () => {
-    await expect(
-      unlink({ contractId: 'prop' }, { uid: 'mallory' })
-    ).rejects.toMatchObject({ code: 403 })
+    await expect(unlink({ contractId: 'prop' }, { uid: 'mallory' })).rejects.toMatchObject({
+      code: 403,
+    })
     expect(deleteMarketLink).not.toHaveBeenCalled()
   })
 
   it('does nothing for a market with no link', async () => {
     vi.mocked(getMarketLinkParent).mockResolvedValue(null)
-    await expect(
-      unlink({ contractId: 'prop' }, { uid: 'mallory' })
-    ).resolves.toEqual({ success: true })
+    await expect(unlink({ contractId: 'prop' }, { uid: 'mallory' })).resolves.toEqual({
+      success: true,
+    })
     expect(deleteMarketLink).not.toHaveBeenCalled()
   })
 
@@ -174,9 +164,7 @@ describe('unlink-market', () => {
     'returns conflict to %s when the authorized link changed before deletion',
     async (uid) => {
       vi.mocked(deleteMarketLink).mockResolvedValue(false)
-      await expect(
-        unlink({ contractId: 'prop' }, { uid })
-      ).rejects.toMatchObject({ code: 409 })
+      await expect(unlink({ contractId: 'prop' }, { uid })).rejects.toMatchObject({ code: 409 })
       expect(deleteMarketLink).toHaveBeenCalledTimes(1)
     }
   )

@@ -1,7 +1,4 @@
-import {
-  useGroupsWhereUserHasRole,
-  useTopicsWithContract,
-} from 'web/hooks/use-groups'
+import { useGroupsWhereUserHasRole, useTopicsWithContract } from 'web/hooks/use-groups'
 import { useState } from 'react'
 import { useUser } from 'web/hooks/use-user'
 import { PencilIcon, PlusIcon } from '@heroicons/react/solid'
@@ -27,8 +24,7 @@ export function MarketTopics(props: TopicRowProps) {
   const isCreator = contract.creatorId === user?.id
   const myEditableGroupIds = useGroupsWhereUserHasRole(user?.id)
   const isMod = useAdminOrMod()
-  const canEdit =
-    isMod || isCreator || (myEditableGroupIds && myEditableGroupIds.length > 0)
+  const canEdit = isMod || isCreator || (myEditableGroupIds && myEditableGroupIds.length > 0)
   const modAction = isMod && !isCreator && !myEditableGroupIds?.length
 
   const topicPickerProps = useTopicsWithContract(contract.id, props.topics)

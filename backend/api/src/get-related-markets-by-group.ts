@@ -1,13 +1,7 @@
 import { convertContract } from 'common/db/convert'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import { APIHandler } from 'api/helpers/endpoint'
-import {
-  isEligibleRelatedMarket,
-  materializeEligibleRelatedMarkets,
-} from 'common/related-markets'
+import { isEligibleRelatedMarket, materializeEligibleRelatedMarkets } from 'common/related-markets'
 import { HOUR_MS } from 'common/util/time'
 import { log } from 'shared/monitoring/log'
 import { getContractsDirect } from 'shared/supabase/contracts'
@@ -19,9 +13,9 @@ type cacheType = {
 }
 const cachedRelatedMarkets = new Map<string, cacheType>()
 
-export const getRelatedMarketsByGroup: APIHandler<
-  'get-related-markets-by-group'
-> = async (props) => {
+export const getRelatedMarketsByGroup: APIHandler<'get-related-markets-by-group'> = async (
+  props
+) => {
   const { contractId, limit, offset } = props
   const key = `related-markets-by-group:v2:${contractId}:offset:${offset}:limit:${limit}`
   const pg = createSupabaseDirectClient()
@@ -113,10 +107,7 @@ const refreshedRelatedMarkets = async (
   pg: SupabaseDirectClient
 ) => {
   log('returning cached related markets', { contractId })
-  const refreshedContracts = await getContractsDirect(
-    cachedResults.groupContractIds,
-    pg
-  )
+  const refreshedContracts = await getContractsDirect(cachedResults.groupContractIds, pg)
   const eligibleContracts = materializeEligibleRelatedMarkets(
     cachedResults.groupContractIds,
     refreshedContracts
@@ -130,9 +121,6 @@ const cleanContractForStaticProps = (c: Contract) =>
   ({
     ...c,
     description: '',
-    answers:
-      c.outcomeType === 'MULTI_NUMERIC' || c.outcomeType === 'DATE'
-        ? c.answers
-        : [],
+    answers: c.outcomeType === 'MULTI_NUMERIC' || c.outcomeType === 'DATE' ? c.answers : [],
     groupSlugs: [],
-  } as Contract)
+  }) as Contract

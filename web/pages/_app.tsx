@@ -14,12 +14,7 @@ import { useHasLoaded } from 'web/hooks/use-has-loaded'
 import { useIOSBodyFix } from 'web/hooks/use-ios-body-fix'
 import { useMobileScrollRestoration } from 'web/hooks/use-mobile-scroll-restoration'
 import { ThemeProvider } from 'web/hooks/use-theme'
-import {
-  DEFAULT_INSTANCE,
-  InstanceContext,
-  readInstance,
-  type Instance,
-} from 'web/lib/instance'
+import { DEFAULT_INSTANCE, InstanceContext, readInstance, type Instance } from 'web/lib/instance'
 import { instanceAccentStyles } from 'web/lib/instance-accent'
 import '../styles/globals.css'
 // See https://nextjs.org/docs/basic-features/font-optimization#google-fonts
@@ -49,8 +44,7 @@ function MyApp({
 
   const title = instance.name
   const description =
-    instance.description ??
-    `${instance.name}, a prediction market for its members.`
+    instance.description ?? `${instance.name}, a prediction market for its members.`
 
   return (
     <InstanceContext.Provider value={instance}>
@@ -60,38 +54,21 @@ function MyApp({
 
         <meta property="og:title" content={title} key="title" />
         <meta name="description" content={description} key="description1" />
-        <meta
-          property="og:description"
-          content={description}
-          key="description2"
-        />
+        <meta property="og:description" content={description} key="description2" />
         <meta property="og:site_name" content={instance.name} />
         {/* Members only: nothing here is for search engines. */}
         <meta name="robots" content="noindex, nofollow" />
-        <meta
-          name="viewport"
-          content="width=device-width, initial-scale=1, viewport-fit=cover"
-        />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         {/* set safari overscroll/address bar to canvas-0. TODO: change based on site theme preference */}
-        <meta
-          name="theme-color"
-          content="#1e293b"
-          media="(prefers-color-scheme: dark)"
-        />
-        <meta
-          name="theme-color"
-          content="#fdfeff"
-          media="(prefers-color-scheme: light)"
-        />
+        <meta name="theme-color" content="#1e293b" media="(prefers-color-scheme: dark)" />
+        <meta name="theme-color" content="#fdfeff" media="(prefers-color-scheme: light)" />
         <style key="font-main">
           {`html {
           --font-main: ${mainFont.style.fontFamily};
         }`}
         </style>
         {instance.accentColor && (
-          <style key="instance-accent">
-            {instanceAccentStyles(instance.accentColor)}
-          </style>
+          <style key="instance-accent">{instanceAccentStyles(instance.accentColor)}</style>
         )}
       </Head>
       <ThemeProvider>
@@ -133,11 +110,10 @@ function MyApp({
 let browserInstance: Instance | undefined
 MyApp.getInitialProps = async (context: AppContext) => {
   const props = await App.getInitialProps(context)
-  if (typeof window === 'undefined')
-    return { ...props, instance: readInstance() }
+  if (typeof window === 'undefined') return { ...props, instance: readInstance() }
   browserInstance ??=
-    (window as { __NEXT_DATA__?: { props?: { instance?: Instance } } })
-      .__NEXT_DATA__?.props?.instance ?? DEFAULT_INSTANCE
+    (window as { __NEXT_DATA__?: { props?: { instance?: Instance } } }).__NEXT_DATA__?.props
+      ?.instance ?? DEFAULT_INSTANCE
   return { ...props, instance: browserInstance }
 }
 

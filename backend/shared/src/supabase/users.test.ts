@@ -2,11 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 import { User } from 'common/user'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import { splitStatements } from 'shared/db/statements'
 import { getBettingStreakResetTimeBeforeNow } from 'shared/utils'
 import { broadcastUpdatedUser } from 'shared/websockets/helpers'
@@ -105,26 +101,23 @@ describeSqlite('user balances and streaks', () => {
   it.each([
     ['the first bet since the reset', -1, 4, 5, 1],
     ['a later bet', 1, 4, 4, 0],
-  ])(
-    'records %s',
-    async (_, offset, streakBefore, streakAfter, incremented) => {
-      const lastBetTime = getBettingStreakResetTimeBeforeNow() + offset
-      user('a', 0, { currentBettingStreak: streakBefore, lastBetTime })
-      const newBetTime = Date.now()
-      const streak = incrementStreakQuery(
-        {
-          id: 'a',
-          currentBettingStreak: streakBefore,
-          lastBetTime,
-        } as User,
-        newBetTime
-      )
-      expect(streak.incremented).toBe(!!incremented)
-      await t.db.multi(streak.query)
-      expect(JSON.parse(row('a').data)).toEqual({
-        currentBettingStreak: streakAfter,
-        lastBetTime: newBetTime,
-      })
-    }
-  )
+  ])('records %s', async (_, offset, streakBefore, streakAfter, incremented) => {
+    const lastBetTime = getBettingStreakResetTimeBeforeNow() + offset
+    user('a', 0, { currentBettingStreak: streakBefore, lastBetTime })
+    const newBetTime = Date.now()
+    const streak = incrementStreakQuery(
+      {
+        id: 'a',
+        currentBettingStreak: streakBefore,
+        lastBetTime,
+      } as User,
+      newBetTime
+    )
+    expect(streak.incremented).toBe(!!incremented)
+    await t.db.multi(streak.query)
+    expect(JSON.parse(row('a').data)).toEqual({
+      currentBettingStreak: streakAfter,
+      lastBetTime: newBetTime,
+    })
+  })
 })

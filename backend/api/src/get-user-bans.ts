@@ -3,10 +3,7 @@ import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { UserBan } from 'common/user'
 import { isAdminOrMod } from 'shared/helpers/auth'
 
-export const getUserBans: APIHandler<'get-user-bans'> = async (
-  { userId },
-  auth
-) => {
+export const getUserBans: APIHandler<'get-user-bans'> = async ({ userId }, auth) => {
   const pg = createSupabaseDirectClient()
   const isModerator = isAdminOrMod(auth)
   const isSelf = auth.uid === userId

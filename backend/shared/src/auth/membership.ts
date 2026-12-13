@@ -17,10 +17,7 @@ export type Invitation = {
 export const normalizeEmail = (email: string) => email.trim().toLowerCase()
 
 const initialAdminEmails = (env: Env) =>
-  (env.INITIAL_ADMIN_EMAILS ?? '')
-    .split(',')
-    .map(normalizeEmail)
-    .filter(Boolean)
+  (env.INITIAL_ADMIN_EMAILS ?? '').split(',').map(normalizeEmail).filter(Boolean)
 
 /**
  * Whether `email` is one of the Operator's bootstrap Admins. Only an Admin
@@ -75,8 +72,7 @@ export async function signInEligibility(
   email: string
 ): Promise<SignInEligibility> {
   const account = await accountByEmail(db, email)
-  if (account?.user_id)
-    return account.deactivated_time ? 'deactivated' : 'member'
+  if (account?.user_id) return account.deactivated_time ? 'deactivated' : 'member'
   // Not yet a User (signed in once, perhaps): it's the Invitation that
   // counts, and one revoked since lets them in no more.
   return (await invitationFor(db, env, email)) ? 'invited' : 'none'

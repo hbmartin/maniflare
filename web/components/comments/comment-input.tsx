@@ -104,12 +104,7 @@ export function CommentInput(props: {
         // Mod comments are opt-in for each market comment.
         setIsModComment(false)
       }
-      await onSubmitComment?.(
-        editor,
-        type,
-        clearInput,
-        !!canPostAsMod && isModComment
-      )
+      await onSubmitComment?.(editor, type, clearInput, !!canPostAsMod && isModComment)
       clearInput()
     } catch (e) {
       console.error(e)
@@ -130,11 +125,7 @@ export function CommentInput(props: {
   ) : (
     <Row className={clsx(className, 'mb-2 w-full gap-1 sm:gap-2')}>
       <div className="isolate shrink-0">
-        <Avatar
-          avatarUrl={user?.avatarUrl}
-          username={user?.username}
-          size="sm"
-        />
+        <Avatar avatarUrl={user?.avatarUrl} username={user?.username} size="sm" />
       </div>
       <CommentInputTextArea
         editor={editor}
@@ -145,11 +136,7 @@ export function CommentInput(props: {
         submit={submitComment}
         isSubmitting={isSubmitting}
         commentTypes={commentTypes}
-        modComment={
-          canPostAsMod
-            ? { on: isModComment, setOn: setIsModComment }
-            : undefined
-        }
+        modComment={canPostAsMod ? { on: isModComment, setOn: setIsModComment } : undefined}
       />
     </Row>
   )
@@ -256,11 +243,7 @@ export function CommentInputTextArea(props: {
       <Row className={''}>
         {modComment && !isSubmitting && submit && (
           <Tooltip
-            text={
-              modCommentOn
-                ? 'Posting as a mod comment'
-                : 'Post as a mod comment'
-            }
+            text={modCommentOn ? 'Posting as a mod comment' : 'Post as a mod comment'}
             className="flex"
           >
             <button
@@ -284,8 +267,7 @@ export function CommentInputTextArea(props: {
         )}
         {!isSubmitting &&
           submit &&
-          (commentTypes[0] === 'comment' ||
-            commentTypes[0] === 'top-level-post') && (
+          (commentTypes[0] === 'comment' || commentTypes[0] === 'top-level-post') && (
             <button
               className={clsx(
                 'active:bg-ink-300 disabled:text-ink-300 px-4 transition-colors',
@@ -301,11 +283,7 @@ export function CommentInputTextArea(props: {
           )}
 
         {submit && isSubmitting && (
-          <LoadingIndicator
-            size={'md'}
-            className={'px-4'}
-            spinnerColor="border-ink-500"
-          />
+          <LoadingIndicator size={'md'} className={'px-4'} spinnerColor="border-ink-500" />
         )}
       </Row>
     </TextEditor>
@@ -344,15 +322,9 @@ export function ContractCommentInput(props: {
   const isAdminOrMod = useAdminOrMod()
   const isReplyToBet = replyTo && 'amount' in replyTo
   const isReplyToAnswer = replyTo && !isReplyToBet
-  const replyToUserInfo =
-    useDisplayUserById(replyTo?.userId) ?? props.replyToUserInfo
+  const replyToUserInfo = useDisplayUserById(replyTo?.userId) ?? props.replyToUserInfo
   const onSubmitComment = useEvent(
-    async (
-      editor: Editor,
-      type: CommentType,
-      clearInput: () => void,
-      isModComment: boolean
-    ) => {
+    async (editor: Editor, type: CommentType, clearInput: () => void, isModComment: boolean) => {
       if (!user) return
 
       const comment = await api('comment', {
@@ -370,19 +342,17 @@ export function ContractCommentInput(props: {
         replyTo: isReplyToBet
           ? 'bet'
           : isReplyToAnswer
-          ? 'answer'
-          : replyToUserInfo
-          ? 'user'
-          : undefined,
+            ? 'answer'
+            : replyToUserInfo
+              ? 'user'
+              : undefined,
         commentId: comment.id,
         contractId: playContract.id,
       })
     }
   )
 
-  const { answer: betAnswer } = useAnswer(
-    isReplyToBet ? replyTo.answerId : undefined
-  )
+  const { answer: betAnswer } = useAnswer(isReplyToBet ? replyTo.answerId : undefined)
 
   return (
     <>
@@ -415,8 +385,8 @@ export function ContractCommentInput(props: {
           replyTo || parentCommentId
             ? 'Write a reply ...'
             : playContract.outcomeType === 'BOUNTIED_QUESTION'
-            ? 'Write an answer or comment'
-            : undefined
+              ? 'Write an answer or comment'
+              : undefined
         }
         commentTypes={commentTypes}
         onClearInput={onClearInput}

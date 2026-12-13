@@ -3,11 +3,7 @@ import { Notification } from 'common/notification'
 import { User } from 'common/user'
 import { Contract } from 'common/contract'
 import { forEach } from 'lodash'
-import {
-  sendBulkEmails,
-  getNewFollowedMarketEmail,
-  EmailAndTemplateEntry,
-} from '../emails'
+import { sendBulkEmails, getNewFollowedMarketEmail, EmailAndTemplateEntry } from '../emails'
 import {
   getNotificationDestinationsForUser,
   notification_preference,
@@ -38,17 +34,11 @@ export const createNewContractNotification = async (
   )
   const followerUserIds = privateUsers.map((user) => user.id)
   const privateUserMap = new Map(privateUsers.map((user) => [user.id, user]))
-  const sendNotificationsIfSettingsAllow = (
-    userId: string,
-    reason: notification_preference
-  ) => {
+  const sendNotificationsIfSettingsAllow = (userId: string, reason: notification_preference) => {
     const privateUser = privateUserMap.get(userId)
     if (!privateUser) return
     if (userIsBlocked(privateUser, contractCreator.id)) return
-    const { sendToBrowser, sendToEmail } = getNotificationDestinationsForUser(
-      privateUser,
-      reason
-    )
+    const { sendToBrowser, sendToEmail } = getNotificationDestinationsForUser(privateUser, reason)
     // Users only get new contracts in their feed unless they're mentioned
     if (sendToBrowser) {
       const notification: Notification = {
@@ -75,12 +65,7 @@ export const createNewContractNotification = async (
       bulkNotifications.push(notification)
     }
     if (sendToEmail && reason === 'contract_from_followed_user') {
-      const entry = getNewFollowedMarketEmail(
-        reason,
-        privateUser.name,
-        privateUser,
-        contract
-      )
+      const entry = getNewFollowedMarketEmail(reason, privateUser.name, privateUser, contract)
       if (entry) bulkEmails.push(entry)
     }
   }
@@ -89,13 +74,10 @@ export const createNewContractNotification = async (
   if (contract.visibility == 'public') {
     forEach(
       followerUserIds.filter((userId) => !mentionedUserIds.includes(userId)),
-      (userId) =>
-        sendNotificationsIfSettingsAllow(userId, 'contract_from_followed_user')
+      (userId) => sendNotificationsIfSettingsAllow(userId, 'contract_from_followed_user')
     )
   }
-  forEach(mentionedUserIds, (userId) =>
-    sendNotificationsIfSettingsAllow(userId, 'tagged_user')
-  )
+  forEach(mentionedUserIds, (userId) => sendNotificationsIfSettingsAllow(userId, 'tagged_user'))
   await bulkInsertNotifications(bulkNotifications, pg)
 
   await sendBulkEmails(

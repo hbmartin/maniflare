@@ -14,9 +14,7 @@ export function ThemeSelect() {
         id={id}
         className="!h-9"
         value={theme}
-        onChange={(event) =>
-          setTheme(event.currentTarget.value as typeof theme)
-        }
+        onChange={(event) => setTheme(event.currentTarget.value as typeof theme)}
       >
         <option value="auto">Auto</option>
         <option value="light">Light</option>

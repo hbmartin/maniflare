@@ -78,7 +78,7 @@ const getAnswerWithP = (index: number, p: number, L = 100): Answer =>
     subsidyPool: 0,
     probChanges: { day: 0, week: 0, month: 0 },
     volume: 0,
-  } as Answer)
+  }) as Answer
 
 const getLimitBet = (
   id: string,
@@ -142,9 +142,7 @@ const applyMakersToWorkingStateT = (
   if (ordersToCancel.length) {
     const cancelIds = new Set(ordersToCancel.map((b) => b.id))
     for (const [answerId, arr] of Object.entries(workingUnfilledBetsByAnswer)) {
-      workingUnfilledBetsByAnswer[answerId] = arr.filter(
-        (b) => !cancelIds.has(b.id)
-      )
+      workingUnfilledBetsByAnswer[answerId] = arr.filter((b) => !cancelIds.has(b.id))
     }
   }
 }
@@ -169,10 +167,7 @@ const makeSolver = (
   // lines 347-470
   const evalG = (g: number) => {
     // line 349-352: fresh working snapshots per probe
-    const workingUnfilledBetsByAnswer = mapValues(
-      unfilledBetsByAnswer,
-      (bets) => [...bets]
-    )
+    const workingUnfilledBetsByAnswer = mapValues(unfilledBetsByAnswer, (bets) => [...bets])
     const workingBalanceByUserId = { ...balanceByUserId }
 
     // lines 354-385: basket YES legs, single rising sweep, limit-aware
@@ -386,38 +381,15 @@ const mkAnswers = (shape: Shape, L = 100): Answer[] =>
 // Order sizes chosen so both the pinned segment AND the order-exhaustion kink land
 // inside probe 1's operational sweep (net <= ~1500): the pin (60 mana at ~0.92)
 // exhausts around g ~ 750; the bid (20 mana at ~0.03) exhausts around eta ~ 650.
-const mkMakers = (
-  answers: Answer[],
-  basketSize: number,
-  cfg: MakerCfg,
-  scale = 1
-): LimitBet[] => {
+const mkMakers = (answers: Answer[], basketSize: number, cfg: MakerCfg, scale = 1): LimitBet[] => {
   const bets: LimitBet[] = []
   if (cfg === 'basket-pin' || cfg === 'both') {
     const a = answers[0]
-    bets.push(
-      getLimitBet(
-        'pinNO',
-        a,
-        'NO',
-        'maker',
-        60 * scale,
-        Math.min(a.prob + 0.02, 0.98)
-      )
-    )
+    bets.push(getLimitBet('pinNO', a, 'NO', 'maker', 60 * scale, Math.min(a.prob + 0.02, 0.98)))
   }
   if (cfg === 'other-side' || cfg === 'both') {
     const a = answers[basketSize] // first non-basket answer
-    bets.push(
-      getLimitBet(
-        'bidYES',
-        a,
-        'YES',
-        'maker',
-        20 * scale,
-        Math.max(a.prob - 0.02, 0.011)
-      )
-    )
+    bets.push(getLimitBet('bidYES', a, 'YES', 'maker', 20 * scale, Math.max(a.prob - 0.02, 0.011)))
   }
   return bets
 }
@@ -466,13 +438,7 @@ d('cpmm-multi-2 net(g) monotonicity probe', () => {
     for (const c of configs) {
       const basket = c.answers.slice(0, c.basketSize)
       const unfilled = mkMakers(c.answers, c.basketSize, c.makers)
-      const solver = makeSolver(
-        c.answers,
-        basket,
-        undefined,
-        cloneBets(unfilled),
-        { ...RICH }
-      )
+      const solver = makeSolver(c.answers, basket, undefined, cloneBets(unfilled), { ...RICH })
       const mine = solver.solve(c.bet)
       const pub = publicV2(c.answers, basket, c.bet, unfilled, RICH)
 
@@ -492,9 +458,7 @@ d('cpmm-multi-2 net(g) monotonicity probe', () => {
         maxProbDiff = Math.max(maxProbDiff, Math.abs(myProb - ua.prob))
       }
       console.log(
-        `${c.label.padEnd(52)} |net-pubTotal|=${fmt(
-          netDiff
-        )}  maxProbDiff=${fmt(maxProbDiff)}`
+        `${c.label.padEnd(52)} |net-pubTotal|=${fmt(netDiff)}  maxProbDiff=${fmt(maxProbDiff)}`
       )
       expect(netDiff).toBeLessThan(1e-9)
       expect(maxProbDiff).toBeLessThan(1e-12)
@@ -608,8 +572,7 @@ d('cpmm-multi-2 net(g) monotonicity probe', () => {
                   net0: prevNet,
                   net1: r.net,
                 }
-                if (!localWorst || v.relDrop > localWorst.relDrop)
-                  localWorst = v
+                if (!localWorst || v.relDrop > localWorst.relDrop) localWorst = v
                 if (!worst || v.relDrop > worst.relDrop) worst = v
               } else if (dnet === 0) {
                 localPlateaus++
@@ -626,9 +589,7 @@ d('cpmm-multi-2 net(g) monotonicity probe', () => {
             }
             console.log(
               `${label.padEnd(30)} [${name}] gTop=${gTop.toExponential(3)} ` +
-                `worstDrop=${
-                  localWorst ? fmt(localWorst.drop) : '        none'
-                } ` +
+                `worstDrop=${localWorst ? fmt(localWorst.drop) : '        none'} ` +
                 `plateaus=${localPlateaus} undefHoles=${undefinedHoles}`
             )
             expect(undefinedHoles).toBe(0)
@@ -641,9 +602,7 @@ d('cpmm-multi-2 net(g) monotonicity probe', () => {
       console.log(
         `\nWORST MONOTONICITY VIOLATION: ${worst.config} ` +
           `net(${worst.g0}) = ${worst.net0} -> net(${worst.g1}) = ${worst.net1} ` +
-          `(drop ${worst.drop.toExponential(
-            6
-          )}, rel ${worst.relDrop.toExponential(6)})`
+          `(drop ${worst.drop.toExponential(6)}, rel ${worst.relDrop.toExponential(6)})`
       )
     } else {
       console.log(
@@ -723,9 +682,7 @@ d('cpmm-multi-2 net(g) monotonicity probe', () => {
     }
 
     rows.sort((a, b) => Math.abs(b.residual) - Math.abs(a.residual))
-    console.log(
-      '\n--- 2. cost==betAmount invariant (worst 15 by |residual|) ---'
-    )
+    console.log('\n--- 2. cost==betAmount invariant (worst 15 by |residual|) ---')
     console.log(
       'config'.padEnd(36) +
         'bet'.padStart(9) +
@@ -757,9 +714,7 @@ d('cpmm-multi-2 net(g) monotonicity probe', () => {
 
   // ------------------------------------------------------------ probe 3
   it('3. whale / feasibility-boundary behavior, n=3, basket={0}', () => {
-    console.log(
-      '\n--- 3. whale/boundary: n=3, ps=[0.5,0.3,0.2], basket={0} ---'
-    )
+    console.log('\n--- 3. whale/boundary: n=3, ps=[0.5,0.3,0.2], basket={0} ---')
     console.log(
       'L'.padStart(6) +
         'bet'.padStart(10) +
@@ -787,9 +742,7 @@ d('cpmm-multi-2 net(g) monotonicity probe', () => {
           // g-resolution amplification: local slope x bisection step (gHi / 2^50)
           const gStep = solver.solve(bet).gHi / 2 ** 50
           const rUp = solver.evalG(g + Math.max(gStep, g * 1e-9))
-          const slope = rUp
-            ? (rUp.net - (solved?.net ?? 0)) / Math.max(gStep, g * 1e-9)
-            : NaN
+          const slope = rUp ? (rUp.net - (solved?.net ?? 0)) / Math.max(gStep, g * 1e-9) : NaN
           out =
             String(L).padStart(6) +
             bet.toExponential(0).padStart(10) +
@@ -804,8 +757,7 @@ d('cpmm-multi-2 net(g) monotonicity probe', () => {
           expect(Math.abs(sumProbErr)).toBeLessThan(1e-6)
         } catch (e) {
           guard = ` THREW: ${(e as Error).message}`
-          out =
-            String(L).padStart(6) + bet.toExponential(0).padStart(10) + guard
+          out = String(L).padStart(6) + bet.toExponential(0).padStart(10) + guard
         }
         console.log(out + guard)
         // A solve that throws is a failure, not a line in the table.
@@ -831,15 +783,9 @@ d('cpmm-multi-2 net(g) monotonicity probe', () => {
 
     console.log('\n--- x. cross-answer maker balance binding ---')
     for (const bet of [60, 500]) {
-      const solver = makeSolver(
-        answers,
-        basket,
-        undefined,
-        cloneBets(unfilled),
-        {
-          ...balances,
-        }
-      )
+      const solver = makeSolver(answers, basket, undefined, cloneBets(unfilled), {
+        ...balances,
+      })
       const { solved } = solver.solve(bet)
       const pub = publicV2(answers, basket, bet, unfilled, balances)
       // v1 comparison on the identical config (same taker-charge/sum-prob checks)
@@ -856,8 +802,7 @@ d('cpmm-multi-2 net(g) monotonicity probe', () => {
       const residual = totalTakerAmount(pub) - bet
       const sumProbErr = sumProbAfter(pub) - 1
       const sumProbErrV1 = sumProbAfter(pubV1) - 1
-      const previewVsRealized =
-        (solved?.target ?? NaN) - (solved?.realizedOthersSum ?? NaN)
+      const previewVsRealized = (solved?.target ?? NaN) - (solved?.realizedOthersSum ?? NaN)
       console.log(
         `bet ${String(bet).padStart(4)}: residual=${fmt(residual)} ` +
           `sumProb-1=${fmt(sumProbErr)} target-realizedOthersSum=${fmt(

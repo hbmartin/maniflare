@@ -90,9 +90,7 @@ describe('answer writes', () => {
     expect(broadcastUpdatedAnswers).toHaveBeenCalledWith('c1', [inserted])
 
     await updateAnswers(pg, 'c1', [{ id: 'ans', prob: 0.4 }])
-    expect(broadcastUpdatedAnswers).toHaveBeenLastCalledWith('c1', [
-      { id: 'ans', prob: 0.4 },
-    ])
+    expect(broadcastUpdatedAnswers).toHaveBeenLastCalledWith('c1', [{ id: 'ans', prob: 0.4 }])
   })
 
   it('return what they would have broadcast when asked not to', async () => {
@@ -100,12 +98,7 @@ describe('answer writes', () => {
     expect(inserted.id).toBe('ans')
     expect(pg.one).toHaveBeenCalledTimes(1)
 
-    const updated = await updateAnswer(
-      pg,
-      'ans',
-      { index: 1 },
-      { broadcast: false }
-    )
+    const updated = await updateAnswer(pg, 'ans', { index: 1 }, { broadcast: false })
     expect(updated.id).toBe('ans')
     expect(pg.one).toHaveBeenCalledTimes(2)
 
@@ -155,7 +148,7 @@ describe('balance and contract writes', () => {
       one: vi.fn(async () => row),
       manyOrNone: vi.fn(async () => [row]),
       runStatements: vi.fn(async () => undefined),
-    } as unknown as SupabaseDirectClient)
+    }) as unknown as SupabaseDirectClient
 
   it('broadcast by default', async () => {
     const users = clientReturning(userRow)

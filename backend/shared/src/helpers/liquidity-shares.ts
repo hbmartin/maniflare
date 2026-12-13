@@ -107,29 +107,21 @@ export const getNewAnswerLiquidityIssue = async (
       and prob_before is not prob_after`,
     [contractId, since, contract.answers.map((a) => a.id)]
   )
-  const centres = Object.fromEntries(
-    contract.answers.map((a) => [a.id, answerP(a)])
-  )
-  const rows = Object.entries(groupBy(bets, 'answer_id')).map(
-    ([answerId, answerBets]) => {
-      const centre = centres[answerId]
-      const prices = answerBets
-        .flatMap((b) => [b.prob_before, b.prob_after])
-        .filter((q): q is number => q != null)
-      const below = max(prices.filter((q) => q <= centre))
-      const above = min(prices.filter((q) => q >= centre))
-      const [latest] = orderBy(
-        answerBets,
-        ['created_time', 'bet_id'],
-        ['desc', 'desc']
-      )
-      return {
-        answerId,
-        visited: [below, above].filter((q): q is number => q != null),
-        last: latest.prob_after == null ? NaN : latest.prob_after,
-      }
+  const centres = Object.fromEntries(contract.answers.map((a) => [a.id, answerP(a)]))
+  const rows = Object.entries(groupBy(bets, 'answer_id')).map(([answerId, answerBets]) => {
+    const centre = centres[answerId]
+    const prices = answerBets
+      .flatMap((b) => [b.prob_before, b.prob_after])
+      .filter((q): q is number => q != null)
+    const below = max(prices.filter((q) => q <= centre))
+    const above = min(prices.filter((q) => q >= centre))
+    const [latest] = orderBy(answerBets, ['created_time', 'bet_id'], ['desc', 'desc'])
+    return {
+      answerId,
+      visited: [below, above].filter((q): q is number => q != null),
+      last: latest.prob_after == null ? NaN : latest.prob_after,
     }
-  )
+  })
   // An answer's prices from its bets count only while its price is still
   // the last one they left: a split (this one, or an earlier answer's)
   // re-solves every pool, and one it moved is priced where it is now. With
@@ -139,36 +131,21 @@ export const getNewAnswerLiquidityIssue = async (
     rows.flatMap(({ answerId, visited, last }) => {
       const answer = answersById[answerId]
       if (!answer || answerId === newAnswerId) return []
-      const now = getCpmmProbability(
-        { YES: answer.poolYes, NO: answer.poolNo },
-        answerP(answer)
-      )
+      const now = getCpmmProbability({ YES: answer.poolYes, NO: answer.poolNo }, answerP(answer))
       return Math.abs(now - last) <= 1e-9 ? [[answerId, visited]] : []
     })
   )
   // Pending liquidity of its provider's own is no part of what the shares
   // own (getJointPending).
-  const jointPending = getJointPending(
-    getPendingBucketSplit(market.buckets, liquidities)
-  )
+  const jointPending = getJointPending(getPendingBucketSplit(market.buckets, liquidities))
   const poolValue =
-    getCpmmMultiSumToOneShareIssueValue(
-      market.pools.answers,
-      jointPending,
-      visitedByAnswer
-    ) - cost
+    getCpmmMultiSumToOneShareIssueValue(market.pools.answers, jointPending, visitedByAnswer) - cost
   if (!(Number.isFinite(poolValue) && poolValue > 0))
-    throw new APIError(
-      500,
-      `Market ${contractId}'s pools have no value to price liquidity at`
-    )
+    throw new APIError(500, `Market ${contractId}'s pools have no value to price liquidity at`)
 
   const issue = getLiquidityIssue(liquidities, userId, cost, poolValue)
   if (!Number.isFinite(issue.shares))
-    throw new APIError(
-      500,
-      `Liquidity of ${cost} can't be issued shares in market ${contractId}`
-    )
+    throw new APIError(500, `Liquidity of ${cost} can't be issued shares in market ${contractId}`)
   return issue
 }
 
@@ -327,10 +304,7 @@ export const setRowDeployed = async (
 // Whether a market that can keep LP shares (usesLpUnits) does now: once the
 // switch is on, or once any of its rows carries them. Read it before staging
 // writes.
-export const marketKeepsLpUnits = async (
-  tx: SupabaseTransaction,
-  contractId: string
-) =>
+export const marketKeepsLpUnits = async (tx: SupabaseTransaction, contractId: string) =>
   LP_UNITS_ENABLED ||
   (
     await tx.one<{ units: number }>(
@@ -349,20 +323,14 @@ export const marketKeepsLpUnits = async (
 // coordinator, before an add is counted in, so the new deposit is its
 // provider's own whole: an earlier claim then takes none of it. Reads, then
 // stages the rows' new pending; returns the rows it lowered.
-export const reconcileOwnPending = async (
-  tx: SupabaseTransaction,
-  contractId: string
-) => {
+export const reconcileOwnPending = async (tx: SupabaseTransaction, contractId: string) => {
   const changes = await readPendingReconciliation(tx, contractId)
   await writePendingReconciliation(tx, contractId, changes)
   return changes
 }
 
 /** The reads of reconcileOwnPending, for a caller with more to read. */
-export const readPendingReconciliation = async (
-  tx: SupabaseTransaction,
-  contractId: string
-) => {
+export const readPendingReconciliation = async (tx: SupabaseTransaction, contractId: string) => {
   const owners = await tx.map(
     `select * from contract_liquidity
     where contract_id = $1 and json_type(data, '$.shares') is not null

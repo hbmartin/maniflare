@@ -69,25 +69,16 @@ const TOGGLE_ROOM = 64
  */
 function revealBelowToggle(el: HTMLElement) {
   const scroller = scrollParent(el)
-  const view = scroller
-    ? scroller.getBoundingClientRect()
-    : { top: 0, bottom: window.innerHeight }
+  const view = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight }
   const box = el.getBoundingClientRect()
-  const delta = Math.min(
-    box.bottom - view.bottom + 16,
-    box.top - view.top - TOGGLE_ROOM
-  )
-  if (delta > 0 && scroller)
-    scroller.scrollBy({ top: delta, behavior: 'smooth' })
+  const delta = Math.min(box.bottom - view.bottom + 16, box.top - view.top - TOGGLE_ROOM)
+  if (delta > 0 && scroller) scroller.scrollBy({ top: delta, behavior: 'smooth' })
 }
 
 function scrollParent(el: HTMLElement) {
   for (let node = el.parentElement; node; node = node.parentElement) {
     const { overflowY } = getComputedStyle(node)
-    if (
-      (overflowY === 'auto' || overflowY === 'scroll') &&
-      node.scrollHeight > node.clientHeight
-    )
+    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight)
       return node
   }
   return null

@@ -81,8 +81,7 @@ export const FeedComment = memo(function FeedComment(props: {
         const lastBetInGroup = last(group)
         if (!lastBetInGroup) break
         const outcomesMatch = currentBet.outcome === lastBetInGroup.outcome
-        const sameSign =
-          Math.sign(currentBet.amount) === Math.sign(lastBetInGroup.amount)
+        const sameSign = Math.sign(currentBet.amount) === Math.sign(lastBetInGroup.amount)
 
         if (outcomesMatch && sameSign) {
           group.push(currentBet)
@@ -124,11 +123,7 @@ export const FeedComment = memo(function FeedComment(props: {
   return (
     <Col className="group">
       {!commenterAndBettorMatch(comment) && (
-        <CommentReplyHeader
-          comment={comment}
-          contract={playContract}
-          hideBetHeader={false}
-        />
+        <CommentReplyHeader comment={comment} contract={playContract} hideBetHeader={false} />
       )}
       <Row ref={ref} className={clsx(isParent ? 'gap-2' : 'gap-1')}>
         <Row className="relative">
@@ -164,12 +159,7 @@ export const FeedComment = memo(function FeedComment(props: {
 
           {/* Inner vertical reply line*/}
           {isBetParent && !isParent && (
-            <div
-              className={clsx(
-                straightThreadColor,
-                'absolute bottom-0 left-10 top-0 w-0.5'
-              )}
-            />
+            <div className={clsx(straightThreadColor, 'absolute bottom-0 left-10 top-0 w-0.5')} />
           )}
         </Row>
 
@@ -179,10 +169,10 @@ export const FeedComment = memo(function FeedComment(props: {
             highlighted
               ? 'bg-primary-100 border-primary-300 border-2'
               : isPinned
-              ? 'bg-canvas-50 border-primary-300 border-2'
-              : comment.isModComment
-              ? 'bg-canvas-50 border border-purple-300 dark:border-purple-700'
-              : 'bg-canvas-50'
+                ? 'bg-canvas-50 border-primary-300 border-2'
+                : comment.isModComment
+                  ? 'bg-canvas-50 border border-purple-300 dark:border-purple-700'
+                  : 'bg-canvas-50'
           )}
         >
           <FeedCommentHeader
@@ -216,10 +206,7 @@ export const FeedComment = memo(function FeedComment(props: {
           <Col className={'w-full'}>
             {groupedBets?.map((bets) => {
               return (
-                <Row
-                  className={'relative mt-1 w-full'}
-                  key={bets.map((b) => b.id) + '-reply'}
-                >
+                <Row className={'relative mt-1 w-full'} key={bets.map((b) => b.id) + '-reply'}>
                   {/* Curved bet reply line*/}
                   <div
                     className={clsx(
@@ -336,10 +323,7 @@ export const ParentFeedComment = memo(function ParentFeedComment(props: {
   )
 })
 
-function HideableContent(props: {
-  comment: ContractComment
-  blockedUserIds?: string[]
-}) {
+function HideableContent(props: { comment: ContractComment; blockedUserIds?: string[] }) {
   const { comment, blockedUserIds } = props
   const { text, content } = comment
 

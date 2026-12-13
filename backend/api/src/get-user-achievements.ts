@@ -7,10 +7,7 @@ import { APIHandler } from 'api/helpers/endpoint'
 // (dev-docs/user-stats.md).
 import { APIResponse } from 'common/api/schema'
 import { HOUR_MS } from 'common/util/time'
-import {
-  SupabaseDirectClient,
-  createSupabaseDirectClient,
-} from 'shared/supabase/init'
+import { SupabaseDirectClient, createSupabaseDirectClient } from 'shared/supabase/init'
 import { getUserTrades } from 'shared/user-stats'
 import { NOW_MS } from 'shared/db/sql'
 
@@ -18,9 +15,8 @@ type Rank = { rank: number | null; percentile: number | null }
 type RankKey = keyof APIResponse<'get-user-achievements'>['ranks']
 
 // Returns flat achievement-style statistics for a given user, with ranks
-export const getUserAchievements: APIHandler<'get-user-achievements'> = async ({
-  userId,
-}) => loadUserAchievements(userId)
+export const getUserAchievements: APIHandler<'get-user-achievements'> = async ({ userId }) =>
+  loadUserAchievements(userId)
 
 export async function loadUserAchievements(
   userId: string
@@ -40,10 +36,7 @@ export async function loadUserAchievements(
     ? JSON.parse(result.ranks_json)
     : {}
   const ranks = Object.fromEntries(
-    RANK_KEYS.map((key) => [
-      key,
-      conv(key === 'trades' ? trades.rank : mvRanks[key]),
-    ])
+    RANK_KEYS.map((key) => [key, conv(key === 'trades' ? trades.rank : mvRanks[key])])
   ) as Record<RankKey, Rank>
 
   return {
@@ -53,24 +46,16 @@ export async function loadUserAchievements(
     seasonsPlatinumOrHigher: Number(result?.seasons_platinum_or_higher ?? 0),
     seasonsDiamondOrHigher: Number(result?.seasons_diamond_or_higher ?? 0),
     seasonsMasters: Number(result?.seasons_masters ?? 0),
-    largestLeagueSeasonEarnings: Number(
-      result?.largest_league_season_earnings ?? 0
-    ),
+    largestLeagueSeasonEarnings: Number(result?.largest_league_season_earnings ?? 0),
     numberOfComments: Number(result?.number_of_comments ?? 0),
-    totalLiquidityCreatedMarkets: Number(
-      result?.total_liquidity_created_markets ?? 0
-    ),
+    totalLiquidityCreatedMarkets: Number(result?.total_liquidity_created_markets ?? 0),
     totalTradesCount: trades.count,
     totalMarketsCreated: Number(result?.total_markets_created ?? 0),
     accountAgeYears: Number(result?.account_age_years ?? 0),
     profitableMarketsCount: Number(result?.profitable_markets_count ?? 0),
     unprofitableMarketsCount: Number(result?.unprofitable_markets_count ?? 0),
-    largestProfitableTradeValue: Number(
-      result?.largest_profitable_trade_value ?? 0
-    ),
-    largestUnprofitableTradeValue: Number(
-      result?.largest_unprofitable_trade_value ?? 0
-    ),
+    largestProfitableTradeValue: Number(result?.largest_profitable_trade_value ?? 0),
+    largestUnprofitableTradeValue: Number(result?.largest_unprofitable_trade_value ?? 0),
     longestBettingStreak: Number(result?.longest_betting_streak ?? 0),
     ranks,
   }
@@ -82,9 +67,7 @@ let rankPopulationCache: { n: number; checkedAt: number } | undefined
 async function getRankPopulation(pg: SupabaseDirectClient) {
   const cached = rankPopulationCache
   if (cached && Date.now() - cached.checkedAt < HOUR_MS) return cached.n
-  const { n } = await pg.one<{ n: number }>(
-    'select count(*) as n from mv_ach_volume'
-  )
+  const { n } = await pg.one<{ n: number }>('select count(*) as n from mv_ach_volume')
   rankPopulationCache = { n: Number(n ?? 0), checkedAt: Date.now() }
   return rankPopulationCache.n
 }

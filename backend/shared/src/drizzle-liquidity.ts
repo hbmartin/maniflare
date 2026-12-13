@@ -1,10 +1,5 @@
 import { convertLiquidity } from 'common/db/convert'
-import {
-  CPMMContract,
-  CPMMMultiContract,
-  isMultiCpmm,
-  usesLpUnits,
-} from 'common/contract'
+import { CPMMContract, CPMMMultiContract, isMultiCpmm, usesLpUnits } from 'common/contract'
 import {
   DRIZZLE_PENDING_THRESHOLD,
   getLiquidityDeployPlan,
@@ -48,16 +43,10 @@ import {
   takeOffPending,
 } from 'shared/helpers/liquidity-shares'
 import { getAnswer, updateAnswers } from 'shared/supabase/answers'
-import {
-  createSupabaseDirectClient,
-  SupabaseTransaction,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseTransaction } from 'shared/supabase/init'
 import { updateData } from 'shared/supabase/utils'
 import { getContract, log } from 'shared/utils'
-import {
-  broadcastUpdatedAnswers,
-  broadcastUpdatedContract,
-} from 'shared/websockets/helpers'
+import { broadcastUpdatedAnswers, broadcastUpdatedContract } from 'shared/websockets/helpers'
 
 // The drizzle: pending liquidity, a market's own or an answer's, put into
 // the pools a part at a time while prices have settled. Each run on a market
@@ -79,13 +68,10 @@ export type DrizzleMarketResult = {
 // check of them and the write, which goes in one batch.
 export const drizzleMarket = command(
   'drizzle-market',
-  async ({ contractId }: { contractId: string }) =>
-    drizzleMarketMain(contractId)
+  async ({ contractId }: { contractId: string }) => drizzleMarketMain(contractId)
 )
 
-const drizzleMarketMain = async (
-  contractId: string
-): Promise<DrizzleMarketResult> => {
+const drizzleMarketMain = async (contractId: string): Promise<DrizzleMarketResult> => {
   const pg = createSupabaseDirectClient()
   // What the run decided, and what it announces once it has committed: an
   // open page refetches the providers' rows on hearing of the pools, and
@@ -116,20 +102,9 @@ const drizzleMarketMain = async (
 
     // A market that keeps LP shares: every bucket, a quarter of each add
     // at a time, issued shares at what the pools are worth now.
-    if (
-      usesLpUnits(contract) &&
-      (await marketKeepsLpUnits(pgTrans, contractId))
-    ) {
+    if (usesLpUnits(contract) && (await marketKeepsLpUnits(pgTrans, contractId))) {
       keepsUnits = true
-      waits(
-        await drizzleUnitsMarket(
-          pgTrans,
-          contract,
-          snapshot,
-          checkedAt,
-          announce
-        )
-      )
+      waits(await drizzleUnitsMarket(pgTrans, contract, snapshot, checkedAt, announce))
       return
     }
 
@@ -185,10 +160,7 @@ const drizzleMarketMain = async (
       let pendingByAnswer: [string, number][] = []
       if (isV2) {
         const poolsByAnswer = Object.fromEntries(
-          answers.map((a) => [
-            a.id,
-            { pool: { YES: a.poolYes, NO: a.poolNo }, p: a.p },
-          ])
+          answers.map((a) => [a.id, { pool: { YES: a.poolYes, NO: a.poolNo }, p: a.p }])
         )
         // With no answer inside 1%-99%, the subsidy waits.
         if (!canDeployCpmmMulti2Liquidity(poolsByAnswer)) return
@@ -196,13 +168,9 @@ const drizzleMarketMain = async (
           ? undefined
           : addCpmmMultiLiquidityToAnswersIndependentlyV2(poolsByAnswer, amount)
         const newByAnswer =
-          independent ??
-          addCpmmMultiLiquidityAnswersSumToOneV2(poolsByAnswer, amount)
+          independent ?? addCpmmMultiLiquidityAnswersSumToOneV2(poolsByAnswer, amount)
         pendingByAnswer = Object.entries(independent ?? {})
-          .map(([answerId, { pendingSubsidy }]): [string, number] => [
-            answerId,
-            pendingSubsidy,
-          ])
+          .map(([answerId, { pendingSubsidy }]): [string, number] => [answerId, pendingSubsidy])
           .filter(([, pending]) => pending > 0)
         answerUpdates = Object.entries(newByAnswer)
           .slice(0, 50_000)
@@ -213,13 +181,11 @@ const drizzleMarketMain = async (
             p,
             prob: getCpmmProbability(pool, p),
           }))
-        drizzledPools = Object.entries(newByAnswer).map(
-          ([answerId, { pool, p }]) => ({
-            answerId,
-            before: poolsByAnswer[answerId],
-            after: { pool, p },
-          })
-        )
+        drizzledPools = Object.entries(newByAnswer).map(([answerId, { pool, p }]) => ({
+          answerId,
+          before: poolsByAnswer[answerId],
+          after: { pool, p },
+        }))
       } else {
         // cpmm-multi-1 (frozen v1): lossy fixed-p add, p pinned at 0.5.
         const poolsByAnswer = Object.fromEntries(
@@ -251,32 +217,22 @@ const drizzleMarketMain = async (
       // answer in a state no pool can be written in doesn't stop the rest.
       // Only the pools written are held to the limit: an answer left as it
       // is, with a side at the limit, holds nothing up.
-      const changedPools = drizzledPools.filter(
-        ({ before, after }) => !isSamePool(before, after)
-      )
+      const changedPools = drizzledPools.filter(({ before, after }) => !isSamePool(before, after))
       if (waits(tooLargeAfter(changedPools))) return
       // An answer outside 1%-99% takes its share as its own pending, which
       // the limit holds too: past it, that answer's own drizzle would never
       // take it.
-      const pendingOf = Object.fromEntries(
-        answers.map((a) => [a.id, a.subsidyPool ?? 0])
-      )
+      const pendingOf = Object.fromEntries(answers.map((a) => [a.id, a.subsidyPool ?? 0]))
       if (
         pendingByAnswer.some(
           ([answerId, pending]) =>
-            !(
-              Math.abs((pendingOf[answerId] ?? 0) + pending) <=
-              LIQUIDITY_MAGNITUDE_WRITE_LIMIT
-            )
+            !(Math.abs((pendingOf[answerId] ?? 0) + pending) <= LIQUIDITY_MAGNITUDE_WRITE_LIMIT)
         )
       ) {
-        waits(
-          "an answer's pending liquidity would be too large to keep exactly"
-        )
+        waits("an answer's pending liquidity would be too large to keep exactly")
         return
       }
-      if (waits(getDrizzleLossWaitReason(snapshot, drizzledPools, added)))
-        return
+      if (waits(getDrizzleLossWaitReason(snapshot, drizzledPools, added))) return
       if (waits(tookTooLong(checkedAt))) return
 
       const changed = changedPools.map(({ answerId }) => answerId)
@@ -295,10 +251,7 @@ const drizzleMarketMain = async (
         subsidyPool: (pendingOf[answerId] ?? 0) + pending,
       }))
       for (const { id, subsidyPool } of pendingUpdates)
-        await pgTrans.none(
-          `update answers set subsidy_pool = $1 where id = $2`,
-          [subsidyPool, id]
-        )
+        await pgTrans.none(`update answers set subsidy_pool = $1 where id = $2`, [subsidyPool, id])
       announce.push(() => broadcastUpdatedAnswers(contractId, pendingUpdates))
 
       await updateContractAndAnnounce(
@@ -312,10 +265,7 @@ const drizzleMarketMain = async (
       const { newPool, newP } = addCpmmLiquidity(pool, p, amount)
 
       if (!isFinite(newP)) {
-        throw new APIError(
-          500,
-          'Liquidity injection rejected due to overflow error.'
-        )
+        throw new APIError(500, 'Liquidity injection rejected due to overflow error.')
       }
 
       const drizzledPool = {
@@ -323,8 +273,7 @@ const drizzleMarketMain = async (
         after: { pool: { YES: newPool.YES, NO: newPool.NO }, p: newP },
       }
       if (waits(tooLargeAfter([drizzledPool]))) return
-      if (waits(getDrizzleLossWaitReason(snapshot, [drizzledPool], amount)))
-        return
+      if (waits(getDrizzleLossWaitReason(snapshot, [drizzledPool], amount))) return
       if (waits(tookTooLong(checkedAt))) return
 
       await updateContractAndAnnounce(
@@ -345,8 +294,7 @@ const drizzleMarketMain = async (
     )
   })
   for (const send of announce) send()
-  if (waitReason)
-    log('left the subsidy of', waitingSlug, 'pending:', waitReason)
+  if (waitReason) log('left the subsidy of', waitingSlug, 'pending:', waitReason)
   return { waits: waitReason !== undefined, keepsUnits }
 }
 
@@ -407,18 +355,12 @@ const drizzleUnitsMarket = async (
   // A resolved market has paid its pending liquidity out (resolution
   // leaves the rows as they are, for an unresolve to restore).
   if (contract.isResolved || contract.resolutionTime) return undefined
-  if (
-    isMultiCpmm(contract) &&
-    contract.answers.some((a) => a.resolution || a.resolutionTime)
-  )
+  if (isMultiCpmm(contract) && contract.answers.some((a) => a.resolution || a.resolutionTime))
     return undefined
   const market = getLiquidityPoolsAndBuckets(contract)
   if (!market) return undefined
   const { pools, buckets } = market
-  if (
-    !(buckets.market > 0 || Object.values(buckets.answers).some((x) => x > 0))
-  )
-    return undefined
+  if (!(buckets.market > 0 || Object.values(buckets.answers).some((x) => x > 0))) return undefined
   const liquidities = await tx.map(
     `select * from contract_liquidity where contract_id = $1`,
     [contractId],
@@ -426,15 +368,11 @@ const drizzleUnitsMarket = async (
   )
   // Joint pending liquidity over the threshold, or any of a row's own: a
   // row's last part takes what is left of it, however little.
-  if (
-    !(
-      buckets.market > DRIZZLE_PENDING_THRESHOLD ||
-      Object.values(buckets.answers).some(
-        (x) => x > DRIZZLE_PENDING_THRESHOLD
-      ) ||
-      liquidities.some((l) => hasOwnPending(l) && (l.pending ?? 0) > 0)
-    )
-  )
+  if (!(
+    buckets.market > DRIZZLE_PENDING_THRESHOLD ||
+    Object.values(buckets.answers).some((x) => x > DRIZZLE_PENDING_THRESHOLD) ||
+    liquidities.some((l) => hasOwnPending(l) && (l.pending ?? 0) > 0)
+  ))
     return undefined
   const early = getDrizzleWaitReason(snapshot, contract)
   if (early) return early
@@ -449,15 +387,13 @@ const drizzleUnitsMarket = async (
   })
   // Rows whose LP shares can't be priced (shares out, pools of no value)
   // keep their pending liquidity; the joint part still goes in.
-  if (plan.rowsWait)
-    log('left the added liquidity of', slug, 'pending:', plan.rowsWait)
+  if (plan.rowsWait) log('left the added liquidity of', slug, 'pending:', plan.rowsWait)
   // A run with nothing to put in may still clear rows of dust, or bring
   // rows down to their part of a bucket that holds less than they say.
   if (!(plan.amount > 0) && plan.rows.length === 0) return undefined
   // Nothing is written that can't be stored as it is: a number past what a
   // double holds, a pool side at 0, a bucket below 0.
-  if (!isWritableDeployPlan(plan))
-    return 'a plan with numbers that cannot be stored'
+  if (!isWritableDeployPlan(plan)) return 'a plan with numbers that cannot be stored'
 
   if (plan.amount > 0) {
     const lossWait = getDrizzleLossWaitReason(
@@ -488,19 +424,12 @@ const drizzleUnitsMarket = async (
     const bucket = plan.buckets.find((b) => b.answerId === answerId)
     if (!bucket) return undefined
     const taken = exactSum([bucket.joint, bucket.own])
-    return taken > 0
-      ? { taken, read: bucket.before, all: bucket.after === 0 }
-      : undefined
+    return taken > 0 ? { taken, read: bucket.before, all: bucket.after === 0 } : undefined
   }
   const marketGave = gaveFrom(undefined)
   const marketPending = marketGave
     ? {
-        subsidyPool: await takeOffPending(
-          tx,
-          contractId,
-          undefined,
-          marketGave
-        ),
+        subsidyPool: await takeOffPending(tx, contractId, undefined, marketGave),
       }
     : {}
   if (pools.kind === 'binary') {
@@ -515,9 +444,7 @@ const drizzleUnitsMarket = async (
       )
     else if (marketGave) announceContract(announce, contract, marketPending)
   } else if (isMultiCpmm(contract)) {
-    const poolAfter = Object.fromEntries(
-      plan.pools.map((x) => [x.answerId as string, x.after])
-    )
+    const poolAfter = Object.fromEntries(plan.pools.map((x) => [x.answerId as string, x.after]))
     const answerUpdates = contract.answers
       .filter((a) => poolAfter[a.id] !== undefined)
       .map((a) => {
@@ -544,12 +471,9 @@ const drizzleUnitsMarket = async (
         ...u,
         ...(pendingUpdates.find((x) => x.id === u.id) ?? {}),
       })),
-      ...pendingUpdates.filter(
-        (x) => !answerUpdates.some((u) => u.id === x.id)
-      ),
+      ...pendingUpdates.filter((x) => !answerUpdates.some((u) => u.id === x.id)),
     ]
-    if (announced.length > 0)
-      announce.push(() => broadcastUpdatedAnswers(contractId, announced))
+    if (announced.length > 0) announce.push(() => broadcastUpdatedAnswers(contractId, announced))
     if (marketGave) announceContract(announce, contract, marketPending)
   }
 
@@ -584,9 +508,8 @@ const drizzleUnitsMarket = async (
 // One run of the drizzle on an answer's own pending liquidity. A command, as
 // for a market. Returns whether the liquidity was left where it is because
 // the answer's price hasn't settled.
-export const drizzleAnswer = command(
-  'drizzle-answer',
-  async ({ answerId }: { answerId: string }) => drizzleAnswerMain(answerId)
+export const drizzleAnswer = command('drizzle-answer', async ({ answerId }: { answerId: string }) =>
+  drizzleAnswerMain(answerId)
 )
 
 const drizzleAnswerMain = async (answerId: string) => {
@@ -604,11 +527,7 @@ const drizzleAnswerMain = async (answerId: string) => {
     const { subsidyPool, poolYes, poolNo } = answer
     if ((subsidyPool ?? 0) < 1e-7) return
     // Past the magnitude limit, as for a market.
-    if (
-      ![subsidyPool, poolYes, poolNo].every(
-        (x) => Math.abs(x) <= LIQUIDITY_MAGNITUDE_LIMIT
-      )
-    ) {
+    if (![subsidyPool, poolYes, poolNo].every((x) => Math.abs(x) <= LIQUIDITY_MAGNITUDE_LIMIT)) {
       waitReason = 'the answer is too large to add liquidity to exactly'
       waitingText = answer.text
       return
@@ -652,10 +571,7 @@ const drizzleAnswerMain = async (answerId: string) => {
       : { ...addCpmmLiquidityFixedP(pool, amount), newP: 0.5 }
 
     if (!isFinite(newPool.YES) || !isFinite(newPool.NO) || !isFinite(newP)) {
-      throw new APIError(
-        500,
-        'Liquidity injection rejected due to overflow error.'
-      )
+      throw new APIError(500, 'Liquidity injection rejected due to overflow error.')
     }
     // A pool the run would take past the limit: the answer keeps its pending.
     const tooLarge = tooLargeAfter([{ after: { pool: newPool } }])
@@ -669,11 +585,7 @@ const drizzleAnswerMain = async (answerId: string) => {
     // liquidity little. In the coordinator, this answer's price can't move
     // again before this commits, nor can an answer be added to its market.
     const checkedAt = performance.now()
-    const snapshot = await getDrizzlePriceSnapshot(
-      tx,
-      answer.contractId,
-      answerId
-    )
+    const snapshot = await getDrizzlePriceSnapshot(tx, answer.contractId, answerId)
     // Returns whether the liquidity waits, keeping why.
     const waits = (reason: string | undefined) => {
       waitReason = reason
@@ -686,8 +598,7 @@ const drizzleAnswerMain = async (answerId: string) => {
       before: { pool, p: isV2 ? answer.p : 0.5 },
       after: { pool: newPool, p: newP },
     }
-    if (waits(getDrizzleLossWaitReason(snapshot, [drizzledPool], amount)))
-      return
+    if (waits(getDrizzleLossWaitReason(snapshot, [drizzledPool], amount))) return
     if (waits(tookTooLong(checkedAt))) return
 
     const changes = {
@@ -717,8 +628,7 @@ const drizzleAnswerMain = async (answerId: string) => {
   })
   // Announced once it has committed.
   if (written) broadcastUpdatedAnswers(written.contractId, [written])
-  if (waitReason)
-    log('left the subsidy of answer', waitingText, 'pending:', waitReason)
+  if (waitReason) log('left the subsidy of answer', waitingText, 'pending:', waitReason)
   return waitReason !== undefined
 }
 
@@ -729,13 +639,9 @@ const drizzleAnswerMain = async (answerId: string) => {
 // run, or is paid out at resolution, or, on a binary market or a linked
 // one whose answers sum to one, can be withdrawn (an independent market's
 // can't be).
-const tooLargeAfter = (
-  pools: { after: { pool: { YES: number; NO: number } } }[]
-) =>
+const tooLargeAfter = (pools: { after: { pool: { YES: number; NO: number } } }[]) =>
   pools.every(({ after }) =>
-    [after.pool.YES, after.pool.NO].every(
-      (x) => Math.abs(x) <= LIQUIDITY_MAGNITUDE_WRITE_LIMIT
-    )
+    [after.pool.YES, after.pool.NO].every((x) => Math.abs(x) <= LIQUIDITY_MAGNITUDE_WRITE_LIMIT)
   )
     ? undefined
     : 'the pools would be too large to add liquidity to exactly'

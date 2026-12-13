@@ -12,10 +12,7 @@ import { log } from 'shared/utils'
 
 export const autoAwardBounty = async ({ runId, startedAt }: JobContext) => {
   const pg = createSupabaseDirectClient()
-  const planned = await pg.oneOrNone(
-    'select id from bounty_runs where id = $1',
-    [runId]
-  )
+  const planned = await pg.oneOrNone('select id from bounty_runs where id = $1', [runId])
   if (!planned) {
     const contracts = await pg.map(
       `select data from contracts
@@ -51,10 +48,7 @@ export const autoAwardBounty = async ({ runId, startedAt }: JobContext) => {
       }
     }
     await pg.tx(async (tx) => {
-      await tx.none(
-        'insert into bounty_runs (id, started_at) values ($1, $2)',
-        [runId, startedAt]
-      )
+      await tx.none('insert into bounty_runs (id, started_at) values ($1, $2)', [runId, startedAt])
       await bulkInsert(tx, 'scheduled_bounty_awards', awards)
     })
   }

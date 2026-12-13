@@ -8,10 +8,7 @@ export { matchMarketUrl } from 'common/util/market-url'
 // Matches whether or not the text is wrapped in a link mark (TipTap auto-
 // linkifies pasted URLs, so the URL we want to replace is usually already
 // inside one).
-const findTextRange = (
-  editor: Editor,
-  target: string
-): { from: number; to: number } | null => {
+const findTextRange = (editor: Editor, target: string): { from: number; to: number } | null => {
   let from = -1
   editor.state.doc.descendants((node, pos) => {
     if (from !== -1) return false
@@ -30,11 +27,7 @@ const findTextRange = (
 // Replace a bare URL with an inline hyperlink whose visible text is the
 // fetched page title. e.g. `https://en.wikipedia.org/wiki/Magnus_Carlsen`
 // becomes `Magnus Carlsen - Wikipedia` (with the URL as the href).
-export const replaceUrlWithTitleLink = (
-  editor: Editor,
-  url: string,
-  title: string
-) => {
+export const replaceUrlWithTitleLink = (editor: Editor, url: string, title: string) => {
   const cleanTitle = title.trim()
   if (!cleanTitle || cleanTitle === url) return
   const range = findTextRange(editor, url)
@@ -61,11 +54,7 @@ export const replaceUrlWithTitleLink = (
 
 // Replace a pasted Manifold market URL with an inline contract-mention node
 // (the same widget produced by typing `%` and picking from the dropdown).
-export const replaceManifoldUrlWithMention = async (
-  editor: Editor,
-  url: string,
-  slug: string
-) => {
+export const replaceManifoldUrlWithMention = async (editor: Editor, url: string, slug: string) => {
   try {
     const contract = await api('slug/:slug', { slug, lite: true })
     if (!contract) return

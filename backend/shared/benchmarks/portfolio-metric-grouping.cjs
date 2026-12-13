@@ -80,8 +80,7 @@ const worker = (variant) => {
   assert.ok(Object.hasOwn(associate, variant))
   assert.ok(global.gc, 'Run the worker with --expose-gc')
   const warmup = fixture(250, 3_000)
-  for (let i = 0; i < 3; i++)
-    associate[variant](warmup.contracts, warmup.metrics)
+  for (let i = 0; i < 3; i++) associate[variant](warmup.contracts, warmup.metrics)
 
   const { contracts, metrics } = fixture(CONTRACT_COUNT, METRIC_COUNT)
   global.gc()
@@ -136,18 +135,10 @@ if (process.argv[2] === '--worker') {
 } else {
   const results = {}
   for (const variant of ['grouped', 'legacy']) {
-    process.stderr.write(
-      `Running ${variant} worker (limit ${WORKER_TIMEOUT_MS / 1000}s)...\n`
-    )
+    process.stderr.write(`Running ${variant} worker (limit ${WORKER_TIMEOUT_MS / 1000}s)...\n`)
     const child = spawnSync(
       process.execPath,
-      [
-        '--expose-gc',
-        '--max-old-space-size=768',
-        __filename,
-        '--worker',
-        variant,
-      ],
+      ['--expose-gc', '--max-old-space-size=768', __filename, '--worker', variant],
       {
         encoding: 'utf8',
         timeout: WORKER_TIMEOUT_MS,
@@ -177,18 +168,14 @@ if (process.argv[2] === '--worker') {
     results[variant] = JSON.parse(child.stdout)
   }
   if (results.grouped && results.legacy) {
-    assert.deepStrictEqual(
-      results.grouped.orderedIds,
-      results.legacy.orderedIds
-    )
+    assert.deepStrictEqual(results.grouped.orderedIds, results.legacy.orderedIds)
     delete results.grouped.orderedIds
     delete results.legacy.orderedIds
     process.stdout.write(
       JSON.stringify(
         {
           status: 'pass',
-          scope:
-            'Synthetic association step only; not end-to-end scheduler or OOM evidence',
+          scope: 'Synthetic association step only; not end-to-end scheduler or OOM evidence',
           node: process.version,
           platform: `${process.platform}/${process.arch}`,
           contractCount: CONTRACT_COUNT,

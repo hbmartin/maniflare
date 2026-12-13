@@ -1,10 +1,6 @@
 import { type Contract } from 'common/contract'
 import { useEffect, useState } from 'react'
-import {
-  getContract,
-  getContracts,
-  getPublicContractIdsInTopics,
-} from 'web/lib/api/contracts'
+import { getContract, getContracts, getPublicContractIdsInTopics } from 'web/lib/api/contracts'
 import { useEffectCheckEquality } from './use-effect-check-equality'
 import { difference, uniqBy } from 'lodash'
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
@@ -23,17 +19,12 @@ export const usePublicContracts = (
 
   useEffectCheckEquality(() => {
     // Only query new ids
-    const newIds = difference(
-      contractIds ?? [],
-      contracts?.map((c) => c.id) ?? []
-    )
+    const newIds = difference(contractIds ?? [], contracts?.map((c) => c.id) ?? [])
     if (newIds.length == 0) return
     if (topicSlugs) {
-      getPublicContractIdsInTopics(newIds, topicSlugs, ignoreSlugs).then(
-        (result) => {
-          setContracts((old) => uniqBy([...result, ...(old ?? [])], 'id'))
-        }
-      )
+      getPublicContractIdsInTopics(newIds, topicSlugs, ignoreSlugs).then((result) => {
+        setContracts((old) => uniqBy([...result, ...(old ?? [])], 'id'))
+      })
     } else
       getContracts(newIds, true).then((result) => {
         setContracts((old) => uniqBy([...result, ...(old ?? [])], 'id'))
@@ -43,10 +34,7 @@ export const usePublicContracts = (
   return contracts
 }
 
-export const useContracts = (
-  contractIds: string[],
-  initial: Contract[] = []
-) => {
+export const useContracts = (contractIds: string[], initial: Contract[] = []) => {
   const [contracts, setContracts] = useState(initial)
 
   useEffectCheckEquality(() => {
@@ -61,9 +49,7 @@ export const useContracts = (
 }
 
 export const useContract = (contractId: string | undefined) => {
-  const [contract, setContract] = useState<Contract | undefined | null>(
-    undefined
-  )
+  const [contract, setContract] = useState<Contract | undefined | null>(undefined)
 
   useEffect(() => {
     if (contractId) {
@@ -80,9 +66,7 @@ export function useLiveAllNewContracts(limit: number) {
   const [contracts, setContracts] = useState<Contract[]>([])
 
   useEffect(() => {
-    api('search-markets-full', { sort: 'newest', limit }).then((result) =>
-      setContracts(result)
-    )
+    api('search-markets-full', { sort: 'newest', limit }).then((result) => setContracts(result))
   }, [])
 
   useApiSubscription({
@@ -99,9 +83,7 @@ export function useLiveContract<C extends Contract = Contract>(initial: C): C {
   return useLiveContractWithStatus(initial).contract
 }
 
-export function useLiveContractWithStatus<C extends Contract = Contract>(
-  initial: C
-) {
+export function useLiveContractWithStatus<C extends Contract = Contract>(initial: C) {
   const isPageVisible = useIsPageVisible()
   // ian: Batching is helpful on pages like /browse
   const [contract, setContract, hasLoaded] = useBatchedGetter<C>(

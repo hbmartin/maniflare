@@ -31,28 +31,18 @@ export const getUnifiedFeed: APIHandler<'get-unified-feed'> = async (props) => {
 
   // Get private user data for blocking
   const privateUser = userId
-    ? (await pg.oneOrNone(
+    ? ((await pg.oneOrNone(
         `select data from private_users where id = $1`,
         [userId],
         (r) => r?.data as PrivateUser | undefined
-      )) ?? undefined
+      )) ?? undefined)
     : undefined
 
   const blockedUserIds = propsBlockedUserIds ?? []
-  const blockedContractIds = [
-    ...propsBlockedContractIds,
-    ...(ignoreContractIds ?? []),
-  ]
+  const blockedContractIds = [...propsBlockedContractIds, ...(ignoreContractIds ?? [])]
 
   const [feedResult, activityResult] = await Promise.all([
-    fetchFeed(
-      pg,
-      feedLimit,
-      feedOffset,
-      ignoreContractIds,
-      userId,
-      privateUser
-    ),
+    fetchFeed(pg, feedLimit, feedOffset, ignoreContractIds, userId, privateUser),
     fetchSiteActivity(
       pg,
       activityLimit,
@@ -85,16 +75,13 @@ async function fetchSiteActivity(
   blockedContractIds: string[],
   minBetAmount: number
 ) {
-  const normalizedMinBetAmount = Number.isFinite(minBetAmount)
-    ? Math.max(0, minBetAmount)
-    : 100
+  const normalizedMinBetAmount = Number.isFinite(minBetAmount) ? Math.max(0, minBetAmount) : 100
 
   let blockedTopicIds: string[] = []
   if (blockedGroupSlugs.length > 0) {
-    const blockedTopics = await pg.manyOrNone(
-      `select id from groups where slug in ($1:list)`,
-      [blockedGroupSlugs]
-    )
+    const blockedTopics = await pg.manyOrNone(`select id from groups where slug in ($1:list)`, [
+      blockedGroupSlugs,
+    ])
     blockedTopicIds = blockedTopics.map((t) => t.id)
   }
 
@@ -226,10 +213,7 @@ async function fetchSiteActivity(
       : Promise.resolve([]),
   ])
 
-  const replyCounts = mapValues(
-    keyBy(replyCountsResult, 'parent_id'),
-    (c) => c.total_replies
-  )
+  const replyCounts = mapValues(keyBy(replyCountsResult, 'parent_id'), (c) => c.total_replies)
 
   const commentsWithReplyCounts = initialUniqueComments.map((comment) => {
     if (!comment.replyToCommentId) {
@@ -250,12 +234,7 @@ async function fetchSiteActivity(
   }
 }
 
-function hasContentWithText(
-  content: JSONContent | undefined,
-  texts: string[]
-): boolean {
+function hasContentWithText(content: JSONContent | undefined, texts: string[]): boolean {
   const contentStr = JSON.stringify(content ?? {})
-  return texts.some((text) =>
-    contentStr.toLowerCase().includes(text.toLowerCase())
-  )
+  return texts.some((text) => contentStr.toLowerCase().includes(text.toLowerCase()))
 }

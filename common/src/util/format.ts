@@ -103,8 +103,7 @@ export function formatMoneyPrecise(amount: number) {
       ? 2
       : // Two significant digits: count the decimals they occupy. The value
         // is ≥ 1e-6, so its string form is never in exponent notation.
-        (String(Number(absoluteAmount.toPrecision(2))).split('.')[1] ?? '')
-          .length
+        (String(Number(absoluteAmount.toPrecision(2))).split('.')[1] ?? '').length
   const numberText = formatNumber(absoluteAmount, {
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
@@ -197,11 +196,7 @@ export function shortFormatNumber(num: number): string {
   return `${numStr}${suffix[i] ?? ''}`
 }
 
-export function maybePluralize(
-  word: string,
-  num: number,
-  plural: string = 's'
-): string {
+export function maybePluralize(word: string, num: number, plural: string = 's'): string {
   return num === 1 ? word : word + plural
 }
 
@@ -210,9 +205,7 @@ export function toCamelCase(words: string) {
     .split(' ')
     .map((word) => word.trim())
     .filter((word) => word)
-    .map((word, index) =>
-      index === 0 ? word : word[0].toLocaleUpperCase() + word.substring(1)
-    )
+    .map((word, index) => (index === 0 ? word : word[0].toLocaleUpperCase() + word.substring(1)))
     .join('')
 
   // Remove non-alpha-numeric-underscore chars.

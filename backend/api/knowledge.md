@@ -29,7 +29,7 @@ The API's endpoints, served by the instance's Worker under `/api` through Hono
 3. Register it in the domain's map in `backend/api/src/worker-routes/`.
 4. If it moves mana, add it to `COORDINATED` in `backend/api/src/coordinator.ts`.
 5. Call it from a test in `worker/test/<domain>.test.ts` (`apiCall(who, name,
-props)` calls it the way the web client does).
+   props)` calls it the way the web client does).
 
 ```typescript
 // backend/api/src/my-new-endpoint.ts
@@ -188,13 +188,12 @@ For new endpoints that perform user actions, use the `onlyUsersWhoCanPerformActi
 ```typescript
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 
-export const myEndpoint: APIHandler<'my-endpoint'> =
-  onlyUsersWhoCanPerformAction(
-    'actionName', // Must be a key in getBanTypesForAction()
-    async (props, auth, req) => {
-      // Your endpoint logic here
-    }
-  )
+export const myEndpoint: APIHandler<'my-endpoint'> = onlyUsersWhoCanPerformAction(
+  'actionName', // Must be a key in getBanTypesForAction()
+  async (props, auth, req) => {
+    // Your endpoint logic here
+  }
+)
 ```
 
 The action name must be registered in `getBanTypesForAction()` in `common/src/ban-utils.ts`:

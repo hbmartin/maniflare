@@ -8,8 +8,7 @@ export const nowMs = () => sql`(cast(unixepoch('subsec') * 1000 as integer))`
 // Sized by entropy, not length: random_alphanumeric(8) is ~48 bits (6 bytes)
 // and random_alphanumeric(12) ~71 bits (9 bytes). Fewer bits would make
 // primary-key collisions likely on busy tables such as txns and contract_bets.
-export const randomHexId = (bytes: number) =>
-  sql.raw(`(lower(hex(randomblob(${bytes}))))`)
+export const randomHexId = (bytes: number) => sql.raw(`(lower(hex(randomblob(${bytes}))))`)
 
 // A version-4 UUID, standing in for uuid_generate_v4() / gen_random_uuid().
 export const randomUuid = () =>
@@ -17,8 +16,7 @@ export const randomUuid = () =>
 
 // A field of the row's JSON `data` blob, for generated columns that replace
 // the Postgres *_populate_cols triggers.
-export const fromData = (path: string) =>
-  sql.raw(`json_extract(data, '$.${path}')`)
+export const fromData = (path: string) => sql.raw(`json_extract(data, '$.${path}')`)
 
 // Same, with the fallback the Postgres trigger or column default supplied.
 export const fromDataOr = (path: string, fallback: number) =>

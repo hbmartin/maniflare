@@ -1,10 +1,4 @@
-import {
-  index,
-  integer,
-  real,
-  sqliteTable,
-  text,
-} from 'drizzle-orm/sqlite-core'
+import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
 import type { AnyTxnCategory, SourceType, Txn } from 'common/txn'
 import { nowMs, randomHexId } from './helpers'

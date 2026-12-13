@@ -32,7 +32,7 @@ const blobAnswer = (overrides: Partial<Answer> = {}): Answer =>
     subsidyPool: 0,
     probChanges: { day: 0, week: 0, month: 0 },
     ...overrides,
-  } as unknown as Answer)
+  }) as unknown as Answer
 
 describe('answerP', () => {
   it('defaults a missing p to 0.5', () => {
@@ -46,7 +46,7 @@ describe('answerP', () => {
 
 describe('getAnswerProbability on a blob-sourced (p-less) answer', () => {
   const withAnswers = (...answers: Answer[]) =>
-    ({ mechanism: 'cpmm-multi-1', answers } as MultiContract)
+    ({ mechanism: 'cpmm-multi-1', answers }) as MultiContract
 
   it('returns the p=0.5 pool probability, not NaN', () => {
     const prob = getAnswerProbability(withAnswers(blobAnswer()), 'a1')
@@ -56,12 +56,8 @@ describe('getAnswerProbability on a blob-sourced (p-less) answer', () => {
   })
 
   it('still honors per-answer resolution fields', () => {
-    expect(
-      getAnswerProbability(withAnswers(blobAnswer({ resolution: 'NO' })), 'a1')
-    ).toBe(0)
-    expect(
-      getAnswerProbability(withAnswers(blobAnswer({ resolution: 'YES' })), 'a1')
-    ).toBe(1)
+    expect(getAnswerProbability(withAnswers(blobAnswer({ resolution: 'NO' })), 'a1')).toBe(0)
+    expect(getAnswerProbability(withAnswers(blobAnswer({ resolution: 'YES' })), 'a1')).toBe(1)
   })
 })
 
@@ -96,7 +92,7 @@ describe('pricing a cpmm-multi-1 market whose answers have no p', () => {
       isResolved: false,
       collectedFees: noFees,
       answers: makeAnswers(withP, k),
-    } as unknown as MultiContract)
+    }) as unknown as MultiContract
 
   const blob = makeContract(false)
   const fresh = makeContract(true)
@@ -104,23 +100,12 @@ describe('pricing a cpmm-multi-1 market whose answers have no p', () => {
   it('computes elasticity as with p = 0.5', () => {
     const e = computeElasticity([], makeContract(false, 1e9))
     expect(Number.isFinite(e)).toBe(true)
-    expect(Object.is(e, computeElasticity([], makeContract(true, 1e9)))).toBe(
-      true
-    )
+    expect(Object.is(e, computeElasticity([], makeContract(true, 1e9)))).toBe(true)
   })
 
   it('previews a bet as with p = 0.5', () => {
     const preview = (c: MultiContract) => {
-      const r = getNewMultiCpmmBetInfo(
-        c,
-        c.answers,
-        c.answers[1],
-        'YES',
-        50,
-        undefined,
-        [],
-        {}
-      )
+      const r = getNewMultiCpmmBetInfo(c, c.answers, c.answers[1], 'YES', 50, undefined, [], {})
       if (!('otherBetResults' in r)) throw new Error('expected a linked bet')
       return [
         [r.newBet.shares, r.newBet.probAfter, r.newPool.YES, r.newPool.NO],
@@ -139,14 +124,7 @@ describe('pricing a cpmm-multi-1 market whose answers have no p', () => {
 
   it('previews a sale as with p = 0.5', () => {
     const sale = (c: MultiContract) => {
-      const { saleValue, cpmmState } = getSaleResultMultiSumsToOne(
-        c,
-        'a0',
-        20,
-        'YES',
-        [],
-        {}
-      )
+      const { saleValue, cpmmState } = getSaleResultMultiSumsToOne(c, 'a0', 20, 'YES', [], {})
       return [saleValue, cpmmState.pool.YES, cpmmState.pool.NO]
     }
     const got = sale(blob)

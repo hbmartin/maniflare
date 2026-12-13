@@ -5,11 +5,7 @@ import { TrendingUpIcon } from '@heroicons/react/outline'
 import { User } from 'common/user'
 import { withTracking } from 'web/lib/service/analytics'
 import { Row } from 'web/components/layout/row'
-import {
-  formatMoney,
-  formatNumber,
-  shortFormatNumber,
-} from 'common/util/format'
+import { formatMoney, formatNumber, shortFormatNumber } from 'common/util/format'
 import { shortenNumber } from 'common/util/formatNumber'
 import { ContractMetric } from 'common/contract-metric'
 import { CPMMContract, MarketContract } from 'common/contract'
@@ -72,8 +68,7 @@ function formatSnapshotMana(amount: number) {
 // and the throttle survives them.
 const lastFetchTimeByUserId: Record<string, number> = {}
 const lastResultByUserId: Record<string, DailyProfitData | undefined> = {}
-const inFlightByUserId: Record<string, Promise<DailyProfitData> | undefined> =
-  {}
+const inFlightByUserId: Record<string, Promise<DailyProfitData> | undefined> = {}
 // A busy server asks for a retry in a moment. Kept here too, so a remount or
 // a balance change while the user waits keeps the short wait.
 const busyRetryAtByUserId: Record<string, number | undefined> = {}
@@ -125,9 +120,10 @@ export const DailyProfit = function DailyProfit(props: {
   isCurrentUser?: boolean
 }) {
   const { user } = props
-  const [data, setData] = usePersistentInMemoryState<
-    DailyProfitData | undefined
-  >(undefined, 'daily-profit-' + user?.id)
+  const [data, setData] = usePersistentInMemoryState<DailyProfitData | undefined>(
+    undefined,
+    'daily-profit-' + user?.id
+  )
   const userId = user?.id
   const balance = user ? Math.floor(user.balance) : undefined
   // The persistent setter switches to the new user's key in a layout effect
@@ -159,8 +155,7 @@ export const DailyProfit = function DailyProfit(props: {
       const wait =
         inFlightByUserId[userId] || lastFetchTime === undefined
           ? 0
-          : (busyRetryAtByUserId[userId] ??
-              lastFetchTime + DAILY_PROFIT_REFRESH_MS) - Date.now()
+          : (busyRetryAtByUserId[userId] ?? lastFetchTime + DAILY_PROFIT_REFRESH_MS) - Date.now()
       if (wait > 0) {
         timeout = setTimeout(refresh, wait)
         return
@@ -199,9 +194,7 @@ export const DailyProfit = function DailyProfit(props: {
   }, [userId, balance])
 
   const manaProfit = data?.manaProfit ?? 0
-  const manaNetWorth = data
-    ? data.balance + data.manaInvestmentValue
-    : undefined
+  const manaNetWorth = data ? data.balance + data.manaInvestmentValue : undefined
   const breakdown = data && netWorthSnapshot(data)
   const total = breakdown?.total
   const exactTotal = total === undefined ? '---' : formatSnapshotNumber(total)
@@ -270,15 +263,7 @@ export function DailyProfitModal(props: {
   netWorth: number | undefined
   breakdown?: NetWorthSnapshot
 }) {
-  const {
-    open,
-    setOpen,
-    metrics,
-    contracts,
-    dailyProfit,
-    netWorth,
-    breakdown,
-  } = props
+  const { open, setOpen, metrics, contracts, dailyProfit, netWorth, breakdown } = props
 
   const profitPercent =
     netWorth !== undefined && netWorth !== 0 && netWorth !== dailyProfit
@@ -300,8 +285,8 @@ export function DailyProfitModal(props: {
                 {breakdown
                   ? formatSnapshotMana(breakdown.total)
                   : netWorth === undefined
-                  ? '—'
-                  : formatMoney(netWorth)}
+                    ? '—'
+                    : formatMoney(netWorth)}
               </span>
             </Col>
 
@@ -385,10 +370,7 @@ function LoadingProfitRows() {
 
 function LoadingProfitRow({ delay }: { delay: number }) {
   return (
-    <div
-      className="animate-pulse rounded-lg p-3"
-      style={{ animationDelay: `${delay}ms` }}
-    >
+    <div className="animate-pulse rounded-lg p-3" style={{ animationDelay: `${delay}ms` }}>
       <Row className="items-center justify-between gap-4">
         <div className="flex-1">
           <div className="bg-ink-200 h-4 w-3/4 rounded" />
@@ -423,16 +405,10 @@ export function ProfitChangeTable(props: {
     (c) => (metricsByContractId[c.id].from?.[from].profit ?? 0) > 0
   )
   const rows = [
-    ...sortBy(
-      positive,
-      (c) => -(metricsByContractId[c.id].from?.[from].profit ?? 0)
-    )
+    ...sortBy(positive, (c) => -(metricsByContractId[c.id].from?.[from].profit ?? 0))
       .map((c) => [c, metricsByContractId[c.id].from?.[from].profit ?? 0])
       .slice(currentSlice, currentSlice + rowsPerSection),
-    ...sortBy(
-      negative,
-      (c) => metricsByContractId[c.id].from?.[from].profit ?? 0
-    )
+    ...sortBy(negative, (c) => metricsByContractId[c.id].from?.[from].profit ?? 0)
       .map((c) => [c, metricsByContractId[c.id].from?.[from].profit ?? 0])
       .slice(currentSlice, currentSlice + rowsPerSection),
   ] as [CPMMContract, number][]
@@ -443,9 +419,7 @@ export function ProfitChangeTable(props: {
         <div className="bg-ink-100 mb-4 rounded-full p-4">
           <TrendingUpIcon className="text-ink-400 h-8 w-8" />
         </div>
-        <p className="text-ink-600 text-center font-medium">
-          No profit changes yet
-        </p>
+        <p className="text-ink-600 text-center font-medium">No profit changes yet</p>
         <p className="text-ink-500 mt-1 text-center text-sm">
           Make some {TRADE_TERM}s and check back later
         </p>
@@ -501,8 +475,7 @@ function ProfitRow(props: {
   if (contract.probChanges?.[from]) {
     const probChange = contract.probChanges[from]
     change =
-      (probChange > 0 ? '+' : '') +
-      getFormattedMappedValue(contract, probChange).replace('%', '')
+      (probChange > 0 ? '+' : '') + getFormattedMappedValue(contract, probChange).replace('%', '')
   }
 
   return (
@@ -534,11 +507,7 @@ function ProfitRow(props: {
             : 'bg-scarlet-500/10 text-scarlet-600 group-hover:bg-scarlet-500/15'
         )}
       >
-        {isPositive ? (
-          <ArrowUpIcon className="h-3 w-3" />
-        ) : (
-          <ArrowDownIcon className="h-3 w-3" />
-        )}
+        {isPositive ? <ArrowUpIcon className="h-3 w-3" /> : <ArrowDownIcon className="h-3 w-3" />}
         {formatMoney(profit)}
       </div>
     </div>

@@ -6,10 +6,7 @@ import { Row } from '../layout/row'
 import { Input } from '../widgets/input'
 import { ModActionBadge } from '../moderation/mod-action'
 
-export function UnresolveButton(props: {
-  contractId: string
-  modAction?: boolean
-}) {
+export function UnresolveButton(props: { contractId: string; modAction?: boolean }) {
   const { contractId, modAction } = props
 
   const [open, setOpen] = useState(false)
@@ -32,13 +29,11 @@ export function UnresolveButton(props: {
         open={open}
         setOpen={setOpen}
       >
-        <h1 className="dark:text-warning mb-4 block text-2xl font-normal">
-          ⚠️ Unresolve
-        </h1>
+        <h1 className="dark:text-warning mb-4 block text-2xl font-normal">⚠️ Unresolve</h1>
         <div className="text-ink-700 mb-3">
-          Unresolving will undo the resolution of this market. This will claw
-          back any winnings from traders and put them back in the market. If you
-          are sure you want to do this, type in 'UNRESOLVE'
+          Unresolving will undo the resolution of this market. This will claw back any winnings from
+          traders and put them back in the market. If you are sure you want to do this, type in
+          'UNRESOLVE'
         </div>
         <Row className={'gap-2'}>
           <Input

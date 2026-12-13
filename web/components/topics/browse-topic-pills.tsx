@@ -18,8 +18,7 @@ export const BrowseTopicPills = (props: {
   const { topics, className, clipOnMobile = false, initialShown } = props
   const isMobile = useIsMobile()
   const [showMore, setShowMore] = useState<boolean>(false)
-  const maxShown =
-    initialShown ?? (isMobile && clipOnMobile ? MAX_MOBILE_SHOWN : MAX_SHOWN)
+  const maxShown = initialShown ?? (isMobile && clipOnMobile ? MAX_MOBILE_SHOWN : MAX_SHOWN)
   const shownTopics = showMore ? topics : topics.slice(0, maxShown)
 
   return (

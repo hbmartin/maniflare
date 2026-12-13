@@ -21,11 +21,7 @@ type OpenState = typeof WebSocket.OPEN
 type ClosingState = typeof WebSocket.CLOSING
 type ClosedState = typeof WebSocket.CLOSED
 
-export type ReadyState =
-  | OpenState
-  | ConnectingState
-  | ClosedState
-  | ClosingState
+export type ReadyState = OpenState | ConnectingState | ClosedState | ClosingState
 
 export function formatState(state: ReadyState) {
   switch (state) {
@@ -186,21 +182,16 @@ export class APIRealtimeClient {
   }
 
   waitAndReconnect() {
-    if (
-      this.closed ||
-      this.connectTimeout != null ||
-      this.subscriptions.size === 0
-    )
-      return
-    const wait = Math.min(
-      RECONNECT_MAX_MS,
-      RECONNECT_MIN_MS * 2 ** Math.min(this.attempts, 4)
-    )
+    if (this.closed || this.connectTimeout != null || this.subscriptions.size === 0) return
+    const wait = Math.min(RECONNECT_MAX_MS, RECONNECT_MIN_MS * 2 ** Math.min(this.attempts, 4))
     this.attempts++
-    this.connectTimeout = setTimeout(() => {
-      this.connectTimeout = undefined
-      this.connect()
-    }, wait / 2 + Math.random() * (wait / 2))
+    this.connectTimeout = setTimeout(
+      () => {
+        this.connectTimeout = undefined
+        this.connect()
+      },
+      wait / 2 + Math.random() * (wait / 2)
+    )
   }
 
   /** Connects, unless a socket is open, opening or about to be. */

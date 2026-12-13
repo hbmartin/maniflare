@@ -18,30 +18,23 @@ import { formatExpectedDate, getExpectedDate } from 'common/multi-date'
 import { getAnswerProbAtEveryBetTime } from 'common/contract-params'
 import { getLocalTimezone } from 'common/util/intl'
 
-export const getDateBetPoints = (
-  contract: MultiDateContract,
-  bets: MultiPoints
-) => {
+export const getDateBetPoints = (contract: MultiDateContract, bets: MultiPoints) => {
   const { shouldAnswersSumToOne } = contract
   const answers = sortBy(contract.answers, 'index')
   const answersById = keyBy(answers, 'id')
   const filledInBetPoints = getAnswerProbAtEveryBetTime(bets, contract)
   if (shouldAnswersSumToOne) {
     // multiply the prob value by the value of the bucket
-    const expectedValues = Object.entries(filledInBetPoints).map(
-      ([answerId, pts]) =>
-        pts.map((pt) => ({
-          x: pt.x,
-          y: pt.y * answersById[answerId].midpoint!,
-        }))
+    const expectedValues = Object.entries(filledInBetPoints).map(([answerId, pts]) =>
+      pts.map((pt) => ({
+        x: pt.x,
+        y: pt.y * answersById[answerId].midpoint!,
+      }))
     )
-    return map(
-      zip(...expectedValues) as Array<{ x: number; y: number }[]>,
-      (group) => ({
-        y: sum(group.map((pt) => pt.y)) ?? 0,
-        x: group[0].x,
-      })
-    )
+    return map(zip(...expectedValues) as Array<{ x: number; y: number }[]>, (group) => ({
+      y: sum(group.map((pt) => pt.y)) ?? 0,
+      x: group[0].x,
+    }))
   } else {
     // Handle threshold-style expected value calculation
     // First, organize points by timestamp
@@ -76,20 +69,17 @@ export const getDateBetPoints = (
               : probabilities[i] - probabilities[i - 1] // Difference between thresholds
 
           // Add the contribution to the expected value
-          expectedValue +=
-            answersById[answerIds[i]].midpoint! * bucketProbability
+          expectedValue += answersById[answerIds[i]].midpoint! * bucketProbability
         }
 
         // Calculate the tail probability (events after the last threshold)
         const lastIndex = probabilities.length - 1
         const lastThresholdProb = probabilities[lastIndex]
-        const prevThresholdProb =
-          lastIndex > 0 ? probabilities[lastIndex - 1] : 0
+        const prevThresholdProb = lastIndex > 0 ? probabilities[lastIndex - 1] : 0
 
         // Probability of the last discrete bucket
         const lastBucketProb = lastThresholdProb - prevThresholdProb
-        expectedValue +=
-          answersById[answerIds[lastIndex]].midpoint! * lastBucketProb
+        expectedValue += answersById[answerIds[lastIndex]].midpoint! * lastBucketProb
 
         // Handle probability beyond the last threshold (tail probability)
         const tailProb = 1 - lastThresholdProb
@@ -121,24 +111,13 @@ export const MultiDateContractChart = (props: {
   showZoomer?: boolean
   zoomY?: boolean
 }) => {
-  const {
-    contract,
-    width,
-    multiPoints,
-    height,
-    zoomParams,
-    showZoomer,
-    zoomY,
-  } = props
+  const { contract, width, multiPoints, height, zoomParams, showZoomer, zoomY } = props
   const start = contract.createdTime
   const end = getEndDate(contract)
   const endP = getExpectedDate(contract)
   const localTimezone = getLocalTimezone()
   const stringifiedMultiPoints = JSON.stringify(multiPoints)
-  const betPoints = useMemo(
-    () => getDateBetPoints(contract, multiPoints),
-    [stringifiedMultiPoints]
-  )
+  const betPoints = useMemo(() => getDateBetPoints(contract, multiPoints), [stringifiedMultiPoints])
   const now = useMemo(() => Date.now(), [stringifiedMultiPoints, endP])
 
   const singlePointData = useMemo(

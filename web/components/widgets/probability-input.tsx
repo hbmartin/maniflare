@@ -3,10 +3,7 @@ import clsx from 'clsx'
 import { Col } from '../layout/col'
 import { Input } from './input'
 import { Slider, SliderColor } from './slider'
-export const PROBABILITY_SLIDER_VALUES = Array.from(
-  { length: 99 },
-  (_, i) => i + 1
-)
+export const PROBABILITY_SLIDER_VALUES = Array.from({ length: 99 }, (_, i) => i + 1)
 
 export const PROBABILITY_SLIDER_VALUE_LABELS = [1, 50, 99]
 
@@ -109,9 +106,7 @@ export function ProbabilityInput(props: {
         }}
         error={error}
       />
-      <span className="text-ink-400 absolute right-4 top-1/2 my-auto -translate-y-1/2">
-        %
-      </span>
+      <span className="text-ink-400 absolute right-4 top-1/2 my-auto -translate-y-1/2">%</span>
     </Col>
   )
 }

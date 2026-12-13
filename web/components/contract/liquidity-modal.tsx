@@ -50,10 +50,10 @@ export function AddLiquidityModal(props: {
     lp.amount === 0
       ? []
       : !answerId || lp.answerId === answerId
-      ? [lp]
-      : lp.answerIds?.includes(answerId)
-      ? [{ ...lp, amount: lp.amount / lp.answerIds.length }]
-      : []
+        ? [lp]
+        : lp.answerIds?.includes(answerId)
+          ? [{ ...lp, amount: lp.amount / lp.answerIds.length }]
+          : []
   )
 
   const [amount, setAmount] = useState<number | undefined>(0)
@@ -63,9 +63,7 @@ export function AddLiquidityModal(props: {
       <Col className="gap-6">
         {/* Header */}
         <div>
-          <h2 className="text-primary-700 text-2xl font-semibold tracking-tight">
-            Liquidity
-          </h2>
+          <h2 className="text-primary-700 text-2xl font-semibold tracking-tight">Liquidity</h2>
           <p className="text-ink-500 mt-1 text-sm">
             {answerId
               ? `Subsidize "${
@@ -76,11 +74,7 @@ export function AddLiquidityModal(props: {
         </div>
 
         {/* Stats Section */}
-        <LiquidityStats
-          contract={contract}
-          answerId={answerId}
-          liquidities={liquidities}
-        />
+        <LiquidityStats contract={contract} answerId={answerId} liquidities={liquidities} />
 
         {/* Action Section */}
         <AddLiquidityControl
@@ -123,32 +117,23 @@ function LiquidityStats(props: {
   const market = getLiquidityPoolsAndBuckets(contract)
   const yourPending =
     user && market && liquidities
-      ? getOwnPendingByUser(getPendingBucketSplit(market.buckets, liquidities))[
-          user.id
-        ] ?? 0
+      ? (getOwnPendingByUser(getPendingBucketSplit(market.buckets, liquidities))[user.id] ?? 0)
       : 0
 
   // Active liquidity is the total less subsidy still waiting to drizzle in:
   // the market's own and, on a multiple choice market, each open answer's.
-  const openAnswers = isMultiCpmm(contract)
-    ? contract.answers.filter((a) => !a.resolution)
-    : []
+  const openAnswers = isMultiCpmm(contract) ? contract.answers.filter((a) => !a.resolution) : []
   const pending =
     contract.mechanism === 'cpmm-1' || isMultiCpmm(contract)
-      ? (contract.subsidyPool ?? 0) +
-        sumBy(openAnswers, (a) => a.subsidyPool ?? 0)
+      ? (contract.subsidyPool ?? 0) + sumBy(openAnswers, (a) => a.subsidyPool ?? 0)
       : 0
   const drizzled = contract.totalLiquidity - pending
-  const answer = answerId
-    ? openAnswers.find((a) => a.id === answerId)
-    : undefined
+  const answer = answerId ? openAnswers.find((a) => a.id === answerId) : undefined
 
   return (
     <Row className="bg-canvas-50 text-ink-600 flex-wrap gap-x-6 gap-y-2 rounded-lg border px-4 py-3 text-sm">
       <Row className="items-center gap-1.5">
-        <span className="text-ink-500">
-          {answerId ? 'Market liquidity:' : 'Liquidity:'}
-        </span>
+        <span className="text-ink-500">{answerId ? 'Market liquidity:' : 'Liquidity:'}</span>
         <span className="text-ink-900 font-medium">
           <MoneyDisplay amount={drizzled} />
           {' / '}
@@ -165,10 +150,7 @@ function LiquidityStats(props: {
           <span className="text-ink-900 font-medium">
             <MoneyDisplay amount={answer.subsidyPool} />
           </span>
-          <InfoTooltip
-            text="Subsidy for this answer trickles into its pool over time."
-            size="sm"
-          />
+          <InfoTooltip text="Subsidy for this answer trickles into its pool over time." size="sm" />
         </Row>
       )}
       {yourPending > 0 && (
@@ -177,10 +159,7 @@ function LiquidityStats(props: {
           <span className="text-ink-900 font-medium">
             <MoneyDisplay amount={yourPending} />
           </span>
-          <InfoTooltip
-            text="Comes back to you whole until it goes into the pool."
-            size="sm"
-          />
+          <InfoTooltip text="Comes back to you whole until it goes into the pool." size="sm" />
         </Row>
       )}
       {contract.mechanism === 'cpmm-1' && (
@@ -216,9 +195,7 @@ export function AddLiquidityControl(props: {
     contract.visibility == 'public'
 
   const addLiquidityEnabled =
-    user &&
-    (contract.mechanism == 'cpmm-1' || isMultiCpmm(contract)) &&
-    contractOpenAndPublic
+    user && (contract.mechanism == 'cpmm-1' || isMultiCpmm(contract)) && contractOpenAndPublic
   const [mode, setMode] = useState<'add' | 'remove'>('add')
   // Every opening reads the previews afresh: what was cached when the
   // modal was last open can be out of date (the pools may have changed
@@ -267,20 +244,15 @@ export function AddLiquidityControl(props: {
     topics: [`contract/${contractId}/new-subsidy`],
     onBroadcast: askAgain,
   })
-  const canWithdraw =
-    !!withdrawal && (withdrawal.ok || withdrawal.mostWithdrawable !== undefined)
+  const canWithdraw = !!withdrawal && (withdrawal.ok || withdrawal.mostWithdrawable !== undefined)
   const maxWithdrawable = withdrawal?.mostWithdrawable ?? 0
   const plan =
-    canWithdraw && mode === 'remove' && !!amount && withdrawal?.ok
-      ? withdrawal
-      : undefined
+    canWithdraw && mode === 'remove' && !!amount && withdrawal?.ok ? withdrawal : undefined
   const yours = plan?.providers.find((p) => p.userId === user?.id)
   const yourShare = yours?.credit ?? 0
   const yourPendingBack = yours?.ownPending ?? 0
   const othersShare = plan ? plan.amountPlanned - yourShare : 0
-  const otherProviders = plan
-    ? plan.providers.filter((p) => p.userId !== user?.id).length
-    : 0
+  const otherProviders = plan ? plan.providers.filter((p) => p.userId !== user?.id).length : 0
   const aboveMax = mode === 'remove' && amount && amount > maxWithdrawable
   const newTotal =
     mode === 'add'
@@ -300,10 +272,10 @@ export function AddLiquidityControl(props: {
   const newTrickleQueue = !amount
     ? undefined
     : mode === 'add'
-    ? pendingNow + amount
-    : plan
-    ? plan.after.subsidyPool + sum(Object.values(plan.after.answerSubsidyPools))
-    : undefined
+      ? pendingNow + amount
+      : plan
+        ? plan.after.subsidyPool + sum(Object.values(plan.after.answerSubsidyPools))
+        : undefined
 
   const newPool = mode === 'remove' ? plan?.after.pool : undefined
 
@@ -332,10 +304,8 @@ export function AddLiquidityControl(props: {
         toast.success(
           <>
             Success! Withdrew liquidity, of which{' '}
-            <MoneyDisplay
-              amount={returned.userId === user?.id ? -returned.amount : 0}
-            />{' '}
-            came back to you.
+            <MoneyDisplay amount={returned.userId === user?.id ? -returned.amount : 0} /> came back
+            to you.
           </>
         )
       }
@@ -397,9 +367,8 @@ export function AddLiquidityControl(props: {
 
       {mode === 'remove' && (
         <p className="text-ink-500 text-sm">
-          A withdrawal first returns all pending liquidity to whoever added it,
-          then pays out the pool to every provider by their share. They're
-          notified, and can add theirs back.
+          A withdrawal first returns all pending liquidity to whoever added it, then pays out the
+          pool to every provider by their share. They're notified, and can add theirs back.
         </p>
       )}
 
@@ -419,66 +388,57 @@ export function AddLiquidityControl(props: {
       </div>
 
       {/* Preview Changes */}
-      {hasChanges &&
-        (mode === 'remove' ? !!plan : contract.mechanism === 'cpmm-1') && (
-          <div className="bg-canvas-50 rounded-lg border px-4 py-3">
-            <div className="text-ink-600 mb-2 text-xs font-medium uppercase tracking-wide">
-              Preview
-            </div>
-            <div className="space-y-1.5 text-sm">
-              <PreviewRow
-                label="Total liquidity"
-                from={<MoneyDisplay amount={totalLiquidity} />}
-                to={<MoneyDisplay amount={newTotal} />}
-              />
-              {newTrickleQueue != undefined &&
-                !floatingEqual(newTrickleQueue, pendingNow) && (
-                  <PreviewRow
-                    label="Pending subsidy"
-                    from={<MoneyDisplay amount={pendingNow} />}
-                    to={<MoneyDisplay amount={newTrickleQueue} />}
-                  />
-                )}
-              {plan && (
-                <PreviewRow
-                  label="Back to you"
-                  to={<MoneyDisplay amount={yourShare} />}
-                />
-              )}
-              {plan && yourPendingBack > 0 && (
-                <PreviewRow
-                  label="Of which your pending"
-                  to={<MoneyDisplay amount={yourPendingBack} />}
-                />
-              )}
-              {plan && otherProviders > 0 && (
-                <PreviewRow
-                  label={`Back to ${otherProviders} other provider${
-                    otherProviders === 1 ? '' : 's'
-                  }`}
-                  to={<MoneyDisplay amount={othersShare} />}
-                />
-              )}
-              {newPool && contract.mechanism === 'cpmm-1' && (
-                <PreviewRow
-                  label="Pool"
-                  from={
-                    <>
-                      {formatWithCommas(Math.round(contract.pool.YES))} /{' '}
-                      {formatWithCommas(Math.round(contract.pool.NO))}
-                    </>
-                  }
-                  to={
-                    <span className={clsx(aboveMax && 'text-scarlet-500')}>
-                      {formatWithCommas(Math.round(newPool.YES))} /{' '}
-                      {formatWithCommas(Math.round(newPool.NO))}
-                    </span>
-                  }
-                />
-              )}
-            </div>
+      {hasChanges && (mode === 'remove' ? !!plan : contract.mechanism === 'cpmm-1') && (
+        <div className="bg-canvas-50 rounded-lg border px-4 py-3">
+          <div className="text-ink-600 mb-2 text-xs font-medium uppercase tracking-wide">
+            Preview
           </div>
-        )}
+          <div className="space-y-1.5 text-sm">
+            <PreviewRow
+              label="Total liquidity"
+              from={<MoneyDisplay amount={totalLiquidity} />}
+              to={<MoneyDisplay amount={newTotal} />}
+            />
+            {newTrickleQueue != undefined && !floatingEqual(newTrickleQueue, pendingNow) && (
+              <PreviewRow
+                label="Pending subsidy"
+                from={<MoneyDisplay amount={pendingNow} />}
+                to={<MoneyDisplay amount={newTrickleQueue} />}
+              />
+            )}
+            {plan && <PreviewRow label="Back to you" to={<MoneyDisplay amount={yourShare} />} />}
+            {plan && yourPendingBack > 0 && (
+              <PreviewRow
+                label="Of which your pending"
+                to={<MoneyDisplay amount={yourPendingBack} />}
+              />
+            )}
+            {plan && otherProviders > 0 && (
+              <PreviewRow
+                label={`Back to ${otherProviders} other provider${otherProviders === 1 ? '' : 's'}`}
+                to={<MoneyDisplay amount={othersShare} />}
+              />
+            )}
+            {newPool && contract.mechanism === 'cpmm-1' && (
+              <PreviewRow
+                label="Pool"
+                from={
+                  <>
+                    {formatWithCommas(Math.round(contract.pool.YES))} /{' '}
+                    {formatWithCommas(Math.round(contract.pool.NO))}
+                  </>
+                }
+                to={
+                  <span className={clsx(aboveMax && 'text-scarlet-500')}>
+                    {formatWithCommas(Math.round(newPool.YES))} /{' '}
+                    {formatWithCommas(Math.round(newPool.NO))}
+                  </span>
+                }
+              />
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Submit Button */}
       <Button
@@ -495,11 +455,7 @@ export function AddLiquidityControl(props: {
   )
 }
 
-function PreviewRow(props: {
-  label: string
-  from?: React.ReactNode
-  to: React.ReactNode
-}) {
+function PreviewRow(props: { label: string; from?: React.ReactNode; to: React.ReactNode }) {
   const { label, from, to } = props
   return (
     <Row className="items-center justify-between">

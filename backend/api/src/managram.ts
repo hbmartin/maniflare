@@ -54,10 +54,7 @@ export const managram: APIHandler<'managram'> = onlyUsersWhoCanPerformAction(
         [fromId]
       )
 
-      const { canSend, message: errorMessage } = canSendMana(
-        fromUser,
-        fromUserBans
-      )
+      const { canSend, message: errorMessage } = canSendMana(fromUser, fromUserBans)
       if (!canSend) {
         throw new APIError(403, errorMessage)
       }
@@ -102,7 +99,7 @@ export const managram: APIHandler<'managram'> = onlyUsersWhoCanPerformAction(
               visibility: 'public',
             },
             description: message || 'Mana payment',
-          } as const)
+          }) as const
       )
       await tx.runStatements([bulkIncrementBalancesQuery(deltas)])
       await insertTxns(tx, txns)
@@ -114,15 +111,7 @@ export const managram: APIHandler<'managram'> = onlyUsersWhoCanPerformAction(
       result: undefined,
       continue: async () => {
         await Promise.all(
-          toIds.map((toId) =>
-            createManaPaymentNotification(
-              fromUser,
-              toId,
-              amount,
-              message,
-              token
-            )
-          )
+          toIds.map((toId) => createManaPaymentNotification(fromUser, toId, amount, message, token))
         )
       },
     }

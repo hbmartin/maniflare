@@ -12,12 +12,7 @@ import { getAnswerColor } from '../charts/contract/choice'
 import { Row } from '../layout/row'
 import { MOD_ACTION_TEXT_CLASS } from '../moderation/mod-action'
 import { onAnswerBetPress } from './answer-components'
-import {
-  AnswerComponent,
-  EditAnswerModal,
-  canEditAnswer,
-  isModAnswerEdit,
-} from './answers-panel'
+import { AnswerComponent, EditAnswerModal, canEditAnswer, isModAnswerEdit } from './answers-panel'
 
 export function BinaryMultiAnswersPanel(props: {
   contract: CPMMMultiContract
@@ -88,21 +83,10 @@ const BetButton = (props: {
   // Can only edit because the user is a mod or admin
   modAction?: boolean
 }) => {
-  const {
-    answer,
-    contract,
-    size,
-    outcome,
-    setOutcome,
-    color,
-    canEdit,
-    modAction,
-  } = props
+  const { answer, contract, size, outcome, setOutcome, color, canEdit, modAction } = props
   const user = useUser()
   const isCreatorBanned =
-    !!user &&
-    user.id === contract.creatorId &&
-    contract.creatorBannedFromBetting === true
+    !!user && user.id === contract.creatorId && contract.creatorBannedFromBetting === true
   const [editing, setEditing] = useState(false)
 
   if (isCreatorBanned) {
@@ -127,9 +111,7 @@ const BetButton = (props: {
           setOutcome(outcome)
         }}
       >
-        <span className="line-clamp-1 text-left sm:line-clamp-2">
-          {answer.text}
-        </span>
+        <span className="line-clamp-1 text-left sm:line-clamp-2">{answer.text}</span>
         <span className={'text-xl'}>{formatPercent(answer.prob)}</span>
       </Button>
       {canEdit && (
@@ -143,10 +125,7 @@ const BetButton = (props: {
           }}
         >
           <PencilIcon
-            className={clsx(
-              'h-4 w-4',
-              modAction ? MOD_ACTION_TEXT_CLASS : 'text-primary-700'
-            )}
+            className={clsx('h-4 w-4', modAction ? MOD_ACTION_TEXT_CLASS : 'text-primary-700')}
           />
         </button>
       )}
@@ -207,12 +186,8 @@ function BinaryMultiChoiceBetPanel(props: {
       className="bg-canvas-50"
       outcomeControl={
         <Row className="group min-w-0 flex-[1_1_16rem] items-center gap-2">
-          <span className="min-w-0 break-words text-base font-semibold">
-            {answer.text}
-          </span>
-          <span className="text-ink-600 shrink-0 text-base">
-            {formatPercent(answer.prob)}
-          </span>
+          <span className="min-w-0 break-words text-base font-semibold">{answer.text}</span>
+          <span className="text-ink-600 shrink-0 text-base">{formatPercent(answer.prob)}</span>
           {canEdit && user && (
             <>
               <Button

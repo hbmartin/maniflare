@@ -16,8 +16,7 @@ import { Db, type D1Like, type DbOptions, type Row } from './client'
 const jsonColumns: Record<string, true> = {}
 const booleanColumns: Record<string, true> = {}
 
-const camelize = (name: string) =>
-  name.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase())
+const camelize = (name: string) => name.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase())
 
 for (const table of Object.values(schema)) {
   if (!is(table, SQLiteTable)) continue

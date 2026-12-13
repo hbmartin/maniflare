@@ -10,12 +10,5 @@ export const useAPIGetter = <P extends APIPath>(
   overrideKey?: string,
   enabled = true
 ) => {
-  return useAPIGetterWithCall(
-    path,
-    props,
-    api,
-    ignoreDependencies,
-    overrideKey,
-    enabled
-  )
+  return useAPIGetterWithCall(path, props, api, ignoreDependencies, overrideKey, enabled)
 }

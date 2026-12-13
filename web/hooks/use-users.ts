@@ -5,20 +5,17 @@ import { uniqBy, uniq } from 'lodash'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { filterDefined } from 'common/util/array'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
-import {
-  DisplayUser,
-  getDisplayUsers,
-  getFullUserById,
-} from 'web/lib/api/users'
+import { DisplayUser, getDisplayUsers, getFullUserById } from 'web/lib/api/users'
 import { FullUser } from 'common/api/user-types'
 
 import { useBatchedGetter } from 'client-common/hooks/use-batched-getter'
 import { queryHandlers } from 'web/lib/api/batch-query-handlers'
 
 export function useUserById(userId: string | undefined) {
-  const [user, setUser] = usePersistentInMemoryState<
-    FullUser | null | undefined
-  >(undefined, `user-${userId}`)
+  const [user, setUser] = usePersistentInMemoryState<FullUser | null | undefined>(
+    undefined,
+    `user-${userId}`
+  )
   useEffect(() => {
     if (userId) {
       getFullUserById(userId).then((result) => {
@@ -53,11 +50,7 @@ export function useUsers(userIds: string[]) {
 
 // TODO: decide whether in-memory or in-localstorage is better and stick to it
 
-export function useUsersInStore(
-  userIds: string[],
-  key: string,
-  limit?: number
-) {
+export function useUsersInStore(userIds: string[], key: string, limit?: number) {
   const [users, setUsers] = usePersistentLocalState<DisplayUser[] | undefined>(
     undefined,
     'use-users-in-local-storage' + key
@@ -67,16 +60,12 @@ export function useUsersInStore(
   const [userIdsFetched, setUserIdsFetched] = useState<string[]>([])
   const fetchedSet = new Set(userIdsFetched)
   const userIdsNotFetched = userIds.filter((id) => !fetchedSet.has(id))
-  const userIdsToFetch = limit
-    ? userIdsNotFetched.slice(0, limit)
-    : userIdsNotFetched
+  const userIdsToFetch = limit ? userIdsNotFetched.slice(0, limit) : userIdsNotFetched
 
   useEffectCheckEquality(() => {
     if (userIdsToFetch.length === 0) return
     getDisplayUsers(userIdsToFetch).then((newUsers) => {
-      setUsers((currentUsers) =>
-        uniqBy(filterDefined(newUsers).concat(currentUsers ?? []), 'id')
-      )
+      setUsers((currentUsers) => uniqBy(filterDefined(newUsers).concat(currentUsers ?? []), 'id'))
       setUserIdsFetched((currentIds) => uniq(currentIds.concat(userIdsToFetch)))
     })
   }, [userIdsToFetch])

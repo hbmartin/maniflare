@@ -19,9 +19,7 @@ const finiteStartingManaSql = `case
 end`
 const settingsColumns = `invitation_policy as policy, ${finiteStartingManaSql} as "startingMana"`
 
-export async function getInvitationSettings(
-  db: Queryable
-): Promise<InvitationSettings> {
+export async function getInvitationSettings(db: Queryable): Promise<InvitationSettings> {
   const row = await db.oneOrNone<InvitationSettings>(
     `select ${settingsColumns} from instance_settings where id = 1`
   )
@@ -29,10 +27,7 @@ export async function getInvitationSettings(
 }
 
 /** Changes the settings given, keeping the rest, and returns them all. */
-export function updateInvitationSettings(
-  db: Queryable,
-  changes: Partial<InvitationSettings>
-) {
+export function updateInvitationSettings(db: Queryable, changes: Partial<InvitationSettings>) {
   const policy = changes.policy ?? null
   const startingMana = changes.startingMana ?? null
   return db.one<InvitationSettings>(
@@ -58,13 +53,9 @@ export const invitationStartingManaSql = `coalesce(
 )`
 
 export const invitationModeChanged = () =>
-  new APIError(
-    409,
-    'Invitation permissions changed. Review the form and try again.',
-    {
-      invitationModeChanged: true,
-    }
-  )
+  new APIError(409, 'Invitation permissions changed. Review the form and try again.', {
+    invitationModeChanged: true,
+  })
 
 export type InvitationActorOptions = {
   expectedMode?: NonNullable<InviteMode>
@@ -120,18 +111,15 @@ export async function checkInvitationActor(
   { checkPostingBan }: InvitationActorOptions = {}
 ) {
   if (
-    !(await db.oneOrNone(
-      'select 1 from users where id = $1 and deactivated_time is null',
-      [userId]
-    ))
+    !(await db.oneOrNone('select 1 from users where id = $1 and deactivated_time is null', [
+      userId,
+    ]))
   ) {
     throw new APIError(403, 'This account is deactivated')
   }
   if (
     checkPostingBan &&
-    (await db.oneOrNone(`select 1 where ${hasActivePostingBanSql('$1')}`, [
-      userId,
-    ]))
+    (await db.oneOrNone(`select 1 where ${hasActivePostingBanSql('$1')}`, [userId]))
   ) {
     throw new APIError(403, 'You are banned from inviting')
   }

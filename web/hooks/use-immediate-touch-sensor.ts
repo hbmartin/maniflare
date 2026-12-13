@@ -1,9 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type {
-  FluidDragActions,
-  PreDragActions,
-  SensorAPI,
-} from '@hello-pangea/dnd'
+import type { FluidDragActions, PreDragActions, SensorAPI } from '@hello-pangea/dnd'
 
 // Less movement than this is still a tap (same slop as the library's mouse sensor)
 const TAP_SLOP_PX = 5
@@ -49,8 +45,7 @@ export function useImmediateTouchSensor(api: SensorAPI) {
       const phase = phaseRef.current
       stop()
       if (phase.type === 'pending') phase.actions.abort()
-      if (phase.type === 'dragging')
-        phase.actions.cancel({ shouldBlockNextClick: true })
+      if (phase.type === 'dragging') phase.actions.cancel({ shouldBlockNextClick: true })
     }
 
     const lift = (point: Point) => {
@@ -67,9 +62,7 @@ export function useImmediateTouchSensor(api: SensorAPI) {
     const trackedTouch = (event: TouchEvent) => {
       const phase = phaseRef.current
       if (phase.type === 'idle') return undefined
-      return Array.from(event.changedTouches).find(
-        (touch) => touch.identifier === phase.touchId
-      )
+      return Array.from(event.changedTouches).find((touch) => touch.identifier === phase.touchId)
     }
 
     const onTouchStart = (event: TouchEvent) => {
@@ -79,12 +72,7 @@ export function useImmediateTouchSensor(api: SensorAPI) {
         cancel()
         return
       }
-      if (
-        phase.type === 'dragging' ||
-        event.defaultPrevented ||
-        event.touches.length > 1
-      )
-        return
+      if (phase.type === 'dragging' || event.defaultPrevented || event.touches.length > 1) return
 
       const draggableId = api.findClosestDraggableId(event)
       if (!draggableId) return
@@ -156,8 +144,7 @@ export function useImmediateTouchSensor(api: SensorAPI) {
     // Rotating the phone reflows the list under the drag. A height-only resize
     // is just the browser's toolbar moving, e.g. while the window auto-scrolls.
     const onResize = () => {
-      if (phaseRef.current.type !== 'idle' && window.innerWidth !== startWidth)
-        cancel()
+      if (phaseRef.current.type !== 'idle' && window.innerWidth !== startWidth) cancel()
     }
 
     // Hiding the page may never send touchend

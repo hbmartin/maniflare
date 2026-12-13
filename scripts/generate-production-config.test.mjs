@@ -1,20 +1,12 @@
 import { test, onTestFinished } from 'vitest'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const generator = fileURLToPath(
-  new URL('./generate-production-config.mjs', import.meta.url)
-)
+const generator = fileURLToPath(new URL('./generate-production-config.mjs', import.meta.url))
 const outputName = '.wrangler-production.json'
 const variable = 'MANIFLARE_PRODUCTION_OVERRIDES'
 const overrides = {
@@ -46,10 +38,7 @@ function runGenerator(baseConfig, input) {
   const env = { ...process.env }
   delete env[variable]
   if (input !== undefined) env[variable] = input
-  writeFileSync(
-    join(cwd, 'wrangler.jsonc'),
-    `// Shared config\n${JSON.stringify(baseConfig)}`
-  )
+  writeFileSync(join(cwd, 'wrangler.jsonc'), `// Shared config\n${JSON.stringify(baseConfig)}`)
   writeFileSync(outputPath, 'stale output')
   const result = spawnSync(process.execPath, [generator], {
     cwd,
@@ -105,21 +94,13 @@ test.each([
   ['missing variable', undefined, /Set the Cloudflare Build variable/],
   ['malformed JSON', marker, /must contain valid JSON/],
   ['wrong shape', '[]', /must contain a JSON object/],
-  [
-    'missing field',
-    JSON.stringify(missingDatabase),
-    /databaseId is missing or invalid/,
-  ],
+  ['missing field', JSON.stringify(missingDatabase), /databaseId is missing or invalid/],
   [
     'bad value',
     JSON.stringify({ ...overrides, hostname: `https://${marker}` }),
     /hostname is missing or invalid/,
   ],
-  [
-    'extra field',
-    JSON.stringify({ ...overrides, extra: marker }),
-    /unexpected field/,
-  ],
+  ['extra field', JSON.stringify({ ...overrides, extra: marker }), /unexpected field/],
   [
     'unknown branding var',
     JSON.stringify({ ...overrides, branding: { INSTANCE_URL: marker } }),

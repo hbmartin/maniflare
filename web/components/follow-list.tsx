@@ -19,9 +19,7 @@ export function FollowList(props: { userIds?: string[] }) {
 
   return (
     <Col className="gap-2 overflow-auto p-6 pt-4">
-      {userIds.length === 0 && (
-        <div className="text-ink-500">No users yet...</div>
-      )}
+      {userIds.length === 0 && <div className="text-ink-500">No users yet...</div>}
       {userIds.map((userId) => (
         <UserFollowItem
           key={userId}
@@ -33,11 +31,7 @@ export function FollowList(props: { userIds?: string[] }) {
   )
 }
 
-function UserFollowItem(props: {
-  userId: string
-  hideFollowButton?: boolean
-  className?: string
-}) {
+function UserFollowItem(props: { userId: string; hideFollowButton?: boolean; className?: string }) {
   const { userId, hideFollowButton, className } = props
   const user = useDisplayUserById(userId)
 

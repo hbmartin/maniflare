@@ -9,9 +9,7 @@ import { usePrivateUser } from 'web/hooks/use-user'
 import { DotsVerticalIcon, MinusCircleIcon } from '@heroicons/react/solid'
 import { PlusCircleIcon } from '@heroicons/react/outline'
 import { HiNoSymbol } from 'react-icons/hi2'
-import DropdownMenu, {
-  DropdownItem,
-} from 'web/components/widgets/dropdown-menu'
+import DropdownMenu, { DropdownItem } from 'web/components/widgets/dropdown-menu'
 import { CreateTopicModal } from 'web/components/topics/create-topic-modal'
 import { useListGroupsBySlug } from 'web/hooks/use-groups'
 import { api } from 'web/lib/api/api'
@@ -22,8 +20,7 @@ export const TopicDropdown = (props: {
   className?: string
 }) => {
   const { user, setCurrentTopic, className } = props
-  const [showEditingBlockedTopics, setShowEditingBlockedTopics] =
-    useState(false)
+  const [showEditingBlockedTopics, setShowEditingBlockedTopics] = useState(false)
   const [showCreateGroup, setShowCreateGroup] = useState(false)
 
   const privateUser = usePrivateUser()
@@ -45,9 +42,7 @@ export const TopicDropdown = (props: {
       <DropdownMenu
         items={groupOptionItems}
         menuWidth={'w-50'}
-        buttonContent={
-          <DotsVerticalIcon className="h-5 w-5" aria-hidden="true" />
-        }
+        buttonContent={<DotsVerticalIcon className="h-5 w-5" aria-hidden="true" />}
         withinOverflowContainer={true}
         className={className}
         closeOnClick
@@ -90,33 +85,18 @@ const BlockedTopicsModal = (props: {
   const groups = useListGroupsBySlug(privateUser.blockedGroupSlugs)
 
   return (
-    <Modal
-      open={show}
-      setOpen={setShowEditingBlockedTopics}
-      className={SCROLLABLE_MODAL_CLASS}
-    >
+    <Modal open={show} setOpen={setShowEditingBlockedTopics} className={SCROLLABLE_MODAL_CLASS}>
       <Col className={'bg-canvas-50 min-h-[25rem] rounded-md p-4'}>
-        {groups?.length ? (
-          <span className={'text-primary-700 text-lg'}>Blocked Topics</span>
-        ) : null}
+        {groups?.length ? <span className={'text-primary-700 text-lg'}>Blocked Topics</span> : null}
         {(groups ?? []).map((group) => (
-          <Row
-            key={group.id}
-            className={'mt-2 w-full items-center justify-between'}
-          >
+          <Row key={group.id} className={'mt-2 w-full items-center justify-between'}>
             <span>{group.name}</span>
-            <Button
-              size={'xs'}
-              color={'gray'}
-              onClick={() => unBlockGroup(group.slug)}
-            >
+            <Button size={'xs'} color={'gray'} onClick={() => unBlockGroup(group.slug)}>
               <MinusCircleIcon className="h-5 w-5" />
             </Button>
           </Row>
         ))}
-        <span className={'text-primary-700 mt-2 text-lg'}>
-          Block more topics
-        </span>
+        <span className={'text-primary-700 mt-2 text-lg'}>Block more topics</span>
         <TopicSelector
           addingToContract={false}
           setSelectedGroup={(group) => blockGroup(group.slug)}

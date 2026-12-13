@@ -25,13 +25,7 @@ function runDeploy(args, responses = [], env = {}) {
   delete inherited.WORKERS_CI_COMMIT_SHA
   const result = spawnSync(
     process.execPath,
-    [
-      '--import',
-      `data:text/javascript,${encodeURIComponent(mock)}`,
-      '--',
-      script,
-      ...args,
-    ],
+    ['--import', `data:text/javascript,${encodeURIComponent(mock)}`, '--', script, ...args],
     {
       env: {
         ...inherited,
@@ -51,8 +45,7 @@ function runDeploy(args, responses = [], env = {}) {
 }
 
 const wrangler = (...args) => ['pnpm', 'exec', 'wrangler', ...args]
-const migrate = (...args) =>
-  wrangler('d1', 'migrations', 'apply', 'DB', '--remote', ...args)
+const migrate = (...args) => wrangler('d1', 'migrations', 'apply', 'DB', '--remote', ...args)
 const missingDatabase = {
   status: 1,
   stderr: "Couldn't find a D1 DB named 'instance-db' (bound as 'DB').\n",
@@ -74,10 +67,7 @@ test('applies migrations with the same config and environment used to publish', 
   const args = [...target, '--secrets-file', '.dev.vars.production']
   const result = runDeploy(args)
   assert.equal(result.status, 0, result.stderr)
-  assert.deepEqual(result.calls, [
-    migrate(...target),
-    wrangler('deploy', ...args),
-  ])
+  assert.deepEqual(result.calls, [migrate(...target), wrangler('deploy', ...args)])
 })
 
 test('creates a missing self-hosted database and retries in the selected environment', () => {
@@ -93,11 +83,7 @@ test('creates a missing self-hosted database and retries in the selected environ
 })
 
 test('runs only Wrangler deploy when dry-run is enabled', () => {
-  for (const dryRun of [
-    ['--dry-run'],
-    ['--dry-run=true'],
-    ['--dryRun', 'true'],
-  ]) {
+  for (const dryRun of [['--dry-run'], ['--dry-run=true'], ['--dryRun', 'true']]) {
     const args = ['--config', '.wrangler-production.json', ...dryRun]
     const result = runDeploy(args)
     assert.equal(result.status, 0, result.stderr)
@@ -106,12 +92,7 @@ test('runs only Wrangler deploy when dry-run is enabled', () => {
 })
 
 test('reads options after the -- that pnpm passes on', () => {
-  const dryRun = runDeploy([
-    '--',
-    '--config',
-    '.wrangler-production.json',
-    '--dry-run',
-  ])
+  const dryRun = runDeploy(['--', '--config', '.wrangler-production.json', '--dry-run'])
   assert.equal(dryRun.status, 0, dryRun.stderr)
   assert.deepEqual(dryRun.calls, [
     wrangler('deploy', '--config', '.wrangler-production.json', '--dry-run'),
@@ -120,18 +101,11 @@ test('reads options after the -- that pnpm passes on', () => {
   const target = ['--config', '.wrangler-production.json', '--env', 'prod']
   const result = runDeploy([...target.slice(0, 2), '--', ...target.slice(2)])
   assert.equal(result.status, 0, result.stderr)
-  assert.deepEqual(result.calls, [
-    migrate(...target),
-    wrangler('deploy', ...target),
-  ])
+  assert.deepEqual(result.calls, [migrate(...target), wrangler('deploy', ...target)])
 })
 
 test('applies migrations when dry-run is explicitly disabled', () => {
-  for (const args of [
-    ['--dry-run=false'],
-    ['--dry-run', 'false'],
-    ['--dry-run', '--no-dry-run'],
-  ]) {
+  for (const args of [['--dry-run=false'], ['--dry-run', 'false'], ['--dry-run', '--no-dry-run']]) {
     const result = runDeploy(args)
     assert.equal(result.status, 0, result.stderr)
     assert.deepEqual(result.calls, [migrate(), wrangler('deploy', ...args)])
@@ -161,18 +135,12 @@ test('tags the deployed version with the commit, and only the deploy', () => {
   // Workers Builds names the commit it built.
   const built = runDeploy(target, [], { WORKERS_CI_COMMIT_SHA: sha })
   assert.equal(built.status, 0, built.stderr)
-  assert.deepEqual(built.calls, [
-    migrate(...target),
-    wrangler('deploy', ...target, ...tag),
-  ])
+  assert.deepEqual(built.calls, [migrate(...target), wrangler('deploy', ...target, ...tag)])
 
   // From a checkout, git does.
   const local = runDeploy(target, [], { MANIFLARE_TEST_GIT_HEAD: `${sha}\n` })
   assert.equal(local.status, 0, local.stderr)
-  assert.deepEqual(local.calls, [
-    migrate(...target),
-    wrangler('deploy', ...target, ...tag),
-  ])
+  assert.deepEqual(local.calls, [migrate(...target), wrangler('deploy', ...target, ...tag)])
 })
 
 test('keeps a tag given on the command line', () => {

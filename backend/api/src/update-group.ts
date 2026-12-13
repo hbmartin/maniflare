@@ -21,19 +21,13 @@ export const updategroup: APIHandler<'updategroup'> = async (props, auth) => {
   }
 
   if (data.name) {
-    const existingName = await pg.oneOrNone(
-      `select 1 from groups where name = $1`,
-      [data.name]
-    )
+    const existingName = await pg.oneOrNone(`select 1 from groups where name = $1`, [data.name])
     if (existingName) {
       throw new APIError(400, `The group ${data.name} already exists`)
     }
   }
 
-  log(
-    `update group initiated by ${auth.uid}: `,
-    Object.entries(data).flat().join(' ')
-  )
+  log(`update group initiated by ${auth.uid}: `, Object.entries(data).flat().join(' '))
 
   // TODO: can't remove banner
   await update(

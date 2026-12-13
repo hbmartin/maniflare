@@ -15,11 +15,7 @@ import { getMarkets } from '../markets'
 import { updategroup } from '../update-group'
 import { updatememberrole } from '../update-group-member-role'
 import { updategroupprivacy } from '../update-group-privacy'
-import {
-  getGroupsBySlugs,
-  getMyGroupRoles,
-  getTrendingTopics,
-} from '../topic-details'
+import { getGroupsBySlugs, getMyGroupRoles, getTrendingTopics } from '../topic-details'
 import type { Handlers } from './types'
 
 // Topics: reading, creating and editing them, their members and roles,

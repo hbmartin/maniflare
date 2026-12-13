@@ -53,12 +53,8 @@ function dateToSeed(dateString: string): number {
 }
 
 // Get puzzle number by counting existing records
-async function getPuzzleNumber(
-  pg: ReturnType<typeof createSupabaseDirectClient>
-): Promise<number> {
-  const result = await pg.one<{ count: string }>(
-    `SELECT COUNT(*) as count FROM predictle_daily`
-  )
+async function getPuzzleNumber(pg: ReturnType<typeof createSupabaseDirectClient>): Promise<number> {
+  const result = await pg.one<{ count: string }>(`SELECT COUNT(*) as count FROM predictle_daily`)
   return parseInt(result.count, 10) + 1 // +1 for the new puzzle we're about to create
 }
 

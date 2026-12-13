@@ -42,18 +42,11 @@ export const unserializeBase64Multi = (data: MultiBase64Points) => {
   return mapValues(data, (text) => base64toPoints(text))
 }
 
-export const serializeMultiPoints = (data: {
-  [answerId: string]: HistoryPoint[]
-}) => {
-  return mapValues(data, (points) =>
-    points.map(({ x, y }) => [x, y] as [number, number])
-  )
+export const serializeMultiPoints = (data: { [answerId: string]: HistoryPoint[] }) => {
+  return mapValues(data, (points) => points.map(({ x, y }) => [x, y] as [number, number]))
 }
 
-export const maxMinBin = <P extends HistoryPoint>(
-  points: P[],
-  bins: number
-) => {
+export const maxMinBin = <P extends HistoryPoint>(points: P[], bins: number) => {
   if (points.length < bins || bins <= 0) return points
 
   const min = points[0].x

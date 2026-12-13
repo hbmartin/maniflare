@@ -7,10 +7,7 @@ import { formatLargeNumber } from './util/format'
 import { numberFormat } from './util/intl'
 export const MAX_MULTI_NUMERIC_ANSWERS = 12
 
-export function getExpectedValue(
-  contract: MultiNumericContract,
-  initialOnly?: boolean
-) {
+export function getExpectedValue(contract: MultiNumericContract, initialOnly?: boolean) {
   const { shouldAnswersSumToOne, isResolved } = contract
   const answers = sortBy(contract.answers, 'index')
 
@@ -19,8 +16,8 @@ export function getExpectedValue(
       initialOnly
         ? getInitialAnswerProbability(contract, a)
         : isResolved
-        ? a.prob
-        : getAnswerProbability(contract, a.id)
+          ? a.prob
+          : getAnswerProbability(contract, a.id)
     )
   )
   const answerMidpoints = answers.map((a) => a.midpoint!)
@@ -36,9 +33,7 @@ export function getExpectedValue(
   )
 }
 
-export const getMinMax = (
-  contract: MultiNumericContract | MultiDateContract
-) => {
+export const getMinMax = (contract: MultiNumericContract | MultiDateContract) => {
   const { answers } = contract
   const min = Math.min(...answers.map((a) => a.midpoint!))
   const max = Math.max(...answers.map((a) => a.midpoint!))
@@ -53,8 +48,7 @@ export function formatExpectedValue(
   const { answers, unit } = contract
   const { min, max } = getMinMax(contract)
   // There are a few NaN & undefined values on dev
-  if (isNaN(value) || min === undefined || max === undefined || max === min)
-    return 'N/A'
+  if (isNaN(value) || min === undefined || max === undefined || max === min) return 'N/A'
   if (answers.length == 0) return '' // probably from static props
 
   // For contract table display, show a smaller number of digits
@@ -74,15 +68,9 @@ export function formatExpectedValue(
     currency: 'USD',
     maximumFractionDigits: max - min < 10 ? 2 : max - min < 100 ? 1 : 0,
   })
-  return (
-    formatter.format(value).replace('$', '') +
-    (includeUnit ? ' ' + (unit ?? '') : '')
-  )
+  return formatter.format(value).replace('$', '') + (includeUnit ? ' ' + (unit ?? '') : '')
 }
 
-export function getFormattedExpectedValue(
-  contract: MultiNumericContract,
-  includeUnit = true
-) {
+export function getFormattedExpectedValue(contract: MultiNumericContract, includeUnit = true) {
   return formatExpectedValue(getExpectedValue(contract), contract, includeUnit)
 }

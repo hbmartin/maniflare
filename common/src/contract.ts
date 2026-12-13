@@ -122,10 +122,7 @@ export type QuadraticFundingContract = Contract & QuadraticFunding
 export type StonkContract = Contract & Stonk
 export type BountiedQuestionContract = Contract & BountiedQuestion
 export type PollContract = Contract & Poll
-export type BinaryOrPseudoNumericContract =
-  | BinaryContract
-  | PseudoNumericContract
-  | StonkContract
+export type BinaryOrPseudoNumericContract = BinaryContract | PseudoNumericContract | StonkContract
 
 export type CPMM = {
   mechanism: 'cpmm-1'
@@ -146,9 +143,7 @@ export type NonBet = {
 }
 
 export const NON_BETTING_OUTCOMES: OutcomeType[] = ['BOUNTIED_QUESTION', 'POLL']
-export const NO_CLOSE_TIME_TYPES: OutcomeType[] = NON_BETTING_OUTCOMES.concat([
-  'STONK',
-])
+export const NO_CLOSE_TIME_TYPES: OutcomeType[] = NON_BETTING_OUTCOMES.concat(['STONK'])
 
 /**
  * Implemented as a set of cpmm-1 binary contracts, one for each answer.
@@ -335,10 +330,7 @@ export const CREATEABLE_OUTCOME_TYPES = [
   'DATE',
 ] as const
 
-export const CREATEABLE_NON_PREDICTIVE_OUTCOME_TYPES = [
-  'POLL',
-  'BOUNTIED_QUESTION',
-]
+export const CREATEABLE_NON_PREDICTIVE_OUTCOME_TYPES = ['POLL', 'BOUNTIED_QUESTION']
 
 export type CreateableOutcomeType = (typeof CREATEABLE_OUTCOME_TYPES)[number]
 
@@ -353,10 +345,7 @@ export const renderResolution = (resolution: string, prob?: number) => {
   )
 }
 
-export function contractPathWithoutContract(
-  creatorUsername: string,
-  slug: string
-) {
+export function contractPathWithoutContract(creatorUsername: string, slug: string) {
   return `/${creatorUsername}/${slug}`
 }
 
@@ -368,14 +357,10 @@ export function contractPool(contract: Contract) {
   return contract.mechanism === 'cpmm-1'
     ? formatMoney(contract.totalLiquidity)
     : isMultiCpmm(contract)
-    ? formatMoney(
-        sum(
-          contract.answers.map((a) =>
-            getLiquidity({ YES: a.poolYes, NO: a.poolNo })
-          )
+      ? formatMoney(
+          sum(contract.answers.map((a) => getLiquidity({ YES: a.poolYes, NO: a.poolNo })))
         )
-      )
-    : 'Empty pool'
+      : 'Empty pool'
 }
 
 // True for any multi-answer CPMM market, v1 or v2. The mechanism is the AMM engine and is
@@ -407,9 +392,7 @@ export const isBinaryMulti = (contract: Contract) =>
  * common/versus to work out which side a bet, order or position backs.
  */
 export const getMainBinaryMCAnswer = (contract: Contract) =>
-  isBinaryMulti(contract) && isMultiCpmm(contract)
-    ? contract.answers[0]
-    : undefined
+  isBinaryMulti(contract) && isMultiCpmm(contract) ? contract.answers[0] : undefined
 
 /**
  * Probability of the side a bet backs, given a price quoted for the answer
@@ -457,12 +440,8 @@ export const CPMM_MULTI_2_CONVERSION_ENABLED = false
 // this is the one place that compares against 'cpmm-multi-1' on purpose.
 // Everything else asks isMultiCpmm, which covers both. Takes the two fields
 // alone so it can also be asked of a row read under a lock.
-export const isCpmmMulti1MultipleChoice = (contract: {
-  mechanism: string
-  outcomeType: string
-}) =>
-  contract.mechanism === 'cpmm-multi-1' &&
-  contract.outcomeType === 'MULTIPLE_CHOICE'
+export const isCpmmMulti1MultipleChoice = (contract: { mechanism: string; outcomeType: string }) =>
+  contract.mechanism === 'cpmm-multi-1' && contract.outcomeType === 'MULTIPLE_CHOICE'
 // Whether adding liquidity converts this market to cpmm-multi-2.
 export const convertsToCpmmMulti2 = (contract: Contract) =>
   CPMM_MULTI_2_CONVERSION_ENABLED && isCpmmMulti1MultipleChoice(contract)
@@ -524,10 +503,7 @@ export const LP_UNITS_ENABLED = ENV === 'DEV'
 // answer, and cpmm-multi-1 markets take liquidity at a loss, so both keep
 // counting each row's amount. Never write `shares` on their rows: a row
 // with shares counts those and not its amount.
-export const usesLpUnits = (contract: {
-  mechanism: string
-  shouldAnswersSumToOne?: boolean
-}) =>
+export const usesLpUnits = (contract: { mechanism: string; shouldAnswersSumToOne?: boolean }) =>
   contract.mechanism === 'cpmm-1' ||
   (contract.mechanism === 'cpmm-multi-2' && !!contract.shouldAnswersSumToOne)
 
@@ -537,9 +513,7 @@ export const marketUsesLpUnits = (
   contract: { mechanism: string; shouldAnswersSumToOne?: boolean },
   liquidities: { shares?: number }[],
   lpUnitsEnabled: boolean = LP_UNITS_ENABLED
-) =>
-  usesLpUnits(contract) &&
-  (lpUnitsEnabled || liquidities.some((l) => l.shares !== undefined))
+) => usesLpUnits(contract) && (lpUnitsEnabled || liquidities.some((l) => l.shares !== undefined))
 
 export type Visibility = 'public' | 'unlisted'
 export const VISIBILITIES = ['public', 'unlisted'] as const
@@ -558,10 +532,7 @@ export type SortType = (typeof SORTS)[number]['value']
 
 export const MINUTES_ALLOWED_TO_UNRESOLVE = 10
 
-export function contractPath(contract: {
-  creatorUsername: string
-  slug: string
-}) {
+export function contractPath(contract: { creatorUsername: string; slug: string }) {
   return `/${contract.creatorUsername}/${contract.slug}`
 }
 
@@ -600,9 +571,7 @@ export const MAX_STONK_PROB = 0.95
 export const MIN_STONK_PROB = 0.2
 
 export const isMarketRanked = (contract: Contract) =>
-  contract.isRanked != false &&
-  contract.visibility === 'public' &&
-  contract.deleted !== true
+  contract.isRanked != false && contract.visibility === 'public' && contract.deleted !== true
 
 export const PROFIT_CUTOFF_TIME = 1715805887741
 export const DPM_CUTOFF_TIMESTAMP = '2023-08-01 18:06:58.813000 +00:00'
@@ -621,8 +590,8 @@ export const getAdjustedProfit = (
         contract.createdTime > Date.parse(DPM_CUTOFF_TIMESTAMP)
         ? 9 * profit
         : isMarketRanked(contract)
-        ? undefined
-        : -1 * profit
+          ? undefined
+          : -1 * profit
     }
     const answer = answers?.find((a) => a.id === answerId)
     if (!answer) {
@@ -637,8 +606,8 @@ export const getAdjustedProfit = (
       contract.createdTime > Date.parse(DPM_CUTOFF_TIMESTAMP)
       ? 9 * profit
       : isMarketRanked(contract)
-      ? undefined
-      : -1 * profit
+        ? undefined
+        : -1 * profit
   }
 
   return isMarketRanked(contract) &&
@@ -646,8 +615,8 @@ export const getAdjustedProfit = (
     contract.resolutionTime <= PROFIT_CUTOFF_TIME
     ? 9 * profit
     : isMarketRanked(contract)
-    ? undefined
-    : -1 * profit
+      ? undefined
+      : -1 * profit
 }
 
 export const nativeContractColumnsArray = [

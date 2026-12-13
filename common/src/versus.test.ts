@@ -147,24 +147,17 @@ describe('versusSide', () => {
   it('treats a bet without an answer id as a bet on the main answer', () => {
     expect(versusSide(versus, { outcome: 'YES' })?.sideOutcome).toBe('YES')
     expect(versusSide(versus, { outcome: 'NO' })?.sideOutcome).toBe('NO')
-    expect(
-      versusSide(versus, { answerId: null, outcome: 'NO' })?.isOnMainAnswer
-    ).toBe(true)
+    expect(versusSide(versus, { answerId: null, outcome: 'NO' })?.isOnMainAnswer).toBe(true)
   })
 
   it('is undefined for unknown answers and non-versus markets', () => {
+    expect(versusSide(versus, { answerId: 'draw', outcome: 'YES' })).toBeUndefined()
     expect(
-      versusSide(versus, { answerId: 'draw', outcome: 'YES' })
+      versusSide({ mechanism: 'cpmm-1', outcomeType: 'BINARY' } as unknown as Contract, {
+        outcome: 'YES',
+      })
     ).toBeUndefined()
-    expect(
-      versusSide(
-        { mechanism: 'cpmm-1', outcomeType: 'BINARY' } as unknown as Contract,
-        { outcome: 'YES' }
-      )
-    ).toBeUndefined()
-    expect(
-      versusSideOutcome(versus, { answerId: 'away', outcome: 'YES' })
-    ).toBe('NO')
+    expect(versusSideOutcome(versus, { answerId: 'away', outcome: 'YES' })).toBe('NO')
   })
 
   it('uses the resolved probabilities on a resolved market', () => {
@@ -214,9 +207,7 @@ describe('versusSideProb and getVersusBetProbs', () => {
     expect(awayNo.probAfter).toBeCloseTo(0.55)
     expect(awayNo.limitProb).toBeUndefined()
     // Same for bets on the main answer.
-    const homeNo = getVersusBetProbs(
-      makeBet('home', 'NO', { probBefore: 0.6, probAfter: 0.55 })
-    )
+    const homeNo = getVersusBetProbs(makeBet('home', 'NO', { probBefore: 0.6, probAfter: 0.55 }))
     expect(homeNo.probBefore).toBeCloseTo(0.4)
     expect(homeNo.probAfter).toBeCloseTo(0.45)
     expect(homeNo.limitProb).toBeUndefined()
@@ -290,10 +281,10 @@ describe('toMainAnswerOrder', () => {
 
   it('is undefined for non-versus markets', () => {
     expect(
-      toMainAnswerOrder(
-        { mechanism: 'cpmm-1', outcomeType: 'BINARY' } as unknown as Contract,
-        { outcome: 'YES', limitProb: 0.5 }
-      )
+      toMainAnswerOrder({ mechanism: 'cpmm-1', outcomeType: 'BINARY' } as unknown as Contract, {
+        outcome: 'YES',
+        limitProb: 0.5,
+      })
     ).toBeUndefined()
   })
 
@@ -329,20 +320,12 @@ describe('partitionVersusBets', () => {
       makeBet(undefined, 'YES'),
     ]
     const [yesSide, noSide] = partitionVersusBets(versus, bets)
-    expect(yesSide.map((b) => b.id)).toEqual([
-      'b-homeYES',
-      'b-awayNO',
-      'b-undefinedYES',
-    ])
+    expect(yesSide.map((b) => b.id)).toEqual(['b-homeYES', 'b-awayNO', 'b-undefinedYES'])
     expect(noSide.map((b) => b.id)).toEqual(['b-homeNO', 'b-awayYES'])
   })
 })
 
-const makeMetric = (
-  answerId: string | null,
-  yes: number,
-  no: number
-): ContractMetric =>
+const makeMetric = (answerId: string | null, yes: number, no: number): ContractMetric =>
   ({
     id: 1,
     userId: 'u1',
@@ -365,7 +348,7 @@ const makeMetric = (
     lastBetTime: 0,
     lastProb: null,
     from: undefined,
-  } as ContractMetric)
+  }) as ContractMetric
 
 describe('getVersusShares', () => {
   it('sums shares across both answers relative to the main answer', () => {
@@ -428,17 +411,13 @@ describe('toMainAnswerMetric', () => {
   })
 
   it('preserves a missing last trade probability', () => {
-    expect(
-      toMainAnswerMetric(versus, makeMetric('away', 5, 0)).lastProb
-    ).toBeNull()
+    expect(toMainAnswerMetric(versus, makeMetric('away', 5, 0)).lastProb).toBeNull()
   })
 })
 
 describe('mergeVersusMetricsByUser', () => {
   it('lists a position on the second answer as a main-answer position', () => {
-    const merged = mergeVersusMetricsByUser(versus, [
-      { ...makeMetric('away', 8, 0), userId: 'u2' },
-    ])
+    const merged = mergeVersusMetricsByUser(versus, [{ ...makeMetric('away', 8, 0), userId: 'u2' }])
     expect(merged).toHaveLength(1)
     expect(merged[0].userId).toBe('u2')
     expect(merged[0].answerId).toBe('home')
@@ -498,10 +477,8 @@ describe('mergeVersusMetricsByUser', () => {
       })
     }
     expect(
-      mergeVersusMetricsByUser(versus, [
-        homeMetric,
-        { ...awayMetric, totalSpent: undefined },
-      ])[0].totalSpent
+      mergeVersusMetricsByUser(versus, [homeMetric, { ...awayMetric, totalSpent: undefined }])[0]
+        .totalSpent
     ).toBeUndefined()
   })
 

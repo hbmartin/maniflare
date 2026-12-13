@@ -74,11 +74,7 @@ export async function requireMember(
     throw new APIError(403, 'This account is deactivated', {
       deactivated: true,
     })
-  if (
-    user &&
-    (isApiKey || user.auth_revoked_before != null) &&
-    !user.has_credential
-  )
+  if (user && (isApiKey || user.auth_revoked_before != null) && !user.has_credential)
     throw new APIError(401, 'Sign in to continue')
   if (!user && !allowOnboarding)
     throw new APIError(403, 'Pick a username to finish joining', {

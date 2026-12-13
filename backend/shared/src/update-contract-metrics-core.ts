@@ -5,10 +5,7 @@ import { Contract, CPMM, isMultiCpmm } from 'common/contract'
 import { hasChanges } from 'common/util/object'
 import { DAY_MS, MONTH_MS, WEEK_MS } from 'common/util/time'
 import { chunk, groupBy, mapValues, uniq } from 'lodash'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect, log } from 'shared/utils'
 import { computeProbChanges, MonthSource, ProbChanges } from './prob-changes'
 import { bulkUpdateAnswers } from './supabase/answers'
@@ -62,8 +59,7 @@ export async function updateContractMetricsCore(wholeMonth: boolean = false) {
         a.id,
         {
           resTime: a?.resolutionTime ?? null,
-          resProb:
-            a?.resolution === 'YES' ? 1 : a?.resolution === 'NO' ? 0 : null,
+          resProb: a?.resolution === 'YES' ? 1 : a?.resolution === 'NO' ? 0 : null,
           poolProb: a.prob ?? 0.5,
         },
       ])
@@ -78,10 +74,7 @@ export async function updateContractMetricsCore(wholeMonth: boolean = false) {
         : Promise.resolve({} as { [key: string]: number }),
     ])
     // Where one market's or answer's month change comes from on this run.
-    const monthSource = (
-      key: string,
-      storedMonthChange: number | undefined
-    ): MonthSource =>
+    const monthSource = (key: string, storedMonthChange: number | undefined): MonthSource =>
       wholeMonth
         ? { kind: 'loaded', monthAgoProb: monthAgoProbs[key] }
         : { kind: 'kept', storedMonthChange }
@@ -173,10 +166,7 @@ export async function updateContractMetricsCore(wholeMonth: boolean = false) {
   }
 }
 
-const getUnfilledLimitOrders = async (
-  pg: SupabaseDirectClient,
-  contractIds: string[]
-) => {
+const getUnfilledLimitOrders = async (pg: SupabaseDirectClient, contractIds: string[]) => {
   const unfilledBets = await pg.manyOrNone(
     `select contract_id, data
     from contract_bets
@@ -231,10 +221,7 @@ const poolProb = (yes: number, no: number, p: number) => {
   return yesWeight === 0 ? 1 : (p * no) / yesWeight
 }
 
-const getCurrentProbs = async (
-  pg: SupabaseDirectClient,
-  contractIds: string[]
-) => {
+const getCurrentProbs = async (pg: SupabaseDirectClient, contractIds: string[]) => {
   return Object.fromEntries(
     await pg.map(
       `select
@@ -280,27 +267,18 @@ const getBetProbsAt = async (
   const answerRows = await pg.manyOrNone<{
     contract_id: string
     answer_id: string
-  }>(
-    'SELECT contract_id, id as answer_id FROM answers WHERE contract_id in ($1:list)',
-    [contractIds]
-  )
+  }>('SELECT contract_id, id as answer_id FROM answers WHERE contract_id in ($1:list)', [
+    contractIds,
+  ])
 
   const multiContractIds = new Set(answerRows.map((r) => r.contract_id))
   const binaryIds = contractIds.filter((id) => !multiContractIds.has(id))
   const nonS2OMultiIds = uniq(
-    answerRows
-      .filter((r) => !sumToOneSet.has(r.contract_id))
-      .map((r) => r.contract_id)
+    answerRows.filter((r) => !sumToOneSet.has(r.contract_id)).map((r) => r.contract_id)
   )
-  const s2OMultiIds = sumToOneContractIds.filter((id) =>
-    multiContractIds.has(id)
-  )
+  const s2OMultiIds = sumToOneContractIds.filter((id) => multiContractIds.has(id))
 
-  const probAt = (
-    contractColumn: string,
-    answerMatch: string,
-    withRedemptions: boolean
-  ) => {
+  const probAt = (contractColumn: string, answerMatch: string, withRedemptions: boolean) => {
     const bets = `contract_bets where contract_id = ${contractColumn}
       and ${answerMatch}
       ${withRedemptions ? '' : 'and coalesce(is_redemption, 0) = 0'}`
@@ -315,11 +293,7 @@ const getBetProbsAt = async (
     pg.map(
       `select * from (
         select a.contract_id, a.id as answer_id,
-          ${probAt(
-            'a.contract_id',
-            'answer_id = a.id',
-            withRedemptions
-          )} as prob
+          ${probAt('a.contract_id', 'answer_id = a.id', withRedemptions)} as prob
         from answers a where a.contract_id in ($2:list)
       ) where prob is not null`,
       [when, ids],
@@ -327,8 +301,7 @@ const getBetProbsAt = async (
     )
 
   const promises: Promise<[string, number][]>[] = []
-  if (nonS2OMultiIds.length > 0)
-    promises.push(answerProbs(nonS2OMultiIds, false))
+  if (nonS2OMultiIds.length > 0) promises.push(answerProbs(nonS2OMultiIds, false))
   if (s2OMultiIds.length > 0) promises.push(answerProbs(s2OMultiIds, true))
   if (binaryIds.length > 0) {
     promises.push(

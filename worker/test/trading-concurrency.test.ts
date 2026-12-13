@@ -3,13 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { Bet, LimitBet } from 'common/bet'
 import { creatorOf, seedMarket } from './fixtures'
-import {
-  apiCall,
-  captureLogs,
-  member,
-  operatorMember,
-  type Member,
-} from './helpers'
+import { apiCall, captureLogs, member, operatorMember, type Member } from './helpers'
 
 // Many trades on one Market at once. The write coordinator runs them one at
 // a time, so every trade sees the one before it: mana is conserved, no
@@ -46,8 +40,7 @@ describe('concurrent trading', () => {
       const outcome = Math.floor(i / 4) % 2 ? 'YES' : 'NO'
       const amount = 40 + ((i * 13) % 80)
       // Every third is a limit order a little away from even odds.
-      const limitProb =
-        i % 3 === 0 ? (outcome === 'YES' ? 0.47 : 0.53) : undefined
+      const limitProb = i % 3 === 0 ? (outcome === 'YES' ? 0.47 : 0.53) : undefined
       return apiCall(who, 'bet', {
         contractId: 'race',
         outcome,
@@ -73,9 +66,9 @@ describe('concurrent trading', () => {
     const trades = bets.filter((b) => !b.isRedemption)
     for (let i = 1; i < trades.length; i++)
       expect(trades[i].probBefore).toBeCloseTo(trades[i - 1].probAfter, 9)
-    const { data } = (await env.DB.prepare(
-      `select data from contracts where id = 'race'`
-    ).first<{ data: string }>())!
+    const { data } = (await env.DB.prepare(`select data from contracts where id = 'race'`).first<{
+      data: string
+    }>())!
     expect(JSON.parse(data).prob).toBeCloseTo(trades.at(-1)!.probAfter, 9)
 
     // A limit order's amount is what its fills add up to.
@@ -102,9 +95,7 @@ describe('concurrent trading', () => {
         `select coalesce(sum(amount), 0) as sent from txns where from_id = ?`,
         trader.id
       )
-      const spent = bets
-        .filter((b) => b.userId === trader.id)
-        .reduce((sum, b) => sum + b.amount, 0)
+      const spent = bets.filter((b) => b.userId === trader.id).reduce((sum, b) => sum + b.amount, 0)
       expect(balance).toBeCloseTo(received - sent - spent, 6)
     }
 

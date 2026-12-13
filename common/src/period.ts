@@ -1,13 +1,6 @@
 import { DAY_MS, HOUR_MS } from './util/time'
 
-export const PERIODS = [
-  '1hour',
-  '6hour',
-  'daily',
-  'weekly',
-  'monthly',
-  'allTime',
-] as const
+export const PERIODS = ['1hour', '6hour', 'daily', 'weekly', 'monthly', 'allTime'] as const
 export type Period = (typeof PERIODS)[number]
 
 export const periodDurations: {

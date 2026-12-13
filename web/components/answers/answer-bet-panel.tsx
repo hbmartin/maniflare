@@ -60,16 +60,12 @@ export function AnswerCpmmBetPanel(props: {
               <Row className="items-baseline justify-between gap-2">
                 <span className="text-ink-500 text-sm">
                   {sideProb
-                    ? `${
-                        pseudonym[selectedOutcome ?? 'YES'].pseudonymName
-                      } probability`
+                    ? `${pseudonym[selectedOutcome ?? 'YES'].pseudonymName} probability`
                     : 'Probability'}
                 </span>
                 <span className="text-lg font-semibold">
                   {formatPercent(
-                    sideProb
-                      ? versusSideProb(selectedOutcome ?? 'YES', answerProb)
-                      : answerProb
+                    sideProb ? versusSideProb(selectedOutcome ?? 'YES', answerProb) : answerProb
                   )}
                 </span>
               </Row>

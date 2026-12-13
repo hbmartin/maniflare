@@ -15,35 +15,29 @@ for (const [topic, subtopics] of Object.entries(SEARCH_TOPICS_TO_SUBTOPICS)) {
   }
 }
 
-export const getUserCalibration: APIHandler<'get-user-calibration'> = async (
-  props
-) => {
+export const getUserCalibration: APIHandler<'get-user-calibration'> = async (props) => {
   const { userId } = props
   const pg = createSupabaseDirectClient()
 
   // Check if user exists
-  const user = await pg.oneOrNone(
-    `SELECT id, balance FROM users WHERE id = $1`,
-    [userId]
-  )
+  const user = await pg.oneOrNone(`SELECT id, balance FROM users WHERE id = $1`, [userId])
   if (!user) {
     throw new APIError(404, 'User not found')
   }
 
   // Run all independent queries in parallel for better performance
-  const [calibrationData, metrics, portfolioHistory, volumeResult] =
-    await Promise.all([
-      // Query 1: Calibration data - all aggregation done in SQL for performance
-      // Each bet is treated as an independent prediction, weighted by shares
-      // Limited to most recent 10k bets, aggregated in SQL (returns ~30 rows)
-      pg.manyOrNone<{
-        prob_bucket: number
-        outcome: string
-        total_shares: number
-        yes_shares: number
-        bet_count: number
-      }>(
-        `
+  const [calibrationData, metrics, portfolioHistory, volumeResult] = await Promise.all([
+    // Query 1: Calibration data - all aggregation done in SQL for performance
+    // Each bet is treated as an independent prediction, weighted by shares
+    // Limited to most recent 10k bets, aggregated in SQL (returns ~30 rows)
+    pg.manyOrNone<{
+      prob_bucket: number
+      outcome: string
+      total_shares: number
+      yes_shares: number
+      bet_count: number
+    }>(
+      `
       WITH bets AS (
         SELECT 
           cb.outcome,
@@ -94,15 +88,15 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (
       GROUP BY prob_bucket, outcome
       ORDER BY prob_bucket, outcome
       `,
-        [userId]
-      ),
+      [userId]
+    ),
 
-      // Query 2: Get contract metrics for performance stats
-      pg.manyOrNone<{
-        contract_id: string
-        profit: number
-      }>(
-        `
+    // Query 2: Get contract metrics for performance stats
+    pg.manyOrNone<{
+      contract_id: string
+      profit: number
+    }>(
+      `
       SELECT 
         contract_id,
         COALESCE(profit, 0) as profit
@@ -110,17 +104,17 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (
       WHERE user_id = $1
         AND answer_id IS NULL
       `,
-        [userId]
-      ),
+      [userId]
+    ),
 
-      // Query 3: Get portfolio history (one point per day, last 365 daily snapshots)
-      pg.manyOrNone<{
-        timestamp: number
-        balance: number
-        investment_value: number
-        total_deposits: number
-      }>(
-        `
+    // Query 3: Get portfolio history (one point per day, last 365 daily snapshots)
+    pg.manyOrNone<{
+      timestamp: number
+      balance: number
+      investment_value: number
+      total_deposits: number
+    }>(
+      `
       WITH ranked AS (
         SELECT
           ts as timestamp,
@@ -138,12 +132,12 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (
       SELECT timestamp, balance, investment_value, total_deposits
       FROM recent ORDER BY timestamp ASC
       `,
-        [userId]
-      ),
+      [userId]
+    ),
 
-      // Query 4: Get total volume.
-      pg.oneOrNone<{ total_volume: number }>(
-        `
+    // Query 4: Get total volume.
+    pg.oneOrNone<{ total_volume: number }>(
+      `
       SELECT
         COALESCE((
           SELECT SUM(ABS(amount))
@@ -152,9 +146,9 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (
             AND coalesce(is_redemption, 0) = 0
         ), 0) as total_volume
       `,
-        [userId]
-      ),
-    ])
+      [userId]
+    ),
+  ])
 
   // Build calibration points from pre-aggregated SQL data
   const yesPoints: { x: number; y: number }[] = []
@@ -184,28 +178,27 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (
   const totalVolume = volumeResult?.total_volume ?? 0
 
   // Run second batch of queries that depend on first batch results
-  const [resolvedContractIds, contractGroups, contractVolumes] =
-    await Promise.all([
-      // Get resolved status for win rate calculation
-      contractIds.length > 0
-        ? pg.manyOrNone<{ id: string }>(
-            `SELECT id FROM contracts WHERE id in ($1:list) AND resolution IS NOT NULL`,
-            [contractIds]
-          )
-        : Promise.resolve([]),
+  const [resolvedContractIds, contractGroups, contractVolumes] = await Promise.all([
+    // Get resolved status for win rate calculation
+    contractIds.length > 0
+      ? pg.manyOrNone<{ id: string }>(
+          `SELECT id FROM contracts WHERE id in ($1:list) AND resolution IS NOT NULL`,
+          [contractIds]
+        )
+      : Promise.resolve([]),
 
-      // Get contract groups for topic breakdown
-      contractIds.length > 0
-        ? pg.manyOrNone<{ contract_id: string; group_id: string }>(
-            `SELECT contract_id, group_id FROM group_contracts WHERE contract_id in ($1:list)`,
-            [contractIds]
-          )
-        : Promise.resolve([]),
+    // Get contract groups for topic breakdown
+    contractIds.length > 0
+      ? pg.manyOrNone<{ contract_id: string; group_id: string }>(
+          `SELECT contract_id, group_id FROM group_contracts WHERE contract_id in ($1:list)`,
+          [contractIds]
+        )
+      : Promise.resolve([]),
 
-      // Get volume per contract for topic stats
-      contractIds.length > 0
-        ? pg.manyOrNone<{ contract_id: string; volume: number }>(
-            `
+    // Get volume per contract for topic stats
+    contractIds.length > 0
+      ? pg.manyOrNone<{ contract_id: string; volume: number }>(
+          `
             SELECT contract_id, SUM(ABS(amount)) as volume
             FROM contract_bets
             WHERE user_id = $1
@@ -213,18 +206,17 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (
               AND (is_redemption IS NOT TRUE OR is_redemption IS NULL)
             GROUP BY contract_id
             `,
-            [userId, contractIds]
-          )
-        : Promise.resolve([]),
-    ])
+          [userId, contractIds]
+        )
+      : Promise.resolve([]),
+  ])
 
   // Calculate win rate - only count resolved markets for both numerator and denominator
   const resolvedSet = new Set(resolvedContractIds.map((r) => r.id))
   const resolvedMetrics = metrics.filter((m) => resolvedSet.has(m.contract_id))
   const resolvedMarkets = resolvedMetrics.length
   const profitableMarkets = resolvedMetrics.filter((m) => m.profit > 0).length
-  const winRate =
-    resolvedMarkets > 0 ? (profitableMarkets / resolvedMarkets) * 100 : 0
+  const winRate = resolvedMarkets > 0 ? (profitableMarkets / resolvedMarkets) * 100 : 0
 
   // Build topic stats
   const contractToTopics: Record<string, Set<string>> = {}
@@ -238,14 +230,9 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (
     }
   }
 
-  const volumeByContract = Object.fromEntries(
-    contractVolumes.map((v) => [v.contract_id, v.volume])
-  )
+  const volumeByContract = Object.fromEntries(contractVolumes.map((v) => [v.contract_id, v.volume]))
 
-  const topicStats: Record<
-    string,
-    { profit: number; volume: number; marketCount: number }
-  > = {}
+  const topicStats: Record<string, { profit: number; volume: number; marketCount: number }> = {}
   for (const metric of metrics) {
     const topics = contractToTopics[metric.contract_id]
     if (topics) {
@@ -279,8 +266,7 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (
 
   // Calculate total profit from portfolio history (current profit, consistent with profile page)
   const firstPoint = portfolioHistoryFormatted[0]
-  const lastPoint =
-    portfolioHistoryFormatted[portfolioHistoryFormatted.length - 1]
+  const lastPoint = portfolioHistoryFormatted[portfolioHistoryFormatted.length - 1]
   const totalProfit = lastPoint?.profit ?? 0
   // Profit over the 365-day window
   const profit365 = (lastPoint?.profit ?? 0) - (firstPoint?.profit ?? 0)
@@ -311,15 +297,11 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (
 
     if (dailyReturns.length > 0) {
       // Calculate mean daily return
-      const meanDailyReturn =
-        dailyReturns.reduce((a, b) => a + b, 0) / dailyReturns.length
+      const meanDailyReturn = dailyReturns.reduce((a, b) => a + b, 0) / dailyReturns.length
 
       // Calculate standard deviation of daily returns (volatility)
-      const squaredDiffs = dailyReturns.map((r) =>
-        Math.pow(r - meanDailyReturn, 2)
-      )
-      const variance =
-        squaredDiffs.reduce((a, b) => a + b, 0) / dailyReturns.length
+      const squaredDiffs = dailyReturns.map((r) => Math.pow(r - meanDailyReturn, 2))
+      const variance = squaredDiffs.reduce((a, b) => a + b, 0) / dailyReturns.length
       const dailyVolatility = Math.sqrt(variance)
 
       // Annualize: daily volatility * sqrt(365), convert to percentage
@@ -328,8 +310,7 @@ export const getUserCalibration: APIHandler<'get-user-calibration'> = async (
       // Sharpe ratio: (annualized return - risk-free rate) / annualized volatility
       const RISK_FREE_RATE = 5 // 5% annual risk-free rate
       const annualizedReturn = meanDailyReturn * 365 * 100
-      sharpeRatio =
-        volatility > 0 ? (annualizedReturn - RISK_FREE_RATE) / volatility : 0
+      sharpeRatio = volatility > 0 ? (annualizedReturn - RISK_FREE_RATE) / volatility : 0
     }
 
     // Calculate maximum drawdown based on PROFIT (not portfolio value)

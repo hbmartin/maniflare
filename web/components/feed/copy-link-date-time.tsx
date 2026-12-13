@@ -12,11 +12,7 @@ export function copyLinkToComment(
   contractSlug: string,
   commentId: string
 ) {
-  const commentUrl = getCommentLink(
-    contractCreatorUsername,
-    contractSlug,
-    commentId
-  )
+  const commentUrl = getCommentLink(contractCreatorUsername, contractSlug, commentId)
   copyToClipboard(commentUrl)
   toast('Link copied to clipboard!')
   trackShareEvent('copy comment link', commentUrl)
@@ -42,15 +38,7 @@ export function CopyLinkDateTimeComponent(props: {
   linkClassName?: string
   size?: 'xs' | 'sm'
 }) {
-  const {
-    prefix,
-    slug,
-    elementId,
-    createdTime,
-    className,
-    linkClassName,
-    size = 'xs',
-  } = props
+  const { prefix, slug, elementId, createdTime, className, linkClassName, size = 'xs' } = props
   const isClient = useIsClient()
 
   return (

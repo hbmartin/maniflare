@@ -3,15 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { ContractComment } from 'common/comment'
 import { creatorOf, seedBet, seedMarket } from './fixtures'
-import {
-  apiCall,
-  captureLogs,
-  json,
-  member,
-  operatorMember,
-  settle,
-  type Member,
-} from './helpers'
+import { apiCall, captureLogs, json, member, operatorMember, settle, type Member } from './helpers'
 
 // The comments domain through the Worker: comments and replies, threads,
 // edits and moderation, reviews, and likes and dislikes. The steps share one
@@ -28,8 +20,7 @@ const all = async <T = any>(sql: string, ...params: unknown[]) =>
       .all<T>()
   ).results
 const ids = (comments: { id: string }[]) => comments.map((c) => c.id)
-const pathOf = (c: ContractComment) =>
-  `contracts/${c.contractId}/comments/${c.id}`
+const pathOf = (c: ContractComment) => `contracts/${c.contractId}/comments/${c.id}`
 
 beforeAll(captureLogs)
 
@@ -42,9 +33,7 @@ describe('comments', () => {
   let reply: ContractComment
 
   const comment = (who: Member, props: Record<string, unknown>) =>
-    apiCall(who, 'comment', { contractId: 'mkt', ...props }).then((r) =>
-      json<ContractComment>(r)
-    )
+    apiCall(who, 'comment', { contractId: 'mkt', ...props }).then((r) => json<ContractComment>(r))
   const stored = (id: string) =>
     one<{ data: string; likes: number; dislikes: number }>(
       `select data, likes, dislikes from contract_comments where comment_id = ?`,
@@ -91,15 +80,10 @@ describe('comments', () => {
           bob.id
         )
       ).toEqual({ f: 1 })
-      const contract = await one<{ data: string }>(
-        `select data from contracts where id = 'mkt'`
-      )
+      const contract = await one<{ data: string }>(`select data from contracts where id = 'mkt'`)
       expect(JSON.parse(contract.data).lastCommentTime).toBe(top.createdTime)
       // The creator hears about it.
-      const notes = await all(
-        `select data from user_notifications where user_id = ?`,
-        alice.id
-      )
+      const notes = await all(`select data from user_notifications where user_id = ?`, alice.id)
       expect(notes.map((n) => JSON.parse(n.data).sourceId)).toContain(top.id)
     })
 
@@ -129,9 +113,7 @@ describe('comments', () => {
     })
 
     it('reads threads', async () => {
-      const threads = await json(
-        await apiCall(bob, 'comment-threads', { contractId: 'mkt' })
-      )
+      const threads = await json(await apiCall(bob, 'comment-threads', { contractId: 'mkt' }))
       expect(ids(threads.parentComments)).toEqual([top.id])
       expect(ids(threads.replyComments)).toEqual([reply.id])
 
@@ -151,13 +133,9 @@ describe('comments', () => {
         await apiCall(bob, 'comments', { contractId: 'mkt', order: 'oldest' })
       )
       expect(ids(oldest)).toEqual([top.id, reply.id])
-      const bySlug = await json(
-        await apiCall(bob, 'comments', { contractSlug: 'mkt' })
-      )
+      const bySlug = await json(await apiCall(bob, 'comments', { contractSlug: 'mkt' }))
       expect(ids(bySlug)).toEqual([reply.id, top.id])
-      const byUser = await json(
-        await apiCall(bob, 'comments', { userId: carol.id })
-      )
+      const byUser = await json(await apiCall(bob, 'comments', { userId: carol.id }))
       expect(ids(byUser)).toEqual([reply.id])
       await json(await apiCall(bob, 'comments', {}), 400)
 
@@ -170,9 +148,7 @@ describe('comments', () => {
       expect(ids(found)).toEqual([reply.id])
       // LIKE wildcards in the term are literal.
       expect(
-        await json(
-          await apiCall(bob, 'user-comments', { userId: carol.id, term: '%' })
-        )
+        await json(await apiCall(bob, 'user-comments', { userId: carol.id, term: '%' }))
       ).toEqual([])
     })
   })
@@ -195,9 +171,7 @@ describe('comments', () => {
       )
       expect(log).toHaveLength(1)
       expect(log[0].editor_id).toBe(bob.id)
-      expect(JSON.stringify(JSON.parse(log[0].data).content)).toContain(
-        'likely'
-      )
+      expect(JSON.stringify(JSON.parse(log[0].data).content)).toContain('likely')
 
       await json(
         await apiCall(carol, 'edit-comment', {
@@ -219,21 +193,14 @@ describe('comments', () => {
       expect((await stored(reply.id)).hidden).toBe(false)
       await json(await hide(bob, reply), 403)
 
-      await json(
-        await apiCall(alice, 'pin-comment', { commentPath: pathOf(top) })
-      )
+      await json(await apiCall(alice, 'pin-comment', { commentPath: pathOf(top) }))
       expect((await stored(top.id)).pinned).toBe(true)
-      await json(
-        await apiCall(carol, 'pin-comment', { commentPath: pathOf(top) }),
-        403
-      )
+      await json(await apiCall(carol, 'pin-comment', { commentPath: pathOf(top) }), 403)
 
       await json(await hide(alice, reply, 'delete'), 403)
       await json(await hide(moddy, reply, 'delete'))
       expect((await stored(reply.id)).deleted).toBe(true)
-      const listed = await json(
-        await apiCall(bob, 'comments', { contractId: 'mkt' })
-      )
+      const listed = await json(await apiCall(bob, 'comments', { contractId: 'mkt' }))
       expect(ids(listed)).toEqual([top.id])
 
       // A Mod's comment can't be hidden.
@@ -270,9 +237,9 @@ describe('comments', () => {
           contentType: 'comment',
         })
       )
-      expect(
-        reactions.map((r: { user_id: string }) => r.user_id).sort()
-      ).toEqual([alice.id, carol.id].sort())
+      expect(reactions.map((r: { user_id: string }) => r.user_id).sort()).toEqual(
+        [alice.id, carol.id].sort()
+      )
 
       await settle()
       expect(
@@ -287,9 +254,7 @@ describe('comments', () => {
     it('likes Markets', async () => {
       await react(bob, { contentId: 'mkt', contentType: 'contract' })
       expect(
-        await all(
-          `select user_id, content_owner_id from user_reactions where content_id = 'mkt'`
-        )
+        await all(`select user_id, content_owner_id from user_reactions where content_id = 'mkt'`)
       ).toEqual([{ user_id: bob.id, content_owner_id: alice.id }])
       await json(
         await apiCall(bob, 'react', {
@@ -307,9 +272,9 @@ describe('comments', () => {
         apiCall(who, 'leave-review', { marketId: 'mkt', rating })
       await json(await review(bob, 4))
       await json(await review(bob, 2))
-      expect(
-        await all(`select reviewer_id, vendor_id, rating from reviews`)
-      ).toEqual([{ reviewer_id: bob.id, vendor_id: alice.id, rating: 2 }])
+      expect(await all(`select reviewer_id, vendor_id, rating from reviews`)).toEqual([
+        { reviewer_id: bob.id, vendor_id: alice.id, rating: 2 },
+      ])
       await json(await review(alice, 5), 403)
     })
   })

@@ -6,12 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getForcedABTestVariant } from 'common/ab-test'
 import { Bet } from 'common/bet'
 import { getProbability } from 'common/calculate'
-import {
-  BinaryContract,
-  Contract,
-  contractPath,
-  CPMMMultiContract,
-} from 'common/contract'
+import { BinaryContract, Contract, contractPath, CPMMMultiContract } from 'common/contract'
 import {
   getNextMarketPromptPlacement,
   isNextMarketPromptCandidate,
@@ -31,10 +26,7 @@ import {
 } from 'common/next-market-prompt'
 import { User } from 'common/user'
 import { formatPercent } from 'common/util/format'
-import {
-  isABTestAssignmentCurrent,
-  useABTestAssignment,
-} from 'web/hooks/use-ab-test'
+import { isABTestAssignmentCurrent, useABTestAssignment } from 'web/hooks/use-ab-test'
 import { useEffectCheckEquality } from 'web/hooks/use-effect-check-equality'
 import { useIsMarketPageBet } from 'web/hooks/use-answer-bet-tracking-location'
 import {
@@ -113,12 +105,8 @@ export function NextMarketPrompt(props: {
 
 // Freshness is decided once, when a bet's strip mounts. Later re-renders (live
 // market updates, balance changes) keep a mounted strip and its open dialog.
-function FreshNextMarketPrompt(
-  props: Parameters<typeof TriggeredNextMarketPrompt>[0]
-) {
-  const [fresh] = useState(
-    () => Date.now() - props.lastBet.time <= PROMPT_TTL_MS
-  )
+function FreshNextMarketPrompt(props: Parameters<typeof TriggeredNextMarketPrompt>[0]) {
+  const [fresh] = useState(() => Date.now() - props.lastBet.time <= PROMPT_TTL_MS)
   return fresh ? <TriggeredNextMarketPrompt {...props} /> : null
 }
 
@@ -131,8 +119,7 @@ function TriggeredNextMarketPrompt(props: {
   const { contract, lastBet, user, className } = props
   const privateUser = usePrivateUser()
   const { ready: overrideReady, override } = useNextMarketPromptOverride()
-  const forcedVariant =
-    override ?? getForcedABTestVariant(user.id, NEXT_MARKET_PROMPT_VARIANTS)
+  const forcedVariant = override ?? getForcedABTestVariant(user.id, NEXT_MARKET_PROMPT_VARIANTS)
   const assignment = useABTestAssignment(
     NEXT_MARKET_PROMPT_TEST_NAME,
     NEXT_MARKET_PROMPT_VARIANTS,
@@ -152,9 +139,7 @@ function TriggeredNextMarketPrompt(props: {
   })
   const queueRef = useRef(queue)
   const activeDialogId = useRef<string | undefined>(undefined)
-  const candidateSources = useRef(
-    new Map<string, 'related' | 'personalized-feed'>()
-  )
+  const candidateSources = useRef(new Map<string, 'related' | 'personalized-feed'>())
   const updateQueue = (
     candidates: Contract[],
     options: Parameters<typeof updateNextMarketPromptQueue>[2],
@@ -164,9 +149,7 @@ function TriggeredNextMarketPrompt(props: {
     // Related neighbours discovered on the next intent outrank feed reserves.
     const priority = (c: Contract) =>
       candidateSources.current.get(c.id) === 'personalized-feed' ? 1 : 0
-    const pool = [...current.remaining, ...candidates].sort(
-      (a, b) => priority(a) - priority(b)
-    )
+    const pool = [...current.remaining, ...candidates].sort((a, b) => priority(a) - priority(b))
     const next = updateNextMarketPromptQueue(
       { ...current, remaining: [] },
       pool,
@@ -213,8 +196,7 @@ function TriggeredNextMarketPrompt(props: {
     )
       return
     let cancelled = false
-    const isCurrent = () =>
-      !cancelled && isABTestAssignmentCurrent(`user:${user.id}`)
+    const isCurrent = () => !cancelled && isABTestAssignmentCurrent(`user:${user.id}`)
     const load = async () => {
       const [related, recentlyBet] = await Promise.all([
         api('get-related-markets-by-group', {
@@ -242,24 +224,15 @@ function TriggeredNextMarketPrompt(props: {
       // Each seed is fetched at most once while these filters are current.
       // A visible pick warms one level ahead; only a trade earns a reveal.
       const requests = new Map<string, Promise<void>>()
-      const hydrate = (
-        candidates: Contract[],
-        excludeContractIds = options.excludeContractIds
-      ) =>
-        loadNextMarketCandidates(
-          candidates,
-          { ...options, excludeContractIds },
-          (ids) => api('markets-by-ids', { ids })
+      const hydrate = (candidates: Contract[], excludeContractIds = options.excludeContractIds) =>
+        loadNextMarketCandidates(candidates, { ...options, excludeContractIds }, (ids) =>
+          api('markets-by-ids', { ids })
         )
-      const addCandidates = (
-        candidates: Contract[],
-        source: 'related' | 'personalized-feed'
-      ) => {
+      const addCandidates = (candidates: Contract[], source: 'related' | 'personalized-feed') => {
         candidates.forEach((c) => {
           if (
             !candidateSources.current.has(c.id) ||
-            (source === 'related' &&
-              !queueRef.current.shown.some((shown) => shown.id === c.id))
+            (source === 'related' && !queueRef.current.shown.some((shown) => shown.id === c.id))
           )
             candidateSources.current.set(c.id, source)
         })
@@ -286,8 +259,7 @@ function TriggeredNextMarketPrompt(props: {
         )
       }
       const loadFallback = (seedId?: string): Promise<void> => {
-        if (!isCurrent() || !recentlyBet || !needsFallback(seedId))
-          return Promise.resolve()
+        if (!isCurrent() || !recentlyBet || !needsFallback(seedId)) return Promise.resolve()
         if (fallbackRequest) {
           // A newly revealed pick may need its own reserve after the previous
           // seed's request finishes. Same-seed calls only share the request.
@@ -312,10 +284,7 @@ function TriggeredNextMarketPrompt(props: {
             }
             const { ready } = await hydrate(
               contracts.slice(0, 100),
-              new Set([
-                ...options.excludeContractIds,
-                ...queueRef.current.shown.map((c) => c.id),
-              ])
+              new Set([...options.excludeContractIds, ...queueRef.current.shown.map((c) => c.id)])
             )
             if (!isCurrent()) return
             fallbackOffset += FALLBACK_PAGE_SIZE
@@ -387,8 +356,7 @@ function TriggeredNextMarketPrompt(props: {
         afterFilters: ready.length,
         fallbackCandidates,
         recentlyBetFailed: recentlyBet === undefined,
-        recentlyBetExcluded: related.filter((c) => recentlyBet?.includes(c.id))
-          .length,
+        recentlyBetExcluded: related.filter((c) => recentlyBet?.includes(c.id)).length,
       }
       if (override !== undefined) {
         // QA override active: say why the strip did or did not appear.
@@ -468,9 +436,7 @@ function TriggeredNextMarketPrompt(props: {
   )
   useEffect(() => {
     if (variant !== 'treatment' || dismissed) return
-    const newlyShown = candidates.filter(
-      (c) => !trackedShownIds.current.has(c.id)
-    )
+    const newlyShown = candidates.filter((c) => !trackedShownIds.current.has(c.id))
     if (!newlyShown.length) return
     newlyShown.forEach((c) => trackedShownIds.current.add(c.id))
     // Only visible, actionable picks become seeds. Fetching hidden reserves
@@ -545,9 +511,7 @@ function TriggeredNextMarketPrompt(props: {
               if (
                 !privateUser ||
                 !isABTestAssignmentCurrent(`user:${user.id}`) ||
-                (!traded &&
-                  (!closedActiveDialog ||
-                    activeDialogId.current !== candidate.id))
+                (!traded && (!closedActiveDialog || activeDialogId.current !== candidate.id))
               )
                 return
               if (closedActiveDialog && activeDialogId.current === candidate.id)
@@ -565,8 +529,7 @@ function TriggeredNextMarketPrompt(props: {
                 },
                 traded ? candidate.id : undefined
               )
-              if (next.completedIds.length > completedCount)
-                loadMore.current?.(candidate.id)
+              if (next.completedIds.length > completedCount) loadMore.current?.(candidate.id)
             }}
           />
         ))}
@@ -622,10 +585,8 @@ function NextMarketRow(props: {
     // An older timer must not close a reopened dialog or borrow its trade status.
     onDialogCloseRef.current(closedSession.placedBet, closedActiveDialog)
   }
-  const isBinary =
-    contract.outcomeType === 'BINARY' && contract.mechanism === 'cpmm-1'
-  const yesProb =
-    contract.outcomeType === 'BINARY' ? getProbability(contract) : undefined
+  const isBinary = contract.outcomeType === 'BINARY' && contract.mechanism === 'cpmm-1'
+  const yesProb = contract.outcomeType === 'BINARY' ? getProbability(contract) : undefined
   const leadingAnswer =
     contract.outcomeType === 'MULTIPLE_CHOICE'
       ? maxBy(
@@ -678,9 +639,7 @@ function NextMarketRow(props: {
         {leadingAnswer && (
           <span className="text-ink-500 line-clamp-1 text-xs">
             {leadingAnswer.text}{' '}
-            <span className="font-semibold">
-              {formatPercent(leadingAnswer.prob)}
-            </span>
+            <span className="font-semibold">{formatPercent(leadingAnswer.prob)}</span>
           </span>
         )}
       </Col>

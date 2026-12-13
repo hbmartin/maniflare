@@ -1,16 +1,11 @@
 import { CPMMNumericContract, NUMBER_BUCKETS_MAX } from 'common/contract'
 import { filterDefined } from 'common/util/array'
 import { find, findLast, mean, sum } from 'lodash'
-import {
-  getAnswerProbability,
-  getInitialAnswerProbability,
-} from 'common/calculate'
+import { getAnswerProbability, getInitialAnswerProbability } from 'common/calculate'
 import { Answer } from 'common/answer'
 import { numberFormat } from 'common/util/intl'
 
-export const getMultiNumericAnswerMidpoints = (
-  contract: CPMMNumericContract
-) => {
+export const getMultiNumericAnswerMidpoints = (contract: CPMMNumericContract) => {
   return contract.answers.map((a) => mean(answerTextToRange(a.text)))
 }
 
@@ -20,11 +15,7 @@ export const getPrecision = (min: number, max: number, buckets: number) =>
 export const getDecimalPlaces = (min: number, max: number, buckets: number) =>
   getPrecision(min, max, buckets) % 1 === 0 ? 0 : 2
 
-export const getMultiNumericAnswerBucketRanges = (
-  min: number,
-  max: number,
-  precision: number
-) => {
+export const getMultiNumericAnswerBucketRanges = (min: number, max: number, precision: number) => {
   const rangeSize = max - min
   if (rangeSize === 0 || isNaN(precision)) {
     return [[min, max]]
@@ -67,10 +58,8 @@ export const answerTextToRange = (originalAnswerText: string) => {
     return [0, 0]
   }
   const dashCount = answerText.split('-').length - 1
-  const min =
-    dashCount === 1 ? Math.abs(parseFloat(matches[0])) : parseFloat(matches[0])
-  const max =
-    dashCount === 1 ? Math.abs(parseFloat(matches[1])) : parseFloat(matches[1])
+  const min = dashCount === 1 ? Math.abs(parseFloat(matches[0])) : parseFloat(matches[0])
+  const max = dashCount === 1 ? Math.abs(parseFloat(matches[1])) : parseFloat(matches[1])
 
   return [min, max]
 }
@@ -83,17 +72,12 @@ export const answerToMidpoint = (answer: Answer) => {
   return answerTextToMidpoint(answer.text)
 }
 
-export function getNumberExpectedValue(
-  contract: CPMMNumericContract,
-  initialOnly?: boolean
-) {
+export function getNumberExpectedValue(contract: CPMMNumericContract, initialOnly?: boolean) {
   const { answers } = contract
 
   const answerProbabilities = filterDefined(
     answers.map((a) =>
-      initialOnly
-        ? getInitialAnswerProbability(contract, a)
-        : getAnswerProbability(contract, a.id)
+      initialOnly ? getInitialAnswerProbability(contract, a) : getAnswerProbability(contract, a.id)
     )
   )
   const answerValues = answers.map((a) => mean(answerToRange(a)))
@@ -105,14 +89,10 @@ export function getFormattedNumberExpectedValue(contract: CPMMNumericContract) {
   return formatNumberExpectedValue(getNumberExpectedValue(contract), contract)
 }
 
-export function formatNumberExpectedValue(
-  value: number,
-  contract: CPMMNumericContract
-) {
+export function formatNumberExpectedValue(value: number, contract: CPMMNumericContract) {
   const { answers, min, max } = contract
   // There are a few NaN & undefined values on dev
-  if (isNaN(value) || min === undefined || max === undefined || max === min)
-    return 'N/A'
+  if (isNaN(value) || min === undefined || max === undefined || max === min) return 'N/A'
   if (answers.length == 0) return '' // probably from static props
   const formatter = numberFormat('en-US', {
     style: 'currency',
@@ -122,10 +102,7 @@ export function formatNumberExpectedValue(
   return formatter.format(value).replace('$', '')
 }
 
-export const getAnswerContainingValue = (
-  value: number,
-  contract: CPMMNumericContract
-) => {
+export const getAnswerContainingValue = (value: number, contract: CPMMNumericContract) => {
   const { answers } = contract
   return find(answers, (a) => {
     const [start, end] = answerToRange(a)
@@ -133,10 +110,7 @@ export const getAnswerContainingValue = (
   })
 }
 
-export const getRangeContainingValue = (
-  value: number,
-  contract: CPMMNumericContract
-) => {
+export const getRangeContainingValue = (value: number, contract: CPMMNumericContract) => {
   const { min, max } = contract
   const buckets = contract.answers.map((a) => answerToRange(a))
   const containingBucket = find(buckets, (bucket) => {
@@ -158,13 +132,8 @@ export const getRangeContainingValue = (
   return [bucketBelow?.[0] ?? min, bucketAbove?.[1] ?? max] as [number, number]
 }
 
-export const getRangeContainingValues = (
-  values: number[],
-  contract: CPMMNumericContract
-) => {
-  const ranges = values.map((amount) =>
-    getRangeContainingValue(amount, contract)
-  )
+export const getRangeContainingValues = (values: number[], contract: CPMMNumericContract) => {
+  const ranges = values.map((amount) => getRangeContainingValue(amount, contract))
   const overallMin = Math.min(...ranges.map((r) => r[0]))
   const overallMax = Math.max(...ranges.map((r) => r[1]))
   return [overallMin, overallMax] as [number, number]

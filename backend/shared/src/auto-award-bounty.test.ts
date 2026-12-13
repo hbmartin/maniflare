@@ -3,11 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { DAY_MS } from 'common/util/time'
 import { awardBounty } from 'shared/bounty'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import { autoAwardBounty } from '../../scheduler/src/jobs/auto-award-bounty'
 
 vi.mock('shared/supabase/init', async (importOriginal) => ({
@@ -59,19 +55,12 @@ describeSqlite('auto-award-bounty', () => {
       .mockResolvedValue({} as never)
 
     await expect(
-      t.run(() =>
-        autoAwardBounty({ runId: 'bounty-run', startedAt: Date.now() })
-      )
+      t.run(() => autoAwardBounty({ runId: 'bounty-run', startedAt: Date.now() }))
     ).rejects.toThrow('1 bounty awards failed')
-    expect(vi.mocked(awardBounty).mock.calls.map(([a]) => a.toUserId)).toEqual([
-      'banned',
-      'helper',
-    ])
+    expect(vi.mocked(awardBounty).mock.calls.map(([a]) => a.toUserId)).toEqual(['banned', 'helper'])
   })
   it('commits a successful award once across retries with another award failing', async () => {
-    const real = await vi.importActual<typeof import('shared/bounty')>(
-      'shared/bounty'
-    )
+    const real = await vi.importActual<typeof import('shared/bounty')>('shared/bounty')
     vi.mocked(awardBounty).mockImplementation(real.awardBounty)
     const startedAt = Date.now()
     for (const id of ['asker', 'blocked-asker', 'helper']) {
@@ -105,20 +94,15 @@ describeSqlite('auto-award-bounty', () => {
       })
     }
 
-    const run = () =>
-      t.run(() => autoAwardBounty({ runId: 'same-attempt', startedAt }))
+    const run = () => t.run(() => autoAwardBounty({ runId: 'same-attempt', startedAt }))
     await expect(run()).rejects.toThrow('1 bounty awards failed')
     await expect(run()).rejects.toThrow('1 bounty awards failed')
-    expect(
-      t.query("select amount from txns where category = 'BOUNTY_AWARDED'")
-    ).toEqual([{ amount: 50 }])
-    expect(t.query("select balance from users where id = 'helper'")).toEqual([
-      { balance: 50 },
+    expect(t.query("select amount from txns where category = 'BOUNTY_AWARDED'")).toEqual([
+      { amount: 50 },
     ])
+    expect(t.query("select balance from users where id = 'helper'")).toEqual([{ balance: 50 }])
     expect(
-      t.query(
-        "select data ->> 'bountyLeft' as left from contracts where id = 'eligible'"
-      )
+      t.query("select data ->> 'bountyLeft' as left from contracts where id = 'eligible'")
     ).toEqual([{ left: 950 }])
   })
 })

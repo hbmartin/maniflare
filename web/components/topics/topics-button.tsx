@@ -78,9 +78,7 @@ export function FollowOrUnfolowTopicButton(props: {
       }}
     >
       <Row className="gap-1">
-        <BookmarkIcon
-          className={'h-5 w-5 transition-colors group-hover:fill-white'}
-        />
+        <BookmarkIcon className={'h-5 w-5 transition-colors group-hover:fill-white'} />
         Follow{label ? ` ${label}` : ''}
       </Row>
     </Button>

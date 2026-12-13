@@ -2,16 +2,9 @@ import { APIError, APIHandler } from 'api/helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from 'api/helpers/rate-limit'
 import { Answer } from 'common/answer'
 import { getCpmmProbability } from 'common/calculate-cpmm'
-import {
-  Contract,
-  MINUTES_ALLOWED_TO_UNRESOLVE,
-  isMultiCpmm,
-} from 'common/contract'
+import { Contract, MINUTES_ALLOWED_TO_UNRESOLVE, isMultiCpmm } from 'common/contract'
 import { convertTxn } from 'common/db/convert'
-import {
-  ContractOldResolutionPayoutTxn,
-  ContractUndoOldResolutionPayoutTxn,
-} from 'common/txn'
+import { ContractOldResolutionPayoutTxn, ContractUndoOldResolutionPayoutTxn } from 'common/txn'
 import { removeUndefinedProps } from 'common/util/object'
 import { MINUTE_MS } from 'common/util/time'
 import { trackPublicEvent } from 'shared/analytics'
@@ -20,32 +13,18 @@ import {
   getContractMetricsForContract,
 } from 'shared/helpers/user-contract-metrics'
 import { recordContractEdit } from 'shared/record-contract-edit'
-import {
-  getResolutionEditKey,
-  getUndoneResolutionEditKey,
-} from 'shared/resolution-edit-key'
+import { getResolutionEditKey, getUndoneResolutionEditKey } from 'shared/resolution-edit-key'
 import { checkForNegativeBalancesAndPayouts } from 'shared/resolve-market-helpers'
-import {
-  createSupabaseDirectClient,
-  pgp,
-  SupabaseTransaction,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, pgp, SupabaseTransaction } from 'shared/supabase/init'
 import {
   broadcastUserUpdates,
   bulkIncrementBalancesQuery,
   projectBalances,
 } from 'shared/supabase/users'
-import {
-  bulkInsertQuery,
-  FieldVal,
-  updateDataQuery,
-} from 'shared/supabase/utils'
+import { bulkInsertQuery, FieldVal, updateDataQuery } from 'shared/supabase/utils'
 import { txnToRow } from 'shared/txn/run-txn'
 import { getContract, getUser, log } from 'shared/utils'
-import {
-  broadcastUpdatedAnswers,
-  broadcastUpdatedContract,
-} from 'shared/websockets/helpers'
+import { broadcastUpdatedAnswers, broadcastUpdatedContract } from 'shared/websockets/helpers'
 
 const TXNS_PR_MERGED_ON = 1675693800000 // #PR 1476
 
@@ -158,9 +137,7 @@ export const unresolve: APIHandler<'unresolve'> = onlyUsersWhoCanPerformAction(
 export const unresolveMain: APIHandler<'unresolve'> = async (props, auth) => {
   const { contractId, answerId } = props
   const pg = createSupabaseDirectClient()
-  const result = await pg.tx((tx) =>
-    unresolveInTransaction(tx, contractId, answerId, auth.uid)
-  )
+  const result = await pg.tx((tx) => unresolveInTransaction(tx, contractId, answerId, auth.uid))
 
   if (result.answerUpdates.length > 0) {
     broadcastUpdatedAnswers(contractId, result.answerUpdates)
@@ -194,24 +171,11 @@ export const unresolveInTransaction = async (
 
   // A deleted market's page is unreachable, so unresolving one strands it
   // closed-and-unresolved with no way for the creator to resolve it again.
-  if (contract.deleted)
-    throw new APIError(403, 'Deleted markets cannot be unresolved')
+  if (contract.deleted) throw new APIError(403, 'Deleted markets cannot be unresolved')
 
-  const { resolutionTime, isMod } = await verifyUserCanUnresolve(
-    tx,
-    contract,
-    userId,
-    answerId
-  )
+  const { resolutionTime, isMod } = await verifyUserCanUnresolve(tx, contract, userId, answerId)
 
-  const undoResult = await undoResolution(
-    tx,
-    contract,
-    userId,
-    isMod,
-    resolutionTime,
-    answerId
-  )
+  const undoResult = await undoResolution(tx, contract, userId, isMod, resolutionTime, answerId)
 
   return {
     success: true as const,
@@ -239,15 +203,9 @@ const verifyUserCanUnresolve = async (
   // Whole-market-only unresolve for binary and LINKED multi — the mirror of the routing gate
   // in resolve-market.ts. If cpmm-multi-2 per-answer NO resolution of linked answers ships
   // (reserved — see the CPMMMulti doc comment in common/src/contract.ts), this relaxes too.
-  if (
-    mechanism === 'cpmm-1' ||
-    (isMultiCpmm(contract) && contract.shouldAnswersSumToOne)
-  ) {
+  if (mechanism === 'cpmm-1' || (isMultiCpmm(contract) && contract.shouldAnswersSumToOne)) {
     if (answerId !== undefined) {
-      throw new APIError(
-        400,
-        `Specifying answerId is not allowed for unresolving this contract`
-      )
+      throw new APIError(400, `Specifying answerId is not allowed for unresolving this contract`)
     }
     if (!contract.isResolved || !contract.resolutionTime)
       throw new APIError(400, `Contract ${contract.id} is not resolved`)
@@ -255,8 +213,7 @@ const verifyUserCanUnresolve = async (
     resolutionTime = contract.resolutionTime
   } else {
     // Is independent multi.
-    if (!isMultiCpmm(contract))
-      throw new APIError(400, 'Invalid contract mechanism')
+    if (!isMultiCpmm(contract)) throw new APIError(400, 'Invalid contract mechanism')
 
     if (!answerId) {
       throw new APIError(
@@ -270,8 +227,7 @@ const verifyUserCanUnresolve = async (
     // distinguish "no such answer on this contract" from "not resolved", so
     // this can't be used to probe other contracts' answers.
     const answer = contract.answers.find((a) => a.id === answerId)
-    if (!answer?.resolutionTime)
-      throw new APIError(400, `Answer ${answerId} is not resolved`)
+    if (!answer?.resolutionTime) throw new APIError(400, `Answer ${answerId} is not resolved`)
 
     resolutionTime = answer.resolutionTime
   }
@@ -318,8 +274,7 @@ const verifyUserCanUnresolve = async (
 }
 
 // An answer's probability from its pools.
-const poolProb = (a: Answer) =>
-  getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p ?? 0.5)
+const poolProb = (a: Answer) => getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p ?? 0.5)
 
 const undoResolution = async (
   pg: SupabaseTransaction,
@@ -334,12 +289,7 @@ const undoResolution = async (
 
   // Reads first; each refuses before anything is written.
   const edit = await getResolutionEdit(pg, contractId, resolutionTime, answerId)
-  const manaTxns = await getPayoutsToUndo(
-    pg,
-    contractId,
-    resolutionTime,
-    answerId
-  )
+  const manaTxns = await getPayoutsToUndo(pg, contractId, resolutionTime, answerId)
   log('Reverting mana txns ' + manaTxns.length)
   const undone = manaTxns.map(getUndoOldContractPayout)
   const balanceUpdates = undone.map((u) => u.balanceUpdate)
@@ -387,8 +337,8 @@ const undoResolution = async (
     answerId === undefined
       ? positiveOrZero(edit.subsidyPool)
       : openAnswerIds.includes(answerId)
-      ? positiveOrZero((edit.subsidyPool ?? 0) / openAnswerIds.length)
-      : 0
+        ? positiveOrZero((edit.subsidyPool ?? 0) / openAnswerIds.length)
+        : 0
   // Added to what the pool holds, not written over it: the resolution left
   // it empty, so anything there now came in since (a house subsidy does not
   // check that the market is open).
@@ -397,8 +347,7 @@ const undoResolution = async (
     ...(marketPoolRestored > 0
       ? {
           subsidyPool:
-            ('subsidyPool' in contract ? contract.subsidyPool ?? 0 : 0) +
-            marketPoolRestored,
+            ('subsidyPool' in contract ? (contract.subsidyPool ?? 0) : 0) + marketPoolRestored,
         }
       : {}),
   }
@@ -413,9 +362,7 @@ const undoResolution = async (
     isResolved: false,
     closeTime: Date.now(),
     prob:
-      contract.mechanism === 'cpmm-1'
-        ? getCpmmProbability(contract.pool, contract.p)
-        : undefined,
+      contract.mechanism === 'cpmm-1' ? getCpmmProbability(contract.pool, contract.p) : undefined,
     ...subsidyPoolUpdate,
   })
   const contractUpdate = marketResolved
@@ -451,9 +398,7 @@ const undoResolution = async (
       : contract.answers
     answerUpdates = reopenedAnswers.map((a) => ({
       id: a.id,
-      prob: isV2
-        ? poolProb(a)
-        : lastBetProbs[a.id] ?? (answerId ? 0.5 : poolProb(a)),
+      prob: isV2 ? poolProb(a) : (lastBetProbs[a.id] ?? (answerId ? 0.5 : poolProb(a))),
       subsidyPool: (a.subsidyPool ?? 0) + editSubsidy(a.id),
       // Explicit nulls are required so websocket merge can clear old values.
       resolution: null as any,
@@ -473,16 +418,10 @@ const undoResolution = async (
       ),
       // The edit has been used: no later resolution can be taken for this one
       // (getResolutionEditKey).
-      pgp.as.format(
-        `update contract_edits set idempotency_key = $2 where id = $1`,
-        [
-          edit.id,
-          getUndoneResolutionEditKey(
-            getResolutionEditKey(answerId, resolutionTime),
-            edit.id
-          ),
-        ]
-      ),
+      pgp.as.format(`update contract_edits set idempotency_key = $2 where id = $1`, [
+        edit.id,
+        getUndoneResolutionEditKey(getResolutionEditKey(answerId, resolutionTime), edit.id),
+      ]),
       updateDataQuery(
         'contracts',
         'id',
@@ -506,21 +445,13 @@ const undoResolution = async (
     ].join(';\n')
   )
   if (marketResolved)
-    await recordContractEdit(
-      contract,
-      userId,
-      Object.keys(contractUpdate),
-      undefined,
-      pg
-    )
+    await recordContractEdit(contract, userId, Object.keys(contractUpdate), undefined, pg)
 
   log('updated contract')
   return { answerUpdates, contractWebsocketUpdates, userUpdates }
 }
 
-export function getUndoOldContractPayout(
-  txnData: ContractOldResolutionPayoutTxn
-) {
+export function getUndoOldContractPayout(txnData: ContractOldResolutionPayoutTxn) {
   const { amount, toId, data, fromId, id, token } = txnData
   const { deposit } = data ?? {}
 

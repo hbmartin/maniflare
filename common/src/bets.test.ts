@@ -9,11 +9,7 @@ const now = Date.parse('2026-11-05T17:30:00Z')
 const marketCreated = now - 400 * DAY_MS
 
 // A cpmm-multi-1 answer (p = 0.5) whose pool gives exactly `prob`.
-const makeAnswer = (
-  id: string,
-  prob: number,
-  overrides: Partial<Answer> = {}
-): Answer => ({
+const makeAnswer = (id: string, prob: number, overrides: Partial<Answer> = {}): Answer => ({
   id,
   index: 0,
   contractId: 'c1',
@@ -31,10 +27,7 @@ const makeAnswer = (
   ...overrides,
 })
 
-const makeContract = (
-  answers: Answer[],
-  overrides: Record<string, unknown> = {}
-) =>
+const makeContract = (answers: Answer[], overrides: Record<string, unknown> = {}) =>
   ({
     id: 'c1',
     mechanism: 'cpmm-multi-1',
@@ -45,14 +38,14 @@ const makeContract = (
     lastBetTime: now - 2 * HOUR_MS,
     answers,
     ...overrides,
-  } as unknown as MultiContract)
+  }) as unknown as MultiContract
 
-const bet = (
-  answerId: string,
-  createdTime: number,
-  probBefore: number,
-  probAfter: number
-) => ({ answerId, createdTime, probBefore, probAfter })
+const bet = (answerId: string, createdTime: number, probBefore: number, probAfter: number) => ({
+  answerId,
+  createdTime,
+  probBefore,
+  probAfter,
+})
 
 const lineOf = (
   points: { x: number; y: number; answerId: string | undefined }[],
@@ -91,9 +84,9 @@ describe('getPointsFromBetRows, multiple choice', () => {
   it('uses the pool, not the resolution, for a resolved answer with no bet', () => {
     const won = makeAnswer('won', 0.8, { resolution: 'YES' })
     const contract = makeContract([won], { shouldAnswersSumToOne: false })
-    expect(
-      lineOf(getPointsFromBetRows(contract, [], quietHour), 'won')
-    ).toEqual([[quietHour.afterTime, 0.8]])
+    expect(lineOf(getPointsFromBetRows(contract, [], quietHour), 'won')).toEqual([
+      [quietHour.afterTime, 0.8],
+    ])
   })
 
   it('does not read a sample that lacks an answer as proof it did not move', () => {
@@ -143,9 +136,9 @@ describe('getPointsFromBetRows, multiple choice', () => {
   it('starts a line no earlier than its answer', () => {
     const late = makeAnswer('late', 0.1, { createdTime: now - 30 * 60 * 1000 })
     const contract = makeContract([late])
-    expect(
-      lineOf(getPointsFromBetRows(contract, [], quietHour), 'late')
-    ).toEqual([[late.createdTime, 0.1]])
+    expect(lineOf(getPointsFromBetRows(contract, [], quietHour), 'late')).toEqual([
+      [late.createdTime, 0.1],
+    ])
   })
 
   describe("a window that ends before the market's last bet", () => {
@@ -171,9 +164,7 @@ describe('getPointsFromBetRows, multiple choice', () => {
 
     it('draws nothing for an answer nobody can place', () => {
       expect(getPointsFromBetRows(contract, [], window)).toEqual([])
-      expect(
-        getPointsFromBetRows(contract, [], window, () => undefined)
-      ).toEqual([])
+      expect(getPointsFromBetRows(contract, [], window, () => undefined)).toEqual([])
       expect(getPointsFromBetRows(contract, [], window, () => NaN)).toEqual([])
     })
 
@@ -206,12 +197,7 @@ describe('getPointsFromBetRows, multiple choice', () => {
       const added = makeAnswer('added', 0.2, {
         createdTime: window.afterTime + 100,
       })
-      const points = getPointsFromBetRows(
-        makeContract([other, added]),
-        [],
-        window,
-        () => undefined
-      )
+      const points = getPointsFromBetRows(makeContract([other, added]), [], window, () => undefined)
       expect(lineOf(points, 'added')).toEqual([])
     })
   })
@@ -256,17 +242,13 @@ describe('getPointsFromBetRows, multiple choice', () => {
       // The market's last bet, which was not on the added answer.
       const lastBet = [bet('other', now - DAY_MS, 0.35, 0.3)]
 
-      expect(
-        lineOf(getPointsFromBetRows(contract, lastBet, window(true)), 'added')
-      ).toEqual([[added.createdTime, 0.2]])
+      expect(lineOf(getPointsFromBetRows(contract, lastBet, window(true)), 'added')).toEqual([
+        [added.createdTime, 0.2],
+      ])
       // With only a sample there is no telling, and no line start.
-      expect(
-        lineOf(getPointsFromBetRows(contract, lastBet, window(false)), 'added')
-      ).toEqual([])
+      expect(lineOf(getPointsFromBetRows(contract, lastBet, window(false)), 'added')).toEqual([])
       // Nor with rows that stop short of the market's last bet.
-      expect(
-        lineOf(getPointsFromBetRows(contract, [], window(true)), 'added')
-      ).toEqual([])
+      expect(lineOf(getPointsFromBetRows(contract, [], window(true)), 'added')).toEqual([])
     })
   })
 })
@@ -313,13 +295,11 @@ describe("getPointsFromBetRows, rows older than the market's last bet", () => {
       lastBetTime,
     })
     const fresh = [...reused, bet('busy', lastBetTime, 0.5, 0.55)]
-    expect(
-      lineOf(getPointsFromBetRows(contract, fresh, window), 'quiet')
-    ).toEqual([[window.afterTime, 0.3]])
+    expect(lineOf(getPointsFromBetRows(contract, fresh, window), 'quiet')).toEqual([
+      [window.afterTime, 0.3],
+    ])
     // Without it, nothing.
-    expect(
-      lineOf(getPointsFromBetRows(contract, reused, window), 'quiet')
-    ).toEqual([])
+    expect(lineOf(getPointsFromBetRows(contract, reused, window), 'quiet')).toEqual([])
   })
 
   it('place it when the market has not traded since the window opened', () => {
@@ -373,9 +353,7 @@ describe('getPointsFromBetRows, binary', () => {
       { createdTime: now - 10, probBefore: 0.5, probAfter: 0.6 },
       { createdTime: now - HOUR_MS, probBefore: 0.4, probAfter: 0.5 },
     ]
-    expect(
-      getPointsFromBetRows(contract, rows, window).map((p) => [p.x, p.y])
-    ).toEqual([
+    expect(getPointsFromBetRows(contract, rows, window).map((p) => [p.x, p.y])).toEqual([
       [window.afterTime, 0.4],
       [now - HOUR_MS, 0.5],
       [now - 10, 0.6],

@@ -42,10 +42,7 @@ type StoredSocketAttachment = Omit<SocketAttachment, 'authGeneration'> & {
 /** What the hub needs of the Durable Object's state. */
 export type HubState = {
   sql: {
-    exec(
-      query: string,
-      ...bindings: any[]
-    ): { toArray(): Record<string, unknown>[] }
+    exec(query: string, ...bindings: any[]): { toArray(): Record<string, unknown>[] }
   }
   getWebSockets(tag?: string): RealtimeSocket[]
   /** When the runtime last answered this socket's ping, if it has. */
@@ -86,8 +83,7 @@ export const socketTags = (sid: string, uid: string) => [sid, userTag(uid)]
 export function topicRefusal(uid: string, topic: string) {
   if (!topic || topic.length > MAX_TOPIC_LENGTH) return `Invalid topic`
   const owned = OWNED_TOPIC_PREFIXES.find((p) => topic.startsWith(p))
-  if (owned && topic.slice(owned.length) !== uid)
-    return `Only its User may follow ${topic}`
+  if (owned && topic.slice(owned.length) !== uid) return `Only its User may follow ${topic}`
   return undefined
 }
 
@@ -105,9 +101,7 @@ export class RealtimeHub {
         primary key (topic, sid)
       ) without rowid`
     )
-    state.sql.exec(
-      `create index if not exists subscriptions_sid on subscriptions (sid)`
-    )
+    state.sql.exec(`create index if not exists subscriptions_sid on subscriptions (sid)`)
     // An earlier version kept timestamp cutoffs in `revocations`. They mean
     // nothing to generations, and only guarded the seconds a socket's User
     // check ran: D1 refuses a Deactivated User by itself.
@@ -131,12 +125,7 @@ export class RealtimeHub {
   }
 
   /** A new socket's attachment. */
-  attachment(
-    sid: string,
-    uid: string,
-    authGeneration: number,
-    now = Date.now()
-  ): SocketAttachment {
+  attachment(sid: string, uid: string, authGeneration: number, now = Date.now()): SocketAttachment {
     return { sid, uid, seen: now, authGeneration }
   }
 
@@ -145,8 +134,7 @@ export class RealtimeHub {
     const socket = attachmentOf(ws)
     ws.serializeAttachment({ ...socket, seen: now })
     const parsed = parseMessage(raw)
-    if (typeof parsed === 'string')
-      return JSON.stringify(ack(undefined, parsed))
+    if (typeof parsed === 'string') return JSON.stringify(ack(undefined, parsed))
     return JSON.stringify(this.handle(socket, parsed))
   }
 
@@ -170,11 +158,7 @@ export class RealtimeHub {
   }
 
   // Follows the topics the User may follow, and says which they may not.
-  private subscribe(
-    socket: StoredSocketAttachment,
-    txid: number,
-    topics: string[]
-  ) {
+  private subscribe(socket: StoredSocketAttachment, txid: number, topics: string[]) {
     const wanted = uniq(topics)
     const refused = wanted.filter((t) => topicRefusal(socket.uid, t))
     const allowed = wanted.filter((t) => !topicRefusal(socket.uid, t))
@@ -182,10 +166,7 @@ export class RealtimeHub {
       .exec(`select count(*) as n from subscriptions where sid = ?`, socket.sid)
       .toArray() as { n: number }[]
     if (n + allowed.length > MAX_TOPICS_PER_SOCKET)
-      return ack(
-        txid,
-        `A connection follows at most ${MAX_TOPICS_PER_SOCKET} topics`
-      )
+      return ack(txid, `A connection follows at most ${MAX_TOPICS_PER_SOCKET} topics`)
     if (allowed.length)
       this.state.sql.exec(
         `insert or ignore into subscriptions (topic, sid)
@@ -283,8 +264,7 @@ export class RealtimeHub {
       const { sid, seen, authGeneration } = attachmentOf(ws)
       // A Deactivation while the previous version ran left these open, and
       // nothing else will close them. The reconnect is checked as any is.
-      if (authGeneration === undefined)
-        closeQuietly(ws, CLOSE_STALE, 'Reconnect to reauthorize')
+      if (authGeneration === undefined) closeQuietly(ws, CLOSE_STALE, 'Reconnect to reauthorize')
       else if (Math.max(seen, this.state.lastPing(ws) ?? 0) < now - STALE_MS)
         closeQuietly(ws, CLOSE_STALE, 'No heartbeat')
       else open.push(sid)
@@ -306,8 +286,7 @@ export class RealtimeHub {
   }
 }
 
-const attachmentOf = (ws: RealtimeSocket) =>
-  ws.deserializeAttachment() as StoredSocketAttachment
+const attachmentOf = (ws: RealtimeSocket) => ws.deserializeAttachment() as StoredSocketAttachment
 
 const closeQuietly = (ws: RealtimeSocket, code: number, reason: string) => {
   try {
@@ -321,9 +300,7 @@ const closeQuietly = (ws: RealtimeSocket, code: number, reason: string) => {
 function parseMessage(raw: string | ArrayBuffer): ClientMessage | string {
   let json: unknown
   try {
-    json = JSON.parse(
-      typeof raw === 'string' ? raw : new TextDecoder().decode(raw)
-    )
+    json = JSON.parse(typeof raw === 'string' ? raw : new TextDecoder().decode(raw))
   } catch {
     return 'Message was not valid UTF-8 encoded JSON.'
   }
@@ -331,8 +308,7 @@ function parseMessage(raw: string | ArrayBuffer): ClientMessage | string {
   const type = (json as { type?: unknown } | null)?.type
   if (typeof type !== 'string' || !(type in CLIENT_MESSAGE_SCHEMAS))
     return `Unknown message type: ${String(type)}`
-  const result =
-    CLIENT_MESSAGE_SCHEMAS[type as ClientMessage['type']].safeParse(json)
+  const result = CLIENT_MESSAGE_SCHEMAS[type as ClientMessage['type']].safeParse(json)
   if (!result.success)
     return `Error parsing message: ${result.error.issues
       .map((i) => `${i.path.join('.') || 'message'}: ${i.message}`)

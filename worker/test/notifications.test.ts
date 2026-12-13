@@ -3,15 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import { getSourceUrl, type Notification } from 'common/notification'
 import { HOUR_MS } from './fixtures'
-import {
-  apiCall,
-  captureLogs,
-  json,
-  member,
-  operatorMember,
-  seed,
-  type Member,
-} from './helpers'
+import { apiCall, captureLogs, json, member, operatorMember, seed, type Member } from './helpers'
 
 // The notifications domain through the Worker: listing a User's
 // notifications with the unread ones pinned, marking them seen or read, the
@@ -61,9 +53,7 @@ describe('notifications', () => {
       id
     ).then((r) => JSON.parse(r.data) as Notification)
   const list = (who: Member, props: Record<string, unknown> = {}) =>
-    apiCall(who, 'get-notifications', props).then((r) =>
-      json<Notification[]>(r)
-    )
+    apiCall(who, 'get-notifications', props).then((r) => json<Notification[]>(r))
 
   beforeAll(async () => {
     await operatorMember()
@@ -84,15 +74,15 @@ describe('notifications', () => {
   it("lists a User's notifications newest first, pinned ones always", async () => {
     expect(ids(await list(bob))).toEqual(['new', 'seen', 'old', 'pinned'])
     expect(ids(await list(bob, { limit: 1 }))).toEqual(['new', 'pinned'])
-    expect(
-      ids(await list(bob, { after: now - HOUR_MS - 5 * 60 * 1000 }))
-    ).toEqual(['new', 'seen', 'pinned'])
+    expect(ids(await list(bob, { after: now - HOUR_MS - 5 * 60 * 1000 }))).toEqual([
+      'new',
+      'seen',
+      'pinned',
+    ])
   })
 
   it('marks notifications read', async () => {
-    await json(
-      await apiCall(bob, 'mark-notification-read', { notificationId: 'pinned' })
-    )
+    await json(await apiCall(bob, 'mark-notification-read', { notificationId: 'pinned' }))
     expect((await stored(bob, 'pinned')).markedAsRead).toBe(true)
     expect(ids(await list(bob, { limit: 1 }))).toEqual(['new'])
 
@@ -104,9 +94,7 @@ describe('notifications', () => {
     expect((await stored(bob, 'old')).markedAsRead).toBe(true)
     // Only the caller's own.
     expect((await stored(alice, 'hers')).markedAsRead).toBeUndefined()
-    await json(
-      await apiCall(bob, 'mark-notifications-read', { notificationIds: [] })
-    )
+    await json(await apiCall(bob, 'mark-notifications-read', { notificationIds: [] }))
   })
 
   it("marks all of a User's notifications seen", async () => {
@@ -149,12 +137,8 @@ describe('notifications', () => {
 
   it('changes where a kind of notification goes', async () => {
     const destinations = () =>
-      one<{ data: string }>(
-        `select data from private_users where id = ?`,
-        bob.id
-      ).then(
-        (r) =>
-          JSON.parse(r.data).notificationPreferences?.all_comments_on_my_markets
+      one<{ data: string }>(`select data from private_users where id = ?`, bob.id).then(
+        (r) => JSON.parse(r.data).notificationPreferences?.all_comments_on_my_markets
       )
     const set = (medium: string, enabled: boolean) =>
       apiCall(bob, 'update-notif-settings', {
@@ -165,9 +149,7 @@ describe('notifications', () => {
     await json(await set('email', false))
     expect(await destinations()).toEqual(['browser'])
     // Concurrent toggles keep each other's change.
-    await Promise.all(
-      [set('email', true), set('browser', false)].map((r) => r.then(json))
-    )
+    await Promise.all([set('email', true), set('browser', false)].map((r) => r.then(json)))
     expect(await destinations()).toEqual(['email'])
     await json(
       await apiCall(bob, 'update-notif-settings', {

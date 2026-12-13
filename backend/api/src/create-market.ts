@@ -46,28 +46,15 @@ import { planAntes } from 'shared/create-contract-helpers'
 import { NO_OP_SQL } from 'shared/db/statements'
 import { answerToRow } from 'shared/supabase/answers'
 import { getContractsDirect } from 'shared/supabase/contracts'
-import {
-  SupabaseDirectClient,
-  createSupabaseDirectClient,
-  pgp,
-} from 'shared/supabase/init'
-import {
-  getLinkParentCandidate,
-  upsertMarketLink,
-} from 'shared/supabase/market-links'
+import { SupabaseDirectClient, createSupabaseDirectClient, pgp } from 'shared/supabase/init'
+import { getLinkParentCandidate, upsertMarketLink } from 'shared/supabase/market-links'
 import { bulkInsertQuery } from 'shared/supabase/utils'
 import { anythingToRichText } from 'shared/tiptap'
 import { runTxns } from 'shared/txn/run-txn'
 import { insertLiquidity } from 'shared/supabase/liquidity'
-import {
-  addGroupToContract,
-  canUserAddGroupToMarket,
-} from 'shared/update-group-contracts-internal'
+import { addGroupToContract, canUserAddGroupToMarket } from 'shared/update-group-contracts-internal'
 import { htmlToRichText, log } from 'shared/utils'
-import {
-  broadcastNewAnswer,
-  broadcastNewContract,
-} from 'shared/websockets/helpers'
+import { broadcastNewAnswer, broadcastNewContract } from 'shared/websockets/helpers'
 import { z } from 'zod'
 import { APIError, AuthedUser, type APIHandler } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
@@ -80,9 +67,7 @@ export const createMarket: APIHandler<'market'> = onlyUsersWhoCanPerformAction(
     const pg = createSupabaseDirectClient()
     const { groupIds } = body
     const groups = groupIds
-      ? await Promise.all(
-          groupIds.map(async (gId) => getGroupCheckPermissions(pg, gId, auth))
-        )
+      ? await Promise.all(groupIds.map(async (gId) => getGroupCheckPermissions(pg, gId, auth)))
       : null
 
     const { contract: market, user } = await createMarketHelper(body, auth)
@@ -152,15 +137,9 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
 
   // A retry must identify the already-created market even if its parent has
   // since closed, resolved, or become ineligible. Do this before defaults too.
-  const duplicateSubmissionUrl = await getDuplicateSubmissionUrl(
-    idempotencyKey,
-    pg
-  )
+  const duplicateSubmissionUrl = await getDuplicateSubmissionUrl(idempotencyKey, pg)
   if (duplicateSubmissionUrl) {
-    throw new APIError(
-      400,
-      'Contract has already been created at ' + duplicateSubmissionUrl
-    )
+    throw new APIError(400, 'Contract has already been created at ' + duplicateSubmissionUrl)
   }
 
   // The market this one is about. Checked before any mana moves; the link is
@@ -168,10 +147,7 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
   let linkParentCloseTime: number | undefined
   if (linkedToContractId) {
     if (visibility !== 'public')
-      throw new APIError(
-        400,
-        'Only public markets can be linked to another market.'
-      )
+      throw new APIError(400, 'Only public markets can be linked to another market.')
     const parent = await getLinkParentCandidate(pg, linkedToContractId)
     const linkError = getLinkParentError(parent)
     if (linkError) throw new APIError(400, linkError)
@@ -196,15 +172,10 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
   // Copy the parent's deadline once unless explicitly overridden. STONKs and
   // bounties keep their native no-close default; polls can inherit or opt out.
   const shouldInheritCloseTime =
-    closeTimeRaw === undefined &&
-    !neverCloses &&
-    canInheritLinkedCloseTime(outcomeType)
+    closeTimeRaw === undefined && !neverCloses && canInheritLinkedCloseTime(outcomeType)
   const defaultCloseTime = neverCloses
     ? undefined
-    : getCloseTimestamp(
-        shouldInheritCloseTime ? linkParentCloseTime : closeTimeRaw,
-        outcomeType
-      )
+    : getCloseTimestamp(shouldInheritCloseTime ? linkParentCloseTime : closeTimeRaw, outcomeType)
 
   if (
     defaultCloseTime !== undefined &&
@@ -227,14 +198,9 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
       if (shouldInheritCloseTime)
         closeTime =
           parent?.closeTime ??
-          (NO_CLOSE_TIME_TYPES.includes(outcomeType)
-            ? undefined
-            : defaultCloseTime)
+          (NO_CLOSE_TIME_TYPES.includes(outcomeType) ? undefined : defaultCloseTime)
     }
-    if (
-      closeTime !== undefined &&
-      (!Number.isFinite(closeTime) || closeTime <= Date.now())
-    )
+    if (closeTime !== undefined && (!Number.isFinite(closeTime) || closeTime <= Date.now()))
       throw new APIError(400, 'Question must close in the future')
 
     const proposedSlug = slugify(question)
@@ -272,13 +238,13 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
         description:
           typeof description !== 'string' && description
             ? description
-            : anythingToRichText({
+            : (anythingToRichText({
                 raw: description,
                 html: descriptionHtml,
                 markdown: descriptionMarkdown,
                 jsonString: descriptionJson,
                 // default: use a single empty space as the description
-              }) ?? htmlToRichText(`<p> </p>`),
+              }) ?? htmlToRichText(`<p> </p>`)),
         initialProb: initialProb ?? 50,
         ante,
         closeTime,
@@ -314,15 +280,8 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
       if (childError) throw new APIError(400, childError)
     }
     // The antes set the Market's totals, so plan them before writing it.
-    const { provisions, txns } = planAntes(
-      providerId,
-      contract,
-      ante,
-      totalMarketCost
-    )
-    const nativeColumns = nativeContractColumnsArray.filter(
-      (column) => column !== 'data'
-    )
+    const { provisions, txns } = planAntes(providerId, contract, ante, totalMarketCost)
+    const nativeColumns = nativeContractColumnsArray.filter((column) => column !== 'data')
     const nativeValues = nativeColumns.map((column) => {
       const camelKey = camelCase(column) as keyof Contract
       return camelKey in contract ? contract[camelKey] : null
@@ -341,12 +300,7 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
          select $1, json_set($2, '$.creatorName', u.username, '$.creatorUsername', u.username),
            ${nativeValues.map((_, i) => `$${i + 3}`)}
          from users u where u.id = $${nativeValues.length + 3}`,
-      [
-        contract.id,
-        JSON.stringify(contractDataToInsert),
-        ...nativeValues,
-        userId,
-      ]
+      [contract.id, JSON.stringify(contractDataToInsert), ...nativeValues, userId]
     )
     await runTxns(tx, txns)
     await tx.multi(`${contractQuery};\n${insertAnswersQuery};`)
@@ -398,9 +352,7 @@ function getCloseTimestamp(
 }
 
 const getSlug = (preexistingContract: boolean, proposedSlug: string) => {
-  return preexistingContract
-    ? proposedSlug + '-' + randomString()
-    : proposedSlug
+  return preexistingContract ? proposedSlug + '-' + randomString() : proposedSlug
 }
 
 function validateMarketBody(body: Body) {
@@ -424,10 +376,7 @@ function validateMarketBody(body: Body) {
     throw new APIError(400, 'Only polls without a close time can never close.')
 
   if (groupIds && groupIds.length > MAX_GROUPS_PER_MARKET)
-    throw new APIError(
-      400,
-      `You may only tag up to ${MAX_GROUPS_PER_MARKET} topics on a question`
-    )
+    throw new APIError(400, `You may only tag up to ${MAX_GROUPS_PER_MARKET} topics on a question`)
 
   let min: number | undefined,
     max: number | undefined,
@@ -454,19 +403,14 @@ function validateMarketBody(body: Body) {
     ;({ min, max, isLogScale } = parsed)
     const { initialValue } = parsed
 
-    if (max - min <= 0.01)
-      throw new APIError(400, 'Max must be greater than min by more than 0.01')
-    if (initialValue <= min || initialValue >= max)
-      throw new APIError(400, 'Invalid range.')
+    if (max - min <= 0.01) throw new APIError(400, 'Max must be greater than min by more than 0.01')
+    if (initialValue <= min || initialValue >= max) throw new APIError(400, 'Invalid range.')
 
     initialProb = getPseudoProbability(initialValue, min, max, isLogScale) * 100
 
     if (initialProb < 1 || initialProb > 99)
       if (outcomeType === 'PSEUDO_NUMERIC')
-        throw new APIError(
-          400,
-          `Initial value is too ${initialProb < 1 ? 'low' : 'high'}`
-        )
+        throw new APIError(400, `Initial value is too ${initialProb < 1 ? 'low' : 'high'}`)
       else throw new APIError(400, 'Invalid initial probability.')
   }
   if (outcomeType === 'STONK') {
@@ -480,24 +424,13 @@ function validateMarketBody(body: Body) {
   }
   if (outcomeType === 'NUMBER') {
     if (!NUMBER_CREATION_ENABLED)
-      throw new APIError(
-        400,
-        'Creating numeric markets is not currently enabled.'
-      )
+      throw new APIError(400, 'Creating numeric markets is not currently enabled.')
     ;({ min, max } = validateMarketType(outcomeType, createNumberSchema, body))
-    if (min >= max)
-      throw new APIError(400, 'Numeric markets must have min < max.')
-    const { precision } = validateMarketType(
-      outcomeType,
-      createNumberSchema,
-      body
-    )
+    if (min >= max) throw new APIError(400, 'Numeric markets must have min < max.')
+    const { precision } = validateMarketType(outcomeType, createNumberSchema, body)
     answers = getMultiNumericAnswerBucketRangeNames(min, max, precision)
     if (answers.length < 2)
-      throw new APIError(
-        400,
-        'Numeric markets must have at least 2 answer buckets.'
-      )
+      throw new APIError(400, 'Numeric markets must have at least 2 answer buckets.')
   }
   if (outcomeType === 'MULTI_NUMERIC') {
     ;({ answers, midpoints, unit, shouldAnswersSumToOne } = validateMarketType(
@@ -506,29 +439,20 @@ function validateMarketBody(body: Body) {
       body
     ))
     if (answers.length < 2)
-      throw new APIError(
-        400,
-        'Numeric markets must have at least 2 answer buckets.'
-      )
+      throw new APIError(400, 'Numeric markets must have at least 2 answer buckets.')
     if (answers.length !== midpoints.length)
-      throw new APIError(
-        400,
-        'Number of answers must match number of midpoints.'
-      )
+      throw new APIError(400, 'Number of answers must match number of midpoints.')
   }
   if (outcomeType === 'DATE') {
-    ;({ answers, midpoints, shouldAnswersSumToOne, timezone } =
-      validateMarketType(outcomeType, createMultiDateSchema, body))
+    ;({ answers, midpoints, shouldAnswersSumToOne, timezone } = validateMarketType(
+      outcomeType,
+      createMultiDateSchema,
+      body
+    ))
     if (answers.length < 2)
-      throw new APIError(
-        400,
-        'Numeric markets must have at least 2 answer buckets.'
-      )
+      throw new APIError(400, 'Numeric markets must have at least 2 answer buckets.')
     if (answers.length !== midpoints.length)
-      throw new APIError(
-        400,
-        'Number of answers must match number of midpoints.'
-      )
+      throw new APIError(400, 'Number of answers must match number of midpoints.')
   }
 
   if (outcomeType === 'MULTIPLE_CHOICE') {
@@ -544,8 +468,7 @@ function validateMarketBody(body: Body) {
     // applies the same default), and that decides whether an "Other" answer
     // gets created, so resolve it here before anything counts the answers.
     shouldAnswersSumToOne = shouldAnswersSumToOne ?? true
-    const hasOtherAnswer =
-      addAnswersMode !== 'DISABLED' && shouldAnswersSumToOne
+    const hasOtherAnswer = addAnswersMode !== 'DISABLED' && shouldAnswersSumToOne
     const numAnswers = answers.length + (hasOtherAnswer ? 1 : 0)
     if (answerProbs) {
       const error = getAnswerProbsError({
@@ -560,10 +483,7 @@ function validateMarketBody(body: Body) {
     // then the market creation cost will just be lost. If we just set totalLiquidity to 0,
     // then the answer costs will be calculated based on 0, which is not what we want.
     if (numAnswers < 1)
-      throw new APIError(
-        400,
-        'Multiple choice markets must have at least 1 answer.'
-      )
+      throw new APIError(400, 'Multiple choice markets must have at least 1 answer.')
     if (answers.length < 2 && addAnswersMode === 'DISABLED')
       throw new APIError(
         400,
@@ -572,26 +492,18 @@ function validateMarketBody(body: Body) {
   }
 
   if (outcomeType === 'BOUNTIED_QUESTION') {
-    ;({ totalBounty, isAutoBounty } = validateMarketType(
-      outcomeType,
-      createBountySchema,
-      body
-    ))
+    ;({ totalBounty, isAutoBounty } = validateMarketType(outcomeType, createBountySchema, body))
   }
 
   if (outcomeType === 'POLL') {
-    ;({ answers, voterVisibility, pollType, maxSelections } =
-      validateMarketType(outcomeType, createPollSchema, body))
+    ;({ answers, voterVisibility, pollType, maxSelections } = validateMarketType(
+      outcomeType,
+      createPollSchema,
+      body
+    ))
     // Validate maxSelections
-    if (
-      maxSelections !== undefined &&
-      answers &&
-      maxSelections > answers.length
-    ) {
-      throw new APIError(
-        400,
-        'maxSelections cannot be greater than the number of options'
-      )
+    if (maxSelections !== undefined && answers && maxSelections > answers.length) {
+      throw new APIError(400, 'maxSelections cannot be greater than the number of options')
     }
   }
 
@@ -630,29 +542,15 @@ function validateMarketBody(body: Body) {
   }
 }
 
-function validateMarketType<T extends z.ZodType>(
-  outcome: string,
-  schema: T,
-  val: unknown
-) {
+function validateMarketType<T extends z.ZodType>(outcome: string, schema: T, val: unknown) {
   const result = schema.safeParse(val)
   if (result.success) return result.data as z.infer<T>
-  throw new APIError(
-    400,
-    `Wrong props for ${outcome} question.`,
-    result.error.message
-  )
+  throw new APIError(400, `Wrong props for ${outcome} question.`, result.error.message)
 }
 
-async function getGroupCheckPermissions(
-  pg: SupabaseDirectClient,
-  groupId: string,
-  actor: Actor
-) {
+async function getGroupCheckPermissions(pg: SupabaseDirectClient, groupId: string, actor: Actor) {
   const userId = actor.uid
-  const result = await pg.oneOrNone<
-    Row<'groups'> & { member_role: GroupRole | null }
-  >(
+  const result = await pg.oneOrNone<Row<'groups'> & { member_role: GroupRole | null }>(
     `
     select g.*, gm.role as member_role
     from groups g

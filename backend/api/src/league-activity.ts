@@ -2,10 +2,7 @@ import { Bet } from 'common/bet'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
 import { uniq } from 'lodash'
-import {
-  SupabaseDirectClient,
-  createSupabaseDirectClient,
-} from 'shared/supabase/init'
+import { SupabaseDirectClient, createSupabaseDirectClient } from 'shared/supabase/init'
 import { getSeasonStartAndEnd } from 'shared/supabase/leagues'
 import { log } from 'shared/utils'
 import { APIHandler } from './helpers/endpoint'
@@ -70,10 +67,7 @@ export const getLeagueActivity = async (
   )
   log('comments ' + comments.length)
 
-  const contractIds = uniq([
-    ...bets.map((b) => b.contractId),
-    ...comments.map((c) => c.contractId),
-  ])
+  const contractIds = uniq([...bets.map((b) => b.contractId), ...comments.map((c) => c.contractId)])
 
   const contracts = await pg.map<Contract>(
     `select
@@ -88,9 +82,7 @@ export const getLeagueActivity = async (
 
   const contractSet = new Set(contracts.map((contract) => contract.id))
   const publicBets = bets.filter((bet) => contractSet.has(bet.contractId))
-  const publicComments = comments.filter((comment) =>
-    contractSet.has(comment.contractId)
-  )
+  const publicComments = comments.filter((comment) => contractSet.has(comment.contractId))
   return {
     contracts,
     bets: publicBets,

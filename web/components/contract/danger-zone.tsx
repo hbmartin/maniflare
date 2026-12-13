@@ -1,8 +1,4 @@
-import {
-  Contract,
-  isMultiCpmm,
-  MINUTES_ALLOWED_TO_UNRESOLVE,
-} from 'common/contract'
+import { Contract, isMultiCpmm, MINUTES_ALLOWED_TO_UNRESOLVE } from 'common/contract'
 import { WEEK_MS } from 'common/util/time'
 import dayjs from 'dayjs'
 import utc from 'dayjs/plugin/utc'
@@ -106,19 +102,13 @@ export function DangerZone(props: {
     contract.answers.some((answer) => !!answer.resolution)
 
   const canUnresolve =
-    isResolved &&
-    !isIndependentMulti &&
-    (isAdmin || isMod || (isCreator && creatorCanUnresolve))
+    isResolved && !isIndependentMulti && (isAdmin || isMod || (isCreator && creatorCanUnresolve))
 
   const canUnresolveIndependentAnswers =
     hasResolvedIndependentAnswers && (isAdmin || isMod || isCreator)
 
   useEffect(() => {
-    if (
-      canReview &&
-      userHasBet &&
-      Date.now() - (contract.resolutionTime ?? 0) < WEEK_MS
-    ) {
+    if (canReview && userHasBet && Date.now() - (contract.resolutionTime ?? 0) < WEEK_MS) {
       setShowReview(true)
     } else {
       setShowReview(false)
@@ -150,23 +140,13 @@ export function DangerZone(props: {
   return (
     <Row className="my-2 w-full flex-wrap justify-end gap-2">
       {canReview && !showReview && (
-        <Button
-          color="gray"
-          size="2xs"
-          className="self-end"
-          onClick={() => setShowReview(true)}
-        >
+        <Button color="gray" size="2xs" className="self-end" onClick={() => setShowReview(true)}>
           Review
         </Button>
       )}
 
       {canUpdateReview && !showReview && (
-        <Button
-          color="gray"
-          size="2xs"
-          className="self-end"
-          onClick={() => setShowReview(true)}
-        >
+        <Button color="gray" size="2xs" className="self-end" onClick={() => setShowReview(true)}>
           Update Review
         </Button>
       )}
@@ -180,8 +160,8 @@ export function DangerZone(props: {
                 ? 'purple'
                 : 'purple-outline'
               : highlightResolver
-              ? 'indigo'
-              : 'gray'
+                ? 'indigo'
+                : 'gray'
           }
           size="xs"
           onClick={() => {
@@ -190,20 +170,11 @@ export function DangerZone(props: {
           }}
         >
           {!isCreator && <ModActionBadge className="mr-1" />}
-          {isCreator
-            ? 'Resolve'
-            : isAdmin
-            ? 'Admin resolve'
-            : isMod
-            ? 'Mod resolve'
-            : ''}
+          {isCreator ? 'Resolve' : isAdmin ? 'Admin resolve' : isMod ? 'Mod resolve' : ''}
         </Button>
       )}
       {canUnresolve && (
-        <UnresolveButton
-          contractId={contract.id}
-          modAction={!(isCreator && creatorCanUnresolve)}
-        />
+        <UnresolveButton contractId={contract.id} modAction={!(isCreator && creatorCanUnresolve)} />
       )}
       {canUnresolveIndependentAnswers && (
         <>

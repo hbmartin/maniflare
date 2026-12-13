@@ -4,12 +4,7 @@ import { animated } from '@react-spring/web'
 import clsx from 'clsx'
 import { Answer } from 'common/answer'
 import { getAnswerProbability } from 'common/calculate'
-import {
-  CPMMMultiContract,
-  MultiContract,
-  resolution,
-  tradingAllowed,
-} from 'common/contract'
+import { CPMMMultiContract, MultiContract, resolution, tradingAllowed } from 'common/contract'
 import { getVersusAnswers } from 'common/versus'
 import { TRADE_TERM } from 'common/envs/constants'
 import { User } from 'common/user'
@@ -82,7 +77,7 @@ export const AnswerBar = (props: {
       <div
         className={clsx(
           'absolute bottom-0 left-0 right-0 h-full rounded opacity-70 transition-all group-hover:opacity-100',
-          hideBar ? 'bg-ink-200' : props.barColor ?? 'bg-canvas-50'
+          hideBar ? 'bg-ink-200' : (props.barColor ?? 'bg-canvas-50')
         )}
       >
         {/* bar outline if resolved */}
@@ -127,9 +122,7 @@ export const CreatorAndAnswerLabel = (props: {
   text: string
   createdTime: number
   truncate?: 'short' | 'long' | 'none' //  | medium (30)
-  creator?:
-    | { name: string; username: string; avatarUrl?: string; id: string }
-    | false
+  creator?: { name: string; username: string; avatarUrl?: string; id: string } | false
   className?: string
 }) => {
   const { text, createdTime, truncate = 'none', creator, className } = props
@@ -137,9 +130,7 @@ export const CreatorAndAnswerLabel = (props: {
   const ELLIPSES_LENGTH = 3
   const maxLength = { short: 20, long: 75, none: undefined }[truncate]
   const truncated =
-    maxLength && text.length > maxLength + ELLIPSES_LENGTH
-      ? text.slice(0, maxLength) + '...'
-      : text
+    maxLength && text.length > maxLength + ELLIPSES_LENGTH ? text.slice(0, maxLength) + '...' : text
 
   const answerTextTooltip = truncated === text ? false : text
 
@@ -178,18 +169,13 @@ export const AnswerLabel = (props: {
   const ELLIPSES_LENGTH = 3
   const maxLength = { short: 20, long: 75, none: undefined }[truncate]
   const truncated =
-    maxLength && text.length > maxLength + ELLIPSES_LENGTH
-      ? text.slice(0, maxLength) + '...'
-      : text
+    maxLength && text.length > maxLength + ELLIPSES_LENGTH ? text.slice(0, maxLength) + '...' : text
 
   const answerTextTooltip = truncated === text ? false : text
 
   return (
     <Tooltip text={answerTextTooltip}>
-      <Linkify
-        text={truncated}
-        className={clsx('[&_a]:text-primary-800', className)}
-      />
+      <Linkify text={truncated} className={clsx('[&_a]:text-primary-800', className)} />
     </Tooltip>
   )
 }
@@ -281,9 +267,7 @@ const YesNoBetButtons = (props: {
   const { answer, contract, feedReason, fillColor } = props
   const user = useUser()
   const isCreatorBanned =
-    !!user &&
-    user.id === contract.creatorId &&
-    contract.creatorBannedFromBetting === true
+    !!user && user.id === contract.creatorId && contract.creatorBannedFromBetting === true
   // Kept after closing so the ticket doesn't flip sides while it fades out.
   const [outcome, setOutcome] = useState<'YES' | 'NO'>('YES')
   const [open, setOpen] = useState(false)
@@ -381,10 +365,7 @@ export const MultiSeller = (props: {
   )
 }
 
-export const BinaryMultiSellRow = (props: {
-  contract: CPMMMultiContract
-  answer: Answer
-}) => {
+export const BinaryMultiSellRow = (props: { contract: CPMMMultiContract; answer: Answer }) => {
   const { contract, answer } = props
   const user = useUser()
   const metric = useSavedContractMetrics(contract, answer.id)
@@ -485,8 +466,7 @@ export const OpenProb = (props: {
   const { contract, answer, noNewIcon, size = 'md', className } = props
   const spring = useAnimatedNumber(getAnswerProbability(contract, answer.id))
   const cutoffTime = Date.now() - 6 * HOUR_MS
-  const isNew =
-    contract.createdTime < cutoffTime && answer.createdTime > cutoffTime
+  const isNew = contract.createdTime < cutoffTime && answer.createdTime > cutoffTime
   return (
     <Row className={'items-center'}>
       <span
@@ -506,29 +486,19 @@ export const OpenProb = (props: {
     </Row>
   )
 }
-export const ClosedProb = (props: {
-  prob: number
-  resolvedProb?: number
-  className?: string
-}) => {
+export const ClosedProb = (props: { prob: number; resolvedProb?: number; className?: string }) => {
   const { prob, resolvedProb: resolveProb, className } = props
   return (
     <>
       {!!resolveProb && (
-        <span
-          className={clsx(
-            'dark:text-ink-900 text-lg text-purple-500',
-            className
-          )}
-        >
+        <span className={clsx('dark:text-ink-900 text-lg text-purple-500', className)}>
           {Math.round(resolveProb * 100)}%
         </span>
       )}
       <span
         className={clsx(
           'text-ink-500 whitespace-nowrap text-lg',
-          resolveProb != undefined &&
-            'inline-block min-w-[40px] text-right line-through',
+          resolveProb != undefined && 'inline-block min-w-[40px] text-right line-through',
           className
         )}
       >
@@ -552,10 +522,10 @@ export const AnswerStatus = (props: {
   const prob = getAnswerProbability(contract, answer.id)
   const resolvedProb =
     answerResolution === 'MKT'
-      ? answer.resolutionProbability ?? answer.prob
+      ? (answer.resolutionProbability ?? answer.prob)
       : resolutions
-      ? (resolutions?.[answer.id] ?? 0) / 100
-      : undefined
+        ? (resolutions?.[answer.id] ?? 0) / 100
+        : undefined
 
   const isOpen = tradingAllowed(contract, answer)
 
@@ -564,9 +534,7 @@ export const AnswerStatus = (props: {
       <Row className={clsx('items-center gap-1.5 font-semibold', className)}>
         <div className={'text-ink-800 text-base'}>Resolved</div>
         {answerResolution === 'MKT' && answer.resolutionProbability ? (
-          <ProbPercentLabel
-            prob={answer.resolutionProbability ?? answer.prob}
-          />
+          <ProbPercentLabel prob={answer.resolutionProbability ?? answer.prob} />
         ) : (
           <BinaryOutcomeLabel outcome={answerResolution as resolution} />
         )}
@@ -574,12 +542,7 @@ export const AnswerStatus = (props: {
     )
   }
   return isOpen ? (
-    <OpenProb
-      className={className}
-      contract={contract}
-      answer={answer}
-      noNewIcon
-    />
+    <OpenProb className={className} contract={contract} answer={answer} noNewIcon />
   ) : (
     <ClosedProb className={className} prob={prob} resolvedProb={resolvedProb} />
   )
@@ -637,12 +600,7 @@ export function AnswerPosition(props: {
 
   return (
     <>
-      <Row
-        className={clsx(
-          className,
-          'text-ink-500 gap-1.5 whitespace-nowrap text-xs'
-        )}
-      >
+      <Row className={clsx(className, 'text-ink-500 gap-1.5 whitespace-nowrap text-xs')}>
         <Row className="gap-1">
           {canSell ? 'Payout' : won ? 'Paid out' : 'Held out for'}
           {position > 1e-7 ? (
@@ -685,12 +643,7 @@ export function AnswerPosition(props: {
         {canSell && (
           <>
             &middot;
-            <MultiSeller
-              answer={answer}
-              contract={contract}
-              metric={myMetric}
-              user={user}
-            />
+            <MultiSeller answer={answer} contract={contract} metric={myMetric} user={user} />
           </>
         )}
       </Row>

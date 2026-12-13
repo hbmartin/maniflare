@@ -1,10 +1,7 @@
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIHandler } from 'api/helpers/endpoint'
 
-export const savePredicleResult: APIHandler<'save-predictle-result'> = async (
-  props,
-  auth
-) => {
+export const savePredicleResult: APIHandler<'save-predictle-result'> = async (props, auth) => {
   const { puzzleNumber, won, gameState } = props
   const userId = auth.uid
   const attempts = gameState.attempts[0]?.feedback.length || 0

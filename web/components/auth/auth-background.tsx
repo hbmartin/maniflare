@@ -29,9 +29,7 @@ export const AuthBackground = memo(function AuthBackground() {
     let Renderer: GhostFibers | undefined
     const sync = () => {
       if (!Renderer) return
-      const lineShade = getComputedStyle(root)
-        .getPropertyValue('--color-primary-700')
-        .trim()
+      const lineShade = getComputedStyle(root).getPropertyValue('--color-primary-700').trim()
       setScene({
         Renderer,
         lightMode: !root.classList.contains('dark'),
@@ -67,11 +65,7 @@ export const AuthBackground = memo(function AuthBackground() {
 
   return (
     <div className={styles.gestureSurface} ref={gestureSurface}>
-      <div
-        className={styles.background}
-        aria-hidden="true"
-        data-testid="auth-background"
-      >
+      <div className={styles.background} aria-hidden="true" data-testid="auth-background">
         {scene && (
           <scene.Renderer
             glowColor={accentColor ?? DEFAULT_GLOW_COLOR}

@@ -74,9 +74,7 @@ const makeMC = (
   } as any) as CPMMMulti
 
 const sumProbs = (answers: Answer[]) =>
-  sumBy(answers, (a) =>
-    getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p)
-  )
+  sumBy(answers, (a) => getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p))
 
 // Point liquidity a = dprob/dshares = q(1-q)/W, W = (1-p)Y + pN (GP13). Lower =
 // more liquid. W is the per-answer depth the √variance rule allocates.
@@ -96,9 +94,7 @@ describe('cpmm-multi-2 creation — per-answer answerProbs', () => {
     contract.answers.forEach((a, i) => {
       // The displayed prob is exact regardless of pool shape: p carries the
       // target, so getCpmmProbability(pool, p) == target even when Y != N.
-      expect(
-        getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p)
-      ).toBeCloseTo(targets[i], 10)
+      expect(getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p)).toBeCloseTo(targets[i], 10)
       expect(a.prob).toBeCloseTo(targets[i], 10)
     })
 
@@ -128,9 +124,7 @@ describe('cpmm-multi-2 creation — per-answer answerProbs', () => {
       expect(a.poolYes).toBeCloseTo(ante / 2, 6)
       expect(a.poolNo).toBeCloseTo(ante / (2 * n - 2), 6)
       expect(a.p).toBeCloseTo(0.5, 8)
-      expect(
-        getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p)
-      ).toBeCloseTo(1 / n, 10)
+      expect(getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p)).toBeCloseTo(1 / n, 10)
     })
   })
 
@@ -198,14 +192,7 @@ describe('cpmm-multi-2 creation — per-answer answerProbs', () => {
       expect(a.poolNo).toBeCloseTo(ante / (2 * n - 2), 8)
     })
     // The same pools as with cpmm-multi-2 off, which opens cpmm-multi-1.
-    const v1 = makeMC(
-      ['A', 'B', 'C', 'D'],
-      undefined,
-      ante,
-      true,
-      'DISABLED',
-      false
-    )
+    const v1 = makeMC(['A', 'B', 'C', 'D'], undefined, ante, true, 'DISABLED', false)
     expect(v1.mechanism).toBe('cpmm-multi-1')
     const pools = (c: CPMMMulti) =>
       c.answers.map(({ poolYes, poolNo, p, prob }) => ({
@@ -233,9 +220,7 @@ describe('cpmm-multi-2 creation — per-answer answerProbs', () => {
       expect(other.totalLiquidity).toBe(1000)
       const p = enabled ? MAX_CPMM_PROB : 0.5
       expect(other.p).toBe(p)
-      expect(other.prob).toBe(
-        getCpmmProbability({ YES: other.poolYes, NO: other.poolNo }, other.p)
-      )
+      expect(other.prob).toBe(getCpmmProbability({ YES: other.poolYes, NO: other.poolNo }, other.p))
       expect(other.prob).toBeCloseTo(p, 12)
     }
   })
@@ -278,8 +263,7 @@ describe('cpmm-multi-2 creation — independent ("Set") absolute probs', () => {
     const s2o = makeMC(['A', 'B', 'C'], input, 1000, true).answers
     // Compare the displayed probs: under √variance the sum-to-one `p` field
     // carries the skew (p ≠ prob), so compare getCpmmProbability, not raw `p`.
-    const probOf = (a: Answer) =>
-      getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p)
+    const probOf = (a: Answer) => getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p)
     // Set: absolute 0.40 / 0.20 / 0.10 (balanced ⇒ prob = p).
     expect(set.map(probOf)).toEqual([
       expect.closeTo(0.4, 10),
@@ -321,13 +305,9 @@ describe('cpmm-multi-2 creation — independent ("Set") absolute probs', () => {
 })
 
 describe('cpmm-multi-2 created market — trades under the v2 arb (Σp = 1 held)', () => {
-  const finalProbs = (
-    res: ReturnType<typeof calculateCpmmMultiArbitrageYesBets>
-  ) => {
+  const finalProbs = (res: ReturnType<typeof calculateCpmmMultiArbitrageYesBets>) => {
     const all = [...res.newBetResults, ...res.otherBetResults]
-    return sumBy(all, (r) =>
-      getCpmmProbability(r.cpmmState.pool, r.cpmmState.p)
-    )
+    return sumBy(all, (r) => getCpmmProbability(r.cpmmState.pool, r.cpmmState.p))
   }
 
   it('single-answer YES buy on a v2 market keeps Σp = 1', () => {
@@ -345,9 +325,7 @@ describe('cpmm-multi-2 created market — trades under the v2 arb (Σp = 1 held)
     expect(finalProbs(res)).toBeCloseTo(1, 8)
     // YES buy on answer A moves its price up.
     const a = res.newBetResults.find((r) => r.answer.id === answers[0].id)!
-    expect(getCpmmProbability(a.cpmmState.pool, a.cpmmState.p)).toBeGreaterThan(
-      0.6
-    )
+    expect(getCpmmProbability(a.cpmmState.pool, a.cpmmState.p)).toBeGreaterThan(0.6)
   })
 
   it('multi-answer basket YES buy on a v2 market keeps Σp = 1 and spends the budget', () => {
@@ -379,9 +357,7 @@ describe('cpmm-multi-2 creation — odds the √variance shape cannot hold', () 
   const ante = 13000
 
   it('uses a vector the √variance construction rejects', () => {
-    expect(cpmmMulti2SumToOneFeasible(answerProbs.map((x) => x / 100))).toBe(
-      false
-    )
+    expect(cpmmMulti2SumToOneFeasible(answerProbs.map((x) => x / 100))).toBe(false)
   })
 
   it('still opens every answer at its target without losing any of the ante', () => {
@@ -392,9 +368,10 @@ describe('cpmm-multi-2 creation — odds the √variance shape cannot hold', () 
       expect(a.poolNo).toBeGreaterThan(0)
       expect(a.p).toBeGreaterThan(0)
       expect(a.p).toBeLessThan(1)
-      expect(
-        getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p)
-      ).toBeCloseTo(answerProbs[i] / 100, 10)
+      expect(getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p)).toBeCloseTo(
+        answerProbs[i] / 100,
+        10
+      )
     })
     expect(sumProbs(contract.answers)).toBeCloseTo(1, 10)
     contract.answers.forEach((a, i) => {
@@ -417,17 +394,14 @@ describe('which markets starting probabilities open as cpmm-multi-2', () => {
     const { answers } = contract
     expect(answers.map((a) => a.text)).toEqual(['A', 'B', 'Other'])
     expect(answers.map((a) => a.isOther)).toEqual([false, false, true])
-    const probs = answers.map((a) =>
-      getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p)
-    )
+    const probs = answers.map((a) => getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p))
     expect(probs[0]).toBeCloseTo(0.6, 9)
     expect(probs[1]).toBeCloseTo(0.3, 9)
     expect(probs[2]).toBeCloseTo(0.1, 9)
     // Lossless: whichever answer wins, Other included, the pools pay back the
     // whole ante.
     const noTotal = sumBy(answers, (a) => a.poolNo)
-    for (const a of answers)
-      expect(a.poolYes - a.poolNo + noTotal).toBeCloseTo(ante, 6)
+    for (const a of answers) expect(a.poolYes - a.poolNo + noTotal).toBeCloseTo(ante, 6)
   })
 
   it('takes starting probabilities on them', () => {
@@ -442,19 +416,10 @@ describe('which markets starting probabilities open as cpmm-multi-2', () => {
   })
 
   it('falls back to cpmm-multi-1 seeding when cpmm-multi-2 is off', () => {
-    const contract = makeMC(
-      ['A', 'B', 'C'],
-      [60, 30, 10],
-      1000,
-      true,
-      'DISABLED',
-      false
-    )
+    const contract = makeMC(['A', 'B', 'C'], [60, 30, 10], 1000, true, 'DISABLED', false)
     expect(contract.mechanism).toBe('cpmm-multi-1')
     contract.answers.forEach((a) => expect(a.p).toBe(0.5))
-    contract.answers.forEach((a, i) =>
-      expect(a.prob).toBeCloseTo([0.6, 0.3, 0.1][i], 10)
-    )
+    contract.answers.forEach((a, i) => expect(a.prob).toBeCloseTo([0.6, 0.3, 0.1][i], 10))
   })
 
   it('records where each answer opened, for the chart', () => {
@@ -462,10 +427,7 @@ describe('which markets starting probabilities open as cpmm-multi-2', () => {
       initialProbabilities?: { [answerId: string]: number }
     }
     contract.answers.forEach((a, i) =>
-      expect(contract.initialProbabilities?.[a.id]).toBeCloseTo(
-        [0.6, 0.3, 0.1][i],
-        10
-      )
+      expect(contract.initialProbabilities?.[a.id]).toBeCloseTo([0.6, 0.3, 0.1][i], 10)
     )
   })
 })
@@ -483,9 +445,7 @@ describe('cpmm-multi-2 creation — long shots near the √variance edge', () =>
     expect(cpmmMulti2SumToOneFeasible(q)).toBe(true)
     const starved = cpmmMulti2SumToOnePools(q, ante)
     expect(depth(starved[1])).toBeLessThan((ante / n) * 0.05)
-    expect(cpmmMulti2SumToOneCreationPools(q, ante)).toEqual(
-      cpmmMulti2MaxDepthPools(q, ante)
-    )
+    expect(cpmmMulti2SumToOneCreationPools(q, ante)).toEqual(cpmmMulti2MaxDepthPools(q, ante))
   })
 
   it("so Ṁ1 can't move a long shot far", () => {
@@ -498,7 +458,7 @@ describe('cpmm-multi-2 creation — long shots near the √variance edge', () =>
           poolNo: x.poolNo,
           p: x.p,
           prob: x.prob,
-        } as Answer)
+        }) as Answer
     )
     const { newBetResult } = calculateCpmmMultiArbitrageBet(
       answers,
@@ -510,10 +470,7 @@ describe('cpmm-multi-2 creation — long shots near the √variance edge', () =>
       {},
       noFees
     )
-    const after = getCpmmProbability(
-      newBetResult.cpmmState.pool,
-      newBetResult.cpmmState.p
-    )
+    const after = getCpmmProbability(newBetResult.cpmmState.pool, newBetResult.cpmmState.p)
     // Evan's pools here move it from 1.4% to 36%.
     expect(after).toBeLessThan(0.025)
   })
@@ -540,9 +497,7 @@ describe('cpmm-multi-2 creation — long shots near the √variance edge', () =>
     )
     const six = [0.492, 0.468, 0.01, 0.01, 0.01, 0.01]
     expect(cpmmMulti2SumToOneFeasible(six)).toBe(true)
-    expect(cpmmMulti2SumToOneCreationPools(six, ante)).toEqual(
-      cpmmMulti2MaxDepthPools(six, ante)
-    )
+    expect(cpmmMulti2SumToOneCreationPools(six, ante)).toEqual(cpmmMulti2MaxDepthPools(six, ante))
   })
 
   it('reduces the exact pools to v1 at uniform odds', () => {
@@ -562,14 +517,10 @@ describe('cpmm-multi-2 creation — long shots near the √variance edge', () =>
       [0.776, ...Array(19).fill(0.224 / 19)],
     ]) {
       const shape = probs.map((x) => Math.sqrt(x * (1 - x)))
-      const scale = cpmmMulti2MaxDepthPools(probs, ante).map(
-        (x, i) => depth(x) / shape[i]
-      )
+      const scale = cpmmMulti2MaxDepthPools(probs, ante).map((x, i) => depth(x) / shape[i])
       scale.forEach((c) => expect(c).toBeCloseTo(scale[0], 8))
       // Balanced pools (D = 0) always fund; the search can only deepen them.
-      expect(scale[0]).toBeGreaterThanOrEqual(
-        ante / sumBy(shape, (x) => x) - 1e-9
-      )
+      expect(scale[0]).toBeGreaterThanOrEqual(ante / sumBy(shape, (x) => x) - 1e-9)
     }
   })
 
@@ -591,7 +542,7 @@ describe('cpmm-multi-2 creation — long shots near the √variance edge', () =>
           poolNo: x.poolNo,
           p: x.p,
           prob: x.prob,
-        } as Answer)
+        }) as Answer
     )
     const { newBetResult, otherBetResults } = calculateCpmmMultiArbitrageBet(
       answers,
@@ -630,9 +581,7 @@ describe('cpmm-multi-2 creation — long shots near the √variance edge', () =>
         expect(x.poolNo).toBeGreaterThan(0)
         expect(x.p).toBeGreaterThan(0.001)
         expect(x.p).toBeLessThan(0.999)
-        expect(
-          getCpmmProbability({ YES: x.poolYes, NO: x.poolNo }, x.p)
-        ).toBeCloseTo(probs[i], 9)
+        expect(getCpmmProbability({ YES: x.poolYes, NO: x.poolNo }, x.p)).toBeCloseTo(probs[i], 9)
         expect(x.poolYes + totalNo - x.poolNo).toBeCloseTo(ante, 6)
       })
     }

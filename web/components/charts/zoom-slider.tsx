@@ -21,10 +21,7 @@ export const ZoomSlider = (props: {
 
   const now = useMemo(() => new Date(), [])
 
-  const ttColor =
-    color === 'light-green'
-      ? 'bg-emerald-200 dark:bg-teal-200'
-      : 'bg-primary-200'
+  const ttColor = color === 'light-green' ? 'bg-emerald-200 dark:bg-teal-200' : 'bg-primary-200'
 
   return (
     <Col className={clsx('w-full items-stretch', className)}>
@@ -38,10 +35,7 @@ export const ZoomSlider = (props: {
       />
       <div className="relative -top-1 text-xs">
         <span
-          className={clsx(
-            'absolute left-0 py-1 transition-opacity',
-            lowPx < 100 && 'opacity-0'
-          )}
+          className={clsx('absolute left-0 py-1 transition-opacity', lowPx < 100 && 'opacity-0')}
         >
           {formatDateInRange(min, min, max)}
         </span>
@@ -63,10 +57,7 @@ export const ZoomSlider = (props: {
           {formatDateInRange(low, min, max)}
         </div>
         <div
-          className={clsx(
-            ttColor,
-            'absolute whitespace-nowrap rounded px-2 py-1'
-          )}
+          className={clsx(ttColor, 'absolute whitespace-nowrap rounded px-2 py-1')}
           style={{ left: hiPx }}
         >
           {formatDateInRange(hi, min, max)}

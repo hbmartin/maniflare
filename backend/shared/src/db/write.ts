@@ -27,9 +27,7 @@ export function chunkBySize<T>(
     const part = render(item)
     const partSize = bytes(part) + bytes(sep) + extraBytes(item)
     if (fixedBytes + partSize > MAX_STATEMENT_BYTES)
-      throw new Error(
-        `A single row of ${partSize} bytes exceeds the D1 statement limit`
-      )
+      throw new Error(`A single row of ${partSize} bytes exceeds the D1 statement limit`)
     const last = groups[groups.length - 1]
     if (last && size + partSize <= MAX_STATEMENT_BYTES) {
       last.items.push(item)
@@ -44,12 +42,7 @@ export function chunkBySize<T>(
 }
 
 /** `head + rows + tail` statements, each under the byte limit. */
-export function chunkStatements(
-  head: string,
-  rows: string[],
-  sep: string,
-  tail = ''
-) {
+export function chunkStatements(head: string, rows: string[], sep: string, tail = '') {
   return chunkBySize(rows, (r) => r, bytes(head) + bytes(tail), sep).map(
     (g) => head + g.parts.join(sep) + tail
   )
@@ -59,12 +52,8 @@ export function chunkStatements(
  * `head + rows + tail` as one string of statements, each under the byte
  * limit, for `multi` or `runStatements`; empty for no rows.
  */
-export const chunkedSql = (
-  head: string,
-  rows: string[],
-  sep: string,
-  tail = ''
-) => chunkStatements(head, rows, sep, tail).join(';\n')
+export const chunkedSql = (head: string, rows: string[], sep: string, tail = '') =>
+  chunkStatements(head, rows, sep, tail).join(';\n')
 
 const sameColumns = (a: string[], b: string[]) =>
   a.length === b.length && a.every((c) => b.includes(c))
@@ -97,8 +86,7 @@ export function insertSql(
       `insert into ${as.name(table)} (${as.name(columns)}) values `,
       rows.map((row) => rowLiteral(row, columns)),
       ',',
-      (opts.onConflict ? ` on ${opts.onConflict}` : '') +
-        (opts.returning ? ' returning *' : '')
+      (opts.onConflict ? ` on ${opts.onConflict}` : '') + (opts.returning ? ' returning *' : '')
     )
   )
 }
@@ -118,12 +106,7 @@ export function upsertSql(
   return runsByColumns(rows).flatMap(({ columns, rows }) => {
     const assigns = columns
       .filter((c) => !keys.includes(c))
-      .map(
-        (c) =>
-          `${as.name(c)} = ${
-            opts.updateExpressions?.[c] ?? `excluded.${as.name(c)}`
-          }`
-      )
+      .map((c) => `${as.name(c)} = ${opts.updateExpressions?.[c] ?? `excluded.${as.name(c)}`}`)
     return insertSql(table, rows, {
       onConflict: `${target} ${
         assigns.length ? `do update set ${assigns.join(', ')}` : 'do nothing'
@@ -143,11 +126,7 @@ export function updateSql(table: string, idField: string, values: Values) {
 }
 
 /** Updates each row matched by `idFields` with that row's other columns. */
-export function bulkUpdateSql(
-  table: string,
-  idFields: string[],
-  rows: Values[]
-) {
+export function bulkUpdateSql(table: string, idFields: string[], rows: Values[]) {
   const t = as.name(table)
   return runsByColumns(rows).flatMap(({ columns: rowColumns, rows }) => {
     const missing = idFields.filter((f) => !rowColumns.includes(f))
@@ -184,18 +163,13 @@ const assertFinite = (name: string, n: number) => {
 }
 const assertStrings = (name: string, values: unknown[]) => {
   if (values.some((v) => v == null))
-    throw new Error(
-      `FieldVal.${name}: got null/undefined in values: ${JSON.stringify(
-        values
-      )}`
-    )
+    throw new Error(`FieldVal.${name}: got null/undefined in values: ${JSON.stringify(values)}`)
 }
 
 /** `json('…')` keeps JSON types (true stays true) where a plain SQL value would not. */
 const jsonValue = (v: unknown) => `json(${as.value(JSON.stringify(v))})`
 // json() around subquery results: JSON subtypes don't survive a subquery boundary.
-const arrayOf = (expr: string, path: string) =>
-  `coalesce(json_extract(${expr}, ${path}), '[]')`
+const arrayOf = (expr: string, path: string) => `coalesce(json_extract(${expr}, ${path}), '[]')`
 
 export const FieldVal = {
   // Adds n to a number the field already holds. A missing, null or non-numeric
@@ -216,13 +190,10 @@ export const FieldVal = {
     return new FieldOp(
       false,
       (expr, path) =>
-        `json_set(${expr}, ${path}, coalesce(json_extract(${expr}, ${path}), 0) + ${as.value(
-          n
-        )})`
+        `json_set(${expr}, ${path}, coalesce(json_extract(${expr}, ${path}), 0) + ${as.value(n)})`
     )
   },
-  delete: () =>
-    new FieldOp(true, (expr, path) => `json_remove(${expr}, ${path})`),
+  delete: () => new FieldOp(true, (expr, path) => `json_remove(${expr}, ${path})`),
   arrayConcat: (...values: string[]) => {
     assertStrings('arrayConcat', values)
     return new FieldOp(
@@ -237,9 +208,7 @@ export const FieldVal = {
   // With no values, removes nothing: `not in (null)` would drop every element.
   arrayRemove: (...values: string[]) => {
     assertStrings('arrayRemove', values)
-    const filter = values.length
-      ? ` where value not in (${as.csv(values)})`
-      : ''
+    const filter = values.length ? ` where value not in (${as.csv(values)})` : ''
     return new FieldOp(
       false,
       (expr, path) =>
@@ -304,8 +273,7 @@ export function bulkUpdateDataSql(
   const overhead = 100 + 2 * bytes(id) + bytes(as.name(table))
   return chunkBySize(
     updates,
-    ({ id: rowId, ...rest }) =>
-      `when ${as.value(rowId)} then ${patchDataExpr('data', rest)}`,
+    ({ id: rowId, ...rest }) => `when ${as.value(rowId)} then ${patchDataExpr('data', rest)}`,
     overhead,
     '\n',
     // each row's id also goes in the `in (…)` list

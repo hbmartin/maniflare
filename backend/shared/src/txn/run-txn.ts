@@ -54,19 +54,13 @@ export async function runTxns(
     ...(fromType === 'USER'
       ? [{ id: fromId, balance: -amount, totalDeposits: -deposits(amount) }]
       : []),
-    ...(toType === 'USER'
-      ? [{ id: toId, balance: amount, totalDeposits: deposits(amount) }]
-      : []),
+    ...(toType === 'USER' ? [{ id: toId, balance: amount, totalDeposits: deposits(amount) }] : []),
   ])
   const updates = keyBy(await projectBalances(tx, deltas), 'id')
   for (const { id } of deltas) {
     // A transfer to oneself changes nothing, so projectBalances skips it.
     const toSelf = txns.some(
-      (t) =>
-        t.fromType === 'USER' &&
-        t.toType === 'USER' &&
-        t.fromId === id &&
-        t.toId === id
+      (t) => t.fromType === 'USER' && t.toType === 'USER' && t.fromId === id && t.toId === id
     )
     if (!updates[id] && !toSelf) throw new APIError(404, `User ${id} not found`)
   }
@@ -77,9 +71,7 @@ export async function runTxns(
       if (from && from.balance < 0)
         throw new APIError(
           403,
-          `Insufficient balance: needed ${t.amount} but had ${
-            from.balance + t.amount
-          }`
+          `Insufficient balance: needed ${t.amount} but had ${from.balance + t.amount}`
         )
     }
   }
@@ -98,15 +90,9 @@ const assertValidTxn = ({ amount, fromType, toType, token }: TxnData) => {
   if (amount <= 0) throw new APIError(400, 'Amount must be positive')
   if (token !== 'M$') throw new APIError(400, `Invalid token type: ${token}`)
   if (!['BANK', 'CONTRACT', 'USER'].includes(fromType))
-    throw new APIError(
-      400,
-      `This method does not support transfers from ${fromType}`
-    )
+    throw new APIError(400, `This method does not support transfers from ${fromType}`)
   if (!['BANK', 'CONTRACT', 'USER'].includes(toType))
-    throw new APIError(
-      400,
-      `This method does not support transfers to ${toType}`
-    )
+    throw new APIError(400, `This method does not support transfers to ${toType}`)
 }
 
 export async function runTxnFromBank(
@@ -119,11 +105,10 @@ export async function runTxnFromBank(
 
 /** A Txn with its id and time, for writing without reading it back. */
 export const newTxn = (data: TxnData) =>
-  ({ ...data, id: randomHex(6), createdTime: Date.now() } as Txn)
+  ({ ...data, id: randomHex(6), createdTime: Date.now() }) as Txn
 
 /** The statement that records a Txn made by newTxn. */
-export const insertTxnQuery = (txn: Txn) =>
-  insertSql('txns', [txnToRow(txn)])[0]
+export const insertTxnQuery = (txn: Txn) => insertSql('txns', [txnToRow(txn)])[0]
 
 /** Records a Txn without moving mana. */
 export async function insertTxn(tx: SupabaseDirectClient, data: TxnData) {
@@ -132,10 +117,7 @@ export async function insertTxn(tx: SupabaseDirectClient, data: TxnData) {
   return txn
 }
 
-export async function insertTxns(
-  pgTransaction: SupabaseDirectClient,
-  txns: TxnData[]
-) {
+export async function insertTxns(pgTransaction: SupabaseDirectClient, txns: TxnData[]) {
   await bulkInsert(pgTransaction, 'txns', txns.map(txnToRow))
 }
 

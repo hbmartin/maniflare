@@ -4,19 +4,13 @@ import { FaArrowTrendDown, FaArrowTrendUp } from 'react-icons/fa6'
 import toast from 'react-hot-toast'
 import { TbPencilPlus } from 'react-icons/tb'
 
-import {
-  ControlledCarousel,
-  useCarousel,
-} from 'web/components/widgets/carousel'
+import { ControlledCarousel, useCarousel } from 'web/components/widgets/carousel'
 import { ReadChartAnnotationModal } from 'web/components/annotate-chart'
 import { useEvent } from 'client-common/hooks/use-event'
 import { Avatar } from 'web/components/widgets/avatar'
 import { UserHovercard } from '../user/user-hovercard'
 import { useIsClient } from 'web/hooks/use-is-client'
-import {
-  formatChartAnnotationDate,
-  type ChartAnnotation,
-} from 'common/chart-annotation'
+import { formatChartAnnotationDate, type ChartAnnotation } from 'common/chart-annotation'
 import { formatPercent } from 'common/util/format'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
@@ -32,8 +26,7 @@ export const ChartAnnotations = (props: {
 }) => {
   const { annotations, hoveredAnnotation, setHoveredAnnotation } = props
   const [carouselRef, setCarouselRef] = useState<HTMLDivElement | null>(null)
-  const { onScroll, scrollLeft, scrollRight, atFront, atBack } =
-    useCarousel(carouselRef)
+  const { onScroll, scrollLeft, scrollRight, atFront, atBack } = useCarousel(carouselRef)
 
   return (
     <ControlledCarousel
@@ -159,11 +152,7 @@ const ChartAnnotation = (props: {
         </div>
       </div>
       {open && (
-        <ReadChartAnnotationModal
-          open={open}
-          setOpen={setOpen}
-          chartAnnotation={annotation}
-        />
+        <ReadChartAnnotationModal open={open} setOpen={setOpen} chartAnnotation={annotation} />
       )}
     </Col>
   )

@@ -68,8 +68,8 @@ export const Clock = (props: {
     ms !== undefined
       ? getTimeUntilFromMs(ms)
       : year !== undefined
-      ? getTimeUntil(year)
-      : getTimeUntil(0)
+        ? getTimeUntil(year)
+        : getTimeUntil(0)
   )
   const isClient = useIsClient()
   useEffect(() => {
@@ -136,10 +136,7 @@ export const Clock = (props: {
   const colon = (
     <Col className={clsx('h-full justify-center', config.dotGap)}>
       <div style={{ backgroundColor: 'red' }} className={dotClass} />
-      <div
-        style={{ backgroundColor: 'red' }}
-        className={clsx('mb-2 sm:mb-4', dotClass)}
-      />
+      <div style={{ backgroundColor: 'red' }} className={clsx('mb-2 sm:mb-4', dotClass)} />
     </Col>
   )
 

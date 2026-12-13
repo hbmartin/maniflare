@@ -35,9 +35,7 @@ export const mapAsyncChunked = async <T, U>(
 
   for (let i = 0; i < items.length; i += chunkSize) {
     const chunk = items.slice(i, i + chunkSize)
-    const chunkResults = await Promise.all(
-      chunk.map((item, index) => f(item, i + index))
-    )
+    const chunkResults = await Promise.all(chunk.map((item, index) => f(item, i + index)))
     results.push(...chunkResults)
   }
 

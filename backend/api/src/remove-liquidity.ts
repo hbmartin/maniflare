@@ -4,10 +4,8 @@ import { APIError, type APIHandler } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 
 export const removeLiquidity: APIHandler<'market/:contractId/remove-liquidity'> =
-  onlyUsersWhoCanPerformAction(
-    'removeLiquidity',
-    async ({ contractId, amount }, auth) =>
-      removeContractLiquidity(contractId, amount, auth.uid)
+  onlyUsersWhoCanPerformAction('removeLiquidity', async ({ contractId, amount }, auth) =>
+    removeContractLiquidity(contractId, amount, auth.uid)
   )
 
 // Withdraws `totalAmount` of a market's liquidity for `userId`, who has to be
@@ -34,7 +32,6 @@ export const removeContractLiquidity = async (
   // The withdrawer's own provision, or, where they were paid nothing (all
   // they had in is held back by what they have already had out), the first
   // one written.
-  const liquidity =
-    written.provisions.find((l) => l.userId === userId) ?? written.provisions[0]
+  const liquidity = written.provisions.find((l) => l.userId === userId) ?? written.provisions[0]
   return { result: liquidity, continue: written.postCommit }
 }

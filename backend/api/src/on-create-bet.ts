@@ -10,10 +10,7 @@ import {
   createLimitBetCanceledNotification,
   createNewBettorNotification,
 } from 'shared/create-notification'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import { addToLeagueIfNotInOne } from 'shared/generate-leagues'
 import { getCommentSafe } from 'shared/supabase/contract-comments'
 import { getBetsRepliedToComment } from 'shared/supabase/bets'
@@ -25,10 +22,7 @@ import {
 } from 'common/economy'
 import { UniqueBettorBonusTxn } from 'common/txn'
 import { Answer } from 'common/answer'
-import {
-  addHouseSubsidy,
-  addHouseSubsidyToAnswer,
-} from 'shared/helpers/add-house-subsidy'
+import { addHouseSubsidy, addHouseSubsidyToAnswer } from 'shared/helpers/add-house-subsidy'
 import {
   broadcastNewBets,
   broadcastOrders,
@@ -90,9 +84,7 @@ export const onCreateBets = async (result: ExecuteNewBetResult) => {
   if (contractUpdate) {
     const startContractUpdate = Date.now()
     broadcastUpdatedContract(contract.visibility, contractUpdate)
-    log(
-      `Broadcasting contract update took ${Date.now() - startContractUpdate}ms`
-    )
+    log(`Broadcasting contract update took ${Date.now() - startContractUpdate}ms`)
   }
   if (answerUpdates) {
     const startAnswerUpdates = Date.now()
@@ -102,9 +94,7 @@ export const onCreateBets = async (result: ExecuteNewBetResult) => {
   if (cancelledLimitOrders) {
     const startCancelOrders = Date.now()
     broadcastOrders(cancelledLimitOrders)
-    log(
-      `Broadcasting cancelled orders took ${Date.now() - startCancelOrders}ms`
-    )
+    log(`Broadcasting cancelled orders took ${Date.now() - startCancelOrders}ms`)
     const startNotifications = Date.now()
     await Promise.all(
       cancelledLimitOrders
@@ -121,11 +111,7 @@ export const onCreateBets = async (result: ExecuteNewBetResult) => {
           )
         )
     )
-    log(
-      `Creating limit order cancel notifications took ${
-        Date.now() - startNotifications
-      }ms`
-    )
+    log(`Creating limit order cancel notifications took ${Date.now() - startNotifications}ms`)
   }
   const updatedMetrics = reloadMetrics
     ? await getContractMetrics(pg, [originalBettor.id], contract.id, [], true)
@@ -136,25 +122,15 @@ export const onCreateBets = async (result: ExecuteNewBetResult) => {
     const makerUsers = await getUsers(makersToNotify.map((m) => m.userId))
     await Promise.all(
       makersToNotify.map(async (updatedMaker) => {
-        const bet = bets.find((b) =>
-          b.fills?.some((f) => f.matchedBetId === updatedMaker.id)
-        )
+        const bet = bets.find((b) => b.fills?.some((f) => f.matchedBetId === updatedMaker.id))
         if (!bet) {
           log.error(`No bet found for updated maker ${updatedMaker.id}`)
           return
         }
         if (!bet.fills?.length) return
-        const limitOrderer = makerUsers.find(
-          (u) => u.id === updatedMaker.userId
-        )
+        const limitOrderer = makerUsers.find((u) => u.id === updatedMaker.userId)
         if (!limitOrderer) return
-        await createBetFillNotification(
-          limitOrderer,
-          originalBettor,
-          bet,
-          updatedMaker,
-          contract
-        )
+        await createBetFillNotification(limitOrderer, originalBettor, bet, updatedMaker, contract)
       })
     )
   }
@@ -172,10 +148,8 @@ export const onCreateBets = async (result: ExecuteNewBetResult) => {
   const earliestBet = nonRedemptionNonApiBets[0]
 
   await Promise.all([
-    replyBet &&
-      (await handleBetReplyToComment(replyBet, contract, originalBettor, pg)),
-    creatorBonusTxn &&
-      followContractInternal(pg, contract.id, true, originalBettor.id),
+    replyBet && (await handleBetReplyToComment(replyBet, contract, originalBettor, pg)),
+    creatorBonusTxn && followContractInternal(pg, contract.id, true, originalBettor.id),
     creatorBonusTxn &&
       sendUniqueBettorNotificationToCreator(
         contract,
@@ -219,24 +193,14 @@ const handleBetReplyToComment = async (
   const groupedBetsByOutcome = groupBy(bets, 'outcome')
   const betReplyAmountsByOutcome: { [outcome: string]: number } = {}
   for (const outcome in groupedBetsByOutcome) {
-    betReplyAmountsByOutcome[outcome] = sumBy(
-      groupedBetsByOutcome[outcome],
-      (b) => b.amount
-    )
+    betReplyAmountsByOutcome[outcome] = sumBy(groupedBetsByOutcome[outcome], (b) => b.amount)
   }
 
   await updateData(pg, 'contract_comments', 'comment_id', {
     comment_id: bet.replyToCommentId,
     betReplyAmountsByOutcome,
   })
-  await createBetReplyToCommentNotification(
-    comment.userId,
-    contract,
-    bet,
-    bettor,
-    comment,
-    pg
-  )
+  await createBetReplyToCommentNotification(comment.userId, contract, bet, bettor, comment, pg)
 }
 
 export const sendUniqueBettorNotificationToCreator = async (
@@ -255,14 +219,7 @@ export const sendUniqueBettorNotificationToCreator = async (
   const answerCreatorId = answer?.userId
   const creatorId = answerCreatorId ?? contract.creatorId
 
-  await createNewBettorNotification(
-    creatorId,
-    bettor,
-    contract,
-    bet,
-    txn,
-    usersNonRedemptionBets
-  )
+  await createNewBettorNotification(creatorId, bettor, contract, bet, txn, usersNonRedemptionBets)
 }
 
 export const injectLiquidityBonus = async (
@@ -278,10 +235,7 @@ export const injectLiquidityBonus = async (
   if (contract.mechanism === 'cpmm-1') {
     await addHouseSubsidy(contract.id, subsidy)
   } else if (isMultiCpmm(contract) && bet.answerId) {
-    if (
-      contract.shouldAnswersSumToOne &&
-      (bet.probAfter < 0.15 || bet.probAfter > 0.95)
-    ) {
+    if (contract.shouldAnswersSumToOne && (bet.probAfter < 0.15 || bet.probAfter > 0.95)) {
       // There are two ways to subsidize multi answer contracts when they sum to one:
       // 1. Subsidize all answers (and gain efficiency b/c only one answer resolves YES.)
       // 2. Subsidize one answer (and throw away excess YES or NO shares to maintain probability.)

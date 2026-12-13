@@ -21,24 +21,20 @@ test('refreshes the loaded window, queues one update and recovers from a failure
   let finishResponse: (() => void) | undefined
   let hold = false
   let fail = false
-  vi.spyOn(globalThis, 'fetch').mockImplementation(
-    async (input: RequestInfo | URL) => {
-      const params = new URL(String(input), window.location.origin).searchParams
-      requests.push(params)
-      const lastId = params.get('beforeId')
-      const start = lastId
-        ? markets.findIndex((market) => market.id === lastId) + 1
-        : 0
-      const rows = markets.slice(start, start + Number(params.get('limit')))
-      if (hold) {
-        hold = false
-        await new Promise<void>((resolve) => (finishResponse = resolve))
-      }
-      return fail
-        ? Response.json({ message: 'Database unavailable' }, { status: 503 })
-        : Response.json(rows)
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
+    const params = new URL(String(input), window.location.origin).searchParams
+    requests.push(params)
+    const lastId = params.get('beforeId')
+    const start = lastId ? markets.findIndex((market) => market.id === lastId) + 1 : 0
+    const rows = markets.slice(start, start + Number(params.get('limit')))
+    if (hold) {
+      hold = false
+      await new Promise<void>((resolve) => (finishResponse = resolve))
     }
-  )
+    return fail
+      ? Response.json({ message: 'Database unavailable' }, { status: 503 })
+      : Response.json(rows)
+  })
   vi.spyOn(console, 'error').mockImplementation(() => {})
 
   const tick = (ms: number) => vi.advanceTimersByTime(ms)
@@ -94,18 +90,12 @@ test('refreshes the loaded window, queues one update and recovers from a failure
 test('a refresh keeps the end of the list, and finds markets past it', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   let markets = initialMarkets
-  vi.spyOn(globalThis, 'fetch').mockImplementation(
-    async (input: RequestInfo | URL) => {
-      const params = new URL(String(input), window.location.origin).searchParams
-      const lastId = params.get('beforeId')
-      const start = lastId
-        ? markets.findIndex((market) => market.id === lastId) + 1
-        : 0
-      return Response.json(
-        markets.slice(start, start + Number(params.get('limit')))
-      )
-    }
-  )
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
+    const params = new URL(String(input), window.location.origin).searchParams
+    const lastId = params.get('beforeId')
+    const start = lastId ? markets.findIndex((market) => market.id === lastId) + 1 : 0
+    return Response.json(markets.slice(start, start + Number(params.get('limit'))))
+  })
 
   const view = await mount('browse-end', (ms) => vi.advanceTimersByTime(ms))
   try {
@@ -139,21 +129,15 @@ test('a refresh outside New starts again from the top', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const requests: URLSearchParams[] = []
   let round = 0
-  vi.spyOn(globalThis, 'fetch').mockImplementation(
-    async (input: RequestInfo | URL) => {
-      const params = new URL(String(input), window.location.origin).searchParams
-      requests.push(params)
-      round++
-      return Response.json([{ id: 'random-' + round, createdTime: 1 }])
-    }
-  )
-  const view = await mount(
-    'browse-random',
-    (ms) => vi.advanceTimersByTime(ms),
-    {
-      s: 'random',
-    }
-  )
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
+    const params = new URL(String(input), window.location.origin).searchParams
+    requests.push(params)
+    round++
+    return Response.json([{ id: 'random-' + round, createdTime: 1 }])
+  })
+  const view = await mount('browse-random', (ms) => vi.advanceTimersByTime(ms), {
+    s: 'random',
+  })
   try {
     assert.deepEqual(view.ids(), ['random-1'])
     await view.click('refresh')
@@ -226,9 +210,7 @@ test('a refresh says whether it was accepted, which it is not in a hidden tab', 
   })
   const setVisible = mockVisibility(false)
 
-  const view = await mount('browse-refresh-hidden', (ms) =>
-    vi.advanceTimersByTime(ms)
-  )
+  const view = await mount('browse-refresh-hidden', (ms) => vi.advanceTimersByTime(ms))
   try {
     assert.equal(requests, 1)
     await view.click('refresh')
@@ -264,11 +246,10 @@ test('ranked Followed refreshes on return when pagination finishes in a hidden t
     return Response.json([updated])
   })
 
-  const view = await mount(
-    'browse-followed-queued',
-    (ms) => vi.advanceTimersByTime(ms),
-    { s: 'score', tf: 'followed' }
-  )
+  const view = await mount('browse-followed-queued', (ms) => vi.advanceTimersByTime(ms), {
+    s: 'score',
+    tf: 'followed',
+  })
   try {
     assert.equal(view.ids().length, 40)
     await view.click('more')
@@ -325,12 +306,8 @@ test('ranked Followed refreshes on return when the tab hides before the refresh 
 
 test('New combines a pending refresh with its live refresh on return', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockResolvedValue(
-    undefined
-  )
-  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockResolvedValue(
-    undefined
-  )
+  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockResolvedValue(undefined)
+  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockResolvedValue(undefined)
   const setVisible = mockVisibility()
   const first = { id: 'first', createdTime: 1 }
   const updated = { id: 'updated', createdTime: 2 }
@@ -339,11 +316,9 @@ test('New combines a pending refresh with its live refresh on return', async () 
     Response.json(++requests === 1 ? [first] : [updated, first])
   )
 
-  const view = await mount(
-    'browse-live-return',
-    (ms) => vi.advanceTimersByTime(ms),
-    { enableLiveRefresh: true }
-  )
+  const view = await mount('browse-live-return', (ms) => vi.advanceTimersByTime(ms), {
+    enableLiveRefresh: true,
+  })
   try {
     await view.click('refresh', () => setVisible(false))
     assert.equal(requests, 1)
@@ -357,9 +332,7 @@ test('New combines a pending refresh with its live refresh on return', async () 
 })
 
 function mockVisibility(initiallyVisible = true) {
-  const hidden = vi
-    .spyOn(document, 'hidden', 'get')
-    .mockReturnValue(!initiallyVisible)
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(!initiallyVisible)
   return (visible: boolean) => {
     hidden.mockReturnValue(!visible)
     document.dispatchEvent(new Event('visibilitychange'))
@@ -404,9 +377,7 @@ function Probe({
       <button
         id="refresh"
         onClick={(event) => {
-          event.currentTarget.dataset.accepted = String(
-            result.refreshBrowseResults()
-          )
+          event.currentTarget.dataset.accepted = String(result.refreshBrowseResults())
         }}
       >
         Refresh
@@ -448,15 +419,10 @@ async function mount(
   await render('all')
   return {
     render,
-    ids: () =>
-      (container.querySelector('output')?.textContent || '')
-        .split(',')
-        .filter(Boolean),
-    refreshAccepted: () =>
-      container.querySelector<HTMLButtonElement>('#refresh')?.dataset.accepted,
+    ids: () => (container.querySelector('output')?.textContent || '').split(',').filter(Boolean),
+    refreshAccepted: () => container.querySelector<HTMLButtonElement>('#refresh')?.dataset.accepted,
     hasRefreshError: () => !!container.querySelector('#retry'),
-    shouldLoadMore: () =>
-      container.querySelector('output')?.dataset.more === 'true',
+    shouldLoadMore: () => container.querySelector('output')?.dataset.more === 'true',
     click: (id: string, afterClick?: () => void) =>
       act(async () => {
         container.querySelector<HTMLButtonElement>('#' + id)?.click()

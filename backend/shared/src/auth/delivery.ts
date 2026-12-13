@@ -29,10 +29,7 @@ const send = async (what: string, to: string, run: () => Promise<void>) => {
     await run()
   } catch (error) {
     log.error(`${what} not sent`, { to, ...sendFailureFields(error) })
-    throw new APIError(
-      503,
-      `The ${what} email couldn't be sent. Try again soon.`
-    )
+    throw new APIError(503, `The ${what} email couldn't be sent. Try again soon.`)
   }
 }
 
@@ -113,13 +110,10 @@ export async function deliverInvitation(
       fields.code === 'E_RATE_LIMIT_EXCEEDED' ||
       fields.code === 'E_DAILY_LIMIT_EXCEEDED' ||
       fields.code === 'E_EMAIL_SENDING_NOT_READY'
-    log.error(
-      refused ? 'Invitation refused' : 'Invitation send outcome unknown',
-      {
-        invitationId: id,
-        ...fields,
-      }
-    )
+    log.error(refused ? 'Invitation refused' : 'Invitation send outcome unknown', {
+      invitationId: id,
+      ...fields,
+    })
     return refused ? 'refused' : 'uncertain'
   }
 }

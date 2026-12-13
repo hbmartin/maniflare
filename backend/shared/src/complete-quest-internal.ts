@@ -39,20 +39,11 @@ export const completeSharingQuest = async (user: User) => {
   // Only the period's own shares: a call that took yesterday's period just
   // before midnight mustn't count a share made after it, or one share would
   // pay both yesterday's reward and today's.
-  const count = await getUserShareEventsCount(
-    user.id,
-    period.periodStart,
-    period.periodEnd
-  )
+  const count = await getUserShareEventsCount(user.id, period.periodStart, period.periodEnd)
   // The score shows today's progress in the quests modal. A call that took
   // yesterday's period and counted after midnight mustn't overwrite today's.
   if (getDayPeriod().periodStart === period.periodStart)
-    await setQuestScoreValue(
-      createSupabaseDirectClient(),
-      user.id,
-      scoreId,
-      count
-    )
+    await setQuestScoreValue(createSupabaseDirectClient(), user.id, scoreId, count)
   log('completing quest', { questType, userId: user.id, count, ...period })
   if (count < requiredCount) return { count }
 
@@ -130,19 +121,11 @@ const getUnpaidMarketCreationQuests = async (
     (questType) => count >= QUEST_DETAILS[questType].requiredCount
   )
   if (reached.length === 0) return []
-  const paid = await getQuestTypesPaidForPeriod(
-    pg,
-    userId,
-    weekPeriod(weekStart)
-  )
+  const paid = await getQuestTypesPaidForPeriod(pg, userId, weekPeriod(weekStart))
   return reached.filter((questType) => !paid.includes(questType))
 }
 
-const payMarketCreationQuests = async (
-  user: User,
-  weekStart: number,
-  count: number
-) => {
+const payMarketCreationQuests = async (user: User, weekStart: number, count: number) => {
   // A pre-check outside the write coordinator, so prolific creators don't
   // queue behind trades on every question. awardQuestBonus checks again
   // inside it.
@@ -242,11 +225,8 @@ const getQuestTypesPaidForPeriod = async (
 // Pays the quest's reward once per period. Returns null if it already paid out
 // for the period, and no txn if the multiplier makes the reward zero. Runs in
 // the write coordinator, so two calls for one period can't both pay.
-const awardQuestBonus = (
-  user: User,
-  questType: QuestType,
-  period: QuestPeriod
-) => payQuestReward({ userId: user.id, questType, period }, { uid: user.id })
+const awardQuestBonus = (user: User, questType: QuestType, period: QuestPeriod) =>
+  payQuestReward({ userId: user.id, questType, period }, { uid: user.id })
 
 export const payQuestReward = command(
   'quest-reward',
@@ -268,8 +248,7 @@ export const payQuestReward = command(
 
       // Bonus-blocked users (e.g. super-banned) earn a reduced 0.2x.
       const questMultiplier = isBonusBlocked(user) ? 0.2 : 1
-      const { rewardAmount: baseReward, requiredCount } =
-        QUEST_DETAILS[questType]
+      const { rewardAmount: baseReward, requiredCount } = QUEST_DETAILS[questType]
       const rewardAmount = Math.round(baseReward * questMultiplier * 100) / 100
       // runTxn rejects non-positive amounts.
       if (!(rewardAmount > 0)) return { txn: undefined, bonusAmount: 0 }
@@ -298,11 +277,7 @@ export const payQuestReward = command(
   }
 )
 
-export async function getUserShareEventsCount(
-  userId: string,
-  startTs: number,
-  endTs: number
-) {
+export async function getUserShareEventsCount(userId: string, startTs: number, endTs: number) {
   const pg = createSupabaseDirectClient()
   const res = await pg.one(
     `select count(*) as count from user_contract_interactions

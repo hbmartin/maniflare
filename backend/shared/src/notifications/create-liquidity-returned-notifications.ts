@@ -21,10 +21,7 @@ export const createLiquidityReturnedNotifications = async (
     if (amount < 1 || liquidity.userId === withdrawer.id) continue
     const privateUser = await getPrivateUser(liquidity.userId)
     if (!privateUser) continue
-    const { sendToBrowser } = getNotificationDestinationsForUser(
-      privateUser,
-      'liquidity_returned'
-    )
+    const { sendToBrowser } = getNotificationDestinationsForUser(privateUser, 'liquidity_returned')
     if (!sendToBrowser) continue
     const notification: Notification = {
       id: `liquidity-returned-${liquidity.id}`,

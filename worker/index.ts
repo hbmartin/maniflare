@@ -6,9 +6,7 @@ export { Realtime, WriteCoordinator } from './durable-objects'
 export { JobWorkflow } from './background'
 
 export default {
-  fetch: createFetchHandler(() =>
-    import('open-next-worker').then((module) => module.default)
-  ),
+  fetch: createFetchHandler(() => import('open-next-worker').then((module) => module.default)),
   scheduled,
   queue,
 } satisfies ExportedHandler<Env>

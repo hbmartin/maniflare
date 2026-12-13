@@ -40,8 +40,7 @@ export function MyInvitations(props: {
     'desc'
   )
 
-  if (!items.length)
-    return <p className="text-ink-500 py-4">You haven't invited anyone yet.</p>
+  if (!items.length) return <p className="text-ink-500 py-4">You haven't invited anyone yet.</p>
 
   return (
     <Col className="divide-ink-200 divide-y">
@@ -76,13 +75,10 @@ function MyInvitationRow(props: {
   const resend = () =>
     act(async () => {
       try {
-        return deliveryMessage(
-          await api('resend-my-invitation', { id: invitation.id })
-        )
+        return deliveryMessage(await api('resend-my-invitation', { id: invitation.id }))
       } catch (error) {
         const retryAt = retryAtFrom(error)
-        if (retryAt)
-          return `You can resend at ${new Date(retryAt).toLocaleString()}.`
+        if (retryAt) return `You can resend at ${new Date(retryAt).toLocaleString()}.`
         throw error
       }
     })
@@ -95,12 +91,7 @@ function MyInvitationRow(props: {
       {status === 'pending' && (
         <>
           {canResend && (
-            <Button
-              size="xs"
-              color="gray-outline"
-              disabled={busy}
-              onClick={resend}
-            >
+            <Button size="xs" color="gray-outline" disabled={busy} onClick={resend}>
               Re-send
             </Button>
           )}
@@ -122,10 +113,7 @@ function MyInvitationRow(props: {
   )
 }
 
-function MyNominationRow(props: {
-  nomination: InvitationNomination
-  onChange: () => void
-}) {
+function MyNominationRow(props: { nomination: InvitationNomination; onChange: () => void }) {
   const { nomination, onChange } = props
   const status = nominationStatus(nomination)
   const { busy, message, act } = useRowAction(onChange)

@@ -1,7 +1,4 @@
-import {
-  canLogABTestExposure,
-  getDeterministicABTestVariant,
-} from 'common/ab-test'
+import { canLogABTestExposure, getDeterministicABTestVariant } from 'common/ab-test'
 import { track } from 'web/lib/service/analytics'
 import { useEffectCheckEquality } from './use-effect-check-equality'
 import { useState } from 'react'
@@ -19,9 +16,7 @@ export type ABTestAssignment<T extends string> = {
 export const isABTestAssignmentCurrent = (assignmentKey?: string) => {
   if (!assignmentKey) return true
   const userId = getSignedInUserId()
-  return userId
-    ? assignmentKey === `user:${userId}`
-    : assignmentKey.startsWith('device:')
+  return userId ? assignmentKey === `user:${userId}` : assignmentKey.startsWith('device:')
 }
 
 type ABTestOptions<T extends string> = {
@@ -36,9 +31,7 @@ export const useABTestAssignment = <T extends string>(
   variants: readonly T[],
   options?: ABTestOptions<T>
 ) => {
-  const [assignment, setAssignment] = useState<
-    ABTestAssignment<T> | undefined
-  >()
+  const [assignment, setAssignment] = useState<ABTestAssignment<T> | undefined>()
   const isReady = options?.isReady ?? true
 
   useEffectCheckEquality(() => {
@@ -58,10 +51,7 @@ export const useABTestAssignment = <T extends string>(
 
     // track() attributes the exposure to the signed-in User, who may not be
     // known yet. Skip without caching then, so a later run logs it.
-    if (
-      !canLogABTestExposure(assignmentUnit, assignmentId, getSignedInUserId())
-    )
-      return
+    if (!canLogABTestExposure(assignmentUnit, assignmentId, getSignedInUserId())) return
 
     // Only track once per assignment unit per browser session. If somebody
     // signs into a different account without reloading, that is a new unit.
@@ -79,8 +69,7 @@ export const useABTestAssignment = <T extends string>(
 
   if (!isReady || !assignment) return undefined
   if (options?.userId) {
-    return assignment.assignmentUnit === 'user' &&
-      assignment.assignmentId === options.userId
+    return assignment.assignmentUnit === 'user' && assignment.assignmentId === options.userId
       ? assignment
       : undefined
   }

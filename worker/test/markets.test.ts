@@ -5,23 +5,8 @@ import type { Bet } from 'common/bet'
 import type { Contract, CPMMMultiContract } from 'common/contract'
 import type { ContractMetric } from 'common/contract-metric'
 import type { User } from 'common/user'
-import {
-  creatorOf,
-  DAY_MS,
-  HOUR_MS,
-  seedBet,
-  seedMarket,
-  seedMetric,
-} from './fixtures'
-import {
-  apiCall,
-  captureLogs,
-  json,
-  member,
-  operatorMember,
-  seed,
-  type Member,
-} from './helpers'
+import { creatorOf, DAY_MS, HOUR_MS, seedBet, seedMarket, seedMetric } from './fixtures'
+import { apiCall, captureLogs, json, member, operatorMember, seed, type Member } from './helpers'
 
 // The market-reads domain through the Worker: Markets, answers, bets,
 // positions, feeds, polls, views, follows, drafts and the edits that move no
@@ -181,13 +166,9 @@ describe('markets', () => {
         outcomeType: 'BINARY',
         probability: expect.any(Number),
       })
-      const bySlug = await json(
-        await apiCall(bob, 'slug/:slug', { slug: 'bin' })
-      )
+      const bySlug = await json(await apiCall(bob, 'slug/:slug', { slug: 'bin' }))
       expect(bySlug.id).toBe('bin')
-      const lite = await json(
-        await apiCall(bob, 'market/:id/lite', { id: 'bin' })
-      )
+      const lite = await json(await apiCall(bob, 'market/:id/lite', { id: 'bin' }))
       expect(lite.id).toBe('bin')
       expect(lite.description).toBeUndefined()
 
@@ -195,39 +176,24 @@ describe('markets', () => {
     })
 
     it('reads a Market as stored', async () => {
-      const contract = await json(
-        await apiCall(bob, 'get-contract', { contractId: 'multi' })
-      )
+      const contract = await json(await apiCall(bob, 'get-contract', { contractId: 'multi' }))
       expect(contract).toMatchObject({ id: 'multi', mechanism: 'cpmm-multi-1' })
       expect(contract.answers).toHaveLength(2)
-      const bySlug = await json(
-        await apiCall(bob, 'get-contract', { slug: contract.slug })
-      )
+      const bySlug = await json(await apiCall(bob, 'get-contract', { slug: contract.slug }))
       expect(bySlug).toMatchObject({ id: 'multi' })
-      await json(
-        await apiCall(bob, 'get-contract', { contractId: 'nope' }),
-        404
-      )
+      await json(await apiCall(bob, 'get-contract', { contractId: 'nope' }), 404)
       await json(await apiCall(bob, 'get-contract', { slug: 'nope' }), 404)
     })
 
     it('reads probabilities, now and over time', async () => {
-      const prob = await json(
-        await apiCall(bob, 'market/:id/prob', { id: 'bin' })
-      )
+      const prob = await json(await apiCall(bob, 'market/:id/prob', { id: 'bin' }))
       expect(prob.prob).toBeCloseTo(0.5)
-      const multiProb = await json(
-        await apiCall(bob, 'market/:id/prob', { id: 'multi' })
-      )
+      const multiProb = await json(await apiCall(bob, 'market/:id/prob', { id: 'multi' }))
       expect(Object.keys(multiProb.answerProbs)).toHaveLength(2)
 
-      const probs = await json(
-        await apiCall(bob, 'market-probs', { ids: ['bin', 'multi'] })
-      )
+      const probs = await json(await apiCall(bob, 'market-probs', { ids: ['bin', 'multi'] }))
       expect(probs.bin.prob).toBeCloseTo(0.5)
-      expect(Object.keys(probs.multi.answerProbs)).toEqual(
-        multi.answers.map((a) => a.id)
-      )
+      expect(Object.keys(probs.multi.answerProbs)).toEqual(multi.answers.map((a) => a.id))
 
       const step = HOUR_MS
       const start = Math.floor((now - DAY_MS) / step) * step
@@ -256,10 +222,7 @@ describe('markets', () => {
           contractId: 'multi',
         })
       )
-      expect(answers.map((a: { text: string }) => a.text)).toEqual([
-        'Red',
-        'Blue',
-      ])
+      expect(answers.map((a: { text: string }) => a.text)).toEqual(['Red', 'Blue'])
       const answer = await json(
         await apiCall(bob, 'answer/:answerId', {
           answerId: multi.answers[1].id,
@@ -279,39 +242,23 @@ describe('markets', () => {
       expect(ids).not.toContain('hidden')
       expect(ids.indexOf('poll')).toBeLessThan(ids.indexOf('bin'))
       // Paging: the Markets created before the given one.
-      const older = await json<Contract[]>(
-        await apiCall(bob, 'markets', { before: ids[0] })
-      )
+      const older = await json<Contract[]>(await apiCall(bob, 'markets', { before: ids[0] }))
       expect(older.map((c) => c.id)).toEqual(ids.slice(1))
 
-      const inTopic = await json<Contract[]>(
-        await apiCall(bob, 'markets', { groupId: 'g-sci' })
-      )
+      const inTopic = await json<Contract[]>(await apiCall(bob, 'markets', { groupId: 'g-sci' }))
       expect(inTopic.map((c) => c.id).sort()).toEqual(['bin', 'multi'])
 
-      const byCreator = await json<Contract[]>(
-        await apiCall(bob, 'markets', { userId: bob.id })
-      )
+      const byCreator = await json<Contract[]>(await apiCall(bob, 'markets', { userId: bob.id }))
       expect(byCreator).toEqual([])
     })
   })
 
   describe('bets and positions', () => {
     it('lists bets by market, User and answer', async () => {
-      const onBin = await json<Bet[]>(
-        await apiCall(bob, 'bets', { contractId: 'bin' })
-      )
-      expect(onBin.map((b) => b.id)).toEqual([
-        bets.order.id,
-        bets.no.id,
-        bets.yes.id,
-      ])
-      const bobs = await json<Bet[]>(
-        await apiCall(bob, 'bets', { userId: bob.id })
-      )
-      expect(bobs.map((b) => b.id).sort()).toEqual(
-        [bets.yes.id, bets.red.id, bets.order.id].sort()
-      )
+      const onBin = await json<Bet[]>(await apiCall(bob, 'bets', { contractId: 'bin' }))
+      expect(onBin.map((b) => b.id)).toEqual([bets.order.id, bets.no.id, bets.yes.id])
+      const bobs = await json<Bet[]>(await apiCall(bob, 'bets', { userId: bob.id }))
+      expect(bobs.map((b) => b.id).sort()).toEqual([bets.yes.id, bets.red.id, bets.order.id].sort())
       const onAnswer = await json<Bet[]>(
         await apiCall(bob, 'bets', {
           contractId: 'multi',
@@ -338,12 +285,8 @@ describe('markets', () => {
     // again with {} (bets) or [] (txns): text in an id must stay text.
     it('reads ids that look like SQL placeholders as text', async () => {
       for (const id of ['$1', '$100', '${toString}', '$(constructor)']) {
-        expect(
-          await json<Bet[]>(await apiCall(bob, 'bets', { userId: id }))
-        ).toEqual([])
-        expect(
-          await json<unknown[]>(await apiCall(bob, 'txns', { toId: id }))
-        ).toEqual([])
+        expect(await json<Bet[]>(await apiCall(bob, 'bets', { userId: id }))).toEqual([])
+        expect(await json<unknown[]>(await apiCall(bob, 'txns', { toId: id }))).toEqual([])
       }
     })
 
@@ -365,9 +308,7 @@ describe('markets', () => {
       expect(bettors[bets.yes.id]).toMatchObject({ username: 'bob' })
       expect(bettors[bets.no.id]).toMatchObject({ username: 'alice' })
 
-      const groups = await json(
-        await apiCall(bob, 'unique-bet-group-count', { contractId: 'bin' })
-      )
+      const groups = await json(await apiCall(bob, 'unique-bet-group-count', { contractId: 'bin' }))
       expect(groups).toEqual({ count: 1 })
     })
 
@@ -386,9 +327,7 @@ describe('markets', () => {
       const positions = await json<ContractMetric[]>(
         await apiCall(bob, 'market/:id/positions', { id: 'bin' })
       )
-      expect(positions.map((p) => p.userId).sort()).toEqual(
-        [alice.id, bob.id].sort()
-      )
+      expect(positions.map((p) => p.userId).sort()).toEqual([alice.id, bob.id].sort())
       const top = await json<ContractMetric[]>(
         await apiCall(bob, 'market/:id/positions', {
           id: 'bin',
@@ -408,14 +347,8 @@ describe('markets', () => {
           order: 'profit',
         })
       )
-      expect(result.contracts.map((c: Contract) => c.id)).toEqual([
-        'bin',
-        'multi',
-      ])
-      expect(Object.keys(result.metricsByContract).sort()).toEqual([
-        'bin',
-        'multi',
-      ])
+      expect(result.contracts.map((c: Contract) => c.id)).toEqual(['bin', 'multi'])
+      expect(Object.keys(result.metricsByContract).sort()).toEqual(['bin', 'multi'])
 
       const daily = await json(
         await apiCall(bob, 'get-daily-changed-metrics-and-contracts', {
@@ -426,13 +359,11 @@ describe('markets', () => {
       )
       expect(daily.balance).toBe(1000)
       // One row per market, though 'multi' has a metric per answer as well.
-      expect(
-        daily.manaMetrics.map((m: ContractMetric) => m.contractId).sort()
-      ).toEqual(['bin', 'multi'])
-      expect(daily.contracts.map((c: Contract) => c.id).sort()).toEqual([
+      expect(daily.manaMetrics.map((m: ContractMetric) => m.contractId).sort()).toEqual([
         'bin',
         'multi',
       ])
+      expect(daily.contracts.map((c: Contract) => c.id).sort()).toEqual(['bin', 'multi'])
       await json(
         await apiCall(alice, 'get-daily-changed-metrics-and-contracts', {
           userId: bob.id,
@@ -454,14 +385,10 @@ describe('markets', () => {
 
     it('previews a liquidity withdrawal from what the providers hold', async () => {
       const preview = await json(
-        await apiCall(
-          alice,
-          'market/:contractId/liquidity-withdrawal-preview',
-          {
-            contractId: 'bin',
-            amount: 10,
-          }
-        )
+        await apiCall(alice, 'market/:contractId/liquidity-withdrawal-preview', {
+          contractId: 'bin',
+          amount: 10,
+        })
       )
       // The creator's ante is all the liquidity, and a Market keeps a floor.
       expect(preview).toMatchObject({ ok: false, code: 'floor' })
@@ -477,9 +404,7 @@ describe('markets', () => {
 
   describe('feeds', () => {
     it('ranks open Markets by importance', async () => {
-      const feed = await json(
-        await apiCall(bob, 'get-feed', { userId: bob.id, limit: 10 })
-      )
+      const feed = await json(await apiCall(bob, 'get-feed', { userId: bob.id, limit: 10 }))
       const ids = feed.contracts.map((c: Contract) => c.id)
       expect(ids.slice(0, 3)).toEqual(['bin', 'multi', 'poll'])
       expect(ids).not.toContain('resolved')
@@ -495,21 +420,13 @@ describe('markets', () => {
     })
 
     it('mixes in recent activity', async () => {
-      const unified = await json(
-        await apiCall(bob, 'get-unified-feed', { userId: bob.id })
-      )
-      expect(unified.contracts.map((c: Contract) => c.id)).toEqual([
-        'bin',
-        'multi',
-        'poll',
-      ])
+      const unified = await json(await apiCall(bob, 'get-unified-feed', { userId: bob.id }))
+      expect(unified.contracts.map((c: Contract) => c.id)).toEqual(['bin', 'multi', 'poll'])
       expect(unified.activityBets.map((b: Bet) => b.id)).toEqual(
         expect.arrayContaining([bets.yes.id, bets.red.id])
       )
 
-      const activity = await json(
-        await apiCall(bob, 'get-site-activity', { minBetAmount: 10 })
-      )
+      const activity = await json(await apiCall(bob, 'get-site-activity', { minBetAmount: 10 }))
       expect(activity.bets.map((b: Bet) => b.id)).toEqual(
         expect.arrayContaining([bets.yes.id, bets.no.id, bets.red.id])
       )
@@ -539,9 +456,7 @@ describe('markets', () => {
           offset: 0,
         })
       )
-      expect(related.groupContracts.map((c: Contract) => c.id)).toEqual([
-        'multi',
-      ])
+      expect(related.groupContracts.map((c: Contract) => c.id)).toEqual(['multi'])
 
       const top = await json(await apiCall(bob, 'get-top-markets-yesterday'))
       expect(top.topByTraders.map((t: any) => t.contract.id)).toEqual(['bin'])
@@ -557,9 +472,7 @@ describe('markets', () => {
           voteId: yes.id,
         })
       )
-      const voters = await json(
-        await apiCall(alice, 'get-contract-voters', { contractId: 'poll' })
-      )
+      const voters = await json(await apiCall(alice, 'get-contract-voters', { contractId: 'poll' }))
       expect(voters).toEqual([
         expect.objectContaining({ id: bob.id, username: 'bob', isBot: false }),
       ])
@@ -575,13 +488,10 @@ describe('markets', () => {
     it('refuses votes once the poll has closed or resolved', async () => {
       const [yes] = (poll as any).options
       const setData = (path: string, value: unknown) =>
-        env.DB.prepare(
-          `update contracts set data = json_set(data, ?, json(?)) where id = 'poll'`
-        )
+        env.DB.prepare(`update contracts set data = json_set(data, ?, json(?)) where id = 'poll'`)
           .bind(path, JSON.stringify(value))
           .run()
-      const vote = () =>
-        apiCall(alice, 'cast-poll-vote', { contractId: 'poll', voteId: yes.id })
+      const vote = () => apiCall(alice, 'cast-poll-vote', { contractId: 'poll', voteId: yes.id })
 
       await setData('$.closeTime', Date.now() - 1000)
       await json(await vote(), 403)
@@ -630,9 +540,7 @@ describe('markets', () => {
     })
 
     it('records each request’s view on its own', async () => {
-      const before = await one(
-        `select view_count from contracts where id = 'multi'`
-      )
+      const before = await one(`select view_count from contracts where id = 'multi'`)
       const view = (who: Member) =>
         apiCall(who, 'record-contract-view', {
           userId: who.id,
@@ -684,9 +592,7 @@ describe('markets', () => {
           follow: true,
         })
       )
-      const watched = await json(
-        await apiCall(bob, 'get-watched-markets', { userId: bob.id })
-      )
+      const watched = await json(await apiCall(bob, 'get-watched-markets', { userId: bob.id }))
       expect(watched.contracts.map((c: Contract) => c.id)).toEqual(['multi'])
       expect(watched.totalCount).toBe(1)
       const searched = await json(
@@ -704,11 +610,8 @@ describe('markets', () => {
         })
       )
       expect(
-        (
-          await apiCall(bob, 'get-watched-markets', { userId: bob.id }).then(
-            (r) => json(r)
-          )
-        ).totalCount
+        (await apiCall(bob, 'get-watched-markets', { userId: bob.id }).then((r) => json(r)))
+          .totalCount
       ).toBe(0)
     })
   })
@@ -729,18 +632,14 @@ describe('markets', () => {
       const drafts = await json(await apiCall(alice, 'get-market-drafts'))
       expect(drafts).toHaveLength(1)
       expect(await json(await apiCall(bob, 'get-market-drafts'))).toEqual([])
-      await json(
-        await apiCall(alice, 'delete-market-draft', { id: drafts[0].id })
-      )
+      await json(await apiCall(alice, 'delete-market-draft', { id: drafts[0].id }))
       expect(await json(await apiCall(alice, 'get-market-drafts'))).toEqual([])
     })
   })
 
   describe('edits', () => {
     it('blocks and unblocks a Market for a User', async () => {
-      await json(
-        await apiCall(bob, 'market/:contractId/block', { contractId: 'poll' })
-      )
+      await json(await apiCall(bob, 'market/:contractId/block', { contractId: 'poll' }))
       const blocked = await one(
         `select data ->> '$.blockedContractIds' as ids
          from private_users where id = ?`,
@@ -761,9 +660,9 @@ describe('markets', () => {
           question: 'Will bin really happen?',
         })
       )
-      expect(
-        await one(`select question from contracts where id = 'bin'`)
-      ).toEqual({ question: 'Will bin really happen?' })
+      expect(await one(`select question from contracts where id = 'bin'`)).toEqual({
+        question: 'Will bin really happen?',
+      })
       await json(
         await apiCall(bob, 'market/:contractId/update', {
           contractId: 'bin',
@@ -781,9 +680,9 @@ describe('markets', () => {
           closeTime,
         })
       )
-      expect(
-        await one(`select close_time from contracts where id = 'bin'`)
-      ).toEqual({ close_time: closeTime })
+      expect(await one(`select close_time from contracts where id = 'bin'`)).toEqual({
+        close_time: closeTime,
+      })
     })
 
     it('edits an answer', async () => {
@@ -794,9 +693,9 @@ describe('markets', () => {
           text: 'Crimson',
         })
       )
-      expect(
-        await one(`select text from answers where id = ?`, multi.answers[0].id)
-      ).toEqual({ text: 'Crimson' })
+      expect(await one(`select text from answers where id = ?`, multi.answers[0].id)).toEqual({
+        text: 'Crimson',
+      })
     })
 
     it("doesn't edit another Market's answer through one's own", async () => {
@@ -814,9 +713,9 @@ describe('markets', () => {
         }),
         404
       )
-      expect(
-        await one(`select text from answers where id = ?`, multi.answers[0].id)
-      ).toEqual({ text: 'Crimson' })
+      expect(await one(`select text from answers where id = ?`, multi.answers[0].id)).toEqual({
+        text: 'Crimson',
+      })
     })
 
     it('adds and removes a chart annotation', async () => {
@@ -839,12 +738,8 @@ describe('markets', () => {
         }),
         403
       )
-      await json(
-        await apiCall(moddy, 'delete-chart-annotation', { id: annotation.id })
-      )
-      expect(
-        await all(`select id from chart_annotations where contract_id = 'bin'`)
-      ).toEqual([])
+      await json(await apiCall(moddy, 'delete-chart-annotation', { id: annotation.id }))
+      expect(await all(`select id from chart_annotations where contract_id = 'bin'`)).toEqual([])
     })
 
     it('rejects a chart annotation timestamp outside the Date range', async () => {
@@ -856,9 +751,7 @@ describe('markets', () => {
         }),
         400
       )
-      expect(
-        await all(`select id from chart_annotations where contract_id = 'bin'`)
-      ).toEqual([])
+      expect(await all(`select id from chart_annotations where contract_id = 'bin'`)).toEqual([])
     })
 
     it('links a Market to another and unlinks it', async () => {
@@ -868,9 +761,7 @@ describe('markets', () => {
           parentContractId: 'bin',
         })
       )
-      const links = await json(
-        await apiCall(bob, 'get-market-links', { contractId: 'bin' })
-      )
+      const links = await json(await apiCall(bob, 'get-market-links', { contractId: 'bin' }))
       expect(links).toMatchObject({
         parent: null,
         childCount: 1,
@@ -887,25 +778,16 @@ describe('markets', () => {
       )
       await json(await apiCall(alice, 'unlink-market', { contractId: 'multi' }))
       expect(
-        (
-          await json(
-            await apiCall(bob, 'get-market-links', { contractId: 'bin' })
-          )
-        ).childCount
+        (await json(await apiCall(bob, 'get-market-links', { contractId: 'bin' }))).childCount
       ).toBe(0)
     })
 
     it('deletes a Market resolved N/A', async () => {
-      await json(
-        await apiCall(alice, 'delete-market', { contractId: 'bin' }),
-        403
-      )
-      await json(
-        await apiCall(alice, 'delete-market', { contractId: 'resolved' })
-      )
-      expect(
-        await one(`select deleted from contracts where id = 'resolved'`)
-      ).toEqual({ deleted: 1 })
+      await json(await apiCall(alice, 'delete-market', { contractId: 'bin' }), 403)
+      await json(await apiCall(alice, 'delete-market', { contractId: 'resolved' }))
+      expect(await one(`select deleted from contracts where id = 'resolved'`)).toEqual({
+        deleted: 1,
+      })
     })
   })
 })

@@ -1,15 +1,5 @@
 import { ContractMetric, isSummary } from 'common/contract-metric'
-import {
-  cloneDeep,
-  Dictionary,
-  first,
-  groupBy,
-  min,
-  orderBy,
-  sum,
-  sumBy,
-  uniq,
-} from 'lodash'
+import { cloneDeep, Dictionary, first, groupBy, min, orderBy, sum, sumBy, uniq } from 'lodash'
 import { answerP } from './answer'
 import { Bet, LimitBet } from './bet'
 import {
@@ -39,11 +29,7 @@ export const calculatePayoutFromShares = (
   return yesShares * prob + noShares * (1 - prob)
 }
 
-export const computeInvestmentValueCustomProb = (
-  bets: Bet[],
-  contract: Contract,
-  p: number
-) => {
+export const computeInvestmentValueCustomProb = (bets: Bet[], contract: Contract, p: number) => {
   return sumBy(bets, (bet) => {
     if (!contract) return 0
     const { outcome, shares } = bet
@@ -93,38 +79,20 @@ export const computeBinaryCpmmElasticity = (
 
   const userIds = uniq(unfilledBets.map((b) => b.userId))
   // Assume all limit orders are good.
-  const userBalances = Object.fromEntries(
-    userIds.map((id) => [id, Number.MAX_SAFE_INTEGER])
-  )
+  const userBalances = Object.fromEntries(userIds.map((id) => [id, Number.MAX_SAFE_INTEGER]))
 
   const {
     cpmmState: { pool: poolY, p: pY },
-  } = computeFills(
-    cpmmState,
-    'YES',
-    betAmount,
-    undefined,
-    sortedBets,
-    userBalances
-  )
+  } = computeFills(cpmmState, 'YES', betAmount, undefined, sortedBets, userBalances)
   const resultYes = getCpmmProbability(poolY, pY)
 
   const {
     cpmmState: { pool: poolN, p: pN },
-  } = computeFills(
-    cpmmState,
-    'NO',
-    betAmount,
-    undefined,
-    sortedBets,
-    userBalances
-  )
+  } = computeFills(cpmmState, 'NO', betAmount, undefined, sortedBets, userBalances)
   const resultNo = getCpmmProbability(poolN, pN)
 
   // handle AMM overflow
-  const safeYes = Number.isFinite(resultYes)
-    ? Math.min(resultYes, 0.995)
-    : 0.995
+  const safeYes = Number.isFinite(resultYes) ? Math.min(resultYes, 0.995) : 0.995
   const safeNo = Number.isFinite(resultNo) ? Math.max(resultNo, 0.005) : 0.005
 
   return logit(safeYes) - logit(safeNo)
@@ -171,14 +139,8 @@ const computeMultiCpmmElasticity = (
       p: answerP(a),
       collectedFees: noFees,
     }
-    const unfilledBetsForAnswer = unfilledBets.filter(
-      (b) => b.answerId === a.id
-    )
-    return computeBinaryCpmmElasticity(
-      unfilledBetsForAnswer,
-      cpmmState,
-      betAmount
-    )
+    const unfilledBetsForAnswer = unfilledBets.filter((b) => b.answerId === a.id)
+    return computeBinaryCpmmElasticity(unfilledBetsForAnswer, cpmmState, betAmount)
   })
   return min(elasticities) ?? 1_000_000
 }
@@ -189,19 +151,14 @@ export const calculateMetricsByContractAndAnswer = (
   userId: string,
   currentMetrics: ContractMetric[]
 ) => {
-  const newMetrics = Object.entries(betsByContractId).flatMap(
-    ([contractId, bets]) => {
-      const contract: Contract = contractsById[contractId]
-      return calculateUserMetricsWithoutLoans(contract, bets, userId)
-    }
-  )
+  const newMetrics = Object.entries(betsByContractId).flatMap(([contractId, bets]) => {
+    const contract: Contract = contractsById[contractId]
+    return calculateUserMetricsWithoutLoans(contract, bets, userId)
+  })
   // Find loan amounts from current metrics and paste them into the new metrics
   return newMetrics.map((m) => {
     const currentMetric = currentMetrics.find(
-      (cm) =>
-        cm.contractId === m.contractId &&
-        cm.answerId == m.answerId &&
-        cm.userId === m.userId
+      (cm) => cm.contractId === m.contractId && cm.answerId == m.answerId && cm.userId === m.userId
     )
     return {
       ...m,
@@ -300,10 +257,7 @@ export const calculateUserMetricsWithNewBetsOnly = (
       const freeLoanRatio = um.loan / totalCurrentLoan
       const marginLoanRatio = (um.marginLoan ?? 0) / totalCurrentLoan
       newLoan = Math.max(0, um.loan - repayment * freeLoanRatio)
-      newMarginLoan = Math.max(
-        0,
-        (um.marginLoan ?? 0) - repayment * marginLoanRatio
-      )
+      newMarginLoan = Math.max(0, (um.marginLoan ?? 0) - repayment * marginLoanRatio)
     } else {
       // No existing loans - shouldn't happen but handle gracefully
       newLoan = 0
@@ -314,17 +268,15 @@ export const calculateUserMetricsWithNewBetsOnly = (
     newLoan = um.loan + loanChange
   }
 
-  const hasShares = Object.values(totalShares).some(
-    (shares) => !floatingEqual(shares, 0)
-  )
+  const hasShares = Object.values(totalShares).some((shares) => !floatingEqual(shares, 0))
   const hasYesShares = (totalShares.YES ?? 0) >= 1
   const hasNoShares = (totalShares.NO ?? 0) >= 1
   const soldOut = !hasNoShares && !hasYesShares
   const maxSharesOutcome = soldOut
     ? null
     : (totalShares.NO ?? 0) > (totalShares.YES ?? 0)
-    ? 'NO'
-    : 'YES'
+      ? 'NO'
+      : 'YES'
   const lastBet = orderBy(newBets, (b) => b.createdTime, 'desc')[0]
   // Calculate payout from both YES and NO shares - they can be redeemed together for 1 mana each
   const payout = calculatePayoutFromShares(totalShares, lastBet.probAfter)
@@ -360,16 +312,14 @@ export const calculateUserMetricsWithNewBetsOnly = (
     totalSpent,
     payout: floatingEqual(payout, 0) ? 0 : payout,
     totalAmountSold: floatingEqual(totalAmountSold, 0) ? 0 : totalAmountSold,
-    totalAmountInvested: floatingEqual(totalAmountInvested, 0)
-      ? 0
-      : totalAmountInvested,
+    totalAmountInvested: floatingEqual(totalAmountInvested, 0) ? 0 : totalAmountInvested,
     profit,
     profitPercent,
   }
 }
 
 export const calculateProfitMetricsAtProbOrCancel = <
-  T extends Omit<ContractMetric, 'id'> | ContractMetric
+  T extends Omit<ContractMetric, 'id'> | ContractMetric,
 >(
   newState: number | 'CANCEL',
   um: T
@@ -382,12 +332,8 @@ export const calculateProfitMetricsAtProbOrCancel = <
     profit: previousProfit,
   } = um
   // Calculate payout from both YES and NO shares - they can be redeemed together for 1 mana each
-  const payout =
-    newState === 'CANCEL'
-      ? invested
-      : calculatePayoutFromShares(totalShares, newState)
-  const profit =
-    newState === 'CANCEL' ? 0 : payout + totalAmountSold - totalAmountInvested
+  const payout = newState === 'CANCEL' ? invested : calculatePayoutFromShares(totalShares, newState)
+  const profit = newState === 'CANCEL' ? 0 : payout + totalAmountSold - totalAmountInvested
   const profitPercent = floatingEqual(totalAmountInvested, 0)
     ? 0
     : (profit / totalAmountInvested) * 100
@@ -412,31 +358,22 @@ export const calculateAnswerMetricsWithNewBetsOnly = (
   return Object.entries(betsByUser).flatMap(([userId, bets]) => {
     // If it's a multi market, we need to summarize the stats for the null answer
     const oldSummary = cloneDeep(
-      userMetrics.find(
-        (m) =>
-          isSummary(m) && m.userId === userId && m.contractId === contractId
-      )
+      userMetrics.find((m) => isSummary(m) && m.userId === userId && m.contractId === contractId)
     )
     const userBetsByAnswer = groupBy(bets, 'answerId')
-    const newMetrics = Object.entries(userBetsByAnswer).map(
-      ([answerIdString, bets]) => {
-        const answerId = answerIdString === 'undefined' ? null : answerIdString
-        const oldMetric = userMetrics.find(
-          (m) =>
-            m.answerId === answerId &&
-            m.userId === userId &&
-            m.contractId === contractId
-        )
-        if (oldSummary && oldMetric && isMultiMarket) {
-          // Subtract the old stats from the old summary metric
-          applyMetricToSummary(oldMetric, oldSummary, false)
-        }
-        const userMetric =
-          oldMetric ?? getDefaultMetric(userId, contractId, answerId)
-
-        return calculateUserMetricsWithNewBetsOnly(bets, userMetric)
+    const newMetrics = Object.entries(userBetsByAnswer).map(([answerIdString, bets]) => {
+      const answerId = answerIdString === 'undefined' ? null : answerIdString
+      const oldMetric = userMetrics.find(
+        (m) => m.answerId === answerId && m.userId === userId && m.contractId === contractId
+      )
+      if (oldSummary && oldMetric && isMultiMarket) {
+        // Subtract the old stats from the old summary metric
+        applyMetricToSummary(oldMetric, oldSummary, false)
       }
-    )
+      const userMetric = oldMetric ?? getDefaultMetric(userId, contractId, answerId)
+
+      return calculateUserMetricsWithNewBetsOnly(bets, userMetric)
+    })
     if (!isMultiMarket) {
       return newMetrics
     }
@@ -483,9 +420,7 @@ const defaultTimeScaleValues = {
 }
 
 // We could do this all in the database trigger, but the logic gets hairy
-export const applyMetricToSummary = <
-  T extends Omit<ContractMetric, 'id'> | ContractMetric
->(
+export const applyMetricToSummary = <T extends Omit<ContractMetric, 'id'> | ContractMetric>(
   metric: T,
   summary: T,
   add: boolean
@@ -524,8 +459,7 @@ export const applyMetricToSummary = <
           prevValue: s.prevValue + sign * m.prevValue,
           value: s.value + sign * m.value,
         }
-        const profitPercent =
-          update.invested === 0 ? 0 : (update.profit / update.invested) * 100
+        const profitPercent = update.invested === 0 ? 0 : (update.profit / update.invested) * 100
         return [timeScale, { ...update, profitPercent }]
       })
     )
@@ -558,17 +492,12 @@ export const calculateUpdatedMetricsForContracts = (
     metricsByContract[contractId] = Object.entries(metricsByUser).flatMap(
       ([userId, userMetrics]) => {
         if (contract.mechanism === 'cpmm-1') {
-          const state =
-            contract.resolution === 'CANCEL' ? 'CANCEL' : contract.prob
+          const state = contract.resolution === 'CANCEL' ? 'CANCEL' : contract.prob
           // For binary markets, update metrics with current probability
           const metric = first(userMetrics)
-          return metric
-            ? [calculateProfitMetricsAtProbOrCancel(state, metric)]
-            : []
+          return metric ? [calculateProfitMetricsAtProbOrCancel(state, metric)] : []
         } else if (isMultiCpmm(contract)) {
-          const oldSummary = useIncludedSummaryMetric
-            ? userMetrics.find(isSummary)
-            : undefined
+          const oldSummary = useIncludedSummaryMetric ? userMetrics.find(isSummary) : undefined
           // For multiple choice markets, update each answer's metrics and compute summary per user
           const answerMetrics = userMetrics.filter((m) => !isSummary(m))
 
@@ -576,14 +505,13 @@ export const calculateUpdatedMetricsForContracts = (
             const answer = contract.answers.find((a) => a.id === m.answerId)
             if (answer) {
               const state =
-                contract.resolution === 'CANCEL' ||
-                answer.resolution === 'CANCEL'
+                contract.resolution === 'CANCEL' || answer.resolution === 'CANCEL'
                   ? 'CANCEL'
                   : answer.resolution === 'YES'
-                  ? 1
-                  : answer.resolution === 'NO'
-                  ? 0
-                  : answer.prob
+                    ? 1
+                    : answer.resolution === 'NO'
+                      ? 0
+                      : answer.prob
 
               if (oldSummary) {
                 // Subtract the old stats from the old summary metric
@@ -596,13 +524,10 @@ export const calculateUpdatedMetricsForContracts = (
 
           const defaultMetric = getDefaultMetric(userId, contractId, null)
           const summaryMetric =
-            (useIncludedSummaryMetric
-              ? userMetrics.find(isSummary)
-              : defaultMetric) ?? defaultMetric
+            (useIncludedSummaryMetric ? userMetrics.find(isSummary) : defaultMetric) ??
+            defaultMetric
 
-          updatedAnswerMetrics.forEach((m) =>
-            applyMetricToSummary(m, summaryMetric, true)
-          )
+          updatedAnswerMetrics.forEach((m) => applyMetricToSummary(m, summaryMetric, true))
 
           return [...updatedAnswerMetrics, summaryMetric]
         }
@@ -661,9 +586,7 @@ export const calculateMetricsFromProbabilityChanges = (
 
       const profit = valueChange
       const invested =
-        totalAmountInvested > 0
-          ? totalAmountInvested
-          : Math.abs(totalAmountInvested) || 1
+        totalAmountInvested > 0 ? totalAmountInvested : Math.abs(totalAmountInvested) || 1
       const profitPercent = (profit / invested) * 100
 
       return {

@@ -36,10 +36,7 @@ export function LeagueFeed(props: { season: number; cohort: string }) {
           const prevContractTheSame = prevItem?.contractId === item.contractId
 
           return (
-            <Col
-              key={item.id}
-              className={clsx('gap-2', prevContractTheSame ? 'pt-2' : 'pt-4')}
-            >
+            <Col key={item.id} className={clsx('gap-2', prevContractTheSame ? 'pt-2' : 'pt-4')}>
               {!prevContractTheSame && <ContractMention contract={contract} />}
               {'amount' in item ? (
                 <FeedBet

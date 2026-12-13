@@ -1,7 +1,4 @@
-import {
-  PersistentBackend,
-  usePersistentState,
-} from 'client-common/hooks/use-persistent-state'
+import { PersistentBackend, usePersistentState } from 'client-common/hooks/use-persistent-state'
 
 export { isFunction } from 'client-common/hooks/use-persistent-state'
 
@@ -27,12 +24,7 @@ const isBrowser = typeof window !== 'undefined'
  * it was. Each component keeps its own copy.
  */
 export const usePersistentInMemoryState = <T>(initialValue: T, key: string) => {
-  const [state, setState] = usePersistentState(
-    initialValue,
-    key,
-    memoryBackend,
-    isBrowser
-  )
+  const [state, setState] = usePersistentState(initialValue, key, memoryBackend, isBrowser)
   return [state, setState] as const
 }
 

@@ -41,8 +41,7 @@ export const JOB_FUNCTIONS: Record<JobName, JobFn> = {
   'update-league': () => updateLeague(),
   'update-contract-metrics': () => updateContractMetricsCore(false),
   'group-importance-score': () => calculateGroupImportanceScore(),
-  'send-contract-movement-notifications': () =>
-    sendMarketMovementNotifications(false),
+  'send-contract-movement-notifications': () => sendMarketMovementNotifications(false),
   'auto-award-bounty': autoAwardBounty,
   'update-creator-metrics': updateCreatorMetricsCore,
   'send-market-close-emails': sendMarketCloseEmails,

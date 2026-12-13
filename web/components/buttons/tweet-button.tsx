@@ -25,9 +25,7 @@ export function TweetButton(props: { tweetText: string; className?: string }) {
 }
 
 function getTweetHref(tweetText: string) {
-  return `https://twitter.com/intent/tweet?text=${encodeURIComponent(
-    tweetText ?? ''
-  )}`
+  return `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText ?? '')}`
 }
 
 export const getPositionTweet = (
@@ -40,21 +38,12 @@ export const getPositionTweet = (
   const prob = formatPercent(position > 0 ? p : 1 - p)
   const side = position > 0 ? 'greater' : 'less'
 
-  return `I'm predicting there's a ${side} than ${prob} chance. ${getShareUrl(
-    contract,
-    username
-  )}`
+  return `I'm predicting there's a ${side} than ${prob} chance. ${getShareUrl(contract, username)}`
 }
 
-export const getWinningTweet = (
-  profit: number,
-  contract: Contract,
-  username: string
-) => {
-  return `I ${profit >= 0 ? 'won' : 'lost'} M$${formatMoneyNumberUSLocale(
-    profit
-  ).replace('-', '')} trading on\n'${contract.question}'! ${getShareUrl(
-    contract,
-    username
-  )}`
+export const getWinningTweet = (profit: number, contract: Contract, username: string) => {
+  return `I ${profit >= 0 ? 'won' : 'lost'} M$${formatMoneyNumberUSLocale(profit).replace(
+    '-',
+    ''
+  )} trading on\n'${contract.question}'! ${getShareUrl(contract, username)}`
 }

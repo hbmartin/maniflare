@@ -60,13 +60,11 @@ export function apiCall(
     return encodeURIComponent(String(value))
   })
   const cookie = who?.cookie
-  if (method !== 'GET')
-    return call(`/api/${path}`, { cookie, method, body: rest })
+  if (method !== 'GET') return call(`/api/${path}`, { cookie, method, body: rest })
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(rest)) {
     if (value === undefined) continue
-    if (Array.isArray(value))
-      for (const item of value) query.append(`${key}[]`, String(item))
+    if (Array.isArray(value)) for (const item of value) query.append(`${key}[]`, String(item))
     else query.set(key, String(value))
   }
   const qs = query.toString()
@@ -74,10 +72,7 @@ export function apiCall(
 }
 
 /** The response body, after checking its status. */
-export async function json<T = any>(
-  response: Response,
-  status = 200
-): Promise<T> {
+export async function json<T = any>(response: Response, status = 200): Promise<T> {
   const body = await response.text()
   expect(response.status, body).toBe(status)
   return JSON.parse(body)
@@ -184,9 +179,7 @@ export async function member(
     })
   )
   const cookie = await signIn(email)
-  const { user } = await json(
-    await call('/api/createuser', { cookie, body: { username } })
-  )
+  const { user } = await json(await call('/api/createuser', { cookie, body: { username } }))
   return { id: user.id, username: user.username, cookie }
 }
 
@@ -197,6 +190,5 @@ export async function seed(
 ) {
   const list = Array.isArray(rows) ? rows : [rows]
   const statements = insertSql(table, list)
-  if (statements.length)
-    await env.DB.batch(statements.map((sql) => env.DB.prepare(sql)))
+  if (statements.length) await env.DB.batch(statements.map((sql) => env.DB.prepare(sql)))
 }

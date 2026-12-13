@@ -19,8 +19,9 @@ export const getUserPortfolioInternal = async (userId: string) => {
 
   const pg = createSupabaseDirectClient()
   const startTime = Date.now()
-  const { metrics, contracts, answers } =
-    await getUnresolvedContractMetricsContractsAnswers(pg, [userId])
+  const { metrics, contracts, answers } = await getUnresolvedContractMetricsContractsAnswers(pg, [
+    userId,
+  ])
   log(`Loaded ${metrics.length} metrics.`)
   log(`Loaded ${contracts.length} contracts and ${answers.length} answers.`)
 
@@ -32,21 +33,13 @@ export const getUserPortfolioInternal = async (userId: string) => {
     ;(contractsById[contractId] as CPMMMultiContract).answers = answers
   }
 
-  const newPortfolio = calculateNewPortfolioMetricsWithContractMetrics(
-    user,
-    contractsById,
-    metrics
-  )
+  const newPortfolio = calculateNewPortfolioMetricsWithContractMetrics(user, contractsById, metrics)
   const { investmentValue, loanTotal } = newPortfolio
 
-  const dayAgoPortfolio = first(
-    await getPortfolioHistory(userId, Date.now() - DAY_MS, 1, pg)
-  )
+  const dayAgoPortfolio = first(await getPortfolioHistory(userId, Date.now() - DAY_MS, 1, pg))
 
   const dayAgoProfit = dayAgoPortfolio
-    ? dayAgoPortfolio.balance +
-      dayAgoPortfolio.investmentValue -
-      dayAgoPortfolio.totalDeposits
+    ? dayAgoPortfolio.balance + dayAgoPortfolio.investmentValue - dayAgoPortfolio.totalDeposits
     : 0
 
   log(

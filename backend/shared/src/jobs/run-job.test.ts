@@ -1,11 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 import { MINUTE_MS } from 'common/util/time'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import { JobDeferredError } from './budget'
 import {
   claimSlot,
@@ -94,24 +90,18 @@ describeSqlite('scheduled job runs', () => {
           release = resolve
         })
     )
-    const workflow = { create } as unknown as Parameters<
-      typeof startManualJobWorkflow
-    >[0]
+    const workflow = { create } as unknown as Parameters<typeof startManualJobWorkflow>[0]
     await t.run(async () => {
       const first = startManualJobWorkflow(workflow, 'unban-users')
       await new Promise((resolve) => setTimeout(resolve, 0))
-      await expect(
-        startManualJobWorkflow(workflow, 'unban-users')
-      ).rejects.toMatchObject({ code: 409 })
+      await expect(startManualJobWorkflow(workflow, 'unban-users')).rejects.toMatchObject({
+        code: 409,
+      })
       expect(create).toHaveBeenCalledTimes(1)
       release()
       const owner = await first
-      expect(
-        await runJob('unban-users', async () => {}, { owner, reserved: true })
-      ).toBe('done')
-      expect(
-        await runJob('unban-users', async () => {}, { owner, reserved: true })
-      ).toBe('busy')
+      expect(await runJob('unban-users', async () => {}, { owner, reserved: true })).toBe('done')
+      expect(await runJob('unban-users', async () => {}, { owner, reserved: true })).toBe('busy')
     })
   })
 
@@ -136,9 +126,7 @@ describeSqlite('scheduled job runs', () => {
     await t.run(async () => {
       // Another run is still kept out.
       expect(await runJob('unban-users', async () => {})).toBe('busy')
-      expect(
-        await runJob('unban-users', async () => {}, { owner: 'other' })
-      ).toBe('busy')
+      expect(await runJob('unban-users', async () => {}, { owner: 'other' })).toBe('busy')
       // The retry runs it.
       expect(
         await runJob('unban-users', async () => {}, {
@@ -215,9 +203,7 @@ describeSqlite('scheduled job runs', () => {
         last_error: '3 left for the next run',
       })
       expect(error).not.toHaveBeenCalled()
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('[unban-users] Deferred.')
-      )
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('[unban-users] Deferred.'))
     } finally {
       warn.mockRestore()
       error.mockRestore()

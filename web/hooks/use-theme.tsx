@@ -1,12 +1,6 @@
 'use client'
 import { usePersistentLocalState } from './use-persistent-local-state'
-import {
-  createContext,
-  ReactNode,
-  useContext,
-  useEffect,
-  useCallback,
-} from 'react'
+import { createContext, ReactNode, useContext, useEffect, useCallback } from 'react'
 
 type theme_option = 'light' | 'dark' | 'auto'
 
@@ -35,10 +29,7 @@ export const useTheme = () => {
 // Without 2, there is a flash of light theme when tailwind stylesheet loads, before the react hooks run.
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [themeState, setThemeState] = usePersistentLocalState<theme_option>(
-    'auto',
-    'theme'
-  )
+  const [themeState, setThemeState] = usePersistentLocalState<theme_option>('auto', 'theme')
 
   const reRenderTheme = useCallback(() => {
     const theme = themeState

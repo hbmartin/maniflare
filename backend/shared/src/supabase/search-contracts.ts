@@ -6,11 +6,7 @@ import { buildArray, filterDefined } from 'common/util/array'
 import { ftsQuery, searchWords, withoutStopwords } from 'shared/helpers/search'
 import { NOW_MS } from 'shared/db/sql'
 import { DAY_MS, HOUR_MS } from 'common/util/time'
-import {
-  SearchSort,
-  SearchSortDirection,
-  SearchSortValue,
-} from 'shared/helpers/search-pagination'
+import { SearchSort, SearchSortDirection, SearchSortValue } from 'shared/helpers/search-pagination'
 import { getContractPrivacyWhereSQLFilter } from 'shared/supabase/contracts'
 import {
   from,
@@ -131,11 +127,7 @@ export function getSearchContractSQL(
   const isUrl = term.startsWith(instanceOrigin() + '/')
   if (isUrl) {
     const slug = term.split('/').pop()
-    return renderSql(
-      baseQuery,
-      groupsFilter,
-      where('contracts.slug = $1', [slug])
-    )
+    return renderSql(baseQuery, groupsFilter, where('contracts.slug = $1', [slug]))
   }
 
   if (!term) return renderSql(baseQuery, groupsFilter)
@@ -147,24 +139,17 @@ export function getSearchContractSQL(
   const significant = withoutStopwords(words)
   const match = (query: string, table = 'contracts_fts') =>
     query
-      ? where(
-          `contracts.id in (select contract_id from ${table} where ${table} match $1)`,
-          [query]
-        )
+      ? where(`contracts.id in (select contract_id from ${table} where ${table} match $1)`, [query])
       : where('0')
 
   return renderSql(
     baseQuery,
     groupsFilter,
     searchType === 'answer' && match(ftsQuery(significant), 'answers_fts'),
-    searchType === 'prefix' &&
-      match(ftsQuery(significant, { prefix: true, column: 'question' })),
-    searchType === 'without-stopwords' &&
-      match(ftsQuery(significant, { column: 'question' })),
-    searchType === 'with-stopwords' &&
-      match(ftsQuery(words, { prefix: true, column: 'question' })),
-    searchType === 'description' &&
-      match(ftsQuery(significant, { column: 'description' }))
+    searchType === 'prefix' && match(ftsQuery(significant, { prefix: true, column: 'question' })),
+    searchType === 'without-stopwords' && match(ftsQuery(significant, { column: 'question' })),
+    searchType === 'with-stopwords' && match(ftsQuery(words, { prefix: true, column: 'question' })),
+    searchType === 'description' && match(ftsQuery(significant, { column: 'description' }))
   )
 }
 
@@ -178,16 +163,7 @@ function getSearchContractWhereSQL(args: {
   liquidity?: number
   hasBets?: string
 }) {
-  const {
-    filter,
-    sort,
-    contractType,
-    creatorId,
-    uid,
-    hideStonks,
-    liquidity,
-    hasBets,
-  } = args
+  const { filter, sort, contractType, creatorId, uid, hideStonks, liquidity, hasBets } = args
   type FilterSQL = Record<string, string>
   const closingWithin = (days: number) =>
     `close_time > ${NOW_MS} AND close_time < ${NOW_MS} + ${
@@ -208,32 +184,26 @@ function getSearchContractWhereSQL(args: {
     contractType === 'ALL'
       ? ''
       : contractType === 'MULTIPLE_CHOICE'
-      ? `outcome_type = 'FREE_RESPONSE' OR outcome_type = 'MULTIPLE_CHOICE'`
-      : contractType === 'DEPENDENT_MULTIPLE_CHOICE'
-      ? `outcome_type = 'MULTIPLE_CHOICE' AND coalesce(contracts.data ->> '$.shouldAnswersSumToOne', 1) = 1`
-      : contractType === 'INDEPENDENT_MULTIPLE_CHOICE'
-      ? `outcome_type = 'MULTIPLE_CHOICE' AND coalesce(contracts.data ->> '$.shouldAnswersSumToOne', 1) = 0`
-      : contractType === 'PSEUDO_NUMERIC'
-      ? `outcome_type = 'PSEUDO_NUMERIC' OR outcome_type = 'NUMBER' OR outcome_type = 'MULTI_NUMERIC'`
-      : `outcome_type = '${contractType}'`
+        ? `outcome_type = 'FREE_RESPONSE' OR outcome_type = 'MULTIPLE_CHOICE'`
+        : contractType === 'DEPENDENT_MULTIPLE_CHOICE'
+          ? `outcome_type = 'MULTIPLE_CHOICE' AND coalesce(contracts.data ->> '$.shouldAnswersSumToOne', 1) = 1`
+          : contractType === 'INDEPENDENT_MULTIPLE_CHOICE'
+            ? `outcome_type = 'MULTIPLE_CHOICE' AND coalesce(contracts.data ->> '$.shouldAnswersSumToOne', 1) = 0`
+            : contractType === 'PSEUDO_NUMERIC'
+              ? `outcome_type = 'PSEUDO_NUMERIC' OR outcome_type = 'NUMBER' OR outcome_type = 'MULTI_NUMERIC'`
+              : `outcome_type = '${contractType}'`
 
-  const stonkFilter =
-    hideStonks && contractType !== 'STONK' ? `outcome_type != 'STONK'` : ''
+  const stonkFilter = hideStonks && contractType !== 'STONK' ? `outcome_type != 'STONK'` : ''
   const sortFilter =
     sort === 'close-date'
       ? `close_time > ${NOW_MS}`
       : sort === '24-hour-vol'
-      ? "contracts.data ->> '$.volume24Hours' > 0"
-      : sort === 'prob-50'
-      ? "outcome_type = 'BINARY' AND contracts.data ->> '$.prob' is not null"
-      : ''
-  const visibilitySQL = getContractPrivacyWhereSQLFilter(
-    uid,
-    'contracts.id',
-    creatorId
-  )
-  const answerLiquidity =
-    answerCostTiers[getTierIndexFromLiquidity(liquidity ?? 0)]
+        ? "contracts.data ->> '$.volume24Hours' > 0"
+        : sort === 'prob-50'
+          ? "outcome_type = 'BINARY' AND contracts.data ->> '$.prob' is not null"
+          : ''
+  const visibilitySQL = getContractPrivacyWhereSQLFilter(uid, 'contracts.id', creatorId)
+  const answerLiquidity = answerCostTiers[getTierIndexFromLiquidity(liquidity ?? 0)]
   const liquidityFilter = liquidity
     ? `(
     CASE
@@ -245,8 +215,7 @@ function getSearchContractWhereSQL(args: {
     : ''
   const deletedFilter = `deleted = false`
   // User bets filter
-  const userBetsWhere =
-    hasBets === '1' && uid && where('cm.user_id = $1', [uid])
+  const userBetsWhere = hasBets === '1' && uid && where('cm.user_id = $1', [uid])
 
   return [
     where(filterSQL[filter]),
@@ -353,8 +322,7 @@ export const sortFields: SortFields = {
   },
   'bounty-amount': {
     sql: "coalesce(contracts.data ->> '$.bountyLeft', -1)",
-    sortCallback: (c: Contract) =>
-      ('bountyLeft' in c ? c.bountyLeft : -1) ?? -1,
+    sortCallback: (c: Contract) => ('bountyLeft' in c ? c.bountyLeft : -1) ?? -1,
     order: 'DESC',
   },
   'prob-descending': {
@@ -377,8 +345,7 @@ export const sortFields: SortFields = {
   },
   'prob-50': {
     sql: "abs(contracts.data ->> '$.prob' - 0.5)",
-    sortCallback: (c: Contract) =>
-      Math.abs(((('prob' in c && c.prob) || 0) as number) - 0.5),
+    sortCallback: (c: Contract) => Math.abs(((('prob' in c && c.prob) || 0) as number) - 0.5),
     order: 'ASC',
   },
 }
@@ -415,17 +382,13 @@ export const getSearchSort = (sort: string): SearchSort => {
 }
 
 export const privateUserBlocksSql = (privateUser?: PrivateUser) => {
-  const {
-    blockedByUserIds,
-    blockedContractIds,
-    blockedUserIds,
-    blockedGroupSlugs,
-  } = privateUser ?? {
-    blockedByUserIds: [] as string[],
-    blockedContractIds: [] as string[],
-    blockedUserIds: [] as string[],
-    blockedGroupSlugs: [] as string[],
-  }
+  const { blockedByUserIds, blockedContractIds, blockedUserIds, blockedGroupSlugs } =
+    privateUser ?? {
+      blockedByUserIds: [] as string[],
+      blockedContractIds: [] as string[],
+      blockedUserIds: [] as string[],
+      blockedGroupSlugs: [] as string[],
+    }
   const blockedIds = blockedUserIds.concat(blockedByUserIds)
   const blockedGroupsQuery = renderSql(
     select('1'),
@@ -435,10 +398,8 @@ export const privateUserBlocksSql = (privateUser?: PrivateUser) => {
     where(`g.slug in ($1:list)`, [blockedGroupSlugs])
   )
   return buildArray(
-    blockedIds.length > 0 &&
-      where(`contracts.creator_id not in ($1:list)`, [blockedIds]),
-    blockedContractIds.length > 0 &&
-      where(`contracts.id not in ($1:list)`, [blockedContractIds]),
+    blockedIds.length > 0 && where(`contracts.creator_id not in ($1:list)`, [blockedIds]),
+    blockedContractIds.length > 0 && where(`contracts.id not in ($1:list)`, [blockedContractIds]),
     blockedGroupSlugs.length > 0 && where(`not exists (${blockedGroupsQuery})`)
   )
 }

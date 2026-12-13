@@ -1,9 +1,4 @@
-import {
-  CheckIcon,
-  EyeOffIcon,
-  LinkIcon,
-  TrashIcon,
-} from '@heroicons/react/solid'
+import { CheckIcon, EyeOffIcon, LinkIcon, TrashIcon } from '@heroicons/react/solid'
 import { Editor } from '@tiptap/core'
 import { BubbleMenu } from '@tiptap/react'
 import clsx from 'clsx'
@@ -58,17 +53,13 @@ export function FloatingFormatMenu(props: {
               <IconButton
                 icon={TypeIcon}
                 label="Toggle heading level 1"
-                onClick={() =>
-                  editor.chain().focus().toggleHeading({ level: 1 }).run()
-                }
+                onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
                 isActive={editor.isActive('heading', { level: 1 })}
               />
               <IconButton
                 icon={TypeIcon}
                 label="Toggle heading level 2"
-                onClick={() =>
-                  editor.chain().focus().toggleHeading({ level: 2 }).run()
-                }
+                onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
                 isActive={editor.isActive('heading', { level: 2 })}
                 className="!h-4"
               />
@@ -109,11 +100,7 @@ export function FloatingFormatMenu(props: {
             placeholder="Type or paste a link"
             onChange={(e) => setUrl(e.target.value)}
           />
-          <button
-            type="button"
-            aria-label="Save link"
-            onClick={() => (setLink(), setUrl(null))}
-          >
+          <button type="button" aria-label="Save link" onClick={() => (setLink(), setUrl(null))}>
             <CheckIcon className="h-5 w-5" />
           </button>
           <button
@@ -139,9 +126,7 @@ const IconButton = (props: {
   const { icon: Icon, onClick, isActive, className, label } = props
   return (
     <button onClick={onClick} type="button" aria-label={label}>
-      <Icon
-        className={clsx('h-5', isActive && 'text-primary-200', className)}
-      />
+      <Icon className={clsx('h-5', isActive && 'text-primary-200', className)} />
     </button>
   )
 }

@@ -1,9 +1,6 @@
 import { convertBet } from 'common/db/convert'
 import { APIError, type APIHandler } from './helpers/endpoint'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import { getContractIdFromSlug } from 'shared/supabase/contracts'
 import { getUserIdFromUsername } from 'shared/supabase/users'
 import { getBetsWithFilter } from 'shared/supabase/bets'
@@ -61,17 +58,14 @@ export const getBetsInternal = async (props: ValidatedAPIParams<'bets'>) => {
   }
   const pg = createSupabaseDirectClient()
   if (id) {
-    const bet = await pg.map(
-      `select * from contract_bets where bet_id = $1`,
-      [id],
-      (r) => (r ? convertBet(r) : undefined)
+    const bet = await pg.map(`select * from contract_bets where bet_id = $1`, [id], (r) =>
+      r ? convertBet(r) : undefined
     )
     return filterDefined(bet)
   }
 
   const userId = props.userId ?? (await getUserIdFromUsername(pg, username))
-  const contractId =
-    props.contractId ?? (await getContractIdFromSlug(pg, contractSlug))
+  const contractId = props.contractId ?? (await getContractIdFromSlug(pg, contractSlug))
 
   // mqp: this pagination approach is technically incorrect if multiple bets
   // have the exact same createdTime, but that's very unlikely
@@ -95,11 +89,9 @@ export const getBetsInternal = async (props: ValidatedAPIParams<'bets'>) => {
     beforeTime:
       beforeTime !== undefined && beforeBetTime !== undefined
         ? Math.min(beforeTime, beforeBetTime)
-        : beforeTime ?? beforeBetTime,
+        : (beforeTime ?? beforeBetTime),
     afterTime:
-      afterTime && afterBetTime
-        ? Math.max(afterTime, afterBetTime)
-        : afterTime ?? afterBetTime,
+      afterTime && afterBetTime ? Math.max(afterTime, afterBetTime) : (afterTime ?? afterBetTime),
     limit,
     order,
     kinds,
@@ -123,8 +115,7 @@ export const getBetsInternal = async (props: ValidatedAPIParams<'bets'>) => {
   return result
 }
 
-export const getBets: APIHandler<'bets'> = async (props) =>
-  getBetsInternal(props)
+export const getBets: APIHandler<'bets'> = async (props) => getBetsInternal(props)
 
 export const getBetPointsBetween: APIHandler<'bet-points'> = async (props) =>
   getBetsInternal({
@@ -143,9 +134,7 @@ async function getBetTime(pg: SupabaseDirectClient, id: string) {
 }
 
 const shouldCachePointsQuery = (props: ValidatedAPIParams<'bets'>) => {
-  return (
-    !!props.points && !props.count && !props.id && !props.before && !props.after
-  )
+  return !!props.points && !props.count && !props.id && !props.before && !props.after
 }
 
 const getPointsCacheKey = (props: ValidatedAPIParams<'bets'>) => {

@@ -116,11 +116,7 @@ if (sqliteAvailable)
         data: { id, userId: ME, amount: 25, createdTime: nextTime(), ...data },
       })
 
-    const bet = (
-      id: string,
-      contractId: string,
-      data: Record<string, unknown>
-    ) => {
+    const bet = (id: string, contractId: string, data: Record<string, unknown>) => {
       const createdTime = nextTime()
       return insert('contract_bets', {
         bet_id: id,
@@ -146,36 +142,17 @@ if (sqliteAvailable)
       await txn(`in-${round}`, ['friend', 'USER'], [ME, 'USER'], 'MANA_PAYMENT')
       await liquidity(`liq-${round}`, { contractId: 'mc', answerId: 'mc-a1' })
       await bet(`buy-${round}`, 'bin', {})
-      await txn(
-        `out-${round}`,
-        [ME, 'USER'],
-        ['friend', 'USER'],
-        'MANA_PAYMENT'
-      )
-      await txn(
-        `streak-${round}`,
-        ['BANK', 'BANK'],
-        [ME, 'USER'],
-        'BETTING_STREAK_BONUS'
-      )
+      await txn(`out-${round}`, [ME, 'USER'], ['friend', 'USER'], 'MANA_PAYMENT')
+      await txn(`streak-${round}`, ['BANK', 'BANK'], [ME, 'USER'], 'BETTING_STREAK_BONUS')
       await bet(`answer-buy-${round}`, 'mc', { answerId: 'mc-a2' })
-      await txn(
-        `payout-${round}`,
-        ['bin', 'CONTRACT'],
-        [ME, 'USER'],
-        'CONTRACT_RESOLUTION_PAYOUT'
-      )
+      await txn(`payout-${round}`, ['bin', 'CONTRACT'], [ME, 'USER'], 'CONTRACT_RESOLUTION_PAYOUT')
       await liquidity(`hidden-liq-${round}`, {
         contractId: 'hidden-mc',
         answerId: 'hidden-a0',
       })
-      await txn(
-        `subsidy-${round}`,
-        [ME, 'USER'],
-        ['mc', 'CONTRACT'],
-        'ADD_SUBSIDY',
-        { data: { answerId: 'mc-a0' } }
-      )
+      await txn(`subsidy-${round}`, [ME, 'USER'], ['mc', 'CONTRACT'], 'ADD_SUBSIDY', {
+        data: { answerId: 'mc-a0' },
+      })
       // Rows the log never shows.
       await liquidity(`no-contract-id-${round}`, {
         contractId: undefined,
@@ -198,12 +175,7 @@ if (sqliteAvailable)
         answerId: 'mc-a0',
         userId: 'other',
       })
-      await txn(
-        `unrelated-${round}`,
-        ['friend', 'USER'],
-        ['other', 'USER'],
-        'MANA_PAYMENT'
-      )
+      await txn(`unrelated-${round}`, ['friend', 'USER'], ['other', 'USER'], 'MANA_PAYMENT')
     }
     await txn('self-transfer', [ME, 'USER'], [ME, 'USER'], 'MANA_PAYMENT')
     // The ante, already shown by its txn, sits within 100 ms of the market.
@@ -398,16 +370,11 @@ describeSqlite('get-balance-changes', () => {
       answerText: 'Answer hidden-a0',
       contract: { question: 'Question hidden-mc', slug: 'hidden-mc' },
     })
-    const observer = await handler(
-      { userId: ME, after: 0, limit: 1000, offset: 0 },
-      'friend'
-    )
+    const observer = await handler({ userId: ME, after: 0, limit: 1000, offset: 0 }, 'friend')
     expect(keysOf(observer)).not.toContain('hidden-liq-0')
     // Others go by their username alone.
     expect(byKey.get('in-0')).toMatchObject({ user: { username: 'friend' } })
-    expect(Object.keys((byKey.get('in-0') as { user: object }).user)).toEqual([
-      'username',
-    ])
+    expect(Object.keys((byKey.get('in-0') as { user: object }).user)).toEqual(['username'])
     expect(byKey.get('payout-0')).toMatchObject({
       contract: { question: 'Question bin' },
     })
@@ -462,9 +429,7 @@ describeSqlite('get-balance-changes', () => {
     for (const filter of [{}, { changeType: 'MANA_PAYMENT' }]) {
       const full = await fullLog({ userId: ME, after: 0, ...filter })
       const keys = keysOf(full)
-      expect(keys.indexOf('sub-ms-z-earlier')).toBeLessThan(
-        keys.indexOf('sub-ms-a-later')
-      )
+      expect(keys.indexOf('sub-ms-z-earlier')).toBeLessThan(keys.indexOf('sub-ms-a-later'))
       const ties = keys.filter((k) => k.startsWith('tie-'))
       expect(ties).toHaveLength(30)
       expect(ties).toEqual([...ties].sort())
@@ -487,9 +452,7 @@ describeSqlite('get-balance-changes', () => {
 
   it('treats an empty changeType as no filter', async () => {
     const all = await fullLog({ userId: ME, after: 0 })
-    await expect(
-      fullLog({ userId: ME, after: 0, changeType: '' })
-    ).resolves.toEqual(all)
+    await expect(fullLog({ userId: ME, after: 0, changeType: '' })).resolves.toEqual(all)
     await expect(
       handler({ userId: ME, after: 0, changeType: '', limit: 3, offset: 4 })
     ).resolves.toEqual(all.slice(4, 7))

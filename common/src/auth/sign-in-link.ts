@@ -61,17 +61,12 @@ export function readSignInLink(hash: string): SignInLink | undefined {
   }
 }
 
-export function invitationSignInLink(
-  origin: string,
-  { email, token }: InvitationSignInLink
-) {
+export function invitationSignInLink(origin: string, { email, token }: InvitationSignInLink) {
   const params = new URLSearchParams({ email, [INVITATION_TOKEN_PARAM]: token })
   return `${origin}${SIGN_IN_PATH}#${params.toString()}`
 }
 
-export function readInvitationSignInLink(
-  hash: string
-): InvitationSignInLink | undefined {
+export function readInvitationSignInLink(hash: string): InvitationSignInLink | undefined {
   const params = new URLSearchParams(hash.replace(/^#/, ''))
   const email = params.get('email')?.trim()
   const token = params.get(INVITATION_TOKEN_PARAM)

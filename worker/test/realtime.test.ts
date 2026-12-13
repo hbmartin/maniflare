@@ -29,10 +29,7 @@ type Client = {
 const open: Client[] = []
 let txid = 0
 
-async function connect(
-  who: Member | null,
-  headers: Record<string, string> = {}
-) {
+async function connect(who: Member | null, headers: Record<string, string> = {}) {
   const response = await call('/ws', {
     cookie: who?.cookie,
     headers: { upgrade: 'websocket', ...headers },
@@ -119,15 +116,15 @@ describe('realtime', () => {
     const { client: other } = await connect(ann)
     const privateTopic = `user-unlisted-orders/${bob.id}`
     const publicTopic = `user/${bob.id}/orders`
-    expect(
-      await owner!.request({ type: 'subscribe', topics: [privateTopic] })
-    ).toMatchObject({ success: true })
-    expect(
-      await other!.request({ type: 'subscribe', topics: [privateTopic] })
-    ).toMatchObject({ success: false })
-    expect(
-      await other!.request({ type: 'subscribe', topics: [publicTopic] })
-    ).toMatchObject({ success: true })
+    expect(await owner!.request({ type: 'subscribe', topics: [privateTopic] })).toMatchObject({
+      success: true,
+    })
+    expect(await other!.request({ type: 'subscribe', topics: [privateTopic] })).toMatchObject({
+      success: false,
+    })
+    expect(await other!.request({ type: 'subscribe', topics: [publicTopic] })).toMatchObject({
+      success: true,
+    })
 
     await json(
       await apiCall(bob, 'bet', {
@@ -166,9 +163,7 @@ describe('realtime', () => {
     // Bob's new balance goes out on his public topic.
     const update = await client!.next(
       (m) =>
-        m.type === 'broadcast' &&
-        m.topic === `user/${bob.id}` &&
-        m.data.user.balance !== undefined
+        m.type === 'broadcast' && m.topic === `user/${bob.id}` && m.data.user.balance !== undefined
     )
     expect(update.data.user).toMatchObject({ id: bob.id, balance: 950 })
   })
@@ -217,9 +212,7 @@ describe('realtime', () => {
         enabled: false,
       })
     )
-    await bobs!.next(
-      (m) => m.type === 'broadcast' && m.topic === `private-user/${bob.id}`
-    )
+    await bobs!.next((m) => m.type === 'broadcast' && m.topic === `private-user/${bob.id}`)
     expect(broadcastsOn(client!, `private-user/${bob.id}`)).toEqual([])
   })
 
@@ -259,20 +252,15 @@ describe('realtime', () => {
     const cat = await member('cat', { startingMana: 100 })
     const { client } = await connect(cat)
     await client!.request({ type: 'subscribe', topics: ['global'] })
-    await json(
-      await apiCall(operator, 'admin-deactivate-user', { userId: cat.id })
-    )
+    await json(await apiCall(operator, 'admin-deactivate-user', { userId: cat.id }))
     const deadline = Date.now() + 3000
-    while (!client!.closed && Date.now() < deadline)
-      await new Promise((r) => setTimeout(r, 10))
+    while (!client!.closed && Date.now() < deadline) await new Promise((r) => setTimeout(r, 10))
     expect(client!.closed?.code).toBe(4001)
     // And they can't open another.
     const { response } = await connect(cat)
     expect(response.status).toBe(401)
 
-    await json(
-      await apiCall(operator, 'admin-reactivate-user', { userId: cat.id })
-    )
+    await json(await apiCall(operator, 'admin-reactivate-user', { userId: cat.id }))
     const cookie = await signIn('cat@example.test')
     const { client: session } = await connect({ ...cat, cookie })
     expect(await session!.request({ type: 'ping' })).toMatchObject({

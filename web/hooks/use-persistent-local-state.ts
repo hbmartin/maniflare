@@ -1,9 +1,6 @@
 import { usePersistentState } from 'client-common/hooks/use-persistent-state'
 import { useIsHydrated } from 'web/hooks/use-is-client'
-import {
-  immediateLocalBackend,
-  persistentLocalBackend,
-} from 'web/lib/util/persistent-local'
+import { immediateLocalBackend, persistentLocalBackend } from 'web/lib/util/persistent-local'
 
 export {
   getPersistentLocalState,

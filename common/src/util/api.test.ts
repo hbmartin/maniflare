@@ -8,9 +8,7 @@ describe('the URL of a call', () => {
   it("puts the path's params in and leaves the caller's params as they are", () => {
     const params = { contractId: 'market1', amount: 5 }
     const first = formatApiCall(path, params)
-    expect(first.url).toMatch(
-      /\/market\/market1\/liquidity-withdrawal-preview$/
-    )
+    expect(first.url).toMatch(/\/market\/market1\/liquidity-withdrawal-preview$/)
     expect(first.rest).toEqual({ amount: 5 })
     expect(params).toEqual({ contractId: 'market1', amount: 5 })
     // The same params again (a refresh) make the same URL.

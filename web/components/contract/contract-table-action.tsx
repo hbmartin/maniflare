@@ -1,9 +1,4 @@
-import {
-  Contract,
-  BinaryContract,
-  CPMMMultiContract,
-  isMultiCpmm,
-} from 'common/contract'
+import { Contract, BinaryContract, CPMMMultiContract, isMultiCpmm } from 'common/contract'
 import { User } from 'common/user'
 import { useState } from 'react'
 import { goToSignIn } from 'web/lib/auth/client'
@@ -59,12 +54,7 @@ const VoteButton = (props: { contract: Contract }) => {
           Vote
         </Button>
         {open && (
-          <Modal
-            open={open}
-            setOpen={setOpen}
-            size="md"
-            className={MODAL_CLASS}
-          >
+          <Modal open={open} setOpen={setOpen} size="md" className={MODAL_CLASS}>
             <PollPanel contract={props.contract} />
           </Modal>
         )}
@@ -95,9 +85,7 @@ export function BetButton(props: {
         <Button
           size="2xs"
           color={'indigo-outline'}
-          aria-label={`${capitalize(TRADE_TERM)} on ${
-            questionTitle ?? contract.question
-          }`}
+          aria-label={`${capitalize(TRADE_TERM)} on ${questionTitle ?? contract.question}`}
           aria-haspopup="dialog"
           onClick={(e) => {
             e.preventDefault()
@@ -174,12 +162,7 @@ export function ResolveButton(props: { contract: Contract }) {
           Resolve
         </Button>
         {open && (
-          <Modal
-            open={open}
-            setOpen={setOpen}
-            className={MODAL_CLASS}
-            size="md"
-          >
+          <Modal open={open} setOpen={setOpen} className={MODAL_CLASS} size="md">
             <SmallResolutionPanel contract={contract} setOpen={setOpen} />
           </Modal>
         )}
@@ -196,17 +179,9 @@ export function SmallResolutionPanel(props: {
   const { contract, setOpen } = props
   const outcomeType = contract.outcomeType
   return outcomeType === 'PSEUDO_NUMERIC' ? (
-    <NumericResolutionPanel
-      contract={contract}
-      onClose={() => setOpen(false)}
-      inModal
-    />
+    <NumericResolutionPanel contract={contract} onClose={() => setOpen(false)} inModal />
   ) : outcomeType === 'BINARY' ? (
-    <ResolutionPanel
-      contract={contract}
-      onClose={() => setOpen(false)}
-      inModal
-    />
+    <ResolutionPanel contract={contract} onClose={() => setOpen(false)} inModal />
   ) : outcomeType === 'MULTIPLE_CHOICE' && !contract.shouldAnswersSumToOne ? (
     <IndependentAnswersResolvePanel
       contract={contract as CPMMMultiContract}

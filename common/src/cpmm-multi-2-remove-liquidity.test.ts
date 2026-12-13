@@ -62,8 +62,7 @@ const outcomes = (pools: Pools) => {
   const total = sum(Object.values(split))
   return [...ids.map((id) => ({ [id]: 1 })), mapValues(split, (w) => w / total)]
 }
-const probs = (pools: Pools) =>
-  mapValues(pools, ({ pool, p }) => getCpmmProbability(pool, p))
+const probs = (pools: Pools) => mapValues(pools, ({ pool, p }) => getCpmmProbability(pool, p))
 
 // A seeded generator, so a failure can be reproduced.
 const rng = (seed: number) => () => {
@@ -76,34 +75,22 @@ const rng = (seed: number) => () => {
 // for them, burning the same fraction of everyone's shares
 // (getLiquidityWithdrawalPlan does this, and caps each part at its
 // provider's net; liquidity-withdrawal-plan.test.ts covers the caps).
-const uniformParts = (
-  rows: LiquidityProvision[],
-  amount: number,
-  value: number
-) => {
+const uniformParts = (rows: LiquidityProvision[], amount: number, value: number) => {
   const shares = getLiquiditySharesByUser(rows)
   const fraction = Math.min(1, amount / value)
   const valid = value > 0 && Number.isFinite(fraction) && fraction >= 0
-  return Object.entries(getLiquidityWithdrawalShares(rows, amount)).map(
-    ([userId, credit]) => ({
-      userId,
-      byShares: credit,
-      capped: false,
-      row: {
-        amount: -credit,
-        shares: -(valid ? (shares[userId] ?? 0) * fraction : NaN),
-      },
-    })
-  )
+  return Object.entries(getLiquidityWithdrawalShares(rows, amount)).map(([userId, credit]) => ({
+    userId,
+    byShares: credit,
+    capped: false,
+    row: {
+      amount: -credit,
+      shares: -(valid ? (shares[userId] ?? 0) * fraction : NaN),
+    },
+  }))
 }
-const getLiquidityWithdrawalBurns = (
-  rows: LiquidityProvision[],
-  amount: number,
-  value: number
-) =>
-  Object.fromEntries(
-    uniformParts(rows, amount, value).map((p) => [p.userId, -p.row.shares])
-  )
+const getLiquidityWithdrawalBurns = (rows: LiquidityProvision[], amount: number, value: number) =>
+  Object.fromEntries(uniformParts(rows, amount, value).map((p) => [p.userId, -p.row.shares]))
 // Whether such a withdrawal keeps every provider's share of what is left,
 // as the plan's share check has it.
 const withdrawalKeepsProviderShares = (
@@ -114,25 +101,14 @@ const withdrawalKeepsProviderShares = (
   settlementScale = maxPayout
 ) =>
   liquiditySettlementRoundsExactly(maxPayout, settlementScale) &&
-  getLiquidityWithdrawalShareShift(
-    rows,
-    uniformParts(rows, amount, value),
-    value
-  ) *
-    maxPayout <=
+  getLiquidityWithdrawalShareShift(rows, uniformParts(rows, amount, value), value) * maxPayout <=
     LIQUIDITY_SHARE_MOVE_MAX_ERROR
 // Whether it leaves every provider's net at 0 or more, exactly.
-const withdrawalKeepsProviderNets = (
-  rows: LiquidityProvision[],
-  amount: number
-) => {
+const withdrawalKeepsProviderNets = (rows: LiquidityProvision[], amount: number) => {
   const rowsByUser = groupBy(rows, 'userId')
   return Object.entries(getLiquidityWithdrawalShares(rows, amount)).every(
     ([userId, share]) =>
-      exactDecimalSum([
-        ...(rowsByUser[userId] ?? []).map((l) => l.amount),
-        -share,
-      ]) >= 0
+      exactDecimalSum([...(rowsByUser[userId] ?? []).map((l) => l.amount), -share]) >= 0
   )
 }
 
@@ -142,14 +118,10 @@ const expectRemoval = (pools: Pools, amount: number) => {
   if (!after) throw new Error(result.error)
   // Every price is where it was.
   const before = probs(pools)
-  for (const [id, prob] of Object.entries(probs(after)))
-    expect(prob).toBeCloseTo(before[id], 9)
+  for (const [id, prob] of Object.entries(probs(after))) expect(prob).toBeCloseTo(before[id], 9)
   // Every outcome pays the providers exactly `amount` less.
   for (const weights of outcomes(pools))
-    expect(payout(pools, weights) - payout(after, weights)).toBeCloseTo(
-      amount,
-      6
-    )
+    expect(payout(pools, weights) - payout(after, weights)).toBeCloseTo(amount, 6)
   // Every pool side is above the floor.
   for (const { pool } of Object.values(after)) {
     expect(pool.YES).toBeGreaterThanOrEqual(MINIMUM_LIQUIDITY * (1 - 1e-9))
@@ -170,24 +142,22 @@ describe('removeCpmmMulti2SumToOneLiquidity', () => {
     }
   })
 
-  it.each([
-    [[0.5, 0.5]],
-    [[0.62, 0.38]],
-    [[0.45, 0.28, 0.27]],
-    [[0.7, 0.2, 0.1]],
-  ])('undoes a liquidity add at the same prices (%j)', (odds) => {
-    const before = created(odds, 1000)
-    const added = mapValues(
-      addCpmmMultiLiquidityAnswersSumToOneV2(before, 9000),
-      ({ pool, p }) => ({ pool, p })
-    )
-    const after = expectRemoval(added, 9000)
-    for (const [id, { pool, p }] of Object.entries(after)) {
-      expect(pool.YES).toBeCloseTo(before[id].pool.YES, 6)
-      expect(pool.NO).toBeCloseTo(before[id].pool.NO, 6)
-      expect(p).toBeCloseTo(before[id].p, 9)
+  it.each([[[0.5, 0.5]], [[0.62, 0.38]], [[0.45, 0.28, 0.27]], [[0.7, 0.2, 0.1]]])(
+    'undoes a liquidity add at the same prices (%j)',
+    (odds) => {
+      const before = created(odds, 1000)
+      const added = mapValues(
+        addCpmmMultiLiquidityAnswersSumToOneV2(before, 9000),
+        ({ pool, p }) => ({ pool, p })
+      )
+      const after = expectRemoval(added, 9000)
+      for (const [id, { pool, p }] of Object.entries(after)) {
+        expect(pool.YES).toBeCloseTo(before[id].pool.YES, 6)
+        expect(pool.NO).toBeCloseTo(before[id].pool.NO, 6)
+        expect(p).toBeCloseTo(before[id].p, 9)
+      }
     }
-  })
+  )
 
   it('takes the same amount off every outcome of a traded market, leaving the extra where the pools pay more', () => {
     // Pools after trading: the providers would be paid least if a0 wins.
@@ -201,10 +171,7 @@ describe('removeCpmmMulti2SumToOneLiquidity', () => {
     const after = expectRemoval(pools, 5000)
     // The worst outcome shrinks in proportion; the others keep their extra.
     expect(payout(after, { a0: 1 })).toBeCloseTo(worst - 5000, 6)
-    expect(payout(after, { a2: 1 })).toBeCloseTo(
-      payout(pools, { a2: 1 }) - 5000,
-      6
-    )
+    expect(payout(after, { a2: 1 })).toBeCloseTo(payout(pools, { a2: 1 }) - 5000, 6)
     // a0's pool is what the worst outcome pays out of: it keeps its p.
     expect(after.a0.p).toBeCloseTo(pools.a0.p, 12)
     // Nothing comes out past the worst outcome.
@@ -225,9 +192,7 @@ describe('removeCpmmMulti2SumToOneLiquidity', () => {
     expect(removeCpmmMulti2SumToOneLiquidity(pools, 10000).error).toBe(
       'Remaining liquidity too low'
     )
-    expect(removeCpmmMulti2SumToOneLiquidity(pools, 1e9).error).toBe(
-      'Remaining liquidity too low'
-    )
+    expect(removeCpmmMulti2SumToOneLiquidity(pools, 1e9).error).toBe('Remaining liquidity too low')
     for (const bad of [0, -1, NaN, Infinity])
       expect(removeCpmmMulti2SumToOneLiquidity(pools, bad).error).toBeTruthy()
   })
@@ -290,11 +255,8 @@ describe('removeCpmmMulti2SumToOneLiquidity', () => {
       const worst = Math.min(...outcomes(pools).map((w) => payout(pools, w)))
       expect(limit).toBeLessThan(Math.max(worst, 0) + 1e-9)
       if (limit <= 1) continue
-      for (const fraction of [0.1, 0.5, 0.9, 1])
-        expectRemoval(pools, limit * fraction)
-      expect(
-        removeCpmmMulti2SumToOneLiquidity(pools, limit * 1.001 + 1e-6).error
-      ).toBeTruthy()
+      for (const fraction of [0.1, 0.5, 0.9, 1]) expectRemoval(pools, limit * fraction)
+      expect(removeCpmmMulti2SumToOneLiquidity(pools, limit * 1.001 + 1e-6).error).toBeTruthy()
       checked++
     }
     // Most draws leave something to withdraw.
@@ -320,18 +282,13 @@ describe('removeCpmmMulti2SumToOneLiquidity', () => {
       a0: { pool: { YES: 1e308, NO: 1e308 }, p: 0.5 },
       a1: { pool: { YES: 1e308, NO: 1e308 }, p: 0.5 },
     }
-    expect(
-      removeCpmmMulti2SumToOneLiquidity(overflowing, 100).error
-    ).toBeTruthy()
+    expect(removeCpmmMulti2SumToOneLiquidity(overflowing, 100).error).toBeTruthy()
     expect(getCpmmMulti2SumToOneRemovalLimit(overflowing)).toBe(0)
     // Whatever the limit says can be withdrawn can be, and nothing past it.
     for (const pools of [huge, overflowing]) {
       const limit = getCpmmMulti2SumToOneRemovalLimit(pools)
       expect(Number.isFinite(limit)).toBe(true)
-      if (limit > 0)
-        expect(
-          removeCpmmMulti2SumToOneLiquidity(pools, limit).error
-        ).toBeUndefined()
+      if (limit > 0) expect(removeCpmmMulti2SumToOneLiquidity(pools, limit).error).toBeUndefined()
     }
   })
 
@@ -343,14 +300,10 @@ describe('removeCpmmMulti2SumToOneLiquidity', () => {
     }
     const limit = getCpmmMulti2SumToOneRemovalLimit(lopsided)
     expect(limit).toBeGreaterThan(0)
-    expect(
-      removeCpmmMulti2SumToOneLiquidity(lopsided, limit).error
-    ).toBeUndefined()
+    expect(removeCpmmMulti2SumToOneLiquidity(lopsided, limit).error).toBeUndefined()
     const cents = Math.floor(limit * 100) / 100
     expect(cents).toBe(0.01)
-    expect(
-      removeCpmmMulti2SumToOneLiquidity(lopsided, cents).error
-    ).toBeUndefined()
+    expect(removeCpmmMulti2SumToOneLiquidity(lopsided, cents).error).toBeUndefined()
     // Sides of 1e12 can't be trusted to the Ṁ0.0001: nothing comes out.
     const far: Pools = {
       a0: { pool: { YES: 1000.009999, NO: 1e12 }, p: 0.5 },
@@ -378,10 +331,7 @@ describe('removeCpmmMulti2SumToOneLiquidity', () => {
     // 100 balanced answers at 1,000,000 shares and p = 0.01: cents come out.
     const balanced = (n: number): Pools =>
       Object.fromEntries(
-        Array.from({ length: n }, (_, i) => [
-          'a' + i,
-          { pool: { YES: 1e6, NO: 1e6 }, p: 0.01 },
-        ])
+        Array.from({ length: n }, (_, i) => ['a' + i, { pool: { YES: 1e6, NO: 1e6 }, p: 0.01 }])
       )
     expectRemoval(balanced(100), 0.01)
     expectRemoval(balanced(100), 0.02)
@@ -416,10 +366,7 @@ describe('removeCpmmMulti2SumToOneLiquidity', () => {
 
   it('takes cents out of a large many-answer market', () => {
     const pools: Pools = Object.fromEntries(
-      Array.from({ length: 100 }, (_, i) => [
-        'a' + i,
-        { pool: { YES: 1e6, NO: 1e6 / 99 }, p: 0.5 },
-      ])
+      Array.from({ length: 100 }, (_, i) => ['a' + i, { pool: { YES: 1e6, NO: 1e6 / 99 }, p: 0.5 }])
     )
     expectRemoval(pools, 0.01)
   })
@@ -431,8 +378,7 @@ describe('removeCpmmMulti2SumToOneLiquidity', () => {
     expect(canDeployCpmmMulti2Liquidity(pools)).toBe(true)
     const after = expectRemoval(pools, 1)
     expect(canDeployCpmmMulti2Liquidity(after)).toBe(true)
-    for (const prob of Object.values(probs(after)))
-      expect(prob).toBeGreaterThanOrEqual(0.01)
+    for (const prob of Object.values(probs(after))) expect(prob).toBeGreaterThanOrEqual(0.01)
   })
 
   it('advertises only withdrawable amounts for random pools of every scale', () => {
@@ -453,14 +399,9 @@ describe('removeCpmmMulti2SumToOneLiquidity', () => {
       const limit = getCpmmMulti2SumToOneRemovalLimit(pools)
       expect(Number.isFinite(limit)).toBe(true)
       if (!(limit > 0)) continue
-      expect(
-        removeCpmmMulti2SumToOneLiquidity(pools, limit).error
-      ).toBeUndefined()
+      expect(removeCpmmMulti2SumToOneLiquidity(pools, limit).error).toBeUndefined()
       const cents = Math.floor(limit * 100) / 100
-      if (cents > 0)
-        expect(
-          removeCpmmMulti2SumToOneLiquidity(pools, cents).error
-        ).toBeUndefined()
+      if (cents > 0) expect(removeCpmmMulti2SumToOneLiquidity(pools, cents).error).toBeUndefined()
     }
   })
 
@@ -471,10 +412,7 @@ describe('removeCpmmMulti2SumToOneLiquidity', () => {
     const after = expectRemoval(pools, 6000)
     const w = 0.3
     for (const weights of outcomes(pools))
-      expect(w * 6000 + w * payout(after, weights)).toBeCloseTo(
-        w * payout(pools, weights),
-        6
-      )
+      expect(w * 6000 + w * payout(after, weights)).toBeCloseTo(w * payout(pools, weights), 6)
     expect(sumBy(Object.values(after), (a) => a.pool.NO)).toBeCloseTo(
       0.4 * sumBy(Object.values(pools), (a) => a.pool.NO),
       6
@@ -498,16 +436,11 @@ const exact = (x: number) => {
 // as stored give up differs from the amount, in exact arithmetic.
 const exactRemovalError = (before: Pools, after: Pools, amount: number) => {
   const ids = Object.keys(before)
-  const noTaken = (id: string) =>
-    exact(before[id].pool.NO) - exact(after[id].pool.NO)
+  const noTaken = (id: string) => exact(before[id].pool.NO) - exact(after[id].pool.NO)
   const allNo = ids.reduce((total, id) => total + noTaken(id), 0n)
   let most = 0n
   for (const id of ids) {
-    const taken =
-      allNo -
-      noTaken(id) +
-      exact(before[id].pool.YES) -
-      exact(after[id].pool.YES)
+    const taken = allNo - noTaken(id) + exact(before[id].pool.YES) - exact(after[id].pool.YES)
     const error = taken - exact(amount)
     const size = error < 0n ? -error : error
     if (size > most) most = size
@@ -517,9 +450,7 @@ const exactRemovalError = (before: Pools, after: Pools, amount: number) => {
 // The pools' part of the bound: a quarter of it.
 const MAX_ERROR = exact(LIQUIDITY_WITHDRAWAL_MAX_ERROR / 4)
 const uniform = (n: number, YES: number, NO: number, p: number): Pools =>
-  Object.fromEntries(
-    Array.from({ length: n }, (_, i) => ['a' + i, { pool: { YES, NO }, p }])
-  )
+  Object.fromEntries(Array.from({ length: n }, (_, i) => ['a' + i, { pool: { YES, NO }, p }]))
 // Every amount up to the limit goes through, giving up the amount to within
 // the bound in exact arithmetic, and a little past it doesn't.
 const expectAcceptedUpTo = (pools: Pools, limit: number, steps = 200) => {
@@ -527,15 +458,10 @@ const expectAcceptedUpTo = (pools: Pools, limit: number, steps = 200) => {
   for (let k = 1; k <= steps; k++) {
     const amount = k === steps ? limit : (limit * k) / steps
     const result = removeCpmmMulti2SumToOneLiquidity(pools, amount)
-    if (!result.newPoolsByAnswer)
-      throw new Error(`${amount} of ${limit}: ${result.error}`)
-    expect(
-      exactRemovalError(pools, result.newPoolsByAnswer, amount) <= MAX_ERROR
-    ).toBe(true)
+    if (!result.newPoolsByAnswer) throw new Error(`${amount} of ${limit}: ${result.error}`)
+    expect(exactRemovalError(pools, result.newPoolsByAnswer, amount) <= MAX_ERROR).toBe(true)
   }
-  expect(
-    removeCpmmMulti2SumToOneLiquidity(pools, limit * 1.001 + 1e-6).error
-  ).toBeTruthy()
+  expect(removeCpmmMulti2SumToOneLiquidity(pools, limit * 1.001 + 1e-6).error).toBeTruthy()
 }
 
 describe('removeCpmmMulti2SumToOneLiquidity, third review', () => {
@@ -569,8 +495,7 @@ describe('removeCpmmMulti2SumToOneLiquidity, third review', () => {
   it('takes the amounts the second reviewer found refused, and finds the most they hid', () => {
     // 3e6 shares a side: 298,279,838.91 was refused, the cents beside it not.
     const deep = uniform(100, 3e6, 3e6, 0.01)
-    for (const amount of [298279838.9, 298279838.91, 298279838.92])
-      expectRemoval(deep, amount)
+    for (const amount of [298279838.9, 298279838.91, 298279838.92]) expectRemoval(deep, amount)
     // 168,010 a side: the limit came out at 16,667,691.28 although
     // 16,774,209 went through.
     const pools = uniform(100, 168010, 168010, 0.01)
@@ -586,13 +511,8 @@ describe('removeCpmmMulti2SumToOneLiquidity, third review', () => {
     const amount = 34322410248.04
     const result = removeCpmmMulti2SumToOneLiquidity(pools, amount)
     if (result.newPoolsByAnswer)
-      expect(
-        exactRemovalError(pools, result.newPoolsByAnswer, amount) <= MAX_ERROR
-      ).toBe(true)
-    else
-      expect(result.error).toBe(
-        'The pools are too large to withdraw from exactly'
-      )
+      expect(exactRemovalError(pools, result.newPoolsByAnswer, amount) <= MAX_ERROR).toBe(true)
+    else expect(result.error).toBe('The pools are too large to withdraw from exactly')
     const limit = getCpmmMulti2SumToOneRemovalLimit(pools)
     if (limit > 0) expectAcceptedUpTo(pools, limit, 50)
   })
@@ -650,9 +570,7 @@ describe('removeCpmmMulti2SumToOneLiquidity, third review', () => {
         if (!(amount > 0)) continue
         const result = removeCpmmMulti2SumToOneLiquidity(pools, amount)
         if (!result.newPoolsByAnswer) throw new Error(result.error)
-        expect(
-          exactRemovalError(pools, result.newPoolsByAnswer, amount) <= MAX_ERROR
-        ).toBe(true)
+        expect(exactRemovalError(pools, result.newPoolsByAnswer, amount) <= MAX_ERROR).toBe(true)
       }
     }
   })
@@ -673,12 +591,7 @@ describe('provider shares through a withdrawal', () => {
     createdTime: number
     shares?: number
   }
-  const lp = (
-    userId: string,
-    amount: number,
-    id: string,
-    shares?: number
-  ): Row => ({
+  const lp = (userId: string, amount: number, id: string, shares?: number): Row => ({
     id,
     userId,
     amount,
@@ -703,8 +616,8 @@ describe('provider shares through a withdrawal', () => {
     const burns = getLiquidityWithdrawalBurns(rows, amount, value)
     return [
       ...rows,
-      ...Object.entries(getLiquidityWithdrawalShares(rows, amount)).map(
-        ([id, share]) => lp(id, -share, 'w-' + id, -burns[id])
+      ...Object.entries(getLiquidityWithdrawalShares(rows, amount)).map(([id, share]) =>
+        lp(id, -share, 'w-' + id, -burns[id])
       ),
     ]
   }
@@ -739,11 +652,7 @@ describe('provider shares through a withdrawal', () => {
     lp('bob', -1000009.9999999977, 'bw'),
   ]
   // The second reviewer's: 1,000,000, 0.2 and -1,000,000.2.
-  const carol = [
-    lp('carol', 1e6, 'c0'),
-    lp('carol', 0.2, 'c1'),
-    lp('carol', -1000000.2, 'cw'),
-  ]
+  const carol = [lp('carol', 1e6, 'c0'), lp('carol', 0.2, 'c1'), lp('carol', -1000000.2, 'cw')]
 
   it('are worked out the same in whatever order the rows are read', () => {
     const random = rng(1)
@@ -753,14 +662,10 @@ describe('provider shares through a withdrawal', () => {
     ]) {
       const weights = getCpmmLiquidityPoolWeights(rows)
       // Bob's rows come to 2.3e-9 as decimals; Carol's to nothing.
-      expect(Object.keys(weights).sort()).toEqual(
-        rows.length > 10 ? ['alice', 'bob'] : ['alice']
-      )
+      expect(Object.keys(weights).sort()).toEqual(rows.length > 10 ? ['alice', 'bob'] : ['alice'])
       expect(getCpmmLiquidityPoolWeights([...rows].reverse())).toEqual(weights)
       for (let t = 0; t < 50; t++)
-        expect(getCpmmLiquidityPoolWeights(shuffle(rows, random))).toEqual(
-          weights
-        )
+        expect(getCpmmLiquidityPoolWeights(shuffle(rows, random))).toEqual(weights)
       expect(getLiquidityProvidersNetTotal(shuffle(rows, random))).toBe(
         getLiquidityProvidersNetTotal(rows)
       )
@@ -786,11 +691,7 @@ describe('provider shares through a withdrawal', () => {
     expect(getLiquidityProvidersNetTotal(rows)).toBe(0)
     // 0.1 + 0.2 - 0.3, which comes to 5.6e-17 added one by one.
     expect(
-      getLiquidityProvidersNetTotal([
-        lp('c', 0.1, 'c1'),
-        lp('c', 0.2, 'c2'),
-        lp('c', -0.3, 'c3'),
-      ])
+      getLiquidityProvidersNetTotal([lp('c', 0.1, 'c1'), lp('c', 0.2, 'c2'), lp('c', -0.3, 'c3')])
     ).toBe(0)
   })
 
@@ -819,13 +720,9 @@ describe('provider shares through a withdrawal', () => {
       [[lp('alice', 100, 'a'), ...carol], 3e6],
     ] as const) {
       // 100 answers at 1% with this many shares a side.
-      const maxPayout = getCpmmMulti2SumToOneMaxPayout(
-        uniform(100, perSide, perSide, 0.01)
-      )
+      const maxPayout = getCpmmMulti2SumToOneMaxPayout(uniform(100, perSide, perSide, 0.01))
       expect(maxPayout).toBeCloseTo(100 * perSide, 0)
-      expect(
-        withdrawalKeepsProviderShares([...rows], 99.98, maxPayout, maxPayout)
-      ).toBe(true)
+      expect(withdrawalKeepsProviderShares([...rows], 99.98, maxPayout, maxPayout)).toBe(true)
       expectPayoutsKept([...rows], 99.98, maxPayout, maxPayout, random)
     }
   })
@@ -838,9 +735,7 @@ describe('provider shares through a withdrawal', () => {
     const maxPayout = 5000
     const first = [lp('alice', 1000, 'a'), lp('bob', 1000, 'b')]
     expect(withdrawalKeepsProviderNets(first, 1999.6)).toBe(true)
-    expect(withdrawalKeepsProviderShares(first, 1999.6, 2000, maxPayout)).toBe(
-      true
-    )
+    expect(withdrawalKeepsProviderShares(first, 1999.6, 2000, maxPayout)).toBe(true)
     const afterFirst = withdrawn(first, 1999.6, 2000)
     // The pools then held 0.40 of value, and 0.40 of shares were left.
     expect(getLiquiditySharesTotal(afterFirst)).toBeCloseTo(0.4, 12)
@@ -848,25 +743,16 @@ describe('provider shares through a withdrawal', () => {
       ...afterFirst,
       lp('bob', 1000, 'b2', getNewLiquidityShares(afterFirst, 1000, 0.4)),
     ]
-    expect(getCpmmLiquidityPoolWeights(rows).bob).toBeCloseTo(
-      1000.2 / 1000.4,
-      9
-    )
+    expect(getCpmmLiquidityPoolWeights(rows).bob).toBeCloseTo(1000.2 / 1000.4, 9)
     for (const amount of [1, 500, 1000])
-      expect(
-        withdrawalKeepsProviderShares(rows, amount, 1000.4, maxPayout)
-      ).toBe(true)
+      expect(withdrawalKeepsProviderShares(rows, amount, 1000.4, maxPayout)).toBe(true)
     expectPayoutsKept(rows, 1000, maxPayout, 1000.4, random)
   })
 
   it('let a market withdraw beside a provider with a small net left from old rows', () => {
     // The second reviewer's: A's rows 1,000 and -999.9, B's 1,000.
     for (const back of [999.9, 999.8]) {
-      const rows = [
-        lp('a', 1000, 'a1'),
-        lp('a', -back, 'a2'),
-        lp('b', 1000, 'b'),
-      ]
+      const rows = [lp('a', 1000, 'a1'), lp('a', -back, 'a2'), lp('b', 1000, 'b')]
       expect(withdrawalKeepsProviderShares(rows, 1, 2000, 5000)).toBe(true)
       expect(withdrawalKeepsProviderNets(rows, 1)).toBe(true)
     }
@@ -880,23 +766,14 @@ describe('provider shares through a withdrawal', () => {
     const rows = [lp('alice', 2560.4, 'a'), lp('bob', 3640.6, 'b')]
     const value = 6201
     expect(
-      getLiquidityWithdrawalShareShift(
-        rows,
-        uniformParts(rows, 6200.999999999998, value),
-        value
-      )
+      getLiquidityWithdrawalShareShift(rows, uniformParts(rows, 6200.999999999998, value), value)
     ).toBeGreaterThan(1e-6)
-    expect(
-      withdrawalKeepsProviderShares(rows, 6200.999999999998, value, 40000)
-    ).toBe(false)
+    expect(withdrawalKeepsProviderShares(rows, 6200.999999999998, value, 40000)).toBe(false)
     expect(withdrawalKeepsProviderShares(rows, 6000, value, 40000)).toBe(true)
     const after = withdrawn(rows, 6000, value)
     // The shares outstanding fell with the value: 201 are left, at par.
     expect(getLiquiditySharesTotal(after)).toBeCloseTo(201, 9)
-    expect(getCpmmLiquidityPoolWeights(after).alice).toBeCloseTo(
-      2560.4 / 6201,
-      12
-    )
+    expect(getCpmmLiquidityPoolWeights(after).alice).toBeCloseTo(2560.4 / 6201, 12)
     expect(withdrawalKeepsProviderNets(rows, 6200.999999999998)).toBe(true)
     // All of it would leave someone owed more than nothing at a cancellation.
     expect(withdrawalKeepsProviderNets(rows, 6201.000000000001)).toBe(false)
@@ -927,14 +804,7 @@ describe('provider shares through a withdrawal', () => {
           }
         } else {
           const amount = 10 ** (random() * 6) + random()
-          rows.push(
-            lp(
-              id,
-              amount,
-              id + '-' + r,
-              getNewLiquidityShares(rows, amount, value)
-            )
-          )
+          rows.push(lp(id, amount, id + '-' + r, getNewLiquidityShares(rows, amount, value)))
           value += amount
         }
         value *= 0.5 + random()
@@ -943,9 +813,7 @@ describe('provider shares through a withdrawal', () => {
       // Nine tenths of the pools' value.
       const amount = value * 0.9
       if (amount > 0 && value > 0) {
-        expect(
-          withdrawalKeepsProviderShares(rows, amount, value, maxPayout)
-        ).toBe(true)
+        expect(withdrawalKeepsProviderShares(rows, amount, value, maxPayout)).toBe(true)
         expectPayoutsKept(rows, amount, maxPayout, value, random)
       }
       // A share keeps its value: never more shares out than value / the
@@ -985,26 +853,16 @@ describe('LP shares issued at the pools value', () => {
   })
 
   it('values pools at market prices, pending in full', () => {
-    expect(getCpmmPoolValue({ YES: 1000, NO: 1000 }, 0.5, 0)).toBeCloseTo(
-      1000,
-      9
-    )
-    expect(getCpmmPoolValue({ YES: 1000, NO: 1000 }, 0.5, 250)).toBeCloseTo(
-      1250,
-      9
-    )
+    expect(getCpmmPoolValue({ YES: 1000, NO: 1000 }, 0.5, 0)).toBeCloseTo(1000, 9)
+    expect(getCpmmPoolValue({ YES: 1000, NO: 1000 }, 0.5, 250)).toBeCloseTo(1250, 9)
     // A new linked market is worth its ante, whatever its odds.
     for (const probs of [
       [0.5, 0.5],
       [0.7, 0.2, 0.1],
       [0.9, 0.05, 0.03, 0.02],
     ])
-      expect(
-        getCpmmMultiSumToOnePoolValue(created(probs, 1000), 0)
-      ).toBeCloseTo(1000, 6)
-    expect(
-      getCpmmMultiSumToOnePoolValue(created([0.6, 0.4], 2000), 300)
-    ).toBeCloseTo(2300, 6)
+      expect(getCpmmMultiSumToOnePoolValue(created(probs, 1000), 0)).toBeCloseTo(1000, 6)
+    expect(getCpmmMultiSumToOnePoolValue(created([0.6, 0.4], 2000), 300)).toBeCloseTo(2300, 6)
   })
 
   it('give a late provider what they put in, not a share of what traders took from the early one (Tod)', () => {
@@ -1035,10 +893,7 @@ describe('LP shares issued at the pools value', () => {
     const value = getCpmmPoolValue(pool, 0.5, 0)
     expect(value).toBeCloseTo(200000, 6)
     const rows = [lp('a', 100000, 'a')]
-    const after = [
-      ...rows,
-      lp('b', 100000, 'b', getNewLiquidityShares(rows, 100000, value)),
-    ]
+    const after = [...rows, lp('b', 100000, 'b', getNewLiquidityShares(rows, 100000, value))]
     const weights = getCpmmLiquidityPoolWeights(after)
     expect(weights.b).toBeCloseTo(1 / 3, 9)
     // So whichever way it resolves, B is paid a third of what the pools then
@@ -1066,19 +921,13 @@ describe('LP shares issued at the pools value', () => {
       const value = getCpmmMultiSumToOnePoolValue(pools, pending)
       const before = getCpmmLiquidityPoolWeights(rows)
       const amount = 10 + random() * 20000
-      const after = [
-        ...rows,
-        lp('c', amount, 'c', getNewLiquidityShares(rows, amount, value)),
-      ]
+      const after = [...rows, lp('c', amount, 'c', getNewLiquidityShares(rows, amount, value))]
       const weightsAfter = getCpmmLiquidityPoolWeights(after)
       // The newcomer holds what they put in, at market prices...
       expect(weightsAfter.c * (value + amount)).toBeCloseTo(amount, 6)
       // ... and everyone else holds what they held.
       for (const id of ['a', 'b'])
-        expect(weightsAfter[id] * (value + amount)).toBeCloseTo(
-          before[id] * value,
-          6
-        )
+        expect(weightsAfter[id] * (value + amount)).toBeCloseTo(before[id] * value, 6)
     }
   })
 
@@ -1096,10 +945,7 @@ describe('LP shares issued at the pools value', () => {
     expect(grant).toEqual({ userId: 'a', shares: 5000 })
     const granted = [...rows, lp('a', 0, 'g', grant!.shares, 5)]
     // Someone adding 100 then holds 100 of the 5,100, not all of it.
-    const after = [
-      ...granted,
-      lp('c', 100, 'c', getNewLiquidityShares(granted, 100, 5000), 6),
-    ]
+    const after = [...granted, lp('c', 100, 'c', getNewLiquidityShares(granted, 100, 5000), 6)]
     const weights = getCpmmLiquidityPoolWeights(after)
     expect(weights.c).toBeCloseTo(100 / 5100, 12)
     expect(weights.a).toBeCloseTo(5000 / 5100, 12)
@@ -1148,10 +994,7 @@ describe('LP shares issued at the pools value', () => {
     expect(now).toBeLessThan(L / 2)
     const rows = [lp('a', L, 'a')]
     const cheap = getNewLiquidityShares(rows, 2000, now)
-    const aCheap = getCpmmLiquidityPoolWeights([
-      ...rows,
-      lp('b', 2000, 'b', cheap),
-    ]).a
+    const aCheap = getCpmmLiquidityPoolWeights([...rows, lp('b', 2000, 'b', cheap)]).a
     expect(aCheap * (L + 2000) - L).toBeLessThan(-500)
     // The move's own bets started at 50%: A is whole, and so is B.
     const value = getCpmmMultiSumToOneShareIssueValue(pushed, 0, {
@@ -1173,9 +1016,10 @@ describe('LP shares issued at the pools value', () => {
     ).toBeCloseTo(now, 6)
     // And never below the value now: old prices worth less give no
     // discount.
-    expect(
-      getCpmmMultiSumToOneShareIssueValue(start, 0, { a0: [0.99], a1: [0.01] })
-    ).toBeCloseTo(L, 6)
+    expect(getCpmmMultiSumToOneShareIssueValue(start, 0, { a0: [0.99], a1: [0.01] })).toBeCloseTo(
+      L,
+      6
+    )
   })
 
   it('value a pool most at its centre, less the further its price is from it on either side', () => {
@@ -1186,9 +1030,7 @@ describe('LP shares issued at the pools value', () => {
       const centre = getCpmmPoolValueAtProb(pool, p, p)
       const [a, b] = [random(), random()].sort()
       for (const q of [a, b])
-        expect(getCpmmPoolValueAtProb(pool, p, q)).toBeLessThanOrEqual(
-          centre * (1 + 1e-12)
-        )
+        expect(getCpmmPoolValueAtProb(pool, p, q)).toBeLessThanOrEqual(centre * (1 + 1e-12))
       if (b <= p)
         expect(getCpmmPoolValueAtProb(pool, p, b)).toBeGreaterThanOrEqual(
           getCpmmPoolValueAtProb(pool, p, a) * (1 - 1e-12)
@@ -1200,9 +1042,10 @@ describe('LP shares issued at the pools value', () => {
     }
     // At its own price, what it is worth now.
     const pool = { YES: 321, NO: 987 }
-    expect(
-      getCpmmPoolValueAtProb(pool, 0.4, getCpmmProbability(pool, 0.4))
-    ).toBeCloseTo(getCpmmPoolValue(pool, 0.4, 0), 9)
+    expect(getCpmmPoolValueAtProb(pool, 0.4, getCpmmProbability(pool, 0.4))).toBeCloseTo(
+      getCpmmPoolValue(pool, 0.4, 0),
+      9
+    )
   })
 
   it('count the price every bet moved it back to, however briefly it was there (all three reviewers)', () => {
@@ -1234,12 +1077,8 @@ describe('LP shares issued at the pools value', () => {
       // 50%, then 99%).
       [0.95, 0.5, 0.99],
     ])
-      expect(
-        getCpmmMultiSumToOneShareIssueValue(pushed, 0, mirrored(visited))
-      ).toBeCloseTo(L, 6)
-    expect(
-      getCpmmMultiSumToOneShareIssueValue(pushed, 0, mirrored([0.95]))
-    ).toBeCloseTo(
+      expect(getCpmmMultiSumToOneShareIssueValue(pushed, 0, mirrored(visited))).toBeCloseTo(L, 6)
+    expect(getCpmmMultiSumToOneShareIssueValue(pushed, 0, mirrored([0.95]))).toBeCloseTo(
       getCpmmPoolValueAtProb(pushed.a0.pool, pushed.a0.p, 0.95) +
         getCpmmPoolValueAtProb(pushed.a1.pool, pushed.a1.p, 0.05),
       6
@@ -1262,10 +1101,7 @@ describe('LP shares issued at the pools value', () => {
         pool: getCpmmPoolAtProb(
           pool,
           p,
-          Math.min(
-            0.98,
-            Math.max(0.02, getCpmmProbability(pool, p) * (0.2 + random() * 3))
-          )
+          Math.min(0.98, Math.max(0.02, getCpmmProbability(pool, p) * (0.2 + random() * 3)))
         ),
         p,
       }))
@@ -1278,18 +1114,12 @@ describe('LP shares issued at the pools value', () => {
         pending,
         mapValues(startProbs, (q) => [q])
       )
-      expect(value).toBeGreaterThanOrEqual(
-        getCpmmMultiSumToOnePoolValue(start, pending) - 1e-6
-      )
+      expect(value).toBeGreaterThanOrEqual(getCpmmMultiSumToOnePoolValue(start, pending) - 1e-6)
       expect(value).toBeGreaterThanOrEqual(now - 1e-9)
       // At most every pool at its centre (or the value now, where these
       // made-up prices don't sum to one, as a market's do).
       const most =
-        sum(
-          Object.values(moved).map(({ pool, p }) =>
-            getCpmmPoolValueAtProb(pool, p, p)
-          )
-        ) + pending
+        sum(Object.values(moved).map(({ pool, p }) => getCpmmPoolValueAtProb(pool, p, p))) + pending
       expect(value).toBeLessThanOrEqual(Math.max(most, now) + 1e-9)
       expect(
         getCpmmMultiSumToOneShareIssueValue(
@@ -1299,9 +1129,9 @@ describe('LP shares issued at the pools value', () => {
         )
       ).toBeCloseTo(Math.max(most, now), 6)
       // No prices visited: at least the value now.
-      expect(
-        getCpmmMultiSumToOneShareIssueValue(moved, pending, {})
-      ).toBeGreaterThanOrEqual(now - 1e-9)
+      expect(getCpmmMultiSumToOneShareIssueValue(moved, pending, {})).toBeGreaterThanOrEqual(
+        now - 1e-9
+      )
     }
   })
 
@@ -1326,10 +1156,7 @@ describe('LP shares issued at the pools value', () => {
     // A's old rows come to -1e30; the pools are worth Ṁ1,000. A grant of
     // 1,000 + 1e30 rounded to 1e30 and left A nothing, so a newcomer's Ṁ100
     // took all Ṁ1,100. The offset and the grant are now two rows.
-    const rows = [
-      lp('a', 1e30, 'a1', undefined, 1),
-      lp('a', -2e30, 'a2', undefined, 2),
-    ]
+    const rows = [lp('a', 1e30, 'a1', undefined, 1), lp('a', -2e30, 'a2', undefined, 2)]
     const issue = getLiquidityIssue(rows, 'b', 100, 1000)
     expect(issue.adjustments).toEqual([
       { userId: 'a', shares: 1e30 },
@@ -1353,19 +1180,14 @@ describe('LP shares issued at the pools value', () => {
     expect(filled.adjustments.filter((a) => a.userId === 'a')).toHaveLength(3)
     const aRows = [
       ...ragged,
-      ...filled.adjustments.map((a, i) =>
-        lp(a.userId, 0, 'f' + i, a.shares, 3)
-      ),
+      ...filled.adjustments.map((a, i) => lp(a.userId, 0, 'f' + i, a.shares, 3)),
     ]
     // Offset to exactly 0, then granted the pools' value.
     expect(getLiquiditySharesByUser(aRows).a).toBe(1000)
     expect(filled.shares).toBeCloseTo(100, 9)
     // One no rows can fill (rows past what a double holds) refuses the
     // issue: the price itself depends on the first provider's grant.
-    const overflow = [
-      lp('a', -1e308, 'a1', undefined, 1),
-      lp('a', -1e308, 'a2', undefined, 2),
-    ]
+    const overflow = [lp('a', -1e308, 'a1', undefined, 1), lp('a', -1e308, 'a2', undefined, 2)]
     expect(getLiquidityIssue(overflow, 'b', 100, 1000).shares).toBeNaN()
   })
 
@@ -1385,9 +1207,7 @@ describe('LP shares issued at the pools value', () => {
       expect(issue.adjustments.length).toBeGreaterThan(1)
       const offset = [
         ...rows,
-        ...issue.adjustments.map((a, i) =>
-          lp(a.userId, 0, 'f' + i, a.shares, 4)
-        ),
+        ...issue.adjustments.map((a, i) => lp(a.userId, 0, 'f' + i, a.shares, 4)),
       ]
       // No free shares and nothing swallowed: exactly 0, then the issue.
       expect(getLiquiditySharesByUser(offset).a).toBe(0)
@@ -1401,11 +1221,7 @@ describe('LP shares issued at the pools value', () => {
     ]
     expect(getLiquidityIssue(overflow, 'a', 100, 1000).shares).toBeNaN()
     // One that cancels exactly is issued as before.
-    const exact = [
-      other,
-      lp('a', 1e30, 'a1', undefined, 1),
-      lp('a', -2e30, 'a2', undefined, 2),
-    ]
+    const exact = [other, lp('a', 1e30, 'a1', undefined, 1), lp('a', -2e30, 'a2', undefined, 2)]
     const issue = getLiquidityIssue(exact, 'a', 100, 1000)
     expect(issue.adjustments).toEqual([{ userId: 'a', shares: 1e30 }])
     expect(issue.shares).toBeCloseTo(100, 9)
@@ -1443,9 +1259,7 @@ describe('LP shares issued at the pools value', () => {
     expect(w.b).toBeCloseTo(0.5, 12)
     // Nobody else's share moved for the offset alone.
     const offsetOnly = [...rows, lp('a', 0, 'o', 100, 4)]
-    expect(getCpmmLiquidityPoolWeights(offsetOnly)).toEqual(
-      getCpmmLiquidityPoolWeights(rows)
-    )
+    expect(getCpmmLiquidityPoolWeights(offsetOnly)).toEqual(getCpmmLiquidityPoolWeights(rows))
   })
 })
 
@@ -1467,7 +1281,7 @@ describe('what every provider ends with through a withdrawal and the resolution 
           poolNo: pool.NO,
           p,
           subsidyPool: subsidy[id] ?? 0,
-        } as Answer)
+        }) as Answer
     )
   const resolutionsOf = (pools: Pools) => {
     const ids = Object.keys(pools)
@@ -1491,21 +1305,13 @@ describe('what every provider ends with through a withdrawal and the resolution 
   // if it would accept it, and checks in exact arithmetic that every
   // provider's credit plus what resolution then pays them is within the
   // bound of what resolution would have paid them, in every outcome.
-  const expectEveryoneKept = (
-    pools: Pools,
-    pending: number,
-    rows: Row[],
-    amount: number
-  ) => {
+  const expectEveryoneKept = (pools: Pools, pending: number, rows: Row[], amount: number) => {
     const answers = answersOf(pools)
     const maxPayout = getCpmmMulti2SumToOneMaxPayout(pools) + pending
     const netTotal = getLiquidityProvidersNetTotal(rows)
     const fromPending = Math.min(pending, amount)
     const fromPools = amount - fromPending
-    const removal =
-      fromPools > 0
-        ? removeCpmmMulti2SumToOneLiquidity(pools, fromPools)
-        : undefined
+    const removal = fromPools > 0 ? removeCpmmMulti2SumToOneLiquidity(pools, fromPools) : undefined
     const value = getCpmmMultiSumToOnePoolValue(pools, pending)
     const accepted =
       amount < netTotal &&
@@ -1525,18 +1331,10 @@ describe('what every provider ends with through a withdrawal and the resolution 
     ]
     for (const resolutions of resolutionsOf(pools)) {
       const before = payoutsOf(answers, resolutions, rows, pending)
-      const now = payoutsOf(
-        answersOf(after),
-        resolutions,
-        rowsAfter,
-        pending - fromPending
-      )
+      const now = payoutsOf(answersOf(after), resolutions, rowsAfter, pending - fromPending)
       for (const id of Object.keys({ ...before, ...shares })) {
-        const error =
-          exact(shares[id] ?? 0) + exact(now[id] ?? 0) - exact(before[id] ?? 0)
-        expect(
-          (error < 0n ? -error : error) <= exact(LIQUIDITY_WITHDRAWAL_MAX_ERROR)
-        ).toBe(true)
+        const error = exact(shares[id] ?? 0) + exact(now[id] ?? 0) - exact(before[id] ?? 0)
+        expect((error < 0n ? -error : error) <= exact(LIQUIDITY_WITHDRAWAL_MAX_ERROR)).toBe(true)
       }
     }
     return true
@@ -1554,12 +1352,7 @@ describe('what every provider ends with through a withdrawal and the resolution 
     expect(payoutsOf(answers, { a0: 1 }, rows, 0).bob).toBeCloseTo(0.001, 12)
     // 1,999.9989 and 0.0011, withdrawing 400 (the second reviewer's).
     expect(
-      expectEveryoneKept(
-        pools,
-        0,
-        [lp('alice', 1999.9989, 'a'), lp('bob', 0.0011, 'b')],
-        400
-      )
+      expectEveryoneKept(pools, 0, [lp('alice', 1999.9989, 'a'), lp('bob', 0.0011, 'b')], 400)
     ).toBe(true)
   })
 
@@ -1570,12 +1363,7 @@ describe('what every provider ends with through a withdrawal and the resolution 
     const answers = answersOf(uniform(2, 1e302, 1e302, 0.5))
     const payouts = payoutsOf(answers, { a0: 1 }, [lp('alice', 100, 'a')], 0)
     expect(payouts.alice).toBe(2e302)
-    const big = payoutsOf(
-      answers,
-      { a0: 1 },
-      [lp('alice', 1e302, 'a'), lp('bob', 1e302, 'b')],
-      0
-    )
+    const big = payoutsOf(answers, { a0: 1 }, [lp('alice', 1e302, 'a'), lp('bob', 1e302, 'b')], 0)
     expect(big).toEqual({ alice: 1e302, bob: 1e302 })
   })
 
@@ -1585,12 +1373,8 @@ describe('what every provider ends with through a withdrawal and the resolution 
     // past about 1.4e10 an ulp of it is over the bound (the reviewers'
     // 1e13 cases).
     const rows = [lp('alice', 100, 'a'), lp('bob', 100, 'b')]
-    expect(
-      withdrawalKeepsProviderShares(rows, 10, 2000, 2000, 2000 + 1e6)
-    ).toBe(true)
-    expect(
-      withdrawalKeepsProviderShares(rows, 10, 2000, 2000, 2000 + 1e13)
-    ).toBe(false)
+    expect(withdrawalKeepsProviderShares(rows, 10, 2000, 2000, 2000 + 1e6)).toBe(true)
+    expect(withdrawalKeepsProviderShares(rows, 10, 2000, 2000, 2000 + 1e13)).toBe(false)
   })
 
   it('refuses markets too large for the payouts to be added up exactly enough', () => {
@@ -1599,29 +1383,19 @@ describe('what every provider ends with through a withdrawal and the resolution 
     // where the share move and the pools' rounding came to Ṁ0.000102
     // together.
     const many = uniform(150, 360699111.8403302, 239659141.42411202, 0.01)
-    expect(
-      expectEveryoneKept(many, 0, [lp('alice', 1e11, 'a')], 17209590729.28)
-    ).toBe(false)
+    expect(expectEveryoneKept(many, 0, [lp('alice', 1e11, 'a')], 17209590729.28)).toBe(false)
     // 100 answers of 3.5e8 a side, where Alice lost Ṁ0.000136 through the
     // resolution function (the second reviewer's).
     const wide = uniform(100, 350000000, 350000000, 0.01)
     expect(
-      expectEveryoneKept(
-        wide,
-        0,
-        [lp('alice', 3437.98, 'a'), lp('bob', 3440.08, 'b')],
-        6867.47
-      )
+      expectEveryoneKept(wide, 0, [lp('alice', 3437.98, 'a'), lp('bob', 3440.08, 'b')], 6867.47)
     ).toBe(false)
     const deep = uniform(2, 17846815636.847168, 17846815636.847168, 0.5)
     expect(
       expectEveryoneKept(
         deep,
         0,
-        [
-          lp('alice', 17.65649068634957, 'a'),
-          lp('bob', 47.280566431581974, 'b'),
-        ],
+        [lp('alice', 17.65649068634957, 'a'), lp('bob', 47.280566431581974, 'b')],
         64.65
       )
     ).toBe(false)
@@ -1657,23 +1431,13 @@ describe('what every provider ends with through a withdrawal and the resolution 
         const id = 'u' + i
         rows.push(lp(id, 10 ** (random() * 5) + random(), id + '-0'))
         if (random() < 0.4)
-          rows.push(
-            lp(id, -rows[rows.length - 1].amount * random() * 0.99, id + '-1')
-          )
+          rows.push(lp(id, -rows[rows.length - 1].amount * random() * 0.99, id + '-1'))
         if (random() < 0.2) rows.push(lp(id, 0.001 * random(), id + '-2'))
       }
       const limit = pending + getCpmmMulti2SumToOneRemovalLimit(pools)
       const most = Math.min(limit, getLiquidityProvidersNetTotal(rows))
       for (const fraction of [0.01, 0.5, 0.9, 0.999, 1])
-        if (
-          expectEveryoneKept(
-            pools,
-            pending,
-            rows,
-            most * fraction * (1 - 1e-12)
-          )
-        )
-          checked++
+        if (expectEveryoneKept(pools, pending, rows, most * fraction * (1 - 1e-12))) checked++
     }
     expect(checked).toBeGreaterThan(300)
   })

@@ -89,9 +89,7 @@ describe('addCpmmMultiLiquidityAnswersSumToOneV2 guard (GP19c)', () => {
   // A sane TRADED market sitting at creation-infeasible probs: build it directly
   // (balanced pools at p = q read prob = q for any q — sane for every vector).
   const stateAt = (q: number[], scale = 100) =>
-    Object.fromEntries(
-      q.map((qi, i) => [`a${i}`, { pool: { YES: scale, NO: scale }, p: qi }])
-    )
+    Object.fromEntries(q.map((qi, i) => [`a${i}`, { pool: { YES: scale, NO: scale }, p: qi }]))
 
   const checkSaneAndProbPreserving = (q: number[], amount: number) => {
     const pools = stateAt(q)
@@ -159,10 +157,7 @@ describe('addCpmmMultiLiquidityAnswersSumToOneV2 guard (GP19c)', () => {
     for (let tick = 0; tick < 50; tick++) {
       const result = addCpmmMultiLiquidityAnswersSumToOneV2(pools, 1000)
       pools = Object.fromEntries(
-        Object.keys(pools).map((id) => [
-          id,
-          { pool: result[id].pool, p: result[id].p },
-        ])
+        Object.keys(pools).map((id) => [id, { pool: result[id].pool, p: result[id].p }])
       )
     }
     Object.values(pools).forEach(({ pool, p }) => {

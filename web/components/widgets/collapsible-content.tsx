@@ -35,9 +35,7 @@ export function ShowMoreLessButton(props: {
         ) : (
           <ChevronUpIcon className="h-4 w-4" />
         )}
-        {isCollapsed
-          ? `Show ${howManyMoreText}more ${moreWhat}`
-          : `Show less ${moreWhat}`}
+        {isCollapsed ? `Show ${howManyMoreText}more ${moreWhat}` : `Show less ${moreWhat}`}
       </Row>
     </button>
   )
@@ -60,8 +58,7 @@ export function CollapsibleContent(props: {
     hideCollapse,
     showMorePlacement = 'top',
   } = props
-  const [shouldAllowCollapseOfContent, setShouldAllowCollapseOfContent] =
-    useState(false)
+  const [shouldAllowCollapseOfContent, setShouldAllowCollapseOfContent] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
 
   useSafeLayoutEffect(() => {
@@ -97,8 +94,7 @@ function ActuallyCollapsibleContent(props: {
   mediaSize: 'sm' | 'md' | 'lg'
   defaultCollapse?: boolean
 }) {
-  const { content, mediaSize, stateKey, defaultCollapse, showMorePlacement } =
-    props
+  const { content, mediaSize, stateKey, defaultCollapse, showMorePlacement } = props
   const [isCollapsed, setCollapsed] = usePersistentLocalState<boolean>(
     defaultCollapse ?? false,
     stateKey

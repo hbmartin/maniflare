@@ -15,11 +15,7 @@ export const UnifiedFeedCard = memo(function UnifiedFeedCard(props: {
 
   if (hidden) {
     return (
-      <Col
-        className={clsx(
-          'bg-canvas-0 border-canvas-0 rounded-xl border drop-shadow-md'
-        )}
-      >
+      <Col className={clsx('bg-canvas-0 border-canvas-0 rounded-xl border drop-shadow-md')}>
         <Row className={'text-ink-400 mb-4 px-4 pt-3 text-sm'}>
           <i>Market hidden</i>
         </Row>

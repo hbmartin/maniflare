@@ -22,10 +22,7 @@ import { describe, it, expect, vi } from 'vitest'
 
 import { Answer } from './answer'
 import { LimitBet } from './bet'
-import {
-  calculateCpmmAmountToBuySharesFixedP,
-  CpmmState,
-} from './calculate-cpmm'
+import { calculateCpmmAmountToBuySharesFixedP, CpmmState } from './calculate-cpmm'
 import { calculateCpmmMultiArbitrageYesBets } from './calculate-cpmm-arbitrage'
 import { noFees } from './fees'
 
@@ -73,7 +70,7 @@ const getAnswerWithP = (index: number, p: number, L = 100): Answer =>
     subsidyPool: 0,
     probChanges: { day: 0, week: 0, month: 0 },
     volume: 0,
-  } as Answer)
+  }) as Answer
 
 const getLimitBet = (
   id: string,
@@ -124,10 +121,7 @@ function bench(fn: () => unknown) {
   const targetSampleNs = 30e6 // ~30ms per sample
   const budgetNs = 8e9 // ~8s per row
   const batch = Math.max(1, Math.round(targetSampleNs / perCallEst))
-  const samples = Math.min(
-    30,
-    Math.max(5, Math.floor(budgetNs / (batch * perCallEst)))
-  )
+  const samples = Math.min(30, Math.max(5, Math.floor(budgetNs / (batch * perCallEst))))
   const perCall: number[] = []
   let sink: unknown
   for (let s = 0; s < samples; s++) {
@@ -145,14 +139,12 @@ const fmt = (ns: number) =>
   ns < 10_000
     ? `${ns.toFixed(0)} ns`
     : ns < 10_000_000
-    ? `${(ns / 1000).toFixed(1)} µs`
-    : `${(ns / 1e6).toFixed(2)} ms`
+      ? `${(ns / 1000).toFixed(1)} µs`
+      : `${(ns / 1e6).toFixed(2)} ms`
 
 const row = (label: string, r: { median: number; p95: number }) =>
   console.log(
-    `${label.padEnd(58)} median ${fmt(r.median).padStart(10)}   p95 ${fmt(
-      r.p95
-    ).padStart(10)}`
+    `${label.padEnd(58)} median ${fmt(r.median).padStart(10)}   p95 ${fmt(r.p95).padStart(10)}`
   )
 
 // ---------------------------------------------------------------- benches
@@ -211,9 +203,7 @@ d('cpmm perf bench', () => {
   it('2. multi-buy solve, n=10, 2-answer basket, M$100', () => {
     const n = 10
     const answersHalf = Array.from({ length: n }, (_, i) => getAnswer(i, 1 / n))
-    const answersGenP = Array.from({ length: n }, (_, i) =>
-      getAnswerWithP(i, 1 / n)
-    )
+    const answersGenP = Array.from({ length: n }, (_, i) => getAnswerWithP(i, 1 / n))
     // ~5 resting limit orders on various answers: 2 YES just above current prob
     // on basket answers (crossed as basket prices rise), 3 YES just below
     // current prob on non-basket answers (crossed as arb pushes them down)
@@ -250,33 +240,23 @@ d('cpmm perf bench', () => {
     )
     row(
       'v1, p=0.5, 5 resting limit orders',
-      bench(() =>
-        runMulti(answersHalf, 2, mkLimits(answersHalf), 'cpmm-multi-1')
-      )
+      bench(() => runMulti(answersHalf, 2, mkLimits(answersHalf), 'cpmm-multi-1'))
     )
     row(
       'v2, p=0.5, 5 resting limit orders',
-      bench(() =>
-        runMulti(answersHalf, 2, mkLimits(answersHalf), 'cpmm-multi-2')
-      )
+      bench(() => runMulti(answersHalf, 2, mkLimits(answersHalf), 'cpmm-multi-2'))
     )
     row(
       'v2, general per-answer p, 5 resting limit orders',
-      bench(() =>
-        runMulti(answersGenP, 2, mkLimits(answersGenP), 'cpmm-multi-2')
-      )
+      bench(() => runMulti(answersGenP, 2, mkLimits(answersGenP), 'cpmm-multi-2'))
     )
   })
 
   it('3. scaling spot-check, n=50, 2-answer basket, M$100, no limits', () => {
     const n = 50
     const answersHalf = Array.from({ length: n }, (_, i) => getAnswer(i, 1 / n))
-    const answersGenP = Array.from({ length: n }, (_, i) =>
-      getAnswerWithP(i, 1 / n)
-    )
-    console.log(
-      '\n--- 3. multi-buy solve, n=50, basket=2, M$100, no limits ---'
-    )
+    const answersGenP = Array.from({ length: n }, (_, i) => getAnswerWithP(i, 1 / n))
+    console.log('\n--- 3. multi-buy solve, n=50, basket=2, M$100, no limits ---')
     row(
       'v1, p=0.5',
       bench(() => runMulti(answersHalf, 2, [], 'cpmm-multi-1'))

@@ -28,13 +28,9 @@ export const FollowMarketButton = (props: {
       onClick={async () => {
         if (!user) return goToSignIn()
         if (following) {
-          unfollowMarket(contract.id, contract.slug).then(() =>
-            setFollowing(false)
-          )
+          unfollowMarket(contract.id, contract.slug).then(() => setFollowing(false))
         } else {
-          followMarket(contract.id, contract.slug).then(() =>
-            setFollowing(true)
-          )
+          followMarket(contract.id, contract.slug).then(() => setFollowing(true))
         }
         if (!user.hasSeenContractFollowModal) {
           await api('me/update', { hasSeenContractFollowModal: true })
@@ -76,13 +72,9 @@ export const FollowMarketIconButton = (props: {
       onClick={async () => {
         if (!user) return goToSignIn()
         if (following) {
-          unfollowMarket(contract.id, contract.slug).then(() =>
-            setFollowing(false)
-          )
+          unfollowMarket(contract.id, contract.slug).then(() => setFollowing(false))
         } else {
-          followMarket(contract.id, contract.slug).then(() =>
-            setFollowing(true)
-          )
+          followMarket(contract.id, contract.slug).then(() => setFollowing(true))
         }
         if (!user.hasSeenContractFollowModal) {
           await api('me/update', { hasSeenContractFollowModal: true })
@@ -93,11 +85,7 @@ export const FollowMarketIconButton = (props: {
       {following ? (
         <FilledBookmarkIcon className={clsx('h-5 w-5')} aria-hidden="true" />
       ) : (
-        <BookmarkIcon
-          strokeWidth={2.5}
-          className={clsx('h-5 w-5')}
-          aria-hidden="true"
-        />
+        <BookmarkIcon strokeWidth={2.5} className={clsx('h-5 w-5')} aria-hidden="true" />
       )}
       <FollowMarketModal
         open={open}

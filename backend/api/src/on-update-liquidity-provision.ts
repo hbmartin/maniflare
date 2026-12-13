@@ -6,16 +6,13 @@ import { type Contract } from 'common/contract'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { followContractInternal } from 'api/follow-contract'
 
-export const onCreateLiquidityProvision = async (
-  liquidity: LiquidityProvision
-) => {
+export const onCreateLiquidityProvision = async (liquidity: LiquidityProvision) => {
   const pg = createSupabaseDirectClient()
   const contract = (await getContract(pg, liquidity.contractId)) as Contract & {
     mechanism: 'cpmm-1' | 'cpmm-multi-1' | 'cpmm-multi-2'
   }
 
-  if (!contract)
-    throw new Error('Could not find contract corresponding with liquidity')
+  if (!contract) throw new Error('Could not find contract corresponding with liquidity')
 
   broadcastNewSubsidy(contract.id, contract.visibility, liquidity.amount)
 

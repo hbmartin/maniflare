@@ -1,27 +1,12 @@
 'use client'
-import {
-  createContext,
-  ReactNode,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { createContext, ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
 import { trackUserChanges } from 'client-common/hooks/use-websocket-user'
-import {
-  APIError,
-  isEndedSessionError,
-  isOnboardingError,
-} from 'common/api/utils'
+import { APIError, isEndedSessionError, isOnboardingError } from 'common/api/utils'
 import { isAuthPage } from 'common/auth/auth-pages'
 import { safeJsonParse } from 'common/util/json'
-import {
-  type PrivateUser,
-  type User,
-  type UserAndPrivateUser,
-} from 'common/user'
+import { type PrivateUser, type User, type UserAndPrivateUser } from 'common/user'
 import { useEffectCheckEquality } from 'web/hooks/use-effect-check-equality'
 import { useStateCheckEquality } from 'web/hooks/use-state-check-equality'
 import { useWebsocketPrivateUser, useWebsocketUser } from 'web/hooks/use-user'
@@ -47,23 +32,16 @@ export type AuthUser =
 
 export const AuthContext = createContext<AuthUser>(undefined)
 
-export function AuthProvider(props: {
-  children: ReactNode
-  serverUser?: User | null
-}) {
+export function AuthProvider(props: { children: ReactNode; serverUser?: User | null }) {
   const { children, serverUser } = props
 
   const [loadedUser, setUser] = useStateCheckEquality(serverUser)
-  const [privateUser, setPrivateUser] = useStateCheckEquality<
-    PrivateUser | undefined
-  >(undefined)
+  const [privateUser, setPrivateUser] = useStateCheckEquality<PrivateUser | undefined>(undefined)
   const [authLoaded, setAuthLoaded] = useState(!!serverUser)
   const [profileLoadFailed, setProfileLoadFailed] = useState(false)
   const leavingRejectedSession = useRef(false)
-  const user =
-    serverUser === null || (serverUser && !authLoaded) ? serverUser : loadedUser
-  const matchingPrivateUser =
-    privateUser?.id === user?.id ? privateUser : undefined
+  const user = serverUser === null || (serverUser && !authLoaded) ? serverUser : loadedUser
+  const matchingPrivateUser = privateUser?.id === user?.id ? privateUser : undefined
   const verified = authLoaded || !!serverUser
   // The realtime hooks load the private User too: once one has arrived for
   // the verified User, the failed first load no longer matters.
@@ -83,11 +61,7 @@ export function AuthProvider(props: {
   }, [user, matchingPrivateUser, verified, loadFailed])
 
   useEffect(() => {
-    if (
-      user !== null ||
-      isAuthPage(window.location.pathname) ||
-      leavingRejectedSession.current
-    )
+    if (user !== null || isAuthPage(window.location.pathname) || leavingRejectedSession.current)
       return
     leavingRejectedSession.current = true
     void leaveDeadSession()
@@ -110,10 +84,7 @@ export function AuthProvider(props: {
     // Note: Cap on localStorage size is ~5mb
     if (authUser?.authLoaded && authUser.user && authUser.privateUser) {
       const { user, privateUser } = authUser
-      safeLocalStorage?.setItem(
-        CACHED_USER_KEY,
-        JSON.stringify({ user, privateUser })
-      )
+      safeLocalStorage?.setItem(CACHED_USER_KEY, JSON.stringify({ user, privateUser }))
     } else if (authUser === null) safeLocalStorage?.removeItem(CACHED_USER_KEY)
   }, [authUser])
 
@@ -130,8 +101,7 @@ export function AuthProvider(props: {
           setUser(null)
           setPrivateUser(undefined)
         } else {
-          const since =
-            changes && changes.userId === loaded.user.id ? changes.since : {}
+          const since = changes && changes.userId === loaded.user.id ? changes.since : {}
           setUser({ ...loaded.user, ...since })
           setPrivateUser(loaded.privateUser)
         }
@@ -153,7 +123,7 @@ export function AuthProvider(props: {
   // component's, and they read it. Setting the same id again changes nothing.
   if (typeof window !== 'undefined') setSignedInUserId(uid ?? undefined)
 
-  const realtimeUid = verified ? uid ?? undefined : undefined
+  const realtimeUid = verified ? (uid ?? undefined) : undefined
   useRefreshAllClients(!!realtimeUid)
   const listenUser = useWebsocketUser(realtimeUid)
   useEffectCheckEquality(() => {
@@ -166,13 +136,10 @@ export function AuthProvider(props: {
 
   const listenPrivateUser = useWebsocketPrivateUser(realtimeUid)
   useEffectCheckEquality(() => {
-    if (listenPrivateUser && listenPrivateUser.id === realtimeUid)
-      setPrivateUser(listenPrivateUser)
+    if (listenPrivateUser && listenPrivateUser.id === realtimeUid) setPrivateUser(listenPrivateUser)
   }, [realtimeUid, listenPrivateUser])
 
-  return (
-    <AuthContext.Provider value={authUser}>{children}</AuthContext.Provider>
-  )
+  return <AuthContext.Provider value={authUser}>{children}</AuthContext.Provider>
 }
 
 /**
@@ -180,16 +147,10 @@ export function AuthProvider(props: {
  * whose User is deactivated), and undefined while an invitee who has no
  * username yet is sent to pick one.
  */
-async function loadSignedInUser(): Promise<
-  UserAndPrivateUser | null | undefined
-> {
+async function loadSignedInUser(): Promise<UserAndPrivateUser | null | undefined> {
   try {
-    const [user, privateUser] = await Promise.all([
-      api('me', {}),
-      api('me/private', {}),
-    ])
-    if (user.id !== privateUser.id)
-      throw new Error('The session changed while loading the profile')
+    const [user, privateUser] = await Promise.all([api('me', {}), api('me/private', {})])
+    if (user.id !== privateUser.id) throw new Error('The session changed while loading the profile')
     return { user, privateUser }
   } catch (e) {
     if (!(e instanceof APIError)) throw e

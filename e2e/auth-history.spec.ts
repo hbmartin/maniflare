@@ -12,19 +12,14 @@ async function returnToTab(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
 }
 
-test('offers recovery for an incomplete link when signed out', async ({
-  page,
-}) => {
+test('offers recovery for an incomplete link when signed out', async ({ page }) => {
   await page.goto('/sign-in?next=%2Fhome#code=incomplete')
   await expect(page.getByText("That sign-in link didn't work.")).toBeVisible()
   await expect(page.getByLabel('Email')).toBeVisible()
   expect(new URL(page.url()).hash).toBe('')
 })
 
-test('preserves auth destinations and Back in an older browser', async ({
-  browser,
-  baseURL,
-}) => {
+test('preserves auth destinations and Back in an older browser', async ({ browser, baseURL }) => {
   // One long walk through sign-in, onboarding and history across several
   // tabs: up to 1.5 minutes in CI, too close to the 2-minute default.
   test.slow()
@@ -46,9 +41,7 @@ test('preserves auth destinations and Back in an older browser', async ({
     const member = await context.newPage()
     await requester.goto('/onboarding?next=' + encodeURIComponent(DESTINATION))
     await expect(requester).toHaveURL(
-      (url) =>
-        url.pathname === '/sign-in' &&
-        url.searchParams.get('next') === DESTINATION
+      (url) => url.pathname === '/sign-in' && url.searchParams.get('next') === DESTINATION
     )
     await pending.goto('/sign-in?next=%2Fhome')
     await expect(pending.getByLabel('Email')).toBeVisible()
@@ -66,9 +59,7 @@ test('preserves auth destinations and Back in an older browser', async ({
     await member.bringToFront()
     await member.goto(await nextLink(EMAIL, seen))
     await expect(member).toHaveURL(
-      (url) =>
-        url.pathname === '/onboarding' &&
-        url.searchParams.get('next') === DESTINATION
+      (url) => url.pathname === '/onboarding' && url.searchParams.get('next') === DESTINATION
     )
     await expect(member.getByTestId('auth-background')).toBeVisible()
 
@@ -87,9 +78,7 @@ test('preserves auth destinations and Back in an older browser', async ({
         await expect(join).toBeEnabled({ timeout: 1000 })
       }).toPass()
       await expect(username).toHaveValue(paddedUsername)
-      await expect(
-        member.getByLabel('Display name', { exact: false })
-      ).toHaveCount(0)
+      await expect(member.getByLabel('Display name', { exact: false })).toHaveCount(0)
       await username.press('Tab')
       await expect(join).toBeFocused()
       await expect(username).toHaveValue(USERNAME)
@@ -99,23 +88,17 @@ test('preserves auth destinations and Back in an older browser', async ({
       for (const invalid of ['middle space', `${USERNAME}a`]) {
         await username.fill(invalid)
         expect(
-          await username.evaluate(
-            (input: HTMLInputElement) => input.validity.patternMismatch
-          )
+          await username.evaluate((input: HTMLInputElement) => input.validity.patternMismatch)
         ).toBe(true)
       }
       // The browser stops a Join it finds invalid, and so no confetti.
       await join.click()
-      await member.evaluate(
-        () => new Promise((done) => requestAnimationFrame(done))
-      )
+      await member.evaluate(() => new Promise((done) => requestAnimationFrame(done)))
       await expect(member.getByTestId('sign-in-confetti')).toHaveCount(0)
       await expect(member).toHaveURL(/\/onboarding/)
 
       let releaseJoin = () => {}
-      const pendingJoin = new Promise<void>(
-        (resolve) => (releaseJoin = resolve)
-      )
+      const pendingJoin = new Promise<void>((resolve) => (releaseJoin = resolve))
       await member.route(
         '**/api/createuser',
         async (route) => {
@@ -141,9 +124,7 @@ test('preserves auth destinations and Back in an older browser', async ({
     })
 
     await test.step('an incomplete fragment leaves signed-in continuation available', async () => {
-      await member.goto(
-        '/sign-in?next=' + encodeURIComponent(DESTINATION) + '#code=incomplete'
-      )
+      await member.goto('/sign-in?next=' + encodeURIComponent(DESTINATION) + '#code=incomplete')
       await expect(member).toHaveURL(DESTINATION)
     })
 
@@ -155,15 +136,10 @@ test('preserves auth destinations and Back in an older browser', async ({
     const profilePath = '/' + USERNAME
     await test.step('a same-origin link in a fresh tab offers Home', async () => {
       await profile.evaluate((link) => link.setAttribute('target', '_blank'))
-      const [fresh] = await Promise.all([
-        home.waitForEvent('popup'),
-        profile.click(),
-      ])
+      const [fresh] = await Promise.all([home.waitForEvent('popup'), profile.click()])
       await expect(fresh).toHaveURL(profilePath)
       expect(await fresh.evaluate(() => document.referrer)).toMatch(/\/home$/)
-      await expect(
-        fresh.getByRole('link', { name: 'Back to home' })
-      ).toBeVisible()
+      await expect(fresh.getByRole('link', { name: 'Back to home' })).toBeVisible()
       await fresh.close()
       await profile.evaluate((link) => link.removeAttribute('target'))
     })

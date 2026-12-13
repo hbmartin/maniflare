@@ -17,10 +17,7 @@ const ContractMention = (attrs: any) => {
       {contract ? (
         <LoadedContractMention contract={contract} />
       ) : isLocalPath(label) ? (
-        <Link
-          href={label}
-          className="!text-primary-700 hover:bg-primary-100 rounded-sm"
-        >
+        <Link href={label} className="!text-primary-700 hover:bg-primary-100 rounded-sm">
           {label}
         </Link>
       ) : (
@@ -38,11 +35,7 @@ const ContractMention = (attrs: any) => {
 export const DisplayContractMention = Mention.extend({
   name: 'contract-mention',
   parseHTML: () => [{ tag: name }, { tag: `a[data-type="${name}"]` }],
-  renderHTML: ({ HTMLAttributes }) => [
-    name,
-    mergeAttributes(HTMLAttributes),
-    0,
-  ],
+  renderHTML: ({ HTMLAttributes }) => [name, mergeAttributes(HTMLAttributes), 0],
 
   renderReact: (attrs: any) => <ContractMention {...attrs} />,
 }).configure({ suggestion: contractMentionSuggestion })

@@ -17,10 +17,7 @@ export const displayUserColumns = (alias?: string) => {
   ].join(', ')
 }
 
-export type DisplayUserRow = Omit<
-  DisplayUser,
-  'name' | 'isBannedFromPosting'
-> & {
+export type DisplayUserRow = Omit<DisplayUser, 'name' | 'isBannedFromPosting'> & {
   isBannedFromPosting?: number | boolean | null
 }
 
@@ -29,6 +26,5 @@ export const toDisplayUser = (row: DisplayUserRow): DisplayUser =>
     ...row,
     name: row.username,
     isBot: row.isBot == null ? undefined : !!row.isBot,
-    isBannedFromPosting:
-      row.isBannedFromPosting == null ? undefined : !!row.isBannedFromPosting,
+    isBannedFromPosting: row.isBannedFromPosting == null ? undefined : !!row.isBannedFromPosting,
   }) as DisplayUser

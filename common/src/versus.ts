@@ -36,10 +36,7 @@ export type VersusAnswers = {
 export const getVersusAnswers = (
   contract: Pick<Contract, 'mechanism' | 'outcomeType'> & Partial<Contract>
 ): VersusAnswers | undefined => {
-  if (
-    !isMultiCpmmMechanism(contract.mechanism) ||
-    !isBinaryMulti(contract as Contract)
-  )
+  if (!isMultiCpmmMechanism(contract.mechanism) || !isBinaryMulti(contract as Contract))
     return undefined
   const [main, other] = (contract as { answers: Answer[] }).answers
   if (!main || !other) return undefined
@@ -123,16 +120,11 @@ type SideNames = {
  * than two outcomes (where NO on an answer is "any other answer"), keep the
  * answer's own probability.
  */
-export const showsSideProbability = (
-  contract: Contract,
-  sideNames?: SideNames
-) => {
+export const showsSideProbability = (contract: Contract, sideNames?: SideNames) => {
   if (isBinaryMulti(contract)) return true
   if (!sideNames || contract.outcomeType !== 'BINARY') return false
   const generic = (name: string) => /^(yes|no)$/i.test(name.trim())
-  return !(
-    generic(sideNames.YES.pseudonymName) && generic(sideNames.NO.pseudonymName)
-  )
+  return !(generic(sideNames.YES.pseudonymName) && generic(sideNames.NO.pseudonymName))
 }
 
 /**
@@ -146,10 +138,7 @@ export const getVersusBetProbs = (
 ) => ({
   probBefore: versusSideProb(bet.outcome, bet.probBefore),
   probAfter: versusSideProb(bet.outcome, bet.probAfter),
-  limitProb:
-    bet.limitProb === undefined
-      ? undefined
-      : versusSideProb(bet.outcome, bet.limitProb),
+  limitProb: bet.limitProb === undefined ? undefined : versusSideProb(bet.outcome, bet.limitProb),
 })
 
 /**
@@ -167,16 +156,12 @@ export const toMainAnswerOrder = (
     outcome: side.sideOutcome,
     // Limit orders use whole percentage points. Normalize the complement so
     // equivalent orders share a price key (1 - 0.7 is not exactly 0.3).
-    limitProb: side.isOnMainAnswer
-      ? bet.limitProb
-      : Math.round((1 - bet.limitProb) * 100) / 100,
+    limitProb: side.isOnMainAnswer ? bet.limitProb : Math.round((1 - bet.limitProb) * 100) / 100,
   }
 }
 
 /** Splits bets into those backing the main answer and those backing the second. */
-export const partitionVersusBets = <
-  T extends Pick<Bet, 'answerId' | 'outcome'>
->(
+export const partitionVersusBets = <T extends Pick<Bet, 'answerId' | 'outcome'>>(
   contract: Pick<Contract, 'mechanism' | 'outcomeType'> & Partial<Contract>,
   bets: T[]
 ): [T[], T[]] => {
@@ -234,11 +219,7 @@ export const getVersusShares = (
   const hasYesShares = yesShares >= 1
   const hasNoShares = noShares >= 1
   const sharesOutcome =
-    !hasYesShares && !hasNoShares
-      ? undefined
-      : yesShares >= noShares
-      ? 'YES'
-      : 'NO'
+    !hasYesShares && !hasNoShares ? undefined : yesShares >= noShares ? 'YES' : 'NO'
   return { yesShares, noShares, hasYesShares, hasNoShares, sharesOutcome }
 }
 
@@ -257,7 +238,7 @@ export const toMainAnswerMetric = <
     | 'maxSharesOutcome'
     | 'totalSpent'
     | 'lastProb'
-  >
+  >,
 >(
   contract: Pick<Contract, 'mechanism' | 'outcomeType'> & Partial<Contract>,
   metric: T
@@ -282,8 +263,8 @@ export const toMainAnswerMetric = <
       metric.maxSharesOutcome === 'YES'
         ? 'NO'
         : metric.maxSharesOutcome === 'NO'
-        ? 'YES'
-        : metric.maxSharesOutcome,
+          ? 'YES'
+          : metric.maxSharesOutcome,
   }
 }
 
@@ -312,22 +293,17 @@ export const mergeVersusMetricsByUser = (
       byUser.set(metric.userId, remapped)
       continue
     }
-    const yes =
-      (existing.totalShares?.YES ?? 0) + (remapped.totalShares?.YES ?? 0)
+    const yes = (existing.totalShares?.YES ?? 0) + (remapped.totalShares?.YES ?? 0)
     const no = (existing.totalShares?.NO ?? 0) + (remapped.totalShares?.NO ?? 0)
-    const latest =
-      remapped.lastBetTime > existing.lastBetTime ? remapped : existing
+    const latest = remapped.lastBetTime > existing.lastBetTime ? remapped : existing
     byUser.set(metric.userId, {
       ...existing,
       totalShares: { ...existing.totalShares, YES: yes, NO: no },
       totalSpent:
         existing.totalSpent || remapped.totalSpent
           ? {
-              YES:
-                (existing.totalSpent?.YES ?? 0) +
-                (remapped.totalSpent?.YES ?? 0),
-              NO:
-                (existing.totalSpent?.NO ?? 0) + (remapped.totalSpent?.NO ?? 0),
+              YES: (existing.totalSpent?.YES ?? 0) + (remapped.totalSpent?.YES ?? 0),
+              NO: (existing.totalSpent?.NO ?? 0) + (remapped.totalSpent?.NO ?? 0),
             }
           : undefined,
       hasYesShares: yes >= 1,
@@ -337,8 +313,7 @@ export const mergeVersusMetricsByUser = (
       invested: existing.invested + remapped.invested,
       payout: existing.payout + remapped.payout,
       profit: existing.profit + remapped.profit,
-      totalAmountInvested:
-        existing.totalAmountInvested + remapped.totalAmountInvested,
+      totalAmountInvested: existing.totalAmountInvested + remapped.totalAmountInvested,
       totalAmountSold: existing.totalAmountSold + remapped.totalAmountSold,
       lastBetTime: latest.lastBetTime,
       lastProb: latest.lastProb,

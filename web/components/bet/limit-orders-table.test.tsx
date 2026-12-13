@@ -27,12 +27,8 @@ test('the real table moves orders out of Open at their exact deadlines', async (
     toFake: ['Date', 'setTimeout', 'clearTimeout'],
     now: start,
   })
-  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockImplementation(
-    async () => {}
-  )
-  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockImplementation(
-    async () => {}
-  )
+  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockImplementation(async () => {})
+  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockImplementation(async () => {})
   const user = { id: 'deadline-user' } as User
   const contract = {
     creatorUsername: 'creator',
@@ -72,9 +68,7 @@ test('the real table moves orders out of Open at their exact deadlines', async (
   const realFetch = globalThis.fetch
   globalThis.fetch = async (input) => {
     const expired =
-      new URL(String(input), window.location.origin).searchParams.get(
-        'includeExpired'
-      ) === 'true'
+      new URL(String(input), window.location.origin).searchParams.get('includeExpired') === 'true'
     const data = expired
       ? { bets: [expiringOrder], contracts: [expiringMarket] }
       : {

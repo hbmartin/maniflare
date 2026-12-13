@@ -9,15 +9,11 @@ import type * as schema from './schema'
 // types here are the decoded ones. Timestamps are epoch milliseconds.
 
 type Schema = typeof schema
-type TableOf<K extends keyof Schema> = Schema[K] extends Table
-  ? Schema[K]
-  : never
+type TableOf<K extends keyof Schema> = Schema[K] extends Table ? Schema[K] : never
 
 /** SQL table name → Drizzle table. */
 export type Tables = {
-  [K in keyof Schema as Schema[K] extends Table
-    ? TableOf<K>['_']['name']
-    : never]: TableOf<K>
+  [K in keyof Schema as Schema[K] extends Table ? TableOf<K>['_']['name'] : never]: TableOf<K>
 }
 export type TableName = keyof Tables
 
@@ -55,19 +51,13 @@ type ColumnsWhere<T extends TableName, Kind> = {
 
 /** The columns an insert takes: generated columns excluded. */
 export type Insert<T extends TableName> = {
-  [K in ColumnsWhere<T, 'required'> as NameOf<Columns<T>[K]>]: ColumnValue<
-    Columns<T>[K]
-  >
+  [K in ColumnsWhere<T, 'required'> as NameOf<Columns<T>[K]>]: ColumnValue<Columns<T>[K]>
 } & {
-  [K in ColumnsWhere<T, 'optional'> as NameOf<Columns<T>[K]>]?: ColumnValue<
-    Columns<T>[K]
-  >
+  [K in ColumnsWhere<T, 'optional'> as NameOf<Columns<T>[K]>]?: ColumnValue<Columns<T>[K]>
 }
 
 /** The type of a table's JSON `data` column, or `any` if it has none. */
-export type DataFor<T extends TableName> = Row<T> extends { data: infer D }
-  ? NonNullable<D>
-  : any
+export type DataFor<T extends TableName> = Row<T> extends { data: infer D } ? NonNullable<D> : any
 
 // The row types written out by hand in domain modules (to keep the schema's
 // own imports acyclic) must stay in step with the schema. This fails to
@@ -80,10 +70,5 @@ export type _RowTypesMatch = [
   Check<Same<import('common/reaction').Reaction, Row<'user_reactions'>>>,
   Check<Same<import('common/leagues').league_row, Row<'leagues'>>>,
   Check<Same<import('common/user').UserBan, Row<'user_bans'>>>,
-  Check<
-    Same<
-      import('common/chart-annotation').ChartAnnotation,
-      Row<'chart_annotations'>
-    >
-  >
+  Check<Same<import('common/chart-annotation').ChartAnnotation, Row<'chart_annotations'>>>,
 ]

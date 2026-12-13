@@ -23,8 +23,7 @@ export function MarketLoanModal(props: {
   })
 
   useEffect(() => {
-    if (isOpen && !user.hasSeenLoanModal)
-      api('me/update', { hasSeenLoanModal: true })
+    if (isOpen && !user.hasSeenLoanModal) api('me/update', { hasSeenLoanModal: true })
   }, [isOpen, user.hasSeenLoanModal])
 
   const currentFreeLoan = loanData?.currentFreeLoan ?? 0
@@ -39,12 +38,8 @@ export function MarketLoanModal(props: {
           <Row className="items-center gap-3">
             <div className="text-4xl">🏦</div>
             <Col className="gap-0.5">
-              <h2 className="text-ink-900 text-xl font-semibold">
-                Loans on this market
-              </h2>
-              <p className="text-ink-600 text-sm">
-                Overview of your outstanding loans
-              </p>
+              <h2 className="text-ink-900 text-xl font-semibold">Loans on this market</h2>
+              <p className="text-ink-600 text-sm">Overview of your outstanding loans</p>
             </Col>
           </Row>
         </Col>
@@ -57,9 +52,7 @@ export function MarketLoanModal(props: {
           <>
             {/* Loan Breakdown Section */}
             <Col className="border-ink-200 gap-4 border-b px-6 py-5">
-              <h3 className="text-ink-900 text-sm font-semibold">
-                Loan Breakdown
-              </h3>
+              <h3 className="text-ink-900 text-sm font-semibold">Loan Breakdown</h3>
 
               {/* Daily Loan Card */}
               <div className="rounded-lg border border-green-200 bg-green-50 p-4 dark:border-green-800 dark:bg-green-900/20">
@@ -71,17 +64,13 @@ export function MarketLoanModal(props: {
                         Daily Loan
                       </span>
                     </Row>
-                    <p className="text-sm text-green-700 dark:text-green-300">
-                      No interest
-                    </p>
+                    <p className="text-sm text-green-700 dark:text-green-300">No interest</p>
                   </Col>
                   <Col className="items-end">
                     <span className="text-2xl font-bold text-green-700 dark:text-green-300">
                       {formatMoney(currentFreeLoan)}
                     </span>
-                    <span className="text-xs text-green-600 dark:text-green-400">
-                      Outstanding
-                    </span>
+                    <span className="text-xs text-green-600 dark:text-green-400">Outstanding</span>
                   </Col>
                 </Row>
               </div>
@@ -104,9 +93,7 @@ export function MarketLoanModal(props: {
                     <span className="text-2xl font-bold text-amber-700 dark:text-amber-300">
                       {formatMoney(currentMarginLoan)}
                     </span>
-                    <span className="text-xs text-amber-600 dark:text-amber-400">
-                      Outstanding
-                    </span>
+                    <span className="text-xs text-amber-600 dark:text-amber-400">Outstanding</span>
                   </Col>
                 </Row>
               </div>
@@ -114,9 +101,7 @@ export function MarketLoanModal(props: {
               {/* Total */}
               <div className="bg-canvas-50 rounded-lg border p-4">
                 <Row className="items-center justify-between">
-                  <span className="text-ink-700 font-medium">
-                    Total Outstanding Loan
-                  </span>
+                  <span className="text-ink-700 font-medium">Total Outstanding Loan</span>
                   <span className="text-ink-900 text-2xl font-bold">
                     {formatMoney(totalOutstandingLoan)}
                   </span>
@@ -134,9 +119,8 @@ export function MarketLoanModal(props: {
                       Loans are repaid automatically
                     </p>
                     <p className="text-sm text-blue-700 dark:text-blue-300">
-                      When you sell positions or markets resolve, your loans are
-                      automatically repaid. Margin loans are repaid first to
-                      stop interest from accruing.
+                      When you sell positions or markets resolve, your loans are automatically
+                      repaid. Margin loans are repaid first to stop interest from accruing.
                     </p>
                   </Col>
                 </Row>

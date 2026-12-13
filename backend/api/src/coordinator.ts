@@ -39,9 +39,7 @@ export const SHARED_COMMANDS = [
   transferCommand,
 ]
 
-type Rule<N extends APIPath> =
-  | true
-  | ((props: ValidatedAPIParams<N>) => boolean)
+type Rule<N extends APIPath> = true | ((props: ValidatedAPIParams<N>) => boolean)
 
 /**
  * Endpoints the Worker runs in the write coordinator, one at a time: always,
@@ -57,8 +55,7 @@ const COORDINATED: { [N in APIPath]?: Rule<N> } = {
   'multi-sell': true,
   market: true,
   'market/:contractId/update': (props) =>
-    props.creatorBannedFromBetting !== undefined ||
-    props.visibility !== undefined,
+    props.creatorBannedFromBetting !== undefined || props.visibility !== undefined,
   'market/:contractId/answer': true,
   'market/:contractId/add-liquidity': true,
   'market/:contractId/remove-liquidity': true,
@@ -82,10 +79,7 @@ const COORDINATED: { [N in APIPath]?: Rule<N> } = {
 
 export const isCoordinated = (name: APIPath) => name in COORDINATED
 
-const needsCoordinator = <N extends APIPath>(
-  name: N,
-  props: ValidatedAPIParams<N>
-) => {
+const needsCoordinator = <N extends APIPath>(name: N, props: ValidatedAPIParams<N>) => {
   const rule = COORDINATED[name] as Rule<N> | undefined
   return rule === true || (!!rule && rule(props))
 }
@@ -96,30 +90,23 @@ type EndpointCall = {
   auth: AuthedUser
 }
 
-const runEndpoint = command(
-  'endpoint',
-  async ({ name, props, auth }: EndpointCall) => {
-    const handler = workerHandlers[name] as APIHandler<APIPath> | undefined
-    if (!handler || !isCoordinated(name))
-      throw new APIError(404, `No coordinated endpoint ${name}`)
-    const output: unknown = await handler(
-      props as never,
-      auth,
-      new Request(`https://coordinator.internal/api/${name}`)
-    )
-    if (!hasContinue(output)) return output
-    afterCommand(output.continue)
-    return output.result
-  }
-)
+const runEndpoint = command('endpoint', async ({ name, props, auth }: EndpointCall) => {
+  const handler = workerHandlers[name] as APIHandler<APIPath> | undefined
+  if (!handler || !isCoordinated(name)) throw new APIError(404, `No coordinated endpoint ${name}`)
+  const output: unknown = await handler(
+    props as never,
+    auth,
+    new Request(`https://coordinator.internal/api/${name}`)
+  )
+  if (!hasContinue(output)) return output
+  afterCommand(output.continue)
+  return output.result
+})
 
 /** Serves an endpoint by running its handler in the coordinator. */
 export const coordinated =
   <N extends APIPath>(name: N, handler: APIHandler<N>): APIHandler<N> =>
   async (props, auth, req) => {
     if (!needsCoordinator(name, props)) return handler(props, auth, req)
-    return (await runEndpoint(
-      { name, props, auth },
-      { uid: auth.uid }
-    )) as never
+    return (await runEndpoint({ name, props, auth }, { uid: auth.uid })) as never
   }

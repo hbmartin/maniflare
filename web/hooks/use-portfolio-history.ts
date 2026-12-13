@@ -9,11 +9,10 @@ export type PeriodToSnapshots = {
 }
 export const usePortfolioHistory = (userId: string, period: Period) => {
   const cutoff = getCutoff(period)
-  const [portfolioHistories, setPortfolioHistories] =
-    usePersistentInMemoryState<PeriodToSnapshots>(
-      {},
-      `user-portfolio-history-${userId}`
-    )
+  const [portfolioHistories, setPortfolioHistories] = usePersistentInMemoryState<PeriodToSnapshots>(
+    {},
+    `user-portfolio-history-${userId}`
+  )
 
   useEffect(() => {
     if (portfolioHistories[cutoff]) return
@@ -34,9 +33,10 @@ export const usePortfolioHistory = (userId: string, period: Period) => {
 }
 
 export const useCurrentPortfolio = (userId: string | null | undefined) => {
-  const [portfolio, setPortfolio] = usePersistentInMemoryState<
-    PortfolioMetrics | null | undefined
-  >(undefined, `current-portfolio-${userId}`)
+  const [portfolio, setPortfolio] = usePersistentInMemoryState<PortfolioMetrics | null | undefined>(
+    undefined,
+    `current-portfolio-${userId}`
+  )
 
   useEffect(() => {
     if (userId) {

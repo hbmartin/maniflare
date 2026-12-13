@@ -7,11 +7,7 @@ import { splitStatements } from 'shared/db/statements'
 import { incrementLoanFieldsQuery } from 'shared/helpers/user-contract-loans'
 import { cancelLimitOrdersQuery } from 'shared/supabase/bets'
 import { bulkIncrementBalancesQuery } from 'shared/supabase/users'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
 
@@ -20,8 +16,7 @@ const describeSqlite = sqliteAvailable ? describe : describe.skip
 // every row.
 describeSqlite('bulk writes past one statement', () => {
   let t: TestDatabase
-  const id = (prefix: string, i: number) =>
-    `${prefix}${String(i).padStart(6, '0')}`.padEnd(28, 'x')
+  const id = (prefix: string, i: number) => `${prefix}${String(i).padStart(6, '0')}`.padEnd(28, 'x')
 
   beforeEach(() => {
     t = testDatabase()
@@ -30,8 +25,7 @@ describeSqlite('bulk writes past one statement', () => {
   const expectChunked = (sql: string) => {
     const statements = splitStatements(sql)
     expect(statements.length).toBeGreaterThan(1)
-    for (const s of statements)
-      expect(Buffer.byteLength(s, 'utf8')).toBeLessThan(100_000)
+    for (const s of statements) expect(Buffer.byteLength(s, 'utf8')).toBeLessThan(100_000)
   }
 
   it('increments thousands of balances', async () => {
@@ -56,7 +50,7 @@ describeSqlite('bulk writes past one statement', () => {
 
   it('cancels thousands of limit orders, and fills hundreds', async () => {
     const orders = range(8000).map(
-      (i) => ({ id: id('b', i), userId: 'u', contractId: 'c' } as LimitBet)
+      (i) => ({ id: id('b', i), userId: 'u', contractId: 'c' }) as LimitBet
     )
     t.insert(
       'contract_bets',
@@ -65,11 +59,9 @@ describeSqlite('bulk writes past one statement', () => {
     const { query } = cancelLimitOrdersQuery(orders)
     expectChunked(query)
     await t.db.multi(query)
-    expect(
-      t.query(
-        `select count(*) as count from contract_bets where is_cancelled = 1`
-      )
-    ).toEqual([{ count: 8000 }])
+    expect(t.query(`select count(*) as count from contract_bets where is_cancelled = 1`)).toEqual([
+      { count: 8000 },
+    ])
 
     const fills = range(10).map((i) => ({
       matchedBetId: id('m', i),

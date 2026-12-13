@@ -17,18 +17,14 @@ export function ContractMention(props: {
   textClassName?: string
   trackingLocation?: string
 }) {
-  const { contract, probChange, className, textClassName, trackingLocation } =
-    props
+  const { contract, probChange, className, textClassName, trackingLocation } = props
   const probTextColor = getTextColor(contract)
   const isClient = useIsClient()
 
   return (
     <Link
       href={contractPath(contract)}
-      className={clsx(
-        'group/mention inline whitespace-nowrap rounded-sm',
-        className
-      )}
+      className={clsx('group/mention inline whitespace-nowrap rounded-sm', className)}
       title={isClient ? tooltipLabel(contract) : undefined}
       onClick={() => {
         track('contract mention click', {
@@ -74,8 +70,8 @@ function tooltipLabel(contract: Contract) {
   const dateFormat = resolutionTime
     ? `Resolved ${formatTime(resolutionTime)}`
     : closeTime == null
-    ? 'Never closes'
-    : `${closeTime < Date.now() ? 'Closed' : 'Closes'} ${formatTime(closeTime)}`
+      ? 'Never closes'
+      : `${closeTime < Date.now() ? 'Closed' : 'Closes'} ${formatTime(closeTime)}`
 
   return `By ${creatorName}. ${formatWithToken({
     amount: volume,

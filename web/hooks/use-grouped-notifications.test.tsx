@@ -36,7 +36,7 @@ const notification = (id: string, createdTime: number) =>
     sourceType: 'comment',
     sourceContractId: id,
     sourceTitle: id,
-  } as unknown as Notification)
+  }) as unknown as Notification
 
 test('groups the notifications again only when the list changes', async () => {
   clearPersistentLocalState()
@@ -61,9 +61,7 @@ test('groups the notifications again only when the list changes', async () => {
   await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
   const loaded = results.at(-1)!
   assert.deepEqual(
-    loaded.groupedNotifications?.flatMap((g) =>
-      g.notifications.map((n) => n.id)
-    ),
+    loaded.groupedNotifications?.flatMap((g) => g.notifications.map((n) => n.id)),
     ['a', 'b']
   )
 

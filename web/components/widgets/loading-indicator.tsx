@@ -19,12 +19,7 @@ export function LoadingIndicator(props: {
   size?: SpinnerSize
   spinnerColor?: string
 }) {
-  const {
-    className,
-    spinnerClassName,
-    size = 'lg',
-    spinnerColor = 'border-primary-500',
-  } = props
+  const { className, spinnerClassName, size = 'lg', spinnerColor = 'border-primary-500' } = props
   return (
     <div className={clsx('flex items-center justify-center', className)}>
       <div

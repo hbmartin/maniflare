@@ -61,8 +61,6 @@ function calculateGroupImportanceScoreForGroup(
 ): number {
   if (scoresOrderedByImportance.length === 0) return 0
   const indexes = range(1, n + 1)
-  const scoresSum = sum(
-    map(indexes, (i) => (1 / i) * (scoresOrderedByImportance[i - 1] ?? 0))
-  )
+  const scoresSum = sum(map(indexes, (i) => (1 / i) * (scoresOrderedByImportance[i - 1] ?? 0)))
   return scoresSum / Math.log(n)
 }

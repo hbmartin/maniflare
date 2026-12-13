@@ -1,10 +1,7 @@
 import clsx from 'clsx'
 
 /** container with a gradient border  */
-export function GradientContainer(props: {
-  children: React.ReactNode
-  className?: string
-}) {
+export function GradientContainer(props: { children: React.ReactNode; className?: string }) {
   const { children, className } = props
   return (
     <div

@@ -22,9 +22,7 @@ describe('linked market drafts', () => {
       hasManuallyEditedCloseDate: true,
       neverCloses: false,
     }
-    expect(
-      API['save-market-draft'].props.parse({ data: linkedDraft }).data
-    ).toEqual(linkedDraft)
+    expect(API['save-market-draft'].props.parse({ data: linkedDraft }).data).toEqual(linkedDraft)
   })
 
   it('retains an inherited deadline marker without turning it into an override', () => {
@@ -34,9 +32,9 @@ describe('linked market drafts', () => {
       inheritedCloseTimeFrom: 'game',
       hasManuallyEditedCloseDate: false,
     }
-    expect(
-      API['save-market-draft'].props.parse({ data: inheritedDraft }).data
-    ).toEqual(inheritedDraft)
+    expect(API['save-market-draft'].props.parse({ data: inheritedDraft }).data).toEqual(
+      inheritedDraft
+    )
   })
 
   it('still accepts drafts saved before links existed', () => {

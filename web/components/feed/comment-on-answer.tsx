@@ -33,10 +33,7 @@ export function CommentOnAnswer(props: { answer: Answer; clear?: () => void }) {
   )
 }
 
-function AnswerSectionForCommentOnAnswer(props: {
-  answer: Answer
-  color: string
-}) {
+function AnswerSectionForCommentOnAnswer(props: { answer: Answer; color: string }) {
   const { answer, color } = props
   const { text } = answer
   const user = useDisplayUserByIdOrAnswer(answer)

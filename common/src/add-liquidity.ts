@@ -16,16 +16,15 @@ export const getNewLiquidityProvision = (
     pool = contract.pool
   }
 
-  const newLiquidityProvision: Omit<LiquidityProvision, 'id'> =
-    removeUndefinedProps({
-      userId: userId,
-      contractId: contract.id,
-      answerId,
-      answerIds,
-      amount,
-      pool,
-      createdTime: Date.now(),
-    })
+  const newLiquidityProvision: Omit<LiquidityProvision, 'id'> = removeUndefinedProps({
+    userId: userId,
+    contractId: contract.id,
+    answerId,
+    answerIds,
+    amount,
+    pool,
+    createdTime: Date.now(),
+  })
 
   return newLiquidityProvision
 }

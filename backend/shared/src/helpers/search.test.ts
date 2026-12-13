@@ -29,8 +29,7 @@ describe('LIKE patterns', () => {
   const itSqlite = sqliteAvailable ? it : it.skip
   itSqlite('still match the text the whole term would', () => {
     const db = emptySqlite()
-    const question =
-      'Will the next president of the United States be a Democrat?'
+    const question = 'Will the next president of the United States be a Democrat?'
     const row = db
       .prepare(`select ? like ? escape '\\' as hit`)
       .get(question, likeContains(question.slice(5)))

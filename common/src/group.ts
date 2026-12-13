@@ -7,8 +7,7 @@ import { pick } from 'lodash'
 // Market (unranked, or unsubsidized), and nobody follows them.
 export const UNRANKED_GROUP_ID = 'f141b8ca-eac3-4400-962a-72973b3ceb62'
 export const UNSUBSIDIZED_GROUP_ID = 'f08f4130-3410-4030-9bf5-f675e5035e9c'
-export const PROD_MANIFOLD_LOVE_GROUP_ID =
-  '2e9a87df-94e3-458c-bc5f-81e891b13101'
+export const PROD_MANIFOLD_LOVE_GROUP_ID = '2e9a87df-94e3-458c-bc5f-81e891b13101'
 
 export const TOPIC_IDS_YOU_CANT_FOLLOW = [
   UNRANKED_GROUP_ID,
@@ -53,11 +52,7 @@ export const MAX_GROUPS_PER_MARKET = 5
 
 export const GroupAboutSchema = richTextSchema.or(z.string())
 
-export const GroupNameSchema = z
-  .string()
-  .trim()
-  .min(2)
-  .max(MAX_GROUP_NAME_LENGTH)
+export const GroupNameSchema = z.string().trim().min(2).max(MAX_GROUP_NAME_LENGTH)
 
 export type Topic = LiteGroup
 export type LiteGroup = Pick<
@@ -85,8 +80,7 @@ export const TOPIC_KEY = 'topic'
 export const DEFAULT_TOPIC = ''
 export type GroupRole = 'admin' | 'moderator' | 'member'
 
-export const SearchGroupParams = (shape: ZodRawShape) =>
-  z.object(shape).strict()
+export const SearchGroupParams = (shape: ZodRawShape) => z.object(shape).strict()
 
 export const MySearchGroupShape = {
   term: z.string(),

@@ -4,11 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ScaleTime } from 'd3-scale'
 import { ServerMessage } from 'common/api/websockets'
 import { Bet } from 'common/bet'
-import {
-  AnswerProbAtStart,
-  getBetPointsAndLatestBetTime,
-  getBetPointsBetween,
-} from 'common/bets'
+import { AnswerProbAtStart, getBetPointsAndLatestBetTime, getBetPointsBetween } from 'common/bets'
 import { getMultiBetPoints } from 'common/contract-params'
 import { CPMMContract, MarketContract, MultiContract } from 'common/contract'
 import {
@@ -39,11 +35,7 @@ import { getMultiBetPointsFromBets } from 'client-common/lib/choice'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { ValueStore } from 'web/hooks/use-value-store'
 
-export async function getPointsBetween(
-  contract: MarketContract,
-  min: number,
-  max: number
-) {
+export async function getPointsBetween(contract: MarketContract, min: number, max: number) {
   const points = await getBetPointsBetween(contract, {
     beforeTime: max,
     afterTime: min,
@@ -139,10 +131,7 @@ const getViewWindow = (viewXScale: ScaleTime<number, number> | undefined) => {
   if (!viewXScale) return undefined
   const [minX, maxX] = viewXScale.range()
   if (Math.abs(minX - maxX) <= 1) return undefined
-  return [
-    viewXScale.invert(minX).valueOf(),
-    viewXScale.invert(maxX).valueOf(),
-  ] as const
+  return [viewXScale.invert(minX).valueOf(), viewXScale.invert(maxX).valueOf()] as const
 }
 
 // How long the view must hold still before a zoomed window is fetched.
@@ -226,10 +215,8 @@ export const useMultiChoiceDataZoomFetcher = (props: {
   // The latest bet the live feed has delivered that moved a probability.
   const [latestLiveBetTime, setLatestLiveBetTime] = useState<number>()
   // An answer that was previewed and has no whole-history line.
-  const [previewedWithoutHistory, setPreviewedWithoutHistory] =
-    useState<string>()
-  const [hasWaitedForLiveContract, setHasWaitedForLiveContract] =
-    useState(false)
+  const [previewedWithoutHistory, setPreviewedWithoutHistory] = useState<string>()
+  const [hasWaitedForLiveContract, setHasWaitedForLiveContract] = useState(false)
   const [isLoadingZoomed, setIsLoadingZoomed] = useState(false)
   const [wholeHistoryRequestCount, setWholeHistoryRequestCount] = useState(0)
   // Each fetch of a zoomed window takes the next number. A response is used
@@ -273,11 +260,7 @@ export const useMultiChoiceDataZoomFetcher = (props: {
     if (latest === undefined) return
     setLatestLiveBetTime((known) => latestDefined([known, latest]))
     setLive((prev) =>
-      addLivePoints(
-        prev,
-        getMultiBetPointsFromBets(moved),
-        MAX_LIVE_POINTS_PER_ANSWER
-      )
+      addLivePoints(prev, getMultiBetPointsFromBets(moved), MAX_LIVE_POINTS_PER_ANSWER)
     )
   })
   useApiSubscription({
@@ -300,16 +283,10 @@ export const useMultiChoiceDataZoomFetcher = (props: {
     () => withFurtherLines(serverLines, fetchedLines),
     [serverLines, fetchedLines]
   )
-  const allTimePoints = useMemo(
-    () => getWholeHistoryPoints(lines, live),
-    [lines, live]
-  )
+  const allTimePoints = useMemo(() => getWholeHistoryPoints(lines, live), [lines, live])
 
   // The answers on the chart that have no whole-history line.
-  const answerIds = useMemo(
-    () => contract.answers.map((a) => a.id),
-    [contract.answers]
-  )
+  const answerIds = useMemo(() => contract.answers.map((a) => a.id), [contract.answers])
   const getUncovered = (neededIds: string[]) =>
     getUncoveredAnswerIds({ neededIds, knownIds: answerIds, lines })
   const uncoveredKey = useMemo(
@@ -327,8 +304,7 @@ export const useMultiChoiceDataZoomFetcher = (props: {
   // it, which is what gets one fetched.
   const onPreview = useEvent(() => {
     const id = previewStore.get()
-    if (id !== undefined && getUncovered([id]).length > 0)
-      setPreviewedWithoutHistory(id)
+    if (id !== undefined && getUncovered([id]).length > 0) setPreviewedWithoutHistory(id)
   })
   useEffect(() => previewStore.subscribe(onPreview), [previewStore])
 
@@ -369,18 +345,13 @@ export const useMultiChoiceDataZoomFetcher = (props: {
     )
     const data: MultiPoints = {}
     for (const answerId of Object.keys(multiPoints)) {
-      data[answerId] = multiPoints[answerId]
-        .map(([x, y]) => ({ x, y }))
-        .sort((a, b) => a.x - b.x)
+      data[answerId] = multiPoints[answerId].map(([x, y]) => ({ x, y })).sort((a, b) => a.x - b.x)
     }
     // A fetch from before the market opened holds its whole history up to the
     // last bet that came back. Keep the one that reaches furthest.
     wholeHistory.current = widerHistory(wholeHistory.current, {
       points: data,
-      coveredUntil: getWholeHistoryCoverage(
-        { min, latestBetTime },
-        createdTime
-      ),
+      coveredUntil: getWholeHistoryCoverage({ min, latestBetTime }, createdTime),
     })
     return {
       ...window,
@@ -410,40 +381,34 @@ export const useMultiChoiceDataZoomFetcher = (props: {
 
   // Fetches the market's whole history up to the last bet the page knows of,
   // unless a request that will do is on its way.
-  const fetchWholeHistory = useEvent(
-    async (wanted: { answerIds: string[]; upTo?: number }) => {
-      if (isOnItsWay(wholeHistoryRequests.current, wanted)) return
-      const request: WholeHistoryRequest = {
-        answerIds,
-        max: (knownLastBetTime ?? createdTime) + 1,
-      }
-      const requestMarket = market.current
-      const isSameMarket = () => requestMarket === market.current
-      wholeHistoryRequests.current = [...wholeHistoryRequests.current, request]
-      setWholeHistoryRequestCount(wholeHistoryRequests.current.length)
-      try {
-        const fetched = await fetchPoints({
-          min: createdTime - FETCH_LEAD_MS,
-          max: request.max,
-          reachedLastBet: true,
-        })
-        if (isSameMarket())
-          setFetchedLines((kept) =>
-            withFurtherLines(kept, getWholeHistoryLines(fetched))
-          )
-      } catch (e) {
-        // Leave what is on screen. The next time one is called for tries again.
-        console.error('Failed to load chart points', e)
-      } finally {
-        if (isSameMarket()) {
-          wholeHistoryRequests.current = wholeHistoryRequests.current.filter(
-            (r) => r !== request
-          )
-          setWholeHistoryRequestCount(wholeHistoryRequests.current.length)
-        }
+  const fetchWholeHistory = useEvent(async (wanted: { answerIds: string[]; upTo?: number }) => {
+    if (isOnItsWay(wholeHistoryRequests.current, wanted)) return
+    const request: WholeHistoryRequest = {
+      answerIds,
+      max: (knownLastBetTime ?? createdTime) + 1,
+    }
+    const requestMarket = market.current
+    const isSameMarket = () => requestMarket === market.current
+    wholeHistoryRequests.current = [...wholeHistoryRequests.current, request]
+    setWholeHistoryRequestCount(wholeHistoryRequests.current.length)
+    try {
+      const fetched = await fetchPoints({
+        min: createdTime - FETCH_LEAD_MS,
+        max: request.max,
+        reachedLastBet: true,
+      })
+      if (isSameMarket())
+        setFetchedLines((kept) => withFurtherLines(kept, getWholeHistoryLines(fetched)))
+    } catch (e) {
+      // Leave what is on screen. The next time one is called for tries again.
+      console.error('Failed to load chart points', e)
+    } finally {
+      if (isSameMarket()) {
+        wholeHistoryRequests.current = wholeHistoryRequests.current.filter((r) => r !== request)
+        setWholeHistoryRequestCount(wholeHistoryRequests.current.length)
       }
     }
-  )
+  })
 
   const view = getViewWindow(viewXScale)
   const viewMin = view?.[0]
@@ -457,12 +422,8 @@ export const useMultiChoiceDataZoomFetcher = (props: {
   // screen, the fetch goes ahead with the contract there is, and is made
   // again for what that one lacked once the live one loads.
   useEffect(() => {
-    if (!isWatchingWholeHistory || hasLiveContract || hasWaitedForLiveContract)
-      return
-    const timer = setTimeout(
-      () => setHasWaitedForLiveContract(true),
-      LIVE_CONTRACT_WAIT_MS
-    )
+    if (!isWatchingWholeHistory || hasLiveContract || hasWaitedForLiveContract) return
+    const timer = setTimeout(() => setHasWaitedForLiveContract(true), LIVE_CONTRACT_WAIT_MS)
     return () => clearTimeout(timer)
   }, [isWatchingWholeHistory, hasLiveContract, hasWaitedForLiveContract])
   const canFetchWholeHistory =
@@ -518,10 +479,7 @@ export const useMultiChoiceDataZoomFetcher = (props: {
   )
   useEffect(() => {
     if (!isZoomed || viewMin === undefined || viewMax === undefined) return
-    const timer = setTimeout(
-      () => fetchZoomedView(viewMin, viewMax),
-      ZOOM_FETCH_DELAY_MS
-    )
+    const timer = setTimeout(() => fetchZoomedView(viewMin, viewMax), ZOOM_FETCH_DELAY_MS)
     return () => clearTimeout(timer)
   }, [isZoomed, viewMin, viewMax])
 
@@ -539,24 +497,13 @@ export const useMultiChoiceDataZoomFetcher = (props: {
             : undefined,
         createdTime,
       }),
-    [
-      isZoomed,
-      zoomed,
-      allTimePoints,
-      hasWholeHistory,
-      live,
-      viewMin,
-      viewMax,
-      createdTime,
-    ]
+    [isZoomed, zoomed, allTimePoints, hasWholeHistory, live, viewMin, viewMax, createdTime]
   )
 
   return {
     points: data,
     // While a whole history is fetched again for lines that are behind, they
     // stay on screen, so nothing is shown as loading.
-    loading: isZoomed
-      ? isLoadingZoomed
-      : wholeHistoryRequestCount > 0 && !hasWholeHistory,
+    loading: isZoomed ? isLoadingZoomed : wholeHistoryRequestCount > 0 && !hasWholeHistory,
   }
 }

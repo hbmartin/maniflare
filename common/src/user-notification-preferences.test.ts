@@ -11,10 +11,7 @@ import { PrivateUser } from './user'
 describe('tagged_all_traders preferences', () => {
   it('inherits an existing direct-tag preference for legacy users', () => {
     expect(
-      getSavedNotificationDestinations(
-        { tagged_user: ['browser', 'email'] },
-        'tagged_all_traders'
-      )
+      getSavedNotificationDestinations({ tagged_user: ['browser', 'email'] }, 'tagged_all_traders')
     ).toEqual(['browser', 'email'])
   })
 
@@ -28,15 +25,11 @@ describe('tagged_all_traders preferences', () => {
   })
 
   it('defaults to in-app delivery when neither preference is saved', () => {
-    expect(getSavedNotificationDestinations({}, 'tagged_all_traders')).toEqual([
-      'browser',
-    ])
+    expect(getSavedNotificationDestinations({}, 'tagged_all_traders')).toEqual(['browser'])
   })
 
   it('resolves a stored traders notification to its own preference', () => {
-    expect(getNotificationPreference('tagged_all_traders')).toBe(
-      'tagged_all_traders'
-    )
+    expect(getNotificationPreference('tagged_all_traders')).toBe('tagged_all_traders')
     const user: PrivateUser = {
       id: 'trader',
       blockedUserIds: [],
@@ -49,9 +42,7 @@ describe('tagged_all_traders preferences', () => {
         tagged_all_traders: ['browser', 'email'],
       },
     }
-    expect(
-      getNotificationDestinationsForUser(user, 'tagged_all_traders')
-    ).toMatchObject({
+    expect(getNotificationDestinationsForUser(user, 'tagged_all_traders')).toMatchObject({
       sendToBrowser: true,
       sendToEmail: true,
       notificationPreference: 'tagged_all_traders',

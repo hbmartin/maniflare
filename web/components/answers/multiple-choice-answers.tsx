@@ -14,25 +14,14 @@ export const AnswerInput = (props: {
   placeholder?: string
   className?: string
 }) => {
-  const {
-    id,
-    disabled,
-    value,
-    onChange,
-    onUp,
-    onDown,
-    onDelete,
-    placeholder,
-    className,
-  } = props
+  const { id, disabled, value, onChange, onUp, onDown, onDelete, placeholder, className } = props
 
   const handleFocus = (e: React.FocusEvent<HTMLTextAreaElement>) => {
     // On mobile, scroll the input into view when keyboard appears
     // Only do this on actual mobile devices (narrow screens + touch)
     // to avoid annoying scroll behavior on desktop touchscreens
     const isMobileDevice =
-      ('ontouchstart' in window || navigator.maxTouchPoints > 0) &&
-      window.innerWidth < 640 // sm breakpoint - only mobile phones
+      ('ontouchstart' in window || navigator.maxTouchPoints > 0) && window.innerWidth < 640 // sm breakpoint - only mobile phones
     if (!isMobileDevice) return
 
     // Delay to allow keyboard animation to complete
@@ -127,5 +116,4 @@ export const AnswerProbInput = (props: {
 }
 
 // Trims the float noise that comes out of rescaling an even split.
-const formatAnswerProb = (prob: number) =>
-  isFinite(prob) ? `${Math.round(prob * 10) / 10}` : ''
+const formatAnswerProb = (prob: number) => (isFinite(prob) ? `${Math.round(prob * 10) / 10}` : '')

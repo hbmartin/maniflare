@@ -1,9 +1,5 @@
 import { MenuSeparator } from '@headlessui/react'
-import {
-  EyeIcon,
-  EyeOffIcon,
-  InformationCircleIcon,
-} from '@heroicons/react/solid'
+import { EyeIcon, EyeOffIcon, InformationCircleIcon } from '@heroicons/react/solid'
 import { Contract, contractUrl, isMultiCpmm } from 'common/contract'
 import { getShareUrl } from 'common/util/share'
 import { useEffect, useState } from 'react'
@@ -41,8 +37,7 @@ export function HeaderActions(props: {
   hideGraph: boolean
   setHideGraph: (hideGraph: boolean) => void
 }) {
-  const { contract, hasAllAnswers, initialHideGraph, hideGraph, setHideGraph } =
-    props
+  const { contract, hasAllAnswers, initialHideGraph, hideGraph, setHideGraph } = props
   const user = useUser()
   const privateUser = usePrivateUser()
   const isCreator = user?.id === contract.creatorId
@@ -53,25 +48,20 @@ export function HeaderActions(props: {
 
   const duplicateHref = duplicateContractHref(contract, hasAllAnswers)
 
-  const isBlocked =
-    privateUser && privateUser.blockedContractIds?.includes(contract.id)
+  const isBlocked = privateUser && privateUser.blockedContractIds?.includes(contract.id)
 
   const onBlock = async () => {
-    await toast.promise(
-      api('market/:contractId/block', { contractId: contract.id }),
-      {
-        loading: 'Blocking...',
-        success: `You'll no longer see this question in your feed nor search.`,
-        error: 'Error blocking user',
-      }
-    )
+    await toast.promise(api('market/:contractId/block', { contractId: contract.id }), {
+      loading: 'Blocking...',
+      success: `You'll no longer see this question in your feed nor search.`,
+      error: 'Error blocking user',
+    })
   }
   const onUnblock = async () => {
     await api('market/:contractId/unblock', { contractId: contract.id })
   }
 
-  const addLiquidityPossible =
-    contract.mechanism == 'cpmm-1' || isMultiCpmm(contract)
+  const addLiquidityPossible = contract.mechanism == 'cpmm-1' || isMultiCpmm(contract)
 
   const [following, setFollowing] = useState<boolean>()
   const [followingOpen, setFollowingOpen] = useState(false)
@@ -111,11 +101,7 @@ export function HeaderActions(props: {
                 setFollowingOpen(true)
               }
             },
-            icon: following ? (
-              <EyeOffIcon className="h-5 w-5" />
-            ) : (
-              <EyeIcon className="h-5 w-5" />
-            ),
+            icon: following ? <EyeOffIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />,
           },
         ]
       : []),
@@ -164,9 +150,7 @@ export function HeaderActions(props: {
       ? [
           {
             name: 'line',
-            nonButtonContent: (
-              <MenuSeparator className="bg-ink-400 mx-4 my-2 h-[1px]" />
-            ),
+            nonButtonContent: <MenuSeparator className="bg-ink-400 mx-4 my-2 h-[1px]" />,
           },
         ]
       : []),
@@ -177,11 +161,7 @@ export function HeaderActions(props: {
             onClick: isBlocked
               ? withTracking(onUnblock, 'unblock')
               : withTracking(onBlock, 'block'),
-            icon: isBlocked ? (
-              <CgUnblock className="h-5 w-5" />
-            ) : (
-              <CgBlock className="h-5 w-5" />
-            ),
+            icon: isBlocked ? <CgUnblock className="h-5 w-5" /> : <CgBlock className="h-5 w-5" />,
             className: isBlocked
               ? ''
               : 'text-orange-600 dark:text-orange-400 data-[focus]:!text-orange-700 dark:data-[focus]:!text-orange-300 data-[focus]:!bg-orange-100 dark:data-[focus]:!bg-ink-100',
@@ -212,11 +192,7 @@ export function HeaderActions(props: {
         setOpen={setDetailsOpen}
       />
       {addLiquidityPossible && (
-        <AddLiquidityModal
-          contract={contract}
-          isOpen={liquidityOpen}
-          setOpen={setLiquidityOpen}
-        />
+        <AddLiquidityModal contract={contract} isOpen={liquidityOpen} setOpen={setLiquidityOpen} />
       )}
       {user && !isCreator && (
         <PaymentsModal

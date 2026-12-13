@@ -8,11 +8,7 @@ import {
 import type { Row } from 'common/db/types'
 import { generateJSON } from '@tiptap/html'
 import { APIError } from 'common/api/utils'
-import {
-  isMultiCpmm,
-  MarketContract,
-  nativeContractColumnsArray,
-} from 'common/contract'
+import { isMultiCpmm, MarketContract, nativeContractColumnsArray } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
 
 import { extensions } from 'common/util/parse'
@@ -51,10 +47,7 @@ export const prefixedContractColumnsToSelect = nativeContractColumnsArray
 export const contractColumnsToSelectWithPrefix = (prefix: string) =>
   nativeContractColumnsArray.map((col) => `${prefix}.${col}`).join(',')
 
-export const getContract = async (
-  pg: SupabaseDirectClient,
-  contractId: string
-) => {
+export const getContract = async (pg: SupabaseDirectClient, contractId: string) => {
   const res = await pg.multi(
     `select ${contractColumnsToSelect} from contracts where id = $1 limit 1;
      select * from answers where contract_id = $1 order by "index";`,
@@ -82,7 +75,7 @@ export const getContractAndMetricsAndLiquidities = async (
      where contract_id = $1 and
      answer_id is not null`
     : isMulti
-    ? `
+      ? `
     select data, margin_loan, loan from user_contract_metrics
       where contract_id = $1
       and (answer_id = $2 or (
@@ -95,7 +88,7 @@ export const getContractAndMetricsAndLiquidities = async (
               )
             )
           )`
-    : `select data, margin_loan, loan from user_contract_metrics where contract_id = $1`
+      : `select data, margin_loan, loan from user_contract_metrics where contract_id = $1`
 
   const results = await pg.multi(
     `select ${contractColumnsToSelect} from contracts where id = $1;
@@ -118,7 +111,7 @@ export const getContractAndMetricsAndLiquidities = async (
         ...row.data,
         loan: row.loan ?? row.data.loan ?? 0,
         marginLoan: row.margin_loan ?? row.data.marginLoan ?? 0,
-      } as ContractMetric)
+      }) as ContractMetric
   )
   const liquidities = results[3].map(convertLiquidity)
 
@@ -145,11 +138,7 @@ export const getUser = async (
   userId: string,
   pg: SupabaseDirectClient = createSupabaseDirectClient()
 ) => {
-  return await pg.oneOrNone(
-    `select * from users where id = $1 limit 1`,
-    [userId],
-    convertUser
-  )
+  return await pg.oneOrNone(`select * from users where id = $1 limit 1`, [userId], convertUser)
 }
 export const getUserAndPrivateUserOrThrow = async (
   userId: string,
@@ -177,10 +166,8 @@ export const getUsers = async (
   userIds: string[],
   pg: SupabaseDirectClient = createSupabaseDirectClient()
 ) => {
-  const res = await pg.map(
-    `select * from users where id in ($1:list)`,
-    [uniq(userIds)],
-    (row) => convertUser(row)
+  const res = await pg.map(`select * from users where id in ($1:list)`, [uniq(userIds)], (row) =>
+    convertUser(row)
   )
   return res
 }
@@ -199,10 +186,7 @@ export const getUserByUsername = async (
   username: string,
   pg: SupabaseDirectClient = createSupabaseDirectClient()
 ) => {
-  const res = await pg.oneOrNone<Row<'users'>>(
-    `select * from users where username = $1`,
-    username
-  )
+  const res = await pg.oneOrNone<Row<'users'>>(`select * from users where username = $1`, username)
   return res ? convertUser(res) : null
 }
 

@@ -2,10 +2,7 @@ import { APIHandler } from 'api/helpers/endpoint'
 import { Notification } from 'common/notification'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 
-export const getNotifications: APIHandler<'get-notifications'> = async (
-  props,
-  auth
-) => {
+export const getNotifications: APIHandler<'get-notifications'> = async (props, auth) => {
   const { limit, after } = props
   const pg = createSupabaseDirectClient()
   // Always return ALL pinned notifications (markedAsRead = false) plus recent regular notifications
@@ -81,14 +78,11 @@ export const getNotifications: APIHandler<'get-notifications'> = async (
   `
   return await pg.map(query, [auth.uid, limit, after ?? null], (row) => {
     const notification: Notification = row.data
-    const sourceUserUsername =
-      row.actor_username || notification.sourceUserUsername || ''
+    const sourceUserUsername = row.actor_username || notification.sourceUserUsername || ''
     return {
       ...notification,
       sourceUserUsername,
-      sourceUserName:
-        sourceUserUsername ||
-        (notification.sourceUserName ? 'Unknown user' : ''),
+      sourceUserName: sourceUserUsername || (notification.sourceUserName ? 'Unknown user' : ''),
       sourceContractCreatorUsername:
         notification.sourceContractSlug && row.owner_username
           ? row.owner_username
@@ -100,10 +94,7 @@ export const getNotifications: APIHandler<'get-notifications'> = async (
 
 function updateReactionPath(notification: Notification, owner: string | null) {
   const { sourceType, sourceSlug } = notification
-  if (
-    owner &&
-    (sourceType === 'comment_like' || sourceType === 'contract_like')
-  )
+  if (owner && (sourceType === 'comment_like' || sourceType === 'contract_like'))
     return sourceSlug?.replace(/^\/[^/]+(?=\/)/, `/${owner}`)
   return sourceSlug
 }

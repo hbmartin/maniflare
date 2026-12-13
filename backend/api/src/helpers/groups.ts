@@ -20,10 +20,7 @@ export const orderAndDedupeGroupContracts = (
     const addedMarketIds = Object.values(marketsByTopicSlug)
       .flat()
       .map((c) => c.id)
-    if (
-      !addedMarketIds.includes(contract.id) &&
-      marketsByTopicSlug[slug].length < limitPerTopic
-    )
+    if (!addedMarketIds.includes(contract.id) && marketsByTopicSlug[slug].length < limitPerTopic)
       marketsByTopicSlug[slug].push(contract)
   }
   return marketsByTopicSlug

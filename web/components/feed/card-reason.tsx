@@ -17,18 +17,14 @@ export function CardReason(props: {
     return <ProbabilityChange probChange={probChange} since={since} />
   } else if (reason === 'freshness') {
     return (
-      <Row
-        className={clsx('text-ink-400 items-center gap-1 text-sm', className)}
-      >
+      <Row className={clsx('text-ink-400 items-center gap-1 text-sm', className)}>
         <HiSparkles className={'h-4 w-4 text-yellow-400'} />
         trending
       </Row>
     )
   } else if (reason === 'conversion') {
     return (
-      <Row
-        className={clsx('text-ink-400 items-center gap-1.5 text-sm', className)}
-      >
+      <Row className={clsx('text-ink-400 items-center gap-1.5 text-sm', className)}>
         <FaGem className="h-3 w-3 text-blue-400" />
         interesting
       </Row>
@@ -70,11 +66,7 @@ function ProbabilityChange(props: { probChange: number; since?: number }) {
         {positiveChange ? '+' : ''}
         {probChange}%
       </span>{' '}
-      {since
-        ? shortenedFromNow(since) === '1d'
-          ? 'today'
-          : shortenedFromNow(since)
-        : 'today'}
+      {since ? (shortenedFromNow(since) === '1d' ? 'today' : shortenedFromNow(since)) : 'today'}
     </span>
   )
 }

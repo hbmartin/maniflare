@@ -11,10 +11,7 @@ import { getBetPointsBetween, getBets } from '../get-bets'
 import { getBettorsFromBetIds } from '../get-bettors-from-bet-ids'
 import { getContract } from '../get-contract'
 import { getContractAnswers } from '../get-contract-answers'
-import {
-  getContractOptionVoters,
-  getContractVoters,
-} from '../get-contract-voters'
+import { getContractOptionVoters, getContractVoters } from '../get-contract-voters'
 import { getDailyChangedMetricsAndContracts } from '../get-daily-changed-metrics-and-contracts'
 import { getFeed } from '../get-feed'
 import { getLiquidityWithdrawalPreview } from '../get-liquidity-withdrawal-preview'
@@ -35,11 +32,7 @@ import { getUserContractMetricsWithContracts } from '../get-user-contract-metric
 import { getUserLimitOrdersWithContracts } from '../get-user-limit-orders-with-contracts'
 import { getWatchedMarkets } from '../get-watched-markets'
 import { linkMarket, unlinkMarket } from '../link-market'
-import {
-  deleteMarketDraft,
-  getMarketDrafts,
-  saveMarketDraft,
-} from '../market-drafts'
+import { deleteMarketDraft, getMarketDrafts, saveMarketDraft } from '../market-drafts'
 import { getMarkets } from '../markets'
 import { recordContractInteraction } from '../record-contract-interaction'
 import { recordContractView } from '../record-contract-view'
@@ -82,8 +75,7 @@ export const marketsHandlers: Handlers = {
   'get-bettors-from-bet-ids': getBettorsFromBetIds,
   'unique-bet-group-count': getUniqueBetGroupCount,
   'get-user-limit-orders-with-contracts': getUserLimitOrdersWithContracts,
-  'get-user-contract-metrics-with-contracts':
-    getUserContractMetricsWithContracts,
+  'get-user-contract-metrics-with-contracts': getUserContractMetricsWithContracts,
   'get-daily-changed-metrics-and-contracts': getDailyChangedMetricsAndContracts,
   'get-related-markets-by-group': getRelatedMarketsByGroup,
   'get-top-markets-yesterday': getTopMarketsYesterday,
@@ -105,8 +97,7 @@ export const marketsHandlers: Handlers = {
   'market/:contractId/unblock': unblockMarket,
   'market/:contractId/update': updateMarket,
   'market/:contractId/close': closeMarket,
-  'market/:contractId/liquidity-withdrawal-preview':
-    getLiquidityWithdrawalPreview,
+  'market/:contractId/liquidity-withdrawal-preview': getLiquidityWithdrawalPreview,
   'delete-market': deleteMarket,
   'edit-answer-cpmm': editanswercpmm,
   'create-chart-annotation': createchartannotation,

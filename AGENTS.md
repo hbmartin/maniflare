@@ -147,10 +147,7 @@ Both are built on `usePersistentState` (`client-common/src/hooks/use-persistent-
 Each component keeps its own copy: a later mount with the same key starts from the last value set, but mounted components don't see each other's changes. The setter has a stable identity, runs an updater function once and writes straight away. An explicit value is written even if it equals the component's current value. A functional updater that returns the same value skips both the write and render. Tabs flush batched local state independently. Once the component unmounts, setting does nothing: a request that lands late can't overwrite a newer mount's value. Stored `false`, `0`, `''` and `null` are kept.
 
 ```ts
-const [sort, setSort] = usePersistentInMemoryState<Sort>(
-  DEFAULT_SORT,
-  'bets-sort'
-)
+const [sort, setSort] = usePersistentInMemoryState<Sort>(DEFAULT_SORT, 'bets-sort')
 setSort((prev) => ({ ...prev, direction: 'desc' })) // a new object, never prev changed in place
 ```
 
@@ -198,17 +195,11 @@ export const useContractBets = (
   }
   const optionsKey = JSON.stringify(apiOptions)
 
-  const [newBets, setNewBets] = usePersistentInMemoryState<Bet[]>(
-    [],
-    `${optionsKey}-bets`
-  )
+  const [newBets, setNewBets] = usePersistentInMemoryState<Bet[]>([], `${optionsKey}-bets`)
 
   const addBets = (bets: Bet[]) => {
     setNewBets((currentBets) => {
-      const uniqueBets = sortBy(
-        uniqBy([...currentBets, ...bets], 'id'),
-        'createdTime'
-      )
+      const uniqueBets = sortBy(uniqBy([...currentBets, ...bets], 'id'), 'createdTime')
       return uniqueBets.filter((b) => !betShouldBeFiltered(b, apiOptions))
     })
   }
@@ -247,11 +238,7 @@ export function broadcastUpdatedUser(user: Partial<User> & { id: string }) {
   broadcast(`user/${user.id}`, { user })
 }
 
-export function broadcastNewBets(
-  contractId: string,
-  visibility: Visibility,
-  bets: Bet[]
-) {
+export function broadcastNewBets(contractId: string, visibility: Visibility, bets: Bet[]) {
   const payload = { bets }
   broadcastMulti([`contract/${contractId}/new-bet`], payload)
 
@@ -290,11 +277,7 @@ export function broadcastNewContract(contract: Contract, creator: User) {
   }
 }
 
-export function broadcastNewSubsidy(
-  contractId: string,
-  visibility: Visibility,
-  amount: number
-) {
+export function broadcastNewSubsidy(contractId: string, visibility: Visibility, amount: number) {
   const payload = { amount }
   const topics = [`contract/${contractId}/new-subsidy`]
   if (visibility === 'public') {
@@ -404,10 +387,7 @@ The name is historical: it returns our D1 facade (`backend/shared/src/db`), whic
 Example:
 
 ```ts
-export const getUniqueBettorIds = async (
-  contractId: string,
-  pg: SupabaseDirectClient
-) => {
+export const getUniqueBettorIds = async (contractId: string, pg: SupabaseDirectClient) => {
   const res = await pg.manyOrNone(
     `
       select
@@ -538,9 +518,6 @@ You can fix it by either adding a type annotation, or checking if a field is in 
 try {
   await getUserDataDump(identifier)
 } catch (error) {
-  console.error(
-    'Error:',
-    error instanceof Error ? error.message : String(error)
-  )
+  console.error('Error:', error instanceof Error ? error.message : String(error))
 }
 ```

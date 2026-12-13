@@ -1,9 +1,5 @@
 import clsx from 'clsx'
-import {
-  BinaryContract,
-  MultiDateContract,
-  MultiNumericContract,
-} from 'common/contract'
+import { BinaryContract, MultiDateContract, MultiNumericContract } from 'common/contract'
 import { MultiPoints } from 'common/chart'
 import { useEffect, useState } from 'react'
 import { DAY_MS } from 'common/util/time'
@@ -39,10 +35,7 @@ export function FeedBinaryChart(props: {
     }).then((points) => {
       if (points.length > 0)
         setPoints(
-          buildArray([
-            startDate != undefined && { x: startDate, y: points[0].y },
-            ...points,
-          ])
+          buildArray([startDate != undefined && { x: startDate, y: points[0].y }, ...points])
         )
     })
   }, [startDate, contract.id])
@@ -84,28 +77,27 @@ export function FeedNumericChart(props: {
 }) {
   const { contract, className } = props
 
-  const [multiPoints, setMultiPoints] = usePersistentInMemoryState<
-    MultiPoints | null | undefined
-  >(undefined, `${contract.id}-feed-numeric-chart`)
+  const [multiPoints, setMultiPoints] = usePersistentInMemoryState<MultiPoints | null | undefined>(
+    undefined,
+    `${contract.id}-feed-numeric-chart`
+  )
 
   useEffect(() => {
-    getBetPoints(contract.id, { limit: 1000, filterRedemptions: false }).then(
-      (points) => {
-        if (points.length > 0) {
-          setMultiPoints(
-            mapValues(
-              groupBy(
-                points.filter((p) => p.answerId),
-                'answerId'
-              ),
-              (pts) => pts.map((p) => ({ x: p.x, y: p.y }))
-            )
+    getBetPoints(contract.id, { limit: 1000, filterRedemptions: false }).then((points) => {
+      if (points.length > 0) {
+        setMultiPoints(
+          mapValues(
+            groupBy(
+              points.filter((p) => p.answerId),
+              'answerId'
+            ),
+            (pts) => pts.map((p) => ({ x: p.x, y: p.y }))
           )
-        } else {
-          setMultiPoints(null)
-        }
+        )
+      } else {
+        setMultiPoints(null)
       }
-    )
+    })
   }, [contract.id])
 
   if (multiPoints && Object.keys(multiPoints).length > 0) {
@@ -128,10 +120,7 @@ export function FeedNumericChart(props: {
 
   if (multiPoints === undefined) {
     return (
-      <div
-        className="my-2"
-        style={{ height: '92px', margin: '20px 40px 20px 10px' }}
-      >
+      <div className="my-2" style={{ height: '92px', margin: '20px 40px 20px 10px' }}>
         <PlaceholderGraph className="text-ink-400 h-full w-full animate-pulse" />
       </div>
     )

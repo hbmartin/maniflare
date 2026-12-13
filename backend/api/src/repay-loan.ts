@@ -1,14 +1,7 @@
 import { APIError, type APIHandler } from './helpers/endpoint'
-import {
-  createSupabaseDirectClient,
-  SupabaseTransaction,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseTransaction } from 'shared/supabase/init'
 import { getUser, log } from 'shared/utils'
-import {
-  calculateLoanWithInterest,
-  LoanWithInterest,
-  MS_PER_DAY,
-} from 'common/loans'
+import { calculateLoanWithInterest, LoanWithInterest, MS_PER_DAY } from 'common/loans'
 import { Txn } from 'common/txn'
 import { insertTxnQuery, newTxn } from 'shared/txn/run-txn'
 import { filterDefined } from 'common/util/array'
@@ -63,9 +56,7 @@ const planRepayment = async (
   const now = Date.now()
 
   // Get all user's contract metrics with loans
-  const { metrics } = await getUnresolvedContractMetricsContractsAnswers(tx, [
-    userId,
-  ])
+  const { metrics } = await getUnresolvedContractMetricsContractsAnswers(tx, [userId])
 
   // Market-specific repayment
   if (contractId) {
@@ -83,10 +74,7 @@ const planRepayment = async (
 
     // Get loan tracking data for interest calculation
     const loanTracking = await getLoanTrackingRows(tx, userId, [contractId])
-    const trackingByKey = keyBy(
-      loanTracking,
-      (t) => `${t.contract_id}-${t.answer_id ?? ''}`
-    )
+    const trackingByKey = keyBy(loanTracking, (t) => `${t.contract_id}-${t.answer_id ?? ''}`)
 
     // Calculate margin loans with interest for all metrics
     const marginLoansWithInterest: (LoanWithInterest & {
@@ -98,11 +86,7 @@ const planRepayment = async (
         if (marginLoan <= 0) return undefined
         const key = `${metric.contractId}-${metric.answerId ?? ''}`
         const tracking = trackingByKey[key]
-        const loanWithInterest = calculateLoanWithInterest(
-          metric,
-          tracking,
-          now
-        )
+        const loanWithInterest = calculateLoanWithInterest(metric, tracking, now)
         return { ...loanWithInterest, metricKey: key, metric }
       })
     )
@@ -117,18 +101,13 @@ const planRepayment = async (
     }
 
     if (amount > totalOwed) {
-      throw new APIError(
-        400,
-        `Can only repay up to ${totalOwed.toFixed(2)} on this market`
-      )
+      throw new APIError(400, `Can only repay up to ${totalOwed.toFixed(2)} on this market`)
     }
 
     // Distribute repayment: margin loans first, then free loans
     let remainingRepayment = amount
-    const metricUpdates: Map<
-      string,
-      { freeLoanRepaid: number; marginPrincipalRepaid: number }
-    > = new Map()
+    const metricUpdates: Map<string, { freeLoanRepaid: number; marginPrincipalRepaid: number }> =
+      new Map()
 
     // Initialize all metrics
     for (const metric of metricsToRepay) {
@@ -177,18 +156,14 @@ const planRepayment = async (
     const repaymentAmount = totalMarginRepaid + totalFreeLoanRepaid
 
     // Build contract metric updates
-    const metricsById = keyBy(
-      metricsToRepay,
-      (m) => `${m.contractId}-${m.answerId ?? ''}`
-    )
+    const metricsById = keyBy(metricsToRepay, (m) => `${m.contractId}-${m.answerId ?? ''}`)
     // Relative to the stored values, so a concurrent writer's loan change
     // isn't overwritten with this request's snapshot.
     const loanDeltas: LoanDelta[] = filterDefined(
       Array.from(metricUpdates.entries()).map(([key, update]) => {
         const metric = metricsById[key]
         if (!metric) return undefined
-        if (update.freeLoanRepaid === 0 && update.marginPrincipalRepaid === 0)
-          return undefined
+        if (update.freeLoanRepaid === 0 && update.marginPrincipalRepaid === 0) return undefined
 
         return {
           contractId: metric.contractId,
@@ -207,15 +182,12 @@ const planRepayment = async (
 
       const tracking = trackingByKey[loan.metricKey]
       if (tracking) {
-        const daysSinceLastUpdate =
-          (now - tracking.last_loan_update_time) / MS_PER_DAY
-        const finalIntegral =
-          tracking.loan_day_integral + loan.principal * daysSinceLastUpdate
+        const daysSinceLastUpdate = (now - tracking.last_loan_update_time) / MS_PER_DAY
+        const finalIntegral = tracking.loan_day_integral + loan.principal * daysSinceLastUpdate
 
         const amountRepaidOnThisLoan =
           update.marginPrincipalRepaid +
-          (update.marginPrincipalRepaid / loan.principal) *
-            (loan.total - loan.principal)
+          (update.marginPrincipalRepaid / loan.principal) * (loan.total - loan.principal)
         const repaymentRatio = amountRepaidOnThisLoan / loan.total
         const newIntegral = finalIntegral * (1 - repaymentRatio)
 
@@ -261,20 +233,15 @@ const planRepayment = async (
 
     const incrementLoansQ = incrementLoanFieldsQuery(userId, loanDeltas)
     const loanTrackingQ =
-      loanTrackingUpdate.length > 0
-        ? upsertLoanTrackingQuery(loanTrackingUpdate)
-        : NO_OP_SQL
+      loanTrackingUpdate.length > 0 ? upsertLoanTrackingQuery(loanTrackingUpdate) : NO_OP_SQL
     const balanceUpdateQuery = bulkIncrementBalancesQuery([balanceUpdate])
     const txnQuery = insertTxnQuery(newTxn(loanPaymentTxn))
 
     const userUpdates = await projectBalances(tx, [balanceUpdate])
 
-    if ((userUpdates[0]?.balance ?? 0) < 0)
-      throw new APIError(400, 'Insufficient balance')
+    if ((userUpdates[0]?.balance ?? 0) < 0) throw new APIError(400, 'Insufficient balance')
 
-    await tx.multi(
-      [balanceUpdateQuery, txnQuery, incrementLoansQ, loanTrackingQ].join(';\n')
-    )
+    await tx.multi([balanceUpdateQuery, txnQuery, incrementLoansQ, loanTrackingQ].join(';\n'))
 
     tx.afterCommit(() => broadcastUserUpdates(userUpdates))
     log(
@@ -290,9 +257,7 @@ const planRepayment = async (
   }
 
   // General repayment - repay margin loans first, then free loans
-  const metricsWithLoans = metrics.filter(
-    (m) => (m.loan ?? 0) > 0 || (m.marginLoan ?? 0) > 0
-  )
+  const metricsWithLoans = metrics.filter((m) => (m.loan ?? 0) > 0 || (m.marginLoan ?? 0) > 0)
 
   if (metricsWithLoans.length === 0) {
     throw new APIError(400, 'No outstanding loans to repay')
@@ -301,27 +266,19 @@ const planRepayment = async (
   // Get loan tracking data for margin loans
   const contractIds = uniq(metricsWithLoans.map((m) => m.contractId))
   const loanTracking = await getLoanTrackingRows(tx, userId, contractIds)
-  const trackingByKey = keyBy(
-    loanTracking,
-    (t) => `${t.contract_id}-${t.answer_id ?? ''}`
-  )
+  const trackingByKey = keyBy(loanTracking, (t) => `${t.contract_id}-${t.answer_id ?? ''}`)
 
   // Calculate margin loans with interest
-  const marginLoansWithInterest: (LoanWithInterest & { metricKey: string })[] =
-    filterDefined(
-      metricsWithLoans.map((metric) => {
-        const marginLoan = metric.marginLoan ?? 0
-        if (marginLoan <= 0) return undefined
-        const key = `${metric.contractId}-${metric.answerId ?? ''}`
-        const tracking = trackingByKey[key]
-        const loanWithInterest = calculateLoanWithInterest(
-          metric,
-          tracking,
-          now
-        )
-        return { ...loanWithInterest, metricKey: key }
-      })
-    )
+  const marginLoansWithInterest: (LoanWithInterest & { metricKey: string })[] = filterDefined(
+    metricsWithLoans.map((metric) => {
+      const marginLoan = metric.marginLoan ?? 0
+      if (marginLoan <= 0) return undefined
+      const key = `${metric.contractId}-${metric.answerId ?? ''}`
+      const tracking = trackingByKey[key]
+      const loanWithInterest = calculateLoanWithInterest(metric, tracking, now)
+      return { ...loanWithInterest, metricKey: key }
+    })
+  )
 
   // Calculate totals
   const totalMarginOwed = sumBy(marginLoansWithInterest, (l) => l.total)
@@ -335,10 +292,8 @@ const planRepayment = async (
 
   // Distribute repayment: margin loans first, then free loans
   let remainingRepayment = repaymentAmount
-  const metricUpdates: Map<
-    string,
-    { freeLoanRepaid: number; marginPrincipalRepaid: number }
-  > = new Map()
+  const metricUpdates: Map<string, { freeLoanRepaid: number; marginPrincipalRepaid: number }> =
+    new Map()
 
   // Initialize all metrics
   for (const metric of metricsWithLoans) {
@@ -378,18 +333,14 @@ const planRepayment = async (
   }
 
   // Build contract metric updates
-  const metricsById = keyBy(
-    metrics,
-    (m) => `${m.contractId}-${m.answerId ?? ''}`
-  )
+  const metricsById = keyBy(metrics, (m) => `${m.contractId}-${m.answerId ?? ''}`)
   // Relative to the stored values, so a concurrent writer's loan change
   // isn't overwritten with this request's snapshot.
   const loanDeltas: LoanDelta[] = filterDefined(
     Array.from(metricUpdates.entries()).map(([key, update]) => {
       const metric = metricsById[key]
       if (!metric) return undefined
-      if (update.freeLoanRepaid === 0 && update.marginPrincipalRepaid === 0)
-        return undefined
+      if (update.freeLoanRepaid === 0 && update.marginPrincipalRepaid === 0) return undefined
 
       return {
         contractId: metric.contractId,
@@ -408,16 +359,13 @@ const planRepayment = async (
 
     const tracking = trackingByKey[loan.metricKey]
     if (tracking) {
-      const daysSinceLastUpdate =
-        (now - tracking.last_loan_update_time) / MS_PER_DAY
-      const finalIntegral =
-        tracking.loan_day_integral + loan.principal * daysSinceLastUpdate
+      const daysSinceLastUpdate = (now - tracking.last_loan_update_time) / MS_PER_DAY
+      const finalIntegral = tracking.loan_day_integral + loan.principal * daysSinceLastUpdate
 
       // Calculate what fraction of the margin loan was repaid
       const amountRepaidOnThisLoan =
         update.marginPrincipalRepaid +
-        (update.marginPrincipalRepaid / loan.principal) *
-          (loan.total - loan.principal)
+        (update.marginPrincipalRepaid / loan.principal) * (loan.total - loan.principal)
       const repaymentRatio = amountRepaidOnThisLoan / loan.total
       const newIntegral = finalIntegral * (1 - repaymentRatio)
 
@@ -460,20 +408,15 @@ const planRepayment = async (
 
   const incrementLoansQ = incrementLoanFieldsQuery(userId, loanDeltas)
   const loanTrackingQ =
-    loanTrackingUpdates.length > 0
-      ? upsertLoanTrackingQuery(loanTrackingUpdates)
-      : NO_OP_SQL
+    loanTrackingUpdates.length > 0 ? upsertLoanTrackingQuery(loanTrackingUpdates) : NO_OP_SQL
   const balanceUpdateQuery = bulkIncrementBalancesQuery([balanceUpdate])
   const txnQuery = insertTxnQuery(newTxn(loanPaymentTxn))
 
   const userUpdates = await projectBalances(tx, [balanceUpdate])
 
-  if ((userUpdates[0]?.balance ?? 0) < 0)
-    throw new APIError(400, 'Insufficient balance')
+  if ((userUpdates[0]?.balance ?? 0) < 0) throw new APIError(400, 'Insufficient balance')
 
-  await tx.multi(
-    [balanceUpdateQuery, txnQuery, incrementLoansQ, loanTrackingQ].join(';\n')
-  )
+  await tx.multi([balanceUpdateQuery, txnQuery, incrementLoansQ, loanTrackingQ].join(';\n'))
 
   tx.afterCommit(() => broadcastUserUpdates(userUpdates))
   log(`User ${userId} repaid ${repaymentAmount} in loans.`)

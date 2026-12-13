@@ -1,7 +1,4 @@
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import { APIHandler } from './helpers/endpoint'
 import { broadcast } from 'shared/websockets/broadcast'
 import { getContract, getPrivateUser, getUser, log } from 'shared/utils'
@@ -75,10 +72,7 @@ const createFollowsOnYourMarketNotification = async (
   if (!privateUser) return
   if (userIsBlocked(privateUser, followerUser.id)) return
 
-  const { sendToBrowser } = getNotificationDestinationsForUser(
-    privateUser,
-    'market_follows'
-  )
+  const { sendToBrowser } = getNotificationDestinationsForUser(privateUser, 'market_follows')
 
   if (sendToBrowser) {
     const notification: Notification = {

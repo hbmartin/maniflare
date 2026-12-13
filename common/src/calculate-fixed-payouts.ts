@@ -3,11 +3,7 @@ import { Bet } from './bet'
 import { getProbability } from './calculate'
 import { CPMMContract, MultiContract } from './contract'
 
-export function calculateFixedPayout(
-  contract: CPMMContract,
-  bet: Bet,
-  outcome: string
-) {
+export function calculateFixedPayout(contract: CPMMContract, bet: Bet, outcome: string) {
   if (outcome === 'CANCEL') return calculateFixedCancelPayout(bet)
   if (outcome === 'MKT') return calculateFixedMktPayout(contract, bet)
 
@@ -28,9 +24,7 @@ export function calculateStandardFixedPayout(bet: Bet, outcome: string) {
 function calculateFixedMktPayout(contract: CPMMContract, bet: Bet) {
   const { resolutionProbability } = contract
   const prob =
-    resolutionProbability !== undefined
-      ? resolutionProbability
-      : getProbability(contract)
+    resolutionProbability !== undefined ? resolutionProbability : getProbability(contract)
 
   const { outcome, shares } = bet
   const betP = outcome === 'YES' ? prob : 1 - prob
@@ -60,11 +54,7 @@ function calculateBetPayoutMulti(contract: MultiContract, bet: Bet) {
   return betP * shares
 }
 
-export function calculateFixedPayoutMulti(
-  contract: MultiContract,
-  bet: Bet,
-  outcome: string
-) {
+export function calculateFixedPayoutMulti(contract: MultiContract, bet: Bet, outcome: string) {
   if (outcome === 'CANCEL') return calculateFixedCancelPayout(bet)
   return calculateBetPayoutMulti(contract, bet)
 }

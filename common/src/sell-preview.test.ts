@@ -15,7 +15,7 @@ const answers = ['home', 'away'].map(
       prob: 0.5,
       poolYes: 100,
       poolNo: 100,
-    } as Answer)
+    }) as Answer
 )
 const contract = {
   mechanism: 'cpmm-multi-1',
@@ -88,16 +88,13 @@ describe('getSellPreviewAmounts', () => {
     [0.4, 0.4, 1],
     [10.75, 0.5, 0.5 / 10.75],
     [0.000001, 0.000001, 1],
-  ])(
-    'preserves selling %s shares in quantity %s with fraction %s',
-    (shares, amount, saleFrac) => {
-      expect(getSellPreviewAmounts(shares, amount)).toEqual({
-        isSellingAllShares: false,
-        sellQuantity: amount,
-        saleFrac,
-      })
-    }
-  )
+  ])('preserves selling %s shares in quantity %s with fraction %s', (shares, amount, saleFrac) => {
+    expect(getSellPreviewAmounts(shares, amount)).toEqual({
+      isSellingAllShares: false,
+      sellQuantity: amount,
+      saleFrac,
+    })
+  })
 
   it('includes the fractional remainder when selling the displayed whole balance', () => {
     expect(getSellPreviewAmounts(10.75, 10)).toEqual({

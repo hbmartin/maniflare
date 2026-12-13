@@ -1,12 +1,5 @@
 import { sql } from 'drizzle-orm'
-import {
-  index,
-  integer,
-  real,
-  sqliteTable,
-  text,
-  uniqueIndex,
-} from 'drizzle-orm/sqlite-core'
+import { index, integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 import type { Bet } from 'common/bet'
 import type { ContractMetric } from 'common/contract-metric'
@@ -26,9 +19,7 @@ export const contractBets = sqliteTable(
     expiresAt: integer('expires_at'),
     data: text('data', { mode: 'json' }).$type<Bet>().notNull(),
 
-    userId: text('user_id')
-      .notNull()
-      .generatedAlwaysAs(fromData('userId'), { mode: 'virtual' }),
+    userId: text('user_id').notNull().generatedAlwaysAs(fromData('userId'), { mode: 'virtual' }),
     answerId: text('answer_id').generatedAlwaysAs(fromData('answerId'), {
       mode: 'virtual',
     }),
@@ -53,25 +44,19 @@ export const contractBets = sqliteTable(
     isRedemption: integer('is_redemption', {
       mode: 'boolean',
     }).generatedAlwaysAs(fromData('isRedemption'), { mode: 'virtual' }),
-    isApi: integer('is_api', { mode: 'boolean' }).generatedAlwaysAs(
-      fromData('isApi'),
-      { mode: 'virtual' }
-    ),
-    isFilled: integer('is_filled', { mode: 'boolean' }).generatedAlwaysAs(
-      fromData('isFilled'),
-      { mode: 'virtual' }
-    ),
+    isApi: integer('is_api', { mode: 'boolean' }).generatedAlwaysAs(fromData('isApi'), {
+      mode: 'virtual',
+    }),
+    isFilled: integer('is_filled', { mode: 'boolean' }).generatedAlwaysAs(fromData('isFilled'), {
+      mode: 'virtual',
+    }),
     isCancelled: integer('is_cancelled', {
       mode: 'boolean',
     }).generatedAlwaysAs(fromData('isCancelled'), { mode: 'virtual' }),
   },
   (t) => [
     index('contract_bets_created_time').on(t.contractId, t.createdTime),
-    index('contract_bets_contract_user_id').on(
-      t.contractId,
-      t.userId,
-      t.createdTime
-    ),
+    index('contract_bets_contract_user_id').on(t.contractId, t.userId, t.createdTime),
     index('contract_bets_contract_limit_orders').on(
       t.contractId,
       t.isFilled,
@@ -79,18 +64,10 @@ export const contractBets = sqliteTable(
       t.isRedemption,
       t.createdTime
     ),
-    index('contract_bets_historical_probs').on(
-      t.contractId,
-      t.answerId,
-      t.createdTime
-    ),
+    index('contract_bets_historical_probs').on(t.contractId, t.answerId, t.createdTime),
     index('contract_bets_created_time_only').on(t.createdTime),
     index('contract_bets_user_id_created_time').on(t.userId, t.createdTime),
-    index('contract_bets_user_outstanding_limit_orders').on(
-      t.userId,
-      t.isFilled,
-      t.isCancelled
-    ),
+    index('contract_bets_user_outstanding_limit_orders').on(t.userId, t.isFilled, t.isCancelled),
     // SQLite uses a partial index only when the query repeats its WHERE terms
     // verbatim (`is_filled = false`, not `= 0`).
     index('contract_bets_contract_open_limit_orders')
@@ -98,9 +75,7 @@ export const contractBets = sqliteTable(
       .where(sql`is_filled = false and is_cancelled = false`),
     index('contract_bets_expiring_limit_orders')
       .on(t.expiresAt)
-      .where(
-        sql`is_filled = false and is_cancelled = false and expires_at is not null`
-      ),
+      .where(sql`is_filled = false and is_cancelled = false and expires_at is not null`),
     index('contract_bets_comment_replies')
       .on(t.contractId, t.createdTime)
       .where(sql`data ->> 'replyToCommentId' is not null`),
@@ -118,12 +93,9 @@ export const userContractMetrics = sqliteTable(
     answerId: text('answer_id'),
     // coalesce(answer_id, '') for the unique index below; drizzle-kit can't
     // emit an index on that expression, so it is a generated column.
-    answerKey: text('answer_key').generatedAlwaysAs(
-      sql`coalesce(answer_id, '')`,
-      {
-        mode: 'virtual',
-      }
-    ),
+    answerKey: text('answer_key').generatedAlwaysAs(sql`coalesce(answer_id, '')`, {
+      mode: 'virtual',
+    }),
     data: text('data', { mode: 'json' }).$type<ContractMetric>().notNull(),
     hasShares: integer('has_shares', { mode: 'boolean' }),
     hasYesShares: integer('has_yes_shares', { mode: 'boolean' }),
@@ -138,16 +110,9 @@ export const userContractMetrics = sqliteTable(
   (t) => [
     // Matches the upsert target
     // on conflict (user_id, contract_id, answer_key)
-    uniqueIndex('unique_user_contract_answer').on(
-      t.userId,
-      t.contractId,
-      t.answerKey
-    ),
+    uniqueIndex('unique_user_contract_answer').on(t.userId, t.contractId, t.answerKey),
     index('contract_metrics_answer_id').on(t.contractId, t.answerId),
     index('user_contract_metrics_contract_profit').on(t.contractId, t.profit),
-    index('user_contract_metrics_recent_bets').on(
-      t.userId,
-      sql`(data ->> 'lastBetTime')`
-    ),
+    index('user_contract_metrics_recent_bets').on(t.userId, sql`(data ->> 'lastBetTime')`),
   ]
 )

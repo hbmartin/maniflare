@@ -29,17 +29,9 @@ export const MultiNumericBetGroup = memo(function FeedBet(props: {
       <Row className={'justify-between'}>
         <Row className={clsx(className, 'items-center gap-2')}>
           <UserHovercard userId={userId}>
-            <Avatar
-              size={avatarSize}
-              avatarUrl={first?.avatarUrl}
-              username={first?.username}
-            />
+            <Avatar size={avatarSize} avatarUrl={first?.avatarUrl} username={first?.username} />
           </UserHovercard>
-          <BetGroupStatusText
-            bets={bets}
-            contract={contract}
-            className="flex-1"
-          />
+          <BetGroupStatusText bets={bets} contract={contract} className="flex-1" />
         </Row>
       </Row>
     </Col>
@@ -52,13 +44,8 @@ function BetGroupStatusText(props: {
   className?: string
 }) {
   const { contract, className, bets } = props
-  const {
-    bet,
-    lowerRange,
-    higherRange,
-    expectedValueBefore,
-    expectedValueAfter,
-  } = groupMultiNumericBets(bets, contract)
+  const { bet, lowerRange, higherRange, expectedValueBefore, expectedValueAfter } =
+    groupMultiNumericBets(bets, contract)
 
   const user = useDisplayUserById(bet?.userId ?? '')
 

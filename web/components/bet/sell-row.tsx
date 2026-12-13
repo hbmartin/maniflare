@@ -43,20 +43,13 @@ export function SellRow(props: {
           {!hideStatus && (
             <div>
               {isStonk ? (
-                <>
-                  You have {getStonkDisplayShares(contract, shares, 2)} shares
-                  of{' '}
-                </>
+                <>You have {getStonkDisplayShares(contract, shares, 2)} shares of </>
               ) : (
                 <>
                   You'll get <MoneyDisplay amount={shares} /> on{' '}
                 </>
               )}
-              <OutcomeLabel
-                outcome={sharesOutcome}
-                contract={contract}
-                truncate={'short'}
-              />{' '}
+              <OutcomeLabel outcome={sharesOutcome} contract={contract} truncate={'short'} />{' '}
             </div>
           )}
 
@@ -128,12 +121,7 @@ export function SellSharesModal(props: {
 
   return (
     <Modal open={true} setOpen={setOpen}>
-      <Col
-        className={clsx(
-          'bg-canvas-0 rounded-xl px-6 py-5 sm:px-8 sm:py-6',
-          className
-        )}
-      >
+      <Col className={clsx('bg-canvas-0 rounded-xl px-6 py-5 sm:px-8 sm:py-6', className)}>
         <h2 className="text-ink-900 mb-4 text-xl font-semibold">
           {sellForUserId && <ModActionTag admin className="mr-2" />}
           {sellForUserId ? 'Sell user position' : 'Sell position'}
@@ -151,10 +139,7 @@ export function SellSharesModal(props: {
           ) : (
             <>
               {sellForUserId ? 'User has' : 'You have'}{' '}
-              <span className="text-ink-900 font-medium">
-                {formatShares(shares)} shares
-              </span>{' '}
-              worth{' '}
+              <span className="text-ink-900 font-medium">{formatShares(shares)} shares</span> worth{' '}
               <span className="text-ink-900 font-medium">
                 <MoneyDisplay amount={shares} />
               </span>{' '}

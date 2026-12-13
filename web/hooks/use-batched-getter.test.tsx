@@ -87,9 +87,7 @@ test('a previous account response cannot write into the new account cache at com
   const root = createRoot(document.createElement('div'))
   try {
     act(() => root.render(<HasMetric userId="switch-old" />))
-    const callbacks = [...pendingCallbacks.entries()].find(([key]) =>
-      key.includes(market)
-    )?.[1]
+    const callbacks = [...pendingCallbacks.entries()].find(([key]) => key.includes(market))?.[1]
     assert.ok(callbacks?.length)
     const [receive] = callbacks
     deliverOldResponse = () => receive(true)

@@ -12,13 +12,9 @@ export const rankVersusPositionUsers = (
   otherAnswerId: string
 ): { yes: string[]; no: string[] } => {
   const seen = new Set<string>()
-  const positions = new Map<
-    string,
-    { userId: string; yes: number; no: number }
-  >()
+  const positions = new Map<string, { userId: string; yes: number; no: number }>()
   for (const row of rows) {
-    if (row.answer_id !== mainAnswerId && row.answer_id !== otherAnswerId)
-      continue
+    if (row.answer_id !== mainAnswerId && row.answer_id !== otherAnswerId) continue
     const key = row.user_id + '|' + row.answer_id
     if (seen.has(key)) continue
     seen.add(key)
@@ -37,16 +33,10 @@ export const rankVersusPositionUsers = (
   // Match the holders table: users with both sides appear in its YES column.
   // Apply the threshold after summing, including fractional per-answer shares.
   const yes = [...positions.values()].filter((position) => position.yes >= 1)
-  const no = [...positions.values()].filter(
-    (position) => position.yes < 1 && position.no >= 1
-  )
+  const no = [...positions.values()].filter((position) => position.yes < 1 && position.no >= 1)
   const rank = (side: 'yes' | 'no', users: typeof yes) =>
     users
-      .sort(
-        (a, b) =>
-          b[side] - a[side] ||
-          (a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0)
-      )
+      .sort((a, b) => b[side] - a[side] || (a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0))
       .map((position) => position.userId)
   return { yes: rank('yes', yes), no: rank('no', no) }
 }

@@ -2,11 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 import { DAY_MS, HOUR_MS } from 'common/util/time'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import { cleanOldNotifications } from '../../scheduler/src/jobs/clean-old-notifications'
 import { resetBettingStreaksInternal } from '../../scheduler/src/jobs/reset-betting-streaks'
 import { unbanUsers } from '../../scheduler/src/jobs/unban-users'
@@ -27,10 +23,7 @@ describeSqlite('scheduler job SQL', () => {
   let t: TestDatabase
   const NOW = Date.now()
   const userData = (id: string) =>
-    JSON.parse(
-      t.query<{ data: string }>(`select data from users where id = '${id}'`)[0]
-        .data
-    )
+    JSON.parse(t.query<{ data: string }>(`select data from users where id = '${id}'`)[0].data)
 
   beforeEach(() => {
     t = testDatabase()

@@ -27,16 +27,15 @@ const migrationFiles = () =>
 function applyMigrations(db: SqliteDb, files: string[]) {
   for (const file of files) {
     const sql = readFileSync(join(migrationsDir, file), 'utf8')
-    for (const statement of sql.split('--> statement-breakpoint'))
-      db.exec(statement)
+    for (const statement of sql.split('--> statement-breakpoint')) db.exec(statement)
   }
 }
 
 /** A database with the migrations applied, those before `before` only if given. */
 function migratedDb(before?: string) {
-  const db = new (
-    sqliteModule as { DatabaseSync: new (p: string) => SqliteDb }
-  ).DatabaseSync(':memory:')
+  const db = new (sqliteModule as { DatabaseSync: new (p: string) => SqliteDb }).DatabaseSync(
+    ':memory:'
+  )
   applyMigrations(
     db,
     migrationFiles().filter((f) => !before || f < before)
@@ -56,11 +55,7 @@ describeSqlite('D1 migrations', () => {
        values ('${id}', 'm1', 1, '${JSON.stringify(data)}')`
     )
   const setBet = (id: string, data: Record<string, unknown>) =>
-    db.exec(
-      `update contract_bets set data = '${JSON.stringify(
-        data
-      )}' where bet_id = '${id}'`
-    )
+    db.exec(`update contract_bets set data = '${JSON.stringify(data)}' where bet_id = '${id}'`)
   const trades = () =>
     Object.fromEntries(
       db
@@ -104,9 +99,7 @@ describeSqlite('D1 migrations', () => {
       },
       { userName: 'Unknown user', userUsername: '' },
     ])
-    expect(
-      prior.prepare('select * from chart_annotations where id = 1').get()
-    ).toMatchObject({
+    expect(prior.prepare('select * from chart_annotations where id = 1').get()).toMatchObject({
       creator_name: 'current_user',
       creator_username: 'current_user',
     })
@@ -134,17 +127,13 @@ describeSqlite('D1 migrations', () => {
         .map((r) => r.name)
     expect(columns('users')).not.toContain('name')
     expect(columns('users_fts')).toEqual(['user_id', 'username'])
-    expect(
-      prior.prepare(`select id, data from users order by id`).all()
-    ).toEqual([
+    expect(prior.prepare(`select id, data from users order by id`).all()).toEqual([
       { id: 'u1', data: '{"bio":"hi"}' },
       { id: 'u2', data: '{}' },
     ])
-    expect(
-      prior
-        .prepare(`select fts_rowid from users_fts_ids where user_id = 'u1'`)
-        .get()
-    ).toEqual(rowidBefore)
+    expect(prior.prepare(`select fts_rowid from users_fts_ids where user_id = 'u1'`).get()).toEqual(
+      rowidBefore
+    )
 
     const matching = (query: string) =>
       prior
@@ -157,9 +146,7 @@ describeSqlite('D1 migrations', () => {
     prior.exec(`update users set username = 'carol' where id = 'u2'`)
     expect(matching('bob')).toEqual([])
     expect(matching('carol')).toEqual(['u2'])
-    prior.exec(
-      `insert into users (id, username, data) values ('u3', 'dan', '{}')`
-    )
+    prior.exec(`insert into users (id, username, data) values ('u3', 'dan', '{}')`)
     expect(matching('dan')).toEqual(['u3'])
   })
 
@@ -171,9 +158,7 @@ describeSqlite('D1 migrations', () => {
       values ('i1', 'invitee@example.test', 123.5, 'mod', 2000)
     `)
     applyMigrations(prior, [migration])
-    expect(
-      prior.prepare('select * from invitations where id = ?').get('i1')
-    ).toMatchObject({
+    expect(prior.prepare('select * from invitations where id = ?').get('i1')).toMatchObject({
       email: 'invitee@example.test',
       starting_mana: 123.5,
       role: 'mod',
@@ -194,9 +179,7 @@ describeSqlite('D1 migrations', () => {
       values ('i1', 'invitee@example.test', 1000, 100, 200, 'held')
     `)
     applyMigrations(prior, [migration])
-    expect(
-      prior.prepare('select * from invitations where id = ?').get('i1')
-    ).toMatchObject({
+    expect(prior.prepare('select * from invitations where id = ?').get('i1')).toMatchObject({
       last_sent_time: 100,
       last_delivery_attempt_time: 200,
       delivery_attempt_token: 'held',
@@ -236,9 +219,8 @@ describeSqlite('D1 migrations', () => {
   it("bumps a bet's updated_time when its data changes", () => {
     insertBet('b1', { userId: 'u1', amount: 10 })
     setBet('b1', { userId: 'u1', amount: 10, isFilled: true })
-    const bumped = db
-      .prepare(`select updated_time from contract_bets where bet_id = 'b1'`)
-      .get()?.updated_time as number
+    const bumped = db.prepare(`select updated_time from contract_bets where bet_id = 'b1'`).get()
+      ?.updated_time as number
     expect(bumped).toBeGreaterThan(Date.now() - 60_000)
 
     db.exec(
@@ -246,21 +228,17 @@ describeSqlite('D1 migrations', () => {
        where bet_id = 'b1'`
     )
     expect(
-      db
-        .prepare(`select updated_time from contract_bets where bet_id = 'b1'`)
-        .get()?.updated_time
+      db.prepare(`select updated_time from contract_bets where bet_id = 'b1'`).get()?.updated_time
     ).toBe(7)
   })
 
   it('keeps Topic member counts', () => {
     db.exec(`insert into groups (id, slug, name) values ('g1', 'g', 'G')`)
-    db.exec(
-      `insert into group_members (group_id, member_id) values ('g1', 'u1'), ('g1', 'u2')`
-    )
+    db.exec(`insert into group_members (group_id, member_id) values ('g1', 'u1'), ('g1', 'u2')`)
     db.exec(`delete from group_members where member_id = 'u1'`)
-    expect(
-      db.prepare(`select total_members from groups where id = 'g1'`).get()
-    ).toEqual({ total_members: 1 })
+    expect(db.prepare(`select total_members from groups where id = 'g1'`).get()).toEqual({
+      total_members: 1,
+    })
   })
 
   it("keeps each User's newest portfolio snapshot", () => {
@@ -274,11 +252,7 @@ describeSqlite('D1 migrations', () => {
     snapshot(100, 1)
     snapshot(300, 3)
     expect(
-      db
-        .prepare(
-          `select ts, balance, last_calculated from user_portfolio_history_latest`
-        )
-        .all()
+      db.prepare(`select ts, balance, last_calculated from user_portfolio_history_latest`).all()
     ).toEqual([{ ts: 300, balance: 3, last_calculated: 300 }])
   })
 
@@ -288,11 +262,7 @@ describeSqlite('D1 migrations', () => {
          ('u1', 1, 1, 'a', 5), ('u2', 1, 1, 'a', 9), ('u3', 1, 1, 'b', 1)`
     )
     expect(
-      db
-        .prepare(
-          `select user_id, rank from user_league_info order by cohort, rank`
-        )
-        .all()
+      db.prepare(`select user_id, rank from user_league_info order by cohort, rank`).all()
     ).toEqual([
       { user_id: 'u2', rank: 1 },
       { user_id: 'u1', rank: 2 },
@@ -322,34 +292,23 @@ describeSqlite('D1 migrations', () => {
     )
     applyMigrations(db, [MIGRATION])
 
-    expect(db.prepare(`select id, slug from groups order by id`).all()).toEqual(
-      [
-        { id: 'aaaaaaaa-1', slug: 'cats' },
-        { id: 'bbbbbbbb-2', slug: 'cats-62626262626262622d32-1' },
-        { id: 'bbbbbbbb-5', slug: 'cats-62626262626262622d35-0' },
-        { id: 'cccccccc-3', slug: 'dogs' },
-        { id: 'dddddddd-4', slug: 'cats-62626262626262622d32-0' },
-      ]
-    )
+    expect(db.prepare(`select id, slug from groups order by id`).all()).toEqual([
+      { id: 'aaaaaaaa-1', slug: 'cats' },
+      { id: 'bbbbbbbb-2', slug: 'cats-62626262626262622d32-1' },
+      { id: 'bbbbbbbb-5', slug: 'cats-62626262626262622d35-0' },
+      { id: 'cccccccc-3', slug: 'dogs' },
+      { id: 'dddddddd-4', slug: 'cats-62626262626262622d32-0' },
+    ])
     const slugsOf = (id: string) =>
       JSON.parse(
         String(
-          db
-            .prepare(
-              `select data ->> '$.groupSlugs' as s from contracts where id = ?`
-            )
-            .get(id)?.s
+          db.prepare(`select data ->> '$.groupSlugs' as s from contracts where id = ?`).get(id)?.s
         )
       )
-    expect(slugsOf('m1').sort()).toEqual([
-      'cats-62626262626262622d32-1',
-      'dogs',
-    ])
+    expect(slugsOf('m1').sort()).toEqual(['cats-62626262626262622d32-1', 'dogs'])
     expect(slugsOf('m2')).toEqual(['cats'])
     expect(() =>
-      db.exec(
-        `insert into groups (id, slug, name) values ('eeeeeeee-4', 'dogs', 'Dogs 2')`
-      )
+      db.exec(`insert into groups (id, slug, name) values ('eeeeeeee-4', 'dogs', 'Dogs 2')`)
     ).toThrow(/UNIQUE/)
   })
 
@@ -362,9 +321,9 @@ describeSqlite('D1 migrations', () => {
       db,
       migrationFiles().filter((file) => file >= firstFollowup)
     )
-    expect(
-      db.prepare('select slug from groups where id = ?').get('old-topic')
-    ).toEqual({ slug: 'cats-bbbbbbbb' })
+    expect(db.prepare('select slug from groups where id = ?').get('old-topic')).toEqual({
+      slug: 'cats-bbbbbbbb',
+    })
   })
 
   it('indexes stale digest claims without publishing league standings', () => {
@@ -385,11 +344,9 @@ describeSqlite('D1 migrations', () => {
         .all()
         .map((column) => column.name)
     ).toEqual(['state', 'sending_at'])
-    expect(
-      db
-        .prepare('select standings_published_at from leagues_season_end_times')
-        .get()
-    ).toEqual({ standings_published_at: null })
+    expect(db.prepare('select standings_published_at from leagues_season_end_times').get()).toEqual(
+      { standings_published_at: null }
+    )
     expect(db.prepare('select rank_snapshot from leagues').get()).toEqual({
       rank_snapshot: null,
     })
@@ -407,9 +364,7 @@ describeSqlite('D1 migrations', () => {
 
     expect(
       db
-        .prepare(
-          'select state, sending_at, delivery_outcome_at from movement_digests order by day'
-        )
+        .prepare('select state, sending_at, delivery_outcome_at from movement_digests order by day')
         .all()
     ).toEqual([
       { state: 'sent', sending_at: 1000, delivery_outcome_at: null },
@@ -434,18 +389,12 @@ describeSqlite('D1 migrations', () => {
     applyMigrations(db, [migration])
 
     const outcomes = () =>
-      db
-        .prepare(
-          'select id, last_movement_digest_outcome_at from private_users order by id'
-        )
-        .all()
+      db.prepare('select id, last_movement_digest_outcome_at from private_users order by id').all()
     expect(outcomes()).toEqual([
       { id: 'ann', last_movement_digest_outcome_at: 3000 },
       { id: 'bob', last_movement_digest_outcome_at: null },
     ])
-    db.exec(
-      "update movement_digests set state = 'uncertain' where id = 'expired'"
-    )
+    db.exec("update movement_digests set state = 'uncertain' where id = 'expired'")
     db.exec(
       "update movement_digests set state = 'sent', delivery_outcome_at = 3900 where id = 'older'"
     )
@@ -465,9 +414,7 @@ describeSqlite('D1 migrations', () => {
         .all(id, JSON.stringify(data))
     const matching = (table: string, idColumn: string, query: string) =>
       db
-        .prepare(
-          `select ${idColumn} as id from ${table} where ${table} match ? order by rank`
-        )
+        .prepare(`select ${idColumn} as id from ${table} where ${table} match ? order by rank`)
         .all(query)
         .map((r) => r.id)
     const description = {
@@ -502,25 +449,16 @@ describeSqlite('D1 migrations', () => {
       })
       setContract('m2', { question: 'Who wins?', description: 'Plain rates' })
 
-      expect(
-        matching('contracts_fts', 'contract_id', 'question : rate')
-      ).toEqual(['m1'])
-      expect(
-        matching('contracts_fts', 'contract_id', 'description : mortgage')
-      ).toEqual(['m1'])
-      expect(
-        matching('contracts_fts', 'contract_id', 'description : alice')
-      ).toEqual(['m1'])
-      expect(
-        matching('contracts_fts', 'contract_id', 'description : plain')
-      ).toEqual(['m2'])
+      expect(matching('contracts_fts', 'contract_id', 'question : rate')).toEqual(['m1'])
+      expect(matching('contracts_fts', 'contract_id', 'description : mortgage')).toEqual(['m1'])
+      expect(matching('contracts_fts', 'contract_id', 'description : alice')).toEqual(['m1'])
+      expect(matching('contracts_fts', 'contract_id', 'description : plain')).toEqual(['m2'])
       expect(matching('contracts_fts', 'contract_id', '"cu"*')).toEqual(['m1'])
     })
 
     it('follows edits and deletes, but not trades', () => {
       setContract('m1', { question: 'Old words', prob: 0.5 })
-      const entry = () =>
-        db.prepare(`select rowid, question from contracts_fts`).all()
+      const entry = () => db.prepare(`select rowid, question from contracts_fts`).all()
       const before = entry()
       setContract('m1', { question: 'Old words', prob: 0.7 })
       // A trade changes only the probability: the entry isn't rewritten.
@@ -535,9 +473,7 @@ describeSqlite('D1 migrations', () => {
     })
 
     it('indexes answers and Users', () => {
-      db.exec(
-        `insert into answers (id, contract_id, text) values ('a1', 'm1', 'Running mate')`
-      )
+      db.exec(`insert into answers (id, contract_id, text) values ('a1', 'm1', 'Running mate')`)
       expect(matching('answers_fts', 'contract_id', 'run')).toEqual(['m1'])
       db.exec(`update answers set text = 'Vice president' where id = 'a1'`)
       expect(matching('answers_fts', 'answer_id', 'run')).toEqual([])
@@ -559,9 +495,9 @@ describeSqlite('D1 migrations', () => {
 
     it('finds an entry by its rowid, through the map', () => {
       setContract('m1', { question: 'First words' })
-      expect(
-        db.prepare(`select contract_id from contracts_fts_ids`).all()
-      ).toEqual([{ contract_id: 'm1' }])
+      expect(db.prepare(`select contract_id from contracts_fts_ids`).all()).toEqual([
+        { contract_id: 'm1' },
+      ])
       const plan = db
         .prepare(
           `explain query plan delete from contracts_fts where rowid =
@@ -580,16 +516,10 @@ describeSqlite('D1 migrations', () => {
       const MAP = '0007_fts_rowids.sql'
       db = migratedDb(MAP)
       setContract('m1', { question: 'Old words' })
-      db.exec(
-        `insert into answers (id, contract_id, text) values ('a1', 'm1', 'Running')`
-      )
-      db.exec(
-        `insert into users (id, name, username, data) values ('u1', 'Zoë', 'zoe', '{}')`
-      )
+      db.exec(`insert into answers (id, contract_id, text) values ('a1', 'm1', 'Running')`)
+      db.exec(`insert into users (id, name, username, data) values ('u1', 'Zoë', 'zoe', '{}')`)
       // A duplicate entry, which the migration drops.
-      db.exec(
-        `insert into contracts_fts (contract_id, question) values ('m1', 'Old words')`
-      )
+      db.exec(`insert into contracts_fts (contract_id, question) values ('m1', 'Old words')`)
       applyMigrations(db, [MAP])
 
       setContract('m1', { question: 'New words' })

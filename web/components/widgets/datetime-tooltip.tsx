@@ -17,12 +17,5 @@ export function DateTimeTooltip(props: {
   const formattedTime = formatTimeWithTimezone(time)
   const toolTip = text ? `${text} ${formattedTime}` : formattedTime
 
-  return (
-    <Tooltip
-      text={toolTip}
-      tooltipClassName="z-40"
-      {...rest}
-      suppressHydrationWarning
-    />
-  )
+  return <Tooltip text={toolTip} tooltipClassName="z-40" {...rest} suppressHydrationWarning />
 }

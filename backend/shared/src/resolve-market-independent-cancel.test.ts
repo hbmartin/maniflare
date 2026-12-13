@@ -60,10 +60,7 @@ import { ContractMetric } from 'common/contract-metric'
 import { noFees } from 'common/fees'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import { User } from 'common/user'
-import {
-  createSupabaseDirectClient,
-  SupabaseTransaction,
-} from './supabase/init'
+import { createSupabaseDirectClient, SupabaseTransaction } from './supabase/init'
 import { bulkIncrementBalancesQuery } from './supabase/users'
 import { bulkUpdateQuery, updateDataQuery } from './supabase/utils'
 import { getContractAndMetricsAndLiquidities, log } from './utils'
@@ -105,7 +102,7 @@ const provision = (amount: number, answerId?: string) =>
     createdTime: 0,
     amount,
     ...(answerId ? { answerId, isAnte: true } : {}),
-  } as LiquidityProvision)
+  }) as LiquidityProvision
 
 let contract: CPMMMultiContract
 let liquidities: LiquidityProvision[]
@@ -119,9 +116,7 @@ beforeEach(() => {
   const answers = [
     newAnswer(0, DRIZZLED_POOL),
     newAnswer(1, DRIZZLED_POOL),
-    ...Array.from({ length: LATE_ANSWERS }, (_, i) =>
-      newAnswer(2 + i, LATE_ANTE)
-    ),
+    ...Array.from({ length: LATE_ANSWERS }, (_, i) => newAnswer(2 + i, LATE_ANTE)),
   ]
   contract = {
     id: 'market',
@@ -143,9 +138,7 @@ beforeEach(() => {
     provision(ANTE, 'answer-0'),
     provision(ANTE, 'answer-1'),
     provision(SUBSIDY),
-    ...Array.from({ length: LATE_ANSWERS }, (_, i) =>
-      provision(LATE_ANTE, `answer-${2 + i}`)
-    ),
+    ...Array.from({ length: LATE_ANSWERS }, (_, i) => provision(LATE_ANTE, `answer-${2 + i}`)),
   ]
   contractMetrics = []
   paid = []
@@ -157,16 +150,14 @@ beforeEach(() => {
       work({ multi } as unknown as SupabaseTransaction),
   } as unknown as ReturnType<typeof createSupabaseDirectClient>)
   // Each resolution reads the market as the last one's writes left it.
-  vi.mocked(getContractAndMetricsAndLiquidities).mockImplementation(
-    async () => ({
-      contract: {
-        ...contract,
-        answers: contract.answers.map((a) => ({ ...a })),
-      } as MarketContract,
-      liquidities,
-      contractMetrics,
-    })
-  )
+  vi.mocked(getContractAndMetricsAndLiquidities).mockImplementation(async () => ({
+    contract: {
+      ...contract,
+      answers: contract.answers.map((a) => ({ ...a })),
+    } as MarketContract,
+    liquidities,
+    contractMetrics,
+  }))
   // The answers' writes, each row an answer's changes (partialAnswerToRow is
   // mocked to keep them as they are).
   vi.mocked(bulkUpdateQuery).mockImplementation(((
@@ -204,12 +195,7 @@ beforeEach(() => {
 
 // A market buy on an answer, with the production pool math, and the position
 // it leaves.
-const buy = (
-  userId: string,
-  index: number,
-  outcome: 'YES' | 'NO',
-  amount: number
-) => {
+const buy = (userId: string, index: number, outcome: 'YES' | 'NO', amount: number) => {
   const answer = contract.answers[index]
   const { shares, newPool, newP } = calculateCpmmPurchase(
     {
@@ -272,10 +258,7 @@ it('pays the market out for what was put into it, where it paid Ṁ89,988 more',
     answerId: 'answer-2',
     resolverId: CREATOR,
   })
-  expect(warnings[0][1]?.withheldLiquidityRefund).toBeCloseTo(
-    SUBSIDY / 13 - share,
-    6
-  )
+  expect(warnings[0][1]?.withheldLiquidityRefund).toBeCloseTo(SUBSIDY / 13 - share, 6)
 
   const putIn = 2 * ANTE + SUBSIDY + LATE_ANSWERS * LATE_ANTE
   expect(paid).toHaveLength(13)
@@ -314,9 +297,7 @@ it('refunds the late answers their antes alone once the subsidy has all drizzled
   // two answers' pools, nothing pending. This paid out Ṁ846,154 too much.
   contract.subsidyPool = 0
   contract.answers = contract.answers.map((a) =>
-    a.index < 2
-      ? { ...a, poolYes: ANTE + SUBSIDY / 2, poolNo: ANTE + SUBSIDY / 2 }
-      : a
+    a.index < 2 ? { ...a, poolYes: ANTE + SUBSIDY / 2, poolNo: ANTE + SUBSIDY / 2 } : a
   )
 
   await resolve(0, 'YES')

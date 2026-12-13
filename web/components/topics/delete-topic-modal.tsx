@@ -23,26 +23,21 @@ export function DeleteTopicModal(props: {
   const router = useRouter()
 
   return (
-    <Modal
-      open={open}
-      setOpen={setOpen}
-      className="bg-canvas-50 rounded-xl p-4 sm:p-6"
-      size="md"
-    >
+    <Modal open={open} setOpen={setOpen} className="bg-canvas-50 rounded-xl p-4 sm:p-6" size="md">
       <Title>Delete {name}?</Title>
       <p className="mb-2">
-        Deleting a topic is permanent. All admins and followers will be removed
-        and no one will be able to find this topic anywhere.
+        Deleting a topic is permanent. All admins and followers will be removed and no one will be
+        able to find this topic anywhere.
       </p>
       {privacyStatus === 'public' && (
         <p className="mb-2">
-          Topics should only be deleted if they are low quality or duplicate.
-          Ask a moderator if you aren't sure.
+          Topics should only be deleted if they are low quality or duplicate. Ask a moderator if you
+          aren't sure.
         </p>
       )}
       <p className="mb-2">
-        To delete, first untag all questions tagged with this topic, then type "
-        {name}" below to confirm.
+        To delete, first untag all questions tagged with this topic, then type "{name}" below to
+        confirm.
       </p>
 
       <Input

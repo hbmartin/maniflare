@@ -1,26 +1,12 @@
-import {
-  EyeIcon,
-  EyeOffIcon,
-  PencilIcon,
-  PlusIcon,
-  XIcon,
-} from '@heroicons/react/solid'
+import { EyeIcon, EyeOffIcon, PencilIcon, PlusIcon, XIcon } from '@heroicons/react/solid'
 import { JSONContent } from '@tiptap/core'
 import { Editor } from '@tiptap/react'
 import clsx from 'clsx'
 import { dateTimeFormat } from 'common/util/intl'
 import { MAX_ANSWERS } from 'common/answer'
-import {
-  roundAnswerProbs,
-  withAnswerProbRemoved,
-  withAnswerProbSet,
-} from 'common/answer-probs'
+import { roundAnswerProbs, withAnswerProbRemoved, withAnswerProbSet } from 'common/answer-probs'
 import { getAnswerProbsError } from 'common/new-contract'
-import {
-  Contract,
-  CPMM_MULTI_2_CREATION_ENABLED,
-  CreateableOutcomeType,
-} from 'common/contract'
+import { Contract, CPMM_MULTI_2_CREATION_ENABLED, CreateableOutcomeType } from 'common/contract'
 import { Group } from 'common/group'
 import { User } from 'common/user'
 import { formatMoney } from 'common/util/format'
@@ -40,10 +26,7 @@ import { UserLink } from 'web/components/widgets/user-link'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { ValidationErrors } from 'web/lib/validation/contract-validation'
 import { POLL_SEE_RESULTS_ANSWER } from '../answers/answer-constants'
-import {
-  AnswerInput,
-  AnswerProbInput,
-} from '../answers/multiple-choice-answers'
+import { AnswerInput, AnswerProbInput } from '../answers/multiple-choice-answers'
 import { Button } from '../buttons/button'
 import { Modal } from '../layout/modal'
 import { ContractTopicsList } from '../topics/contract-topics-list'
@@ -121,10 +104,7 @@ export function MarketPreview(props: {
   onToggleShouldAnswersSumToOne?: () => void
   onDateRangeChange?: (field: 'minString' | 'maxString', value: string) => void
   onGenerateDateRanges?: () => void
-  onNumericRangeChange?: (
-    field: 'min' | 'max' | 'unit',
-    value: number | string | undefined
-  ) => void
+  onNumericRangeChange?: (field: 'min' | 'max' | 'unit', value: number | string | undefined) => void
   onGenerateNumericRanges?: () => void
   onProbabilityChange?: (probability: number) => void
   onOpenCloseDateModal?: () => void
@@ -136,9 +116,7 @@ export function MarketPreview(props: {
   ) => void
   similarContracts?: Contract[]
   setSimilarContracts?: (contracts: Contract[]) => void
-  setDismissedSimilarContractTitles?: (
-    func: (titles: string[]) => string[]
-  ) => void
+  setDismissedSimilarContractTitles?: (func: (titles: string[]) => string[]) => void
   fieldErrors?: ValidationErrors
   onToggleIncludeSeeResults?: () => void
   onReplaceQuestionText?: (original: string, replacement: string) => void
@@ -177,8 +155,7 @@ export function MarketPreview(props: {
   const [isTopicsModalOpen, setIsTopicsModalOpen] = useState(false)
   const [dismissedSuggestion, setDismissedSuggestion] = useState(false)
   const [dismissedDateWarning, setDismissedDateWarning] = useState(false)
-  const [dismissedTemporalWarning, setDismissedTemporalWarning] =
-    useState(false)
+  const [dismissedTemporalWarning, setDismissedTemporalWarning] = useState(false)
   const questionTextareaRef = useRef<HTMLTextAreaElement>(null)
   const isMobile = useIsMobile()
   const timezone = getLocalTimezoneShort()
@@ -280,8 +257,8 @@ export function MarketPreview(props: {
       outcomeType === 'POLL'
         ? 'none'
         : outcomeType === 'MULTIPLE_CHOICE'
-        ? 'cpmm-multi-1'
-        : 'cpmm-1',
+          ? 'cpmm-multi-1'
+          : 'cpmm-1',
     prob: probability / 100,
     token: 'MANA',
     volume: 0,
@@ -314,8 +291,7 @@ export function MarketPreview(props: {
     mockContract.shouldAnswersSumToOne = data.shouldAnswersSumToOne ?? true
     mockContract.addAnswersMode = data.addAnswersMode || 'DISABLED'
 
-    const hasOther =
-      mockContract.addAnswersMode !== 'DISABLED' && data.shouldAnswersSumToOne
+    const hasOther = mockContract.addAnswersMode !== 'DISABLED' && data.shouldAnswersSumToOne
 
     // Use the creator's starting probabilities if they set them. Otherwise
     // distribute equally (100/numAnswers) when answers sum to one, or show 50%
@@ -389,34 +365,26 @@ export function MarketPreview(props: {
   // - DISABLED (or undefined): need 2 user answers, so can only remove if > 2
   // - Enabled with shouldAnswersSumToOne (has Other): can go to 0 user answers
   // - Enabled without shouldAnswersSumToOne (no Other): need at least 1 user answer
-  const addAnswersModeEnabled =
-    addAnswersMode === 'ONLY_CREATOR' || addAnswersMode === 'ANYONE'
-  const hasOtherAnswer =
-    isMultipleChoice && addAnswersModeEnabled && shouldAnswersSumToOne === true
+  const addAnswersModeEnabled = addAnswersMode === 'ONLY_CREATOR' || addAnswersMode === 'ANYONE'
+  const hasOtherAnswer = isMultipleChoice && addAnswersModeEnabled && shouldAnswersSumToOne === true
   const canRemoveMCAnswer =
     isMultipleChoice &&
     (!addAnswersModeEnabled
       ? answers.length > 2
       : hasOtherAnswer
-      ? answers.length > 0
-      : answers.length > 1)
+        ? answers.length > 0
+        : answers.length > 1)
 
   // Starting probabilities are only editable once the creator turns them on.
   const editableAnswerProbs =
-    isEditable && onEditAnswerProbs && data.answerProbs
-      ? data.answerProbs
-      : undefined
+    isEditable && onEditAnswerProbs && data.answerProbs ? data.answerProbs : undefined
   const setAnswerProb = (i: number, prob: number) =>
-    onEditAnswerProbs?.(
-      (data.answerProbs ?? []).map((p, index) => (index === i ? prob : p))
-    )
+    onEditAnswerProbs?.((data.answerProbs ?? []).map((p, index) => (index === i ? prob : p)))
   // A blank answer slot isn't an answer yet — it gets dropped on submit, so it
   // holds no starting probability until it's named.
   const isNamedAnswer = (i: number) => !!answers[i]?.text.trim()
   const namedAnswerCount = answers.filter((a) => !!a.text.trim()).length
-  const namedAnswerProbs = (data.answerProbs ?? []).filter((_, i) =>
-    isNamedAnswer(i)
-  )
+  const namedAnswerProbs = (data.answerProbs ?? []).filter((_, i) => isNamedAnswer(i))
   const answerProbsTotal = sum(namedAnswerProbs)
   // What one answer gets when `namedCount` named answers split evenly. For
   // answers that sum to one that's a slice of whatever the named ones add up
@@ -425,8 +393,8 @@ export function MarketPreview(props: {
     !shouldAnswersSumToOne
       ? 50
       : answerProbsTotal > 0
-      ? answerProbsTotal / namedCount
-      : 100 / (namedCount + (hasOtherAnswer ? 1 : 0))
+        ? answerProbsTotal / namedCount
+        : 100 / (namedCount + (hasOtherAnswer ? 1 : 0))
   // Answers and their starting probabilities move together, otherwise the
   // percentages end up against the wrong answers.
   const addMCAnswer = () => {
@@ -477,17 +445,8 @@ export function MarketPreview(props: {
       {/* Creator Info */}
       <Row className="items-center justify-between gap-2">
         <Row className="items-center gap-2">
-          <Avatar
-            username={user.username}
-            avatarUrl={user.avatarUrl}
-            size="xs"
-          />
-          <UserLink
-            user={user}
-            short={isMobile}
-            maxLength={9}
-            className="text-ink-600 text-sm"
-          />
+          <Avatar username={user.username} avatarUrl={user.avatarUrl} size="xs" />
+          <UserLink user={user} short={isMobile} maxLength={9} className="text-ink-600 text-sm" />
           {isEditable && onToggleVisibility ? (
             <>
               <span className="text-ink-400 text-sm">·</span>
@@ -532,9 +491,7 @@ export function MarketPreview(props: {
           <Row className="items-center gap-1">
             {onOpenCloseDateModal ? (
               <>
-                <span className="text-ink-600 text-xs">
-                  {closeDate ? 'Closes:' : ''}
-                </span>
+                <span className="text-ink-600 text-xs">{closeDate ? 'Closes:' : ''}</span>
                 <button
                   onClick={() => onOpenCloseDateModal()}
                   className="text-ink-600 hover:text-ink-700 flex items-center gap-1 text-xs transition-colors"
@@ -546,8 +503,8 @@ export function MarketPreview(props: {
                             'MMM D, YYYY h:mm A'
                           )}${timezone ? ` ${timezone}` : ''}`
                         : closeDate
-                        ? dayjs(closeDate).format('MMM D, YYYY')
-                        : 'close date')}
+                          ? dayjs(closeDate).format('MMM D, YYYY')
+                          : 'close date')}
                   </span>
                   <span>📅</span>
                 </button>
@@ -615,19 +572,15 @@ export function MarketPreview(props: {
       )}
 
       {/* Similar Contracts Warning */}
-      {similarContracts.length > 0 &&
-        setSimilarContracts &&
-        setDismissedSimilarContractTitles && (
-          <SimilarContractsSection
-            similarContracts={similarContracts}
-            setSimilarContracts={setSimilarContracts}
-            setDismissedSimilarContractTitles={
-              setDismissedSimilarContractTitles
-            }
-            outcomeType={outcomeType}
-            question={question || ''}
-          />
-        )}
+      {similarContracts.length > 0 && setSimilarContracts && setDismissedSimilarContractTitles && (
+        <SimilarContractsSection
+          similarContracts={similarContracts}
+          setSimilarContracts={setSimilarContracts}
+          setDismissedSimilarContractTitles={setDismissedSimilarContractTitles}
+          outcomeType={outcomeType}
+          question={question || ''}
+        />
+      )}
 
       {/* Ambiguous Date Warning */}
       {isEditable &&
@@ -643,8 +596,8 @@ export function MarketPreview(props: {
                 <div className="flex-1">
                   <div className="mb-1 font-semibold">📅 Suggestion:</div>
                   <p className="mb-2">
-                    The date {firstMatch.original} is ambiguous. Change the
-                    format to avoid confusion.
+                    The date {firstMatch.original} is ambiguous. Change the format to avoid
+                    confusion.
                   </p>
                   <p className="text-ink-600 text-xs italic">
                     Example: {firstMatch.interpretation2}
@@ -721,9 +674,7 @@ export function MarketPreview(props: {
         >
           <Col className="gap-0.5">
             <Row className="items-baseline gap-1">
-              <span className="text-ink-700 text-sm font-medium">
-                Date range
-              </span>
+              <span className="text-ink-700 text-sm font-medium">Date range</span>
               <InfoTooltip text="Enter the start and end dates for your question. You can use flexible formats like '2025', 'Q1 2025', 'January 2025', or 'Jan 1, 2025'." />
             </Row>
             <span className="text-ink-500 text-xs">
@@ -753,8 +704,8 @@ export function MarketPreview(props: {
                   !question
                     ? 'Enter a question first'
                     : !data.minString || !data.maxString
-                    ? 'Enter start and end dates'
-                    : ''
+                      ? 'Enter start and end dates'
+                      : ''
                 }
                 noTap={!!(question && data.minString && data.maxString)}
               >
@@ -764,14 +715,9 @@ export function MarketPreview(props: {
                   size="xs"
                   onClick={onGenerateDateRanges}
                   disabled={!question || !data.minString || !data.maxString}
-                  className={clsx(
-                    fieldErrors.answers &&
-                      'ring-2 ring-red-500 dark:ring-red-600'
-                  )}
+                  className={clsx(fieldErrors.answers && 'ring-2 ring-red-500 dark:ring-red-600')}
                 >
-                  {answers.length > 0
-                    ? 'Regenerate date ranges'
-                    : 'Generate date ranges'}
+                  {answers.length > 0 ? 'Regenerate date ranges' : 'Generate date ranges'}
                 </Button>
               </Tooltip>
             </Row>
@@ -790,9 +736,7 @@ export function MarketPreview(props: {
         >
           <Col className="gap-0.5">
             <Row className="items-baseline gap-1">
-              <span className="text-ink-700 text-sm font-medium">
-                Numeric range
-              </span>
+              <span className="text-ink-700 text-sm font-medium">Numeric range</span>
               <InfoTooltip text="Enter the minimum and maximum values for your numeric range, and specify the unit/metric." />
             </Row>
             <span className="text-ink-500 text-xs">
@@ -805,10 +749,7 @@ export function MarketPreview(props: {
               className="w-full text-sm"
               placeholder="Min (e.g., 0)"
               onChange={(e) =>
-                onNumericRangeChange(
-                  'min',
-                  e.target.value ? parseFloat(e.target.value) : undefined
-                )
+                onNumericRangeChange('min', e.target.value ? parseFloat(e.target.value) : undefined)
               }
               value={data.min !== undefined ? data.min : ''}
             />
@@ -817,10 +758,7 @@ export function MarketPreview(props: {
               className="w-full text-sm"
               placeholder="Max (e.g., 100)"
               onChange={(e) =>
-                onNumericRangeChange(
-                  'max',
-                  e.target.value ? parseFloat(e.target.value) : undefined
-                )
+                onNumericRangeChange('max', e.target.value ? parseFloat(e.target.value) : undefined)
               }
               value={data.max !== undefined ? data.max : ''}
             />
@@ -839,35 +777,20 @@ export function MarketPreview(props: {
                   !question
                     ? 'Enter a question first'
                     : data.min === undefined || data.max === undefined
-                    ? 'Enter min and max values'
-                    : ''
+                      ? 'Enter min and max values'
+                      : ''
                 }
-                noTap={
-                  !!(
-                    question &&
-                    data.min !== undefined &&
-                    data.max !== undefined
-                  )
-                }
+                noTap={!!(question && data.min !== undefined && data.max !== undefined)}
               >
                 <Button
                   id="generate-numeric-ranges-button"
                   color="indigo-outline"
                   size="xs"
                   onClick={onGenerateNumericRanges}
-                  disabled={
-                    !question ||
-                    data.min === undefined ||
-                    data.max === undefined
-                  }
-                  className={clsx(
-                    fieldErrors.answers &&
-                      'ring-2 ring-red-500 dark:ring-red-600'
-                  )}
+                  disabled={!question || data.min === undefined || data.max === undefined}
+                  className={clsx(fieldErrors.answers && 'ring-2 ring-red-500 dark:ring-red-600')}
                 >
-                  {answers.length > 0
-                    ? 'Regenerate numeric ranges'
-                    : 'Generate numeric ranges'}
+                  {answers.length > 0 ? 'Regenerate numeric ranges' : 'Generate numeric ranges'}
                 </Button>
               </Tooltip>
             </Row>
@@ -890,10 +813,7 @@ export function MarketPreview(props: {
             {answers.length > 0 || addAnswersModeEnabled ? (
               <>
                 {answers.map((answer, i) => (
-                  <div
-                    key={i}
-                    className="bg-canvas-0 border-ink-200 rounded-lg border p-3"
-                  >
+                  <div key={i} className="bg-canvas-0 border-ink-200 rounded-lg border p-3">
                     {/* Desktop layout: horizontal */}
                     <Row className="hidden items-center gap-3 sm:flex">
                       {/* Probability - Prominent on left like real markets */}
@@ -924,30 +844,20 @@ export function MarketPreview(props: {
                           onUp={() => {
                             // Focus previous answer
                             if (i > 0) {
-                              document
-                                .getElementById(`mc-answer-${i - 1}`)
-                                ?.focus()
+                              document.getElementById(`mc-answer-${i - 1}`)?.focus()
                             }
                           }}
                           onDown={() => {
                             // If on last answer, add new one
-                            if (
-                              i === answers.length - 1 &&
-                              answers.length < MAX_ANSWERS
-                            ) {
+                            if (i === answers.length - 1 && answers.length < MAX_ANSWERS) {
                               addMCAnswer()
                               setTimeout(
-                                () =>
-                                  document
-                                    .getElementById(`mc-answer-${i + 1}`)
-                                    ?.focus(),
+                                () => document.getElementById(`mc-answer-${i + 1}`)?.focus(),
                                 0
                               )
                             } else if (i < answers.length - 1) {
                               // Focus next answer
-                              document
-                                .getElementById(`mc-answer-${i + 1}`)
-                                ?.focus()
+                              document.getElementById(`mc-answer-${i + 1}`)?.focus()
                             }
                           }}
                           onDelete={() => {
@@ -986,11 +896,7 @@ export function MarketPreview(props: {
                             // Focus previous answer after deletion
                             setTimeout(
                               () =>
-                                document
-                                  .getElementById(
-                                    `mc-answer-${Math.max(0, i - 1)}`
-                                  )
-                                  ?.focus(),
+                                document.getElementById(`mc-answer-${Math.max(0, i - 1)}`)?.focus(),
                               0
                             )
                           }}
@@ -1030,32 +936,21 @@ export function MarketPreview(props: {
                             onUp={() => {
                               // Focus previous answer
                               if (i > 0) {
-                                document
-                                  .getElementById(`mc-answer-mobile-${i - 1}`)
-                                  ?.focus()
+                                document.getElementById(`mc-answer-mobile-${i - 1}`)?.focus()
                               }
                             }}
                             onDown={() => {
                               // If on last answer, add new one
-                              if (
-                                i === answers.length - 1 &&
-                                answers.length < MAX_ANSWERS
-                              ) {
+                              if (i === answers.length - 1 && answers.length < MAX_ANSWERS) {
                                 addMCAnswer()
                                 setTimeout(
                                   () =>
-                                    document
-                                      .getElementById(
-                                        `mc-answer-mobile-${i + 1}`
-                                      )
-                                      ?.focus(),
+                                    document.getElementById(`mc-answer-mobile-${i + 1}`)?.focus(),
                                   0
                                 )
                               } else if (i < answers.length - 1) {
                                 // Focus next answer
-                                document
-                                  .getElementById(`mc-answer-mobile-${i + 1}`)
-                                  ?.focus()
+                                document.getElementById(`mc-answer-mobile-${i + 1}`)?.focus()
                               }
                             }}
                             onDelete={() => {
@@ -1079,9 +974,7 @@ export function MarketPreview(props: {
                               setTimeout(
                                 () =>
                                   document
-                                    .getElementById(
-                                      `mc-answer-mobile-${Math.max(0, i - 1)}`
-                                    )
+                                    .getElementById(`mc-answer-mobile-${Math.max(0, i - 1)}`)
                                     ?.focus(),
                                 0
                               )
@@ -1097,51 +990,45 @@ export function MarketPreview(props: {
                 ))}
 
                 {/* Show "Other" answer only for sum-to-one markets when answers can be added later */}
-                {mockContract.addAnswersMode !== 'DISABLED' &&
-                  data.shouldAnswersSumToOne && (
-                    <div className="bg-canvas-0 border-ink-200 rounded-lg border p-3">
-                      <Row className="items-center gap-3">
-                        {/* Probability - Prominent on left like real markets */}
-                        <span className="text-ink-700 min-w-[3rem] text-lg font-semibold">
-                          {(() => {
-                            const usedProb = mcProbs.reduce(
-                              (sum, p) => sum + p,
-                              0
-                            )
-                            const otherProb = Math.max(0, 1 - usedProb)
-                            return `${Math.round(otherProb * 100)}%`
-                          })()}
-                        </span>
+                {mockContract.addAnswersMode !== 'DISABLED' && data.shouldAnswersSumToOne && (
+                  <div className="bg-canvas-0 border-ink-200 rounded-lg border p-3">
+                    <Row className="items-center gap-3">
+                      {/* Probability - Prominent on left like real markets */}
+                      <span className="text-ink-700 min-w-[3rem] text-lg font-semibold">
+                        {(() => {
+                          const usedProb = mcProbs.reduce((sum, p) => sum + p, 0)
+                          const otherProb = Math.max(0, 1 - usedProb)
+                          return `${Math.round(otherProb * 100)}%`
+                        })()}
+                      </span>
 
-                        {/* "Other" text with info tooltip */}
-                        <Row className="flex-1 items-center gap-2">
-                          <span className="text-ink-900 text-sm font-semibold">
-                            Other
-                          </span>
-                          <InfoTooltip text="Bet on all answers that aren't listed yet. A bet on Other automatically includes any answer added in the future." />
-                        </Row>
-
-                        {/* YES/NO buttons - inline on right (hidden on mobile) */}
-                        <Row className="hidden gap-2 sm:flex">
-                          <button
-                            tabIndex={-1}
-                            className="opacity-85 cursor-not-allowed rounded bg-teal-500 px-3 py-1 text-xs font-semibold text-white hover:bg-teal-600"
-                          >
-                            YES
-                          </button>
-                          <button
-                            tabIndex={-1}
-                            className="bg-scarlet-500 hover:bg-scarlet-600 opacity-85 cursor-not-allowed rounded px-3 py-1 text-xs font-semibold text-white"
-                          >
-                            NO
-                          </button>
-                        </Row>
-
-                        {/* Spacer to align with X button above */}
-                        <div className="w-7" />
+                      {/* "Other" text with info tooltip */}
+                      <Row className="flex-1 items-center gap-2">
+                        <span className="text-ink-900 text-sm font-semibold">Other</span>
+                        <InfoTooltip text="Bet on all answers that aren't listed yet. A bet on Other automatically includes any answer added in the future." />
                       </Row>
-                    </div>
-                  )}
+
+                      {/* YES/NO buttons - inline on right (hidden on mobile) */}
+                      <Row className="hidden gap-2 sm:flex">
+                        <button
+                          tabIndex={-1}
+                          className="opacity-85 cursor-not-allowed rounded bg-teal-500 px-3 py-1 text-xs font-semibold text-white hover:bg-teal-600"
+                        >
+                          YES
+                        </button>
+                        <button
+                          tabIndex={-1}
+                          className="bg-scarlet-500 hover:bg-scarlet-600 opacity-85 cursor-not-allowed rounded px-3 py-1 text-xs font-semibold text-white"
+                        >
+                          NO
+                        </button>
+                      </Row>
+
+                      {/* Spacer to align with X button above */}
+                      <div className="w-7" />
+                    </Row>
+                  </div>
+                )}
 
                 {/* Starting probabilities. Once they're on, the toggle stays even
                     with nothing named, so they can be turned off again and the
@@ -1158,18 +1045,14 @@ export function MarketPreview(props: {
                               on
                                 ? roundAnswerProbs(
                                     answers.map((a) =>
-                                      a.text.trim()
-                                        ? evenAnswerProb(namedAnswerCount)
-                                        : 0
+                                      a.text.trim() ? evenAnswerProb(namedAnswerCount) : 0
                                     )
                                   )
                                 : undefined
                             )
                           }
                         />
-                        <span className="text-ink-700 text-sm">
-                          Set starting probabilities
-                        </span>
+                        <span className="text-ink-700 text-sm">Set starting probabilities</span>
                         <InfoTooltip
                           text={
                             CPMM_MULTI_2_CREATION_ENABLED
@@ -1185,19 +1068,13 @@ export function MarketPreview(props: {
                             )}
                           >
                             {hasOtherAnswer
-                              ? `${
-                                  Math.round((100 - answerProbsTotal) * 10) / 10
-                                }% left for Other`
-                              : `Total ${
-                                  Math.round(answerProbsTotal * 10) / 10
-                                }%`}
+                              ? `${Math.round((100 - answerProbsTotal) * 10) / 10}% left for Other`
+                              : `Total ${Math.round(answerProbsTotal * 10) / 10}%`}
                           </span>
                         )}
                       </Row>
                       {answerProbsError && (
-                        <span className="text-sm text-red-500">
-                          {answerProbsError}
-                        </span>
+                        <span className="text-sm text-red-500">{answerProbsError}</span>
                       )}
                     </Col>
                   )}
@@ -1223,9 +1100,9 @@ export function MarketPreview(props: {
                           const currentCost =
                             data.liquidityTier && answers.length > 0
                               ? (() => {
-                                  const tierIndex = [
-                                    100, 1000, 10000, 100000,
-                                  ].indexOf(data.liquidityTier)
+                                  const tierIndex = [100, 1000, 10000, 100000].indexOf(
+                                    data.liquidityTier
+                                  )
                                   const answerCostTiers = [25, 100, 250, 1000]
                                   return Math.max(
                                     answers.length * answerCostTiers[tierIndex],
@@ -1236,13 +1113,12 @@ export function MarketPreview(props: {
                           const newCost =
                             data.liquidityTier && answers.length > 0
                               ? (() => {
-                                  const tierIndex = [
-                                    100, 1000, 10000, 100000,
-                                  ].indexOf(data.liquidityTier)
+                                  const tierIndex = [100, 1000, 10000, 100000].indexOf(
+                                    data.liquidityTier
+                                  )
                                   const answerCostTiers = [25, 100, 250, 1000]
                                   return Math.max(
-                                    (answers.length + 1) *
-                                      answerCostTiers[tierIndex],
+                                    (answers.length + 1) * answerCostTiers[tierIndex],
                                     data.liquidityTier
                                   )
                                 })()
@@ -1279,10 +1155,7 @@ export function MarketPreview(props: {
             {answers.length > 0 ? (
               <>
                 {answers.map((answer, i) => (
-                  <div
-                    key={i}
-                    className="bg-canvas-0 border-ink-200 rounded-lg border p-3"
-                  >
+                  <div key={i} className="bg-canvas-0 border-ink-200 rounded-lg border p-3">
                     <Row className="items-center gap-3">
                       {/* Answer text/input - grows to fill space */}
                       {isEditable && onEditAnswers ? (
@@ -1302,37 +1175,25 @@ export function MarketPreview(props: {
                           onUp={() => {
                             // Focus previous answer
                             if (i > 0) {
-                              document
-                                .getElementById(`poll-option-${i - 1}`)
-                                ?.focus()
+                              document.getElementById(`poll-option-${i - 1}`)?.focus()
                             }
                           }}
                           onDown={() => {
                             // If on last answer, add new one
-                            if (
-                              i === answers.length - 1 &&
-                              answers.length < MAX_ANSWERS
-                            ) {
+                            if (i === answers.length - 1 && answers.length < MAX_ANSWERS) {
                               onEditAnswers([...answers.map((a) => a.text), ''])
                               setTimeout(
-                                () =>
-                                  document
-                                    .getElementById(`poll-option-${i + 1}`)
-                                    ?.focus(),
+                                () => document.getElementById(`poll-option-${i + 1}`)?.focus(),
                                 0
                               )
                             } else if (i < answers.length - 1) {
                               // Focus next answer
-                              document
-                                .getElementById(`poll-option-${i + 1}`)
-                                ?.focus()
+                              document.getElementById(`poll-option-${i + 1}`)?.focus()
                             }
                           }}
                           onDelete={() => {
                             if (answers.length > 2) {
-                              const newAnswers = answers.filter(
-                                (_, idx) => idx !== i
-                              )
+                              const newAnswers = answers.filter((_, idx) => idx !== i)
                               onEditAnswers(newAnswers.map((a) => a.text))
                             }
                           }}
@@ -1349,17 +1210,13 @@ export function MarketPreview(props: {
                           onClick={(e) => {
                             e.preventDefault()
                             e.stopPropagation()
-                            const newAnswers = answers.filter(
-                              (_, idx) => idx !== i
-                            )
+                            const newAnswers = answers.filter((_, idx) => idx !== i)
                             onEditAnswers(newAnswers.map((a) => a.text))
                             // Focus previous answer after deletion
                             setTimeout(
                               () =>
                                 document
-                                  .getElementById(
-                                    `poll-option-${Math.max(0, i - 1)}`
-                                  )
+                                  .getElementById(`poll-option-${Math.max(0, i - 1)}`)
                                   ?.focus(),
                               0
                             )
@@ -1435,9 +1292,7 @@ export function MarketPreview(props: {
         {isPseudoNumeric && min !== undefined && max !== undefined && (
           <Col className="gap-2">
             <div className="bg-primary-50 rounded-lg p-4 text-center">
-              <div className="text-primary-700 text-3xl font-bold">
-                {min + (max - min) / 2}
-              </div>
+              <div className="text-primary-700 text-3xl font-bold">{min + (max - min) / 2}</div>
               <div className="text-ink-600 text-sm">
                 Expected value ({min} - {max})
               </div>
@@ -1454,9 +1309,7 @@ export function MarketPreview(props: {
             {min !== undefined && max !== undefined ? (
               <>
                 {/* Numeric Range Display - Market-like with Expected Value */}
-                {answers.length > 0 &&
-                data.midpoints &&
-                data.midpoints.length > 0 ? (
+                {answers.length > 0 && data.midpoints && data.midpoints.length > 0 ? (
                   <div className="bg-ink-100 border-ink-200 rounded-lg border p-2 sm:p-3">
                     <Row className="items-center justify-center gap-1 text-xs sm:justify-between sm:gap-2">
                       <span className="text-ink-600 min-w-0 shrink text-[10px] sm:text-xs">
@@ -1471,8 +1324,7 @@ export function MarketPreview(props: {
                             const probs = mcProbs.slice(0, answers.length)
                             const midpoints = data.midpoints || []
 
-                            if (!probs.length || !midpoints.length)
-                              return min + (max - min) / 2
+                            if (!probs.length || !midpoints.length) return min + (max - min) / 2
 
                             if (data.shouldAnswersSumToOne) {
                               // Buckets: simple weighted average
@@ -1497,10 +1349,8 @@ export function MarketPreview(props: {
                               const afterLastProb = 1 - probs[probs.length - 1]
                               if (afterLastProb > 0 && midpoints.length > 1) {
                                 const range =
-                                  midpoints[midpoints.length - 1] -
-                                  midpoints[midpoints.length - 2]
-                                const beyondLast =
-                                  midpoints[midpoints.length - 1] + range
+                                  midpoints[midpoints.length - 1] - midpoints[midpoints.length - 2]
+                                const beyondLast = midpoints[midpoints.length - 1] + range
                                 expected += beyondLast * afterLastProb
                               }
 
@@ -1537,47 +1387,43 @@ export function MarketPreview(props: {
                 )}
 
                 {/* Buckets/Thresholds Toggle */}
-                {answers.length > 0 &&
-                  isEditable &&
-                  onToggleShouldAnswersSumToOne && (
-                    <Row className="items-center justify-between gap-2">
-                      <span className="text-ink-700 text-sm font-medium">
-                        Answer type
-                      </span>
-                      <Row className="bg-ink-100 rounded-lg p-1">
-                        <button
-                          onClick={() => {
-                            if (!data.shouldAnswersSumToOne) {
-                              onToggleShouldAnswersSumToOne()
-                            }
-                          }}
-                          className={clsx(
-                            'rounded-md px-3 py-1 text-xs font-medium transition-colors',
-                            data.shouldAnswersSumToOne
-                              ? 'bg-canvas-0 text-ink-900 shadow-sm'
-                              : 'text-ink-600 hover:text-ink-900'
-                          )}
-                        >
-                          Buckets
-                        </button>
-                        <button
-                          onClick={() => {
-                            if (data.shouldAnswersSumToOne) {
-                              onToggleShouldAnswersSumToOne()
-                            }
-                          }}
-                          className={clsx(
-                            'rounded-md px-3 py-1 text-xs font-medium transition-colors',
-                            !data.shouldAnswersSumToOne
-                              ? 'bg-canvas-0 text-ink-900 shadow-sm'
-                              : 'text-ink-600 hover:text-ink-900'
-                          )}
-                        >
-                          Thresholds
-                        </button>
-                      </Row>
+                {answers.length > 0 && isEditable && onToggleShouldAnswersSumToOne && (
+                  <Row className="items-center justify-between gap-2">
+                    <span className="text-ink-700 text-sm font-medium">Answer type</span>
+                    <Row className="bg-ink-100 rounded-lg p-1">
+                      <button
+                        onClick={() => {
+                          if (!data.shouldAnswersSumToOne) {
+                            onToggleShouldAnswersSumToOne()
+                          }
+                        }}
+                        className={clsx(
+                          'rounded-md px-3 py-1 text-xs font-medium transition-colors',
+                          data.shouldAnswersSumToOne
+                            ? 'bg-canvas-0 text-ink-900 shadow-sm'
+                            : 'text-ink-600 hover:text-ink-900'
+                        )}
+                      >
+                        Buckets
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (data.shouldAnswersSumToOne) {
+                            onToggleShouldAnswersSumToOne()
+                          }
+                        }}
+                        className={clsx(
+                          'rounded-md px-3 py-1 text-xs font-medium transition-colors',
+                          !data.shouldAnswersSumToOne
+                            ? 'bg-canvas-0 text-ink-900 shadow-sm'
+                            : 'text-ink-600 hover:text-ink-900'
+                        )}
+                      >
+                        Thresholds
+                      </button>
                     </Row>
-                  )}
+                  </Row>
+                )}
 
                 {/* Show answer ranges - Editable with preview */}
                 {answers.length > 0 && (
@@ -1588,10 +1434,7 @@ export function MarketPreview(props: {
                     )}
                   >
                     {answers.map((answer, i) => (
-                      <div
-                        key={i}
-                        className="bg-canvas-0 border-ink-200 rounded-lg border p-3"
-                      >
+                      <div key={i} className="bg-canvas-0 border-ink-200 rounded-lg border p-3">
                         {/* Desktop layout: horizontal */}
                         <Row className="hidden items-center gap-3 sm:flex">
                           {/* Probability - Prominent on left like real markets */}
@@ -1602,9 +1445,7 @@ export function MarketPreview(props: {
                           {/* Answer text/input - grows to fill space */}
                           {isEditable ? (
                             <>
-                              <span className="text-ink-600 text-sm">
-                                {i + 1}.
-                              </span>
+                              <span className="text-ink-600 text-sm">{i + 1}.</span>
                               <Input
                                 className="min-w-0 flex-1"
                                 value={answer.text || ''}
@@ -1612,9 +1453,7 @@ export function MarketPreview(props: {
                                   if (onEditAnswers) {
                                     const newAnswers = [...answers]
                                     newAnswers[i] = { text: e.target.value }
-                                    onEditAnswers(
-                                      newAnswers.map((a) => a.text || '')
-                                    )
+                                    onEditAnswers(newAnswers.map((a) => a.text || ''))
                                   }
                                 }}
                                 placeholder={`Range ${i + 1}`}
@@ -1648,12 +1487,8 @@ export function MarketPreview(props: {
                             <button
                               onClick={() => {
                                 if (onEditAnswers) {
-                                  const newAnswers = answers.filter(
-                                    (_, idx) => idx !== i
-                                  )
-                                  onEditAnswers(
-                                    newAnswers.map((a) => a.text || '')
-                                  )
+                                  const newAnswers = answers.filter((_, idx) => idx !== i)
+                                  onEditAnswers(newAnswers.map((a) => a.text || ''))
                                 }
                               }}
                               className="hover:bg-canvas-50 border-ink-300 text-ink-700 bg-canvas-0 focus:ring-primary-500 rounded-full border p-1 shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2"
@@ -1680,9 +1515,7 @@ export function MarketPreview(props: {
                                   if (onEditAnswers) {
                                     const newAnswers = [...answers]
                                     newAnswers[i] = { text: e.target.value }
-                                    onEditAnswers(
-                                      newAnswers.map((a) => a.text || '')
-                                    )
+                                    onEditAnswers(newAnswers.map((a) => a.text || ''))
                                   }
                                 }}
                                 placeholder={`Range ${i + 1}`}
@@ -1698,12 +1531,8 @@ export function MarketPreview(props: {
                               <button
                                 onClick={() => {
                                   if (onEditAnswers) {
-                                    const newAnswers = answers.filter(
-                                      (_, idx) => idx !== i
-                                    )
-                                    onEditAnswers(
-                                      newAnswers.map((a) => a.text || '')
-                                    )
+                                    const newAnswers = answers.filter((_, idx) => idx !== i)
+                                    onEditAnswers(newAnswers.map((a) => a.text || ''))
                                   }
                                 }}
                                 className="hover:bg-canvas-50 border-ink-300 text-ink-700 bg-canvas-0 focus:ring-primary-500 absolute -right-1 -top-1 rounded-full border p-0.5 shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2"
@@ -1719,26 +1548,22 @@ export function MarketPreview(props: {
                       <button
                         onClick={() => {
                           if (onEditAnswers) {
-                            onEditAnswers([
-                              ...answers.map((a) => a.text || ''),
-                              '',
-                            ])
+                            onEditAnswers([...answers.map((a) => a.text || ''), ''])
                           }
                         }}
                         disabled={answers.length >= 12}
                         className="text-primary-600 hover:text-primary-700 disabled:text-ink-400 flex items-center gap-1 text-sm font-medium disabled:cursor-not-allowed"
                       >
                         <PlusIcon className="h-4 w-4" />
-                        Add{' '}
-                        {data.shouldAnswersSumToOne ? 'bucket' : 'threshold'}
+                        Add {data.shouldAnswersSumToOne ? 'bucket' : 'threshold'}
                         {(() => {
                           // Calculate marginal cost for adding one more answer
                           const currentCost =
                             data.liquidityTier && answers.length > 0
                               ? (() => {
-                                  const tierIndex = [
-                                    100, 1000, 10000, 100000,
-                                  ].indexOf(data.liquidityTier)
+                                  const tierIndex = [100, 1000, 10000, 100000].indexOf(
+                                    data.liquidityTier
+                                  )
                                   const answerCostTiers = [25, 100, 250, 1000]
                                   return Math.max(
                                     answers.length * answerCostTiers[tierIndex],
@@ -1749,13 +1574,12 @@ export function MarketPreview(props: {
                           const newCost =
                             data.liquidityTier && answers.length > 0
                               ? (() => {
-                                  const tierIndex = [
-                                    100, 1000, 10000, 100000,
-                                  ].indexOf(data.liquidityTier)
+                                  const tierIndex = [100, 1000, 10000, 100000].indexOf(
+                                    data.liquidityTier
+                                  )
                                   const answerCostTiers = [25, 100, 250, 1000]
                                   return Math.max(
-                                    (answers.length + 1) *
-                                      answerCostTiers[tierIndex],
+                                    (answers.length + 1) * answerCostTiers[tierIndex],
                                     data.liquidityTier
                                   )
                                 })()
@@ -1788,26 +1612,16 @@ export function MarketPreview(props: {
                 {/* Date Range Display - Market-like with Expected Date */}
                 {(() => {
                   // Helper to validate timestamp
-                  const isValidTimestamp = (ts: number) =>
-                    !isNaN(ts) && isFinite(ts) && ts > 0
+                  const isValidTimestamp = (ts: number) => !isNaN(ts) && isFinite(ts) && ts > 0
 
                   const minDate =
-                    data.midpoints && data.midpoints.length > 0
-                      ? Math.min(...data.midpoints)
-                      : null
+                    data.midpoints && data.midpoints.length > 0 ? Math.min(...data.midpoints) : null
                   const maxDate =
-                    data.midpoints && data.midpoints.length > 0
-                      ? Math.max(...data.midpoints)
-                      : null
+                    data.midpoints && data.midpoints.length > 0 ? Math.max(...data.midpoints) : null
 
                   // Calculate expected date
                   const expectedDate = (() => {
-                    if (
-                      !answers.length ||
-                      !data.midpoints ||
-                      !data.midpoints.length
-                    )
-                      return null
+                    if (!answers.length || !data.midpoints || !data.midpoints.length) return null
 
                     const probs = mcProbs.slice(0, answers.length)
                     const midpoints = data.midpoints
@@ -1817,10 +1631,7 @@ export function MarketPreview(props: {
                     let result: number
                     if (data.shouldAnswersSumToOne) {
                       // Buckets: simple weighted average
-                      result = probs.reduce(
-                        (sum, p, i) => sum + p * (midpoints[i] || 0),
-                        0
-                      )
+                      result = probs.reduce((sum, p, i) => sum + p * (midpoints[i] || 0), 0)
                     } else {
                       // Thresholds: discrete probabilities
                       const discreteProbs = [probs[0]]
@@ -1837,10 +1648,8 @@ export function MarketPreview(props: {
                       const afterLastProb = 1 - probs[probs.length - 1]
                       if (afterLastProb > 0 && midpoints.length > 1) {
                         const timePeriod =
-                          midpoints[midpoints.length - 1] -
-                          midpoints[midpoints.length - 2]
-                        const beyondLast =
-                          midpoints[midpoints.length - 1] + timePeriod
+                          midpoints[midpoints.length - 1] - midpoints[midpoints.length - 2]
+                        const beyondLast = midpoints[midpoints.length - 1] + timePeriod
                         expected += beyondLast * afterLastProb
                       }
 
@@ -1911,47 +1720,43 @@ export function MarketPreview(props: {
                 )}
 
                 {/* Buckets/Thresholds Toggle */}
-                {answers.length > 0 &&
-                  isEditable &&
-                  onToggleShouldAnswersSumToOne && (
-                    <Row className="items-center justify-between gap-2">
-                      <span className="text-ink-700 text-sm font-medium">
-                        Answer type
-                      </span>
-                      <Row className="bg-ink-100 rounded-lg p-1">
-                        <button
-                          onClick={() => {
-                            if (!data.shouldAnswersSumToOne) {
-                              onToggleShouldAnswersSumToOne()
-                            }
-                          }}
-                          className={clsx(
-                            'rounded-md px-3 py-1 text-xs font-medium transition-colors',
-                            data.shouldAnswersSumToOne
-                              ? 'bg-canvas-0 text-ink-900 shadow-sm'
-                              : 'text-ink-600 hover:text-ink-900'
-                          )}
-                        >
-                          Buckets
-                        </button>
-                        <button
-                          onClick={() => {
-                            if (data.shouldAnswersSumToOne) {
-                              onToggleShouldAnswersSumToOne()
-                            }
-                          }}
-                          className={clsx(
-                            'rounded-md px-3 py-1 text-xs font-medium transition-colors',
-                            !data.shouldAnswersSumToOne
-                              ? 'bg-canvas-0 text-ink-900 shadow-sm'
-                              : 'text-ink-600 hover:text-ink-900'
-                          )}
-                        >
-                          Thresholds
-                        </button>
-                      </Row>
+                {answers.length > 0 && isEditable && onToggleShouldAnswersSumToOne && (
+                  <Row className="items-center justify-between gap-2">
+                    <span className="text-ink-700 text-sm font-medium">Answer type</span>
+                    <Row className="bg-ink-100 rounded-lg p-1">
+                      <button
+                        onClick={() => {
+                          if (!data.shouldAnswersSumToOne) {
+                            onToggleShouldAnswersSumToOne()
+                          }
+                        }}
+                        className={clsx(
+                          'rounded-md px-3 py-1 text-xs font-medium transition-colors',
+                          data.shouldAnswersSumToOne
+                            ? 'bg-canvas-0 text-ink-900 shadow-sm'
+                            : 'text-ink-600 hover:text-ink-900'
+                        )}
+                      >
+                        Buckets
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (data.shouldAnswersSumToOne) {
+                            onToggleShouldAnswersSumToOne()
+                          }
+                        }}
+                        className={clsx(
+                          'rounded-md px-3 py-1 text-xs font-medium transition-colors',
+                          !data.shouldAnswersSumToOne
+                            ? 'bg-canvas-0 text-ink-900 shadow-sm'
+                            : 'text-ink-600 hover:text-ink-900'
+                        )}
+                      >
+                        Thresholds
+                      </button>
                     </Row>
-                  )}
+                  </Row>
+                )}
 
                 {/* Date Range Answers - Editable */}
                 {answers.length > 0 ? (
@@ -1962,10 +1767,7 @@ export function MarketPreview(props: {
                     )}
                   >
                     {answers.map((answer, i) => (
-                      <div
-                        key={i}
-                        className="bg-canvas-0 border-ink-200 rounded-lg border p-3"
-                      >
+                      <div key={i} className="bg-canvas-0 border-ink-200 rounded-lg border p-3">
                         {/* Desktop layout: horizontal */}
                         <Row className="hidden items-center gap-3 sm:flex">
                           {/* Probability - Prominent on left like real markets */}
@@ -1976,9 +1778,7 @@ export function MarketPreview(props: {
                           {/* Answer text/input - grows to fill space */}
                           {isEditable ? (
                             <>
-                              <span className="text-ink-600 text-sm">
-                                {i + 1}.
-                              </span>
+                              <span className="text-ink-600 text-sm">{i + 1}.</span>
                               <Input
                                 className="min-w-0 flex-1"
                                 value={answer.text || ''}
@@ -1986,9 +1786,7 @@ export function MarketPreview(props: {
                                   if (onEditAnswers) {
                                     const newAnswers = [...answers]
                                     newAnswers[i] = { text: e.target.value }
-                                    onEditAnswers(
-                                      newAnswers.map((a) => a.text || '')
-                                    )
+                                    onEditAnswers(newAnswers.map((a) => a.text || ''))
                                   }
                                 }}
                                 placeholder={`Range ${i + 1}`}
@@ -2022,12 +1820,8 @@ export function MarketPreview(props: {
                             <button
                               onClick={() => {
                                 if (onEditAnswers) {
-                                  const newAnswers = answers.filter(
-                                    (_, idx) => idx !== i
-                                  )
-                                  onEditAnswers(
-                                    newAnswers.map((a) => a.text || '')
-                                  )
+                                  const newAnswers = answers.filter((_, idx) => idx !== i)
+                                  onEditAnswers(newAnswers.map((a) => a.text || ''))
                                 }
                               }}
                               className="hover:bg-canvas-50 border-ink-300 text-ink-700 bg-canvas-0 focus:ring-primary-500 rounded-full border p-1 shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2"
@@ -2054,9 +1848,7 @@ export function MarketPreview(props: {
                                   if (onEditAnswers) {
                                     const newAnswers = [...answers]
                                     newAnswers[i] = { text: e.target.value }
-                                    onEditAnswers(
-                                      newAnswers.map((a) => a.text || '')
-                                    )
+                                    onEditAnswers(newAnswers.map((a) => a.text || ''))
                                   }
                                 }}
                                 placeholder={`Range ${i + 1}`}
@@ -2072,12 +1864,8 @@ export function MarketPreview(props: {
                               <button
                                 onClick={() => {
                                   if (onEditAnswers) {
-                                    const newAnswers = answers.filter(
-                                      (_, idx) => idx !== i
-                                    )
-                                    onEditAnswers(
-                                      newAnswers.map((a) => a.text || '')
-                                    )
+                                    const newAnswers = answers.filter((_, idx) => idx !== i)
+                                    onEditAnswers(newAnswers.map((a) => a.text || ''))
                                   }
                                 }}
                                 className="hover:bg-canvas-50 border-ink-300 text-ink-700 bg-canvas-0 focus:ring-primary-500 absolute -right-1 -top-1 rounded-full border p-0.5 shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2"
@@ -2093,26 +1881,22 @@ export function MarketPreview(props: {
                       <button
                         onClick={() => {
                           if (onEditAnswers) {
-                            onEditAnswers([
-                              ...answers.map((a) => a.text || ''),
-                              '',
-                            ])
+                            onEditAnswers([...answers.map((a) => a.text || ''), ''])
                           }
                         }}
                         disabled={answers.length >= 12}
                         className="text-primary-600 hover:text-primary-700 disabled:text-ink-400 flex items-center gap-1 text-sm font-medium disabled:cursor-not-allowed"
                       >
                         <PlusIcon className="h-4 w-4" />
-                        Add{' '}
-                        {data.shouldAnswersSumToOne ? 'bucket' : 'threshold'}
+                        Add {data.shouldAnswersSumToOne ? 'bucket' : 'threshold'}
                         {(() => {
                           // Calculate marginal cost for adding one more answer
                           const currentCost =
                             data.liquidityTier && answers.length > 0
                               ? (() => {
-                                  const tierIndex = [
-                                    100, 1000, 10000, 100000,
-                                  ].indexOf(data.liquidityTier)
+                                  const tierIndex = [100, 1000, 10000, 100000].indexOf(
+                                    data.liquidityTier
+                                  )
                                   const answerCostTiers = [25, 100, 250, 1000]
                                   return Math.max(
                                     answers.length * answerCostTiers[tierIndex],
@@ -2123,13 +1907,12 @@ export function MarketPreview(props: {
                           const newCost =
                             data.liquidityTier && answers.length > 0
                               ? (() => {
-                                  const tierIndex = [
-                                    100, 1000, 10000, 100000,
-                                  ].indexOf(data.liquidityTier)
+                                  const tierIndex = [100, 1000, 10000, 100000].indexOf(
+                                    data.liquidityTier
+                                  )
                                   const answerCostTiers = [25, 100, 250, 1000]
                                   return Math.max(
-                                    (answers.length + 1) *
-                                      answerCostTiers[tierIndex],
+                                    (answers.length + 1) * answerCostTiers[tierIndex],
                                     data.liquidityTier
                                   )
                                 })()
@@ -2214,11 +1997,7 @@ export function MarketPreview(props: {
 
       {/* Topics Modal */}
       {isEditable && onUpdateGroups && (
-        <Modal
-          open={isTopicsModalOpen}
-          setOpen={handleSetTopicsModal}
-          size="md"
-        >
+        <Modal open={isTopicsModalOpen} setOpen={handleSetTopicsModal} size="md">
           <Col className="bg-canvas-0 max-h-[70vh] min-h-[15rem] overflow-auto rounded-md px-4 py-5 sm:px-6 sm:py-6">
             <ContractTopicsList
               canEdit={true}
@@ -2265,10 +2044,7 @@ function BinaryProbabilitySection(props: {
           {probability}% <span className="text-base">chance</span>
         </span>
         {isEditable && onProbabilityChange && (
-          <button
-            onClick={() => setIsModalOpen(true)}
-            className="text-ink-500 hover:text-ink-700"
-          >
+          <button onClick={() => setIsModalOpen(true)} className="text-ink-500 hover:text-ink-700">
             <PencilIcon className="h-4 w-4" />
           </button>
         )}
@@ -2278,23 +2054,17 @@ function BinaryProbabilitySection(props: {
       <Modal open={isModalOpen} setOpen={setIsModalOpen}>
         <Col className="bg-canvas-0 gap-4 rounded-lg p-6">
           <Col className="gap-1">
-            <h2 className="text-primary-700 text-xl font-semibold">
-              Set Starting Probability
-            </h2>
+            <h2 className="text-primary-700 text-xl font-semibold">Set Starting Probability</h2>
             <p className="text-ink-600 text-sm">
-              Your best guess at the probability that this market resolves YES.
-              Determines how liquidity is dispersed. If you don't know, leave it
-              at 50%.
+              Your best guess at the probability that this market resolves YES. Determines how
+              liquidity is dispersed. If you don't know, leave it at 50%.
             </p>
           </Col>
 
           <Col className="gap-2">
             <div className="text-ink-600">Probability (%)</div>
             <Row>
-              <label
-                htmlFor="initial-probability"
-                className="font-sm md:font-lg relative w-full"
-              >
+              <label htmlFor="initial-probability" className="font-sm md:font-lg relative w-full">
                 <Input
                   id="initial-probability"
                   type="number"
@@ -2304,8 +2074,7 @@ function BinaryProbabilitySection(props: {
                   className="h-[60px] w-full !text-xl"
                   value={localProb}
                   onChange={(e) => {
-                    const val =
-                      e.target.value === '' ? 50 : Number(e.target.value)
+                    const val = e.target.value === '' ? 50 : Number(e.target.value)
                     handleProbChange(val)
                   }}
                 />
@@ -2353,11 +2122,7 @@ function BinaryProbabilitySection(props: {
             />
           </Col>
 
-          <Button
-            color="indigo"
-            onClick={() => setIsModalOpen(false)}
-            className="mt-4"
-          >
+          <Button color="indigo" onClick={() => setIsModalOpen(false)} className="mt-4">
             Done
           </Button>
         </Col>

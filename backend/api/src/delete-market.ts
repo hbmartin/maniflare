@@ -4,10 +4,7 @@ import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { updateContract } from 'shared/supabase/contracts'
 import { Actor, isAdmin } from 'shared/helpers/auth'
 
-export const deleteMarket: APIHandler<'delete-market'> = async (
-  props,
-  auth
-) => {
+export const deleteMarket: APIHandler<'delete-market'> = async (props, auth) => {
   // In the write coordinator, with unresolve, so the resolved-N/A check below
   // can't go stale between the read and the write.
   return await deleteMarketMain(props.contractId, auth)
@@ -29,10 +26,7 @@ const deleteMarketMain = async (contractId: string, actor: Actor) => {
     throw new APIError(403, 'Contract must be resolved N/A to be deleted')
 
   if (uniqueBettorCount && uniqueBettorCount >= 2)
-    throw new APIError(
-      403,
-      'Contract must have less than 2 bettors to be deleted'
-    )
+    throw new APIError(403, 'Contract must have less than 2 bettors to be deleted')
 
   await updateContract(pg, contractId, { deleted: true })
 

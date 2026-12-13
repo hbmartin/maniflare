@@ -40,21 +40,14 @@ it("records only opted-in other providers receiving at least one unit, with the 
     'above-threshold',
     'opted-out',
     'missing',
-  ].map(
-    (userId): LiquidityProvision => ({
-      id: userId,
-      userId,
-      contractId: 'market',
-      createdTime: 0,
-      amount:
-        userId === 'below-threshold'
-          ? -0.99
-          : userId === 'exact-threshold'
-          ? -1
-          : -2,
-      withdrawnBy: 'caller',
-    })
-  )
+  ].map((userId): LiquidityProvision => ({
+    id: userId,
+    userId,
+    contractId: 'market',
+    createdTime: 0,
+    amount: userId === 'below-threshold' ? -0.99 : userId === 'exact-threshold' ? -1 : -2,
+    withdrawnBy: 'caller',
+  }))
   await createLiquidityReturnedNotifications(
     {
       id: 'market',
@@ -74,12 +67,8 @@ it("records only opted-in other providers receiving at least one unit, with the 
   ])
   expect(insertNotificationToSupabase).toHaveBeenCalledTimes(2)
   for (const [index, amount] of ['1', '2'].entries()) {
-    expect(
-      vi.mocked(insertNotificationToSupabase).mock.calls[index][0]
-    ).toMatchObject({
-      id: `liquidity-returned-${
-        index === 0 ? 'exact-threshold' : 'above-threshold'
-      }`,
+    expect(vi.mocked(insertNotificationToSupabase).mock.calls[index][0]).toMatchObject({
+      id: `liquidity-returned-${index === 0 ? 'exact-threshold' : 'above-threshold'}`,
       userId: index === 0 ? 'exact-threshold' : 'above-threshold',
       reason: 'liquidity_returned',
       sourceId: 'caller',

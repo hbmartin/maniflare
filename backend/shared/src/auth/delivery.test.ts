@@ -24,9 +24,8 @@ const signInUrl = 'https://example.test/sign-in'
 
 // A code requested from https://example.test, on its way to `next`.
 const sendCode = (env: Partial<Env>, next?: unknown, requestId?: string) =>
-  runWithContext(
-    { env: env as Env, waitUntil: () => {}, origin: 'https://example.test' },
-    () => deliverSignInCode(env as Env, recipient, code, { next, requestId })
+  runWithContext({ env: env as Env, waitUntil: () => {}, origin: 'https://example.test' }, () =>
+    deliverSignInCode(env as Env, recipient, code, { next, requestId })
   )
 const codeLink = `${signInUrl}#email=member%40example.test&code=${code}`
 
@@ -50,9 +49,9 @@ describe('sign-in code delivery', () => {
       { EMAIL_FROM: sender, EMAIL: { send } },
     ]
     for (const env of bindings) {
-      await expect(
-        deliverSignInCode(env as Env, recipient, code)
-      ).rejects.toMatchObject({ code: 503 })
+      await expect(deliverSignInCode(env as Env, recipient, code)).rejects.toMatchObject({
+        code: 503,
+      })
     }
 
     expect(send).toHaveBeenCalledTimes(1)
@@ -127,9 +126,12 @@ describe('sign-in code delivery', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     for (const next of ['https://evil.test/', '//evil.test', '/sign-in', 7])
       await sendCode({ EMAIL_DELIVERY: 'log' }, next)
-    expect(
-      log.mock.calls.map(([line]) => JSON.parse(line as string).url)
-    ).toEqual([codeLink, codeLink, codeLink, codeLink])
+    expect(log.mock.calls.map(([line]) => JSON.parse(line as string).url)).toEqual([
+      codeLink,
+      codeLink,
+      codeLink,
+      codeLink,
+    ])
   })
 })
 
@@ -145,19 +147,12 @@ describeSqlite('invitation delivery', () => {
       starting_mana: 100,
     })
     const sendInvite = (env: Partial<Env>) =>
-      sendInvitation(
-        db,
-        env as Env,
-        'invitation',
-        'https://example.test/sign-in'
-      )
+      sendInvitation(db, env as Env, 'invitation', 'https://example.test/sign-in')
 
     await expect(sendInvite({ EMAIL_FROM: sender })).rejects.toMatchObject({
       code: 503,
     })
-    expect(query('select last_sent_time from invitations')).toEqual([
-      { last_sent_time: null },
-    ])
+    expect(query('select last_sent_time from invitations')).toEqual([{ last_sent_time: null }])
 
     const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
     const blankSender = { EMAIL_FROM: '', EMAIL: { send } }
@@ -167,9 +162,7 @@ describeSqlite('invitation delivery', () => {
     })
     expect(send).not.toHaveBeenCalled()
     expect(log).toHaveBeenCalledTimes(1)
-    expect(query('select last_sent_time from invitations')).toEqual([
-      { last_sent_time: null },
-    ])
+    expect(query('select last_sent_time from invitations')).toEqual([{ last_sent_time: null }])
 
     const beforeSend = calls.length
     const sent = await sendInvite({ EMAIL_FROM: sender, EMAIL: { send } })
@@ -224,10 +217,8 @@ describeSqlite('invitation delivery', () => {
     })
     const send = vi.fn()
     const env = { EMAIL_FROM: sender, EMAIL: { send } } as unknown as Env
-    const resend = () =>
-      resendOwnInvitation(database.db, env, 'invitation', 'ann', signInUrl)
-    const adminSend = () =>
-      sendInvitation(database.db, env, 'invitation', signInUrl)
+    const resend = () => resendOwnInvitation(database.db, env, 'invitation', 'ann', signInUrl)
+    const adminSend = () => sendInvitation(database.db, env, 'invitation', signInUrl)
     return { ...database, env, send, resend, adminSend }
   }
 
@@ -273,9 +264,9 @@ describeSqlite('invitation delivery', () => {
       code: 429,
       details: { retryAt: attempt.lastAttempt + MINUTE_MS },
     })
-    expect(
-      query('select last_sent_time, delivery_attempt_token from invitations')
-    ).toEqual([{ last_sent_time: null, delivery_attempt_token: null }])
+    expect(query('select last_sent_time, delivery_attempt_token from invitations')).toEqual([
+      { last_sent_time: null, delivery_attempt_token: null },
+    ])
 
     sqlite.exec('update invitations set last_delivery_attempt_time = 1')
     await expect(resend()).resolves.toMatchObject({
@@ -292,17 +283,13 @@ describeSqlite('invitation delivery', () => {
 
     // A minute has passed, but not a day.
     sqlite.exec('update invitations set last_delivery_attempt_time = 1')
-    sqlite.exec(
-      `update invitations set last_sent_time = ${lastSentTime! - 60_001}`
-    )
+    sqlite.exec(`update invitations set last_sent_time = ${lastSentTime! - 60_001}`)
     await expect(resend()).rejects.toMatchObject({
       code: 429,
       details: { retryAt: lastSentTime! - 60_001 + DAY_MS },
     })
 
-    sqlite.exec(
-      `update invitations set last_sent_time = ${Date.now() - DAY_MS - 1}`
-    )
+    sqlite.exec(`update invitations set last_sent_time = ${Date.now() - DAY_MS - 1}`)
     await expect(resend()).resolves.toMatchObject({ deliveryStatus: 'sent' })
     expect(send).toHaveBeenCalledTimes(2)
   })
@@ -414,9 +401,7 @@ describeSqlite('invitation delivery', () => {
          delivery_retry_not_before_at as retryAt from invitations`
     )
     expect(settled.token).toBeNull()
-    expect(settled.retryAt).toBeGreaterThan(
-      settled.lastAttempt + DAY_MS - MINUTE_MS
-    )
+    expect(settled.retryAt).toBeGreaterThan(settled.lastAttempt + DAY_MS - MINUTE_MS)
     expect(settled.retryAt).toBeLessThanOrEqual(settled.lastAttempt + DAY_MS)
     await expect(resend()).rejects.toMatchObject({
       code: 429,
@@ -433,12 +418,7 @@ describeSqlite('invitation delivery', () => {
 
     vi.spyOn(console, 'log').mockImplementation(() => {})
     const adminLog = () =>
-      sendInvitation(
-        db,
-        { EMAIL_DELIVERY: 'log' } as Env,
-        'invitation',
-        signInUrl
-      )
+      sendInvitation(db, { EMAIL_DELIVERY: 'log' } as Env, 'invitation', signInUrl)
     await expect(adminLog()).resolves.toMatchObject({
       deliveryStatus: 'logged',
     })
@@ -455,9 +435,7 @@ describeSqlite('invitation delivery', () => {
 
     // A later Admin send on a cleared hold should preserve the original deadline.
     const retryAt = settled.retryAt - MINUTE_MS
-    sqlite.exec(
-      `update invitations set delivery_retry_not_before_at = ${retryAt}`
-    )
+    sqlite.exec(`update invitations set delivery_retry_not_before_at = ${retryAt}`)
     await expect(adminLog()).resolves.toMatchObject({
       deliveryStatus: 'logged',
     })
@@ -481,9 +459,7 @@ describeSqlite('invitation delivery', () => {
       const hold = query('select delivery_attempt_token from invitations')
       first.accept()
       await expect(sending).resolves.toMatchObject({ deliveryStatus: 'sent' })
-      expect(query('select delivery_attempt_token from invitations')).toEqual(
-        hold
-      )
+      expect(query('select delivery_attempt_token from invitations')).toEqual(hold)
       await expect(resend()).rejects.toMatchObject({ code: 409 })
     } finally {
       first.accept()
@@ -506,9 +482,7 @@ describeSqlite('invitation delivery', () => {
       { deliveryAttemptToken: token }
     )
     send.mockRejectedValueOnce(new Error('Connection closed'))
-    await expect(
-      sendNewInvitation(db, env, invitation, signInUrl, token)
-    ).resolves.toMatchObject({
+    await expect(sendNewInvitation(db, env, invitation, signInUrl, token)).resolves.toMatchObject({
       id: invitation.id,
       deliveryStatus: 'needs-admin',
     })
@@ -573,9 +547,7 @@ describeSqlite('invitation delivery', () => {
     sqlite.exec('update invitations set last_delivery_attempt_time = 1')
     await expect(resend()).rejects.toMatchObject({ code: 409 })
     expect(send).toHaveBeenCalledTimes(1)
-    expect(query('select last_sent_time from invitations')).toEqual([
-      { last_sent_time: null },
-    ])
+    expect(query('select last_sent_time from invitations')).toEqual([{ last_sent_time: null }])
     expect(errors.mock.calls.join('\n')).toContain(
       'Invitation sent; could not confirm its send time was recorded'
     )
@@ -585,8 +557,7 @@ describeSqlite('invitation delivery', () => {
   const failReadOnce = (db: ReturnType<typeof testDatabase>['db'], n = 1) => {
     const oneOrNone = db.oneOrNone.bind(db)
     const spy = vi.spyOn(db, 'oneOrNone')
-    for (let i = 1; i < n; i++)
-      spy.mockImplementationOnce((sql, args) => oneOrNone(sql, args))
+    for (let i = 1; i < n; i++) spy.mockImplementationOnce((sql, args) => oneOrNone(sql, args))
     spy.mockRejectedValueOnce(new Error('D1 is unavailable'))
   }
 
@@ -595,8 +566,7 @@ describeSqlite('invitation delivery', () => {
     async (outcome) => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
       vi.spyOn(console, 'log').mockImplementation(() => {})
-      const { db, query, resend, adminSend, send, sqlite } =
-        resendSetup('users')
+      const { db, query, resend, adminSend, send, sqlite } = resendSetup('users')
       send.mockResolvedValue({ messageId: 'sent' })
       vi.spyOn(db, 'one').mockRejectedValueOnce(new Error('D1 write failed'))
       await expect(resend()).resolves.toMatchObject({
@@ -607,12 +577,7 @@ describeSqlite('invitation delivery', () => {
 
       if (outcome === 'logged') {
         await expect(
-          sendInvitation(
-            db,
-            { EMAIL_DELIVERY: 'log' } as Env,
-            'invitation',
-            signInUrl
-          )
+          sendInvitation(db, { EMAIL_DELIVERY: 'log' } as Env, 'invitation', signInUrl)
         ).resolves.toMatchObject({ deliveryStatus: 'logged' })
       } else {
         if (outcome === 'refused') send.mockRejectedValueOnce(providerRefusal())
@@ -683,21 +648,17 @@ describeSqlite('invitation delivery', () => {
         const nomination = await createNomination(db, 'ann', email)
         invitation = await approveNomination(db, nomination.id, 'admin', token)
       } else {
-        invitation = await createInvitation(
-          db,
-          'ann',
-          { email },
-          { deliveryAttemptToken: token }
-        )
+        invitation = await createInvitation(db, 'ann', { email }, { deliveryAttemptToken: token })
       }
       const read = pauseNextInvitationRead(db)
       const initial = sendNewInvitation(db, env, invitation, signInUrl, token)
       await read.started
       send.mockRejectedValueOnce(providerRefusal())
       try {
-        await expect(
-          sendInvitation(db, env, invitation.id, signInUrl)
-        ).rejects.toMatchObject({ code: 503, needsAdmin: false })
+        await expect(sendInvitation(db, env, invitation.id, signInUrl)).rejects.toMatchObject({
+          code: 503,
+          needsAdmin: false,
+        })
       } finally {
         read.resume()
       }
@@ -714,8 +675,7 @@ describeSqlite('invitation delivery', () => {
     async (hold) => {
       vi.spyOn(console, 'error').mockImplementation(() => {})
       const { db, query, send, adminSend, resend } = resendSetup('users')
-      const currentHold = () =>
-        query('select delivery_attempt_token from invitations')
+      const currentHold = () => query('select delivery_attempt_token from invitations')
       const read = pauseNextInvitationRead(db)
       const failure = expect(resend()).rejects.toMatchObject(
         hold === 'active'
@@ -723,8 +683,7 @@ describeSqlite('invitation delivery', () => {
           : {
               code: 409,
               needsAdmin: false,
-              message:
-                'Invitation delivery changed. Refresh before trying again.',
+              message: 'Invitation delivery changed. Refresh before trying again.',
             }
       )
       await read.started
@@ -778,9 +737,10 @@ describeSqlite('invitation delivery', () => {
       { deliveryAttemptToken: token }
     )
     failReadOnce(db)
-    await expect(
-      sendNewInvitation(db, env, invitation, signInUrl, token)
-    ).resolves.toMatchObject({ id: invitation.id, deliveryStatus: 'failed' })
+    await expect(sendNewInvitation(db, env, invitation, signInUrl, token)).resolves.toMatchObject({
+      id: invitation.id,
+      deliveryStatus: 'failed',
+    })
     expect(send).not.toHaveBeenCalled()
     expect(
       query(
@@ -813,10 +773,7 @@ describeSqlite('invitation delivery', () => {
 
   describe('inviting a revoked email again', () => {
     // A User's own invite, as create-invitation makes it.
-    const reinvite = (
-      db: ReturnType<typeof testDatabase>['db'],
-      inviter = 'ann'
-    ) =>
+    const reinvite = (db: ReturnType<typeof testDatabase>['db'], inviter = 'ann') =>
       createInvitation(
         db,
         inviter,
@@ -885,43 +842,40 @@ describeSqlite('invitation delivery', () => {
     it.each([
       { deadline: 'the original attempt', takeoverDelay: 0 },
       { deadline: 'a later Admin takeover', takeoverDelay: MINUTE_MS },
-    ])(
-      'keeps the 24-hour floor from $deadline after a late refusal',
-      async ({ takeoverDelay }) => {
-        vi.spyOn(console, 'error').mockImplementation(() => {})
-        const { db, query, sqlite, send, resend } = resendSetup('users')
-        const provider = pauseProvider(send)
-        const refused = expect(resend()).rejects.toMatchObject({ code: 503 })
-        await provider.started
+    ])('keeps the 24-hour floor from $deadline after a late refusal', async ({ takeoverDelay }) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const { db, query, sqlite, send, resend } = resendSetup('users')
+      const provider = pauseProvider(send)
+      const refused = expect(resend()).rejects.toMatchObject({ code: 503 })
+      await provider.started
 
-        const attemptedAt = Date.now() - 2 * MINUTE_MS
-        const retryAt = attemptedAt + DAY_MS + takeoverDelay
-        sqlite.exec(`
+      const attemptedAt = Date.now() - 2 * MINUTE_MS
+      const retryAt = attemptedAt + DAY_MS + takeoverDelay
+      sqlite.exec(`
         update invitations set last_delivery_attempt_time = ${attemptedAt},
           delivery_retry_not_before_at = ${takeoverDelay ? retryAt : 'null'}
         where id = 'invitation'
       `)
-        await revoke(db)
-        provider.refuse(providerRefusal())
-        await refused
+      await revoke(db)
+      provider.refuse(providerRefusal())
+      await refused
 
-        expect(
-          query(`select delivery_attempt_token, delivery_retry_not_before_at
+      expect(
+        query(`select delivery_attempt_token, delivery_retry_not_before_at
           from invitations where id = 'invitation'`)
-        ).toEqual([
-          {
-            delivery_attempt_token: null,
-            delivery_retry_not_before_at: retryAt,
-          },
-        ])
-        await expect(reinvite(db)).rejects.toMatchObject({
-          code: 429,
-          details: { retryAt },
-        })
-        vi.spyOn(Date, 'now').mockReturnValue(retryAt)
-        await expect(reinvite(db)).resolves.toMatchObject({ revokedTime: null })
-      }
-    )
+      ).toEqual([
+        {
+          delivery_attempt_token: null,
+          delivery_retry_not_before_at: retryAt,
+        },
+      ])
+      await expect(reinvite(db)).rejects.toMatchObject({
+        code: 429,
+        details: { retryAt },
+      })
+      vi.spyOn(Date, 'now').mockReturnValue(retryAt)
+      await expect(reinvite(db)).resolves.toMatchObject({ revokedTime: null })
+    })
 
     it('applies a late acceptance using the recorded send time', async () => {
       const { db, query, send, resend } = resendSetup('users')
@@ -959,9 +913,10 @@ describeSqlite('invitation delivery', () => {
       expect(other).toMatchObject({ invitedById: 'bo' })
       await revokeInvitation(db, other.id)
       // As an Admin's invite: no cooldown.
-      await expect(
-        createInvitation(db, 'ann', { email: recipient })
-      ).resolves.toMatchObject({ invitedById: 'ann', revokedTime: null })
+      await expect(createInvitation(db, 'ann', { email: recipient })).resolves.toMatchObject({
+        invitedById: 'ann',
+        revokedTime: null,
+      })
     })
 
     it('keeps the batch cooldown decision when the deadline passes before the response', async () => {
@@ -972,9 +927,7 @@ describeSqlite('invitation delivery', () => {
       const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
       const multi = db.multi.bind(db)
       vi.spyOn(db, 'multi').mockImplementationOnce(async (...args) => {
-        sqlite.exec(
-          `update invitations set last_sent_time = ${retryAt - DAY_MS}`
-        )
+        sqlite.exec(`update invitations set last_sent_time = ${retryAt - DAY_MS}`)
         const result = await multi(...args)
         clock.mockReturnValue(retryAt)
         return result

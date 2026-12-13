@@ -34,9 +34,7 @@ export function BetButton(props: {
   } = props
   const { closeTime } = contract
   const isClosed = closeTime && closeTime < Date.now()
-  const [dialogueThatIsOpen, setDialogueThatIsOpen] = useState<
-    string | undefined
-  >(undefined)
+  const [dialogueThatIsOpen, setDialogueThatIsOpen] = useState<string | undefined>(undefined)
   if (isClosed) return null
   const open = dialogueThatIsOpen === 'YES' || dialogueThatIsOpen === 'NO'
 
@@ -88,21 +86,14 @@ export function BetButton(props: {
           setOpen={(open) => {
             setDialogueThatIsOpen(open ? dialogueThatIsOpen : undefined)
           }}
-          className={clsx(
-            MODAL_CLASS,
-            'pointer-events-auto max-h-[32rem] overflow-auto'
-          )}
+          className={clsx(MODAL_CLASS, 'pointer-events-auto max-h-[32rem] overflow-auto')}
         >
           <Col>
-            <h2 className="mb-4 mt-0 text-xl">
-              {questionTitle ?? contract.question}
-            </h2>
+            <h2 className="mb-4 mt-0 text-xl">{questionTitle ?? contract.question}</h2>
             <BuyPanel
               contract={contract}
               initialOutcome={dialogueThatIsOpen === 'YES' ? 'YES' : 'NO'}
-              onBuySuccess={() =>
-                setTimeout(() => setDialogueThatIsOpen(undefined), 500)
-              }
+              onBuySuccess={() => setTimeout(() => setDialogueThatIsOpen(undefined), 500)}
               location={location}
               inModal={true}
               feedReason={feedReason}

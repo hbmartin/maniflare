@@ -28,14 +28,11 @@ vi.mock('./supabase/leagues', () => ({
 }))
 vi.mock('./supabase/utils', () => ({ bulkUpdate: vi.fn() }))
 vi.mock('./utils', async () => {
-  const { nativeContractColumnsArray } = await vi.importActual<
-    typeof import('common/contract')
-  >('common/contract')
+  const { nativeContractColumnsArray } =
+    await vi.importActual<typeof import('common/contract')>('common/contract')
   return {
     contractColumnsToSelectWithPrefix: (prefix: string) =>
-      nativeContractColumnsArray
-        .map((column) => `${prefix}.${column}`)
-        .join(','),
+      nativeContractColumnsArray.map((column) => `${prefix}.${column}`).join(','),
     log: Object.assign(vi.fn(), { error: vi.fn() }),
   }
 })
@@ -61,16 +58,10 @@ const client = {
   tx: (...args: Parameters<TestDatabase['db']['tx']>) => t.db.tx(...args),
   multi: async (sql: string, params: unknown[]) => {
     const results = await t.db.multi(sql, params)
-    candidateIds = (results[1] as { data: Contract }[]).map(
-      (row) => row.data.id
-    )
+    candidateIds = (results[1] as { data: Contract }[]).map((row) => row.data.id)
     return results
   },
-  map: async (
-    sql: string,
-    params: unknown[],
-    mapper: (row: { data: Bet }) => Bet
-  ) => {
+  map: async (sql: string, params: unknown[], mapper: (row: { data: Bet }) => Bet) => {
     chunkRequests.push([...(params[1] as string[])])
     if (chunkRequests.length === failOnChunk) {
       throw new Error('Later chunk unavailable')
@@ -99,13 +90,9 @@ const binary = (id: string, extra: Record<string, unknown> = {}) =>
     pool: { YES: 100, NO: 100 },
     p: 0.5,
     ...extra,
-  } as unknown as Contract)
+  }) as unknown as Contract
 
-const bet = (
-  id: string,
-  contractId: string,
-  extra: Partial<Bet> = {}
-): Bet => ({
+const bet = (id: string, contractId: string, extra: Partial<Bet> = {}): Bet => ({
   id,
   contractId,
   userId: 'member',
@@ -121,9 +108,7 @@ const bet = (
 })
 
 const seedMembers = async (ids: string[], season = SEASON) => {
-  const known = new Set(
-    t.query<{ id: string }>('select id from users').map((r) => r.id)
-  )
+  const known = new Set(t.query<{ id: string }>('select id from users').map((r) => r.id))
   const fresh = ids.filter((id) => !known.has(id))
   if (fresh.length)
     t.insert(
@@ -325,12 +310,9 @@ describeSqlite('updateLeague on the D1 schema', () => {
       isCancelled: false,
       fills: [],
     }
-    const { betResults } = getBetDownToOneMultiBetInfo(
-      contract,
-      answers,
-      [order],
-      { creator: 1000 }
-    )
+    const { betResults } = getBetDownToOneMultiBetInfo(contract, answers, [order], {
+      creator: 1000,
+    })
     const bets: Bet[] = []
     for (const [index, result] of betResults.entries()) {
       const taker: Bet = {
@@ -359,12 +341,8 @@ describeSqlite('updateLeague on the D1 schema', () => {
     expect(bets.filter((b) => b.id === 'maker')).toHaveLength(1)
     const marker = bets.find((b) => b.id === 'taker-0')!
     expect([marker.amount, marker.shares]).toEqual([0, 0])
-    expect(marker.fills!.some((fill) => fill.matchedBetId === 'maker')).toBe(
-      true
-    )
-    expect(marker.createdTime).toBeGreaterThanOrEqual(
-      contract.createdTime + HOUR
-    )
+    expect(marker.fills!.some((fill) => fill.matchedBetId === 'maker')).toBe(true)
+    expect(marker.createdTime).toBeGreaterThanOrEqual(contract.createdTime + HOUR)
     // The existing answer later wins, without changing these bet rows.
     contract.answers = answers
     contract.resolution = 'MKT'
@@ -422,9 +400,7 @@ describeSqlite('updateLeague on the D1 schema', () => {
         amount: 0,
         shares: 0,
         isRedemption: true,
-        fills: [
-          { matchedBetId: null, amount: 1, shares: 2, timestamp: START + 1000 },
-        ],
+        fills: [{ matchedBetId: null, amount: 1, shares: 2, timestamp: START + 1000 }],
       }),
       bet('nullable', 'ordinary', {
         amount: null as unknown as number,
@@ -448,9 +424,7 @@ describeSqlite('updateLeague on the D1 schema', () => {
 
   it('scores 501 contracts in three bounded chunks without duplicate rows', async () => {
     await seedMembers(['member', 'idle'])
-    const contracts = Array.from({ length: 501 }, (_, i) =>
-      binary(`market-${i}`)
-    )
+    const contracts = Array.from({ length: 501 }, (_, i) => binary(`market-${i}`))
     await seedContracts(contracts)
     await seedBets(contracts.map((contract) => bet(contract.id, contract.id)))
     const expected = await legacyProfit(['member', 'idle'])
@@ -468,9 +442,7 @@ describeSqlite('updateLeague on the D1 schema', () => {
     async ({ members }) => {
       await seedMembers(members)
       await updateLeague(SEASON, client)
-      expect(writtenProfits()).toEqual(
-        Object.fromEntries(members.map((id) => [id, 0]))
-      )
+      expect(writtenProfits()).toEqual(Object.fromEntries(members.map((id) => [id, 0])))
       expect(chunkRequests).toEqual([])
     }
   )
@@ -480,29 +452,21 @@ describeSqlite('updateLeague on the D1 schema', () => {
     const contract = binary('before-cutoff')
     await seedContracts([contract])
     await seedBets([bet('pre-cutoff', contract.id)])
-    t.sqlite.exec(
-      `update leagues_season_end_times set end_time = 1 where season = ${SEASON}`
-    )
+    t.sqlite.exec(`update leagues_season_end_times set end_time = 1 where season = ${SEASON}`)
     await updateLeague(SEASON, client)
-    expect(t.query('select mana_earned from leagues')).toEqual([
-      { mana_earned: 0 },
+    expect(t.query('select mana_earned from leagues')).toEqual([{ mana_earned: 0 }])
+    expect(t.query('select standings_published_at from leagues_season_end_times')).toEqual([
+      { standings_published_at: null },
     ])
-    expect(
-      t.query('select standings_published_at from leagues_season_end_times')
-    ).toEqual([{ standings_published_at: null }])
   })
 
   it('does not write partial standings when a later chunk fails', async () => {
     await seedMembers(['member'])
-    const contracts = Array.from({ length: 251 }, (_, i) =>
-      binary(`market-${i}`)
-    )
+    const contracts = Array.from({ length: 251 }, (_, i) => binary(`market-${i}`))
     await seedContracts(contracts)
     await seedBets(contracts.map((contract) => bet(contract.id, contract.id)))
     failOnChunk = 2
-    await expect(updateLeague(SEASON, client)).rejects.toThrow(
-      'Later chunk unavailable'
-    )
+    await expect(updateLeague(SEASON, client)).rejects.toThrow('Later chunk unavailable')
     expect(chunkRequests.map((ids) => ids.length)).toEqual([250, 1])
     expect(returnedBetIds[0]).toHaveLength(250)
     expect(bonusQueries).toBe(0)

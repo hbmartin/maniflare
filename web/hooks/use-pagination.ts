@@ -114,15 +114,9 @@ export function usePagination<T>(opts: PaginationOptions<T>) {
     }
   }, [shouldLoad, state.page, opts.pageSize, lastItem, opts.q])
 
-  const setPage = useCallback(
-    (page: number) => dispatch({ type: 'MOVE', page }),
-    [dispatch]
-  )
+  const setPage = useCallback((page: number) => dispatch({ type: 'MOVE', page }), [dispatch])
 
-  const getPrev = useCallback(
-    () => dispatch({ type: 'MOVE', page: page - 1 }),
-    [dispatch, page]
-  )
+  const getPrev = useCallback(() => dispatch({ type: 'MOVE', page: page - 1 }), [dispatch, page])
 
   const getNext = useCallback(
     // allow page past the end -- we'll load the new page
@@ -131,8 +125,7 @@ export function usePagination<T>(opts: PaginationOptions<T>) {
   )
 
   const prepend = useCallback(
-    (...items: T[]) =>
-      dispatch({ type: 'PREFIX', prefix: [...items, ...state.prefix] }),
+    (...items: T[]) => dispatch({ type: 'PREFIX', prefix: [...items, ...state.prefix] }),
     [dispatch, state.prefix]
   )
 

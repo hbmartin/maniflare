@@ -1,10 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import {
-  getLinkChildError,
-  getLinkParentError,
-  LinkParentCandidate,
-} from './market-links'
+import { getLinkChildError, getLinkParentError, LinkParentCandidate } from './market-links'
 
 const NOW = Date.parse('2026-10-14T12:00:00Z')
 const parent: LinkParentCandidate = {
@@ -22,9 +18,7 @@ describe('getLinkParentError', () => {
   })
 
   it('accepts a parent that never closes', () => {
-    expect(
-      getLinkParentError({ ...parent, closeTime: null }, 'prop', NOW)
-    ).toBeUndefined()
+    expect(getLinkParentError({ ...parent, closeTime: null }, 'prop', NOW)).toBeUndefined()
   })
 
   it.each([
@@ -38,9 +32,7 @@ describe('getLinkParentError', () => {
   ] as [string, LinkParentCandidate | null, string?][])(
     'refuses a parent that is %s',
     (_, candidate, childId = 'prop') => {
-      expect(getLinkParentError(candidate, childId, NOW)).toEqual(
-        expect.any(String)
-      )
+      expect(getLinkParentError(candidate, childId, NOW)).toEqual(expect.any(String))
     }
   )
 })
@@ -53,14 +45,10 @@ describe('getLinkChildError', () => {
   })
 
   it('refuses an unlisted market, which would show under a public one', () => {
-    expect(getLinkChildError({ ...child, visibility: 'unlisted' })).toEqual(
-      expect.any(String)
-    )
+    expect(getLinkChildError({ ...child, visibility: 'unlisted' })).toEqual(expect.any(String))
   })
 
   it('refuses a market that is a parent, which would make a chain', () => {
-    expect(getLinkChildError({ ...child, childCount: 2 })).toEqual(
-      expect.any(String)
-    )
+    expect(getLinkChildError({ ...child, childCount: 2 })).toEqual(expect.any(String))
   })
 })

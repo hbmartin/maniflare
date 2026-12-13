@@ -146,8 +146,7 @@ export const getSeasonStartAndEnd = async (
   // A season starts when the one before it ended. The first season on
   // record (season 1, or the first season of an instance started later)
   // starts on its calendar start.
-  const prevSeasonInfo =
-    season > 1 ? await getSeasonEndTimeRow(pg, season - 1) : null
+  const prevSeasonInfo = season > 1 ? await getSeasonEndTimeRow(pg, season - 1) : null
   const seasonStart = prevSeasonInfo?.end_time ?? seasonCalendarDay(season)
 
   return {

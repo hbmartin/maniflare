@@ -17,15 +17,10 @@ const persistPrefix = 'browse-test'
 const key = searchLocalKey(persistPrefix)
 
 function SearchProbe() {
-  const [view, update, ready, reset] = useBrowseSearchQueryState(
-    { defaultSort: 'newest' },
-    true
-  )
+  const [view, update, ready, reset] = useBrowseSearchQueryState({ defaultSort: 'newest' }, true)
   return (
     <>
-      <button onClick={() => update({ f: 'resolved' })}>
-        {ready && JSON.stringify(view)}
-      </button>
+      <button onClick={() => update({ f: 'resolved' })}>{ready && JSON.stringify(view)}</button>
       {reset && (
         <button id="reset" onClick={reset}>
           Reset Browse
@@ -35,19 +30,12 @@ function SearchProbe() {
   )
 }
 
-function setup(
-  searchParams: string,
-  onUrlUpdate?: (event: UrlUpdateEvent) => void
-) {
+function setup(searchParams: string, onUrlUpdate?: (event: UrlUpdateEvent) => void) {
   const container = document.createElement('div')
   const root = createRoot(container)
   act(() =>
     root.render(
-      <NuqsTestingAdapter
-        searchParams={searchParams}
-        hasMemory
-        onUrlUpdate={onUrlUpdate}
-      >
+      <NuqsTestingAdapter searchParams={searchParams} hasMemory onUrlUpdate={onUrlUpdate}>
         <SearchProbe />
       </NuqsTestingAdapter>
     )

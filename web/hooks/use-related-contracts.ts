@@ -8,10 +8,7 @@ import { api } from 'web/lib/api/api'
 
 const LIMIT = 10
 
-export const useRelatedMarkets = (
-  contract: Contract,
-  initialContracts: Contract[]
-) => {
+export const useRelatedMarkets = (contract: Contract, initialContracts: Contract[]) => {
   const [savedContracts, setSavedContracts] = useState(initialContracts)
   const offset = useRef(0)
   const privateUser = usePrivateUser()

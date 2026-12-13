@@ -18,16 +18,11 @@ export const SwitchSetting = (props: {
           disabled && label !== 'Mobile'
             ? `You are opted out of all ${label} notifications. Go to the Opt Out section to undo this setting.`
             : disabled && label === 'Mobile'
-            ? `You are opted out of all ${label} notifications. First download the app (Android available now, iOS soon!) and allow notifications. If you've already done so, go to the Opt Out section to undo this setting.`
-            : ''
+              ? `You are opted out of all ${label} notifications. First download the app (Android available now, iOS soon!) and allow notifications. If you've already done so, go to the Opt Out section to undo this setting.`
+              : ''
         }
       >
-        <ShortToggle
-          colorMode={colorMode}
-          on={checked}
-          setOn={onChange}
-          disabled={disabled}
-        />
+        <ShortToggle colorMode={colorMode} on={checked} setOn={onChange} disabled={disabled} />
       </Tooltip>
       <Switch.Label
         className={clsx(

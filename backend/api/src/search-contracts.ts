@@ -12,10 +12,7 @@ import {
   sortLikeSql,
 } from 'shared/helpers/search-pagination'
 import { getGroupIdFromSlug } from 'shared/supabase/groups'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import {
   basicSearchSQL,
   getSearchContractSQL,
@@ -26,33 +23,21 @@ import { contractColumnsToSelectWithPrefix, getPrivateUser } from 'shared/utils'
 import { z } from 'zod'
 import { APIError, type APIHandler } from './helpers/endpoint'
 
-export const searchMarketsLite: APIHandler<'search-markets'> = async (
-  props,
-  auth
-) => {
+export const searchMarketsLite: APIHandler<'search-markets'> = async (props, auth) => {
   const { includeLiteAnswers } = props
   const contracts = await search(props, auth.uid)
   return contracts.map((c) => toLiteMarket(c, { includeLiteAnswers }))
 }
 
-export const searchMarketsFull: APIHandler<'search-markets-full'> = async (
-  props,
-  auth
-) => {
+export const searchMarketsFull: APIHandler<'search-markets-full'> = async (props, auth) => {
   return await search(props, auth.uid)
 }
 
-export const getRecentMarkets: APIHandler<'recent-markets'> = async (
-  props,
-  auth
-) => {
+export const getRecentMarkets: APIHandler<'recent-markets'> = async (props, auth) => {
   return await search(props, auth.uid)
 }
 
-const search = async (
-  props: z.infer<typeof searchProps>,
-  userId: string
-): Promise<Contract[]> => {
+const search = async (props: z.infer<typeof searchProps>, userId: string): Promise<Contract[]> => {
   const {
     term = '',
     filter,
@@ -84,9 +69,7 @@ const search = async (
   }
   const isFollowed = possibleTopicSlug === 'followed'
   const topicSlugForGroupIdLookup =
-    possibleTopicSlug && !isRecent && !isFollowed
-      ? possibleTopicSlug
-      : undefined
+    possibleTopicSlug && !isRecent && !isFollowed ? possibleTopicSlug : undefined
   const pg = createSupabaseDirectClient()
   const groupId = topicSlugForGroupIdLookup
     ? await getGroupIdFromSlug(topicSlugForGroupIdLookup, pg)
@@ -146,11 +129,7 @@ const search = async (
     }
     // The full-text tiers would all read the same rows without a term.
     if (!cleanTerm) {
-      return await pg.map(
-        getSearchContractSQL(searchArgs),
-        null,
-        convertContract
-      )
+      return await pg.map(getSearchContractSQL(searchArgs), null, convertContract)
     }
 
     const searchTypes: SearchTypes[] = [
@@ -177,12 +156,10 @@ const search = async (
     const matchesByType = Object.fromEntries(
       searchTypes.map((searchType, i) => [
         searchType,
-        results[i].map(
-          (r: Parameters<typeof convertContract>[0]): Match => ({
-            data: convertContract(r),
-            searchType,
-          })
-        ),
+        results[i].map((r: Parameters<typeof convertContract>[0]): Match => ({
+          data: convertContract(r),
+          searchType,
+        })),
       ])
     ) as Partial<Record<SearchTypes, Match[]>>
     const contractPrefixMatches = matchesByType.prefix ?? []
@@ -195,11 +172,7 @@ const search = async (
     // the page cut below is the page it fetched; answer matches count half.
     const ordering = getSearchSort(sort)
     const contractsOfSimilarRelevance = sortLikeSql(
-      [
-        ...contractsWithoutStopwords,
-        ...contractsWithMatchingAnswers,
-        ...contractPrefixMatches,
-      ],
+      [...contractsWithoutStopwords, ...contractsWithMatchingAnswers, ...contractPrefixMatches],
       ordering,
       (match) => match.data,
       (match) => (match.searchType === 'answer' ? 0.5 : 1)
@@ -239,9 +212,7 @@ const recentContractsSQL = `
       order by created_time desc limit $4
     )
   )
-  select ${contractColumnsToSelectWithPrefix(
-    'contracts'
-  )}, max(recent.ts) as max_ts
+  select ${contractColumnsToSelectWithPrefix('contracts')}, max(recent.ts) as max_ts
   from recent join contracts on contracts.id = recent.contract_id
   group by contracts.id
   order by max_ts desc
@@ -251,9 +222,7 @@ const getAllSubTopicsForParentTopicIds = async (
   pg: SupabaseDirectClient,
   groupIds: string | undefined
 ) => {
-  const initialTopIds = groupIds
-    ? groupIds.split(',').filter((id) => id && id.length > 0)
-    : []
+  const initialTopIds = groupIds ? groupIds.split(',').filter((id) => id && id.length > 0) : []
 
   if (initialTopIds.length > 0) {
     const bottomGroupIds = await pg.map(

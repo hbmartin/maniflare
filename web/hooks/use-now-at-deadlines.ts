@@ -13,10 +13,7 @@ const MAX_DELAY_MS = 2 ** 31 - 1
  */
 export function useNowAtDeadlines(deadlines: readonly number[]) {
   const [now, setNow] = useState(() => Date.now())
-  const next = useMemo(
-    () => min(deadlines.filter((time) => time > now)),
-    [deadlines, now]
-  )
+  const next = useMemo(() => min(deadlines.filter((time) => time > now)), [deadlines, now])
   // On `now` too, so a deadline beyond the longest delay waits again.
   useEffect(() => {
     if (next === undefined) return

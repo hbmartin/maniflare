@@ -138,15 +138,10 @@ export function UserHovercard({
             className="fixed z-40"
             style={floatingStyles}
             {...getFloatingProps({
-              onClick: stopClickPropagation
-                ? (event) => event.stopPropagation()
-                : undefined,
+              onClick: stopClickPropagation ? (event) => event.stopPropagation() : undefined,
             })}
           >
-            <FetchUserHovercardContent
-              userId={userId}
-              onModalOpenChange={setModalOpen}
-            />
+            <FetchUserHovercardContent userId={userId} onModalOpenChange={setModalOpen} />
           </div>
         </FloatingPortal>
       )}
@@ -156,10 +151,7 @@ export function UserHovercard({
 
 const FetchUserHovercardContent = forwardRef(
   (
-    {
-      userId,
-      onModalOpenChange,
-    }: { userId: string; onModalOpenChange?: (open: boolean) => void },
+    { userId, onModalOpenChange }: { userId: string; onModalOpenChange?: (open: boolean) => void },
     ref: Ref<HTMLDivElement>
   ) => {
     const [user, setUser] = useState<FullUser | null>(null)
@@ -175,10 +167,7 @@ const FetchUserHovercardContent = forwardRef(
     const { data: lastActiveData } = useAPIGetter('get-user-last-active-time', {
       userId,
     })
-    const lastActiveTime = Math.max(
-      lastActiveData?.lastActiveTime ?? 0,
-      user?.lastBetTime ?? 0
-    )
+    const lastActiveTime = Math.max(lastActiveData?.lastActiveTime ?? 0, user?.lastBetTime ?? 0)
 
     return user ? (
       <div
@@ -188,11 +177,7 @@ const FetchUserHovercardContent = forwardRef(
         <div className="relative z-10 px-4 py-3">
           <Row className="items-start justify-between">
             <div className="group">
-              <Avatar
-                username={user.username}
-                avatarUrl={user.avatarUrl}
-                size="lg"
-              />
+              <Avatar username={user.username} avatarUrl={user.avatarUrl} size="lg" />
             </div>
             <FollowButton userId={userId} size="xs" />
           </Row>
@@ -213,16 +198,10 @@ const FetchUserHovercardContent = forwardRef(
           <Col className="mt-3 gap-1">
             <Row className="gap-4 text-sm">
               <div>
-                <span className="font-semibold">
-                  {followingIds?.length ?? ''}
-                </span>{' '}
-                Following
+                <span className="font-semibold">{followingIds?.length ?? ''}</span> Following
               </div>
               <div>
-                <span className="font-semibold">
-                  {followerIds?.length ?? ''}
-                </span>{' '}
-                Followers
+                <span className="font-semibold">{followerIds?.length ?? ''}</span> Followers
               </div>
             </Row>
 
@@ -245,15 +224,9 @@ const FetchUserHovercardContent = forwardRef(
         <div className="relative z-10 py-1">
           <Row className="items-center justify-between px-4 py-2">
             <div className="text-ink-700 text-sm">
-              <span className="font-semibold">Last active:</span>{' '}
-              {formatLastActive(lastActiveTime)}
+              <span className="font-semibold">Last active:</span> {formatLastActive(lastActiveTime)}
             </div>
-            {isMod && (
-              <SuperBanControl
-                userId={userId}
-                onModalOpenChange={onModalOpenChange}
-              />
-            )}
+            {isMod && <SuperBanControl userId={userId} onModalOpenChange={onModalOpenChange} />}
           </Row>
         </div>
       </div>

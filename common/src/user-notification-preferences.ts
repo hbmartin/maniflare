@@ -79,10 +79,7 @@ export const getDefaultNotificationPreferences = (isDev?: boolean) => {
     // Comments
     all_replies_to_my_comments_on_watched_markets: constructPref(true, true),
     all_replies_to_my_answers_on_watched_markets: constructPref(true, true),
-    all_comments_on_contracts_with_shares_in_on_watched_markets: constructPref(
-      false,
-      false
-    ),
+    all_comments_on_contracts_with_shares_in_on_watched_markets: constructPref(false, false),
 
     // On users' markets
     your_contract_closed: constructPref(true, true), // High priority
@@ -150,8 +147,7 @@ export const notificationReasonToSubscriptionType: Partial<
   resolution_on_contract_you_follow: 'resolutions_on_watched_markets',
   comment_on_contract_with_users_shares_in:
     'all_comments_on_contracts_with_shares_in_on_watched_markets',
-  resolution_on_contract_with_users_shares_in:
-    'resolutions_on_watched_markets_with_shares_in',
+  resolution_on_contract_with_users_shares_in: 'resolutions_on_watched_markets_with_shares_in',
   comment_on_contract_with_users_answer: 'all_comments_on_watched_markets',
   resolution_on_contract_with_users_answer: 'resolutions_on_watched_markets',
   comment_on_contract_with_users_comment: 'all_comments_on_watched_markets',
@@ -162,9 +158,7 @@ export const notificationReasonToSubscriptionType: Partial<
 
 // Preferences split out of an older one. Users who haven't set the newer
 // preference keep whatever they chose for the one it was split from.
-const inheritedPreferences: Partial<
-  Record<notification_preference, notification_preference>
-> = {
+const inheritedPreferences: Partial<Record<notification_preference, notification_preference>> = {
   tagged_all_traders: 'tagged_user',
 }
 
@@ -182,9 +176,8 @@ export const getSavedNotificationDestinations = (
 }
 
 export function getNotificationPreference(reason: NotificationReason) {
-  return (notificationReasonToSubscriptionType[
-    reason as notification_reason_types
-  ] ?? reason) as notification_preference
+  return (notificationReasonToSubscriptionType[reason as notification_reason_types] ??
+    reason) as notification_preference
 }
 
 export const getNotificationDestinationsForUser = (
@@ -204,11 +197,9 @@ export const getNotificationDestinationsForUser = (
     const optOutOfAllSettings = notificationSettings.opt_out_all
     // Your market closure notifications are high priority, opt-out doesn't affect their delivery
     const optedOutOfEmail =
-      optOutOfAllSettings.includes('email') &&
-      notificationPreference !== 'your_contract_closed'
+      optOutOfAllSettings.includes('email') && notificationPreference !== 'your_contract_closed'
     const optedOutOfBrowser =
-      optOutOfAllSettings.includes('browser') &&
-      notificationPreference !== 'your_contract_closed'
+      optOutOfAllSettings.includes('browser') && notificationPreference !== 'your_contract_closed'
     return {
       sendToEmail: destinations.includes('email') && !optedOutOfEmail,
       sendToBrowser: destinations.includes('browser') && !optedOutOfBrowser,
@@ -230,18 +221,13 @@ export const getNotificationDestinationsForUser = (
   }
 }
 
-export const userOptedOutOfBrowserNotifications = (
-  privateUser: PrivateUser
-) => {
+export const userOptedOutOfBrowserNotifications = (privateUser: PrivateUser) => {
   const { notificationPreferences } = privateUser
   const optOutOfAllSettings = notificationPreferences.opt_out_all
   return optOutOfAllSettings.includes('browser')
 }
 
-export const userIsBlocked = (
-  privateUserReceiver: PrivateUser,
-  userSenderId: string
-) => {
+export const userIsBlocked = (privateUserReceiver: PrivateUser, userSenderId: string) => {
   return (
     privateUserReceiver.blockedUserIds.includes(userSenderId) ||
     privateUserReceiver.blockedByUserIds.includes(userSenderId)

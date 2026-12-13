@@ -31,16 +31,10 @@ import { UserResults } from './search/user-results'
 import { BrowseTopicPills } from './topics/browse-topic-pills'
 import { Carousel } from './widgets/carousel'
 import { LiveRegion } from './widgets/live-region'
-import {
-  useBrowseSearchQueryState,
-  useSearchQueryState,
-} from './search/search-query-state'
+import { useBrowseSearchQueryState, useSearchQueryState } from './search/search-query-state'
 import { useSearchResults } from './search/use-search-results'
 
-export {
-  searchLocalKey,
-  useSearchQueryState,
-} from './search/search-query-state'
+export { searchLocalKey, useSearchQueryState } from './search/search-query-state'
 export { useSearchResults } from './search/use-search-results'
 
 const MIN_MARKETS_FOR_TOPIC_ROW = 10
@@ -82,21 +76,15 @@ export const bountySorts = new Set(['bounty-amount'])
 
 const probSorts = new Set(['prob-descending', 'prob-ascending', 'prob-50'])
 
-export const BOUNTY_MARKET_SORTS = SORTS.filter(
-  (item) => !predictionMarketSorts.has(item.value)
-)
+export const BOUNTY_MARKET_SORTS = SORTS.filter((item) => !predictionMarketSorts.has(item.value))
 
-export const POLL_SORTS = BOUNTY_MARKET_SORTS.filter(
-  (item) => !bountySorts.has(item.value)
-)
+export const POLL_SORTS = BOUNTY_MARKET_SORTS.filter((item) => !bountySorts.has(item.value))
 
 export const PREDICTION_MARKET_SORTS = SORTS.filter(
   (item) => !bountySorts.has(item.value) && !probSorts.has(item.value)
 )
 
-export const PREDICTION_MARKET_PROB_SORTS = SORTS.filter(
-  (item) => !bountySorts.has(item.value)
-)
+export const PREDICTION_MARKET_PROB_SORTS = SORTS.filter((item) => !bountySorts.has(item.value))
 
 export type Sort = NonNullable<APIParams<'search-markets-full'>['sort']>
 
@@ -138,9 +126,7 @@ export const DEFAULT_CONTRACT_TYPES = []
 
 export const DEFAULT_TIER = '00000'
 
-export type ContractTypeType = NonNullable<
-  APIParams<'search-markets-full'>['contractType']
->
+export type ContractTypeType = NonNullable<APIParams<'search-markets-full'>['contractType']>
 type SearchType = 'Users' | 'Questions' | undefined
 
 export type SearchParams = {
@@ -248,17 +234,8 @@ function SearchWithLocalState(props: SearchProps) {
 
 function SearchWithUrlState(props: SearchProps) {
   const router = useRouter()
-  const [params, update, ready, resetBrowse] = useBrowseSearchQueryState(
-    props,
-    router.isReady
-  )
-  return (
-    <SearchContent
-      {...props}
-      queryState={[params, update, ready]}
-      resetBrowse={resetBrowse}
-    />
-  )
+  const [params, update, ready, resetBrowse] = useBrowseSearchQueryState(props, router.isReady)
+  return <SearchContent {...props} queryState={[params, update, ready]} resetBrowse={resetBrowse} />
 }
 
 function SearchContent(
@@ -306,9 +283,7 @@ function SearchContent(
   const isMobile = useIsMobile()
   const user = useUser()
   const [params, setSearchParams, isReady] = queryState
-  const searchParams = topicSlug
-    ? { ...params, [TOPIC_FILTER_KEY]: topicSlug }
-    : params
+  const searchParams = topicSlug ? { ...params, [TOPIC_FILTER_KEY]: topicSlug } : params
 
   const query = searchParams[QUERY_KEY]
   const searchType = searchParams[SEARCH_TYPE_KEY]
@@ -319,20 +294,15 @@ function SearchContent(
 
   const topicFilter = searchParams[TOPIC_FILTER_KEY]
   const selectedFollowed = topicFilter === 'followed'
-  const showSearchTypes =
-    !!query && !hideSearchTypes && !contractsOnly && !selectedFollowed
+  const showSearchTypes = !!query && !hideSearchTypes && !contractsOnly && !selectedFollowed
 
   const headerRef = useRef<HTMLDivElement>(null)
   const resultsRef = useRef<HTMLDivElement>(null)
-  const anchor = useRef<{ row: HTMLElement; top: number } | undefined>(
-    undefined
-  )
+  const anchor = useRef<{ row: HTMLElement; top: number } | undefined>(undefined)
   const captureResultAnchor = () => {
     if (!resultsRef.current || window.scrollY === 0) return
     const headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 0
-    for (const row of resultsRef.current.querySelectorAll<HTMLElement>(
-      '[data-market-id]'
-    )) {
+    for (const row of resultsRef.current.querySelectorAll<HTMLElement>('[data-market-id]')) {
       const { top, bottom } = row.getBoundingClientRect()
       if (bottom > headerBottom && top < window.innerHeight) {
         anchor.current = { row, top }
@@ -382,14 +352,13 @@ function SearchContent(
   const searchInputId = `${persistPrefix}-search-input`
   const searchResultsId = `${persistPrefix}-search-results`
   const searchInstructionsId = `${persistPrefix}-search-instructions`
-  const totalResults =
-    (contracts?.length ?? 0) + (topics?.length ?? 0) + (users?.length ?? 0)
+  const totalResults = (contracts?.length ?? 0) + (topics?.length ?? 0) + (users?.length ?? 0)
   const searchAnnouncement =
     query.length === 0
       ? ''
       : loading
-      ? `Searching for ${query}`
-      : `${totalResults} results for ${query}`
+        ? `Searching for ${query}`
+        : `${totalResults} results for ${query}`
 
   const onChange = (changes: Partial<SearchParams>) => {
     setSearchParams(changes)
@@ -409,12 +378,7 @@ function SearchContent(
     if (showTopicsFilterPills && hasCurrentContracts) {
       setTopicRowSearchKey(hasEnoughMarkets ? nonTopicSearchKey : undefined)
     }
-  }, [
-    showTopicsFilterPills,
-    hasCurrentContracts,
-    hasEnoughMarkets,
-    nonTopicSearchKey,
-  ])
+  }, [showTopicsFilterPills, hasCurrentContracts, hasEnoughMarkets, nonTopicSearchKey])
 
   // Keep controls and their scroll position while a topic replaces results.
   // A different text search or other filter starts with its own result count.
@@ -424,17 +388,12 @@ function SearchContent(
       ? hasEnoughMarkets
       : !searchError && topicRowSearchKey === nonTopicSearchKey)
   const hasTopicFilter = !!(groupIds || topicFilter)
-  const showClearTopic =
-    showTopicsFilterPills && !showTopicRow && hasTopicFilter
+  const showClearTopic = showTopicsFilterPills && !showTopicRow && hasTopicFilter
 
   const focusedTopic = useRef<HTMLButtonElement | undefined>(undefined)
   const clearTopicButton = useRef<HTMLButtonElement>(null)
-  const changeTopic = (
-    changes: Partial<SearchParams>,
-    trigger: HTMLButtonElement
-  ) => {
-    focusedTopic.current =
-      document.activeElement === trigger ? trigger : undefined
+  const changeTopic = (changes: Partial<SearchParams>, trigger: HTMLButtonElement) => {
+    focusedTopic.current = document.activeElement === trigger ? trigger : undefined
     onChange(changes)
   }
   const onTopicBlur = (event: FocusEvent<HTMLElement>) => {
@@ -448,20 +407,13 @@ function SearchContent(
     if (!trigger.isConnected) {
       focusedTopic.current = undefined
       if (document.activeElement === document.body) {
-        const next =
-          clearTopicButton.current ?? document.getElementById(searchInputId)
+        const next = clearTopicButton.current ?? document.getElementById(searchInputId)
         next?.focus({ preventScroll: true })
       }
     } else if (hasCurrentContracts || searchError) {
       focusedTopic.current = undefined
     }
-  }, [
-    showTopicRow,
-    showClearTopic,
-    hasCurrentContracts,
-    searchError,
-    searchInputId,
-  ])
+  }, [showTopicRow, showClearTopic, hasCurrentContracts, searchError, searchInputId])
 
   const clearTopicFilter = (trigger: HTMLButtonElement) => {
     track('select search topic', { topic: 'all' })
@@ -470,20 +422,15 @@ function SearchContent(
 
   const answersMatchingQuery = contracts?.flatMap((c) =>
     isMultiCpmm(c)
-      ? c.answers
-          .filter((a) => a.text.toLowerCase().includes(query.toLowerCase()))
-          .slice(0, 2)
+      ? c.answers.filter((a) => a.text.toLowerCase().includes(query.toLowerCase())).slice(0, 2)
       : []
   )
-  const answersByContractId =
-    query !== '' ? groupBy(answersMatchingQuery, 'contractId') : undefined
+  const answersByContractId = query !== '' ? groupBy(answersMatchingQuery, 'contractId') : undefined
   const emptyContractsState =
     props.emptyState ??
     (filter !== 'all' || contractType !== 'ALL' ? (
       <Col className="mt-2 items-center gap-3">
-        <span className="text-ink-700 text-center">
-          No questions found under this filter.
-        </span>
+        <span className="text-ink-700 text-center">No questions found under this filter.</span>
         <Button
           onClick={() =>
             onChange({
@@ -524,9 +471,7 @@ function SearchContent(
       )
     : undefined
   const selectedAll = !hasTopicFilter
-  const knownTopicName = initialTopics?.find(
-    (topic) => topic.slug === topicFilter
-  )?.name
+  const knownTopicName = initialTopics?.find((topic) => topic.slug === topicFilter)?.name
   const { data: lookedUpTopic } = useAPIGetter(
     'group/:slug',
     showClearTopic && topicFilter && !selectedFollowed && !knownTopicName
@@ -536,12 +481,12 @@ function SearchContent(
   const activeTopicName = selectedFollowed
     ? 'Followed'
     : topicFilter
-    ? removeEmojis(
-        knownTopicName ||
-          (lookedUpTopic?.slug === topicFilter ? lookedUpTopic.name : '') ||
-          topicFilter.replace(/[-_]+/g, ' ')
-      )
-    : removeEmojis(selectedSubTopic?.name ?? selectedTopic ?? 'Selected topics')
+      ? removeEmojis(
+          knownTopicName ||
+            (lookedUpTopic?.slug === topicFilter ? lookedUpTopic.name : '') ||
+            topicFilter.replace(/[-_]+/g, ' ')
+        )
+      : removeEmojis(selectedSubTopic?.name ?? selectedTopic ?? 'Selected topics')
   const {
     data: followedGroupsData,
     loading: isLoadingFollowedGroups,
@@ -557,9 +502,7 @@ function SearchContent(
     undefined,
     !!user && selectedFollowed
   )
-  const followedMembership = useRef<
-    { userId: string; ids: string } | undefined
-  >(undefined)
+  const followedMembership = useRef<{ userId: string; ids: string } | undefined>(undefined)
   // Browse can accept a refresh while another request is still active.
   const refreshFollowedResults = useEvent(() => {
     void refreshFollowedGroups()
@@ -575,14 +518,11 @@ function SearchContent(
     api('get-my-group-roles', {}, { cache: 'no-store' })
       .then((memberships) => {
         if (!current) return
-        const ids = JSON.stringify(
-          memberships.map(({ groupId }) => groupId).sort()
-        )
+        const ids = JSON.stringify(memberships.map(({ groupId }) => groupId).sort())
         const previous = followedMembership.current
         if (previous?.userId === userId && previous.ids === ids) return
         // If Browse cannot accept the refresh yet, check again on return.
-        if (refreshFollowedResults())
-          followedMembership.current = { userId, ids }
+        if (refreshFollowedResults()) followedMembership.current = { userId, ids }
       })
       .catch((error) => {
         if (current) console.error('Could not load followed Topics', error)
@@ -596,37 +536,29 @@ function SearchContent(
   const followedGroupsCount = followedGroupsData?.lite?.length ?? 0
   const shouldLoadTrendingTopics =
     !!user &&
-    (user.createdTime > Date.now() - DAY_MS ||
-      (followedGroupsCount < 5 && !!followedGroupsData))
+    (user.createdTime > Date.now() - DAY_MS || (followedGroupsCount < 5 && !!followedGroupsData))
   const shouldShowTrendingTopics = selectedFollowed && shouldLoadTrendingTopics
-  const shouldShowALotOfTrendingTopics =
-    shouldShowTrendingTopics && contracts?.length === 0
+  const shouldShowALotOfTrendingTopics = shouldShowTrendingTopics && contracts?.length === 0
 
-  const { data: trendingTopicsData, loading: isLoadingTrendingTopics } =
-    useAPIGetter(
-      'search-groups',
-      {
-        limit: 100,
-        type: 'lite',
-        term: query,
-      },
-      undefined,
-      undefined,
-      shouldLoadTrendingTopics
-    )
+  const { data: trendingTopicsData, loading: isLoadingTrendingTopics } = useAPIGetter(
+    'search-groups',
+    {
+      limit: 100,
+      type: 'lite',
+      term: query,
+    },
+    undefined,
+    undefined,
+    shouldLoadTrendingTopics
+  )
   const trendingTopics = trendingTopicsData?.lite.filter(
     (topic) => !(usersFollowedGroups ?? []).some((t) => t.id === topic.id)
   )
 
   return (
     <Col className="w-full">
-      <Col
-        ref={headerRef}
-        className={clsx('bg-canvas-0 sticky top-0 z-20', headerClassName)}
-      >
-        <Col
-          className={clsx((showTopicRow || !showTopicsFilterPills) && 'mb-2')}
-        >
+      <Col ref={headerRef} className={clsx('bg-canvas-0 sticky top-0 z-20', headerClassName)}>
+        <Col className={clsx((showTopicRow || !showTopicsFilterPills) && 'mb-2')}>
           {showTopicRow && (
             <Row
               className="border-ink-100 dark:border-ink-200 items-baseline gap-4 border-b pb-2"
@@ -680,9 +612,7 @@ function SearchContent(
                     aria-pressed={selectedTopic === topic}
                     className={clsx(
                       'whitespace-nowrap font-medium',
-                      selectedTopic === topic
-                        ? 'text-primary-600'
-                        : 'text-ink-500'
+                      selectedTopic === topic ? 'text-primary-600' : 'text-ink-500'
                     )}
                     onClick={(event) => {
                       if (selectedTopic != topic) {
@@ -736,8 +666,7 @@ function SearchContent(
         {!hideSearch && (
           <>
             <div id={searchInstructionsId} className="sr-only">
-              Search for markets, users, and topics. Results update below as you
-              type.
+              Search for markets, users, and topics. Results update below as you type.
             </div>
             <SearchInput
               value={query}
@@ -746,10 +675,10 @@ function SearchContent(
                 searchType === 'Users'
                   ? 'Search users'
                   : searchType === 'Questions' || contractsOnly
-                  ? 'Search questions'
-                  : isMobile
-                  ? 'Search'
-                  : 'Search questions, users, and topics'
+                    ? 'Search questions'
+                    : isMobile
+                      ? 'Search'
+                      : 'Search questions, users, and topics'
               }
               // eslint-disable-next-line jsx-a11y/no-autofocus -- intentional: only true when opening the search popover, where focusing the input is expected
               autoFocus={autoFocus}
@@ -780,9 +709,7 @@ function SearchContent(
 
         {/* Subtopics row */}
         {selectedTopic &&
-          Object.keys(SEARCH_TOPICS_TO_SUBTOPICS).some(
-            (topic) => topic === selectedTopic
-          ) && (
+          Object.keys(SEARCH_TOPICS_TO_SUBTOPICS).some((topic) => topic === selectedTopic) && (
             <Carousel fadeEdges labelsParentClassName="gap-1 mt-3 mb-1.5 ">
               <button
                 onClick={() => {
@@ -814,9 +741,7 @@ function SearchContent(
                     onClick={() => {
                       if (searchParams[GROUP_IDS_KEY] === groupIds.join(',')) {
                         onChange({
-                          [GROUP_IDS_KEY]: SEARCH_TOPICS_TO_SUBTOPICS[
-                            selectedTopic
-                          ]
+                          [GROUP_IDS_KEY]: SEARCH_TOPICS_TO_SUBTOPICS[selectedTopic]
                             .map((subtopic) => subtopic.groupIds)
                             .flat()
                             .join(','),
@@ -838,9 +763,7 @@ function SearchContent(
             params={searchParams}
             updateParams={onChange}
             topicSlug={topicSlug}
-            className={
-              searchType && searchType !== 'Questions' ? 'invisible' : ''
-            }
+            className={searchType && searchType !== 'Questions' ? 'invisible' : ''}
             extraFilterPills={extraFilterPills}
           />
         )}
@@ -858,12 +781,7 @@ function SearchContent(
         )}
       </Col>
       <Spacer h={1} />
-      <div
-        ref={resultsRef}
-        id={searchResultsId}
-        role="listbox"
-        aria-labelledby={searchInputId}
-      >
+      <div ref={resultsRef} id={searchResultsId} role="listbox" aria-labelledby={searchInputId}>
         {selectedFollowed && (
           <Col className="mb-2">
             <>
@@ -897,14 +815,10 @@ function SearchContent(
                     className={'relative w-full px-2 py-1'}
                     topics={trendingTopics}
                     clipOnMobile={!shouldShowALotOfTrendingTopics}
-                    initialShown={
-                      shouldShowALotOfTrendingTopics ? 20 : undefined
-                    }
+                    initialShown={shouldShowALotOfTrendingTopics ? 20 : undefined}
                   />
                 ) : isLoadingTrendingTopics ? (
-                  <div className="text-ink-500 px-2 py-3 text-sm">
-                    Loading trending topics...
-                  </div>
+                  <div className="text-ink-500 px-2 py-3 text-sm">Loading trending topics...</div>
                 ) : null}
               </>
             )}
@@ -920,16 +834,13 @@ function SearchContent(
                     {!query || !topics?.length
                       ? ''
                       : topics.length >= 100
-                      ? '100+'
-                      : `${topics.length}`}{' '}
+                        ? '100+'
+                        : `${topics.length}`}{' '}
                     {!query || !topics?.length ? 'Topics' : 'topics'}
                   </span>
                   <hr className="border-ink-300 mr-2 grow sm:mr-0" />
                 </Row>
-                <BrowseTopicPills
-                  className={'relative w-full px-2 pb-4'}
-                  topics={topics}
-                />
+                <BrowseTopicPills className={'relative w-full px-2 pb-4'} topics={topics} />
               </>
             )}
             {showUsers && <UserResults userResults={users} />}
@@ -940,10 +851,10 @@ function SearchContent(
                   {!query || !contracts?.length
                     ? ''
                     : contracts.length >= 100
-                    ? '100+'
-                    : shouldLoadMore && !loading
-                    ? `${contracts.length}+`
-                    : `${contracts.length}`}{' '}
+                      ? '100+'
+                      : shouldLoadMore && !loading
+                        ? `${contracts.length}+`
+                        : `${contracts.length}`}{' '}
                   {!query || !contracts?.length ? 'Questions' : 'questions'}
                 </span>
                 <hr className="border-ink-300 mr-2 grow sm:mr-0" />
@@ -953,11 +864,7 @@ function SearchContent(
         )}
 
         {(searchError || refreshError) && (
-          <SearchErrorNotice
-            onRetry={retrySearch}
-            loading={loading}
-            refreshing={refreshError}
-          />
+          <SearchErrorNotice onRetry={retrySearch} loading={loading} refreshing={refreshError} />
         )}
         {contracts && contracts.length > 0 && (
           <CombinedResults
@@ -973,9 +880,7 @@ function SearchContent(
         )}
         {shouldLoadMore && (
           <>
-            {contracts && (
-              <LoadMoreUntilNotVisible loadMore={loadMoreContracts} />
-            )}
+            {contracts && <LoadMoreUntilNotVisible loadMore={loadMoreContracts} />}
             <LoadingContractResults />
           </>
         )}
@@ -1007,11 +912,7 @@ const NoResults = () => {
     ])
   )
 
-  return (
-    <span className="text-ink-700 mx-2 my-6 text-center">
-      {capitalize(message)}
-    </span>
-  )
+  return <span className="text-ink-700 mx-2 my-6 text-center">{capitalize(message)}</span>
 }
 
 export const LoadingContractResults = () => {
@@ -1049,8 +950,7 @@ export const NoMoreResults = (props: {
   onChange: (changes: Partial<SearchParams>) => void
 }) => {
   const { params, onChange } = props
-  const showReset =
-    params[FILTER_KEY] !== 'all' || params[CONTRACT_TYPE_KEY] !== 'ALL'
+  const showReset = params[FILTER_KEY] !== 'all' || params[CONTRACT_TYPE_KEY] !== 'ALL'
 
   return (
     <div className="text-ink-500 mx-2 my-8 text-center">

@@ -15,11 +15,7 @@ import { Row } from '../layout/row'
 import { BuyAmountInput } from '../widgets/amount-input'
 import { InfoTooltip } from '../widgets/info-tooltip'
 
-export function BountyLeft(props: {
-  bountyLeft: number
-  totalBounty: number
-  inEmbed?: boolean
-}) {
+export function BountyLeft(props: { bountyLeft: number; totalBounty: number; inEmbed?: boolean }) {
   const { bountyLeft, totalBounty, inEmbed } = props
   if (!bountyLeft || bountyLeft < 1) {
     return (
@@ -37,9 +33,7 @@ export function BountyLeft(props: {
     return (
       <Col className="text-ink-500">
         <Row className="items-center gap-2 font-normal">
-          <span className="text-lg font-semibold text-teal-600">
-            {formatMoney(bountyLeft)}
-          </span>
+          <span className="text-lg font-semibold text-teal-600">{formatMoney(bountyLeft)}</span>
           <span> / {totalBounty}</span>{' '}
         </Row>
         <div className="text-sm">bounty left</div>
@@ -48,9 +42,7 @@ export function BountyLeft(props: {
   }
   return (
     <span>
-      <span className="font-semibold text-teal-600">
-        {formatMoney(bountyLeft)}
-      </span>
+      <span className="font-semibold text-teal-600">{formatMoney(bountyLeft)}</span>
       <span className="text-ink-500 text-xs"> / {totalBounty} bounty left</span>{' '}
       <InfoTooltip
         text={`The bounty that the creator has left to pay out.`}
@@ -243,9 +235,8 @@ export function CancelBountyButton(props: {
       </Row>
 
       <p>
-        If you decide to close this bounty, the remaining money will be returned
-        to you. Please take a moment to ensure that everyone who contributed has
-        been fairly compensated.
+        If you decide to close this bounty, the remaining money will be returned to you. Please take
+        a moment to ensure that everyone who contributed has been fairly compensated.
       </p>
     </ConfirmationButton>
   )

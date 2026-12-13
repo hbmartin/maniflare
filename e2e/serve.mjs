@@ -102,5 +102,4 @@ for (const stream of [dev.stdout, dev.stderr]) {
   stream.pipe(process.stdout)
 }
 dev.on('exit', (code) => process.exit(code ?? 0))
-for (const signal of ['SIGINT', 'SIGTERM'])
-  process.on(signal, () => dev.kill(signal))
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => dev.kill(signal))

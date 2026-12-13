@@ -21,12 +21,7 @@ export function InfoTooltip(props: {
       placement={tooltipParams?.placement}
     >
       {children ? (
-        <span
-          className={clsx(
-            'border-ink-600 cursor-help border-b border-dotted',
-            className
-          )}
-        >
+        <span className={clsx('border-ink-600 cursor-help border-b border-dotted', className)}>
           {children}
         </span>
       ) : (

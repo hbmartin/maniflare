@@ -5,10 +5,7 @@ import { ServerMessage } from 'common/api/websockets'
 import { APIRealtimeClient } from 'common/api/websocket-client'
 import { useEvent } from './use-event'
 
-const client =
-  typeof window !== 'undefined'
-    ? new APIRealtimeClient(getWebsocketUrl())
-    : undefined
+const client = typeof window !== 'undefined' ? new APIRealtimeClient(getWebsocketUrl()) : undefined
 
 export type SubscriptionOptions = {
   topics: string[]
@@ -25,9 +22,7 @@ export type SubscriptionOptions = {
 export function useApiSubscription(opts: SubscriptionOptions) {
   const onBroadcast = useEvent(opts.onBroadcast)
   const onError = useEvent((err: Error) =>
-    opts.onError
-      ? opts.onError(err)
-      : console.error('Subscription failed', opts.topics, err)
+    opts.onError ? opts.onError(err) : console.error('Subscription failed', opts.topics, err)
   )
   useEffect(() => {
     const ws = client

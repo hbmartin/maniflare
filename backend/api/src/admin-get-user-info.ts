@@ -4,10 +4,7 @@ import { APIError, APIHandler } from './helpers/endpoint'
 import { throwErrorIfNotAdmin } from 'shared/helpers/auth'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 
-export const adminGetUserInfo: APIHandler<'get-user-info'> = async (
-  body,
-  auth
-) => {
+export const adminGetUserInfo: APIHandler<'get-user-info'> = async (body, auth) => {
   const { userId } = body
 
   // Only admins can view user info
@@ -27,10 +24,7 @@ export const adminGetUserInfo: APIHandler<'get-user-info'> = async (
 
   const pg = createSupabaseDirectClient()
   const [signIn, account] = await Promise.all([
-    pg.oneOrNone<{ email: string }>(
-      `select email from auth_user where id = $1`,
-      [userId]
-    ),
+    pg.oneOrNone<{ email: string }>(`select email from auth_user where id = $1`, [userId]),
     pg.one<{ role: UserRole | null; deactivated_time: number | null }>(
       `select role, deactivated_time from users where id = $1`,
       [userId]

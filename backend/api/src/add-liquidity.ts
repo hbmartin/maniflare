@@ -23,21 +23,15 @@ import { insertLiquidity } from 'shared/supabase/liquidity'
 import { updateData } from 'shared/supabase/utils'
 import { runTxn } from 'shared/txn/run-txn'
 import { getContract, getUser } from 'shared/utils'
-import {
-  broadcastUpdatedAnswers,
-  broadcastUpdatedContract,
-} from 'shared/websockets/helpers'
+import { broadcastUpdatedAnswers, broadcastUpdatedContract } from 'shared/websockets/helpers'
 import { APIError, type APIHandler } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 import { onCreateLiquidityProvision } from './on-update-liquidity-provision'
 
 export const addLiquidity: APIHandler<'market/:contractId/add-liquidity'> =
-  onlyUsersWhoCanPerformAction(
-    'addLiquidity',
-    async ({ contractId, amount, answerId }, auth) => {
-      return addContractLiquidity(contractId, amount, auth.uid, answerId)
-    }
-  )
+  onlyUsersWhoCanPerformAction('addLiquidity', async ({ contractId, amount, answerId }, auth) => {
+    return addContractLiquidity(contractId, amount, auth.uid, answerId)
+  })
 
 export const addContractLiquidity = async (
   contractId: string,
@@ -60,10 +54,7 @@ export const addContractLiquidity = async (
     )
     // No row (a fresh instance) means trading is on.
     if (systemStatus && !systemStatus.status) {
-      throw new APIError(
-        403,
-        `Trading with ${contract.token} is currently disabled.`
-      )
+      throw new APIError(403, `Trading with ${contract.token} is currently disabled.`)
     }
 
     // isMultiCpmm covers both cpmm-multi-1 and cpmm-multi-2; the subsidy lands in
@@ -85,19 +76,13 @@ export const addContractLiquidity = async (
     let answer: Answer | undefined
     if (answerId !== undefined) {
       if (!isMultiCpmm(contract))
-        throw new APIError(
-          403,
-          'answerId is only supported for multiple-choice CPMM markets'
-        )
+        throw new APIError(403, 'answerId is only supported for multiple-choice CPMM markets')
       // A cpmm-multi-2 answer takes the subsidy losslessly by floating its own p.
       // A cpmm-multi-1 answer is pinned at p = 0.5, so the drizzle would throw
       // most of a subsidy away on an answer far from 50% (80% of its value at
       // 10%). Only allow it where it's lossless: cpmm-multi-2 markets, or ones
       // this add converts to cpmm-multi-2.
-      if (
-        contract.mechanism !== 'cpmm-multi-2' &&
-        !convertsToCpmmMulti2(contract)
-      )
+      if (contract.mechanism !== 'cpmm-multi-2' && !convertsToCpmmMulti2(contract))
         throw new APIError(
           403,
           "Liquidity can't be added to a single answer on this market: it was created before multiple choice markets supported it."
@@ -106,20 +91,17 @@ export const addContractLiquidity = async (
       if (!answer) throw new APIError(404, 'Answer not found on this contract')
       // A resolved answer has paid out its pools and subsidy, and never pays
       // out again, so a subsidy added to it would be lost.
-      if (answer.resolution)
-        throw new APIError(403, 'This answer is already resolved')
+      if (answer.resolution) throw new APIError(403, 'This answer is already resolved')
     }
 
     const { closeTime } = contract
-    if (closeTime && Date.now() > closeTime)
-      throw new APIError(403, 'Trading is closed')
+    if (closeTime && Date.now() > closeTime) throw new APIError(403, 'Trading is closed')
 
     if (!isFinite(amount)) throw new APIError(400, 'Invalid amount')
 
     const user = await getUser(userId, tx)
     if (!user) throw new APIError(401, 'Your account was not found')
-    if (user.userDeleted)
-      throw new APIError(403, 'Your account has been deleted')
+    if (user.userDeleted) throw new APIError(403, 'Your account has been deleted')
 
     if (user.balance < amount) throw new APIError(403, 'Insufficient balance')
 
@@ -138,9 +120,7 @@ export const addContractLiquidity = async (
     const kind = {
       mechanism: shouldConvertToV2 ? 'cpmm-multi-2' : contract.mechanism,
       shouldAnswersSumToOne:
-        'shouldAnswersSumToOne' in contract
-          ? contract.shouldAnswersSumToOne
-          : undefined,
+        'shouldAnswersSumToOne' in contract ? contract.shouldAnswersSumToOne : undefined,
     }
 
     // On a market that can keep LP shares, before anything of this add is
@@ -150,9 +130,7 @@ export const addContractLiquidity = async (
     // decides how the add is recorded.
     const lpUnits = usesLpUnits(kind)
     const keepsUnits = lpUnits && (await marketKeepsLpUnits(tx, contractId))
-    const reconciliation = lpUnits
-      ? await readPendingReconciliation(tx, contractId)
-      : []
+    const reconciliation = lpUnits ? await readPendingReconciliation(tx, contractId) : []
 
     // The last read: the balances, before the transfer is staged.
     await runTxn(tx, {
@@ -199,14 +177,9 @@ export const addContractLiquidity = async (
       // An independent market's answers take the subsidy now, in equal shares
       // among those open, as their own pending subsidy: an answer added later
       // gets none of it, and a cancelled answer refunds exactly its share.
-      updatedAnswers = await addSubsidyToOpenAnswers(
-        tx,
-        contract.answers,
-        subsidyAmount
-      )
+      updatedAnswers = await addSubsidyToOpenAnswers(tx, contract.answers, subsidyAmount)
       // Resolving the last open answer resolves the market.
-      if (updatedAnswers.length === 0)
-        throw new APIError(403, 'This market has already resolved')
+      if (updatedAnswers.length === 0) throw new APIError(403, 'This market has already resolved')
       answerIds = updatedAnswers.map((a) => a.id)
     } else {
       contractUpdate.subsidyPool = (market.subsidyPool ?? 0) + subsidyAmount
@@ -219,13 +192,7 @@ export const addContractLiquidity = async (
     // (getAddLiquidityFields). Nothing is priced now. Otherwise main's row,
     // counted at par.
     const liquidity = await insertLiquidity(tx, {
-      ...getNewLiquidityProvision(
-        userId,
-        subsidyAmount,
-        contract,
-        answerId,
-        answerIds
-      ),
+      ...getNewLiquidityProvision(userId, subsidyAmount, contract, answerId, answerIds),
       ...getAddLiquidityFields(kind, subsidyAmount, keepsUnits),
     })
 

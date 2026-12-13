@@ -1,8 +1,5 @@
 import type { Column } from 'common/db/types'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import { toLiteMarket } from 'common/api/market-types'
 import { type APIHandler } from './helpers/endpoint'
 import {
@@ -53,16 +50,13 @@ export const getMarkets: APIHandler<'markets'> = async ({
 }) => {
   const pg = createSupabaseDirectClient()
   const sortColumn = SORT_COLUMNS[sort ?? 'created-time']
-  const beforeVal = before
-    ? await getBeforeValue(pg, before, sortColumn)
-    : undefined
+  const beforeVal = before ? await getBeforeValue(pg, before, sortColumn) : undefined
 
   const q = buildArray(
     select('contracts.data'),
     from('contracts'),
     where(`visibility = 'public'`),
-    groupId &&
-      join('group_contracts on group_contracts.contract_id = contracts.id'),
+    groupId && join('group_contracts on group_contracts.contract_id = contracts.id'),
     groupId && where('group_contracts.group_id = ${groupId}', { groupId }),
     userId && where('creator_id = ${userId}', { userId }),
     beforeVal !== undefined && where(`${sortColumn} < $1`, [beforeVal]),

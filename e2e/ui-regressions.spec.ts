@@ -3,8 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { codesSentTo, nextCode } from './codes'
 
 const searchEndpoint = (url: URL) => url.pathname === '/api/search-markets-full'
-const groupRolesEndpoint = (url: URL) =>
-  url.pathname === '/api/get-my-group-roles'
+const groupRolesEndpoint = (url: URL) => url.pathname === '/api/get-my-group-roles'
 const snapshotEndpoint = (url: URL) =>
   url.pathname === '/api/get-daily-changed-metrics-and-contracts'
 
@@ -30,13 +29,10 @@ async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
   // Give separate visitors independent sign-in rate limits.
   const headers = { 'cf-connecting-ip': visitorAddresses[fixture] }
   const seen = codesSentTo(email)
-  const sent = await page.request.post(
-    '/api/auth/email-otp/send-verification-otp',
-    {
-      headers,
-      data: { email, type: 'sign-in' },
-    }
-  )
+  const sent = await page.request.post('/api/auth/email-otp/send-verification-otp', {
+    headers,
+    data: { email, type: 'sign-in' },
+  })
   expect(sent.status()).toBe(200)
   const signedIn = await page.request.post('/api/auth/sign-in/email-otp', {
     headers,
@@ -102,9 +98,7 @@ test('onboards and edits profiles with only a username', async ({ page }) => {
   await expect(displayNameField).toHaveCount(0)
 })
 
-test('keeps Live and Leaderboards in sync with the topic URL', async ({
-  page,
-}) => {
+test('keeps Live and Leaderboards in sync with the topic URL', async ({ page }) => {
   await signIn(page, 'topic-urls')
   await join(page, 'topic-urls')
   const slowTopic = latch()
@@ -138,11 +132,10 @@ test('keeps Live and Leaderboards in sync with the topic URL', async ({
         }
       }
       if (!next) throw new Error('Next.js Pages Router did not start')
-      await next.router.replace(
-        '/live?topic=fast&extra=a&extra=b#activity',
-        undefined,
-        { shallow: true, scroll: false }
-      )
+      await next.router.replace('/live?topic=fast&extra=a&extra=b#activity', undefined, {
+        shallow: true,
+        scroll: false,
+      })
     })
     await expect(page.getByText('Fast topic activity feed')).toBeVisible()
     const finished = page.waitForResponse((response) =>
@@ -163,10 +156,7 @@ test('keeps Live and Leaderboards in sync with the topic URL', async ({
 
     const ranks = page.waitForRequest((request) => {
       const url = new URL(request.url())
-      return (
-        url.pathname === '/api/v0/leaderboard' &&
-        url.searchParams.get('groupId') === 'fast-id'
-      )
+      return url.pathname === '/api/v0/leaderboard' && url.searchParams.get('groupId') === 'fast-id'
     })
     await page.goto('/leaderboards?topic=fast')
     await ranks
@@ -181,10 +171,7 @@ test('preserves sibling parameters and history for profile and notification cont
 }) => {
   await signIn(page, 'query-navigation')
   const { id: userId, username } = await join(page, 'query-navigation')
-  const market = await createMarket(
-    page,
-    'Will query navigation retain this trade?'
-  )
+  const market = await createMarket(page, 'Will query navigation retain this trade?')
   const bet = await page.request.post('/api/v0/bet', {
     data: { contractId: market.id, outcome: 'YES', amount: 20 },
   })
@@ -275,14 +262,9 @@ test('preserves sibling parameters and history for profile and notification cont
   await expect(firstItem).toBeVisible()
 })
 
-test('opens Account from a missing profile on desktop and mobile', async ({
-  page,
-  request,
-}) => {
+test('opens Account from a missing profile on desktop and mobile', async ({ page, request }) => {
   const signedOut = await request.get('/me/account', { maxRedirects: 0 })
-  expect(signedOut.headers().location).toMatch(
-    /\/sign-in\?next=%2Fme%2Faccount$/
-  )
+  expect(signedOut.headers().location).toMatch(/\/sign-in\?next=%2Fme%2Faccount$/)
   await signIn(page, 'account')
   const reserved = await page.request.post('/api/createuser', {
     data: { username: '404' },
@@ -303,9 +285,7 @@ test('opens Account from a missing profile on desktop and mobile', async ({
   for (const width of [1364, 390]) {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/404')
-    await expect(
-      page.getByRole('heading', { name: '404: Oops!' })
-    ).toBeVisible()
+    await expect(page.getByRole('heading', { name: '404: Oops!' })).toBeVisible()
     const sidebar = page.getByRole('navigation', { name: 'Sidebar' })
     if (width === 390) {
       await page.getByRole('button', { name: 'More menu' }).click()
@@ -315,21 +295,14 @@ test('opens Account from a missing profile on desktop and mobile', async ({
         ['Explore', '/explore'],
         ['Create a market', '/create'],
       ]) {
-        await expect(drawer.getByRole('link', { name })).toHaveAttribute(
-          'href',
-          href
-        )
+        await expect(drawer.getByRole('link', { name })).toHaveAttribute('href', href)
       }
     } else {
-      await expect(
-        sidebar.getByRole('button', { name: 'More', exact: true })
-      ).toHaveCount(0)
+      await expect(sidebar.getByRole('button', { name: 'More', exact: true })).toHaveCount(0)
     }
     await sidebar.getByRole('link', { name: 'Account', exact: true }).click()
     await expect(page).toHaveURL(/\/me\/account$/)
-    await expect(
-      page.getByRole('heading', { name: 'Account', exact: true })
-    ).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
   }
 
@@ -349,10 +322,7 @@ test('restores the owner tab by name when Questions disappears', async ({
 }) => {
   await signIn(page, 'profile')
   const { id, username } = await join(page, 'profile')
-  const market = await createMarket(
-    page,
-    'Will this profile market be unlisted?'
-  )
+  const market = await createMarket(page, 'Will this profile market be unlisted?')
   const profile = '/' + username
   const storageKey = 'profile-tabs-' + id
   const account = page.getByRole('tab', { name: 'Account', exact: true })
@@ -372,20 +342,15 @@ test('restores the owner tab by name when Questions disappears', async ({
     .toBe('"account"')
 
   await page.goto('/home')
-  const unlisted = await page.request.post(
-    '/api/v0/market/' + market.id + '/update',
-    {
-      data: { visibility: 'unlisted' },
-    }
-  )
+  const unlisted = await page.request.post('/api/v0/market/' + market.id + '/update', {
+    data: { visibility: 'unlisted' },
+  })
   expect(unlisted.ok(), await unlisted.text()).toBe(true)
   await sidebarProfile.click()
   await expect(questions).toHaveCount(0)
   await expect(account).toHaveAttribute('tabindex', '0')
   await expect(
-    page
-      .getByRole('tabpanel', { name: 'Account' })
-      .getByRole('button', { name: 'Sign out' })
+    page.getByRole('tabpanel', { name: 'Account' }).getByRole('button', { name: 'Sign out' })
   ).toBeVisible()
 
   await page.goto('/home')
@@ -401,12 +366,8 @@ test('restores the owner tab by name when Questions disappears', async ({
     await signIn(viewer, 'profile-viewer')
     await join(viewer, 'profile-viewer')
     await viewer.goto(profile + '?tab=account')
-    await expect(
-      viewer.getByRole('tab', { name: 'Achievements' })
-    ).toBeVisible()
-    await expect(
-      viewer.getByRole('tab', { name: 'Account', exact: true })
-    ).toHaveCount(0)
+    await expect(viewer.getByRole('tab', { name: 'Achievements' })).toBeVisible()
+    await expect(viewer.getByRole('tab', { name: 'Account', exact: true })).toHaveCount(0)
   } finally {
     await viewer.close()
   }
@@ -435,10 +396,7 @@ test('Browse finds new markets while open and when returning to the page', async
         const frame = payload.toString()
         if (!frame.startsWith('{')) return
         const message = JSON.parse(frame)
-        if (
-          message.type === 'subscribe' &&
-          message.topics.includes('global/new-contract')
-        ) {
+        if (message.type === 'subscribe' && message.topics.includes('global/new-contract')) {
           subscriptions.add(message.txid)
         }
       })
@@ -446,24 +404,16 @@ test('Browse finds new markets while open and when returning to the page', async
         const frame = payload.toString()
         if (!frame.startsWith('{')) return
         const message = JSON.parse(frame)
-        if (
-          message.type === 'ack' &&
-          message.success &&
-          subscriptions.has(message.txid)
-        )
+        if (message.type === 'ack' && message.success && subscriptions.has(message.txid))
           subscribed = true
       })
     })
 
     await page.goto('/home')
-    await expect(
-      page.getByRole('radio', { name: 'New', exact: true })
-    ).toBeChecked()
+    await expect(page.getByRole('radio', { name: 'New', exact: true })).toBeChecked()
     await expect(page.getByText(first, { exact: true })).toBeVisible()
     await expect.poll(() => subscribed).toBe(true)
-    const liveRefresh = page.waitForRequest((request) =>
-      searchEndpoint(new URL(request.url()))
-    )
+    const liveRefresh = page.waitForRequest((request) => searchEndpoint(new URL(request.url())))
     await createMarket(writer, second)
     await liveRefresh
     await expect(page.locator('[data-market-id]').first()).toContainText(second)
@@ -471,25 +421,16 @@ test('Browse finds new markets while open and when returning to the page', async
     await page.getByText(first, { exact: true }).click()
     await expect(page).toHaveURL(/will-browse-show-this-existing/)
     await createMarket(writer, third)
-    const returnRefresh = page.waitForRequest((request) =>
-      searchEndpoint(new URL(request.url()))
-    )
-    await page
-      .getByRole('link', { name: 'Browse', exact: true })
-      .first()
-      .click()
+    const returnRefresh = page.waitForRequest((request) => searchEndpoint(new URL(request.url())))
+    await page.getByRole('link', { name: 'Browse', exact: true }).first().click()
     await returnRefresh
     await expect(page.locator('[data-market-id]').first()).toContainText(third)
 
     await page.goto('/browse?s=score&f=resolved&extra=kept#results')
-    await expect(
-      page.getByRole('radio', { name: 'Best', exact: true })
-    ).toBeChecked()
+    await expect(page.getByRole('radio', { name: 'Best', exact: true })).toBeChecked()
     await page.getByRole('button', { name: 'Reset Browse' }).click()
     await expect(page).toHaveURL(/\/browse\?extra=kept#results$/)
-    await expect(
-      page.getByRole('radio', { name: 'New', exact: true })
-    ).toBeChecked()
+    await expect(page.getByRole('radio', { name: 'New', exact: true })).toBeChecked()
     await expect(page.locator('[data-market-id]').first()).toContainText(third)
 
     const marketResponse = await page.request.get('/api/search-markets-full', {
@@ -505,8 +446,7 @@ test('Browse finds new markets while open and when returning to the page', async
     }))
     await page.route(searchEndpoint, async (route) => {
       const params = new URL(route.request().url()).searchParams
-      const start =
-        rows.findIndex((row) => row.id === params.get('beforeId')) + 1
+      const start = rows.findIndex((row) => row.id === params.get('beforeId')) + 1
       await route.fulfill({
         json: rows.slice(start, start + Number(params.get('limit'))),
       })
@@ -514,19 +454,14 @@ test('Browse finds new markets while open and when returning to the page', async
     await page.reload()
     const reading = page.locator('[data-market-id="scroll-20"]')
     await reading.scrollIntoViewIfNeeded()
-    const readTop = () =>
-      reading.evaluate((row) => row.getBoundingClientRect().top)
+    const readTop = () => reading.evaluate((row) => row.getBoundingClientRect().top)
     const top = await readTop()
     rows = [{ ...fixture, id: 'scroll-new' }, ...rows]
     await page.evaluate(() => {
-      window.dispatchEvent(
-        new PageTransitionEvent('pageshow', { persisted: true })
-      )
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
     })
     await expect(page.locator('[data-market-id="scroll-new"]')).toHaveCount(1)
-    await expect
-      .poll(async () => Math.abs((await readTop()) - top))
-      .toBeLessThan(2)
+    await expect.poll(async () => Math.abs((await readTop()) - top)).toBeLessThan(2)
 
     // At the end of the list, markets created meanwhile go on top: none
     // drops off the bottom, and the end stays the end.
@@ -535,19 +470,11 @@ test('Browse finds new markets while open and when returning to the page', async
     await expect(page.locator('[data-market-id="scroll-44"]')).toHaveCount(1)
     await page.locator('[data-market-id="scroll-44"]').scrollIntoViewIfNeeded()
     await expect(end).toBeVisible()
-    rows = [
-      { ...fixture, id: 'scroll-newer-1' },
-      { ...fixture, id: 'scroll-newer-2' },
-      ...rows,
-    ]
+    rows = [{ ...fixture, id: 'scroll-newer-1' }, { ...fixture, id: 'scroll-newer-2' }, ...rows]
     await page.evaluate(() => {
-      window.dispatchEvent(
-        new PageTransitionEvent('pageshow', { persisted: true })
-      )
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
     })
-    await expect(page.locator('[data-market-id="scroll-newer-1"]')).toHaveCount(
-      1
-    )
+    await expect(page.locator('[data-market-id="scroll-newer-1"]')).toHaveCount(1)
     await expect(page.locator('[data-market-id="scroll-44"]')).toHaveCount(1)
     await expect(page.locator('[data-market-id]')).toHaveCount(48)
     await expect(end).toBeVisible()
@@ -556,9 +483,7 @@ test('Browse finds new markets while open and when returning to the page', async
   }
 })
 
-test('Browse resumes visible pagination after a live refresh', async ({
-  page,
-}) => {
+test('Browse resumes visible pagination after a live refresh', async ({ page }) => {
   await signIn(page, 'browse-pagination')
   await join(page, 'browse-pagination')
   const question = 'Will the last open market load without scrolling?'
@@ -567,9 +492,7 @@ test('Browse resumes visible pagination after a live refresh', async ({
     params: { sort: 'newest', term: question },
   })
   expect(result.ok()).toBe(true)
-  const [fixture] = (await result.json()).filter(
-    (market: { id: string }) => market.id === id
-  )
+  const [fixture] = (await result.json()).filter((market: { id: string }) => market.id === id)
   const older = {
     ...fixture,
     id: 'older-open-market',
@@ -584,9 +507,7 @@ test('Browse resumes visible pagination after a live refresh', async ({
   await page.route(searchEndpoint, (route) => {
     const params = new URL(route.request().url()).searchParams
     const cutoff = params.get('beforeTime')
-    const matches = cutoff
-      ? rows.filter((row) => row.createdTime < Number(cutoff))
-      : rows
+    const matches = cutoff ? rows.filter((row) => row.createdTime < Number(cutoff)) : rows
     return route.fulfill({
       json: matches.slice(0, Number(params.get('limit'))),
     })
@@ -594,9 +515,7 @@ test('Browse resumes visible pagination after a live refresh', async ({
 
   const refresh = () =>
     page.evaluate(() => {
-      window.dispatchEvent(
-        new PageTransitionEvent('pageshow', { persisted: true })
-      )
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
     })
   const end = page.getByText('No more results', { exact: false })
   const empty = page.getByText('No questions found under this filter.')
@@ -607,17 +526,13 @@ test('Browse resumes visible pagination after a live refresh', async ({
   // An older matching market appears below an unchanged, exhausted window.
   rows = [fixture, older]
   await refresh()
-  await expect(
-    page.locator('[data-market-id="older-open-market"]')
-  ).toBeVisible()
+  await expect(page.locator('[data-market-id="older-open-market"]')).toBeVisible()
   await expect(end).toBeVisible()
 
   // The previous window empties, but an older market still matches the filter.
   rows = [oldest]
   await refresh()
-  await expect(
-    page.locator('[data-market-id="oldest-open-market"]')
-  ).toBeVisible()
+  await expect(page.locator('[data-market-id="oldest-open-market"]')).toBeVisible()
   await expect(page.locator('[data-market-id]')).toHaveCount(1)
   await expect(empty).toHaveCount(0)
 
@@ -626,9 +541,7 @@ test('Browse resumes visible pagination after a live refresh', async ({
   await expect(empty).toBeVisible()
 })
 
-test('ranked Followed Browse refreshes after a same-count Topic swap', async ({
-  page,
-}) => {
+test('ranked Followed Browse refreshes after a same-count Topic swap', async ({ page }) => {
   await signIn(page, 'browse-followed')
   await join(page, 'browse-followed')
   const question = 'Which followed topic is on this list?'
@@ -637,9 +550,7 @@ test('ranked Followed Browse refreshes after a same-count Topic swap', async ({
     params: { sort: 'newest', term: question },
   })
   expect(result.ok()).toBe(true)
-  const [fixture] = (await result.json()).filter(
-    (market: { id: string }) => market.id === id
-  )
+  const [fixture] = (await result.json()).filter((market: { id: string }) => market.id === id)
 
   let groupId = 'formerly-followed'
   await page.route(groupRolesEndpoint, (route) =>
@@ -657,24 +568,17 @@ test('ranked Followed Browse refreshes after a same-count Topic swap', async ({
       })
       document.dispatchEvent(new Event('visibilitychange'))
     }, visible)
-  const membership = () =>
-    page.waitForResponse((res) => groupRolesEndpoint(new URL(res.url())))
+  const membership = () => page.waitForResponse((res) => groupRolesEndpoint(new URL(res.url())))
   await Promise.all([membership(), page.goto('/browse?s=score&tf=followed')])
-  await expect(
-    page.locator('[data-market-id="formerly-followed"]')
-  ).toBeVisible()
+  await expect(page.locator('[data-market-id="formerly-followed"]')).toBeVisible()
   await setVisible(false)
   groupId = 'newly-followed'
   await Promise.all([membership(), setVisible(true)])
   await expect(page.locator('[data-market-id="newly-followed"]')).toBeVisible()
-  await expect(
-    page.locator('[data-market-id="formerly-followed"]')
-  ).toHaveCount(0)
+  await expect(page.locator('[data-market-id="formerly-followed"]')).toHaveCount(0)
 })
 
-test('preserves Browse topic focus across delayed search results', async ({
-  page,
-}) => {
+test('preserves Browse topic focus across delayed search results', async ({ page }) => {
   await signIn(page, 'browse')
   const { id: userId } = await join(page, 'browse')
   const question = 'Will the isolated Browse fixtures render?'
@@ -684,9 +588,7 @@ test('preserves Browse topic focus across delayed search results', async ({
   })
   expect(response.ok()).toBe(true)
   const markets = await response.json()
-  const market = markets.find(
-    (candidate: { id: string }) => candidate.id === id
-  )
+  const market = markets.find((candidate: { id: string }) => candidate.id === id)
   expect(market).toBeTruthy()
 
   const ten = latch()
@@ -737,15 +639,11 @@ test('preserves Browse topic focus across delayed search results', async ({
     await expect(page.getByText('No questions yet.')).toBeVisible()
     await expect(politics).toHaveCount(0)
     await search.fill('nine markets')
-    await expect(
-      page.getByText('Browse fixture 9', { exact: true })
-    ).toBeVisible()
+    await expect(page.getByText('Browse fixture 9', { exact: true })).toBeVisible()
     await expect(politics).toHaveCount(0)
     const tenRequested = page.waitForRequest((request) => {
       const url = new URL(request.url())
-      return (
-        searchEndpoint(url) && url.searchParams.get('term') === 'ten markets'
-      )
+      return searchEndpoint(url) && url.searchParams.get('term') === 'ten markets'
     })
     await search.fill('ten markets')
     await tenRequested
@@ -754,8 +652,7 @@ test('preserves Browse topic focus across delayed search results', async ({
     await expect(tenth).toBeVisible()
 
     await fun.focus()
-    const topicScroll = () =>
-      fun.evaluate((button) => button.parentElement!.scrollLeft)
+    const topicScroll = () => fun.evaluate((button) => button.parentElement!.scrollLeft)
     await expect.poll(topicScroll).toBeGreaterThan(0)
     const firstRequest = requestWithTopic()
     await fun.press('Enter')
@@ -774,9 +671,7 @@ test('preserves Browse topic focus across delayed search results', async ({
     await expect(politics).toBeFocused()
     hideRow.release()
     await expect(clear).toBeFocused()
-    await expect(
-      page.getByText('Topic: Politics', { exact: true })
-    ).toBeVisible()
+    await expect(page.getByText('Topic: Politics', { exact: true })).toBeVisible()
     await clear.press('Enter')
     await expect(search).toBeFocused()
     await expect(search).toHaveValue('ten markets')
@@ -792,15 +687,11 @@ test('preserves Browse topic focus across delayed search results', async ({
     await expect(search).toBeFocused()
 
     await page.goto('/home?q=local&tf=local-art')
-    await expect(
-      page.getByText('Topic: Local arts and crafts', { exact: true })
-    ).toBeVisible()
+    await expect(page.getByText('Topic: Local arts and crafts', { exact: true })).toBeVisible()
     await clear.press('Enter')
     await expect(search).toBeFocused()
     await expect(search).toHaveValue('local')
-    await expect
-      .poll(() => new URL(page.url()).searchParams.get('tf') ?? '')
-      .toBe('')
+    await expect.poll(() => new URL(page.url()).searchParams.get('tf') ?? '').toBe('')
 
     await page.goto('/home?q=100%25%20%2B%20caf%C3%A9')
     await expect(search).toHaveValue('100% + café')
@@ -810,9 +701,7 @@ test('preserves Browse topic focus across delayed search results', async ({
     await page.goto('/browse?extra=kept')
     await expect(search).toHaveValue('')
     await search.fill('100% + café')
-    await expect(page).toHaveURL(
-      (url) => url.searchParams.get('q') === '100% + café'
-    )
+    await expect(page).toHaveURL((url) => url.searchParams.get('q') === '100% + café')
     await search.fill('')
     await expect(page).toHaveURL(
       (url) =>
@@ -828,15 +717,10 @@ test('preserves Browse topic focus across delayed search results', async ({
   }
 })
 
-test('keeps Home balance live and reconciles the narrow net-worth display', async ({
-  page,
-}) => {
+test('keeps Home balance live and reconciles the narrow net-worth display', async ({ page }) => {
   await signIn(page, 'home')
   const { id: userId, username } = await join(page, 'home')
-  const { id: marketId } = await createMarket(
-    page,
-    'Will the Home balance change after a trade?'
-  )
+  const { id: marketId } = await createMarket(page, 'Will the Home balance change after a trade?')
   await page.route(snapshotEndpoint, (route) =>
     route.fulfill({
       json: {
@@ -848,9 +732,7 @@ test('keeps Home balance live and reconciles the narrow net-worth display', asyn
       },
     })
   )
-  await page.route('**/api/v0/get-season-info?*', (route) =>
-    route.fulfill({ json: { season: 1 } })
-  )
+  await page.route('**/api/v0/get-season-info?*', (route) => route.fulfill({ json: { season: 1 } }))
   await page.route('**/api/league-standings?*', (route) =>
     route.fulfill({
       json: [{ userId, season: 1, division: 1, cohort: 'test', rank: 1 }],
@@ -947,9 +829,7 @@ test('aligns Notifications and Invitations page headers', async ({ page }) => {
   }
 })
 
-test('handles an in-flight notification rejection during sign-out', async ({
-  page,
-}) => {
+test('handles an in-flight notification rejection during sign-out', async ({ page }) => {
   await signIn(page, 'sign-out')
   await join(page, 'sign-out')
   const notifications = (url: URL) => url.pathname === '/api/get-notifications'
@@ -960,10 +840,7 @@ test('handles an in-flight notification rejection during sign-out', async ({
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
-    if (
-      message.type() === 'error' &&
-      message.text().includes('Failed to load notifications')
-    ) {
+    if (message.type() === 'error' && message.text().includes('Failed to load notifications')) {
       errors.push(message.text())
     }
   })
@@ -982,24 +859,18 @@ test('handles an in-flight notification rejection during sign-out', async ({
     await route.fulfill({ response })
   })
   try {
-    const loading = page.waitForRequest((request) =>
-      notifications(new URL(request.url()))
-    )
+    const loading = page.waitForRequest((request) => notifications(new URL(request.url())))
     await page.goto('/me/account')
     await loading
     await page.getByRole('button', { name: 'Sign out' }).click()
     await sessionEnded.ready
-    const rejected = page.waitForResponse((response) =>
-      notifications(new URL(response.url()))
-    )
+    const rejected = page.waitForResponse((response) => notifications(new URL(response.url())))
     sendNotificationResponse.release()
     const response = await rejected
     expect(response.status()).toBe(401)
     await response.finished()
     // Let the browser's fetch rejection handlers run before navigation.
-    await page.evaluate(
-      () => new Promise<void>((resolve) => setTimeout(resolve, 0))
-    )
+    await page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))
     expect(errors).toEqual([])
     finishSignOut.release()
     await expect(page).toHaveURL(/\/sign-in$/)

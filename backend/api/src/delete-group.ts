@@ -5,18 +5,11 @@ import { from, renderSql, select, where } from 'shared/supabase/sql-builder'
 import { APIError, type AuthedUser } from './helpers/endpoint'
 import { isAdmin, isMod } from 'shared/helpers/auth'
 
-export const deleteGroup = async (
-  props: { id: string } | { slug: string },
-  auth: AuthedUser
-) => {
+export const deleteGroup = async (props: { id: string } | { slug: string }, auth: AuthedUser) => {
   const pg = createSupabaseDirectClient()
 
   const whereClause = 'id' in props ? 'id = ${id}' : 'slug = ${slug}'
-  const query = renderSql(
-    select('*'),
-    from('groups'),
-    where(whereClause, props)
-  )
+  const query = renderSql(select('*'), from('groups'), where(whereClause, props))
 
   const group = await pg.oneOrNone<Row<'groups'>>(query)
 
@@ -24,10 +17,7 @@ export const deleteGroup = async (
     throw new APIError(404, 'Group not found')
   }
 
-  log(
-    `delete group ${group.name} ${group.slug} initiated by ${auth.uid}`,
-    group
-  )
+  log(`delete group ${group.name} ${group.slug} initiated by ${auth.uid}`, group)
 
   const id = group.id
 
@@ -61,10 +51,7 @@ export const deleteGroup = async (
     log('removing group members')
     await tx.none('delete from group_members where group_id = $1', [id])
     // Postgres cascaded these; D1 has no foreign keys.
-    await tx.none(
-      'delete from group_groups where top_id = $1 or bottom_id = $1',
-      [id]
-    )
+    await tx.none('delete from group_groups where top_id = $1 or bottom_id = $1', [id])
     log('deleting group ', id)
     await tx.none('delete from groups where id = $1', [id])
   })

@@ -9,10 +9,7 @@ const VIEW_COLUMNS = {
   page: ['last_page_view_ts', 'page_views'],
 } as const
 
-export const recordContractView: APIHandler<'record-contract-view'> = async (
-  body,
-  auth
-) => {
+export const recordContractView: APIHandler<'record-contract-view'> = async (body, auth) => {
   const { userId } = body
   if (userId !== auth.uid) {
     throw new APIError(401, 'Can only insert views for own user ID.')

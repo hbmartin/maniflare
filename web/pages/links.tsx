@@ -41,10 +41,7 @@ export function getManalinkUrl(slug: string) {
   return `${location.protocol}//${location.host}/link/${slug}`
 }
 
-export default function LinkPage(props: {
-  user: User | null
-  userLinks: LinkAndClaims[]
-}) {
+export default function LinkPage(props: { user: User | null; userLinks: LinkAndClaims[] }) {
   const { user, userLinks } = props
   const [highlightedSlug, setHighlightedSlug] = useState('')
   const [showDisabled, setShowDisabled] = useState(false)
@@ -55,11 +52,7 @@ export default function LinkPage(props: {
 
   return (
     <Page trackPageView={'manalinks page'}>
-      <SEO
-        title="Manalinks"
-        description="Send mana to other members with a link"
-        url="/links"
-      />
+      <SEO title="Manalinks" description="Send mana to other members with a link" url="/links" />
       <Col className="mt-6 w-full px-8">
         <Row className="items-start justify-between">
           <Title>Manalinks</Title>
@@ -72,8 +65,8 @@ export default function LinkPage(props: {
           )}
         </Row>
         <p>
-          Manalinks send mana ({ENV_CONFIG.moneyMoniker}) to the members who
-          open them. Only Admins can create them.
+          Manalinks send mana ({ENV_CONFIG.moneyMoniker}) to the members who open them. Only Admins
+          can create them.
         </p>
 
         <Row className="items-baseline justify-between">
@@ -84,10 +77,7 @@ export default function LinkPage(props: {
           </Row>
         </Row>
         {canSend ? (
-          <ManalinksDisplay
-            items={displayedLinks}
-            highlightedSlug={highlightedSlug}
-          />
+          <ManalinksDisplay items={displayedLinks} highlightedSlug={highlightedSlug} />
         ) : (
           <p className="text-ink-500">{message}</p>
         )}
@@ -96,10 +86,7 @@ export default function LinkPage(props: {
   )
 }
 
-function ManalinksDisplay(props: {
-  items: LinkAndClaims[]
-  highlightedSlug: string
-}) {
+function ManalinksDisplay(props: { items: LinkAndClaims[]; highlightedSlug: string }) {
   const { items, highlightedSlug } = props
   const [page, setPage] = useState(0)
   const start = page * LINKS_PER_PAGE

@@ -4,9 +4,7 @@ import { from, limit, renderSql, select } from './sql-builder'
 
 describe('renderSql limits', () => {
   it('keeps a limit of 0, which asks for no rows', () => {
-    expect(renderSql(select('*'), from('bets'), limit(0))).toBe(
-      'select *\nfrom bets\nlimit 0'
-    )
+    expect(renderSql(select('*'), from('bets'), limit(0))).toBe('select *\nfrom bets\nlimit 0')
   })
 
   it('pages with an offset, and drops the offset without a limit', () => {

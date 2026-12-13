@@ -79,9 +79,7 @@ export function LeaderboardPanel(props: {
   return (
     <Col className="bg-canvas-0 border-ink-200 min-w-0 flex-1 overflow-hidden rounded-xl border shadow-sm">
       <div className="border-ink-100 bg-canvas-50 border-b px-4 py-3">
-        <h2 className="text-ink-700 text-sm font-semibold uppercase tracking-wide">
-          {title}
-        </h2>
+        <h2 className="text-ink-700 text-sm font-semibold uppercase tracking-wide">{title}</h2>
       </div>
       <div className="p-2">
         {header}
@@ -95,9 +93,7 @@ export function LeaderboardPanel(props: {
             shortNames={props.shortNames}
           />
         ) : (
-          <div className="text-ink-400 py-8 text-center text-sm">
-            {emptyText}
-          </div>
+          <div className="text-ink-400 py-8 text-center text-sm">{emptyText}</div>
         )}
         {footer}
       </div>

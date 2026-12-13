@@ -3,23 +3,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { CPMMMultiContract } from 'common/contract'
 import { ratingFromReviewerAverages } from 'common/review'
-import {
-  creatorOf,
-  DAY_MS,
-  HOUR_MS,
-  seedBet,
-  seedMarket,
-  seedMetric,
-} from './fixtures'
-import {
-  apiCall,
-  captureLogs,
-  json,
-  member,
-  operatorMember,
-  seed,
-  type Member,
-} from './helpers'
+import { creatorOf, DAY_MS, HOUR_MS, seedBet, seedMarket, seedMetric } from './fixtures'
+import { apiCall, captureLogs, json, member, operatorMember, seed, type Member } from './helpers'
 
 // The reads that replace the web client's direct database queries, one
 // domain at a time. The steps share one database.
@@ -64,9 +49,14 @@ describe('client reads', () => {
     })
 
     it('counts holders, and traders in profit and at a loss', async () => {
-      expect(
-        await get(alice, 'market/:id/position-counts', { id: 'reads-bin' })
-      ).toEqual({ total: 2, yes: 1, no: 1, profit: 2, loss: 1, answers: {} })
+      expect(await get(alice, 'market/:id/position-counts', { id: 'reads-bin' })).toEqual({
+        total: 2,
+        yes: 1,
+        no: 1,
+        profit: 2,
+        loss: 1,
+        answers: {},
+      })
       expect(
         await get(alice, 'market/:id/profit-rank', {
           id: 'reads-bin',
@@ -105,16 +95,12 @@ describe('client reads', () => {
     })
 
     it('counts each holder once across multiple-choice answers', async () => {
-      const multi = (await seedMarket(
-        creatorOf(alice, 'Alice'),
-        'reads-multi',
-        {
-          outcomeType: 'MULTIPLE_CHOICE',
-          answers: ['Red', 'Blue', 'Green'],
-          addAnswersMode: 'DISABLED',
-          shouldAnswersSumToOne: true,
-        }
-      )) as CPMMMultiContract
+      const multi = (await seedMarket(creatorOf(alice, 'Alice'), 'reads-multi', {
+        outcomeType: 'MULTIPLE_CHOICE',
+        answers: ['Red', 'Blue', 'Green'],
+        addAnswersMode: 'DISABLED',
+        shouldAnswersSumToOne: true,
+      })) as CPMMMultiContract
       const [red, blue] = multi.answers
       await seedMetric(bob, multi.id, { answerId: red.id })
       await seedMetric(bob, multi.id, { answerId: blue.id })
@@ -200,9 +186,7 @@ describe('client reads', () => {
       const liquidity = await get(alice, 'market/:id/liquidity', {
         id: 'reads-bin',
       })
-      expect(liquidity).toMatchObject([
-        { id: 'liq1', contractId: 'reads-bin', amount: 100 },
-      ])
+      expect(liquidity).toMatchObject([{ id: 'liq1', contractId: 'reads-bin', amount: 100 }])
 
       const annotation = (eventTime: number, text: string) => ({
         contract_id: 'reads-bin',
@@ -220,10 +204,7 @@ describe('client reads', () => {
       const annotations = await get(alice, 'market/:id/chart-annotations', {
         id: 'reads-bin',
       })
-      expect(annotations.map((a: { text: string }) => a.text)).toEqual([
-        'earlier',
-        'later',
-      ])
+      expect(annotations.map((a: { text: string }) => a.text)).toEqual(['earlier', 'later'])
 
       await seed('contract_edits', [
         {
@@ -261,18 +242,18 @@ describe('client reads', () => {
         { id: 'opt2', contract_id: 'reads-bin', user_id: bob.id, rank: 2 },
         { id: 'opt1', contract_id: 'reads-bin', user_id: bob.id, rank: 1 },
       ])
-      expect(
-        await get(bob, 'get-my-poll-vote', { contractId: 'reads-bin' })
-      ).toEqual({ optionIds: ['opt1', 'opt2'] })
-      expect(
-        await get(alice, 'get-my-poll-vote', { contractId: 'reads-bin' })
-      ).toEqual({ optionIds: [] })
-      expect(
-        await get(alice, 'get-is-following-market', { contractId: 'reads-bin' })
-      ).toEqual({ following: true })
-      expect(
-        await get(bob, 'get-is-following-market', { contractId: 'reads-bin' })
-      ).toEqual({ following: false })
+      expect(await get(bob, 'get-my-poll-vote', { contractId: 'reads-bin' })).toEqual({
+        optionIds: ['opt1', 'opt2'],
+      })
+      expect(await get(alice, 'get-my-poll-vote', { contractId: 'reads-bin' })).toEqual({
+        optionIds: [],
+      })
+      expect(await get(alice, 'get-is-following-market', { contractId: 'reads-bin' })).toEqual({
+        following: true,
+      })
+      expect(await get(bob, 'get-is-following-market', { contractId: 'reads-bin' })).toEqual({
+        following: false,
+      })
     })
 
     it('reads the latest platform calibration', async () => {
@@ -301,19 +282,15 @@ describe('client reads', () => {
         data: { groupSlugs: ['science'] },
       })
       const ids = async (props: Record<string, unknown>) =>
-        (await get(alice, 'markets-in-topics', props)).map(
-          (c: { id: string }) => c.id
-        )
-      expect(
-        await ids({ topicSlugs: ['science'], ignoreSlugs: ['ignored'] })
-      ).toEqual(['reads-sci'])
+        (await get(alice, 'markets-in-topics', props)).map((c: { id: string }) => c.id)
+      expect(await ids({ topicSlugs: ['science'], ignoreSlugs: ['ignored'] })).toEqual([
+        'reads-sci',
+      ])
       expect((await ids({ topicSlugs: ['science'] })).sort()).toEqual([
         'reads-sci',
         'reads-sci-ignored',
       ])
-      expect(
-        await ids({ topicSlugs: ['science'], contractIds: ['reads-bin'] })
-      ).toEqual([])
+      expect(await ids({ topicSlugs: ['science'], contractIds: ['reads-bin'] })).toEqual([])
     })
   })
 
@@ -341,17 +318,16 @@ describe('client reads', () => {
     })
 
     it('reads one comment, the pinned ones, and the count', async () => {
-      expect(
-        await get(alice, 'get-comment', { commentId: 'plain' })
-      ).toMatchObject({ id: 'plain', userId: bob.id })
+      expect(await get(alice, 'get-comment', { commentId: 'plain' })).toMatchObject({
+        id: 'plain',
+        userId: bob.id,
+      })
       await get(alice, 'get-comment', { commentId: 'nope' }, 404)
       const pinned = await get(alice, 'pinned-comments', {
         contractId: 'reads-bin',
       })
       expect(pinned.map((c: { id: string }) => c.id)).toEqual(['pinned'])
-      expect(
-        await get(alice, 'comment-count', { contractId: 'reads-bin' })
-      ).toEqual({ count: 3 })
+      expect(await get(alice, 'comment-count', { contractId: 'reads-bin' })).toEqual({ count: 3 })
     })
 
     it("lists a comment's edits, newest first", async () => {
@@ -371,9 +347,7 @@ describe('client reads', () => {
         },
       ])
       const edits = await get(alice, 'comment-edits', { commentId: 'plain' })
-      expect(edits.map((e: { data: { text: string } }) => e.data.text)).toEqual(
-        ['v2', 'v1']
-      )
+      expect(edits.map((e: { data: { text: string } }) => e.data.text)).toEqual(['v2', 'v1'])
     })
   })
 
@@ -398,20 +372,20 @@ describe('client reads', () => {
       expect(rating.count).toBe(2)
       expect(rating.averageRating).toBe(4)
       expect(rating.rating).toBeCloseTo(ratingFromReviewerAverages([5, 3]))
-      expect(
-        await get(alice, 'get-user-rating', { userId: bob.id })
-      ).toMatchObject({ count: 0, averageRating: null })
+      expect(await get(alice, 'get-user-rating', { userId: bob.id })).toMatchObject({
+        count: 0,
+        averageRating: null,
+      })
 
       const reviews = await get(alice, 'get-user-reviews', { userId: alice.id })
-      expect(
-        reviews.map((r: { reviewer_id: string }) => r.reviewer_id)
-      ).toEqual([bob.id, carol.id])
-      expect(
-        (await get(bob, 'get-my-review', { contractId: 'reads-bin' })).review
-      ).toMatchObject({ rating: 5, vendor_id: alice.id })
-      expect(
-        await get(alice, 'get-my-review', { contractId: 'reads-bin' })
-      ).toEqual({ review: null })
+      expect(reviews.map((r: { reviewer_id: string }) => r.reviewer_id)).toEqual([bob.id, carol.id])
+      expect((await get(bob, 'get-my-review', { contractId: 'reads-bin' })).review).toMatchObject({
+        rating: 5,
+        vendor_id: alice.id,
+      })
+      expect(await get(alice, 'get-my-review', { contractId: 'reads-bin' })).toEqual({
+        review: null,
+      })
     })
   })
 
@@ -422,13 +396,11 @@ describe('client reads', () => {
         memberIds: [],
         privacyStatus: 'public',
       })
-      expect(await get(alice, 'get-my-group-roles')).toEqual([
-        { groupId: group.id, role: 'admin' },
-      ])
+      expect(await get(alice, 'get-my-group-roles')).toEqual([{ groupId: group.id, role: 'admin' }])
       await get(bob, 'follow-topic', { groupId: group.id })
-      expect(
-        await get(bob, 'get-my-group-roles', { groupId: group.id })
-      ).toEqual([{ groupId: group.id, role: 'member' }])
+      expect(await get(bob, 'get-my-group-roles', { groupId: group.id })).toEqual([
+        { groupId: group.id, role: 'member' },
+      ])
       await get(bob, 'follow-topic', { groupId: group.id, follow: false })
       expect(await get(bob, 'get-my-group-roles')).toEqual([])
 
@@ -495,15 +467,10 @@ describe('client reads', () => {
         profit,
         last_calculated: Date.now(),
       })
-      await env.DB.prepare(
-        `delete from user_portfolio_history_latest where user_id in (?, ?, ?)`
-      )
+      await env.DB.prepare(`delete from user_portfolio_history_latest where user_id in (?, ?, ?)`)
         .bind(alice.id, bob.id, carol.id)
         .run()
-      await seed('user_portfolio_history_latest', [
-        portfolio(bob, 50),
-        portfolio(carol, 100),
-      ])
+      await seed('user_portfolio_history_latest', [portfolio(bob, 50), portfolio(carol, 100)])
       const creatorTraders = (who: Member, allTime: number) =>
         env.DB.prepare(
           `update users set data = json_set(data, '$.creatorTraders',
@@ -514,8 +481,7 @@ describe('client reads', () => {
       await creatorTraders(alice, 10)
       await creatorTraders(bob, 5)
 
-      const ranks = (who: Member) =>
-        get(alice, 'get-user-ranks', { userId: who.id })
+      const ranks = (who: Member) => get(alice, 'get-user-ranks', { userId: who.id })
       expect(await ranks(bob)).toEqual({ profitRank: 2, creatorRank: 2 })
       expect(await ranks(carol)).toMatchObject({ profitRank: 1 })
       expect(await ranks(alice)).toEqual({ profitRank: null, creatorRank: 1 })
@@ -530,9 +496,9 @@ describe('client reads', () => {
         closeTime: Date.now() - DAY_MS,
         data: { resolution: 'YES', resolutionTime: Date.now() - HOUR_MS },
       })
-      expect(
-        await get(bob, 'get-unresolved-markets-count', { userId: alice.id })
-      ).toEqual({ count: 1 })
+      expect(await get(bob, 'get-unresolved-markets-count', { userId: alice.id })).toEqual({
+        count: 1,
+      })
     })
 
     it('lists liked markets', async () => {
@@ -542,29 +508,28 @@ describe('client reads', () => {
         content_type: 'contract',
         content_owner_id: alice.id,
       })
-      expect(await get(alice, 'get-liked-markets', { userId: bob.id })).toEqual(
-        {
-          markets: [
-            {
-              id: 'reads-bin',
-              question: 'Will reads-bin happen?',
-              slug: 'reads-bin',
-              outcomeType: 'BINARY',
-            },
-          ],
-          count: 1,
-        }
-      )
+      expect(await get(alice, 'get-liked-markets', { userId: bob.id })).toEqual({
+        markets: [
+          {
+            id: 'reads-bin',
+            question: 'Will reads-bin happen?',
+            slug: 'reads-bin',
+            outcomeType: 'BINARY',
+          },
+        ],
+        count: 1,
+      })
     })
 
     it('shows who follows whom', async () => {
       await get(bob, 'follow-user', { userId: alice.id, follow: true })
-      expect(
-        await get(carol, 'get-user-follows', { userId: alice.id })
-      ).toEqual({ following: [], followers: [bob.id] })
-      expect(
-        (await get(carol, 'get-user-follows', { userId: bob.id })).following
-      ).toEqual([alice.id])
+      expect(await get(carol, 'get-user-follows', { userId: alice.id })).toEqual({
+        following: [],
+        followers: [bob.id],
+      })
+      expect((await get(carol, 'get-user-follows', { userId: bob.id })).following).toEqual([
+        alice.id,
+      ])
       const isFollowing = (userId: string, followId: string) =>
         get(carol, 'get-is-following', { userId, followId })
       expect(await isFollowing(bob.id, alice.id)).toEqual({ following: true })
@@ -624,9 +589,7 @@ describe('client reads', () => {
       })
       await get(bob, 'get-manalink', { slug: 'nope' }, 404)
       const mine = await get(alice, 'get-my-manalinks')
-      expect(mine.manalinks.map((m: { slug: string }) => m.slug)).toEqual([
-        'readslink',
-      ])
+      expect(mine.manalinks.map((m: { slug: string }) => m.slug)).toEqual(['readslink'])
       expect(mine.claims).toEqual([
         { manalinkId: 'readslink', userId: bob.id, ts: expect.any(Number) },
       ])
@@ -711,9 +674,7 @@ describe('client reads', () => {
           comments: ids(comments),
           orders: [ids(orders.contracts), orders.bets.length],
           txns: ids(txns),
-          changes: changes.map(
-            (change: { contract?: { slug: string } }) => change.contract?.slug
-          ),
+          changes: changes.map((change: { contract?: { slug: string } }) => change.contract?.slug),
         }
       }
       const all = {
@@ -737,19 +698,13 @@ describe('client reads', () => {
         changes: [],
       })
       const everyTxn = await get(bob, 'txns', {})
-      expect(everyTxn.map((t: { id: string }) => t.id)).not.toContain(
-        'hidden-subsidy'
-      )
+      expect(everyTxn.map((t: { id: string }) => t.id)).not.toContain('hidden-subsidy')
       // but the market's own comments are there for anyone with its link.
       const onMarket = await get(bob, 'comments', {
         contractId: 'reads-hidden',
       })
-      expect(onMarket.map((c: { id: string }) => c.id)).toEqual([
-        'hidden-comment',
-      ])
-      expect(
-        await get(bob, 'comments', { contractSlug: 'no-such-market' })
-      ).toEqual([])
+      expect(onMarket.map((c: { id: string }) => c.id)).toEqual(['hidden-comment'])
+      expect(await get(bob, 'comments', { contractSlug: 'no-such-market' })).toEqual([])
     })
   })
 })

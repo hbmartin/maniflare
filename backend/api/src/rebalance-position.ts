@@ -29,14 +29,12 @@ import {
   projectBalances,
 } from 'shared/supabase/users'
 import { getContract, log } from 'shared/utils'
-import {
-  broadcastNewBets,
-  broadcastUpdatedMetrics,
-} from 'shared/websockets/helpers'
+import { broadcastNewBets, broadcastUpdatedMetrics } from 'shared/websockets/helpers'
 
-export const rebalancePosition: APIHandler<
-  'market/:contractId/rebalance'
-> = async (props, auth) => {
+export const rebalancePosition: APIHandler<'market/:contractId/rebalance'> = async (
+  props,
+  auth
+) => {
   const { contractId } = props
   const userId = auth.uid
   const pg = createSupabaseDirectClient()
@@ -44,19 +42,12 @@ export const rebalancePosition: APIHandler<
   const contract = await getContract(pg, contractId)
   if (!contract) throw new APIError(404, 'Contract not found.')
   if (!isMultiCpmm(contract) || !contract.shouldAnswersSumToOne) {
-    throw new APIError(
-      400,
-      'Rebalance is only supported on sum-to-one multi-choice markets.'
-    )
+    throw new APIError(400, 'Rebalance is only supported on sum-to-one multi-choice markets.')
   }
   await assertCanTrade(pg, userId, contract, auth.creds.kind === 'key')
 
   // In the write coordinator: reads, then the rebalance in one batch.
-  const { result } = await rebalanceInTransaction(
-    pg,
-    userId,
-    contract as MarketContract
-  )
+  const { result } = await rebalanceInTransaction(pg, userId, contract as MarketContract)
   return result
 }
 
@@ -75,11 +66,7 @@ const rebalanceInTransaction = async (
       [contractId, userId]
     )
     const contractMetrics: ContractMetric[] = metricRows.map(
-      (r: {
-        data: ContractMetric
-        loan: number | null
-        margin_loan: number | null
-      }) => ({
+      (r: { data: ContractMetric; loan: number | null; margin_loan: number | null }) => ({
         ...r.data,
         loan: r.loan ?? r.data.loan ?? 0,
         marginLoan: r.margin_loan ?? r.data.marginLoan ?? 0,
@@ -97,9 +84,7 @@ const rebalanceInTransaction = async (
 
     const answerIds = answers.map((a) => a.id)
     const perAnswerMetrics = contractMetrics.filter((m) => m.answerId != null)
-    const metricByAnswer = Object.fromEntries(
-      perAnswerMetrics.map((m) => [m.answerId!, m])
-    )
+    const metricByAnswer = Object.fromEntries(perAnswerMetrics.map((m) => [m.answerId!, m]))
     const yesShares: Record<string, number> = {}
     const noShares: Record<string, number> = {}
     for (const id of answerIds) {
@@ -111,9 +96,7 @@ const rebalanceInTransaction = async (
     const rebalance = computeRebalance({ answerIds, yesShares, noShares })
     const { minShares, cashRedeemed, yesDelta, noDelta } = rebalance
 
-    const hasAnyDelta = answerIds.some(
-      (id) => yesDelta[id] !== 0 || noDelta[id] !== 0
-    )
+    const hasAnyDelta = answerIds.some((id) => yesDelta[id] !== 0 || noDelta[id] !== 0)
     if (!hasAnyDelta) {
       log(`rebalance-position no-op for ${userId} on ${contractId}`)
       return {
@@ -136,36 +119,23 @@ const rebalanceInTransaction = async (
     const freeLoanPaid = sumBy(perAnswerMetrics, (metric) => metric.loan ?? 0)
     const marginLoans = perAnswerMetrics
       .filter((metric) => (metric.marginLoan ?? 0) > 0)
-      .map((metric) =>
-        calculateLoanWithInterest(
-          metric,
-          trackingByAnswer[metric.answerId!],
-          now
-        )
-      )
+      .map((metric) => calculateLoanWithInterest(metric, trackingByAnswer[metric.answerId!], now))
     const marginPrincipalPaid = sumBy(marginLoans, 'principal')
-    const interestPaid = sumBy(marginLoans, (loan) =>
-      Math.max(0, loan.interest)
-    )
+    const interestPaid = sumBy(marginLoans, (loan) => Math.max(0, loan.interest))
     const loanPaid = freeLoanPaid + marginPrincipalPaid
     const repayment = loanPaid + interestPaid
 
     if (repayment > 0 && preBalance + cashRedeemed + EPSILON < repayment) {
-      throw new APIError(
-        403,
-        'Insufficient balance to cover loan repayment on rebalance.'
-      )
+      throw new APIError(403, 'Insufficient balance to cover loan repayment on rebalance.')
     }
 
-    const loanTrackingUpdates: Omit<LoanTrackingRow, 'id'>[] = marginLoans.map(
-      (loan) => ({
-        user_id: userId,
-        contract_id: contractId,
-        answer_id: loan.answerId ?? null,
-        loan_day_integral: 0,
-        last_loan_update_time: now,
-      })
-    )
+    const loanTrackingUpdates: Omit<LoanTrackingRow, 'id'>[] = marginLoans.map((loan) => ({
+      user_id: userId,
+      contract_id: contractId,
+      answer_id: loan.answerId ?? null,
+      loan_day_integral: 0,
+      last_loan_update_time: now,
+    }))
 
     const betGroupId = randomString(12)
     const answersById = Object.fromEntries(answers.map((a) => [a.id, a]))
@@ -218,12 +188,7 @@ const rebalanceInTransaction = async (
     }
 
     const updatedMetrics = (
-      await bulkUpdateUserMetricsWithNewBetsOnly(
-        tx,
-        bets,
-        contractMetrics,
-        false
-      )
+      await bulkUpdateUserMetricsWithNewBetsOnly(tx, bets, contractMetrics, false)
     ).map((metric) => ({ ...metric, loan: 0, marginLoan: 0 }))
     const balanceUpdate = { id: userId, balance: cashRedeemed - repayment }
     const userUpdates = await projectBalances(tx, [balanceUpdate])

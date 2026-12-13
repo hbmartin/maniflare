@@ -18,15 +18,12 @@ export function useMobileScrollRestoration() {
     // Only run on iOS mobile (Android uses native scroll)
     if (!isMobile) return
 
-    const isIOS =
-      /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream
     if (!isIOS) return
 
     // Continuously save scroll position as user scrolls
     const saveScrollPosition = () => {
-      const scrollContainer = document.querySelector(
-        '.page-scroll-container'
-      ) as HTMLElement
+      const scrollContainer = document.querySelector('.page-scroll-container') as HTMLElement
       if (scrollContainer && !isRestoringRef.current) {
         scrollPositions.current[router.asPath] = scrollContainer.scrollTop
       }
@@ -61,9 +58,7 @@ export function useMobileScrollRestoration() {
 
       // Wait for the scroll container to be ready with retry mechanism
       const attemptScrollRestore = (retries = 0, maxRetries = 20) => {
-        const scrollContainer = document.querySelector(
-          '.page-scroll-container'
-        ) as HTMLElement
+        const scrollContainer = document.querySelector('.page-scroll-container') as HTMLElement
 
         if (scrollContainer) {
           // Restore immediately, then use RAF to ensure it sticks
@@ -92,9 +87,7 @@ export function useMobileScrollRestoration() {
     }
 
     // Listen to scroll events on the container
-    const scrollContainer = document.querySelector(
-      '.page-scroll-container'
-    ) as HTMLElement
+    const scrollContainer = document.querySelector('.page-scroll-container') as HTMLElement
 
     if (scrollContainer) {
       scrollContainer.addEventListener('scroll', debouncedSaveScroll, {

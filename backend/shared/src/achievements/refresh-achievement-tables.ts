@@ -186,11 +186,7 @@ const ACHIEVEMENT_TABLES: AchievementTable[] = [
   },
   {
     table: 'mv_ach_txns_achievements',
-    columns: [
-      'mod_tickets_resolved',
-      'charity_donated_mana',
-      'longest_betting_streak',
-    ],
+    columns: ['mod_tickets_resolved', 'charity_donated_mana', 'longest_betting_streak'],
     // Mod tickets (ADMIN_REWARD txns for resolved reports) and charity
     // donations (CHARITY txns, by token) are features this fork cut, so both
     // are 0. Streak bonuses are no longer paid, but the ones in txns count.
@@ -307,18 +303,9 @@ function rankColumns({ value, rank, percentile, order = 'desc' }: Ranked) {
   ]
 }
 
-function rebuildStatements({
-  table,
-  columns,
-  values,
-  ranks,
-}: AchievementTable) {
+function rebuildStatements({ table, columns, values, ranks }: AchievementTable) {
   const rankNames = ranks.flatMap(({ rank, percentile }) => [rank, percentile])
-  const selected = [
-    'user_id',
-    ...columns,
-    ...ranks.flatMap((r) => rankColumns(r)),
-  ]
+  const selected = ['user_id', ...columns, ...ranks.flatMap((r) => rankColumns(r))]
   return [
     `delete from ${table}`,
     `insert into ${table} (${['user_id', ...columns, ...rankNames].join(', ')})
@@ -329,8 +316,6 @@ function rebuildStatements({
 }
 
 /** Rebuilds every mv_ach_* table from the live tables, in one atomic batch. */
-export async function refreshAchievementTables(
-  db = createSupabaseDirectClient()
-) {
+export async function refreshAchievementTables(db = createSupabaseDirectClient()) {
   await db.runStatements(ACHIEVEMENT_TABLES.flatMap(rebuildStatements))
 }

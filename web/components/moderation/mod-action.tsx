@@ -17,9 +17,7 @@ export function ModActionBadge(props: { admin?: boolean; className?: string }) {
       className={clsx('inline-flex shrink-0', className)}
     >
       <ModActionIcon admin={admin} className="h-4 w-4" />
-      <span className="sr-only">
-        {admin ? '(admin action)' : '(mod action)'}
-      </span>
+      <span className="sr-only">{admin ? '(admin action)' : '(mod action)'}</span>
     </span>
   )
 }

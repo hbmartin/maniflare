@@ -6,10 +6,7 @@ import type { APIHandler } from './helpers/endpoint'
 
 // The caller's Topic memberships, Topics by slug, and the trending Topics.
 
-export const getMyGroupRoles: APIHandler<'get-my-group-roles'> = async (
-  { groupId },
-  auth
-) =>
+export const getMyGroupRoles: APIHandler<'get-my-group-roles'> = async ({ groupId }, auth) =>
   createSupabaseDirectClient().map(
     `select group_id, role from group_members
      where member_id = $1 ${groupId ? 'and group_id = $2' : ''}`,
@@ -20,18 +17,14 @@ export const getMyGroupRoles: APIHandler<'get-my-group-roles'> = async (
     })
   )
 
-export const getGroupsBySlugs: APIHandler<'groups-by-slugs'> = async ({
-  slugs,
-}) =>
+export const getGroupsBySlugs: APIHandler<'groups-by-slugs'> = async ({ slugs }) =>
   createSupabaseDirectClient().map(
     `select * from groups where slug in ($1:list)`,
     [slugs],
     convertGroup
   )
 
-export const getTrendingTopics: APIHandler<'trending-topics'> = async ({
-  limit,
-}) =>
+export const getTrendingTopics: APIHandler<'trending-topics'> = async ({ limit }) =>
   createSupabaseDirectClient().map(
     `select * from groups where slug not in ($1:list)
      order by importance_score desc limit $2`,

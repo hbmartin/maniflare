@@ -14,9 +14,7 @@ export function useMeasureSize() {
     () =>
       setSize((prev) => {
         const next = getSize(elemRef.current)
-        return prev.width === next.width && prev.height === next.height
-          ? prev
-          : next
+        return prev.width === next.width && prev.height === next.height ? prev : next
       }),
     []
   )

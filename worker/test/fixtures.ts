@@ -20,7 +20,7 @@ export const creatorOf = (member: Member, name: string): User =>
     username: member.username,
     avatarUrl: `https://example.test/${member.username}.png`,
     createdTime: 0,
-  } as User)
+  }) as User
 
 type MarketProps = Partial<Parameters<typeof getNewContract>[0]> & {
   data?: Partial<Contract>
@@ -32,11 +32,7 @@ type MarketProps = Partial<Parameters<typeof getNewContract>[0]> & {
  * a multi Market's answers in their own table too, and its creator following
  * it. Binary, listed and closing in a week unless `props` say otherwise.
  */
-export async function seedMarket(
-  creator: User,
-  id: string,
-  props: MarketProps = {}
-) {
+export async function seedMarket(creator: User, id: string, props: MarketProps = {}) {
   const { data, importanceScore = 0, ...rest } = props
   const contract = {
     ...getNewContract({
@@ -71,25 +67,15 @@ export async function seedMarket(
     importance_score: importanceScore,
   })
   await seed('contract_follows', { contract_id: id, follow_id: creator.id })
-  if (
-    contract.mechanism === 'cpmm-multi-1' ||
-    contract.mechanism === 'cpmm-multi-2'
-  )
-    await seed(
-      'answers',
-      (contract as CPMMMultiContract).answers.map(answerToRow)
-    )
+  if (contract.mechanism === 'cpmm-multi-1' || contract.mechanism === 'cpmm-multi-2')
+    await seed('answers', (contract as CPMMMultiContract).answers.map(answerToRow))
   return contract
 }
 
 let betCount = 0
 
 /** A filled YES bet of 100 an hour ago, unless `props` say otherwise. */
-export async function seedBet(
-  user: Member,
-  contractId: string,
-  props: Partial<Bet> = {}
-) {
+export async function seedBet(user: Member, contractId: string, props: Partial<Bet> = {}) {
   const id = `bet${++betCount}`
   const createdTime = props.createdTime ?? Date.now() - HOUR_MS + betCount
   const data = {
@@ -118,11 +104,7 @@ export async function seedBet(
 }
 
 /** A User's YES position on a Market (or one answer), in profit. */
-export function seedMetric(
-  user: Member,
-  contractId: string,
-  props: Partial<ContractMetric> = {}
-) {
+export function seedMetric(user: Member, contractId: string, props: Partial<ContractMetric> = {}) {
   const m = {
     userId: user.id,
     contractId,

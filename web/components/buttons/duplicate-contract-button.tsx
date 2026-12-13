@@ -34,14 +34,10 @@ export function DuplicateContractButton(props: {
 // choice market holds only its top answers until the live contract loads, so
 // the copy carries the answers, and their odds, only once hasAllAnswers: a
 // subset would open as the whole market, at odds inflated to fill 100%.
-export function duplicateContractHref(
-  contract: Contract,
-  hasAllAnswers: boolean
-) {
+export function duplicateContractHref(contract: Contract, hasAllAnswers: boolean) {
   const descriptionString = JSON.stringify(contract.description ?? '')
   // Don't set a closeTime that's in the past
-  const closeTime =
-    (contract?.closeTime ?? 0) <= Date.now() ? 0 : contract.closeTime
+  const closeTime = (contract?.closeTime ?? 0) <= Date.now() ? 0 : contract.closeTime
   const params = {
     q: contract.question,
     closeTime,
@@ -76,11 +72,7 @@ export function duplicateContractHref(
   if (contract.outcomeType === 'NUMBER') {
     params.min = contract.min
     params.max = contract.max
-    params.precision = getPrecision(
-      contract.min,
-      contract.max,
-      contract.answers.length
-    )
+    params.precision = getPrecision(contract.min, contract.max, contract.answers.length)
   }
 
   if (
@@ -89,17 +81,14 @@ export function duplicateContractHref(
       contract.outcomeType === 'MULTI_NUMERIC' ||
       contract.outcomeType === 'DATE')
   ) {
-    params.answers = contract.answers
-      .filter((a) => !a.isOther)
-      .map((a) => a.text)
+    params.answers = contract.answers.filter((a) => !a.isOther).map((a) => a.text)
   }
   if (contract.outcomeType === 'POLL') {
     params.answers = contract.options.map((o) => o.text)
   }
   if (
     hasAllAnswers &&
-    (contract.outcomeType === 'MULTI_NUMERIC' ||
-      contract.outcomeType === 'DATE')
+    (contract.outcomeType === 'MULTI_NUMERIC' || contract.outcomeType === 'DATE')
   ) {
     params.midpoints = contract.answers.map((a) => a.midpoint!)
   }

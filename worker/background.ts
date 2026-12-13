@@ -1,8 +1,4 @@
-import {
-  WorkflowEntrypoint,
-  type WorkflowEvent,
-  type WorkflowStep,
-} from 'cloudflare:workers'
+import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers'
 import { NonRetryableError } from 'cloudflare:workflows'
 
 import {
@@ -24,25 +20,14 @@ import { backgroundOrigin } from './origin'
 
 type WaitUntil = { waitUntil(promise: Promise<unknown>): void }
 
-const inBackground = async <T>(
-  env: Env,
-  ctx: WaitUntil,
-  fn: () => Promise<T>
-) => {
+const inBackground = async <T>(env: Env, ctx: WaitUntil, fn: () => Promise<T>) => {
   const waitUntil = (promise: Promise<unknown>) => ctx.waitUntil(promise)
   const origin = await backgroundOrigin(env)
-  return runWithContext(
-    { env, waitUntil, outbox: createOutbox(env, waitUntil), origin },
-    fn
-  )
+  return runWithContext({ env, waitUntil, outbox: createOutbox(env, waitUntil), origin }, fn)
 }
 
 /** Every minute: starts the scheduled jobs that are due. */
-export const scheduled = (
-  controller: { scheduledTime: number },
-  env: Env,
-  ctx: WaitUntil
-) => {
+export const scheduled = (controller: { scheduledTime: number }, env: Env, ctx: WaitUntil) => {
   const invocationDeadlineAt = Date.now() + CRON_WALL_TIME_MS
   return inBackground(env, ctx, async () => {
     const { dispatchScheduled } = await import('scheduler/dispatch')
@@ -51,19 +36,12 @@ export const scheduled = (
 }
 
 /** The email queue's consumer. */
-export const queue = (
-  batch: MessageBatch<unknown>,
-  env: Env,
-  ctx: WaitUntil
-) => {
+export const queue = (batch: MessageBatch<unknown>, env: Env, ctx: WaitUntil) => {
   const invocationDeadlineAt = Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
-  return runWithContext(
-    { env, waitUntil: (promise) => ctx.waitUntil(promise) },
-    async () => {
-      const { handleEmailBatch } = await import('shared/email/consumer')
-      await handleEmailBatch(batch, env, invocationDeadlineAt)
-    }
-  )
+  return runWithContext({ env, waitUntil: (promise) => ctx.waitUntil(promise) }, async () => {
+    const { handleEmailBatch } = await import('shared/email/consumer')
+    await handleEmailBatch(batch, env, invocationDeadlineAt)
+  })
 }
 
 /**
@@ -94,9 +72,8 @@ export class JobWorkflow extends WorkflowEntrypoint<Env, JobWorkflowParams> {
                 waitUntil: (promise) => this.ctx.waitUntil(promise),
               },
               async () => {
-                const { repairMovementDigestRefusal } = await import(
-                  'shared/email/movement-digests'
-                )
+                const { repairMovementDigestRefusal } =
+                  await import('shared/email/movement-digests')
                 await repairMovementDigestRefusal(payload)
               }
             )

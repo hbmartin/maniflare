@@ -90,9 +90,7 @@ export function BetsSummary(props: {
   const versusAnswers = getVersusAnswers(contract)
   const myAnswerMetrics = useAllSavedContractMetrics(contract)
   const versusShares =
-    versusAnswers && areYourBets
-      ? getVersusShares(contract, myAnswerMetrics)
-      : undefined
+    versusAnswers && areYourBets ? getVersusShares(contract, myAnswerMetrics) : undefined
   const versusWinAmount = versusShares
     ? versusShares.sharesOutcome === 'NO'
       ? versusShares.noShares
@@ -106,9 +104,7 @@ export function BetsSummary(props: {
 
   if (metric.invested === 0 && metric.profit === 0) return null
 
-  const avgPrice = maxSharesOutcome
-    ? metric.invested / metric.totalShares[maxSharesOutcome]
-    : 0
+  const avgPrice = maxSharesOutcome ? metric.invested / metric.totalShares[maxSharesOutcome] : 0
 
   return (
     <Col className={clsx(className)}>
@@ -117,8 +113,7 @@ export function BetsSummary(props: {
           <Col>
             <div className="text-ink-500 text-sm">Payout</div>
             <div className="whitespace-nowrap">
-              <MoneyDisplay amount={payout} />{' '}
-              <ProfitBadge profitPercent={profitPercent} />
+              <MoneyDisplay amount={payout} /> <ProfitBadge profitPercent={profitPercent} />
             </div>
           </Col>
         ) : (
@@ -147,9 +142,8 @@ export function BetsSummary(props: {
                     text={
                       <>
                         {areYourBets ? "You'll get " : "They'll get "}
-                        <MoneyDisplay amount={Math.abs(position)} /> if this
-                        question resolves {exampleOutcome} (and{' '}
-                        <MoneyDisplay amount={0} /> otherwise).
+                        <MoneyDisplay amount={Math.abs(position)} /> if this question resolves{' '}
+                        {exampleOutcome} (and <MoneyDisplay amount={0} /> otherwise).
                       </>
                     }
                   />
@@ -231,10 +225,7 @@ export function BetsSummary(props: {
 
         {includeSellButton &&
           !resolution &&
-          !(
-            contract.creatorBannedFromBetting &&
-            includeSellButton.id === contract.creatorId
-          ) &&
+          !(contract.creatorBannedFromBetting && includeSellButton.id === contract.creatorId) &&
           (!isMultiCpmm(contract) || isBinaryMulti(contract)) && (
             <Row className="items-center gap-2">
               <SellRow
@@ -264,12 +255,9 @@ export function BetsSummary(props: {
             outcome={mainBinaryMCAnswer ? 'YES' : maxSharesOutcome}
             answer={
               versusShares && versusAnswers
-                ? (versusShares.sharesOutcome === 'NO'
-                    ? versusAnswers.other
-                    : versusAnswers.main
-                  ).text
-                : getPseudonym(contract)?.[maxSharesOutcome as 'YES' | 'NO']
-                    ?.pseudonymName
+                ? (versusShares.sharesOutcome === 'NO' ? versusAnswers.other : versusAnswers.main)
+                    .text
+                : getPseudonym(contract)?.[maxSharesOutcome as 'YES' | 'NO']?.pseudonymName
             }
             avgPrice={formatPercent(
               versusShares
@@ -277,15 +265,11 @@ export function BetsSummary(props: {
                   ? metric.invested / versusWinAmount
                   : 0
                 : maxSharesOutcome === 'YES'
-                ? avgPrice
-                : 1 - avgPrice
+                  ? avgPrice
+                  : 1 - avgPrice
             )}
             betAmount={metric.invested}
-            winAmount={
-              versusShares
-                ? versusWinAmount
-                : metric.totalShares[maxSharesOutcome]
-            }
+            winAmount={versusShares ? versusWinAmount : metric.totalShares[maxSharesOutcome]}
             resolution={resolution}
             profit={metric.profit}
             bettor={{
@@ -319,8 +303,7 @@ export function BetsSummary(props: {
                 <SellSharesModal
                   contract={{
                     ...(contract as CPMMContract),
-                    collectedFees:
-                      (contract as CPMMContract).collectedFees ?? noFees,
+                    collectedFees: (contract as CPMMContract).collectedFees ?? noFees,
                   }}
                   metric={metric}
                   user={user}
@@ -339,16 +322,12 @@ export function BetsSummary(props: {
           />
         )}
       </Row>
-      {mainBinaryMCAnswer &&
-        !(contract.creatorBannedFromBetting && areYourBets) && (
-          <VersusSellRows contract={contract as CPMMMultiContract} />
-        )}
+      {mainBinaryMCAnswer && !(contract.creatorBannedFromBetting && areYourBets) && (
+        <VersusSellRows contract={contract as CPMMMultiContract} />
+      )}
       {includeSellButton &&
         contract.outcomeType === 'NUMBER' &&
-        !(
-          contract.creatorBannedFromBetting &&
-          includeSellButton.id === contract.creatorId
-        ) && (
+        !(contract.creatorBannedFromBetting && includeSellButton.id === contract.creatorId) && (
           <MultiNumericSellPanel contract={contract} userId={metric.userId} />
         )}
     </Col>

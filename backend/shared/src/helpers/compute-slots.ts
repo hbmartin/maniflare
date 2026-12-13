@@ -7,10 +7,7 @@
 // request can run: a computation still running then loses its slot.
 export const createComputeSlots = (props: { max: number; staleMs: number }) => {
   const { max, staleMs } = props
-  const slots = new Map<
-    symbol,
-    { owner?: string; startedAt: number; release: () => void }
-  >()
+  const slots = new Map<symbol, { owner?: string; startedAt: number; release: () => void }>()
 
   /** Takes a slot unless the isolate or the owner is already at its limit. */
   const tryAcquire = (signal: AbortSignal, owner?: string) => {
@@ -19,10 +16,7 @@ export const createComputeSlots = (props: { max: number; staleMs: number }) => {
     for (const { startedAt, release } of [...slots.values()])
       if (now - startedAt >= staleMs) release()
     if (slots.size >= max) return undefined
-    if (
-      owner !== undefined &&
-      [...slots.values()].some((slot) => slot.owner === owner)
-    )
+    if (owner !== undefined && [...slots.values()].some((slot) => slot.owner === owner))
       return undefined
 
     const slot = Symbol()

@@ -7,19 +7,14 @@ import { api } from 'web/lib/api/api'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 
-export function CreatorBannedFromBettingInfo(props: {
-  contract: Contract
-  creatorId: string
-}) {
+export function CreatorBannedFromBettingInfo(props: { contract: Contract; creatorId: string }) {
   const { contract, creatorId } = props
   const [creatorMetrics, setCreatorMetrics] = useState<ContractMetric[]>([])
   const [showPosition, setShowPosition] = useState(false)
 
   useEffect(() => {
     // Fetch the creator's metrics for all answers + summary
-    api('market/:id/positions', { id: contract.id, userId: creatorId }).then(
-      setCreatorMetrics
-    )
+    api('market/:id/positions', { id: contract.id, userId: creatorId }).then(setCreatorMetrics)
   }, [contract.id, creatorId])
 
   // Separate summary metric from per-answer metrics
@@ -29,13 +24,10 @@ export function CreatorBannedFromBettingInfo(props: {
   const isMulti = answerMetrics.length > 0
 
   // Filter out answer rows where both invested and profit are 0
-  const visibleAnswerMetrics = answerMetrics.filter(
-    (m) => m.invested > 0 || m.profit !== 0
-  )
+  const visibleAnswerMetrics = answerMetrics.filter((m) => m.invested > 0 || m.profit !== 0)
   const hasPosition =
     visibleAnswerMetrics.length > 0 ||
-    (summaryMetric != null &&
-      (summaryMetric.invested > 0 || summaryMetric.profit !== 0))
+    (summaryMetric != null && (summaryMetric.invested > 0 || summaryMetric.profit !== 0))
 
   return (
     <div className="mt-2 rounded-md border border-green-200 bg-green-50 p-3">
@@ -67,9 +59,7 @@ export function CreatorBannedFromBettingInfo(props: {
                       </thead>
                       <tbody>
                         {visibleAnswerMetrics.map((metric) => {
-                          const answer = answers.find(
-                            (a) => a.id === metric.answerId
-                          )
+                          const answer = answers.find((a) => a.id === metric.answerId)
                           return (
                             <tr
                               key={metric.answerId}
@@ -78,12 +68,8 @@ export function CreatorBannedFromBettingInfo(props: {
                               <td className="py-1 pr-4 font-medium">
                                 {answer?.text ?? metric.answerId?.slice(0, 8)}
                               </td>
-                              <td className="py-1 pr-4">
-                                {formatMoney(metric.invested)}
-                              </td>
-                              <td className="py-1 pr-4">
-                                {formatMoney(metric.profit)}
-                              </td>
+                              <td className="py-1 pr-4">{formatMoney(metric.invested)}</td>
+                              <td className="py-1 pr-4">{formatMoney(metric.profit)}</td>
                               <td className="py-1">
                                 <SharesCell metric={metric} />
                               </td>
@@ -91,16 +77,11 @@ export function CreatorBannedFromBettingInfo(props: {
                           )
                         })}
                         {summaryMetric &&
-                          (summaryMetric.invested > 0 ||
-                            summaryMetric.profit !== 0) && (
+                          (summaryMetric.invested > 0 || summaryMetric.profit !== 0) && (
                             <tr className="border-t border-gray-200 font-medium">
                               <td className="py-1 pr-4">Total</td>
-                              <td className="py-1 pr-4">
-                                {formatMoney(summaryMetric.invested)}
-                              </td>
-                              <td className="py-1 pr-4">
-                                {formatMoney(summaryMetric.profit)}
-                              </td>
+                              <td className="py-1 pr-4">{formatMoney(summaryMetric.invested)}</td>
+                              <td className="py-1 pr-4">{formatMoney(summaryMetric.profit)}</td>
                               <td className="py-1">—</td>
                             </tr>
                           )}

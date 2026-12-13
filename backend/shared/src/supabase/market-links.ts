@@ -38,10 +38,7 @@ export async function getLinkParentCandidate(
 }
 
 /** How many markets are linked to this one. */
-export async function getLinkedChildCount(
-  pg: SupabaseDirectClient,
-  contractId: string
-) {
+export async function getLinkedChildCount(pg: SupabaseDirectClient, contractId: string) {
   const row = await pg.one<{ count: number }>(
     `select count(*) as count from market_links where parent_contract_id = $1`,
     [contractId]
@@ -97,10 +94,7 @@ export async function deleteMarketLink(
   return result.rowCount > 0
 }
 
-export async function getMarketLinkParent(
-  pg: SupabaseDirectClient,
-  childId: string
-) {
+export async function getMarketLinkParent(pg: SupabaseDirectClient, childId: string) {
   return await pg.oneOrNone<{
     parent_contract_id: string
     relation: MarketLinkRelation
@@ -174,9 +168,7 @@ export async function getMarketLinks(
      where l.parent_contract_id = $1;`,
     [contractId, limit]
   )
-  const parent = parents[0] as
-    | (MarketLinkRefRow & { shown: number })
-    | undefined
+  const parent = parents[0] as (MarketLinkRefRow & { shown: number }) | undefined
   return {
     parent: parent?.shown ? toMarketLinkRef(parent) : null,
     parentHidden: !!parent && !parent.shown,

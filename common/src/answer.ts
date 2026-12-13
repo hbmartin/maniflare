@@ -153,16 +153,11 @@ export function getSortedAnswers(
 
 export function getAllResolved(contract: MultiContract, answers: Answer[]) {
   const shouldAnswersSumToOne = getShouldAnswersSumToOne(contract)
-  return (
-    (shouldAnswersSumToOne && !!contract.resolutions) ||
-    answers.every((a) => a.resolution)
-  )
+  return (shouldAnswersSumToOne && !!contract.resolutions) || answers.every((a) => a.resolution)
 }
 
 export function getShouldAnswersSumToOne(contract: MultiContract) {
-  return 'shouldAnswersSumToOne' in contract
-    ? contract.shouldAnswersSumToOne
-    : true
+  return 'shouldAnswersSumToOne' in contract ? contract.shouldAnswersSumToOne : true
 }
 
 export const MAX_DEFAULT_ANSWERS = 20

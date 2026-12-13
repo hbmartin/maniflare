@@ -16,10 +16,10 @@ export const getGroup = async (props: { id: string } | { slug: string }) => {
   const group =
     'id' in props
       ? await find('id', props.id)
-      : (await find('slug', props.slug)) ??
+      : ((await find('slug', props.slug)) ??
         (COLLISION_SUFFIX.test(props.slug)
           ? await find('slug', props.slug.replace(COLLISION_SUFFIX, ''))
-          : null)
+          : null))
   if (!group) throw new APIError(404, 'Group not found')
 
   return group

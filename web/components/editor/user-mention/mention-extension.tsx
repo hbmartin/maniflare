@@ -1,9 +1,6 @@
 import { mergeAttributes } from '@tiptap/core'
 import Mention from '@tiptap/extension-mention'
-import {
-  createMentionSuggestion,
-  mentionSuggestion,
-} from './mention-suggestion'
+import { createMentionSuggestion, mentionSuggestion } from './mention-suggestion'
 import { UserMention } from './user-mention'
 
 const name = 'mention-component'

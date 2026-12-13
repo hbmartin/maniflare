@@ -44,8 +44,7 @@ export const ShareBetCard = (props: ShareBetCardProps) => {
     orderAmount,
   } = props
   const { name } = useInstance()
-  const won =
-    resolution && resolution !== 'CANCEL' ? (profit ?? 0) >= 0 : undefined
+  const won = resolution && resolution !== 'CANCEL' ? (profit ?? 0) >= 0 : undefined
   const isSell = betAmount < 0
   const displayAmount = Math.abs(betAmount)
   const displayOrderAmount = orderAmount ? Math.abs(orderAmount) : undefined
@@ -85,9 +84,7 @@ export const ShareBetCard = (props: ShareBetCardProps) => {
               ) : (
                 <div className="h-8 w-8 flex-shrink-0 rounded-full bg-gray-200"></div>
               )}
-              <div className="whitespace-nowrap text-lg text-gray-800">
-                {bettor.name}
-              </div>
+              <div className="whitespace-nowrap text-lg text-gray-800">{bettor.name}</div>
             </Row>
             <div className="whitespace-nowrap text-lg text-gray-500">
               {isLimitBet ? 'Limit order at' : 'Avg'} {avgPrice}
@@ -117,26 +114,17 @@ export const ShareBetCard = (props: ShareBetCardProps) => {
           <Row className="justify-between gap-2">
             <Row className="gap-2">
               {won !== undefined && !won ? (
-                <TokenNumber
-                  className="text-2xl font-bold text-red-500"
-                  amount={profit}
-                />
+                <TokenNumber className="text-2xl font-bold text-red-500" amount={profit} />
               ) : (
                 <TokenNumber
                   className="text-2xl font-bold text-gray-900"
-                  amount={
-                    isLimitBet
-                      ? displayOrderAmount ?? displayAmount
-                      : displayAmount
-                  }
+                  amount={isLimitBet ? (displayOrderAmount ?? displayAmount) : displayAmount}
                 />
               )}
               <div
                 className={clsx(
                   'rounded-md px-4 py-2 font-bold',
-                  outcome === 'YES'
-                    ? 'bg-green-100 text-green-800'
-                    : 'bg-red-100 text-red-800'
+                  outcome === 'YES' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                 )}
               >
                 {outcome}
@@ -144,10 +132,7 @@ export const ShareBetCard = (props: ShareBetCardProps) => {
             </Row>
             {(won === undefined || won) && (
               <TokenNumber
-                className={clsx(
-                  'text-2xl font-bold',
-                  won ? 'text-teal-500' : 'text-primary-500'
-                )}
+                className={clsx('text-2xl font-bold', won ? 'text-teal-500' : 'text-primary-500')}
                 amount={Math.abs(winAmount)}
               />
             )}
@@ -302,12 +287,7 @@ export const ShareBetModal = (
   if (!open) return null
 
   return (
-    <Modal
-      open={open}
-      setOpen={setOpen}
-      size="mdlg"
-      className="bg-canvas-100 rounded-lg sm:p-4"
-    >
+    <Modal open={open} setOpen={setOpen} size="mdlg" className="bg-canvas-100 rounded-lg sm:p-4">
       <Col className="items-center">
         <Col className="w-full items-center" ref={cardRef}>
           <ShareBetCard {...cardProps} />

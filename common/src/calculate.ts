@@ -1,7 +1,4 @@
-import {
-  computeInvestmentValueCustomProb,
-  MarginalBet,
-} from 'common/calculate-metrics'
+import { computeInvestmentValueCustomProb, MarginalBet } from 'common/calculate-metrics'
 import { ContractMetric } from 'common/contract-metric'
 import { DAY_MS } from 'common/util/time'
 import {
@@ -23,10 +20,7 @@ import {
   getCpmmOutcomeProbabilityAfterBet,
   getCpmmProbability,
 } from './calculate-cpmm'
-import {
-  calculateFixedPayout,
-  calculateFixedPayoutMulti,
-} from './calculate-fixed-payouts'
+import { calculateFixedPayout, calculateFixedPayoutMulti } from './calculate-fixed-payouts'
 import {
   BinaryContract,
   Contract,
@@ -39,9 +33,7 @@ import {
 } from './contract'
 import { floatingEqual, floatingGreaterEqual } from './util/math'
 
-export function getProbability(
-  contract: BinaryContract | PseudoNumericContract | StonkContract
-) {
+export function getProbability(contract: BinaryContract | PseudoNumericContract | StonkContract) {
   return getCpmmProbability(contract.pool, contract.p)
 }
 
@@ -74,10 +66,7 @@ export function getOutcomeProbability(contract: Contract, outcome: string) {
   }
 }
 
-export function getAnswerProbability(
-  contract: MultiContract,
-  answerId: string
-) {
+export function getAnswerProbability(contract: MultiContract, answerId: string) {
   const answer = contract.answers.find((a) => a.id === answerId)
   if (!answer) return 0
 
@@ -92,16 +81,11 @@ export function getAnswerProbability(
   return getCpmmProbability(pool, answerP(answer))
 }
 
-export function getInitialAnswerProbability(
-  contract: MultiContract,
-  answer: Answer
-) {
+export function getInitialAnswerProbability(contract: MultiContract, answer: Answer) {
   // A creator who set the starting probabilities has them on record;
   // everything below assumes the market opened at an even split.
   const initialProbability =
-    'initialProbabilities' in contract
-      ? contract.initialProbabilities?.[answer.id]
-      : undefined
+    'initialProbabilities' in contract ? contract.initialProbabilities?.[answer.id] : undefined
   if (initialProbability !== undefined) return initialProbability
 
   if (!contract.shouldAnswersSumToOne) {
@@ -124,11 +108,7 @@ export function getInitialAnswerProbability(
   }
 }
 
-export function getOutcomeProbabilityAfterBet(
-  contract: Contract,
-  outcome: string,
-  bet: number
-) {
+export function getOutcomeProbabilityAfterBet(contract: Contract, outcome: string, bet: number) {
   const { mechanism } = contract
   switch (mechanism) {
     case 'cpmm-1':
@@ -141,11 +121,7 @@ export function getOutcomeProbabilityAfterBet(
   }
 }
 
-export function calculateSharesBought(
-  contract: Contract,
-  outcome: string,
-  amount: number
-) {
+export function calculateSharesBought(contract: Contract, outcome: string, amount: number) {
   const { mechanism } = contract
   switch (mechanism) {
     case 'cpmm-1':
@@ -160,8 +136,8 @@ export function calculatePayout(contract: Contract, bet: Bet, outcome: string) {
   return mechanism === 'cpmm-1'
     ? calculateFixedPayout(contract, bet, outcome)
     : isMultiCpmm(contract)
-    ? calculateFixedPayoutMulti(contract, bet, outcome)
-    : bet?.amount ?? 0
+      ? calculateFixedPayoutMulti(contract, bet, outcome)
+      : (bet?.amount ?? 0)
 }
 
 export function resolvedPayout(contract: Contract, bet: Bet) {
@@ -171,8 +147,8 @@ export function resolvedPayout(contract: Contract, bet: Bet) {
   return mechanism === 'cpmm-1'
     ? calculateFixedPayout(contract, bet, resolution)
     : isMultiCpmm(contract)
-    ? calculateFixedPayoutMulti(contract, bet, resolution)
-    : bet?.amount ?? 0
+      ? calculateFixedPayoutMulti(contract, bet, resolution)
+      : (bet?.amount ?? 0)
 }
 
 function getCpmmInvested(yourBets: Bet[]) {
@@ -188,10 +164,7 @@ export function calculateTotalSpentAndShares(
   const totalShares: { [outcome: string]: number } = { ...initialTotalShares }
   const totalSpent: { [outcome: string]: number } = { ...initialTotalSpent }
 
-  const sharePurchases = sortBy(bets, [
-    'createdTime',
-    (bet) => (bet.isRedemption ? 1 : 0),
-  ])
+  const sharePurchases = sortBy(bets, ['createdTime', (bet) => (bet.isRedemption ? 1 : 0)])
 
   for (const purchase of sharePurchases) {
     const { outcome, shares, amount } = purchase
@@ -240,11 +213,7 @@ export function getInvested(contract: Contract, yourBets: Bet[]) {
   throw new Error('getInvested not implemented for mechanism ' + mechanism)
 }
 
-function getCpmmOrDpmProfit(
-  contract: Contract,
-  yourBets: Bet[],
-  answer?: Answer
-) {
+function getCpmmOrDpmProfit(contract: Contract, yourBets: Bet[], answer?: Answer) {
   const resolution = answer?.resolution ?? contract.resolution
 
   let totalAmountInvested = 0
@@ -269,8 +238,7 @@ function getCpmmOrDpmProfit(
   }
 
   const profit = payout + saleValue + redeemed - totalAmountInvested
-  const profitPercent =
-    totalAmountInvested === 0 ? 0 : (profit / totalAmountInvested) * 100
+  const profitPercent = totalAmountInvested === 0 ? 0 : (profit / totalAmountInvested) * 100
 
   return {
     profit,
@@ -284,24 +252,15 @@ function getCpmmOrDpmProfit(
 export function getProfitMetrics(contract: Contract, yourBets: Bet[]) {
   if (isMultiCpmm(contract)) {
     const betsByAnswerId = groupBy(yourBets, 'answerId')
-    const profitMetricsPerAnswer = Object.entries(betsByAnswerId).map(
-      ([answerId, bets]) => {
-        const answer = contract.answers.find((a) => a.id === answerId)
-        return getCpmmOrDpmProfit(contract, bets, answer)
-      }
-    )
+    const profitMetricsPerAnswer = Object.entries(betsByAnswerId).map(([answerId, bets]) => {
+      const answer = contract.answers.find((a) => a.id === answerId)
+      return getCpmmOrDpmProfit(contract, bets, answer)
+    })
     const profit = sumBy(profitMetricsPerAnswer, (m) => m.profit)
-    const totalAmountInvested = sumBy(
-      profitMetricsPerAnswer,
-      (m) => m.totalAmountInvested
-    )
-    const profitPercent =
-      totalAmountInvested === 0 ? 0 : (profit / totalAmountInvested) * 100
+    const totalAmountInvested = sumBy(profitMetricsPerAnswer, (m) => m.totalAmountInvested)
+    const profitPercent = totalAmountInvested === 0 ? 0 : (profit / totalAmountInvested) * 100
     const payout = sumBy(profitMetricsPerAnswer, (m) => m.payout)
-    const totalAmountSold = sumBy(
-      profitMetricsPerAnswer,
-      (m) => m.totalAmountSold
-    )
+    const totalAmountSold = sumBy(profitMetricsPerAnswer, (m) => m.totalAmountSold)
     return {
       profit,
       profitPercent,
@@ -320,9 +279,7 @@ export function getCpmmShares(yourBets: Bet[]) {
     totalShares[outcome] = (totalShares[outcome] ?? 0) + shares
   }
 
-  const hasShares = Object.values(totalShares).some(
-    (shares) => !floatingEqual(shares, 0)
-  )
+  const hasShares = Object.values(totalShares).some((shares) => !floatingEqual(shares, 0))
 
   const { YES: yesShares, NO: noShares } = totalShares
   const hasYesShares = yesShares >= 1
@@ -338,13 +295,9 @@ export function getCpmmShares(yourBets: Bet[]) {
 
 export function getCpmmMultiShares(yourBets: Bet[]) {
   const betsByAnswerId = groupBy(yourBets, 'answerId')
-  const sharesByAnswerId = mapValues(betsByAnswerId, (bets) =>
-    getCpmmShares(bets)
-  )
+  const sharesByAnswerId = mapValues(betsByAnswerId, (bets) => getCpmmShares(bets))
 
-  const hasShares = Object.values(sharesByAnswerId).some(
-    (shares) => shares.hasShares
-  )
+  const hasShares = Object.values(sharesByAnswerId).some((shares) => shares.hasShares)
 
   return {
     hasShares,
@@ -358,18 +311,14 @@ export const getContractBetMetrics = (
   answerId?: string
 ): Omit<ContractMetric, 'id' | 'from' | 'userId' | 'loan' | 'marginLoan'> => {
   const isCpmmMulti = isMultiCpmm(contract)
-  const {
-    profit,
-    profitPercent,
-    payout,
-    totalAmountInvested,
-    totalAmountSold,
-  } = getProfitMetrics(contract, yourBets)
+  const { profit, profitPercent, payout, totalAmountInvested, totalAmountSold } = getProfitMetrics(
+    contract,
+    yourBets
+  )
   const { totalSpent } = calculateTotalSpentAndShares(yourBets)
   const invested = sum(Object.values(totalSpent))
 
-  const { totalShares, hasShares, hasYesShares, hasNoShares } =
-    getCpmmShares(yourBets)
+  const { totalShares, hasShares, hasYesShares, hasNoShares } = getCpmmShares(yourBets)
   const lastBet = first(orderBy(yourBets, (b) => b.createdTime, 'desc'))
   const lastBetTime = lastBet?.createdTime
   const lastProb = lastBet?.probAfter
@@ -417,10 +366,7 @@ export const getContractBetMetricsPerAnswerWithoutLoans = (
           )
         } else {
           periodMetrics = Object.fromEntries(
-            periods.map((period) => [
-              period,
-              calculatePeriodProfit(contract, bets, period, answer),
-            ])
+            periods.map((period) => [period, calculatePeriodProfit(contract, bets, period, answer)])
           )
         }
       }
@@ -434,14 +380,9 @@ export const getContractBetMetricsPerAnswerWithoutLoans = (
   // Calculate overall contract metrics with answerId:null bc it's nice to have
   if (isMultiCpmm(contract)) {
     const baseFrom = metricsPerAnswer[0].from
-    const calculateProfitPercent = (
-      metrics: ContractMetric[],
-      period: string
-    ) => {
+    const calculateProfitPercent = (metrics: ContractMetric[], period: string) => {
       const profit = sumBy(metrics, (m) => get(m, `from.${period}.profit`, 0))
-      const invested = sumBy(metrics, (m) =>
-        get(m, `from.${period}.invested`, 0)
-      )
+      const invested = sumBy(metrics, (m) => get(m, `from.${period}.invested`, 0))
       return invested !== 0 ? 100 * (profit / invested) : 0
     }
 
@@ -451,9 +392,7 @@ export const getContractBetMetricsPerAnswerWithoutLoans = (
           mapValues(periodMetrics, (_, key) =>
             key === 'profitPercent'
               ? calculateProfitPercent(metricsPerAnswer, period)
-              : sumBy(metricsPerAnswer, (m) =>
-                  get(m, `from.${period}.${key}`, 0)
-                )
+              : sumBy(metricsPerAnswer, (m) => get(m, `from.${period}.${key}`, 0))
           )
         )
       : undefined
@@ -475,33 +414,20 @@ const calculatePeriodProfit = (
 ) => {
   const days = period === 'day' ? 1 : period === 'week' ? 7 : 30
   const fromTime = Date.now() - days * DAY_MS
-  const [previousBets, recentBets] = partition(
-    bets,
-    (b) => b.createdTime < fromTime
-  )
+  const [previousBets, recentBets] = partition(bets, (b) => b.createdTime < fromTime)
 
   const { prob, probChanges } = answer ?? (contract as CPMMContract)
   const prevProb = prob - probChanges[period]
 
-  const previousBetsValue = computeInvestmentValueCustomProb(
-    previousBets,
+  const previousBetsValue = computeInvestmentValueCustomProb(previousBets, contract, prevProb)
+  const currentPreviousBetsValue = computeInvestmentValueCustomProb(previousBets, contract, prob)
+  const { invested: previousInvested } = getContractBetMetrics(contract, previousBets)
+  const { profit: recentProfit, invested: recentInvested } = getContractBetMetrics(
     contract,
-    prevProb
+    recentBets
   )
-  const currentPreviousBetsValue = computeInvestmentValueCustomProb(
-    previousBets,
-    contract,
-    prob
-  )
-  const { invested: previousInvested } = getContractBetMetrics(
-    contract,
-    previousBets
-  )
-  const { profit: recentProfit, invested: recentInvested } =
-    getContractBetMetrics(contract, recentBets)
   const previousProfit = previousBetsValue - previousInvested
-  const currentProfit =
-    currentPreviousBetsValue - previousInvested + recentProfit
+  const currentProfit = currentPreviousBetsValue - previousInvested + recentProfit
   const profit = currentProfit - previousProfit
   const invested = previousBetsValue + recentInvested
   const profitPercent = invested === 0 ? 0 : 100 * (profit / invested)

@@ -20,10 +20,7 @@ export function useTrendingTopics(limit: number, persistKey?: string) {
 }
 
 // The trending Topics the User follows.
-export function useUserTrendingTopics(
-  user: User | undefined | null,
-  limit: number
-) {
+export function useUserTrendingTopics(user: User | undefined | null, limit: number) {
   const [results, setResults] = usePersistentLocalState<Group[] | undefined>(
     undefined,
     'trending-topics-' + (user?.id ?? '')

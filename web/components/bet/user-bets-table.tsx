@@ -1,11 +1,7 @@
 'use client'
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react'
 import { CogIcon } from '@heroicons/react/outline'
-import {
-  ArrowSmDownIcon,
-  ArrowSmUpIcon,
-  ChevronDownIcon,
-} from '@heroicons/react/solid'
+import { ArrowSmDownIcon, ArrowSmUpIcon, ChevronDownIcon } from '@heroicons/react/solid'
 import { clearAPIGetterCache } from 'client-common/hooks/use-api-getter'
 import { useContractBets } from 'client-common/hooks/use-bets'
 import { useEvent } from 'client-common/hooks/use-event'
@@ -13,13 +9,7 @@ import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-i
 import clsx from 'clsx'
 import { LimitBet } from 'common/bet'
 import { getContractBetNullMetrics, getProbability } from 'common/calculate'
-import {
-  Contract,
-  contractPath,
-  CPMMContract,
-  isMultiCpmm,
-  MarketContract,
-} from 'common/contract'
+import { Contract, contractPath, CPMMContract, isMultiCpmm, MarketContract } from 'common/contract'
 import { ContractMetric, getMaxSharesOutcome } from 'common/contract-metric'
 import { formatWithToken } from 'common/util/format'
 import { floatingEqual } from 'common/util/math'
@@ -66,13 +56,7 @@ type BetSort =
   | 'priceDiff'
   | 'loan'
   | 'prob'
-export type BetFilter =
-  | 'open'
-  | 'sold'
-  | 'closed'
-  | 'resolved'
-  | 'all'
-  | 'limit_bet'
+export type BetFilter = 'open' | 'sold' | 'closed' | 'resolved' | 'all' | 'limit_bet'
 
 const JUNE_1_2022 = new Date('2022-06-01T00:00:00.000Z').valueOf()
 
@@ -95,23 +79,19 @@ export function UserBetsTable(props: { user: User }) {
     Dictionary<ContractMetric> | undefined
   >(undefined, `user-contract-metrics-${user.id}`)
 
-  const [contracts, setContracts] = usePersistentInMemoryState<
-    MarketContract[] | undefined
-  >(undefined, `user-contract-metrics-contracts-${user.id}`)
+  const [contracts, setContracts] = usePersistentInMemoryState<MarketContract[] | undefined>(
+    undefined,
+    `user-contract-metrics-contracts-${user.id}`
+  )
 
   // Track visible columns with local storage persistence
-  const [visibleColumns, setVisibleColumns] = usePersistentLocalState<
-    BetSort[]
-  >(['value', 'position', 'priceDiff'], 'bets-visible-columns-1')
+  const [visibleColumns, setVisibleColumns] = usePersistentLocalState<BetSort[]>(
+    ['value', 'position', 'priceDiff'],
+    'bets-visible-columns-1'
+  )
 
-  const [legacyShowLimitOrders] = usePersistentLocalState(
-    false,
-    'show-limit-orders-view'
-  )
-  const [legacyFilter] = usePersistentLocalState<BetFilter>(
-    'open',
-    'bets-list-filter'
-  )
+  const [legacyShowLimitOrders] = usePersistentLocalState(false, 'show-limit-orders-view')
+  const [legacyFilter] = usePersistentLocalState<BetFilter>('open', 'bets-list-filter')
   const [view, setView] = usePersistentLocalState<
     { showLimitOrders: boolean; filter: BetFilter } | undefined
   >(undefined, 'portfolio-bet-view', { immediate: true })
@@ -121,11 +101,10 @@ export function UserBetsTable(props: { user: User }) {
   }
   type LimitOrderFilter = 'active' | 'filled' | 'expired' | 'cancelled'
   // Add state for showing different order types
-  const [orderFilter, setOrderFilter] =
-    usePersistentInMemoryState<LimitOrderFilter>(
-      'active',
-      'limit-orders-filter'
-    )
+  const [orderFilter, setOrderFilter] = usePersistentInMemoryState<LimitOrderFilter>(
+    'active',
+    'limit-orders-filter'
+  )
   const invalidateLimitOrders = () =>
     clearAPIGetterCache(
       'get-user-limit-orders-with-contracts',
@@ -150,15 +129,12 @@ export function UserBetsTable(props: { user: User }) {
     })
       .then(({ contracts, metricsByContract }) => {
         if (cancelled) return
-        setMetricsByContract(
-          mapValues(metricsByContract, (metrics) => metrics[0])
-        )
+        setMetricsByContract(mapValues(metricsByContract, (metrics) => metrics[0]))
         setContracts(contracts)
       })
       .catch((error: unknown) => {
         // A session that ends mid-request is the sign-out above, not a fault.
-        if (cancelled || (error instanceof APIError && error.code === 401))
-          return
+        if (cancelled || (error instanceof APIError && error.code === 401)) return
         console.error('Failed to load positions', error)
       })
     return () => {
@@ -194,15 +170,12 @@ export function UserBetsTable(props: { user: User }) {
   }, [JSON.stringify(contracts), metricsByContract])
 
   const queriedContracts = query
-    ? contracts?.filter((c) =>
-        searchInAny(query, c.question, c.creatorName, c.creatorUsername)
-      )
+    ? contracts?.filter((c) => searchInAny(query, c.question, c.creatorName, c.creatorUsername))
     : contracts
 
   const FILTERS: Record<BetFilter, (c: Contract) => boolean> = {
     resolved: (c) => !!c.resolutionTime,
-    closed: (c) =>
-      !FILTERS.resolved(c) && (c.closeTime ?? Infinity) < Date.now(),
+    closed: (c) => !FILTERS.resolved(c) && (c.closeTime ?? Infinity) < Date.now(),
     open: (c) => !(FILTERS.closed(c) || FILTERS.resolved(c)),
     all: () => true,
     sold: () => true,
@@ -216,9 +189,7 @@ export function UserBetsTable(props: { user: User }) {
           if (filter === 'all') return true
           const { totalShares } = nullableMetricsByContract[c.id]
           // The hasShares wasn't properly set for null metrics for a while, so using totalShares instead
-          const hasShares = Object.values(totalShares).some(
-            (s) => !floatingEqual(s, 0)
-          )
+          const hasShares = Object.values(totalShares).some((s) => !floatingEqual(s, 0))
           if (filter === 'sold') return !hasShares
           return hasShares
         })
@@ -304,10 +275,7 @@ export function UserBetsTable(props: { user: User }) {
   }>({ field: 'newest', direction: 'desc' }, 'bets-list-sort') // Use original key
 
   // Handler for the dropdown selection - now updates the main sort state
-  const onSelectSortOption = (option: {
-    field: BetSort
-    direction: 'asc' | 'desc'
-  }) => {
+  const onSelectSortOption = (option: { field: BetSort; direction: 'asc' | 'desc' }) => {
     setSortOption(option)
   }
 
@@ -320,11 +288,7 @@ export function UserBetsTable(props: { user: User }) {
         )}
       >
         <Col className="w-full gap-2">
-          <Col
-            className={
-              'items-end gap-2 sm:flex-row sm:items-center sm:justify-between'
-            }
-          >
+          <Col className={'items-end gap-2 sm:flex-row sm:items-center sm:justify-between'}>
             <Input
               placeholder={isYou ? 'Search your bets' : 'Search bets'}
               className={'w-full min-w-[30px]'}
@@ -339,8 +303,7 @@ export function UserBetsTable(props: { user: User }) {
                     <span>
                       {showLimitOrders
                         ? 'Limit Orders'
-                        : filterOptions.find((opt) => opt.value === filter)
-                            ?.label || 'Filter'}
+                        : filterOptions.find((opt) => opt.value === filter)?.label || 'Filter'}
                     </span>
                     <ChevronDownIcon className="ml-2 h-4 w-4" />
                   </MenuButton>
@@ -356,11 +319,7 @@ export function UserBetsTable(props: { user: User }) {
                                 ? 'bg-primary-100'
                                 : ''
                             )}
-                            onClick={() =>
-                              onSetFilter(
-                                option.value as BetFilter | 'limit_orders'
-                              )
-                            }
+                            onClick={() => onSetFilter(option.value as BetFilter | 'limit_orders')}
                           >
                             {option.label}
                           </button>
@@ -377,9 +336,8 @@ export function UserBetsTable(props: { user: User }) {
                   <Menu>
                     <MenuButton className="bg-canvas-0 border-ink-200 hover:bg-canvas-50 inline-flex h-full w-28 items-center justify-between rounded-md border px-3 py-1.5 text-sm shadow-sm">
                       <span>
-                        {limitOrderFilterOptions.find(
-                          (opt) => opt.value === orderFilter
-                        )?.label || 'Open'}
+                        {limitOrderFilterOptions.find((opt) => opt.value === orderFilter)?.label ||
+                          'Open'}
                       </span>
                       <ChevronDownIcon className="ml-2 h-4 w-4" />
                     </MenuButton>
@@ -391,9 +349,7 @@ export function UserBetsTable(props: { user: User }) {
                               className={clsx(
                                 'w-full px-4 py-2 text-left text-sm',
                                 focus ? 'bg-primary-50' : '',
-                                orderFilter === option.value
-                                  ? 'bg-primary-100'
-                                  : ''
+                                orderFilter === option.value ? 'bg-primary-100' : ''
                               )}
                               onClick={() => updateOrderFilter(option.value)}
                             >
@@ -414,8 +370,7 @@ export function UserBetsTable(props: { user: User }) {
                       <span>
                         {sortOptions.find(
                           (opt) =>
-                            opt.field === sortOption.field &&
-                            opt.direction === sortOption.direction
+                            opt.field === sortOption.field && opt.direction === sortOption.direction
                         )?.label || 'Sort'}
                       </span>
                       <ChevronDownIcon className="ml-2 h-4 w-4" />
@@ -423,9 +378,7 @@ export function UserBetsTable(props: { user: User }) {
                     <MenuItems className="bg-canvas-0 border-ink-200 absolute right-0 z-10 mt-1 max-h-80 w-48 overflow-y-auto rounded-md border shadow-lg sm:max-h-none ">
                       {sortOptions
                         .filter(
-                          (option) =>
-                            !option.hiddenUntilSorted ||
-                            sortOption.field === option.field
+                          (option) => !option.hiddenUntilSorted || sortOption.field === option.field
                         )
                         .map((option) => (
                           <MenuItem key={`${option.field}-${option.direction}`}>
@@ -504,31 +457,30 @@ const NoBets = ({ user }: { user: User }) => {
     </>
   )
 }
-const availableColumns: { value: BetSort; label: string; tooltip?: string }[] =
-  [
-    { value: 'value', label: 'Value' },
-    { value: 'position', label: 'Position' },
-    { value: 'profit', label: 'Profit' },
-    { value: 'profitPercent', label: 'Profit %' },
-    { value: 'day', label: '1d Profit' },
-    { value: 'dayPctChange', label: '1d Profit %' },
-    { value: 'week', label: '1w Profit' },
-    { value: 'closeTime', label: 'Close Time' },
-    { value: 'costBasis', label: 'Cost Basis' },
-    {
-      value: 'loan',
-      label: 'Loan',
-      tooltip: 'Outstanding loan amount on this position',
-    },
-    { value: 'dayPriceChange', label: '1d Price' },
-    { value: 'volume24h', label: '1d Volume' },
-    { value: 'liquidity', label: 'Liquidity' },
-    {
-      value: 'priceDiff',
-      label: 'Last Trade ∆',
-      tooltip: 'Percent change in market probability since your last trade',
-    },
-  ]
+const availableColumns: { value: BetSort; label: string; tooltip?: string }[] = [
+  { value: 'value', label: 'Value' },
+  { value: 'position', label: 'Position' },
+  { value: 'profit', label: 'Profit' },
+  { value: 'profitPercent', label: 'Profit %' },
+  { value: 'day', label: '1d Profit' },
+  { value: 'dayPctChange', label: '1d Profit %' },
+  { value: 'week', label: '1w Profit' },
+  { value: 'closeTime', label: 'Close Time' },
+  { value: 'costBasis', label: 'Cost Basis' },
+  {
+    value: 'loan',
+    label: 'Loan',
+    tooltip: 'Outstanding loan amount on this position',
+  },
+  { value: 'dayPriceChange', label: '1d Price' },
+  { value: 'volume24h', label: '1d Volume' },
+  { value: 'liquidity', label: 'Liquidity' },
+  {
+    value: 'priceDiff',
+    label: 'Last Trade ∆',
+    tooltip: 'Percent change in market probability since your last trade',
+  },
+]
 
 function BetsTable(props: {
   contracts: MarketContract[]
@@ -584,8 +536,7 @@ function BetsTable(props: {
     closeTime: (c) =>
       // This is in fact the intuitive sort direction.
       -1 * (c.resolutionTime ?? c.closeTime ?? Infinity),
-    dayPctChange: (c) =>
-      -(metricsByContractId[c.id].from?.day.profitPercent ?? 0),
+    dayPctChange: (c) => -(metricsByContractId[c.id].from?.day.profitPercent ?? 0),
     costBasis: (c) => -(metricsByContractId[c.id].invested ?? 0),
     loan: (c) => -(metricsByContractId[c.id].loan ?? 0),
     prob: (c) => -(getSortProb(c) ?? 0),
@@ -641,9 +592,7 @@ function BetsTable(props: {
 
   const setNewExpandedId = (id: string) => {
     setExpandedIds((oldIds) =>
-      oldIds.includes(id)
-        ? oldIds.filter((oldId) => oldId !== id)
-        : [...oldIds, id]
+      oldIds.includes(id) ? oldIds.filter((oldId) => oldId !== id) : [...oldIds, id]
     )
   }
 
@@ -680,9 +629,7 @@ function BetsTable(props: {
                         if (isSelected) {
                           if (visibleColumns.length > 1) {
                             // Always keep at least one column
-                            setVisibleColumns(
-                              visibleColumns.filter((c) => c !== column.value)
-                            )
+                            setVisibleColumns(visibleColumns.filter((c) => c !== column.value))
                           }
                         } else {
                           setVisibleColumns([...visibleColumns, column.value])
@@ -690,9 +637,7 @@ function BetsTable(props: {
                       }}
                     >
                       {column.label}
-                      {isSelected && (
-                        <span className="text-primary-600 ml-2">✓</span>
-                      )}
+                      {isSelected && <span className="text-primary-600 ml-2">✓</span>}
                     </button>
                   )
                 }}
@@ -723,20 +668,14 @@ function BetsTable(props: {
               const closeDate = contract.resolutionTime ?? contract.closeTime
               const resolvedAnswer = isMultiCpmm(contract)
                 ? contract.answers.find(
-                    (a) =>
-                      a.id === contract.resolution ||
-                      (contract.resolutions?.[a.id] ?? 0) >= 99
+                    (a) => a.id === contract.resolution || (contract.resolutions?.[a.id] ?? 0) >= 99
                   )
                 : undefined
 
-              const maxOutcome =
-                metricsByContractId[contract.id].maxSharesOutcome
+              const maxOutcome = metricsByContractId[contract.id].maxSharesOutcome
 
               return (
-                <div
-                  key={contract.id + 'bets-table-row'}
-                  className="group w-full cursor-pointer"
-                >
+                <div key={contract.id + 'bets-table-row'} className="group w-full cursor-pointer">
                   <div
                     className="flex w-full"
                     role="button"
@@ -774,9 +713,8 @@ function BetsTable(props: {
                         {contract.isResolved ? (
                           <span className="text-ink-800 mr-1 inline-flex">
                             {contract.outcomeType === 'MULTIPLE_CHOICE' ? (
-                              Object.values(contract.resolutions ?? {}).filter(
-                                (r) => r > 1
-                              ).length > 1 || contract.resolution === 'MKT' ? (
+                              Object.values(contract.resolutions ?? {}).filter((r) => r > 1)
+                                .length > 1 || contract.resolution === 'MKT' ? (
                                 <span>MULTI</span>
                               ) : contract.resolution === 'CANCEL' ? (
                                 <BinaryOutcomeLabel outcome="CANCEL" />
@@ -785,9 +723,7 @@ function BetsTable(props: {
                                   answerText={resolvedAnswer.text}
                                   resolution={contract.resolution ?? ''}
                                   truncate="long"
-                                  answerClassName={
-                                    'font-semibold text-base-400 !break-normal'
-                                  }
+                                  answerClassName={'font-semibold text-base-400 !break-normal'}
                                 />
                               ) : null
                             ) : (
@@ -822,16 +758,9 @@ function BetsTable(props: {
                     </div>
 
                     {/* Data cells container */}
-                    <div
-                      className={clsx(
-                        'flex justify-end',
-                        !isDesktop && 'flex-grow'
-                      )}
-                    >
+                    <div className={clsx('flex justify-end', !isDesktop && 'flex-grow')}>
                       {availableColumns
-                        .filter((column) =>
-                          visibleColumns.includes(column.value)
-                        )
+                        .filter((column) => visibleColumns.includes(column.value))
                         .map(({ value }) => (
                           <div
                             key={value}
@@ -853,9 +782,7 @@ function BetsTable(props: {
                                     <div
                                       className={clsx(
                                         'text-sm font-semibold',
-                                        metric.profit > 0
-                                          ? 'text-teal-500'
-                                          : 'text-ink-500'
+                                        metric.profit > 0 ? 'text-teal-500' : 'text-ink-500'
                                       )}
                                     >
                                       <Tooltip
@@ -885,9 +812,7 @@ function BetsTable(props: {
                                 <div
                                   className={clsx(
                                     'font-semibold',
-                                    metric.profitPercent > 0
-                                      ? 'text-teal-500'
-                                      : 'text-ink-600'
+                                    metric.profitPercent > 0 ? 'text-teal-500' : 'text-ink-600'
                                   )}
                                 >
                                   {formatWithToken({
@@ -899,9 +824,7 @@ function BetsTable(props: {
                                   <div
                                     className={clsx(
                                       'text-sm font-semibold',
-                                      metric.profitPercent > 0
-                                        ? 'text-teal-500'
-                                        : 'text-ink-500'
+                                      metric.profitPercent > 0 ? 'text-teal-500' : 'text-ink-500'
                                     )}
                                   >
                                     <span
@@ -923,9 +846,7 @@ function BetsTable(props: {
                               <div
                                 className={clsx(
                                   ' font-semibold',
-                                  metric.profitPercent > 0
-                                    ? 'text-teal-500'
-                                    : 'text-ink-600'
+                                  metric.profitPercent > 0 ? 'text-teal-500' : 'text-ink-600'
                                 )}
                               >
                                 {metric.profitPercent > 0 ? '+' : ''}
@@ -952,19 +873,13 @@ function BetsTable(props: {
                                     <span
                                       className={clsx(
                                         'ml-1 rounded-full px-1.5 py-0.5 text-xs',
-                                        (metric.from?.day.profitPercent ?? 0) >
-                                          0
+                                        (metric.from?.day.profitPercent ?? 0) > 0
                                           ? 'bg-teal-100 text-teal-800'
                                           : 'bg-canvas-50 text-ink-600'
                                       )}
                                     >
-                                      {(metric.from?.day.profitPercent ?? 0) > 0
-                                        ? '+'
-                                        : ''}
-                                      {(
-                                        metric.from?.day.profitPercent ?? 0
-                                      ).toFixed(0)}
-                                      %
+                                      {(metric.from?.day.profitPercent ?? 0) > 0 ? '+' : ''}
+                                      {(metric.from?.day.profitPercent ?? 0).toFixed(0)}%
                                     </span>
                                   </div>
                                 )}
@@ -994,13 +909,8 @@ function BetsTable(props: {
                                         : 'bg-canvas-50 text-ink-600'
                                     )}
                                   >
-                                    {(metric.from?.week.profitPercent ?? 0) > 0
-                                      ? '+'
-                                      : ''}
-                                    {(
-                                      metric.from?.week.profitPercent ?? 0
-                                    ).toFixed(0)}
-                                    %
+                                    {(metric.from?.week.profitPercent ?? 0) > 0 ? '+' : ''}
+                                    {(metric.from?.week.profitPercent ?? 0).toFixed(0)}%
                                   </span>
                                 </div>
                               </>
@@ -1009,9 +919,7 @@ function BetsTable(props: {
                               <>
                                 <div className="text-ink-900 font-semibold">
                                   {formatWithToken({
-                                    amount: sum(
-                                      Object.values(metric.totalShares)
-                                    ),
+                                    amount: sum(Object.values(metric.totalShares)),
                                     token: contract.token,
                                   }).replace('-', '')}
                                 </div>
@@ -1045,8 +953,8 @@ function BetsTable(props: {
                                   {contract.isResolved
                                     ? 'Resolved'
                                     : closeDate && closeDate < Date.now()
-                                    ? 'Closed'
-                                    : ''}
+                                      ? 'Closed'
+                                      : ''}
                                 </div>
                               </>
                             )}
@@ -1059,10 +967,7 @@ function BetsTable(props: {
                                     : 'text-ink-600'
                                 )}
                               >
-                                {(metric.from?.day.profitPercent ?? 0).toFixed(
-                                  1
-                                )}
-                                %
+                                {(metric.from?.day.profitPercent ?? 0).toFixed(1)}%
                               </div>
                             )}
                             {value === 'costBasis' && (
@@ -1076,9 +981,7 @@ function BetsTable(props: {
                             {value === 'loan' && (
                               <div className="text-ink-900 font-semibold">
                                 {formatWithToken({
-                                  amount:
-                                    (metric.loan ?? 0) +
-                                    (metric.marginLoan ?? 0),
+                                  amount: (metric.loan ?? 0) + (metric.marginLoan ?? 0),
                                   token: contract.token,
                                 })}
                               </div>
@@ -1088,9 +991,7 @@ function BetsTable(props: {
                                 {contract.mechanism === 'cpmm-1' ? (
                                   <span>
                                     {contract.probChanges.day > 0 ? '+' : ''}
-                                    {(contract.probChanges.day * 100).toFixed(
-                                      1
-                                    )}
+                                    {(contract.probChanges.day * 100).toFixed(1)}
                                   </span>
                                 ) : (
                                   <span className="text-ink-600">-</span>
@@ -1109,20 +1010,10 @@ function BetsTable(props: {
                               (() => {
                                 const lastProb = metric.lastProb
                                 const currentProb =
-                                  contract.mechanism === 'cpmm-1'
-                                    ? contract.prob
-                                    : null
+                                  contract.mechanism === 'cpmm-1' ? contract.prob : null
                                 const maxOutcome = getMaxSharesOutcome(metric)
-                                if (
-                                  !lastProb ||
-                                  currentProb === null ||
-                                  !maxOutcome
-                                ) {
-                                  return (
-                                    <span className="text-ink-400 text-xs">
-                                      --
-                                    </span>
-                                  )
+                                if (!lastProb || currentProb === null || !maxOutcome) {
+                                  return <span className="text-ink-400 text-xs">--</span>
                                 }
 
                                 let userPrice: number
@@ -1135,11 +1026,7 @@ function BetsTable(props: {
                                   userPrice = 1 - lastProb
                                   currentPrice = 1 - currentProb
                                 } else {
-                                  return (
-                                    <span className="text-ink-400 text-xs">
-                                      --
-                                    </span>
-                                  )
+                                  return <span className="text-ink-400 text-xs">--</span>
                                 }
 
                                 const changeSinceLastTrade =
@@ -1152,15 +1039,12 @@ function BetsTable(props: {
                                       changeSinceLastTrade < 0
                                         ? 'text-teal-500'
                                         : changeSinceLastTrade > 0
-                                        ? 'text-scarlet-500'
-                                        : 'text-ink-600'
+                                          ? 'text-scarlet-500'
+                                          : 'text-ink-600'
                                     )}
                                   >
                                     {changeSinceLastTrade < 0 ? '' : '-'}
-                                    {changeSinceLastTrade
-                                      .toFixed(0)
-                                      .replace('-', '+')}
-                                    %
+                                    {changeSinceLastTrade.toFixed(0).replace('-', '+')}%
                                   </div>
                                 )
                               })()}
@@ -1173,9 +1057,7 @@ function BetsTable(props: {
                           <ChevronDownIcon
                             className={clsx(
                               'text-ink-500 h-4 w-4 transition-transform',
-                              expandedIds.includes(contract.id)
-                                ? 'rotate-180'
-                                : ''
+                              expandedIds.includes(contract.id) ? 'rotate-180' : ''
                             )}
                           />
                         </div>
@@ -1200,9 +1082,7 @@ function BetsTable(props: {
             })}
           </div>
 
-          <LoadMoreUntilNotVisible
-            loadMore={() => Promise.resolve(loadMore())}
-          />
+          <LoadMoreUntilNotVisible loadMore={() => Promise.resolve(loadMore())} />
         </div>
       </div>
     </div>
@@ -1257,11 +1137,7 @@ const ExpandedBetRow = (props: {
       {contract.mechanism === 'cpmm-1' && limitBets.length > 0 && (
         <div className="max-w-md">
           <div className=" font-semibold">Limit orders</div>
-          <OrderTable
-            contract={contract}
-            limitBets={limitBets}
-            isYou={areYourBets}
-          />
+          <OrderTable contract={contract} limitBets={limitBets} isYou={areYourBets} />
           <div className="font-semibold">Bets</div>
         </div>
       )}
@@ -1322,12 +1198,7 @@ function BetsTableHeaders(props: {
       </div>
 
       {/* Data columns headers container */}
-      <div
-        className={clsx(
-          'flex items-center justify-end',
-          !isDesktop && 'flex-grow'
-        )}
-      >
+      <div className={clsx('flex items-center justify-end', !isDesktop && 'flex-grow')}>
         {availableColumns
           .filter((column) => visibleColumns.includes(column.value))
           .map((column) => {

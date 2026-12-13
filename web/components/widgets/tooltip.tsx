@@ -75,12 +75,7 @@ export function Tooltip({
     onOpenChange: setOpen,
     whileElementsMounted: autoUpdate,
     placement,
-    middleware: [
-      offset(8),
-      flip(),
-      shift({ padding: 4 }),
-      arrow({ element: arrowRef }),
-    ],
+    middleware: [offset(8), flip(), shift({ padding: 4 }), arrow({ element: arrowRef })],
   })
 
   const { x: arrowX, y: arrowY } = middlewareData.arrow ?? {}
@@ -273,14 +268,12 @@ function DashboardTooltip({
       }
 
       // Position based on actual placement or default to top
-      const placementFn =
-        positionByPlacement[actualPlacement] || positionByPlacement.top
+      const placementFn = positionByPlacement[actualPlacement] || positionByPlacement.top
       placementFn()
 
       // Fine-tune horizontal position if needed (without changing the placement)
       if (left < 10) {
-        const isVertical =
-          actualPlacement === 'top' || actualPlacement === 'bottom'
+        const isVertical = actualPlacement === 'top' || actualPlacement === 'bottom'
         left = 10
 
         if (isVertical) {
@@ -290,8 +283,7 @@ function DashboardTooltip({
           }
         }
       } else if (left + tooltipWidth > viewportWidth - 10) {
-        const isVertical =
-          actualPlacement === 'top' || actualPlacement === 'bottom'
+        const isVertical = actualPlacement === 'top' || actualPlacement === 'bottom'
         left = viewportWidth - tooltipWidth - 10
 
         if (isVertical) {
@@ -304,8 +296,7 @@ function DashboardTooltip({
 
       // Fine-tune vertical position if needed (without changing the placement)
       if (top < 10) {
-        const isHorizontal =
-          actualPlacement === 'left' || actualPlacement === 'right'
+        const isHorizontal = actualPlacement === 'left' || actualPlacement === 'right'
         top = 10
 
         if (isHorizontal) {
@@ -315,8 +306,7 @@ function DashboardTooltip({
           }
         }
       } else if (top + tooltipHeight > viewportHeight - 10) {
-        const isHorizontal =
-          actualPlacement === 'left' || actualPlacement === 'right'
+        const isHorizontal = actualPlacement === 'left' || actualPlacement === 'right'
         top = viewportHeight - tooltipHeight - 10
 
         if (isHorizontal) {

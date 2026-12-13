@@ -139,5 +139,4 @@ export const isBonusBlocked = (user: Pick<User, 'bonusEligibility'>) =>
   user.bonusEligibility === 'ineligible'
 
 // Full bonus/perk access: every account that hasn't been bonus-blocked.
-export const hasFullBonusAccess = (user: Pick<User, 'bonusEligibility'>) =>
-  !isBonusBlocked(user)
+export const hasFullBonusAccess = (user: Pick<User, 'bonusEligibility'>) => !isBonusBlocked(user)

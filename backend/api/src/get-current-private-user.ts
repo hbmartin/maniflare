@@ -1,10 +1,7 @@
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIError, APIHandler } from './helpers/endpoint'
 
-export const getCurrentPrivateUser: APIHandler<'me/private'> = async (
-  _,
-  auth
-) => {
+export const getCurrentPrivateUser: APIHandler<'me/private'> = async (_, auth) => {
   const pg = createSupabaseDirectClient()
   const privateUser = await pg.oneOrNone(
     `select data from private_users

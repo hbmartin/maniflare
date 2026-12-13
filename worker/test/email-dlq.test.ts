@@ -1,9 +1,4 @@
-import {
-  createExecutionContext,
-  createMessageBatch,
-  env,
-  getQueueResult,
-} from 'cloudflare:test'
+import { createExecutionContext, createMessageBatch, env, getQueueResult } from 'cloudflare:test'
 import { expect, it } from 'vitest'
 
 import type { Env } from 'shared/runtime/env'
@@ -29,8 +24,7 @@ async function readSinkBodies() {
 it('preserves malformed bodies through the dead-letter queue binding', async () => {
   // Wait for this run's unrelated null before sending its fixtures. Count
   // nulls, since the sink keeps what earlier runs sent.
-  const countNulls = async () =>
-    (await readSinkBodies()).filter((body) => body === null).length
+  const countNulls = async () => (await readSinkBodies()).filter((body) => body === null).length
   const nullsBefore = await countNulls()
   await env.EMAIL_DEAD_LETTERS.send(null, { contentType: 'json' })
   await expect.poll(countNulls).toBeGreaterThan(nullsBefore)
@@ -53,9 +47,7 @@ it('preserves malformed bodies through the dead-letter queue binding', async () 
   // JSON takes 128,001 bytes, so this goes as V8. It checks that numeric keys
   // survive the round trip; send.test.ts checks which encoding is chosen.
   const numericKeys = {
-    ...Object.fromEntries(
-      Array.from({ length: 6_200 }, (_, i) => [1_000_000_000 + i, 0])
-    ),
+    ...Object.fromEntries(Array.from({ length: 6_200 }, (_, i) => [1_000_000_000 + i, 0])),
     detail: run.padEnd(34_986, 'a') + 'Ā',
   }
   const timestamp = new Date()
@@ -87,8 +79,7 @@ it('preserves malformed bodies through the dead-letter queue binding', async () 
       const bodies = await readSinkBodies()
       return {
         array: bodies.find(
-          (body) =>
-            body !== null && typeof body === 'object' && body.diagnostic === run
+          (body) => body !== null && typeof body === 'object' && body.diagnostic === run
         ),
         receivedLargeBody: bodies.some(
           (body) =>
@@ -101,10 +92,7 @@ it('preserves malformed bodies through the dead-letter queue binding', async () 
         receivedMixedWidthText: bodies.includes(mixedWidthText),
         receivedNearLimitText: bodies.includes(nearLimitText),
         numericKeys: bodies.find(
-          (body) =>
-            body !== null &&
-            typeof body === 'object' &&
-            body.detail === numericKeys.detail
+          (body) => body !== null && typeof body === 'object' && body.detail === numericKeys.detail
         ),
       }
     })
@@ -149,9 +137,7 @@ it.each(['local queue', 'Workerd Uint8Array'])(
       .poll(
         async () => {
           const bodies = await readSinkBodies()
-          return bodies.filter(
-            (body) => body !== null && typeof body === 'object' && body.sha256
-          )
+          return bodies.filter((body) => body !== null && typeof body === 'object' && body.sha256)
         },
         { timeout: 10_000 }
       )

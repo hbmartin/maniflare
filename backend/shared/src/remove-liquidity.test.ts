@@ -1,9 +1,7 @@
 import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest'
 
 vi.mock('api/helpers/endpoint', async () => ({
-  APIError: (
-    await vi.importActual<typeof import('common/api/utils')>('common/api/utils')
-  ).APIError,
+  APIError: (await vi.importActual<typeof import('common/api/utils')>('common/api/utils')).APIError,
 }))
 vi.mock('api/helpers/rate-limit', () => ({
   onlyUsersWhoCanPerformAction: (_action: string, handler: unknown) => handler,
@@ -14,9 +12,7 @@ vi.mock('shared/supabase/init', async (importOriginal) => ({
 }))
 // Spies that run the real code, for what a case says is never done.
 vi.mock('shared/supabase/answers', async (importOriginal) => {
-  const actual = await importOriginal<
-    typeof import('shared/supabase/answers')
-  >()
+  const actual = await importOriginal<typeof import('shared/supabase/answers')>()
   return { ...actual, updateAnswers: vi.fn(actual.updateAnswers) }
 })
 vi.mock('shared/txn/run-txn', async (importOriginal) => {
@@ -40,10 +36,7 @@ import { AuthedUser } from 'api/helpers/endpoint'
 import { CPMMContract } from 'common/contract'
 import type { ContractFlags } from 'shared/test/contract-flags'
 import { LiquidityProvision } from 'common/liquidity-provision'
-import {
-  getLiquidityPoolPayouts,
-  getMultiLiquidityPoolPayouts,
-} from 'common/payouts-fixed'
+import { getLiquidityPoolPayouts, getMultiLiquidityPoolPayouts } from 'common/payouts-fixed'
 import { Answer } from 'common/answer'
 import { removeUndefinedProps } from 'common/util/object'
 import { createLiquidityReturnedNotifications } from 'shared/notifications/create-liquidity-returned-notifications'
@@ -79,11 +72,7 @@ import {
 // into the same values, with the payments it made and the provisions it
 // wrote.
 
-const lp = (
-  userId: string,
-  amount: number,
-  id: string
-): LiquidityProvision => ({
+const lp = (userId: string, amount: number, id: string): LiquidityProvision => ({
   id,
   userId,
   amount,
@@ -105,8 +94,7 @@ let afterSeed: ((t: TestDatabase) => void) | undefined
 let t: TestDatabase
 
 // Whether the last withdrawal sent any write to the database.
-const wrote = () =>
-  t.calls.flat().some((sql) => /^\s*(insert|update|delete)\b/i.test(sql))
+const wrote = () => t.calls.flat().some((sql) => /^\s*(insert|update|delete)\b/i.test(sql))
 
 const synced = async <T>(uid: string, fn: () => Promise<T>) => {
   t = testDatabase()
@@ -148,12 +136,9 @@ const synced = async <T>(uid: string, fn: () => Promise<T>) => {
 // The switches, set per test and put back as committed after: LP shares
 // (off, and no row carrying them: as branch A withdrew), and the pool path
 // of linked markets.
-const flags = vi.hoisted(() => ({} as ContractFlags))
+const flags = vi.hoisted(() => ({}) as ContractFlags)
 vi.mock('common/contract', async (importOriginal) =>
-  (await import('shared/test/contract-flags')).settableFlags(
-    await importOriginal(),
-    flags
-  )
+  (await import('shared/test/contract-flags')).settableFlags(await importOriginal(), flags)
 )
 const committedPoolSwitch = flags.LINKED_MULTI_POOL_WITHDRAWAL_ENABLED
 const committedUnits = flags.LP_UNITS_ENABLED
@@ -170,11 +155,7 @@ afterAll(() => {
 
 const invoke = async (amount: number, uid = 'alice') => {
   const response = await synced(uid, () =>
-    removeLiquidity(
-      { contractId: 'market', amount },
-      { uid } as AuthedUser,
-      {} as Request
-    )
+    removeLiquidity({ contractId: 'market', amount }, { uid } as AuthedUser, {} as Request)
   )
   if (!('result' in response)) throw new Error('Missing continuation response')
   return response
@@ -238,9 +219,7 @@ describeSqlite('removing liquidity', () => {
         'carol',
       ])
       expect(payments).toHaveLength(3)
-      expect(
-        payments.reduce((total, payment) => total + payment.amount, 0)
-      ).toBeCloseTo(amount, 10)
+      expect(payments.reduce((total, payment) => total + payment.amount, 0)).toBeCloseTo(amount, 10)
       for (const provision of inserted) {
         expect(payments).toContainEqual({
           fromType: 'CONTRACT',
@@ -251,13 +230,12 @@ describeSqlite('removing liquidity', () => {
           category: 'REMOVE_SUBSIDY',
           token: 'M$',
         })
-        expect(provision.withdrawnBy).toBe(
-          provision.userId === 'alice' ? undefined : 'alice'
-        )
+        expect(provision.withdrawnBy).toBe(provision.userId === 'alice' ? undefined : 'alice')
         for (const outcome of ['YES', 'NO'] as const) {
-          expect(
-            payouts(outcome)[provision.userId] - provision.amount
-          ).toBeCloseTo(before[outcome][provision.userId], 8)
+          expect(payouts(outcome)[provision.userId] - provision.amount).toBeCloseTo(
+            before[outcome][provision.userId],
+            8
+          )
         }
       }
       expect(contract.totalLiquidity).toBe(initialTotal - amount)
@@ -268,11 +246,7 @@ describeSqlite('removing liquidity', () => {
       expect(broadcastNewSubsidy).not.toHaveBeenCalled()
       expect(createLiquidityReturnedNotifications).not.toHaveBeenCalled()
       await response.continue?.()
-      expect(broadcastNewSubsidy).toHaveBeenCalledWith(
-        'market',
-        'public',
-        -amount
-      )
+      expect(broadcastNewSubsidy).toHaveBeenCalledWith('market', 'public', -amount)
       expect(createLiquidityReturnedNotifications).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'market' }),
         expect.objectContaining({ id: 'alice' }),
@@ -290,17 +264,12 @@ describeSqlite('removing liquidity', () => {
         .filter((payment) => payment.toId === userId)
         .reduce((total, payment) => total + payment.amount, 0)
       for (const outcome of ['YES', 'NO'] as const)
-        expect(payouts(outcome)[userId] + paid).toBeCloseTo(
-          before[outcome][userId],
-          8
-        )
+        expect(payouts(outcome)[userId] + paid).toBeCloseTo(before[outcome][userId], 8)
     }
     expect(payments).toHaveLength(12)
-    expect(
-      payments.every(
-        (payment) => Number.isFinite(payment.amount) && payment.amount > 0
-      )
-    ).toBe(true)
+    expect(payments.every((payment) => Number.isFinite(payment.amount) && payment.amount > 0)).toBe(
+      true
+    )
   })
 
   it.each([
@@ -313,29 +282,24 @@ describeSqlite('removing liquidity', () => {
     'whole contribution',
     'above contribution',
     'pool floor',
-  ])(
-    'rejects %s without recording a payment or provision',
-    async (scenario) => {
-      let uid = 'alice'
-      let amount = 300
-      if (scenario === 'resolved') contract.isResolved = true
-      if (scenario === 'deleted') contract.deleted = true
-      if (scenario === 'other mechanism')
-        Object.assign(contract, { mechanism: 'cpmm-multi-2' })
-      if (scenario === 'non-creator') uid = 'bob'
-      if (scenario === 'zero caller') liquidities.push(lp('alice', -1000, 'aw'))
-      if (scenario === 'negative caller')
-        liquidities.push(lp('alice', -1100, 'aw'))
-      if (scenario === 'whole contribution') amount = 6000
-      if (scenario === 'above contribution') amount = 6001
-      if (scenario === 'pool floor') amount = 1201
-      await expect(invoke(amount, uid)).rejects.toMatchObject({ code: 403 })
-      expect(payments).toHaveLength(0)
-      expect(inserted).toHaveLength(0)
-      expect(wrote()).toBe(false)
-      expect(createLiquidityReturnedNotifications).not.toHaveBeenCalled()
-    }
-  )
+  ])('rejects %s without recording a payment or provision', async (scenario) => {
+    let uid = 'alice'
+    let amount = 300
+    if (scenario === 'resolved') contract.isResolved = true
+    if (scenario === 'deleted') contract.deleted = true
+    if (scenario === 'other mechanism') Object.assign(contract, { mechanism: 'cpmm-multi-2' })
+    if (scenario === 'non-creator') uid = 'bob'
+    if (scenario === 'zero caller') liquidities.push(lp('alice', -1000, 'aw'))
+    if (scenario === 'negative caller') liquidities.push(lp('alice', -1100, 'aw'))
+    if (scenario === 'whole contribution') amount = 6000
+    if (scenario === 'above contribution') amount = 6001
+    if (scenario === 'pool floor') amount = 1201
+    await expect(invoke(amount, uid)).rejects.toMatchObject({ code: 403 })
+    expect(payments).toHaveLength(0)
+    expect(inserted).toHaveLength(0)
+    expect(wrote()).toBe(false)
+    expect(createLiquidityReturnedNotifications).not.toHaveBeenCalled()
+  })
 
   it('announces nothing when a credit fails', async () => {
     vi.mocked(runTxns).mockRejectedValueOnce(new Error('failed'))
@@ -384,14 +348,8 @@ describeSqlite('removing liquidity', () => {
     const before = getCpmmLiquidityPoolWeights(liquidities)
     await invoke(6200.999999999998)
     const fraction = 6200.999999999998 / 20000
-    expect(inserted.find((r) => r.userId === 'alice')?.shares).toBeCloseTo(
-      -2560.4 * fraction,
-      9
-    )
-    expect(inserted.find((r) => r.userId === 'bob')?.shares).toBeCloseTo(
-      -3640.6 * fraction,
-      9
-    )
+    expect(inserted.find((r) => r.userId === 'alice')?.shares).toBeCloseTo(-2560.4 * fraction, 9)
+    expect(inserted.find((r) => r.userId === 'bob')?.shares).toBeCloseTo(-3640.6 * fraction, 9)
     const after = getCpmmLiquidityPoolWeights(liquidities)
     expect(after.alice).toBeCloseTo(before.alice, 12)
     expect(after.bob).toBeCloseTo(before.bob, 12)
@@ -416,11 +374,7 @@ describeSqlite('removing liquidity', () => {
     expect(wrote()).toBe(false)
     // The amount it names goes through.
     const message = await refusal.catch((e: Error) => e.message)
-    const most = Number(
-      (message as string)
-        .match(/at most \D*([\d,.]+) can/)![1]
-        .replace(/,/g, '')
-    )
+    const most = Number((message as string).match(/at most \D*([\d,.]+) can/)![1].replace(/,/g, ''))
     expect(most).toBeGreaterThan(9.9e7)
     expect(most).toBeLessThan(1e8)
     await invoke(most)
@@ -456,19 +410,15 @@ describeSqlite('removing liquidity', () => {
     await invoke(10000)
     // Each is paid back exactly what they put in, out of the pool, which
     // gives up that and no more: it ends deeper than asked.
-    expect(Object.fromEntries(payments.map((p) => [p.toId, p.amount]))).toEqual(
-      {
-        alice: 2560.4,
-        bob: 3640.6,
-      }
-    )
+    expect(Object.fromEntries(payments.map((p) => [p.toId, p.amount]))).toEqual({
+      alice: 2560.4,
+      bob: 3640.6,
+    })
     expect(contract.pool.YES).toBeCloseTo(20000 - 6201, 9)
     expect(contract.pool.NO).toBeCloseTo(20000 - 6201, 9)
     for (const id of ['alice', 'bob'])
       expect(
-        liquidities
-          .filter((l) => l.userId === id)
-          .reduce((t, l) => t + l.amount, 0)
+        liquidities.filter((l) => l.userId === id).reduce((t, l) => t + l.amount, 0)
       ).toBeCloseTo(0, 9)
     // They burned the shares what they were paid is worth, Ṁ20,000 / 6,201
     // a share, so their shares of what is left stay as they were.
@@ -528,9 +478,7 @@ describeSqlite('removing liquidity', () => {
     expect(before.alice).toBeCloseTo(1.0005, 12)
     await invoke(1)
     const back = payments.find((p) => p.toId === 'alice')!.amount
-    expect(Math.abs(payouts('YES').alice + back - before.alice)).toBeLessThan(
-      1e-12
-    )
+    expect(Math.abs(payouts('YES').alice + back - before.alice)).toBeLessThan(1e-12)
   })
 
   it("keeps every payout beside a provider whose rows nearly cancel, in any order they're read", async () => {
@@ -556,9 +504,7 @@ describeSqlite('removing liquidity', () => {
       liquidities = order
       for (const outcome of ['YES', 'NO'] as const)
         for (const id of ['alice', 'bob'])
-          expect(
-            Math.abs(payouts(outcome)[id] + back(id) - before[outcome][id])
-          ).toBeLessThan(1e-4)
+          expect(Math.abs(payouts(outcome)[id] + back(id) - before[outcome][id])).toBeLessThan(1e-4)
     }
   })
 
@@ -572,11 +518,7 @@ describeSqlite('removing liquidity', () => {
     contract.totalLiquidity = 2000
     liquidities = [lp('alice', 1000, 'a'), lp('bob', 1000, 'b')]
     await invoke(1899.6)
-    const value = getCpmmPoolValue(
-      contract.pool,
-      contract.p,
-      contract.subsidyPool
-    )
+    const value = getCpmmPoolValue(contract.pool, contract.p, contract.subsidyPool)
     liquidities.push({
       ...lp('bob', 1000, 'b2'),
       shares: getNewLiquidityShares(liquidities, 1000, value),
@@ -594,10 +536,7 @@ describeSqlite('removing liquidity', () => {
     const bobShares = liquidities
       .filter((l) => l.userId === 'bob')
       .reduce((t, l) => t + (l.shares ?? l.amount), 0)
-    const allShares = liquidities.reduce(
-      (t, l) => t + (l.shares ?? l.amount),
-      0
-    )
+    const allShares = liquidities.reduce((t, l) => t + (l.shares ?? l.amount), 0)
     expect(bobBack).toBeCloseTo((1000 * bobShares) / allShares, 6)
     expect(bobBack).toBeGreaterThan(950)
   })
@@ -607,11 +546,7 @@ describeSqlite('removing liquidity', () => {
     // the old rule wanted kept, so nothing could come out (the second
     // reviewer's).
     contract.subsidyPool = 1000
-    liquidities = [
-      lp('a', 1000, 'a1'),
-      lp('a', -999.9, 'a2'),
-      lp('alice', 1000, 'b'),
-    ]
+    liquidities = [lp('a', 1000, 'a1'), lp('a', -999.9, 'a2'), lp('alice', 1000, 'b')]
     await invoke(1)
     expect(payments.map((p) => p.toId).sort()).toEqual(['a', 'alice'])
   })
@@ -714,12 +649,8 @@ describeSqlite('removing liquidity', () => {
       expect(contract.subsidyPool).toBe(100)
       expect(contract.totalLiquidity).toBe(5500)
       // The answers' pools and their own pending subsidy are untouched.
-      expect(linked().answers).toEqual(
-        oldAnswers.map((a) => expect.objectContaining(a))
-      )
-      expect(
-        payments.reduce((total, payment) => total + payment.amount, 0)
-      ).toBeCloseTo(300, 10)
+      expect(linked().answers).toEqual(oldAnswers.map((a) => expect.objectContaining(a)))
+      expect(payments.reduce((total, payment) => total + payment.amount, 0)).toBeCloseTo(300, 10)
       scenarios.forEach((resolutions, i) => {
         const after = payoutsFor(resolutions)
         for (const { toId, amount } of payments)
@@ -757,15 +688,14 @@ describeSqlite('removing liquidity', () => {
       expect(contract.subsidyPool).toBe(0)
       expect(contract.totalLiquidity).toBe(4800)
       linked().answers.forEach((a, i) => {
-        expect(
-          getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p)
-        ).toBeCloseTo(probsBefore[i], 9)
+        expect(getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p)).toBeCloseTo(
+          probsBefore[i],
+          9
+        )
         expect(a.prob).toBeCloseTo(probsBefore[i], 9)
         // Every answer's pending liquidity came out first, with the market's.
         expect(a.subsidyPool).toBe(0)
-        expect(a.totalLiquidity).toBe(
-          answers[i].totalLiquidity - answers[i].subsidyPool
-        )
+        expect(a.totalLiquidity).toBe(answers[i].totalLiquidity - answers[i].subsidyPool)
       })
       scenarios.forEach((resolutions, i) => {
         const after = payoutsFor(resolutions)
@@ -778,9 +708,7 @@ describeSqlite('removing liquidity', () => {
       expect(broadcastUpdatedAnswers).toHaveBeenCalledWith(
         'market',
         expect.arrayContaining(
-          answers.map(({ id }) =>
-            expect.objectContaining({ id, poolYes: expect.any(Number) })
-          )
+          answers.map(({ id }) => expect.objectContaining({ id, poolYes: expect.any(Number) }))
         )
       )
     })
@@ -805,18 +733,13 @@ describeSqlite('removing liquidity', () => {
       setUnits(true)
       const refusal = invoke(1251)
       await expect(refusal).rejects.toMatchObject({ code: 403 })
-      await expect(refusal).rejects.toThrow(
-        /at most \D*1250\.00 can be withdrawn/
-      )
+      await expect(refusal).rejects.toThrow(/at most \D*1250\.00 can be withdrawn/)
       expect(payments).toHaveLength(0)
       expect(updateAnswers).not.toHaveBeenCalled()
       expect(wrote()).toBe(false)
       // The amount named goes through, taking c's NO side to the floor.
       await invoke(1250)
-      expect(linked().answers.find((a) => a.id === 'c')!.poolNo).toBeCloseTo(
-        100,
-        6
-      )
+      expect(linked().answers.find((a) => a.id === 'c')!.poolNo).toBeCloseTo(100, 6)
     })
 
     it('keeps a provider with a sliver whole: resolution pays their share however small', async () => {
@@ -860,9 +783,7 @@ describeSqlite('removing liquidity', () => {
       const after = [payoutsFor({ a: 1 }), payoutsFor({ b: 1 })]
       after.forEach((payouts, i) => {
         for (const id of ['alice', 'bob'])
-          expect(Math.abs(payouts[id] + back(id) - before[i][id])).toBeLessThan(
-            1e-4
-          )
+          expect(Math.abs(payouts[id] + back(id) - before[i][id])).toBeLessThan(1e-4)
       })
     })
 
@@ -888,10 +809,7 @@ describeSqlite('removing liquidity', () => {
           },
         ],
       })
-      liquidities = [
-        lp('alice', 17.65649068634957, 'a'),
-        lp('bob', 47.280566431581974, 'b'),
-      ]
+      liquidities = [lp('alice', 17.65649068634957, 'a'), lp('bob', 47.280566431581974, 'b')]
       await expect(invoke(64.65)).rejects.toMatchObject({ code: 403 })
       expect(payments).toHaveLength(0)
       expect(updateAnswers).not.toHaveBeenCalled()
@@ -900,11 +818,7 @@ describeSqlite('removing liquidity', () => {
 
     it.each([
       ['a resolved answer', 100, { resolvedAnswer: true }],
-      [
-        'answers that need not sum to one',
-        100,
-        { shouldAnswersSumToOne: false },
-      ],
+      ['answers that need not sum to one', 100, { shouldAnswersSumToOne: false }],
       ['cpmm-multi-1', 100, { mechanism: 'cpmm-multi-1' }],
       ['a numeric market', 100, { outcomeType: 'NUMBER' }],
     ])(
@@ -931,10 +845,7 @@ describeSqlite('removing liquidity', () => {
       contract.pool = { YES: 1000, NO: 1000 }
       contract.subsidyPool = 300
       contract.totalLiquidity = 1300
-      liquidities = [
-        lp('alice', 1000, 'a'),
-        { ...lp('bob', 200, 'b'), shares: 0, pending: 200 },
-      ]
+      liquidities = [lp('alice', 1000, 'a'), { ...lp('bob', 200, 'b'), shares: 0, pending: 200 }]
     }
     const withdraw = (
       request: Parameters<typeof removeContractLiquidityInTx>[1]['request'],
@@ -975,9 +886,7 @@ describeSqlite('removing liquidity', () => {
           txnId: expect.any(String),
         },
       ])
-      expect(result.pendingRows).toEqual([
-        { id: 'b', userId: 'bob', before: 200, after: 0 },
-      ])
+      expect(result.pendingRows).toEqual([{ id: 'b', userId: 'bob', before: 200, after: 0 }])
       // The add row is lowered in place and keeps its amount; one new row per
       // provider paid.
       expect(liquidities.find((l) => l.id === 'b')).toMatchObject({
@@ -1001,9 +910,7 @@ describeSqlite('removing liquidity', () => {
         },
         { userId: 'bob', amount: -200, shares: 0, withdrawnBy: 'alice' },
       ])
-      expect(result.provisions.map((p) => p.id)).toEqual(
-        result.providers.map((p) => p.provisionId)
-      )
+      expect(result.provisions.map((p) => p.id)).toEqual(result.providers.map((p) => p.provisionId))
       expect(contract.subsidyPool).toBe(0)
       expect(contract.pool).toEqual({ YES: 800, NO: 800 })
       expect(contract.totalLiquidity).toBe(800)
@@ -1021,26 +928,18 @@ describeSqlite('removing liquidity', () => {
     it("stamps the caller's key on the provisions and txns it writes, not on the add rows, and refuses a second run", async () => {
       setUp()
       const key = 'kickoff:market:withdraw:1:0'
-      const result = await withdraw(
-        { amount: 500 },
-        { provisionData: { kickoffActionKey: key } }
-      )
+      const result = await withdraw({ amount: 500 }, { provisionData: { kickoffActionKey: key } })
       if (!result.ok) throw new Error(result.message)
       expect(inserted.map((r) => r.kickoffActionKey)).toEqual([key, key])
       expect(payments.map((p) => p.data)).toEqual([
         { kickoffActionKey: key },
         { kickoffActionKey: key },
       ])
-      expect(liquidities.find((l) => l.id === 'b')!.kickoffActionKey).toBe(
-        undefined
-      )
+      expect(liquidities.find((l) => l.id === 'b')!.kickoffActionKey).toBe(undefined)
       // A second run with the key: refused under the lock, nothing written.
       vi.clearAllMocks()
       payments = []
-      const again = await withdraw(
-        { amount: 1 },
-        { provisionData: { kickoffActionKey: key } }
-      )
+      const again = await withdraw({ amount: 1 }, { provisionData: { kickoffActionKey: key } })
       expect(again).toMatchObject({
         ok: false,
         code: 'already-withdrawn',
@@ -1104,9 +1003,10 @@ describeSqlite('removing liquidity', () => {
       expect(result.plan.amountAsked).toBeCloseTo(300 + 400, 9)
       expect(contract.subsidyPool).toBe(0)
       expect(contract.pool).toEqual({ YES: 600, NO: 600 })
-      expect(
-        Object.fromEntries(result.providers.map((p) => [p.userId, p.credit]))
-      ).toEqual({ alice: expect.closeTo(500, 9), bob: 200 })
+      expect(Object.fromEntries(result.providers.map((p) => [p.userId, p.credit]))).toEqual({
+        alice: expect.closeTo(500, 9),
+        bob: 200,
+      })
     })
 
     it('evaluates with the switches it is given, whatever is committed', async () => {
@@ -1136,9 +1036,7 @@ describeSqlite('removing liquidity', () => {
         }
       )
       expect(dry).toMatchObject({ ok: true })
-      expect(payments).toEqual([
-        expect.objectContaining({ toId: 'alice', amount: 500 }),
-      ])
+      expect(payments).toEqual([expect.objectContaining({ toId: 'alice', amount: 500 })])
     })
   })
 
@@ -1151,8 +1049,6 @@ describeSqlite('removing liquidity', () => {
     liquidities = [lp('alice', 1e9, 'a')]
     await invoke(1)
     expect(contract.pool).toEqual({ YES: 1e9 - 1, NO: 1e9 - 1 })
-    expect(payments).toEqual([
-      expect.objectContaining({ toId: 'alice', amount: 1 }),
-    ])
+    expect(payments).toEqual([expect.objectContaining({ toId: 'alice', amount: 1 })])
   })
 })

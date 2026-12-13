@@ -3,10 +3,7 @@ import dayjs from 'dayjs'
 import { useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { Contract, contractPath } from 'common/contract'
-import {
-  MARKET_LINK_RELATION_LABELS,
-  MarketLinkRelation,
-} from 'common/market-links'
+import { MARKET_LINK_RELATION_LABELS, MarketLinkRelation } from 'common/market-links'
 import { removeEmojis } from 'common/util/string'
 import { SelectMarkets } from 'web/components/contract-select-modal'
 import { Col } from 'web/components/layout/col'
@@ -32,19 +29,11 @@ export function LinkedMarketField(props: {
   relation: MarketLinkRelation | undefined
   /** Current form state, including restored or persisted inherited timing. */
   closeTimeState: FormState
-  onChange: (
-    link: { contractId: string; relation: MarketLinkRelation } | undefined
-  ) => void
+  onChange: (link: { contractId: string; relation: MarketLinkRelation } | undefined) => void
   /** The linked market, once loaded: its close time becomes the default. */
   onParentLoaded: (parent: Contract) => void
 }) {
-  const {
-    contractId,
-    relation = 'related',
-    closeTimeState,
-    onChange,
-    onParentLoaded,
-  } = props
+  const { contractId, relation = 'related', closeTimeState, onChange, onParentLoaded } = props
   const [picking, setPicking] = useState(false)
   const { data, error, refresh } = useAPIGetter(
     'markets-by-ids',
@@ -56,25 +45,16 @@ export function LinkedMarketField(props: {
   const parent = contractId ? data?.find((c) => c.id === contractId) : undefined
   const onLoaded = useEvent(onParentLoaded)
   const closeTimePending = isLinkedCloseTimePending(closeTimeState)
-  const shouldApplyCloseTime =
-    !!parent && shouldApplyLinkedMarketCloseTime(closeTimeState, parent)
+  const shouldApplyCloseTime = !!parent && shouldApplyLinkedMarketCloseTime(closeTimeState, parent)
   useEffect(() => {
     if (parent && shouldApplyCloseTime) onLoaded(parent)
-  }, [
-    parent?.id,
-    parent?.closeTime,
-    closeTimePending,
-    shouldApplyCloseTime,
-    onLoaded,
-  ])
+  }, [parent?.id, parent?.closeTime, closeTimePending, shouldApplyCloseTime, onLoaded])
 
   const pick = (contracts: Contract[]) => {
     setPicking(false)
     const picked = contracts[0]
     if (!picked) return
-    const closed =
-      picked.isResolved ||
-      (picked.closeTime != null && picked.closeTime <= Date.now())
+    const closed = picked.isResolved || (picked.closeTime != null && picked.closeTime <= Date.now())
     if (closed) {
       toast.error('Pick a market that is still open.')
       return
@@ -140,9 +120,7 @@ export function LinkedMarketField(props: {
             <ChoicesToggleGroup
               currentChoice={relation}
               choicesMap={Object.fromEntries(
-                Object.entries(MARKET_LINK_RELATION_LABELS).map(
-                  ([value, label]) => [label, value]
-                )
+                Object.entries(MARKET_LINK_RELATION_LABELS).map(([value, label]) => [label, value])
               )}
               setChoice={(value) =>
                 onChange({
@@ -166,12 +144,8 @@ export function LinkedMarketField(props: {
       )}
       <Modal open={picking} setOpen={setPicking} size="lg">
         <Col className="bg-canvas-0 gap-2 rounded-md p-4">
-          <span className="text-ink-900 text-base font-semibold">
-            What market is this about?
-          </span>
-          <span className="text-ink-500 text-sm">
-            Your market will be linked to it.
-          </span>
+          <span className="text-ink-900 text-base font-semibold">What market is this about?</span>
+          <span className="text-ink-500 text-sm">Your market will be linked to it.</span>
           <SelectMarkets
             maxSelections={1}
             publicOnly

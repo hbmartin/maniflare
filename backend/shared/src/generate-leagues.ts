@@ -13,16 +13,10 @@ import { createLeagueChangedNotifications } from 'shared/create-notification'
 import { getCurrentPortfolio } from './helpers/portfolio'
 import { insertSql } from './db/write'
 import { SupabaseDirectClient } from './supabase/init'
-import {
-  getEffectiveCurrentSeason,
-  getSeasonStartAndEnd,
-} from './supabase/leagues'
+import { getEffectiveCurrentSeason, getSeasonStartAndEnd } from './supabase/leagues'
 import { log } from './utils'
 
-export async function generateNextSeason(
-  pg: SupabaseDirectClient,
-  season: number
-) {
+export async function generateNextSeason(pg: SupabaseDirectClient, season: number) {
   log(`Generating season ${season}`)
   const prevSeason = season - 1
   const prevBoundaries = await getSeasonStartAndEnd(pg, prevSeason)
@@ -66,14 +60,12 @@ export async function generateNextSeason(
   const userCohorts = generateCohorts(usersByDivision)
   log(`user cohorts`, { userCohorts })
 
-  const leagueInserts = Object.entries(userCohorts).map(
-    ([userId, { division, cohort }]) => ({
-      user_id: userId,
-      season,
-      division,
-      cohort,
-    })
-  )
+  const leagueInserts = Object.entries(userCohorts).map(([userId, { division, cohort }]) => ({
+    user_id: userId,
+    season,
+    division,
+    cohort,
+  }))
   log(`league inserts`, { leagueInserts })
   log(`Inserting ${leagueInserts.length} cohort rows`)
   if (leagueInserts.length === 0) return
@@ -125,27 +117,19 @@ const generateDivisions = (
 }
 
 const generateCohorts = (usersByDivision: { [division: number]: string[] }) => {
-  const nextSeasonMastersCount =
-    usersByDivision[getDivisionNumber('Masters')]?.length ?? 0
+  const nextSeasonMastersCount = usersByDivision[getDivisionNumber('Masters')]?.length ?? 0
   let totalMastersDemotions = 0
   if (nextSeasonMastersCount > 0) {
     const mastersCohortSize = getCohortSize(getDivisionNumber('Masters'))
-    const mastersNumCohorts = Math.ceil(
-      nextSeasonMastersCount / mastersCohortSize
-    )
+    const mastersNumCohorts = Math.ceil(nextSeasonMastersCount / mastersCohortSize)
     log(`mastersNumCohorts`, { mastersNumCohorts })
-    const mastersUsersPerCohort = Math.ceil(
-      nextSeasonMastersCount / Math.max(1, mastersNumCohorts)
-    )
+    const mastersUsersPerCohort = Math.ceil(nextSeasonMastersCount / Math.max(1, mastersNumCohorts))
     log(`mastersUsersPerCohort`, { mastersUsersPerCohort })
     const mastersCohortsWithOneLess =
       mastersUsersPerCohort * mastersNumCohorts - nextSeasonMastersCount
     log(`mastersCohortsWithOneLess`, { mastersCohortsWithOneLess })
     for (let i = 0; i < mastersNumCohorts; i++) {
-      const size =
-        i < mastersCohortsWithOneLess
-          ? mastersUsersPerCohort - 1
-          : mastersUsersPerCohort
+      const size = i < mastersCohortsWithOneLess ? mastersUsersPerCohort - 1 : mastersUsersPerCohort
       totalMastersDemotions += Math.round(size * MASTERS_DEMOTION_PERCENT)
     }
     log(`totalMastersDemotions`, { totalMastersDemotions })
@@ -178,8 +162,7 @@ const generateCohorts = (usersByDivision: { [division: number]: string[] }) => {
       }
     }
     const usersPerCohort = Math.ceil(divisionUserIds.length / numCohorts)
-    const cohortsWithOneLess =
-      usersPerCohort * numCohorts - divisionUserIds.length
+    const cohortsWithOneLess = usersPerCohort * numCohorts - divisionUserIds.length
     log(
       `division users: ${divisionUserIds.length}, numCohorts: ${numCohorts}, usersPerCohort: ${usersPerCohort}, cohortsWithOneLess: ${cohortsWithOneLess}`
     )
@@ -187,8 +170,7 @@ const generateCohorts = (usersByDivision: { [division: number]: string[] }) => {
     let remainingUserIds = shuffle(divisionUserIds.concat())
     let i = 0
     while (remainingUserIds.length > 0) {
-      const cohortSize =
-        i < cohortsWithOneLess ? usersPerCohort - 1 : usersPerCohort
+      const cohortSize = i < cohortsWithOneLess ? usersPerCohort - 1 : usersPerCohort
       const cohortOfUsers = remainingUserIds.slice(0, cohortSize)
 
       const cohort = genNewAdjectiveAnimal(cohortSet)
@@ -246,11 +228,7 @@ export const insertBots = async (pg: SupabaseDirectClient, season: number) => {
   )
 }
 
-const getSmallestCohort = async (
-  pg: SupabaseDirectClient,
-  season: number,
-  division: number
-) => {
+const getSmallestCohort = async (pg: SupabaseDirectClient, season: number, division: number) => {
   return await pg.oneOrNone<{ cohort: string; count: number }>(
     `select cohort, count(user_id) as count from leagues
     where season = $1
@@ -262,10 +240,7 @@ const getSmallestCohort = async (
   )
 }
 
-const generateNewCohortName = async (
-  pg: SupabaseDirectClient,
-  season: number
-) => {
+const generateNewCohortName = async (pg: SupabaseDirectClient, season: number) => {
   const cohortData = await pg.many<{ cohort: string }>(
     `select distinct cohort from leagues where season = $1`,
     [season]
@@ -284,19 +259,9 @@ const addUserToLeague = async (
   if (!data) return
   const { cohort: smallestCohort, count } = data
 
-  const cohort =
-    count >= MAX_COHORT_SIZE
-      ? await generateNewCohortName(pg, season)
-      : smallestCohort
+  const cohort = count >= MAX_COHORT_SIZE ? await generateNewCohortName(pg, season) : smallestCohort
 
-  console.log(
-    'Inserting user',
-    userId,
-    'into division',
-    division,
-    'cohort',
-    cohort
-  )
+  console.log('Inserting user', userId, 'into division', division, 'cohort', cohort)
 
   await pg.none(
     `insert into leagues (user_id, season, division, cohort)
@@ -306,10 +271,7 @@ const addUserToLeague = async (
   return { season, division, cohort, userId }
 }
 
-export const getUsersNotInLeague = async (
-  pg: SupabaseDirectClient,
-  season: number
-) => {
+export const getUsersNotInLeague = async (pg: SupabaseDirectClient, season: number) => {
   const rows = await pg.manyOrNone<{ id: string }>(
     `
     select distinct users.id
@@ -325,20 +287,14 @@ export const getUsersNotInLeague = async (
   return rows.map((r) => r.id)
 }
 
-const portfolioToDivision = (portfolio: {
-  balance: number
-  investmentValue: number
-}) => {
+const portfolioToDivision = (portfolio: { balance: number; investmentValue: number }) => {
   const value = portfolio.balance + portfolio.investmentValue
   if (value < 1500) return 1
   if (value < 5000) return 2
   return 3
 }
 
-export const addToLeagueIfNotInOne = async (
-  pg: SupabaseDirectClient,
-  userId: string
-) => {
+export const addToLeagueIfNotInOne = async (pg: SupabaseDirectClient, userId: string) => {
   log('Adding user to league', userId)
   const season = await getEffectiveCurrentSeason()
 
@@ -346,10 +302,10 @@ export const addToLeagueIfNotInOne = async (
     season: number
     division: number
     cohort: string
-  }>(
-    `select season, division, cohort from leagues where user_id = $1 and season = $2`,
-    [userId, season]
-  )
+  }>(`select season, division, cohort from leagues where user_id = $1 and season = $2`, [
+    userId,
+    season,
+  ])
   if (existingLeague) {
     return existingLeague
   }
@@ -371,10 +327,7 @@ export const addToLeagueIfNotInOne = async (
   return { season, division, cohort }
 }
 
-export const addNewUserToLeague = async (
-  pg: SupabaseDirectClient,
-  userId: string
-) => {
+export const addNewUserToLeague = async (pg: SupabaseDirectClient, userId: string) => {
   const season = await getEffectiveCurrentSeason()
   const data = await addUserToLeague(pg, userId, season, 1)
   if (!data) return

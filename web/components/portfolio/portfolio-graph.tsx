@@ -19,9 +19,7 @@ export const PortfolioTooltip = (props: { date: Date }) => {
   return (
     <Col className="text-xs font-semibold sm:text-sm">
       <div>{d.format('MMM/D/YY')}</div>
-      <div className="text-2xs text-ink-600 font-normal sm:text-xs">
-        {d.format('h:mm A')}
-      </div>
+      <div className="text-2xs text-ink-600 font-normal sm:text-xs">{d.format('h:mm A')}</div>
     </Col>
   )
 }
@@ -60,10 +58,10 @@ export const PortfolioGraph = (props: {
     portfolioFocus === 'all'
       ? networthPoints
       : portfolioFocus === 'balance'
-      ? balancePoints
-      : portfolioFocus === 'investment'
-      ? investmentPoints
-      : profitPoints
+        ? balancePoints
+        : portfolioFocus === 'investment'
+          ? investmentPoints
+          : profitPoints
 
   const { minDate, maxDate, minValue, maxValue } = useMemo(() => {
     const { min: xMin, max: xMax } = findMinMax(data.map((d) => d.x))
@@ -97,9 +95,7 @@ export const PortfolioGraph = (props: {
       yKind={'Ṁ'}
       data={data}
       color={MANA_COLOR}
-      Tooltip={({ x }: { x: number }) => (
-        <PortfolioTooltip date={xScale.invert(x)} />
-      )}
+      Tooltip={({ x }: { x: number }) => <PortfolioTooltip date={xScale.invert(x)} />}
       onMouseOver={(p) => {
         if (portfolioFocus == 'all') {
           updateGraphValues({ net: p ? p.y : null })
@@ -126,10 +122,7 @@ export const PortfolioGraph = (props: {
   )
 }
 
-function usePortfolioPointsFromHistory(
-  portfolioHistory: PortfolioMetrics[],
-  firstProfit: number
-) {
+function usePortfolioPointsFromHistory(portfolioHistory: PortfolioMetrics[], firstProfit: number) {
   return useMemo(() => {
     const profitPoints: HistoryPoint<Partial<PortfolioMetrics>>[] = []
     const investmentPoints: HistoryPoint<Partial<PortfolioMetrics>>[] = []

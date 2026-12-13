@@ -49,9 +49,7 @@ export function CombinedResults(props: CombinedResultsProps) {
         <ContractRow
           key={contract.id as Key}
           contract={contract}
-          onClick={
-            onContractClick ? () => onContractClick(contract) : undefined
-          }
+          onClick={onContractClick ? () => onContractClick(contract) : undefined}
           highlighted={highlightContractIds?.includes(contract.id)}
           answers={answersByContractId?.[contract.id]}
           hideAvatar={hideAvatars}

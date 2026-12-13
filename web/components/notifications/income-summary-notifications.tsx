@@ -52,12 +52,9 @@ export function UniqueBettorBonusIncomeNotification(props: {
       ? ((myData as any).relatedNotifications as Notification[])
       : []
   const singleGroupedNotif = relatedNotifications.length === 1
-  const data = (
-    singleGroupedNotif ? first(relatedNotifications)?.data : myData
-  ) as UniqueBettorData
+  const data = (singleGroupedNotif ? first(relatedNotifications)?.data : myData) as UniqueBettorData
   const { outcomeType } = data
-  const numNewTraders =
-    relatedNotifications.length > 0 ? relatedNotifications.length : 1
+  const numNewTraders = relatedNotifications.length > 0 ? relatedNotifications.length : 1
   const answerText = truncateText(data.answerText, 'lg')
 
   const showBet = data?.bet && data?.outcomeType
@@ -67,13 +64,7 @@ export function UniqueBettorBonusIncomeNotification(props: {
       highlighted={highlighted}
       setHighlighted={setHighlighted}
       isChildOfGroup={true}
-      icon={
-        <MultipleAvatarIcons
-          notification={notification}
-          symbol={'🎁'}
-          setOpen={setOpen}
-        />
-      }
+      icon={<MultipleAvatarIcons notification={notification} symbol={'🎁'} setOpen={setOpen} />}
       link={getSourceUrl(notification)}
     >
       <span className="line-clamp-3">
@@ -81,19 +72,12 @@ export function UniqueBettorBonusIncomeNotification(props: {
         <PrimaryNotificationLink
           text={
             sourceText
-              ? `${numNewTraders} ${maybePluralize(
-                  'new trader',
-                  numNewTraders
-                )}`
+              ? `${numNewTraders} ${maybePluralize('new trader', numNewTraders)}`
               : 'new traders'
           }
         />{' '}
         {showBet ? (
-          <BettorStatusLabel
-            className="mr-1"
-            uniqueBettorData={data}
-            answerText={answerText}
-          />
+          <BettorStatusLabel className="mr-1" uniqueBettorData={data} answerText={answerText} />
         ) : answerText && outcomeType !== 'NUMBER' ? (
           <span className="mr-1">
             on <span className="text-primary-700">{answerText}</span>
@@ -102,10 +86,7 @@ export function UniqueBettorBonusIncomeNotification(props: {
         {!isChildOfGroup && (
           <>
             {' on '}
-            <QuestionOrGroupLink
-              truncatedLength="lg"
-              notification={notification}
-            />{' '}
+            <QuestionOrGroupLink truncatedLength="lg" notification={notification} />{' '}
           </>
         )}
       </span>
@@ -129,15 +110,10 @@ export function UniqueBettorNotification(props: {
   const data = (notification.data ?? {}) as UniqueBettorData
   const { outcomeType } = data
   const relatedNotifications =
-    data && 'relatedNotifications' in data
-      ? (data as any).relatedNotifications
-      : []
-  const numNewTraders =
-    relatedNotifications.length > 0 ? relatedNotifications.length : 1
+    data && 'relatedNotifications' in data ? (data as any).relatedNotifications : []
+  const numNewTraders = relatedNotifications.length > 0 ? relatedNotifications.length : 1
   const answerText =
-    relatedNotifications.length > 0
-      ? relatedNotifications[0].data?.answerText
-      : undefined
+    relatedNotifications.length > 0 ? relatedNotifications[0].data?.answerText : undefined
 
   return (
     <NotificationFrame
@@ -145,21 +121,12 @@ export function UniqueBettorNotification(props: {
       highlighted={highlighted}
       setHighlighted={setHighlighted}
       isChildOfGroup={true}
-      icon={
-        <MultipleAvatarIcons
-          notification={notification}
-          symbol={'🆕'}
-          setOpen={setOpen}
-        />
-      }
+      icon={<MultipleAvatarIcons notification={notification} symbol={'🆕'} setOpen={setOpen} />}
       subtitle={
         notification.data?.bet &&
         notification.data?.outcomeType && (
           <div className={'ml-0.5'}>
-            <BettorStatusLabel
-              uniqueBettorData={data}
-              className="line-clamp-1 gap-1"
-            />
+            <BettorStatusLabel uniqueBettorData={data} className="line-clamp-1 gap-1" />
           </div>
         )
       }
@@ -167,10 +134,7 @@ export function UniqueBettorNotification(props: {
     >
       <span className="line-clamp-3">
         <PrimaryNotificationLink
-          text={`${numNewTraders} ${maybePluralize(
-            'new trader',
-            numNewTraders
-          )}`}
+          text={`${numNewTraders} ${maybePluralize('new trader', numNewTraders)}`}
         />{' '}
         on <QuestionOrGroupLink notification={notification} />{' '}
         {answerText && outcomeType !== 'NUMBER' ? ` (${answerText})` : ''}
@@ -191,8 +155,7 @@ export function QuestIncomeNotification(props: {
 }) {
   const { notification, highlighted, setHighlighted } = props
   const { data } = notification
-  const { questType: notifiedQuestType, questCount } =
-    data as QuestRewardTxn['data']
+  const { questType: notifiedQuestType, questCount } = data as QuestRewardTxn['data']
   const questType = fromNotificationQuestType(notifiedQuestType, questCount)
   const user = useUser()
   const [open, setOpen] = useState(false)
@@ -205,9 +168,7 @@ export function QuestIncomeNotification(props: {
       icon={
         <NotificationIcon
           symbol={'🧭'}
-          symbolBackgroundClass={
-            'bg-gradient-to-br from-primary-500 to-primary-300'
-          }
+          symbolBackgroundClass={'bg-gradient-to-br from-primary-500 to-primary-300'}
         />
       }
       onClick={() => setOpen(true)}
@@ -215,9 +176,7 @@ export function QuestIncomeNotification(props: {
       <span className="line-clamp-3">
         <IncomeNotificationLabel notification={notification} /> Bonus for{' '}
         <PrimaryNotificationLink
-          text={`completing the ${
-            QUEST_DETAILS[questType]?.title ?? 'weekly'
-          } quest`}
+          text={`completing the ${QUEST_DETAILS[questType]?.title ?? 'weekly'} quest`}
         />
       </span>
       {user && <QuestsModal open={open} setOpen={setOpen} user={user} />}
@@ -243,9 +202,7 @@ export function BettingStreakExpiringNotification(props: {
       icon={
         <NotificationIcon
           symbol={'⏰'}
-          symbolBackgroundClass={
-            'bg-gradient-to-br from-yellow-600 to-orange-300'
-          }
+          symbolBackgroundClass={'bg-gradient-to-br from-yellow-600 to-orange-300'}
         />
       }
       onClick={() => setOpen(true)}
@@ -318,23 +275,19 @@ export function LoanIncomeNotification(props: {
       icon={
         <NotificationIcon
           symbol={'🏦'}
-          symbolBackgroundClass={
-            'bg-gradient-to-br from-green-600 to-green-300'
-          }
+          symbolBackgroundClass={'bg-gradient-to-br from-green-600 to-green-300'}
         />
       }
       onClick={() => setOpen(true)}
     >
       <span>
-        <IncomeNotificationLabel notification={notification} /> of your invested
-        predictions returned as a{' '}
+        <IncomeNotificationLabel notification={notification} /> of your invested predictions
+        returned as a{' '}
         <span>
           <PrimaryNotificationLink text="Loan" />
         </span>
       </span>
-      {user && open && (
-        <LoansModal isOpen={open} setOpen={setOpen} user={user} />
-      )}
+      {user && open && <LoansModal isOpen={open} setOpen={setOpen} user={user} />}
     </NotificationFrame>
   )
 }
@@ -350,9 +303,7 @@ export function ManaPaymentReceivedNotification(props: {
       notification={notification}
       highlighted={highlighted}
       setHighlighted={setHighlighted}
-      icon={
-        <AvatarNotificationIcon notification={notification} symbol={'💸'} />
-      }
+      icon={<AvatarNotificationIcon notification={notification} symbol={'💸'} />}
       subtitle={<Linkify text={data?.message ?? ''} />}
       link={`/${sourceUserUsername}`}
     >
@@ -378,11 +329,9 @@ export function LeagueChangedNotification(props: {
 }) {
   const { notification, isChildOfGroup, highlighted, setHighlighted } = props
   const { data } = notification
-  const { previousLeague, newLeague, bonusAmount, missedPrizeReason } =
-    data as LeagueChangeData
+  const { previousLeague, newLeague, bonusAmount, missedPrizeReason } = data as LeagueChangeData
   const newlyAdded = previousLeague === undefined
-  const promoted =
-    previousLeague && previousLeague.division < newLeague.division
+  const promoted = previousLeague && previousLeague.division < newLeague.division
   const demoted = previousLeague && previousLeague.division > newLeague.division
   return (
     <NotificationFrame
@@ -393,26 +342,19 @@ export function LeagueChangedNotification(props: {
       icon={
         <NotificationIcon
           symbol={newlyAdded ? '🏆' : promoted ? '🥇' : '🥈'}
-          symbolBackgroundClass={
-            'bg-gradient-to-br from-primary-600 to-primary-300'
-          }
+          symbolBackgroundClass={'bg-gradient-to-br from-primary-600 to-primary-300'}
         />
       }
       subtitle={
         bonusAmount > 0 ? (
           <span>
-            You earned <IncomeNotificationLabel notification={notification} />{' '}
-            as a prize
-            {previousLeague &&
-              ` for placing Rank ${previousLeague.rank} this season`}
-            .
+            You earned <IncomeNotificationLabel notification={notification} /> as a prize
+            {previousLeague && ` for placing Rank ${previousLeague.rank} this season`}.
           </span>
-        ) : missedPrizeReason === 'silicon_min_mana_not_met' &&
-          previousLeague ? (
+        ) : missedPrizeReason === 'silicon_min_mana_not_met' && previousLeague ? (
           <span>
-            You placed Rank {previousLeague.rank} this season but didn't earn
-            the {formatMoney(SILICON_PRIZE_MIN_MANA_EARNED)} minimum required
-            for a Silicon prize.
+            You placed Rank {previousLeague.rank} this season but didn't earn the{' '}
+            {formatMoney(SILICON_PRIZE_MIN_MANA_EARNED)} minimum required for a Silicon prize.
           </span>
         ) : previousLeague ? (
           <span>You placed Rank {previousLeague.rank} this season.</span>
@@ -427,26 +369,21 @@ export function LeagueChangedNotification(props: {
                 DIVISION_NAMES[previousLeague.division]
               } to ${DIVISION_NAMES[newLeague.division]} league!`
             : previousLeague && demoted
-            ? `You've been demoted from ${
-                DIVISION_NAMES[previousLeague.division]
-              } to ${DIVISION_NAMES[newLeague.division]} league.`
-            : previousLeague
-            ? `You retained your spot in ${
-                DIVISION_NAMES[previousLeague.division]
-              } league!`
-            : `You were added to ${
-                DIVISION_NAMES[newLeague.division]
-              } league! Tap here to check it out.`}
+              ? `You've been demoted from ${
+                  DIVISION_NAMES[previousLeague.division]
+                } to ${DIVISION_NAMES[newLeague.division]} league.`
+              : previousLeague
+                ? `You retained your spot in ${DIVISION_NAMES[previousLeague.division]} league!`
+                : `You were added to ${
+                    DIVISION_NAMES[newLeague.division]
+                  } league! Tap here to check it out.`}
         </span>
       </div>
     </NotificationFrame>
   )
 }
 
-function IncomeNotificationLabel(props: {
-  notification: Notification
-  className?: string
-}) {
+function IncomeNotificationLabel(props: { notification: Notification; className?: string }) {
   const { notification, className } = props
   const { sourceText } = notification
   return sourceText ? (
@@ -470,27 +407,19 @@ const BettorStatusLabel = (props: {
   const answerText = props.answerText ?? uniqueBettorData.answerText
   const { amount, outcome } = bet
   const showProb =
-    (outcomeType === 'PSEUDO_NUMERIC' &&
-      props.uniqueBettorData.max !== undefined) ||
+    (outcomeType === 'PSEUDO_NUMERIC' && props.uniqueBettorData.max !== undefined) ||
     (outcomeType !== 'PSEUDO_NUMERIC' && outcomeType !== 'NUMBER')
   const showOutcome = outcomeType === 'MULTIPLE_CHOICE'
   return (
     <span className={className}>
-      <span className="text-ink-600">
-        {formatMoney(totalAmountBet ?? amount)}
-      </span>{' '}
+      <span className="text-ink-600">{formatMoney(totalAmountBet ?? amount)}</span>{' '}
       {showOutcome && `${outcome} `}
-      on{' '}
-      <BetOutcomeLabel
+      on <BetOutcomeLabel
         bet={bet}
         contractOutcomeType={outcomeType}
         answerText={answerText}
       />{' '}
-      {showProb &&
-        `(${getFormattedMappedValue(
-          props.uniqueBettorData as any,
-          bet.probAfter
-        )})`}
+      {showProb && `(${getFormattedMappedValue(props.uniqueBettorData as any, bet.probAfter)})`}
     </span>
   )
 }
@@ -503,9 +432,7 @@ function MultiUserNotificationModal(props: {
   short?: boolean
 }) {
   const { notification, modalLabel, open, setOpen, short } = props
-  const relatedNotifications = notification.data?.relatedNotifications as
-    | Notification[]
-    | undefined
+  const relatedNotifications = notification.data?.relatedNotifications as Notification[] | undefined
 
   return (
     <Modal open={open} setOpen={setOpen} size={'md'}>
@@ -514,10 +441,7 @@ function MultiUserNotificationModal(props: {
         {(relatedNotifications?.length ?? 0) > 0 ? (
           <Col className="max-h-96 w-full gap-4 overflow-y-auto">
             {relatedNotifications?.map((notif) => (
-              <Row
-                key={notif.sourceUserUsername + 'list'}
-                className="w-full items-center gap-1"
-              >
+              <Row key={notif.sourceUserUsername + 'list'} className="w-full items-center gap-1">
                 {notif.sourceText && (
                   <span className="min-w-[3.5rem] text-teal-500">
                     +{formatMoney(parseInt(notif.sourceText))}

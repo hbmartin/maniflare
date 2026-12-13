@@ -6,10 +6,7 @@ import { getUnresolvedContractMetricsContractsAnswers } from 'shared/update-user
 import { keyBy, uniq } from 'lodash'
 import { getLoanTrackingRows } from 'shared/helpers/user-contract-loans'
 
-export const getTotalLoanAmount: APIHandler<'get-total-loan-amount'> = async (
-  _,
-  auth
-) => {
+export const getTotalLoanAmount: APIHandler<'get-total-loan-amount'> = async (_, auth) => {
   const pg = createSupabaseDirectClient()
   const user = await getUser(auth.uid)
   if (!user) {
@@ -19,14 +16,10 @@ export const getTotalLoanAmount: APIHandler<'get-total-loan-amount'> = async (
   const now = Date.now()
 
   // Get all user's contract metrics with loans
-  const { metrics } = await getUnresolvedContractMetricsContractsAnswers(pg, [
-    user.id,
-  ])
+  const { metrics } = await getUnresolvedContractMetricsContractsAnswers(pg, [user.id])
 
   // Include both free loans and margin loans
-  const metricsWithLoans = metrics.filter(
-    (m) => (m.loan ?? 0) > 0 || (m.marginLoan ?? 0) > 0
-  )
+  const metricsWithLoans = metrics.filter((m) => (m.loan ?? 0) > 0 || (m.marginLoan ?? 0) > 0)
 
   if (metricsWithLoans.length === 0) {
     return { totalOwed: 0 }
@@ -35,10 +28,7 @@ export const getTotalLoanAmount: APIHandler<'get-total-loan-amount'> = async (
   // Get loan tracking data
   const contractIds = uniq(metricsWithLoans.map((m) => m.contractId))
   const loanTracking = await getLoanTrackingRows(pg, user.id, contractIds)
-  const trackingByKey = keyBy(
-    loanTracking,
-    (t) => `${t.contract_id}-${t.answer_id ?? ''}`
-  )
+  const trackingByKey = keyBy(loanTracking, (t) => `${t.contract_id}-${t.answer_id ?? ''}`)
 
   // Calculate total owed (principal + interest)
   const totalOwed = metricsWithLoans.reduce((sum, metric) => {

@@ -10,19 +10,12 @@ export function UserHandles(props: {
 }) {
   const { website, twitterHandle, className } = props
   return (
-    <Row
-      className={clsx(
-        'text-ink-400 flex-wrap items-center gap-2 sm:gap-4',
-        className
-      )}
-    >
+    <Row className={clsx('text-ink-400 flex-wrap items-center gap-2 sm:gap-4', className)}>
       {website && (
         <a
           target="_blank"
           rel="noopener noreferrer"
-          href={
-            'https://' + website.replace('http://', '').replace('https://', '')
-          }
+          href={'https://' + website.replace('http://', '').replace('https://', '')}
         >
           <Row className="items-center gap-1">
             <LinkIcon className="h-4 w-4" />

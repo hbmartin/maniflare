@@ -93,13 +93,9 @@ describe('getContractsDirect', () => {
         answerRow('elsewhere', 0),
       ]
     )
-    const contracts = await getContractsDirect(
-      ['mc1', 'mc2', 'empty', 'bin'],
-      pg
-    )
+    const contracts = await getContractsDirect(['mc1', 'mc2', 'empty', 'bin'], pg)
     const byId = new Map(contracts.map((c) => [c.id, c]))
-    const answerIds = (id: string) =>
-      (byId.get(id) as CPMMMultiContract).answers.map((a) => a.id)
+    const answerIds = (id: string) => (byId.get(id) as CPMMMultiContract).answers.map((a) => a.id)
 
     expect(answerIds('mc1')).toEqual(['mc1-a0', 'mc1-a1', 'mc1-a2'])
     expect(answerIds('mc2')).toEqual(['mc2-a0', 'mc2-a1'])
@@ -134,9 +130,7 @@ describe('getContractsDirect', () => {
     for (const contract of result) {
       const multi = contract as CPMMMultiContract
       expect(multi.answers.map((a) => a.index)).toEqual([0, 1, 2, 3, 4])
-      expect(multi.answers.every((a) => a.contractId === contract.id)).toBe(
-        true
-      )
+      expect(multi.answers.every((a) => a.contractId === contract.id)).toBe(true)
     }
   })
 })

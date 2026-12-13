@@ -19,16 +19,13 @@ const market = (shouldAnswersSumToOne: boolean, answerIds: string[]) =>
       subsidyPool: 0,
       totalLiquidity: 50,
     })),
-  } as unknown as CPMMMultiContract)
+  }) as unknown as CPMMMultiContract
 
 // Whether whole-market liquidity is recorded with its answers. Set for each
 // case, so the cases hold whichever way the constant is committed.
-const flags = vi.hoisted(() => ({} as ContractFlags))
+const flags = vi.hoisted(() => ({}) as ContractFlags)
 vi.mock('common/contract', async (importOriginal) =>
-  (await import('shared/test/contract-flags')).settableFlags(
-    await importOriginal(),
-    flags
-  )
+  (await import('shared/test/contract-flags')).settableFlags(await importOriginal(), flags)
 )
 const committedEarmark = flags.INDEPENDENT_LIQUIDITY_EARMARK_ENABLED
 const setEarmark = (on: boolean) => {
@@ -81,12 +78,7 @@ describe('extra liquidity on a new multiple choice market', () => {
     expect(contract.totalLiquidity).toBe(450)
     expect(contract.subsidyPool).toBe(0)
     // One ante per answer, then the extra, recorded with its answers.
-    expect(provisions.map((lp) => lp.answerId)).toEqual([
-      'A',
-      'B',
-      'C',
-      undefined,
-    ])
+    expect(provisions.map((lp) => lp.answerId)).toEqual(['A', 'B', 'C', undefined])
     expect(provisions[3]).toMatchObject({
       amount: 300,
       answerIds: ['A', 'B', 'C'],
@@ -112,12 +104,7 @@ describe('extra liquidity on a new multiple choice market', () => {
     expect(contract.answers.map((a) => a.subsidyPool)).toEqual([0, 0, 0])
     expect(contract.subsidyPool).toBe(300)
     // One ante per answer, as before, then the extra with no answers named.
-    expect(provisions.map((lp) => lp.answerId)).toEqual([
-      'A',
-      'B',
-      'C',
-      undefined,
-    ])
+    expect(provisions.map((lp) => lp.answerId)).toEqual(['A', 'B', 'C', undefined])
     expect(provisions[3]).toMatchObject({ amount: 300 })
     expect(provisions[3].answerIds).toBeUndefined()
   })

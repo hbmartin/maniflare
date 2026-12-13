@@ -71,20 +71,17 @@ function deployUrl(repository: string) {
   return url
 }
 
-const expired = () =>
-  problem('Setup expired', 'Connect to Cloudflare again to continue.', 401)
+const expired = () => problem('Setup expired', 'Connect to Cloudflare again to continue.', 401)
 
 // A domain is already being set up, chosen in another tab or before going
 // back to the domain list: choosing it again is harmless, another is refused.
 const reselect = (selection: SenderSelection, zoneId: string) =>
   selection.zone.id === zoneId
     ? redirect('/setup')
-    : problem(
-        'Domain selection changed',
-        'Another domain is already being set up.',
-        409,
-        { href: '/setup', label: 'Return to setup' }
-      )
+    : problem('Domain selection changed', 'Another domain is already being set up.', 409, {
+        href: '/setup',
+        label: 'Return to setup',
+      })
 
 async function checkSender(
   session: DurableObjectStub<SetupSession>,
@@ -98,24 +95,18 @@ async function checkSender(
     logFailure('/sender', 'check-sender', error)
     if (error instanceof CloudflareError && error.status === 401) {
       const current = await session.current()
-      if (
-        current &&
-        (current.stage !== 'authorized' ||
-          current.selection?.id !== selection.id)
-      )
+      if (current && (current.stage !== 'authorized' || current.selection?.id !== selection.id))
         return redirect('/setup')
       return expired()
     }
-    const failure =
-      error instanceof CloudflareError && error.status === 403 ? 403 : 502
+    const failure = error instanceof CloudflareError && error.status === 403 ? 403 : 502
     const result = await session.recordCheck(selection.id, failure)
     if (result === 'expired') return expired()
     if (result === 'stale') return redirect('/setup')
     return pendingPage({ ...selection, failure })
   }
   if (enabled) await session.complete(selection.id)
-  else if ((await session.recordCheck(selection.id)) === 'expired')
-    return expired()
+  else if ((await session.recordCheck(selection.id)) === 'expired') return expired()
   return redirect('/setup')
 }
 
@@ -124,9 +115,7 @@ async function handle(request: Request, env: InstallerEnv) {
   if (
     !env.CLOUDFLARE_CLIENT_ID ||
     !env.CLOUDFLARE_CLIENT_SECRET ||
-    !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/.test(
-      env.DEPLOY_REPOSITORY
-    ) ||
+    !/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/.test(env.DEPLOY_REPOSITORY) ||
     url.origin !== env.INSTALLER_ORIGIN
   ) {
     return problem(
@@ -145,19 +134,13 @@ async function handle(request: Request, env: InstallerEnv) {
       return new Response(css ? stylesheet : setupScript, {
         headers: {
           ...pageHeaders,
-          'Content-Type': css
-            ? 'text/css; charset=utf-8'
-            : 'text/javascript; charset=utf-8',
+          'Content-Type': css ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8',
         },
       })
     }
   } else if (method === 'POST') {
     if (request.headers.get('Origin') !== url.origin) {
-      return problem(
-        'Invalid request',
-        'Open the installer and try again.',
-        403
-      )
+      return problem('Invalid request', 'Open the installer and try again.', 403)
     }
   }
 
@@ -165,11 +148,7 @@ async function handle(request: Request, env: InstallerEnv) {
   if (method === 'POST' && pathname === '/start') {
     const client = request.headers.get('CF-Connecting-IP') ?? 'unknown'
     if (!(await env.START_LIMIT.limit({ key: client })).success) {
-      return problem(
-        'Too many attempts',
-        'Wait a minute, then start again.',
-        429
-      )
+      return problem('Too many attempts', 'Wait a minute, then start again.', 429)
     }
     const id = env.SETUP_SESSIONS.newUniqueId()
     const pending = await env.SETUP_SESSIONS.get(id).begin()
@@ -210,11 +189,7 @@ async function handle(request: Request, env: InstallerEnv) {
       // The session was claimed and the code is single-use, so only a new
       // authorization can continue.
       logFailure(pathname, 'exchange-code', error)
-      return problem(
-        'Cloudflare sign-in failed',
-        'Connect to Cloudflare again to continue.',
-        502
-      )
+      return problem('Cloudflare sign-in failed', 'Connect to Cloudflare again to continue.', 502)
     }
     await setupSession.authorize(token)
     return redirect('/setup')
@@ -233,21 +208,11 @@ async function handle(request: Request, env: InstallerEnv) {
     }
     if (setup.stage !== 'authorized') return expired()
     if (method === 'GET') {
-      return setup.selection
-        ? pendingPage(setup.selection)
-        : zonePage(await listZones(setup.token))
+      return setup.selection ? pendingPage(setup.selection) : zonePage(await listZones(setup.token))
     }
 
-    if (
-      !request.headers
-        .get('Content-Type')
-        ?.startsWith('application/x-www-form-urlencoded')
-    ) {
-      return problem(
-        'Invalid request',
-        'Choose a domain in the installer.',
-        400
-      )
+    if (!request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded')) {
+      return problem('Invalid request', 'Choose a domain in the installer.', 400)
     }
 
     const form = await request.formData()
@@ -262,15 +227,9 @@ async function handle(request: Request, env: InstallerEnv) {
         )
       }
       if (setup.selection) return reselect(setup.selection, id)
-      const zone = (await listZones(setup.token)).find(
-        (entry) => entry.id === id
-      )
+      const zone = (await listZones(setup.token)).find((entry) => entry.id === id)
       if (!zone) {
-        return problem(
-          'Domain unavailable',
-          'Choose an active domain from the list.',
-          400
-        )
+        return problem('Domain unavailable', 'Choose an active domain from the list.', 400)
       }
       const selection = await setupSession.select(zone)
       if (selection) return checkSender(setupSession, setup.token, selection)
@@ -284,8 +243,7 @@ async function handle(request: Request, env: InstallerEnv) {
       return problem('Invalid request', 'Return to the installer.', 400)
     }
     const { selection } = setup
-    if (!selection || selection.id !== form.get('selectionId'))
-      return redirect('/setup')
+    if (!selection || selection.id !== form.get('selectionId')) return redirect('/setup')
     if (action === 'change') {
       await setupSession.deselect(selection.id)
       return redirect('/setup')
@@ -293,11 +251,7 @@ async function handle(request: Request, env: InstallerEnv) {
     return checkSender(setupSession, setup.token, selection)
   }
 
-  return problem(
-    'Page not found',
-    'Use the Maniflare deploy button to start.',
-    404
-  )
+  return problem('Page not found', 'Use the Maniflare deploy button to start.', 404)
 }
 
 export default {
@@ -326,8 +280,7 @@ export default {
         }
       )
     })
-    if (pathname === callback)
-      response.headers.set('Referrer-Policy', 'no-referrer')
+    if (pathname === callback) response.headers.set('Referrer-Policy', 'no-referrer')
     return response
   },
 } satisfies ExportedHandler<InstallerEnv>

@@ -19,14 +19,7 @@ export function ContractSummaryStats(props: {
   // Can only edit because the user is a mod or admin
   modAction?: boolean
 }) {
-  const {
-    contractId,
-    creatorId,
-    question,
-    financeContract: contract,
-    editable,
-    modAction,
-  } = props
+  const { contractId, creatorId, question, financeContract: contract, editable, modAction } = props
   const { outcomeType } = contract
   const privateUser = usePrivateUser()
   const user = useUser()
@@ -80,11 +73,7 @@ export function ContractSummaryStats(props: {
           {/* {isCreator && contract.mechanism !== 'none' && (
             <CreatorFeesDisplay contract={contract} />
           )} */}
-          <CloseOrResolveTime
-            contract={contract}
-            editable={editable}
-            modAction={modAction}
-          />
+          <CloseOrResolveTime contract={contract} editable={editable} modAction={modAction} />
         </Row>
       )}
     </>

@@ -7,10 +7,7 @@ import { QRCode } from '../widgets/qr-code'
 import { Button } from './button'
 import { useUser } from 'web/hooks/use-user'
 
-export function ShareQRButton(props: {
-  contract: Contract
-  className?: string
-}) {
+export function ShareQRButton(props: { contract: Contract; className?: string }) {
   const { contract, className } = props
   const user = useUser()
   const shareUrl = getShareUrl(contract, user?.username)
@@ -28,12 +25,7 @@ export function ShareQRButton(props: {
       </Button>
       <Modal size="sm" open={open} setOpen={setOpen}>
         <div className="flex flex-col items-center">
-          <QRCode
-            url={shareUrl}
-            width={250}
-            height={250}
-            className="self-center"
-          />
+          <QRCode url={shareUrl} width={250} height={250} className="self-center" />
         </div>
       </Modal>
     </>

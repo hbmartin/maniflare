@@ -334,8 +334,7 @@ export type UniqueBettorBonusTxn = Txn & UniqueBettorBonus
 export type CancelUniqueBettorBonusTxn = Txn & CancelUniqueBettorBonus
 export type SignupBonusTxn = Txn & SignupBonus
 export type ContractOldResolutionPayoutTxn = Txn & ContractOldResolutionPayout
-export type ContractUndoOldResolutionPayoutTxn = Txn &
-  ContractUndoOldResolutionPayout
+export type ContractUndoOldResolutionPayoutTxn = Txn & ContractUndoOldResolutionPayout
 export type QfTxn = Txn & QfId
 export type QfPaymentTxn = QfTxn & QfPayment
 export type QfAddPoolTxn = QfTxn & QfAddPool

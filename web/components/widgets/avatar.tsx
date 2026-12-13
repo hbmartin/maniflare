@@ -18,24 +18,23 @@ export const Avatar = memo(
     preventDefault?: boolean
     createdTime?: number
   }) => {
-    const { username, noLink, size, className, preventDefault, createdTime } =
-      props
+    const { username, noLink, size, className, preventDefault, createdTime } = props
     const [avatarUrl, setAvatarUrl] = useState(props.avatarUrl)
     useEffect(() => setAvatarUrl(props.avatarUrl), [props.avatarUrl])
     const s =
       size == '2xs'
         ? 4
         : size == 'xs'
-        ? 6
-        : size == 'sm'
-        ? 8
-        : size == 'md'
-        ? 10
-        : size == 'lg'
-        ? 12
-        : size == 'xl'
-        ? 24
-        : 10
+          ? 6
+          : size == 'sm'
+            ? 8
+            : size == 'md'
+              ? 10
+              : size == 'lg'
+                ? 12
+                : size == 'xl'
+                  ? 24
+                  : 10
     const sizeInPx = s * 4
 
     const isUserFresh = createdTime ? isFresh(createdTime) : false
@@ -99,11 +98,7 @@ export const Avatar = memo(
   }
 )
 
-export function EmptyAvatar(props: {
-  className?: string
-  size?: number
-  multi?: boolean
-}) {
+export function EmptyAvatar(props: { className?: string; size?: number; multi?: boolean }) {
   const { className, size = 8, multi } = props
   const insize = size - floor(size / 3)
   const Icon = multi ? UsersIcon : UserIcon

@@ -29,10 +29,7 @@ export const creategroup: APIHandler<'creategroup'> = async (props, auth) => {
   // Add creator id to member ids for convenience
   if (!memberIds.includes(creator.id)) memberIds.push(creator.id)
 
-  const existingName = await pg.oneOrNone(
-    `select 1 from groups where name = $1`,
-    [name]
-  )
+  const existingName = await pg.oneOrNone(`select 1 from groups where name = $1`, [name])
   if (existingName) {
     throw new APIError(400, `The group ${name} already exists`)
   }
@@ -68,8 +65,7 @@ export const creategroup: APIHandler<'creategroup'> = async (props, auth) => {
         memberIds.map((memberId) => ({
           group_id: group.id,
           member_id: memberId,
-          role:
-            memberId === creator.id ? ('admin' as const) : ('member' as const),
+          role: memberId === creator.id ? ('admin' as const) : ('member' as const),
         }))
       )
     })
@@ -82,8 +78,7 @@ export const creategroup: APIHandler<'creategroup'> = async (props, auth) => {
     group = await insertGroup(slug)
   } catch (err) {
     // Another Topic took the slug since it was checked.
-    if (!(err instanceof Error && 'code' in err && err.code === '23505'))
-      throw err
+    if (!(err instanceof Error && 'code' in err && err.code === '23505')) throw err
     group = await insertGroup(slugify(name) + '-' + randomString())
   }
 
@@ -103,9 +98,7 @@ export const getSlug = async (name: string) => {
 
 async function groupExists(slug: string) {
   const pg = createSupabaseDirectClient()
-  const group = await pg.oneOrNone(`select 1 from groups where slug = $1`, [
-    slug,
-  ])
+  const group = await pg.oneOrNone(`select 1 from groups where slug = $1`, [slug])
 
   return !!group
 }

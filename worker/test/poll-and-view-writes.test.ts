@@ -1,16 +1,9 @@
-import {
-  createExecutionContext,
-  env,
-  waitOnExecutionContext,
-} from 'cloudflare:test'
+import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
 import { beforeAll, expect, it } from 'vitest'
 
 import { castpollvote } from 'api/cast-poll-vote'
 import { recordContractView } from 'api/record-contract-view'
-import {
-  pollPollResolutions,
-  resolveClosedPoll,
-} from 'scheduler/jobs/poll-poll-resolutions'
+import { pollPollResolutions, resolveClosedPoll } from 'scheduler/jobs/poll-poll-resolutions'
 import type { PollContract } from 'common/contract'
 import { runWithContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
@@ -46,10 +39,7 @@ async function inWorker<T>(action: () => Promise<T>, db = workerEnv.DB) {
 
 // Intercept only the staged write batch. Reads and the final write still use D1.
 function beforeBatch(
-  change: (
-    statements: Statement[],
-    sql: (stmt: Statement) => string
-  ) => Promise<Statement[]>
+  change: (statements: Statement[], sql: (stmt: Statement) => string) => Promise<Statement[]>
 ) {
   const prepared = new WeakMap<Statement, string>()
   return {
@@ -59,9 +49,7 @@ function beforeBatch(
       return stmt
     },
     async batch(statements: Statement[]) {
-      return workerEnv.DB.batch(
-        await change(statements, (stmt) => prepared.get(stmt) ?? '')
-      )
+      return workerEnv.DB.batch(await change(statements, (stmt) => prepared.get(stmt) ?? ''))
     },
   } as Env['DB']
 }
@@ -97,24 +85,16 @@ it('refuses a ballot if the deadline passes between reading and committing', asy
   await expect(
     inWorker(
       () =>
-        castpollvote(
-          { contractId: contract.id, voteId: contract.options[0].id },
-          auth(),
-          request
-        ),
+        castpollvote({ contractId: contract.id, voteId: contract.options[0].id }, auth(), request),
       db
     )
   ).rejects.toMatchObject({ code: 403, message: 'This poll is closed' })
   expect(crossedDeadline).toBe(true)
   expect(
-    await env.DB.prepare('select 1 from votes where contract_id = ?')
-      .bind(contract.id)
-      .first()
+    await env.DB.prepare('select 1 from votes where contract_id = ?').bind(contract.id).first()
   ).toBeNull()
   expect(
-    await env.DB.prepare(
-      'select unique_bettor_count from contracts where id = ?'
-    )
+    await env.DB.prepare('select unique_bettor_count from contracts where id = ?')
       .bind(contract.id)
       .first()
   ).toEqual({ unique_bettor_count: 0 })
@@ -130,9 +110,7 @@ it('discards a stale tally or deadline and notifies once after a successful reso
   }
   const [yes, no] = contract.options
   const update = (values: Partial<PollContract>) =>
-    env.DB.prepare(
-      'update contracts set data = json_patch(data, ?) where id = ?'
-    )
+    env.DB.prepare('update contracts set data = json_patch(data, ?) where id = ?')
       .bind(JSON.stringify(values), contract.id)
       .run()
   const resolve = (s: typeof snapshot) =>
@@ -166,9 +144,7 @@ it('discards a stale tally or deadline and notifies once after a successful reso
   await inWorker(pollPollResolutions)
   expect(await resolution()).toEqual(expect.any(Number))
   expect(
-    await env.DB.prepare(
-      `select data -> '$.resolutions' from contracts where id = ?`
-    )
+    await env.DB.prepare(`select data -> '$.resolutions' from contracts where id = ?`)
       .bind(contract.id)
       .first()
   ).toEqual({ "data -> '$.resolutions'": JSON.stringify([yes.id]) })
@@ -177,15 +153,11 @@ it('discards a stale tally or deadline and notifies once after a successful reso
 
 it('limits a long winning label in the notification and keeps the full poll option', async () => {
   const label = '🌦'.repeat(600)
-  const contract = (await seedMarket(
-    creatorOf(operator, 'Operator'),
-    'long-poll-winner',
-    {
-      outcomeType: 'POLL',
-      answers: [label, 'No'],
-      closeTime: Date.now() - 1000,
-    }
-  )) as PollContract
+  const contract = (await seedMarket(creatorOf(operator, 'Operator'), 'long-poll-winner', {
+    outcomeType: 'POLL',
+    answers: [label, 'No'],
+    closeTime: Date.now() - 1000,
+  })) as PollContract
   const [winner, other] = contract.options
   await env.DB.prepare(
     `update contracts set data = json_set(data, '$.options', json(?)) where id = ?`
@@ -231,10 +203,7 @@ it("leaves a poll for the next run when its notifications can't be saved, and re
     if (failed) return statements
     return statements.map((stmt) => {
       const query = sql(stmt)
-      if (
-        !query.startsWith('insert into "user_notifications"') ||
-        !query.includes(failing.id)
-      )
+      if (!query.startsWith('insert into "user_notifications"') || !query.includes(failing.id))
         return stmt
       failed = true
       // Let D1 reject the insert after running the earlier statements.
@@ -262,10 +231,7 @@ it("leaves a poll for the next run when its notifications can't be saved, and re
 })
 
 it('rolls back the market page total when its per-user write fails', async () => {
-  const contract = await seedMarket(
-    creatorOf(operator, 'Operator'),
-    'failed-view'
-  )
+  const contract = await seedMarket(creatorOf(operator, 'Operator'), 'failed-view')
   const db = beforeBatch(async (statements, sql) =>
     statements.map((stmt) =>
       sql(stmt).startsWith('insert into user_contract_views')
@@ -290,9 +256,7 @@ it('rolls back the market page total when its per-user write fails', async () =>
   await expect(view(db)).rejects.toThrow('assertions_ok')
   expect(await viewCount()).toBe(0)
   expect(
-    await env.DB.prepare(
-      'select 1 from user_contract_views where contract_id = ?'
-    )
+    await env.DB.prepare('select 1 from user_contract_views where contract_id = ?')
       .bind(contract.id)
       .first()
   ).toBeNull()

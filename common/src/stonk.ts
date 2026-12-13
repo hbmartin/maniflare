@@ -25,13 +25,9 @@ export const getStonkDisplayShares = (
   precision?: number
 ) => {
   if (precision !== undefined) {
-    return Number(
-      (Math.floor(shares) / getStonkPriceAtProb(contract, 1)).toPrecision(2)
-    )
+    return Number((Math.floor(shares) / getStonkPriceAtProb(contract, 1)).toPrecision(2))
   }
-  return Number(
-    (Math.floor(shares) / getStonkPriceAtProb(contract, 1)).toFixed(5)
-  )
+  return Number((Math.floor(shares) / getStonkPriceAtProb(contract, 1)).toFixed(5))
 }
 
 export const getSharesFromStonkShares = (

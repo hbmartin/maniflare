@@ -1,9 +1,10 @@
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { type APIHandler } from './helpers/endpoint'
 
-export const markallnotificationsnew: APIHandler<
-  'mark-all-notifications-new'
-> = async (_req, auth) => {
+export const markallnotificationsnew: APIHandler<'mark-all-notifications-new'> = async (
+  _req,
+  auth
+) => {
   const pg = createSupabaseDirectClient()
   await pg.none(
     `update user_notifications

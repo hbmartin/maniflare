@@ -35,8 +35,7 @@ export function OutcomeLabel(props: {
   const answerText = answer?.text
   const { outcomeType, mechanism } = contract
   // const mainBinaryMCAnswer = getMainBinaryMCAnswer(contract)
-  const { pseudonymName, pseudonymColor } =
-    pseudonym?.[outcome as 'YES' | 'NO'] ?? {}
+  const { pseudonymName, pseudonymColor } = pseudonym?.[outcome as 'YES' | 'NO'] ?? {}
 
   if (pseudonymName && pseudonymColor) {
     return (
@@ -45,8 +44,8 @@ export function OutcomeLabel(props: {
           pseudonymColor == 'azure'
             ? 'text-azure-600 dark:text-azure-400'
             : pseudonymColor == 'sienna'
-            ? 'text-sienna-600 dark:text-sienna-400'
-            : ''
+              ? 'text-sienna-600 dark:text-sienna-400'
+              : ''
         )}
         style={
           pseudonymColor !== 'azure' && pseudonymColor !== 'sienna'
@@ -64,8 +63,7 @@ export function OutcomeLabel(props: {
   if (outcomeType === 'PSEUDO_NUMERIC')
     return <PseudoNumericOutcomeLabel outcome={outcome as any} />
 
-  if (outcomeType === 'BINARY')
-    return <BinaryOutcomeLabel outcome={outcome as any} />
+  if (outcomeType === 'BINARY') return <BinaryOutcomeLabel outcome={outcome as any} />
 
   if (outcomeType === 'QUADRATIC_FUNDING') return <></>
 
@@ -164,16 +162,9 @@ export function MultiOutcomeLabel(props: {
   const { answerText, resolution, truncate, answerClassName } = props
 
   if (resolution === 'CANCEL') return <CancelLabel />
-  if (resolution === 'MKT' || resolution === 'CHOOSE_MULTIPLE')
-    return <MultiLabel />
+  if (resolution === 'MKT' || resolution === 'CHOOSE_MULTIPLE') return <MultiLabel />
 
-  return (
-    <AnswerLabel
-      text={answerText}
-      truncate={truncate}
-      className={answerClassName}
-    />
-  )
+  return <AnswerLabel text={answerText} truncate={truncate} className={answerClassName} />
 }
 
 export function YesLabel() {
@@ -239,15 +230,8 @@ export function BetOutcomeLabel(props: {
   if (contractOutcomeType === 'PSEUDO_NUMERIC') {
     return <PseudoNumericOutcomeLabel outcome={bet.outcome as resolution} />
   }
-  if (
-    contractOutcomeType === 'MULTIPLE_CHOICE' ||
-    contractOutcomeType === 'NUMBER'
-  ) {
-    return (
-      <span className={clsx('text-primary-700')}>
-        {answerText ?? bet.outcome}
-      </span>
-    )
+  if (contractOutcomeType === 'MULTIPLE_CHOICE' || contractOutcomeType === 'NUMBER') {
+    return <span className={clsx('text-primary-700')}>{answerText ?? bet.outcome}</span>
   }
   return <span className={'text-primary-700'}>{bet.outcome}</span>
 }

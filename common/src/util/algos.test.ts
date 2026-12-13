@@ -26,14 +26,8 @@ describe('findRoot', () => {
   })
 
   it('handles a very flat or very steep function', () => {
-    expect(findRoot(0, 1, (x) => x ** 9 - 1e-9)).toBeCloseTo(
-      Math.pow(1e-9, 1 / 9),
-      12
-    )
-    expect(findRoot(0, 1e6, (x) => Math.exp(x / 1000) - 2)).toBeCloseTo(
-      1000 * Math.LN2,
-      9
-    )
+    expect(findRoot(0, 1, (x) => x ** 9 - 1e-9)).toBeCloseTo(Math.pow(1e-9, 1 / 9), 12)
+    expect(findRoot(0, 1e6, (x) => Math.exp(x / 1000) - 2)).toBeCloseTo(1000 * Math.LN2, 9)
   })
 
   it('converges on a comparator that jumps past the root', () => {
@@ -59,8 +53,6 @@ describe('findRoot', () => {
   })
 
   it('fails recognizably on a NaN comparator', () => {
-    expect(() => findRoot(0, 1, (x) => (x > 0.3 ? NaN : -1))).toThrow(
-      BINARY_SEARCH_NAN_ERROR
-    )
+    expect(() => findRoot(0, 1, (x) => (x > 0.3 ? NaN : -1))).toThrow(BINARY_SEARCH_NAN_ERROR)
   })
 })

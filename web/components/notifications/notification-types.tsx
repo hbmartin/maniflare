@@ -11,11 +11,7 @@ import {
   ReactionNotificationTypes,
   ReviewNotificationData,
 } from 'common/notification'
-import {
-  MANIFOLD_AVATAR_URL,
-  MANIFOLD_USER_NAME,
-  MANIFOLD_USER_USERNAME,
-} from 'common/user'
+import { MANIFOLD_AVATAR_URL, MANIFOLD_USER_NAME, MANIFOLD_USER_USERNAME } from 'common/user'
 import { formatMoney } from 'common/util/format'
 import { floatingEqual } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
@@ -63,10 +59,7 @@ import {
 } from './notification-helpers'
 import { useInstance } from 'web/lib/instance'
 
-export function NotificationItem(props: {
-  notification: Notification
-  isChildOfGroup?: boolean
-}) {
+export function NotificationItem(props: { notification: Notification; isChildOfGroup?: boolean }) {
   const { notification, isChildOfGroup } = props
   const { sourceType, reason, sourceUpdateType } = notification
 
@@ -155,10 +148,7 @@ export function NotificationItem(props: {
         setHighlighted={setHighlighted}
       />
     )
-  } else if (
-    reason === 'limit_order_cancelled' &&
-    sourceUpdateType === 'updated'
-  ) {
+  } else if (reason === 'limit_order_cancelled' && sourceUpdateType === 'updated') {
     return (
       <LimitOrderCancelledNotification
         notification={notification}
@@ -167,10 +157,7 @@ export function NotificationItem(props: {
         setHighlighted={setHighlighted}
       />
     )
-  } else if (
-    reason === 'limit_order_cancelled' &&
-    sourceUpdateType === 'expired'
-  ) {
+  } else if (reason === 'limit_order_cancelled' && sourceUpdateType === 'expired') {
     return (
       <LimitOrderExpiredNotification
         notification={notification}
@@ -224,10 +211,7 @@ export function NotificationItem(props: {
         isChildOfGroup={isChildOfGroup}
       />
     )
-  } else if (
-    reason === 'vote_on_your_contract' ||
-    reason === 'all_votes_on_watched_markets'
-  ) {
+  } else if (reason === 'vote_on_your_contract' || reason === 'all_votes_on_watched_markets') {
     return (
       <VotedNotification
         notification={notification}
@@ -236,10 +220,7 @@ export function NotificationItem(props: {
         isChildOfGroup={isChildOfGroup}
       />
     )
-  } else if (
-    reason == 'poll_close_on_watched_markets' ||
-    reason == 'your_poll_closed'
-  ) {
+  } else if (reason == 'poll_close_on_watched_markets' || reason == 'your_poll_closed') {
     return (
       <PollClosedNotification
         notification={notification}
@@ -428,10 +409,7 @@ function LimitOrderCancelledNotification(props: {
   } = (data as BetFillData) ?? {}
 
   const amountRemaining = formatMoney(parseInt(sourceText ?? '0'))
-  const limitAt =
-    dataLimitAt !== undefined
-      ? dataLimitAt
-      : Math.round(probability * 100) + '%'
+  const limitAt = dataLimitAt !== undefined ? dataLimitAt : Math.round(probability * 100) + '%'
 
   const outcome =
     outcomeType === 'PSEUDO_NUMERIC'
@@ -443,8 +421,8 @@ function LimitOrderCancelledNotification(props: {
     creatorOutcome === 'YES'
       ? 'text-teal-600'
       : creatorOutcome === 'NO'
-      ? 'text-scarlet-600'
-      : 'text-blue-600'
+        ? 'text-scarlet-600'
+        : 'text-blue-600'
   const description = (
     <span>
       Your{' '}
@@ -461,8 +439,7 @@ function LimitOrderCancelledNotification(props: {
       ) : (
         <span className={clsx(color)}>{outcome}</span>
       )}{' '}
-      limit order for {amountRemaining} at {limitAt} was cancelled due to
-      insufficient funds.
+      limit order for {amountRemaining} at {limitAt} was cancelled due to insufficient funds.
     </span>
   )
   return (
@@ -471,9 +448,7 @@ function LimitOrderCancelledNotification(props: {
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
       setHighlighted={setHighlighted}
-      icon={
-        <AvatarNotificationIcon notification={notification} symbol={'🚫'} />
-      }
+      icon={<AvatarNotificationIcon notification={notification} symbol={'🚫'} />}
       link={getSourceUrl(notification)}
     >
       <div className="line-clamp-3">
@@ -523,8 +498,7 @@ function LimitOrderExpiredNotification(props: {
   isChildOfGroup?: boolean
 }) {
   const { notification, isChildOfGroup, highlighted, setHighlighted } = props
-  const { sourceText, data, sourceContractTitle, sourceContractId } =
-    notification
+  const { sourceText, data, sourceContractTitle, sourceContractId } = notification
   const {
     creatorOutcome,
     probability,
@@ -541,10 +515,7 @@ function LimitOrderExpiredNotification(props: {
   const [isLoading, setIsLoading] = useState(false)
 
   const amountRemaining = formatMoney(parseInt(sourceText ?? '0'))
-  const limitAt =
-    dataLimitAt !== undefined
-      ? dataLimitAt
-      : Math.round(probability * 100) + '%'
+  const limitAt = dataLimitAt !== undefined ? dataLimitAt : Math.round(probability * 100) + '%'
 
   const canShowRefreshButton =
     !!limitOrderTotal &&
@@ -553,9 +524,7 @@ function LimitOrderExpiredNotification(props: {
     !!sourceContractId &&
     !!expiresAt &&
     !!createdTime &&
-    (outcomeType !== 'BINARY' && outcomeType !== 'PSEUDO_NUMERIC'
-      ? !!betAnswerId
-      : true)
+    (outcomeType !== 'BINARY' && outcomeType !== 'PSEUDO_NUMERIC' ? !!betAnswerId : true)
 
   const handleRefreshOrder = async () => {
     if (!canShowRefreshButton || !expiresAt || !createdTime) {
@@ -582,9 +551,7 @@ function LimitOrderExpiredNotification(props: {
     } catch (error) {
       console.error('Error duplicating limit order:', error)
       toast.error(
-        `Error duplicating order: ${
-          error instanceof Error ? error.message : 'Unknown error'
-        }`
+        `Error duplicating order: ${error instanceof Error ? error.message : 'Unknown error'}`
       )
     } finally {
       setIsLoading(false)
@@ -601,8 +568,8 @@ function LimitOrderExpiredNotification(props: {
     creatorOutcome === 'YES'
       ? 'text-teal-600'
       : creatorOutcome === 'NO'
-      ? 'text-scarlet-600'
-      : 'text-blue-600'
+        ? 'text-scarlet-600'
+        : 'text-blue-600'
   const description = (
     <span>
       Your{' '}
@@ -685,10 +652,7 @@ function BetFillNotification(props: {
     betAnswer,
   } = (data as BetFillData) ?? {}
   const amount = formatMoney(parseInt(sourceText ?? '0'))
-  const limitAt =
-    dataLimitAt !== undefined
-      ? dataLimitAt
-      : Math.round(probability * 100) + '%'
+  const limitAt = dataLimitAt !== undefined ? dataLimitAt : Math.round(probability * 100) + '%'
 
   const outcome =
     outcomeType === 'PSEUDO_NUMERIC'
@@ -700,15 +664,14 @@ function BetFillNotification(props: {
     creatorOutcome === 'YES'
       ? 'text-teal-600'
       : creatorOutcome === 'NO'
-      ? 'text-scarlet-600'
-      : 'text-blue-600'
+        ? 'text-scarlet-600'
+        : 'text-blue-600'
   const description =
     creatorOutcome && probability ? (
       <span>
         <span className="font-semibold">{amount}</span> of your{' '}
-        <span className={clsx(color)}>{outcome}</span>{' '}
-        {betAnswer && <span>{betAnswer}</span>} limit order at{' '}
-        <span className="font-semibold">{limitAt}</span> was filled{' '}
+        <span className={clsx(color)}>{outcome}</span> {betAnswer && <span>{betAnswer}</span>} limit
+        order at <span className="font-semibold">{limitAt}</span> was filled{' '}
       </span>
     ) : (
       <span>{amount} of your limit order was filled</span>
@@ -718,16 +681,13 @@ function BetFillNotification(props: {
     <>
       {limitOrderRemaining === 0 && (
         <>
-          Your limit order{' '}
-          {limitOrderTotal && <>for {formatMoney(limitOrderTotal)}</>} is
-          complete
+          Your limit order {limitOrderTotal && <>for {formatMoney(limitOrderTotal)}</>} is complete
         </>
       )}
       {!!limitOrderRemaining && (
         <>
           You have {formatMoney(limitOrderRemaining)}
-          {limitOrderTotal && <>/{formatMoney(limitOrderTotal)}</>} remaining in
-          your order
+          {limitOrderTotal && <>/{formatMoney(limitOrderTotal)}</>} remaining in your order
         </>
       )}
     </>
@@ -814,26 +774,17 @@ export function MarketResolvedNotification(props: {
 
     const isNumberWithPercent = /^[0-9]+%$/.test(sourceText)
     if (isNumberWithPercent) {
-      return (
-        <ProbPercentLabel
-          prob={parseFloat(sourceText.replace('%', '')) / 100}
-        />
-      )
+      return <ProbPercentLabel prob={parseFloat(sourceText.replace('%', '')) / 100} />
     }
     if (sourceText === 'MKT' || sourceText === 'PROB') return <MultiLabel />
 
     // Numeric markets
     const isNumberWithCommaOrPeriod = /^[0-9,.]*$/.test(sourceText)
-    if (isNumberWithCommaOrPeriod)
-      return <NumericValueLabel value={parseFloat(sourceText)} />
+    if (isNumberWithCommaOrPeriod) return <NumericValueLabel value={parseFloat(sourceText)} />
 
     // Free response market
     return (
-      <span
-        className={
-          'inline-block max-w-[200px] truncate align-bottom text-blue-600'
-        }
-      >
+      <span className={'inline-block max-w-[200px] truncate align-bottom text-blue-600'}>
         {sourceText}
       </span>
     )
@@ -848,36 +799,22 @@ export function MarketResolvedNotification(props: {
   const content =
     sourceText === 'CANCEL' ? (
       <>
-        <NotificationUserLink
-          userId={sourceId}
-          name={resolverName}
-          username={resolverUsername}
-        />{' '}
+        <NotificationUserLink userId={sourceId} name={resolverName} username={resolverUsername} />{' '}
         cancelled {isChildOfGroup && <span>the question</span>}
         {!isChildOfGroup && (
           <span>
             {' '}
-            <PrimaryNotificationLink
-              text={sourceContractTitle}
-              truncatedLength={'xl'}
-            />
+            <PrimaryNotificationLink text={sourceContractTitle} truncatedLength={'xl'} />
           </span>
         )}
       </>
     ) : (
       <>
-        <NotificationUserLink
-          userId={sourceId}
-          name={resolverName}
-          username={resolverUsername}
-        />{' '}
+        <NotificationUserLink userId={sourceId} name={resolverName} username={resolverUsername} />{' '}
         resolved {isChildOfGroup && <span>the question</span>}
         {!isChildOfGroup && (
           <span>
-            <PrimaryNotificationLink
-              text={sourceContractTitle}
-              truncatedLength={'xl'}
-            />
+            <PrimaryNotificationLink text={sourceContractTitle} truncatedLength={'xl'} />
           </span>
         )}{' '}
         to {resolutionDescription()}
@@ -915,8 +852,7 @@ export function MarketResolvedNotification(props: {
                 </Button>
               ) : (
                 <Row className="text-ink-500 items-center gap-0.5 text-sm italic">
-                  You rated this resolution{' '}
-                  {justNowReview ?? userReview?.rating}{' '}
+                  You rated this resolution {justNowReview ?? userReview?.rating}{' '}
                   <StarIcon className="h-4 w-4" />
                 </Row>
               ))}
@@ -1010,16 +946,13 @@ function MarketClosedNotification(props: {
       icon={
         <NotificationIcon
           symbol={'❗'}
-          symbolBackgroundClass={
-            'bg-gradient-to-br from-amber-400 to-amber-200'
-          }
+          symbolBackgroundClass={'bg-gradient-to-br from-amber-400 to-amber-200'}
         />
       }
       subtitle={
         <span>
-          Or, if this market closed too early, please extend the close time to
-          reopen trading. If you're not sure what to do, ask for help from
-          traders on the question page.
+          Or, if this market closed too early, please extend the close time to reopen trading. If
+          you're not sure what to do, ask for help from traders on the question page.
         </span>
       }
       link={getSourceUrl(notification)}
@@ -1044,17 +977,14 @@ function NewMarketNotification(props: {
   isChildOfGroup?: boolean
 }) {
   const { notification, isChildOfGroup, highlighted, setHighlighted } = props
-  const { sourceContractTitle, sourceId, sourceUserName, sourceUserUsername } =
-    notification
+  const { sourceContractTitle, sourceId, sourceUserName, sourceUserUsername } = notification
   return (
     <NotificationFrame
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
       setHighlighted={setHighlighted}
-      icon={
-        <AvatarNotificationIcon notification={notification} symbol={'🌟'} />
-      }
+      icon={<AvatarNotificationIcon notification={notification} symbol={'🌟'} />}
       link={getSourceUrl(notification)}
     >
       <div className="line-clamp-3">
@@ -1109,9 +1039,7 @@ function CommentNotification(props: {
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
       setHighlighted={setHighlighted}
-      icon={
-        <AvatarNotificationIcon notification={notification} symbol={'💬'} />
-      }
+      icon={<AvatarNotificationIcon notification={notification} symbol={'💬'} />}
       subtitle={
         <div>
           {comment && (
@@ -1149,10 +1077,8 @@ function BetReplyNotification(props: {
   isChildOfGroup?: boolean
 }) {
   const { notification, isChildOfGroup, highlighted, setHighlighted } = props
-  const { sourceId, sourceUserName, sourceUserUsername, sourceContractTitle } =
-    notification
-  const { betOutcome, betAmount, commentText } =
-    notification.data as BetReplyNotificationData
+  const { sourceId, sourceUserName, sourceUserUsername, sourceContractTitle } = notification
+  const { betOutcome, betAmount, commentText } = notification.data as BetReplyNotificationData
 
   return (
     <NotificationFrame
@@ -1160,9 +1086,7 @@ function BetReplyNotification(props: {
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
       setHighlighted={setHighlighted}
-      icon={
-        <AvatarNotificationIcon notification={notification} symbol={'💬'} />
-      }
+      icon={<AvatarNotificationIcon notification={notification} symbol={'💬'} />}
       subtitle={commentText}
       link={getSourceUrl(notification)}
     >
@@ -1173,11 +1097,7 @@ function BetReplyNotification(props: {
           username={sourceUserUsername}
         />{' '}
         {TRADED_TERM}{' '}
-        <span
-          className={
-            betOutcome === 'YES' ? 'text-teal-600' : 'text-scarlet-600'
-          }
-        >
+        <span className={betOutcome === 'YES' ? 'text-teal-600' : 'text-scarlet-600'}>
           {formatMoney(betAmount)} {betOutcome}
         </span>{' '}
         in reply to your comment{' '}
@@ -1198,22 +1118,15 @@ function AnswerNotification(props: {
   isChildOfGroup?: boolean
 }) {
   const { notification, isChildOfGroup, highlighted, setHighlighted } = props
-  const {
-    sourceId,
-    sourceUserName,
-    sourceUserUsername,
-    sourceText,
-    sourceContractTitle,
-  } = notification
+  const { sourceId, sourceUserName, sourceUserUsername, sourceText, sourceContractTitle } =
+    notification
   return (
     <NotificationFrame
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
       setHighlighted={setHighlighted}
-      icon={
-        <AvatarNotificationIcon notification={notification} symbol={'🙋'} />
-      }
+      icon={<AvatarNotificationIcon notification={notification} symbol={'🙋'} />}
       subtitle={<div className="line-clamp-2">{sourceText}</div>}
       link={getSourceUrl(notification)}
     >
@@ -1241,8 +1154,7 @@ function TaggedUserNotification(props: {
   isChildOfGroup?: boolean
 }) {
   const { notification, isChildOfGroup, highlighted, setHighlighted } = props
-  const { sourceId, sourceUserName, sourceUserUsername, sourceTitle } =
-    notification
+  const { sourceId, sourceUserName, sourceUserUsername, sourceTitle } = notification
 
   return (
     <NotificationFrame
@@ -1250,9 +1162,7 @@ function TaggedUserNotification(props: {
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
       setHighlighted={setHighlighted}
-      icon={
-        <AvatarNotificationIcon notification={notification} symbol={'🏷️'} />
-      }
+      icon={<AvatarNotificationIcon notification={notification} symbol={'🏷️'} />}
       link={getSourceUrl(notification)}
     >
       <div className="line-clamp-3">
@@ -1286,10 +1196,7 @@ export function MultipleAvatarIcons(props: {
   const combineAvatars = (notifications: Notification[]) => {
     const totalAvatars = notifications.length
     const maxToShow = Math.min(totalAvatars, 3)
-    const avatarsToCombine = notifications.slice(
-      totalAvatars - maxToShow,
-      totalAvatars
-    )
+    const avatarsToCombine = notifications.slice(totalAvatars - maxToShow, totalAvatars)
     const max = avatarsToCombine.length
     const startLeft = -0.35 * (max - 1)
     return avatarsToCombine.map((n, index) => (
@@ -1306,10 +1213,7 @@ export function MultipleAvatarIcons(props: {
               }
         }
       >
-        <AvatarNotificationIcon
-          notification={n}
-          symbol={index === max - 1 ? symbol : ''}
-        />
+        <AvatarNotificationIcon notification={n} symbol={index === max - 1 ? symbol : ''} />
       </div>
     ))
   }
@@ -1333,9 +1237,7 @@ export function MultipleAvatarIcons(props: {
       }}
     >
       {relatedNotifications.length > 1 ? (
-        <Col
-          className={`pointer-events-none relative items-center justify-center`}
-        >
+        <Col className={`pointer-events-none relative items-center justify-center`}>
           {/* placeholder avatar to set the proper size*/}
           <Avatar size={NOTIFICATION_ICON_SIZE} />
           {combineAvatars(relatedNotifications)}
@@ -1356,14 +1258,13 @@ function UserLikeNotification(props: {
   const { notification, highlighted, setHighlighted, isChildOfGroup } = props
   const [open, setOpen] = useState(false)
   const { sourceUserName, sourceType, sourceText } = notification
-  const relatedNotifications: Notification[] = notification.data
-    ?.relatedNotifications ?? [notification]
+  const relatedNotifications: Notification[] = notification.data?.relatedNotifications ?? [
+    notification,
+  ]
   const reactorCount = relatedNotifications.length
   const reactorsText =
     reactorCount > 1
-      ? `${sourceUserName} & ${reactorCount - 1} other${
-          reactorCount > 2 ? 's' : ''
-        }`
+      ? `${sourceUserName} & ${reactorCount - 1} other${reactorCount > 2 ? 's' : ''}`
       : sourceUserName
   return (
     <NotificationFrame
@@ -1371,23 +1272,12 @@ function UserLikeNotification(props: {
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
       setHighlighted={setHighlighted}
-      icon={
-        <MultipleAvatarIcons
-          notification={notification}
-          symbol={'💖'}
-          setOpen={setOpen}
-        />
-      }
+      icon={<MultipleAvatarIcons notification={notification} symbol={'💖'} setOpen={setOpen} />}
       link={getSourceUrl(notification)}
-      subtitle={
-        sourceType === 'comment_like' ? <Linkify text={sourceText} /> : <></>
-      }
+      subtitle={sourceType === 'comment_like' ? <Linkify text={sourceText} /> : <></>}
     >
-      {reactorsText && <PrimaryNotificationLink text={reactorsText} />} liked
-      your
-      {sourceType === 'comment_like'
-        ? ' comment ' + (isChildOfGroup ? '' : 'on ')
-        : ' question '}
+      {reactorsText && <PrimaryNotificationLink text={reactorsText} />} liked your
+      {sourceType === 'comment_like' ? ' comment ' + (isChildOfGroup ? '' : 'on ') : ' question '}
       {!isChildOfGroup && <QuestionOrGroupLink notification={notification} />}
       <MultiUserReactionModal
         similarNotifications={relatedNotifications}
@@ -1508,8 +1398,7 @@ function NominationNotification(props: {
           name={sourceUserName}
           username={sourceUserUsername}
         />{' '}
-        nominated <PrimaryNotificationLink text={sourceText} /> for an
-        invitation
+        nominated <PrimaryNotificationLink text={sourceText} /> for an invitation
       </>
     </NotificationFrame>
   )
@@ -1561,22 +1450,15 @@ function LiquidityNotification(props: {
   isChildOfGroup?: boolean
 }) {
   const { notification, isChildOfGroup, highlighted, setHighlighted } = props
-  const {
-    sourceId,
-    sourceUserName,
-    sourceUserUsername,
-    sourceText,
-    sourceContractTitle,
-  } = notification
+  const { sourceId, sourceUserName, sourceUserUsername, sourceText, sourceContractTitle } =
+    notification
   return (
     <NotificationFrame
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
       setHighlighted={setHighlighted}
-      icon={
-        <AvatarNotificationIcon notification={notification} symbol={'💧'} />
-      }
+      icon={<AvatarNotificationIcon notification={notification} symbol={'💧'} />}
       link={getSourceUrl(notification)}
     >
       <div className="line-clamp-3">
@@ -1585,9 +1467,7 @@ function LiquidityNotification(props: {
           name={sourceUserName}
           username={sourceUserUsername}
         />{' '}
-        added{' '}
-        {sourceText && <span>{formatMoney(parseInt(sourceText))} of</span>}{' '}
-        liquidity{' '}
+        added {sourceText && <span>{formatMoney(parseInt(sourceText))} of</span>} liquidity{' '}
         {!isChildOfGroup && (
           <span>
             to <PrimaryNotificationLink text={sourceContractTitle} />
@@ -1605,22 +1485,15 @@ function LiquidityReturnedNotification(props: {
   isChildOfGroup?: boolean
 }) {
   const { notification, isChildOfGroup, highlighted, setHighlighted } = props
-  const {
-    sourceId,
-    sourceUserName,
-    sourceUserUsername,
-    sourceText,
-    sourceContractTitle,
-  } = notification
+  const { sourceId, sourceUserName, sourceUserUsername, sourceText, sourceContractTitle } =
+    notification
   return (
     <NotificationFrame
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
       setHighlighted={setHighlighted}
-      icon={
-        <AvatarNotificationIcon notification={notification} symbol={'💧'} />
-      }
+      icon={<AvatarNotificationIcon notification={notification} symbol={'💧'} />}
       link={getSourceUrl(notification)}
     >
       <div className="line-clamp-3">
@@ -1636,10 +1509,8 @@ function LiquidityReturnedNotification(props: {
             from <PrimaryNotificationLink text={sourceContractTitle} />
           </span>
         )}
-        , returning{' '}
-        {sourceText && <span>{formatMoney(parseFloat(sourceText))} of</span>}{' '}
-        your liquidity to your balance. You can add it back to the market if you
-        want to keep it there.
+        , returning {sourceText && <span>{formatMoney(parseFloat(sourceText))} of</span>} your
+        liquidity to your balance. You can add it back to the market if you want to keep it there.
       </div>
     </NotificationFrame>
   )
@@ -1700,9 +1571,7 @@ function BountyAwardedNotification(props: {
       highlighted={highlighted}
       setHighlighted={setHighlighted}
       link={getSourceUrl(notification)}
-      icon={
-        <AvatarNotificationIcon notification={notification} symbol={'💰'} />
-      }
+      icon={<AvatarNotificationIcon notification={notification} symbol={'💰'} />}
     >
       <>
         <span>
@@ -1720,10 +1589,7 @@ function BountyAwardedNotification(props: {
           {!isChildOfGroup && (
             <span>
               {' '}
-              for your answer on{' '}
-              <PrimaryNotificationLink
-                text={notification.sourceContractTitle}
-              />
+              for your answer on <PrimaryNotificationLink text={notification.sourceContractTitle} />
             </span>
           )}
         </span>
@@ -1746,9 +1612,7 @@ function BountyAddedNotification(props: {
       highlighted={highlighted}
       setHighlighted={setHighlighted}
       link={getSourceUrl(notification)}
-      icon={
-        <AvatarNotificationIcon notification={notification} symbol={'💰'} />
-      }
+      icon={<AvatarNotificationIcon notification={notification} symbol={'💰'} />}
     >
       <>
         <span>
@@ -1765,9 +1629,7 @@ function BountyAddedNotification(props: {
           to your bountied question{' '}
           {!isChildOfGroup && (
             <span>
-              <PrimaryNotificationLink
-                text={notification.sourceContractTitle}
-              />
+              <PrimaryNotificationLink text={notification.sourceContractTitle} />
             </span>
           )}
         </span>
@@ -1790,9 +1652,7 @@ function BountyCanceledNotification(props: {
       highlighted={highlighted}
       setHighlighted={setHighlighted}
       link={getSourceUrl(notification)}
-      icon={
-        <AvatarNotificationIcon notification={notification} symbol={'❌'} />
-      }
+      icon={<AvatarNotificationIcon notification={notification} symbol={'❌'} />}
       subtitle={`with ${notification.sourceText} bounty left unpaid`}
     >
       <span>
@@ -1827,9 +1687,7 @@ function VotedNotification(props: {
       highlighted={highlighted}
       setHighlighted={setHighlighted}
       link={getSourceUrl(notification)}
-      icon={
-        <AvatarNotificationIcon notification={notification} symbol={'🗳️'} />
-      }
+      icon={<AvatarNotificationIcon notification={notification} symbol={'🗳️'} />}
     >
       <span>
         <NotificationUserLink
@@ -1842,8 +1700,7 @@ function VotedNotification(props: {
         {!isChildOfGroup && (
           <span>
             {' '}
-            on{' '}
-            <PrimaryNotificationLink text={notification.sourceContractTitle} />
+            on <PrimaryNotificationLink text={notification.sourceContractTitle} />
           </span>
         )}
       </span>
@@ -1865,9 +1722,7 @@ function ReviewNotification(props: {
       highlighted={highlighted}
       setHighlighted={setHighlighted}
       link={getSourceUrl(notification)}
-      icon={
-        <AvatarNotificationIcon notification={notification} symbol={'⭐️'} />
-      }
+      icon={<AvatarNotificationIcon notification={notification} symbol={'⭐️'} />}
       subtitle={review}
     >
       <span>
@@ -1890,8 +1745,7 @@ function ReviewNotification(props: {
         {!isChildOfGroup && (
           <span>
             {' '}
-            on{' '}
-            <PrimaryNotificationLink text={notification.sourceContractTitle} />
+            on <PrimaryNotificationLink text={notification.sourceContractTitle} />
           </span>
         )}
       </span>
@@ -1939,9 +1793,7 @@ function PollClosedNotification(props: {
           {!isChildOfGroup && (
             <span>
               {' '}
-              <PrimaryNotificationLink
-                text={notification.sourceContractTitle}
-              />
+              <PrimaryNotificationLink text={notification.sourceContractTitle} />
             </span>
           )}{' '}
           has autoclosed!
@@ -2012,10 +1864,7 @@ function MarketMovementNotification(props: {
       <div className="flex-grow">
         {answerText ? (
           <>
-            <PrimaryNotificationLink
-              truncatedLength="xl"
-              text={sourceContractTitle}
-            />
+            <PrimaryNotificationLink truncatedLength="xl" text={sourceContractTitle} />
             <br />
             <span className="font-semibold">{answerText}</span> moved{' '}
             <span className={newProbClass}>
@@ -2024,10 +1873,7 @@ function MarketMovementNotification(props: {
           </>
         ) : (
           <>
-            <PrimaryNotificationLink
-              text={sourceContractTitle}
-              truncatedLength="xl"
-            />
+            <PrimaryNotificationLink text={sourceContractTitle} truncatedLength="xl" />
             <br />
             Probability moved{' '}
             <span className={newProbClass}>
@@ -2072,9 +1918,7 @@ function ReviewUpdatedNotification(props: {
       highlighted={highlighted}
       setHighlighted={setHighlighted}
       link={getSourceUrl(notification)}
-      icon={
-        <AvatarNotificationIcon notification={notification} symbol={'✏️'} />
-      }
+      icon={<AvatarNotificationIcon notification={notification} symbol={'✏️'} />}
       subtitle={review}
     >
       <span>
@@ -2097,8 +1941,7 @@ function ReviewUpdatedNotification(props: {
         {!isChildOfGroup && (
           <span>
             {' '}
-            on{' '}
-            <PrimaryNotificationLink text={notification.sourceContractTitle} />
+            on <PrimaryNotificationLink text={notification.sourceContractTitle} />
           </span>
         )}
       </span>

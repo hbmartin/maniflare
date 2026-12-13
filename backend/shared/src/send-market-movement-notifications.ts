@@ -10,10 +10,7 @@ import { HOUR_MS } from 'common/util/time'
 import { orderBy } from 'lodash'
 import { bulkInsert } from 'shared/supabase/utils'
 import { createMarketMovementNotification } from './create-notification'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from './supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from './supabase/init'
 import { contractColumnsToSelect, log } from './utils'
 
 const pastPeriodHoursAgoStart = 24
@@ -68,22 +65,8 @@ export async function sendMarketMovementNotifications(debug = false) {
 
   // Get probabilities for both current and historical windows in parallel
   const [currentAvgProbs, pastAvgProbs] = await Promise.all([
-    getAverageBetProbs(
-      pg,
-      nowStart,
-      nowEnd,
-      contractIds,
-      sumToOneContractIds,
-      debug
-    ),
-    getAverageBetProbs(
-      pg,
-      pastStart,
-      pastEnd,
-      contractIds,
-      sumToOneContractIds,
-      debug
-    ),
+    getAverageBetProbs(pg, nowStart, nowEnd, contractIds, sumToOneContractIds, debug),
+    getAverageBetProbs(pg, pastStart, pastEnd, contractIds, sumToOneContractIds, debug),
   ])
 
   const probChanges: ProbChange[] = []
@@ -143,11 +126,7 @@ export async function sendMarketMovementNotifications(debug = false) {
     }
   }
 
-  const orderedProbChanges = orderBy(
-    probChanges,
-    (pc) => pc.contract.importanceScore,
-    'desc'
-  )
+  const orderedProbChanges = orderBy(probChanges, (pc) => pc.contract.importanceScore, 'desc')
   log(`There are ${orderedProbChanges.length} prob changes`)
   const topProbChanges = orderedProbChanges.slice(0, 100)
   for (const pc of topProbChanges) {
@@ -175,10 +154,7 @@ type UserWithContractId = PrivateUser & {
   contractId: string
 }
 
-type MovementRecord = Omit<
-  Row<'contract_movement_notifications'>,
-  'id' | 'created_time'
->
+type MovementRecord = Omit<Row<'contract_movement_notifications'>, 'id' | 'created_time'>
 
 async function createMarketMovementNotifications(
   pg: ReturnType<typeof createSupabaseDirectClient>,
@@ -219,7 +195,7 @@ async function createMarketMovementNotifications(
           ...(r.data as PrivateUser),
           name: r.name as string,
           contractId: r.contract_id as string,
-        } as UserWithContractId)
+        }) as UserWithContractId
     )
   ).filter((u) => (debug ? u.id === TEST_USER_ID : true))
   log(`Found ${allInterestedUsers.length} interested users`)
@@ -290,13 +266,7 @@ async function createMarketMovementNotifications(
     answer?: Answer
   }> = []
 
-  for (const {
-    contract,
-    answer,
-    avgBefore,
-    avgAfter,
-    currentProb,
-  } of probChanges) {
+  for (const { contract, answer, avgBefore, avgAfter, currentProb } of probChanges) {
     // Get users who are watching this market or have shares in it
     const usersInterestedInContract = allInterestedUsers
       .filter((u) => u.contractId === contract.id)
@@ -317,21 +287,17 @@ async function createMarketMovementNotifications(
     // Create records and notifications
     for (const user of usersInterestedInContract) {
       // Check user notification preferences
-      const { sendToBrowser } = getNotificationDestinationsForUser(
-        user,
-        'market_movements'
-      )
+      const { sendToBrowser } = getNotificationDestinationsForUser(user, 'market_movements')
 
       const sumsToOne = isMultiCpmm(contract) && contract.shouldAnswersSumToOne
 
       // Check if a similar notification has already been sent recently for the relevant destination
-      const existingNotificationsForUserAndContract =
-        recentMovementNotifications.filter(
-          (notification) =>
-            notification.user_id === user.id &&
-            notification.contract_id === contract.id &&
-            (sumsToOne ? true : notification.answer_id == (answer?.id ?? null))
-        )
+      const existingNotificationsForUserAndContract = recentMovementNotifications.filter(
+        (notification) =>
+          notification.user_id === user.id &&
+          notification.contract_id === contract.id &&
+          (sumsToOne ? true : notification.answer_id == (answer?.id ?? null))
+      )
 
       const hasSimilarRecentNotification = (destination: 'browser') =>
         existingNotificationsForUserAndContract.some((notification) => {
@@ -343,10 +309,7 @@ async function createMarketMovementNotifications(
           return existingDirection === newDirection
         })
 
-      const protoRecord: Omit<
-        MovementRecord,
-        'notification_id' | 'destination'
-      > = {
+      const protoRecord: Omit<MovementRecord, 'notification_id' | 'destination'> = {
         contract_id: contract.id,
         answer_id: answer?.id ?? null,
         user_id: user.id,
@@ -384,9 +347,7 @@ async function createMarketMovementNotifications(
   if (movementRecords.length > 0) {
     try {
       await bulkInsert(pg, 'contract_movement_notifications', movementRecords)
-      log(
-        `Added ${movementRecords.length} contract movement notification records for tracking`
-      )
+      log(`Added ${movementRecords.length} contract movement notification records for tracking`)
     } catch (e) {
       log.error(`Error adding contract movement notification records: ${e}`)
     }
@@ -396,9 +357,7 @@ async function createMarketMovementNotifications(
   if (notificationParams.length > 0) {
     try {
       log(`Sending ${notificationParams.length} browser notifications in bulk`)
-      const notifications = await createMarketMovementNotification(
-        notificationParams
-      )
+      const notifications = await createMarketMovementNotification(notificationParams)
       log(`Created ${notifications.length} browser notifications`)
     } catch (e) {
       log.error(`Error creating browser notifications: ${e}`)

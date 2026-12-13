@@ -56,11 +56,7 @@ export const SearchInput = (props: {
           className="absolute right-2 top-1/2 -translate-y-1/2"
           onClick={() => setValue('')}
         >
-          {loading ? (
-            <LoadingIndicator size="sm" />
-          ) : (
-            <XIcon className="h-5 w-5 rounded-full" />
-          )}
+          {loading ? <LoadingIndicator size="sm" /> : <XIcon className="h-5 w-5 rounded-full" />}
         </IconButton>
       )}
     </div>

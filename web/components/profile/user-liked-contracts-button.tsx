@@ -14,90 +14,77 @@ import { withTracking } from 'web/lib/service/analytics'
 type SearchLikedContent = APIResponse<'get-liked-markets'>['markets'][number]
 
 // Note: this button does NOT live update
-export const UserLikedContractsButton = memo(
-  function UserLikedContractsButton(props: { user: User; className?: string }) {
-    const { user, className } = props
-    const [isOpen, setIsOpen] = useState(false)
+export const UserLikedContractsButton = memo(function UserLikedContractsButton(props: {
+  user: User
+  className?: string
+}) {
+  const { user, className } = props
+  const [isOpen, setIsOpen] = useState(false)
 
-    const [likedContent, setLikedContent] = useState<
-      SearchLikedContent[] | undefined
-    >(undefined)
-    const [likedContentCount, setLikedContentCount] = useState(0)
-    const [query, setQuery] = useState('')
-    // One call gives the count and the likes (the latest 1000).
-    useEffect(() => {
-      api('get-liked-markets', { userId: user.id }).then(
-        ({ markets, count }) => {
-          setLikedContentCount(count)
-          setLikedContent(markets)
-        }
-      )
-    }, [user.id])
-
-    // filter by query
-    const filteredLikedContent = likedContent?.filter((c) => {
-      return (
-        query === '' || c.question?.toLowerCase()?.includes(query.toLowerCase())
-      )
+  const [likedContent, setLikedContent] = useState<SearchLikedContent[] | undefined>(undefined)
+  const [likedContentCount, setLikedContentCount] = useState(0)
+  const [query, setQuery] = useState('')
+  // One call gives the count and the likes (the latest 1000).
+  useEffect(() => {
+    api('get-liked-markets', { userId: user.id }).then(({ markets, count }) => {
+      setLikedContentCount(count)
+      setLikedContent(markets)
     })
+  }, [user.id])
 
-    return (
-      <>
-        <TextButton
-          onClick={withTracking(
-            () => setIsOpen(true),
-            'click user likes button'
-          )}
-          className={className}
-        >
-          <span className="font-semibold">{likedContentCount}</span> Likes
-        </TextButton>
-        <Modal open={isOpen} setOpen={setIsOpen} size={'lg'}>
-          <Col className="bg-canvas-0 rounded p-6">
-            <Row className={'mb-4 ml-2 items-center justify-between gap-4 '}>
-              <span className={'text-xl'}>Likes</span>
-              <Input
-                placeholder="Search your likes"
-                className={'!h-10'}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-            </Row>
-            <Col className={'gap-4'}>
-              {filteredLikedContent?.map((contract) => (
-                <Row
-                  key={contract.id}
-                  className={'items-center justify-between gap-2'}
-                >
-                  <Col className={'w-full'}>
-                    <Link
-                      href={`/market/${contract.slug}`}
-                      className={'text-primary-700 line-clamp-2 text-sm'}
-                    >
-                      {contract.question}
-                    </Link>
-                  </Col>
-                  <XIcon
-                    className="ml-2 h-5 w-5 shrink-0 cursor-pointer"
-                    onClick={() => {
-                      api('react', {
-                        remove: true,
-                        contentId: contract.id,
-                        contentType: 'contract',
-                        reactionType: 'like',
-                      })
-                      setLikedContent(
-                        filteredLikedContent.filter((c) => c.id !== contract.id)
-                      )
-                      setLikedContentCount(likedContentCount - 1)
-                    }}
-                  />
-                </Row>
-              ))}
-            </Col>
+  // filter by query
+  const filteredLikedContent = likedContent?.filter((c) => {
+    return query === '' || c.question?.toLowerCase()?.includes(query.toLowerCase())
+  })
+
+  return (
+    <>
+      <TextButton
+        onClick={withTracking(() => setIsOpen(true), 'click user likes button')}
+        className={className}
+      >
+        <span className="font-semibold">{likedContentCount}</span> Likes
+      </TextButton>
+      <Modal open={isOpen} setOpen={setIsOpen} size={'lg'}>
+        <Col className="bg-canvas-0 rounded p-6">
+          <Row className={'mb-4 ml-2 items-center justify-between gap-4 '}>
+            <span className={'text-xl'}>Likes</span>
+            <Input
+              placeholder="Search your likes"
+              className={'!h-10'}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </Row>
+          <Col className={'gap-4'}>
+            {filteredLikedContent?.map((contract) => (
+              <Row key={contract.id} className={'items-center justify-between gap-2'}>
+                <Col className={'w-full'}>
+                  <Link
+                    href={`/market/${contract.slug}`}
+                    className={'text-primary-700 line-clamp-2 text-sm'}
+                  >
+                    {contract.question}
+                  </Link>
+                </Col>
+                <XIcon
+                  className="ml-2 h-5 w-5 shrink-0 cursor-pointer"
+                  onClick={() => {
+                    api('react', {
+                      remove: true,
+                      contentId: contract.id,
+                      contentType: 'contract',
+                      reactionType: 'like',
+                    })
+                    setLikedContent(filteredLikedContent.filter((c) => c.id !== contract.id))
+                    setLikedContentCount(likedContentCount - 1)
+                  }}
+                />
+              </Row>
+            ))}
           </Col>
-        </Modal>
-      </>
-    )
-  }
-)
+        </Col>
+      </Modal>
+    </>
+  )
+})

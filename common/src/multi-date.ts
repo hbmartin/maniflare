@@ -8,10 +8,7 @@ import { YEAR_MS } from './util/time'
 import { dateTimeFormat } from './util/intl'
 export const MAX_MULTI_NUMERIC_ANSWERS = 12
 
-export function getExpectedDate(
-  contract: MultiDateContract,
-  initialOnly?: boolean
-) {
+export function getExpectedDate(contract: MultiDateContract, initialOnly?: boolean) {
   const { shouldAnswersSumToOne, isResolved } = contract
   const answers = sortBy(contract.answers, 'index')
 
@@ -20,8 +17,8 @@ export function getExpectedDate(
       initialOnly
         ? getInitialAnswerProbability(contract, a)
         : isResolved
-        ? a.prob
-        : getAnswerProbability(contract, a.id)
+          ? a.prob
+          : getAnswerProbability(contract, a.id)
     )
   )
   const answerMidpoints = answers.map((a) => a.midpoint!)
@@ -43,8 +40,7 @@ export function getExpectedDate(
     }
 
     // Final period: remaining probability
-    const afterLastProb =
-      1 - answerProbabilities[answerProbabilities.length - 1]
+    const afterLastProb = 1 - answerProbabilities[answerProbabilities.length - 1]
 
     // Calculate expected value using discrete probabilities
     let expectedValue = 0
@@ -76,26 +72,18 @@ export function formatExpectedDate(
   const { answers } = contract
   const { min, max } = getMinMax(contract)
   // There are a few NaN & undefined values on dev
-  if (isNaN(value) || min === undefined || max === undefined || max === min)
-    return 'N/A'
+  if (isNaN(value) || min === undefined || max === undefined || max === min) return 'N/A'
   if (answers.length == 0) return '' // probably from static props
 
   const manyYearSpan = max - min > YEAR_MS * 10
   const options: Intl.DateTimeFormatOptions = contractPageView
     ? { year: 'numeric', month: 'long', day: 'numeric' }
     : manyYearSpan
-    ? { year: 'numeric' }
-    : { month: 'numeric', day: 'numeric', year: '2-digit' }
+      ? { year: 'numeric' }
+      : { month: 'numeric', day: 'numeric', year: '2-digit' }
   return dateTimeFormat('en-US', { ...options, timeZone }).format(value)
 }
 
-export function getFormattedExpectedDate(
-  contract: MultiDateContract,
-  contractPageView = true
-) {
-  return formatExpectedDate(
-    getExpectedDate(contract),
-    contract,
-    contractPageView
-  )
+export function getFormattedExpectedDate(contract: MultiDateContract, contractPageView = true) {
+  return formatExpectedDate(getExpectedDate(contract), contract, contractPageView)
 }

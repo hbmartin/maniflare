@@ -18,8 +18,7 @@ type RankedAnswer = { id: string; index: number; payout: number; prob: number }
 // A payout always outranks no payout, and a larger one a smaller one. Between
 // equal payouts it takes a probability higher by more than the margin.
 const clearlyOutranks = (a: RankedAnswer, b: RankedAnswer) =>
-  a.payout > b.payout ||
-  (a.payout === b.payout && a.prob > b.prob + GRAPHED_ANSWER_STICKINESS)
+  a.payout > b.payout || (a.payout === b.payout && a.prob > b.prob + GRAPHED_ANSWER_STICKINESS)
 
 // The answers the chart draws until the user picks their own: the likeliest
 // ones, whatever order the answer list is sorted in. In a market that has
@@ -40,7 +39,7 @@ export const getDefaultGraphedAnswerIds = (
       return {
         id: a.id,
         index: a.index,
-        payout: resolutions ? resolutions[a.id] ?? 0 : 0,
+        payout: resolutions ? (resolutions[a.id] ?? 0) : 0,
         prob: Number.isFinite(prob) ? prob : -1,
       }
     }),
@@ -75,10 +74,7 @@ export const getDefaultGraphedAnswerIds = (
 
 // The value of a step line at time t: the y of its last point at or before t.
 // Undefined if the line has not started by then. `points` must be sorted by x.
-export const getStepValueAt = (
-  points: { x: number; y: number }[] | undefined,
-  t: number
-) => {
+export const getStepValueAt = (points: { x: number; y: number }[] | undefined, t: number) => {
   if (!points || points.length === 0 || points[0].x > t) return undefined
   let lo = 0
   let hi = points.length - 1
@@ -128,12 +124,8 @@ export const getWholeHistoryCoverage = (
 // Of the whole history kept so far and one just fetched, the one that vouches
 // for more of the market's life. A fetch that vouches for nothing, or for
 // less than what is kept, changes nothing.
-export const widerHistory = (
-  kept: CoveredMultiPoints | undefined,
-  fetched: CoveredMultiPoints
-) =>
-  fetched.coveredUntil !== undefined &&
-  fetched.coveredUntil >= (kept?.coveredUntil ?? -Infinity)
+export const widerHistory = (kept: CoveredMultiPoints | undefined, fetched: CoveredMultiPoints) =>
+  fetched.coveredUntil !== undefined && fetched.coveredUntil >= (kept?.coveredUntil ?? -Infinity)
     ? fetched
     : kept
 
@@ -153,8 +145,7 @@ export const getFittedProbDomain = (
   const highest = Math.ceil(max * gridlinesPerUnit) / gridlinesPerUnit
   // A flat line on a gridline (an untouched answer at exactly 50%) would give
   // the axis no height. Open it by a step each way.
-  if (lowest === highest)
-    return [Math.max(0, lowest - step), Math.min(1, highest + step)]
+  if (lowest === highest) return [Math.max(0, lowest - step), Math.min(1, highest + step)]
   return [lowest, highest]
 }
 
@@ -166,9 +157,7 @@ export const movedProbability = (bet: {
   probBefore: number
   probAfter: number
 }) =>
-  bet.answerId !== undefined &&
-  Number.isFinite(bet.probAfter) &&
-  bet.probAfter !== bet.probBefore
+  bet.answerId !== undefined && Number.isFinite(bet.probAfter) && bet.probAfter !== bet.probBefore
 
 type LinePoints = MultiPoints[string]
 
@@ -182,10 +171,7 @@ const isInTimeOrder = (points: { x: number }[]) =>
 // points that are there are kept, in the order they were in, so the last
 // point of all is always one of them and nothing is placed at a time the
 // line was not at.
-export const thinPoints = <P extends { x: number; y: number }>(
-  points: P[],
-  stretches: number
-) => {
+export const thinPoints = <P extends { x: number; y: number }>(points: P[], stretches: number) => {
   const size = Math.max(1, Math.ceil(points.length / Math.max(1, stretches)))
   const kept: P[] = []
   for (let start = 0; start < points.length; start += size) {
@@ -242,8 +228,7 @@ export const addLivePoints = (
     const joined = [...(live[answerId] ?? NO_LINE_POINTS), ...added]
     const line = isInTimeOrder(joined) ? joined : sortBy(joined, (p) => p.x)
     if (result === live) result = { ...live }
-    result[answerId] =
-      line.length <= maxPerLine ? line : thinOlderPoints(line, maxPerLine)
+    result[answerId] = line.length <= maxPerLine ? line : thinOlderPoints(line, maxPerLine)
   }
   return result
 }
@@ -269,15 +254,11 @@ export const continueLine = (
   live: LinePoints | undefined
 ): LinePoints => {
   if (!live || live.length === 0) return points
-  const later =
-    latestBetTime === undefined ? live : live.filter((p) => p.x > latestBetTime)
+  const later = latestBetTime === undefined ? live : live.filter((p) => p.x > latestBetTime)
   if (later.length === 0) return points
   const first = later[0].x
   const isPastFirst = points.length > 0 && points[points.length - 1].x > first
-  return [
-    ...(isPastFirst ? points.filter((p) => p.x <= first) : points),
-    ...later,
-  ]
+  return [...(isPastFirst ? points.filter((p) => p.x <= first) : points), ...later]
 }
 
 // A line of a market's whole history, with the time of the last bet in the
@@ -290,9 +271,7 @@ export type WholeHistoryLine = {
 export type WholeHistoryLines = { [answerId: string]: WholeHistoryLine }
 
 const lineOf = (lines: WholeHistoryLines, answerId: string) =>
-  Object.prototype.hasOwnProperty.call(lines, answerId)
-    ? lines[answerId]
-    : undefined
+  Object.prototype.hasOwnProperty.call(lines, answerId) ? lines[answerId] : undefined
 
 // The lines of one history of a market's whole life: one for each answer it
 // was made with, empty if it has nothing for that answer.
@@ -330,8 +309,7 @@ export const withFurtherLines = (
   for (const answerId of Object.keys(offered)) {
     const current = lineOf(kept, answerId)
     const line = offered[answerId]
-    if (current && !reachesAsFar(line.latestBetTime, current.latestBetTime))
-      continue
+    if (current && !reachesAsFar(line.latestBetTime, current.latestBetTime)) continue
     if (result === kept) result = { ...kept }
     result[answerId] = line
   }
@@ -341,18 +319,11 @@ export const withFurtherLines = (
 // What the whole-history view draws: each line, carried on by the live points
 // made after the last bet of the history it was read from. An answer that has
 // live points and no line yet is drawn from those alone.
-export const getWholeHistoryPoints = (
-  lines: WholeHistoryLines,
-  live: MultiPoints
-): MultiPoints => {
+export const getWholeHistoryPoints = (lines: WholeHistoryLines, live: MultiPoints): MultiPoints => {
   const points: MultiPoints = {}
   for (const answerId of Object.keys(lines)) {
     const line = lines[answerId]
-    points[answerId] = continueLine(
-      line.points,
-      line.latestBetTime,
-      live[answerId]
-    )
+    points[answerId] = continueLine(line.points, line.latestBetTime, live[answerId])
   }
   for (const answerId of Object.keys(live))
     if (!lineOf(lines, answerId)) points[answerId] = live[answerId]
@@ -377,8 +348,7 @@ export const getUncoveredAnswerIds = (args: {
 // there are none.
 export const latestDefined = (times: (number | undefined)[]) => {
   let latest: number | undefined
-  for (const t of times)
-    if (t !== undefined && (latest === undefined || t > latest)) latest = t
+  for (const t of times) if (t !== undefined && (latest === undefined || t > latest)) latest = t
   return latest
 }
 
@@ -399,9 +369,7 @@ export const isBehindLastBet = (args: {
   if (knownLastBetTime === undefined) return false
   return args.answerIds.some((id) => {
     const line = lineOf(lines, id)
-    return (
-      line !== undefined && knownLastBetTime > (line.latestBetTime ?? -Infinity)
-    )
+    return line !== undefined && knownLastBetTime > (line.latestBetTime ?? -Infinity)
   })
 }
 
@@ -490,10 +458,7 @@ export const getZoomWindow = (args: {
 // a look at the past, and nothing is added to it.
 //
 // With nothing to add, the fetched points themselves come back.
-export const withLivePoints = (
-  fetched: FetchedMultiPoints,
-  live: MultiPoints
-): MultiPoints => {
+export const withLivePoints = (fetched: FetchedMultiPoints, live: MultiPoints): MultiPoints => {
   if (!fetched.reachedLastBet) return fetched.data
   const after = fetched.latestBetTime ?? fetched.min
   let result = fetched.data
@@ -533,7 +498,5 @@ export const chooseChartPoints = (args: {
     view !== undefined &&
     zoomed.min <= Math.max(view.min, args.createdTime) &&
     (zoomed.reachedLastBet || zoomed.max >= view.max)
-  return coversView || !hasWholeHistory
-    ? withLivePoints(zoomed, live)
-    : wholeHistory
+  return coversView || !hasWholeHistory ? withLivePoints(zoomed, live) : wholeHistory
 }

@@ -15,9 +15,7 @@ const brandingVars = [
 const domainLabel = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
 const overridePatterns = {
   accountId: /^[a-f0-9]{32}$/i,
-  hostname: new RegExp(
-    `^(?=.{3,253}$)(?:${domainLabel}\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$`
-  ),
+  hostname: new RegExp(`^(?=.{3,253}$)(?:${domainLabel}\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$`),
   databaseId: /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i,
   kvNamespaceId: /^[a-f0-9]{32}$/i,
   mediaBucketName: /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/,
@@ -55,13 +53,10 @@ function readOverrides() {
       typeof branding !== 'object' ||
       Array.isArray(branding) ||
       Object.entries(branding).some(
-        ([key, value]) =>
-          !brandingVars.includes(key) || typeof value !== 'string'
+        ([key, value]) => !brandingVars.includes(key) || typeof value !== 'string'
       ))
   ) {
-    throw new Error(
-      `${variable}.branding must contain only supported branding vars as strings.`
-    )
+    throw new Error(`${variable}.branding must contain only supported branding vars as strings.`)
   }
   return overrides
 }
@@ -74,18 +69,9 @@ function getBinding(bindings, name) {
 
 try {
   rmSync(outputPath, { force: true })
-  const {
-    accountId,
-    hostname,
-    databaseId,
-    kvNamespaceId,
-    mediaBucketName,
-    branding,
-  } = readOverrides()
-  const { config, error } = ts.parseConfigFileTextToJson(
-    inputPath,
-    readFileSync(inputPath, 'utf8')
-  )
+  const { accountId, hostname, databaseId, kvNamespaceId, mediaBucketName, branding } =
+    readOverrides()
+  const { config, error } = ts.parseConfigFileTextToJson(inputPath, readFileSync(inputPath, 'utf8'))
   if (error) throw new Error(`${inputPath} could not be parsed.`)
 
   config.account_id = accountId

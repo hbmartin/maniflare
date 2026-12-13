@@ -2,15 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import { getInstanceMidnight } from 'common/loans'
 import { creatorOf, DAY_MS, seedMarket, seedMetric } from './fixtures'
-import {
-  apiCall,
-  captureLogs,
-  json,
-  member,
-  operatorMember,
-  seed,
-  type Member,
-} from './helpers'
+import { apiCall, captureLogs, json, member, operatorMember, seed, type Member } from './helpers'
 
 // The loan reads through the Worker: what a User could borrow today, in a
 // Market, for free, and what they owe. The steps share one database and run
@@ -66,9 +58,7 @@ describe('loans', () => {
       loanTxn('LOAN', 5, midnight),
       loanTxn('MARGIN_LOAN', 400, midnight - 1), // yesterday's
     ])
-    const next = await json(
-      await apiCall(alice, 'get-next-loan-amount', { userId: alice.id })
-    )
+    const next = await json(await apiCall(alice, 'get-next-loan-amount', { userId: alice.id }))
     expect(next.currentLoan).toBe(30)
     expect(next.todayLoans).toBe(35)
     expect(next.availableToday).toBeCloseTo(next.dailyLimit - 35)
@@ -76,9 +66,7 @@ describe('loans', () => {
   })
 
   it('tells what a User could borrow in one Market', async () => {
-    const max = await json(
-      await apiCall(alice, 'get-market-loan-max', { contractId: 'mkt' })
-    )
+    const max = await json(await apiCall(alice, 'get-market-loan-max', { contractId: 'mkt' }))
     expect(max).toMatchObject({
       currentLoan: 30,
       currentFreeLoan: 10,
@@ -86,26 +74,17 @@ describe('loans', () => {
     })
     // Margin loans of the last 24 hours, including yesterday evening's.
     expect(max.todayLoans).toBe(430)
-    await json(
-      await apiCall(alice, 'get-market-loan-max', { contractId: 'nope' }),
-      404
-    )
+    await json(await apiCall(alice, 'get-market-loan-max', { contractId: 'nope' }), 404)
   })
 
   it("tells whether today's free loan is still to claim", async () => {
-    const free = await json(
-      await apiCall(alice, 'get-free-loan-available', { userId: alice.id })
-    )
+    const free = await json(await apiCall(alice, 'get-free-loan-available', { userId: alice.id }))
     expect(free).toMatchObject({ canClaim: true, lastClaimTime: null })
   })
 
   it('totals what a User owes on margin', async () => {
     // Free loans aren't owed; no interest has accrued yet.
-    expect(
-      await json(await apiCall(alice, 'get-total-loan-amount', {}))
-    ).toEqual({ totalOwed: 20 })
-    expect(
-      await json(await apiCall(carol, 'get-total-loan-amount', {}))
-    ).toEqual({ totalOwed: 0 })
+    expect(await json(await apiCall(alice, 'get-total-loan-amount', {}))).toEqual({ totalOwed: 20 })
+    expect(await json(await apiCall(carol, 'get-total-loan-amount', {}))).toEqual({ totalOwed: 0 })
   })
 })

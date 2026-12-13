@@ -37,8 +37,7 @@ const getInteractiveChild = (event: MouseEvent | KeyboardEvent) => {
   return event.currentTarget.contains(interactive) ? interactive : null
 }
 
-const isFromInteractiveChild = (event: MouseEvent | KeyboardEvent) =>
-  !!getInteractiveChild(event)
+const isFromInteractiveChild = (event: MouseEvent | KeyboardEvent) => !!getInteractiveChild(event)
 
 const isFromNestedLink = (event: MouseEvent) => {
   const interactive = getInteractiveChild(event)
@@ -58,9 +57,7 @@ export function NotificationUserLink(props: {
     <UserHovercard userId={userId ?? ''}>
       <UserLink
         user={{ id: userId || '', name: name || '', username: username || '' }}
-        className={clsx(
-          className ?? 'hover:text-primary-500 relative flex-shrink-0'
-        )}
+        className={clsx(className ?? 'hover:text-primary-500 relative flex-shrink-0')}
         hideBadge={hideBadge}
       />
     </UserHovercard>
@@ -86,18 +83,16 @@ export function PrimaryNotificationLink(props: {
       typeof obj.question === 'string'
         ? obj.question
         : typeof obj.title === 'string'
-        ? obj.title
-        : typeof obj.text === 'string'
-        ? obj.text
-        : JSON.stringify(text)
+          ? obj.title
+          : typeof obj.text === 'string'
+            ? obj.text
+            : JSON.stringify(text)
   } else {
     textString = String(text)
   }
   return (
     <span className="hover:text-primary-500 font-semibold transition-colors">
-      {truncatedLength
-        ? truncateText(textString, truncatedLength ?? 'xl')
-        : textString}
+      {truncatedLength ? truncateText(textString, truncatedLength ?? 'xl') : textString}
     </span>
   )
 }
@@ -145,10 +140,7 @@ export function QuestionOrGroupLink(props: {
   )
 }
 
-export function NotificationTextLabel(props: {
-  notification: Notification
-  className?: string
-}) {
+export function NotificationTextLabel(props: { notification: Notification; className?: string }) {
   const { className, notification } = props
   const { sourceText, reasonText } = notification
   const defaultText = sourceText ?? reasonText ?? ''
@@ -179,10 +171,7 @@ export function AvatarNotificationIcon(props: {
   return (
     <div className="relative">
       {sourceUserUsername ? (
-        <Link
-          href={`/${sourceUserUsername}`}
-          onClick={(e) => e.stopPropagation()}
-        >
+        <Link href={`/${sourceUserUsername}`} onClick={(e) => e.stopPropagation()}>
           {icon}
         </Link>
       ) : (
@@ -198,12 +187,7 @@ export function NotificationIcon(props: {
 }) {
   const { symbol, symbolBackgroundClass } = props
   return (
-    <Col
-      className={clsx(
-        'h-10 w-10 justify-center rounded-full',
-        symbolBackgroundClass
-      )}
-    >
+    <Col className={clsx('h-10 w-10 justify-center rounded-full', symbolBackgroundClass)}>
       <div className="mx-auto text-2xl">{symbol}</div>
     </Col>
   )
@@ -286,16 +270,11 @@ export function NotificationFrame(props: {
 
         <Col className="h-full items-end justify-between gap-1">
           <Row className="mt-1 justify-end gap-1 sm:w-36">
-            {highlighted && !isMobile && (
-              <SparklesIcon className="text-primary-600 h-4 w-4" />
-            )}
+            {highlighted && !isMobile && <SparklesIcon className="text-primary-600 h-4 w-4" />}
             <RelativeTimestamp
               time={notification.createdTime}
               shortened={isMobile}
-              className={clsx(
-                'text-xs',
-                highlighted ? 'text-primary-600' : 'text-ink-700'
-              )}
+              className={clsx('text-xs', highlighted ? 'text-primary-600' : 'text-ink-700')}
             />
             <NotificationDropdown notification={notification} />
           </Row>
@@ -357,16 +336,11 @@ export function NotificationFrame(props: {
   )
 }
 
-export function ParentNotificationHeader(props: {
-  children: ReactNode
-  highlighted: boolean
-}) {
+export function ParentNotificationHeader(props: { children: ReactNode; highlighted: boolean }) {
   const { children, highlighted } = props
   const highlightedClass = getHighlightClass(highlighted)
 
   return (
-    <div className={clsx('line-clamp-3 px-2 pt-3 text-base', highlightedClass)}>
-      {children}
-    </div>
+    <div className={clsx('line-clamp-3 px-2 pt-3 text-base', highlightedClass)}>{children}</div>
   )
 }

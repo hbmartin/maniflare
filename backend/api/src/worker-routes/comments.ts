@@ -1,9 +1,6 @@
 import { createComment } from '../create-comment'
 import { editComment } from '../edit-comment'
-import {
-  getCommentThread,
-  getContractCommentThreads,
-} from '../get-comment-threads'
+import { getCommentThread, getContractCommentThreads } from '../get-comment-threads'
 import { getComments, getUserComments } from '../get-comments'
 import { getReactions } from '../get-reactions'
 import { hideComment } from '../hide-comment'

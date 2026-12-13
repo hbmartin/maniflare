@@ -74,8 +74,7 @@ const CHOICE_ANSWER_COLORS = [
 
 export const CHOICE_OTHER_COLOR = '#C2C3DB'
 
-export const nthColor = (index: number) =>
-  CHOICE_ANSWER_COLORS[index % CHOICE_ANSWER_COLORS.length]
+export const nthColor = (index: number) => CHOICE_ANSWER_COLORS[index % CHOICE_ANSWER_COLORS.length]
 
 export function getAnswerColor(answer: Answer | undefined) {
   if (!answer) return CHOICE_OTHER_COLOR
@@ -85,15 +84,13 @@ export function getAnswerColor(answer: Answer | undefined) {
   if (answer.text === 'Democratic Party') return '#adc4e3'
   if (answer.text === 'Republican Party') return '#ecbab5'
 
-  return answer.isOther ? CHOICE_OTHER_COLOR : answer.color ?? nthColor(index)
+  return answer.isOther ? CHOICE_OTHER_COLOR : (answer.color ?? nthColor(index))
 }
 
 export const getPseudonym = (contract: Contract) => {
   if (!isBinaryMulti(contract) || !('answers' in contract)) return undefined
   const mainBinaryMCAnswer = getMainBinaryMCAnswer(contract)
-  const otherBinaryMCAnswer = contract.answers.find(
-    (a) => a.id !== mainBinaryMCAnswer?.id
-  )
+  const otherBinaryMCAnswer = contract.answers.find((a) => a.id !== mainBinaryMCAnswer?.id)
 
   return {
     YES: {
@@ -174,10 +171,7 @@ export const ChoiceContractChart = (props: {
   const now = useMemo(() => Date.now(), [multiPoints, rightestPointX])
 
   const data = useMemo(() => {
-    const ret = {} as Record<
-      string,
-      { points: HistoryPoint<never>[]; color: string }
-    >
+    const ret = {} as Record<string, { points: HistoryPoint<never>[]; color: string }>
 
     answers.forEach(
       (a) => {
@@ -215,10 +209,7 @@ export const ChoiceContractChart = (props: {
   const chosenAnswerIds = buildArray(selectedAnswerIds, highlightAnswerId)
   const chosenKey = chosenAnswerIds.join(',')
 
-  const graphedData = useMemo(
-    () => pick(data, chosenAnswerIds),
-    [data, chosenKey]
-  )
+  const graphedData = useMemo(() => pick(data, chosenAnswerIds), [data, chosenKey])
 
   // What is on screen, in milliseconds, when the chart can be zoomed.
   const viewDomain = zoomParams?.viewXScale.domain()
@@ -305,11 +296,7 @@ export const ChoiceContractChart = (props: {
         !zoomParams
           ? undefined
           : (props) => (
-              <ChoiceTooltip
-                answers={answers}
-                xScale={zoomParams.viewXScale}
-                ttProps={props}
-              />
+              <ChoiceTooltip answers={answers} xScale={zoomParams.viewXScale} ttProps={props} />
             )
       }
       contractId={contract.id}
@@ -373,9 +360,7 @@ export const PositionsTooltip = (props: {
     <Row className="text-ink-600 border-ink-200 dark:border-ink-300 bg-canvas-0/70 absolute -top-3 left-0 z-10 max-w-xs justify-between gap-1 rounded border px-3 py-1.5 text-sm ">
       {hoveredPosition ? (
         <>
-          <span className="">
-            {hoveredPosition.amount > 0 ? 'Bought' : 'Sold'}:
-          </span>
+          <span className="">{hoveredPosition.amount > 0 ? 'Bought' : 'Sold'}:</span>
           <span>
             {formatWithToken({
               amount: hoveredPosition.amount,
@@ -383,27 +368,16 @@ export const PositionsTooltip = (props: {
             }).replace('-', '')}
           </span>
 
-          <span
-            className={
-              hoveredPosition.outcome === 'YES'
-                ? 'text-green-500'
-                : 'text-red-500'
-            }
-          >
+          <span className={hoveredPosition.outcome === 'YES' ? 'text-green-500' : 'text-red-500'}>
             {hoveredPosition.outcome === 'YES' ? 'Yes' : 'No'}
           </span>
         </>
       ) : (
         <>
           <span className="">
-            {floatingEqual(profit, 0) ? 'Profit' : profit > 0 ? 'Made' : 'Lost'}
-            :
+            {floatingEqual(profit, 0) ? 'Profit' : profit > 0 ? 'Made' : 'Lost'}:
           </span>
-          <span
-            className={
-              profit > 0 ? 'text-green-500' : profit < 0 ? 'text-red-500' : ''
-            }
-          >
+          <span className={profit > 0 ? 'text-green-500' : profit < 0 ? 'text-red-500' : ''}>
             {formatWithToken({
               amount: profit,
               token: 'M$',
@@ -412,10 +386,7 @@ export const PositionsTooltip = (props: {
           <span>
             {answerIds.length === 1 && contractMetric.maxSharesOutcome
               ? ` on ${contractMetric.maxSharesOutcome}`
-              : ` on ${answerIds.length} ${maybePluralize(
-                  'answer',
-                  answerIds.length
-                )}`}
+              : ` on ${answerIds.length} ${maybePluralize('answer', answerIds.length)}`}
           </span>
         </>
       )}

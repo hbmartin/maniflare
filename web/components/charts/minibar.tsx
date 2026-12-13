@@ -75,10 +75,7 @@ const Tooltip = (props: { prob: number; label: string; color: string }) => {
   )
 }
 
-export const ContractMinibar = (props: {
-  contract: MultiContract
-  width?: string
-}) => {
+export const ContractMinibar = (props: { contract: MultiContract; width?: string }) => {
   const { contract, width } = props
   const answers = sortAnswers(contract, contract.answers)
 

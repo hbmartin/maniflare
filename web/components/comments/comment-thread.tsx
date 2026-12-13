@@ -10,12 +10,7 @@ import TriangleFillIcon from 'web/lib/icons/triangle-fill-icon.svg'
 import { Button } from '../buttons/button'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
-import {
-  FeedComment,
-  ParentFeedComment,
-  ReplyToUserInfo,
-  roundThreadColor,
-} from './comment'
+import { FeedComment, ParentFeedComment, ReplyToUserInfo, roundThreadColor } from './comment'
 import { ContractCommentInput } from './comment-input'
 
 export function FeedCommentThread(props: {
@@ -50,8 +45,7 @@ export function FeedCommentThread(props: {
   } = props
   const [replyToUserInfo, setReplyToUserInfo] = useState<ReplyToUserInfo>()
 
-  const idInThisThread =
-    idInUrl && threadComments.map((comment) => comment.id).includes(idInUrl)
+  const idInThisThread = idInUrl && threadComments.map((comment) => comment.id).includes(idInUrl)
 
   const [seeReplies, setSeeReplies] = useState(
     !parentComment.hidden && (showReplies || !!idInThisThread)
@@ -64,18 +58,15 @@ export function FeedCommentThread(props: {
     setReplyToUserInfo({ id: comment.id, username: comment.userUsername })
   })
   const [collapseToIndex, setCollapseToIndex] = useState<number>(
-    collapseMiddle && threadComments.length > 2
-      ? threadComments.length - 2
-      : Infinity
+    collapseMiddle && threadComments.length > 2 ? threadComments.length - 2 : Infinity
   )
 
   // Get thread participant user IDs for mention prioritization (parent author first, then replies)
   const threadUserIds = useMemo(
     () =>
-      uniq([
-        parentComment.userId,
-        ...threadComments.map((c) => c.userId),
-      ]).filter((id) => id !== playContract.creatorId),
+      uniq([parentComment.userId, ...threadComments.map((c) => c.userId)]).filter(
+        (id) => id !== playContract.creatorId
+      ),
     [parentComment.userId, threadComments, playContract.creatorId]
   )
 
@@ -135,9 +126,7 @@ export function FeedCommentThread(props: {
         </Row>
       )}
 
-      <div
-        className={clsx('stop-prop flex', replyToUserInfo ? 'block' : 'hidden')}
-      >
+      <div className={clsx('stop-prop flex', replyToUserInfo ? 'block' : 'hidden')}>
         <div
           className={clsx(
             roundThreadColor,

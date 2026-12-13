@@ -17,22 +17,16 @@ import {
 } from 'shared/update-user-portfolio-histories-core'
 import { keyBy, sumBy } from 'lodash'
 
-export const getNextLoanAmount: APIHandler<'get-next-loan-amount'> = async ({
-  userId,
-}) => {
+export const getNextLoanAmount: APIHandler<'get-next-loan-amount'> = async ({ userId }) => {
   const pg = createSupabaseDirectClient()
 
-  const portfolioMetricRow = await pg.oneOrNone<
-    Row<'user_portfolio_history_latest'>
-  >(
+  const portfolioMetricRow = await pg.oneOrNone<Row<'user_portfolio_history_latest'>>(
     `select *
      from user_portfolio_history_latest
      where user_id = $1`,
     [userId]
   )
-  const portfolioMetric = portfolioMetricRow
-    ? convertPortfolioHistory(portfolioMetricRow)
-    : null
+  const portfolioMetric = portfolioMetricRow ? convertPortfolioHistory(portfolioMetricRow) : null
   if (!portfolioMetric) {
     return {
       maxGeneralLoan: 0,
@@ -56,14 +50,9 @@ export const getNextLoanAmount: APIHandler<'get-next-loan-amount'> = async ({
     }
   }
 
-  const { metrics, contracts } =
-    await getUnresolvedContractMetricsContractsAnswers(pg, [userId])
+  const { metrics, contracts } = await getUnresolvedContractMetricsContractsAnswers(pg, [userId])
   const contractsById = keyBy(contracts, 'id')
-  const { value: portfolioValueNet } = getUnresolvedStatsForToken(
-    'MANA',
-    metrics,
-    contractsById
-  )
+  const { value: portfolioValueNet } = getUnresolvedStatsForToken('MANA', metrics, contractsById)
 
   // Total loan includes both free loans and margin loans
   const currentFreeLoan = sumBy(metrics, (m) => m.loan ?? 0)

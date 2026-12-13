@@ -30,7 +30,7 @@ const contract = getNewContract({
   visibility: 'public',
 } as Parameters<typeof getNewContract>[0]) as BinaryContract
 
-const userOf = (id: string) => ({ id, username: id, name: id } as User)
+const userOf = (id: string) => ({ id, username: id, name: id }) as User
 
 const positionOf = (userId: string, shares = 10) =>
   ({
@@ -49,7 +49,7 @@ const positionOf = (userId: string, shares = 10) =>
     maxSharesOutcome: 'YES',
     loan: 0,
     lastBetTime: 0,
-  } as unknown as ContractMetric)
+  }) as unknown as ContractMetric
 
 // Each account's positions request, answered when the test says.
 let pending: Record<string, (metrics: ContractMetric[]) => void> = {}
@@ -57,12 +57,8 @@ let roots: Root[] = []
 beforeEach(() => {
   clearPersistentLocalState()
   pending = {}
-  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockImplementation(
-    async () => {}
-  )
-  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockImplementation(
-    async () => {}
-  )
+  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockImplementation(async () => {})
+  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockImplementation(async () => {})
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = new URL(String(input), window.location.href)
     assert.match(url.pathname, /\/market\/saved-metrics\/positions$/)
@@ -111,8 +107,7 @@ const answer = (userId: string, metrics: ContractMetric[]) =>
     await new Promise((resolve) => setTimeout(resolve, 0))
   })
 
-const owners = (metrics: ContractMetric[] | undefined) =>
-  (metrics ?? []).map((m) => m.userId)
+const owners = (metrics: ContractMetric[] | undefined) => (metrics ?? []).map((m) => m.userId)
 
 test("doesn't show one account's saved positions to the next", async () => {
   const alice = mount()
@@ -142,14 +137,8 @@ test('drops a positions response for the account that signed out', async () => {
   flushPersistentLocalState()
   const stored = (key: string) =>
     owners(getPersistentLocalState<ContractMetric[]>(key) ?? undefined)
-  assert.deepEqual(
-    stored('contract-metrics-bob-saved-metrics-undefined-saved'),
-    ['bob']
-  )
-  assert.deepEqual(
-    stored('contract-metrics-alice-saved-metrics-undefined-saved'),
-    []
-  )
+  assert.deepEqual(stored('contract-metrics-bob-saved-metrics-undefined-saved'), ['bob'])
+  assert.deepEqual(stored('contract-metrics-alice-saved-metrics-undefined-saved'), [])
 })
 
 test('returning to an account discards the response from the previous visit', async () => {

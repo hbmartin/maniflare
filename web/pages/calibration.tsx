@@ -41,10 +41,7 @@ export default function CalibrationPage(props: {
 
   return (
     <Page trackPageView={'platform calibration page'}>
-      <SEO
-        title={`Platform calibration`}
-        description={`${name}'s overall track record`}
-      />
+      <SEO title={`Platform calibration`} description={`${name}'s overall track record`} />
 
       <Col className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-12">
@@ -67,8 +64,7 @@ export default function CalibrationPage(props: {
             />
           ) : (
             <p className="text-ink-600">
-              There's no calibration yet: it's worked out daily once markets
-              have resolved.
+              There's no calibration yet: it's worked out daily once markets have resolved.
             </p>
           )}
         </section>
@@ -108,10 +104,9 @@ function CalibrationCard(props: {
         {/* Explanation */}
         <div className="text-ink-600 mb-6 text-sm leading-relaxed">
           <p>
-            This chart shows whether events happened as often as we predicted.
-            The closer the blue dots are to the diagonal line, the better our
-            calibration. A dot at 70% on the x-axis should appear at 70% on the
-            y-axis if exactly 70% of those markets resolved yes.
+            This chart shows whether events happened as often as we predicted. The closer the blue
+            dots are to the diagonal line, the better our calibration. A dot at 70% on the x-axis
+            should appear at 70% on the y-axis if exactly 70% of those markets resolved yes.
           </p>
         </div>
 
@@ -127,9 +122,7 @@ function CalibrationCard(props: {
           {/* Chart */}
           <div className="ml-4">
             <SizedContainer className="aspect-[4/3] w-full sm:aspect-video">
-              {(w, h) => (
-                <CalibrationChart points={points} width={w} height={h} />
-              )}
+              {(w, h) => <CalibrationChart points={points} width={w} height={h} />}
             </SizedContainer>
           </div>
 
@@ -147,9 +140,7 @@ function CalibrationCard(props: {
             onClick={() => setIsMethodologyOpen(!isMethodologyOpen)}
             className="bg-canvas-50 hover:bg-ink-100 group flex w-full items-center justify-between rounded-lg px-4 py-3 text-left transition-colors"
           >
-            <span className="text-ink-700 text-sm font-medium">
-              Methodology
-            </span>
+            <span className="text-ink-700 text-sm font-medium">Methodology</span>
             <svg
               className={clsx(
                 'text-ink-400 h-5 w-5 transition-transform duration-200',
@@ -171,45 +162,36 @@ function CalibrationCard(props: {
           <div
             className={clsx(
               'overflow-hidden transition-all duration-300 ease-in-out',
-              isMethodologyOpen
-                ? 'mt-4 max-h-[600px] opacity-100'
-                : 'max-h-0 opacity-0'
+              isMethodologyOpen ? 'mt-4 max-h-[600px] opacity-100' : 'max-h-0 opacity-0'
             )}
           >
             <div className="border-ink-100 dark:border-ink-200 bg-canvas-50 rounded-lg border p-4">
               <ol className="text-ink-600 space-y-3 text-sm leading-relaxed">
                 <MethodologyStep number={1}>
-                  Every hour we sample {formatPct(SAMPLING_P)} of all past
-                  trades on resolved binary questions with {TRADER_THRESHOLD} or
-                  more traders. Current sample size:{' '}
-                  <span className="text-ink-800 font-semibold">
-                    {formatLargeNumber(n)}
-                  </span>{' '}
-                  trades.
+                  Every hour we sample {formatPct(SAMPLING_P)} of all past trades on resolved binary
+                  questions with {TRADER_THRESHOLD} or more traders. Current sample size:{' '}
+                  <span className="text-ink-800 font-semibold">{formatLargeNumber(n)}</span> trades.
                 </MethodologyStep>
                 <MethodologyStep number={2}>
-                  For each sampled trade, we find the average probability
-                  between the start and end.
+                  For each sampled trade, we find the average probability between the start and end.
                 </MethodologyStep>
                 <MethodologyStep number={3}>
                   We group trades with similar probabilities together.
                 </MethodologyStep>
                 <MethodologyStep number={4}>
-                  Then, we check for trades that said there was e.g. a 60%
-                  chance, and how often those markets resolve yes. For perfect
-                  calibration, we expect 60% of them to have resolved yes.
+                  Then, we check for trades that said there was e.g. a 60% chance, and how often
+                  those markets resolve yes. For perfect calibration, we expect 60% of them to have
+                  resolved yes.
                 </MethodologyStep>
                 <MethodologyStep number={5}>
-                  We repeat this at each probability interval to plot the
-                  calibration curve.
+                  We repeat this at each probability interval to plot the calibration curve.
                 </MethodologyStep>
               </ol>
               <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 dark:border-amber-800/50 dark:bg-amber-900/20">
                 <p className="text-xs leading-relaxed text-amber-800 dark:text-amber-200">
-                  <span className="font-semibold">Note:</span> This methodology
-                  uses trade-weighted rather than time-weighted calibration.
-                  Market accuracy may be better than reflected here, as large
-                  miscalibrated trades are usually corrected immediately.
+                  <span className="font-semibold">Note:</span> This methodology uses trade-weighted
+                  rather than time-weighted calibration. Market accuracy may be better than
+                  reflected here, as large miscalibrated trades are usually corrected immediately.
                 </p>
               </div>
             </div>
@@ -238,16 +220,12 @@ function BrierScoreBadge(props: { score: number }) {
     <div className="border-yes-200 dark:border-yes-800/50 bg-yes-50 dark:bg-yes-900/20 flex items-center gap-2 rounded-full border px-3 py-1.5">
       <div className="bg-yes-500 h-2 w-2 animate-pulse rounded-full" />
       <div className="flex items-center gap-1.5">
-        <span className="text-yes-700 dark:text-yes-300 text-sm font-semibold">
-          {displayScore}
-        </span>
+        <span className="text-yes-700 dark:text-yes-300 text-sm font-semibold">{displayScore}</span>
         <InfoTooltip
           text="Brier score: Mean squared error of forecasted probability vs true outcome. Closer to 0 is better. A score between 0.1 and 0.2 is excellent."
           className="text-yes-600 dark:text-yes-400"
         >
-          <span className="text-yes-600 dark:text-yes-400 cursor-help text-xs">
-            Brier
-          </span>
+          <span className="text-yes-600 dark:text-yes-400 cursor-help text-xs">Brier</span>
         </InfoTooltip>
       </div>
     </div>
@@ -269,13 +247,9 @@ function CalibrationChart(props: {
   const format = (d: number) =>
     (d <= 0.9 || d === 0.99) && (d >= 0.1 || d === 0.01) ? formatPct(d) : ''
 
-  const xAxis = axisBottom<number>(xScale)
-    .tickFormat(format)
-    .tickValues(tickVals)
+  const xAxis = axisBottom<number>(xScale).tickFormat(format).tickValues(tickVals)
 
-  const yAxis = axisRight<number>(yScale)
-    .tickFormat(format)
-    .tickValues(tickVals)
+  const yAxis = axisRight<number>(yScale).tickFormat(format).tickValues(tickVals)
 
   const px = (p: { x: number; y: number }) => xScale(p.x)
   const py = (p: { x: number; y: number }) => yScale(p.y)
@@ -292,15 +266,11 @@ function CalibrationChart(props: {
       xAxis={xAxis}
       yAxis={yAxis}
       ttParams={
-        hoveredPoint
-          ? { x: px(hoveredPoint), y: py(hoveredPoint), point: hoveredPoint }
-          : undefined
+        hoveredPoint ? { x: px(hoveredPoint), y: py(hoveredPoint), point: hoveredPoint } : undefined
       }
       Tooltip={({ point }) => (
         <div className="text-ink-900 text-sm">
-          <div className="text-ink-500 mb-1 text-xs uppercase tracking-wide">
-            Calibration Point
-          </div>
+          <div className="text-ink-500 mb-1 text-xs uppercase tracking-wide">Calibration Point</div>
           <div className="font-semibold">Predicted: {formatPct(point.x)}</div>
           <div className="font-semibold">Actual: {formatPct(point.y)}</div>
         </div>
@@ -317,12 +287,7 @@ function CalibrationChart(props: {
           />
         </pattern>
       </defs>
-      <rect
-        width={width}
-        height={height}
-        fill="url(#grid)"
-        className="opacity-50"
-      />
+      <rect width={width} height={height} fill="url(#grid)" className="opacity-50" />
 
       {/* Perfect calibration diagonal */}
       <line

@@ -16,13 +16,8 @@ export class AppErrorBoundary extends Component<
     this.state = { failed: false, resetKey: props.resetKey }
   }
 
-  static getDerivedStateFromProps(
-    props: { resetKey: string },
-    state: { resetKey: string }
-  ) {
-    return props.resetKey === state.resetKey
-      ? null
-      : { failed: false, resetKey: props.resetKey }
+  static getDerivedStateFromProps(props: { resetKey: string }, state: { resetKey: string }) {
+    return props.resetKey === state.resetKey ? null : { failed: false, resetKey: props.resetKey }
   }
 
   static getDerivedStateFromError() {
@@ -49,15 +44,9 @@ function AppErrorFallback(props: { onRetry: () => void }) {
       className="bg-canvas-0 text-ink-1000 flex min-h-screen flex-col items-center justify-center gap-4 px-4 text-center"
     >
       <h1 className="text-2xl font-semibold">Something went wrong</h1>
-      <p className="text-ink-600 max-w-sm">
-        This page hit an error. Try again, or go back home.
-      </p>
+      <p className="text-ink-600 max-w-sm">This page hit an error. Try again, or go back home.</p>
       <div className="flex gap-2">
-        <button
-          type="button"
-          className={buttonClass('md', 'indigo')}
-          onClick={onRetry}
-        >
+        <button type="button" className={buttonClass('md', 'indigo')} onClick={onRetry}>
           Try again
         </button>
         {/* A full page load: the client-side router may be what failed. */}

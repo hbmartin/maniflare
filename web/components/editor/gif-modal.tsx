@@ -61,12 +61,7 @@ export function GIFModal(props: {
               columnClassName="pl-4 bg-clip-padding"
             >
               {gifResults.map((gif) => (
-                <GifButton
-                  gif={gif}
-                  editor={editor}
-                  setOpen={setOpen}
-                  key={gif.id}
-                />
+                <GifButton gif={gif} editor={editor} setOpen={setOpen} key={gif.id} />
               ))}
             </Masonry>
           )}
@@ -101,12 +96,7 @@ export function GifButton(props: {
       }}
       className="hover:border-primary-500 overflow-none my-1.5 rounded-md border-[3px] border-transparent transition-all hover:shadow-sm"
     >
-      <img
-        src={imageUrl}
-        alt={gif.title}
-        width={200}
-        className={'rounded-sm object-contain'}
-      />
+      <img src={imageUrl} alt={gif.title} width={200} className={'rounded-sm object-contain'} />
     </button>
   )
 }

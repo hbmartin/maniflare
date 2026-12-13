@@ -9,9 +9,8 @@ function toJson(body) {
     : body
   try {
     return (
-      JSON.stringify(value, (_key, item) =>
-        typeof item === 'bigint' ? `${item}n` : item
-      ) ?? 'null'
+      JSON.stringify(value, (_key, item) => (typeof item === 'bigint' ? `${item}n` : item)) ??
+      'null'
     )
   } catch {
     return JSON.stringify({ unserializable: typeof body })

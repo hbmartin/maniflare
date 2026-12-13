@@ -66,8 +66,7 @@ export const CloseTimeSection = (props: {
       </label>
       {props.inheritedCloseTimePending && (
         <p className="text-ink-500 mb-2 text-sm" role="status">
-          Loading the linked market's deadline. You can choose your own date
-          instead.
+          Loading the linked market's deadline. You can choose your own date instead.
         </p>
       )}
       <Row className={'w-full items-center gap-2'}>
@@ -76,8 +75,8 @@ export const CloseTimeSection = (props: {
             props.inheritedCloseTimePending
               ? undefined
               : !closeDate
-              ? NEVER
-              : dayjs(`${closeDate}T23:59`).diff(dayjs(), 'day')
+                ? NEVER
+                : dayjs(`${closeDate}T23:59`).diff(dayjs(), 'day')
           }
           setChoice={(choice) => {
             if (choice == NEVER) {

@@ -97,8 +97,7 @@ function isValidIpv6(ip: string) {
   if (!leftUnits || !rightUnits) return false
 
   const totalUnits =
-    leftUnits.reduce((sum, unit) => sum + unit, 0) +
-    rightUnits.reduce((sum, unit) => sum + unit, 0)
+    leftUnits.reduce((sum, unit) => sum + unit, 0) + rightUnits.reduce((sum, unit) => sum + unit, 0)
 
   if (doubleColonCount === 1) {
     return totalUnits < 8
@@ -168,10 +167,7 @@ export function getClientIpCandidates(
   return Array.from(new Set(candidates))
 }
 
-export function getBestClientIp(
-  headers: HeaderMap,
-  fallbackIps: Array<string | undefined> = []
-) {
+export function getBestClientIp(headers: HeaderMap, fallbackIps: Array<string | undefined> = []) {
   const candidates = getClientIpCandidates(headers, fallbackIps)
   return candidates.find(isPublicIp) ?? candidates[0] ?? ''
 }

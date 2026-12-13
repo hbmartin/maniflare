@@ -28,9 +28,7 @@ export const Input = forwardRef(
           }
         `}</style>
         <div className="relative flex w-full items-center">
-          {showSearchIcon && (
-            <SearchIcon className="text-ink-400 absolute left-3 h-5 w-5" />
-          )}
+          {showSearchIcon && <SearchIcon className="text-ink-400 absolute left-3 h-5 w-5" />}
           <input
             ref={ref}
             className={clsx(

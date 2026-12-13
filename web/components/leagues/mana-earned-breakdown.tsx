@@ -39,14 +39,11 @@ export const ManaEarnedBreakdown = (props: {
   mana_earned: number
   mana_earned_breakdown: { [key: string]: number }
 }) => {
-  const { user, season, showDialog, setShowDialog, mana_earned_breakdown } =
-    props
+  const { user, season, showDialog, setShowDialog, mana_earned_breakdown } = props
 
   const { data: seasonInfo } = useAPIGetter('get-season-info', { season })
   const { start: approxStart, approxEnd } = getApproximateSeasonDates(season)
-  const start = seasonInfo?.startTime
-    ? new Date(seasonInfo.startTime)
-    : approxStart
+  const start = seasonInfo?.startTime ? new Date(seasonInfo.startTime) : approxStart
 
   const end = seasonInfo?.endTime ? new Date(seasonInfo.endTime) : approxEnd
   const loadingBets = useBetsOnce((params) => api('bets', params), {
@@ -57,9 +54,7 @@ export const ManaEarnedBreakdown = (props: {
   })
   const bets = loadingBets ?? []
 
-  const contractIds = loadingBets
-    ? uniq(loadingBets.map((b) => b.contractId))
-    : undefined
+  const contractIds = loadingBets ? uniq(loadingBets.map((b) => b.contractId)) : undefined
   const contracts = usePublicContracts(contractIds)?.filter(
     (c) => c.isRanked !== false && c.token === 'MANA'
   )
@@ -74,18 +69,12 @@ export const ManaEarnedBreakdown = (props: {
       if (!contract) return undefined
 
       const nonSelfTradeBets = excludeSelfTrades(bets, user.id)
-      const relevantBets = filterBetsForLeagueScoring(
-        nonSelfTradeBets,
-        contract,
-        user.id
-      )
+      const relevantBets = filterBetsForLeagueScoring(nonSelfTradeBets, contract, user.id)
 
       return relevantBets.length > 0
-        ? calculateUserMetricsWithoutLoans(
-            contract,
-            relevantBets,
-            user.id
-          ).find((cm) => !cm.answerId)
+        ? calculateUserMetricsWithoutLoans(contract, relevantBets, user.id).find(
+            (cm) => !cm.answerId
+          )
         : undefined
     })
 
@@ -96,16 +85,10 @@ export const ManaEarnedBreakdown = (props: {
     metricsByContract &&
     sortBy(contracts, (contract) => metricsByContract[contract.id]?.profit ?? 0)
 
-  const contractsSortedByProfit = showHighestFirst
-    ? contractsSorted?.reverse()
-    : contractsSorted
+  const contractsSortedByProfit = showHighestFirst ? contractsSorted?.reverse() : contractsSorted
 
   return (
-    <Modal
-      className={clsx(MODAL_CLASS)}
-      open={showDialog}
-      setOpen={(open) => setShowDialog(open)}
-    >
+    <Modal className={clsx(MODAL_CLASS)} open={showDialog} setOpen={(open) => setShowDialog(open)}>
       <Col className="gap-4">
         {/* Header */}
         <Row className="items-center gap-3">
@@ -129,8 +112,7 @@ export const ManaEarnedBreakdown = (props: {
         </div>
 
         <p className="text-ink-500 text-xs">
-          Only counts profit on trades placed on or after{' '}
-          {start.toLocaleDateString()}.
+          Only counts profit on trades placed on or after {start.toLocaleDateString()}.
         </p>
 
         {contracts && contracts.length > 0 && (
@@ -156,11 +138,7 @@ export const ManaEarnedBreakdown = (props: {
               if (!bets || !metrics) return null
 
               const nonSelfTradeBets = excludeSelfTrades(bets, user.id)
-              const relevantBets = filterBetsForLeagueScoring(
-                nonSelfTradeBets,
-                contract,
-                user.id
-              )
+              const relevantBets = filterBetsForLeagueScoring(nonSelfTradeBets, contract, user.id)
 
               if (relevantBets.length === 0) return null
 
@@ -179,11 +157,7 @@ export const ManaEarnedBreakdown = (props: {
   )
 }
 
-const ContractBetsEntry = (props: {
-  contract: Contract
-  bets: Bet[]
-  metrics: ContractMetric
-}) => {
+const ContractBetsEntry = (props: { contract: Contract; bets: Bet[]; metrics: ContractMetric }) => {
   const { bets, metrics, contract } = props
   const { profit, profitPercent } = metrics
 
@@ -202,9 +176,7 @@ const ContractBetsEntry = (props: {
         </Link>
 
         <Col className="shrink-0 items-end">
-          <span className="text-ink-900 font-medium tabular-nums">
-            {formatMoney(profit)}
-          </span>
+          <span className="text-ink-900 font-medium tabular-nums">{formatMoney(profit)}</span>
           <ProfitBadge className="text-xs" profitPercent={profitPercent} />
         </Col>
       </Row>

@@ -26,8 +26,7 @@ export async function sendUnseenMarketMovementNotifications(
     startedAt,
     invocationDeadlineAt,
     runId,
-  }: Pick<JobContext, 'startedAt' | 'invocationDeadlineAt'> &
-    Partial<Pick<JobContext, 'runId'>> = {
+  }: Pick<JobContext, 'startedAt' | 'invocationDeadlineAt'> & Partial<Pick<JobContext, 'runId'>> = {
     startedAt: Date.now(),
   }
 ) {
@@ -122,9 +121,7 @@ export async function sendUnseenMarketMovementNotifications(
     userNotifications.get(userId)?.push(result)
   }
 
-  log(
-    `Found ${userNotifications.size} users with unseen market movement notifications`
-  )
+  log(`Found ${userNotifications.size} users with unseen market movement notifications`)
 
   // Prepare notifications for sending
   const digests: {
@@ -139,19 +136,14 @@ export async function sendUnseenMarketMovementNotifications(
     const privateUser = userResults[0].private_user as PrivateUser
     const userName = userResults[0].user_name as string
 
-    const { sendToEmail } = getNotificationDestinationsForUser(
-      privateUser,
-      'market_movements'
-    )
+    const { sendToEmail } = getNotificationDestinationsForUser(privateUser, 'market_movements')
 
     // Prepare email notification (using up to MOVEMENTS_TO_SEND notifications)
     if (sendToEmail) {
       // A notification without movement data cannot be rendered. The join
       // above should make this impossible; if it ever happens again, drop the
       // row rather than let one bad notification cancel every user's email.
-      const renderable = userResults.filter(
-        (result) => (result.notification as Notification).data
-      )
+      const renderable = userResults.filter((result) => (result.notification as Notification).data)
       if (renderable.length < userResults.length) {
         log.warn(
           `[send-unseen-notifications] skipping ${
@@ -161,29 +153,27 @@ export async function sendUnseenMarketMovementNotifications(
       }
       if (renderable.length === 0) continue
 
-      const marketMovements: MarketMovementEmailData[] = renderable.map(
-        (result) => {
-          const notification = result.notification as Notification
-          const {
-            sourceContractTitle: question,
-            sourceContractCreatorUsername: creatorUsername,
-            sourceContractSlug: slug,
-          } = notification
-          const data = notification.data as MarketMovementData
-          const startProb = data.val_start
-          const endProb = data.val_end
-          const answerText = data.answerText
+      const marketMovements: MarketMovementEmailData[] = renderable.map((result) => {
+        const notification = result.notification as Notification
+        const {
+          sourceContractTitle: question,
+          sourceContractCreatorUsername: creatorUsername,
+          sourceContractSlug: slug,
+        } = notification
+        const data = notification.data as MarketMovementData
+        const startProb = data.val_start
+        const endProb = data.val_end
+        const answerText = data.answerText
 
-          return {
-            questionTitle: question!,
-            questionUrl: instanceUrl(`/${creatorUsername}/${slug}`),
-            prob: `${Math.round(endProb * 100)}%`,
-            startProb,
-            endProb,
-            answerText,
-          }
+        return {
+          questionTitle: question!,
+          questionUrl: instanceUrl(`/${creatorUsername}/${slug}`),
+          prob: `${Math.round(endProb * 100)}%`,
+          startProb,
+          endProb,
+          answerText,
         }
-      )
+      })
 
       const emailEntry = getMarketMovementEmail(
         userName,
@@ -197,12 +187,7 @@ export async function sendUnseenMarketMovementNotifications(
           id: crypto.randomUUID(),
           day,
           user_id: privateUser.id,
-          email_job: toEmailJob(
-            email,
-            DIGEST_SUBJECT,
-            'market-movement-bulk',
-            data
-          ),
+          email_job: toEmailJob(email, DIGEST_SUBJECT, 'market-movement-bulk', data),
           movement_ids: renderable.map((row) => row.notification_id as string),
         })
       }
@@ -218,11 +203,7 @@ export async function sendUnseenMarketMovementNotifications(
   // when waiting for EMAIL_FROM.
   const oldestDay = oldestPendingDigestDay(startedAt)
   const queueRunId = getEnv().EMAIL_QUEUE ? runId : undefined
-  const pending = await pruneAndListPendingMovementDigests(
-    pg,
-    oldestDay,
-    queueRunId
-  )
+  const pending = await pruneAndListPendingMovementDigests(pg, oldestDay, queueRunId)
   if (pending.length > 0)
     await queueMovementDigests(pending, {
       invocationDeadlineAt,

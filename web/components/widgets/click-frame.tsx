@@ -32,13 +32,10 @@ export const ClickFrame = forwardRef(
       onKeyDown,
     } = props
     const isKeyboardInteractive = tabIndex >= 0
-    const resolvedRole = isKeyboardInteractive ? role ?? 'button' : undefined
+    const resolvedRole = isKeyboardInteractive ? (role ?? 'button') : undefined
 
     const handleKeyDown: KeyboardEventHandler<HTMLDivElement> = (e) => {
-      if (
-        e.currentTarget === e.target &&
-        (e.key === 'Enter' || e.key === ' ')
-      ) {
+      if (e.currentTarget === e.target && (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault()
         onClick(e as any)
       }

@@ -9,10 +9,7 @@ import type { User } from 'common/user'
 import { DailyProfit } from './daily-profit'
 
 const busy = () =>
-  Response.json(
-    { message: 'Daily Profit is busy.', details: { busy: true } },
-    { status: 503 }
-  )
+  Response.json({ message: 'Daily Profit is busy.', details: { busy: true } }, { status: 503 })
 // What Cloudflare sends when an isolate runs out of memory (error 1102).
 const outOfMemory = () =>
   new Response('<html>Worker exceeded resource limits</html>', {
@@ -49,13 +46,10 @@ function setUp(userId: string, responses: Response[]) {
     host.remove()
   })
   // Lets a response land and the widget update.
-  const settle = () =>
-    act(() => new Promise((resolve) => setImmediate(resolve)))
+  const settle = () => act(() => new Promise((resolve) => setImmediate(resolve)))
   const render = async (balance: number) => {
     await act(async () =>
-      root.render(
-        <DailyProfit user={{ id: userId, balance } as User} isCurrentUser />
-      )
+      root.render(<DailyProfit user={{ id: userId, balance } as User} isCurrentUser />)
     )
     await settle()
   }
@@ -67,10 +61,7 @@ function setUp(userId: string, responses: Response[]) {
 }
 
 test('retries a busy server in a moment, even after the balance changes', async () => {
-  const { host, requests, render, wait } = setUp('busy-user', [
-    busy(),
-    profit(101),
-  ])
+  const { host, requests, render, wait } = setUp('busy-user', [busy(), profit(101)])
   await render(100)
   assert.equal(requests.length, 1)
 
@@ -84,10 +75,7 @@ test('retries a busy server in a moment, even after the balance changes', async 
 })
 
 test('waits the full minute after a 503 that is not the busy answer', async () => {
-  const { host, requests, render, wait } = setUp('oom-user', [
-    outOfMemory(),
-    profit(100),
-  ])
+  const { host, requests, render, wait } = setUp('oom-user', [outOfMemory(), profit(100)])
   await render(100)
   assert.equal(requests.length, 1)
 

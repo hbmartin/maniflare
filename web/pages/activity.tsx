@@ -15,14 +15,8 @@ export default function ActivityPage() {
       />
 
       <Col className="w-full max-w-3xl gap-4 self-center sm:pb-4">
-        <Row
-          className={
-            'w-full items-center justify-between pt-1 sm:justify-start sm:gap-4'
-          }
-        >
-          <span className="text-primary-700 line-clamp-1 shrink px-1 text-2xl">
-            Activity
-          </span>
+        <Row className={'w-full items-center justify-between pt-1 sm:justify-start sm:gap-4'}>
+          <span className="text-primary-700 line-clamp-1 shrink px-1 text-2xl">Activity</span>
         </Row>
         <SiteActivity className="w-full" />
       </Col>

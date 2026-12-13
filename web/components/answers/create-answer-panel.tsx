@@ -18,10 +18,7 @@ import { Input } from '../widgets/input'
 import { MoneyDisplay } from '../bet/money-display'
 import { MOD_ACTION_TEXT_CLASS, ModActionBadge } from '../moderation/mod-action'
 
-function MultiSortDropdown(props: {
-  sort: MultiSort
-  setSort: (sort: MultiSort) => void
-}) {
+function MultiSortDropdown(props: { sort: MultiSort; setSort: (sort: MultiSort) => void }) {
   const { sort, setSort } = props
   return (
     <DropdownMenu
@@ -138,8 +135,8 @@ export function SearchCreateAnswerPanel(props: {
               isAddingAnswer
                 ? 'Enter new answer'
                 : canAddAnswer
-                ? 'Search or add answer'
-                : 'Search answers'
+                  ? 'Search or add answer'
+                  : 'Search answers'
             }
             onBlur={() => {
               setIsInputFocused(false)
@@ -151,10 +148,7 @@ export function SearchCreateAnswerPanel(props: {
           />
           <FaSearch className="text-ink-400 dark:text-ink-500 absolute left-2 top-2 h-4 w-4" />
           {(text || canAddAnswer) && (
-            <Row
-              ref={buttonsRef}
-              className="absolute right-1 top-0.5 h-7 items-center gap-1.5"
-            >
+            <Row ref={buttonsRef} className="absolute right-1 top-0.5 h-7 items-center gap-1.5">
               {text && (
                 <button
                   className={clsx('group h-full')}
@@ -192,12 +186,7 @@ export function SearchCreateAnswerPanel(props: {
             </Row>
           )}
         </div>
-        <div
-          className={clsx(
-            'shrink-0',
-            shouldExpandSearch ? 'hidden sm:block' : 'block'
-          )}
-        >
+        <div className={clsx('shrink-0', shouldExpandSearch ? 'hidden sm:block' : 'block')}>
           <MultiSortDropdown sort={sort} setSort={setSort} />
         </div>
       </Row>

@@ -1,9 +1,4 @@
-import {
-  convertAnswer,
-  convertBet,
-  convertContract,
-  convertUser,
-} from 'common/db/convert'
+import { convertAnswer, convertBet, convertContract, convertUser } from 'common/db/convert'
 import { NewBetResult } from 'api/place-bet'
 import { redeemShares } from 'api/redeem-shares'
 import { Answer } from 'common/answer'
@@ -19,22 +14,10 @@ import { UniqueBettorBonusTxn } from 'common/txn'
 import { isBonusBlocked, User, UserBan } from 'common/user'
 import { floatingEqual } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
-import {
-  groupBy,
-  mapValues,
-  orderBy,
-  sortBy,
-  sumBy,
-  uniq,
-  uniqBy,
-} from 'lodash'
+import { groupBy, mapValues, orderBy, sortBy, sumBy, uniq, uniqBy } from 'lodash'
 import { bulkUpdateUserMetricsWithNewBetsOnly } from 'shared/helpers/user-contract-metrics'
 import { log } from 'shared/monitoring/log'
-import {
-  pgp,
-  SupabaseDirectClient,
-  SupabaseTransaction,
-} from 'shared/supabase/init'
+import { pgp, SupabaseDirectClient, SupabaseTransaction } from 'shared/supabase/init'
 import { NO_OP_SQL } from 'shared/db/statements'
 import { chunkedSql } from 'shared/db/write'
 import { newTxn } from 'shared/txn/run-txn'
@@ -61,8 +44,8 @@ const getLimitOrderQueryFragments = (body: BetDataBody) => {
     'answerIds' in body
       ? body.answerIds
       : 'answerId' in body && body.answerId !== undefined
-      ? [body.answerId]
-      : undefined
+        ? [body.answerId]
+        : undefined
 
   const isSumsToOne = `(select coalesce(data ->> 'shouldAnswersSumToOne', 0) = 1 from contracts where id = $2)`
   const whereLimitOrderBets = `
@@ -118,10 +101,7 @@ export const assertTraderCanTrade = (args: {
   const { user, contract, systemStatus, userBans, isApi, isAdminTrade } = args
   // No row (a fresh instance) means trading is on.
   if (systemStatus && !systemStatus.status) {
-    throw new APIError(
-      403,
-      `Trading with ${contract.token} is currently disabled.`
-    )
+    throw new APIError(403, `Trading with ${contract.token} is currently disabled.`)
   }
   if (!user) throw new APIError(404, 'User not found.')
   if (user.userDeleted && !isAdminTrade) {
@@ -138,11 +118,7 @@ export const assertTraderCanTrade = (args: {
   if (contract.outcomeType === 'STONK' && isApi) {
     throw new APIError(403, 'API users cannot bet on STONK contracts.')
   }
-  if (
-    contract.creatorBannedFromBetting &&
-    user.id === contract.creatorId &&
-    !isAdminTrade
-  ) {
+  if (contract.creatorBannedFromBetting && user.id === contract.creatorId && !isAdminTrade) {
     throw new APIError(
       403,
       'You have blocked yourself from betting on this market. Contact a moderator if you need this reversed.'
@@ -193,8 +169,7 @@ export const fetchContractBetDataAndValidate = async (
 ) => {
   const startTime = Date.now()
   const { amount, contractId, outcome } = body
-  const { answerIds, isSumsToOne, whereLimitOrderBets } =
-    getLimitOrderQueryFragments(body)
+  const { answerIds, isSumsToOne, whereLimitOrderBets } = getLimitOrderQueryFragments(body)
   const queries = pgp.as.format(
     `
     select * from users where id = $1;
@@ -248,7 +223,7 @@ export const fetchContractBetDataAndValidate = async (
         ...r.data,
         loan: r.loan ?? r.data.loan ?? 0,
         marginLoan: r.margin_loan ?? r.data.marginLoan ?? 0,
-      } as ContractMetric)
+      }) as ContractMetric
   )
   // We get slightly more contract metrics than we need bc the contract_metrics index works poorly when selecting
   // (user_id, answer_id) in (select user_id, answer_id from matching_user_answer_pairs)
@@ -259,13 +234,10 @@ export const fetchContractBetDataAndValidate = async (
           ...r.data,
           loan: r.loan ?? r.data.loan ?? 0,
           marginLoan: r.margin_loan ?? r.data.marginLoan ?? 0,
-        } as ContractMetric)
+        }) as ContractMetric
     )
     .filter((m) =>
-      unfilledBets.some(
-        (b) =>
-          b.userId === m.userId && (b.answerId === m.answerId || isSummary(m))
-      )
+      unfilledBets.some((b) => b.userId === m.userId && (b.answerId === m.answerId || isSummary(m)))
     )
   const contractMetrics = uniqBy(
     [...myContractMetrics, ...limitOrderersContractMetrics],
@@ -279,10 +251,7 @@ export const fetchContractBetDataAndValidate = async (
     throw new APIError(400, 'This is not a market')
 
   if (isMultiCpmm(contract))
-    contract.answers = sortBy(
-      uniqBy([...answers, ...contract.answers], 'id'),
-      'index'
-    )
+    contract.answers = sortBy(uniqBy([...answers, ...contract.answers], 'id'), 'index')
 
   assertContractTradeable(contract)
   assertTraderCanTrade({
@@ -295,14 +264,10 @@ export const fetchContractBetDataAndValidate = async (
   })
 
   const balanceByUserId = Object.fromEntries(
-    uniqBy(unfilledBets, (b) => b.userId).map((bet) => [
-      bet.userId,
-      bet.balance,
-    ])
+    uniqBy(unfilledBets, (b) => b.userId).map((bet) => [bet.userId, bet.balance])
   )
   const balance = user.balance
-  if (amount !== undefined && balance < amount)
-    throw new APIError(403, 'Insufficient balance.')
+  if (amount !== undefined && balance < amount) throw new APIError(403, 'Insufficient balance.')
 
   log(
     `Loaded user ${user.username} with id ${user.id} betting on slug ${contract.slug} with contract id: ${contract.id}.`
@@ -351,7 +316,7 @@ export const getUserBalancesAndMetrics = async (
       select data, margin_loan, loan from user_contract_metrics where user_id in ($1:list) and contract_id = $2 and
            ($3 is null or answer_id = $3 or answer_id is null);
     `,
-    [userIds, contractId, sumsToOne ? null : answerId ?? null]
+    [userIds, contractId, sumsToOne ? null : (answerId ?? null)]
   )
   const balanceByUserId: Record<string, number> = Object.fromEntries(
     results[0].map((user) => [user.id, user.balance])
@@ -487,12 +452,10 @@ export const updateMakers = async (
     false
   )
 
-  const bulkLimitOrderBalanceUpdates = Object.entries(allSpentByUser).map(
-    ([userId, spent]) => ({
-      id: userId,
-      balance: -spent,
-    })
-  )
+  const bulkLimitOrderBalanceUpdates = Object.entries(allSpentByUser).map(([userId, spent]) => ({
+    id: userId,
+    balance: -spent,
+  }))
 
   const makerIds = uniq(allMakerIds)
   log('Redeeming shares for makers', makerIds)
@@ -500,21 +463,13 @@ export const updateMakers = async (
     betsToInsert: redemptionBets,
     updatedMetrics: redemptionUpdatedMetrics,
     balanceUpdates: redemptionBalanceUpdates,
-  } = await redeemShares(
-    pgTrans,
-    makerIds,
-    contract,
-    allFillsAsNewBets,
-    allUpdatedMetrics
-  )
+  } = await redeemShares(pgTrans, makerIds, contract, allFillsAsNewBets, allUpdatedMetrics)
   const { query: bulkUpdateLimitOrdersQuery, updatedMakers } =
     getBulkUpdateLimitOrdersQueryAndValues(allUpdates)
   return {
     betsToInsert: redemptionBets,
     updatedMetrics: redemptionUpdatedMetrics,
-    balanceUpdates: redemptionBalanceUpdates.concat(
-      bulkLimitOrderBalanceUpdates
-    ),
+    balanceUpdates: redemptionBalanceUpdates.concat(bulkLimitOrderBalanceUpdates),
     bulkUpdateLimitOrdersQuery,
     updatedMakers,
   }
@@ -535,10 +490,9 @@ export const getRoundedLimitProb = (limitProb: number | undefined) => {
 export const getMakerIdsFromBetResult = (result: NewBetResult) => {
   const { makers = [], otherBetResults = [], ordersToCancel = [] } = result
 
-  const makerUserIds = [
-    ...makers,
-    ...otherBetResults.flatMap((r) => r.makers),
-  ].map((m) => m.bet.userId)
+  const makerUserIds = [...makers, ...otherBetResults.flatMap((r) => r.makers)].map(
+    (m) => m.bet.userId
+  )
 
   const cancelledUserIds = [
     ...ordersToCancel,
@@ -570,17 +524,9 @@ export const getUniqueBettorBonus = (
   const answerCreatorId = answer?.userId
   const creatorId = answerCreatorId ?? contract.creatorId
   const isCreator = bettor.id == creatorId
-  const isUnfilledLimitOrder =
-    bet.limitProb !== undefined && (!bet.fills || bet.fills.length === 0)
+  const isUnfilledLimitOrder = bet.limitProb !== undefined && (!bet.fills || bet.fills.length === 0)
 
-  if (
-    isCreator ||
-    isBot ||
-    isUnlisted ||
-    isRedemption ||
-    isUnfilledLimitOrder ||
-    isApi
-  )
+  if (isCreator || isBot || isUnlisted || isRedemption || isUnfilledLimitOrder || isApi)
     return undefined
 
   // ian: removed the diminishing bonuses, but we could add them back via contract.uniqueBettorCount
@@ -592,8 +538,7 @@ export const getUniqueBettorBonus = (
   // Bonus-blocked creators (e.g. super-banned) get a reduced amount (0.5x)
   // instead of zero; everyone else gets the full base amount.
   const uniqueTraderMultiplier = creator && isBonusBlocked(creator) ? 0.5 : 1
-  const bonusAmount =
-    Math.round(baseBonusAmount * uniqueTraderMultiplier * 100) / 100
+  const bonusAmount = Math.round(baseBonusAmount * uniqueTraderMultiplier * 100) / 100
 
   if (bonusAmount <= 0) return undefined
 

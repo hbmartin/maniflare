@@ -6,8 +6,7 @@ import { useVisualViewport } from 'web/hooks/use-visual-viewport'
 
 export const MODAL_CLASS = // card color and spacing
   'items-center gap-4 rounded-md bg-canvas-0 sm:px-8 px-4 py-6 text-ink-1000'
-export const SCROLLABLE_MODAL_CLASS =
-  'max-h-[70vh] min-h-[20rem] !overflow-auto'
+export const SCROLLABLE_MODAL_CLASS = 'max-h-[70vh] min-h-[20rem] !overflow-auto'
 
 // From https://tailwindui.com/components/application-ui/overlays/modals
 export function Modal(props: {
@@ -130,11 +129,7 @@ export function Modal(props: {
                     'sm:-bottom-4 sm:top-auto sm:translate-y-full'
                 )}
               >
-                <XIcon
-                  className={
-                    closeButtonPosition === 'inside' ? 'h-6 w-6' : 'h-8 w-8'
-                  }
-                />
+                <XIcon className={closeButtonPosition === 'inside' ? 'h-6 w-6' : 'h-8 w-8'} />
                 <div className="sr-only">Close</div>
               </button>
             )}

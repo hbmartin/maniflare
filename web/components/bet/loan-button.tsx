@@ -34,9 +34,7 @@ export function LoanButton(props: {
     if (currentMarketLoan > 0) {
       return `Loan on this market: ${formatMoney(
         currentMarketLoan
-      )} (Daily: ${formatMoney(currentFreeLoan)}, Margin: ${formatMoney(
-        currentMarginLoan
-      )})`
+      )} (Daily: ${formatMoney(currentFreeLoan)}, Margin: ${formatMoney(currentMarginLoan)})`
     }
     return 'View loan details'
   }

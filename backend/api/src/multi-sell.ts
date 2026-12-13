@@ -1,8 +1,5 @@
 import { convertBet } from 'common/db/convert'
-import {
-  assertCanTrade,
-  getUnfilledBetsAndUserBalances,
-} from 'api/helpers/bets'
+import { assertCanTrade, getUnfilledBetsAndUserBalances } from 'api/helpers/bets'
 import { onCreateBets } from 'api/on-create-bet'
 import { executeBetResults } from 'api/place-bet'
 import {
@@ -52,9 +49,7 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
       'Multi-sell is only supported on markets whose answers sum to one. Sell each answer individually instead.'
     )
 
-  const answersRequested = contract.answers.filter((a) =>
-    answerIds.includes(a.id)
-  )
+  const answersRequested = contract.answers.filter((a) => answerIds.includes(a.id))
   if (answersRequested.length !== uniq(answerIds).length)
     throw new APIError(400, 'Some of those answers are not in this market')
 
@@ -104,16 +99,12 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
     floatingGreater(sharesByAnswerId[answer.id] ?? 0, 0)
   )
   if (requireAllAnswers && answersToSell.length !== answersRequested.length)
-    throw new APIError(
-      409,
-      'Your positions changed. Refresh the market and review a new quote.'
-    )
+    throw new APIError(409, 'Your positions changed. Refresh the market and review a new quote.')
   // API callers can include positive rounding dust, which is skipped. A
   // missing or nonpositive holding still invalidates the request.
   if (answersRequested.some((answer) => !(sharesByAnswerId[answer.id] > 0)))
     throw new APIError(400, 'You have no shares in one of those answers.')
-  if (!answersToSell.length)
-    throw new APIError(400, 'You have no shares to sell in those answers.')
+  if (!answersToSell.length) throw new APIError(400, 'You have no shares to sell in those answers.')
   const betsToSellByAnswerId = pick(
     nonRedemptionBetsByAnswerId,
     answersToSell.map((a) => a.id)
@@ -150,9 +141,7 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
   const loanTrackingQueries = await Promise.all(
     answersToSell.map((answer) => {
       const metric = allMyMetrics.find((m) => m.answerId === answer.id)
-      const answerBetResult = betResults.find(
-        (br) => br.newBet.answerId === answer.id
-      )
+      const answerBetResult = betResults.find((br) => br.newBet.answerId === answer.id)
       if (!metric || !answerBetResult) return NO_OP_SQL
       return marginLoanTrackingQuery(
         pg,

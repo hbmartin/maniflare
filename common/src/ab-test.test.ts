@@ -11,43 +11,30 @@ const variants = ['control', 'treatment'] as const
 
 describe('A/B test assignment', () => {
   it('forces no account by default', () => {
-    expect(
-      getForcedABTestVariant('cA1JupYR5AR8btHUs2xvkui7jA93', variants)
-    ).toBeUndefined()
+    expect(getForcedABTestVariant('cA1JupYR5AR8btHUs2xvkui7jA93', variants)).toBeUndefined()
   })
 
   it('does not force accounts when an experiment uses other variant names', () => {
-    expect(
-      getForcedABTestVariant('cA1JupYR5AR8btHUs2xvkui7jA93', ['a', 'b'])
-    ).toBeUndefined()
+    expect(getForcedABTestVariant('cA1JupYR5AR8btHUs2xvkui7jA93', ['a', 'b'])).toBeUndefined()
   })
 
   it('is stable and independent of caller variant order', () => {
     const first = getDeterministicABTestVariant('test-v1', 'user:abc', variants)
-    const second = getDeterministicABTestVariant(
-      'test-v1',
-      'user:abc',
-      [...variants].reverse()
-    )
+    const second = getDeterministicABTestVariant('test-v1', 'user:abc', [...variants].reverse())
 
     expect(second).toBe(first)
   })
 
   it('honors a valid forced variant', () => {
-    expect(
-      getDeterministicABTestVariant(
-        'test-v1',
-        'user:abc',
-        variants,
-        'treatment'
-      )
-    ).toBe('treatment')
+    expect(getDeterministicABTestVariant('test-v1', 'user:abc', variants, 'treatment')).toBe(
+      'treatment'
+    )
   })
 
   it('fails closed on an empty experiment', () => {
-    expect(() =>
-      getDeterministicABTestVariant('test-v1', 'user:abc', [])
-    ).toThrow('must have at least one variant')
+    expect(() => getDeterministicABTestVariant('test-v1', 'user:abc', [])).toThrow(
+      'must have at least one variant'
+    )
   })
 
   it('has no permanent overrides', () => {

@@ -3,12 +3,7 @@ import { APIError } from 'common/api/utils'
 import { Answer } from 'common/answer'
 import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import { calculateUpdatedMetricsForContracts } from 'common/calculate-metrics'
-import {
-  Contract,
-  CPMMMultiContract,
-  isMultiCpmm,
-  MarketContract,
-} from 'common/contract'
+import { Contract, CPMMMultiContract, isMultiCpmm, MarketContract } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import { getPayouts, groupPayoutsByUser, Payout } from 'common/payouts'
@@ -27,21 +22,14 @@ import { bulkUpdateContractMetricsQuery } from './helpers/user-contract-metrics'
 import { afterCommand } from './coordinator/commands'
 import { NO_OP_SQL } from './db/statements'
 import { partialAnswerToRow } from './supabase/answers'
-import {
-  createSupabaseDirectClient,
-  SupabaseTransaction,
-} from './supabase/init'
+import { createSupabaseDirectClient, SupabaseTransaction } from './supabase/init'
 import {
   broadcastUserUpdates,
   bulkIncrementBalancesQuery,
   projectBalances,
   UserUpdate,
 } from './supabase/users'
-import {
-  bulkInsertQuery,
-  bulkUpdateQuery,
-  updateDataQuery,
-} from './supabase/utils'
+import { bulkInsertQuery, bulkUpdateQuery, updateDataQuery } from './supabase/utils'
 import { insertTxnQuery, newTxn, TxnData, txnToRow } from './txn/run-txn'
 import { getContractAndMetricsAndLiquidities, log } from './utils'
 import {
@@ -72,10 +60,7 @@ export const resolveMarketHelper = async (
   // The caller's last check, on this transaction's read of the contract and
   // before anything is written: throw to resolve nothing. The F1 resolver uses
   // it so another answer resolved after its snapshot stops a podium payout.
-  assertResolvable?: (
-    contract: MarketContract,
-    tx: SupabaseTransaction
-  ) => void | Promise<void>
+  assertResolvable?: (contract: MarketContract, tx: SupabaseTransaction) => void | Promise<void>
 ) => {
   const pg = createSupabaseDirectClient()
 
@@ -94,11 +79,7 @@ export const resolveMarketHelper = async (
       contract: c,
       liquidities,
       contractMetrics,
-    } = await getContractAndMetricsAndLiquidities(
-      tx,
-      unresolvedContract,
-      answerId
-    )
+    } = await getContractAndMetricsAndLiquidities(tx, unresolvedContract, answerId)
     const isIndieMC = isMultiCpmm(c) && !c.shouldAnswersSumToOne
 
     unresolvedContract = c as MarketContract
@@ -109,24 +90,17 @@ export const resolveMarketHelper = async (
     // the caller validated it against a snapshot taken outside the transaction.
     if (answerId && isIndieMC) {
       const answer = c.answers.find((a) => a.id === answerId)
-      if (!answer)
-        throw new APIError(403, `${answerId} is not a valid answer ID`)
+      if (!answer) throw new APIError(403, `${answerId} is not a valid answer ID`)
       if (answer.resolution || answer.resolutionTime)
         throw new APIError(403, `${answerId} answer is already resolved`)
     }
     await assertResolvable?.(unresolvedContract, tx)
 
     const resolutionTime = Date.now()
-    const newCloseTime = closeTime
-      ? Math.min(closeTime, resolutionTime)
-      : closeTime
+    const newCloseTime = closeTime ? Math.min(closeTime, resolutionTime) : closeTime
 
     // Fetch loan tracking data for loan deduction calculation
-    const loanTracking = await getLoanTrackingForContract(
-      tx,
-      contractId,
-      answerId
-    )
+    const loanTracking = await getLoanTrackingForContract(tx, contractId, answerId)
 
     const {
       resolutionProbability,
@@ -163,47 +137,38 @@ export const resolveMarketHelper = async (
       outcome === 'MKT'
         ? resolutionProbability
         : unresolvedContract.mechanism === 'cpmm-1'
-        ? unresolvedContract.prob
-        : unresolvedContract.answers.find((a) => a.id === answerId)?.prob
-    const newProb =
-      outcome === 'YES' ? 1 : outcome === 'NO' ? 0 : probBeforeResolution
-    let updatedContractAttrs: Partial<Contract> & { id: string } =
-      removeUndefinedProps({
-        id: unresolvedContract.id,
-        isResolved: true,
-        resolution: outcome,
-        resolutionValue: value,
-        resolutionTime,
-        closeTime: newCloseTime,
-        prob: newProb,
-        resolutionProbability: probBeforeResolution,
-        resolutions,
-        resolverId: resolver.id,
-        subsidyPool: 0,
-        lastUpdatedTime: newCloseTime,
-      })
+          ? unresolvedContract.prob
+          : unresolvedContract.answers.find((a) => a.id === answerId)?.prob
+    const newProb = outcome === 'YES' ? 1 : outcome === 'NO' ? 0 : probBeforeResolution
+    let updatedContractAttrs: Partial<Contract> & { id: string } = removeUndefinedProps({
+      id: unresolvedContract.id,
+      isResolved: true,
+      resolution: outcome,
+      resolutionValue: value,
+      resolutionTime,
+      closeTime: newCloseTime,
+      prob: newProb,
+      resolutionProbability: probBeforeResolution,
+      resolutions,
+      resolverId: resolver.id,
+      subsidyPool: 0,
+      lastUpdatedTime: newCloseTime,
+    })
     let updateAnswerAttrs: Partial<Answer> | undefined
 
     if (isMultiCpmm(unresolvedContract) && answerId) {
       // Only resolve the contract if all other answers are resolved.
-      const allOtherAnswers = unresolvedContract.answers.filter(
-        (a) => a.id !== answerId
-      )
+      const allOtherAnswers = unresolvedContract.answers.filter((a) => a.id !== answerId)
       const allOtherAnswersResolved = allOtherAnswers.every((a) => a.resolution)
 
       const marketCancelled =
-        allOtherAnswers.every((a) => a.resolution === 'CANCEL') &&
-        outcome === 'CANCEL'
+        allOtherAnswers.every((a) => a.resolution === 'CANCEL') && outcome === 'CANCEL'
       const finalResolution = marketCancelled ? 'CANCEL' : 'MKT'
       // Decrement contract's subsidyPool by this answer's share (divide by UNRESOLVED answers)
-      const unresolvedAnswers = unresolvedContract.answers.filter(
-        (a) => !a.resolutionTime
-      )
+      const unresolvedAnswers = unresolvedContract.answers.filter((a) => !a.resolutionTime)
       const numUnresolved = unresolvedAnswers.length || 1
-      const subsidyPoolShare =
-        (unresolvedContract.subsidyPool ?? 0) / numUnresolved
-      const newContractSubsidyPool =
-        (unresolvedContract.subsidyPool ?? 0) - subsidyPoolShare
+      const subsidyPoolShare = (unresolvedContract.subsidyPool ?? 0) / numUnresolved
+      const newContractSubsidyPool = (unresolvedContract.subsidyPool ?? 0) - subsidyPoolShare
       if (allOtherAnswersResolved) {
         updatedContractAttrs = {
           ...updatedContractAttrs,
@@ -235,10 +200,7 @@ export const resolveMarketHelper = async (
             : a
         ),
       } as Partial<CPMMMultiContract> & { id: string }
-    } else if (
-      isMultiCpmm(unresolvedContract) &&
-      updatedContractAttrs.isResolved
-    ) {
+    } else if (isMultiCpmm(unresolvedContract) && updatedContractAttrs.isResolved) {
       updateAnswerAttrs = removeUndefinedProps({
         resolutionTime,
         resolverId: resolver.id,
@@ -261,15 +223,12 @@ export const resolveMarketHelper = async (
     } as MarketContract
 
     // handle exploit where users can get negative payouts
-    const negPayoutThreshold =
-      resolvedContract.uniqueBettorCount < 100 ? -10 : -1000
+    const negPayoutThreshold = resolvedContract.uniqueBettorCount < 100 ? -10 : -1000
 
     const userPayouts = groupPayoutsByUser(payouts)
     log('user payouts', { userPayouts })
 
-    const negativePayouts = Object.values(userPayouts).filter(
-      (p) => p < negPayoutThreshold
-    )
+    const negativePayouts = Object.values(userPayouts).filter((p) => p < negPayoutThreshold)
 
     log('negative payouts', { negativePayouts })
 
@@ -283,23 +242,27 @@ export const resolveMarketHelper = async (
             }),
           ]
         : updateAnswerAttrs && isMultiCpmm(resolvedContract)
-        ? resolvedContract.answers.map((a) =>
-            removeUndefinedProps({
-              id: a.id,
-              ...updateAnswerAttrs,
-              prob: a.prob,
-              resolutionProbability: a.resolutionProbability,
-              subsidyPool: 0,
-            })
-          )
-        : []
+          ? resolvedContract.answers.map((a) =>
+              removeUndefinedProps({
+                id: a.id,
+                ...updateAnswerAttrs,
+                prob: a.prob,
+                resolutionProbability: a.resolutionProbability,
+                subsidyPool: 0,
+              })
+            )
+          : []
     const { metricsByContract } = calculateUpdatedMetricsForContracts(
       [{ contract: resolvedContract, metrics: contractMetrics }],
       isIndieMC
     )
     const updatedContractMetrics = metricsByContract[resolvedContract.id] ?? []
-    const { balanceUpdatesQuery, insertTxnsQuery, balanceUpdates } =
-      getPayUsersQueries(payouts, contractId, answerId, resolutionTime)
+    const { balanceUpdatesQuery, insertTxnsQuery, balanceUpdates } = getPayUsersQueries(
+      payouts,
+      contractId,
+      answerId,
+      resolutionTime
+    )
     const payoutUpdates = await projectBalances(tx, balanceUpdates)
     if (outcome === 'CANCEL' && !resolver.role) {
       checkForNegativeBalancesAndPayouts(payoutUpdates, balanceUpdates)
@@ -341,11 +304,7 @@ export const resolveMarketHelper = async (
     log('updating contract & processing payouts', { updatedContractAttrs })
     await tx.multi(
       [
-        bulkUpdateQuery(
-          'answers',
-          ['id'],
-          answerUpdates.map(partialAnswerToRow)
-        ),
+        bulkUpdateQuery('answers', ['id'], answerUpdates.map(partialAnswerToRow)),
         balanceUpdatesQuery,
         insertTxnsQuery,
         bulkIncrementBalancesQuery(undoBonusDeltas),
@@ -356,10 +315,7 @@ export const resolveMarketHelper = async (
         bulkUpdateContractMetricsQuery(updatedContractMetrics),
       ].join(';\n')
     )
-    if (undoBonus)
-      log(
-        `Cancel Bonus txn for user: ${undoBonus.fromId} completed: ${undoBonus.id}`
-      )
+    if (undoBonus) log(`Cancel Bonus txn for user: ${undoBonus.fromId} completed: ${undoBonus.id}`)
 
     // Who is told of their payout: everyone paid, but a provider whose
     // liquidity payout is under Ṁ0.001 is told of none of it, on any market,
@@ -385,8 +341,7 @@ export const resolveMarketHelper = async (
   })
 
   onTransactionState?.('committed')
-  if (answerUpdates.length > 0)
-    broadcastUpdatedAnswers(resolvedContract.id, answerUpdates)
+  if (answerUpdates.length > 0) broadcastUpdatedAnswers(resolvedContract.id, answerUpdates)
   broadcastUpdatedContract(resolvedContract.visibility, updatedContractAttrs)
   broadcastUserUpdates(userUpdates)
   broadcastUpdatedMetrics(updatedContractMetrics)
@@ -442,8 +397,7 @@ export const getPayoutInfo = (
     last_loan_update_time: number
   }[]
 ) => {
-  const resolutionProbability =
-    probabilityInt !== undefined ? probabilityInt / 100 : undefined
+  const resolutionProbability = probabilityInt !== undefined ? probabilityInt / 100 : undefined
 
   const resolutionProbs = resolutions
     ? (() => {
@@ -453,32 +407,25 @@ export const getPayoutInfo = (
     : undefined
 
   // Calculate loan payouts with interest from loan tracking data
-  const loanPayouts = getLoanPayoutsWithInterest(
-    contractMetrics,
-    loanTracking ?? [],
-    answerId
-  )
+  const loanPayouts = getLoanPayoutsWithInterest(contractMetrics, loanTracking ?? [], answerId)
 
   // Calculate payouts using contract metrics instead of bets
-  const { traderPayouts, liquidityPayouts, withheldLiquidityRefund } =
-    getPayouts(
-      outcome,
-      unresolvedContract,
-      contractMetrics,
-      liquidities,
-      resolutionProbs,
-      resolutionProbability,
-      answerId
-    )
+  const { traderPayouts, liquidityPayouts, withheldLiquidityRefund } = getPayouts(
+    outcome,
+    unresolvedContract,
+    contractMetrics,
+    liquidities,
+    resolutionProbs,
+    resolutionProbability,
+    answerId
+  )
 
   const payoutsWithoutLoans = [
     ...liquidityPayouts.map((p) => ({ ...p, deposit: p.payout })),
     ...traderPayouts,
   ]
 
-  const payouts = [...payoutsWithoutLoans, ...loanPayouts].filter(
-    (p) => p.payout !== 0
-  )
+  const payouts = [...payoutsWithoutLoans, ...loanPayouts].filter((p) => p.payout !== 0)
 
   return {
     payoutsWithoutLoans,
@@ -511,10 +458,7 @@ const getLoanPayoutsWithInterest = (
     .filter((metric) => (metric.loan ?? 0) > 0 || (metric.marginLoan ?? 0) > 0)
     .filter((metric) => (answerId ? metric.answerId === answerId : true))
 
-  const trackingByKey = keyBy(
-    loanTracking,
-    (t) => `${t.user_id}-${t.answer_id ?? ''}`
-  )
+  const trackingByKey = keyBy(loanTracking, (t) => `${t.user_id}-${t.answer_id ?? ''}`)
 
   const metricsByUser = groupBy(metricsWithLoans, (metric) => metric.userId)
 
@@ -535,10 +479,8 @@ const getLoanPayoutsWithInterest = (
       let marginLoanDeduction = -marginLoan
       if (marginLoan > 0 && tracking) {
         // Finalize the integral up to now
-        const daysSinceLastUpdate =
-          (now - tracking.last_loan_update_time) / MS_PER_DAY
-        const finalIntegral =
-          tracking.loan_day_integral + marginLoan * daysSinceLastUpdate
+        const daysSinceLastUpdate = (now - tracking.last_loan_update_time) / MS_PER_DAY
+        const finalIntegral = tracking.loan_day_integral + marginLoan * daysSinceLastUpdate
 
         // Calculate interest only on margin loan
         const interest = finalIntegral * LOAN_DAILY_INTEREST_RATE
@@ -557,10 +499,7 @@ const getLoanPayoutsWithInterest = (
 
 // The creator's new-trader bonuses on a Market that is cancelled, taken
 // back: the txn that does it, or none if there were none.
-async function getUndoUniqueBettorRewardsTxn(
-  pg: SupabaseTransaction,
-  contract: Contract
-) {
+async function getUndoUniqueBettorRewardsTxn(pg: SupabaseTransaction, contract: Contract) {
   const bonusTxnsOnThisContract = await pg.map<Txn>(
     `select * from txns where category = 'UNIQUE_BETTOR_BONUS'
       and to_id = $1
@@ -676,11 +615,10 @@ export const checkForNegativeBalancesAndPayouts = (
     (user) => user.balance !== undefined && user.balance < 0
   )
   // Only throw error if the balance update itself is below -1000
-  const significantNegativeUpdatesOnNegativeBalanceUsers =
-    negativeBalanceUsers.filter((user) => {
-      const delta = balanceDeltas.find((d) => d.id === user.id)
-      return delta && delta.balance !== undefined && delta.balance < -1000
-    })
+  const significantNegativeUpdatesOnNegativeBalanceUsers = negativeBalanceUsers.filter((user) => {
+    const delta = balanceDeltas.find((d) => d.id === user.id)
+    return delta && delta.balance !== undefined && delta.balance < -1000
+  })
 
   if (significantNegativeUpdatesOnNegativeBalanceUsers.length > 0) {
     throw new APIError(

@@ -2,13 +2,7 @@ import { groupBy, mapValues, sumBy } from 'lodash'
 
 import { Answer } from './answer'
 import { getProbability } from './calculate'
-import {
-  Contract,
-  CPMMContract,
-  CPMMMultiContract,
-  isMultiCpmm,
-  tradingAllowed,
-} from './contract'
+import { Contract, CPMMContract, CPMMMultiContract, isMultiCpmm, tradingAllowed } from './contract'
 import { ContractMetric } from './contract-metric'
 import { LiquidityProvision } from './liquidity-provision'
 import {
@@ -29,10 +23,7 @@ export type Payout = {
 
 // Returns loan payouts (negative values, as loans are deducted from payouts).
 // Margin loan interest is calculated using the user_contract_loans table in resolve-market-helpers.ts.
-export const getLoanPayouts = (
-  contractMetrics: ContractMetric[],
-  answerId?: string
-): Payout[] => {
+export const getLoanPayouts = (contractMetrics: ContractMetric[], answerId?: string): Payout[] => {
   const metricsWithLoans = contractMetrics
     // Include both free loans and margin loans
     .filter((metric) => (metric.loan ?? 0) > 0 || (metric.marginLoan ?? 0) > 0)
@@ -128,19 +119,9 @@ export const getFixedPayouts = (
   switch (outcome) {
     case 'YES':
     case 'NO':
-      return getStandardFixedPayouts(
-        outcome,
-        contract,
-        contractMetrics,
-        liquidities
-      )
+      return getStandardFixedPayouts(outcome, contract, contractMetrics, liquidities)
     case 'MKT':
-      return getMktFixedPayouts(
-        contract,
-        contractMetrics,
-        liquidities,
-        resolutionProbability
-      )
+      return getMktFixedPayouts(contract, contractMetrics, liquidities, resolutionProbability)
     default:
     case 'CANCEL':
       return getMarketCancelPayouts(contractMetrics, liquidities)
@@ -180,8 +161,7 @@ const getCancelRefundShare = (
   answers: Answer[],
   ownAnteAnswerIds: Set<string>
 ) => {
-  if (l.answerIds)
-    return l.answerIds.includes(answer.id) ? l.amount / l.answerIds.length : 0
+  if (l.answerIds) return l.answerIds.includes(answer.id) ? l.amount / l.answerIds.length : 0
   // A withdrawal recorded against the whole market is charged as it always
   // was.
   if (!(l.amount > 0)) return l.amount / answers.length
@@ -194,9 +174,7 @@ const getCancelRefundShare = (
       a.createdTime <= l.createdTime + UNRECORDED_PROVISION_GRACE_MS &&
       (a.resolutionTime ?? Infinity) >= l.createdTime
   )
-  return openThen.some((a) => a.id === answer.id)
-    ? l.amount / openThen.length
-    : 0
+  return openThen.some((a) => a.id === answer.id) ? l.amount / openThen.length : 0
 }
 
 // How much more of a whole-market provision than that share an answer can be
@@ -207,9 +185,7 @@ const getCancelRefundShare = (
 // share, and no other answer any. One that records its answers went to them
 // directly: none.
 const getFurtherCancelRefund = (l: LiquidityProvision, share: number) =>
-  l.answerIds || !(l.amount > 0) || (l.isAnte && !(share > 0))
-    ? 0
-    : l.amount - Math.max(share, 0)
+  l.answerIds || !(l.amount > 0) || (l.isAnte && !(share > 0)) ? 0 : l.amount - Math.max(share, 0)
 
 export const getIndependentMultiFixedPayouts = (
   answer: Answer,
@@ -270,12 +246,7 @@ export const getIndependentMultiFixedPayouts = (
       const estimatedLiquidities: LiquidityProvision[] = []
       const furtherLiquidities: LiquidityProvision[] = []
       for (const l of wholeMarketLiquidities) {
-        const share = getCancelRefundShare(
-          l,
-          answer,
-          contract.answers,
-          ownAnteAnswerIds
-        )
+        const share = getCancelRefundShare(l, answer, contract.answers, ownAnteAnswerIds)
         // A provision whose amount isn't a number is refunded nothing, rather
         // than make every sum it enters not a number.
         if (!Number.isFinite(share)) continue
@@ -299,11 +270,7 @@ export const getIndependentMultiFixedPayouts = (
   }
 }
 
-export function getPayoutInfo(
-  contract: Contract,
-  metric: ContractMetric,
-  answer?: Answer
-) {
+export function getPayoutInfo(contract: Contract, metric: ContractMetric, answer?: Answer) {
   const yesWinnings = metric.totalShares.YES ?? 0
   const noWinnings = metric.totalShares.NO ?? 0
   const position = yesWinnings - noWinnings

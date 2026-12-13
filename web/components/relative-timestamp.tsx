@@ -16,9 +16,7 @@ export function RelativeTimestamp(props: {
       time={time}
       placement={placement}
     >
-      <span className={className}>
-        {shortened ? shortenedFromNow(time) : fromNow(time)}
-      </span>
+      <span className={className}>{shortened ? shortenedFromNow(time) : fromNow(time)}</span>
     </DateTimeTooltip>
   )
 }

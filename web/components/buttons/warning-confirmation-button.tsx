@@ -55,20 +55,20 @@ export function WarningConfirmationButton(props: {
   const buttonText = isSubmitting
     ? 'Submitting...'
     : amount && !disabled
-    ? actionLabel
-    : disabled && !amount
-    ? 'Enter an amount'
-    : actionLabel
+      ? actionLabel
+      : disabled && !amount
+        ? 'Enter an amount'
+        : actionLabel
 
   const realColor = warning
     ? 'yellow'
     : color == 'indigo' ||
-      color == 'green' ||
-      color == 'red' ||
-      color == 'azure' ||
-      color == 'sienna'
-    ? color
-    : 'none'
+        color == 'green' ||
+        color == 'red' ||
+        color == 'azure' ||
+        color == 'sienna'
+      ? color
+      : 'none'
 
   return (
     <>

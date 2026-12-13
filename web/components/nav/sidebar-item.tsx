@@ -3,10 +3,7 @@ import clsx from 'clsx'
 import Link from 'next/link'
 
 import { track } from 'web/lib/service/analytics'
-import {
-  MOD_ACTION_TEXT_CLASS,
-  ModActionBadge,
-} from 'web/components/moderation/mod-action'
+import { MOD_ACTION_TEXT_CLASS, ModActionBadge } from 'web/components/moderation/mod-action'
 
 export type NavItem = {
   name: string
@@ -34,16 +31,11 @@ export function SidebarItem(props: { item: NavItem; currentPage?: string }) {
   const { item, currentPage } = props
 
   const currentBasePath = '/' + (currentPage?.split('/')[1] ?? '')
-  const queryCleanedHref =
-    (item.href?.includes('?') ? item.href.split('?')[0] : item.href) ?? ''
+  const queryCleanedHref = (item.href?.includes('?') ? item.href.split('?')[0] : item.href) ?? ''
   const segmentCleanedHref =
-    queryCleanedHref.split('/').length > 2
-      ? '/' + queryCleanedHref.split('/')[1]
-      : queryCleanedHref
+    queryCleanedHref.split('/').length > 2 ? '/' + queryCleanedHref.split('/')[1] : queryCleanedHref
   const isCurrentPage =
-    (item.exact
-      ? currentPage === queryCleanedHref
-      : currentBasePath === segmentCleanedHref) &&
+    (item.exact ? currentPage === queryCleanedHref : currentBasePath === segmentCleanedHref) &&
     !item.href?.startsWith('https://')
 
   const onClick = () => {
@@ -53,13 +45,10 @@ export function SidebarItem(props: { item: NavItem; currentPage?: string }) {
 
   const sidebarClass = clsx(
     item.modAction
-      ? [
-          MOD_ACTION_TEXT_CLASS,
-          isCurrentPage ? 'bg-ink-200' : 'hover:bg-primary-100',
-        ]
+      ? [MOD_ACTION_TEXT_CLASS, isCurrentPage ? 'bg-ink-200' : 'hover:bg-primary-100']
       : isCurrentPage
-      ? 'bg-ink-200 text-ink-900'
-      : 'text-ink-600 hover:bg-primary-100 hover:text-ink-700',
+        ? 'bg-ink-200 text-ink-900'
+        : 'text-ink-600 hover:bg-primary-100 hover:text-ink-700',
     'group flex w-full items-center rounded-md px-3 py-2 text-sm font-medium',
     'focus-visible:bg-primary-100 outline-none'
   )
@@ -72,8 +61,8 @@ export function SidebarItem(props: { item: NavItem; currentPage?: string }) {
             item.modAction
               ? undefined
               : isCurrentPage
-              ? 'text-ink-600'
-              : 'text-ink-500 group-hover:text-ink-600',
+                ? 'text-ink-600'
+                : 'text-ink-500 group-hover:text-ink-600',
             '  -ml-1 mr-3 h-6 w-6 flex-shrink-0',
             item.iconClassName
           )}
@@ -81,9 +70,7 @@ export function SidebarItem(props: { item: NavItem; currentPage?: string }) {
         />
       )}
       <span className="truncate">{item.children ?? item.name}</span>
-      {item.external && (
-        <ExternalLinkIcon className="ml-2 h-4 w-4" aria-hidden="true" />
-      )}
+      {item.external && <ExternalLinkIcon className="ml-2 h-4 w-4" aria-hidden="true" />}
       {item.modAction && <ModActionBadge className="ml-auto pl-2" />}
     </>
   )
@@ -95,9 +82,7 @@ export function SidebarItem(props: { item: NavItem; currentPage?: string }) {
         aria-current={isCurrentPage ? 'page' : undefined}
         onClick={onClick}
         className={sidebarClass}
-        target={
-          item.external || !item.href.startsWith('/') ? '_blank' : undefined
-        }
+        target={item.external || !item.href.startsWith('/') ? '_blank' : undefined}
       >
         {sidebarItem}
       </Link>

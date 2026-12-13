@@ -96,14 +96,7 @@ const GRADIENT_STOPS = [
   '--color-primary-solid-via',
   '--color-primary-solid-to',
 ]
-const DEFAULT_COLORS = [
-  '#7c3aed',
-  '#bae6fd',
-  '#a78bfa',
-  '#93c5fd',
-  '#0284c7',
-  '#38bdf8',
-]
+const DEFAULT_COLORS = ['#7c3aed', '#bae6fd', '#a78bfa', '#93c5fd', '#0284c7', '#38bdf8']
 
 function sparkleColors(element: Element) {
   const style = getComputedStyle(element)
@@ -149,9 +142,7 @@ const particleOptions = (colors: string[]): ISourceOptions => ({
     },
     move: { enable: true, center },
   },
-  absorbers: [
-    { opacity: 0, size: { value: 1, limit: { radius: 5 } }, position: center },
-  ],
+  absorbers: [{ opacity: 0, size: { value: 1, limit: { radius: 5 } }, position: center }],
   emitters: [
     {
       fill: true,

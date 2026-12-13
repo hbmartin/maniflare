@@ -2,11 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 
 import { instanceDateString } from 'common/instance-timezone'
 import { DAY_MS } from 'common/util/time'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import { deleteFinishedRecords } from '../../scheduler/src/jobs/clean-old-notifications'
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
@@ -51,9 +47,7 @@ describeSqlite('deleteFinishedRecords', () => {
       { id: 'active', claim_token: 'claim', expires_at: now + DAY_MS },
     ])
     await t.run(() => deleteFinishedRecords(t.db, now))
-    expect(t.query('select id from queued_email_deliveries')).toEqual([
-      { id: 'active' },
-    ])
+    expect(t.query('select id from queued_email_deliveries')).toEqual([{ id: 'active' }])
   })
 
   it('deletes old paid bounty runs and finished digests, and keeps the rest', async () => {
@@ -73,9 +67,7 @@ describeSqlite('deleteFinishedRecords', () => {
       { id: 'recent' },
     ])
     expect(
-      t.query(
-        'select run_id, txn_id from scheduled_bounty_awards order by run_id, txn_id'
-      )
+      t.query('select run_id, txn_id from scheduled_bounty_awards order by run_id, txn_id')
     ).toEqual([
       { run_id: 'old-unpaid', txn_id: null },
       { run_id: 'old-unpaid', txn_id: 't3' },

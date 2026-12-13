@@ -14,9 +14,7 @@ describe('numberFormat', () => {
   it('formats as toLocaleString does', () => {
     const options = { minimumFractionDigits: 1, maximumFractionDigits: 3 }
     for (const n of [0, 1.23456, -1_234_567.8]) {
-      expect(numberFormat('en-US', options).format(n)).toBe(
-        n.toLocaleString('en-US', options)
-      )
+      expect(numberFormat('en-US', options).format(n)).toBe(n.toLocaleString('en-US', options))
     }
   })
 })
@@ -26,16 +24,12 @@ describe('dateTimeFormat', () => {
     const options = { timeZone: 'Europe/London', month: 'short' } as const
     const a = dateTimeFormat('en-US', options)
     expect(dateTimeFormat('en-US', { ...options })).toBe(a)
-    expect(
-      dateTimeFormat('en-US', { ...options, timeZone: 'Asia/Tokyo' })
-    ).not.toBe(a)
+    expect(dateTimeFormat('en-US', { ...options, timeZone: 'Asia/Tokyo' })).not.toBe(a)
   })
 
   it('gets a fresh formatter for the current runtime timezone', () => {
     const options = { timeZoneName: 'short' } as const
-    expect(dateTimeFormat('en-US', options)).not.toBe(
-      dateTimeFormat('en-US', options)
-    )
+    expect(dateTimeFormat('en-US', options)).not.toBe(dateTimeFormat('en-US', options))
     expect(dateTimeFormat('en-US', options).resolvedOptions().timeZone).toBe(
       new Intl.DateTimeFormat().resolvedOptions().timeZone
     )

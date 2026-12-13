@@ -102,14 +102,8 @@ export function UnifiedFeed(props: { className?: string }) {
           ...prev.idsToReason,
           ...data.idsToReason,
         },
-        activityBets: uniqBy(
-          [...prev.activityBets, ...data.activityBets],
-          'id'
-        ),
-        activityComments: uniqBy(
-          [...prev.activityComments, ...data.activityComments],
-          'id'
-        ),
+        activityBets: uniqBy([...prev.activityBets, ...data.activityBets], 'id'),
+        activityComments: uniqBy([...prev.activityComments, ...data.activityComments], 'id'),
         activityNewContracts: uniqBy(
           [...prev.activityNewContracts, ...data.activityNewContracts],
           'id'
@@ -212,10 +206,7 @@ function buildUnifiedFeed(feedData: UnifiedFeedData): FeedItem[] {
   }
 
   // Build activity groups from global activity
-  const activityContracts = [
-    ...feedData.activityNewContracts,
-    ...feedData.activityRelatedContracts,
-  ]
+  const activityContracts = [...feedData.activityNewContracts, ...feedData.activityRelatedContracts]
   const contractsById = keyBy(activityContracts, 'id')
 
   // Convert activity data to ActivityItems

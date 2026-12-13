@@ -15,11 +15,7 @@ export function BlockedUser(props: { user: User; privateUser: PrivateUser }) {
 
   return (
     <Page trackPageView={'blocked user page'} key={user.id}>
-      <SEO
-        title={`@${user.username}`}
-        description={user.bio ?? ''}
-        url={`/${user.username}`}
-      />
+      <SEO title={`@${user.username}`} description={user.bio ?? ''} url={`/${user.username}`} />
 
       <Col className="relative">
         <Row className="relative px-4 pt-4">

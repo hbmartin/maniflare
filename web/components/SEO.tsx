@@ -24,12 +24,7 @@ export function SEO(props: {
     <Head>
       <title>{`${title} | ${name}`}</title>
 
-      <meta
-        property="og:title"
-        name="twitter:title"
-        content={title}
-        key="title"
-      />
+      <meta property="og:title" name="twitter:title" content={title} key="title" />
       <meta name="description" content={description} key="description1" />
       <meta
         property="og:description"
@@ -43,11 +38,7 @@ export function SEO(props: {
         <>
           <meta property="og:image" content={imageUrl} key="image1" />
           {imageSize && (
-            <meta
-              property="og:image:width"
-              content={String(imageSize.width)}
-              key="image-width"
-            />
+            <meta property="og:image:width" content={String(imageSize.width)} key="image-width" />
           )}
           {imageSize && (
             <meta

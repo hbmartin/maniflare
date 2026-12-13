@@ -34,11 +34,9 @@ function Probe<T>(props: {
   onMount?: (set: Setter<T>) => void
   immediate?: boolean
 }) {
-  const [value, setValue, ready] = usePersistentLocalState(
-    props.initial,
-    props.storeKey,
-    { immediate: props.immediate }
-  )
+  const [value, setValue, ready] = usePersistentLocalState(props.initial, props.storeKey, {
+    immediate: props.immediate,
+  })
   props.renders?.push({ value, ready })
   props.setters?.push(setValue)
   useEffect(() => props.onMount?.(setValue), [])
@@ -167,13 +165,7 @@ test('clearing drops values still to be written', () => {
 test('setting undefined removes the key', () => {
   localStorage.setItem('undefined', '"was here"')
   const setters: Setter<string | undefined>[] = []
-  mount(
-    <Probe<string | undefined>
-      initial={undefined}
-      storeKey="undefined"
-      setters={setters}
-    />
-  )
+  mount(<Probe<string | undefined> initial={undefined} storeKey="undefined" setters={setters} />)
   act(() => setters[0](undefined))
   flushPersistentLocalState()
   assert.equal(stored('undefined'), null)
@@ -216,12 +208,8 @@ test('a no-op updater preserves a value written by another mount', () => {
 test('the later immediate preference wins without waiting for unrelated writes', () => {
   const first: Setter<boolean>[] = []
   const second: Setter<boolean>[] = []
-  mount(
-    <Probe initial={false} storeKey="preference" setters={first} immediate />
-  )
-  mount(
-    <Probe initial={false} storeKey="preference" setters={second} immediate />
-  )
+  mount(<Probe initial={false} storeKey="preference" setters={first} immediate />)
+  mount(<Probe initial={false} storeKey="preference" setters={second} immediate />)
   setPersistentLocalState('unrelated', 1)
 
   act(() => first[0](true))

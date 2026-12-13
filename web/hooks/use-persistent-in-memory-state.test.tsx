@@ -22,16 +22,8 @@ function mount(node: ReactNode) {
 type Setter<T> = (next: T | ((prev: T) => T)) => void
 
 // Renders the hook, recording each render's value and its setter.
-function Probe<T>(props: {
-  initial: T
-  storeKey: string
-  renders: T[]
-  setters?: Setter<T>[]
-}) {
-  const [value, setValue] = usePersistentInMemoryState(
-    props.initial,
-    props.storeKey
-  )
+function Probe<T>(props: { initial: T; storeKey: string; renders: T[]; setters?: Setter<T>[] }) {
+  const [value, setValue] = usePersistentInMemoryState(props.initial, props.storeKey)
   props.renders.push(value)
   props.setters?.push(setValue)
   return null
@@ -40,9 +32,7 @@ function Probe<T>(props: {
 test('calls in a row build on each other', () => {
   const renders: number[] = []
   const setters: Setter<number>[] = []
-  mount(
-    <Probe initial={0} storeKey="chain" renders={renders} setters={setters} />
-  )
+  mount(<Probe initial={0} storeKey="chain" renders={renders} setters={setters} />)
   act(() => {
     setters[0]((n) => n + 1)
     setters[0]((n) => n + 1)
@@ -53,14 +43,7 @@ test('calls in a row build on each other', () => {
 test('a later mount starts from the last value set, with no extra render', () => {
   const first: { n: number }[] = []
   const setters: Setter<{ n: number }>[] = []
-  mount(
-    <Probe
-      initial={{ n: 0 }}
-      storeKey="later-mount"
-      renders={first}
-      setters={setters}
-    />
-  )
+  mount(<Probe initial={{ n: 0 }} storeKey="later-mount" renders={first} setters={setters} />)
   const saved = { n: 7 }
   act(() => setters[0](saved))
 
@@ -73,19 +56,10 @@ test('a later mount starts from the last value set, with no extra render', () =>
 
 test('a stored null is kept, not replaced by the initial value', () => {
   const setters: Setter<string | null>[] = []
-  mount(
-    <Probe<string | null>
-      initial="initial"
-      storeKey="null"
-      renders={[]}
-      setters={setters}
-    />
-  )
+  mount(<Probe<string | null> initial="initial" storeKey="null" renders={[]} setters={setters} />)
   act(() => setters[0](null))
   const later: (string | null)[] = []
-  mount(
-    <Probe<string | null> initial="initial" storeKey="null" renders={later} />
-  )
+  mount(<Probe<string | null> initial="initial" storeKey="null" renders={later} />)
   assert.deepEqual(later, [null])
 })
 
@@ -96,18 +70,9 @@ test('a new key shows its own value in the same render', () => {
 
   const renders: string[] = []
   const keySetters: Setter<string>[] = []
-  const root = mount(
-    <Probe initial="" storeKey="key-a" renders={renders} setters={keySetters} />
-  )
+  const root = mount(<Probe initial="" storeKey="key-a" renders={renders} setters={keySetters} />)
   act(() =>
-    root.render(
-      <Probe
-        initial=""
-        storeKey="key-b"
-        renders={renders}
-        setters={keySetters}
-      />
-    )
+    root.render(<Probe initial="" storeKey="key-b" renders={renders} setters={keySetters} />)
   )
   // Never the old key's value under the new key. (React retries that render
   // at once, before committing it, so 'b' can show more than once.)
@@ -139,9 +104,7 @@ test('an updater runs once, even in Strict Mode', () => {
 test('setting the value it already has renders nothing', () => {
   const renders: string[] = []
   const setters: Setter<string>[] = []
-  mount(
-    <Probe initial="same" storeKey="same" renders={renders} setters={setters} />
-  )
+  mount(<Probe initial="same" storeKey="same" renders={renders} setters={setters} />)
   act(() => setters[0]('same'))
   assert.equal(renders.length, 1)
 })
@@ -149,22 +112,10 @@ test('setting the value it already has renders nothing', () => {
 test('a set after unmounting leaves what a newer mount saved', () => {
   const oldSetters: Setter<string>[] = []
   const oldMount = mount(
-    <Probe
-      initial="none"
-      storeKey="unmounted"
-      renders={[]}
-      setters={oldSetters}
-    />
+    <Probe initial="none" storeKey="unmounted" renders={[]} setters={oldSetters} />
   )
   const newSetters: Setter<string>[] = []
-  mount(
-    <Probe
-      initial="none"
-      storeKey="unmounted"
-      renders={[]}
-      setters={newSetters}
-    />
-  )
+  mount(<Probe initial="none" storeKey="unmounted" renders={[]} setters={newSetters} />)
   act(() => newSetters[0]('three bets'))
   act(() => oldMount.unmount())
   // The old mount's request lands late.

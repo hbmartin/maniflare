@@ -1,9 +1,6 @@
 import { APIError } from 'common/api/utils'
 import { Contract } from 'common/contract'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 
 export const recordContractEdit = async (
   contract: Contract,

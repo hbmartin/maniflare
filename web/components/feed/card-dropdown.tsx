@@ -4,18 +4,11 @@ import { buildArray } from 'common/util/array'
 import DropdownMenu, { DropdownItem } from '../widgets/dropdown-menu'
 import { useIsFollowing } from 'web/hooks/use-follows'
 import { useUser } from 'web/hooks/use-user'
-import {
-  DotsVerticalIcon,
-  MinusCircleIcon,
-  PlusCircleIcon,
-} from '@heroicons/react/solid'
+import { DotsVerticalIcon, MinusCircleIcon, PlusCircleIcon } from '@heroicons/react/solid'
 import { Contract } from 'common/contract'
 import { useDisplayUserById } from 'web/hooks/use-users'
 
-export function FeedDropdown(props: {
-  contract: Contract
-  itemCreatorId: string | undefined
-}) {
+export function FeedDropdown(props: { contract: Contract; itemCreatorId: string | undefined }) {
   const { contract, itemCreatorId } = props
   const user = useUser()
   const creatorId = itemCreatorId ?? contract.creatorId

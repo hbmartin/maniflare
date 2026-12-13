@@ -17,9 +17,7 @@ import {
 import { keyBy, sumBy } from 'lodash'
 import { isMultiCpmm } from 'common/contract'
 
-export const getFreeLoanAvailable: APIHandler<
-  'get-free-loan-available'
-> = async ({ userId }) => {
+export const getFreeLoanAvailable: APIHandler<'get-free-loan-available'> = async ({ userId }) => {
   const pg = createSupabaseDirectClient()
 
   // Get user info including last free loan claim time
@@ -50,16 +48,11 @@ export const getFreeLoanAvailable: APIHandler<
   const canClaim = canClaimDailyFreeLoan(lastClaimTime)
 
   // Get all unresolved contract metrics and contracts
-  const { metrics, contracts } =
-    await getUnresolvedContractMetricsContractsAnswers(pg, [userId])
+  const { metrics, contracts } = await getUnresolvedContractMetricsContractsAnswers(pg, [userId])
   const contractsById = keyBy(contracts, 'id')
 
   // Calculate portfolio value (net of loans).
-  const { value: portfolioValueNet } = getUnresolvedStatsForToken(
-    'MANA',
-    metrics,
-    contractsById
-  )
+  const { value: portfolioValueNet } = getUnresolvedStatsForToken('MANA', metrics, contractsById)
 
   // Calculate equity from net portfolio value (already excludes loans).
   // Using equity prevents the compounding loop where borrowing increases borrowing capacity.
@@ -136,8 +129,7 @@ export const getFreeLoanAvailable: APIHandler<
   for (const contractId in metricsGroupedByContract) {
     const contractMetrics = metricsGroupedByContract[contractId]
     const contract = contractsById[contractId]
-    const isIndependent =
-      contract && isMultiCpmm(contract) && !contract.shouldAnswersSumToOne
+    const isIndependent = contract && isMultiCpmm(contract) && !contract.shouldAnswersSumToOne
 
     if (isIndependent) {
       // For independent markets, calculate limits per answer
@@ -155,10 +147,7 @@ export const getFreeLoanAvailable: APIHandler<
       }
     } else {
       // For sums-to-one markets, aggregate across all answers
-      const currentLoan = sumBy(
-        contractMetrics,
-        (m) => (m.loan ?? 0) + (m.marginLoan ?? 0)
-      )
+      const currentLoan = sumBy(contractMetrics, (m) => (m.loan ?? 0) + (m.marginLoan ?? 0))
       const positionValue = sumBy(contractMetrics, (m) => m.payout ?? 0)
       const maxLoan = calculateMarketLoanMax(equity)
       marketLoanInfo[contractId] = {
@@ -172,14 +161,10 @@ export const getFreeLoanAvailable: APIHandler<
 
   // Calculate free loan per position, capped by per-market/per-answer limits
   const positions = eligibleMetrics.map((m) => {
-    const baseFreeLoan = calculatePositionFreeLoan(
-      m.payout ?? 0,
-      m.invested ?? 0
-    )
+    const baseFreeLoan = calculatePositionFreeLoan(m.payout ?? 0, m.invested ?? 0)
 
     const contract = contractsById[m.contractId]
-    const isIndependent =
-      contract && isMultiCpmm(contract) && !contract.shouldAnswersSumToOne
+    const isIndependent = contract && isMultiCpmm(contract) && !contract.shouldAnswersSumToOne
 
     let freeLoanContribution = baseFreeLoan
 
@@ -190,10 +175,7 @@ export const getFreeLoanAvailable: APIHandler<
       if (info) {
         freeLoanContribution = Math.min(baseFreeLoan, info.remainingCapacity)
         // Reduce remaining capacity for this answer
-        info.remainingCapacity = Math.max(
-          0,
-          info.remainingCapacity - freeLoanContribution
-        )
+        info.remainingCapacity = Math.max(0, info.remainingCapacity - freeLoanContribution)
       }
     } else {
       // For sums-to-one markets, use per-market limit (shared capacity)
@@ -201,10 +183,7 @@ export const getFreeLoanAvailable: APIHandler<
       if (info) {
         freeLoanContribution = Math.min(baseFreeLoan, info.remainingCapacity)
         // Reduce remaining capacity for this market
-        info.remainingCapacity = Math.max(
-          0,
-          info.remainingCapacity - freeLoanContribution
-        )
+        info.remainingCapacity = Math.max(0, info.remainingCapacity - freeLoanContribution)
       }
     }
 

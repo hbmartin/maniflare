@@ -22,16 +22,12 @@ describe('instance timezone', () => {
     const at = new Date('2026-07-01T02:00:00Z')
     setInstanceTimezoneSource(() => 'Europe/London')
     // 03:00 BST on July 1st: the day began at 23:00 UTC on June 30th.
-    expect(new Date(startOfDayMs(at)).toISOString()).toBe(
-      '2026-06-30T23:00:00.000Z'
-    )
+    expect(new Date(startOfDayMs(at)).toISOString()).toBe('2026-06-30T23:00:00.000Z')
     expect(instanceDateString(at)).toBe('2026-07-01')
 
     setInstanceTimezoneSource(() => 'Asia/Kolkata')
     // A half-hour offset: 07:30 IST, so midnight was 18:30 UTC the day before.
-    expect(new Date(startOfDayMs(at)).toISOString()).toBe(
-      '2026-06-30T18:30:00.000Z'
-    )
+    expect(new Date(startOfDayMs(at)).toISOString()).toBe('2026-06-30T18:30:00.000Z')
 
     setInstanceTimezoneSource(() => undefined)
     // 19:00 PDT on June 30th.

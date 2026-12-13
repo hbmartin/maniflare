@@ -2,11 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 import { claimmanalink } from 'api/claim-manalink'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 
 vi.mock('shared/supabase/init', async (importOriginal) => ({
   ...(await importOriginal<typeof import('shared/supabase/init')>()),
@@ -41,16 +37,10 @@ describeSqlite('claiming a manalink', () => {
     })
   const claim = (slug: string, uid: string) =>
     t.run(() =>
-      claimmanalink(
-        { slug },
-        { uid, role: null, creds: { kind: 'session' } },
-        {} as Request
-      )
+      claimmanalink({ slug }, { uid, role: null, creds: { kind: 'session' } }, {} as Request)
     )
   const balanceOf = (id: string) =>
-    t.query<{ balance: number }>(
-      `select balance from users where id = '${id}'`
-    )[0].balance
+    t.query<{ balance: number }>(`select balance from users where id = '${id}'`)[0].balance
   const claimsOf = (slug: string) =>
     t.query<{ to_id: string; amount: number }>(
       `select txns.to_id, txns.amount from manalink_claims
@@ -74,9 +64,7 @@ describeSqlite('claiming a manalink', () => {
     expect(balanceOf('creator')).toBe(950)
     expect(balanceOf('ann')).toBe(50)
     expect(claimsOf('gift')).toEqual([{ to_id: 'ann', amount: 50 }])
-    const [txn] = t.query<{ category: string; data: string }>(
-      `select category, data from txns`
-    )
+    const [txn] = t.query<{ category: string; data: string }>(`select category, data from txns`)
     expect(txn.category).toBe('MANALINK')
     // The slug is a bearer secret.
     expect(txn.data).not.toContain('gift')

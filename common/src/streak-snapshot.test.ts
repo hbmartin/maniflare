@@ -8,9 +8,7 @@ describe('startOfDayMs', () => {
   it('lands on LA midnight', () => {
     // 2026-08-30 00:00:02 PDT — the window the widget's rollover alarm fires in.
     const justPastMidnight = at('2026-08-30T07:00:02Z')
-    expect(new Date(startOfDayMs(justPastMidnight)).toISOString()).toBe(
-      '2026-08-30T07:00:00.000Z'
-    )
+    expect(new Date(startOfDayMs(justPastMidnight)).toISOString()).toBe('2026-08-30T07:00:00.000Z')
   })
 
   it('is idempotent — the start of a day is its own day start', () => {

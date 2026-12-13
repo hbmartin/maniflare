@@ -41,9 +41,7 @@ export function UserContractsList(props: {
     api('get-user-achievements', { userId: creator.id }).then((a) =>
       setMarketsCreated(a.totalMarketsCreated)
     )
-    api('get-user-ranks', { userId: creator.id }).then((r) =>
-      setCreatorRank(r.creatorRank)
-    )
+    api('get-user-ranks', { userId: creator.id }).then((r) => setCreatorRank(r.creatorRank))
     api('get-unresolved-markets-count', { userId: creator.id }).then((r) =>
       setUnresolvedMarkets(r.count)
     )
@@ -59,20 +57,14 @@ export function UserContractsList(props: {
     persistPrefix,
   })
 
-  const {
-    contracts,
-    loading,
-    searchError,
-    retrySearch,
-    shouldLoadMore,
-    loadMoreContracts,
-  } = useSearchResults({
-    persistPrefix,
-    searchParams: params,
-    includeUsersAndTopics: false,
-    isReady,
-    additionalFilter: { creatorId: creator.id },
-  })
+  const { contracts, loading, searchError, retrySearch, shouldLoadMore, loadMoreContracts } =
+    useSearchResults({
+      persistPrefix,
+      searchParams: params,
+      includeUsersAndTopics: false,
+      isReady,
+      additionalFilter: { creatorId: creator.id },
+    })
 
   const query = params[QUERY_KEY]
   const setQuery = (query: string) => updateParams({ [QUERY_KEY]: query })
@@ -87,9 +79,7 @@ export function UserContractsList(props: {
             <Row className="text-ink-600 gap-0.5 text-xs sm:text-sm">
               Rating
               <InfoTooltip
-                text={
-                  'This average has been weighted to ensure more accurate representation'
-                }
+                text={'This average has been weighted to ensure more accurate representation'}
                 size="sm"
               />
             </Row>
@@ -101,10 +91,7 @@ export function UserContractsList(props: {
             />
           </Col>
         )}
-        <MarketStats
-          title={'Rank'}
-          total={`#${shortFormatNumber(creatorRank ?? 0)}`}
-        />
+        <MarketStats title={'Rank'} total={`#${shortFormatNumber(creatorRank ?? 0)}`} />
         <MarketStats
           title={'Questions'}
           total={shortFormatNumber(marketsCreated ?? 0)}
@@ -128,12 +115,7 @@ export function UserContractsList(props: {
             allTime === 0 ? (
               <></>
             ) : (
-              <span
-                className={clsx(
-                  'text-sm',
-                  weekly > 0 ? 'text-teal-500' : 'text-scarlet-500'
-                )}
-              >
+              <span className={clsx('text-sm', weekly > 0 ? 'text-teal-500' : 'text-scarlet-500')}>
                 <Tooltip text={'7-day change'}>
                   {weekly > 0 ? '+' : ''}
                   {Math.round((weekly * 100) / allTime)}%
@@ -160,16 +142,12 @@ export function UserContractsList(props: {
         <ContractFilters params={params} updateParams={updateParams} />
       </Col>
       <Col className="w-full">
-        {searchError && (
-          <SearchErrorNotice onRetry={retrySearch} loading={loading} />
-        )}
+        {searchError && <SearchErrorNotice onRetry={retrySearch} loading={loading} />}
         {searchError && !contracts?.length ? null : loading && !contracts ? (
           <LoadingContractResults />
         ) : !contracts || contracts.length === 0 ? (
           <>
-            <div className="text-ink-700 mx-2 mt-3 text-center">
-              No questions found
-            </div>
+            <div className="text-ink-700 mx-2 mt-3 text-center">No questions found</div>
             {creator.id === user?.id && (
               <Row className={'mt-6 justify-center'}>
                 <CreateQuestionButton className={'w-full max-w-[15rem]'} />
@@ -178,14 +156,8 @@ export function UserContractsList(props: {
           </>
         ) : (
           <>
-            <CombinedResults
-              contracts={contracts ?? []}
-              searchParams={params}
-              hideAvatars={true}
-            />
-            {!searchError && (
-              <LoadMoreUntilNotVisible loadMore={loadMoreContracts} />
-            )}
+            <CombinedResults contracts={contracts ?? []} searchParams={params} hideAvatars={true} />
+            {!searchError && <LoadMoreUntilNotVisible loadMore={loadMoreContracts} />}
             {shouldLoadMore && <LoadingContractResults />}
             {!shouldLoadMore && !searchError && (
               <NoMoreResults params={params} onChange={updateParams} />
@@ -197,11 +169,7 @@ export function UserContractsList(props: {
   )
 }
 
-export const MarketStats = (props: {
-  title: string
-  total: string
-  subTitle?: ReactNode
-}) => {
+export const MarketStats = (props: { title: string; total: string; subTitle?: ReactNode }) => {
   const { title, total, subTitle } = props
   return (
     <Col className="select-none">

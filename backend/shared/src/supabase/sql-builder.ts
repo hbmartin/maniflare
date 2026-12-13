@@ -110,8 +110,7 @@ export function renderSql(...args: Args) {
     from && `from ${from}`,
     join.length && `join ${join.join(' join ')}`,
     leftJoin.length && `left join ${leftJoin.join(' left join ')}`,
-    where.length &&
-      `where ${where.map((clause) => `(${clause})`).join(' and ')}`,
+    where.length && `where ${where.map((clause) => `(${clause})`).join(' and ')}`,
     groupBy.length && `group by ${groupBy.join(', ')}`,
     orderBy.length && `order by ${orderBy.join(', ')}`,
     limit !== undefined && `limit ${limit}`,

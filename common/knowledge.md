@@ -13,10 +13,7 @@ A User's role is the `role` column of `users`: `'admin'`, `'mod'` or none. Check
 ```typescript
 import { throwErrorIfNotAdmin } from 'shared/helpers/auth'
 
-export const someAdminEndpoint: APIHandler<'some-admin-endpoint'> = async (
-  props,
-  auth
-) => {
+export const someAdminEndpoint: APIHandler<'some-admin-endpoint'> = async (props, auth) => {
   throwErrorIfNotAdmin(auth)
   // ...
 }

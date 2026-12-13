@@ -36,16 +36,9 @@ export const STARTING_BALANCE = 1000
 export const SIGNUP_BONUS_DESCRIPTION = 'Signup bonus'
 
 const TRADER_BONUS_PROMO_MULTIPLIER = 2
-const uniqueBettorBonusAmounts = [3, 10, 15, 20].map(
-  (n) => n * TRADER_BONUS_PROMO_MULTIPLIER
-)
-export const getUniqueBettorBonusAmount = (
-  liquidity: number,
-  numAnswers: number
-) => {
-  return uniqueBettorBonusAmounts[
-    getTierIndexFromLiquidityAndAnswers(liquidity, numAnswers)
-  ]
+const uniqueBettorBonusAmounts = [3, 10, 15, 20].map((n) => n * TRADER_BONUS_PROMO_MULTIPLIER)
+export const getUniqueBettorBonusAmount = (liquidity: number, numAnswers: number) => {
+  return uniqueBettorBonusAmounts[getTierIndexFromLiquidityAndAnswers(liquidity, numAnswers)]
 }
 
 export const UNIQUE_BETTOR_LIQUIDITY = 20

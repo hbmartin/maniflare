@@ -5,10 +5,7 @@ import { FieldVal } from 'shared/supabase/utils'
 import { followUserInternal } from './follow-user'
 import { APIError, APIHandler } from './helpers/endpoint'
 
-export const blockUser: APIHandler<'user/by-id/:id/block'> = async (
-  { id },
-  auth
-) => {
+export const blockUser: APIHandler<'user/by-id/:id/block'> = async ({ id }, auth) => {
   if (auth.uid === id) throw new APIError(400, 'You cannot block yourself')
   const pg = createSupabaseDirectClient()
   const target = await getUser(id, pg)
@@ -26,10 +23,7 @@ export const blockUser: APIHandler<'user/by-id/:id/block'> = async (
   await followUserInternal(auth.uid, id, false)
 }
 
-export const unblockUser: APIHandler<'user/by-id/:id/unblock'> = async (
-  { id },
-  auth
-) => {
+export const unblockUser: APIHandler<'user/by-id/:id/unblock'> = async ({ id }, auth) => {
   const pg = createSupabaseDirectClient()
   await pg.tx(async (tx) => {
     await updatePrivateUser(tx, auth.uid, {

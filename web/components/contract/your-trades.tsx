@@ -26,13 +26,8 @@ export function YourTrades(props: {
     order: 'asc',
   })
 
-  const userBets = sortBy(
-    uniqBy([...yourNewBets, ...(staticBets ?? [])], 'id'),
-    'createdTime'
-  )
-  const visibleUserBets = userBets.filter(
-    (bet) => !bet.isRedemption && bet.amount !== 0
-  )
+  const userBets = sortBy(uniqBy([...yourNewBets, ...(staticBets ?? [])], 'id'), 'createdTime')
+  const visibleUserBets = userBets.filter((bet) => !bet.isRedemption && bet.amount !== 0)
 
   const isCpmm1 = contract.mechanism === 'cpmm-1'
   const unfilledBets = useUnfilledBets(
@@ -42,13 +37,10 @@ export function YourTrades(props: {
     { enabled: isCpmm1 }
   )
   const allLimitBets = (isCpmm1 && unfilledBets) || []
-  const userLimitBets = allLimitBets.filter(
-    (bet) => bet.userId === user?.id
-  ) as LimitBet[]
+  const userLimitBets = allLimitBets.filter((bet) => bet.userId === user?.id) as LimitBet[]
 
   // Show loan button for MANA markets that are not resolved
-  const showLoanButton =
-    user && contract.token === 'MANA' && !contract.isResolved
+  const showLoanButton = user && contract.token === 'MANA' && !contract.isResolved
 
   if (
     (userLimitBets.length === 0 || contract.mechanism != 'cpmm-1') &&
@@ -59,19 +51,13 @@ export function YourTrades(props: {
 
   return (
     <Col className="my-4 gap-4">
-      {contract.mechanism === 'cpmm-1' && (
-        <YourOrders contract={contract} bets={userLimitBets} />
-      )}
+      {contract.mechanism === 'cpmm-1' && <YourOrders contract={contract} bets={userLimitBets} />}
 
       {visibleUserBets.length > 0 && contractMetric && (
         <Col className="bg-canvas-0 overflow-hidden">
           <Row className="items-center justify-between px-4 pb-1 pt-3">
-            <span className="text-ink-900 text-base font-semibold">
-              Your trades
-            </span>
-            {showLoanButton && (
-              <LoanButton contractId={contract.id} user={user} />
-            )}
+            <span className="text-ink-900 text-base font-semibold">Your trades</span>
+            {showLoanButton && <LoanButton contractId={contract.id} user={user} />}
           </Row>
           <div className="overflow-x-auto px-4 pb-2">
             <ContractBetsTable

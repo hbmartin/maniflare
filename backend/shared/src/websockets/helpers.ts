@@ -20,11 +20,7 @@ export function broadcastUpdatedUser(user: Partial<User> & { id: string }) {
   broadcast(`user/${user.id}`, { user })
 }
 
-export function broadcastNewBets(
-  contractId: string,
-  visibility: Visibility,
-  bets: Bet[]
-) {
+export function broadcastNewBets(contractId: string, visibility: Visibility, bets: Bet[]) {
   const payload = { bets }
   broadcastMulti([`contract/${contractId}/new-bet`], payload)
 
@@ -52,20 +48,14 @@ export function broadcastOrders(bets: LimitBet[]) {
       )
       .then((markets) => {
         for (const market of markets) {
-          for (const [uid, userBets] of Object.entries(
-            groupBy(byMarket[market.id], 'userId')
-          )) {
+          for (const [uid, userBets] of Object.entries(groupBy(byMarket[market.id], 'userId'))) {
             const topic =
-              market.visibility === 'public'
-                ? `user/${uid}/orders`
-                : `user-unlisted-orders/${uid}`
+              market.visibility === 'public' ? `user/${uid}/orders` : `user-unlisted-orders/${uid}`
             broadcast(topic, { bets: userBets })
           }
         }
       })
-      .catch((err) =>
-        log.error('Could not publish user order updates', { err })
-      )
+      .catch((err) => log.error('Could not publish user order updates', { err }))
   )
 }
 
@@ -100,11 +90,7 @@ export function broadcastNewContract(contract: Contract, creator: User) {
   }
 }
 
-export function broadcastNewSubsidy(
-  contractId: string,
-  visibility: Visibility,
-  amount: number
-) {
+export function broadcastNewSubsidy(contractId: string, visibility: Visibility, amount: number) {
   const payload = { amount }
   const topics = [`contract/${contractId}/new-subsidy`]
   if (visibility === 'public') {
@@ -147,17 +133,11 @@ export function broadcastUpdatedAnswers(
   }
 }
 
-export function broadcastNewChartAnnotation(
-  contractId: string,
-  annotation: ChartAnnotation
-) {
+export function broadcastNewChartAnnotation(contractId: string, annotation: ChartAnnotation) {
   broadcast(`contract/${contractId}/chart-annotation`, { annotation })
 }
 
-export function broadcastNotificationsRead(
-  userId: string,
-  notificationIds: string[]
-) {
+export function broadcastNotificationsRead(userId: string, notificationIds: string[]) {
   broadcast(`user-notification-status/${userId}`, {
     type: 'marked_as_read',
     notificationIds,

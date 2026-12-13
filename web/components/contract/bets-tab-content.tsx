@@ -34,15 +34,15 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
   setGraphUser?: (user: DisplayUser | undefined) => void
   setHideGraph?: (hide: boolean) => void
 }) {
-  const { contract, setReplyToBet, totalBets, setGraphUser, setHideGraph } =
-    props
+  const { contract, setReplyToBet, totalBets, setGraphUser, setHideGraph } = props
   const { outcomeType } = contract
   const [olderBets, setOlderBets] = useState<Bet[]>([])
-  const [finishedLoadingMatchingBets, setFinishedLoadingMatchingBets] =
-    useState(false)
+  const [finishedLoadingMatchingBets, setFinishedLoadingMatchingBets] = useState(false)
 
-  const [minAmountFilterIndex, setMinAmountFilterIndex] =
-    usePersistentInMemoryState(0, `bet-amount-filter-${contract.id}`)
+  const [minAmountFilterIndex, setMinAmountFilterIndex] = usePersistentInMemoryState(
+    0,
+    `bet-amount-filter-${contract.id}`
+  )
   const [hideApiTrades, setHideApiTrades] = useHideApiTrades()
   const isNumber = outcomeType === 'NUMBER'
 
@@ -117,8 +117,7 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
   // Filter initial and live-updated bets on client side; older bets are also
   // filtered by the server when loaded.
   const passesBetFilters = (bet: Bet) => {
-    if (selectedMinAmount && Math.abs(bet.amount) < selectedMinAmount)
-      return false
+    if (selectedMinAmount && Math.abs(bet.amount) < selectedMinAmount) return false
     if (selectedUser && bet.userId !== selectedUser.id) return false
     if (hideApiTrades && bet.isApi) return false
     return true
@@ -139,9 +138,7 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
       !minAmountFilterIndex &&
       !selectedUser // Hide liquidity when filtering by user
   )
-  const betsByBetGroupId = isNumber
-    ? groupBy(bets, (bet) => bet.betGroupId ?? bet.id)
-    : {}
+  const betsByBetGroupId = isNumber ? groupBy(bets, (bet) => bet.betGroupId ?? bet.id) : {}
   const groupedBets = Object.values(betsByBetGroupId)
 
   const items = [
@@ -166,8 +163,7 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
   const totalItems = totalBets + visibleLps.length
   const totalLoadedItems = bets.length + visibleLps.length
 
-  const shouldLoadMore =
-    totalLoadedItems < totalItems && !finishedLoadingMatchingBets
+  const shouldLoadMore = totalLoadedItems < totalItems && !finishedLoadingMatchingBets
   const [now] = useState(Date.now())
   const oldestBetTime = oldestBet?.createdTime ?? now
 
@@ -215,18 +211,16 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
     item.type === 'bet'
       ? -item.bet.createdTime
       : item.type === 'liquidity'
-      ? -item.lp.createdTime
-      : item.type === 'betGroup'
-      ? -item.bets[0].createdTime
-      : undefined
+        ? -item.lp.createdTime
+        : item.type === 'betGroup'
+          ? -item.bets[0].createdTime
+          : undefined
   )
 
   const scrollRef = useRef<HTMLDivElement>(null)
 
   // Determine how many loading rows to show
-  const numLoadingRows = shouldLoadMore
-    ? Math.min(10, Math.max(0, totalBets - allItems.length))
-    : 0
+  const numLoadingRows = shouldLoadMore ? Math.min(10, Math.max(0, totalBets - allItems.length)) : 0
 
   return (
     <>
@@ -236,9 +230,7 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
       <Row className="bg-canvas-50 mb-3 flex-wrap items-center gap-3 rounded-lg px-3 py-2 sm:gap-4 sm:px-4">
         {/* Minimum bet amount filter */}
         <Row className="items-center gap-1.5">
-          <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">
-            Amount
-          </span>
+          <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">Amount</span>
           <DropdownMenu
             items={generateFilterDropdownItems(
               minAmountOptions.map((option, i) => ({
@@ -274,9 +266,7 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
 
         {/* User filter */}
         <Row className="items-center gap-1.5">
-          <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">
-            Trader
-          </span>
+          <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">Trader</span>
           {selectedUser ? (
             <Row className="bg-primary-100 dark:bg-primary-900/30 border-primary-200 dark:border-primary-700/50 items-center gap-1.5 rounded-full border py-0.5 pl-1 pr-2">
               <Avatar
@@ -328,15 +318,11 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
                     } else if (e.key === 'ArrowDown') {
                       e.preventDefault()
                       const maxIndex = (searchedUsers?.length ?? 0) - 1
-                      setHighlightedIndex((prev) =>
-                        prev < maxIndex ? prev + 1 : 0
-                      )
+                      setHighlightedIndex((prev) => (prev < maxIndex ? prev + 1 : 0))
                     } else if (e.key === 'ArrowUp') {
                       e.preventDefault()
                       const maxIndex = (searchedUsers?.length ?? 0) - 1
-                      setHighlightedIndex((prev) =>
-                        prev > 0 ? prev - 1 : maxIndex
-                      )
+                      setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : maxIndex))
                     } else if (e.key === 'Enter') {
                       e.preventDefault()
                       if (
@@ -360,56 +346,48 @@ export const BetsTabContent = memo(function BetsTabContent(props: {
                 </button>
               </Row>
               <Menu as="div" className="relative z-20">
-                {userSearchTerm.length > 0 &&
-                  searchedUsers &&
-                  searchedUsers.length > 0 && (
-                    <Transition
-                      show={
-                        userSearchTerm.length > 0 &&
-                        !!searchedUsers &&
-                        searchedUsers.length > 0
-                      }
-                      as={Fragment}
-                      enter="transition ease-out duration-100"
-                      enterFrom="transform opacity-0 scale-95"
-                      enterTo="transform opacity-100 scale-100"
-                      leave="transition ease-in duration-75"
-                      leaveFrom="transform opacity-100 scale-100"
-                      leaveTo="transform opacity-0 scale-95"
+                {userSearchTerm.length > 0 && searchedUsers && searchedUsers.length > 0 && (
+                  <Transition
+                    show={userSearchTerm.length > 0 && !!searchedUsers && searchedUsers.length > 0}
+                    as={Fragment}
+                    enter="transition ease-out duration-100"
+                    enterFrom="transform opacity-0 scale-95"
+                    enterTo="transform opacity-100 scale-100"
+                    leave="transition ease-in duration-75"
+                    leaveFrom="transform opacity-100 scale-100"
+                    leaveTo="transform opacity-0 scale-95"
+                  >
+                    <MenuItems
+                      static
+                      className="divide-ink-100 bg-canvas-0 ring-ink-200 absolute left-0 mt-1 w-52 origin-top-left cursor-pointer divide-y rounded-lg shadow-lg ring-1 focus:outline-none"
                     >
-                      <MenuItems
-                        static
-                        className="divide-ink-100 bg-canvas-0 ring-ink-200 absolute left-0 mt-1 w-52 origin-top-left cursor-pointer divide-y rounded-lg shadow-lg ring-1 focus:outline-none"
-                      >
-                        <div className="py-1">
-                          {searchedUsers.map((user, index) => (
-                            <MenuItem key={user.id}>
-                              <button
-                                className={clsx(
-                                  'group flex w-full items-center gap-2.5 px-3 py-2 text-sm transition-colors',
-                                  highlightedIndex === index
-                                    ? 'bg-primary-100 dark:bg-primary-900/30'
-                                    : 'hover:bg-ink-50'
-                                )}
-                                onClick={() => selectUser(user)}
-                                onMouseEnter={() => setHighlightedIndex(index)}
-                              >
-                                <Avatar
-                                  username={user.username}
-                                  avatarUrl={user.avatarUrl}
-                                  size="xs"
-                                  noLink
-                                />
-                                <span className="text-ink-900 truncate font-medium">
-                                  {user.name}
-                                </span>
-                              </button>
-                            </MenuItem>
-                          ))}
-                        </div>
-                      </MenuItems>
-                    </Transition>
-                  )}
+                      <div className="py-1">
+                        {searchedUsers.map((user, index) => (
+                          <MenuItem key={user.id}>
+                            <button
+                              className={clsx(
+                                'group flex w-full items-center gap-2.5 px-3 py-2 text-sm transition-colors',
+                                highlightedIndex === index
+                                  ? 'bg-primary-100 dark:bg-primary-900/30'
+                                  : 'hover:bg-ink-50'
+                              )}
+                              onClick={() => selectUser(user)}
+                              onMouseEnter={() => setHighlightedIndex(index)}
+                            >
+                              <Avatar
+                                username={user.username}
+                                avatarUrl={user.avatarUrl}
+                                size="xs"
+                                noLink
+                              />
+                              <span className="text-ink-900 truncate font-medium">{user.name}</span>
+                            </button>
+                          </MenuItem>
+                        ))}
+                      </div>
+                    </MenuItems>
+                  </Transition>
+                )}
               </Menu>
             </div>
           ) : (

@@ -4,10 +4,7 @@ import { Answer } from 'common/answer'
 import { removeUndefinedProps } from 'common/util/object'
 import { groupBy, mapValues, sortBy } from 'lodash'
 import { pgp, type SupabaseDirectClient } from 'shared/supabase/init'
-import {
-  broadcastNewAnswer,
-  broadcastUpdatedAnswers,
-} from 'shared/websockets/helpers'
+import { broadcastNewAnswer, broadcastUpdatedAnswers } from 'shared/websockets/helpers'
 import { bulkUpdate, insert, update } from './utils'
 
 export const getAnswer = async (pg: SupabaseDirectClient, id: string) => {
@@ -79,15 +76,10 @@ export const getAnswersForContractsDirect = async (
     [contractIds],
     (r) => convertAnswer(r)
   )
-  return mapValues(groupBy(answers, 'contractId'), (answers) =>
-    sortBy(answers, 'index')
-  )
+  return mapValues(groupBy(answers, 'contractId'), (answers) => sortBy(answers, 'index'))
 }
 
-export const getAnswersForContract = async (
-  pg: SupabaseDirectClient,
-  contractId: string
-) => {
+export const getAnswersForContract = async (pg: SupabaseDirectClient, contractId: string) => {
   // Answers must be sorted by index, or you get non-deterministic results
   return await pg.map(
     `select * from answers where contract_id = $1
@@ -122,12 +114,7 @@ export const updateAnswer = async (
   data: Partial<Answer>,
   options?: AnswerWriteOptions
 ) => {
-  const row = await update(
-    pg,
-    'answers',
-    'id',
-    partialAnswerToRow({ ...data, id: answerId })
-  )
+  const row = await update(pg, 'answers', 'id', partialAnswerToRow({ ...data, id: answerId }))
   const answer = convertAnswer(row)
   if (options?.broadcast !== false) {
     broadcastUpdatedAnswers(answer.contractId, [answer])
@@ -147,10 +134,7 @@ export const updateAnswers = async (
 }
 
 // Can update answers across multiple contracts.
-export const bulkUpdateAnswers = async (
-  pg: SupabaseDirectClient,
-  updates: Partial<Answer>[]
-) => {
+export const bulkUpdateAnswers = async (pg: SupabaseDirectClient, updates: Partial<Answer>[]) => {
   await bulkUpdate(pg, 'answers', ['id'], updates.map(partialAnswerToRow))
 }
 

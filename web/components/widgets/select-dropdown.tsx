@@ -1,10 +1,4 @@
-import {
-  Menu,
-  MenuButton,
-  MenuItem,
-  MenuItems,
-  type MenuItemsProps,
-} from '@headlessui/react'
+import { Menu, MenuButton, MenuItem, MenuItems, type MenuItemsProps } from '@headlessui/react'
 import { CheckIcon, SelectorIcon } from '@heroicons/react/solid'
 import clsx from 'clsx'
 import { ReactNode } from 'react'
@@ -41,9 +35,7 @@ export function SelectDropdown<T extends string | number>(props: {
   /** Rendered left of the selected label in the trigger (icon / emoji). */
   buttonPrefix?: ReactNode
   /** Overrides the trigger label; defaults to the selected option's label. */
-  renderButtonLabel?: (
-    selected: SelectDropdownOption<T> | undefined
-  ) => ReactNode
+  renderButtonLabel?: (selected: SelectDropdownOption<T> | undefined) => ReactNode
   disabled?: boolean
   placeholder?: ReactNode
   anchor?: AnchorProps
@@ -65,15 +57,10 @@ export function SelectDropdown<T extends string | number>(props: {
   } = props
 
   const selected = options.find((o) => o.value === value)
-  const label = renderButtonLabel
-    ? renderButtonLabel(selected)
-    : selected?.label ?? placeholder
+  const label = renderButtonLabel ? renderButtonLabel(selected) : (selected?.label ?? placeholder)
 
   return (
-    <Menu
-      as="div"
-      className={clsx('relative inline-block text-left', className)}
-    >
+    <Menu as="div" className={clsx('relative inline-block text-left', className)}>
       {({ open }) => (
         <>
           <MenuButton
@@ -124,9 +111,7 @@ export function SelectDropdown<T extends string | number>(props: {
                         'flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm',
                         'data-[focus]:bg-ink-100 data-[focus]:text-ink-900',
                         'disabled:cursor-not-allowed disabled:opacity-50',
-                        isSelected
-                          ? 'text-ink-900 font-medium'
-                          : 'text-ink-700',
+                        isSelected ? 'text-ink-900 font-medium' : 'text-ink-700',
                         opt.buttonClassName
                       )}
                     >
@@ -137,9 +122,7 @@ export function SelectDropdown<T extends string | number>(props: {
                         )}
                         aria-hidden
                       />
-                      <span className="min-w-0 flex-1 truncate">
-                        {opt.label}
-                      </span>
+                      <span className="min-w-0 flex-1 truncate">{opt.label}</span>
                     </button>
                   </MenuItem>
                 )

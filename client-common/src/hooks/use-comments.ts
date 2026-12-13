@@ -12,11 +12,7 @@ export function useSubscribeNewComments(contractId: string) {
     onBroadcast: (msg) => {
       const newComment = msg.data.comment as ContractComment
       setComments((prevComments) =>
-        orderBy(
-          uniqBy([...prevComments, newComment], 'id'),
-          'createdTime',
-          'desc'
-        )
+        orderBy(uniqBy([...prevComments, newComment], 'id'), 'createdTime', 'desc')
       )
     },
   })

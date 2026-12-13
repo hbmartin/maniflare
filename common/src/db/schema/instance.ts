@@ -1,11 +1,5 @@
 import { sql } from 'drizzle-orm'
-import {
-  check,
-  integer,
-  real,
-  sqliteTable,
-  text,
-} from 'drizzle-orm/sqlite-core'
+import { check, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
 import type { InvitationPolicy } from 'common/invitation'
 import { nowMs } from './helpers'

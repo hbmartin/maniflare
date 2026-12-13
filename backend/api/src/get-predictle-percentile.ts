@@ -1,9 +1,7 @@
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIHandler } from 'api/helpers/endpoint'
 
-export const getPredictlePercentile: APIHandler<
-  'get-predictle-percentile'
-> = async (props) => {
+export const getPredictlePercentile: APIHandler<'get-predictle-percentile'> = async (props) => {
   const { puzzleNumber, attempts } = props
 
   const pg = createSupabaseDirectClient()

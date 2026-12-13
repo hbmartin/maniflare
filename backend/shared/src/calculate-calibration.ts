@@ -45,10 +45,7 @@ const getCalibrationPoints = (data: BetSample[]) => {
   }
 
   const buckets = Object.fromEntries(
-    points.map((p) => [
-      p,
-      countBuckets[p] ? probBuckets[p] / countBuckets[p] : 0,
-    ])
+    points.map((p) => [p, countBuckets[p] ? probBuckets[p] / countBuckets[p] : 0])
   )
 
   return buckets

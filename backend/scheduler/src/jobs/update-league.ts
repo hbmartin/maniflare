@@ -2,30 +2,18 @@ import type { Row } from 'common/db/types'
 import { convertContract } from 'common/db/convert'
 import { Bet } from 'common/bet'
 import { Contract } from 'common/contract'
-import {
-  addLeagueProfitForContract,
-  isLeagueScorableContract,
-} from 'common/leagues'
+import { addLeagueProfitForContract, isLeagueScorableContract } from 'common/leagues'
 import { chunk, groupBy, sum, zipObject } from 'lodash'
 import { DAY_MS } from 'common/util/time'
 import { DbError } from 'shared/db/client'
 import { NOW_MS } from 'shared/db/sql'
-import {
-  SupabaseDirectClient,
-  createSupabaseDirectClient,
-} from 'shared/supabase/init'
-import {
-  getEffectiveCurrentSeason,
-  getSeasonStartAndEnd,
-} from 'shared/supabase/leagues'
+import { SupabaseDirectClient, createSupabaseDirectClient } from 'shared/supabase/init'
+import { getEffectiveCurrentSeason, getSeasonStartAndEnd } from 'shared/supabase/leagues'
 import { bulkUpdate } from 'shared/supabase/utils'
 import { contractColumnsToSelectWithPrefix, log } from 'shared/utils'
 
 /** Calculates standings and publishes them only while the season is open. */
-export async function updateLeague(
-  manualSeason?: number,
-  tx?: SupabaseDirectClient
-) {
+export async function updateLeague(manualSeason?: number, tx?: SupabaseDirectClient) {
   const calculationStartedAt = Date.now()
   const pg = tx ?? createSupabaseDirectClient()
 
@@ -116,10 +104,7 @@ export async function updateLeague(
     category: 'UNIQUE_BETTOR_BONUS',
   }))
 
-  const combined = [
-    ...userProfit.map((u) => ({ ...u, amount: +u.amount })),
-    ...userUniqueBonuses,
-  ]
+  const combined = [...userProfit.map((u) => ({ ...u, amount: +u.amount })), ...userUniqueBonuses]
 
   const amountByUserId = groupBy(combined, 'user_id')
   const manaEarnedUpdates: Partial<Row<'leagues'>>[] = []
@@ -149,12 +134,7 @@ export async function updateLeague(
          )`,
         [season, calculationStartedAt]
       )
-      await bulkUpdate(
-        publication,
-        'leagues',
-        ['user_id', 'season'],
-        manaEarnedUpdates
-      )
+      await bulkUpdate(publication, 'leagues', ['user_id', 'season'], manaEarnedUpdates)
       await publication.none(
         `with ranked as materialized (
            select user_id, rank from user_league_info where season = $1
@@ -232,9 +212,7 @@ export const computeSeasonProfit = async (
   userIds: string[],
   contracts: Contract[]
 ) => {
-  const profitByUserId: Record<string, number> = Object.fromEntries(
-    userIds.map((id) => [id, 0])
-  )
+  const profitByUserId: Record<string, number> = Object.fromEntries(userIds.map((id) => [id, 0]))
   const scorable = contracts.filter(isLeagueScorableContract)
   const chunks = chunk(scorable, CONTRACT_CHUNK_SIZE)
   let betCount = 0
@@ -263,25 +241,14 @@ export const computeSeasonProfit = async (
     const betsByContractId = groupBy(bets, (b) => b.contractId)
 
     for (const contract of chunkContracts) {
-      const betsByUserId = groupBy(
-        betsByContractId[contract.id] ?? [],
-        (b) => b.userId
-      )
-      const nanUserIds = addLeagueProfitForContract(
-        contract,
-        betsByUserId,
-        profitByUserId
-      )
+      const betsByUserId = groupBy(betsByContractId[contract.id] ?? [], (b) => b.userId)
+      const nanUserIds = addLeagueProfitForContract(contract, betsByUserId, profitByUserId)
       for (const userId of nanUserIds) {
-        log.error(
-          `Profit is NaN! contract ${contract.slug} (${contract.id}) userId ${userId}`
-        )
+        log.error(`Profit is NaN! contract ${contract.slug} (${contract.id}) userId ${userId}`)
       }
     }
   }
 
-  log(
-    `Scored ${betCount} bets across ${scorable.length} contracts in ${chunks.length} chunks.`
-  )
+  log(`Scored ${betCount} bets across ${scorable.length} contracts in ${chunks.length} chunks.`)
   return profitByUserId
 }

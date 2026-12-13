@@ -27,11 +27,7 @@ export function AddContractToGroupModal(props: {
   const { group, open, user, setOpen, className } = props
   const { role: userRole, topicRole } = useGroupRoleInfo(group.id, user)
   const isCreator = group.creatorId == user.id
-  const addPermission = getAddContractToGroupPermission(
-    group.privacyStatus,
-    userRole,
-    isCreator
-  )
+  const addPermission = getAddContractToGroupPermission(group.privacyStatus, userRole, isCreator)
   // What the user could do without site mod powers
   const nonModPermission = getAddContractToGroupPermission(
     group.privacyStatus,
@@ -89,29 +85,18 @@ export const AddContractToGroupButton = (props: { groupSlug: string }) => {
     group.creatorId == user?.id
   )
   const modAction =
-    getAddContractToGroupPermission(
-      group.privacyStatus,
-      topicRole,
-      group.creatorId == user?.id
-    ) === 'none'
+    getAddContractToGroupPermission(group.privacyStatus, topicRole, group.creatorId == user?.id) ===
+    'none'
   return (
     <>
       {addPermission !== 'none' && (
-        <Button
-          color={modAction ? 'purple' : undefined}
-          onClick={() => setOpen(true)}
-        >
+        <Button color={modAction ? 'purple' : undefined} onClick={() => setOpen(true)}>
           {modAction && <ModActionBadge className="mr-1" />}
           Add a question
         </Button>
       )}
       {group && user && (
-        <AddContractToGroupModal
-          group={group}
-          open={open}
-          setOpen={setOpen}
-          user={user}
-        />
+        <AddContractToGroupModal group={group} open={open} setOpen={setOpen} user={user} />
       )}
     </>
   )

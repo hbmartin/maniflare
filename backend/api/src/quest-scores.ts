@@ -2,10 +2,7 @@ import { createSupabaseDirectClient } from 'shared/supabase/init'
 import type { APIHandler } from './helpers/endpoint'
 
 // A User's progress on quests: each score, 0 until they start it.
-export const getQuestScores: APIHandler<'get-quest-scores'> = async ({
-  userId,
-  scoreIds,
-}) => {
+export const getQuestScores: APIHandler<'get-quest-scores'> = async ({ userId, scoreIds }) => {
   const rows = await createSupabaseDirectClient().manyOrNone<{
     score_id: string
     score_value: number

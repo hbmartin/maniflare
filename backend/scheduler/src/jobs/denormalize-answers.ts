@@ -2,10 +2,7 @@ import { chunk, groupBy, sortBy } from 'lodash'
 
 import { convertAnswer } from 'common/db/convert'
 import type { Row } from 'common/db/types'
-import {
-  SupabaseDirectClient,
-  createSupabaseDirectClient,
-} from 'shared/supabase/init'
+import { SupabaseDirectClient, createSupabaseDirectClient } from 'shared/supabase/init'
 import { updateContract } from 'shared/supabase/contracts'
 import { MULTI_CPMM_MECHANISMS_SQL } from 'common/contract'
 
@@ -33,10 +30,7 @@ export async function denormalizeAnswers() {
   console.log('Done.')
 }
 
-const denormalizeContractAnswers = async (
-  pg: SupabaseDirectClient,
-  contractIds: string[]
-) => {
+const denormalizeContractAnswers = async (pg: SupabaseDirectClient, contractIds: string[]) => {
   const rows = await pg.manyOrNone<Row<'answers'>>(
     `select * from answers where contract_id in ($1:list)`,
     [contractIds]

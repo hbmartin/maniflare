@@ -3,12 +3,7 @@ import { sortBy, uniq } from 'lodash'
 import { getNewLiquidityProvision } from 'common/add-liquidity'
 import { Answer } from 'common/answer'
 import { APIError } from 'common/api/utils'
-import {
-  Contract,
-  CPMMContract,
-  isMultiCpmm,
-  MultiContract,
-} from 'common/contract'
+import { Contract, CPMMContract, isMultiCpmm, MultiContract } from 'common/contract'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import {
   getCommittedLiquidityWithdrawalSwitches,
@@ -21,10 +16,7 @@ import {
 import { LOAN_DAILY_INTEREST_RATE } from 'common/loans'
 import { formatMoneyWithDecimals } from 'common/util/format'
 import { sumExactlyIfPossible } from 'common/util/math'
-import {
-  takeOffPending,
-  takeOffRowPending,
-} from 'shared/helpers/liquidity-shares'
+import { takeOffPending, takeOffRowPending } from 'shared/helpers/liquidity-shares'
 import { createLiquidityReturnedNotifications } from 'shared/notifications/create-liquidity-returned-notifications'
 import { updateAnswers } from 'shared/supabase/answers'
 import { SupabaseTransaction } from 'shared/supabase/init'
@@ -126,8 +118,7 @@ export const removeContractLiquidityInTx = async (
 
   const user = await getUser(userId, tx)
   if (!user) return refuse('not-permitted', 'User not found', 404)
-  if (user.userDeleted)
-    return refuse('not-permitted', 'Your account has been deleted')
+  if (user.userDeleted) return refuse('not-permitted', 'Your account has been deleted')
   const read = await readLiquidityWithdrawalPlan(tx, {
     contractId,
     userId,
@@ -147,15 +138,11 @@ export const removeContractLiquidityInTx = async (
   )
   const missing = recipientIds.filter((id) => !found.includes(id))
   if (missing.length > 0)
-    throw new APIError(
-      500,
-      `Liquidity provider ${missing.join(', ')} of this market was not found`
-    )
+    throw new APIError(500, `Liquidity provider ${missing.join(', ')} of this market was not found`)
 
   // One credit for each provider paid: the last read (their balances),
   // before anything is staged.
-  const txnData =
-    Object.keys(provisionData).length > 0 ? { data: provisionData } : {}
+  const txnData = Object.keys(provisionData).length > 0 ? { data: provisionData } : {}
   const txns = await runTxns(
     tx,
     plan.providers.map((provider) => ({
@@ -190,10 +177,7 @@ export const removeContractLiquidityInTx = async (
       all: row.after === 0,
     })
     if (!updated)
-      throw new APIError(
-        500,
-        `Liquidity row ${row.id} changed while it was being withdrawn from`
-      )
+      throw new APIError(500, `Liquidity row ${row.id} changed while it was being withdrawn from`)
   }
 
   // The answers: their pools, if the withdrawal takes from them, in one bulk
@@ -201,24 +185,18 @@ export const removeContractLiquidityInTx = async (
   // liquidity of each that gives some up. Announced after the commit.
   let answerUpdates: (Partial<Answer> & { id: string })[] = []
   if (isMultiCpmm(contract)) {
-    const pools = Object.fromEntries(
-      (plan.after.answers ?? []).map((a) => [a.id, a])
-    )
+    const pools = Object.fromEntries((plan.after.answers ?? []).map((a) => [a.id, a]))
     const answerBuckets = plan.buckets.flatMap((b) =>
       b.answerId === undefined ? [] : [{ ...b, answerId: b.answerId }]
     )
     const bucketTaken = Object.fromEntries(
       answerBuckets.map((b) => [b.answerId, b.before - b.after])
     )
-    const lowered = answerBuckets.filter(
-      (b) => takenFrom(b) > 0 || b.after !== b.before
-    )
+    const lowered = answerBuckets.filter((b) => takenFrom(b) > 0 || b.after !== b.before)
     const changes = plan.after.answers !== undefined || lowered.length > 0
     // What an answer's own pending liquidity gave up comes off its
     // liquidity too, as an add to it added there.
-    const totals = contract.answers.every((a) =>
-      Number.isFinite(a.totalLiquidity)
-    )
+    const totals = contract.answers.every((a) => Number.isFinite(a.totalLiquidity))
     if (changes) {
       answerUpdates = contract.answers.map((a) => ({
         id: a.id,
@@ -230,9 +208,7 @@ export const removeContractLiquidityInTx = async (
               prob: pools[a.id].prob,
             }
           : {}),
-        ...(totals
-          ? { totalLiquidity: a.totalLiquidity - (bucketTaken[a.id] ?? 0) }
-          : {}),
+        ...(totals ? { totalLiquidity: a.totalLiquidity - (bucketTaken[a.id] ?? 0) } : {}),
       }))
       if (plan.after.answers !== undefined || totals)
         await updateAnswers(tx, contractId, answerUpdates, {
@@ -240,12 +216,11 @@ export const removeContractLiquidityInTx = async (
         })
       const subsidyPools: { [answerId: string]: number } = {}
       for (const b of lowered.filter((b) => takenFrom(b) > 0))
-        subsidyPools[b.answerId] = await takeOffPending(
-          tx,
-          contractId,
-          b.answerId,
-          { taken: takenFrom(b), read: b.before, all: b.after === 0 }
-        )
+        subsidyPools[b.answerId] = await takeOffPending(tx, contractId, b.answerId, {
+          taken: takenFrom(b),
+          read: b.before,
+          all: b.after === 0,
+        })
       answerUpdates = answerUpdates.map((u) =>
         u.id in subsidyPools ? { ...u, subsidyPool: subsidyPools[u.id] } : u
       )
@@ -262,7 +237,7 @@ export const removeContractLiquidityInTx = async (
           read: marketBucket.before,
           all: marketBucket.after === 0,
         })
-      : market.subsidyPool ?? null
+      : (market.subsidyPool ?? null)
   const contractUpdate = {
     id: contractId,
     totalLiquidity: market.totalLiquidity - plan.amountPlanned,
@@ -282,9 +257,7 @@ export const removeContractLiquidityInTx = async (
         provider.row.amount,
         contract as CPMMContract | MultiContract
       ),
-      ...(provider.row.shares !== undefined
-        ? { shares: provider.row.shares }
-        : {}),
+      ...(provider.row.shares !== undefined ? { shares: provider.row.shares } : {}),
       ...(provider.userId !== userId ? { withdrawnBy: userId } : {}),
       ...provisionData,
     })
@@ -327,8 +300,7 @@ export const removeContractLiquidityInTx = async (
         ...contractUpdate,
         subsidyPool,
       })
-      if (answerUpdates.length > 0)
-        broadcastUpdatedAnswers(contractId, answerUpdates)
+      if (answerUpdates.length > 0) broadcastUpdatedAnswers(contractId, answerUpdates)
       broadcastNewSubsidy(contractId, contract.visibility, -plan.amountPlanned)
       await createLiquidityReturnedNotifications(contract, user, returned)
     },

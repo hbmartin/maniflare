@@ -31,9 +31,7 @@ export function isValidTimezone(timeZone: string) {
 /** The configured timezone, or the default when unset or not a timezone. */
 export function instanceTimezone(): string {
   const timeZone = source()?.trim()
-  return timeZone && isValidTimezone(timeZone)
-    ? timeZone
-    : DEFAULT_INSTANCE_TIMEZONE
+  return timeZone && isValidTimezone(timeZone) ? timeZone : DEFAULT_INSTANCE_TIMEZONE
 }
 
 /** The date in the instance timezone, as YYYY-MM-DD. */

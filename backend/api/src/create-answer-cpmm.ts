@@ -11,12 +11,7 @@ import {
   getCpmmLiquidity,
   getCpmmProbability,
 } from 'common/calculate-cpmm'
-import {
-  Contract,
-  CPMMMultiContract,
-  isMultiCpmm,
-  Visibility,
-} from 'common/contract'
+import { Contract, CPMMMultiContract, isMultiCpmm, Visibility } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
 import { convertBet } from 'common/db/convert'
 import { noFees } from 'common/fees'
@@ -38,10 +33,7 @@ import {
   getContractMetrics,
 } from 'shared/helpers/user-contract-metrics'
 import { answerToRow, partialAnswerToRow } from 'shared/supabase/answers'
-import {
-  bulkInsertBetsQuery,
-  cancelLimitOrdersQuery,
-} from 'shared/supabase/bets'
+import { bulkInsertBetsQuery, cancelLimitOrdersQuery } from 'shared/supabase/bets'
 import {
   createSupabaseDirectClient,
   SupabaseDirectClient,
@@ -54,11 +46,7 @@ import {
   projectBalances,
   UserUpdate,
 } from 'shared/supabase/users'
-import {
-  bulkInsertQuery,
-  bulkUpdateQuery,
-  updateDataQuery,
-} from 'shared/supabase/utils'
+import { bulkInsertQuery, bulkUpdateQuery, updateDataQuery } from 'shared/supabase/utils'
 import { getContract, getContractSupabase, getUser, log } from 'shared/utils'
 import {
   broadcastNewAnswer,
@@ -78,11 +66,7 @@ export const createAnswerCPMM: APIHandler<'market/:contractId/answer'> =
     const { contractId, text } = props
     return await createAnswerCpmmFull(contractId, text, auth.uid)
   })
-const createAnswerCpmmFull = async (
-  contractId: string,
-  text: string,
-  userId: string
-) => {
+const createAnswerCpmmFull = async (contractId: string, text: string, userId: string) => {
   log('Received ' + contractId + ' ' + text)
   const contract = await verifyContract(contractId, userId)
   return await createAnswerCpmmMain(contract, text, userId)
@@ -94,14 +78,12 @@ const verifyContract = async (contractId: string, creatorId: string) => {
   if (contract.token !== 'MANA') {
     throw new APIError(403, 'Can only add answers to mana questions')
   }
-  if (!isMultiCpmm(contract))
-    throw new APIError(403, 'Requires a cpmm multiple choice contract')
+  if (!isMultiCpmm(contract)) throw new APIError(403, 'Requires a cpmm multiple choice contract')
   if (contract.outcomeType === 'NUMBER')
     throw new APIError(403, 'Cannot create new answers for numeric contracts')
 
   const { closeTime } = contract
-  if (closeTime && Date.now() > closeTime)
-    throw new APIError(403, 'Trading is closed')
+  if (closeTime && Date.now() > closeTime) throw new APIError(403, 'Trading is closed')
 
   const addAnswersMode = contract.addAnswersMode
 
@@ -145,10 +127,7 @@ type PendingBroadcasts = {
 // The creator's balance first; then the answer, its prices and the cancelled
 // orders in write order; then the Other holders' positions, which refer to
 // the new answer; then the contract's liquidity.
-const sendPendingBroadcasts = (
-  contractId: string,
-  pending: PendingBroadcasts
-) => {
+const sendPendingBroadcasts = (contractId: string, pending: PendingBroadcasts) => {
   if (pending.creator) broadcastUpdatedUser(pending.creator)
   if (pending.newAnswer) broadcastNewAnswer(pending.newAnswer)
   for (const updates of pending.answerUpdates) {
@@ -158,10 +137,7 @@ const sendPendingBroadcasts = (
   broadcastUserUpdates(pending.userUpdates)
   broadcastUpdatedMetrics(pending.metrics)
   if (pending.contract) {
-    broadcastUpdatedContract(
-      pending.contract.visibility,
-      pending.contract.update
-    )
+    broadcastUpdatedContract(pending.contract.visibility, pending.contract.update)
   }
 }
 
@@ -196,9 +172,7 @@ const createAnswerCpmmMain = async (
     // The market as it is now: a liquidity add can have converted a
     // cpmm-multi-1 market to cpmm-multi-2 since verifyContract read it, and
     // the mechanism picks the split.
-    const current = (await getContract(tx, contract.id)) as
-      | CPMMMultiContract
-      | undefined
+    const current = (await getContract(tx, contract.id)) as CPMMMultiContract | undefined
     if (!current) throw new APIError(404, 'Contract not found')
     if (current.resolution || current.resolutionTime)
       throw new APIError(403, 'This market has already resolved')
@@ -216,10 +190,7 @@ const createAnswerCpmmMain = async (
     // The answer's cost, from the market and its answers as they are now: a
     // withdrawal or another answer changes it, and the cost is what goes into
     // the pools and what the answer's LP shares are priced for.
-    const answerCost = getAnswerCostFromLiquidity(
-      current.totalLiquidity,
-      answers.length
-    )
+    const answerCost = getAnswerCostFromLiquidity(current.totalLiquidity, answers.length)
 
     const user = await getUser(creatorId, tx)
     if (!user) throw new APIError(401, 'Your account was not found')
@@ -293,8 +264,9 @@ const createAnswerCpmmMain = async (
     ]
     // The last read: the balances once this applies.
     const userUpdates = await projectBalances(tx, deltas)
-    const { query: cancelQuery, bets: cancelledOrders } =
-      cancelLimitOrdersQuery(split?.ordersToCancel ?? [])
+    const { query: cancelQuery, bets: cancelledOrders } = cancelLimitOrdersQuery(
+      split?.ordersToCancel ?? []
+    )
     await tx.multi(
       [
         bulkIncrementBalancesQuery(deltas),
@@ -317,9 +289,7 @@ const createAnswerCpmmMain = async (
         ),
         cancelQuery,
         bulkInsertBetsQuery(split?.conversion.bets ?? []),
-        ...(split?.conversion.metrics ?? []).map((m) =>
-          bulkUpdateContractMetricsQuery(m)
-        ),
+        ...(split?.conversion.metrics ?? []).map((m) => bulkUpdateContractMetricsQuery(m)),
         updateDataQuery(
           'contracts',
           'id',
@@ -330,13 +300,7 @@ const createAnswerCpmmMain = async (
     )
     await insertLiquidityAdjustments(tx, current, priced)
     await insertLiquidity(tx, {
-      ...getCpmmInitialLiquidity(
-        user.id,
-        current,
-        answerCost,
-        createdTime,
-        newAnswer.id
-      ),
+      ...getCpmmInitialLiquidity(user.id, current, answerCost, createdTime, newAnswer.id),
       ...(priced ? { shares: priced.shares } : {}),
     })
 
@@ -357,12 +321,7 @@ const createAnswerCpmmMain = async (
   sendPendingBroadcasts(contract.id, pending)
 
   const continuation = async () => {
-    await createNewAnswerOnContractNotification(
-      newAnswer.id,
-      user,
-      text,
-      contract
-    )
+    await createNewAnswerOnContractNotification(newAnswer.id, user, text, contract)
     const pg = createSupabaseDirectClient()
     await followContractInternal(pg, contract.id, true, creatorId)
   }
@@ -377,17 +336,14 @@ const createAnswerCpmmMain = async (
 const percent = (prob: number, round?: 'up' | 'down') => {
   const value = prob * 100
   const edge = Math.min(value, 100 - value)
-  const decimals =
-    edge >= 1 || !(edge > 0)
-      ? 1
-      : Math.min(10, Math.ceil(-Math.log10(edge)) + 1)
+  const decimals = edge >= 1 || !(edge > 0) ? 1 : Math.min(10, Math.ceil(-Math.log10(edge)) + 1)
   const scale = 10 ** decimals
   const steps =
     round === 'up'
       ? Math.ceil(value * scale * (1 - 4 * Number.EPSILON))
       : round === 'down'
-      ? Math.floor(value * scale * (1 + 4 * Number.EPSILON))
-      : Math.round(value * scale)
+        ? Math.floor(value * scale * (1 + 4 * Number.EPSILON))
+        : Math.round(value * scale)
   return (steps / scale).toFixed(decimals).replace(/\.?0+$/, '') + '%'
 }
 
@@ -397,10 +353,7 @@ const percent = (prob: number, round?: 'up' | 'down') => {
 // level Other needs is worked out for the sets the split's search stopped at,
 // on the pools as they are, so it's what Other needs give or take a few
 // percent of it: "about".
-export const addAnswerRefusalMessage = (
-  refusal: AddAnswerRefusal,
-  answers: Answer[]
-) => {
+export const addAnswerRefusalMessage = (refusal: AddAnswerRefusal, answers: Answer[]) => {
   if (refusal.cause === 'pools')
     return "Can't add an answer: one of this market's answers has a pool that's empty, or too small or too large to price."
   if (refusal.cause === 'precision')
@@ -422,10 +375,7 @@ export const addAnswerRefusalMessage = (
     answerProbNeeded !== undefined &&
     answerProbNeeded > 0
   ) {
-    const text =
-      favourite.text.length > 60
-        ? favourite.text.slice(0, 57) + '...'
-        : favourite.text
+    const text = favourite.text.length > 60 ? favourite.text.slice(0, 57) + '...' : favourite.text
     return `Can't add an answer while "${text}" is at ${percent(
       answerProb
     )}. There's no room for a new answer to open: Other is at ${otherIs} and needs about ${otherNeeds}, which takes "${text}" down to about ${percent(
@@ -455,25 +405,18 @@ async function planAnswerSplitV2(
   const { answers } = contract
   const otherAnswer = answers.find((a) => a.isOther)
   if (!otherAnswer) {
-    throw new APIError(
-      500,
-      '"Other" answer not found, and is required for adding new answers.'
-    )
+    throw new APIError(500, '"Other" answer not found, and is required for adding new answers.')
   }
 
   const split = addAnswerToCpmmMulti2Pools(
     Object.fromEntries(
-      answers.map((a) => [
-        a.id,
-        { pool: { YES: a.poolYes, NO: a.poolNo }, p: a.p },
-      ])
+      answers.map((a) => [a.id, { pool: { YES: a.poolYes, NO: a.poolNo }, p: a.p }])
     ),
     otherAnswer.id,
     newAnswer.id,
     answerCost
   )
-  if (split.refusal)
-    throw new APIError(403, addAnswerRefusalMessage(split.refusal, answers))
+  if (split.refusal) throw new APIError(403, addAnswerRefusalMessage(split.refusal, answers))
   const { pools } = split
   const poolFields = (answerId: string) => {
     const { pool, p } = pools[answerId]
@@ -490,10 +433,7 @@ async function planAnswerSplitV2(
     ...newAnswer,
     ...poolFields(newAnswer.id),
     index: n - 1,
-    totalLiquidity: getCpmmLiquidity(
-      pools[newAnswer.id].pool,
-      pools[newAnswer.id].p
-    ),
+    totalLiquidity: getCpmmLiquidity(pools[newAnswer.id].pool, pools[newAnswer.id].p),
     subsidyPool: 0,
   }
   const poolUpdates = answers.map((a) => ({ id: a.id, ...poolFields(a.id) }))
@@ -501,10 +441,7 @@ async function planAnswerSplitV2(
     ...otherAnswer,
     ...poolFields(otherAnswer.id),
     index: n,
-    totalLiquidity: getCpmmLiquidity(
-      pools[otherAnswer.id].pool,
-      pools[otherAnswer.id].p
-    ),
+    totalLiquidity: getCpmmLiquidity(pools[otherAnswer.id].pool, pools[otherAnswer.id].p),
   }
 
   // Other's resting limit orders were priced against the old Other. Listed
@@ -524,23 +461,14 @@ async function planAnswerSplitV2(
     const was = getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p)
     if (floatingEqual(prob, was)) continue
     const orders = unfilledBetsByAnswer[a.id] ?? []
-    ordersToCancel.push(
-      ...orders.filter((bet) => bet.outcome === 'YES' && bet.limitProb > prob)
-    )
+    ordersToCancel.push(...orders.filter((bet) => bet.outcome === 'YES' && bet.limitProb > prob))
   }
 
   const answersAfter = [
-    ...answers.map((a) =>
-      a.id === other.id ? other : { ...a, ...poolFields(a.id) }
-    ),
+    ...answers.map((a) => (a.id === other.id ? other : { ...a, ...poolFields(a.id) })),
     opened,
   ]
-  const conversion = await convertOtherAnswerShares(
-    tx,
-    contract,
-    answersAfter,
-    opened.id
-  )
+  const conversion = await convertOtherAnswerShares(tx, contract, answersAfter, opened.id)
   return { newAnswer: opened, poolUpdates, other, ordersToCancel, conversion }
 }
 
@@ -601,23 +529,15 @@ async function convertOtherAnswerShares(
     isApi: false,
   })
 
-  const previousAnswers = answers.filter(
-    (a) => a.id !== newAnswer.id && a.id !== otherAnswer.id
-  )
+  const previousAnswers = answers.filter((a) => a.id !== newAnswer.id && a.id !== otherAnswer.id)
   for (const [userId, bets] of Object.entries(betsByUserId)) {
-    const position = sumBy(
-      bets,
-      (b) => b.shares * (b.outcome === 'YES' ? 1 : -1)
-    )
+    const position = sumBy(bets, (b) => b.shares * (b.outcome === 'YES' ? 1 : -1))
     // Gain YES shares in new answer for each YES share in Other.
     if (!floatingEqual(position, 0) && position > 0)
       newBets.push(redemption(userId, newAnswer, 'YES', position))
   }
   for (const [userId, bets] of Object.entries(betsByUserId)) {
-    const noPosition = sumBy(
-      bets,
-      (b) => b.shares * (b.outcome === 'YES' ? -1 : 1)
-    )
+    const noPosition = sumBy(bets, (b) => b.shares * (b.outcome === 'YES' ? -1 : 1))
     // Convert NO shares in Other answer to YES shares in all other answers
     // (excluding the new answer).
     if (!floatingEqual(noPosition, 0) && noPosition > 0) {

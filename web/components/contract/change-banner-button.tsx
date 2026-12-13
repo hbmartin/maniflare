@@ -17,10 +17,7 @@ import { TbCameraPlus } from 'react-icons/tb'
 import { updateMarket } from 'web/lib/api/api'
 import { ModActionBadge } from '../moderation/mod-action'
 
-export function ChangeBannerButton(props: {
-  contract?: Contract
-  className?: string
-}) {
+export function ChangeBannerButton(props: { contract?: Contract; className?: string }) {
   const { className, contract } = props
 
   const [open, setOpen] = useState(false)
@@ -35,13 +32,7 @@ export function ChangeBannerButton(props: {
   return (
     <>
       <Tooltip
-        text={
-          canEdit
-            ? hasCoverImage
-              ? 'Change banner'
-              : 'Add banner'
-            : 'See full banner'
-        }
+        text={canEdit ? (hasCoverImage ? 'Change banner' : 'Add banner') : 'See full banner'}
         noTap
         className={className}
       >
@@ -100,19 +91,10 @@ const ChangeBannerModal = (props: {
       <div className="flex flex-col items-center gap-2">
         {src != undefined ? (
           <>
-            <Image
-              src={src}
-              width={600}
-              height={400}
-              alt=""
-              className="w-full"
-            />
+            <Image src={src} width={600} height={400} alt="" className="w-full" />
             {canEdit && (
               <div className="mb-2 flex gap-2">
-                <ChangeCoverImageButton
-                  contract={contract}
-                  adminAction={adminAction}
-                >
+                <ChangeCoverImageButton contract={contract} adminAction={adminAction}>
                   Change
                 </ChangeCoverImageButton>
                 <Button
@@ -140,10 +122,7 @@ const ChangeBannerModal = (props: {
               Your banner raised.
             </div>
             {canEdit && (
-              <ChangeCoverImageButton
-                contract={contract}
-                adminAction={adminAction}
-              >
+              <ChangeCoverImageButton contract={contract} adminAction={adminAction}>
                 Upload
               </ChangeCoverImageButton>
             )}
@@ -174,9 +153,7 @@ const ChangeCoverImageButton = (props: {
       disabled={uploadMutation.isLoading}
       className={buttonClass('md', props.adminAction ? 'purple' : 'indigo')}
     >
-      {uploadMutation.isLoading && (
-        <LoadingIndicator size="md" className="mr-2" />
-      )}
+      {uploadMutation.isLoading && <LoadingIndicator size="md" className="mr-2" />}
       {props.adminAction && <ModActionBadge admin className="mr-1" />}
       {props.children}
     </FileUploadButton>

@@ -1,12 +1,7 @@
 import { EyeOffIcon } from '@heroicons/react/solid'
 import clsx from 'clsx'
 import { getDisplayProbability } from 'common/calculate'
-import {
-  clampChange,
-  Contract,
-  contractPath,
-  dayProbChange,
-} from 'common/contract'
+import { clampChange, Contract, contractPath, dayProbChange } from 'common/contract'
 import { getMaxSharesOutcome } from 'common/contract-metric'
 import { ENV_CONFIG } from 'common/envs/constants'
 import { getFormattedExpectedDate } from 'common/multi-date'
@@ -90,10 +85,7 @@ export function ContractsTable(props: {
             {/* Placeholder for Action Columns space */}
             <Row className="ml-4 shrink-0 justify-end">
               {columns.map((column) => (
-                <div
-                  key={column.header + '-header-spacer'}
-                  className={column.width}
-                >
+                <div key={column.header + '-header-spacer'} className={column.width}>
                   &nbsp;
                 </div>
               ))}
@@ -108,13 +100,8 @@ export function ContractsTable(props: {
           columns={columns}
           highlighted={highlightContractIds?.includes(contract.id)}
           hideAvatar={hideAvatar}
-          faded={
-            (isClosed(contract) && contract.creatorId !== user?.id) ||
-            contract.isResolved
-          }
-          onClick={
-            onContractClick ? () => onContractClick(contract) : undefined
-          }
+          faded={(isClosed(contract) && contract.creatorId !== user?.id) || contract.isResolved}
+          onClick={onContractClick ? () => onContractClick(contract) : undefined}
           answers={contractAnswers?.[contract.id]}
           showPosition={showPosition}
           trackingPostfix={trackingPostfix}
@@ -148,12 +135,8 @@ function PositionRow(props: {
         </Col>
         <Col className="col-span-1">
           <span className="">
-            {maxSharesOutcome
-              ? formatMoney(totalShares[maxSharesOutcome] ?? 0)
-              : 0}{' '}
-            {maxSharesOutcome && contract.mechanism === 'cpmm-1' && (
-              <span>{maxSharesOutcome}</span>
-            )}
+            {maxSharesOutcome ? formatMoney(totalShares[maxSharesOutcome] ?? 0) : 0}{' '}
+            {maxSharesOutcome && contract.mechanism === 'cpmm-1' && <span>{maxSharesOutcome}</span>}
           </span>
         </Col>
       </Row>
@@ -161,10 +144,7 @@ function PositionRow(props: {
       {/* Action Columns */}
       <Row className="ml-4 shrink-0 items-center justify-end">
         {columns.map((column) => (
-          <div
-            key={contract.id + column.header}
-            className={clsx('flex', column.width)}
-          >
+          <div key={contract.id + column.header} className={clsx('flex', column.width)}>
             {column.content({ contract })}
           </div>
         ))}
@@ -252,26 +232,18 @@ export function ContractRow(props: {
               contract.visibility === 'unlisted' && 'text-ink-600'
             )}
             hideAvatar={hideAvatar}
-            textClassName={
-              compactMobile ? 'line-clamp-2 sm:line-clamp-none' : undefined
-            }
+            textClassName={compactMobile ? 'line-clamp-2 sm:line-clamp-none' : undefined}
           />
           {/* Hide normal action columns row on mobile when showing position row */}
           <Row
-            className={clsx(
-              showPosition
-                ? 'hidden'
-                : 'w-full items-center justify-end sm:w-fit'
-            )}
+            className={clsx(showPosition ? 'hidden' : 'w-full items-center justify-end sm:w-fit')}
           >
             {columns.map((column) => (
               <div
                 key={contract.id + column.header}
                 className={clsx(faded && 'text-ink-500', 'flex', column.width)}
               >
-                {isPoll && column.header === 'Liquidity'
-                  ? null
-                  : column.content({ contract })}
+                {isPoll && column.header === 'Liquidity' ? null : column.content({ contract })}
               </div>
             ))}
           </Row>
@@ -280,14 +252,9 @@ export function ContractRow(props: {
           <Col className="mb-2 ml-6 mt-1 gap-1 text-sm sm:ml-8">
             {answers.map((answer) => (
               <Row key={answer.id} className="items-center px-2">
-                <span className="text-ink-700 mr-1 line-clamp-1">
-                  {answer.text}
-                </span>
-                <span className="text-sm">
-                  {formatPercentShort(answer.prob)}
-                </span>
-                {Math.abs(clampChange(answer.prob, answer.probChanges.day)) >
-                  0.02 && (
+                <span className="text-ink-700 mr-1 line-clamp-1">{answer.text}</span>
+                <span className="text-sm">{formatPercentShort(answer.prob)}</span>
+                {Math.abs(clampChange(answer.prob, answer.probChanges.day)) > 0.02 && (
                   <Row
                     className={clsx(
                       'mx-1 inline-flex items-center rounded-full px-1 align-middle text-xs',
@@ -301,11 +268,7 @@ export function ContractRow(props: {
                     ) : (
                       <FaArrowDown className="mr-0.5 h-2.5 w-2.5" />
                     )}
-                    {Math.abs(
-                      Math.round(
-                        clampChange(answer.prob, answer.probChanges.day) * 100
-                      )
-                    )}
+                    {Math.abs(Math.round(clampChange(answer.prob, answer.probChanges.day) * 100))}
                   </Row>
                 )}
               </Row>
@@ -320,24 +283,16 @@ export function ContractRow(props: {
           <Row className="border-ink-300 block items-center justify-between pb-2 pl-2 pt-1 sm:hidden">
             {/* Left Side: Value & Profit */}
             <Row className="text-ink-700 items-center gap-2 text-right">
-              <Col className="w-20 shrink-0 ">
-                {formatMoney(savedMetric.payout)}
-              </Col>
+              <Col className="w-20 shrink-0 ">{formatMoney(savedMetric.payout)}</Col>
               <Col className="w-24 shrink-0 ">
                 <span className="">
                   {maxSharesOutcome
-                    ? formatMoney(
-                        savedMetric.totalShares[maxSharesOutcome] ?? 0
-                      )
+                    ? formatMoney(savedMetric.totalShares[maxSharesOutcome] ?? 0)
                     : 0}{' '}
                   {maxSharesOutcome && contract.mechanism === 'cpmm-1' && (
                     <>
-                      <span className="sm:hidden">
-                        {maxSharesOutcome.slice(0, 1)}
-                      </span>
-                      <span className="hidden sm:inline">
-                        {maxSharesOutcome}
-                      </span>
+                      <span className="sm:hidden">{maxSharesOutcome.slice(0, 1)}</span>
+                      <span className="hidden sm:inline">{maxSharesOutcome}</span>
                     </>
                   )}
                 </span>
@@ -350,11 +305,7 @@ export function ContractRow(props: {
 
           {/* Desktop View: position row  */}
           <Col className={clsx('hidden sm:block')}>
-            <PositionRow
-              contract={contract}
-              savedMetric={savedMetric!}
-              columns={columns}
-            />
+            <PositionRow contract={contract} savedMetric={savedMetric!} columns={columns} />
           </Col>
         </>
       ) : null}
@@ -379,11 +330,7 @@ export function LoadingContractRow() {
 }
 
 export function isClosed(contract: Contract) {
-  return (
-    !!contract.closeTime &&
-    contract.closeTime < Date.now() &&
-    !contract.isResolved
-  )
+  return !!contract.closeTime && contract.closeTime < Date.now() && !contract.isResolved
 }
 
 export function ContractStatusLabel(props: {
@@ -401,10 +348,7 @@ export function ContractStatusLabel(props: {
     case 'BINARY': {
       return contract.resolution ? (
         <span className={clsx(className, width)}>
-          <BinaryContractOutcomeLabel
-            contract={contract}
-            resolution={contract.resolution}
-          />
+          <BinaryContractOutcomeLabel contract={contract} resolution={contract.resolution} />
         </span>
       ) : (
         <span className={clsx(probTextColor, 'whitespace-nowrap', className)}>
@@ -479,10 +423,7 @@ export function ContractStatusLabel(props: {
     case 'BOUNTIED_QUESTION': {
       return (
         <span
-          className={clsx(
-            className,
-            contract.bountyLeft == 0 ? 'text-ink-300' : 'text-teal-600'
-          )}
+          className={clsx(className, contract.bountyLeft == 0 ? 'text-ink-300' : 'text-teal-600')}
         >
           {formatMoney(contract.bountyLeft ?? 0)}
           {chanceLabel && (
@@ -529,10 +470,7 @@ function ContractQuestion(props: {
           />
         </UserHovercard>
       )}
-      <span
-        className={textClassName}
-        title={textClassName ? contract.question : undefined}
-      >
+      <span className={textClassName} title={textClassName ? contract.question : undefined}>
         {/* <VisibilityIcon contract={contract} /> */}
         <VisibilityIcon className="mr-1" contract={contract} />
         {removeEmojis(contract.question)}
@@ -547,11 +485,7 @@ export function VisibilityIcon(props: {
   className?: string
 }) {
   const { contract, isLarge, className } = props
-  const iconClassName = clsx(
-    isLarge ? 'h-6 w-6' : 'h-4 w-4',
-    'inline',
-    className
-  )
+  const iconClassName = clsx(isLarge ? 'h-6 w-6' : 'h-4 w-4', 'inline', className)
 
   if (contract.visibility === 'unlisted')
     return (

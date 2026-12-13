@@ -3,9 +3,7 @@
 export function loadTestSqlite<Db>() {
   const sqlite = (
     process as unknown as {
-      getBuiltinModule?: (
-        id: string
-      ) => { DatabaseSync: new (path: string) => Db } | undefined
+      getBuiltinModule?: (id: string) => { DatabaseSync: new (path: string) => Db } | undefined
     }
   ).getBuiltinModule?.('node:sqlite')
   if (!sqlite && process.env.CI)

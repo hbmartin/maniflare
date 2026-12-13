@@ -9,10 +9,7 @@ import {
 } from 'common/user-notification-preferences'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { bulkInsertNotifications } from 'shared/supabase/notifications'
-import {
-  getUniqueBettorIds,
-  getUniqueVoterIds,
-} from 'shared/supabase/contracts'
+import { getUniqueBettorIds, getUniqueVoterIds } from 'shared/supabase/contracts'
 import { getNewCommentEmail } from '../emails'
 import { createCommentOnContractNotification } from './create-new-contract-comment-notif'
 
@@ -95,9 +92,7 @@ it('delivers @traders alerts independently of disabled direct tags', async () =>
   await notify([], ['browser'])
   const notifications = insertedAlerts()
   expect(notifications).toHaveLength(1)
-  expect(getNotificationPreference(notifications[0].reason)).toBe(
-    'tagged_all_traders'
-  )
+  expect(getNotificationPreference(notifications[0].reason)).toBe('tagged_all_traders')
 })
 
 it('does not send @traders alerts when only direct tags are enabled', async () => {
@@ -107,9 +102,7 @@ it('does not send @traders alerts when only direct tags are enabled', async () =
 
 it('keeps explicit user tags on the direct-tag preference', async () => {
   await notify(['browser'], [], [tradersTag, 'trader'])
-  expect(insertedAlerts()).toEqual([
-    expect.objectContaining({ reason: 'tagged_user' }),
-  ])
+  expect(insertedAlerts()).toEqual([expect.objectContaining({ reason: 'tagged_user' })])
 })
 
 it('uses the traders preference for email unsubscribe links', async () => {
@@ -140,14 +133,7 @@ it('tells a market follower once', async () => {
     },
   } as unknown as PrivateUser
   map.mockResolvedValueOnce(['trader']).mockResolvedValueOnce([recipient])
-  await createCommentOnContractNotification(
-    'comment',
-    sourceUser,
-    'hello',
-    contract,
-    {},
-    []
-  )
+  await createCommentOnContractNotification('comment', sourceUser, 'hello', contract, {}, [])
   expect(insertedAlerts()).toHaveLength(1)
 })
 
@@ -178,8 +164,6 @@ it('sends a reply in-app and by email once each', async () => {
     },
     []
   )
-  expect(insertedAlerts()).toEqual([
-    expect.objectContaining({ userId: 'trader' }),
-  ])
+  expect(insertedAlerts()).toEqual([expect.objectContaining({ userId: 'trader' })])
   expect(getNewCommentEmail).toHaveBeenCalledTimes(1)
 })

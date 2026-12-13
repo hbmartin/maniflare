@@ -10,22 +10,13 @@ import {
 } from 'common/contract'
 import { getAddLiquidityFields } from 'common/liquidity-units'
 import { command } from 'shared/coordinator/commands'
-import {
-  marketKeepsLpUnits,
-  reconcileOwnPending,
-} from 'shared/helpers/liquidity-shares'
+import { marketKeepsLpUnits, reconcileOwnPending } from 'shared/helpers/liquidity-shares'
 import { addSubsidyToOpenAnswers } from 'shared/supabase/answers'
-import {
-  createSupabaseDirectClient,
-  SupabaseTransaction,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseTransaction } from 'shared/supabase/init'
 import { insertLiquidity } from 'shared/supabase/liquidity'
 import { updateData } from 'shared/supabase/utils'
 import { getContract } from 'shared/utils'
-import {
-  broadcastUpdatedAnswers,
-  broadcastUpdatedContract,
-} from 'shared/websockets/helpers'
+import { broadcastUpdatedAnswers, broadcastUpdatedContract } from 'shared/websockets/helpers'
 
 // The house's subsidy for a Market, paid as trading picks up. It adds
 // liquidity, so it runs in the write coordinator: each reads the Market, then
@@ -36,11 +27,8 @@ const houseId = () => HOUSE_LIQUIDITY_PROVIDER_ID
 export const addHouseSubsidy = (contractId: string, amount: number) =>
   addHouseSubsidyCommand({ contractId, amount })
 
-export const addHouseSubsidyToAnswer = (
-  contractId: string,
-  answerId: string,
-  amount: number
-) => addHouseSubsidyToAnswerCommand({ contractId, answerId, amount })
+export const addHouseSubsidyToAnswer = (contractId: string, answerId: string, amount: number) =>
+  addHouseSubsidyToAnswerCommand({ contractId, answerId, amount })
 
 export const addHouseSubsidyCommand = command(
   'house-subsidy',
@@ -58,11 +46,7 @@ export const addHouseSubsidyCommand = command(
       ) {
         // A Market resolved whole since gets none.
         if (isResolved(contract, { answers: 'none' })) return
-        const answers = await addSubsidyToOpenAnswers(
-          tx,
-          contract.answers,
-          amount
-        )
+        const answers = await addSubsidyToOpenAnswers(tx, contract.answers, amount)
         // With every answer resolved, nothing would ever pay it out.
         if (answers.length === 0) return
         const totalLiquidity = contract.totalLiquidity + amount
@@ -121,9 +105,7 @@ export const addHouseSubsidyCommand = command(
         amount,
         keepsUnits
       )
-      tx.afterCommit(() =>
-        broadcastUpdatedContract(contract.visibility, update)
-      )
+      tx.afterCommit(() => broadcastUpdatedContract(contract.visibility, update))
     })
   }
 )
@@ -160,12 +142,7 @@ export const addHouseSubsidyToAnswerCommand = command(
       await tx.none(
         `update answers set total_liquidity = $1, subsidy_pool = $2
         where id = $3 and contract_id = $4`,
-        [
-          answerUpdate.totalLiquidity,
-          answerUpdate.subsidyPool,
-          answerId,
-          contractId,
-        ]
+        [answerUpdate.totalLiquidity, answerUpdate.subsidyPool, answerId, contractId]
       )
       const totalLiquidity = contract.totalLiquidity + amount
       await updateData(tx, 'contracts', 'id', {
@@ -175,12 +152,7 @@ export const addHouseSubsidyToAnswerCommand = command(
       await insertHouseLiquidity(
         tx,
         contract,
-        getNewLiquidityProvision(
-          houseId(),
-          amount,
-          contract as CPMMMultiContract,
-          answerId
-        ),
+        getNewLiquidityProvision(houseId(), amount, contract as CPMMMultiContract, answerId),
         amount,
         keepsUnits
       )
@@ -210,9 +182,7 @@ const isResolved = (
   if (!isMultiCpmm(contract)) return false
   const answerId = 'answerId' in scope ? scope.answerId : undefined
   return contract.answers.some(
-    (a) =>
-      (answerId === undefined || a.id === answerId) &&
-      (a.resolution || a.resolutionTime)
+    (a) => (answerId === undefined || a.id === answerId) && (a.resolution || a.resolutionTime)
   )
 }
 

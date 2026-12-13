@@ -78,12 +78,7 @@ export function ManageUser(props: {
               size="xs"
               color="gray-outline"
               disabled={busy}
-              onClick={() =>
-                run(
-                  () => api('admin-reactivate-user', { userId }),
-                  'Reactivated.'
-                )
-              }
+              onClick={() => run(() => api('admin-reactivate-user', { userId }), 'Reactivated.')}
             >
               Reactivate
             </Button>
@@ -91,12 +86,7 @@ export function ManageUser(props: {
         ) : (
           <>
             <span className="text-sm text-green-600">Active</span>
-            <Button
-              size="xs"
-              color="red-outline"
-              disabled={busy}
-              onClick={deactivate}
-            >
+            <Button size="xs" color="red-outline" disabled={busy} onClick={deactivate}>
               Deactivate
             </Button>
           </>
@@ -155,13 +145,7 @@ function GrantMana(props: { userId: string; disabled: boolean }) {
         value={message}
         onChange={(e) => setMessage(e.target.value)}
       />
-      <Button
-        size="xs"
-        color="indigo"
-        loading={busy}
-        disabled={disabled || busy}
-        onClick={grant}
-      >
+      <Button size="xs" color="indigo" loading={busy} disabled={disabled || busy} onClick={grant}>
         Grant
       </Button>
     </Row>

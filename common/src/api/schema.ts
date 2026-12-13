@@ -77,16 +77,10 @@ import { RanksType } from 'common/achievements'
 import { MarketDraft } from 'common/drafts'
 import { Reaction } from 'common/reaction'
 import type { GroupMember } from 'common/group-member'
-import {
-  MarketProbsHistory,
-  PROBS_HISTORY_MIN_STEP_MS,
-} from 'common/market-probs-history'
+import { MarketProbsHistory, PROBS_HISTORY_MIN_STEP_MS } from 'common/market-probs-history'
 import { DAY_MS, YEAR_MS } from 'common/util/time'
 import type { InstanceStats, JobStatus } from 'common/api/admin-types'
-import {
-  MAX_WATCHED_MARKETS,
-  WATCHED_MARKETS_PAGE_SIZE,
-} from 'common/watched-markets'
+import { MAX_WATCHED_MARKETS, WATCHED_MARKETS_PAGE_SIZE } from 'common/watched-markets'
 import { Dictionary } from 'lodash'
 
 const MAX_EXPIRES_AT = 1_000 * YEAR_MS
@@ -419,9 +413,7 @@ export const API = (_apiTypeCheck = {
   'admin-decide-nomination': {
     method: 'POST',
     visibility: 'undocumented',
-    props: z
-      .object({ id: z.string(), decision: z.enum(['approved', 'declined']) })
-      .strict(),
+    props: z.object({ id: z.string(), decision: z.enum(['approved', 'declined']) }).strict(),
     returns: {} as {
       nomination: InvitationNomination
       invitation?: InvitationCreateResult
@@ -605,11 +597,7 @@ export const API = (_apiTypeCheck = {
         contractSlug: z.string().optional(),
         answerId: z.string().optional(),
         // market: z.string().optional(), // deprecated, synonym for `contractSlug`
-        limit: z.coerce
-          .number()
-          .gte(0)
-          .lte(50000)
-          .default(NON_POINTS_BETS_LIMIT),
+        limit: z.coerce.number().gte(0).lte(50000).default(NON_POINTS_BETS_LIMIT),
         before: z.string().optional(),
         after: z.string().optional(),
         beforeTime: z.coerce.number().optional(),
@@ -804,11 +792,7 @@ export const API = (_apiTypeCheck = {
       .object({
         ids: z.array(z.string()).min(1).max(100),
         start: z.coerce.number().int(),
-        step: z.coerce
-          .number()
-          .int()
-          .gte(PROBS_HISTORY_MIN_STEP_MS)
-          .lte(DAY_MS),
+        step: z.coerce.number().int().gte(PROBS_HISTORY_MIN_STEP_MS).lte(DAY_MS),
       })
       .strict()
       .refine((p) => p.start % p.step === 0, {
@@ -961,16 +945,12 @@ export const API = (_apiTypeCheck = {
   'market/:contractId/block': {
     method: 'POST',
     visibility: 'public',
-    props: z
-      .object({ contractId: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) })
-      .strict(),
+    props: z.object({ contractId: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) }).strict(),
   },
   'market/:contractId/unblock': {
     method: 'POST',
     visibility: 'public',
-    props: z
-      .object({ contractId: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) })
-      .strict(),
+    props: z.object({ contractId: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) }).strict(),
   },
   unresolve: {
     method: 'POST',
@@ -1016,12 +996,7 @@ export const API = (_apiTypeCheck = {
       .object({
         limit: z.coerce.number().gte(0).lte(1000).default(500),
         sort: z
-          .enum([
-            'created-time',
-            'updated-time',
-            'last-bet-time',
-            'last-comment-time',
-          ])
+          .enum(['created-time', 'updated-time', 'last-bet-time', 'last-comment-time'])
           .optional(),
         order: z.enum(['asc', 'desc']).optional(),
         before: z.string().optional(),
@@ -1259,16 +1234,12 @@ export const API = (_apiTypeCheck = {
   'user/by-id/:id/block': {
     method: 'POST',
     visibility: 'public',
-    props: z
-      .object({ id: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) })
-      .strict(),
+    props: z.object({ id: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) }).strict(),
   },
   'user/by-id/:id/unblock': {
     method: 'POST',
     visibility: 'public',
-    props: z
-      .object({ id: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) })
-      .strict(),
+    props: z.object({ id: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) }).strict(),
   },
   users: {
     method: 'GET',
@@ -1563,11 +1534,7 @@ export const API = (_apiTypeCheck = {
       .object({
         userId: z.string(),
         term: z.string().optional(),
-        limit: z.coerce
-          .number()
-          .gte(0)
-          .lte(MAX_WATCHED_MARKETS)
-          .default(WATCHED_MARKETS_PAGE_SIZE),
+        limit: z.coerce.number().gte(0).lte(MAX_WATCHED_MARKETS).default(WATCHED_MARKETS_PAGE_SIZE),
         offset: z.coerce.number().gte(0).default(0),
       })
       .strict(),
@@ -1835,9 +1802,7 @@ export const API = (_apiTypeCheck = {
         blockedGroupSlugs: z.array(z.string()).optional(),
         blockedContractIds: z.array(z.string()).optional(),
         topicIds: z.array(z.string()).optional(),
-        types: z
-          .array(z.enum(['bets', 'comments', 'markets', 'limit-orders']))
-          .optional(),
+        types: z.array(z.enum(['bets', 'comments', 'markets', 'limit-orders'])).optional(),
         minBetAmount: z.coerce.number().optional(),
         onlyFollowedTopics: coerceBoolean.optional(),
         onlyFollowedContracts: coerceBoolean.optional(),
@@ -2092,10 +2057,7 @@ export const API = (_apiTypeCheck = {
         betIds: z.array(z.string()).max(50),
       })
       .strict(),
-    returns: {} as Record<
-      string,
-      { id: string; username: string; name: string }
-    >,
+    returns: {} as Record<string, { id: string; username: string; name: string }>,
   },
   'get-top-markets-yesterday': {
     method: 'GET',
@@ -2170,10 +2132,7 @@ export const API = (_apiTypeCheck = {
         contractId: z.string().max(MAX_ID_LENGTH),
         eventTime: z
           .number()
-          .refine(
-            (value) => Number.isFinite(new Date(value).getTime()),
-            'Invalid annotation date'
-          ),
+          .refine((value) => Number.isFinite(new Date(value).getTime()), 'Invalid annotation date'),
 
         text: z.string().min(1).max(MAX_ANSWER_LENGTH).optional(),
         commentId: z.string().optional(),
@@ -2416,9 +2375,7 @@ export const API = (_apiTypeCheck = {
     visibility: 'undocumented',
     // Newest first. Each row holds the market as it was before that edit.
     returns: {} as { count: number; edits?: Row<'contract_edits'>[] },
-    props: z
-      .object({ id: z.string(), countOnly: coerceBoolean.optional() })
-      .strict(),
+    props: z.object({ id: z.string(), countOnly: coerceBoolean.optional() }).strict(),
   },
   'get-my-poll-vote': {
     method: 'GET',
@@ -2501,9 +2458,7 @@ export const API = (_apiTypeCheck = {
     visibility: 'undocumented',
     // The most important Topics, leaving out the rating ones.
     returns: [] as Group[],
-    props: z
-      .object({ limit: z.coerce.number().int().gte(1).lte(100) })
-      .strict(),
+    props: z.object({ limit: z.coerce.number().int().gte(1).lte(100) }).strict(),
   },
 
   // Users
@@ -2584,9 +2539,7 @@ export const API = (_apiTypeCheck = {
     returns: {} as {
       [scoreId: string]: { score: number; idempotencyKey: string | null }
     },
-    props: z
-      .object({ userId: z.string(), scoreIds: z.array(z.string()).max(50) })
-      .strict(),
+    props: z.object({ userId: z.string(), scoreIds: z.array(z.string()).max(50) }).strict(),
   },
   'get-manalink': {
     method: 'GET',
@@ -2609,15 +2562,14 @@ export type APIPath = keyof typeof API
 export type APISchema<N extends APIPath> = (typeof API)[N]
 
 export type APIParams<N extends APIPath> = z.input<APISchema<N>['props']>
-export type ValidatedAPIParams<N extends APIPath> = z.output<
-  APISchema<N>['props']
->
+export type ValidatedAPIParams<N extends APIPath> = z.output<APISchema<N>['props']>
 
-export type APIResponse<N extends APIPath> = APISchema<N> extends {
-  returns: Record<string, any>
-}
-  ? APISchema<N>['returns']
-  : void
+export type APIResponse<N extends APIPath> =
+  APISchema<N> extends {
+    returns: Record<string, any>
+  }
+    ? APISchema<N>['returns']
+    : void
 
 export type APIResponseOptionalContinue<N extends APIPath> =
   | { continue: () => Promise<void>; result: APIResponse<N> }

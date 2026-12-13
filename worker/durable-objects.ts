@@ -1,15 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 
-import {
-  createRunner,
-  execCommand,
-  runCommand,
-  type Command,
-} from 'shared/coordinator/commands'
-import {
-  REALTIME_AUTH_GENERATION_HEADER,
-  REALTIME_UID_HEADER,
-} from 'shared/realtime/client'
+import { createRunner, execCommand, runCommand, type Command } from 'shared/coordinator/commands'
+import { REALTIME_AUTH_GENERATION_HEADER, REALTIME_UID_HEADER } from 'shared/realtime/client'
 import {
   PING,
   PONG,
@@ -61,9 +53,7 @@ export class Realtime extends DurableObject<Env> {
     this.hub = new RealtimeHub({
       sql: ctx.storage.sql,
       getWebSockets: (tag) => ctx.getWebSockets(tag),
-      lastPing: (ws) =>
-        ctx.getWebSocketAutoResponseTimestamp(ws as WebSocket)?.getTime() ??
-        null,
+      lastPing: (ws) => ctx.getWebSocketAutoResponseTimestamp(ws as WebSocket)?.getTime() ?? null,
     })
   }
 
@@ -72,15 +62,9 @@ export class Realtime extends DurableObject<Env> {
     const uid = request.headers.get(REALTIME_UID_HEADER)
     if (!uid || request.headers.get('upgrade')?.toLowerCase() !== 'websocket')
       return new Response('Expected a websocket upgrade', { status: 426 })
-    const generationHeader = request.headers.get(
-      REALTIME_AUTH_GENERATION_HEADER
-    )
+    const generationHeader = request.headers.get(REALTIME_AUTH_GENERATION_HEADER)
     const authGeneration = Number(generationHeader)
-    if (
-      !generationHeader ||
-      !Number.isSafeInteger(authGeneration) ||
-      authGeneration < 0
-    )
+    if (!generationHeader || !Number.isSafeInteger(authGeneration) || authGeneration < 0)
       return new Response('Sign in to continue', { status: 403 })
     const user = await this.env.DB.prepare(
       `select id from users where id = ? and deactivated_time is null
@@ -121,8 +105,7 @@ export class Realtime extends DurableObject<Env> {
 
   // Closes sockets gone quiet, every minute while any are open.
   async alarm() {
-    if (this.hub.sweep() > 0)
-      await this.ctx.storage.setAlarm(Date.now() + STALE_MS)
+    if (this.hub.sweep() > 0) await this.ctx.storage.setAlarm(Date.now() + STALE_MS)
   }
 
   broadcast(batch: BroadcastBatch) {

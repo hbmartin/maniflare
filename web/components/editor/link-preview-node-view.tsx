@@ -27,16 +27,7 @@ const isHostTrustedForTitleSwap = (url: string) => {
 
 const linkPreviewDismissed: { [key: string]: boolean } = {}
 export const LinkPreviewNodeView = (props: LinkPreviewProps) => {
-  const {
-    title,
-    image,
-    url,
-    description,
-    id,
-    hideCloseButton,
-    inputKey,
-    deleteNode,
-  } = props
+  const { title, image, url, description, id, hideCloseButton, inputKey, deleteNode } = props
 
   const handleDelete = () => {
     deleteNode()
@@ -49,9 +40,7 @@ export const LinkPreviewNodeView = (props: LinkPreviewProps) => {
     >
       {!hideCloseButton && (
         <button
-          className={
-            'bg-canvas-50 absolute right-2 top-2 z-20 rounded-full p-0.5 hover:invert'
-          }
+          className={'bg-canvas-50 absolute right-2 top-2 z-20 rounded-full p-0.5 hover:invert'}
           onClick={handleDelete}
         >
           <XIcon className={'text-ink-900 h-4'} />
@@ -65,12 +54,7 @@ export const LinkPreviewNodeView = (props: LinkPreviewProps) => {
         rel="noopener noreferrer ugc"
       >
         {isSafeUrl(image, { allowRelative: true }) && (
-          <img
-            className="m-0 h-[200px] w-full object-cover"
-            src={image}
-            alt=""
-            height={200}
-          />
+          <img className="m-0 h-[200px] w-full object-cover" src={image} alt="" height={200} />
         )}
         <Col className="bg-canvas-0 p-2 hover:underline">
           <div className="text-ink-900 line-clamp-2 text-base">{title}</div>
@@ -102,9 +86,7 @@ export const insertLinkPreviews = async (
             return
           }
 
-          const preview = link
-            ? await api('fetch-link-preview', { url: link.trim() })
-            : null
+          const preview = link ? await api('fetch-link-preview', { url: link.trim() }) : null
           if (!preview) return
 
           // 1) Replace the raw URL inline with the page title as a hyperlink —
@@ -118,9 +100,7 @@ export const insertLinkPreviews = async (
 
           // 2) Append a rich preview card at the end of the doc (one per doc).
           const content = editor.getJSON()
-          const hasCard = content.content?.some(
-            (node) => node.type === 'linkPreview'
-          )
+          const hasCard = content.content?.some((node) => node.type === 'linkPreview')
           if (hasCard) return
           const linkPreviewNodeJSON = {
             type: 'linkPreview',

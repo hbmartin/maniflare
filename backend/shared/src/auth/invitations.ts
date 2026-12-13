@@ -1,9 +1,5 @@
 import { APIError } from 'common/api/utils'
-import type {
-  Invitation,
-  InvitationCreateResult,
-  InvitationSendResult,
-} from 'common/invitation'
+import type { Invitation, InvitationCreateResult, InvitationSendResult } from 'common/invitation'
 import { randomHex } from 'common/util/random'
 import { DAY_MS, MINUTE_MS } from 'common/util/time'
 import { DbError, type Queryable } from 'shared/db/client'
@@ -33,8 +29,7 @@ export const invitationColumns = `
  * What a Mod or User hears for an email that has an account, deactivated or
  * not, or a pending Invitation: one answer, so it says no more than that.
  */
-export const NEUTRAL_REFUSAL =
-  'That email already has an account or an invitation'
+export const NEUTRAL_REFUSAL = 'That email already has an account or an invitation'
 
 const enrolledEmailFromSql = (emailSql: string) =>
   `from auth_user a join users u on u.id = a.id where a.email = ${emailSql}`
@@ -54,11 +49,7 @@ export const listMyInvitations = (db: Queryable, userId: string) =>
   )
 
 /** The Invitation `id`; with `invitedById`, only if that User made it. */
-export const getInvitation = async (
-  db: Queryable,
-  id: string,
-  invitedById?: string
-) => {
+export const getInvitation = async (db: Queryable, id: string, invitedById?: string) => {
   const invitation = await db.oneOrNone<Invitation>(
     `select ${invitationColumns} from invitations where id = $1`,
     [id]
@@ -84,8 +75,7 @@ export async function assertInvitable(
   )
   if (!user) return
   if (opts.neutral) throw new APIError(403, NEUTRAL_REFUSAL)
-  if (user.deactivated_time)
-    throw new APIError(403, 'That email belongs to a deactivated User')
+  if (user.deactivated_time) throw new APIError(403, 'That email belongs to a deactivated User')
   throw new APIError(403, 'That email already belongs to a User')
 }
 
@@ -113,10 +103,7 @@ const selfServeInvitationDecisionSql = `with cooldown as (
 ), decision as (
   select case
     when u.id is null or u.deactivated_time is not null then 'deactivated'
-    when $(checkPostingBan) and ${hasActivePostingBanSql(
-      '$(invitedById)',
-      '$(now)'
-    )}
+    when $(checkPostingBan) and ${hasActivePostingBanSql('$(invitedById)', '$(now)')}
       then 'banned'
     when $(expectedMode) is not null
       and ${inviteModeCaseSql('u')} is not $(expectedMode) then 'mode'
@@ -134,13 +121,7 @@ const selfServeInvitationDecisionSql = `with cooldown as (
 type InvitationCreateDecision =
   | { status: 'cooldown'; retryAt: number }
   | {
-      status:
-        | 'banned'
-        | 'created'
-        | 'deactivated'
-        | 'eligible'
-        | 'mode'
-        | 'occupied'
+      status: 'banned' | 'created' | 'deactivated' | 'eligible' | 'mode' | 'occupied'
     }
 
 function throwInvitationRefusal(decision: InvitationCreateDecision): never {
@@ -219,18 +200,13 @@ export async function createInvitation(
       await db.tx({ mode: 'strict' }, async (tx) => {
         assertInvitationActor(tx, invitedById, opts)
         tx.assert(enrolledEmailSql, [email])
-        await tx.none(
-          `${insertInvitationSql} values (${invitationValuesSql})`,
-          values
-        )
+        await tx.none(`${insertInvitationSql} values (${invitationValuesSql})`, values)
       })
     } catch (e) {
       if (e instanceof DbError && e.code === '23505')
         throw new APIError(
           403,
-          opts.neutral
-            ? NEUTRAL_REFUSAL
-            : 'That email already has a pending invitation'
+          opts.neutral ? NEUTRAL_REFUSAL : 'That email already has a pending invitation'
         )
       if (e instanceof DbError && e.code === '23514') {
         await checkInvitationActor(db, invitedById, opts)
@@ -240,9 +216,7 @@ export async function createInvitation(
       throw e
     }
   }
-  return releaseHoldOnFailure(db, id, opts.deliveryAttemptToken, () =>
-    getInvitation(db, id)
-  )
+  return releaseHoldOnFailure(db, id, opts.deliveryAttemptToken, () => getInvitation(db, id))
 }
 
 type DeliveryHoldRelease = 'released' | 'superseded' | 'unconfirmed'
@@ -397,11 +371,9 @@ export async function resendOwnInvitation(
     case 'held':
       throw new APIError(409, deliveryHeld)
     case 'cooldown':
-      throw new APIError(
-        429,
-        'Please wait before sending this invitation again.',
-        { retryAt: decision.retryAt }
-      )
+      throw new APIError(429, 'Please wait before sending this invitation again.', {
+        retryAt: decision.retryAt,
+      })
     default:
       throw new APIError(409, 'Invitation state changed. Try again.')
   }
@@ -511,8 +483,7 @@ async function sendReservedInvitation(
     link,
     inviterUsername ?? undefined
   )
-  if (deliveryStatus === 'uncertain')
-    throw new InvitationSendError('unconfirmed')
+  if (deliveryStatus === 'uncertain') throw new InvitationSendError('unconfirmed')
 
   if (deliveryStatus !== 'sent') {
     if (deliveryStatus === 'refused') {

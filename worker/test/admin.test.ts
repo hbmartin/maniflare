@@ -35,10 +35,9 @@ describe('admin', () => {
   let frank: Member // super-banned
 
   const balance = (who: Member) =>
-    one<{ balance: number }>(
-      `select balance from users where id = ?`,
-      who.id
-    ).then((r) => r.balance)
+    one<{ balance: number }>(`select balance from users where id = ?`, who.id).then(
+      (r) => r.balance
+    )
 
   beforeAll(async () => {
     operator = await operatorMember()
@@ -75,10 +74,7 @@ describe('admin', () => {
       await json(await setRole(carol, carol, null))
       expect((await json(await apiCall(carol, 'me'))).role).toBeUndefined()
       // The only Admin can't leave either.
-      await json(
-        await apiCall(operator, 'me/delete', { username: 'operator' }),
-        403
-      )
+      await json(await apiCall(operator, 'me/delete', { username: 'operator' }), 403)
     })
   })
 
@@ -111,13 +107,8 @@ describe('admin', () => {
     })
 
     it('lets a reactivated User sign in again', async () => {
-      await json(
-        await apiCall(alice, 'admin-reactivate-user', { userId: dave.id }),
-        403
-      )
-      await json(
-        await apiCall(operator, 'admin-reactivate-user', { userId: dave.id })
-      )
+      await json(await apiCall(alice, 'admin-reactivate-user', { userId: dave.id }), 403)
+      await json(await apiCall(operator, 'admin-reactivate-user', { userId: dave.id }))
       dave = { ...dave, cookie: await signIn('dave@example.test') }
       expect((await json(await apiCall(dave, 'me'))).id).toBe(dave.id)
     })
@@ -150,10 +141,7 @@ describe('admin', () => {
         data: { grantedBy: operator.id },
         description: 'Thanks for the bug report',
       })
-      await json(
-        await apiCall(bob, 'admin-grant-mana', { userId: bob.id, amount: 10 }),
-        403
-      )
+      await json(await apiCall(bob, 'admin-grant-mana', { userId: bob.id, amount: 10 }), 403)
       await json(
         await apiCall(operator, 'admin-grant-mana', {
           userId: alice.id,
@@ -184,9 +172,7 @@ describe('admin', () => {
         })
       )
       const bans = await bansOf(bob, erin)
-      expect(
-        bans.map((b) => [b.ban_type, b.end_time, b.created_by]).sort()
-      ).toEqual([
+      expect(bans.map((b) => [b.ban_type, b.end_time, b.created_by]).sort()).toEqual([
         ['posting', until, bob.id],
         ['trading', null, bob.id],
       ])
@@ -197,10 +183,7 @@ describe('admin', () => {
         created_by: null,
       })
       expect((await bansOf(alice, erin))[0].reason).toBeNull()
-      const erinData = await one<{ data: string }>(
-        `select data from users where id = ?`,
-        erin.id
-      )
+      const erinData = await one<{ data: string }>(`select data from users where id = ?`, erin.id)
       expect(JSON.parse(erinData.data).canChangeUsername).toBe(false)
     })
 
@@ -233,17 +216,10 @@ describe('admin', () => {
           visibility: 'public',
         },
       })
-      await json(
-        await apiCall(alice, 'super-ban-user', { userId: frank.id }),
-        403
-      )
+      await json(await apiCall(alice, 'super-ban-user', { userId: frank.id }), 403)
       await json(await apiCall(bob, 'super-ban-user', { userId: frank.id }))
       const active = (await bansOf(bob, frank)).filter((b) => !b.ended_at)
-      expect(active.map((b) => b.ban_type).sort()).toEqual([
-        'marketControl',
-        'posting',
-        'trading',
-      ])
+      expect(active.map((b) => b.ban_type).sort()).toEqual(['marketControl', 'posting', 'trading'])
       const comment = await one<{ data: string }>(
         `select data from contract_comments where comment_id = 'spam'`
       )
@@ -258,9 +234,7 @@ describe('admin', () => {
   describe('finding Users', () => {
     it("shows an Admin a User's emails", async () => {
       expect(
-        await json(
-          await apiCall(operator, 'get-user-info', { userId: alice.id })
-        )
+        await json(await apiCall(operator, 'get-user-info', { userId: alice.id }))
       ).toMatchObject({
         signInEmail: 'alice@example.test',
         role: null,
@@ -275,39 +249,26 @@ describe('admin', () => {
           email: 'ALICE@example',
         })
       )
-      expect(found.map((f: { user: { id: string } }) => f.user.id)).toEqual([
-        alice.id,
-      ])
+      expect(found.map((f: { user: { id: string } }) => f.user.id)).toEqual([alice.id])
       expect(found[0].matchedEmail).toBe('alice@example.test')
       // LIKE wildcards are literal.
       expect(
-        await json(
-          await apiCall(operator, 'admin-search-users-by-email', { email: '%' })
-        )
+        await json(await apiCall(operator, 'admin-search-users-by-email', { email: '%' }))
       ).toEqual([])
-      await json(
-        await apiCall(bob, 'admin-search-users-by-email', { email: 'alice' }),
-        403
-      )
+      await json(await apiCall(bob, 'admin-search-users-by-email', { email: 'alice' }), 403)
     })
   })
 
   describe('trading switches', () => {
     it('turns trading and loans off and on', async () => {
-      const status = () =>
-        apiCall(operator, 'get-system-trading-status', {}).then((r) => json(r))
+      const status = () => apiCall(operator, 'get-system-trading-status', {}).then((r) => json(r))
       const toggle = (token: string) =>
-        apiCall(operator, 'toggle-system-trading-status', { token }).then((r) =>
-          json(r)
-        )
+        apiCall(operator, 'toggle-system-trading-status', { token }).then((r) => json(r))
       expect(await status()).toEqual({ MANA: true, LOAN: true })
       expect(await toggle('LOAN')).toEqual({ status: false })
       expect(await status()).toEqual({ MANA: true, LOAN: false })
       expect(await toggle('LOAN')).toEqual({ status: true })
-      await json(
-        await apiCall(bob, 'toggle-system-trading-status', { token: 'MANA' }),
-        403
-      )
+      await json(await apiCall(bob, 'toggle-system-trading-status', { token: 'MANA' }), 403)
     })
 
     it('lets only an Admin refresh every client', async () => {

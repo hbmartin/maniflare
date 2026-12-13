@@ -24,14 +24,7 @@ export const getFeed: APIHandler<'get-feed'> = async (props) => {
     [userId],
     (r) => r?.data as PrivateUser | undefined
   )
-  return await fetchFeed(
-    pg,
-    limit,
-    offset,
-    ignoreContractIds,
-    userId,
-    privateUser ?? undefined
-  )
+  return await fetchFeed(pg, limit, offset, ignoreContractIds, userId, privateUser ?? undefined)
 }
 
 // Open, listed markets ordered by importance. For a signed-in user, markets
@@ -53,8 +46,7 @@ export async function fetchFeed(
     where(`visibility = 'public'`),
     where('deleted = false'),
     where(`outcome_type not in ('STONK', 'BOUNTIED_QUESTION')`),
-    (ignoreContractIds?.length ?? 0) > 0 &&
-      where(`id not in ($1:list)`, [ignoreContractIds]),
+    (ignoreContractIds?.length ?? 0) > 0 && where(`id not in ($1:list)`, [ignoreContractIds]),
     privateUser && privateUserBlocksSql(privateUser),
     order('importance_score desc'),
     lim(limit, offset),
@@ -66,10 +58,7 @@ export async function fetchFeed(
       ? pg.map(
           renderSql(
             ...baseQuery(),
-            where(
-              `creator_id in (select follow_id from user_follows where user_id = $1)`,
-              [userId]
-            )
+            where(`creator_id in (select follow_id from user_follows where user_id = $1)`, [userId])
           ),
           [],
           convertContract
@@ -77,19 +66,13 @@ export async function fetchFeed(
       : Promise.resolve([] as Contract[]),
   ])
 
-  const contracts = uniqBy(
-    [...followedContracts, ...trendingContracts],
-    (c) => c.id
-  )
+  const contracts = uniqBy([...followedContracts, ...trendingContracts], (c) => c.id)
   const followedIds = new Set(followedContracts.map((c) => c.id))
 
   return {
     contracts,
     idsToReason: Object.fromEntries(
-      contracts.map((c) => [
-        c.id,
-        followedIds.has(c.id) ? 'followed' : 'trending',
-      ])
+      contracts.map((c) => [c.id, followedIds.has(c.id) ? 'followed' : 'trending'])
     ),
   }
 }

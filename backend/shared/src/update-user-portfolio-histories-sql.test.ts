@@ -1,11 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import {
   getUnresolvedContractMetricsContractsAnswers,
   updateUserPortfolioHistoriesCore,
@@ -28,12 +24,7 @@ describeSqlite('portfolio history SQL', () => {
       id,
       data: { id, token: 'MANA', creatorId: 'creator', ...data },
     })
-  const metric = (
-    userId: string,
-    contractId: string,
-    answerId: string | null,
-    hasShares = true
-  ) =>
+  const metric = (userId: string, contractId: string, answerId: string | null, hasShares = true) =>
     t.insert('user_contract_metrics', {
       user_id: userId,
       contract_id: contractId,
@@ -87,12 +78,12 @@ describeSqlite('portfolio history SQL', () => {
     metric('u1', 'multi', 'closed')
     metric('u1', 'resolved', null)
 
-    const { metrics, contracts, answers } =
-      await getUnresolvedContractMetricsContractsAnswers(t.db, ['u1', 'u2'])
+    const { metrics, contracts, answers } = await getUnresolvedContractMetricsContractsAnswers(
+      t.db,
+      ['u1', 'u2']
+    )
 
-    expect(
-      metrics.map((m) => [m.userId, m.contractId, m.answerId, m.isRanked])
-    ).toEqual(
+    expect(metrics.map((m) => [m.userId, m.contractId, m.answerId, m.isRanked])).toEqual(
       expect.arrayContaining([
         ['u1', 'binary', null, false],
         ['u2', 'binary', null, false],
@@ -139,9 +130,7 @@ describeSqlite('portfolio history SQL', () => {
 
     await updateUserPortfolioHistoriesCore()
 
-    const picked = t.calls
-      .flat()
-      .filter((sql) => sql.includes('from user_contract_metrics ucm'))
+    const picked = t.calls.flat().filter((sql) => sql.includes('from user_contract_metrics ucm'))
     expect(picked.join('\n')).toContain("'viewer'")
     expect(picked.join('\n')).toContain("'bettor'")
     expect(picked.join('\n')).not.toContain("'lapsed'")

@@ -13,11 +13,7 @@ export function ProfileAccount() {
         Explore
       </Link>
       <ThemeSelect />
-      <Button
-        size="sm"
-        color="gray-outline"
-        onClick={withTracking(signOut, 'sign out')}
-      >
+      <Button size="sm" color="gray-outline" onClick={withTracking(signOut, 'sign out')}>
         Sign out
       </Button>
     </Col>

@@ -8,8 +8,9 @@ import {
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getContract, getUser } from 'shared/utils'
 
-export const leaveReview: APIHandler<'leave-review'> =
-  onlyUsersWhoCanPerformAction('comment', async (props, auth) => {
+export const leaveReview: APIHandler<'leave-review'> = onlyUsersWhoCanPerformAction(
+  'comment',
+  async (props, auth) => {
     const { marketId, review, rating } = props
     const pg = createSupabaseDirectClient()
 
@@ -67,4 +68,5 @@ export const leaveReview: APIHandler<'leave-review'> =
     }
 
     return { success: true }
-  })
+  }
+)

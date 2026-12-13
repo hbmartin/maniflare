@@ -26,8 +26,7 @@ export function CommentActions(props: {
   liveContract: Contract // NOT the main contract that has the comments. this is for bets/bounty
   trackingLocation: string
 }) {
-  const { onReplyClick, onAward, comment, liveContract, trackingLocation } =
-    props
+  const { onReplyClick, onAward, comment, liveContract, trackingLocation } = props
   const user = useUser()
   const privateUser = usePrivateUser()
 
@@ -41,8 +40,7 @@ export function CommentActions(props: {
   const [showBetModal, setShowBetModal] = useState(false)
   const [outcome, setOutcome] = useState<'YES' | 'NO' | undefined>(undefined)
   const diff =
-    (comment.betReplyAmountsByOutcome?.YES ?? 0) -
-    (comment.betReplyAmountsByOutcome?.NO ?? 0)
+    (comment.betReplyAmountsByOutcome?.YES ?? 0) - (comment.betReplyAmountsByOutcome?.NO ?? 0)
 
   const [now] = useState(Date.now())
   const isClosed = !!liveContract.closeTime && liveContract.closeTime < now
@@ -89,11 +87,7 @@ export function CommentActions(props: {
               ) : (
                 <FaArrowTrendUp className={'h-5 w-5'} />
               )}
-              {diff != 0 && (
-                <span className="text-ink-600">
-                  {Math.round(Math.abs(diff))}
-                </span>
-              )}
+              {diff != 0 && <span className="text-ink-600">{Math.round(Math.abs(diff))}</span>}
             </Row>
           </Tooltip>
         </IconButton>
@@ -120,10 +114,7 @@ export function CommentActions(props: {
           open={showBetModal}
           setOpen={setShowBetModal}
           ariaLabel={`Reply with a ${TRADE_TERM}`}
-          className={clsx(
-            MODAL_CLASS,
-            'pointer-events-auto max-h-[32rem] overflow-auto'
-          )}
+          className={clsx(MODAL_CLASS, 'pointer-events-auto max-h-[32rem] overflow-auto')}
         >
           <Col>
             <span className={'text-primary-700 mb-4 line-clamp-2 text-lg'}>
@@ -152,9 +143,7 @@ export function LikeAndDislikeComment(props: {
   user: User | null | undefined
 }) {
   const { comment, trackingLocation, privateUser, user } = props
-  const [userReactedWith, setUserReactedWith] = useState<'like' | 'none'>(
-    'none'
-  )
+  const [userReactedWith, setUserReactedWith] = useState<'like' | 'none'>('none')
   return (
     <ReactButton
       contentCreatorId={comment.userId}

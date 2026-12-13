@@ -30,8 +30,7 @@ type Pools = {
 
 const prob = ({ pool, p }: Pools[string]) => getCpmmProbability(pool, p)
 
-const listedIn = (pools: Pools) =>
-  Object.keys(pools).filter((id) => id !== 'other' && id !== 'new')
+const listedIn = (pools: Pools) => Object.keys(pools).filter((id) => id !== 'other' && id !== 'new')
 
 // An answer at probability q priced at p, with `yes` YES in its pool.
 const poolAt = (q: number, p: number, yes: number) => {
@@ -67,8 +66,7 @@ const exactly = (x: number) => {
   const bits = view.getBigUint64(0)
   const exponent = Number((bits >> BigInt(52)) & BigInt(0x7ff))
   const fraction = bits & ((BigInt(1) << BigInt(52)) - BigInt(1))
-  const mantissa =
-    exponent === 0 ? fraction : fraction | (BigInt(1) << BigInt(52))
+  const mantissa = exponent === 0 ? fraction : fraction | (BigInt(1) << BigInt(52))
   const units = mantissa << BigInt(Math.max(exponent, 1) - 1)
   return bits >> BigInt(63) ? -units : units
 }
@@ -76,17 +74,10 @@ const exactly = (x: number) => {
 // Whether `winner` winning pays exactly what it did before the split (Other
 // winning, for the new answer), plus the fee, but for rounding: of its own
 // YES, and of each NO balance it pays from that moved, a few ulps of each.
-const paysTheFee = (
-  before: Pools,
-  after: Pools,
-  winner: string,
-  fee: number
-) => {
+const paysTheFee = (before: Pools, after: Pools, winner: string, fee: number) => {
   const was = winner === 'new' ? 'other' : winner
   const sides = (pools: Pools, w: string) =>
-    Object.entries(pools).map(([id, { pool }]) =>
-      id === w ? pool.YES : pool.NO
-    )
+    Object.entries(pools).map(([id, { pool }]) => (id === w ? pool.YES : pool.NO))
   let slip = -exactly(fee)
   for (const side of sides(after, winner)) slip += exactly(side)
   for (const side of sides(before, was)) slip -= exactly(side)
@@ -94,8 +85,7 @@ const paysTheFee = (
     id === winner || before[id]?.pool.NO === pool.NO ? 0 : pool.NO
   )
   const rounding =
-    1e-9 * (1 + fee) +
-    8 * Number.EPSILON * (after[winner].pool.YES + before[was].pool.YES + moved)
+    1e-9 * (1 + fee) + 8 * Number.EPSILON * (after[winner].pool.YES + before[was].pool.YES + moved)
   return (slip < BigInt(0) ? -slip : slip) <= exactly(rounding)
 }
 
@@ -105,25 +95,17 @@ const paysTheFee = (
 // that sum to one, and every outcome paying what it did plus the fee.
 const brokenInvariants = (before: Pools, after: Pools, fee: number) => {
   const broken: string[] = []
-  if (Object.keys(after).length !== Object.keys(before).length + 1)
-    broken.push('answers')
+  if (Object.keys(after).length !== Object.keys(before).length + 1) broken.push('answers')
   for (const [id, { pool, p }] of Object.entries(after)) {
     if (isDrainedPool(pool)) broken.push(`${id}: pool`)
     const was = id !== 'other' && before[id] ? before[id].p : 0.5
-    if (
-      !(
-        p >= Math.min(MIN_CPMM_PROB, was) - 1e-12 &&
-        p <= Math.max(MAX_CPMM_PROB, was) + 1e-12
-      )
-    )
+    if (!(p >= Math.min(MIN_CPMM_PROB, was) - 1e-12 && p <= Math.max(MAX_CPMM_PROB, was) + 1e-12))
       broken.push(`${id}: p`)
   }
-  if (!(Math.abs(sumBy(Object.values(after), prob) - 1) <= 1e-9))
-    broken.push('sum')
+  if (!(Math.abs(sumBy(Object.values(after), prob) - 1) <= 1e-9)) broken.push('sum')
   // Whichever part of Other wins, the pools pay what Other winning did.
   for (const winner of Object.keys(after))
-    if (!paysTheFee(before, after, winner, fee))
-      broken.push(`${winner}: payout`)
+    if (!paysTheFee(before, after, winner, fee)) broken.push(`${winner}: payout`)
   return broken
 }
 
@@ -138,17 +120,14 @@ const brokenPrices = (before: Pools, after: Pools) => {
   const listed = listedIn(before)
   const room = 1 - sumBy(listed, (id) => prob(before[id]))
   for (const id of listed)
-    if (!(prob(after[id]) <= prob(before[id]) * (1 + 1e-12)))
-      broken.push(`${id}: rose`)
+    if (!(prob(after[id]) <= prob(before[id]) * (1 + 1e-12))) broken.push(`${id}: rose`)
   if (!(prob(after.new) <= newAnswerOpeningProb(room) * (1 + 1e-9)))
     broken.push('new: above its opening price')
   const floor = Math.min(room, MIN_CPMM_PROB)
-  if (!(prob(after.other) >= floor * (1 - 1e-9)))
-    broken.push('other: below what it keeps')
+  if (!(prob(after.other) >= floor * (1 - 1e-9))) broken.push('other: below what it keeps')
   // A pool can't be priced lower than a p of 0.01 puts it.
   const lowest = after.other.p <= MIN_CPMM_PROB * (1 + 1e-9)
-  if (!lowest && !(prob(after.other) <= room * (1 + 1e-9)))
-    broken.push('other: rose')
+  if (!lowest && !(prob(after.other) <= room * (1 + 1e-9))) broken.push('other: rose')
   const gave = sumBy(listed, (id) => prob(before[id]) - prob(after[id]))
   if (gave > 1e-9 && !lowest && !(prob(after.other) <= floor * (1 + 1e-9)))
     broken.push('listed: gave before Other')
@@ -167,8 +146,7 @@ const brokenPrices = (before: Pools, after: Pools) => {
 const bestOpening = (before: Pools, fee: number) => {
   // Looked up once, outside the loop.
   const { min, max } = Math
-  const priceOf = (yes: number, no: number, p: number) =>
-    (p * no) / ((1 - p) * yes + p * no)
+  const priceOf = (yes: number, no: number, p: number) => (p * no) / ((1 - p) * yes + p * no)
   const { YES: y, NO: n } = before.other.pool
   if (n > y) throw new Error('Other holds more NO than YES')
   const listed = listedIn(before).map((id) => before[id])
@@ -187,25 +165,17 @@ const bestOpening = (before: Pools, fee: number) => {
   }
   // The most Other's pool can be priced at with all of its NO.
   const otherMost = priceOf(over + otherNo, otherNo, 0.99)
-  const keeps = (opening: number) =>
-    room < 0.01 ? room : max(0.01, room - opening)
+  const keeps = (opening: number) => (room < 0.01 ? room : max(0.01, room - opening))
   let best: number | undefined
   for (const sets of grid(otherNo)) {
     // The least and the most the listed answers can be priced at between them.
-    const least = sum(
-      listed.map((a) => priceOf(a.pool.YES + sets, a.pool.NO, min(0.01, a.p)))
-    )
+    const least = sum(listed.map((a) => priceOf(a.pool.YES + sets, a.pool.NO, min(0.01, a.p))))
     const atMost = sum(
-      listed.map((a, i) =>
-        min(was[i], priceOf(a.pool.YES + sets, a.pool.NO, max(0.99, a.p)))
-      )
+      listed.map((a, i) => min(was[i], priceOf(a.pool.YES + sets, a.pool.NO, max(0.99, a.p))))
     )
     for (const extra of grid((otherNo - sets) * (1 - 1e-12))) {
       const newPool = [over + sets + newNo + extra, newNo + extra] as const
-      const otherPool = [
-        over + otherNo - extra,
-        otherNo - sets - extra,
-      ] as const
+      const otherPool = [over + otherNo - extra, otherNo - sets - extra] as const
       if (!(otherPool[1] > 0)) continue
       const newLow = priceOf(...newPool, 0.01)
       const newHigh = min(priceOf(...newPool, 0.99), openAt)
@@ -214,10 +184,7 @@ const bestOpening = (before: Pools, fee: number) => {
       // The two take opening + max(otherLow, keeps(opening)) between them,
       // which rises with the opening. The highest that leaves the listed
       // answers no less than the least they can be priced at:
-      const opening = min(
-        newHigh,
-        1 - least - max(otherLow, room < 0.01 ? room : 0.01) + 1e-12
-      )
+      const opening = min(newHigh, 1 - least - max(otherLow, room < 0.01 ? room : 0.01) + 1e-12)
       if (opening < newLow) continue
       if (otherHigh < min(keeps(opening), otherMost)) continue
       // And no more than the most they can.
@@ -245,8 +212,8 @@ const pinnedMarkets = (
       u < 0.4
         ? 0.03 + 0.94 * rand()
         : u < 0.7
-        ? 1e-4 + (0.03 - 1e-4) * rand()
-        : logUniform(1e-9, 1e-2)
+          ? 1e-4 + (0.03 - 1e-4) * rand()
+          : logUniform(1e-9, 1e-2)
     const weights = Array.from({ length: n }, () =>
       rand() < 0.25 ? logUniform(1e-6, 1) : 0.1 + rand()
     )
@@ -255,11 +222,7 @@ const pinnedMarkets = (
     weights.forEach((weight, i) => {
       const v = rand()
       const p = v < 0.6 ? 0.01 : v < 0.8 ? 0.99 : 0.01 + 0.98 * rand()
-      before[`a${i}`] = pinnedAt(
-        ((1 - room) * weight) / total,
-        p,
-        logUniform(1, 1e7)
-      )
+      before[`a${i}`] = pinnedAt(((1 - room) * weight) / total, p, logUniform(1, 1e7))
     })
     const w = rand()
     const otherP = w < 0.35 ? 0.99 : w < 0.5 ? 0.01 : 0.01 + 0.98 * rand()
@@ -280,17 +243,12 @@ const foldBeforeThisChange = (
   delta: number,
   budget: number,
   upTo: 'free' | 'budget' | 'any'
-):
-  | { pool: { YES: number; NO: number }; p: number; cost: number }
-  | undefined => {
+): { pool: { YES: number; NO: number }; p: number; cost: number } | undefined => {
   const { YES: y, NO: n } = pool
   if (!(delta > 0)) return { pool, p, cost: 0 }
   const prob = getCpmmProbability(pool, p)
   const grown = { pool: { YES: y + delta, NO: n }, cost: 0 }
-  const trimmed =
-    n - delta > y
-      ? { pool: { YES: y, NO: n - delta }, cost: -delta }
-      : undefined
+  const trimmed = n - delta > y ? { pool: { YES: y, NO: n - delta }, cost: -delta } : undefined
   if (prob <= MAX_CPMM_PROB)
     for (const option of trimmed ? [grown, trimmed] : [grown]) {
       const newP = pForProbability(option.pool, prob)
@@ -392,13 +350,9 @@ function splitBeforeThisChange(
   const partsAt = (sets: number) => {
     const newPool = { YES: yesOver + sets + newNo, NO: newNo }
     const otherPool = { YES: yesOver + otherNo, NO: otherNo - sets }
-    const newProb = getCpmmProbability(
-      newPool,
-      clampP(pForProbability(newPool, openAt))
-    )
+    const newProb = getCpmmProbability(newPool, clampP(pForProbability(newPool, openAt)))
     // The new Other gives what it can toward the new answer, down to 1%.
-    const otherTarget =
-      room < MIN_CPMM_PROB ? room : Math.max(MIN_CPMM_PROB, room - newProb)
+    const otherTarget = room < MIN_CPMM_PROB ? room : Math.max(MIN_CPMM_PROB, room - newProb)
     const otherP = clampP(pForProbability(otherPool, otherTarget))
     const keep = 1 - newProb - getCpmmProbability(otherPool, otherP)
     return { newPool, otherPool, otherP, keep }
@@ -414,14 +368,9 @@ function splitBeforeThisChange(
     const pAt = (id: string, s: number) =>
       s === 1 && sets === 0
         ? listed[id].p
-        : clampP(
-            pForProbability(withSets(listed[id].pool), s * probs[id]),
-            bounds(id)
-          )
+        : clampP(pForProbability(withSets(listed[id].pool), s * probs[id]), bounds(id))
     const keptAt = (s: number) =>
-      sumBy(listedIds, (id) =>
-        getCpmmProbability(withSets(listed[id].pool), pAt(id, s))
-      )
+      sumBy(listedIds, (id) => getCpmmProbability(withSets(listed[id].pool), pAt(id, s)))
     if (keptAt(0) > keep) return undefined
     let [lo, hi] = [0, 1]
     // Within rounding of keeping every price, they keep them exactly.
@@ -435,18 +384,14 @@ function splitBeforeThisChange(
     const pools: {
       [answerId: string]: { pool: { YES: number; NO: number }; p: number }
     } = {}
-    for (const id of listedIds)
-      pools[id] = { pool: withSets(listed[id].pool), p: pAt(id, lo) }
+    for (const id of listedIds) pools[id] = { pool: withSets(listed[id].pool), p: pAt(id, lo) }
     pools[otherAnswerId] = { pool: otherPool, p: otherP }
     // The new answer takes exactly what's left, so the answers sum to one.
-    const left =
-      1 -
-      sumBy(Object.values(pools), ({ pool, p }) => getCpmmProbability(pool, p))
+    const left = 1 - sumBy(Object.values(pools), ({ pool, p }) => getCpmmProbability(pool, p))
     // Rounding in what's left can carry its p a hair past an edge it was held
     // at, where it stays, leaving the sum off by no more than the rounding.
     const newP = clampP(pForProbability(newPool, left))
-    if (!(Math.abs(getCpmmProbability(newPool, newP) - left) <= 1e-12))
-      return undefined
+    if (!(Math.abs(getCpmmProbability(newPool, newP) - left) <= 1e-12)) return undefined
     pools[newAnswerId] = { pool: newPool, p: newP }
     return pools
   }
@@ -466,8 +411,7 @@ function splitBeforeThisChange(
     return isFinite(sets) ? sets : 0
   }
   const most = Math.max(0, otherNo / 2)
-  const sets =
-    share >= 1 ? 0 : Math.min(most, Math.max(0, ...listedIds.map(setsNeeded)))
+  const sets = share >= 1 ? 0 : Math.min(most, Math.max(0, ...listedIds.map(setsNeeded)))
   return splitAt(sets) ?? (sets < most ? splitAt(most) : undefined)
 }
 
@@ -672,9 +616,7 @@ describe('addAnswerToCpmmMulti2Pools where its plan does not fit', () => {
     const sets = after.favourite.pool.YES - before.favourite.pool.YES
     expect(sets).toBeGreaterThan(before.other.pool.NO * 0.98)
     expect(after.other.p).toBeCloseTo(MAX_CPMM_PROB, 9)
-    expect(bestOpening(before, 25)!).toBeLessThanOrEqual(
-      prob(after.new) * (1 + 1e-6)
-    )
+    expect(bestOpening(before, 25)!).toBeLessThanOrEqual(prob(after.new) * (1 + 1e-6))
   })
 
   it("takes sets beyond half the new Other's NO wherever they open the new answer higher", () => {
@@ -692,9 +634,7 @@ describe('addAnswerToCpmmMulti2Pools where its plan does not fit', () => {
     expect(after.other.pool.NO).toBeLessThan(0.02)
     expect(after.other.p).toBeCloseTo(MAX_CPMM_PROB, 9)
     expect(prob(after.other)).toBeCloseTo(0.005, 12)
-    expect(prob(after.new)).toBeGreaterThanOrEqual(
-      bestOpening(before, 25)! * (1 - 1e-6)
-    )
+    expect(prob(after.new)).toBeGreaterThanOrEqual(bestOpening(before, 25)! * (1 - 1e-6))
     // A deeper favourite gives less than the lowest price the new answer's
     // pool can be given on half, which the split before this change refused.
     const deeper = market(300)
@@ -907,8 +847,7 @@ describe('addAnswerToCpmmMulti2Pools, refusing', () => {
         const { pools, refusal } = split(before, fee)
         if (!pools) throw new Error('Refused: ' + JSON.stringify(refusal))
         expect(brokenInvariants(before, pools, fee)).toEqual([])
-        if (prob(pools.new) < newAnswerOpeningProb(room) * (1 - 1e-9))
-          belowOpeningPrice++
+        if (prob(pools.new) < newAnswerOpeningProb(room) * (1 - 1e-9)) belowOpeningPrice++
         checked++
       }
     }
@@ -937,8 +876,7 @@ describe('addAnswerToCpmmMulti2Pools, refusing', () => {
 
     const pools = { cause: 'pools' }
     const sound = { a0: poolAt(0.7, 0.5, 3000), other: poolAt(0.3, 0.5, 100) }
-    for (const fee of [NaN, Infinity])
-      expect(split(sound, fee)).toEqual({ refusal: pools })
+    for (const fee of [NaN, Infinity]) expect(split(sound, fee)).toEqual({ refusal: pools })
     for (const side of [0, -1, NaN, Infinity])
       for (const id of ['a0', 'other']) {
         const drained = {
@@ -969,8 +907,7 @@ describe('addAnswerToCpmmMulti2Pools, refusing', () => {
     expect(prob(prior.new)).toBeGreaterThan(0.028)
     const { pools } = split(before, 25)
     expect(
-      pools === undefined ||
-        prob(pools.new) <= newAnswerOpeningProb(0.005) * (1 + 1e-12)
+      pools === undefined || prob(pools.new) <= newAnswerOpeningProb(0.005) * (1 + 1e-12)
     ).toBe(true)
   })
 
@@ -1020,14 +957,12 @@ describe('addAnswerToCpmmMulti2Pools, refusing', () => {
       const noise = () => Math.round((rand() - 0.5) * 8) * ulp(side)
       const pool = { YES: side + noise(), NO: side + noise() }
       before.other = { pool, p: pForProbability(pool, room) }
-      if (Object.values(before).some(({ p }) => !(p >= 0.01 && p <= 0.99)))
-        continue
+      if (Object.values(before).some(({ p }) => !(p >= 0.01 && p <= 0.99))) continue
       for (const fee of feeTiers) {
         states++
         if (pool.NO > pool.YES) noHeavy++
         const { refusal } = split(before, fee)
-        if (refusal?.cause === 'precision')
-          refused.push(`fee ${fee} ${JSON.stringify(before)}`)
+        if (refusal?.cause === 'precision') refused.push(`fee ${fee} ${JSON.stringify(before)}`)
       }
     }
     expect(states).toBeGreaterThan(5000)
@@ -1087,11 +1022,7 @@ describe('addAnswerToCpmmMulti2Pools, refusing', () => {
 
 // An addable market opened at `answerProbs`, or with `listed` answers at an
 // even split when they're left out.
-const openAddable = (
-  answerProbs: number[] | undefined,
-  ante: number,
-  listed: number
-) => {
+const openAddable = (answerProbs: number[] | undefined, ante: number, listed: number) => {
   const contract = getNewContract({
     id: 'c',
     slug: 'c',
@@ -1122,12 +1053,7 @@ const openAddable = (
 }
 
 const toPools = (answers: Answer[]): Pools =>
-  Object.fromEntries(
-    answers.map((a) => [
-      a.id,
-      { pool: { YES: a.poolYes, NO: a.poolNo }, p: a.p },
-    ])
-  )
+  Object.fromEntries(answers.map((a) => [a.id, { pool: { YES: a.poolYes, NO: a.poolNo }, p: a.p }]))
 
 describe('addAnswerToCpmmMulti2Pools on markets as trading leaves them', () => {
   // Markets opened by creation and taken wherever its own functions take
@@ -1186,8 +1112,7 @@ describe('addAnswerToCpmmMulti2Pools on markets as trading leaves them', () => {
               }
             : a
         })
-        if (next.some((a) => isDrainedPool({ YES: a.poolYes, NO: a.poolNo })))
-          return false
+        if (next.some((a) => isDrainedPool({ YES: a.poolYes, NO: a.poolNo }))) return false
         answers = next
         return true
       }
@@ -1274,15 +1199,12 @@ describe('addAnswerToCpmmMulti2Pools on markets as trading leaves them', () => {
           // The new answer sold down, and the favourite bought back up.
           if (rand() < 0.8) buy(answers.length - 2, 'NO', amount / 10)
           if (rand() < 0.8) buy(favourite, 'YES', 50 * ante)
-        } else if (u < 0.85)
-          buy(answers.length - 1, rand() < 0.7 ? 'NO' : 'YES', amount)
+        } else if (u < 0.85) buy(answers.length - 1, rand() < 0.7 ? 'NO' : 'YES', amount)
         else if (u < 0.92) {
           const pools = toPools(answers)
           if (canDeployCpmmMulti2Liquidity(pools)) {
             const subsidy = logUniform(10, 2 * ante)
-            answers = answers.map(
-              withPools(addCpmmMultiLiquidityAnswersSumToOneV2(pools, subsidy))
-            )
+            answers = answers.map(withPools(addCpmmMultiLiquidityAnswersSumToOneV2(pools, subsidy)))
             liquidity += subsidy
           }
         } else {
@@ -1303,10 +1225,7 @@ describe('addAnswerToCpmmMulti2Pools on markets as trading leaves them', () => {
           }
         }
         if (rand() < 0.2)
-          visit(
-            toPools(answers),
-            getAnswerCostFromLiquidity(liquidity, answers.length)
-          )
+          visit(toPools(answers), getAnswerCostFromLiquidity(liquidity, answers.length))
       }
     }
   }
@@ -1319,10 +1238,8 @@ describe('addAnswerToCpmmMulti2Pools on markets as trading leaves them', () => {
     tradedMarkets(22, 60, (before, fee) => {
       states++
       const listed = listedIn(before)
-      if (listed.some((id) => before[id].p <= MIN_CPMM_PROB * (1 + 1e-9)))
-        atFloor++
-      if (listed.some((id) => prob(before[id]) > MAX_CPMM_PROB + 1e-6))
-        pastTheBand++
+      if (listed.some((id) => before[id].p <= MIN_CPMM_PROB * (1 + 1e-9))) atFloor++
+      if (listed.some((id) => prob(before[id]) > MAX_CPMM_PROB + 1e-6)) pastTheBand++
       // Trading leaves every p in band.
       for (const { p } of Object.values(before))
         if (!(p >= MIN_CPMM_PROB - 1e-12 && p <= MAX_CPMM_PROB + 1e-12))
@@ -1332,9 +1249,7 @@ describe('addAnswerToCpmmMulti2Pools on markets as trading leaves them', () => {
       else
         broken.push(
           ...brokenInvariants(before, pools, fee),
-          ...(before.other.pool.YES >= before.other.pool.NO
-            ? brokenPrices(before, pools)
-            : [])
+          ...(before.other.pool.YES >= before.other.pool.NO ? brokenPrices(before, pools) : [])
         )
     })
     expect(broken).toEqual([])

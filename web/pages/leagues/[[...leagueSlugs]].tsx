@@ -6,10 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
-import {
-  formatTime,
-  getCountdownStringHoursMinutes,
-} from 'client-common/lib/time'
+import { formatTime, getCountdownStringHoursMinutes } from 'client-common/lib/time'
 import { APIResponse } from 'common/api/schema'
 import {
   DIVISION_NAMES,
@@ -51,10 +48,7 @@ import { getLeagueRows } from 'web/lib/api/leagues'
 export const getServerSideProps = withServerApi(async (ctx, api) => {
   const leagueSlugs = ctx.params?.leagueSlugs
   const seasonParam = Array.isArray(leagueSlugs) ? leagueSlugs[0] : undefined
-  const season =
-    seasonParam && !isNaN(parseInt(seasonParam))
-      ? parseInt(seasonParam)
-      : undefined
+  const season = seasonParam && !isNaN(parseInt(seasonParam)) ? parseInt(seasonParam) : undefined
   const [currentSeasonInfo, seasonInfo] = await Promise.all([
     api('get-season-info', {}),
     season ? api('get-season-info', { season }) : undefined,
@@ -77,10 +71,7 @@ export default function Leagues(props: LeaguesProps) {
   const user = useUser()
   const isMobile = useIsMobile()
 
-  const [rows, setRows] = usePersistentInMemoryState<league_user_info[]>(
-    [],
-    'league-rows'
-  )
+  const [rows, setRows] = usePersistentInMemoryState<league_user_info[]>([], 'league-rows')
 
   const rowsBySeason = useMemo(() => groupBy(rows, 'season'), [rows])
   const seasonInfo = initialSeasonInfo ?? currentSeasonInfo
@@ -95,9 +86,7 @@ export default function Leagues(props: LeaguesProps) {
   const [season, setSeason] = useState<number>(seasonInfo?.season ?? 1)
   useEffect(() => {
     getLeagueRows(season).then((rows) => {
-      setRows((currRows) =>
-        currRows.filter((r) => r.season !== season).concat(rows)
-      )
+      setRows((currRows) => currRows.filter((r) => r.season !== season).concat(rows))
     })
   }, [season])
 
@@ -105,13 +94,8 @@ export default function Leagues(props: LeaguesProps) {
   const seasonLoaded = seasonRows.length > 0
 
   const cohorts = groupBy(seasonRows, 'cohort')
-  const cohortNames = sortBy(Object.keys(cohorts), (cohort) =>
-    cohort.toLowerCase()
-  )
-  const divisionToCohorts = groupBy(
-    cohortNames,
-    (cohort) => cohorts[cohort][0].division
-  )
+  const cohortNames = sortBy(Object.keys(cohorts), (cohort) => cohort.toLowerCase())
+  const divisionToCohorts = groupBy(cohortNames, (cohort) => cohorts[cohort][0].division)
   const divisions = sortBy(
     Object.keys(divisionToCohorts).map((division) => +division),
     (division) => division
@@ -128,12 +112,8 @@ export default function Leagues(props: LeaguesProps) {
   const defaultDivision = getMaxDivisionBySeason(season)
   const [division, setDivision] = useState<number>(defaultDivision)
   const divisionCohorts = divisionToCohorts[defaultDivision]
-  const [cohort, setCohort] = useState(
-    divisionCohorts ? divisionCohorts[0] : undefined
-  )
-  const [highlightedUserId, setHighlightedUserId] = useState<
-    string | undefined
-  >()
+  const [cohort, setCohort] = useState(divisionCohorts ? divisionCohorts[0] : undefined)
+  const [highlightedUserId, setHighlightedUserId] = useState<string | undefined>()
   const [prizesModalOpen, setPrizesModalOpen] = useState(false)
 
   const { query, isReady, replace } = useRouter()
@@ -155,9 +135,7 @@ export default function Leagues(props: LeaguesProps) {
   }
 
   const onSetDivision = (division: number) => {
-    const userRow = seasonRows.find(
-      (row) => row.user_id === user?.id && row.division === division
-    )
+    const userRow = seasonRows.find((row) => row.user_id === user?.id && row.division === division)
     const cohort = userRow ? userRow.cohort : divisionToCohorts[division][0]
 
     replace(getLeaguePath(season, division, cohort), undefined, {
@@ -189,8 +167,7 @@ export default function Leagues(props: LeaguesProps) {
   const seasonStatus = seasonInfo?.status
   const countdownEnd = getSeasonCountdownEnd(season)
   const { approxEnd: seasonEnd } = getApproximateSeasonDates(season)
-  const closingPeriod =
-    seasonStatus === 'active' && seasonEnd.getTime() < Date.now() + DAY_MS
+  const closingPeriod = seasonStatus === 'active' && seasonEnd.getTime() < Date.now() + DAY_MS
   const randomPeriodEnd = new Date(countdownEnd.getTime() + DAY_MS)
 
   const userRow = seasonRows.find((row) => row.user_id === user?.id)
@@ -198,14 +175,10 @@ export default function Leagues(props: LeaguesProps) {
   const userCohort = userRow?.cohort
 
   const userCohortRows = userRow
-    ? seasonRows.filter(
-        (r) => r.cohort === userRow.cohort && r.division === userRow.division
-      )
+    ? seasonRows.filter((r) => r.cohort === userRow.cohort && r.division === userRow.division)
     : []
 
-  const url = cohort
-    ? `/leagues/${season}/${DIVISION_NAMES[division]}/${cohort}`
-    : `/leagues`
+  const url = cohort ? `/leagues/${season}/${DIVISION_NAMES[division]}/${cohort}` : `/leagues`
 
   return (
     <Page trackPageView={'leagues'}>
@@ -220,10 +193,7 @@ export default function Leagues(props: LeaguesProps) {
         <Col className="gap-1">
           <Row className="items-center justify-between">
             <h1 className="text-primary-700 text-2xl font-semibold">Leagues</h1>
-            <Link
-              href="/leaderboards"
-              className="text-ink-500 hover:text-ink-700 text-sm"
-            >
+            <Link href="/leaderboards" className="text-ink-500 hover:text-ink-700 text-sm">
               All-time leaderboard →
             </Link>
           </Row>
@@ -259,17 +229,12 @@ export default function Leagues(props: LeaguesProps) {
                   </span>
                 </span>
               ) : seasonStatus === 'complete' ? (
-                <span className="text-ink-600 text-sm">
-                  Ended {formatTime(seasonEnd)}
-                </span>
+                <span className="text-ink-600 text-sm">Ended {formatTime(seasonEnd)}</span>
               ) : (
                 <span className="text-ink-600 text-sm">
                   Ends in{' '}
                   <InfoTooltip text="Once the countdown ends, leaderboards freeze at a random time in the following 24h.">
-                    <Countdown
-                      className="font-mono text-sm font-medium"
-                      endDate={countdownEnd}
-                    />
+                    <Countdown className="font-mono text-sm font-medium" endDate={countdownEnd} />
                   </InfoTooltip>
                 </span>
               )}
@@ -427,16 +392,18 @@ function UserLeagueStatus(props: {
 
   const { division, cohort, rank, mana_earned } = userRow
 
-  const { demotion, promotion, doublePromotion } =
-    getDemotionAndPromotionCountBySeason(season, division, cohortSize)
+  const { demotion, promotion, doublePromotion } = getDemotionAndPromotionCountBySeason(
+    season,
+    division,
+    cohortSize
+  )
 
   const nextDivision = DIVISION_NAMES[division + 1]
   const nextNextDivision = DIVISION_NAMES[division + 2]
   const prevDivision = DIVISION_NAMES[Math.max(division - 1, 1)]
   const currentDivision = DIVISION_NAMES[division]
 
-  const divisionStyle =
-    DIVISION_CARD_STYLES[division] ?? DIVISION_CARD_STYLES[1]
+  const divisionStyle = DIVISION_CARD_STYLES[division] ?? DIVISION_CARD_STYLES[1]
 
   const getZone = () => {
     if (rank <= doublePromotion && nextNextDivision)
@@ -506,8 +473,8 @@ function UserLeagueStatus(props: {
               mana_earned > 0
                 ? 'text-teal-600'
                 : mana_earned < 0
-                ? 'text-scarlet-500'
-                : 'text-ink-500'
+                  ? 'text-scarlet-500'
+                  : 'text-ink-500'
             )}
           >
             {mana_earned > 0 ? '+' : ''}
@@ -532,12 +499,11 @@ function LeaguesInnerPage(props: {
 }) {
   const { seasonRows, season, division, cohort, highlightedUserId } = props
   const cohorts = groupBy(seasonRows, 'cohort')
-  const { demotion, promotion, doublePromotion } =
-    getDemotionAndPromotionCountBySeason(
-      season,
-      division,
-      cohorts[cohort]?.length ?? 0
-    )
+  const { demotion, promotion, doublePromotion } = getDemotionAndPromotionCountBySeason(
+    season,
+    division,
+    cohorts[cohort]?.length ?? 0
+  )
 
   return (
     <QueryUncontrolledTabs

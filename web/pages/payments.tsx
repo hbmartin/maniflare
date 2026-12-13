@@ -1,9 +1,6 @@
 import { Page } from 'web/components/layout/page'
 import { ManaPayTxn } from 'common/txn'
-import {
-  useAllManaPayments,
-  useManaPayments,
-} from 'web/hooks/use-mana-payments'
+import { useAllManaPayments, useManaPayments } from 'web/hooks/use-mana-payments'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
@@ -87,9 +84,7 @@ export const PaymentsContent = (props: {
 }) => {
   const { payments, forUser, refresh } = props
   const user = useUser()
-  const users = useUsers(
-    uniq(payments.map((payment) => [payment.fromId, payment.toId]).flat())
-  )
+  const users = useUsers(uniq(payments.map((payment) => [payment.fromId, payment.toId]).flat()))
 
   const [showPayModal, setShowPayModal] = useState(false)
   const [showQRModal, setShowQRModal] = useState(false)
@@ -97,8 +92,7 @@ export const PaymentsContent = (props: {
   const router = useRouter()
   const { a, msg } = router.query
   // ios adds a query param that breaks the message.
-  const defaultMessage =
-    msg && (msg as string).replace(/\?nativePlatform=ios/g, '')
+  const defaultMessage = msg && (msg as string).replace(/\?nativePlatform=ios/g, '')
 
   useEffect(() => {
     if (router.isReady) setShowPayModal(a != undefined)
@@ -131,24 +125,14 @@ export const PaymentsContent = (props: {
       {payments.length === 0 ? (
         <EmptyPaymentsState />
       ) : (
-        <PaymentCards
-          payments={payments}
-          users={filterDefined(users ?? [])}
-          forUser={forUser}
-        />
+        <PaymentCards payments={payments} users={filterDefined(users ?? [])} forUser={forUser} />
       )}
 
       {user && (
         <>
           {router.isReady && (
             <PaymentsModal
-              toUser={
-                forUser
-                  ? forUser.id === user.id
-                    ? undefined
-                    : forUser
-                  : undefined
-              }
+              toUser={forUser ? (forUser.id === user.id ? undefined : forUser) : undefined}
               fromUser={user}
               show={showPayModal}
               setShow={setShowPayModal}
@@ -156,11 +140,7 @@ export const PaymentsContent = (props: {
               defaultAmount={typeof a === 'string' ? parseInt(a) : undefined}
             />
           )}
-          <QRModal
-            user={forUser ?? user}
-            show={showQRModal}
-            setShow={setShowQRModal}
-          />
+          <QRModal user={forUser ?? user} show={showQRModal} setShow={setShowQRModal} />
         </>
       )}
     </Col>
@@ -173,9 +153,7 @@ const EmptyPaymentsState = () => (
       <PaperAirplaneIcon className="text-ink-400 h-6 w-6 rotate-45" />
     </div>
     <span className="text-ink-700 font-medium">No payments yet</span>
-    <span className="text-ink-500 mt-1 text-sm">
-      Send mana to another user to get started
-    </span>
+    <span className="text-ink-500 mt-1 text-sm">Send mana to another user to get started</span>
   </Col>
 )
 
@@ -224,15 +202,8 @@ const PaymentRow = (props: {
   isFine: boolean
   hasUserContext: boolean
 }) => {
-  const {
-    payment,
-    fromUser,
-    toUser,
-    isSentByUser,
-    decreasedBalance,
-    isFine,
-    hasUserContext,
-  } = props
+  const { payment, fromUser, toUser, isSentByUser, decreasedBalance, isFine, hasUserContext } =
+    props
 
   if (!fromUser || !toUser) {
     return (
@@ -246,11 +217,7 @@ const PaymentRow = (props: {
     )
   }
 
-  const displayUser = hasUserContext
-    ? isSentByUser
-      ? toUser
-      : fromUser
-    : fromUser
+  const displayUser = hasUserContext ? (isSentByUser ? toUser : fromUser) : fromUser
   const amountDisplay = formatWithToken({
     amount: Math.abs(payment.amount),
     token: payment.token,
@@ -261,11 +228,7 @@ const PaymentRow = (props: {
       {/* Direction indicator + Avatar */}
       <div className="relative flex-shrink-0">
         <UserHovercard userId={displayUser.id}>
-          <Avatar
-            avatarUrl={displayUser.avatarUrl}
-            username={displayUser.username}
-            size="md"
-          />
+          <Avatar avatarUrl={displayUser.avatarUrl} username={displayUser.username} size="md" />
         </UserHovercard>
         {/* Direction badge - only show when viewing own profile */}
         {hasUserContext && (
@@ -292,9 +255,7 @@ const PaymentRow = (props: {
           <UserHovercard userId={fromUser.id}>
             <UserLink user={fromUser} className="font-medium" />
           </UserHovercard>
-          <span className="text-ink-500 text-sm">
-            {isFine ? 'fined' : 'paid'}
-          </span>
+          <span className="text-ink-500 text-sm">{isFine ? 'fined' : 'paid'}</span>
           <UserHovercard userId={toUser.id}>
             <UserLink user={toUser} className="font-medium" />
           </UserHovercard>
@@ -316,8 +277,8 @@ const PaymentRow = (props: {
           !hasUserContext || payment.fromId === payment.toId
             ? 'text-ink-700'
             : decreasedBalance
-            ? 'text-scarlet-600 dark:text-scarlet-400'
-            : 'text-teal-600 dark:text-teal-400'
+              ? 'text-scarlet-600 dark:text-scarlet-400'
+              : 'text-teal-600 dark:text-teal-400'
         )}
       >
         {hasUserContext && (decreasedBalance ? '-' : '+')}
@@ -360,8 +321,7 @@ export const PaymentsModal = (props: {
     if (toUser) setToUsers([toUser])
   }, [toUser])
 
-  const canSubmit =
-    canSend && amount && (amount >= 10 || isAdmin) && toUsers.length > 0
+  const canSubmit = canSend && amount && (amount >= 10 || isAdmin) && toUsers.length > 0
 
   return (
     <Modal open={show} setOpen={setShow} size="sm">
@@ -370,9 +330,7 @@ export const PaymentsModal = (props: {
         <div className="from-primary-600 to-primary-500 bg-gradient-to-r px-6 py-5">
           <div>
             <h2 className="text-lg font-semibold text-white">Send Mana</h2>
-            <p className="text-sm text-white/70">
-              Transfer mana to another user
-            </p>
+            <p className="text-sm text-white/70">Transfer mana to another user</p>
           </div>
         </div>
 
@@ -390,14 +348,8 @@ export const PaymentsModal = (props: {
             {toUser && !removedToUser ? (
               <div className="border-ink-200 dark:border-ink-300 bg-canvas-50 flex items-center justify-between rounded-lg border px-4 py-3">
                 <Row className="items-center gap-3">
-                  <Avatar
-                    avatarUrl={toUser.avatarUrl}
-                    username={toUser.username}
-                    size="sm"
-                  />
-                  <span className="text-ink-900 font-medium">
-                    @{toUser.username}
-                  </span>
+                  <Avatar avatarUrl={toUser.avatarUrl} username={toUser.username} size="sm" />
+                  <span className="text-ink-900 font-medium">@{toUser.username}</span>
                 </Row>
                 <button
                   onClick={() => {
@@ -423,9 +375,7 @@ export const PaymentsModal = (props: {
             <label className="text-ink-600 text-sm font-medium">
               Amount
               {/* Only admins can send negative or sub-minimum amounts */}
-              {isAdmin && !!amount && amount < 10 && (
-                <ModActionTag admin className="ml-2" />
-              )}
+              {isAdmin && !!amount && amount < 10 && <ModActionTag admin className="ml-2" />}
             </label>
             <AmountInput
               amount={amount}
@@ -441,16 +391,13 @@ export const PaymentsModal = (props: {
                 }
               }}
             />
-            {!isAdmin && (
-              <p className="text-ink-500 text-xs">Minimum: 10 mana</p>
-            )}
+            {!isAdmin && <p className="text-ink-500 text-xs">Minimum: 10 mana</p>}
           </Col>
 
           {/* Message Section */}
           <Col className="gap-2">
             <label className="text-ink-600 text-sm font-medium">
-              Message{' '}
-              <span className="text-ink-400 font-normal">(optional)</span>
+              Message <span className="text-ink-400 font-normal">(optional)</span>
             </label>
             <ExpandingInput
               value={message}
@@ -549,11 +496,7 @@ export const QRModal = (props: {
           </div>
 
           {/* Copy Link */}
-          <CopyLinkRow
-            url={url}
-            eventTrackingName="copy managram page"
-            linkBoxClassName="w-full"
-          />
+          <CopyLinkRow url={url} eventTrackingName="copy managram page" linkBoxClassName="w-full" />
 
           {/* Advanced Options */}
           <details className="group">
@@ -562,10 +505,7 @@ export const QRModal = (props: {
             </summary>
             <Col className="mt-4 gap-4">
               <Col className="gap-2">
-                <label
-                  htmlFor="default-amount"
-                  className="text-ink-600 text-sm font-medium"
-                >
+                <label htmlFor="default-amount" className="text-ink-600 text-sm font-medium">
                   Default Amount
                 </label>
                 <AmountInput
@@ -577,10 +517,7 @@ export const QRModal = (props: {
                 />
               </Col>
               <Col className="gap-2">
-                <label
-                  htmlFor="default-message"
-                  className="text-ink-600 text-sm font-medium"
-                >
+                <label htmlFor="default-message" className="text-ink-600 text-sm font-medium">
                   Default Message
                 </label>
                 <ExpandingInput

@@ -47,14 +47,11 @@ export type TxnBalanceChange = BalanceChange & {
   answerText?: string
 }
 
-export const isBetChange = (
-  change: AnyBalanceChangeType
-): change is BetBalanceChange =>
+export const isBetChange = (change: AnyBalanceChangeType): change is BetBalanceChange =>
   BET_BALANCE_CHANGE_TYPES.includes(change.type as any)
 
-export const isTxnChange = (
-  change: AnyBalanceChangeType
-): change is TxnBalanceChange => !('bet' in change)
+export const isTxnChange = (change: AnyBalanceChangeType): change is TxnBalanceChange =>
+  !('bet' in change)
 
 export const BALANCE_CHANGE_TYPE_LABELS: Record<
   (typeof BET_BALANCE_CHANGE_TYPES)[number] | AnyTxnCategory,

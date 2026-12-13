@@ -1,25 +1,12 @@
 import { APIError, type APIHandler } from './helpers/endpoint'
 
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import { buildArray } from 'common/util/array'
-import {
-  from,
-  limit,
-  orderBy,
-  renderSql,
-  select,
-  where,
-} from 'shared/supabase/sql-builder'
+import { from, limit, orderBy, renderSql, select, where } from 'shared/supabase/sql-builder'
 import { ValidatedAPIParams } from 'common/api/schema'
 import { convertContractMetric } from 'common/db/convert'
 
-export const getPositions: APIHandler<'market/:id/positions'> = async (
-  props,
-  _
-) => {
+export const getPositions: APIHandler<'market/:id/positions'> = async (props, _) => {
   const { id: contractId } = props
 
   if (contractId === 'U3zLgOZkGUE7cvG98961') {
@@ -35,16 +22,7 @@ const getOrderedContractMetricRowsForContractId = async (
   contractId: string,
   options: ValidatedAPIParams<'market/:id/positions'>
 ) => {
-  const {
-    userId,
-    userIds,
-    top,
-    bottom,
-    offset,
-    answerId,
-    order = 'profit',
-    summaryOnly,
-  } = options
+  const { userId, userIds, top, bottom, offset, answerId, order = 'profit', summaryOnly } = options
   if (answerId && summaryOnly) {
     throw new APIError(400, 'Cannot use both answerId and summaryOnly')
   }
@@ -63,8 +41,7 @@ const getOrderedContractMetricRowsForContractId = async (
     return pg.map(renderSql(...sharedConditions), [], convertContractMetric)
   }
   // SQLite needs a limit for an offset; -1 is none.
-  const page = (n: number | undefined) =>
-    (n !== undefined || offset > 0) && limit(n ?? -1, offset)
+  const page = (n: number | undefined) => (n !== undefined || offset > 0) && limit(n ?? -1, offset)
 
   const query1 = renderSql(
     ...sharedConditions,

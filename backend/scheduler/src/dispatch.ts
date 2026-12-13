@@ -17,10 +17,7 @@ import { JOB_FUNCTIONS } from './registry'
  * The cron trigger's minute: starts every job due at `scheduledTime`. Inline
  * jobs run here, side by side; Workflow jobs are handed to their Workflow.
  */
-export async function dispatchScheduled(
-  scheduledTime: number,
-  invocationDeadlineAt: number
-) {
+export async function dispatchScheduled(scheduledTime: number, invocationDeadlineAt: number) {
   const { env } = getContext()
   const due = dueJobs(scheduledTime, instanceTimezone())
   await Promise.all(

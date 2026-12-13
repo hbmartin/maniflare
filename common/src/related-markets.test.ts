@@ -1,15 +1,10 @@
 import { describe, it, expect } from 'vitest'
 
-import {
-  isEligibleRelatedMarket,
-  materializeEligibleRelatedMarkets,
-} from './related-markets'
+import { isEligibleRelatedMarket, materializeEligibleRelatedMarkets } from './related-markets'
 
 const NOW = 1_000
 
-const candidate = (
-  overrides: Partial<Parameters<typeof isEligibleRelatedMarket>[0]> = {}
-) => ({
+const candidate = (overrides: Partial<Parameters<typeof isEligibleRelatedMarket>[0]> = {}) => ({
   closeTime: NOW + 1,
   deleted: false,
   isResolved: false,
@@ -32,9 +27,7 @@ describe('isEligibleRelatedMarket', () => {
   })
 
   it('rejects a market with no close time', () => {
-    expect(
-      isEligibleRelatedMarket(candidate({ closeTime: undefined }), NOW)
-    ).toBe(false)
+    expect(isEligibleRelatedMarket(candidate({ closeTime: undefined }), NOW)).toBe(false)
   })
 })
 

@@ -16,11 +16,7 @@ vi.mock('shared/supabase/init', async (importOriginal) => {
 import { API } from 'common/api/schema'
 import { as } from 'shared/db/format'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import { getUser } from 'shared/utils'
 import { FieldVal, updateDataQuery } from './utils'
 import { blockUser, unblockUser } from 'api/block-user'
@@ -116,13 +112,10 @@ describe('FieldVal', () => {
     else expectSingleStatement(write())
   })
 
-  it.each([NaN, Infinity, -Infinity, '1; select 1' as any])(
-    'increment rejects %s',
-    (n) => {
-      expect(() => FieldVal.increment(n)).toThrow()
-      expect(() => FieldVal.incrementFromZero(n)).toThrow()
-    }
-  )
+  it.each([NaN, Infinity, -Infinity, '1; select 1' as any])('increment rejects %s', (n) => {
+    expect(() => FieldVal.increment(n)).toThrow()
+    expect(() => FieldVal.incrementFromZero(n)).toThrow()
+  })
 })
 
 describe('route id validation', () => {
@@ -135,9 +128,7 @@ describe('route id validation', () => {
 
   it.each(routes)('%s accepts real ids', (route, field) => {
     const props = API[route].props
-    expect(
-      props.safeParse({ [field]: 'TmnWR9E6lAYtlJa9lvXdwP47rPR2' }).success
-    ).toBe(true)
+    expect(props.safeParse({ [field]: 'TmnWR9E6lAYtlJa9lvXdwP47rPR2' }).success).toBe(true)
     expect(props.safeParse({ [field]: 'aB3_x-9Qz' }).success).toBe(true)
   })
 
@@ -157,15 +148,13 @@ describeSqlite('handlers against SQLite', () => {
   let t: TestDatabase
 
   const dataOf = (id: string) => {
-    const row = t.sqlite
-      .prepare('select data from private_users where id = ?')
-      .get(id) as { data: string }
+    const row = t.sqlite.prepare('select data from private_users where id = ?').get(id) as {
+      data: string
+    }
     return JSON.parse(row.data)
   }
   const setData = (id: string, data: unknown) =>
-    t.sqlite
-      .prepare('update private_users set data = ? where id = ?')
-      .all(JSON.stringify(data), id)
+    t.sqlite.prepare('update private_users set data = ? where id = ?').all(JSON.stringify(data), id)
 
   beforeEach(() => {
     t = testDatabase()
@@ -182,9 +171,7 @@ describeSqlite('handlers against SQLite', () => {
   })
 
   afterEach(() => {
-    expect(
-      t.query(`select name from sqlite_master where name = 'canary'`)
-    ).toHaveLength(1)
+    expect(t.query(`select name from sqlite_master where name = 'canary'`)).toHaveLength(1)
     t.calls.flat().forEach(expectSingleStatement)
   })
 
@@ -233,19 +220,16 @@ describeSqlite('handlers against SQLite', () => {
 
   it('blockUser 404s for a user that does not exist', async () => {
     vi.mocked(getUser).mockResolvedValue(null)
-    await expect(
-      (blockUser as Handler)({ id: 'nobody' }, { uid: 'me' })
-    ).rejects.toMatchObject({ code: 404 })
+    await expect((blockUser as Handler)({ id: 'nobody' }, { uid: 'me' })).rejects.toMatchObject({
+      code: 404,
+    })
     expect(t.calls).toEqual([])
   })
 
   it('update-notif-settings rejects unknown preference types', async () => {
     for (const type of HOSTILE.concat(['not_a_preference', '__proto__'])) {
       await expect(
-        (updateNotifSettings as Handler)(
-          { type, medium: 'email', enabled: true },
-          { uid: 'me' }
-        )
+        (updateNotifSettings as Handler)({ type, medium: 'email', enabled: true }, { uid: 'me' })
       ).rejects.toMatchObject({ code: 400 })
     }
     expect(t.calls).toEqual([])
@@ -257,10 +241,7 @@ describeSqlite('handlers against SQLite', () => {
       { type: 'tagged_user', medium: 'browser', enabled: true },
       { uid: 'me' }
     )
-    expect(dataOf('me').notificationPreferences.tagged_user).toEqual([
-      'email',
-      'browser',
-    ])
+    expect(dataOf('me').notificationPreferences.tagged_user).toEqual(['email', 'browser'])
   })
 
   it('update-notif-settings writes a first preference', async () => {
@@ -269,9 +250,7 @@ describeSqlite('handlers against SQLite', () => {
       { type: 'tagged_user', medium: 'browser', enabled: true },
       { uid: 'me' }
     )
-    expect(dataOf('me').notificationPreferences.tagged_user).toContain(
-      'browser'
-    )
+    expect(dataOf('me').notificationPreferences.tagged_user).toContain('browser')
   })
 
   it('update-notif-settings keeps a toggle made between its read and write', async () => {

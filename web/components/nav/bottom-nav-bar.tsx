@@ -7,11 +7,7 @@ import {
   TransitionChild,
 } from '@headlessui/react'
 import { SearchIcon, UserCircleIcon } from '@heroicons/react/outline'
-import {
-  MenuAlt3Icon,
-  UserCircleIcon as UserCircleIconSolid,
-  XIcon,
-} from '@heroicons/react/solid'
+import { MenuAlt3Icon, UserCircleIcon as UserCircleIconSolid, XIcon } from '@heroicons/react/solid'
 import clsx from 'clsx'
 import { User } from 'common/user'
 import Link from 'next/link'
@@ -104,8 +100,8 @@ export function BottomNavBar(props: { showInvites: boolean }) {
   const navigationOptions = user
     ? getNavigation(user)
     : user === null
-    ? signedOutNavigation
-    : pendingNavigation
+      ? signedOutNavigation
+      : pendingNavigation
 
   return (
     <nav
@@ -113,10 +109,7 @@ export function BottomNavBar(props: { showInvites: boolean }) {
       className="border-ink-100/30 dark:border-ink-300 text-ink-700 bg-canvas-0 fixed inset-x-0 bottom-0 z-50 flex select-none items-center justify-between border-t text-xs lg:hidden"
     >
       {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops list semantics from list-style: none lists */}
-      <ul
-        role="list"
-        className="m-0 flex w-full list-none items-center justify-between p-0"
-      >
+      <ul role="list" className="m-0 flex w-full list-none items-center justify-between p-0">
         {navigationOptions.map((item) => (
           <li key={item.name} className="flex-1">
             <NavBarItem
@@ -133,11 +126,7 @@ export function BottomNavBar(props: { showInvites: boolean }) {
               type="button"
               aria-label="More menu"
               aria-expanded={sidebarOpen}
-              className={clsx(
-                itemClass,
-                'relative',
-                sidebarOpen ? selectedItemClass : ''
-              )}
+              className={clsx(itemClass, 'relative', sidebarOpen ? selectedItemClass : '')}
               onClick={() => setSidebarOpen(true)}
             >
               <MenuAlt3Icon className={iconClassName} aria-hidden="true" />
@@ -190,12 +179,7 @@ function NavBarItem(props: {
         onTouchEnd={() => setTouched(false)}
       >
         <Col className="relative mx-auto h-full w-full items-center">
-          <div
-            className={clsx(
-              'rounded-full',
-              isOnUserProfile && 'ring-2 ring-violet-600'
-            )}
-          >
+          <div className={clsx('rounded-full', isOnUserProfile && 'ring-2 ring-violet-600')}>
             <Avatar size="sm" avatarUrl={user.avatarUrl} noLink />
           </div>
           <Row className="mt-0.5 gap-1">
@@ -216,12 +200,7 @@ function NavBarItem(props: {
     return (
       <button
         type="button"
-        className={clsx(
-          itemClass,
-          touched && touchItemClass,
-          className,
-          item.itemClassName
-        )}
+        className={clsx(itemClass, touched && touchItemClass, className, item.itemClassName)}
         onClick={() => {
           track()
           item.onClick?.()
@@ -229,9 +208,7 @@ function NavBarItem(props: {
         onTouchStart={() => setTouched(true)}
         onTouchEnd={() => setTouched(false)}
       >
-        {item.icon && (
-          <item.icon className={clsx(iconClassName, item.iconClassName)} />
-        )}
+        {item.icon && <item.icon className={clsx(iconClassName, item.iconClassName)} />}
         {children}
         <NavItemLabel name={item.name} subLabel={item.subLabel} />
       </button>
@@ -243,8 +220,7 @@ function NavBarItem(props: {
   const isCurrentPage = currentBasePath === itemPath
 
   // Use solid icon if available and page is active
-  const IconComponent =
-    isCurrentPage && item.solidIcon ? item.solidIcon : item.icon
+  const IconComponent = isCurrentPage && item.solidIcon ? item.solidIcon : item.icon
 
   return (
     <Link
@@ -261,9 +237,7 @@ function NavBarItem(props: {
       onTouchStart={() => setTouched(true)}
       onTouchEnd={() => setTouched(false)}
     >
-      {IconComponent && (
-        <IconComponent className={clsx(iconClassName, item.iconClassName)} />
-      )}
+      {IconComponent && <IconComponent className={clsx(iconClassName, item.iconClassName)} />}
       {children}
       <NavItemLabel name={item.name} subLabel={item.subLabel} />
     </Link>
@@ -275,9 +249,7 @@ function NavItemLabel(props: { name: string; subLabel?: string }) {
   return (
     <span className="whitespace-nowrap">
       {name}
-      {subLabel && (
-        <span className="hidden min-[360px]:inline">&nbsp;{subLabel}</span>
-      )}
+      {subLabel && <span className="hidden min-[360px]:inline">&nbsp;{subLabel}</span>}
     </span>
   )
 }
@@ -292,11 +264,7 @@ export function MobileSidebar(props: {
   return (
     <div>
       <Transition show={sidebarOpen} as={Fragment}>
-        <Dialog
-          as="div"
-          className="fixed inset-0 z-50 flex justify-end"
-          onClose={setSidebarOpen}
-        >
+        <Dialog as="div" className="fixed inset-0 z-50 flex justify-end" onClose={setSidebarOpen}>
           <TransitionChild
             as={Fragment}
             enter="transition-opacity ease-linear duration-300"
@@ -319,11 +287,7 @@ export function MobileSidebar(props: {
             leaveTo="translate-x-full"
           >
             <DialogPanel className="bg-canvas-0 relative w-full max-w-xs">
-              <Sidebar
-                className="mx-2 overflow-y-auto"
-                isMobile
-                showInvites={showInvites}
-              />
+              <Sidebar className="mx-2 overflow-y-auto" isMobile showInvites={showInvites} />
               <CloseButton className="hover:text-primary-600 focus:text-primary-600 text-ink-500 absolute left-0 top-0 z-50 -translate-x-full outline-none">
                 <XIcon className="m-2 h-8 w-8" />
               </CloseButton>

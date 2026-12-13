@@ -1,9 +1,5 @@
 import { Contract } from 'common/contract'
-import {
-  GroupResponse,
-  UNRANKED_GROUP_ID,
-  UNSUBSIDIZED_GROUP_ID,
-} from 'common/group'
+import { GroupResponse, UNRANKED_GROUP_ID, UNSUBSIDIZED_GROUP_ID } from 'common/group'
 import { SupabaseDirectClient } from './supabase/init'
 import { recordContractEdit } from 'shared/record-contract-edit'
 import { trackPublicEvent } from 'shared/analytics'
@@ -28,11 +24,7 @@ export async function addGroupToContract(
   // breaking blocked-topic filtering.
   let slug = group.slug
   if (!slug) {
-    slug = await pg.one(
-      `select slug from groups where id = $1`,
-      [group.id],
-      (r) => r.slug
-    )
+    slug = await pg.one(`select slug from groups where id = $1`, [group.id], (r) => r.slug)
   }
   const linked = `select 1 from group_contracts
     where contract_id = $1 and group_id = $2`
@@ -48,10 +40,10 @@ export async function addGroupToContract(
   // when creating a market in the write coordinator.
   await pg.txIf(async (tx) => {
     tx.assert(linked, [contract.id, group.id])
-    await tx.none(
-      `insert into group_contracts (contract_id, group_id) values ($1, $2)`,
-      [contract.id, group.id]
-    )
+    await tx.none(`insert into group_contracts (contract_id, group_id) values ($1, $2)`, [
+      contract.id,
+      group.id,
+    ])
     await updateData(tx, 'contracts', 'id', {
       id: contract.id,
       groupSlugs: FieldVal.arrayConcat(slug),
@@ -80,10 +72,10 @@ export async function removeGroupFromContract(
   userId: string
 ) {
   await pg.txIf(async (tx) => {
-    await tx.none(
-      `delete from group_contracts where contract_id = $1 and group_id = $2`,
-      [contract.id, group.id]
-    )
+    await tx.none(`delete from group_contracts where contract_id = $1 and group_id = $2`, [
+      contract.id,
+      group.id,
+    ])
     await updateData(tx, 'contracts', 'id', {
       id: contract.id,
       groupSlugs: FieldVal.arrayRemove(group.slug),
@@ -93,8 +85,7 @@ export async function removeGroupFromContract(
     })
     await stageTopicRevision(tx, pg, contract.id)
   })
-  if (group.id === UNRANKED_GROUP_ID)
-    await recordContractEdit(contract, userId, ['isRanked'])
+  if (group.id === UNRANKED_GROUP_ID) await recordContractEdit(contract, userId, ['isRanked'])
   if (group.id === UNSUBSIDIZED_GROUP_ID)
     await recordContractEdit(contract, userId, ['isSubsidized'])
   await trackPublicEvent(userId, 'remove market from topic', {
@@ -117,8 +108,7 @@ export function canUserAddGroupToMarket(props: {
   const trustworthy = userRole === 'mod'
 
   const isMember = membership != undefined
-  const isAdminOrMod =
-    membership?.role === 'admin' || membership?.role === 'moderator'
+  const isAdminOrMod = membership?.role === 'admin' || membership?.role === 'moderator'
 
   return (
     isManifoldAdmin ||
@@ -130,11 +120,7 @@ export function canUserAddGroupToMarket(props: {
 }
 
 /** Version the stored topic state and publish a snapshot after the commit. */
-async function stageTopicRevision(
-  tx: SupabaseTransaction,
-  pg: SupabaseDirectClient,
-  id: string
-) {
+async function stageTopicRevision(tx: SupabaseTransaction, pg: SupabaseDirectClient, id: string) {
   await tx.none(
     `update contracts set data = json_set(data, '$.groupSlugsRevision',
        coalesce(data ->> '$.groupSlugsRevision', 0) + 1) where id = $1`,
@@ -151,13 +137,8 @@ async function stageTopicRevision(
         )
         .then((row) => {
           if (!row) return
-          const {
-            groupSlugs,
-            groupSlugsRevision,
-            isRanked,
-            isSubsidized,
-            lastUpdatedTime,
-          } = row.data
+          const { groupSlugs, groupSlugsRevision, isRanked, isSubsidized, lastUpdatedTime } =
+            row.data
           broadcastUpdatedContract(row.visibility, {
             id,
             groupSlugs,
@@ -167,9 +148,7 @@ async function stageTopicRevision(
             lastUpdatedTime,
           })
         })
-        .catch((err) =>
-          log.error('Could not publish updated market topics', { id, err })
-        )
+        .catch((err) => log.error('Could not publish updated market topics', { id, err }))
     )
   })
 }

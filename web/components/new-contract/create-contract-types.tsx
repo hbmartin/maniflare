@@ -29,8 +29,7 @@ export const PREDICTIVE_CONTRACT_TYPES = {
     label: 'Multiple Choice',
     value: 'DEPENDENT_MULTIPLE_CHOICE',
     name: 'multiple choice',
-    descriptor:
-      'A multi-choice question where only one option can be selected.',
+    descriptor: 'A multi-choice question where only one option can be selected.',
     example: 'Who will be the next president of the United States?',
     visual: (
       <Col className="text-primary-400 relative my-auto h-12 w-12">
@@ -122,12 +121,10 @@ export const getOutcomeTypeAndSumsToOne = (
   outcomeType: CreateableOutcomeType
   shouldSumToOne: boolean
 } => {
-  const contractType =
-    ALL_CONTRACT_TYPES[value as keyof typeof ALL_CONTRACT_TYPES]
+  const contractType = ALL_CONTRACT_TYPES[value as keyof typeof ALL_CONTRACT_TYPES]
   const outcomeType = contractType.outcomeType
   return {
     outcomeType: outcomeType as CreateableOutcomeType,
-    shouldSumToOne:
-      'shouldSumToOne' in contractType ? contractType.shouldSumToOne : false,
+    shouldSumToOne: 'shouldSumToOne' in contractType ? contractType.shouldSumToOne : false,
   }
 }

@@ -1,16 +1,9 @@
 import { convertUser } from 'common/db/convert'
 import { APIError, APIHandler } from 'api/helpers/endpoint'
 import { APIPath } from 'common/api/schema'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import { UserBan } from 'common/user'
-import {
-  isUserBanned,
-  getUserBanMessage,
-  getBanTypesForAction,
-} from 'common/ban-utils'
+import { isUserBanned, getUserBanMessage, getBanTypesForAction } from 'common/ban-utils'
 import { NOW_MS } from 'shared/db/sql'
 
 // Ban checks for endpoints. (Manifold's in-memory rate limits were here; a

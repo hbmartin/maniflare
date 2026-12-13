@@ -29,16 +29,12 @@ const text =
 const intIn =
   (min: number, max: number): Attr =>
   (v) =>
-    typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max
-      ? v
-      : undefined
+    typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : undefined
 
 /** A link: http(s), a path on this site, or an anchor on the page. */
-const href: Attr = (v) =>
-  isSafeUrl(v, { allowRelative: true }) || isAnchor(v) ? v : undefined
+const href: Attr = (v) => (isSafeUrl(v, { allowRelative: true }) || isAnchor(v) ? v : undefined)
 
-const image: Attr = (v) =>
-  isSafeUrl(v, { allowRelative: true }) ? v : undefined
+const image: Attr = (v) => (isSafeUrl(v, { allowRelative: true }) ? v : undefined)
 
 /**
  * An embed: another site's page only. The sandbox lets an embed run scripts
@@ -47,9 +43,7 @@ const image: Attr = (v) =>
 const embed: Attr = (v) => (isSafeEmbedUrl(v) ? v : undefined)
 
 const frameBorder: Attr = (v) =>
-  typeof v === 'number' || (typeof v === 'string' && /^\d{1,3}$/.test(v))
-    ? v
-    : undefined
+  typeof v === 'number' || (typeof v === 'string' && /^\d{1,3}$/.test(v)) ? v : undefined
 
 const NODES: Record<string, Spec> = {
   doc: {},
@@ -132,18 +126,13 @@ function cleanMarks(marks: unknown) {
     if (!spec) continue
     const attrs = cleanAttrs(spec, mark.attrs)
     if (!attrs) continue
-    kept.push(
-      Object.keys(attrs).length
-        ? { type: mark.type, attrs }
-        : { type: mark.type }
-    )
+    kept.push(Object.keys(attrs).length ? { type: mark.type, attrs } : { type: mark.type })
   }
   return kept
 }
 
 function clean(node: unknown, depth: number): JSONContent | null {
-  if (depth > MAX_DEPTH || !isObject(node) || typeof node.type !== 'string')
-    return null
+  if (depth > MAX_DEPTH || !isObject(node) || typeof node.type !== 'string') return null
   const spec = NODES[node.type]
   if (!spec) return null
   const attrs = cleanAttrs(spec, node.attrs)

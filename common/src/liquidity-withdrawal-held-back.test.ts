@@ -38,11 +38,7 @@ const row = (
   ...extra,
 })
 
-const binary = (
-  pool: { YES: number; NO: number },
-  subsidyPool: number,
-  creatorId: string
-) =>
+const binary = (pool: { YES: number; NO: number }, subsidyPool: number, creatorId: string) =>
   ({
     id: 'm',
     mechanism: 'cpmm-1',
@@ -54,7 +50,7 @@ const binary = (
     p: 0.5,
     subsidyPool,
     totalLiquidity: 0,
-  } as unknown as Contract)
+  }) as unknown as Contract
 
 const linked = (probs: number[], ante: number) =>
   ({
@@ -75,7 +71,7 @@ const linked = (probs: number[], ante: number) =>
       prob: getCpmmProbability({ YES: x.poolYes, NO: x.poolNo }, x.p),
       subsidyPool: 0,
     })),
-  } as unknown as Contract)
+  }) as unknown as Contract
 
 const plan = (
   contract: Contract,
@@ -83,8 +79,11 @@ const plan = (
   request: LiquidityWithdrawalRequest,
   userId: string
 ) => {
-  const result: LiquidityWithdrawalPlan | LiquidityWithdrawalRefusal =
-    getLiquidityWithdrawalPlan({ contract, liquidities, userId }, request, ON)
+  const result: LiquidityWithdrawalPlan | LiquidityWithdrawalRefusal = getLiquidityWithdrawalPlan(
+    { contract, liquidities, userId },
+    request,
+    ON
+  )
   if (!result.ok) throw new Error(`refused: ${result.code}: ${result.message}`)
   return result
 }
@@ -93,14 +92,9 @@ const plan = (
 const expectConsistent = (p: LiquidityWithdrawalPlan) => {
   const { heldBack } = p
   expect(heldBack.inPools + heldBack.inPending).toBeCloseTo(heldBack.total, 9)
-  expect(heldBack.providers.reduce((s, x) => s + x.excess, 0)).toBeCloseTo(
-    heldBack.total,
-    9
-  )
+  expect(heldBack.providers.reduce((s, x) => s + x.excess, 0)).toBeCloseTo(heldBack.total, 9)
   expect(p.amountPlanned + heldBack.total).toBeCloseTo(p.amountBeforeCaps, 9)
-  expect(heldBack.providers.map((x) => x.userId)).toEqual(
-    p.capped.map((x) => x.userId)
-  )
+  expect(heldBack.providers.map((x) => x.userId)).toEqual(p.capped.map((x) => x.userId))
   for (const x of heldBack.providers) {
     const capped = p.capped.find((c) => c.userId === x.userId)!
     expect(x.entitled).toBe(capped.entitled)
@@ -115,12 +109,7 @@ describe('what the caps hold back, as the plan says', () => {
     // 3,000: a share is worth 2. Bob, the creator, asks for 2,400; the
     // house's part, 1,600, is capped at its net of 1,000.
     const rows = [row('house', 1000), row('bob', 1000, { shares: 500 })]
-    const p = plan(
-      binary({ YES: 3000, NO: 3000 }, 0, 'bob'),
-      rows,
-      { amount: 2400 },
-      'bob'
-    )
+    const p = plan(binary({ YES: 3000, NO: 3000 }, 0, 'bob'), rows, { amount: 2400 }, 'bob')
     expect(getLiquiditySharesByUser(rows)).toEqual({ house: 1000, bob: 500 })
     expect(p.burnFraction).toBeCloseTo(0.8, 12)
     expect(p.heldBack.total).toBeCloseTo(600, 9)
@@ -153,12 +142,7 @@ describe('what the caps hold back, as the plan says', () => {
       row('house', 0, { shares: 950 }),
       row('bob', 500),
     ]
-    const p = plan(
-      binary({ YES: 3000, NO: 3000 }, 300, 'house'),
-      rows,
-      { amount: 300 },
-      'house'
-    )
+    const p = plan(binary({ YES: 3000, NO: 3000 }, 300, 'house'), rows, { amount: 300 }, 'house')
     expect(p.poolAmount).toBe(0)
     expect(p.heldBack.total).toBeCloseTo(150, 9)
     expect(p.heldBack.inPools).toBe(0)
@@ -169,12 +153,7 @@ describe('what the caps hold back, as the plan says', () => {
 
   it('is empty when nobody is capped, and the plan took what it asked for', () => {
     const rows = [row('house', 2000, { isAnte: true })]
-    const p = plan(
-      linked([0.5, 0.5], 2000),
-      rows,
-      { allPendingThenPoolsDownTo: 1000 },
-      'house'
-    )
+    const p = plan(linked([0.5, 0.5], 2000), rows, { allPendingThenPoolsDownTo: 1000 }, 'house')
     expect(p.heldBack).toEqual({
       total: 0,
       inPools: 0,

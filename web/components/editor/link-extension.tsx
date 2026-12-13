@@ -19,12 +19,7 @@ const LinkComponent = (props: { href: string; children: ReactNode }) => {
   }
 
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer ugc"
-      className={linkClass}
-    >
+    <a href={href} target="_blank" rel="noopener noreferrer ugc" className={linkClass}>
       <LinkFavicon href={href} />
       {children}
     </a>
@@ -39,11 +34,7 @@ export const DisplayLink = TiptapLink.extend({
     HTMLAttributes.target = isInternal(HTMLAttributes.href) ? '_self' : '_blank'
     delete HTMLAttributes.class // only use our classes (don't duplicate on paste)
 
-    return [
-      'a',
-      mergeAttributes(this.options.HTMLAttributes, HTMLAttributes),
-      0,
-    ]
+    return ['a', mergeAttributes(this.options.HTMLAttributes, HTMLAttributes), 0]
   },
 
   renderReact(attrs: any, children: ReactNode) {
@@ -66,5 +57,4 @@ const safeHref = (href: string | undefined | null): string => {
   return '#'
 }
 
-const isInternal = (href: string) =>
-  isAnchor(href) || isLocalPath(href) || isInstanceUrl(href)
+const isInternal = (href: string) => isAnchor(href) || isLocalPath(href) || isInstanceUrl(href)

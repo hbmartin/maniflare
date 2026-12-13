@@ -1,8 +1,4 @@
-import {
-  MAX_GROUPS_PER_MARKET,
-  UNRANKED_GROUP_ID,
-  UNSUBSIDIZED_GROUP_ID,
-} from 'common/group'
+import { MAX_GROUPS_PER_MARKET, UNRANKED_GROUP_ID, UNSUBSIDIZED_GROUP_ID } from 'common/group'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { from, renderSql, select, where } from 'shared/supabase/sql-builder'
 import {
@@ -27,9 +23,7 @@ export const addOrRemoveTopicFromContract: APIHandler<'market/:contractId/group'
       [auth.uid, groupId]
     )
 
-    const group = await pg.oneOrNone(`select * from groups where id = $1`, [
-      groupId,
-    ])
+    const group = await pg.oneOrNone(`select * from groups where id = $1`, [groupId])
 
     const contract = await getContract(pg, contractId)
 
@@ -51,10 +45,7 @@ export const addOrRemoveTopicFromContract: APIHandler<'market/:contractId/group'
       !isAdmin(auth) &&
       ![UNSUBSIDIZED_GROUP_ID, UNRANKED_GROUP_ID].includes(groupId)
     ) {
-      throw new APIError(
-        403,
-        `A question can only have up to ${MAX_GROUPS_PER_MARKET} topic tags.`
-      )
+      throw new APIError(403, `A question can only have up to ${MAX_GROUPS_PER_MARKET} topic tags.`)
     }
 
     const canUpdate = canUserAddGroupToMarket({

@@ -41,9 +41,7 @@ export const SidebarRelatedContractsList = memo(function (props: {
           />
         ))}
       </Col>
-      {contracts.length > 0 && loadMore && (
-        <LoadMoreUntilNotVisible loadMore={loadMore} />
-      )}
+      {contracts.length > 0 && loadMore && <LoadMoreUntilNotVisible loadMore={loadMore} />}
     </Col>
   )
 })
@@ -56,8 +54,7 @@ export const RelatedContractsGrid = memo(function (props: {
   showOnlyAfterBet?: boolean
   justBet?: boolean
 }) {
-  const { contracts, loadMore, className, showAll, showOnlyAfterBet, justBet } =
-    props
+  const { contracts, loadMore, className, showAll, showOnlyAfterBet, justBet } = props
 
   const [showMore, setShowMore] = useState(showAll ?? false)
   const titleClass = 'text-ink-600 mb-2 text-2xl'
@@ -74,31 +71,22 @@ export const RelatedContractsGrid = memo(function (props: {
       <h2 className={clsx(titleClass)}>People are also trading</h2>
       <Col
         className={clsx(
-          showMore
-            ? 'scrollbar-hide overflow-y-auto scroll-smooth'
-            : 'overflow-hidden',
+          showMore ? 'scrollbar-hide overflow-y-auto scroll-smooth' : 'overflow-hidden',
           showAll ? 'h-full' : showMore ? 'h-[40rem]' : 'max-h-80'
         )}
       >
-        <Masonry
-          breakpointCols={{ default: 1 }}
-          className={clsx('flex w-auto snap-x gap-2')}
-        >
+        <Masonry breakpointCols={{ default: 1 }} className={clsx('flex w-auto snap-x gap-2')}>
           {contracts.map((contract) => (
             <RelatedContractCard
               key={contract.id}
               showGraph={showAll}
               contract={contract}
-              onContractClick={(c) =>
-                track('click related market', { contractId: c.id })
-              }
+              onContractClick={(c) => track('click related market', { contractId: c.id })}
               twoLines
             />
           ))}
         </Masonry>
-        {loadMore && showMore && (
-          <LoadMoreUntilNotVisible loadMore={loadMore} />
-        )}
+        {loadMore && showMore && <LoadMoreUntilNotVisible loadMore={loadMore} />}
       </Col>
       {!showAll && contracts.length > 3 && (
         <Row className="">
@@ -124,13 +112,7 @@ const SidebarRelatedContractCard = memo(function (props: {
 }) {
   const { contract, onContractClick, twoLines, className } = props
 
-  const {
-    creatorUsername,
-    creatorAvatarUrl,
-    question,
-    creatorCreatedTime,
-    creatorId,
-  } = contract
+  const { creatorUsername, creatorAvatarUrl, question, creatorCreatedTime, creatorId } = contract
 
   return (
     <Link
@@ -154,12 +136,7 @@ const SidebarRelatedContractCard = memo(function (props: {
       <Row className="w-full items-end justify-between">
         <UserHovercard userId={creatorId}>
           <Row className="items-center gap-1.5">
-            <Avatar
-              username={creatorUsername}
-              avatarUrl={creatorAvatarUrl}
-              size="xs"
-              noLink
-            />
+            <Avatar username={creatorUsername} avatarUrl={creatorAvatarUrl} size="xs" noLink />
             <UserLink
               user={{
                 id: contract.creatorId,
@@ -174,11 +151,7 @@ const SidebarRelatedContractCard = memo(function (props: {
         </UserHovercard>
 
         <Row className="items-center gap-1">
-          <ContractStatusLabel
-            contract={contract}
-            chanceLabel
-            className="font-semibold"
-          />
+          <ContractStatusLabel contract={contract} chanceLabel className="font-semibold" />
         </Row>
       </Row>
     </Link>
@@ -193,13 +166,7 @@ const RelatedContractCard = memo(function (props: {
   className?: string
 }) {
   const { contract, onContractClick, showGraph, twoLines, className } = props
-  const {
-    creatorUsername,
-    creatorAvatarUrl,
-    question,
-    creatorCreatedTime,
-    creatorId,
-  } = contract
+  const { creatorUsername, creatorAvatarUrl, question, creatorCreatedTime, creatorId } = contract
   const probChange =
     contract.outcomeType === 'BINARY' &&
     showGraph &&
@@ -230,12 +197,7 @@ const RelatedContractCard = memo(function (props: {
       <Row className="w-full items-end justify-between">
         <UserHovercard userId={creatorId}>
           <Row className="items-center gap-1.5">
-            <Avatar
-              username={creatorUsername}
-              avatarUrl={creatorAvatarUrl}
-              size="xs"
-              noLink
-            />
+            <Avatar username={creatorUsername} avatarUrl={creatorAvatarUrl} size="xs" noLink />
             <UserLink
               user={{
                 id: contract.creatorId,
@@ -252,20 +214,13 @@ const RelatedContractCard = memo(function (props: {
         <Row className={'items-baseline gap-1'}>
           {contract.outcomeType === 'BINARY' && probChange !== 0 && (
             <span
-              className={clsx(
-                'mr-1 text-sm',
-                probChange > 0 ? 'text-green-500' : 'text-red-500'
-              )}
+              className={clsx('mr-1 text-sm', probChange > 0 ? 'text-green-500' : 'text-red-500')}
             >
               {probChange > 0 ? '+' : ''}
               {Math.round(probChange * 100)}% 1d
             </span>
           )}
-          <ContractStatusLabel
-            contract={contract}
-            className="font-semibold"
-            chanceLabel
-          />
+          <ContractStatusLabel contract={contract} className="font-semibold" chanceLabel />
         </Row>
       </Row>
       {contract.outcomeType === 'BINARY' && probChange !== 0 && (

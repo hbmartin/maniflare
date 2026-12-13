@@ -3,21 +3,13 @@ import { safeLocalStorage } from 'web/lib/util/local'
 
 const savedVisitsKey = 'contract-visits'
 
-export const useSaveContractVisitsLocally = (
-  shouldSave: boolean,
-  contractId: string
-) => {
+export const useSaveContractVisitsLocally = (shouldSave: boolean, contractId: string) => {
   useEffect(() => {
     if (!shouldSave || !safeLocalStorage) return
 
-    const contractIds = JSON.parse(
-      safeLocalStorage.getItem(savedVisitsKey) || '[]'
-    )
+    const contractIds = JSON.parse(safeLocalStorage.getItem(savedVisitsKey) || '[]')
     if (!contractIds.includes(contractId)) {
-      safeLocalStorage.setItem(
-        savedVisitsKey,
-        JSON.stringify([...contractIds, contractId])
-      )
+      safeLocalStorage.setItem(savedVisitsKey, JSON.stringify([...contractIds, contractId]))
     }
   }, [shouldSave, contractId])
 }
@@ -25,8 +17,6 @@ export const useSaveContractVisitsLocally = (
 export const getSavedContractVisitsLocally = () => {
   if (!safeLocalStorage) return undefined
 
-  const contractIds = JSON.parse(
-    safeLocalStorage.getItem(savedVisitsKey) || '[]'
-  )
+  const contractIds = JSON.parse(safeLocalStorage.getItem(savedVisitsKey) || '[]')
   return contractIds
 }

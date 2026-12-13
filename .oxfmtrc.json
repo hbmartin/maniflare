@@ -1,0 +1,40 @@
+{
+  "tabWidth": 2,
+  "useTabs": false,
+  "semi": false,
+  "trailingComma": "es5",
+  "singleQuote": true,
+  "sortPackageJson": false,
+  "associations": [
+    {
+      "files": ["**/*.svg"],
+      "language": "html"
+    }
+  ],
+  "ignorePatterns": [
+    "node_modules",
+    "**/node_modules",
+    "pnpm-lock.yaml",
+    "**/lib",
+    "**/dist",
+    "**/.next",
+    "**/out",
+    "**/build",
+    "**/.docusaurus",
+    "**/.open-next",
+    "**/.wrangler",
+    "**/worker-configuration.d.ts",
+    "web/public/**/*.json",
+    "web/public/**/*.html",
+    "web/next-env.d.ts",
+    "migrations",
+    "test-results",
+    "playwright-report",
+    ".agents",
+    ".claude",
+    "skills-lock.json",
+    ".env",
+    ".env.*",
+    "*.log"
+  ]
+}

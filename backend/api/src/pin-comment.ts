@@ -5,10 +5,7 @@ import { getComment } from 'shared/supabase/contract-comments'
 import { updateData } from 'shared/supabase/utils'
 import { isAdmin, isMod } from 'shared/helpers/auth'
 
-export const pinComment: APIHandler<'pin-comment'> = async (
-  { commentPath },
-  auth
-) => {
+export const pinComment: APIHandler<'pin-comment'> = async ({ commentPath }, auth) => {
   // Extract contractId from commentPath
   // Comment path is of the form /[username]/[contractId]/comment/[commentId] because firebase
   const [, contractId, , commentId] = commentPath.split('/')
@@ -26,10 +23,7 @@ export const pinComment: APIHandler<'pin-comment'> = async (
   const isContractCreator = contract.creatorId === auth.uid
 
   if (!isAdmin(auth) && !isContractCreator && !isMod(auth)) {
-    throw new APIError(
-      403,
-      'Only the market creator or mod can pin/unpin comments'
-    )
+    throw new APIError(403, 'Only the market creator or mod can pin/unpin comments')
   }
 
   const comment = await getComment(pg, commentId)

@@ -10,8 +10,9 @@ import { getContract, getUser } from 'shared/utils'
 import { APIError, APIHandler } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 
-export const castpollvote: APIHandler<'cast-poll-vote'> =
-  onlyUsersWhoCanPerformAction('pollVote', async (props, auth) => {
+export const castpollvote: APIHandler<'cast-poll-vote'> = onlyUsersWhoCanPerformAction(
+  'pollVote',
+  async (props, auth) => {
     const { contractId, voteId, voteIds, rankedVoteIds } = props
 
     // In the write coordinator, so two votes can't count from the same
@@ -29,7 +30,8 @@ export const castpollvote: APIHandler<'cast-poll-vote'> =
         throw new APIError(403, 'This poll is closed')
       throw error
     })
-  })
+  }
+)
 
 type VoteInput = {
   voteId?: string
@@ -37,11 +39,7 @@ type VoteInput = {
   rankedVoteIds?: string[]
 }
 
-const castPollVoteMain = async (
-  contractId: string,
-  userId: string,
-  voteInput: VoteInput
-) => {
+const castPollVoteMain = async (contractId: string, userId: string, voteInput: VoteInput) => {
   const user = await getUser(userId)
   if (!user) {
     throw new APIError(404, 'User not found')
@@ -95,18 +93,12 @@ const castPollVoteMain = async (
         throw new APIError(400, 'Multi-select polls require voteIds array')
       }
       if (voteIds.length > maxSelections) {
-        throw new APIError(
-          400,
-          `You can only select up to ${maxSelections} options`
-        )
+        throw new APIError(400, `You can only select up to ${maxSelections} options`)
       }
       votedOptionIds = voteIds
     } else if (pollType === 'ranked-choice') {
       if (!rankedVoteIds || rankedVoteIds.length === 0) {
-        throw new APIError(
-          400,
-          'Ranked-choice polls require rankedVoteIds array'
-        )
+        throw new APIError(400, 'Ranked-choice polls require rankedVoteIds array')
       }
       // Check for duplicates
       const uniqueIds = new Set(rankedVoteIds)
@@ -136,8 +128,7 @@ const castPollVoteMain = async (
 
       // For ranked-choice, calculate Borda count score:
       // n points for 1st choice, n-1 for 2nd, etc.
-      const bordaPoints =
-        pollType === 'ranked-choice' && rank ? numOptions - rank + 1 : 0
+      const bordaPoints = pollType === 'ranked-choice' && rank ? numOptions - rank + 1 : 0
 
       return {
         ...o,
@@ -193,12 +184,11 @@ const castPollVoteMain = async (
   // Create notification
   const notificationText =
     res.pollType === 'single'
-      ? res.votedOptions[0]?.text ?? ''
+      ? (res.votedOptions[0]?.text ?? '')
       : res.votedOptions.map((o) => o.text).join(', ')
 
   return {
     result: { status: 'success' as const, voteId: res.id },
-    continue: () =>
-      createVotedOnPollNotification(user, notificationText, res.contract),
+    continue: () => createVotedOnPollNotification(user, notificationText, res.contract),
   }
 }

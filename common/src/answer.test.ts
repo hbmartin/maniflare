@@ -50,11 +50,12 @@ describe('prob-mid answer sort', () => {
 
   it('hides answers at the extremes by default, unless selected', () => {
     const sorted = sortAnswers(contract, answers, 'prob-mid')
-    expect(
-      getSortedAnswers(contract, sorted, 'prob-mid').map((a) => a.id)
-    ).toEqual(['b', 'd', 'e'])
-    expect(
-      getSortedAnswers(contract, sorted, 'prob-mid', ['a']).map((a) => a.id)
-    ).toEqual(['b', 'd', 'e', 'a'])
+    expect(getSortedAnswers(contract, sorted, 'prob-mid').map((a) => a.id)).toEqual(['b', 'd', 'e'])
+    expect(getSortedAnswers(contract, sorted, 'prob-mid', ['a']).map((a) => a.id)).toEqual([
+      'b',
+      'd',
+      'e',
+      'a',
+    ])
   })
 })

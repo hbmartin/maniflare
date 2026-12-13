@@ -37,10 +37,7 @@ import { searchInAny } from 'common/util/parse'
 import { isEqual, orderBy } from 'lodash'
 import { FaArrowDown, FaArrowUp, FaChartArea } from 'react-icons/fa'
 import { BinaryMultiAnswersPanel } from 'web/components/answers/binary-multi-answers-panel'
-import {
-  NumberDistributionChart,
-  NumericBetPanel,
-} from 'web/components/answers/numeric-bet-panel'
+import { NumberDistributionChart, NumericBetPanel } from 'web/components/answers/numeric-bet-panel'
 import { NumberContractChart } from 'web/components/charts/contract/number'
 import { UserPositionSearchButton } from 'web/components/charts/user-position-search-button'
 import {
@@ -57,11 +54,7 @@ import { useChartPositions } from 'web/hooks/use-chart-positions'
 import { useLiveContract } from 'web/hooks/use-contract'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useUser } from 'web/hooks/use-user'
-import {
-  ValueStore,
-  createValueStore,
-  useValueStore,
-} from 'web/hooks/use-value-store'
+import { ValueStore, createValueStore, useValueStore } from 'web/hooks/use-value-store'
 import {
   AnswersResolvePanel,
   IndependentAnswersResolvePanel,
@@ -71,10 +64,7 @@ import { AnswersPanel } from '../answers/answers-panel'
 import { BuyPanel } from '../bet/bet-panel'
 import { NextMarketPrompt } from '../bet/next-market-prompt'
 import { UserBetsSummary } from '../bet/user-bet-summary'
-import {
-  ChartAnnotations,
-  EditChartAnnotationsButton,
-} from '../charts/chart-annotations'
+import { ChartAnnotations, EditChartAnnotationsButton } from '../charts/chart-annotations'
 import { ChartPositionsCarousel } from '../charts/chart-positions'
 import { MultiBinaryChart, SizedBinaryChart } from '../charts/contract/binary'
 import { ChoiceContractChart, getAnswerColor } from '../charts/contract/choice'
@@ -82,10 +72,7 @@ import { MultiDateContractChart } from '../charts/contract/multi-date'
 import { MultiNumericContractChart } from '../charts/contract/multi-numeric'
 import { PseudoNumericContractChart } from '../charts/contract/pseudo-numeric'
 import { StonkContractChart } from '../charts/contract/stonk'
-import {
-  useDataZoomFetcher,
-  useMultiChoiceDataZoomFetcher,
-} from '../charts/contract/zoom-utils'
+import { useDataZoomFetcher, useMultiChoiceDataZoomFetcher } from '../charts/contract/zoom-utils'
 import { getEndDate, useZoom } from '../charts/helpers'
 import { TimeRangePicker } from '../charts/time-range-picker'
 import { Col } from '../layout/col'
@@ -240,9 +227,7 @@ export const ContractOverview = memo(
           />
         )
       case 'STONK':
-        return (
-          <StonkOverview contract={contract} betPoints={betPoints as any} />
-        )
+        return <StonkOverview contract={contract} betPoints={betPoints as any} />
       case 'BOUNTIED_QUESTION':
         return <BountyPanel contract={contract} />
       case 'POLL':
@@ -265,8 +250,9 @@ export const BinaryOverview = (props: {
   const { contract, resolutionRating, zoomY, graphUser, setGraphUser } = props
 
   const [showZoomer, setShowZoomer] = useState(false)
-  const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } =
-    useTimePicker(contract, () => setShowZoomer(true))
+  const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } = useTimePicker(contract, () =>
+    setShowZoomer(true)
+  )
 
   const { points, loading } = useDataZoomFetcher({
     contract,
@@ -305,9 +291,7 @@ export const BinaryOverview = (props: {
                 <Row
                   className={clsx(
                     'text-ink-700 mx-1 inline-flex items-center rounded-full px-1 align-middle text-xs',
-                    contract.probChanges.day > 0
-                      ? 'text-teal-600'
-                      : 'text-scarlet-500'
+                    contract.probChanges.day > 0 ? 'text-teal-600' : 'text-scarlet-500'
                   )}
                 >
                   {contract.probChanges.day > 0 ? (
@@ -323,9 +307,7 @@ export const BinaryOverview = (props: {
           {resolutionRating}
         </Col>
         <Row className={'gap-1'}>
-          {loading && !isMobile && (
-            <LoadingIndicator spinnerColor="border-ink-400" size="sm" />
-          )}
+          {loading && !isMobile && <LoadingIndicator spinnerColor="border-ink-400" size="sm" />}
           <UserPositionSearchButton
             currentUser={currentUser}
             displayUser={displayUser}
@@ -419,24 +401,19 @@ const ChoiceOverview = (props: {
   const currentUser = useUser()
   const currentUserId = currentUser?.id
   const [showZoomer, setShowZoomer] = useState(false)
-  const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } =
-    useTimePicker(contract, () => setShowZoomer(true))
+  const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } = useTimePicker(contract, () =>
+    setShowZoomer(true)
+  )
 
   // The answer the pointer is on. It is kept outside React state so that
   // moving the pointer over the answer list re-renders the chart and nothing
   // else.
-  const hoverStore = useMemo(
-    () => createValueStore<string | undefined>(undefined),
-    []
-  )
+  const hoverStore = useMemo(() => createValueStore<string | undefined>(undefined), [])
   const [selectedAnswerIds, setSelectedAnswerIds] = useState<string[]>([])
   const shouldAnswersSumToOne =
     'shouldAnswersSumToOne' in contract ? contract.shouldAnswersSumToOne : true
 
-  const [query, setQuery] = usePersistentInMemoryState(
-    '',
-    'create-answer-text' + contract.id
-  )
+  const [query, setQuery] = usePersistentInMemoryState('', 'create-answer-text' + contract.id)
 
   // Until the user picks answers, the chart draws the likeliest ones (the
   // likeliest matches while searching), whatever order the list is sorted in.
@@ -446,13 +423,9 @@ const ChoiceOverview = (props: {
   // new answer is typed, and the chart should not empty while one is.
   //
   // What the last render to reach the screen drew by default.
-  const previousDefaults = useRef<{ query: string; ids: string[] } | undefined>(
-    undefined
-  )
+  const previousDefaults = useRef<{ query: string; ids: string[] } | undefined>(undefined)
   const defaultAnswerIdsToGraph = useMemo(() => {
-    const matches = query
-      ? contract.answers.filter((a) => searchInAny(query, a.text))
-      : []
+    const matches = query ? contract.answers.filter((a) => searchInAny(query, a.text)) : []
     const previous = previousDefaults.current
     const sameSearch = previous?.query === query
     const ids = getDefaultGraphedAnswerIds(
@@ -468,24 +441,17 @@ const ChoiceOverview = (props: {
   useEffect(() => {
     previousDefaults.current = { query, ids: defaultAnswerIdsToGraph }
   }, [query, defaultAnswerIdsToGraph])
-  const graphedAnswerIds = selectedAnswerIds.length
-    ? selectedAnswerIds
-    : defaultAnswerIdsToGraph
+  const graphedAnswerIds = selectedAnswerIds.length ? selectedAnswerIds : defaultAnswerIdsToGraph
 
   // An answer already on the chart is highlighted at once. One that isn't is
   // previewed only once the pointer rests on its row.
-  const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined
-  )
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const onAnswerHover = useEvent((answer: Answer | undefined) => {
     clearTimeout(hoverTimer.current)
     if (!answer || graphedAnswerIds.includes(answer.id)) {
       hoverStore.set(answer?.id)
     } else {
-      hoverTimer.current = setTimeout(
-        () => hoverStore.set(answer.id),
-        HOVER_PREVIEW_DELAY_MS
-      )
+      hoverTimer.current = setTimeout(() => hoverStore.set(answer.id), HOVER_PREVIEW_DELAY_MS)
     }
   })
   useEffect(() => () => clearTimeout(hoverTimer.current), [])
@@ -498,8 +464,7 @@ const ChoiceOverview = (props: {
   const [showSetDefaultSort, setShowSetDefaultSort] = useState(false)
   useEffect(() => {
     if (
-      ((contract.sort && sort !== contract.sort) ||
-        (!contract.sort && sort !== defaultSort)) &&
+      ((contract.sort && sort !== contract.sort) || (!contract.sort && sort !== defaultSort)) &&
       currentUserId &&
       (isAdminOrMod(currentUser) || contract.creatorId === currentUserId)
     )
@@ -529,9 +494,7 @@ const ChoiceOverview = (props: {
 
   function addAnswerToGraph(answer: Answer) {
     setSelectedAnswerIds((answers) =>
-      answers.includes(answer.id)
-        ? answers.filter((a) => a !== answer.id)
-        : [...answers, answer.id]
+      answers.includes(answer.id) ? answers.filter((a) => a !== answer.id) : [...answers, answer.id]
     )
   }
   // The same function from render to render, so the answer list can skip
@@ -570,9 +533,7 @@ const ChoiceOverview = (props: {
         {!hideGraph && (
           <>
             <Row className={'relative gap-1'}>
-              {loading && (
-                <LoadingIndicator spinnerColor="border-ink-400" size="sm" />
-              )}
+              {loading && <LoadingIndicator spinnerColor="border-ink-400" size="sm" />}
               <UserPositionSearchButton
                 currentUser={currentUser}
                 displayUser={displayUser}
@@ -622,9 +583,7 @@ const ChoiceOverview = (props: {
           setHoveredAnnotation={setHoveredAnnotation}
         />
       ) : null}
-      {chartPositions?.length > 0 &&
-      !hideGraph &&
-      selectedAnswerIds.length > 0 ? (
+      {chartPositions?.length > 0 && !hideGraph && selectedAnswerIds.length > 0 ? (
         <ChartPositionsCarousel
           positions={chartPositions.filter(
             (cp) => cp.answerId && selectedAnswerIds.includes(cp.answerId)
@@ -749,16 +708,10 @@ const NumberOverview = (props: {
   onAnswerCommentClick: (answer: Answer) => void
   chartAnnotations: ChartAnnotation[]
 }) => {
-  const { points, contract, showResolver, resolutionRating, setShowResolver } =
-    props
+  const { points, contract, showResolver, resolutionRating, setShowResolver } = props
   const { min, max } = contract
-  const {
-    currentTimePeriod,
-    setCustomTimePeriod,
-    setTimePeriod,
-    maxRange,
-    zoomParams,
-  } = useTimePicker(contract, undefined, 'custom')
+  const { currentTimePeriod, setCustomTimePeriod, setTimePeriod, maxRange, zoomParams } =
+    useTimePicker(contract, undefined, 'custom')
   const [showDistribution, setShowDistribution] = useState(true)
   const {
     pointerMode,
@@ -793,15 +746,8 @@ const NumberOverview = (props: {
               setCustomTimePeriod('custom')
             }}
           >
-            <div
-              className={clsx(
-                'rounded-md px-1 py-1.5',
-                showDistribution && 'bg-primary-100'
-              )}
-            >
-              <FaChartArea
-                className={clsx('h-4 w-4', showDistribution && 'text-ink-800')}
-              />
+            <div className={clsx('rounded-md px-1 py-1.5', showDistribution && 'bg-primary-100')}>
+              <FaChartArea className={clsx('h-4 w-4', showDistribution && 'text-ink-800')} />
             </div>
           </button>
           <TimeRangePicker
@@ -818,10 +764,7 @@ const NumberOverview = (props: {
       </Row>
       {!!Object.keys(points).length && isMultiCpmm(contract) && (
         <SizedContainer
-          className={clsx(
-            'h-[150px] w-full pb-4 pr-10 sm:h-[250px]',
-            !showDistribution && 'mb-12'
-          )}
+          className={clsx('h-[150px] w-full pb-4 pr-10 sm:h-[250px]', !showDistribution && 'mb-12')}
         >
           {(w, h) => (
             <>
@@ -859,10 +802,7 @@ const NumberOverview = (props: {
       ) : null}
       {showResolver ? (
         <GradientContainer>
-          <AnswersResolvePanel
-            contract={contract}
-            onClose={() => setShowResolver(false)}
-          />
+          <AnswersResolvePanel contract={contract} onClose={() => setShowResolver(false)} />
         </GradientContainer>
       ) : (
         <>
@@ -896,8 +836,9 @@ const MultiNumericOverview = (props: {
   } = props
 
   const [showZoomer, setShowZoomer] = useState(false)
-  const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } =
-    useTimePicker(contract, () => setShowZoomer(true))
+  const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } = useTimePicker(contract, () =>
+    setShowZoomer(true)
+  )
 
   return (
     <>
@@ -913,9 +854,7 @@ const MultiNumericOverview = (props: {
           />
         </Row>
       </Row>
-      <SizedContainer
-        className={clsx('mb-12 h-[150px] w-full pb-4 pr-10 sm:h-[200px]')}
-      >
+      <SizedContainer className={clsx('mb-12 h-[150px] w-full pb-4 pr-10 sm:h-[200px]')}>
         {(w, h) => (
           <MultiNumericContractChart
             width={w}
@@ -942,10 +881,7 @@ const MultiNumericOverview = (props: {
         />
       ) : showResolver ? (
         <GradientContainer>
-          <AnswersResolvePanel
-            contract={contract}
-            onClose={() => setShowResolver(false)}
-          />
+          <AnswersResolvePanel contract={contract} onClose={() => setShowResolver(false)} />
         </GradientContainer>
       ) : null}
       {!showResolver && !showUnresolver && (
@@ -988,8 +924,9 @@ const MultiDateOverview = (props: {
   } = props
 
   const [showZoomer, setShowZoomer] = useState(false)
-  const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } =
-    useTimePicker(contract, () => setShowZoomer(true))
+  const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } = useTimePicker(contract, () =>
+    setShowZoomer(true)
+  )
 
   return (
     <>
@@ -1005,9 +942,7 @@ const MultiDateOverview = (props: {
           />
         </Row>
       </Row>
-      <SizedContainer
-        className={clsx('mb-12 h-[150px] w-full pb-4 pr-10 sm:h-[200px]')}
-      >
+      <SizedContainer className={clsx('mb-12 h-[150px] w-full pb-4 pr-10 sm:h-[200px]')}>
         {(w, h) => (
           <MultiDateContractChart
             width={w}
@@ -1034,10 +969,7 @@ const MultiDateOverview = (props: {
         />
       ) : showResolver ? (
         <GradientContainer>
-          <AnswersResolvePanel
-            contract={contract}
-            onClose={() => setShowResolver(false)}
-          />
+          <AnswersResolvePanel contract={contract} onClose={() => setShowResolver(false)} />
         </GradientContainer>
       ) : null}
       {!showResolver && !showUnresolver && (
@@ -1068,18 +1000,12 @@ const BinaryChoiceOverview = (props: {
   chartAnnotations: ChartAnnotation[]
   zoomY?: boolean
 }) => {
-  const {
-    points,
-    contract,
-    showResolver,
-    resolutionRating,
-    setShowResolver,
-    zoomY,
-  } = props
+  const { points, contract, showResolver, resolutionRating, setShowResolver, zoomY } = props
 
   const [showZoomer, setShowZoomer] = useState(false)
-  const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } =
-    useTimePicker(contract, () => setShowZoomer(true))
+  const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } = useTimePicker(contract, () =>
+    setShowZoomer(true)
+  )
 
   const answers = contract.answers.map((a) => ({
     ...a,
@@ -1103,9 +1029,7 @@ const BinaryChoiceOverview = (props: {
     <>
       {!contract.isResolved && (
         <Row className={clsx('justify-start gap-1 text-xl')}>
-          <span style={{ color: getAnswerColor(leadingAnswer) }}>
-            {leadingAnswer.text}
-          </span>
+          <span style={{ color: getAnswerColor(leadingAnswer) }}>{leadingAnswer.text}</span>
           <span>{formatPercent(leadingAnswer.prob)}</span>
         </Row>
       )}
@@ -1136,10 +1060,7 @@ const BinaryChoiceOverview = (props: {
       </Row>
       {!!Object.keys(points).length && isMultiCpmm(contract) && (
         <SizedContainer
-          className={clsx(
-            'h-[150px] w-full pb-4 pr-10 sm:h-[250px]',
-            showZoomer && 'mb-12'
-          )}
+          className={clsx('h-[150px] w-full pb-4 pr-10 sm:h-[250px]', showZoomer && 'mb-12')}
         >
           {(w, h) => (
             <MultiBinaryChart
@@ -1163,10 +1084,7 @@ const BinaryChoiceOverview = (props: {
       ) : null}
       {showResolver ? (
         <GradientContainer>
-          <AnswersResolvePanel
-            contract={contract}
-            onClose={() => setShowResolver(false)}
-          />
+          <AnswersResolvePanel contract={contract} onClose={() => setShowResolver(false)} />
         </GradientContainer>
       ) : (
         <>
@@ -1188,10 +1106,7 @@ export const SimpleMultiOverview = (props: { contract: CPMMMultiContract }) => {
     'answer-sort' + contract.id
   )
 
-  const [query, setQuery] = usePersistentInMemoryState(
-    '',
-    'create-answer-text' + contract.id
-  )
+  const [query, setQuery] = usePersistentInMemoryState('', 'create-answer-text' + contract.id)
 
   return (
     <>
@@ -1235,8 +1150,9 @@ const PseudoNumericOverview = (props: {
 }) => {
   const { contract, betPoints, resolutionRating } = props
   const [showZoomer, setShowZoomer] = useState(false)
-  const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } =
-    useTimePicker(contract, () => setShowZoomer(true))
+  const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } = useTimePicker(contract, () =>
+    setShowZoomer(true)
+  )
   const user = useUser()
 
   return (
@@ -1267,9 +1183,7 @@ const PseudoNumericOverview = (props: {
         )}
       </SizedContainer>
 
-      {user && tradingAllowed(contract) && (
-        <BinaryBetPanel contract={contract} />
-      )}
+      {user && tradingAllowed(contract) && <BinaryBetPanel contract={contract} />}
     </>
   )
 }
@@ -1280,8 +1194,9 @@ const StonkOverview = (props: {
 }) => {
   const { contract, betPoints } = props
   const [showZoomer, setShowZoomer] = useState(false)
-  const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } =
-    useTimePicker(contract, () => setShowZoomer(true))
+  const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } = useTimePicker(contract, () =>
+    setShowZoomer(true)
+  )
   const user = useUser()
 
   return (
@@ -1308,27 +1223,19 @@ const StonkOverview = (props: {
         )}
       </SizedContainer>
 
-      {user && tradingAllowed(contract) && (
-        <BinaryBetPanel contract={contract} />
-      )}
+      {user && tradingAllowed(contract) && <BinaryBetPanel contract={contract} />}
     </>
   )
 }
 
-export function BinaryBetPanel(props: {
-  contract: BinaryOrPseudoNumericContract
-}) {
+export function BinaryBetPanel(props: { contract: BinaryOrPseudoNumericContract }) {
   const { contract } = props
 
   return (
     <Col className="mt-2 w-full">
       <BuyPanel inModal={false} contract={contract} className="bg-canvas-50" />
       {/* Sits right under "Trade placed", where the user just clicked. */}
-      <NextMarketPrompt
-        contract={contract}
-        placement="panel"
-        className="mt-2"
-      />
+      <NextMarketPrompt contract={contract} placement="panel" className="mt-2" />
     </Col>
   )
 }
@@ -1344,12 +1251,8 @@ const BountyPanel = (props: { contract: BountiedQuestionContract }) => {
     <Col className="border-ink-200 self-start rounded border px-3 py-2">
       <div className="text-ink-700 text-sm">Auto-award enabled</div>
       <Row className="items-baseline gap-1">
-        <div className="font-semibold text-teal-700">
-          {formatMoney(payoutPerHour)} per hour
-        </div>
-        <div className="text-ink-700 text-sm">
-          paid in proportion to comment likes
-        </div>
+        <div className="font-semibold text-teal-700">{formatMoney(payoutPerHour)} per hour</div>
+        <div className="text-ink-700 text-sm">paid in proportion to comment likes</div>
       </Row>
     </Col>
   )

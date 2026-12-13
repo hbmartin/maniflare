@@ -13,10 +13,10 @@
     "start": "next start",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx --max-warnings=0",
     "lint-fix": "eslint . --ext .js,.jsx,.ts,.tsx --fix",
-    "format": "prettier --write .",
-    "format-changed": "cd .. && git diff $(git merge-base --fork-point main) --name-only --diff-filter=d | xargs prettier -w",
+    "format": "pnpm --dir .. exec oxfmt web",
+    "format-changed": "cd .. && git diff $(git merge-base --fork-point main) --name-only -z --diff-filter=d | xargs -0 oxfmt --no-error-on-unmatched-pattern",
     "verify": "pnpm -w run verify",
-    "verify:dir": "pnpm run lint && prettier --check . && tsc --pretty --project tsconfig.json --noEmit"
+    "verify:dir": "pnpm run lint && pnpm --dir .. exec oxfmt --check web && tsc --pretty --project tsconfig.json --noEmit"
   },
   "dependencies": {
     "@floating-ui/react": "0.26.28",
@@ -92,7 +92,6 @@
     "eslint-plugin-jsx-a11y": "6.10.2",
     "happy-dom": "21.0.4",
     "postcss": "8.4.31",
-    "prettier-plugin-tailwindcss": "^0.2.1",
     "tailwindcss": "3.3.3",
     "tsc-files": "1.1.3"
   }

@@ -10,11 +10,7 @@ import Link from 'next/link'
 import { sortBy } from 'lodash'
 
 import { Row } from '../layout/row'
-import {
-  DIVISION_NAMES,
-  capPromotionDemotion,
-  league_user_info,
-} from 'common/leagues'
+import { DIVISION_NAMES, capPromotionDemotion, league_user_info } from 'common/leagues'
 import { formatMoney } from 'common/util/format'
 import { useUsers } from 'web/hooks/use-users'
 import { Col } from '../layout/col'
@@ -77,19 +73,14 @@ export const CohortTable = (props: {
       : capped.doublePromotion
   const adjustedPromotionCount =
     division === 1
-      ? Math.min(
-          sortedRows.findLastIndex((row) => row.mana_earned >= 100) + 1,
-          capped.promotion
-        )
+      ? Math.min(sortedRows.findLastIndex((row) => row.mana_earned >= 100) + 1, capped.promotion)
       : capped.promotion
   const adjustedDemotionCount = capped.demotion
 
   return (
     <Col className="gap-3">
       {division === 1 && (
-        <p className="text-ink-500 text-sm">
-          Requires 100 mana earned to promote from Bronze
-        </p>
+        <p className="text-ink-500 text-sm">Requires 100 mana earned to promote from Bronze</p>
       )}
 
       <Col className="bg-canvas-0 divide-ink-100 border-ink-200 divide-y rounded-lg border">
@@ -108,9 +99,7 @@ export const CohortTable = (props: {
             : { zone: 'stay' as const, classes: '' }
 
           const shouldShow =
-            !shouldTruncateZeros ||
-            !!row.mana_earned ||
-            highlightedUserId === user.id
+            !shouldTruncateZeros || !!row.mana_earned || highlightedUserId === user.id
 
           return (
             <Fragment key={user.id}>
@@ -129,35 +118,22 @@ export const CohortTable = (props: {
               {user &&
                 shouldTruncateZeros &&
                 row.mana_earned === 0 &&
-                (i === sortedRows.length - 1 ||
-                  sortedRows[i + 1].mana_earned !== 0) && (
-                  <Row className="text-ink-400 justify-center py-3 text-sm">
-                    ···
-                  </Row>
+                (i === sortedRows.length - 1 || sortedRows[i + 1].mana_earned !== 0) && (
+                  <Row className="text-ink-400 justify-center py-3 text-sm">···</Row>
                 )}
               {!noPromotionDemotion && (
                 <>
-                  {adjustedDoublePromotionCount > 0 &&
-                    i + 1 === adjustedDoublePromotionCount && (
-                      <ZoneDivider
-                        label={`Promotes to ${nextNextDivisionName}`}
-                        type="promote"
-                      />
-                    )}
+                  {adjustedDoublePromotionCount > 0 && i + 1 === adjustedDoublePromotionCount && (
+                    <ZoneDivider label={`Promotes to ${nextNextDivisionName}`} type="promote" />
+                  )}
                   {adjustedDoublePromotionCount !== adjustedPromotionCount &&
                     adjustedPromotionCount > 0 &&
                     i + 1 === adjustedPromotionCount && (
-                      <ZoneDivider
-                        label={`Promotes to ${nextDivisionName}`}
-                        type="promote"
-                      />
+                      <ZoneDivider label={`Promotes to ${nextDivisionName}`} type="promote" />
                     )}
                   {adjustedDemotionCount > 0 &&
                     sortedRows.length - (i + 1) === adjustedDemotionCount && (
-                      <ZoneDivider
-                        label={`Demotes to ${prevDivisionName}`}
-                        type="demote"
-                      />
+                      <ZoneDivider label={`Demotes to ${prevDivisionName}`} type="demote" />
                     )}
                 </>
               )}
@@ -174,12 +150,7 @@ function ZoneDivider(props: { label: string; type: 'promote' | 'demote' }) {
 
   return (
     <Row className="items-center gap-3 px-4 py-2">
-      <div
-        className={clsx(
-          'h-px flex-1',
-          type === 'promote' ? 'bg-teal-300' : 'bg-scarlet-300'
-        )}
-      />
+      <div className={clsx('h-px flex-1', type === 'promote' ? 'bg-teal-300' : 'bg-scarlet-300')} />
       <span
         className={clsx(
           'text-xs font-medium',
@@ -188,12 +159,7 @@ function ZoneDivider(props: { label: string; type: 'promote' | 'demote' }) {
       >
         {label}
       </span>
-      <div
-        className={clsx(
-          'h-px flex-1',
-          type === 'promote' ? 'bg-teal-300' : 'bg-scarlet-300'
-        )}
-      />
+      <div className={clsx('h-px flex-1', type === 'promote' ? 'bg-teal-300' : 'bg-scarlet-300')} />
     </Row>
   )
 }
@@ -244,11 +210,7 @@ const UserRow = (props: {
           <Row className="w-14 shrink-0 items-center gap-1">
             <Tooltip
               text={
-                rankDiff
-                  ? `${rankDiff < 0 ? 'Up' : 'Down'} ${Math.abs(
-                      rankDiff
-                    )} today`
-                  : undefined
+                rankDiff ? `${rankDiff < 0 ? 'Up' : 'Down'} ${Math.abs(rankDiff)} today` : undefined
               }
             >
               <Row className="items-center gap-0.5">
@@ -278,12 +240,7 @@ const UserRow = (props: {
           {/* User info */}
           <UserHovercard userId={user.id} className="min-w-0 flex-1">
             <Row className="items-center gap-2.5">
-              <Avatar
-                avatarUrl={user.avatarUrl}
-                username={user.username}
-                size="sm"
-                noLink
-              />
+              <Avatar avatarUrl={user.avatarUrl} username={user.username} size="sm" noLink />
               <Link
                 href={`/${user.username}`}
                 onClick={(e) => e.stopPropagation()}
@@ -302,8 +259,8 @@ const UserRow = (props: {
               mana_earned > 0
                 ? 'text-teal-600'
                 : mana_earned < 0
-                ? 'text-scarlet-500'
-                : 'text-ink-1000'
+                  ? 'text-scarlet-500'
+                  : 'text-ink-1000'
             )}
           >
             {mana_earned > 0 ? '+' : ''}

@@ -6,9 +6,7 @@ import { buildArray } from 'common/util/array'
 import { api } from 'web/lib/api/api'
 
 export const useManaPayments = (userId?: string) => {
-  const [manaPayments, setManaPayments] = useState<ManaPayTxn[] | undefined>(
-    undefined
-  )
+  const [manaPayments, setManaPayments] = useState<ManaPayTxn[] | undefined>(undefined)
   const load = useEvent(() => {
     if (!userId) return
 
@@ -16,9 +14,7 @@ export const useManaPayments = (userId?: string) => {
       api('txns', { category: 'MANA_PAYMENT', fromId: userId }),
       api('txns', { category: 'MANA_PAYMENT', toId: userId }),
     ]).then(([from, to]) => {
-      setManaPayments(
-        (p) => uniqBy(buildArray(p, from, to), 'id') as ManaPayTxn[]
-      )
+      setManaPayments((p) => uniqBy(buildArray(p, from, to), 'id') as ManaPayTxn[])
     })
   })
 
@@ -30,14 +26,10 @@ export const useManaPayments = (userId?: string) => {
 }
 
 export const useAllManaPayments = () => {
-  const [manaPayments, setManaPayments] = useState<ManaPayTxn[] | undefined>(
-    undefined
-  )
+  const [manaPayments, setManaPayments] = useState<ManaPayTxn[] | undefined>(undefined)
   const load = useEvent(() => {
     api('txns', { category: 'MANA_PAYMENT' }).then((payments) => {
-      setManaPayments(
-        (p) => uniqBy(buildArray(p, payments), 'id') as ManaPayTxn[]
-      )
+      setManaPayments((p) => uniqBy(buildArray(p, payments), 'id') as ManaPayTxn[])
     })
   })
 

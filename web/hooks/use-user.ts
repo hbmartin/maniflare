@@ -20,8 +20,7 @@ export const usePrivateUser = () => {
   return authUser ? authUser.privateUser : authUser
 }
 
-export const usePrivateUserLoadFailed = () =>
-  useContext(AuthContext)?.profileLoadFailed ?? false
+export const usePrivateUserLoadFailed = () => useContext(AuthContext)?.profileLoadFailed ?? false
 
 export const useIsAuthorized = () => {
   const authUser = useContext(AuthContext)
@@ -30,24 +29,15 @@ export const useIsAuthorized = () => {
 
 export const useWebsocketUser = (userId: string | undefined) => {
   const isPageVisible = useIsPageVisible()
-  return useWebsocketUserCommon(userId, isPageVisible, (id) =>
-    api('user/by-id/:id', { id })
-  )
+  return useWebsocketUserCommon(userId, isPageVisible, (id) => api('user/by-id/:id', { id }))
 }
 
 export const useWebsocketPrivateUser = (userId: string | undefined) => {
   const isPageVisible = useIsPageVisible()
-  return useWebsocketPrivateUserCommon(
-    userId,
-    isPageVisible,
-    getPrivateUserSafe
-  )
+  return useWebsocketPrivateUserCommon(userId, isPageVisible, getPrivateUserSafe)
 }
 
-export const isBlocked = (
-  privateUser: PrivateUser | null | undefined,
-  otherUserId: string
-) => {
+export const isBlocked = (privateUser: PrivateUser | null | undefined, otherUserId: string) => {
   return (
     privateUser?.blockedUserIds?.includes(otherUserId) ||
     privateUser?.blockedByUserIds?.includes(otherUserId)

@@ -7,10 +7,7 @@ const VIEW_COLUMNS = {
   card: ['last_card_view_ts'],
 } as const
 
-export const getSeenMarketIds: APIHandler<'get-seen-market-ids'> = async (
-  body,
-  auth
-) => {
+export const getSeenMarketIds: APIHandler<'get-seen-market-ids'> = async (body, auth) => {
   const { contractIds, since } = body
   if (contractIds.length === 0) return []
   const types = body.types ?? (['page', 'promoted', 'card'] as const)
@@ -18,8 +15,7 @@ export const getSeenMarketIds: APIHandler<'get-seen-market-ids'> = async (
   // The latest of the chosen kinds of view. SQLite's max() with one argument
   // is the aggregate, and with several, null if any is.
   const columns = types.map((t) => `coalesce(${VIEW_COLUMNS[t]}, 0)`)
-  const lastView =
-    columns.length === 1 ? columns[0] : `max(${columns.join(', ')})`
+  const lastView = columns.length === 1 ? columns[0] : `max(${columns.join(', ')})`
   return await pg.map(
     `select contract_id from user_contract_views
      where user_id = $1

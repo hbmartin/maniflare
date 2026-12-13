@@ -38,9 +38,7 @@ export function registerEndpoint<N extends APIPath>(
       // The response has gone; a failure after it is logged, with the
       // endpoint, rather than lost as an unhandled rejection.
       getContext().waitUntil(
-        output
-          .continue()
-          .catch((err) => log.error(`${name}: continuation failed`, { err }))
+        output.continue().catch((err) => log.error(`${name}: continuation failed`, { err }))
       )
       result = output.result
     }
@@ -83,8 +81,7 @@ async function bodyProps(c: Context): Promise<Record<string, unknown>> {
 
 /** A request's body as text, refused once it is over `max` bytes. */
 async function readText(request: Request, max: number) {
-  const tooLarge = () =>
-    new APIError(413, `The request body is over ${max / 1024} KB`)
+  const tooLarge = () => new APIError(413, `The request body is over ${max / 1024} KB`)
   if (Number(request.headers.get('content-length') ?? 0) > max) throw tooLarge()
   const reader = request.body?.getReader()
   if (!reader) return ''
@@ -112,7 +109,4 @@ async function readText(request: Request, max: number) {
 export const hasContinue = (
   output: unknown
 ): output is { result: unknown; continue: () => Promise<unknown> } =>
-  !!output &&
-  typeof output === 'object' &&
-  'continue' in output &&
-  'result' in output
+  !!output && typeof output === 'object' && 'continue' in output && 'result' in output

@@ -38,27 +38,18 @@ export function isUserBanned(bans: UserBan[], banType: BanType): boolean {
 }
 
 // Get the active ban for a specific type (if any)
-export function getActiveBan(
-  bans: UserBan[],
-  banType: BanType
-): UserBan | undefined {
+export function getActiveBan(bans: UserBan[], banType: BanType): UserBan | undefined {
   return bans.find((ban) => ban.ban_type === banType && isBanActive(ban))
 }
 
 // Get ban message/reason for a specific ban type
-export function getUserBanMessage(
-  bans: UserBan[],
-  banType: BanType
-): string | undefined {
+export function getUserBanMessage(bans: UserBan[], banType: BanType): string | undefined {
   const activeBan = getActiveBan(bans, banType)
   return activeBan?.reason ?? undefined
 }
 
 // Get time remaining for a temp ban (in ms)
-export function getBanTimeRemaining(
-  bans: UserBan[],
-  banType: BanType
-): number | undefined {
+export function getBanTimeRemaining(bans: UserBan[], banType: BanType): number | undefined {
   const activeBan = getActiveBan(bans, banType)
   if (!activeBan?.end_time) return undefined
 
@@ -123,9 +114,7 @@ export function formatBanTimeRemaining(ms: number): string {
     }`
   }
   if (hours > 0) {
-    return `${hours} hour${hours > 1 ? 's' : ''}${
-      minutes > 0 ? ` ${minutes} min` : ''
-    }`
+    return `${hours} hour${hours > 1 ? 's' : ''}${minutes > 0 ? ` ${minutes} min` : ''}`
   }
   if (minutes > 0) {
     return `${minutes} minute${minutes > 1 ? 's' : ''}`
@@ -148,8 +137,7 @@ export function getBanTypeDescription(banType: BanType): string {
     posting: 'commenting, adding answers, poll voting',
     marketControl:
       'creating, editing, resolving markets, hiding comments, adding/editing answers, poll voting',
-    trading:
-      'betting, managrams, liquidity changes, adding answers, poll voting',
+    trading: 'betting, managrams, liquidity changes, adding answers, poll voting',
     modAlert: 'warning message from moderators (no actions blocked)',
   }
   return descriptions[banType]

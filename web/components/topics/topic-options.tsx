@@ -10,9 +10,7 @@ import {
   PlusCircleIcon,
   TrashIcon,
 } from '@heroicons/react/solid'
-import DropdownMenu, {
-  DropdownItem,
-} from 'web/components/widgets/dropdown-menu'
+import DropdownMenu, { DropdownItem } from 'web/components/widgets/dropdown-menu'
 import clsx from 'clsx'
 import { Modal } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
@@ -42,11 +40,7 @@ export function TopicOptions(props: {
   const [editingName, setEditingName] = useState(false)
   const [showAddContract, setShowAddContract] = useState(false)
   const [showDelete, setShowDelete] = useState(false)
-  const {
-    role: userRole,
-    topicRole,
-    isSiteMod,
-  } = useGroupRoleInfo(group.id, user)
+  const { role: userRole, topicRole, isSiteMod } = useGroupRoleInfo(group.id, user)
   // Site mods get topic admin powers on every topic
   const modAction = isSiteMod && topicRole !== 'admin'
   const isMobile = useIsMobile()
@@ -75,9 +69,7 @@ export function TopicOptions(props: {
       },
     !isMember &&
       privateUser && {
-        name: privateUser.blockedGroupSlugs?.includes(group.slug)
-          ? 'Unblock topic'
-          : 'Block topic',
+        name: privateUser.blockedGroupSlugs?.includes(group.slug) ? 'Unblock topic' : 'Block topic',
         icon: <BiSolidVolumeMute className="h-5 w-5" />,
         onClick: () =>
           privateUser.blockedGroupSlugs?.includes(group.slug)
@@ -86,11 +78,7 @@ export function TopicOptions(props: {
       },
     userRole === 'admin' && {
       name: 'Delete',
-      icon: (
-        <TrashIcon
-          className={clsx('h-5 w-5', !modAction && 'text-scarlet-500')}
-        />
-      ),
+      icon: <TrashIcon className={clsx('h-5 w-5', !modAction && 'text-scarlet-500')} />,
       onClick: () => setShowDelete(true),
       modAction,
     }
@@ -128,11 +116,7 @@ export function TopicOptions(props: {
           user={user}
         />
       )}
-      <DeleteTopicModal
-        group={group}
-        open={showDelete}
-        setOpen={setShowDelete}
-      />
+      <DeleteTopicModal group={group} open={showDelete} setOpen={setShowDelete} />
     </>
   )
 }

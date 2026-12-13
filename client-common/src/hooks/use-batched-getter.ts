@@ -25,31 +25,29 @@ type FilterCallback<T> = (data: T[], id: string) => T | undefined
 export const executeBatchQuery = debounce(async (handlers: QueryHandlers) => {
   const requestsToProcess = pendingRequests.splice(0, pendingRequests.length)
 
-  const batchPromises = requestsToProcess.map(
-    async ({ queryType, ids, userId }) => {
-      if (!ids.size) return
+  const batchPromises = requestsToProcess.map(async ({ queryType, ids, userId }) => {
+    if (!ids.size) return
 
-      try {
-        const handler = handlers[queryType as keyof QueryHandlers]
-        if (!handler) {
-          console.error(`No handler found for query type: ${queryType}`)
-          return
-        }
-
-        const data = await handler({ ids, userId })
-
-        ids.forEach((id) => {
-          const key = batchKey(queryType, userId, id)
-          const callbacks = pendingCallbacks.get(key) || []
-          pendingCallbacks.delete(key)
-          const filteredData = filtersByQueryType[queryType](data, id)
-          callbacks.forEach((callback) => callback(filteredData))
-        })
-      } catch (error) {
-        console.error(`Error fetching batch data for ${queryType}:`, error)
+    try {
+      const handler = handlers[queryType as keyof QueryHandlers]
+      if (!handler) {
+        console.error(`No handler found for query type: ${queryType}`)
+        return
       }
+
+      const data = await handler({ ids, userId })
+
+      ids.forEach((id) => {
+        const key = batchKey(queryType, userId, id)
+        const callbacks = pendingCallbacks.get(key) || []
+        pendingCallbacks.delete(key)
+        const filteredData = filtersByQueryType[queryType](data, id)
+        callbacks.forEach((callback) => callback(filteredData))
+      })
+    } catch (error) {
+      console.error(`Error fetching batch data for ${queryType}:`, error)
     }
-  )
+  })
 
   await Promise.allSettled(batchPromises)
 
@@ -63,13 +61,11 @@ const reactionsFilter = (data: Reaction[], id: string) =>
   data.filter((item) => item.content_id === id)
 
 export const filtersByQueryType: Record<string, FilterCallback<any>> = {
-  markets: (data: Contract[], id: string) =>
-    data.find((item) => item.id === id),
+  markets: (data: Contract[], id: string) => data.find((item) => item.id === id),
   'comment-reactions': reactionsFilter,
   'contract-reactions': reactionsFilter,
   'contract-metrics': (data: string[], id: string) => data.includes(id),
-  user: (data: DisplayUser[], id: string) =>
-    data.find((item) => item.id === id),
+  user: (data: DisplayUser[], id: string) => data.find((item) => item.id === id),
   users: (data: DisplayUser[], id: string) =>
     id.split(',').map((userId) => data.find((u) => u.id === userId) ?? null),
 }
@@ -77,9 +73,7 @@ export const filtersByQueryType: Record<string, FilterCallback<any>> = {
 export type BatchQueryParams = { ids: Set<string>; userId?: string }
 export type QueryHandler<T> = (params: BatchQueryParams) => Promise<T>
 export type QueryHandlers = {
-  [queryType: string]: QueryHandler<
-    Contract[] | Reaction[] | string[] | DisplayUser[]
-  >
+  [queryType: string]: QueryHandler<Contract[] | Reaction[] | string[] | DisplayUser[]>
 }
 
 export const useBatchedGetter = <T>(

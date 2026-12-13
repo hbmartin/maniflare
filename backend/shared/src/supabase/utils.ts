@@ -31,26 +31,18 @@ type Values = Record<string, unknown>
 
 // A statement that does nothing, for a builder given no rows.
 const NOTHING = 'select 1 where false'
-const joined = (statements: string[]) =>
-  statements.length ? statements.join(';\n') : NOTHING
+const joined = (statements: string[]) => (statements.length ? statements.join(';\n') : NOTHING)
 
 export async function getIds<T extends TableName>(db: Queryable, table: T) {
   return db.map('select id from $1:name', [table], (r) => r.id as string)
 }
 
-export function getInsertQuery<T extends TableName>(
-  table: T,
-  values: Insert<T>
-) {
+export function getInsertQuery<T extends TableName>(table: T, values: Insert<T>) {
   return insertSql(table, [values as Values], { returning: true })[0]
 }
 
 /** Inserts one row and returns it, with its defaults filled in. */
-export async function insert<T extends TableName>(
-  db: Queryable,
-  table: T,
-  values: Insert<T>
-) {
+export async function insert<T extends TableName>(db: Queryable, table: T, values: Insert<T>) {
   return await db.one<Row<T>>(getInsertQuery(table, values))
 }
 
@@ -104,9 +96,7 @@ export async function bulkUpsert<T extends TableName>(
   values: Insert<T>[],
   onConflict?: string
 ) {
-  await db.runStatements(
-    upsertSql(table, idField, values as Values[], { onConflict })
-  )
+  await db.runStatements(upsertSql(table, idField, values as Values[], { onConflict }))
 }
 
 export function bulkUpsertQuery<T extends TableName>(
@@ -156,7 +146,5 @@ export async function updateData<T extends TableName>(
   idField: Column<T>,
   data: DataUpdate<T>
 ) {
-  await db.runStatements([
-    updateDataSql(table, idField, data as Values, { returning: false }),
-  ])
+  await db.runStatements([updateDataSql(table, idField, data as Values, { returning: false })])
 }

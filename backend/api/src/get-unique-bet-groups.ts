@@ -1,9 +1,7 @@
 import { type APIHandler } from './helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 
-export const getUniqueBetGroupCount: APIHandler<
-  'unique-bet-group-count'
-> = async (props) => {
+export const getUniqueBetGroupCount: APIHandler<'unique-bet-group-count'> = async (props) => {
   const { contractId } = props
 
   const pg = createSupabaseDirectClient()

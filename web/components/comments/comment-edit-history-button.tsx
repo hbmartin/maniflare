@@ -27,8 +27,7 @@ export const CommentEditHistoryButton = (props: { comment: Comment }) => {
     // created_time is the time the row is created, but the row's content is the content before the edit, aka created_time is when the content is deleted and replaced
     const comments = data.map((edit, i) => {
       const comment = edit.data as Comment
-      const editCreatedTime =
-        i === data.length - 1 ? comment.createdTime : data[i + 1].created_time
+      const editCreatedTime = i === data.length - 1 ? comment.createdTime : data[i + 1].created_time
 
       return { ...comment, editCreatedTime }
     })
@@ -64,20 +63,13 @@ export const CommentEditHistoryButton = (props: { comment: Comment }) => {
           ) : (
             <Col className="gap-4">
               {edits.map((edit) => (
-                <Col
-                  key={edit.id}
-                  className={'bg-ink-100 gap-2 rounded-xl rounded-tl-none p-2'}
-                >
+                <Col key={edit.id} className={'bg-ink-100 gap-2 rounded-xl rounded-tl-none p-2'}>
                   <DateTimeTooltip time={edit.editCreatedTime}>
                     <div className="text-ink-500 text-sm">
                       {formatTimeShort(edit.editCreatedTime)}
                     </div>
                   </DateTimeTooltip>
-                  <Content
-                    size="sm"
-                    className="mt-1 grow"
-                    content={edit.content || edit.text}
-                  />
+                  <Content size="sm" className="mt-1 grow" content={edit.content || edit.text} />
                 </Col>
               ))}
             </Col>

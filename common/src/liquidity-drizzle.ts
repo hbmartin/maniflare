@@ -60,11 +60,7 @@ export type PriceMoves = {
 }
 
 // The seconds the average is over: from the window opening to `now`.
-const secondsCovered = (
-  coveredSeconds: number,
-  lastMoveTime: number,
-  now: number
-) => {
+const secondsCovered = (coveredSeconds: number, lastMoveTime: number, now: number) => {
   // A move stamped after `now` (the servers' clocks differ a little) counts
   // as only just made.
   const sinceLastMove = Math.max(0, (now - lastMoveTime) / 1000)
@@ -83,17 +79,9 @@ export function getTimeWeightedProb(args: {
   now: number
 }) {
   const { probNow, weightedSeconds, coveredSeconds, lastMoveTime, now } = args
-  if (
-    weightedSeconds === undefined ||
-    coveredSeconds === undefined ||
-    lastMoveTime === undefined
-  )
+  if (weightedSeconds === undefined || coveredSeconds === undefined || lastMoveTime === undefined)
     return probNow
-  const { sinceLastMove, seconds } = secondsCovered(
-    coveredSeconds,
-    lastMoveTime,
-    now
-  )
+  const { sinceLastMove, seconds } = secondsCovered(coveredSeconds, lastMoveTime, now)
   if (!(seconds > 0)) return probNow
   return (weightedSeconds + sinceLastMove * probNow) / seconds
 }
@@ -118,9 +106,7 @@ export function isSamePrice(a: number, b: number) {
 // nothing.
 export function isUnbrokenPricePath(probNow: number, moves: PriceMoves) {
   return (
-    !moves.hasTie &&
-    moves.widestBreak <= SAME_PRICE &&
-    isSamePrice(probNow, moves.lastProbAfter)
+    !moves.hasTie && moves.widestBreak <= SAME_PRICE && isSamePrice(probNow, moves.lastProbAfter)
   )
 }
 
@@ -164,15 +150,9 @@ export function getReferenceProbs(args: {
       unbroken,
       referenceProbs: [moves.minProb, moves.maxProb],
     }
-  const { seconds } = secondsCovered(
-    moves.coveredSeconds,
-    moves.lastMoveTime,
-    now
-  )
+  const { seconds } = secondsCovered(moves.coveredSeconds, moves.lastMoveTime, now)
   const edgeSeconds =
-    (DRIZZLE_CHECK_LIFETIME_MS +
-      (moves.openedInWindow ? DRIZZLE_CLOCK_ERROR_MS : 0)) /
-    1000
+    (DRIZZLE_CHECK_LIFETIME_MS + (moves.openedInWindow ? DRIZZLE_CLOCK_ERROR_MS : 0)) / 1000
   const slack =
     seconds > 0
       ? ((DRIZZLE_CLOCK_ERROR_MS / 1000) * moves.totalMovement +
@@ -210,21 +190,9 @@ const ROUNDING = 2 ** -48
 // one whose log-odds are `logOdds`: the pool's loss there with the liquidity
 // in, less its loss there without it (getCpmmLossAtProb).
 const lossAt = (before: PricedPool, after: PricedPool, logOdds: number) => {
-  const [afterYes, afterNo] = getCpmmLossPartsAtLogOdds(
-    after.pool,
-    after.p,
-    logOdds
-  )
-  const [beforeYes, beforeNo] = getCpmmLossPartsAtLogOdds(
-    before.pool,
-    before.p,
-    logOdds
-  )
-  const size =
-    Math.abs(afterYes) +
-    Math.abs(afterNo) +
-    Math.abs(beforeYes) +
-    Math.abs(beforeNo)
+  const [afterYes, afterNo] = getCpmmLossPartsAtLogOdds(after.pool, after.p, logOdds)
+  const [beforeYes, beforeNo] = getCpmmLossPartsAtLogOdds(before.pool, before.p, logOdds)
+  const size = Math.abs(afterYes) + Math.abs(afterNo) + Math.abs(beforeYes) + Math.abs(beforeNo)
   return afterYes + afterNo - (beforeYes + beforeNo) + ROUNDING * size
 }
 
@@ -243,12 +211,7 @@ const BISECTIONS = 200
 // Where the difference of losses turns from rising to falling, between the
 // log-odds `from` and `to`, if it does there. It is concave there, so its
 // slope falls all the way, and the sign of the slope finds the turn.
-const turnBetween = (
-  before: PricedPool,
-  after: PricedPool,
-  from: number,
-  to: number
-) => {
+const turnBetween = (before: PricedPool, after: PricedPool, from: number, to: number) => {
   if (!(getCpmmLossDifferenceSlopeSign(before, after, from) > 0)) return
   if (!(getCpmmLossDifferenceSlopeSign(before, after, to) < 0)) return
   let low = from
@@ -269,12 +232,7 @@ const turnBetween = (
 // point and concave on the other (getCpmmLossDifferenceCurvature), so the
 // most is at an end of the range, at that point, or at the turn of its
 // concave side: those are the prices it is worked out at.
-const worstLossBetween = (
-  before: PricedPool,
-  after: PricedPool,
-  low: number,
-  high: number
-) => {
+const worstLossBetween = (before: PricedPool, after: PricedPool, low: number, high: number) => {
   const from = logOddsOf(low)
   const to = logOddsOf(high)
   if (Number.isNaN(from) || Number.isNaN(to)) return NaN

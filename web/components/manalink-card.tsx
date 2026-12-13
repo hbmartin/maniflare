@@ -38,9 +38,7 @@ export function ManalinkCard(props: {
       >
         <Col className="text-ink-100 mx-4 -mb-4 mt-2 text-right text-sm">
           <div>
-            {maxUses != null
-              ? `${maxUses - numClaims}/${maxUses} uses left`
-              : `Unlimited use`}
+            {maxUses != null ? `${maxUses - numClaims}/${maxUses} uses left` : `Unlimited use`}
           </div>
           <div>
             {expiresTime != null ? (
@@ -102,10 +100,7 @@ export function ManalinkCardFromView(props: {
           onClick={() => setShowDetails(!showDetails)}
         >
           {showDetails && (
-            <ClaimsList
-              className="bg-canvas-0 absolute h-full w-full opacity-90"
-              claims={claims}
-            />
+            <ClaimsList className="bg-canvas-0 absolute h-full w-full opacity-90" claims={claims} />
           )}
           <Col className="text-ink-100 mx-4 -mb-4 mt-2 text-right text-xs">
             <div>
@@ -129,12 +124,7 @@ export function ManalinkCardFromView(props: {
           />
         </Col>
         <Row className="bg-canvas-0 relative w-full rounded-b-lg px-4 py-2 align-middle text-lg">
-          <div
-            className={clsx(
-              'my-auto mb-1 w-full',
-              getManalinkAmountColor(info, claims.length)
-            )}
-          >
+          <div className={clsx('my-auto mb-1 w-full', getManalinkAmountColor(info, claims.length))}>
             {formatMoney(amount)}
           </div>
 
@@ -145,21 +135,15 @@ export function ManalinkCardFromView(props: {
           />
           <IconButton
             size="xs"
-            aria-label={
-              showDetails ? 'Hide claim details' : 'Show claim details'
-            }
+            aria-label={showDetails ? 'Hide claim details' : 'Show claim details'}
             onClick={() => setShowDetails(!showDetails)}
-            className={clsx(
-              showDetails ? ' text-primary-600 hover:text-primary-700' : ''
-            )}
+            className={clsx(showDetails ? ' text-primary-600 hover:text-primary-700' : '')}
           >
             <DotsHorizontalIcon className="h-5 w-5" />
           </IconButton>
         </Row>
       </Col>
-      <div className="text-ink-500 mb-4 mt-2 text-xs md:text-sm">
-        {message || ''}
-      </div>
+      <div className="text-ink-500 mb-4 mt-2 text-xs md:text-sm">{message || ''}</div>
     </Col>
   )
 }
@@ -169,9 +153,7 @@ function ClaimsList(props: { claims: ManalinkClaim[]; className: string }) {
   return (
     <>
       <Col className={clsx('px-4 py-2', className)}>
-        <div className="text-md mb-1 mt-2 w-full font-semibold">
-          Claimed by...
-        </div>
+        <div className="text-md mb-1 mt-2 w-full font-semibold">Claimed by...</div>
         <div className="overflow-auto">
           {claims.length > 0 ? (
             <>
@@ -183,8 +165,8 @@ function ClaimsList(props: { claims: ManalinkClaim[]; className: string }) {
             </>
           ) : (
             <div className="h-full">
-              No one has claimed this manalink yet! Share your manalink to start
-              spreading the wealth.
+              No one has claimed this manalink yet! Share your manalink to start spreading the
+              wealth.
             </div>
           )}
         </div>

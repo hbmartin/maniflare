@@ -14,8 +14,7 @@ import { useDisplayUserById } from 'web/hooks/use-users'
 import { User, UserBan, type UserRole } from 'common/user'
 import { LuSprout } from 'react-icons/lu'
 import { getActiveBlockingBans, getBanTypeDescription } from 'common/ban-utils'
-export const isFresh = (createdTime: number) =>
-  createdTime > Date.now() - DAY_MS * 14
+export const isFresh = (createdTime: number) => createdTime > Date.now() - DAY_MS * 14
 
 export function shortenName(name: string, maxLength: number = 10) {
   const firstName = name.split(' ')[0]
@@ -25,8 +24,8 @@ export function shortenName(name: string, maxLength: number = 10) {
         ? firstName
         : firstName.substring(0, maxLength - 3) + '...'
       : name.length > maxLength
-      ? name.substring(0, maxLength - 3) + '...'
-      : name
+        ? name.substring(0, maxLength - 3) + '...'
+        : name
   return shortName
 }
 
@@ -42,12 +41,7 @@ export function UserAvatarAndBadge(props: {
   return (
     <UserHovercard userId={user.id}>
       <Row className={clsx('items-center gap-2', className)}>
-        <Avatar
-          avatarUrl={avatarUrl}
-          username={username}
-          size={'sm'}
-          noLink={noLink}
-        />
+        <Avatar avatarUrl={avatarUrl} username={username} size={'sm'} noLink={noLink} />
         <UserLink short={short} user={user} noLink={noLink} />
       </Row>
     </UserHovercard>
@@ -65,12 +59,7 @@ export function UserAvatar(props: {
   return (
     <UserHovercard userId={user.id}>
       <Row className={clsx('items-center gap-2', className)}>
-        <Avatar
-          avatarUrl={avatarUrl}
-          username={username}
-          size={size}
-          noLink={noLink}
-        />
+        <Avatar avatarUrl={avatarUrl} username={username} size={size} noLink={noLink} />
       </Row>
     </UserHovercard>
   )
@@ -95,15 +84,7 @@ export function UserLink(props: {
   hideBadge?: boolean
   marketCreator?: boolean
 }) {
-  const {
-    user,
-    className,
-    short,
-    maxLength,
-    noLink,
-    hideBadge,
-    marketCreator,
-  } = props
+  const { user, className, short, maxLength, noLink, hideBadge, marketCreator } = props
 
   if (user?.name === 'Unknown user' && !user.username)
     return <span className={className}>Unknown user</span>
@@ -122,23 +103,13 @@ export function UserLink(props: {
     <span className="inline-flex flex-row flex-nowrap items-center gap-1">
       <span className="max-w-[200px] truncate">{shortName}</span>
       {!hideBadge && (
-        <UserBadge
-          isBot={isBot}
-          role={user.role}
-          fresh={fresh}
-          marketCreator={marketCreator}
-        />
+        <UserBadge isBot={isBot} role={user.role} fresh={fresh} marketCreator={marketCreator} />
       )}
     </span>
   )
   if (noLink) {
     return (
-      <div
-        className={clsx(
-          'inline-flex flex-row flex-nowrap items-center gap-1',
-          className
-        )}
-      >
+      <div className={clsx('inline-flex flex-row flex-nowrap items-center gap-1', className)}>
         {children}
       </div>
     )
@@ -146,11 +117,7 @@ export function UserLink(props: {
   return (
     <Link
       href={`/${username}`}
-      className={clsx(
-        linkClass,
-        'inline-flex flex-row flex-nowrap items-center gap-1',
-        className
-      )}
+      className={clsx(linkClass, 'inline-flex flex-row flex-nowrap items-center gap-1', className)}
       onClick={(e) => e.stopPropagation()}
     >
       {children}
@@ -169,10 +136,7 @@ function BotBadge() {
 /** @deprecated Use RestrictedBadge instead */
 export function BannedBadge() {
   return (
-    <Tooltip
-      text="Can't create comments, messages, or questions"
-      placement="bottom"
-    >
+    <Tooltip text="Can't create comments, messages, or questions" placement="bottom">
       <span className="ml-1.5 rounded-full bg-yellow-100 px-2.5 py-0.5 text-xs font-medium text-yellow-800 dark:bg-yellow-700 dark:text-yellow-100">
         Banned
       </span>
@@ -187,13 +151,7 @@ type RestrictedBadgeUser = {
   isBannedFromPosting?: boolean
 }
 
-export function RestrictedBadge({
-  user,
-  bans,
-}: {
-  user: RestrictedBadgeUser
-  bans?: UserBan[]
-}) {
+export function RestrictedBadge({ user, bans }: { user: RestrictedBadgeUser; bans?: UserBan[] }) {
   // Check for granular bans first (if provided)
   const activeBanTypes = bans ? getActiveBlockingBans(bans) : []
   const hasPartialBans = activeBanTypes.length > 0 && activeBanTypes.length < 3
@@ -215,9 +173,7 @@ export function RestrictedBadge({
   // Partial restrictions (some but not all ban types, or temporary bans)
   if (hasPartialBans || (bans && activeBanTypes.length === 3)) {
     // Get detailed actions for each ban type and combine them into a unique list
-    const allActions = activeBanTypes.flatMap((bt) =>
-      getBanTypeDescription(bt).split(', ')
-    )
+    const allActions = activeBanTypes.flatMap((bt) => getBanTypeDescription(bt).split(', '))
     // Remove duplicates and join into a readable list
     const uniqueActions = [...new Set(allActions)]
     const tooltipText = `Restricted from: ${uniqueActions.join(', ')}`
@@ -315,9 +271,7 @@ export const ProfileUsername = (props: {
   return (
     <Col>
       <div className={'inline-flex flex-row items-center gap-1 pt-1'}>
-        <span className={clsx('break-anywhere', className)}>
-          @{user.username}
-        </span>
+        <span className={clsx('break-anywhere', className)}>@{user.username}</span>
         {
           <UserBadge
             isBot={user.isBot}
@@ -334,11 +288,7 @@ export const ProfileUsername = (props: {
         ) : null}
       </div>
       {followsYou && (
-        <span
-          className={
-            'bg-ink-200 w-fit self-center rounded-md p-0.5 px-1 text-xs'
-          }
-        >
+        <span className={'bg-ink-200 w-fit self-center rounded-md p-0.5 px-1 text-xs'}>
           Follows you
         </span>
       )}

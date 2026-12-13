@@ -6,11 +6,7 @@ import {
   notification_preferences,
 } from 'common/user-notification-preferences'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import { broadcastUpdatedPrivateUser } from 'shared/websockets/helpers'
 
 vi.mock('shared/supabase/init', () => ({
@@ -34,9 +30,9 @@ describeSqlite('update-notif-settings', () => {
       data: preferences ? { notificationPreferences: preferences } : {},
     })
   const saved = () => {
-    const row = t.sqlite
-      .prepare('select data from private_users where id = ?')
-      .get('trader') as { data: string }
+    const row = t.sqlite.prepare('select data from private_users where id = ?').get('trader') as {
+      data: string
+    }
     return JSON.parse(row.data).notificationPreferences
   }
 
@@ -73,18 +69,11 @@ describeSqlite('update-notif-settings', () => {
   it.each<[notification_preference, string[]]>([
     ['tagged_user', ['browser', 'email']],
     ['opt_out_all', ['browser']],
-  ])(
-    'uses default destinations when %s has no saved value',
-    async (type, defaults) => {
-      save({})
-      await updateNotifSettings(
-        { type, medium: 'browser', enabled: true },
-        auth,
-        request
-      )
-      expect(saved()[type]).toEqual(defaults)
-    }
-  )
+  ])('uses default destinations when %s has no saved value', async (type, defaults) => {
+    save({})
+    await updateNotifSettings({ type, medium: 'browser', enabled: true }, auth, request)
+    expect(saved()[type]).toEqual(defaults)
+  })
 
   it('saves a first preference for a user with none', async () => {
     save(undefined)

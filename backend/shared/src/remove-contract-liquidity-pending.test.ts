@@ -97,8 +97,7 @@ const insertMarket = (
   seedLiquidity(t, liquidities)
 }
 
-const value = (sql: string) =>
-  Number(t.query<{ v: number }>(sql)[0].v ?? 0) as number
+const value = (sql: string) => Number(t.query<{ v: number }>(sql)[0].v ?? 0) as number
 // Pending balances as they are stored (as doubles: SQLite reads JSON's
 // 1e16 as an integer, past what better-sqlite3 gives as a number).
 const marketPending = () =>
@@ -111,9 +110,7 @@ const rowPending = (id: string) =>
     where liquidity_id = '${id}'`
   )
 const setMarketPending = (pending: number) =>
-  t.sqlite.exec(
-    `update contracts set data = json_set(data, '$.subsidyPool', ${pending})`
-  )
+  t.sqlite.exec(`update contracts set data = json_set(data, '$.subsidyPool', ${pending})`)
 const setRowPending = (id: string, pending: number) =>
   t.sqlite.exec(
     `update contract_liquidity set data = json_set(data, '$.pending', ${pending})
@@ -122,9 +119,7 @@ const setRowPending = (id: string, pending: number) =>
 
 // What each provider was credited.
 const credits = () =>
-  mapValues(groupBy(readTxns(t, 'REMOVE_SUBSIDY'), 'toId'), (txns) =>
-    sumBy(txns, 'amount')
-  )
+  mapValues(groupBy(readTxns(t, 'REMOVE_SUBSIDY'), 'toId'), (txns) => sumBy(txns, 'amount'))
 
 const withdrawal = (amount: number) =>
   t.db.tx((tx) =>
@@ -179,7 +174,7 @@ const par = (id: string, userId: string, amount: number) =>
     amount,
     contractId: 'm',
     createdTime: 1,
-  } as LiquidityProvision)
+  }) as LiquidityProvision
 // An add that is its provider's own pending liquidity, on a market that
 // keeps LP shares.
 const own = (id: string, userId: string, pending: number, answerId?: string) =>
@@ -189,7 +184,7 @@ const own = (id: string, userId: string, pending: number, answerId?: string) =>
     shares: 0,
     pending,
     ...(answerId ? { answerId } : {}),
-  } as LiquidityProvision)
+  }) as LiquidityProvision
 const settled = (p: number) => ({
   probNow: p,
   timeWeightedProb: p,
@@ -233,10 +228,7 @@ describeSqlite('a market that keeps no LP shares', () => {
       [1e15, 5e14],
     ]) {
       t.sqlite.exec(`delete from contracts; delete from contract_liquidity`)
-      insertMarket(binary(pending), [
-        par('a', 'alice', pending),
-        par('b', 'bob', 100),
-      ])
+      insertMarket(binary(pending), [par('a', 'alice', pending), par('b', 'bob', 100)])
       expect(await withdrawal(amount)).toMatchObject({
         ok: false,
         code: 'too-large',
@@ -272,9 +264,7 @@ describeSqlite('a market whose rows own all of its pending liquidity', () => {
 
   it('is deployed from by the drizzle', async () => {
     await market()
-    t.sqlite.exec(
-      `update contracts set data = json_set(data, '$.uniqueBettorCount', 10)`
-    )
+    t.sqlite.exec(`update contracts set data = json_set(data, '$.uniqueBettorCount', 10)`)
     const random = vi.spyOn(Math, 'random').mockReturnValue(0.5)
     vi.mocked(getDrizzlePriceSnapshot).mockResolvedValue({
       market: settled(0.5),
@@ -305,10 +295,7 @@ describeSqlite('a market whose rows own all of its pending liquidity', () => {
 
 describeSqlite('a market that keeps LP shares', () => {
   it('takes 0.1 off a provider’s own 0.3 pending, in the market and in their row', async () => {
-    insertMarket(binary(0.3), [
-      { ...par('h', 'bob', 100), shares: 100 },
-      own('a', 'alice', 0.3),
-    ])
+    insertMarket(binary(0.3), [{ ...par('h', 'bob', 100), shares: 100 }, own('a', 'alice', 0.3)])
     const result = await withdraw(0.1)
     expect(result.plan.snapshot.mode).toBe('units')
     expect(credits()).toEqual({ alice: 0.1 })
@@ -340,10 +327,7 @@ describeSqlite('a market that keeps LP shares', () => {
   })
 
   it('refuses Ṁ1 of a provider’s own Ṁ1e16 pending, past the magnitude limit, writing nothing', async () => {
-    insertMarket(binary(1e16), [
-      { ...par('h', 'bob', 100), shares: 100 },
-      own('a', 'alice', 1e16),
-    ])
+    insertMarket(binary(1e16), [{ ...par('h', 'bob', 100), shares: 100 }, own('a', 'alice', 1e16)])
     expect(await withdrawal(1)).toMatchObject({ ok: false, code: 'too-large' })
     expect(credits()).toEqual({})
     expect(marketPending()).toBe(1e16)
@@ -352,10 +336,7 @@ describeSqlite('a market that keeps LP shares', () => {
 
   // As above, out of a row's own Ṁ1e9.
   it('refuses a credit too small to take off a row’s own Ṁ1e9, writing nothing', async () => {
-    insertMarket(binary(1e9), [
-      { ...par('h', 'bob', 100), shares: 100 },
-      own('a', 'alice', 1e9),
-    ])
+    insertMarket(binary(1e9), [{ ...par('h', 'bob', 100), shares: 100 }, own('a', 'alice', 1e9)])
     await expect(withdrawal(5e-8)).rejects.toMatchObject({ code: 400 })
     expect(credits()).toEqual({})
     expect(marketPending()).toBe(1e9)
@@ -389,8 +370,7 @@ describeSqlite("a new answer's LP shares, against the bets", () => {
     totalLiquidity: 100,
     createdTime: 1,
   }))
-  const market = () =>
-    insertMarket(linked(answers), [{ ...par('h', 'bob', 1000), shares: 1000 }])
+  const market = () => insertMarket(linked(answers), [{ ...par('h', 'bob', 1000), shares: 1000 }])
   const bet = (id: string, before: number, after: number, ago: number) =>
     t.insert('contract_bets', {
       bet_id: id,
@@ -407,13 +387,7 @@ describeSqlite("a new answer's LP shares, against the bets", () => {
     })
   const issue = async () =>
     (await t.db.tx(async (tx) =>
-      getNewAnswerLiquidityIssue(
-        tx,
-        (await getContract(tx, 'm')) as Contract,
-        'alice',
-        100,
-        'n'
-      )
+      getNewAnswerLiquidityIssue(tx, (await getContract(tx, 'm')) as Contract, 'alice', 100, 'n')
     ))!.shares
 
   it('is priced the same whether or not the split wrote rows for the positions it converted (finding 10)', async () => {
@@ -486,9 +460,7 @@ describeSqlite("a run of the drizzle (the GPT reviewer's binary case)", () => {
     insertMarket({ ...binary(pending), pool: { YES: side, NO: side } }, [
       { ...par('h', 'bob', 1e9), shares: 1e9 },
     ])
-    const random = vi
-      .spyOn(Math, 'random')
-      .mockReturnValue(12.000000655651093 / (pending * 0.3))
+    const random = vi.spyOn(Math, 'random').mockReturnValue(12.000000655651093 / (pending * 0.3))
     vi.mocked(getDrizzlePriceSnapshot).mockResolvedValue({
       market: settled(0.5),
       answers: {},
@@ -508,109 +480,92 @@ describeSqlite("a run of the drizzle (the GPT reviewer's binary case)", () => {
   })
 })
 
-describeSqlite(
-  'a run of the drizzle that leaves a little in its buckets',
-  () => {
-    it('takes off each bucket only what goes in (the GPT reviewer: three emptied, Ṁ0.09375 off, 0.09374999720604 in)', async () => {
-      // Two answers at Ṁ100 a side. The market's bucket and each answer's
-      // hold Ṁ0.03125, for the last part of an add of 2^21 (524,287.984375
-      // left of it) and an add of 0.015625: the rows say 2^24 times what the
-      // bucket holds. The larger row's part is all of the bucket but 2^-30;
-      // the smaller's, 2^-30, is dust, and stays.
-      const answer = (id: string) => ({
-        id,
-        poolYes: 100,
-        poolNo: 100,
-        p: 0.5,
-        prob: 0.5,
-        subsidyPool: 0.03125,
-      })
-      const left = 2 ** 19 - 2 ** -6
-      const inBucket = (answerId: string | undefined) =>
-        answerId === undefined ? {} : { answerId }
-      insertMarket(
-        { ...linked([answer('a'), answer('b')]), subsidyPool: 0.03125 },
-        [
-          { ...par('h', 'bob', 200), shares: 200 },
-          ...[undefined, 'a', 'b'].flatMap((answerId, i) => [
-            {
-              ...own('big' + i, 'alice', left),
-              amount: 2 ** 21,
-              ...inBucket(answerId),
-            },
-            own('small' + i, 'alice', 0.015625, answerId),
-          ]),
-        ]
-      )
-      vi.mocked(getDrizzlePriceSnapshot).mockResolvedValue({
-        answers: { a: settled(0.5), b: settled(0.5) },
-        answerAddedInWindow: false,
-      })
-      await drizzleLiquidity()
-      expect(log.error).not.toHaveBeenCalled()
-      // Each bucket keeps its 2^-30.
-      expect(marketPending()).toBeCloseTo(2 ** -30, 15)
-      expect(answerPending('a')).toBeCloseTo(2 ** -30, 15)
-      expect(answerPending('b')).toBeCloseTo(2 ** -30, 15)
-      const pools = Object.fromEntries(
-        readAnswers(t, 'm').map((a) => [a.id, { YES: a.poolYes, NO: a.poolNo }])
-      )
-      const debit =
-        0.09375 - marketPending() - answerPending('a') - answerPending('b')
-      expect(debit).toBeCloseTo(0.09375 - 3 * 2 ** -30, 15)
-      // Either answer winning pays what came off pending, to within the
-      // bound on these pools (Ṁ1e-9).
-      const a = pools.a.YES - 100 + pools.b.NO - 100
-      const b = pools.b.YES - 100 + pools.a.NO - 100
-      expect(Math.abs(a - debit)).toBeLessThanOrEqual(1e-9)
-      expect(Math.abs(b - debit)).toBeLessThanOrEqual(1e-9)
+describeSqlite('a run of the drizzle that leaves a little in its buckets', () => {
+  it('takes off each bucket only what goes in (the GPT reviewer: three emptied, Ṁ0.09375 off, 0.09374999720604 in)', async () => {
+    // Two answers at Ṁ100 a side. The market's bucket and each answer's
+    // hold Ṁ0.03125, for the last part of an add of 2^21 (524,287.984375
+    // left of it) and an add of 0.015625: the rows say 2^24 times what the
+    // bucket holds. The larger row's part is all of the bucket but 2^-30;
+    // the smaller's, 2^-30, is dust, and stays.
+    const answer = (id: string) => ({
+      id,
+      poolYes: 100,
+      poolNo: 100,
+      p: 0.5,
+      prob: 0.5,
+      subsidyPool: 0.03125,
     })
-  }
-)
+    const left = 2 ** 19 - 2 ** -6
+    const inBucket = (answerId: string | undefined) => (answerId === undefined ? {} : { answerId })
+    insertMarket({ ...linked([answer('a'), answer('b')]), subsidyPool: 0.03125 }, [
+      { ...par('h', 'bob', 200), shares: 200 },
+      ...[undefined, 'a', 'b'].flatMap((answerId, i) => [
+        {
+          ...own('big' + i, 'alice', left),
+          amount: 2 ** 21,
+          ...inBucket(answerId),
+        },
+        own('small' + i, 'alice', 0.015625, answerId),
+      ]),
+    ])
+    vi.mocked(getDrizzlePriceSnapshot).mockResolvedValue({
+      answers: { a: settled(0.5), b: settled(0.5) },
+      answerAddedInWindow: false,
+    })
+    await drizzleLiquidity()
+    expect(log.error).not.toHaveBeenCalled()
+    // Each bucket keeps its 2^-30.
+    expect(marketPending()).toBeCloseTo(2 ** -30, 15)
+    expect(answerPending('a')).toBeCloseTo(2 ** -30, 15)
+    expect(answerPending('b')).toBeCloseTo(2 ** -30, 15)
+    const pools = Object.fromEntries(
+      readAnswers(t, 'm').map((a) => [a.id, { YES: a.poolYes, NO: a.poolNo }])
+    )
+    const debit = 0.09375 - marketPending() - answerPending('a') - answerPending('b')
+    expect(debit).toBeCloseTo(0.09375 - 3 * 2 ** -30, 15)
+    // Either answer winning pays what came off pending, to within the
+    // bound on these pools (Ṁ1e-9).
+    const a = pools.a.YES - 100 + pools.b.NO - 100
+    const b = pools.b.YES - 100 + pools.a.NO - 100
+    expect(Math.abs(a - debit)).toBeLessThanOrEqual(1e-9)
+    expect(Math.abs(b - debit)).toBeLessThanOrEqual(1e-9)
+  })
+})
 
-describeSqlite(
-  'a run of the drizzle on a bucket that holds less than its rows say',
-  () => {
-    it('writes the rows down to their part of it, so the dust it clears stays joint (the GPT reviewer: Bob was paid Ṁ1)', async () => {
-      // 25 answers with sides of Ṁ9M. One, at 0.5%, outside the band, holds
-      // Ṁ1 against Alice's 128 rows of 0.015625 and Bob's of 65,534, 2^16
-      // times that. Alice's are backed by 2^-22 each, dust on these pools.
-      const prob = (i: number) => (i === 0 ? 0.005 : 0.995 / 24)
-      const answers = Array.from({ length: 25 }, (_, i) => ({
-        id: 'a' + i,
-        poolYes: 9e6,
-        poolNo: 9e6,
-        p: prob(i),
-        prob: prob(i),
-        subsidyPool: i === 0 ? 1 : 0,
-      }))
-      insertMarket(linked(answers), [
-        { ...par('h', 'house', 9e6), shares: 9e6 },
-        ...Array.from({ length: 128 }, (_, i) =>
-          own('alice' + i, 'alice', 0.015625, 'a0')
-        ),
-        own('b1', 'bob', 65534, 'a0'),
-      ])
-      vi.mocked(getDrizzlePriceSnapshot).mockResolvedValue({
-        answers: Object.fromEntries(
-          answers.map((a) => [a.id, settled(a.prob)])
-        ),
-        answerAddedInWindow: false,
-      })
-      const poolsBefore = readAnswers(t, 'm').map((a) => [a.poolYes, a.poolNo])
-      await drizzleLiquidity()
-      expect(log.error).not.toHaveBeenCalled()
-      // Bob's row says what the bucket holds for it; Alice's are cleared; the
-      // bucket keeps its Ṁ1, of which 2^-15 is now joint.
-      expect(rowPending('b1')).toBe(0.999969482421875)
-      for (let i = 0; i < 128; i++) expect(rowPending('alice' + i)).toBe(0)
-      expect(answerPending('a0')).toBe(1)
-      expect(readAnswers(t, 'm').map((a) => [a.poolYes, a.poolNo])).toEqual(
-        poolsBefore
-      )
+describeSqlite('a run of the drizzle on a bucket that holds less than its rows say', () => {
+  it('writes the rows down to their part of it, so the dust it clears stays joint (the GPT reviewer: Bob was paid Ṁ1)', async () => {
+    // 25 answers with sides of Ṁ9M. One, at 0.5%, outside the band, holds
+    // Ṁ1 against Alice's 128 rows of 0.015625 and Bob's of 65,534, 2^16
+    // times that. Alice's are backed by 2^-22 each, dust on these pools.
+    const prob = (i: number) => (i === 0 ? 0.005 : 0.995 / 24)
+    const answers = Array.from({ length: 25 }, (_, i) => ({
+      id: 'a' + i,
+      poolYes: 9e6,
+      poolNo: 9e6,
+      p: prob(i),
+      prob: prob(i),
+      subsidyPool: i === 0 ? 1 : 0,
+    }))
+    insertMarket(linked(answers), [
+      { ...par('h', 'house', 9e6), shares: 9e6 },
+      ...Array.from({ length: 128 }, (_, i) => own('alice' + i, 'alice', 0.015625, 'a0')),
+      own('b1', 'bob', 65534, 'a0'),
+    ])
+    vi.mocked(getDrizzlePriceSnapshot).mockResolvedValue({
+      answers: Object.fromEntries(answers.map((a) => [a.id, settled(a.prob)])),
+      answerAddedInWindow: false,
     })
-  }
-)
+    const poolsBefore = readAnswers(t, 'm').map((a) => [a.poolYes, a.poolNo])
+    await drizzleLiquidity()
+    expect(log.error).not.toHaveBeenCalled()
+    // Bob's row says what the bucket holds for it; Alice's are cleared; the
+    // bucket keeps its Ṁ1, of which 2^-15 is now joint.
+    expect(rowPending('b1')).toBe(0.999969482421875)
+    for (let i = 0; i < 128; i++) expect(rowPending('alice' + i)).toBe(0)
+    expect(answerPending('a0')).toBe(1)
+    expect(readAnswers(t, 'm').map((a) => [a.poolYes, a.poolNo])).toEqual(poolsBefore)
+  })
+})
 
 describeSqlite('a pending balance taken down by what was read of it', () => {
   it('is never written below 0 (the GPT reviewer: a drizzle from Ṁ1.04 and an add of Ṁ0.01 left it at -0.00000000000000002)', async () => {
@@ -693,9 +648,9 @@ describeSqlite('a pending balance taken down by what was read of it', () => {
     setRowPending('r1', 5)
     expect(await takeOff({ taken: 5.000001, read: 5, all: false })).toBe(false)
     // Not what was read: the batch's check fails, and nothing is written.
-    await expect(
-      takeOff({ taken: 1, read: 6, all: false })
-    ).rejects.toMatchObject({ code: '23514' })
+    await expect(takeOff({ taken: 1, read: 6, all: false })).rejects.toMatchObject({
+      code: '23514',
+    })
     expect(rowPending('r1')).toBe(5)
   })
 
@@ -703,15 +658,13 @@ describeSqlite('a pending balance taken down by what was read of it', () => {
     insertMarket(binary(5), [own('r1', 'alice', 5)])
     seedAnswers(t, 'm', [{ id: 'a1', subsidyPool: 5 }])
     const over = { taken: 5.01, read: 5, all: true }
-    await expect(
-      t.db.tx((tx) => takeOffPending(tx, 'm', undefined, over))
-    ).rejects.toThrow('is not what was read')
-    await expect(
-      t.db.tx((tx) => takeOffPending(tx, 'm', 'a1', over))
-    ).rejects.toThrow('is not what was read')
-    expect(await t.db.tx((tx) => takeOffRowPending(tx, 'm', 'r1', over))).toBe(
-      false
+    await expect(t.db.tx((tx) => takeOffPending(tx, 'm', undefined, over))).rejects.toThrow(
+      'is not what was read'
     )
+    await expect(t.db.tx((tx) => takeOffPending(tx, 'm', 'a1', over))).rejects.toThrow(
+      'is not what was read'
+    )
+    expect(await t.db.tx((tx) => takeOffRowPending(tx, 'm', 'r1', over))).toBe(false)
     expect(marketPending()).toBe(5)
     expect(answerPending('a1')).toBe(5)
     expect(rowPending('r1')).toBe(5)
@@ -732,15 +685,11 @@ describeSqlite('a pending balance taken down by what was read of it', () => {
   it('never sets a balance stored below 0 to 0 without taking off what covers it (the GPT reviewer: a -2e-10 residue cleared)', async () => {
     // A market without LP shares, its pending a residue of -2e-10 that an
     // older write left: read as none.
-    insertMarket({ ...binary(0), pool: { YES: 1000, NO: 1000 } }, [
-      par('a', 'alice', 1000),
-    ])
+    insertMarket({ ...binary(0), pool: { YES: 1000, NO: 1000 } }, [par('a', 'alice', 1000)])
     setMarketPending(-2e-10)
     // Cleared as if it were the 0 read: the batch's check refuses it.
     await expect(
-      t.db.tx((tx) =>
-        takeOffPending(tx, 'm', undefined, { taken: 0, read: 0, all: true })
-      )
+      t.db.tx((tx) => takeOffPending(tx, 'm', undefined, { taken: 0, read: 0, all: true }))
     ).rejects.toMatchObject({ code: '23514' })
     expect(marketPending()).toBe(-2e-10)
     // A withdrawal of Ṁ1 from the pools takes none of it, and leaves it.

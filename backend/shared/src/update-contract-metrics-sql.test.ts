@@ -3,11 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { noFees } from 'common/fees'
 import { DAY_MS, HOUR_MS } from 'common/util/time'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import { updateContractMetricsCore } from './update-contract-metrics-core'
 
 vi.mock('shared/supabase/init', async (importOriginal) => ({
@@ -77,11 +73,7 @@ describeSqlite('contract metrics SQL', () => {
     })
   }
   const stored = (id: string) =>
-    JSON.parse(
-      t.query<{ data: string }>(
-        `select data from contracts where id = '${id}'`
-      )[0].data
-    )
+    JSON.parse(t.query<{ data: string }>(`select data from contracts where id = '${id}'`)[0].data)
 
   beforeEach(() => {
     t = testDatabase()

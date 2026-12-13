@@ -23,18 +23,11 @@ for (let index = 0; index < deployArgs.length; index++) {
 
   if (flag === '--dry-run' || flag === '--dryRun') {
     dryRun =
-      inlineValue === undefined
-        ? next !== 'false'
-        : /^(true|"true"|'true')$/.test(inlineValue)
+      inlineValue === undefined ? next !== 'false' : /^(true|"true"|'true')$/.test(inlineValue)
   } else if (arg === '--no-dry-run' || arg === '--no-dryRun') {
     dryRun = false
-  } else if (
-    /^(--config|-c|--env|-e|--cwd|--env-file|--envFile|--profile)$/.test(flag)
-  ) {
-    if (
-      inlineValue === undefined &&
-      (next === undefined || next.startsWith('-'))
-    ) {
+  } else if (/^(--config|-c|--env|-e|--cwd|--env-file|--envFile|--profile)$/.test(flag)) {
+    if (inlineValue === undefined && (next === undefined || next.startsWith('-'))) {
       console.error(`${flag} requires a value.`)
       process.exit(1)
     }
@@ -43,10 +36,7 @@ for (let index = 0; index < deployArgs.length; index++) {
 
     // Wrangler accepts multiple paths after one --env-file option.
     if (flag === '--env-file' || flag === '--envFile') {
-      while (
-        index + 1 < deployArgs.length &&
-        !deployArgs[index + 1].startsWith('-')
-      ) {
+      while (index + 1 < deployArgs.length && !deployArgs[index + 1].startsWith('-')) {
         targetArgs.push(deployArgs[++index])
       }
     }
@@ -63,10 +53,9 @@ const wrangler = (args, { capture = false } = {}) =>
   })
 
 const migrate = () => {
-  const result = wrangler(
-    ['d1', 'migrations', 'apply', 'DB', '--remote', ...targetArgs],
-    { capture: true }
-  )
+  const result = wrangler(['d1', 'migrations', 'apply', 'DB', '--remote', ...targetArgs], {
+    capture: true,
+  })
   process.stdout.write(result.stdout ?? '')
   process.stderr.write(result.stderr ?? '')
   return result
@@ -84,30 +73,19 @@ const commit = () => {
   })
   return head.status === 0 ? head.stdout?.trim() : undefined
 }
-const tagged = deployArgs.some(
-  (arg) => arg === '--tag' || arg.startsWith('--tag=')
-)
+const tagged = deployArgs.some((arg) => arg === '--tag' || arg.startsWith('--tag='))
 const sha = tagged ? undefined : commit()
-const tagArgs =
-  sha && /^[0-9a-f]{7,40}$/i.test(sha) ? ['--tag', sha.slice(0, 12)] : []
+const tagArgs = sha && /^[0-9a-f]{7,40}$/i.test(sha) ? ['--tag', sha.slice(0, 12)] : []
 
 const deploy = () => wrangler(['deploy', ...deployArgs, ...tagArgs]).status ?? 1
 
 if (dryRun) process.exit(deploy())
 
 let migrated = migrate()
-const missing = /Couldn't find a D1 DB named '([^']+)'/.exec(
-  `${migrated.stdout}${migrated.stderr}`
-)
+const missing = /Couldn't find a D1 DB named '([^']+)'/.exec(`${migrated.stdout}${migrated.stderr}`)
 if (migrated.status !== 0 && missing) {
   console.log(`\nCreating the D1 database ${missing[1]}.\n`)
-  const created = wrangler([
-    'd1',
-    'create',
-    missing[1],
-    '--update-config=false',
-    ...targetArgs,
-  ])
+  const created = wrangler(['d1', 'create', missing[1], '--update-config=false', ...targetArgs])
   if (created.status !== 0) process.exit(created.status ?? 1)
   migrated = migrate()
 }

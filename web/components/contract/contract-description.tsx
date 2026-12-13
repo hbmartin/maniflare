@@ -20,13 +20,7 @@ export function ContractDescription(props: {
   creatorBannedFromBetting?: boolean
   contract: Contract
 }) {
-  const {
-    contractId,
-    creatorId,
-    description,
-    creatorBannedFromBetting,
-    contract,
-  } = props
+  const { contractId, creatorId, description, creatorBannedFromBetting, contract } = props
 
   const isModOrAdmin = useAdminOrMod()
   const user = useUser()
@@ -51,10 +45,7 @@ export function ContractDescription(props: {
         )}
 
         {creatorBannedFromBetting && (
-          <CreatorBannedFromBettingInfo
-            contract={contract}
-            creatorId={creatorId}
-          />
+          <CreatorBannedFromBettingInfo contract={contract} creatorId={creatorId} />
         )}
       </div>
     </>
@@ -79,8 +70,7 @@ function EditableDescription(props: {
     if (!editor || editing) return
 
     const currentContent = editor.getJSON()
-    const newContent =
-      typeof description === 'string' ? description : description
+    const newContent = typeof description === 'string' ? description : description
 
     if (JSON.stringify(currentContent) !== JSON.stringify(newContent)) {
       editor.commands.setContent(newContent)

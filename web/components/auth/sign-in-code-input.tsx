@@ -58,11 +58,7 @@ export function SignInCodeInput(props: {
 function CodeSlot(props: { index: number }) {
   const { char, isActive } = useContext(OTPInputContext).slots[props.index]
   return (
-    <div
-      className={styles.otpSlot}
-      data-slot="input-otp-slot"
-      data-active={isActive || undefined}
-    >
+    <div className={styles.otpSlot} data-slot="input-otp-slot" data-active={isActive || undefined}>
       {char}
     </div>
   )

@@ -4,12 +4,7 @@ import { Spacer } from './layout/spacer'
 import { ResolveConfirmationButton } from './buttons/confirmation-button'
 import { APIError, api } from 'web/lib/api/api'
 import { getAnswerProbability, getProbability } from 'common/calculate'
-import {
-  BinaryContract,
-  Contract,
-  MultiContract,
-  resolution,
-} from 'common/contract'
+import { BinaryContract, Contract, MultiContract, resolution } from 'common/contract'
 import { BETTORS } from 'common/user'
 import { Row } from 'web/components/layout/row'
 import { ProbabilityInput } from './widgets/probability-input'
@@ -20,32 +15,22 @@ import { removeUndefinedProps } from 'common/util/object'
 import { useUser } from 'web/hooks/use-user'
 import { EditCloseTimeModal } from 'web/components/contract/contract-details'
 import { XIcon } from '@heroicons/react/solid'
-import {
-  ModActionBadge,
-  ModActionTag,
-} from 'web/components/moderation/mod-action'
+import { ModActionBadge, ModActionTag } from 'web/components/moderation/mod-action'
 
 function getResolveButtonColor(outcome: resolution | undefined) {
   return outcome === 'YES'
     ? 'green'
     : outcome === 'NO'
-    ? 'red'
-    : outcome === 'CANCEL'
-    ? 'yellow'
-    : outcome === 'MKT'
-    ? 'blue'
-    : 'indigo'
+      ? 'red'
+      : outcome === 'CANCEL'
+        ? 'yellow'
+        : outcome === 'MKT'
+          ? 'blue'
+          : 'indigo'
 }
 
-function getResolveButtonLabel(
-  outcome: resolution | undefined,
-  prob: number | undefined
-) {
-  return outcome === 'CANCEL'
-    ? 'N/A'
-    : outcome === 'MKT'
-    ? `${prob ?? ''}%`
-    : outcome ?? ''
+function getResolveButtonLabel(outcome: resolution | undefined, prob: number | undefined) {
+  return outcome === 'CANCEL' ? 'N/A' : outcome === 'MKT' ? `${prob ?? ''}%` : (outcome ?? '')
 }
 
 export function ResolutionPanel(props: {
@@ -58,9 +43,7 @@ export function ResolutionPanel(props: {
 
   const [outcome, setOutcome] = useState<resolution | undefined>()
 
-  const [prob, setProb] = useState<number | undefined>(
-    Math.round(getProbability(contract) * 100)
-  )
+  const [prob, setProb] = useState<number | undefined>(Math.round(getProbability(contract) * 100))
 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | undefined>(undefined)
@@ -83,13 +66,9 @@ export function ResolutionPanel(props: {
         // Check for serialization errors and display friendly message
         if (
           message.toLowerCase().includes('could not serialize access') ||
-          message
-            .toLowerCase()
-            .includes('serialize access due to read/write dependencies')
+          message.toLowerCase().includes('serialize access due to read/write dependencies')
         ) {
-          setError(
-            'The server is busy. Please try resolving again in a moment.'
-          )
+          setError('The server is busy. Please try resolving again in a moment.')
         } else {
           setError(message)
         }
@@ -98,13 +77,9 @@ export function ResolutionPanel(props: {
         const errorMessage = String(e)
         if (
           errorMessage.toLowerCase().includes('could not serialize access') ||
-          errorMessage
-            .toLowerCase()
-            .includes('serialize access due to read/write dependencies')
+          errorMessage.toLowerCase().includes('serialize access due to read/write dependencies')
         ) {
-          setError(
-            'The server is busy. Please try resolving again in a moment.'
-          )
+          setError('The server is busy. Please try resolving again in a moment.')
         } else {
           console.error(e)
           setError('Error resolving question')
@@ -136,23 +111,15 @@ export function ResolutionPanel(props: {
           ) : outcome === 'NO' ? (
             <>Pay out {BETTORS} who bought NO.</>
           ) : outcome === 'CANCEL' ? (
-            <>
-              Cancel all trades and return mana back to {BETTORS}. You repay
-              earned fees.
-            </>
+            <>Cancel all trades and return mana back to {BETTORS}. You repay earned fees.</>
           ) : outcome === 'MKT' ? (
             <Col className="gap-2">
               <Col className=" gap-2">
                 <span>Pay out at this probability:</span>{' '}
-                <ProbabilityInput
-                  prob={prob}
-                  onChange={setProb}
-                  className="!h-11 w-28"
-                />
+                <ProbabilityInput prob={prob} onChange={setProb} className="!h-11 w-28" />
               </Col>
               <div className="text-ink-500">
-                Yes holders get this percent of the winnings and No holders get
-                the rest.
+                Yes holders get this percent of the winnings and No holders get the rest.
               </div>
             </Col>
           ) : (
@@ -230,8 +197,8 @@ export function ResolveHeader(props: {
         {fullTitle
           ? `"${contract.question}"`
           : isCreator
-          ? 'your question'
-          : contract.creatorName + `'s question`}
+            ? 'your question'
+            : contract.creatorName + `'s question`}
       </div>
       <EditCloseTimeModal
         contract={contract}
@@ -289,13 +256,9 @@ export function MiniResolutionPanel(props: {
         // Check for serialization errors and display friendly message
         if (
           message.toLowerCase().includes('could not serialize access') ||
-          message
-            .toLowerCase()
-            .includes('serialize access due to read/write dependencies')
+          message.toLowerCase().includes('serialize access due to read/write dependencies')
         ) {
-          setError(
-            'The server is busy. Please try resolving again in a moment.'
-          )
+          setError('The server is busy. Please try resolving again in a moment.')
         } else {
           setError(message)
         }
@@ -304,13 +267,9 @@ export function MiniResolutionPanel(props: {
         const errorMessage = String(e)
         if (
           errorMessage.toLowerCase().includes('could not serialize access') ||
-          errorMessage
-            .toLowerCase()
-            .includes('serialize access due to read/write dependencies')
+          errorMessage.toLowerCase().includes('serialize access due to read/write dependencies')
         ) {
-          setError(
-            'The server is busy. Please try resolving again in a moment.'
-          )
+          setError('The server is busy. Please try resolving again in a moment.')
         } else {
           console.error(e)
           setError('Error resolving question')
@@ -333,27 +292,15 @@ export function MiniResolutionPanel(props: {
           <Col className="gap-2">
             <Row className="flex-wrap items-center gap-1">
               Resolve to
-              <ProbabilityInput
-                prob={prob}
-                onChange={setProb}
-                className="w-28"
-                inputClassName=""
-              />
+              <ProbabilityInput prob={prob} onChange={setProb} className="w-28" inputClassName="" />
             </Row>
             <div className="text-ink-500">
-              Yes holders get this percent of the winnings and No holders get
-              the rest.
+              Yes holders get this percent of the winnings and No holders get the rest.
             </div>
           </Col>
         )}
-        {outcome === 'CANCEL' && (
-          <div className="text-warning">Cancel trades and return mana</div>
-        )}
-        {error && (
-          <div className="text-scarlet-500 self-start rounded p-1 text-xs">
-            {error}
-          </div>
-        )}
+        {outcome === 'CANCEL' && <div className="text-warning">Cancel trades and return mana</div>}
+        {error && <div className="text-scarlet-500 self-start rounded p-1 text-xs">{error}</div>}
       </Col>
       <ResolveConfirmationButton
         size="sm"
@@ -378,8 +325,7 @@ export const ResolutionExplainer = (props: {
     <div className="text-ink-500 text-sm">
       {!pseudoNumeric && (
         <>
-          Resolves the {answerOrQuestion} and pays out {BETTORS} that got it
-          right. <br />{' '}
+          Resolves the {answerOrQuestion} and pays out {BETTORS} that got it right. <br />{' '}
         </>
       )}
       If you need help, ask in the comments section below.

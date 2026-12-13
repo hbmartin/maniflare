@@ -107,10 +107,7 @@ export function exactSum(values: number[]) {
   }
   // Round half to even across the partials still below, as math.fsum does,
   // so that the result doesn't depend on how they were split.
-  if (
-    n > 0 &&
-    ((lo < 0 && partials[n - 1] < 0) || (lo > 0 && partials[n - 1] > 0))
-  ) {
+  if (n > 0 && ((lo < 0 && partials[n - 1] < 0) || (lo > 0 && partials[n - 1] > 0))) {
     const y = lo * 2
     const x = hi + y
     if (y === x - hi) hi = x
@@ -155,8 +152,7 @@ export function exactDecimalSum(values: number[]) {
     const shift = power - lowest
     for (let k = 0; k < digits.length; k++) {
       const i = shift + digits.length - 1 - k
-      columns[i] =
-        (columns[i] ?? 0) + (negative ? -1 : 1) * (digits.charCodeAt(k) - 48)
+      columns[i] = (columns[i] ?? 0) + (negative ? -1 : 1) * (digits.charCodeAt(k) - 48)
     }
   }
   // Carry into digits 0-9. A negative carry out of the top means a negative
@@ -190,7 +186,5 @@ export function exactDecimalSum(values: number[]) {
 // sum, so that a sum is never lost.
 export function sumExactlyIfPossible(values: number[]) {
   const exact = exactSum(values)
-  return Number.isNaN(exact) && values.every(Number.isFinite)
-    ? sum(values)
-    : exact
+  return Number.isNaN(exact) && values.every(Number.isFinite) ? sum(values) : exact
 }

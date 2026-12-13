@@ -20,10 +20,7 @@ export const getServerSideProps = withServerApi(async (ctx, api) => {
   return { props: { link, numClaims } }
 })
 
-export default function ClaimPage(props: {
-  link: ManalinkInfo
-  numClaims: number
-}) {
+export default function ClaimPage(props: { link: ManalinkInfo; numClaims: number }) {
   const { link, numClaims } = props
   const user = useUser()
   const router = useRouter()
@@ -32,11 +29,7 @@ export default function ClaimPage(props: {
 
   return (
     <Page trackPageView={'manalink slug page'}>
-      <SEO
-        title="Send Mana"
-        description="Send mana to anyone via link!"
-        url="/send"
-      />
+      <SEO title="Send Mana" description="Send mana to anyone via link!" url="/send" />
       <div className="mx-auto max-w-xl px-2">
         <Row className="items-center justify-between">
           <Title>Claim {formatMoney(link.amount)} mana </Title>
@@ -69,8 +62,7 @@ export default function ClaimPage(props: {
                 if (user) router.push(`/${user.username}?claimed-mana=yes`)
               } catch (e) {
                 console.log(e)
-                const message =
-                  e && e instanceof Object ? e.toString() : 'An error occurred.'
+                const message = e && e instanceof Object ? e.toString() : 'An error occurred.'
                 setError(message)
               }
               setClaiming(false)

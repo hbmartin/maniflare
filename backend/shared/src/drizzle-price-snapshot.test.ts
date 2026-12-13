@@ -223,10 +223,7 @@ describeWithSqlite('the price check the drizzle reads', () => {
       (young?.timeWeightedProb ?? NaN) - (2 * 0.6 + (2 + 2) * 0.3) / 60,
       3
     )
-    expect(young?.timeWeightedProb).toBeCloseTo(
-      (0.5 * 1 + 0.8 * 58 + 0.5 * 1) / 60,
-      2
-    )
+    expect(young?.timeWeightedProb).toBeCloseTo((0.5 * 1 + 0.8 * 58 + 0.5 * 1) / 60, 2)
     expect(young?.unbroken).toBe(true)
     expect(waitsAt(young, 0.5)).toMatch(/have not settled/)
 
@@ -236,10 +233,7 @@ describeWithSqlite('the price check the drizzle reads', () => {
     await insertBet('old', null, 59 * SECOND, 0.5, 0.8)
     await insertBet('old', null, SECOND, 0.8, 0.5)
     const old = (await snapshotOf('old')).market
-    expect(old?.timeWeightedProb).toBeCloseTo(
-      (0.5 * 841 + 0.8 * 58 + 0.5 * 1) / WINDOW_SECONDS,
-      2
-    )
+    expect(old?.timeWeightedProb).toBeCloseTo((0.5 * 841 + 0.8 * 58 + 0.5 * 1) / WINDOW_SECONDS, 2)
     expect(waitsAt(old, 0.5)).toBeUndefined()
 
     // An answer added to an independent market two minutes ago, moved from
@@ -250,10 +244,7 @@ describeWithSqlite('the price check the drizzle reads', () => {
     ])
     await insertBet('young-answer', 'yb', MINUTE, 0.5, 0.2)
     const { answers } = await snapshotOf('young-answer')
-    expect(answers.yb.timeWeightedProb).toBeCloseTo(
-      (0.5 * 60 + 0.2 * 60) / 120,
-      2
-    )
+    expect(answers.yb.timeWeightedProb).toBeCloseTo((0.5 * 60 + 0.2 * 60) / 120, 2)
 
     // A pool made this instant, with no moves: its own price.
     await insertBinary('just-made', 0.3, 0)
@@ -297,8 +288,7 @@ describeWithSqlite('the price check the drizzle reads', () => {
     })
     const { market, answers } = await snapshotOf('linked')
     expect(market).toBeUndefined()
-    const expected = (before: number, now: number) =>
-      (before * 780 + now * 120) / WINDOW_SECONDS
+    const expected = (before: number, now: number) => (before * 780 + now * 120) / WINDOW_SECONDS
     expect(answers.la.timeWeightedProb).toBeCloseTo(expected(0.5, 0.7), 2)
     expect(answers.lb.timeWeightedProb).toBeCloseTo(expected(0.3, 0.18), 2)
     expect(answers.lc.timeWeightedProb).toBeCloseTo(expected(0.2, 0.12), 2)
@@ -308,9 +298,7 @@ describeWithSqlite('the price check the drizzle reads', () => {
     }
     // The averages of prices that sum to one sum to one.
     expect(
-      answers.la.timeWeightedProb +
-        answers.lb.timeWeightedProb +
-        answers.lc.timeWeightedProb
+      answers.la.timeWeightedProb + answers.lb.timeWeightedProb + answers.lc.timeWeightedProb
     ).toBeCloseTo(1, 9)
   })
 
@@ -324,10 +312,7 @@ describeWithSqlite('the price check the drizzle reads', () => {
     const { answers } = await snapshotOf('independent')
     expect(Object.keys(answers).sort()).toEqual(['ia', 'ib'])
     expect(answers.ia.referenceProbs).toEqual([answers.ia.probNow])
-    expect(answers.ib.timeWeightedProb).toBeCloseTo(
-      (0.4 * 870 + 0.8 * 30) / WINDOW_SECONDS,
-      2
-    )
+    expect(answers.ib.timeWeightedProb).toBeCloseTo((0.4 * 870 + 0.8 * 30) / WINDOW_SECONDS, 2)
     expectRangeAroundAverage(answers.ib)
   })
 
@@ -339,10 +324,7 @@ describeWithSqlite('the price check the drizzle reads', () => {
     const { market } = await snapshotOf('ties')
     // Read in the order of their ids, the price was 50% for 10 minutes and
     // the first move's price stood for no time.
-    expect(market?.timeWeightedProb).toBeCloseTo(
-      (0.5 * 600 + 0.7 * 300) / WINDOW_SECONDS,
-      3
-    )
+    expect(market?.timeWeightedProb).toBeCloseTo((0.5 * 600 + 0.7 * 300) / WINDOW_SECONDS, 3)
     // But either could have come first, so every price in the window counts.
     expect(market?.unbroken).toBe(false)
     expect(market?.referenceProbs).toEqual([0.5, 0.7])
@@ -350,8 +332,7 @@ describeWithSqlite('the price check the drizzle reads', () => {
     // The legs of one linked trade share a time, on different answers: no
     // tie there.
     const { answers } = await snapshotOf('linked')
-    for (const check of Object.values(answers))
-      expect(check.unbroken).toBe(true)
+    for (const check of Object.values(answers)) expect(check.unbroken).toBe(true)
   })
 
   it('measures a break between moves as a share of the price', async () => {
@@ -396,10 +377,7 @@ describeWithSqlite('the price check the drizzle reads', () => {
     const market = (await snapshotOf('early-stamp')).market
     // Over the 24 seconds the pool has had a price: 50% for 9, 70% for 3,
     // 50% for 12.
-    expect(market?.timeWeightedProb).toBeCloseTo(
-      (0.5 * 9 + 0.7 * 3 + 0.5 * 12) / 24,
-      2
-    )
+    expect(market?.timeWeightedProb).toBeCloseTo((0.5 * 9 + 0.7 * 3 + 0.5 * 12) / 24, 2)
     expect(market?.unbroken).toBe(true)
   })
 
@@ -418,10 +396,7 @@ describeWithSqlite('the price check the drizzle reads', () => {
     // The same check, a few milliseconds later.
     expect(one?.answers.oa.probNow).toBe(all.answers.oa.probNow)
     expect(one?.answers.oa.unbroken).toBe(all.answers.oa.unbroken)
-    expect(one?.answers.oa.timeWeightedProb).toBeCloseTo(
-      all.answers.oa.timeWeightedProb,
-      5
-    )
+    expect(one?.answers.oa.timeWeightedProb).toBeCloseTo(all.answers.oa.timeWeightedProb, 5)
     expect(one?.answerAddedInWindow).toBe(true)
   })
 
@@ -442,10 +417,7 @@ describeWithSqlite('the price check the drizzle reads', () => {
     expect(waitsAt(crossed, 0.99)).toMatch(/have not settled/)
     // The average alone would have let it in.
     expect(
-      waitsAt(
-        crossed && { ...crossed, referenceProbs: [crossed.timeWeightedProb] },
-        0.99
-      )
+      waitsAt(crossed && { ...crossed, referenceProbs: [crossed.timeWeightedProb] }, 0.99)
     ).toBeUndefined()
 
     // A price the last bet did not leave: something else changed it.
@@ -490,17 +462,10 @@ describeWithSqlite('the price check the drizzle reads', () => {
     await insertBinary('thrown', 0.6)
     const start = Date.now()
     for (let i = 1; i <= 301; i++)
-      insertBet(
-        'thrown',
-        null,
-        0,
-        i % 2 === 1 ? 0.4 : 0.6,
-        i % 2 === 1 ? 0.6 : 0.4,
-        {
-          betId: `thrown-${String(i).padStart(4, '0')}`,
-          at: start - (301 - i) * 2 * SECOND,
-        }
-      )
+      insertBet('thrown', null, 0, i % 2 === 1 ? 0.4 : 0.6, i % 2 === 1 ? 0.6 : 0.4, {
+        betId: `thrown-${String(i).padStart(4, '0')}`,
+        at: start - (301 - i) * 2 * SECOND,
+      })
     const thrown = (await snapshotOf('thrown')).market
     expect(thrown?.unbroken).toBe(true)
     // Its moves add up to 60: times out by two seconds each could put the
@@ -536,9 +501,7 @@ describeWithSqlite('the price check the drizzle reads', () => {
       { id: 'jb', prob: 0.3 },
       { id: 'jd', prob: 0.2, msAgo: 15 * MINUTE + SECOND },
     ])
-    expect((await snapshotOf('grew-just-before')).answerAddedInWindow).toBe(
-      true
-    )
+    expect((await snapshotOf('grew-just-before')).answerAddedInWindow).toBe(true)
 
     // Added before the window: its move is history.
     await insertMulti('grew-earlier', true, [
@@ -562,9 +525,7 @@ describeWithSqlite('the price check the drizzle reads', () => {
       { id: 'ga', prob: 0.5 },
       { id: 'gd', prob: 0.2, msAgo: 5 * MINUTE },
     ])
-    expect((await snapshotOf('grew-independent')).answerAddedInWindow).toBe(
-      false
-    )
+    expect((await snapshotOf('grew-independent')).answerAddedInWindow).toBe(false)
   })
 })
 
@@ -577,18 +538,15 @@ describe('whether the drizzle waits', () => {
     referenceProbs: [prob],
   })
   const binary = (prob: number) =>
-    ({ mechanism: 'cpmm-1', ...poolAt(prob) } as unknown as CPMMContract)
-  const answer = (id: string, resolution?: string) =>
-    ({ id, resolution } as unknown as Answer)
+    ({ mechanism: 'cpmm-1', ...poolAt(prob) }) as unknown as CPMMContract
+  const answer = (id: string, resolution?: string) => ({ id, resolution }) as unknown as Answer
   const multi = (sumsToOne: boolean, answers: Answer[]) =>
     ({
       mechanism: 'cpmm-multi-2',
       shouldAnswersSumToOne: sumsToOne,
       answers,
-    } as unknown as CPMMMultiContract)
-  const snapshot = (
-    over: Partial<DrizzlePriceSnapshot>
-  ): DrizzlePriceSnapshot => ({
+    }) as unknown as CPMMMultiContract
+  const snapshot = (over: Partial<DrizzlePriceSnapshot>): DrizzlePriceSnapshot => ({
     answers: {},
     answerAddedInWindow: false,
     ...over,
@@ -604,13 +562,9 @@ describe('whether the drizzle waits', () => {
   }
 
   it('needs a check of every pool the liquidity would go into', () => {
-    expect(
-      getDrizzleWaitReason(snapshot({ market: at(0.4) }), binary(0.4))
-    ).toBeUndefined()
+    expect(getDrizzleWaitReason(snapshot({ market: at(0.4) }), binary(0.4))).toBeUndefined()
     expect(getDrizzleWaitReason(undefined, binary(0.4))).toBe('no price check')
-    expect(getDrizzleWaitReason(snapshot({}), binary(0.4))).toMatch(
-      /has not seen/
-    )
+    expect(getDrizzleWaitReason(snapshot({}), binary(0.4))).toMatch(/has not seen/)
 
     const answers = [answer('a'), answer('b'), answer('c', 'NO')]
     const checks = { a: at(0.5), b: at(0.3) }
@@ -619,10 +573,7 @@ describe('whether the drizzle waits', () => {
     ).toBeUndefined()
     // An answer the check never saw: listed since.
     expect(
-      getDrizzleWaitReason(
-        snapshot({ answers: checks }),
-        multi(true, [...answers, answer('d')])
-      )
+      getDrizzleWaitReason(snapshot({ answers: checks }), multi(true, [...answers, answer('d')]))
     ).toMatch(/has not seen/)
     expect(
       getDrizzleWaitReason(
@@ -630,18 +581,14 @@ describe('whether the drizzle waits', () => {
         multi(true, answers)
       )
     ).toMatch(/answer added/)
-    expect(getDrizzleWaitReason(undefined, multi(true, answers))).toBe(
-      'no price check'
-    )
+    expect(getDrizzleWaitReason(undefined, multi(true, answers))).toBe('no price check')
   })
 
   it("needs the same for one answer's own liquidity", () => {
     const s = snapshot({ answers: { a: at(0.5) } })
     expect(getAnswerDrizzleWaitReason(s, answer('a'))).toBeUndefined()
     expect(getAnswerDrizzleWaitReason(s, answer('b'))).toMatch(/has not seen/)
-    expect(getAnswerDrizzleWaitReason(undefined, answer('a'))).toBe(
-      'no price check'
-    )
+    expect(getAnswerDrizzleWaitReason(undefined, answer('a'))).toBe('no price check')
     expect(
       getAnswerDrizzleWaitReason(
         snapshot({ answers: { a: at(0.5) }, answerAddedInWindow: true }),
@@ -652,31 +599,19 @@ describe('whether the drizzle waits', () => {
 
   it('lets liquidity in where prices are where they have been', () => {
     expect(
-      getDrizzleLossWaitReason(
-        snapshot({ market: at(0.4) }),
-        [deepened(0.4, 50)],
-        50
-      )
+      getDrizzleLossWaitReason(snapshot({ market: at(0.4) }), [deepened(0.4, 50)], 50)
     ).toBeUndefined()
   })
 
   it('waits for a pool that is not at the price the check read', () => {
     // A bet moved it after the check: the check knows nothing of that bet.
     expect(
-      getDrizzleLossWaitReason(
-        snapshot({ market: at(0.4) }),
-        [deepened(0.41, 50)],
-        50
-      )
+      getDrizzleLossWaitReason(snapshot({ market: at(0.4) }), [deepened(0.41, 50)], 50)
     ).toMatch(/changed while it was being checked/)
     // Rounding is not a change.
     const pool = deepened(0.4, 50)
     expect(
-      getDrizzleLossWaitReason(
-        snapshot({ market: at(0.4 * (1 + 1e-12)) }),
-        [pool],
-        50
-      )
+      getDrizzleLossWaitReason(snapshot({ market: at(0.4 * (1 + 1e-12)) }), [pool], 50)
     ).toBeUndefined()
   })
 
@@ -713,11 +648,7 @@ describe('whether the drizzle waits', () => {
       { answerId: 'b', ...deepened(0.4, 30) },
     ]
     expect(
-      getDrizzleLossWaitReason(
-        snapshot({ answers: { a: at(0.6), b: at(0.4) } }),
-        pools,
-        60
-      )
+      getDrizzleLossWaitReason(snapshot({ answers: { a: at(0.6), b: at(0.4) } }), pools, 60)
     ).toBeUndefined()
     // The second answer's average was 10%.
     expect(
@@ -751,12 +682,8 @@ describe('whether the drizzle waits', () => {
 
   it('waits when it cannot tell', () => {
     const pools = [deepened(0.4, 50)]
-    expect(getDrizzleLossWaitReason(undefined, pools, 50)).toBe(
-      'no price check'
-    )
-    expect(getDrizzleLossWaitReason(snapshot({}), pools, 50)).toMatch(
-      /has not seen/
-    )
+    expect(getDrizzleLossWaitReason(undefined, pools, 50)).toBe('no price check')
+    expect(getDrizzleLossWaitReason(snapshot({}), pools, 50)).toMatch(/has not seen/)
     expect(
       getDrizzleLossWaitReason(
         snapshot({ answers: { a: at(0.4) } }),
@@ -771,18 +698,10 @@ describe('whether the drizzle waits', () => {
       /cannot work with|have not settled/
     )
     expect(
-      getDrizzleLossWaitReason(
-        s,
-        [{ ...pools[0], after: { ...pools[0].after, p: NaN } }],
-        50
-      )
+      getDrizzleLossWaitReason(s, [{ ...pools[0], after: { ...pools[0].after, p: NaN } }], 50)
     ).toMatch(/cannot work with/)
     expect(
-      getDrizzleLossWaitReason(
-        snapshot({ market: { ...at(0.4), referenceProbs: [] } }),
-        pools,
-        50
-      )
+      getDrizzleLossWaitReason(snapshot({ market: { ...at(0.4), referenceProbs: [] } }), pools, 50)
     ).toMatch(/cannot work with/)
   })
 })

@@ -14,8 +14,7 @@ const SHUTDOWN_TIMEOUT_MS = 2000
 
 // write() holds back a character the output limit cut in two; end() is never
 // called, so it is dropped instead of becoming U+FFFD.
-const decode = (chunks) =>
-  new StringDecoder('utf8').write(Buffer.concat(chunks))
+const decode = (chunks) => new StringDecoder('utf8').write(Buffer.concat(chunks))
 
 const launchFailure = (error) => ({
   started: false,
@@ -50,17 +49,12 @@ export function groupHasOnlyZombies(groupId, procDir = '/proc') {
     // The command name can hold spaces and parentheses; the fields after it
     // can't.
     const [state, , group] = stat.slice(stat.lastIndexOf(')') + 2).split(' ')
-    if (Number(group) === groupId && state !== 'Z' && state !== 'X')
-      return false
+    if (Number(group) === groupId && state !== 'Z' && state !== 'X') return false
   }
   return true
 }
 
-export function runBundleProcess(
-  command,
-  args,
-  { timeoutMs, maxOutputBytes, graceMs, onAbort }
-) {
+export function runBundleProcess(command, args, { timeoutMs, maxOutputBytes, graceMs, onAbort }) {
   return new Promise((resolve) => {
     let child
     try {
@@ -118,10 +112,7 @@ export function runBundleProcess(
       }
     }
     const killOnExit = () => signalGroup('SIGKILL')
-    const interrupts = INTERRUPT_SIGNALS.map((signal) => [
-      signal,
-      () => abort(signal),
-    ])
+    const interrupts = INTERRUPT_SIGNALS.map((signal) => [signal, () => abort(signal)])
 
     const finish = ({ status = null, signal = null } = {}, cleanupError) => {
       if (finished) return
@@ -148,11 +139,7 @@ export function runBundleProcess(
     // the group is gone.
     const checkShutdown = () => {
       if (!closeResult) return
-      if (
-        signalGroup(0) &&
-        process.platform === 'linux' &&
-        groupHasOnlyZombies(groupId)
-      )
+      if (signalGroup(0) && process.platform === 'linux' && groupHasOnlyZombies(groupId))
         markGroupExited()
       if (groupExited) finish(closeResult)
     }
@@ -177,8 +164,7 @@ export function runBundleProcess(
       }, SHUTDOWN_TIMEOUT_MS)
     }
 
-    const launcherRunning = () =>
-      child.exitCode === null && child.signalCode === null
+    const launcherRunning = () => child.exitCode === null && child.signalCode === null
     const terminateGroup = () => {
       if (groupTerminated) return
       groupTerminated = true

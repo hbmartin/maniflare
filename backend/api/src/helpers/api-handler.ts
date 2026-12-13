@@ -1,8 +1,4 @@
-import type {
-  APIPath,
-  APIResponseOptionalContinue,
-  ValidatedAPIParams,
-} from 'common/api/schema'
+import type { APIPath, APIResponseOptionalContinue, ValidatedAPIParams } from 'common/api/schema'
 import type { UserRole } from 'common/user'
 
 /**

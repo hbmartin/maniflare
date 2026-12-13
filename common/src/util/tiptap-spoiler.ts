@@ -1,11 +1,6 @@
 // adapted from @n8body/tiptap-spoiler
 
-import {
-  Mark,
-  markInputRule,
-  markPasteRule,
-  mergeAttributes,
-} from '@tiptap/core'
+import { Mark, markInputRule, markPasteRule, mergeAttributes } from '@tiptap/core'
 
 declare module '@tiptap/core' {
   interface Commands<ReturnType> {
@@ -85,10 +80,6 @@ export const TiptapSpoiler = Mark.create<SpoilerOptions>({
   },
 
   renderHTML({ HTMLAttributes }) {
-    return [
-      'spoiler',
-      mergeAttributes(HTMLAttributes, { class: this.options.class }),
-      0,
-    ]
+    return ['spoiler', mergeAttributes(HTMLAttributes, { class: this.options.class }), 0]
   },
 })

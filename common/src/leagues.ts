@@ -46,11 +46,7 @@ export const addLeagueProfitForContract = (
     const nonSelfTradeBets = excludeSelfTrades(userBets, userId)
 
     // Filter bets: if it's user's own market, only count bets placed 1+ hour after creation
-    const relevantBets = filterBetsForLeagueScoring(
-      nonSelfTradeBets,
-      contract,
-      userId
-    )
+    const relevantBets = filterBetsForLeagueScoring(nonSelfTradeBets, contract, userId)
     if (relevantBets.length === 0) continue
 
     const { profit } = getProfitMetrics(contract, relevantBets)
@@ -68,11 +64,7 @@ export const addLeagueProfitForContract = (
  * For a user's own markets, only bets placed 1+ hour after market creation are counted.
  * For other users' markets, all bets count.
  */
-export const filterBetsForLeagueScoring = (
-  bets: Bet[],
-  contract: Contract,
-  userId: string
-) => {
+export const filterBetsForLeagueScoring = (bets: Bet[], contract: Contract, userId: string) => {
   return contract.creatorId === userId
     ? bets.filter((bet) => bet.createdTime >= contract.createdTime + HOUR_MS)
     : bets
@@ -98,9 +90,7 @@ export const excludeSelfTrades = (bets: Bet[], userId: string): Bet[] => {
 
     // Find fills that matched against the user's own bets
     const selfTradeFills = bet.fills.filter(
-      (fill) =>
-        fill.matchedBetId !== null &&
-        betIdToUserId[fill.matchedBetId]?.userId === userId
+      (fill) => fill.matchedBetId !== null && betIdToUserId[fill.matchedBetId]?.userId === userId
     )
 
     // If there are no self-trade fills, keep the bet as-is
@@ -110,14 +100,8 @@ export const excludeSelfTrades = (bets: Bet[], userId: string): Bet[] => {
     }
 
     // Calculate the amount and shares from self-trades
-    const selfTradeAmount = selfTradeFills.reduce(
-      (sum, fill) => sum + fill.amount,
-      0
-    )
-    const selfTradeShares = selfTradeFills.reduce(
-      (sum, fill) => sum + fill.shares,
-      0
-    )
+    const selfTradeAmount = selfTradeFills.reduce((sum, fill) => sum + fill.amount, 0)
+    const selfTradeShares = selfTradeFills.reduce((sum, fill) => sum + fill.shares, 0)
 
     // Adjust the bet by excluding self-trade portions
     const adjustedAmount = bet.amount - selfTradeAmount
@@ -158,8 +142,7 @@ const yearMonth = (at: Date) => {
 }
 
 /** The season whose month (in the instance timezone) contains `at`. */
-export const seasonAt = (at: number) =>
-  yearMonth(new Date(at)) - yearMonth(LEAGUES_START) + 1
+export const seasonAt = (at: number) => yearMonth(new Date(at)) - yearMonth(LEAGUES_START) + 1
 
 export const getSeasonMonth = (season: number) => {
   return dateTimeFormat('default', { month: 'long' }).format(
@@ -243,9 +226,7 @@ export const getDemotionAndPromotionCount = (
   if (division === 6) {
     // Masters demotion count is computed dynamically as a percentage of cohort size.
     return {
-      demotion: Math.round(
-        usersInMastersForMasterCalculation * MASTERS_DEMOTION_PERCENT
-      ),
+      demotion: Math.round(usersInMastersForMasterCalculation * MASTERS_DEMOTION_PERCENT),
       promotion: 0,
       doublePromotion: 0,
     }
@@ -260,8 +241,7 @@ export const getDemotionAndPromotionCountBySeason = (
   usersInMastersForMasterCalculation: number
 ) => {
   if (season > 14 && season <= LAST_SEASON_WITH_MASTERS_DEMOTION_HARDCODED) {
-    if (division === 6)
-      return { demotion: 19, promotion: 0, doublePromotion: 0 }
+    if (division === 6) return { demotion: 19, promotion: 0, doublePromotion: 0 }
   }
   if (season === 14) {
     if (division === 6) {
@@ -277,47 +257,37 @@ export const getDemotionAndPromotionCountBySeason = (
     }
   }
   if (season > 8 && season < 13) {
-    if (division === 5)
-      return { demotion: 12, promotion: 3, doublePromotion: 0 }
-    if (division === 6)
-      return { demotion: 19, promotion: 0, doublePromotion: 0 }
+    if (division === 5) return { demotion: 12, promotion: 3, doublePromotion: 0 }
+    if (division === 6) return { demotion: 19, promotion: 0, doublePromotion: 0 }
   }
   if (season === 8) {
-    if (division === 6)
-      return { demotion: 34, promotion: 0, doublePromotion: 0 }
+    if (division === 6) return { demotion: 34, promotion: 0, doublePromotion: 0 }
   }
   if (season === 6 || season === 7) {
     if (division === 3) {
       return { demotion: 5, promotion: 6, doublePromotion: 0 }
     }
-    if (division === 6)
-      return { demotion: 25, promotion: 0, doublePromotion: 0 }
+    if (division === 6) return { demotion: 25, promotion: 0, doublePromotion: 0 }
   }
   if (season === 5) {
     if (division === 3) return { demotion: 5, promotion: 6, doublePromotion: 0 }
     if (division === 4) return { demotion: 5, promotion: 5, doublePromotion: 0 }
     if (division === 5) return { demotion: 8, promotion: 3, doublePromotion: 0 }
-    if (division === 6)
-      return { demotion: 25, promotion: 0, doublePromotion: 0 }
+    if (division === 6) return { demotion: 25, promotion: 0, doublePromotion: 0 }
   }
   if (season === 4) {
     if (division === 3) return { demotion: 5, promotion: 6, doublePromotion: 0 }
     if (division === 4) return { demotion: 5, promotion: 5, doublePromotion: 0 }
     if (division === 5) return { demotion: 7, promotion: 4, doublePromotion: 0 }
-    if (division === 6)
-      return { demotion: 17, promotion: 0, doublePromotion: 0 }
+    if (division === 6) return { demotion: 17, promotion: 0, doublePromotion: 0 }
   }
   if (season < 4) {
     if (division === 3) return { demotion: 5, promotion: 6, doublePromotion: 0 }
     if (division === 4) return { demotion: 5, promotion: 5, doublePromotion: 0 }
     if (division === 5) return { demotion: 6, promotion: 5, doublePromotion: 0 }
-    if (division === 6)
-      return { demotion: 19, promotion: 0, doublePromotion: 0 }
+    if (division === 6) return { demotion: 19, promotion: 0, doublePromotion: 0 }
   }
-  return getDemotionAndPromotionCount(
-    division,
-    usersInMastersForMasterCalculation
-  )
+  return getDemotionAndPromotionCount(division, usersInMastersForMasterCalculation)
 }
 
 export const getDivisionChange = (
@@ -359,10 +329,7 @@ export const capPromotionDemotion = (
   demotionCount: number,
   cohortSize: number
 ) => {
-  const cappedDemotion = Math.max(
-    0,
-    Math.min(demotionCount, cohortSize - promotionCount)
-  )
+  const cappedDemotion = Math.max(0, Math.min(demotionCount, cohortSize - promotionCount))
   const cappedPromotion = Math.min(promotionCount, cohortSize)
   const cappedDoublePromotion = Math.min(doublePromotionCount, cohortSize)
   return {
@@ -456,8 +423,7 @@ export const parseLeaguePath = (
     division = +divisionSlug
   } else {
     const divisionMatchingName = Object.keys(DIVISION_NAMES).find(
-      (key) =>
-        DIVISION_NAMES[key]?.toLowerCase() === divisionSlug?.toLowerCase()
+      (key) => DIVISION_NAMES[key]?.toLowerCase() === divisionSlug?.toLowerCase()
     )
     if (divisionMatchingName) division = +divisionMatchingName
     else if (userRow) division = userRow.division
@@ -471,8 +437,7 @@ export const parseLeaguePath = (
     cohorts.find((c) => c?.toLowerCase() === cohortSlug?.toLowerCase()) ??
     (userRow && userRow.division === division ? userRow.cohort : cohorts[0])
 
-  const highlightedUserId =
-    userRow && cohort === userRow.cohort ? userRow.user_id : undefined
+  const highlightedUserId = userRow && cohort === userRow.cohort ? userRow.user_id : undefined
 
   return {
     season,

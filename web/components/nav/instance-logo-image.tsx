@@ -4,10 +4,7 @@ import { ReactNode, useState } from 'react'
 
 import { useInstance } from 'web/lib/instance'
 
-export function InstanceLogoImage(props: {
-  className?: string
-  fallback?: ReactNode
-}) {
+export function InstanceLogoImage(props: { className?: string; fallback?: ReactNode }) {
   const { logoUrl } = useInstance()
   const [failed, setFailed] = useState(false)
   if (!logoUrl || failed) return <>{props.fallback}</>

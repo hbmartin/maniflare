@@ -2,10 +2,7 @@ import { APIError, type APIHandler } from './helpers/endpoint'
 import { seesUnlistedOf } from 'shared/helpers/auth'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getContractFromSlugSupabase } from 'shared/utils'
-import {
-  getCommentsDirect,
-  getUserContractComments,
-} from 'shared/supabase/contract-comments'
+import { getCommentsDirect, getUserContractComments } from 'shared/supabase/contract-comments'
 
 export const getComments: APIHandler<'comments'> = async (props, auth) => {
   const { userId, contractSlug } = props
@@ -15,9 +12,7 @@ export const getComments: APIHandler<'comments'> = async (props, auth) => {
   }
   const contractId =
     props.contractId ??
-    (contractSlug
-      ? (await getContractFromSlugSupabase(contractSlug))?.id
-      : undefined)
+    (contractSlug ? (await getContractFromSlugSupabase(contractSlug))?.id : undefined)
   // A slug for no market has no comments (not everyone's).
   if (contractSlug && !contractId) return []
   const pg = createSupabaseDirectClient()

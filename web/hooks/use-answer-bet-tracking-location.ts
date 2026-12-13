@@ -4,8 +4,6 @@ import { createContext, useContext } from 'react'
 // actual market overview opts into the market-page prompt location.
 export const AnswerBetTrackingLocationContext = createContext('answer panel')
 
-export const useAnswerBetTrackingLocation = () =>
-  useContext(AnswerBetTrackingLocationContext)
+export const useAnswerBetTrackingLocation = () => useContext(AnswerBetTrackingLocationContext)
 
-export const useIsMarketPageBet = () =>
-  useAnswerBetTrackingLocation() === 'contract page answer'
+export const useIsMarketPageBet = () => useAnswerBetTrackingLocation() === 'contract page answer'

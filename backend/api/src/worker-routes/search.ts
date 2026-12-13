@@ -1,9 +1,5 @@
 import { searchContractPositions } from '../search-contract-positions'
-import {
-  getRecentMarkets,
-  searchMarketsFull,
-  searchMarketsLite,
-} from '../search-contracts'
+import { getRecentMarkets, searchMarketsFull, searchMarketsLite } from '../search-contracts'
 import { searchGroups, searchMyGroups } from '../search-groups'
 import { searchUsers } from '../search-users'
 import type { Handlers } from './types'

@@ -10,18 +10,15 @@ describe('createMarketProps poll Never override', () => {
     liquidityTier: 100,
   }
 
-  it.each([undefined, 'game'])(
-    'accepts explicit Never with parent %s',
-    (parent) => {
-      const parsed = createMarketProps.parse({
-        ...poll,
-        linkedToContractId: parent,
-        neverCloses: true,
-      })
-      expect(parsed.neverCloses).toBe(true)
-      expect(parsed.closeTime).toBeUndefined()
-    }
-  )
+  it.each([undefined, 'game'])('accepts explicit Never with parent %s', (parent) => {
+    const parsed = createMarketProps.parse({
+      ...poll,
+      linkedToContractId: parent,
+      neverCloses: true,
+    })
+    expect(parsed.neverCloses).toBe(true)
+    expect(parsed.closeTime).toBeUndefined()
+  })
 
   it.each(['BINARY', 'STONK', 'BOUNTIED_QUESTION'])(
     'rejects a Never override for %s instead of bypassing its normal timing rules',
@@ -36,31 +33,24 @@ describe('createMarketProps poll Never override', () => {
       expect(result.success).toBe(false)
       if (!result.success)
         expect(result.error.issues).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ path: ['neverCloses'] }),
-          ])
+          expect.arrayContaining([expect.objectContaining({ path: ['neverCloses'] })])
         )
     }
   )
 
-  it.each(['number', 'date'])(
-    'rejects a conflicting explicit %s deadline with Never',
-    (format) => {
-      const timestamp = Date.now() + 86_400_000
-      const result = createMarketProps.safeParse({
-        ...poll,
-        neverCloses: true,
-        closeTime: format === 'date' ? new Date(timestamp) : timestamp,
-      })
-      expect(result.success).toBe(false)
-      if (!result.success)
-        expect(result.error.issues).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ path: ['closeTime'] }),
-          ])
-        )
-    }
-  )
+  it.each(['number', 'date'])('rejects a conflicting explicit %s deadline with Never', (format) => {
+    const timestamp = Date.now() + 86_400_000
+    const result = createMarketProps.safeParse({
+      ...poll,
+      neverCloses: true,
+      closeTime: format === 'date' ? new Date(timestamp) : timestamp,
+    })
+    expect(result.success).toBe(false)
+    if (!result.success)
+      expect(result.error.issues).toEqual(
+        expect.arrayContaining([expect.objectContaining({ path: ['closeTime'] })])
+      )
+  })
 
   it('keeps omitted and false flags compatible with inherited and explicit deadlines', () => {
     for (const outcomeType of ['POLL', 'BINARY']) {
@@ -73,9 +63,7 @@ describe('createMarketProps poll Never override', () => {
         }
         expect(createMarketProps.parse(base).closeTime).toBeUndefined()
         const closeTime = Date.now() + 86_400_000
-        expect(createMarketProps.parse({ ...base, closeTime }).closeTime).toBe(
-          closeTime
-        )
+        expect(createMarketProps.parse({ ...base, closeTime }).closeTime).toBe(closeTime)
       }
     }
   })

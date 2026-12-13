@@ -6,10 +6,7 @@ import { DAY_MS, WEEK_MS } from 'common/util/time'
 import { trackPublicEvent } from 'shared/analytics'
 import { resolveMarketHelper } from 'shared/resolve-market-helpers'
 import { updateContract } from 'shared/supabase/contracts'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import { updateUser } from 'shared/supabase/users'
 import { getUser, getUserByUsername, log } from 'shared/utils'
 import { getUserRole } from 'shared/helpers/auth'
@@ -69,11 +66,7 @@ async function getResolverUser(bannedByUserId: string) {
   throw new APIError(500, 'Resolver not found')
 }
 
-export async function superBanUserCore(
-  userId: string,
-  bannedByUserId: string,
-  reason: string
-) {
+export async function superBanUserCore(userId: string, bannedByUserId: string, reason: string) {
   if ((await getUserRole(createSupabaseDirectClient(), userId)) === 'admin') {
     throw new APIError(403, 'Cannot ban admin')
   }
@@ -124,23 +117,16 @@ export async function superBanUserCore(
       for (const contract of contracts.filter(
         (c) => (c.mechanism === 'cpmm-1' || isMultiCpmm(c)) && !c.isResolved
       )) {
-        await resolveMarketHelper(
-          contract as MarketContract,
-          resolver,
-          creator,
-          {
-            outcome: 'CANCEL',
-          }
-        )
+        await resolveMarketHelper(contract as MarketContract, resolver, creator, {
+          outcome: 'CANCEL',
+        })
       }
     } catch (error) {
       log.error('Error resolving contracts:', { error })
       throw new APIError(500, 'Failed to update one or more contracts.')
     }
   } else {
-    log(
-      `User ${userId} already has all bans active, skipping market operations.`
-    )
+    log(`User ${userId} already has all bans active, skipping market operations.`)
   }
 
   const isNewUser = creator.createdTime > Date.now() - WEEK_MS

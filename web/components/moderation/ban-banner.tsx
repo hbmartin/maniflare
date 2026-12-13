@@ -16,15 +16,11 @@ import { api } from 'web/lib/api/api'
 import { useState } from 'react'
 
 export function BanBanner({ bans }: { bans: UserBan[] }) {
-  const [dismissedAlertIds, setDismissedAlertIds] = useState<Set<number>>(
-    new Set()
-  )
+  const [dismissedAlertIds, setDismissedAlertIds] = useState<Set<number>>(new Set())
   const [showDetailsModal, setShowDetailsModal] = useState(false)
 
   const activeBanTypes = getActiveBlockingBans(bans)
-  const modAlerts = getActiveModAlerts(bans).filter(
-    (a) => !dismissedAlertIds.has(a.id)
-  )
+  const modAlerts = getActiveModAlerts(bans).filter((a) => !dismissedAlertIds.has(a.id))
 
   // Don't show if no bans and no alerts
   if (activeBanTypes.length === 0 && modAlerts.length === 0) {
@@ -104,17 +100,13 @@ export function BanBanner({ bans }: { bans: UserBan[] }) {
             </h2>
             <p className="text-ink-500 text-sm">
               {alertsOnly ? (
-                `${modAlerts.length} message${
-                  modAlerts.length !== 1 ? 's' : ''
-                } from moderators`
+                `${modAlerts.length} message${modAlerts.length !== 1 ? 's' : ''} from moderators`
               ) : (
                 <>
                   {activeBanTypes.length} restriction
                   {activeBanTypes.length !== 1 ? 's' : ''}
                   {modAlerts.length > 0 &&
-                    `, ${modAlerts.length} alert${
-                      modAlerts.length !== 1 ? 's' : ''
-                    }`}
+                    `, ${modAlerts.length} alert${modAlerts.length !== 1 ? 's' : ''}`}
                 </>
               )}
             </p>
@@ -206,26 +198,20 @@ function BanTypeCard({ bans, banType }: { bans: UserBan[]; banType: BanType }) {
       <Row className="items-start justify-between gap-2">
         <Col className="flex-1 gap-1">
           <Row className="items-center gap-2">
-            <span className="font-medium text-red-900">
-              {getBanTypeDisplayName(banType)}
-            </span>
+            <span className="font-medium text-red-900">{getBanTypeDisplayName(banType)}</span>
             <span
               className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                isPermanent
-                  ? 'bg-red-200 text-red-800'
-                  : 'bg-orange-100 text-orange-800'
+                isPermanent ? 'bg-red-200 text-red-800' : 'bg-orange-100 text-orange-800'
               }`}
             >
               {isPermanent
                 ? 'Permanent'
                 : timeRemaining !== undefined && timeRemaining > 0
-                ? formatBanTimeRemaining(timeRemaining)
-                : 'Active'}
+                  ? formatBanTimeRemaining(timeRemaining)
+                  : 'Active'}
             </span>
           </Row>
-          <span className="text-xs text-red-700">
-            {getBanTypeDescription(banType)}
-          </span>
+          <span className="text-xs text-red-700">{getBanTypeDescription(banType)}</span>
           {ban?.reason && (
             <p className="mt-1 text-sm text-red-800">
               <span className="font-medium">Reason:</span>{' '}

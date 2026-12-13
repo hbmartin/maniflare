@@ -10,10 +10,7 @@ export const ColorSection = () => {
       <Subtitle>Colors</Subtitle>
       <div className="mb-4">
         also check out the
-        <a
-          className="text-primary-700 mx-1"
-          href="https://tailwindcss.com/docs/customizing-colors"
-        >
+        <a className="text-primary-700 mx-1" href="https://tailwindcss.com/docs/customizing-colors">
           tailwindcss docs
         </a>
         and globals.css
@@ -117,9 +114,7 @@ const Section = (props: { label: string; children: ReactNode }) => {
   const { label, children } = props
   return (
     <div>
-      <div className="text-ink-900 text-sm font-semibold 2xl:col-end-1 2xl:pt-2.5">
-        {label}
-      </div>
+      <div className="text-ink-900 text-sm font-semibold 2xl:col-end-1 2xl:pt-2.5">{label}</div>
       <div className="mt-3 grid grid-cols-6 gap-x-2 sm:mt-2 sm:grid-cols-11 2xl:mt-0">
         {children}
       </div>

@@ -19,14 +19,9 @@ export type ContractFlags = {
   LP_UNITS_ENABLED: boolean
 }
 
-export function settableFlags(
-  actual: typeof ContractModule,
-  flags: ContractFlags
-) {
-  flags.INDEPENDENT_LIQUIDITY_EARMARK_ENABLED =
-    actual.INDEPENDENT_LIQUIDITY_EARMARK_ENABLED
-  flags.LINKED_MULTI_POOL_WITHDRAWAL_ENABLED =
-    actual.LINKED_MULTI_POOL_WITHDRAWAL_ENABLED
+export function settableFlags(actual: typeof ContractModule, flags: ContractFlags) {
+  flags.INDEPENDENT_LIQUIDITY_EARMARK_ENABLED = actual.INDEPENDENT_LIQUIDITY_EARMARK_ENABLED
+  flags.LINKED_MULTI_POOL_WITHDRAWAL_ENABLED = actual.LINKED_MULTI_POOL_WITHDRAWAL_ENABLED
   flags.LP_UNITS_ENABLED = actual.LP_UNITS_ENABLED
   return {
     ...actual,
@@ -41,11 +36,8 @@ export function settableFlags(
     },
     // Its default is the switch as common/contract reads it, which a mock
     // can't change.
-    marketUsesLpUnits: (
-      contract,
-      liquidities,
-      lpUnitsEnabled = flags.LP_UNITS_ENABLED
-    ) => actual.marketUsesLpUnits(contract, liquidities, lpUnitsEnabled),
+    marketUsesLpUnits: (contract, liquidities, lpUnitsEnabled = flags.LP_UNITS_ENABLED) =>
+      actual.marketUsesLpUnits(contract, liquidities, lpUnitsEnabled),
     // The committed values' types are literals (`true`); these switch.
   } as typeof ContractModule
 }

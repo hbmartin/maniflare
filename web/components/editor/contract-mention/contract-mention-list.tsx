@@ -13,12 +13,10 @@ const MentionList = forwardRef((props: SuggestionProps<Contract>, ref) => {
 
   const submitUser = (index: number) => {
     const contract = contracts[index]
-    if (contract)
-      command({ id: contract.id, label: contractPath(contract) } as any)
+    if (contract) command({ id: contract.id, label: contractPath(contract) } as any)
   }
 
-  const onUp = () =>
-    setSelectedIndex((i) => (i + contracts.length - 1) % contracts.length)
+  const onUp = () => setSelectedIndex((i) => (i + contracts.length - 1) % contracts.length)
   const onDown = () => setSelectedIndex((i) => (i + 1) % contracts.length)
   const onEnter = () => submitUser(selectedIndex)
 
@@ -50,17 +48,13 @@ const MentionList = forwardRef((props: SuggestionProps<Contract>, ref) => {
             <button
               className={clsx(
                 'hover:bg-primary-200 flex h-8 w-full cursor-pointer select-none items-center gap-2 px-4',
-                selectedIndex === i
-                  ? 'text-ink-0 bg-primary-500'
-                  : 'text-ink-900'
+                selectedIndex === i ? 'text-ink-0 bg-primary-500' : 'text-ink-900'
               )}
               onClick={() => submitUser(i)}
               key={contract.id}
             >
               <Avatar avatarUrl={contract.creatorAvatarUrl} size="xs" />
-              <span className="min-w-0 flex-1 truncate text-left">
-                {contract.question}
-              </span>
+              <span className="min-w-0 flex-1 truncate text-left">{contract.question}</span>
             </button>
           )
         })

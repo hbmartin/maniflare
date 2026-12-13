@@ -2,9 +2,10 @@ import { APIError, APIHandler } from './helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { isAdmin } from 'shared/helpers/auth'
 
-export const toggleSystemTradingStatus: APIHandler<
-  'toggle-system-trading-status'
-> = async ({ token }, auth) => {
+export const toggleSystemTradingStatus: APIHandler<'toggle-system-trading-status'> = async (
+  { token },
+  auth
+) => {
   if (!isAdmin(auth)) {
     throw new APIError(403, 'Only admins can toggle system status')
   }
@@ -24,14 +25,11 @@ export const toggleSystemTradingStatus: APIHandler<
 }
 
 // A token with no row trades normally.
-export const getSystemTradingStatus: APIHandler<
-  'get-system-trading-status'
-> = async () => {
+export const getSystemTradingStatus: APIHandler<'get-system-trading-status'> = async () => {
   const rows = await createSupabaseDirectClient().manyOrNone<{
     token: string
     status: boolean
   }>(`select token, status from system_trading_status`)
-  const status = (token: string) =>
-    rows.find((r) => r.token === token)?.status ?? true
+  const status = (token: string) => rows.find((r) => r.token === token)?.status ?? true
   return { MANA: !!status('MANA'), LOAN: !!status('LOAN') }
 }

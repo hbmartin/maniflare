@@ -9,10 +9,7 @@ import { JSONEmpty } from 'web/components/contract/contract-description'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { Page } from 'web/components/layout/page'
-import {
-  QueryUncontrolledTabs,
-  useTabQueryState,
-} from 'web/components/layout/tabs'
+import { QueryUncontrolledTabs, useTabQueryState } from 'web/components/layout/tabs'
 import { RelativeTimestamp } from 'web/components/relative-timestamp'
 import { Search } from 'web/components/search'
 import { QuestionsTopicTitle } from 'web/components/topics/questions-topic-title'
@@ -43,11 +40,7 @@ export const getServerSideProps = withServerApi(async (ctx, api) => {
   }
 })
 
-export default function TopicPage(props: {
-  topic: Group
-  above: LiteGroup[]
-  below: LiteGroup[]
-}) {
+export default function TopicPage(props: { topic: Group; above: LiteGroup[]; below: LiteGroup[] }) {
   const { topic, above, below } = props
   const { name: instanceName } = useInstance()
   const [, setTab] = useTabQueryState()
@@ -60,8 +53,7 @@ export default function TopicPage(props: {
   // TODO: let members edit
   const canEdit = isAdminOrMod(user)
   const [addingAbout, setAddingAbout] = useState(false)
-  const showAbout =
-    addingAbout || (!!topic.about && !JSONEmpty(topic.about)) || isMobile
+  const showAbout = addingAbout || (!!topic.about && !JSONEmpty(topic.about)) || isMobile
 
   return (
     <Page

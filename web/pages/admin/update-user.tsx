@@ -99,9 +99,7 @@ export default function AdminUpdateUserPage() {
       setSelectedUser(result)
     } catch (error) {
       console.error('Error updating user:', error)
-      toast.error(
-        error instanceof Error ? error.message : 'Failed to update user'
-      )
+      toast.error(error instanceof Error ? error.message : 'Failed to update user')
     } finally {
       setIsSubmitting(false)
     }
@@ -159,11 +157,7 @@ export default function AdminUpdateUserPage() {
                       className="hover:bg-canvas-50 flex w-full items-center gap-3 p-3 text-left"
                       onClick={() => selectUser(user)}
                     >
-                      <Avatar
-                        username={user.username}
-                        avatarUrl={user.avatarUrl}
-                        size="sm"
-                      />
+                      <Avatar username={user.username} avatarUrl={user.avatarUrl} size="sm" />
                       <div className="font-medium">@{user.username}</div>
                     </button>
                   ))}
@@ -184,19 +178,14 @@ export default function AdminUpdateUserPage() {
                 />
                 <div>
                   <div className="font-medium">@{selectedUser.username}</div>
-                  <div className="text-ink-500 text-sm">
-                    ID: {selectedUser.id}
-                  </div>
+                  <div className="text-ink-500 text-sm">ID: {selectedUser.id}</div>
                 </div>
               </Row>
 
               {/* Edit Form */}
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label
-                    htmlFor="username"
-                    className="text-ink-700 mb-2 block text-sm font-medium"
-                  >
+                  <label htmlFor="username" className="text-ink-700 mb-2 block text-sm font-medium">
                     Username
                   </label>
                   <Input
@@ -246,33 +235,24 @@ export default function AdminUpdateUserPage() {
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="bio"
-                    className="text-ink-700 mb-2 block text-sm font-medium"
-                  >
+                  <label htmlFor="bio" className="text-ink-700 mb-2 block text-sm font-medium">
                     Bio
                   </label>
                   <ExpandingInput
                     id="bio"
                     value={formData.bio}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, bio: e.target.value }))
-                    }
+                    onChange={(e) => setFormData((prev) => ({ ...prev, bio: e.target.value }))}
                     placeholder="e.g. Account moved to @NewHandle"
                     rows={3}
                     className="w-full max-w-md"
                   />
                   <div className="text-ink-500 mt-1 text-xs">
-                    @mentions and https:// links become clickable on the
-                    profile.
+                    @mentions and https:// links become clickable on the profile.
                   </div>
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="website"
-                    className="text-ink-700 mb-2 block text-sm font-medium"
-                  >
+                  <label htmlFor="website" className="text-ink-700 mb-2 block text-sm font-medium">
                     Website
                   </label>
                   <Input
@@ -313,19 +293,11 @@ export default function AdminUpdateUserPage() {
                 </div>
 
                 <Row className="gap-4">
-                  <Button
-                    type="submit"
-                    disabled={isSubmitting}
-                    loading={isSubmitting}
-                  >
+                  <Button type="submit" disabled={isSubmitting} loading={isSubmitting}>
                     Update User
                   </Button>
 
-                  <Button
-                    type="button"
-                    color="gray"
-                    onClick={() => setSelectedUser(null)}
-                  >
+                  <Button type="button" color="gray" onClick={() => setSelectedUser(null)}>
                     Cancel
                   </Button>
                 </Row>

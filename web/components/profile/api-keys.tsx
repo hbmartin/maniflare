@@ -9,12 +9,7 @@ import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { Input } from 'web/components/widgets/input'
 import { Title } from 'web/components/widgets/title'
-import {
-  createApiKey,
-  deleteApiKey,
-  listApiKeys,
-  type ApiKeySummary,
-} from 'web/lib/auth/client'
+import { createApiKey, deleteApiKey, listApiKeys, type ApiKeySummary } from 'web/lib/auth/client'
 import { copyToClipboard } from 'web/lib/util/copy'
 
 /**
@@ -83,9 +78,7 @@ function NewKey(props: { apiKey: string; onDone: () => void }) {
   const { apiKey, onDone } = props
   return (
     <Col className="bg-canvas-50 gap-2 rounded p-3">
-      <div className="text-sm">
-        Copy your new key now: it won&apos;t be shown again.
-      </div>
+      <div className="text-sm">Copy your new key now: it won&apos;t be shown again.</div>
       <Row className="items-stretch gap-3">
         <Input
           aria-label="New API key"
@@ -99,17 +92,13 @@ function NewKey(props: { apiKey: string; onDone: () => void }) {
           aria-label="Copy API key"
           onClick={async () => {
             try {
-              if (navigator.clipboard)
-                await navigator.clipboard.writeText(apiKey)
+              if (navigator.clipboard) await navigator.clipboard.writeText(apiKey)
               // Outside a secure context, as over http to a LAN address,
               // there is no navigator.clipboard: copy a selected textarea.
-              else if (copyToClipboard(apiKey) !== true)
-                throw new Error('Not copied')
+              else if (copyToClipboard(apiKey) !== true) throw new Error('Not copied')
               toast.success('Copied to clipboard')
             } catch {
-              toast.error(
-                'Clipboard unavailable. Select the key to copy it manually.'
-              )
+              toast.error('Clipboard unavailable. Select the key to copy it manually.')
             }
           }}
         >
@@ -123,10 +112,7 @@ function NewKey(props: { apiKey: string; onDone: () => void }) {
   )
 }
 
-function ApiKeyRow(props: {
-  apiKey: ApiKeySummary
-  onDelete: () => Promise<void>
-}) {
+function ApiKeyRow(props: { apiKey: ApiKeySummary; onDelete: () => Promise<void> }) {
   const { apiKey, onDelete } = props
   return (
     <Row className="items-center gap-3">
@@ -134,8 +120,7 @@ function ApiKeyRow(props: {
       <span>{apiKey.name ?? 'API key'}</span>
       <span className="text-ink-500 text-sm">
         made {new Date(apiKey.createdAt).toLocaleDateString()}
-        {apiKey.lastRequest &&
-          `, last used ${new Date(apiKey.lastRequest).toLocaleDateString()}`}
+        {apiKey.lastRequest && `, last used ${new Date(apiKey.lastRequest).toLocaleDateString()}`}
       </span>
       <ConfirmationButton
         openModalBtn={{

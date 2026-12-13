@@ -1,10 +1,5 @@
 import { sumBy, uniqBy } from 'lodash'
-import {
-  Contract,
-  MarketContract,
-  MultiContract,
-  isMultiCpmm,
-} from 'common/contract'
+import { Contract, MarketContract, MultiContract, isMultiCpmm } from 'common/contract'
 import { getContract, getUser, log } from 'shared/utils'
 import { APIError, type APIHandler, validate } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
@@ -18,16 +13,13 @@ import {
 } from 'common/api/market-types'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 
-export const resolveMarket: APIHandler<'market/:contractId/resolve'> =
-  onlyUsersWhoCanPerformAction(
-    'resolveMarket',
-    // In the write coordinator, so no trade lands mid-resolution.
-    async (props, auth, request) => resolveMarketMain(props, auth, request)
-  )
+export const resolveMarket: APIHandler<'market/:contractId/resolve'> = onlyUsersWhoCanPerformAction(
+  'resolveMarket',
+  // In the write coordinator, so no trade lands mid-resolution.
+  async (props, auth, request) => resolveMarketMain(props, auth, request)
+)
 
-export const resolveMarketMain: APIHandler<
-  'market/:contractId/resolve'
-> = async (props, auth) => {
+export const resolveMarketMain: APIHandler<'market/:contractId/resolve'> = async (props, auth) => {
   const db = createSupabaseDirectClient()
 
   const { contractId } = props
@@ -41,8 +33,7 @@ export const resolveMarketMain: APIHandler<
 
   const caller = await getUser(auth.uid)
   if (!caller) throw new APIError(400, 'Caller not found')
-  if (caller.userDeleted)
-    throw new APIError(403, 'Your account has been deleted')
+  if (caller.userDeleted) throw new APIError(403, 'Your account has been deleted')
   if (creatorId !== auth.uid) throwErrorIfNotMod(auth)
 
   const creator = caller.id === creatorId ? caller : await getUser(creatorId)
@@ -66,12 +57,7 @@ export const resolveMarketMain: APIHandler<
     resolutionParams,
   })
 
-  await resolveMarketHelper(
-    contract as MarketContract,
-    caller,
-    creator,
-    resolutionParams
-  )
+  await resolveMarketHelper(contract as MarketContract, caller, creator, resolutionParams)
   return { message: 'success' }
 }
 
@@ -89,25 +75,15 @@ function getResolutionParams(
   // cpmm-multi-2 reserves relaxing this to allow early per-answer NO resolution of linked
   // answers (see the CPMMMulti doc comment in common/src/contract.ts) — don't add new code
   // that bakes the whole-market-only assumption into cpmm-multi-2 handling.
-  if (
-    outcomeType === 'BINARY' ||
-    (isMultiChoice && !contract.shouldAnswersSumToOne)
-  ) {
+  if (outcomeType === 'BINARY' || (isMultiChoice && !contract.shouldAnswersSumToOne)) {
     const binaryParams = validate(resolveBinarySchema, props)
     if (binaryParams.answerId && !isMultiChoice) {
-      throw new APIError(
-        400,
-        'answerId field is only allowed for multiple choice markets'
-      )
+      throw new APIError(400, 'answerId field is only allowed for multiple choice markets')
     }
     if (isMultiChoice && !binaryParams.answerId) {
-      throw new APIError(
-        400,
-        'answerId field is required for multiple choice markets'
-      )
+      throw new APIError(400, 'answerId field is required for multiple choice markets')
     }
-    if (binaryParams.answerId && isMultiChoice)
-      validateAnswerCpmm(contract, binaryParams.answerId)
+    if (binaryParams.answerId && isMultiChoice) validateAnswerCpmm(contract, binaryParams.answerId)
     return {
       ...binaryParams,
       value: undefined,
@@ -140,9 +116,7 @@ function getResolutionParams(
       }
     } else if (outcome === 'CHOOSE_MULTIPLE') {
       const { resolutions } = cpmmMultiParams
-      resolutions.forEach(({ answerId }) =>
-        validateAnswerCpmm(contract, answerId)
-      )
+      resolutions.forEach(({ answerId }) => validateAnswerCpmm(contract, answerId))
       // Each answer once: the percentages below would sum to 100 with an
       // answer twice, and the map made of them would keep only one.
       if (uniqBy(resolutions, 'answerId').length !== resolutions.length)
@@ -153,9 +127,7 @@ function getResolutionParams(
       }
       return {
         outcome,
-        resolutions: Object.fromEntries(
-          resolutions.map((r) => [r.answerId, r.pct])
-        ),
+        resolutions: Object.fromEntries(resolutions.map((r) => [r.answerId, r.pct])),
         value: undefined,
         probabilityInt: undefined,
       }

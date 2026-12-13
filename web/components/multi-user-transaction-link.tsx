@@ -26,9 +26,7 @@ export function MultiUserTransactionLink(props: {
   return (
     <span>
       <button
-        className={
-          'hover:text-primary-500 bg-transparent font-semibold transition-colors'
-        }
+        className={'hover:text-primary-500 bg-transparent font-semibold transition-colors'}
         onClick={(e) => {
           e.stopPropagation()
           setOpen(true)
@@ -63,21 +61,14 @@ export function MultiUserTransactionModal(props: {
         ) : userInfos.length > 0 ? (
           <Col className="max-h-96 w-full gap-4 overflow-y-auto">
             {userInfos.map((userInfo) => (
-              <UserHovercard
-                userId={userInfo.id}
-                key={userInfo.username + 'list'}
-              >
+              <UserHovercard userId={userInfo.id} key={userInfo.username + 'list'}>
                 <Row className="w-full items-center gap-2">
                   {userInfo.amount && (
                     <span className="min-w-[3.5rem] text-teal-500">
                       +{formatMoney(userInfo.amount)}
                     </span>
                   )}
-                  <Avatar
-                    username={userInfo.username}
-                    avatarUrl={userInfo.avatarUrl}
-                    size={'sm'}
-                  />
+                  <Avatar username={userInfo.username} avatarUrl={userInfo.avatarUrl} size={'sm'} />
                   <UserLink user={userInfo} short={short} />
                 </Row>
               </UserHovercard>

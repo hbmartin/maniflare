@@ -20,18 +20,14 @@ export function getCreateMarketCloseParams(
   // parent deadline under lock unless the creator explicitly chose a date.
   if (state.linkedToContractId && !hasManualCloseTime(state)) return {}
   if (!state.closeDate) return {}
-  const closeTime = new Date(
-    state.closeDate + 'T' + (state.closeHoursMinutes || '23:59')
-  ).getTime()
-  if (!Number.isFinite(closeTime))
-    throw new Error('Please select a valid close date and time.')
+  const closeTime = new Date(state.closeDate + 'T' + (state.closeHoursMinutes || '23:59')).getTime()
+  if (!Number.isFinite(closeTime)) throw new Error('Please select a valid close date and time.')
   return { closeTime }
 }
 
 export function getCloseTimeFields(closeTime: number | undefined) {
   // Duplicated markets use zero to mean no reusable deadline.
-  if (closeTime === undefined || !Number.isFinite(closeTime) || closeTime <= 0)
-    return undefined
+  if (closeTime === undefined || !Number.isFinite(closeTime) || closeTime <= 0) return undefined
   const date = dayjs(closeTime)
   if (!date.isValid()) return undefined
   return {
@@ -42,15 +38,10 @@ export function getCloseTimeFields(closeTime: number | undefined) {
 }
 
 export function hasManualCloseTime(
-  state: Pick<
-    FormState,
-    'hasManuallyEditedCloseDate' | 'closeDate' | 'neverCloses'
-  >
+  state: Pick<FormState, 'hasManuallyEditedCloseDate' | 'closeDate' | 'neverCloses'>
 ) {
   // Old local drafts have no flag. Preserve their existing date conservatively.
-  return (
-    state.hasManuallyEditedCloseDate ?? (!!state.closeDate || state.neverCloses)
-  )
+  return state.hasManuallyEditedCloseDate ?? (!!state.closeDate || state.neverCloses)
 }
 
 /**
@@ -59,10 +50,7 @@ export function hasManualCloseTime(
  * market's deadline.
  */
 export function isNeverClosingPoll(
-  state: Pick<
-    FormState,
-    'outcomeType' | 'neverCloses' | 'closeDate' | 'hasManuallyEditedCloseDate'
-  >
+  state: Pick<FormState, 'outcomeType' | 'neverCloses' | 'closeDate' | 'hasManuallyEditedCloseDate'>
 ) {
   return (
     state.outcomeType === 'POLL' &&
@@ -72,12 +60,9 @@ export function isNeverClosingPoll(
 
 export function selectLinkedMarket(
   state: FormState,
-  link:
-    | { contractId: string; relation: NonNullable<FormState['linkRelation']> }
-    | undefined
+  link: { contractId: string; relation: NonNullable<FormState['linkRelation']> } | undefined
 ): FormState {
-  const clearDefault =
-    state.linkedToContractId !== link?.contractId && !hasManualCloseTime(state)
+  const clearDefault = state.linkedToContractId !== link?.contractId && !hasManualCloseTime(state)
   return {
     ...state,
     linkedToContractId: link?.contractId,
@@ -129,10 +114,8 @@ export function getLinkedCloseTimeDescription(state: FormState) {
   if (isNeverClosingPoll(state)) return 'Never'
   if (!state.linkedToContractId || hasManualCloseTime(state)) return undefined
   if (!canInheritLinkedCloseTime(state.outcomeType)) return 'Never'
-  if (isLinkedCloseTimePending(state))
-    return 'Uses linked market deadline (loading…)'
-  if (!state.closeDate)
-    return state.outcomeType === 'POLL' ? 'Never' : 'Choose a close date'
+  if (isLinkedCloseTimePending(state)) return 'Uses linked market deadline (loading…)'
+  if (!state.closeDate) return state.outcomeType === 'POLL' ? 'Never' : 'Choose a close date'
   return undefined
 }
 
@@ -170,10 +153,7 @@ export function applySuggestedCloseTime(
   return { ...state, ...closeTimeFields }
 }
 
-export function restoreMarketDraft(
-  state: FormState,
-  data: MarketDraft['data']
-): FormState {
+export function restoreMarketDraft(state: FormState, data: MarketDraft['data']): FormState {
   return {
     ...state,
     question: data.question,
@@ -186,8 +166,7 @@ export function restoreMarketDraft(
     inheritedCloseTimeFrom: data.inheritedCloseTimeFrom,
     neverCloses: data.neverCloses ?? false,
     hasManuallyEditedCloseDate:
-      data.hasManuallyEditedCloseDate ??
-      (!!data.closeDate || !!data.neverCloses),
+      data.hasManuallyEditedCloseDate ?? (!!data.closeDate || !!data.neverCloses),
     // Assign even when absent: an older/unlinked draft must clear a current link.
     linkedToContractId: data.linkedToContractId,
     linkRelation: data.linkRelation,

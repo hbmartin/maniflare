@@ -38,9 +38,7 @@ export default defineConfig(async () => ({
           },
         ],
         bindings: {
-          TEST_MIGRATIONS: await readD1Migrations(
-            path.join(root, 'migrations')
-          ),
+          TEST_MIGRATIONS: await readD1Migrations(path.join(root, 'migrations')),
           BETTER_AUTH_SECRET: 'test-secret-that-is-at-least-32-characters',
           INITIAL_ADMIN_EMAILS: 'operator@example.test',
           EMAIL_DELIVERY: 'log',

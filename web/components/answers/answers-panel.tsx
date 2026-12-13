@@ -44,15 +44,8 @@ import Link from 'next/link'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Button, buttonClass } from 'web/components/buttons/button'
-import {
-  TradesModal,
-  TradesNumber,
-} from 'web/components/contract/trades-button'
-import {
-  MODAL_CLASS,
-  Modal,
-  SCROLLABLE_MODAL_CLASS,
-} from 'web/components/layout/modal'
+import { TradesModal, TradesNumber } from 'web/components/contract/trades-button'
+import { MODAL_CLASS, Modal, SCROLLABLE_MODAL_CLASS } from 'web/components/layout/modal'
 import { Row } from 'web/components/layout/row'
 import { Avatar } from 'web/components/widgets/avatar'
 import { Input } from 'web/components/widgets/input'
@@ -64,11 +57,7 @@ import { useAllSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { useDisplayUserByIdOrAnswer } from 'web/hooks/use-users'
 import { api, editAnswerCpmm, updateMarket } from 'web/lib/api/api'
-import {
-  OrderBookPanel,
-  YourOrders,
-  getOrderBookButtonLabel,
-} from '../bet/order-book'
+import { OrderBookPanel, YourOrders, getOrderBookButtonLabel } from '../bet/order-book'
 import { getAnswerColor } from '../charts/contract/choice'
 import { AnswerColorSwatches } from './answer-color-swatches'
 import { AddLiquidityModal } from '../contract/liquidity-modal'
@@ -134,8 +123,7 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
     hideSearch,
   } = props
   const { resolutions } = contract
-  const addAnswersMode =
-    'addAnswersMode' in contract ? contract.addAnswersMode : 'DISABLED'
+  const addAnswersMode = 'addAnswersMode' in contract ? contract.addAnswersMode : 'DISABLED'
 
   const answers = useMemo(
     () =>
@@ -157,16 +145,15 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
     if (!answers.length || !query) return []
 
     return sortedAnswers.filter(
-      (answer) =>
-        selectedAnswerIds.includes(answer.id) || searchInAny(query, answer.text)
+      (answer) => selectedAnswerIds.includes(answer.id) || searchInAny(query, answer.text)
     )
   }, [sortedAnswers, query, selectedAnswerIds])
 
   const answersToShow = query
     ? searchedAnswers
     : showAll
-    ? sortedAnswers
-    : getSortedAnswers(contract, sortedAnswers, sort, selectedAnswerIds)
+      ? sortedAnswers
+      : getSortedAnswers(contract, sortedAnswers, sort, selectedAnswerIds)
 
   const user = useUser()
   const allMetrics = useAllSavedContractMetrics(contract)
@@ -190,8 +177,7 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
   const metricByAnswerId = useMemo(() => {
     const byAnswerId: { [answerId: string]: ContractMetric } = {}
     for (const metric of allMetrics ?? []) {
-      if (metric.answerId && !(metric.answerId in byAnswerId))
-        byAnswerId[metric.answerId] = metric
+      if (metric.answerId && !(metric.answerId in byAnswerId)) byAnswerId[metric.answerId] = metric
     }
     return byAnswerId
   }, [allMetrics])
@@ -206,8 +192,7 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
 
   const moreCount = answers.length - answersToShow.length
   // Note: Hide answers if there is just one "Other" answer.
-  const showNoAnswers =
-    answers.length === 0 || (shouldAnswersSumToOne && answers.length === 1)
+  const showNoAnswers = answers.length === 0 || (shouldAnswersSumToOne && answers.length === 1)
   const setDefaultSort = async () => {
     await toast.promise(updateMarket({ contractId: contract.id, sort }), {
       loading: 'Updating sort order...',
@@ -223,13 +208,12 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
   const userHasAnyBan = user ? !!user.isBannedFromPosting : false
   const canAddAnswer = Boolean(
     user &&
-      !userHasAnyBan &&
-      (addAnswersMode === 'ANYONE' ||
-        (addAnswersMode === 'ONLY_CREATOR' &&
-          user.id === contract.creatorId)) &&
-      tradingAllowed(contract) &&
-      !privateUser?.blockedByUserIds.includes(contract.creatorId) &&
-      unresolvedAnswers.length < getMaximumAnswers(shouldAnswersSumToOne)
+    !userHasAnyBan &&
+    (addAnswersMode === 'ANYONE' ||
+      (addAnswersMode === 'ONLY_CREATOR' && user.id === contract.creatorId)) &&
+    tradingAllowed(contract) &&
+    !privateUser?.blockedByUserIds.includes(contract.creatorId) &&
+    unresolvedAnswers.length < getMaximumAnswers(shouldAnswersSumToOne)
   )
 
   const answersContainerRef = useRef<HTMLDivElement>(null)
@@ -267,10 +251,7 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
           canAddAnswer={canAddAnswer}
           text={query}
           setText={setQuery}
-          className={clsx(
-            'bg-canvas-0 sticky z-10',
-            floatingSearchClassName ?? 'top-[48px]'
-          )}
+          className={clsx('bg-canvas-0 sticky z-10', floatingSearchClassName ?? 'top-[48px]')}
           sort={sort}
           setSort={setSort}
           showDefaultSort={showSetDefaultSort && contract.sort !== sort}
@@ -280,9 +261,7 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
       )}
       <Col ref={answersContainerRef}>
         {showNoAnswers ? (
-          <div className="text-ink-500 p-4 pt-20 text-center">
-            No answers yet
-          </div>
+          <div className="text-ink-500 p-4 pt-20 text-center">No answers yet</div>
         ) : (
           <Col className="mx-[2px] mt-1 gap-2">
             {answersToShow.map((answer) => (
@@ -299,9 +278,7 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
                   !!onAnswerClick
                 }
                 unfilledBets={
-                  unfilledBets
-                    ? unfilledBetsByAnswerId[answer.id] ?? NO_BETS
-                    : undefined
+                  unfilledBets ? (unfilledBetsByAnswerId[answer.id] ?? NO_BETS) : undefined
                 }
                 shouldShowLimitOrderChart={isAdvancedTrader}
                 onAnswerCommentClick={onAnswerCommentClick}
@@ -316,11 +293,7 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
                   {moreCount} answers hidden by search
                 </div>
               ) : (
-                <Button
-                  color="gray-white"
-                  onClick={() => setShowAll(true)}
-                  size="xs"
-                >
+                <Button color="gray-white" onClick={() => setShowAll(true)} size="xs">
                   <ChevronDownIcon className="mr-1 h-4 w-4" />
                   Show {moreCount} more {moreCount === 1 ? 'answer' : 'answers'}
                 </Button>
@@ -337,10 +310,7 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
             checked={shouldShowPositions}
             onChange={() => setShouldShowPositions(!shouldShowPositions)}
           />
-          <label
-            htmlFor="positions"
-            className="text-ink-500 text-sm font-medium"
-          >
+          <label htmlFor="positions" className="text-ink-500 text-sm font-medium">
             Show your positions
           </label>
         </Row>
@@ -369,8 +339,7 @@ const AnswerRow = memo(function AnswerRow(props: {
 }) {
   const { answer, onAnswerCommentClick, onAnswerHover } = props
   const onCommentClick = useMemo(
-    () =>
-      onAnswerCommentClick ? () => onAnswerCommentClick(answer) : undefined,
+    () => (onAnswerCommentClick ? () => onAnswerCommentClick(answer) : undefined),
     [onAnswerCommentClick, answer]
   )
   const onHover = useCallback(
@@ -462,17 +431,8 @@ export const EditAnswerModal = (props: {
       <Col className={clsx('bg-canvas-50 gap-2 rounded-md p-4')}>
         <span className={'font-semibold'}>Title</span>
         <Row className={'gap-1'}>
-          <Input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            className="w-full"
-          />
-          <Button
-            size={'xs'}
-            color={'indigo'}
-            loading={isSubmitting}
-            onClick={editAnswer}
-          >
+          <Input value={text} onChange={(e) => setText(e.target.value)} className="w-full" />
+          <Button size={'xs'} color={'indigo'} loading={isSubmitting} onClick={editAnswer}>
             Save
           </Button>
         </Row>
@@ -481,10 +441,7 @@ export const EditAnswerModal = (props: {
           menuWidth="200px"
           buttonClass={clsx(buttonClass('sm', 'gray-outline'), 'h-full')}
           buttonContent={() => (
-            <div
-              className="h-5 w-5 rounded-full"
-              style={{ background: color }}
-            />
+            <div className="h-5 w-5 rounded-full" style={{ background: color }} />
           )}
           dropdownMenuContent={(close) => (
             <Col className="gap-2 p-2">
@@ -506,11 +463,7 @@ export const EditAnswerModal = (props: {
                   className="!h-8 !px-2 font-mono text-xs"
                   maxLength={7}
                 />
-                <Button
-                  size="2xs"
-                  color="gray-outline"
-                  onClick={() => saveColor(customHex, close)}
-                >
+                <Button size="2xs" color="gray-outline" onClick={() => saveColor(customHex, close)}>
                   Apply
                 </Button>
               </Row>
@@ -534,13 +487,7 @@ export function SimpleAnswerBars(props: {
   // meaning (e.g. party). Answers not listed keep their usual color.
   answerColors?: Record<string, string>
 }) {
-  const {
-    contract,
-    maxAnswers = Infinity,
-    barColor,
-    feedReason,
-    answerColors,
-  } = props
+  const { contract, maxAnswers = Infinity, barColor, feedReason, answerColors } = props
 
   const shouldAnswersSumToOne = getShouldAnswersSumToOne(contract)
   const user = useUser()
@@ -554,8 +501,7 @@ export function SimpleAnswerBars(props: {
   const moreCount = answers.length - displayedAnswers.length
 
   // Note: Hide answers if there is just one "Other" answer.
-  const showNoAnswers =
-    answers.length === 0 || (shouldAnswersSumToOne && answers.length === 1)
+  const showNoAnswers = answers.length === 0 || (shouldAnswersSumToOne && answers.length === 1)
   const isAdvancedTrader = useIsAdvancedTrader()
 
   return (
@@ -634,22 +580,17 @@ export function AnswerComponent(props: {
     resolution == undefined
       ? undefined
       : resolution === answer.id
-      ? 1
-      : (resolutions?.[answer.id] ?? 0) / 100
+        ? 1
+        : (resolutions?.[answer.id] ?? 0) / 100
 
   const isClient = useIsClient()
 
-  const yourUnfilledBets = unfilledBets?.filter(
-    (bet) => bet.userId === user?.id && !bet.silent
-  )
+  const yourUnfilledBets = unfilledBets?.filter((bet) => bet.userId === user?.id && !bet.silent)
   const canEdit = canEditAnswer(answer, contract, user)
 
-  const textColorClass = clsx(
-    resolvedProb === 0 ? 'text-ink-700' : 'text-ink-900'
-  )
+  const textColorClass = clsx(resolvedProb === 0 ? 'text-ink-700' : 'text-ink-900')
 
-  const userHasLimitOrders =
-    shouldShowLimitOrderChart && (yourUnfilledBets ?? []).length > 0
+  const userHasLimitOrders = shouldShowLimitOrderChart && (yourUnfilledBets ?? []).length > 0
 
   const limitOrderVolume = useMemo(
     () => sumBy(unfilledBets, (bet) => bet.orderAmount - bet.amount),
@@ -724,12 +665,7 @@ export function AnswerComponent(props: {
       buttonContent: (
         <Row>
           See
-          <TradesNumber
-            className="mx-1"
-            contract={contract}
-            answer={answer}
-            shorten
-          />
+          <TradesNumber className="mx-1" contract={contract} answer={answer} shorten />
           traders
         </Row>
       ),
@@ -759,9 +695,7 @@ export function AnswerComponent(props: {
         barColor={barColor}
         label={
           <Row className={'items-center gap-2'}>
-            {answerCreatorIsNotContractCreator && (
-              <AnswerAvatar answer={answer} />
-            )}
+            {answerCreatorIsNotContractCreator && <AnswerAvatar answer={answer} />}
             <AnswerStatus contract={contract} answer={answer} />
             {answer.isOther ? (
               <span className={textColorClass}>
@@ -776,10 +710,7 @@ export function AnswerComponent(props: {
               <CreatorAndAnswerLabel
                 text={answer.text}
                 createdTime={answer.createdTime}
-                className={clsx(
-                  'items-center text-sm !leading-none sm:text-base',
-                  textColorClass
-                )}
+                className={clsx('items-center text-sm !leading-none sm:text-base', textColorClass)}
               />
             )}
           </Row>
@@ -802,9 +733,7 @@ export function AnswerComponent(props: {
             />
             <DropdownMenu
               closeOnClick
-              buttonContent={
-                <DotsVerticalIcon className="h-5 w-5" aria-hidden />
-              }
+              buttonContent={<DotsVerticalIcon className="h-5 w-5" aria-hidden />}
               items={dropdownItems}
               withinOverflowContainer
             />
@@ -813,11 +742,7 @@ export function AnswerComponent(props: {
       />
 
       <Col>
-        <Row
-          className={
-            'select-none flex-wrap items-center justify-end gap-2 px-3 py-0.5 text-xs'
-          }
-        >
+        <Row className={'select-none flex-wrap items-center justify-end gap-2 px-3 py-0.5 text-xs'}>
           <Row className="text-ink-500 gap-1.5">
             {user && shouldShowPositions && myMetric && (
               <AnswerPosition
@@ -867,17 +792,8 @@ export function AnswerComponent(props: {
         />
       )}
       {!!hasLimitOrders && (
-        <Modal
-          open={limitBetModalOpen}
-          setOpen={setLimitBetModalOpen}
-          size="md"
-        >
-          <OrderBookPanel
-            limitBets={unfilledBets}
-            contract={contract}
-            answer={answer}
-            showTitle
-          />
+        <Modal open={limitBetModalOpen} setOpen={setLimitBetModalOpen} size="md">
+          <OrderBookPanel limitBets={unfilledBets} contract={contract} answer={answer} showTitle />
         </Modal>
       )}
     </Col>
@@ -898,11 +814,7 @@ function AnswerOrdersButton(props: {
       </button>
       <Modal open={open} setOpen={setOpen} size="sm">
         <Col className={clsx(MODAL_CLASS, SCROLLABLE_MODAL_CLASS)}>
-          <YourOrders
-            contract={contract}
-            bets={yourUnfilledBets ?? []}
-            deemphasizedHeader
-          />
+          <YourOrders contract={contract} bets={yourUnfilledBets ?? []} deemphasizedHeader />
         </Col>
       </Modal>
     </>
@@ -917,9 +829,7 @@ export function canEditAnswer(
   return (
     user &&
     !answer.isOther &&
-    (isAdminOrMod(user) ||
-      user.id === contract.creatorId ||
-      user.id === answer.userId)
+    (isAdminOrMod(user) || user.id === contract.creatorId || user.id === answer.userId)
   )
 }
 
@@ -958,10 +868,7 @@ export function LimitOrderBarChart({
   prob: number
   activeColor: string
 }) {
-  const limitOrdersByProb = useMemo(
-    () => groupBy(limitOrders, 'limitProb'),
-    [limitOrders]
-  )
+  const limitOrdersByProb = useMemo(() => groupBy(limitOrders, 'limitProb'), [limitOrders])
 
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -984,9 +891,7 @@ export function LimitOrderBarChart({
               height: `${scaledResult}%`,
 
               backgroundColor:
-                prob >= numericLimitProb
-                  ? 'rgb(var(--color-canvas-50))'
-                  : activeColor,
+                prob >= numericLimitProb ? 'rgb(var(--color-canvas-50))' : activeColor,
             }}
           ></div>
         )
@@ -1039,8 +944,7 @@ export function MiniDepthChart({
   }
 
   const xScale = (p: number) => p * width
-  const yScale = (v: number) =>
-    maxVolume > 0 ? (v / maxVolume) * (height - 2) : 0
+  const yScale = (v: number) => (maxVolume > 0 ? (v / maxVolume) * (height - 2) : 0)
 
   const tooltipText = numOrders
     ? `${numOrders} limit order${numOrders === 1 ? '' : 's'}`

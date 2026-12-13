@@ -5,9 +5,7 @@ import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getComment } from 'shared/supabase/contract-comments'
 import { awardBounty as doAwardBounty } from 'shared/bounty'
 
-export const awardBounty: APIHandler<
-  'market/:contractId/award-bounty'
-> = async (props, auth) => {
+export const awardBounty: APIHandler<'market/:contractId/award-bounty'> = async (props, auth) => {
   const { contractId, commentId, amount } = props
   const pg = createSupabaseDirectClient()
   const comment = await getComment(pg, commentId)
@@ -25,12 +23,7 @@ export const awardBounty: APIHandler<
     continue: async () => {
       const contract = await getContract(pg, contractId)
       if (contract) {
-        await createBountyAwardedNotification(
-          comment.userId,
-          contract,
-          contractId,
-          amount
-        )
+        await createBountyAwardedNotification(comment.userId, contract, contractId, amount)
       }
     },
   }

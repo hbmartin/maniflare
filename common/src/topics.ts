@@ -18,11 +18,7 @@ export const SEARCH_TOPICS_TO_SUBTOPICS: { [key: string]: TopicInfo[] } = {
     {
       // Ukraine-Russia War, Russia, Ukraine
       name: '🇷🇺🇺🇦 Russia & Ukraine',
-      groupIds: [
-        'OxcXOuxXvwsXtC0Dx5sr',
-        'TIpf6j0hLpifpXN93FxE',
-        '0AKCBNjWsHwpfmPOsGf6',
-      ],
+      groupIds: ['OxcXOuxXvwsXtC0Dx5sr', 'TIpf6j0hLpifpXN93FxE', '0AKCBNjWsHwpfmPOsGf6'],
     },
     {
       name: '🇮🇱🇵🇸 Israel & Hamas',
@@ -255,8 +251,7 @@ export const GROUP_SLUGS_TO_HIDE_FROM_WELCOME_FLOW = [
 
 export const getSubtopics = (topic: string) =>
   SEARCH_TOPICS_TO_SUBTOPICS[topic].map(
-    (subtopic) =>
-      [subtopic.name, removeEmojis(subtopic.name), subtopic.groupIds] as const
+    (subtopic) => [subtopic.name, removeEmojis(subtopic.name), subtopic.groupIds] as const
   )
 export const ALL_TOPICS = Object.keys(SEARCH_TOPICS_TO_SUBTOPICS)
   .map((topic) => getSubtopics(topic).map(([_, subtopic]) => subtopic))

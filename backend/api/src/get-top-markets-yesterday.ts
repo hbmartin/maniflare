@@ -6,15 +6,11 @@ import { contractColumnsToSelect } from 'shared/utils'
 import { Contract } from 'common/contract'
 import { DAY_MS } from 'common/util/time'
 
-export const getTopMarketsYesterday: APIHandler<
-  'get-top-markets-yesterday'
-> = async () => {
+export const getTopMarketsYesterday: APIHandler<'get-top-markets-yesterday'> = async () => {
   const pg = createSupabaseDirectClient()
 
   // Get top markets by traders (using uniqueBettorCountDay from contract data)
-  const topByTradersRows = await pg.manyOrNone<
-    Row<'contracts'> & { traders_yesterday: number }
-  >(
+  const topByTradersRows = await pg.manyOrNone<Row<'contracts'> & { traders_yesterday: number }>(
     `select ${contractColumnsToSelect}, data ->> '$.uniqueBettorCountDay' as traders_yesterday
      from contracts
      where visibility = 'public'
@@ -59,8 +55,7 @@ export const getTopMarketsYesterday: APIHandler<
 
   // Sort by view count (they might be in different order after filtering)
   topByViewsContracts.sort(
-    (a, b) =>
-      (viewCountByContractId[b.id] ?? 0) - (viewCountByContractId[a.id] ?? 0)
+    (a, b) => (viewCountByContractId[b.id] ?? 0) - (viewCountByContractId[a.id] ?? 0)
   )
 
   return {

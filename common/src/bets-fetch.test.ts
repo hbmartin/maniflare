@@ -33,19 +33,13 @@ type Request = { afterTime: number; beforeTime: number; limit: number }
 // `asOf`: the moment the response to a request was made. The endpoint and the
 // CDN reuse responses, so it can be earlier than now, and differ from one
 // request to the next. Bets made after it are not in the response.
-const serve = (
-  bets: StoredBet[],
-  asOf: number | ((request: Request) => number) = Infinity
-) => {
+const serve = (bets: StoredBet[], asOf: number | ((request: Request) => number) = Infinity) => {
   const requests: Request[] = []
   mockApi.mockImplementation(async (_path: string, params: Request) => {
     requests.push(params)
     const madeAt = typeof asOf === 'number' ? asOf : asOf(params)
     return bets
-      .filter(
-        (b) =>
-          b.at <= madeAt && b.at > params.afterTime && b.at < params.beforeTime
-      )
+      .filter((b) => b.at <= madeAt && b.at > params.afterTime && b.at < params.beforeTime)
       .slice(0, params.limit)
       .map(({ at, ...rest }) => ({ ...rest, createdTime: Math.floor(at) }))
   })
@@ -83,7 +77,7 @@ const makeContract = (answers: Answer[], lastBetTime: number) =>
     createdTime: created,
     lastBetTime,
     answers,
-  } as unknown as MultiContract)
+  }) as unknown as MultiContract
 
 const lineOf = (
   points: { x: number; y: number; answerId: string | undefined }[],
@@ -113,10 +107,7 @@ describe('getBetPointsBetween, a long multiple choice window', () => {
       { at: noon - HOUR_MS, answerId: 'a', probBefore: 0.5, probAfter: 0.7 },
       { at: lastBetTime, answerId: 'a', probBefore: 0.7, probAfter: 0.9 },
     ])
-    await getBetPointsBetween(
-      makeContract([makeAnswer('a', 0.9)], lastBetTime),
-      window
-    )
+    await getBetPointsBetween(makeContract([makeAnswer('a', 0.9)], lastBetTime), window)
     expect(requests).toEqual([
       expect.objectContaining({
         afterTime: window.afterTime,
@@ -133,10 +124,7 @@ describe('getBetPointsBetween, a long multiple choice window', () => {
 
   it('asks for the whole window when the settled part holds no bet', async () => {
     const requests = serve([])
-    await getBetPointsBetween(
-      makeContract([makeAnswer('a', 0.9)], lastBetTime),
-      window
-    )
+    await getBetPointsBetween(makeContract([makeAnswer('a', 0.9)], lastBetTime), window)
     expect(requests.map((r) => [r.afterTime, r.beforeTime])).toEqual([
       [window.afterTime, noon],
       [window.afterTime, window.beforeTime],
@@ -154,10 +142,7 @@ describe('getBetPointsBetween, a long multiple choice window', () => {
         probAfter: 0.9,
       },
     ])
-    await getBetPointsBetween(
-      makeContract([makeAnswer('a', 0.9)], lastBetTime),
-      window
-    )
+    await getBetPointsBetween(makeContract([makeAnswer('a', 0.9)], lastBetTime), window)
     expect(requests[1].afterTime).toBe(window.afterTime)
   })
 
@@ -166,10 +151,7 @@ describe('getBetPointsBetween, a long multiple choice window', () => {
     // halves that both stopped at the split, it was in neither, and the line
     // then started flat at 90%.
     serve([{ at: noon, answerId: 'a', probBefore: 0.5, probAfter: 0.9 }])
-    const points = await getBetPointsBetween(
-      makeContract([makeAnswer('a', 0.9)], noon),
-      window
-    )
+    const points = await getBetPointsBetween(makeContract([makeAnswer('a', 0.9)], noon), window)
     expect(lineOf(points, 'a')).toEqual([
       [window.afterTime, 0.5],
       [noon, 0.9],
@@ -181,10 +163,7 @@ describe('getBetPointsBetween, a long multiple choice window', () => {
       { at: noon - HOUR_MS, answerId: 'a', probBefore: 0.5, probAfter: 0.7 },
       { at: noon + 5, answerId: 'a', probBefore: 0.7, probAfter: 0.8 },
     ])
-    const points = await getBetPointsBetween(
-      makeContract([makeAnswer('a', 0.8)], noon + 5),
-      window
-    )
+    const points = await getBetPointsBetween(makeContract([makeAnswer('a', 0.8)], noon + 5), window)
     expect(requests).toHaveLength(2)
     expect(lineOf(points, 'a')).toEqual([
       [window.afterTime, 0.5],
@@ -205,9 +184,7 @@ describe('getBetPointsBetween, a long multiple choice window', () => {
     // The settled part, asked for first, comes back with one of the two.
     mockApi.mockImplementationOnce(async (_path: string, params: Request) => {
       requests.push(params)
-      return [
-        { createdTime: trade, answerId: 'a', probBefore: 0.5, probAfter: 0.7 },
-      ]
+      return [{ createdTime: trade, answerId: 'a', probBefore: 0.5, probAfter: 0.7 }]
     })
     const points = await getBetPointsBetween(
       makeContract([makeAnswer('a', 0.7), makeAnswer('b', 0.3)], trade),
@@ -243,14 +220,9 @@ describe('getBetPointsBetween, a long multiple choice window', () => {
       afterTime: openedAt - 1000,
       beforeTime: lastBetTime + 1,
     }
-    const requests = serve(bets, (request) =>
-      request.beforeTime === noon ? noon - 900 : Infinity
-    )
+    const requests = serve(bets, (request) => (request.beforeTime === noon ? noon - 900 : Infinity))
 
-    const { points, latestBetTime } = await getBetPointsAndLatestBetTime(
-      contract,
-      wholeHistory
-    )
+    const { points, latestBetTime } = await getBetPointsAndLatestBetTime(contract, wholeHistory)
 
     // The recent part starts from the old copy's last bet, not from 12:00.
     expect(requests[1].afterTime).toBe(noon - 1000 - 1)
@@ -284,23 +256,18 @@ describe('getBetPointsBetween, a long multiple choice window', () => {
         probBefore: 0.5,
         probAfter: 0.5,
       }))
-    const contract = makeContract(
-      [makeAnswer('busy', 0.5), makeAnswer('quiet', 0.9)],
-      lastBetTime
-    )
+    const contract = makeContract([makeAnswer('busy', 0.5), makeAnswer('quiet', 0.9)], lastBetTime)
 
     // Every bet of the window came back, none on `quiet`: it has not moved.
     serve(crowd(4999))
-    expect(
-      lineOf(await getBetPointsBetween(contract, window), 'quiet')
-    ).toEqual([[window.afterTime, 0.9]])
+    expect(lineOf(await getBetPointsBetween(contract, window), 'quiet')).toEqual([
+      [window.afterTime, 0.9],
+    ])
 
     // A response came back as long as its limit. A bet on `quiet` may have
     // been cut off, so its current level says nothing about the window's start.
     serve(crowd(5000))
-    expect(
-      lineOf(await getBetPointsBetween(contract, window), 'quiet')
-    ).toEqual([])
+    expect(lineOf(await getBetPointsBetween(contract, window), 'quiet')).toEqual([])
   })
 
   it('does not place a quiet answer from a reused response that predates the last bet', async () => {
@@ -310,10 +277,7 @@ describe('getBetPointsBetween, a long multiple choice window', () => {
       { at: noon + HOUR_MS, answerId: 'busy', probBefore: 0.4, probAfter: 0.5 },
       { at: lastBetTime, answerId: 'moved', probBefore: 0.5, probAfter: 0.9 },
     ]
-    const contract = makeContract(
-      [makeAnswer('busy', 0.5), makeAnswer('moved', 0.9)],
-      lastBetTime
-    )
+    const contract = makeContract([makeAnswer('busy', 0.5), makeAnswer('moved', 0.9)], lastBetTime)
 
     serve(bets, noon + 5 * HOUR_MS)
     const reused = await getBetPointsAndLatestBetTime(contract, window)
@@ -369,11 +333,7 @@ describe('getBetPointsBetween, other windows', () => {
       { at: noon, probBefore: 0.7, probAfter: 0.8 },
     ])
     const points = await getBetPointsBetween(binary, window)
-    expect(
-      requests
-        .map((r) => [r.afterTime, r.beforeTime])
-        .sort((a, b) => a[0] - b[0])
-    ).toEqual([
+    expect(requests.map((r) => [r.afterTime, r.beforeTime]).sort((a, b) => a[0] - b[0])).toEqual([
       [window.afterTime, noon],
       [noon - 1, window.beforeTime],
     ])
@@ -399,18 +359,12 @@ describe('a whole-history fetch answered with a reused response', () => {
     { at: L + 200, answerId: 'a', probBefore: 0.3, probAfter: 0.9 },
     { at: L + 800, answerId: 'c', probBefore: 0.5, probAfter: 0.4 },
   ]
-  const answers = [
-    makeAnswer('a', 0.9),
-    makeAnswer('b', 0.6),
-    makeAnswer('c', 0.4),
-  ]
+  const answers = [makeAnswer('a', 0.9), makeAnswer('b', 0.6), makeAnswer('c', 0.4)]
   // A request that reaches a second past L, as the chart used to send and as
   // pages still open on the older code do. The same request both times.
   const request = { afterTime: created - 1000, beforeTime: L + 1000 }
 
-  const fetchWholeHistory = async (
-    knownLastBetTime: number
-  ): Promise<CoveredMultiPoints> => {
+  const fetchWholeHistory = async (knownLastBetTime: number): Promise<CoveredMultiPoints> => {
     const { points, latestBetTime } = await getBetPointsAndLatestBetTime(
       makeContract(answers, knownLastBetTime),
       request
@@ -420,10 +374,7 @@ describe('a whole-history fetch answered with a reused response', () => {
       if (p.answerId) (lines[p.answerId] ??= []).push({ x: p.x, y: p.y })
     return {
       points: lines,
-      coveredUntil: getWholeHistoryCoverage(
-        { min: request.afterTime, latestBetTime },
-        created
-      ),
+      coveredUntil: getWholeHistoryCoverage({ min: request.afterTime, latestBetTime }, created),
     }
   }
 

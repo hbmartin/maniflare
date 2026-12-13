@@ -24,10 +24,7 @@ export type ChartAnnotation = {
   created_time: number
 }
 
-export function formatChartAnnotationDate(
-  timestamp: number,
-  options: Intl.DateTimeFormatOptions
-) {
+export function formatChartAnnotationDate(timestamp: number, options: Intl.DateTimeFormatOptions) {
   const date = new Date(timestamp)
   if (Number.isNaN(date.getTime())) return 'Invalid Date'
   return dateTimeFormat('en-US', options).format(date)

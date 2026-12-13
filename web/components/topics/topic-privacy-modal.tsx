@@ -1,8 +1,4 @@
-import {
-  GlobeIcon,
-  LockClosedIcon,
-  ShieldCheckIcon,
-} from '@heroicons/react/solid'
+import { GlobeIcon, LockClosedIcon, ShieldCheckIcon } from '@heroicons/react/solid'
 import clsx from 'clsx'
 import { PrivacyStatusType } from 'common/group'
 import { Col } from '../layout/col'
@@ -51,8 +47,7 @@ export const PRIVACY_STATUS_ITEMS = {
     icon: <GlobeIcon className="h-4 w-4" />,
     bigIcon: <GlobeIcon className="h-6 w-6" />,
     status: 'Public',
-    descriptor:
-      'Anyone can view and follow this topic, and tag their questions with this topic',
+    descriptor: 'Anyone can view and follow this topic, and tag their questions with this topic',
   },
   curated: {
     icon: <ShieldCheckIcon className="h-4 w-4" />,

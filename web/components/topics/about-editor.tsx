@@ -19,8 +19,7 @@ export const AboutEditor = (props: {
   // Only editable because the user is a mod
   modAction?: boolean
 }) => {
-  const { initialContent, onSave, editing, setEditing, canEdit, modAction } =
-    props
+  const { initialContent, onSave, editing, setEditing, canEdit, modAction } = props
   const [content, setContent] = useState(initialContent)
 
   const isEmpty = !content || JSONEmpty(content)
@@ -62,11 +61,7 @@ export const AboutEditor = (props: {
             color={modAction ? 'purple' : undefined}
             onClick={() => setEditing(true)}
           >
-            {modAction ? (
-              <ModActionBadge />
-            ) : (
-              <PencilIcon className="h-4 w-4" />
-            )}
+            {modAction ? <ModActionBadge /> : <PencilIcon className="h-4 w-4" />}
             {isEmpty ? 'Add' : 'Edit'} description
           </Button>
         ))}

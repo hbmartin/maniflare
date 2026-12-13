@@ -1,10 +1,4 @@
-import {
-  devices,
-  expect,
-  test,
-  type Locator,
-  type Page,
-} from '@playwright/test'
+import { devices, expect, test, type Locator, type Page } from '@playwright/test'
 
 import { codesSentTo, nextCode } from './codes'
 import { withoutWebGL } from './webgl'
@@ -15,9 +9,7 @@ test.use({
   userAgent: devices['iPhone SE (3rd gen)'].userAgent,
 })
 
-test('keeps the themed sign-in background when WebGL is unavailable', async ({
-  page,
-}) => {
+test('keeps the themed sign-in background when WebGL is unavailable', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await page.emulateMedia({ colorScheme: 'light' })
   await withoutWebGL(page)
@@ -44,9 +36,7 @@ test('keeps the themed sign-in background when WebGL is unavailable', async ({
   await expect(email).toBeFocused()
 })
 
-test('keeps sign-in, code entry, and onboarding in the visual viewport', async ({
-  page,
-}) => {
+test('keeps sign-in, code entry, and onboarding in the visual viewport', async ({ page }) => {
   const address = 'auth-viewport@e2e.test'
   await page.setViewportSize({ width: 390, height: 740 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -64,11 +54,7 @@ test('keeps sign-in, code entry, and onboarding in the visual viewport', async (
   await send.click()
   const code = page.getByLabel('Code', { exact: true })
   await expect(code).toBeVisible()
-  await expectKeyboardFit(
-    page,
-    code,
-    page.getByRole('button', { name: 'Sign in', exact: true })
-  )
+  await expectKeyboardFit(page, code, page.getByRole('button', { name: 'Sign in', exact: true }))
   await code.fill(await nextCode(address, seen))
 
   await expect(page).toHaveURL(/\/onboarding/)
@@ -88,11 +74,7 @@ async function expectKeyboardFit(page: Page, field: Locator, submit: Locator) {
     expect
       .poll(async () => {
         const box = await element.boundingBox()
-        return (
-          !!box &&
-          box.y >= offsetTop &&
-          box.y + box.height <= offsetTop + height
-        )
+        return !!box && box.y >= offsetTop && box.y + box.height <= offsetTop + height
       })
       .toBe(true)
 
@@ -134,9 +116,7 @@ async function expectKeyboardFit(page: Page, field: Locator, submit: Locator) {
   await expect(submit).toBeInViewport()
 }
 
-test('keeps animating, responds to touch and resumes after suspension', async ({
-  page,
-}) => {
+test('keeps animating, responds to touch and resumes after suspension', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 640 })
   await page.emulateMedia({
     colorScheme: 'light',
@@ -149,9 +129,7 @@ test('keeps animating, responds to touch and resumes after suspension', async ({
   const surface = background.locator('..')
   const metrics = () => readShader(page)
 
-  await expect
-    .poll(async () => (await metrics()).framesAfterFourSeconds)
-    .toBeGreaterThan(1)
+  await expect.poll(async () => (await metrics()).framesAfterFourSeconds).toBeGreaterThan(1)
   await page.touchscreen.tap(100, 470)
   await expect.poll(async () => (await metrics()).pulse).toBeGreaterThan(0.4)
 
@@ -174,16 +152,10 @@ test('keeps animating, responds to touch and resumes after suspension', async ({
   const pixelRatio = await canvas.evaluate(
     (element: HTMLCanvasElement) => element.width / element.clientWidth
   )
-  await expect
-    .poll(async () => (await metrics()).touchX)
-    .toBeGreaterThan(200 * pixelRatio)
-  await expect
-    .poll(async () => (await metrics()).touchStrength)
-    .toBeGreaterThan(0.8)
+  await expect.poll(async () => (await metrics()).touchX).toBeGreaterThan(200 * pixelRatio)
+  await expect.poll(async () => (await metrics()).touchStrength).toBeGreaterThan(0.8)
   await surface.dispatchEvent('pointercancel', touch)
-  await expect
-    .poll(async () => (await metrics()).touchStrength)
-    .toBeLessThan(0.05)
+  await expect.poll(async () => (await metrics()).touchStrength).toBeLessThan(0.05)
 
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', {
@@ -199,9 +171,7 @@ test('keeps animating, responds to touch and resumes after suspension', async ({
     Reflect.deleteProperty(document, 'hidden')
     document.dispatchEvent(new Event('visibilitychange'))
   })
-  await expect
-    .poll(async () => (await metrics()).draws)
-    .toBeGreaterThan(hiddenDraws)
+  await expect.poll(async () => (await metrics()).draws).toBeGreaterThan(hiddenDraws)
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect
@@ -217,35 +187,23 @@ test('keeps animating, responds to touch and resumes after suspension', async ({
   expect((await metrics()).draws).toBe(still.draws)
   expect((await metrics()).pulse).toBe(0)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await expect
-    .poll(async () => (await metrics()).draws)
-    .toBeGreaterThan(still.draws)
+  await expect.poll(async () => (await metrics()).draws).toBeGreaterThan(still.draws)
 
   await test.step('restores the renderer when the browser supports simulated context loss', async () => {
-    const canLoseContext = await canvas.evaluate(
-      (element: HTMLCanvasElement) => {
-        const loss = element
-          .getContext('webgl2')
-          ?.getExtension('WEBGL_lose_context')
-        if (!loss) return false
-        element.addEventListener(
-          'restore-auth-context',
-          () => loss.restoreContext(),
-          { once: true }
-        )
-        loss.loseContext()
-        return true
-      }
-    )
+    const canLoseContext = await canvas.evaluate((element: HTMLCanvasElement) => {
+      const loss = element.getContext('webgl2')?.getExtension('WEBGL_lose_context')
+      if (!loss) return false
+      element.addEventListener('restore-auth-context', () => loss.restoreContext(), { once: true })
+      loss.loseContext()
+      return true
+    })
     if (!canLoseContext) return
 
     await expect(canvas).toHaveCSS('visibility', 'hidden')
     const lostDraws = (await metrics()).draws
     await canvas.dispatchEvent('restore-auth-context')
     await expect(canvas).toHaveCSS('visibility', 'visible')
-    await expect
-      .poll(async () => (await metrics()).draws)
-      .toBeGreaterThan(lostDraws)
+    await expect.poll(async () => (await metrics()).draws).toBeGreaterThan(lostDraws)
   })
 })
 
@@ -273,25 +231,16 @@ async function observeShader(page: Page) {
     let firstFrameAt: number | undefined
 
     // Exercise the renderer on software WebGL in headless browsers.
-    HTMLCanvasElement.prototype.getContext = new Proxy(
-      HTMLCanvasElement.prototype.getContext,
-      {
-        apply(getContext, canvas, args) {
-          if (args[0] === 'webgl2') {
-            args[1] = { ...args[1], failIfMajorPerformanceCaveat: false }
-          }
-          return Reflect.apply(getContext, canvas, args)
-        },
-      }
-    )
+    HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+      apply(getContext, canvas, args) {
+        if (args[0] === 'webgl2') {
+          args[1] = { ...args[1], failIfMajorPerformanceCaveat: false }
+        }
+        return Reflect.apply(getContext, canvas, args)
+      },
+    })
     gl.drawArraysInstanced = function (mode, first, count, instances) {
-      drawArraysInstanced.call(
-        this,
-        mode,
-        first,
-        count,
-        Math.min(instances, 128)
-      )
+      drawArraysInstanced.call(this, mode, first, count, Math.min(instances, 128))
     }
     gl.getUniformLocation = function (program, name) {
       const location = getUniformLocation.call(this, program, name)
@@ -321,9 +270,7 @@ async function observeShader(page: Page) {
 
 async function readShader(page: Page) {
   return page.evaluate(
-    () =>
-      (window as typeof window & { authShaderMetrics: ShaderMetrics })
-        .authShaderMetrics
+    () => (window as typeof window & { authShaderMetrics: ShaderMetrics }).authShaderMetrics
   )
 }
 

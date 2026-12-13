@@ -36,10 +36,7 @@ export default Node.create({
 
 function GridComponent(attrs: { contractIds?: unknown }) {
   const { contractIds } = attrs
-  const ids =
-    typeof contractIds === 'string'
-      ? contractIds.split(',').filter(Boolean)
-      : []
+  const ids = typeof contractIds === 'string' ? contractIds.split(',').filter(Boolean) : []
 
   const contracts = useContracts(ids)
   const loaded = contracts.every((c) => c !== undefined)
@@ -47,10 +44,7 @@ function GridComponent(attrs: { contractIds?: unknown }) {
   return (
     <div className=" not-prose font-normal">
       {loaded ? (
-        <ContractsGrid
-          contracts={contracts}
-          breakpointColumns={{ default: 2, 650: 1 }}
-        />
+        <ContractsGrid contracts={contracts} breakpointColumns={{ default: 2, 650: 1 }} />
       ) : (
         <LoadingIndicator />
       )}

@@ -4,14 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { Contract } from 'common/contract'
 import type { Group } from 'common/group'
 import { creatorOf, seedMarket } from './fixtures'
-import {
-  apiCall,
-  captureLogs,
-  json,
-  member,
-  operatorMember,
-  type Member,
-} from './helpers'
+import { apiCall, captureLogs, json, member, operatorMember, type Member } from './helpers'
 
 // The Topics domain through the Worker: creating and editing Topics, their
 // members and roles, following and blocking, nesting, and tagging Markets.
@@ -45,22 +38,16 @@ describe('topics', () => {
       groupId
     )
   const totalMembers = (groupId: string) =>
-    one<{ n: number }>(
-      `select total_members as n from groups where id = ?`,
-      groupId
-    ).then((r) => r.n)
+    one<{ n: number }>(`select total_members as n from groups where id = ?`, groupId).then(
+      (r) => r.n
+    )
   const groupSlugs = (contractId: string) =>
-    one<{ data: string }>(
-      `select data from contracts where id = ?`,
-      contractId
-    ).then((r) => JSON.parse(r.data).groupSlugs ?? [])
+    one<{ data: string }>(`select data from contracts where id = ?`, contractId).then(
+      (r) => JSON.parse(r.data).groupSlugs ?? []
+    )
 
-  const tag = (
-    who: Member,
-    contractId: string,
-    groupId: string,
-    remove?: boolean
-  ) => apiCall(who, 'market/:contractId/group', { contractId, groupId, remove })
+  const tag = (who: Member, contractId: string, groupId: string, remove?: boolean) =>
+    apiCall(who, 'market/:contractId/group', { contractId, groupId, remove })
 
   beforeAll(async () => {
     await operatorMember()
@@ -114,13 +101,12 @@ describe('topics', () => {
     })
 
     it('reads Topics by slug or id, and lists them newest first', async () => {
-      expect(
-        (await json(await apiCall(bob, 'group/:slug', { slug: 'weather' }))).id
-      ).toBe(weather.id)
-      expect(
-        (await json(await apiCall(bob, 'group/by-id/:id', { id: climate.id })))
-          .name
-      ).toBe('Climate')
+      expect((await json(await apiCall(bob, 'group/:slug', { slug: 'weather' }))).id).toBe(
+        weather.id
+      )
+      expect((await json(await apiCall(bob, 'group/by-id/:id', { id: climate.id }))).name).toBe(
+        'Climate'
+      )
       await json(await apiCall(bob, 'group/:slug', { slug: 'nope' }), 404)
 
       const listed = await json<Group[]>(await apiCall(bob, 'groups', {}))
@@ -138,9 +124,7 @@ describe('topics', () => {
           .then((r) => r.isGroupMember)
       expect(await isMember(bob)).toBe(true)
       expect(await isMember(carol)).toBe(false)
-      const followed = await json(
-        await apiCall(bob, 'get-followed-groups', { userId: bob.id })
-      )
+      const followed = await json(await apiCall(bob, 'get-followed-groups', { userId: bob.id }))
       expect(ids(followed.groups)).toEqual([weather.id])
     })
   })
@@ -149,10 +133,7 @@ describe('topics', () => {
     it('follows a Topic once', async () => {
       await json(await apiCall(carol, 'follow-topic', { groupId: weather.id }))
       expect(await totalMembers(weather.id)).toBe(3)
-      await json(
-        await apiCall(carol, 'follow-topic', { groupId: weather.id }),
-        403
-      )
+      await json(await apiCall(carol, 'follow-topic', { groupId: weather.id }), 403)
     })
 
     it("lets a Topic's admin set roles and privacy", async () => {
@@ -183,24 +164,20 @@ describe('topics', () => {
           about: 'Long-run weather',
         })
       )
-      expect(
-        (await json(await apiCall(bob, 'group/by-id/:id', { id: climate.id })))
-          .about
-      ).toBe('Long-run weather')
+      expect((await json(await apiCall(bob, 'group/by-id/:id', { id: climate.id }))).about).toBe(
+        'Long-run weather'
+      )
     })
 
     it('blocks and unblocks a Topic', async () => {
       const blocked = () =>
-        one<{ data: string }>(
-          `select data from private_users where id = ?`,
-          carol.id
-        ).then((r) => JSON.parse(r.data).blockedGroupSlugs ?? [])
+        one<{ data: string }>(`select data from private_users where id = ?`, carol.id).then(
+          (r) => JSON.parse(r.data).blockedGroupSlugs ?? []
+        )
       await json(await apiCall(carol, 'group/:slug/block', { slug: 'weather' }))
       expect(await blocked()).toEqual(['weather'])
       expect(await totalMembers(weather.id)).toBe(2)
-      await json(
-        await apiCall(carol, 'group/:slug/unblock', { slug: 'weather' })
-      )
+      await json(await apiCall(carol, 'group/:slug/unblock', { slug: 'weather' }))
       expect(await blocked()).toEqual([])
     })
   })
@@ -230,14 +207,9 @@ describe('topics', () => {
       )
       expect(ids(inTopic).sort()).toEqual(['rain', 'snow'])
 
-      const top = await json(
-        await apiCall(bob, 'get-groups-with-top-contracts', {})
-      )
+      const top = await json(await apiCall(bob, 'get-groups-with-top-contracts', {}))
       expect(
-        top.map((t: { topic: Group; contracts: Contract[] }) => [
-          t.topic.id,
-          ids(t.contracts),
-        ])
+        top.map((t: { topic: Group; contracts: Contract[] }) => [t.topic.id, ids(t.contracts)])
       ).toEqual([[weather.id, ['rain', 'snow']]])
     })
 
@@ -256,30 +228,23 @@ describe('topics', () => {
         })
       await json(await nest(alice), 403)
       await json(await nest(moddy))
-      const related = await json(
-        await apiCall(bob, 'group/:slug/groups', { slug: 'weather' })
-      )
+      const related = await json(await apiCall(bob, 'group/:slug/groups', { slug: 'weather' }))
       expect(ids(related.above)).toEqual([climate.id])
       expect(related.below).toEqual([])
-      const byId = await json(
-        await apiCall(bob, 'group/by-id/:id/groups', { id: climate.id })
-      )
+      const byId = await json(await apiCall(bob, 'group/by-id/:id/groups', { id: climate.id }))
       expect(byId.above).toEqual([])
       expect(ids(byId.below)).toEqual([weather.id])
     })
 
     it('deletes only an empty Topic', async () => {
-      const remove = (who: Member) =>
-        apiCall(who, 'group/by-id/:id/delete', { id: weather.id })
+      const remove = (who: Member) => apiCall(who, 'group/by-id/:id/delete', { id: weather.id })
       await json(await remove(carol), 403)
       await json(await remove(moddy), 400)
       await json(await tag(alice, 'rain', weather.id, true))
       await json(await remove(moddy))
       await json(await apiCall(bob, 'group/by-id/:id', { id: weather.id }), 404)
       expect(await members(weather.id)).toEqual([])
-      expect(
-        await all(`select * from group_groups where bottom_id = ?`, weather.id)
-      ).toEqual([])
+      expect(await all(`select * from group_groups where bottom_id = ?`, weather.id)).toEqual([])
     })
   })
 })

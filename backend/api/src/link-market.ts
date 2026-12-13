@@ -1,10 +1,7 @@
 import { getLinkChildError, getLinkParentError } from 'common/market-links'
 import type { APIParams } from 'common/api/schema'
 import { DbError } from 'shared/db/client'
-import {
-  createSupabaseDirectClient,
-  type SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, type SupabaseDirectClient } from 'shared/supabase/init'
 import {
   deleteMarketLink,
   getLinkedChildCount,
@@ -19,35 +16,27 @@ import { isAdminOrMod } from 'shared/helpers/auth'
 
 // Links a market to the market it's about, or moves it to a new one. The
 // market's creator decides what it's about; mods can fix a wrong link.
-export const linkMarket: APIHandler<'link-market'> =
-  onlyUsersWhoCanPerformAction('updateMarket', async (props, auth) => {
+export const linkMarket: APIHandler<'link-market'> = onlyUsersWhoCanPerformAction(
+  'updateMarket',
+  async (props, auth) => {
     try {
       return await linkInTx(createSupabaseDirectClient(), props, auth)
     } catch (e) {
       // Another link committed since the checks below read the graph.
       if (e instanceof DbError && e.code === '23514')
-        throw new APIError(
-          409,
-          'The links changed while linking. Please refresh and try again.'
-        )
+        throw new APIError(409, 'The links changed while linking. Please refresh and try again.')
       throw e
     }
-  })
+  }
+)
 
-const linkInTx = (
-  pg: SupabaseDirectClient,
-  props: APIParams<'link-market'>,
-  auth: AuthedUser
-) => {
+const linkInTx = (pg: SupabaseDirectClient, props: APIParams<'link-market'>, auth: AuthedUser) => {
   const { contractId, parentContractId, relation = 'related' } = props
   return pg.tx(async (tx) => {
     const child = await getContract(tx, contractId)
     if (!child) throw new APIError(404, 'Market not found')
     if (child.creatorId !== auth.uid && !isAdminOrMod(auth))
-      throw new APIError(
-        403,
-        "Only the market's creator or a mod can link it to another market"
-      )
+      throw new APIError(403, "Only the market's creator or a mod can link it to another market")
 
     const childError = getLinkChildError({
       visibility: child.visibility,
@@ -72,8 +61,9 @@ const linkInTx = (
 
 // Removes a market's link. The parent's creator can unlink too, so nobody
 // can park an unrelated market under someone else's.
-export const unlinkMarket: APIHandler<'unlink-market'> =
-  onlyUsersWhoCanPerformAction('updateMarket', async (props, auth) => {
+export const unlinkMarket: APIHandler<'unlink-market'> = onlyUsersWhoCanPerformAction(
+  'updateMarket',
+  async (props, auth) => {
     const { contractId } = props
     const pg = createSupabaseDirectClient()
 
@@ -85,26 +75,18 @@ export const unlinkMarket: APIHandler<'unlink-market'> =
       getContract(pg, link.parent_contract_id),
     ])
     const allowed =
-      isAdminOrMod(auth) ||
-      child?.creatorId === auth.uid ||
-      parent?.creatorId === auth.uid
+      isAdminOrMod(auth) || child?.creatorId === auth.uid || parent?.creatorId === auth.uid
     if (!allowed)
       throw new APIError(
         403,
         "Only the market's creator, the linked market's creator or a mod can unlink it"
       )
 
-    const removed = await deleteMarketLink(
-      pg,
-      contractId,
-      link.parent_contract_id
-    )
+    const removed = await deleteMarketLink(pg, contractId, link.parent_contract_id)
     // Another authorized unlink already satisfied this request. A replacement
     // still conflicts: do not silently claim to have removed the new link.
     if (!removed && (await getMarketLinkParent(pg, contractId)))
-      throw new APIError(
-        409,
-        'The link changed while unlinking. Please refresh and try again.'
-      )
+      throw new APIError(409, 'The link changed while unlinking. Please refresh and try again.')
     return { success: true as const }
-  })
+  }
+)

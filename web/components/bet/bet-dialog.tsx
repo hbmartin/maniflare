@@ -99,25 +99,18 @@ export function BetDialog(props: {
         >
           {(selectedOutcome) => (
             <Col className="mb-4 gap-2">
-              <Link
-                className="!text-xl hover:underline"
-                href={contractPath(contract)}
-              >
+              <Link className="!text-xl hover:underline" href={contractPath(contract)}>
                 {questionPseudonym ?? question}
               </Link>
               <Row className="items-baseline justify-between gap-2">
                 <span className="text-ink-500 text-sm">
                   {sideProb
-                    ? `${
-                        pseudonym[selectedOutcome ?? 'YES'].pseudonymName
-                      } probability`
+                    ? `${pseudonym[selectedOutcome ?? 'YES'].pseudonymName} probability`
                     : 'Probability'}
                 </span>
                 <span className="text-2xl">
                   {formatPercent(
-                    sideProb
-                      ? versusSideProb(selectedOutcome ?? 'YES', initialProb)
-                      : initialProb
+                    sideProb ? versusSideProb(selectedOutcome ?? 'YES', initialProb) : initialProb
                   )}
                 </span>
               </Row>
@@ -160,9 +153,7 @@ export function ThreeWayTradeDialog(props: {
     description,
   } = props
   const byId = keyBy(contract.answers, 'id')
-  const ordered = (answerOrder ?? []).flatMap((id) =>
-    id && byId[id] ? [byId[id]] : []
-  )
+  const ordered = (answerOrder ?? []).flatMap((id) => (id && byId[id] ? [byId[id]] : []))
   const choices =
     ordered.length === contract.answers.length
       ? ordered
@@ -230,9 +221,7 @@ function AnswerPicker(props: {
                 : 'text-ink-600 hover:bg-canvas-50 border-ink-200'
             )}
           >
-            <span className="line-clamp-2 text-center font-medium leading-tight">
-              {a.text}
-            </span>
+            <span className="line-clamp-2 text-center font-medium leading-tight">{a.text}</span>
             <span className="text-xs tabular-nums">
               {formatPercent(getAnswerProbability(contract, a.id))}
             </span>
@@ -273,13 +262,11 @@ function MultiChoiceTradeDialog(props: {
     })),
     sort
   )
-  const selectedAnswer =
-    selected && unresolved.find((a) => a.id === selected.answerId)
+  const selectedAnswer = selected && unresolved.find((a) => a.id === selected.answerId)
   const matching = query
     ? answers.filter((a) => a.text.toLowerCase().includes(query.toLowerCase()))
     : answers
-  const shown =
-    showAll || query ? matching : matching.slice(0, ANSWER_LIST_LIMIT)
+  const shown = showAll || query ? matching : matching.slice(0, ANSWER_LIST_LIMIT)
 
   return (
     <TradeModal open={open} setOpen={setOpen} title={contract.question}>
@@ -345,16 +332,12 @@ function MultiChoiceTradeDialog(props: {
                   }
                   end={
                     <>
-                      <span className="font-semibold tabular-nums">
-                        {formatPercent(prob)}
-                      </span>
+                      <span className="font-semibold tabular-nums">{formatPercent(prob)}</span>
                       <Button
                         size="2xs"
                         color="green-outline"
                         aria-label={`Bet Yes on ${a.text}`}
-                        onClick={() =>
-                          setSelected({ answerId: a.id, outcome: 'YES' })
-                        }
+                        onClick={() => setSelected({ answerId: a.id, outcome: 'YES' })}
                       >
                         Yes
                       </Button>
@@ -362,9 +345,7 @@ function MultiChoiceTradeDialog(props: {
                         size="2xs"
                         color="red-outline"
                         aria-label={`Bet No on ${a.text}`}
-                        onClick={() =>
-                          setSelected({ answerId: a.id, outcome: 'NO' })
-                        }
+                        onClick={() => setSelected({ answerId: a.id, outcome: 'NO' })}
                       >
                         No
                       </Button>
@@ -375,9 +356,7 @@ function MultiChoiceTradeDialog(props: {
             })}
           </Col>
           {query && matching.length === 0 && (
-            <p className="text-ink-500 py-4 text-center text-sm">
-              No answers match.
-            </p>
+            <p className="text-ink-500 py-4 text-center text-sm">No answers match.</p>
           )}
           {!showAll && !query && matching.length > ANSWER_LIST_LIMIT && (
             <button
@@ -403,19 +382,9 @@ export function MultiBetDialog(props: {
   trackingLocation?: string
   onBetPlaced?: (bet: Bet) => void
 }) {
-  const {
-    contract,
-    open,
-    setOpen,
-    initialOutcome,
-    trackingLocation,
-    onBetPlaced,
-  } = props
+  const { contract, open, setOpen, initialOutcome, trackingLocation, onBetPlaced } = props
   const { question } = contract
-  const [query, setQuery] = usePersistentInMemoryState(
-    '',
-    'create-answer-text' + contract.id
-  )
+  const [query, setQuery] = usePersistentInMemoryState('', 'create-answer-text' + contract.id)
   const defaultSort = getDefaultSort(contract)
 
   const [sort, setSort] = usePersistentInMemoryState<MultiSort>(
@@ -477,14 +446,9 @@ export function MultiBetDialog(props: {
       setOpen={setOpen}
       ariaLabel={`Bet on ${question}`}
       size={'lg'}
-      className={clsx(
-        MODAL_CLASS,
-        'pointer-events-auto max-h-[32rem] overflow-auto'
-      )}
+      className={clsx(MODAL_CLASS, 'pointer-events-auto max-h-[32rem] overflow-auto')}
     >
-      <AnswerBetTrackingLocationContext.Provider
-        value={trackingLocation ?? 'contract table'}
-      >
+      <AnswerBetTrackingLocationContext.Provider value={trackingLocation ?? 'contract table'}>
         <Col>
           {contract.outcomeType === 'NUMBER' ? (
             <NumericBetDialog contract={contract as CPMMNumericContract} />
@@ -497,9 +461,7 @@ export function MultiBetDialog(props: {
                 {question}
               </Link>
               {isBinaryMC ? (
-                <BinaryMultiAnswersPanel
-                  contract={contract as CPMMMultiContract}
-                />
+                <BinaryMultiAnswersPanel contract={contract as CPMMMultiContract} />
               ) : (
                 <AnswersPanel
                   contract={contract}

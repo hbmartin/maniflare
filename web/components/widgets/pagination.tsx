@@ -16,18 +16,13 @@ export function PaginationNextPrev(props: {
   getPrev: () => void
   getNext: () => void
 }) {
-  const { className, isStart, isEnd, isLoading, isComplete, getPrev, getNext } =
-    props
+  const { className, isStart, isEnd, isLoading, isComplete, getPrev, getNext } = props
   return (
     <Row
       aria-label="Pagination"
       className={clsx(className, 'flex-1 justify-between gap-2 sm:justify-end')}
     >
-      <button
-        className={buttonClass('lg', 'gray-outline')}
-        onClick={getPrev}
-        disabled={isStart}
-      >
+      <button className={buttonClass('lg', 'gray-outline')} onClick={getPrev} disabled={isStart}>
         Previous
       </button>
       <button
@@ -57,10 +52,7 @@ export function Pagination(props: {
   const pageNumbers = getPageNumbers(maxPage, page)
   return (
     <nav
-      className={clsx(
-        'flex w-full items-center bg-inherit pb-4 pt-2',
-        className
-      )}
+      className={clsx('flex w-full items-center bg-inherit pb-4 pt-2', className)}
       aria-label="Pagination"
     >
       <Row className="mx-auto gap-4">
@@ -75,11 +67,7 @@ export function Pagination(props: {
         <Row className="gap-2">
           {pageNumbers.map((pageNumber, index) => (
             <PageNumbers
-              key={
-                pageNumber === PAGE_ELLIPSES
-                  ? `${pageNumber}-${index}`
-                  : pageNumber
-              }
+              key={pageNumber === PAGE_ELLIPSES ? `${pageNumber}-${index}` : pageNumber}
               pageNumber={pageNumber}
               setPage={setPage}
               page={page}
@@ -118,12 +106,8 @@ export function PaginationArrow(props: {
           : 'hover:bg-ink-100 text-primary-700 cursor-pointer'
       )}
     >
-      {nextOrPrev === 'prev' && (
-        <ChevronLeftIcon className="h-[24px] w-[24px]" />
-      )}
-      {nextOrPrev === 'next' && (
-        <ChevronRightIcon className="h-[24px] w-[24px]" />
-      )}
+      {nextOrPrev === 'prev' && <ChevronLeftIcon className="h-[24px] w-[24px]" />}
+      {nextOrPrev === 'next' && <ChevronRightIcon className="h-[24px] w-[24px]" />}
     </button>
   )
 }
@@ -145,9 +129,7 @@ export function PageNumbers(props: {
       }}
       className={clsx(
         'select-none rounded-lg px-2',
-        page === pageNumber
-          ? 'bg-primary-100 text-primary-700'
-          : 'text-ink-400 hover:bg-ink-100'
+        page === pageNumber ? 'bg-primary-100 text-primary-700' : 'text-ink-400 hover:bg-ink-100'
       )}
     >
       {pageNumber + 1}
@@ -162,17 +144,14 @@ function getPageNumbers(maxPage: number, page: number): Array<PageNumbers> {
     return range(0, maxPage + 1)
   }
   if (page < 4) {
-    return Array.from<unknown, PageNumbers>(
-      { length: 5 },
-      (_, index) => index
-    ).concat([PAGE_ELLIPSES, maxPage])
+    return Array.from<unknown, PageNumbers>({ length: 5 }, (_, index) => index).concat([
+      PAGE_ELLIPSES,
+      maxPage,
+    ])
   }
   if (page >= maxPage - 3) {
     return [0, PAGE_ELLIPSES].concat(
-      Array.from<unknown, PageNumbers>(
-        { length: 5 },
-        (_, index) => index + maxPage - 4
-      )
+      Array.from<unknown, PageNumbers>({ length: 5 }, (_, index) => index + maxPage - 4)
     )
   }
   return [0, PAGE_ELLIPSES, page - 1, page, page + 1, PAGE_ELLIPSES, maxPage]

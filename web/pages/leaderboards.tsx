@@ -52,14 +52,12 @@ export default function Leaderboards() {
   useEffect(() => {
     if (!user) return
     ;(async () => {
-      const [{ profitRank, creatorRank }, p, { count: numUsers }] =
-        await Promise.all([
-          api('get-user-ranks', { userId: user.id }),
-          api('get-user-portfolio', { userId: user.id }),
-          api('get-user-count', {}),
-        ])
-      const manaProfit =
-        p.profit ?? p.balance + p.investmentValue - p.totalDeposits
+      const [{ profitRank, creatorRank }, p, { count: numUsers }] = await Promise.all([
+        api('get-user-ranks', { userId: user.id }),
+        api('get-user-portfolio', { userId: user.id }),
+        api('get-user-count', {}),
+      ])
+      const manaProfit = p.profit ?? p.balance + p.investmentValue - p.totalDeposits
 
       setMyScores({
         profit: { rank: profitRank ?? NaN, score: manaProfit },
@@ -81,15 +79,12 @@ export default function Leaderboards() {
     loading,
   } = useAPIGetter(
     'leaderboard',
-    topicLoading
-      ? undefined
-      : { kind: type, groupId: topic?.id, token, limit: 50 },
+    topicLoading ? undefined : { kind: type, groupId: topic?.id, token, limit: 50 },
     undefined,
     `leaderboard-${topic?.id ?? 'overall'}`
   )
 
-  const shouldInsertMe =
-    user && entries && !entries.find((e) => e.userId === user.id) && !topic
+  const shouldInsertMe = user && entries && !entries.find((e) => e.userId === user.id) && !topic
   const data = myScores?.[type]
   const myEntry = shouldInsertMe && data ? { userId: user.id, ...data } : null
 
@@ -109,9 +104,7 @@ export default function Leaderboards() {
 
     volume: [{ header: 'Volume', renderCell: (c) => formatMoney(c.score) }],
 
-    creator: [
-      { header: 'Traders', renderCell: (c) => formatWithCommas(c.score) },
-    ],
+    creator: [{ header: 'Traders', renderCell: (c) => formatWithCommas(c.score) }],
   }
 
   const columns = allColumns[type]
@@ -128,19 +121,12 @@ export default function Leaderboards() {
         {/* Header */}
         <Col className="gap-1">
           <Row className="items-center justify-between">
-            <h1 className="text-primary-700 text-2xl font-semibold">
-              Leaderboard
-            </h1>
-            <Link
-              href="/leagues"
-              className="text-ink-500 hover:text-ink-700 text-sm"
-            >
+            <h1 className="text-primary-700 text-2xl font-semibold">Leaderboard</h1>
+            <Link href="/leagues" className="text-ink-500 hover:text-ink-700 text-sm">
               Monthly leagues →
             </Link>
           </Row>
-          <p className="text-ink-500 text-sm">
-            All-time top traders on {instanceName}
-          </p>
+          <p className="text-ink-500 text-sm">All-time top traders on {instanceName}</p>
         </Col>
 
         {/* User's rank if available */}
@@ -157,10 +143,7 @@ export default function Leaderboards() {
 
         {/* Filters */}
         <Row className="flex-wrap items-center gap-3">
-          <TopicPillSelector
-            topic={topic}
-            setTopic={(next) => setTopicSlug(next?.slug ?? null)}
-          />
+          <TopicPillSelector topic={topic} setTopic={(next) => setTopicSlug(next?.slug ?? null)} />
           <button
             onClick={refresh}
             className="text-ink-400 hover:text-ink-600 hover:bg-canvas-100 rounded p-1.5 transition-colors"
@@ -205,9 +188,7 @@ export default function Leaderboards() {
             />
           ) : error ? (
             <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-              <span className="text-ink-600 text-sm">
-                Error loading leaderboard
-              </span>
+              <span className="text-ink-600 text-sm">Error loading leaderboard</span>
               <span className="text-ink-400 text-xs">{error.message}</span>
               <Button onClick={refresh} size="sm" color="gray-outline">
                 Try again

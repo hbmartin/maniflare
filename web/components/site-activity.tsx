@@ -73,21 +73,15 @@ export function SiteActivity(props: { className?: string }) {
   const userBlockedContractIds = privateUser?.blockedContractIds ?? []
   const blockedUserIds = privateUser?.blockedUserIds ?? []
 
-  const [activityState, setActivityState] =
-    usePersistentLocalState<ActivityState>(
-      {
-        selectedTopics: [],
-        types: [
-          'bets',
-          'comments',
-          'markets',
-          'limit-orders',
-        ] as ActivityState['types'],
-        minBetAmount: PRESET_BET_AMOUNTS[1],
-        filterMode: 'custom-topics',
-      },
-      'site-activity-state-3'
-    )
+  const [activityState, setActivityState] = usePersistentLocalState<ActivityState>(
+    {
+      selectedTopics: [],
+      types: ['bets', 'comments', 'markets', 'limit-orders'] as ActivityState['types'],
+      minBetAmount: PRESET_BET_AMOUNTS[1],
+      filterMode: 'custom-topics',
+    },
+    'site-activity-state-3'
+  )
   const [offset, setOffset] = useState(0)
 
   const { selectedTopics, types, minBetAmount, filterMode } = activityState
@@ -111,8 +105,8 @@ export function SiteActivity(props: { className?: string }) {
     PRESET_BET_AMOUNTS.includes(minBetAmount ?? 0)
       ? ''
       : minBetAmount !== undefined
-      ? String(minBetAmount)
-      : ''
+        ? String(minBetAmount)
+        : ''
   )
 
   const updateActivityState = useCallback(
@@ -166,20 +160,12 @@ export function SiteActivity(props: { className?: string }) {
         if (!prev) return data
         // Ensure offset is 0 when setting initial data after a filter change
         const base =
-          offset === 0
-            ? { bets: [], comments: [], newContracts: [], relatedContracts: [] }
-            : prev
+          offset === 0 ? { bets: [], comments: [], newContracts: [], relatedContracts: [] } : prev
         return {
           bets: uniqBy([...base.bets, ...data.bets], 'id'),
           comments: uniqBy([...base.comments, ...data.comments], 'id'),
-          newContracts: uniqBy(
-            [...base.newContracts, ...data.newContracts],
-            'id'
-          ),
-          relatedContracts: uniqBy(
-            [...base.relatedContracts, ...data.relatedContracts],
-            'id'
-          ),
+          newContracts: uniqBy([...base.newContracts, ...data.newContracts], 'id'),
+          relatedContracts: uniqBy([...base.relatedContracts, ...data.relatedContracts], 'id'),
         }
       })
     }
@@ -191,8 +177,8 @@ export function SiteActivity(props: { className?: string }) {
       PRESET_BET_AMOUNTS.includes(minBetAmount ?? 0)
         ? ''
         : minBetAmount !== undefined
-        ? String(minBetAmount)
-        : ''
+          ? String(minBetAmount)
+          : ''
     )
   }, [minBetAmount])
 
@@ -205,17 +191,11 @@ export function SiteActivity(props: { className?: string }) {
   const contracts = [...newContracts, ...relatedContracts]
   const contractsById = keyBy(contracts, 'id')
 
-  const items = orderBy(
-    [...bets, ...comments, ...newContracts],
-    'createdTime',
-    'desc'
-  )
+  const items = orderBy([...bets, ...comments, ...newContracts], 'createdTime', 'desc')
 
   const groups = orderBy(
     Object.entries(
-      groupBy(items, (item) =>
-        'contractId' in item ? item.contractId : item.id
-      )
+      groupBy(items, (item) => ('contractId' in item ? item.contractId : item.id))
     ).map(([parentId, items]) => ({
       parentId,
       items,
@@ -248,14 +228,10 @@ export function SiteActivity(props: { className?: string }) {
           <DropdownMenu
             closeOnClick
             buttonContent={(open) => (
-              <DropdownPill
-                open={open}
-                color={types.length === 4 ? 'gray' : 'indigo'}
-              >
+              <DropdownPill open={open} color={types.length === 4 ? 'gray' : 'indigo'}>
                 {ACTIVITY_TYPES.find(
                   (type) =>
-                    types.length === type.value.length &&
-                    type.value.every((v) => types.includes(v))
+                    types.length === type.value.length && type.value.every((v) => types.includes(v))
                 )?.name || 'All activity types'}
               </DropdownPill>
             )}
@@ -269,15 +245,12 @@ export function SiteActivity(props: { className?: string }) {
                 })
               },
               selected:
-                types.length === type.value.length &&
-                type.value.every((v) => types.includes(v)),
+                types.length === type.value.length && type.value.every((v) => types.includes(v)),
             }))}
           />
 
           {/* Min Bet Amount (show when filtering by bets or limit orders) */}
-          {((types.includes('bets') &&
-            types.includes('limit-orders') &&
-            types.length === 2) ||
+          {((types.includes('bets') && types.includes('limit-orders') && types.length === 2) ||
             (types.includes('bets') && types.length === 1) ||
             (types.includes('limit-orders') && types.length === 1)) && (
             <DropdownMenu
@@ -298,10 +271,7 @@ export function SiteActivity(props: { className?: string }) {
                 })),
                 {
                   name: (
-                    <Row
-                      className="items-center gap-2"
-                      onClick={(e) => e.stopPropagation()}
-                    >
+                    <Row className="items-center gap-2" onClick={(e) => e.stopPropagation()}>
                       M$
                       <Input
                         type="number"
@@ -316,8 +286,7 @@ export function SiteActivity(props: { className?: string }) {
                         onBlur={() => {
                           // Parse and apply the filter when input loses focus
                           const value = parseInt(customAmountString)
-                          const newAmount =
-                            isNaN(value) || value <= 0 ? undefined : value
+                          const newAmount = isNaN(value) || value <= 0 ? undefined : value
                           updateActivityState({ minBetAmount: newAmount })
                         }}
                         onFocus={(e) => e.target.select()}
@@ -326,8 +295,7 @@ export function SiteActivity(props: { className?: string }) {
                             e.preventDefault()
                             // Parse and apply filter immediately on Enter
                             const value = parseInt(customAmountString)
-                            const newAmount =
-                              isNaN(value) || value <= 0 ? undefined : value
+                            const newAmount = isNaN(value) || value <= 0 ? undefined : value
                             updateActivityState({ minBetAmount: newAmount })
                           }
                         }}
@@ -336,8 +304,7 @@ export function SiteActivity(props: { className?: string }) {
                   ) as any,
                   onClick: undefined, // Let onBlur/onKeyDown handle the state update
                   selected:
-                    minBetAmount !== undefined &&
-                    !PRESET_BET_AMOUNTS.includes(minBetAmount),
+                    minBetAmount !== undefined && !PRESET_BET_AMOUNTS.includes(minBetAmount),
                   closeOnClickOverride: false,
                 } as DropdownItem,
                 {
@@ -396,65 +363,50 @@ export function SiteActivity(props: { className?: string }) {
   )
 }
 
-const MarketCreatedLog = memo(
-  (props: { contract: Contract; showDescription?: boolean }) => {
-    const {
-      creatorId,
-      creatorAvatarUrl,
-      creatorUsername,
-      creatorName,
-      createdTime,
-    } = props.contract
-    const { showDescription = false } = props
+const MarketCreatedLog = memo((props: { contract: Contract; showDescription?: boolean }) => {
+  const { creatorId, creatorAvatarUrl, creatorUsername, creatorName, createdTime } = props.contract
+  const { showDescription = false } = props
 
-    const creator = useDisplayUserById(creatorId)
+  const creator = useDisplayUserById(creatorId)
 
-    return (
-      <Col className="gap-2">
-        <Row className="text-ink-1000 items-center gap-2 text-sm">
-          <UserHovercard userId={creatorId}>
-            <Row className="items-center gap-2 font-semibold">
-              <Avatar
-                avatarUrl={creator?.avatarUrl ?? creatorAvatarUrl}
-                username={creator?.username ?? creatorUsername}
-                size="xs"
-              />
-              <UserLink
-                user={{
-                  id: creatorId,
-                  name: creator?.name ?? creatorName,
-                  username: creator?.username ?? creatorUsername,
-                }}
-              />
-            </Row>
-          </UserHovercard>
-          <div className="-ml-1">created this market</div>
-          <Row className="text-ink-400">
-            <RelativeTimestamp time={createdTime} shortened />
-          </Row>
-        </Row>
-
-        {showDescription && props.contract.description && (
-          <div className="relative max-h-[120px] max-w-xs overflow-hidden sm:max-w-none">
-            <Content
-              size="sm"
-              content={props.contract.description}
-              className="mt-2 text-left"
+  return (
+    <Col className="gap-2">
+      <Row className="text-ink-1000 items-center gap-2 text-sm">
+        <UserHovercard userId={creatorId}>
+          <Row className="items-center gap-2 font-semibold">
+            <Avatar
+              avatarUrl={creator?.avatarUrl ?? creatorAvatarUrl}
+              username={creator?.username ?? creatorUsername}
+              size="xs"
             />
-            <div className="dark:from-canvas-50 from-canvas-0 absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t to-transparent" />
-          </div>
-        )}
-      </Col>
-    )
-  }
-)
+            <UserLink
+              user={{
+                id: creatorId,
+                name: creator?.name ?? creatorName,
+                username: creator?.username ?? creatorUsername,
+              }}
+            />
+          </Row>
+        </UserHovercard>
+        <div className="-ml-1">created this market</div>
+        <Row className="text-ink-400">
+          <RelativeTimestamp time={createdTime} shortened />
+        </Row>
+      </Row>
+
+      {showDescription && props.contract.description && (
+        <div className="relative max-h-[120px] max-w-xs overflow-hidden sm:max-w-none">
+          <Content size="sm" content={props.contract.description} className="mt-2 text-left" />
+          <div className="dark:from-canvas-50 from-canvas-0 absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t to-transparent" />
+        </div>
+      )}
+    </Col>
+  )
+})
 
 const ActivityLog = memo(function ActivityLog(props: {
   parentId: string
-  items: [
-    Contract | CommentWithTotalReplies | Bet,
-    ...(Contract | CommentWithTotalReplies | Bet)[]
-  ]
+  items: [Contract | CommentWithTotalReplies | Bet, ...(Contract | CommentWithTotalReplies | Bet)[]]
   contractsById: Record<string, Contract>
   privateUser: PrivateUser | null | undefined
   user: User | null | undefined
@@ -478,10 +430,7 @@ const ActivityLog = memo(function ActivityLog(props: {
   // Filter items to include non-comments and parent comments, sorted descending
   const displayItems = orderBy(
     items.filter(
-      (item) =>
-        !(
-          'userId' in item && (item as CommentWithTotalReplies).replyToCommentId
-        ) // Exclude replies from main list
+      (item) => !('userId' in item && (item as CommentWithTotalReplies).replyToCommentId) // Exclude replies from main list
     ),
     'createdTime',
     'desc'
@@ -512,9 +461,7 @@ const ActivityLog = memo(function ActivityLog(props: {
             )}
             <ContractMention
               className={
-                displayItems.length === 1 && 'question' in displayItems[0]
-                  ? ''
-                  : '!opacity-70'
+                displayItems.length === 1 && 'question' in displayItems[0] ? '' : '!opacity-70'
               }
               contract={contract}
               trackingLocation={'site-activity'}
@@ -546,8 +493,7 @@ const ActivityLog = memo(function ActivityLog(props: {
               } else if ('userId' in item) {
                 const comment = item as CommentWithTotalReplies
                 const childReplies = repliesByParentId[comment.id] ?? []
-                const hiddenRepliesCount =
-                  (comment.totalReplies ?? 0) - childReplies.length
+                const hiddenRepliesCount = (comment.totalReplies ?? 0) - childReplies.length
 
                 return (
                   <div key={`${comment.id}-comment-${parentId}`}>
@@ -571,8 +517,7 @@ const ActivityLog = memo(function ActivityLog(props: {
                           }}
                           className="hover:underline"
                         >
-                          {hiddenRepliesCount} more{' '}
-                          {hiddenRepliesCount === 1 ? 'reply' : 'replies'}
+                          {hiddenRepliesCount} more {hiddenRepliesCount === 1 ? 'reply' : 'replies'}
                         </button>
                         <div className="border-ink-400 w-5 border-b-[1px] border-l-[1px]" />
                       </Row>
@@ -600,10 +545,7 @@ const ActivityLog = memo(function ActivityLog(props: {
         </Col>
       </Row>
       {contract.outcomeType === 'BINARY' && position && position.hasShares && (
-        <YourMetricsFooter
-          metrics={position}
-          className="dark:!bg-canvas-50 !bg-canvas-0"
-        />
+        <YourMetricsFooter metrics={position} className="dark:!bg-canvas-50 !bg-canvas-0" />
       )}
     </Col>
   )
@@ -618,15 +560,8 @@ const CommentLog = memo(function FeedComment(props: {
   hiddenReplies?: number
 }) {
   const { comment, privateUser, user, router, isReply } = props // Destructure new prop
-  const {
-    userName,
-    content,
-    userId,
-    userUsername,
-    userAvatarUrl,
-    createdTime,
-    contractSlug,
-  } = comment
+  const { userName, content, userId, userUsername, userAvatarUrl, createdTime, contractSlug } =
+    comment
 
   const commenter = useDisplayUserById(userId)
 
@@ -746,9 +681,7 @@ function MultiTopicPillSelector(props: {
       buttonLabel =
         topics.length === 0
           ? 'All sources'
-          : `${
-              topics.length === 1 ? topics[0].name : `${topics.length} Topics`
-            }`
+          : `${topics.length === 1 ? topics[0].name : `${topics.length} Topics`}`
       buttonColor = topics.length === 0 ? 'gray' : 'indigo'
       break
   }
@@ -773,8 +706,7 @@ function MultiTopicPillSelector(props: {
                 <CheckIcon className="mr-1 h-4 w-4" />
               ) : undefined,
             onClick: () => {
-              if (filterMode !== 'followed-markets')
-                setFilterMode('followed-markets')
+              if (filterMode !== 'followed-markets') setFilterMode('followed-markets')
               else triggerAllTopics()
             },
             closeOnClick: true,
@@ -782,12 +714,9 @@ function MultiTopicPillSelector(props: {
           {
             name: 'Followed Users',
             icon:
-              filterMode === 'followed-users' ? (
-                <CheckIcon className="mr-1 h-4 w-4" />
-              ) : undefined,
+              filterMode === 'followed-users' ? <CheckIcon className="mr-1 h-4 w-4" /> : undefined,
             onClick: () => {
-              if (filterMode !== 'followed-users')
-                setFilterMode('followed-users')
+              if (filterMode !== 'followed-users') setFilterMode('followed-users')
               else triggerAllTopics()
             },
             closeOnClick: true,
@@ -795,12 +724,9 @@ function MultiTopicPillSelector(props: {
           {
             name: 'Followed Topics',
             icon:
-              filterMode === 'followed-topics' ? (
-                <CheckIcon className="mr-1 h-4 w-4" />
-              ) : undefined,
+              filterMode === 'followed-topics' ? <CheckIcon className="mr-1 h-4 w-4" /> : undefined,
             onClick: () => {
-              if (filterMode !== 'followed-topics')
-                setFilterMode('followed-topics')
+              if (filterMode !== 'followed-topics') setFilterMode('followed-topics')
               else triggerAllTopics()
             },
             closeOnClick: true,

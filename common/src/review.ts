@@ -30,8 +30,7 @@ export function ratingFromReviewerAverages(averages: number[]) {
   const negative = averages.filter((a) => a < 4).length
   const n = positive + negative
   const lowerBound =
-    (positive + 1.9208) / n -
-    (1.96 * Math.sqrt((positive * negative) / n + 0.9604)) / n
+    (positive + 1.9208) / n - (1.96 * Math.sqrt((positive * negative) / n + 0.9604)) / n
   const score = lowerBound / (1 + 3.8416 / n)
   return 5 / (1 + Math.pow(2.71828, -10 * (score - 0.5)))
 }

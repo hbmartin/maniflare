@@ -1,12 +1,4 @@
-import {
-  describe,
-  it,
-  expect,
-  beforeEach,
-  vi,
-  type Mock,
-  type MockInstance,
-} from 'vitest'
+import { describe, it, expect, beforeEach, vi, type Mock, type MockInstance } from 'vitest'
 import type { DatabaseSync } from 'node:sqlite'
 
 import { instanceDateString } from 'common/instance-timezone'
@@ -70,12 +62,7 @@ const INLINE_CLAIM_RESERVE_MS = 295_000
 const INLINE_START_RESERVE_MS = INLINE_CLAIM_RESERVE_MS + D1_OPERATION_BUDGET_MS
 // Fakes only the timers: the clock, ticks and immediates stay real, so I/O
 // (node:sqlite, promises) still runs.
-const FAKE_TIMERS = [
-  'setTimeout',
-  'clearTimeout',
-  'setInterval',
-  'clearInterval',
-] as const
+const FAKE_TIMERS = ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] as const
 
 function signal() {
   let resolve = () => {}
@@ -194,12 +181,7 @@ describeSqlite('unseen market movement SQL', () => {
     EMAIL: { send },
   })
 
-  const inlineQueue = (
-    send: Mock,
-    ids: string[],
-    deadlineAt: number,
-    leaseOwner?: string
-  ) =>
+  const inlineQueue = (send: Mock, ids: string[], deadlineAt: number, leaseOwner?: string) =>
     runWithContext({ env: inlineEnv(send), waitUntil: () => {} }, () =>
       queueReal(ids, { invocationDeadlineAt: deadlineAt, leaseOwner })
     )
@@ -258,28 +240,19 @@ describeSqlite('unseen market movement SQL', () => {
     expect(queueMovementDigests).toHaveBeenCalledTimes(1)
     const [[ids]] = vi.mocked(queueMovementDigests).mock.calls
     expect(ids).toHaveLength(1)
-    const [{ email_job }] = t.query<{ email_job: string }>(
-      'select email_job from movement_digests'
-    )
+    const [{ email_job }] = t.query<{ email_job: string }>('select email_job from movement_digests')
     const { to, data } = JSON.parse(email_job) as EmailJob
     expect(to).toBe('fan@example.test')
     const clock = vi.spyOn(Date, 'now').mockReturnValue(NOW)
     try {
       await expect(
-        t.run(() =>
-          deliverMovementDigest(
-            { EMAIL_FROM: 'site@example.test' } as Env,
-            ids[0]
-          )
-        )
+        t.run(() => deliverMovementDigest({ EMAIL_FROM: 'site@example.test' } as Env, ids[0]))
       ).resolves.toEqual({ kind: 'provider-retry', retryAt: NOW + MINUTE_MS })
       expect(t.query('select state, email_job from movement_digests')).toEqual([
         { state: 'pending', email_job },
       ])
       clock.mockReturnValue(NOW + MINUTE_MS)
-      await t.run(() =>
-        deliverMovementDigest({ EMAIL_DELIVERY: 'log' } as Env, ids[0])
-      )
+      await t.run(() => deliverMovementDigest({ EMAIL_DELIVERY: 'log' } as Env, ids[0]))
     } finally {
       clock.mockRestore()
     }
@@ -311,17 +284,14 @@ describeSqlite('unseen market movement SQL', () => {
     await t.run(() => sendUnseenMarketMovementNotifications({ startedAt: NOW }))
     const [[ids]] = vi.mocked(queueMovementDigests).mock.calls
     const [digestId] = ids
-    const digests = () =>
-      t.query('select state, sending_at, email_job from movement_digests')
+    const digests = () => t.query('select state, sending_at, email_job from movement_digests')
     const deliveries = () =>
       t.query(`
       select notification_id from contract_movement_notifications
       where destination = 'email'
     `)
     const pending = digests()
-    expect(pending).toEqual([
-      { state: 'pending', sending_at: null, email_job: expect.any(String) },
-    ])
+    expect(pending).toEqual([{ state: 'pending', sending_at: null, email_job: expect.any(String) }])
 
     // A message queued before the sender was removed is acknowledged, not
     // retried into the dead-letter queue, and the digest is never claimed.
@@ -363,10 +333,7 @@ describeSqlite('unseen market movement SQL', () => {
     expect(sendBatch).toHaveBeenCalledTimes(1)
     expect(sendBatch).toHaveBeenCalledWith([{ body: { digestId } }])
     const [enqueuedMessages] = sendBatch.mock.calls[0]
-    const restored = await consumeDigest(
-      configured,
-      enqueuedMessages[0].body.digestId
-    )
+    const restored = await consumeDigest(configured, enqueuedMessages[0].body.digestId)
     expect(restored.ack).toHaveBeenCalledTimes(1)
     expect(restored.retry).not.toHaveBeenCalled()
     await t.run(() => deliverMovementDigest(configured, digestId))
@@ -419,11 +386,7 @@ describeSqlite('unseen market movement SQL', () => {
     const queueRunId = 'same-run'
     const publish = () =>
       runWithContext({ env, waitUntil: () => {} }, async () => {
-        const ids = await pruneAndListPendingMovementDigests(
-          t.db,
-          day,
-          queueRunId
-        )
+        const ids = await pruneAndListPendingMovementDigests(t.db, day, queueRunId)
         await queueReal(ids, {
           invocationDeadlineAt: NOW + 30 * MINUTE_MS,
           queueRunId,
@@ -440,9 +403,7 @@ describeSqlite('unseen market movement SQL', () => {
       await started
       vi.advanceTimersByTime(30_000)
       await failed
-      expect(
-        await pruneAndListPendingMovementDigests(t.db, day, queueRunId)
-      ).toEqual(['fan'])
+      expect(await pruneAndListPendingMovementDigests(t.db, day, queueRunId)).toEqual(['fan'])
       vi.advanceTimersByTime(1000)
       await publish()
       expect(sendBatch).toHaveBeenCalledTimes(1)
@@ -473,15 +434,10 @@ describeSqlite('unseen market movement SQL', () => {
 
     // A retry of the run reaches what it didn't publish first, then publishes
     // again what's still pending, in case its message went to the DLQ.
-    expect(await pruneAndListPendingMovementDigests(t.db, day, 'run')).toEqual([
-      'b',
-      'a',
-    ])
+    expect(await pruneAndListPendingMovementDigests(t.db, day, 'run')).toEqual(['b', 'a'])
     // Another run, or the inline path, keeps the usual order.
     for (const runId of ['later-run', undefined]) {
-      expect(
-        await pruneAndListPendingMovementDigests(t.db, day, runId)
-      ).toEqual(['a', 'b'])
+      expect(await pruneAndListPendingMovementDigests(t.db, day, runId)).toEqual(['a', 'b'])
     }
   })
 
@@ -508,18 +464,14 @@ describeSqlite('unseen market movement SQL', () => {
       const day = instanceDateString(new Date(NOW))
       const queueRunId = 'same-run'
       const publish = (ids: string[]) =>
-        runWithContext({ env, waitUntil: () => {} }, () =>
-          queueReal(ids, { queueRunId })
-        )
+        runWithContext({ env, waitUntil: () => {} }, () => queueReal(ids, { queueRunId }))
 
       await publish(['fan'])
       expect((await consumeDigest(env, 'fan')).retry).toHaveBeenCalledWith({
         delaySeconds: 3600,
       })
       clock.mockReturnValue(NOW + 5 * MINUTE_MS)
-      expect(
-        await pruneAndListPendingMovementDigests(t.db, day, queueRunId)
-      ).toEqual([])
+      expect(await pruneAndListPendingMovementDigests(t.db, day, queueRunId)).toEqual([])
       await publish(['fan'])
       expect(sendBatch).toHaveBeenCalledTimes(1)
       expect((await consumeDigest(env, 'fan')).retry).toHaveBeenCalledWith({
@@ -527,9 +479,7 @@ describeSqlite('unseen market movement SQL', () => {
       })
       expect(send).toHaveBeenCalledTimes(1)
       clock.mockReturnValue(NOW + HOUR_MS)
-      expect(
-        await pruneAndListPendingMovementDigests(t.db, day, queueRunId)
-      ).toEqual(['fan'])
+      expect(await pruneAndListPendingMovementDigests(t.db, day, queueRunId)).toEqual(['fan'])
       expect((await consumeDigest(env, 'fan')).ack).toHaveBeenCalled()
       expect((await consumeDigest(env, 'fan')).ack).toHaveBeenCalled()
       expect(send).toHaveBeenCalledTimes(2)
@@ -546,8 +496,7 @@ describeSqlite('unseen market movement SQL', () => {
       EMAIL_FROM: 'site@example.test',
       EMAIL_QUEUE: { send: vi.fn(), sendBatch, metrics: vi.fn() },
     }
-    const inContext = <T>(fn: () => T) =>
-      runWithContext({ env, waitUntil: () => {} }, fn)
+    const inContext = <T>(fn: () => T) => runWithContext({ env, waitUntil: () => {} }, fn)
     try {
       insertDigest('lost')
       await inContext(() => queueReal(['lost'], { queueRunId: 'daily' }))
@@ -607,8 +556,7 @@ describeSqlite('unseen market movement SQL', () => {
       EMAIL_FROM: 'site@example.test',
       EMAIL_QUEUE: { send: vi.fn(), sendBatch, metrics: vi.fn() },
     }
-    const inContext = <T>(fn: () => T) =>
-      runWithContext({ env, waitUntil: () => {} }, fn)
+    const inContext = <T>(fn: () => T) => runWithContext({ env, waitUntil: () => {} }, fn)
     const recover = () => inContext(() => recoverPendingMovementDigests({}))
     try {
       // The daily job is publishing only its reserved row. Recovery can work
@@ -626,61 +574,59 @@ describeSqlite('unseen market movement SQL', () => {
       ])
       await recover()
       expect(sendBatch).toHaveBeenCalledTimes(2)
-      expect(
-        t.query('select queue_publish_token from movement_digests')
-      ).toEqual([{ queue_publish_token: null }, { queue_publish_token: null }])
+      expect(t.query('select queue_publish_token from movement_digests')).toEqual([
+        { queue_publish_token: null },
+        { queue_publish_token: null },
+      ])
     } finally {
       clock.mockRestore()
     }
   })
 
-  it.each([18, 19])(
-    'restores a repaired digest upgrading from migration %i',
-    (through) => {
-      const sqlite = emptySqlite()
-      applySqliteMigrations(sqlite, { through })
-      const day = t.run(() => oldestPendingDigestDay(NOW))
-      const add = sqlite.prepare(
-        `insert into movement_digests
+  it.each([18, 19])('restores a repaired digest upgrading from migration %i', (through) => {
+    const sqlite = emptySqlite()
+    applySqliteMigrations(sqlite, { through })
+    const day = t.run(() => oldestPendingDigestDay(NOW))
+    const add = sqlite.prepare(
+      `insert into movement_digests
         (id, day, user_id, email_job, movement_ids, state, queue_published_run_id, retry_not_before_at)
         values (?, ?, ?, '{}', '[]', ?, ?, ?)`
-      )
-      add.all('repaired', day, 'repaired', 'pending', 'daily', NOW - 1)
-      add.all('legacy', day, 'legacy', 'pending', 'daily', null)
-      add.all('sent', day, 'sent', 'sent', 'daily', NOW - 1)
-      if (through === 19) {
-        sqlite.exec(
-          `update movement_digests set queue_published_at = ${NOW}
+    )
+    add.all('repaired', day, 'repaired', 'pending', 'daily', NOW - 1)
+    add.all('legacy', day, 'legacy', 'pending', 'daily', null)
+    add.all('sent', day, 'sent', 'sent', 'daily', NOW - 1)
+    if (through === 19) {
+      sqlite.exec(
+        `update movement_digests set queue_published_at = ${NOW}
          where queue_published_run_id is not null`
-        )
-      }
-      applySqliteMigrations(sqlite, { after: through })
-      expect(
-        sqlite
-          .prepare(
-            `select id, queue_published_run_id, queue_published_at
-         from movement_digests where day = ? order by id`
-          )
-          .all(day)
-      ).toEqual([
-        {
-          id: 'legacy',
-          queue_published_run_id: 'daily',
-          queue_published_at: expect.any(Number),
-        },
-        {
-          id: 'repaired',
-          queue_published_run_id: null,
-          queue_published_at: null,
-        },
-        {
-          id: 'sent',
-          queue_published_run_id: 'daily',
-          queue_published_at: through === 19 ? NOW : null,
-        },
-      ])
+      )
     }
-  )
+    applySqliteMigrations(sqlite, { after: through })
+    expect(
+      sqlite
+        .prepare(
+          `select id, queue_published_run_id, queue_published_at
+         from movement_digests where day = ? order by id`
+        )
+        .all(day)
+    ).toEqual([
+      {
+        id: 'legacy',
+        queue_published_run_id: 'daily',
+        queue_published_at: expect.any(Number),
+      },
+      {
+        id: 'repaired',
+        queue_published_run_id: null,
+        queue_published_at: null,
+      },
+      {
+        id: 'sent',
+        queue_published_run_id: 'daily',
+        queue_published_at: through === 19 ? NOW : null,
+      },
+    ])
+  })
 
   it("queues only each member's latest unexpired digest", async () => {
     addEmailSubscriber()
@@ -706,9 +652,7 @@ describeSqlite('unseen market movement SQL', () => {
       `select id from movement_digests
        where user_id = 'fan' and id != 'fan-yesterday'`
     )
-    expect(vi.mocked(queueMovementDigests).mock.calls).toEqual([
-      [['other-two-days', today.id], {}],
-    ])
+    expect(vi.mocked(queueMovementDigests).mock.calls).toEqual([[['other-two-days', today.id], {}]])
     expect(
       t.query(
         `select id, state, email_job from movement_digests
@@ -764,8 +708,7 @@ describeSqlite('unseen market movement SQL', () => {
   }
 
   it('drops an older digest rate limited after a newer one exists', async () => {
-    const { send, env, todaysDigest, subjects, digests } =
-      withYesterdaysDigest()
+    const { send, env, todaysDigest, subjects, digests } = withYesterdaysDigest()
     send.mockImplementationOnce(async () => {
       // The old claim is still in flight when the daily job runs.
       await sendUnseenMarketMovementNotifications({ startedAt: NOW })
@@ -783,21 +726,13 @@ describeSqlite('unseen market movement SQL', () => {
     ])
 
     expect((await consumeDigest(env, todaysDigest())).ack).toHaveBeenCalled()
-    expect(subjects()).toEqual([
-      "Yesterday's digest",
-      'Questions you follow are moving',
-    ])
+    expect(subjects()).toEqual(["Yesterday's digest", 'Questions you follow are moving'])
   })
 
-  it.each([
-    'E_RECIPIENT_SUPPRESSED',
-    'E_VALIDATION_ERROR',
-    'E_CONTENT_TOO_LARGE',
-  ])(
+  it.each(['E_RECIPIENT_SUPPRESSED', 'E_VALIDATION_ERROR', 'E_CONTENT_TOO_LARGE'])(
     'drops a digest refused with %s, and still sends the next one',
     async (code) => {
-      const { send, env, todaysDigest, subjects, digests } =
-        withYesterdaysDigest()
+      const { send, env, todaysDigest, subjects, digests } = withYesterdaysDigest()
       send.mockRejectedValueOnce(Object.assign(new Error('Refused'), { code }))
       const error = vi.spyOn(console, 'error').mockImplementation(() => {})
       try {
@@ -813,20 +748,14 @@ describeSqlite('unseen market movement SQL', () => {
       // Failed, not uncertain: a refused digest never went out.
       expect(digests()).toEqual([{ yesterday: 1, state: 'failed', dropped: 1 }])
 
-      await t.run(() =>
-        sendUnseenMarketMovementNotifications({ startedAt: NOW })
-      )
+      await t.run(() => sendUnseenMarketMovementNotifications({ startedAt: NOW }))
       expect((await consumeDigest(env, todaysDigest())).ack).toHaveBeenCalled()
-      expect(subjects()).toEqual([
-        "Yesterday's digest",
-        'Questions you follow are moving',
-      ])
+      expect(subjects()).toEqual(["Yesterday's digest", 'Questions you follow are moving'])
     }
   )
 
   it("doesn't send a newer digest right after an older one went out", async () => {
-    const { send, env, todaysDigest, subjects, digests } =
-      withYesterdaysDigest()
+    const { send, env, todaysDigest, subjects, digests } = withYesterdaysDigest()
     send.mockImplementationOnce(async () => {
       await sendUnseenMarketMovementNotifications({ startedAt: NOW })
       return { messageId: 'sent' }
@@ -851,9 +780,7 @@ describeSqlite('unseen market movement SQL', () => {
         state: 'sending',
         sending_at: sendingAt,
       })
-      await t.run(() =>
-        sendUnseenMarketMovementNotifications({ startedAt: NOW })
-      )
+      await t.run(() => sendUnseenMarketMovementNotifications({ startedAt: NOW }))
       const id = todaysDigest()
       expect((await consumeDigest(env, id)).retry).toHaveBeenCalledWith({
         delaySeconds: 600,
@@ -885,13 +812,9 @@ describeSqlite('unseen market movement SQL', () => {
         state: 'sending',
         sending_at: NOW - 12_345,
       })
-      await t.run(() =>
-        sendUnseenMarketMovementNotifications({ startedAt: NOW })
-      )
+      await t.run(() => sendUnseenMarketMovementNotifications({ startedAt: NOW }))
       const id = todaysDigest()
-      const publish = vi
-        .fn()
-        .mockRejectedValueOnce(new Error('queue unavailable'))
+      const publish = vi.fn().mockRejectedValueOnce(new Error('queue unavailable'))
       const queued: Env = {
         ...env,
         EMAIL_QUEUE: {
@@ -904,9 +827,7 @@ describeSqlite('unseen market movement SQL', () => {
       // A failed publish still waits for the deadline, not spending the
       // message's retries while the older claim is live.
       const publishedAt = () =>
-        t.query(
-          `select queue_published_at from movement_digests where id = '${id}'`
-        )
+        t.query(`select queue_published_at from movement_digests where id = '${id}'`)
       const failedPublish = await consumeDigest(queued, id)
       expect(failedPublish.retry).toHaveBeenCalledWith({ delaySeconds: 600 })
       expect(failedPublish.ack).not.toHaveBeenCalled()
@@ -917,10 +838,7 @@ describeSqlite('unseen market movement SQL', () => {
       ])
 
       const waiting = await consumeDigest(queued, id, 11)
-      expect(publish).toHaveBeenLastCalledWith(
-        { digestId: id },
-        { delaySeconds: 600 }
-      )
+      expect(publish).toHaveBeenLastCalledWith({ digestId: id }, { delaySeconds: 600 })
       expect(waiting.ack).toHaveBeenCalledTimes(1)
       expect(waiting.retry).not.toHaveBeenCalled()
       // Recovery leaves it alone while the fresh message waits.
@@ -948,9 +866,7 @@ describeSqlite('unseen market movement SQL', () => {
         state: 'sending',
         sending_at: sendingAt,
       })
-      await t.run(() =>
-        sendUnseenMarketMovementNotifications({ startedAt: NOW })
-      )
+      await t.run(() => sendUnseenMarketMovementNotifications({ startedAt: NOW }))
       const id = todaysDigest()
 
       const waiting = await consumeDigest(env, id)
@@ -1037,9 +953,7 @@ describeSqlite('unseen market movement SQL', () => {
 
         expect(queueMovementDigests).toHaveBeenCalledTimes(1)
         expect(sleep).toHaveBeenCalledTimes(1)
-        expect(subjects().sort()).toEqual(
-          [...otherSubjects, ...todays.email].sort()
-        )
+        expect(subjects().sort()).toEqual([...otherSubjects, ...todays.email].sort())
         const [digest] = t.query<{ id: string; state: string }>(
           `select id, state from movement_digests
            where user_id = 'fan' and id != 'yesterday'`
@@ -1088,8 +1002,7 @@ describeSqlite('unseen market movement SQL', () => {
         for (const id of ['first', 'next', 'suppressed-by-cooldown']) {
           addEmailSubscriber(id)
           insertDigest(id, {
-            retry_not_before_at:
-              id === 'suppressed-by-cooldown' ? NOW + 15 * MINUTE_MS : null,
+            retry_not_before_at: id === 'suppressed-by-cooldown' ? NOW + 15 * MINUTE_MS : null,
           })
         }
         addWaitingDigest('waiting', NOW)
@@ -1114,9 +1027,7 @@ describeSqlite('unseen market movement SQL', () => {
             recoverPendingMovementDigests({ invocationDeadlineAt })
           )
         await recover(cutoff + INLINE_CLAIM_RESERVE_MS)
-        expect(send.mock.calls.map(([email]) => email.to)).toEqual([
-          'first@example.test',
-        ])
+        expect(send.mock.calls.map(([email]) => email.to)).toEqual(['first@example.test'])
 
         clock.mockReturnValue(NOW + 15 * MINUTE_MS)
         await recover(NOW + 30 * MINUTE_MS)
@@ -1153,15 +1064,9 @@ describeSqlite('unseen market movement SQL', () => {
       })
 
       await expect(
-        inlineQueue(
-          send,
-          ['waiting', 'first', 'unvisited'],
-          cutoff + INLINE_CLAIM_RESERVE_MS
-        )
+        inlineQueue(send, ['waiting', 'first', 'unvisited'], cutoff + INLINE_CLAIM_RESERVE_MS)
       ).rejects.toThrow(
-        new JobDeferredError(
-          'Movement digests deferred at the time limit (2 pending)'
-        )
+        new JobDeferredError('Movement digests deferred at the time limit (2 pending)')
       )
       expect(send).toHaveBeenCalledTimes(1)
       expect(sleep).not.toHaveBeenCalled()
@@ -1190,13 +1095,8 @@ describeSqlite('unseen market movement SQL', () => {
         NOW + 8 * MINUTE_MS + INLINE_CLAIM_RESERVE_MS
       )
       await expect(run).rejects.toBeInstanceOf(JobDeferredError)
-      await expect(run).rejects.toThrow(
-        'Movement digests deferred at the time limit (1 pending)'
-      )
-      expect(vi.mocked(sleep).mock.calls).toEqual([
-        [3 * MINUTE_MS],
-        [2 * MINUTE_MS],
-      ])
+      await expect(run).rejects.toThrow('Movement digests deferred at the time limit (1 pending)')
+      expect(vi.mocked(sleep).mock.calls).toEqual([[3 * MINUTE_MS], [2 * MINUTE_MS]])
       expect(send.mock.calls.map(([email]) => email.to)).toEqual([
         'earlier@example.test',
         'later@example.test',
@@ -1224,16 +1124,9 @@ describeSqlite('unseen market movement SQL', () => {
         return { messageId: 'sent' }
       })
 
-      await inlineQueue(
-        send,
-        ['b', 'a'],
-        NOW + 10 * MINUTE_MS + INLINE_CLAIM_RESERVE_MS
-      )
+      await inlineQueue(send, ['b', 'a'], NOW + 10 * MINUTE_MS + INLINE_CLAIM_RESERVE_MS)
 
-      expect(vi.mocked(sleep).mock.calls).toEqual([
-        [MINUTE_MS],
-        [9 * MINUTE_MS - 3000],
-      ])
+      expect(vi.mocked(sleep).mock.calls).toEqual([[MINUTE_MS], [9 * MINUTE_MS - 3000]])
       expect(send.mock.calls.map(([email]) => email.to)).toEqual([
         'a@example.test',
         'b@example.test',
@@ -1279,11 +1172,7 @@ describeSqlite('unseen market movement SQL', () => {
       })
     vi.useFakeTimers({ toFake: [...FAKE_TIMERS] })
     try {
-      const run = inlineQueue(
-        send,
-        ['slow', 'next'],
-        Date.now() + 14 * MINUTE_MS
-      )
+      const run = inlineQueue(send, ['slow', 'next'], Date.now() + 14 * MINUTE_MS)
       await started
       vi.advanceTimersByTime(2 * MINUTE_MS - 1)
       await Promise.resolve()
@@ -1339,9 +1228,7 @@ describeSqlite('unseen market movement SQL', () => {
       const refusal = Object.assign(new Error('Rate limited'), {
         code: 'E_RATE_LIMIT_EXCEEDED',
       })
-      return new Promise<never>((_, reject) =>
-        setTimeout(() => reject(refusal), ms)
-      )
+      return new Promise<never>((_, reject) => setTimeout(() => reject(refusal), ms))
     })
     return { send, started }
   }
@@ -1363,8 +1250,7 @@ describeSqlite('unseen market movement SQL', () => {
       expect(send).toHaveBeenCalledTimes(1)
       expect(warn.mock.calls.map(([line]) => JSON.parse(line))).toContainEqual(
         expect.objectContaining({
-          message:
-            'Movement digests paused for email delivery; the recovery cron sends the rest',
+          message: 'Movement digests paused for email delivery; the recovery cron sends the rest',
           digestId: 'fan',
           pending: 2,
         })
@@ -1418,12 +1304,10 @@ describeSqlite('unseen market movement SQL', () => {
       insertDigest('fan', { queue_published_at: NOW - MINUTE_MS })
       const clock = vi.spyOn(Date, 'now').mockReturnValue(NOW)
       const write = t.db.oneOrNone.bind(t.db)
-      const reset = vi
-        .spyOn(t.db, 'oneOrNone')
-        .mockImplementationOnce(async (...args) => {
-          if (committed) await write(...args)
-          throw new Error('D1 reply lost')
-        })
+      const reset = vi.spyOn(t.db, 'oneOrNone').mockImplementationOnce(async (...args) => {
+        if (committed) await write(...args)
+        throw new Error('D1 reply lost')
+      })
       const create = vi.fn()
       const send = vi
         .fn()
@@ -1455,9 +1339,9 @@ describeSqlite('unseen market movement SQL', () => {
         })
         await t.run(() => repairMovementDigestRefusal(params))
         await t.run(() => repairMovementDigestRefusal(params))
-        expect(
-          t.query('select state, retry_not_before_at from movement_digests')
-        ).toEqual([{ state: 'pending', retry_not_before_at: NOW + MINUTE_MS }])
+        expect(t.query('select state, retry_not_before_at from movement_digests')).toEqual([
+          { state: 'pending', retry_not_before_at: NOW + MINUTE_MS },
+        ])
         expect(send).toHaveBeenCalledTimes(1)
         clock.mockReturnValue(NOW + MINUTE_MS)
         expect((await consumeDigest(env, 'fan')).ack).toHaveBeenCalled()
@@ -1471,20 +1355,13 @@ describeSqlite('unseen market movement SQL', () => {
     }
   )
 
-  it.each([
-    'first queue publish',
-    'second reset',
-    'second queue publish',
-    'exhausted',
-  ])(
+  it.each(['first queue publish', 'second reset', 'second queue publish', 'exhausted'])(
     'recovers a refusal after a failed reset and Workflow creation (%s)',
     async (outcome) => {
       addEmailSubscriber()
       insertDigest('fan', { queue_published_at: NOW - MINUTE_MS })
       const clock = vi.spyOn(Date, 'now').mockReturnValue(NOW)
-      const reset = vi
-        .spyOn(t.db, 'oneOrNone')
-        .mockRejectedValueOnce(new Error('D1 write failed'))
+      const reset = vi.spyOn(t.db, 'oneOrNone').mockRejectedValueOnce(new Error('D1 write failed'))
       if (outcome === 'second queue publish' || outcome === 'exhausted')
         reset.mockRejectedValueOnce(new Error('D1 still unavailable'))
       const send = vi
@@ -1515,10 +1392,7 @@ describeSqlite('unseen market movement SQL', () => {
       const repair = { sendingAt: NOW, retryNotBeforeAt: NOW + MINUTE_MS }
       try {
         const refused = await consumeDigest(env, 'fan', 2)
-        expect(publish).toHaveBeenCalledWith(
-          { digestId: 'fan', repair },
-          { delaySeconds: 60 }
-        )
+        expect(publish).toHaveBeenCalledWith({ digestId: 'fan', repair }, { delaySeconds: 60 })
         const usedReset = outcome === 'second reset'
         expect(t.query('select state from movement_digests')).toEqual([
           { state: usedReset ? 'pending' : 'sending' },
@@ -1533,9 +1407,9 @@ describeSqlite('unseen market movement SQL', () => {
         }
 
         if (outcome === 'exhausted') {
-          expect(
-            error.mock.calls.map(([line]) => JSON.parse(line).message)
-          ).toContain('Movement digest refusal repair exhausted')
+          expect(error.mock.calls.map(([line]) => JSON.parse(line).message)).toContain(
+            'Movement digest refusal repair exhausted'
+          )
           clock.mockReturnValue(NOW + 3 * HOUR_MS)
           await expireDigestClaims(t.db)
           expect(digestStates()).toEqual([{ id: 'fan', state: 'uncertain' }])
@@ -1548,9 +1422,7 @@ describeSqlite('unseen market movement SQL', () => {
         const repaired = await consumeDigest(env, 'fan', 1, queuedRepair)
         expect(repaired.retry).toHaveBeenCalledWith({ delaySeconds: 30 })
         expect(
-          t.query(
-            'select state, retry_not_before_at, queue_published_at from movement_digests'
-          )
+          t.query('select state, retry_not_before_at, queue_published_at from movement_digests')
         ).toEqual([
           {
             state: 'pending',
@@ -1560,9 +1432,7 @@ describeSqlite('unseen market movement SQL', () => {
         ])
 
         clock.mockReturnValue(NOW + MINUTE_MS)
-        expect(
-          (await consumeDigest(env, 'fan', 2, queuedRepair)).ack
-        ).toHaveBeenCalledTimes(1)
+        expect((await consumeDigest(env, 'fan', 2, queuedRepair)).ack).toHaveBeenCalledTimes(1)
         expect(digestStates()).toEqual([{ id: 'fan', state: 'sent' }])
         expect(send).toHaveBeenCalledTimes(2)
       } finally {
@@ -1584,23 +1454,19 @@ describeSqlite('unseen market movement SQL', () => {
       const clock = vi.spyOn(Date, 'now').mockReturnValue(NOW)
       const advance = (ms: number) => clock.mockReturnValue(Date.now() + ms)
       const multi = t.db.multi.bind(t.db)
-      const slowClaim = vi
-        .spyOn(t.db, 'multi')
-        .mockImplementation(async (sql, values) => {
-          const result = await multi(sql, values)
-          if (sql.includes('returning email_job')) advance(29_999)
-          return result
-        })
+      const slowClaim = vi.spyOn(t.db, 'multi').mockImplementation(async (sql, values) => {
+        const result = await multi(sql, values)
+        if (sql.includes('returning email_job')) advance(29_999)
+        return result
+      })
       const oneOrNone = t.db.oneOrNone.bind(t.db)
-      const reset = vi
-        .spyOn(t.db, 'oneOrNone')
-        .mockImplementation(async (sql, values) => {
-          if (sql.startsWith('update movement_digests set')) {
-            advance(31_000)
-            throw new Error('D1 reply lost')
-          }
-          return oneOrNone(sql, values)
-        })
+      const reset = vi.spyOn(t.db, 'oneOrNone').mockImplementation(async (sql, values) => {
+        if (sql.startsWith('update movement_digests set')) {
+          advance(31_000)
+          throw new Error('D1 reply lost')
+        }
+        return oneOrNone(sql, values)
+      })
       const send = vi.fn(async () => {
         advance(119_999)
         throw Object.assign(new Error('Rate limited'), {
@@ -1695,9 +1561,9 @@ describeSqlite('unseen market movement SQL', () => {
       vi.useRealTimers()
     }
     expect(digestStates()).toEqual([{ id: 'fan', state: 'pending' }])
-    expect(
-      t.query('select destination from contract_movement_notifications')
-    ).toEqual([{ destination: 'browser' }])
+    expect(t.query('select destination from contract_movement_notifications')).toEqual([
+      { destination: 'browser' },
+    ])
   })
 
   it.each([29_000, 31_000])(
@@ -1707,14 +1573,12 @@ describeSqlite('unseen market movement SQL', () => {
       insertDigest('fan')
       const clock = vi.spyOn(Date, 'now').mockReturnValue(NOW)
       const multi = t.db.multi.bind(t.db)
-      const slowDb = vi
-        .spyOn(t.db, 'multi')
-        .mockImplementation(async (sql, values) => {
-          const result = await multi(sql, values)
-          const delay = sql.includes('returning email_job') ? claimMs : 30_000
-          clock.mockReturnValue(Date.now() + delay)
-          return result
-        })
+      const slowDb = vi.spyOn(t.db, 'multi').mockImplementation(async (sql, values) => {
+        const result = await multi(sql, values)
+        const delay = sql.includes('returning email_job') ? claimMs : 30_000
+        clock.mockReturnValue(Date.now() + delay)
+        return result
+      })
       // A send that finishes just inside its 2-minute timeout.
       const send = vi.fn(async () => {
         clock.mockReturnValue(Date.now() + 119_000)
@@ -1732,14 +1596,12 @@ describeSqlite('unseen market movement SQL', () => {
           expect(digestStates()).toEqual([{ id: 'fan', state: 'sent' }])
         } else {
           await expect(run).rejects.toThrow(
-            new JobDeferredError(
-              'Movement digests deferred at the time limit (1 pending)'
-            )
+            new JobDeferredError('Movement digests deferred at the time limit (1 pending)')
           )
           expect(send).not.toHaveBeenCalled()
-          expect(
-            t.query('select state, sending_at from movement_digests')
-          ).toEqual([{ state: 'pending', sending_at: null }])
+          expect(t.query('select state, sending_at from movement_digests')).toEqual([
+            { state: 'pending', sending_at: null },
+          ])
         }
       } finally {
         slowDb.mockRestore()
@@ -1761,10 +1623,9 @@ describeSqlite('unseen market movement SQL', () => {
         lease_owner: 'abandoned',
       })
       const readLease = () =>
-        t.db.manyOrNone(
-          'select lease_owner, lease_until from scheduler_info where job_name = $1',
-          [leaseKey]
-        )
+        t.db.manyOrNone('select lease_owner, lease_until from scheduler_info where job_name = $1', [
+          leaseKey,
+        ])
       const send = vi.fn(async () => {
         expect(await readLease()).toEqual([
           {
@@ -1782,9 +1643,7 @@ describeSqlite('unseen market movement SQL', () => {
         return { messageId: 'sent' }
       })
 
-      await expect(
-        inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS)
-      ).rejects.toThrow(
+      await expect(inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS)).rejects.toThrow(
         new JobDeferredError('Inline movement digest delivery busy (1 pending)')
       )
       expect(send).not.toHaveBeenCalled()
@@ -1825,9 +1684,7 @@ describeSqlite('unseen market movement SQL', () => {
         return { messageId: 'sent' }
       })
 
-      await expect(
-        inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS, 'another-run')
-      ).rejects.toThrow(
+      await expect(inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS, 'another-run')).rejects.toThrow(
         new JobDeferredError('Inline movement digest delivery busy (1 pending)')
       )
       expect(send).not.toHaveBeenCalled()
@@ -1915,16 +1772,14 @@ describeSqlite('unseen market movement SQL', () => {
       addEmailSubscriber('fan')
       insertDigest('fan')
       const multi = t.db.multi.bind(t.db)
-      const lostReply = vi
-        .spyOn(t.db, 'multi')
-        .mockImplementationOnce(async (sql, values) => {
-          await multi(sql, values)
-          throw new Error('D1 reply lost')
-        })
+      const lostReply = vi.spyOn(t.db, 'multi').mockImplementationOnce(async (sql, values) => {
+        await multi(sql, values)
+        throw new Error('D1 reply lost')
+      })
       const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
-      await expect(
-        inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS)
-      ).rejects.toThrow('D1 reply lost')
+      await expect(inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS)).rejects.toThrow(
+        'D1 reply lost'
+      )
       lostReply.mockRestore()
       expect(send).not.toHaveBeenCalled()
       expect(
@@ -1954,21 +1809,19 @@ describeSqlite('unseen market movement SQL', () => {
     const resumeWrite = signal()
     const writeStarted = signal()
     let lateWrite: Promise<unknown[][]> | undefined
-    const delayedAcquire = vi
-      .spyOn(t.db, 'multi')
-      .mockImplementationOnce((query, values) => {
-        const write = resumeWrite.promise.then(() => multi(query, values))
-        lateWrite = write
-        writeStarted.resolve()
-        return write
-      })
+    const delayedAcquire = vi.spyOn(t.db, 'multi').mockImplementationOnce((query, values) => {
+      const write = resumeWrite.promise.then(() => multi(query, values))
+      lateWrite = write
+      writeStarted.resolve()
+      return write
+    })
     try {
       addEmailSubscriber('fan')
       insertDigest('fan')
       const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
-      const timedOut = expect(
-        inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS)
-      ).rejects.toThrow('Timed out acquiring the inline movement digest lease')
+      const timedOut = expect(inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS)).rejects.toThrow(
+        'Timed out acquiring the inline movement digest lease'
+      )
       await writeStarted.promise
       vi.advanceTimersByTime(D1_OPERATION_BUDGET_MS)
       await timedOut
@@ -1977,10 +1830,7 @@ describeSqlite('unseen market movement SQL', () => {
       // now reaches D1 and must be rejected by the database-side cutoff.
       databaseTime += D1_OPERATION_BUDGET_MS
       resumeWrite.resolve()
-      const [inserted, [status]] = (await lateWrite) as [
-        unknown[],
-        { late: unknown }[]
-      ]
+      const [inserted, [status]] = (await lateWrite) as [unknown[], { late: unknown }[]]
       expect(inserted).toEqual([])
       expect(status.late).toBeTruthy()
       expect(send).not.toHaveBeenCalled()
@@ -2002,18 +1852,11 @@ describeSqlite('unseen market movement SQL', () => {
       addEmailSubscriber('fan')
       insertDigest('fan')
       // D1 runs the acquire more than 25 seconds after it was sent.
-      const sqlite = t.sqlite as typeof t.sqlite &
-        Pick<DatabaseSync, 'function'>
-      sqlite.function(
-        'unixepoch',
-        { varargs: true },
-        () => (new Date().getTime() + 26_000) / 1000
-      )
+      const sqlite = t.sqlite as typeof t.sqlite & Pick<DatabaseSync, 'function'>
+      sqlite.function('unixepoch', { varargs: true }, () => (new Date().getTime() + 26_000) / 1000)
       const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
       const run = inlineQueue(send, ['fan'], NOW + 15 * MINUTE_MS)
-      await expect(run).rejects.toThrow(
-        'Timed out acquiring the inline movement digest lease'
-      )
+      await expect(run).rejects.toThrow('Timed out acquiring the inline movement digest lease')
       await expect(run).rejects.not.toBeInstanceOf(JobDeferredError)
       expect(send).not.toHaveBeenCalled()
       expect(
@@ -2045,8 +1888,7 @@ describeSqlite('unseen market movement SQL', () => {
       expect(send).not.toHaveBeenCalled()
       expect(warn.mock.calls.map(([line]) => JSON.parse(line))).toEqual([
         expect.objectContaining({
-          message:
-            'Inline movement digest delivery busy; leaving digests pending',
+          message: 'Inline movement digest delivery busy; leaving digests pending',
           leaseUntil: NOW + 15 * MINUTE_MS,
         }),
       ])
@@ -2086,8 +1928,7 @@ describeSqlite('unseen market movement SQL', () => {
         const afterCutoff = cutoff + 1000
         let databaseTime = beforeCutoff
         const clockReads: number[] = []
-        const sqlite = t.sqlite as typeof t.sqlite &
-          Pick<DatabaseSync, 'function'>
+        const sqlite = t.sqlite as typeof t.sqlite & Pick<DatabaseSync, 'function'>
         // Keep the clock fixed within each statement, like SQLite's built-in
         // clock, even if the upsert evaluates the expression multiple times.
         prepareSpy.mockImplementation((sql) => {
@@ -2099,9 +1940,8 @@ describeSqlite('unseen market movement SQL', () => {
           return databaseTime / 1000
         })
         const send = vi.fn()
-        await runWithContext(
-          { env: inlineEnv(send), waitUntil: () => {} },
-          () => recoverPendingMovementDigests({ runId: 'recovery-run' })
+        await runWithContext({ env: inlineEnv(send), waitUntil: () => {} }, () =>
+          recoverPendingMovementDigests({ runId: 'recovery-run' })
         )
         expect(clockReads[0]).toBe(beforeCutoff)
         expect(clockReads.at(-1)).toBe(afterCutoff)
@@ -2109,16 +1949,14 @@ describeSqlite('unseen market movement SQL', () => {
         if (dailyRunActive) {
           expect(info.mock.calls.map(([line]) => JSON.parse(line))).toEqual([
             expect.objectContaining({
-              message:
-                'Inline movement digest recovery yields to the daily run',
+              message: 'Inline movement digest recovery yields to the daily run',
             }),
           ])
           expect(warn).not.toHaveBeenCalled()
         } else {
           expect(warn.mock.calls.map(([line]) => JSON.parse(line))).toEqual([
             expect.objectContaining({
-              message:
-                'Inline movement digest delivery busy; leaving digests pending',
+              message: 'Inline movement digest delivery busy; leaving digests pending',
               leaseUntil,
             }),
           ])
@@ -2189,9 +2027,8 @@ describeSqlite('unseen market movement SQL', () => {
         return { messageId: 'sent' }
       })
       .mockResolvedValue({ messageId: 'sent' })
-    const recovery = runWithContext(
-      { env: inlineEnv(send), waitUntil: () => {} },
-      () => recoverPendingMovementDigests({ runId: 'recovery-run' })
+    const recovery = runWithContext({ env: inlineEnv(send), waitUntil: () => {} }, () =>
+      recoverPendingMovementDigests({ runId: 'recovery-run' })
     )
     try {
       await Promise.race([beganSending.promise, recovery])
@@ -2204,11 +2041,9 @@ describeSqlite('unseen market movement SQL', () => {
       finishSending.resolve()
       await recovery
       expect(send).toHaveBeenCalledTimes(1)
-      expect(
-        t.query(
-          "select state from movement_digests where id = 'next-yesterday'"
-        )
-      ).toEqual([{ state: 'pending' }])
+      expect(t.query("select state from movement_digests where id = 'next-yesterday'")).toEqual([
+        { state: 'pending' },
+      ])
 
       insertDigest('next')
       await inlineQueue(send, ['next'], deadlineAt, 'daily-run')
@@ -2238,9 +2073,7 @@ describeSqlite('unseen market movement SQL', () => {
         sending_at: at - 1000,
       })
       t.sqlite
-        .prepare(
-          'update movement_digests set state = ?, delivery_outcome_at = ? where id = ?'
-        )
+        .prepare('update movement_digests set state = ?, delivery_outcome_at = ? where id = ?')
         .all(state, state === 'sent' ? at : null, `${userId}-before`)
     }
     sentBefore('a-recent', NOW - HOUR_MS)
@@ -2248,10 +2081,7 @@ describeSqlite('unseen market movement SQL', () => {
     sentBefore('d-uncertain', NOW - 3 * DAY_MS, 'uncertain')
 
     expect(
-      await pruneAndListPendingMovementDigests(
-        t.db,
-        instanceDateString(new Date(NOW - 3 * DAY_MS))
-      )
+      await pruneAndListPendingMovementDigests(t.db, instanceDateString(new Date(NOW - 3 * DAY_MS)))
     ).toEqual(['c-never', 'd-uncertain', 'b-long-ago', 'a-recent'])
   })
 
@@ -2279,9 +2109,7 @@ describeSqlite('unseen market movement SQL', () => {
       }
     }
     expect(sentTo).toEqual(groups)
-    expect(
-      t.query("select id from movement_digests where id = 'a-2026-07-15'")
-    ).toEqual([])
+    expect(t.query("select id from movement_digests where id = 'a-2026-07-15'")).toEqual([])
   })
 
   it('stops a slow second pass before starting another digest', async () => {
@@ -2302,15 +2130,9 @@ describeSqlite('unseen market movement SQL', () => {
       })
 
       await expect(
-        inlineQueue(
-          send,
-          ['a', 'b'],
-          NOW + 9 * MINUTE_MS + INLINE_CLAIM_RESERVE_MS
-        )
+        inlineQueue(send, ['a', 'b'], NOW + 9 * MINUTE_MS + INLINE_CLAIM_RESERVE_MS)
       ).rejects.toThrow(
-        new JobDeferredError(
-          'Movement digests deferred at the time limit (1 pending)'
-        )
+        new JobDeferredError('Movement digests deferred at the time limit (1 pending)')
       )
       expect(sleep).toHaveBeenCalledTimes(1)
       expect(sleep).toHaveBeenCalledWith(7 * MINUTE_MS)
@@ -2348,17 +2170,11 @@ describeSqlite('unseen market movement SQL', () => {
             `select state, sending_at, delivery_outcome_at from movement_digests
            where id = 'yesterday'`
           )
-        ).toEqual([
-          { state, sending_at: sendingAt, delivery_outcome_at: outcomeAt },
-        ])
+        ).toEqual([{ state, sending_at: sendingAt, delivery_outcome_at: outcomeAt }])
 
         clock.mockReturnValue(NOW)
-        await t.run(() =>
-          sendUnseenMarketMovementNotifications({ startedAt: NOW })
-        )
-        expect(
-          (await consumeDigest(env, todaysDigest())).ack
-        ).toHaveBeenCalledTimes(1)
+        await t.run(() => sendUnseenMarketMovementNotifications({ startedAt: NOW }))
+        expect((await consumeDigest(env, todaysDigest())).ack).toHaveBeenCalledTimes(1)
         expect(subjects()).toEqual(
           remainingMs > 0
             ? ["Yesterday's digest"]
@@ -2381,13 +2197,9 @@ describeSqlite('unseen market movement SQL', () => {
         state,
         sending_at: Date.now() - hoursAgo * HOUR_MS,
       })
-      await t.run(() =>
-        sendUnseenMarketMovementNotifications({ startedAt: NOW })
-      )
+      await t.run(() => sendUnseenMarketMovementNotifications({ startedAt: NOW }))
       expect((await consumeDigest(env, todaysDigest())).ack).toHaveBeenCalled()
-      expect(subjects()).toEqual(
-        sendsToday ? ['Questions you follow are moving'] : []
-      )
+      expect(subjects()).toEqual(sendsToday ? ['Questions you follow are moving'] : [])
     }
   )
 
@@ -2408,13 +2220,11 @@ describeSqlite('unseen market movement SQL', () => {
       market(`m${i}`, i)
       movement(`n${i}`, `m${i}`, HOUR_MS, false, 0.6)
     }
-    vi.mocked(queueMovementDigests).mockRejectedValueOnce(
-      new Error('queue unavailable')
-    )
+    vi.mocked(queueMovementDigests).mockRejectedValueOnce(new Error('queue unavailable'))
 
-    await expect(
-      t.run(() => sendUnseenMarketMovementNotifications())
-    ).rejects.toThrow('queue unavailable')
+    await expect(t.run(() => sendUnseenMarketMovementNotifications())).rejects.toThrow(
+      'queue unavailable'
+    )
     // Retries reuse the six selected movements, even if the queue accepted the
     // first attempt before its response was lost.
     await t.run(() => sendUnseenMarketMovementNotifications())
@@ -2433,9 +2243,7 @@ describeSqlite('unseen market movement SQL', () => {
     expect(send).toHaveBeenCalledTimes(1)
     expect(queueMovementDigests).toHaveBeenCalledTimes(2)
     expect(
-      t.query(
-        'select state, json_array_length(movement_ids) as movements from movement_digests'
-      )
+      t.query('select state, json_array_length(movement_ids) as movements from movement_digests')
     ).toEqual([{ state: 'uncertain', movements: 6 }])
   })
 
@@ -2454,12 +2262,8 @@ describeSqlite('unseen market movement SQL', () => {
     vi.mocked(queueMovementDigests).mockClear()
 
     await t.run(() => sendUnseenMarketMovementNotifications({ startedAt: now }))
-    expect(vi.mocked(queueMovementDigests).mock.calls).toEqual([
-      [['two-days'], {}],
-    ])
-    expect(
-      t.query('select id, state from movement_digests order by id')
-    ).toEqual([
+    expect(vi.mocked(queueMovementDigests).mock.calls).toEqual([[['two-days'], {}]])
+    expect(t.query('select id, state from movement_digests order by id')).toEqual([
       { id: 'five-days', state: 'failed' },
       { id: 'two-days', state: 'pending' },
     ])
@@ -2518,9 +2322,7 @@ describeSqlite('unseen market movement SQL', () => {
         } satisfies EmailJob,
       })
 
-      await t.run(() =>
-        sendUnseenMarketMovementNotifications({ startedAt: NOW })
-      )
+      await t.run(() => sendUnseenMarketMovementNotifications({ startedAt: NOW }))
       expect(queueMovementDigests).toHaveBeenCalledWith(['digest'], {})
       const send = vi.fn()
       const env = {

@@ -42,10 +42,7 @@ export default function CalibrationPage(props: { user: User | null }) {
   }
 
   return (
-    <Page
-      trackPageView={'user calibration page'}
-      trackPageProps={{ username: user.username }}
-    >
+    <Page trackPageView={'user calibration page'} trackPageProps={{ username: user.username }}>
       <SEO
         title={`${user.name}'s Trading Performance`}
         description="Trading performance, calibration, and analytics"
@@ -99,12 +96,7 @@ function UserCalibrationContent({ user }: { user: User }) {
       {/* Header */}
       <Row className="items-center gap-4">
         <Link href={`/${user.username}`}>
-          <Avatar
-            avatarUrl={user.avatarUrl}
-            username={user.username}
-            size="lg"
-            noLink
-          />
+          <Avatar avatarUrl={user.avatarUrl} username={user.username} size="lg" noLink />
         </Link>
         <Col>
           <Row className="items-center gap-2">
@@ -156,8 +148,8 @@ function UserCalibrationContent({ user }: { user: User }) {
             data.performanceStats.sharpeRatio >= 1
               ? 'teal'
               : data.performanceStats.sharpeRatio < 0
-              ? 'scarlet'
-              : undefined
+                ? 'scarlet'
+                : undefined
           }
           tooltip="Risk-adjusted return over last year: (annualized return − 5%) / volatility"
         />
@@ -173,8 +165,8 @@ function UserCalibrationContent({ user }: { user: User }) {
             data.performanceStats.maxDrawdown > 30
               ? 'scarlet'
               : data.performanceStats.maxDrawdown < 15
-              ? 'teal'
-              : undefined
+                ? 'teal'
+                : undefined
           }
           tooltip="Largest profit drop from peak, as % of portfolio (last year)"
         />
@@ -185,8 +177,7 @@ function UserCalibrationContent({ user }: { user: User }) {
         <div className="border-ink-200 border-b bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 p-5 dark:from-indigo-500/5 dark:via-purple-500/5 dark:to-pink-500/5">
           <h2 className="text-ink-900 text-xl font-bold">Calibration Chart</h2>
           <p className="text-ink-500 mt-1 text-sm">
-            When you {TRADE_TERM} YES at X%, how often does the market resolve
-            YES?
+            When you {TRADE_TERM} YES at X%, how often does the market resolve YES?
           </p>
         </div>
         <div className="p-6">
@@ -225,15 +216,11 @@ function UserCalibrationContent({ user }: { user: User }) {
                 <div className="mt-5 flex justify-center gap-8">
                   <Row className="items-center gap-2.5">
                     <div className="h-4 w-4 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 shadow-lg shadow-emerald-500/30" />
-                    <span className="text-ink-700 text-sm font-medium">
-                      YES {TRADE_TERM}s
-                    </span>
+                    <span className="text-ink-700 text-sm font-medium">YES {TRADE_TERM}s</span>
                   </Row>
                   <Row className="items-center gap-2.5">
                     <div className="h-4 w-4 rounded-full bg-gradient-to-br from-rose-400 to-red-500 shadow-lg shadow-rose-500/30" />
-                    <span className="text-ink-700 text-sm font-medium">
-                      NO {TRADE_TERM}s
-                    </span>
+                    <span className="text-ink-700 text-sm font-medium">NO {TRADE_TERM}s</span>
                   </Row>
                 </div>
               </div>
@@ -244,28 +231,26 @@ function UserCalibrationContent({ user }: { user: User }) {
                 </p>
                 <div className="space-y-2 text-sm leading-relaxed text-indigo-900 dark:text-indigo-200">
                   <p>
-                    Each dot represents your {TRADE_TERM}s at a specific
-                    probability. The <strong>X-axis</strong> shows the market
-                    probability when you placed your {TRADE_TERM}, and the{' '}
-                    <strong>Y-axis</strong> shows how often those markets
+                    Each dot represents your {TRADE_TERM}s at a specific probability. The{' '}
+                    <strong>X-axis</strong> shows the market probability when you placed your{' '}
+                    {TRADE_TERM}, and the <strong>Y-axis</strong> shows how often those markets
                     actually resolved YES.
                   </p>
                   <p>
                     <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500" />{' '}
-                    <strong>Green dots (YES {TRADE_TERM}s):</strong> You profit
-                    when these are <em>above</em> the diagonal — the market
-                    resolved YES more often than the price you paid.
+                    <strong>Green dots (YES {TRADE_TERM}s):</strong> You profit when these are{' '}
+                    <em>above</em> the diagonal — the market resolved YES more often than the price
+                    you paid.
                   </p>
                   <p>
                     <span className="inline-block h-2.5 w-2.5 rounded-full bg-rose-500" />{' '}
-                    <strong>Red dots (NO {TRADE_TERM}s):</strong> You profit
-                    when these are <em>below</em> the diagonal — the market
-                    resolved YES less often than the price implied.
+                    <strong>Red dots (NO {TRADE_TERM}s):</strong> You profit when these are{' '}
+                    <em>below</em> the diagonal — the market resolved YES less often than the price
+                    implied.
                   </p>
                   <p className="text-indigo-700 dark:text-indigo-300">
-                    <strong>Good trading</strong> = green dots above the line,
-                    red dots below. The further from the diagonal, the more edge
-                    you had at that probability.
+                    <strong>Good trading</strong> = green dots above the line, red dots below. The
+                    further from the diagonal, the more edge you had at that probability.
                   </p>
                 </div>
               </div>
@@ -288,9 +273,7 @@ function UserCalibrationContent({ user }: { user: User }) {
       {data.profitByTopic.length > 0 && (
         <Card className="overflow-hidden">
           <div className="bg-canvas-50 border-ink-200 border-b p-4">
-            <h2 className="text-ink-900 text-lg font-semibold">
-              Profit by Topic
-            </h2>
+            <h2 className="text-ink-900 text-lg font-semibold">Profit by Topic</h2>
             <p className="text-ink-500 mt-1 text-sm">
               Your trading performance across different categories
             </p>
@@ -358,28 +341,18 @@ function TopicProfitRow({
     <div>
       <Row className="mb-1 items-center justify-between">
         <span className="font-medium">{topic}</span>
-        <span
-          className={clsx(
-            'font-bold',
-            profit >= 0 ? 'text-teal-600' : 'text-scarlet-600'
-          )}
-        >
+        <span className={clsx('font-bold', profit >= 0 ? 'text-teal-600' : 'text-scarlet-600')}>
           {formatMoney(profit)}
         </span>
       </Row>
       <Row className="items-center gap-2">
         <div className="bg-ink-200 h-2 flex-1 overflow-hidden rounded-full">
           <div
-            className={clsx(
-              'h-full rounded-full',
-              profit >= 0 ? 'bg-teal-500' : 'bg-scarlet-500'
-            )}
+            className={clsx('h-full rounded-full', profit >= 0 ? 'bg-teal-500' : 'bg-scarlet-500')}
             style={{ width: `${barWidth}%` }}
           />
         </div>
-        <span className="text-ink-400 w-24 text-right text-xs">
-          {marketCount} markets
-        </span>
+        <span className="text-ink-400 w-24 text-right text-xs">{marketCount} markets</span>
       </Row>
     </div>
   )
@@ -553,16 +526,12 @@ function UserCalibrationChart({
             <circle
               cx={px(p)}
               cy={py(p)}
-              r={
-                hoveredPoint?.x === p.x && hoveredPoint?.type === 'no' ? 10 : 8
-              }
+              r={hoveredPoint?.x === p.x && hoveredPoint?.type === 'no' ? 10 : 8}
               fill="url(#noGradient)"
               className="stroke-white/30 dark:stroke-white/30"
               strokeWidth={2}
               filter={
-                hoveredPoint?.x === p.x && hoveredPoint?.type === 'no'
-                  ? 'url(#noGlow)'
-                  : undefined
+                hoveredPoint?.x === p.x && hoveredPoint?.type === 'no' ? 'url(#noGlow)' : undefined
               }
               style={{ cursor: 'pointer', transition: 'r 0.15s ease' }}
               onMouseEnter={() => setHoveredPoint({ ...p, type: 'no' })}
@@ -577,9 +546,7 @@ function UserCalibrationChart({
             <circle
               cx={px(p)}
               cy={py(p)}
-              r={
-                hoveredPoint?.x === p.x && hoveredPoint?.type === 'yes' ? 10 : 8
-              }
+              r={hoveredPoint?.x === p.x && hoveredPoint?.type === 'yes' ? 10 : 8}
               fill="url(#yesGradient)"
               className="stroke-white/30 dark:stroke-white/30"
               strokeWidth={2}
@@ -605,11 +572,7 @@ function UserCalibrationChart({
             const offsetX = flipX ? -tooltipWidth - 15 : 15
             const offsetY = flipY ? 10 : -tooltipHeight + 15
             return (
-              <g
-                transform={`translate(${px(hoveredPoint)}, ${py(
-                  hoveredPoint
-                )})`}
-              >
+              <g transform={`translate(${px(hoveredPoint)}, ${py(hoveredPoint)})`}>
                 <rect
                   x={offsetX}
                   y={offsetY}
@@ -627,8 +590,8 @@ function UserCalibrationChart({
                   fontSize={11}
                   fontWeight={600}
                 >
-                  {hoveredPoint.type === 'yes' ? 'YES' : 'NO'} at{' '}
-                  {Math.round(hoveredPoint.x * 100)}%
+                  {hoveredPoint.type === 'yes' ? 'YES' : 'NO'} at {Math.round(hoveredPoint.x * 100)}
+                  %
                 </text>
                 <text
                   x={offsetX + 10}
@@ -674,12 +637,8 @@ function PortfolioSection({
     <Card className="overflow-hidden">
       <div className="bg-canvas-50 border-ink-200 flex items-center justify-between border-b p-4">
         <div>
-          <h2 className="text-ink-900 text-lg font-semibold">
-            Portfolio Performance
-          </h2>
-          <p className="text-ink-500 mt-1 text-sm">
-            Your portfolio profit over time
-          </p>
+          <h2 className="text-ink-900 text-lg font-semibold">Portfolio Performance</h2>
+          <p className="text-ink-500 mt-1 text-sm">Your portfolio profit over time</p>
         </div>
         <Row className="gap-1">
           {TIME_PERIODS.map((period) => (
@@ -701,9 +660,7 @@ function PortfolioSection({
       <div className="p-6">
         {filteredData.length > 1 ? (
           <SizedContainer className="h-64 w-full">
-            {(w, h) => (
-              <PortfolioChart data={filteredData} width={w} height={h} />
-            )}
+            {(w, h) => <PortfolioChart data={filteredData} width={w} height={h} />}
           </SizedContainer>
         ) : (
           <div className="text-ink-500 py-12 text-center">
@@ -733,10 +690,7 @@ function PortfolioChart({
   const innerHeight = height - margin.top - margin.bottom
 
   const xExtent = [data[0].timestamp, data[data.length - 1].timestamp]
-  const yExtent = [
-    Math.min(...data.map((d) => d.profit)),
-    Math.max(...data.map((d) => d.profit)),
-  ]
+  const yExtent = [Math.min(...data.map((d) => d.profit)), Math.max(...data.map((d) => d.profit))]
   // Pad y axis
   const yPadding = (yExtent[1] - yExtent[0]) * 0.1 || 100
   yExtent[0] -= yPadding
@@ -765,9 +719,7 @@ function PortfolioChart({
   // Format dates for X axis
   const formatDate = (ts: number) => {
     const date = new Date(ts)
-    return dateTimeFormat('en-US', { month: 'short', year: '2-digit' }).format(
-      date
-    )
+    return dateTimeFormat('en-US', { month: 'short', year: '2-digit' }).format(date)
   }
 
   return (
@@ -784,12 +736,7 @@ function PortfolioChart({
         />
 
         {/* Area fill */}
-        <path
-          d={area}
-          fill={
-            isPositive ? 'rgba(20, 184, 166, 0.2)' : 'rgba(239, 68, 68, 0.2)'
-          }
-        />
+        <path d={area} fill={isPositive ? 'rgba(20, 184, 166, 0.2)' : 'rgba(239, 68, 68, 0.2)'} />
 
         {/* Line */}
         <path
@@ -800,35 +747,18 @@ function PortfolioChart({
         />
 
         {/* Y axis labels - positioned with more space */}
-        <text
-          x={innerWidth + 8}
-          y={yScale(yExtent[1]) + 4}
-          className="fill-ink-400 text-[11px]"
-        >
+        <text x={innerWidth + 8} y={yScale(yExtent[1]) + 4} className="fill-ink-400 text-[11px]">
           {formatMoney(Math.round(yExtent[1]))}
         </text>
-        <text
-          x={innerWidth + 8}
-          y={zeroY + 4}
-          className="fill-ink-400 text-[11px]"
-        >
+        <text x={innerWidth + 8} y={zeroY + 4} className="fill-ink-400 text-[11px]">
           {formatMoney(0)}
         </text>
-        <text
-          x={innerWidth + 8}
-          y={yScale(yExtent[0]) + 4}
-          className="fill-ink-400 text-[11px]"
-        >
+        <text x={innerWidth + 8} y={yScale(yExtent[0]) + 4} className="fill-ink-400 text-[11px]">
           {formatMoney(Math.round(yExtent[0]))}
         </text>
 
         {/* X axis labels */}
-        <text
-          x={0}
-          y={innerHeight + 20}
-          className="fill-ink-400 text-[11px]"
-          textAnchor="start"
-        >
+        <text x={0} y={innerHeight + 20} className="fill-ink-400 text-[11px]" textAnchor="start">
           {formatDate(xExtent[0])}
         </text>
         <text

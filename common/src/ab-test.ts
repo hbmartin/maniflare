@@ -5,17 +5,14 @@ export type StandardABTestVariant = 'control' | 'treatment'
 // Permanent QA assignments for ordinary control/treatment tests, by User id:
 // add accounts here to compare both experiences throughout a rollout.
 // Always exclude forced accounts from experiment-effect estimates.
-export const AB_TEST_ACCOUNT_OVERRIDES: Readonly<
-  Record<string, StandardABTestVariant>
-> = {}
+export const AB_TEST_ACCOUNT_OVERRIDES: Readonly<Record<string, StandardABTestVariant>> = {}
 
 export const getForcedABTestVariant = <T extends string>(
   userId: string | undefined,
   variants: readonly T[]
 ): T | undefined => {
   const forcedVariant = userId && AB_TEST_ACCOUNT_OVERRIDES[userId]
-  return forcedVariant !== undefined &&
-    variants.some((variant) => variant === forcedVariant)
+  return forcedVariant !== undefined && variants.some((variant) => variant === forcedVariant)
     ? (forcedVariant as T)
     : undefined
 }

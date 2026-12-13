@@ -22,11 +22,7 @@ import { getNewSellBetInfo } from './sell-bet'
 
 describe('calculateCpmmMultiArbitrageBet', () => {
   it('should sum to 1 after bet', async () => {
-    const answers: Answer[] = [
-      getAnswer(1, 0.5),
-      getAnswer(2, 0.3),
-      getAnswer(3, 0.2),
-    ]
+    const answers: Answer[] = [getAnswer(1, 0.5), getAnswer(2, 0.3), getAnswer(3, 0.2)]
     const result = calculateCpmmMultiArbitrageBet(
       answers,
       answers[0],
@@ -38,21 +34,14 @@ describe('calculateCpmmMultiArbitrageBet', () => {
       noFees
     )
     const { newBetResult, otherBetResults } = result
-    const pools = [
-      newBetResult.cpmmState.pool,
-      ...otherBetResults.map((b) => b.cpmmState.pool),
-    ]
+    const pools = [newBetResult.cpmmState.pool, ...otherBetResults.map((b) => b.cpmmState.pool)]
     const probSum = sumBy(pools, (pool) => getCpmmProbability(pool, 0.5))
 
     expect(probSum).toBeCloseTo(1)
   })
 
   it('should conserve shares', async () => {
-    const answers: Answer[] = [
-      getAnswer(1, 0.5),
-      getAnswer(2, 0.3),
-      getAnswer(3, 0.2),
-    ]
+    const answers: Answer[] = [getAnswer(1, 0.5), getAnswer(2, 0.3), getAnswer(3, 0.2)]
 
     const betAmount = 10
     const result = calculateCpmmMultiArbitrageBet(
@@ -89,11 +78,7 @@ describe('calculateCpmmMultiArbitrageBet', () => {
   })
 
   it('does not overdraw the same maker across indirect YES legs', async () => {
-    const answers: Answer[] = [
-      getAnswer(1, 0.5),
-      getAnswer(2, 0.3),
-      getAnswer(3, 0.2),
-    ]
+    const answers: Answer[] = [getAnswer(1, 0.5), getAnswer(2, 0.3), getAnswer(3, 0.2)]
     const makerBalance = 5
     const unfilledBets: LimitBet[] = [
       getLimitBet('limit1', answers[1], 'YES', 'maker', 10, 0.9),
@@ -116,11 +101,7 @@ describe('calculateCpmmMultiArbitrageBet', () => {
   })
 
   it('does not overdraw the same maker across indirect NO legs', async () => {
-    const answers: Answer[] = [
-      getAnswer(1, 0.5),
-      getAnswer(2, 0.3),
-      getAnswer(3, 0.2),
-    ]
+    const answers: Answer[] = [getAnswer(1, 0.5), getAnswer(2, 0.3), getAnswer(3, 0.2)]
     const makerBalance = 5
     const unfilledBets: LimitBet[] = [
       getLimitBet('limit1', answers[1], 'NO', 'maker', 10, 0.1),
@@ -145,11 +126,7 @@ describe('calculateCpmmMultiArbitrageBet', () => {
 
 describe('calculateCpmmMultiSumsToOneSale', () => {
   it('should conserve shares after sell YES', async () => {
-    const answers: Answer[] = [
-      getAnswer(1, 0.5),
-      getAnswer(2, 0.3),
-      getAnswer(3, 0.2),
-    ]
+    const answers: Answer[] = [getAnswer(1, 0.5), getAnswer(2, 0.3), getAnswer(3, 0.2)]
 
     const sharesToSell = 10
 
@@ -176,8 +153,7 @@ describe('calculateCpmmMultiSumsToOneSale', () => {
 
     const amount = sumBy(newBetResult.takers, (t) => t.amount)
     const sellFees =
-      getFeeTotal(newBetResult.totalFees) +
-      sumBy(otherBetResults, (b) => getFeeTotal(b.totalFees))
+      getFeeTotal(newBetResult.totalFees) + sumBy(otherBetResults, (b) => getFeeTotal(b.totalFees))
     console.log('amount', amount, 'sellFees', sellFees)
     for (let i = 0; i < answers.length; i++) {
       finalAnswerYesShares[i] += sellFees - amount
@@ -189,11 +165,7 @@ describe('calculateCpmmMultiSumsToOneSale', () => {
   })
 
   it('should conserve shares after sell NO', async () => {
-    const answers: Answer[] = [
-      getAnswer(1, 0.5),
-      getAnswer(2, 0.3),
-      getAnswer(3, 0.2),
-    ]
+    const answers: Answer[] = [getAnswer(1, 0.5), getAnswer(2, 0.3), getAnswer(3, 0.2)]
 
     const sharesToSell = 10
 
@@ -222,8 +194,7 @@ describe('calculateCpmmMultiSumsToOneSale', () => {
 
     const amount = sumBy(newBetResult.takers, (t) => t.amount)
     const sellFees =
-      getFeeTotal(newBetResult.totalFees) +
-      sumBy(otherBetResults, (b) => getFeeTotal(b.totalFees))
+      getFeeTotal(newBetResult.totalFees) + sumBy(otherBetResults, (b) => getFeeTotal(b.totalFees))
     for (let i = 0; i < answers.length; i++) {
       finalAnswerYesShares[i] += sellFees - amount
     }
@@ -234,11 +205,7 @@ describe('calculateCpmmMultiSumsToOneSale', () => {
   })
 
   it('should charge sell fee on shares bought YES', async () => {
-    const answers: Answer[] = [
-      getAnswer(1, 0.5),
-      getAnswer(2, 0.3),
-      getAnswer(3, 0.2),
-    ]
+    const answers: Answer[] = [getAnswer(1, 0.5), getAnswer(2, 0.3), getAnswer(3, 0.2)]
 
     const sharesToSell = 10
 
@@ -257,19 +224,14 @@ describe('calculateCpmmMultiSumsToOneSale', () => {
     )
     const { newBetResult, otherBetResults, buyAmount } = result
     const sellFee =
-      getFeeTotal(newBetResult.totalFees) +
-      sumBy(otherBetResults, (b) => getFeeTotal(b.totalFees))
+      getFeeTotal(newBetResult.totalFees) + sumBy(otherBetResults, (b) => getFeeTotal(b.totalFees))
 
     const expectedFee = getTakerFee(sharesToSell, buyAmount / sharesToSell)
     expect(sellFee).toBeCloseTo(expectedFee)
   })
 
   it('should charge sell fee on shares bought NO', async () => {
-    const answers: Answer[] = [
-      getAnswer(1, 0.5),
-      getAnswer(2, 0.3),
-      getAnswer(3, 0.2),
-    ]
+    const answers: Answer[] = [getAnswer(1, 0.5), getAnswer(2, 0.3), getAnswer(3, 0.2)]
 
     const sharesToSell = 10
 
@@ -288,8 +250,7 @@ describe('calculateCpmmMultiSumsToOneSale', () => {
     )
     const { newBetResult, otherBetResults, buyAmount } = result
     const sellFee =
-      getFeeTotal(newBetResult.totalFees) +
-      sumBy(otherBetResults, (b) => getFeeTotal(b.totalFees))
+      getFeeTotal(newBetResult.totalFees) + sumBy(otherBetResults, (b) => getFeeTotal(b.totalFees))
 
     const expectedFee = getTakerFee(sharesToSell, buyAmount / sharesToSell)
     expect(sellFee).toBeCloseTo(expectedFee)
@@ -350,9 +311,7 @@ describe('calculateCpmmMultiArbitrageYesBets', () => {
     }
 
     for (let i = 0; i < answers.length; i++) {
-      expect(
-        Math.abs(afterBuyAnswerYesShares[i] - initialYesShares[i]) < 0.01
-      ).toBeTruthy()
+      expect(Math.abs(afterBuyAnswerYesShares[i] - initialYesShares[i]) < 0.01).toBeTruthy()
     }
 
     // Make sure selling also conserves shares
@@ -373,15 +332,11 @@ describe('calculateCpmmMultiArbitrageYesBets', () => {
       {},
       noFees
     )
-    const afterSaleAnswerYesShares = convertAnswerPoolsToYesPools(
-      saleResults.updatedAnswers
-    )
+    const afterSaleAnswerYesShares = convertAnswerPoolsToYesPools(saleResults.updatedAnswers)
     const preBuyYesShares = answerYesShares.map((a) => a)
 
     for (let i = 0; i < answers.length; i++) {
-      expect(
-        Math.abs(afterSaleAnswerYesShares[i] - preBuyYesShares[i]) < 0.01
-      ).toBeTruthy()
+      expect(Math.abs(afterSaleAnswerYesShares[i] - preBuyYesShares[i]) < 0.01).toBeTruthy()
     }
   })
 
@@ -410,12 +365,7 @@ describe('calculateCpmmMultiArbitrageYesBets', () => {
     const [a0, a1] = answers
     // Create two small NO limit orders on two answers at low limitProb so they match YES takers
     const now = Date.now()
-    const makeLimit = (
-      id: string,
-      answer: Answer,
-      userId: string,
-      orderAmount: number
-    ) => ({
+    const makeLimit = (id: string, answer: Answer, userId: string, orderAmount: number) => ({
       id,
       userId,
       contractId: 'c1',
@@ -441,17 +391,16 @@ describe('calculateCpmmMultiArbitrageYesBets', () => {
     const unfilledBets = [makerA, makerB]
     const balanceByUserId = { makerA: 1e6, makerB: 1e6 }
 
-    const { newBetResults, otherBetResults } =
-      calculateCpmmMultiArbitrageYesBets(
-        answers,
-        answers.slice(0, 3),
-        100,
-        undefined,
-        unfilledBets,
-        balanceByUserId,
-        noFees,
-        'cpmm-multi-1' // pinned: frozen-v1 behavior test
-      )
+    const { newBetResults, otherBetResults } = calculateCpmmMultiArbitrageYesBets(
+      answers,
+      answers.slice(0, 3),
+      100,
+      undefined,
+      unfilledBets,
+      balanceByUserId,
+      noFees,
+      'cpmm-multi-1' // pinned: frozen-v1 behavior test
+    )
 
     const allMakers = [
       ...newBetResults.flatMap((r) => r.makers),
@@ -473,18 +422,11 @@ describe('calculateCpmmMultiArbitrageYesBets', () => {
   // order a round filled was filled again by the next ([40, 40]).
   it('fills a resting order once across multi-sell rounds', async () => {
     // Deep pools, so one round can fill a whole Ṁ40 order.
-    const answers: Answer[] = [
-      getAnswer(0, 0.5),
-      getAnswer(1, 0.3),
-      getAnswer(2, 0.2),
-    ].map((a) => ({ ...a, poolYes: a.poolYes * 100, poolNo: a.poolNo * 100 }))
+    const answers: Answer[] = [getAnswer(0, 0.5), getAnswer(1, 0.3), getAnswer(2, 0.2)].map(
+      (a) => ({ ...a, poolYes: a.poolYes * 100, poolNo: a.poolNo * 100 })
+    )
     const [a0, a1, a2] = answers
-    const order = (
-      id: string,
-      answer: Answer,
-      outcome: 'YES' | 'NO',
-      limitProb: number
-    ) =>
+    const order = (id: string, answer: Answer, outcome: 'YES' | 'NO', limitProb: number) =>
       ({
         id,
         userId: 'maker',
@@ -505,27 +447,21 @@ describe('calculateCpmmMultiArbitrageYesBets', () => {
         isFilled: false,
         isCancelled: false,
         fills: [],
-      } as LimitBet)
+      }) as LimitBet
     // One on an answer being sold, one on an answer that isn't.
-    const orders = [
-      order('onSold', a0, 'YES', 0.49),
-      order('onOther', a2, 'NO', 0.21),
-    ]
+    const orders = [order('onSold', a0, 'YES', 0.49), order('onOther', a2, 'NO', 0.21)]
     const holding = (answer: Answer, shares: number) =>
-      ({ answerId: answer.id, outcome: 'YES', shares } as Bet)
+      ({ answerId: answer.id, outcome: 'YES', shares }) as Bet
 
-    const { newBetResults, otherBetResults } =
-      calculateCpmmMultiArbitrageSellYesEqually(
-        answers,
-        { [a0.id]: [holding(a0, 600)], [a1.id]: [holding(a1, 200)] },
-        orders,
-        { maker: 1e6 },
-        noFees
-      )
-
-    const makers = [...newBetResults, ...otherBetResults].flatMap(
-      (r) => r.makers
+    const { newBetResults, otherBetResults } = calculateCpmmMultiArbitrageSellYesEqually(
+      answers,
+      { [a0.id]: [holding(a0, 600)], [a1.id]: [holding(a1, 200)] },
+      orders,
+      { maker: 1e6 },
+      noFees
     )
+
+    const makers = [...newBetResults, ...otherBetResults].flatMap((r) => r.makers)
     for (const { id, orderAmount } of orders) {
       const filled = sumBy(
         makers.filter((m) => m.bet.id === id),
@@ -567,9 +503,9 @@ describe('calculateCpmmMultiArbitrageYesBets', () => {
         isFilled: false,
         isCancelled: false,
         fills: [],
-      } as LimitBet)
+      }) as LimitBet
     const holding = (answer: Answer) =>
-      ({ answerId: answer.id, outcome: 'YES', shares: 300 } as Bet)
+      ({ answerId: answer.id, outcome: 'YES', shares: 300 }) as Bet
 
     const { otherBetResults } = calculateCpmmMultiArbitrageSellYesEqually(
       answers,
@@ -598,14 +534,12 @@ describe('calculateCpmmMultiArbitrageYesBets', () => {
   // first round, and that leg's proceeds are noise. The sell panel and the
   // server both price through here, so both refuse it.
   it('refuses a multi-sell leg that pays the seller nothing', async () => {
-    const answers: Answer[] = [
-      getAnswer(0, 0.5),
-      getAnswer(1, 0.3),
-      getAnswer(2, 0.2),
-    ].map((a) => ({ ...a, poolYes: a.poolYes * 10, poolNo: a.poolNo * 10 }))
+    const answers: Answer[] = [getAnswer(0, 0.5), getAnswer(1, 0.3), getAnswer(2, 0.2)].map(
+      (a) => ({ ...a, poolYes: a.poolYes * 10, poolNo: a.poolNo * 10 })
+    )
     const [a0, a1] = answers
     const holding = (answer: Answer, shares: number) =>
-      ({ answerId: answer.id, outcome: 'YES', shares } as Bet)
+      ({ answerId: answer.id, outcome: 'YES', shares }) as Bet
     const sell = (dust: number) =>
       calculateCpmmMultiArbitrageSellYesEqually(
         answers,
@@ -618,8 +552,7 @@ describe('calculateCpmmMultiArbitrageYesBets', () => {
     expect(() => sell(1e-13)).toThrow(MultiSellPricingError)
     // Just above the rounding error multi-sell skips, the leg still pays.
     const { newBetResults } = sell(1.01e-8)
-    for (const leg of newBetResults)
-      expect(sumBy(leg.takers, 'amount')).toBeLessThan(0)
+    for (const leg of newBetResults) expect(sumBy(leg.takers, 'amount')).toBeLessThan(0)
   })
 
   // it('should not fill limit orders outside the final price range in multi-bet (BUG)', async () => {
@@ -807,9 +740,7 @@ describe('calculateCpmmMultiArbitrageYesBets', () => {
 // Convert all NO shares into YES shares.
 // E.g. NO shares in answer A will be converted to YES shares in every other answer.
 // Returns an array of YES shares for each answer.
-const convertAnswerPoolsToYesPools = (
-  answers: { poolYes: number; poolNo: number }[]
-) => {
+const convertAnswerPoolsToYesPools = (answers: { poolYes: number; poolNo: number }[]) => {
   return answers.map(
     (a) =>
       a.poolYes +
@@ -920,7 +851,7 @@ const getAnswerWithP = (index: number, p: number, L = 100): Answer =>
     subsidyPool: 0,
     probChanges: { day: 0, week: 0, month: 0 },
     volume: 0,
-  } as Answer)
+  }) as Answer
 
 // Final per-answer prob, matched to each answer by identity (id) — never by
 // array position — and priced with that answer's own p.
@@ -1018,7 +949,7 @@ const getAnswerK = (index: number, prob: number, k: number): Answer =>
     subsidyPool: 0,
     probChanges: { day: 0, week: 0, month: 0 },
     volume: 0,
-  } as Answer)
+  }) as Answer
 
 describe('calculateCpmmMultiArbitrageYesBets — cpmm-multi-2 no transient-overshoot fills', () => {
   const mkMarket = () => [0, 1, 2, 3, 4].map((i) => getAnswerK(i, 0.2, 1000))
@@ -1038,17 +969,13 @@ describe('calculateCpmmMultiArbitrageYesBets — cpmm-multi-2 no transient-overs
     )
     const finalById: Record<string, number> = {}
     for (const a of res.updatedAnswers)
-      finalById[a.id] = getCpmmProbability(
-        { YES: a.poolYes, NO: a.poolNo },
-        a.p
-      )
+      finalById[a.id] = getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p)
     const makers = [
       ...res.newBetResults.flatMap((r) => r.makers),
       ...res.otherBetResults.flatMap((r) => r.makers),
     ]
     const filledById = groupBy(makers, (mk) => mk.bet.id)
-    const filled = (id: string) =>
-      sumBy(filledById[id] ?? [], (mk) => mk.amount)
+    const filled = (id: string) => sumBy(filledById[id] ?? [], (mk) => mk.amount)
     const cost =
       sumBy(res.newBetResults, (r) => sumBy(r.takers, 'amount')) +
       sumBy(res.otherBetResults, (r) => sumBy(r.takers, 'amount'))
@@ -1060,10 +987,7 @@ describe('calculateCpmmMultiArbitrageYesBets — cpmm-multi-2 no transient-overs
 
   it('no-limit: Σp = 1, cost = betAmount, traded answer rises (~0.399)', () => {
     const r = runV2([])
-    expect(sumBy(r.res.updatedAnswers, (a) => r.finalById[a.id])).toBeCloseTo(
-      1,
-      6
-    )
+    expect(sumBy(r.res.updatedAnswers, (a) => r.finalById[a.id])).toBeCloseTo(1, 6)
     expect(r.cost).toBeCloseTo(BET, 3)
     expect(a0Final).toBeGreaterThan(0.2)
     expect(a0Final).toBeCloseTo(0.39942, 2)
@@ -1102,17 +1026,13 @@ describe('calculateCpmmMultiArbitrageYesBets — cpmm-multi-2 no transient-overs
 describe('calculateCpmmMultiArbitrageYesBets — cpmm-multi-2 m>1 basket conserves at resolution', () => {
   // For each candidate winner W, the total resolution payout (traders + LP) given the
   // post-bet pools + recorded trader shares. Must be equal for every W.
-  const payoutByWinner = (
-    res: ReturnType<typeof calculateCpmmMultiArbitrageYesBets>
-  ) => {
+  const payoutByWinner = (res: ReturnType<typeof calculateCpmmMultiArbitrageYesBets>) => {
     const yesShares: Record<string, number> = {}
     const noShares: Record<string, number> = {}
     for (const r of res.newBetResults)
-      yesShares[r.answer.id] =
-        (yesShares[r.answer.id] ?? 0) + sumBy(r.takers, (t) => t.shares)
+      yesShares[r.answer.id] = (yesShares[r.answer.id] ?? 0) + sumBy(r.takers, (t) => t.shares)
     for (const r of res.otherBetResults)
-      noShares[r.answer.id] =
-        (noShares[r.answer.id] ?? 0) + sumBy(r.takers, (t) => t.shares)
+      noShares[r.answer.id] = (noShares[r.answer.id] ?? 0) + sumBy(r.takers, (t) => t.shares)
     const tYes = (a: Answer) => a.poolYes + (yesShares[a.id] ?? 0)
     const tNo = (a: Answer) => a.poolNo + (noShares[a.id] ?? 0)
     return res.updatedAnswers.map(
@@ -1195,11 +1115,7 @@ describe('verifyCpmmMulti2BetResult — cpmm-multi-2 post-hoc verification', () 
       'cpmm-multi-2'
     )
 
-  const verify = (
-    bet: number,
-    res: ReturnType<typeof runV2>,
-    orders: LimitBet[] = []
-  ) =>
+  const verify = (bet: number, res: ReturnType<typeof runV2>, orders: LimitBet[] = []) =>
     verifyCpmmMulti2BetResult(
       bet,
       res.newBetResults,
@@ -1218,9 +1134,7 @@ describe('verifyCpmmMulti2BetResult — cpmm-multi-2 post-hoc verification', () 
     const orders = [getLimitBet('L1', a2[0], 'NO', 'mk', 600, 0.3)]
     const res2 = runV2(a2, [0, 1], 60, orders)
     // positive control: the maker actually filled, so check (d) is exercised, not vacuous
-    expect(res2.newBetResults.flatMap((r) => r.makers).length).toBeGreaterThan(
-      0
-    )
+    expect(res2.newBetResults.flatMap((r) => r.makers).length).toBeGreaterThan(0)
     expect(() => verify(60, res2, orders)).not.toThrow()
 
     // general p (outside GP12a's proven scope — exactly why the verifier exists)
@@ -1288,21 +1202,10 @@ describe('calculateCpmmMultiArbitrageBet — degenerate cpmm-multi-1 pools', () 
   // to fail the way the sell diagnostics and the bet panel recognize, not with
   // a generic invalid-amount error.
   it('fails recognizably rather than with a generic error', () => {
-    const answers = [0.5192, 0.4588, 0.012, 0.012, 0.012].map((prob, i) =>
-      getAnswer(i, prob)
-    )
+    const answers = [0.5192, 0.4588, 0.012, 0.012, 0.012].map((prob, i) => getAnswer(i, prob))
     let caught: unknown
     try {
-      calculateCpmmMultiArbitrageBet(
-        answers,
-        answers[2],
-        'YES',
-        10,
-        undefined,
-        [],
-        {},
-        noFees
-      )
+      calculateCpmmMultiArbitrageBet(answers, answers[2], 'YES', 10, undefined, [], {}, noFees)
     } catch (e) {
       caught = e
     }
@@ -1316,18 +1219,13 @@ describe('calculateCpmmMultiSumsToOneSale — cpmm-multi-2 next to a resting lim
     // answer at 40%. The arbitrage routes the sale through the order, probing
     // share counts too small for the pools to register, whose fee used to come
     // out NaN and fail the sale.
-    const answer = (
-      index: number,
-      poolYes: number,
-      poolNo: number,
-      p: number
-    ) =>
+    const answer = (index: number, poolYes: number, poolNo: number, p: number) =>
       ({
         ...getAnswerWithP(index, p),
         poolYes,
         poolNo,
         prob: getCpmmProbability({ YES: poolYes, NO: poolNo }, p),
-      } as Answer)
+      }) as Answer
     const answers = [
       answer(0, 545.8248322106313, 465.0238064903997, 0.6377645164188687),
       answer(1, 465.02380649039964, 545.824832210631, 0.3622354835811313),
@@ -1368,14 +1266,7 @@ describe('calculateCpmmMultiSumsToOneSale — cpmm-multi-2 next to a resting lim
       } as Answer
     }
     const answers = [answer(0, 0.6), answer(1, 0.4)]
-    const resting = getLimitBet(
-      'resting',
-      answers[1],
-      'NO',
-      'maker',
-      188.684,
-      0.4
-    )
+    const resting = getLimitBet('resting', answers[1], 'NO', 'maker', 188.684, 0.4)
     const { saleValue } = calculateCpmmMultiSumsToOneSale(
       answers,
       answers[0],
@@ -1396,18 +1287,13 @@ describe('calculateCpmmMultiSumsToOneSale — cpmm-multi-2 next to a resting lim
     // inverse's search floor down to 0 and fail the sale.
     const noAt = (poolYes: number, p: number, prob: number) =>
       (prob * (1 - p) * poolYes) / (p * (1 - prob))
-    const answer = (
-      index: number,
-      poolYes: number,
-      poolNo: number,
-      p: number
-    ) =>
+    const answer = (index: number, poolYes: number, poolNo: number, p: number) =>
       ({
         ...getAnswerWithP(index, p),
         poolYes,
         poolNo,
         prob: getCpmmProbability({ YES: poolYes, NO: poolNo }, p),
-      } as Answer)
+      }) as Answer
     const favourite = answer(0, 400, noAt(400, 0.62, 0.69), 0.62)
     const longShot = answer(1, 3434.500000000031, 6869.687037407544, 1e-4)
     const rest = answer(2, 500, noAt(500, 0.3, 0.31 - longShot.prob), 0.3)
@@ -1432,18 +1318,13 @@ describe('calculateCpmmMultiSumsToOneSale — cpmm-multi-2 next to a resting lim
     // with a YES order at 1% on it. Selling NO in another answer buys NO in this
     // one, where the order covers 233 of the 333 shares; pricing the rest at 0
     // left them unbought but paid for, Ṁ99.7 from nowhere.
-    const answer = (
-      index: number,
-      poolYes: number,
-      poolNo: number,
-      p: number
-    ) =>
+    const answer = (index: number, poolYes: number, poolNo: number, p: number) =>
       ({
         ...getAnswerWithP(index, p),
         poolYes,
         poolNo,
         prob: getCpmmProbability({ YES: poolYes, NO: poolNo }, p),
-      } as Answer)
+      }) as Answer
     const answers = [
       answer(0, 4952.7484905759, 3.598175308605255e-16, 0.9689050277972809),
       answer(1, 128.2962645139363, 338.1400228088712, 0.9247365470217482),
@@ -1456,17 +1337,16 @@ describe('calculateCpmmMultiSumsToOneSale — cpmm-multi-2 next to a resting lim
       getLimitBet('yes', answers[0], 'YES', 'maker1', 2.3290731078288283, 0.01),
     ]
     const shares = 1539.2001604704037
-    const { saleValue, newBetResult, otherBetResults } =
-      calculateCpmmMultiSumsToOneSale(
-        answers,
-        answers[2],
-        shares,
-        'NO',
-        undefined,
-        resting,
-        {},
-        noFees
-      )
+    const { saleValue, newBetResult, otherBetResults } = calculateCpmmMultiSumsToOneSale(
+      answers,
+      answers[2],
+      shares,
+      'NO',
+      undefined,
+      resting,
+      {},
+      noFees
+    )
     const pools = new Map(
       [
         [answers[2].id, newBetResult.cpmmState.pool],
@@ -1510,7 +1390,7 @@ describe('calculateCpmmMultiArbitrageBet — a maker short of balance across leg
   const multi2 = () =>
     cpmmMulti2SumToOneCreationPools([0.4, 0.35, 0.25], 1000).map(
       ({ poolYes, poolNo, p, prob }, i) =>
-        ({ ...getAnswerK(i, prob, 1), poolYes, poolNo, p } as Answer)
+        ({ ...getAnswerK(i, prob, 1), poolYes, poolNo, p }) as Answer
     )
   const restingYes = (answers: Answer[]) => [
     getLimitBet('Y1', answers[1], 'YES', 'maker', 500, answers[1].prob),
@@ -1530,23 +1410,15 @@ describe('calculateCpmmMultiArbitrageBet — a maker short of balance across leg
   ) => {
     const { newBetResult, otherBetResults } = result
     const results = [newBetResult, ...otherBetResults]
-    const before = sumBy(answers, (a) =>
-      a.id === winner ? a.poolYes : a.poolNo
-    )
+    const before = sumBy(answers, (a) => (a.id === winner ? a.poolYes : a.poolNo))
     const after =
+      sumBy(results, (r) => (r.answer.id === winner ? r.cpmmState.pool.YES : r.cpmmState.pool.NO)) +
       sumBy(results, (r) =>
-        r.answer.id === winner ? r.cpmmState.pool.YES : r.cpmmState.pool.NO
-      ) +
-      sumBy(results, (r) =>
-        (r.outcome === 'YES') === (r.answer.id === winner)
-          ? sumBy(r.takers, 'shares')
-          : 0
+        (r.outcome === 'YES') === (r.answer.id === winner) ? sumBy(r.takers, 'shares') : 0
       ) +
       sumBy(results, (r) =>
         sumBy(r.makers, (m) =>
-          (m.bet.outcome === 'YES') === (m.bet.answerId === winner)
-            ? m.shares
-            : 0
+          (m.bet.outcome === 'YES') === (m.bet.answerId === winner) ? m.shares : 0
         )
       )
     return after - before
@@ -1582,26 +1454,19 @@ describe('calculateCpmmMultiArbitrageBet — a maker short of balance across leg
     // backed by the shares the other legs bought, net of their own
     // redemption fills, so it cannot exceed the smallest leg.
     const redemption = newBetResult.takers[newBetResult.takers.length - 1]
-    const acquired = otherBetResults.map((r) =>
-      sumBy(r.takers.slice(0, -1), 'shares')
-    )
+    const acquired = otherBetResults.map((r) => sumBy(r.takers.slice(0, -1), 'shares'))
     expect(redemption.matchedBetId).toBeNull()
     expect(redemption.shares).toBeCloseTo(Math.min(...acquired), 6)
 
     // The taker is charged the bet, and every outcome pays out exactly
     // what the taker and the maker put in.
     const results = [newBetResult, ...otherBetResults]
-    expect(sumBy(results, (r) => sumBy(r.takers, 'amount'))).toBeCloseTo(
-      betAmount,
-      6
-    )
+    expect(sumBy(results, (r) => sumBy(r.takers, 'amount'))).toBeCloseTo(betAmount, 6)
     const paidIn = betAmount + sumBy(results, (r) => sumBy(r.makers, 'amount'))
     for (const { id } of answers) {
       expect(payoutIfYes(answers, result, id)).toBeCloseTo(paidIn, 6)
     }
-    const probs = results.map((r) =>
-      getCpmmProbability(r.cpmmState.pool, r.answer.p ?? 0.5)
-    )
+    const probs = results.map((r) => getCpmmProbability(r.cpmmState.pool, r.answer.p ?? 0.5))
     expect(sum(probs)).toBeCloseTo(1, 6)
   }
 

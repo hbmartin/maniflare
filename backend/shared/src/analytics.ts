@@ -60,7 +60,5 @@ export const trackPublicEvent = async (
 ) => {
   const { contractId, commentId, ...data } = eventProperties ?? {}
   recordEvent(eventName, userId, contractId, data)
-  return await tryOrLogError(
-    trackAuditEvent(userId, eventName, contractId, commentId, data)
-  )
+  return await tryOrLogError(trackAuditEvent(userId, eventName, contractId, commentId, data))
 }

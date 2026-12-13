@@ -60,7 +60,7 @@ const makeContract = (answers: Answer[]) =>
     outcomeType: 'MULTIPLE_CHOICE',
     shouldAnswersSumToOne: true,
     answers,
-  } as unknown as MultiContract)
+  }) as unknown as MultiContract
 
 describe('getDefaultGraphedAnswerIds', () => {
   it('picks the likeliest answers, not the first ones in the list', () => {
@@ -92,35 +92,19 @@ describe('getDefaultGraphedAnswerIds', () => {
       makeAnswer('b', 0.4, 1),
       makeAnswer('c', 0.2, 2, { resolution: 'YES' }),
     ]
-    expect(getDefaultGraphedAnswerIds(makeContract(answers), answers)).toEqual([
-      'c',
-      'b',
-      'a',
-    ])
+    expect(getDefaultGraphedAnswerIds(makeContract(answers), answers)).toEqual(['c', 'b', 'a'])
   })
 
   it('chooses only among the candidates it is given', () => {
-    const answers = [
-      makeAnswer('a', 0.5, 0),
-      makeAnswer('b', 0.3, 1),
-      makeAnswer('c', 0.2, 2),
-    ]
+    const answers = [makeAnswer('a', 0.5, 0), makeAnswer('b', 0.3, 1), makeAnswer('c', 0.2, 2)]
     const contract = makeContract(answers)
-    expect(
-      getDefaultGraphedAnswerIds(contract, [answers[2], answers[1]])
-    ).toEqual(['b', 'c'])
+    expect(getDefaultGraphedAnswerIds(contract, [answers[2], answers[1]])).toEqual(['b', 'c'])
     expect(getDefaultGraphedAnswerIds(contract, [])).toEqual([])
   })
 
   it('puts an answer with a broken pool last', () => {
-    const answers = [
-      makeAnswer('broken', 0.5, 0, { poolYes: NaN }),
-      makeAnswer('b', 0.01, 1),
-    ]
-    expect(getDefaultGraphedAnswerIds(makeContract(answers), answers)).toEqual([
-      'b',
-      'broken',
-    ])
+    const answers = [makeAnswer('broken', 0.5, 0, { poolYes: NaN }), makeAnswer('b', 0.01, 1)]
+    expect(getDefaultGraphedAnswerIds(makeContract(answers), answers)).toEqual(['b', 'broken'])
   })
 })
 
@@ -147,29 +131,19 @@ describe('getDefaultGraphedAnswerIds, resolved markets', () => {
   })
 
   it('orders a split payout by share', () => {
-    const answers = [
-      makeAnswer('a', 0.5, 0),
-      makeAnswer('b', 0.3, 1),
-      makeAnswer('c', 0.2, 2),
-    ]
+    const answers = [makeAnswer('a', 0.5, 0), makeAnswer('b', 0.3, 1), makeAnswer('c', 0.2, 2)]
     const contract = {
       ...makeContract(answers),
       resolutions: { c: 70, b: 30 },
     } as unknown as MultiContract
-    expect(getDefaultGraphedAnswerIds(contract, answers)).toEqual([
-      'c',
-      'b',
-      'a',
-    ])
+    expect(getDefaultGraphedAnswerIds(contract, answers)).toEqual(['c', 'b', 'a'])
   })
 })
 
 describe('getDefaultGraphedAnswerIds, payouts before probabilities', () => {
   // Six answers that paid nothing, each at 15% in its pool, and two that
   // shared the payout 99 to 1 from pools at 9.9% and 0.1%.
-  const unpaid = ['u1', 'u2', 'u3', 'u4', 'u5', 'u6'].map((id, i) =>
-    makeAnswer(id, 0.15, i)
-  )
+  const unpaid = ['u1', 'u2', 'u3', 'u4', 'u5', 'u6'].map((id, i) => makeAnswer(id, 0.15, i))
   const big = makeAnswer('big', 0.099, 6)
   const small = makeAnswer('small', 0.001, 7)
   const answers = [...unpaid, big, small]
@@ -205,9 +179,7 @@ describe('getDefaultGraphedAnswerIds, payouts before probabilities', () => {
 describe('getDefaultGraphedAnswerIds, keeping the current lines', () => {
   it('lets a clear leader in, however closely the drawn answers are bunched', () => {
     // Six drawn answers level at 10%, and a seventh that has risen to 40%.
-    const level = ['a', 'b', 'c', 'd', 'e', 'f'].map((id, i) =>
-      makeAnswer(id, 0.1, i)
-    )
+    const level = ['a', 'b', 'c', 'd', 'e', 'f'].map((id, i) => makeAnswer(id, 0.1, i))
     const leader = makeAnswer('leader', 0.4, 6)
     const list = [...level, leader]
     expect(
@@ -222,9 +194,7 @@ describe('getDefaultGraphedAnswerIds, keeping the current lines', () => {
   it('fills free places with the best of the rest, displacing nothing', () => {
     const drawn = ['a', 'b', 'c'].map((id, i) => makeAnswer(id, 0.02, i))
     const risen = ['x', 'y'].map((id, i) => makeAnswer(id, 0.3, i + 3))
-    const rest = ['p', 'q', 'r', 's'].map((id, i) =>
-      makeAnswer(id, 0.021, i + 5)
-    )
+    const rest = ['p', 'q', 'r', 's'].map((id, i) => makeAnswer(id, 0.021, i + 5))
     const list = [...drawn, ...risen, ...rest]
     // Three drawn, six places: x, y and p take the free ones. Nothing left
     // outside leads a drawn answer by more than a point.
@@ -238,9 +208,7 @@ describe('getDefaultGraphedAnswerIds, keeping the current lines', () => {
   })
 
   it('replaces every drawn answer that is clearly outranked, and no other', () => {
-    const drawn = ['a', 'b', 'c', 'd', 'e', 'f'].map((id, i) =>
-      makeAnswer(id, 0.02, i)
-    )
+    const drawn = ['a', 'b', 'c', 'd', 'e', 'f'].map((id, i) => makeAnswer(id, 0.02, i))
     const risen = ['x', 'y'].map((id, i) => makeAnswer(id, 0.3, i + 6))
     const close = makeAnswer('z', 0.025, 8)
     const list = [...drawn, ...risen, close]
@@ -280,38 +248,38 @@ describe('getDefaultGraphedAnswerIds, keeping the current lines', () => {
 
   it('keeps a drawn answer that another has only just passed', () => {
     const list = answers(0.035)
-    expect(
-      getDefaultGraphedAnswerIds(makeContract(list), list, current)
-    ).toEqual(current)
+    expect(getDefaultGraphedAnswerIds(makeContract(list), list, current)).toEqual(current)
   })
 
   it('swaps a drawn answer out once another clearly leads it', () => {
     const list = answers(0.06)
-    expect(
-      getDefaultGraphedAnswerIds(makeContract(list), list, current)
-    ).toEqual(['a', 'b', 'c', 'd', 'e', 'g'])
-  })
-
-  it('drops a drawn answer that is no longer a candidate', () => {
-    const list = answers(0.035)
-    const withoutF = list.filter((a) => a.id !== 'f')
-    expect(
-      getDefaultGraphedAnswerIds(makeContract(list), withoutF, current)
-    ).toEqual(['a', 'b', 'c', 'd', 'e', 'g'])
-  })
-
-  it('never returns more than six, and is stable when fed its own answer', () => {
-    const list = answers(0.035)
-    const contract = makeContract(list)
-    const first = getDefaultGraphedAnswerIds(contract, list, [
+    expect(getDefaultGraphedAnswerIds(makeContract(list), list, current)).toEqual([
       'a',
       'b',
       'c',
       'd',
       'e',
-      'f',
       'g',
     ])
+  })
+
+  it('drops a drawn answer that is no longer a candidate', () => {
+    const list = answers(0.035)
+    const withoutF = list.filter((a) => a.id !== 'f')
+    expect(getDefaultGraphedAnswerIds(makeContract(list), withoutF, current)).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+      'e',
+      'g',
+    ])
+  })
+
+  it('never returns more than six, and is stable when fed its own answer', () => {
+    const list = answers(0.035)
+    const contract = makeContract(list)
+    const first = getDefaultGraphedAnswerIds(contract, list, ['a', 'b', 'c', 'd', 'e', 'f', 'g'])
     expect(first).toHaveLength(MAX_DEFAULT_GRAPHED_ANSWERS)
     expect(getDefaultGraphedAnswerIds(contract, list, first)).toEqual(first)
   })
@@ -323,8 +291,7 @@ describe('getDefaultGraphedAnswerIds, on random markets', () => {
     seed = (seed * 16807) % 2147483647
     return seed / 2147483647
   }
-  const pickSome = <T>(list: T[], chance: number) =>
-    list.filter(() => random() < chance)
+  const pickSome = <T>(list: T[], chance: number) => list.filter(() => random() < chance)
 
   it('keeps its promises whatever the answers, payouts and current lines', () => {
     for (let trial = 0; trial < 3000; trial++) {
@@ -354,17 +321,14 @@ describe('getDefaultGraphedAnswerIds, on random markets', () => {
       const payout = (id: string) => resolutions[id] ?? 0
       const prob = (id: string) => getAnswerProbability(contract, id)
       const clearlyOutranks = (a: string, b: string) =>
-        payout(a) > payout(b) ||
-        (payout(a) === payout(b) && prob(a) > prob(b) + 0.01)
+        payout(a) > payout(b) || (payout(a) === payout(b) && prob(a) > prob(b) + 0.01)
 
       const ids = getDefaultGraphedAnswerIds(contract, candidates, current)
       const candidateIds = candidates.map((a) => a.id)
       const left = candidateIds.filter((id) => !ids.includes(id))
 
       // As many as there are places for, each a candidate, none twice.
-      expect(ids).toHaveLength(
-        Math.min(candidates.length, MAX_DEFAULT_GRAPHED_ANSWERS)
-      )
+      expect(ids).toHaveLength(Math.min(candidates.length, MAX_DEFAULT_GRAPHED_ANSWERS))
       expect(new Set(ids).size).toBe(ids.length)
       expect(ids.every((id) => candidateIds.includes(id))).toBe(true)
 
@@ -377,8 +341,7 @@ describe('getDefaultGraphedAnswerIds, on random markets', () => {
       // every possible choice.
       const beatenBy = candidateIds.map((id) =>
         candidateIds.reduce(
-          (mask, other, i) =>
-            clearlyOutranks(other, id) ? mask | (1 << i) : mask,
+          (mask, other, i) => (clearlyOutranks(other, id) ? mask | (1 << i) : mask),
           0
         )
       )
@@ -397,8 +360,7 @@ describe('getDefaultGraphedAnswerIds, on random markets', () => {
         const leavesNothingBetterOut = beatenBy.every(
           (beaters, i) => !(choice & (1 << i)) || (beaters & ~choice) === 0
         )
-        if (leavesNothingBetterOut)
-          mostKept = Math.max(mostKept, size(choice & drawnNow))
+        if (leavesNothingBetterOut) mostKept = Math.max(mostKept, size(choice & drawnNow))
       }
       expect(ids.filter((id) => current.includes(id))).toHaveLength(mostKept)
 
@@ -408,12 +370,7 @@ describe('getDefaultGraphedAnswerIds, on random markets', () => {
       // With nothing drawn, it is the top of the ranking: payout, then
       // probability, then the order the answers were created in.
       const ranking = [...candidates]
-        .sort(
-          (a, b) =>
-            payout(b.id) - payout(a.id) ||
-            prob(b.id) - prob(a.id) ||
-            a.index - b.index
-        )
+        .sort((a, b) => payout(b.id) - payout(a.id) || prob(b.id) - prob(a.id) || a.index - b.index)
         .map((a) => a.id)
       expect(getDefaultGraphedAnswerIds(contract, candidates)).toEqual(
         ranking.slice(0, MAX_DEFAULT_GRAPHED_ANSWERS)
@@ -501,12 +458,8 @@ describe('getKnownStepValueAt', () => {
   })
 
   it('counts the last covered instant as covered', () => {
-    expect(
-      getKnownStepValueAt([{ points: server, coveredUntil: 50 }], 'a', 50)
-    ).toBe(0.4)
-    expect(
-      getKnownStepValueAt([{ points: server, coveredUntil: 50 }], 'a', 51)
-    ).toBeUndefined()
+    expect(getKnownStepValueAt([{ points: server, coveredUntil: 50 }], 'a', 50)).toBe(0.4)
+    expect(getKnownStepValueAt([{ points: server, coveredUntil: 50 }], 'a', 51)).toBeUndefined()
   })
 })
 
@@ -515,12 +468,9 @@ describe('getWholeHistoryCoverage', () => {
   const lastRow = 5_000_000
 
   it('is the latest bet that came back, for a fetch from before the market opened', () => {
-    expect(
-      getWholeHistoryCoverage(
-        { min: created - 1000, latestBetTime: lastRow },
-        created
-      )
-    ).toBe(lastRow)
+    expect(getWholeHistoryCoverage({ min: created - 1000, latestBetTime: lastRow }, created)).toBe(
+      lastRow
+    )
   })
 
   it('is undefined for a fetch that starts once the market is open', () => {
@@ -530,19 +480,13 @@ describe('getWholeHistoryCoverage', () => {
       getWholeHistoryCoverage({ min: created, latestBetTime: lastRow }, created)
     ).toBeUndefined()
     expect(
-      getWholeHistoryCoverage(
-        { min: created + 5000, latestBetTime: lastRow },
-        created
-      )
+      getWholeHistoryCoverage({ min: created + 5000, latestBetTime: lastRow }, created)
     ).toBeUndefined()
   })
 
   it('is undefined when no bet came back', () => {
     expect(
-      getWholeHistoryCoverage(
-        { min: created - 1000, latestBetTime: undefined },
-        created
-      )
+      getWholeHistoryCoverage({ min: created - 1000, latestBetTime: undefined }, created)
     ).toBeUndefined()
   })
 
@@ -664,9 +608,7 @@ describe('thinPoints', () => {
       { x: 9, y: 0.8 },
       { x: 10, y: 0.7 },
     ]
-    expect(thinPoints(points, 2).map((p) => p.x)).toEqual([
-      1, 2, 3, 5, 6, 8, 9, 10,
-    ])
+    expect(thinPoints(points, 2).map((p) => p.x)).toEqual([1, 2, 3, 5, 6, 8, 9, 10])
   })
 
   it('keeps only points it was given, in the order they were in', () => {
@@ -837,11 +779,7 @@ describe('addLivePoints', () => {
     const quiet = run(150)
     const named = run(150)
     const live = { quiet, named, busy: run(100) }
-    const result = addLivePoints(
-      live,
-      { busy: [{ x: 100, y: 0.5 }], named: [] },
-      100
-    )
+    const result = addLivePoints(live, { busy: [{ x: 100, y: 0.5 }], named: [] }, 100)
     // Both are over the limit. Neither gained a point, so both are as they
     // were, whether or not the additions name them.
     expect(result.quiet).toBe(quiet)
@@ -947,14 +885,8 @@ describe('continueLine', () => {
 
   it('keeps filler that comes before the first live point', () => {
     const thinned = [...points, { x: 25, y: 0.2 }]
-    expect(continueLine(thinned, 20, [{ x: 25, y: 0.3 }])).toEqual([
-      ...thinned,
-      { x: 25, y: 0.3 },
-    ])
-    expect(continueLine(thinned, 20, [{ x: 40, y: 0.3 }])).toEqual([
-      ...thinned,
-      { x: 40, y: 0.3 },
-    ])
+    expect(continueLine(thinned, 20, [{ x: 25, y: 0.3 }])).toEqual([...thinned, { x: 25, y: 0.3 }])
+    expect(continueLine(thinned, 20, [{ x: 40, y: 0.3 }])).toEqual([...thinned, { x: 40, y: 0.3 }])
   })
 
   it('keeps filler at the time of the first live point and drops what is after', () => {
@@ -1003,8 +935,7 @@ describe('getWholeHistoryLines', () => {
     expect(lines.a.latestBetTime).toBe(70)
     expect(lines.b.latestBetTime).toBe(70)
     expect(
-      getWholeHistoryLines({ data, answerIds: ['a'], latestBetTime: undefined })
-        .a.latestBetTime
+      getWholeHistoryLines({ data, answerIds: ['a'], latestBetTime: undefined }).a.latestBetTime
     ).toBeUndefined()
   })
 })
@@ -1024,9 +955,7 @@ describe('withFurtherLines', () => {
 
   it('replaces a line with one from a history that reaches as far', () => {
     const kept = { a: line(50, 0.1) }
-    expect(withFurtherLines(kept, { a: line(60, 0.2) }).a.latestBetTime).toBe(
-      60
-    )
+    expect(withFurtherLines(kept, { a: line(60, 0.2) }).a.latestBetTime).toBe(60)
     const same = line(50, 0.3)
     expect(withFurtherLines(kept, { a: same }).a).toBe(same)
   })
@@ -1055,13 +984,9 @@ describe('withFurtherLines', () => {
   })
 
   it('counts a history with no bets as reaching less far than any with one', () => {
-    expect(withFurtherLines({ a: line(0) }, { a: line(undefined) }).a).toEqual(
-      line(0)
-    )
+    expect(withFurtherLines({ a: line(0) }, { a: line(undefined) }).a).toEqual(line(0))
     const offered = line(0, 0.9)
-    expect(withFurtherLines({ a: line(undefined) }, { a: offered }).a).toBe(
-      offered
-    )
+    expect(withFurtherLines({ a: line(undefined) }, { a: offered }).a).toBe(offered)
     const empty = line(undefined, 0.9)
     expect(withFurtherLines({ a: line(undefined) }, { a: empty }).a).toBe(empty)
   })
@@ -1080,11 +1005,9 @@ describe('withFurtherLines', () => {
     const random = makeRandom(11)
     for (let trial = 0; trial < 200; trial++) {
       const history = (tag: number) => {
-        const latestBetTime =
-          random() < 0.2 ? undefined : Math.floor(random() * 5)
+        const latestBetTime = random() < 0.2 ? undefined : Math.floor(random() * 5)
         const lines: { [id: string]: ReturnType<typeof line> } = {}
-        for (const id of ['a', 'b', 'c'])
-          if (random() < 0.7) lines[id] = line(latestBetTime, tag)
+        for (const id of ['a', 'b', 'c']) if (random() < 0.7) lines[id] = line(latestBetTime, tag)
         return lines
       }
       const first = history(1)
@@ -1095,14 +1018,12 @@ describe('withFurtherLines', () => {
         // Each answer ends with a line from the history that reaches further.
         // Only when the two reach equally far does the order decide.
         const reach = (l?: { latestBetTime: number | undefined }) =>
-          l ? l.latestBetTime ?? -Infinity : undefined
+          l ? (l.latestBetTime ?? -Infinity) : undefined
         expect(reach(oneWay[id])).toBe(reach(otherWay[id]))
         const best = [first[id], second[id]]
           .filter((l) => l !== undefined)
           .map((l) => reach(l) as number)
-        expect(reach(oneWay[id])).toBe(
-          best.length ? Math.max(...best) : undefined
-        )
+        expect(reach(oneWay[id])).toBe(best.length ? Math.max(...best) : undefined)
       }
     }
   })
@@ -1147,12 +1068,7 @@ describe('getWholeHistoryPoints', () => {
 
   it('draws an answer that has no line from its live points alone', () => {
     expect(getWholeHistoryPoints(lines, live).d).toBe(live.d)
-    expect(Object.keys(getWholeHistoryPoints(lines, live)).sort()).toEqual([
-      'a',
-      'b',
-      'c',
-      'd',
-    ])
+    expect(Object.keys(getWholeHistoryPoints(lines, live)).sort()).toEqual(['a', 'b', 'c', 'd'])
   })
 
   it('draws every move once, in order, when history and live feed overlap', () => {
@@ -1238,9 +1154,7 @@ describe('getUncoveredAnswerIds', () => {
   })
 
   it('ignores an answer the market does not have', () => {
-    expect(
-      getUncoveredAnswerIds({ neededIds: ['gone'], knownIds, lines: {} })
-    ).toEqual([])
+    expect(getUncoveredAnswerIds({ neededIds: ['gone'], knownIds, lines: {} })).toEqual([])
   })
 
   it('is not fooled by an answer id that every object answers to', () => {
@@ -1284,45 +1198,29 @@ describe('isBehindLastBet', () => {
   })
 
   it('is false when every line on the chart reaches the last bet known', () => {
-    expect(
-      isBehindLastBet({ lines, answerIds: ['a'], knownLastBetTime: 500 })
-    ).toBe(false)
-    expect(
-      isBehindLastBet({ lines, answerIds: ['a', 'b'], knownLastBetTime: 300 })
-    ).toBe(false)
+    expect(isBehindLastBet({ lines, answerIds: ['a'], knownLastBetTime: 500 })).toBe(false)
+    expect(isBehindLastBet({ lines, answerIds: ['a', 'b'], knownLastBetTime: 300 })).toBe(false)
   })
 
   it('is true when a line on the chart ends before the last bet known', () => {
-    expect(
-      isBehindLastBet({ lines, answerIds: ['a'], knownLastBetTime: 501 })
-    ).toBe(true)
+    expect(isBehindLastBet({ lines, answerIds: ['a'], knownLastBetTime: 501 })).toBe(true)
     // One line from an older history is enough.
-    expect(
-      isBehindLastBet({ lines, answerIds: ['a', 'b'], knownLastBetTime: 500 })
-    ).toBe(true)
+    expect(isBehindLastBet({ lines, answerIds: ['a', 'b'], knownLastBetTime: 500 })).toBe(true)
   })
 
   it('leaves out lines that are not on the chart', () => {
-    expect(
-      isBehindLastBet({ lines, answerIds: ['a'], knownLastBetTime: 400 })
-    ).toBe(false)
+    expect(isBehindLastBet({ lines, answerIds: ['a'], knownLastBetTime: 400 })).toBe(false)
   })
 
   it('does not count an answer that has no line yet', () => {
-    expect(
-      isBehindLastBet({ lines, answerIds: ['new'], knownLastBetTime: 900 })
-    ).toBe(false)
-    expect(
-      isBehindLastBet({ lines: {}, answerIds: ['a'], knownLastBetTime: 900 })
-    ).toBe(false)
+    expect(isBehindLastBet({ lines, answerIds: ['new'], knownLastBetTime: 900 })).toBe(false)
+    expect(isBehindLastBet({ lines: {}, answerIds: ['a'], knownLastBetTime: 900 })).toBe(false)
   })
 
   it('takes a line from a history with no bets as behind the first bet', () => {
     // The page was rendered before anyone bet. The first bet must not be
     // missed for want of an earlier one to measure from.
-    expect(
-      isBehindLastBet({ lines, answerIds: ['empty'], knownLastBetTime: 0 })
-    ).toBe(true)
+    expect(isBehindLastBet({ lines, answerIds: ['empty'], knownLastBetTime: 0 })).toBe(true)
   })
 })
 
@@ -1495,22 +1393,16 @@ describe('withLivePoints', () => {
 
 describe('movedProbability', () => {
   it('counts a row that moved an answer, shares or not', () => {
-    expect(
-      movedProbability({ answerId: 'a', probBefore: 0.4, probAfter: 0.5 })
-    ).toBe(true)
+    expect(movedProbability({ answerId: 'a', probBefore: 0.4, probAfter: 0.5 })).toBe(true)
   })
 
   it('does not count a row that left the probability where it was', () => {
-    expect(
-      movedProbability({ answerId: 'a', probBefore: 0.4, probAfter: 0.4 })
-    ).toBe(false)
+    expect(movedProbability({ answerId: 'a', probBefore: 0.4, probAfter: 0.4 })).toBe(false)
   })
 
   it('does not count a row with no answer or a broken probability', () => {
     expect(movedProbability({ probBefore: 0.4, probAfter: 0.5 })).toBe(false)
-    expect(
-      movedProbability({ answerId: 'a', probBefore: 0.4, probAfter: NaN })
-    ).toBe(false)
+    expect(movedProbability({ answerId: 'a', probBefore: 0.4, probAfter: NaN })).toBe(false)
   })
 })
 
@@ -1518,11 +1410,7 @@ describe('chooseChartPoints', () => {
   const wholeHistory = { a: [{ x: 10, y: 0.1 }] }
   const window = { a: [{ x: 500, y: 0.5 }] }
   const live = { a: [{ x: 990, y: 0.9 }] }
-  const fetched = (
-    min: number,
-    max: number,
-    reachedLastBet: boolean
-  ): FetchedMultiPoints => ({
+  const fetched = (min: number, max: number, reachedLastBet: boolean): FetchedMultiPoints => ({
     min,
     max,
     reachedLastBet,
@@ -1554,9 +1442,7 @@ describe('chooseChartPoints', () => {
   })
 
   it('draws a fetched window that covers the view, with the live bets since', () => {
-    expect(
-      chooseChartPoints({ ...base, zoomed: fetched(399, 900, true) })
-    ).toEqual({
+    expect(chooseChartPoints({ ...base, zoomed: fetched(399, 900, true) })).toEqual({
       a: [
         { x: 500, y: 0.5 },
         { x: 990, y: 0.9 },
@@ -1693,8 +1579,7 @@ describe('the whole history through a session', () => {
     live: { [id: string]: { x: number; y: number }[] }
   ) => {
     let fetched: WholeHistoryLines = {}
-    for (const f of fetches)
-      fetched = withFurtherLines(fetched, getWholeHistoryLines(f))
+    for (const f of fetches) fetched = withFurtherLines(fetched, getWholeHistoryLines(f))
     const lines = withFurtherLines(getWholeHistoryLines(server), fetched)
     return { lines, points: getWholeHistoryPoints(lines, live) }
   }
@@ -1738,26 +1623,20 @@ describe('the whole history through a session', () => {
     expect(points.a.map((p) => p.x)).toEqual([1000, 5000, 6000])
     // The page knows of the bet at 6000, so the lines are behind and the
     // next moment that checks fetches the history again.
-    expect(
-      isBehindLastBet({ lines, answerIds: ['a', 'b'], knownLastBetTime: 6000 })
-    ).toBe(true)
+    expect(isBehindLastBet({ lines, answerIds: ['a', 'b'], knownLastBetTime: 6000 })).toBe(true)
   })
 
   it('draws a refreshed history with each bet once, the missed one included', () => {
     const { lines, points } = drawn(server, [refreshed], live)
     expect(points).toEqual(refreshed.data)
-    expect(
-      isBehindLastBet({ lines, answerIds: ['a', 'b'], knownLastBetTime: 6000 })
-    ).toBe(false)
+    expect(isBehindLastBet({ lines, answerIds: ['a', 'b'], knownLastBetTime: 6000 })).toBe(false)
   })
 
   it('is not set back by an older copy that arrives after', () => {
     const older = { ...server, latestBetTime: 4000, data: { a: [], b: [] } }
     const { points } = drawn(server, [refreshed, older], live)
     expect(points).toEqual(refreshed.data)
-    expect(drawn(server, [older, refreshed], live).points).toEqual(
-      refreshed.data
-    )
+    expect(drawn(server, [older, refreshed], live).points).toEqual(refreshed.data)
   })
 
   it('gives a new answer the line there is for it and keeps the others', () => {
@@ -1784,12 +1663,8 @@ describe('the whole history through a session', () => {
         lines,
       })
     ).toEqual([])
-    expect(
-      isBehindLastBet({ lines, answerIds: ['a'], knownLastBetTime: 6000 })
-    ).toBe(false)
-    expect(
-      isBehindLastBet({ lines, answerIds: ['a', 'c'], knownLastBetTime: 6000 })
-    ).toBe(true)
+    expect(isBehindLastBet({ lines, answerIds: ['a'], knownLastBetTime: 6000 })).toBe(false)
+    expect(isBehindLastBet({ lines, answerIds: ['a', 'c'], knownLastBetTime: 6000 })).toBe(true)
   })
 
   it('catches the first bet of a market rendered before anyone bet', () => {
@@ -1800,9 +1675,7 @@ describe('the whole history through a session', () => {
     }
     const { lines } = drawn(unbet, [], {})
     // Nothing is known of a bet: nothing to fetch.
-    expect(
-      isBehindLastBet({ lines, answerIds: ['a'], knownLastBetTime: undefined })
-    ).toBe(false)
+    expect(isBehindLastBet({ lines, answerIds: ['a'], knownLastBetTime: undefined })).toBe(false)
     // The page's own feed turns up a bet made before it subscribed.
     expect(
       hasUndeliveredBet({
@@ -1812,8 +1685,6 @@ describe('the whole history through a session', () => {
         latestLiveBetTime: undefined,
       })
     ).toBe(true)
-    expect(
-      isBehindLastBet({ lines, answerIds: ['a'], knownLastBetTime: 5500 })
-    ).toBe(true)
+    expect(isBehindLastBet({ lines, answerIds: ['a'], knownLastBetTime: 5500 })).toBe(true)
   })
 })

@@ -22,10 +22,7 @@ export async function expectMainThreadIdle(page: Page, label: string) {
     const before = await taskSeconds()
     await page.waitForTimeout(2000)
     const busy = (await taskSeconds()) - before
-    expect(
-      busy,
-      `${label}: main thread busy ${busy.toFixed(3)} s of 2 s`
-    ).toBeLessThan(0.3)
+    expect(busy, `${label}: main thread busy ${busy.toFixed(3)} s of 2 s`).toBeLessThan(0.3)
   } finally {
     await cdp.detach()
   }
@@ -36,18 +33,11 @@ export async function expectMainThreadIdle(page: Page, label: string) {
  * `loaded`, and then sits idle. Playwright follows redirects and resolves on
  * a 404 or 500, and a sign-in page or an error page sits idle too.
  */
-export async function expectPageIdle(
-  page: Page,
-  path: string,
-  loaded: Locator
-) {
+export async function expectPageIdle(page: Page, path: string, loaded: Locator) {
   const response = await page.goto(path)
   if (!response) throw new Error(`${path} returned no navigation response`)
   expect(response.status(), `${path}: status`).toBe(200)
-  expect(
-    response.request().redirectedFrom(),
-    `${path}: no HTTP redirect`
-  ).toBeNull()
+  expect(response.request().redirectedFrom(), `${path}: no HTTP redirect`).toBeNull()
 
   const expected = new URL(path, response.url())
   const checkLocation = () => {

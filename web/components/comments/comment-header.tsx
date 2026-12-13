@@ -58,8 +58,7 @@ export function FeedCommentHeader(props: {
   isPinned?: boolean
   className?: string
 }) {
-  const { comment, playContract, menuProps, inTimeline, isPinned, className } =
-    props
+  const { comment, playContract, menuProps, inTimeline, isPinned, className } = props
 
   const {
     userUsername,
@@ -162,9 +161,7 @@ export function FeedCommentHeader(props: {
               linkClassName="text-ink-500"
             />
           )}
-          {!inTimeline && isApi && (
-            <InfoTooltip text="Placed via API">🤖</InfoTooltip>
-          )}
+          {!inTimeline && isApi && <InfoTooltip text="Placed via API">🤖</InfoTooltip>}
         </span>
         <Row className="gap-1">
           {!inTimeline && menuProps && (
@@ -243,12 +240,7 @@ export function CommentReplyHeader(props: {
   const { answer: betAnswer } = useAnswer(betAnswerId)
   const { answer: answerToReply } = useAnswer(answerOutcome)
 
-  if (
-    (bettorId || bettorUsername) &&
-    betOutcome &&
-    betAmount !== undefined &&
-    !hideBetHeader
-  ) {
+  if ((bettorId || bettorUsername) && betOutcome && betAmount !== undefined && !hideBetHeader) {
     return (
       <ReplyToBetRow
         bettorId={bettorId}
@@ -315,10 +307,7 @@ export function ReplyToBetRow(props: {
       >
         {!commenterIsBettor && bettorId && (
           <UserHovercard userId={bettorId}>
-            <UserLink
-              short={(isLimitBet || betAnswer) && isMobile}
-              user={user}
-            />
+            <UserLink short={(isLimitBet || betAnswer) && isMobile} user={user} />
           </UserHovercard>
         )}
         {!commenterIsBettor && !bettorId && bettorUsername && (
@@ -337,8 +326,8 @@ export function ReplyToBetRow(props: {
                 ? 'Filled'
                 : 'filled'
               : commenterIsBettor
-              ? 'Opened'
-              : 'opened'}{' '}
+                ? 'Opened'
+                : 'opened'}{' '}
             a
             <span className="text-ink-1000">
               <MoneyDisplay amount={betOrderAmount} />
@@ -432,22 +421,13 @@ function DotMenu(props: {
     <>
       <DropdownMenu
         menuWidth={isMod ? 'w-44' : 'w-36'}
-        buttonContent={
-          <DotsHorizontalIcon
-            className="mt-[0.12rem] h-4 w-4"
-            aria-hidden="true"
-          />
-        }
+        buttonContent={<DotsHorizontalIcon className="mt-[0.12rem] h-4 w-4" aria-hidden="true" />}
         items={buildArray(
           {
             name: 'Copy link',
             icon: <LinkIcon className="h-5 w-5" />,
             onClick: () => {
-              copyLinkToComment(
-                playContract.creatorUsername,
-                playContract.slug,
-                comment.id
-              )
+              copyLinkToComment(playContract.creatorUsername, playContract.slug, comment.id)
             },
           },
           user &&
@@ -489,11 +469,7 @@ function DotMenu(props: {
           },
           (isMod || isContractCreator) && {
             name: comment.hidden ? 'Unhide' : 'Hide',
-            icon: (
-              <EyeOffIcon
-                className={clsx('h-5 w-5', isContractCreator && 'text-red-500')}
-              />
-            ),
+            icon: <EyeOffIcon className={clsx('h-5 w-5', isContractCreator && 'text-red-500')} />,
             modAction: !isContractCreator,
             onClick: async () => {
               const commentPath = `contracts/${playContract.id}/comments/${comment.id}`
@@ -504,10 +480,7 @@ function DotMenu(props: {
                 await api('hide-comment', { commentPath })
               } catch (e: any) {
                 const errorMessage =
-                  e?.message ||
-                  (wasHidden
-                    ? 'Error unhiding comment'
-                    : 'Error hiding comment')
+                  e?.message || (wasHidden ? 'Error unhiding comment' : 'Error hiding comment')
                 toast.error(errorMessage)
                 console.error(e)
                 // undo optimistic update
@@ -518,12 +491,7 @@ function DotMenu(props: {
           (isMod || isContractCreator) && {
             name: comment.pinned ? 'Unpin' : 'Pin',
             icon: (
-              <PiPushPinBold
-                className={clsx(
-                  'h-5 w-5',
-                  isContractCreator && 'text-primary-500'
-                )}
-              />
+              <PiPushPinBold className={clsx('h-5 w-5', isContractCreator && 'text-primary-500')} />
             ),
             modAction: !isContractCreator,
             onClick: async () => {
@@ -535,9 +503,7 @@ function DotMenu(props: {
                 await api('pin-comment', { commentPath })
               } catch (e) {
                 console.error(e)
-                toast.error(
-                  wasPinned ? 'Error pinning comment' : 'Error pinning comment'
-                )
+                toast.error(wasPinned ? 'Error pinning comment' : 'Error pinning comment')
                 // undo optimistic update
                 updateComment({ pinned: wasPinned })
               }
@@ -597,9 +563,7 @@ function DotMenu(props: {
           setShow={setTipping}
           show={tipping}
           groupId={comment.id}
-          defaultMessage={`Tip for comment on ${
-            playContract.question
-          } ${getCommentLink(
+          defaultMessage={`Tip for comment on ${playContract.question} ${getCommentLink(
             playContract.creatorUsername,
             playContract.slug,
             comment.id

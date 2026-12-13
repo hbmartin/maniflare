@@ -10,10 +10,7 @@ import { APIError, APIHandler } from './helpers/endpoint'
 import { getActiveUserBans } from './helpers/rate-limit'
 import { isAdmin, isMod } from 'shared/helpers/auth'
 
-export const editanswercpmm: APIHandler<'edit-answer-cpmm'> = async (
-  props,
-  auth
-) => {
+export const editanswercpmm: APIHandler<'edit-answer-cpmm'> = async (props, auth) => {
   const { contractId, answerId, text, color } = props
 
   const pg = createSupabaseDirectClient()
@@ -28,8 +25,7 @@ export const editanswercpmm: APIHandler<'edit-answer-cpmm'> = async (
   const contract = await getContract(pg, contractId)
   if (!contract) throw new APIError(404, 'Contract not found')
 
-  if (!isMultiCpmm(contract))
-    throw new APIError(403, 'Requires a cpmm multiple choice contract')
+  if (!isMultiCpmm(contract)) throw new APIError(403, 'Requires a cpmm multiple choice contract')
 
   const isModOrAdmin = isAdmin(auth) || isMod(auth)
 
@@ -39,8 +35,7 @@ export const editanswercpmm: APIHandler<'edit-answer-cpmm'> = async (
 
   const answer = await getAnswer(pg, answerId)
   // The checks below are of this market: the answer must be one of its own.
-  if (!answer || answer.contractId !== contractId)
-    throw new APIError(404, 'Answer not found')
+  if (!answer || answer.contractId !== contractId) throw new APIError(404, 'Answer not found')
 
   if (answer.resolution && !isModOrAdmin)
     throw new APIError(403, 'Cannot edit answer that is already resolved')
@@ -51,16 +46,9 @@ export const editanswercpmm: APIHandler<'edit-answer-cpmm'> = async (
     !isModOrAdmin &&
     answer.createdTime < Date.now() - HOUR_MS
   )
-    throw new APIError(
-      403,
-      'Answerer can only edit answer within 1 hour of creation'
-    )
+    throw new APIError(403, 'Answerer can only edit answer within 1 hour of creation')
 
-  if (
-    answer.userId !== auth.uid &&
-    contract.creatorId !== auth.uid &&
-    !isModOrAdmin
-  )
+  if (answer.userId !== auth.uid && contract.creatorId !== auth.uid && !isModOrAdmin)
     throw new APIError(403, 'Contract owner, mod, or answer owner required')
 
   const update = removeUndefinedProps({ text, color })

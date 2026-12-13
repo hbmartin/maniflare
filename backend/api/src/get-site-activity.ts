@@ -10,9 +10,7 @@ import { isValidContractSql } from 'shared/supabase/contracts'
 import { HOUR_MS } from 'common/util/time'
 // todo: personalization based on followed users & topics
 // TODO: maybe run comments by gemini to make sure they're interesting
-export const getSiteActivity: APIHandler<'get-site-activity'> = async (
-  props
-) => {
+export const getSiteActivity: APIHandler<'get-site-activity'> = async (props) => {
   const {
     limit,
     offset = 0,
@@ -30,10 +28,9 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (
 
   let blockedTopicIds = []
   if (blockedGroupSlugs.length > 0) {
-    const blockedTopics = await pg.manyOrNone(
-      `select id from groups where slug in ($1:list)`,
-      [blockedGroupSlugs]
-    )
+    const blockedTopics = await pg.manyOrNone(`select id from groups where slug in ($1:list)`, [
+      blockedGroupSlugs,
+    ])
     blockedTopicIds = blockedTopics.map((t) => t.id)
   }
 
@@ -261,10 +258,7 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (
       : Promise.resolve([]), // Resolve empty array if no contract IDs
   ])
 
-  const replyCounts = mapValues(
-    keyBy(replyCountsResult, 'parent_id'),
-    (c) => c.total_replies
-  )
+  const replyCounts = mapValues(keyBy(replyCountsResult, 'parent_id'), (c) => c.total_replies)
 
   const commentsWithReplyCounts = initialUniqueComments.map((comment) => {
     if (!comment.replyToCommentId) {
@@ -287,12 +281,7 @@ export const getSiteActivity: APIHandler<'get-site-activity'> = async (
   }
 }
 
-function hasContentWithText(
-  content: JSONContent | undefined,
-  texts: string[]
-): boolean {
+function hasContentWithText(content: JSONContent | undefined, texts: string[]): boolean {
   const contentStr = JSON.stringify(content ?? {})
-  return texts.some((text) =>
-    contentStr.toLowerCase().includes(text.toLowerCase())
-  )
+  return texts.some((text) => contentStr.toLowerCase().includes(text.toLowerCase()))
 }

@@ -18,9 +18,10 @@ import { isAdminOrMod } from 'common/user'
 // times; if it still fails, `loadFailed` says so (isFollowing stays
 // undefined: unknown, not false) and `reload` asks once more.
 export function useIsFollowingTopic(groupSlug?: string) {
-  const [isFollowing, setIsFollowing] = usePersistentInMemoryState<
-    boolean | undefined
-  >(undefined, 'is-member-' + groupSlug)
+  const [isFollowing, setIsFollowing] = usePersistentInMemoryState<boolean | undefined>(
+    undefined,
+    'is-member-' + groupSlug
+  )
   const [loadFailed, setLoadFailed] = useState(false)
   const isAuthorized = useIsAuthorized()
   useEffect(() => {
@@ -75,10 +76,7 @@ export function useIsFollowingTopic(groupSlug?: string) {
 // Waits before each retry of the follow-state read, in ms.
 const FOLLOW_STATE_RETRIES = [1500, 5000]
 
-export const useTopicsWithContract = (
-  contractId: string,
-  initial?: Topic[]
-) => {
+export const useTopicsWithContract = (contractId: string, initial?: Topic[]) => {
   const [topics, setTopics] = useState<Topic[]>(initial ?? [])
 
   const addTopic = async (topic: Topic) => {
@@ -106,9 +104,10 @@ export function useNewUserMemberTopicsAndContracts(
     topic: Topic
     contracts: Contract[]
   }
-  const [groups, setGroups] = usePersistentInMemoryState<
-    TopicWithContracts[] | undefined
-  >(undefined, `member-topics-and-contracts-${user?.id ?? ''}`)
+  const [groups, setGroups] = usePersistentInMemoryState<TopicWithContracts[] | undefined>(
+    undefined,
+    `member-topics-and-contracts-${user?.id ?? ''}`
+  )
 
   useEffect(() => {
     if (!groups?.length) setGroups(undefined) // Show loading indicator right after selecting topics
@@ -122,22 +121,14 @@ export function useNewUserMemberTopicsAndContracts(
   return groups
 }
 
-export function useGroupRole(
-  groupId: string | undefined,
-  user: User | null | undefined
-) {
+export function useGroupRole(groupId: string | undefined, user: User | null | undefined) {
   return useGroupRoleInfo(groupId, user).role
 }
 
 // Also returns the user's own role in the topic, so callers can tell when the
 // user only has admin rights because they're a site mod/admin
-export function useGroupRoleInfo(
-  groupId: string | undefined,
-  user: User | null | undefined
-) {
-  const [userRole, setUserRole] = useState<GroupRole | null | undefined>(
-    undefined
-  )
+export function useGroupRoleInfo(groupId: string | undefined, user: User | null | undefined) {
+  const [userRole, setUserRole] = useState<GroupRole | null | undefined>(undefined)
   const isMod = isAdminOrMod(user)
   useEffect(() => {
     getTranslatedMemberRole(groupId, user).then((role) => setUserRole(role))
@@ -166,10 +157,7 @@ export function useGroupFromSlug(groupSlug: string) {
 }
 // Null while loading, and for no slugs.
 export function useListGroupsBySlug(groupSlugs: string[] | undefined) {
-  return useAsyncData(
-    groupSlugs?.length ? groupSlugs : undefined,
-    listGroupsBySlug
-  )
+  return useAsyncData(groupSlugs?.length ? groupSlugs : undefined, listGroupsBySlug)
 }
 
 // The Topics the signed-in User administers or moderates.

@@ -13,11 +13,7 @@ export const validate = <T extends z.ZodTypeAny>(schema: T, val: unknown) => {
       }
     })
     if (issues.length > 0) {
-      log.warn(
-        `Validation issues: ${issues
-          .map((i) => `${i.field}: ${i.error}`)
-          .join(', ')}`
-      )
+      log.warn(`Validation issues: ${issues.map((i) => `${i.field}: ${i.error}`).join(', ')}`)
     }
     throw new APIError(400, 'Error validating request.', issues)
   } else {

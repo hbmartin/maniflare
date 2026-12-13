@@ -23,8 +23,7 @@ export function ContractTopicsList(props: {
   // Only editable because the user is a mod
   modAction?: boolean
 }) {
-  const { canEditTopic, canEdit, topics, addTopic, removeTopic, modAction } =
-    props
+  const { canEditTopic, canEdit, topics, addTopic, removeTopic, modAction } = props
   const user = useUser()
 
   const [error, setError] = useState('')
@@ -72,9 +71,7 @@ export function ContractTopicsList(props: {
                 <button
                   className={clsx(
                     'hover:bg-ink-200 ml-0.5 rounded-full p-0.5 transition-colors',
-                    modAction
-                      ? MOD_ACTION_TEXT_CLASS
-                      : 'text-ink-400 hover:text-ink-700'
+                    modAction ? MOD_ACTION_TEXT_CLASS : 'text-ink-400 hover:text-ink-700'
                   )}
                   onClick={() => {
                     toast.promise(removeTopic(t), {
@@ -107,9 +104,7 @@ export function ContractTopicsList(props: {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={
-                atMax
-                  ? `Limit of ${MAX_GROUPS_PER_MARKET} topics reached`
-                  : 'Search topics...'
+                atMax ? `Limit of ${MAX_GROUPS_PER_MARKET} topics reached` : 'Search topics...'
               }
               className={clsx(
                 'bg-canvas-0 w-full rounded-md border py-2.5 pl-9 pr-4 text-sm shadow-sm transition-colors focus:outline-none focus:ring-1',
@@ -132,9 +127,7 @@ export function ContractTopicsList(props: {
                 <LoadingRow className="w-3/4" />
               </>
             ) : filteredGroups.length === 0 && query.length > 0 ? (
-              <div className="text-ink-400 px-4 py-3 text-sm">
-                No matching topics found
-              </div>
+              <div className="text-ink-400 px-4 py-3 text-sm">No matching topics found</div>
             ) : (
               filteredGroups.map((group) => (
                 <button
@@ -142,13 +135,9 @@ export function ContractTopicsList(props: {
                   className="hover:bg-primary-50 flex flex-shrink-0 items-center justify-between px-4 py-2.5 text-left transition-colors"
                   onClick={() => handleAdd(group)}
                 >
-                  <span className="text-ink-900 truncate text-sm">
-                    {group.name}
-                  </span>
+                  <span className="text-ink-900 truncate text-sm">{group.name}</span>
                   <Row className="flex-shrink-0 items-center gap-2">
-                    <span className="text-ink-400 text-xs">
-                      {group.totalMembers} followers
-                    </span>
+                    <span className="text-ink-400 text-xs">{group.totalMembers} followers</span>
                     {group.privacyStatus !== 'public' && (
                       <span className="text-ink-400">
                         {PRIVACY_STATUS_ITEMS[group.privacyStatus].icon}

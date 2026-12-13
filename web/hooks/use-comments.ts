@@ -10,9 +10,7 @@ export function useNumContractComments(contractId: string) {
 
   useEffect(() => {
     if (contractId) {
-      api('comment-count', { contractId }).then(({ count }) =>
-        setNumComments(count)
-      )
+      api('comment-count', { contractId }).then(({ count }) => setNumComments(count))
     }
   }, [contractId])
 
@@ -20,9 +18,7 @@ export function useNumContractComments(contractId: string) {
 }
 
 export function useCommentsOnContract(contractId: string) {
-  const [comments, setComments] = useState<ContractComment[] | undefined>(
-    undefined
-  )
+  const [comments, setComments] = useState<ContractComment[] | undefined>(undefined)
   useEffect(() => {
     api('comments', { contractId }).then((comments) => {
       setComments(comments)
@@ -33,9 +29,7 @@ export function useCommentsOnContract(contractId: string) {
 
 /** The comment, null if it can't be loaded, undefined while loading or with no id. */
 export function useCommentOnContract(commentId: string | null | undefined) {
-  const [comment, setComment] = useState<ContractComment | undefined | null>(
-    undefined
-  )
+  const [comment, setComment] = useState<ContractComment | undefined | null>(undefined)
   useEffect(() => {
     setComment(undefined)
     if (!commentId) return
@@ -55,9 +49,10 @@ export function useCommentOnContract(commentId: string | null | undefined) {
 }
 
 export const useSubscribeGlobalComments = () => {
-  const [newComments, setNewComments] = usePersistentInMemoryState<
-    ContractComment[]
-  >([], 'global-new-comments')
+  const [newComments, setNewComments] = usePersistentInMemoryState<ContractComment[]>(
+    [],
+    'global-new-comments'
+  )
 
   useApiSubscription({
     topics: [`global/new-comment`],
@@ -73,28 +68,25 @@ export const useSubscribeGlobalComments = () => {
 }
 
 export const useGlobalComments = (limit: number) => {
-  const [comments, setComments] = usePersistentInMemoryState<
-    ContractComment[] | undefined
-  >(undefined, `global-comments-${limit}`)
+  const [comments, setComments] = usePersistentInMemoryState<ContractComment[] | undefined>(
+    undefined,
+    `global-comments-${limit}`
+  )
 
   // The newest public comments.
   useEffect(() => {
-    api('get-site-activity', { types: ['comments'], limit }).then(
-      ({ comments }) => setComments(comments.filter((c) => !c.deleted))
+    api('get-site-activity', { types: ['comments'], limit }).then(({ comments }) =>
+      setComments(comments.filter((c) => !c.deleted))
     )
   }, [limit])
 
   return comments
 }
 
-export const useCommentThreads = (
-  contractId: string,
-  limit: number,
-  disabled: boolean
-) => {
-  const [threads, setThreads] = useState<
-    { parent: ContractComment; replies: ContractComment[] }[]
-  >([])
+export const useCommentThreads = (contractId: string, limit: number, disabled: boolean) => {
+  const [threads, setThreads] = useState<{ parent: ContractComment; replies: ContractComment[] }[]>(
+    []
+  )
   const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(false)
 

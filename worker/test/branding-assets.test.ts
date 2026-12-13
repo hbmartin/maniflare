@@ -1,28 +1,16 @@
-import {
-  createExecutionContext,
-  env,
-  waitOnExecutionContext,
-} from 'cloudflare:test'
+import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
 import { expect, it } from 'vitest'
 
-import {
-  BRANDING_ASSET_PATHS,
-  type BrandingAssetVars,
-} from 'common/instance-branding'
+import { BRANDING_ASSET_PATHS, type BrandingAssetVars } from 'common/instance-branding'
 import type { Env } from 'shared/runtime/env'
 import { createFetchHandler } from '../fetch'
 import { ORIGIN } from './helpers'
 
 const handle = createFetchHandler()
 const imageBytes = (value: string) => new TextEncoder().encode(value)
-const readImage = async (response: Response) =>
-  new Uint8Array(await response.arrayBuffer())
+const readImage = async (response: Response) => new Uint8Array(await response.arrayBuffer())
 
-async function request(
-  path: string,
-  vars: BrandingAssetVars,
-  init?: RequestInit
-) {
+async function request(path: string, vars: BrandingAssetVars, init?: RequestInit) {
   const ctx = createExecutionContext()
   const response = await handle(
     new Request(ORIGIN + path, init),

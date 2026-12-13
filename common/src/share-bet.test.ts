@@ -22,33 +22,27 @@ describe('getBetSharePrice', () => {
     ['away', 'YES', 'Away'],
     ['away', 'NO', 'Home'],
   ])('%s %s shares displayed as YES on %s', (answerId, outcome, answer) => {
-    it.each([1, -1])(
-      'quotes the backed share price for a trade with sign %s',
-      (sign) => {
-        const bet = { answerId, outcome, amount: sign * 30, shares: sign * 100 }
-        expect(versusSide(versus, bet)?.answer.text).toBe(answer)
-        expect(getBetSharePrice(versus, bet, 'average')).toBeCloseTo(0.3)
-        expect(getBetSharePrice(versus, bet, 'limit')).toBeCloseTo(0.3)
-      }
-    )
+    it.each([1, -1])('quotes the backed share price for a trade with sign %s', (sign) => {
+      const bet = { answerId, outcome, amount: sign * 30, shares: sign * 100 }
+      expect(versusSide(versus, bet)?.answer.text).toBe(answer)
+      expect(getBetSharePrice(versus, bet, 'average')).toBeCloseTo(0.3)
+      expect(getBetSharePrice(versus, bet, 'limit')).toBeCloseTo(0.3)
+    })
 
     it.each([
       [0, 0],
       [20, 100],
       [-40, -100],
-    ])(
-      'quotes the backed limit price with %s spent and %s shares filled',
-      (amount, shares) => {
-        const bet = {
-          answerId,
-          outcome,
-          amount,
-          shares,
-          limitProb: outcome === 'YES' ? 0.3 : 0.7,
-        }
-        expect(getBetSharePrice(versus, bet, 'limit')).toBeCloseTo(0.3)
+    ])('quotes the backed limit price with %s spent and %s shares filled', (amount, shares) => {
+      const bet = {
+        answerId,
+        outcome,
+        amount,
+        shares,
+        limitProb: outcome === 'YES' ? 0.3 : 0.7,
       }
-    )
+      expect(getBetSharePrice(versus, bet, 'limit')).toBeCloseTo(0.3)
+    })
   })
 
   it.each(['YES', 'NO'])('keeps non-versus %s share card prices', (outcome) => {
@@ -68,8 +62,6 @@ describe('getBetSharePrice', () => {
   it('keeps the stored answer price when the versus answer is unknown', () => {
     const bet = { answerId: 'missing', outcome: 'NO', amount: 30, shares: 100 }
     expect(getBetSharePrice(versus, bet, 'average')).toBeCloseTo(0.7)
-    expect(getBetSharePrice(versus, { ...bet, limitProb: 0.6 }, 'limit')).toBe(
-      0.6
-    )
+    expect(getBetSharePrice(versus, { ...bet, limitProb: 0.6 }, 'limit')).toBe(0.6)
   })
 })

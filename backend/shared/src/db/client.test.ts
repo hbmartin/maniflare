@@ -53,9 +53,9 @@ describeSqlite('Db over D1', () => {
   let db: Db
 
   beforeEach(() => {
-    sqlite = new (
-      sqliteModule as { DatabaseSync: new (p: string) => SqliteDb }
-    ).DatabaseSync(':memory:')
+    sqlite = new (sqliteModule as { DatabaseSync: new (p: string) => SqliteDb }).DatabaseSync(
+      ':memory:'
+    )
     sqlite.exec(`
       create table users (id text primary key, name text not null, balance real not null default 0, data text);
       create table _assertions (ok integer not null check (ok = 1));
@@ -65,96 +65,56 @@ describeSqlite('Db over D1', () => {
     calls = fake.calls
     db = new Db(fake.d1, {
       decode: (row) =>
-        typeof row.data === 'string'
-          ? { ...row, data: JSON.parse(row.data) }
-          : row,
+        typeof row.data === 'string' ? { ...row, data: JSON.parse(row.data) } : row,
     })
   })
 
   const balanceOf = (id: string) =>
-    Number(
-      sqlite.prepare(`select balance from users where id = '${id}'`).get()
-        .balance
-    )
+    Number(sqlite.prepare(`select balance from users where id = '${id}'`).get().balance)
 
   it('returns rows with pg-promise semantics', async () => {
+    expect(await db.one('select id, data from users where id = $1', ['a'])).toEqual({
+      id: 'a',
+      data: { x: 1 },
+    })
+    expect(await db.oneOrNone('select id from users where id = $1', ['zz'])).toBeNull()
     expect(
-      await db.one('select id, data from users where id = $1', ['a'])
-    ).toEqual({ id: 'a', data: { x: 1 } })
-    expect(
-      await db.oneOrNone('select id from users where id = $1', ['zz'])
-    ).toBeNull()
-    expect(
-      await db.oneOrNone(
-        'select id from users where id = $1',
-        ['zz'],
-        (r) => r?.id ?? 'none'
-      )
+      await db.oneOrNone('select id from users where id = $1', ['zz'], (r) => r?.id ?? 'none')
     ).toBe('none')
     expect(
-      await db.one(
-        'select name from users where id = ${id}',
-        { id: 'b' },
-        (r) => r.name
-      )
+      await db.one('select name from users where id = ${id}', { id: 'b' }, (r) => r.name)
     ).toBe('Bob')
     expect(
-      await db.manyOrNone(
-        'select id from users where id in ($1:list) order by id',
-        [['a', 'b']]
-      )
+      await db.manyOrNone('select id from users where id in ($1:list) order by id', [['a', 'b']])
     ).toEqual([{ id: 'a' }, { id: 'b' }])
-    expect(
-      await db.map(
-        'select id from users order by id',
-        [],
-        (r, i) => `${i}:${r.id}`
-      )
-    ).toEqual(['0:a', '1:b'])
-    expect(
-      await db.none('update users set balance = 0 where id = $1', ['zz'])
-    ).toBeNull()
+    expect(await db.map('select id from users order by id', [], (r, i) => `${i}:${r.id}`)).toEqual([
+      '0:a',
+      '1:b',
+    ])
+    expect(await db.none('update users set balance = 0 where id = $1', ['zz'])).toBeNull()
   })
 
   it('throws QueryResultError like pg-promise', async () => {
-    await expect(
-      db.one('select id from users where id = $1', ['zz'])
-    ).rejects.toBeInstanceOf(QueryResultError)
-    await expect(db.one('select id from users')).rejects.toThrow(
-      'Multiple rows were not expected.'
+    await expect(db.one('select id from users where id = $1', ['zz'])).rejects.toBeInstanceOf(
+      QueryResultError
     )
-    await expect(db.oneOrNone('select id from users')).rejects.toThrow(
-      'Multiple rows'
-    )
-    await expect(db.many('select id from users where 0')).rejects.toThrow(
-      'No data returned'
-    )
-    await expect(db.none('select id from users')).rejects.toThrow(
-      'No return data was expected.'
-    )
-    await expect(db.manyOrNone('select 1; select 2')).rejects.toThrow(
-      'use multi'
-    )
+    await expect(db.one('select id from users')).rejects.toThrow('Multiple rows were not expected.')
+    await expect(db.oneOrNone('select id from users')).rejects.toThrow('Multiple rows')
+    await expect(db.many('select id from users where 0')).rejects.toThrow('No data returned')
+    await expect(db.none('select id from users')).rejects.toThrow('No return data was expected.')
+    await expect(db.manyOrNone('select 1; select 2')).rejects.toThrow('use multi')
   })
 
   it('reports rows changed by a write', async () => {
-    expect(
-      (await db.result('update users set balance = balance + 1')).rowCount
-    ).toBe(2)
-    expect(
-      (await db.result('select id from users where id = $1', ['a'])).rowCount
-    ).toBe(1)
+    expect((await db.result('update users set balance = balance + 1')).rowCount).toBe(2)
+    expect((await db.result('select id from users where id = $1', ['a'])).rowCount).toBe(1)
   })
 
   it('maps constraint errors to Postgres codes', async () => {
-    const err = await db
-      .none(`insert into users (id, name) values ('a', 'Dup')`)
-      .catch((e) => e)
+    const err = await db.none(`insert into users (id, name) values ('a', 'Dup')`).catch((e) => e)
     expect(err).toBeInstanceOf(DbError)
     expect(err.code).toBe('23505')
-    const nul = await db
-      .none(`insert into users (id, name) values ('c', null)`)
-      .catch((e) => e)
+    const nul = await db.none(`insert into users (id, name) values ('c', null)`).catch((e) => e)
     expect(nul.code).toBe('23502')
   })
 
@@ -177,17 +137,9 @@ describeSqlite('Db over D1', () => {
     it('reads immediately, stages writes, commits them in one batch', async () => {
       const callsBefore = calls.length
       const moved = await db.tx(async (tx) => {
-        const from = await tx.one('select balance from users where id = $1', [
-          'a',
-        ])
-        await tx.none('update users set balance = balance - $1 where id = $2', [
-          30,
-          'a',
-        ])
-        await tx.none('update users set balance = balance + $1 where id = $2', [
-          30,
-          'b',
-        ])
+        const from = await tx.one('select balance from users where id = $1', ['a'])
+        await tx.none('update users set balance = balance - $1 where id = $2', [30, 'a'])
+        await tx.none('update users set balance = balance + $1 where id = $2', [30, 'b'])
         expect(balanceOf('a')).toBe(100)
         return from.balance
       })
@@ -218,9 +170,7 @@ describeSqlite('Db over D1', () => {
 
     it('refuses a write whose result is needed', async () => {
       await expect(
-        db.tx(async (tx) =>
-          tx.one(`update users set balance = 0 where id = 'a' returning *`)
-        )
+        db.tx(async (tx) => tx.one(`update users set balance = 0 where id = 'a' returning *`))
       ).rejects.toThrow("can't be staged")
       expect(balanceOf('a')).toBe(100)
     })
@@ -238,10 +188,7 @@ describeSqlite('Db over D1', () => {
     it('aborts the batch when an assertion finds a violation', async () => {
       const spend = (amount: number) =>
         db.tx(async (tx) => {
-          await tx.none(
-            'update users set balance = balance - $1 where id = $2',
-            [amount, 'b']
-          )
+          await tx.none('update users set balance = balance - $1 where id = $2', [amount, 'b'])
           tx.assert('select 1 from users where id = $1 and balance < 0', ['b'])
         })
       await expect(spend(60)).rejects.toMatchObject({ code: '23514' })
@@ -253,9 +200,7 @@ describeSqlite('Db over D1', () => {
     it('joins nested transactions to the outer batch', async () => {
       await db.tx(async (tx) => {
         await tx.none(`update users set balance = 1 where id = 'a'`)
-        await tx.tx(async (inner) =>
-          inner.none(`update users set balance = 2 where id = 'b'`)
-        )
+        await tx.tx(async (inner) => inner.none(`update users set balance = 2 where id = 'b'`))
         expect(balanceOf('a')).toBe(100)
       })
       expect([balanceOf('a'), balanceOf('b')]).toEqual([1, 2])
@@ -283,11 +228,7 @@ describe('statements', () => {
     expect(
       splitStatements(`select ';' as a; -- c; d
         select "x;y" from [t;]; /* ; */ ;; select 'it''s;'`)
-    ).toEqual([
-      `select ';' as a`,
-      `-- c; d\n        select "x;y" from [t;]`,
-      `select 'it''s;'`,
-    ])
+    ).toEqual([`select ';' as a`, `-- c; d\n        select "x;y" from [t;]`, `select 'it''s;'`])
   })
 
   it.each([

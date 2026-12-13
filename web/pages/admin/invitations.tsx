@@ -3,11 +3,7 @@ import { orderBy } from 'lodash'
 
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import { useEvent } from 'client-common/hooks/use-event'
-import {
-  invitationStatus,
-  type Invitation,
-  type InvitationNomination,
-} from 'common/invitation'
+import { invitationStatus, type Invitation, type InvitationNomination } from 'common/invitation'
 import type { Notification } from 'common/notification'
 import { Button } from 'web/components/buttons/button'
 import { AdminNominations } from 'web/components/invitations/admin-nominations'
@@ -36,14 +32,8 @@ import { STARTING_BALANCE } from 'common/economy'
 export default function InvitationsPage() {
   const user = useUser()
   const isAdmin = user?.role === 'admin'
-  const { data, refresh } = useAPIGetter(
-    'admin-invitations',
-    isAdmin ? {} : undefined
-  )
-  const settings = useAPIGetter(
-    'get-invitation-settings',
-    isAdmin ? {} : undefined
-  )
+  const { data, refresh } = useAPIGetter('admin-invitations', isAdmin ? {} : undefined)
+  const settings = useAPIGetter('get-invitation-settings', isAdmin ? {} : undefined)
   const [nominations, setNominations] = useState<InvitationNomination[]>()
   const [nominationsError, setNominationsError] = useState(false)
   const [loadingNominations, setLoadingNominations] = useState(false)
@@ -88,8 +78,7 @@ export default function InvitationsPage() {
     topics: adminId ? [`user-notifications/${adminId}`] : [],
     onBroadcast: ({ data }) => {
       const notification = data.notification as Notification | undefined
-      if (notification?.reason === 'invitation_nominated')
-        void refreshNominations()
+      if (notification?.reason === 'invitation_nominated') void refreshNominations()
     },
   })
 
@@ -129,22 +118,14 @@ export default function InvitationsPage() {
               Could not refresh nominations.
             </p>
           )}
-          {nominations && (
-            <AdminNominations nominations={nominations} onChange={refreshAll} />
-          )}
+          {nominations && <AdminNominations nominations={nominations} onChange={refreshAll} />}
         </Col>
         <AdminInviteForm onInvited={refresh} />
         <Col className="divide-ink-200 divide-y">
           {invitations.map((invitation) => (
-            <InvitationRow
-              key={invitation.id}
-              invitation={invitation}
-              onChange={refresh}
-            />
+            <InvitationRow key={invitation.id} invitation={invitation} onChange={refresh} />
           ))}
-          {data && !invitations.length && (
-            <p className="text-ink-500 py-4">No invitations yet.</p>
-          )}
+          {data && !invitations.length && <p className="text-ink-500 py-4">No invitations yet.</p>}
         </Col>
       </Col>
     </Page>
@@ -216,13 +197,7 @@ function AdminInviteForm(props: { onInvited: () => void }) {
               <option value="admin">Admin</option>
             </select>
           </label>
-          <Button
-            type="submit"
-            size="xl"
-            className="h-12"
-            loading={busy}
-            disabled={!email}
-          >
+          <Button type="submit" size="xl" className="h-12" loading={busy} disabled={!email}>
             Invite
           </Button>
         </div>
@@ -236,10 +211,7 @@ function AdminInviteForm(props: { onInvited: () => void }) {
   )
 }
 
-function InvitationRow(props: {
-  invitation: Invitation
-  onChange: () => void
-}) {
+function InvitationRow(props: { invitation: Invitation; onChange: () => void }) {
   const { invitation, onChange } = props
   const status = invitationStatus(invitation)
   const { busy, message, act } = useRowAction(onChange)
@@ -250,8 +222,7 @@ function InvitationRow(props: {
         <span className="text-ink-900">{invitation.email}</span>
         <span className="text-ink-500 text-xs">
           {status}
-          {invitation.role ? ` · ${invitation.role}` : ''} · Ṁ
-          {invitation.startingMana}
+          {invitation.role ? ` · ${invitation.role}` : ''} · Ṁ{invitation.startingMana}
           {invitation.lastSentTime
             ? ` · sent ${new Date(invitation.lastSentTime).toLocaleString()}`
             : ''}

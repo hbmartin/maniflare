@@ -23,10 +23,7 @@ export const updateMe: APIHandler<'me/update'> = async (props, auth) => {
   const userId = targetUserId ?? auth.uid
   const user = await getUser(userId)
   if (!user)
-    throw new APIError(
-      404,
-      isAdminUpdate ? 'Target user not found' : 'Your account was not found'
-    )
+    throw new APIError(404, isAdminUpdate ? 'Target user not found' : 'Your account was not found')
 
   // If admin update, check admin permissions
   if (isAdminUpdate) {
@@ -49,10 +46,7 @@ export const updateMe: APIHandler<'me/update'> = async (props, auth) => {
     }
     const cleanedUsername = cleanUsername(update.username)
     if (!cleanedUsername) throw new APIError(400, 'Invalid username')
-    if (
-      cleanedUsername !== user.username &&
-      isReservedUsername(cleanedUsername)
-    )
+    if (cleanedUsername !== user.username && isReservedUsername(cleanedUsername))
       throw new APIError(403, 'This username is reserved')
     update.username = cleanedUsername
   }
@@ -73,10 +67,10 @@ export const updateMe: APIHandler<'me/update'> = async (props, auth) => {
         const commentUpdate: Partial<ContractComment> = {
           userAvatarUrl: update.avatarUrl,
         }
-        await tx.none(
-          'update contracts set data = json_patch(data, $1) where creator_id = $2',
-          [contractUpdate, userId]
-        )
+        await tx.none('update contracts set data = json_patch(data, $1) where creator_id = $2', [
+          contractUpdate,
+          userId,
+        ])
         await tx.none(
           'update contract_comments set data = json_patch(data, $1) where user_id = $2',
           [commentUpdate, userId]

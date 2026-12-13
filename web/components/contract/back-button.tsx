@@ -6,11 +6,7 @@ import clsx from 'clsx'
 
 import { isAuthPage } from 'common/auth/auth-pages'
 import { Button, buttonClass, SizeType } from 'web/components/buttons/button'
-import {
-  browserNavigation,
-  historyChangeEvent,
-  recordedPreviousPath,
-} from 'web/lib/back-history'
+import { browserNavigation, historyChangeEvent, recordedPreviousPath } from 'web/lib/back-history'
 
 /**
  * Back to the page before this one, when that is a page of ours. When there
@@ -25,8 +21,7 @@ export function BackButton(props: { className?: string; size?: SizeType }) {
 
   // Can't put this in a useMemo to avoid the page jump else we'll get hydration errors.
   useEffect(() => {
-    const updateMode = () =>
-      setMode(previousPageIsOurs(historyHere()) ? 'back' : 'home')
+    const updateMode = () => setMode(previousPageIsOurs(historyHere()) ? 'back' : 'home')
     const navigation = browserNavigation()
     const events = [historyChangeEvent, 'popstate', 'hashchange', 'pageshow']
     updateMode()
@@ -45,11 +40,7 @@ export function BackButton(props: { className?: string; size?: SizeType }) {
       <Link
         // "/" sends members on to /home.
         href="/"
-        className={clsx(
-          buttonClass(size ?? 'md', 'gray-white'),
-          'rounded',
-          className
-        )}
+        className={clsx(buttonClass(size ?? 'md', 'gray-white'), 'rounded', className)}
       >
         <ArrowLeftIcon className="h-5 w-5" aria-hidden />
         <div className="sr-only">Back to home</div>
@@ -84,13 +75,11 @@ export type HistoryHere = {
 
 /** Whether the tab has an in-app page behind this entry. */
 export function previousPageIsOurs(here: HistoryHere): boolean {
-  const { index, previousUrl, historyLength, recordedPath, referrer, origin } =
-    here
+  const { index, previousUrl, historyLength, recordedPath, referrer, origin } = here
   if (index !== undefined && index >= 0)
     return index > 0 && (!previousUrl || isOurPage(previousUrl, origin))
   if (historyLength <= 1) return false
-  if (recordedPath !== undefined)
-    return !!recordedPath && !isAuthPage(recordedPath)
+  if (recordedPath !== undefined) return !!recordedPath && !isAuthPage(recordedPath)
   return !!referrer && isOurPage(referrer, origin)
 }
 
@@ -106,10 +95,7 @@ const isOurPage = (url: string, origin: string) => {
 function historyHere(): HistoryHere {
   const navigation = browserNavigation()
   const index = navigation?.currentEntry?.index
-  const previous =
-    index !== undefined && index > 0
-      ? navigation?.entries?.()[index - 1]
-      : undefined
+  const previous = index !== undefined && index > 0 ? navigation?.entries?.()[index - 1] : undefined
   return {
     index,
     previousUrl: previous?.url ?? undefined,

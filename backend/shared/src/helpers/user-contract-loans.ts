@@ -42,9 +42,7 @@ export const getLoanTrackingForContract = async (
   )
 }
 
-export const upsertLoanTrackingQuery = (
-  rows: Omit<LoanTrackingRow, 'id'>[]
-): string => {
+export const upsertLoanTrackingQuery = (rows: Omit<LoanTrackingRow, 'id'>[]): string => {
   if (rows.length === 0) return NO_OP_SQL
 
   return chunkedSql(
@@ -86,10 +84,7 @@ export type LoanDelta = {
  * racing loans record the debt once, and a loan racing a sell can restore
  * shares that were just sold.
  */
-export const incrementLoanFieldsQuery = (
-  userId: string,
-  deltas: LoanDelta[]
-): string => {
+export const incrementLoanFieldsQuery = (userId: string, deltas: LoanDelta[]): string => {
   // UPDATE ... FROM applies at most one source row per target, so merge
   // duplicate keys rather than silently dropping all but one.
   const merged = new Map<string, Required<LoanDelta>>()
@@ -105,25 +100,17 @@ export const incrementLoanFieldsQuery = (
     existing.marginLoanDelta += d.marginLoanDelta ?? 0
     merged.set(key, existing)
   }
-  const rows = [...merged.values()].filter(
-    (d) => d.loanDelta !== 0 || d.marginLoanDelta !== 0
-  )
+  const rows = [...merged.values()].filter((d) => d.loanDelta !== 0 || d.marginLoanDelta !== 0)
   if (rows.length === 0) return NO_OP_SQL
 
   const values = rows.map((d) =>
-    pgp.as.format('($1, $2, $3, $4)', [
-      d.contractId,
-      d.answerId,
-      d.loanDelta,
-      d.marginLoanDelta,
-    ])
+    pgp.as.format('($1, $2, $3, $4)', [d.contractId, d.answerId, d.loanDelta, d.marginLoanDelta])
   )
 
   // SET expressions all see the pre-update row, so the column and data
   // mirror get the same value.
   const loan = 'max(0, coalesce(user_contract_metrics.loan, 0) + v.loan_delta)'
-  const marginLoan =
-    'max(0, coalesce(user_contract_metrics.margin_loan, 0) + v.margin_loan_delta)'
+  const marginLoan = 'max(0, coalesce(user_contract_metrics.margin_loan, 0) + v.margin_loan_delta)'
   return chunkedSql(
     'WITH v(contract_id, answer_id, loan_delta, margin_loan_delta) AS (VALUES ',
     values,
@@ -156,8 +143,8 @@ export const accrueLoanTrackingQuery = (
   now: number
 ): string => {
   if (keys.length === 0) return NO_OP_SQL
-  const values = uniqBy(keys, (k) => `${k.contractId}-${k.answerId ?? ''}`).map(
-    (k) => pgp.as.format('($1, $2)', [k.contractId, k.answerId ?? null])
+  const values = uniqBy(keys, (k) => `${k.contractId}-${k.answerId ?? ''}`).map((k) =>
+    pgp.as.format('($1, $2)', [k.contractId, k.answerId ?? null])
   )
 
   // `where true` keeps SQLite from reading the upsert's ON as a join's.

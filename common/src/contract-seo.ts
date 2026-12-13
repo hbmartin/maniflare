@@ -16,29 +16,20 @@ export function getSeoDescription(contract: Contract) {
   const prefix = resolution
     ? `Resolved ${getResolvedValue(contract) || resolution}. `
     : contract.outcomeType === 'BINARY'
-    ? `${formatPercent(getDisplayProbability(contract))} chance. `
-    : contract.outcomeType === 'PSEUDO_NUMERIC'
-    ? `${getFormattedMappedValue(
-        contract,
-        getDisplayProbability(contract)
-      )} expected. `
-    : ''
+      ? `${formatPercent(getDisplayProbability(contract))} chance. `
+      : contract.outcomeType === 'PSEUDO_NUMERIC'
+        ? `${getFormattedMappedValue(contract, getDisplayProbability(contract))} expected. `
+        : ''
 
   return (prefix + PLAY_MONEY_BLURB + ' ' + stringDesc).trim()
 }
 
 function getResolvedValue(contract: Contract) {
   if (contract.resolution === 'MKT') {
-    if (
-      contract.outcomeType === 'BINARY' &&
-      contract.resolutionProbability != undefined
-    ) {
+    if (contract.outcomeType === 'BINARY' && contract.resolutionProbability != undefined) {
       return formatPercent(contract.resolutionProbability)
     }
-    if (
-      contract.outcomeType === 'PSEUDO_NUMERIC' &&
-      contract.resolutionValue != undefined
-    ) {
+    if (contract.outcomeType === 'PSEUDO_NUMERIC' && contract.resolutionValue != undefined) {
       return contract.resolutionValue
     }
   }

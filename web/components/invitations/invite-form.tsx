@@ -23,14 +23,11 @@ export function InviteForm(props: {
   onInvited: () => void
   onModeChange: () => Promise<void>
 }) {
-  const { mode, startingMana, email, onEmailChange, onInvited, onModeChange } =
-    props
+  const { mode, startingMana, email, onEmailChange, onInvited, onModeChange } = props
   const nominate = mode === 'nominate'
   const amount =
     ENV_CONFIG.moneyMoniker +
-    numberFormat(undefined, { maximumSignificantDigits: 17 }).format(
-      startingMana
-    )
+    numberFormat(undefined, { maximumSignificantDigits: 17 }).format(startingMana)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string>()
 
@@ -57,13 +54,12 @@ export function InviteForm(props: {
         when
           ? `You can invite ${email.trim()} again at ${when}.`
           : err instanceof Error
-          ? err.message
-          : 'Could not invite'
+            ? err.message
+            : 'Could not invite'
       )
       if (
         err instanceof APIError &&
-        (err.details as { invitationModeChanged?: boolean } | undefined)
-          ?.invitationModeChanged
+        (err.details as { invitationModeChanged?: boolean } | undefined)?.invitationModeChanged
       ) {
         await onModeChange()
       }
@@ -91,13 +87,7 @@ export function InviteForm(props: {
               onChange={(e) => onEmailChange(e.target.value)}
             />
           </label>
-          <Button
-            type="submit"
-            size="xl"
-            className="h-12"
-            loading={busy}
-            disabled={!email}
-          >
+          <Button type="submit" size="xl" className="h-12" loading={busy} disabled={!email}>
             {nominate ? 'Nominate' : 'Invite'}
           </Button>
         </Row>

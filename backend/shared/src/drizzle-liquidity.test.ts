@@ -69,9 +69,7 @@ const at = (prob: number): DrizzlePriceCheck => ({
   unbroken: true,
   referenceProbs: [prob],
 })
-const snapshot = (
-  over: Partial<DrizzlePriceSnapshot>
-): DrizzlePriceSnapshot => ({
+const snapshot = (over: Partial<DrizzlePriceSnapshot>): DrizzlePriceSnapshot => ({
   answers: {},
   answerAddedInWindow: false,
   ...over,
@@ -86,12 +84,7 @@ const binary = (id: string, prob: number, subsidyPool: number) => ({
   subsidyPool,
   uniqueBettorCount: 10,
 })
-const answer = (
-  id: string,
-  contractId: string,
-  prob: number,
-  subsidyPool = 0
-) =>
+const answer = (id: string, contractId: string, prob: number, subsidyPool = 0) =>
   ({
     id,
     contractId,
@@ -101,7 +94,7 @@ const answer = (
     p: 0.5,
     prob,
     subsidyPool,
-  } as unknown as Answer)
+  }) as unknown as Answer
 const multi = (
   id: string,
   sumsToOne: boolean,
@@ -134,8 +127,7 @@ const tx = {
     throw new Error(`unexpected: ${sql}`)
   }),
   one: vi.fn(async (sql: string, params: unknown[]) => {
-    if (sql.includes('as units'))
-      return { units: unitsRows[params[0] as string] ? 1 : 0 }
+    if (sql.includes('as units')) return { units: unitsRows[params[0] as string] ? 1 : 0 }
     throw new Error(`unexpected: ${sql}`)
   }),
   manyOrNone: vi.fn(async (_sql: string, _params: unknown[]) => []),
@@ -167,10 +159,7 @@ beforeEach(() => {
   )
   mocked(getAnswer).mockImplementation((async (_tx: unknown, id: string) =>
     pendingAnswers.find((a) => a.id === id)) as never)
-  mocked(getDrizzlePriceSnapshot).mockImplementation((async (
-    _pg: unknown,
-    id: string
-  ) => {
+  mocked(getDrizzlePriceSnapshot).mockImplementation((async (_pg: unknown, id: string) => {
     const found = snapshots[id]
     if (found instanceof Error) throw found
     return found
@@ -200,8 +189,7 @@ const contractWrites = () =>
       return { id, update }
     })
 // What the drizzle of answers' own pending wrote: one answer a write.
-const answerWrites = () =>
-  mocked(updateAnswers).mock.calls.map(([, , [update]]) => update)
+const answerWrites = () => mocked(updateAnswers).mock.calls.map(([, , [update]]) => update)
 
 describe("the drizzle of a market's pending liquidity", () => {
   it('goes in where the price is where it has been', async () => {
@@ -215,9 +203,10 @@ describe("the drizzle of a market's pending liquidity", () => {
     expect(id).toBe('b')
     expect(update.subsidyPool).toBeCloseTo(85, 9)
     expect(update.pool).toEqual({ YES: 615, NO: 415 })
-    expect(
-      getCpmmProbability(update.pool ?? { YES: 0, NO: 0 }, update.p ?? NaN)
-    ).toBeCloseTo(0.4, 12)
+    expect(getCpmmProbability(update.pool ?? { YES: 0, NO: 0 }, update.p ?? NaN)).toBeCloseTo(
+      0.4,
+      12
+    )
     expect(logged('markets and answers pending')).toBe(false)
     expect(logged('left the subsidy')).toBe(false)
   })
@@ -376,23 +365,14 @@ describe("the drizzle of a market's pending liquidity", () => {
     snapshots.n = snapshot({ answers: { i1: at(0.3) } })
     let clock = 1_000_000
     vi.spyOn(performance, 'now').mockImplementation(() => clock)
-    mocked(getDrizzlePriceSnapshot).mockImplementation((async (
-      _pg: unknown,
-      id: string
-    ) => {
+    mocked(getDrizzlePriceSnapshot).mockImplementation((async (_pg: unknown, id: string) => {
       clock += 3000
       return snapshots[id]
     }) as never)
     await drizzleLiquidity()
     expect(updateAnswers).not.toHaveBeenCalled()
-    expect(
-      logged('left the subsidy of m pending: a check that took too long')
-    ).toBe(true)
-    expect(
-      logged(
-        'left the subsidy of answer i1 pending: a check that took too long'
-      )
-    ).toBe(true)
+    expect(logged('left the subsidy of m pending: a check that took too long')).toBe(true)
+    expect(logged('left the subsidy of answer i1 pending: a check that took too long')).toBe(true)
   })
 
   it('measures against the part that goes into pools, where an answer keeps its share pending', async () => {
@@ -492,8 +472,7 @@ describe("the drizzle of an answer's own pending liquidity", () => {
 
     // A check for each answer, of that answer alone, on its transaction.
     expect(getDrizzlePriceSnapshot).toHaveBeenCalledTimes(2)
-    for (const [client] of mocked(getDrizzlePriceSnapshot).mock.calls)
-      expect(client).toBe(tx)
+    for (const [client] of mocked(getDrizzlePriceSnapshot).mock.calls) expect(client).toBe(tx)
     expect(
       mocked(getDrizzlePriceSnapshot)
         .mock.calls.map(([, contractId, answerId]) => [contractId, answerId])
@@ -506,8 +485,7 @@ describe("the drizzle of an answer's own pending liquidity", () => {
     const checks = callOrder(getDrizzlePriceSnapshot)
     const writes = callOrder(updateAnswers)
     expect(writes).toHaveLength(2)
-    for (const [client] of mocked(updateAnswers).mock.calls)
-      expect(client).toBe(tx)
+    for (const [client] of mocked(updateAnswers).mock.calls) expect(client).toBe(tx)
     // Each answer: read, then check, then write.
     expect(Math.min(...reads)).toBeLessThan(Math.min(...checks))
     expect(Math.min(...checks)).toBeLessThan(Math.min(...writes))
@@ -624,9 +602,7 @@ describe("the drizzle of a market's pending liquidity, past the magnitude limit 
     // Staged in the transaction, and announced after it.
     expect(mocked(updateData).mock.calls[0][0]).toBe(tx)
     expect(broadcastUpdatedContract).toHaveBeenCalledTimes(1)
-    expect(callOrder(committed)[0]).toBeLessThan(
-      callOrder(broadcastUpdatedContract)[0]
-    )
+    expect(callOrder(committed)[0]).toBeLessThan(callOrder(broadcastUpdatedContract)[0])
     expect(mocked(broadcastUpdatedContract).mock.calls[0][1]).toMatchObject({
       id: 'b',
       subsidyPool: expect.closeTo(85, 9),
@@ -645,9 +621,7 @@ describe("the drizzle of a market's pending liquidity, at the magnitude limit", 
     expect(logged('too large')).toBe(true)
     // An answer's pool, the same.
     markets.b = binary('b', 0.5, 0)
-    pendingAnswers = [
-      { ...answer('a', 'b', 0.5, 1e8), poolYes: 9.95e8, poolNo: 9.95e8 },
-    ]
+    pendingAnswers = [{ ...answer('a', 'b', 0.5, 1e8), poolYes: 9.95e8, poolNo: 9.95e8 }]
     snapshots.b = snapshot({ answers: { a: at(0.5) } })
     vi.clearAllMocks()
     await drizzleLiquidity()
@@ -662,24 +636,14 @@ describe("the drizzle of an independent market's pending liquidity, at the magni
     // Ṁ999,999,999 of its own: the run would put its share there as
     // pending, past the limit, which that answer's own drizzle would then
     // refuse for ever.
-    markets.m = multi(
-      'm',
-      false,
-      [answer('a', 'm', 0.5), answer('b', 'm', 0.995, 999999999)],
-      100
-    )
+    markets.m = multi('m', false, [answer('a', 'm', 0.5), answer('b', 'm', 0.995, 999999999)], 100)
     snapshots.m = snapshot({ answers: { a: at(0.5), b: at(0.995) } })
     await drizzleLiquidity()
     expect(updateAnswers).not.toHaveBeenCalled()
     expect(contractWrites()).toEqual([])
     expect(logged('too large')).toBe(true)
     // Within it, the run goes as before.
-    markets.m = multi(
-      'm',
-      false,
-      [answer('a', 'm', 0.5), answer('b', 'm', 0.995, 1000)],
-      100
-    )
+    markets.m = multi('m', false, [answer('a', 'm', 0.5), answer('b', 'm', 0.995, 1000)], 100)
     vi.clearAllMocks()
     await drizzleLiquidity()
     expect(contractWrites()).toHaveLength(1)
@@ -693,10 +657,7 @@ describe("the drizzle of an independent market's pending liquidity, at the magni
     markets.m = multi(
       'm',
       false,
-      [
-        answer('a', 'm', 0.5),
-        { ...answer('b', 'm', 0.995), poolYes: 1e9, poolNo: 1e9, p: 0.995 },
-      ],
+      [answer('a', 'm', 0.5), { ...answer('b', 'm', 0.995), poolYes: 1e9, poolNo: 1e9, p: 0.995 }],
       100
     )
     snapshots.m = snapshot({ answers: { a: at(0.5), b: at(0.995) } })
@@ -707,10 +668,10 @@ describe("the drizzle of an independent market's pending liquidity, at the magni
     expect(updates.map((u) => u.id)).toEqual(['a'])
     expect(updates[0].poolYes).toBeCloseTo(507.5, 9)
     // Its share on its pending, as read and added to.
-    expect(tx.none).toHaveBeenCalledWith(
-      'update answers set subsidy_pool = $1 where id = $2',
-      [7.5, 'b']
-    )
+    expect(tx.none).toHaveBeenCalledWith('update answers set subsidy_pool = $1 where id = $2', [
+      7.5,
+      'b',
+    ])
     expect(contractWrites()).toEqual([{ id: 'm', update: { subsidyPool: 85 } }])
   })
 })

@@ -30,11 +30,7 @@ export default function FeedContractCardDescription(props: {
   }, [contract.description])
   return (
     <div className="relative text-sm">
-      <div
-        ref={contentRef}
-        className={`overflow-hidden`}
-        style={{ maxHeight: `${maxHeight}px` }}
-      >
+      <div ref={contentRef} className={`overflow-hidden`} style={{ maxHeight: `${maxHeight}px` }}>
         <Spacer h={2} className="hidden sm:inline-block" />
         <Content size={'md'} content={contract.description} />
       </div>

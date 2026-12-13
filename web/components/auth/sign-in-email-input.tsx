@@ -1,10 +1,7 @@
 import styles from './sign-in-controls.module.css'
 
 // Adapted from GodUI Magic Input. See sign-in-controls.LICENSE.md.
-export function SignInEmailInput(props: {
-  value: string
-  onChange: (value: string) => void
-}) {
+export function SignInEmailInput(props: { value: string; onChange: (value: string) => void }) {
   const { value, onChange } = props
   return (
     <div className="text-ink-700 flex flex-col gap-1 text-sm">

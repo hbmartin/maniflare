@@ -16,10 +16,7 @@ export function isAuthPage(path: string) {
 
 function normalizedPathname(path: string) {
   try {
-    return new URL(path, 'https://maniflare.invalid').pathname.replace(
-      /\/+$/,
-      ''
-    )
+    return new URL(path, 'https://maniflare.invalid').pathname.replace(/\/+$/, '')
   } catch {
     return undefined
   }
@@ -34,9 +31,7 @@ export function safeNext(next: unknown) {
 export const signInPath = (next?: unknown) => withNext(SIGN_IN_PATH, next)
 
 /** The sign-in redirect for a protected page requested without a cookie. */
-export function signInPathForPage(
-  url: Pick<URL, 'pathname' | 'search' | 'searchParams'>
-) {
+export function signInPathForPage(url: Pick<URL, 'pathname' | 'search' | 'searchParams'>) {
   if (normalizedPathname(url.pathname) === ONBOARDING_PATH) {
     const destinations = url.searchParams.getAll('next')
     return signInPath(destinations.length === 1 ? destinations[0] : undefined)
@@ -45,8 +40,7 @@ export function signInPathForPage(
 }
 
 /** Onboarding, to go on to `next` once the invitee has a username. */
-export const onboardingPath = (next?: unknown) =>
-  withNext(ONBOARDING_PATH, next)
+export const onboardingPath = (next?: unknown) => withNext(ONBOARDING_PATH, next)
 
 // Home is where a visitor goes anyway, so it isn't spelled out.
 const withNext = (page: string, next: unknown) => {

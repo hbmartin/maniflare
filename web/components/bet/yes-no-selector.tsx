@@ -42,8 +42,7 @@ export function YesNoSelector(props: {
         )}
         disabled={disabled}
       >
-        {includeWordBet ? capitalize(TRADE_TERM) : ''}{' '}
-        {yesLabel ? yesLabel : 'YES'}
+        {includeWordBet ? capitalize(TRADE_TERM) : ''} {yesLabel ? yesLabel : 'YES'}
         <ArrowUpIcon className="ml-1 h-4 w-4" />
       </Button>
 
@@ -58,8 +57,7 @@ export function YesNoSelector(props: {
         )}
         disabled={disabled}
       >
-        {includeWordBet ? capitalize(TRADE_TERM) : ''}{' '}
-        {noLabel ? noLabel : 'NO'}
+        {includeWordBet ? capitalize(TRADE_TERM) : ''} {noLabel ? noLabel : 'NO'}
         <ArrowDownIcon className="ml-1 h-4 w-4" />
       </Button>
     </Row>

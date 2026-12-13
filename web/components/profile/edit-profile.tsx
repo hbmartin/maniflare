@@ -45,9 +45,7 @@ export function EditUserField(props: {
   )
 }
 
-export const EditProfile = (props: {
-  auth: { user: User; privateUser: PrivateUser }
-}) => {
+export const EditProfile = (props: { auth: { user: User; privateUser: PrivateUser } }) => {
   const { privateUser } = props.auth
   const user = useUser() ?? props.auth.user
   const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl || '')
@@ -63,12 +61,10 @@ export const EditProfile = (props: {
     const updates: { [key: string]: string } = {}
 
     if (bio.trim() !== (user.bio || '').trim()) updates.bio = bio.trim()
-    if (website.trim() !== (user.website || '').trim())
-      updates.website = website.trim()
+    if (website.trim() !== (user.website || '').trim()) updates.website = website.trim()
     if (twitterHandle.trim() !== (user.twitterHandle || '').trim())
       updates.twitterHandle = twitterHandle.trim()
-    if (username.trim() !== (user.username || '').trim())
-      updates.username = username.trim()
+    if (username.trim() !== (user.username || '').trim()) updates.username = username.trim()
     return updates
   }, [bio, website, twitterHandle, username, user])
   const updates = getUpdates()
@@ -104,9 +100,7 @@ export const EditProfile = (props: {
 
     // Prevent GIF uploads (potentially animated)
     if (file.type === 'image/gif' || file.name.toLowerCase().match(/\.gif$/)) {
-      alert(
-        'GIF files are not allowed for profile pictures as they may contain animations.'
-      )
+      alert('GIF files are not allowed for profile pictures as they may contain animations.')
       return
     }
 

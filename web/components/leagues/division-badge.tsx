@@ -97,17 +97,12 @@ export function DivisionBadge(props: {
       >
         {division}
       </div>
-      {showName && (
-        <span className={clsx(textSizeClasses[size], style.text)}>{name}</span>
-      )}
+      {showName && <span className={clsx(textSizeClasses[size], style.text)}>{name}</span>}
     </Col>
   )
 }
 
-export function DivisionBadgeInline(props: {
-  division: number
-  className?: string
-}) {
+export function DivisionBadgeInline(props: { division: number; className?: string }) {
   const { division, className } = props
   const style = DIVISION_STYLES[division] ?? DIVISION_STYLES[1]
   const name = DIVISION_NAMES[division] ?? 'Unknown'
@@ -150,10 +145,7 @@ export function getRankZoneStyles(
     }
   }
   // Cap demotion so it never overlaps with promotion zone in small cohorts
-  const cappedDemotion = Math.max(
-    0,
-    Math.min(demotionCount, totalUsers - promotionCount)
-  )
+  const cappedDemotion = Math.max(0, Math.min(demotionCount, totalUsers - promotionCount))
   if (cappedDemotion > 0 && rank > totalUsers - cappedDemotion) {
     return {
       zone: 'demote',

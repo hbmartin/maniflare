@@ -24,11 +24,7 @@ import { track } from 'web/lib/service/analytics'
 import { useImmediateTouchSensor } from 'web/hooks/use-immediate-touch-sensor'
 
 // On touch, swiping a card drags it right away instead of scrolling the page
-const DRAG_SENSORS = [
-  useMouseSensor,
-  useKeyboardSensor,
-  useImmediateTouchSensor,
-]
+const DRAG_SENSORS = [useMouseSensor, useKeyboardSensor, useImmediateTouchSensor]
 
 type Market = {
   id: string
@@ -59,12 +55,7 @@ function PredicteGame(props: {
   dateString: string
   puzzleNumber: number
 }) {
-  const {
-    markets: apiMarkets,
-    correctOrder: apiCorrectOrder,
-    dateString,
-    puzzleNumber,
-  } = props
+  const { markets: apiMarkets, correctOrder: apiCorrectOrder, dateString, puzzleNumber } = props
 
   const user = useUser()
   const savedResultRef = useRef(false)
@@ -75,18 +66,17 @@ function PredicteGame(props: {
     totalUsers: number
   } | null>(null)
 
-  const [gameState, setGameState, localReady] =
-    usePersistentLocalState<GameState>(
-      {
-        dateString: '',
-        markets: [],
-        correctOrder: {},
-        attempts: [],
-        completed: false,
-        won: false,
-      },
-      'predictle-game-state'
-    )
+  const [gameState, setGameState, localReady] = usePersistentLocalState<GameState>(
+    {
+      dateString: '',
+      markets: [],
+      correctOrder: {},
+      attempts: [],
+      completed: false,
+      won: false,
+    },
+    'predictle-game-state'
+  )
 
   // Track whether we've finished checking server (starts false, set true when done)
   const [serverResultLoaded, setServerResultLoaded] = useState(false)
@@ -159,8 +149,7 @@ function PredicteGame(props: {
     if (!ready) return
 
     const isNewDay = gameState.dateString !== dateString
-    const hasFeedbackButNoMarkets =
-      gameState.attempts?.length > 0 && !gameState.markets?.length
+    const hasFeedbackButNoMarkets = gameState.attempts?.length > 0 && !gameState.markets?.length
 
     if (isNewDay || hasFeedbackButNoMarkets) {
       // New day or old data format - reset with fresh markets from API
@@ -187,11 +176,7 @@ function PredicteGame(props: {
 
   // Sync markets on load - use stored markets (keep user's order)
   useEffect(() => {
-    if (
-      ready &&
-      gameState.dateString === dateString &&
-      gameState.markets?.length > 0
-    ) {
+    if (ready && gameState.dateString === dateString && gameState.markets?.length > 0) {
       setOrderedMarkets(gameState.markets)
     }
   }, [ready, gameState.dateString, dateString, gameState.markets])
@@ -290,9 +275,7 @@ function PredicteGame(props: {
 
   // Check if a market is locked (correctly guessed)
   const isMarketLocked = (marketId: string): boolean => {
-    const feedback = gameState.attempts.find(
-      (a) => a.marketId === marketId
-    )?.feedback
+    const feedback = gameState.attempts.find((a) => a.marketId === marketId)?.feedback
     return feedback?.[feedback.length - 1] === 'correct'
   }
 
@@ -361,29 +344,26 @@ function PredicteGame(props: {
     if (gameState.completed) return
 
     // Calculate feedback for each market
-    const feedback: { marketId: string; feedback: Feedback[] }[] =
-      orderedMarkets.map((market, index) => {
+    const feedback: { marketId: string; feedback: Feedback[] }[] = orderedMarkets.map(
+      (market, index) => {
         const currentPosition = index + 1
         const correctPosition = correctOrder[market.id]
 
         // Get previous attempts for this market
         const previousFeedback =
-          gameState.attempts.find((a) => a.marketId === market.id)?.feedback ||
-          []
+          gameState.attempts.find((a) => a.marketId === market.id)?.feedback || []
 
-        const newFeedback: Feedback =
-          currentPosition === correctPosition ? 'correct' : 'incorrect'
+        const newFeedback: Feedback = currentPosition === correctPosition ? 'correct' : 'incorrect'
 
         return {
           marketId: market.id,
           feedback: [...previousFeedback, newFeedback],
         }
-      })
+      }
+    )
 
     // Check if all correct
-    const allCorrect = feedback.every(
-      (f) => f.feedback[f.feedback.length - 1] === 'correct'
-    )
+    const allCorrect = feedback.every((f) => f.feedback[f.feedback.length - 1] === 'correct')
 
     // Check attempt count from the new feedback (not the old attempts array length)
     const newAttemptCount = feedback[0].feedback.length
@@ -399,14 +379,10 @@ function PredicteGame(props: {
   }
 
   const getMarketFeedback = (marketId: string): Feedback[] => {
-    return (
-      gameState.attempts.find((a) => a.marketId === marketId)?.feedback || []
-    )
+    return gameState.attempts.find((a) => a.marketId === marketId)?.feedback || []
   }
 
-  const attemptNumber = gameState.attempts.length
-    ? gameState.attempts[0].feedback.length
-    : 0
+  const attemptNumber = gameState.attempts.length ? gameState.attempts[0].feedback.length : 0
 
   if (!ready) {
     return <LoadingIndicator />
@@ -423,16 +399,14 @@ function PredicteGame(props: {
           Predictle
         </h1>
         <p className="max-w-sm text-sm text-slate-600 dark:text-slate-300">
-          Sort these markets from <span className="font-semibold">highest</span>{' '}
-          to <span className="font-semibold">lowest</span> probability
+          Sort these markets from <span className="font-semibold">highest</span> to{' '}
+          <span className="font-semibold">lowest</span> probability
         </p>
 
         {/* Progress dots */}
         {!gameState.completed && (
           <Row className="items-center gap-2">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Guesses
-            </span>
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Guesses</span>
             {[1, 2, 3, 4].map((i) => (
               <div
                 key={i}
@@ -482,11 +456,7 @@ function PredicteGame(props: {
                     stroke="currentColor"
                     strokeWidth={2.5}
                   >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M5 15l7-7 7 7"
-                    />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />
                   </svg>
                   <span>Higher probability</span>
                 </Row>
@@ -495,9 +465,7 @@ function PredicteGame(props: {
                     key={market.id}
                     draggableId={market.id}
                     index={index}
-                    isDragDisabled={
-                      gameState.completed || isMarketLocked(market.id)
-                    }
+                    isDragDisabled={gameState.completed || isMarketLocked(market.id)}
                   >
                     {(provided, snapshot) => (
                       <div
@@ -526,11 +494,7 @@ function PredicteGame(props: {
                     stroke="currentColor"
                     strokeWidth={2.5}
                   >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M19 9l-7 7-7-7"
-                    />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
                   </svg>
                   <span>Lower probability</span>
                 </Row>
@@ -577,10 +541,10 @@ function PredicteGame(props: {
                 {percentileData && percentileData.totalUsers > 1
                   ? `You did better than ${percentileData.percentile}% of players today!`
                   : attemptNumber === 1
-                  ? 'Aced it on the first try!'
-                  : attemptNumber === 2 || attemptNumber === 3
-                  ? 'Great job!'
-                  : 'You made it!'}
+                    ? 'Aced it on the first try!'
+                    : attemptNumber === 2 || attemptNumber === 3
+                      ? 'Great job!'
+                      : 'You made it!'}
               </div>
             )}
           </div>
@@ -622,14 +586,11 @@ function MarketCard(props: {
         isDragging
           ? 'scale-105 border-fuchsia-400 bg-fuchsia-50 shadow-xl shadow-fuchsia-200 dark:border-fuchsia-500 dark:bg-fuchsia-500/20 dark:shadow-fuchsia-500/30'
           : isCorrect
-          ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-500/50 dark:bg-emerald-500/10'
-          : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-md dark:border-slate-600 dark:bg-slate-800 dark:hover:border-slate-500 dark:hover:bg-slate-700/80 dark:hover:shadow-none',
+            ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-500/50 dark:bg-emerald-500/10'
+            : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-md dark:border-slate-600 dark:bg-slate-800 dark:hover:border-slate-500 dark:hover:bg-slate-700/80 dark:hover:shadow-none',
         // touch-none: a swipe on a movable card drags it, not the page
-        !gameOver &&
-          !isLocked &&
-          'cursor-grab touch-none active:cursor-grabbing',
-        isLocked &&
-          'ring-2 ring-emerald-200 dark:ring-1 dark:ring-emerald-500/50'
+        !gameOver && !isLocked && 'cursor-grab touch-none active:cursor-grabbing',
+        isLocked && 'ring-2 ring-emerald-200 dark:ring-1 dark:ring-emerald-500/50'
       )}
     >
       <Row className="items-center gap-3">
@@ -767,9 +728,7 @@ export default function PredictlePage() {
   // Detect iOS for background positioning workaround
   const [isIOS, setIsIOS] = useState(false)
   useEffect(() => {
-    setIsIOS(
-      /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream
-    )
+    setIsIOS(/iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream)
   }, [])
 
   // Prevent pull-to-refresh on Android (at body level)
@@ -800,12 +759,7 @@ export default function PredictlePage() {
         image="/predictle-logo.png"
       />
       {/* Wrapper needed for iOS absolute positioning */}
-      <div
-        className={clsx(
-          !isIOS && 'overscroll-y-none',
-          isIOS && 'relative min-h-screen w-full'
-        )}
-      >
+      <div className={clsx(!isIOS && 'overscroll-y-none', isIOS && 'relative min-h-screen w-full')}>
         {/* Light mode gradient background */}
         <div
           className={clsx(
@@ -845,15 +799,9 @@ export default function PredictlePage() {
         >
           {loading || !data ? (
             <Col className="items-center gap-4 py-12">
-              <img
-                src="/predictle-logo.png"
-                alt="Predictle"
-                className="h-20 w-20 animate-pulse"
-              />
+              <img src="/predictle-logo.png" alt="Predictle" className="h-20 w-20 animate-pulse" />
               <LoadingIndicator />
-              <p className="text-slate-500 dark:text-slate-400">
-                Loading today's puzzle...
-              </p>
+              <p className="text-slate-500 dark:text-slate-400">Loading today's puzzle...</p>
             </Col>
           ) : (
             <PredicteGame

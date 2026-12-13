@@ -22,16 +22,13 @@ export const MIN_TRADERS_FOR_MARKET_LOAN = 10
 export const MIN_AGE_HOURS_FOR_MARKET_LOAN = 24
 
 /** The start of the day in the instance timezone: free loans reset then. */
-export const getInstanceMidnight = (date: Date = new Date()): Date =>
-  new Date(startOfDayMs(date))
+export const getInstanceMidnight = (date: Date = new Date()): Date => new Date(startOfDayMs(date))
 
 /**
  * Check if user can claim daily free loan (hasn't claimed since today's
  * midnight in the instance timezone).
  */
-export const canClaimDailyFreeLoan = (
-  lastClaimTime: number | null | undefined
-): boolean => {
+export const canClaimDailyFreeLoan = (lastClaimTime: number | null | undefined): boolean => {
   if (!lastClaimTime) return true
   return new Date(lastClaimTime) < getInstanceMidnight()
 }
@@ -56,9 +53,7 @@ export const calculateTotalFreeLoanAvailable = (
   metrics: Array<{ payout: number; invested: number }>,
   freeLoanRate: number = FREE_LOAN_POSITION_PERCENT
 ): number => {
-  return sumBy(metrics, (m) =>
-    calculatePositionFreeLoan(m.payout, m.invested, freeLoanRate)
-  )
+  return sumBy(metrics, (m) => calculatePositionFreeLoan(m.payout, m.invested, freeLoanRate))
 }
 
 export type MarketLoanEligibility = {
@@ -117,10 +112,7 @@ export const overLeveraged = (loanTotal: number, investmentValue: number) =>
  * This breaks the feedback loop where borrowing more would increase borrowing capacity.
  * Note: Balance is not included since loans are taken against positions, not balance.
  */
-export const calculateEquity = (
-  portfolioValue: number,
-  loanTotal: number
-): number => {
+export const calculateEquity = (portfolioValue: number, loanTotal: number): number => {
   return Math.max(0, portfolioValue - loanTotal)
 }
 
@@ -129,9 +121,8 @@ export const calculateEquity = (
  * users ('ineligible') can't borrow. This is necessary but not sufficient:
  * callers must ALSO check user_bans independently (see claim-free-loan).
  */
-export const canTakeLoans = (user: {
-  bonusEligibility?: string | undefined
-}): boolean => user.bonusEligibility !== 'ineligible'
+export const canTakeLoans = (user: { bonusEligibility?: string | undefined }): boolean =>
+  user.bonusEligibility !== 'ineligible'
 
 export const isUserEligibleForLoan = (portfolio: PortfolioMetrics) => {
   const { investmentValue, loanTotal } = portfolio
@@ -213,10 +204,8 @@ export const calculateLoanWithInterest = (
     }
   }
 
-  const daysSinceLastUpdate =
-    (now - tracking.last_loan_update_time) / MS_PER_DAY
-  const finalIntegral =
-    tracking.loan_day_integral + principal * daysSinceLastUpdate
+  const daysSinceLastUpdate = (now - tracking.last_loan_update_time) / MS_PER_DAY
+  const finalIntegral = tracking.loan_day_integral + principal * daysSinceLastUpdate
   const interest = finalIntegral * LOAN_DAILY_INTEREST_RATE
 
   return {

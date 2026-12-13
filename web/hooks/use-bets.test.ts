@@ -8,17 +8,11 @@ const balances = [
 ]
 
 test('a profile edit keeps the balances list', () => {
-  assert.equal(
-    applyBalanceUpdate(balances, { id: 'a', bio: 'new bio' }),
-    balances
-  )
+  assert.equal(applyBalanceUpdate(balances, { id: 'a', bio: 'new bio' }), balances)
 })
 
 test('a balance that stays the same keeps the list', () => {
-  assert.equal(
-    applyBalanceUpdate(balances, { id: 'a', balance: 100 }),
-    balances
-  )
+  assert.equal(applyBalanceUpdate(balances, { id: 'a', balance: 100 }), balances)
 })
 
 test("a User not loaded doesn't change the list", () => {
