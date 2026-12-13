@@ -1221,11 +1221,13 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     await user.bringToFront()
     await expectInvitesInSidebars(user, true)
 
-    // The next page shows the last answer while it asks again.
+    // The next page shows the last answer while it asks again. GET calls
+    // always carry a query string, if only `?`.
+    const check = '**/api/my-invitations?*'
     let release = () => {}
     const held = new Promise<void>((resolve) => (release = resolve))
     let checks = 0
-    await user.route('**/api/my-invitations', async (route) => {
+    await user.route(check, async (route) => {
       checks++
       await held
       await route.continue()
@@ -1237,10 +1239,12 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
       await expectInvitesInSidebars(user, true)
     } finally {
       // Let the held check finish first, so it isn't taken for a later one.
-      const answered = myInvitationsRead(user)
+      // With none held, there is nothing to wait for, and waiting would hide
+      // the failure above until the test times out.
+      const answered = checks > 0 ? myInvitationsRead(user) : undefined
       release()
       await answered
-      await user.unroute('**/api/my-invitations')
+      await user.unroute(check)
     }
 
     // Under Admins only, the pending Nomination keeps the way to withdraw it.
