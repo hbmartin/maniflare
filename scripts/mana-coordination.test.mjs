@@ -24,9 +24,10 @@ const sinks = {
   ]),
 }
 
-// These helpers prepare writes for their listed endpoints across module or
-// function boundaries. Treat a new caller as unaudited until its route or
-// command ownership is established.
+// The endpoints that reach each of these helpers, as the walk below finds
+// them. They prepare writes across module or function boundaries, so a new
+// caller changes the set and fails the test until it has been audited and
+// listed here.
 const endpointOwners = {
   'backend/api/src/add-liquidity.ts:addContractLiquidity': ['market/:contractId/add-liquidity'],
   'backend/api/src/create-answer-cpmm.ts:createAnswerCpmmMain': ['market/:contractId/answer'],
@@ -53,13 +54,6 @@ const endpointOwners = {
   ],
   'backend/shared/src/txn/run-bounty-txn.ts:runAddBountyTxn': ['market/:contractId/add-bounty'],
   'backend/shared/src/txn/run-bounty-txn.ts:runCancelBountyTxn': ['cancel-bounty'],
-}
-
-const commandOwners = {
-  'backend/shared/src/complete-quest-internal.ts:payQuestReward': 'payQuestReward',
-  'backend/shared/src/payout-leagues.ts:payLeaguePrizes': 'payLeaguePrizes',
-  'backend/shared/src/txn/run-bounty-txn.ts:runAwardBountyTxn': 'awardBountyCommand',
-  'backend/shared/src/txn/transfer.ts:transferCommand': 'transferCommand',
 }
 
 const sinkImplementations = new Set([
@@ -151,7 +145,46 @@ function owningDeclarations(call) {
   return owners
 }
 
-function findUncoordinatedWrites(files = {}) {
+// Whether an identifier names something rather than referring to it.
+function isDeclarationName(node) {
+  const parent = node.parent
+  return (
+    !!parent &&
+    !ts.isPropertyAccessExpression(parent) &&
+    !ts.isQualifiedName(parent) &&
+    !ts.isShorthandPropertyAssignment(parent) &&
+    'name' in parent &&
+    parent.name === node
+  )
+}
+
+function isImportOrExport(node) {
+  const parent = node.parent
+  return (
+    ts.isImportSpecifier(parent) ||
+    ts.isImportClause(parent) ||
+    ts.isNamespaceImport(parent) ||
+    ts.isImportEqualsDeclaration(parent) ||
+    ts.isExportSpecifier(parent)
+  )
+}
+
+function inType(node) {
+  for (let parent = node.parent; parent && !ts.isSourceFile(parent); parent = parent.parent) {
+    if (ts.isTypeNode(parent)) return true
+  }
+  return false
+}
+
+function inHandlerMap(node, file) {
+  if (!file.startsWith(workerRoutes)) return false
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (ts.isVariableDeclaration(parent)) return !!identifierText(parent.name)?.endsWith('Handlers')
+  }
+  return false
+}
+
+function analyzeCoordination(files = {}) {
   const configPath = join(root, 'worker/tsconfig.json')
   const { config } = ts.readConfigFile(configPath, ts.sys.readFile)
   const { options } = ts.parseJsonConfigFileContent(config, ts.sys, join(root, 'worker'))
@@ -171,75 +204,215 @@ function findUncoordinatedWrites(files = {}) {
       : ts.createSourceFile(fileName, contents, languageVersion, true)
   }
   const program = ts.createProgram([...roots, ...virtualSources.keys()], options, host)
-  const sources = [...roots, ...virtualSources.keys()].map((file) => program.getSourceFile(file))
+  const allSources = [...roots, ...virtualSources.keys()].map((file) => program.getSourceFile(file))
   const checker = program.getTypeChecker()
   const coordinated = declaredPolicies(program.getSourceFile(schemaPath))
-  const handlers = registeredHandlers(sources, checker)
   const coordinator = program.getSourceFile(join(root, 'backend/api/src/coordinator.ts'))
-  const sharedCommands = new Set(
-    variable(coordinator, 'SHARED_COMMANDS').initializer.elements.map(identifierText)
+  const commands = new Set(
+    variable(coordinator, 'SHARED_COMMANDS').initializer.elements.map((element) =>
+      resolved(checker, checker.getSymbolAtLocation(element))
+    )
   )
-  const violations = []
-  let found = 0
-  for (const source of sources) {
-    const file = normalize(source.fileName)
-    const visit = (node) => {
-      if (ts.isCallExpression(node)) {
-        const callee = ts.isPropertyAccessExpression(node.expression)
-          ? node.expression.name
-          : node.expression
-        const symbol = resolved(checker, checker.getSymbolAtLocation(callee))
-        if (
-          symbol?.declarations?.some((declaration) =>
-            sinks[normalize(declaration.getSourceFile().fileName)]?.has(symbol.name)
-          )
-        ) {
-          found++
-          const owners = owningDeclarations(node)
-          const ownerKey = (owner) => `${file}:${owner.name.text}`
-          const canWrite = owners.some((owner) => {
-            const key = ownerKey(owner)
-            const routes =
-              handlers.get(checker.getSymbolAtLocation(owner.name)) ?? endpointOwners[key]
-            return (
-              (routes?.length && routes.every((route) => coordinated.has(route))) ||
-              sharedCommands.has(commandOwners[key]) ||
-              sinkImplementations.has(key)
-            )
-          })
-          if (!canWrite) {
-            const { line } = source.getLineAndCharacterOfPosition(node.getStart())
-            violations.push(
-              `${file}:${line + 1} calls ${symbol.name} outside a coordinated endpoint or command`
-            )
-          }
+  const symbolOf = (declaration) => resolved(checker, checker.getSymbolAtLocation(declaration.name))
+  const where = (node) => {
+    const source = node.getSourceFile()
+    return `${normalize(source.fileName)}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`
+  }
+
+  // Analyze the program as it is, or with some of its files (a fixture) left
+  // out. Both share one compiled program.
+  return function check(include = () => true) {
+    const sources = allSources.filter((source) => include(normalize(source.fileName)))
+    const handlers = registeredHandlers(sources, checker)
+
+    // Identifiers by name, with the local names that imports and re-exports
+    // give a function, so a reference under another name is found too.
+    const byName = new Map()
+    const aliases = new Map()
+    const note = (map, key, value) => map.set(key, [...(map.get(key) ?? []), value])
+    for (const source of sources) {
+      const visit = (node) => {
+        if (ts.isIdentifier(node)) note(byName, node.text, node)
+        if ((ts.isImportSpecifier(node) || ts.isExportSpecifier(node)) && node.propertyName)
+          note(aliases, node.propertyName.text, node.name.text)
+        ts.forEachChild(node, visit)
+      }
+      visit(source)
+    }
+
+    // Where each function is used: the innermost named function around the
+    // use, or undefined at a module's top level. Uses in a worker-routes
+    // handler map are routes, which `handlers` has.
+    const usesOf = (symbol) => {
+      const names = [symbol.name, ...(aliases.get(symbol.name) ?? [])]
+      const uses = []
+      for (const node of names.flatMap((name) => byName.get(name) ?? [])) {
+        if (isDeclarationName(node) || isImportOrExport(node) || inType(node)) continue
+        const used = ts.isShorthandPropertyAssignment(node.parent)
+          ? checker.getShorthandAssignmentValueSymbol(node.parent)
+          : checker.getSymbolAtLocation(node)
+        if (resolved(checker, used) !== symbol) continue
+        if (inHandlerMap(node, normalize(node.getSourceFile().fileName))) continue
+        uses.push({ node, owner: owningDeclarations(node)[0] })
+      }
+      return uses
+    }
+
+    // The routes and shared commands from which a function can run, and the
+    // uses the walk couldn't follow.
+    const reach = (symbol) => {
+      const result = { routes: new Set(), command: false, unaudited: [] }
+      const seen = new Set()
+      const walk = (current) => {
+        if (seen.has(current)) return
+        seen.add(current)
+        if (commands.has(current)) {
+          result.command = true
+          return
+        }
+        for (const route of handlers.get(current) ?? []) result.routes.add(route)
+        for (const { node, owner } of usesOf(current)) {
+          if (owner) walk(symbolOf(owner))
+          else result.unaudited.push(`${where(node)} uses ${current.name} outside a function`)
         }
       }
-      ts.forEachChild(node, visit)
+      walk(symbol)
+      return result
     }
-    visit(source)
+
+    const violations = []
+    let found = 0
+    for (const source of sources) {
+      const file = normalize(source.fileName)
+      const visit = (node) => {
+        if (ts.isCallExpression(node)) {
+          const callee = ts.isPropertyAccessExpression(node.expression)
+            ? node.expression.name
+            : node.expression
+          const symbol = resolved(checker, checker.getSymbolAtLocation(callee))
+          if (
+            symbol?.declarations?.some((declaration) =>
+              sinks[normalize(declaration.getSourceFile().fileName)]?.has(symbol.name)
+            )
+          ) {
+            found++
+            const owners = owningDeclarations(node)
+            const isSink = owners.some((owner) =>
+              sinkImplementations.has(`${file}:${owner.name.text}`)
+            )
+            const call = `${where(node)} ${symbol.name}`
+            if (isSink) {
+              // A sink built from other sinks: its own callers are checked.
+            } else if (!owners.length) {
+              violations.push(`${call} is called outside a function`)
+            } else {
+              const { routes, command, unaudited } = reach(symbolOf(owners[0]))
+              for (const route of [...routes].sort())
+                if (!coordinated.has(route))
+                  violations.push(`${call} is reachable from ${route}, which is not coordinated`)
+              for (const use of unaudited) violations.push(`${call}: ${use}`)
+              if (!routes.size && !command)
+                violations.push(`${call} is outside a coordinated endpoint or command`)
+            }
+          }
+        }
+        ts.forEachChild(node, visit)
+      }
+      visit(source)
+    }
+
+    const helperRoutes = (key) => {
+      const [path, name] = key.split(':')
+      const declaration = [
+        ...program
+          .getSourceFile(resolve(root, path))
+          .statements.flatMap((statement) =>
+            ts.isFunctionDeclaration(statement)
+              ? [statement]
+              : ts.isVariableStatement(statement)
+                ? statement.declarationList.declarations
+                : []
+          ),
+      ].find((candidate) => identifierText(candidate.name) === name)
+      if (!declaration) throw new Error(`Can't find ${key}`)
+      return [...reach(symbolOf(declaration)).routes].sort()
+    }
+
+    return { coordinated, found, violations, helperRoutes }
   }
-  return { found, violations }
 }
 
+// The coordinated endpoints. Some, such as bet/cancel/:betId, never write a
+// balance themselves, so the walk can't notice their `coordinated` going: this
+// list is a deliberate second copy, and changing coordination means editing it.
+const coordinatedEndpoints = [
+  'admin-grant-mana',
+  'bet',
+  'bet/cancel/:betId',
+  'cancel-bounty',
+  'cast-poll-vote',
+  'claim-free-loan',
+  'claimmanalink',
+  'delete-market',
+  'managram',
+  'market',
+  'market/:contractId/add-bounty',
+  'market/:contractId/add-liquidity',
+  'market/:contractId/answer',
+  'market/:contractId/award-bounty',
+  'market/:contractId/rebalance',
+  'market/:contractId/remove-liquidity',
+  'market/:contractId/resolve',
+  'market/:contractId/sell',
+  'market/:contractId/update',
+  'multi-bet',
+  'multi-sell',
+  'repay-loan',
+  'super-ban-user',
+  'unresolve',
+]
+
 const fixturePath = `${workerRoutes}coordination-fixture.ts`
-let result
+let actual
+let withFixture
 beforeAll(() => {
-  result = findUncoordinatedWrites({
+  const check = analyzeCoordination({
     [fixturePath]: `import { runTxn as transferMana } from 'shared/txn/run-txn'
+    import { executeBetResults } from 'api/place-bet'
     const approved = () => transferMana()
     const unapproved = () => transferMana()
-    export const fixtureHandlers = { 'admin-grant-mana': approved, me: unapproved }`,
+    const placeThroughComment = () => executeBetResults()
+    export const fixtureHandlers = {
+      'admin-grant-mana': approved,
+      me: unapproved,
+      comment: placeThroughComment,
+    }`,
   })
-}, 30_000)
+  actual = check((file) => file !== fixturePath)
+  withFixture = check()
+}, 60_000)
 
 it('keeps known balance and ledger writes under declared coordination', () => {
-  expect(result.found).toBeGreaterThan(20)
-  expect(result.violations.filter((entry) => !entry.startsWith(fixturePath))).toEqual([])
+  expect(actual.found).toBeGreaterThan(20)
+  expect(actual.violations).toEqual([])
 })
 
-it('recognizes coordinated handlers and reports forbidden aliased writes', () => {
-  expect(result.violations.filter((entry) => entry.startsWith(fixturePath))).toEqual([
-    `${fixturePath}:3 calls runTxn outside a coordinated endpoint or command`,
+it('pins the coordinated endpoints', () => {
+  expect([...actual.coordinated].sort()).toEqual(coordinatedEndpoints)
+})
+
+it('lists every endpoint that reaches a write helper', () => {
+  for (const [key, routes] of Object.entries(endpointOwners)) {
+    expect({ [key]: actual.helperRoutes(key) }).toEqual({ [key]: [...routes].sort() })
+  }
+})
+
+it('reports uncoordinated writes, direct, aliased or through a helper', () => {
+  const added = withFixture.violations.filter((entry) => !actual.violations.includes(entry))
+  expect(added.filter((entry) => entry.startsWith(fixturePath))).toEqual([
+    `${fixturePath}:4 runTxn is reachable from me, which is not coordinated`,
   ])
+  const throughHelper = added.filter((entry) => !entry.startsWith(fixturePath))
+  expect(throughHelper.length).toBeGreaterThan(0)
+  for (const entry of throughHelper) expect(entry).toMatch(/is reachable from comment, which/)
 })

@@ -6,7 +6,7 @@
 
 A User's role is the `role` column of `users`: `'admin'`, `'mod'` or none. Check it, never a list of ids:
 
-- In the API, the signed-in User's role comes with the request: `isAdmin(auth)` and `isAdminOrMod(auth)` from `shared/helpers/auth`, or `throwErrorIfNotAdmin(auth)` and `throwErrorIfNotMod(auth)`.
+- In the API, the signed-in User's role comes with the request: `isAdmin(auth)` and `isAdminOrModActor(auth)` from `shared/helpers/auth`, or `throwErrorIfNotAdmin(auth)` and `throwErrorIfNotMod(auth)`.
 - In common, `isAdminOrMod(user)` from `common/user`.
 - In web, the `useAdmin()` and `useAdminOrMod()` hooks from `web/hooks/use-admin`.
 

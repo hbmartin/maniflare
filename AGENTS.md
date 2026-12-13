@@ -2,7 +2,7 @@ Hello this is a short guide to coding on Maniflare, a fork of Manifold that runs
 
 **Architecture checks.** Run `pnpm verify --affected --plan` to see which checks a diff selects, and `pnpm verify --affected` to run them. CI checks resolved package imports and cycles, live entry points, and mechanical lint rules. See `dev-docs/local-development.md` for the full checks and replay commands.
 
-**Production deployments.** Cloudflare Workers Builds deploys `martins.club` when a pull request merges to `main`, with the settings in `dev-docs/self-hosting.md` ("Deploy on every merge"). GitHub blocks direct pushes to `main` and requires the CI check on an up-to-date branch. The merge authorizes the automatic deployment. Manual deployments still require a pull request covering the changes and explicit Operator approval before deployment starts. `https://martins.club/api/health` reports the live version and its commit tag: check it against `main` before diagnosing production behavior.
+**Production deployments.** Cloudflare Workers Builds deploys `martins.club` when a pull request merges to `main`, with the settings in `dev-docs/self-hosting.md` ("Deploy on every merge"). GitHub blocks direct pushes to `main`, but a merge doesn't wait for CI: check that a pull request's checks passed on an up-to-date branch before merging it. The merge authorizes the automatic deployment. Manual deployments still require a pull request covering the changes and explicit Operator approval before deployment starts. `https://martins.club/api/health` reports the live version and its commit tag: check it against `main` before diagnosing production behavior.
 
 Our code is all Typescript and split into a few packages. At the top level, there are these code directories:
 
@@ -374,7 +374,7 @@ export const tradingHandlers: Handlers = {
 }
 ```
 
-Declare an endpoint that moves mana with `coordinated` in `common/src/api/schema.ts`. The write coordinator runs those changes one at a time and commits each in one atomic batch. Use a predicate for mixed read and write routes, such as bet previews. Every endpoint needs a signed-in, active User (the instance is members-only), except `createuser`. Each domain has a test in `worker/test/<domain>.test.ts` that calls its endpoints through the Worker.
+Declare an endpoint that moves mana with `coordinated` in `common/src/api/schema.ts`, and add it to the list `scripts/mana-coordination.test.mjs` pins. The write coordinator runs those changes one at a time and commits each in one atomic batch. Use a predicate for mixed read and write routes, such as bet previews. Every endpoint needs a signed-in, active User (the instance is members-only), except `createuser`. Each domain has a test in `worker/test/<domain>.test.ts` that calls its endpoints through the Worker.
 
 ---
 

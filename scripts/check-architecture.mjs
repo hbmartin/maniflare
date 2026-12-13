@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { relative, resolve } from 'node:path'
 
+import { isMain } from './is-main.mjs'
 import { readSourceGraph } from './source-graph.mjs'
 
 const require = createRequire(import.meta.url)
@@ -71,7 +72,7 @@ function checkRuntimeGraph(root) {
   return findRuntimeCycle(readSourceGraph(root, { files, includeTypeOnly: false }))
 }
 
-if (process.argv[1] === import.meta.filename) {
+if (isMain(import.meta.url)) {
   const root = resolve(import.meta.dirname, '..')
   const result = checkArchitecture(root)
   process.stdout.write(result.stdout)

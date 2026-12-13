@@ -41,6 +41,8 @@ it('delivers a committed bet on an existing subscription after hibernation', asy
         outcome: 'YES',
       })
     )
+    // The broadcast waits on a coordinated bet and on re-creating the evicted
+    // Realtime object, which can take longer than waitFor's default second.
     await vi.waitFor(() => {
       expect(messages).toContainEqual(
         expect.objectContaining({
@@ -51,7 +53,7 @@ it('delivers a committed bet on an existing subscription after hibernation', asy
           },
         })
       )
-    })
+    }, 5_000)
     expect(socket.readyState).toBe(WebSocket.OPEN)
   } finally {
     socket.close(1000, 'Test over')

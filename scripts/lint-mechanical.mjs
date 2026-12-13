@@ -1,10 +1,12 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 
 import parser from '@typescript-eslint/parser'
 import { Linter } from 'eslint'
+
+import { isMain } from './is-main.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const sourceFile = /\.(?:[cm]?[jt]s|[jt]sx)$/
@@ -230,6 +232,6 @@ function main() {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+if (isMain(import.meta.url)) {
   main()
 }
