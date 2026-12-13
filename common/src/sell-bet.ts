@@ -216,11 +216,15 @@ export const getCpmmMultiSellSharesInfo = (
     )
 
   const now = Date.now()
+  const sales = newBetResults.map((b) =>
+    getNewSellBetInfo(b, now, answers, contract, loanPaidByAnswerId)
+  )
+  const firstExecutedSale = sales.findIndex((sale) => sale.newBet.amount < 0)
 
-  return newBetResults.map((b, i) => ({
-    ...getNewSellBetInfo(b, now, answers, contract, loanPaidByAnswerId),
+  return sales.map((sale, i) => ({
+    ...sale,
     otherBetResults:
-      i === 0
+      i === firstExecutedSale
         ? otherBetResults.map((ob) => ({
             ...ob,
             ...getNewSellBetInfo(ob, now, answers, contract, {}),

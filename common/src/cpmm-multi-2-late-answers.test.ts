@@ -5,6 +5,7 @@ import {
   calculateCpmmMultiArbitrageBet,
   calculateCpmmMultiArbitrageSellYes,
   cpmmMultiTradeMissesSumToOne,
+  MultiSellPricingError,
   poolsAfterResults,
 } from './calculate-cpmm-arbitrage'
 import {
@@ -309,10 +310,9 @@ describe('cpmm-multi-2 multi-sell beside an answer bought up to 99%', () => {
     const { answers, newest, shares } = holding()
     expect(Math.abs(sumAfter(answers, {}) - 1)).toBeLessThan(1e-12)
 
-    const pools = poolsAfterResults(multiSell(answers, newest.id, shares))
-    expect(Object.keys(pools)).toHaveLength(answers.length)
-    expect(Math.abs(sumAfter(answers, pools) - 1)).toBeGreaterThan(1e-3)
-    expect(cpmmMultiTradeMissesSumToOne(answers, pools)).toBe(true)
+    expect(() => multiSell(answers, newest.id, shares)).toThrow(
+      MultiSellPricingError
+    )
 
     const { newBetResult, otherBetResults } =
       calculateCpmmMultiArbitrageSellYes(

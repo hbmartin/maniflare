@@ -6,7 +6,7 @@ import type { CPMMContract, CPMMMultiContract, Contract } from 'common/contract'
 import { getDefaultMetric } from 'common/calculate-metrics'
 import { getUniqueBettorBonusAmount } from 'common/economy'
 import type { CoordinatorStub } from 'shared/coordinator/commands'
-import { creatorOf, seedMarket } from './fixtures'
+import { creatorOf, seedBet, seedMarket, seedMetric } from './fixtures'
 import {
   apiCall,
   captureLogs,
@@ -411,6 +411,138 @@ describe('trading', () => {
       expect(await balanceOf(carol)).toBeCloseTo(carolBefore - order.amount, 6)
       expect(await probSum('stack')).toBeCloseTo(1, 6)
     })
+
+    async function seedMultiSale(
+      id: string,
+      v2: boolean,
+      holdings: [number, number]
+    ) {
+      const market = (await seedMarket(creatorOf(operator, 'Operator'), id, {
+        outcomeType: 'MULTIPLE_CHOICE',
+        answers: ['Red', 'Green', 'Blue'],
+        shouldAnswersSumToOne: true,
+        addAnswersMode: 'DISABLED',
+        cpmmMulti2Enabled: v2,
+        ante: 1000,
+      })) as CPMMMultiContract
+      const answers = market.answers.map((answer, i) => {
+        const prob = [0.5, 0.3, 0.2][i]
+        const poolYes = 100 * Math.sqrt((1 - prob) / prob)
+        return { ...answer, prob, poolYes, poolNo: 10000 / poolYes, p: 0.5 }
+      })
+      await env.DB.batch(
+        answers.map((answer) =>
+          env.DB.prepare(
+            `update answers set pool_yes = ?, pool_no = ?, prob = ?, p = ? where id = ?`
+          ).bind(
+            answer.poolYes,
+            answer.poolNo,
+            answer.prob,
+            answer.p,
+            answer.id
+          )
+        )
+      )
+      for (const [i, shares] of holdings.entries()) {
+        const answerId = answers[i].id
+        await seedBet(alice, id, {
+          answerId,
+          shares,
+          amount: shares / 3,
+          isFilled: true,
+        })
+        await seedMetric(alice, id, { answerId, totalShares: { YES: shares } })
+      }
+      return answers.map((answer) => answer.id)
+    }
+
+    const placeRestingOrder = (
+      who: Member,
+      contractId: string,
+      answerId: string,
+      outcome: 'YES' | 'NO',
+      limitProb: number,
+      orderAmount = 40
+    ) => {
+      const order: Partial<LimitBet> = {
+        answerId,
+        outcome,
+        limitProb,
+        orderAmount,
+        amount: 0,
+        shares: 0,
+        isFilled: false,
+        isCancelled: false,
+        fills: [],
+      }
+      return seedBet(who, contractId, order)
+    }
+
+    it('settles a complementary fill on an answer sold in a previous round', async () => {
+      const id = 'cross-round-sale'
+      const [red, green] = await seedMultiSale(id, false, [200, 10])
+      const order = await placeRestingOrder(carol, id, green, 'NO', 0.31)
+      const [makerBefore, sellerBefore] = await Promise.all([
+        balanceOf(carol),
+        balanceOf(alice),
+      ])
+      const sold = await json<Bet[]>(
+        await apiCall(alice, 'multi-sell', {
+          contractId: id,
+          answerIds: [red, green],
+        })
+      )
+      expect(sold.map((leg) => leg.answerId).sort()).toEqual(
+        [red, green].sort()
+      )
+      const updated = (await betOf(order.id)) as LimitBet
+      expect(updated.amount).toBeGreaterThan(0)
+      expect(updated.fills[0].matchedBetId).toBeTruthy()
+      expect(
+        JSON.parse((await metricOf(carol, id, green)).data).totalShares.NO
+      ).toBeCloseTo(updated.shares, 6)
+      expect(await balanceOf(carol)).toBeCloseTo(
+        makerBefore - updated.amount,
+        6
+      )
+      expect(await balanceOf(alice)).toBeCloseTo(
+        sellerBefore - sold.reduce((sum, leg) => sum + leg.amount, 0),
+        6
+      )
+      expect(await probSum(id)).toBeCloseTo(1, 6)
+    })
+
+    it.each([false, true])(
+      'rejects an unsettled shared-maker correction atomically (v2=%s)',
+      async (v2) => {
+        const id = `unsettled-sale-${v2}`
+        const [red, green, blue] = await seedMultiSale(id, v2, [100, 200])
+        const bidder = await member(`bidder_${v2}`, { startingMana: 10 })
+        await placeRestingOrder(bidder, id, green, 'YES', 0.29, 500)
+        await placeRestingOrder(bidder, id, blue, 'YES', 0.19, 500)
+        await placeRestingOrder(carol, id, blue, 'NO', 0.21, 500)
+        const snapshot = async () =>
+          Promise.all([
+            betsOn(id),
+            all(
+              `select id, pool_yes, pool_no, prob from answers where contract_id = ? order by id`,
+              id
+            ),
+            balanceOf(alice),
+            balanceOf(bidder),
+            balanceOf(carol),
+          ])
+        const before = await snapshot()
+        await json(
+          await apiCall(alice, 'multi-sell', {
+            contractId: id,
+            answerIds: [red, green],
+          }),
+          403
+        )
+        expect(await snapshot()).toEqual(before)
+      }
+    )
 
     it("refuses to sell an answer that isn't in the market", async () => {
       const [red] = await answerIds()

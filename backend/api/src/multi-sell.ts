@@ -6,7 +6,7 @@ import {
 import { onCreateBets } from 'api/on-create-bet'
 import { executeBetResults } from 'api/place-bet'
 import {
-  cpmmMultiTradeMissesSumToOne,
+  assertMultiSellPools,
   MultiSellPricingError,
   poolsAfterResults,
 } from 'common/calculate-cpmm-arbitrage'
@@ -95,9 +95,7 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
   const sharesByAnswerId = mapValues(nonRedemptionBetsByAnswerId, (bets) =>
     sumBy(bets, (b) => b.shares)
   )
-  const minShares = Math.min(...Object.values(sharesByAnswerId))
-
-  if (minShares === 0)
+  if (answersToSell.some((answer) => !(sharesByAnswerId[answer.id] > 0)))
     throw new APIError(
       400,
       `You specified an answer to sell in which you have 0 shares.`
@@ -117,6 +115,13 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
       balancesByUserId,
       loanAmountByAnswerId
     )
+    if (
+      betResults.some(
+        ({ newBet }) => !Number.isFinite(newBet.amount) || newBet.amount >= 0
+      )
+    )
+      throw new MultiSellPricingError('A primary sale leg has no proceeds')
+    assertMultiSellPools(contract.answers, poolsAfterResults(betResults))
   } catch (e) {
     if (e instanceof MultiSellPricingError) {
       log.warn('Multi-sell legs would not back the sale', {
@@ -127,18 +132,6 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
     }
     throw e
   }
-  // A cpmm-multi-2 sale this solve can't price leaves the probabilities
-  // missing summing to one, as one beside an answer bought up on an
-  // all-but-empty pool can. Refuse it before writing anything:
-  // executeNewBetResult checks single-answer trades only.
-  if (
-    contract.mechanism === 'cpmm-multi-2' &&
-    cpmmMultiTradeMissesSumToOne(
-      contract.answers,
-      poolsAfterResults(betResults)
-    )
-  )
-    throw unpriceable()
   log(`Calculated new bet information for ${user.username} - auth ${uid}.`)
 
   // Margin loans the sale repays: their loan tracking, read before writing.
