@@ -1,6 +1,8 @@
 import { PollContract, PollType } from 'common/contract'
 import { PollOption } from 'common/poll-option'
 import { createVotedOnPollNotification } from 'shared/create-notification'
+import { DbError } from 'shared/db/client'
+import { NOW_MS } from 'shared/db/sql'
 import { updateData } from 'shared/supabase/utils'
 import { broadcastUpdatedContract } from 'shared/websockets/helpers'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
@@ -18,6 +20,14 @@ export const castpollvote: APIHandler<'cast-poll-vote'> =
       voteId,
       voteIds,
       rankedVoteIds,
+    }).catch((error: unknown) => {
+      if (
+        error instanceof DbError &&
+        error.code === '23514' &&
+        /\bassertions_ok\b/.test(error.message)
+      )
+        throw new APIError(403, 'This poll is closed')
+      throw error
     })
   })
 
@@ -49,10 +59,10 @@ const castPollVoteMain = async (
     // poll-poll-resolutions counts the votes once the poll closes.
     if (
       contract.isResolved ||
-      (contract.closeTime !== undefined && contract.closeTime <= Date.now())
-    ) {
+      contract.resolutionTime != null ||
+      (contract.closeTime != null && contract.closeTime <= Date.now())
+    )
       throw new APIError(403, 'This poll is closed')
-    }
 
     const pollType: PollType = contract.pollType ?? 'single'
     const options: PollOption[] = contract.options
@@ -145,6 +155,15 @@ const castPollVoteMain = async (
       options: updatedOptions,
       uniqueBettorCount: contract.uniqueBettorCount + 1,
     }
+    t.assert(
+      `select 1 where not exists (
+       select 1 from contracts where id = $1 and outcome_type = 'POLL'
+         and (close_time is null or close_time > ${NOW_MS})
+         and resolution_time is null
+         and coalesce(data ->> '$.isResolved', 0) = 0
+     )`,
+      [contractId]
+    )
     await updateData(t, 'contracts', 'id', { id: contractId, ...update })
     t.afterCommit(() =>
       broadcastUpdatedContract(contract.visibility, {
@@ -162,7 +181,7 @@ const castPollVoteMain = async (
 
       await t.none(
         `insert into votes(id, contract_id, user_id, rank)
-          values ($1, $2, $3, $4)`,
+        values ($1, $2, $3, $4)`,
         [optionId, contractId, userId, rank ?? null]
       )
     }

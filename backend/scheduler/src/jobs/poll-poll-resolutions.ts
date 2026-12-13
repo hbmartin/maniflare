@@ -1,52 +1,61 @@
-import { PollType } from 'common/contract'
+import { PollContract, PollType } from 'common/contract'
 import { PollOption } from 'common/poll-option'
 import { createPollClosedNotification } from 'shared/create-notification'
-import { updateContract } from 'shared/supabase/contracts'
 import { NOW_MS } from 'shared/db/sql'
+import { broadcastUpdatedContract } from 'shared/websockets/helpers'
 import {
   createSupabaseDirectClient,
   SupabaseDirectClient,
 } from 'shared/supabase/init'
 
+type ClosedPollSnapshot = {
+  data: PollContract
+  close_time: number
+  unique_bettor_count: number
+}
+
 export async function pollPollResolutions() {
   const pg = createSupabaseDirectClient()
-  const closedPolls = await pg.manyOrNone(
-    `select data from contracts
-     where outcome_type = 'POLL' and close_time < ${NOW_MS}
-       and resolution_time is null`
+  const closedPolls = await pg.manyOrNone<ClosedPollSnapshot>(
+    `select data, close_time, unique_bettor_count from contracts
+     where outcome_type = 'POLL' and close_time <= ${NOW_MS}
+       and resolution_time is null and coalesce(data ->> '$.isResolved', 0) = 0`
   )
 
-  await Promise.all(
-    closedPolls.map(async (poll) => {
-      const pollType: PollType = poll.data.pollType ?? 'single'
-      const options: PollOption[] = poll.data.options
-      const contractId: string = poll.data.id
+  await Promise.all(closedPolls.map((poll) => resolveClosedPoll(pg, poll)))
+}
 
-      let winnerIds: string[]
+export async function resolveClosedPoll(
+  pg: SupabaseDirectClient,
+  { data: poll, close_time, unique_bettor_count }: ClosedPollSnapshot
+) {
+  const { id, options, visibility, pollType = 'single' } = poll
+  const winnerIds =
+    pollType === 'ranked-choice'
+      ? await getMinimaxWinners(pg, id, options)
+      : getMaxVoteIds(options)
+  const update = {
+    resolutionTime: Date.now(),
+    resolutions: winnerIds,
+    isResolved: true,
+  }
 
-      if (pollType === 'ranked-choice') {
-        // Use Minimax for ranked-choice polls
-        winnerIds = await getMinimaxWinners(pg, contractId, options)
-      } else {
-        // For single and multi-select, winner is by vote count
-        winnerIds = getMaxVoteIds(options)
-      }
-
-      const update = {
-        resolutionTime: Date.now(),
-        resolutions: winnerIds,
-        isResolved: true,
-      }
-
-      const notificationMessage = getWinnerNotificationMessage(
-        options,
-        winnerIds,
-        pollType
-      )
-
-      await createPollClosedNotification(notificationMessage, poll.data)
-      return updateContract(pg, contractId, update)
-    })
+  // A vote and its count commit together. If either the tally or the deadline
+  // changed while we counted, the next run will read the new snapshot.
+  const resolved = await pg.oneOrNone<{ id: string }>(
+    `update contracts set data = json_patch(data, $4)
+     where id = $1 and outcome_type = 'POLL'
+       and close_time = $2 and close_time <= ${NOW_MS}
+       and unique_bettor_count = $3 and resolution_time is null
+       and coalesce(data ->> '$.isResolved', 0) = 0
+     returning id`,
+    [id, close_time, unique_bettor_count, update]
+  )
+  if (!resolved) return
+  broadcastUpdatedContract(visibility, { id, ...update })
+  await createPollClosedNotification(
+    getWinnerNotificationMessage(options, winnerIds, pollType),
+    poll
   )
 }
 

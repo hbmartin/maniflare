@@ -1,6 +1,7 @@
 import { APIError, APIHandler } from 'api/helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { ValidatedAPIParams } from 'common/api/schema'
+import { MINUTE_MS } from 'common/util/time'
 
 const VIEW_COLUMNS = {
   card: ['last_card_view_ts', 'card_views'],
@@ -31,23 +32,29 @@ const recordView = async (view: ValidatedAPIParams<'record-contract-view'>) => {
   const [tsColumn, countColumn] = VIEW_COLUMNS[kind]
   const pg = createSupabaseDirectClient()
 
-  // Returns the count only when the view counts: the same User's views of the
-  // same Market within a minute are one view.
-  const count = await pg.oneOrNone(
-    `insert into user_contract_views as ucv (user_id, contract_id, $3:name, $4:name)
+  const now = Date.now()
+  const upsert = `insert into user_contract_views as ucv (user_id, contract_id, $3:name, $4:name)
        values ($1, $2, $5, 1)
        on conflict (user_id, contract_id) do update set $3:name = excluded.$3:name,
                                                         $4:name = ucv.$4:name + excluded.$4:name
        where $1 is null
           or ucv.$3:name is null
-          or ucv.$3:name < $5 - 60000
-          returning $4:name as count`,
-    [userId ?? null, contractId, tsColumn, countColumn, Date.now()],
-    (r) => r?.count
-  )
-  if (!count || kind !== 'page') return
-  await pg.none(
-    `update contracts set view_count = view_count + 1 where id = $1`,
-    [contractId]
+          or ucv.$3:name < $5 - ${MINUTE_MS}`
+  const values = [userId ?? null, contractId, tsColumn, countColumn, now]
+  if (kind !== 'page') {
+    await pg.none(upsert, values)
+    return
+  }
+
+  // Check the cooldown before changing the per-User row. Both writes use the
+  // same timestamp and commit together, including for concurrent page views.
+  await pg.multi(
+    `update contracts set view_count = view_count + 1
+       where id = $2 and not exists (
+         select 1 from user_contract_views where user_id = $1 and contract_id = $2
+           and last_page_view_ts >= $5 - ${MINUTE_MS}
+       );
+     ${upsert}`,
+    values
   )
 }
