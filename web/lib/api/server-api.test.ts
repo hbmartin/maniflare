@@ -73,6 +73,11 @@ const page = withServerApi(async (_ctx, api) => ({
   props: { user: await api('me', {}) },
 }))
 
+test('server page tests run without browser globals', () => {
+  assert.equal(typeof window, 'undefined')
+  assert.equal(typeof document, 'undefined')
+})
+
 test('a page sends an ended or deactivated session to sign-in', async () => {
   for (const answer of [ENDED, DEACTIVATED]) {
     answerWith(answer)

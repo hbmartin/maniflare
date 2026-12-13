@@ -1,3 +1,5 @@
+// @vitest-environment happy-dom
+
 import { afterEach, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { act } from 'react'

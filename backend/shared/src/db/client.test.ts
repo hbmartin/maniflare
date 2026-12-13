@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 
+import { loadTestSqlite } from '../test/sqlite'
 import { D1Like, D1ResultLike, Db, DbError, QueryResultError } from './client'
 import { isWrite, splitStatements } from './statements'
 
@@ -10,14 +11,7 @@ type SqliteDb = {
     get(): Record<string, unknown>
   }
 }
-// Looked up rather than imported, so a Node without node:sqlite skips these.
-const sqliteModule = (
-  process as unknown as {
-    getBuiltinModule?: (
-      id: string
-    ) => { DatabaseSync: new (path: string) => SqliteDb } | undefined
-  }
-).getBuiltinModule?.('node:sqlite')
+const sqliteModule = loadTestSqlite<SqliteDb>()
 const describeSqlite = sqliteModule ? describe : describe.skip
 
 // An in-memory stand-in for D1: one statement per prepare, atomic batches.

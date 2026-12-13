@@ -1,3 +1,5 @@
+// @vitest-environment happy-dom
+
 import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'

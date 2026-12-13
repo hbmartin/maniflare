@@ -1,3 +1,5 @@
+// @vitest-environment happy-dom
+
 import assert from 'node:assert/strict'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'

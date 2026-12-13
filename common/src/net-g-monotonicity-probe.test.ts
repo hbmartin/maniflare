@@ -19,7 +19,7 @@
 //      with a shared decremented balance -> preview != realization is a candidate bug).
 //
 // Run:
-//   PROBE=1 pnpm exec vitest run --project common net-g-monotonicity-probe
+//   PROBE=1 pnpm exec vitest run --project common net-g-monotonicity-probe --silent=false
 // Skipped (describe.skip) in normal test runs.
 
 import { describe, it, expect, vi } from 'vitest'

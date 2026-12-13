@@ -2,10 +2,8 @@ import path from 'node:path'
 
 import { defineConfig } from 'vitest/config'
 
-// Every Vitest project. `pnpm test` runs the unit tests (common, backend, web,
-// scripts); the Worker and installer tests run inside workerd with their own
-// configs, as `pnpm test:worker` and `pnpm test:installer`.
-// `vitest run --project <name>` runs one project.
+// The unit projects run via `pnpm test`. The Worker and installer use their own
+// workerd configs via `pnpm test:worker` and `pnpm test:installer`.
 
 const root = import.meta.dirname
 // Jest, which ran common and backend before, never stopped a synchronous test:
@@ -62,7 +60,7 @@ export default defineConfig({
           name: 'web',
           root: path.join(root, 'web'),
           include: ['{components,hooks,lib}/**/*.test.{ts,tsx}'],
-          environment: 'happy-dom',
+          environment: 'node',
           environmentOptions: { happyDOM: { url: 'http://localhost:3000' } },
           setupFiles: ['./lib/util/test-setup.ts'],
           // Some load a whole component's module tree inside the test.
@@ -83,8 +81,6 @@ export default defineConfig({
           testTimeout: 60_000,
         },
       },
-      path.join(root, 'worker/vitest.config.mts'),
-      path.join(root, 'installer/vitest.config.mts'),
     ],
   },
 })
