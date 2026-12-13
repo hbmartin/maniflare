@@ -62,7 +62,7 @@ function suppressedHookChecks(source, file) {
     const targets = disable?.[1].split('--')[0].trim()
     if (disable && (!targets || targets.split(/[\s,]+/).includes('no-restricted-syntax'))) {
       directives.push(disable[0].split('--')[0].trim())
-    } else if (/^eslint\s[\s\S]*\b(?:no-restricted-syntax|hook-args)\s*:/.test(comment)) {
+    } else if (/^eslint\s[\s\S]*\b(?:no-restricted-syntax|hook-args)['"]?\s*:/.test(comment)) {
       // Any setting turns the hook check off: a severity of off or 0 does, and
       // so do new options, which replace its selectors.
       directives.push(comment)

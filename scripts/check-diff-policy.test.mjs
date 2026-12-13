@@ -52,6 +52,9 @@ it('rejects any configuration comment for the hook check', () => {
       policyViolations('web/source.ts', '', `/* eslint no-restricted-syntax: ${setting} */`)
     ).toHaveLength(1)
   }
+  for (const name of ['"no-restricted-syntax"', "'no-restricted-syntax'"]) {
+    expect(policyViolations('web/source.ts', '', `/* eslint ${name}: 0 */`)).toHaveLength(1)
+  }
   expect(policyViolations('web/source.ts', '', '/* eslint eqeqeq: off */')).toEqual([])
 })
 

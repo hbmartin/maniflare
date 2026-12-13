@@ -19,7 +19,7 @@ it('recognizes a script started through a symlinked directory', () => {
   const helper = pathToFileURL(join(import.meta.dirname, 'is-main.mjs')).href
   writeFileSync(
     join(real, 'entry.mjs'),
-    `import { isMain } from ${JSON.stringify(helper)}\nconsole.log(isMain(import.meta.url))\n`
+    `import { isMain } from ${JSON.stringify(helper)}\nprocess.stdout.write(String(isMain(import.meta.url)))\n`
   )
   const run = (path) => execFileSync(process.execPath, [path], { encoding: 'utf8' }).trim()
   expect(run(join(real, 'entry.mjs'))).toBe('true')
