@@ -91,6 +91,24 @@ curl -s https://markets.example.com/api/health
 # {"ok":true,"version":{"id":"…","tag":"0123456789ab"}}
 ```
 
+## Rehearsing a D1 migration
+
+Migration pull requests run a local upgrade from the base commit with
+synthetic data. To reproduce the check, build the candidate with
+`pnpm build` and run `pnpm check:d1-upgrade --base <base-commit>`. The
+rehearsal builds the previous Worker, applies the pending migrations with
+Wrangler, and then runs the previous and candidate Workers against copies of
+the upgraded database.
+
+For each new SQL migration, add a module with the same basename in
+`scripts/migration-fixtures/`. Its `seed({ sample, query })` function sets up
+rows affected by the migration and its `verify({ sample, phase, query })`
+function checks the resulting data. An optional
+`smoke({ sample, phase, client })` function can exercise affected API reads
+and writes. The smoke functions receive either the `previous` or the
+`candidate` phase. Use the sample User IDs and market ID to link new rows to
+records already created through the Worker.
+
 ## Rolling back after a D1 migration
 
 A [Worker version rollback](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)

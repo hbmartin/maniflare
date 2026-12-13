@@ -1,5 +1,7 @@
 Hello this is a short guide to coding on Maniflare, a fork of Manifold that runs on Cloudflare! It was written to provide context to Claude, so he can know how to code for us. `GLOSSARY.md` defines the domain terms, and `dev-docs/adr/` records the design decisions.
 
+**Architecture checks.** Run `pnpm verify --affected --plan` to see which checks a diff selects, and `pnpm verify --affected` to run them. CI checks resolved package imports and cycles, live entry points, and mechanical lint rules. See `dev-docs/local-development.md` for the full checks and replay commands.
+
 **Production deployments.** Cloudflare Workers Builds deploys `martins.club` when a pull request merges to `main`, with the settings in `dev-docs/self-hosting.md` ("Deploy on every merge"). GitHub blocks direct pushes to `main` and requires the CI check on an up-to-date branch. The merge authorizes the automatic deployment. Manual deployments still require a pull request covering the changes and explicit Operator approval before deployment starts. `https://martins.club/api/health` reports the live version and its commit tag: check it against `main` before diagnosing production behavior.
 
 Our code is all Typescript and split into a few packages. At the top level, there are these code directories:
@@ -320,7 +322,7 @@ export function broadcastUpdatedAnswers(
 
 ---
 
-`scripts/` holds only the deploy and bundle-check scripts: there are no scripts that fix data. To look at or fix data, query D1 with Wrangler (`pnpm exec wrangler d1 execute DB --remote --command "select ..."`, or `--local` for the local copy), or add an Admin endpoint and page for anything an Operator will need again.
+`scripts/` holds deployment and verification tools. Migration rehearsals use disposable local D1 state. To look at or fix data, query D1 with Wrangler (`pnpm exec wrangler d1 execute DB --remote --command "select ..."`, or `--local` for the local copy), or add an Admin endpoint and page for anything an Operator will need again.
 
 ---
 
@@ -372,7 +374,7 @@ export const tradingHandlers: Handlers = {
 }
 ```
 
-An endpoint that moves mana must also be listed in `COORDINATED` in `backend/api/src/coordinator.ts`: it then runs in the write coordinator, a Durable Object that runs such changes one at a time and commits each in one atomic batch. Every endpoint needs a signed-in, active User (the instance is members-only), except `createuser`. Each domain has a test in `worker/test/<domain>.test.ts` that calls its endpoints through the Worker.
+Declare an endpoint that moves mana with `coordinated` in `common/src/api/schema.ts`. The write coordinator runs those changes one at a time and commits each in one atomic batch. Use a predicate for mixed read and write routes, such as bet previews. Every endpoint needs a signed-in, active User (the instance is members-only), except `createuser`. Each domain has a test in `worker/test/<domain>.test.ts` that calls its endpoints through the Worker.
 
 ---
 

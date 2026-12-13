@@ -234,241 +234,281 @@ test('completes sign-in submissions and retries confetti after a canvas failure'
   expect(pageErrors).toEqual([])
 })
 
-test('automatically submits typed, pasted, and autofilled codes', async ({ page, context }) => {
-  await page.setViewportSize({ width: 320, height: 640 })
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+test(
+  'automatically submits typed, pasted, and autofilled codes',
+  { tag: '@webkit-auth' },
+  async ({ page, context, browserName }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    if (browserName !== 'webkit') {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    }
 
-  let sends = 0
-  await page.route(SEND_CODE, (route) => {
-    sends++
-    return route.fulfill({ json: { success: true } })
-  })
-  const submissions: unknown[] = []
-  let finishVerification = () => {}
-  const pending = new Promise<void>((resolve) => (finishVerification = resolve))
-  await page.route(VERIFY_CODE, async (route) => {
-    submissions.push(route.request().postDataJSON())
-    await pending
-    await route.fulfill({ status: 400, json: EXPIRED })
-  })
+    let sends = 0
+    await page.route(SEND_CODE, (route) => {
+      sends++
+      return route.fulfill({ json: { success: true } })
+    })
+    const submissions: unknown[] = []
+    let finishVerification = () => {}
+    const pending = new Promise<void>((resolve) => (finishVerification = resolve))
+    await page.route(VERIFY_CODE, async (route) => {
+      submissions.push(route.request().postDataJSON())
+      await pending
+      await route.fulfill({ status: 400, json: EXPIRED })
+    })
 
-  await page.goto('/sign-in')
-  const email = page.getByLabel('Email', { exact: true })
-  const send = page.getByRole('button', { name: 'Email me a code' })
-  await expect(email).toHaveAttribute('autocomplete', 'email')
-  await expect(async () => {
-    await email.fill('invalid-email')
-    await expect(send).toBeEnabled({ timeout: 1000 })
-  }).toPass()
-  await email.press('Enter')
-  expect(await email.evaluate((el: HTMLInputElement) => el.validity.typeMismatch)).toBe(true)
-  expect(sends).toBe(0)
+    await page.goto('/sign-in')
+    const email = page.getByLabel('Email', { exact: true })
+    const send = page.getByRole('button', { name: 'Email me a code' })
+    await expect(email).toHaveAttribute('autocomplete', 'email')
+    await expect(async () => {
+      await email.fill('invalid-email')
+      await expect(send).toBeEnabled({ timeout: 1000 })
+    }).toPass()
+    await email.press('Enter')
+    expect(await email.evaluate((el: HTMLInputElement) => el.validity.typeMismatch)).toBe(true)
+    expect(sends).toBe(0)
 
-  await email.fill(EMAIL)
-  await send.hover()
-  await expect(send.locator('canvas')).toHaveCount(0)
-  await email.press('Enter')
+    await email.fill(EMAIL)
+    await send.hover()
+    await expect(send.locator('canvas')).toHaveCount(0)
+    await email.press('Enter')
 
-  const code = page.getByLabel('Code', { exact: true })
-  const submit = page.getByRole('button', { name: 'Sign in', exact: true })
-  await expect(code).toBeFocused()
-  await expect(page.getByTestId('sign-in-confetti')).toHaveCount(0)
-  await expect(code).toHaveAttribute('autocomplete', 'one-time-code')
-  const otp = page.locator('[data-input-otp-container]')
-  const slots = otp.locator('[data-slot="input-otp-slot"]')
-  await expect(slots).toHaveCount(6)
-  await expect(slots.first()).toHaveAttribute('data-active', 'true')
-  await expect(slots.first().locator(':scope > *')).toHaveCount(0)
-  const separator = otp.getByText('-', { exact: true })
-  await expect(separator).toBeVisible()
-  await expect(separator).toHaveAttribute('aria-hidden', 'true')
-  expect(await page.locator('html').evaluate((el) => el.scrollWidth)).toBe(320)
+    const code = page.getByLabel('Code', { exact: true })
+    const submit = page.getByRole('button', { name: 'Sign in', exact: true })
+    await expect(code).toBeFocused()
+    await expect(page.getByTestId('sign-in-confetti')).toHaveCount(0)
+    await expect(code).toHaveAttribute('autocomplete', 'one-time-code')
+    const otp = page.locator('[data-input-otp-container]')
+    const slots = otp.locator('[data-slot="input-otp-slot"]')
+    await expect(slots).toHaveCount(6)
+    await expect(slots.first()).toHaveAttribute('data-active', 'true')
+    await expect(slots.first().locator(':scope > *')).toHaveCount(0)
+    const separator = otp.getByText('-', { exact: true })
+    await expect(separator).toBeVisible()
+    await expect(separator).toHaveAttribute('aria-hidden', 'true')
+    expect(await page.locator('html').evaluate((el) => el.scrollWidth)).toBe(320)
 
-  await code.pressSequentially('06a543')
-  await expect(code).toHaveValue('06543')
-  await expect(submit).toBeDisabled()
-  await code.press('Enter')
-  expect(submissions).toEqual([])
-
-  const typedCode = '065432'
-  try {
-    await code.press('2')
-    await expect(code).toHaveValue(typedCode)
-    await expect(slots).toHaveText(typedCode.split(''))
-    await expect(submit).toHaveAttribute('aria-busy', 'true')
+    await code.pressSequentially('06a543')
+    await expect(code).toHaveValue('06543')
     await expect(submit).toBeDisabled()
     await code.press('Enter')
-  } finally {
-    finishVerification()
+    expect(submissions).toEqual([])
+
+    const typedCode = '065432'
+    try {
+      await code.press('2')
+      await expect(code).toHaveValue(typedCode)
+      await expect(slots).toHaveText(typedCode.split(''))
+      await expect(submit).toHaveAttribute('aria-busy', 'true')
+      await expect(submit).toBeDisabled()
+      await code.press('Enter')
+    } finally {
+      finishVerification()
+    }
+    const alert = page.getByRole('alert').filter({ hasText: EXPIRED.message })
+    await expect(alert).toBeVisible()
+    expect(submissions).toEqual([{ email: EMAIL, otp: typedCode }])
+
+    const pasteCode = async (value: string) => {
+      await code.selectText()
+      if (browserName === 'webkit') {
+        // Playwright WebKit does not grant clipboard-write permission.
+        await code.evaluate((input, text) => {
+          const data = new DataTransfer()
+          data.setData('text/plain', text)
+          input.dispatchEvent(
+            new ClipboardEvent('paste', {
+              clipboardData: data,
+              bubbles: true,
+              cancelable: true,
+            })
+          )
+        }, value)
+        return
+      }
+      await page.evaluate((text) => navigator.clipboard.writeText(text), value)
+      await code.press('ControlOrMeta+V')
+    }
+    await pasteCode('045-678')
+    await expect.poll(() => submissions.length).toBe(2)
+    await expect(alert).toBeVisible()
+    await expect(code).toHaveValue('045678')
+
+    // A copied code often brings a newline or spaces with it.
+    const messyPaste = ' 012 345\n'
+    const cleanedCode = '012345'
+    await pasteCode(messyPaste)
+    await expect.poll(() => submissions.length).toBe(3)
+    await expect(code).toHaveValue(cleanedCode)
+    await expect(alert).toBeVisible()
+
+    // Autofill supplies the full value in one input event, as fill does here.
+    const autofilledCode = '098765'
+    await code.fill(autofilledCode)
+    await expect.poll(() => submissions.length).toBe(4)
+    await expect(alert).toBeVisible()
+    expect(submissions).toEqual(
+      [typedCode, '045678', cleanedCode, autofilledCode].map((otp) => ({
+        email: EMAIL,
+        otp,
+      }))
+    )
+
+    await page.getByRole('button', { name: 'Use another email' }).click()
+    await expect(email).toBeFocused()
+    await expect(email).toHaveValue(EMAIL)
+    await send.click()
+    await expect(code).toHaveValue('')
+    await expect(submit).toBeDisabled()
   }
-  const alert = page.getByRole('alert').filter({ hasText: EXPIRED.message })
-  await expect(alert).toBeVisible()
-  expect(submissions).toEqual([{ email: EMAIL, otp: typedCode }])
+)
 
-  await code.selectText()
-  await page.evaluate(() => navigator.clipboard.writeText('045-678'))
-  await code.press('ControlOrMeta+V')
-  await expect.poll(() => submissions.length).toBe(2)
-  await expect(alert).toBeVisible()
-  await expect(code).toHaveValue('045678')
+test(
+  'scrubs an invitation link and offers a code if it has expired',
+  { tag: '@webkit-auth' },
+  async ({ page }) => {
+    const token = 'ab'.repeat(32)
+    const hash = new URLSearchParams({ email: EMAIL, invitationToken: token })
+    await page.route(VERIFY_INVITATION, (route) =>
+      route.fulfill({
+        status: 400,
+        json: {
+          code: 'INVITATION_LINK_REJECTED',
+          message: 'This invitation link is no longer available.',
+        },
+      })
+    )
+    let verifications = 0
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/auth/sign-in/invitation') verifications++
+    })
+    await page.goto('/sign-in#' + hash.toString())
+    // A link scanner that loads the page doesn't use the invitation up.
+    const confirm = page.getByRole('button', { name: `Sign in as ${EMAIL}` })
+    await expect(confirm).toBeVisible()
+    await expectScrubbed(page)
+    expect(verifications).toBe(0)
 
-  // A copied code often brings a newline or spaces with it.
-  const messyPaste = ' 012 345\n'
-  const cleanedCode = '012345'
-  await code.selectText()
-  await page.evaluate((value) => navigator.clipboard.writeText(value), messyPaste)
-  await code.press('ControlOrMeta+V')
-  await expect.poll(() => submissions.length).toBe(3)
-  await expect(code).toHaveValue(cleanedCode)
-  await expect(alert).toBeVisible()
+    const verification = page.waitForRequest(VERIFY_INVITATION)
+    await confirm.click()
+    const request = await verification
+    expect(request.headers()['x-maniflare-automatic-sign-in']).toBeUndefined()
+    expect(request.postDataJSON()).toEqual({ email: EMAIL, token })
+    await expect(
+      page.getByRole('alert').filter({
+        hasText: 'This invitation link is no longer available.',
+      })
+    ).toBeVisible()
+    await expect(page.getByLabel('Email')).toHaveValue(EMAIL)
+    await expect(page.getByRole('button', { name: 'Email me a code' })).toBeEnabled()
+    await expectScrubbed(page)
+    expect(await page.evaluate(() => JSON.stringify(history.state))).not.toContain(token)
+  }
+)
 
-  // Autofill supplies the full value in one input event, as fill does here.
-  const autofilledCode = '098765'
-  await code.fill(autofilledCode)
-  await expect.poll(() => submissions.length).toBe(4)
-  await expect(alert).toBeVisible()
-  expect(submissions).toEqual(
-    [typedCode, '045678', cleanedCode, autofilledCode].map((otp) => ({
+test(
+  'opens onboarding as soon as a confirmed invitation signs in',
+  { tag: '@webkit-auth' },
+  async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const hash = new URLSearchParams({
       email: EMAIL,
-      otp,
-    }))
-  )
-
-  await page.getByRole('button', { name: 'Use another email' }).click()
-  await expect(email).toBeFocused()
-  await expect(email).toHaveValue(EMAIL)
-  await send.click()
-  await expect(code).toHaveValue('')
-  await expect(submit).toBeDisabled()
-})
-
-test('scrubs an invitation link and offers a code if it has expired', async ({ page }) => {
-  const token = 'ab'.repeat(32)
-  const hash = new URLSearchParams({ email: EMAIL, invitationToken: token })
-  await page.route(VERIFY_INVITATION, (route) =>
-    route.fulfill({
-      status: 400,
-      json: {
-        code: 'INVITATION_LINK_REJECTED',
-        message: 'This invitation link is no longer available.',
-      },
+      invitationToken: 'ab'.repeat(32),
     })
-  )
-  let verifications = 0
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname === '/api/auth/sign-in/invitation') verifications++
-  })
-  await page.goto('/sign-in#' + hash.toString())
-  // A link scanner that loads the page doesn't use the invitation up.
-  const confirm = page.getByRole('button', { name: `Sign in as ${EMAIL}` })
-  await expect(confirm).toBeVisible()
-  await expectScrubbed(page)
-  expect(verifications).toBe(0)
-
-  const verification = page.waitForRequest(VERIFY_INVITATION)
-  await confirm.click()
-  const request = await verification
-  expect(request.headers()['x-maniflare-automatic-sign-in']).toBeUndefined()
-  expect(request.postDataJSON()).toEqual({ email: EMAIL, token })
-  await expect(
-    page.getByRole('alert').filter({
-      hasText: 'This invitation link is no longer available.',
+    const requests: string[] = []
+    await page.route(VERIFY_INVITATION, (route) => {
+      requests.push('invitation')
+      return route.fulfill({ json: { success: true } })
     })
-  ).toBeVisible()
-  await expect(page.getByLabel('Email')).toHaveValue(EMAIL)
-  await expect(page.getByRole('button', { name: 'Email me a code' })).toBeEnabled()
-  await expectScrubbed(page)
-  expect(await page.evaluate(() => JSON.stringify(history.state))).not.toContain(token)
-})
+    await page.route(SEND_CODE, (route) => {
+      requests.push('code')
+      return route.abort()
+    })
+    await page.route(me, (route) => {
+      requests.push('profile')
+      return route.abort()
+    })
+    await page.route('**/onboarding', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<h1>Username setup</h1>' })
+    )
 
-test('opens onboarding as soon as a confirmed invitation signs in', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  const hash = new URLSearchParams({
-    email: EMAIL,
-    invitationToken: 'ab'.repeat(32),
-  })
-  const requests: string[] = []
-  await page.route(VERIFY_INVITATION, (route) => {
-    requests.push('invitation')
-    return route.fulfill({ json: { success: true } })
-  })
-  await page.route(SEND_CODE, (route) => {
-    requests.push('code')
-    return route.abort()
-  })
-  await page.route(me, (route) => {
-    requests.push('profile')
-    return route.abort()
-  })
-  await page.route('**/onboarding', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<h1>Username setup</h1>' })
-  )
+    await page.goto('/sign-in#' + hash.toString())
+    const confirm = page.getByRole('button', { name: `Sign in as ${EMAIL}` })
+    await expect(confirm).toBeVisible()
+    expect(requests).toEqual([])
+    await confirm.click()
+    await expect(page).toHaveURL('/onboarding')
+    await expect(page.getByRole('heading', { name: 'Username setup' })).toBeVisible()
+    expect(requests).toEqual(['invitation'])
+  }
+)
 
-  await page.goto('/sign-in#' + hash.toString())
-  const confirm = page.getByRole('button', { name: `Sign in as ${EMAIL}` })
-  await expect(confirm).toBeVisible()
-  expect(requests).toEqual([])
-  await confirm.click()
-  await expect(page).toHaveURL('/onboarding')
-  await expect(page.getByRole('heading', { name: 'Username setup' })).toBeVisible()
-  expect(requests).toEqual(['invitation'])
-})
+test(
+  'redeems a link opened in the tab that requested it',
+  { tag: '@webkit-auth' },
+  async ({ page }) => {
+    await page.route(getSession, (route) => route.fulfill({ json: null }))
+    await page.route(VERIFY_CODE, (route) =>
+      route.request().headers()['x-maniflare-automatic-sign-in']
+        ? route.fulfill({
+            status: 409,
+            json: { code: 'SIGN_IN_CONFIRMATION_REQUIRED' },
+          })
+        : route.fulfill({ status: 400, json: EXPIRED })
+    )
+    const requestId = await requestCode(page)
 
-test('redeems a link opened in the tab that requested it', async ({ page }) => {
-  await page.route(VERIFY_CODE, (route) =>
-    route.request().headers()['x-maniflare-automatic-sign-in']
-      ? route.fulfill({
-          status: 409,
-          json: { code: 'SIGN_IN_CONFIRMATION_REQUIRED' },
-        })
-      : route.fulfill({ status: 400, json: EXPIRED })
-  )
-  const requestId = await requestCode(page)
-
-  const verification = page.waitForRequest(VERIFY_CODE)
-  expect(await page.goto(signInLink(requestId))).toBeNull()
-  expect((await verification).headers()['x-maniflare-automatic-sign-in']).toBe('1')
-  const confirm = page.getByRole('button', { name: `Sign in as ${EMAIL}` })
-  await expect(confirm).toBeVisible()
-  await expectScrubbed(page)
-  const confirmed = page.waitForRequest(VERIFY_CODE)
-  await confirm.click()
-  expect((await confirmed).headers()['x-maniflare-automatic-sign-in']).toBeUndefined()
-  await expect(page.getByText("That sign-in link didn't work.")).toBeVisible()
-})
+    const verification = page.waitForRequest(VERIFY_CODE)
+    expect(await page.goto(signInLink(requestId))).toBeNull()
+    expect((await verification).headers()['x-maniflare-automatic-sign-in']).toBe('1')
+    const confirm = page.getByRole('button', { name: `Sign in as ${EMAIL}` })
+    await expect(confirm).toBeVisible()
+    await expectScrubbed(page)
+    const confirmed = page.waitForRequest(VERIFY_CODE)
+    await confirm.click()
+    expect((await confirmed).headers()['x-maniflare-automatic-sign-in']).toBeUndefined()
+    await expect(page.getByText("That sign-in link didn't work.")).toBeVisible()
+  }
+)
 
 // Temporary failures can leave the code usable. A rejected code sends the
 // visitor back to the email form.
-test('keeps the link when signing in fails for another reason', async ({ page }) => {
-  const answers = [
-    {
-      status: 429,
-      json: { message: 'Too many requests. Please try again later.' },
-    },
-    { status: 503, json: { message: 'The service is unavailable' } },
-    { status: 400, json: EXPIRED },
-  ]
-  let verifications = 0
-  await page.route(VERIFY_CODE, (route) => route.fulfill(answers[verifications++]))
-  const requestId = await requestCode(page)
+test(
+  'keeps the link when signing in fails for another reason',
+  { tag: '@webkit-auth' },
+  async ({ page }) => {
+    await page.route(getSession, (route) => route.fulfill({ json: null }))
+    const answers = [
+      {
+        status: 429,
+        json: { message: 'Too many requests. Please try again later.' },
+      },
+      { status: 503, json: { message: 'The service is unavailable' } },
+      { status: 400, json: EXPIRED },
+    ]
+    let verifications = 0
+    await page.route(VERIFY_CODE, (route) => route.fulfill(answers[verifications++]))
+    const requestId = await requestCode(page)
 
-  await page.goto(signInLink(requestId))
-  const confirm = page.getByRole('button', { name: `Sign in as ${EMAIL}` })
-  await expect(page.getByText('Too many requests. Please try again later.')).toBeVisible()
-  await expect(confirm).toBeVisible()
-  expect(verifications).toBe(1)
+    await page.goto(signInLink(requestId))
+    const confirm = page.getByRole('button', { name: `Sign in as ${EMAIL}` })
+    await expect(page.getByText('Too many requests. Please try again later.')).toBeVisible()
+    await expect(confirm).toBeVisible()
+    expect(verifications).toBe(1)
 
-  await confirm.click()
-  await expect(page.getByText('The service is unavailable')).toBeVisible()
-  await expect(confirm).toBeVisible()
-  expect(verifications).toBe(2)
+    await confirm.click()
+    await expect(page.getByText('The service is unavailable')).toBeVisible()
+    await expect(confirm).toBeVisible()
+    expect(verifications).toBe(2)
 
-  await confirm.click()
-  await expect(page.getByText("That sign-in link didn't work.")).toBeVisible()
-  await expect(page.getByLabel('Email')).toHaveValue(EMAIL)
-  expect(verifications).toBe(3)
-})
+    await confirm.click()
+    await expect(page.getByText("That sign-in link didn't work.")).toBeVisible()
+    await expect(page.getByLabel('Email')).toHaveValue(EMAIL)
+    expect(verifications).toBe(3)
+  }
+)
 
 test('retries a bodyless server failure with the same code', async ({ page }) => {
   const submissions: unknown[] = []
@@ -670,8 +710,11 @@ test('goes on as the same account and recovers from session changes', async ({
   const switchEmail = 'sign-in-switch@e2e.test'
   const next = '/home?from=sign-in-link'
   const onboarding = '/onboarding?next=' + encodeURIComponent(next)
+  // This multi-tab test checks session handling. Stop the animated
+  // backgrounds from competing with the browser actions in CI.
   const current = await browser.newContext({
     baseURL,
+    reducedMotion: 'reduce',
     extraHTTPHeaders: { 'cf-connecting-ip': '10.0.2.1' },
   })
   try {
@@ -808,6 +851,7 @@ test('goes on as the same account and recovers from session changes', async ({
       await test.step(name, async () => {
         const requester = await browser.newContext({
           baseURL,
+          reducedMotion: 'reduce',
           extraHTTPHeaders: { 'cf-connecting-ip': ip },
         })
         try {

@@ -4,7 +4,8 @@ import { join } from 'node:path'
 // The Worker runs with EMAIL_DELIVERY=log: sign-in codes and
 // invitations are logged as JSON lines in .wrangler/e2e/dev.log.
 
-const LOG = join(__dirname, '../.wrangler/e2e/dev.log')
+const mode = process.env.E2E_BROWSER === 'webkit' ? 'e2e-webkit' : 'e2e'
+const LOG = join(__dirname, '../.wrangler', mode, 'dev.log')
 
 type Logged = {
   message?: string

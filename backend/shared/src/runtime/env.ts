@@ -52,6 +52,7 @@ export interface Env extends BrandingAssetVars {
   /** Signs unsubscribe links. Defaults to one derived from BETTER_AUTH_SECRET. */
   UNSUBSCRIBE_SIGNING_KEY?: string
   INSTANCE_NAME?: string
+  INSTANCE_DESCRIPTION?: string
   INSTANCE_ACCENT_COLOR?: string
   /**
    * The instance's address, as https://markets.example.com, for links made
