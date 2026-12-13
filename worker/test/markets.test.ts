@@ -433,6 +433,15 @@ describe('markets', () => {
         }),
         403
       )
+      // Each limit used to be computed and cached on its own.
+      await json(
+        await apiCall(bob, 'get-daily-changed-metrics-and-contracts', {
+          userId: bob.id,
+          limit: 25,
+          balance: 1000,
+        }),
+        400
+      )
     })
 
     it('previews a liquidity withdrawal from what the providers hold', async () => {

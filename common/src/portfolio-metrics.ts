@@ -14,3 +14,7 @@ export type PortfolioMetrics = {
 export type LivePortfolioMetrics = PortfolioMetrics & {
   dailyProfit: number
 }
+
+// The most rows Daily Profit lists: the day's biggest gains and losses, half
+// each. The server computes this many per user and trims to a smaller limit.
+export const DAILY_CHANGES_MAX_LIMIT = 24
