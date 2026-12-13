@@ -175,6 +175,52 @@ it('discards a stale tally or deadline and notifies once after a successful reso
   expect(await countNotifications()).toBe(1)
 })
 
+it("leaves a poll for the next run when its notifications can't be saved, and resolves the others", async () => {
+  const closed = Date.now() - 1000
+  const failing = await poll('notify-fails-once', closed)
+  const other = await poll('notify-alongside', closed)
+  const resolution = (id: string) =>
+    env.DB.prepare('select resolution_time from contracts where id = ?')
+      .bind(id)
+      .first('resolution_time')
+  const countNotifications = (id: string) =>
+    env.DB.prepare(
+      `select count(*) as count from user_notifications
+       where data ->> '$.sourceId' = ? and data ->> '$.reason' = 'your_poll_closed'`
+    )
+      .bind(id)
+      .first('count')
+  let failed = false
+  const db = beforeBatch(async (statements, sql) => {
+    const savesFailingPoll = statements.some(
+      (stmt) =>
+        sql(stmt).startsWith('insert into "user_notifications"') &&
+        sql(stmt).includes(failing.id)
+    )
+    if (savesFailingPoll && !failed) {
+      failed = true
+      throw new Error('D1 is briefly unavailable')
+    }
+    return statements
+  })
+
+  await expect(inWorker(pollPollResolutions, db)).rejects.toThrow(
+    "closed polls couldn't be resolved"
+  )
+  expect(failed).toBe(true)
+  expect(await resolution(failing.id)).toBeNull()
+  expect(await countNotifications(failing.id)).toBe(0)
+  expect(await resolution(other.id)).toEqual(expect.any(Number))
+  expect(await countNotifications(other.id)).toBe(1)
+
+  await inWorker(pollPollResolutions)
+  await inWorker(pollPollResolutions)
+  for (const { id } of [failing, other]) {
+    expect(await resolution(id)).toEqual(expect.any(Number))
+    expect(await countNotifications(id)).toBe(1)
+  }
+})
+
 it('rolls back the market page total when its per-user write fails', async () => {
   const contract = await seedMarket(
     creatorOf(operator, 'Operator'),
