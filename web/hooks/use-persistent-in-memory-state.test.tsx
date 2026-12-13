@@ -1,3 +1,5 @@
+// @vitest-environment happy-dom
+
 import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { act, StrictMode, type ReactNode } from 'react'

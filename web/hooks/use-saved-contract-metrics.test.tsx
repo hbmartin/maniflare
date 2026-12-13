@@ -1,8 +1,9 @@
-import 'web/lib/util/test-dom'
+// @vitest-environment happy-dom
+
 import assert from 'node:assert/strict'
-import { afterEach, beforeEach, mock, test } from 'node:test'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, test, vi } from 'vitest'
 
 import { APIRealtimeClient } from 'common/api/websocket-client'
 import type { BinaryContract } from 'common/contract'
@@ -52,28 +53,29 @@ const positionOf = (userId: string) =>
 
 // Each account's positions request, answered when the test says.
 let pending: Record<string, (metrics: ContractMetric[]) => void> = {}
-const realFetch = globalThis.fetch
 let roots: Root[] = []
 beforeEach(() => {
   clearPersistentLocalState()
   pending = {}
-  mock.method(APIRealtimeClient.prototype, 'subscribe', async () => {})
-  mock.method(APIRealtimeClient.prototype, 'unsubscribe', async () => {})
-  globalThis.fetch = (async (input: string) => {
-    const url = new URL(input, window.location.href)
+  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockImplementation(
+    async () => {}
+  )
+  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockImplementation(
+    async () => {}
+  )
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = new URL(String(input), window.location.href)
     assert.match(url.pathname, /\/market\/saved-metrics\/positions$/)
     const userId = url.searchParams.get('userId') ?? ''
     const metrics = await new Promise<ContractMetric[]>((resolve) => {
       pending[userId] = resolve
     })
     return Response.json(metrics)
-  }) as typeof fetch
+  })
 })
 afterEach(() => {
   act(() => roots.forEach((root) => root.unmount()))
   roots = []
-  globalThis.fetch = realFetch
-  mock.restoreAll()
 })
 
 function SavedMetrics(props: { seen: (ContractMetric[] | undefined)[] }) {

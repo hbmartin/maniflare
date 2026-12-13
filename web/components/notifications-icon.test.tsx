@@ -1,3 +1,5 @@
+// @vitest-environment happy-dom
+
 import { afterEach, beforeEach, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { act, type ReactNode, useLayoutEffect } from 'react'

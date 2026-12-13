@@ -89,8 +89,13 @@ run any job from **Admin → Scheduled jobs**.
 | `pnpm test:e2e`         | Playwright against the built Worker (`pnpm build` first).                                                         |
 | `pnpm check:bundle`     | The deploy bundle's size, and that no import was dropped (`pnpm build` first).                                    |
 
-To run one file or one test, name its project:
-`pnpm exec vitest run --project backend remove-liquidity -t 'pays out'`.
+To run a single unit test, pass the project, file filter and test title.
+`pnpm exec vitest run --project backend remove-liquidity -t 'announces nothing when a credit fails'`
+runs one test. For a workerd suite, pass the file filter to `pnpm test:worker`
+or `pnpm test:installer`.
+
+Web tests run in Node by default. Add `// @vitest-environment happy-dom` at the
+top of a test file that needs a browser DOM.
 
 The bundle check runs on Linux and macOS.
 

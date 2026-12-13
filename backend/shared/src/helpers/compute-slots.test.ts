@@ -1,12 +1,14 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
 import { createComputeSlots } from './compute-slots'
 
 let now = 1_000_000
 beforeEach(() => {
   now = 1_000_000
-  jest.spyOn(Date, 'now').mockImplementation(() => now)
+  vi.spyOn(Date, 'now').mockImplementation(() => now)
 })
 afterEach(() => {
-  jest.restoreAllMocks()
+  vi.restoreAllMocks()
 })
 
 describe('createComputeSlots', () => {

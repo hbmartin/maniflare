@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { readdirSync, readFileSync } from 'fs'
 import { join, resolve } from 'path'
 
+import { loadTestSqlite } from '../test/sqlite'
+
 // The D1 migrations, applied in order to an in-memory SQLite, and the views
 // and triggers of the hand-written ones exercised directly.
 
@@ -12,14 +14,7 @@ type SqliteDb = {
     get(...params: unknown[]): Record<string, unknown> | undefined
   }
 }
-// Looked up rather than imported, so a Node without node:sqlite skips these.
-const sqliteModule = (
-  process as unknown as {
-    getBuiltinModule?: (
-      id: string
-    ) => { DatabaseSync: new (path: string) => SqliteDb } | undefined
-  }
-).getBuiltinModule?.('node:sqlite')
+const sqliteModule = loadTestSqlite<SqliteDb>()
 const describeSqlite = sqliteModule ? describe : describe.skip
 
 const migrationsDir = resolve(__dirname, '../../../../migrations')

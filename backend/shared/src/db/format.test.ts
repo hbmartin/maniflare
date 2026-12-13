@@ -1,23 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import pgPromise from 'pg-promise'
 
+import { loadTestSqlite } from '../test/sqlite'
 import { as, format, rawSql } from './format'
 
 const pgp = pgPromise()
 
 type SqliteDb = { prepare: (sql: string) => { get: () => unknown } }
-// Looked up rather than imported, so a Node without node:sqlite skips these.
-// Node 22.5+ has it; on older runtimes the round-trip tests are skipped.
-const sqlite: SqliteDb | undefined = (() => {
-  const mod = (
-    process as unknown as {
-      getBuiltinModule?: (
-        id: string
-      ) => { DatabaseSync: new (path: string) => SqliteDb } | undefined
-    }
-  ).getBuiltinModule?.('node:sqlite')
-  return mod && new mod.DatabaseSync(':memory:')
-})()
+const sqliteModule = loadTestSqlite<SqliteDb>()
+const sqlite = sqliteModule && new sqliteModule.DatabaseSync(':memory:')
 const itSqlite = sqlite ? it : it.skip
 const selectOne = (expr: string) =>
   (sqlite as SqliteDb).prepare(`select ${expr} as v`).get() as { v: unknown }

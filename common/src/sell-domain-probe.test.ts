@@ -15,7 +15,7 @@
 //   - calculateCpmmMultiArbitrageSellYesEqually
 //     (backend/api/src/multi-sell.ts -> common/src/sell-bet.ts:getCpmmMultiSellSharesInfo)
 //
-// Run with:  PROBE=1 pnpm exec vitest run --project common sell-domain-probe
+// Run with:  PROBE=1 pnpm exec vitest run --project common sell-domain-probe --silent=false
 // Skipped (describe.skip) in normal test runs.
 
 import { describe, it, expect, afterAll } from 'vitest'
