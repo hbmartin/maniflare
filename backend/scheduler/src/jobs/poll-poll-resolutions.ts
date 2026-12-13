@@ -230,9 +230,16 @@ function getWinnerNotificationMessage(
     return `It's a tie!`
   }
 
+  // Bound the text copied into each notification in the resolution batch.
+  const maxOptionLength = 500
+  const characters = Array.from(winner.text)
+  const winnerText =
+    characters.length > maxOptionLength
+      ? `${characters.slice(0, maxOptionLength).join('')}…`
+      : winner.text
   if (pollType === 'ranked-choice') {
-    return `'${winner.text}' won by ranked-choice voting`
+    return `'${winnerText}' won by ranked-choice voting`
   }
 
-  return `'${winner.text}' won with ${winner.votes} votes`
+  return `'${winnerText}' won with ${winner.votes} votes`
 }

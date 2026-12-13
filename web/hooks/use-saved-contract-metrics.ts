@@ -1,9 +1,9 @@
 import { ContractMetric, isSummary } from 'common/contract-metric'
 import { Contract } from 'common/contract'
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { usePersistentLocalState } from './use-persistent-local-state'
 import { useEvent } from 'client-common/hooks/use-event'
-import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
+import { useRequestGeneration } from 'client-common/hooks/use-request-generation'
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import { calculateUpdatedMetricsForContracts } from 'common/calculate-metrics'
 import { useUser } from './use-user'
@@ -34,14 +34,14 @@ export const useAllSavedContractMetrics = (
   const [savedMetrics, setSavedMetrics] = usePersistentLocalState<
     ContractMetric[] | undefined
   >(undefined, key)
-  // The persistent setter switches to a new key in a layout effect (useEvent).
-  // This one runs in the same commit, right after it, so a response for the
-  // previous account or market is dropped rather than written under the new
-  // key.
-  const currentKeyRef = useRef(key)
-  useSafeLayoutEffect(() => {
-    currentKeyRef.current = key
-  })
+  const requestKey = JSON.stringify([
+    userId,
+    contract.id,
+    answerId,
+    contract.resolution,
+  ])
+  const generation = useRequestGeneration(requestKey)
+
   const updateMetricsWithNewProbs = (metrics: ContractMetric[]) => {
     if (!user) return metrics
     const { metricsByContract } = calculateUpdatedMetricsForContracts([
@@ -61,12 +61,13 @@ export const useAllSavedContractMetrics = (
   const refreshMyMetrics = useEvent(async () => {
     if (!userId) return
 
+    const requestGeneration = ++generation.current
     const metrics = await api('market/:id/positions', {
       id: contract.id,
       userId,
       answerId,
     })
-    if (currentKeyRef.current !== key) return
+    if (requestGeneration !== generation.current) return
 
     if (!metrics.length) {
       setSavedMetrics([])
@@ -75,10 +76,9 @@ export const useAllSavedContractMetrics = (
     setSavedMetrics(updateMetricsWithNewProbs(metrics))
   })
 
-  // For some reason all of the deps trigger this effect the very first time the bet summary is rendered
   useEffect(() => {
     refreshMyMetrics()
-  }, [userId, contract.id, answerId, contract.resolution])
+  }, [requestKey])
 
   const applyUpdate = useEvent(
     async (newMetrics: Omit<ContractMetric, 'id'>[]) => {

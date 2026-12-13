@@ -159,13 +159,17 @@ test('the numeric sell preview recovers when the selected range can be priced', 
   }
 })
 
-test('the numeric sell panel leaves out an answer holding only rounding error', async () => {
+test.each([
+  { behavior: 'excludes an answer holding rounding dust', status: 200 },
+  { behavior: 'dismisses a stale quote', status: 409 },
+])('the numeric sell panel $behavior', async ({ status }) => {
   const NumericSellPanel = await loadPanel()
   const contract = numericMarket()
   const [low, , high] = contract.answers
   // The middle bucket holds what an earlier sale left behind.
   const userBets = holdings(contract, [10, 1e-13, 200])
-  const sold: unknown[] = []
+  const submitted: unknown[] = []
+  const cancel = vi.fn()
   vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockImplementation(
     async () => {}
   )
@@ -178,7 +182,12 @@ test('the numeric sell panel leaves out an answer holding only rounding error', 
       if (pathname.endsWith('/bets')) return Response.json([])
       if (pathname.endsWith('/users/by-id/balance')) return Response.json([])
       if (pathname.endsWith('/multi-sell')) {
-        sold.push(JSON.parse(String(init?.body)))
+        submitted.push(JSON.parse(String(init?.body)))
+        if (status === 409)
+          return Response.json(
+            { message: 'Your positions changed.' },
+            { status }
+          )
         return Response.json([])
       }
       throw new Error(`Unexpected API request: ${pathname}`)
@@ -193,7 +202,7 @@ test('the numeric sell panel leaves out an answer holding only rounding error', 
           contract={contract}
           contractMetrics={[]}
           userBets={userBets}
-          cancel={() => {}}
+          cancel={cancel}
         />
       )
     )
@@ -201,9 +210,14 @@ test('the numeric sell panel leaves out an answer holding only rounding error', 
     assert.match(sell?.textContent ?? '', /between 0 and 3/)
     assert.equal(sell?.disabled, false)
     await act(async () => sell?.click())
-    assert.deepEqual(sold, [
-      { contractId: contract.id, answerIds: [low.id, high.id] },
+    assert.deepEqual(submitted, [
+      {
+        contractId: contract.id,
+        answerIds: [low.id, high.id],
+        requireAllAnswers: true,
+      },
     ])
+    assert.equal(cancel.mock.calls.length, status === 409 ? 1 : 0)
   } finally {
     act(() => root.unmount())
     host.remove()

@@ -32,12 +32,12 @@ const contract = getNewContract({
 
 const userOf = (id: string) => ({ id, username: id, name: id } as User)
 
-const positionOf = (userId: string) =>
+const positionOf = (userId: string, shares = 10) =>
   ({
     userId,
     contractId: contract.id,
     answerId: null,
-    totalShares: { YES: 10, NO: 0 },
+    totalShares: { YES: shares, NO: 0 },
     totalSpent: { YES: 5, NO: 0 },
     invested: 5,
     payout: 5,
@@ -150,4 +150,25 @@ test('drops a positions response for the account that signed out', async () => {
     stored('contract-metrics-alice-saved-metrics-undefined-saved'),
     []
   )
+})
+
+test('returning to an account discards the response from the previous visit', async () => {
+  const { seen, render } = mount()
+  render('alice')
+  const firstAliceRequest = pending.alice
+  render('bob')
+  render('alice')
+  await answer('alice', [positionOf('alice')])
+
+  await act(async () => {
+    firstAliceRequest([positionOf('alice', 1)])
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+
+  assert.equal(seen.at(-1)?.[0]?.totalShares.YES, 10)
+  flushPersistentLocalState()
+  const saved = getPersistentLocalState<ContractMetric[]>(
+    'contract-metrics-alice-saved-metrics-undefined-saved'
+  )
+  assert.equal(saved?.[0]?.totalShares.YES, 10)
 })

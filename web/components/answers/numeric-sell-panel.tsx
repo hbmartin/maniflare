@@ -18,9 +18,7 @@ import {
   NEW_GRAPH_COLOR,
 } from 'common/src/number'
 import { NUMERIC_GRAPH_COLOR } from 'common/numeric-constants'
-import { filterDefined } from 'common/util/array'
 import { floatingEqual, floatingGreater } from 'common/util/math'
-import { removeUndefinedProps } from 'common/util/object'
 import { debounce, find, groupBy, mapValues, sum, sumBy } from 'lodash'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'react-hot-toast'
@@ -32,7 +30,7 @@ import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { SizedContainer } from 'web/components/sized-container'
 import { RangeSlider } from 'web/components/widgets/slider'
-import { api } from 'web/lib/api/api'
+import { APIError, api } from 'web/lib/api/api'
 import { MoneyDisplay } from '../bet/money-display'
 import { useUserContractBets } from 'client-common/hooks/use-user-bets'
 import { useAllSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
@@ -85,8 +83,7 @@ export const NumericSellPanel = (props: {
     return (
       answerRange[0] >= bounds[0] &&
       answerRange[1] <= bounds[1] &&
-      // Leftover rounding error from an earlier sale isn't worth selling,
-      // and multi-sell skips it.
+      // Leave rounding dust out of the quote.
       floatingGreater(answersToSharesIn[a.id], 0)
     )
   }
@@ -100,22 +97,25 @@ export const NumericSellPanel = (props: {
   const sellShares = async () => {
     if (!showQuote || isSubmitting) return
     setIsSubmitting(true)
-    await toast
-      .promise(
-        api(
-          'multi-sell',
-          removeUndefinedProps({
-            contractId: contract.id,
-            answerIds: filterDefined(answerIdsToSell),
-          })
-        ),
+    try {
+      await toast.promise(
+        api('multi-sell', {
+          contractId: contract.id,
+          answerIds: answerIdsToSell,
+          requireAllAnswers: true,
+        }),
         {
           loading: 'Selling shares...',
           success: 'Shares sold!',
           error: (e) => e.message,
         }
       )
-      .finally(() => setIsSubmitting(false))
+    } catch (error) {
+      // The toast shows the server's message. Dismiss the stale quote.
+      if (error instanceof APIError && error.code === 409) cancel()
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const debounceRange = useMemo(() => debounce(setDebouncedRange, 300), [])

@@ -28,7 +28,7 @@ import { marginLoanTrackingQuery } from './sell-shares'
  * the write coordinator: reads, then every leg, committed in one batch.
  */
 export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
-  const { contractId, answerIds, deterministic } = props
+  const { contractId, answerIds, deterministic, requireAllAnswers } = props
   const { uid } = auth
   const isApi = auth.creds.kind === 'key'
   const pg = createSupabaseDirectClient()
@@ -98,13 +98,20 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
   const sharesByAnswerId = mapValues(nonRedemptionBetsByAnswerId, (bets) =>
     sumBy(bets, (b) => b.shares)
   )
-  // Sells the answers with shares to sell and skips the rest. An earlier sale
-  // can leave rounding error behind, a holding of 1e-13 shares or so. A leg
-  // that sells only that much has proceeds of rounding noise, which can come
-  // out as zero or less, and the whole sale would be refused for it.
+  // A quote includes only saleable answers. Require every quoted answer to
+  // remain saleable so a stale quote cannot settle a different set of answers.
   const answersToSell = answersRequested.filter((answer) =>
     floatingGreater(sharesByAnswerId[answer.id] ?? 0, 0)
   )
+  if (requireAllAnswers && answersToSell.length !== answersRequested.length)
+    throw new APIError(
+      409,
+      'Your positions changed. Refresh the market and review a new quote.'
+    )
+  // API callers can include positive rounding dust, which is skipped. A
+  // missing or nonpositive holding still invalidates the request.
+  if (answersRequested.some((answer) => !(sharesByAnswerId[answer.id] > 0)))
+    throw new APIError(400, 'You have no shares in one of those answers.')
   if (!answersToSell.length)
     throw new APIError(400, 'You have no shares to sell in those answers.')
   const betsToSellByAnswerId = pick(

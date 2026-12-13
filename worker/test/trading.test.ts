@@ -544,6 +544,42 @@ describe('trading', () => {
       }
     )
 
+    it('rejects a stale quoted basket without selling its remaining answers', async () => {
+      const id = 'stale-quoted-sale'
+      const [red, green, blue] = await seedMultiSale(id, false, [200, 10])
+      await json(
+        await apiCall(alice, 'multi-sell', {
+          contractId: id,
+          answerIds: [green],
+          requireAllAnswers: true,
+        })
+      )
+      const snapshot = () =>
+        Promise.all([
+          betsOn(id),
+          balanceOf(alice),
+          metricOf(alice, id, red),
+          metricOf(alice, id, green),
+        ])
+      const before = await snapshot()
+      await json(
+        await apiCall(alice, 'multi-sell', {
+          contractId: id,
+          answerIds: [red, green],
+          requireAllAnswers: true,
+        }),
+        409
+      )
+      await json(
+        await apiCall(alice, 'multi-sell', {
+          contractId: id,
+          answerIds: [red, blue],
+        }),
+        400
+      )
+      expect(await snapshot()).toEqual(before)
+    })
+
     // An earlier sale can leave a holding of rounding error. Selling it would
     // price a leg whose proceeds are noise on either side of zero.
     it('skips an answer that holds only rounding error', async () => {
@@ -557,6 +593,18 @@ describe('trading', () => {
         400
       )
       const sellerBefore = await balanceOf(alice)
+      const betsBefore = await betsOn(id)
+      await json(
+        await apiCall(alice, 'multi-sell', {
+          contractId: id,
+          answerIds: [red, green],
+          requireAllAnswers: true,
+        }),
+        409
+      )
+      expect(await balanceOf(alice)).toBe(sellerBefore)
+      expect(await betsOn(id)).toEqual(betsBefore)
+
       const sold = await json<Bet[]>(
         await apiCall(alice, 'multi-sell', {
           contractId: id,
