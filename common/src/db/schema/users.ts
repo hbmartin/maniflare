@@ -18,7 +18,6 @@ export const users = sqliteTable(
   {
     // Equals the better-auth user id, so there is no random default.
     id: text('id').primaryKey(),
-    name: text('name').notNull(),
     username: text('username').notNull(),
     createdTime: integer('created_time').notNull().default(nowMs()),
     data: text('data', { mode: 'json' }).$type<User>().notNull(),
@@ -34,7 +33,6 @@ export const users = sqliteTable(
     index('user_username_idx').on(t.username),
     // Postgres left uniqueness to a check-then-insert in app code, which races.
     uniqueIndex('users_username_unique').on(sql`lower(username)`),
-    index('users_name_idx').on(t.name),
     index('users_created_time').on(t.createdTime),
     check('users_role_check', sql`role in ('admin', 'mod')`),
   ]

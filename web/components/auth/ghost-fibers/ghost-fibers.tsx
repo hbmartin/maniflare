@@ -1031,13 +1031,18 @@ const GhostFibers = ({
       )
       const pixelWidth = Math.max(1, Math.round(width * ratio))
       const pixelHeight = Math.max(1, Math.round(height * ratio))
-      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      const resized =
+        canvas.width !== pixelWidth || canvas.height !== pixelHeight
+      if (resized) {
         canvas.width = pixelWidth
         canvas.height = pixelHeight
       }
       state.width = width
       state.height = height
       state.fit = clamp(width / height / 1.5, 0.6, 1)
+      // Resizing clears the canvas. Draw now, or the page shows it blank
+      // until the next frame (two, at 30 fps), as when iOS's keyboard opens.
+      if (resized) render()
       wake()
     }
 

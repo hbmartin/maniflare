@@ -30,6 +30,19 @@ export const isOnboardingError = (e: unknown): boolean =>
   e.code === 403 &&
   !!(e.details as { onboarding?: boolean } | undefined)?.onboarding
 
+/** The API's answer to a session whose User has been deactivated. */
+export const isDeactivatedError = (e: unknown): boolean =>
+  e instanceof APIError &&
+  e.code === 403 &&
+  !!(e.details as { deactivated?: boolean } | undefined)?.deactivated
+
+/**
+ * A session the API no longer accepts: ended or revoked (401), or its User
+ * deactivated. Either way the visitor signs in again.
+ */
+export const isEndedSessionError = (e: unknown): boolean =>
+  (e instanceof APIError && e.code === 401) || isDeactivatedError(e)
+
 export function pathWithPrefix(path: APIPath) {
   return API[path].visibility === 'public' ? `v0/${path}` : path
 }

@@ -26,7 +26,7 @@ describeSqlite('market movement SQL', () => {
   const NOW = Date.now()
 
   const user = (id: string, movements: string[]) => {
-    t.insert('users', { id, name: id, username: id, data: {} })
+    t.insert('users', { id, username: id, data: {} })
     t.insert('private_users', {
       id,
       data: {

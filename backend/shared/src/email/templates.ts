@@ -43,6 +43,13 @@ const quote = (text: string) =>
 
 const greeting = (name: string | undefined) => (name ? `Hi ${name},` : 'Hi,')
 
+// A sign-in code in groups of three. The gap is padding, not a character,
+// so the code stays one word: a double-click or long-press selects all of
+// it, and a copy, the text part or AutoFill gives just the digits.
+const codeInGroups = (code: string) =>
+  html`<span>${code.slice(0, 3)}</span
+    ><span style="padding-left:0.35em">${code.slice(3)}</span>`
+
 // Numbered fields, as bettor1Name … bettor5Name, while they have a value.
 const numbered = (data: EmailData, field: (i: number) => string, max: number) =>
   Array.from({ length: max }, (_, i) => i + 1).filter((i) => !!data[field(i)])
@@ -59,7 +66,7 @@ export const TEMPLATES = {
       <p
         style="margin:0 0 16px;font-size:28px;font-weight:700;letter-spacing:4px"
       >
-        ${code}
+        ${codeInGroups(code)}
       </p>
       ${para(
         `The link and the code work once, in the next ${minutes} minutes. If you didn't ask for them, you can ignore this email.`

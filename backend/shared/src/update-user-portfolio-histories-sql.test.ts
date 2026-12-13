@@ -107,16 +107,14 @@ describeSqlite('portfolio history SQL', () => {
     const now = Date.now()
     const daysAgo = (days: number) => now - days * 24 * 60 * 60 * 1000
     t.insert('users', [
-      { id: 'viewer', name: 'v', username: 'v', data: {} },
+      { id: 'viewer', username: 'v', data: {} },
       {
         id: 'bettor',
-        name: 'b',
         username: 'b',
         data: { lastBetTime: daysAgo(3) },
       },
       {
         id: 'lapsed',
-        name: 'l',
         username: 'l',
         data: { lastBetTime: daysAgo(60) },
       },

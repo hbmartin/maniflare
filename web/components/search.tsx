@@ -36,7 +36,7 @@ import {
   useSearchQueryState,
 } from './search/search-query-state'
 import { useBrowseRefresh } from './search/use-browse-refresh'
-import { useSearchResults } from './search/use-search-results'
+import { isLiveBrowseView, useSearchResults } from './search/use-search-results'
 
 export {
   searchLocalKey,
@@ -372,7 +372,7 @@ function SearchContent(
   }, [refreshRevision])
   const visible = useIsPageVisible()
   useBrowseRefresh(
-    !!props.useUrlParams && !!user && isReady,
+    !!props.useUrlParams && !!user && isReady && isLiveBrowseView(searchParams),
     visible,
     refreshBrowseResults
   )

@@ -260,8 +260,6 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
           'Tumblingnomics has reached its breaking point. No more free markets today.'
         )
     }
-    const isCursedUser = userAndSlugResult[0][0]?.name === 'Rima Akter'
-
     const slug = getSlug(!!first(userAndSlugResult[1]), proposedSlug)
 
     const contract = getNewContract(
@@ -284,7 +282,7 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
         initialProb: initialProb ?? 50,
         ante,
         closeTime,
-        visibility: isCursedUser ? 'unlisted' : visibility,
+        visibility,
         min: min ?? 0,
         max: max ?? 0,
         isLogScale: isLogScale ?? false,
@@ -305,8 +303,8 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
         maxSelections: maxSelections,
       })
     )
-    // Moderation can override the requested visibility. Check the actual
-    // child before inserting it or moving any mana.
+    // Check the child as it will be written, before inserting it or moving
+    // any mana.
     if (linkedToContractId) {
       const childError = getLinkChildError({
         visibility: contract.visibility,

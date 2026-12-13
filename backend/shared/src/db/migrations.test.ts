@@ -116,6 +116,57 @@ describeSqlite('D1 migrations', () => {
     })
   })
 
+  it('drops display names, keeping each username in the search index', () => {
+    const migration = '0026_drop_users_name.sql'
+    const prior = migratedDb(migration)
+    prior.exec(`
+      insert into users (id, name, username, data) values
+        ('u1', 'Alice Smith', 'alice', '{"name":"Alice Smith","bio":"hi"}'),
+        ('u2', 'Bob Jones', 'bob', '{}');
+    `)
+    // A User whose entry predates the rowid map (see 0007).
+    prior.exec(`delete from users_fts_ids where user_id = 'u2'`)
+    const rowidBefore = prior
+      .prepare(`select fts_rowid from users_fts_ids where user_id = 'u1'`)
+      .get()
+    applyMigrations(prior, [migration])
+
+    const columns = (table: string) =>
+      prior
+        .prepare(`select name from pragma_table_info('${table}')`)
+        .all()
+        .map((r) => r.name)
+    expect(columns('users')).not.toContain('name')
+    expect(columns('users_fts')).toEqual(['user_id', 'username'])
+    expect(
+      prior.prepare(`select id, data from users order by id`).all()
+    ).toEqual([
+      { id: 'u1', data: '{"bio":"hi"}' },
+      { id: 'u2', data: '{}' },
+    ])
+    expect(
+      prior
+        .prepare(`select fts_rowid from users_fts_ids where user_id = 'u1'`)
+        .get()
+    ).toEqual(rowidBefore)
+
+    const matching = (query: string) =>
+      prior
+        .prepare(`select user_id from users_fts where users_fts match ?`)
+        .all(query)
+        .map((r) => r.user_id)
+    expect(matching('smith')).toEqual([])
+    expect(matching('alice')).toEqual(['u1'])
+    expect(matching('bob')).toEqual(['u2'])
+    prior.exec(`update users set username = 'carol' where id = 'u2'`)
+    expect(matching('bob')).toEqual([])
+    expect(matching('carol')).toEqual(['u2'])
+    prior.exec(
+      `insert into users (id, username, data) values ('u3', 'dan', '{}')`
+    )
+    expect(matching('dan')).toEqual(['u3'])
+  })
+
   it('adds the delivery attempt timestamp without changing existing invitations', () => {
     const migration = migrationFiles().find((file) => file.startsWith('0022_'))!
     const prior = migratedDb(migration)
@@ -497,14 +548,15 @@ describeSqlite('D1 migrations', () => {
       expect(matching('answers_fts', 'answer_id', 'vice')).toEqual(['a1'])
 
       db.exec(
-        `insert into users (id, name, username, data) values
-           ('u1', 'Zoë Adams', 'zadams', '{}'), ('u2', 'Bob', 'bobby', '{}')`
+        `insert into users (id, username, data) values
+           ('u1', 'zoë_adams', '{}'), ('u2', 'bobby', '{}')`
       )
-      // Diacritics fold, and names aren't stemmed.
+      // Diacritics fold, and usernames aren't stemmed.
       expect(matching('users_fts', 'user_id', 'zoe')).toEqual(['u1'])
       expect(matching('users_fts', 'user_id', '"bob"*')).toEqual(['u2'])
-      db.exec(`update users set username = 'zoe' where id = 'u1'`)
-      expect(matching('users_fts', 'user_id', 'username : zoe')).toEqual(['u1'])
+      db.exec(`update users set username = 'ann' where id = 'u1'`)
+      expect(matching('users_fts', 'user_id', 'zoe')).toEqual([])
+      expect(matching('users_fts', 'user_id', 'username : ann')).toEqual(['u1'])
       db.exec(`delete from users where id = 'u2'`)
       expect(matching('users_fts', 'user_id', 'bob')).toEqual([])
     })

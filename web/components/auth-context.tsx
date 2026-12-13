@@ -3,7 +3,11 @@ import { createContext, ReactNode, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 
 import { trackUserChanges } from 'client-common/hooks/use-websocket-user'
-import { APIError, isOnboardingError } from 'common/api/utils'
+import {
+  APIError,
+  isEndedSessionError,
+  isOnboardingError,
+} from 'common/api/utils'
 import { isAuthPage } from 'common/auth/auth-pages'
 import { safeJsonParse } from 'common/util/json'
 import {
@@ -153,8 +157,9 @@ export function AuthProvider(props: {
 }
 
 /**
- * The User the session cookie is for: null without a session, and
- * undefined while an invitee who has no username yet is sent to pick one.
+ * The User the session cookie is for: null without a session (or with one
+ * whose User is deactivated), and undefined while an invitee who has no
+ * username yet is sent to pick one.
  */
 async function loadSignedInUser(): Promise<
   UserAndPrivateUser | null | undefined
@@ -169,7 +174,7 @@ async function loadSignedInUser(): Promise<
     return { user, privateUser }
   } catch (e) {
     if (!(e instanceof APIError)) throw e
-    if (e.code === 401) return null
+    if (isEndedSessionError(e)) return null
     if (isOnboardingError(e)) {
       if (!isAuthPage(window.location.pathname)) goToOnboarding()
       return undefined

@@ -71,7 +71,9 @@ export async function requireMember(
     )
   )
   if (user?.deactivated_time)
-    throw new APIError(403, 'This account is deactivated')
+    throw new APIError(403, 'This account is deactivated', {
+      deactivated: true,
+    })
   if (
     user &&
     (isApiKey || user.auth_revoked_before != null) &&

@@ -74,7 +74,6 @@ describeSqlite('auto-award-bounty', () => {
     for (const id of ['asker', 'blocked-asker', 'helper']) {
       t.insert('users', {
         id,
-        name: id,
         username: id,
         data: id === 'blocked-asker' ? { isBannedFromPosting: true } : {},
       })

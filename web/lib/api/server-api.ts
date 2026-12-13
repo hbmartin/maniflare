@@ -8,6 +8,7 @@ import { inProcessApi } from 'common/api/in-process'
 import { API, type APIPath } from 'common/api/schema'
 import {
   APIError,
+  isEndedSessionError,
   isOnboardingError,
   type ErrorCode,
 } from 'common/api/utils'
@@ -17,6 +18,7 @@ import {
   signInPath,
 } from 'common/auth/auth-pages'
 import { cookieHeaderHasSession } from 'common/auth/session-cookie'
+import type { User } from 'common/user'
 import { appendQuery, formatApiCall, type ApiCaller } from 'common/util/api'
 
 // The API for a page rendered on the server: the same endpoints the browser
@@ -71,8 +73,9 @@ const headersFor = (ctx: GetServerSidePropsContext) => {
 /**
  * A page's getServerSideProps, given the API as the request's User. Pages
  * are never cached, since what they show depends on who asks. A request
- * without a session goes to sign-in, an invitee without a username to
- * onboarding, and a 404 from the API is the page's 404.
+ * whose session has ended (or whose User is deactivated) goes to sign-in, an
+ * invitee without a username to onboarding, and a 404 from the API is the
+ * page's 404.
  */
 export function withServerApi<P extends Record<string, any>>(
   fn: (
@@ -86,7 +89,8 @@ export function withServerApi<P extends Record<string, any>>(
       return await fn(ctx, serverApi(ctx))
     } catch (error) {
       if (!(error instanceof APIError)) throw error
-      if (error.code === 401) return redirect(signInPath(ctx.resolvedUrl))
+      if (isEndedSessionError(error))
+        return redirect(signInPath(ctx.resolvedUrl))
       if (isOnboardingError(error))
         return redirect(onboardingPath(ctx.resolvedUrl))
       if (error.code === 404) return { notFound: true }
@@ -94,6 +98,24 @@ export function withServerApi<P extends Record<string, any>>(
     }
   }
 }
+
+export type HomePageProps = { auth?: User | null }
+
+/**
+ * Home's getServerSideProps: the signed-in User, so the page renders as them.
+ * A session that has ended (or whose User is deactivated) gives null, and the
+ * browser clears it and goes to sign-in, replacing the history entry. If the
+ * API fails for a moment, the browser loads the User instead.
+ */
+export const homePageProps = withServerApi<HomePageProps>(async (_ctx, api) => {
+  try {
+    return { props: { auth: await api('me', {}) } }
+  } catch (error) {
+    if (isEndedSessionError(error)) return { props: { auth: null } }
+    if (error instanceof APIError && error.code >= 500) return { props: {} }
+    throw error
+  }
+})
 
 type PageSession = 'member' | 'invitee' | 'none' | 'unknown'
 
@@ -157,8 +179,9 @@ async function sessionOf(
     return 'member'
   } catch (error) {
     if (isOnboardingError(error)) return 'invitee'
-    if (error instanceof APIError && error.code === 401) return 'none'
-    // A deactivated account, or the API failing: the page shows as it is.
+    // Ended, or its User deactivated: no session to go on with.
+    if (isEndedSessionError(error)) return 'none'
+    // The API failing: the page shows as it is.
     return 'unknown'
   }
 }

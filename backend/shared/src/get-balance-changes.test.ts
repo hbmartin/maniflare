@@ -45,8 +45,8 @@ if (sqliteAvailable)
     jest.mocked(createSupabaseDirectClient).mockReturnValue(database.db)
 
     insert('users', [
-      { id: 'friend', username: 'friend', name: 'Friend', data: {} },
-      { id: 'other', username: 'other', name: 'Other', data: {} },
+      { id: 'friend', username: 'friend', data: {} },
+      { id: 'other', username: 'other', data: {} },
     ])
 
     const market = (
@@ -401,9 +401,11 @@ describeSqlite('get-balance-changes', () => {
       'friend'
     )
     expect(keysOf(observer)).not.toContain('hidden-liq-0')
-    expect(byKey.get('in-0')).toMatchObject({
-      user: { username: 'friend', name: 'Friend' },
-    })
+    // Others go by their username alone.
+    expect(byKey.get('in-0')).toMatchObject({ user: { username: 'friend' } })
+    expect(Object.keys((byKey.get('in-0') as { user: object }).user)).toEqual([
+      'username',
+    ])
     expect(byKey.get('payout-0')).toMatchObject({
       contract: { question: 'Question bin' },
     })

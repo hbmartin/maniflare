@@ -173,11 +173,10 @@ const getTxnBalanceChanges = async (
   )
   const contracts = await getContractsDirect(contractIds, pg)
   const contractsById = new Map(contracts.map((c) => [c.id, c]))
-  const users = await pg.manyOrNone<{
-    id: string
-    username: string
-    name: string
-  }>(`select id, username, name from users where id in ($1:list)`, [userIds])
+  const users = await pg.manyOrNone<{ id: string; username: string }>(
+    `select id, username from users where id in ($1:list)`,
+    [userIds]
+  )
   const usersById = new Map(users.map((u) => [u.id, u]))
   for (const txn of txns) {
     const contractId = getContractIdFromTxn(txn)
@@ -201,7 +200,7 @@ const getTxnBalanceChanges = async (
           }
         : undefined,
       questType: txn.data?.questType,
-      user: user ? { username: user.username, name: user.name } : undefined,
+      user: user ? { username: user.username } : undefined,
     }
     balanceChanges.push(balanceChange)
   }

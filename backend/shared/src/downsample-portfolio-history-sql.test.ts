@@ -40,7 +40,6 @@ describeSqlite('portfolio history downsampling', () => {
     jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
     t.insert('users', {
       id: 'u1',
-      name: 'u1',
       username: 'u1',
       created_time: NOW - 90 * DAY_MS,
       data: { lastBetTime: NOW - DAY_MS },

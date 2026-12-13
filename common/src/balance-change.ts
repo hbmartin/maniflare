@@ -42,7 +42,7 @@ export type TxnBalanceChange = BalanceChange & {
   token: Txn['token']
   contract?: MinimalContract
   questType?: QuestType
-  user?: Pick<User, 'username' | 'name'>
+  user?: Pick<User, 'username'>
   description?: string
   answerText?: string
 }

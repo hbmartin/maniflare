@@ -109,13 +109,15 @@ describe('sign-in code delivery', () => {
     )
     const link = `${codeLink}&next=%2Fann%2Frain%3Fx%3D1&requestId=${requestId}`
     const [{ subject, html, text }] = send.mock.calls[0]
-    expect(subject).toBe('Your sign-in code: 123-456')
+    expect(subject).toBe('Your sign-in code: 123456')
     expect(html).toContain(`href="${link.replace(/&/g, '&amp;')}"`)
-    expect(html).toContain('123-456')
+    // Two groups with nothing between them: the code stays one word.
+    expect(html).toMatch(/<span>123<\/span\s*><span style="[^"]*">456</)
+    expect(html).not.toContain('123-456')
     expect(html).toContain('style="color:#005b57;text-decoration:none"')
     expect(html).toContain('style="background-color:#26827e;color:#ffffff;')
     expect(text).toContain(`Sign in: ${link}`)
-    expect(text).toContain('123-456')
+    expect(text).toMatch(/\b123456\b/)
     expect(text).toContain('in the next 10 minutes')
   })
 
@@ -211,7 +213,7 @@ describeSqlite('invitation delivery', () => {
         `insert into instance_settings (id, invitation_policy, starting_mana)
          values (1, '${policy}', 100)`
       )
-    insert('users', { id: 'ann', name: 'Ann', username: 'ann', data: {} })
+    insert('users', { id: 'ann', username: 'ann', data: {} })
     insert('invitations', {
       id: 'invitation',
       email: recipient,
@@ -518,7 +520,6 @@ describeSqlite('invitation delivery', () => {
     const { db, insert } = testDatabase()
     insert('users', {
       id: 'ann',
-      name: 'Ann <b>Smith</b>',
       username: 'ann',
       data: {},
     })
@@ -673,7 +674,6 @@ describeSqlite('invitation delivery', () => {
       if (action === 'approve') {
         insert('users', {
           id: 'admin',
-          name: 'Admin',
           username: 'admin',
           role: 'admin',
           data: {},
@@ -948,7 +948,7 @@ describeSqlite('invitation delivery', () => {
 
     it('holds back only the inviter, and only a self-serve invite', async () => {
       const { db, insert, send, resend } = resendSetup('users')
-      insert('users', { id: 'bo', name: 'Bo', username: 'bo', data: {} })
+      insert('users', { id: 'bo', username: 'bo', data: {} })
       send.mockResolvedValue({ messageId: 'sent' })
       await resend()
       await revoke(db)

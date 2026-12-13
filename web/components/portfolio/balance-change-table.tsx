@@ -114,7 +114,6 @@ export const BalanceChangeTable = (props: { user: User }) => {
     const contractQuestion =
       ('contract' in change && change.contract?.question) || ''
     const changeType = type
-    const userName = 'user' in change ? change.user?.name ?? '' : ''
     const userUsername = 'user' in change ? change.user?.username ?? '' : ''
     const answerText = 'answer' in change ? change.answer?.text ?? '' : ''
     const betText = 'bet' in change ? betChangeToText(change) : ''
@@ -128,7 +127,6 @@ export const BalanceChangeTable = (props: { user: User }) => {
       ((isTxnChange(change) && txnTitle(change)) || '')
         .toLowerCase()
         .includes(query.toLowerCase()) ||
-      userName.toLowerCase().includes(query.toLowerCase()) ||
       userUsername.toLowerCase().includes(query.toLowerCase()) ||
       betText.toLowerCase().includes(query.toLowerCase())
     )

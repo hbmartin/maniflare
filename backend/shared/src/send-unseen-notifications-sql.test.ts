@@ -130,7 +130,6 @@ describeSqlite('unseen market movement SQL', () => {
   const addEmailSubscriber = (id = 'fan') => {
     t.insert('users', {
       id,
-      name: 'Fan Person',
       username: id,
       data: {},
     })
@@ -2385,7 +2384,7 @@ describeSqlite('unseen market movement SQL', () => {
   )
 
   it("doesn't record emails that weren't queued", async () => {
-    t.insert('users', { id: 'fan', name: 'Fan', username: 'fan', data: {} })
+    t.insert('users', { id: 'fan', username: 'fan', data: {} })
     t.insert('private_users', {
       id: 'fan',
       data: {
@@ -2482,7 +2481,6 @@ describeSqlite('unseen market movement SQL', () => {
     async ({ deactivatedTime, optedOut, email }) => {
       t.insert('users', {
         id: 'fan',
-        name: 'Fan',
         username: 'fan',
         data: {},
         deactivated_time: deactivatedTime,

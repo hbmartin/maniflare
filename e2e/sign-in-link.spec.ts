@@ -131,7 +131,9 @@ test('shows full-screen confetti for manual sign-in submissions', async ({
   expect(sends).toBe(1)
   await expect(confetti).toHaveCount(0)
 
+  // A complete code submits itself, with confetti too.
   await code.fill(CODE)
+  await expect(confetti).toBeVisible()
   await expect(
     page.getByRole('alert').filter({ hasText: EXPIRED.message })
   ).toBeVisible()
@@ -143,6 +145,75 @@ test('shows full-screen confetti for manual sign-in submissions', async ({
     .press('Enter')
   await verification
   await expect(confetti).toBeVisible()
+})
+
+test('plays no confetti for a form the browser stops', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  let sends = 0
+  await page.route(SEND_CODE, (route) => {
+    sends++
+    return route.fulfill({ json: { success: true } })
+  })
+
+  await page.goto('/sign-in')
+  const email = page.getByLabel('Email', { exact: true })
+  const send = page.getByRole('button', { name: 'Email me a code' })
+  await expect(async () => {
+    await email.fill('invalid-email')
+    await expect(send).toBeEnabled({ timeout: 1000 })
+  }).toPass()
+  await send.click()
+  await email.press('Enter')
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)))
+  await expect(page.getByTestId('sign-in-confetti')).toHaveCount(0)
+  expect(sends).toBe(0)
+
+  await email.fill(EMAIL)
+  await send.click()
+  await expect(page.getByTestId('sign-in-confetti')).toBeVisible()
+  await expect(page.getByLabel('Code', { exact: true })).toBeVisible()
+  expect(sends).toBe(1)
+})
+
+// An extension that blocks canvas, or Safari past its canvas memory, gives
+// the confetti no 2D context; react-confetti then throws as it mounts.
+test('sends the code when the confetti has no canvas', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      type: string,
+      ...rest: unknown[]
+    ) {
+      return type === '2d'
+        ? null
+        : (getContext as (...args: unknown[]) => unknown).call(
+            this,
+            type,
+            ...rest
+          )
+    } as typeof getContext
+  })
+  const pageErrors: Error[] = []
+  page.on('pageerror', (error) => pageErrors.push(error))
+  let sends = 0
+  await page.route(SEND_CODE, (route) => {
+    sends++
+    return route.fulfill({ json: { success: true } })
+  })
+
+  await page.goto('/sign-in')
+  const send = page.getByRole('button', { name: 'Email me a code' })
+  await expect(async () => {
+    await page.getByLabel('Email').fill(EMAIL)
+    await expect(send).toBeEnabled({ timeout: 1000 })
+  }).toPass()
+  await send.click()
+  await expect(page.getByLabel('Code', { exact: true })).toBeFocused()
+  expect(sends).toBe(1)
+  await expect(page.getByText('Something went wrong')).toHaveCount(0)
+  expect(pageErrors).toEqual([])
 })
 
 test('automatically submits typed, pasted, and autofilled codes', async ({

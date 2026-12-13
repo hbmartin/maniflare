@@ -183,6 +183,13 @@
       "when": 1797119370884,
       "tag": "0025_username_attribution",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1797175971563,
+      "tag": "0026_drop_users_name",
+      "breakpoints": true
     }
   ]
 }

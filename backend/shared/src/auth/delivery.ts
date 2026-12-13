@@ -60,13 +60,12 @@ export async function deliverSignInCode(
     )
     return
   }
-  const displayCode = `${code.slice(0, 3)}-${code.slice(3)}`
   await send('sign-in code', email, () =>
     deliverEmail(env, {
       to: email,
-      subject: `Your sign-in code: ${displayCode}`,
+      subject: `Your sign-in code: ${code}`,
       template: 'sign-in-code',
-      data: { code: displayCode, url, minutes: String(OTP_TTL_SECONDS / 60) },
+      data: { code, url, minutes: String(OTP_TTL_SECONDS / 60) },
       origin,
     })
   )

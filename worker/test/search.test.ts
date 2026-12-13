@@ -34,12 +34,6 @@ describe('search', () => {
     alice = await member('alice')
     bob = await member('bob')
     carol = await member('carol')
-    await env.DB.prepare(`update users set name = 'Alice Smith' where id = ?`)
-      .bind(alice.id)
-      .run()
-    await env.DB.prepare(`update users set name = 'Carol Jones' where id = ?`)
-      .bind(carol.id)
-      .run()
 
     const byAlice = creatorOf(alice, 'Alice Smith')
     await seedMarket(byAlice, 'fed', {
@@ -286,7 +280,7 @@ describe('search', () => {
   })
 
   describe('Users', () => {
-    it('finds Users by username prefix and ignores former display names', async () => {
+    it('finds Users by username prefix, not a name on their Markets', async () => {
       const found = await json(
         await apiCall(bob, 'search-users', { term: 'smi' })
       )
@@ -360,7 +354,7 @@ describe('search', () => {
   })
 
   describe('positions', () => {
-    it("finds a Market's holders by name", async () => {
+    it("finds a Market's holders by username", async () => {
       await seedMetric(alice, 'fed')
       await seedMetric(bob, 'fed')
       const found = await json(
@@ -383,6 +377,15 @@ describe('search', () => {
         })
       )
       expect(everyone).toHaveLength(2)
+      // Alice's Markets carry the name "Alice Smith"; she has no other.
+      expect(
+        await json(
+          await apiCall(bob, 'search-contract-positions', {
+            term: 'smith',
+            contractId: 'fed',
+          })
+        )
+      ).toEqual([])
     })
   })
 })

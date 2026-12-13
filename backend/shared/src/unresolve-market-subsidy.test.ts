@@ -306,7 +306,6 @@ describeSqlite('unresolving a market', () => {
     jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
     t.insert('users', {
       id: CREATOR,
-      name: CREATOR,
       username: CREATOR,
       balance: 0,
       total_deposits: 0,

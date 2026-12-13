@@ -38,7 +38,7 @@ describeSqlite('scheduler job SQL', () => {
 
   it('uses a freeze for a missed day, or resets the streak', async () => {
     const user = (id: string, data: Record<string, unknown>) => {
-      t.insert('users', { id, name: id, username: id, data: { id, ...data } })
+      t.insert('users', { id, username: id, data: { id, ...data } })
       t.insert('private_users', {
         id,
         data: {
