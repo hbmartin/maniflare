@@ -15,10 +15,11 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 // worker/test/env.d.ts and never participate in the production type check.
 const optionalRuntimeVars = new Set(['EMAIL_DELIVERY', 'GIPHY_KEY', 'UNSUBSCRIBE_SIGNING_KEY'])
 
-// A binding with script_name names another Worker's class, which this one
-// neither exports nor migrates.
+// Wrangler treats an explicit reference to this Worker's own name as local.
 const ownBindings = (config) =>
-  (config.durable_objects?.bindings ?? []).filter((binding) => !binding.script_name)
+  (config.durable_objects?.bindings ?? []).filter(
+    ({ script_name }) => script_name === undefined || script_name === config.name
+  )
 
 const configuredClasses = (config) => [
   ...ownBindings(config).map((binding) => binding.class_name),

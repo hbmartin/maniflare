@@ -79,70 +79,125 @@ function variable(source, name) {
   throw new Error(`Can't find ${name} in ${source.fileName}`)
 }
 
-function declaredPolicies(source) {
+function declaredPolicies(source, isCallable = isInlineCallback) {
   // The API object is assigned to a shape check and wrapped with "as const".
   const assignment = variable(source, 'API').initializer.expression
   const endpoints = assignment.right.expression.properties
-  return new Set(
-    endpoints
-      .filter((endpoint) =>
-        endpoint.initializer.properties.some(
-          (field) => identifierText(field.name) === 'coordinated'
-        )
-      )
-      .map((endpoint) => identifierText(endpoint.name))
-  )
+  const policies = new Map()
+  for (const endpoint of endpoints) {
+    const field = endpoint.initializer.properties.find(
+      (field) => identifierText(field.name) === 'coordinated'
+    )
+    if (!field) continue
+    const value = field.initializer && ts.skipOuterExpressions(field.initializer)
+    const kind =
+      value?.kind === ts.SyntaxKind.TrueKeyword
+        ? 'always'
+        : value && isCallable(value)
+          ? 'conditional'
+          : 'invalid'
+    policies.set(identifierText(endpoint.name), kind)
+  }
+  return policies
 }
 
 function resolved(checker, symbol) {
   return symbol && symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol
 }
 
-function registeredHandlers(sources, checker) {
-  const handlers = new Map()
+function isValueReference(node) {
+  return (
+    ts.isIdentifier(node) ||
+    ts.isPropertyAccessExpression(node) ||
+    (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression))
+  )
+}
+
+function aliasInitializer(node) {
+  if (
+    !node ||
+    !ts.isVariableDeclaration(node) ||
+    !ts.isIdentifier(node.name) ||
+    !(node.parent.flags & ts.NodeFlags.Const) ||
+    !node.initializer
+  )
+    return undefined
+  const value = ts.skipOuterExpressions(node.initializer)
+  return isValueReference(value) ? value : undefined
+}
+
+function valueSymbol(checker, expression) {
+  const seen = new Set()
+  while (expression) {
+    const node = ts.skipOuterExpressions(expression)
+    const target = ts.isPropertyAccessExpression(node)
+      ? node.name
+      : ts.isElementAccessExpression(node)
+        ? node.argumentExpression
+        : node
+    const symbol = resolved(
+      checker,
+      ts.isShorthandPropertyAssignment(node.parent) && node.parent.name === node
+        ? checker.getShorthandAssignmentValueSymbol(node.parent)
+        : checker.getSymbolAtLocation(target)
+    )
+    if (!symbol || seen.has(symbol)) return undefined
+    const alias = aliasInitializer(symbol.valueDeclaration)
+    if (!alias) return symbol
+    seen.add(symbol)
+    expression = alias
+  }
+}
+
+function handlerMaps(sources) {
+  const maps = []
   for (const source of sources) {
     if (!normalize(source.fileName).startsWith(workerRoutes)) continue
     for (const statement of source.statements) {
       if (!ts.isVariableStatement(statement)) continue
       for (const entry of statement.declarationList.declarations) {
-        if (!identifierText(entry.name)?.endsWith('Handlers')) continue
-        for (const property of entry.initializer?.properties ?? []) {
-          const symbol = ts.isShorthandPropertyAssignment(property)
-            ? checker.getShorthandAssignmentValueSymbol(property)
-            : property.initializer && checker.getSymbolAtLocation(property.initializer)
-          const handler = resolved(checker, symbol)
-          if (!handler) continue
-          const route = identifierText(property.name)
-          handlers.set(handler, [...(handlers.get(handler) ?? []), route])
-        }
+        if (!identifierText(entry.name)?.endsWith('Handlers') || !entry.initializer) continue
+        const value = ts.skipOuterExpressions(entry.initializer)
+        if (ts.isObjectLiteralExpression(value)) maps.push(value)
       }
+    }
+  }
+  return maps
+}
+
+function registeredHandlers(maps, checker) {
+  const handlers = new Map()
+  for (const map of maps) {
+    for (const property of map.properties) {
+      const value = ts.isShorthandPropertyAssignment(property)
+        ? property.name
+        : property.initializer && ts.skipOuterExpressions(property.initializer)
+      const symbol = value && isValueReference(value) && valueSymbol(checker, value)
+      const route = identifierText(property.name)
+      if (symbol && route) handlers.set(symbol, [...(handlers.get(symbol) ?? []), route])
     }
   }
   return handlers
 }
 
-function isFunctionInitializer(node) {
-  return (
-    node &&
-    (ts.isArrowFunction(node) ||
-      ts.isFunctionExpression(node) ||
-      (ts.isCallExpression(node) && node.arguments.some(isFunctionInitializer)))
-  )
-}
+const isInlineCallback = (node) => ts.isArrowFunction(node) || ts.isFunctionExpression(node)
 
-function owningDeclarations(call) {
-  const owners = []
-  for (let node = call.parent; node; node = node.parent) {
-    if (
-      (ts.isFunctionDeclaration(node) ||
-        (ts.isVariableDeclaration(node) && isFunctionInitializer(node.initializer))) &&
-      node.name &&
-      ts.isIdentifier(node.name)
-    ) {
-      owners.push(node)
+function owningDeclaration(node, wrapsCallback) {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (ts.isFunctionDeclaration(parent) && parent.name) return parent
+    if (!ts.isVariableDeclaration(parent) || !ts.isIdentifier(parent.name) || !parent.initializer)
+      continue
+    const value = ts.skipOuterExpressions(parent.initializer)
+    if (isInlineCallback(value) && contains(value, node)) return parent
+    if (ts.isCallExpression(value) && wrapsCallback(value.expression) && value.arguments[1]) {
+      const callback = ts.skipOuterExpressions(value.arguments[1])
+      if (isInlineCallback(callback) && contains(callback, node)) return parent
     }
   }
-  return owners
+}
+
+function contains(parent, node) {
+  return parent.pos <= node.pos && node.end <= parent.end
 }
 
 // Whether an identifier names something rather than referring to it.
@@ -150,7 +205,6 @@ function isDeclarationName(node) {
   const parent = node.parent
   return (
     !!parent &&
-    !ts.isPropertyAccessExpression(parent) &&
     !ts.isQualifiedName(parent) &&
     !ts.isShorthandPropertyAssignment(parent) &&
     'name' in parent &&
@@ -176,23 +230,63 @@ function inType(node) {
   return false
 }
 
-// The route of the worker-routes handler-map entry around a node, and whether
-// the node is the entry's whole value, which registeredHandlers records. A use
-// inside an inline handler, such as `route: () => helper()`, isn't recorded.
-function handlerEntry(node, file) {
-  if (!file.startsWith(workerRoutes)) return undefined
+function handlerEntry(node, maps) {
   for (let parent = node.parent; parent; parent = parent.parent) {
-    if (
-      (ts.isPropertyAssignment(parent) || ts.isShorthandPropertyAssignment(parent)) &&
-      ts.isObjectLiteralExpression(parent.parent) &&
-      ts.isVariableDeclaration(parent.parent.parent) &&
-      identifierText(parent.parent.parent.name)?.endsWith('Handlers')
-    ) {
-      const value = ts.isPropertyAssignment(parent) ? parent.initializer : parent.name
-      return { route: identifierText(parent.name), whole: node === value }
-    }
+    if (!maps.has(parent.parent)) continue
+    const route = identifierText(parent.name)
+    if (!route) return undefined
+    if (ts.isMethodDeclaration(parent)) return { route }
+    const initializer = ts.isShorthandPropertyAssignment(parent)
+      ? parent.name
+      : parent.initializer && ts.skipOuterExpressions(parent.initializer)
+    if (initializer === node && isValueReference(node)) return { whole: true }
+    if (initializer && isInlineCallback(initializer) && contains(initializer, node))
+      return { route }
+    return { registration: true }
   }
-  return undefined
+}
+
+function outerExpression(node) {
+  let outer = node
+  while (
+    outer.parent &&
+    ts.isExpression(outer.parent) &&
+    ts.skipOuterExpressions(outer.parent) === node
+  )
+    outer = outer.parent
+  return outer
+}
+
+function returnedContinuation(property) {
+  if (!['continue', 'postCommit'].includes(identifierText(property.name))) return false
+  if (!ts.isObjectLiteralExpression(property.parent)) return false
+  const result = outerExpression(property.parent)
+  return (
+    ts.isReturnStatement(result.parent) ||
+    (ts.isArrowFunction(result.parent) && result.parent.body === result)
+  )
+}
+
+function deferredUse(node, afterCommandCall) {
+  for (let child = node; child.parent; child = child.parent) {
+    if (ts.isMethodDeclaration(child) && returnedContinuation(child)) return true
+    const value = ts.skipOuterExpressions(child)
+    if (value !== node && !isInlineCallback(value)) continue
+    if (!isValueReference(value) && !isInlineCallback(value)) continue
+    const parent = child.parent
+    if (
+      ts.isCallExpression(parent) &&
+      parent.arguments[0] === child &&
+      afterCommandCall(parent.expression)
+    )
+      return true
+
+    const property = ts.isShorthandPropertyAssignment(parent)
+      ? parent.name === child
+      : ts.isPropertyAssignment(parent) && parent.initializer === child
+    if (property && returnedContinuation(parent)) return true
+  }
+  return false
 }
 
 function analyzeCoordination(files = {}) {
@@ -222,14 +316,36 @@ function analyzeCoordination(files = {}) {
   const program = ts.createProgram([...roots, ...virtualSources.keys()], options, host)
   const allSources = [...roots, ...virtualSources.keys()].map((file) => program.getSourceFile(file))
   const checker = program.getTypeChecker()
-  const coordinated = declaredPolicies(program.getSourceFile(schemaPath))
+  const policies = declaredPolicies(
+    program.getSourceFile(schemaPath),
+    (value) => checker.getTypeAtLocation(value).getCallSignatures().length > 0
+  )
+
+  const coordinated = new Set(
+    [...policies].filter(([, kind]) => kind !== 'invalid').map(([route]) => route)
+  )
   const coordinator = program.getSourceFile(join(root, 'backend/api/src/coordinator.ts'))
   const commands = new Set(
     variable(coordinator, 'SHARED_COMMANDS').initializer.elements.map((element) =>
-      resolved(checker, checker.getSymbolAtLocation(element))
+      valueSymbol(checker, element)
     )
   )
-  const symbolOf = (declaration) => resolved(checker, checker.getSymbolAtLocation(declaration.name))
+  const commandFunction = (name) => {
+    const source = program.getSourceFile(join(root, 'backend/shared/src/coordinator/commands.ts'))
+    const declaration = source.statements.find(
+      (node) => ts.isFunctionDeclaration(node) && node.name?.text === name
+    )
+    return checker.getSymbolAtLocation(declaration.name)
+  }
+  const rateLimit = program.getSourceFile(join(root, 'backend/api/src/helpers/rate-limit.ts'))
+  const callbackWrappers = new Set([
+    commandFunction('command'),
+    checker.getSymbolAtLocation(variable(rateLimit, 'onlyUsersWhoCanPerformAction').name),
+  ])
+  const afterCommandSymbol = commandFunction('afterCommand')
+  const wrapsCallback = (node) => callbackWrappers.has(valueSymbol(checker, node))
+  const afterCommandCall = (node) => valueSymbol(checker, node) === afterCommandSymbol
+  const symbolOf = (declaration) => checker.getSymbolAtLocation(declaration.name)
   const where = (node) => {
     const source = node.getSourceFile()
     return `${normalize(source.fileName)}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`
@@ -239,42 +355,42 @@ function analyzeCoordination(files = {}) {
   // out. Both share one compiled program.
   return function check(include = () => true) {
     const sources = allSources.filter((source) => include(normalize(source.fileName)))
-    const handlers = registeredHandlers(sources, checker)
+    const maps = new Set(handlerMaps(sources))
+    const handlers = registeredHandlers(maps, checker)
+    const references = new Map()
+    const violations = []
+    let found = 0
 
-    // Identifiers by name, with the local names that imports and re-exports
-    // give a function (through any number of renames), so a reference under
-    // another name is found too.
-    const byName = new Map()
-    const aliases = new Map()
-    const note = (map, key, value) => map.set(key, [...(map.get(key) ?? []), value])
     for (const source of sources) {
       const visit = (node) => {
-        if (ts.isIdentifier(node)) note(byName, node.text, node)
-        if ((ts.isImportSpecifier(node) || ts.isExportSpecifier(node)) && node.propertyName)
-          note(aliases, node.propertyName.text, node.name.text)
+        if (
+          isValueReference(node) &&
+          !isDeclarationName(node) &&
+          !isImportOrExport(node) &&
+          !inType(node)
+        ) {
+          const outer = outerExpression(node)
+          if (aliasInitializer(outer.parent) !== node) {
+            const symbol = valueSymbol(checker, node)
+            if (symbol) {
+              if (!references.has(symbol)) references.set(symbol, [])
+              references.get(symbol).push(node)
+            }
+          }
+        }
         ts.forEachChild(node, visit)
       }
       visit(source)
     }
 
-    // Where each function is used: the innermost named function around the
-    // use, or undefined at a module's top level. Uses in a worker-routes
-    // handler map are routes, which `handlers` has.
-    const usesOf = (symbol) => {
-      const names = new Set([symbol.name])
-      for (const name of names) for (const alias of aliases.get(name) ?? []) names.add(alias)
-      const uses = []
-      for (const node of [...names].flatMap((name) => byName.get(name) ?? [])) {
-        if (isDeclarationName(node) || isImportOrExport(node) || inType(node)) continue
-        const used = ts.isShorthandPropertyAssignment(node.parent)
-          ? checker.getShorthandAssignmentValueSymbol(node.parent)
-          : checker.getSymbolAtLocation(node)
-        if (resolved(checker, used) !== symbol) continue
-        const entry = handlerEntry(node, normalize(node.getSourceFile().fileName))
-        if (entry?.whole) continue
-        uses.push({ node, route: entry?.route, owner: owningDeclarations(node)[0] })
-      }
-      return uses
+    // Classify the reference at the point where its value is used. Eager
+    // arguments during registration and post-commit callbacks have no lock.
+    const contextOf = (node) => {
+      const entry = handlerEntry(node, maps)
+      if (entry?.whole || entry?.registration) return entry
+      if (deferredUse(node, afterCommandCall)) return { deferred: true }
+      const owner = owningDeclaration(node, wrapsCallback)
+      return owner ? { owner } : { route: entry?.route }
     }
 
     // The routes and shared commands from which a function can run, and the
@@ -290,8 +406,13 @@ function analyzeCoordination(files = {}) {
           return
         }
         for (const route of handlers.get(current) ?? []) result.routes.add(route)
-        for (const { node, route, owner } of usesOf(current)) {
-          if (route) result.routes.add(route)
+        for (const node of references.get(current) ?? []) {
+          const { whole, registration, deferred, route, owner } = contextOf(node)
+          if (whole) continue
+          if (deferred) result.unaudited.push(`${where(node)} uses ${current.name} after commit`)
+          else if (registration)
+            result.unaudited.push(`${where(node)} uses ${current.name} while registering a handler`)
+          else if (route) result.routes.add(route)
           else if (owner) walk(symbolOf(owner))
           else result.unaudited.push(`${where(node)} uses ${current.name} outside a function`)
         }
@@ -300,51 +421,44 @@ function analyzeCoordination(files = {}) {
       return result
     }
 
-    const violations = []
-    let found = 0
-    for (const source of sources) {
-      const file = normalize(source.fileName)
-      const visit = (node) => {
-        if (ts.isCallExpression(node)) {
-          const callee = ts.isPropertyAccessExpression(node.expression)
-            ? node.expression.name
-            : node.expression
-          const symbol = resolved(checker, checker.getSymbolAtLocation(callee))
-          if (
-            symbol?.declarations?.some((declaration) =>
-              sinks[normalize(declaration.getSourceFile().fileName)]?.has(symbol.name)
-            )
-          ) {
-            found++
-            const owners = owningDeclarations(node)
-            const isSink = owners.some((owner) =>
-              sinkImplementations.has(`${file}:${owner.name.text}`)
-            )
-            const call = `${where(node)} ${symbol.name}`
-            const inline = owners.length ? undefined : handlerEntry(node, file)
-            if (isSink) {
-              // A sink built from other sinks: its own callers are checked.
-            } else if (inline) {
-              if (!coordinated.has(inline.route))
-                violations.push(
-                  `${call} is reachable from ${inline.route}, which is not coordinated`
-                )
-            } else if (!owners.length) {
-              violations.push(`${call} is called outside a function`)
-            } else {
-              const { routes, command, unaudited } = reach(symbolOf(owners[0]))
-              for (const route of [...routes].sort())
-                if (!coordinated.has(route))
-                  violations.push(`${call} is reachable from ${route}, which is not coordinated`)
-              for (const use of unaudited) violations.push(`${call}: ${use}`)
-              if (!routes.size && !command)
-                violations.push(`${call} is outside a coordinated endpoint or command`)
-            }
-          }
+    for (const [symbol, nodes] of references) {
+      if (
+        !symbol.declarations?.some((declaration) =>
+          sinks[normalize(declaration.getSourceFile().fileName)]?.has(symbol.name)
+        )
+      )
+        continue
+      for (const node of nodes) {
+        const call = `${where(node)} ${symbol.name}`
+        const { registration, deferred, route, owner } = contextOf(node)
+        const outer = outerExpression(node)
+        if (!ts.isCallExpression(outer.parent) || outer.parent.expression !== outer) {
+          violations.push(`${call} is referenced without a traceable call`)
+          continue
         }
-        ts.forEachChild(node, visit)
+        found++
+        const file = normalize(node.getSourceFile().fileName)
+        if (deferred) {
+          violations.push(`${call} runs after commit`)
+        } else if (registration) {
+          violations.push(`${call} is evaluated while registering a handler`)
+        } else if (owner && sinkImplementations.has(`${file}:${owner.name.text}`)) {
+          // A sink built from other sinks: its own callers are checked.
+        } else if (route) {
+          if (!coordinated.has(route))
+            violations.push(`${call} is reachable from ${route}, which is not coordinated`)
+        } else if (!owner) {
+          violations.push(`${call} is called outside a function`)
+        } else {
+          const { routes, command, unaudited } = reach(symbolOf(owner))
+          for (const route of [...routes].sort())
+            if (!coordinated.has(route))
+              violations.push(`${call} is reachable from ${route}, which is not coordinated`)
+          for (const use of unaudited) violations.push(`${call}: ${use}`)
+          if (!routes.size && !command && !unaudited.length)
+            violations.push(`${call} is outside a coordinated endpoint or command`)
+        }
       }
-      visit(source)
     }
 
     const helperRoutes = (key) => {
@@ -364,7 +478,7 @@ function analyzeCoordination(files = {}) {
       return [...reach(symbolOf(declaration)).routes].sort()
     }
 
-    return { coordinated, found, violations, helperRoutes }
+    return { policies, found, violations: violations.sort(), helperRoutes }
   }
 }
 
@@ -400,26 +514,50 @@ const coordinatedEndpoints = [
 
 const fixturePath = `${workerRoutes}coordination-fixture.ts`
 const barrelPath = 'backend/api/src/coordination-fixture-barrel.ts'
+const routeFixture = `import { runTxn as transferMana } from 'shared/txn/run-txn'
+    import * as transactions from 'shared/txn/run-txn'
+    import { afterCommand } from 'shared/coordinator/commands'
+    import { transfer } from 'shared/txn/transfer'
+    import * as betting from 'api/place-bet'
+    import { executeBetResults } from 'api/place-bet'
+    import { placeBets as placeRenamed } from 'api/coordination-fixture-barrel'
+    const factory = (result: unknown) => () => result
+    const approved = () => transactions.runTxn()
+    const unapproved = () => transferMana()
+    const placeThroughComment = () => executeBetResults()
+    const placeThroughRenames = () => placeRenamed()
+    const placeThroughBrackets = () => betting['executeBetResults']()
+    const viaAlias = () => {
+      const first = transferMana
+      const second = first
+      return second()
+    }
+    const postCommit = () => {
+      const writeLater = () => transferMana()
+      afterCommand(() => transferMana())
+      afterCommand(() => transfer())
+      return { result: {}, continue: writeLater }
+    }
+    export const fixtureHandlers = {
+      'admin-grant-mana': approved,
+      'cast-poll-vote': postCommit,
+      'cancel-bounty': factory(transferMana()),
+      'delete-market': () => ({ result: {}, continue: () => transferMana() }),
+      'unresolve': () => ({ result: {}, continue() { return transferMana() } }),
+      me: unapproved,
+      comment: placeThroughComment,
+      'fixture-renamed': placeThroughRenames,
+      'fixture-brackets': placeThroughBrackets,
+      'fixture-alias': viaAlias,
+      'fixture-inline': () => executeBetResults(),
+      'fixture-inline-write': () => transferMana(),
+    }`
 let actual
 let withFixture
 beforeAll(() => {
   const check = analyzeCoordination({
     [barrelPath]: `export { executeBetResults as placeBets } from './place-bet'`,
-    [fixturePath]: `import { runTxn as transferMana } from 'shared/txn/run-txn'
-    import { executeBetResults } from 'api/place-bet'
-    import { placeBets as placeRenamed } from 'api/coordination-fixture-barrel'
-    const approved = () => transferMana()
-    const unapproved = () => transferMana()
-    const placeThroughComment = () => executeBetResults()
-    const placeThroughRenames = () => placeRenamed()
-    export const fixtureHandlers = {
-      'admin-grant-mana': approved,
-      me: unapproved,
-      comment: placeThroughComment,
-      'fixture-renamed': placeThroughRenames,
-      'fixture-inline': () => executeBetResults(),
-      'fixture-inline-write': () => transferMana(),
-    }`,
+    [fixturePath]: routeFixture,
   })
   actual = check((file) => !file.includes('coordination-fixture'))
   withFixture = check()
@@ -431,7 +569,10 @@ it('keeps known balance and ledger writes under declared coordination', () => {
 })
 
 it('pins the coordinated endpoints', () => {
-  expect([...actual.coordinated].sort()).toEqual(coordinatedEndpoints)
+  const conditional = new Set(['bet', 'market/:contractId/update'])
+  expect([...actual.policies].sort(([a], [b]) => (a < b ? -1 : 1))).toEqual(
+    coordinatedEndpoints.map((route) => [route, conditional.has(route) ? 'conditional' : 'always'])
+  )
 })
 
 it('lists every endpoint that reaches a write helper', () => {
@@ -440,16 +581,45 @@ it('lists every endpoint that reaches a write helper', () => {
   }
 })
 
+it('does not count a coordination declaration with a disabled value as a policy', () => {
+  const source = ts.createSourceFile(
+    'schema.ts',
+    `export const API = (check = {
+      'bet/cancel/:betId': { coordinated: undefined },
+      invalid: { coordinated: false },
+      valid: { coordinated: true },
+    } as const)`,
+    ts.ScriptTarget.Latest,
+    true
+  )
+  expect([...declaredPolicies(source)]).toEqual([
+    ['bet/cancel/:betId', 'invalid'],
+    ['invalid', 'invalid'],
+    ['valid', 'always'],
+  ])
+})
+
 it('reports uncoordinated writes, direct, aliased, inline or through a helper', () => {
   const added = withFixture.violations.filter((entry) => !actual.violations.includes(entry))
-  expect(added.filter((entry) => entry.startsWith(fixturePath))).toEqual([
-    `${fixturePath}:5 runTxn is reachable from me, which is not coordinated`,
-    `${fixturePath}:14 runTxn is reachable from fixture-inline-write, which is not coordinated`,
-  ])
+  const direct = added.filter((entry) => entry.startsWith(fixturePath))
+  expect(direct).toHaveLength(8)
+  for (const result of [
+    'runTxn is reachable from me, which is not coordinated',
+    'runTxn is reachable from fixture-alias, which is not coordinated',
+    'runTxn is reachable from fixture-inline-write, which is not coordinated',
+    'runTxn is evaluated while registering a handler',
+    'runTxn runs after commit',
+  ]) {
+    expect(direct.some((entry) => entry.endsWith(result))).toBe(true)
+  }
+  expect(direct.filter((entry) => entry.endsWith('runTxn runs after commit'))).toHaveLength(3)
+  expect(direct.some((entry) => /runTxn: .* uses writeLater after commit$/.test(entry))).toBe(true)
   const throughHelper = added.filter((entry) => !entry.startsWith(fixturePath))
-  for (const route of ['comment', 'fixture-renamed', 'fixture-inline']) {
-    expect(throughHelper.filter((entry) => entry.includes(` from ${route}, `))).not.toEqual([])
+  for (const route of ['comment', 'fixture-renamed', 'fixture-brackets', 'fixture-inline']) {
+    expect(throughHelper.some((entry) => entry.includes(` from ${route}, `))).toBe(true)
   }
   for (const entry of throughHelper)
-    expect(entry).toMatch(/is reachable from (comment|fixture-renamed|fixture-inline), which/)
+    expect(entry).toMatch(
+      /is reachable from (comment|fixture-renamed|fixture-brackets|fixture-inline), which/
+    )
 })

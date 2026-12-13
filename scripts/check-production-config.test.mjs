@@ -56,6 +56,22 @@ test('requires a migration for every bound durable object class', () => {
   ).not.toThrow()
 })
 
+test('checks exports and migrations for bindings that explicitly name this Worker', () => {
+  const config = {
+    name: 'maniflare',
+    durable_objects: {
+      bindings: [{ class_name: 'Realtime', script_name: 'maniflare' }],
+    },
+    migrations: [oldMigration],
+  }
+  const exported = new Set(['Realtime'])
+  expect(() => checkConfig(config, base, new Set())).toThrow('does not export class Realtime')
+  expect(() => checkConfig({ ...config, migrations: [] }, undefined, exported)).toThrow(
+    'Realtime has no migration'
+  )
+  expect(() => checkConfig(config, base, exported)).not.toThrow()
+})
+
 test('compares binding kinds and recognizes explicitly optional runtime vars', () => {
   const handwritten = new Map([
     ['EMAIL_DELIVERY', { kind: 'string', optional: true }],

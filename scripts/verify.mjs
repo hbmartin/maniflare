@@ -1,16 +1,14 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { isMain } from './is-main.mjs'
-import { readSourceGraph } from './source-graph.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const sourcePath = /\.[cm]?[jt]sx?$/
 const docPath = /(?:^|\/)(?:README(?:\.[^/]+)?|[^/]+\.(?:md|mdx))$/
 const formats = /\.(?:[cm]?[jt]sx?|jsonc?|css|scss|yml|yaml|html|mdx?|svg)$/
-const routeDir = 'backend/api/src/worker-routes/'
 const workerSuite = (file) => /^worker\/test\/.+\.test\.ts$/.test(file)
 const git = (args) =>
   execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).trimEnd()
@@ -53,66 +51,6 @@ function gitBase(given) {
     : git(['merge-base', 'HEAD', 'origin/main'])
 }
 
-function sourceFiles(dir) {
-  const files = []
-  for (const entry of readdirSync(path.join(root, dir), { withFileTypes: true })) {
-    const relative = path.posix.join(dir, entry.name)
-    if (entry.isDirectory()) files.push(...sourceFiles(relative))
-    else if (entry.isFile() && sourcePath.test(entry.name)) files.push(relative)
-  }
-  return files
-}
-
-// Worker suites that call endpoints of several domains over HTTP, so no import
-// ties them to the API files they exercise: any API change runs them.
-export const crossDomainSuites = [
-  'client-reads',
-  'coordinator',
-  'invitation-policy',
-  'jobs',
-  'realtime',
-  'realtime-hibernation',
-].map((name) => `worker/test/${name}.test.ts`)
-
-// Worker suites that exercise the Worker's own routing, email queues or
-// static assets, which only changes to worker/, backend/shared or
-// configuration reach, and those run every suite.
-export const fullRunOnlySuites = ['branding-assets', 'email-dlq', 'page-gate'].map(
-  (name) => `worker/test/${name}.test.ts`
-)
-
-function domainTests(changed) {
-  const files = sourceFiles('backend/api/src')
-  const suiteFiles = sourceFiles('worker/test')
-  const graph = readSourceGraph(root, { files: [...files, ...suiteFiles] })
-  const routes = files.filter((file) => file.startsWith(routeDir) && !file.endsWith('/types.ts'))
-  const suites = new Set()
-
-  for (const file of changed) {
-    const target = path.join(root, file)
-    const reaches = (entry, seen = new Set()) => {
-      if (entry === target) return true
-      if (seen.has(entry)) return false
-      seen.add(entry)
-      return [...(graph.get(entry) ?? [])].some((edge) => reaches(edge, seen))
-    }
-    const matching = routes.filter((route) => reaches(path.join(root, route)))
-    if (!matching.length) return []
-    // Suites that import the changed module, such as daily-profit's handler.
-    for (const suite of suiteFiles.filter(workerSuite)) {
-      if (reaches(path.join(root, suite))) suites.add(suite)
-    }
-    for (const route of matching) {
-      const domain = path.basename(route, '.ts')
-      const suite = 'worker/test/' + (domain === 'manalinks' ? 'transfers' : domain) + '.test.ts'
-      if (!existsSync(path.join(root, suite))) return []
-      suites.add(suite)
-      if (domain === 'trading') suites.add('worker/test/trading-concurrency.test.ts')
-    }
-  }
-  return [...suites, 'worker/test/routes.test.ts'].sort()
-}
-
 const webkitPath =
   /^(?:web\/(?:components\/(?:auth\/|auth-context\.tsx)|hooks\/use-mobile-scroll-restoration|lib\/(?:auth\/|back-history)|pages\/(?:sign-in|onboarding))|backend\/(?:api\/src\/hono\/auth|shared\/src\/auth\/)|worker\/(?:fetch|origin)\.ts|common\/src\/auth|e2e\/(?:auth-|sign-in-link|codes|playwright|serve)|(?:pnpm-lock\.yaml|package\.json|web\/package\.json)$)/
 export function selections(files) {
@@ -126,7 +64,7 @@ const pnpm = (reason, ...args) => ({ bin: 'pnpm', args, reason })
 const script = (name, reason, ...args) => pnpm(reason, 'run', name, ...args)
 const fullLocal = () => baseStages.map((name) => script(name, 'standard local verification'))
 
-export function affectedPlan(files, chooseDomains = domainTests) {
+export function affectedPlan(files, exists = (file) => existsSync(path.join(root, file))) {
   const changes = files.filter((file) => !docPath.test(file))
   const stages = new Map()
   const add = (name, reason, ...args) => {
@@ -211,24 +149,23 @@ export function affectedPlan(files, chooseDomains = domainTests) {
   if (scripts || common || shared || api || scheduler || worker)
     add('test:scripts', 'check scripts, or the sources the coordination check reads, changed')
   if (installer) add('test:installer', 'installer changed')
-  if (common || shared || scheduler || migrations || worker || api) {
+  if (api) {
+    add('test:worker', 'API changes can affect Worker suites that call routes over HTTP')
+  } else {
     const workerPaths = changes.filter((file) => file.startsWith('worker/'))
-    const apiPaths = changes.filter((file) => file.startsWith('backend/api/'))
     if (
       common ||
       shared ||
       scheduler ||
       migrations ||
-      workerPaths.some((file) => !workerSuite(file))
+      workerPaths.some((file) => !workerSuite(file) || !exists(file))
     ) {
-      add('test:worker', 'shared changes can affect every Worker domain')
-    } else {
-      const resolved = api ? chooseDomains(apiPaths) : []
-      const crossDomain = resolved.length ? crossDomainSuites : []
-      const suites = [...new Set([...resolved, ...crossDomain, ...workerPaths])].sort()
-      if (api && !resolved.length)
-        add('test:worker', 'API impact could not be mapped to route domains')
-      else add('test:worker', 'matching Worker domain or changed Worker test', ...suites)
+      add(
+        'test:worker',
+        'Worker code, shared inputs or removed tests can affect every Worker domain'
+      )
+    } else if (worker) {
+      add('test:worker', 'changed Worker tests', ...workerPaths.sort())
     }
   }
   return [...stages.values()]
