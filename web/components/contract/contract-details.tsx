@@ -30,7 +30,6 @@ export function AuthorInfo(props: {
   creatorUsername: string
   creatorAvatarUrl?: string
   creatorCreatedTime?: number
-  token: string
   resolverId?: string
 }) {
   const {
@@ -39,7 +38,6 @@ export function AuthorInfo(props: {
     creatorUsername,
     creatorAvatarUrl,
     creatorCreatedTime,
-    token,
     resolverId,
   } = props
   const resolver = useDisplayUserById(resolverId)
@@ -63,7 +61,7 @@ export function AuthorInfo(props: {
         />
       </UserHovercard>
 
-      {resolver && resolver.id !== creatorId && token !== 'CASH' && (
+      {resolver && resolver.id !== creatorId && (
         <span>
           resolved by{' '}
           <UserHovercard userId={resolver.id}>

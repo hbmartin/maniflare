@@ -18,11 +18,10 @@ import clsx from 'clsx'
 
 export function FeedLiquidity(props: {
   liquidity: LiquidityProvision
-  isCashContract: boolean
   avatarSize?: AvatarSizeType
   className?: string
 }) {
-  const { liquidity, isCashContract, avatarSize, className } = props
+  const { liquidity, avatarSize, className } = props
   const { userId, createdTime } = liquidity
 
   const showUser = dayjs(createdTime).isAfter('2022-06-01')
@@ -60,7 +59,6 @@ export function FeedLiquidity(props: {
         liquidity={liquidity}
         isSelf={isSelf}
         bettor={bettor}
-        isCashContract={isCashContract}
       />
     </Row>
   )
@@ -70,9 +68,8 @@ function LiquidityStatusText(props: {
   liquidity: LiquidityProvision
   isSelf: boolean
   bettor?: DisplayUser
-  isCashContract: boolean
 }) {
-  const { liquidity, bettor, isSelf, isCashContract } = props
+  const { liquidity, bettor, isSelf } = props
   const { amount, createdTime, isAnte, withdrawnBy } = liquidity
 
   return (
@@ -94,7 +91,7 @@ function LiquidityStatusText(props: {
             'got back'
           : 'withdrew'}
       </span>
-      <MoneyDisplay amount={Math.abs(amount)} isCashContract={isCashContract} />
+      <MoneyDisplay amount={Math.abs(amount)} />
       <span>subsidy</span>
       <RelativeTimestamp time={createdTime} shortened />
     </div>

@@ -64,7 +64,7 @@ const withRetries = async <T>(
 export async function getContractParams(
   contract: Contract,
   api: ApiCaller
-): Promise<Omit<ContractParams, 'cash'>> {
+): Promise<ContractParams> {
   const contractSlug = contract.slug
   const isCpmm1 = contract.mechanism === 'cpmm-1'
   const hasMechanism = contract.mechanism !== 'none'

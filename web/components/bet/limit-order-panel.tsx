@@ -104,8 +104,6 @@ export default function LimitOrderPanel(props: {
   }
   const isPseudoNumeric = contract.outcomeType === 'PSEUDO_NUMERIC'
 
-  const isCashContract = contract.token === 'CASH'
-
   const [betAmount, setBetAmount] = useState<number | undefined>(
     props.betAmount
   )
@@ -406,7 +404,7 @@ export default function LimitOrderPanel(props: {
           setError={setError}
           disabled={isSubmitting}
           showSlider
-          token={isCashContract ? 'CASH' : 'M$'}
+          token="M$"
           sliderColor={pseudonymColor}
         />
       </Col>
@@ -554,15 +552,8 @@ export default function LimitOrderPanel(props: {
               {hideYesNo ? 'Filled' : 'filled'} now
             </div>
             <div className="whitespace-nowrap">
-              <MoneyDisplay
-                amount={filledAmount}
-                isCashContract={isCashContract}
-              />{' '}
-              of{' '}
-              <MoneyDisplay
-                amount={orderAmount}
-                isCashContract={isCashContract}
-              />
+              <MoneyDisplay amount={filledAmount} /> of{' '}
+              <MoneyDisplay amount={orderAmount} />
             </div>
           </Row>
         )}
@@ -612,10 +603,7 @@ export default function LimitOrderPanel(props: {
                       setIsEditingPayout(true)
                     }}
                   >
-                    <MoneyDisplay
-                      amount={currentPayout}
-                      isCashContract={isCashContract}
-                    />
+                    <MoneyDisplay amount={currentPayout} />
                   </button>
                 )}
               </span>
@@ -663,11 +651,7 @@ export default function LimitOrderPanel(props: {
                     'Enter an amount'
                   ) : (
                     <span>
-                      Buy{' '}
-                      <MoneyDisplay
-                        amount={betAmount}
-                        isCashContract={isCashContract}
-                      />{' '}
+                      Buy <MoneyDisplay amount={betAmount} />{' '}
                       {!showsSideProb ? outcome : ''} at{' '}
                       {formatPercent(
                         showsSideProb ? preLimitProb ?? 0 : limitProb

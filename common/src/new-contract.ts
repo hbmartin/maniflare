@@ -51,7 +51,6 @@ export function getNewContract(
     | 'visibility'
     | 'token'
     | 'takerAPIOrdersDisabled'
-    | 'siblingContractId'
     | 'coverImageUrl'
   > & {
     creator: User
@@ -119,7 +118,6 @@ export function getNewContract(
     answerColors,
     cpmmMulti2Enabled = CPMM_MULTI_2_CREATION_ENABLED,
     takerAPIOrdersDisabled,
-    siblingContractId,
     unit,
     midpoints,
     timezone,
@@ -219,7 +217,6 @@ export function getNewContract(
     token,
 
     takerAPIOrdersDisabled,
-    siblingContractId,
     boosted: false,
   })
   if (visibility === 'unlisted') {

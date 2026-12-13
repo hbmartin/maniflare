@@ -90,8 +90,6 @@ export function ContractBetsTable(props: {
     ? normalBets.slice(page * betsPerPage, (page + 1) * betsPerPage)
     : normalBets.slice(0, unexpandedBetsPerPage)
 
-  const isCashContract = contract.token === 'CASH'
-
   return (
     <div className="overflow-x-auto">
       <Table>
@@ -172,11 +170,7 @@ export function ContractBetsTable(props: {
               {amountRedeemed} {isPseudoNumeric ? 'HIGHER' : 'YES'} shares and{' '}
               {amountRedeemed} {isPseudoNumeric ? 'LOWER' : 'NO'} shares
               automatically redeemed for{' '}
-              <MoneyDisplay
-                amount={amountRedeemed}
-                isCashContract={isCashContract}
-              />
-              .
+              <MoneyDisplay amount={amountRedeemed} />.
             </div>
           )}
         </>
@@ -213,10 +207,9 @@ function BetRow(props: { bet: Bet; contract: Contract }) {
       ? ''
       : ` / ${formatWithToken({
           amount: bet.orderAmount,
-          token: contract.token == 'CASH' ? 'CASH' : 'M$',
+          token: 'M$',
         })}`
 
-  const isCashContract = contract.token === 'CASH'
   const sharesOrShortSellShares = Math.abs(shares)
   return (
     <tr>
@@ -237,10 +230,7 @@ function BetRow(props: { bet: Bet; contract: Contract }) {
         />
       </td>
       <td className="text-right font-medium tabular-nums">
-        <MoneyDisplay
-          amount={Math.abs(amount)}
-          isCashContract={isCashContract}
-        />
+        <MoneyDisplay amount={Math.abs(amount)} />
         {ofTotalAmount && (
           <span className="text-ink-400 font-normal">{ofTotalAmount}</span>
         )}
@@ -248,7 +238,7 @@ function BetRow(props: { bet: Bet; contract: Contract }) {
       <td className="text-ink-600 text-right tabular-nums">
         {isStonk
           ? getStonkDisplayShares(contract, sharesOrShortSellShares, 2)
-          : formatShares(sharesOrShortSellShares, isCashContract)}
+          : formatShares(sharesOrShortSellShares)}
       </td>
 
       <td className="text-ink-600 tabular-nums">
@@ -318,14 +308,13 @@ export const groupMultiNumericBets = (
     (a) => bets.find((b) => b.answerId === a.id)?.probBefore ?? 0
   )
   const expectedValueBefore = getExpectedValueAtProbs(betProbBefores).toFixed(2)
-  const isCashContract = contract.token === 'CASH'
 
   const ofTotalAmount = bets.some(
     (b) => b.orderAmount !== undefined && b.limitProb !== undefined
   )
     ? ` / ${formatWithToken({
         amount: sumBy(bets, (b) => b.orderAmount ?? 0),
-        token: isCashContract ? 'CASH' : 'M$',
+        token: 'M$',
       })}`
     : ''
 
@@ -357,7 +346,6 @@ function MultiNumberBetRow(props: {
   if (!bet) return null
 
   const { amount, createdTime, shares } = bet
-  const isCashContract = contract.token === 'CASH'
 
   return (
     <tr>
@@ -366,16 +354,13 @@ function MultiNumberBetRow(props: {
         {lowerRange} - {higherRange}
       </td>
       <td className="text-right font-medium tabular-nums">
-        <MoneyDisplay
-          amount={Math.abs(amount)}
-          isCashContract={isCashContract}
-        />
+        <MoneyDisplay amount={Math.abs(amount)} />
         {ofTotalAmount && (
           <span className="text-ink-400 font-normal">{ofTotalAmount}</span>
         )}
       </td>
       <td className="text-ink-600 text-right tabular-nums">
-        {formatShares(Math.abs(shares), isCashContract)}
+        {formatShares(Math.abs(shares))}
       </td>
 
       <td className="text-ink-600 tabular-nums">

@@ -346,10 +346,7 @@ export const ActivityCard = memo(function ActivityCard(props: {
 
       {/* Position footer */}
       {contract.outcomeType === 'BINARY' && position && position.hasShares && (
-        <YourMetricsFooter
-          metrics={position}
-          isCashContract={contract.token === 'CASH'}
-        />
+        <YourMetricsFooter metrics={position} />
       )}
     </ClickFrame>
   )
@@ -367,7 +364,6 @@ const BetLog = memo(function BetLog(props: { bet: Bet; contract: Contract }) {
     probAfter,
   } = bet
   const bettor = useDisplayUserById(userId)
-  const isCashContract = contract.token === 'CASH'
 
   const bought = amount >= 0 ? 'bought' : 'sold'
   const absAmount = Math.abs(amount)
@@ -396,7 +392,7 @@ const BetLog = memo(function BetLog(props: { bet: Bet; contract: Contract }) {
           </span>
           <span className="text-ink-500">{bought}</span>
           <span className="text-ink-700 font-semibold">
-            <MoneyDisplay amount={absAmount} isCashContract={isCashContract} />
+            <MoneyDisplay amount={absAmount} />
           </span>
           {answer && <span className="text-ink-700">{answer.text}</span>}
           <span

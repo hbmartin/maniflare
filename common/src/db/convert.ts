@@ -193,11 +193,6 @@ export const convertPortfolioHistory = (
     loanTotal: +(row.loan_total ?? 0),
     profit: row.profit != null ? Number(row.profit) : undefined,
     userId: row.user_id,
-    // Real-money balances were cut; the fields go when PortfolioMetrics drops them.
-    spiceBalance: 0,
-    cashInvestmentValue: 0,
-    totalCashDeposits: 0,
-    cashBalance: 0,
   } as PortfolioMetrics)
 
 export function convertUser(row: Row<'users'>): User
@@ -213,10 +208,6 @@ export function convertUser(row: Row<'users'> | null): User | null {
     totalDeposits: row.total_deposits,
     isBot: row.is_bot,
     role: row.role ?? undefined,
-    // Real-money balances were cut; the fields go when User drops them.
-    cashBalance: 0,
-    spiceBalance: 0,
-    totalCashDeposits: 0,
   } as User
 }
 

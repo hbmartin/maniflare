@@ -75,14 +75,7 @@ export const searchProps = z
       .or(z.literal('followed'))
       .optional(),
     creatorId: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX).optional(),
-    token: z
-      .union([
-        z.literal('MANA'),
-        z.literal('CASH'),
-        z.literal('ALL'),
-        z.literal('CASH_AND_MANA'),
-      ])
-      .default('MANA'),
+    token: z.union([z.literal('MANA'), z.literal('ALL')]).default('MANA'),
     gids: z.string().optional(),
     liquidity: z.coerce.number().finite().optional(),
     hasBets: z.union([z.literal('1'), z.literal('0')]).optional(),

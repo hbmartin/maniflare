@@ -9,7 +9,6 @@ import { ChartAnnotation } from 'common/chart-annotation'
 import {
   formatMoneyNumber,
   formatPercent,
-  formatSweepiesNumber,
   formatWithCommas,
 } from 'common/util/format'
 import { bisector } from 'd3-array'
@@ -818,10 +817,8 @@ export const SingleValueHistoryChart = <P extends HistoryPoint>(props: {
         ? (n) => yTickFormat(+n)
         : yKind === 'percent'
         ? (n) => formatPct(n)
-        : yKind === 'Ṁ' || yKind === 'spice'
+        : yKind === 'Ṁ'
         ? (n) => formatMoneyNumber(n)
-        : yKind === 'sweepies'
-        ? (n) => formatSweepiesNumber(n)
         : yKind === 'date'
         ? (n) => {
             const date = new Date(n)

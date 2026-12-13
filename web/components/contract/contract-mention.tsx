@@ -71,7 +71,6 @@ export function ContractMention(props: {
 
 function tooltipLabel(contract: Contract) {
   const { resolutionTime, creatorName, volume, closeTime } = contract
-  const isCashContract = contract.token === 'CASH'
   const dateFormat = resolutionTime
     ? `Resolved ${formatTime(resolutionTime)}`
     : closeTime == null
@@ -80,6 +79,6 @@ function tooltipLabel(contract: Contract) {
 
   return `By ${creatorName}. ${formatWithToken({
     amount: volume,
-    token: isCashContract ? 'CASH' : 'M$',
+    token: 'M$',
   })} ${TRADED_TERM}. ${dateFormat}`
 }

@@ -92,12 +92,6 @@ describeSqlite('user balances and streaks', () => {
     })
   })
 
-  it('refuses a cash change rather than dropping it', () => {
-    expect(() =>
-      bulkIncrementBalancesQuery([{ id: 'a', cashBalance: 5 }])
-    ).toThrow('Only mana')
-  })
-
   it('increments one User and returns the new values', async () => {
     user('a', 100)
     const update = await incrementBalance(t.db, 'a', {

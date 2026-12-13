@@ -369,8 +369,6 @@ export const PositionsTooltip = (props: {
   const answerIds = uniq(bets.map((b) => b.answerId))
   const { profit } = contractMetric
 
-  const isCashContract = contract.token === 'CASH'
-
   return (
     <Row className="text-ink-600 border-ink-200 dark:border-ink-300 bg-canvas-0/70 absolute -top-3 left-0 z-10 max-w-xs justify-between gap-1 rounded border px-3 py-1.5 text-sm ">
       {hoveredPosition ? (
@@ -381,7 +379,7 @@ export const PositionsTooltip = (props: {
           <span>
             {formatWithToken({
               amount: hoveredPosition.amount,
-              token: isCashContract ? 'CASH' : 'M$',
+              token: 'M$',
             }).replace('-', '')}
           </span>
 
@@ -408,7 +406,7 @@ export const PositionsTooltip = (props: {
           >
             {formatWithToken({
               amount: profit,
-              token: isCashContract ? 'CASH' : 'M$',
+              token: 'M$',
             }).replace('-', '')}
           </span>
           <span>

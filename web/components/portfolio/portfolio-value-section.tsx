@@ -281,7 +281,6 @@ function TwombaPortfolioValueSkeleton(props: {
                 )}
                 isInline
                 coinClassName="top-[0.25rem] sm:top-[0.1rem]"
-                coinType="mana"
               />
               <span
                 className={clsx(

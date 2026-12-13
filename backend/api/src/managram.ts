@@ -31,9 +31,6 @@ export const managram: APIHandler<'managram'> = onlyUsersWhoCanPerformAction(
     if (!isAdmin(auth) && amount < 10) {
       throw new APIError(403, 'Only admins can send less than 10 mana')
     }
-    if (!isAdmin(auth) && token === 'CASH') {
-      throw new APIError(403, 'You cannot send cash.')
-    }
     if (!(amount > 0)) throw new APIError(400, 'Amount must be positive.')
     if (toIds.includes(fromId)) {
       throw new APIError(400, 'Cannot send mana to yourself.')
@@ -42,8 +39,6 @@ export const managram: APIHandler<'managram'> = onlyUsersWhoCanPerformAction(
     if (toIds.length <= 0) {
       throw new APIError(400, 'Destination users not found.')
     }
-
-    if (token !== 'M$') throw new APIError(403, 'Only mana can be sent.')
 
     // In the write coordinator: reads, then the transfer in one batch.
     const pg = createSupabaseDirectClient()

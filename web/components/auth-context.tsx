@@ -208,11 +208,7 @@ const showToast = (manaChange: number) => {
       <span>Cha-ching! Received</span>
       <Row className="items-center justify-center">
         +
-        <TokenNumber
-          amount={manaChange}
-          className="font-bold"
-          coinType="MANA"
-        />
+        <TokenNumber amount={manaChange} className="font-bold" />
       </Row>
     </Row>,
     { duration: 5000, icon: '🎉' }

@@ -18,7 +18,6 @@ export function ContractSummaryStats(props: {
   editable?: boolean
   // Can only edit because the user is a mod or admin
   modAction?: boolean
-  isCashContract?: boolean
 }) {
   const {
     contractId,
@@ -27,7 +26,6 @@ export function ContractSummaryStats(props: {
     financeContract: contract,
     editable,
     modAction,
-    isCashContract,
   } = props
   const { outcomeType } = contract
   const privateUser = usePrivateUser()
@@ -68,18 +66,14 @@ export function ContractSummaryStats(props: {
             <Tooltip
               text={`Total trading volume: ${formatWithToken({
                 amount: contract.volume,
-                token: isCashContract ? 'CASH' : 'M$',
+                token: 'M$',
               })}`}
               placement="bottom"
               className="flex flex-row items-center gap-0.5"
               tooltipClassName="z-40"
             >
               <ChartBarIcon className="text-ink-500 h-4 w-4" />
-              <MoneyDisplay
-                amount={contract.volume}
-                isCashContract={!!isCashContract}
-                numberType="short"
-              />
+              <MoneyDisplay amount={contract.volume} numberType="short" />
             </Tooltip>
           )}
 

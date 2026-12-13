@@ -54,7 +54,7 @@ export type OnContract = {
   betAmount?: number
   betOutcome?: string
   betAnswerId?: string
-  // denormalized from the contract you are betting on (may be cash)
+  // denormalized from the contract you are betting on
   betToken?: ContractToken
 
   // Used to respond to another user's bet

@@ -121,13 +121,13 @@ function UserCalibrationContent({ user }: { user: User }) {
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatCard
           label="Total Profit"
-          value={formatMoney(data.performanceStats.totalProfit, 'MANA')}
+          value={formatMoney(data.performanceStats.totalProfit)}
           color={data.performanceStats.totalProfit >= 0 ? 'teal' : 'scarlet'}
           tooltip="Current net profit (balance + investments − deposits)"
         />
         <StatCard
           label="Total Volume"
-          value={formatMoney(data.performanceStats.totalVolume, 'MANA')}
+          value={formatMoney(data.performanceStats.totalVolume)}
           tooltip="Total amount traded (all-time)"
         />
         <StatCard
@@ -145,7 +145,7 @@ function UserCalibrationContent({ user }: { user: User }) {
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <StatCard
           label="Profit (1Y)"
-          value={formatMoney(data.performanceStats.profit365, 'MANA')}
+          value={formatMoney(data.performanceStats.profit365)}
           color={data.performanceStats.profit365 >= 0 ? 'teal' : 'scarlet'}
           tooltip="Profit over the last year"
         />
@@ -364,7 +364,7 @@ function TopicProfitRow({
             profit >= 0 ? 'text-teal-600' : 'text-scarlet-600'
           )}
         >
-          {formatMoney(profit, 'MANA')}
+          {formatMoney(profit)}
         </span>
       </Row>
       <Row className="items-center gap-2">
@@ -805,21 +805,21 @@ function PortfolioChart({
           y={yScale(yExtent[1]) + 4}
           className="fill-ink-400 text-[11px]"
         >
-          {formatMoney(Math.round(yExtent[1]), 'MANA')}
+          {formatMoney(Math.round(yExtent[1]))}
         </text>
         <text
           x={innerWidth + 8}
           y={zeroY + 4}
           className="fill-ink-400 text-[11px]"
         >
-          {formatMoney(0, 'MANA')}
+          {formatMoney(0)}
         </text>
         <text
           x={innerWidth + 8}
           y={yScale(yExtent[0]) + 4}
           className="fill-ink-400 text-[11px]"
         >
-          {formatMoney(Math.round(yExtent[0]), 'MANA')}
+          {formatMoney(Math.round(yExtent[0]))}
         </text>
 
         {/* X axis labels */}

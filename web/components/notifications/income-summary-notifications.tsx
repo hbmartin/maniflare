@@ -1,7 +1,6 @@
 import {
   getSourceUrl,
   LeagueChangeData,
-  ManaPaymentData,
   Notification,
   StreakFreezeUsedData,
   UniqueBettorData,
@@ -346,7 +345,6 @@ export function ManaPaymentReceivedNotification(props: {
 }) {
   const { notification, highlighted, setHighlighted } = props
   const { data, sourceId, sourceUserName, sourceUserUsername } = notification
-  const { token } = data as ManaPaymentData
   return (
     <NotificationFrame
       notification={notification}
@@ -366,7 +364,7 @@ export function ManaPaymentReceivedNotification(props: {
           className=""
         />
         <PrimaryNotificationLink text=" sent you " />
-        <IncomeNotificationLabel notification={notification} token={token} />
+        <IncomeNotificationLabel notification={notification} />
       </span>
     </NotificationFrame>
   )
@@ -447,23 +445,14 @@ export function LeagueChangedNotification(props: {
 
 function IncomeNotificationLabel(props: {
   notification: Notification
-  token?: 'M$' | 'CASH'
   className?: string
 }) {
-  const { notification, token = 'M$', className } = props
+  const { notification, className } = props
   const { sourceText } = notification
-  return sourceText && token === 'M$' ? (
+  return sourceText ? (
     <TokenNumber
       className={clsx('text-teal-600', className)}
       amount={parseFloat(sourceText)}
-      coinType={'mana'}
-      isInline
-    />
-  ) : sourceText && token === 'CASH' ? (
-    <TokenNumber
-      className={clsx('text-amber-500', className)}
-      amount={parseFloat(sourceText)}
-      coinType={'CASH'}
       isInline
     />
   ) : (
@@ -477,7 +466,7 @@ const BettorStatusLabel = (props: {
   answerText?: string
 }) => {
   const { uniqueBettorData, className } = props
-  const { bet, outcomeType, totalAmountBet, token } = uniqueBettorData
+  const { bet, outcomeType, totalAmountBet } = uniqueBettorData
   const answerText = props.answerText ?? uniqueBettorData.answerText
   const { amount, outcome } = bet
   const showProb =
@@ -488,7 +477,7 @@ const BettorStatusLabel = (props: {
   return (
     <span className={className}>
       <span className="text-ink-600">
-        {formatMoney(totalAmountBet ?? amount, token)}
+        {formatMoney(totalAmountBet ?? amount)}
       </span>{' '}
       {showOutcome && `${outcome} `}
       on{' '}

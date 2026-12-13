@@ -560,7 +560,7 @@ function AchievementsSection(props: { userId: string }) {
       id: 'totalVolumeMana',
       title: 'Any Whales?',
       desc: 'Total trading volume.',
-      fmt: () => formatMoney(data.totalVolumeMana, 'MANA'),
+      fmt: () => formatMoney(data.totalVolumeMana),
     },
     {
       id: 'creatorTraders',
@@ -572,7 +572,7 @@ function AchievementsSection(props: { userId: string }) {
       id: 'totalLiquidityCreatedMarkets',
       title: 'No Slippage Here',
       desc: 'Total liquidity across all your created markets.',
-      fmt: () => formatMoney(data.totalLiquidityCreatedMarkets, 'MANA'),
+      fmt: () => formatMoney(data.totalLiquidityCreatedMarkets),
     },
     {
       id: 'profitableMarketsCount',
@@ -590,13 +590,13 @@ function AchievementsSection(props: { userId: string }) {
       id: 'largestProfitableTradeValue',
       title: 'Biggest Win',
       desc: 'Largest profit made on a single market.',
-      fmt: () => formatMoney(data.largestProfitableTradeValue, 'MANA'),
+      fmt: () => formatMoney(data.largestProfitableTradeValue),
     },
     {
       id: 'largestUnprofitableTradeValue',
       title: 'Wealth Redistributor',
       desc: 'Largest loss made on a single market.',
-      fmt: () => formatMoney(data.largestUnprofitableTradeValue, 'MANA'),
+      fmt: () => formatMoney(data.largestUnprofitableTradeValue),
     },
     {
       id: 'seasonsPlatinumOrHigher',
@@ -620,7 +620,7 @@ function AchievementsSection(props: { userId: string }) {
       id: 'largestLeagueSeasonEarnings',
       title: 'Sensational Season',
       desc: 'Largest earnings in a single season.',
-      fmt: () => formatMoney(data.largestLeagueSeasonEarnings, 'MANA'),
+      fmt: () => formatMoney(data.largestLeagueSeasonEarnings),
     },
 
     {

@@ -103,19 +103,6 @@ export const updatePrivateUser = async (
 export type BalanceDelta = {
   balance?: number
   totalDeposits?: number
-  /** @deprecated There is no cash or spice: any nonzero value throws. */
-  cashBalance?: number
-  /** @deprecated */
-  spiceBalance?: number
-  /** @deprecated */
-  totalCashDeposits?: number
-}
-
-// Cash and spice were real-money balances, which this instance doesn't have.
-// A nonzero change to one is a bug in the caller, so stop before writing.
-const assertManaOnly = (delta: BalanceDelta) => {
-  if (delta.cashBalance || delta.spiceBalance || delta.totalCashDeposits)
-    throw new Error('Only mana balances exist on this instance')
 }
 
 /**
@@ -197,7 +184,6 @@ export const projectBalances = async (
 }
 
 const sumDeltas = (deltas: (BalanceDelta & { id: string })[]) => {
-  deltas.forEach(assertManaOnly)
   return Object.values(
     mapValues(groupBy(deltas, 'id'), (updates) => ({
       id: updates[0].id,

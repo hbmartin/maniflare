@@ -14,12 +14,8 @@ import {
 export const getLeaderboard: APIHandler<'leaderboard'> = async ({
   groupId,
   limit: limitValue,
-  token,
   kind,
 }) => {
-  // Every market on this instance trades mana.
-  if (token !== 'MANA') return []
-
   const pg = createSupabaseDirectClient()
 
   const whereInGroup =

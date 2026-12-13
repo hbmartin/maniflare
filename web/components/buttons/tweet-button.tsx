@@ -1,11 +1,7 @@
 import clsx from 'clsx'
 
 import { Contract } from 'common/contract'
-import {
-  formatMoneyNumberUSLocale,
-  formatPercent,
-  SWEEPIES_MONIKER,
-} from 'common/util/format'
+import { formatMoneyNumberUSLocale, formatPercent } from 'common/util/format'
 import { getShareUrl } from 'common/util/share'
 import { trackCallback } from 'web/lib/service/analytics'
 import { buttonClass } from './button'
@@ -55,10 +51,10 @@ export const getWinningTweet = (
   contract: Contract,
   username: string
 ) => {
-  const isCashContract = contract.token === 'CASH'
-  return `I ${profit >= 0 ? 'won' : 'lost'} ${
-    isCashContract ? SWEEPIES_MONIKER : 'M$'
-  }${formatMoneyNumberUSLocale(profit).replace('-', '')} trading on\n'${
-    contract.question
-  }'! ${getShareUrl(contract, username)}`
+  return `I ${profit >= 0 ? 'won' : 'lost'} M$${formatMoneyNumberUSLocale(
+    profit
+  ).replace('-', '')} trading on\n'${contract.question}'! ${getShareUrl(
+    contract,
+    username
+  )}`
 }

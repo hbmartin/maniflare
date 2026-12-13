@@ -390,7 +390,7 @@ export type AirdropData = {
 
 export type ManaPaymentData = {
   message: string
-  token?: 'M$' | 'CASH'
+  token?: 'M$'
 }
 
 export function getSourceIdForLinkComponent(

@@ -233,11 +233,7 @@ const verifyUserCanUnresolve = async (
   const isMod = !!user.role
   if (user.userDeleted) throw new APIError(403, 'Your account has been deleted')
 
-  const { creatorId, mechanism, isSpicePayout } = contract
-
-  if (isSpicePayout) {
-    throw new APIError(400, `We no longer allow pp markets to be unresolved`)
-  }
+  const { creatorId, mechanism } = contract
 
   let resolutionTime: number
   // Whole-market-only unresolve for binary and LINKED multi — the mirror of the routing gate
@@ -529,8 +525,8 @@ export function getUndoOldContractPayout(
   const { deposit } = data ?? {}
 
   const balanceUpdate = {
-    [token === 'CASH' ? 'cashBalance' : 'balance']: -amount,
-    [token === 'CASH' ? 'totalCashDeposits' : 'totalDeposits']: -(deposit ?? 0),
+    balance: -amount,
+    totalDeposits: -(deposit ?? 0),
     id: toId,
   }
 

@@ -602,7 +602,6 @@ const ActivityLog = memo(function ActivityLog(props: {
       {contract.outcomeType === 'BINARY' && position && position.hasShares && (
         <YourMetricsFooter
           metrics={position}
-          isCashContract={contract.token === 'CASH'}
           className="dark:!bg-canvas-50 !bg-canvas-0"
         />
       )}

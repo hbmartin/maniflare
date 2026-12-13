@@ -88,22 +88,13 @@ export const getBetsWithFilter = async (
       // contract_bets_comment_replies.
       where(`contract_bets.data->>'replyToCommentId' is not null`),
       // The id comes from the bet request, so it can name a comment anywhere.
-      // A bet replies to a comment only on its own market, or on the sibling:
-      // comments are kept on the mana market, and a bet on the cash market
-      // beside it replies to one there. on-create-bet counts a reply by the
-      // same rule.
+      // A bet replies to a comment only on its own market. on-create-bet
+      // counts a reply by the same rule.
       where(
         `exists (
           select 1 from contract_comments reply_comment
           where reply_comment.comment_id = contract_bets.data->>'replyToCommentId'
-          and (
-            reply_comment.contract_id = contract_bets.contract_id
-            or reply_comment.contract_id = (
-              select bet_market.data->>'siblingContractId'
-              from contracts bet_market
-              where bet_market.id = contract_bets.contract_id
-            )
-          )
+          and reply_comment.contract_id = contract_bets.contract_id
         )`
       ),
     ],
@@ -157,15 +148,14 @@ export const getBetsWithFilter = async (
 export const getBetsRepliedToComment = async (
   pg: SupabaseDirectClient,
   comment: ContractComment,
-  contractId: string,
-  siblingContractId?: string
+  contractId: string
 ) => {
   return await pg.map(
     `select * from contract_bets
     where data->>'replyToCommentId' = $1
     and created_time>=$2
-    and (contract_id = $3 or contract_id = $4)`,
-    [comment.id, comment.createdTime, contractId, siblingContractId],
+    and contract_id = $3`,
+    [comment.id, comment.createdTime, contractId],
     convertBet
   )
 }

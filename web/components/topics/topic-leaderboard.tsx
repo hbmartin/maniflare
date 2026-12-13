@@ -45,7 +45,7 @@ export function TopicLeaderboard(props: { topicId: string }) {
 }
 
 export const PROFIT_COLUMNS: LeaderboardColumn[] = [
-  { header: 'Profit', renderCell: (c) => formatMoney(c.score, 'MANA') },
+  { header: 'Profit', renderCell: (c) => formatMoney(c.score) },
 ]
 export const CREATOR_COLUMNS: LeaderboardColumn[] = [
   { header: 'Traders', renderCell: (c) => formatWithCommas(c.score) },

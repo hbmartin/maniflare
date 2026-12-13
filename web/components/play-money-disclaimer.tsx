@@ -8,7 +8,6 @@ export const PlayMoneyDisclaimer = () => {
       <TokenNumber
         className="font-semibold"
         amount={STARTING_BALANCE}
-        coinType="mana"
         isInline
       />{' '}
       to start trading!

@@ -1,10 +1,6 @@
 import dayjs from 'dayjs'
 import { Col } from 'web/components/layout/col'
-import {
-  formatMoney,
-  formatSweepies,
-  formatWithToken,
-} from 'common/util/format'
+import { formatMoney, formatWithToken } from 'common/util/format'
 import { Row } from 'web/components/layout/row'
 import clsx from 'clsx'
 import { User } from 'common/user'
@@ -35,7 +31,6 @@ import { AnyTxnCategory } from 'common/txn'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { Button } from 'web/components/buttons/button'
 import { QuestType } from 'common/quest'
-import { PROFIT_FEE_FRACTION } from 'common/economy'
 import { PaginationNextPrev } from '../widgets/pagination'
 import { SelectDropdown } from '../widgets/select-dropdown'
 
@@ -276,42 +271,13 @@ function RenderBalanceChanges(props: {
     avatarSize,
     hideBalance,
   } = props
-  let currManaBalance = user.balance
-  let currCashBalance = user.cashBalance
-  let currSpiceBalance = user.spiceBalance
-
-  for (const change of previousBalanceChanges) {
-    if (isTxnChange(change) && change.token === 'SPICE') {
-      currSpiceBalance -= change.amount
-    } else if (
-      isTxnChange(change)
-        ? change.token === 'CASH'
-        : change.contract.token === 'CASH'
-    ) {
-      currCashBalance -= change.amount
-    } else {
-      currManaBalance -= change.amount
-    }
-  }
+  let currBalance = user.balance
+  for (const change of previousBalanceChanges) currBalance -= change.amount
   const balanceRunningTotals = [
-    { mana: currManaBalance, cash: currCashBalance, spice: currSpiceBalance },
+    currBalance,
     ...balanceChanges.map((change) => {
-      if (isTxnChange(change) && change.token === 'SPICE') {
-        currSpiceBalance -= change.amount
-      } else if (
-        isTxnChange(change)
-          ? change.token === 'CASH'
-          : change.contract.token === 'CASH'
-      ) {
-        currCashBalance -= change.amount
-      } else {
-        currManaBalance -= change.amount
-      }
-      return {
-        mana: currManaBalance,
-        cash: currCashBalance,
-        spice: currSpiceBalance,
-      }
+      currBalance -= change.amount
+      return currBalance
     }),
   ]
 
@@ -326,7 +292,6 @@ function RenderBalanceChanges(props: {
               balance={balanceRunningTotals[i]}
               avatarSize={avatarSize}
               hideBalance={hideBalance}
-              token={change.contract.token}
             />
           )
         } else if (isTxnChange(change)) {
@@ -391,18 +356,17 @@ export function ChangeIcon(props: {
 
 const BetBalanceChangeRow = (props: {
   change: BetBalanceChange
-  balance: { mana: number; cash: number }
+  balance: number
   avatarSize: 'sm' | 'md'
   hideBalance?: boolean
-  token: 'MANA' | 'CASH'
 }) => {
-  const { change, balance, avatarSize, hideBalance, token } = props
+  const { change, balance, avatarSize, hideBalance } = props
   const { amount, contract, answer, bet, type } = change
   const { outcome } = bet
   const { slug, question, creatorUsername } = contract
   const niceAmount = formatWithToken({
     amount: Math.abs(amount),
-    token: token === 'MANA' ? 'M$' : 'CASH',
+    token: 'M$',
     short: true,
   })
   const direction =
@@ -479,9 +443,7 @@ const BetBalanceChangeRow = (props: {
         <Row className={'text-ink-600'}>
           {!hideBalance && (
             <>
-              {token === 'CASH'
-                ? formatSweepies(balance.cash)
-                : formatMoney(balance.mana)}
+              {formatMoney(balance)}
               {'·'}
             </>
           )}{' '}
@@ -494,7 +456,7 @@ const BetBalanceChangeRow = (props: {
 
 const TxnBalanceChangeRow = (props: {
   change: TxnBalanceChange
-  balance: { mana: number; cash: number; spice: number }
+  balance: number
   avatarSize: 'sm' | 'md'
   hideBalance?: boolean
 }) => {
@@ -517,9 +479,6 @@ const TxnBalanceChangeRow = (props: {
     MARGIN_LOAN: 'bg-amber-500',
     ADD_SUBSIDY: 'bg-red-100',
     UNIQUE_BETTOR_BONUS: 'bg-sky-400',
-    CONTRACT_RESOLUTION_FEE:
-      'bg-gradient-to-br from-pink-300 via-purple-300 to-primary-400',
-    UNDO_CONTRACT_RESOLUTION_FEE: 'bg-canvas-100',
     ADMIN_REWARD:
       'bg-gradient-to-br from-pink-300 via-purple-300 to-primary-400',
   }
@@ -544,16 +503,13 @@ const TxnBalanceChangeRow = (props: {
               '💧'
             ) : type === 'CONTRACT_RESOLUTION_PAYOUT' ? (
               '🎉'
-            ) : type === 'CONTRACT_UNDO_RESOLUTION_PAYOUT' ||
-              type === 'UNDO_CONTRACT_RESOLUTION_FEE' ? (
+            ) : type === 'CONTRACT_UNDO_RESOLUTION_PAYOUT' ? (
               <FaBackward className={'h-5 w-5 text-white'} />
             ) : type === 'CREATE_CONTRACT_ANTE' || type === 'BOUNTY_POSTED' ? (
               <ScaleIcon className={'-ml-[1px] mb-1 h-5 w-5'} />
             ) : type === 'ADMIN_REWARD' ? (
               '❤️'
-            ) : type === 'LOAN' ||
-              type === 'MARGIN_LOAN' ||
-              type === 'CONTRACT_RESOLUTION_FEE' ? (
+            ) : type === 'LOAN' || type === 'MARGIN_LOAN' ? (
               '🏦'
             ) : [
                 'UNIQUE_BETTOR_BONUS',
@@ -609,7 +565,7 @@ const TxnBalanceChangeRow = (props: {
         <Row className={'text-ink-600'}>
           {!hideBalance && (
             <>
-              {formatMoney(balance.mana)}
+              {formatMoney(balance)}
               {' · '}
             </>
           )}
@@ -660,9 +616,6 @@ const txnTitle = (change: TxnBalanceChange) => {
       return 'League prize'
     case 'SIGNUP_BONUS':
       return change.description ?? 'Signup bonus'
-    case 'CONTRACT_RESOLUTION_FEE':
-    case 'UNDO_CONTRACT_RESOLUTION_FEE':
-      return ''
     default:
       return type
   }
@@ -686,10 +639,6 @@ const txnTypeToDescription = (txnCategory: string) => {
       return 'Quests'
     case 'CONTRACT_UNDO_RESOLUTION_PAYOUT':
       return 'Unresolve'
-    case 'CONTRACT_RESOLUTION_FEE':
-      return `${PROFIT_FEE_FRACTION * 100}% fee on profit at resolution`
-    case 'UNDO_CONTRACT_RESOLUTION_FEE':
-      return `Undo ${PROFIT_FEE_FRACTION * 100}% profit fee at resolution`
     case 'ADD_SUBSIDY':
       return 'Subsidy'
     case 'BOUNTY_POSTED':

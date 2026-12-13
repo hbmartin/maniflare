@@ -776,7 +776,7 @@ export function MarketResolvedNotification(props: {
     sourceContractTitle,
     sourceContractCreatorUsername,
   } = notification
-  const { userInvestment, userPayout, profitRank, totalShareholders, token } =
+  const { userInvestment, userPayout, profitRank, totalShareholders } =
     (data as ContractResolutionData) ?? {}
   const profit = userPayout - userInvestment
   const profitable = profit > 0 && !floatingEqual(userInvestment, 0)
@@ -787,22 +787,18 @@ export function MarketResolvedNotification(props: {
       : ''
   const secondaryTitle =
     sourceText === 'CANCEL' && userInvestment > 0 ? (
-      <>
-        Your {formatMoney(userInvestment, token)} invested has been returned to
-        you
-      </>
+      <>Your {formatMoney(userInvestment)} invested has been returned to you</>
     ) : sourceText === 'CANCEL' && Math.abs(userPayout) > 0 ? (
-      <>Your {formatMoney(-userPayout, token)} in profit has been removed</>
+      <>Your {formatMoney(-userPayout)} in profit has been removed</>
     ) : profitable ? (
       <>
-        Your {formatMoney(userInvestment, token)} won{' '}
-        <span className="text-teal-600">+{formatMoney(profit, token)}</span> in
-        profit
+        Your {formatMoney(userInvestment)} won{' '}
+        <span className="text-teal-600">+{formatMoney(profit)}</span> in profit
         {comparison ? `, and ${comparison}` : ``} 🎉🎉🎉
       </>
     ) : userInvestment > 0 ? (
       <>
-        You lost {formatMoney(Math.abs(profit), token)}
+        You lost {formatMoney(Math.abs(profit))}
         {comparison ? `, but ${comparison}` : ``}
       </>
     ) : null
@@ -845,19 +841,9 @@ export function MarketResolvedNotification(props: {
 
   const resolvedByAdmin = sourceUserUsername != sourceContractCreatorUsername
 
-  const showManifoldAsResolver = token === 'CASH'
-
-  const resolverName = showManifoldAsResolver
-    ? MANIFOLD_USER_NAME
-    : resolvedByAdmin
-    ? 'A mod'
-    : sourceUserName
-  const resolverUsername = showManifoldAsResolver
-    ? MANIFOLD_USER_USERNAME
-    : sourceUserUsername
-  const resolverAvatarUrl = showManifoldAsResolver
-    ? MANIFOLD_AVATAR_URL
-    : notification.sourceUserAvatarUrl
+  const resolverName = resolvedByAdmin ? 'A mod' : sourceUserName
+  const resolverUsername = sourceUserUsername
+  const resolverAvatarUrl = notification.sourceUserAvatarUrl
 
   const content =
     sourceText === 'CANCEL' ? (
@@ -989,7 +975,7 @@ export function MarketResolvedNotification(props: {
               />
 
               <NotificationIcon
-                symbol={<TokenNumber hideAmount={true} coinType={token} />}
+                symbol={<TokenNumber hideAmount={true} />}
                 symbolBackgroundClass={
                   profit < 0
                     ? 'border-ink-300  border-2 ring-4 ring-ink-200'
@@ -1581,7 +1567,6 @@ function LiquidityNotification(props: {
     sourceUserUsername,
     sourceText,
     sourceContractTitle,
-    data,
   } = notification
   return (
     <NotificationFrame
@@ -1601,9 +1586,7 @@ function LiquidityNotification(props: {
           username={sourceUserUsername}
         />{' '}
         added{' '}
-        {sourceText && (
-          <span>{formatMoney(parseInt(sourceText), data?.token)} of</span>
-        )}{' '}
+        {sourceText && <span>{formatMoney(parseInt(sourceText))} of</span>}{' '}
         liquidity{' '}
         {!isChildOfGroup && (
           <span>
@@ -1628,7 +1611,6 @@ function LiquidityReturnedNotification(props: {
     sourceUserUsername,
     sourceText,
     sourceContractTitle,
-    data,
   } = notification
   return (
     <NotificationFrame
@@ -1655,9 +1637,7 @@ function LiquidityReturnedNotification(props: {
           </span>
         )}
         , returning{' '}
-        {sourceText && (
-          <span>{formatMoney(parseFloat(sourceText), data?.token)} of</span>
-        )}{' '}
+        {sourceText && <span>{formatMoney(parseFloat(sourceText))} of</span>}{' '}
         your liquidity to your balance. You can add it back to the market if you
         want to keep it there.
       </div>

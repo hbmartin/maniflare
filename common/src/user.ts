@@ -59,12 +59,6 @@ export type User = {
     allTime: number
   }
 
-  /**  @deprecated */
-  cashBalance: number // prize points
-  /**  @deprecated */
-  spiceBalance: number
-  /** @deprecated */
-  totalCashDeposits: number
   /**@deprecated 2023-01-015 */
   fractionResolvedCorrectly?: number
   /** @deprecated */

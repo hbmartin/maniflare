@@ -75,12 +75,10 @@ export function FeedCommentHeader(props: {
     bountyAwarded,
     betOrderAmount,
     betLimitProb,
-    betToken,
   } = comment
 
-  const betOnCashContract = betToken === 'CASH'
   const marketCreator = playContract.creatorId === userId
-  const { bought, money } = getBoughtMoney(betAmount, betOnCashContract)
+  const { bought, money } = getBoughtMoney(betAmount)
   const shouldDisplayOutcome = betOutcome && !answerOutcome
   const answer = useLiveAnswer(betAnswerId)
 
@@ -112,10 +110,7 @@ export function FeedCommentHeader(props: {
             <span className={'ml-1'}>
               {betAmount === betOrderAmount ? 'filled' : 'opened'} a{' '}
               <span className="text-ink-1000">
-                <MoneyDisplay
-                  amount={betOrderAmount}
-                  isCashContract={betOnCashContract}
-                />
+                <MoneyDisplay amount={betOrderAmount} />
               </span>{' '}
               <OutcomeLabel
                 outcome={betOutcome || ''}
@@ -183,7 +178,7 @@ export function FeedCommentHeader(props: {
           {bountyAwarded && bountyAwarded > 0 && (
             <span className="select-none text-teal-600">
               +
-              <MoneyDisplay amount={bountyAwarded} isCashContract={false} />
+              <MoneyDisplay amount={bountyAwarded} />
             </span>
           )}
           {isPinned && <TiPin className="text-primary-500 inline h-4 w-4" />}
@@ -193,17 +188,14 @@ export function FeedCommentHeader(props: {
   )
 }
 
-const getBoughtMoney = (
-  betAmount: number | undefined,
-  isCashContract: boolean
-) => {
+const getBoughtMoney = (betAmount: number | undefined) => {
   let bought: string | undefined
   let money: string | undefined
   if (betAmount != undefined) {
     bought = betAmount >= 0 ? ' bought' : ' sold'
     money = formatWithToken({
       amount: Math.abs(betAmount),
-      token: isCashContract ? 'CASH' : 'M$',
+      token: 'M$',
     })
   }
   return { bought, money }
@@ -302,8 +294,7 @@ export function ReplyToBetRow(props: {
     betLimitProb,
     betOrderAmount,
   } = props
-  const isCashContract = false
-  const { bought, money } = getBoughtMoney(betAmount, isCashContract)
+  const { bought, money } = getBoughtMoney(betAmount)
   const user = useDisplayUserById(bettorId)
 
   const isLimitBet = betOrderAmount !== undefined && betLimitProb !== undefined
@@ -350,10 +341,7 @@ export function ReplyToBetRow(props: {
               : 'opened'}{' '}
             a
             <span className="text-ink-1000">
-              <MoneyDisplay
-                amount={betOrderAmount}
-                isCashContract={isCashContract}
-              />
+              <MoneyDisplay amount={betOrderAmount} />
             </span>
             <OutcomeLabel
               outcome={betOutcome || ''}

@@ -49,7 +49,6 @@ export function DangerZone(props: {
     resolutionTime,
     resolverId,
     uniqueBettorCount,
-    token,
   } = contract
 
   const isAdmin = useAdmin()
@@ -109,13 +108,10 @@ export function DangerZone(props: {
   const canUnresolve =
     isResolved &&
     !isIndependentMulti &&
-    (token === 'CASH'
-      ? isAdmin
-      : isAdmin || isMod || (isCreator && creatorCanUnresolve))
+    (isAdmin || isMod || (isCreator && creatorCanUnresolve))
 
   const canUnresolveIndependentAnswers =
-    hasResolvedIndependentAnswers &&
-    (token === 'CASH' ? isAdmin : isAdmin || isMod || isCreator)
+    hasResolvedIndependentAnswers && (isAdmin || isMod || isCreator)
 
   useEffect(() => {
     if (
@@ -207,7 +203,6 @@ export function DangerZone(props: {
         <UnresolveButton
           contractId={contract.id}
           modAction={!(isCreator && creatorCanUnresolve)}
-          adminOnly={token === 'CASH'}
         />
       )}
       {canUnresolveIndependentAnswers && (
@@ -220,9 +215,7 @@ export function DangerZone(props: {
               setShowUnresolver(!showUnresolver)
             }}
           >
-            {!isCreator && (
-              <ModActionBadge admin={token === 'CASH'} className="mr-1" />
-            )}
+            {!isCreator && <ModActionBadge className="mr-1" />}
             Unresolve
           </Button>
         </>

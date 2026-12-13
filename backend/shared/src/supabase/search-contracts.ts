@@ -25,15 +25,12 @@ import {
 import { contractColumnsToSelectWithPrefix } from 'shared/utils'
 import { MULTI_CPMM_MECHANISMS_SQL } from 'common/contract'
 
-type TokenInputType = 'CASH' | 'MANA' | 'ALL' | 'CASH_AND_MANA'
-
 type SharedSearchArgs = {
   filter: string
   contractType: string
   limit: number
   offset: number
   sort: string
-  token: TokenInputType
   creatorId?: string
   uid?: string
   hasBets?: string
@@ -73,23 +70,15 @@ export type SearchTypes =
   | 'prefix'
   | 'answer'
 
-const groupsFilterSql = (args: {
-  groupId?: string
-  groupIds?: string[]
-  token: TokenInputType
-}) => {
-  const { groupId, groupIds, token } = args
+const groupsFilterSql = (args: { groupId?: string; groupIds?: string[] }) => {
+  const { groupId, groupIds } = args
   return (
     (groupIds?.length || groupId) &&
     where(
       `
     exists (
       select 1 from group_contracts gc
-      where ${
-        token === 'CASH'
-          ? "gc.contract_id = contracts.data ->> '$.siblingContractId'"
-          : 'gc.contract_id = contracts.id'
-      }
+      where gc.contract_id = contracts.id
       and gc.group_id in ($1:list)
     )`,
       [filterDefined([groupId, ...(groupIds ?? [])])]
@@ -113,7 +102,6 @@ export function getSearchContractSQL(
     limit,
     groupId,
     searchType,
-    token,
     groupIds,
     uid,
     hasBets,
@@ -139,7 +127,7 @@ export function getSearchContractSQL(
     orderBy(getSearchContractSortSQL(sort)),
     sqlLimit(limit, beforeTime === undefined ? offset : 0),
   ]
-  const groupsFilter = groupsFilterSql({ groupId, groupIds, token })
+  const groupsFilter = groupsFilterSql({ groupId, groupIds })
   const isUrl = term.startsWith(instanceOrigin() + '/')
   if (isUrl) {
     const slug = term.split('/').pop()
@@ -187,7 +175,6 @@ function getSearchContractWhereSQL(args: {
   creatorId?: string
   uid?: string
   hideStonks?: boolean
-  token: TokenInputType
   liquidity?: number
   hasBets?: string
 }) {
@@ -198,7 +185,6 @@ function getSearchContractWhereSQL(args: {
     creatorId,
     uid,
     hideStonks,
-    token,
     liquidity,
     hasBets,
   } = args
@@ -261,8 +247,6 @@ function getSearchContractWhereSQL(args: {
   // User bets filter
   const userBetsWhere =
     hasBets === '1' && uid && where('cm.user_id = $1', [uid])
-  // Every Market on this instance is a mana Market.
-  const tokenFilter = token === 'CASH' || token === 'CASH_AND_MANA' ? '0' : ''
 
   return [
     where(filterSQL[filter]),
@@ -273,7 +257,6 @@ function getSearchContractWhereSQL(args: {
     where(visibilitySQL),
     creatorId && where('creator_id = $1', [creatorId]),
     where(deletedFilter),
-    where(tokenFilter),
     userBetsWhere,
   ]
 }

@@ -24,7 +24,7 @@ import React, {
   useState,
 } from 'react'
 import { useMeasureSize } from 'web/hooks/use-measure-size'
-import { ManaSvg, SpiceSvg, SweepiesSvg } from './mana-spice-chart'
+import { ManaSvg } from './mana-svg'
 import { useInstance } from 'web/lib/instance'
 
 // min number of pixels to mouse drag over to trigger zoom
@@ -456,15 +456,7 @@ export const SVGChart = <X, TT extends { x: number; y: number }>(props: {
             axis={yAxis}
             w={w}
             noGridlines={noGridlines}
-            iconSVG={
-              yKind === ENV_CONFIG.moneyMoniker
-                ? ManaSvg
-                : yKind === 'spice'
-                ? SpiceSvg
-                : yKind === 'sweepies'
-                ? SweepiesSvg
-                : undefined
-            }
+            iconSVG={yKind === ENV_CONFIG.moneyMoniker ? ManaSvg : undefined}
           />
 
           {/* clip to stop pointer events outside of graph, and mask for the blur to indicate zoom */}

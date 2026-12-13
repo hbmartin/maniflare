@@ -26,7 +26,6 @@ const ON_UNLISTED_MARKET = `exists (
 
 export const getTxnsMain = async (
   props: {
-    token?: string
     offset: number
     limit: number
     before?: number
@@ -39,7 +38,6 @@ export const getTxnsMain = async (
   viewer: Actor | undefined
 ) => {
   const {
-    token,
     offset,
     limit: limitValue,
     before,
@@ -49,9 +47,6 @@ export const getTxnsMain = async (
     category,
     ignoreCategories,
   } = props
-
-  // Every txn on this instance moves mana.
-  if (token && token !== 'M$') return []
 
   const pg = createSupabaseDirectClient()
 

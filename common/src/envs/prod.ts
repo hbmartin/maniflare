@@ -3,7 +3,6 @@
 // here.
 export type EnvConfig = {
   moneyMoniker: string // e.g. 'Ṁ'
-  spiceMoniker: string // e.g. 'S'
   bettor: string // e.g. 'predictor'
   nounBet: string // e.g. 'prediction'
   verbPastBet: string // e.g. 'predicted'
@@ -13,7 +12,6 @@ export type EnvConfig = {
 
 export const PROD_CONFIG: EnvConfig = {
   moneyMoniker: 'Ṁ',
-  spiceMoniker: 'P',
   bettor: 'trader',
   verbPastBet: 'traded',
   nounBet: 'trade',

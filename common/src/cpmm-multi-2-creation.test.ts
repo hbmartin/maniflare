@@ -63,7 +63,6 @@ const makeMC = (
     cpmmMulti2Enabled,
     token: 'MANA',
     coverImageUrl: undefined,
-    siblingContractId: undefined,
     takerAPIOrdersDisabled: undefined,
     isAutoBounty: undefined,
     unit: '',

@@ -1,5 +1,4 @@
 import { sumBy, uniqBy } from 'lodash'
-import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import {
   Contract,
   MarketContract,
@@ -48,13 +47,6 @@ export const resolveMarketMain: APIHandler<
 
   const creator = caller.id === creatorId ? caller : await getUser(creatorId)
   if (!creator) throw new APIError(500, 'Creator not found')
-
-  if (contract.token === 'CASH' && auth.uid !== HOUSE_LIQUIDITY_PROVIDER_ID) {
-    throw new APIError(
-      403,
-      'Only the Manifold account can resolve sweepcash markets'
-    )
-  }
 
   if (contract.resolution) throw new APIError(403, 'Contract already resolved')
 

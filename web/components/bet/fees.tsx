@@ -5,17 +5,12 @@ import { MoneyDisplay } from './money-display'
 export const FeeDisplay = (props: {
   totalFees: number
   amount: number | undefined
-  isCashContract?: boolean
 }) => {
-  const { totalFees, amount, isCashContract } = props
+  const { totalFees, amount } = props
   return (
     <span>
       <span className="text-ink-700 font-semibold">
-        <MoneyDisplay
-          amount={totalFees}
-          numberType="toDecimal"
-          isCashContract={!!isCashContract}
-        />
+        <MoneyDisplay amount={totalFees} numberType="toDecimal" />
       </span>
       <InfoTooltip
         text={`${(amount ? (100 * totalFees) / amount : 0).toFixed(

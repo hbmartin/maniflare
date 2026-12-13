@@ -54,7 +54,7 @@ const CONTRACTS: Contract[] = [
   binary('open-b', { creatorId: 'm2', createdTime: SEASON_START + 2 * DAY }),
   binary('open-c', { pool: { YES: 10, NO: 900 }, p: 0.3 }),
   binary('excluded-slug', { slug: 'will-there-be-another-wellrecognize' }),
-  binary('cash', { token: 'CASH' }),
+  binary('unranked-early', { isRanked: false }),
   binary('unlisted', { visibility: 'unlisted' }),
   binary('unranked', { isRanked: false }),
   binary('unlisted-2', { visibility: 'unlisted' }),

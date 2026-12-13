@@ -126,7 +126,6 @@ export function toLiteMarket(
     lastBetTime,
     lastCommentTime,
     token,
-    siblingContractId,
   } = contract
   const { includeLiteAnswers } = props
 
@@ -185,7 +184,6 @@ export function toLiteMarket(
     lastCommentTime,
     ...numericValues,
     token,
-    siblingContractId,
     answers,
   })
 }

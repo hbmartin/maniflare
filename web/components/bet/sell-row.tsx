@@ -35,7 +35,6 @@ export function SellRow(props: {
   const [showSellModal, setShowSellModal] = useState(false)
 
   const { mechanism } = contract
-  const isCashContract = contract.token === 'CASH'
 
   if (sharesOutcome && user && mechanism === 'cpmm-1') {
     return (
@@ -50,12 +49,7 @@ export function SellRow(props: {
                 </>
               ) : (
                 <>
-                  You'll get{' '}
-                  <MoneyDisplay
-                    amount={shares}
-                    isCashContract={isCashContract}
-                  />{' '}
-                  on{' '}
+                  You'll get <MoneyDisplay amount={shares} /> on{' '}
                 </>
               )}
               <OutcomeLabel
@@ -130,7 +124,6 @@ export function SellSharesModal(props: {
     sellForUserId,
   } = props
   const isStonk = contract.outcomeType === 'STONK'
-  const isCashContract = contract.token === 'CASH'
   const { answer } = useAnswer(answerId)
 
   return (
@@ -159,11 +152,11 @@ export function SellSharesModal(props: {
             <>
               {sellForUserId ? 'User has' : 'You have'}{' '}
               <span className="text-ink-900 font-medium">
-                {formatShares(shares, isCashContract)} shares
+                {formatShares(shares)} shares
               </span>{' '}
               worth{' '}
               <span className="text-ink-900 font-medium">
-                <MoneyDisplay amount={shares} isCashContract={isCashContract} />
+                <MoneyDisplay amount={shares} />
               </span>{' '}
               if this {answerId ? 'answer' : 'question'} resolves{' '}
             </>

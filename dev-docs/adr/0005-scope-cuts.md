@@ -3,7 +3,7 @@
 The port targets a small, invite-only community running play money, so whole subsystems of upstream Manifold were removed rather than ported. Recording the "no" list stops them being re-added piecemeal.
 
 - **Platforms:** native apps and push notifications, Twitch, the Discord bot.
-- **Real money and payments:** sweepstakes and prize cash, KYC (GIDX, iDenfy), crypto payments, Stripe, the shop and supporter memberships, Apple in-app purchase, Manifold Love.
+- **Real money and payments:** sweepstakes and prize cash, KYC (GIDX, iDenfy), crypto payments, Stripe, the shop and supporter memberships, Apple in-app purchase, Manifold Love. Mana is the only currency. The code for sweepcash (CASH, shown as sweepies) and prize points (SPICE) is gone too, along with cash markets' sibling links and the profit fee charged on them at resolution. Markets and txns keep their `token` field (always `MANA` / `M$`), and the API accepts no other token.
 - **Automated markets:** perpetuals and oracle feeds, sports automation.
 - **Growth:** referrals, sign-up and streak bonuses, market ads, personalized offers, weekly digest emails (Email Service forbids bulk mail).
 - **Personalization and AI:** embeddings, topic-interest scoring, vector-based related markets, the personalized feed, and every AI-assisted feature. Search uses SQLite full-text search instead.

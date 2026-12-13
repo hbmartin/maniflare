@@ -16,21 +16,6 @@ export const SMALL_SLIDER_VALUES = [
 
 export const SMALL_SLIDER_VALUE_LABELS = [1, 100, 1000]
 
-export const MAX_CASH_SMALL_SLIDER_VALUE = 500
-export const MAX_CASH_LARGE_SLIDER_VALUE = 1000
-
-export const CASH_SMALL_SLIDER_VALUES = SMALL_SLIDER_VALUES.filter(
-  (a) => a <= MAX_CASH_SMALL_SLIDER_VALUE
-)
-
-export const CASH_SMALL_SLIDER_VALUE_LABELS = [1, 100, 500]
-
-export const CASH_LARGE_SLIDER_VALUES = LARGE_SLIDER_VALUES.filter(
-  (a) => a <= MAX_CASH_LARGE_SLIDER_VALUE
-)
-
-export const CASH_LARGE_SLIDER_VALUE_LABELS = [1, 100, 1000]
-
 export const BetSlider = (props: {
   amount: number | undefined
   onAmountChange: (newAmount: number | undefined) => void
@@ -57,23 +42,11 @@ export const BetSlider = (props: {
 
   const token = props.token ?? 'M$'
 
-  const sliderAmounts =
-    token == 'CASH'
-      ? smallAmounts
-        ? CASH_SMALL_SLIDER_VALUES
-        : CASH_LARGE_SLIDER_VALUES
-      : smallAmounts
-      ? SMALL_SLIDER_VALUES
-      : LARGE_SLIDER_VALUES
+  const sliderAmounts = smallAmounts ? SMALL_SLIDER_VALUES : LARGE_SLIDER_VALUES
 
-  const sliderMarkArray =
-    token == 'CASH'
-      ? smallAmounts
-        ? CASH_SMALL_SLIDER_VALUE_LABELS
-        : CASH_LARGE_SLIDER_VALUE_LABELS
-      : smallAmounts
-      ? SMALL_SLIDER_VALUE_LABELS
-      : LARGE_SLIDER_VALUE_LABELS
+  const sliderMarkArray = smallAmounts
+    ? SMALL_SLIDER_VALUE_LABELS
+    : LARGE_SLIDER_VALUE_LABELS
 
   const marks = sliderMarkArray.map((a) => {
     return {
