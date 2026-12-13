@@ -3,7 +3,10 @@ import clsx from 'clsx'
 import { Answer } from 'common/answer'
 import { Bet } from 'common/bet'
 import { getInvested } from 'common/calculate'
-import { calculateCpmmMultiArbitrageSellYesEqually } from 'common/calculate-cpmm-arbitrage'
+import {
+  calculateCpmmMultiArbitrageSellYesEqually,
+  MultiSellPricingError,
+} from 'common/calculate-cpmm-arbitrage'
 import { CPMMNumericContract } from 'common/contract'
 import {
   answerTextToRange,
@@ -19,7 +22,7 @@ import { filterDefined } from 'common/util/array'
 import { floatingEqual, floatingGreater } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
 import { debounce, find, groupBy, mapValues, sum, sumBy } from 'lodash'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { NumberDistributionChart } from 'web/components/answers/numeric-bet-panel'
 import { FeeDisplay } from 'web/components/bet/fees'
@@ -77,22 +80,23 @@ export const NumericSellPanel = (props: {
 
   const roundToEpsilon = (num: number) => Number(num.toFixed(2))
 
-  const shouldIncludeAnswer = (a: Answer) => {
+  const shouldIncludeAnswer = (a: Answer, bounds: [number, number]) => {
     const answerRange = answerTextToRange(a.text)
     return (
-      answerRange[0] >= range[0] &&
-      answerRange[1] <= range[1] &&
+      answerRange[0] >= bounds[0] &&
+      answerRange[1] <= bounds[1] &&
       answersToSharesIn[a.id] > 0
     )
   }
   const answerIdsToSell = answers
-    .filter((a) => shouldIncludeAnswer(a))
+    .filter((a) => shouldIncludeAnswer(a, range))
     .map((a) => a.id)
   const sharesInAnswersToSell = sum(
     answerIdsToSell.map((a) => answersToSharesIn[a])
   )
 
   const sellShares = async () => {
+    if (!showQuote || isSubmitting) return
     setIsSubmitting(true)
     await toast
       .promise(
@@ -112,13 +116,8 @@ export const NumericSellPanel = (props: {
       .finally(() => setIsSubmitting(false))
   }
 
-  const debounceRange = useMemo(
-    () =>
-      debounce((range: number[]) => {
-        setDebouncedRange(range as [number, number])
-      }, 300),
-    []
-  )
+  const debounceRange = useMemo(() => debounce(setDebouncedRange, 300), [])
+  useEffect(() => () => debounceRange.cancel(), [debounceRange])
 
   const onChangeRange = (low: number, high: number) => {
     if (low === high) return
@@ -128,13 +127,14 @@ export const NumericSellPanel = (props: {
     if (high > sharesRange[1]) {
       high = sharesRange[1]
     }
-    setRange([
+    const nextRange: [number, number] = [
       roundToEpsilon(low),
       roundToEpsilon(
         high !== range[1] ? (high === maximum ? maximum : high) : range[1]
       ),
-    ])
-    debounceRange(range)
+    ]
+    setRange(nextRange)
+    debounceRange(nextRange)
   }
 
   const {
@@ -144,6 +144,7 @@ export const NumericSellPanel = (props: {
     loanPaid,
     invested,
     totalFee,
+    quoteStatus,
   } = useMemo(() => {
     const nullRes = {
       potentialPayout: 0,
@@ -153,12 +154,15 @@ export const NumericSellPanel = (props: {
       invested: 0,
       totalFee: 0,
     }
-    if (sharesInAnswersToSell <= 0 || !answerIdsToSell.length) return nullRes
+    const quotedAnswerIds = answers
+      .filter((a) => shouldIncludeAnswer(a, debouncedRange))
+      .map((a) => a.id)
+    if (!quotedAnswerIds.length) return { ...nullRes, quoteStatus: 'empty' }
     const betsOnAnswersToSell = userBets.filter(
-      (bet) => bet.answerId && answerIdsToSell.includes(bet.answerId)
+      (bet) => bet.answerId && quotedAnswerIds.includes(bet.answerId)
     )
     const metricsOnAnswersToSell = contractMetrics.filter(
-      (m) => m.answerId && answerIdsToSell.includes(m.answerId)
+      (m) => m.answerId && quotedAnswerIds.includes(m.answerId)
     )
     const invested = getInvested(contract, betsOnAnswersToSell)
 
@@ -171,14 +175,21 @@ export const NumericSellPanel = (props: {
       metricsOnAnswersToSell,
       (m) => (m.loan ?? 0) + (m.marginLoan ?? 0)
     )
-    const { newBetResults, updatedAnswers, totalFee } =
-      calculateCpmmMultiArbitrageSellYesEqually(
+    let quote: ReturnType<typeof calculateCpmmMultiArbitrageSellYesEqually>
+    try {
+      quote = calculateCpmmMultiArbitrageSellYesEqually(
         contract.answers,
         userBetsToSellByAnswerId,
         unfilledBets,
         balanceByUserId,
         contract.collectedFees
       )
+    } catch (error) {
+      if (error instanceof MultiSellPricingError)
+        return { ...nullRes, quoteStatus: 'unavailable' }
+      throw error
+    }
+    const { newBetResults, updatedAnswers, totalFee } = quote
     const potentialPayout = sumBy(
       newBetResults.flatMap((r) => r.takers),
       (taker) => -taker.amount
@@ -201,6 +212,7 @@ export const NumericSellPanel = (props: {
       potentialExpectedValue,
       potentialContractState,
       totalFee,
+      quoteStatus: 'priced',
     }
   }, [
     JSON.stringify(userBets),
@@ -208,7 +220,12 @@ export const NumericSellPanel = (props: {
     unfilledBets,
     balanceByUserId,
     debouncedRange,
+    contractMetrics,
+    contract.collectedFees,
   ])
+  const rangeQuoted =
+    range[0] === debouncedRange[0] && range[1] === debouncedRange[1]
+  const showQuote = rangeQuoted && quoteStatus === 'priced'
   const isLoanOwed = loanPaid > 0
   const profit = potentialPayout - invested
   const netProceeds = potentialPayout - loanPaid
@@ -276,7 +293,7 @@ export const NumericSellPanel = (props: {
             <NumberDistributionChart
               newColor={NEW_GRAPH_COLOR}
               contract={contract}
-              updatedContract={potentialContractState}
+              updatedContract={showQuote ? potentialContractState : undefined}
               width={w}
               height={h}
               range={range}
@@ -297,53 +314,61 @@ export const NumericSellPanel = (props: {
           max={maximum}
         />
       </Col>
-      <Row className="text-ink-500 mx-4 items-center justify-between sm:justify-end sm:gap-28 ">
-        <Col className={'text-ink-500 gap-2'}>
-          <span className={''}>Sale value:</span>
-          {isLoanOwed && <span>Loan repayment</span>}
-          Profit
-          <div className="text-ink-500">{'Expected value'}</div>
-          Payout
-          <div>Fees</div>
-        </Col>
-        <Col className={'text-ink-700 items-end gap-2'}>
-          <span className="text-ink-700">
-            <MoneyDisplay
-              amount={potentialPayout}
-              isCashContract={isCashContract}
-            />
-          </span>
-          {isLoanOwed && (
-            <span>
+      {rangeQuoted && quoteStatus === 'unavailable' && (
+        <p className="text-ink-600 mx-4" role="status">
+          This range can’t be priced at the current odds. Choose a different
+          range.
+        </p>
+      )}
+      {showQuote && (
+        <Row className="text-ink-500 mx-4 items-center justify-between sm:justify-end sm:gap-28 ">
+          <Col className={'text-ink-500 gap-2'}>
+            <span className={''}>Sale value:</span>
+            {isLoanOwed && <span>Loan repayment</span>}
+            Profit
+            <div className="text-ink-500">{'Expected value'}</div>
+            Payout
+            <div>Fees</div>
+          </Col>
+          <Col className={'text-ink-700 items-end gap-2'}>
+            <span className="text-ink-700">
               <MoneyDisplay
-                amount={Math.floor(-loanPaid)}
+                amount={potentialPayout}
                 isCashContract={isCashContract}
-              />{' '}
+              />
             </span>
-          )}
-          <span className="text-ink-700">
-            <MoneyDisplay amount={profit} isCashContract={isCashContract} />
-          </span>
-          <div>
-            {formatNumberExpectedValue(expectedValue, contract)}
-            <span className="mx-2">→</span>
-            {formatNumberExpectedValue(
-              potentialExpectedValue,
-              potentialContractState
+            {isLoanOwed && (
+              <span>
+                <MoneyDisplay
+                  amount={Math.floor(-loanPaid)}
+                  isCashContract={isCashContract}
+                />{' '}
+              </span>
             )}
-          </div>
-          <span className="text-ink-700">
-            <MoneyDisplay
-              amount={netProceeds}
-              isCashContract={isCashContract}
-            />
-          </span>
-          <FeeDisplay totalFees={totalFee} amount={potentialPayout} />
-        </Col>
-      </Row>
+            <span className="text-ink-700">
+              <MoneyDisplay amount={profit} isCashContract={isCashContract} />
+            </span>
+            <div>
+              {formatNumberExpectedValue(expectedValue, contract)}
+              <span className="mx-2">→</span>
+              {formatNumberExpectedValue(
+                potentialExpectedValue,
+                potentialContractState
+              )}
+            </div>
+            <span className="text-ink-700">
+              <MoneyDisplay
+                amount={netProceeds}
+                isCashContract={isCashContract}
+              />
+            </span>
+            <FeeDisplay totalFees={totalFee} amount={potentialPayout} />
+          </Col>
+        </Row>
+      )}
       <Row className={'mx-4 justify-end'}>
         <Button
-          disabled={isSubmitting || sharesInAnswersToSell <= 0}
+          disabled={isSubmitting || !showQuote}
           onClick={sellShares}
           loading={isSubmitting}
         >

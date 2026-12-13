@@ -1063,7 +1063,8 @@ export const getBetResultsAndUpdatedAnswers = (
   unfilledBets: LimitBet[],
   balanceByUserId: { [userId: string]: number },
   collectedFees: Fees,
-  answerIdsWithFees?: string[]
+  answerIdsWithFees?: string[],
+  accountForMakersInSearch = false
 ) => {
   // Working maps that will be updated as we simulate each leg to avoid reusing capacity.
   const workingUnfilledBetsByAnswer = groupBy(
@@ -1123,7 +1124,8 @@ export const getBetResultsAndUpdatedAnswers = (
     Object.values(workingUnfilledBetsByAnswer).flat(),
     workingBalanceByUserId,
     collectedFees,
-    answerIdsWithFees
+    answerIdsWithFees,
+    accountForMakersInSearch
   )
   // Apply NO leg maker fills to working state as well
   for (const noBet of noBuyResults.noBetResults) {
@@ -1757,41 +1759,45 @@ export const buyNoSharesUntilAnswersSumToOne = (
   unfilledBets: LimitBet[],
   balanceByUserId: { [userId: string]: number },
   collectedFees: Fees,
-  answerIdsWithFees?: string[]
+  answerIdsWithFees?: string[],
+  accountForMakersInSearch = false
 ) => {
   const baseUnfilledBetsByAnswer = groupBy(unfilledBets, (bet) => bet.answerId)
+  const probe = (shares: number) =>
+    buyNoSharesInAnswers(
+      answers,
+      accountForMakersInSearch
+        ? mapValues(baseUnfilledBetsByAnswer, (orders) => [...orders])
+        : baseUnfilledBetsByAnswer,
+      { ...balanceByUserId },
+      shares,
+      collectedFees,
+      answerIdsWithFees,
+      accountForMakersInSearch
+    )
 
   let maxNoShares = 10
   do {
-    const result = buyNoSharesInAnswers(
-      answers,
-      { ...baseUnfilledBetsByAnswer },
-      { ...balanceByUserId },
-      maxNoShares,
-      collectedFees,
-      answerIdsWithFees,
-      false // don't mutate orders during binary search
-    )
+    const result = probe(maxNoShares)
     const probSum = sumBy(result.noBetResults, probAfterFill)
     if (probSum < 1) break
     maxNoShares *= 10
+    if (
+      accountForMakersInSearch &&
+      (!Number.isFinite(probSum) || !Number.isFinite(maxNoShares))
+    )
+      throw new MultiSellPricingError('Could not bracket the NO correction')
   } while (true)
 
   const noShares = binarySearch(0, maxNoShares, (noShares) => {
-    const result = buyNoSharesInAnswers(
-      answers,
-      { ...baseUnfilledBetsByAnswer },
-      { ...balanceByUserId },
-      noShares,
-      collectedFees,
-      answerIdsWithFees,
-      false // don't mutate orders during binary search
-    )
-    const diff = 1 - sumBy(result.noBetResults, probAfterFill)
-    return diff
+    const result = probe(noShares)
+    const probSum = sumBy(result.noBetResults, probAfterFill)
+    if (accountForMakersInSearch && !Number.isFinite(probSum))
+      throw new MultiSellPricingError('Could not price the NO correction')
+    return 1 - probSum
   })
 
-  return buyNoSharesInAnswers(
+  const result = buyNoSharesInAnswers(
     answers,
     baseUnfilledBetsByAnswer,
     { ...balanceByUserId },
@@ -1800,6 +1806,16 @@ export const buyNoSharesUntilAnswersSumToOne = (
     answerIdsWithFees,
     true // mutate orders in final execution
   )
+  if (!accountForMakersInSearch) return result
+
+  let spent = 0
+  for (const leg of result.noBetResults) {
+    // buyNoSharesInAnswers ends every leg with its redemption fill.
+    const fills = leg.takers.slice(0, -1)
+    assertMultiSellShares(leg, sumBy(fills, 'shares'), noShares, 'NO')
+    spent += sumBy(fills, 'amount')
+  }
+  return { ...result, extraMana: noShares * (answers.length - 1) - spent }
 }
 
 const buyNoSharesInAnswers = (
@@ -2370,31 +2386,38 @@ export const calculateCpmmMultiArbitrageSellYesEqually = (
         workingBalanceByUserId,
         collectedFees,
         // Charge fees on sale bets
-        answerIdsToSellNow
+        answerIdsToSellNow,
+        true
       )
       // The sale pays for sharesToSell full sets, so each leg must buy that
       // many shares, and the NO legs it drops below must have filled no order.
       for (const yesBet of yesBets) {
-        const bought = sumBy(yesBet.takers, 'shares')
-        if (!floatingEqual(bought, sharesToSell, 1e-6))
-          throw new MultiSellPricingError(
-            `Bought ${bought} of ${sharesToSell} shares in ${yesBet.answer.id}`
-          )
+        assertMultiSellShares(
+          yesBet,
+          sumBy(yesBet.takers, 'shares'),
+          sharesToSell,
+          'YES'
+        )
       }
       const droppedFill = noBuyResults.noBetResults.find(
-        (r) => !answerIdsToSellNow.includes(r.answer.id) && r.makers.length > 0
+        (r) =>
+          !answerIdsToSellNow.includes(r.answer.id) &&
+          (r.makers.length > 0 || r.ordersToCancel.length > 0)
       )
       if (droppedFill)
         throw new MultiSellPricingError(
-          `The NO leg in ${droppedFill.answer.id} filled an order`
+          `The discarded NO leg in ${droppedFill.answer.id} changed an order`
         )
       updatedAnswers = newUpdatedAnswers
       workingUnfilledBetsByAnswer = updatedUnfilledBetsByAnswer
       workingBalanceByUserId = updatedBalanceByUserId
+      let totalYesAmount = 0
       for (const yesBet of yesBets) {
+        const amount = sumBy(yesBet.takers, 'amount')
+        totalYesAmount += amount
         const redemptionFill = {
           matchedBetId: null,
-          amount: -sumBy(yesBet.takers, 'amount'),
+          amount: -amount,
           shares: -sumBy(yesBet.takers, 'shares'),
           timestamp: first(yesBet.takers)?.timestamp ?? Date.now(),
           fees: yesBet.totalFees,
@@ -2402,7 +2425,6 @@ export const calculateCpmmMultiArbitrageSellYesEqually = (
         yesBet.takers.push(redemptionFill)
       }
       oppositeBuyResults.push(...yesBets)
-      const totalYesAmount = sum(yesAmounts)
       const { noBetResults, extraMana } = noBuyResults
       saleBets = noBetResults
         // TODO: after adding limit orders, we need to keep track of the matchedBetIds in the redemption bets we're throwing away
@@ -2464,19 +2486,54 @@ export const calculateCpmmMultiArbitrageSellYesEqually = (
     collectedFees
   )
 
+  // An answer sold in one round can be a complementary YES buy in the next.
+  const oppositeAnswerIds = new Set(oppositeBuyResults.map((r) => r.answer.id))
   const otherBetResults = combineBetsOnSameAnswers(
     oppositeBuyResults,
     'YES',
-    updatedAnswers.filter(
-      (r) => !allAnswersToSell.map((a) => a.id).includes(r.id)
-    ),
+    updatedAnswers.filter((a) => oppositeAnswerIds.has(a.id)),
     collectedFees
+  )
+  assertMultiSellPools(
+    initialAnswers,
+    Object.fromEntries(
+      updatedAnswers.map((a) => [a.id, { YES: a.poolYes, NO: a.poolNo }])
+    )
   )
   const totalFee = sumAllFees(
     newBetResults.concat(otherBetResults).map((r) => r.totalFees)
   )
 
   return { newBetResults, otherBetResults, updatedAnswers, totalFee }
+}
+
+function assertMultiSellShares(
+  leg: PreliminaryBetResults,
+  bought: number,
+  target: number,
+  outcome: 'YES' | 'NO'
+) {
+  if (!floatingEqual(bought, target, 1e-6))
+    throw new MultiSellPricingError(
+      `Bought ${bought} of ${target} ${outcome} shares in ${leg.answer.id}`
+    )
+}
+
+export function assertMultiSellPools(
+  answers: Answer[],
+  pools: ReturnType<typeof poolsAfterResults>
+) {
+  if (
+    Object.values(pools).some((pool) =>
+      [pool.YES, pool.NO].some(
+        (shares) => !Number.isFinite(shares) || shares <= 0
+      )
+    ) ||
+    cpmmMultiTradeMissesSumToOne(answers, pools)
+  )
+    throw new MultiSellPricingError(
+      'Final answer pools do not support the sale'
+    )
 }
 
 export const getSellAllRedemptionPreliminaryBets = (

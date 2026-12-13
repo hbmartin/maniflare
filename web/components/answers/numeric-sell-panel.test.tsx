@@ -1,0 +1,137 @@
+import 'web/lib/util/test-dom'
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { test } from 'node:test'
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+
+import { APIRealtimeClient } from 'common/api/websocket-client'
+import type { Bet, LimitBet } from 'common/bet'
+import type { CPMMNumericContract } from 'common/contract'
+import { noFees } from 'common/fees'
+import { getNewContract } from 'common/new-contract'
+
+test('the numeric sell preview recovers when the selected range can be priced', async (t) => {
+  // Next loads these SVG imports as React components in the browser.
+  const extensions = createRequire(import.meta.url).extensions
+  const original = extensions['.svg']
+  extensions['.svg'] = (module) => {
+    module.exports = () => null
+  }
+  const { NumericSellPanel } = await import('./numeric-sell-panel').finally(
+    () => {
+      if (original) extensions['.svg'] = original
+      else delete extensions['.svg']
+    }
+  )
+  const market = getNewContract({
+    id: 'numeric-sale-preview',
+    slug: 'numeric-sale-preview',
+    creator: { id: 'creator', username: 'creator', name: 'Creator' },
+    question: 'What is the value?',
+    outcomeType: 'NUMBER',
+    min: 0,
+    max: 3,
+    answers: ['0-1', '1-2', '2-3'],
+    ante: 1000,
+    token: 'MANA',
+    visibility: 'public',
+  } as Parameters<typeof getNewContract>[0]) as CPMMNumericContract
+  const answers = market.answers.map((answer, i) => {
+    const prob = [0.5, 0.3, 0.2][i]
+    const poolYes = 100 * Math.sqrt((1 - prob) / prob)
+    return { ...answer, prob, poolYes, poolNo: 10000 / poolYes, p: 0.5 }
+  })
+  const contract = { ...market, answers, collectedFees: noFees }
+  const userBets = [10, 200].map(
+    (shares, i) =>
+      ({
+        id: `holding-${i}`,
+        answerId: answers[i].id,
+        outcome: 'YES',
+        shares,
+        amount: shares / 3,
+      } as Bet)
+  )
+  const order = (
+    i: number,
+    userId: string,
+    outcome: 'YES' | 'NO',
+    limitProb: number
+  ) =>
+    ({
+      id: `order-${i}-${outcome}`,
+      answerId: answers[i].id,
+      userId,
+      contractId: contract.id,
+      outcome,
+      limitProb,
+      createdTime: 0,
+      orderAmount: 500,
+      amount: 0,
+      shares: 0,
+      probBefore: answers[i].prob,
+      probAfter: answers[i].prob,
+      fees: noFees,
+      isRedemption: false,
+      isFilled: false,
+      isCancelled: false,
+      fills: [],
+    } satisfies LimitBet)
+  t.mock.method(APIRealtimeClient.prototype, 'subscribe', async () => {})
+  t.mock.method(APIRealtimeClient.prototype, 'unsubscribe', async () => {})
+  t.mock.method(globalThis, 'fetch', async (input: string) => {
+    const pathname = new URL(input, window.location.href).pathname
+    if (pathname.endsWith('/bets'))
+      return Response.json([
+        order(1, 'bidder', 'YES', 0.29),
+        order(2, 'bidder', 'YES', 0.19),
+        order(2, 'asker', 'NO', 0.21),
+      ])
+    if (pathname.endsWith('/users/by-id/balance'))
+      return Response.json([
+        { id: 'bidder', balance: 10 },
+        { id: 'asker', balance: 1000 },
+      ])
+    throw new Error(`Unexpected API request: ${pathname}`)
+  })
+  const host = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(host)
+  const sell = () =>
+    [...host.querySelectorAll('button')].find((b) =>
+      b.textContent?.startsWith('Sell ')
+    )
+  try {
+    await act(async () =>
+      root.render(
+        <NumericSellPanel
+          contract={contract}
+          contractMetrics={[]}
+          userBets={userBets}
+          cancel={() => {}}
+        />
+      )
+    )
+    assert.match(host.textContent ?? '', /current odds/)
+    assert.equal(sell()?.disabled, true)
+    assert.ok(
+      host.querySelector('button[aria-label="Close probability distribution"]')
+    )
+    const upper = host.querySelectorAll<HTMLElement>('[role="slider"]')[1]
+    assert.ok(upper)
+    act(() => {
+      upper.focus()
+      upper.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })
+      )
+    })
+    assert.match(sell()?.textContent ?? '', /between 0 and 1/)
+    assert.equal(sell()?.disabled, true)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 325)))
+    assert.doesNotMatch(host.textContent ?? '', /current odds/)
+    assert.equal(sell()?.disabled, false)
+  } finally {
+    act(() => root.unmount())
+    host.remove()
+  }
+})
