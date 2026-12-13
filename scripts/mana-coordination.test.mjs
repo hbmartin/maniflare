@@ -257,34 +257,38 @@ function outerExpression(node) {
   return outer
 }
 
-function returnedContinuation(property) {
-  if (!['continue', 'postCommit'].includes(identifierText(property.name))) return false
-  if (!ts.isObjectLiteralExpression(property.parent)) return false
-  const result = outerExpression(property.parent)
-  return (
-    ts.isReturnStatement(result.parent) ||
-    (ts.isArrowFunction(result.parent) && result.parent.body === result)
+const continuationNames = new Set(['continue', 'postCommit'])
+
+// The part of a node that runs after commit, if it has one: the callback given
+// to afterCommand, or a `continue` or `postCommit` member wherever its object
+// goes (returned, held in a variable, one branch of a conditional) or assigned
+// later. A use anywhere inside counts, even an eager call there, so that it
+// gets audited.
+function deferredPart(node, afterCommandCall) {
+  if (ts.isCallExpression(node) && afterCommandCall(node.expression)) return node.arguments[0]
+  if (
+    (ts.isPropertyAssignment(node) ||
+      ts.isShorthandPropertyAssignment(node) ||
+      ts.isMethodDeclaration(node)) &&
+    ts.isObjectLiteralExpression(node.parent) &&
+    continuationNames.has(identifierText(node.name))
   )
+    return node
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+    const target = ts.skipOuterExpressions(node.left)
+    const name = ts.isPropertyAccessExpression(target)
+      ? target.name.text
+      : ts.isElementAccessExpression(target) && ts.isStringLiteralLike(target.argumentExpression)
+        ? target.argumentExpression.text
+        : undefined
+    if (continuationNames.has(name)) return node.right
+  }
 }
 
 function deferredUse(node, afterCommandCall) {
-  for (let child = node; child.parent; child = child.parent) {
-    if (ts.isMethodDeclaration(child) && returnedContinuation(child)) return true
-    const value = ts.skipOuterExpressions(child)
-    if (value !== node && !isInlineCallback(value)) continue
-    if (!isValueReference(value) && !isInlineCallback(value)) continue
-    const parent = child.parent
-    if (
-      ts.isCallExpression(parent) &&
-      parent.arguments[0] === child &&
-      afterCommandCall(parent.expression)
-    )
-      return true
-
-    const property = ts.isShorthandPropertyAssignment(parent)
-      ? parent.name === child
-      : ts.isPropertyAssignment(parent) && parent.initializer === child
-    if (property && returnedContinuation(parent)) return true
+  for (let child = node.parent; child; child = child.parent) {
+    const part = deferredPart(child, afterCommandCall)
+    if (part && contains(part, node)) return true
   }
   return false
 }
@@ -536,6 +540,7 @@ const routeFixture = `import { runTxn as transferMana } from 'shared/txn/run-txn
       const writeLater = () => transferMana()
       afterCommand(() => transferMana())
       afterCommand(() => transfer())
+      afterCommand(Math.random() > 0.5 ? () => transferMana() : async () => {})
       return { result: {}, continue: writeLater }
     }
     export const fixtureHandlers = {
@@ -544,6 +549,21 @@ const routeFixture = `import { runTxn as transferMana } from 'shared/txn/run-txn
       'cancel-bounty': factory(transferMana()),
       'delete-market': () => ({ result: {}, continue: () => transferMana() }),
       'unresolve': () => ({ result: {}, continue() { return transferMana() } }),
+      'claim-free-loan': (p: { x: boolean }) =>
+        p.x ? { result: {}, continue: async () => { await transferMana() } } : { result: {} },
+      claimmanalink: () => {
+        const out = { result: {}, continue: () => transferMana() }
+        return out
+      },
+      'repay-loan': (p: { x: boolean }) => ({
+        result: {},
+        continue: p.x ? () => transferMana() : async () => {},
+      }),
+      managram: () => {
+        const out: { result: {}; continue?: () => unknown } = { result: {} }
+        out.continue = () => transferMana()
+        return out
+      },
       me: unapproved,
       comment: placeThroughComment,
       'fixture-renamed': placeThroughRenames,
@@ -602,7 +622,7 @@ it('does not count a coordination declaration with a disabled value as a policy'
 it('reports uncoordinated writes, direct, aliased, inline or through a helper', () => {
   const added = withFixture.violations.filter((entry) => !actual.violations.includes(entry))
   const direct = added.filter((entry) => entry.startsWith(fixturePath))
-  expect(direct).toHaveLength(8)
+  expect(direct).toHaveLength(13)
   for (const result of [
     'runTxn is reachable from me, which is not coordinated',
     'runTxn is reachable from fixture-alias, which is not coordinated',
@@ -612,7 +632,9 @@ it('reports uncoordinated writes, direct, aliased, inline or through a helper', 
   ]) {
     expect(direct.some((entry) => entry.endsWith(result))).toBe(true)
   }
-  expect(direct.filter((entry) => entry.endsWith('runTxn runs after commit'))).toHaveLength(3)
+  // afterCommand twice, then the continuations of delete-market, unresolve,
+  // claim-free-loan, claimmanalink, repay-loan and managram.
+  expect(direct.filter((entry) => entry.endsWith('runTxn runs after commit'))).toHaveLength(8)
   expect(direct.some((entry) => /runTxn: .* uses writeLater after commit$/.test(entry))).toBe(true)
   const throughHelper = added.filter((entry) => !entry.startsWith(fixturePath))
   for (const route of ['comment', 'fixture-renamed', 'fixture-brackets', 'fixture-inline']) {

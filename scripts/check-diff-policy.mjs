@@ -57,11 +57,15 @@ function comments(source, file) {
 const hookRules = new Set(['no-restricted-syntax', 'hook-args'])
 
 // ESLint's config values can contain strings, arrays and objects. Only a name
-// before a top-level colon can configure a rule.
+// before a top-level colon can configure a rule. ESLint also accepts the whole
+// configuration in one pair of braces, `{ "rule": 0 }`: there the top level is
+// inside them.
 function configuresHookRule(value) {
   const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, value)
   let depth = 0
+  let top
   for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
+    top ??= token === ts.SyntaxKind.OpenBraceToken ? 1 : 0
     if (
       token === ts.SyntaxKind.OpenBracketToken ||
       token === ts.SyntaxKind.OpenBraceToken ||
@@ -74,7 +78,7 @@ function configuresHookRule(value) {
       token === ts.SyntaxKind.CloseParenToken
     ) {
       depth--
-    } else if (depth === 0 && token === ts.SyntaxKind.ColonToken) {
+    } else if (depth === top && token === ts.SyntaxKind.ColonToken) {
       const key = /(?:"([^"]+)"|'([^']+)'|([\w@/-]+))\s*$/.exec(
         value.slice(0, scanner.getTokenPos())
       )
@@ -168,7 +172,13 @@ function alteredTests(source, file) {
 
     const entries = new Map()
     if (!modifiers(node.expression, entries)) return
-    const title = node.arguments[0]
+    // Playwright's test.skip(condition, description) and test.fixme(condition),
+    // and an aliased it.skipIf(condition), take a condition where a title goes.
+    const [first, second] = node.arguments
+    const titled = !first || ts.isStringLiteralLike(first)
+    const callee = propertyName(node.expression)
+    if (!titled && testModifiers.has(callee)) entries.set(callee, first)
+    const title = titled ? first : second
     const label = title && ts.isStringLiteralLike(title) ? title.text : ''
     for (const arg of node.arguments.slice(1)) {
       if (!ts.isObjectLiteralExpression(arg)) continue
@@ -177,12 +187,12 @@ function alteredTests(source, file) {
         const { name } = option
         if (!(ts.isIdentifier(name) || ts.isStringLiteralLike(name)) || !testOptions.has(name.text))
           continue
-        if (
-          ts.isPropertyAssignment(option) &&
-          option.initializer.kind === ts.SyntaxKind.FalseKeyword
-        )
-          continue
-        if (!entries.has(name.text)) entries.set(name.text, undefined)
+        // `false` never applies the option and `true` always does; any other
+        // value is its condition.
+        const value = ts.isPropertyAssignment(option) ? option.initializer : name
+        if (value.kind === ts.SyntaxKind.FalseKeyword) continue
+        if (!entries.has(name.text))
+          entries.set(name.text, value.kind === ts.SyntaxKind.TrueKeyword ? undefined : value)
       }
     }
     for (const [name, condition] of entries) {

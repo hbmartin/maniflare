@@ -58,6 +58,19 @@ it('rejects any configuration comment for the hook check', () => {
   expect(policyViolations('web/source.ts', '', '/* eslint eqeqeq: off */')).toEqual([])
 })
 
+it('rejects a hook check configuration written in braces', () => {
+  for (const braced of [
+    '{no-restricted-syntax: off}',
+    '{ "no-restricted-syntax": 0 }',
+    '{eqeqeq: [2, {null: ignore}], no-restricted-syntax: 0}',
+  ]) {
+    expect(policyViolations('web/source.ts', '', `/* eslint ${braced} */`)).toHaveLength(1)
+  }
+  for (const other of ['{ eqeqeq: 0 }', '{ eqeqeq: ["error", { "no-restricted-syntax": 0 }] }']) {
+    expect(policyViolations('web/source.ts', '', `/* eslint ${other} */`)).toEqual([])
+  }
+})
+
 it('rejects conditional, todo, fixme and expected-failure test modifiers', () => {
   const after = [
     "it.skipIf(true)('later', () => {})",
@@ -118,4 +131,31 @@ it('reports new conditions or changes to which tests they apply', () => {
     'New test modifier: skipIf other title (false)',
   ])
   expect(policyViolations(file, before, before.replace('(false)', '( false )'))).toEqual([])
+})
+
+it('reports a conditional skip made unconditional', () => {
+  const file = 'suite.test.ts'
+  const cases = [
+    [
+      "test('a', { skip: process.env.CI }, () => {})",
+      "test('a', { skip: true }, () => {})",
+      ['New test modifier: skip a'],
+    ],
+    [
+      "test.skip(isWebkit, 'flaky')",
+      "test.skip(true, 'flaky')",
+      ['New test modifier: skip flaky (true)'],
+    ],
+    [
+      "const s = it.skipIf(slow)\ns('a', () => {})",
+      "const s = it.skipIf(true)\ns('a', () => {})",
+      ['New test modifier: skipIf (true)'],
+    ],
+    ['test.fixme(isMobile)', 'test.fixme()', ['New test modifier: fixme']],
+    ["test.skip(isWebkit, 'flaky')", "test.skip( isWebkit , 'flaky')", []],
+    ["test('a', { skip }, () => {})", "test('a', { skip: skip }, () => {})", []],
+  ]
+  for (const [before, after, issues] of cases) {
+    expect(policyViolations(file, before, after)).toEqual(issues)
+  }
 })
