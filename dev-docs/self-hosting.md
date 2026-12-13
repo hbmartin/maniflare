@@ -80,7 +80,7 @@ optional `branding` object ([Branding](#branding)). The build turns it and
 `wrangler.jsonc` into `.wrangler-production.json`.
 
 Workers Builds doesn't wait for GitHub's checks. Require the
-`Typecheck, Lint, Format, Test & Build` check on `main`, with branches kept
+`Core verification` check on `main`, with branches kept
 up to date before merging, so only a tested combination merges and deploys.
 
 Each deploy tags the Worker version with its commit. To see which commit is

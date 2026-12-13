@@ -67,10 +67,55 @@ it('rejects conditional, todo, fixme and expected-failure test modifiers', () =>
     "it.fails('inverted', () => {})",
   ].join('\n')
   expect(policyViolations('suite.test.ts', '', after)).toEqual([
-    'New test modifier: skipIf',
-    'New test modifier: runIf',
+    'New test modifier: skipIf later (true)',
+    'New test modifier: runIf sometimes (false)',
     'New test modifier: todo someday',
     'New test modifier: fixme broken',
     'New test modifier: fails inverted',
   ])
+})
+
+it('matches exact rule names and ignores rule mentions in config values and justifications', () => {
+  const file = 'web/source.ts'
+  const after = [
+    '/* eslint-disable "no-restricted-syntax" */',
+    "/* eslint-disable-next-line no-console,\n 'no-restricted-syntax'\n*/",
+    '/* eslint no-console: off -- no-restricted-syntax: stays enabled */',
+    '/* eslint no-console: ["warn", { allow: ["no-restricted-syntax:"] }] */',
+    '/* eslint-disable no-console,\n eqeqeq\n*/',
+    '/* eslint-disable plugin/no-restricted-syntax */',
+  ].join('\n')
+  expect(policyViolations(file, '', after)).toEqual([
+    'New hook lint suppression: eslint-disable "no-restricted-syntax"',
+    "New hook lint suppression: eslint-disable-next-line no-console,\n 'no-restricted-syntax'",
+  ])
+})
+
+it('checks modifiers on parameterized chains and in Vitest options', () => {
+  const after = [
+    "it.fails.each([1])('parameterized failure', () => {})",
+    "describe.todo.each([1])('unfinished suite', () => {})",
+    "it('expected failure', { fails: true }, () => {})",
+    "test('ignored', { skip: true }, () => {})",
+    "test('runs', { skip: false }, () => {})",
+    "test.each([1])('ordinary parameterization', () => {})",
+  ].join('\n')
+  expect(policyViolations('suite.test.ts', '', after)).toEqual([
+    'New test modifier: fails parameterized failure',
+    'New test modifier: todo unfinished suite',
+    'New test modifier: fails expected failure',
+    'New test modifier: skip ignored',
+  ])
+})
+
+it('reports new conditions or changes to which tests they apply', () => {
+  const file = 'suite.test.ts'
+  const before = "test.skipIf(false)('original title', () => {})"
+  expect(policyViolations(file, before, before.replace('false', 'true'))).toEqual([
+    'New test modifier: skipIf original title (true)',
+  ])
+  expect(policyViolations(file, before, before.replace('original title', 'other title'))).toEqual([
+    'New test modifier: skipIf other title (false)',
+  ])
+  expect(policyViolations(file, before, before.replace('(false)', '( false )'))).toEqual([])
 })

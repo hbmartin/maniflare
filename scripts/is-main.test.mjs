@@ -21,9 +21,10 @@ it('recognizes a script started through a symlinked directory', () => {
     join(real, 'entry.mjs'),
     `import { isMain } from ${JSON.stringify(helper)}\nprocess.stdout.write(String(isMain(import.meta.url)))\n`
   )
-  const run = (path) => execFileSync(process.execPath, [path], { encoding: 'utf8' }).trim()
+  const run = (...args) => execFileSync(process.execPath, args, { encoding: 'utf8' }).trim()
   expect(run(join(real, 'entry.mjs'))).toBe('true')
   expect(run(join(linked, 'entry.mjs'))).toBe('true')
+  expect(run('--preserve-symlinks-main', join(linked, 'entry.mjs'))).toBe('true')
 })
 
 it('is false for an imported module', () => {

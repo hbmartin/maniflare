@@ -110,7 +110,9 @@ Use `pnpm verify --plan` to preview the local checks. Use
 `pnpm verify --affected --plan` or `pnpm test:affected:list` to see the checks
 selected by the diff, and then `pnpm verify --affected` to run them. Selection
 uses the merge base with `origin/main` by default. Pass `--base <revision>` to
-compare against another revision. Use `pnpm verify --full --plan` to preview
+compare against another revision. API code changes run the full Worker test suite
+because suites in other domains can call the changed endpoints over HTTP. Direct
+edits to existing Worker test files run those suites. Use `pnpm verify --full --plan` to preview
 the full merge checks and the extra checks the diff selects. Install Chromium
 and WebKit through Playwright before running the browser checks locally. The
 WebKit pilot uses tagged sign-in and history scenarios. Chromium runs the full

@@ -54,27 +54,73 @@ function comments(source, file) {
   return [...found.entries()].sort(([a], [b]) => a - b).map(([, text]) => text)
 }
 
+const hookRules = new Set(['no-restricted-syntax', 'hook-args'])
+
+// ESLint's config values can contain strings, arrays and objects. Only a name
+// before a top-level colon can configure a rule.
+function configuresHookRule(value) {
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, value)
+  let depth = 0
+  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
+    if (
+      token === ts.SyntaxKind.OpenBracketToken ||
+      token === ts.SyntaxKind.OpenBraceToken ||
+      token === ts.SyntaxKind.OpenParenToken
+    ) {
+      depth++
+    } else if (
+      token === ts.SyntaxKind.CloseBracketToken ||
+      token === ts.SyntaxKind.CloseBraceToken ||
+      token === ts.SyntaxKind.CloseParenToken
+    ) {
+      depth--
+    } else if (depth === 0 && token === ts.SyntaxKind.ColonToken) {
+      const key = /(?:"([^"]+)"|'([^']+)'|([\w@/-]+))\s*$/.exec(
+        value.slice(0, scanner.getTokenPos())
+      )
+      if (key && hookRules.has(key[1] ?? key[2] ?? key[3])) return true
+    }
+  }
+  return false
+}
+
 function suppressedHookChecks(source, file) {
   const directives = []
   for (const text of comments(source, file)) {
-    const comment = text.replace(/^\/\/|^\/\*|\*\/$/g, '').trim()
-    const disable = /^eslint-disable(?:-next-line|-line)?\b(.*)/.exec(comment)
-    const targets = disable?.[1].split('--')[0].trim()
-    if (disable && (!targets || targets.split(/[\s,]+/).includes('no-restricted-syntax'))) {
-      directives.push(disable[0].split('--')[0].trim())
-    } else if (/^eslint\s[\s\S]*\b(?:no-restricted-syntax|hook-args)['"]?\s*:/.test(comment)) {
-      // Any setting turns the hook check off: a severity of off or 0 does, and
-      // so do new options, which replace its selectors.
-      directives.push(comment)
+    const block = text.startsWith('/*')
+    const comment = text.slice(2, block ? -2 : undefined)
+    const directive = comment.split(/\s-{2,}\s/u, 1)[0].trim()
+    const match = /^(eslint(?:-disable(?:-next-line|-line)?)?)(?:\s+([\s\S]*))?$/.exec(directive)
+    if (!match) continue
+    const [, name, value = ''] = match
+    if (name === 'eslint') {
+      if (block && configuresHookRule(value)) directives.push(directive)
+      continue
     }
+    if (
+      (!block && name === 'eslint-disable') ||
+      (name === 'eslint-disable-line' && /[\r\n]/.test(comment))
+    ) {
+      continue
+    }
+    const rules = value
+      .split(',')
+      .map((rule) => rule.trim().replace(/^(['"])([\s\S]*)\1$/, '$2'))
+      .filter(Boolean)
+    if (!rules.length || rules.some((rule) => hookRules.has(rule))) directives.push(directive)
   }
   return directives
 }
 
-// Each skips a test, runs it only some of the time, focuses a run on it, or
-// passes it when it fails: Vitest's skip, only, skipIf, runIf, todo and fails,
-// Playwright's skip, only, fixme and fail.
+// Vitest and Playwright declarative modifiers and the corresponding Vitest options.
 const testModifiers = new Set(['skip', 'only', 'skipIf', 'runIf', 'todo', 'fixme', 'fail', 'fails'])
+const testOptions = new Set(['skip', 'only', 'todo', 'fails'])
+
+function propertyName(node) {
+  if (ts.isPropertyAccessExpression(node)) return node.name.text
+  if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression))
+    return node.argumentExpression.text
+}
 
 function alteredTests(source, file) {
   const names = new Set(['describe', 'it', 'test', 'suite'])
@@ -85,24 +131,64 @@ function alteredTests(source, file) {
     }
   })
 
-  const tests = []
-  function runner(node) {
-    if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node))
-      return runner(node.expression)
-    if (ts.isCallExpression(node)) return runner(node.expression)
-    return ts.isIdentifier(node) && names.has(node.text)
+  // The outer call supplies the title, while a conditional may be called
+  // earlier in the chain, before a parameterized test is declared.
+  function modifiers(expression, entries) {
+    if (ts.isCallExpression(expression)) {
+      const name = propertyName(expression.expression)
+      if (name === 'skipIf' || name === 'runIf') {
+        entries.set(name, expression.arguments[0])
+        return modifiers(expression.expression.expression, entries)
+      }
+      return modifiers(expression.expression, entries)
+    }
+    if (ts.isTaggedTemplateExpression(expression)) return modifiers(expression.tag, entries)
+    if (ts.isPropertyAccessExpression(expression) || ts.isElementAccessExpression(expression)) {
+      const name = propertyName(expression)
+      if (testModifiers.has(name) && !entries.has(name)) entries.set(name, undefined)
+      return modifiers(expression.expression, entries)
+    }
+    return ts.isIdentifier(expression) && names.has(expression.text)
   }
+
+  const printer = ts.createPrinter({ removeComments: true })
+  const expressionText = (node) => printer.printNode(ts.EmitHint.Expression, node, tree)
+  const tests = []
   visit(tree, (node) => {
     if (!ts.isCallExpression(node)) return
-    const call = node.expression
-    const method = ts.isPropertyAccessExpression(call)
-      ? call.name.text
-      : ts.isElementAccessExpression(call) && ts.isStringLiteral(call.argumentExpression)
-        ? call.argumentExpression.text
-        : undefined
-    if (testModifiers.has(method) && runner(call.expression)) {
-      const arg = node.arguments[0]
-      tests.push(method + ' ' + (arg && ts.isStringLiteralLike(arg) ? arg.text : ''))
+    const parent = node.parent
+    if (
+      ((ts.isCallExpression(parent) ||
+        ts.isPropertyAccessExpression(parent) ||
+        ts.isElementAccessExpression(parent)) &&
+        parent.expression === node) ||
+      (ts.isTaggedTemplateExpression(parent) && parent.tag === node)
+    )
+      return
+
+    const entries = new Map()
+    if (!modifiers(node.expression, entries)) return
+    const title = node.arguments[0]
+    const label = title && ts.isStringLiteralLike(title) ? title.text : ''
+    for (const arg of node.arguments.slice(1)) {
+      if (!ts.isObjectLiteralExpression(arg)) continue
+      for (const option of arg.properties) {
+        if (!ts.isPropertyAssignment(option) && !ts.isShorthandPropertyAssignment(option)) continue
+        const { name } = option
+        if (!(ts.isIdentifier(name) || ts.isStringLiteralLike(name)) || !testOptions.has(name.text))
+          continue
+        if (
+          ts.isPropertyAssignment(option) &&
+          option.initializer.kind === ts.SyntaxKind.FalseKeyword
+        )
+          continue
+        if (!entries.has(name.text)) entries.set(name.text, undefined)
+      }
+    }
+    for (const [name, condition] of entries) {
+      tests.push(
+        [name, label, condition && '(' + expressionText(condition) + ')'].filter(Boolean).join(' ')
+      )
     }
   })
   return tests
