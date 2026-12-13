@@ -35,8 +35,7 @@ export const computeProbChanges = (args: {
   const { month } = args
 
   // A window that opened after the market resolved saw no change.
-  const resolvedBefore = (windowMs: number) =>
-    !!resolutionTime && resolutionTime <= now - windowMs
+  const resolvedBefore = (windowMs: number) => !!resolutionTime && resolutionTime <= now - windowMs
 
   const changeSince = (agoProb: number | undefined) =>
     finiteOr(prob - finiteOr(agoProb, poolProb), 0)
@@ -47,7 +46,7 @@ export const computeProbChanges = (args: {
     month: resolvedBefore(MONTH_MS)
       ? 0
       : month.kind === 'loaded'
-      ? changeSince(month.monthAgoProb)
-      : finiteOr(month.storedMonthChange, 0),
+        ? changeSince(month.monthAgoProb)
+        : finiteOr(month.storedMonthChange, 0),
   }
 }

@@ -28,8 +28,7 @@ export function MarketTypeSuggestionBanner(props: {
         : 'DEPENDENT_MULTIPLE_CHOICE'
       : suggestion.suggestedType
 
-  const suggestedTypeInfo =
-    ALL_CONTRACT_TYPES[suggestedTypeKey as keyof typeof ALL_CONTRACT_TYPES]
+  const suggestedTypeInfo = ALL_CONTRACT_TYPES[suggestedTypeKey as keyof typeof ALL_CONTRACT_TYPES]
 
   const handleDismiss = () => {
     setIsDismissed(true)
@@ -74,9 +73,8 @@ export function MarketTypeSuggestionBanner(props: {
                 >
                   Enable adding answers later
                 </button>
-                , which adds a built-in "other" answer. Traders can then buy and
-                sell shares in the "Other" option and keep those shares across
-                any answers added later.
+                , which adds a built-in "other" answer. Traders can then buy and sell shares in the
+                "Other" option and keep those shares across any answers added later.
               </>
             ) : (
               <>
@@ -92,9 +90,7 @@ export function MarketTypeSuggestionBanner(props: {
             )}
           </p>
           {suggestedTypeInfo && !suggestion.removeOtherAnswer && (
-            <p className="text-ink-600 text-xs italic">
-              Example: {suggestedTypeInfo.example}
-            </p>
+            <p className="text-ink-600 text-xs italic">Example: {suggestedTypeInfo.example}</p>
           )}
         </div>
         <button

@@ -34,26 +34,15 @@ export async function sendMarketCloseEmails() {
     // Send the most recent pending period, then catch-up the counter
     const periodIndexToSend = Math.max(0, shouldHaveSent - 1)
 
-    const userAndPrivateUser = await getUserAndPrivateUserOrThrow(
-      contract.creatorId
-    )
+    const userAndPrivateUser = await getUserAndPrivateUserOrThrow(contract.creatorId)
     const { user, privateUser } = userAndPrivateUser
 
     // Make idempotency key unique per 5-day period since close
     const idempotencyKey =
-      contract.id +
-      '-closed-at-' +
-      contract.closeTime +
-      '-period-' +
-      periodIndexToSend
+      contract.id + '-closed-at-' + contract.closeTime + '-period-' + periodIndexToSend
     try {
       await pg.tx(async (tx) => {
-        await createMarketClosedNotification(
-          contract,
-          user,
-          privateUser,
-          idempotencyKey
-        )
+        await createMarketClosedNotification(contract, user, privateUser, idempotencyKey)
         // Only mark as sent after successful notification/email send
         // Catch up immediately to the expected count to avoid sending one per hour
         await updateContract(tx, contract.id, {

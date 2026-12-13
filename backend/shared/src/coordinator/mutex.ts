@@ -12,10 +12,7 @@ export class Mutex {
     return this.waiting
   }
 
-  run<T>(
-    fn: () => Promise<T>,
-    opts: { timeoutMs: number; onTimeout: () => Error }
-  ): Promise<T> {
+  run<T>(fn: () => Promise<T>, opts: { timeoutMs: number; onTimeout: () => Error }): Promise<T> {
     const previous = this.tail
     let release!: () => void
     this.tail = new Promise<void>((resolve) => (release = resolve))

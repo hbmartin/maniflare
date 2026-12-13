@@ -18,7 +18,7 @@ export type ContractMetric = {
     [outcome: string]: number
   }
   totalSpent: // This is what's currently spent by outcome
-  | {
+    | {
         [outcome: string]: number
       }
     | undefined
@@ -48,11 +48,8 @@ export type ContractMetric = {
   userAvatarUrl?: string
 }
 
-export type ContractMetricsByOutcome = Record<string, ContractMetric[]>
-
-export const isSummary = (
-  metric: ContractMetric | Omit<ContractMetric, 'id'>
-) => metric.answerId === null
+export const isSummary = (metric: ContractMetric | Omit<ContractMetric, 'id'>) =>
+  metric.answerId === null
 
 export const getMaxSharesOutcome = (metric: ContractMetric | undefined) => {
   return (

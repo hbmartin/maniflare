@@ -28,14 +28,7 @@ describe('Mutex', () => {
       )
     const results = await Promise.all([job('a', 15), job('b', 1), job('c', 5)])
     expect(results).toEqual(['a', 'b', 'c'])
-    expect(events).toEqual([
-      'start a',
-      'end a',
-      'start b',
-      'end b',
-      'start c',
-      'end c',
-    ])
+    expect(events).toEqual(['start a', 'end a', 'start b', 'end b', 'start c', 'end c'])
   })
 
   it('gives up on a waiter past its timeout, which never runs', async () => {
@@ -108,14 +101,7 @@ describe('commands', () => {
     })
     const results = await t.run(() => Promise.all([outer('a'), outer('b')]))
     expect(results).toEqual(['a', 'b'])
-    expect(events).toEqual([
-      'start a',
-      'inner a',
-      'end a',
-      'start b',
-      'inner b',
-      'end b',
-    ])
+    expect(events).toEqual(['start a', 'inner a', 'end a', 'start b', 'inner b', 'end b'])
   })
 
   it('starts after-work once the command is done, and only if it succeeded', async () => {
@@ -144,30 +130,22 @@ describe('commands', () => {
 
   it('refuses a command for a Deactivated or unknown User', async () => {
     const ping = command('test.ping', async () => 'pong')
-    await expect(t.run(() => ping(undefined, { uid: 'active' }))).resolves.toBe(
-      'pong'
-    )
-    await expect(
-      t.run(() => ping(undefined, { uid: 'gone' }))
-    ).rejects.toMatchObject({ code: 403 })
-    await expect(
-      t.run(() => ping(undefined, { uid: 'nobody' }))
-    ).rejects.toMatchObject({ code: 404 })
+    await expect(t.run(() => ping(undefined, { uid: 'active' }))).resolves.toBe('pong')
+    await expect(t.run(() => ping(undefined, { uid: 'gone' }))).rejects.toMatchObject({ code: 403 })
+    await expect(t.run(() => ping(undefined, { uid: 'nobody' }))).rejects.toMatchObject({
+      code: 404,
+    })
   })
 
   it("makes a command's transactions strict", async () => {
     const write = command('test.strict', async () =>
       getDb().tx(async (tx) => {
-        await tx.none(
-          `update users set username = 'renamed' where id = 'active'`
-        )
+        await tx.none(`update users set username = 'renamed' where id = 'active'`)
         // A read after a staged write: the command must read first.
         await tx.one(`select username from users where id = 'active'`)
       })
     )
-    await expect(t.run(() => write(undefined))).rejects.toThrow(
-      /Strict transaction/
-    )
+    await expect(t.run(() => write(undefined))).rejects.toThrow(/Strict transaction/)
     expect(t.query(`select username from users where id = 'active'`)).toEqual([
       { username: 'active' },
     ])
@@ -183,19 +161,15 @@ describe('commands', () => {
     })
     const runner = createRunner()
     expect(
-      await t.run(() =>
-        execCommand(runner, { name: 'test.refuse', args: undefined })
-      )
+      await t.run(() => execCommand(runner, { name: 'test.refuse', args: undefined }))
     ).toEqual({
       ok: false,
       code: 409,
       message: 'conflict',
       details: { why: 'test' },
     })
-    expect(
-      await t.run(() =>
-        execCommand(runner, { name: 'test.crash', args: undefined })
-      )
-    ).toEqual({ ok: false, code: 500, message: 'Something went wrong.' })
+    expect(await t.run(() => execCommand(runner, { name: 'test.crash', args: undefined }))).toEqual(
+      { ok: false, code: 500, message: 'Something went wrong.' }
+    )
   })
 })

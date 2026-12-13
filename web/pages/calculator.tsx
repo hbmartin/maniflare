@@ -1,8 +1,4 @@
-import {
-  addCpmmLiquidity,
-  calculateCpmmPurchase,
-  getCpmmProbability,
-} from 'common/calculate-cpmm'
+import { addCpmmLiquidity, calculateCpmmPurchase, getCpmmProbability } from 'common/calculate-cpmm'
 import { noFees } from 'common/fees'
 import { formatMoney, formatPercent } from 'common/util/format'
 import { floatingEqual } from 'common/util/math'
@@ -70,10 +66,7 @@ function BetSimulator() {
   const newProfit = newBet.shares - (betAmount ?? newBet.shares)
 
   const newLiquidity = addCpmmLiquidity(oldPool, oldP, liquidity ?? 0)
-  const newLiquidityProb = getCpmmProbability(
-    newLiquidity.newPool,
-    newLiquidity.newP
-  )
+  const newLiquidityProb = getCpmmProbability(newLiquidity.newPool, newLiquidity.newP)
 
   return (
     <div className="mt-8">
@@ -92,9 +85,7 @@ function BetSimulator() {
               defaultValue={10}
             />{' '}
             {!!betAmount ? (
-              <span className="text-ink-700 text-sm">
-                After bet: {newBet.newPool.YES}
-              </span>
+              <span className="text-ink-700 text-sm">After bet: {newBet.newPool.YES}</span>
             ) : (
               !!liquidity && (
                 <span className="text-ink-700 text-sm">
@@ -115,9 +106,7 @@ function BetSimulator() {
               defaultValue={10}
             />
             {!!betAmount ? (
-              <span className="text-ink-700 text-sm">
-                After bet: {newBet.newPool.NO}
-              </span>
+              <span className="text-ink-700 text-sm">After bet: {newBet.newPool.NO}</span>
             ) : (
               !!liquidity && (
                 <span className="text-ink-700 text-sm">
@@ -139,14 +128,10 @@ function BetSimulator() {
               defaultValue={0.5}
             />
             {!!betAmount ? (
-              <span className="text-ink-700 text-sm">
-                After bet: {newBet.newP}
-              </span>
+              <span className="text-ink-700 text-sm">After bet: {newBet.newP}</span>
             ) : (
               !!liquidity && (
-                <span className="text-ink-700 text-sm">
-                  After subsidy: {newLiquidity.newP}
-                </span>
+                <span className="text-ink-700 text-sm">After subsidy: {newLiquidity.newP}</span>
               )
             )}
           </div>
@@ -173,18 +158,15 @@ function BetSimulator() {
         </div>
         <div>
           <p>
-            Probability:{' '}
-            <span className="font-bold">{formatPercent(oldProb)}</span> &rarr;{' '}
+            Probability: <span className="font-bold">{formatPercent(oldProb)}</span> &rarr;{' '}
             <span className="font-bold">{formatPercent(newBetProb)}</span>
           </p>
           <p>
-            Shares: <span className="font-bold">{newBet.shares}</span>{' '}
-            {outcomeType}
+            Shares: <span className="font-bold">{newBet.shares}</span> {outcomeType}
           </p>
 
           <p>
-            Profit if correct:{' '}
-            <span className="font-bold">{formatMoney(newProfit)}</span>
+            Profit if correct: <span className="font-bold">{formatMoney(newProfit)}</span>
           </p>
         </div>
         <div className="mt-4">
@@ -202,8 +184,7 @@ function BetSimulator() {
 
         {!!liquidity && !floatingEqual(newLiquidityProb, oldProb) && (
           <p className="text-scarlet-500">
-            Probability:{' '}
-            <span className="font-bold">{formatPercent(oldProb)}</span> &rarr;{' '}
+            Probability: <span className="font-bold">{formatPercent(oldProb)}</span> &rarr;{' '}
             <span className="font-bold">{formatPercent(newLiquidityProb)}</span>
           </p>
         )}

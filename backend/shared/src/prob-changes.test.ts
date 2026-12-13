@@ -7,9 +7,7 @@ import { computeProbChanges, MonthSource } from './prob-changes'
 //   pnpm --dir backend/shared run test --testPathPattern prob-changes
 const now = Date.parse('2026-11-11T12:00:00Z')
 
-const changes = (
-  overrides: Partial<Parameters<typeof computeProbChanges>[0]> = {}
-) =>
+const changes = (overrides: Partial<Parameters<typeof computeProbChanges>[0]> = {}) =>
   computeProbChanges({
     now,
     prob: 0.7,
@@ -52,21 +50,18 @@ describe('computeProbChanges', () => {
 
   it('reports no change over a window that opened after the market resolved', () => {
     const resolved = { prob: 1, poolProb: 0.7 }
-    expect(
-      changes({ ...resolved, resolutionTime: now - DAY_MS })
-    ).toMatchObject({ day: 0 })
-    expect(
-      changes({ ...resolved, resolutionTime: now - WEEK_MS })
-    ).toMatchObject({ day: 0, week: 0 })
+    expect(changes({ ...resolved, resolutionTime: now - DAY_MS })).toMatchObject({ day: 0 })
+    expect(changes({ ...resolved, resolutionTime: now - WEEK_MS })).toMatchObject({
+      day: 0,
+      week: 0,
+    })
     expect(changes({ ...resolved, resolutionTime: now - MONTH_MS })).toEqual({
       day: 0,
       week: 0,
       month: 0,
     })
     // One millisecond inside the window still counts.
-    expect(
-      changes({ ...resolved, resolutionTime: now - MONTH_MS + 1 }).month
-    ).toBeCloseTo(0.6, 12)
+    expect(changes({ ...resolved, resolutionTime: now - MONTH_MS + 1 }).month).toBeCloseTo(0.6, 12)
     // A kept month change is zeroed the same way.
     expect(
       changes({
@@ -78,15 +73,9 @@ describe('computeProbChanges', () => {
   })
 
   it('keeps the stored month change when the month-ago probability was not loaded', () => {
-    expect(
-      changes({ month: { kind: 'kept', storedMonthChange: 0.3 } }).month
-    ).toBe(0.3)
-    expect(
-      changes({ month: { kind: 'kept', storedMonthChange: -0.12 } }).month
-    ).toBe(-0.12)
-    expect(
-      changes({ month: { kind: 'kept', storedMonthChange: undefined } }).month
-    ).toBe(0)
+    expect(changes({ month: { kind: 'kept', storedMonthChange: 0.3 } }).month).toBe(0.3)
+    expect(changes({ month: { kind: 'kept', storedMonthChange: -0.12 } }).month).toBe(-0.12)
+    expect(changes({ month: { kind: 'kept', storedMonthChange: undefined } }).month).toBe(0)
   })
 
   it('does not flip the month change on repeated frequent runs', () => {
@@ -140,9 +129,7 @@ describe('computeProbChanges', () => {
       month: { kind: 'kept', storedMonthChange: NaN },
     })
     expect(broken).toEqual({ day: 0, week: 0, month: 0 })
-    expect(
-      changes({ month: { kind: 'loaded', monthAgoProb: NaN } }).month
-    ).toBe(0)
+    expect(changes({ month: { kind: 'loaded', monthAgoProb: NaN } }).month).toBe(0)
     // A broken historical value alone falls back to the pool probability.
     expect(changes({ dayAgoProb: NaN }).day).toBe(0)
   })

@@ -10,9 +10,7 @@ import { call, json } from './helpers'
 describe('routes', () => {
   it('serves every endpoint in the schema', () => {
     const served = Object.keys(workerHandlers)
-    expect(Object.keys(API).filter((path) => !served.includes(path))).toEqual(
-      []
-    )
+    expect(Object.keys(API).filter((path) => !served.includes(path))).toEqual([])
     expect(served.filter((path) => !(path in API))).toEqual([])
   })
 })

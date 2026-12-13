@@ -158,10 +158,6 @@ type ContractUndoOldResolutionPayout = {
   }
 }
 
-type QfId = {
-  qfId: string
-}
-
 type QfPayment = {
   category: 'QF_PAYMENT'
   fromType: 'USER'
@@ -325,35 +321,12 @@ type AdminReward = {
     grantedBy: string
   }
 }
-
-export type AddSubsidyTxn = Txn & AddSubsidy
-export type RemoveSubsidyTxn = Txn & RemoveSubsidy
-export type TipTxn = Txn & Tip
-export type ManalinkTxn = Txn & Manalink
 export type UniqueBettorBonusTxn = Txn & UniqueBettorBonus
 export type CancelUniqueBettorBonusTxn = Txn & CancelUniqueBettorBonus
-export type SignupBonusTxn = Txn & SignupBonus
 export type ContractOldResolutionPayoutTxn = Txn & ContractOldResolutionPayout
-export type ContractUndoOldResolutionPayoutTxn = Txn &
-  ContractUndoOldResolutionPayout
-export type QfTxn = Txn & QfId
-export type QfPaymentTxn = QfTxn & QfPayment
-export type QfAddPoolTxn = QfTxn & QfAddPool
-export type QfDividendTxn = QfTxn & QfDividend
+export type ContractUndoOldResolutionPayoutTxn = Txn & ContractUndoOldResolutionPayout
 export type QuestRewardTxn = Txn & QuestReward
-export type LootBoxPurchaseTxn = Txn & LootBoxPurchase
-export type LeaguePrizeTxn = Txn & LeaguePrize
 export type BountyAwardedTxn = Txn & BountyAwarded
-export type BountyPostedTxn = Txn & BountyPosted
 export type BountyAddedTxn = Txn & BountyAdded
 export type BountyCanceledTxn = Txn & BountyCanceled
 export type ManaPayTxn = Txn & ManaPay
-export type MarginLoanTxn = Txn & MarginLoan
-export type LoanTxn = Txn & Loan
-export type LoanPaymentTxn = Txn & LoanPayment
-export type LikePurchaseTxn = Txn & LikePurchase
-export type ReclaimManaTxn = Txn & ReclaimMana
-export type BotCommentFeeTxn = Txn & BotCommentFee
-export type AirDropTxn = Txn & AirDrop
-export type ManifoldTopUpTxn = Txn & ManifoldTopUp
-export type AdminRewardTxn = Txn & AdminReward

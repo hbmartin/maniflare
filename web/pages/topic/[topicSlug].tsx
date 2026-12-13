@@ -5,14 +5,11 @@ import { removeUndefinedProps } from 'common/util/object'
 import { useState } from 'react'
 import { HiOutlineUserGroup } from 'react-icons/hi'
 import { SEO } from 'web/components/SEO'
-import { JSONEmpty } from 'web/components/contract/contract-description'
+import { JSONEmpty } from 'web/lib/util/rich-text'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { Page } from 'web/components/layout/page'
-import {
-  QueryUncontrolledTabs,
-  useTabQueryState,
-} from 'web/components/layout/tabs'
+import { QueryUncontrolledTabs, useTabQueryState } from 'web/components/layout/tabs'
 import { RelativeTimestamp } from 'web/components/relative-timestamp'
 import { Search } from 'web/components/search'
 import { QuestionsTopicTitle } from 'web/components/topics/questions-topic-title'
@@ -27,6 +24,7 @@ import { removeEmojis } from 'common/util/string'
 import { formatWithCommas } from 'common/util/format'
 import { isAdminOrMod } from 'common/user'
 import { useInstance } from 'web/lib/instance'
+import { AddContractToGroupButton } from 'web/components/topics/add-contract-to-group-modal'
 
 export const getServerSideProps = withServerApi(async (ctx, api) => {
   const slug = String(ctx.params?.topicSlug)
@@ -43,11 +41,7 @@ export const getServerSideProps = withServerApi(async (ctx, api) => {
   }
 })
 
-export default function TopicPage(props: {
-  topic: Group
-  above: LiteGroup[]
-  below: LiteGroup[]
-}) {
+export default function TopicPage(props: { topic: Group; above: LiteGroup[]; below: LiteGroup[] }) {
   const { topic, above, below } = props
   const { name: instanceName } = useInstance()
   const [, setTab] = useTabQueryState()
@@ -60,8 +54,7 @@ export default function TopicPage(props: {
   // TODO: let members edit
   const canEdit = isAdminOrMod(user)
   const [addingAbout, setAddingAbout] = useState(false)
-  const showAbout =
-    addingAbout || (!!topic.about && !JSONEmpty(topic.about)) || isMobile
+  const showAbout = addingAbout || (!!topic.about && !JSONEmpty(topic.about)) || isMobile
 
   return (
     <Page
@@ -101,6 +94,7 @@ export default function TopicPage(props: {
                     defaultFilter="all"
                     defaultSort="score"
                     topicSlug={topic.slug}
+                    emptyTopicAction={<AddContractToGroupButton groupSlug={topic.slug} />}
                   />
                 ),
               },

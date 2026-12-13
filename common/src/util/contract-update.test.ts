@@ -14,9 +14,7 @@ it('keeps the committed Topic list when broadcasts arrive out of order', () => {
       groupSlugsRevision: 1,
     })
   ).toBe(latest)
-  expect(
-    mergeContractUpdate(latest, { question: 'Edited market' })
-  ).toMatchObject({
+  expect(mergeContractUpdate(latest, { question: 'Edited market' })).toMatchObject({
     groupSlugs: ['cats', 'dogs'],
     question: 'Edited market',
   })

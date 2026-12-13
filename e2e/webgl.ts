@@ -7,15 +7,10 @@ import type { Page } from '@playwright/test'
  */
 export async function withoutWebGL(page: Page) {
   await page.addInitScript(() => {
-    HTMLCanvasElement.prototype.getContext = new Proxy(
-      HTMLCanvasElement.prototype.getContext,
-      {
-        apply(getContext, canvas, args) {
-          return args[0] === 'webgl2'
-            ? null
-            : Reflect.apply(getContext, canvas, args)
-        },
-      }
-    )
+    HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
+      apply(getContext, canvas, args) {
+        return args[0] === 'webgl2' ? null : Reflect.apply(getContext, canvas, args)
+      },
+    })
   })
 }

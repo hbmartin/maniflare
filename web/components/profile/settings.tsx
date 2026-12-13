@@ -16,10 +16,7 @@ import { capitalize } from 'lodash'
 import { TRADE_TERM } from 'common/envs/constants'
 import { useRouter } from 'next/router'
 
-export const AccountSettings = (props: {
-  user: User
-  privateUser: PrivateUser
-}) => {
+export const AccountSettings = (props: { user: User; privateUser: PrivateUser }) => {
   const { user } = props
 
   const [betWarnings, setBetWarnings] = useState(!user.optOutBetWarnings)
@@ -108,24 +105,20 @@ function MarkSelfAsBotButton(props: { user: User }) {
           <Title className="!mb-0">Mark account as bot</Title>
           <div className="text-ink-700 space-y-3 text-sm leading-relaxed">
             <p>
-              This will <b>permanently</b> mark your account as a bot. This
-              action <b>cannot be undone</b> without contacting a moderator.
+              This will <b>permanently</b> mark your account as a bot. This action{' '}
+              <b>cannot be undone</b> without contacting a moderator.
             </p>
             <p className="font-semibold">Bot accounts:</p>
             <ul className="list-disc space-y-1 pl-5">
               <li>Display a "Bot" badge next to your name</li>
-              <li>
-                Are excluded from leagues and placed in the Silicon division
-              </li>
-              <li>
-                Do not count toward unique bettor bonuses for market creators
-              </li>
+              <li>Are excluded from leagues and placed in the Silicon division</li>
+              <li>Do not count toward unique bettor bonuses for market creators</li>
               <li>Are excluded from importance score calculations</li>
               <li>Cannot earn bettor bonuses for other users</li>
             </ul>
             <p>
-              Only do this if your account is operated by an automated system
-              (trading bot, API script, etc.), not a human.
+              Only do this if your account is operated by an automated system (trading bot, API
+              script, etc.), not a human.
             </p>
           </div>
           <Row className="mt-2 justify-end gap-3">
@@ -138,9 +131,7 @@ function MarkSelfAsBotButton(props: { user: User }) {
               loading={submitting}
               onClick={handleConfirm}
             >
-              {countdown > 0
-                ? `I understand (${countdown}s)`
-                : 'Mark as bot permanently'}
+              {countdown > 0 ? `I understand (${countdown}s)` : 'Mark as bot permanently'}
             </Button>
           </Row>
         </Col>

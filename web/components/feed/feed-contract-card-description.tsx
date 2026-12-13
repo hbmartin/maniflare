@@ -9,8 +9,8 @@ import { Col } from '../layout/col'
 import { useEffectCheckEquality } from 'web/hooks/use-effect-check-equality'
 import { Spacer } from '../layout/spacer'
 
-export const TEXT_MAX_HEIGHT = 120
-export const NON_TEXT_MAX_HEIGHT = 120
+const TEXT_MAX_HEIGHT = 120
+const NON_TEXT_MAX_HEIGHT = 120
 
 export default function FeedContractCardDescription(props: {
   contract: Contract
@@ -30,11 +30,7 @@ export default function FeedContractCardDescription(props: {
   }, [contract.description])
   return (
     <div className="relative text-sm">
-      <div
-        ref={contentRef}
-        className={`overflow-hidden`}
-        style={{ maxHeight: `${maxHeight}px` }}
-      >
+      <div ref={contentRef} className={`overflow-hidden`} style={{ maxHeight: `${maxHeight}px` }}>
         <Spacer h={2} className="hidden sm:inline-block" />
         <Content size={'md'} content={contract.description} />
       </div>

@@ -1,16 +1,7 @@
+import { calculateCpmmMultiSumsToOneSale } from './calculate-cpmm-arbitrage'
 import { Bet, LimitBet } from './bet'
-import {
-  calculateCpmmMultiSumsToOneSale,
-  calculateCpmmSale,
-  getCpmmProbability,
-} from './calculate-cpmm'
-import {
-  Contract,
-  CPMMContract,
-  isMultiCpmm,
-  MarketContract,
-  MultiContract,
-} from './contract'
+import { calculateCpmmSale, getCpmmProbability } from './calculate-cpmm'
+import { Contract, CPMMContract, isMultiCpmm, MarketContract, MultiContract } from './contract'
 import { sumBy } from 'lodash'
 import { Answer, answerP } from './answer'
 import { addObjects, removeUndefinedProps } from './util/object'
@@ -21,7 +12,7 @@ import {
 import { getAnswerProbability, getProbability } from './calculate'
 import { noFees } from './fees'
 
-export type CandidateBet<T extends Bet> = Omit<
+type CandidateBet<T extends Bet> = Omit<
   T,
   'id' | 'userId' | 'userAvatarUrl' | 'userName' | 'userUsername'
 >
@@ -36,9 +27,7 @@ export const getCpmmSellBetInfo = (
   answer?: Answer
 ) => {
   if (isMultiCpmm(contract) && !answer) {
-    throw new Error(
-      'getCpmmSellBetInfo: answer required for multi-choice cpmm contracts'
-    )
+    throw new Error('getCpmmSellBetInfo: answer required for multi-choice cpmm contracts')
   }
 
   const startCpmmState =
@@ -64,15 +53,7 @@ export const getCpmmSellBetInfo = (
   const takerAmount = sumBy(takers, 'amount')
   const takerShares = sumBy(takers, 'shares')
 
-  console.log(
-    'SELL ',
-    shares,
-    outcome,
-    'for M',
-    -takerAmount,
-    'creator fee: M',
-    fees.creatorFee
-  )
+  console.log('SELL ', shares, outcome, 'for M', -takerAmount, 'creator fee: M', fees.creatorFee)
 
   const newBet: CandidateBet<Bet> = removeUndefinedProps({
     contractId: contract.id,
@@ -202,18 +183,15 @@ export const getCpmmMultiSellSharesInfo = (
   // Guarding here as well as at the API layer keeps any future caller from
   // over-paying sellers on an independent market.
   if (!contract.shouldAnswersSumToOne)
-    throw new Error(
-      'getCpmmMultiSellSharesInfo is only valid when answers sum to one'
-    )
+    throw new Error('getCpmmMultiSellSharesInfo is only valid when answers sum to one')
   const { answers, collectedFees } = contract
-  const { otherBetResults, newBetResults } =
-    calculateCpmmMultiArbitrageSellYesEqually(
-      answers,
-      userBetsByAnswerIdToSell,
-      unfilledBets,
-      balanceByUserId,
-      collectedFees
-    )
+  const { otherBetResults, newBetResults } = calculateCpmmMultiArbitrageSellYesEqually(
+    answers,
+    userBetsByAnswerIdToSell,
+    unfilledBets,
+    balanceByUserId,
+    collectedFees
+  )
 
   const now = Date.now()
   const sales = newBetResults.map((b) =>
@@ -240,13 +218,7 @@ export const getNewSellBetInfo = (
   contract: Contract,
   loanPaidByAnswerId: { [answerId: string]: number }
 ) => {
-  const {
-    takers,
-    cpmmState,
-    answer: updatedAnswer,
-    outcome,
-    totalFees,
-  } = newBetResult
+  const { takers, cpmmState, answer: updatedAnswer, outcome, totalFees } = newBetResult
   const probAfter = getCpmmProbability(cpmmState.pool, cpmmState.p)
   const amount = sumBy(takers, 'amount')
   const shares = sumBy(takers, 'shares')
@@ -291,13 +263,9 @@ export const getSaleResult = (
   answer?: Answer
 ) => {
   if (isMultiCpmm(contract) && !answer)
-    throw new Error(
-      'getSaleResult: answer must be defined for multi-choice cpmm contracts'
-    )
+    throw new Error('getSaleResult: answer must be defined for multi-choice cpmm contracts')
 
-  const initialProb = answer
-    ? answer.prob
-    : getProbability(contract as CPMMContract)
+  const initialProb = answer ? answer.prob : getProbability(contract as CPMMContract)
   const initialCpmmState = answer
     ? {
         pool: { YES: answer.poolYes, NO: answer.poolNo },
@@ -317,13 +285,7 @@ export const getSaleResult = (
     fees,
     makers: wholeMakers,
     ordersToCancel,
-  } = calculateCpmmSale(
-    initialCpmmState,
-    shares,
-    outcome,
-    unfilledBets,
-    balanceByUserId
-  )
+  } = calculateCpmmSale(initialCpmmState, shares, outcome, unfilledBets, balanceByUserId)
   const resultProb = getCpmmProbability(cpmmState.pool, cpmmState.p)
   const probChange = Math.abs(resultProb - initialProb)
   const makers = wholeMakers.map((m) => m.bet).concat(ordersToCancel)
@@ -349,17 +311,16 @@ export const getSaleResultMultiSumsToOne = (
 ) => {
   const initialProb = getAnswerProbability(contract, answerId)
   const answerToSell = contract.answers.find((a) => a.id === answerId)
-  const { newBetResult, saleValue, buyAmount, otherBetResults } =
-    calculateCpmmMultiSumsToOneSale(
-      contract.answers,
-      answerToSell!,
-      shares,
-      outcome,
-      undefined,
-      unfilledBets,
-      balanceByUserId,
-      contract.collectedFees
-    )
+  const { newBetResult, saleValue, buyAmount, otherBetResults } = calculateCpmmMultiSumsToOneSale(
+    contract.answers,
+    answerToSell!,
+    shares,
+    outcome,
+    undefined,
+    unfilledBets,
+    balanceByUserId,
+    contract.collectedFees
+  )
   const { cpmmState, totalFees } = newBetResult
   const resultProb = getCpmmProbability(cpmmState.pool, cpmmState.p)
   const probChange = Math.abs(resultProb - initialProb)

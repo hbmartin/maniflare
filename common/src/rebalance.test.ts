@@ -123,8 +123,7 @@ describe('computeRebalance', () => {
       Object.values(input.yesShares).reduce((a, b) => a + b, 0) +
       (N - 1) * Object.values(input.noShares).reduce((a, b) => a + b, 0)
     const valueOut =
-      Object.values(result.finalYesShares).reduce((a, b) => a + b, 0) +
-      result.cashRedeemed * N
+      Object.values(result.finalYesShares).reduce((a, b) => a + b, 0) + result.cashRedeemed * N
     // valueIn and valueOut are in units of "copies of (1 YES in each outcome)"
     // which is $1 per share. The factor-of-N on cashRedeemed reflects that
     // $1 cash = 1 YES in each outcome via the identity.

@@ -67,10 +67,7 @@ export function ConfirmationButton(props: {
               color={submitBtn?.color ?? 'blue'}
               onClick={
                 onSubmitWithSuccess
-                  ? () =>
-                      onSubmitWithSuccess().then((success) =>
-                        updateOpen(!success)
-                      )
+                  ? () => onSubmitWithSuccess().then((success) => updateOpen(!success))
                   : async () => {
                       await onSubmit?.()
                       updateOpen(false)

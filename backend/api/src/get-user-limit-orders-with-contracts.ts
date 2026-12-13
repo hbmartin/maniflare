@@ -15,8 +15,7 @@ import { contractColumnsToSelect } from 'shared/utils'
 export const getUserLimitOrdersWithContracts: APIHandler<
   'get-user-limit-orders-with-contracts'
 > = async (props, auth) => {
-  const { count, userId, includeExpired, includeCancelled, includeFilled } =
-    props
+  const { count, userId, includeExpired, includeCancelled, includeFilled } = props
   const pg = createSupabaseDirectClient()
   // The flags of a bet's JSON are null when absent.
   const rows = await pg.manyOrNone<Row<'contract_bets'>>(

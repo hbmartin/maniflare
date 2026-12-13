@@ -1,12 +1,12 @@
 import { getAnswerProbability } from 'common/calculate'
 import { MultiContract } from 'common/contract'
-import { getAnswerColor } from './contract/choice'
+import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import { sortAnswers } from 'common/answer'
 import clsx from 'clsx'
 import { formatPercent } from 'common/util/format'
 
 /** Sparklineish stacked bar chart. Values sum to 1 */
-export const MiniStackedBar = (props: {
+const MiniStackedBar = (props: {
   options: { prob: number; label: string; color: string }[]
   width?: string
 }) => {
@@ -30,7 +30,7 @@ export const MiniStackedBar = (props: {
 }
 
 /** Sparklineish bar chart. Values are between 0-1 */
-export const MiniBar = (props: {
+const MiniBar = (props: {
   options: { prob: number; label: string; color: string }[]
   width?: string
 }) => {
@@ -75,10 +75,7 @@ const Tooltip = (props: { prob: number; label: string; color: string }) => {
   )
 }
 
-export const ContractMinibar = (props: {
-  contract: MultiContract
-  width?: string
-}) => {
+export const ContractMinibar = (props: { contract: MultiContract; width?: string }) => {
   const { contract, width } = props
   const answers = sortAnswers(contract, contract.answers)
 

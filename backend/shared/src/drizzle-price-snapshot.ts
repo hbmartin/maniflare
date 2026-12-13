@@ -203,15 +203,9 @@ export const getDrizzlePriceSnapshot = async (
         from by_answer s
       ) as moves
     from market m, clock`,
-    [
-      contractId,
-      DRIZZLE_PRICE_WINDOW_MS,
-      DRIZZLE_CLOCK_ERROR_MS,
-      answerId ?? null,
-    ]
+    [contractId, DRIZZLE_PRICE_WINDOW_MS, DRIZZLE_CLOCK_ERROR_MS, answerId ?? null]
   )
-  const parse = <T>(json: unknown): T =>
-    (typeof json === 'string' ? JSON.parse(json) : json) as T
+  const parse = <T>(json: unknown): T => (typeof json === 'string' ? JSON.parse(json) : json) as T
   const row: SnapshotRow | undefined = raw
     ? {
         ...raw,
@@ -224,10 +218,7 @@ export const getDrizzlePriceSnapshot = async (
 
   const now = Number(row.now_ms)
   const movesByAnswer = new Map(row.moves.map((m) => [m.answerId, m]))
-  const check = (
-    probNow: number,
-    answerId: string | null
-  ): DrizzlePriceCheck => {
+  const check = (probNow: number, answerId: string | null): DrizzlePriceCheck => {
     const moved = movesByAnswer.get(answerId)
     return getReferenceProbs({
       probNow,
@@ -249,22 +240,15 @@ export const getDrizzlePriceSnapshot = async (
 
   const snapshot: DrizzlePriceSnapshot = {
     answers: {},
-    answerAddedInWindow:
-      Boolean(row.sums_to_one) && Boolean(row.answer_added_in_window),
+    answerAddedInWindow: Boolean(row.sums_to_one) && Boolean(row.answer_added_in_window),
   }
   if (row.mechanism === 'cpmm-1' && row.pool) {
-    snapshot.market = check(
-      getCpmmProbability(row.pool, Number(row.p ?? 0.5)),
-      null
-    )
+    snapshot.market = check(getCpmmProbability(row.pool, Number(row.p ?? 0.5)), null)
   }
   for (const a of row.answers) {
     if (a.resolved) continue
     const pool = { YES: Number(a.poolYes), NO: Number(a.poolNo) }
-    snapshot.answers[a.id] = check(
-      getCpmmProbability(pool, Number(a.p ?? 0.5)),
-      a.id
-    )
+    snapshot.answers[a.id] = check(getCpmmProbability(pool, Number(a.p ?? 0.5)), a.id)
   }
   return snapshot
 }
@@ -329,8 +313,7 @@ export const getDrizzleLossWaitReason = (
   const deepenings: PoolDeepening[] = []
   for (const { answerId, before, after } of pools) {
     if (isSamePool(before, after)) continue
-    const check =
-      answerId === undefined ? snapshot.market : snapshot.answers[answerId]
+    const check = answerId === undefined ? snapshot.market : snapshot.answers[answerId]
     if (!check) return 'a price the check has not seen'
     if (!isSamePrice(getCpmmProbability(before.pool, before.p), check.probNow))
       return 'a price that changed while it was being checked'

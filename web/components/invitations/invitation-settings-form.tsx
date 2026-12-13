@@ -32,9 +32,7 @@ export function InvitationSettingsForm(props: {
   const startingMana = draftMana ?? String(settings?.startingMana ?? '')
   const policyChanged = !!settings && policy !== settings.policy
   const manaChanged =
-    !!settings &&
-    draftMana !== undefined &&
-    Number(draftMana) !== settings.startingMana
+    !!settings && draftMana !== undefined && Number(draftMana) !== settings.startingMana
 
   const save = async (e: FormEvent) => {
     e.preventDefault()
@@ -91,9 +89,7 @@ export function InvitationSettingsForm(props: {
               value={startingMana}
               onChange={(e) => {
                 const value = e.target.value
-                setDraftMana(
-                  value === String(settings?.startingMana) ? undefined : value
-                )
+                setDraftMana(value === String(settings?.startingMana) ? undefined : value)
               }}
             />
           </label>
@@ -108,8 +104,8 @@ export function InvitationSettingsForm(props: {
           </Button>
         </div>
         <p className="text-ink-500 text-xs">
-          Mods can always invite. Invitations from Mods and Users, and approved
-          nominations, start their User with this amount and no role.
+          Mods can always invite. Invitations from Mods and Users, and approved nominations, start
+          their User with this amount and no role.
         </p>
         {message && (
           <p role="status" className="text-ink-600 text-sm">

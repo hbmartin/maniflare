@@ -1,14 +1,7 @@
 import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import {
-  apiCall,
-  captureLogs,
-  json,
-  member,
-  operatorMember,
-  type Member,
-} from './helpers'
+import { apiCall, captureLogs, json, member, operatorMember, type Member } from './helpers'
 
 // Resolving Markets, and unresolving them: payouts are paid, and taken back,
 // in the write coordinator, each in one batch with the Market's writes.
@@ -25,13 +18,10 @@ const all = async <T = any>(sql: string, ...params: unknown[]) =>
   ).results
 
 const balanceOf = (who: Member) =>
-  one<{ balance: number }>(
-    `select balance from users where id = ?`,
-    who.id
-  ).then((r) => r.balance)
+  one<{ balance: number }>(`select balance from users where id = ?`, who.id).then((r) => r.balance)
 const contractOf = (id: string) =>
-  one<{ data: string }>(`select data from contracts where id = ?`, id).then(
-    (r) => JSON.parse(r.data)
+  one<{ data: string }>(`select data from contracts where id = ?`, id).then((r) =>
+    JSON.parse(r.data)
   )
 const payoutsFrom = (contractId: string) =>
   all<{ to_id: string; amount: number }>(
@@ -46,9 +36,7 @@ const undoneTo = (contractId: string) =>
     contractId
   )
 const paidTo = (payouts: { to_id: string; amount: number }[], who: Member) =>
-  payouts
-    .filter((p) => p.to_id === who.id)
-    .reduce((sum, p) => sum + p.amount, 0)
+  payouts.filter((p) => p.to_id === who.id).reduce((sum, p) => sum + p.amount, 0)
 
 // After-work, such as the creation quest's payout, lands a moment after a
 // response. Waits for the creator's balance to settle.
@@ -90,12 +78,8 @@ describe('resolution', () => {
     await settled(creator)
     return market.id as string
   }
-  const bet = (
-    who: Member,
-    contractId: string,
-    outcome: string,
-    amount = 100
-  ) => apiCall(who, 'bet', { contractId, outcome, amount }).then((r) => json(r))
+  const bet = (who: Member, contractId: string, outcome: string, amount = 100) =>
+    apiCall(who, 'bet', { contractId, outcome, amount }).then((r) => json(r))
   const resolve = (contractId: string, props: Record<string, unknown>) =>
     apiCall(creator, 'market/:contractId/resolve', { contractId, ...props })
 
@@ -123,15 +107,9 @@ describe('resolution', () => {
       const payouts = await payoutsFrom(marketId)
       expect(paidTo(payouts, yes)).toBeGreaterThan(100)
       expect(paidTo(payouts, no)).toBe(0)
-      expect(await balanceOf(yes)).toBeCloseTo(
-        yesBefore + paidTo(payouts, yes),
-        9
-      )
+      expect(await balanceOf(yes)).toBeCloseTo(yesBefore + paidTo(payouts, yes), 9)
       expect(await balanceOf(no)).toBe(noBefore)
-      expect(await balanceOf(creator)).toBeCloseTo(
-        creatorBefore + paidTo(payouts, creator),
-        9
-      )
+      expect(await balanceOf(creator)).toBeCloseTo(creatorBefore + paidTo(payouts, creator), 9)
       // The Market's pool is paid out in full: the winners' shares, and the
       // liquidity, to its provider.
       expect(
@@ -154,15 +132,9 @@ describe('resolution', () => {
       expect(contract.resolution).toBeUndefined()
       const undone = await undoneTo(marketId)
       expect(undone).toHaveLength(payouts.length)
-      expect(await balanceOf(yes)).toBeCloseTo(
-        yesBefore - paidTo(payouts, yes),
-        9
-      )
+      expect(await balanceOf(yes)).toBeCloseTo(yesBefore - paidTo(payouts, yes), 9)
       // Unresolving twice takes nothing back twice.
-      await json(
-        await apiCall(creator, 'unresolve', { contractId: marketId }),
-        400
-      )
+      await json(await apiCall(creator, 'unresolve', { contractId: marketId }), 400)
 
       await json(await resolve(marketId, { outcome: 'NO' }))
       const second = (await payoutsFrom(marketId)).slice(payouts.length)
@@ -252,10 +224,7 @@ describe('resolution', () => {
         })
       )
       expect(
-        await one(
-          `select resolution, resolution_time from answers where id = ?`,
-          rain
-        )
+        await one(`select resolution, resolution_time from answers where id = ?`, rain)
       ).toEqual({ resolution: null, resolution_time: null })
 
       await json(await resolve(market.id, { answerId: rain, outcome: 'NO' }))
@@ -293,9 +262,7 @@ describe('resolution', () => {
         amount: 80,
       })
     )
-    await json(
-      await resolve(market.id, { outcome: 'CHOOSE_ONE', answerId: ada })
-    )
+    await json(await resolve(market.id, { outcome: 'CHOOSE_ONE', answerId: ada }))
     const contract = await contractOf(market.id)
     expect(contract).toMatchObject({ isResolved: true })
     expect(paidTo(await payoutsFrom(market.id), no)).toBeGreaterThan(80)
@@ -303,8 +270,6 @@ describe('resolution', () => {
       `select resolution_time from answers where contract_id = ?`,
       market.id
     )
-    expect(
-      times.every((t) => t.resolution_time === contract.resolutionTime)
-    ).toBe(true)
+    expect(times.every((t) => t.resolution_time === contract.resolutionTime)).toBe(true)
   })
 })

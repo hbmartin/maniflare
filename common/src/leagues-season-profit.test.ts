@@ -44,7 +44,7 @@ const binary = (id: string, extra: Record<string, unknown> = {}) =>
     createdTime: SEASON_START - DAY,
     isRanked: true,
     ...extra,
-  } as unknown as Contract)
+  }) as unknown as Contract
 
 const CONTRACTS: Contract[] = [
   binary('resolved-yes', { resolution: 'YES', resolutionTime: SEASON_START }),
@@ -85,7 +85,7 @@ const makeBet = (
     isRedemption: extra.isRedemption ?? false,
     isApi: extra.isApi ?? false,
     fills: extra.fills,
-  } as unknown as Bet)
+  }) as unknown as Bet
 
 // A season's worth of bets for every user on every contract: ordinary buys
 // and sells, redemptions, limit orders filled against the user's own order,
@@ -99,8 +99,7 @@ const makeSeasonBets = (seed: number) => {
     for (const userId of [...MEMBERS, ...OUTSIDERS]) {
       const count = 1 + Math.floor(rand() * 5)
       for (let i = 0; i < count; i++) {
-        const createdTime =
-          contract.createdTime + Math.floor(rand() * 8 * DAY) - HOUR / 2
+        const createdTime = contract.createdTime + Math.floor(rand() * 8 * DAY) - HOUR / 2
         const outcome = rand() < 0.5 ? 'YES' : 'NO'
         const kind = rand()
         if (kind < 0.55) {
@@ -135,33 +134,17 @@ const makeSeasonBets = (seed: number) => {
           // redemption pair
           const amount = 1 + Math.floor(rand() * 20)
           bets.push(
-            makeBet(
-              nextId(),
-              userId,
-              contract.id,
-              -amount,
-              -amount,
-              'YES',
-              createdTime,
-              { isRedemption: true }
-            ),
-            makeBet(
-              nextId(),
-              userId,
-              contract.id,
-              -amount,
-              -amount,
-              'NO',
-              createdTime,
-              { isRedemption: true }
-            )
+            makeBet(nextId(), userId, contract.id, -amount, -amount, 'YES', createdTime, {
+              isRedemption: true,
+            }),
+            makeBet(nextId(), userId, contract.id, -amount, -amount, 'NO', createdTime, {
+              isRedemption: true,
+            })
           )
         } else if (kind < 0.9) {
           // a limit order partly filled by the user's own later bet
           const limitId = nextId()
-          bets.push(
-            makeBet(limitId, userId, contract.id, 50, 60, outcome, createdTime)
-          )
+          bets.push(makeBet(limitId, userId, contract.id, 50, 60, outcome, createdTime))
           bets.push(
             makeBet(
               nextId(),
@@ -200,11 +183,7 @@ const EXCLUDED_CONTRACT_SLUGS = new Set([
   'will-there-be-another-wellrecognize-511a499bd82e',
   'will-there-be-another-wellrecognize',
 ])
-const oldWholeSeasonProfit = (
-  contracts: Contract[],
-  bets: Bet[],
-  userIds: string[]
-) => {
+const oldWholeSeasonProfit = (contracts: Contract[], bets: Bet[], userIds: string[]) => {
   const betsByUserId = groupBy(bets, (b) => b.userId)
   const contractsById = keyBy(contracts, 'id')
   const profitByUserId: Record<string, number> = {}
@@ -222,11 +201,7 @@ const oldWholeSeasonProfit = (
         !EXCLUDED_CONTRACT_SLUGS.has(contract.slug)
       ) {
         const nonSelfTradeBets = excludeSelfTrades(contractBets, userId)
-        const relevantBets = filterBetsForLeagueScoring(
-          nonSelfTradeBets,
-          contract,
-          userId
-        )
+        const relevantBets = filterBetsForLeagueScoring(nonSelfTradeBets, contract, userId)
         if (relevantBets.length > 0) {
           const { profit } = getProfitMetrics(contract, relevantBets)
           if (isNaN(profit)) continue
@@ -248,14 +223,9 @@ const newChunkedProfit = (
   userIds: string[],
   chunkSize: number
 ) => {
-  const profitByUserId: Record<string, number> = Object.fromEntries(
-    userIds.map((id) => [id, 0])
-  )
+  const profitByUserId: Record<string, number> = Object.fromEntries(userIds.map((id) => [id, 0]))
   const members = new Set(userIds)
-  for (const chunkContracts of chunk(
-    contracts.filter(isLeagueScorableContract),
-    chunkSize
-  )) {
+  for (const chunkContracts of chunk(contracts.filter(isLeagueScorableContract), chunkSize)) {
     const ids = new Set(chunkContracts.map((c) => c.id))
     const rows = bets.filter(
       (b) =>
@@ -332,8 +302,12 @@ describe('league season profit', () => {
   })
 
   it('is scorable only for ranked public MANA markets', () => {
-    expect(CONTRACTS.filter(isLeagueScorableContract).map((c) => c.id)).toEqual(
-      ['resolved-yes', 'resolved-no', 'open-a', 'open-b', 'open-c']
-    )
+    expect(CONTRACTS.filter(isLeagueScorableContract).map((c) => c.id)).toEqual([
+      'resolved-yes',
+      'resolved-no',
+      'open-a',
+      'open-b',
+      'open-c',
+    ])
   })
 })

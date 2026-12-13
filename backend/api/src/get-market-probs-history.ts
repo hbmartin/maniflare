@@ -126,7 +126,7 @@ async function computeHistory(
       pool_no: number
       p: number
     }[],
-    (Omit<BetProbRow, 'createdTime'> & { frame: number })[]
+    (Omit<BetProbRow, 'createdTime'> & { frame: number })[],
   ]
 
   // Current probabilities from the pools, the fallback for a series with no

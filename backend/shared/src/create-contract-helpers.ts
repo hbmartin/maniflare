@@ -51,13 +51,7 @@ export function planAntes(
     const answerAnte = ante / answers.length
     for (const answer of answers)
       provisions.push(
-        getCpmmInitialLiquidity(
-          providerId,
-          contract,
-          answerAnte,
-          contract.createdTime,
-          answer.id
-        )
+        getCpmmInitialLiquidity(providerId, contract, answerAnte, contract.createdTime, answer.id)
       )
   } else if (isMultiCpmm(contract) || contract.mechanism === 'cpmm-1') {
     provisions.push(
@@ -71,10 +65,7 @@ export function planAntes(
   }
 
   const drizzledAmount = totalMarketCost - ante
-  if (
-    drizzledAmount <= 0 ||
-    !(contract.mechanism === 'cpmm-1' || isMultiCpmm(contract))
-  )
+  if (drizzledAmount <= 0 || !(contract.mechanism === 'cpmm-1' || isMultiCpmm(contract)))
     return { provisions, txns }
 
   txns.push({
@@ -97,8 +88,7 @@ export function planAntes(
     // the answers' pending subsidy off the market's total to show what is
     // active.
     const answers = withSubsidyOnOpenAnswers(contract.answers, drizzledAmount)
-    if (answers.length === 0)
-      throw new APIError(400, 'Multiple choice markets need an answer')
+    if (answers.length === 0) throw new APIError(400, 'Multiple choice markets need an answer')
     const updatedById = keyBy(answers, 'id')
     contract.answers = contract.answers.map((a) => updatedById[a.id] ?? a)
     provisions.push(
@@ -112,9 +102,7 @@ export function planAntes(
     )
   } else {
     contract.subsidyPool = (contract.subsidyPool ?? 0) + drizzledAmount
-    provisions.push(
-      getNewLiquidityProvision(providerId, drizzledAmount, contract)
-    )
+    provisions.push(getNewLiquidityProvision(providerId, drizzledAmount, contract))
   }
   return { provisions, txns }
 }

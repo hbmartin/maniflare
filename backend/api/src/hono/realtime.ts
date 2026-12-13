@@ -17,8 +17,7 @@ export async function connectRealtime(c: Context<AppEnv>) {
   if (c.req.header('upgrade')?.toLowerCase() !== 'websocket')
     return c.json({ message: 'Expected a websocket upgrade' }, 426)
   // A browser sends the session cookie on a websocket opened from any site.
-  if (!fromThisSite(c.req.raw))
-    throw new APIError(403, 'Websockets from other sites are refused')
+  if (!fromThisSite(c.req.raw)) throw new APIError(403, 'Websockets from other sites are refused')
   const { uid, authGeneration } = await requireMember(c)
   const headers = new Headers(c.req.raw.headers)
   headers.set(REALTIME_UID_HEADER, uid)

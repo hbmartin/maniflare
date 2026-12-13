@@ -2,11 +2,7 @@ import clsx from 'clsx'
 import { useEffect, useState } from 'react'
 import { getCountdownString } from 'client-common/lib/time'
 
-export function Countdown(props: {
-  endDate: Date
-  className?: string
-  includeSeconds?: boolean
-}) {
+export function Countdown(props: { endDate: Date; className?: string; includeSeconds?: boolean }) {
   const { endDate, className, includeSeconds } = props
 
   const [countdown, setCountdown] = useState('')

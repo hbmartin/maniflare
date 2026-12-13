@@ -11,11 +11,7 @@ export const followUser: APIHandler<'follow-user'> = async (props, auth) => {
   return { success: true }
 }
 
-export const followUserInternal = async (
-  me: string,
-  them: string,
-  follow: boolean
-) => {
+export const followUserInternal = async (me: string, them: string, follow: boolean) => {
   if (me === them) throw new APIError(400, 'You cannot follow yourself')
 
   const pg = createSupabaseDirectClient()
@@ -25,11 +21,7 @@ export const followUserInternal = async (
        on conflict do nothing`,
       [me, them]
     )
-  else
-    await pg.none(
-      `delete from user_follows where user_id = $1 and follow_id = $2`,
-      [me, them]
-    )
+  else await pg.none(`delete from user_follows where user_id = $1 and follow_id = $2`, [me, them])
 
   // send notification
   if (follow) {

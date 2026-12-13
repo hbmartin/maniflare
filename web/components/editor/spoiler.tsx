@@ -2,9 +2,7 @@ import { TiptapSpoiler } from 'common/util/tiptap-spoiler'
 import { ReactNode, useState } from 'react'
 
 export const DisplaySpoiler = TiptapSpoiler.extend({
-  renderReact: (attrs: any, children: ReactNode) => (
-    <SpoilerComponent>{children}</SpoilerComponent>
-  ),
+  renderReact: (attrs: any, children: ReactNode) => <SpoilerComponent>{children}</SpoilerComponent>,
 })
 
 const SpoilerComponent = (props: { children: ReactNode }) => {
@@ -19,11 +17,7 @@ const SpoilerComponent = (props: { children: ReactNode }) => {
       aria-label={open ? undefined : 'Show spoiler'}
       onClick={() => setOpen(true)}
       onKeyDown={(e) => {
-        if (
-          !open &&
-          e.target === e.currentTarget &&
-          (e.key === 'Enter' || e.key === ' ')
-        ) {
+        if (!open && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault()
           setOpen(true)
         }

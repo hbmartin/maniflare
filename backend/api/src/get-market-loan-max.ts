@@ -18,10 +18,7 @@ import {
 import { keyBy, sumBy } from 'lodash'
 import { APIError } from './helpers/endpoint'
 
-export const getMarketLoanMax: APIHandler<'get-market-loan-max'> = async (
-  props,
-  auth
-) => {
+export const getMarketLoanMax: APIHandler<'get-market-loan-max'> = async (props, auth) => {
   const { contractId, answerId } = props
   const pg = createSupabaseDirectClient()
 
@@ -48,28 +45,19 @@ export const getMarketLoanMax: APIHandler<'get-market-loan-max'> = async (
   })
 
   // Get user's portfolio for total loan across all markets
-  const portfolioMetricRow = await pg.oneOrNone<
-    Row<'user_portfolio_history_latest'>
-  >(
+  const portfolioMetricRow = await pg.oneOrNone<Row<'user_portfolio_history_latest'>>(
     `select *
      from user_portfolio_history_latest
      where user_id = $1`,
     [auth.uid]
   )
-  const portfolioMetric = portfolioMetricRow
-    ? convertPortfolioHistory(portfolioMetricRow)
-    : null
+  const portfolioMetric = portfolioMetricRow ? convertPortfolioHistory(portfolioMetricRow) : null
   const totalLoanAllMarkets = portfolioMetric?.loanTotal ?? 0
 
   // Get user's metrics for this contract and calculate portfolio value
-  const { metrics, contracts } =
-    await getUnresolvedContractMetricsContractsAnswers(pg, [user.id])
+  const { metrics, contracts } = await getUnresolvedContractMetricsContractsAnswers(pg, [user.id])
   const contractsById = keyBy(contracts, 'id')
-  const { value: portfolioValueNet } = getUnresolvedStatsForToken(
-    'MANA',
-    metrics,
-    contractsById
-  )
+  const { value: portfolioValueNet } = getUnresolvedStatsForToken('MANA', metrics, contractsById)
 
   // Calculate equity from net portfolio value (already excludes loans).
   // Using equity prevents the compounding loop where borrowing increases borrowing capacity.
@@ -125,8 +113,7 @@ export const getMarketLoanMax: APIHandler<'get-market-loan-max'> = async (
   const answerLoans = contractMetrics
     .filter(
       (m) =>
-        m.answerId !== null &&
-        ((m.loan ?? 0) > 0 || (m.marginLoan ?? 0) > 0 || (m.payout ?? 0) > 0)
+        m.answerId !== null && ((m.loan ?? 0) > 0 || (m.marginLoan ?? 0) > 0 || (m.payout ?? 0) > 0)
     )
     .map((m) => ({
       answerId: m.answerId!,

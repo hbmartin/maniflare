@@ -28,10 +28,7 @@ export async function writeReaction(
     (r: { owner: string } | null) => r?.owner ?? null
   )
   if (!ownerId && !remove)
-    throw new APIError(
-      404,
-      `Failed to find ${contentType === 'comment' ? 'comment' : 'contract'}`
-    )
+    throw new APIError(404, `Failed to find ${contentType === 'comment' ? 'comment' : 'contract'}`)
 
   const values = { contentType, contentId, userId, type, ownerId }
   const mine = `content_type = $<contentType> and content_id = $<contentId>
@@ -61,5 +58,5 @@ export async function writeReaction(
     )
 
   const results = await pg.multi<Reaction>(statements.join(';\n'), values)
-  return remove ? null : results[1][0] ?? null
+  return remove ? null : (results[1][0] ?? null)
 }

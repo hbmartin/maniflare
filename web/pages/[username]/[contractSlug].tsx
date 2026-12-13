@@ -8,22 +8,20 @@ import { Title } from 'web/components/widgets/title'
 import { withServerApi } from 'web/lib/api/server-api'
 import Custom404 from '../404'
 
-export const getServerSideProps = withServerApi<MaybeAuthedContractParams>(
-  async (ctx, api) => {
-    const contract = await api('get-contract', {
-      slug: String(ctx.params?.contractSlug),
-    })
+export const getServerSideProps = withServerApi<MaybeAuthedContractParams>(async (ctx, api) => {
+  const contract = await api('get-contract', {
+    slug: String(ctx.params?.contractSlug),
+  })
 
-    if (contract.deleted) return { props: { state: 'deleted' } }
+  if (contract.deleted) return { props: { state: 'deleted' } }
 
-    return {
-      props: {
-        state: 'authed',
-        params: removeUndefinedProps(await getContractParams(contract, api)),
-      },
-    }
+  return {
+    props: {
+      state: 'authed',
+      params: removeUndefinedProps(await getContractParams(contract, api)),
+    },
   }
-)
+})
 
 export default function ContractPage(props: MaybeAuthedContractParams) {
   if (props.state === 'deleted') {

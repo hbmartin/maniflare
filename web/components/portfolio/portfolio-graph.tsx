@@ -7,21 +7,19 @@ import { Period } from 'common/period'
 import { PortfolioMetrics } from 'common/portfolio-metrics'
 import { ZoomParams } from '../charts/helpers'
 import { Col } from '../layout/col'
-import { GraphValueType, emptyGraphValues } from './portfolio-value-section'
+import { GraphValueType, emptyGraphValues } from 'web/components/portfolio/portfolio-value-types'
 import { findMinMax } from 'web/lib/util/minMax'
 import { HistoryPoint } from 'common/chart'
 
 export type PortfolioMode = 'balance' | 'investment' | 'all' | 'profit'
 const MANA_COLOR = '#7c3aed'
 
-export const PortfolioTooltip = (props: { date: Date }) => {
+const PortfolioTooltip = (props: { date: Date }) => {
   const d = dayjs(props.date)
   return (
     <Col className="text-xs font-semibold sm:text-sm">
       <div>{d.format('MMM/D/YY')}</div>
-      <div className="text-2xs text-ink-600 font-normal sm:text-xs">
-        {d.format('h:mm A')}
-      </div>
+      <div className="text-2xs text-ink-600 font-normal sm:text-xs">{d.format('h:mm A')}</div>
     </Col>
   )
 }
@@ -60,10 +58,10 @@ export const PortfolioGraph = (props: {
     portfolioFocus === 'all'
       ? networthPoints
       : portfolioFocus === 'balance'
-      ? balancePoints
-      : portfolioFocus === 'investment'
-      ? investmentPoints
-      : profitPoints
+        ? balancePoints
+        : portfolioFocus === 'investment'
+          ? investmentPoints
+          : profitPoints
 
   const { minDate, maxDate, minValue, maxValue } = useMemo(() => {
     const { min: xMin, max: xMax } = findMinMax(data.map((d) => d.x))
@@ -97,9 +95,7 @@ export const PortfolioGraph = (props: {
       yKind={'Ṁ'}
       data={data}
       color={MANA_COLOR}
-      Tooltip={({ x }: { x: number }) => (
-        <PortfolioTooltip date={xScale.invert(x)} />
-      )}
+      Tooltip={({ x }: { x: number }) => <PortfolioTooltip date={xScale.invert(x)} />}
       onMouseOver={(p) => {
         if (portfolioFocus == 'all') {
           updateGraphValues({ net: p ? p.y : null })
@@ -126,10 +122,7 @@ export const PortfolioGraph = (props: {
   )
 }
 
-function usePortfolioPointsFromHistory(
-  portfolioHistory: PortfolioMetrics[],
-  firstProfit: number
-) {
+function usePortfolioPointsFromHistory(portfolioHistory: PortfolioMetrics[], firstProfit: number) {
   return useMemo(() => {
     const profitPoints: HistoryPoint<Partial<PortfolioMetrics>>[] = []
     const investmentPoints: HistoryPoint<Partial<PortfolioMetrics>>[] = []

@@ -1,9 +1,6 @@
 import { APIError, APIHandler } from 'api/helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  getEffectiveCurrentSeason,
-  getSeasonStartAndEnd,
-} from 'shared/supabase/leagues'
+import { getEffectiveCurrentSeason, getSeasonStartAndEnd } from 'shared/supabase/leagues'
 
 export const getSeasonInfo: APIHandler<'get-season-info'> = async (props) => {
   const pg = createSupabaseDirectClient()

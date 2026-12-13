@@ -21,10 +21,7 @@ vi.mock('shared/websockets/helpers', async (importOriginal) => ({
 
 import { sumBy } from 'lodash'
 
-import {
-  addAnswerRefusalMessage,
-  createAnswerCPMM,
-} from 'api/create-answer-cpmm'
+import { addAnswerRefusalMessage, createAnswerCPMM } from 'api/create-answer-cpmm'
 import { AuthedUser } from 'api/helpers/endpoint'
 import { Answer } from 'common/answer'
 import type { ContractFlags } from 'shared/test/contract-flags'
@@ -90,12 +87,9 @@ const market = {
 }
 const cost = getAnswerCostFromLiquidity(1000, 3)
 
-const flags = vi.hoisted(() => ({} as ContractFlags))
+const flags = vi.hoisted(() => ({}) as ContractFlags)
 vi.mock('common/contract', async (importOriginal) =>
-  (await import('shared/test/contract-flags')).settableFlags(
-    await importOriginal(),
-    flags
-  )
+  (await import('shared/test/contract-flags')).settableFlags(await importOriginal(), flags)
 )
 const committedUnits = flags.LP_UNITS_ENABLED
 afterAll(() => {
@@ -103,10 +97,7 @@ afterAll(() => {
 })
 
 let t: TestDatabase
-const setUp = (
-  contract: Record<string, unknown> = {},
-  answers = initialAnswers()
-) => {
+const setUp = (contract: Record<string, unknown> = {}, answers = initialAnswers()) => {
   t = testDatabase()
   vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
   seedMarket(t, { id: 'c1', ...market, ...contract }, answers)
@@ -117,12 +108,7 @@ beforeEach(() => {
   flags.LP_UNITS_ENABLED = false
 })
 
-const order = (
-  id: string,
-  answerId: string,
-  outcome: 'YES' | 'NO',
-  limitProb: number
-) =>
+const order = (id: string, answerId: string, outcome: 'YES' | 'NO', limitProb: number) =>
   t.insert('contract_bets', {
     bet_id: id,
     contract_id: 'c1',
@@ -195,9 +181,7 @@ describeSqlite('createAnswerCPMM', () => {
     ])
     expect(readLiquidity(t, 'c1')[0].shares).toBeUndefined()
     // Announced once it has committed.
-    expect(broadcastNewAnswer).toHaveBeenCalledWith(
-      expect.objectContaining({ id: newAnswerId })
-    )
+    expect(broadcastNewAnswer).toHaveBeenCalledWith(expect.objectContaining({ id: newAnswerId }))
     expect(broadcastUpdatedContract).toHaveBeenCalledWith('public', {
       id: 'c1',
       totalLiquidity: 1000 + cost,
@@ -208,9 +192,7 @@ describeSqlite('createAnswerCPMM', () => {
     flags.LP_UNITS_ENABLED = true
     setUp()
     const { newAnswerId } = await createAnswer()
-    const [provision] = readLiquidity(t, 'c1').filter(
-      (l) => l.answerId === newAnswerId
-    )
+    const [provision] = readLiquidity(t, 'c1').filter((l) => l.answerId === newAnswerId)
     expect(provision).toMatchObject({ userId: 'u1', amount: cost })
     expect(Number.isFinite(provision.shares)).toBe(true)
     expect(balanceOf(t, 'u1')).toBe(1e6 - cost)
@@ -229,9 +211,7 @@ describeSqlite('createAnswerCPMM', () => {
 
     await createAnswer()
 
-    expect(cancelledOrders()).toEqual(
-      ['aYesHigh', 'bYesHigh', 'otherNo', 'otherYes'].sort()
-    )
+    expect(cancelledOrders()).toEqual(['aYesHigh', 'bYesHigh', 'otherNo', 'otherYes'].sort())
     expect(broadcastOrders).toHaveBeenCalledWith(
       expect.arrayContaining(
         ['aYesHigh', 'bYesHigh', 'otherNo', 'otherYes'].map((id) =>
@@ -263,8 +243,7 @@ describeSqlite('createAnswerCPMM', () => {
     setUp({ mechanism: 'cpmm-multi-1' })
     await expect(createAnswer()).rejects.toMatchObject({
       code: 403,
-      message:
-        "Answers can't be added to this market: it uses the older multiple choice pools.",
+      message: "Answers can't be added to this market: it uses the older multiple choice pools.",
     })
     expectNothingWritten()
   })
@@ -299,11 +278,7 @@ describeSqlite('createAnswerCPMM', () => {
   })
 
   it('says how high Other has to be where no one answer holds the price', async () => {
-    setUp({}, [
-      atItsFloor('Brazil', 0, 0.5),
-      atItsFloor('France', 1, 0.495),
-      lowOther(2),
-    ])
+    setUp({}, [atItsFloor('Brazil', 0, 0.5), atItsFloor('France', 1, 0.495), lowOther(2)])
     await expectRefusedWith(
       `Can't add an answer while Other is at 0.5%. It needs about 1.1%: the listed answers can't give up enough of their prices to make room for a new one.`
     )
@@ -381,9 +356,7 @@ describe('addAnswerRefusalMessage', () => {
         57
       )}..." down to about 98.9%.`
     )
-    expect(
-      addAnswerRefusalMessage({ cause: 'other-pool', otherProb: 0.3 }, [])
-    ).toBe(
+    expect(addAnswerRefusalMessage({ cause: 'other-pool', otherProb: 0.3 }, [])).toBe(
       "Can't add an answer: Other's pool holds too few NO shares to be split at its price of 30%."
     )
     expect(addAnswerRefusalMessage({ cause: 'pools' }, [])).toBe(

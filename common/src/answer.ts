@@ -1,5 +1,5 @@
 import { sortBy } from 'lodash'
-import { MultiContract, resolution } from './contract'
+import type { MultiContract, resolution } from './contract'
 
 export type Answer = {
   id: string
@@ -47,7 +47,7 @@ export type Answer = {
 export const MAX_ANSWER_LENGTH = 240
 
 export const MAX_ANSWERS = 100
-export const MAX_INDEPENDENT_ANSWERS = 200
+const MAX_INDEPENDENT_ANSWERS = 200
 
 export const getMaximumAnswers = (shouldAnswersSumToOne: boolean) =>
   shouldAnswersSumToOne ? MAX_ANSWERS : MAX_INDEPENDENT_ANSWERS
@@ -153,16 +153,11 @@ export function getSortedAnswers(
 
 export function getAllResolved(contract: MultiContract, answers: Answer[]) {
   const shouldAnswersSumToOne = getShouldAnswersSumToOne(contract)
-  return (
-    (shouldAnswersSumToOne && !!contract.resolutions) ||
-    answers.every((a) => a.resolution)
-  )
+  return (shouldAnswersSumToOne && !!contract.resolutions) || answers.every((a) => a.resolution)
 }
 
 export function getShouldAnswersSumToOne(contract: MultiContract) {
-  return 'shouldAnswersSumToOne' in contract
-    ? contract.shouldAnswersSumToOne
-    : true
+  return 'shouldAnswersSumToOne' in contract ? contract.shouldAnswersSumToOne : true
 }
 
-export const MAX_DEFAULT_ANSWERS = 20
+const MAX_DEFAULT_ANSWERS = 20

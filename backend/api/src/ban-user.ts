@@ -88,8 +88,7 @@ export const banuser: APIHandler<'ban-user'> = async (props, auth) => {
   } = props
   const pg = createSupabaseDirectClient()
   throwErrorIfNotMod(auth)
-  if ((await getUserRole(pg, userId)) === 'admin')
-    throw new APIError(403, 'Cannot ban admin')
+  if ((await getUserRole(pg, userId)) === 'admin') throw new APIError(403, 'Cannot ban admin')
 
   const user = await getUser(userId)
   if (!user) throw new APIError(404, 'User not found')
@@ -150,14 +149,7 @@ export const banuser: APIHandler<'ban-user'> = async (props, auth) => {
           ? new Date(unbanTimes[typedBanType]!).getTime()
           : undefined
 
-        await createBan(
-          pg,
-          userId,
-          typedBanType,
-          reason || 'No reason provided',
-          auth.uid,
-          endTime
-        )
+        await createBan(pg, userId, typedBanType, reason || 'No reason provided', auth.uid, endTime)
         bannedTypes.push(typedBanType)
       } else {
         // Unban from this specific type
@@ -180,21 +172,13 @@ export const banuser: APIHandler<'ban-user'> = async (props, auth) => {
     // Otherwise, clear it so the frontend can use the new granular ban system
     const activeBans = await getActiveUserBans(pg, userId)
     const blockingBans = activeBans.filter((b) => b.ban_type !== 'modAlert')
-    const hasPermanentPosting = blockingBans.some(
-      (b) => b.ban_type === 'posting' && !b.end_time
-    )
+    const hasPermanentPosting = blockingBans.some((b) => b.ban_type === 'posting' && !b.end_time)
     const hasPermanentMarketControl = blockingBans.some(
       (b) => b.ban_type === 'marketControl' && !b.end_time
     )
-    const hasPermanentTrading = blockingBans.some(
-      (b) => b.ban_type === 'trading' && !b.end_time
-    )
+    const hasPermanentTrading = blockingBans.some((b) => b.ban_type === 'trading' && !b.end_time)
 
-    if (
-      hasPermanentPosting &&
-      hasPermanentMarketControl &&
-      hasPermanentTrading
-    ) {
+    if (hasPermanentPosting && hasPermanentMarketControl && hasPermanentTrading) {
       await updateUser(pg, userId, { isBannedFromPosting: true })
     } else {
       // Clear legacy field - partial/temporary bans are shown via the new system
@@ -227,10 +211,7 @@ export const banuser: APIHandler<'ban-user'> = async (props, auth) => {
         canChangeUsername: FieldVal.delete(),
       } as any)
       log('re-enabling username changes for user', userId)
-    } else if (
-      allowUsernameChange === false &&
-      user.canChangeUsername !== false
-    ) {
+    } else if (allowUsernameChange === false && user.canChangeUsername !== false) {
       await updateUser(pg, userId, { canChangeUsername: false })
       log('restricting username changes for user', userId)
     }

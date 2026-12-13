@@ -30,10 +30,7 @@ export const deleteMe: APIHandler<'me/delete'> = async (body, auth) => {
     })
   } catch (e) {
     if (e instanceof DbError && e.code === '23514')
-      throw new APIError(
-        403,
-        'You are the only Admin. Make another User an Admin first.'
-      )
+      throw new APIError(403, 'You are the only Admin. Make another User an Admin first.')
     throw e
   }
 }

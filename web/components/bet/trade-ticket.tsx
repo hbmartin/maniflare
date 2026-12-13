@@ -2,11 +2,7 @@ import clsx from 'clsx'
 import Link from 'next/link'
 import { ComponentProps, ReactNode } from 'react'
 
-import {
-  contractPath,
-  CPMMMultiContract,
-  CPMMNumericContract,
-} from 'common/contract'
+import { contractPath, CPMMMultiContract, CPMMNumericContract } from 'common/contract'
 import { getAnswerProbability } from 'common/calculate'
 import { formatPercent } from 'common/util/format'
 import { showsSideProbability, versusSideProb } from 'common/versus'
@@ -48,15 +44,8 @@ export function TradeDialog(
 ) {
   const { open, setOpen, ...ticketProps } = props
   return (
-    <TradeModal
-      open={open}
-      setOpen={setOpen}
-      title={props.title ?? props.contract.question}
-    >
-      <TradeTicket
-        {...ticketProps}
-        onBuySuccess={() => setTimeout(() => setOpen(false), 500)}
-      />
+    <TradeModal open={open} setOpen={setOpen} title={props.title ?? props.contract.question}>
+      <TradeTicket {...ticketProps} onBuySuccess={() => setTimeout(() => setOpen(false), 500)} />
     </TradeModal>
   )
 }
@@ -110,9 +99,7 @@ export function TradeTicket(props: TradeTicketProps) {
   const heading = (
     <>
       {above}
-      {question && (
-        <div className="text-ink-600 line-clamp-2 pr-7 text-sm">{question}</div>
-      )}
+      {question && <div className="text-ink-600 line-clamp-2 pr-7 text-sm">{question}</div>}
       <Link
         className="line-clamp-2 pr-7 text-lg font-semibold leading-snug hover:underline"
         href={contractPath(contract)}
@@ -125,15 +112,12 @@ export function TradeTicket(props: TradeTicketProps) {
   )
   // Lists and sports rows can be stale, so the market may have closed since.
   const isClosed =
-    contract.isResolved ||
-    (contract.closeTime != null && contract.closeTime <= Date.now())
+    contract.isResolved || (contract.closeTime != null && contract.closeTime <= Date.now())
   if (isClosed)
     return (
       <Col className="gap-1">
         {heading}
-        <p className="text-ink-600 py-4 text-sm">
-          Trading has closed on this market.
-        </p>
+        <p className="text-ink-600 py-4 text-sm">Trading has closed on this market.</p>
       </Col>
     )
 
@@ -161,17 +145,12 @@ export function TradeTicket(props: TradeTicketProps) {
           <Col className="mb-2 gap-1">
             {heading}
             <Row className="items-baseline justify-between gap-2">
-              <span
-                className="text-ink-500 min-w-0 truncate text-sm"
-                title={label}
-              >
+              <span className="text-ink-500 min-w-0 truncate text-sm" title={label}>
                 {label}
               </span>
               <span className="shrink-0 text-lg font-semibold tabular-nums">
                 {formatPercent(
-                  sideProb
-                    ? versusSideProb(selectedOutcome ?? 'YES', initialProb)
-                    : initialProb
+                  sideProb ? versusSideProb(selectedOutcome ?? 'YES', initialProb) : initialProb
                 )}
               </span>
             </Row>

@@ -77,11 +77,7 @@ export function TradesButton(props: {
           <Tooltip text={tooltipText} placement="bottom" noTap>
             <Row className="relative items-center gap-0.5">
               <FaUser className=" h-2.5 w-2.5" />
-              <TradesNumber
-                contract={contract}
-                answer={answer}
-                className="text-ink-600"
-              />
+              <TradesNumber contract={contract} answer={answer} className="text-ink-600" />
             </Row>
           </Tooltip>
         </button>
@@ -107,16 +103,13 @@ export function TradesNumber(props: {
   const isBounty = contract.outcomeType === 'BOUNTIED_QUESTION'
 
   const { uniqueBettorCount: uniqueTraders } = contract
-  const uniqueAnswerBettorCount = useUniqueBettorCountOnAnswer(
-    contract.id,
-    answer?.id
-  )
+  const uniqueAnswerBettorCount = useUniqueBettorCountOnAnswer(contract.id, answer?.id)
   const uniqueBountyRewardCount = useBountyAwardCount(contract)
   const tradesNumber = isBounty
     ? uniqueBountyRewardCount
     : answer
-    ? uniqueAnswerBettorCount
-    : uniqueTraders || ''
+      ? uniqueAnswerBettorCount
+      : uniqueTraders || ''
   if (shorten) {
     return <div className={className}>{shortenNumber(+tradesNumber)}</div>
   }
@@ -133,18 +126,10 @@ export function TradesModal(props: {
 
   const isPoll = contract.outcomeType === 'POLL'
 
-  const uniqueAnswerBettorCount = useUniqueBettorCountOnAnswer(
-    contract.id,
-    answer?.id
-  )
+  const uniqueAnswerBettorCount = useUniqueBettorCountOnAnswer(contract.id, answer?.id)
 
   return (
-    <Modal
-      open={modalOpen}
-      setOpen={setModalOpen}
-      className={clsx(MODAL_CLASS)}
-      size={'lg'}
-    >
+    <Modal open={modalOpen} setOpen={setModalOpen} className={clsx(MODAL_CLASS)} size={'lg'}>
       {modalOpen && (
         <div className={clsx(SCROLLABLE_MODAL_CLASS, 'scrollbar-hide')}>
           {isPoll ? (
@@ -185,11 +170,7 @@ function VotesModalContent(props: { contract: Contract }) {
           return (
             <UserHovercard userId={voter.id} key={voter.id}>
               <Row className="items-center gap-2">
-                <Avatar
-                  username={voter.username}
-                  avatarUrl={voter.avatarUrl}
-                  size={'sm'}
-                />
+                <Avatar username={voter.username} avatarUrl={voter.avatarUrl} size={'sm'} />
                 <UserLink user={voter} />
               </Row>
             </UserHovercard>
@@ -233,11 +214,7 @@ function BetsModalContent(props: {
             <LoadingIndicator />
           ) : (
             <Col className={'mt-2'}>
-              <BetsTabContent
-                contract={contract}
-                bets={bets}
-                totalBets={bets.length}
-              />
+              <BetsTabContent contract={contract} bets={bets} totalBets={bets.length} />
             </Col>
           ),
         },

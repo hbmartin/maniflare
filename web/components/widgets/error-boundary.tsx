@@ -19,6 +19,6 @@ export class ErrorBoundary extends Component<
   }
 
   render() {
-    return this.state.failed ? this.props.fallback ?? null : this.props.children
+    return this.state.failed ? (this.props.fallback ?? null) : this.props.children
   }
 }

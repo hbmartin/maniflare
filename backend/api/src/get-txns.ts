@@ -3,14 +3,7 @@ import { APIHandler } from 'api/helpers/endpoint'
 import { toPublicTxn } from 'common/public-txn'
 import { isAdmin, type Actor } from 'shared/helpers/auth'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  from,
-  limit,
-  orderBy,
-  renderSql,
-  select,
-  where,
-} from 'shared/supabase/sql-builder'
+import { from, limit, orderBy, renderSql, select, where } from 'shared/supabase/sql-builder'
 
 export const getTxns: APIHandler<'txns'> = async (props, auth) => {
   return await getTxnsMain(props, auth)
@@ -60,10 +53,9 @@ export const getTxnsMain = async (
     category && where('category = ${category}', { category }),
     ignoreCategories && where('category not in ($1:list)', [ignoreCategories]),
     !isAdmin(viewer) &&
-      where(
-        `(from_id = \${uid} or to_id = \${uid} or not ${ON_UNLISTED_MARKET})`,
-        { uid: viewer?.uid ?? '' }
-      ),
+      where(`(from_id = \${uid} or to_id = \${uid} or not ${ON_UNLISTED_MARKET})`, {
+        uid: viewer?.uid ?? '',
+      }),
     orderBy('created_time desc, rowid desc'),
     limit(limitValue, offset)
   )

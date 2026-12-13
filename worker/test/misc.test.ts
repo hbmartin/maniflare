@@ -1,15 +1,7 @@
 import { exports } from 'cloudflare:workers'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
-import {
-  apiCall,
-  captureLogs,
-  json,
-  member,
-  ORIGIN,
-  operatorMember,
-  type Member,
-} from './helpers'
+import { apiCall, captureLogs, json, member, ORIGIN, operatorMember, type Member } from './helpers'
 
 // The editor's helpers through the Worker: uploads to R2 and serving them
 // to members, GIF search and link previews.
@@ -71,18 +63,13 @@ describe('uploads', () => {
       body: form(new Blob([PNG], { type: 'image/png' })),
     })
     url = (await json(res)).url
-    expect(url).toMatch(
-      new RegExp(`^/media/user-images/${alice.id}/[\\w-]+\\.png$`)
-    )
+    expect(url).toMatch(new RegExp(`^/media/user-images/${alice.id}/[\\w-]+\\.png$`))
   })
 
   it('refuses files it would not serve safely, or too big', async () => {
     const upload = (file?: Blob, name?: string) =>
       request('/api/upload', { cookie: alice.cookie, body: form(file, name) })
-    await json(
-      await upload(new Blob(['<svg/>'], { type: 'image/svg+xml' }), 'x.svg'),
-      400
-    )
+    await json(await upload(new Blob(['<svg/>'], { type: 'image/svg+xml' }), 'x.svg'), 400)
     await json(await upload(), 400)
     await json(
       await upload(
@@ -133,20 +120,14 @@ describe('uploads', () => {
     expect(again.status).toBe(304)
 
     await json(await request(url, {}), 401)
-    await json(
-      await request('/media/user-images/x/nope.png', { cookie: alice.cookie }),
-      404
-    )
+    await json(await request('/media/user-images/x/nope.png', { cookie: alice.cookie }), 404)
     await json(
       await request('/media/user-images/%2e%2e/secrets', {
         cookie: alice.cookie,
       }),
       404
     )
-    await json(
-      await request('/media/user-images/%E0%A4%A', { cookie: alice.cookie }),
-      400
-    )
+    await json(await request('/media/user-images/%E0%A4%A', { cookie: alice.cookie }), 400)
   })
 })
 
@@ -210,9 +191,10 @@ describe('editor helpers', () => {
   })
 
   it('says GIF search is off without a Giphy key', async () => {
-    expect(
-      await json(await apiCall(bob, 'searchgiphy', { term: 'cat', limit: 5 }))
-    ).toEqual({ status: 'failure', data: 'Missing GIPHY API key' })
+    expect(await json(await apiCall(bob, 'searchgiphy', { term: 'cat', limit: 5 }))).toEqual({
+      status: 'failure',
+      data: 'Missing GIPHY API key',
+    })
   })
 
   it("reads a page's Open Graph tags for its link card", async () => {
@@ -222,17 +204,13 @@ describe('editor helpers', () => {
       <meta property="og:image" content="/cover.png">
       <meta name="description" content="Tomorrow&#39;s forecast">
       </head><body><p>${'x'.repeat(10_000)}</p></body></html>`
-    const spy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockImplementation(async (input, init) =>
-        String(input instanceof Request ? input.url : input).startsWith(
-          'https://news.example/'
-        )
-          ? new Response(page, {
-              headers: { 'content-type': 'text/html; charset=utf-8' },
-            })
-          : realFetch(input, init)
-      )
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) =>
+      String(input instanceof Request ? input.url : input).startsWith('https://news.example/')
+        ? new Response(page, {
+            headers: { 'content-type': 'text/html; charset=utf-8' },
+          })
+        : realFetch(input, init)
+    )
     try {
       expect(
         await json(
@@ -253,8 +231,7 @@ describe('editor helpers', () => {
 
   it('follows a few redirects to http(s) pages, and reads only so much', async () => {
     const realFetch = globalThis.fetch
-    const head = (title: string, extra = '') =>
-      `<html><head><title>${title}</title>${extra}`
+    const head = (title: string, extra = '') => `<html><head><title>${title}</title>${extra}`
     const pages: Record<string, () => Response> = {
       'https://a.example/': () =>
         new Response(null, {
@@ -263,10 +240,7 @@ describe('editor helpers', () => {
         }),
       'https://b.example/landing': () =>
         new Response(
-          head(
-            'Landed',
-            '<meta property="og:image" content="javascript:alert(1)"></head>'
-          ),
+          head('Landed', '<meta property="og:image" content="javascript:alert(1)"></head>'),
           { headers: { 'content-type': 'text/html' } }
         ),
       'https://c.example/': () =>
@@ -279,23 +253,19 @@ describe('editor helpers', () => {
         new Response(
           new ReadableStream({
             pull(controller) {
-              controller.enqueue(
-                new TextEncoder().encode(head('Endless') + 'x'.repeat(65_536))
-              )
+              controller.enqueue(new TextEncoder().encode(head('Endless') + 'x'.repeat(65_536)))
             },
           }),
           { headers: { 'content-type': 'text/html' } }
         ),
     }
     const fetched: string[] = []
-    const spy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockImplementation(async (input, init) => {
-        const url = String(input instanceof Request ? input.url : input)
-        if (!pages[url]) return realFetch(input, init)
-        fetched.push(url)
-        return pages[url]()
-      })
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input instanceof Request ? input.url : input)
+      if (!pages[url]) return realFetch(input, init)
+      fetched.push(url)
+      return pages[url]()
+    })
     const preview = (url: string) => apiCall(bob, 'fetch-link-preview', { url })
     try {
       expect(await json(await preview('https://a.example/'))).toEqual({
@@ -318,9 +288,6 @@ describe('editor helpers', () => {
   })
 
   it('fails a link preview for something that is not a link', async () => {
-    await json(
-      await apiCall(bob, 'fetch-link-preview', { url: 'not a link' }),
-      500
-    )
+    await json(await apiCall(bob, 'fetch-link-preview', { url: 'not a link' }), 500)
   })
 })

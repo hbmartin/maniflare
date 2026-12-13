@@ -3,9 +3,7 @@ import { DAY_MS } from 'common/util/time'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 
 /** The start (UTC) of the last day the User viewed a market. */
-export const getUserLastActiveTime: APIHandler<
-  'get-user-last-active-time'
-> = async (body) => {
+export const getUserLastActiveTime: APIHandler<'get-user-last-active-time'> = async (body) => {
   const { userId } = body
   const pg = createSupabaseDirectClient()
 

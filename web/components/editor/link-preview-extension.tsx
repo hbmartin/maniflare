@@ -55,12 +55,7 @@ export const LinkPreviewExtension = Node.create<LinkPreviewOptions>({
   },
 
   renderReact(attrs: any) {
-    return (
-      <LinkPreviewNodeView
-        {...attrs}
-        hideCloseButton={this.options.hideCloseButton}
-      />
-    )
+    return <LinkPreviewNodeView {...attrs} hideCloseButton={this.options.hideCloseButton} />
   },
 
   parseHTML() {

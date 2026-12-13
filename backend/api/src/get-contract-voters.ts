@@ -1,17 +1,10 @@
 import { APIError, APIHandler, AuthedUser } from 'api/helpers/endpoint'
-import {
-  displayUserColumns,
-  toDisplayUser,
-  type DisplayUserRow,
-} from 'common/db/display-user'
+import { displayUserColumns, toDisplayUser, type DisplayUserRow } from 'common/db/display-user'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getContract } from 'shared/utils'
 import { PollContract } from 'common/contract'
 
-export const getContractVoters: APIHandler<'get-contract-voters'> = async (
-  props,
-  auth
-) => {
+export const getContractVoters: APIHandler<'get-contract-voters'> = async (props, auth) => {
   const { contractId } = props
   const pg = createSupabaseDirectClient()
   await checkAccess(contractId, auth)
@@ -37,9 +30,10 @@ const checkAccess = async (contractId: string, auth: AuthedUser) => {
     throw new APIError(403, 'You are not allowed to see the voters')
   }
 }
-export const getContractOptionVoters: APIHandler<
-  'get-contract-option-voters'
-> = async (props, auth) => {
+export const getContractOptionVoters: APIHandler<'get-contract-option-voters'> = async (
+  props,
+  auth
+) => {
   const { contractId, optionId } = props
   const pg = createSupabaseDirectClient()
   await checkAccess(contractId, auth)

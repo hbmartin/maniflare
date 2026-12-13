@@ -59,23 +59,14 @@ export const NumericBetPanel = (props: {
   const contract = useLiveContract(props.contract)
   const user = useUser()
   const isCreatorBanned =
-    !!user &&
-    user.id === contract.creatorId &&
-    contract.creatorBannedFromBetting === true
+    !!user && user.id === contract.creatorId && contract.creatorBannedFromBetting === true
   const { answers, min: minimum, max: maximum } = contract
-  const [expectedValue, setExpectedValue] = useState(
-    getNumberExpectedValue(contract)
-  )
+  const [expectedValue, setExpectedValue] = useState(getNumberExpectedValue(contract))
   const [betAmount, setBetAmount] = useState<number | undefined>(10)
   const [range, setRange] = useState<[number, number]>([minimum, maximum])
-  const [debouncedRange, setDebouncedRange] = useState<[number, number]>([
-    minimum,
-    maximum,
-  ])
+  const [debouncedRange, setDebouncedRange] = useState<[number, number]>([minimum, maximum])
   const [debouncedAmount, setDebouncedAmount] = useState(betAmount)
-  const [mode, setMode] = useState<'less than' | 'more than' | undefined>(
-    props.mode
-  )
+  const [mode, setMode] = useState<'less than' | 'more than' | undefined>(props.mode)
   useEffect(() => {
     if (props.mode) changeMode(props.mode)
   }, [props.mode])
@@ -95,14 +86,12 @@ export const NumericBetPanel = (props: {
   const betLabel = showDistribution
     ? `${range[0]} ≤ val < ${range[1]}`
     : mode === 'less than'
-    ? `${capitalize(labels.lower)} than ` +
-      formatNumberExpectedValue(range[1], contract)
-    : mode === 'more than'
-    ? formatNumberExpectedValue(range[0], contract) + ` or ${labels.higher}`
-    : `${range[0]} ≤ val < ${range[1]}`
+      ? `${capitalize(labels.lower)} than ` + formatNumberExpectedValue(range[1], contract)
+      : mode === 'more than'
+        ? formatNumberExpectedValue(range[0], contract) + ` or ${labels.higher}`
+        : `${range[0]} ≤ val < ${range[1]}`
 
-  const modeColor =
-    mode === 'less than' || mode === 'more than' ? 'purple' : 'gray-outline'
+  const modeColor = mode === 'less than' || mode === 'more than' ? 'purple' : 'gray-outline'
 
   const roundToEpsilon = (num: number) => Number(num.toFixed(2))
   const shouldIncludeAnswer = (a: Answer) => {
@@ -160,17 +149,12 @@ export const NumericBetPanel = (props: {
       }, 200),
     []
   )
-  const availableRanges = useMemo(
-    () => answers.map(answerToRange),
-    [answers.length]
-  )
+  const availableRanges = useMemo(() => answers.map(answerToRange), [answers.length])
 
   const onChangeRange = (low: number, high: number) => {
     if (low === high) return
-    const start =
-      minBy(availableRanges, (r) => Math.abs(r[0] - low))?.[0] ?? minimum
-    const end =
-      minBy(availableRanges, (r) => Math.abs(r[1] - high))?.[1] ?? maximum
+    const start = minBy(availableRanges, (r) => Math.abs(r[0] - low))?.[0] ?? minimum
+    const end = minBy(availableRanges, (r) => Math.abs(r[1] - high))?.[1] ?? maximum
     const range = [start, end]
     setRange([
       roundToEpsilon(start),
@@ -208,39 +192,29 @@ export const NumericBetPanel = (props: {
         potentialExpectedValue: expectedValue,
         potentialContractState: contract,
       }
-    const { newBetResults, updatedAnswers, otherBetResults } =
-      calculateCpmmMultiArbitrageYesBets(
-        answers,
-        answersToBuy,
-        betAmount,
-        undefined,
-        unfilledBets,
-        balanceByUserId,
-        contract.collectedFees,
-        // The preview must price with the same arb the backend will use.
-        contract.mechanism
-      )
+    const { newBetResults, updatedAnswers, otherBetResults } = calculateCpmmMultiArbitrageYesBets(
+      answers,
+      answersToBuy,
+      betAmount,
+      undefined,
+      unfilledBets,
+      balanceByUserId,
+      contract.collectedFees,
+      // The preview must price with the same arb the backend will use.
+      contract.mechanism
+    )
     const fees = [...newBetResults, ...otherBetResults].reduce(
       (acc, r) => addObjects(acc, r.totalFees),
       noFees
     )
-    const potentialPayout = sumBy(
-      first(newBetResults)?.takers ?? [],
-      (taker) => taker.shares
-    )
-    const currentReturn = betAmount
-      ? (potentialPayout - betAmount) / betAmount
-      : 0
+    const potentialPayout = sumBy(first(newBetResults)?.takers ?? [], (taker) => taker.shares)
+    const currentReturn = betAmount ? (potentialPayout - betAmount) / betAmount : 0
     const currentReturnPercent = formatPercent(currentReturn)
     const potentialContractState = {
       ...contract,
-      answers: answers.map(
-        (a) => find(updatedAnswers, (update) => update.id === a.id) ?? a
-      ),
+      answers: answers.map((a) => find(updatedAnswers, (update) => update.id === a.id) ?? a),
     }
-    const potentialExpectedValue = getNumberExpectedValue(
-      potentialContractState
-    )
+    const potentialExpectedValue = getNumberExpectedValue(potentialContractState)
     // console.log('potentialPayout', potentialPayout)
 
     return {
@@ -250,14 +224,7 @@ export const NumericBetPanel = (props: {
       potentialContractState,
       fees,
     }
-  }, [
-    debouncedAmount,
-    stringifiedAnswers,
-    unfilledBets,
-    balanceByUserId,
-    debouncedRange,
-    mode,
-  ])
+  }, [debouncedAmount, stringifiedAnswers, unfilledBets, balanceByUserId, debouncedRange, mode])
   const step = getPrecision(minimum, maximum, answers.length)
 
   return (
@@ -278,33 +245,19 @@ export const NumericBetPanel = (props: {
           <Row className={'gap-4'}>
             <Row className={'gap-1'}>
               <svg width="20" height="20" viewBox="0 0 120 120">
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="50"
-                  fill={NUMERIC_GRAPH_COLOR}
-                  opacity={0.7}
-                />
+                <circle cx="60" cy="60" r="50" fill={NUMERIC_GRAPH_COLOR} opacity={0.7} />
               </svg>
               <span className={'text-ink-500 text-sm'}>Before purchase</span>
             </Row>
             <Row className={'gap-1'}>
               <svg width="20" height="20" viewBox="0 0 120 120">
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="50"
-                  fill={NEW_GRAPH_COLOR}
-                  opacity={0.7}
-                />
+                <circle cx="60" cy="60" r="50" fill={NEW_GRAPH_COLOR} opacity={0.7} />
               </svg>
               <span className={'text-ink-500 text-sm'}>After purchase</span>
             </Row>
           </Row>
           <Col className={'mb-2 gap-2'}>
-            <SizedContainer
-              className={clsx('h-[150px] w-full pb-3 pr-6 sm:h-[200px]')}
-            >
+            <SizedContainer className={clsx('h-[150px] w-full pb-3 pr-6 sm:h-[200px]')}>
               {(w, h) => (
                 <NumberDistributionChart
                   newColor={NEW_GRAPH_COLOR}
@@ -350,10 +303,7 @@ export const NumericBetPanel = (props: {
         </Row>
       ) : (
         <Col
-          className={clsx(
-            'mt-2 gap-4 rounded-md px-3 py-2',
-            'bg-purple-50 dark:bg-purple-900/30'
-          )}
+          className={clsx('mt-2 gap-4 rounded-md px-3 py-2', 'bg-purple-50 dark:bg-purple-900/30')}
         >
           <Row className={'justify-between'}>
             <span className={'ml-1 text-xl'}>{betLabel}</span>
@@ -380,10 +330,7 @@ export const NumericBetPanel = (props: {
               )}
             </Row>
           </Row>
-          <QuickBetAmountsRow
-            onAmountChange={updateBetAmount}
-            betAmount={betAmount}
-          />
+          <QuickBetAmountsRow onAmountChange={updateBetAmount} betAmount={betAmount} />
           <Row className={' flex-wrap gap-2'}>
             <BuyAmountInput
               parentClassName={isAdvancedTrader ? '' : '!w-64'}
@@ -399,9 +346,7 @@ export const NumericBetPanel = (props: {
               <Row className={'gap-1'}>
                 <span className={'text-ink-700'}>To win:</span>
                 <MoneyDisplay amount={potentialPayout} />
-                <span className="text-green-500">
-                  {'+' + currentReturnPercent}
-                </span>
+                <span className="text-green-500">{'+' + currentReturnPercent}</span>
               </Row>
               <Row className={'gap-1'}>
                 <span className={'text-ink-700'}>New expected value:</span>
@@ -426,8 +371,7 @@ export const NumericBetPanel = (props: {
           </Row>
           {fees && (
             <div className="text-ink-700 mt-1 text-sm">
-              Fees{' '}
-              <FeeDisplay amount={betAmount} totalFees={getFeeTotal(fees)} />
+              Fees <FeeDisplay amount={betAmount} totalFees={getFeeTotal(fees)} />
             </div>
           )}
         </Col>
@@ -445,20 +389,9 @@ export const NumberDistributionChart = (props: {
   newColor: string
   shadedRanges?: [number, number][]
 }) => {
-  const {
-    contract,
-    shadedRanges,
-    newColor,
-    range,
-    updatedContract,
-    width,
-    height,
-  } = props
+  const { contract, shadedRanges, newColor, range, updatedContract, width, height } = props
   const { min, max } = contract
-  const data = useMemo(
-    () => getExpectedValuesArray(contract),
-    [contract.answers]
-  )
+  const data = useMemo(() => getExpectedValuesArray(contract), [contract.answers])
   const otherData = useMemo(
     () => (updatedContract ? getExpectedValuesArray(updatedContract) : []),
     [updatedContract?.answers]
@@ -467,10 +400,7 @@ export const NumberDistributionChart = (props: {
   const otherMaxY = Math.max(...otherData.map((d) => d.y))
   const xScale = scaleLinear([min, max], [0, width])
   const yScale = scaleLinear([0, Math.min(maxY + 0.05, 1)], [height, 0])
-  const otherYScale = scaleLinear(
-    [0, Math.min(otherMaxY + 0.05, 1)],
-    [height, 0]
-  )
+  const otherYScale = scaleLinear([0, Math.min(otherMaxY + 0.05, 1)], [height, 0])
 
   return (
     <DoubleDistributionChart

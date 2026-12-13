@@ -23,10 +23,7 @@ import { shortFormatNumber } from 'common/util/format'
 import { removeEmojis } from 'common/util/string'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
-import {
-  ContractStatusLabel,
-  VisibilityIcon,
-} from 'web/components/contract/contracts-table'
+import { ContractStatusLabel, VisibilityIcon } from 'web/components/contract/contract-status-label'
 import { YourMetricsFooter } from 'web/components/contract/feed-contract-card'
 import { useSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
 import { usePrivateUser } from 'web/hooks/use-user'
@@ -82,15 +79,11 @@ export const ActivityCard = memo(function ActivityCard(props: {
 
   // Separate comments and group replies
   const commentItems = items.filter(
-    (item): item is Extract<ActivityItem, { type: 'comment' }> =>
-      item.type === 'comment'
+    (item): item is Extract<ActivityItem, { type: 'comment' }> => item.type === 'comment'
   )
   const comments = commentItems.map((item) => item.data)
   const replies = comments.filter((c) => !!c.replyToCommentId)
-  const repliesByParentId = groupBy(
-    orderBy(replies, 'createdTime', 'asc'),
-    'replyToCommentId'
-  )
+  const repliesByParentId = groupBy(orderBy(replies, 'createdTime', 'asc'), 'replyToCommentId')
 
   // Filter items to show (exclude replies from main list)
   const displayItems = orderBy(
@@ -143,9 +136,7 @@ export const ActivityCard = memo(function ActivityCard(props: {
                   name: contract.creatorName,
                   username: contract.creatorUsername,
                 }}
-                className={
-                  'w-full max-w-[10rem] text-ellipsis sm:max-w-[12rem]'
-                }
+                className={'w-full max-w-[10rem] text-ellipsis sm:max-w-[12rem]'}
               />
             </Row>
           </UserHovercard>
@@ -165,42 +156,27 @@ export const ActivityCard = memo(function ActivityCard(props: {
             trackClick()
           }}
         >
-          <VisibilityIcon contract={contract} />{' '}
-          {removeEmojis(contract.question)}
+          <VisibilityIcon contract={contract} /> {removeEmojis(contract.question)}
         </Link>
 
         {/* Probability and bet buttons for binary markets */}
         {contract.outcomeType === 'BINARY' && (
           <Row className="items-center justify-between">
-            <ContractStatusLabel
-              className="text-lg font-bold"
-              contract={contract}
-              chanceLabel
-            />
-            {!contract.isResolved &&
-              contract.closeTime &&
-              contract.closeTime > Date.now() && (
-                <div className="stop-prop">
-                  <BetButton
-                    contract={contract as BinaryContract}
-                    user={user}
-                    className="h-min"
-                  />
-                </div>
-              )}
+            <ContractStatusLabel className="text-lg font-bold" contract={contract} chanceLabel />
+            {!contract.isResolved && contract.closeTime && contract.closeTime > Date.now() && (
+              <div className="stop-prop">
+                <BetButton contract={contract as BinaryContract} user={user} className="h-min" />
+              </div>
+            )}
           </Row>
         )}
 
         {/* Answer bars for multiple choice markets */}
-        {contract.outcomeType === 'MULTIPLE_CHOICE' &&
-          isMultiCpmm(contract) && (
-            <div className="stop-prop mt-2">
-              <SimpleAnswerBars
-                contract={contract as CPMMMultiContract}
-                maxAnswers={5}
-              />
-            </div>
-          )}
+        {contract.outcomeType === 'MULTIPLE_CHOICE' && isMultiCpmm(contract) && (
+          <div className="stop-prop mt-2">
+            <SimpleAnswerBars contract={contract as CPMMMultiContract} maxAnswers={5} />
+          </div>
+        )}
 
         {/* Poll options */}
         {contract.outcomeType === 'POLL' && (
@@ -212,29 +188,18 @@ export const ActivityCard = memo(function ActivityCard(props: {
         {/* Numeric markets - show Lower/Higher buttons */}
         {contract.outcomeType === 'NUMBER' && (
           <Row className="mt-2 items-center justify-between">
-            <ContractStatusLabel
-              className="text-lg font-bold"
-              contract={contract}
-            />
-            {!contract.isResolved &&
-              contract.closeTime &&
-              contract.closeTime > Date.now() && (
-                <div className="stop-prop">
-                  <NumericBetButton
-                    contract={contract as CPMMNumericContract}
-                    user={user}
-                  />
-                </div>
-              )}
+            <ContractStatusLabel className="text-lg font-bold" contract={contract} />
+            {!contract.isResolved && contract.closeTime && contract.closeTime > Date.now() && (
+              <div className="stop-prop">
+                <NumericBetButton contract={contract as CPMMNumericContract} user={user} />
+              </div>
+            )}
           </Row>
         )}
       </Col>
 
       {/* Bottom action row */}
-      <Row
-        className="justify-between pb-2 pt-2"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <Row className="justify-between pb-2 pt-2" onClick={(e) => e.stopPropagation()}>
         <BottomRowButtonWrapper>
           <TradesButton contract={contract} className={'h-full'} />
         </BottomRowButtonWrapper>
@@ -283,25 +248,13 @@ export const ActivityCard = memo(function ActivityCard(props: {
         <div className="space-y-1">
           {displayItems.slice(0, 4).map((item) => {
             if (item.type === 'bet') {
-              return (
-                <BetLog
-                  key={`${item.id}-bet`}
-                  contract={contract}
-                  bet={item.data}
-                />
-              )
+              return <BetLog key={`${item.id}-bet`} contract={contract} bet={item.data} />
             } else if (item.type === 'market') {
-              return (
-                <MarketCreatedLog
-                  key={`${item.id}-market`}
-                  contract={item.data}
-                />
-              )
+              return <MarketCreatedLog key={`${item.id}-market`} contract={item.data} />
             } else if (item.type === 'comment') {
               const comment = item.data
               const childReplies = repliesByParentId[comment.id] ?? []
-              const hiddenRepliesCount =
-                (comment.totalReplies ?? 0) - childReplies.length
+              const hiddenRepliesCount = (comment.totalReplies ?? 0) - childReplies.length
 
               return (
                 <div key={`${comment.id}-comment`}>
@@ -354,15 +307,7 @@ export const ActivityCard = memo(function ActivityCard(props: {
 
 const BetLog = memo(function BetLog(props: { bet: Bet; contract: Contract }) {
   const { bet, contract } = props
-  const {
-    amount,
-    outcome,
-    createdTime,
-    answerId,
-    userId,
-    probBefore,
-    probAfter,
-  } = bet
+  const { amount, outcome, createdTime, answerId, userId, probBefore, probAfter } = bet
   const bettor = useDisplayUserById(userId)
 
   const bought = amount >= 0 ? 'bought' : 'sold'
@@ -387,17 +332,13 @@ const BetLog = memo(function BetLog(props: { bet: Bet; contract: Contract }) {
       </UserHovercard>
       <Col className="min-w-0 gap-0.5">
         <Row className="flex-wrap items-baseline gap-x-1.5 text-sm">
-          <span className="text-ink-900 font-semibold">
-            {bettor?.name ?? 'Someone'}
-          </span>
+          <span className="text-ink-900 font-semibold">{bettor?.name ?? 'Someone'}</span>
           <span className="text-ink-500">{bought}</span>
           <span className="text-ink-700 font-semibold">
             <MoneyDisplay amount={absAmount} />
           </span>
           {answer && <span className="text-ink-700">{answer.text}</span>}
-          <span
-            className={outcome === 'YES' ? 'text-teal-500' : 'text-scarlet-500'}
-          >
+          <span className={outcome === 'YES' ? 'text-teal-500' : 'text-scarlet-500'}>
             {outcome}
           </span>
         </Row>
@@ -411,30 +352,20 @@ const BetLog = memo(function BetLog(props: { bet: Bet; contract: Contract }) {
               <span className="text-ink-900 font-semibold">{toProb}</span>
             </span>
           )}
-          <RelativeTimestamp
-            time={createdTime}
-            shortened
-            className="text-ink-400"
-          />
+          <RelativeTimestamp time={createdTime} shortened className="text-ink-400" />
         </Row>
       </Col>
     </Row>
   )
 })
 
-const MarketCreatedLog = memo(function MarketCreatedLog(props: {
-  contract: Contract
-}) {
+const MarketCreatedLog = memo(function MarketCreatedLog(props: { contract: Contract }) {
   const { createdTime } = props.contract
 
   return (
     <Row className="text-ink-500 items-center gap-1.5 py-1 text-sm">
       <span>Created</span>
-      <RelativeTimestamp
-        time={createdTime}
-        shortened
-        className="text-ink-400"
-      />
+      <RelativeTimestamp time={createdTime} shortened className="text-ink-400" />
     </Row>
   )
 })
@@ -448,15 +379,8 @@ const CommentLog = memo(function CommentLog(props: {
   hiddenReplies?: number
 }) {
   const { comment, privateUser, user, router, isReply } = props
-  const {
-    userName,
-    content,
-    userId,
-    userUsername,
-    userAvatarUrl,
-    createdTime,
-    contractSlug,
-  } = comment
+  const { userName, content, userId, userUsername, userAvatarUrl, createdTime, contractSlug } =
+    comment
 
   const commenter = useDisplayUserById(userId)
 
@@ -488,25 +412,14 @@ const CommentLog = memo(function CommentLog(props: {
         </UserHovercard>
         <Col className="min-w-0 flex-1 gap-0.5">
           <Row className="flex-wrap items-baseline gap-x-1.5 text-sm">
-            <span className="text-ink-900 font-semibold">
-              {commenter?.name ?? userName}
-            </span>
-            <span className="text-ink-500">
-              {isReply ? 'replied' : 'commented'}
-            </span>
-            <RelativeTimestamp
-              time={createdTime}
-              shortened
-              className="text-ink-400 text-xs"
-            />
+            <span className="text-ink-900 font-semibold">{commenter?.name ?? userName}</span>
+            <span className="text-ink-500">{isReply ? 'replied' : 'commented'}</span>
+            <RelativeTimestamp time={createdTime} shortened className="text-ink-400 text-xs" />
           </Row>
           <div className="text-ink-600 line-clamp-2 text-sm">
             <Content size="sm" content={content} />
           </div>
-          <Row
-            className="items-center justify-end"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <Row className="items-center justify-end" onClick={(e) => e.stopPropagation()}>
             <LikeAndDislikeComment
               comment={comment}
               trackingLocation={'unified-feed'}
@@ -522,9 +435,5 @@ const CommentLog = memo(function CommentLog(props: {
 
 // Ensures correct spacing between buttons
 const BottomRowButtonWrapper = (props: { children: React.ReactNode }) => {
-  return (
-    <Row className="basis-10 justify-start whitespace-nowrap">
-      {props.children}
-    </Row>
-  )
+  return <Row className="basis-10 justify-start whitespace-nowrap">{props.children}</Row>
 }

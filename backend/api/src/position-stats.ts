@@ -5,9 +5,7 @@ import type { APIHandler } from './helpers/endpoint'
 // Counts and rankings of the positions on a market, for its positions table
 // and leaderboard.
 
-export const getPositionCounts: APIHandler<
-  'market/:id/position-counts'
-> = async ({ id }) => {
+export const getPositionCounts: APIHandler<'market/:id/position-counts'> = async ({ id }) => {
   const rows = await createSupabaseDirectClient().manyOrNone<{
     answer_id: string | null
     market_total: number
@@ -51,10 +49,7 @@ export const getPositionCounts: APIHandler<
   }
 }
 
-export const getProfitRank: APIHandler<'market/:id/profit-rank'> = async ({
-  id,
-  profit,
-}) => {
+export const getProfitRank: APIHandler<'market/:id/profit-rank'> = async ({ id, profit }) => {
   const { rank } = await createSupabaseDirectClient().one<{ rank: number }>(
     `select count(*) + 1 as rank from user_contract_metrics
      where contract_id = $1 and answer_id is null and profit > $2`,
@@ -63,9 +58,11 @@ export const getProfitRank: APIHandler<'market/:id/profit-rank'> = async ({
   return { rank }
 }
 
-export const getVersusPositions: APIHandler<
-  'market/:id/versus-positions'
-> = async ({ id, mainAnswerId, otherAnswerId }) => {
+export const getVersusPositions: APIHandler<'market/:id/versus-positions'> = async ({
+  id,
+  mainAnswerId,
+  otherAnswerId,
+}) => {
   const rows = await createSupabaseDirectClient().manyOrNone(
     `select user_id, answer_id, total_shares_yes, total_shares_no
      from user_contract_metrics

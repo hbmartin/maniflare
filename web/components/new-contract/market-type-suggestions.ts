@@ -28,9 +28,7 @@ export function suggestMarketType(
     answers.length > 0 &&
     addAnswersMode === 'DISABLED'
   ) {
-    const hasOtherAnswer = answers.some(
-      (answer) => answer.toLowerCase().trim() === 'other'
-    )
+    const hasOtherAnswer = answers.some((answer) => answer.toLowerCase().trim() === 'other')
 
     if (hasOtherAnswer) {
       return {
@@ -63,10 +61,7 @@ export function suggestMarketType(
     / release date/,
   ]
 
-  if (
-    currentType !== 'DATE' &&
-    datePatterns.some((pattern) => pattern.test(lowerQuestion))
-  ) {
+  if (currentType !== 'DATE' && datePatterns.some((pattern) => pattern.test(lowerQuestion))) {
     return {
       suggestedType: 'DATE',
       reason: 'This question asks about a specific date or time',
@@ -115,13 +110,11 @@ export function suggestMarketType(
   ]
 
   const hasMultipleOptions =
-    (lowerQuestion.match(/ or /g) || []).length >= 2 ||
-    /\b(a|b|c|d)\)/.test(lowerQuestion)
+    (lowerQuestion.match(/ or /g) || []).length >= 2 || /\b(a|b|c|d)\)/.test(lowerQuestion)
 
   if (
     currentType === 'BINARY' &&
-    (hasMultipleOptions ||
-      multipleChoiceIndicators.some((pattern) => pattern.test(lowerQuestion)))
+    (hasMultipleOptions || multipleChoiceIndicators.some((pattern) => pattern.test(lowerQuestion)))
   ) {
     return {
       suggestedType: 'MULTIPLE_CHOICE',
@@ -140,10 +133,7 @@ export function suggestMarketType(
     /^vote for/,
   ]
 
-  if (
-    currentType !== 'POLL' &&
-    pollPatterns.some((pattern) => pattern.test(lowerQuestion))
-  ) {
+  if (currentType !== 'POLL' && pollPatterns.some((pattern) => pattern.test(lowerQuestion))) {
     return {
       suggestedType: 'POLL',
       reason: 'This question asks for opinions or preferences',

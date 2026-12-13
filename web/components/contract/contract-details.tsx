@@ -44,11 +44,7 @@ export function AuthorInfo(props: {
   return (
     <Row className="grow flex-wrap items-center gap-4">
       <UserHovercard userId={creatorId} className="flex items-center gap-2">
-        <Avatar
-          username={creatorUsername}
-          avatarUrl={creatorAvatarUrl}
-          size={'xs'}
-        />
+        <Avatar username={creatorUsername} avatarUrl={creatorAvatarUrl} size={'xs'} />
 
         <UserLink
           user={{
@@ -122,9 +118,7 @@ export function CloseDate(props: {
   const isSameYear = dayJsCloseTime.isSame(dayJsNow, 'year')
   const isSameDay = dayJsCloseTime.isSame(dayJsNow, 'day')
   const isSoon = dayJsCloseTime.diff(dayJsNow, 'month') < 4
-  const almostForeverTime = dayjs(contract.createdTime).add(
-    dayjs.duration(900, 'year')
-  )
+  const almostForeverTime = dayjs(contract.createdTime).add(dayjs.duration(900, 'year'))
   const neverCloses =
     !closeTime ||
     (NO_CLOSE_TIME_TYPES.includes(contract.outcomeType) &&
@@ -133,10 +127,7 @@ export function CloseDate(props: {
   return (
     <>
       <Row
-        className={clsx(
-          'group items-center gap-1',
-          editable ? 'cursor-pointer' : ''
-        )}
+        className={clsx('group items-center gap-1', editable ? 'cursor-pointer' : '')}
         onClick={() => editable && setIsEditingCloseTime(true)}
       >
         {neverCloses ? (
@@ -157,8 +148,8 @@ export function CloseDate(props: {
               {isSameDay
                 ? fromNow(closeTime)
                 : isSameYear || isSoon
-                ? dayJsCloseTime.format('MMM D')
-                : dayJsCloseTime.format('YYYY')}
+                  ? dayJsCloseTime.format('MMM D')
+                  : dayJsCloseTime.format('YYYY')}
             </DateTimeTooltip>
           )
         )}
@@ -194,16 +185,12 @@ export const EditCloseTimeModal = (props: {
   const dayJsCloseTime = dayjs(closeTime)
   const dayJsNow = dayjs()
 
-  const [closeDate, setCloseDate] = useState(
-    closeTime && dayJsCloseTime.format('YYYY-MM-DD')
-  )
+  const [closeDate, setCloseDate] = useState(closeTime && dayJsCloseTime.format('YYYY-MM-DD'))
   const [closeHoursMinutes, setCloseHoursMinutes] = useState(
     closeTime && dayJsCloseTime.format('HH:mm')
   )
 
-  let newCloseTime = closeDate
-    ? dayjs(`${closeDate}T${closeHoursMinutes}`).valueOf()
-    : undefined
+  let newCloseTime = closeDate ? dayjs(`${closeDate}T${closeHoursMinutes}`).valueOf() : undefined
 
   const isPoll = contract.outcomeType === 'POLL'
   const timezone = getLocalTimezoneShort()
@@ -307,22 +294,14 @@ export const EditCloseTimeModal = (props: {
         <div className="border-ink-200 bg-canvas-50 border-t px-6 py-4">
           <Row className="items-center justify-between">
             {isCurrentlyOpen ? (
-              <Button
-                size="xs"
-                color="red-outline"
-                onClick={() => onSave(Date.now())}
-              >
+              <Button size="xs" color="red-outline" onClick={() => onSave(Date.now())}>
                 <MdLockClock className="mr-1.5 h-4 w-4" />
                 Close now
               </Button>
             ) : (
               <div />
             )}
-            <Button
-              color="indigo"
-              onClick={() => onSave()}
-              disabled={!hasChanges}
-            >
+            <Button color="indigo" onClick={() => onSave()} disabled={!hasChanges}>
               Save changes
             </Button>
           </Row>

@@ -61,14 +61,10 @@ export function AmountInput(
 
   const parse = allowFloat ? parseFloat : parseInt
 
-  const bannedChars = new RegExp(
-    `[^\\d${allowFloat && '.'}${allowNegative && '-'}]`,
-    'g'
-  )
+  const bannedChars = new RegExp(`[^\\d${allowFloat && '.'}${allowNegative && '-'}]`, 'g')
 
   useEffect(() => {
-    if (amount !== parse(amountString))
-      setAmountString(formatAmountString(amount))
+    if (amount !== parse(amountString)) setAmountString(formatAmountString(amount))
   }, [amount])
 
   const onAmountChange = (str: string) => {
@@ -83,9 +79,7 @@ export function AmountInput(
 
   return (
     <Col className={clsx('relative', className)}>
-      <Row
-        className={clsx('relative', disableClearButton ? 'w-full' : 'w-fit')}
-      >
+      <Row className={clsx('relative', disableClearButton ? 'w-full' : 'w-fit')}>
         <Input
           {...rest}
           aria-label={ariaLabel ?? 'Bet amount'}
@@ -133,9 +127,7 @@ export function AmountInput(
             )}
       </Row>
       {label && (
-        <span className="text-ink-400 absolute top-1/2 my-auto ml-2 -translate-y-1/2">
-          {label}
-        </span>
+        <span className="text-ink-400 absolute top-1/2 my-auto ml-2 -translate-y-1/2">{label}</span>
       )}
     </Col>
   )
@@ -203,15 +195,9 @@ export function BuyAmountInput(props: {
       setError('Insufficient balance')
     } else if (amount !== undefined) {
       if (minimumAmount != undefined && amount < minimumAmount) {
-        setError(
-          'Minimum amount: ' +
-            formatWithToken({ amount: minimumAmount, token: token })
-        )
+        setError('Minimum amount: ' + formatWithToken({ amount: minimumAmount, token: token }))
       } else if (maximumAmount != undefined && amount > maximumAmount) {
-        setError(
-          'Maximum amount: ' +
-            formatWithToken({ amount: maximumAmount, token: token })
-        )
+        setError('Maximum amount: ' + formatWithToken({ amount: maximumAmount, token: token }))
       } else {
         setError(undefined)
       }
@@ -221,8 +207,7 @@ export function BuyAmountInput(props: {
   }, [amount, user, minimumAmount, maximumAmount, disregardUserBalance, token])
 
   const portfolio = useCurrentPortfolio(user?.id)
-  const hasLotsOfMoney =
-    !!portfolio && portfolio.balance + portfolio.investmentValue > 10000
+  const hasLotsOfMoney = !!portfolio && portfolio.balance + portfolio.investmentValue > 10000
 
   const amountWithDefault = amount ?? 0
 
@@ -232,38 +217,25 @@ export function BuyAmountInput(props: {
     else if (amountWithDefault < increment) onChange(increment)
     else onChange(newAmount)
   }
-  const useSmallIncrements =
-    quickButtonAmountSize === 'small' || !hasLotsOfMoney
+  const useSmallIncrements = quickButtonAmountSize === 'small' || !hasLotsOfMoney
   const useLargeIncrements = quickButtonAmountSize === 'large'
 
   const incrementValues = [50, 250, 1000].map((v) =>
     useSmallIncrements ? v / 5 : useLargeIncrements ? v * 10 : v
   )
 
-  const values = buildArray(
-    -incrementValues[0],
-    incrementValues[0],
-    incrementValues[1]
-  )
+  const values = buildArray(-incrementValues[0], incrementValues[0], incrementValues[1])
   const incrementButtonsClassName =
     'hover:bg-ink-200 bg-canvas-100 rounded-md px-2 sm:px-3 py-1.5 text-sm'
   return (
     <>
       <Col className={clsx('relative w-full max-w-[350px]', parentClassName)}>
         <LiveRegion
-          message={
-            amount == undefined
-              ? ''
-              : `${fieldLabel} ${formatWithToken({ amount, token })}`
-          }
+          message={amount == undefined ? '' : `${fieldLabel} ${formatWithToken({ amount, token })}`}
         />
         <AmountInput
           className={className}
-          inputClassName={clsx(
-            'w-full !text-xl',
-            compact ? 'h-12' : 'h-[60px]',
-            inputClassName
-          )}
+          inputClassName={clsx('w-full !text-xl', compact ? 'h-12' : 'h-[60px]', inputClassName)}
           label={<ManaCoin />}
           amount={amount}
           onChangeAmount={onChange}
@@ -275,12 +247,7 @@ export function BuyAmountInput(props: {
           ariaLabel={fieldLabel}
         />
         {!disableQuickButtons && (
-          <Row
-            className={clsx(
-              'absolute right-2 gap-1.5 sm:gap-2',
-              compact ? 'top-2' : 'top-3.5'
-            )}
-          >
+          <Row className={clsx('absolute right-2 gap-1.5 sm:gap-2', compact ? 'top-2' : 'top-3.5')}>
             {values.map((v) => (
               <button
                 type="button"

@@ -257,9 +257,7 @@ export const toLiquidityWithdrawalPreview = (
         ok: false,
         code: plan.code,
         message: plan.message,
-        ...(plan.mostWithdrawable !== undefined
-          ? { mostWithdrawable: plan.mostWithdrawable }
-          : {}),
+        ...(plan.mostWithdrawable !== undefined ? { mostWithdrawable: plan.mostWithdrawable } : {}),
       }
 
 export type LiquidityWithdrawalProvider = {
@@ -355,11 +353,10 @@ export type LiquidityWithdrawalPlan = {
 }
 
 // The switches as committed (contract.ts), read when called.
-export const getCommittedLiquidityWithdrawalSwitches =
-  (): LiquidityWithdrawalSwitches => ({
-    lpUnitsEnabled: LP_UNITS_ENABLED,
-    linkedPoolWithdrawalEnabled: LINKED_MULTI_POOL_WITHDRAWAL_ENABLED,
-  })
+export const getCommittedLiquidityWithdrawalSwitches = (): LiquidityWithdrawalSwitches => ({
+  lpUnitsEnabled: LP_UNITS_ENABLED,
+  linkedPoolWithdrawalEnabled: LINKED_MULTI_POOL_WITHDRAWAL_ENABLED,
+})
 
 // A multiple choice market whose answers sum to one, on cpmm-multi-2. Its
 // providers are paid out of every answer's pool and every pending subsidy
@@ -367,9 +364,7 @@ export const getCommittedLiquidityWithdrawalSwitches =
 // taken out of pending liquidity comes out of what every outcome pays them
 // by the same amount, as it does on a binary market, and so does mana taken
 // out of the pools by removeCpmmMulti2SumToOneLiquidity.
-const isLinkedMultiCpmm2 = (
-  contract: Contract
-): contract is CPMMMultiContract =>
+const isLinkedMultiCpmm2 = (contract: Contract): contract is CPMMMultiContract =>
   isMultiCpmm(contract) &&
   contract.mechanism === 'cpmm-multi-2' &&
   contract.outcomeType === 'MULTIPLE_CHOICE' &&
@@ -391,25 +386,20 @@ const refusal: Refuse = (code, message, status = 403) => ({
 // Whole cents of an amount, rounded down. The amount can be the double just
 // under a whole number of cents (1.15 is 1.1499999999999999), which a plain
 // floor of amount × 100 would take a cent off.
-const toCents = (amount: number) =>
-  Math.floor(amount * 100 * (1 + 1e-12) + 1e-9)
+const toCents = (amount: number) => Math.floor(amount * 100 * (1 + 1e-12) + 1e-9)
 const cents = (amount: number) => toCents(amount) / 100
 
 // A market, or an amount, past LIQUIDITY_MAGNITUDE_LIMIT.
 const tooLarge = (): LiquidityWithdrawalRefusal => ({
   ...refusal(
     'too-large',
-    `This market's liquidity is too large to withdraw from exactly: ${atMost(
-      0
-    )}`
+    `This market's liquidity is too large to withdraw from exactly: ${atMost(0)}`
   ),
   mostWithdrawable: 0,
 })
 
 const atMost = (most: number) =>
-  `at most ${formatMoneyWithDecimals(
-    most
-  )} can be withdrawn from this market now`
+  `at most ${formatMoneyWithDecimals(most)} can be withdrawn from this market now`
 
 // Taking `amount` out of the pools, holding every price: the pools after,
 // or which of their limits stops it. On a market that keeps LP shares
@@ -429,11 +419,7 @@ const removeFromPools = (
   | { after?: undefined; check: LiquidityWithdrawalCheck; error: string } => {
   let after: LiquidityPools
   if (pools.kind === 'binary') {
-    const { newPool, newP, error } = removeCpmmLiquidity(
-      pools.pool,
-      pools.p,
-      amount
-    )
+    const { newPool, newP, error } = removeCpmmLiquidity(pools.pool, pools.p, amount)
     if (
       error ||
       !Number.isFinite(newPool.YES) ||
@@ -468,17 +454,15 @@ const removeFromPools = (
   return { after }
 }
 
-const removalRefusal = (
-  error: string
-): { check: LiquidityWithdrawalCheck; error: string } => {
+const removalRefusal = (error: string): { check: LiquidityWithdrawalCheck; error: string } => {
   const check: LiquidityWithdrawalCheck =
     error === 'Remaining liquidity too low'
       ? 'floor'
       : error === 'Remaining liquidity too low at these prices'
-      ? 'band'
-      : error === 'Withdrawing this would move a price'
-      ? 'price'
-      : 'pools'
+        ? 'band'
+        : error === 'Withdrawing this would move a price'
+          ? 'price'
+          : 'pools'
   return { check, error }
 }
 
@@ -489,15 +473,12 @@ const getWorstCasePayout = (pools: LiquidityPools) =>
     : getCpmmMulti2SumToOneWorstPayout(pools.answers)
 
 // The most the pools would give up, by their own limits.
-const getPoolLimit = (
-  pools: LiquidityPools,
-  linkedPoolWithdrawalEnabled: boolean
-) =>
+const getPoolLimit = (pools: LiquidityPools, linkedPoolWithdrawalEnabled: boolean) =>
   pools.kind === 'binary'
     ? maximumRemovableLiquidity(pools.pool)
     : linkedPoolWithdrawalEnabled
-    ? getCpmmMulti2SumToOneRemovalLimit(pools.answers)
-    : 0
+      ? getCpmmMulti2SumToOneRemovalLimit(pools.answers)
+      : 0
 
 // Halving from the largest double's cents down to one takes about 1,024
 // steps; ordinary amounts take 20 to 40.
@@ -514,10 +495,7 @@ const CENTS_SEARCH_STEPS = 1100
 // Past 2^53 cents (Ṁ90 trillion) a double can't hold every cent: the gap
 // between two neighbours can be 2 cents with no double between them, so the
 // search stops there, at the lower one, which passes. Exported for its tests.
-export const largestThatFits = (
-  upper: number,
-  fits: (amount: number) => boolean
-) => {
+export const largestThatFits = (upper: number, fits: (amount: number) => boolean) => {
   const top = toCents(upper)
   if (!(Number.isFinite(top) && top > 0)) return 0
   const passes = (c: number) => c > 0 && fits(c / 100)
@@ -611,12 +589,8 @@ export function getLiquidityWithdrawalPlan(
   if (userId !== contract.creatorId)
     return refusal('not-permitted', 'You are not the creator of this market')
 
-  const asked =
-    'amount' in request ? request.amount : request.allPendingThenPoolsDownTo
-  if (
-    !Number.isFinite(asked) ||
-    ('amount' in request ? !(asked > 0) : !(asked >= 0))
-  )
+  const asked = 'amount' in request ? request.amount : request.allPendingThenPoolsDownTo
+  if (!Number.isFinite(asked) || ('amount' in request ? !(asked > 0) : !(asked >= 0)))
     return refusal(
       'invalid-request',
       'amount' in request
@@ -628,24 +602,13 @@ export function getLiquidityWithdrawalPlan(
   // Pending liquidity is kept as an exact decimal and read back as a float,
   // so taking all of what was read can leave a residue of a few 1e-15
   // either way. Anything that small counts as none.
-  for (const stored of [
-    market.buckets.market,
-    ...Object.values(market.buckets.answers),
-  ])
+  for (const stored of [market.buckets.market, ...Object.values(market.buckets.answers)])
     if (!Number.isFinite(stored) || stored < -1e-9)
-      return refusal(
-        'invalid-pending',
-        `This market's pending liquidity is ${stored}`,
-        500
-      )
+      return refusal('invalid-pending', `This market's pending liquidity is ${stored}`, 500)
 
   // Past LIQUIDITY_MAGNITUDE_LIMIT a double's rounding of a pool side, a
   // balance or a credit can move mana.
-  if (
-    !isWithinLiquidityMagnitude(market.pools, market.buckets, liquidities, [
-      asked,
-    ])
-  )
+  if (!isWithinLiquidityMagnitude(market.pools, market.buckets, liquidities, [asked]))
     return tooLarge()
 
   const args = { state, request, switches, pools: market.pools, linked }
@@ -679,9 +642,7 @@ const getSettlementBounds = (
       ? Math.max(pools.pool.YES, pools.pool.NO)
       : getCpmmMulti2SumToOneMaxPayout(pools.answers)) + totalPending
   const settlementScale =
-    maxPayout +
-    getLiquidityProvidersNetTotal(state.liquidities) +
-    (state.largestPosition ?? 0)
+    maxPayout + getLiquidityProvidersNetTotal(state.liquidities) + (state.largestPosition ?? 0)
   return { maxPayout, settlementScale }
 }
 
@@ -709,9 +670,7 @@ const planByShares = (
   )
   const inBuckets = new Set(split.flatMap((b) => b.rows.map((r) => r.id)))
   const saidElsewhere = mapValues(rowsByUser, (rows) =>
-    rows
-      .filter((l) => hasOwnPending(l) && !inBuckets.has(l.id))
-      .map((l) => l.pending ?? 0)
+    rows.filter((l) => hasOwnPending(l) && !inBuckets.has(l.id)).map((l) => l.pending ?? 0)
   )
   // Each provider's net less all of their own pending, exactly: what they
   // have in the pools, at cost. A cancellation refunds each provider their
@@ -719,10 +678,7 @@ const planByShares = (
   // pending, which is still to come back to them. (Below 0 only for a
   // provider who had taken out more than they put in before they added.)
   const netLessPending = mapValues(rowsByUser, (rows, id) =>
-    exactDecimalSum([
-      ...rows.map((l) => l.amount),
-      ...saidPending[id].map((x) => -x),
-    ])
+    exactDecimalSum([...rows.map((l) => l.amount), ...saidPending[id].map((x) => -x)])
   )
   const worstBefore = getWorstCasePayout(pools)
   const snapshot: LiquidityWithdrawalSnapshot = {
@@ -742,20 +698,11 @@ const planByShares = (
   // that a bucket holds: a row whose bucket a scheduler from before LP
   // shares emptied is no stake in the market, and nor is being the first
   // provider where nobody holds any shares (who resolution would pay).
-  const fundedPending = split.some((b) =>
-    b.rows.some((r) => r.userId === userId && r.own > 0)
-  )
+  const fundedPending = split.some((b) => b.rows.some((r) => r.userId === userId && r.own > 0))
   if (!((sharesByUser[userId] ?? 0) > 0) && !fundedPending)
-    return refuse(
-      'no-liquidity',
-      "You don't have any liquidity in this market to withdraw"
-    )
+    return refuse('no-liquidity', "You don't have any liquidity in this market to withdraw")
 
-  const { maxPayout, settlementScale } = getSettlementBounds(
-    state,
-    pools,
-    totalPending
-  )
+  const { maxPayout, settlementScale } = getSettlementBounds(state, pools, totalPending)
   // A market whose providers could be credited amounts too large for a
   // double to hold the bound gives nothing back.
   // The bound counts the providers' own trading positions, which only the
@@ -765,9 +712,7 @@ const planByShares = (
     return {
       ...refuse(
         'settlement',
-        `This market's payouts are too large to withdraw from exactly: ${atMost(
-          0
-        )}`
+        `This market's payouts are too large to withdraw from exactly: ${atMost(0)}`
       ),
       mostWithdrawable: 0,
     }
@@ -798,9 +743,7 @@ const planByShares = (
         let after = all ? 0 : row.pending - off
         for (
           let i = 0;
-          i < 8 &&
-          after > 0 &&
-          exactDecimalSum([row.pending, -returned, -after]) < 0;
+          i < 8 && after > 0 && exactDecimalSum([row.pending, -returned, -after]) < 0;
           i++
         )
           after *= 1 - Number.EPSILON
@@ -830,8 +773,7 @@ const planByShares = (
       // The pools have to be able to give what was asked of them, whatever
       // the caps below then leave in.
       const removal = removeFromPools(pools, poolAsked, true)
-      if (removal.check)
-        return { ok: false, code: removal.check, reason: removal.error }
+      if (removal.check) return { ok: false, code: removal.check, reason: removal.error }
     }
     if (bySharesAsked > 0 && !isPositive(poolValue))
       return {
@@ -843,8 +785,7 @@ const planByShares = (
     // 3. Each provider's part by LP shares, capped at their net less all of
     // their own pending.
     const ids = Object.keys(rowsByUser).sort()
-    const burnFraction =
-      bySharesAsked > 0 ? Math.min(1, bySharesAsked / poolValue) : 0
+    const burnFraction = bySharesAsked > 0 ? Math.min(1, bySharesAsked / poolValue) : 0
     const returnedByUser: { [id: string]: number[] } = {}
     const leftByUser: { [id: string]: number[] } = {}
     for (const { rows } of taken)
@@ -876,8 +817,7 @@ const planByShares = (
       // a hair less.
       let credit = NaN
       for (const step of NET_ROUNDING_STEPS) {
-        const candidate =
-          step === 0 ? own + wanted : (own + wanted) * (1 - step)
+        const candidate = step === 0 ? own + wanted : (own + wanted) * (1 - step)
         if (keepsNet(id, candidate)) {
           credit = candidate
           break
@@ -890,8 +830,7 @@ const planByShares = (
           status: 500,
           reason: `Liquidity provider ${id}'s pending liquidity can't be returned within what they have put into this market`,
         }
-      const byShares =
-        credit === own + wanted ? wanted : Math.max(0, credit - own)
+      const byShares = credit === own + wanted ? wanted : Math.max(0, credit - own)
       const sharesBefore = sharesByUser[id] ?? 0
       const capped = byShares < entitled
       // The LP shares their part is worth: the same fraction of everyone's
@@ -900,8 +839,8 @@ const planByShares = (
       const sharesBurned = !(byShares > 0)
         ? 0
         : capped
-        ? Math.min(sharesBefore, (byShares * shares) / poolValue)
-        : sharesBefore * burnFraction
+          ? Math.min(sharesBefore, (byShares * shares) / poolValue)
+          : sharesBefore * burnFraction
       parts.push({
         userId: id,
         credit,
@@ -921,9 +860,7 @@ const planByShares = (
         code: 'no-value',
         reason: "This market's liquidity can't be split between its providers",
       }
-    const providers = parts
-      .filter((p) => p.paid)
-      .map(({ paid: _, ...provider }) => provider)
+    const providers = parts.filter((p) => p.paid).map(({ paid: _, ...provider }) => provider)
     const capped = parts
       .filter((p) => p.capped)
       .map(({ userId, entitled, byShares }) => ({
@@ -934,9 +871,7 @@ const planByShares = (
 
     // 4. What the caps hold back stays in the market: in the pools first,
     // then as joint pending liquidity.
-    const heldBack = exactSum(
-      parts.filter((p) => p.capped).map((p) => p.entitled - p.byShares)
-    )
+    const heldBack = exactSum(parts.filter((p) => p.capped).map((p) => p.entitled - p.byShares))
     const poolAmount = heldBack >= poolAsked ? 0 : poolAsked - heldBack
     const jointHeld = heldBack > poolAsked ? heldBack - poolAsked : 0
     const heldBackDetail: LiquidityWithdrawalHeldBack = {
@@ -952,10 +887,7 @@ const planByShares = (
           excess: Math.max(0, exactSum([p.entitled, -p.byShares])),
           sharesBefore: p.sharesBefore,
           sharesBurned: p.sharesBurned,
-          sharesKept: Math.max(
-            0,
-            exactSum([p.sharesBefore * burnFraction, -p.sharesBurned])
-          ),
+          sharesKept: Math.max(0, exactSum([p.sharesBefore * burnFraction, -p.sharesBurned])),
         })),
     }
     const amountBeforeCaps = exactSum([
@@ -985,8 +917,7 @@ const planByShares = (
     let poolsAfter = pools
     if (poolAmount > 0) {
       const removal = removeFromPools(pools, poolAmount, true)
-      if (removal.check)
-        return { ok: false, code: removal.check, reason: removal.error }
+      if (removal.check) return { ok: false, code: removal.check, reason: removal.error }
       poolsAfter = removal.after
     }
 
@@ -1001,9 +932,7 @@ const planByShares = (
             : 'Nothing can be withdrawn from this market now',
       }
     // The credits are what leaves the buckets and the pools.
-    const pendingTaken = exactSum(
-      buckets.flatMap((b) => [b.ownTaken, b.jointTaken])
-    )
+    const pendingTaken = exactSum(buckets.flatMap((b) => [b.ownTaken, b.jointTaken]))
     if (
       !(
         Math.abs(exactSum([amountPlanned, -pendingTaken, -poolAmount])) <=
@@ -1037,9 +966,7 @@ const planByShares = (
         .map((r) => ({
           id: r.id,
           userId: r.userId,
-          ...(bucket.answerId === undefined
-            ? {}
-            : { answerId: bucket.answerId }),
+          ...(bucket.answerId === undefined ? {} : { answerId: bucket.answerId }),
           before: r.before,
           after: r.after,
           taken: r.taken,
@@ -1073,15 +1000,13 @@ const planByShares = (
             : {}),
           ...(poolAmount > 0 && poolsAfter.kind === 'linked'
             ? {
-                answers: Object.entries(poolsAfter.answers).map(
-                  ([id, { pool, p }]) => ({
-                    id,
-                    poolYes: pool.YES,
-                    poolNo: pool.NO,
-                    p,
-                    prob: getCpmmProbability(pool, p),
-                  })
-                ),
+                answers: Object.entries(poolsAfter.answers).map(([id, { pool, p }]) => ({
+                  id,
+                  poolYes: pool.YES,
+                  poolNo: pool.NO,
+                  p,
+                  prob: getCpmmProbability(pool, p),
+                })),
               }
             : {}),
         },
@@ -1113,17 +1038,11 @@ const planByShares = (
   // Ṁ123.456 is 123.456), and otherwise the most to the cent; within the
   // limit, as an amount asked for is.
   const poolLimit = getPoolLimit(pools, switches.linkedPoolWithdrawalEnabled)
-  const upper = Math.min(
-    exactSum([totalPending, poolLimit]),
-    LIQUIDITY_MAGNITUDE_LIMIT
-  )
+  const upper = Math.min(exactSum([totalPending, poolLimit]), LIQUIDITY_MAGNITUDE_LIMIT)
   const most = fits(upper) ? upper : largestThatFits(upper, fits)
   const overMost = (amount: number) => amount > most
   const overMostRefusal = () =>
-    refuse(
-      'over-most',
-      `Some amounts under this one can't be withdrawn exactly: ${atMost(most)}`
-    )
+    refuse('over-most', `Some amounts under this one can't be withdrawn exactly: ${atMost(most)}`)
   const capsOf = (capped: LiquidityWithdrawalPlan['capped']) =>
     capped.map((p) => ({ check: 'net' as const, userId: p.userId }))
 
@@ -1137,12 +1056,10 @@ const planByShares = (
         ...refuse(
           result.code,
           result.code === 'linked-pools'
-            ? `${result.reason}, which is ${formatMoneyWithDecimals(
-                cents(totalPending)
-              )}`
+            ? `${result.reason}, which is ${formatMoneyWithDecimals(cents(totalPending))}`
             : NAMES_THE_MOST.includes(result.code)
-            ? `${result.reason}: ${atMost(most)}`
-            : result.reason,
+              ? `${result.reason}: ${atMost(most)}`
+              : result.reason,
           result.status
         ),
         mostWithdrawable: most,
@@ -1161,12 +1078,9 @@ const planByShares = (
   // payout of the target, or as near it as the checks allow.
   const target = request.allPendingThenPoolsDownTo
   const fraction = totalPending > 0 ? 1 : 0
-  const wanted = Number.isFinite(worstBefore)
-    ? Math.max(0, exactSum([worstBefore, -target]))
-    : 0
+  const wanted = Number.isFinite(worstBefore) ? Math.max(0, exactSum([worstBefore, -target])) : 0
   const amountAsked = exactSum([totalPending, wanted])
-  if (!(amountAsked <= LIQUIDITY_MAGNITUDE_LIMIT))
-    return { ...tooLarge(), snapshot }
+  if (!(amountAsked <= LIQUIDITY_MAGNITUDE_LIMIT)) return { ...tooLarge(), snapshot }
   const binds: LiquidityWithdrawalPlan['binds'] = []
   let poolAsked = wanted
   let result = evaluate(fraction, poolAsked)
@@ -1175,11 +1089,8 @@ const planByShares = (
     // The most of what was wanted that the pools give with all pending
     // liquidity out.
     const poolUpper = Math.min(wanted, poolLimit)
-    const poolFits = (amount: number) =>
-      amount > 0 && evaluate(fraction, amount).ok
-    poolAsked = poolFits(poolUpper)
-      ? poolUpper
-      : largestThatFits(poolUpper, poolFits)
+    const poolFits = (amount: number) => amount > 0 && evaluate(fraction, amount).ok
+    poolAsked = poolFits(poolUpper) ? poolUpper : largestThatFits(poolUpper, poolFits)
     result = evaluate(fraction, poolAsked)
   }
   // No more than the most named: down to it, where the plan would go above.
@@ -1211,12 +1122,7 @@ const planByShares = (
   }
 }
 
-type PlanFrame =
-  | 'ok'
-  | 'snapshot'
-  | 'amountAsked'
-  | 'mostWithdrawable'
-  | 'binds'
+type PlanFrame = 'ok' | 'snapshot' | 'amountAsked' | 'mostWithdrawable' | 'binds'
 
 // How far the rows a withdrawal writes move any provider's share of the
 // pools from where it should be, as resolution will work the shares out
@@ -1261,9 +1167,7 @@ export function getLiquidityWithdrawalShareShift(
   )
   const before = getCpmmLiquidityPoolWeights(liquidities)
   const after = getCpmmLiquidityPoolWeights([...liquidities, ...written])
-  const cappedIds = new Set(
-    providers.filter((p) => p.capped).map((p) => p.userId)
-  )
+  const cappedIds = new Set(providers.filter((p) => p.capped).map((p) => p.userId))
   const ids = Object.keys({ ...before, ...after })
   let shift = 0
   const compare = (now: number, expected: number) => {
@@ -1283,10 +1187,7 @@ export function getLiquidityWithdrawalShareShift(
   const freeBefore = exactSum(free.map((id) => before[id] ?? 0))
   const freeAfter = exactSum(free.map((id) => after[id] ?? 0))
   for (const id of free)
-    compare(
-      after[id] ?? 0,
-      freeBefore > 0 ? ((before[id] ?? 0) * freeAfter) / freeBefore : 0
-    )
+    compare(after[id] ?? 0, freeBefore > 0 ? ((before[id] ?? 0) * freeAfter) / freeBefore : 0)
   // The providers at their cap: the shares they hold once they have burned
   // what they were paid is worth, over the shares everyone then holds.
   const paid = exactSum(providers.map((p) => p.byShares))
@@ -1335,10 +1236,7 @@ const planBeforeShares = (
     snapshot,
   })
   if (!weights[userId])
-    return refuse(
-      'no-liquidity',
-      "You don't have any liquidity in this market to withdraw"
-    )
+    return refuse('no-liquidity', "You don't have any liquidity in this market to withdraw")
   const { maxPayout } = getSettlementBounds(state, pools, totalPending)
 
   const evaluate = (
@@ -1369,8 +1267,7 @@ const planBeforeShares = (
           )}`,
         }
       const removal = removeFromPools(pools, takeFromPool, false)
-      if (removal.check)
-        return { ok: false, code: removal.check, reason: removal.error }
+      if (removal.check) return { ok: false, code: removal.check, reason: removal.error }
       poolsAfter = removal.after
     }
     const credits = getLiquidityWithdrawalShares(liquidities, amount)
@@ -1434,9 +1331,7 @@ const planBeforeShares = (
         heldBack: { total: 0, inPools: 0, inPending: 0, providers: [] },
         after: {
           subsidyPool: emptied ? 0 : pending - takeFromPending,
-          answerSubsidyPools: Object.fromEntries(
-            split.slice(1).map((b) => [b.answerId, b.total])
-          ),
+          answerSubsidyPools: Object.fromEntries(split.slice(1).map((b) => [b.answerId, b.total])),
           ...(takeFromPool > 0 && poolsAfter.kind === 'binary'
             ? { pool: poolsAfter.pool, p: poolsAfter.p }
             : {}),
@@ -1453,15 +1348,13 @@ const planBeforeShares = (
   const mostWithdrawable = () =>
     largestThatFits(
       Math.min(pending + poolLimit, netTotal, LIQUIDITY_MAGNITUDE_LIMIT),
-      (amount) =>
-        amount > 0 && amount <= LIQUIDITY_MAGNITUDE_LIMIT && evaluate(amount).ok
+      (amount) => amount > 0 && amount <= LIQUIDITY_MAGNITUDE_LIMIT && evaluate(amount).ok
     )
 
   if ('amount' in request) {
     const result = evaluate(request.amount)
     const most = mostWithdrawable()
-    if (!result.ok)
-      return { ...refuse(result.code, result.reason), mostWithdrawable: most }
+    if (!result.ok) return { ...refuse(result.code, result.reason), mostWithdrawable: most }
     return {
       ok: true,
       snapshot,

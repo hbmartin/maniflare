@@ -20,10 +20,7 @@ import { api } from 'web/lib/api/api'
 // Undefined outside one: an icon there counts for itself.
 const UnseenCountContext = createContext<number | undefined>(undefined)
 
-export function NotificationsIcon(props: {
-  className?: string
-  solid?: boolean
-}) {
+export function NotificationsIcon(props: { className?: string; solid?: boolean }) {
   const privateUser = usePrivateUser()
   const sharedCount = useContext(UnseenCountContext)
   const { className, solid } = props

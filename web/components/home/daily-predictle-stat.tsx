@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import clsx from 'clsx'
 import { useEffect, useState } from 'react'
-import { dailyStatsClass } from 'web/components/home/daily-stats'
+import { dailyStatsClass } from 'web/components/home/daily-stat-style'
 import { track } from 'web/lib/service/analytics'
 import { Col } from '../layout/col'
 import { getPersistentLocalState } from 'web/hooks/use-persistent-local-state'
@@ -48,8 +48,7 @@ export const DailyPredictleStat = (props: { className?: string }) => {
 
       // Server result takes priority over localStorage
       if (serverResult?.hasResult && serverResult.result) {
-        const attemptCount =
-          serverResult.result.gameState?.attempts?.[0]?.feedback?.length ?? 0
+        const attemptCount = serverResult.result.gameState?.attempts?.[0]?.feedback?.length ?? 0
         setGameStatus({
           completed: true,
           won: serverResult.result.won,
@@ -86,16 +85,8 @@ export const DailyPredictleStat = (props: { className?: string }) => {
   const { completed, won, attempts } = gameStatus
 
   return (
-    <Link
-      prefetch={false}
-      href="/predictle"
-      onClick={() => track('click daily predictle button')}
-    >
-      <Col
-        className={clsx(
-          className ?? clsx(dailyStatsClass, 'relative items-center')
-        )}
-      >
+    <Link prefetch={false} href="/predictle" onClick={() => track('click daily predictle button')}>
+      <Col className={clsx(className ?? clsx(dailyStatsClass, 'relative items-center'))}>
         <div className="whitespace-nowrap">
           {completed ? (
             won ? (
@@ -104,11 +95,7 @@ export const DailyPredictleStat = (props: { className?: string }) => {
               '❌'
             )
           ) : (
-            <img
-              src="/predictle-logo.png"
-              alt="Predictle"
-              className="h-6 w-6"
-            />
+            <img src="/predictle-logo.png" alt="Predictle" className="h-6 w-6" />
           )}
         </div>
         <div className="text-ink-600 text-xs">Predictle</div>

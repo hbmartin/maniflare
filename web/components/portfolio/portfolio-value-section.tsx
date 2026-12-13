@@ -13,7 +13,7 @@ import { Y_AXIS_MARGIN, useZoom } from '../charts/helpers'
 import { TimeRangePicker } from '../charts/time-range-picker'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
-import { ColorType } from '../widgets/choices-toggle-group'
+import { ChoiceToggleColor } from '../widgets/choices-toggle-group'
 import { TokenNumber } from '../widgets/token-number'
 import { PortfolioGraphNumber } from './portfolio-graph-number'
 import { PortfolioGraph, PortfolioMode } from './portfolio-graph'
@@ -22,209 +22,177 @@ import { filterDefined } from 'common/util/array'
 import { DailyLeagueStat } from '../home/daily-league-stat'
 import { DailyLoan } from '../home/daily-loan'
 import { useUser } from 'web/hooks/use-user'
+import {
+  GraphValueType,
+  PortfolioValueType,
+  emptyGraphValues,
+} from 'web/components/portfolio/portfolio-value-types'
 
-export type GraphValueType = {
-  net?: number | null
-  balance?: number | null
-  invested?: number | null
-  profit?: number | null
-}
+export const PortfolioValueSection = memo(function PortfolioValueSection(props: {
+  user: User
+  defaultTimePeriod: Period
+  portfolio?: LivePortfolioMetrics
+  graphContainerClassName?: string
+  size?: 'sm' | 'md'
+}) {
+  const { user, defaultTimePeriod, portfolio, graphContainerClassName, size = 'md' } = props
+  const [currentTimePeriod, setCurrentTimePeriod] = useState<Period>(defaultTimePeriod)
 
-export type PortfolioValueType = Required<GraphValueType>
+  const portfolioHistory = usePortfolioHistory(user.id, currentTimePeriod)
 
-export const emptyGraphValues = {
-  net: undefined,
-  balance: undefined,
-  invested: undefined,
-  profit: undefined,
-}
+  const [portfolioFocus, setPortfolioFocus] = useState<PortfolioMode>('all')
 
-export const PortfolioValueSection = memo(
-  function PortfolioValueSection(props: {
-    user: User
-    defaultTimePeriod: Period
-    portfolio?: LivePortfolioMetrics
-    graphContainerClassName?: string
-    size?: 'sm' | 'md'
-  }) {
-    const {
-      user,
-      defaultTimePeriod,
-      portfolio,
-      graphContainerClassName,
-      size = 'md',
-    } = props
-    const [currentTimePeriod, setCurrentTimePeriod] =
-      useState<Period>(defaultTimePeriod)
+  const [graphValues, setGraphValues] = useState<GraphValueType>(emptyGraphValues)
 
-    const portfolioHistory = usePortfolioHistory(user.id, currentTimePeriod)
-
-    const [portfolioFocus, setPortfolioFocus] = useState<PortfolioMode>('all')
-
-    const [graphValues, setGraphValues] =
-      useState<GraphValueType>(emptyGraphValues)
-
-    function updateGraphValues(newGraphValues: Partial<GraphValueType>): void {
-      setGraphValues((prevGraphValues: GraphValueType) => {
-        const updatedValues: GraphValueType = { ...prevGraphValues }
-        Object.keys(newGraphValues).forEach((key) => {
-          const value = newGraphValues[key as keyof GraphValueType]
-          if (value === undefined) {
-            updatedValues[key as keyof GraphValueType] = undefined
-          } else {
-            updatedValues[key as keyof GraphValueType] = value as NonNullable<
-              GraphValueType[keyof GraphValueType]
-            >
-          }
-        })
-        return updatedValues
+  function updateGraphValues(newGraphValues: Partial<GraphValueType>): void {
+    setGraphValues((prevGraphValues: GraphValueType) => {
+      const updatedValues: GraphValueType = { ...prevGraphValues }
+      Object.keys(newGraphValues).forEach((key) => {
+        const value = newGraphValues[key as keyof GraphValueType]
+        if (value === undefined) {
+          updatedValues[key as keyof GraphValueType] = undefined
+        } else {
+          updatedValues[key as keyof GraphValueType] = value as NonNullable<
+            GraphValueType[keyof GraphValueType]
+          >
+        }
       })
-    }
-
-    const updatedPortfolioHistory = useMemo(
-      () =>
-        sortBy(
-          filterDefined([...(portfolioHistory ?? []), portfolio]),
-          (p) => p.timestamp
-        ),
-      [portfolioHistory, portfolio]
-    )
-    const lastPortfolioMetrics = last(updatedPortfolioHistory)
-
-    const zoomParams = useZoom()
-
-    const setTimePeriod = (period: Period) => {
-      if (period === 'allTime') {
-        zoomParams.rescale(null)
-      } else {
-        const time = periodDurations[period]
-        const end = Date.now()
-        const start = end - time
-        zoomParams.rescaleBetween(start, end)
-      }
-      setCurrentTimePeriod(period)
-    }
-
-    const isMobile = useIsMobile()
-
-    function onSetPortfolioFocus(mode: PortfolioMode) {
-      setPortfolioFocus(mode)
-      updateGraphValues(emptyGraphValues)
-    }
-
-    function noHistoryGraphElement(_width: number, height: number) {
-      if (portfolioHistory) {
-        return (
-          <Col className={'text-ink-500 mt-2'}>
-            <Row className={'gap-2'}>
-              <span>No portfolio history, yet.</span>
-            </Row>
-          </Col>
-        )
-      }
-      return (
-        <div
-          style={{
-            height: `${height - 40}px`,
-            margin: '20px 70px 20px 10px',
-          }}
-        >
-          <PlaceholderGraph className="text-ink-400 h-full w-full animate-pulse" />
-        </div>
-      )
-    }
-
-    if (!portfolioHistory || !lastPortfolioMetrics) {
-      return (
-        <TwombaPortfolioValueSkeleton
-          userId={user.id}
-          hideSwitcher={true}
-          currentTimePeriod={currentTimePeriod}
-          setCurrentTimePeriod={setCurrentTimePeriod}
-          className={clsx(
-            portfolioHistory ? 'h-8' : '',
-            graphContainerClassName
-          )}
-          portfolioGraphElement={noHistoryGraphElement}
-          disabled={true}
-          size={size}
-          portfolioFocus={portfolioFocus}
-          setPortfolioFocus={onSetPortfolioFocus}
-          graphValues={graphValues}
-        />
-      )
-    }
-
-    const { balance, investmentValue } = lastPortfolioMetrics
-
-    const first = portfolioHistory?.[0]
-
-    const { firstProfit, totalValue, calculatedProfit } = getPortfolioValues({
-      first: first
-        ? {
-            balance: first.balance,
-            investmentValue: first.investmentValue,
-            totalDeposits: first.totalDeposits,
-          }
-        : undefined,
-      last: {
-        balance: lastPortfolioMetrics.balance,
-        investmentValue: lastPortfolioMetrics.investmentValue,
-        totalDeposits: lastPortfolioMetrics.totalDeposits,
-      },
+      return updatedValues
     })
+  }
 
-    const profit =
-      currentTimePeriod === 'daily' && portfolio
-        ? portfolio.dailyProfit
-        : calculatedProfit
+  const updatedPortfolioHistory = useMemo(
+    () => sortBy(filterDefined([...(portfolioHistory ?? []), portfolio]), (p) => p.timestamp),
+    [portfolioHistory, portfolio]
+  )
+  const lastPortfolioMetrics = last(updatedPortfolioHistory)
 
-    const portfolioValues = {
-      balance,
-      invested: investmentValue,
-      profit,
-      net: totalValue,
+  const zoomParams = useZoom()
+
+  const setTimePeriod = (period: Period) => {
+    if (period === 'allTime') {
+      zoomParams.rescale(null)
+    } else {
+      const time = periodDurations[period]
+      const end = Date.now()
+      const start = end - time
+      zoomParams.rescaleBetween(start, end)
     }
+    setCurrentTimePeriod(period)
+  }
 
+  const isMobile = useIsMobile()
+
+  function onSetPortfolioFocus(mode: PortfolioMode) {
+    setPortfolioFocus(mode)
+    updateGraphValues(emptyGraphValues)
+  }
+
+  function noHistoryGraphElement(_width: number, height: number) {
+    if (portfolioHistory) {
+      return (
+        <Col className={'text-ink-500 mt-2'}>
+          <Row className={'gap-2'}>
+            <span>No portfolio history, yet.</span>
+          </Row>
+        </Col>
+      )
+    }
+    return (
+      <div
+        style={{
+          height: `${height - 40}px`,
+          margin: '20px 70px 20px 10px',
+        }}
+      >
+        <PlaceholderGraph className="text-ink-400 h-full w-full animate-pulse" />
+      </div>
+    )
+  }
+
+  if (!portfolioHistory || !lastPortfolioMetrics) {
     return (
       <TwombaPortfolioValueSkeleton
         userId={user.id}
+        hideSwitcher={true}
         currentTimePeriod={currentTimePeriod}
-        setCurrentTimePeriod={setTimePeriod}
+        setCurrentTimePeriod={setCurrentTimePeriod}
+        className={clsx(portfolioHistory ? 'h-8' : '', graphContainerClassName)}
+        portfolioGraphElement={noHistoryGraphElement}
+        disabled={true}
+        size={size}
         portfolioFocus={portfolioFocus}
         setPortfolioFocus={onSetPortfolioFocus}
-        portfolioGraphElement={(width, height) => (
-          <PortfolioGraph
-            duration={currentTimePeriod}
-            portfolioHistory={updatedPortfolioHistory}
-            width={width}
-            height={height}
-            zoomParams={zoomParams}
-            hideXAxis={currentTimePeriod !== 'allTime' && isMobile}
-            firstProfit={firstProfit}
-            updateGraphValues={updateGraphValues}
-            portfolioFocus={portfolioFocus}
-            setPortfolioFocus={onSetPortfolioFocus}
-          />
-        )}
-        className={clsx(graphContainerClassName, !isMobile && 'mb-4')}
-        size={size}
-        portfolioValues={portfolioValues}
         graphValues={graphValues}
       />
     )
   }
-)
+
+  const { balance, investmentValue } = lastPortfolioMetrics
+
+  const first = portfolioHistory?.[0]
+
+  const { firstProfit, totalValue, calculatedProfit } = getPortfolioValues({
+    first: first
+      ? {
+          balance: first.balance,
+          investmentValue: first.investmentValue,
+          totalDeposits: first.totalDeposits,
+        }
+      : undefined,
+    last: {
+      balance: lastPortfolioMetrics.balance,
+      investmentValue: lastPortfolioMetrics.investmentValue,
+      totalDeposits: lastPortfolioMetrics.totalDeposits,
+    },
+  })
+
+  const profit =
+    currentTimePeriod === 'daily' && portfolio ? portfolio.dailyProfit : calculatedProfit
+
+  const portfolioValues = {
+    balance,
+    invested: investmentValue,
+    profit,
+    net: totalValue,
+  }
+
+  return (
+    <TwombaPortfolioValueSkeleton
+      userId={user.id}
+      currentTimePeriod={currentTimePeriod}
+      setCurrentTimePeriod={setTimePeriod}
+      portfolioFocus={portfolioFocus}
+      setPortfolioFocus={onSetPortfolioFocus}
+      portfolioGraphElement={(width, height) => (
+        <PortfolioGraph
+          duration={currentTimePeriod}
+          portfolioHistory={updatedPortfolioHistory}
+          width={width}
+          height={height}
+          zoomParams={zoomParams}
+          hideXAxis={currentTimePeriod !== 'allTime' && isMobile}
+          firstProfit={firstProfit}
+          updateGraphValues={updateGraphValues}
+          portfolioFocus={portfolioFocus}
+          setPortfolioFocus={onSetPortfolioFocus}
+        />
+      )}
+      className={clsx(graphContainerClassName, !isMobile && 'mb-4')}
+      size={size}
+      portfolioValues={portfolioValues}
+      graphValues={graphValues}
+    />
+  )
+})
 
 function TwombaPortfolioValueSkeleton(props: {
   currentTimePeriod: Period
   setCurrentTimePeriod: (timePeriod: Period) => void
-  portfolioGraphElement:
-    | ((width: number, height: number) => ReactNode)
-    | undefined
+  portfolioGraphElement: ((width: number, height: number) => ReactNode) | undefined
   hideSwitcher?: boolean
   className?: string
-  switcherColor?: ColorType
+  switcherColor?: ChoiceToggleColor
   userId?: string
   disabled?: boolean
   size?: 'sm' | 'md'
@@ -276,9 +244,7 @@ function TwombaPortfolioValueSkeleton(props: {
             >
               <TokenNumber
                 amount={displayAmounts(graphValues.net, portfolioValues?.net)}
-                className={clsx(
-                  'text-3xl font-bold transition-all sm:text-4xl'
-                )}
+                className={clsx('text-3xl font-bold transition-all sm:text-4xl')}
                 isInline
                 coinClassName="top-[0.25rem] sm:top-[0.1rem]"
               />
@@ -295,10 +261,7 @@ function TwombaPortfolioValueSkeleton(props: {
                 numberType={'balance'}
                 descriptor="balance"
                 portfolioFocus={portfolioFocus}
-                displayedAmount={displayAmounts(
-                  graphValues.balance,
-                  portfolioValues?.balance
-                )}
+                displayedAmount={displayAmounts(graphValues.balance, portfolioValues?.balance)}
                 className={clsx(
                   portfolioFocus == 'balance'
                     ? 'bg-violet-700 text-white'
@@ -310,10 +273,7 @@ function TwombaPortfolioValueSkeleton(props: {
                 numberType={'investment'}
                 descriptor="invested"
                 portfolioFocus={portfolioFocus}
-                displayedAmount={displayAmounts(
-                  graphValues.invested,
-                  portfolioValues?.invested
-                )}
+                displayedAmount={displayAmounts(graphValues.invested, portfolioValues?.invested)}
                 className={clsx(
                   portfolioFocus == 'investment'
                     ? 'bg-violet-700 text-white'
@@ -325,10 +285,7 @@ function TwombaPortfolioValueSkeleton(props: {
                 numberType={'profit'}
                 descriptor="profit"
                 portfolioFocus={portfolioFocus}
-                displayedAmount={displayAmounts(
-                  graphValues.profit,
-                  portfolioValues?.profit
-                )}
+                displayedAmount={displayAmounts(graphValues.profit, portfolioValues?.profit)}
                 className={clsx(
                   portfolioFocus == 'profit'
                     ? 'bg-violet-700 text-white'

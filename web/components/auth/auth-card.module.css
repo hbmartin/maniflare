@@ -41,16 +41,8 @@
   justify-content: center;
   gap: 0.5rem;
   max-width: 24rem;
-  margin-bottom: clamp(
-    0.25rem,
-    calc(var(--auth-viewport-height) - 23rem),
-    1.375rem
-  );
-  font-size: clamp(
-    1.25rem,
-    calc(var(--auth-viewport-height) - 18rem),
-    1.875rem
-  );
+  margin-bottom: clamp(0.25rem, calc(var(--auth-viewport-height) - 23rem), 1.375rem);
+  font-size: clamp(1.25rem, calc(var(--auth-viewport-height) - 18rem), 1.875rem);
   font-weight: 600;
   line-height: 1.2;
   overflow-wrap: anywhere;

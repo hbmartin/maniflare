@@ -3,7 +3,7 @@ import { FullMarketSearchResult } from 'common/api/market-search-types'
 import { Contract } from 'common/contract'
 import { buildArray } from 'common/util/array'
 import { Key } from 'react'
-import { SearchParams } from '../search'
+import type { SearchParams } from 'web/components/search/search-filters'
 import {
   actionColumn,
   liquidityColumn,
@@ -49,9 +49,7 @@ export function CombinedResults(props: CombinedResultsProps) {
         <ContractRow
           key={contract.id as Key}
           contract={contract}
-          onClick={
-            onContractClick ? () => onContractClick(contract) : undefined
-          }
+          onClick={onContractClick ? () => onContractClick(contract) : undefined}
           highlighted={highlightContractIds?.includes(contract.id)}
           answers={answersByContractId?.[contract.id]}
           hideAvatar={hideAvatars}

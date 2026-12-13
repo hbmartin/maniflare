@@ -139,8 +139,7 @@ export const getBinaryCpmmBetInfo = (
     fees,
     isRedemption: false,
     visibility: contract.visibility,
-    expiresAt:
-      expiresAt ?? (expiresMillisAfter ? now + expiresMillisAfter : undefined),
+    expiresAt: expiresAt ?? (expiresMillisAfter ? now + expiresMillisAfter : undefined),
   })
 
   return {
@@ -187,9 +186,7 @@ export const getNewMultiCpmmBetInfo = (
     collectedFees: contract.collectedFees,
   }
 
-  const answerUnfilledBets = unfilledBets.filter(
-    (b) => b.answerId === answer.id
-  )
+  const answerUnfilledBets = unfilledBets.filter((b) => b.answerId === answer.id)
 
   const {
     amount,
@@ -230,8 +227,7 @@ export const getNewMultiCpmmBetInfo = (
     fees,
     isRedemption: false,
     visibility: contract.visibility,
-    expiresAt:
-      expiresAt ?? (expiresMillisAfter ? now + expiresMillisAfter : undefined),
+    expiresAt: expiresAt ?? (expiresMillisAfter ? now + expiresMillisAfter : undefined),
   })
 
   return { newBet, newPool, makers, ordersToCancel }
@@ -295,8 +291,7 @@ const getNewMultiCpmmBetsInfoSumsToOne = (
       throw new APIError(400, 'Betting allowed only between 1-99%.')
     }
     newBetResults.push(...([newBetResult] as ArbitrageBetArray))
-    if (otherBetResults.length > 0)
-      otherBetsResults.push(...(otherBetResults as ArbitrageBetArray))
+    if (otherBetResults.length > 0) otherBetsResults.push(...(otherBetResults as ArbitrageBetArray))
   } else {
     // NOTE: only accepts YES bets atm
     // cpmm-multi-2 routes through the direct non-overshooting solve (Approach C);
@@ -319,14 +314,10 @@ const getNewMultiCpmmBetsInfoSumsToOne = (
       // been committed yet, so surface a retryable 503 rather than a stack-leaking 500 — the
       // safe outcome is "bet didn't execute", never "bet executed at a mis-solved price".
       if (e instanceof CpmmMulti2InvariantError) {
-        throw new APIError(
-          503,
-          'Bet solve verification failed, please try again.',
-          {
-            reason: e.message,
-            details: e.details,
-          }
-        )
+        throw new APIError(503, 'Bet solve verification failed, please try again.', {
+          reason: e.message,
+          details: e.details,
+        })
       }
       throw e
     }
@@ -342,11 +333,7 @@ const getNewMultiCpmmBetsInfoSumsToOne = (
       newBetResults.flatMap((r) => r.takers),
       'amount'
     )
-    const betAmount = limitProb
-      ? initialBetAmount
-      : isMultiBuy
-      ? multiBuyTakerAmount
-      : takerAmount
+    const betAmount = limitProb ? initialBetAmount : isMultiBuy ? multiBuyTakerAmount : takerAmount
 
     const newBet: CandidateBet = removeUndefinedProps({
       orderAmount: betAmount,
@@ -368,19 +355,11 @@ const getNewMultiCpmmBetsInfoSumsToOne = (
       fees: totalFees,
       isRedemption: false,
       visibility: contract.visibility,
-      expiresAt:
-        expiresAt ??
-        (expiresMillisAfter ? now + expiresMillisAfter : undefined),
+      expiresAt: expiresAt ?? (expiresMillisAfter ? now + expiresMillisAfter : undefined),
     })
 
     const otherResultsWithBet = otherBetsResults.map((result) => {
-      const {
-        answer: updatedAnswer,
-        takers,
-        cpmmState,
-        outcome,
-        totalFees,
-      } = result
+      const { answer: updatedAnswer, takers, cpmmState, outcome, totalFees } = result
       const answer = answers.find((a) => a.id === updatedAnswer.id)!
       const probBefore = answer.prob
       const probAfter = getCpmmProbability(cpmmState.pool, cpmmState.p)

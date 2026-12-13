@@ -4,10 +4,7 @@ import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { updateContract } from 'shared/supabase/contracts'
 import { isAdmin } from 'shared/helpers/auth'
 
-export const closeMarket: APIHandler<'market/:contractId/close'> = async (
-  props,
-  auth
-) => {
+export const closeMarket: APIHandler<'market/:contractId/close'> = async (props, auth) => {
   const { contractId, closeTime } = props
   const pg = createSupabaseDirectClient()
   const contract = await getContract(pg, contractId)

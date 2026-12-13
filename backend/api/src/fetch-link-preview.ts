@@ -20,17 +20,13 @@ const MAX_TITLE = 300
 const MAX_DESCRIPTION = 1000
 const MAX_SITE_NAME = 100
 
-export const fetchLinkPreview: APIHandler<'fetch-link-preview'> = async (
-  props
-) => {
+export const fetchLinkPreview: APIHandler<'fetch-link-preview'> = async (props) => {
   const preview = await getLinkPreview(props.url)
   if (!preview) throw new APIError(500, 'Error fetching link preview.')
   return preview
 }
 
-export async function getLinkPreview(
-  url: string
-): Promise<LinkPreview | undefined> {
+async function getLinkPreview(url: string): Promise<LinkPreview | undefined> {
   const stop = new AbortController()
   const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(TIMEOUT_MS)])
   try {
@@ -43,15 +39,12 @@ export async function getLinkPreview(
 
     const meta: Record<string, string> = {}
     let title = ''
-    const Rewriter = (
-      globalThis as unknown as { HTMLRewriter: typeof WorkerHTMLRewriter }
-    ).HTMLRewriter
+    const Rewriter = (globalThis as unknown as { HTMLRewriter: typeof WorkerHTMLRewriter })
+      .HTMLRewriter
     const page = new Rewriter()
       .on('meta', {
         element(e) {
-          const key = (
-            e.getAttribute('property') ?? e.getAttribute('name')
-          )?.toLowerCase()
+          const key = (e.getAttribute('property') ?? e.getAttribute('name'))?.toLowerCase()
           const content = e.getAttribute('content')
           if (key && content && !(key in meta)) meta[key] = content
         },
@@ -75,20 +68,14 @@ export async function getLinkPreview(
       return value ? clip(decodeEntities(value.trim()), max) : undefined
     }
     const pageTitle =
-      pick(MAX_TITLE, 'og:title', 'twitter:title') ??
-      clip(cleanText(title), MAX_TITLE)
+      pick(MAX_TITLE, 'og:title', 'twitter:title') ?? clip(cleanText(title), MAX_TITLE)
     if (!pageTitle) return undefined
     const image = pick(2000, 'og:image', 'og:image:url', 'twitter:image')
     const imageUrl = image ? absolute(image, res.url || url) : undefined
     return removeUndefinedProps({
       url,
       title: pageTitle,
-      description: pick(
-        MAX_DESCRIPTION,
-        'og:description',
-        'twitter:description',
-        'description'
-      ),
+      description: pick(MAX_DESCRIPTION, 'og:description', 'twitter:description', 'description'),
       siteName: pick(MAX_SITE_NAME, 'og:site_name'),
       image: isSafeUrl(imageUrl) ? imageUrl : undefined,
     }) as LinkPreview
@@ -151,8 +138,7 @@ async function drain(page: Response, stop: AbortController) {
 const clip = (text: string | undefined, max: number) =>
   text && text.length > max ? text.slice(0, max - 1) + '…' : text
 
-const cleanText = (text: string) =>
-  decodeEntities(text.replace(/\s+/g, ' ').trim()) || undefined
+const cleanText = (text: string) => decodeEntities(text.replace(/\s+/g, ' ').trim()) || undefined
 
 const absolute = (href: string, base: string) => {
   try {

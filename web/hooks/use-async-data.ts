@@ -10,10 +10,7 @@ import { useEvent } from 'client-common/hooks/use-event'
  * runs nothing. A result shows only for the `prop` it was fetched for, and
  * one that arrives after `prop` changed is dropped.
  */
-export function useAsyncData<T, R>(
-  prop: T | undefined,
-  asyncFn: (prop: T) => Promise<R>
-) {
+export function useAsyncData<T, R>(prop: T | undefined, asyncFn: (prop: T) => Promise<R>) {
   const key = prop ? JSON.stringify(prop) : undefined
   const [result, setResult] = useState<{ key: string; data: R }>()
   // The latest asyncFn, kept out of the effect's dependencies.

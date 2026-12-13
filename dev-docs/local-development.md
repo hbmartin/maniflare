@@ -82,7 +82,7 @@ run any job from **Admin → Scheduled jobs**.
 | `pnpm build:ci`         | Builds `common` and `backend/shared`, which the typechecks read.                                                  |
 | `pnpm typecheck`        | Web, API, scheduler, the shared tests, the Worker, the browser tests and the installer.                           |
 | `pnpm typecheck:worker` | The Worker and its tests, with types from `wrangler types`.                                                       |
-| `pnpm lint`             | ESLint on common, API and shared.                                                                                 |
+| `pnpm lint`             | ESLint and the mechanical rules on application packages.                                                          |
 | `pnpm test`             | Vitest's `common`, `backend`, `web` and `scripts` projects (`vitest.config.mts`); each has its own `test:` alias. |
 | `pnpm test:worker`      | Vitest in workerd: every endpoint, the Durable Objects, jobs and email.                                           |
 | `pnpm test:installer`   | Vitest in workerd: the deployment installer.                                                                      |
@@ -104,4 +104,34 @@ signed-out branding check with the defaults or with a custom description and
 unavailable images, set `E2E_BRANDING=default` or `E2E_BRANDING=partial` and
 run `pnpm test:e2e -g 'renders instance branding before hydration'`.
 
-The pre-commit hook runs ESLint and Prettier on staged files.
+The pre-commit hook runs ESLint and Oxfmt on staged files.
+
+Use `pnpm verify --plan` to preview the local checks. Use
+`pnpm verify --affected --plan` or `pnpm test:affected:list` to see the checks
+selected by the diff, and then `pnpm verify --affected` to run them. Selection
+uses the merge base with `origin/main` by default. Pass `--base <revision>` to
+compare against another revision. Use `pnpm verify --full --plan` to preview
+the full merge checks and the extra checks the diff selects. Install Chromium
+and WebKit through Playwright before running the browser checks locally. The
+WebKit pilot uses tagged sign-in and history scenarios. Chromium runs the full
+browser suite.
+
+`pnpm check:architecture` checks resolved imports and cycles, and
+`pnpm check:dead-code` checks unused files, exports and dependency declarations.
+When a tool or the runtime loads a module by convention, give Fallow a precise
+entry point and test that discovery. Run `pnpm lint:typed` after `pnpm
+types:worker` to check unhandled promises and mismatched async callbacks in
+the Worker, coordinator, queue and scheduler.
+
+Replay a property test failure with `FAST_CHECK_SEED` and `FAST_CHECK_PATH`
+from the error, and use Vitest's file and `-t` filters to select the property.
+`pnpm test:mutation:pilot` runs the scoped Stryker experiment on demand.
+Run the realtime fan-out check locally with `pnpm test:realtime-load`.
+
+The Oxlint 1.97 pilot ran the same two Promise checks on six Worker entry and
+runtime files under Node 22. Median warm runs were 10.87 s for ESLint and 1.19 s
+for Oxlint on the development host. The broader 27-file comparison stopped
+when Oxlint's TypeScript backend rejected the shared project's Node 10 module
+resolution setting. ESLint also supplies the fresh hook-argument selector and
+the existing Next.js, accessibility, lodash and unused-import checks. A
+migration needs equivalent results on those rules and the custom fixtures.

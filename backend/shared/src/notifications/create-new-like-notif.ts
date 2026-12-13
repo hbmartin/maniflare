@@ -11,8 +11,7 @@ import { getCommentSafe } from 'shared/supabase/contract-comments'
 import { insertNotificationToSupabase } from 'shared/supabase/notifications'
 
 export const createLikeNotification = async (reaction: Reaction) => {
-  const { reaction_id, content_owner_id, user_id, content_id, content_type } =
-    reaction
+  const { reaction_id, content_owner_id, user_id, content_id, content_type } = reaction
   const creatorPrivateUser = await getPrivateUser(content_owner_id)
   const user = await getUser(user_id)
   if (!creatorPrivateUser || !user) return

@@ -33,10 +33,7 @@ module.exports = {
     },
   ],
   rules: {
-    'linebreak-style': [
-      'error',
-      process.platform === 'win32' ? 'windows' : 'unix',
-    ],
+    'linebreak-style': ['error', process.platform === 'win32' ? 'windows' : 'unix'],
     'lodash/import-scope': [2, 'member'],
     'no-restricted-imports': [
       'error',
@@ -45,14 +42,12 @@ module.exports = {
           {
             name: 'openai',
             importNames: ['APIError'],
-            message:
-              'Please import APIError from `api/helpers/endpoint` instead',
+            message: 'Please import APIError from `api/helpers/endpoint` instead',
           },
           {
             name: 'openai/error',
             importNames: ['APIError'],
-            message:
-              'Please import APIError from `api/helpers/endpoint` instead',
+            message: 'Please import APIError from `api/helpers/endpoint` instead',
           },
         ],
       },

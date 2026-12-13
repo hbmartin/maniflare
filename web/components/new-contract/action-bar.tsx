@@ -4,7 +4,7 @@ import { Col } from '../layout/col'
 import clsx from 'clsx'
 import { useState, useEffect } from 'react'
 
-export interface ActionBarProps {
+interface ActionBarProps {
   // Primary actions
   onSubmit: () => void
   onReset: () => void

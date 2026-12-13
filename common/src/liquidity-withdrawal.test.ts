@@ -33,11 +33,7 @@ const withdraw = (
   const shares = getLiquidityWithdrawalShares(state.liquidities, amount)
   const takeFromPending = Math.min(state.subsidyPool, amount)
   const takeFromPool = amount - takeFromPending
-  const { newPool, newP, error } = removeCpmmLiquidity(
-    state.pool,
-    state.p,
-    takeFromPool
-  )
+  const { newPool, newP, error } = removeCpmmLiquidity(state.pool, state.p, takeFromPool)
   expect(error).toBe(false)
   return {
     shares,
@@ -105,40 +101,32 @@ describe('proportional liquidity withdrawal', () => {
   it.each([
     ['pending subsidy only', 300],
     ['pending subsidy and the pool', 1100],
-  ])(
-    'leaves every provider with what they would have had in each outcome (%s)',
-    (_, amount) => {
-      // A traded pool at 70%, with some subsidy still pending, three providers
-      // and a past withdrawal.
-      const before = {
-        pool: { YES: 900, NO: 2100 },
-        p: 0.5,
-        subsidyPool: 400,
-        liquidities: [
-          lp('alice', 1000),
-          lp('bob', 1500),
-          lp('carol', 600),
-          lp('carol', -100),
-        ],
-      }
-      const { shares, state: after } = withdraw(before, amount)
-      expect(sumBy(Object.values(shares))).toBeCloseTo(amount, 8)
-
-      // The pool loses exactly the amount withdrawn whichever way it resolves.
-      for (const outcome of ['YES', 'NO'] as const) {
-        const was = payoutsByUser(before, outcome)
-        const now = payoutsByUser(after, outcome)
-        for (const userId of ['alice', 'bob', 'carol']) {
-          expect(now[userId] + shares[userId]).toBeCloseTo(was[userId], 6)
-        }
-      }
-      // Nobody's share of what's left moved.
-      const weightsBefore = getCpmmLiquidityPoolWeights(before.liquidities)
-      const weightsAfter = getCpmmLiquidityPoolWeights(after.liquidities)
-      for (const userId of ['alice', 'bob', 'carol'])
-        expect(weightsAfter[userId]).toBeCloseTo(weightsBefore[userId], 12)
+  ])('leaves every provider with what they would have had in each outcome (%s)', (_, amount) => {
+    // A traded pool at 70%, with some subsidy still pending, three providers
+    // and a past withdrawal.
+    const before = {
+      pool: { YES: 900, NO: 2100 },
+      p: 0.5,
+      subsidyPool: 400,
+      liquidities: [lp('alice', 1000), lp('bob', 1500), lp('carol', 600), lp('carol', -100)],
     }
-  )
+    const { shares, state: after } = withdraw(before, amount)
+    expect(sumBy(Object.values(shares))).toBeCloseTo(amount, 8)
+
+    // The pool loses exactly the amount withdrawn whichever way it resolves.
+    for (const outcome of ['YES', 'NO'] as const) {
+      const was = payoutsByUser(before, outcome)
+      const now = payoutsByUser(after, outcome)
+      for (const userId of ['alice', 'bob', 'carol']) {
+        expect(now[userId] + shares[userId]).toBeCloseTo(was[userId], 6)
+      }
+    }
+    // Nobody's share of what's left moved.
+    const weightsBefore = getCpmmLiquidityPoolWeights(before.liquidities)
+    const weightsAfter = getCpmmLiquidityPoolWeights(after.liquidities)
+    for (const userId of ['alice', 'bob', 'carol'])
+      expect(weightsAfter[userId]).toBeCloseTo(weightsBefore[userId], 12)
+  })
 
   it('keeps shares the same across repeated withdrawals', () => {
     let state = {

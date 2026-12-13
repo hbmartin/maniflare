@@ -15,8 +15,6 @@ describe('canTakeLoans', () => {
 
   it('ignores bot status', () => {
     expect(canTakeLoans({ isBot: true } as any)).toBe(true)
-    expect(
-      canTakeLoans({ isBot: true, bonusEligibility: 'ineligible' } as any)
-    ).toBe(false)
+    expect(canTakeLoans({ isBot: true, bonusEligibility: 'ineligible' } as any)).toBe(false)
   })
 })

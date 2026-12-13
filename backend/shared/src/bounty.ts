@@ -52,21 +52,12 @@ export const awardBountyCommand = command(
     const contract = await getContractSupabase(contractId)
 
     if (!contract) throw new APIError(404, 'Contract not found')
-    if (
-      contract.mechanism !== 'none' ||
-      contract.outcomeType !== 'BOUNTIED_QUESTION'
-    ) {
-      throw new APIError(
-        400,
-        'Invalid contract, only bountied questions are supported'
-      )
+    if (contract.mechanism !== 'none' || contract.outcomeType !== 'BOUNTIED_QUESTION') {
+      throw new APIError(400, 'Invalid contract, only bountied questions are supported')
     }
 
     if (contract.creatorId !== fromUserId) {
-      throw new APIError(
-        403,
-        'A bounty can only be given by the creator of the question'
-      )
+      throw new APIError(403, 'A bounty can only be given by the creator of the question')
     }
 
     return await pg.tx(async (tx) => {
@@ -77,9 +68,7 @@ export const awardBountyCommand = command(
           [runId, contractId, commentId]
         )
         if (planned.txn_id) {
-          return convertTxn(
-            await tx.one('select * from txns where id = $1', [planned.txn_id])
-          )
+          return convertTxn(await tx.one('select * from txns where id = $1', [planned.txn_id]))
         }
       }
       const comment = await getComment(tx, commentId)

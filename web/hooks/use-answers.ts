@@ -19,9 +19,7 @@ export function useLiveAnswer(answerId: string | undefined) {
     enabled: answerId != undefined,
     topics: [`answer/${answerId}/update`],
     onBroadcast: ({ data }) => {
-      setAnswer((a) =>
-        a ? { ...a, ...(data.answer as Answer) } : (data.answer as Answer)
-      )
+      setAnswer((a) => (a ? { ...a, ...(data.answer as Answer) } : (data.answer as Answer)))
     },
   })
 
@@ -30,7 +28,6 @@ export function useLiveAnswer(answerId: string | undefined) {
 
 export function precacheAnswers(answers: Answer[]) {
   for (const answer of answers) {
-    if (answer.id)
-      prepopulateCache('answer/:answerId', { answerId: answer.id }, answer)
+    if (answer.id) prepopulateCache('answer/:answerId', { answerId: answer.id }, answer)
   }
 }

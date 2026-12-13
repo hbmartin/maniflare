@@ -4,10 +4,7 @@ const plugin = require('tailwindcss/plugin')
 
 module.exports = {
   darkMode: ['class'],
-  content: [
-    './pages/**/*.{js,ts,jsx,tsx}',
-    './components/**/*.{js,ts,jsx,tsx}',
-  ],
+  content: ['./pages/**/*.{js,ts,jsx,tsx}', './components/**/*.{js,ts,jsx,tsx}'],
   theme: {
     fontFamily: Object.assign(
       { ...defaultTheme.fontFamily },
@@ -428,8 +425,7 @@ module.exports = {
           800: 'rgb(var(--color-primary-800) / <alpha-value>)',
           900: 'rgb(var(--color-primary-900) / <alpha-value>)',
           950: 'rgb(var(--color-primary-950) / <alpha-value>)',
-          'solid-hover':
-            'rgb(var(--color-primary-solid-hover) / <alpha-value>)',
+          'solid-hover': 'rgb(var(--color-primary-solid-hover) / <alpha-value>)',
         },
         gray: {
           50: 'hsl(240, 40%, 98%)',

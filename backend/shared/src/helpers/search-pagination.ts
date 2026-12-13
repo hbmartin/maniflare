@@ -80,11 +80,7 @@ export const sortLikeSql = <T>(
   })
   keyed.sort((a, b) => {
     for (let i = 0; i < a.keys.length; i++) {
-      const result = compareValues(
-        a.keys[i],
-        b.keys[i],
-        sort.directions[i] ?? lastDirection
-      )
+      const result = compareValues(a.keys[i], b.keys[i], sort.directions[i] ?? lastDirection)
       if (result !== 0) return result
     }
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
@@ -99,8 +95,7 @@ export const getSearchResultPage = (
   const { limit, sort, ordering } = pagination
   const offset = getResultOffset(pagination)
   const matches = uniqBy(matchesInRelevanceOrder, 'id')
-  const order = (contracts: Contract[]) =>
-    sortLikeSql(contracts, ordering, (contract) => contract)
+  const order = (contracts: Contract[]) => sortLikeSql(contracts, ordering, (contract) => contract)
   // The newest-first cursor is the last result's createdTime and id. Relevance
   // cannot put an older ticker hit on this page ahead of newer title hits,
   // or the next cursor will skip those titles entirely.

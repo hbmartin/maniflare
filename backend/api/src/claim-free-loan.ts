@@ -1,9 +1,5 @@
 import { APIError, type APIHandler } from './helpers/endpoint'
-import {
-  createSupabaseDirectClient,
-  pgp,
-  SupabaseTransaction,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, pgp, SupabaseTransaction } from 'shared/supabase/init'
 import { getUser, log } from 'shared/utils'
 import { isMultiCpmm } from 'common/contract'
 import {
@@ -47,10 +43,7 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
   // user's own positions. Bonus-blocked accounts ('ineligible', e.g.
   // super-banned) are held back.
   if (!canTakeLoans(user)) {
-    throw new APIError(
-      403,
-      'Your account is not eligible for daily free loans.'
-    )
+    throw new APIError(403, 'Your account is not eligible for daily free loans.')
   }
 
   // Bans are tracked in user_bans, NOT in bonusEligibility, so this check is
@@ -91,10 +84,7 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
 
   // Check if user can claim (hasn't claimed since midnight PT)
   if (!canClaimDailyFreeLoan(lastClaimTime)) {
-    throw new APIError(
-      400,
-      'You have already claimed your daily free loan today'
-    )
+    throw new APIError(400, 'You have already claimed your daily free loan today')
   }
 
   // In the write coordinator: every loan input is read, then the loan
@@ -137,10 +127,7 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
             loanDelta: d.loanAmount,
           }))
         ),
-        pgp.as.format(
-          `UPDATE users SET last_free_loan_claim = ${NOW_MS} WHERE id = $1`,
-          [userId]
-        ),
+        pgp.as.format(`UPDATE users SET last_free_loan_claim = ${NOW_MS} WHERE id = $1`, [userId]),
       ].join(';\n')
     )
     tx.afterCommit(() => broadcastUserUpdates(userUpdates))
@@ -162,22 +149,13 @@ export const claimFreeLoan: APIHandler<'claim-free-loan'> = async (_, auth) => {
 
 // Must be called in the write coordinator: the limits and the distribution
 // are only valid against loan state no other request can change.
-const planFreeLoan = async (
-  tx: SupabaseTransaction,
-  userId: string,
-  midnightPT: Date
-) => {
+const planFreeLoan = async (tx: SupabaseTransaction, userId: string, midnightPT: Date) => {
   // Get all unresolved contract metrics and contracts
-  const { metrics, contracts } =
-    await getUnresolvedContractMetricsContractsAnswers(tx, [userId])
+  const { metrics, contracts } = await getUnresolvedContractMetricsContractsAnswers(tx, [userId])
   const contractsById = keyBy(contracts, 'id')
 
   // Calculate portfolio value (net of loans) and loan totals.
-  const { value: portfolioValueNet } = getUnresolvedStatsForToken(
-    'MANA',
-    metrics,
-    contractsById
-  )
+  const { value: portfolioValueNet } = getUnresolvedStatsForToken('MANA', metrics, contractsById)
 
   // Calculate equity from net portfolio value (already excludes loans).
   // Using equity prevents the compounding loop where borrowing increases borrowing capacity.
@@ -251,8 +229,7 @@ const planFreeLoan = async (
   for (const contractId in metricsGroupedByContract) {
     const contractMetrics = metricsGroupedByContract[contractId]
     const contract = contractsById[contractId]
-    const isIndependent =
-      contract && isMultiCpmm(contract) && !contract.shouldAnswersSumToOne
+    const isIndependent = contract && isMultiCpmm(contract) && !contract.shouldAnswersSumToOne
 
     if (isIndependent) {
       // For independent markets, calculate limits per answer
@@ -270,10 +247,7 @@ const planFreeLoan = async (
       }
     } else {
       // For sums-to-one markets, aggregate across all answers
-      const currentLoan = sumBy(
-        contractMetrics,
-        (m) => (m.loan ?? 0) + (m.marginLoan ?? 0)
-      )
+      const currentLoan = sumBy(contractMetrics, (m) => (m.loan ?? 0) + (m.marginLoan ?? 0))
       const positionValue = sumBy(contractMetrics, (m) => m.payout ?? 0)
       const maxLoan = calculateMarketLoanMax(equity)
       marketLoanInfo[contractId] = {
@@ -287,14 +261,10 @@ const planFreeLoan = async (
 
   // Calculate free loan per position, capped by appropriate limit
   const positionFreeLoan = eligibleMetrics.map((m) => {
-    const baseFreeLoan = calculatePositionFreeLoan(
-      m.payout ?? 0,
-      m.invested ?? 0
-    )
+    const baseFreeLoan = calculatePositionFreeLoan(m.payout ?? 0, m.invested ?? 0)
 
     const contract = contractsById[m.contractId]
-    const isIndependent =
-      contract && isMultiCpmm(contract) && !contract.shouldAnswersSumToOne
+    const isIndependent = contract && isMultiCpmm(contract) && !contract.shouldAnswersSumToOne
 
     if (isIndependent) {
       // For independent markets, use per-answer limit
@@ -331,11 +301,7 @@ const planFreeLoan = async (
   // Apply limits
   const availableUnderCap = Math.max(0, maxLoan - totalLoan)
   const availableToday = Math.max(0, dailyLimit - todayLoans)
-  const amount = Math.min(
-    totalFreeLoanAvailable,
-    availableUnderCap,
-    availableToday
-  )
+  const amount = Math.min(totalFreeLoanAvailable, availableUnderCap, availableToday)
 
   if (amount < 1) {
     throw new APIError(400, 'No free loan available to claim (minimum 1 mana)')

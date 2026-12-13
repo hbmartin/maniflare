@@ -27,12 +27,12 @@ import {
   POLL_SORTS,
   PREDICTION_MARKET_PROB_SORTS,
   PREDICTION_MARKET_SORTS,
-  SORTS,
+  SEARCH_SORT_OPTIONS,
   SearchParams,
   Sort,
   bountySorts,
   predictionMarketSorts,
-} from '../search'
+} from 'web/components/search/search-filters'
 import {
   AdditionalFilterPill,
   FilterDropdownPill,
@@ -41,12 +41,12 @@ import {
   unselectedClass,
 } from './filter-pills'
 import { useUser } from 'web/hooks/use-user'
-import { LIQUIDITY_KEY } from '../search'
+import { LIQUIDITY_KEY } from 'web/components/search/search-filters'
 import { formatMoney } from 'common/util/format'
 import { liquidityTiers } from 'common/tier'
 import { LiveRegion } from '../widgets/live-region'
 
-export const LIQUIDITY_TIER_LABELS = liquidityTiers.map((tier) => ({
+const LIQUIDITY_TIER_LABELS = liquidityTiers.map((tier) => ({
   label: formatMoney(tier) + '+',
   value: tier.toString(),
 }))
@@ -63,13 +63,7 @@ export function ContractFilters(props: {
   const { className, params, updateParams, extraFilterPills } = props
   const user = useUser()
 
-  const {
-    s: sort,
-    f: filter,
-    ct: contractType,
-    li: liquidity,
-    hb: hasBets,
-  } = params
+  const { s: sort, f: filter, ct: contractType, li: liquidity, hb: hasBets } = params
 
   const selectFilter = (selection: Filter) => {
     if (selection === filter) return
@@ -104,9 +98,7 @@ export function ContractFilters(props: {
       updateParams({ ct: selection })
     }
     track('select contract type', { contractType: selection })
-    setAnnouncement(
-      `Selected market type ${getLabelFromValue(CONTRACT_TYPES, selection)}`
-    )
+    setAnnouncement(`Selected market type ${getLabelFromValue(CONTRACT_TYPES, selection)}`)
   }
 
   const selectLiquidityFilter = (selection: string) => {
@@ -118,32 +110,25 @@ export function ContractFilters(props: {
       track('select liquidity tier', { tier: selection })
       setAnnouncement(
         `Selected liquidity filter ${
-          LIQUIDITY_TIER_LABELS.find((tier) => tier.value === selection)
-            ?.label ?? selection
+          LIQUIDITY_TIER_LABELS.find((tier) => tier.value === selection)?.label ?? selection
         }`
       )
     }
   }
 
   const hideFilter =
-    sort === 'resolve-date' ||
-    sort === 'close-date' ||
-    contractType === 'BOUNTIED_QUESTION'
+    sort === 'resolve-date' || sort === 'close-date' || contractType === 'BOUNTIED_QUESTION'
 
-  const liquidityFilter = LIQUIDITY_TIER_LABELS.find(
-    (tier) => tier.value === liquidity
-  )
-  const sortLabel = getLabelFromValue(SORTS, sort)
+  const liquidityFilter = LIQUIDITY_TIER_LABELS.find((tier) => tier.value === liquidity)
+  const sortLabel = getLabelFromValue(SEARCH_SORT_OPTIONS, sort)
   const contractTypeLabel = getLabelFromValue(CONTRACT_TYPES, contractType)
 
-  const extraSortOptions =
-    contractType == 'BOUNTIED_QUESTION' ? DEFAULT_BOUNTY_SORTS : []
+  const extraSortOptions = contractType == 'BOUNTIED_QUESTION' ? DEFAULT_BOUNTY_SORTS : []
 
   const [openFilterModal, setOpenFilterModal] = useState(false)
   const [announcement, setAnnouncement] = useState('')
 
-  const nonDefaultSort =
-    !DEFAULT_SORTS.some((s) => s == sort) && sort !== DEFAULT_SORT
+  const nonDefaultSort = !DEFAULT_SORTS.some((s) => s == sort) && sort !== DEFAULT_SORT
   const nonDefaultContractType =
     !DEFAULT_CONTRACT_TYPES.some((ct) => ct == contractType) &&
     contractType !== DEFAULT_CONTRACT_TYPE
@@ -186,9 +171,7 @@ export function ContractFilters(props: {
             key="freshness-score"
             className={clsx(
               'flex cursor-pointer select-none flex-row items-center whitespace-nowrap rounded-full px-3 py-0.5 text-sm outline-none transition-colors',
-              sort == 'freshness-score'
-                ? minimalistIndigoSelectedClass
-                : unselectedClass,
+              sort == 'freshness-score' ? minimalistIndigoSelectedClass : unselectedClass,
               className
             )}
             onClick={() => {
@@ -210,9 +193,7 @@ export function ContractFilters(props: {
             key="newest"
             className={clsx(
               'flex cursor-pointer select-none flex-row items-center whitespace-nowrap rounded-full px-3 py-0.5 text-sm outline-none transition-colors',
-              sort == 'newest'
-                ? minimalistIndigoSelectedClass
-                : unselectedClass,
+              sort == 'newest' ? minimalistIndigoSelectedClass : unselectedClass,
               className
             )}
             onClick={() => {
@@ -235,25 +216,20 @@ export function ContractFilters(props: {
             onSelect={() => {
               if (sort === sortValue) {
                 selectSort(DEFAULT_SORT)
-                setAnnouncement(
-                  `Removed sort ${getLabelFromValue(SORTS, sortValue)}`
-                )
+                setAnnouncement(`Removed sort ${getLabelFromValue(SEARCH_SORT_OPTIONS, sortValue)}`)
               } else {
                 selectSort(sortValue as Sort)
                 setAnnouncement(
-                  `Selected sort ${getLabelFromValue(SORTS, sortValue)}`
+                  `Selected sort ${getLabelFromValue(SEARCH_SORT_OPTIONS, sortValue)}`
                 )
               }
             }}
           >
-            {getLabelFromValue(SORTS, sortValue)}
+            {getLabelFromValue(SEARCH_SORT_OPTIONS, sortValue)}
           </FilterPill>
         ))}
 
-        <FilterDropdownPill
-          selectFilter={selectFilter}
-          currentFilter={filter}
-        />
+        <FilterDropdownPill selectFilter={selectFilter} currentFilter={filter} />
         {user && (
           <FilterPill
             selected={hasBets === '1'}
@@ -262,9 +238,7 @@ export function ContractFilters(props: {
                 hb: hasBets === '1' ? '0' : '1',
               })
               setAnnouncement(
-                hasBets === '1'
-                  ? 'Removed Your bets filter'
-                  : 'Selected Your bets filter'
+                hasBets === '1' ? 'Removed Your bets filter' : 'Selected Your bets filter'
               )
             }}
           >
@@ -277,16 +251,12 @@ export function ContractFilters(props: {
           </AdditionalFilterPill>
         )}
         {liquidityFilter && (
-          <AdditionalFilterPill
-            onXClick={() => selectLiquidityFilter(liquidityFilter.value)}
-          >
+          <AdditionalFilterPill onXClick={() => selectLiquidityFilter(liquidityFilter.value)}>
             {liquidityFilter.label}
           </AdditionalFilterPill>
         )}
         {nonDefaultContractType && (
-          <AdditionalFilterPill
-            onXClick={() => selectContractType(DEFAULT_CONTRACT_TYPE)}
-          >
+          <AdditionalFilterPill onXClick={() => selectContractType(DEFAULT_CONTRACT_TYPE)}>
             {contractTypeLabel}
           </AdditionalFilterPill>
         )}
@@ -321,11 +291,7 @@ export function ContractFilters(props: {
             {getLabelFromValue(CONTRACT_TYPES, contractValue)}
           </FilterPill>
         ))}
-        <IconButton
-          size="2xs"
-          aria-label="Open filters"
-          onClick={() => setOpenFilterModal(true)}
-        >
+        <IconButton size="2xs" aria-label="Open filters" onClick={() => setOpenFilterModal(true)}>
           <FaSliders className="h-4 w-4" />
         </IconButton>
       </Carousel>
@@ -374,24 +340,17 @@ function FilterModal(props: {
     contractType == 'BOUNTIED_QUESTION'
       ? BOUNTY_MARKET_SORTS
       : contractType == 'POLL'
-      ? POLL_SORTS
-      : contractType === 'ALL' || contractType === 'BINARY'
-      ? PREDICTION_MARKET_PROB_SORTS
-      : PREDICTION_MARKET_SORTS
+        ? POLL_SORTS
+        : contractType === 'ALL' || contractType === 'BINARY'
+          ? PREDICTION_MARKET_PROB_SORTS
+          : PREDICTION_MARKET_SORTS
 
   return (
     <Modal open={open} setOpen={setOpen} ariaLabel="Filter options">
       <Col className={clsx(MODAL_CLASS, 'text-ink-600 !items-stretch text-sm')}>
         {!hideFilter && (
-          <Col
-            role="group"
-            aria-labelledby="filter-section-filters"
-            className="gap-2"
-          >
-            <Row
-              id="filter-section-filters"
-              className="items-center gap-1 font-semibold"
-            >
+          <Col role="group" aria-labelledby="filter-section-filters" className="gap-2">
+            <Row id="filter-section-filters" className="items-center gap-1 font-semibold">
               <FaFilter className="h-4 w-4" />
               Filters
             </Row>
@@ -415,15 +374,8 @@ function FilterModal(props: {
             </Row>
           </Col>
         )}
-        <Col
-          role="group"
-          aria-labelledby="filter-section-liquidity"
-          className="gap-2"
-        >
-          <Row
-            id="filter-section-liquidity"
-            className="items-center gap-1 font-semibold"
-          >
+        <Col role="group" aria-labelledby="filter-section-liquidity" className="gap-2">
+          <Row id="filter-section-liquidity" className="items-center gap-1 font-semibold">
             <FaDroplet className="h-4 w-4" />
             Liquidity filters
           </Row>
@@ -441,15 +393,8 @@ function FilterModal(props: {
             )}
           </Row>
         </Col>
-        <Col
-          role="group"
-          aria-labelledby="filter-section-sorts"
-          className="gap-2"
-        >
-          <Row
-            id="filter-section-sorts"
-            className="items-center gap-1 font-semibold"
-          >
+        <Col role="group" aria-labelledby="filter-section-sorts" className="gap-2">
+          <Row id="filter-section-sorts" className="items-center gap-1 font-semibold">
             <FaSortAmountDownAlt className="h-4 w-4" />
             Sorts
           </Row>
@@ -471,94 +416,30 @@ function FilterModal(props: {
             ))}
           </Row>
         </Col>
-        <Col
-          role="group"
-          aria-labelledby="filter-section-market-type"
-          className="gap-2"
-        >
-          <Row
-            id="filter-section-market-type"
-            className="items-center gap-1 font-semibold"
-          >
+        <Col role="group" aria-labelledby="filter-section-market-type" className="gap-2">
+          <Row id="filter-section-market-type" className="items-center gap-1 font-semibold">
             <FaFileContract className="h-4 w-4" />
             Market Type
           </Row>
           <Row className="flex-wrap gap-1">
-            {CONTRACT_TYPES.map(
-              ({ label: contractTypeLabel, value: contractTypeValue }) => (
-                <FilterPill
-                  key={contractTypeValue}
-                  selected={contractTypeValue === contractType}
-                  onSelect={() => {
-                    if (contractTypeValue === contractType) {
-                      selectContractType(DEFAULT_CONTRACT_TYPE)
-                    } else {
-                      selectContractType(contractTypeValue as ContractTypeType)
-                    }
-                  }}
-                >
-                  {contractTypeLabel}
-                </FilterPill>
-              )
-            )}
+            {CONTRACT_TYPES.map(({ label: contractTypeLabel, value: contractTypeValue }) => (
+              <FilterPill
+                key={contractTypeValue}
+                selected={contractTypeValue === contractType}
+                onSelect={() => {
+                  if (contractTypeValue === contractType) {
+                    selectContractType(DEFAULT_CONTRACT_TYPE)
+                  } else {
+                    selectContractType(contractTypeValue as ContractTypeType)
+                  }
+                }}
+              >
+                {contractTypeLabel}
+              </FilterPill>
+            ))}
           </Row>
         </Col>
       </Col>
     </Modal>
-  )
-}
-
-function ToggleButton(props: {
-  onClick: () => void
-  selected: boolean
-  children: React.ReactNode
-}) {
-  const { onClick, selected, children } = props
-  return (
-    <button
-      className={clsx(
-        'flex h-full items-center rounded px-3 transition-colors',
-        selected
-          ? 'bg-indigo-600 text-white'
-          : 'dark:bg-ink-300 dark:text-ink-600 text-ink-500 bg-ink-200 hover:bg-ink-300 dark:hover:bg-ink-400'
-      )}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  )
-}
-
-export function BestHotToggle(props: {
-  sort: Sort
-  onChange: (params: Partial<SearchParams>) => void
-}) {
-  const { sort, onChange } = props
-
-  return (
-    <Row className="h-8 gap-1 rounded text-sm">
-      <ToggleButton
-        onClick={() => {
-          if (sort === 'score') {
-            onChange({ s: 'freshness-score' })
-          }
-          onChange({ s: 'score' })
-        }}
-        selected={sort == 'score'}
-      >
-        Best
-      </ToggleButton>
-      <ToggleButton
-        onClick={() => {
-          if (sort === 'freshness-score') {
-            onChange({ s: 'score' })
-          }
-          onChange({ s: 'freshness-score' })
-        }}
-        selected={sort == 'freshness-score'}
-      >
-        Hot
-      </ToggleButton>
-    </Row>
   )
 }

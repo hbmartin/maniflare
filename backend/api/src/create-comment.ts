@@ -24,12 +24,13 @@ import { onCreateCommentOnContract } from './on-create-comment-on-contract'
 import { isAdmin, isMod } from 'shared/helpers/auth'
 
 // TODO: generate ids in supabase instead
-export const newCommentId = () => Math.random().toString(36).substring(2, 15)
+const newCommentId = () => Math.random().toString(36).substring(2, 15)
 
 // Creates a new comment on a contract.
 // Posts and chats are not supported yet.
-export const createComment: APIHandler<'comment'> =
-  onlyUsersWhoCanPerformAction('comment', async (props, auth) => {
+export const createComment: APIHandler<'comment'> = onlyUsersWhoCanPerformAction(
+  'comment',
+  async (props, auth) => {
     const {
       contractId,
       content,
@@ -52,7 +53,8 @@ export const createComment: APIHandler<'comment'> =
       replyToBetId,
       isModComment,
     })
-  })
+  }
+)
 
 export const createCommentOnContractInternal = async (
   contractId: string,
@@ -112,9 +114,7 @@ export const createCommentOnContractInternal = async (
   }
 
   const bet = replyToBetId
-    ? await db
-        .one(`select * from contract_bets where bet_id = $1`, [replyToBetId])
-        .then(convertBet)
+    ? await db.one(`select * from contract_bets where bet_id = $1`, [replyToBetId]).then(convertBet)
     : undefined
 
   const isApi = auth.creds.kind === 'key'
@@ -198,9 +198,7 @@ export const createCommentOnContractInternal = async (
           commentorPositionOutcome: position?.outcome,
           commentorPositionAnswerId: position?.answer_id,
           commentorPositionProb:
-            position && contract.mechanism === 'cpmm-1'
-              ? contract.prob
-              : undefined,
+            position && contract.mechanism === 'cpmm-1' ? contract.prob : undefined,
           ...denormalizeBet(bet, contract),
         })
         updatedComment = { ...comment, ...denormalized }
@@ -220,10 +218,7 @@ export const createCommentOnContractInternal = async (
     },
   }
 }
-const denormalizeBet = (
-  bet: Bet | undefined,
-  contract: Contract | undefined
-) => {
+const denormalizeBet = (bet: Bet | undefined, contract: Contract | undefined) => {
   return {
     betAmount: bet?.amount,
     betOutcome: bet?.outcome,
@@ -233,8 +228,7 @@ const denormalizeBet = (
     betLimitProb: bet?.limitProb,
     betId: bet?.id,
 
-    betToken:
-      bet && contract?.id === bet.contractId ? contract.token : undefined,
+    betToken: bet && contract?.id === bet.contractId ? contract.token : undefined,
   }
 }
 
@@ -256,8 +250,7 @@ export const validateComment = async (
   if (!contract) throw new APIError(404, 'Contract not found')
 
   const contentJson =
-    (content ? sanitizeRichText(content) : null) ||
-    anythingToRichText({ html, markdown })
+    (content ? sanitizeRichText(content) : null) || anythingToRichText({ html, markdown })
 
   if (!contentJson) {
     throw new APIError(400, 'No comment content provided.')
@@ -314,11 +307,7 @@ async function getMostRecentCommentableBet(
   return first(bet ?? [])
 }
 
-async function getLargestPosition(
-  pg: SupabaseDirectClient,
-  contractId: string,
-  userId: string
-) {
+async function getLargestPosition(pg: SupabaseDirectClient, contractId: string, userId: string) {
   // mqp: should probably use user_contract_metrics for this, i am just lazily porting
   return await pg
     .oneOrNone(

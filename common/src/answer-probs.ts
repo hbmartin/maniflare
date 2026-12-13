@@ -43,11 +43,7 @@ const spreadRoundAnswerProbs = (probs: number[]) => {
 // For answers that sum to one: sets one slot and rescales the rest so the total
 // is unchanged. The named answers share a fixed pie, so a newcomer's slice
 // comes out of the others and a leaver's slice goes back to them.
-export const withAnswerProbSet = (
-  probs: number[],
-  index: number,
-  prob: number
-) => {
+export const withAnswerProbSet = (probs: number[], index: number, prob: number) => {
   const total = sum(probs)
   const othersTotal = total - probs[index]
   const scale = othersTotal > 0 ? (total - prob) / othersTotal : 0
@@ -71,9 +67,7 @@ export const fitAnswerProbs = (
   max: number
 ) => {
   if (!shouldAnswersSumToOne)
-    return probs.map(
-      (prob) => Math.round(Math.min(max, Math.max(min, prob)) * 10) / 10
-    )
+    return probs.map((prob) => Math.round(Math.min(max, Math.max(min, prob)) * 10) / 10)
 
   const total = sum(probs)
   if (!(total > 0) || probs.length * min > 100) return undefined
@@ -82,15 +76,11 @@ export const fitAnswerProbs = (
   const room = sum(scaled.map((prob) => Math.max(0, prob - min)))
   const fitted =
     shortfall > 0
-      ? scaled.map((prob) =>
-          prob <= min ? min : prob - (shortfall * (prob - min)) / room
-        )
+      ? scaled.map((prob) => (prob <= min ? min : prob - (shortfall * (prob - min)) / room))
       : scaled
   if (fitted.some((prob) => prob > max)) return undefined
   const rounded = spreadRoundAnswerProbs(fitted)
-  return rounded.every((prob) => prob >= min && prob <= max)
-    ? rounded
-    : undefined
+  return rounded.every((prob) => prob >= min && prob <= max) ? rounded : undefined
 }
 
 // Fits a live market's odds to seed a copy of it (see fitAnswerProbs), given
@@ -141,8 +131,7 @@ export const getCopiedAnswerProbs = (
   hasAllAnswers: boolean
 ) => {
   const other = contract.answers.find((a) => a.isOther)
-  const copyHasOther =
-    contract.shouldAnswersSumToOne && contract.addAnswersMode !== 'DISABLED'
+  const copyHasOther = contract.shouldAnswersSumToOne && contract.addAnswersMode !== 'DISABLED'
   if (
     !hasAllAnswers ||
     contract.mechanism !== 'cpmm-multi-2' ||
@@ -153,10 +142,9 @@ export const getCopiedAnswerProbs = (
   )
     return undefined
   return fitCopiedAnswerProbs(
-    [
-      ...contract.answers.filter((a) => !a.isOther),
-      ...(other ? [other] : []),
-    ].map((a) => a.prob * 100),
+    [...contract.answers.filter((a) => !a.isOther), ...(other ? [other] : [])].map(
+      (a) => a.prob * 100
+    ),
     contract.shouldAnswersSumToOne,
     !!other,
     MIN_ANSWER_PROB,
@@ -175,11 +163,7 @@ export const hasAllAnswersForCopy = (
 ) => {
   if (initial.id !== live.id) return false
   if (!live.answers || hasLoaded) return true
-  if (
-    totalAnswers === undefined ||
-    !initial.answers ||
-    initial.answers.length < totalAnswers
-  )
+  if (totalAnswers === undefined || !initial.answers || initial.answers.length < totalAnswers)
     return false
   const liveIds = new Set(live.answers.map((answer) => answer.id))
   return initial.answers.every((answer) => liveIds.has(answer.id))

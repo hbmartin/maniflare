@@ -17,8 +17,7 @@ const ENTITIES: Record<string, string> = {
   "'": '&#39;',
 }
 
-export const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/g, (c) => ENTITIES[c])
+export const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => ENTITIES[c])
 
 type Value = string | number | SafeHtml | null | undefined | false | Value[]
 
@@ -26,17 +25,14 @@ const toHtml = (value: Value): string =>
   Array.isArray(value)
     ? value.map(toHtml).join('')
     : value instanceof SafeHtml
-    ? value.value
-    : value === null || value === undefined || value === false
-    ? ''
-    : escapeHtml(String(value))
+      ? value.value
+      : value === null || value === undefined || value === false
+        ? ''
+        : escapeHtml(String(value))
 
 export function html(strings: TemplateStringsArray, ...values: Value[]) {
   return new SafeHtml(
-    strings.reduce(
-      (out, s, i) => out + s + (i < values.length ? toHtml(values[i]) : ''),
-      ''
-    )
+    strings.reduce((out, s, i) => out + s + (i < values.length ? toHtml(values[i]) : ''), '')
   )
 }
 

@@ -13,10 +13,7 @@ import { useUser } from 'web/hooks/use-user'
 import { useCommentOnContract } from 'web/hooks/use-comments'
 import { Content } from 'web/components/widgets/editor'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
-import {
-  ChartAnnotation,
-  formatChartAnnotationDate,
-} from 'common/chart-annotation'
+import { ChartAnnotation, formatChartAnnotationDate } from 'common/chart-annotation'
 import { ContractComment } from 'common/comment'
 import { richTextToString } from 'common/util/parse'
 import { FaArrowTrendDown, FaArrowTrendUp } from 'react-icons/fa6'
@@ -43,9 +40,7 @@ export const AnnotateChartModal = (props: {
   // Format date for datetime-local input
   const formatDateForInput = (timestamp: number) => {
     const date = new Date(timestamp)
-    return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
-      .toISOString()
-      .slice(0, 16)
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
   }
 
   return (
@@ -70,11 +65,7 @@ export const AnnotateChartModal = (props: {
           <Input
             type="datetime-local"
             value={formatDateForInput(editedTime)}
-            min={
-              contract?.createdTime
-                ? formatDateForInput(contract.createdTime)
-                : undefined
-            }
+            min={contract?.createdTime ? formatDateForInput(contract.createdTime) : undefined}
             max={formatDateForInput(Date.now())}
             onChange={(e) => {
               if (e.target.value) {
@@ -91,9 +82,7 @@ export const AnnotateChartModal = (props: {
         <Col className={'w-full'}>
           <span>What happened? </span>
           {comment ? (
-            <span className={'line-clamp-2'}>
-              {richTextToString(comment.content)}
-            </span>
+            <span className={'line-clamp-2'}>{richTextToString(comment.content)}</span>
           ) : (
             <Input
               type={'text'}
@@ -157,8 +146,7 @@ export const ReadChartAnnotationModal = (props: {
   const user = useUser()
   const [loading, setLoading] = useState(false)
   const { chartAnnotation, open, setOpen } = props
-  const { event_time, creator_id, comment_id, user_id, prob_change } =
-    chartAnnotation
+  const { event_time, creator_id, comment_id, user_id, prob_change } = chartAnnotation
   const comment = useCommentOnContract(comment_id)
   const author = useDisplayUserById(user_id || creator_id || undefined)
 
@@ -169,11 +157,7 @@ export const ReadChartAnnotationModal = (props: {
           <Row className={' justify-between'}>
             <Row className={'items-center gap-2'}>
               <UserHovercard userId={user_id as string}>
-                <Avatar
-                  username={author?.username}
-                  avatarUrl={author?.avatarUrl}
-                  size={'md'}
-                />
+                <Avatar username={author?.username} avatarUrl={author?.avatarUrl} size={'md'} />
               </UserHovercard>
               <Col>
                 <UserHovercard userId={user_id as string}>

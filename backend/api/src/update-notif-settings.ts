@@ -8,9 +8,7 @@ import {
   getSavedNotificationDestinations,
 } from 'common/user-notification-preferences'
 
-const NOTIFICATION_PREFERENCE_KEYS = new Set(
-  Object.keys(getDefaultNotificationPreferences())
-)
+const NOTIFICATION_PREFERENCE_KEYS = new Set(Object.keys(getDefaultNotificationPreferences()))
 
 export const updateNotifSettings: APIHandler<'update-notif-settings'> = async (
   { type, medium, enabled },
@@ -43,16 +41,10 @@ export const updateNotifSettings: APIHandler<'update-notif-settings'> = async (
        set data = json_set(data, '$.notificationPreferences', json_set(
          coalesce(data -> '$.notificationPreferences', '{}'), $1, json($2)))
        where id = $3 and data -> '$.notificationPreferences' is $4`,
-      [
-        `$.${JSON.stringify(type)}`,
-        JSON.stringify(destinations),
-        auth.uid,
-        preferences,
-      ]
+      [`$.${JSON.stringify(type)}`, JSON.stringify(destinations), auth.uid, preferences]
     )
     if (rowCount === 1) break
-    if (attempt === 4)
-      throw new APIError(503, 'Notification settings are busy; try again')
+    if (attempt === 4) throw new APIError(503, 'Notification settings are busy; try again')
   }
   broadcastUpdatedPrivateUser(auth.uid)
 }

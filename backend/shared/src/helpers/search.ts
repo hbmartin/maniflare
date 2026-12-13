@@ -4,7 +4,7 @@
 // Postgres's english stopwords, which its full-text search left out of both
 // the indexed text and the query. FTS5 indexes every word, so the tiers that
 // ignored stopwords drop them from the query instead.
-// prettier-ignore
+// oxfmt-ignore
 const STOPWORDS = [
   'i', 'me', 'my', 'myself', 'we', 'our', 'ours', 'ourselves', 'you', 'your',
   'yours', 'yourself', 'yourselves', 'he', 'him', 'his', 'himself', 'she',
@@ -21,9 +21,7 @@ const STOPWORDS = [
   'such', 'no', 'nor', 'not', 'only', 'own', 'same', 'so', 'than', 'too',
   'very', 's', 't', 'can', 'will', 'just', 'don', 'should', 'now',
 ]
-const isStopword: Record<string, true> = Object.fromEntries(
-  STOPWORDS.map((w) => [w, true])
-)
+const isStopword: Record<string, true> = Object.fromEntries(STOPWORDS.map((w) => [w, true]))
 
 /**
  * The words of a search term, lowercased. Whitespace and ASCII punctuation
@@ -35,8 +33,7 @@ export const searchWords = (term: string) =>
     .split(/[\s!-/:-@[-`{-~]+/)
     .filter((w) => w.length > 0)
 
-export const withoutStopwords = (words: string[]) =>
-  words.filter((w) => !isStopword[w])
+export const withoutStopwords = (words: string[]) => words.filter((w) => !isStopword[w])
 
 /**
  * An FTS5 query matching rows that have every word, the last also as the
@@ -44,15 +41,10 @@ export const withoutStopwords = (words: string[]) =>
  * if given. Each word is a quoted string, so it is never read as an operator.
  * Empty when there are no words: such a query would match nothing.
  */
-export const ftsQuery = (
-  words: string[],
-  opts: { prefix?: boolean; column?: string } = {}
-) => {
+export const ftsQuery = (words: string[], opts: { prefix?: boolean; column?: string } = {}) => {
   if (words.length === 0) return ''
   const last = words.length - 1
-  const phrases = words
-    .map((w, i) => `"${w}"${opts.prefix && i === last ? '*' : ''}`)
-    .join(' ')
+  const phrases = words.map((w, i) => `"${w}"${opts.prefix && i === last ? '*' : ''}`).join(' ')
   return opts.column ? `${opts.column} : (${phrases})` : phrases
 }
 

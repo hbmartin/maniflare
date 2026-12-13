@@ -1,11 +1,6 @@
 import { Answer } from 'common/answer'
 import { getCpmmProbability } from 'common/calculate-cpmm'
-import {
-  convertAnswer,
-  convertContract,
-  convertLiquidity,
-  convertTxn,
-} from 'common/db/convert'
+import { convertAnswer, convertContract, convertLiquidity, convertTxn } from 'common/db/convert'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import { Txn } from 'common/txn'
 
@@ -71,11 +66,7 @@ export const seedAnswers = (
       pool_no: a.poolNo ?? 100,
       p: a.p ?? 0.5,
       prob:
-        a.prob ??
-        getCpmmProbability(
-          { YES: a.poolYes ?? 100, NO: a.poolNo ?? 100 },
-          a.p ?? 0.5
-        ),
+        a.prob ?? getCpmmProbability({ YES: a.poolYes ?? 100, NO: a.poolNo ?? 100 }, a.p ?? 0.5),
       total_liquidity: a.totalLiquidity ?? 0,
       subsidy_pool: a.subsidyPool ?? 0,
       is_other: a.isOther ?? false,
@@ -86,10 +77,7 @@ export const seedAnswers = (
     }))
   )
 
-export const seedLiquidity = (
-  t: TestDatabase,
-  provisions: LiquidityProvision[]
-) =>
+export const seedLiquidity = (t: TestDatabase, provisions: LiquidityProvision[]) =>
   t.insert(
     'contract_liquidity',
     provisions.map((l) => ({
@@ -103,12 +91,7 @@ export const seedLiquidity = (
  * A User's position on a Market, as YES shares: what bounds how exactly a
  * liquidity withdrawal can be settled.
  */
-export const seedPosition = (
-  t: TestDatabase,
-  contractId: string,
-  userId: string,
-  shares: number
-) =>
+export const seedPosition = (t: TestDatabase, contractId: string, userId: string, shares: number) =>
   t.insert('user_contract_metrics', {
     user_id: userId,
     contract_id: contractId,
@@ -121,18 +104,17 @@ export const seedPosition = (
 export const readMarket = (t: TestDatabase, id: string) => {
   const [row] = t.query(`select * from contracts where id = '${id}'`)
   if (!row) return undefined
-  const contract = convertContract(
-    decodeJson(row, ['data']) as never
-  ) as unknown as Record<string, unknown>
+  const contract = convertContract(decodeJson(row, ['data']) as never) as unknown as Record<
+    string,
+    unknown
+  >
   if ('answers' in contract) contract.answers = readAnswers(t, id)
   return contract
 }
 
 export const readAnswers = (t: TestDatabase, contractId: string) =>
   t
-    .query(
-      `select * from answers where contract_id = '${contractId}' order by "index"`
-    )
+    .query(`select * from answers where contract_id = '${contractId}' order by "index"`)
     .map((row) => convertAnswer(row as never))
 
 /** The Market's provisions, in the order they were written. */
@@ -142,12 +124,7 @@ export const readLiquidity = (t: TestDatabase, contractId: string) =>
       `select * from contract_liquidity where contract_id = '${contractId}'
        order by rowid`
     )
-    .map(
-      (row) =>
-        convertLiquidity(
-          decodeJson(row, ['data']) as never
-        ) as LiquidityProvision
-    )
+    .map((row) => convertLiquidity(decodeJson(row, ['data']) as never) as LiquidityProvision)
 
 /** Txns of a category, in the order they were written. */
 export const readTxns = (t: TestDatabase, category: string): Txn[] =>
@@ -156,16 +133,11 @@ export const readTxns = (t: TestDatabase, category: string): Txn[] =>
     .map((row) => convertTxn(decodeJson(row, ['data']) as never))
 
 export const balanceOf = (t: TestDatabase, id: string) =>
-  t.query<{ balance: number }>(
-    `select balance from users where id = '${id}'`
-  )[0]?.balance
+  t.query<{ balance: number }>(`select balance from users where id = '${id}'`)[0]?.balance
 
 const decodeJson = (row: Record<string, unknown>, columns: string[]) => ({
   ...row,
   ...Object.fromEntries(
-    columns.map((c) => [
-      c,
-      typeof row[c] === 'string' ? JSON.parse(row[c] as string) : row[c],
-    ])
+    columns.map((c) => [c, typeof row[c] === 'string' ? JSON.parse(row[c] as string) : row[c]])
   ),
 })

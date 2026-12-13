@@ -5,7 +5,7 @@ import { Avatar } from 'web/components/widgets/avatar'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { FollowButton } from 'web/components/buttons/follow-button'
-import { RestrictedBadge, UserBadge } from 'web/components/widgets/user-link'
+import { RestrictedBadge, UserBadge } from 'web/components/user/profile-username'
 import { UserSettingButton } from 'web/components/buttons/user-settings-button'
 import { PrivateUser } from 'common/user'
 import { UserHovercard } from '../user/user-hovercard'
@@ -15,11 +15,7 @@ export function BlockedUser(props: { user: User; privateUser: PrivateUser }) {
 
   return (
     <Page trackPageView={'blocked user page'} key={user.id}>
-      <SEO
-        title={`@${user.username}`}
-        description={user.bio ?? ''}
-        url={`/${user.username}`}
-      />
+      <SEO title={`@${user.username}`} description={user.bio ?? ''} url={`/${user.username}`} />
 
       <Col className="relative">
         <Row className="relative px-4 pt-4">

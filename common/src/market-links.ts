@@ -11,12 +11,9 @@
 import { NO_CLOSE_TIME_TYPES, OutcomeType } from './contract'
 
 /** Polls may inherit a deadline; native no-close market types keep their default. */
-export function canInheritLinkedCloseTime(
-  outcomeType: OutcomeType | null | undefined
-) {
+export function canInheritLinkedCloseTime(outcomeType: OutcomeType | null | undefined) {
   return (
-    outcomeType != null &&
-    (outcomeType === 'POLL' || !NO_CLOSE_TIME_TYPES.includes(outcomeType))
+    outcomeType != null && (outcomeType === 'POLL' || !NO_CLOSE_TIME_TYPES.includes(outcomeType))
   )
 }
 
@@ -27,14 +24,6 @@ export const MARKET_LINK_RELATION_LABELS: Record<MarketLinkRelation, string> = {
   line: 'Line',
   prop: 'Prop',
   related: 'Related',
-}
-
-export type MarketLink = {
-  childContractId: string
-  parentContractId: string
-  relation: MarketLinkRelation
-  createdBy: string
-  createdTime: number
 }
 
 /** The market on the other end of a link, enough to show and link to it. */
@@ -83,10 +72,8 @@ export function getLinkParentError(
   now = Date.now()
 ): string | undefined {
   if (!parent || parent.deleted) return "The market to link to wasn't found."
-  if (childId && parent.id === childId)
-    return "A market can't be linked to itself."
-  if (parent.visibility !== 'public')
-    return 'Only public markets can be linked to.'
+  if (childId && parent.id === childId) return "A market can't be linked to itself."
+  if (parent.visibility !== 'public') return 'Only public markets can be linked to.'
   if (parent.isResolved) return 'The market to link to has already resolved.'
   if (parent.closeTime != null && parent.closeTime <= now)
     return 'The market to link to has already closed.'
@@ -103,8 +90,7 @@ export function getLinkChildError(child: {
   childCount: number
 }): string | undefined {
   if (child.deleted) return "The market wasn't found."
-  if (child.visibility !== 'public')
-    return 'Only public markets can be linked to another market.'
+  if (child.visibility !== 'public') return 'Only public markets can be linked to another market.'
   if (child.childCount > 0)
     return 'Other markets are linked to this one, so it has to stay a parent.'
   return undefined

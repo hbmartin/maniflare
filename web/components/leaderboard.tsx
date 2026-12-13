@@ -13,9 +13,7 @@ export interface LeaderboardEntry {
   rank?: number | null
 }
 
-export interface LeaderboardColumn<
-  T extends LeaderboardEntry = LeaderboardEntry
-> {
+export interface LeaderboardColumn<T extends LeaderboardEntry = LeaderboardEntry> {
   header: string | ReactNode
   renderCell: (entry: T) => any
 }
@@ -30,22 +28,13 @@ export function Leaderboard<T extends LeaderboardEntry>(props: {
   // the column's width.
   shortNames?: boolean
 }) {
-  const {
-    title,
-    entries,
-    columns,
-    className,
-    highlightUserId,
-    shortNames = true,
-  } = props
+  const { title, entries, columns, className, highlightUserId, shortNames = true } = props
 
   return (
     <div className={clsx('w-full', className)}>
       {title != undefined && <Title>{title}</Title>}
       {entries.length === 0 ? (
-        <div className="text-ink-500 py-8 text-center text-sm">
-          No entries yet
-        </div>
+        <div className="text-ink-500 py-8 text-center text-sm">No entries yet</div>
       ) : (
         <div className="overflow-x-auto">
           <Table className="[&>tbody_tr:nth-child(odd)]:bg-canvas-50 [&>tbody_tr:hover]:bg-canvas-100 [&>tbody_tr]:transition-colors">
@@ -71,9 +60,7 @@ export function Leaderboard<T extends LeaderboardEntry>(props: {
               {entries.map((entry, index) => (
                 <tr
                   key={index}
-                  className={clsx(
-                    entry.userId === highlightUserId && 'bg-primary-50'
-                  )}
+                  className={clsx(entry.userId === highlightUserId && 'bg-primary-50')}
                 >
                   <td className="text-ink-600 py-3 text-sm font-medium tabular-nums">
                     {entry.rank ? entry.rank : index + 1}
@@ -135,9 +122,7 @@ export function LoadingLeaderboard(props: {
           <tbody className="divide-ink-100 divide-y">
             {range(maxToShow).map((i) => (
               <tr key={i}>
-                <td className="text-ink-400 py-3 text-sm tabular-nums">
-                  {i + 1}
-                </td>
+                <td className="text-ink-400 py-3 text-sm tabular-nums">{i + 1}</td>
                 <td className="py-3">
                   <div className="flex items-center gap-2">
                     <EmptyAvatar />

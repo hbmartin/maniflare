@@ -58,10 +58,7 @@ describe('APIRealtimeClient', () => {
     client.subscribe(['other'], () => {}).catch(() => {})
     expect(FakeSocket.made).toHaveLength(1)
     FakeSocket.made[0].open()
-    expect(JSON.parse(FakeSocket.made[0].sent[0]).topics).toEqual([
-      'global',
-      'other',
-    ])
+    expect(JSON.parse(FakeSocket.made[0].sent[0]).topics).toEqual(['global', 'other'])
   })
 
   it('waits longer each time it fails to reconnect, until it connects', () => {
@@ -116,9 +113,7 @@ describe('APIRealtimeClient', () => {
     const handler = vi.fn()
     client.subscribe(['global'], handler).catch(() => {})
     FakeSocket.made[0].open()
-    expect(() =>
-      FakeSocket.made[0].onmessage?.({ data: '{nope' })
-    ).not.toThrow()
+    expect(() => FakeSocket.made[0].onmessage?.({ data: '{nope' })).not.toThrow()
     FakeSocket.made[0].onmessage?.({
       data: JSON.stringify({ type: 'broadcast', topic: 'global', data: {} }),
     })

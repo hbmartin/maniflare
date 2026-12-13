@@ -100,24 +100,20 @@ export const BalanceChangeTable = (props: { user: User }) => {
   }, [query, before, after, changeType])
   const previousBalanceChanges = previousBalanceChangesData ?? []
   const currentPageBalanceChanges = isSearching
-    ? allBalanceChanges ?? []
+    ? (allBalanceChanges ?? [])
     : (allBalanceChanges ?? []).slice(0, BALANCE_CHANGES_PER_PAGE)
-  const hasNextPage =
-    !isSearching && (allBalanceChanges?.length ?? 0) > BALANCE_CHANGES_PER_PAGE
+  const hasNextPage = !isSearching && (allBalanceChanges?.length ?? 0) > BALANCE_CHANGES_PER_PAGE
   const balanceChanges = currentPageBalanceChanges.filter((change) => {
     const { type } = change
-    const contractQuestion =
-      ('contract' in change && change.contract?.question) || ''
+    const contractQuestion = ('contract' in change && change.contract?.question) || ''
     const changeType = type
-    const userUsername = 'user' in change ? change.user?.username ?? '' : ''
-    const answerText = 'answer' in change ? change.answer?.text ?? '' : ''
+    const userUsername = 'user' in change ? (change.user?.username ?? '') : ''
+    const answerText = 'answer' in change ? (change.answer?.text ?? '') : ''
     const betText = 'bet' in change ? betChangeToText(change) : ''
     return (
       contractQuestion.toLowerCase().includes(query.toLowerCase()) ||
       changeType.toLowerCase().includes(query.toLowerCase()) ||
-      (txnTypeToDescription(changeType) || '')
-        .toLowerCase()
-        .includes(query.toLowerCase()) ||
+      (txnTypeToDescription(changeType) || '').toLowerCase().includes(query.toLowerCase()) ||
       answerText.toLowerCase().includes(query.toLowerCase()) ||
       ((isTxnChange(change) && txnTitle(change)) || '')
         .toLowerCase()
@@ -155,15 +151,11 @@ export const BalanceChangeTable = (props: { user: User }) => {
                   max={before ? dayjs(before).format('YYYY-MM-DD') : undefined}
                   onChange={(e) =>
                     setAfter(
-                      e.target.value
-                        ? dayjs(e.target.value).startOf('day').valueOf()
-                        : undefined
+                      e.target.value ? dayjs(e.target.value).startOf('day').valueOf() : undefined
                     )
                   }
                 />
-                <span className="text-ink-700 whitespace-nowrap text-sm">
-                  to
-                </span>
+                <span className="text-ink-700 whitespace-nowrap text-sm">to</span>
                 <Input
                   type="date"
                   className="dark:date-range-input-white text-ink-700 !h-8 w-[120px] !px-2 !py-1 text-sm"
@@ -171,9 +163,7 @@ export const BalanceChangeTable = (props: { user: User }) => {
                   min={after ? dayjs(after).format('YYYY-MM-DD') : undefined}
                   onChange={(e) =>
                     setBefore(
-                      e.target.value
-                        ? dayjs(e.target.value).endOf('day').valueOf()
-                        : undefined
+                      e.target.value ? dayjs(e.target.value).endOf('day').valueOf() : undefined
                     )
                   }
                 />
@@ -227,15 +217,13 @@ export const BalanceChangeTable = (props: { user: User }) => {
       <span className="text-ink-700 text-sm">
         {balanceChanges.length > 0
           ? isSearching
-            ? `Showing ${balanceChanges.length} result${
-                balanceChanges.length === 1 ? '' : 's'
-              }`
+            ? `Showing ${balanceChanges.length} result${balanceChanges.length === 1 ? '' : 's'}`
             : `Showing ${page * BALANCE_CHANGES_PER_PAGE + 1}–${
                 page * BALANCE_CHANGES_PER_PAGE + balanceChanges.length
               }`
           : loading
-          ? 'Loading balance changes…'
-          : 'No balance changes found'}
+            ? 'Loading balance changes…'
+            : 'No balance changes found'}
       </span>
 
       <RenderBalanceChanges
@@ -264,13 +252,7 @@ function RenderBalanceChanges(props: {
   avatarSize: 'sm' | 'md'
   hideBalance?: boolean
 }) {
-  const {
-    balanceChanges,
-    previousBalanceChanges = [],
-    user,
-    avatarSize,
-    hideBalance,
-  } = props
+  const { balanceChanges, previousBalanceChanges = [], user, avatarSize, hideBalance } = props
   let currBalance = user.balance
   for (const change of previousBalanceChanges) currBalance -= change.amount
   const balanceRunningTotals = [
@@ -312,7 +294,7 @@ function RenderBalanceChanges(props: {
   )
 }
 
-export function ChangeIcon(props: {
+function ChangeIcon(props: {
   slug: string | undefined
   symbol: string | ReactNode
   className: string
@@ -322,11 +304,7 @@ export function ChangeIcon(props: {
   const image = (
     <>
       <div
-        className={clsx(
-          avatarSize === 'sm' ? 'h-8 w-8' : 'h-10 w-10',
-          'rounded-full',
-          className
-        )}
+        className={clsx(avatarSize === 'sm' ? 'h-8 w-8' : 'h-10 w-10', 'rounded-full', className)}
       />
       <div
         className="absolute  self-center text-lg"
@@ -373,22 +351,18 @@ const BetBalanceChangeRow = (props: {
     type === 'redeem_shares'
       ? 'sideways'
       : type === 'sell_shares' && outcome === 'YES'
-      ? 'down'
-      : type === 'sell_shares' && outcome === 'NO'
-      ? 'up'
-      : outcome === 'YES'
-      ? 'up'
-      : 'down'
+        ? 'down'
+        : type === 'sell_shares' && outcome === 'NO'
+          ? 'up'
+          : outcome === 'YES'
+            ? 'up'
+            : 'down'
   return (
     <Row className={'gap-2'}>
       <Col className={'mt-0.5'}>
         <ChangeIcon
           avatarSize={avatarSize}
-          slug={
-            slug
-              ? contractPathWithoutContract(creatorUsername, slug)
-              : undefined
-          }
+          slug={slug ? contractPathWithoutContract(creatorUsername, slug) : undefined}
           symbol={
             type === 'loan_payment' ? (
               '🏦'
@@ -408,8 +382,8 @@ const BetBalanceChangeRow = (props: {
             direction === 'up'
               ? 'bg-teal-500'
               : direction === 'down'
-              ? 'bg-scarlet-400'
-              : 'bg-blue-400'
+                ? 'bg-scarlet-400'
+                : 'bg-blue-400'
           }
         />
       </Col>
@@ -479,8 +453,7 @@ const TxnBalanceChangeRow = (props: {
     MARGIN_LOAN: 'bg-amber-500',
     ADD_SUBSIDY: 'bg-red-100',
     UNIQUE_BETTOR_BONUS: 'bg-sky-400',
-    ADMIN_REWARD:
-      'bg-gradient-to-br from-pink-300 via-purple-300 to-primary-400',
+    ADMIN_REWARD: 'bg-gradient-to-br from-pink-300 via-purple-300 to-primary-400',
   }
 
   return (
@@ -490,10 +463,7 @@ const TxnBalanceChangeRow = (props: {
           avatarSize={avatarSize}
           slug={
             contract?.slug
-              ? contractPathWithoutContract(
-                  contract.creatorUsername,
-                  contract.slug
-                )
+              ? contractPathWithoutContract(contract.creatorUsername, contract.slug)
               : user?.username
           }
           symbol={
@@ -530,38 +500,25 @@ const TxnBalanceChangeRow = (props: {
         <Row className={'justify-between'}>
           {contract && contract.slug ? (
             <Link
-              href={contractPathWithoutContract(
-                contract.creatorUsername,
-                contract.slug
-              )}
+              href={contractPathWithoutContract(contract.creatorUsername, contract.slug)}
               className={clsx('line-clamp-2', linkClass)}
             >
               {txnTitle(change)}
             </Link>
           ) : user ? (
-            <Link
-              href={'/' + user.username}
-              className={clsx('line-clamp-2', linkClass)}
-            >
+            <Link href={'/' + user.username} className={clsx('line-clamp-2', linkClass)}>
               {txnTitle(change)}
             </Link>
           ) : (
             <div className={clsx('line-clamp-2')}>{txnTitle(change)}</div>
           )}
 
-          <span
-            className={clsx(
-              'shrink-0',
-              amount > 0 ? 'text-teal-700' : 'text-ink-600'
-            )}
-          >
+          <span className={clsx('shrink-0', amount > 0 ? 'text-teal-700' : 'text-ink-600')}>
             {amount > 0 ? '+' : '-'}
             {formatMoney(amount).replace('-', '')}
           </span>
         </Row>
-        <div className={'text-ink-600'}>
-          {txnTypeToDescription(type) ?? description ?? type}
-        </div>
+        <div className={'text-ink-600'}>{txnTypeToDescription(type) ?? description ?? type}</div>
         <Row className={'text-ink-600'}>
           {!hideBalance && (
             <>
@@ -582,12 +539,12 @@ const betChangeToText = (change: BetBalanceChange) => {
   return type === 'redeem_shares'
     ? `Redeem shares`
     : type === 'loan_payment'
-    ? `Pay back loan`
-    : type === 'fill_bet'
-    ? `Fill ${outcome} order`
-    : type === 'sell_shares'
-    ? `Sell ${outcome} shares`
-    : `Buy ${outcome}`
+      ? `Pay back loan`
+      : type === 'fill_bet'
+        ? `Fill ${outcome} order`
+        : type === 'sell_shares'
+          ? `Sell ${outcome} shares`
+          : `Buy ${outcome}`
 }
 
 const txnTitle = (change: TxnBalanceChange) => {

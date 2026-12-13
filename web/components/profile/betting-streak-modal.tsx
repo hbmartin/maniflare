@@ -19,8 +19,7 @@ export function BettingStreakModal(props: {
 }) {
   const { isOpen, setOpen, currentUser, previewFrozen } = props
   const missingStreak = currentUser && !hasCompletedStreakToday(currentUser)
-  const wasFrozen =
-    previewFrozen || (currentUser && wasStreakFrozenRecently(currentUser))
+  const wasFrozen = previewFrozen || (currentUser && wasStreakFrozenRecently(currentUser))
   const showFrozen = previewFrozen || (missingStreak && wasFrozen)
 
   // Determine emoji visual state:
@@ -36,29 +35,22 @@ export function BettingStreakModal(props: {
   return (
     <Modal open={isOpen} setOpen={setOpen}>
       <Col className="bg-canvas-0 text-ink-1000 items-center gap-4 rounded-md px-8 py-6">
-        <span className={clsx('text-8xl', getEmojiStyle())}>
-          {showFrozen ? '🧊' : '🔥'}
-        </span>
+        <span className={clsx('text-8xl', getEmojiStyle())}>{showFrozen ? '🧊' : '🔥'}</span>
         {showFrozen && (
           <Col className="gap-2 text-center">
-            <span className="font-bold text-blue-500">
-              Your streak was frozen! 🧊
-            </span>
+            <span className="font-bold text-blue-500">Your streak was frozen! 🧊</span>
             <span className="ml-2">
-              A streak freeze was used to protect your{' '}
-              {currentUser?.currentBettingStreak ?? 0}-day streak. Make a
-              prediction today to keep it going!
+              A streak freeze was used to protect your {currentUser?.currentBettingStreak ?? 0}-day
+              streak. Make a prediction today to keep it going!
             </span>
           </Col>
         )}
         {missingStreak && !showFrozen && (
           <Col className={' gap-2 text-center'}>
-            <span className={'font-bold'}>
-              You haven't predicted yet today!
-            </span>
+            <span className={'font-bold'}>You haven't predicted yet today!</span>
             <span className={'ml-2'}>
-              If the fire icon is gray, this means you haven't predicted yet
-              today. Get out there and make a prediction!
+              If the fire icon is gray, this means you haven't predicted yet today. Get out there
+              and make a prediction!
             </span>
           </Col>
         )}
@@ -66,21 +58,17 @@ export function BettingStreakModal(props: {
         <Col className={'gap-2'}>
           <span className={'text-primary-700'}>• What are they?</span>
           <span className={'ml-2'}>
-            Your streak counts the consecutive days on which you've made at
-            least one prediction. Predict every day to keep it going!
+            Your streak counts the consecutive days on which you've made at least one prediction.
+            Predict every day to keep it going!
           </span>
-          <span className={'text-primary-700'}>
-            • Can I save my streak if I forget?
-          </span>
+          <span className={'text-primary-700'}>• Can I save my streak if I forget?</span>
           <span className={'ml-2'}>
             Streak freezes protect your streak from resetting.
             {currentUser && (currentUser.streakForgiveness ?? 0) > 0 && (
               <span>
                 {' '}
                 Right now you have
-                <span className={'mx-1 font-bold'}>
-                  {currentUser.streakForgiveness}
-                </span>
+                <span className={'mx-1 font-bold'}>{currentUser.streakForgiveness}</span>
                 available.
               </span>
             )}
@@ -104,9 +92,7 @@ export function hasCompletedStreakToday(user: User) {
   const yesterdayResetTime = todayResetTime.subtract(1, 'day')
 
   // Use yesterday's reset time if we haven't hit today's yet
-  const resetTime = now.isBefore(todayResetTime)
-    ? yesterdayResetTime
-    : todayResetTime
+  const resetTime = now.isBefore(todayResetTime) ? yesterdayResetTime : todayResetTime
 
   return (user?.lastBetTime ?? 0) > resetTime.valueOf()
 }
@@ -125,9 +111,7 @@ export function wasStreakFrozenRecently(user: User) {
   const yesterdayResetTime = todayResetTime.subtract(1, 'day')
 
   // Use yesterday's reset time if we haven't hit today's yet
-  const resetTime = now.isBefore(todayResetTime)
-    ? yesterdayResetTime
-    : todayResetTime
+  const resetTime = now.isBefore(todayResetTime) ? yesterdayResetTime : todayResetTime
 
   // Freeze was used if it happened after the reset time
   return user.lastStreakFreezeTime > resetTime.valueOf()

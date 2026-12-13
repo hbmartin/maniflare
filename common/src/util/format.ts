@@ -1,5 +1,6 @@
 import { ENV_CONFIG } from '../envs/constants'
-import { isMultiCpmm, MarketContract } from 'common/contract'
+import type { MarketContract } from 'common/contract'
+import { isMultiCpmm } from 'common/cpmm-market'
 import { STONK_NO, STONK_YES } from 'common/stonk'
 import { floatingEqual } from './math'
 import { numberFormat } from './intl'
@@ -45,7 +46,7 @@ export function formatMoneyNoMoniker(amount: number) {
   return formatNumber(newAmount)
 }
 
-export function formatMoneyShort(amount: number) {
+function formatMoneyShort(amount: number) {
   const newAmount = getMoneyNumber(amount)
   return ENV_CONFIG.moneyMoniker + shortFormatNumber(newAmount)
 }
@@ -60,7 +61,7 @@ export function formatMoneyNumber(amount: number) {
   return formatNumber(newAmount)
 }
 
-export function getMoneyNumber(amount: number) {
+function getMoneyNumber(amount: number) {
   // Handle 499.9999999999999 case
   const plusEpsilon = (amount > 0 ? Math.floor : Math.ceil)(
     amount + 0.00000000001 * Math.sign(amount)
@@ -83,7 +84,7 @@ export function formatMoneyWithDecimals(amount: number) {
  * as zero rather than as JavaScript's exponent notation, and callers that
  * word a sign ("Paying …") should treat it as nothing rather than as a
  * direction with a zero amount. */
-export const MONEY_PRECISE_DUST = 1e-6
+const MONEY_PRECISE_DUST = 1e-6
 
 /**
  * Mana formatting for exact fractional financial values such as fees,
@@ -103,30 +104,12 @@ export function formatMoneyPrecise(amount: number) {
       ? 2
       : // Two significant digits: count the decimals they occupy. The value
         // is ≥ 1e-6, so its string form is never in exponent notation.
-        (String(Number(absoluteAmount.toPrecision(2))).split('.')[1] ?? '')
-          .length
+        (String(Number(absoluteAmount.toPrecision(2))).split('.')[1] ?? '').length
   const numberText = formatNumber(absoluteAmount, {
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
   })
   return `${amount < 0 ? '-' : ''}${ENV_CONFIG.moneyMoniker}${numberText}`
-}
-
-// Like formatMoney, but avoids collapsing tiny non-zero spends to "Ṁ0".
-// Any positive amount below 1 is shown as Ṁ1 (and any negative amount above
-// -1 as -Ṁ1) so the UI always reflects that mana was actually spent.
-export function formatMoneyAuto(amount: number) {
-  if (amount > 0 && amount < 1) {
-    return ENV_CONFIG.moneyMoniker + '1'
-  }
-  if (amount < 0 && amount > -1) {
-    return '-' + ENV_CONFIG.moneyMoniker + '1'
-  }
-  return formatMoney(amount)
-}
-
-export function formatMoneyToDecimal(amount: number) {
-  return ENV_CONFIG.moneyMoniker + getMoneyNumberToDecimal(amount)
 }
 
 export function formatWithCommas(amount: number) {
@@ -141,7 +124,7 @@ export function formatPercentShort(zeroToOne: number) {
   return getPercent(zeroToOne).toFixed(0) + '%'
 }
 
-export function getPercent(zeroToOne: number) {
+function getPercent(zeroToOne: number) {
   return Math.min(zeroToOne * 100, 99)
 }
 
@@ -154,12 +137,6 @@ export function formatPercent(zeroToOne: number) {
   const decimalPlaces = getPercentDecimalPlaces(zeroToOne)
   const percent = zeroToOne * 100
   return percent.toFixed(decimalPlaces) + '%'
-}
-
-export function formatPercentNumber(zeroToOne: number) {
-  // Show 1 decimal place if <2% or >98%, giving more resolution on the tails
-  const decimalPlaces = getPercentDecimalPlaces(zeroToOne)
-  return Number((zeroToOne * 100).toFixed(decimalPlaces))
 }
 
 const showPrecision = (x: number, sigfigs: number) =>
@@ -197,27 +174,8 @@ export function shortFormatNumber(num: number): string {
   return `${numStr}${suffix[i] ?? ''}`
 }
 
-export function maybePluralize(
-  word: string,
-  num: number,
-  plural: string = 's'
-): string {
+export function maybePluralize(word: string, num: number, plural: string = 's'): string {
   return num === 1 ? word : word + plural
-}
-
-export function toCamelCase(words: string) {
-  const camelCase = words
-    .split(' ')
-    .map((word) => word.trim())
-    .filter((word) => word)
-    .map((word, index) =>
-      index === 0 ? word : word[0].toLocaleUpperCase() + word.substring(1)
-    )
-    .join('')
-
-  // Remove non-alpha-numeric-underscore chars.
-  const regex = /(?:^|\s)(?:[a-z0-9_]+)/gi
-  return (camelCase.match(regex) || [])[0] ?? ''
 }
 
 export const formatOutcomeLabel = (

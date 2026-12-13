@@ -3,11 +3,7 @@ import { useEffect } from 'react'
 
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import type { APIResponse } from 'common/api/schema'
-import {
-  invitationStatus,
-  inviteModeFor,
-  nominationStatus,
-} from 'common/invitation'
+import { invitationStatus, inviteModeFor, nominationStatus } from 'common/invitation'
 import { isAdminOrMod, type User } from 'common/user'
 import { useAsyncData } from 'web/hooks/use-async-data'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
@@ -32,9 +28,10 @@ export function useShowInvites(enabled: boolean) {
     () => api('my-invitations')
   )
   const fresh = member && mine ? showsInvites(member, mine) : undefined
-  const [lastKnown, setLastKnown] = usePersistentInMemoryState<
-    boolean | undefined
-  >(undefined, `show-invites-${member?.id ?? ''}`)
+  const [lastKnown, setLastKnown] = usePersistentInMemoryState<boolean | undefined>(
+    undefined,
+    `show-invites-${member?.id ?? ''}`
+  )
 
   useEffect(() => {
     if (fresh !== undefined) setLastKnown(fresh)

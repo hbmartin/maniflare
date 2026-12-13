@@ -67,9 +67,7 @@ async function main() {
     const manifest = require.resolve('wrangler/package.json')
     bin = resolve(dirname(manifest), require(manifest).bin.wrangler)
   } catch (error) {
-    console.error(
-      `Couldn't locate the installed Wrangler CLI: ${error.message}`
-    )
+    console.error(`Couldn't locate the installed Wrangler CLI: ${error.message}`)
     process.exitCode = 1
     return
   }
@@ -93,9 +91,7 @@ async function main() {
     }
   )
   const output = stripVTControlCharacters(`${result.stdout}\n${result.stderr}`)
-  const failure = result.abortReason
-    ? abortFailures[result.abortReason]
-    : commandFailure(result)
+  const failure = result.abortReason ? abortFailures[result.abortReason] : commandFailure(result)
   if (failure) {
     if (!result.abortReason) console.error(failure.message)
     if (output.trim()) console.error(output)
@@ -114,9 +110,7 @@ async function main() {
       else rmdirSync(outdir)
     } catch (error) {
       if (error.code !== 'ENOENT') {
-        console.error(
-          `Could not remove temporary bundle output at ${outdir}: ${error.message}`
-        )
+        console.error(`Could not remove temporary bundle output at ${outdir}: ${error.message}`)
         process.exitCode ??= 1
       }
     }
@@ -131,15 +125,10 @@ function checkOutput(output) {
   if (!size) failures.push("Couldn't read the upload size from wrangler.")
   else {
     const gzip = Number(size[2])
-    console.log(
-      `Upload: ${size[1]} KiB, ${gzip} KiB gzipped (budget ${BUDGET_KIB} KiB).`
-    )
-    if (gzip > BUDGET_KIB)
-      failures.push(`The gzipped upload is over the ${BUDGET_KIB} KiB budget.`)
+    console.log(`Upload: ${size[1]} KiB, ${gzip} KiB gzipped (budget ${BUDGET_KIB} KiB).`)
+    if (gzip > BUDGET_KIB) failures.push(`The gzipped upload is over the ${BUDGET_KIB} KiB budget.`)
   }
-  const dropped = output
-    .split('\n')
-    .filter((line) => line.includes('ignored-bare-import'))
+  const dropped = output.split('\n').filter((line) => line.includes('ignored-bare-import'))
   if (dropped.length) {
     failures.push('esbuild dropped bare imports:')
     failures.push(...dropped)

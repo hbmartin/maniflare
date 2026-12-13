@@ -3,10 +3,7 @@ import toast from 'react-hot-toast'
 import { deleteMarket } from 'web/lib/api/api'
 import { Button } from './button'
 
-export const DeleteMarketButton = (props: {
-  className?: string
-  contractId: string
-}) => {
+export const DeleteMarketButton = (props: { className?: string; contractId: string }) => {
   const { contractId, className } = props
 
   const [loading, setLoading] = useState(false)

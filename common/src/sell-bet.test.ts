@@ -20,9 +20,7 @@ describe('getCpmmMultiSellSharesInfo', () => {
       ...baseContract,
       shouldAnswersSumToOne: false,
     } as unknown as MultiContract
-    expect(() => getCpmmMultiSellSharesInfo(contract, {}, [], {}, {})).toThrow(
-      /sum to one/i
-    )
+    expect(() => getCpmmMultiSellSharesInfo(contract, {}, [], {}, {})).toThrow(/sum to one/i)
   })
 
   it('does not trip the guard on a sum-to-one market', () => {
@@ -30,8 +28,6 @@ describe('getCpmmMultiSellSharesInfo', () => {
       ...baseContract,
       shouldAnswersSumToOne: true,
     } as unknown as MultiContract
-    expect(() =>
-      getCpmmMultiSellSharesInfo(contract, {}, [], {}, {})
-    ).not.toThrow(/sum to one/i)
+    expect(() => getCpmmMultiSellSharesInfo(contract, {}, [], {}, {})).not.toThrow(/sum to one/i)
   })
 })

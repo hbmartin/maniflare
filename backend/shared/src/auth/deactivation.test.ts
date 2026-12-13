@@ -2,11 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 
 import { runJob } from 'shared/jobs/run-job'
 import { sqliteAvailable, testDatabase } from 'shared/test/d1'
-import {
-  deactivateUser,
-  finishPendingDeactivations,
-  reactivateUser,
-} from './deactivation'
+import { deactivateUser, finishPendingDeactivations, reactivateUser } from './deactivation'
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
 
@@ -69,25 +65,20 @@ describeSqlite('Deactivation cleanup', () => {
     }
     expect(disconnect).toHaveBeenCalledWith('member', expect.any(Number))
     expect(t.query('select id from auth_session')).toEqual([])
-    expect(t.query('select user_id from deactivation_cleanup')).toEqual([
-      { user_id: 'member' },
-    ])
+    expect(t.query('select user_id from deactivation_cleanup')).toEqual([{ user_id: 'member' }])
 
     // Not reactivated while their old session could still work.
     await expect(reactivateUser(t.db, env, 'member')).rejects.toMatchObject({
       code: 503,
     })
     expect(
-      t.query<{ deactivated_time: number | null }>(
-        'select deactivated_time from users'
-      )[0].deactivated_time
+      t.query<{ deactivated_time: number | null }>('select deactivated_time from users')[0]
+        .deactivated_time
     ).toEqual(expect.any(Number))
 
     await reactivateUser(t.db, env, 'member')
     expect(t.query('select user_id from deactivation_cleanup')).toEqual([])
-    expect(t.query('select deactivated_time from users')).toEqual([
-      { deactivated_time: null },
-    ])
+    expect(t.query('select deactivated_time from users')).toEqual([{ deactivated_time: null }])
 
     const revokedBefore = t.query<{ auth_revoked_before: number }>(
       'select auth_revoked_before from users'
@@ -100,14 +91,8 @@ describeSqlite('Deactivation cleanup', () => {
       created_at: revokedBefore + 1,
       updated_at: revokedBefore + 1,
     })
-    expect(remove.mock.calls).toEqual([
-      ['old-token'],
-      ['old-token'],
-      ['old-token'],
-    ])
-    expect(t.query('select token from auth_session')).toEqual([
-      { token: 'new-token' },
-    ])
+    expect(remove.mock.calls).toEqual([['old-token'], ['old-token'], ['old-token']])
+    expect(t.query('select token from auth_session')).toEqual([{ token: 'new-token' }])
   })
 
   it('retries a failed socket cleanup and records failures while finishing other users', async () => {
@@ -129,19 +114,13 @@ describeSqlite('Deactivation cleanup', () => {
     })
 
     const runCleanupJob = () =>
-      t.run(() =>
-        runJob('finish-deactivations', () =>
-          finishPendingDeactivations(t.db, env)
-        )
-      )
+      t.run(() => runJob('finish-deactivations', () => finishPendingDeactivations(t.db, env)))
     const lastError = () => t.query('select last_error from scheduler_info')
 
     await expect(runCleanupJob()).rejects.toThrow(
       'still pending for 1 user(s); first: Cleanup failed: Realtime: Realtime unavailable'
     )
-    expect(t.query('select user_id from deactivation_cleanup')).toEqual([
-      { user_id: 'member' },
-    ])
+    expect(t.query('select user_id from deactivation_cleanup')).toEqual([{ user_id: 'member' }])
     expect(lastError()).toEqual([
       {
         last_error:
@@ -152,11 +131,7 @@ describeSqlite('Deactivation cleanup', () => {
     await runCleanupJob()
     expect(t.query('select user_id from deactivation_cleanup')).toEqual([])
     expect(lastError()).toEqual([{ last_error: null }])
-    expect(remove.mock.calls).toEqual([
-      ['old-token'],
-      ['old-token'],
-      ['old-token'],
-    ])
+    expect(remove.mock.calls).toEqual([['old-token'], ['old-token'], ['old-token']])
     await reactivateUser(t.db, env, 'member')
     expect(remove).toHaveBeenCalledTimes(3)
   })

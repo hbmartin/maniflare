@@ -1,8 +1,4 @@
-import {
-  createExecutionContext,
-  env,
-  waitOnExecutionContext,
-} from 'cloudflare:test'
+import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -74,10 +70,7 @@ describe('membership', () => {
   it('lets the Operator sign in and onboard as an Admin', async () => {
     operatorCookie = await signIn(OPERATOR)
 
-    const pending = await json(
-      await call('/api/v0/me', { cookie: operatorCookie }),
-      403
-    )
+    const pending = await json(await call('/api/v0/me', { cookie: operatorCookie }), 403)
     expect(pending.details).toEqual({ onboarding: true })
 
     const { user } = await json(
@@ -102,15 +95,10 @@ describe('membership', () => {
     const requestId = '0123456789abcdef0123456789abcdef'
     const before = codesFor(OPERATOR).length
     await json(
-      await call(
-        `/api/auth/email-otp/send-verification-otp?next=${encodeURIComponent(
-          next
-        )}`,
-        {
-          body: { email: OPERATOR, type: 'sign-in' },
-          headers: { [SIGN_IN_REQUEST_HEADER]: requestId },
-        }
-      )
+      await call(`/api/auth/email-otp/send-verification-otp?next=${encodeURIComponent(next)}`, {
+        body: { email: OPERATOR, type: 'sign-in' },
+        headers: { [SIGN_IN_REQUEST_HEADER]: requestId },
+      })
     )
     const code = await sentCode(OPERATOR, before)
     const url = new URL(codesFor(OPERATOR).at(-1)!.url)
@@ -160,9 +148,7 @@ describe('membership', () => {
     )
       .bind(invitation.id)
       .first<{ identifier: string; value: string; ttl: number }>()
-    expect(firstVerification?.identifier).toMatch(
-      /^invitation-sign-in:[a-f0-9]{64}$/
-    )
+    expect(firstVerification?.identifier).toMatch(/^invitation-sign-in:[a-f0-9]{64}$/)
     expect(firstVerification?.identifier).not.toContain(firstLink.token)
     expect(firstVerification?.ttl).toBe(DAY_MS)
     const resent = await json(
@@ -205,9 +191,9 @@ describe('membership', () => {
       .join('; ')
     expect(bobCookie).toContain('session_token')
     expect(codesFor(email)).toHaveLength(0)
-    expect(
-      await json(await call('/api/v0/me', { cookie: bobCookie }), 403)
-    ).toMatchObject({ details: { onboarding: true } })
+    expect(await json(await call('/api/v0/me', { cookie: bobCookie }), 403)).toMatchObject({
+      details: { onboarding: true },
+    })
     await json(
       await call('/api/createuser', {
         cookie: bobCookie,
@@ -226,20 +212,16 @@ describe('membership', () => {
     const me = await json(await call('/api/v0/me', { cookie: bobCookie }))
     expect(me).toMatchObject({ username: 'bob', isAdmin: false })
 
-    const [accepted] = await json(
-      await call('/api/admin-invitations', { cookie: operatorCookie })
-    )
+    const [accepted] = await json(await call('/api/admin-invitations', { cookie: operatorCookie }))
     expect(accepted).toMatchObject({
       email: 'bob@example.test',
       acceptedUserId: me.id,
     })
-    expect(
-      await json(await call(invitationSignInPath, { body: resentLink }), 400)
-    ).toMatchObject({ code: INVITATION_LINK_REJECTED })
+    expect(await json(await call(invitationSignInPath, { body: resentLink }), 400)).toMatchObject({
+      code: INVITATION_LINK_REJECTED,
+    })
 
-    const txn = await env.DB.prepare(
-      `select from_type, amount, category from txns where to_id = ?`
-    )
+    const txn = await env.DB.prepare(`select from_type, amount, category from txns where to_id = ?`)
       .bind(me.id)
       .first()
     expect(txn).toEqual({
@@ -280,14 +262,10 @@ describe('membership', () => {
       })
     )
     const expired = invitationLinkFor(email)
-    await env.DB.prepare(
-      'update auth_verification set expires_at = ? where value = ?'
-    )
+    await env.DB.prepare('update auth_verification set expires_at = ? where value = ?')
       .bind(Date.now(), invitation.id)
       .run()
-    const expectRejected = async (
-      body: ReturnType<typeof invitationLinkFor>
-    ) => {
+    const expectRejected = async (body: ReturnType<typeof invitationLinkFor>) => {
       const response = await call(invitationSignInPath, {
         body,
         headers: automaticSignInHeaders,
@@ -340,9 +318,9 @@ describe('membership', () => {
       code: SIGN_IN_CONFIRMATION_REQUIRED,
     })
     expect(blocked.headers.getSetCookie()).toEqual([])
-    expect(
-      await json(await call('/api/v0/me', { cookie: operatorCookie }))
-    ).toMatchObject({ username: 'operator' })
+    expect(await json(await call('/api/v0/me', { cookie: operatorCookie }))).toMatchObject({
+      username: 'operator',
+    })
 
     const confirmed = await call(path, request)
     expect(await json(confirmed)).toMatchObject({ user: { email } })
@@ -351,9 +329,7 @@ describe('membership', () => {
   })
 
   it('keeps an invitation available for Admin recovery after an uncertain send', async () => {
-    const send = vi.fn(() =>
-      Promise.reject(new Error('Email Service unavailable'))
-    )
+    const send = vi.fn(() => Promise.reject(new Error('Email Service unavailable')))
     const unavailable: Env = {
       ...(env as unknown as Env),
       EMAIL_DELIVERY: 'email',
@@ -388,19 +364,11 @@ describe('membership', () => {
       deliveryStatus: 'needs-admin',
       lastSentTime: null,
     })
-    await json(
-      await post('/api/resend-my-invitation', { id: invitation.id }),
-      409
-    )
+    await json(await post('/api/resend-my-invitation', { id: invitation.id }), 409)
     expect(send).toHaveBeenCalledTimes(1)
-    await json(
-      await post('/api/admin-send-invitation', { id: invitation.id }),
-      503
-    )
+    await json(await post('/api/admin-send-invitation', { id: invitation.id }), 503)
     expect(send).toHaveBeenCalledTimes(2)
-    const invitations = await json(
-      await call('/api/admin-invitations', { cookie: operatorCookie })
-    )
+    const invitations = await json(await call('/api/admin-invitations', { cookie: operatorCookie }))
     expect(invitations).toContainEqual(
       expect.objectContaining({
         id: invitation.id,
@@ -487,23 +455,17 @@ describe('membership', () => {
     const { before } = await requestCode('bob@example.test')
     const code = await sentCode('bob@example.test', before)
 
-    await env.DB.prepare(
-      `update users set deactivated_time = ? where username = 'bob'`
-    )
+    await env.DB.prepare(`update users set deactivated_time = ? where username = 'bob'`)
       .bind(Date.now())
       .run()
 
     // The existing session no longer works, and pages can tell why,
-    expect(
-      await json(await call('/api/v0/me', { cookie: bobCookie }), 403)
-    ).toMatchObject({
+    expect(await json(await call('/api/v0/me', { cookie: bobCookie }), 403)).toMatchObject({
       message: 'This account is deactivated',
       details: { deactivated: true },
     })
     // a code sent before Deactivation doesn't sign in,
-    expect(
-      await json(await verify('bob@example.test', code), 403)
-    ).toMatchObject({
+    expect(await json(await verify('bob@example.test', code), 403)).toMatchObject({
       code: SIGN_IN_ACCOUNT_DEACTIVATED,
       message: 'This account is deactivated',
     })
@@ -529,10 +491,7 @@ describe('membership', () => {
     )
     expect(me.username).toBe('operator')
 
-    await json(
-      await call('/api/v0/me', { headers: { authorization: 'Key mf_nope' } }),
-      401
-    )
+    await json(await call('/api/v0/me', { headers: { authorization: 'Key mf_nope' } }), 401)
 
     // A key can't make another, or reach anything else under /api/auth.
     const keyHeaders: Record<string, string>[] = [
@@ -549,9 +508,7 @@ describe('membership', () => {
       )
       await json(await call('/api/auth/get-session', { headers }), 403)
     }
-    const { apiKeys } = await json(
-      await call('/api/auth/api-key/list', { cookie: operatorCookie })
-    )
+    const { apiKeys } = await json(await call('/api/auth/api-key/list', { cookie: operatorCookie }))
     expect(apiKeys.map((k: { name: string }) => k.name)).toEqual(['scripts'])
   })
 

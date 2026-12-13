@@ -1,13 +1,4 @@
-import {
-  groupBy,
-  mapValues,
-  maxBy,
-  omitBy,
-  sortBy,
-  sum,
-  sumBy,
-  uniq,
-} from 'lodash'
+import { groupBy, mapValues, maxBy, omitBy, sortBy, sum, sumBy, uniq } from 'lodash'
 import { fill, LimitBet } from './bet'
 import { Fees, getFeesSplit, getTakerFee, noFees } from './fees'
 import { LiquidityProvision } from './liquidity-provision'
@@ -26,12 +17,9 @@ import {
   floatingLesserEqual,
   logSigmoid,
 } from './util/math'
-import {
-  calculateCpmmMultiArbitrageSellNo,
-  calculateCpmmMultiArbitrageSellYes,
-} from './calculate-cpmm-arbitrage'
 import { Answer, answerP } from './answer'
-import { MarketContract, MAX_CPMM_PROB, MIN_CPMM_PROB } from 'common/contract'
+import type { MarketContract } from './contract'
+import { MAX_CPMM_PROB, MIN_CPMM_PROB } from './cpmm-market'
 import { addObjects } from 'common/util/object'
 
 // (GPnn labels cite machine-checked proofs: https://github.com/evand/manifold-math/tree/main/cpmm-multi-2/proofs)
@@ -61,8 +49,7 @@ export const isDrainedPool = (pool: { [outcome: string]: number }) =>
 // would follow an answer to 1e-6 or 0.999, and at such a p the pool has next to
 // no depth on one side: a trade the size of the pool leaves a side below what a
 // double can hold. The subsidy waits instead; resolution pays it out.
-export const isDeepenableProb = (prob: number) =>
-  prob >= MIN_CPMM_PROB && prob <= MAX_CPMM_PROB
+export const isDeepenableProb = (prob: number) => prob >= MIN_CPMM_PROB && prob <= MAX_CPMM_PROB
 
 export type CpmmState = {
   pool: { [outcome: string]: number }
@@ -70,36 +57,12 @@ export type CpmmState = {
   collectedFees: Fees
 }
 
-export function getCpmmProbability(
-  pool: { [outcome: string]: number },
-  p: number
-) {
+export function getCpmmProbability(pool: { [outcome: string]: number }, p: number) {
   const { YES, NO } = pool
   return (p * NO) / ((1 - p) * YES + p * NO)
 }
 
-export function getCpmmProbabilityAfterBetBeforeFees(
-  state: CpmmState,
-  outcome: string,
-  bet: number
-) {
-  const { pool, p } = state
-  const shares = calculateCpmmShares(pool, p, bet, outcome)
-  const { YES: y, NO: n } = pool
-
-  const [newY, newN] =
-    outcome === 'YES'
-      ? [y - shares + bet, n + bet]
-      : [y + bet, n - shares + bet]
-
-  return getCpmmProbability({ YES: newY, NO: newN }, p)
-}
-
-export function getCpmmOutcomeProbabilityAfterBet(
-  state: CpmmState,
-  outcome: string,
-  bet: number
-) {
+export function getCpmmOutcomeProbabilityAfterBet(state: CpmmState, outcome: string, bet: number) {
   const { newPool } = calculateCpmmPurchase(state, bet, outcome)
   const p = getCpmmProbability(newPool, state.p)
   return outcome === 'NO' ? 1 - p : p
@@ -125,22 +88,13 @@ export function calculateCpmmShares(
     : n + betAmount - (k * (betAmount + y) ** -p) ** (1 / (1 - p))
 }
 
-export function getCpmmFees(
-  state: CpmmState,
-  betAmount: number,
-  outcome: string
-) {
+function getCpmmFees(state: CpmmState, betAmount: number, outcome: string) {
   // Do a few iterations toward average probability of the bet minus fees.
   // Charging fees means the bet amount is lower and the average probability moves slightly less far.
   let fee = 0
   for (let i = 0; i < 10; i++) {
     const betAmountAfterFee = betAmount - fee
-    const shares = calculateCpmmShares(
-      state.pool,
-      state.p,
-      betAmountAfterFee,
-      outcome
-    )
+    const shares = calculateCpmmShares(state.pool, state.p, betAmountAfterFee, outcome)
     const averageProb = betAmountAfterFee / shares
     // A bet too small for the pool's floating point to register buys exactly 0
     // shares, at an average price of x/0. Charge it no fee rather than a NaN
@@ -149,8 +103,7 @@ export function getCpmmFees(
     // cpmm-multi-1's arbitrage reports a degenerate pool, which its sell
     // diagnostics look for.
     fee =
-      isFinite(averageProb) ||
-      (floatingEqual(state.p, 0.5) && isDrainedPool(state.pool))
+      isFinite(averageProb) || (floatingEqual(state.p, 0.5) && isDrainedPool(state.pool))
         ? getTakerFee(shares, averageProb)
         : 0
   }
@@ -161,17 +114,6 @@ export function getCpmmFees(
   const remainingBet = betAmount - totalFees
 
   return { remainingBet, totalFees, fees }
-}
-
-export function calculateCpmmSharesAfterFee(
-  state: CpmmState,
-  bet: number,
-  outcome: string
-) {
-  const { pool, p } = state
-  const { remainingBet } = getCpmmFees(state, bet, outcome)
-
-  return calculateCpmmShares(pool, p, remainingBet, outcome)
 }
 
 // The side of the pool a purchase takes its shares from, after the purchase.
@@ -193,8 +135,7 @@ const poolSideAfterPurchase = (
   shares: number
 ) => {
   const subtracted = side - shares + amount
-  if (floatingEqual(pSide, 0.5) || subtracted > 1e-6 * (side + amount))
-    return subtracted
+  if (floatingEqual(pSide, 0.5) || subtracted > 1e-6 * (side + amount)) return subtracted
   return side * Math.exp(-((1 - pSide) / pSide) * Math.log1p(amount / other))
 }
 
@@ -219,14 +160,8 @@ export function calculateCpmmPurchase(
 
   const [newY, newN] =
     outcome === 'YES'
-      ? [
-          poolSideAfterPurchase(y, n, p, remainingBet, shares) + fee,
-          n + remainingBet + fee,
-        ]
-      : [
-          y + remainingBet + fee,
-          poolSideAfterPurchase(n, y, 1 - p, remainingBet, shares) + fee,
-        ]
+      ? [poolSideAfterPurchase(y, n, p, remainingBet, shares) + fee, n + remainingBet + fee]
+      : [y + remainingBet + fee, poolSideAfterPurchase(n, y, 1 - p, remainingBet, shares) + fee]
 
   const postBetPool = { YES: newY, NO: newN }
 
@@ -235,11 +170,7 @@ export function calculateCpmmPurchase(
   return { shares, newPool, newP, fees }
 }
 
-export function calculateCpmmAmountToProb(
-  state: CpmmState,
-  prob: number,
-  outcome: 'YES' | 'NO'
-) {
+export function calculateCpmmAmountToProb(state: CpmmState, prob: number, outcome: 'YES' | 'NO') {
   if (prob <= 0 || prob >= 1 || isNaN(prob)) return Infinity
   if (outcome === 'NO') prob = 1 - prob
 
@@ -276,13 +207,9 @@ export function calculateCpmmAmountToBuySharesFixedP(
   if (floatingEqual(state.p, 0.5)) {
     if (outcome === 'YES') {
       // https://www.wolframalpha.com/input?i=%28y%2Bb-s%29%5E0.5+*+%28n%2Bb%29%5E0.5+%3D+y+%5E+0.5+*+n+%5E+0.5%2C+solve+b
-      return (
-        (shares - y - n + Math.sqrt(4 * n * shares + (y + n - shares) ** 2)) / 2
-      )
+      return (shares - y - n + Math.sqrt(4 * n * shares + (y + n - shares) ** 2)) / 2
     }
-    return (
-      (shares - y - n + Math.sqrt(4 * y * shares + (y + n - shares) ** 2)) / 2
-    )
+    return (shares - y - n + Math.sqrt(4 * y * shares + (y + n - shares) ** 2)) / 2
   }
 
   // A NaN p only comes from a degenerate pool. Fail the way this always has
@@ -312,8 +239,7 @@ export function calculateCpmmAmountToBuySharesFixedP(
   if (!(hi > lo)) return hi
   const h = (a: number) =>
     pOwn * Math.log1p((a - shares) / own) + (1 - pOwn) * Math.log1p(a / other)
-  const slope = (a: number) =>
-    pOwn / (own + a - shares) + (1 - pOwn) / (other + a)
+  const slope = (a: number) => pOwn / (own + a - shares) + (1 - pOwn) / (other + a)
   // Every share at the current price: below the root, buying or selling.
   const price = (pOwn * other) / ((1 - pOwn) * own + pOwn * other)
   let cost = shares * price
@@ -327,16 +253,13 @@ export function calculateCpmmAmountToBuySharesFixedP(
   const noise = (a: number) =>
     8 *
     Number.EPSILON *
-    (Math.abs(pOwn * Math.log1p((a - shares) / own)) +
-      Math.abs((1 - pOwn) * Math.log1p(a / other)))
+    (Math.abs(pOwn * Math.log1p((a - shares) / own)) + Math.abs((1 - pOwn) * Math.log1p(a / other)))
   let value = residual(cost)
   for (let i = 0; i < 100; i++) {
     // Only a degenerate pool gets here; fail the way the bisection this
     // replaced did, which the sell diagnostics recognize.
     if (isNaN(value))
-      throw new Error(
-        BINARY_SEARCH_NAN_ERROR + ' at ' + JSON.stringify({ cost, lo, hi })
-      )
+      throw new Error(BINARY_SEARCH_NAN_ERROR + ' at ' + JSON.stringify({ cost, lo, hi }))
     if (value === 0) return cost
     if (value < 0) lo = cost
     else hi = cost
@@ -350,8 +273,7 @@ export function calculateCpmmAmountToBuySharesFixedP(
     // midpoint moves. Nudging there crawled a float a step until the
     // iterations ran out, returning a cost a fraction of the root.
     const nudged = next === cost && Number.isFinite(derivative)
-    if (nudged)
-      next = cost + (value < 0 ? 1 : -1) * Math.abs(cost) * Number.EPSILON
+    if (nudged) next = cost + (value < 0 ? 1 : -1) * Math.abs(cost) * Number.EPSILON
     if (!(next > lo && next < hi)) next = lo + (hi - lo) / 2
     // Down to adjacent floats: the high end is the least cost known to cover it.
     if (!(next > lo && next < hi)) return hi
@@ -361,11 +283,7 @@ export function calculateCpmmAmountToBuySharesFixedP(
     // keeps its sign and stays clear of 0, rounding has flattened h (the
     // cancellation in cost - shares) and the slope misled: take the midpoint,
     // which halves the bracket, rather than crawl a float at a time.
-    if (
-      nudged &&
-      nextValue < 0 === value < 0 &&
-      !(Math.abs(nextValue) <= noise(next))
-    ) {
+    if (nudged && nextValue < 0 === value < 0 && !(Math.abs(nextValue) <= noise(next))) {
       next = lo + (hi - lo) / 2
       if (!(next > lo && next < hi)) return hi
       nextValue = residual(next)
@@ -413,15 +331,14 @@ export const computeFills = (
   const limitProb = !limit
     ? undefined
     : limit > MAX_CPMM_PROB
-    ? MAX_CPMM_PROB
-    : limit < MIN_CPMM_PROB
-    ? MIN_CPMM_PROB
-    : limit
+      ? MAX_CPMM_PROB
+      : limit < MIN_CPMM_PROB
+        ? MIN_CPMM_PROB
+        : limit
 
   const sortedBets = sortBy(
     unfilledBets.filter(
-      (bet) =>
-        bet.outcome !== outcome && (bet.expiresAt ? bet.expiresAt > now : true)
+      (bet) => bet.outcome !== outcome && (bet.expiresAt ? bet.expiresAt > now : true)
     ),
     (bet) => (outcome === 'YES' ? bet.limitProb : -bet.limitProb),
     (bet) => bet.createdTime
@@ -510,10 +427,8 @@ const computeFill = (
   if (
     limitProb !== undefined &&
     (outcome === 'YES'
-      ? floatingGreaterEqual(prob, limitProb) &&
-        (matchedBet?.limitProb ?? 1) > limitProb
-      : floatingLesserEqual(prob, limitProb) &&
-        (matchedBet?.limitProb ?? 0) < limitProb)
+      ? floatingGreaterEqual(prob, limitProb) && (matchedBet?.limitProb ?? 1) > limitProb
+      : floatingLesserEqual(prob, limitProb) && (matchedBet?.limitProb ?? 0) < limitProb)
   ) {
     // No fill.
     return undefined
@@ -531,8 +446,8 @@ const computeFill = (
     const limit = !matchedBet
       ? limitProb
       : outcome === 'YES'
-      ? Math.min(matchedBet.limitProb, limitProb ?? 1)
-      : Math.max(matchedBet.limitProb, limitProb ?? 0)
+        ? Math.min(matchedBet.limitProb, limitProb ?? 1)
+        : Math.max(matchedBet.limitProb, limitProb ?? 0)
 
     const buyAmount =
       limit === undefined
@@ -541,11 +456,7 @@ const computeFill = (
             amount,
             freeFees
               ? calculateCpmmAmountToProb(cpmmState, limit, outcome)
-              : calculateCpmmAmountToProbIncludingFees(
-                  cpmmState,
-                  limit,
-                  outcome
-                )
+              : calculateCpmmAmountToProbIncludingFees(cpmmState, limit, outcome)
           )
 
     const { shares, newPool, newP, fees } = calculateCpmmPurchase(
@@ -581,18 +492,11 @@ const computeFill = (
   // Fill from matchedBet.
   const amountRemaining = matchedBet.orderAmount - matchedBet.amount
   const matchableUserBalance =
-    matchedBetUserBalance && matchedBetUserBalance < 0
-      ? 0
-      : matchedBetUserBalance
-  const amountToFill = Math.min(
-    amountRemaining,
-    matchableUserBalance ?? amountRemaining
-  )
+    matchedBetUserBalance && matchedBetUserBalance < 0 ? 0 : matchedBetUserBalance
+  const amountToFill = Math.min(amountRemaining, matchableUserBalance ?? amountRemaining)
 
-  const takerPrice =
-    outcome === 'YES' ? matchedBet.limitProb : 1 - matchedBet.limitProb
-  const makerPrice =
-    outcome === 'YES' ? 1 - matchedBet.limitProb : matchedBet.limitProb
+  const takerPrice = outcome === 'YES' ? matchedBet.limitProb : 1 - matchedBet.limitProb
+  const makerPrice = outcome === 'YES' ? 1 - matchedBet.limitProb : matchedBet.limitProb
 
   const feesOnOneShare = freeFees ? 0 : getTakerFee(1, takerPrice)
   const maxTakerShares = amount / (takerPrice + feesOnOneShare)
@@ -683,87 +587,12 @@ export function calculateAmountToBuySharesFixedP(
           undefined,
           freeFees
         )
-  const fillAmount = calculateCpmmAmountToBuySharesFixedP(
-    cpmmState,
-    remaningShares,
-    outcome
-  )
-  const fillAmountFees = freeFees
-    ? 0
-    : getTakerFee(remaningShares, fillAmount / remaningShares)
+  const fillAmount = calculateCpmmAmountToBuySharesFixedP(cpmmState, remaningShares, outcome)
+  const fillAmountFees = freeFees ? 0 : getTakerFee(remaningShares, fillAmount / remaningShares)
   return currAmount + fillAmount + fillAmountFees
 }
 
-export function calculateCpmmMultiSumsToOneSale(
-  answers: Answer[],
-  answerToSell: Answer,
-  shares: number,
-  outcome: 'YES' | 'NO',
-  limitProb: number | undefined,
-  unfilledBets: LimitBet[],
-  balanceByUserId: { [userId: string]: number },
-  collectedFees: Fees
-) {
-  // Snap floating-point dust (e.g. -4.44e-16) to an exact zero no-op so it
-  // can't invert the arbitrage binary search into NaN. Zero must stay legal:
-  // the sell panel previews with 0 shares while its input is empty.
-  if (floatingEqual(shares, 0)) {
-    shares = 0
-  } else if (shares < 0) {
-    throw new Error('Cannot sell non-positive shares')
-  }
-
-  const { newBetResult, otherBetResults } =
-    outcome === 'YES'
-      ? calculateCpmmMultiArbitrageSellYes(
-          answers,
-          answerToSell,
-          shares,
-          limitProb,
-          unfilledBets,
-          balanceByUserId,
-          collectedFees
-        )
-      : calculateCpmmMultiArbitrageSellNo(
-          answers,
-          answerToSell,
-          shares,
-          limitProb,
-          unfilledBets,
-          balanceByUserId,
-          collectedFees
-        )
-
-  const buyAmount = sumBy(newBetResult.takers, (taker) => taker.amount)
-  // Transform buys of opposite outcome into sells.
-  const saleTakers = newBetResult.takers.map((taker) => ({
-    ...taker,
-    // You bought opposite shares, which combine with existing shares, removing them.
-    shares: -taker.shares,
-    // Opposite shares combine with shares you are selling for Ṁ of shares.
-    // You paid taker.amount for the opposite shares.
-    // Take the negative because this is money you gain.
-    amount: -(taker.shares - taker.amount),
-    isSale: true,
-  }))
-
-  const saleValue = -sumBy(saleTakers, (taker) => taker.amount)
-
-  const transformedNewBetResult = {
-    ...newBetResult,
-    takers: saleTakers,
-    outcome,
-  }
-
-  return {
-    saleValue,
-    buyAmount,
-    newBetResult: transformedNewBetResult,
-    otherBetResults,
-  }
-}
-
-export function calculateAmountToBuyShares(
+function calculateAmountToBuyShares(
   state: CpmmState,
   shares: number,
   outcome: 'YES' | 'NO',
@@ -786,11 +615,7 @@ export function calculateAmountToBuyShares(
 
   // Search for amount between bounds.
   // Min share price is based on current probability, and max is Ṁ1 each.
-  const amount = binarySearch(
-    minAmount,
-    shares,
-    (amount) => sharesFor(amount) - shares
-  )
+  const amount = binarySearch(minAmount, shares, (amount) => sharesFor(amount) - shares)
   // Within an ulp or so of 0% or 100%, the cost of the cheap side's shares is
   // a sliver of that bracket, finer than bisecting it resolves: selling 0.05
   // shares at 1 - 4e-15 costs 2e-16, and the amount found could buy a fifth
@@ -835,10 +660,7 @@ export function calculateCpmmAmountToBuyShares(
   // cpmm-multi-2 answers carry a general (non-0.5) p, so they take the same
   // general-p inverse as cpmm-1 (the startCpmmState above already supplies
   // answer.p). cpmm-multi-1 stays on the p=0.5 FixedP path (byte-identical).
-  if (
-    contract.mechanism === 'cpmm-1' ||
-    contract.mechanism === 'cpmm-multi-2'
-  ) {
+  if (contract.mechanism === 'cpmm-1' || contract.mechanism === 'cpmm-multi-2') {
     return calculateAmountToBuyShares(
       startCpmmState,
       shares,
@@ -918,27 +740,7 @@ export function calculateCpmmSale(
   }
 }
 
-export function getCpmmProbabilityAfterSale(
-  state: CpmmState,
-  shares: number,
-  outcome: 'YES' | 'NO',
-  unfilledBets: LimitBet[],
-  balanceByUserId: { [userId: string]: number }
-) {
-  const { cpmmState } = calculateCpmmSale(
-    state,
-    shares,
-    outcome,
-    unfilledBets,
-    balanceByUserId
-  )
-  return getCpmmProbability(cpmmState.pool, cpmmState.p)
-}
-
-export function getCpmmLiquidity(
-  pool: { [outcome: string]: number },
-  p: number
-) {
+export function getCpmmLiquidity(pool: { [outcome: string]: number }, p: number) {
   const { YES, NO } = pool
   return YES ** p * NO ** (1 - p)
 }
@@ -947,11 +749,7 @@ export function getMultiCpmmLiquidity(pool: { YES: number; NO: number }) {
   return getCpmmLiquidity(pool, 0.5)
 }
 
-export function addCpmmLiquidity(
-  pool: { [outcome: string]: number },
-  p: number,
-  amount: number
-) {
+export function addCpmmLiquidity(pool: { [outcome: string]: number }, p: number, amount: number) {
   const prob = getCpmmProbability(pool, p)
 
   //https://www.wolframalpha.com/input?i=p%28n%2Bb%29%2F%28%281-p%29%28y%2Bb%29%2Bp%28n%2Bb%29%29%3Dq%2C+solve+p
@@ -980,10 +778,7 @@ export function addCpmmLiquidity(
   return { newPool, liquidity, newP }
 }
 
-export function addCpmmLiquidityFixedP(
-  pool: { YES: number; NO: number },
-  amount: number
-) {
+export function addCpmmLiquidityFixedP(pool: { YES: number; NO: number }, amount: number) {
   const prob = getCpmmProbability(pool, 0.5)
   const newPool = { ...pool }
   const sharesThrownAway = { YES: 0, NO: 0 }
@@ -1067,21 +862,14 @@ export function getCpmmLossPartsAtProb(
 // further `prob` is from it on either side, up to the pool's NO shares at a
 // price of 0 and its YES shares at 1; the traders who move the price gain
 // it.
-export function getCpmmLossAtProb(
-  pool: { [outcome: string]: number },
-  p: number,
-  prob: number
-) {
+export function getCpmmLossAtProb(pool: { [outcome: string]: number }, p: number, prob: number) {
   const [yesPart, noPart] = getCpmmLossPartsAtProb(pool, p, prob)
   return yesPart + noPart
 }
 
 // The log of C in a pool's value at price q once trading has taken it there,
 // C * q^p * (1 - q)^(1 - p), with C = Y^p N^(1-p) / (p^p (1-p)^(1-p)).
-export function getCpmmLogValueScale(
-  pool: { [outcome: string]: number },
-  p: number
-) {
+export function getCpmmLogValueScale(pool: { [outcome: string]: number }, p: number) {
   return (
     p * Math.log(pool.YES) +
     (1 - p) * Math.log(pool.NO) -
@@ -1099,10 +887,7 @@ type PricedCpmmPool = { pool: { [outcome: string]: number }; p: number }
 // C p (1 - p) q^(p - 2) (1 - q)^(-1 - p). So the difference is convex where
 // constant + slope * x > 0, x being the price's log-odds, and concave where
 // that is below 0: one of each side of x = -constant / slope at most.
-export function getCpmmLossDifferenceCurvature(
-  before: PricedCpmmPool,
-  after: PricedCpmmPool
-) {
+export function getCpmmLossDifferenceCurvature(before: PricedCpmmPool, after: PricedCpmmPool) {
   return {
     constant:
       getCpmmLogValueScale(after.pool, after.p) +
@@ -1130,10 +915,8 @@ export function getCpmmLossDifferenceSlopeSign(
   const q = Math.exp(logQ)
   // Each term as [its sign, the log of its size].
   const terms: [number, number][] = []
-  const shift =
-    after.pool.YES - before.pool.YES - (after.pool.NO - before.pool.NO)
-  if (shift !== 0)
-    terms.push([Math.sign(shift), Math.log(Math.abs(shift)) + logQ + logNotQ])
+  const shift = after.pool.YES - before.pool.YES - (after.pool.NO - before.pool.NO)
+  if (shift !== 0) terms.push([Math.sign(shift), Math.log(Math.abs(shift)) + logQ + logNotQ])
   const pools: [PricedCpmmPool, number][] = [
     [after, -1],
     [before, 1],
@@ -1143,18 +926,13 @@ export function getCpmmLossDifferenceSlopeSign(
     if (gap === 0) continue
     terms.push([
       sign * Math.sign(gap),
-      getCpmmLogValueScale(pool, p) +
-        p * logQ +
-        (1 - p) * logNotQ +
-        Math.log(Math.abs(gap)),
+      getCpmmLogValueScale(pool, p) + p * logQ + (1 - p) * logNotQ + Math.log(Math.abs(gap)),
     ])
   }
   if (terms.length === 0) return 0
   const top = Math.max(...terms.map(([, size]) => size))
   if (!Number.isFinite(top)) return NaN
-  return Math.sign(
-    terms.reduce((sum, [sign, size]) => sum + sign * Math.exp(size - top), 0)
-  )
+  return Math.sign(terms.reduce((sum, [sign, size]) => sum + sign * Math.exp(size - top), 0))
 }
 
 export function addCpmmMultiLiquidityToAnswersIndependently(
@@ -1162,10 +940,7 @@ export function addCpmmMultiLiquidityToAnswersIndependently(
   amount: number
 ) {
   const amountPerAnswer = amount / Object.keys(pools).length
-  return mapValues(
-    pools,
-    (pool) => addCpmmLiquidityFixedP(pool, amountPerAnswer).newPool
-  )
+  return mapValues(pools, (pool) => addCpmmLiquidityFixedP(pool, amountPerAnswer).newPool)
 }
 
 export function addCpmmMultiLiquidityAnswersSumToOne(
@@ -1179,8 +954,9 @@ export function addCpmmMultiLiquidityAnswersSumToOne(
 
   let amountRemaining = amount
   while (amountRemaining > EPSILON) {
-    const yesSharesThrownAway: { [answerId: string]: number } =
-      Object.fromEntries(answerIds.map((answerId) => [answerId, 0]))
+    const yesSharesThrownAway: { [answerId: string]: number } = Object.fromEntries(
+      answerIds.map((answerId) => [answerId, 0])
+    )
 
     for (const [answerId, pool] of Object.entries(newPools)) {
       const { newPool, sharesThrownAway } = addCpmmLiquidityFixedP(
@@ -1207,7 +983,7 @@ export function addCpmmMultiLiquidityAnswersSumToOne(
 // answer: the uniform-optimum depth, reweighted by √(q_i(1−q_i)). Exact funding then moves the
 // realized depths off these targets (see D below), furthest for the long shots of skewed
 // many-answer markets. Needs n ≥ 2.
-export function cpmmMulti2SumToOneTargetDepths(q: number[], ante: number) {
+function cpmmMulti2SumToOneTargetDepths(q: number[], ante: number) {
   const n = q.length
   const sqrtC = q.map((qi) => Math.sqrt(qi * (1 - qi)))
   const meanSqrtC = sqrtC.reduce((s, x) => s + x, 0) / n
@@ -1321,8 +1097,7 @@ export function cpmmMulti2MaxDepthPools(
     const r = Math.sqrt(b * b + 4 * W * qi * D)
     return b > 0 ? (2 * W * qi * D) / (b + r) : (r - b) / 2
   }
-  const fundingAt = (c: number, D: number) =>
-    D + sum(q.map((qi, i) => noAt(c * shape[i], qi, D)))
+  const fundingAt = (c: number, D: number) => D + sum(q.map((qi, i) => noAt(c * shape[i], qi, D)))
   // Funding rises with c, so bisect for the c that spends exactly the ante.
   // It ends on every input: an ante too small for a double to scale (its
   // first bound rounds to 0) or too large, or funding that never reaches
@@ -1470,8 +1245,7 @@ export function addCpmmMultiLiquidityAnswersSumToOneV2(
       }
       // Re-price p so prob(newPool, newP) == prob (unique; same form as creation's p).
       const newP = pForProbability(newPool, prob)
-      const liquidity =
-        getCpmmLiquidity(newPool, newP) - getCpmmLiquidity(pool, newP)
+      const liquidity = getCpmmLiquidity(newPool, newP) - getCpmmLiquidity(pool, newP)
       result[id] = { pool: newPool, p: newP, liquidity }
     })
     const keepsPInBand = (id: string) => {
@@ -1489,8 +1263,7 @@ export function addCpmmMultiLiquidityAnswersSumToOneV2(
   }
 
   const deepenable = deepenableAnswerIds(poolsByAnswer)
-  const merged =
-    deepenable.length === answerIds.length ? mergeCreationShape() : undefined
+  const merged = deepenable.length === answerIds.length ? mergeCreationShape() : undefined
   if (merged) return merged
 
   const result: Result = {}
@@ -1507,8 +1280,7 @@ export function addCpmmMultiLiquidityAnswersSumToOneV2(
     }
     const share = (amount * depth(id)) / totalDepth
     const { newPool, newP } = addCpmmLiquidity(pool, p, share)
-    const liquidity =
-      getCpmmLiquidity(newPool, newP) - getCpmmLiquidity(pool, newP)
+    const liquidity = getCpmmLiquidity(newPool, newP) - getCpmmLiquidity(pool, newP)
     result[id] = { pool: newPool, p: newP, liquidity }
   })
   return result
@@ -1537,17 +1309,12 @@ const foldIntoListedAnswer = (
   delta: number,
   budget: number,
   upTo: 'free' | 'budget' | 'any'
-):
-  | { pool: { YES: number; NO: number }; p: number; cost: number }
-  | undefined => {
+): { pool: { YES: number; NO: number }; p: number; cost: number } | undefined => {
   const { YES: y, NO: n } = pool
   if (!(delta > 0)) return { pool, p, cost: 0 }
   const prob = getCpmmProbability(pool, p)
   const grown = { pool: { YES: y + delta, NO: n }, cost: 0 }
-  const trimmed =
-    n - delta > y
-      ? { pool: { YES: y, NO: n - delta }, cost: -delta }
-      : undefined
+  const trimmed = n - delta > y ? { pool: { YES: y, NO: n - delta }, cost: -delta } : undefined
   if (prob <= MAX_CPMM_PROB)
     for (const option of trimmed ? [grown, trimmed] : [grown]) {
       const newP = pForProbability(option.pool, prob)
@@ -1587,10 +1354,7 @@ const exactSum = (terms: number[]) => {
   let lost = 0
   for (const term of terms) {
     const next = total + term
-    lost +=
-      Math.abs(total) >= Math.abs(term)
-        ? total - next + term
-        : term - next + total
+    lost += Math.abs(total) >= Math.abs(term) ? total - next + term : term - next + total
     total = next
   }
   return total + lost
@@ -1654,8 +1418,7 @@ export const NEW_ANSWER_PROB = 0.02
 // shares and left the pools paying Ṁ15 if it won. Opening at half, the same
 // buy takes 192, as it does on cpmm-multi-1. Below 4% Other it's the 2%, and
 // Other gives what it can toward it, down to 1%.
-export const newAnswerOpeningProb = (otherProb: number) =>
-  Math.max(NEW_ANSWER_PROB, otherProb / 2)
+export const newAnswerOpeningProb = (otherProb: number) => Math.max(NEW_ANSWER_PROB, otherProb / 2)
 
 const clampP = (p: number, [lo, hi] = [MIN_CPMM_PROB, MAX_CPMM_PROB]) =>
   Math.min(hi, Math.max(lo, p))
@@ -1771,9 +1534,7 @@ export function addAnswerToCpmmMulti2Pools(
   otherAnswerId: string,
   newAnswerId: string,
   answerCost: number
-):
-  | { pools: Cpmm2Pools; refusal?: undefined }
-  | { pools?: undefined; refusal: AddAnswerRefusal } {
+): { pools: Cpmm2Pools; refusal?: undefined } | { pools?: undefined; refusal: AddAnswerRefusal } {
   // The balances it splits: from a double's smallest normal number (below
   // it a side keeps fewer digits, and prices on it are off by more than the
   // checks below allow) to 1e300 (sums of a market's balances stay finite).
@@ -1793,10 +1554,7 @@ export function addAnswerToCpmmMulti2Pools(
     | { pools?: undefined; refusal: AddAnswerRefusal } => {
     const ids = Object.keys(poolsByAnswer)
     const paid = Math.max(0, answerCost)
-    if (
-      Object.keys(pools).length !== ids.length + 1 ||
-      pools[newAnswerId] === undefined
-    )
+    if (Object.keys(pools).length !== ids.length + 1 || pools[newAnswerId] === undefined)
       return { refusal: { cause: 'precision' } }
     // What each outcome pays is the sum of every NO, less the winner's NO,
     // plus its YES. Summing 1e18 of NO and comparing totals would hide a Ṁ25
@@ -1807,18 +1565,13 @@ export function addAnswerToCpmmMulti2Pools(
     const was = poolsByAnswer[otherAnswerId].pool
     const parts = [pools[newAnswerId].pool, pools[otherAnswerId].pool]
     const noMoved = exactSum([
-      ...listedIds.flatMap((id) => [
-        pools[id].pool.NO,
-        -poolsByAnswer[id].pool.NO,
-      ]),
+      ...listedIds.flatMap((id) => [pools[id].pool.NO, -poolsByAnswer[id].pool.NO]),
       parts[0].NO,
       parts[1].NO,
       -was.NO,
     ])
     const noSize =
-      sumBy(listedIds, (id) =>
-        movedBy(poolsByAnswer[id].pool.NO, pools[id].pool.NO)
-      ) +
+      sumBy(listedIds, (id) => movedBy(poolsByAnswer[id].pool.NO, pools[id].pool.NO)) +
       parts[0].NO +
       Math.max(parts[1].NO, was.NO)
     const pays = (
@@ -1826,9 +1579,7 @@ export function addAnswerToCpmmMulti2Pools(
       after: { YES: number; NO: number },
       size: number
     ) =>
-      Math.abs(
-        exactSum([noMoved, after.YES, -before.YES, -after.NO, before.NO]) - paid
-      ) <=
+      Math.abs(exactSum([noMoved, after.YES, -before.YES, -after.NO, before.NO]) - paid) <=
       16 * Number.EPSILON * size + 8 * Number.EPSILON * Math.max(paid, 1)
     const conserves =
       listedIds.every((id) => {
@@ -1837,14 +1588,9 @@ export function addAnswerToCpmmMulti2Pools(
         return pays(
           before,
           after,
-          noSize -
-            movedBy(before.NO, after.NO) +
-            Math.max(before.YES, after.YES)
+          noSize - movedBy(before.NO, after.NO) + Math.max(before.YES, after.YES)
         )
-      }) &&
-      parts.every((after) =>
-        pays(was, after, noSize + Math.max(after.YES, was.YES))
-      )
+      }) && parts.every((after) => pays(was, after, noSize + Math.max(after.YES, was.YES)))
     const sane = ([id, { pool, p }]: [string, Cpmm2Pools[string]]) => {
       const was = id === otherAnswerId ? undefined : poolsByAnswer[id]?.p
       const lo = Math.min(MIN_CPMM_PROB, was ?? MIN_CPMM_PROB)
@@ -1860,12 +1606,8 @@ export function addAnswerToCpmmMulti2Pools(
         p <= hi + 1e-12
       )
     }
-    const total = sumBy(Object.values(pools), ({ pool, p }) =>
-      getCpmmProbability(pool, p)
-    )
-    return Object.entries(pools).every(sane) &&
-      Math.abs(total - 1) <= 1e-9 &&
-      conserves
+    const total = sumBy(Object.values(pools), ({ pool, p }) => getCpmmProbability(pool, p))
+    return Object.entries(pools).every(sane) && Math.abs(total - 1) <= 1e-9 && conserves
       ? { pools }
       : { refusal: { cause: 'precision' } }
   }
@@ -1883,10 +1625,7 @@ export function addAnswerToCpmmMulti2Pools(
   let cost = 0
   const pending: string[] = []
   let representable = true
-  const take = (
-    id: string,
-    folded: { pool: { YES: number; NO: number }; p: number }
-  ) => {
+  const take = (id: string, folded: { pool: { YES: number; NO: number }; p: number }) => {
     const exact = exactFold(poolsByAnswer[id].pool, folded.pool, delta)
     if (!exact) representable = false
     else {
@@ -1932,10 +1671,7 @@ export function addAnswerToCpmmMulti2Pools(
   // answer at 2.13%). A market opened with Other alone sums to one only from
   // this split, so its first answer and its new Other open at 50% each.
   const openAt = newAnswerOpeningProb(
-    1 -
-      sumBy(listedIds, (id) =>
-        getCpmmProbability(poolsByAnswer[id].pool, poolsByAnswer[id].p)
-      )
+    1 - sumBy(listedIds, (id) => getCpmmProbability(poolsByAnswer[id].pool, poolsByAnswer[id].p))
   )
 
   // The NO a pool holding `yes` more YES than NO is priced at q on, at a
@@ -1983,18 +1719,13 @@ export function addAnswerToCpmmMulti2Pools(
   // many YES as NO is priced at its p on any NO, so it keeps a hair of what
   // it has. That's all a p in band asks, and splitAt checks each split
   // against its own price.
-  const lowestTarget =
-    room < MIN_CPMM_PROB ? room : Math.max(MIN_CPMM_PROB, room - openAt)
+  const lowestTarget = room < MIN_CPMM_PROB ? room : Math.max(MIN_CPMM_PROB, room - openAt)
   const reserveRate = noAt(1, lowestTarget, MAX_CPMM_PROB)
-  const reserveAt = (sets: number) =>
-    Math.max(reserveRate * (yesOver + sets), otherNo * 1e-12)
+  const reserveAt = (sets: number) => Math.max(reserveRate * (yesOver + sets), otherNo * 1e-12)
   // The most sets the new Other can spare: otherNo - sets >= reserveAt(sets).
   const allSets = Math.max(
     0,
-    Math.min(
-      otherNo * (1 - 1e-12),
-      (otherNo - reserveRate * yesOver) / (1 + reserveRate)
-    )
+    Math.min(otherNo * (1 - 1e-12), (otherNo - reserveRate * yesOver) / (1 + reserveRate))
   )
   // The mana the new answer's pool takes beyond the fee's worth to open at
   // `openTo`. Where Other's YES beyond its NO is far above newNo (above
@@ -2016,10 +1747,7 @@ export function addAnswerToCpmmMulti2Pools(
   const extraAt = (sets: number, openTo: number) => {
     const spare = otherNo - sets - reserveAt(sets)
     const yes = yesOver + sets
-    const otherHolds =
-      room < MIN_CPMM_PROB && yes > 0
-        ? noAt(yes, room, MIN_CPMM_PROB)
-        : Infinity
+    const otherHolds = room < MIN_CPMM_PROB && yes > 0 ? noAt(yes, room, MIN_CPMM_PROB) : Infinity
     const least = Math.max(0, Math.min(spare, otherNo - sets - otherHolds))
     const needed = noAt(yes, openTo, MAX_CPMM_PROB) - newNo
     const most = Math.min(Math.max(least, needed), spare)
@@ -2027,17 +1755,11 @@ export function addAnswerToCpmmMulti2Pools(
     // Whether the new Other holds its price on what `extra` leaves it, with
     // the new answer at newProb.
     const holdsAt = (extra: number, newProb: number) =>
-      pForProbability(otherPoolAt(sets, extra), otherTargetFor(newProb)) <=
-      MAX_CPMM_PROB
-    const otherHoldsAt = (extra: number) =>
-      holdsAt(extra, newProbAt(sets, extra, openTo))
+      pForProbability(otherPoolAt(sets, extra), otherTargetFor(newProb)) <= MAX_CPMM_PROB
+    const otherHoldsAt = (extra: number) => holdsAt(extra, newProbAt(sets, extra, openTo))
     if (otherHoldsAt(most)) return most
     // The most extra that `holds`, between one that does and one that doesn't.
-    const mostThat = (
-      holds: (extra: number) => boolean,
-      from: number,
-      to: number
-    ) => {
+    const mostThat = (holds: (extra: number) => boolean, from: number, to: number) => {
       let [lo, hi] = [from, to]
       for (let i = 0; i < 100; i++) {
         const mid = lo + (hi - lo) / 2
@@ -2063,8 +1785,7 @@ export function addAnswerToCpmmMulti2Pools(
     // to hold, or it takes in the even split.
     if (otherHoldsAt(least)) return mostThat(otherHoldsAt, least, top)
     const even = (otherNo - sets - newNo) / 2
-    if (even > least && even < top && otherHoldsAt(even))
-      return mostThat(otherHoldsAt, even, top)
+    if (even > least && even < top && otherHoldsAt(even)) return mostThat(otherHoldsAt, even, top)
     return least
   }
 
@@ -2083,8 +1804,7 @@ export function addAnswerToCpmmMulti2Pools(
   }
 
   type Split = { pools: Cpmm2Pools; opening: number }
-  const works = (at: Split | 'short' | 'over'): at is Split =>
-    typeof at === 'object'
+  const works = (at: Split | 'short' | 'over'): at is Split => typeof at === 'object'
   // The split with `sets` and the new answer aiming to open at `openTo`.
   // 'short' where that leaves too little room: the listed answers can't give
   // that much of their prices, or the new answer's pool can't be priced as
@@ -2095,28 +1815,19 @@ export function addAnswerToCpmmMulti2Pools(
   // up the difference, or above anything its pool can be priced at. Fewer
   // sets cost less.
   const splitAt = (sets: number, openTo: number): Split | 'short' | 'over' => {
-    const { newPool, otherPool, newProb, otherP, otherProb, keep } = partsAt(
-      sets,
-      openTo
-    )
+    const { newPool, otherPool, newProb, otherP, otherProb, keep } = partsAt(sets, openTo)
     // Sets mustn't cost the new Other its price. What its pool couldn't hold
     // even with all of its NO, the new answer takes up, sets or no sets.
     const otherTarget = otherTargetFor(newProb)
     const otherShort = Math.max(0, otherTarget - otherProb)
-    if (sets > 0 && otherProb < Math.min(otherTarget, otherMost) * (1 - 1e-13))
-      return 'over'
+    if (sets > 0 && otherProb < Math.min(otherTarget, otherMost) * (1 - 1e-13)) return 'over'
     // Each listed answer at s of its price, as near as its p allows.
     const pAt = (id: string, s: number) =>
       s === 1 && sets === 0
         ? listed[id].p
-        : clampP(
-            pForProbability(withSets(listed[id].pool, sets), s * probs[id]),
-            bounds(id)
-          )
+        : clampP(pForProbability(withSets(listed[id].pool, sets), s * probs[id]), bounds(id))
     const keptAt = (s: number) =>
-      sumBy(listedIds, (id) =>
-        getCpmmProbability(withSets(listed[id].pool, sets), pAt(id, s))
-      )
+      sumBy(listedIds, (id) => getCpmmProbability(withSets(listed[id].pool, sets), pAt(id, s)))
     // Within rounding, as the two checks below: with every listed answer at
     // its p floor, keptAt(0) and keep reach the same sum by different
     // arithmetic, and a strict comparison refused the add by an ulp.
@@ -2135,15 +1846,12 @@ export function addAnswerToCpmmMulti2Pools(
       pools[id] = { pool: withSets(listed[id].pool, sets), p: pAt(id, lo) }
     pools[otherAnswerId] = { pool: otherPool, p: otherP }
     // The new answer takes exactly what's left, so the answers sum to one.
-    const left =
-      1 -
-      sumBy(Object.values(pools), ({ pool, p }) => getCpmmProbability(pool, p))
+    const left = 1 - sumBy(Object.values(pools), ({ pool, p }) => getCpmmProbability(pool, p))
     // Rounding in what's left can carry its p a hair past an edge it was held
     // at, where it stays, leaving the sum off by no more than the rounding.
     const newP = clampP(pForProbability(newPool, left))
     const opening = getCpmmProbability(newPool, newP)
-    if (!(Math.abs(opening - left) <= 1e-12))
-      return opening > left ? 'short' : 'over'
+    if (!(Math.abs(opening - left) <= 1e-12)) return opening > left ? 'short' : 'over'
     // Nor a listed answer more of its price than the new answer was to take,
     // and never the new answer above its opening price.
     if (sets > 0 && opening > newProb + otherShort + 1e-12) return 'over'
@@ -2167,14 +1875,12 @@ export function addAnswerToCpmmMulti2Pools(
     return isFinite(sets) ? sets : 0
   }
   const most = Math.max(0, Math.min(otherNo / 2, allSets))
-  const sets =
-    share >= 1 ? 0 : Math.min(most, Math.max(0, ...listedIds.map(setsNeeded)))
+  const sets = share >= 1 ? 0 : Math.min(most, Math.max(0, ...listedIds.map(setsNeeded)))
 
   // As planned, wherever that opens the new answer at its price.
   const isFull = (at: Split) => at.opening >= openAt * (1 - 1e-9)
   const planned = splitAt(sets, openAt)
-  if (works(planned) && (sets === 0 || isFull(planned)))
-    return checked(planned.pools)
+  if (works(planned) && (sets === 0 || isFull(planned))) return checked(planned.pools)
 
   // Otherwise the sets planned are too many (the split is 'over', or opens
   // the new answer lower than fewer sets would) or too few. Sets lower the
@@ -2183,13 +1889,11 @@ export function addAnswerToCpmmMulti2Pools(
   // for the opening price is 'short' up to some number of sets and 'over'
   // past another, and works in between, lower the more sets there are.
   const none = sets === 0 ? planned : splitAt(0, openAt)
-  if (none === 'over')
-    return { refusal: { cause: 'other-pool', otherProb: room } }
+  if (none === 'over') return { refusal: { cause: 'other-pool', otherProb: room } }
   if (works(none)) {
     // No sets open the new answer highest. The plan's give each listed answer
     // its share, so they stand where they open it as high.
-    const asHigh =
-      works(planned) && planned.opening >= none.opening * (1 - 1e-9)
+    const asHigh = works(planned) && planned.opening >= none.opening * (1 - 1e-9)
     return checked((asHigh ? planned : none).pools)
   }
 
@@ -2231,8 +1935,7 @@ export function addAnswerToCpmmMulti2Pools(
       if (lo > least) tooFew = Math.exp(lo)
     }
     const fewestSplit = works(found) ? found : undefined
-    if (fewestSplit && isFull(fewestSplit))
-      return { split: fewestSplit, tooFew }
+    if (fewestSplit && isFull(fewestSplit)) return { split: fewestSplit, tooFew }
     // The fewest sets that work don't open the new answer at its price, if
     // any work at all. On too few, the listed answers can't give what its
     // pool could open at, but they can give something less, and more of it
@@ -2252,9 +1955,7 @@ export function addAnswerToCpmmMulti2Pools(
       }
     }
     const split =
-      fewestSplit && !(lowered && lowered.opening > fewestSplit.opening)
-        ? fewestSplit
-        : lowered
+      fewestSplit && !(lowered && lowered.opening > fewestSplit.opening) ? fewestSplit : lowered
     return { split, tooFew }
   }
   // Sets take the new Other's NO, up to all it can spare and hold its price.
@@ -2262,15 +1963,11 @@ export function addAnswerToCpmmMulti2Pools(
   // whatever count opens it highest, so it opens low only where no count of
   // sets backs more.
   const withinHalf = openingWithin(most)
-  if (withinHalf.split && isFull(withinHalf.split))
-    return checked(withinHalf.split.pools)
+  if (withinHalf.split && isFull(withinHalf.split)) return checked(withinHalf.split.pools)
   const beyond = allSets > most ? openingWithin(allSets) : withinHalf
   const best =
     withinHalf.split &&
-    !(
-      beyond.split &&
-      beyond.split.opening > withinHalf.split.opening * (1 + 1e-9)
-    )
+    !(beyond.split && beyond.split.opening > withinHalf.split.opening * (1 + 1e-9))
       ? withinHalf.split
       : beyond.split
   if (best) return checked(best.pools)
@@ -2301,13 +1998,11 @@ export function addAnswerToCpmmMulti2Pools(
     if (answerId === undefined) return lowest + otherKeeps + kept - 1
     const was = probs[answerId]
     const now = was - (other - room)
-    const floorOdds =
-      now > 0 ? (odds(now) * odds(floors[answerId])) / odds(was) : 0
+    const floorOdds = now > 0 ? (odds(now) * odds(floors[answerId])) / odds(was) : 0
     const floor = floorOdds / (1 + floorOdds)
     return lowest + otherKeeps + kept - floors[answerId] + floor - 1
   }
-  let needed =
-    Math.max(room, MIN_CPMM_PROB) + Math.max(0, lowest + otherKeeps + kept - 1)
+  let needed = Math.max(room, MIN_CPMM_PROB) + Math.max(0, lowest + otherKeeps + kept - 1)
   if (shortAt(room) > 0 && shortAt(needed) <= 0) {
     let tooLow = room
     for (let i = 0; i < 60; i++) {
@@ -2365,16 +2060,10 @@ export function addCpmmMultiLiquidityToAnswersIndependentlyV2(
   // Callers leave the whole subsidy pending when no answer can take any
   // (canDeployCpmmMulti2Liquidity).
   const deepenable = deepenableAnswerIds(poolsByAnswer)
-  const amountPerAnswer =
-    amount / Math.max(1, Object.keys(poolsByAnswer).length)
+  const amountPerAnswer = amount / Math.max(1, Object.keys(poolsByAnswer).length)
   return mapValues(poolsByAnswer, ({ pool, p }, id) => {
-    if (!deepenable.includes(id))
-      return { pool, p, liquidity: 0, pendingSubsidy: amountPerAnswer }
-    const { newPool, liquidity, newP } = addCpmmLiquidity(
-      pool,
-      p,
-      amountPerAnswer
-    )
+    if (!deepenable.includes(id)) return { pool, p, liquidity: 0, pendingSubsidy: amountPerAnswer }
+    const { newPool, liquidity, newP } = addCpmmLiquidity(pool, p, amountPerAnswer)
     return { pool: newPool, p: newP, liquidity, pendingSubsidy: 0 }
   })
 }
@@ -2383,9 +2072,7 @@ const deepenableAnswerIds = (poolsByAnswer: {
   [answerId: string]: { pool: { YES: number; NO: number }; p: number }
 }) =>
   Object.keys(poolsByAnswer).filter((id) =>
-    isDeepenableProb(
-      getCpmmProbability(poolsByAnswer[id].pool, poolsByAnswer[id].p)
-    )
+    isDeepenableProb(getCpmmProbability(poolsByAnswer[id].pool, poolsByAnswer[id].p))
   )
 
 // Whether a cpmm-multi-2 liquidity add has any answer it can deepen. With none,
@@ -2419,8 +2106,7 @@ export const getInitialAnswerPools = (
 ) => {
   const n = probs.length
   // Independent answers are each their own binary market with their own ante.
-  if (!shouldAnswersSumToOne || n === 1)
-    return probs.map((prob) => getPoolAtProb(prob, ante / n))
+  if (!shouldAnswersSumToOne || n === 1) return probs.map((prob) => getPoolAtProb(prob, ante / n))
 
   const pools = probs.map(() => ({ YES: 0, NO: 0 }))
   let amountRemaining = ante
@@ -2441,9 +2127,7 @@ export const getInitialAnswerPools = (
     // An unused NO share of one answer is a YES share of every other answer, so
     // we can rebuild (and re-spend) as many full sets as the scarcest answer has.
     const totalUnusedNo = sum(unusedNo)
-    amountRemaining = Math.min(
-      ...probs.map((_, i) => unusedYes[i] + totalUnusedNo - unusedNo[i])
-    )
+    amountRemaining = Math.min(...probs.map((_, i) => unusedYes[i] + totalUnusedNo - unusedNo[i]))
   }
   return pools
 }
@@ -2458,8 +2142,7 @@ export function removeCpmmLiquidity(
 ) {
   const { newPool, liquidity, newP } = addCpmmLiquidity(pool, p, -1 * amount)
 
-  const error =
-    newPool.YES < MINIMUM_LIQUIDITY || newPool.NO < MINIMUM_LIQUIDITY
+  const error = newPool.YES < MINIMUM_LIQUIDITY || newPool.NO < MINIMUM_LIQUIDITY
 
   return { newPool, liquidity, newP, error }
 }
@@ -2517,8 +2200,7 @@ const MULTI_REMOVAL_TOLERANCE = 1e-9
 export const LIQUIDITY_WITHDRAWAL_MAX_ERROR = 1e-4
 export const LIQUIDITY_SHARE_MOVE_MAX_ERROR = LIQUIDITY_WITHDRAWAL_MAX_ERROR / 2
 const POOL_REMOVAL_ERROR = LIQUIDITY_WITHDRAWAL_MAX_ERROR / 4
-export const LIQUIDITY_PAYOUT_ROUNDING_MAX_ERROR =
-  LIQUIDITY_WITHDRAWAL_MAX_ERROR / 4
+export const LIQUIDITY_PAYOUT_ROUNDING_MAX_ERROR = LIQUIDITY_WITHDRAWAL_MAX_ERROR / 4
 const PAYOUT_ROUNDING_ERROR = LIQUIDITY_PAYOUT_ROUNDING_MAX_ERROR
 
 // The worst outcome's payout P, and each answer's N_i + min c, each added up
@@ -2535,9 +2217,7 @@ const getMultiRemovalBasis = (answers: MultiPools[string][]) => {
     ...answers.filter((_, i) => i !== k).map(({ pool }) => pool.NO),
   ])
   const base = answers.map(({ pool }, i) =>
-    i === k
-      ? pool.YES
-      : correctlyRoundedSum([pool.NO, -answers[k].pool.NO, answers[k].pool.YES])
+    i === k ? pool.YES : correctlyRoundedSum([pool.NO, -answers[k].pool.NO, answers[k].pool.YES])
   )
   return { worst, base }
 }
@@ -2623,8 +2303,7 @@ export function removeCpmmMulti2SumToOneLiquidity(
     return { error: 'The amount must be a positive number' }
   if (ids.length < 2) return { error: 'The market needs at least two answers' }
   const answers = ids.map((id) => poolsByAnswer[id])
-  if (!answers.every(isValidMultiPool))
-    return { error: 'An answer pool is not valid' }
+  if (!answers.every(isValidMultiPool)) return { error: 'An answer pool is not valid' }
   // A pool already below the floor gives nothing back, as on a binary market.
   if (!answers.every(({ pool }) => pool.YES >= floor && pool.NO >= floor))
     return { error: 'Remaining liquidity too low' }
@@ -2663,24 +2342,18 @@ export function removeCpmmMulti2SumToOneLiquidity(
     // (isDeepenableProb). Move p back by ulps until it is on the same side.
     for (
       let tries = 0;
-      tries < 64 &&
-      isDeepenableProb(prob) &&
-      !isDeepenableProb(getCpmmProbability(newPool, newP));
+      tries < 64 && isDeepenableProb(prob) && !isDeepenableProb(getCpmmProbability(newPool, newP));
       tries++
     ) {
       const step = Math.max(Number.EPSILON * newP, Number.MIN_VALUE)
       newP += getCpmmProbability(newPool, newP) < MIN_CPMM_PROB ? step : -step
     }
-    if (
-      isDeepenableProb(prob) &&
-      !isDeepenableProb(getCpmmProbability(newPool, newP))
-    )
+    if (isDeepenableProb(prob) && !isDeepenableProb(getCpmmProbability(newPool, newP)))
       return { error: 'Withdrawing this would move a price' }
     const inBand =
       newP >= MIN_CPMM_PROB * (1 - MULTI_REMOVAL_TOLERANCE) &&
       newP <= MAX_CPMM_PROB * (1 + MULTI_REMOVAL_TOLERANCE)
-    const notFurtherOut =
-      Math.abs(newP - 0.5) <= Math.abs(p - 0.5) + MULTI_REMOVAL_TOLERANCE
+    const notFurtherOut = Math.abs(newP - 0.5) <= Math.abs(p - 0.5) + MULTI_REMOVAL_TOLERANCE
     if (!(newP > 0 && newP < 1) || !(inBand || notFurtherOut))
       return { error: 'Remaining liquidity too low at these prices' }
     const newProb = getCpmmProbability(newPool, newP)
@@ -2760,37 +2433,25 @@ export function getCpmmLiquidityPoolWeights(liquidities: LiquidityProvision[]) {
 
 // The shares outstanding.
 export function getLiquiditySharesTotal(liquidities: LiquidityProvision[]) {
-  return sumExactlyIfPossible(
-    Object.values(getLiquiditySharesByUser(liquidities))
-  )
+  return sumExactlyIfPossible(Object.values(getLiquiditySharesByUser(liquidities)))
 }
 
 // What each provider has put in, net of what they've taken out, in mana:
 // what a cancellation refunds them (getMarketCancelPayouts). Exact, as the
 // decimals the rows are kept as, and not floored at 0.
-export const getLiquidityNetByUser = (liquidities: LiquidityProvision[]) =>
-  mapValues(groupBy(liquidities, 'userId'), (rows) =>
-    exactDecimalSum(rows.map((l) => l.amount))
-  )
+const getLiquidityNetByUser = (liquidities: LiquidityProvision[]) =>
+  mapValues(groupBy(liquidities, 'userId'), (rows) => exactDecimalSum(rows.map((l) => l.amount)))
 
-export function getLiquidityProvidersNetTotal(
-  liquidities: LiquidityProvision[]
-) {
+export function getLiquidityProvidersNetTotal(liquidities: LiquidityProvision[]) {
   return sumExactlyIfPossible(
-    Object.values(getLiquidityNetByUser(liquidities)).map((net) =>
-      Math.max(0, net)
-    )
+    Object.values(getLiquidityNetByUser(liquidities)).map((net) => Math.max(0, net))
   )
 }
 
 // What a binary market's pool and pending liquidity are worth at its price:
 // the pool pays its YES shares if it resolves YES and its NO shares if NO,
 // and pending liquidity is paid either way.
-export function getCpmmPoolValue(
-  pool: { [outcome: string]: number },
-  p: number,
-  pending: number
-) {
+export function getCpmmPoolValue(pool: { [outcome: string]: number }, p: number, pending: number) {
   const prob = getCpmmProbability(pool, p)
   return correctlyRoundedSum([prob * pool.YES, (1 - prob) * pool.NO, pending])
 }
@@ -2800,10 +2461,7 @@ export function getCpmmPoolValue(
 // Y_j + Σ_{i≠j} N_i, so Σ_j q_j·(Y_j − N_j) + ΣN, with the answers'
 // probabilities q_j scaled to sum to exactly 1. Pending liquidity, the
 // market's and every answer's, is paid whichever answer wins.
-export function getCpmmMultiSumToOnePoolValue(
-  poolsByAnswer: MultiPools,
-  pending: number
-) {
+export function getCpmmMultiSumToOnePoolValue(poolsByAnswer: MultiPools, pending: number) {
   const answers = Object.values(poolsByAnswer)
   return getSumToOneValueAtProbs(
     answers.map(({ pool }) => pool),
@@ -2830,11 +2488,7 @@ const getSumToOneValueAtProbs = (
 
 // The pool a trade to probability `prob` would leave: trades keep
 // Y^p · N^(1−p), and at `prob` Y/N = p(1 − prob) / ((1 − p) prob).
-export function getCpmmPoolAtProb(
-  pool: { [outcome: string]: number },
-  p: number,
-  prob: number
-) {
+export function getCpmmPoolAtProb(pool: { [outcome: string]: number }, p: number, prob: number) {
   const ratio = (p * (1 - prob)) / ((1 - p) * prob)
   const NO = pool.NO * (pool.YES / (pool.NO * ratio)) ** p
   return { YES: ratio * NO, NO }
@@ -2856,8 +2510,7 @@ export function getCpmmPoolValueAtProb(
 }
 
 // A price a trade can reach: strictly between 0 and 1.
-const clampReferenceProb = (prob: number) =>
-  Math.min(1 - 1e-12, Math.max(1e-12, prob))
+const clampReferenceProb = (prob: number) => Math.min(1 - 1e-12, Math.max(1e-12, prob))
 
 // What a new answer's liquidity is issued shares at, on a multiple choice
 // market whose answers sum to one. An answer's cost goes straight into the
@@ -2888,8 +2541,8 @@ export function getCpmmMultiSumToOneShareIssueValue(
   const now = getCpmmMultiSumToOnePoolValue(poolsByAnswer, pending)
   const most = Object.entries(poolsByAnswer).map(([id, { pool, p }]) =>
     Math.max(
-      ...[getCpmmProbability(pool, p), ...(visitedByAnswer[id] ?? [])].map(
-        (prob) => getCpmmPoolValueAtProb(pool, p, prob)
+      ...[getCpmmProbability(pool, p), ...(visitedByAnswer[id] ?? [])].map((prob) =>
+        getCpmmPoolValueAtProb(pool, p, prob)
       )
     )
   )
@@ -2922,10 +2575,7 @@ export function getNewLiquidityShares(
 // (getLiquiditySharesOffset; kept apart, so a hole far larger than the
 // pools can't round the grant away). None is due where someone holds
 // shares, or there are no rows or no value.
-export function getLiquiditySharesGrant(
-  liquidities: LiquidityProvision[],
-  poolValue: number
-) {
+export function getLiquiditySharesGrant(liquidities: LiquidityProvision[], poolValue: number) {
   if (liquidities.length === 0 || !(poolValue > 0)) return undefined
   if (getLiquiditySharesTotal(liquidities) > 0) return undefined
   const userId = sortBy(liquidities, ['createdTime', 'id'])[0].userId
@@ -2934,20 +2584,13 @@ export function getLiquiditySharesGrant(
 
 // A provider's rows added up, before the floor at 0.
 const getRawShares = (liquidities: LiquidityProvision[], userId: string) =>
-  exactDecimalSum(
-    liquidities
-      .filter((l) => l.userId === userId)
-      .map((l) => l.shares ?? l.amount)
-  )
+  exactDecimalSum(liquidities.filter((l) => l.userId === userId).map((l) => l.shares ?? l.amount))
 
 // A provider whose rows come to fewer than 0 shares (from before shares were
 // kept: they took out more than they had) holds none, and shares issued to
 // them would only fill that hole: an issue to them first brings them back
 // to 0, with a row of amount 0 and these shares. Nobody's share moves.
-export function getLiquiditySharesOffset(
-  liquidities: LiquidityProvision[],
-  userId: string
-) {
+export function getLiquiditySharesOffset(liquidities: LiquidityProvision[], userId: string) {
   const raw = getRawShares(liquidities, userId)
   return raw < 0 ? -raw : undefined
 }
@@ -3009,10 +2652,7 @@ export function getLiquidityIssues(
   }
   const deferred = new Set<string>()
   for (const userId of uniq(adds.map((a) => a.userId))) {
-    const offset = offsetFor(
-      [...liquidities, ...adjustments.map(adjustmentRow)],
-      userId
-    )
+    const offset = offsetFor([...liquidities, ...adjustments.map(adjustmentRow)], userId)
     if (offset) adjustments.push(...offset)
     else deferred.add(userId)
   }
@@ -3023,14 +2663,14 @@ export function getLiquidityIssues(
     deferred.has(userId)
       ? NaN
       : !(totalShares > 0)
-      ? amount
-      : !(poolValue > 0)
-      ? NaN
-      : (amount * totalShares) / poolValue
+        ? amount
+        : !(poolValue > 0)
+          ? NaN
+          : (amount * totalShares) / poolValue
   )
   const issued = shares.filter((_, i) => !deferred.has(adds[i].userId))
   const total = totalShares + sum(issued)
-  const granted = grant ? getLiquiditySharesByUser(rows)[grant.userId] ?? 0 : 0
+  const granted = grant ? (getLiquiditySharesByUser(rows)[grant.userId] ?? 0) : 0
   const valid =
     !invalid &&
     issued.every((s) => Number.isFinite(s) && s > 0) &&
@@ -3057,11 +2697,7 @@ export function getLiquidityIssue(
   amount: number,
   poolValue: number
 ) {
-  const { adjustments, shares } = getLiquidityIssues(
-    liquidities,
-    [{ userId, amount }],
-    poolValue
-  )
+  const { adjustments, shares } = getLiquidityIssues(liquidities, [{ userId, amount }], poolValue)
   return { adjustments, shares: shares[0] }
 }
 
@@ -3072,7 +2708,7 @@ const adjustmentRow = (a: { userId: string; shares: number }) =>
     amount: 0,
     shares: a.shares,
     createdTime: Infinity,
-  } as LiquidityProvision)
+  }) as LiquidityProvision
 
 // On a market that keeps no LP shares yet, withdrawn liquidity goes back to
 // every provider in proportion to what they have put in, net: what each is
@@ -3080,10 +2716,7 @@ const adjustmentRow = (a: { userId: string; shares: number }) =>
 // paid without the withdrawal, whichever way the market resolves. (Once a
 // market keeps LP shares, getLiquidityWithdrawalPlan in
 // common/src/liquidity-withdrawal.ts works the amounts out.)
-export function getLiquidityWithdrawalShares(
-  liquidities: LiquidityProvision[],
-  amount: number
-) {
+export function getLiquidityWithdrawalShares(liquidities: LiquidityProvision[], amount: number) {
   const weights = getCpmmLiquidityPoolWeights(liquidities)
   return mapValues(weights, (weight) => weight * amount)
 }
@@ -3096,10 +2729,7 @@ export function getLiquidityWithdrawalShares(
 // largest of their own trading positions, sales and loans on the market,
 // which settlement adds to their liquidity payout in one sum. It refuses
 // markets whose providers could be credited around 1.4e10 and up.
-export function liquiditySettlementRoundsExactly(
-  maxPayout: number,
-  settlementScale = maxPayout
-) {
+export function liquiditySettlementRoundsExactly(maxPayout: number, settlementScale = maxPayout) {
   const u = Number.EPSILON / 2
   return (
     maxPayout >= 0 &&
@@ -3115,15 +2745,4 @@ const getK = (pool: { [outcome: string]: number }) => {
 
 export const getLiquidity = (pool: { [outcome: string]: number }) => {
   return Math.exp(getK(pool) / Object.keys(pool).length)
-}
-
-export function getUserLiquidityShares(
-  userId: string,
-  pool: { [outcome: string]: number },
-  liquidities: LiquidityProvision[]
-) {
-  const weights = getCpmmLiquidityPoolWeights(liquidities)
-  const userWeight = weights[userId] ?? 0
-
-  return mapValues(pool, (shares) => userWeight * shares)
 }

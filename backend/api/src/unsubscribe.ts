@@ -16,8 +16,7 @@ import {
 } from 'shared/unsubscribe-links'
 import { tryGetContext } from 'shared/runtime/context'
 
-const instanceName = () =>
-  tryGetContext()?.env.INSTANCE_NAME?.trim() || 'Maniflare'
+const instanceName = () => tryGetContext()?.env.INSTANCE_NAME?.trim() || 'Maniflare'
 
 // GET (the link in an email) shows a confirmation page; POST to the same URL
 // makes the change. Link scanners that prefetch email links only GET, and a
@@ -29,8 +28,7 @@ export const unsubscribe = async (req: Request): Promise<Response> => {
   const id = query.get('id')
   const type = query.get('type')
   const sig = query.get('sig') ?? undefined
-  if (!id || !type)
-    return text('Empty or invalid id or subscription type parameter.', 400)
+  if (!id || !type) return text('Empty or invalid id or subscription type parameter.', 400)
   if (!Object.prototype.hasOwnProperty.call(NOTIFICATION_DESCRIPTIONS, type))
     return text('Invalid subscription type parameter.', 400)
   const notificationSubscriptionType = type as notification_preference
@@ -74,18 +72,12 @@ export const unsubscribe = async (req: Request): Promise<Response> => {
   }
 
   const previousDestinations = [
-    ...getSavedNotificationDestinations(
-      user.notificationPreferences,
-      notificationSubscriptionType
-    ),
+    ...getSavedNotificationDestinations(user.notificationPreferences, notificationSubscriptionType),
   ]
 
   let newDestinations = previousDestinations
   if (wantsToOptOutAll) newDestinations.push('email')
-  else
-    newDestinations = previousDestinations.filter(
-      (destination) => destination !== 'email'
-    )
+  else newDestinations = previousDestinations.filter((destination) => destination !== 'email')
 
   const update: Partial<PrivateUser> = {
     notificationPreferences: {
@@ -119,17 +111,14 @@ export const unsubscribe = async (req: Request): Promise<Response> => {
     page(
       `<p>You've been unsubscribed from emails about:
       <b>${escapeHtml(description.detailed)}</b></p>
-      <p><a href="${escapeHtml(
-        optOutAllUrl
-      )}">Unsubscribe from all emails</a></p>
+      <p><a href="${escapeHtml(optOutAllUrl)}">Unsubscribe from all emails</a></p>
       ${settingsLink}`
     )
   )
 }
 
 const NO_STORE = { 'cache-control': 'no-store' }
-const text = (body: string, status: number) =>
-  new Response(body, { status, headers: NO_STORE })
+const text = (body: string, status: number) => new Response(body, { status, headers: NO_STORE })
 const html = (body: string) =>
   new Response(body, {
     headers: { ...NO_STORE, 'content-type': 'text/html; charset=utf-8' },
@@ -163,8 +152,8 @@ const page = (body: string) => `<!DOCTYPE html>
 <body>
   <main>
     <a class="name" href="${escapeHtml(instanceUrl('/'))}">${escapeHtml(
-  instanceName().toUpperCase()
-)}</a>
+      instanceName().toUpperCase()
+    )}</a>
     ${body}
   </main>
 </body>

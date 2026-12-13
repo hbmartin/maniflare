@@ -19,9 +19,7 @@ import {
   notificationIsNecessary,
 } from '../notification-settings'
 
-export default function NotificationDropdown(props: {
-  notification: Notification
-}) {
+export default function NotificationDropdown(props: { notification: Notification }) {
   const { notification } = props
   const notificationDropdownItems = useNotificationDropdownItems(notification)
 
@@ -30,9 +28,7 @@ export default function NotificationDropdown(props: {
       <DropdownMenu
         items={notificationDropdownItems}
         buttonContent={
-          <DotsVerticalIcon
-            className={clsx('h-4 w-4 md:invisible md:group-hover:visible')}
-          />
+          <DotsVerticalIcon className={clsx('h-4 w-4 md:invisible md:group-hover:visible')} />
         }
         menuWidth="w-52"
       />
@@ -97,11 +93,7 @@ function useNotificationFollowItem(notification: Notification) {
   return [
     {
       name: isFollowing ? 'Unfollow this question' : 'Follow this question',
-      icon: isFollowing ? (
-        <EyeOffIcon className="h-5 w-5" />
-      ) : (
-        <EyeIcon className="h-5 w-5" />
-      ),
+      icon: isFollowing ? <EyeOffIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />,
       onClick: () => {
         if (isFollowing) {
           setIsFollowing(false)
@@ -115,10 +107,6 @@ function useNotificationFollowItem(notification: Notification) {
   ]
 }
 
-function useNotificationDropdownItems(
-  notification: Notification
-): DropdownItem[] {
-  return useNotificationFollowItem(notification).concat(
-    useNotificationPreferenceItem(notification)
-  )
+function useNotificationDropdownItems(notification: Notification): DropdownItem[] {
+  return useNotificationFollowItem(notification).concat(useNotificationPreferenceItem(notification))
 }

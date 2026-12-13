@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-export type SpinnerSize = 'sm' | 'md' | 'lg'
+type SpinnerSize = 'sm' | 'md' | 'lg'
 
 function getSizeClass(size: SpinnerSize) {
   switch (size) {
@@ -19,12 +19,7 @@ export function LoadingIndicator(props: {
   size?: SpinnerSize
   spinnerColor?: string
 }) {
-  const {
-    className,
-    spinnerClassName,
-    size = 'lg',
-    spinnerColor = 'border-primary-500',
-  } = props
+  const { className, spinnerClassName, size = 'lg', spinnerColor = 'border-primary-500' } = props
   return (
     <div className={clsx('flex items-center justify-center', className)}>
       <div

@@ -4,10 +4,7 @@
 // handed one shared computation, because that would be I/O started by one
 // request and awaited by another, which the Workers runtime cancels with the
 // first request.
-export const createTtlCache = <T>(props: {
-  ttlMs: number
-  maxEntries: number
-}) => {
+export const createTtlCache = <T>(props: { ttlMs: number; maxEntries: number }) => {
   const { ttlMs, maxEntries } = props
   const cached = new Map<string, { value: T; cachedAt: number }>()
   // Keep the newest publication while an older miss is still in flight, even
@@ -25,11 +22,7 @@ export const createTtlCache = <T>(props: {
     }
   }
 
-  const get = async (
-    key: string,
-    compute: () => Promise<T>,
-    signal?: AbortSignal
-  ) => {
+  const get = async (key: string, compute: () => Promise<T>, signal?: AbortSignal) => {
     signal?.throwIfAborted()
     const hit = cached.get(key)
     if (hit && Date.now() - hit.cachedAt <= ttlMs) return hit.value

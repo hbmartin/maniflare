@@ -1,8 +1,4 @@
-import {
-  createExecutionContext,
-  env,
-  waitOnExecutionContext,
-} from 'cloudflare:test'
+import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import { inProcessApi } from 'common/api/in-process'
@@ -36,9 +32,7 @@ describe('the page gate', () => {
     expect(signInRedirect(page(path))?.headers.get('location')).toBe(
       `https://maniflare.test/sign-in?next=${encodeURIComponent(next)}`
     )
-    expect(signInRedirect(page(path, 'maniflare.session_token=abc.def'))).toBe(
-      undefined
-    )
+    expect(signInRedirect(page(path, 'maniflare.session_token=abc.def'))).toBe(undefined)
   })
 
   it('rejects ambiguous and invalid onboarding destinations', () => {
@@ -55,19 +49,12 @@ describe('the page gate', () => {
 
   it('lets through the sign-in page, and a request with a session cookie', () => {
     expect(signInRedirect(page('/sign-in'))).toBeUndefined()
-    for (const name of [
-      'maniflare.session_token',
-      '__Secure-maniflare.session_token',
-    ])
-      expect(
-        signInRedirect(page('/home', `theme=dark; ${name}=abc.def`))
-      ).toBeUndefined()
+    for (const name of ['maniflare.session_token', '__Secure-maniflare.session_token'])
+      expect(signInRedirect(page('/home', `theme=dark; ${name}=abc.def`))).toBeUndefined()
   })
 
   it("doesn't take a cookie whose name only ends like the session's", () => {
-    expect(
-      signInRedirect(page('/home', 'xmaniflare.session_token=abc'))
-    ).toBeDefined()
+    expect(signInRedirect(page('/home', 'xmaniflare.session_token=abc'))).toBeDefined()
   })
 })
 

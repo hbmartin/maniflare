@@ -32,9 +32,7 @@ export async function deactivateUser(
 ) {
   try {
     await db.tx(async (tx) => {
-      const user = await tx.oneOrNone('select id from users where id = $1', [
-        userId,
-      ])
+      const user = await tx.oneOrNone('select id from users where id = $1', [userId])
       if (!user) throw new APIError(404, 'User not found')
       if (opts.adminId) {
         tx.assert(
@@ -95,18 +93,11 @@ export async function deactivateUser(
  * KV copies, and the User's open websockets. Throws if it couldn't, keeping
  * the deactivation_cleanup row for the next try.
  */
-async function finishDeactivationCleanup(
-  db: Queryable,
-  env: CleanupBindings,
-  userId: string
-) {
+async function finishDeactivationCleanup(db: Queryable, env: CleanupBindings, userId: string) {
   const cleanup = await db.oneOrNone<{
     cutoff: number
     session_tokens: string[]
-  }>(
-    'select cutoff, session_tokens from deactivation_cleanup where user_id = $1',
-    [userId]
-  )
+  }>('select cutoff, session_tokens from deactivation_cleanup where user_id = $1', [userId])
   if (!cleanup) return
 
   // Token keys are unique to the old sessions. The shared session list can
@@ -119,9 +110,7 @@ async function finishDeactivationCleanup(
     result.status === 'rejected' ? [messageOf(result.reason)] : []
   )
   const failures = [
-    ...(realtime.status === 'rejected'
-      ? [`Realtime: ${messageOf(realtime.reason)}`]
-      : []),
+    ...(realtime.status === 'rejected' ? [`Realtime: ${messageOf(realtime.reason)}`] : []),
     ...(failedSessions.length
       ? [
           `KV deletion failed for ${failedSessions.length} of ${
@@ -131,17 +120,14 @@ async function finishDeactivationCleanup(
       : []),
   ]
   if (failures.length) throw new Error(`Cleanup failed: ${failures.join('; ')}`)
-  await db.none(
-    'delete from deactivation_cleanup where user_id = $1 and cutoff = $2',
-    [userId, cleanup.cutoff]
-  )
+  await db.none('delete from deactivation_cleanup where user_id = $1 and cutoff = $2', [
+    userId,
+    cleanup.cutoff,
+  ])
 }
 
 /** Finishes every Deactivation whose cleanup failed. */
-export async function finishPendingDeactivations(
-  db: Queryable,
-  env: CleanupBindings
-) {
+export async function finishPendingDeactivations(db: Queryable, env: CleanupBindings) {
   const userIds = await db.map(
     'select user_id from deactivation_cleanup',
     [],
@@ -163,23 +149,15 @@ export async function finishPendingDeactivations(
     )
 }
 
-const messageOf = (error: unknown) =>
-  error instanceof Error ? error.message : String(error)
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-export async function reactivateUser(
-  db: Queryable,
-  env: CleanupBindings,
-  userId: string
-) {
+export async function reactivateUser(db: Queryable, env: CleanupBindings, userId: string) {
   // Their old sessions must be gone before they can sign in again.
   try {
     await finishDeactivationCleanup(db, env, userId)
   } catch (error) {
     log.error('Deactivation cleanup pending', { userId, error })
-    throw new APIError(
-      503,
-      "Couldn't finish revoking their old sessions. Try again."
-    )
+    throw new APIError(503, "Couldn't finish revoking their old sessions. Try again.")
   }
   const updated = await db.oneOrNone(
     `update users set deactivated_time = null where id = $1
@@ -190,9 +168,6 @@ export async function reactivateUser(
   if (updated) return
   if (await db.oneOrNone('select id from users where id = $1', [userId]))
     // Deactivated again meanwhile, with a new cleanup to finish.
-    throw new APIError(
-      409,
-      'Their sessions are still being revoked. Try again.'
-    )
+    throw new APIError(409, 'Their sessions are still being revoked. Try again.')
   throw new APIError(404, 'User not found')
 }

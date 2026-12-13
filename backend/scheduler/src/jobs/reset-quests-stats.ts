@@ -4,9 +4,7 @@ const DAILY_QUEST_SCORE_IDS = ['currentBettingStreak', 'sharesToday']
 
 export const resetWeeklyQuestStatsInternal = async () => {
   const pg = createSupabaseDirectClient()
-  const scoreIds = QUEST_SCORE_IDS.filter(
-    (id) => !DAILY_QUEST_SCORE_IDS.includes(id)
-  )
+  const scoreIds = QUEST_SCORE_IDS.filter((id) => !DAILY_QUEST_SCORE_IDS.includes(id))
   const query = `
     UPDATE user_quest_metrics
     SET score_value = 0

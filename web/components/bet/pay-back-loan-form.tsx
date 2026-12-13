@@ -23,15 +23,7 @@ export function PayBackLoanForm(props: {
   answerId?: string
   description?: string
 }) {
-  const {
-    user,
-    totalLoan,
-    hasLotsOfMoney,
-    onSuccess,
-    contractId,
-    answerId,
-    description,
-  } = props
+  const { user, totalLoan, hasLotsOfMoney, onSuccess, contractId, answerId, description } = props
 
   const [repayAmount, setRepayAmount] = useState<number | undefined>()
   const [repayError, setRepayError] = useState<string | undefined>()
@@ -42,13 +34,8 @@ export function PayBackLoanForm(props: {
   const paybackSliderMax = Math.floor(totalLoan)
 
   // Create filtered slider values that respect the max
-  const createFilteredSliderValues = (
-    max: number,
-    useSmallAmounts: boolean
-  ) => {
-    const baseValues = useSmallAmounts
-      ? SMALL_SLIDER_VALUES
-      : LARGE_SLIDER_VALUES
+  const createFilteredSliderValues = (max: number, useSmallAmounts: boolean) => {
+    const baseValues = useSmallAmounts ? SMALL_SLIDER_VALUES : LARGE_SLIDER_VALUES
     const filtered = baseValues.filter((v) => v <= max)
     if (filtered.length === 0 || filtered[filtered.length - 1] !== max) {
       filtered.push(max)
@@ -57,9 +44,7 @@ export function PayBackLoanForm(props: {
   }
 
   const paybackSliderValues =
-    paybackSliderMax > 0
-      ? createFilteredSliderValues(paybackSliderMax, !hasLotsOfMoney)
-      : []
+    paybackSliderMax > 0 ? createFilteredSliderValues(paybackSliderMax, !hasLotsOfMoney) : []
 
   const getPaybackSliderIndex = (amount: number | undefined) => {
     if (!amount || paybackSliderValues.length === 0) return 0
@@ -111,9 +96,7 @@ export function PayBackLoanForm(props: {
       })
       if (res) {
         toast.success(
-          `Repaid ${formatMoney(res.repaid)}. Remaining: ${formatMoney(
-            res.remainingLoan
-          )}`
+          `Repaid ${formatMoney(res.repaid)}. Remaining: ${formatMoney(res.remainingLoan)}`
         )
         setRepayAmount(undefined)
         onSuccess?.()
@@ -131,9 +114,7 @@ export function PayBackLoanForm(props: {
     <div className="border-ink-200 bg-canvas-50 border-t px-6 py-5">
       <Col className="gap-4">
         <div>
-          <h3 className="text-ink-900 mb-1 text-base font-semibold">
-            Pay back loan
-          </h3>
+          <h3 className="text-ink-900 mb-1 text-base font-semibold">Pay back loan</h3>
           <p className="text-ink-600 text-xs">
             {description ??
               'Repay any amount of your outstanding loan. Payments are distributed proportionally by loan amount across all markets.'}

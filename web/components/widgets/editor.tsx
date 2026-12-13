@@ -19,10 +19,7 @@ import { StickyFormatMenu } from '../editor/sticky-format-menu'
 import GridComponent from '../editor/tiptap-grid-cards'
 import { DisplayTweet } from '../editor/tweet'
 import { Upload, useUploadMutation } from '../editor/upload-extension'
-import {
-  DisplayMention,
-  createDisplayMention,
-} from '../editor/user-mention/mention-extension'
+import { DisplayMention, createDisplayMention } from '../editor/user-mention/mention-extension'
 import { generateReact, insertContent } from '../editor/utils'
 import { Linkify } from './linkify'
 
@@ -41,10 +38,7 @@ import {
   setPersistentLocalState,
 } from 'web/hooks/use-persistent-local-state'
 
-const editorExtensions = (
-  simple = false,
-  priorityUserIds?: string[]
-): Extensions =>
+const editorExtensions = (simple = false, priorityUserIds?: string[]): Extensions =>
   nodeViewMiddleware([
     StarterKit.configure({
       heading: simple ? false : { levels: [1, 2, 3, 4] },
@@ -53,9 +47,7 @@ const editorExtensions = (
     simple ? DisplayImage : BasicImage,
     EmojiExtension,
     DisplayLink,
-    priorityUserIds?.length
-      ? createDisplayMention(priorityUserIds)
-      : DisplayMention,
+    priorityUserIds?.length ? createDisplayMention(priorityUserIds) : DisplayMention,
     DisplayContractMention,
     GridComponent,
     Iframe,
@@ -77,7 +69,7 @@ const proseClass = (size: 'sm' | 'md' | 'lg') =>
     'break-anywhere'
   )
 
-export const getEditorLocalStorageKey = (key: string) => `text ${key}`
+const getEditorLocalStorageKey = (key: string) => `text ${key}`
 
 export function useTextEditor(props: {
   placeholder?: string
@@ -90,16 +82,7 @@ export function useTextEditor(props: {
   className?: string
   priorityUserIds?: string[] // user IDs to prioritize in mention suggestions (e.g., contract creator first, then commenters)
 }) {
-  const {
-    placeholder,
-    className,
-    max,
-    defaultValue,
-    size,
-    key,
-    autofocus,
-    priorityUserIds,
-  } = props
+  const { placeholder, className, max, defaultValue, size, key, autofocus, priorityUserIds } = props
   const simple = size === 'sm'
   const fetchingLinks = useRef<boolean>(false)
 
@@ -152,9 +135,7 @@ export function useTextEditor(props: {
       ...(props.extensions ?? []),
     ],
     content:
-      defaultValue ??
-      (key ? getPersistentLocalState(getEditorLocalStorageKey(key)) : null) ??
-      '',
+      defaultValue ?? (key ? getPersistentLocalState(getEditorLocalStorageKey(key)) : null) ?? '',
     // idk why but `autofocus: undefined` and `autofocus: false` don't work right
     ...(autofocus ? { autofocus: true } : {}),
   }))
@@ -283,11 +264,7 @@ function RichContent(props: {
     try {
       return generateReact(content, [
         StarterKit,
-        size === 'sm'
-          ? DisplayImage
-          : size === 'md'
-          ? MediumDisplayImage
-          : BasicImage,
+        size === 'sm' ? DisplayImage : size === 'md' ? MediumDisplayImage : BasicImage,
         DisplayLink,
         DisplayMention,
         DisplayContractMention,
@@ -313,11 +290,7 @@ function RichContent(props: {
       )}
     >
       <ErrorBoundary
-        fallback={
-          <span className="text-ink-500 italic">
-            This content couldn't be shown.
-          </span>
-        }
+        fallback={<span className="text-ink-500 italic">This content couldn't be shown.</span>}
       >
         {jsxContent}
       </ErrorBoundary>
@@ -334,10 +307,7 @@ export function Content(props: {
 }) {
   const { className, size, content } = props
   return typeof content === 'string' ? (
-    <Linkify
-      className={clsx('whitespace-pre-line', proseClass(size), className)}
-      text={content}
-    />
+    <Linkify className={clsx('whitespace-pre-line', proseClass(size), className)} text={content} />
   ) : (
     <RichContent {...(props as any)} />
   )

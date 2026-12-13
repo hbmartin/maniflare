@@ -3,15 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { Contract } from 'common/contract'
 import { creatorOf, DAY_MS, seedBet, seedMarket, seedMetric } from './fixtures'
-import {
-  apiCall,
-  captureLogs,
-  json,
-  member,
-  operatorMember,
-  seed,
-  type Member,
-} from './helpers'
+import { apiCall, captureLogs, json, member, operatorMember, seed, type Member } from './helpers'
 
 // The search domain through the Worker: Markets by FTS5 over questions,
 // descriptions and answers, Users, Topics, and the holders of a position.
@@ -111,17 +103,9 @@ describe('search', () => {
     )
 
     it('matches question words, stemmed, and never unlisted Markets', async () => {
-      expect(ids(await search({ term: 'rates' }))).toEqual([
-        'bobs',
-        'closed',
-        'fed',
-      ])
+      expect(ids(await search({ term: 'rates' }))).toEqual(['bobs', 'closed', 'fed'])
       // "rate" finds "rates", and stopwords don't have to appear.
-      expect(ids(await search({ term: 'the rate' }))).toEqual([
-        'bobs',
-        'closed',
-        'fed',
-      ])
+      expect(ids(await search({ term: 'the rate' }))).toEqual(['bobs', 'closed', 'fed'])
     })
 
     it('matches as you type, descriptions and answers', async () => {
@@ -150,19 +134,10 @@ describe('search', () => {
     })
 
     it('filters by state, creator and Topic', async () => {
-      expect(ids(await search({ term: 'rates', filter: 'open' }))).toEqual([
-        'bobs',
-        'fed',
-      ])
-      expect(ids(await search({ term: 'rates', filter: 'closed' }))).toEqual([
-        'closed',
-      ])
-      expect(ids(await search({ term: 'rates', creatorId: bob.id }))).toEqual([
-        'bobs',
-      ])
-      expect(
-        ids(await search({ term: 'rates', topicSlug: 'economics' }))
-      ).toEqual(['fed'])
+      expect(ids(await search({ term: 'rates', filter: 'open' }))).toEqual(['bobs', 'fed'])
+      expect(ids(await search({ term: 'rates', filter: 'closed' }))).toEqual(['closed'])
+      expect(ids(await search({ term: 'rates', creatorId: bob.id }))).toEqual(['bobs'])
+      expect(ids(await search({ term: 'rates', topicSlug: 'economics' }))).toEqual(['fed'])
       expect(ids(await search({ topicSlug: 'followed' }))).toEqual(['fed'])
       await json(
         await apiCall(bob, 'search-markets-full', {
@@ -175,12 +150,7 @@ describe('search', () => {
 
     it('lists every listed Market by importance without a term', async () => {
       const all = await search({})
-      expect(all.map((c) => c.id)).toEqual([
-        'election',
-        'fed',
-        'bobs',
-        'closed',
-      ])
+      expect(all.map((c) => c.id)).toEqual(['election', 'fed', 'bobs', 'closed'])
       const newest = await search({ sort: 'newest', term: 'rates' })
       expect(newest.map((c) => c.id)).toEqual(['bobs', 'fed', 'closed'])
       const page = await search({
@@ -191,12 +161,8 @@ describe('search', () => {
     })
 
     it('returns lite Markets', async () => {
-      const lite = await json(
-        await apiCall(bob, 'search-markets', { term: 'fed' })
-      )
-      expect(lite).toEqual([
-        expect.objectContaining({ id: 'fed', question: expect.any(String) }),
-      ])
+      const lite = await json(await apiCall(bob, 'search-markets', { term: 'fed' }))
+      expect(lite).toEqual([expect.objectContaining({ id: 'fed', question: expect.any(String) })])
       expect(lite[0].description).toBeUndefined()
     })
 
@@ -219,9 +185,7 @@ describe('search', () => {
         })
         expect(second.map((contract) => contract.id)).toEqual(['cursor-b'])
         const legacy = await search({ ...params, beforeTime: createdTime })
-        expect(legacy.map((contract) => contract.id)).toEqual(
-          term ? [] : ['election']
-        )
+        expect(legacy.map((contract) => contract.id)).toEqual(term ? [] : ['election'])
       }
       for (const params of [
         { sort: 'newest', beforeId: 'cursor-a' },
@@ -265,9 +229,7 @@ describe('search', () => {
         )
         expect(page.map((contract) => contract.id)).toEqual(['browse-visible'])
       }
-      expect(
-        await search({ sort: 'newest', topicSlug: 'missing-topic' }, reader)
-      ).toEqual([])
+      expect(await search({ sort: 'newest', topicSlug: 'missing-topic' }, reader)).toEqual([])
     })
 
     it('lists the Markets a User recently bet on or viewed', async () => {
@@ -292,23 +254,15 @@ describe('search', () => {
 
   describe('Users', () => {
     it('finds Users by username prefix, not a name on their Markets', async () => {
-      const found = await json(
-        await apiCall(bob, 'search-users', { term: 'smi' })
-      )
+      const found = await json(await apiCall(bob, 'search-users', { term: 'smi' }))
       expect(found).toEqual([])
-      const byUsername = await json(
-        await apiCall(bob, 'search-users', { term: 'caro' })
-      )
+      const byUsername = await json(await apiCall(bob, 'search-users', { term: 'caro' }))
       expect(byUsername.map((u: { id: string }) => u.id)).toEqual([carol.id])
-      expect(
-        await json(await apiCall(bob, 'search-users', { term: 'zzz' }))
-      ).toEqual([])
+      expect(await json(await apiCall(bob, 'search-users', { term: 'zzz' }))).toEqual([])
     })
 
     it('puts the Users you follow first', async () => {
-      await json(
-        await apiCall(bob, 'follow-user', { userId: carol.id, follow: true })
-      )
+      await json(await apiCall(bob, 'follow-user', { userId: carol.id, follow: true }))
       const found = await json(await apiCall(bob, 'search-users', { term: '' }))
       expect(found[0].id).toBe(carol.id)
     })
@@ -332,16 +286,9 @@ describe('search', () => {
         })
       )
       // Topics the User is in count double.
-      expect(all.lite.map((g: { id: string }) => g.id)).toEqual([
-        'g-econ',
-        'g-pol',
-      ])
-      const full = await json(
-        await apiCall(bob, 'search-groups', { term: 'eco', limit: 10 })
-      )
-      expect(full.full).toEqual([
-        expect.objectContaining({ id: 'g-econ', name: 'Economics' }),
-      ])
+      expect(all.lite.map((g: { id: string }) => g.id)).toEqual(['g-econ', 'g-pol'])
+      const full = await json(await apiCall(bob, 'search-groups', { term: 'eco', limit: 10 }))
+      expect(full.full).toEqual([expect.objectContaining({ id: 'g-econ', name: 'Economics' })])
     })
 
     it("finds only a User's own Topics", async () => {

@@ -2,10 +2,7 @@ import { chunk } from 'lodash'
 
 import { instanceDateString } from 'common/instance-timezone'
 import { DAY_MS } from 'common/util/time'
-import {
-  createSupabaseDirectClient,
-  type SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, type SupabaseDirectClient } from 'shared/supabase/init'
 import { log } from 'shared/utils'
 
 const MAX_NOTIFICATIONS_PER_USER = 1000
@@ -30,9 +27,7 @@ export async function cleanOldNotifications() {
     [MAX_NOTIFICATIONS_PER_USER],
     (r) => r.user_id as string
   )
-  log(
-    `${userIds.length} user(s) have more than ${MAX_NOTIFICATIONS_PER_USER} notifications`
-  )
+  log(`${userIds.length} user(s) have more than ${MAX_NOTIFICATIONS_PER_USER} notifications`)
   const chunks = chunk(userIds, USERS_PER_DELETE)
 
   for (const batch of chunks) {
@@ -71,10 +66,7 @@ const KEEP_FINISHED_MS = 7 * DAY_MS
  * sent or given up, once they're old. A run with an award left unpaid stays,
  * as the record of it.
  */
-export async function deleteFinishedRecords(
-  pg: SupabaseDirectClient,
-  now = Date.now()
-) {
+export async function deleteFinishedRecords(pg: SupabaseDirectClient, now = Date.now()) {
   const before = now - KEEP_FINISHED_MS
   await pg.multi(
     `delete from scheduled_bounty_awards where run_id in (

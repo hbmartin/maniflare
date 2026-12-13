@@ -36,7 +36,6 @@ vi.mock('shared/create-notification', () => ({
   createBetReplyToCommentNotification: vi.fn(),
 }))
 // The rest of what onCreateBets does after a bet. None of it is under test.
-vi.mock('api/helpers/debounce', () => ({ debounce: vi.fn() }))
 vi.mock('api/follow-contract', () => ({ followContractInternal: vi.fn() }))
 vi.mock('shared/generate-leagues', () => ({
   addToLeagueIfNotInOne: vi.fn(),
@@ -67,11 +66,7 @@ import { User } from 'common/user'
 import { createBetReplyToCommentNotification } from 'shared/create-notification'
 import { bulkInsertBetsQuery, getBetsWithFilter } from 'shared/supabase/bets'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import { getContract } from 'shared/utils'
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
@@ -98,7 +93,7 @@ const market = (id: string) =>
     outcomeType: 'BINARY',
     token: 'MANA',
     visibility: 'public',
-  } as unknown as Contract)
+  }) as unknown as Contract
 const markets: { [id: string]: Contract } = {
   'market-a': market('market-a'),
   'market-b': market('market-b'),
@@ -122,14 +117,12 @@ const comment = (
     contractQuestion: contractId,
     content: {
       type: 'doc',
-      content: [
-        { type: 'paragraph', content: [{ type: 'text', text: 'A comment' }] },
-      ],
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A comment' }] }],
     },
     createdTime: COMMENTED_AT,
     visibility: 'public',
     ...(betReplyAmountsByOutcome ? { betReplyAmountsByOutcome } : {}),
-  } as ContractComment)
+  }) as ContractComment
 
 let betCount = 0
 const replyBet = (
@@ -181,9 +174,8 @@ describeSqlite('bets that reply to a comment', () => {
   const totalsOf = async (commentId: string) =>
     (
       JSON.parse(
-        rows(
-          `select data from contract_comments where comment_id = '${commentId}'`
-        )[0].data as string
+        rows(`select data from contract_comments where comment_id = '${commentId}'`)[0]
+          .data as string
       ) as ContractComment
     ).betReplyAmountsByOutcome
 
@@ -240,20 +232,13 @@ describeSqlite('bets that reply to a comment', () => {
     // they left on it.
     addComment(comment('on-a', 'market-a'))
     addComment(comment('on-b', 'market-b', { YES: 40, NO: 15 }))
-    writeBets([
-      replyBet('market-b', 'on-b', 'YES', 40),
-      replyBet('market-b', 'on-b', 'NO', 15),
-    ])
+    writeBets([replyBet('market-b', 'on-b', 'YES', 40), replyBet('market-b', 'on-b', 'NO', 15)])
     vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
-    vi.mocked(getContract).mockImplementation(
-      async (_pg, contractId) => markets[contractId]
-    )
+    vi.mocked(getContract).mockImplementation(async (_pg, contractId) => markets[contractId])
   })
 
   test('the fixtures: one comment on each market, and two earlier bets in reply to the one on market B', async () => {
-    expect(
-      (await stored()).map((row) => [row.contract_id, row.comment_id])
-    ).toEqual([
+    expect((await stored()).map((row) => [row.contract_id, row.comment_id])).toEqual([
       ['market-a', 'on-a'],
       ['market-b', 'on-b'],
     ])
@@ -371,9 +356,7 @@ describeSqlite('bets that reply to a comment', () => {
         })
       ).map((bet) => bet.id)
     const allBets = async (contractId: string) =>
-      (await getBetsWithFilter(t.db, { contractId, limit: 1000 })).map(
-        (bet) => bet.id
-      )
+      (await getBetsWithFilter(t.db, { contractId, limit: 1000 })).map((bet) => bet.id)
     // Only the bet row is needed here: the list is read from the rows alone.
     const write = async (bet: Bet) => {
       writeBets([bet])
@@ -391,28 +374,20 @@ describeSqlite('bets that reply to a comment', () => {
     test.each([
       ['market A', 'market-a', 'on-b'],
       ['market B', 'market-b', 'on-a'],
-    ])(
-      'leaves out a bet on %s that names a comment elsewhere',
-      async (_, betMarket, commentId) => {
-        // Before, any bet with a comment id was listed for its own market.
-        const before = await replies(betMarket)
-        const stray = await write(replyBet(betMarket, commentId, 'YES', 5))
+    ])('leaves out a bet on %s that names a comment elsewhere', async (_, betMarket, commentId) => {
+      // Before, any bet with a comment id was listed for its own market.
+      const before = await replies(betMarket)
+      const stray = await write(replyBet(betMarket, commentId, 'YES', 5))
 
-        expect(await replies(betMarket)).toEqual(before)
-        // Nor is it among the replies on the comment's own market.
-        expect(await replies(['market-a', 'market-b'])).toEqual([
-          'bet-2',
-          'bet-1',
-        ])
-        // It is still one of its market's bets.
-        expect(await allBets(betMarket)).toContain(stray.id)
-      }
-    )
+      expect(await replies(betMarket)).toEqual(before)
+      // Nor is it among the replies on the comment's own market.
+      expect(await replies(['market-a', 'market-b'])).toEqual(['bet-2', 'bet-1'])
+      // It is still one of its market's bets.
+      expect(await allBets(betMarket)).toContain(stray.id)
+    })
 
     test('leaves out a bet that names a comment that does not exist', async () => {
-      const stray = await write(
-        replyBet('market-a', 'no-such-comment', 'YES', 5)
-      )
+      const stray = await write(replyBet('market-a', 'no-such-comment', 'YES', 5))
 
       expect(await replies('market-a')).toEqual([])
       expect(await allBets('market-a')).toEqual([stray.id])
@@ -450,11 +425,7 @@ describeSqlite('bets that reply to a comment', () => {
       // A stray bet on one of the markets asked for below.
       await write(replyBet('market-b', 'on-a', 'YES', 5))
 
-      expect(await replies(['market-a', 'market-b'])).toEqual([
-        reply.id,
-        'bet-2',
-        'bet-1',
-      ])
+      expect(await replies(['market-a', 'market-b'])).toEqual([reply.id, 'bet-2', 'bet-1'])
       expect(await replies('market-b')).toEqual(['bet-2', 'bet-1'])
       expect(await replies()).toEqual([reply.id, 'bet-2', 'bet-1'])
     })

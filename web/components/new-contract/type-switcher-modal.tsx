@@ -3,10 +3,7 @@ import { Modal } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { CreateableOutcomeType } from 'common/contract'
-import {
-  ALL_CONTRACT_TYPES,
-  getOutcomeTypeAndSumsToOne,
-} from './create-contract-types'
+import { ALL_CONTRACT_TYPES, getOutcomeTypeAndSumsToOne } from './create-contract-types'
 import clsx from 'clsx'
 import { Button } from 'web/components/buttons/button'
 
@@ -17,21 +14,12 @@ export function TypeSwitcherModal(props: {
   currentShouldAnswersSumToOne?: boolean
   onSelectType: (type: CreateableOutcomeType, shouldSumToOne: boolean) => void
 }) {
-  const {
-    isOpen,
-    setIsOpen,
-    currentType,
-    currentShouldAnswersSumToOne,
-    onSelectType,
-  } = props
-  const [selectedValue, setSelectedValue] = useState<
-    keyof typeof ALL_CONTRACT_TYPES | null
-  >(null)
+  const { isOpen, setIsOpen, currentType, currentShouldAnswersSumToOne, onSelectType } = props
+  const [selectedValue, setSelectedValue] = useState<keyof typeof ALL_CONTRACT_TYPES | null>(null)
 
   const handleSelect = () => {
     if (selectedValue) {
-      const { outcomeType, shouldSumToOne } =
-        getOutcomeTypeAndSumsToOne(selectedValue)
+      const { outcomeType, shouldSumToOne } = getOutcomeTypeAndSumsToOne(selectedValue)
       onSelectType(outcomeType, shouldSumToOne)
       setIsOpen(false)
     }
@@ -52,20 +40,17 @@ export function TypeSwitcherModal(props: {
   return (
     <Modal open={isOpen} setOpen={setIsOpen} size="lg">
       <Col className="bg-canvas-0 gap-4 rounded-lg p-6">
-        <h2 className="text-ink-1000 text-2xl font-semibold">
-          Choose Question Type
-        </h2>
+        <h2 className="text-ink-1000 text-2xl font-semibold">Choose Question Type</h2>
         <p className="text-ink-600 text-sm">
-          Select the type of market you want to create. This determines how
-          answers work and how the market resolves.
+          Select the type of market you want to create. This determines how answers work and how the
+          market resolves.
         </p>
 
         <Col className="gap-2">
           {Object.entries(ALL_CONTRACT_TYPES).map(([key, type]) => {
             const value = key as keyof typeof ALL_CONTRACT_TYPES
             const isSelected =
-              selectedValue === value ||
-              (selectedValue === null && currentValueKey === value)
+              selectedValue === value || (selectedValue === null && currentValueKey === value)
             const isCurrent = currentValueKey === value
 
             return (
@@ -74,9 +59,7 @@ export function TypeSwitcherModal(props: {
                 onClick={() => setSelectedValue(value)}
                 className={clsx(
                   'hover:ring-primary-200 rounded-lg border-2 p-4 text-left transition-all hover:ring-2',
-                  isSelected
-                    ? 'border-primary-500 bg-primary-50'
-                    : 'border-ink-200 bg-canvas-0',
+                  isSelected ? 'border-primary-500 bg-primary-50' : 'border-ink-200 bg-canvas-0',
                   isCurrent && 'ring-primary-300 ring-2'
                 )}
               >
@@ -84,9 +67,7 @@ export function TypeSwitcherModal(props: {
                   <div className="flex-shrink-0">{type.visual}</div>
                   <Col className="flex-1 gap-1">
                     <Row className="items-center gap-2">
-                      <h3 className="text-ink-900 text-lg font-semibold">
-                        {type.label}
-                      </h3>
+                      <h3 className="text-ink-900 text-lg font-semibold">{type.label}</h3>
                       {isCurrent && (
                         <span className="bg-primary-100 text-primary-700 rounded px-2 py-0.5 text-xs font-medium">
                           Current
@@ -94,9 +75,7 @@ export function TypeSwitcherModal(props: {
                       )}
                     </Row>
                     <p className="text-ink-600 text-sm">{type.descriptor}</p>
-                    <p className="text-ink-500 text-xs italic">
-                      {type.example}
-                    </p>
+                    <p className="text-ink-500 text-xs italic">{type.example}</p>
                   </Col>
                 </Row>
               </button>
@@ -111,9 +90,7 @@ export function TypeSwitcherModal(props: {
           <Button
             color="indigo"
             onClick={handleSelect}
-            disabled={
-              selectedValue === null || selectedValue === currentValueKey
-            }
+            disabled={selectedValue === null || selectedValue === currentValueKey}
           >
             Change Type
           </Button>

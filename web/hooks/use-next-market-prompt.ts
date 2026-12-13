@@ -40,12 +40,10 @@ export const useLastPageBet = () =>
     () => undefined
   )
 
-export const NEXT_MARKET_PROMPT_QUERY_PARAM = 'nextMarketPrompt'
+const NEXT_MARKET_PROMPT_QUERY_PARAM = 'nextMarketPrompt'
 const OVERRIDE_STORAGE_KEY = 'next-market-prompt-override'
 
-const parseVariant = (
-  value: string | null | undefined
-): NextMarketPromptVariant | undefined =>
+const parseVariant = (value: string | null | undefined): NextMarketPromptVariant | undefined =>
   value === 'control' || value === 'treatment' ? value : undefined
 
 /**
@@ -63,9 +61,7 @@ export const useNextMarketPromptOverride = () => {
   useEffect(() => {
     let override: NextMarketPromptVariant | undefined
     try {
-      const param = new URLSearchParams(window.location.search).get(
-        NEXT_MARKET_PROMPT_QUERY_PARAM
-      )
+      const param = new URLSearchParams(window.location.search).get(NEXT_MARKET_PROMPT_QUERY_PARAM)
       if (param === 'off') {
         window.localStorage.removeItem(OVERRIDE_STORAGE_KEY)
       } else if (parseVariant(param)) {

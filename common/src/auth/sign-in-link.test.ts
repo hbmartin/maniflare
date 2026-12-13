@@ -52,9 +52,11 @@ describe('sign-in links', () => {
   })
 
   it('sends a tampered next home', () => {
-    expect(
-      readSignInLink('#email=a%40b.test&code=1&next=%2F%2Fevil.test')
-    ).toEqual({ email: 'a@b.test', code: '1', next: '/' })
+    expect(readSignInLink('#email=a%40b.test&code=1&next=%2F%2Fevil.test')).toEqual({
+      email: 'a@b.test',
+      code: '1',
+      next: '/',
+    })
   })
 
   it('treats missing or malformed request IDs as unbound links', () => {
@@ -66,9 +68,7 @@ describe('sign-in links', () => {
     const hash = hashOf(link)
     expect(hash).toBe('#email=a%40b.test&code=1')
     expect(readSignInLink(hash)?.requestId).toBeUndefined()
-    expect(
-      readSignInLink(hash + '&requestId=invalid')?.requestId
-    ).toBeUndefined()
+    expect(readSignInLink(hash + '&requestId=invalid')?.requestId).toBeUndefined()
   })
 
   it('reads nothing from a fragment without both an email and a code', () => {

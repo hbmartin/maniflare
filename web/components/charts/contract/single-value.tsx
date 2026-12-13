@@ -45,8 +45,7 @@ export const MultiBinaryChartTooltip = (props: {
   bottomColor: string
   bottomLabel: string
 }) => {
-  const { ttProps, xScale, topColor, topLabel, bottomColor, bottomLabel } =
-    props
+  const { ttProps, xScale, topColor, topLabel, bottomColor, bottomLabel } = props
   const { prev, next, x } = ttProps
   if (!prev) return null
 
@@ -59,25 +58,13 @@ export const MultiBinaryChartTooltip = (props: {
   return (
     <div>
       <div>{next ? dateLabel : 'Now'}</div>
-      <MultiBinaryTooltipRow
-        label={topLabel}
-        color={topColor}
-        value={formatPct(1 - prev.y)}
-      />
-      <MultiBinaryTooltipRow
-        label={bottomLabel}
-        color={bottomColor}
-        value={formatPct(prev.y)}
-      />
+      <MultiBinaryTooltipRow label={topLabel} color={topColor} value={formatPct(1 - prev.y)} />
+      <MultiBinaryTooltipRow label={bottomLabel} color={bottomColor} value={formatPct(prev.y)} />
     </div>
   )
 }
 
-const MultiBinaryTooltipRow = (props: {
-  label: string
-  color: string
-  value: string
-}) => {
+const MultiBinaryTooltipRow = (props: { label: string; color: string; value: string }) => {
   const { label, color, value } = props
   return (
     <div

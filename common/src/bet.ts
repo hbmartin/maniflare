@@ -1,6 +1,5 @@
-import { groupBy, mapValues } from 'lodash'
 import { Fees } from './fees'
-import { maxMinBin } from './chart'
+
 import { nanoid } from 'common/util/random'
 
 // The most bets one call to the bets endpoint returns, unless it asks for
@@ -43,12 +42,6 @@ export type Bet = {
   betGroupId?: string // Used to group buys on MC sumsToOne contracts
 } & Partial<LimitProps>
 
-export type NumericBet = Bet & {
-  value: number
-  allOutcomeShares: { [outcome: string]: number }
-  allBetAmounts: { [outcome: string]: number }
-}
-
 // Binary market limit order.
 export type LimitBet = Bet & LimitProps
 
@@ -75,21 +68,6 @@ export type fill = {
   // If the fill is a sale, it means the matching bet has shares of the same outcome.
   // I.e. -fill.shares === matchedBet.shares
   isSale?: boolean
-}
-
-export const calculateMultiBets = (
-  betPoints: {
-    x: number
-    y: number
-    answerId: string
-  }[]
-) => {
-  return mapValues(groupBy(betPoints, 'answerId'), (bets) =>
-    maxMinBin(
-      bets.sort((a, b) => a.x - b.x),
-      500
-    )
-  )
 }
 export type maker = {
   bet: LimitBet

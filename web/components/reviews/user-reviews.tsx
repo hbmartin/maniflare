@@ -72,7 +72,7 @@ function RatingDisplay(props: {
     </Col>
   )
 }
-export function UserReviewsModal(props: {
+function UserReviewsModal(props: {
   userId: string
   rating: number
   averageRating: number

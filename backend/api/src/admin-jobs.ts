@@ -45,10 +45,7 @@ export const adminJobs: APIHandler<'admin-jobs'> = async (_, auth) => {
 // A run started here is a Workflow instance whatever the job's mode, so it
 // gets the Workflow's retries and shows in the dashboard. A job already
 // running is refused: the run would find it busy and end without running.
-export const adminRunJob: APIHandler<'admin-run-job'> = async (
-  { name },
-  auth
-) => {
+export const adminRunJob: APIHandler<'admin-run-job'> = async ({ name }, auth) => {
   throwErrorIfNotAdmin(auth)
   if (!isJobName(name)) throw new APIError(404, `No job named ${name}`)
   const { JOBS: workflow } = getContext().env
@@ -60,10 +57,7 @@ export const adminRunJob: APIHandler<'admin-run-job'> = async (
 // and month.
 const periods = (column: string, aggregate = 'count(*)') =>
   ['day', 'week', 'month']
-    .map(
-      (p) =>
-        `coalesce(${aggregate} filter (where ${column} > $(${p})), 0) as ${p}`
-    )
+    .map((p) => `coalesce(${aggregate} filter (where ${column} > $(${p})), 0) as ${p}`)
     .join(', ')
 
 export const adminStats: APIHandler<'admin-stats'> = async (_, auth) => {

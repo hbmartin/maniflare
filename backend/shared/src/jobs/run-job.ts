@@ -6,11 +6,7 @@ import { MINUTE_MS } from 'common/util/time'
 import { withMonitoringContext } from 'shared/monitoring/context'
 import { log } from 'shared/monitoring/log'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  CRON_WALL_TIME_MS,
-  JobDeferredError,
-  WORKFLOW_STEP_TIMEOUT_MS,
-} from './budget'
+import { CRON_WALL_TIME_MS, JobDeferredError, WORKFLOW_STEP_TIMEOUT_MS } from './budget'
 import { JOBS, jobInstanceId, type JobMode, type JobName } from './catalog'
 
 export type JobContext = {
@@ -33,7 +29,7 @@ export type RunJobOptions = Pick<JobContext, 'invocationDeadlineAt'> & {
 // How long a run holds its job, so the next firing doesn't start it again
 // while it runs. An inline run lives at most as long as the cron invocation;
 // a Workflow step is held a little past its timeout.
-export const LEASE_MS: Record<JobMode, number> = {
+const LEASE_MS: Record<JobMode, number> = {
   inline: CRON_WALL_TIME_MS,
   workflow: WORKFLOW_STEP_TIMEOUT_MS + 5 * MINUTE_MS,
 }
@@ -76,8 +72,7 @@ export async function runJob(
 ): Promise<'done' | 'busy'> {
   const db = createSupabaseDirectClient()
   const startTime = Date.now()
-  const leaseUntil =
-    startTime + LEASE_MS[opts.owner ? 'workflow' : JOBS[job].mode]
+  const leaseUntil = startTime + LEASE_MS[opts.owner ? 'workflow' : JOBS[job].mode]
   const attempt = crypto.randomUUID()
   const owner = opts.owner ?? null
   const [, priorRows, acquired] = await db.multi<{
@@ -101,45 +96,40 @@ export async function runJob(
   const prior = priorRows[0]
 
   const release = 'lease_owner = null, lease_until = null, lease_attempt = null'
-  return await withMonitoringContext(
-    { job, traceId: crypto.randomUUID() },
-    async () => {
-      log(`[${job}] Starting.`)
-      try {
-        await fn({
-          runId: owner ?? jobInstanceId(job, opts.startedAt ?? startTime),
-          startedAt: opts.startedAt ?? startTime,
-          invocationDeadlineAt: opts.invocationDeadlineAt,
-          lastStartTime: prior?.last_start_time ?? undefined,
-          lastEndTime: prior?.last_end_time ?? undefined,
-        })
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err)
-        if (err instanceof JobDeferredError) {
-          log.warn(`[${job}] Deferred.`, { reason: message })
-        } else {
-          log.error(`[${job}] Failed.`, { err })
-        }
-        await db.none(
-          `update scheduler_info set ${
-            owner ? 'lease_attempt = null' : release
-          }, last_error = $3,
-             last_error_time = $4
-           where job_name = $1 and lease_attempt = $2`,
-          [job, attempt, message.slice(0, 2000), Date.now()]
-        )
-        throw err
+  return await withMonitoringContext({ job, traceId: crypto.randomUUID() }, async () => {
+    log(`[${job}] Starting.`)
+    try {
+      await fn({
+        runId: owner ?? jobInstanceId(job, opts.startedAt ?? startTime),
+        startedAt: opts.startedAt ?? startTime,
+        invocationDeadlineAt: opts.invocationDeadlineAt,
+        lastStartTime: prior?.last_start_time ?? undefined,
+        lastEndTime: prior?.last_end_time ?? undefined,
+      })
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      if (err instanceof JobDeferredError) {
+        log.warn(`[${job}] Deferred.`, { reason: message })
+      } else {
+        log.error(`[${job}] Failed.`, { err })
       }
       await db.none(
-        `update scheduler_info set ${release}, last_end_time = $3,
+        `update scheduler_info set ${owner ? 'lease_attempt = null' : release}, last_error = $3,
+             last_error_time = $4
+           where job_name = $1 and lease_attempt = $2`,
+        [job, attempt, message.slice(0, 2000), Date.now()]
+      )
+      throw err
+    }
+    await db.none(
+      `update scheduler_info set ${release}, last_end_time = $3,
            last_error = null
          where job_name = $1 and lease_attempt = $2`,
-        [job, attempt, Date.now()]
-      )
-      log(`[${job}] Done in ${Date.now() - startTime} ms.`)
-      return 'done' as const
-    }
-  )
+      [job, attempt, Date.now()]
+    )
+    log(`[${job}] Done in ${Date.now() - startTime} ms.`)
+    return 'done' as const
+  })
 }
 
 /**
@@ -168,16 +158,12 @@ export async function startJobWorkflow(
   try {
     await jobs.create({ id, params: { job, startedAt: slot } })
   } catch (err) {
-    if (!(err instanceof Error && err.message.includes('already_exists')))
-      throw err
+    if (!(err instanceof Error && err.message.includes('already_exists'))) throw err
   }
   return id
 }
 
-export async function startManualJobWorkflow(
-  jobs: Workflow<JobWorkflowParams>,
-  job: JobName
-) {
+export async function startManualJobWorkflow(jobs: Workflow<JobWorkflowParams>, job: JobName) {
   const startedAt = Date.now()
   const id = `${job}-manual-${crypto.randomUUID()}`
   const db = createSupabaseDirectClient()

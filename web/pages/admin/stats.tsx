@@ -29,10 +29,7 @@ export default function StatsPage() {
                 label="Pending invitations"
                 value={data.pendingInvitations.toLocaleString()}
               />
-              <Figure
-                label="Mana in balances"
-                value={formatMoney(data.totalBalance)}
-              />
+              <Figure label="Mana in balances" value={formatMoney(data.totalBalance)} />
             </Row>
             <table className="w-full text-left text-sm">
               <thead className="text-ink-500">
@@ -46,17 +43,10 @@ export default function StatsPage() {
               <tbody className="divide-ink-200 divide-y">
                 <PeriodRow label="Active users" counts={data.activeUsers} />
                 <PeriodRow label="New users" counts={data.newUsers} />
-                <PeriodRow
-                  label="Markets created"
-                  counts={data.marketsCreated}
-                />
+                <PeriodRow label="Markets created" counts={data.marketsCreated} />
                 <PeriodRow label="Trades" counts={data.bets} />
                 <PeriodRow label="Comments" counts={data.comments} />
-                <PeriodRow
-                  label="Volume"
-                  counts={data.volume}
-                  format={formatMoney}
-                />
+                <PeriodRow label="Volume" counts={data.volume} format={formatMoney} />
               </tbody>
             </table>
           </>
@@ -75,11 +65,7 @@ function Figure(props: { label: string; value: string }) {
   )
 }
 
-function PeriodRow(props: {
-  label: string
-  counts: PeriodCounts
-  format?: (n: number) => string
-}) {
+function PeriodRow(props: { label: string; counts: PeriodCounts; format?: (n: number) => string }) {
   const { label, counts, format = (n) => n.toLocaleString() } = props
   return (
     <tr>

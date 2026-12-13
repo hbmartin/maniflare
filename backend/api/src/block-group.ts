@@ -3,15 +3,9 @@ import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { FieldVal } from 'shared/supabase/utils'
 import { updatePrivateUser } from 'shared/supabase/users'
 
-export const blockGroup: APIHandler<'group/:slug/block'> = async (
-  { slug },
-  auth
-) => {
+export const blockGroup: APIHandler<'group/:slug/block'> = async ({ slug }, auth) => {
   const pg = createSupabaseDirectClient()
-  const group = await pg.oneOrNone(
-    `select id from groups where slug = $1`,
-    slug
-  )
+  const group = await pg.oneOrNone(`select id from groups where slug = $1`, slug)
   if (group?.id) {
     await pg.none(
       `delete
@@ -26,10 +20,7 @@ export const blockGroup: APIHandler<'group/:slug/block'> = async (
   })
 }
 
-export const unblockGroup: APIHandler<'group/:slug/unblock'> = async (
-  { slug },
-  auth
-) => {
+export const unblockGroup: APIHandler<'group/:slug/unblock'> = async ({ slug }, auth) => {
   const pg = createSupabaseDirectClient()
   await updatePrivateUser(pg, auth.uid, {
     blockedGroupSlugs: FieldVal.arrayRemove(slug),

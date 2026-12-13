@@ -17,7 +17,7 @@ const makeTxn = (overrides: Record<string, unknown>): Txn =>
     token: 'M$',
     category: 'TIP',
     ...overrides,
-  } as Txn)
+  }) as Txn
 
 describe('toPublicTxn', () => {
   it('replaces manalink descriptions that carry the slug', () => {

@@ -14,11 +14,7 @@ import { SingleValueHistoryChart } from '../generic-charts'
 import { SingleContractChartTooltip } from './single-value'
 
 import { MultiPoints } from 'common/chart'
-import {
-  formatExpectedValue,
-  getExpectedValue,
-  getMinMax,
-} from 'common/src/multi-numeric'
+import { formatExpectedValue, getExpectedValue, getMinMax } from 'common/src/multi-numeric'
 import { getAnswerProbAtEveryBetTime } from 'common/contract-params'
 
 const getBetPoints = (contract: MultiNumericContract, bets: MultiPoints) => {
@@ -28,20 +24,16 @@ const getBetPoints = (contract: MultiNumericContract, bets: MultiPoints) => {
   const filledInBetPoints = getAnswerProbAtEveryBetTime(bets, contract)
   if (shouldAnswersSumToOne) {
     // multiply the prob value by the value of the bucket
-    const expectedValues = Object.entries(filledInBetPoints).map(
-      ([answerId, pts]) =>
-        pts.map((pt) => ({
-          x: pt.x,
-          y: pt.y * answersById[answerId].midpoint!,
-        }))
+    const expectedValues = Object.entries(filledInBetPoints).map(([answerId, pts]) =>
+      pts.map((pt) => ({
+        x: pt.x,
+        y: pt.y * answersById[answerId].midpoint!,
+      }))
     )
-    return map(
-      zip(...expectedValues) as Array<{ x: number; y: number }[]>,
-      (group) => ({
-        y: sum(group.map((pt) => pt.y)) ?? 0,
-        x: group[0].x,
-      })
-    )
+    return map(zip(...expectedValues) as Array<{ x: number; y: number }[]>, (group) => ({
+      y: sum(group.map((pt) => pt.y)) ?? 0,
+      x: group[0].x,
+    }))
   } else {
     // Handle threshold-style expected value calculation
     // First, organize points by timestamp
@@ -72,14 +64,12 @@ const getBetPoints = (contract: MultiNumericContract, bets: MultiPoints) => {
           // Calculate the probability of being in this "bucket" between thresholds
           const bucketProbability = probabilities[i] - probabilities[i + 1]
           // Add the contribution to the expected value
-          expectedValue +=
-            answersById[answerIds[i]].midpoint! * bucketProbability
+          expectedValue += answersById[answerIds[i]].midpoint! * bucketProbability
         }
 
         // Add the contribution from the last threshold
         const lastIndex = probabilities.length - 1
-        expectedValue +=
-          answersById[answerIds[lastIndex]].midpoint! * probabilities[lastIndex]
+        expectedValue += answersById[answerIds[lastIndex]].midpoint! * probabilities[lastIndex]
 
         return {
           x: parseInt(timestamp),
@@ -116,10 +106,7 @@ export const MultiNumericContractChart = (props: {
   const end = getEndDate(contract)
   const endP = getExpectedValue(contract)
   const stringifiedMultiPoints = JSON.stringify(multiPoints)
-  const betPoints = useMemo(
-    () => getBetPoints(contract, multiPoints),
-    [stringifiedMultiPoints]
-  )
+  const betPoints = useMemo(() => getBetPoints(contract, multiPoints), [stringifiedMultiPoints])
   const now = useMemo(() => Date.now(), [stringifiedMultiPoints, endP])
 
   const singlePointData = useMemo(

@@ -36,10 +36,7 @@ const call = async (method: string, query: Query) => {
 const invoke = (query: Query) =>
   call('POST', {
     ...query,
-    sig:
-      query.id && query.type
-        ? signUnsubscribe(query.id, query.type)
-        : undefined,
+    sig: query.id && query.type ? signUnsubscribe(query.id, query.type) : undefined,
   })
 const sent = () => body
 
@@ -61,8 +58,7 @@ beforeEach(() => {
     blockedByUserIds: [],
     blockedContractIds: [],
     blockedGroupSlugs: [],
-    notificationPreferences:
-      notificationPreferences as notification_preferences,
+    notificationPreferences: notificationPreferences as notification_preferences,
   }
   vi.mocked(getPrivateUser).mockResolvedValue(user)
   vi.mocked(createSupabaseDirectClient).mockReturnValue(
@@ -107,13 +103,9 @@ it('removes email from a valid saved preference without changing other channels'
       opt_out_all: [],
     },
   })
-  expect(trackPublicEvent).toHaveBeenCalledWith(
-    user.id,
-    'unsubscribe from emails',
-    {
-      type: 'tagged_user',
-    }
-  )
+  expect(trackPublicEvent).toHaveBeenCalledWith(user.id, 'unsubscribe from emails', {
+    type: 'tagged_user',
+  })
   expect(status).toBe(200)
 })
 
@@ -165,15 +157,13 @@ describe('signed links', () => {
       sig === 'other-type'
         ? signUnsubscribe(user.id, 'opt_out_all')
         : sig === 'other-user'
-        ? signUnsubscribe('someone-else', 'tagged_user')
-        : sig
+          ? signUnsubscribe('someone-else', 'tagged_user')
+          : sig
     for (const method of ['GET', 'POST']) {
       vi.clearAllMocks()
       await call(method, { id: user.id, type: 'tagged_user', sig: signature })
       expectNoChange()
-      expect(sent()).toContain(
-        '/notifications?tab=settings&amp;section=tagged_user'
-      )
+      expect(sent()).toContain('/notifications?tab=settings&amp;section=tagged_user')
       expect(sent()).not.toContain(user.email!)
     }
   })
@@ -204,9 +194,7 @@ describe('signed links', () => {
 
   it('offers a signed opt-out-all link after a single unsubscribe', async () => {
     await invoke({ id: user.id, type: 'tagged_user' })
-    expect(sent()).toContain(
-      `sig=${encodeURIComponent(signUnsubscribe(user.id, 'opt_out_all')!)}`
-    )
+    expect(sent()).toContain(`sig=${encodeURIComponent(signUnsubscribe(user.id, 'opt_out_all')!)}`)
   })
 
   it('builds email links that verify for that user and type only', async () => {
@@ -216,10 +204,7 @@ describe('signed links', () => {
     await call('POST', Object.fromEntries(url.searchParams))
     expect(updatePrivateUser).toHaveBeenCalledTimes(1)
 
-    const { unsubscribeUrl } = getEmailNotificationDestinations(
-      user,
-      'tagged_user'
-    )
+    const { unsubscribeUrl } = getEmailNotificationDestinations(user, 'tagged_user')
     expect(new URL(unsubscribeUrl).searchParams.get('sig')).toBe(
       signUnsubscribe(user.id, 'tagged_user')
     )

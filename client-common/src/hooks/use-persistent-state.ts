@@ -10,9 +10,7 @@ export type PersistentBackend = {
   write: (key: string, value: unknown) => void
 }
 
-export function isFunction<T>(
-  value: T | ((prevState: T) => T)
-): value is (prevState: T) => T {
+function isFunction<T>(value: T | ((prevState: T) => T)): value is (prevState: T) => T {
   return typeof value === 'function'
 }
 
@@ -81,8 +79,8 @@ export function usePersistentState<T>(
       set && set.key === key
         ? set.value
         : current.loaded
-        ? current.value
-        : readOr(backend, key, current.value)
+          ? current.value
+          : readOr(backend, key, current.value)
     const update = isFunction(next)
     const value = update ? next(prev) : next
     const unchanged = Object.is(value, prev)

@@ -21,20 +21,18 @@ import type { APIHandler } from './helpers/api-handler'
 // The Admins' side of membership: their own Invitations, the Invitation
 // policy, and the Nominations Users make under it (ADR 0006).
 
-export const signInUrl = (req: Request) =>
-  new URL('/sign-in', req.url).toString()
+export const signInUrl = (req: Request) => new URL('/sign-in', req.url).toString()
 
-export const getInvitations: APIHandler<'admin-invitations'> = async (
-  _,
-  auth
-) => {
+export const getInvitations: APIHandler<'admin-invitations'> = async (_, auth) => {
   throwErrorIfNotAdmin(auth)
   return listInvitations(getDb())
 }
 
-export const createInvitationHandler: APIHandler<
-  'admin-create-invitation'
-> = async (props, auth, req) => {
+export const createInvitationHandler: APIHandler<'admin-create-invitation'> = async (
+  props,
+  auth,
+  req
+) => {
   throwErrorIfNotAdmin(auth)
   const { send, ...invitation } = props
   const db = getDb()
@@ -44,25 +42,22 @@ export const createInvitationHandler: APIHandler<
     deliveryAttemptToken,
   })
   if (!deliveryAttemptToken) return created
-  return sendNewInvitation(
-    db,
-    getContext().env,
-    created,
-    signInUrl(req),
-    deliveryAttemptToken
-  )
+  return sendNewInvitation(db, getContext().env, created, signInUrl(req), deliveryAttemptToken)
 }
 
-export const revokeInvitationHandler: APIHandler<
-  'admin-revoke-invitation'
-> = async ({ id }, auth) => {
+export const revokeInvitationHandler: APIHandler<'admin-revoke-invitation'> = async (
+  { id },
+  auth
+) => {
   throwErrorIfNotAdmin(auth)
   return revokeInvitation(getDb(), id)
 }
 
-export const sendInvitationHandler: APIHandler<
-  'admin-send-invitation'
-> = async ({ id }, auth, req) => {
+export const sendInvitationHandler: APIHandler<'admin-send-invitation'> = async (
+  { id },
+  auth,
+  req
+) => {
   throwErrorIfNotAdmin(auth)
   return sendInvitation(getDb(), getContext().env, id, signInUrl(req))
 }
@@ -72,20 +67,11 @@ export const updateInvitationSettingsHandler: APIHandler<
 > = async (props, auth) => {
   throwErrorIfNotAdmin(auth)
   const settings = await updateInvitationSettings(getDb(), props)
-  await trackAuditEvent(
-    auth.uid,
-    'update invitation settings',
-    undefined,
-    undefined,
-    props
-  )
+  await trackAuditEvent(auth.uid, 'update invitation settings', undefined, undefined, props)
   return settings
 }
 
-export const getNominations: APIHandler<'admin-nominations'> = async (
-  _,
-  auth
-) => {
+export const getNominations: APIHandler<'admin-nominations'> = async (_, auth) => {
   throwErrorIfNotAdmin(auth)
   return listNominations(getDb())
 }
@@ -99,25 +85,14 @@ export const decideNomination: APIHandler<'admin-decide-nomination'> = async (
   const db = getDb()
   if (decision === 'declined') {
     const nomination = await declineNomination(db, id, auth.uid)
-    await trackAuditEvent(
-      auth.uid,
-      'decline nomination',
-      undefined,
-      undefined,
-      {
-        nominationId: id,
-      }
-    )
+    await trackAuditEvent(auth.uid, 'decline nomination', undefined, undefined, {
+      nominationId: id,
+    })
     return { nomination }
   }
 
   const deliveryAttemptToken = crypto.randomUUID()
-  const created = await approveNomination(
-    db,
-    id,
-    auth.uid,
-    deliveryAttemptToken
-  )
+  const created = await approveNomination(db, id, auth.uid, deliveryAttemptToken)
   await trackAuditEvent(auth.uid, 'approve nomination', undefined, undefined, {
     nominationId: id,
     invitationId: created.id,

@@ -1,10 +1,7 @@
 import { convertBet } from 'common/db/convert'
 import { groupBy, mapValues, min, orderBy, sum, sumBy } from 'lodash'
 
-import {
-  getBinaryRedeemableAmountFromContractMetric,
-  getRedemptionBets,
-} from 'common/redeem'
+import { getBinaryRedeemableAmountFromContractMetric, getRedemptionBets } from 'common/redeem'
 import { floatingEqual } from 'common/util/math'
 
 import { APIError } from 'common/api/utils'
@@ -68,9 +65,8 @@ export const redeemShares = async (
         `Loaded ${bets.length} bets for user ${userId} on contract ${contract.id} to redeem shares`
       )
 
-      const answersToSharesIn = mapValues(
-        userNonRedemptionBetsByAnswer,
-        (bets) => sumBy(bets, (b) => b.shares)
+      const answersToSharesIn = mapValues(userNonRedemptionBetsByAnswer, (bets) =>
+        sumBy(bets, (b) => b.shares)
       )
       const allShares = Object.values(answersToSharesIn)
       const minShares = min(allShares) ?? 0
@@ -81,8 +77,7 @@ export const redeemShares = async (
             'answerId'
           ),
           // Include both free loans and margin loans
-          (metrics) =>
-            sumBy(metrics, (m) => (m.loan ?? 0) + (m.marginLoan ?? 0))
+          (metrics) => sumBy(metrics, (m) => (m.loan ?? 0) + (m.marginLoan ?? 0))
         )
 
         const saleBets = getSellAllRedemptionPreliminaryBets(
@@ -94,13 +89,7 @@ export const redeemShares = async (
 
         const now = Date.now()
         const sellBetCandidates = saleBets.map((b) =>
-          getNewSellBetInfo(
-            b,
-            now,
-            contract.answers,
-            contract,
-            loanAmountByAnswerId
-          )
+          getNewSellBetInfo(b, now, contract.answers, contract, loanAmountByAnswerId)
         )
 
         const saleValue = -sumBy(sellBetCandidates, (r) => r.bet.amount)
@@ -144,24 +133,13 @@ export const redeemShares = async (
           continue
         }
         if (!isFinite(netAmount)) {
-          throw new APIError(
-            500,
-            'Invalid redemption amount, no clue what happened here.'
-          )
+          throw new APIError(500, 'Invalid redemption amount, no clue what happened here.')
         }
         totalAmountRedeemed += netAmount
         const answerId = metric.answerId ?? undefined
-        const lastProb = orderBy(newUsersBets, 'createdTime', 'desc')[0]
-          .probAfter
+        const lastProb = orderBy(newUsersBets, 'createdTime', 'desc')[0].probAfter
         betsToInsert.push(
-          ...getRedemptionBets(
-            contract,
-            shares,
-            loanPayment,
-            lastProb,
-            answerId,
-            userId
-          )
+          ...getRedemptionBets(contract, shares, loanPayment, lastProb, answerId, userId)
         )
         log('redeeming', {
           shares,

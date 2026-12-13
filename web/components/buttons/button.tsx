@@ -48,11 +48,11 @@ const sizeClasses = {
   '2xl': 'px-6 py-3 text-xl font-semibold',
 }
 
-export const baseButtonClasses =
+const baseButtonClasses =
   'font-md inline-flex items-center justify-center rounded-md ring-inset transition-colors disabled:cursor-not-allowed text-center'
 
 const solid = 'disabled:bg-ink-300 text-white'
-export const outline =
+const outline =
   'ring-1 ring-current hover:ring-transparent disabled:ring-ink-300 disabled:text-ink-300 hover:text-ink-0 disabled:bg-inherit'
 const gradient = [solid, 'bg-gradient-to-r hover:saturate-150 disabled:bg-none']
 
@@ -65,15 +65,9 @@ export function buttonClass(size: SizeType, color: ColorType) {
     color === 'green' && [solid, 'bg-teal-500 hover:bg-teal-600'],
     color === 'green-outline' && [outline, 'text-teal-500 hover:bg-teal-500'],
     color === 'red' && [solid, 'bg-scarlet-500 hover:bg-scarlet-600'],
-    color === 'red-outline' && [
-      outline,
-      'text-scarlet-500 hover:bg-scarlet-500',
-    ],
+    color === 'red-outline' && [outline, 'text-scarlet-500 hover:bg-scarlet-500'],
     color === 'yellow' && [solid, 'bg-yellow-400 hover:bg-yellow-500'],
-    color === 'yellow-outline' && [
-      outline,
-      'text-yellow-500 hover:bg-yellow-500',
-    ],
+    color === 'yellow-outline' && [outline, 'text-yellow-500 hover:bg-yellow-500'],
     color === 'blue' && [solid, 'bg-blue-400 hover:bg-blue-500'],
     color === 'purple' && [solid, 'bg-purple-500 hover:bg-purple-700'],
     color === 'purple-outline' && [
@@ -82,14 +76,8 @@ export function buttonClass(size: SizeType, color: ColorType) {
     ],
     color === 'violet' && [solid, 'bg-violet-500 hover:bg-violet-700'],
     color === 'sky-outline' && [outline, 'text-sky-500 hover:bg-sky-500'],
-    color === 'indigo' && [
-      solid,
-      'bg-primary-500 hover:bg-primary-solid-hover',
-    ],
-    color === 'indigo-outline' && [
-      outline,
-      'text-primary-600 hover:bg-primary-600',
-    ],
+    color === 'indigo' && [solid, 'bg-primary-500 hover:bg-primary-solid-hover'],
+    color === 'indigo-outline' && [outline, 'text-primary-600 hover:bg-primary-600'],
     color === 'gray' &&
       'bg-ink-300 text-ink-900 disabled:bg-ink-200 disabled:text-ink-500 hover:bg-ink-200 dark:enabled:hover:bg-ink-400 hover:text-ink-1000',
     color === 'gray-outline' && [outline, 'text-ink-600 hover:bg-ink-500'],
@@ -147,11 +135,7 @@ export const Button = forwardRef(function Button(
       {loading && (
         <LoadingIndicator
           className="mr-2 w-fit self-stretch"
-          size={
-            size === '2xs' || size === 'xs' || size === 'sm' || size === 'md'
-              ? 'sm'
-              : 'md'
-          }
+          size={size === '2xs' || size === 'xs' || size === 'sm' || size === 'md' ? 'sm' : 'md'}
           spinnerClassName="!w-[unset] aspect-square"
         />
       )}
@@ -169,14 +153,7 @@ export function IconButton(
     disabled?: boolean
   } & NativeButtonProps
 ) {
-  const {
-    children,
-    className,
-    size = 'md',
-    type = 'button',
-    disabled = false,
-    ...rest
-  } = props
+  const { children, className, size = 'md', type = 'button', disabled = false, ...rest } = props
 
   return (
     <Button

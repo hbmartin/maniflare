@@ -9,10 +9,7 @@ import { ContractMetric } from 'common/contract-metric'
 import { hasSignificantDeepChanges } from 'common/util/object'
 import { DAY_MS } from 'common/util/time'
 import { chunk, groupBy, sortBy, sumBy, uniq, uniqBy } from 'lodash'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect, log } from 'shared/utils'
 import { bulkUpdateDataQuery, bulkUpdateQuery } from './supabase/utils'
 import { MULTI_CPMM_MECHANISMS_SQL } from 'common/contract'
@@ -66,16 +63,16 @@ export async function updateUserMetricPeriods(
   const allActiveUserIds = userIds
     ? userIds
     : activeContractIds.length === 0
-    ? []
-    : await pg.map(
-        `
+      ? []
+      : await pg.map(
+          `
       select distinct ucm.user_id
       from user_contract_metrics ucm
       where ucm.contract_id in ($1:list)
       `,
-        [activeContractIds],
-        (r) => r.user_id as string
-      )
+          [activeContractIds],
+          (r) => r.user_id as string
+        )
 
   log(`Loaded ${allActiveUserIds.length} active users.`)
   const chunks = chunk(allActiveUserIds, CHUNK_SIZE)
@@ -94,8 +91,11 @@ export async function updateUserMetricPeriods(
     log(`Processing ${activeUserIds.length} users`)
 
     log(`Finding contracts with recent metric activity...`)
-    const contractIdsWithRecentActivity =
-      await getContractIdsWithRecentMetricActivity(pg, activeUserIds, since)
+    const contractIdsWithRecentActivity = await getContractIdsWithRecentMetricActivity(
+      pg,
+      activeUserIds,
+      since
+    )
 
     // Load bets for contracts with recent metric activity.
     log(`Loading bets for contracts with recent activity...`)
@@ -105,36 +105,25 @@ export async function updateUserMetricPeriods(
       since,
       contractIdsWithRecentActivity
     )
-    log(
-      `Loaded ${sumBy(
-        Object.values(metricRelevantBets),
-        (bets) => bets.length
-      )} bets.`
-    )
+    log(`Loaded ${sumBy(Object.values(metricRelevantBets), (bets) => bets.length)} bets.`)
 
     // Open positions still need period marking even without a recent action.
     log(`Loading metrics for contracts without recent metric activity...`)
-    const contractMetricsWithoutRecentActivity =
-      await getContractMetricsWithoutRecentActivity(
-        pg,
-        activeUserIds,
-        since,
-        contractIdsWithRecentActivity
-      )
+    const contractMetricsWithoutRecentActivity = await getContractMetricsWithoutRecentActivity(
+      pg,
+      activeUserIds,
+      since,
+      contractIdsWithRecentActivity
+    )
 
     const contractIdsWithoutActivity = uniq(
       contractMetricsWithoutRecentActivity.map((m) => m.contractId)
     )
-    const allContractIds = uniq([
-      ...contractIdsWithRecentActivity,
-      ...contractIdsWithoutActivity,
-    ])
+    const allContractIds = uniq([...contractIdsWithRecentActivity, ...contractIdsWithoutActivity])
 
     if (allContractIds.length === 0) continue
 
-    const newContractIds: string[] = allContractIds.filter(
-      (c) => !contractsById[c]
-    )
+    const newContractIds: string[] = allContractIds.filter((c) => !contractsById[c])
     log('Loading contracts, answers, users, and current contract metrics...')
     // A Set, not Array.includes: whales hold 10k+ positions, and the scan was
     // quadratic, blocking the event loop for seconds per call.
@@ -185,7 +174,7 @@ export async function updateUserMetricPeriods(
             ...r.data,
             loan: r.loan ?? r.data.loan ?? 0,
             marginLoan: r.margin_loan ?? r.data.marginLoan ?? 0,
-          } as ContractMetric)
+          }) as ContractMetric
       )
       .concat(contractMetricsWithoutRecentActivity)
 
@@ -195,10 +184,7 @@ export async function updateUserMetricPeriods(
        and ${currentContractMetrics.length} contract metrics.`
     )
 
-    const currentMetricsByUserId = groupBy(
-      currentContractMetrics,
-      (m) => m.userId
-    )
+    const currentMetricsByUserId = groupBy(currentContractMetrics, (m) => m.userId)
     const metricsWithoutActivityByUserId = groupBy(
       contractMetricsWithoutRecentActivity,
       (m) => m.userId
@@ -211,14 +197,10 @@ export async function updateUserMetricPeriods(
     log('Computing metric updates...')
     for (const userId of activeUserIds) {
       const userMetricRelevantBets = metricRelevantBets[userId] ?? []
-      const userMetricsWithoutActivity =
-        metricsWithoutActivityByUserId[userId] ?? []
+      const userMetricsWithoutActivity = metricsWithoutActivityByUserId[userId] ?? []
 
       // Calculate metrics for contracts with recent bets.
-      const metricRelevantBetsByContract = groupBy(
-        userMetricRelevantBets,
-        (b) => b.contractId
-      )
+      const metricRelevantBetsByContract = groupBy(userMetricRelevantBets, (b) => b.contractId)
       const currentMetricsForUser = currentMetricsByUserId[userId] ?? []
       const freshMetricsFromBets = calculateMetricsByContractAndAnswer(
         metricRelevantBetsByContract,
@@ -228,16 +210,12 @@ export async function updateUserMetricPeriods(
       )
 
       // Calculate metrics without recent activity using probability changes.
-      const freshMetricsFromProbChanges =
-        calculateMetricsFromProbabilityChanges(
-          userMetricsWithoutActivity,
-          contractsById
-        )
+      const freshMetricsFromProbChanges = calculateMetricsFromProbabilityChanges(
+        userMetricsWithoutActivity,
+        contractsById
+      )
 
-      const freshMetrics = [
-        ...freshMetricsFromBets,
-        ...freshMetricsFromProbChanges,
-      ]
+      const freshMetrics = [...freshMetricsFromBets, ...freshMetricsFromProbChanges]
 
       if (collectMetricsByUser) {
         metricsByUser[userId] = uniqBy(
@@ -265,11 +243,7 @@ export async function updateUserMetricPeriods(
         }
         if (
           !freshMetric.from ||
-          !hasSignificantDeepChanges(
-            currentMetric.from ?? {},
-            freshMetric.from,
-            0.1
-          )
+          !hasSignificantDeepChanges(currentMetric.from ?? {}, freshMetric.from, 0.1)
         ) {
           continue
         }
@@ -344,9 +318,7 @@ const getContractMetricsWithoutRecentActivity = async (
   contractIdsWithRecentActivity: string[]
 ) => {
   const excludeClause =
-    contractIdsWithRecentActivity.length > 0
-      ? 'and ucm.contract_id not in ($3:list)'
-      : ''
+    contractIdsWithRecentActivity.length > 0 ? 'and ucm.contract_id not in ($3:list)' : ''
 
   const metrics = await pg.map(
     `
@@ -367,7 +339,7 @@ const getContractMetricsWithoutRecentActivity = async (
         ...r.data,
         loan: r.loan ?? r.data.loan ?? 0,
         marginLoan: r.margin_loan ?? r.data.marginLoan ?? 0,
-      } as ContractMetric)
+      }) as ContractMetric
   )
 
   return metrics

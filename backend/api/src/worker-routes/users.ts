@@ -16,7 +16,7 @@ import { getUsers } from '../get-users'
 import { getUserBalancesByIds, getUsersByIds } from '../get-users-by-ids'
 import { setbotstatus } from '../set-bot-status'
 import { updateMe } from '../update-me'
-import { updatePrivateUser } from '../update-private-user'
+import { updatePrivateUserEndpoint } from '../update-private-user'
 import {
   getIsFollowing,
   getLikedMarkets,
@@ -32,7 +32,7 @@ export const usersHandlers: Handlers = {
   'me/update': updateMe,
   'me/delete': deleteMe,
   'me/private': getCurrentPrivateUser,
-  'me/private/update': updatePrivateUser,
+  'me/private/update': updatePrivateUserEndpoint,
   'get-user-private-data': getUserPrivateData,
   'user/by-id/:id': getUserById,
   'user/by-id/:id/lite': getLiteUser,

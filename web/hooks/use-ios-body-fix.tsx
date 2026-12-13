@@ -7,8 +7,7 @@ export function useIOSBodyFix() {
     // Only apply on mobile devices (max-width: 1024px matches the CSS breakpoint)
     if (!isMobile) return
     // Detect iOS devices
-    const isIOS =
-      /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream
 
     if (isIOS) {
       // On iOS, set position fixed to prevent the bottom bar from becoming unstuck

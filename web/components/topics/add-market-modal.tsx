@@ -8,17 +8,10 @@ import { SelectMarkets } from '../contract-select-modal'
 import { Col } from '../layout/col'
 import { Modal, SCROLLABLE_MODAL_CLASS } from '../layout/modal'
 import { UncontrolledTabs } from '../layout/tabs'
-import {
-  NewContractPanel,
-  NewQuestionParams,
-} from '../new-contract/new-contract-panel'
-import { AddContractToGroupPermissionType } from './add-contract-to-group-modal'
+import { NewContractPanel, NewQuestionParams } from '../new-contract/new-contract-panel'
+import { AddContractToGroupPermissionType } from 'web/components/topics/add-contract-permission-type'
 import { DAY_MS } from 'common/util/time'
-import {
-  MOD_ACTION_TEXT_CLASS,
-  ModActionBadge,
-  ModActionTag,
-} from '../moderation/mod-action'
+import { MOD_ACTION_TEXT_CLASS, ModActionBadge, ModActionTag } from '../moderation/mod-action'
 
 export function AddMarketToGroupModal(props: {
   group: Group
@@ -30,20 +23,10 @@ export function AddMarketToGroupModal(props: {
   // What the user could do without site mod powers
   nonModPermission?: AddContractToGroupPermissionType
 }) {
-  const {
-    group,
-    user,
-    open,
-    setOpen,
-    onAddMarkets,
-    addPermission,
-    nonModPermission,
-  } = props
+  const { group, user, open, setOpen, onAddMarkets, addPermission, nonModPermission } = props
   const modAction = addPermission !== 'none' && nonModPermission === 'none'
   const modActionExisting =
-    addPermission === 'any' &&
-    nonModPermission !== undefined &&
-    nonModPermission !== 'any'
+    addPermission === 'any' && nonModPermission !== undefined && nonModPermission !== 'any'
   const [groupContractIds, setGroupContractIds] = useState<string[]>([])
   useEffect(() => {
     getGroupContractIds(group.id).then((ids) => setGroupContractIds(ids))
@@ -79,21 +62,14 @@ export function AddMarketToGroupModal(props: {
                 {
                   title: 'Existing question',
                   titleElement: modActionExisting ? (
-                    <span
-                      className={clsx(
-                        'inline-flex items-center gap-1',
-                        MOD_ACTION_TEXT_CLASS
-                      )}
-                    >
+                    <span className={clsx('inline-flex items-center gap-1', MOD_ACTION_TEXT_CLASS)}>
                       <ModActionBadge />
                       Existing question
                     </span>
                   ) : undefined,
                   content: (
                     <SelectMarkets
-                      submitLabel={(len) =>
-                        `Add ${len} question${len !== 1 ? 's' : ''}`
-                      }
+                      submitLabel={(len) => `Add ${len} question${len !== 1 ? 's' : ''}`}
                       onSubmit={async (contracts) => {
                         if (contracts.length) await onAddMarkets(contracts)
                         setOpen(false)
@@ -115,7 +91,7 @@ export function AddMarketToGroupModal(props: {
   )
 }
 
-export function NewContractFromGroup(props: { group: Group; user: User }) {
+function NewContractFromGroup(props: { group: Group; user: User }) {
   const { group, user } = props
   const [params] = useState({
     q: '',

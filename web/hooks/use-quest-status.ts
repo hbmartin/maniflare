@@ -44,9 +44,7 @@ const getQuestCompletionStatus = async (user: User) => {
   })
 
   const totalQuestsCompleted = sum(
-    Object.values(questToCompletionStatus).map((v) =>
-      v.currentCount >= v.requiredCount ? 1 : 0
-    )
+    Object.values(questToCompletionStatus).map((v) => (v.currentCount >= v.requiredCount ? 1 : 0))
   )
   const incompleteQuestTypes = filterDefined(
     Object.entries(questToCompletionStatus).map(([k, v]) =>

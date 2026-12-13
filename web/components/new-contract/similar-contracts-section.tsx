@@ -11,9 +11,7 @@ const DUPES_TO_SHOW = 3
 export const SimilarContractsSection = (props: {
   similarContracts: Contract[]
   setSimilarContracts: (c: Contract[]) => void
-  setDismissedSimilarContractTitles: (
-    func: (titles: string[]) => string[]
-  ) => void
+  setDismissedSimilarContractTitles: (func: (titles: string[]) => string[]) => void
   outcomeType: CreateableOutcomeType
   question: string
 }) => {
@@ -28,13 +26,8 @@ export const SimilarContractsSection = (props: {
   return (
     <Col className={'space-y-1 '}>
       <Row className={'justify-between px-1'}>
-        <Link
-          className={linkClass}
-          href={'/browse?q=' + encodeURIComponent(question)}
-        >
-          {similarContracts.length > DUPES_TO_SHOW
-            ? `${DUPES_TO_SHOW}+`
-            : similarContracts.length}{' '}
+        <Link className={linkClass} href={'/browse?q=' + encodeURIComponent(question)}>
+          {similarContracts.length > DUPES_TO_SHOW ? `${DUPES_TO_SHOW}+` : similarContracts.length}{' '}
           Existing {outcomeType == 'POLL' ? 'poll(s)' : 'question(s)'}
         </Link>
         <IconButton

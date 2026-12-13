@@ -158,10 +158,7 @@ export function toLiteMarket(
     creatorName,
     createdTime,
     creatorAvatarUrl,
-    closeTime:
-      resolutionTime && closeTime
-        ? Math.min(resolutionTime, closeTime)
-        : closeTime,
+    closeTime: resolutionTime && closeTime ? Math.min(resolutionTime, closeTime) : closeTime,
     question,
     slug,
     url: instanceUrl(`/${creatorUsername}/${slug}`),
@@ -192,9 +189,7 @@ export function toFullMarket(contract: Contract): FullMarket {
   const liteMarket = toLiteMarket(contract)
   const { outcomeType } = contract
   const answers = isMultiCpmm(contract)
-    ? contract.answers.map((answer) =>
-        augmentAnswerWithProbability(contract, answer)
-      )
+    ? contract.answers.map((answer) => augmentAnswerWithProbability(contract, answer))
     : undefined
 
   let multiValues = {}
@@ -233,17 +228,11 @@ export function toFullMarket(contract: Contract): FullMarket {
     description,
     coverImageUrl,
     groupSlugs,
-    textDescription:
-      typeof description === 'string'
-        ? description
-        : richTextToString(description),
+    textDescription: typeof description === 'string' ? description : richTextToString(description),
   }
 }
 
-function augmentAnswerWithProbability(
-  contract: MultiContract,
-  answer: Answer
-): ApiAnswer {
+function augmentAnswerWithProbability(contract: MultiContract, answer: Answer): ApiAnswer {
   const probability = getAnswerProbability(contract, answer.id)
   const { poolYes, poolNo, prob: _, ...other } = answer
   const pool = {
@@ -277,17 +266,9 @@ export const createNumericSchema = z.object({
 export const createMultiSchema = z.object({
   outcomeType: z.enum(['MULTIPLE_CHOICE']),
   answers: z.array(z.string().trim().min(1)).max(MAX_ANSWERS),
-  answerShortTexts: z
-    .array(z.string().trim().min(1))
-    .max(MAX_ANSWERS)
-    .optional(),
-  answerImageUrls: z
-    .array(z.string().trim().min(1))
-    .max(MAX_ANSWERS)
-    .optional(),
-  addAnswersMode: z
-    .enum(['DISABLED', 'ONLY_CREATOR', 'ANYONE'])
-    .default('DISABLED'),
+  answerShortTexts: z.array(z.string().trim().min(1)).max(MAX_ANSWERS).optional(),
+  answerImageUrls: z.array(z.string().trim().min(1)).max(MAX_ANSWERS).optional(),
+  addAnswersMode: z.enum(['DISABLED', 'ONLY_CREATOR', 'ANYONE']).default('DISABLED'),
   shouldAnswersSumToOne: z.boolean().optional(),
   // Starting probability of each answer, in percent, in the same order as
   // `answers`. Defaults to an even split. For answers that sum to one these
@@ -330,7 +311,7 @@ export const createBountySchema = z.object({
   isAutoBounty: z.boolean().optional(),
 })
 
-export const POLL_TYPES = ['single', 'multi-select', 'ranked-choice'] as const
+const POLL_TYPES = ['single', 'multi-select', 'ranked-choice'] as const
 
 export const createPollSchema = z.object({
   outcomeType: z.enum(['POLL']),
@@ -351,8 +332,7 @@ export const createMarketProps = z
     closeTime: z
       .union([z.date(), z.number()])
       .refine(
-        (date) =>
-          (typeof date === 'number' ? date : date.getTime()) > Date.now(),
+        (date) => (typeof date === 'number' ? date : date.getTime()) > Date.now(),
         'Close time must be in the future.'
       )
       .optional(),
@@ -467,10 +447,4 @@ export const resolveMarketProps = z
   .object({
     contractId: z.string(),
   })
-  .and(
-    z.union([
-      resolveBinarySchema,
-      resolveMultiSchema,
-      resolvePseudoNumericSchema,
-    ])
-  )
+  .and(z.union([resolveBinarySchema, resolveMultiSchema, resolvePseudoNumericSchema]))

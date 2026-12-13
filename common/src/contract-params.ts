@@ -1,30 +1,12 @@
 import { Bet } from 'common/bet'
-import {
-  getInitialAnswerProbability,
-  getInitialProbability,
-} from 'common/calculate'
-import {
-  binAvg,
-  maxMinBin,
-  pointsToBase64,
-  serializeMultiPoints,
-} from 'common/chart'
-import {
-  Contract,
-  ContractParams,
-  isMultiCpmm,
-  MultiContract,
-} from 'common/contract'
+import { getInitialAnswerProbability } from 'common/calculate'
+import { binAvg, maxMinBin, pointsToBase64, serializeMultiPoints } from 'common/chart'
+import { Contract, ContractParams, isMultiCpmm, MultiContract } from 'common/contract'
 import { ContractComment } from 'common/comment'
-import { buildArray } from 'common/util/array'
+
 import { removeUndefinedProps } from 'common/util/object'
 import { groupBy, mapValues, omit, orderBy, sortBy } from 'lodash'
-import {
-  ANSWERS_TO_HIDE_GRAPH,
-  getDefaultSort,
-  getSortedAnswers,
-  sortAnswers,
-} from './answer'
+import { ANSWERS_TO_HIDE_GRAPH, getDefaultSort, getSortedAnswers, sortAnswers } from './answer'
 import { getBetPointsAndLatestBetTime, getTotalBetCount } from './bets'
 import { MarketContract } from './contract'
 import { type ApiCaller } from './util/api'
@@ -76,8 +58,7 @@ export async function getContractParams(
         contractId: contract.id,
       }).then((res) => res.count)
     )
-  const includeRedemptions =
-    isMultiCpmm(contract) && contract.shouldAnswersSumToOne
+  const includeRedemptions = isMultiCpmm(contract) && contract.shouldAnswersSumToOne
   const [
     totalBets,
     lastBetArray,
@@ -91,11 +72,7 @@ export async function getContractParams(
     chartAnnotations,
     topics,
   ] = await Promise.all([
-    hasMechanism
-      ? isNumber
-        ? numberContractBetCount()
-        : getTotalBetCount(contract.id, api)
-      : 0,
+    hasMechanism ? (isNumber ? numberContractBetCount() : getTotalBetCount(contract.id, api)) : 0,
     hasMechanism
       ? withRetries(contractSlug, 'bets', () =>
           api('bets', {
@@ -124,9 +101,7 @@ export async function getContractParams(
     api('comment-count', { contractId: contract.id }).then((r) => r.count),
     contract.resolution ? getTopContractMetrics(api, contract.id, 10) : [],
     isCpmm1 || isMulti
-      ? api('market/:id/position-counts', { id: contract.id }).then(
-          (r) => r.total
-        )
+      ? api('market/:id/position-counts', { id: contract.id }).then((r) => r.total)
       : 0,
     withRetries(contractSlug, 'get-related-markets-by-group', () =>
       api('get-related-markets-by-group', {
@@ -149,8 +124,7 @@ export async function getContractParams(
 
   // Counted before the truncation below. The page loads the rest with the live
   // contract, and until then knows from the count that it doesn't hold them all
-  const totalAnswers =
-    'answers' in contract ? contract.answers.length : undefined
+  const totalAnswers = 'answers' in contract ? contract.answers.length : undefined
   if (contract.outcomeType === 'MULTIPLE_CHOICE' && isMultiCpmm(contract)) {
     contract.answers = sortAnswers(contract, contract.answers)
       .slice(0, 20)
@@ -197,10 +171,7 @@ async function getRecentTopLevelCommentsAndReplies(
     limit: approximateTotalComments,
     page: 0,
   })
-  const repliesByParent = groupBy(
-    orderBy(replyComments, 'createdTime', 'desc'),
-    'replyToCommentId'
-  )
+  const repliesByParent = groupBy(orderBy(replyComments, 'createdTime', 'desc'), 'replyToCommentId')
   const comments: ContractComment[] = []
   for (const parent of orderBy(parentComments, 'createdTime', 'desc')) {
     comments.push(parent, ...(repliesByParent[parent.id] ?? []))
@@ -210,11 +181,7 @@ async function getRecentTopLevelCommentsAndReplies(
 }
 
 // The summary positions with the most profit, losses after gains.
-async function getTopContractMetrics(
-  api: ApiCaller,
-  contractId: string,
-  limit: number
-) {
+async function getTopContractMetrics(api: ApiCaller, contractId: string, limit: number) {
   const metrics = await api('market/:id/positions', {
     id: contractId,
     summaryOnly: true,
@@ -222,20 +189,6 @@ async function getTopContractMetrics(
     bottom: limit,
   })
   return orderBy(metrics, (m) => m.profit, 'desc').slice(0, limit)
-}
-
-export const getSingleBetPoints = (
-  betPoints: { x: number; y: number }[],
-  contract: Contract
-) => {
-  const points = buildArray<{ x: number; y: number }>(
-    contract.mechanism === 'cpmm-1' && {
-      x: contract.createdTime,
-      y: getInitialProbability(contract),
-    },
-    maxMinBin(betPoints, 500)
-  )
-  return points.map((p) => [p.x, p.y] as const)
 }
 
 export const getMultiBetPoints = (
@@ -265,17 +218,13 @@ export const getAnswerProbAtEveryBetTime = (
     createdTime,
   ])
 
-  const sortedTimestamps = Array.from(allUniqueProbChangeTimes).sort(
-    (a, b) => a - b
-  )
+  const sortedTimestamps = Array.from(allUniqueProbChangeTimes).sort((a, b) => a - b)
 
   const answerInfo = answers.map((ans) => {
     const startingProb = getInitialAnswerProbability(contract, ans) ?? 0
     const probByTime = new Map<number, number>([
       [createdTime, startingProb],
-      ...(pointsByAnswerId[ans.id] ?? []).map(
-        (p) => [p.x, p.y] as [number, number]
-      ),
+      ...(pointsByAnswerId[ans.id] ?? []).map((p) => [p.x, p.y] as [number, number]),
     ])
     return { id: ans.id, startingProb, probByTime }
   })

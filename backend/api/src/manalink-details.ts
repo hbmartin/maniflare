@@ -32,10 +32,7 @@ export const getManalink: APIHandler<'get-manalink'> = async ({ slug }) => {
   return { ...toInfo(row), numClaims: row.num_claims }
 }
 
-export const getMyManalinks: APIHandler<'get-my-manalinks'> = async (
-  _,
-  auth
-) => {
+export const getMyManalinks: APIHandler<'get-my-manalinks'> = async (_, auth) => {
   const [manalinks, claims] = await createSupabaseDirectClient().multi(
     `select * from manalinks where creator_id = $1
      order by created_time desc;

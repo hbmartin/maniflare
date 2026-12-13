@@ -6,9 +6,10 @@ import { getMemberTopics } from 'shared/supabase/groups'
 import { orderAndDedupeGroupContracts } from 'api/helpers/groups'
 
 const CONTRACTS_PER_TOPIC = 5
-export const getGroupsWithTopContracts: APIHandler<
-  'get-groups-with-top-contracts'
-> = async (_, auth) => {
+export const getGroupsWithTopContracts: APIHandler<'get-groups-with-top-contracts'> = async (
+  _,
+  auth
+) => {
   const pg = createSupabaseDirectClient()
 
   const [groupContracts, topics] = await Promise.all([
@@ -45,9 +46,6 @@ export const getGroupsWithTopContracts: APIHandler<
 
   return topics.map((topic) => ({
     topic,
-    contracts: (marketsByTopicSlug[topic.slug] ?? []).slice(
-      0,
-      CONTRACTS_PER_TOPIC
-    ),
+    contracts: (marketsByTopicSlug[topic.slug] ?? []).slice(0, CONTRACTS_PER_TOPIC),
   }))
 }

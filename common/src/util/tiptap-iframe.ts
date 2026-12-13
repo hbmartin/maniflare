@@ -67,10 +67,7 @@ export default Node.create<IframeOptions>({
     // Only the embed's own attributes, then the options, which set its size
     // and sandbox: a style or class from the content would let the embed
     // cover the page.
-    return [
-      'iframe',
-      mergeAttributes({ src, title, frameBorder }, this.options.HTMLAttributes),
-    ]
+    return ['iframe', mergeAttributes({ src, title, frameBorder }, this.options.HTMLAttributes)]
   },
 
   addCommands() {

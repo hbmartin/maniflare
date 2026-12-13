@@ -1,31 +1,12 @@
 import { convertGroup } from 'common/db/convert'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import { APIError } from 'common//api/utils'
 import { getPrivateUser } from 'shared/utils'
 import { TOPIC_IDS_YOU_CANT_FOLLOW } from 'common/group'
 import { updatePrivateUser } from './users'
 import { FieldVal } from './utils'
 import type { GroupMember } from 'common/group-member'
-
-export const getMemberGroupSlugs = async (
-  userId: string,
-  pg: SupabaseDirectClient
-): Promise<string[]> => {
-  return await pg.map(
-    `select slug from groups where id in (
-        select group_id from group_members where member_id = $1
-    )`,
-    [userId],
-    (r) => r.slug as string
-  )
-}
-export const getMemberTopics = async (
-  userId: string,
-  pg: SupabaseDirectClient
-) => {
+export const getMemberTopics = async (userId: string, pg: SupabaseDirectClient) => {
   return await pg.map(
     `select id,slug,name,importance_score,privacy_status,total_members from groups where id in (
         select group_id from group_members where member_id = $1
@@ -38,10 +19,7 @@ export const getGroupIdFromSlug = async (
   slug: string,
   pg: SupabaseDirectClient
 ): Promise<string | undefined> => {
-  const group = await pg.oneOrNone<{ id: string }>(
-    `select id from groups where slug = $1`,
-    [slug]
-  )
+  const group = await pg.oneOrNone<{ id: string }>(`select id from groups where slug = $1`, [slug])
   return group?.id
 }
 
@@ -56,12 +34,9 @@ export async function addUserToTopic(groupId: string, userId: string) {
       'select 1 from group_members where member_id = $1 and group_id = $2',
       [userId, groupId]
     )
-    if (newMemberExists)
-      throw new APIError(403, 'User already exists in group!')
+    if (newMemberExists) throw new APIError(403, 'User already exists in group!')
 
-    const group = await tx.oneOrNone('select * from groups where id = $1', [
-      groupId,
-    ])
+    const group = await tx.oneOrNone('select * from groups where id = $1', [groupId])
 
     if (!group) throw new APIError(404, 'Group cannot be found')
 

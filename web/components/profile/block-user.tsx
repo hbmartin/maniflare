@@ -29,19 +29,10 @@ export const BlockUser = (props: {
   return (
     <Col>
       <Col className={'mb-6 gap-2'}>
-        <span>
-          · You {isBlocked ? "can't" : "won't"} see their questions on home and
-          search.
-        </span>
+        <span>· You {isBlocked ? "can't" : "won't"} see their questions on home and search.</span>
         <span>· You {isBlocked ? "can't" : "won't"} see their comments</span>
-        <span>
-          · They {isBlocked ? "can't" : "won't"} see your questions on home and
-          search.
-        </span>
-        <span>
-          · They {isBlocked ? "can't" : "won't"} add new comments on your
-          content.
-        </span>
+        <span>· They {isBlocked ? "can't" : "won't"} see your questions on home and search.</span>
+        <span>· They {isBlocked ? "can't" : "won't"} add new comments on your content.</span>
       </Col>
       <Row className={'justify-between'}>
         <Button onClick={closeModal} color={'gray-white'}>

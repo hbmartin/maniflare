@@ -40,26 +40,23 @@ export const contracts = sqliteTable(
     mechanism: text('mechanism').generatedAlwaysAs(fromData('mechanism'), {
       mode: 'virtual',
     }),
-    outcomeType: text('outcome_type').generatedAlwaysAs(
-      fromData('outcomeType'),
-      { mode: 'virtual' }
-    ),
+    outcomeType: text('outcome_type').generatedAlwaysAs(fromData('outcomeType'), {
+      mode: 'virtual',
+    }),
     uniqueBettorCount: integer('unique_bettor_count')
       .notNull()
       .generatedAlwaysAs(fromDataOr('uniqueBettorCount', 0), {
         mode: 'virtual',
       }),
-    createdTime: integer('created_time').generatedAlwaysAs(
-      fromData('createdTime'),
-      { mode: 'virtual' }
-    ),
+    createdTime: integer('created_time').generatedAlwaysAs(fromData('createdTime'), {
+      mode: 'virtual',
+    }),
     closeTime: integer('close_time').generatedAlwaysAs(fromData('closeTime'), {
       mode: 'virtual',
     }),
-    resolutionTime: integer('resolution_time').generatedAlwaysAs(
-      fromData('resolutionTime'),
-      { mode: 'virtual' }
-    ),
+    resolutionTime: integer('resolution_time').generatedAlwaysAs(fromData('resolutionTime'), {
+      mode: 'virtual',
+    }),
     resolutionProbability: real('resolution_probability').generatedAlwaysAs(
       fromData('resolutionProbability'),
       { mode: 'virtual' }
@@ -67,34 +64,28 @@ export const contracts = sqliteTable(
     resolution: text('resolution').generatedAlwaysAs(fromData('resolution'), {
       mode: 'virtual',
     }),
-    deleted: integer('deleted', { mode: 'boolean' }).generatedAlwaysAs(
-      fromDataOr('deleted', 0),
-      { mode: 'virtual' }
-    ),
+    deleted: integer('deleted', { mode: 'boolean' }).generatedAlwaysAs(fromDataOr('deleted', 0), {
+      mode: 'virtual',
+    }),
     // json_extract returns the array as JSON text.
     groupSlugs: text('group_slugs', { mode: 'json' })
       .$type<string[]>()
       .generatedAlwaysAs(fromData('groupSlugs'), { mode: 'virtual' }),
-    lastUpdatedTime: integer('last_updated_time').generatedAlwaysAs(
-      fromData('lastUpdatedTime'),
-      { mode: 'virtual' }
-    ),
-    lastBetTime: integer('last_bet_time').generatedAlwaysAs(
-      fromData('lastBetTime'),
-      { mode: 'virtual' }
-    ),
-    lastCommentTime: integer('last_comment_time').generatedAlwaysAs(
-      fromData('lastCommentTime'),
-      { mode: 'virtual' }
-    ),
+    lastUpdatedTime: integer('last_updated_time').generatedAlwaysAs(fromData('lastUpdatedTime'), {
+      mode: 'virtual',
+    }),
+    lastBetTime: integer('last_bet_time').generatedAlwaysAs(fromData('lastBetTime'), {
+      mode: 'virtual',
+    }),
+    lastCommentTime: integer('last_comment_time').generatedAlwaysAs(fromData('lastCommentTime'), {
+      mode: 'virtual',
+    }),
 
     importanceScore: real('importance_score').notNull().default(0),
     freshnessScore: real('freshness_score').notNull().default(0),
     dailyScore: real('daily_score').notNull().default(0),
     homePageScoreAdjustment: real('home_page_score_adjustment'),
-    homePageScoreAdjustmentExpiresAt: integer(
-      'home_page_score_adjustment_expires_at'
-    ),
+    homePageScoreAdjustmentExpiresAt: integer('home_page_score_adjustment_expires_at'),
     viewCount: integer('view_count').notNull().default(0),
   },
   (t) => [
@@ -191,13 +182,10 @@ export const contractLiquidity = sqliteTable(
     contractId: text('contract_id').notNull(),
     liquidityId: text('liquidity_id').notNull(),
     data: text('data', { mode: 'json' }).$type<LiquidityProvision>().notNull(),
-    userId: text('user_id')
-      .notNull()
-      .generatedAlwaysAs(fromData('userId'), { mode: 'virtual' }),
-    createdTime: integer('created_time').generatedAlwaysAs(
-      fromData('createdTime'),
-      { mode: 'virtual' }
-    ),
+    userId: text('user_id').notNull().generatedAlwaysAs(fromData('userId'), { mode: 'virtual' }),
+    createdTime: integer('created_time').generatedAlwaysAs(fromData('createdTime'), {
+      mode: 'virtual',
+    }),
   },
   (t) => [
     primaryKey({ columns: [t.contractId, t.liquidityId] }),
@@ -210,23 +198,14 @@ export const marketLinks = sqliteTable(
   {
     childContractId: text('child_contract_id').primaryKey(),
     parentContractId: text('parent_contract_id').notNull(),
-    relation: text('relation')
-      .$type<'line' | 'prop' | 'related'>()
-      .notNull()
-      .default('related'),
+    relation: text('relation').$type<'line' | 'prop' | 'related'>().notNull().default('related'),
     createdBy: text('created_by').notNull(),
     createdTime: integer('created_time').notNull().default(nowMs()),
   },
   (t) => [
     index('market_links_parent').on(t.parentContractId),
-    check(
-      'market_links_relation_check',
-      sql`relation in ('line', 'prop', 'related')`
-    ),
-    check(
-      'market_links_not_self_check',
-      sql`child_contract_id <> parent_contract_id`
-    ),
+    check('market_links_relation_check', sql`relation in ('line', 'prop', 'related')`),
+    check('market_links_not_self_check', sql`child_contract_id <> parent_contract_id`),
   ]
 )
 
@@ -265,10 +244,7 @@ export const chartAnnotations = sqliteTable(
   },
   (t) => [
     index('contract_annotations_event_time').on(t.contractId, t.eventTime),
-    check(
-      'chart_annotations_prob_change_check',
-      sql`prob_change >= -1 and prob_change <= 1`
-    ),
+    check('chart_annotations_prob_change_check', sql`prob_change >= -1 and prob_change <= 1`),
   ]
 )
 
@@ -341,14 +317,7 @@ export const userContractInteractions = sqliteTable(
     createdTime: integer('created_time').notNull().default(nowMs()),
   },
   (t) => [
-    index('user_contract_interactions_name_contract_id_user_id').on(
-      t.name,
-      t.contractId,
-      t.userId
-    ),
-    index('user_contract_interactions_user_id_created_time').on(
-      t.userId,
-      t.createdTime
-    ),
+    index('user_contract_interactions_name_contract_id_user_id').on(t.name, t.contractId, t.userId),
+    index('user_contract_interactions_user_id_created_time').on(t.userId, t.createdTime),
   ]
 )

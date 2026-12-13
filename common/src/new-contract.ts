@@ -38,7 +38,7 @@ import { randomString } from './util/random'
 
 // (GPnn labels cite machine-checked proofs: https://github.com/evand/manifold-math/tree/main/cpmm-multi-2/proofs)
 
-export const NEW_MARKET_IMPORTANCE_SCORE = 0.25
+const NEW_MARKET_IMPORTANCE_SCORE = 0.25
 
 export function getNewContract(
   props: Pick<
@@ -129,8 +129,7 @@ export function getNewContract(
 
   const propsByOutcomeType = {
     BINARY: () => getBinaryCpmmProps(initialProb, ante),
-    PSEUDO_NUMERIC: () =>
-      getPseudoNumericCpmmProps(initialProb, ante, min, max, isLogScale),
+    PSEUDO_NUMERIC: () => getPseudoNumericCpmmProps(initialProb, ante, min, max, isLogScale),
     MULTIPLE_CHOICE: () =>
       getMultipleChoiceProps(
         id,
@@ -205,8 +204,8 @@ export function getNewContract(
       propsByOutcomeType.mechanism === 'cpmm-1'
         ? computeBinaryCpmmElasticityFromAnte(ante)
         : isMultiCpmmMechanism(propsByOutcomeType.mechanism)
-        ? 4.99 // TODO: calculate
-        : 1_000_000,
+          ? 4.99 // TODO: calculate
+          : 1_000_000,
 
     collectedFees: {
       creatorFee: 0,
@@ -307,7 +306,7 @@ export const ANSWER_PROB_SUM_TOLERANCE = 1
 // split by throwing away shares, whether the ante bought them or liquidity
 // added later did; giving each answer its own p loses none. Without starting
 // probabilities the pools are cpmm-multi-1's even split, every p at 0.5.
-export const opensAsCpmmMulti2 = (props: { cpmmMulti2Enabled?: boolean }) =>
+const opensAsCpmmMulti2 = (props: { cpmmMulti2Enabled?: boolean }) =>
   props.cpmmMulti2Enabled ?? CPMM_MULTI_2_CREATION_ENABLED
 
 // Checks manually set starting probabilities (percent, one per listed answer)
@@ -319,17 +318,13 @@ export const getAnswerProbsError = (props: {
   shouldAnswersSumToOne: boolean
   hasOtherAnswer: boolean
 }) => {
-  const { answerProbs, numAnswers, shouldAnswersSumToOne, hasOtherAnswer } =
-    props
+  const { answerProbs, numAnswers, shouldAnswersSumToOne, hasOtherAnswer } = props
 
   if (answerProbs.length !== numAnswers)
     return `Expected ${numAnswers} starting probabilities, got ${answerProbs.length}.`
 
   if (
-    answerProbs.some(
-      (prob) =>
-        !isFinite(prob) || prob < MIN_ANSWER_PROB || prob > MAX_ANSWER_PROB
-    )
+    answerProbs.some((prob) => !isFinite(prob) || prob < MIN_ANSWER_PROB || prob > MAX_ANSWER_PROB)
   )
     return `Each starting probability must be between ${MIN_ANSWER_PROB}% and ${MAX_ANSWER_PROB}%.`
 
@@ -356,9 +351,7 @@ export const getAnswerProbsError = (props: {
   // only machine-precision noise when comparing against the bounds.
   if (
     getInitialProbs(answerProbs, shouldAnswersSumToOne, hasOtherAnswer).some(
-      (prob) =>
-        prob < MIN_CPMM_PROB - Number.EPSILON ||
-        prob > MAX_CPMM_PROB + Number.EPSILON
+      (prob) => prob < MIN_CPMM_PROB - Number.EPSILON || prob > MAX_CPMM_PROB + Number.EPSILON
     )
   )
     return `After normalization, each starting probability must be between ${MIN_ANSWER_PROB}% and ${MAX_ANSWER_PROB}%.`
@@ -376,9 +369,7 @@ const getInitialProbs = (
 ) => {
   if (!shouldAnswersSumToOne) return answerProbs.map((prob) => prob / 100)
 
-  const probs = hasOtherAnswer
-    ? [...answerProbs, 100 - sum(answerProbs)]
-    : answerProbs
+  const probs = hasOtherAnswer ? [...answerProbs, 100 - sum(answerProbs)] : answerProbs
   // Scale out any rounding slop so the answers sum to exactly one.
   const total = sum(probs)
   return probs.map((prob) => prob / total)
@@ -398,9 +389,7 @@ const getMultipleChoiceProps = (
   cpmmMulti2Enabled?: boolean
 ) => {
   const isBinaryMulti =
-    addAnswersMode === 'DISABLED' &&
-    answers.length === 2 &&
-    shouldAnswersSumToOne
+    addAnswersMode === 'DISABLED' && answers.length === 2 && shouldAnswersSumToOne
 
   const isV2 = opensAsCpmmMulti2({ cpmmMulti2Enabled })
 
@@ -449,14 +438,7 @@ const getNumberProps = (
   answers: string[],
   ante: number
 ) => {
-  const answerObjects = createAnswers(
-    contractId,
-    userId,
-    'DISABLED',
-    true,
-    ante,
-    answers
-  )
+  const answerObjects = createAnswers(contractId, userId, 'DISABLED', true, ante, answers)
   const system: CPMMNumber = {
     mechanism: 'cpmm-multi-1',
     outcomeType: 'NUMBER',
@@ -559,8 +541,7 @@ function createAnswers(
     cpmmMulti2?: boolean
   } = {}
 ) {
-  const { colors, shortTexts, imageUrls, midpoints, probs, cpmmMulti2 } =
-    options
+  const { colors, shortTexts, imageUrls, midpoints, probs, cpmmMulti2 } = options
   const ids = answers.map(() => randomString())
   const now = Date.now()
 
@@ -618,10 +599,7 @@ function createAnswers(
         // p=0.5 special case √(Y·N), which understates depth on the √variance asymmetric v2 pools
         // (Y_i≠N_i, p_i≠0.5). Balanced Set pools (Y=N) give the same value either way.
         totalLiquidity: getCpmmLiquidity({ YES: poolYes, NO: poolNo }, p),
-        isOther:
-          shouldAnswersSumToOne &&
-          addAnswersMode !== 'DISABLED' &&
-          i === answers.length - 1,
+        isOther: shouldAnswersSumToOne && addAnswersMode !== 'DISABLED' && i === answers.length - 1,
       })
       return answer
     })
@@ -629,9 +607,7 @@ function createAnswers(
 
   // Custom starting probabilities on cpmm-multi-1: spread the ante around them
   // instead, throwing away whatever shares p = 0.5 can't hold at those odds.
-  const customPools = probs
-    ? getInitialAnswerPools(probs, ante, shouldAnswersSumToOne)
-    : undefined
+  const customPools = probs ? getInitialAnswerPools(probs, ante, shouldAnswersSumToOne) : undefined
 
   let prob = 0.5
   let poolYes = ante / answers.length
@@ -681,19 +657,13 @@ function createAnswers(
         YES: answerPoolYes,
         NO: answerPoolNo,
       }),
-      isOther:
-        shouldAnswersSumToOne &&
-        addAnswersMode !== 'DISABLED' &&
-        i === answers.length - 1,
+      isOther: shouldAnswersSumToOne && addAnswersMode !== 'DISABLED' && i === answers.length - 1,
     })
     return answer
   })
 }
 
-const getBountiedQuestionProps = (
-  ante: number,
-  isAutoBounty: boolean | undefined
-) => {
+const getBountiedQuestionProps = (ante: number, isAutoBounty: boolean | undefined) => {
   const system: NonBet & BountiedQuestion = {
     mechanism: 'none',
     outcomeType: 'BOUNTIED_QUESTION',
@@ -733,7 +703,7 @@ const getPollProps = (
   return system
 }
 
-export const DEFAULT_CONVERSION_SCORE_NUMERATOR = 2
-export const DEFAULT_CONVERSION_SCORE_DENOMINATOR = 15
-export const DEFAULT_CONVERSION_SCORE =
+const DEFAULT_CONVERSION_SCORE_NUMERATOR = 2
+const DEFAULT_CONVERSION_SCORE_DENOMINATOR = 15
+const DEFAULT_CONVERSION_SCORE =
   DEFAULT_CONVERSION_SCORE_NUMERATOR / DEFAULT_CONVERSION_SCORE_DENOMINATOR

@@ -8,10 +8,7 @@ import { formatWithCommas } from 'common/util/format'
 import { IconButton } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
-import {
-  MOD_ACTION_TEXT_CLASS,
-  ModActionBadge,
-} from 'web/components/moderation/mod-action'
+import { MOD_ACTION_TEXT_CLASS, ModActionBadge } from 'web/components/moderation/mod-action'
 import { TopicSelector } from 'web/components/topics/topic-selector'
 import { useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
@@ -78,16 +75,10 @@ export const TopicsSidebar = (props: {
         <Col className="divide-ink-100 divide-y">
           {above.length > 0 ? (
             above.map((t) => (
-              <TopicRow
-                key={t.id}
-                topic={t}
-                onRemove={canEdit ? onRemoveAbove : undefined}
-              />
+              <TopicRow key={t.id} topic={t} onRemove={canEdit ? onRemoveAbove : undefined} />
             ))
           ) : (
-            <div className="text-ink-400 px-4 py-3 text-sm">
-              This is a top-level topic
-            </div>
+            <div className="text-ink-400 px-4 py-3 text-sm">This is a top-level topic</div>
           )}
         </Col>
         {canEdit && (
@@ -108,23 +99,15 @@ export const TopicsSidebar = (props: {
       {/* Subtopics Section */}
       <Col className="bg-canvas-0 border-ink-200 overflow-hidden rounded-xl border shadow-sm">
         <div className="border-ink-100 bg-canvas-50 border-b px-4 py-3">
-          <h2 className="text-ink-700 text-sm font-semibold uppercase tracking-wide">
-            Subtopics
-          </h2>
+          <h2 className="text-ink-700 text-sm font-semibold uppercase tracking-wide">Subtopics</h2>
         </div>
         <Col className="divide-ink-100 divide-y">
           {below.length > 0 ? (
             below.map((t) => (
-              <TopicRow
-                key={t.id}
-                topic={t}
-                onRemove={canEdit ? onRemoveBelow : undefined}
-              />
+              <TopicRow key={t.id} topic={t} onRemove={canEdit ? onRemoveBelow : undefined} />
             ))
           ) : (
-            <div className="text-ink-400 px-4 py-3 text-sm">
-              No subtopics yet
-            </div>
+            <div className="text-ink-400 px-4 py-3 text-sm">No subtopics yet</div>
           )}
         </Col>
         {canEdit && (
@@ -147,10 +130,7 @@ export const TopicsSidebar = (props: {
   )
 }
 
-const TopicRow = (props: {
-  topic: LiteGroup
-  onRemove?: (topic: LiteGroup) => void
-}) => {
+const TopicRow = (props: { topic: LiteGroup; onRemove?: (topic: LiteGroup) => void }) => {
   const { topic, onRemove } = props
   return (
     <Link

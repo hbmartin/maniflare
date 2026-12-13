@@ -1,11 +1,5 @@
 import { sql } from 'drizzle-orm'
-import {
-  index,
-  integer,
-  primaryKey,
-  sqliteTable,
-  text,
-} from 'drizzle-orm/sqlite-core'
+import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
 import type { ContractComment } from 'common/comment'
 import { fromData, nowMs, randomHexId } from './helpers'
@@ -19,9 +13,7 @@ export const contractComments = sqliteTable(
     contractId: text('contract_id').notNull(),
     commentId: text('comment_id').notNull(),
     data: text('data', { mode: 'json' }).$type<ContractComment>().notNull(),
-    userId: text('user_id')
-      .notNull()
-      .generatedAlwaysAs(fromData('userId'), { mode: 'virtual' }),
+    userId: text('user_id').notNull().generatedAlwaysAs(fromData('userId'), { mode: 'virtual' }),
     createdTime: integer('created_time')
       .notNull()
       .generatedAlwaysAs(fromData('createdTime'), { mode: 'virtual' }),
@@ -34,20 +26,13 @@ export const contractComments = sqliteTable(
   (t) => [
     primaryKey({ columns: [t.contractId, t.commentId] }),
     index('contract_comments_id').on(t.commentId),
-    index('contract_comments_contract_id_created_time_idx').on(
-      t.contractId,
-      t.createdTime
-    ),
+    index('contract_comments_contract_id_created_time_idx').on(t.contractId, t.createdTime),
     index('contract_comments_created_time_idx').on(t.createdTime),
     index('contract_comments_listed_created_time_idx')
       .on(t.createdTime)
       .where(sql`visibility = 'public'`),
     index('contracts_comments_user_id').on(t.userId, t.createdTime),
-    index('contract_replies').on(
-      sql`(data ->> 'replyToCommentId')`,
-      t.contractId,
-      t.createdTime
-    ),
+    index('contract_replies').on(sql`(data ->> 'replyToCommentId')`, t.contractId, t.createdTime),
   ]
 )
 

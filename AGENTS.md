@@ -1,5 +1,7 @@
 Hello this is a short guide to coding on Maniflare, a fork of Manifold that runs on Cloudflare! It was written to provide context to Claude, so he can know how to code for us. `GLOSSARY.md` defines the domain terms, and `dev-docs/adr/` records the design decisions.
 
+**Architecture checks.** Run `pnpm verify --affected --plan` to see which checks a diff selects, and `pnpm verify --affected` to run them. CI checks resolved package imports and cycles, live entry points, and mechanical lint rules. See `dev-docs/local-development.md` for the full checks and replay commands.
+
 **Production deployments.** Cloudflare Workers Builds deploys `martins.club` when a pull request merges to `main`, with the settings in `dev-docs/self-hosting.md` ("Deploy on every merge"). GitHub blocks direct pushes to `main` and requires the CI check on an up-to-date branch. The merge authorizes the automatic deployment. Manual deployments still require a pull request covering the changes and explicit Operator approval before deployment starts. `https://martins.club/api/health` reports the live version and its commit tag: check it against `main` before diagnosing production behavior.
 
 Our code is all Typescript and split into a few packages. At the top level, there are these code directories:
@@ -147,10 +149,7 @@ Both are built on `usePersistentState` (`client-common/src/hooks/use-persistent-
 Each component keeps its own copy: a later mount with the same key starts from the last value set, but mounted components don't see each other's changes. The setter has a stable identity, runs an updater function once and writes straight away. An explicit value is written even if it equals the component's current value. A functional updater that returns the same value skips both the write and render. Tabs flush batched local state independently. Once the component unmounts, setting does nothing: a request that lands late can't overwrite a newer mount's value. Stored `false`, `0`, `''` and `null` are kept.
 
 ```ts
-const [sort, setSort] = usePersistentInMemoryState<Sort>(
-  DEFAULT_SORT,
-  'bets-sort'
-)
+const [sort, setSort] = usePersistentInMemoryState<Sort>(DEFAULT_SORT, 'bets-sort')
 setSort((prev) => ({ ...prev, direction: 'desc' })) // a new object, never prev changed in place
 ```
 
@@ -198,17 +197,11 @@ export const useContractBets = (
   }
   const optionsKey = JSON.stringify(apiOptions)
 
-  const [newBets, setNewBets] = usePersistentInMemoryState<Bet[]>(
-    [],
-    `${optionsKey}-bets`
-  )
+  const [newBets, setNewBets] = usePersistentInMemoryState<Bet[]>([], `${optionsKey}-bets`)
 
   const addBets = (bets: Bet[]) => {
     setNewBets((currentBets) => {
-      const uniqueBets = sortBy(
-        uniqBy([...currentBets, ...bets], 'id'),
-        'createdTime'
-      )
+      const uniqueBets = sortBy(uniqBy([...currentBets, ...bets], 'id'), 'createdTime')
       return uniqueBets.filter((b) => !betShouldBeFiltered(b, apiOptions))
     })
   }
@@ -247,11 +240,7 @@ export function broadcastUpdatedUser(user: Partial<User> & { id: string }) {
   broadcast(`user/${user.id}`, { user })
 }
 
-export function broadcastNewBets(
-  contractId: string,
-  visibility: Visibility,
-  bets: Bet[]
-) {
+export function broadcastNewBets(contractId: string, visibility: Visibility, bets: Bet[]) {
   const payload = { bets }
   broadcastMulti([`contract/${contractId}/new-bet`], payload)
 
@@ -290,11 +279,7 @@ export function broadcastNewContract(contract: Contract, creator: User) {
   }
 }
 
-export function broadcastNewSubsidy(
-  contractId: string,
-  visibility: Visibility,
-  amount: number
-) {
+export function broadcastNewSubsidy(contractId: string, visibility: Visibility, amount: number) {
   const payload = { amount }
   const topics = [`contract/${contractId}/new-subsidy`]
   if (visibility === 'public') {
@@ -337,7 +322,7 @@ export function broadcastUpdatedAnswers(
 
 ---
 
-`scripts/` holds only the deploy and bundle-check scripts: there are no scripts that fix data. To look at or fix data, query D1 with Wrangler (`pnpm exec wrangler d1 execute DB --remote --command "select ..."`, or `--local` for the local copy), or add an Admin endpoint and page for anything an Operator will need again.
+`scripts/` holds deployment and verification tools. Migration rehearsals use disposable local D1 state. To look at or fix data, query D1 with Wrangler (`pnpm exec wrangler d1 execute DB --remote --command "select ..."`, or `--local` for the local copy), or add an Admin endpoint and page for anything an Operator will need again.
 
 ---
 
@@ -389,7 +374,7 @@ export const tradingHandlers: Handlers = {
 }
 ```
 
-An endpoint that moves mana must also be listed in `COORDINATED` in `backend/api/src/coordinator.ts`: it then runs in the write coordinator, a Durable Object that runs such changes one at a time and commits each in one atomic batch. Every endpoint needs a signed-in, active User (the instance is members-only), except `createuser`. Each domain has a test in `worker/test/<domain>.test.ts` that calls its endpoints through the Worker.
+Declare an endpoint that moves mana with `coordinated` in `common/src/api/schema.ts`. The write coordinator runs those changes one at a time and commits each in one atomic batch. Use a predicate for mixed read and write routes, such as bet previews. Every endpoint needs a signed-in, active User (the instance is members-only), except `createuser`. Each domain has a test in `worker/test/<domain>.test.ts` that calls its endpoints through the Worker.
 
 ---
 
@@ -404,10 +389,7 @@ The name is historical: it returns our D1 facade (`backend/shared/src/db`), whic
 Example:
 
 ```ts
-export const getUniqueBettorIds = async (
-  contractId: string,
-  pg: SupabaseDirectClient
-) => {
+export const getUniqueBettorIds = async (contractId: string, pg: SupabaseDirectClient) => {
   const res = await pg.manyOrNone(
     `
       select
@@ -538,9 +520,6 @@ You can fix it by either adding a type annotation, or checking if a field is in 
 try {
   await getUserDataDump(identifier)
 } catch (error) {
-  console.error(
-    'Error:',
-    error instanceof Error ? error.message : String(error)
-  )
+  console.error('Error:', error instanceof Error ? error.message : String(error))
 }
 ```

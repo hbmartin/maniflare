@@ -13,15 +13,11 @@ type Suggestion = MentionOptions['suggestion']
 export const mentionSuggestion: Suggestion = {
   allowedPrefixes: [' '],
   items: async ({ query }) =>
-    sortBy(await searchUsers(query, 6), (u) =>
-      beginsWith(u.username, query) ? -1 : 0
-    ),
+    sortBy(await searchUsers(query, 6), (u) => (beginsWith(u.username, query) ? -1 : 0)),
   render: makeMentionRender(MentionList),
 }
 
-export function createMentionSuggestion(
-  priorityUserIds?: string[]
-): Suggestion {
+export function createMentionSuggestion(priorityUserIds?: string[]): Suggestion {
   return {
     allowedPrefixes: [' '],
     items: async ({ query }) => {
@@ -39,10 +35,7 @@ export function createMentionSuggestion(
       )
 
       // Merge priority users with search results, removing duplicates (priority users first)
-      const allUsers = uniqBy(
-        [...matchingPriorityUsers, ...searchResults],
-        'id'
-      )
+      const allUsers = uniqBy([...matchingPriorityUsers, ...searchResults], 'id')
 
       return sortBy(allUsers, (u) => {
         // Priority users (e.g., contract creator, commenters) come first

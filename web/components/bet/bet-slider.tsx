@@ -1,17 +1,16 @@
 import { formatWithToken, InputTokenType } from 'common/util/format'
-import { BinaryOutcomes } from 'web/components/bet/bet-panel'
+import type { BinaryOutcomes } from 'web/components/bet/bet-panel'
 import { Slider, SliderColor } from 'web/components/widgets/slider'
 
 export const LARGE_SLIDER_VALUES = [
-  1, 25, 50, 75, 100, 150, 250, 350, 500, 750, 1000, 1250, 1500, 2000, 2500,
-  3000, 3500, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 15000, 20000, 25000,
+  1, 25, 50, 75, 100, 150, 250, 350, 500, 750, 1000, 1250, 1500, 2000, 2500, 3000, 3500, 4000, 5000,
+  6000, 7000, 8000, 9000, 10000, 15000, 20000, 25000,
 ]
 
 export const LARGE_SLIDER_VALUE_LABELS = [100, 1000, 10000]
 
 export const SMALL_SLIDER_VALUES = [
-  1, 2, 5, 7, 10, 15, 20, 25, 30, 40, 50, 75, 100, 200, 300, 400, 500, 750,
-  1000,
+  1, 2, 5, 7, 10, 15, 20, 25, 30, 40, 50, 75, 100, 200, 300, 400, 500, 750, 1000,
 ]
 
 export const SMALL_SLIDER_VALUE_LABELS = [1, 100, 1000]
@@ -44,9 +43,7 @@ export const BetSlider = (props: {
 
   const sliderAmounts = smallAmounts ? SMALL_SLIDER_VALUES : LARGE_SLIDER_VALUES
 
-  const sliderMarkArray = smallAmounts
-    ? SMALL_SLIDER_VALUE_LABELS
-    : LARGE_SLIDER_VALUE_LABELS
+  const sliderMarkArray = smallAmounts ? SMALL_SLIDER_VALUE_LABELS : LARGE_SLIDER_VALUE_LABELS
 
   const marks = sliderMarkArray.map((a) => {
     return {
@@ -76,10 +73,10 @@ export const BetSlider = (props: {
         sliderColor
           ? (sliderColor as any)
           : binaryOutcome === 'YES'
-          ? 'green'
-          : binaryOutcome === 'NO'
-          ? 'red'
-          : 'gray'
+            ? 'green'
+            : binaryOutcome === 'NO'
+              ? 'red'
+              : 'gray'
       }
       amount={sliderIndex}
       marks={showMarks ? marks : undefined}

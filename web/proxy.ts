@@ -19,8 +19,7 @@ export function proxy(req: NextRequest) {
   }
 
   if (PUBLIC_PAGE_PATHS.includes(url.pathname)) return NextResponse.next()
-  if (hasSessionCookie((name) => req.cookies.has(name)))
-    return NextResponse.next()
+  if (hasSessionCookie((name) => req.cookies.has(name))) return NextResponse.next()
 
   return NextResponse.redirect(new URL(signInPathForPage(url), req.url))
 }

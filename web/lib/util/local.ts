@@ -1,4 +1,4 @@
-export interface Store {
+interface Store {
   getItem: (key: string) => string | null
   setItem: (key: string, val: string) => void
   removeItem: (key: string) => void
@@ -29,29 +29,11 @@ function getStorageProxy(store: Storage): Store | undefined {
 }
 
 export let safeLocalStorage: Store | undefined
-export let safeSessionStorage: Store | undefined
 
-// Server runtimes may define these globals without a usable store (Node 25+
+// Server runtimes may define localStorage without a usable store (Node 25+
 // exposes an undefined localStorage unless --localstorage-file is set).
 if (typeof window !== 'undefined') {
   try {
     safeLocalStorage = getStorageProxy(window.localStorage)
   } catch {}
-
-  try {
-    safeSessionStorage = getStorageProxy(window.sessionStorage)
-  } catch {}
-}
-
-export function newInMemoryStore(): Store {
-  const store: Record<string, string> = {}
-  return {
-    getItem: (key: string) => store[key],
-    setItem: (key: string, value: string) => {
-      store[key] = value
-    },
-    removeItem: (key: string) => {
-      delete store[key]
-    },
-  }
 }

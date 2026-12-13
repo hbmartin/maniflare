@@ -8,7 +8,7 @@ import utc from 'dayjs/plugin/utc'
 import { Tooltip } from 'web/components/widgets/tooltip'
 import { Button } from 'web/components/buttons/button'
 import clsx from 'clsx'
-import { dailyStatsClass } from 'web/components/home/daily-stats'
+import { dailyStatsClass } from 'web/components/home/daily-stat-style'
 import { Row } from 'web/components/layout/row'
 import { GiOpenChest, GiTwoCoins } from 'react-icons/gi'
 import { TRADE_TERM } from 'common/envs/constants'
@@ -49,14 +49,10 @@ export function DailyLoan(props: {
   const freeLoanAmount = freeLoanData?.available ?? 0
 
   // Also check margin loan availability
-  const { data: loanData, loading: loanLoading } = useAPIGetter(
-    'get-next-loan-amount',
-    {
-      userId: user.id,
-    }
-  )
-  const hasAnyLoanAvailable =
-    (loanData?.available ?? 0) >= 1 || canClaimFreeLoan
+  const { data: loanData, loading: loanLoading } = useAPIGetter('get-next-loan-amount', {
+    userId: user.id,
+  })
+  const hasAnyLoanAvailable = (loanData?.available ?? 0) >= 1 || canClaimFreeLoan
 
   // Still loading data
   const isLoading = freeLoanLoading || loanLoading
@@ -109,9 +105,7 @@ export function DailyLoan(props: {
   // Determine eligibility state
   const alreadyClaimedToday = (freeLoanData?.todaysFreeLoan ?? 0) > 0
   const atMaxLoanLimit =
-    freeLoanData &&
-    freeLoanData.totalLoan >= freeLoanData.maxLoan &&
-    freeLoanData.maxLoan > 0
+    freeLoanData && freeLoanData.totalLoan >= freeLoanData.maxLoan && freeLoanData.maxLoan > 0
   const hasNoEligiblePositions =
     freeLoanData && !alreadyClaimedToday && !atMaxLoanLimit && !canClaimFreeLoan
 
@@ -157,11 +151,7 @@ export function DailyLoan(props: {
               isButtonDisabled && 'cursor-not-allowed'
             )}
           >
-            <Row
-              className={clsx(
-                'items-center justify-center whitespace-nowrap px-1'
-              )}
-            >
+            <Row className={clsx('items-center justify-center whitespace-nowrap px-1')}>
               {isGolden ? (
                 <GiTwoCoins className="h-6 w-6 text-amber-500" />
               ) : (
@@ -190,8 +180,8 @@ export function DailyLoan(props: {
           isMobile
             ? undefined
             : !hasAnyLoanAvailable
-            ? 'Not eligible for loan'
-            : `Request a loan on your ${TRADE_TERM}s`
+              ? 'Not eligible for loan'
+              : `Request a loan on your ${TRADE_TERM}s`
         }
         placement={'top'}
       >

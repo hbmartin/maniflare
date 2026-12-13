@@ -8,10 +8,7 @@ import { Modal } from '../layout/modal'
 import { Row } from '../layout/row'
 import { DIVISION_STYLES } from './division-badge'
 
-export function PrizesModal(props: {
-  open: boolean
-  setOpen: (open: boolean) => void
-}) {
+export function PrizesModal(props: { open: boolean; setOpen: (open: boolean) => void }) {
   const { open, setOpen } = props
   const divisionIcons: { [key: number]: string } = {
     0: '🤖',
@@ -22,10 +19,7 @@ export function PrizesModal(props: {
     5: '💎',
     6: '🎖️',
   }
-  const divisions = sortBy(
-    Object.entries(DIVISION_NAMES),
-    ([division]) => +division
-  )
+  const divisions = sortBy(Object.entries(DIVISION_NAMES), ([division]) => +division)
 
   return (
     <Modal open={open} setOpen={setOpen} size="lg">
@@ -34,8 +28,7 @@ export function PrizesModal(props: {
         <div className="border-ink-200 border-b px-6 py-5">
           <h2 className="text-ink-900 text-lg font-semibold">Season Prizes</h2>
           <p className="text-ink-500 mt-1 text-sm">
-            Prizes awarded at the end of each season based on your division and
-            final rank
+            Prizes awarded at the end of each season based on your division and final rank
           </p>
         </div>
 
@@ -63,23 +56,14 @@ export function PrizesModal(props: {
                   </div>
                   <span className="text-ink-900 font-medium">
                     {divisionName}
-                    {div === 0 && (
-                      <span className="text-ink-500 ml-1 font-normal">
-                        (bot only)
-                      </span>
-                    )}
+                    {div === 0 && <span className="text-ink-500 ml-1 font-normal">(bot only)</span>}
                   </span>
                 </Row>
 
                 {/* Prizes Row */}
                 <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
                   {prizes.map((prize, idx) => (
-                    <PrizeCard
-                      key={idx}
-                      rank={idx + 1}
-                      prize={prize}
-                      isTopThree={idx < 3}
-                    />
+                    <PrizeCard key={idx} rank={idx + 1} prize={prize} isTopThree={idx < 3} />
                   ))}
                 </div>
               </Col>
@@ -98,11 +82,7 @@ export function PrizesModal(props: {
   )
 }
 
-function PrizeCard(props: {
-  rank: number
-  prize: number
-  isTopThree: boolean
-}) {
+function PrizeCard(props: { rank: number; prize: number; isTopThree: boolean }) {
   const { rank, prize, isTopThree } = props
 
   const getRankLabel = () => {
@@ -120,10 +100,7 @@ function PrizeCard(props: {
       )}
     >
       <span
-        className={clsx(
-          'text-xs font-medium',
-          isTopThree ? 'text-primary-700' : 'text-ink-500'
-        )}
+        className={clsx('text-xs font-medium', isTopThree ? 'text-primary-700' : 'text-ink-500')}
       >
         {getRankLabel()}
       </span>

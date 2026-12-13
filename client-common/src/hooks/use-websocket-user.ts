@@ -55,9 +55,7 @@ export const useWebsocketUser = (
   const [user, setUser] = useState<User | null | undefined>()
 
   const applyUpdate = (update: UserUpdate) => {
-    setUser((prevUser) =>
-      prevUser?.id === update.id ? { ...prevUser, ...update } : prevUser
-    )
+    setUser((prevUser) => (prevUser?.id === update.id ? { ...prevUser, ...update } : prevUser))
   }
 
   useApiSubscription({
@@ -80,8 +78,7 @@ export const useWebsocketUser = (
       const result = await getFullUserById(id)
       // Only the latest fetch counts, so an earlier one landing late can't
       // overwrite it.
-      if (fetchId === latestFetch.current)
-        setUser({ ...result, ...changes.since })
+      if (fetchId === latestFetch.current) setUser({ ...result, ...changes.since })
     } finally {
       changes.stop()
     }
@@ -130,9 +127,7 @@ export const useWebsocketPrivateUser = (
   isPageVisible: boolean,
   getPrivateUser: () => Promise<PrivateUser | null>
 ) => {
-  const [privateUser, setPrivateUser] = useState<
-    PrivateUser | null | undefined
-  >()
+  const [privateUser, setPrivateUser] = useState<PrivateUser | null | undefined>()
 
   // Only the User may follow their private topic, so wait until they're known.
   useApiSubscription({

@@ -2,11 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 import { creategroup } from 'api/create-group'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import { getUser } from 'shared/utils'
 
 vi.mock('shared/supabase/init', async (importOriginal) => ({
@@ -48,8 +44,6 @@ describeSqlite('creategroup', () => {
       )
     )) as { group: { slug: string } }
     expect(group.slug).toMatch(/^cats-\w+$/)
-    expect(
-      t.query(`select slug from groups order by created_time, slug`)
-    ).toHaveLength(2)
+    expect(t.query(`select slug from groups order by created_time, slug`)).toHaveLength(2)
   })
 })

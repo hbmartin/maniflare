@@ -3,19 +3,10 @@ import { copyToClipboard } from 'web/lib/util/copy'
 import { track, trackShareEvent } from 'web/lib/service/analytics'
 import { Tooltip } from '../widgets/tooltip'
 import clsx from 'clsx'
-import {
-  Button,
-  ColorType,
-  IconButton,
-  SizeType,
-} from 'web/components/buttons/button'
+import { Button, ColorType, IconButton, SizeType } from 'web/components/buttons/button'
 import toast from 'react-hot-toast'
 import LinkIcon from 'web/lib/icons/link-icon.svg'
-import {
-  CheckIcon,
-  ClipboardCopyIcon,
-  DuplicateIcon,
-} from '@heroicons/react/outline'
+import { CheckIcon, ClipboardCopyIcon, DuplicateIcon } from '@heroicons/react/outline'
 import { useBrowserOS } from 'web/hooks/use-browser-os'
 import { ShareIcon } from '@heroicons/react/outline'
 import { LuShare } from 'react-icons/lu'
@@ -58,12 +49,7 @@ export function CopyLinkOrShareButton(props: {
   }
 
   return (
-    <ToolTipOrDiv
-      hasChildren={!!children}
-      text={tooltip ?? 'Copy link'}
-      noTap
-      placement="bottom"
-    >
+    <ToolTipOrDiv hasChildren={!!children} text={tooltip ?? 'Copy link'} noTap placement="bottom">
       <Button
         onClick={onClick}
         className={className}
@@ -72,18 +58,11 @@ export function CopyLinkOrShareButton(props: {
         color={color ?? 'gray-white'}
       >
         {os === 'ios' ? (
-          <LuShare
-            className={clsx('h-[1.4rem] w-[1.1rem]')}
-            strokeWidth={'2.5'}
-          />
+          <LuShare className={clsx('h-[1.4rem] w-[1.1rem]')} strokeWidth={'2.5'} />
         ) : os === 'android' ? (
           <ShareIcon strokeWidth={'2.5'} className={clsx('h-[1.4rem]')} />
         ) : (
-          <LinkIcon
-            strokeWidth={'2.5'}
-            className={clsx('h-[1.1rem]')}
-            aria-hidden="true"
-          />
+          <LinkIcon strokeWidth={'2.5'} className={clsx('h-[1.1rem]')} aria-hidden="true" />
         )}
         {children}
       </Button>
@@ -91,9 +70,7 @@ export function CopyLinkOrShareButton(props: {
   )
 }
 
-const ToolTipOrDiv = (
-  props: { hasChildren: boolean } & ComponentProps<typeof Tooltip>
-) =>
+const ToolTipOrDiv = (props: { hasChildren: boolean } & ComponentProps<typeof Tooltip>) =>
   props.hasChildren ? (
     <>{props.children}</>
   ) : (
@@ -109,8 +86,7 @@ export const CopyLinkRow = (props: {
   linkBoxClassName?: string
   linkButtonClassName?: string
 }) => {
-  const { url, eventTrackingName, linkBoxClassName, linkButtonClassName } =
-    props
+  const { url, eventTrackingName, linkBoxClassName, linkButtonClassName } = props
 
   // "copied" success state animations
   const [bgPressed, setBgPressed] = useState(false)
@@ -136,9 +112,7 @@ export const CopyLinkRow = (props: {
     <button
       className={clsx(
         'border-ink-300 flex select-none items-center justify-between rounded border px-4 py-2 text-sm transition-colors duration-700',
-        bgPressed
-          ? 'bg-primary-50 text-primary-500 transition-none'
-          : 'bg-canvas-50 text-ink-500',
+        bgPressed ? 'bg-primary-50 text-primary-500 transition-none' : 'bg-canvas-50 text-ink-500',
         'disabled:h-9 disabled:animate-pulse',
         linkBoxClassName
       )}
@@ -147,11 +121,7 @@ export const CopyLinkRow = (props: {
     >
       <div className={'select-all truncate'}>{displayUrl}</div>
       <div className={linkButtonClassName}>
-        {!iconPressed ? (
-          <DuplicateIcon className="h-5 w-5" />
-        ) : (
-          <CheckIcon className="h-5 w-5" />
-        )}
+        {!iconPressed ? <DuplicateIcon className="h-5 w-5" /> : <CheckIcon className="h-5 w-5" />}
       </div>
     </button>
   )

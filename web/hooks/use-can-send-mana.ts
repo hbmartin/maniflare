@@ -3,9 +3,7 @@ import { canSendMana } from 'common/can-send-mana'
 import { User, UserBan } from 'common/user'
 import { api } from 'web/lib/api/api'
 
-type BansFor =
-  | { userId: string; bans: UserBan[] }
-  | { userId: string; failed: true }
+type BansFor = { userId: string; bans: UserBan[] } | { userId: string; failed: true }
 
 const CANNOT_SEND_YET = { canSend: false, message: '' }
 const FAILED_OPEN = { canSend: true, message: '' }

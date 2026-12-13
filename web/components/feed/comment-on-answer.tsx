@@ -4,7 +4,7 @@ import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { UserLink } from 'web/components/widgets/user-link'
 import Curve from 'web/lib/icons/comment-curve.svg'
-import { getAnswerColor } from '../charts/contract/choice'
+import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import { useDisplayUserByIdOrAnswer } from 'web/hooks/use-users'
 import { XCircleIcon } from '@heroicons/react/solid'
 import { RelativeTimestamp } from 'web/components/relative-timestamp'
@@ -33,10 +33,7 @@ export function CommentOnAnswer(props: { answer: Answer; clear?: () => void }) {
   )
 }
 
-function AnswerSectionForCommentOnAnswer(props: {
-  answer: Answer
-  color: string
-}) {
+function AnswerSectionForCommentOnAnswer(props: { answer: Answer; color: string }) {
   const { answer, color } = props
   const { text } = answer
   const user = useDisplayUserByIdOrAnswer(answer)

@@ -9,10 +9,7 @@ import { getInitialAnswerProbability } from './calculate'
 import { getCpmmProbability } from './calculate-cpmm'
 import { isMultiCpmm, MarketContract, MultiContract } from './contract'
 
-export async function getTotalBetCount(
-  contractId: string,
-  api: ApiCaller = unauthedApi
-) {
+export async function getTotalBetCount(contractId: string, api: ApiCaller = unauthedApi) {
   const res = (await api('bets', {
     contractId,
     count: true,
@@ -28,10 +25,7 @@ const SPLIT_QUERY_MIN_SPAN_MS = 6 * HOUR_MS
 const BET_POINTS_REQUEST_LIMIT = 5000
 
 // gets random bets - 50,000 by default
-export const getBetPoints = async (
-  contractId: string,
-  options?: APIParams<'bets'>
-) => {
+export const getBetPoints = async (contractId: string, options?: APIParams<'bets'>) => {
   const data = await unauthedApi('bets', {
     contractId,
     points: true,
@@ -69,9 +63,7 @@ export const getBetPointsBetween = async (
   contract: MarketContract,
   options: Omit<APIParams<'bet-points'>, 'contractId'>,
   getAnswerProbAtStart?: AnswerProbAtStart
-) =>
-  (await getBetPointsAndLatestBetTime(contract, options, getAnswerProbAtStart))
-    .points
+) => (await getBetPointsAndLatestBetTime(contract, options, getAnswerProbAtStart)).points
 
 // The same points, with the time of the latest bet among the rows they were
 // made from (undefined if there were none).
@@ -95,20 +87,12 @@ export const getBetPointsAndLatestBetTime = async (
     api
   )
   return {
-    points: getPointsFromBetRows(
-      contract,
-      rows,
-      { ...options, complete },
-      getAnswerProbAtStart
-    ),
+    points: getPointsFromBetRows(contract, rows, { ...options, complete }, getAnswerProbAtStart),
     latestBetTime: maxBy(rows, (r) => r.createdTime)?.createdTime,
   }
 }
 
-type BetPointRow = Pick<
-  Bet,
-  'createdTime' | 'probBefore' | 'probAfter' | 'answerId'
->
+type BetPointRow = Pick<Bet, 'createdTime' | 'probBefore' | 'probAfter' | 'answerId'>
 
 // Whether the rows are sure to hold every bet the contract knows of since the
 // window opened. If so, an answer with no row has not moved in that time.
@@ -149,10 +133,7 @@ const getStartProbWithoutBets = (
   // and it is still where its pool puts it now. (The pool, not a resolution:
   // the chart draws an answer's resolution as its own point.)
   if (window.holdsEveryKnownBet) {
-    const prob = getCpmmProbability(
-      { YES: answer.poolYes, NO: answer.poolNo },
-      answerP(answer)
-    )
+    const prob = getCpmmProbability({ YES: answer.poolYes, NO: answer.poolNo }, answerP(answer))
     if (Number.isFinite(prob)) return prob
   }
   // Otherwise only earlier history can say, if the caller has it.
@@ -257,10 +238,7 @@ const getSplitBetPoints = async (
 
   // Keep a small recent tail uncached/fresh while making the long history chunk
   // stable within each hour for better cache hit rates.
-  const recentTailStart = Math.max(
-    afterTime,
-    beforeTime - RECENT_BET_POINTS_WINDOW_MS
-  )
+  const recentTailStart = Math.max(afterTime, beforeTime - RECENT_BET_POINTS_WINDOW_MS)
   const splitTime = Math.floor(recentTailStart / HOUR_MS) * HOUR_MS
   if (splitTime <= afterTime || splitTime >= beforeTime) {
     return await fetchBetPoints(contractId, options, api)
@@ -279,10 +257,7 @@ const getSplitBetPoints = async (
   }
 
   const settled = await fetchBetPoints(contractId, settledOptions, api)
-  const lastSettledBetTime = maxBy(
-    settled.rows,
-    (r) => r.createdTime
-  )?.createdTime
+  const lastSettledBetTime = maxBy(settled.rows, (r) => r.createdTime)?.createdTime
   const recent = await fetchBetPoints(
     contractId,
     {
@@ -291,9 +266,7 @@ const getSplitBetPoints = async (
       // millisecond come back again (both ends of a request are exclusive).
       // With no bet in the settled part, the whole window.
       afterTime:
-        lastSettledBetTime === undefined
-          ? afterTime
-          : Math.max(afterTime, lastSettledBetTime - 1),
+        lastSettledBetTime === undefined ? afterTime : Math.max(afterTime, lastSettledBetTime - 1),
     },
     api
   )

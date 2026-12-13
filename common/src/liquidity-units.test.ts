@@ -33,11 +33,7 @@ import {
 
 let nextTime = 1
 // A row from before LP shares: it counts its amount.
-const par = (
-  userId: string,
-  amount: number,
-  id = userId
-): LiquidityProvision => ({
+const par = (userId: string, amount: number, id = userId): LiquidityProvision => ({
   id,
   userId,
   amount,
@@ -88,9 +84,7 @@ const apply = (state: State, plan: LiquidityDeployPlan): State => {
           kind: 'linked',
           answers: {
             ...state.pools.answers,
-            ...Object.fromEntries(
-              plan.pools.map((x) => [x.answerId as string, x.after])
-            ),
+            ...Object.fromEntries(plan.pools.map((x) => [x.answerId as string, x.after])),
           },
         }
   const buckets: PendingBuckets = { market: 0, answers: {} }
@@ -140,15 +134,9 @@ const worth = (state: State, userId: string) =>
 describe('which markets keep LP shares', () => {
   it('binary markets and cpmm-multi-2 markets whose answers sum to one', () => {
     expect(usesLpUnits({ mechanism: 'cpmm-1' })).toBe(true)
-    expect(
-      usesLpUnits({ mechanism: 'cpmm-multi-2', shouldAnswersSumToOne: true })
-    ).toBe(true)
-    expect(
-      usesLpUnits({ mechanism: 'cpmm-multi-2', shouldAnswersSumToOne: false })
-    ).toBe(false)
-    expect(
-      usesLpUnits({ mechanism: 'cpmm-multi-1', shouldAnswersSumToOne: true })
-    ).toBe(false)
+    expect(usesLpUnits({ mechanism: 'cpmm-multi-2', shouldAnswersSumToOne: true })).toBe(true)
+    expect(usesLpUnits({ mechanism: 'cpmm-multi-2', shouldAnswersSumToOne: false })).toBe(false)
+    expect(usesLpUnits({ mechanism: 'cpmm-multi-1', shouldAnswersSumToOne: true })).toBe(false)
     expect(usesLpUnits({ mechanism: 'none' })).toBe(false)
   })
 
@@ -174,16 +162,8 @@ describe('which markets keep LP shares', () => {
 
 describe('buckets of pending liquidity', () => {
   it('split each bucket between the rows that own part of it and what is joint', () => {
-    const rows = [
-      par('a', 1000),
-      add('b', 40, 'b1'),
-      add('b', 10, 'b2'),
-      add('c', 25, 'c1', 'a0'),
-    ]
-    const split = getPendingBucketSplit(
-      { market: 80, answers: { a0: 25, a1: 7 } },
-      rows
-    )
+    const rows = [par('a', 1000), add('b', 40, 'b1'), add('b', 10, 'b2'), add('c', 25, 'c1', 'a0')]
+    const split = getPendingBucketSplit({ market: 80, answers: { a0: 25, a1: 7 } }, rows)
     expect(split.map((b) => b.answerId)).toEqual([undefined, 'a0', 'a1'])
     const [market, a0, a1] = split
     expect(market.rows.map((r) => [r.id, r.own])).toEqual([
@@ -218,9 +198,7 @@ describe('buckets of pending liquidity', () => {
     for (const holds of [0.3, 1 / 7, 1e-9, 18.5033333]) {
       const [b] = getPendingBucketSplit({ market: holds, answers: {} }, odd)
       expect(b.own).toBeLessThanOrEqual(holds)
-      expect(sum(b.rows.map((r) => r.own))).toBeLessThanOrEqual(
-        holds * (1 + 1e-15)
-      )
+      expect(sum(b.rows.map((r) => r.own))).toBeLessThanOrEqual(holds * (1 + 1e-15))
     }
   })
 
@@ -240,9 +218,7 @@ describe('buckets of pending liquidity', () => {
     expect(split[0]).toMatchObject({ rows: [], own: 0, joint: 30 })
     // A bucket stored as a hair under 0, or not a number, holds nothing.
     for (const stored of [-1e-12, NaN, -5]) {
-      const [b] = getPendingBucketSplit({ market: stored, answers: {} }, [
-        add('b', 10),
-      ])
+      const [b] = getPendingBucketSplit({ market: stored, answers: {} }, [add('b', 10)])
       expect(b).toMatchObject({ total: 0, own: 0, joint: 0 })
     }
   })
@@ -281,10 +257,7 @@ describe('LP shares issued as the drizzle puts liquidity in', () => {
       if (state.pools.kind !== 'binary') throw new Error('binary')
       state = {
         ...state,
-        pools: binary(
-          state.pools.pool.YES * moves[i],
-          state.pools.pool.NO * moves[i]
-        ),
+        pools: binary(state.pools.pool.YES * moves[i], state.pools.pool.NO * moves[i]),
       }
       const before = { a: worth(state, 'a'), b: worth(state, 'b') }
       const plan = run(state, 0.5, 1000 + i)
@@ -326,9 +299,7 @@ describe('LP shares issued as the drizzle puts liquidity in', () => {
     expect(getRowDeployAmount({ amount: 10, pending: 5 })).toBe(2.5)
     expect(getRowDeployAmount({ amount: 10, pending: 2.5 })).toBe(2.5)
     // A hair over a quarter left goes with it; under a quarter, all of it.
-    expect(getRowDeployAmount({ amount: 10, pending: 2.5000000001 })).toBe(
-      2.5000000001
-    )
+    expect(getRowDeployAmount({ amount: 10, pending: 2.5000000001 })).toBe(2.5000000001)
     expect(getRowDeployAmount({ amount: 10, pending: 1 })).toBe(1)
     // Clearly more than a quarter left: a quarter.
     expect(getRowDeployAmount({ amount: 10, pending: 2.6 })).toBe(2.5)
@@ -342,14 +313,7 @@ describe('LP shares issued as the drizzle puts liquidity in', () => {
 
     // Amounts whose quarters don't add back up exactly still end at 0 in
     // four runs, with nothing left in the bucket.
-    for (const amount of [
-      0.1,
-      1 / 3,
-      7.77,
-      0.04,
-      123456.789,
-      0.30000000000000004,
-    ]) {
+    for (const amount of [0.1, 1 / 3, 7.77, 0.04, 123456.789, 0.30000000000000004]) {
       let state: State = {
         pools: binary(1000, 1000),
         buckets: { market: amount, answers: {} },
@@ -364,9 +328,9 @@ describe('LP shares issued as the drizzle puts liquidity in', () => {
       expect(row.pending).toBe(0)
       expect(row.deploys).toHaveLength(4)
       // The parts add back up to the amount, to a few ulps of it.
-      expect(
-        Math.abs(sum(row.deploys!.map((d) => d.amount)) - amount)
-      ).toBeLessThanOrEqual(4 * Number.EPSILON * amount)
+      expect(Math.abs(sum(row.deploys!.map((d) => d.amount)) - amount)).toBeLessThanOrEqual(
+        4 * Number.EPSILON * amount
+      )
       expect(state.buckets.market).toBe(0)
       // A fifth run has nothing to do.
       expect(run(state).amount).toBe(0)
@@ -394,12 +358,7 @@ describe('LP shares issued as the drizzle puts liquidity in', () => {
     const state: State = {
       pools: binary(80, 80),
       buckets: { market: 300, answers: {} },
-      rows: [
-        par('a', 100),
-        add('b', 100, 'b1'),
-        add('c', 40, 'c1'),
-        add('b', 160, 'b2'),
-      ],
+      rows: [par('a', 100), add('b', 100, 'b1'), add('c', 40, 'c1'), add('b', 160, 'b2')],
     }
     const plan = run(state)
     expect(plan.poolValue).toBeCloseTo(80, 9)
@@ -409,8 +368,7 @@ describe('LP shares issued as the drizzle puts liquidity in', () => {
       ['c1', 10],
       ['b2', 40],
     ])
-    for (const row of plan.rows)
-      expect(row.issued / row.amount).toBeCloseTo(100 / 80, 12)
+    for (const row of plan.rows) expect(row.issued / row.amount).toBeCloseTo(100 / 80, 12)
     // All of it goes into the pool in one add.
     expect(plan.amount).toBeCloseTo(75, 12)
     expect(plan.pools).toHaveLength(1)
@@ -451,10 +409,7 @@ describe('LP shares issued as the drizzle puts liquidity in', () => {
     expect(worth(after, 'old')).toBeCloseTo(before.old, 9)
     expect(worth(after, 'b')).toBeCloseTo(10, 9)
     // Joint pending of Ṁ1 or less goes in whole.
-    const small = run(
-      { ...state, buckets: { market: 40.5, answers: {} } },
-      0.25
-    )
+    const small = run({ ...state, buckets: { market: 40.5, answers: {} } }, 0.25)
     expect(small.buckets[0]).toMatchObject({ joint: 0.5, own: 10 })
   })
 
@@ -484,12 +439,7 @@ describe('LP shares issued as the drizzle puts liquidity in', () => {
     const hole: State = {
       pools: binary(100, 100),
       buckets: { market: 40, answers: {} },
-      rows: [
-        par('a', 100, 'a1'),
-        par('b', 50, 'b1'),
-        par('b', -80, 'b2'),
-        add('b', 40, 'b3'),
-      ],
+      rows: [par('a', 100, 'a1'), par('b', 50, 'b1'), par('b', -80, 'b2'), add('b', 40, 'b3')],
     }
     const filled = run(hole)
     expect(filled.adjustments).toEqual([{ userId: 'b', shares: 30 }])
@@ -571,9 +521,7 @@ describe('LP shares issued as the drizzle puts liquidity in', () => {
     const after = apply(state, plan)
     if (after.pools.kind !== 'linked') throw new Error('linked')
     // No price moved, and the pools are worth 25 more.
-    probs(after.pools.answers).forEach((q, i) =>
-      expect(q).toBeCloseTo(before[i], 9)
-    )
+    probs(after.pools.answers).forEach((q, i) => expect(q).toBeCloseTo(before[i], 9))
     expect(valueOf(after) - valueOf(state)).toBeCloseTo(25, 6)
     expect(worth(after, 'b')).toBeCloseTo(20, 6)
     expect(worth(after, 'c')).toBeCloseTo(5, 6)
@@ -653,7 +601,7 @@ describe('what resolution pays the providers with pending liquidity of their own
           poolNo: pool.NO,
           p,
           subsidyPool: subsidy[id] ?? 0,
-        } as Answer)
+        }) as Answer
     )
   const byUser = (payouts: { userId: string; payout: number }[]) =>
     Object.fromEntries(payouts.map((x) => [x.userId, x.payout]))
@@ -680,15 +628,10 @@ describe('what resolution pays the providers with pending liquidity of their own
     expect(sum(Object.values(yes))).toBeCloseTo(700 + 100, 9)
     expect(sum(Object.values(no))).toBeCloseTo(300 + 100, 9)
     // A resolution to a probability, the same way.
-    const mkt = byUser(
-      getLiquidityPoolProbPayouts(contract, { YES: 0.25, NO: 0.75 }, rows)
-    )
+    const mkt = byUser(getLiquidityPoolProbPayouts(contract, { YES: 0.25, NO: 0.75 }, rows))
     expect(mkt.b).toBe(50)
     expect(mkt.c).toBe(20)
-    expect(sum(Object.values(mkt))).toBeCloseTo(
-      0.25 * 700 + 0.75 * 300 + 100,
-      9
-    )
+    expect(sum(Object.values(mkt))).toBeCloseTo(0.25 * 700 + 0.75 * 300 + 100, 9)
     // A provider with shares and pending of their own gets both.
     const both = [par('a', 400), { ...add('b', 60), shares: 100, pending: 20 }]
     const paid = byUser(getLiquidityPoolPayouts(contract, 'YES', both))
@@ -708,9 +651,7 @@ describe('what resolution pays the providers with pending liquidity of their own
       expect(paid.b).toBeCloseTo(15, 12)
       expect(paid.c).toBeCloseTo(10, 12)
       expect(paid.a).toBeCloseTo(contract.pool[outcome], 9)
-      expect(sum(Object.values(paid))).toBeLessThanOrEqual(
-        contract.pool[outcome] + 25 + 1e-9
-      )
+      expect(sum(Object.values(paid))).toBeLessThanOrEqual(contract.pool[outcome] + 25 + 1e-9)
     }
     // An emptied bucket: the rows' pending pays nothing.
     const empty = { ...contract, subsidyPool: 0 } as unknown as CPMMContract
@@ -737,9 +678,7 @@ describe('what resolution pays the providers with pending liquidity of their own
       { a2: 1 },
       { a0: 0.5, a1: 0.25, a2: 0.25 },
     ] as { [id: string]: number }[]) {
-      const paid = byUser(
-        getMultiLiquidityPoolPayouts(answers, resolutions, rows, 80 + 33)
-      )
+      const paid = byUser(getMultiLiquidityPoolPayouts(answers, resolutions, rows, 80 + 33))
       const poolPayout = sum(
         answers.map((a) => {
           const w = resolutions[a.id] ?? 0
@@ -798,9 +737,7 @@ describe('the review of cbf5b5cd4', () => {
     const parts: number[] = []
     for (let i = 0; i < 4; i++) {
       const plan = run(state)
-      expect(plan.buckets.find((b) => b.answerId === 'a')?.waits).toBe(
-        undefined
-      )
+      expect(plan.buckets.find((b) => b.answerId === 'a')?.waits).toBe(undefined)
       parts.push(plan.amount)
       state = apply(state, plan)
     }
@@ -811,25 +748,17 @@ describe('the review of cbf5b5cd4', () => {
 
   it('takes quarters of what an add puts in, where its row says less than its amount', () => {
     // Brought down to half, nothing in yet: quarters of the half.
-    expect(
-      getRowDeployAmount({ amount: 6110, pending: 3055, deployed: 0 })
-    ).toBe(763.75)
+    expect(getRowDeployAmount({ amount: 6110, pending: 3055, deployed: 0 })).toBe(763.75)
     // A row whose pending and parts in make up its amount: quarters of it.
-    expect(getRowDeployAmount({ amount: 100, pending: 75, deployed: 25 })).toBe(
-      25
-    )
-    expect(getRowDeployAmount({ amount: 100, pending: 100, deployed: 0 })).toBe(
-      25
-    )
+    expect(getRowDeployAmount({ amount: 100, pending: 75, deployed: 25 })).toBe(25)
+    expect(getRowDeployAmount({ amount: 100, pending: 100, deployed: 0 })).toBe(25)
   })
 })
 
 describe('the review of 575ccaa97', () => {
   it('takes quarters of what is there however little less it is than the amount (the GPT reviewer: 2,500,000 three times)', () => {
     // A Ṁ10,000,000 add backed by Ṁ9,999,999.99 of its bucket.
-    expect(
-      getRowDeployAmount({ amount: 1e7, pending: 9999999.99, deployed: 0 })
-    ).toBe(2499999.9975)
+    expect(getRowDeployAmount({ amount: 1e7, pending: 9999999.99, deployed: 0 })).toBe(2499999.9975)
     let state: State = {
       pools: binary(1e7, 1e7),
       buckets: { market: 9999999.99, answers: {} },

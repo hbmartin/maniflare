@@ -20,9 +20,7 @@ export function binarySearch(
     // and walk min up to a corner — returning a plausible-looking wrong answer.
     // A NaN objective is always a caller bug: fail fast instead.
     if (isNaN(comparison)) {
-      throw new Error(
-        BINARY_SEARCH_NAN_ERROR + ' at ' + JSON.stringify({ min, max, mid, i })
-      )
+      throw new Error(BINARY_SEARCH_NAN_ERROR + ' at ' + JSON.stringify({ min, max, mid, i }))
     }
     if (comparison === 0) break
     else if (comparison > 0) {
@@ -37,8 +35,7 @@ export function binarySearch(
     }
     if (i > 100000) {
       throw new Error(
-        'Binary search exceeded max iterations' +
-          JSON.stringify({ min, max, mid, i }, null, 2)
+        'Binary search exceeded max iterations' + JSON.stringify({ min, max, mid, i }, null, 2)
       )
     }
   }
@@ -62,9 +59,7 @@ export function findRoot(
   const evaluate = (x: number) => {
     const value = comparator(x)
     if (isNaN(value))
-      throw new Error(
-        BINARY_SEARCH_NAN_ERROR + ' at ' + JSON.stringify({ min, max, x })
-      )
+      throw new Error(BINARY_SEARCH_NAN_ERROR + ' at ' + JSON.stringify({ min, max, x }))
     return value
   }
   let [lo, flo] = [min, evaluate(min)]

@@ -43,9 +43,7 @@ test('shows a way on when a page throws, and recovers', () => {
 
   // Try again renders the page again.
   broken = false
-  const retry = [...host.querySelectorAll('button')].find(
-    (b) => b.textContent === 'Try again'
-  )
+  const retry = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Try again')
   act(() => retry!.dispatchEvent(new MouseEvent('click', { bubbles: true })))
   assert.equal(host.textContent, 'The page')
 

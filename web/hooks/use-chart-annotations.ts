@@ -12,13 +12,10 @@ export const useAnnotateChartTools = (
   initialChartAnnotations: ChartAnnotation[]
 ) => {
   const [pointerMode, setPointerMode] = useState<PointerMode>('zoom')
-  const [hoveredAnnotation, setHoveredAnnotation] = useState<number | null>(
-    null
-  )
+  const [hoveredAnnotation, setHoveredAnnotation] = useState<number | null>(null)
   const user = useUser()
-  const [chartAnnotations, setChartAnnotations] = useState<ChartAnnotation[]>(
-    initialChartAnnotations
-  )
+  const [chartAnnotations, setChartAnnotations] =
+    useState<ChartAnnotation[]>(initialChartAnnotations)
 
   const updateHoveredAnnotation = async (hoveredAnnotation: number | null) => {
     if (pointerMode === 'annotate') return
@@ -45,8 +42,7 @@ export const useAnnotateChartTools = (
     },
   })
 
-  const enableAdd =
-    user && (user.id === contract.creatorId || isAdminOrMod(user))
+  const enableAdd = user && (user.id === contract.creatorId || isAdminOrMod(user))
   // Can only annotate because the user is a mod or admin
   const addIsModAction = !!enableAdd && user?.id !== contract.creatorId
 

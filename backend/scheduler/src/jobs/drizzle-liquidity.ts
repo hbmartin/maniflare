@@ -96,13 +96,9 @@ export const drizzleLiquidity = async () => {
     } catch (e) {
       if (failedMarkets[answer.contractId]) continue
       failedMarkets[answer.contractId] = true
-      log.error(
-        `drizzleAnswer failed for ${answer.id} of ${answer.contractId}`,
-        { e }
-      )
+      log.error(`drizzleAnswer failed for ${answer.id} of ${answer.contractId}`, { e })
     }
   }
 
-  if (waiting > 0)
-    log('left', waiting, 'markets and answers pending until prices settle')
+  if (waiting > 0) log('left', waiting, 'markets and answers pending until prices settle')
 }

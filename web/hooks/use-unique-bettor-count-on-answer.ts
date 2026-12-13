@@ -2,15 +2,11 @@ import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-i
 import { useEffect } from 'react'
 import { api } from 'web/lib/api/api'
 
-export const useUniqueBettorCountOnAnswer = (
-  contractId: string,
-  answerId: string | undefined
-) => {
-  const [uniqueAnswerBettorCount, setUniqueAnswerBettorCount] =
-    usePersistentInMemoryState<number>(
-      0,
-      'uniqueAnswerBettorCount-' + contractId + '-' + answerId
-    )
+export const useUniqueBettorCountOnAnswer = (contractId: string, answerId: string | undefined) => {
+  const [uniqueAnswerBettorCount, setUniqueAnswerBettorCount] = usePersistentInMemoryState<number>(
+    0,
+    'uniqueAnswerBettorCount-' + contractId + '-' + answerId
+  )
   useEffect(() => {
     if (answerId)
       api('market/:id/position-counts', { id: contractId }).then((counts) =>

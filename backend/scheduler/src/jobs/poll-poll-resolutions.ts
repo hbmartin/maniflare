@@ -6,10 +6,7 @@ import { NOW_MS } from 'shared/db/sql'
 import { bulkInsertNotifications } from 'shared/supabase/notifications'
 import { log } from 'shared/utils'
 import { broadcastUpdatedContract } from 'shared/websockets/helpers'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 
 type ClosedPollSnapshot = {
   data: PollContract
@@ -27,16 +24,13 @@ export async function pollPollResolutions() {
 
   // Each poll commits on its own, so one that fails doesn't stop the rest.
   // It stays unresolved and the next run tries it again.
-  const results = await Promise.allSettled(
-    closedPolls.map((poll) => resolveClosedPoll(pg, poll))
-  )
+  const results = await Promise.allSettled(closedPolls.map((poll) => resolveClosedPoll(pg, poll)))
   const failures = results.flatMap((result, i) =>
     result.status === 'rejected'
       ? [{ id: closedPolls[i].data.id, err: result.reason as unknown }]
       : []
   )
-  for (const { id, err } of failures)
-    log.error(`Couldn't resolve poll ${id}`, { err })
+  for (const { id, err } of failures) log.error(`Couldn't resolve poll ${id}`, { err })
   if (failures.length)
     throw new AggregateError(
       failures.map(({ err }) => err),
@@ -50,9 +44,7 @@ export async function resolveClosedPoll(
 ) {
   const { id, options, visibility, pollType = 'single' } = poll
   const winnerIds =
-    pollType === 'ranked-choice'
-      ? await getMinimaxWinners(pg, id, options)
-      : getMaxVoteIds(options)
+    pollType === 'ranked-choice' ? await getMinimaxWinners(pg, id, options) : getMaxVoteIds(options)
   const update = {
     resolutionTime: Date.now(),
     resolutions: winnerIds,
@@ -79,13 +71,8 @@ export async function resolveClosedPoll(
          )`,
         [id, close_time, unique_bettor_count]
       )
-      await tx.none(
-        `update contracts set data = json_patch(data, $2) where id = $1`,
-        [id, update]
-      )
-      tx.afterCommit(() =>
-        broadcastUpdatedContract(visibility, { id, ...update })
-      )
+      await tx.none(`update contracts set data = json_patch(data, $2) where id = $1`, [id, update])
+      tx.afterCommit(() => broadcastUpdatedContract(visibility, { id, ...update }))
       await bulkInsertNotifications(notifications, tx)
     })
   } catch (err) {
@@ -153,11 +140,7 @@ async function getMinimaxWinners(
         // If neither ranked, no preference
         if (rankA !== undefined && rankB === undefined) {
           pairwise.get(a)!.set(b, pairwise.get(a)!.get(b)! + 1)
-        } else if (
-          rankA !== undefined &&
-          rankB !== undefined &&
-          rankA < rankB
-        ) {
+        } else if (rankA !== undefined && rankB !== undefined && rankA < rankB) {
           pairwise.get(a)!.set(b, pairwise.get(a)!.get(b)! + 1)
         }
       }
@@ -200,7 +183,7 @@ async function getMinimaxWinners(
 }
 
 // Get options with highest vote count (for single and multi-select)
-export function getMaxVoteIds(arr: PollOption[]): string[] {
+function getMaxVoteIds(arr: PollOption[]): string[] {
   const result = arr.reduce<{ maxVotes: number; maxVoteIds: string[] }>(
     (acc, item) => {
       if (item.votes > acc.maxVotes) {

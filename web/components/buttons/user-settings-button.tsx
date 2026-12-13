@@ -10,10 +10,7 @@ import { Button } from 'web/components/buttons/button'
 import { SimpleCopyTextButton } from 'web/components/buttons/copy-link-button'
 import { Col } from 'web/components/layout/col'
 import { Modal } from 'web/components/layout/modal'
-import {
-  QueryUncontrolledTabs,
-  useTabQueryState,
-} from 'web/components/layout/tabs'
+import { QueryUncontrolledTabs, useTabQueryState } from 'web/components/layout/tabs'
 import { BlockUser } from 'web/components/profile/block-user'
 import { useAdmin, useTrusted } from 'web/hooks/use-admin'
 import { usePrivateUser } from 'web/hooks/use-user'
@@ -23,11 +20,7 @@ import { EditProfile } from '../profile/edit-profile'
 import { AccountSettings } from '../profile/settings'
 import SuperBanControl from '../SuperBanControl'
 import { BanModal } from '../moderation/ban-modal'
-import {
-  MOD_ACTION_TEXT_CLASS,
-  ModActionBadge,
-  ModActionTag,
-} from '../moderation/mod-action'
+import { MOD_ACTION_TEXT_CLASS, ModActionBadge, ModActionTag } from '../moderation/mod-action'
 import { api } from 'web/lib/api/api'
 
 export function UserSettingButton(props: { user: User }) {
@@ -49,14 +42,10 @@ export function UserSettingButton(props: { user: User }) {
     const selected = tab?.toLowerCase()
     if (
       viewerId &&
-      (selected === 'edit profile' ||
-        selected === 'account settings' ||
-        selected === 'block')
+      (selected === 'edit profile' || selected === 'account settings' || selected === 'block')
     ) {
       setIsModalOpen(true)
-      setTabIndex(
-        selected === 'account settings' && viewerId === userId ? 1 : 0
-      )
+      setTabIndex(selected === 'account settings' && viewerId === userId ? 1 : 0)
     }
   }, [tab, viewerId, userId])
 
@@ -90,15 +79,9 @@ export function UserSettingButton(props: { user: User }) {
         onClick={() => setIsModalOpen(true)}
       >
         {isYou ? (
-          <CogIcon
-            className={clsx('h-5 w-5 flex-shrink-0')}
-            aria-hidden="true"
-          />
+          <CogIcon className={clsx('h-5 w-5 flex-shrink-0')} aria-hidden="true" />
         ) : (
-          <DotsHorizontalIcon
-            className={clsx('h-5 w-5 flex-shrink-0')}
-            aria-hidden="true"
-          />
+          <DotsHorizontalIcon className={clsx('h-5 w-5 flex-shrink-0')} aria-hidden="true" />
         )}
       </Button>
       <Modal open={isModalOpen} setOpen={setIsModalOpen} size="md">
@@ -116,20 +99,14 @@ export function UserSettingButton(props: { user: User }) {
                     <Button
                       color="purple"
                       size="xs"
-                      onClick={() =>
-                        router.push(`/admin/user-info?userId=${userId}`)
-                      }
+                      onClick={() => router.push(`/admin/user-info?userId=${userId}`)}
                     >
                       <ModActionBadge admin className="mr-1" />
                       Manage Account
                     </Button>
                   )}
                   <SuperBanControl userId={userId} />
-                  <Button
-                    color="purple"
-                    size="xs"
-                    onClick={() => setShowBanModal(true)}
-                  >
+                  <Button color="purple" size="xs" onClick={() => setShowBanModal(true)}>
                     <ModActionBadge className="mr-1" />
                     Manage Bans
                   </Button>
@@ -150,9 +127,7 @@ export function UserSettingButton(props: { user: User }) {
                           userId,
                           isBot: !user.isBot,
                         })
-                        toast.success(
-                          user.isBot ? 'Bot status removed' : 'Marked as bot'
-                        )
+                        toast.success(user.isBot ? 'Bot status removed' : 'Marked as bot')
                         router.reload()
                       } catch (e: any) {
                         toast.error(e.message ?? 'Failed to update bot status')
@@ -190,20 +165,11 @@ export function UserSettingButton(props: { user: User }) {
                   ? [
                       {
                         title: 'Edit Profile',
-                        content: (
-                          <EditProfile
-                            auth={{ user, privateUser: currentPrivateUser }}
-                          />
-                        ),
+                        content: <EditProfile auth={{ user, privateUser: currentPrivateUser }} />,
                       },
                       {
                         title: 'Account Settings',
-                        content: (
-                          <AccountSettings
-                            user={user}
-                            privateUser={currentPrivateUser}
-                          />
-                        ),
+                        content: <AccountSettings user={user} privateUser={currentPrivateUser} />,
                       },
                     ]
                   : [
@@ -221,12 +187,7 @@ export function UserSettingButton(props: { user: User }) {
                 isAdmin && {
                   title: 'Admin',
                   titleElement: (
-                    <span
-                      className={clsx(
-                        'inline-flex items-center gap-1',
-                        MOD_ACTION_TEXT_CLASS
-                      )}
-                    >
+                    <span className={clsx('inline-flex items-center gap-1', MOD_ACTION_TEXT_CLASS)}>
                       <ModActionBadge admin />
                       Admin
                     </span>

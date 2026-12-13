@@ -73,10 +73,7 @@ function checkFixture(launcher, nodeArgs = []) {
 const bundleOutput = (dir) =>
   readdirSync(dir).filter((name) => name.startsWith('maniflare-bundle-'))
 
-function runCheck(
-  launcher,
-  { preload, exhaustFiles, retainOutput, timeout } = {}
-) {
+function runCheck(launcher, { preload, exhaustFiles, retainOutput, timeout } = {}) {
   const { dir, env } = checkFixture(launcher)
   const args = ['check-bundle.mjs']
   if (preload) {
@@ -143,16 +140,12 @@ for (const launcherExits of [false, true]) {
       `
       const aborts = []
       const start = performance.now()
-      const result = await runBundleProcess(
-        process.execPath,
-        ['-e', launcher],
-        {
-          timeoutMs: 1500,
-          maxOutputBytes: 1024,
-          graceMs: 500,
-          onAbort: (reason) => aborts.push(reason),
-        }
-      )
+      const result = await runBundleProcess(process.execPath, ['-e', launcher], {
+        timeoutMs: 1500,
+        maxOutputBytes: 1024,
+        graceMs: 500,
+        onAbort: (reason) => aborts.push(reason),
+      })
 
       // The descendant holds the output pipes open for five seconds if it
       // survives. A clean close before then proves the group was stopped.
@@ -192,11 +185,11 @@ for (const launcherExits of [true, false]) {
         ${launcherExits ? 'child.unref()' : ''}
       `
       const start = performance.now()
-      const result = await runBundleProcess(
-        process.execPath,
-        ['-e', launcher],
-        { timeoutMs: 1500, maxOutputBytes: 1024, graceMs: 5000 }
-      )
+      const result = await runBundleProcess(process.execPath, ['-e', launcher], {
+        timeoutMs: 1500,
+        maxOutputBytes: 1024,
+        graceMs: 5000,
+      })
 
       // SIGKILL would come only after the five-second grace period.
       assert.ok(performance.now() - start < 4500)
@@ -242,9 +235,7 @@ test('keeps escalation armed after the launcher and its pipes close', async () =
       process.exit(0)
     })
     writeFileSync(process.argv[3], String(process.pid))
-    spawn(process.execPath, ['-e', ${JSON.stringify(
-      descendant
-    )}, ...process.argv.slice(1, 3)],
+    spawn(process.execPath, ['-e', ${JSON.stringify(descendant)}, ...process.argv.slice(1, 3)],
       { stdio: 'ignore' }).unref()
     setTimeout(() => {}, 5000)
   `
@@ -293,9 +284,7 @@ test('stops processes left running after the launcher finishes', async () => {
     const { existsSync, writeFileSync } = require('node:fs')
     const [readyFile, stoppedFile, pgidFile] = process.argv.slice(1)
     writeFileSync(pgidFile, String(process.pid))
-    spawn(process.execPath, ['-e', ${JSON.stringify(
-      descendant
-    )}, readyFile, stoppedFile],
+    spawn(process.execPath, ['-e', ${JSON.stringify(descendant)}, readyFile, stoppedFile],
       { stdio: 'ignore' }).unref()
     const wait = setInterval(() => {
       if (existsSync(readyFile)) clearInterval(wait)
@@ -349,11 +338,11 @@ test('blames only the latest failure to signal the group', async () => {
   }
   let result
   try {
-    result = await runBundleProcess(
-      process.execPath,
-      ['-e', launcher, holderPidFile],
-      { timeoutMs: 1500, maxOutputBytes: 1024, graceMs: 200 }
-    )
+    result = await runBundleProcess(process.execPath, ['-e', launcher, holderPidFile], {
+      timeoutMs: 1500,
+      maxOutputBytes: 1024,
+      graceMs: 200,
+    })
   } finally {
     process.kill = kill
   }
@@ -394,10 +383,7 @@ test('lets the group clean up after SIGTERM before killing it', async () => {
 test('limits each output stream on its own', async () => {
   const result = await runBundleProcess(
     process.execPath,
-    [
-      '-e',
-      `process.stdout.write('o'.repeat(900)); process.stderr.write('e'.repeat(900))`,
-    ],
+    ['-e', `process.stdout.write('o'.repeat(900)); process.stderr.write('e'.repeat(900))`],
     { timeoutMs: 5000, maxOutputBytes: 1024, graceMs: 500 }
   )
 
@@ -462,9 +448,7 @@ test('stops the group when its caller crashes', async () => {
       { timeoutMs: 60000, maxOutputBytes: 1024, graceMs: 1000 }
     )
     setInterval(() => {
-      if (existsSync(${JSON.stringify(
-        pidFile
-      )})) throw new Error('caller crashed')
+      if (existsSync(${JSON.stringify(pidFile)})) throw new Error('caller crashed')
     }, 10)
   `
   const result = spawnSync(
@@ -490,8 +474,7 @@ test('treats a group whose members have all exited as gone', () => {
   const procDir = tempDir()
   const addProcess = (pid, stat) => {
     mkdirSync(join(procDir, pid))
-    if (stat)
-      writeFileSync(join(procDir, pid, 'stat'), `${pid} ${stat} 0 0 0\n`)
+    if (stat) writeFileSync(join(procDir, pid, 'stat'), `${pid} ${stat} 0 0 0\n`)
   }
   addProcess('10', '(esbuild) Z 1 20')
   addProcess('11', '(a) b) Z 1 20')
@@ -529,10 +512,7 @@ for (const [signal, status] of [
     )
 
     assert.equal(result.status, status)
-    assert.equal(
-      result.stderr.trim(),
-      `Bundle check interrupted by ${signal}.\n\ndescendant ready`
-    )
+    assert.equal(result.stderr.trim(), `Bundle check interrupted by ${signal}.\n\ndescendant ready`)
   })
 }
 
@@ -563,9 +543,7 @@ test('gives Wrangler time to clean up through pnpm after repeated SIGINT', async
   writeFileSync(
     join(dir, 'record-exit.cjs'),
     `process.on('exit', (status) =>
-      require('node:fs').writeFileSync(${JSON.stringify(
-        exitStatus
-      )}, String(status))
+      require('node:fs').writeFileSync(${JSON.stringify(exitStatus)}, String(status))
     )`
   )
   const child = spawn('pnpm', ['run', 'check:bundle'], {
@@ -582,8 +560,7 @@ test('gives Wrangler time to clean up through pnpm after repeated SIGINT', async
   child.stderr.setEncoding('utf8').on('data', (chunk) => (stderr += chunk))
 
   onTestFinished(async () => {
-    if (child.exitCode !== null || child.signalCode !== null || !child.pid)
-      return
+    if (child.exitCode !== null || child.signalCode !== null || !child.pid) return
     try {
       process.kill(-child.pid, 'SIGTERM')
     } catch (error) {
@@ -601,11 +578,7 @@ test('gives Wrangler time to clean up through pnpm after repeated SIGINT', async
   // pnpm's shell can report a different status after receiving two signals.
   assert.notEqual(status, 0, stderr)
   assert.equal(readFileSync(exitStatus, 'utf8'), '130')
-  assert.equal(
-    stderr.match(/Bundle check interrupted by SIGINT\./g)?.length,
-    1,
-    stderr
-  )
+  assert.equal(stderr.match(/Bundle check interrupted by SIGINT\./g)?.length, 1, stderr)
   assert.match(stderr, /Wrangler cleaned up/)
   assert.equal(existsSync(join(dir, 'wrangler-tmp')), false)
   assert.deepEqual(bundleOutput(dir), [])
@@ -705,15 +678,10 @@ for (const interrupted of [true, false]) {
 }
 
 test("reports the command's nonzero status and keeps its output", () => {
-  const result = runCheck(
-    `console.error('Command "wrangler" not found'); process.exitCode = 254`
-  )
+  const result = runCheck(`console.error('Command "wrangler" not found'); process.exitCode = 254`)
 
   assert.equal(result.status, 254)
-  assert.match(
-    result.stderr,
-    /^The command `wrangler deploy --dry-run` exited with status 254\./
-  )
+  assert.match(result.stderr, /^The command `wrangler deploy --dry-run` exited with status 254\./)
   assert.match(result.stderr, /Command "wrangler" not found/)
 })
 
@@ -728,9 +696,7 @@ test('reports a signal that terminates the command', () => {
 })
 
 test('accepts ANSI-colored size output at the gzip limit', () => {
-  const result = runCheck(
-    `console.log('\x1b[32mTotal Upload: 12345 KiB / gzip: 8192 KiB\x1b[0m')`
-  )
+  const result = runCheck(`console.log('\x1b[32mTotal Upload: 12345 KiB / gzip: 8192 KiB\x1b[0m')`)
 
   assert.equal(result.status, 0)
   assert.match(result.stdout, /8192 KiB gzipped \(budget 8192 KiB\)/)

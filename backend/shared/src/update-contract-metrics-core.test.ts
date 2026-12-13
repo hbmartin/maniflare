@@ -56,10 +56,7 @@ vi.mock('./supabase/utils', () => ({
   },
 }))
 vi.mock('./supabase/answers', () => ({
-  bulkUpdateAnswers: async (
-    _pg: unknown,
-    updates: { id: string; probChanges: ProbChanges }[]
-  ) => {
+  bulkUpdateAnswers: async (_pg: unknown, updates: { id: string; probChanges: ProbChanges }[]) => {
     mockState.answerUpdates.push(...updates)
   },
 }))

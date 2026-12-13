@@ -1,4 +1,4 @@
-import { Group, GroupRole, PrivacyStatusType } from 'common/group'
+import { Group } from 'common/group'
 import { User } from 'common/user'
 import { useState } from 'react'
 import { useGroupRoleInfo } from 'web/hooks/use-groups'
@@ -10,24 +10,20 @@ import {
   PlusCircleIcon,
   TrashIcon,
 } from '@heroicons/react/solid'
-import DropdownMenu, {
-  DropdownItem,
-} from 'web/components/widgets/dropdown-menu'
+import DropdownMenu, { DropdownItem } from 'web/components/widgets/dropdown-menu'
 import clsx from 'clsx'
 import { Modal } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
 import { EditableTopicName } from 'web/components/topics/editable-topic-name'
 import router from 'next/router'
-import {
-  AddContractToGroupModal,
-  AddContractToGroupPermissionType,
-} from 'web/components/topics/add-contract-to-group-modal'
+import { AddContractToGroupModal } from 'web/components/topics/add-contract-to-group-modal'
+
 import { BiSolidVolumeMute } from 'react-icons/bi'
 import { usePrivateUser } from 'web/hooks/use-user'
 import { blockGroup, unBlockGroup } from 'web/components/topics/topic-dropdown'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { DeleteTopicModal } from './delete-topic-modal'
-import { JSONEmpty } from 'web/components/contract/contract-description'
+import { JSONEmpty } from 'web/lib/util/rich-text'
 
 export function TopicOptions(props: {
   group: Group
@@ -42,11 +38,7 @@ export function TopicOptions(props: {
   const [editingName, setEditingName] = useState(false)
   const [showAddContract, setShowAddContract] = useState(false)
   const [showDelete, setShowDelete] = useState(false)
-  const {
-    role: userRole,
-    topicRole,
-    isSiteMod,
-  } = useGroupRoleInfo(group.id, user)
+  const { role: userRole, topicRole, isSiteMod } = useGroupRoleInfo(group.id, user)
   // Site mods get topic admin powers on every topic
   const modAction = isSiteMod && topicRole !== 'admin'
   const isMobile = useIsMobile()
@@ -75,9 +67,7 @@ export function TopicOptions(props: {
       },
     !isMember &&
       privateUser && {
-        name: privateUser.blockedGroupSlugs?.includes(group.slug)
-          ? 'Unblock topic'
-          : 'Block topic',
+        name: privateUser.blockedGroupSlugs?.includes(group.slug) ? 'Unblock topic' : 'Block topic',
         icon: <BiSolidVolumeMute className="h-5 w-5" />,
         onClick: () =>
           privateUser.blockedGroupSlugs?.includes(group.slug)
@@ -86,11 +76,7 @@ export function TopicOptions(props: {
       },
     userRole === 'admin' && {
       name: 'Delete',
-      icon: (
-        <TrashIcon
-          className={clsx('h-5 w-5', !modAction && 'text-scarlet-500')}
-        />
-      ),
+      icon: <TrashIcon className={clsx('h-5 w-5', !modAction && 'text-scarlet-500')} />,
       onClick: () => setShowDelete(true),
       modAction,
     }
@@ -128,26 +114,7 @@ export function TopicOptions(props: {
           user={user}
         />
       )}
-      <DeleteTopicModal
-        group={group}
-        open={showDelete}
-        setOpen={setShowDelete}
-      />
+      <DeleteTopicModal group={group} open={showDelete} setOpen={setShowDelete} />
     </>
   )
-}
-
-export function getAddContractToGroupPermission(
-  privacyStatus: PrivacyStatusType,
-  userRole: GroupRole | null | undefined,
-  isCreator?: boolean
-): AddContractToGroupPermissionType {
-  if (userRole === 'admin' || userRole === 'moderator' || isCreator) {
-    return 'any'
-  }
-  if (privacyStatus == 'public') {
-    return 'new'
-  }
-
-  return 'none'
 }

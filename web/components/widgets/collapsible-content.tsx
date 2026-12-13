@@ -6,10 +6,8 @@ import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import { Row } from '../layout/row'
 import { Content } from './editor'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
-import { Col } from 'web/components/layout/col'
-
-export const LINE_HEIGHT = 26 // line height is 26px
-export const SHOW_COLLAPSE_TRESHOLD = 180
+import { Col } from 'web/components/layout/col' // line height is 26px
+const SHOW_COLLAPSE_TRESHOLD = 180
 
 export function ShowMoreLessButton(props: {
   onClick?: MouseEventHandler<any> | undefined
@@ -35,9 +33,7 @@ export function ShowMoreLessButton(props: {
         ) : (
           <ChevronUpIcon className="h-4 w-4" />
         )}
-        {isCollapsed
-          ? `Show ${howManyMoreText}more ${moreWhat}`
-          : `Show less ${moreWhat}`}
+        {isCollapsed ? `Show ${howManyMoreText}more ${moreWhat}` : `Show less ${moreWhat}`}
       </Row>
     </button>
   )
@@ -60,8 +56,7 @@ export function CollapsibleContent(props: {
     hideCollapse,
     showMorePlacement = 'top',
   } = props
-  const [shouldAllowCollapseOfContent, setShouldAllowCollapseOfContent] =
-    useState(false)
+  const [shouldAllowCollapseOfContent, setShouldAllowCollapseOfContent] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
 
   useSafeLayoutEffect(() => {
@@ -97,8 +92,7 @@ function ActuallyCollapsibleContent(props: {
   mediaSize: 'sm' | 'md' | 'lg'
   defaultCollapse?: boolean
 }) {
-  const { content, mediaSize, stateKey, defaultCollapse, showMorePlacement } =
-    props
+  const { content, mediaSize, stateKey, defaultCollapse, showMorePlacement } = props
   const [isCollapsed, setCollapsed] = usePersistentLocalState<boolean>(
     defaultCollapse ?? false,
     stateKey

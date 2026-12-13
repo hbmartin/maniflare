@@ -1,10 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { Page } from 'web/components/layout/page'
-import {
-  NewQuestionParams,
-  NewContractPanel,
-} from 'web/components/new-contract/new-contract-panel'
+import { NewQuestionParams, NewContractPanel } from 'web/components/new-contract/new-contract-panel'
 import { Title } from 'web/components/widgets/title'
 import { useDefinedSearchParams } from 'web/hooks/use-defined-search-params'
 import { useUser } from 'web/hooks/use-user'

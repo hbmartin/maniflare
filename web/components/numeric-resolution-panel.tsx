@@ -11,9 +11,7 @@ import { AmountInput } from './widgets/amount-input'
 import { ResolutionExplainer, ResolveHeader } from './resolution-panel'
 import { useUser } from 'web/hooks/use-user'
 
-function getNumericResolveButtonColor(
-  outcomeMode: 'NUMBER' | 'CANCEL' | undefined
-) {
+function getNumericResolveButtonColor(outcomeMode: 'NUMBER' | 'CANCEL' | undefined) {
   return outcomeMode === 'CANCEL' ? 'yellow' : 'indigo'
 }
 
@@ -44,8 +42,7 @@ export function NumericResolutionPanel(props: {
 
     const boundedValue = Math.max(Math.min(max, value ?? 0), min)
 
-    const probabilityInt =
-      100 * getPseudoProbability(boundedValue, min, max, contract.isLogScale)
+    const probabilityInt = 100 * getPseudoProbability(boundedValue, min, max, contract.isLogScale)
 
     const outcome = outcomeMode === 'CANCEL' ? 'CANCEL' : 'MKT'
 
@@ -62,13 +59,9 @@ export function NumericResolutionPanel(props: {
         // Check for serialization errors and display friendly message
         if (
           message.toLowerCase().includes('could not serialize access') ||
-          message
-            .toLowerCase()
-            .includes('serialize access due to read/write dependencies')
+          message.toLowerCase().includes('serialize access due to read/write dependencies')
         ) {
-          setError(
-            'The server is busy. Please try resolving again in a moment.'
-          )
+          setError('The server is busy. Please try resolving again in a moment.')
         } else {
           setError(message)
         }
@@ -77,13 +70,9 @@ export function NumericResolutionPanel(props: {
         const errorMessage = String(e)
         if (
           errorMessage.toLowerCase().includes('could not serialize access') ||
-          errorMessage
-            .toLowerCase()
-            .includes('serialize access due to read/write dependencies')
+          errorMessage.toLowerCase().includes('serialize access due to read/write dependencies')
         ) {
-          setError(
-            'The server is busy. Please try resolving again in a moment.'
-          )
+          setError('The server is busy. Please try resolving again in a moment.')
         } else {
           console.error(e)
           setError('Error resolving market')
@@ -95,8 +84,7 @@ export function NumericResolutionPanel(props: {
     onClose()
   }
   const buttonDisabled =
-    outcomeMode === undefined ||
-    (value === undefined && outcomeMode !== 'CANCEL')
+    outcomeMode === undefined || (value === undefined && outcomeMode !== 'CANCEL')
 
   return (
     <>
@@ -118,8 +106,7 @@ export function NumericResolutionPanel(props: {
               <>Cancel all trades and return mana back to {BETTORS}.</>
             ) : outcomeMode === 'NUMBER' ? (
               <>
-                Pay out {BETTORS} who brought the market closer to the correct
-                value.
+                Pay out {BETTORS} who brought the market closer to the correct value.
                 <AmountInput
                   amount={value}
                   onChangeAmount={setValue}

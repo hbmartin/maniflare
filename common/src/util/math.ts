@@ -1,11 +1,4 @@
-import { sortBy, sum } from 'lodash'
-
-export const logInterpolation = (min: number, max: number, value: number) => {
-  if (value <= min) return 0
-  if (value >= max) return 1
-
-  return Math.log(value - min + 1) / Math.log(max - min + 1)
-}
+import { sum } from 'lodash'
 
 export const logit = (x: number) => Math.log(x / (1 - x))
 
@@ -13,31 +6,6 @@ export const logit = (x: number) => Math.log(x / (1 - x))
 // without rounding the probability to 0 or 1 on the way.
 export const logSigmoid = (x: number) =>
   x >= 0 ? -Math.log1p(Math.exp(-x)) : x - Math.log1p(Math.exp(x))
-
-export function median(xs: number[]) {
-  if (xs.length === 0) return NaN
-
-  const sorted = sortBy(xs, (x) => x)
-  const mid = Math.floor(sorted.length / 2)
-  if (sorted.length % 2 === 0) {
-    return (sorted[mid - 1] + sorted[mid]) / 2
-  }
-  return sorted[mid]
-}
-
-export function average(xs: number[]) {
-  return xs.length === 0 ? 0 : sum(xs) / xs.length
-}
-
-export function sumOfSquaredError(xs: number[]) {
-  const mean = average(xs)
-  let total = 0
-  for (const x of xs) {
-    const error = x - mean
-    total += error * error
-  }
-  return total
-}
 
 export const EPSILON = 0.00000001
 
@@ -107,10 +75,7 @@ export function exactSum(values: number[]) {
   }
   // Round half to even across the partials still below, as math.fsum does,
   // so that the result doesn't depend on how they were split.
-  if (
-    n > 0 &&
-    ((lo < 0 && partials[n - 1] < 0) || (lo > 0 && partials[n - 1] > 0))
-  ) {
+  if (n > 0 && ((lo < 0 && partials[n - 1] < 0) || (lo > 0 && partials[n - 1] > 0))) {
     const y = lo * 2
     const x = hi + y
     if (y === x - hi) hi = x
@@ -155,8 +120,7 @@ export function exactDecimalSum(values: number[]) {
     const shift = power - lowest
     for (let k = 0; k < digits.length; k++) {
       const i = shift + digits.length - 1 - k
-      columns[i] =
-        (columns[i] ?? 0) + (negative ? -1 : 1) * (digits.charCodeAt(k) - 48)
+      columns[i] = (columns[i] ?? 0) + (negative ? -1 : 1) * (digits.charCodeAt(k) - 48)
     }
   }
   // Carry into digits 0-9. A negative carry out of the top means a negative
@@ -190,7 +154,5 @@ export function exactDecimalSum(values: number[]) {
 // sum, so that a sum is never lost.
 export function sumExactlyIfPossible(values: number[]) {
   const exact = exactSum(values)
-  return Number.isNaN(exact) && values.every(Number.isFinite)
-    ? sum(values)
-    : exact
+  return Number.isNaN(exact) && values.every(Number.isFinite) ? sum(values) : exact
 }

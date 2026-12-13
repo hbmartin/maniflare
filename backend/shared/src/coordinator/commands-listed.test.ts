@@ -26,9 +26,7 @@ describe('commands', () => {
   )
   const definitions = sourceFiles(SRC).flatMap((path) =>
     Array.from(
-      readFileSync(path, 'utf8').matchAll(
-        /^(export )?const (\w+) = command(<[^>]*>)?\(/gm
-      )
+      readFileSync(path, 'utf8').matchAll(/^(export )?const (\w+) = command(<[^>]*>)?\(/gm)
     ).map((m) => ({
       module: `shared/${relative(SRC, path).replace(/\.ts$/, '')}`,
       exported: !!m[1],

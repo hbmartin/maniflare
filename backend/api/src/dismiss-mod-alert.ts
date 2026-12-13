@@ -3,10 +3,7 @@ import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { log } from 'shared/utils'
 import { NOW_MS } from 'shared/db/sql'
 
-export const dismissmodalert: APIHandler<'dismiss-mod-alert'> = async (
-  { alertId },
-  auth
-) => {
+export const dismissmodalert: APIHandler<'dismiss-mod-alert'> = async ({ alertId }, auth) => {
   const pg = createSupabaseDirectClient()
 
   let result

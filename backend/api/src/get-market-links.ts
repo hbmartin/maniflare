@@ -8,6 +8,5 @@ const MAX_CHILDREN = 50
 
 // A market's link and the markets linked to it, for its info dialog and the
 // race cards on the election map.
-export const getMarketLinksHandler: APIHandler<'get-market-links'> = async ({
-  contractId,
-}) => getMarketLinks(createSupabaseDirectClient(), contractId, MAX_CHILDREN)
+export const getMarketLinksHandler: APIHandler<'get-market-links'> = async ({ contractId }) =>
+  getMarketLinks(createSupabaseDirectClient(), contractId, MAX_CHILDREN)

@@ -57,10 +57,7 @@ export const contractMovementNotifications = sqliteTable(
     index('contract_movement_email_markers')
       .on(t.userId, t.notificationId)
       .where(sql`destination in ('email', 'email-uncertain')`),
-    index('contract_notifications_created_time_contract_idx').on(
-      t.createdTime,
-      t.contractId
-    ),
+    index('contract_notifications_created_time_contract_idx').on(t.createdTime, t.contractId),
   ]
 )
 
@@ -71,9 +68,7 @@ export const movementDigests = sqliteTable(
     day: text('day').notNull(),
     userId: text('user_id').notNull(),
     emailJob: text('email_job', { mode: 'json' }).notNull(),
-    movementIds: text('movement_ids', { mode: 'json' })
-      .$type<string[]>()
-      .notNull(),
+    movementIds: text('movement_ids', { mode: 'json' }).$type<string[]>().notNull(),
     state: text('state')
       .$type<'pending' | 'sending' | 'sent' | 'uncertain' | 'failed'>()
       .notNull()
@@ -91,9 +86,6 @@ export const movementDigests = sqliteTable(
     index('movement_digests_user_id_day').on(t.userId, t.day),
     // Global stale-claim cleanup. Delivery checks scope by member and day.
     index('movement_digests_state_sending_at').on(t.state, t.sendingAt),
-    index('movement_digests_state_queue_published_at').on(
-      t.state,
-      t.queuePublishedAt
-    ),
+    index('movement_digests_state_queue_published_at').on(t.state, t.queuePublishedAt),
   ]
 )

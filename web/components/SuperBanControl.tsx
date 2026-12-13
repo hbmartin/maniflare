@@ -64,8 +64,8 @@ const SuperBanControl = (props: {
         <Col className={'bg-canvas-0 text-ink-1000 rounded-md p-4 '}>
           <div className="text-left">
             <p>
-              Are you sure you want to superban this user? This will ban them,
-              unlist and N/A all their markets, and hide all their comments.
+              Are you sure you want to superban this user? This will ban them, unlist and N/A all
+              their markets, and hide all their comments.
             </p>
             <div className="mt-4 flex justify-around">
               <Button color="red" onClick={() => handleSuperBan()}>

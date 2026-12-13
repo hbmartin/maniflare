@@ -5,9 +5,7 @@ import {
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { type APIHandler } from './helpers/endpoint'
 
-export const getContractCommentThreads: APIHandler<'comment-threads'> = async (
-  props
-) => {
+export const getContractCommentThreads: APIHandler<'comment-threads'> = async (props) => {
   const { contractId, limit, page } = props
   const pg = createSupabaseDirectClient()
   return await getCommentThreads(pg, {
@@ -17,7 +15,7 @@ export const getContractCommentThreads: APIHandler<'comment-threads'> = async (
   })
 }
 
-export const getCommentThread: APIHandler<'comment-thread'> = async (props) => {
+export const getContractCommentThread: APIHandler<'comment-thread'> = async (props) => {
   const { contractId, commentId } = props
   const pg = createSupabaseDirectClient()
   return await getCommentThreadSupabase(pg, commentId, contractId)

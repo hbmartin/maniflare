@@ -3,25 +3,18 @@ import { canSendMana } from 'common/can-send-mana'
 import { APIError, APIHandler } from './helpers/endpoint'
 import { getActiveUserBans } from './helpers/rate-limit'
 import { runTxn } from 'shared/txn/run-txn'
-import {
-  createSupabaseDirectClient,
-  SupabaseTransaction,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseTransaction } from 'shared/supabase/init'
 import { getUser } from 'shared/utils'
 
-export const claimmanalink: APIHandler<'claimmanalink'> = async (
-  props,
-  auth
-) => {
+export const claimmanalink: APIHandler<'claimmanalink'> = async (props, auth) => {
   const { slug } = props
 
   // In the write coordinator, so concurrent claims of the same link run one
   // at a time: each one then counts the claims committed before it.
   const run = async (tx: SupabaseTransaction) => {
-    const manalink = await tx.oneOrNone<Row<'manalinks'>>(
-      `select * from manalinks where id = $1`,
-      [slug]
-    )
+    const manalink = await tx.oneOrNone<Row<'manalinks'>>(`select * from manalinks where id = $1`, [
+      slug,
+    ])
 
     if (!manalink) {
       throw new APIError(404, 'Manalink not found')
@@ -38,8 +31,7 @@ export const claimmanalink: APIHandler<'claimmanalink'> = async (
       (r: { to_id: string }) => r.to_id
     )
 
-    if (auth.uid === creator_id)
-      throw new APIError(403, `You can't claim your own manalink`)
+    if (auth.uid === creator_id) throw new APIError(403, `You can't claim your own manalink`)
 
     // Only permit one redemption per user per link
     if (claimedUserIds.includes(auth.uid)) {
@@ -54,10 +46,7 @@ export const claimmanalink: APIHandler<'claimmanalink'> = async (
       )
     }
     if (max_uses != null && max_uses <= claimedUserIds.length) {
-      throw new APIError(
-        403,
-        `Manalink ${slug} has reached its max uses of ${max_uses}`
-      )
+      throw new APIError(403, `Manalink ${slug} has reached its max uses of ${max_uses}`)
     }
 
     const fromUser = await getUser(creator_id, tx)
@@ -91,10 +80,10 @@ export const claimmanalink: APIHandler<'claimmanalink'> = async (
     } as const
 
     const txn = await runTxn(tx, data)
-    await tx.none(
-      `insert into manalink_claims (txn_id, manalink_id) values ($1, $2)`,
-      [txn.id, slug]
-    )
+    await tx.none(`insert into manalink_claims (txn_id, manalink_id) values ($1, $2)`, [
+      txn.id,
+      slug,
+    ])
   }
 
   await createSupabaseDirectClient().tx(run)

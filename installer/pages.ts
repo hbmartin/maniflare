@@ -95,8 +95,8 @@ export function pendingPage({ id, zone, failure }: SenderSelection) {
     failure === 403
       ? `Cloudflare denied access to Email Sending for <code>${domain}</code>. You can <a href="/">reconnect Cloudflare</a> with sending permissions.`
       : failure
-      ? `Cloudflare could not finish setting up <code>${domain}</code>.`
-      : `Cloudflare has yet to enable sending for <code>${domain}</code>. DNS setup can take several minutes.`
+        ? `Cloudflare could not finish setting up <code>${domain}</code>.`
+        : `Cloudflare has yet to enable sending for <code>${domain}</code>. DNS setup can take several minutes.`
   return page(
     failure ? 'Email Sending setup failed' : 'Waiting for Email Sending',
     `<p>${message}</p>
@@ -144,9 +144,7 @@ export function problem(
 ) {
   return page(
     title,
-    `<p>${escape(message)}</p><p><a href="${escape(next.href)}">${escape(
-      next.label
-    )}</a></p>`,
+    `<p>${escape(message)}</p><p><a href="${escape(next.href)}">${escape(next.label)}</a></p>`,
     status
   )
 }

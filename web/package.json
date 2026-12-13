@@ -13,10 +13,10 @@
     "start": "next start",
     "lint": "eslint . --ext .js,.jsx,.ts,.tsx --max-warnings=0",
     "lint-fix": "eslint . --ext .js,.jsx,.ts,.tsx --fix",
-    "format": "prettier --write .",
-    "format-changed": "cd .. && git diff $(git merge-base --fork-point main) --name-only --diff-filter=d | xargs prettier -w",
+    "format": "pnpm --dir .. exec oxfmt web",
+    "format-changed": "pnpm --dir .. run format:changed",
     "verify": "pnpm -w run verify",
-    "verify:dir": "pnpm run lint && prettier --check . && tsc --pretty --project tsconfig.json --noEmit"
+    "verify:dir": "pnpm run lint && pnpm --dir .. exec oxfmt --check web && tsc --pretty --project tsconfig.json --noEmit"
   },
   "dependencies": {
     "@floating-ui/react": "0.26.28",
@@ -47,21 +47,21 @@
     "clsx": "1.1.1",
     "common": "workspace:*",
     "compressorjs": "1.1.1",
-    "csstype": "^3.0.10",
     "d3-array": "3.2.0",
     "d3-axis": "3.0.0",
     "d3-scale": "4.0.2",
     "d3-selection": "3.0.0",
     "d3-shape": "3.1.0",
+    "d3-time-format": "4.1.0",
     "d3-zoom": "3.0.0",
     "dayjs": "1.11.4",
     "html-to-image": "1.11.13",
     "input-otp": "1.5.0",
+    "lodash": "4.17.21",
     "lucide-react": "0.475.0",
     "next": "16.4.6",
     "nuqs": "2.10.3",
     "prosemirror-state": "1.4.2",
-    "punycode": "2.3.1",
     "react": "19.0.1",
     "react-confetti": "6.1.0",
     "react-dom": "19.0.1",
@@ -69,12 +69,11 @@
     "react-hot-toast": "2.4.1",
     "react-icons": "5.3.0",
     "react-masonry-css": "1.0.16",
-    "react-popper": "2.3.0",
-    "react-snowfall": "2.2.0",
     "string-similarity": "4.0.4",
     "tippy.js": "6.3.7"
   },
   "devDependencies": {
+    "@giphy/js-types": "4.4.0",
     "@opennextjs/cloudflare": "1.20.19",
     "@svgr/webpack": "8.1.0",
     "@tailwindcss/container-queries": "0.1.1",
@@ -86,14 +85,11 @@
     "@types/string-similarity": "4.0.0",
     "autoprefixer": "10.2.6",
     "concurrently": "8.2.2",
-    "cross-env": "7.0.3",
     "eslint-config-next": "15.0.4",
     "eslint-config-prettier": "9.0.0",
     "eslint-plugin-jsx-a11y": "6.10.2",
     "happy-dom": "21.0.4",
     "postcss": "8.4.31",
-    "prettier-plugin-tailwindcss": "^0.2.1",
-    "tailwindcss": "3.3.3",
-    "tsc-files": "1.1.3"
+    "tailwindcss": "3.3.3"
   }
 }

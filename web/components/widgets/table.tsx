@@ -1,10 +1,7 @@
 import clsx from 'clsx'
 
 /** `<table>` with styles. Expects table html (`<thead>`, `<td>` etc) */
-export const Table = (props: {
-  className?: string
-  children: React.ReactNode
-}) => {
+export const Table = (props: { className?: string; children: React.ReactNode }) => {
   const { className, children } = props
 
   return (

@@ -1,10 +1,7 @@
 import { APIError } from 'common/api/utils'
 import { BountiedQuestionContract } from 'common/contract'
 import { BountyAddedTxn, BountyAwardedTxn, BountyCanceledTxn } from 'common/txn'
-import {
-  createSupabaseDirectClient,
-  SupabaseTransaction,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseTransaction } from 'shared/supabase/init'
 import { updateData } from 'shared/supabase/utils'
 import { getContract, getUser } from 'shared/utils'
 import { broadcastUpdatedContract } from 'shared/websockets/helpers'
@@ -22,10 +19,7 @@ const getBountiedQuestion = async (
   const contract = await getContract(tx, contractId)
   if (!contract) throw new APIError(404, `Contract ${contractId} not found`)
   if (contract.outcomeType !== 'BOUNTIED_QUESTION')
-    throw new APIError(
-      status,
-      'Invalid contract, only bountied questions are supported'
-    )
+    throw new APIError(status, 'Invalid contract, only bountied questions are supported')
   return contract as BountiedQuestionContract
 }
 
@@ -39,9 +33,7 @@ const writeBounty = async (
   tx.afterCommit(() => broadcastUpdatedContract(contract.visibility, values))
 }
 
-export async function runAddBountyTxn(
-  txnData: Omit<BountyAddedTxn, 'id' | 'createdTime'>
-) {
+export async function runAddBountyTxn(txnData: Omit<BountyAddedTxn, 'id' | 'createdTime'>) {
   const { amount, toId } = txnData
   const pg = createSupabaseDirectClient()
   return await pg.tx(async (tx) => {
@@ -96,9 +88,7 @@ export async function runCancelBountyTxn(
 
     const resolutionTime = Date.now()
     const closeTime =
-      !contractCloseTime || contractCloseTime > resolutionTime
-        ? resolutionTime
-        : contractCloseTime
+      !contractCloseTime || contractCloseTime > resolutionTime ? resolutionTime : contractCloseTime
     await writeBounty(tx, contract, {
       bountyLeft: 0,
       closeTime,

@@ -6,10 +6,9 @@ export const useHeaderIsStuck = (threshold: number = 0.1) => {
   useEffect(() => {
     const element = ref.current
     if (!element) return
-    const observer = new IntersectionObserver(
-      ([e]) => setStuck(e.intersectionRatio < threshold),
-      { threshold }
-    )
+    const observer = new IntersectionObserver(([e]) => setStuck(e.intersectionRatio < threshold), {
+      threshold,
+    })
     observer.observe(element)
     return () => observer.unobserve(element)
   }, [ref])

@@ -47,24 +47,13 @@ describe('getNewContract answer colours', () => {
 
   it('leaves other markets to the chart palette', () => {
     const { answers } = makeMultiContract(['Home', 'Away', 'Draw'])
-    expect(answers.map((a) => a.color)).toEqual([
-      undefined,
-      undefined,
-      undefined,
-    ])
+    expect(answers.map((a) => a.color)).toEqual([undefined, undefined, undefined])
   })
 
   it('uses the colours it is given', () => {
     const versus = makeMultiContract(['Home', 'Away'], ['#E31837', '#AD9151'])
     expect(versus.answers.map((a) => a.color)).toEqual(['#E31837', '#AD9151'])
-    const threeWay = makeMultiContract(
-      ['Home', 'Away', 'Draw'],
-      ['#F30107', '#E7CB04', '#A8A8A8']
-    )
-    expect(threeWay.answers.map((a) => a.color)).toEqual([
-      '#F30107',
-      '#E7CB04',
-      '#A8A8A8',
-    ])
+    const threeWay = makeMultiContract(['Home', 'Away', 'Draw'], ['#F30107', '#E7CB04', '#A8A8A8'])
+    expect(threeWay.answers.map((a) => a.color)).toEqual(['#F30107', '#E7CB04', '#A8A8A8'])
   })
 })

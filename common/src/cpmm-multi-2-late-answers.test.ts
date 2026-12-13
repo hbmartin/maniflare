@@ -31,12 +31,7 @@ import { getCpmmMultiSellSharesInfo } from './sell-bet'
 type Pools = {
   [answerId: string]: { pool: { YES: number; NO: number }; p: number }
 }
-const halvingSplit = (
-  pools: Pools,
-  otherId: string,
-  newId: string,
-  fee: number
-): Pools => {
+const halvingSplit = (pools: Pools, otherId: string, newId: string, fee: number): Pools => {
   const { pool, p } = pools[otherId]
   const half = { YES: pool.YES - pool.NO + pool.NO / 2, NO: pool.NO / 2 }
   const halfP = pForProbability(half, getCpmmProbability(pool, p) / 2)
@@ -47,10 +42,10 @@ const halvingSplit = (
     [otherId]: { pool: half, p: halfP },
     [newId]: { pool: { ...half }, p: halfP },
   }
-  return mapValues(
-    addCpmmMultiLiquidityAnswersSumToOneV2(split, fee),
-    ({ pool, p }) => ({ pool, p })
-  )
+  return mapValues(addCpmmMultiLiquidityAnswersSumToOneV2(split, fee), ({ pool, p }) => ({
+    pool,
+    p,
+  }))
 }
 
 // A market opened at A 40%, B 30% and Other 30% (or the odds given) on
@@ -89,10 +84,7 @@ const splitMarket = (splits: number, answerProbs = [40, 30]) => {
     const other = answers.find((a) => a.isOther)!
     const pools = halvingSplit(
       Object.fromEntries(
-        answers.map((a) => [
-          a.id,
-          { pool: { YES: a.poolYes, NO: a.poolNo }, p: a.p },
-        ])
+        answers.map((a) => [a.id, { pool: { YES: a.poolYes, NO: a.poolNo }, p: a.p }])
       ),
       other.id,
       `new${i}`,
@@ -134,9 +126,7 @@ const buy = (
   )
   const legs = [newBetResult, ...otherBetResults]
   return {
-    probSum: sumBy(legs, (l) =>
-      getCpmmProbability(l.cpmmState.pool, (l.answer as Answer).p)
-    ),
+    probSum: sumBy(legs, (l) => getCpmmProbability(l.cpmmState.pool, (l.answer as Answer).p)),
     spent: sumBy(legs, (l) => sumBy(l.takers, 'amount')),
     shares: sumBy(newBetResult.takers, 'shares'),
     prob: getCpmmProbability(newBetResult.cpmmState.pool, answer.p),
@@ -149,9 +139,7 @@ describe('cpmm-multi-2 buys on answers split off a tiny Other', () => {
 
   it('leaves the 50th answer priced by a sliver of its pool', () => {
     expect(
-      sumBy(answers, (a) =>
-        getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p)
-      )
+      sumBy(answers, (a) => getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p))
     ).toBeCloseTo(1, 12)
     expect(last.prob).toBeLessThan(1e-15)
     expect(last.poolNo).toBeLessThan(1e-12)
@@ -174,11 +162,7 @@ describe('cpmm-multi-2 buys on answers split off a tiny Other', () => {
 
   it("prices the same whether Other comes before or after the newest answer, as in a client's copy", () => {
     const other = answers.find((a) => a.isOther)!
-    const clientOrder = [
-      ...answers.filter((a) => !a.isOther && a.id !== last.id),
-      other,
-      last,
-    ]
+    const clientOrder = [...answers.filter((a) => !a.isOther && a.id !== last.id), other, last]
     const backend = buy(answers, last, 'YES', 100)
     const client = buy(clientOrder, last, 'YES', 100)
     expect(client.prob).toBeCloseTo(backend.prob, 9)
@@ -244,11 +228,7 @@ describe('cpmm-multi-2 multi-sell beside an answer bought up to 99%', () => {
     answer: { id: string }
     cpmmState: { pool: { [outcome: string]: number } }
   }
-  const poolsAfterTrade = (
-    answerId: string,
-    own: Pick<Leg, 'cpmmState'>,
-    others: Leg[]
-  ) =>
+  const poolsAfterTrade = (answerId: string, own: Pick<Leg, 'cpmmState'>, others: Leg[]) =>
     poolsAfterResults([
       {
         newBet: { answerId },
@@ -299,32 +279,24 @@ describe('cpmm-multi-2 multi-sell beside an answer bought up to 99%', () => {
       {},
       {}
     )
-  const sumAfter = (
-    answers: Answer[],
-    pools: ReturnType<typeof poolsAfterResults>
-  ) =>
-    sumBy(answers, (a) =>
-      getCpmmProbability(pools[a.id] ?? { YES: a.poolYes, NO: a.poolNo }, a.p)
-    )
+  const sumAfter = (answers: Answer[], pools: ReturnType<typeof poolsAfterResults>) =>
+    sumBy(answers, (a) => getCpmmProbability(pools[a.id] ?? { YES: a.poolYes, NO: a.poolNo }, a.p))
 
   it('refuses the sale that broke the sum, and sells it on its own exactly', () => {
     const { answers, newest, shares } = holding()
     expect(Math.abs(sumAfter(answers, {}) - 1)).toBeLessThan(1e-12)
 
-    expect(() => multiSell(answers, newest.id, shares)).toThrow(
-      MultiSellPricingError
-    )
+    expect(() => multiSell(answers, newest.id, shares)).toThrow(MultiSellPricingError)
 
-    const { newBetResult, otherBetResults } =
-      calculateCpmmMultiArbitrageSellYes(
-        answers,
-        newest,
-        shares,
-        undefined,
-        [],
-        {},
-        noFees
-      )
+    const { newBetResult, otherBetResults } = calculateCpmmMultiArbitrageSellYes(
+      answers,
+      newest,
+      shares,
+      undefined,
+      [],
+      {},
+      noFees
+    )
     const salePools = poolsAfterTrade(newest.id, newBetResult, otherBetResults)
     expect(Math.abs(sumAfter(answers, salePools) - 1)).toBeLessThan(1e-9)
     expect(cpmmMultiTradeMissesSumToOne(answers, salePools)).toBe(false)
@@ -380,26 +352,18 @@ describe('poolsAfterResults', () => {
 describe('cpmmMultiTradeMissesSumToOne', () => {
   // Two answers at p = 0.5, so each one's probability is N / (Y + N).
   const answer = (id: string, poolYes: number, poolNo: number) =>
-    ({ id, poolYes, poolNo, p: 0.5 } as Answer)
+    ({ id, poolYes, poolNo, p: 0.5 }) as Answer
   const at = (prob: number) => ({ YES: 1 - prob, NO: prob })
   const healthy = [answer('a', 0.6, 0.4), answer('b', 0.4, 0.6)]
 
   it('passes a trade that keeps them summing to one', () => {
-    expect(
-      cpmmMultiTradeMissesSumToOne(healthy, { a: at(0.7), b: at(0.3) })
-    ).toBe(false)
-    expect(
-      cpmmMultiTradeMissesSumToOne(healthy, { a: at(0.7), b: at(0.3 + 1e-7) })
-    ).toBe(false)
+    expect(cpmmMultiTradeMissesSumToOne(healthy, { a: at(0.7), b: at(0.3) })).toBe(false)
+    expect(cpmmMultiTradeMissesSumToOne(healthy, { a: at(0.7), b: at(0.3 + 1e-7) })).toBe(false)
   })
 
   it('refuses one that leaves them off', () => {
-    expect(
-      cpmmMultiTradeMissesSumToOne(healthy, { a: at(0.99), b: at(0.6) })
-    ).toBe(true)
-    expect(
-      cpmmMultiTradeMissesSumToOne(healthy, { a: at(0.7), b: at(0.3 + 1e-5) })
-    ).toBe(true)
+    expect(cpmmMultiTradeMissesSumToOne(healthy, { a: at(0.99), b: at(0.6) })).toBe(true)
+    expect(cpmmMultiTradeMissesSumToOne(healthy, { a: at(0.7), b: at(0.3 + 1e-5) })).toBe(true)
   })
 
   it("counts the answers a trade didn't touch at their own pools", () => {
@@ -410,30 +374,21 @@ describe('cpmmMultiTradeMissesSumToOne', () => {
   it('leaves resolved answers out', () => {
     // An answer resolved NO early, its pool left at 5%: the open answers sum
     // to one without it.
-    const withResolved = [
-      ...healthy,
-      { ...answer('c', 0.95, 0.05), resolution: 'NO' } as Answer,
-    ]
+    const withResolved = [...healthy, { ...answer('c', 0.95, 0.05), resolution: 'NO' } as Answer]
     expect(
       cpmmMultiTradeMissesSumToOne(withResolved, {
         a: at(0.7 + 1e-12),
         b: at(0.3),
       })
     ).toBe(false)
-    expect(
-      cpmmMultiTradeMissesSumToOne(withResolved, { a: at(0.99), b: at(0.6) })
-    ).toBe(true)
+    expect(cpmmMultiTradeMissesSumToOne(withResolved, { a: at(0.99), b: at(0.6) })).toBe(true)
   })
 
   it('lets a market already off trade, as long as it gets no further off', () => {
     // Summing to 1.64, like the market live testing left.
     const broken = [answer('a', 0.01, 0.99), answer('b', 0.35, 0.65)]
     expect(cpmmMultiTradeMissesSumToOne(broken, {})).toBe(false)
-    expect(
-      cpmmMultiTradeMissesSumToOne(broken, { a: at(0.4), b: at(0.6) })
-    ).toBe(false)
-    expect(
-      cpmmMultiTradeMissesSumToOne(broken, { a: at(0.99), b: at(0.7) })
-    ).toBe(true)
+    expect(cpmmMultiTradeMissesSumToOne(broken, { a: at(0.4), b: at(0.6) })).toBe(false)
+    expect(cpmmMultiTradeMissesSumToOne(broken, { a: at(0.99), b: at(0.7) })).toBe(true)
   })
 })

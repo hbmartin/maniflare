@@ -38,10 +38,7 @@ import { BlockedUser } from 'web/components/profile/blocked-user'
 import { ProfileAccount } from 'web/components/profile/profile-account'
 import { UserContractsList } from 'web/components/profile/user-contracts-list'
 import { UserLikedContractsButton } from 'web/components/profile/user-liked-contracts-button'
-import {
-  MOD_ACTION_TEXT_CLASS,
-  ModActionTag,
-} from 'web/components/moderation/mod-action'
+import { MOD_ACTION_TEXT_CLASS, ModActionTag } from 'web/components/moderation/mod-action'
 import { UserWatchedContractsButton } from 'web/components/notifications/watched-markets'
 import { SEO } from 'web/components/SEO'
 import { UserHandles } from 'web/components/user/user-handles'
@@ -51,14 +48,15 @@ import ImageWithBlurredShadow from 'web/components/widgets/image-with-blurred-sh
 import { Linkify } from 'web/components/widgets/linkify'
 import { linkClass } from 'web/components/widgets/site-link'
 import { Title } from 'web/components/widgets/title'
-import { ProfileUsername, UserLink } from 'web/components/widgets/user-link'
+import { UserLink } from 'web/components/widgets/user-link'
+import { ProfileUsername } from 'web/components/user/profile-username'
 import { useAdminOrMod } from 'web/hooks/use-admin'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useFollowers, useFollows } from 'web/hooks/use-follows'
 import { useHeaderIsStuck } from 'web/hooks/use-header-is-stuck'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useLeagueInfo } from 'web/hooks/use-leagues'
-import { usePrivateUser, useUser, useWebsocketUser } from 'web/hooks/use-user'
+import { usePrivateUser, useUser, useUserWebsocket } from 'web/hooks/use-user'
 import { useUserBans } from 'web/hooks/use-user-bans'
 import { User } from 'common/user'
 import TrophyIcon from 'web/lib/icons/trophy-icon.svg'
@@ -99,8 +97,7 @@ export default function UserPage(props: {
   const isAdminOrMod = useAdminOrMod()
   const { user, ...profileProps } = props
   const privateUser = usePrivateUser()
-  const blockedByCurrentUser =
-    privateUser?.blockedUserIds?.includes(user?.id ?? '_') ?? false
+  const blockedByCurrentUser = privateUser?.blockedUserIds?.includes(user?.id ?? '_') ?? false
   if (!user) return <Custom404 />
   else if (user.userDeleted && !isAdminOrMod) return <DeletedUser />
 
@@ -111,7 +108,7 @@ export default function UserPage(props: {
   )
 }
 
-export const DeletedUser = () => {
+const DeletedUser = () => {
   return (
     <Page trackPageView={'deleted user profile'}>
       <Head>
@@ -133,14 +130,8 @@ function UserProfile(props: {
   shouldIgnoreUser: boolean
   hasCreatedQuestion: boolean
 }) {
-  const {
-    rating,
-    hasCreatedQuestion,
-    shouldIgnoreUser,
-    reviewCount,
-    averageRating,
-  } = props
-  const user = useWebsocketUser(props.user.id) ?? props.user
+  const { rating, hasCreatedQuestion, shouldIgnoreUser, reviewCount, averageRating } = props
+  const user = useUserWebsocket(props.user.id) ?? props.user
   const isMobile = useIsMobile()
   const router = useRouter()
   const currentUser = useUser()
@@ -195,7 +186,7 @@ function UserProfile(props: {
     >
       <SEO
         title={`@${user.username}`}
-        description={shouldIgnoreUser ? '' : user.bio ?? ''}
+        description={shouldIgnoreUser ? '' : (user.bio ?? '')}
         url={`/${user.username}`}
         shouldIgnore={shouldIgnoreUser}
       />
@@ -236,10 +227,7 @@ function UserProfile(props: {
           )}
         </Row>
 
-        <Row
-          className={clsx('mx-4 flex-wrap justify-between gap-2 py-1')}
-          ref={titleRef}
-        >
+        <Row className={clsx('mx-4 flex-wrap justify-between gap-2 py-1')} ref={titleRef}>
           {isCurrentUser || shouldIgnoreUser ? (
             <button
               className="group flex gap-2 py-1 pr-2"
@@ -302,12 +290,7 @@ function UserProfile(props: {
           </Row>
         </Row>
         {user.userDeleted && (
-          <Row
-            className={clsx(
-              'mx-4 items-center gap-2 text-sm',
-              MOD_ACTION_TEXT_CLASS
-            )}
-          >
+          <Row className={clsx('mx-4 items-center gap-2 text-sm', MOD_ACTION_TEXT_CLASS)}>
             <ModActionTag />
             This account has been deleted. Only mods can see this profile.
           </Row>
@@ -333,9 +316,7 @@ function UserProfile(props: {
             trackingName={'profile tabs'}
             labelsParentClassName={'gap-0 sm:gap-4'}
             labelClassName={'pb-2 pt-2'}
-            saveTabInLocalStorageKey={
-              isCurrentUser ? `profile-tabs-${user.id}` : undefined
-            }
+            saveTabInLocalStorageKey={isCurrentUser ? `profile-tabs-${user.id}` : undefined}
             tabs={buildArray(
               isCurrentUser && {
                 title: 'Summary',
@@ -354,9 +335,7 @@ function UserProfile(props: {
                       <>
                         <PortfolioValueSection
                           user={user}
-                          defaultTimePeriod={
-                            currentUser?.id === user.id ? 'weekly' : 'monthly'
-                          }
+                          defaultTimePeriod={currentUser?.id === user.id ? 'weekly' : 'monthly'}
                         />
 
                         <div className="text-ink-800 border-ink-300 mx-2 mt-6 gap-2 border-t pt-4 text-xl font-semibold lg:mx-0">
@@ -455,23 +434,12 @@ function ProfilePublicStats(props: {
   const leagueInfo = useLeagueInfo(user.id)
 
   return (
-    <Row
-      className={clsx(
-        'text-ink-600 flex-wrap items-center gap-x-2 text-sm',
-        className
-      )}
-    >
+    <Row className={clsx('text-ink-600 flex-wrap items-center gap-x-2 text-sm', className)}>
       <TextButton onClick={() => openFollowsDialog('following')}>
-        <span className={clsx('font-semibold')}>
-          {followingIds?.length ?? ''}
-        </span>{' '}
-        Following
+        <span className={clsx('font-semibold')}>{followingIds?.length ?? ''}</span> Following
       </TextButton>
       <TextButton onClick={() => openFollowsDialog('followers')}>
-        <span className={clsx('font-semibold')}>
-          {followerIds?.length ?? ''}
-        </span>{' '}
-        Followers
+        <span className={clsx('font-semibold')}>{followerIds?.length ?? ''}</span> Followers
       </TextButton>
 
       {isCurrentUser && <UserLikedContractsButton user={user} />}
@@ -480,12 +448,7 @@ function ProfilePublicStats(props: {
       {leagueInfo && (
         <Link
           className={linkClass}
-          href={getLeaguePath(
-            leagueInfo.season,
-            leagueInfo.division,
-            leagueInfo.cohort,
-            user.id
-          )}
+          href={getLeaguePath(leagueInfo.season, leagueInfo.division, leagueInfo.cohort, user.id)}
         >
           <TrophyIcon className="mb-1 mr-1 inline h-4 w-4" />
           <span className={clsx('font-semibold')}>
@@ -526,12 +489,7 @@ function AchievementsSection(props: { userId: string }) {
     userId,
   })
 
-  if (loading)
-    return (
-      <Row className="text-ink-600 items-center gap-2">
-        Loading achievements…
-      </Row>
-    )
+  if (loading) return <Row className="text-ink-600 items-center gap-2">Loading achievements…</Row>
   if (error) return <div className="text-error">{error.message}</div>
   if (!data) return null
 
@@ -666,8 +624,8 @@ function AchievementsSection(props: { userId: string }) {
   const ACHS = defs.map(({ id, title, desc, fmt }) => {
     const key = rankKeyById[id]
     const raw = data[id] ?? 0
-    const rk = key ? data.ranks?.[key]?.rank ?? null : null
-    const pc = key ? data.ranks?.[key]?.percentile ?? null : null
+    const rk = key ? (data.ranks?.[key]?.rank ?? null) : null
+    const pc = key ? (data.ranks?.[key]?.percentile ?? null) : null
     return {
       id,
       title,
@@ -696,10 +654,7 @@ function AchievementsSection(props: { userId: string }) {
     'Top 20,000 Users',
     'To Earn',
   ] as const
-  const byBucket: Record<
-    (typeof bucketOrder)[number],
-    (typeof ACHS)[number][]
-  > = {
+  const byBucket: Record<(typeof bucketOrder)[number], (typeof ACHS)[number][]> = {
     'Top 50 Users': [],
     'Top 200 Users': [],
     'Top 1000 Users': [],
@@ -743,8 +698,7 @@ function AchievementsSection(props: { userId: string }) {
                   percentile={a.percentile}
                   imageSrc={(() => {
                     const IMAGE_BY_ID: Record<string, string> = {
-                      accountAgeYears:
-                        '/achievement-badges/accountAgeYears.png',
+                      accountAgeYears: '/achievement-badges/accountAgeYears.png',
                       creatorTraders: '/achievement-badges/creatorTraders.png',
                       largestProfitableTradeValue:
                         '/achievement-badges/largestProfitableTradeValue.png',
@@ -752,32 +706,20 @@ function AchievementsSection(props: { userId: string }) {
                         '/achievement-badges/largestLeagueSeasonEarnings.png',
                       largestUnprofitableTradeValue:
                         '/achievement-badges/largestUnprofitableTradeValue.png',
-                      longestBettingStreak:
-                        '/achievement-badges/longestBettingStreak.png',
-                      numberOfComments:
-                        '/achievement-badges/numberOfComments.png',
-                      profitableMarketsCount:
-                        '/achievement-badges/profitableMarketsCount.png',
-                      seasonsDiamondOrHigher:
-                        '/achievement-badges/seasonsDiamondOrHigher.png',
+                      longestBettingStreak: '/achievement-badges/longestBettingStreak.png',
+                      numberOfComments: '/achievement-badges/numberOfComments.png',
+                      profitableMarketsCount: '/achievement-badges/profitableMarketsCount.png',
+                      seasonsDiamondOrHigher: '/achievement-badges/seasonsDiamondOrHigher.png',
                       seasonsMasters: '/achievement-badges/seasonsMasters.png',
-                      seasonsPlatinumOrHigher:
-                        '/achievement-badges/seasonsPlatinumOrHigher.png',
+                      seasonsPlatinumOrHigher: '/achievement-badges/seasonsPlatinumOrHigher.png',
                       totalLiquidityCreatedMarkets:
                         '/achievement-badges/totalLiquidityCreatedMarkets.png',
-                      totalMarketsCreated:
-                        '/achievement-badges/totalMarketsCreated.png',
-                      totalTradesCount:
-                        '/achievement-badges/totalTradesCount.png',
-                      totalVolumeMana:
-                        '/achievement-badges/totalVolumeMana.png',
-                      unprofitableMarketsCount:
-                        '/achievement-badges/unprofitableMarketsCount.png',
+                      totalMarketsCreated: '/achievement-badges/totalMarketsCreated.png',
+                      totalTradesCount: '/achievement-badges/totalTradesCount.png',
+                      totalVolumeMana: '/achievement-badges/totalVolumeMana.png',
+                      unprofitableMarketsCount: '/achievement-badges/unprofitableMarketsCount.png',
                     }
-                    return (
-                      IMAGE_BY_ID[a.id] ||
-                      '/achievement-badges/totalVolumeMana.png'
-                    )
+                    return IMAGE_BY_ID[a.id] || '/achievement-badges/totalVolumeMana.png'
                   })()}
                   bucket={bucket}
                 />
@@ -805,8 +747,7 @@ function AchievementBadgeCard(props: {
     | 'To Earn'
   imageSrc?: string
 }) {
-  const { title, description, value, rank, percentile, bucket, imageSrc } =
-    props
+  const { title, description, value, rank, percentile, bucket, imageSrc } = props
 
   const bucketStyle: Record<typeof props.bucket, string> = {
     'Top 50 Users': 'from-fuchsia-500 to-indigo-500',
@@ -830,12 +771,7 @@ function AchievementBadgeCard(props: {
         </div>
       )}
       {/* gradient ring */}
-      <div
-        className={clsx(
-          'h-full rounded-xl bg-gradient-to-br',
-          bucketStyle[bucket]
-        )}
-      >
+      <div className={clsx('h-full rounded-xl bg-gradient-to-br', bucketStyle[bucket])}>
         <div className="bg-canvas-0 flex h-full flex-col items-center space-y-3 rounded-[11px] px-4 pb-6 pt-6">
           <div
             className={clsx(
@@ -853,31 +789,20 @@ function AchievementBadgeCard(props: {
               />
             ) : null}
           </div>
-          <div
-            className={clsx(
-              'pt-4 text-center',
-              bucket === 'To Earn' && 'opacity-40'
-            )}
-          >
+          <div className={clsx('pt-4 text-center', bucket === 'To Earn' && 'opacity-40')}>
             <div className="text-ink-900  text-lg font-semibold">{title}</div>
-            <div className="text-ink-600 mt-1 text-sm leading-snug">
-              {description}
-            </div>
+            <div className="text-ink-600 mt-1 text-sm leading-snug">{description}</div>
             <div className="text-ink-900 mt-3 text-lg">{value}</div>
           </div>
 
           {/* side hover tooltip */}
           <div className="pointer-events-none absolute left-full top-4 z-20 hidden pl-3 group-hover:block">
             <div className="bg-canvas-50 text-ink-900 border-ink-200 w-64 rounded-md border p-3 shadow-xl">
-              <div className="mt-1 text-lg font-semibold">
-                Rank: {rank ?? 'N/A'}
-              </div>
+              <div className="mt-1 text-lg font-semibold">Rank: {rank ?? 'N/A'}</div>
               <div className="text-ink-600 my-1 text-sm">
                 {percentile != null
                   ? `In the top ${(() => {
-                      const s = Number(
-                        Math.max(percentile, 0.01).toFixed(2)
-                      ).toString()
+                      const s = Number(Math.max(percentile, 0.01).toFixed(2)).toString()
                       return s
                     })()}% of all users`
                   : 'N/A'}
@@ -899,8 +824,7 @@ function FollowsDialog(props: {
   isOpen: boolean
   setIsOpen: (isOpen: boolean) => void
 }) {
-  const { user, followingIds, followerIds, defaultTab, isOpen, setIsOpen } =
-    props
+  const { user, followingIds, followerIds, defaultTab, isOpen, setIsOpen } = props
 
   return (
     <Modal open={isOpen} setOpen={setIsOpen}>

@@ -36,7 +36,7 @@ const market = (answers: Answer[]) =>
     shouldAnswersSumToOne: false,
     subsidyPool: 0,
     answers,
-  } as unknown as CPMMMultiContract)
+  }) as unknown as CPMMMultiContract
 
 const provision = (
   id: string,
@@ -77,25 +77,14 @@ const providerPayouts = (
   answerId: string
 ) =>
   groupPayoutsByUser(
-    getPayouts(
-      outcome,
-      market(answers),
-      [],
-      liquidities,
-      undefined,
-      undefined,
-      answerId
-    ).liquidityPayouts
+    getPayouts(outcome, market(answers), [], liquidities, undefined, undefined, answerId)
+      .liquidityPayouts
   )
 
 describe('cancelling an answer of an independent multiple choice market', () => {
   it('refunds whole-market liquidity only to the answers it was split among', () => {
     // A and B were open when the whale's 90 went in. C came later.
-    const answers = [
-      answer('A', 0, T0),
-      answer('B', 1, T0),
-      answer('C', 2, T0 + 2 * HOUR),
-    ]
+    const answers = [answer('A', 0, T0), answer('B', 1, T0), answer('C', 2, T0 + 2 * HOUR)]
     const liquidities = [
       ante('A', 'creator', T0),
       ante('B', 'creator', T0),
@@ -114,9 +103,7 @@ describe('cancelling an answer of an independent multiple choice market', () => 
   it('refunds recorded whole-market liquidity once across its answers', () => {
     const answers = [answer('A', 0, T0), answer('B', 1, T0), answer('C', 2, T0)]
     // C had resolved by the time the whale added 90.
-    const liquidities = [
-      provision('w', 'whale', 90, T0 + HOUR, { answerIds: ['A', 'B'] }),
-    ]
+    const liquidities = [provision('w', 'whale', 90, T0 + HOUR, { answerIds: ['A', 'B'] })]
     const refunds = ['A', 'B', 'C'].map(
       (id) => providerPayouts('CANCEL', answers, liquidities, id).whale ?? 0
     )
@@ -303,10 +290,7 @@ describe('cancelling an answer of an independent multiple choice market', () => 
   })
 
   // What every provider gets back when each answer is cancelled.
-  const refundedInAll = (
-    answers: Answer[],
-    liquidities: LiquidityProvision[]
-  ) => {
+  const refundedInAll = (answers: Answer[], liquidities: LiquidityProvision[]) => {
     const refunded: { [userId: string]: number } = {}
     for (const a of answers)
       for (const [userId, payout] of Object.entries(
@@ -398,10 +382,7 @@ describe('cancelling an answer of an independent multiple choice market', () => 
   it('returns older antes of unequal answers and an older subsidy beside them', () => {
     // The antes funded A with 150 and B with 50, and a subsidy of 200 went to
     // both equally.
-    const answers = [
-      holding(answer('A', 0, T0), 150 + 100),
-      holding(answer('B', 1, T0), 50 + 100),
-    ]
+    const answers = [holding(answer('A', 0, T0), 150 + 100), holding(answer('B', 1, T0), 50 + 100)]
     const liquidities = [
       provision('x', 'creator', 200, T0, { isAnte: true }),
       provision('w', 'whale', 200, T0 + HOUR),
@@ -425,11 +406,10 @@ describe('cancelling an answer of an independent multiple choice market', () => 
     ]
     // Each answer hands back all it holds, split as the antes are.
     for (const a of answers)
-      expect(
-        sum(
-          Object.values(providerPayouts('CANCEL', answers, liquidities, a.id))
-        )
-      ).toBeCloseTo(a.poolYes, 9)
+      expect(sum(Object.values(providerPayouts('CANCEL', answers, liquidities, a.id)))).toBeCloseTo(
+        a.poolYes,
+        9
+      )
     const refunded = refundedInAll(answers, liquidities)
     expect(refunded.creator).toBeCloseTo(200, 9)
     expect(refunded.adder).toBeCloseTo(40, 9)
@@ -475,11 +455,7 @@ describe('cancelling an answer of an independent multiple choice market', () => 
 })
 
 describe('resolving an answer of an independent multiple choice market', () => {
-  const answers = [
-    answer('A', 0, T0),
-    answer('B', 1, T0),
-    answer('C', 2, T0 + 2 * HOUR),
-  ]
+  const answers = [answer('A', 0, T0), answer('B', 1, T0), answer('C', 2, T0 + 2 * HOUR)]
 
   it('weights recorded whole-market liquidity only in its answers', () => {
     const liquidities = [

@@ -2,10 +2,7 @@ import { TRADE_TERM } from 'common/envs/constants'
 import { InfoTooltip } from '../widgets/info-tooltip'
 import { MoneyDisplay } from './money-display'
 
-export const FeeDisplay = (props: {
-  totalFees: number
-  amount: number | undefined
-}) => {
+export const FeeDisplay = (props: { totalFees: number; amount: number | undefined }) => {
   const { totalFees, amount } = props
   return (
     <span>

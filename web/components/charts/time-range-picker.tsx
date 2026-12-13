@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { Period, periodDurations } from 'common/period'
-import { ChoicesToggleGroup, ColorType } from '../widgets/choices-toggle-group'
+import { ChoicesToggleGroup, ChoiceToggleColor } from '../widgets/choices-toggle-group'
 const labels: { [label: string]: Period } = {
   '1H': '1hour',
   '6H': '6hour',
@@ -14,7 +14,7 @@ export const TimeRangePicker = (props: {
   setCurrentTimePeriod: (period: Period) => void
   /** milliseconds */
   maxRange?: number
-  color?: ColorType
+  color?: ChoiceToggleColor
   disabled?: boolean
   className?: string
   toggleClassName?: string

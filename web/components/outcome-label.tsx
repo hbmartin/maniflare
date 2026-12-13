@@ -12,7 +12,7 @@ import {
 import { formatLargeNumber, formatPercent } from 'common/util/format'
 import { Bet } from 'common/bet'
 import { STONK_NO, STONK_YES } from 'common/stonk'
-import { AnswerLabel } from './answers/answer-components'
+import { AnswerLabel } from 'web/components/answers/answer-label'
 import { Answer } from 'common/answer'
 
 export function OutcomeLabel(props: {
@@ -35,8 +35,7 @@ export function OutcomeLabel(props: {
   const answerText = answer?.text
   const { outcomeType, mechanism } = contract
   // const mainBinaryMCAnswer = getMainBinaryMCAnswer(contract)
-  const { pseudonymName, pseudonymColor } =
-    pseudonym?.[outcome as 'YES' | 'NO'] ?? {}
+  const { pseudonymName, pseudonymColor } = pseudonym?.[outcome as 'YES' | 'NO'] ?? {}
 
   if (pseudonymName && pseudonymColor) {
     return (
@@ -45,8 +44,8 @@ export function OutcomeLabel(props: {
           pseudonymColor == 'azure'
             ? 'text-azure-600 dark:text-azure-400'
             : pseudonymColor == 'sienna'
-            ? 'text-sienna-600 dark:text-sienna-400'
-            : ''
+              ? 'text-sienna-600 dark:text-sienna-400'
+              : ''
         )}
         style={
           pseudonymColor !== 'azure' && pseudonymColor !== 'sienna'
@@ -64,8 +63,7 @@ export function OutcomeLabel(props: {
   if (outcomeType === 'PSEUDO_NUMERIC')
     return <PseudoNumericOutcomeLabel outcome={outcome as any} />
 
-  if (outcomeType === 'BINARY')
-    return <BinaryOutcomeLabel outcome={outcome as any} />
+  if (outcomeType === 'BINARY') return <BinaryOutcomeLabel outcome={outcome as any} />
 
   if (outcomeType === 'QUADRATIC_FUNDING') return <></>
 
@@ -132,7 +130,7 @@ export function PseudoNumericOutcomeLabel(props: { outcome: resolution }) {
   if (outcome === 'MKT') return <ProbLabel />
   return <CancelLabel />
 }
-export function StonkOutcomeLabel(props: { outcome: resolution }) {
+function StonkOutcomeLabel(props: { outcome: resolution }) {
   const { outcome } = props
 
   if (outcome === 'YES') return <BuyLabel />
@@ -164,16 +162,9 @@ export function MultiOutcomeLabel(props: {
   const { answerText, resolution, truncate, answerClassName } = props
 
   if (resolution === 'CANCEL') return <CancelLabel />
-  if (resolution === 'MKT' || resolution === 'CHOOSE_MULTIPLE')
-    return <MultiLabel />
+  if (resolution === 'MKT' || resolution === 'CHOOSE_MULTIPLE') return <MultiLabel />
 
-  return (
-    <AnswerLabel
-      text={answerText}
-      truncate={truncate}
-      className={answerClassName}
-    />
-  )
+  return <AnswerLabel text={answerText} truncate={truncate} className={answerClassName} />
 }
 
 export function YesLabel() {
@@ -204,7 +195,7 @@ export function CancelLabel() {
   return <span className="text-yellow-600">N/A</span>
 }
 
-export function ProbLabel() {
+function ProbLabel() {
   return <span className="text-sky-600">PROB</span>
 }
 
@@ -239,15 +230,8 @@ export function BetOutcomeLabel(props: {
   if (contractOutcomeType === 'PSEUDO_NUMERIC') {
     return <PseudoNumericOutcomeLabel outcome={bet.outcome as resolution} />
   }
-  if (
-    contractOutcomeType === 'MULTIPLE_CHOICE' ||
-    contractOutcomeType === 'NUMBER'
-  ) {
-    return (
-      <span className={clsx('text-primary-700')}>
-        {answerText ?? bet.outcome}
-      </span>
-    )
+  if (contractOutcomeType === 'MULTIPLE_CHOICE' || contractOutcomeType === 'NUMBER') {
+    return <span className={clsx('text-primary-700')}>{answerText ?? bet.outcome}</span>
   }
   return <span className={'text-primary-700'}>{bet.outcome}</span>
 }

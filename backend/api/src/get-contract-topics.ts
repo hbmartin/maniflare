@@ -3,9 +3,9 @@ import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIHandler } from './helpers/endpoint'
 import { LiteGroup } from 'common/group'
 
-export const getContractTopics: APIHandler<
-  'market/:contractId/groups'
-> = async ({ contractId }) => {
+export const getContractTopics: APIHandler<'market/:contractId/groups'> = async ({
+  contractId,
+}) => {
   const pg = createSupabaseDirectClient()
   return await pg.map<LiteGroup>(
     `

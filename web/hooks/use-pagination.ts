@@ -5,8 +5,8 @@ import { useCallback, useEffect, useReducer } from 'react'
 
 // you can wire up the pagination to a data source that either knows how to
 // get the next N items after the first M, or the next N after item X
-export type PageSpec<T = unknown> = { limit: number; offset: number; after?: T }
-export type DataSource<T> = (page: PageSpec<T>) => PromiseLike<T[]>
+type PageSpec<T = unknown> = { limit: number; offset: number; after?: T }
+type DataSource<T> = (page: PageSpec<T>) => PromiseLike<T[]>
 
 interface State<T> {
   // items we were given from outside that are always at the front of the list
@@ -50,7 +50,7 @@ function getReducer<T>() {
   }
 }
 
-export type PaginationOptions<T> = {
+type PaginationOptions<T> = {
   /** The size of a page (for item fetching purposes in particular.) */
   pageSize: number
 
@@ -114,15 +114,9 @@ export function usePagination<T>(opts: PaginationOptions<T>) {
     }
   }, [shouldLoad, state.page, opts.pageSize, lastItem, opts.q])
 
-  const setPage = useCallback(
-    (page: number) => dispatch({ type: 'MOVE', page }),
-    [dispatch]
-  )
+  const setPage = useCallback((page: number) => dispatch({ type: 'MOVE', page }), [dispatch])
 
-  const getPrev = useCallback(
-    () => dispatch({ type: 'MOVE', page: page - 1 }),
-    [dispatch, page]
-  )
+  const getPrev = useCallback(() => dispatch({ type: 'MOVE', page: page - 1 }), [dispatch, page])
 
   const getNext = useCallback(
     // allow page past the end -- we'll load the new page
@@ -131,8 +125,7 @@ export function usePagination<T>(opts: PaginationOptions<T>) {
   )
 
   const prepend = useCallback(
-    (...items: T[]) =>
-      dispatch({ type: 'PREFIX', prefix: [...items, ...state.prefix] }),
+    (...items: T[]) => dispatch({ type: 'PREFIX', prefix: [...items, ...state.prefix] }),
     [dispatch, state.prefix]
   )
 

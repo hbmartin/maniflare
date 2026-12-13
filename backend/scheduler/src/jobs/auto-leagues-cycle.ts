@@ -48,24 +48,18 @@ export async function autoLeaguesCycle() {
     await insertBots(pg, currentSeason)
     seasonInfo = await getSeasonEndTimeRow(pg, currentSeason) // Re-fetch
     if (!seasonInfo) {
-      log.error(
-        `Failed to create and fetch row for season ${currentSeason}! Aborting.`
-      )
+      log.error(`Failed to create and fetch row for season ${currentSeason}! Aborting.`)
       return
     }
     log(
-      `Created row for season ${currentSeason} with end time ${dayjs(
-        seasonInfo.end_time
-      )
+      `Created row for season ${currentSeason} with end time ${dayjs(seasonInfo.end_time)
         .tz(instanceTimezone())
         .toISOString()}`
     )
   }
 
   log(
-    `Found season info for ${currentSeason}: end_time=${dayjs(
-      seasonInfo.end_time
-    )
+    `Found season info for ${currentSeason}: end_time=${dayjs(seasonInfo.end_time)
       .tz(instanceTimezone())
       .toISOString()}, status=${seasonInfo.status}`
   )
@@ -75,9 +69,7 @@ export async function autoLeaguesCycle() {
     log(`Season ${currentSeason} end time has passed. Processing rollover...`)
     await rollOver(pg, currentSeason)
   } else if (seasonInfo.status === 'complete') {
-    log(
-      `Season ${currentSeason} has already been completed. Waiting for next active season.`
-    )
+    log(`Season ${currentSeason} has already been completed. Waiting for next active season.`)
     // If getEffectiveCurrentSeason returns this one, there's an issue there or in state management.
     log.warn(
       `getEffectiveCurrentSeason returned ${currentSeason}, but its status is 'complete'. Check logic.`

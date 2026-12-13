@@ -9,14 +9,11 @@ export const getContract: APIHandler<'get-contract'> = async (props) => {
     'contractId' in props
       ? props.contractId
       : (
-          await pg.oneOrNone<{ id: string }>(
-            `select id from contracts where slug = $1`,
-            [props.slug]
-          )
+          await pg.oneOrNone<{ id: string }>(`select id from contracts where slug = $1`, [
+            props.slug,
+          ])
         )?.id
-  const [contract] = contractId
-    ? await getContractsDirect([contractId], pg)
-    : []
+  const [contract] = contractId ? await getContractsDirect([contractId], pg) : []
   if (!contract) throw new APIError(404, 'Market not found')
   return contract
 }

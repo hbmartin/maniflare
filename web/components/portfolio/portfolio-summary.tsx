@@ -16,8 +16,7 @@ export const PortfolioSummary = (props: { user: User; className?: string }) => {
   const privateUser = usePrivateUser()
   const isAuthed = useIsAuthorized()
   const isCurrentUser = currentUser?.id === user.id
-  const isCreatedInLastWeek =
-    user.createdTime > Date.now() - 7 * 24 * 60 * 60 * 1000
+  const isCreatedInLastWeek = user.createdTime > Date.now() - 7 * 24 * 60 * 60 * 1000
 
   const {
     data: portfolioData,
@@ -44,11 +43,7 @@ export const PortfolioSummary = (props: { user: User; className?: string }) => {
       <PortfolioValueSection
         user={user}
         defaultTimePeriod={
-          isCreatedInLastWeek
-            ? 'allTime'
-            : currentUser?.id === user.id
-            ? 'weekly'
-            : 'monthly'
+          isCreatedInLastWeek ? 'allTime' : currentUser?.id === user.id ? 'weekly' : 'monthly'
         }
         portfolio={portfolioData}
       />

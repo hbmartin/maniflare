@@ -30,7 +30,7 @@ const binary = (overrides: Partial<BinaryContract> = {}) =>
     createdTime: 0,
     isResolved: false,
     ...overrides,
-  } as unknown as BinaryContract)
+  }) as unknown as BinaryContract
 
 const answer = (id: string, overrides: Partial<Answer> = {}) =>
   ({
@@ -42,7 +42,7 @@ const answer = (id: string, overrides: Partial<Answer> = {}) =>
     p: 0.5,
     prob: 0.5,
     ...overrides,
-  } as Answer)
+  }) as Answer
 
 const multi = (answers: Answer[], overrides: Partial<CPMMMultiContract> = {}) =>
   ({
@@ -54,7 +54,7 @@ const multi = (answers: Answer[], overrides: Partial<CPMMMultiContract> = {}) =>
     isResolved: false,
     answers,
     ...overrides,
-  } as unknown as CPMMMultiContract)
+  }) as unknown as CPMMMultiContract
 
 describe('probsHistoryFrameTimes', () => {
   it('steps from start through now, inclusive', () => {
@@ -83,9 +83,7 @@ describe('buildMarketProbsHistory', () => {
   })
 
   it('counts a bet placed exactly on a frame in that frame', () => {
-    const history = buildMarketProbsHistory(times, { c1: { prob: 0.6 } }, [
-      bet(10, 0.5, 0.6),
-    ])
+    const history = buildMarketProbsHistory(times, { c1: { prob: 0.6 } }, [bet(10, 0.5, 0.6)])
     expect(history.c1.prob).toEqual([
       [0, 0.5],
       [1, 0.6],
@@ -114,11 +112,10 @@ describe('buildMarketProbsHistory', () => {
   })
 
   it('builds one series per answer from that answer’s bets', () => {
-    const history = buildMarketProbsHistory(
-      times,
-      { m1: { answerProbs: { a: 0.6, b: 0.4 } } },
-      [bet(15, 0.5, 0.6, 'a', 'm1'), bet(15, 0.5, 0.4, 'b', 'm1')]
-    )
+    const history = buildMarketProbsHistory(times, { m1: { answerProbs: { a: 0.6, b: 0.4 } } }, [
+      bet(15, 0.5, 0.6, 'a', 'm1'),
+      bet(15, 0.5, 0.4, 'b', 'm1'),
+    ])
     expect(history.m1.prob).toBeUndefined()
     expect(history.m1.answerProbs).toEqual({
       a: [
@@ -133,11 +130,10 @@ describe('buildMarketProbsHistory', () => {
   })
 
   it('ignores bets on markets or answers it was not asked about', () => {
-    const history = buildMarketProbsHistory(
-      times,
-      { m1: { answerProbs: { a: 0.6 } } },
-      [bet(15, 0.1, 0.2, 'gone', 'm1'), bet(15, 0.1, 0.2, null, 'other')]
-    )
+    const history = buildMarketProbsHistory(times, { m1: { answerProbs: { a: 0.6 } } }, [
+      bet(15, 0.1, 0.2, 'gone', 'm1'),
+      bet(15, 0.1, 0.2, null, 'other'),
+    ])
     expect(Object.keys(history)).toEqual(['m1'])
     expect(history.m1.answerProbs).toEqual({ a: [[0, 0.6]] })
   })
@@ -153,11 +149,7 @@ describe('buildMarketProbsHistory', () => {
       bet(19, 0.6, 0.58),
       bet(33, 0.58, 0.7),
     ]
-    const buckets = [
-      bet(10, 0.5, 0.45),
-      bet(20, 0.45, 0.58),
-      bet(40, 0.58, 0.7),
-    ]
+    const buckets = [bet(10, 0.5, 0.45), bet(20, 0.45, 0.58), bet(40, 0.58, 0.7)]
     const current = { c1: { prob: 0.7 } }
     expect(buildMarketProbsHistory(times, current, buckets)).toEqual(
       buildMarketProbsHistory(times, current, bets)
@@ -170,9 +162,7 @@ describe('buildMarketProbsHistory', () => {
       bet(15, NaN, 0.5),
     ])
     expect(history.c1.prob).toEqual([[2, 0.5]])
-    expect(
-      buildMarketProbsHistory(times, { c1: { prob: undefined } }, []).c1.prob
-    ).toBeUndefined()
+    expect(buildMarketProbsHistory(times, { c1: { prob: undefined } }, []).c1.prob).toBeUndefined()
   })
 })
 
@@ -214,9 +204,7 @@ describe('contractAsOf', () => {
   })
 
   it('drops a market created after the time', () => {
-    expect(
-      contractAsOf(binary({ createdTime: 60 }), 50, { prob: 0.3 })
-    ).toBeUndefined()
+    expect(contractAsOf(binary({ createdTime: 60 }), 50, { prob: 0.3 })).toBeUndefined()
   })
 
   it('undoes a resolution that came later and keeps an earlier one', () => {

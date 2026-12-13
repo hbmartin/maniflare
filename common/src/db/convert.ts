@@ -9,10 +9,7 @@ import type { LiquidityProvision } from 'common/liquidity-provision'
 import type { PortfolioMetrics } from 'common/portfolio-metrics'
 import type { Txn } from 'common/txn'
 import type { PrivateUser, User } from 'common/user'
-import {
-  removeNullOrUndefinedProps,
-  removeUndefinedProps,
-} from 'common/util/object'
+import { removeNullOrUndefinedProps, removeUndefinedProps } from 'common/util/object'
 
 import type { Column, Row, TableName } from './types'
 
@@ -37,10 +34,7 @@ type TypeConverter<R extends TableName, T extends Record<string, any>> = {
  * Converts a row to its app type: the JSON `data` spread first, then each
  * other column camelCased, optionally converted or dropped.
  */
-export const convertSQLtoTS = <
-  R extends TableName,
-  T extends Record<string, any>
->(
+const convertSQLtoTS = <R extends TableName, T extends Record<string, any>>(
   sqlData: Partial<Row<R>> & { data?: any },
   converters: TypeConverter<R, T>,
   expandData = true
@@ -115,8 +109,7 @@ export const convertContract = <T extends Contract>(
     ...(c.data as T),
     importanceScore: c.importance_score ?? undefined,
     homePageScoreAdjustment: c.home_page_score_adjustment ?? undefined,
-    homePageScoreAdjustmentExpiresAt:
-      c.home_page_score_adjustment_expires_at ?? undefined,
+    homePageScoreAdjustmentExpiresAt: c.home_page_score_adjustment_expires_at ?? undefined,
     freshnessScore: c.freshness_score ?? undefined,
     viewCount: Number(c.view_count ?? 0),
     dailyScore: c.daily_score ?? undefined,
@@ -135,7 +128,7 @@ export const convertTxn = (row: Row<'txns'>): Txn =>
     token: 'M$',
     description: row.data.description,
     data: row.data.data,
-  } as Txn)
+  }) as Txn
 
 /** A position row; the loan columns are authoritative over the blob's. */
 export const convertContractMetric = (
@@ -153,9 +146,7 @@ export const convertContractMetric = (
   })
 }
 
-export const convertLiquidity = (
-  row: Row<'contract_liquidity'>
-): LiquidityProvision => ({
+export const convertLiquidity = (row: Row<'contract_liquidity'>): LiquidityProvision => ({
   ...row.data,
   id: row.liquidity_id,
   contractId: row.contract_id,
@@ -179,8 +170,7 @@ export const convertGroup = (row: Row<'groups'>): Group => ({
   importanceScore: row.importance_score ?? 0,
 })
 
-export const convertLeague = (row: Row<'leagues'>) =>
-  convertSQLtoTS<'leagues', League>(row, {})
+export const convertLeague = (row: Row<'leagues'>) => convertSQLtoTS<'leagues', League>(row, {})
 
 export const convertPortfolioHistory = (
   row: Row<'user_portfolio_history'> | Row<'user_portfolio_history_latest'>
@@ -193,7 +183,7 @@ export const convertPortfolioHistory = (
     loanTotal: +(row.loan_total ?? 0),
     profit: row.profit != null ? Number(row.profit) : undefined,
     userId: row.user_id,
-  } as PortfolioMetrics)
+  }) as PortfolioMetrics
 
 export function convertUser(row: Row<'users'>): User
 export function convertUser(row: Row<'users'> | null): User | null {
@@ -212,8 +202,6 @@ export function convertUser(row: Row<'users'> | null): User | null {
 }
 
 export function convertPrivateUser(row: Row<'private_users'>): PrivateUser
-export function convertPrivateUser(
-  row: Row<'private_users'> | null
-): PrivateUser | null {
+export function convertPrivateUser(row: Row<'private_users'> | null): PrivateUser | null {
   return row ? (row.data as PrivateUser) : null
 }

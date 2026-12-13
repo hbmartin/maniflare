@@ -23,7 +23,7 @@ const binary = (id: string, overrides: Record<string, unknown> = {}) =>
     isResolved: false,
     closeTime: NOW + 1_000_000,
     ...overrides,
-  } as unknown as Contract)
+  }) as unknown as Contract
 
 const multi = (id: string, overrides: Record<string, unknown> = {}) =>
   ({
@@ -34,7 +34,7 @@ const multi = (id: string, overrides: Record<string, unknown> = {}) =>
     visibility: 'public',
     isResolved: false,
     ...overrides,
-  } as unknown as Contract)
+  }) as unknown as Contract
 
 const pick = (
   candidates: Contract[],
@@ -113,9 +113,7 @@ describe('pickNextMarketCandidates', () => {
   })
 
   it('applies topic blocks after hydration and fills from later candidates', () => {
-    const candidates = ['blocked', 'a', 'b', 'c'].map((id) =>
-      binary(id, { groupSlugs: [] })
-    )
+    const candidates = ['blocked', 'a', 'b', 'c'].map((id) => binary(id, { groupSlugs: [] }))
     expect(
       pick(candidates, {
         hydratedContracts: [
@@ -132,17 +130,14 @@ describe('pickNextMarketCandidates', () => {
 
   it('uses hydrated eligibility instead of a stale related-market snapshot', () => {
     expect(
-      pick(
-        [binary('closed'), binary('resolved'), binary('extreme'), binary('a')],
-        {
-          hydratedContracts: [
-            binary('closed', { closeTime: NOW - 1 }),
-            binary('resolved', { isResolved: true }),
-            binary('extreme', { prob: 0.99 }),
-            binary('a'),
-          ],
-        }
-      )
+      pick([binary('closed'), binary('resolved'), binary('extreme'), binary('a')], {
+        hydratedContracts: [
+          binary('closed', { closeTime: NOW - 1 }),
+          binary('resolved', { isResolved: true }),
+          binary('extreme', { prob: 0.99 }),
+          binary('a'),
+        ],
+      })
     ).toEqual(['a'])
   })
 
@@ -192,10 +187,7 @@ describe('loadNextMarketCandidates', () => {
 
   it('hydrates missing currency before filtering, preserving order and excluding known IDs', async () => {
     const answers = [{ id: 'answer', text: 'Answer', prob: 0.5 }]
-    const loadContracts = vi.fn(async () => [
-      binary('second'),
-      multi('first', { answers }),
-    ])
+    const loadContracts = vi.fn(async () => [binary('second'), multi('first', { answers })])
     const result = await loadNextMarketCandidates(
       [
         binary('source'),
@@ -214,9 +206,7 @@ describe('loadNextMarketCandidates', () => {
 
   it('never assumes missing currency is mana or bypasses authoritative eligibility', async () => {
     const result = await loadNextMarketCandidates(
-      ['missing-token', 'missing', 'closed'].map((id) =>
-        binary(id, { token: undefined })
-      ),
+      ['missing-token', 'missing', 'closed'].map((id) => binary(id, { token: undefined })),
       options,
       async () => [
         binary('missing-token', { token: undefined }),
@@ -251,11 +241,7 @@ describe('updateNextMarketPromptQueue', () => {
     excludeContractIds: new Set<string>(),
     now: NOW,
   }
-  const update = (
-    queue: NextMarketPromptQueue,
-    ids: string[],
-    completedId?: string
-  ) =>
+  const update = (queue: NextMarketPromptQueue, ids: string[], completedId?: string) =>
     updateNextMarketPromptQueue(
       queue,
       ids.map((id) => binary(id)),
@@ -352,11 +338,7 @@ describe('updateNextMarketPromptQueue', () => {
 
   it('keeps a blocked pick retired after unblocking without creating another slot', () => {
     const blocked = { ...options, isBlocked: (c: Contract) => c.id === 'a' }
-    let queue = updateNextMarketPromptQueue(
-      update(empty(), ['a', 'b', 'c']),
-      [],
-      blocked
-    )
+    let queue = updateNextMarketPromptQueue(update(empty(), ['a', 'b', 'c']), [], blocked)
     expect(queue.retiredIds).toEqual(['a'])
     queue = update(queue, ['a'])
     expect(shown(queue)).toEqual(['a', 'b'])
@@ -370,12 +352,7 @@ describe('updateNextMarketPromptQueue', () => {
     expect(queue.retiredIds).toEqual(['a'])
     queue = updateNextMarketPromptQueue(
       queue,
-      [
-        binary('a'),
-        binary('closed', { closeTime: NOW }),
-        binary('b'),
-        binary('c'),
-      ],
+      [binary('a'), binary('closed', { closeTime: NOW }), binary('b'), binary('c')],
       blocked
     )
     expect(shown(queue)).toEqual(['a', 'b'])
@@ -394,11 +371,7 @@ describe('updateNextMarketPromptQueue', () => {
 
   it('preserves one earned reveal after trading a replacement', () => {
     const blocked = { ...options, isBlocked: (c: Contract) => c.id === 'a' }
-    let queue = updateNextMarketPromptQueue(
-      update(empty(), ['a', 'b', 'c', 'd']),
-      [],
-      blocked
-    )
+    let queue = updateNextMarketPromptQueue(update(empty(), ['a', 'b', 'c', 'd']), [], blocked)
     queue = updateNextMarketPromptQueue(queue, [], blocked, 'b')
     queue = updateNextMarketPromptQueue(queue, [], blocked, 'b')
     expect(shown(queue)).toEqual(['a', 'b', 'c'])
@@ -408,11 +381,7 @@ describe('updateNextMarketPromptQueue', () => {
 
   it('ignores a stale completion callback for a retired pick', () => {
     const blocked = { ...options, isBlocked: (c: Contract) => c.id === 'a' }
-    let queue = updateNextMarketPromptQueue(
-      update(empty(), ['a', 'b', 'c']),
-      [],
-      blocked
-    )
+    let queue = updateNextMarketPromptQueue(update(empty(), ['a', 'b', 'c']), [], blocked)
     queue = updateNextMarketPromptQueue(queue, [], blocked, 'a')
     expect(shown(queue)).toEqual(['a', 'b'])
     expect(queue.completedIds).toEqual([])
@@ -421,11 +390,10 @@ describe('updateNextMarketPromptQueue', () => {
 
   it('keeps an ineligible pick while its dialog is open, then replaces on cancellation', () => {
     const blocked = { ...options, isBlocked: (c: Contract) => c.id === 'a' }
-    let queue = updateNextMarketPromptQueue(
-      update(empty(), ['a', 'b', 'c']),
-      [],
-      { ...blocked, activeDialogContractId: 'a' }
-    )
+    let queue = updateNextMarketPromptQueue(update(empty(), ['a', 'b', 'c']), [], {
+      ...blocked,
+      activeDialogContractId: 'a',
+    })
     expect(shown(queue)).toEqual(['a'])
     expect(queue.retiredIds).toEqual([])
     queue = updateNextMarketPromptQueue(queue, [], blocked)
@@ -436,12 +404,7 @@ describe('updateNextMarketPromptQueue', () => {
 
   it('counts a trade before retirement when an ineligible dialog closes', () => {
     const blocked = { ...options, isBlocked: (c: Contract) => c.id === 'a' }
-    const queue = updateNextMarketPromptQueue(
-      update(empty(), ['a', 'b', 'c']),
-      [],
-      blocked,
-      'a'
-    )
+    const queue = updateNextMarketPromptQueue(update(empty(), ['a', 'b', 'c']), [], blocked, 'a')
     expect(shown(queue)).toEqual(['a', 'b'])
     expect(queue.completedIds).toEqual(['a'])
     expect(queue.retiredIds).toEqual([])

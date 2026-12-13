@@ -2,13 +2,7 @@ import { instanceTimezone } from 'common/instance-timezone'
 import { JobDeferredError } from 'shared/jobs/budget'
 import { JOBS, type JobName } from 'shared/jobs/catalog'
 import { dueJobs } from 'shared/jobs/due'
-import {
-  claimSlot,
-  runJob,
-  startJobWorkflow,
-  type JobParams,
-  type RunJobOptions,
-} from 'shared/jobs/run-job'
+import { claimSlot, runJob, startJobWorkflow, type RunJobOptions } from 'shared/jobs/run-job'
 import { log } from 'shared/monitoring/log'
 import { getContext } from 'shared/runtime/context'
 import { JOB_FUNCTIONS } from './registry'
@@ -17,10 +11,7 @@ import { JOB_FUNCTIONS } from './registry'
  * The cron trigger's minute: starts every job due at `scheduledTime`. Inline
  * jobs run here, side by side; Workflow jobs are handed to their Workflow.
  */
-export async function dispatchScheduled(
-  scheduledTime: number,
-  invocationDeadlineAt: number
-) {
+export async function dispatchScheduled(scheduledTime: number, invocationDeadlineAt: number) {
   const { env } = getContext()
   const due = dueJobs(scheduledTime, instanceTimezone())
   await Promise.all(
@@ -53,5 +44,3 @@ export const runScheduledJob = (
   job: JobName,
   opts: RunJobOptions & { invocationDeadlineAt: number }
 ) => runJob(job, JOB_FUNCTIONS[job], opts)
-
-export type { JobParams }

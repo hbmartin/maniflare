@@ -1,9 +1,5 @@
 import { LimitBet } from 'common/bet'
-import {
-  BinaryContract,
-  CPMMMultiContract,
-  StonkContract,
-} from 'common/contract'
+import { BinaryContract, CPMMMultiContract, StonkContract } from 'common/contract'
 import { getDisplayProbability } from 'common/calculate'
 import { HistoryPoint } from 'common/chart'
 import { scaleLinear } from 'd3-scale'
@@ -47,10 +43,7 @@ export function DepthChart(props: {
   if (yesData.length === 0 || noData.length === 0) {
     return null
   }
-  const maxAmount = Math.max(
-    yesData[yesData.length - 1].y,
-    noData[noData.length - 1].y
-  )
+  const maxAmount = Math.max(yesData[yesData.length - 1].y, noData[noData.length - 1].y)
 
   // extend curve out to edges: \ / ~>  --\ /-- and middle down to 0
   yesData.push({ x: 0, y: yesData[yesData.length - 1].y })

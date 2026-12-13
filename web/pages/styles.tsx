@@ -1,9 +1,6 @@
 import { useState } from 'react'
 import { Button } from 'web/components/buttons/button'
-import {
-  CopyLinkOrShareButton,
-  CopyLinkRow,
-} from 'web/components/buttons/copy-link-button'
+import { CopyLinkOrShareButton, CopyLinkRow } from 'web/components/buttons/copy-link-button'
 import { Page } from 'web/components/layout/page'
 import { type Rating, StarRating } from 'web/components/reviews/stars'
 import { ColorSection } from 'web/components/styles/colors'
@@ -49,10 +46,7 @@ export default function StylePage() {
         <Input error placeholder="Input error=true" />
         <NumberInputExample />
       </div>
-      <ExpandingInput
-        className="w-full"
-        placeholder="ExpandingInput (try typing a lot)"
-      />
+      <ExpandingInput className="w-full" placeholder="ExpandingInput (try typing a lot)" />
       <EditorExample />
       <SliderExample />
       <Subtitle>Copy Link</Subtitle>
@@ -62,10 +56,7 @@ export default function StylePage() {
         tooltip="Share"
       />
       <div />
-      <CopyLinkRow
-        url="www.example.com"
-        eventTrackingName={'copy styles link'}
-      />
+      <CopyLinkRow url="www.example.com" eventTrackingName={'copy styles link'} />
       <Subtitle>Other random stuff</Subtitle>
       <Rating />
       <AlertBox title="Alert box">this is a warning message!</AlertBox>
@@ -194,11 +185,7 @@ function ToggleSection() {
       </div>
       <div className="flex items-center gap-2">
         Select (native)
-        <Select
-          value={color}
-          onChange={(e) => setColor(e.target.value)}
-          disabled={disabled}
-        >
+        <Select value={color} onChange={(e) => setColor(e.target.value)} disabled={disabled}>
           <option>indigo-dark</option>
           <option>indigo</option>
           <option>red</option>
@@ -254,10 +241,5 @@ function SliderExample() {
 
 function Rating() {
   const [rating, setRating] = useState<number>()
-  return (
-    <StarRating
-      rating={rating as any}
-      onClick={(rating: Rating) => setRating(rating)}
-    />
-  )
+  return <StarRating rating={rating as any} onClick={(rating: Rating) => setRating(rating)} />
 }

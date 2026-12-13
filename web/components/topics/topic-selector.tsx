@@ -6,11 +6,7 @@ import {
   ComboboxOptions,
   Label,
 } from '@headlessui/react'
-import {
-  PlusCircleIcon,
-  SearchIcon,
-  ChevronDownIcon,
-} from '@heroicons/react/outline'
+import { PlusCircleIcon, SearchIcon, ChevronDownIcon } from '@heroicons/react/outline'
 import clsx from 'clsx'
 import { Group, LiteGroup, MAX_GROUPS_PER_MARKET } from 'common/group'
 import { useEffect, useRef, useState } from 'react'
@@ -24,7 +20,7 @@ import { uniqBy } from 'lodash'
 import { Col } from '../layout/col'
 import { buildArray } from 'common/util/array'
 import DropdownMenu from '../widgets/dropdown-menu'
-import { DropdownPill } from '../search/filter-pills'
+import { DropdownPill } from 'web/components/search/dropdown-pill'
 
 export function TopicSelector(props: {
   setSelectedGroup: (group: Group) => void
@@ -50,8 +46,7 @@ export function TopicSelector(props: {
   const [isCreatingNewGroup, setIsCreatingNewGroup] = useState(false)
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
 
-  const { query, setQuery, searchedGroups, loading } =
-    useSearchGroups(addingToContract)
+  const { query, setQuery, searchedGroups, loading } = useSearchGroups(addingToContract)
 
   const handleSelectGroup = (group: Group | null | 'new') => {
     if (group === 'new') {
@@ -116,7 +111,7 @@ export function TopicSelector(props: {
             placeholder={
               atMax
                 ? `Limit of ${MAX_GROUPS_PER_MARKET} topics reached`
-                : placeholder ?? 'Search topics…'
+                : (placeholder ?? 'Search topics…')
             }
             onFocus={() => !atMax && setIsDropdownOpen(true)}
             onClick={() => !atMax && setIsDropdownOpen(true)}
@@ -156,9 +151,7 @@ export function TopicSelector(props: {
                   <LoadingOption className="w-3/4" />
                 </>
               ) : filteredGroups.length === 0 && !user ? (
-                <div className="text-ink-400 px-4 py-3 text-sm">
-                  No topics found
-                </div>
+                <div className="text-ink-400 px-4 py-3 text-sm">No topics found</div>
               ) : (
                 filteredGroups.map((group: LiteGroup) => (
                   <ComboboxOption
@@ -173,9 +166,7 @@ export function TopicSelector(props: {
                   >
                     <span className="truncate">{group.name}</span>
                     <Row className="items-center gap-2">
-                      <span className="text-ink-400 text-xs">
-                        {group.totalMembers} followers
-                      </span>
+                      <span className="text-ink-400 text-xs">{group.totalMembers} followers</span>
                       {group.privacyStatus != 'public' && (
                         <span className="text-ink-400">
                           {PRIVACY_STATUS_ITEMS[group.privacyStatus].icon}
@@ -306,9 +297,7 @@ export function TopicPillSelector(props: {
           },
         }))
       )}
-      buttonContent={(open) => (
-        <DropdownPill open={open}>{currentName}</DropdownPill>
-      )}
+      buttonContent={(open) => <DropdownPill open={open}>{currentName}</DropdownPill>}
     />
   )
 }

@@ -8,8 +8,7 @@ export function ReplyToggle(props: {
   childrenBountyTotal?: number
   onSeeReplyClick?: () => void
 }) {
-  const { seeReplies, numComments, childrenBountyTotal, onSeeReplyClick } =
-    props
+  const { seeReplies, numComments, childrenBountyTotal, onSeeReplyClick } = props
 
   if (numComments === 0 && !childrenBountyTotal) return null
 
@@ -18,23 +17,14 @@ export function ReplyToggle(props: {
       className="text-ink-500 hover:text-primary-500 flex items-center gap-2 text-sm transition-colors"
       onClick={onSeeReplyClick}
     >
-      <div
-        className={clsx(
-          numComments === 0 ? 'hidden' : 'flex select-none items-center gap-1'
-        )}
-      >
+      <div className={clsx(numComments === 0 ? 'hidden' : 'flex select-none items-center gap-1')}>
         <TriangleDownFillIcon
-          className={clsx(
-            'h-2 w-2 transition-transform',
-            seeReplies ? '' : 'rotate-[-60deg]'
-          )}
+          className={clsx('h-2 w-2 transition-transform', seeReplies ? '' : 'rotate-[-60deg]')}
         />
         {numComments} {numComments === 1 ? 'reply' : 'replies'}
       </div>
       {childrenBountyTotal != null && childrenBountyTotal > 0 && (
-        <span className="text-teal-600 opacity-70">
-          +{formatMoney(childrenBountyTotal)}
-        </span>
+        <span className="text-teal-600 opacity-70">+{formatMoney(childrenBountyTotal)}</span>
       )}
     </button>
   )

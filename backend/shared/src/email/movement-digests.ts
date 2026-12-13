@@ -17,10 +17,7 @@ import type { JobContext } from 'shared/jobs/run-job'
 import { log } from 'shared/monitoring/log'
 import { getContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
-import {
-  createSupabaseDirectClient,
-  type SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, type SupabaseDirectClient } from 'shared/supabase/init'
 import {
   deliverEmail,
   EmailConfigurationError,
@@ -175,36 +172,22 @@ export async function queueMovementDigests(
     return
   }
   if (env.EMAIL_QUEUE) {
-    await publishMovementDigests(
-      env.EMAIL_QUEUE,
-      ids,
-      invocationDeadlineAt,
-      queueRunId
-    )
+    await publishMovementDigests(env.EMAIL_QUEUE, ids, invocationDeadlineAt, queueRunId)
     return
   }
   const deadlineAt = inlineInvocationDeadline(invocationDeadlineAt)
   // Reserve a D1 operation for acquiring the lease and another for releasing it.
-  if (
-    Date.now() >=
-    deadlineAt - INLINE_CLAIM_RESERVE_MS - 2 * D1_OPERATION_BUDGET_MS
-  )
+  if (Date.now() >= deadlineAt - INLINE_CLAIM_RESERVE_MS - 2 * D1_OPERATION_BUDGET_MS)
     throw deferral(ids.length)
   const lease = await withInlineDigestLease(
     { owner: leaseOwner, deadlineAt, recovery: false },
     (deliveryDeadlineAt) => deliverInlineDigests(env, ids, deliveryDeadlineAt)
   )
   if (lease.kind !== 'ran')
-    throw new JobDeferredError(
-      `Inline movement digest delivery busy (${ids.length} pending)`
-    )
+    throw new JobDeferredError(`Inline movement digest delivery busy (${ids.length} pending)`)
 }
 
-async function deliverInlineDigests(
-  env: Env,
-  ids: string[],
-  invocationDeadlineAt: number
-) {
+async function deliverInlineDigests(env: Env, ids: string[], invocationDeadlineAt: number) {
   // When email is refused or unavailable, the rest stay pending and the
   // recovery cron sends them once it goes through again.
   const cutoff = invocationDeadlineAt - INLINE_CLAIM_RESERVE_MS
@@ -250,10 +233,10 @@ async function deliverInlineDigests(
 }
 
 const pauseForEmailDelivery = (digestId: string, pending: number) =>
-  log.warn(
-    'Movement digests paused for email delivery; the recovery cron sends the rest',
-    { digestId, pending }
-  )
+  log.warn('Movement digests paused for email delivery; the recovery cron sends the rest', {
+    digestId,
+    pending,
+  })
 
 async function publishMovementDigests(
   queue: NonNullable<Env['EMAIL_QUEUE']>,
@@ -274,12 +257,7 @@ async function publishMovementDigests(
        set queue_publish_token = $5, queue_publish_lease_until = $6
        where id in ($4:list) and ${canPublishDigest}
        returning id`,
-      [
-        ...publicationEligibility(now),
-        batch,
-        token,
-        now + PUBLICATION_LEASE_MS,
-      ],
+      [...publicationEligibility(now), batch, token, now + PUBLICATION_LEASE_MS],
       (row) => row.id as string
     )
     remaining -= batch.length
@@ -295,8 +273,7 @@ async function publishMovementDigests(
       await withTimeout(
         operation,
         QUEUE_PUBLISH_TIMEOUT_MS,
-        () =>
-          new Error('Timed out publishing movement digests to the email queue')
+        () => new Error('Timed out publishing movement digests to the email queue')
       )
     } catch (err) {
       // Leave ambiguous publishes reserved until the lease expires. The
@@ -310,12 +287,9 @@ async function publishMovementDigests(
             [reserved, token]
           )
           .catch((releaseError) => {
-            log.warn(
-              'Could not release movement digest publication reservation',
-              {
-                ...sendFailureFields(releaseError),
-              }
-            )
+            log.warn('Could not release movement digest publication reservation', {
+              ...sendFailureFields(releaseError),
+            })
           })
       }
       throw err
@@ -334,10 +308,7 @@ async function publishMovementDigests(
 }
 
 function isQueuePublicationRefused(err: unknown) {
-  return (
-    err instanceof Error &&
-    /Too Many Requests|Storage Limit Exceeded/i.test(err.message)
-  )
+  return err instanceof Error && /Too Many Requests|Storage Limit Exceeded/i.test(err.message)
 }
 
 function publicationEligibility(now: number) {
@@ -350,10 +321,7 @@ function publicationEligibility(now: number) {
  * makes sure a digest published twice is sent once.
  */
 export async function markDigestsRequeued(ids: string[], deadlineAt: number) {
-  const timeoutMs = Math.min(
-    D1_OPERATION_BUDGET_MS,
-    deadlineAt - Date.now() - 5000
-  )
+  const timeoutMs = Math.min(D1_OPERATION_BUDGET_MS, deadlineAt - Date.now() - 5000)
   if (ids.length === 0 || timeoutMs <= 0) return
   try {
     await withTimeout(
@@ -377,29 +345,21 @@ export async function markDigestsRequeued(ids: string[], deadlineAt: number) {
 export async function recoverPendingMovementDigests({
   invocationDeadlineAt = Infinity,
   runId,
-}: Pick<JobContext, 'invocationDeadlineAt'> &
-  Partial<Pick<JobContext, 'runId'>>) {
+}: Pick<JobContext, 'invocationDeadlineAt'> & Partial<Pick<JobContext, 'runId'>>) {
   const { env } = getContext()
   if (missingSender(env)) return
   if (!env.EMAIL_QUEUE) {
     const deadlineAt = inlineInvocationDeadline(invocationDeadlineAt)
     // Recovery also needs a D1 operation to select the pending digests.
-    if (
-      Date.now() >=
-      deadlineAt - INLINE_CLAIM_RESERVE_MS - 3 * D1_OPERATION_BUDGET_MS
-    )
-      return
+    if (Date.now() >= deadlineAt - INLINE_CLAIM_RESERVE_MS - 3 * D1_OPERATION_BUDGET_MS) return
     const lease = await withInlineDigestLease(
       { owner: runId, deadlineAt, recovery: true },
       (deliveryDeadlineAt) => recoverInlineDigests(env, deliveryDeadlineAt)
     )
     if (lease.kind === 'busy') {
-      log.warn(
-        'Inline movement digest delivery busy; leaving digests pending',
-        {
-          leaseUntil: lease.leaseUntil,
-        }
-      )
+      log.warn('Inline movement digest delivery busy; leaving digests pending', {
+        leaseUntil: lease.leaseUntil,
+      })
     } else if (lease.kind === 'daily-run') {
       log('Inline movement digest recovery yields to the daily run')
     }
@@ -415,13 +375,8 @@ export async function recoverPendingMovementDigests({
     (row) => row.id as string
   )
   if (pending.length > 0) {
-    const published = await publishMovementDigests(
-      env.EMAIL_QUEUE,
-      pending,
-      invocationDeadlineAt
-    )
-    if (published)
-      log('Republished pending movement digests', { count: published })
+    const published = await publishMovementDigests(env.EMAIL_QUEUE, pending, invocationDeadlineAt)
+    if (published) log('Republished pending movement digests', { count: published })
   }
 }
 
@@ -438,12 +393,7 @@ async function recoverInlineDigests(env: Env, invocationDeadlineAt: number) {
      and not exists (select 1 ${liveOlderClaims})
      and not ${dailyDigestLeaseActive}
      order by day, id limit $4`,
-    [
-      oldestPendingDigestDay(now),
-      now,
-      now - CLAIM_EXPIRY_MS,
-      RECOVERY_BATCH_LIMIT,
-    ],
+    [oldestPendingDigestDay(now), now, now - CLAIM_EXPIRY_MS, RECOVERY_BATCH_LIMIT],
     (row) => row.id as string
   )
   for (const [index, id] of ids.entries()) {
@@ -511,8 +461,7 @@ async function withInlineDigestLease(
   // D1 uses wall time for this cutoff. Leave room for the database's clock
   // to pass it before cleanup runs, even if the acquire reply fails early.
   const acquireTimeoutAt = new Date().getTime() + D1_OPERATION_BUDGET_MS
-  const timedOut = () =>
-    new Error('Timed out acquiring the inline movement digest lease')
+  const timedOut = () => new Error('Timed out acquiring the inline movement digest lease')
   let result: [acquired: unknown[], status: InlineLeaseStatus[]]
   try {
     // The same batch reads why an acquire found no lease to take.
@@ -559,12 +508,9 @@ async function withInlineDigestLease(
     // The status query can cross the cutoff after the write lost to a lease.
     // Use the same lease eligibility as the acquire to confirm contention.
     if (status?.daily_run) return { kind: 'daily-run' }
-    if (status?.busy_until != null)
-      return { kind: 'busy', leaseUntil: status.busy_until }
+    if (status?.busy_until != null) return { kind: 'busy', leaseUntil: status.busy_until }
     if (status?.late) throw timedOut()
-    throw new Error(
-      'Inline movement digest lease was neither acquired nor held'
-    )
+    throw new Error('Inline movement digest lease was neither acquired nor held')
   }
   try {
     await send(deadlineAt - D1_OPERATION_BUDGET_MS)
@@ -586,9 +532,7 @@ type InlineLeaseOutcome =
   | { kind: 'daily-run' }
 
 const deferral = (count: number) =>
-  new JobDeferredError(
-    `Movement digests deferred at the time limit (${count} pending)`
-  )
+  new JobDeferredError(`Movement digests deferred at the time limit (${count} pending)`)
 
 type InlineDigestBudget = {
   invocationDeadlineAt: number
@@ -600,10 +544,7 @@ async function finishDigest(
   db: SupabaseDirectClient,
   id: string,
   state: 'sent' | 'uncertain',
-  {
-    outcomeAt,
-    expireAtOrBefore,
-  }: { outcomeAt?: number; expireAtOrBefore?: number }
+  { outcomeAt, expireAtOrBefore }: { outcomeAt?: number; expireAtOrBefore?: number }
 ) {
   await db.multi(
     `insert into contract_movement_notifications (
@@ -688,10 +629,9 @@ export async function deliverMovementDigest(
       retry_not_before_at: number | null
       older_sending_at: number | null
     }[],
-    dailyLease?: { active: number }[]
+    dailyLease?: { active: number }[],
   ]
-  if (dailyLease?.[0].active)
-    throw new JobDeferredError('Daily movement digest run has priority')
+  if (dailyLease?.[0].active) throw new JobDeferredError('Daily movement digest run has priority')
   const claimed = claims[0]
   if (!claimed) {
     if (digest?.retry_not_before_at != null && digest.retry_not_before_at > now)
@@ -701,10 +641,7 @@ export async function deliverMovementDigest(
     // A refusal repair can resolve the blocker before the claim expires.
     return {
       kind: 'wait-for-older',
-      retryAt: Math.min(
-        olderSendingAt + CLAIM_EXPIRY_MS,
-        now + OLDER_CLAIM_RECHECK_MS
-      ),
+      retryAt: Math.min(olderSendingAt + CLAIM_EXPIRY_MS, now + OLDER_CLAIM_RECHECK_MS),
     }
   }
 
@@ -712,17 +649,13 @@ export async function deliverMovementDigest(
   if (
     !privateUser?.email ||
     normalizeEmail(privateUser.email) !== normalizeEmail(job.to) ||
-    !getNotificationDestinationsForUser(privateUser, 'market_movements')
-      .sendToEmail
+    !getNotificationDestinationsForUser(privateUser, 'market_movements').sendToEmail
   ) {
     await failDigest(db, id)
     return undefined
   }
 
-  if (
-    inlineBudget &&
-    Date.now() >= inlineBudget.invocationDeadlineAt - INLINE_SEND_RESERVE_MS
-  ) {
+  if (inlineBudget && Date.now() >= inlineBudget.invocationDeadlineAt - INLINE_SEND_RESERVE_MS) {
     const state = await resetDigestClaim(db, id, now)
     if (state === 'pending') throw deferral(inlineBudget.pendingCount)
     return undefined
@@ -741,8 +674,7 @@ export async function deliverMovementDigest(
       code === 'E_RATE_LIMIT_EXCEEDED' ||
       code === 'E_DAILY_LIMIT_EXCEEDED'
     ) {
-      const retryAt =
-        Date.now() + (code === 'E_DAILY_LIMIT_EXCEEDED' ? HOUR_MS : MINUTE_MS)
+      const retryAt = Date.now() + (code === 'E_DAILY_LIMIT_EXCEEDED' ? HOUR_MS : MINUTE_MS)
       if (err instanceof EmailConfigurationError) {
         log.warn('Movement digest email delivery is unavailable', {
           digestId: id,
@@ -763,23 +695,14 @@ export async function deliverMovementDigest(
         try {
           await startDigestRefusalRepair(env, repair, inlineBudget, writeError)
         } catch (handoffError) {
-          if (
-            !inlineBudget ||
-            !(handoffError instanceof DigestRefusalHandoffError)
-          )
+          if (!inlineBudget || !(handoffError instanceof DigestRefusalHandoffError))
             throw handoffError
           const repaired = await retryDigestRefusalHandoff(
             repair,
             inlineBudget.invocationDeadlineAt - SCHEDULER_RESERVE_MS,
             true,
             async (timeoutMs) => {
-              await startDigestRefusalRepair(
-                env,
-                repair,
-                inlineBudget,
-                writeError,
-                timeoutMs
-              )
+              await startDigestRefusalRepair(env, repair, inlineBudget, writeError, timeoutMs)
               return true
             }
           )
@@ -812,7 +735,10 @@ export type DigestRefusalRepair = {
  * sending: whoever catches this carries `repair` on, or it expires unsent.
  */
 export class DigestRefusalHandoffError extends Error {
-  constructor(readonly repair: DigestRefusalRepair, readonly reason: unknown) {
+  constructor(
+    readonly repair: DigestRefusalRepair,
+    readonly reason: unknown
+  ) {
     super('Could not hand off a refused movement digest for repair')
     this.name = 'DigestRefusalHandoffError'
   }
@@ -868,8 +794,7 @@ export async function retryDigestRefusalHandoff(
   handoff: (timeoutMs: number) => Promise<boolean>
 ) {
   const { digestId, sendingAt } = repair
-  const remaining = (maximum: number) =>
-    Math.min(maximum, deadlineAt - Date.now())
+  const remaining = (maximum: number) => Math.min(maximum, deadlineAt - Date.now())
   if (remaining(REFUSAL_RETRY_PAUSE_MS + 1) > REFUSAL_RETRY_PAUSE_MS) {
     await sleep(REFUSAL_RETRY_PAUSE_MS)
   }

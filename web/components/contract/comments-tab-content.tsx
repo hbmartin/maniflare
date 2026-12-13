@@ -82,10 +82,7 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
 
   const allComments = useMemo(() => {
     const dynamicComments = threads.flatMap((t) => [t.parent, ...t.replies])
-    const highlightedComments = highlightedThreads.flatMap((t) => [
-      t.parent,
-      ...t.replies,
-    ])
+    const highlightedComments = highlightedThreads.flatMap((t) => [t.parent, ...t.replies])
     const dynamicIds = new Set(dynamicComments.map((c) => c.id))
     const dynamicParentIds = new Set(threads.map((t) => t.parent.id))
 
@@ -99,25 +96,18 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
       unpinnedThreads.length > 0
         ? Math.min(...unpinnedThreads.map((t) => t.parent.createdTime))
         : page > 0
-        ? -Infinity // API loaded but returned nothing — all comments deleted
-        : Infinity // API hasn't loaded yet — preserve static comments
+          ? -Infinity // API loaded but returned nothing — all comments deleted
+          : Infinity // API hasn't loaded yet — preserve static comments
 
     const freshStaticComments = staticComments.filter((c) => {
       if (dynamicIds.has(c.id)) return false
-      if (!c.replyToCommentId && c.createdTime >= oldestDynamicParentTime)
-        return false
-      if (c.replyToCommentId && dynamicParentIds.has(c.replyToCommentId))
-        return false
+      if (!c.replyToCommentId && c.createdTime >= oldestDynamicParentTime) return false
+      if (c.replyToCommentId && dynamicParentIds.has(c.replyToCommentId)) return false
       return true
     })
 
     return uniqBy(
-      [
-        ...(newComments ?? []),
-        ...dynamicComments,
-        ...highlightedComments,
-        ...freshStaticComments,
-      ],
+      [...(newComments ?? []), ...dynamicComments, ...highlightedComments, ...freshStaticComments],
       'id'
     )
   }, [newComments, staticComments, threads, highlightedThreads, page])
@@ -128,9 +118,7 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
   )
 
   const isLoadingHighlightedComment =
-    !!highlightCommentId &&
-    !commentExistsLocally &&
-    (loading || isLoadingHighlighted)
+    !!highlightCommentId && !commentExistsLocally && (loading || isLoadingHighlighted)
 
   useEffect(() => {
     if (highlightCommentId && !commentExistsLocally && !loading) {
@@ -152,10 +140,7 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
             ...parentComments.map((p) => ({ parent: p, replies: [] })),
           ]
           if (nextParentComments) {
-            const repliesByParent = groupBy(
-              nextReplyComments,
-              'replyToCommentId'
-            )
+            const repliesByParent = groupBy(nextReplyComments, 'replyToCommentId')
             nextParentComments.forEach((p) => {
               newThreads.push({
                 parent: p,
@@ -206,28 +191,21 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
           isReply(c)
             ? c.createdTime
             : // For your own recent comments, show first.
-            c.createdTime > Date.now() - 10 * MINUTE_MS && c.userId === user?.id
-            ? -Infinity
-            : c.hidden
-            ? Infinity
-            : -(
-                (c.bountyAwarded ?? 0) * 1000 +
-                (c.likes ?? 0) -
-                (c.dislikes ?? 0)
-              )
+              c.createdTime > Date.now() - 10 * MINUTE_MS && c.userId === user?.id
+              ? -Infinity
+              : c.hidden
+                ? Infinity
+                : -((c.bountyAwarded ?? 0) * 1000 + (c.likes ?? 0) - (c.dislikes ?? 0))
       : sort === 'Yes bets'
-      ? (c: ContractComment) => -(c.betReplyAmountsByOutcome?.['YES'] ?? 0)
-      : sort === 'No bets'
-      ? (c: ContractComment) => -(c.betReplyAmountsByOutcome?.['NO'] ?? 0)
-      : // Newest
-        (c) => c,
+        ? (c: ContractComment) => -(c.betReplyAmountsByOutcome?.['YES'] ?? 0)
+        : sort === 'No bets'
+          ? (c: ContractComment) => -(c.betReplyAmountsByOutcome?.['NO'] ?? 0)
+          : // Newest
+            (c) => c,
     (c) => (isReply(c) ? c.createdTime : c.hidden ? Infinity : -c.createdTime),
   ])
 
-  const commentsByParent = groupBy(
-    strictlySortedComments,
-    (c) => c.replyToCommentId ?? '_'
-  )
+  const commentsByParent = groupBy(strictlySortedComments, (c) => c.replyToCommentId ?? '_')
 
   const commentById = keyBy(allComments, 'id')
 
@@ -253,14 +231,10 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
       .filter((c) => !frozenCommentIds.includes(c.id)),
   ]
 
-  const parentComments = sortedComments.filter(
-    (c) => c.replyToCommentId === undefined
-  )
+  const parentComments = sortedComments.filter((c) => c.replyToCommentId === undefined)
 
   const childrensBounties = isBountiedQuestion
-    ? mapValues(commentsByParent, (comments) =>
-        sumBy(comments, (c) => c?.bountyAwarded ?? 0)
-      )
+    ? mapValues(commentsByParent, (comments) => sumBy(comments, (c) => c?.bountyAwarded ?? 0))
     : {}
 
   useEffect(() => {
@@ -270,18 +244,13 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
   }, [allComments.length, totalComments])
 
   const pinnedComments = uniqBy(
-    staticPinnedComments.concat(
-      allComments.filter((comment) => comment.pinned)
-    ),
+    staticPinnedComments.concat(allComments.filter((comment) => comment.pinned)),
     'id'
   )
 
   // Get unique commenter user IDs for mention prioritization (excluding creator, who's always first)
   const commenterUserIds = useMemo(
-    () =>
-      uniq(allComments.map((c) => c.userId)).filter(
-        (id) => id !== staticContract.creatorId
-      ),
+    () => uniq(allComments.map((c) => c.userId)).filter((id) => id !== staticContract.creatorId),
     [allComments, staticContract.creatorId]
   )
 
@@ -346,9 +315,7 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
                 )}
                 buttonContent={
                   <Row className="text-ink-600 w-20 items-center text-sm">
-                    <span className="whitespace-nowrap">
-                      {getSortLabel(sort)}
-                    </span>
+                    <span className="whitespace-nowrap">{getSortLabel(sort)}</span>
                     <ChevronDownIcon className="h-4 w-4" />
                   </Row>
                 }
@@ -390,10 +357,7 @@ export const CommentsTabContent = memo(function CommentsTabContent(props: {
             threadComments={commentsByParent[parent.id] ?? []}
             trackingLocation={'contract page'}
             idInUrl={highlightCommentId}
-            showReplies={
-              !isBountiedQuestion ||
-              (!!user && user.id === staticContract.creatorId)
-            }
+            showReplies={!isBountiedQuestion || (!!user && user.id === staticContract.creatorId)}
             childrenBountyTotal={
               staticContract.outcomeType == 'BOUNTIED_QUESTION'
                 ? childrensBounties[parent.id]

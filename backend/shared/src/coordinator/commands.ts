@@ -60,8 +60,6 @@ export function command<A, R>(
     })
 }
 
-export const hasCommand = (name: string) => registry.has(name)
-
 async function coordinate<R>(cmd: Command): Promise<R> {
   const context = tryGetContext()
   const run = registry.get(cmd.name)
@@ -71,14 +69,10 @@ async function coordinate<R>(cmd: Command): Promise<R> {
   // In the coordinator, after a command: queue behind the others.
   if (context?.coordinator) return (await context.coordinator(cmd)) as R
 
-  const namespace = context?.env.COORDINATOR as
-    | DurableObjectNamespace
-    | undefined
+  const namespace = context?.env.COORDINATOR as DurableObjectNamespace | undefined
   if (!namespace) return (await runCommand(local, cmd)) as R
 
-  const stub = namespace.get(
-    namespace.idFromName('global')
-  ) as unknown as CoordinatorStub
+  const stub = namespace.get(namespace.idFromName('global')) as unknown as CoordinatorStub
   const result = await stub.exec(cmd)
   if (result.ok) return result.value as R
   throw new APIError(result.code, result.message, result.details)
@@ -114,17 +108,14 @@ export async function runCommand(runner: Runner, cmd: Command) {
     async () => {
       held = true
       try {
-        return context
-          ? await runWithContext({ ...context, command: scope }, body)
-          : await body()
+        return context ? await runWithContext({ ...context, command: scope }, body) : await body()
       } finally {
         held = false
       }
     },
     {
       timeoutMs: WAIT_MS,
-      onTimeout: () =>
-        new APIError(503, 'Too many trades at once. Try again in a moment.'),
+      onTimeout: () => new APIError(503, 'Too many trades at once. Try again in a moment.'),
     }
   )
   // Its writes are committed: start the work it left for afterwards.
@@ -143,10 +134,7 @@ export async function runCommand(runner: Runner, cmd: Command) {
 }
 
 /** The coordinator's entry point: a command's outcome as data. */
-export async function execCommand(
-  runner: Runner,
-  cmd: Command
-): Promise<CommandResult> {
+export async function execCommand(runner: Runner, cmd: Command): Promise<CommandResult> {
   try {
     return { ok: true, value: await runCommand(runner, cmd) }
   } catch (error) {
@@ -170,9 +158,7 @@ export async function execCommand(
 export function afterCommand(fn: () => Promise<unknown>) {
   const context = tryGetContext()
   if (context?.command?.holdsLock()) return void context.command.after.push(fn)
-  const started = fn().catch((error) =>
-    log.error('background work failed', { error })
-  )
+  const started = fn().catch((error) => log.error('background work failed', { error }))
   context?.waitUntil(started)
 }
 
@@ -181,6 +167,5 @@ async function assertActive(uid: string) {
     deactivated_time: number | null
   }>(`select deactivated_time from users where id = $1`, [uid])
   if (!user) throw new APIError(404, 'User not found.')
-  if (user.deactivated_time !== null)
-    throw new APIError(403, 'Your account is deactivated.')
+  if (user.deactivated_time !== null) throw new APIError(403, 'Your account is deactivated.')
 }

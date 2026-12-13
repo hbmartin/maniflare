@@ -11,14 +11,9 @@ export function formatNumericProbability(
 }
 
 export const getMappedValue = (contract: Contract, prob: number) => {
-  if (
-    contract.outcomeType !== 'PSEUDO_NUMERIC' &&
-    contract.outcomeType !== 'STONK'
-  )
-    return prob
+  if (contract.outcomeType !== 'PSEUDO_NUMERIC' && contract.outcomeType !== 'STONK') return prob
 
-  if (contract.outcomeType === 'STONK')
-    return getStonkPriceAtProb(contract as StonkContract, prob)
+  if (contract.outcomeType === 'STONK') return getStonkPriceAtProb(contract as StonkContract, prob)
 
   const { min, max, isLogScale } = contract
 
@@ -32,8 +27,7 @@ export const getMappedValue = (contract: Contract, prob: number) => {
 
 export const getFormattedMappedValue = (contract: Contract, prob: number) => {
   const { outcomeType } = contract
-  if (outcomeType !== 'PSEUDO_NUMERIC' && outcomeType !== 'STONK')
-    return formatPercent(prob)
+  if (outcomeType !== 'PSEUDO_NUMERIC' && outcomeType !== 'STONK') return formatPercent(prob)
 
   const value = getMappedValue(contract, prob)
   return formatLargeNumber(value)

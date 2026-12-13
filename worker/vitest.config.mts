@@ -7,6 +7,14 @@ import { defineConfig } from 'vitest/config'
 // D1 migrated from ../migrations. `pnpm test:worker` runs them.
 
 const root = path.resolve(import.meta.dirname, '..')
+// Replay options originate in the host process. Supply them to workerd as
+// test-only string bindings so the property can read them from process.env.
+const propertyReplay = Object.fromEntries(
+  ['FAST_CHECK_SEED', 'FAST_CHECK_PATH', 'FAST_CHECK_NUM_RUNS'].flatMap((key) => {
+    const value = process.env[key]
+    return value === undefined ? [] : [[key, value]]
+  })
+)
 const packageAlias = (prefix: string, dir: string) => ({
   find: new RegExp(`^${prefix}/(.*)$`),
   replacement: path.join(root, dir, '$1'),
@@ -38,12 +46,11 @@ export default defineConfig(async () => ({
           },
         ],
         bindings: {
-          TEST_MIGRATIONS: await readD1Migrations(
-            path.join(root, 'migrations')
-          ),
+          TEST_MIGRATIONS: await readD1Migrations(path.join(root, 'migrations')),
           BETTER_AUTH_SECRET: 'test-secret-that-is-at-least-32-characters',
           INITIAL_ADMIN_EMAILS: 'operator@example.test',
           EMAIL_DELIVERY: 'log',
+          ...propertyReplay,
         },
       },
     }),

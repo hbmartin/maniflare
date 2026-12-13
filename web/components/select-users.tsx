@@ -52,8 +52,7 @@ export function SelectUsers(props: {
           setFilteredUsers(
             results.filter((user) => {
               return (
-                !selectedUsers.some(({ id }) => id === user.id) &&
-                !ignoreUserIds.includes(user.id)
+                !selectedUsers.some(({ id }) => id === user.id) && !ignoreUserIds.includes(user.id)
               )
             })
           )

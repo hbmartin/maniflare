@@ -36,16 +36,13 @@ export function emptySqlite(): SqliteDb {
 const migrationsDir = resolve(__dirname, '../../../../migrations')
 
 /** A fresh in-memory database with every migration applied. */
-export function migratedSqlite(): SqliteDb {
+function migratedSqlite(): SqliteDb {
   const db = emptySqlite()
   applySqliteMigrations(db)
   return db
 }
 
-export function applySqliteMigrations(
-  db: SqliteDb,
-  { after = -1, through = Infinity } = {}
-) {
+export function applySqliteMigrations(db: SqliteDb, { after = -1, through = Infinity } = {}) {
   const files = readdirSync(migrationsDir)
     .filter((file) => {
       const number = Number(file.slice(0, 4))
@@ -54,8 +51,7 @@ export function applySqliteMigrations(
     .sort()
   for (const file of files) {
     const sql = readFileSync(join(migrationsDir, file), 'utf8')
-    for (const statement of sql.split('--> statement-breakpoint'))
-      db.exec(statement)
+    for (const statement of sql.split('--> statement-breakpoint')) db.exec(statement)
   }
 }
 
@@ -63,7 +59,7 @@ export function applySqliteMigrations(
  * A stand-in for the D1 binding: one statement per prepare, and atomic
  * batches. `calls` records each call's statements, one array per call.
  */
-export function fakeD1(db: SqliteDb) {
+function fakeD1(db: SqliteDb) {
   const calls: string[][] = []
   const run = (sql: string): D1ResultLike => {
     const results = db.prepare(sql).all()
@@ -105,8 +101,7 @@ export function testDatabase(opts: DbOptions = {}) {
   const { d1, calls } = fakeD1(sqlite)
   const db = createDb(d1, opts)
   const env = { DB: d1 } as unknown as Env
-  const run = <T>(fn: () => T) =>
-    runWithContext({ env, waitUntil: () => {} }, fn)
+  const run = <T>(fn: () => T) => runWithContext({ env, waitUntil: () => {} }, fn)
   /** Inserts rows directly, encoding values as the facade does. */
   const insert = <T extends TableName>(
     table: T,
@@ -115,8 +110,7 @@ export function testDatabase(opts: DbOptions = {}) {
     const list = Array.isArray(rows) ? rows : [rows]
     for (const statement of insertSql(table, list)) sqlite.exec(statement)
   }
-  const query = <R = Record<string, unknown>>(sql: string) =>
-    sqlite.prepare(sql).all() as R[]
+  const query = <R = Record<string, unknown>>(sql: string) => sqlite.prepare(sql).all() as R[]
   return { sqlite, d1, calls, db, run, insert, query }
 }
 export type TestDatabase = ReturnType<typeof testDatabase>

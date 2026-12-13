@@ -1,9 +1,6 @@
 import { createHash } from 'node:crypto'
 
-import {
-  INVITATION_LINK_HOURS,
-  invitationSignInLink,
-} from 'common/auth/sign-in-link'
+import { INVITATION_LINK_HOURS, invitationSignInLink } from 'common/auth/sign-in-link'
 import type { Invitation } from 'common/invitation'
 import { randomHex } from 'common/util/random'
 import { HOUR_MS } from 'common/util/time'
@@ -11,8 +8,7 @@ import type { Queryable } from 'shared/db/client'
 import { NOW_MS } from 'shared/db/sql'
 
 const prefix = 'invitation-sign-in:'
-const identifier = (token: string) =>
-  prefix + createHash('sha256').update(token).digest('hex')
+const identifier = (token: string) => prefix + createHash('sha256').update(token).digest('hex')
 
 /** A credential is stored before the provider can deliver its email. */
 export async function issueInvitationLink(
@@ -32,29 +28,17 @@ export async function issueInvitationLink(
      where id = $4 and delivery_attempt_token = $5
        and accepted_time is null and revoked_time is null
      returning id`,
-    [
-      prefix + attempt,
-      identifier(token),
-      INVITATION_LINK_HOURS * HOUR_MS,
-      invitation.id,
-      attempt,
-    ]
+    [prefix + attempt, identifier(token), INVITATION_LINK_HOURS * HOUR_MS, invitation.id, attempt]
   )
   return stored ? url : undefined
 }
 
 export function discardInvitationLink(db: Queryable, attempt: string) {
-  return db.none('delete from auth_verification where id = $1', [
-    prefix + attempt,
-  ])
+  return db.none('delete from auth_verification where id = $1', [prefix + attempt])
 }
 
 /** Only one concurrent request can claim a link, and only for its invitation. */
-export async function consumeInvitationLink(
-  db: Queryable,
-  email: string,
-  token: string
-) {
+export async function consumeInvitationLink(db: Queryable, email: string, token: string) {
   const consumed = await db.oneOrNone<{ invitationId: string }>(
     `delete from auth_verification
      where identifier = $1 and expires_at > ${NOW_MS}

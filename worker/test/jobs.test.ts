@@ -16,10 +16,7 @@ import { seasonAt } from 'common/leagues'
 import { HOUR_MS, MINUTE_MS } from 'common/util/time'
 import { QUEUED_EMAIL_RESERVE_MS } from 'shared/email/consumer'
 import type { EmailJob } from 'shared/email/send'
-import {
-  JobDeferredError,
-  QUEUE_CONSUMER_WALL_TIME_MS,
-} from 'shared/jobs/budget'
+import { JobDeferredError, QUEUE_CONSUMER_WALL_TIME_MS } from 'shared/jobs/budget'
 import type { Env } from 'shared/runtime/env'
 import worker from '../api-only'
 import { JobWorkflow } from '../background'
@@ -71,9 +68,7 @@ async function fire(scheduledTime: number, cronEnv = workerEnv) {
 }
 
 const schedulerRow = (job: string) =>
-  env.DB.prepare(`select * from scheduler_info where job_name = ?`)
-    .bind(job)
-    .first<SchedulerRow>()
+  env.DB.prepare(`select * from scheduler_info where job_name = ?`).bind(job).first<SchedulerRow>()
 
 beforeAll(captureLogs)
 
@@ -87,10 +82,7 @@ describe('scheduled jobs', () => {
   })
 
   it('runs the minute’s inline jobs and starts its Workflow jobs', async () => {
-    const instance = await introspectWorkflowInstance(
-      env.JOBS,
-      `refresh-achievements-${AT}`
-    )
+    const instance = await introspectWorkflowInstance(env.JOBS, `refresh-achievements-${AT}`)
     try {
       await fire(AT)
 
@@ -137,9 +129,7 @@ describe('scheduled jobs', () => {
   })
 
   it('lists the jobs for Admins, with their last runs', async () => {
-    const { jobs } = await json<{ jobs: JobStatus[] }>(
-      await apiCall(operator, 'admin-jobs')
-    )
+    const { jobs } = await json<{ jobs: JobStatus[] }>(await apiCall(operator, 'admin-jobs'))
     const job = jobs.find((j) => j.name === 'refresh-achievements')
     expect(job).toMatchObject({
       schedule: '0 30 2 * * *',
@@ -166,21 +156,13 @@ describe('scheduled jobs', () => {
     }
 
     await json(await apiCall(operator, 'admin-run-job', { name: 'nope' }), 404)
-    await json(
-      await apiCall(alice, 'admin-run-job', { name: 'unban-users' }),
-      403
-    )
+    await json(await apiCall(alice, 'admin-run-job', { name: 'unban-users' }), 403)
 
     // Not while it runs.
-    await env.DB.prepare(
-      `update scheduler_info set lease_until = ? where job_name = 'unban-users'`
-    )
+    await env.DB.prepare(`update scheduler_info set lease_until = ? where job_name = 'unban-users'`)
       .bind(Date.now() + MINUTE_MS)
       .run()
-    await json(
-      await apiCall(operator, 'admin-run-job', { name: 'unban-users' }),
-      409
-    )
+    await json(await apiCall(operator, 'admin-run-job', { name: 'unban-users' }), 409)
     await env.DB.prepare(
       `update scheduler_info set lease_until = null where job_name = 'unban-users'`
     ).run()
@@ -191,10 +173,7 @@ describe('scheduled jobs', () => {
     try {
       await workflows.modifyAll(async (m) => {
         await m.disableRetryDelays()
-        await m.mockStepError(
-          { name: 'refresh-achievements' },
-          new Error('D1 was unhappy')
-        )
+        await m.mockStepError({ name: 'refresh-achievements' }, new Error('D1 was unhappy'))
       })
       await json(
         await apiCall(operator, 'admin-run-job', {
@@ -245,22 +224,15 @@ describe('scheduled jobs', () => {
   })
 
   it('takes batches of browser events', async () => {
-    const events = [
-      { name: 'view market', contractId: 'c1' },
-      { name: 'click' },
-    ]
-    expect(
-      await json(await apiCall(alice, 'track-events', { events }))
-    ).toEqual({ success: true })
+    const events = [{ name: 'view market', contractId: 'c1' }, { name: 'click' }]
+    expect(await json(await apiCall(alice, 'track-events', { events }))).toEqual({ success: true })
     const tooMany = Array.from({ length: 51 }, () => ({ name: 'click' }))
     await json(await apiCall(alice, 'track-events', { events: tooMany }), 400)
     await json(await apiCall(null, 'track-events', { events }), 401)
   })
 
   it('answers unsubscribe links without a session', async () => {
-    const response = await call(
-      `/api/unsubscribe?id=${alice.id}&type=opt_out_all&sig=v1.wrong`
-    )
+    const response = await call(`/api/unsubscribe?id=${alice.id}&type=opt_out_all&sig=v1.wrong`)
     expect(response.status).toBe(200)
     expect(await response.text()).toContain('notification settings')
   })
@@ -319,9 +291,7 @@ describe('scheduled jobs', () => {
       to: 'alice@example.test',
       subject: 'Your question has closed',
     })
-    expect(logged.text).toContain(
-      'Will it?: https://maniflare.test/alice/will-it'
-    )
+    expect(logged.text).toContain('Will it?: https://maniflare.test/alice/will-it')
   })
 
   it('renders a queued email with the origin it was queued from, without reading KV', async () => {
@@ -356,9 +326,7 @@ describe('scheduled jobs', () => {
       },
       ctx
     )
-    expect((await getQueueResult(batch, ctx)).explicitAcks).toEqual([
-      'queued-origin',
-    ])
+    expect((await getQueueResult(batch, ctx)).explicitAcks).toEqual(['queued-origin'])
     expect(kvGet).not.toHaveBeenCalled()
     const [logged] = logsOf('email').slice(before)
     expect(logged.text).toContain('https://queued.example')
@@ -367,10 +335,7 @@ describe('scheduled jobs', () => {
   it('accounts for startup time and hands back a message at the cutoff without reading KV', async () => {
     const start = Date.now()
     const cutoff = start + QUEUE_CONSUMER_WALL_TIME_MS - QUEUED_EMAIL_RESERVE_MS
-    const clock = vi
-      .spyOn(Date, 'now')
-      .mockReturnValue(cutoff)
-      .mockReturnValueOnce(start)
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(cutoff).mockReturnValueOnce(start)
     const kvGet = vi.fn()
     const send = vi.fn()
     const publish = vi.fn()
@@ -467,21 +432,15 @@ describe('scheduled jobs', () => {
        where id = 'season-market'`)
 
     const seasons = () =>
-      env.DB.prepare(
-        `select season, status from leagues_season_end_times order by season`
-      )
+      env.DB.prepare(`select season, status from leagues_season_end_times order by season`)
         .all<{ season: number; status: string }>()
         .then((r) => r.results)
     const leagueOf = (s: number) =>
-      env.DB.prepare(
-        `select division, mana_earned from leagues where user_id = ? and season = ?`
-      )
+      env.DB.prepare(`select division, mana_earned from leagues where user_id = ? and season = ?`)
         .bind(alice.id, s)
         .first<{ division: number; mana_earned: number }>()
     const prizes = () =>
-      env.DB.prepare(
-        `select amount from txns where category = 'LEAGUE_PRIZE' and to_id = ?`
-      )
+      env.DB.prepare(`select amount from txns where category = 'LEAGUE_PRIZE' and to_id = ?`)
         .bind(alice.id)
         .all<{ amount: number }>()
         .then((r) => r.results.map((t) => t.amount))
@@ -504,10 +463,7 @@ describe('scheduled jobs', () => {
     // 13:00 in Los Angeles, delivered the following morning.
     const scheduledTime = Date.parse('2026-07-15T20:00:00Z')
     const invokedAt = scheduledTime + 18 * HOUR_MS
-    const market = await seedMarket(
-      creatorOf(operator, 'Operator'),
-      'cron-digest'
-    )
+    const market = await seedMarket(creatorOf(operator, 'Operator'), 'cron-digest')
     const recipients = [operator, alice]
     for (const { id } of recipients) {
       await env.DB.prepare(
@@ -622,11 +578,7 @@ describe('scheduled jobs', () => {
     }
     // Drive the real step callback with a controlled retry and producer.
     const step = {
-      async do(
-        _name: string,
-        configOrCleanup: unknown,
-        runAttempt?: () => Promise<unknown>
-      ) {
+      async do(_name: string, configOrCleanup: unknown, runAttempt?: () => Promise<unknown>) {
         if (typeof configOrCleanup === 'function') return configOrCleanup()
         if (!runAttempt) throw new Error('Expected a Workflow attempt')
         const first = runAttempt()
@@ -664,10 +616,7 @@ describe('scheduled jobs', () => {
       // The retry publishes only the digest the first attempt didn't reach.
       // The other fifty still have a fresh publication timestamp.
       const body = (digestId: string) => ({ body: { digestId } })
-      expect(sendBatch.mock.calls).toEqual([
-        [ids.slice(0, 50).map(body)],
-        [[body(ids[50])]],
-      ])
+      expect(sendBatch.mock.calls).toEqual([[ids.slice(0, 50).map(body)], [[body(ids[50])]]])
       expect(await schedulerRow(job)).toMatchObject({
         last_error: null,
         lease_until: null,
@@ -788,112 +737,102 @@ describe('scheduled jobs', () => {
   it.each([
     { first: 'daily', day: '2026-08-06', recoveryOffset: 7 },
     { first: 'recovery', day: '2026-08-07', recoveryOffset: -8 },
-  ])(
-    'serializes inline digest sends when $first starts first',
-    async ({ day, recoveryOffset }) => {
-      const daily = Date.parse(`${day}T20:00:00Z`)
-      const recovery = daily + recoveryOffset * MINUTE_MS
-      const recipients = [
-        `digest_a_${day.slice(-2)}`,
-        `digest_b_${day.slice(-2)}`,
-      ]
-      for (const name of recipients) {
-        const recipient = await member(name)
-        await env.DB.prepare(
-          `update private_users set data = json_set(
+  ])('serializes inline digest sends when $first starts first', async ({ day, recoveryOffset }) => {
+    const daily = Date.parse(`${day}T20:00:00Z`)
+    const recovery = daily + recoveryOffset * MINUTE_MS
+    const recipients = [`digest_a_${day.slice(-2)}`, `digest_b_${day.slice(-2)}`]
+    for (const name of recipients) {
+      const recipient = await member(name)
+      await env.DB.prepare(
+        `update private_users set data = json_set(
            data, '$.notificationPreferences.market_movements', json('["email"]')
          ) where id = ?`
-        )
-          .bind(recipient.id)
-          .run()
-        const job: EmailJob = {
-          to: `${name}@example.test`,
-          subject: 'Pending movement digest',
-          template: 'market-movement-bulk',
-          data: {},
-          origin: ORIGIN,
-        }
-        await seed('movement_digests', {
-          id: name,
-          day,
-          user_id: recipient.id,
-          email_job: job,
-          movement_ids: [],
-        })
+      )
+        .bind(recipient.id)
+        .run()
+      const job: EmailJob = {
+        to: `${name}@example.test`,
+        subject: 'Pending movement digest',
+        template: 'market-movement-bulk',
+        data: {},
+        origin: ORIGIN,
       }
-
-      let sending = () => {}
-      const started = new Promise<void>((resolve) => (sending = resolve))
-      let finish = () => {}
-      const releaseSend = new Promise<void>((resolve) => (finish = resolve))
-      const send = vi
-        .fn()
-        .mockImplementationOnce(async () => {
-          sending()
-          await releaseSend
-          throw Object.assign(new Error('Rate limited'), {
-            code: 'E_RATE_LIMIT_EXCEEDED',
-          })
-        })
-        .mockResolvedValue({ messageId: 'sent' })
-      const inlineEnv: Env = {
-        ...workerEnv,
-        INSTANCE_URL: ORIGIN,
-        JOBS: undefined,
-        EMAIL_FROM: 'site@example.test',
-        EMAIL_DELIVERY: 'email',
-        EMAIL_QUEUE: undefined,
-        EMAIL: { send },
-      }
-
-      const clock = vi
-        .spyOn(Date, 'now')
-        .mockReturnValue(Math.min(daily, recovery))
-      const firstRun = fire(Date.now(), inlineEnv)
-      try {
-        await Promise.race([
-          started,
-          firstRun.then(() => {
-            throw new Error('Expected the first run to start a send')
-          }),
-        ])
-        clock.mockReturnValue(Math.max(daily, recovery))
-        await fire(Date.now(), inlineEnv)
-        expect(send).toHaveBeenCalledTimes(1)
-        if (recoveryOffset < 0) {
-          expect(await schedulerRow('send-unseen-notifications')).toMatchObject(
-            {
-              last_error: 'Inline movement digest delivery busy (1 pending)',
-            }
-          )
-        }
-
-        finish()
-        await firstRun
-        const lease = await schedulerRow('inline-movement-digest-delivery')
-        expect(lease).toMatchObject({ lease_until: null })
-        clock.mockReturnValue(daily + 22 * MINUTE_MS)
-        await fire(Date.now(), inlineEnv)
-        expect(
-          send.mock.calls
-            .slice(1)
-            .map(([email]) => email.to)
-            .sort()
-        ).toEqual(recipients.map((name) => `${name}@example.test`))
-        const { results } = await env.DB.prepare(
-          'select state from movement_digests where id in (?, ?)'
-        )
-          .bind(...recipients)
-          .all()
-        expect(results).toEqual([{ state: 'sent' }, { state: 'sent' }])
-      } finally {
-        finish()
-        // Don't let a late failure here hide the assertion that failed.
-        await firstRun.catch(() => {})
-        clock.mockRestore()
-      }
+      await seed('movement_digests', {
+        id: name,
+        day,
+        user_id: recipient.id,
+        email_job: job,
+        movement_ids: [],
+      })
     }
-  )
+
+    let sending = () => {}
+    const started = new Promise<void>((resolve) => (sending = resolve))
+    let finish = () => {}
+    const releaseSend = new Promise<void>((resolve) => (finish = resolve))
+    const send = vi
+      .fn()
+      .mockImplementationOnce(async () => {
+        sending()
+        await releaseSend
+        throw Object.assign(new Error('Rate limited'), {
+          code: 'E_RATE_LIMIT_EXCEEDED',
+        })
+      })
+      .mockResolvedValue({ messageId: 'sent' })
+    const inlineEnv: Env = {
+      ...workerEnv,
+      INSTANCE_URL: ORIGIN,
+      JOBS: undefined,
+      EMAIL_FROM: 'site@example.test',
+      EMAIL_DELIVERY: 'email',
+      EMAIL_QUEUE: undefined,
+      EMAIL: { send },
+    }
+
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Math.min(daily, recovery))
+    const firstRun = fire(Date.now(), inlineEnv)
+    try {
+      await Promise.race([
+        started,
+        firstRun.then(() => {
+          throw new Error('Expected the first run to start a send')
+        }),
+      ])
+      clock.mockReturnValue(Math.max(daily, recovery))
+      await fire(Date.now(), inlineEnv)
+      expect(send).toHaveBeenCalledTimes(1)
+      if (recoveryOffset < 0) {
+        expect(await schedulerRow('send-unseen-notifications')).toMatchObject({
+          last_error: 'Inline movement digest delivery busy (1 pending)',
+        })
+      }
+
+      finish()
+      await firstRun
+      const lease = await schedulerRow('inline-movement-digest-delivery')
+      expect(lease).toMatchObject({ lease_until: null })
+      clock.mockReturnValue(daily + 22 * MINUTE_MS)
+      await fire(Date.now(), inlineEnv)
+      expect(
+        send.mock.calls
+          .slice(1)
+          .map(([email]) => email.to)
+          .sort()
+      ).toEqual(recipients.map((name) => `${name}@example.test`))
+      const { results } = await env.DB.prepare(
+        'select state from movement_digests where id in (?, ?)'
+      )
+        .bind(...recipients)
+        .all()
+      expect(results).toEqual([{ state: 'sent' }, { state: 'sent' }])
+    } finally {
+      finish()
+      // Don't let a late failure here hide the assertion that failed.
+      await firstRun.catch(() => {})
+      clock.mockRestore()
+    }
+  })
 
   it('runs the refusal repair Workflow against D1', async () => {
     const sendingAt = Date.now()

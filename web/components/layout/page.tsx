@@ -42,10 +42,7 @@ export function Page(props: {
     rightSidebar,
   } = props
 
-  useTracking(
-    trackPageView ? `view ${trackPageView}` : undefined,
-    trackPageProps
-  )
+  useTracking(trackPageView ? `view ${trackPageView}` : undefined, trackPageProps)
   const isMobile = useIsMobile()
   const user = useUser()
   const showInvites = useShowInvites(!hideSidebar || !hideBottomBar)
@@ -66,8 +63,7 @@ export function Page(props: {
   const [isIOS, setIsIOS] = useState(false)
   useEffect(() => {
     // Only use scroll container on iOS
-    const iosCheck =
-      /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream
+    const iosCheck = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream
     setIsIOS(iosCheck)
   }, [])
 

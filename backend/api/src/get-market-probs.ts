@@ -54,9 +54,7 @@ export const getMarketProbs: APIHandler<'market-probs'> = async (props) => {
     } else {
       const contractAnswers = answersByContract[contract.id] || []
       probsByContract[contract.id] = {
-        answerProbs: Object.fromEntries(
-          contractAnswers.map((a) => [a.id, a.prob])
-        ),
+        answerProbs: Object.fromEntries(contractAnswers.map((a) => [a.id, a.prob])),
       }
     }
   }

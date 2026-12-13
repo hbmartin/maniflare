@@ -99,9 +99,7 @@ describe('sanitizing rich text', () => {
         }
       )
     )
-    expect(result).toEqual(
-      doc({ type: 'heading' }, { type: 'mention', attrs: { label: 'alice' } })
-    )
+    expect(result).toEqual(doc({ type: 'heading' }, { type: 'mention', attrs: { label: 'alice' } }))
   })
 
   it('drops links and images to other schemes', () => {
@@ -149,9 +147,7 @@ describe('sanitizing rich text', () => {
         { type: 'iframe', attrs: { src: 'javascript:alert(1)' } }
       )
     )
-    expect(result).toEqual(
-      doc({ type: 'iframe', attrs: { src: 'https://a.test/embed' } })
-    )
+    expect(result).toEqual(doc({ type: 'iframe', attrs: { src: 'https://a.test/embed' } }))
   })
 
   it('takes a market mention only to a path on this site', () => {
@@ -163,9 +159,7 @@ describe('sanitizing rich text', () => {
         })
       )
     )
-    expect(result).toEqual(
-      doc(p({ type: 'contract-mention', attrs: { id: 'c1' } }))
-    )
+    expect(result).toEqual(doc(p({ type: 'contract-mention', attrs: { id: 'c1' } })))
   })
 
   it('drops unknown nodes and marks, and stray fields', () => {
@@ -182,9 +176,7 @@ describe('sanitizing rich text', () => {
   })
 
   it('needs a text node to have text', () => {
-    expect(sanitizeRichText(doc(p({ type: 'text' }, text('ok'))))).toEqual(
-      doc(p(text('ok')))
-    )
+    expect(sanitizeRichText(doc(p({ type: 'text' }, text('ok'))))).toEqual(doc(p(text('ok'))))
   })
 
   it('stops at a deep nesting', () => {

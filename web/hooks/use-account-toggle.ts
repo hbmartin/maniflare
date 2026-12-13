@@ -1,8 +1,5 @@
 import { useEvent } from 'client-common/hooks/use-event'
-import {
-  applyLocalUserUpdate,
-  trackUserChanges,
-} from 'client-common/hooks/use-websocket-user'
+import { applyLocalUserUpdate, trackUserChanges } from 'client-common/hooks/use-websocket-user'
 import { APIError } from 'common/api/utils'
 import { useEffect, useSyncExternalStore } from 'react'
 import toast from 'react-hot-toast'
@@ -10,7 +7,7 @@ import { useIsAuthorized, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 
 /** On/off settings saved on the account through me/update. */
-export type AccountToggleField = 'hideApiTrades' | 'showOrderBook'
+type AccountToggleField = 'hideApiTrades' | 'showOrderBook'
 
 // userId: the account the click is for, or null for a signed-out visitor. It's
 // undefined if it was made before it was known who's signed in.
@@ -49,11 +46,7 @@ export function createAccountToggle(
       // Checked once the commit is done, so a view replacing this one in the
       // same render (e.g. moving straight to another market) still counts.
       queueMicrotask(() => {
-        if (
-          !listeners.size &&
-          lastClick &&
-          (lastClick.saved || lastClick.userId === undefined)
-        )
+        if (!listeners.size && lastClick && (lastClick.saved || lastClick.userId === undefined))
           lastClick = undefined
       })
     }
@@ -108,18 +101,15 @@ export function createAccountToggle(
           // If nothing for it reached the account while saving (its broadcast
           // is late or missed), the account value gets it anyway, so it's
           // still there once the click is dropped.
-          if (!values.length)
-            applyLocalUserUpdate({ id: userId, [field]: value })
+          if (!values.length) applyLocalUserUpdate({ id: userId, [field]: value })
           // If the last value that did arrive is different, it may be a newer
           // change from another tab or device. Without a server version
           // there's no telling, so it's left in place and shows right away.
-          const superseded =
-            !!values.length && values[values.length - 1] !== value
+          const superseded = !!values.length && values[values.length - 1] !== value
           // Otherwise the click waits for the account value to match, but only
           // while a view using it is mounted (see subscribe).
           const keep = !!listeners.size && !superseded
-          if (lastClick === click)
-            setLastClick(keep ? { ...click, saved: true } : undefined)
+          if (lastClick === click) setLastClick(keep ? { ...click, saved: true } : undefined)
         } finally {
           changes.stop()
         }
@@ -135,8 +125,7 @@ export function createAccountToggle(
     // undefined until it's known who's signed in, and null if no one is.
     // During a sign-in or account switch, the previous user can still be
     // showing.
-    const userId =
-      authorized === undefined ? undefined : authorized ? user?.id : null
+    const userId = authorized === undefined ? undefined : authorized ? user?.id : null
     const saved = !!user?.[field]
     const click = useSyncExternalStore(
       inUse ? subscribe : skipSubscribe,
@@ -146,8 +135,7 @@ export function createAccountToggle(
     // A click only counts for whoever made it, so after signing in the
     // account's value wins. One made before it was known who's signed in
     // counts for whoever turns out to be.
-    const ownClick =
-      click?.userId === undefined || click.userId === userId ? click : undefined
+    const ownClick = click?.userId === undefined || click.userId === userId ? click : undefined
     const clicked = ownClick?.value
     const clickSaved = !!ownClick?.saved
 
@@ -166,9 +154,7 @@ export function createAccountToggle(
         applyClick({ userId, value: lastClick.value })
     }, [userId])
 
-    const setValue = useEvent((enabled: boolean) =>
-      applyClick({ userId, value: enabled })
-    )
+    const setValue = useEvent((enabled: boolean) => applyClick({ userId, value: enabled }))
 
     return [clicked ?? saved, setValue] as const
   }

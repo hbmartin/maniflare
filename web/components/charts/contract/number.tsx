@@ -19,40 +19,21 @@ import {
 } from 'common/src/number'
 import { MultiPoints } from 'common/chart'
 import { getAnswerProbAtEveryBetTime } from 'common/contract-params'
-import { Row } from 'web/components/layout/row'
 
 const getBetPoints = (contract: CPMMNumericContract, bets: MultiPoints) => {
   const filledInBetPoints = getAnswerProbAtEveryBetTime(bets, contract)
   const answerTexts = keyBy(contract.answers, 'id')
   // multiply the prob value by the value of the bucket
-  const expectedValues = Object.entries(filledInBetPoints).map(
-    ([answerId, pts]) =>
-      pts.map((pt) => ({
-        x: pt.x,
-        y: pt.y * answerTextToMidpoint(answerTexts[answerId].text),
-      }))
+  const expectedValues = Object.entries(filledInBetPoints).map(([answerId, pts]) =>
+    pts.map((pt) => ({
+      x: pt.x,
+      y: pt.y * answerTextToMidpoint(answerTexts[answerId].text),
+    }))
   )
   return map(zip(...expectedValues), (group) => ({
     y: sum(group.map((pt) => pt.y)) ?? 0,
     x: group[0].x,
   }))
-}
-
-export const DistributionChartTooltip = (props: {
-  ttProps: { x: number; y: number }
-  getX: (x: number) => string
-  formatY: (y: number) => string
-}) => {
-  const { ttProps, formatY } = props
-  const { y } = ttProps
-  const x = props.getX(ttProps.x)
-
-  return (
-    <Row className="items-center gap-2">
-      <span className="font-semibold">{x}</span>
-      <span className="text-ink-600">{formatY(y)}</span>
-    </Row>
-  )
 }
 
 export const NumberContractChart = (props: {
@@ -64,25 +45,14 @@ export const NumberContractChart = (props: {
   showZoomer?: boolean
   zoomY?: boolean
 }) => {
-  const {
-    contract,
-    width,
-    multiPoints,
-    height,
-    zoomParams,
-    showZoomer,
-    zoomY,
-  } = props
+  const { contract, width, multiPoints, height, zoomParams, showZoomer, zoomY } = props
   const { min, max } = contract
   const start = contract.createdTime
   const end = getEndDate(contract)
   const startP = getNumberExpectedValue(contract, true)
   const endP = getNumberExpectedValue(contract)
   const stringifiedMultiPoints = JSON.stringify(multiPoints)
-  const betPoints = useMemo(
-    () => getBetPoints(contract, multiPoints),
-    [stringifiedMultiPoints]
-  )
+  const betPoints = useMemo(() => getBetPoints(contract, multiPoints), [stringifiedMultiPoints])
   const now = useMemo(() => Date.now(), [stringifiedMultiPoints])
 
   const singlePointData = useMemo(

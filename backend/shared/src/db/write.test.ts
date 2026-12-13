@@ -26,28 +26,23 @@ describeSqlite('write statements on SQLite', () => {
   const all = (sql: string) => db.prepare(sql).all()
   const run = (statements: string | string[]) =>
     ([] as string[]).concat(statements).flatMap((s) => all(s))
-  const dataOf = (id: string) =>
-    JSON.parse(all(`select data from t where id = '${id}'`)[0].data)
+  const dataOf = (id: string) => JSON.parse(all(`select data from t where id = '${id}'`)[0].data)
 
   beforeEach(() => {
-    db = new (
-      sqliteModule as { DatabaseSync: new (p: string) => SqliteDb }
-    ).DatabaseSync(':memory:')
+    db = new (sqliteModule as { DatabaseSync: new (p: string) => SqliteDb }).DatabaseSync(
+      ':memory:'
+    )
     db.exec(`create table t (id text primary key, name text, n real, data text not null default '{}');
              create table pairs (a text, b text, v real, primary key (a, b));`)
   })
 
   it('inserts rows, encoding objects as JSON and returning rows', () => {
     const rows = run(
-      insertSql(
-        't',
-        [{ id: 'a', name: HOSTILE, n: -1.5, data: { x: [1, 'y'], ok: true } }],
-        { returning: true }
-      )
+      insertSql('t', [{ id: 'a', name: HOSTILE, n: -1.5, data: { x: [1, 'y'], ok: true } }], {
+        returning: true,
+      })
     )
-    expect(rows).toEqual([
-      { id: 'a', name: HOSTILE, n: -1.5, data: '{"x":[1,"y"],"ok":true}' },
-    ])
+    expect(rows).toEqual([{ id: 'a', name: HOSTILE, n: -1.5, data: '{"x":[1,"y"],"ok":true}' }])
   })
 
   it('chunks large inserts under the statement limit', () => {
@@ -61,9 +56,9 @@ describeSqlite('write statements on SQLite', () => {
       expect(Buffer.byteLength(s)).toBeLessThanOrEqual(MAX_STATEMENT_BYTES)
     run(statements)
     expect(all('select count(*) as c from t')[0].c).toBe(3000)
-    expect(() =>
-      insertSql('t', [{ id: 'big', name: 'x'.repeat(MAX_STATEMENT_BYTES) }])
-    ).toThrow('exceeds')
+    expect(() => insertSql('t', [{ id: 'big', name: 'x'.repeat(MAX_STATEMENT_BYTES) }])).toThrow(
+      'exceeds'
+    )
   })
 
   it('upserts on a composite key', () => {
@@ -94,9 +89,9 @@ describeSqlite('write statements on SQLite', () => {
 
   it('updates one row by id', () => {
     run(insertSql('t', [{ id: HOSTILE, name: 'old' }]))
-    expect(
-      run(updateSql('t', 'id', { id: HOSTILE, name: HOSTILE, n: 2 }))
-    ).toEqual([{ id: HOSTILE, name: HOSTILE, n: 2, data: '{}' }])
+    expect(run(updateSql('t', 'id', { id: HOSTILE, name: HOSTILE, n: 2 }))).toEqual([
+      { id: HOSTILE, name: HOSTILE, n: 2, data: '{}' },
+    ])
   })
 
   it('bulk-updates rows whose values hold quotes', () => {
@@ -182,9 +177,7 @@ describeSqlite('write statements on SQLite', () => {
         { id: 'a', name: 'A', n: 10 },
         { id: 'b', name: 'B2', n: 2 },
       ])
-      expect(() => bulkUpdateSql('t', ['id'], [{ name: 'no id' }])).toThrow(
-        'missing id'
-      )
+      expect(() => bulkUpdateSql('t', ['id'], [{ name: 'no id' }])).toThrow('missing id')
     })
   })
 
@@ -247,9 +240,7 @@ describeSqlite('write statements on SQLite', () => {
         more: ['p', HOSTILE],
         fresh: 3,
       })
-      run(
-        updateDataSql('t', 'id', { id: 'a', more: FieldVal.arrayConcat('q') })
-      )
+      run(updateDataSql('t', 'id', { id: 'a', more: FieldVal.arrayConcat('q') }))
       expect(dataOf('a').more).toEqual(['p', HOSTILE, 'q'])
       run(updateDataSql('t', 'id', { id: 'a', more: FieldVal.arrayRemove() }))
       expect(dataOf('a').more).toEqual(['p', HOSTILE, 'q'])
@@ -257,21 +248,17 @@ describeSqlite('write statements on SQLite', () => {
 
     it('fails an increment of a missing or non-numeric field', () => {
       expect(() =>
-        run(
-          updateDataSql('t', 'id', { id: 'a', missing: FieldVal.increment(1) })
-        )
+        run(updateDataSql('t', 'id', { id: 'a', missing: FieldVal.increment(1) }))
       ).toThrow(/JSON/)
-      expect(() =>
-        run(updateDataSql('t', 'id', { id: 'a', tags: FieldVal.increment(1) }))
-      ).toThrow(/JSON/)
+      expect(() => run(updateDataSql('t', 'id', { id: 'a', tags: FieldVal.increment(1) }))).toThrow(
+        /JSON/
+      )
       expect(() => FieldVal.increment(NaN)).toThrow('finite')
       expect(dataOf('a').n).toBe(10)
     })
 
     it('sets more keys than one json_set call can take', () => {
-      const update = Object.fromEntries(
-        Array.from({ length: 150 }, (_, i) => [`k${i}`, i])
-      )
+      const update = Object.fromEntries(Array.from({ length: 150 }, (_, i) => [`k${i}`, i]))
       run(updateDataSql('t', 'id', { id: 'a', ...update }))
       expect(dataOf('a')).toMatchObject(update)
     })

@@ -1,7 +1,4 @@
-import {
-  fetchContractBetDataAndValidate,
-  getRoundedLimitProb,
-} from 'api/helpers/bets'
+import { fetchContractBetDataAndValidate, getRoundedLimitProb } from 'api/helpers/bets'
 import { onCreateBets } from 'api/on-create-bet'
 import { executeBetResults } from 'api/place-bet'
 import { ValidatedAPIParams } from 'common/api/schema'
@@ -24,26 +21,14 @@ export const placeMultiBet: APIHandler<'multi-bet'> = async (props, auth) =>
  * Buys several answers of a multi-choice Market at once. Runs in the write
  * coordinator: reads, then every leg, committed in one batch.
  */
-export const placeMultiBetMain = async (
+const placeMultiBetMain = async (
   body: ValidatedAPIParams<'multi-bet'>,
   uid: string,
   isApi: boolean
 ) => {
   const pg = createSupabaseDirectClient()
-  const {
-    user,
-    contract,
-    creator,
-    answers,
-    unfilledBets,
-    balanceByUserId,
-    contractMetrics,
-  } = await fetchContractBetDataAndValidate(
-    pg,
-    { ...body, outcome: 'YES' },
-    uid,
-    isApi
-  )
+  const { user, contract, creator, answers, unfilledBets, balanceByUserId, contractMetrics } =
+    await fetchContractBetDataAndValidate(pg, { ...body, outcome: 'YES' }, uid, isApi)
 
   if (!isMultiCpmm(contract) || !('shouldAnswersSumToOne' in contract)) {
     throw new APIError(400, 'Contract type/mechanism not supported')
@@ -52,8 +37,7 @@ export const placeMultiBetMain = async (
 
   const { shouldAnswersSumToOne } = contract
   const { answerIds, limitProb, expiresAt, deterministic } = body
-  if (expiresAt && expiresAt < Date.now())
-    throw new APIError(403, 'Bet cannot expire in the past.')
+  if (expiresAt && expiresAt < Date.now()) throw new APIError(403, 'Bet cannot expire in the past.')
 
   const betOnAnswers = answers.filter((a) => answerIds.includes(a.id))
   if (!betOnAnswers.length) throw new APIError(404, 'Answers not found')
@@ -64,10 +48,7 @@ export const placeMultiBetMain = async (
   // 10 answers). Single-answer bets don't use it, and the site only sends
   // multi-answer bets on numeric markets, which are never cpmm-multi-2.
   if (contract.mechanism === 'cpmm-multi-2' && betOnAnswers.length > 1)
-    throw new APIError(
-      400,
-      "Buying several answers at once isn't available on this market yet."
-    )
+    throw new APIError(400, "Buying several answers at once isn't available on this market yet.")
   if (betOnAnswers.some((a) => a.resolution))
     throw new APIError(403, 'Answer is resolved and cannot be bet on')
   if (shouldAnswersSumToOne && answers.length < 2)
@@ -92,26 +73,18 @@ export const placeMultiBetMain = async (
   if (
     contract.mechanism === 'cpmm-multi-2' &&
     shouldAnswersSumToOne &&
-    cpmmMultiTradeMissesSumToOne(
-      contract.answers,
-      poolsAfterResults(newBetResults)
-    )
+    cpmmMultiTradeMissesSumToOne(contract.answers, poolsAfterResults(newBetResults))
   )
     throw new APIError(403, CPMM_MULTI_2_UNPRICED_ERROR)
 
   log(`Calculated new bet information for ${user.username} - auth ${uid}.`)
   const betGroupId = crypto.randomBytes(12).toString('hex')
   const result = await pg.tx((tx) =>
-    executeBetResults(
-      tx,
-      newBetResults,
-      contract,
-      user,
-      creator,
-      isApi,
-      contractMetrics,
-      { betGroupId, deterministic, multi: 'bet' }
-    )
+    executeBetResults(tx, newBetResults, contract, user, creator, isApi, contractMetrics, {
+      betGroupId,
+      deterministic,
+      multi: 'bet',
+    })
   )
 
   return {

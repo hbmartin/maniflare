@@ -17,12 +17,8 @@ const row = (
 describe('rankVersusPositionUsers', () => {
   it('ranks summed positions before pagination hides either answer metric', () => {
     const rows = [
-      ...Array.from({ length: 50 }, (_, i) =>
-        row(`main-${i}`, 'home', 100 - i, 0)
-      ),
-      ...Array.from({ length: 50 }, (_, i) =>
-        row(`other-${i}`, 'away', 0, 100 - i)
-      ),
+      ...Array.from({ length: 50 }, (_, i) => row(`main-${i}`, 'home', 100 - i, 0)),
+      ...Array.from({ length: 50 }, (_, i) => row(`other-${i}`, 'away', 0, 100 - i)),
       // This user is 51st in each answer's query, but 7th after summing.
       row('split-holder', 'home', 49, 0),
       row('split-holder', 'away', 0, 49),
@@ -33,11 +29,7 @@ describe('rankVersusPositionUsers', () => {
     expect(users.yes.indexOf('split-holder')).toBe(6)
     expect(users.yes.slice(0, 20)).toContain('split-holder')
     expect(users.no).toEqual(['no-holder'])
-    const pages = [
-      users.yes.slice(0, 50),
-      users.yes.slice(50, 100),
-      users.yes.slice(100),
-    ]
+    const pages = [users.yes.slice(0, 50), users.yes.slice(50, 100), users.yes.slice(100)]
     expect(new Set(pages.flat()).size).toBe(101)
   })
 
@@ -104,9 +96,7 @@ describe('rankVersusPositionUsers', () => {
     ]
     const expected = { yes: ['a', 'b'], no: ['c', 'd'] }
     expect(rankVersusPositionUsers(rows, 'home', 'away')).toEqual(expected)
-    expect(rankVersusPositionUsers(rows.reverse(), 'home', 'away')).toEqual(
-      expected
-    )
+    expect(rankVersusPositionUsers(rows.reverse(), 'home', 'away')).toEqual(expected)
   })
 
   it('handles no holders', () => {

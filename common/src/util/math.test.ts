@@ -1,11 +1,6 @@
 import { describe, it, expect } from 'vitest'
 
-import {
-  exactDecimalSum,
-  exactPartials,
-  exactSum,
-  sumExactlyIfPossible,
-} from './math'
+import { exactDecimalSum, exactPartials, exactSum, sumExactlyIfPossible } from './math'
 
 // Every double is an integer multiple of 2^-1074: this is that integer.
 const exact = (x: number) => {
@@ -54,10 +49,7 @@ describe('exactSum', () => {
       [[2 ** 53, 1, 2 ** -100], 2 ** 53 + 2],
       [[2 ** 53 + 10, 1, 2 ** -100], 2 ** 53 + 12],
       [[2 ** 53 - 4, 0.5, 2 ** -54], 2 ** 53 - 3],
-      [
-        Array.from({ length: 1000 }, (_, i) => 1 / (i + 1)),
-        fromHex('1df11f45f4e61a', 2),
-      ],
+      [Array.from({ length: 1000 }, (_, i) => 1 / (i + 1)), fromHex('1df11f45f4e61a', 2)],
       [
         Array.from({ length: 1000 }, (_, i) => (-1) ** (i + 1) / (i + 1)),
         -fromHex('162a2af1bd3624', -1),
@@ -66,8 +58,7 @@ describe('exactSum', () => {
       [[1e16 - 2, 1 - 2 ** -53, -(1e16 - 2), -(1 - 2 ** -53)], 0],
       [Array(10).fill(0.1), 1],
     ]
-    for (const [values, expected] of cases)
-      expect(exactSum(values)).toBe(expected)
+    for (const [values, expected] of cases) expect(exactSum(values)).toBe(expected)
   })
 
   it('is the double nearest the exact sum, whatever the order', () => {
@@ -79,11 +70,9 @@ describe('exactSum', () => {
         () => (random() - 0.5) * 10 ** Math.floor(random() * 24 - 12)
       )
       // Rows that cancel, as a provider's adds and withdrawals do.
-      if (random() < 0.5)
-        values.push(-exactSum(values) * (1 + random() * 1e-12))
+      if (random() < 0.5) values.push(-exactSum(values) * (1 + random() * 1e-12))
       const result = exactSum(values)
-      for (let t = 0; t < 5; t++)
-        expect(exactSum(shuffle(values, random))).toBe(result)
+      for (let t = 0; t < 5; t++) expect(exactSum(shuffle(values, random))).toBe(result)
       const truth = values.reduce((total, x) => total + exact(x), 0n)
       const error = exact(result) - truth
       const half = exact(Math.abs(result)) - exact(nextUp(Math.abs(result)))
@@ -91,9 +80,7 @@ describe('exactSum', () => {
       // one below).
       expect(2n * (error < 0n ? -error : error) <= -half).toBe(true)
       // The partials are exact.
-      expect(exactPartials(values).reduce((t, x) => t + exact(x), 0n)).toBe(
-        truth
-      )
+      expect(exactPartials(values).reduce((t, x) => t + exact(x), 0n)).toBe(truth)
     }
   })
 
@@ -153,9 +140,7 @@ describe('exactDecimalSum', () => {
     // A real remainder of 1e-13 (the first reviewer case), which as doubles
     // is 1.1368683772161603e-13.
     expect(exactDecimalSum([1000, -999.9999999999999])).toBe(1e-13)
-    expect(
-      exactDecimalSum([1e6, ...Array(100).fill(0.1), -1000009.9999999977])
-    ).toBe(2.3e-9)
+    expect(exactDecimalSum([1e6, ...Array(100).fill(0.1), -1000009.9999999977])).toBe(2.3e-9)
     expect(exactDecimalSum([1e300, -1e300, 1e-300])).toBe(1e-300)
     expect(exactDecimalSum([5e-324, 5e-324])).toBe(1e-323)
     expect(exactDecimalSum([1e21, 1])).toBe(1e21 + 1) // rounds to 1e21
@@ -188,24 +173,18 @@ describe('exactDecimalSum', () => {
     // 130,000 rows overflowed the call stack (the first reviewer case).
     expect(exactDecimalSum(Array(130000).fill(0.01))).toBe(1300)
     // 1e-324 as decimals, which as a double would be 0.
-    expect(
-      exactDecimalSum([
-        2.225073858507201e-308, 5e-324, -2.2250738585072014e-308,
-      ])
-    ).toBe(Number.MIN_VALUE)
-    expect(
-      exactDecimalSum([
-        -2.225073858507201e-308, -5e-324, 2.2250738585072014e-308,
-      ])
-    ).toBe(-Number.MIN_VALUE)
+    expect(exactDecimalSum([2.225073858507201e-308, 5e-324, -2.2250738585072014e-308])).toBe(
+      Number.MIN_VALUE
+    )
+    expect(exactDecimalSum([-2.225073858507201e-308, -5e-324, 2.2250738585072014e-308])).toBe(
+      -Number.MIN_VALUE
+    )
   })
 })
 
 describe('sumExactlyIfPossible', () => {
   it('adds up exactly where it can, and plainly past that', () => {
-    expect(sumExactlyIfPossible([0.1, 0.2, -0.3])).toBe(
-      exactSum([0.1, 0.2, -0.3])
-    )
+    expect(sumExactlyIfPossible([0.1, 0.2, -0.3])).toBe(exactSum([0.1, 0.2, -0.3]))
     expect(sumExactlyIfPossible([1e302, 1e302])).toBe(2e302)
     expect(sumExactlyIfPossible([1, NaN])).toBeNaN()
   })

@@ -28,11 +28,7 @@ export function insertContent(editor: Editor | null, ...contents: Content[]) {
 type ProsemirrorDOM =
   | 0
   | string
-  | [
-      tag: string,
-      attrs: Record<string, string | number | undefined>,
-      ...content: ProsemirrorDOM[]
-    ]
+  | [tag: string, attrs: Record<string, string | number | undefined>, ...content: ProsemirrorDOM[]]
 
 // Props React would treat as markup or script rather than as an attribute.
 const UNSAFE_PROP = /^(on|dangerouslysetinnerhtml$|srcdoc$|style$)/i
@@ -52,11 +48,7 @@ const pmdToJSX = (dom: ProsemirrorDOM, children: ReactNode): ReactNode => {
   if (Array.isArray(dom)) {
     const [tag, attrs, ...content] = dom
 
-    return createElement(
-      tag,
-      toProps(attrs),
-      ...content.map((c) => pmdToJSX(c, children))
-    )
+    return createElement(tag, toProps(attrs), ...content.map((c) => pmdToJSX(c, children)))
   } else if (dom === 0) {
     if (Array.isArray(children)) {
       // wrap in fragment to stop missing key warnings
@@ -114,10 +106,7 @@ export const generateReact = (doc: JSONContent, extensions: Extensions) => {
           children = renderReact(m.attrs ?? {}, children)
         } else {
           const renderHTML = getField(e, 'renderHTML')
-          children = pmdToJSX(
-            renderHTML({ HTMLAttributes: m.attrs ?? {} }),
-            children
-          )
+          children = pmdToJSX(renderHTML({ HTMLAttributes: m.attrs ?? {} }), children)
         }
       })
     }

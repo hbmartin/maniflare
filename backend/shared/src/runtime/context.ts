@@ -19,11 +19,7 @@ export type RuntimeContext = {
   /** Set while a write-coordinator command runs (see shared/coordinator). */
   command?: CommandScope
   /** Set in the write coordinator: queues a command on its own lock. */
-  coordinator?: (command: {
-    name: string
-    args: unknown
-    uid?: string
-  }) => Promise<unknown>
+  coordinator?: (command: { name: string; args: unknown; uid?: string }) => Promise<unknown>
 }
 
 export type CommandScope = {
@@ -35,8 +31,7 @@ export type CommandScope = {
 
 const storage = new AsyncLocalStorage<RuntimeContext>()
 
-export const runWithContext = <T>(context: RuntimeContext, fn: () => T) =>
-  storage.run(context, fn)
+export const runWithContext = <T>(context: RuntimeContext, fn: () => T) => storage.run(context, fn)
 
 export function getContext(): RuntimeContext {
   const context = storage.getStore()

@@ -2,11 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 import { DAY_MS, MINUTE_MS } from 'common/util/time'
 import type { SupabaseDirectClientTimeout } from 'shared/supabase/init'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import { calculateImportanceScore } from './importance-score'
 
 vi.mock('shared/utils', async (importOriginal) => ({
@@ -90,16 +86,10 @@ describeSqlite('importance score SQL', () => {
       data: { id: 'c1', userId: 'u2', createdTime: NOW - MINUTE_MS },
     })
 
-    await t.run(() =>
-      calculateImportanceScore(t.db as unknown as SupabaseDirectClientTimeout)
-    )
+    await t.run(() => calculateImportanceScore(t.db as unknown as SupabaseDirectClientTimeout))
 
     // Both are scored; today's activity puts the hot one ahead.
-    expect(score('hot').importance_score).toBeGreaterThan(
-      score('cold').importance_score
-    )
-    expect(score('hot').freshness_score).toBeGreaterThan(
-      score('cold').freshness_score
-    )
+    expect(score('hot').importance_score).toBeGreaterThan(score('cold').importance_score)
+    expect(score('hot').freshness_score).toBeGreaterThan(score('cold').freshness_score)
   })
 })

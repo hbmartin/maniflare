@@ -9,9 +9,7 @@ import { useIsPageVisible } from './use-page-visible'
 // and pending liquidity: the drizzle rewrites the rows (their pending and LP
 // shares) as it puts pending liquidity in, and announces only the pools.
 export const useLiquidity = (contractId: string, revision?: string) => {
-  const [liquidities, setLiquidities] = useState<
-    LiquidityProvision[] | undefined
-  >(undefined)
+  const [liquidities, setLiquidities] = useState<LiquidityProvision[] | undefined>(undefined)
 
   const isPageVisible = useIsPageVisible()
 

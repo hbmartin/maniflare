@@ -137,8 +137,7 @@ describe('SQLite-specific encodings', () => {
       '$[a]',
       '${valueOf}',
     ]
-    const inlined = (text: string) =>
-      `select * from t where name = ${as.text(text)}`
+    const inlined = (text: string) => `select * from t where name = ${as.text(text)}`
 
     it.each(TEXTS)('leaves %s in a literal alone', (text) => {
       const sql = inlined(text)
@@ -156,12 +155,8 @@ describe('SQLite-specific encodings', () => {
     })
 
     it('still fills placeholders around literals', () => {
-      expect(format(`'$1' || $1 || 'it''s $2'`, ['x'])).toBe(
-        `'$1' || 'x' || 'it''s $2'`
-      )
-      expect(format(`json_set(data, '$.a', $(a))`, { a: 1 })).toBe(
-        `json_set(data, '$.a', 1)`
-      )
+      expect(format(`'$1' || $1 || 'it''s $2'`, ['x'])).toBe(`'$1' || 'x' || 'it''s $2'`)
+      expect(format(`json_set(data, '$.a', $(a))`, { a: 1 })).toBe(`json_set(data, '$.a', 1)`)
       expect(format('$[a] $/a/', { a: 2 })).toBe('2 2')
     })
 
@@ -183,9 +178,7 @@ describe('SQLite-specific encodings', () => {
   it('reads named values from own properties only', () => {
     expect(() => format('${toString}', {})).toThrow(/doesn't exist/)
     expect(() => format('$(constructor)', { a: 1 })).toThrow(/doesn't exist/)
-    expect(() => format('${a.hasOwnProperty}', { a: {} })).toThrow(
-      /doesn't exist/
-    )
+    expect(() => format('${a.hasOwnProperty}', { a: {} })).toThrow(/doesn't exist/)
     expect(format('${toString}', { toString: 'x' })).toBe(`'x'`)
   })
 
@@ -204,13 +197,10 @@ describe('literals round-trip through SQLite', () => {
     expect(selectOne(format("json_extract($1, '$.s')", [{ s }])).v).toBe(s)
   })
 
-  itSqlite.each([0, 1, -1, 1.5, -2.25, 2 ** 53 - 1, -(2 ** 53 - 1), 1e-7])(
-    'number %p',
-    (n) => {
-      expect(selectOne(format('$1', [n])).v).toBe(n)
-      expect(selectOne(format('0-$1', [n])).v).toBe(0 - n)
-    }
-  )
+  itSqlite.each([0, 1, -1, 1.5, -2.25, 2 ** 53 - 1, -(2 ** 53 - 1), 1e-7])('number %p', (n) => {
+    expect(selectOne(format('$1', [n])).v).toBe(n)
+    expect(selectOne(format('0-$1', [n])).v).toBe(0 - n)
+  })
 
   itSqlite('booleans, null, infinities and blobs', () => {
     expect(selectOne(format('$1', [true])).v).toBe(1)
@@ -218,18 +208,16 @@ describe('literals round-trip through SQLite', () => {
     expect(selectOne(format('$1', [null])).v).toBe(null)
     expect(selectOne(format('$1', [Infinity])).v).toBe(Infinity)
     expect(selectOne(format('$1', [-Infinity])).v).toBe(-Infinity)
-    expect(
-      Buffer.from(selectOne(format('$1', [Buffer.from('ab')])).v as Uint8Array)
-    ).toEqual(Buffer.from('ab'))
+    expect(Buffer.from(selectOne(format('$1', [Buffer.from('ab')])).v as Uint8Array)).toEqual(
+      Buffer.from('ab')
+    )
   })
 
   itSqlite('arrays are readable with json_each and in-lists', () => {
     const ids = ["a'1", 'b"2', 'c']
-    expect(
-      selectOne(
-        format("(select group_concat(value, '|') from json_each($1))", [ids])
-      ).v
-    ).toBe(ids.join('|'))
+    expect(selectOne(format("(select group_concat(value, '|') from json_each($1))", [ids])).v).toBe(
+      ids.join('|')
+    )
     expect(selectOne(format("'c' in ($1:list)", [ids])).v).toBe(1)
     expect(selectOne(format("'z' in ($1:list)", [[]])).v).toBe(0)
   })

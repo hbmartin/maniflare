@@ -1,9 +1,4 @@
-import {
-  PersistentBackend,
-  usePersistentState,
-} from 'client-common/hooks/use-persistent-state'
-
-export { isFunction } from 'client-common/hooks/use-persistent-state'
+import { PersistentBackend, usePersistentState } from 'client-common/hooks/use-persistent-state'
 
 // Values themselves, not JSON: nothing is stringified on set or parsed on
 // read. So state from these hooks must never be changed in place.
@@ -27,15 +22,6 @@ const isBrowser = typeof window !== 'undefined'
  * it was. Each component keeps its own copy.
  */
 export const usePersistentInMemoryState = <T>(initialValue: T, key: string) => {
-  const [state, setState] = usePersistentState(
-    initialValue,
-    key,
-    memoryBackend,
-    isBrowser
-  )
+  const [state, setState] = usePersistentState(initialValue, key, memoryBackend, isBrowser)
   return [state, setState] as const
-}
-
-export const removePersistentInMemoryState = (key: string) => {
-  delete store[key]
 }

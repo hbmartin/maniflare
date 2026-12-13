@@ -3,10 +3,7 @@ import { pgp, SupabaseDirectClient } from 'shared/supabase/init'
 import { APIError } from 'common/api/utils'
 import { User } from 'common/user'
 import { DataUpdate, updateData } from './utils'
-import {
-  broadcastUpdatedPrivateUser,
-  broadcastUpdatedUser,
-} from 'shared/websockets/helpers'
+import { broadcastUpdatedPrivateUser, broadcastUpdatedUser } from 'shared/websockets/helpers'
 import { getBettingStreakResetTimeBeforeNow } from 'shared/utils'
 import { groupBy, keyBy, mapValues, sumBy } from 'lodash'
 import { NO_OP_SQL } from 'shared/db/statements'
@@ -14,10 +11,7 @@ import { chunkedSql } from 'shared/db/write'
 import { onceCommitted } from 'shared/db/client'
 
 // used for API to allow username as parm
-export const getUserIdFromUsername = async (
-  pg: SupabaseDirectClient,
-  username?: string
-) => {
+export const getUserIdFromUsername = async (pg: SupabaseDirectClient, username?: string) => {
   if (!username) return undefined
   const id = await pg.oneOrNone(
     `select id from users where username = $1`,
@@ -26,21 +20,6 @@ export const getUserIdFromUsername = async (
   )
   if (!id) throw new APIError(400, 'No user found with that username')
   return id
-}
-
-export const getUserFollowerIds = async (
-  userId: string,
-  pg: SupabaseDirectClient
-) => {
-  const userFollowerIds = await pg.manyOrNone<{ user_id: string }>(
-    `select user_id from user_follows where follow_id = $1`,
-    [userId]
-  )
-  return userFollowerIds.map((r) => r.user_id)
-}
-export const getAllUserIds = async (pg: SupabaseDirectClient) => {
-  const userIds = await pg.map(`select id from users`, [], (r) => r.id)
-  return userIds
 }
 
 /** Updates user data. Handles username as a top-level column.
@@ -66,10 +45,7 @@ export const updateUser = async (
       values.push(isBot)
     }
     values.push(id)
-    await db.none(
-      `update users set ${setClauses.join(', ')} where id = $${idx}`,
-      values
-    )
+    await db.none(`update users set ${setClauses.join(', ')} where id = $${idx}`, values)
   }
 
   // Update the data JSONB column with everything else
@@ -130,8 +106,7 @@ export const incrementBalance = async (
  * the caller reads in the same command.
  */
 export const incrementStreakQuery = (user: User, newBetTime: number) => {
-  const incremented =
-    (user.lastBetTime ?? 0) < getBettingStreakResetTimeBeforeNow()
+  const incremented = (user.lastBetTime ?? 0) < getBettingStreakResetTimeBeforeNow()
   const streak = (user.currentBettingStreak ?? 0) + (incremented ? 1 : 0)
   return {
     query: pgp.as.format(
@@ -209,16 +184,12 @@ export const broadcastUserUpdates = (userUpdates: UserUpdate[]) => {
  * as keep each under D1's statement limit (for multi or runStatements).
  * projectBalances gives the new balances, read before writing.
  */
-export const bulkIncrementBalancesQuery = (
-  userUpdates: (BalanceDelta & { id: string })[]
-) => {
+export const bulkIncrementBalancesQuery = (userUpdates: (BalanceDelta & { id: string })[]) => {
   const summed = sumDeltas(userUpdates)
   if (summed.length === 0) return NO_OP_SQL
   return chunkedSql(
     'with v(id, balance, total_deposits) as (values ',
-    summed.map((u) =>
-      pgp.as.format('($1, $2, $3)', [u.id, u.balance, u.totalDeposits])
-    ),
+    summed.map((u) => pgp.as.format('($1, $2, $3)', [u.id, u.balance, u.totalDeposits])),
     ',\n',
     `)
     update users

@@ -32,12 +32,9 @@ const describeSqlite = sqliteAvailable ? describe : describe.skip
 // Whether whole-market liquidity is recorded with its answers, and whether
 // adds are recorded as their provider's own pending liquidity. Set for each
 // case, so the cases hold whichever way the constants are committed.
-const flags = vi.hoisted(() => ({} as ContractFlags))
+const flags = vi.hoisted(() => ({}) as ContractFlags)
 vi.mock('common/contract', async (importOriginal) =>
-  (await import('shared/test/contract-flags')).settableFlags(
-    await importOriginal(),
-    flags
-  )
+  (await import('shared/test/contract-flags')).settableFlags(await importOriginal(), flags)
 )
 const committedEarmark = flags.INDEPENDENT_LIQUIDITY_EARMARK_ENABLED
 const committedUnits = flags.LP_UNITS_ENABLED
@@ -176,10 +173,9 @@ describeSqlite("the house's liquidity on a market that keeps LP shares", () => {
 
     t = testDatabase()
     vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
-    await run(
-      { ...multi('cpmm-multi-1', false), resolution: 'MKT', resolutionTime: 1 },
-      [open('A')]
-    )
+    await run({ ...multi('cpmm-multi-1', false), resolution: 'MKT', resolutionTime: 1 }, [
+      open('A'),
+    ])
     expect(readAnswers(t, 'M')[0].subsidyPool).toBe(0)
     expect(provisions()).toHaveLength(0)
   })
@@ -193,9 +189,7 @@ describeSqlite("the house's liquidity on a market that keeps LP shares", () => {
     ] as const) {
       t = testDatabase()
       vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
-      await run({ ...contract, resolution: 'YES', resolutionTime: 1 }, [
-        ...answers,
-      ])
+      await run({ ...contract, resolution: 'YES', resolutionTime: 1 }, [...answers])
       expect(provisions()).toHaveLength(0)
       expect(market()).toMatchObject({ subsidyPool: 0, totalLiquidity: 100 })
     }
@@ -226,15 +220,9 @@ describeSqlite("the house's liquidity on a market that keeps LP shares", () => {
 
 describeSqlite("the house's liquidity for a boost", () => {
   it("goes to an independent market's open answers in equal shares", async () => {
-    await run(multi('cpmm-multi-1', false), [
-      open('A'),
-      resolved('B'),
-      open('C'),
-    ])
+    await run(multi('cpmm-multi-1', false), [open('A'), resolved('B'), open('C')])
     expect(readAnswers(t, 'M').map((a) => a.subsidyPool)).toEqual([30, 0, 30])
-    expect(readAnswers(t, 'M').map((a) => a.totalLiquidity)).toEqual([
-      80, 50, 80,
-    ])
+    expect(readAnswers(t, 'M').map((a) => a.totalLiquidity)).toEqual([80, 50, 80])
     expect(provisions()).toEqual([
       expect.objectContaining({
         userId: HOUSE_LIQUIDITY_PROVIDER_ID,

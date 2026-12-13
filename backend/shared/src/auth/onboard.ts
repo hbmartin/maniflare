@@ -9,7 +9,7 @@ import { convertUser } from 'common/db/convert'
 import type { Row } from 'common/db/types'
 import { normalizeEmail, pendingInvitation } from './membership'
 
-export const STARTING_MANA_DESCRIPTION = 'Starting mana'
+const STARTING_MANA_DESCRIPTION = 'Starting mana'
 
 /**
  * Makes a signed-in invitee a User: they pick a username, the User gets the
@@ -17,19 +17,11 @@ export const STARTING_MANA_DESCRIPTION = 'Starting mana'
  * it commits in one batch, which aborts if the Invitation stopped being
  * pending in the meantime.
  */
-export async function onboardUser(
-  db: Db,
-  userId: string,
-  props: { username: string }
-) {
+export async function onboardUser(db: Db, userId: string, props: { username: string }) {
   const username = props.username.trim()
   if (!username || cleanUsername(username) !== username)
-    throw new APIError(
-      400,
-      'A username is 1 to 25 letters, numbers or underscores'
-    )
-  if (isReservedUsername(username))
-    throw new APIError(400, 'That username is reserved')
+    throw new APIError(400, 'A username is 1 to 25 letters, numbers or underscores')
+  if (isReservedUsername(username)) throw new APIError(400, 'That username is reserved')
 
   try {
     return await db.tx(async (tx) => {
@@ -43,9 +35,7 @@ export async function onboardUser(
       const [invitation, existing, taken] = await Promise.all([
         pendingInvitation(tx, email),
         tx.oneOrNone(`select 1 from users where id = $1`, [userId]),
-        tx.oneOrNone(`select 1 from users where lower(username) = lower($1)`, [
-          username,
-        ]),
+        tx.oneOrNone(`select 1 from users where lower(username) = lower($1)`, [username]),
       ])
       if (existing) throw new APIError(403, 'User already exists')
       if (!invitation) throw new APIError(403, 'This email has no invitation')
@@ -106,23 +96,20 @@ export async function onboardUser(
          where id = $1 and accepted_time is null and revoked_time is null`,
         [invitation.id, now, userId]
       )
-      tx.assert(
-        `select 1 from invitations where id = $1 and accepted_user_id is not $2`,
-        [invitation.id, userId]
-      )
+      tx.assert(`select 1 from invitations where id = $1 and accepted_user_id is not $2`, [
+        invitation.id,
+        userId,
+      ])
 
       return { user: convertUser(userRow), privateUser }
     })
   } catch (e) {
     if (!(e instanceof DbError)) throw e
-    if (e.code === '23514')
-      throw new APIError(403, 'This invitation is no longer valid')
+    if (e.code === '23514') throw new APIError(403, 'This invitation is no longer valid')
     if (e.code === '23505')
       throw new APIError(
         403,
-        /username/.test(e.message)
-          ? 'Username already taken'
-          : 'User already exists'
+        /username/.test(e.message) ? 'Username already taken' : 'User already exists'
       )
     throw e
   }

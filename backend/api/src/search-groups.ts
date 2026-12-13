@@ -1,27 +1,12 @@
 import { convertGroup } from 'common/db/convert'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { type APIHandler } from './helpers/endpoint'
-import {
-  renderSql,
-  select,
-  from,
-  limit,
-  orderBy,
-  where,
-} from 'shared/supabase/sql-builder'
-import {
-  likeContains,
-  likeStartsWith,
-  searchWords,
-} from 'shared/helpers/search'
+import { renderSql, select, from, limit, orderBy, where } from 'shared/supabase/sql-builder'
+import { likeContains, likeStartsWith, searchWords } from 'shared/helpers/search'
 import { LiteGroup } from 'common/group'
 
-export const searchGroups: APIHandler<'search-groups'> = async (
-  props,
-  auth
-) => {
-  const { term, offset, limit, addingToContract, type, memberGroupsOnly } =
-    props
+export const searchGroups: APIHandler<'search-groups'> = async (props, auth) => {
+  const { term, offset, limit, addingToContract, type, memberGroupsOnly } = props
 
   const pg = createSupabaseDirectClient()
   const uid = auth.uid
@@ -33,10 +18,7 @@ export const searchGroups: APIHandler<'search-groups'> = async (
     uid,
     addingToContract,
     // An alternative would be to create a topics view with only these lite group columns
-    fieldSet:
-      type === 'full'
-        ? '*'
-        : 'id, name, slug, total_members, privacy_status, creator_id',
+    fieldSet: type === 'full' ? '*' : 'id, name, slug, total_members, privacy_status, creator_id',
     memberGroupsOnly,
   })
 
@@ -69,42 +51,28 @@ function getSearchGroupSQL(props: {
     select(fieldSet ?? '*'),
     from('groups'),
     memberGroupsOnly &&
-      where(
-        `${isMember()} or exists (select 1 from users where id = $1 and role = 'admin')`,
-        [uid]
-      ),
+      where(`${isMember()} or exists (select 1 from users where id = $1 and role = 'admin')`, [
+        uid,
+      ]),
 
     addingToContract &&
-      where(
-        `privacy_status != 'curated' or ${isMember(`'admin', 'moderator'`)}`,
-        [uid]
-      ),
+      where(`privacy_status != 'curated' or ${isMember(`'admin', 'moderator'`)}`, [uid]),
 
     term
       ? [
           words.length
-            ? words.map((w) =>
-                where(`name like $1 escape '\\'`, [likeContains(w)])
-              )
+            ? words.map((w) => where(`name like $1 escape '\\'`, [likeContains(w)]))
             : where('0'),
-          orderBy(`name like $1 escape '\\' desc, importance_score desc`, [
-            likeStartsWith(term),
-          ]),
+          orderBy(`name like $1 escape '\\' desc, importance_score desc`, [likeStartsWith(term)]),
         ]
       : !uid
-      ? orderBy('importance_score desc')
-      : orderBy(
-          `importance_score * (case when ${isMember()} then 1 else 0.5 end) desc`,
-          [uid]
-        ),
+        ? orderBy('importance_score desc')
+        : orderBy(`importance_score * (case when ${isMember()} then 1 else 0.5 end) desc`, [uid]),
 
     limit(props.limit, props.offset)
   )
 }
 
-export const searchMyGroups: APIHandler<'search-my-groups'> = async (
-  props,
-  ...rest
-) => {
+export const searchMyGroups: APIHandler<'search-my-groups'> = async (props, ...rest) => {
   return searchGroups({ ...props, memberGroupsOnly: true }, ...rest)
 }

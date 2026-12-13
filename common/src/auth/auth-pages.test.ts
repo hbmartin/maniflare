@@ -6,22 +6,11 @@ import {
   isEndedSessionError,
   isOnboardingError,
 } from 'common/api/utils'
-import {
-  isAuthPage,
-  onboardingPath,
-  safeNext,
-  signInPath,
-  signInPathForPage,
-} from './auth-pages'
+import { isAuthPage, onboardingPath, safeNext, signInPath, signInPathForPage } from './auth-pages'
 
 describe('where to go once signed in', () => {
   it('is a page on this site', () => {
-    for (const path of [
-      '/home',
-      '/alice/market?tab=bets',
-      '/onboardingfan/market',
-      '/a#b',
-    ])
+    for (const path of ['/home', '/alice/market?tab=bets', '/onboardingfan/market', '/a#b'])
       expect(safeNext(path)).toBe(path)
   })
 
@@ -48,9 +37,7 @@ describe('the sign-in and onboarding addresses', () => {
     expect(signInPath('/alice/will-it-rain?tab=bets')).toBe(
       '/sign-in?next=%2Falice%2Fwill-it-rain%3Ftab%3Dbets'
     )
-    expect(onboardingPath('/alice/market')).toBe(
-      '/onboarding?next=%2Falice%2Fmarket'
-    )
+    expect(onboardingPath('/alice/market')).toBe('/onboarding?next=%2Falice%2Fmarket')
   })
 
   it('leave out home, other sites and the sign-in steps', () => {
@@ -68,11 +55,9 @@ describe('the sign-in and onboarding addresses', () => {
 
   it('continues a saved onboarding destination after signing in again', () => {
     const from = (path: string) => new URL(path, 'https://maniflare.test')
-    expect(
-      signInPathForPage(
-        from('/onboarding/?next=%2Falice%2Fmarket%3Ftab%3Dbets')
-      )
-    ).toBe('/sign-in?next=%2Falice%2Fmarket%3Ftab%3Dbets')
+    expect(signInPathForPage(from('/onboarding/?next=%2Falice%2Fmarket%3Ftab%3Dbets'))).toBe(
+      '/sign-in?next=%2Falice%2Fmarket%3Ftab%3Dbets'
+    )
     expect(signInPathForPage(from('/onboardingfan?tab=bets'))).toBe(
       '/sign-in?next=%2Fonboardingfan%3Ftab%3Dbets'
     )
@@ -88,12 +73,8 @@ describe('the sign-in and onboarding addresses', () => {
 
 describe("the API's answer to an invitee without a username", () => {
   it('is a 403 that says so', () => {
-    expect(
-      isOnboardingError(new APIError(403, 'Pick', { onboarding: true }))
-    ).toBe(true)
-    expect(
-      isOnboardingError(new APIError(403, 'This account is deactivated'))
-    ).toBe(false)
+    expect(isOnboardingError(new APIError(403, 'Pick', { onboarding: true }))).toBe(true)
+    expect(isOnboardingError(new APIError(403, 'This account is deactivated'))).toBe(false)
     expect(isOnboardingError(new APIError(401, 'Sign in'))).toBe(false)
     expect(isOnboardingError(new Error('Pick'))).toBe(false)
   })

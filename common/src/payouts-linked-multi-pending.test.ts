@@ -74,8 +74,7 @@ const liquidityPaid = (
   const paid = groupPayoutsByUser(
     getPayouts(outcome, contract, [], liquidity, resolutions).liquidityPayouts
   )
-  for (const payout of Object.values(paid))
-    expect(Number.isFinite(payout)).toBe(true)
+  for (const payout of Object.values(paid)) expect(Number.isFinite(payout)).toBe(true)
   return paid
 }
 
@@ -99,10 +98,7 @@ describe('the liquidity payout of a market whose answers sum to one', () => {
   })
 
   it('pays the same as with no pending subsidy, and adds what is pending', () => {
-    const ways: { [answerId: string]: number }[] = [
-      { a1: 1 },
-      { a1: 0.7, a2: 0.3 },
-    ]
+    const ways: { [answerId: string]: number }[] = [{ a1: 1 }, { a1: 0.7, a2: 0.3 }]
     for (const resolutions of ways) {
       const none = liquidityPaid(market(0), 'MKT', resolutions)
       const missing = liquidityPaid(market(undefined), 'MKT', resolutions)

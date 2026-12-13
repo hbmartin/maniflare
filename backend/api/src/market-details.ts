@@ -7,9 +7,7 @@ import type { APIHandler } from './helpers/endpoint'
 // A market's liquidity, chart annotations and edit history, the caller's
 // poll vote and follow, and listings of markets by Topic.
 
-export const getMarketLiquidity: APIHandler<'market/:id/liquidity'> = async ({
-  id,
-}) =>
+export const getMarketLiquidity: APIHandler<'market/:id/liquidity'> = async ({ id }) =>
   createSupabaseDirectClient().map(
     `select * from contract_liquidity where contract_id = $1
      order by created_time`,
@@ -17,19 +15,14 @@ export const getMarketLiquidity: APIHandler<'market/:id/liquidity'> = async ({
     convertLiquidity
   )
 
-export const getChartAnnotations: APIHandler<
-  'market/:id/chart-annotations'
-> = async ({ id }) =>
+export const getChartAnnotations: APIHandler<'market/:id/chart-annotations'> = async ({ id }) =>
   createSupabaseDirectClient().manyOrNone(
     `select * from chart_annotations where contract_id = $1
      order by event_time`,
     [id]
   )
 
-export const getMarketEdits: APIHandler<'market/:id/edits'> = async ({
-  id,
-  countOnly,
-}) => {
+export const getMarketEdits: APIHandler<'market/:id/edits'> = async ({ id, countOnly }) => {
   const pg = createSupabaseDirectClient()
   if (countOnly) {
     const { count } = await pg.one<{ count: number }>(
@@ -49,10 +42,8 @@ export const getMarketEdits: APIHandler<'market/:id/edits'> = async ({
       current_creator_username,
       ...edit
     }: Row<'contract_edits'> & { current_creator_username: string | null }) => {
-      const username =
-        current_creator_username || edit.data.creatorUsername || ''
-      if (!username && !edit.data.creatorId && !edit.data.creatorName)
-        return edit
+      const username = current_creator_username || edit.data.creatorUsername || ''
+      if (!username && !edit.data.creatorId && !edit.data.creatorName) return edit
       return {
         ...edit,
         data: {
@@ -66,10 +57,7 @@ export const getMarketEdits: APIHandler<'market/:id/edits'> = async ({
   return { count: edits.length, edits }
 }
 
-export const getMyPollVote: APIHandler<'get-my-poll-vote'> = async (
-  { contractId },
-  auth
-) => ({
+export const getMyPollVote: APIHandler<'get-my-poll-vote'> = async ({ contractId }, auth) => ({
   optionIds: await createSupabaseDirectClient().map(
     `select id from votes where contract_id = $1 and user_id = $2
      order by rank is null, rank, created_time`,
@@ -78,9 +66,10 @@ export const getMyPollVote: APIHandler<'get-my-poll-vote'> = async (
   ),
 })
 
-export const getIsFollowingMarket: APIHandler<
-  'get-is-following-market'
-> = async ({ contractId }, auth) => {
+export const getIsFollowingMarket: APIHandler<'get-is-following-market'> = async (
+  { contractId },
+  auth
+) => {
   const row = await createSupabaseDirectClient().oneOrNone(
     `select 1 from contract_follows where contract_id = $1 and follow_id = $2`,
     [contractId, auth.uid]
@@ -88,9 +77,7 @@ export const getIsFollowingMarket: APIHandler<
   return { following: !!row }
 }
 
-export const getPlatformCalibration: APIHandler<
-  'get-platform-calibration'
-> = async () => {
+export const getPlatformCalibration: APIHandler<'get-platform-calibration'> = async () => {
   const row = await createSupabaseDirectClient().oneOrNone<{
     data: Record<string, any>
   }>(

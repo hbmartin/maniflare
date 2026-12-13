@@ -18,14 +18,8 @@ import { randomString } from 'common/util/random'
 import { trackPublicAuditBetEvent } from 'shared/audit-events'
 import { throwErrorIfNotAdmin } from 'shared/helpers/auth'
 import { NO_OP_SQL } from 'shared/db/statements'
-import {
-  getLoanTrackingRows,
-  upsertLoanTrackingQuery,
-} from 'shared/helpers/user-contract-loans'
-import {
-  createSupabaseDirectClient,
-  type SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { getLoanTrackingRows, upsertLoanTrackingQuery } from 'shared/helpers/user-contract-loans'
+import { createSupabaseDirectClient, type SupabaseDirectClient } from 'shared/supabase/init'
 import { log } from 'shared/utils'
 import { APIError, type APIHandler } from './helpers/endpoint'
 import { executeBetResults } from './place-bet'
@@ -43,8 +37,7 @@ const calculateSellResult = (
   const { mechanism } = contract
   const { totalShares: sharesByOutcome } = contractMetric
   // Include both free loans and margin loans in total loan amount
-  const loanAmount =
-    (contractMetric.loan ?? 0) + (contractMetric.marginLoan ?? 0)
+  const loanAmount = (contractMetric.loan ?? 0) + (contractMetric.marginLoan ?? 0)
 
   const maxShares = sharesByOutcome[outcome]
   const sharesToSell = shares ?? maxShares
@@ -66,10 +59,7 @@ const calculateSellResult = (
   if (!isFinite(loanPaid)) loanPaid = 0
 
   let answer
-  if (
-    mechanism === 'cpmm-1' ||
-    (isMultiCpmm(contract) && !contract.shouldAnswersSumToOne)
-  ) {
+  if (mechanism === 'cpmm-1' || (isMultiCpmm(contract) && !contract.shouldAnswersSumToOne)) {
     if (answerId) {
       answer = answers?.find((a) => a.id === answerId)
       if (!answer) {
@@ -97,10 +87,7 @@ const calculateSellResult = (
     const answer = answers.find((a) => a.id === answerId)
     if (!answer) throw new APIError(404, 'Answer not found')
     if (answers.length < 2)
-      throw new APIError(
-        403,
-        'Cannot bet until at least two answers are added.'
-      )
+      throw new APIError(403, 'Cannot bet until at least two answers are added.')
 
     let multiSellInfo
     try {
@@ -138,10 +125,7 @@ const calculateSellResult = (
             resolution: a.resolution,
             totalLiquidity: a.totalLiquidity,
             degenerate:
-              !(a.poolYes > 0) ||
-              !(a.poolNo > 0) ||
-              !isFinite(a.poolYes) ||
-              !isFinite(a.poolNo),
+              !(a.poolYes > 0) || !(a.poolNo > 0) || !isFinite(a.poolYes) || !isFinite(a.poolNo),
           })),
         })
       }
@@ -159,18 +143,8 @@ const calculateSellResult = (
  * Sells shares, or an Admin sells them for a User. Runs in the write
  * coordinator: reads, then the sale, committed in one batch.
  */
-export const sellShares: APIHandler<'market/:contractId/sell'> = async (
-  props,
-  auth
-) => {
-  const {
-    contractId,
-    shares,
-    outcome,
-    answerId,
-    deterministic,
-    sellForUserId,
-  } = props
+export const sellShares: APIHandler<'market/:contractId/sell'> = async (props, auth) => {
+  const { contractId, shares, outcome, answerId, deterministic, sellForUserId } = props
   if (sellForUserId) throwErrorIfNotAdmin(auth)
   const uid = sellForUserId || auth.uid
   const isApi = auth.creds.kind === 'key'
@@ -190,11 +164,8 @@ export const sellShares: APIHandler<'market/:contractId/sell'> = async (
     isApi,
     !!sellForUserId
   )
-  const ownMetric = fetchedMetrics.find(
-    (m) => m.answerId == answerId && m.userId === uid
-  )
-  if (!ownMetric)
-    throw new APIError(403, `You don't have any ${outcome} shares to sell.`)
+  const ownMetric = fetchedMetrics.find((m) => m.answerId == answerId && m.userId === uid)
+  if (!ownMetric) throw new APIError(403, `You don't have any ${outcome} shares to sell.`)
   const firstResult = calculateSellResult(
     contract,
     answers,
@@ -212,11 +183,8 @@ export const sellShares: APIHandler<'market/:contractId/sell'> = async (
     contract,
     answerId
   )
-  const userMetric = contractMetrics.find(
-    (m) => m.answerId == answerId && m.userId === uid
-  )
-  if (!userMetric)
-    throw new APIError(403, `You don't have any ${outcome} shares to sell.`)
+  const userMetric = contractMetrics.find((m) => m.answerId == answerId && m.userId === uid)
+  if (!userMetric) throw new APIError(403, `You don't have any ${outcome} shares to sell.`)
   const newBetResult = isEqual(userMetric, ownMetric)
     ? firstResult
     : calculateSellResult(
@@ -257,15 +225,9 @@ export const sellShares: APIHandler<'market/:contractId/sell'> = async (
 
   const { newBet, betId } = result
   if (sellForUserId) {
-    trackPublicAuditBetEvent(
-      auth.uid,
-      'admin_sell_shares',
-      props.contractId,
-      betId,
-      {
-        sellForUserId,
-      }
-    )
+    trackPublicAuditBetEvent(auth.uid, 'admin_sell_shares', props.contractId, betId, {
+      sellForUserId,
+    })
   }
 
   return {
@@ -295,14 +257,11 @@ export const marginLoanTrackingQuery = async (
 
   const now = Date.now()
   const loanTracking = await getLoanTrackingRows(pg, uid, [contractId])
-  const tracking = loanTracking.find(
-    (t) => (t.answer_id ?? '') === (answerId ?? '')
-  )
+  const tracking = loanTracking.find((t) => (t.answer_id ?? '') === (answerId ?? ''))
   // Finalize the integral up to now
   const lastUpdate = tracking?.last_loan_update_time ?? now
   const finalIntegral =
-    (tracking?.loan_day_integral ?? 0) +
-    (marginLoanBefore * (now - lastUpdate)) / MS_PER_DAY
+    (tracking?.loan_day_integral ?? 0) + (marginLoanBefore * (now - lastUpdate)) / MS_PER_DAY
   // Reduce integral proportionally based on repayment
   const repaymentRatio = Math.min(1, marginLoanRepaid / marginLoanBefore)
   const newIntegral = finalIntegral * (1 - repaymentRatio)

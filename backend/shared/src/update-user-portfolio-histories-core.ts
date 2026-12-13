@@ -1,13 +1,6 @@
-import {
-  convertAnswer,
-  convertContract,
-  convertPortfolioHistory,
-} from 'common/db/convert'
+import { convertAnswer, convertContract, convertPortfolioHistory } from 'common/db/convert'
 import type { Row } from 'common/db/types'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import { getUsers, log, prefixedContractColumnsToSelect } from 'shared/utils'
 import { Dictionary, groupBy, sortBy, sumBy, uniq } from 'lodash'
 import {
@@ -28,14 +21,7 @@ import { ContractMetric } from 'common/contract-metric'
 import { bulkInsert } from 'shared/supabase/utils'
 import { type User } from 'common/user'
 import { Answer } from 'common/answer'
-import {
-  renderSql,
-  select,
-  from,
-  join,
-  leftJoin,
-  where,
-} from './supabase/sql-builder'
+import { renderSql, select, from, join, leftJoin, where } from './supabase/sql-builder'
 import { MULTI_CPMM_MECHANISMS_SQL } from 'common/contract'
 import { WEEK_MS } from 'common/util/time'
 
@@ -90,27 +76,19 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
     log(
       `Fetching portfolio metrics for ${
         userIdsNeedingUpdate.length
-      } users. Already have metrics for ${
-        Object.keys(userToPortfolioMetrics).length
-      } users.`
+      } users. Already have metrics for ${Object.keys(userToPortfolioMetrics).length} users.`
     )
     const userIdsMissingPortfolio = activeUserIds.filter(
       (id) => !userToPortfolioMetrics[id]?.currentPortfolio
     )
-    log(
-      `Loading current portfolio snapshot for ${userIdsMissingPortfolio.length} users...`
-    )
+    log(`Loading current portfolio snapshot for ${userIdsMissingPortfolio.length} users...`)
     // We recalculate the portfolio every run per user, so we don't need to ever query it more than once
-    const currentPortfolios = await getPortfolioSnapshot(
-      pg,
-      userIdsMissingPortfolio
-    )
+    const currentPortfolios = await getPortfolioSnapshot(pg, userIdsMissingPortfolio)
     log(`Loaded current portfolio snapshot.`)
     for (const userId of userIdsNeedingUpdate) {
       userToPortfolioMetrics[userId] = {
         currentPortfolio:
-          currentPortfolios[userId] ??
-          userToPortfolioMetrics[userId]?.currentPortfolio,
+          currentPortfolios[userId] ?? userToPortfolioMetrics[userId]?.currentPortfolio,
       }
     }
   }
@@ -119,8 +97,10 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
   // One snapshot for all three reads: they run as one D1 batch, which reads
   // as of one moment, so a market can't resolve between the metrics and the
   // contracts, nor a metric row appear between the contracts and answers.
-  const { metrics, contracts, answers } =
-    await getUnresolvedContractMetricsContractsAnswers(pg, activeUserIds)
+  const { metrics, contracts, answers } = await getUnresolvedContractMetricsContractsAnswers(
+    pg,
+    activeUserIds
+  )
   log(`Loaded ${metrics.length} metrics.`)
   log(`Loaded ${contracts.length} contracts and their answers.`)
 
@@ -128,10 +108,7 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
   const answersByContractId = groupBy(answers, (a) => a.contractId)
   for (const [contractId, answers] of Object.entries(answersByContractId)) {
     // eslint-disable-next-line no-extra-semi
-    ;(contractsById[contractId] as CPMMMultiContract).answers = sortBy(
-      answers,
-      (a) => a.index
-    )
+    ;(contractsById[contractId] as CPMMMultiContract).answers = sortBy(answers, (a) => a.index)
   }
 
   const currentMetricsByUserId = groupBy(metrics, (m) => m.userId)
@@ -152,18 +129,13 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
       userMetrics.filter((m) => m.isRanked),
       contractsById
     )
-    const { invested: unrankedManaInvested, loan: unrankedManaLoan } =
-      getUnresolvedStatsForToken(
-        'MANA',
-        userMetrics.filter((m) => !m.isRanked),
-        contractsById
-      )
+    const { invested: unrankedManaInvested, loan: unrankedManaLoan } = getUnresolvedStatsForToken(
+      'MANA',
+      userMetrics.filter((m) => !m.isRanked),
+      contractsById
+    )
     const newPortfolio = {
-      ...calculateNewPortfolioMetricsWithContractMetrics(
-        user,
-        contractsById,
-        userMetrics
-      ),
+      ...calculateNewPortfolioMetricsWithContractMetrics(user, contractsById, userMetrics),
       // TODO: we still have to subtract resolved unranked (profit-invested) from balance
       profit:
         rankedManaPayouts +
@@ -205,11 +177,9 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
       portfolioUpdates.length > 0 &&
         bulkInsert(pg, 'user_portfolio_history', portfolioUpdates)
           .catch((e) => log.error('Error inserting user portfolio history', e))
-          .then(() =>
-            log('Finished creating Supabase portfolio history entries...')
-          ),
+          .then(() => log('Finished creating Supabase portfolio history entries...')),
       userIdsNotWritten.length > 0 &&
-        pg.query(
+        pg.none(
           `update user_portfolio_history_latest set last_calculated = $1 where user_id in ($2:list)`,
           [now, userIdsNotWritten]
         )
@@ -275,7 +245,7 @@ export const getUnresolvedContractMetricsContractsAnswers = async (
         loan: r.loan ?? r.data.loan ?? 0,
         marginLoan: r.margin_loan ?? r.data.marginLoan ?? 0,
         isRanked: !!r.is_ranked,
-      } as RankedContractMetric)
+      }) as RankedContractMetric
   )
   const contracts = results[1].map<MarketContract>(convertContract)
   const loadedContractIds = new Set(contracts.map((c) => c.id))
@@ -284,13 +254,9 @@ export const getUnresolvedContractMetricsContractsAnswers = async (
   // contract did not come with it: the consumers index contractsById and
   // would throw. Under the scheduler's repeatable-read transaction this does
   // not fire.
-  const orphanMetrics = allMetrics.filter(
-    (m) => !loadedContractIds.has(m.contractId)
-  )
+  const orphanMetrics = allMetrics.filter((m) => !loadedContractIds.has(m.contractId))
   const allAnswers = results[2].map(convertAnswer)
-  const orphanAnswers = allAnswers.filter(
-    (a) => !loadedContractIds.has(a.contractId)
-  )
+  const orphanAnswers = allAnswers.filter((a) => !loadedContractIds.has(a.contractId))
   if (orphanMetrics.length > 0 || orphanAnswers.length > 0) {
     log.warn(
       `Dropping ${orphanMetrics.length} metric(s) and ${orphanAnswers.length} answer(s) whose contract changed between reads`,
@@ -320,8 +286,7 @@ export const getUnresolvedContractMetricsContractsAnswers = async (
       ? metricsByContractId[c.id]
       : [],
   }))
-  const { metricsByContract } =
-    calculateUpdatedMetricsForContracts(contractsWithMetrics)
+  const { metricsByContract } = calculateUpdatedMetricsForContracts(contractsWithMetrics)
 
   return {
     metrics,
@@ -331,10 +296,7 @@ export const getUnresolvedContractMetricsContractsAnswers = async (
   }
 }
 
-const getPortfolioSnapshot = async (
-  pg: SupabaseDirectClient,
-  userIds: string[]
-) => {
+const getPortfolioSnapshot = async (pg: SupabaseDirectClient, userIds: string[]) => {
   if (userIds.length === 0) {
     return {}
   }
@@ -372,8 +334,7 @@ export const getUnresolvedStatsForToken = (
 
     // ignore summary metrics
     if (isMultiCpmm(contract)) {
-      if (!cm.answerId)
-        return { value: 0, invested: 0, dailyProfit: 0, loan: 0 }
+      if (!cm.answerId) return { value: 0, invested: 0, dailyProfit: 0, loan: 0 }
       const answer = contract.answers.find((a) => a.id === cm.answerId)
       // Might not get an answer if it's not denormalized and resolved already, (excluded by the sql query)
       if (!answer || answer.resolutionTime)
@@ -386,9 +347,7 @@ export const getUnresolvedStatsForToken = (
       // Include both free loans and margin loans
       const totalLoan = (cm.loan ?? 0) + (cm.marginLoan ?? 0)
       return {
-        value:
-          calculateProfitMetricsAtProbOrCancel(answer.prob, cm).payout -
-          totalLoan,
+        value: calculateProfitMetricsAtProbOrCancel(answer.prob, cm).payout - totalLoan,
         invested: cm.invested ?? 0,
         dailyProfit: cm.from?.day?.profit ?? 0,
         loan: totalLoan,
@@ -398,9 +357,7 @@ export const getUnresolvedStatsForToken = (
     // Include both free loans and margin loans
     const totalLoan = (cm.loan ?? 0) + (cm.marginLoan ?? 0)
     return {
-      value:
-        calculateProfitMetricsAtProbOrCancel(contract.prob, cm).payout -
-        totalLoan,
+      value: calculateProfitMetricsAtProbOrCancel(contract.prob, cm).payout - totalLoan,
       invested: cm.invested ?? 0,
       dailyProfit: cm.from?.day?.profit ?? 0,
       loan: totalLoan,
@@ -420,16 +377,9 @@ export const calculateNewPortfolioMetricsWithContractMetrics = (
   contractsById: { [k: string]: Contract },
   contractMetrics: ContractMetric[]
 ) => {
-  const manaPayouts = getUnresolvedStatsForToken(
-    'MANA',
-    contractMetrics,
-    contractsById
-  ).value
+  const manaPayouts = getUnresolvedStatsForToken('MANA', contractMetrics, contractsById).value
   // Sum both free loans (loan) and margin loans (marginLoan)
-  const loanTotal = sumBy(
-    contractMetrics,
-    (cm) => (cm.loan ?? 0) + (cm.marginLoan ?? 0)
-  )
+  const loanTotal = sumBy(contractMetrics, (cm) => (cm.loan ?? 0) + (cm.marginLoan ?? 0))
   return {
     investmentValue: manaPayouts,
     balance: user.balance,

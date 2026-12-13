@@ -46,17 +46,12 @@ export const QUEST_DETAILS: Record<
     title: 'Three Questions',
   },
 }
-export const QUEST_SCORE_IDS = uniq(
-  QUEST_TYPES.map((t) => QUEST_DETAILS[t].scoreId)
-)
+export const QUEST_SCORE_IDS = uniq(QUEST_TYPES.map((t) => QUEST_DETAILS[t].scoreId))
 
 // Weekly quests counted from the questions a user created this week, not
 // counting polls. Each pays at most once per week, as soon as the count
 // reaches its requiredCount.
-export const MARKET_CREATION_QUESTS: QuestType[] = [
-  'MARKETS_CREATED',
-  'MARKETS_CREATED_3',
-]
+export const MARKET_CREATION_QUESTS: QuestType[] = ['MARKETS_CREATED', 'MARKETS_CREATED_3']
 
 // Quest payout notifications name the 3-question quest MARKETS_CREATED with
 // questCount 3. Web clients loaded before that quest existed look the
@@ -98,10 +93,7 @@ export function getQuestWeekStart(
   if (dayIndex === -1) throw new Error(`Unexpected weekday: ${weekday}`)
   const daysSinceMonday = (dayIndex + 6) % 7
   const todayStart = startOfDayMs(now, timeZone)
-  return startOfDayMs(
-    new Date(todayStart - daysSinceMonday * DAY_MS + 12 * HOUR_MS),
-    timeZone
-  )
+  return startOfDayMs(new Date(todayStart - daysSinceMonday * DAY_MS + 12 * HOUR_MS), timeZone)
 }
 
 /** The Monday 00:00 that ends the quest week starting at `weekStart`. */

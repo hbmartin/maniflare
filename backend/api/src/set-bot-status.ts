@@ -5,10 +5,7 @@ import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { updateUser } from 'shared/supabase/users'
 import { getUser, log } from 'shared/utils'
 
-export const setbotstatus: APIHandler<'set-bot-status'> = async (
-  props,
-  auth
-) => {
+export const setbotstatus: APIHandler<'set-bot-status'> = async (props, auth) => {
   const { userId, isBot } = props
 
   // Allow users to self-mark as bot (one-way only), mods can toggle anyone
@@ -18,8 +15,7 @@ export const setbotstatus: APIHandler<'set-bot-status'> = async (
   }
   const user = await getUser(userId)
   if (!user) throw new APIError(404, 'User not found')
-  if (user.role === 'admin')
-    throw new APIError(403, 'Cannot modify admin bot status')
+  if (user.role === 'admin') throw new APIError(403, 'Cannot modify admin bot status')
 
   const pg = createSupabaseDirectClient()
   await updateUser(pg, userId, { isBot })

@@ -1,9 +1,7 @@
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { type APIHandler } from './helpers/endpoint'
 
-export const getBettorsFromBetIds: APIHandler<
-  'get-bettors-from-bet-ids'
-> = async (props) => {
+export const getBettorsFromBetIds: APIHandler<'get-bettors-from-bet-ids'> = async (props) => {
   const { betIds } = props
 
   if (betIds.length === 0) {
@@ -30,10 +28,7 @@ export const getBettorsFromBetIds: APIHandler<
   )
 
   // Build a map of betId -> DisplayUser
-  const bettorsByBetId: Record<
-    string,
-    { id: string; username: string; name: string }
-  > = {}
+  const bettorsByBetId: Record<string, { id: string; username: string; name: string }> = {}
 
   for (const row of results) {
     bettorsByBetId[row.bet_id] = {

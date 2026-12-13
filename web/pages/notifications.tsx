@@ -68,22 +68,14 @@ export default function NotificationsPage() {
         <PageHeader>Notifications</PageHeader>
         <SEO title="Notifications" description="Your notifications" />
         {privateUser && user && router.isReady ? (
-          <NotificationsContent
-            user={user}
-            privateUser={privateUser}
-            section={navigateToSection}
-          />
+          <NotificationsContent user={user} privateUser={privateUser} section={navigateToSection} />
         ) : null}
       </div>
     </Page>
   )
 }
 
-function NotificationsContent(props: {
-  privateUser: PrivateUser
-  user: User
-  section?: string
-}) {
+function NotificationsContent(props: { privateUser: PrivateUser; user: User; section?: string }) {
   const { privateUser, user, section } = props
   const isAuthorized = useIsAuthorized() === true
   const [requestedPage, setPage] = useQueryState('p', notificationPage)
@@ -167,10 +159,7 @@ function NotificationsContent(props: {
               queryString: 'Settings',
               title: 'Settings',
               content: (
-                <NotificationSettings
-                  navigateToSection={section}
-                  privateUser={privateUser}
-                />
+                <NotificationSettings navigateToSection={section} privateUser={privateUser} />
               ),
             },
           ]}
@@ -226,7 +215,7 @@ function RenderNotificationGroups(props: {
   )
 }
 
-export function NotificationsList(props: {
+function NotificationsList(props: {
   requestedPage: number
   setPage: (page: number) => void
   groupedNotifications: NotificationGroup[] | undefined
@@ -275,13 +264,7 @@ export function NotificationsList(props: {
       console.error('Could not mark notifications as seen', error)
     )
     markSeen?.()
-  }, [
-    userId,
-    isAuthorized,
-    isPageVisible,
-    mostRecentNotification?.id,
-    markSeen,
-  ])
+  }, [userId, isAuthorized, isPageVisible, mostRecentNotification?.id, markSeen])
 
   return (
     <Col className="gap-2">
@@ -295,9 +278,8 @@ export function NotificationsList(props: {
             onClick={() => setPinnedExpanded(!pinnedExpanded)}
           >
             <span>
-              {pinnedNotifications.length}{' '}
-              {maybePluralize('comment', pinnedNotifications.length)} that may
-              need your attention
+              {pinnedNotifications.length} {maybePluralize('comment', pinnedNotifications.length)}{' '}
+              that may need your attention
             </span>
             <Row className="items-center gap-2">
               <button
@@ -320,10 +302,7 @@ export function NotificationsList(props: {
           </Row>
           {pinnedExpanded &&
             pinnedNotifications.map((notification) => (
-              <NotificationItem
-                key={notification.id}
-                notification={notification}
-              />
+              <NotificationItem key={notification.id} notification={notification} />
             ))}
         </Col>
       )}
@@ -336,15 +315,14 @@ export function NotificationsList(props: {
             {emptyTitle ? emptyTitle : `You don't have any notifications yet.`}
           </div>
         )}
-      {paginatedGroupedNotifications &&
-        paginatedGroupedNotifications.length > 0 && (
-          <RenderNotificationGroups
-            notificationGroups={paginatedGroupedNotifications}
-            totalItems={groupedNotifications?.length ?? 0}
-            page={page}
-            setPage={setPage}
-          />
-        )}
+      {paginatedGroupedNotifications && paginatedGroupedNotifications.length > 0 && (
+        <RenderNotificationGroups
+          notificationGroups={paginatedGroupedNotifications}
+          totalItems={groupedNotifications?.length ?? 0}
+          page={page}
+          setPage={setPage}
+        />
+      )}
     </Col>
   )
 }
@@ -358,14 +336,10 @@ function NotificationGroupItem(props: {
   const [groupHighlighted] = useState(notifications.some((n) => !n.isSeen))
   const { sourceTitle, sourceContractTitle } = notifications[0]
   const incomeTypesToSum = ['bonus', 'tip', 'tip_and_like']
-  const uniques = Object.keys(
-    groupBy(notifications, (n) => n.sourceUserUsername)
-  ).length
+  const uniques = Object.keys(groupBy(notifications, (n) => n.sourceUserUsername)).length
   const combinedNotifs = sortBy(
     combineReactionNotifications(
-      notifications.filter((n) =>
-        ReactionNotificationTypes.includes(n.sourceType)
-      )
+      notifications.filter((n) => ReactionNotificationTypes.includes(n.sourceType))
     )
       .concat(
         notifications.filter(
@@ -389,17 +363,13 @@ function NotificationGroupItem(props: {
       lines={NUM_SUMMARY_LINES}
       header={
         <ParentNotificationHeader highlighted={groupHighlighted}>
-          {notifications.some(
-            (n) => n.reason === 'contract_from_followed_user'
-          ) ? (
+          {notifications.some((n) => n.reason === 'contract_from_followed_user') ? (
             <>
-              {notifications.length} new questions from{' '}
-              {notifications[0].sourceUserName}
+              {notifications.length} new questions from {notifications[0].sourceUserName}
             </>
           ) : questNotifs ? (
             <>
-              {notifications.length}{' '}
-              {maybePluralize('quest', notifications.length)} completed
+              {notifications.length} {maybePluralize('quest', notifications.length)} completed
             </>
           ) : notifications[0].reason === 'market_movements' ? (
             <>
@@ -409,10 +379,7 @@ function NotificationGroupItem(props: {
           ) : sourceTitle || sourceContractTitle ? (
             <>
               {uniques} {maybePluralize('user', uniques)} on{' '}
-              <QuestionOrGroupLink
-                notification={notifications[0]}
-                truncatedLength={'xl'}
-              />
+              <QuestionOrGroupLink notification={notifications[0]} truncatedLength={'xl'} />
             </>
           ) : (
             <>
@@ -440,9 +407,7 @@ function NotificationGroupItemComponent(props: {
     setExpanded(!expanded)
   }
 
-  const shownNotifications = expanded
-    ? notifications
-    : notifications.slice(0, lines)
+  const shownNotifications = expanded ? notifications : notifications.slice(0, lines)
   return (
     <div>
       {header}

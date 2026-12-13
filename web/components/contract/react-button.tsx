@@ -15,10 +15,7 @@ import { useUsers } from 'web/hooks/use-users'
 import { track } from 'web/lib/service/analytics'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
-import {
-  MultiUserLinkInfo,
-  MultiUserTransactionModal,
-} from '../multi-user-transaction-link'
+import { MultiUserLinkInfo, MultiUserTransactionModal } from '../multi-user-transaction-link'
 import { UserHovercard } from '../user/user-hovercard'
 import { Avatar } from '../widgets/avatar'
 import { LoadingIndicator } from '../widgets/loading-indicator'
@@ -76,9 +73,7 @@ export const ReactButton = memo(function ReactButton(props: {
     (reaction: Reaction) => reaction.reaction_type == reactionType
   )
 
-  const [reacted, setReacted] = useState(
-    userReactedWith ? userReactedWith == reactionType : false
-  )
+  const [reacted, setReacted] = useState(userReactedWith ? userReactedWith == reactionType : false)
 
   useEffect(() => {
     setReacted(userReactedWith == reactionType)
@@ -87,17 +82,13 @@ export const ReactButton = memo(function ReactButton(props: {
   useEffect(() => {
     if (reactions)
       setReacted(
-        reactions.some(
-          (l: Reaction) =>
-            l.user_id === user?.id && l.reaction_type == reactionType
-        )
+        reactions.some((l: Reaction) => l.user_id === user?.id && l.reaction_type == reactionType)
       )
   }, [allReactions, user])
 
   const totalReactions =
-    (reactions
-      ? reactions.filter((l: Reaction) => l.user_id != user?.id).length
-      : 0) + (reacted ? 1 : 0)
+    (reactions ? reactions.filter((l: Reaction) => l.user_id != user?.id).length : 0) +
+    (reacted ? 1 : 0)
 
   const disabled = props.disabled || !user
   const isMe = contentCreatorId === user?.id
@@ -120,10 +111,8 @@ export const ReactButton = memo(function ReactButton(props: {
         removeUndefinedProps({
           itemId: contentId,
           location: trackingLocation,
-          contractId:
-            contractId ?? (contentType === 'contract' ? contentId : undefined),
-          commentId:
-            commentId ?? (contentType === 'comment' ? contentId : undefined),
+          contractId: contractId ?? (contentType === 'contract' ? contentId : undefined),
+          commentId: commentId ?? (contentType === 'comment' ? contentId : undefined),
           feedReason,
         })
       )
@@ -188,11 +177,7 @@ export const ReactButton = memo(function ReactButton(props: {
         {size == '2xs' ? (
           <button
             disabled={disabled}
-            className={clsx(
-              'disabled:cursor-not-allowed',
-              'disabled:text-ink-500',
-              className
-            )}
+            className={clsx('disabled:cursor-not-allowed', 'disabled:text-ink-500', className)}
             {...likeLongPress}
           >
             <Row className={'text-ink-600 items-center gap-0.5'}>
@@ -200,15 +185,12 @@ export const ReactButton = memo(function ReactButton(props: {
                 <HeartIcon
                   className={clsx(
                     'stroke-ink-500 h-4 w-4',
-                    reacted &&
-                      'fill-scarlet-200 stroke-scarlet-300 dark:stroke-scarlet-600'
+                    reacted && 'fill-scarlet-200 stroke-scarlet-300 dark:stroke-scarlet-600'
                   )}
                 />
               </div>
               {totalReactions > 0 && (
-                <div className=" text-sm disabled:opacity-50">
-                  {totalReactions}
-                </div>
+                <div className=" text-sm disabled:opacity-50">{totalReactions}</div>
               )}
               {children}
             </Row>
@@ -231,15 +213,12 @@ export const ReactButton = memo(function ReactButton(props: {
                   className={clsx(
                     'h-6 w-6',
                     heartClassName,
-                    reacted &&
-                      'fill-scarlet-200 stroke-scarlet-300 dark:stroke-scarlet-600'
+                    reacted && 'fill-scarlet-200 stroke-scarlet-300 dark:stroke-scarlet-600'
                   )}
                 />
               </div>
               {totalReactions > 0 && (
-                <div className="my-auto h-5  text-sm disabled:opacity-50">
-                  {totalReactions}
-                </div>
+                <div className="my-auto h-5  text-sm disabled:opacity-50">{totalReactions}</div>
               )}
               {children}
             </Row>
@@ -261,11 +240,7 @@ export const ReactButton = memo(function ReactButton(props: {
   )
 })
 
-function useReactedDisplayList(
-  reacts: Reaction[] = [],
-  self?: User | null,
-  prependSelf?: boolean
-) {
+function useReactedDisplayList(reacts: Reaction[] = [], self?: User | null, prependSelf?: boolean) {
   const users = useUsers(reacts.map((r) => r.user_id))
 
   return buildArray([
@@ -283,15 +258,7 @@ function UserReactedFullList(props: {
   titleName?: string
   reactionType: ReactionType
 }) {
-  const {
-    contentType,
-    contentId,
-    user,
-    userReacted,
-    setOpen,
-    titleName,
-    reactionType,
-  } = props
+  const { contentType, contentId, user, userReacted, setOpen, titleName, reactionType } = props
   const reacts = useReactionsOnContent(contentType, contentId)?.filter(
     (reaction: Reaction) => reaction.reaction_type == reactionType
   )
@@ -308,8 +275,8 @@ function UserReactedFullList(props: {
             {titleName
               ? titleName
               : contentType === 'contract'
-              ? 'this question'
-              : `this ${contentType}`}
+                ? 'this question'
+                : `this ${contentType}`}
           </span>
         </span>
       }
@@ -328,14 +295,7 @@ function UserReactedPopup(props: {
   userReacted?: boolean
   reactionType: ReactionType
 }) {
-  const {
-    contentType,
-    contentId,
-    onRequestModal,
-    user,
-    userReacted,
-    reactionType,
-  } = props
+  const { contentType, contentId, onRequestModal, user, userReacted, reactionType } = props
   const reacts = useReactionsOnContent(contentType, contentId)?.filter(
     (reaction: Reaction) => reaction.reaction_type == reactionType
   )
@@ -353,9 +313,7 @@ function UserReactedPopup(props: {
 
   // only show "& n more" for n > 1
   const shown =
-    displayInfos.length <= LIKES_SHOWN + 1
-      ? displayInfos
-      : displayInfos.slice(0, LIKES_SHOWN)
+    displayInfos.length <= LIKES_SHOWN + 1 ? displayInfos : displayInfos.slice(0, LIKES_SHOWN)
 
   return (
     <Col className="min-w-[6rem] items-start">
@@ -376,16 +334,12 @@ function UserReactedPopup(props: {
   )
 }
 
-export function UserReactedItem(props: { userInfo: MultiUserLinkInfo }) {
+function UserReactedItem(props: { userInfo: MultiUserLinkInfo }) {
   const { userInfo } = props
   return (
     <UserHovercard userId={userInfo.id}>
       <Row className="items-center gap-1.5">
-        <Avatar
-          username={userInfo.username}
-          avatarUrl={userInfo.avatarUrl}
-          size="2xs"
-        />
+        <Avatar username={userInfo.username} avatarUrl={userInfo.avatarUrl} size="2xs" />
         <UserLink user={userInfo} short={true} />
       </Row>
     </UserHovercard>

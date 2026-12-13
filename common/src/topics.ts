@@ -1,6 +1,3 @@
-import { HIDE_FROM_NEW_USER_SLUGS } from 'common/envs/constants'
-import { removeEmojis } from './util/string'
-
 type TopicInfo = { name: string; groupIds: string[]; hideFromSearch?: boolean }
 
 export const SEARCH_TOPICS_TO_SUBTOPICS: { [key: string]: TopicInfo[] } = {
@@ -18,11 +15,7 @@ export const SEARCH_TOPICS_TO_SUBTOPICS: { [key: string]: TopicInfo[] } = {
     {
       // Ukraine-Russia War, Russia, Ukraine
       name: '🇷🇺🇺🇦 Russia & Ukraine',
-      groupIds: [
-        'OxcXOuxXvwsXtC0Dx5sr',
-        'TIpf6j0hLpifpXN93FxE',
-        '0AKCBNjWsHwpfmPOsGf6',
-      ],
+      groupIds: ['OxcXOuxXvwsXtC0Dx5sr', 'TIpf6j0hLpifpXN93FxE', '0AKCBNjWsHwpfmPOsGf6'],
     },
     {
       name: '🇮🇱🇵🇸 Israel & Hamas',
@@ -200,64 +193,3 @@ export const SEARCH_TOPICS_TO_SUBTOPICS: { [key: string]: TopicInfo[] } = {
     },
   ],
 }
-
-export type WelcomeTopicInfo = { name: string; groupId: string }
-
-export const WELCOME_FLOW_TOPICS: WelcomeTopicInfo[] = [
-  { name: 'Politics', groupId: 'UCnpxVUdLOZYgoMsDlHD' },
-  { name: 'AI', groupId: 'yEWvvwFFIqzf8JklMewp' },
-  { name: 'Technology', groupId: 'IlzY3moWwOcpsVZXCVej' },
-  { name: 'Coding', groupId: 'PZJMbrLekgJBy7OOBKGT' },
-  { name: 'Science', groupId: 'XMhZ5LbQoLMZiOpQJRnj' },
-  { name: 'Sports', groupId: '2hGlgVhIyvVaFyQAREPi' },
-  { name: 'Music', groupId: 'Xuc2UY8gGfjQqFXwxq5d' },
-  { name: 'Movies & TV', groupId: 'KSeNIu7AWgiBBM5FqVuB' },
-  { name: 'Culture', groupId: 'eJZecx6r22G2NriYYXcC' },
-  { name: 'Gaming', groupId: '5FaFmmaNNFTSA5r0vTAi' },
-  { name: 'Finance', groupId: 'CgB83AAMkkOHSrTnzani' },
-  { name: 'Business', groupId: 'pmK8sntWL1SDkMm53UBR' },
-  { name: 'Economics', groupId: 'p88Ycq6yFd5ECKqq9PFO' },
-  { name: 'Crypto', groupId: 'YuJw0M1xvUHrpiRRuKso' },
-  { name: 'Sex & Love', groupId: '3syjPCC7PxE5KurTiTT3' },
-]
-
-export const GROUP_SLUGS_TO_HIDE_FROM_WELCOME_FLOW = [
-  'world-default',
-  'shortterm-markets',
-  'daily-markets',
-  'global-macro',
-  'politics-default', // US Politics
-  'magaland',
-  'donald-trump',
-  'the-life-of-biden',
-  // 'elon-musk-14d9d9498c7e',
-  'crypto-prices', // Crypto,
-  'bitcoin-maxi',
-  'nasdaq', // Stocks
-  'stock-marketdaily',
-  'ai-stocks',
-  'prices',
-  'entertainment', // should follow smaller groups instead
-  'entertainment-12ba84d9b720',
-  'gpt5-speculation', // AI
-  'chatgpt',
-  '2024-3d9da60b52f8',
-  'coolfold',
-  'grab-bag',
-  'internet',
-  'sports-default',
-  'football', // ambiguous - both soccer and american football
-  'manifold-drama',
-  'permanent-markets',
-  'testing',
-  ...HIDE_FROM_NEW_USER_SLUGS,
-]
-
-export const getSubtopics = (topic: string) =>
-  SEARCH_TOPICS_TO_SUBTOPICS[topic].map(
-    (subtopic) =>
-      [subtopic.name, removeEmojis(subtopic.name), subtopic.groupIds] as const
-  )
-export const ALL_TOPICS = Object.keys(SEARCH_TOPICS_TO_SUBTOPICS)
-  .map((topic) => getSubtopics(topic).map(([_, subtopic]) => subtopic))
-  .flat()

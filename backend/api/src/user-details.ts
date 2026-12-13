@@ -14,9 +14,7 @@ export const getUserCount: APIHandler<'get-user-count'> = async () =>
 // A User's profit, as the leaderboards compute it.
 const PROFIT = `coalesce(profit, balance + investment_value - total_deposits)`
 
-export const getUserRanks: APIHandler<'get-user-ranks'> = async ({
-  userId,
-}) => {
+export const getUserRanks: APIHandler<'get-user-ranks'> = async ({ userId }) => {
   const [[profit], [creator]] = await createSupabaseDirectClient().multi(
     `select case when mine.v is null then null else (
          select count(*) + 1 from user_portfolio_history_latest
@@ -33,9 +31,9 @@ export const getUserRanks: APIHandler<'get-user-ranks'> = async ({
   return { profitRank: profit.rank, creatorRank: creator.rank }
 }
 
-export const getUnresolvedMarketsCount: APIHandler<
-  'get-unresolved-markets-count'
-> = async ({ userId }) =>
+export const getUnresolvedMarketsCount: APIHandler<'get-unresolved-markets-count'> = async ({
+  userId,
+}) =>
   createSupabaseDirectClient().one<{ count: number }>(
     `select count(*) as count from contracts
      where creator_id = $1
@@ -46,10 +44,7 @@ export const getUnresolvedMarketsCount: APIHandler<
     [userId]
   )
 
-export const getLikedMarkets: APIHandler<'get-liked-markets'> = async (
-  { userId },
-  auth
-) => {
+export const getLikedMarkets: APIHandler<'get-liked-markets'> = async ({ userId }, auth) => {
   const [markets, [{ count }]] = await createSupabaseDirectClient().multi(
     `select c.id, c.question, c.slug, c.outcome_type as "outcomeType"
      from user_reactions r
@@ -66,9 +61,7 @@ export const getLikedMarkets: APIHandler<'get-liked-markets'> = async (
   return { markets, count }
 }
 
-export const getUserFollows: APIHandler<'get-user-follows'> = async ({
-  userId,
-}) => {
+export const getUserFollows: APIHandler<'get-user-follows'> = async ({ userId }) => {
   const [following, followers] = await createSupabaseDirectClient().multi(
     `select follow_id from user_follows where user_id = $1
      order by created_time desc;
@@ -82,10 +75,7 @@ export const getUserFollows: APIHandler<'get-user-follows'> = async ({
   }
 }
 
-export const getIsFollowing: APIHandler<'get-is-following'> = async ({
-  userId,
-  followId,
-}) => {
+export const getIsFollowing: APIHandler<'get-is-following'> = async ({ userId, followId }) => {
   const row = await createSupabaseDirectClient().oneOrNone(
     `select 1 from user_follows where user_id = $1 and follow_id = $2`,
     [userId, followId]

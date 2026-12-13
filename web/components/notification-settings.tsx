@@ -20,13 +20,7 @@ import {
   notification_destination_types,
   notification_preference,
 } from 'common/user-notification-preferences'
-import {
-  createContext,
-  ReactNode,
-  useContext,
-  useEffect,
-  useState,
-} from 'react'
+import { createContext, ReactNode, useContext, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { FollowMarketModal } from 'web/components/contract/follow-market-modal'
 import { Col } from 'web/components/layout/col'
@@ -65,7 +59,7 @@ const emailsEnabled: Array<notification_preference> = [
   // 'probability_updates_on_watched_markets',
   // 'limit_order_fills',
 ]
-export type NotificationSectionData = {
+type NotificationSectionData = {
   label: string
   subscriptionTypes: Partial<notification_preference>[]
 }
@@ -138,22 +132,18 @@ const userInteractions: NotificationSectionData = {
 // Admins also hear of each Nomination; for anyone else it never comes.
 const invitations = (isAdmin: boolean): NotificationSectionData => ({
   label: 'Invitations',
-  subscriptionTypes: isAdmin
-    ? ['invitee_joined', 'invitation_nominated']
-    : ['invitee_joined'],
+  subscriptionTypes: isAdmin ? ['invitee_joined', 'invitation_nominated'] : ['invitee_joined'],
 })
 const leagues: NotificationSectionData = {
   label: 'Leagues',
   subscriptionTypes: ['league_changed'],
 }
-export const optOutAll: NotificationSectionData = {
+const optOutAll: NotificationSectionData = {
   label: 'Opt Out',
   subscriptionTypes: ['opt_out_all'],
 }
 
-export const SectionRoutingContext = createContext<string | undefined>(
-  undefined
-)
+const SectionRoutingContext = createContext<string | undefined>(undefined)
 
 export function NotificationSettings(props: {
   navigateToSection: string | undefined
@@ -167,62 +157,31 @@ export function NotificationSettings(props: {
     <SectionRoutingContext.Provider value={navigateToSection}>
       <Col className={'gap-6 p-2'}>
         <Row className={'text-ink-700 gap-2 text-xl'}>
-          {user ? (
-            <UserWatchedContractsButton user={user} />
-          ) : (
-            <span>Watched Markets</span>
-          )}
+          {user ? <UserWatchedContractsButton user={user} /> : <span>Watched Markets</span>}
           <InformationCircleIcon
             className="text-ink-500 -mb-1 h-5 w-5 cursor-pointer"
             onClick={() => setShowWatchModal(true)}
           />
         </Row>
-        <NotificationSection
-          icon={<ChatIcon className={'h-6 w-6'} />}
-          data={comments}
-        />
-        <NotificationSection
-          icon={<LightBulbIcon className={'h-6 w-6'} />}
-          data={answers}
-        />
-        <NotificationSection
-          icon={<TrendingUpIcon className={'h-6 w-6'} />}
-          data={updates}
-        />
-        <NotificationSection
-          icon={<UserIcon className={'h-6 w-6'} />}
-          data={yourMarkets}
-        />
+        <NotificationSection icon={<ChatIcon className={'h-6 w-6'} />} data={comments} />
+        <NotificationSection icon={<LightBulbIcon className={'h-6 w-6'} />} data={answers} />
+        <NotificationSection icon={<TrendingUpIcon className={'h-6 w-6'} />} data={updates} />
+        <NotificationSection icon={<UserIcon className={'h-6 w-6'} />} data={yourMarkets} />
         <Row className={'text-ink-700 gap-2 text-xl'}>
           <span>Balance Changes</span>
         </Row>
-        <NotificationSection
-          icon={<CurrencyDollarIcon className={'h-6 w-6'} />}
-          data={bonuses}
-        />
-        <NotificationSection
-          icon={<CashIcon className={'h-6 w-6'} />}
-          data={otherBalances}
-        />
+        <NotificationSection icon={<CurrencyDollarIcon className={'h-6 w-6'} />} data={bonuses} />
+        <NotificationSection icon={<CashIcon className={'h-6 w-6'} />} data={otherBalances} />
         <Row className={'text-ink-700 gap-2 text-xl'}>
           <span>General</span>
         </Row>
-        <NotificationSection
-          icon={<TrophyIcon className={'h-6 w-6'} />}
-          data={leagues}
-        />
-        <NotificationSection
-          icon={<UserIcon className={'h-6 w-6'} />}
-          data={userInteractions}
-        />
+        <NotificationSection icon={<TrophyIcon className={'h-6 w-6'} />} data={leagues} />
+        <NotificationSection icon={<UserIcon className={'h-6 w-6'} />} data={userInteractions} />
         <NotificationSection
           icon={<UserAddIcon className={'h-6 w-6'} />}
           data={invitations(user?.role === 'admin')}
         />
-        <NotificationSection
-          icon={<ExclamationIcon className={'h-6 w-6'} />}
-          data={optOutAll}
-        />
+        <NotificationSection icon={<ExclamationIcon className={'h-6 w-6'} />} data={optOutAll} />
         <FollowMarketModal open={showWatchModal} setOpen={setShowWatchModal} />
       </Col>
     </SectionRoutingContext.Provider>
@@ -255,10 +214,7 @@ function NotificationSettingLine(props: {
 
   return (
     <Row
-      className={clsx(
-        'text-ink-300 my-1 gap-1',
-        highlight ? 'bg-primary-100 rounded-md p-1' : ''
-      )}
+      className={clsx('text-ink-300 my-1 gap-1', highlight ? 'bg-primary-100 rounded-md p-1' : '')}
     >
       <Col className="ml-3 gap-2 text-sm">
         <Row className="text-ink-700 gap-2 font-medium">
@@ -308,18 +264,14 @@ function NotificationSettingLine(props: {
   )
 }
 
-export const NotificationSection = (props: {
-  icon: ReactNode
-  data: NotificationSectionData
-}) => {
+const NotificationSection = (props: { icon: ReactNode; data: NotificationSectionData }) => {
   const { icon, data } = props
   const { label, subscriptionTypes } = data
   const privateUser = usePrivateUser()!
   const navigateToSection = useContext(SectionRoutingContext)
 
   const expand =
-    navigateToSection &&
-    subscriptionTypes.includes(navigateToSection as notification_preference)
+    navigateToSection && subscriptionTypes.includes(navigateToSection as notification_preference)
 
   // Not sure how to prevent re-render (and collapse of an open section)
   // due to a private user settings change. Just going to persist expanded state here
@@ -343,13 +295,9 @@ export const NotificationSection = (props: {
         <span>{label}</span>
 
         {expanded ? (
-          <ChevronUpIcon className="text-ink-500 h-5 w-5 text-xs">
-            Hide
-          </ChevronUpIcon>
+          <ChevronUpIcon className="text-ink-500 h-5 w-5 text-xs">Hide</ChevronUpIcon>
         ) : (
-          <ChevronDownIcon className="text-ink-500 h-5 w-5 text-xs">
-            Show
-          </ChevronDownIcon>
+          <ChevronDownIcon className="text-ink-500 h-5 w-5 text-xs">Show</ChevronDownIcon>
         )}
       </Row>
       <Col className={clsx(expanded ? 'block' : 'hidden', 'gap-2 p-2')}>
@@ -357,10 +305,7 @@ export const NotificationSection = (props: {
           <NotificationSettingLine
             key={subType}
             subscriptionTypeKey={subType as notification_preference}
-            destinations={getUsersSavedPreference(
-              subType as notification_preference,
-              privateUser
-            )}
+            destinations={getUsersSavedPreference(subType as notification_preference, privateUser)}
             description={NOTIFICATION_DESCRIPTIONS[subType].simple}
             optOutAll={
               subType === 'opt_out_all' || subType === 'your_contract_closed'
@@ -382,30 +327,17 @@ export const notificationIsNecessary = (props: {
   inAppEnabled: boolean
   setError?: (error: string) => void
 }) => {
-  const {
-    setting,
-    subscriptionTypeKey,
-    emailEnabled,
-    newValue,
-    inAppEnabled,
-    setError,
-  } = props
+  const { setting, subscriptionTypeKey, emailEnabled, newValue, inAppEnabled, setError } = props
   const necessaryError =
     'This notification type is necessary. At least one destination must be enabled.'
   // Fall back to false for old deprecated reason types. They won't be able to change the setting though :(
-  const necessarySetting =
-    NOTIFICATION_DESCRIPTIONS[subscriptionTypeKey]?.necessary ?? false
+  const necessarySetting = NOTIFICATION_DESCRIPTIONS[subscriptionTypeKey]?.necessary ?? false
   if (necessarySetting && setting === 'browser' && !emailEnabled && !newValue) {
     if (setError) {
       setError(necessaryError)
     }
     return true
-  } else if (
-    necessarySetting &&
-    setting === 'email' &&
-    !inAppEnabled &&
-    !newValue
-  ) {
+  } else if (necessarySetting && setting === 'email' && !inAppEnabled && !newValue) {
     if (setError) {
       setError(necessaryError)
     }
@@ -482,12 +414,6 @@ export const changeSetting = (props: {
     })
 }
 
-export const getUsersSavedPreference = (
-  key: notification_preference,
-  privateUser: PrivateUser
-) => {
-  return getSavedNotificationDestinations(
-    privateUser.notificationPreferences,
-    key
-  )
+export const getUsersSavedPreference = (key: notification_preference, privateUser: PrivateUser) => {
+  return getSavedNotificationDestinations(privateUser.notificationPreferences, key)
 }

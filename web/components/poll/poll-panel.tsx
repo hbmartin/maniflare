@@ -1,11 +1,6 @@
 import { ArrowRightIcon, CheckIcon, StarIcon } from '@heroicons/react/solid'
 import clsx from 'clsx'
-import {
-  PollContract,
-  PollType,
-  PollVoterVisibility,
-  contractPath,
-} from 'common/contract'
+import { PollContract, PollType, PollVoterVisibility, contractPath } from 'common/contract'
 import { PollOption } from 'common/poll-option'
 import { maybePluralize } from 'common/util/format'
 import { sortBy, sumBy } from 'lodash'
@@ -63,12 +58,10 @@ export function PollPanel(props: {
       setHasVoted(false)
       setUserVotedIds([])
     } else {
-      api('get-my-poll-vote', { contractId: contract.id }).then(
-        ({ optionIds }) => {
-          setHasVoted(optionIds.length > 0)
-          setUserVotedIds(optionIds)
-        }
-      )
+      api('get-my-poll-vote', { contractId: contract.id }).then(({ optionIds }) => {
+        setHasVoted(optionIds.length > 0)
+        setUserVotedIds(optionIds)
+      })
     }
   }, [contract.id, user, authed])
 
@@ -164,9 +157,7 @@ export function PollPanel(props: {
     return rank + 1
   }
 
-  const optionsToShow = maxOptions
-    ? sortedOptions.slice(0, maxOptions)
-    : sortedOptions
+  const optionsToShow = maxOptions ? sortedOptions.slice(0, maxOptions) : sortedOptions
 
   const canSubmit =
     (pollType === 'multi-select' && selectedIds.length > 0) ||
@@ -183,9 +174,7 @@ export function PollPanel(props: {
               {maybePluralize('option', effectiveMaxSelections)}
             </>
           )}
-          {pollType === 'ranked-choice' && (
-            <>Rank options in order of preference</>
-          )}
+          {pollType === 'ranked-choice' && <>Rank options in order of preference</>}
         </div>
       )}
 
@@ -194,21 +183,19 @@ export function PollPanel(props: {
           pollType === 'ranked-choice'
             ? totalVotes === 0
               ? 0
-              : (option.rankedVoteScore ?? 0) /
-                (totalVotes * options.length || 1)
+              : (option.rankedVoteScore ?? 0) / (totalVotes * options.length || 1)
             : option.votes === 0
-            ? 0
-            : option.votes / totalVotes
+              ? 0
+              : option.votes / totalVotes
 
         const isSelected =
           pollType === 'multi-select'
             ? selectedIds.includes(option.id)
             : pollType === 'ranked-choice'
-            ? rankedIds.includes(option.id)
-            : false
+              ? rankedIds.includes(option.id)
+              : false
 
-        const rank =
-          pollType === 'ranked-choice' ? getRankDisplay(option.id) : null
+        const rank = pollType === 'ranked-choice' ? getRankDisplay(option.id) : null
 
         return (
           <AnswerBar
@@ -216,8 +203,7 @@ export function PollPanel(props: {
             color={'#818cf8'} // indigo-400
             prob={prob}
             resolvedProb={
-              contract.isResolved &&
-              contract.resolutions?.some((s) => s == option.id)
+              contract.isResolved && contract.resolutions?.some((s) => s == option.id)
                 ? 1
                 : undefined
             }
@@ -294,17 +280,10 @@ export function PollPanel(props: {
       )}
 
       {/* Error message */}
-      {error && (
-        <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      {error && <div className="rounded-md bg-red-50 p-3 text-sm text-red-700">{error}</div>}
 
       {optionsToShow.length < options.length && (
-        <Link
-          className="text-ink-500 hover:text-primary-500"
-          href={contractPath(contract)}
-        >
+        <Link className="text-ink-500 hover:text-primary-500" href={contractPath(contract)}>
           See {options.length - optionsToShow.length} more options{' '}
           <ArrowRightIcon className="inline h-4 w-4" />
         </Link>
@@ -313,7 +292,7 @@ export function PollPanel(props: {
   )
 }
 
-export function SeeVotesButton(props: {
+function SeeVotesButton(props: {
   option: PollOption
   contractId: string
   userVotedIds?: string[]
@@ -343,10 +322,7 @@ export function SeeVotesButton(props: {
   // For ranked-choice, display Borda points; otherwise show vote count
   const displayValue =
     pollType === 'ranked-choice'
-      ? `${option.rankedVoteScore ?? 0} ${maybePluralize(
-          'pt',
-          option.rankedVoteScore ?? 0
-        )}`
+      ? `${option.rankedVoteScore ?? 0} ${maybePluralize('pt', option.rankedVoteScore ?? 0)}`
       : `${option.votes} ${maybePluralize('vote', option.votes)}`
 
   return (
@@ -367,17 +343,13 @@ export function SeeVotesButton(props: {
         <span>{displayValue}</span>
       </button>
       <Modal open={open} setOpen={setOpen}>
-        <SeeVotesModalContent
-          option={option}
-          contractId={contractId}
-          canSeeVoters={canSeeVoters}
-        />
+        <SeeVotesModalContent option={option} contractId={contractId} canSeeVoters={canSeeVoters} />
       </Modal>
     </>
   )
 }
 
-export function SeeVotesModalContent(props: {
+function SeeVotesModalContent(props: {
   option: PollOption
   contractId: string
   canSeeVoters: boolean
@@ -395,9 +367,7 @@ export function SeeVotesModalContent(props: {
       </div>
       <Col className={clsx(SCROLLABLE_MODAL_CLASS, 'w-full gap-2')}>
         {!canSeeVoters ? (
-          <div className="text-ink-700">
-            Voter identities are private for this poll.
-          </div>
+          <div className="text-ink-700">Voter identities are private for this poll.</div>
         ) : !voters ? (
           <LoadingIndicator />
         ) : voters.length == 0 ? (
@@ -407,11 +377,7 @@ export function SeeVotesModalContent(props: {
             return (
               <UserHovercard userId={voter.id} key={voter.id}>
                 <Row className="w-full items-center gap-2">
-                  <Avatar
-                    username={voter.username}
-                    avatarUrl={voter.avatarUrl}
-                    size={'sm'}
-                  />
+                  <Avatar username={voter.username} avatarUrl={voter.avatarUrl} size={'sm'} />
                   <UserLink user={voter} />
                 </Row>
               </UserHovercard>
@@ -423,11 +389,7 @@ export function SeeVotesModalContent(props: {
   )
 }
 
-export function VoteButton(props: {
-  loading: boolean
-  onClick: () => void
-  disabled: boolean
-}) {
+function VoteButton(props: { loading: boolean; onClick: () => void; disabled: boolean }) {
   const { loading, onClick, disabled } = props
   return (
     <Button

@@ -29,17 +29,13 @@ import { useUser } from 'web/hooks/use-user'
 import { useDisplayUserById, useUsers } from 'web/hooks/use-users'
 import { api } from 'web/lib/api/api'
 import { Button } from '../buttons/button'
-import { getPseudonym } from '../charts/contract/choice'
+import { getPseudonym } from 'web/components/charts/contract/answer-colors'
 import { DepthChart } from '../charts/contract/depth-chart'
 import { Col } from '../layout/col'
-import { Modal } from '../layout/modal'
+
 import { Row } from '../layout/row'
 import { MultipleOrSingleAvatars } from '../multiple-or-single-avatars'
-import {
-  BinaryOutcomeLabel,
-  OutcomeLabel,
-  PseudoNumericOutcomeLabel,
-} from '../outcome-label'
+import { BinaryOutcomeLabel, OutcomeLabel, PseudoNumericOutcomeLabel } from '../outcome-label'
 import { SizedContainer } from '../sized-container'
 import { UserHovercard } from '../user/user-hovercard'
 import { Avatar } from '../widgets/avatar'
@@ -50,11 +46,7 @@ import { UserLink } from '../widgets/user-link'
 import { MoneyDisplay } from './money-display'
 
 export function YourOrders(props: {
-  contract:
-    | BinaryContract
-    | PseudoNumericContract
-    | StonkContract
-    | MultiContract
+  contract: BinaryContract | PseudoNumericContract | StonkContract | MultiContract
   bets: LimitBet[]
   deemphasizedHeader?: boolean
   className?: string
@@ -83,23 +75,16 @@ export function YourOrders(props: {
       {/* Header */}
       <div className="px-4 pb-1 pt-3">
         {deemphasizedHeader ? (
-          <span className="text-ink-700 text-base font-medium">
-            Your orders
-          </span>
+          <span className="text-ink-700 text-base font-medium">Your orders</span>
         ) : (
-          <span className="text-ink-900 text-base font-semibold">
-            Your orders
-          </span>
+          <span className="text-ink-900 text-base font-semibold">Your orders</span>
         )}
       </div>
 
       {/* Table */}
       <div className="overflow-x-auto px-4 pb-2">
         <OrderTable
-          limitBets={yourBets.slice(
-            0,
-            isExpanded ? yourBets.length : maxShownNotExpanded
-          )}
+          limitBets={yourBets.slice(0, isExpanded ? yourBets.length : maxShownNotExpanded)}
           contract={contract}
           isYou
         />
@@ -129,20 +114,14 @@ export function YourOrders(props: {
 
 export function OrderTable(props: {
   limitBets: LimitBet[]
-  contract:
-    | BinaryContract
-    | PseudoNumericContract
-    | StonkContract
-    | MultiContract
+  contract: BinaryContract | PseudoNumericContract | StonkContract | MultiContract
   isYou?: boolean
   showAnswers?: boolean
 }) {
   const { limitBets, contract, isYou, showAnswers } = props
   const answers =
     showAnswers && isMultiCpmm(contract)
-      ? contract.answers.filter((a) =>
-          limitBets.map((b) => b.answerId).includes(a.id)
-        )
+      ? contract.answers.filter((a) => limitBets.map((b) => b.answerId).includes(a.id))
       : undefined
   const isPseudoNumeric = contract.outcomeType === 'PSEUDO_NUMERIC'
   const [isCancelling, setIsCancelling] = useState(false)
@@ -167,14 +146,9 @@ export function OrderTable(props: {
           if (answerBets.length === 0) return null
 
           return (
-            <Col
-              key={answer.id}
-              className="bg-canvas-0 border-ink-200 overflow-hidden border-y"
-            >
+            <Col key={answer.id} className="bg-canvas-0 border-ink-200 overflow-hidden border-y">
               <div className="px-4 pb-1 pt-3">
-                <span className="text-ink-900 font-semibold">
-                  {answer.text}
-                </span>
+                <span className="text-ink-900 font-semibold">{answer.text}</span>
               </div>
               <div className="px-4 pb-2">
                 <Table>
@@ -182,18 +156,14 @@ export function OrderTable(props: {
                     <tr className="text-ink-500 text-xs uppercase tracking-wide">
                       {!isYou && <th className="pb-2 font-medium"></th>}
                       <th className="pb-2 font-medium">Outcome</th>
-                      <th className="pb-2 font-medium">
-                        {isPseudoNumeric ? 'Value' : 'Prob'}
-                      </th>
+                      <th className="pb-2 font-medium">{isPseudoNumeric ? 'Value' : 'Prob'}</th>
                       <th className="pb-2 font-medium">Amount</th>
                       <th className="pb-2 font-medium">
                         <Row className="items-center justify-between gap-2">
                           <span>Expires</span>
                           {isYou &&
                             answerBets.length > 1 &&
-                            answerBets.some(
-                              (b) => !b.isCancelled && b.amount < b.orderAmount
-                            ) && (
+                            answerBets.some((b) => !b.isCancelled && b.amount < b.orderAmount) && (
                               <Button
                                 loading={isCancelling}
                                 size="2xs"
@@ -209,12 +179,7 @@ export function OrderTable(props: {
                   </thead>
                   <tbody className="divide-ink-100 divide-y">
                     {answerBets.map((bet) => (
-                      <OrderRow
-                        key={bet.id}
-                        bet={bet}
-                        contract={contract}
-                        isYou={!!isYou}
-                      />
+                      <OrderRow key={bet.id} bet={bet} contract={contract} isYou={!!isYou} />
                     ))}
                   </tbody>
                 </Table>
@@ -233,24 +198,15 @@ export function OrderTable(props: {
         <tr className="text-ink-500 text-xs uppercase tracking-wide">
           {!isYou && <th className="pb-2 font-medium"></th>}
           <th className="pb-2 font-medium">Outcome</th>
-          <th className="pb-2 font-medium">
-            {isPseudoNumeric ? 'Value' : 'Prob'}
-          </th>
+          <th className="pb-2 font-medium">{isPseudoNumeric ? 'Value' : 'Prob'}</th>
           <th className="pb-2 font-medium">Amount</th>
           <th className="pb-2 font-medium">
             <Row className="items-center justify-between gap-2">
               <span>Expires</span>
               {isYou &&
                 limitBets.length > 1 &&
-                limitBets.some(
-                  (b) => !b.isCancelled && b.amount < b.orderAmount
-                ) && (
-                  <Button
-                    loading={isCancelling}
-                    size="2xs"
-                    color="gray-outline"
-                    onClick={onCancel}
-                  >
+                limitBets.some((b) => !b.isCancelled && b.amount < b.orderAmount) && (
+                  <Button loading={isCancelling} size="2xs" color="gray-outline" onClick={onCancel}>
                     Cancel all
                   </Button>
                 )}
@@ -260,12 +216,7 @@ export function OrderTable(props: {
       </thead>
       <tbody className="divide-ink-100 divide-y">
         {limitBets.map((bet) => (
-          <OrderRow
-            key={bet.id}
-            bet={bet}
-            contract={contract}
-            isYou={!!isYou}
-          />
+          <OrderRow key={bet.id} bet={bet} contract={contract} isYou={!!isYou} />
         ))}
       </tbody>
     </Table>
@@ -309,12 +260,7 @@ function OrderRow(props: {
         <td className="py-3">
           <a href={`/${user.username}`}>
             <UserHovercard userId={bet.userId}>
-              <Avatar
-                size="xs"
-                avatarUrl={user.avatarUrl}
-                username={user.username}
-                noLink={true}
-              />
+              <Avatar size="xs" avatarUrl={user.avatarUrl} username={user.username} noLink={true} />
             </UserHovercard>
           </a>
         </td>
@@ -337,8 +283,8 @@ function OrderRow(props: {
         {isPseudoNumeric
           ? getFormattedMappedValue(contract, limitProb)
           : isBinaryMC
-          ? formatPercent(versusSideProb(outcome, limitProb))
-          : formatPercent(limitProb)}
+            ? formatPercent(versusSideProb(outcome, limitProb))
+            : formatPercent(limitProb)}
       </td>
       <td className="text-ink-900 py-3 font-medium">
         <MoneyDisplay amount={orderAmount - amount} />
@@ -355,9 +301,7 @@ function OrderRow(props: {
                 'Cancelled'
               ) : bet.expiresAt ? (
                 <Tooltip
-                  text={`${new Date(
-                    bet.expiresAt
-                  ).toLocaleDateString()} ${new Date(
+                  text={`${new Date(bet.expiresAt).toLocaleDateString()} ${new Date(
                     bet.expiresAt
                   ).toLocaleTimeString()}`}
                 >
@@ -368,12 +312,7 @@ function OrderRow(props: {
               )}
             </span>
             {!filled && !cancelled && (
-              <Button
-                loading={isCancelling}
-                size="2xs"
-                color="gray-outline"
-                onClick={onCancel}
-              >
+              <Button loading={isCancelling} size="2xs" color="gray-outline" onClick={onCancel}>
                 Cancel
               </Button>
             )}
@@ -396,14 +335,11 @@ export function calculateOrderFillParams(clickedOrder: OrderClickData) {
 
   // Calculate shares from clicked order based on outcome
   // YES shares = amount / limitProb, NO shares = amount / (1 - limitProb)
-  const clickedShares =
-    outcome === 'YES' ? amount / limitProb : amount / (1 - limitProb)
+  const clickedShares = outcome === 'YES' ? amount / limitProb : amount / (1 - limitProb)
 
   // To fill with opposite outcome at same limitProb, calculate amount needed for same shares
   const fillAmount =
-    oppositeOutcome === 'YES'
-      ? clickedShares * limitProb
-      : clickedShares * (1 - limitProb)
+    oppositeOutcome === 'YES' ? clickedShares * limitProb : clickedShares * (1 - limitProb)
 
   // Round to 2 decimal places to avoid floating point precision issues
   return {
@@ -411,38 +347,6 @@ export function calculateOrderFillParams(clickedOrder: OrderClickData) {
     limitProb, // same probability
     amount: Math.round(fillAmount * 100) / 100,
   }
-}
-
-export function OrderBookButton(props: {
-  limitBets: LimitBet[]
-  contract:
-    | BinaryContract
-    | PseudoNumericContract
-    | StonkContract
-    | CPMMMultiContract
-    | MultiContract
-  answer?: Answer
-  label?: React.ReactNode
-}) {
-  const { limitBets, contract, answer, label } = props
-  const [open, setOpen] = useState(false)
-
-  return (
-    <>
-      <button onClick={() => setOpen(true)} disabled={limitBets.length === 0}>
-        {label || getOrderBookButtonLabel(limitBets)}
-      </button>
-
-      <Modal open={open} setOpen={setOpen} size="md">
-        <OrderBookPanel
-          limitBets={limitBets}
-          contract={contract}
-          answer={answer}
-          showTitle
-        />
-      </Modal>
-    </>
-  )
 }
 
 export function getOrderBookButtonLabel(limitBets: LimitBet[]) {
@@ -589,15 +493,12 @@ function OrderBookSide(props: {
   onOrderClick?: (data: OrderClickData) => void
 }) {
   const { contract, side, pseudonym, showsSideProb, onOrderClick } = props
-  const limitBets = props.limitBets.filter(
-    (b) => !b.expiresAt || b.expiresAt > Date.now()
-  )
+  const limitBets = props.limitBets.filter((b) => !b.expiresAt || b.expiresAt > Date.now())
   const isBinaryMC = isBinaryMulti(contract)
   const groupedBets = groupBy(limitBets, (b) => b.limitProb)
 
   const sideColor = side === 'YES' ? 'text-teal-600' : 'text-scarlet-600'
-  const sideBgHover =
-    side === 'YES' ? 'hover:bg-teal-500/10' : 'hover:bg-scarlet-500/10'
+  const sideBgHover = side === 'YES' ? 'hover:bg-teal-500/10' : 'hover:bg-scarlet-500/10'
 
   return (
     <div>
@@ -611,9 +512,7 @@ function OrderBookSide(props: {
             pseudonym={pseudonym}
           />
         ) : (
-          <span className={clsx('text-sm font-semibold', sideColor)}>
-            {side}
-          </span>
+          <span className={clsx('text-sm font-semibold', sideColor)}>{side}</span>
         )}
       </Row>
 
@@ -651,28 +550,20 @@ function OrderBookRow(props: {
   onOrderClick?: (data: OrderClickData) => void
   sideBgHover: string
 }) {
-  const {
-    contract,
-    limitProb,
-    bets,
-    showsSideProb,
-    onOrderClick,
-    sideBgHover,
-  } = props
+  const { contract, limitProb, bets, showsSideProb, onOrderClick, sideBgHover } = props
   const { outcome } = bets[0]
   const isPseudoNumeric = contract.outcomeType === 'PSEUDO_NUMERIC'
 
   const total = sumBy(bets, (b) => b.orderAmount - b.amount)
 
-  const allUsers = useUsers(uniq(bets.map((b) => b.userId)))?.filter(
-    (a) => a != null
-  ) as DisplayUser[] | undefined
+  const allUsers = useUsers(uniq(bets.map((b) => b.userId)))?.filter((a) => a != null) as
+    | DisplayUser[]
+    | undefined
   const usersById = keyBy(allUsers, (u) => u.id)
 
   const userBets = groupBy(bets, (b) => b.userId)
   const userSums = Object.entries(userBets).map(
-    ([userId, bets]) =>
-      [userId, sumBy(bets, (b) => b.orderAmount - b.amount)] as const
+    ([userId, bets]) => [userId, sumBy(bets, (b) => b.orderAmount - b.amount)] as const
   )
   const largest = sortBy(userSums, ([, sum]) => -sum)
     .slice(0, 3)
@@ -709,8 +600,8 @@ function OrderBookRow(props: {
             {isPseudoNumeric
               ? getFormattedMappedValue(contract, limitProb)
               : showsSideProb
-              ? formatPercent(versusSideProb(outcome, limitProb))
-              : formatPercent(limitProb)}
+                ? formatPercent(versusSideProb(outcome, limitProb))
+                : formatPercent(limitProb)}
           </span>
           <button
             type="button"
@@ -742,11 +633,7 @@ function OrderBookRow(props: {
             return (
               <Row key={b.id} className="items-center justify-between text-sm">
                 <Row className="items-center gap-2">
-                  <Avatar
-                    avatarUrl={u?.avatarUrl}
-                    username={u?.username}
-                    size="2xs"
-                  />
+                  <Avatar avatarUrl={u?.avatarUrl} username={u?.username} size="2xs" />
                   <UserLink user={u} short className="text-ink-600" />
                 </Row>
                 <span className="text-ink-600">

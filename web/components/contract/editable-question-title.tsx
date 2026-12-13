@@ -50,26 +50,16 @@ export const EditableQuestionTitle = (props: {
           }
         }}
       />
-      <IconButton
-        aria-label="Save question"
-        onClick={() => onSave(text)}
-        size="xs"
-      >
+      <IconButton aria-label="Save question" onClick={() => onSave(text)} size="xs">
         <CheckIcon className="h-4 w-4 text-teal-600" />
       </IconButton>
-      <IconButton
-        aria-label="Cancel editing question"
-        onClick={() => setEditing(false)}
-        size="xs"
-      >
+      <IconButton aria-label="Cancel editing question" onClick={() => setEditing(false)} size="xs">
         <XIcon className="text-scarlet-400 h-4 w-4" />
       </IconButton>
     </div>
   ) : (
     <div className="group text-xl font-medium sm:text-2xl">
-      {prefix && (
-        <span className="mr-2 inline-flex align-baseline">{prefix}</span>
-      )}
+      {prefix && <span className="mr-2 inline-flex align-baseline">{prefix}</span>}
       {contract.question}
       {canEdit && (
         <button
@@ -78,9 +68,7 @@ export const EditableQuestionTitle = (props: {
           onClick={edit}
           className={clsx(
             'align-center hover:bg-ink-100 ml-1 rounded p-1 transition-colors lg:hidden lg:group-hover:inline lg:[@media(hover:none)]:inline',
-            modAction
-              ? MOD_ACTION_TEXT_CLASS
-              : 'hover:text-ink-600 text-ink-500'
+            modAction ? MOD_ACTION_TEXT_CLASS : 'hover:text-ink-600 text-ink-500'
           )}
         >
           <PencilIcon className="h-4 w-4 sm:h-5 sm:w-5" />

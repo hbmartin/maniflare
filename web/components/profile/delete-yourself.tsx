@@ -28,8 +28,7 @@ export function DeleteYourselfButton(props: { username: string }) {
       }}
       submitBtn={{
         label: 'Deactivate account',
-        color:
-          deleteAccountConfirmation == 'deactivate my account' ? 'red' : 'gray',
+        color: deleteAccountConfirmation == 'deactivate my account' ? 'red' : 'gray',
       }}
       onSubmitWithSuccess={async () => {
         if (deleteAccountConfirmation == 'deactivate my account') {
@@ -57,12 +56,12 @@ export function DeleteYourselfButton(props: { username: string }) {
       <Col>
         <Title>Are you sure?</Title>
         <div className="mb-2">
-          You'll be signed out and won't be able to sign in again. Only an Admin
-          can reactivate your account.
+          You'll be signed out and won't be able to sign in again. Only an Admin can reactivate your
+          account.
         </div>
         <div className="mb-6">
-          Other members will still see your username, trades, and comments on
-          markets. Consider changing your username first.
+          Other members will still see your username, trades, and comments on markets. Consider
+          changing your username first.
         </div>
         <Input
           type="text"

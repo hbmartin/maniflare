@@ -52,13 +52,7 @@ export function LoadMoreUntilNotVisible(props: {
 
   const loadMoreIfVisible = useEvent(async () => {
     const cycle = cycleRef.current
-    if (
-      !cycle.active ||
-      !isVisibleRef.current ||
-      cycle.loading ||
-      cycle.timer !== undefined
-    )
-      return
+    if (!cycle.active || !isVisibleRef.current || cycle.loading || cycle.timer !== undefined) return
     cycle.loading = true
     try {
       const hasMoreResults = await loadMore()

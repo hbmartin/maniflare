@@ -1,24 +1,10 @@
-import {
-  displayUserColumns,
-  toDisplayUser,
-  type DisplayUserRow,
-} from 'common/db/display-user'
+import { displayUserColumns, toDisplayUser, type DisplayUserRow } from 'common/db/display-user'
 import { likeContains, likeStartsWith } from 'shared/helpers/search'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  from,
-  join,
-  limit,
-  orderBy,
-  renderSql,
-  select,
-  where,
-} from 'shared/supabase/sql-builder'
+import { from, join, limit, orderBy, renderSql, select, where } from 'shared/supabase/sql-builder'
 import { type APIHandler } from './helpers/endpoint'
 
-export const searchContractPositions: APIHandler<
-  'search-contract-positions'
-> = async (props) => {
+export const searchContractPositions: APIHandler<'search-contract-positions'> = async (props) => {
   const { term, contractId, limit } = props
   const pg = createSupabaseDirectClient()
   const query = getSearchUserSQL(term, limit, contractId)

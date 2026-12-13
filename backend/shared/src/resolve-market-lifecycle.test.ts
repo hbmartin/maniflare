@@ -47,10 +47,7 @@ vi.mock('./websockets/helpers', () => ({
 import { APIError } from 'common/api/utils'
 import { MarketContract } from 'common/contract'
 import { User } from 'common/user'
-import {
-  createSupabaseDirectClient,
-  SupabaseTransaction,
-} from './supabase/init'
+import { createSupabaseDirectClient, SupabaseTransaction } from './supabase/init'
 import { getContractAndMetricsAndLiquidities } from './utils'
 import { recordContractEdit } from './record-contract-edit'
 import { broadcastUpdatedContract } from './websockets/helpers'
@@ -77,13 +74,11 @@ const multi = vi.fn().mockResolvedValue([[], [], [], []])
 const commit = vi.fn().mockResolvedValue(undefined)
 // The write coordinator's transaction: reads run as they come, and the
 // writes are committed together once the work returns.
-const tx = vi.fn(
-  async (work: (task: SupabaseTransaction) => Promise<unknown>) => {
-    const result = await work({ multi } as unknown as SupabaseTransaction)
-    await commit()
-    return result
-  }
-)
+const tx = vi.fn(async (work: (task: SupabaseTransaction) => Promise<unknown>) => {
+  const result = await work({ multi } as unknown as SupabaseTransaction)
+  await commit()
+  return result
+})
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -112,13 +107,7 @@ it('reports commit only after the transaction promise succeeds, before post-comm
     return pending
   })
   const observe = vi.fn()
-  const result = resolveMarketHelper(
-    contract,
-    user,
-    user,
-    { outcome: 'YES' },
-    observe
-  )
+  const result = resolveMarketHelper(contract, user, user, { outcome: 'YES' }, observe)
   await waiting
   expect(multi).toHaveBeenCalledTimes(1)
   expect(observe.mock.calls).toEqual([['started']])
@@ -135,9 +124,9 @@ it('does not report commit when the commit acknowledgement is lost', async () =>
   const error = new Error('Query read timeout')
   commit.mockRejectedValueOnce(error)
   const observe = vi.fn()
-  await expect(
-    resolveMarketHelper(contract, user, user, { outcome: 'YES' }, observe)
-  ).rejects.toBe(error)
+  await expect(resolveMarketHelper(contract, user, user, { outcome: 'YES' }, observe)).rejects.toBe(
+    error
+  )
   expect(observe.mock.calls).toEqual([['started']])
   expect(broadcastUpdatedContract).not.toHaveBeenCalled()
 })
@@ -146,9 +135,9 @@ it('reports no transaction work when the transaction fails to start', async () =
   const error = new Error('coordinator unavailable')
   tx.mockRejectedValueOnce(error)
   const observe = vi.fn()
-  await expect(
-    resolveMarketHelper(contract, user, user, { outcome: 'YES' }, observe)
-  ).rejects.toBe(error)
+  await expect(resolveMarketHelper(contract, user, user, { outcome: 'YES' }, observe)).rejects.toBe(
+    error
+  )
   expect(observe).not.toHaveBeenCalled()
   expect(multi).not.toHaveBeenCalled()
 })
@@ -179,14 +168,7 @@ it("runs the caller's check on the transaction's read and writes nothing when it
     throw refusal
   })
   await expect(
-    resolveMarketHelper(
-      contract,
-      user,
-      user,
-      { outcome: 'YES' },
-      undefined,
-      check
-    )
+    resolveMarketHelper(contract, user, user, { outcome: 'YES' }, undefined, check)
   ).rejects.toBe(refusal)
   // The check gets the resolution's own transaction (the sports correction
   // reads through it); the mock carries whatever methods the merge needs.
@@ -232,15 +214,14 @@ it('awaits an asynchronous refusal on the native transaction before any payout w
 it("records the resolution's edit under its key, in its transaction, before the one batch of writes", async () => {
   await resolveMarketHelper(contract, user, user, { outcome: 'YES' })
   expect(multi).toHaveBeenCalledTimes(1)
-  const [[recorded, editorId, , key, transaction]] =
-    vi.mocked(recordContractEdit).mock.calls
+  const [[recorded, editorId, , key, transaction]] = vi.mocked(recordContractEdit).mock.calls
   expect(recorded).toBe(contract)
   expect(editorId).toBe('sports')
   expect(key).toMatch(/^resolution:market:\d+$/)
   expect(transaction).toEqual(expect.objectContaining({ multi }))
-  expect(
-    vi.mocked(recordContractEdit).mock.invocationCallOrder[0]
-  ).toBeLessThan(multi.mock.invocationCallOrder[0])
+  expect(vi.mocked(recordContractEdit).mock.invocationCallOrder[0]).toBeLessThan(
+    multi.mock.invocationCallOrder[0]
+  )
 })
 
 it('tells a provider of their liquidity payout only where it is Ṁ0.001 or more, on a binary market too', async () => {
@@ -267,8 +248,7 @@ it('tells a provider of their liquidity payout only where it is Ṁ0.001 or more
     contractMetrics: [],
   })
   await resolveMarketHelper(contract, user, user, { outcome: 'YES' })
-  const [[, , , , , , , data]] = vi.mocked(createContractResolvedNotifications)
-    .mock.calls
+  const [[, , , , , , , data]] = vi.mocked(createContractResolvedNotifications).mock.calls
   expect(Object.keys(data.userPayouts)).toEqual(['house'])
   expect(data.userPayouts.house).toBeCloseTo(99.9999, 9)
 })

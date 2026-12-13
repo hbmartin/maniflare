@@ -10,7 +10,7 @@ export default function Custom404(props: { customText?: string }) {
   )
 }
 
-export function Custom404Content(props: { customText?: string }) {
+function Custom404Content(props: { customText?: string }) {
   const { customText } = props
   return (
     <div className="flex h-[50vh] flex-col items-center justify-center">

@@ -173,7 +173,7 @@ const animals = [
   'villains',
 ]
 
-export const getRandomAdjectiveAnimal = () => {
+const getRandomAdjectiveAnimal = () => {
   const adj = adjectives[Math.floor(Math.random() * adjectives.length)]
   const animal = animals[Math.floor(Math.random() * animals.length)]
   return `${adj}-${animal}`

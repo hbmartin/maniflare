@@ -53,7 +53,7 @@ export type FormState = {
   linkRelation?: MarketLinkRelation
 }
 
-export type ValidationErrors = {
+type ValidationErrors = {
   [key: string]: string
 }
 
@@ -94,17 +94,13 @@ export function ContextualEditorPanel(props: {
           {/* Liquidity & Cost */}
           {balance !== undefined && (
             <Col className="gap-3">
-              <span className="text-ink-700 text-sm font-semibold">
-                Liquidity
-              </span>
+              <span className="text-ink-700 text-sm font-semibold">Liquidity</span>
               <CostSection
                 balance={balance}
                 outcomeType={outcomeType as any}
                 liquidityTier={liquidityTier}
                 setLiquidityTier={(tier) => onUpdate('liquidityTier', tier)}
-                numAnswers={
-                  numAnswersForCost > 0 ? numAnswersForCost : undefined
-                }
+                numAnswers={numAnswersForCost > 0 ? numAnswersForCost : undefined}
                 isFreeMarket={isFreeMarket}
               />
             </Col>
@@ -127,8 +123,7 @@ function PollOptionsSection(props: {
       <Col className="gap-2">
         <span className="text-ink-700 text-sm font-semibold">About polls</span>
         <p className="text-ink-600 text-sm">
-          {pollType === 'single' &&
-            'People can vote for one option, but they cannot bet.'}
+          {pollType === 'single' && 'People can vote for one option, but they cannot bet.'}
           {pollType === 'multi-select' &&
             'People can vote for multiple options, but they cannot bet.'}
           {pollType === 'ranked-choice' &&
@@ -141,9 +136,7 @@ function PollOptionsSection(props: {
         <ChoicesToggleGroup
           className="w-fit"
           currentChoice={pollType}
-          choicesMap={Object.fromEntries(
-            POLL_TYPE_OPTIONS.map((o) => [o.label, o.value])
-          )}
+          choicesMap={Object.fromEntries(POLL_TYPE_OPTIONS.map((o) => [o.label, o.value]))}
           setChoice={(value) => {
             onUpdate('pollType', value)
             // Disable "See results" for multi-select and ranked-choice
@@ -157,9 +150,7 @@ function PollOptionsSection(props: {
       {pollType === 'multi-select' && (
         <Col className="gap-2">
           <Row className="items-center gap-2">
-            <span className="text-ink-700 text-sm font-semibold">
-              Max votes
-            </span>
+            <span className="text-ink-700 text-sm font-semibold">Max votes</span>
             <span className="text-ink-500 text-xs">(optional)</span>
           </Row>
           <Input
@@ -170,10 +161,7 @@ function PollOptionsSection(props: {
             value={maxSelections ?? ''}
             onChange={(e) => {
               const val = e.target.value
-              onUpdate(
-                'maxSelections',
-                val === '' ? undefined : parseInt(val, 10)
-              )
+              onUpdate('maxSelections', val === '' ? undefined : parseInt(val, 10))
             }}
             className=" w-32"
           />

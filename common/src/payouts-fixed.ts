@@ -11,7 +11,7 @@ import {
   hasOwnPending,
   PendingBuckets,
 } from './liquidity-units'
-import { PayoutInfo } from './payouts'
+import type { PayoutInfo } from './payouts'
 import { exactDecimalSum, sumExactlyIfPossible } from './util/math'
 
 export const getFixedCancelPayouts = (
@@ -19,8 +19,7 @@ export const getFixedCancelPayouts = (
   liquidities: LiquidityProvision[]
 ): PayoutInfo => {
   const traderPayouts = contractMetrics.map((metric) => {
-    const payout =
-      (metric.totalAmountInvested ?? 0) - (metric.totalAmountSold ?? 0)
+    const payout = (metric.totalAmountInvested ?? 0) - (metric.totalAmountSold ?? 0)
     return {
       userId: metric.userId,
       payout,
@@ -51,12 +50,12 @@ export const getMarketCancelPayouts = (
   liquidities: LiquidityProvision[]
 ): PayoutInfo => {
   const { traderPayouts } = getFixedCancelPayouts(contractMetrics, [])
-  const liquidityPayouts = Object.entries(
-    groupBy(liquidities, (l) => l.userId)
-  ).map(([userId, rows]) => ({
-    userId,
-    payout: exactDecimalSum(rows.map((l) => l.amount)),
-  }))
+  const liquidityPayouts = Object.entries(groupBy(liquidities, (l) => l.userId)).map(
+    ([userId, rows]) => ({
+      userId,
+      payout: exactDecimalSum(rows.map((l) => l.amount)),
+    })
+  )
   return { traderPayouts, liquidityPayouts }
 }
 
@@ -82,15 +81,9 @@ export const getIndependentMultiAnswerBacking = (
   answerMetrics: ContractMetric[],
   contractSubsidyPoolShare: number
 ) => {
-  const yesShares =
-    answer.poolYes + sumBy(answerMetrics, (m) => m.totalShares?.YES ?? 0)
-  const noShares =
-    answer.poolNo + sumBy(answerMetrics, (m) => m.totalShares?.NO ?? 0)
-  return (
-    Math.max(yesShares, noShares) +
-    (answer.subsidyPool ?? 0) +
-    (contractSubsidyPoolShare ?? 0)
-  )
+  const yesShares = answer.poolYes + sumBy(answerMetrics, (m) => m.totalShares?.YES ?? 0)
+  const noShares = answer.poolNo + sumBy(answerMetrics, (m) => m.totalShares?.NO ?? 0)
+  return Math.max(yesShares, noShares) + (answer.subsidyPool ?? 0) + (contractSubsidyPoolShare ?? 0)
 }
 
 // Rounding allowed when comparing what a cancelled answer holds with what it
@@ -150,24 +143,18 @@ export const getIndependentMultiCancelPayouts = (
   contractSubsidyPoolShare: number,
   furtherLiquidities: LiquidityProvision[] = []
 ): PayoutInfo => {
-  const answerMetrics = contractMetrics.filter(
-    (metric) => metric.answerId === answer.id
-  )
-  const { traderPayouts, liquidityPayouts: answerLiquidityPayouts } =
-    getFixedCancelPayouts(answerMetrics, answerLiquidities)
-
-  const backing = getIndependentMultiAnswerBacking(
-    answer,
+  const answerMetrics = contractMetrics.filter((metric) => metric.answerId === answer.id)
+  const { traderPayouts, liquidityPayouts: answerLiquidityPayouts } = getFixedCancelPayouts(
     answerMetrics,
-    contractSubsidyPoolShare
+    answerLiquidities
   )
+
+  const backing = getIndependentMultiAnswerBacking(answer, answerMetrics, contractSubsidyPoolShare)
   const otherRefunds =
-    sumBy(traderPayouts, (p) => p.payout) +
-    sumBy(answerLiquidityPayouts, (p) => p.payout)
+    sumBy(traderPayouts, (p) => p.payout) + sumBy(answerLiquidityPayouts, (p) => p.payout)
   // What's left for the whole-market provisions.
   const available = Math.max(backing - otherRefunds, 0)
-  const tolerance =
-    CANCEL_BACKING_TOLERANCE * (Math.abs(backing) + Math.abs(otherRefunds))
+  const tolerance = CANCEL_BACKING_TOLERANCE * (Math.abs(backing) + Math.abs(otherRefunds))
   // A pool or a position that isn't a number vouches for nothing, and every
   // comparison with it is false: refund none of these provisions rather than
   // all of them.
@@ -183,10 +170,7 @@ export const getIndependentMultiCancelPayouts = (
   if (!counted) {
     scale = 0
   } else if (sharedRefund > available + tolerance && sharedProvided > 0) {
-    scale = Math.min(
-      1,
-      Math.max(0, (available - sharedWithdrawn) / sharedProvided)
-    )
+    scale = Math.min(1, Math.max(0, (available - sharedWithdrawn) / sharedProvided))
   }
   const sharedLiquidityPayouts = sharedLiquidities.map((liquidity) => ({
     userId: liquidity.userId,
@@ -196,14 +180,10 @@ export const getIndependentMultiCancelPayouts = (
   // What the answer holds beyond the shares, to the provisions that can have
   // put it there.
   const beyondShares = counted && scale === 1 ? available - sharedRefund : 0
-  const further = furtherLiquidities.filter(
-    (l) => Number.isFinite(l.amount) && l.amount > 0
-  )
+  const further = furtherLiquidities.filter((l) => Number.isFinite(l.amount) && l.amount > 0)
   const furtherRoom = sumBy(further, (l) => l.amount)
   const furtherRefund =
-    beyondShares > tolerance && furtherRoom > 0
-      ? Math.min(beyondShares, furtherRoom)
-      : 0
+    beyondShares > tolerance && furtherRoom > 0 ? Math.min(beyondShares, furtherRoom) : 0
   const furtherLiquidityPayouts =
     furtherRefund > 0
       ? further.map((liquidity) => ({
@@ -218,9 +198,7 @@ export const getIndependentMultiCancelPayouts = (
       sharedLiquidityPayouts,
       furtherLiquidityPayouts
     ),
-    ...(scale < 1
-      ? { withheldLiquidityRefund: sharedProvided * (1 - scale) }
-      : {}),
+    ...(scale < 1 ? { withheldLiquidityRefund: sharedProvided * (1 - scale) } : {}),
   }
 }
 
@@ -238,11 +216,7 @@ export const getStandardFixedPayouts = (
     }
   })
 
-  const liquidityPayouts = getLiquidityPoolPayouts(
-    contract,
-    outcome,
-    liquidities
-  )
+  const liquidityPayouts = getLiquidityPoolPayouts(contract, outcome, liquidities)
 
   return {
     traderPayouts,
@@ -362,12 +336,8 @@ const getLiquidityPayoutsWithOwnPending = (
 // numerics, the credits can still be about 1e-14 off the total (200 paid to
 // three holders comes to 200.00000000000001), as every payout on the site
 // is a double. That is left as it is.
-const withExactTotal = (
-  payouts: { userId: string; payout: number }[],
-  total: number
-) => {
-  if (payouts.length < 2 || !(Number.isFinite(total) && total > 0))
-    return payouts
+const withExactTotal = (payouts: { userId: string; payout: number }[], total: number) => {
+  if (payouts.length < 2 || !(Number.isFinite(total) && total > 0)) return payouts
   const values = payouts.map((p) => p.payout)
   if (!values.every(Number.isFinite)) return payouts
   if (exactDecimalSum(values) === total) return payouts
@@ -376,10 +346,7 @@ const withExactTotal = (
   const settled = exactDecimalSum([total, ...others.map((x) => -x)])
   if (
     !(settled > 0) ||
-    !(
-      Math.abs(settled - largest.payout) <=
-      1e-12 * Math.max(1, largest.payout)
-    ) ||
+    !(Math.abs(settled - largest.payout) <= 1e-12 * Math.max(1, largest.payout)) ||
     exactDecimalSum([...others, settled]) !== total
   )
     return payouts
@@ -413,17 +380,15 @@ export const getLiquidityPoolPayouts = (
   )
 }
 
-export const getIndependentMultiLiquidityPoolPayouts = (
+const getIndependentMultiLiquidityPoolPayouts = (
   answer: Answer,
   resolution: number,
   liquidities: LiquidityProvision[],
   contractSubsidyPoolShare: number
 ) => {
-  const poolPayout =
-    resolution * answer.poolYes + (1 - resolution) * answer.poolNo
+  const poolPayout = resolution * answer.poolYes + (1 - resolution) * answer.poolNo
   // Include undrizzled subsidy pools: answer's own + share of contract's
-  const payout =
-    poolPayout + (answer.subsidyPool ?? 0) + (contractSubsidyPoolShare ?? 0)
+  const payout = poolPayout + (answer.subsidyPool ?? 0) + (contractSubsidyPoolShare ?? 0)
   const weightsByUser = getCpmmLiquidityPoolWeights(liquidities)
   return Object.entries(weightsByUser)
     .map(([userId, weight]) => ({
@@ -450,15 +415,9 @@ export const getMultiLiquidityPoolPayouts = (
   if (liquidities.some(hasOwnPending))
     return getLiquidityPayoutsWithOwnPending(liquidities, poolTerms, {
       market: contractSubsidyPool ?? 0,
-      answers: Object.fromEntries(
-        answers.map((a) => [a.id, a.subsidyPool ?? 0])
-      ),
+      answers: Object.fromEntries(answers.map((a) => [a.id, a.subsidyPool ?? 0])),
     })
-  const terms = [
-    ...poolTerms,
-    contractSubsidyPool,
-    ...answers.map((a) => a.subsidyPool ?? 0),
-  ]
+  const terms = [...poolTerms, contractSubsidyPool, ...answers.map((a) => a.subsidyPool ?? 0)]
   // Pools of 2^1000 shares and up, past what exactSum adds up, are added
   // up plainly, as before, rather than paying nobody.
   const totalPayout = sumExactlyIfPossible(terms)
@@ -556,10 +515,7 @@ export const getLiquidityPoolProbPayouts = (
       Object.keys(pool).map((o) => pool[o] * (outcomeProbs[o] ?? 0)),
       { market: subsidyPool ?? 0, answers: {} }
     )
-  const weightedPool = sumBy(
-    Object.keys(pool),
-    (o) => pool[o] * (outcomeProbs[o] ?? 0)
-  )
+  const weightedPool = sumBy(Object.keys(pool), (o) => pool[o] * (outcomeProbs[o] ?? 0))
   const finalPool = weightedPool + (subsidyPool ?? 0)
   // Paid however small, as getLiquidityPoolPayouts.
   if (!(finalPool > 0)) return []

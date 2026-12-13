@@ -1,7 +1,4 @@
-import {
-  CREATEABLE_NON_PREDICTIVE_OUTCOME_TYPES,
-  CreateableOutcomeType,
-} from 'common/contract'
+import { CREATEABLE_NON_PREDICTIVE_OUTCOME_TYPES, CreateableOutcomeType } from 'common/contract'
 import { Col } from 'web/components/layout/col'
 
 import clsx from 'clsx'
@@ -19,14 +16,7 @@ export const CostSection = (props: {
   numAnswers: number | undefined
   isFreeMarket?: boolean
 }) => {
-  const {
-    balance,
-    outcomeType,
-    liquidityTier,
-    setLiquidityTier,
-    numAnswers,
-    isFreeMarket,
-  } = props
+  const { balance, outcomeType, liquidityTier, setLiquidityTier, numAnswers, isFreeMarket } = props
   const ante = getAnte(outcomeType, numAnswers, liquidityTier)
 
   return (
@@ -67,10 +57,8 @@ function PriceSection(props: {
         More liquidity attracts more traders but has a higher cost.{' '}
         <span className="text-ink-700">
           {formatMoney(liquidityTier)} liquidity, earn{' '}
-          <span className="text-ink-900 font-semibold">
-            {formatMoney(bonus)}
-          </span>{' '}
-          for every unique trader
+          <span className="text-ink-900 font-semibold">{formatMoney(bonus)}</span> for every unique
+          trader
         </span>
       </div>
       <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-4">
@@ -95,8 +83,7 @@ function Tier(props: {
   setLiquidityTier: (tier: number) => void
   isTierDisabled?: boolean
 }) {
-  const { ante, currentTier, liquidityTier, setLiquidityTier, isTierDisabled } =
-    props
+  const { ante, currentTier, liquidityTier, setLiquidityTier, isTierDisabled } = props
 
   const tierIndex = liquidityTiers.findIndex((tier) => tier === liquidityTier)
   return (
@@ -106,17 +93,17 @@ function Tier(props: {
           ? tierIndex == 0
             ? 'ring-2 ring-green-400'
             : tierIndex == 1
-            ? 'ring-2 ring-blue-500'
-            : tierIndex == 2
-            ? 'ring-2 ring-purple-400'
-            : 'ring-2 ring-pink-500'
+              ? 'ring-2 ring-blue-500'
+              : tierIndex == 2
+                ? 'ring-2 ring-purple-400'
+                : 'ring-2 ring-pink-500'
           : tierIndex == 0
-          ? 'opacity-90 ring-transparent hover:ring-green-500/50'
-          : tierIndex == 1
-          ? 'opacity-90 ring-transparent hover:ring-blue-500/50'
-          : tierIndex == 2
-          ? 'opacity-90 ring-transparent hover:ring-fuchsia-400/50'
-          : 'opacity-90 ring-transparent hover:ring-pink-500/50',
+            ? 'opacity-90 ring-transparent hover:ring-green-500/50'
+            : tierIndex == 1
+              ? 'opacity-90 ring-transparent hover:ring-blue-500/50'
+              : tierIndex == 2
+                ? 'opacity-90 ring-transparent hover:ring-fuchsia-400/50'
+                : 'opacity-90 ring-transparent hover:ring-pink-500/50',
         'bg-canvas-50 cursor-pointer ',
         'flex w-full select-none flex-row items-center gap-2 rounded px-4 py-2 ring transition-colors sm:flex-col sm:gap-0'
       )}
@@ -137,11 +124,7 @@ function Tier(props: {
       }}
     >
       <Col className="sm:items-center">
-        <TokenNumber
-          className="text-xl font-semibold"
-          amount={ante}
-          numberType="short"
-        />
+        <TokenNumber className="text-xl font-semibold" amount={ante} numberType="short" />
       </Col>
     </div>
   )

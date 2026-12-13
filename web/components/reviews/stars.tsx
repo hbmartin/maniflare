@@ -31,16 +31,8 @@ export const ReviewPanel = (props: {
     content?: any
   }
 }) => {
-  const {
-    marketId,
-    title,
-    author,
-    className,
-    onSubmit,
-    creatorUser,
-    currentUser,
-    existingReview,
-  } = props
+  const { marketId, title, author, className, onSubmit, creatorUser, currentUser, existingReview } =
+    props
   const [rating, setRating] = useState<Rating>(existingReview?.rating ?? 0)
   const tipChoices = {
     [formatMoney(0)]: 0,
@@ -51,9 +43,7 @@ export const ReviewPanel = (props: {
   }
   const [tipChoice, setTipChoice] = useState<number | 'custom' | undefined>(0)
 
-  const [customTipAmount, setCustomTipAmount] = useState<number | undefined>(
-    undefined
-  )
+  const [customTipAmount, setCustomTipAmount] = useState<number | undefined>(undefined)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const editor = useTextEditor({
@@ -107,9 +97,7 @@ export const ReviewPanel = (props: {
             }),
             {
               loading: `Sending tip to ${creatorUser.name}...`,
-              success: `Sent ${formatMoney(tipAmountToSend)} tip to ${
-                creatorUser.name
-              }!`,
+              success: `Sent ${formatMoney(tipAmountToSend)} tip to ${creatorUser.name}!`,
               error: (tipError: any) =>
                 `Failed to send tip: ${tipError?.message ?? 'Unknown error'}`,
             }
@@ -120,9 +108,7 @@ export const ReviewPanel = (props: {
       }
       onSubmit(rating)
     } catch (reviewError: any) {
-      toast.error(
-        `Failed to save review: ${reviewError?.message ?? 'Unknown error'}`
-      )
+      toast.error(`Failed to save review: ${reviewError?.message ?? 'Unknown error'}`)
       console.error('Review submission failed:', reviewError)
     } finally {
       // Always reset loading state regardless of tip success/failure
@@ -137,9 +123,7 @@ export const ReviewPanel = (props: {
           <h2 className="text-primary-500 text-xl">
             {existingReview ? 'Update your rating of' : 'Rate'} {author}
           </h2>
-          <span className="text-sm italic">
-            Did they honestly resolve the question?
-          </span>
+          <span className="text-sm italic">Did they honestly resolve the question?</span>
 
           <StarRating
             rating={rating}
@@ -163,10 +147,7 @@ export const ReviewPanel = (props: {
               className="self-start"
             />
             {tipChoice === 'custom' && (
-              <AmountInput
-                amount={customTipAmount}
-                onChangeAmount={setCustomTipAmount}
-              />
+              <AmountInput amount={customTipAmount} onChangeAmount={setCustomTipAmount} />
             )}
           </Col>
         )}
@@ -208,10 +189,7 @@ export const StarRating = (props: {
             onMouseLeave={() => setHoverRating(0)}
           >
             {(i + 1 <= rating || i + 1 <= hoverRating) && (
-              <StarIcon
-                className="absolute h-8 w-8 text-yellow-500"
-                viewBox={`0 0 20 20`}
-              />
+              <StarIcon className="absolute h-8 w-8 text-yellow-500" viewBox={`0 0 20 20`} />
             )}
             <StarOutline className="text-ink-300 h-8 w-8" />
           </button>
@@ -230,10 +208,7 @@ export const StarDisplay = (props: { rating: Rating; className?: string }) => {
         return (
           <div className="relative" key={i}>
             {i + 1 <= rating && (
-              <StarIcon
-                className="absolute h-4 w-4 text-yellow-500"
-                viewBox={`0 0 20 20`}
-              />
+              <StarIcon className="absolute h-4 w-4 text-yellow-500" viewBox={`0 0 20 20`} />
             )}
             <StarOutline className="text-ink-300 h-4 w-4" />
           </div>

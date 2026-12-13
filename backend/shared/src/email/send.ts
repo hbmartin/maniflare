@@ -1,17 +1,9 @@
-import {
-  getInstanceAccentColor,
-  getInstanceAccentShades,
-} from 'common/instance-accent'
+import { getInstanceAccentColor, getInstanceAccentShades } from 'common/instance-accent'
 import type { Env } from 'shared/runtime/env'
 import { log } from 'shared/monitoring/log'
 import { tryGetContext } from 'shared/runtime/context'
 import { htmlToText } from './html'
-import {
-  layout,
-  TEMPLATES,
-  type EmailData,
-  type EmailTemplate,
-} from './templates'
+import { layout, TEMPLATES, type EmailData, type EmailTemplate } from './templates'
 
 // Sending email through Cloudflare Email Service, from EMAIL_FROM. Without
 // EMAIL_FROM (or with EMAIL_DELIVERY=log) emails are written to Workers Logs
@@ -60,15 +52,13 @@ export type QueuedEmailJob = EmailJob & {
 
 export type QueuedEmail = QueuedEmailJob | DigestMessage
 
-export const DEFAULT_INSTANCE_NAME = 'Maniflare'
+const DEFAULT_INSTANCE_NAME = 'Maniflare'
 const DEFAULT_EMAIL_ACCENT = '#4338ca'
 
-export const emailLogMode = (env: Env) =>
-  env.EMAIL_DELIVERY === 'log' || !env.EMAIL_FROM?.trim()
+export const emailLogMode = (env: Env) => env.EMAIL_DELIVERY === 'log' || !env.EMAIL_FROM?.trim()
 
 /** Emails are logged only because EMAIL_FROM is blank, not by choice. */
-export const missingSender = (env: Env) =>
-  env.EMAIL_DELIVERY !== 'log' && !env.EMAIL_FROM?.trim()
+export const missingSender = (env: Env) => env.EMAIL_DELIVERY !== 'log' && !env.EMAIL_FROM?.trim()
 
 /** Why a deployed instance logs emails, unless EMAIL_DELIVERY=log asked to. */
 export const emailLogWarning = (env: Env) =>
@@ -103,22 +93,15 @@ const PERMANENT_REFUSALS = new Set([
 /** The email wasn't sent, and sending it again would be refused as well. */
 export function isPermanentEmailRefusal(err: unknown) {
   const { code } = sendFailureFields(err)
-  return (
-    err instanceof TypeError ||
-    (typeof code === 'string' && PERMANENT_REFUSALS.has(code))
-  )
+  return err instanceof TypeError || (typeof code === 'string' && PERMANENT_REFUSALS.has(code))
 }
 
 /** What a failed send may log. Never the message: it can quote the email. */
 export function sendFailureFields(err: unknown) {
   return {
     error: err instanceof Error ? err.name : typeof err,
-    code:
-      typeof err === 'object' && err !== null && 'code' in err
-        ? err.code
-        : undefined,
-    missingBinding:
-      err instanceof EmailConfigurationError ? err.missingBinding : undefined,
+    code: typeof err === 'object' && err !== null && 'code' in err ? err.code : undefined,
+    missingBinding: err instanceof EmailConfigurationError ? err.missingBinding : undefined,
   }
 }
 
@@ -133,23 +116,13 @@ function emailAccentColors(configuredColor?: string) {
 
   // Match the site's light-theme text and button shades. Round channels down
   // so converting to hex preserves contrast against light backgrounds.
-  const [accentText, accentButton] = getInstanceAccentShades(
-    color,
-    [700, 500]
-  ).map(
-    (rgb) =>
-      `#${rgb
-        .map((channel) => Math.floor(channel).toString(16).padStart(2, '0'))
-        .join('')}`
+  const [accentText, accentButton] = getInstanceAccentShades(color, [700, 500]).map(
+    (rgb) => `#${rgb.map((channel) => Math.floor(channel).toString(16).padStart(2, '0')).join('')}`
   )
   return { accentText, accentButton }
 }
 
-export function renderEmail(
-  job: EmailJob,
-  instanceName: string,
-  accentColor?: string
-) {
+export function renderEmail(job: EmailJob, instanceName: string, accentColor?: string) {
   const branding = { instanceName, ...emailAccentColors(accentColor) }
   const body = TEMPLATES[job.template](job.data, branding)
   const html = layout({
@@ -167,8 +140,7 @@ export function renderEmail(
 // signed /api/unsubscribe links accept that, and Email Service takes only
 // https links.
 export function unsubscribeHeaders(url: string | undefined) {
-  if (!url?.startsWith('https://') || !url.includes('/api/unsubscribe?'))
-    return undefined
+  if (!url?.startsWith('https://') || !url.includes('/api/unsubscribe?')) return undefined
   return {
     'List-Unsubscribe': `<${url}>`,
     'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
@@ -178,11 +150,7 @@ export function unsubscribeHeaders(url: string | undefined) {
 /** Sends one email now (or logs it). Email Service errors are thrown. */
 export async function deliverEmail(env: Env, job: EmailJob) {
   const instanceName = env.INSTANCE_NAME?.trim() || DEFAULT_INSTANCE_NAME
-  const { html, text } = renderEmail(
-    job,
-    instanceName,
-    env.INSTANCE_ACCENT_COLOR
-  )
+  const { html, text } = renderEmail(job, instanceName, env.INSTANCE_ACCENT_COLOR)
   const from = env.EMAIL_FROM?.trim()
   if (emailLogMode(env) || !from) {
     console.log(
@@ -219,14 +187,13 @@ const BATCH_MESSAGES = 100
 const BATCH_BYTES = 240 * 1024
 const MESSAGE_BYTES = 120 * 1024
 
-const jsonBytes = (value: unknown) =>
-  new TextEncoder().encode(JSON.stringify(value)).length
+const jsonBytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length
 
 /**
  * The jobs in batches the queue takes, in order. A job too big for a message
  * is logged and left out.
  */
-export function queueBatches(jobs: EmailJob[]) {
+function queueBatches(jobs: EmailJob[]) {
   const batches: EmailJob[][] = []
   let batch: EmailJob[] = []
   let bytes = 0
@@ -262,8 +229,7 @@ export async function queueEmails(jobs: EmailJob[]) {
   }
   const queue = env.EMAIL_QUEUE
   if (queue) {
-    for (const batch of queueBatches(jobs))
-      await queue.sendBatch(batch.map((body) => ({ body })))
+    for (const batch of queueBatches(jobs)) await queue.sendBatch(batch.map((body) => ({ body })))
     return
   }
   for (const job of jobs) {

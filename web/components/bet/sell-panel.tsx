@@ -1,16 +1,10 @@
 import { useUnfilledBetsAndBalanceByUserId } from 'client-common/hooks/use-bets'
 import clsx from 'clsx'
-import { Answer } from 'common/answer'
+
 import { APIError } from 'common/api/utils'
 import { LimitBet } from 'common/bet'
 import { getCpmmProbability } from 'common/calculate-cpmm'
-import {
-  CPMMContract,
-  CPMMMultiContract,
-  CPMMNumericContract,
-  isMultiCpmm,
-  MultiContract,
-} from 'common/contract'
+import { CPMMContract, isMultiCpmm, MultiContract } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
 import { TRADE_TERM } from 'common/envs/constants'
 import { Fees, getFeeTotal } from 'common/fees'
@@ -19,12 +13,7 @@ import { getSaleResult, getSaleResultMultiSumsToOne } from 'common/sell-bet'
 import { getSellPreviewAmounts } from 'common/sell-preview'
 import { getSharesFromStonkShares, getStonkDisplayShares } from 'common/stonk'
 import { User } from 'common/user'
-import {
-  formatLargeNumber,
-  formatPercent,
-  formatShares,
-  formatWithToken,
-} from 'common/util/format'
+import { formatLargeNumber, formatPercent, formatShares, formatWithToken } from 'common/util/format'
 import { uniq } from 'lodash'
 import { useRef, useState } from 'react'
 import toast from 'react-hot-toast'
@@ -58,35 +47,23 @@ export function SellPanel(props: {
   }
   sellForUserId?: string // Admin-only: sell for another user
 }) {
-  const {
-    contract,
-    shares,
-    sharesOutcome,
-    metric,
-    user,
-    onSellSuccess,
-    answerId,
-    sellForUserId,
-  } = props
+  const { contract, shares, sharesOutcome, metric, user, onSellSuccess, answerId, sellForUserId } =
+    props
   const { outcomeType } = contract
   const isCreatorBanned =
     user.id === contract.creatorId && contract.creatorBannedFromBetting === true
   const isPseudoNumeric = outcomeType === 'PSEUDO_NUMERIC'
   const isStonk = outcomeType === 'STONK'
-  const isMultiSumsToOne =
-    isMultiCpmm(contract) && contract.shouldAnswersSumToOne
+  const isMultiSumsToOne = isMultiCpmm(contract) && contract.shouldAnswersSumToOne
   const answer =
-    answerId && 'answers' in contract
-      ? contract.answers.find((a) => a.id === answerId)
-      : undefined
+    answerId && 'answers' in contract ? contract.answers.find((a) => a.id === answerId) : undefined
 
-  const { unfilledBets: allUnfilledBets, balanceByUserId } =
-    useUnfilledBetsAndBalanceByUserId(
-      contract.id,
-      (params) => api('bets', params),
-      (params) => api('users/by-id/balance', params),
-      useIsPageVisible
-    )
+  const { unfilledBets: allUnfilledBets, balanceByUserId } = useUnfilledBetsAndBalanceByUserId(
+    contract.id,
+    (params) => api('bets', params),
+    (params) => api('users/by-id/balance', params),
+    useIsPageVisible
+  )
 
   const unfilledBets =
     answerId && !isMultiSumsToOne
@@ -115,13 +92,11 @@ export function SellPanel(props: {
     return probChange > 0.2
       ? undefined
       : isStonk
-      ? getStonkDisplayShares(contract, sellableShares)
-      : sellableShares
+        ? getStonkDisplayShares(contract, sellableShares)
+        : sellableShares
   })
   const [amount, setAmount] = useState<number | undefined>(
-    isStonk
-      ? getSharesFromStonkShares(contract, displayAmount ?? 0, shares)
-      : displayAmount
+    isStonk ? getSharesFromStonkShares(contract, displayAmount ?? 0, shares) : displayAmount
   )
 
   // just for the input TODO: actually display somewhere
@@ -129,15 +104,9 @@ export function SellPanel(props: {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [wasSubmitted, setWasSubmitted] = useState(false)
 
-  const { isSellingAllShares, sellQuantity, saleFrac } = getSellPreviewAmounts(
-    shares,
-    amount
-  )
+  const { isSellingAllShares, sellQuantity, saleFrac } = getSellPreviewAmounts(shares, amount)
   const betDisabled =
-    isSubmitting ||
-    sellQuantity === 0 ||
-    (error && error.includes('Maximum')) ||
-    isCreatorBanned
+    isSubmitting || sellQuantity === 0 || (error && error.includes('Maximum')) || isCreatorBanned
 
   // Include both free loans and margin loans in total loan amount
   const loanAmount = (metric?.loan ?? 0) + (metric?.marginLoan ?? 0)
@@ -181,9 +150,7 @@ export function SellPanel(props: {
         if (e instanceof APIError) {
           const message = e.message.toString()
           toast.error(
-            message.includes('could not serialize access')
-              ? 'Error placing bet'
-              : message
+            message.includes('could not serialize access') ? 'Error placing bet' : message
           )
         } else {
           setError(`Error placing ${TRADE_TERM}`)
@@ -197,15 +164,14 @@ export function SellPanel(props: {
   let cpmmState
   let makers: LimitBet[]
   if (isMultiSumsToOne) {
-    ;({ initialProb, cpmmState, saleValue, fees, makers } =
-      getSaleResultMultiSumsToOne(
-        contract,
-        answerId!,
-        sellQuantity,
-        sharesOutcome,
-        unfilledBets,
-        balanceByUserId
-      ))
+    ;({ initialProb, cpmmState, saleValue, fees, makers } = getSaleResultMultiSumsToOne(
+      contract,
+      answerId!,
+      sellQuantity,
+      sharesOutcome,
+      unfilledBets,
+      balanceByUserId
+    ))
   } else {
     ;({ initialProb, cpmmState, saleValue, fees, makers } = getSaleResult(
       contract,
@@ -258,10 +224,10 @@ export function SellPanel(props: {
           displayAmount === undefined
             ? undefined
             : isStonk
-            ? displayAmount
-            : Math.round(displayAmount) === 0
-            ? 0
-            : Math.floor(displayAmount)
+              ? displayAmount
+              : Math.round(displayAmount) === 0
+                ? 0
+                : Math.floor(displayAmount)
         }
         allowFloat={isStonk}
         onChangeAmount={onAmountChange}
@@ -275,9 +241,7 @@ export function SellPanel(props: {
               'text-ink-500 hover:text-ink-700 px-3 text-sm font-medium transition-colors'
             )}
             onClick={() =>
-              onAmountChange(
-                isStonk ? getStonkDisplayShares(contract, shares) : shares
-              )
+              onAmountChange(isStonk ? getStonkDisplayShares(contract, shares) : shares)
             }
           >
             Max
@@ -307,10 +271,7 @@ export function SellPanel(props: {
         <Row className="items-center justify-between">
           <span className="text-ink-500">Profit</span>
           <span
-            className={clsx(
-              'tabular-nums',
-              profit >= 0 ? 'text-teal-600' : 'text-scarlet-600'
-            )}
+            className={clsx('tabular-nums', profit >= 0 ? 'text-teal-600' : 'text-scarlet-600')}
           >
             <MoneyDisplay amount={profit} />
           </span>
@@ -318,11 +279,7 @@ export function SellPanel(props: {
 
         <Row className="items-center justify-between">
           <span className="text-ink-500">
-            {isPseudoNumeric
-              ? 'Estimated value'
-              : isStonk
-              ? 'Stock price'
-              : 'Probability'}
+            {isPseudoNumeric ? 'Estimated value' : isStonk ? 'Stock price' : 'Probability'}
           </span>
           <span className="text-ink-600 inline-flex items-center gap-1.5 tabular-nums">
             <span>{getFormattedMappedValue(contract, initialProb)}</span>
@@ -365,74 +322,8 @@ export function SellPanel(props: {
       />
 
       {wasSubmitted && (
-        <div className="mt-4 text-sm font-medium text-teal-600">
-          Sell submitted!
-        </div>
+        <div className="mt-4 text-sm font-medium text-teal-600">Sell submitted!</div>
       )}
     </>
   )
-}
-
-export function MultiSellerPosition(props: { metric: ContractMetric }) {
-  const { metric } = props
-  const { totalShares } = metric
-  const yesWinnings = totalShares.YES ?? 0
-  const noWinnings = totalShares.NO ?? 0
-  const position = yesWinnings - noWinnings
-
-  if (position > 1e-7) {
-    return <>YES</>
-  }
-  return <>NO</>
-}
-
-export function MultiSellerProfit(props: {
-  contract: CPMMMultiContract | CPMMNumericContract
-  metric: ContractMetric
-  answer: Answer
-}) {
-  const { contract, metric, answer } = props
-  const { id: answerId } = answer
-  const { outcomeType } = contract
-  const isMultiSumsToOne =
-    (outcomeType === 'MULTIPLE_CHOICE' && contract.shouldAnswersSumToOne) ||
-    outcomeType === 'NUMBER'
-  const sharesSum = metric.totalShares[metric.maxSharesOutcome ?? 'YES'] ?? 0
-  const sharesOutcome = (metric.maxSharesOutcome ?? 'YES') as 'YES' | 'NO'
-
-  const { unfilledBets: allUnfilledBets, balanceByUserId } =
-    useUnfilledBetsAndBalanceByUserId(
-      contract.id,
-      (params) => api('bets', params),
-      (params) => api('users/by-id/balance', params),
-      useIsPageVisible
-    )
-
-  const unfilledBets = allUnfilledBets.filter((b) => b.answerId === answerId)
-
-  let saleValue: number
-
-  if (isMultiSumsToOne) {
-    ;({ saleValue } = getSaleResultMultiSumsToOne(
-      contract,
-      answerId,
-      Math.abs(sharesSum),
-      sharesOutcome,
-      unfilledBets,
-      balanceByUserId
-    ))
-  } else {
-    ;({ saleValue } = getSaleResult(
-      contract,
-      Math.abs(sharesSum),
-      sharesOutcome,
-      unfilledBets,
-      balanceByUserId,
-      answer
-    ))
-  }
-
-  const invested = metric.invested
-
-  return <MoneyDisplay amount={saleValue - invested} />
 }

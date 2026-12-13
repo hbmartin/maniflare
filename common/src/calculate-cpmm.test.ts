@@ -164,11 +164,7 @@ describe('CPMM Calculations', () => {
 
     it('should not change the probability when removing liquidity', () => {
       const initialProb = getCpmmProbability(initialPool, initialP)
-      const { newPool, newP } = removeCpmmLiquidity(
-        initialPool,
-        initialP,
-        amount
-      )
+      const { newPool, newP } = removeCpmmLiquidity(initialPool, initialP, amount)
       const finalProb = getCpmmProbability(newPool, newP)
 
       expect(finalProb).toBeCloseTo(initialProb, 5)
@@ -192,8 +188,11 @@ describe('CPMM Calculations', () => {
     })
 
     it('should result in the same state after removing then adding liquidity', () => {
-      const { newPool: poolAfterRemove, newP: pAfterRemove } =
-        removeCpmmLiquidity(initialPool, initialP, amount)
+      const { newPool: poolAfterRemove, newP: pAfterRemove } = removeCpmmLiquidity(
+        initialPool,
+        initialP,
+        amount
+      )
       const { newPool: finalPool, newP: finalP } = addCpmmLiquidity(
         poolAfterRemove,
         pAfterRemove,
@@ -207,26 +206,17 @@ describe('CPMM Calculations', () => {
   })
 
   describe('calculateCpmmAmountToBuySharesFixedP (general p, cpmm-multi-2)', () => {
-    const residualFor = (
-      { pool, p }: CpmmState,
-      shares: number,
-      outcome: 'YES' | 'NO'
-    ) => {
+    const residualFor = ({ pool, p }: CpmmState, shares: number, outcome: 'YES' | 'NO') => {
       const [own, other, pOwn] =
         outcome === 'YES' ? [pool.YES, pool.NO, p] : [pool.NO, pool.YES, 1 - p]
       return (cost: number) =>
         cost - shares <= -own
           ? -Infinity
-          : pOwn * Math.log1p((cost - shares) / own) +
-            (1 - pOwn) * Math.log1p(cost / other)
+          : pOwn * Math.log1p((cost - shares) / own) + (1 - pOwn) * Math.log1p(cost / other)
     }
 
     // The loop's own tolerance: rounding in h's two terms at the root.
-    const noiseFor = (
-      { pool, p }: CpmmState,
-      shares: number,
-      outcome: 'YES' | 'NO'
-    ) => {
+    const noiseFor = ({ pool, p }: CpmmState, shares: number, outcome: 'YES' | 'NO') => {
       const [own, other, pOwn] =
         outcome === 'YES' ? [pool.YES, pool.NO, p] : [pool.NO, pool.YES, 1 - p]
       return (cost: number) =>
@@ -238,11 +228,7 @@ describe('CPMM Calculations', () => {
 
     // Independent bisection on the production residual, all the way to
     // adjacent floats. A discontinuity can leave neither endpoint near zero.
-    const bisectCost = (
-      state: CpmmState,
-      shares: number,
-      outcome: 'YES' | 'NO'
-    ) => {
+    const bisectCost = (state: CpmmState, shares: number, outcome: 'YES' | 'NO') => {
       const own = state.pool[outcome]
       const other = state.pool[outcome === 'YES' ? 'NO' : 'YES']
       const residual = residualFor(state, shares, outcome)
@@ -258,11 +244,7 @@ describe('CPMM Calculations', () => {
     }
 
     // Base loop from 72d02ef9, before the nudge and residual convergence guard.
-    const baseCost = (
-      state: CpmmState,
-      shares: number,
-      outcome: 'YES' | 'NO'
-    ) => {
+    const baseCost = (state: CpmmState, shares: number, outcome: 'YES' | 'NO') => {
       const { YES: y, NO: n } = state.pool
       if (shares === 0) return { cost: 0, iterations: 0, exhausted: false }
       const { p } = state
@@ -271,10 +253,8 @@ describe('CPMM Calculations', () => {
       let hi = shares > 0 ? shares : 0
       if (!(hi > lo)) return { cost: hi, iterations: 0, exhausted: false }
       const h = (a: number) =>
-        pOwn * Math.log1p((a - shares) / own) +
-        (1 - pOwn) * Math.log1p(a / other)
-      const slope = (a: number) =>
-        pOwn / (own + a - shares) + (1 - pOwn) / (other + a)
+        pOwn * Math.log1p((a - shares) / own) + (1 - pOwn) * Math.log1p(a / other)
+      const slope = (a: number) => pOwn / (own + a - shares) + (1 - pOwn) / (other + a)
       const price = (pOwn * other) / ((1 - pOwn) * own + pOwn * other)
       let cost = shares * price
       if (!(cost > lo && cost < hi)) cost = lo + (hi - lo) / 2
@@ -286,8 +266,7 @@ describe('CPMM Calculations', () => {
         else hi = cost
         let next = value === -Infinity ? NaN : cost - value / slope(cost)
         if (!(next > lo && next < hi)) next = lo + (hi - lo) / 2
-        if (!(next > lo && next < hi))
-          return { cost: hi, iterations: i + 1, exhausted: false }
+        if (!(next > lo && next < hi)) return { cost: hi, iterations: i + 1, exhausted: false }
         if (Math.abs(next - cost) <= 1e-15 * Math.abs(next))
           return { cost: next, iterations: i + 1, exhausted: false }
         cost = next
@@ -296,11 +275,7 @@ describe('CPMM Calculations', () => {
     }
 
     // Pre-fix loop from PR head 4aecfa37, with only return-value instrumentation.
-    const prefixCost = (
-      state: CpmmState,
-      shares: number,
-      outcome: 'YES' | 'NO'
-    ) => {
+    const prefixCost = (state: CpmmState, shares: number, outcome: 'YES' | 'NO') => {
       const { YES: y, NO: n } = state.pool
       if (shares === 0) return { cost: 0, iterations: 0, exhausted: false }
       const { p } = state
@@ -309,10 +284,8 @@ describe('CPMM Calculations', () => {
       let hi = shares > 0 ? shares : 0
       if (!(hi > lo)) return { cost: hi, iterations: 0, exhausted: false }
       const h = (a: number) =>
-        pOwn * Math.log1p((a - shares) / own) +
-        (1 - pOwn) * Math.log1p(a / other)
-      const slope = (a: number) =>
-        pOwn / (own + a - shares) + (1 - pOwn) / (other + a)
+        pOwn * Math.log1p((a - shares) / own) + (1 - pOwn) * Math.log1p(a / other)
+      const slope = (a: number) => pOwn / (own + a - shares) + (1 - pOwn) / (other + a)
       const price = (pOwn * other) / ((1 - pOwn) * own + pOwn * other)
       let cost = shares * price
       if (!(cost > lo && cost < hi)) cost = lo + (hi - lo) / 2
@@ -329,16 +302,11 @@ describe('CPMM Calculations', () => {
         if (value < 0) lo = cost
         else hi = cost
         let next = value === -Infinity ? NaN : cost - value / slope(cost)
-        if (next === cost)
-          next = cost + (value < 0 ? 1 : -1) * Math.abs(cost) * Number.EPSILON
+        if (next === cost) next = cost + (value < 0 ? 1 : -1) * Math.abs(cost) * Number.EPSILON
         if (!(next > lo && next < hi)) next = lo + (hi - lo) / 2
-        if (!(next > lo && next < hi))
-          return { cost: hi, iterations: i + 1, exhausted: false }
+        if (!(next > lo && next < hi)) return { cost: hi, iterations: i + 1, exhausted: false }
         const nextValue = residual(next)
-        if (
-          Math.abs(next - cost) <= 1e-15 * Math.abs(next) &&
-          Math.abs(nextValue) <= noise(next)
-        )
+        if (Math.abs(next - cost) <= 1e-15 * Math.abs(next) && Math.abs(nextValue) <= noise(next))
           return { cost: next, iterations: i + 1, exhausted: false }
         cost = next
         value = nextValue
@@ -347,11 +315,7 @@ describe('CPMM Calculations', () => {
     }
 
     // Fixed general-p loop, copied with return-value instrumentation only.
-    const fixedCost = (
-      state: CpmmState,
-      shares: number,
-      outcome: 'YES' | 'NO'
-    ) => {
+    const fixedCost = (state: CpmmState, shares: number, outcome: 'YES' | 'NO') => {
       const { YES: y, NO: n } = state.pool
       if (shares === 0) return { cost: 0, iterations: 0, exhausted: false }
       const { p } = state
@@ -360,10 +324,8 @@ describe('CPMM Calculations', () => {
       let hi = shares > 0 ? shares : 0
       if (!(hi > lo)) return { cost: hi, iterations: 0, exhausted: false }
       const h = (a: number) =>
-        pOwn * Math.log1p((a - shares) / own) +
-        (1 - pOwn) * Math.log1p(a / other)
-      const slope = (a: number) =>
-        pOwn / (own + a - shares) + (1 - pOwn) / (other + a)
+        pOwn * Math.log1p((a - shares) / own) + (1 - pOwn) * Math.log1p(a / other)
+      const slope = (a: number) => pOwn / (own + a - shares) + (1 - pOwn) / (other + a)
       const price = (pOwn * other) / ((1 - pOwn) * own + pOwn * other)
       let cost = shares * price
       if (!(cost > lo && cost < hi)) cost = lo + (hi - lo) / 2
@@ -382,20 +344,13 @@ describe('CPMM Calculations', () => {
         const derivative = slope(cost)
         let next = value === -Infinity ? NaN : cost - value / derivative
         const nudged = next === cost && Number.isFinite(derivative)
-        if (nudged)
-          next = cost + (value < 0 ? 1 : -1) * Math.abs(cost) * Number.EPSILON
+        if (nudged) next = cost + (value < 0 ? 1 : -1) * Math.abs(cost) * Number.EPSILON
         if (!(next > lo && next < hi)) next = lo + (hi - lo) / 2
-        if (!(next > lo && next < hi))
-          return { cost: hi, iterations: i + 1, exhausted: false }
+        if (!(next > lo && next < hi)) return { cost: hi, iterations: i + 1, exhausted: false }
         let nextValue = residual(next)
-        if (
-          nudged &&
-          nextValue < 0 === value < 0 &&
-          !(Math.abs(nextValue) <= noise(next))
-        ) {
+        if (nudged && nextValue < 0 === value < 0 && !(Math.abs(nextValue) <= noise(next))) {
           next = lo + (hi - lo) / 2
-          if (!(next > lo && next < hi))
-            return { cost: hi, iterations: i + 1, exhausted: false }
+          if (!(next > lo && next < hi)) return { cost: hi, iterations: i + 1, exhausted: false }
           nextValue = residual(next)
         }
         if (
@@ -419,10 +374,7 @@ describe('CPMM Calculations', () => {
       return aBits > bBits ? aBits - bBits : bBits - aBits
     }
 
-    const ulpsFromBracket = (
-      cost: number,
-      { lo, hi }: { lo: number; hi: number }
-    ) => {
+    const ulpsFromBracket = (cost: number, { lo, hi }: { lo: number; hi: number }) => {
       const fromLo = ulpsBetweenPositive(cost, lo)
       const fromHi = ulpsBetweenPositive(cost, hi)
       return fromLo < fromHi ? fromLo : fromHi
@@ -435,11 +387,7 @@ describe('CPMM Calculations', () => {
         collectedFees: noFees,
       }
       for (const shares of [1e-22, 1e-322]) {
-        const amount = calculateCpmmAmountToBuySharesFixedP(
-          state,
-          shares,
-          'YES'
-        )
+        const amount = calculateCpmmAmountToBuySharesFixedP(state, shares, 'YES')
         expect(amount).toBeGreaterThanOrEqual(0)
         expect(amount).toBeLessThan(1e-12)
       }
@@ -460,9 +408,7 @@ describe('CPMM Calculations', () => {
         )
         // The shares that amount buys, in log1p form: exact to a few ulps of
         // the shares themselves.
-        const exact =
-          amount -
-          pool.YES * Math.expm1(((p - 1) / p) * Math.log1p(amount / pool.NO))
+        const exact = amount - pool.YES * Math.expm1(((p - 1) / p) * Math.log1p(amount / pool.NO))
         expect(Math.abs(exact - shares)).toBeLessThan(1e-12 * Math.abs(shares))
         // The trade itself goes through the forward map, which rounds to a few
         // ulps of the 22,892 side: up to 5 here, depending on Node's `**`.
@@ -511,9 +457,7 @@ describe('CPMM Calculations', () => {
       ]
       for (const { pool, p, shares, outcome, cost } of cases) {
         const state: CpmmState = { pool, p, collectedFees: noFees }
-        expect(
-          calculateCpmmAmountToBuySharesFixedP(state, shares, outcome)
-        ).toBeCloseTo(cost, 6)
+        expect(calculateCpmmAmountToBuySharesFixedP(state, shares, outcome)).toBeCloseTo(cost, 6)
       }
     })
 
@@ -531,11 +475,7 @@ describe('CPMM Calculations', () => {
             for (const amount of amounts) {
               const shares = calculateCpmmShares(pool, p, amount, outcome)
               const state: CpmmState = { pool, p, collectedFees: noFees }
-              const recovered = calculateCpmmAmountToBuySharesFixedP(
-                state,
-                shares,
-                outcome
-              )
+              const recovered = calculateCpmmAmountToBuySharesFixedP(state, shares, outcome)
               expect(recovered).toBeCloseTo(amount, 4)
             }
     })
@@ -557,16 +497,13 @@ describe('CPMM Calculations', () => {
       // The invariant holds across the trade to within rounding of its terms:
       // the root, not a point short of it.
       const { YES, NO } = state.pool
-      const h =
-        (1 - state.p) * Math.log1p((cost - shares) / NO) +
-        state.p * Math.log1p(cost / YES)
+      const h = (1 - state.p) * Math.log1p((cost - shares) / NO) + state.p * Math.log1p(cost / YES)
       expect(Math.abs(h)).toBeLessThan(1e-3)
       // And no float nearer the low end does as well: the cost is the least
       // that covers the shares, as a bracket closed to adjacent floats gives.
       const lower = cost - Math.abs(cost) * Number.EPSILON * 4
       expect(
-        (1 - state.p) * Math.log1p((lower - shares) / NO) +
-          state.p * Math.log1p(lower / YES)
+        (1 - state.p) * Math.log1p((lower - shares) / NO) + state.p * Math.log1p(lower / YES)
       ).toBeLessThan(0)
     })
 
@@ -583,27 +520,18 @@ describe('CPMM Calculations', () => {
         shares: 536870912,
         outcome: 'NO' as const,
       },
-    ])(
-      'bisects an infinite Newton slope for $outcome',
-      ({ pool, p, shares, outcome }) => {
-        const state: CpmmState = { pool, p, collectedFees: noFees }
-        const cost = calculateCpmmAmountToBuySharesFixedP(
-          state,
-          shares,
-          outcome
-        )
-        const bracket = bisectCost(state, shares, outcome)
-        expect(ulpsBetweenPositive(bracket.lo, bracket.hi)).toBe(1n)
-        expect(ulpsFromBracket(cost, bracket)).toBeLessThanOrEqual(4n)
-        expect(
-          ulpsBetweenPositive(cost, baseCost(state, shares, outcome).cost)
-        ).toBeLessThanOrEqual(4n)
-        expect(fixedCost(state, shares, outcome).cost).toBe(cost)
-        expect(
-          Math.abs(calculateCpmmShares(pool, p, cost, outcome) / shares - 1)
-        ).toBeLessThan(1e-6)
-      }
-    )
+    ])('bisects an infinite Newton slope for $outcome', ({ pool, p, shares, outcome }) => {
+      const state: CpmmState = { pool, p, collectedFees: noFees }
+      const cost = calculateCpmmAmountToBuySharesFixedP(state, shares, outcome)
+      const bracket = bisectCost(state, shares, outcome)
+      expect(ulpsBetweenPositive(bracket.lo, bracket.hi)).toBe(1n)
+      expect(ulpsFromBracket(cost, bracket)).toBeLessThanOrEqual(4n)
+      expect(ulpsBetweenPositive(cost, baseCost(state, shares, outcome).cost)).toBeLessThanOrEqual(
+        4n
+      )
+      expect(fixedCost(state, shares, outcome).cost).toBe(cost)
+      expect(Math.abs(calculateCpmmShares(pool, p, cost, outcome) / shares - 1)).toBeLessThan(1e-6)
+    })
 
     it.each(['YES', 'NO'] as const)(
       'closes the bracket at the 1024-share rounding boundary for %s',
@@ -616,41 +544,26 @@ describe('CPMM Calculations', () => {
         const targetStart = (3 * ulp) / 8
         // Invert shares * price to place the start strictly between ulp/4 and
         // ulp/2: h is finite here, but own + cost - shares rounds to zero.
-        const other =
-          (targetStart * (1 - pOwn) * own) / (pOwn * (shares - targetStart))
+        const other = (targetStart * (1 - pOwn) * own) / (pOwn * (shares - targetStart))
         const state: CpmmState = {
-          pool:
-            outcome === 'YES'
-              ? { YES: own, NO: other }
-              : { YES: other, NO: own },
+          pool: outcome === 'YES' ? { YES: own, NO: other } : { YES: other, NO: own },
           p,
           collectedFees: noFees,
         }
-        const start =
-          shares * ((pOwn * other) / ((1 - pOwn) * own + pOwn * other))
+        const start = shares * ((pOwn * other) / ((1 - pOwn) * own + pOwn * other))
         expect(start).toBeGreaterThan(ulp / 4)
         expect(start).toBeLessThan(ulp / 2)
         const previous = prefixCost(state, shares, outcome)
         expect(previous.iterations).toBe(100)
         expect(previous.exhausted).toBe(true)
-        expect(
-          Math.abs(residualFor(state, shares, outcome)(previous.cost))
-        ).toBeGreaterThan(1e-3)
-        const cost = calculateCpmmAmountToBuySharesFixedP(
-          state,
-          shares,
-          outcome
-        )
-        expect(
-          ulpsFromBracket(cost, bisectCost(state, shares, outcome))
-        ).toBeLessThanOrEqual(4n)
+        expect(Math.abs(residualFor(state, shares, outcome)(previous.cost))).toBeGreaterThan(1e-3)
+        const cost = calculateCpmmAmountToBuySharesFixedP(state, shares, outcome)
+        expect(ulpsFromBracket(cost, bisectCost(state, shares, outcome))).toBeLessThanOrEqual(4n)
         const fixed = fixedCost(state, shares, outcome)
         expect(fixed.cost).toBe(cost)
         expect(fixed.iterations).toBeLessThan(100)
         expect(
-          Math.abs(
-            calculateCpmmShares(state.pool, state.p, cost, outcome) / shares - 1
-          )
+          Math.abs(calculateCpmmShares(state.pool, state.p, cost, outcome) / shares - 1)
         ).toBeLessThan(1e-6)
       }
     )
@@ -663,18 +576,16 @@ describe('CPMM Calculations', () => {
       }
       const shares = 536870912
       const cost = calculateCpmmAmountToBuySharesFixedP(state, shares, 'YES')
-      expect(
-        ulpsFromBracket(cost, bisectCost(state, shares, 'YES'))
-      ).toBeLessThanOrEqual(4n)
+      expect(ulpsFromBracket(cost, bisectCost(state, shares, 'YES'))).toBeLessThanOrEqual(4n)
       const previous = prefixCost(state, shares, 'YES')
       const fixed = fixedCost(state, shares, 'YES')
       expect(previous.iterations).toBe(100)
       expect(previous.exhausted).toBe(true)
       expect(fixed.cost).toBe(cost)
       expect(fixed.iterations).toBeLessThan(100)
-      expect(
-        calculateCpmmShares(state.pool, state.p, cost, 'YES')
-      ).toBeGreaterThanOrEqual(shares * (1 - 1e-9))
+      expect(calculateCpmmShares(state.pool, state.p, cost, 'YES')).toBeGreaterThanOrEqual(
+        shares * (1 - 1e-9)
+      )
     })
 
     it('is never further from the root than before, and at it wherever it converges, across random states', () => {
@@ -698,18 +609,10 @@ describe('CPMM Calculations', () => {
       let maxFixedIterations = 0
       let maxBisectionUlps = 0n
       const failures: object[] = []
-      const check = (
-        state: CpmmState,
-        shares: number,
-        outcome: 'YES' | 'NO'
-      ) => {
+      const check = (state: CpmmState, shares: number, outcome: 'YES' | 'NO') => {
         checked++
         const residual = residualFor(state, shares, outcome)
-        const cost = calculateCpmmAmountToBuySharesFixedP(
-          state,
-          shares,
-          outcome
-        )
+        const cost = calculateCpmmAmountToBuySharesFixedP(state, shares, outcome)
         const previous = prefixCost(state, shares, outcome)
         const fixed = fixedCost(state, shares, outcome)
         const bracket = bisectCost(state, shares, outcome)
@@ -770,8 +673,7 @@ describe('CPMM Calculations', () => {
         const pool = { YES: logUniform(), NO: logUniform() }
         for (const p of ps)
           for (const outcome of ['YES', 'NO'] as const) {
-            const shares =
-              10 ** (-16 + random() * (Math.log10(pool[outcome]) + 16))
+            const shares = 10 ** (-16 + random() * (Math.log10(pool[outcome]) + 16))
             check({ pool, p, collectedFees: noFees }, shares, outcome)
           }
       }
@@ -782,10 +684,7 @@ describe('CPMM Calculations', () => {
         const other = logUniform()
         for (const p of ps)
           for (const outcome of ['YES', 'NO'] as const) {
-            const pool =
-              outcome === 'YES'
-                ? { YES: own, NO: other }
-                : { YES: other, NO: own }
+            const pool = outcome === 'YES' ? { YES: own, NO: other } : { YES: other, NO: own }
             check({ pool, p, collectedFees: noFees }, own, outcome)
           }
       }
@@ -803,8 +702,7 @@ describe('CPMM Calculations', () => {
         maxBisectionUlpDistance: maxBisectionUlps.toString(),
       })
       const byKind: { [kind: string]: number } = {}
-      for (const f of failures as { kind: string }[])
-        byKind[f.kind] = (byKind[f.kind] ?? 0) + 1
+      for (const f of failures as { kind: string }[]) byKind[f.kind] = (byKind[f.kind] ?? 0) + 1
       if (failures.length)
         console.log(
           'CPMM solver scan failures',
@@ -818,15 +716,8 @@ describe('CPMM Calculations', () => {
       const pool = { YES: 120, NO: 80 }
       const shares = 25
       const state: CpmmState = { pool, p: 0.5, collectedFees: noFees }
-      const closed =
-        (shares -
-          120 -
-          80 +
-          Math.sqrt(4 * 80 * shares + (120 + 80 - shares) ** 2)) /
-        2
-      expect(
-        calculateCpmmAmountToBuySharesFixedP(state, shares, 'YES')
-      ).toBeCloseTo(closed, 10)
+      const closed = (shares - 120 - 80 + Math.sqrt(4 * 80 * shares + (120 + 80 - shares) ** 2)) / 2
+      expect(calculateCpmmAmountToBuySharesFixedP(state, shares, 'YES')).toBeCloseTo(closed, 10)
     })
   })
 })
@@ -840,13 +731,10 @@ describe('CPMM Calculations', () => {
 // skewed pool. At p = 0.5 v2 reduces to the v1 fixed-p add (the regression anchor).
 describe('cpmm-multi-2 lossless liquidity add (addCpmmMultiLiquidityAnswersSumToOneV2)', () => {
   const market = (ps: number[], L = 100) =>
-    Object.fromEntries(
-      ps.map((p, i) => [`a${i}`, { pool: { YES: L, NO: L }, p }])
-    )
+    Object.fromEntries(ps.map((p, i) => [`a${i}`, { pool: { YES: L, NO: L }, p }]))
 
-  const probsOf = (byId: {
-    [id: string]: { pool: { YES: number; NO: number }; p: number }
-  }) => mapValues(byId, ({ pool, p }) => getCpmmProbability(pool, p))
+  const probsOf = (byId: { [id: string]: { pool: { YES: number; NO: number }; p: number } }) =>
+    mapValues(byId, ({ pool, p }) => getCpmmProbability(pool, p))
 
   it('preserves every answer probability and Σ prob = 1 (lossless), deepening each pool', () => {
     for (const ps of [
@@ -890,16 +778,10 @@ describe('cpmm-multi-2 lossless liquidity add (addCpmmMultiLiquidityAnswersSumTo
     // v1 holds prob by topping up the deep side and DISCARDING the shallow side's excess
     expect(v1.sharesThrownAway.YES).toBeGreaterThan(0)
     // v2 injects the full amount into both reserves and floats p instead — nothing thrown away
-    const v2 = addCpmmMultiLiquidityAnswersSumToOneV2(
-      { only: { pool: skewed, p: 0.5 } },
-      50
-    ).only
+    const v2 = addCpmmMultiLiquidityAnswersSumToOneV2({ only: { pool: skewed, p: 0.5 } }, 50).only
     expect(v2.pool.YES).toBeCloseTo(skewed.YES + 50, 8)
     expect(v2.pool.NO).toBeCloseTo(skewed.NO + 50, 8)
-    expect(getCpmmProbability(v2.pool, v2.p)).toBeCloseTo(
-      getCpmmProbability(skewed, 0.5),
-      10
-    )
+    expect(getCpmmProbability(v2.pool, v2.p)).toBeCloseTo(getCpmmProbability(skewed, 0.5), 10)
   })
 
   // GP17 — the whole-market add follows the √variance CREATION shape (not a flat equal-split):
@@ -912,10 +794,7 @@ describe('cpmm-multi-2 lossless liquidity add (addCpmmMultiLiquidityAnswersSumTo
     const q = [0.55, 0.25, 0.12, 0.08]
     const created = cpmmMulti2SumToOnePools(q, 1000)
     const before = Object.fromEntries(
-      created.map((c, i) => [
-        `a${i}`,
-        { pool: { YES: c.poolYes, NO: c.poolNo }, p: c.p },
-      ])
+      created.map((c, i) => [`a${i}`, { pool: { YES: c.poolYes, NO: c.poolNo }, p: c.p }])
     )
     const after = addCpmmMultiLiquidityAnswersSumToOneV2(before, 500)
     const dk = Object.keys(before).map((id) => after[id].liquidity)
@@ -935,10 +814,7 @@ describe('cpmm-multi-2 lossless liquidity add (addCpmmMultiLiquidityAnswersSumTo
     const D = 500
     const base = cpmmMulti2SumToOnePools(q, A)
     const before = Object.fromEntries(
-      base.map((c, i) => [
-        `a${i}`,
-        { pool: { YES: c.poolYes, NO: c.poolNo }, p: c.p },
-      ])
+      base.map((c, i) => [`a${i}`, { pool: { YES: c.poolYes, NO: c.poolNo }, p: c.p }])
     )
     const after = addCpmmMultiLiquidityAnswersSumToOneV2(before, D)
     const created = cpmmMulti2SumToOnePools(q, A + D)
@@ -952,13 +828,10 @@ describe('cpmm-multi-2 lossless liquidity add (addCpmmMultiLiquidityAnswersSumTo
 
 describe('cpmm-multi-2 lossless liquidity add — INDEPENDENT / "Set" (addCpmmMultiLiquidityToAnswersIndependentlyV2)', () => {
   const market = (ps: number[], L = 100) =>
-    Object.fromEntries(
-      ps.map((p, i) => [`a${i}`, { pool: { YES: L, NO: L }, p }])
-    )
+    Object.fromEntries(ps.map((p, i) => [`a${i}`, { pool: { YES: L, NO: L }, p }]))
 
-  const probsOf = (byId: {
-    [id: string]: { pool: { YES: number; NO: number }; p: number }
-  }) => mapValues(byId, ({ pool, p }) => getCpmmProbability(pool, p))
+  const probsOf = (byId: { [id: string]: { pool: { YES: number; NO: number }; p: number } }) =>
+    mapValues(byId, ({ pool, p }) => getCpmmProbability(pool, p))
 
   it('REGRESSION: a balanced Set answer with p != 0.5 keeps prob == p (NOT clobbered to 0.5)', () => {
     // The bug: the lossy fixed-p path recomputed prob as getCpmmProbability(newPool, 0.5) on the
@@ -966,10 +839,7 @@ describe('cpmm-multi-2 lossless liquidity add — INDEPENDENT / "Set" (addCpmmMu
     // must preserve prob == p exactly.
     for (const p of [0.6, 0.75, 0.9, 0.1, 0.5]) {
       const before = { only: { pool: { YES: 100, NO: 100 }, p } }
-      const after = addCpmmMultiLiquidityToAnswersIndependentlyV2(
-        before,
-        40
-      ).only
+      const after = addCpmmMultiLiquidityToAnswersIndependentlyV2(before, 40).only
       expect(getCpmmProbability(after.pool, after.p)).toBeCloseTo(p, 10)
       // both reserves deepened, k added, nothing discarded
       expect(after.pool.YES).toBeGreaterThan(100)
@@ -1034,9 +904,9 @@ describe('degenerate pool states', () => {
   })
 
   it('fails on a NaN p the way it always has, for the diagnostics keyed on it', () => {
-    expect(() =>
-      calculateCpmmAmountToBuySharesFixedP(state(NaN), 10, 'YES')
-    ).toThrow(CPMM_ARBITRAGE_ERROR_PREFIX + 'NaN')
+    expect(() => calculateCpmmAmountToBuySharesFixedP(state(NaN), 10, 'YES')).toThrow(
+      CPMM_ARBITRAGE_ERROR_PREFIX + 'NaN'
+    )
   })
 
   it('deepens an answer only inside the 1%-99% band', () => {
@@ -1125,8 +995,7 @@ describe('pricing at extreme states', () => {
     }
     const { newPool } = calculateCpmmPurchase(state, 411.6, 'NO', true)
     expect(isDrainedPool(newPool)).toBe(false)
-    const exact =
-      15.3499 * Math.exp(-(0.9547 / (1 - 0.9547)) * Math.log1p(411.6 / 30.1711))
+    const exact = 15.3499 * Math.exp(-(0.9547 / (1 - 0.9547)) * Math.log1p(411.6 / 30.1711))
     expect(newPool.NO / exact).toBeCloseTo(1, 12)
   })
 
@@ -1168,13 +1037,7 @@ describe('pricing at extreme states', () => {
       collectedFees: noFees,
     }
     const shares = 0.0455886479608074
-    const { takers, saleValue, cpmmState } = calculateCpmmSale(
-      state,
-      shares,
-      'YES',
-      [],
-      {}
-    )
+    const { takers, saleValue, cpmmState } = calculateCpmmSale(state, shares, 'YES', [], {})
     const sold = -sum(takers.map((t) => t.shares))
     expect(sold / shares).toBeCloseTo(1, 12)
     // No more than a mana a share.

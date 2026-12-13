@@ -2,11 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 import { DAY_MS, HOUR_MS } from 'common/util/time'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import { updateCreatorMetricsCore } from './update-creator-metrics-core'
 
 vi.mock('shared/supabase/init', async (importOriginal) => ({
@@ -29,8 +25,7 @@ describeSqlite('creator metrics SQL', () => {
   beforeEach(() => {
     t = testDatabase()
     vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
-    for (const id of ['alice', 'u1', 'u2'])
-      t.insert('users', { id, username: id, data: {} })
+    for (const id of ['alice', 'u1', 'u2']) t.insert('users', { id, username: id, data: {} })
   })
 
   it("records a creator's totals and counts each trader once per period", async () => {
@@ -76,9 +71,7 @@ describeSqlite('creator metrics SQL', () => {
         fees_earned: 1.5,
       },
     ])
-    const [alice] = t.query<{ data: string }>(
-      `select data from users where id = 'alice'`
-    )
+    const [alice] = t.query<{ data: string }>(`select data from users where id = 'alice'`)
     expect(JSON.parse(alice.data).creatorTraders).toEqual({
       daily: 1,
       weekly: 2,

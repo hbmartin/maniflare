@@ -17,10 +17,7 @@ import {
   getSearchRequestDebounceMs,
   shouldRetryStaleSearchRequest,
 } from 'common/search-request-coordination'
-import type {
-  SearchAdditionalFilter,
-  SearchParams,
-} from 'web/components/search'
+import type { SearchAdditionalFilter, SearchParams } from 'web/components/search/search-filters'
 import { useDebouncedEffect } from 'web/hooks/use-debounced-effect'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { api, searchGroups } from 'web/lib/api/api'
@@ -99,11 +96,7 @@ export function useSearchResults(props: {
     return true
   })
   // Enqueue the live refresh before checking pending work on visibility.
-  useBrowseRefresh(
-    !!props.enableLiveRefresh && isReady && live,
-    visible,
-    refreshBrowseResults
-  )
+  useBrowseRefresh(!!props.enableLiveRefresh && isReady && live, visible, refreshBrowseResults)
 
   const querySearchResults = useEvent(
     async (kind: RequestKind, withUsersAndTopics = kind === 'search') => {
@@ -128,8 +121,7 @@ export function useSearchResults(props: {
       const controller = new AbortController()
       active.current = controller
       const requestGeneration = generation.current
-      const includePeopleAndTopics =
-        withUsersAndTopics && props.includeUsersAndTopics
+      const includePeopleAndTopics = withUsersAndTopics && props.includeUsersAndTopics
       if (kind === 'search') failedGeneration.current = undefined
       if (failure) setLoading(true)
       const loadingTimer =
@@ -139,16 +131,7 @@ export function useSearchResults(props: {
             }, 500)
           : undefined
 
-      const {
-        q: term,
-        s: sort,
-        f: filter,
-        ct: contractType,
-        tf,
-        gids,
-        li,
-        hb,
-      } = searchParams
+      const { q: term, s: sort, f: filter, ct: contractType, tf, gids, li, hb } = searchParams
       const previous = kind === 'more' ? state.contracts : undefined
       const loaded = kind === 'refresh' && live ? state.contracts : undefined
       const params: APIParams<'search-markets-full'> = {
@@ -168,9 +151,7 @@ export function useSearchResults(props: {
           loaded?.length
             ? fetchLoadedWindow(params, loaded, controller.signal)
             : fetchMarketWindow(params, previous, controller.signal),
-          includePeopleAndTopics
-            ? searchUsers(term, USERS_PER_PAGE)
-            : undefined,
+          includePeopleAndTopics ? searchUsers(term, USERS_PER_PAGE) : undefined,
           includePeopleAndTopics
             ? searchGroups({ term, limit: TOPICS_PER_PAGE, type: 'lite' })
             : undefined,
@@ -186,9 +167,7 @@ export function useSearchResults(props: {
         if (
           kind === 'refresh' &&
           (page.contracts.length !== state.contracts?.length ||
-            page.contracts.some(
-              (contract, i) => contract.id !== state.contracts?.[i]?.id
-            ))
+            page.contracts.some((contract, i) => contract.id !== state.contracts?.[i]?.id))
         ) {
           props.beforeRefreshCommit?.()
           setRefreshRevision((revision) => revision + 1)
@@ -196,19 +175,13 @@ export function useSearchResults(props: {
         setState({
           key,
           query: term,
-          contracts: previous
-            ? [...previous, ...page.contracts]
-            : page.contracts,
-          users: includePeopleAndTopics
-            ? users
-            : hasCurrentResults
-            ? state.users
-            : undefined,
+          contracts: previous ? [...previous, ...page.contracts] : page.contracts,
+          users: includePeopleAndTopics ? users : hasCurrentResults ? state.users : undefined,
           topics: includePeopleAndTopics
             ? topics?.lite
             : hasCurrentResults
-            ? state.topics
-            : undefined,
+              ? state.topics
+              : undefined,
           shouldLoadMore: page.shouldLoadMore,
         })
         completedInThisMount.current = true
@@ -247,13 +220,7 @@ export function useSearchResults(props: {
   useSafeLayoutEffect(invalidate, [key, isReady, invalidate])
 
   const runBrowseRefresh = useEvent(() => {
-    if (
-      !isReady ||
-      document.hidden ||
-      active.current ||
-      !refreshPending.current
-    )
-      return
+    if (!isReady || document.hidden || active.current || !refreshPending.current) return
     if (hasCurrentResults) {
       // Outside the live view, the results start again from the top.
       void querySearchResults(live ? 'refresh' : 'search', false)
@@ -306,8 +273,7 @@ export function useSearchResults(props: {
     refreshError: failure === 'refresh',
     refreshRevision,
     retrySearch: () => querySearchResults(failure ?? 'search'),
-    shouldLoadMore:
-      !searchError && (!hasCurrentResults || state.shouldLoadMore),
+    shouldLoadMore: !searchError && (!hasCurrentResults || state.shouldLoadMore),
     loadMoreContracts: () => querySearchResults('more'),
     refreshContracts: () => querySearchResults('search', false),
     refreshBrowseResults,
@@ -320,10 +286,8 @@ async function fetchMarketWindow(
   signal: AbortSignal
 ) {
   const count = CONTRACTS_PER_SEARCH_PAGE
-  const endpoint =
-    params.topicSlug === 'recent' ? 'recent-markets' : 'search-markets-full'
-  const useCursor =
-    params.sort === 'newest' && (endpoint !== 'recent-markets' || !!params.term)
+  const endpoint = params.topicSlug === 'recent' ? 'recent-markets' : 'search-markets-full'
+  const useCursor = params.sort === 'newest' && (endpoint !== 'recent-markets' || !!params.term)
   const contracts: FullMarketSearchResult[] = []
   let offset = previous?.length ?? 0
   let last = previous?.at(-1)
@@ -334,16 +298,11 @@ async function fetchMarketWindow(
       useCursor && last
         ? { offset: 0, beforeTime: last.createdTime, beforeId: last.id }
         : { offset }
-    const page = await api(
-      endpoint,
-      { ...params, ...pagination, limit },
-      { signal }
-    )
+    const page = await api(endpoint, { ...params, ...pagination, limit }, { signal })
     contracts.push(...page)
     offset += page.length
     last = page.at(-1)
-    shouldLoadMore =
-      page.length === limit && (useCursor || offset <= MAX_MARKET_SEARCH_OFFSET)
+    shouldLoadMore = page.length === limit && (useCursor || offset <= MAX_MARKET_SEARCH_OFFSET)
   }
   return { contracts, shouldLoadMore }
 }
@@ -376,11 +335,7 @@ async function fetchLoadedWindow(
     const pagination = cursor
       ? { offset: 0, beforeTime: cursor.createdTime, beforeId: cursor.id }
       : { offset: 0 }
-    const page = await api(
-      'search-markets-full',
-      { ...params, ...pagination, limit },
-      { signal }
-    )
+    const page = await api('search-markets-full', { ...params, ...pagination, limit }, { signal })
     const past = page.findIndex((contract) => !inWindow(contract))
     if (past >= 0)
       return {

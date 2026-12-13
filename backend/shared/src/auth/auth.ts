@@ -17,12 +17,7 @@ import { createDb } from 'shared/db/decode'
 import type { Env } from 'shared/runtime/env'
 import { deliverSignInCode } from './delivery'
 import { invitationSignIn } from './invitation-sign-in'
-import {
-  invitationFor,
-  isDeactivated,
-  normalizeEmail,
-  signInEligibility,
-} from './membership'
+import { invitationFor, isDeactivated, normalizeEmail, signInEligibility } from './membership'
 import { authPlugins, baseAuthOptions } from './options'
 
 export type Auth = ReturnType<typeof createAuth>
@@ -75,8 +70,7 @@ export function createAuth(
           before: createAuthMiddleware(async (ctx) => {
             const { headers } = ctx
             if (
-              (ctx.path !== '/sign-in/email-otp' &&
-                ctx.path !== INVITATION_SIGN_IN_PATH) ||
+              (ctx.path !== '/sign-in/email-otp' && ctx.path !== INVITATION_SIGN_IN_PATH) ||
               headers?.get(AUTOMATIC_SIGN_IN_HEADER) !== '1'
             )
               return
@@ -94,10 +88,7 @@ export function createAuth(
               returnHeaders: false,
               returnStatus: false,
             })
-            if (
-              session &&
-              normalizeEmail(session.user.email) !== normalizeEmail(email)
-            )
+            if (session && normalizeEmail(session.user.email) !== normalizeEmail(email))
               throw APIError.from('CONFLICT', {
                 code: SIGN_IN_CONFIRMATION_REQUIRED,
                 message: 'Confirm before switching accounts.',

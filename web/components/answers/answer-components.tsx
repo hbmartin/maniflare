@@ -1,21 +1,15 @@
-import { ChatIcon } from '@heroicons/react/outline'
 import { SparklesIcon } from '@heroicons/react/solid'
 import { animated } from '@react-spring/web'
 import clsx from 'clsx'
 import { Answer } from 'common/answer'
 import { getAnswerProbability } from 'common/calculate'
-import {
-  CPMMMultiContract,
-  MultiContract,
-  resolution,
-  tradingAllowed,
-} from 'common/contract'
+import { CPMMMultiContract, MultiContract, resolution, tradingAllowed } from 'common/contract'
 import { getVersusAnswers } from 'common/versus'
-import { TRADE_TERM } from 'common/envs/constants'
+
 import { User } from 'common/user'
 import { formatPercent } from 'common/util/format'
 import { HOUR_MS } from 'common/util/time'
-import { capitalize } from 'lodash'
+
 import { ReactNode, useEffect, useState } from 'react'
 import { useAnimatedNumber } from 'web/hooks/use-animated-number'
 import { useUser } from 'web/hooks/use-user'
@@ -27,7 +21,7 @@ import { SellSharesModal } from '../bet/sell-row'
 import { TradeDialog } from '../bet/trade-ticket'
 import { Button } from '../buttons/button'
 import { Col } from '../layout/col'
-import { Modal, MODAL_CLASS, SCROLLABLE_MODAL_CLASS } from '../layout/modal'
+
 import { Row } from '../layout/row'
 import {
   BinaryOutcomeLabel,
@@ -40,11 +34,11 @@ import { UserHovercard } from '../user/user-hovercard'
 import { Avatar, EmptyAvatar } from '../widgets/avatar'
 import { Linkify } from '../widgets/linkify'
 import { Tooltip } from '../widgets/tooltip'
-import { AnswerCpmmBetPanel } from './answer-bet-panel'
+
 import { useSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
 import { ContractMetric } from 'common/contract-metric'
 import { floatingEqual } from 'common/util/math'
-import { getAnswerColor } from '../charts/contract/choice'
+import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 
 export const AnswerBar = (props: {
   color: string // 6 digit hex
@@ -82,7 +76,7 @@ export const AnswerBar = (props: {
       <div
         className={clsx(
           'absolute bottom-0 left-0 right-0 h-full rounded opacity-70 transition-all group-hover:opacity-100',
-          hideBar ? 'bg-ink-200' : props.barColor ?? 'bg-canvas-50'
+          hideBar ? 'bg-ink-200' : (props.barColor ?? 'bg-canvas-50')
         )}
       >
         {/* bar outline if resolved */}
@@ -127,9 +121,7 @@ export const CreatorAndAnswerLabel = (props: {
   text: string
   createdTime: number
   truncate?: 'short' | 'long' | 'none' //  | medium (30)
-  creator?:
-    | { name: string; username: string; avatarUrl?: string; id: string }
-    | false
+  creator?: { name: string; username: string; avatarUrl?: string; id: string } | false
   className?: string
 }) => {
   const { text, createdTime, truncate = 'none', creator, className } = props
@@ -137,9 +129,7 @@ export const CreatorAndAnswerLabel = (props: {
   const ELLIPSES_LENGTH = 3
   const maxLength = { short: 20, long: 75, none: undefined }[truncate]
   const truncated =
-    maxLength && text.length > maxLength + ELLIPSES_LENGTH
-      ? text.slice(0, maxLength) + '...'
-      : text
+    maxLength && text.length > maxLength + ELLIPSES_LENGTH ? text.slice(0, maxLength) + '...' : text
 
   const answerTextTooltip = truncated === text ? false : text
 
@@ -168,48 +158,6 @@ export const CreatorAndAnswerLabel = (props: {
     </Tooltip>
   )
 }
-export const AnswerLabel = (props: {
-  text: string
-  className?: string
-  truncate?: 'short' | 'long' | 'none' //  | medium (30)
-}) => {
-  const { text, truncate = 'none', className } = props
-
-  const ELLIPSES_LENGTH = 3
-  const maxLength = { short: 20, long: 75, none: undefined }[truncate]
-  const truncated =
-    maxLength && text.length > maxLength + ELLIPSES_LENGTH
-      ? text.slice(0, maxLength) + '...'
-      : text
-
-  const answerTextTooltip = truncated === text ? false : text
-
-  return (
-    <Tooltip text={answerTextTooltip}>
-      <Linkify
-        text={truncated}
-        className={clsx('[&_a]:text-primary-800', className)}
-      />
-    </Tooltip>
-  )
-}
-
-export const AddComment = (props: { onClick: () => void }) => {
-  const { onClick } = props
-  return (
-    <Button
-      onClick={(e) => {
-        e.stopPropagation()
-        onClick()
-      }}
-      color="gray-outline"
-      size={'2xs'}
-    >
-      <ChatIcon className="mr-1 h-5 w-5" />
-      Comment
-    </Button>
-  )
-}
 
 // The answer buttons open a trade ticket in place. With nobody signed in, the
 // press opens sign-in.
@@ -231,47 +179,6 @@ export const onAnswerBetPress = (
   // that is still loading.
   if (user === null) goToSignIn()
 }
-
-export const MultiBettor = (props: {
-  answer: Answer
-  contract: CPMMMultiContract
-  buttonClassName?: string
-}) => {
-  const { answer, contract, buttonClassName } = props
-  const user = useUser()
-  const [outcome, setOutcome] = useState<'YES' | 'NO' | undefined>(undefined)
-
-  return (
-    <>
-      <Modal
-        open={outcome != undefined}
-        setOpen={(open) => setOutcome(open ? 'YES' : undefined)}
-        className={clsx(MODAL_CLASS, SCROLLABLE_MODAL_CLASS)}
-      >
-        <AnswerCpmmBetPanel
-          answer={answer}
-          contract={contract}
-          outcome={outcome}
-          closePanel={() => setOutcome(undefined)}
-          alwaysShowOutcomeSwitcher
-        />
-      </Modal>
-
-      <Button
-        size="2xs"
-        color="indigo-outline"
-        className={clsx('bg-primary-50', buttonClassName)}
-        onClick={(e) => {
-          e.stopPropagation()
-          onAnswerBetPress(contract, answer, 'YES', user)
-          setOutcome('YES')
-        }}
-      >
-        {capitalize(TRADE_TERM)}
-      </Button>
-    </>
-  )
-}
 const YesNoBetButtons = (props: {
   answer: Answer
   contract: CPMMMultiContract
@@ -281,9 +188,7 @@ const YesNoBetButtons = (props: {
   const { answer, contract, feedReason, fillColor } = props
   const user = useUser()
   const isCreatorBanned =
-    !!user &&
-    user.id === contract.creatorId &&
-    contract.creatorBannedFromBetting === true
+    !!user && user.id === contract.creatorId && contract.creatorBannedFromBetting === true
   // Kept after closing so the ticket doesn't flip sides while it fades out.
   const [outcome, setOutcome] = useState<'YES' | 'NO'>('YES')
   const [open, setOpen] = useState(false)
@@ -342,7 +247,7 @@ const YesNoBetButtons = (props: {
   )
 }
 
-export const MultiSeller = (props: {
+const MultiSeller = (props: {
   answer: Answer
   contract: MultiContract
   metric: ContractMetric
@@ -381,10 +286,7 @@ export const MultiSeller = (props: {
   )
 }
 
-export const BinaryMultiSellRow = (props: {
-  contract: CPMMMultiContract
-  answer: Answer
-}) => {
+const BinaryMultiSellRow = (props: { contract: CPMMMultiContract; answer: Answer }) => {
   const { contract, answer } = props
   const user = useUser()
   const metric = useSavedContractMetrics(contract, answer.id)
@@ -485,8 +387,7 @@ export const OpenProb = (props: {
   const { contract, answer, noNewIcon, size = 'md', className } = props
   const spring = useAnimatedNumber(getAnswerProbability(contract, answer.id))
   const cutoffTime = Date.now() - 6 * HOUR_MS
-  const isNew =
-    contract.createdTime < cutoffTime && answer.createdTime > cutoffTime
+  const isNew = contract.createdTime < cutoffTime && answer.createdTime > cutoffTime
   return (
     <Row className={'items-center'}>
       <span
@@ -506,29 +407,19 @@ export const OpenProb = (props: {
     </Row>
   )
 }
-export const ClosedProb = (props: {
-  prob: number
-  resolvedProb?: number
-  className?: string
-}) => {
+export const ClosedProb = (props: { prob: number; resolvedProb?: number; className?: string }) => {
   const { prob, resolvedProb: resolveProb, className } = props
   return (
     <>
       {!!resolveProb && (
-        <span
-          className={clsx(
-            'dark:text-ink-900 text-lg text-purple-500',
-            className
-          )}
-        >
+        <span className={clsx('dark:text-ink-900 text-lg text-purple-500', className)}>
           {Math.round(resolveProb * 100)}%
         </span>
       )}
       <span
         className={clsx(
           'text-ink-500 whitespace-nowrap text-lg',
-          resolveProb != undefined &&
-            'inline-block min-w-[40px] text-right line-through',
+          resolveProb != undefined && 'inline-block min-w-[40px] text-right line-through',
           className
         )}
       >
@@ -552,10 +443,10 @@ export const AnswerStatus = (props: {
   const prob = getAnswerProbability(contract, answer.id)
   const resolvedProb =
     answerResolution === 'MKT'
-      ? answer.resolutionProbability ?? answer.prob
+      ? (answer.resolutionProbability ?? answer.prob)
       : resolutions
-      ? (resolutions?.[answer.id] ?? 0) / 100
-      : undefined
+        ? (resolutions?.[answer.id] ?? 0) / 100
+        : undefined
 
   const isOpen = tradingAllowed(contract, answer)
 
@@ -564,9 +455,7 @@ export const AnswerStatus = (props: {
       <Row className={clsx('items-center gap-1.5 font-semibold', className)}>
         <div className={'text-ink-800 text-base'}>Resolved</div>
         {answerResolution === 'MKT' && answer.resolutionProbability ? (
-          <ProbPercentLabel
-            prob={answer.resolutionProbability ?? answer.prob}
-          />
+          <ProbPercentLabel prob={answer.resolutionProbability ?? answer.prob} />
         ) : (
           <BinaryOutcomeLabel outcome={answerResolution as resolution} />
         )}
@@ -574,12 +463,7 @@ export const AnswerStatus = (props: {
     )
   }
   return isOpen ? (
-    <OpenProb
-      className={className}
-      contract={contract}
-      answer={answer}
-      noNewIcon
-    />
+    <OpenProb className={className} contract={contract} answer={answer} noNewIcon />
   ) : (
     <ClosedProb className={className} prob={prob} resolvedProb={resolvedProb} />
   )
@@ -637,12 +521,7 @@ export function AnswerPosition(props: {
 
   return (
     <>
-      <Row
-        className={clsx(
-          className,
-          'text-ink-500 gap-1.5 whitespace-nowrap text-xs'
-        )}
-      >
+      <Row className={clsx(className, 'text-ink-500 gap-1.5 whitespace-nowrap text-xs')}>
         <Row className="gap-1">
           {canSell ? 'Payout' : won ? 'Paid out' : 'Held out for'}
           {position > 1e-7 ? (
@@ -685,12 +564,7 @@ export function AnswerPosition(props: {
         {canSell && (
           <>
             &middot;
-            <MultiSeller
-              answer={answer}
-              contract={contract}
-              metric={myMetric}
-              user={user}
-            />
+            <MultiSeller answer={answer} contract={contract} metric={myMetric} user={user} />
           </>
         )}
       </Row>

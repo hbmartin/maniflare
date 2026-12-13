@@ -15,25 +15,15 @@ import { buildArray } from 'common/util/array'
 import { SizedContainer } from 'web/components/sized-container'
 import { ChartAnnotations } from '../chart-annotations'
 import { ChartPositionsCarousel } from '../chart-positions'
-import {
-  SingleValueHistoryChart,
-  SingleValueStackedHistoryChart,
-} from '../generic-charts'
-import {
-  formatPct,
-  getEndDate,
-  getRightmostVisibleDate,
-  PointerMode,
-  ZoomParams,
-} from '../helpers'
-import { getAnswerColor } from './choice'
+import { SingleValueHistoryChart, SingleValueStackedHistoryChart } from '../generic-charts'
+import { formatPct, getEndDate, getRightmostVisibleDate, PointerMode, ZoomParams } from '../helpers'
+import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import {
   MultiBinaryChartTooltip,
   SingleContractChartTooltip,
   SingleContractPoint,
 } from './single-value'
-
-export const GRAPH_Y_DIVISOR = 20
+import { GRAPH_Y_DIVISOR } from 'web/components/charts/contract/chart-constants'
 
 const getVisibleYRange = (params: {
   data: SingleContractPoint[]
@@ -47,32 +37,21 @@ const getVisibleYRange = (params: {
   const [minXDate, maxXDate] = zoomParams?.viewXScale.domain() ?? [null, null]
   const [fullMin, fullMax] = zoomParams.xScale.domain()
 
-  if (
-    minXDate.getTime() === fullMin.getTime() &&
-    maxXDate.getTime() === fullMax.getTime()
-  ) {
+  if (minXDate.getTime() === fullMin.getTime() && maxXDate.getTime() === fullMax.getTime()) {
     return [0, 1]
   }
 
   const minYValue = zoomY
-    ? Math.max(
-        Math.floor((minBy(data, 'y')?.y ?? 0) * GRAPH_Y_DIVISOR) /
-          GRAPH_Y_DIVISOR,
-        0
-      )
+    ? Math.max(Math.floor((minBy(data, 'y')?.y ?? 0) * GRAPH_Y_DIVISOR) / GRAPH_Y_DIVISOR, 0)
     : 0
   const maxYValue = zoomY
-    ? Math.min(
-        Math.ceil((maxBy(data, 'y')?.y ?? 1) * GRAPH_Y_DIVISOR) /
-          GRAPH_Y_DIVISOR,
-        1
-      )
+    ? Math.min(Math.ceil((maxBy(data, 'y')?.y ?? 1) * GRAPH_Y_DIVISOR) / GRAPH_Y_DIVISOR, 1)
     : 1
 
   return [minYValue, maxYValue]
 }
 
-export const BinaryContractChart = (props: {
+const BinaryContractChart = (props: {
   contract: BinaryContract
   betPoints: SingleContractPoint[]
   width: number
@@ -111,8 +90,7 @@ export const BinaryContractChart = (props: {
     startTime,
   } = props
 
-  const start =
-    startTime ?? Math.min(first(betPoints)?.x ?? Infinity, contract.createdTime)
+  const start = startTime ?? Math.min(first(betPoints)?.x ?? Infinity, contract.createdTime)
   const end = getEndDate(contract)
   const endP = getProbability(contract as BinaryContract)
   const stringifiedBetPoints = JSON.stringify(betPoints)
@@ -263,24 +241,17 @@ export const MultiBinaryChart = (props: {
   showZoomer?: boolean
   zoomY?: boolean
 }) => {
-  const { contract, width, height, zoomParams, betPoints, showZoomer, zoomY } =
-    props
+  const { contract, width, height, zoomParams, betPoints, showZoomer, zoomY } = props
 
   const start = first(betPoints)?.x ?? contract.createdTime
   const end = getEndDate(contract)
-  const { main: mainBinaryMCAnswer, other: otherBinaryMCAnswer } =
-    getVersusAnswers(contract) ?? {
-      main: contract.answers[0],
-      other: contract.answers[1],
-    }
-  const endP = getAnswerProbability(
-    contract as CPMMMultiContract,
-    mainBinaryMCAnswer.id
-  )
+  const { main: mainBinaryMCAnswer, other: otherBinaryMCAnswer } = getVersusAnswers(contract) ?? {
+    main: contract.answers[0],
+    other: contract.answers[1],
+  }
+  const endP = getAnswerProbability(contract as CPMMMultiContract, mainBinaryMCAnswer.id)
 
-  const [bottom, top] = [mainBinaryMCAnswer, otherBinaryMCAnswer].map(
-    getAnswerColor
-  )
+  const [bottom, top] = [mainBinaryMCAnswer, otherBinaryMCAnswer].map(getAnswerColor)
   const stringifiedBetPoints = JSON.stringify(betPoints)
   const now = useMemo(() => Date.now(), [stringifiedBetPoints, endP])
 

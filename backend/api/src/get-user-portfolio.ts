@@ -1,9 +1,7 @@
 import { type APIHandler } from './helpers/endpoint'
 import { getUserPortfolioInternal } from 'shared/get-user-portfolio-internal'
 
-export const getUserPortfolio: APIHandler<'get-user-portfolio'> = async (
-  props
-) => {
+export const getUserPortfolio: APIHandler<'get-user-portfolio'> = async (props) => {
   return await getUserPortfolioInternal(props.userId)
 }
 

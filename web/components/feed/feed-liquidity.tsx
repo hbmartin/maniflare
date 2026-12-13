@@ -2,11 +2,7 @@ import dayjs from 'dayjs'
 import { BETTOR } from 'common/user'
 import { useUser } from 'web/hooks/use-user'
 import { Row } from 'web/components/layout/row'
-import {
-  Avatar,
-  type AvatarSizeType,
-  EmptyAvatar,
-} from 'web/components/widgets/avatar'
+import { Avatar, type AvatarSizeType, EmptyAvatar } from 'web/components/widgets/avatar'
 import { RelativeTimestamp } from 'web/components/relative-timestamp'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import { UserLink } from 'web/components/widgets/user-link'
@@ -37,29 +33,17 @@ export function FeedLiquidity(props: {
   return (
     <Row className={clsx('items-stretch gap-2', className)}>
       {isSelf ? (
-        <Avatar
-          avatarUrl={user.avatarUrl}
-          username={user.username}
-          size={avatarSize}
-        />
+        <Avatar avatarUrl={user.avatarUrl} username={user.username} size={avatarSize} />
       ) : showUser && bettor ? (
         <UserHovercard userId={userId}>
-          <Avatar
-            avatarUrl={bettor.avatarUrl}
-            username={bettor.username}
-            size={avatarSize}
-          />
+          <Avatar avatarUrl={bettor.avatarUrl} username={bettor.username} size={avatarSize} />
         </UserHovercard>
       ) : (
         <div className="relative px-1">
           <EmptyAvatar />
         </div>
       )}
-      <LiquidityStatusText
-        liquidity={liquidity}
-        isSelf={isSelf}
-        bettor={bettor}
-      />
+      <LiquidityStatusText liquidity={liquidity} isSelf={isSelf} bettor={bettor} />
     </Row>
   )
 }
@@ -85,11 +69,11 @@ function LiquidityStatusText(props: {
         {isAnte
           ? 'created question with'
           : amount >= 0
-          ? 'added'
-          : withdrawnBy
-          ? // Their share of someone else's withdrawal
-            'got back'
-          : 'withdrew'}
+            ? 'added'
+            : withdrawnBy
+              ? // Their share of someone else's withdrawal
+                'got back'
+              : 'withdrew'}
       </span>
       <MoneyDisplay amount={Math.abs(amount)} />
       <span>subsidy</span>

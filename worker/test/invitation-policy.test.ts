@@ -53,11 +53,8 @@ describe('invitation policy', () => {
     who: Member = operator
   ) => apiCall(who, 'admin-update-invitation-settings', props)
 
-  const invite = (
-    who: Member,
-    email: string,
-    expectedMode: NonNullable<InviteMode> = 'direct'
-  ) => apiCall(who, 'create-invitation', { email, expectedMode })
+  const invite = (who: Member, email: string, expectedMode: NonNullable<InviteMode> = 'direct') =>
+    apiCall(who, 'create-invitation', { email, expectedMode })
 
   const refusedAudit = async (email: string) =>
     env.DB.prepare(
@@ -76,15 +73,16 @@ describe('invitation policy', () => {
 
   describe('Admins only, the default', () => {
     it('reads the default settings', async () => {
-      expect(
-        await json(await apiCall(alice, 'get-invitation-settings'))
-      ).toEqual({ policy: 'admins', startingMana: 1000 })
+      expect(await json(await apiCall(alice, 'get-invitation-settings'))).toEqual({
+        policy: 'admins',
+        startingMana: 1000,
+      })
     })
 
     it('refuses Users, and lets only Admins change the settings', async () => {
-      expect(
-        await refusal(await invite(alice, 'friend@example.test'), 403)
-      ).toBe('Only Admins can invite people here')
+      expect(await refusal(await invite(alice, 'friend@example.test'), 403)).toBe(
+        'Only Admins can invite people here'
+      )
       expect(await refusedAudit('friend@example.test')).toEqual({
         user_id: alice.id,
       })
@@ -115,9 +113,10 @@ describe('invitation policy', () => {
     let friendInvitationId: string
 
     it('lets an Admin open inviting and set its starting Mana', async () => {
-      expect(
-        await json(await setPolicy({ policy: 'users', startingMana: 250 }))
-      ).toEqual({ policy: 'users', startingMana: 250 })
+      expect(await json(await setPolicy({ policy: 'users', startingMana: 250 }))).toEqual({
+        policy: 'users',
+        startingMana: 250,
+      })
     })
 
     it('makes a User’s Invitation with the instance’s amount, and no other', async () => {
@@ -129,9 +128,7 @@ describe('invitation policy', () => {
         }),
         400
       )
-      const { invitation } = await json(
-        await invite(alice, 'Friend@Example.test')
-      )
+      const { invitation } = await json(await invite(alice, 'Friend@Example.test'))
       expect(invitation).toMatchObject({
         email: 'friend@example.test',
         startingMana: 250,
@@ -150,9 +147,7 @@ describe('invitation policy', () => {
       const historyIds = emails.map((_, index) => `cooldown-history-${index}`)
       const now = Date.now()
       await env.DB.batch([
-        env.DB.prepare(
-          'update users set deactivated_time = ? where id = ?'
-        ).bind(now, bea.id),
+        env.DB.prepare('update users set deactivated_time = ? where id = ?').bind(now, bea.id),
         ...emails.map((email, index) =>
           env.DB.prepare(
             `insert into invitations
@@ -166,9 +161,7 @@ describe('invitation policy', () => {
           expect(await refusal(await invite(alice, email), 403)).toBe(NEUTRAL)
       } finally {
         await env.DB.batch([
-          env.DB.prepare(
-            'update users set deactivated_time = null where id = ?'
-          ).bind(bea.id),
+          env.DB.prepare('update users set deactivated_time = null where id = ?').bind(bea.id),
           ...historyIds.map((id) =>
             env.DB.prepare('delete from invitations where id = ?').bind(id)
           ),
@@ -210,9 +203,7 @@ describe('invitation policy', () => {
         for (const email of ['scripted@example.test', 'banned@example.test'])
           expect(await refusedAudit(email)).toEqual({ user_id: alice.id })
       } finally {
-        await env.DB.prepare(`delete from user_bans where user_id = ?`)
-          .bind(alice.id)
-          .run()
+        await env.DB.prepare(`delete from user_bans where user_id = ?`).bind(alice.id).run()
       }
     })
 
@@ -230,50 +221,37 @@ describe('invitation policy', () => {
       )
       await vi.waitFor(
         async () =>
-          expect(
-            await notification(alice.id, `${friendInvitationId}-joined`)
-          ).toEqual({ reason: 'invitee_joined' }),
+          expect(await notification(alice.id, `${friendInvitationId}-joined`)).toEqual({
+            reason: 'invitee_joined',
+          }),
         { timeout: 2000 }
       )
     })
 
     it('lets a User revoke only their own, and invite a revoked email again', async () => {
-      const { invitation } = await json(
-        await invite(alice, 'gone@example.test')
-      )
-      await json(
-        await apiCall(bea, 'revoke-my-invitation', { id: invitation.id }),
-        404
-      )
+      const { invitation } = await json(await invite(alice, 'gone@example.test'))
+      await json(await apiCall(bea, 'revoke-my-invitation', { id: invitation.id }), 404)
       expect(
-        await json(
-          await apiCall(alice, 'revoke-my-invitation', { id: invitation.id })
-        )
+        await json(await apiCall(alice, 'revoke-my-invitation', { id: invitation.id }))
       ).toMatchObject({ revokedTime: expect.any(Number) })
 
       // Revoking doesn't skip the cooldown of the email just sent.
       const deliveries = () =>
-        logsOf('invitation').filter(
-          ({ email }) => email === 'gone@example.test'
-        ).length
+        logsOf('invitation').filter(({ email }) => email === 'gone@example.test').length
       expect(deliveries()).toBe(1)
-      await expect(
-        json(await invite(alice, 'gone@example.test'), 429)
-      ).resolves.toMatchObject({ details: { retryAt: expect.any(Number) } })
+      await expect(json(await invite(alice, 'gone@example.test'), 429)).resolves.toMatchObject({
+        details: { retryAt: expect.any(Number) },
+      })
       expect(deliveries()).toBe(1)
       expect(
-        await env.DB.prepare(
-          'select count(*) as n from invitations where email = ?'
-        )
+        await env.DB.prepare('select count(*) as n from invitations where email = ?')
           .bind('gone@example.test')
           .first('n')
       ).toBe(1)
       expect(await refusedAudit('gone@example.test')).toEqual({
         user_id: alice.id,
       })
-      await env.DB.prepare(
-        'update invitations set last_delivery_attempt_time = 1 where id = ?'
-      )
+      await env.DB.prepare('update invitations set last_delivery_attempt_time = 1 where id = ?')
         .bind(invitation.id)
         .run()
       await json(await invite(alice, 'gone@example.test'))
@@ -281,11 +259,7 @@ describe('invitation policy', () => {
       const mine = await json(await apiCall(alice, 'my-invitations'))
       expect(mine.settings).toEqual({ policy: 'users', startingMana: 250 })
       expect(mine.invitations.map((i: { email: string }) => i.email)).toEqual(
-        expect.arrayContaining([
-          'friend@example.test',
-          'gone@example.test',
-          'gone@example.test',
-        ])
+        expect.arrayContaining(['friend@example.test', 'gone@example.test', 'gone@example.test'])
       )
     })
 
@@ -297,9 +271,7 @@ describe('invitation policy', () => {
           id: invitation.id,
         })
       )
-      await expect(
-        json(await invite(operator, email, 'admin'))
-      ).resolves.toMatchObject({
+      await expect(json(await invite(operator, email, 'admin'))).resolves.toMatchObject({
         invitation: { email, invitedById: operator.id },
       })
     })
@@ -310,9 +282,7 @@ describe('invitation policy', () => {
 
     it('makes a Nomination, which lets no one sign in', async () => {
       await json(await setPolicy({ policy: 'approval' }))
-      const created = await json(
-        await invite(alice, 'nominee@example.test', 'nominate')
-      )
+      const created = await json(await invite(alice, 'nominee@example.test', 'nominate'))
       expect(created).toMatchObject({
         kind: 'nomination',
         nomination: {
@@ -332,23 +302,18 @@ describe('invitation policy', () => {
     it('tells the Admins', async () => {
       await vi.waitFor(
         async () =>
-          expect(
-            await notification(operator.id, `${nominationId}-nominated`)
-          ).toEqual({ reason: 'invitation_nominated' }),
+          expect(await notification(operator.id, `${nominationId}-nominated`)).toEqual({
+            reason: 'invitation_nominated',
+          }),
         { timeout: 2000 }
       )
-      expect(await notification(alice.id, `${nominationId}-nominated`)).toBe(
-        null
-      )
+      expect(await notification(alice.id, `${nominationId}-nominated`)).toBe(null)
     })
 
     it('takes one Nomination per email', async () => {
-      expect(
-        await refusal(
-          await invite(bea, 'nominee@example.test', 'nominate'),
-          403
-        )
-      ).toBe('That email has already been nominated')
+      expect(await refusal(await invite(bea, 'nominee@example.test', 'nominate'), 403)).toBe(
+        'That email has already been nominated'
+      )
     })
 
     it('lets only Admins decide, once, and approval invites in the nominator’s name', async () => {
@@ -391,12 +356,9 @@ describe('invitation policy', () => {
       })
 
       const invitationId = decided.invitation.id
-      const resend = () =>
-        apiCall(alice, 'resend-my-invitation', { id: invitationId })
+      const resend = () => apiCall(alice, 'resend-my-invitation', { id: invitationId })
       await json(await resend(), 429)
-      await env.DB.prepare(
-        'update invitations set last_delivery_attempt_time = 1 where id = ?'
-      )
+      await env.DB.prepare('update invitations set last_delivery_attempt_time = 1 where id = ?')
         .bind(invitationId)
         .run()
       await expect(json(await resend())).resolves.toMatchObject({
@@ -409,22 +371,15 @@ describe('invitation policy', () => {
     })
 
     it('lets a declined email be nominated again, and only the nominator withdraw', async () => {
-      const first = await json(
-        await invite(alice, 'maybe@example.test', 'nominate')
-      )
+      const first = await json(await invite(alice, 'maybe@example.test', 'nominate'))
       await json(
         await apiCall(operator, 'admin-decide-nomination', {
           id: first.nomination.id,
           decision: 'declined',
         })
       )
-      const again = await json(
-        await invite(alice, 'maybe@example.test', 'nominate')
-      )
-      await json(
-        await apiCall(bea, 'withdraw-nomination', { id: again.nomination.id }),
-        404
-      )
+      const again = await json(await invite(alice, 'maybe@example.test', 'nominate'))
+      await json(await apiCall(bea, 'withdraw-nomination', { id: again.nomination.id }), 404)
       expect(
         await json(
           await apiCall(alice, 'withdraw-nomination', {
@@ -435,15 +390,13 @@ describe('invitation policy', () => {
     })
 
     it('still lets a Mod invite directly', async () => {
-      expect(
-        await json(await invite(mona, 'modpick@example.test'))
-      ).toMatchObject({ kind: 'invitation' })
+      expect(await json(await invite(mona, 'modpick@example.test'))).toMatchObject({
+        kind: 'invitation',
+      })
     })
 
     it('keeps pending Nominations for the Admins after the policy changes', async () => {
-      const pending = await json(
-        await invite(alice, 'later@example.test', 'nominate')
-      )
+      const pending = await json(await invite(alice, 'later@example.test', 'nominate'))
       await json(await setPolicy({ policy: 'admins' }))
       await json(await invite(alice, 'other@example.test'), 403)
       expect(
@@ -468,12 +421,8 @@ describe('invitation policy', () => {
     await json(await invite(alice, email, 'nominate'), 409)
     expect(logsOf('invitation')).toHaveLength(messageCount)
     const mine = await json(await apiCall(alice, 'my-invitations'))
-    expect(mine.invitations).not.toContainEqual(
-      expect.objectContaining({ email })
-    )
-    expect(mine.nominations).not.toContainEqual(
-      expect.objectContaining({ email })
-    )
+    expect(mine.invitations).not.toContainEqual(expect.objectContaining({ email }))
+    expect(mine.nominations).not.toContainEqual(expect.objectContaining({ email }))
     await json(await invite(alice, email))
   })
 
@@ -492,9 +441,7 @@ describe('invitation policy', () => {
       ),
       400
     )
-    expect(
-      await json(await apiCall(alice, 'get-invitation-settings'))
-    ).toMatchObject({
+    expect(await json(await apiCall(alice, 'get-invitation-settings'))).toMatchObject({
       startingMana: 0.125,
     })
   })
@@ -505,8 +452,7 @@ describe('invitation policy', () => {
     const {
       invitation: { id },
     } = await json(await invite(alice, email))
-    const resend = (member: Member) =>
-      apiCall(member, 'resend-my-invitation', { id })
+    const resend = (member: Member) => apiCall(member, 'resend-my-invitation', { id })
     await json(await resend(bea), 404)
     await expect(json(await resend(alice), 429)).resolves.toMatchObject({
       details: { retryAt: expect.any(Number) },
@@ -524,17 +470,13 @@ describe('invitation policy', () => {
       }),
       403
     )
-    await env.DB.prepare(
-      "insert into user_bans (user_id, ban_type) values (?, 'posting')"
-    )
+    await env.DB.prepare("insert into user_bans (user_id, ban_type) values (?, 'posting')")
       .bind(alice.id)
       .run()
     try {
       await json(await resend(alice), 403)
     } finally {
-      await env.DB.prepare('delete from user_bans where user_id = ?')
-        .bind(alice.id)
-        .run()
+      await env.DB.prepare('delete from user_bans where user_id = ?').bind(alice.id).run()
     }
 
     const setTimes = (lastAttempt: number, lastSent: number | null) =>
@@ -545,9 +487,7 @@ describe('invitation policy', () => {
         .bind(lastAttempt, lastSent, id)
         .run()
     const sentTo = () =>
-      logsOf('invitation').filter(
-        (entry) => (entry as { email?: string }).email === email
-      )
+      logsOf('invitation').filter((entry) => (entry as { email?: string }).email === email)
 
     // Once only Admins may invite, the cooldown no longer matters.
     await json(await setPolicy({ policy: 'admins' }))
@@ -573,15 +513,11 @@ describe('invitation policy', () => {
     })
     expect(sentTo()).toHaveLength(2)
 
-    await env.DB.prepare(
-      'update invitations set delivery_attempt_token = ? where id = ?'
-    )
+    await env.DB.prepare('update invitations set delivery_attempt_token = ? where id = ?')
       .bind('unsettled-attempt', id)
       .run()
     await setTimes(1, null)
-    await expect(refusal(await resend(alice), 409)).resolves.toContain(
-      'Ask an Admin'
-    )
+    await expect(refusal(await resend(alice), 409)).resolves.toContain('Ask an Admin')
     expect(sentTo()).toHaveLength(2)
 
     await json(await apiCall(alice, 'revoke-my-invitation', { id }))
@@ -594,9 +530,7 @@ describe('invitation policy', () => {
       invitation: { id },
     } = await json(await invite(alice, 'takeover@example.test'))
     const resend = () => apiCall(alice, 'resend-my-invitation', { id })
-    await env.DB.prepare(
-      'update invitations set delivery_attempt_token = ? where id = ?'
-    )
+    await env.DB.prepare('update invitations set delivery_attempt_token = ? where id = ?')
       .bind('unresolved-attempt', id)
       .run()
     await json(await resend(), 409)
@@ -631,24 +565,18 @@ describe('invitation policy', () => {
 
   it('revokes and withdraws what a deactivated User asked for', async () => {
     await json(await setPolicy({ policy: 'users' }))
-    const { invitation } = await json(
-      await invite(bea, 'beafriend@example.test')
-    )
+    const { invitation } = await json(await invite(bea, 'beafriend@example.test'))
     await json(await setPolicy({ policy: 'approval' }))
-    const { nomination } = await json(
-      await invite(bea, 'beapick@example.test', 'nominate')
-    )
+    const { nomination } = await json(await invite(bea, 'beapick@example.test', 'nominate'))
 
-    await json(
-      await apiCall(operator, 'admin-deactivate-user', { userId: bea.id })
-    )
+    await json(await apiCall(operator, 'admin-deactivate-user', { userId: bea.id }))
     const invitations = await json(await apiCall(operator, 'admin-invitations'))
-    expect(
-      invitations.find((i: { id: string }) => i.id === invitation.id)
-    ).toMatchObject({ revokedTime: expect.any(Number) })
+    expect(invitations.find((i: { id: string }) => i.id === invitation.id)).toMatchObject({
+      revokedTime: expect.any(Number),
+    })
     const nominations = await json(await apiCall(operator, 'admin-nominations'))
-    expect(
-      nominations.find((n: { id: string }) => n.id === nomination.id)
-    ).toMatchObject({ decision: 'withdrawn' })
+    expect(nominations.find((n: { id: string }) => n.id === nomination.id)).toMatchObject({
+      decision: 'withdrawn',
+    })
   })
 })

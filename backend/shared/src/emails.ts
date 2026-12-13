@@ -2,12 +2,7 @@ import { ENV_CONFIG } from 'common/envs/constants'
 import { instanceUrl } from 'common/instance-origin'
 import { Bet } from 'common/bet'
 import { getProbability } from 'common/calculate'
-import {
-  Contract,
-  contractUrl,
-  MultiContract,
-  renderResolution,
-} from 'common/contract'
+import { Contract, contractUrl, MultiContract, renderResolution } from 'common/contract'
 import { PrivateUser, User } from 'common/user'
 import { formatLargeNumber, formatMoney } from 'common/util/format'
 import { formatNumericProbability } from 'common/pseudo-numeric'
@@ -15,14 +10,11 @@ import { queueEmails } from 'shared/email/send'
 import type { EmailTemplate } from 'shared/email/templates'
 import { sendTemplateEmail, toEmailJob } from './send-email'
 import { getUser } from 'shared/utils'
-import {
-  notification_reason_types,
-  NotificationReason,
-} from 'common/notification'
+import { notification_reason_types, NotificationReason } from 'common/notification'
 import { Dictionary } from 'lodash'
 import { getEmailNotificationDestinations } from 'shared/unsubscribe-links'
 
-export const formatMoneyEmail = (amount: number) =>
+const formatMoneyEmail = (amount: number) =>
   formatMoney(amount).replace(ENV_CONFIG.moneyMoniker, 'M')
 
 export const getMarketResolutionEmail = (
@@ -39,10 +31,7 @@ export const getMarketResolutionEmail = (
   resolutions?: { [outcome: string]: number },
   answerId?: string
 ) => {
-  const { sendToEmail, unsubscribeUrl } = getEmailNotificationDestinations(
-    privateUser,
-    reason
-  )
+  const { sendToEmail, unsubscribeUrl } = getEmailNotificationDestinations(privateUser, reason)
   if (!privateUser.email || !sendToEmail) return
 
   const outcome = toDisplayResolution(
@@ -58,8 +47,7 @@ export const getMarketResolutionEmail = (
       ? ` (plus ${formatMoneyEmail(creatorPayout)} in commissions)`
       : ''
 
-  const correctedInvestment =
-    Number.isNaN(investment) || investment < 0 ? 0 : investment
+  const correctedInvestment = Number.isNaN(investment) || investment < 0 ? 0 : investment
 
   const displayedInvestment = formatMoneyEmail(correctedInvestment)
   const displayedPayout = formatMoneyEmail(payout)
@@ -115,10 +103,7 @@ export const toDisplayResolution = (
   if (contract.outcomeType === 'PSEUDO_NUMERIC') {
     return contract.resolutionValue
       ? formatLargeNumber(contract.resolutionValue)
-      : formatNumericProbability(
-          resolutionProbability ?? getProbability(contract),
-          contract
-        )
+      : formatNumericProbability(resolutionProbability ?? getProbability(contract), contract)
   }
   if (contract.outcomeType === 'STONK') {
     return formatNumericProbability(getProbability(contract), contract)
@@ -128,9 +113,7 @@ export const toDisplayResolution = (
     if (!resolutions) return 'Invalid resolution data'
 
     const resolvedAnswerIds = Object.keys(resolutions)
-    const resolvedAnswers = contract.answers.filter((a) =>
-      resolvedAnswerIds.includes(a.id)
-    )
+    const resolvedAnswers = contract.answers.filter((a) => resolvedAnswerIds.includes(a.id))
     if (resolvedAnswers.length > 0) {
       return resolvedAnswers.map((a) => a.text).join(', ')
     }
@@ -141,18 +124,12 @@ export const toDisplayResolution = (
   if (isIndependentMulti && answerId) {
     const answer = contract.answers.find((a) => a.id === answerId)
     if (answer) {
-      return `${answer.text} ${renderResolution(
-        resolution,
-        resolutionProbability ?? answer.prob
-      )}`
+      return `${answer.text} ${renderResolution(resolution, resolutionProbability ?? answer.prob)}`
     }
   }
-  if ((resolution === 'MKT' && resolutions) || resolution === 'CHOOSE_MULTIPLE')
-    return 'MULTI'
+  if ((resolution === 'MKT' && resolutions) || resolution === 'CHOOSE_MULTIPLE') return 'MULTI'
 
-  const answer = (contract as MultiContract).answers.find(
-    (a) => a.id === resolution
-  )
+  const answer = (contract as MultiContract).answers.find((a) => a.id === resolution)
   if (answer) return answer.text
   return resolution
 }
@@ -168,9 +145,7 @@ export const sendBulkEmails = async (
   fromName?: string
 ) => {
   await queueEmails(
-    recipients.map(([email, data]) =>
-      toEmailJob(email, subject, template, data, { fromName })
-    )
+    recipients.map(([email, data]) => toEmailJob(email, subject, template, data, { fromName }))
   )
 }
 
@@ -189,19 +164,14 @@ export const sendMarketCloseEmail = async (
   const url = instanceUrl(`/${username}/${slug}`)
 
   // We ignore if they were able to unsubscribe from market close emails, this is a necessary email
-  return await sendTemplateEmail(
-    privateUser.email,
-    'Your market has closed',
-    'market-close',
-    {
-      question,
-      url,
-      unsubscribeUrl: '',
-      userId,
-      name: firstName,
-      volume: formatMoneyEmail(volume),
-    }
-  )
+  return await sendTemplateEmail(privateUser.email, 'Your market has closed', 'market-close', {
+    question,
+    url,
+    unsubscribeUrl: '',
+    userId,
+    name: firstName,
+    volume: formatMoneyEmail(volume),
+  })
 }
 
 export const getNewCommentEmail = (
@@ -214,31 +184,21 @@ export const getNewCommentEmail = (
   commentId: string,
   bet?: Bet
 ) => {
-  const { sendToEmail, unsubscribeUrl } = getEmailNotificationDestinations(
-    privateUser,
-    reason
-  )
+  const { sendToEmail, unsubscribeUrl } = getEmailNotificationDestinations(privateUser, reason)
   if (!privateUser || !privateUser.email || !sendToEmail) return
 
-  const marketUrl = instanceUrl(
-    `/${contract.creatorUsername}/${contract.slug}#${commentId}`
-  )
+  const marketUrl = instanceUrl(`/${contract.creatorUsername}/${contract.slug}#${commentId}`)
 
   const { name: commentorName } = commentCreator
 
   let betDescription = ''
   if (bet) {
     const { amount } = bet
-    betDescription = `${amount < 0 ? 'sold' : 'bought'} ${formatMoneyEmail(
-      Math.abs(amount)
-    )}`
+    betDescription = `${amount < 0 ? 'sold' : 'bought'} ${formatMoneyEmail(Math.abs(amount))}`
   }
 
   if (bet) {
-    betDescription = `${betDescription} of ${toDisplayResolution(
-      contract,
-      bet.outcome
-    )}`
+    betDescription = `${betDescription} of ${toDisplayResolution(contract, bet.outcome)}`
   }
   return [
     privateUser.email,
@@ -264,10 +224,7 @@ export const sendNewAnswerEmail = async (
   // Don't send the creator's own answers.
   if (privateUser.id === creatorId) return
 
-  const { sendToEmail, unsubscribeUrl } = getEmailNotificationDestinations(
-    privateUser,
-    reason
-  )
+  const { sendToEmail, unsubscribeUrl } = getEmailNotificationDestinations(privateUser, reason)
   if (!privateUser.email || !sendToEmail) return
 
   const { question, creatorUsername, slug } = contract
@@ -291,10 +248,7 @@ export const getNewFollowedMarketEmail = (
   privateUser: PrivateUser,
   contract: Contract
 ) => {
-  const { sendToEmail, unsubscribeUrl } = getEmailNotificationDestinations(
-    privateUser,
-    reason
-  )
+  const { sendToEmail, unsubscribeUrl } = getEmailNotificationDestinations(privateUser, reason)
   if (!privateUser.email || !sendToEmail) return
   const firstName = userName.split(' ')[0]
   const creatorName = contract.creatorName
@@ -319,10 +273,7 @@ export const sendNewUniqueBettorsEmail = async (
   newPredictors: User[],
   userBets: Dictionary<[Bet, ...Bet[]]>
 ) => {
-  const { sendToEmail, unsubscribeUrl } = getEmailNotificationDestinations(
-    privateUser,
-    reason
-  )
+  const { sendToEmail, unsubscribeUrl } = getEmailNotificationDestinations(privateUser, reason)
   if (!privateUser.email || !sendToEmail) return
   const user = await getUser(privateUser.id)
   if (!user) return
@@ -330,9 +281,7 @@ export const sendNewUniqueBettorsEmail = async (
   const { name } = user
   const firstName = name.split(' ')[0]
   const question =
-    contract.question.length > 50
-      ? contract.question.slice(0, 50) + '...'
-      : contract.question
+    contract.question.length > 50 ? contract.question.slice(0, 50) + '...' : contract.question
   const subject = `${question} has ${newPredictors.length} new traders`
   const templateData: Record<string, string> = {
     name: firstName,
@@ -355,12 +304,7 @@ export const sendNewUniqueBettorsEmail = async (
   })
 
   // The template lists up to 5 traders.
-  return await sendTemplateEmail(
-    privateUser.email,
-    subject,
-    'new-unique-traders',
-    templateData
-  )
+  return await sendTemplateEmail(privateUser.email, subject, 'new-unique-traders', templateData)
 }
 
 export type MarketMovementEmailData = {
@@ -401,11 +345,8 @@ export const getMarketMovementEmail = (
     if (!movement) continue
     templateData[`question${n}Url`] = movement.questionUrl
     templateData[`question${n}Prob`] = movement.prob
-    templateData[`question${n}InitialProb`] = `${Math.round(
-      movement.startProb * 100
-    )}%`
-    templateData[`question${n}Up`] =
-      movement.endProb > movement.startProb ? '1' : ''
+    templateData[`question${n}InitialProb`] = `${Math.round(movement.startProb * 100)}%`
+    templateData[`question${n}Up`] = movement.endProb > movement.startProb ? '1' : ''
     templateData[`question${n}AnswerText`] = movement.answerText ?? ''
   }
 

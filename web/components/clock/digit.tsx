@@ -30,12 +30,7 @@ type DigitType = {
   skew: boolean
 }
 
-export const Digit = ({
-  char = '-',
-  color = 'red',
-  height = 250,
-  skew = false,
-}: DigitType) => {
+export const Digit = ({ char = '-', color = 'red', height = 250, skew = false }: DigitType) => {
   const style = {
     height: `${height}px`,
     width: `${height * 0.6}px`,
@@ -44,9 +39,7 @@ export const Digit = ({
     boxSizing: 'border-box',
   } as React.CSSProperties
 
-  const [activeArray, setActiveArray] = useState(
-    char ? charToDigit[char] : charToDigit['-']
-  )
+  const [activeArray, setActiveArray] = useState(char ? charToDigit[char] : charToDigit['-'])
 
   useEffect(() => {
     setActiveArray(char ? charToDigit[char] : charToDigit['-'])

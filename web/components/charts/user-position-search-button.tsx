@@ -42,11 +42,7 @@ export const UserPositionSearchButton = (props: {
       {!searchUsers && displayUser ? (
         <DropdownMenu
           buttonContent={
-            <div
-              className={
-                'hover:bg-ink-200 cursor-pointer rounded-lg px-2 py-1.5'
-              }
-            >
+            <div className={'hover:bg-ink-200 cursor-pointer rounded-lg px-2 py-1.5'}>
               <Tooltip text={'Change or clear user positions'}>
                 <Avatar
                   username={displayUser.username}
@@ -78,9 +74,7 @@ export const UserPositionSearchButton = (props: {
       ) : (
         <IconButton
           size={'xs'}
-          aria-label={
-            searchUsers ? 'Close user position search' : 'Graph user positions'
-          }
+          aria-label={searchUsers ? 'Close user position search' : 'Graph user positions'}
           onClick={() => {
             track('click graph user positions button')
             if (searchUsers) {
@@ -115,10 +109,7 @@ export const UserPositionSearchButton = (props: {
             onChange={(e) => setTerm(e.target.value)}
           />
 
-          <Menu
-            as="div"
-            className={clsx('relative z-20 inline-block h-56 text-right')}
-          >
+          <Menu as="div" className={clsx('relative z-20 inline-block h-56 text-right')}>
             {users && users.length > 0 && (
               <Transition
                 show={users?.length > 0}

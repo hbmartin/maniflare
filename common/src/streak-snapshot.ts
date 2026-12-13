@@ -6,10 +6,7 @@ import { dateTimeFormat } from 'common/util/intl'
 // two DST transitions, so neither function steps by whole days.
 
 /** How many ms past midnight the wall clock in `timeZone` reads at `at`. */
-export function wallClockMsPastMidnight(
-  at: Date,
-  timeZone: string = instanceTimezone()
-): number {
+export function wallClockMsPastMidnight(at: Date, timeZone: string = instanceTimezone()): number {
   const parts = dateTimeFormat('en-US', {
     timeZone,
     hour: '2-digit',
@@ -32,10 +29,7 @@ export function wallClockMsPastMidnight(
  * second pass reads the wall clock at the candidate and nudges it home
  * (exactly 0, a no-op, on other days).
  */
-export function startOfDayMs(
-  now: Date,
-  timeZone: string = instanceTimezone()
-): number {
+export function startOfDayMs(now: Date, timeZone: string = instanceTimezone()): number {
   let start = now.getTime() - wallClockMsPastMidnight(now, timeZone)
   const drift = wallClockMsPastMidnight(new Date(start), timeZone)
   if (drift !== 0) {

@@ -78,9 +78,7 @@ export const getAddLiquidityFields = (
   amount: number,
   keepsUnits: boolean
 ): { shares?: number; pending?: number } =>
-  keepsUnits && usesLpUnits(contract) && amount > 0
-    ? { shares: 0, pending: amount }
-    : {}
+  keepsUnits && usesLpUnits(contract) && amount > 0 ? { shares: 0, pending: amount } : {}
 
 // Whether a row owns part of a bucket. Only rows that keep LP shares do: one
 // without `shares` counts its amount at par, pending or not.
@@ -138,10 +136,7 @@ const getPendingBucket = (
   // handed to the LP shares.
   let own = sumExactlyIfPossible(parts)
   for (let i = 0; i < 64 && own > total && largestAt >= 0; i++) {
-    const over = Math.max(
-      sumExactlyIfPossible([own, -total]),
-      ulpAtMost(parts[largestAt])
-    )
+    const over = Math.max(sumExactlyIfPossible([own, -total]), ulpAtMost(parts[largestAt]))
     parts = parts.map((x, j) =>
       j === largestAt ? Math.max(0, sumExactlyIfPossible([x, -over])) : x
     )
@@ -181,10 +176,7 @@ export const getOwnPendingByUser = (split: PendingBucket[]) => {
   for (const bucket of split)
     for (const row of bucket.rows) (parts[row.userId] ??= []).push(row.own)
   return Object.fromEntries(
-    Object.entries(parts).map(([userId, own]) => [
-      userId,
-      sumExactlyIfPossible(own),
-    ])
+    Object.entries(parts).map(([userId, own]) => [userId, sumExactlyIfPossible(own)])
   )
 }
 
@@ -206,9 +198,7 @@ export const getPendingReconciliation = (
     bucket.scale < 1
       ? bucket.rows.map((row) => ({
           id: row.id,
-          ...(bucket.answerId === undefined
-            ? {}
-            : { answerId: bucket.answerId }),
+          ...(bucket.answerId === undefined ? {} : { answerId: bucket.answerId }),
           before: row.pending,
           after: row.own,
         }))
@@ -250,9 +240,7 @@ export const getLiquidityPoolsAndBuckets = (
     },
     buckets: {
       market: contract.subsidyPool ?? 0,
-      answers: Object.fromEntries(
-        contract.answers.map((a) => [a.id, a.subsidyPool ?? 0])
-      ),
+      answers: Object.fromEntries(contract.answers.map((a) => [a.id, a.subsidyPool ?? 0])),
     },
   }
 }
@@ -260,17 +248,14 @@ export const getLiquidityPoolsAndBuckets = (
 // What the pools are worth at their prices now, with `jointPending`: what
 // the holders of LP shares own between them. A share is worth this over the
 // shares out (getLiquiditySharesTotal).
-export const getLiquidityPoolsValue = (
-  pools: LiquidityPools,
-  jointPending: number
-) =>
+export const getLiquidityPoolsValue = (pools: LiquidityPools, jointPending: number) =>
   pools.kind === 'binary'
     ? getCpmmPoolValue(pools.pool, pools.p, jointPending)
     : getCpmmMultiSumToOnePoolValue(pools.answers, jointPending)
 
 // An add goes into the pools in this many equal parts, one on each run of
 // the drizzle that passes its check of the prices.
-export const LP_DEPLOY_PARTS = 4
+const LP_DEPLOY_PARTS = 4
 
 // Joint pending liquidity at or under this, in a bucket, is not worth a
 // run of the drizzle: the drizzle doesn't select a market for it alone. A
@@ -281,7 +266,7 @@ export const DRIZZLE_PENDING_THRESHOLD = 1e-7
 // The least a part of an add is: an add of less than four of these goes
 // in whole. A part too small for the pools to take as it is would be
 // proposed again on every run of a quiet market.
-export const LP_SMALLEST_PART = 0.01
+const LP_SMALLEST_PART = 0.01
 
 // What one run of the drizzle takes from a row's pending liquidity: a
 // quarter of what the add puts in, or all that is left once that is no
@@ -298,17 +283,10 @@ export const LP_SMALLEST_PART = 0.01
 // (one brought down to half in two of half of it), each at one run's
 // prices; four parts of what goes in keep each run's deposit, and what a
 // price that doesn't hold can cost it, a quarter of it, as for any add.
-export const getRowDeployAmount = (row: {
-  amount: number
-  pending: number
-  deployed?: number
-}) => {
+export const getRowDeployAmount = (row: { amount: number; pending: number; deployed?: number }) => {
   const putsIn =
-    row.deployed === undefined
-      ? row.amount
-      : exactDecimalSum([row.pending, row.deployed])
-  const size =
-    putsIn < row.amount - 4 * ulpAtMost(row.amount) ? putsIn : row.amount
+    row.deployed === undefined ? row.amount : exactDecimalSum([row.pending, row.deployed])
+  const size = putsIn < row.amount - 4 * ulpAtMost(row.amount) ? putsIn : row.amount
   const part = size / LP_DEPLOY_PARTS
   return !(part >= LP_SMALLEST_PART) ||
     row.pending <= part * (1 + 1e-9) ||
@@ -331,8 +309,7 @@ export const LIQUIDITY_MAGNITUDE_LIMIT = 1e9
 // (999,999,999.9999999 and 0.00000017 make exactly 1e9 as doubles, and
 // 1,000,000,000.00000007 as numerics), which every later read would then
 // find past it. What is read is held to the limit itself.
-export const LIQUIDITY_MAGNITUDE_WRITE_LIMIT =
-  LIQUIDITY_MAGNITUDE_LIMIT * (1 - 1e-12)
+export const LIQUIDITY_MAGNITUDE_WRITE_LIMIT = LIQUIDITY_MAGNITUDE_LIMIT * (1 - 1e-12)
 
 // A row's own pending liquidity this small or smaller is dust, on any pools;
 // on large ones, what the pools can't hold to their precision is dust too
@@ -496,12 +473,9 @@ export function getLiquidityDeployPlan(args: {
 
   // Whether each bucket's pools can take liquidity now.
   const waitReason = (answerId: string | undefined) => {
-    if (pools.kind === 'binary')
-      return answerId === undefined ? undefined : 'no such answer'
+    if (pools.kind === 'binary') return answerId === undefined ? undefined : 'no such answer'
     if (answerId === undefined)
-      return canDeployCpmmMulti2Liquidity(pools.answers)
-        ? undefined
-        : 'no answer inside 1%-99%'
+      return canDeployCpmmMulti2Liquidity(pools.answers) ? undefined : 'no answer inside 1%-99%'
     const answer = pools.answers[answerId]
     if (!answer) return 'no such answer'
     return isDeepenableProb(getCpmmProbability(answer.pool, answer.p))
@@ -521,8 +495,7 @@ export function getLiquidityDeployPlan(args: {
     pools.kind === 'binary'
       ? [pools.pool.YES, pools.pool.NO]
       : Object.values(pools.answers).flatMap((a) => [a.pool.YES, a.pool.NO])
-  const sidesPerOutcome =
-    pools.kind === 'binary' ? 1 : Object.keys(pools.answers).length
+  const sidesPerOutcome = pools.kind === 'binary' ? 1 : Object.keys(pools.answers).length
   const dustLimit = Math.max(
     LP_PENDING_DUST,
     4 * sidesPerOutcome * ulpAtMost(Math.max(...sidesNow))
@@ -530,8 +503,7 @@ export function getLiquidityDeployPlan(args: {
 
   // The parts on offer: each bucket's joint part, and each row's.
   const offers = split.map((bucket) => {
-    const pace =
-      bucket.answerId === undefined ? jointPace.market : jointPace.answer
+    const pace = bucket.answerId === undefined ? jointPace.market : jointPace.answer
     const joint = bucket.joint <= 1 ? bucket.joint : pace * bucket.joint
     const rows = bucket.rows
       .map((row) => {
@@ -540,15 +512,12 @@ export function getLiquidityDeployPlan(args: {
         const part = getRowDeployAmount({
           amount: rowsById[row.id].amount,
           pending: row.pending,
-          deployed: exactDecimalSum(
-            (rowsById[row.id].deploys ?? []).map((d) => d.amount)
-          ),
+          deployed: exactDecimalSum((rowsById[row.id].deploys ?? []).map((d) => d.amount)),
         })
         const funded = bucket.scale === 1 ? part : part * bucket.scale
         // Dust as funded, after the bucket's scale too: a part the bucket
         // backs with a subnormal is as untrustworthy an issue as a tiny row.
-        const dust =
-          row.pending <= dustLimit || (funded > 0 && funded <= dustLimit)
+        const dust = row.pending <= dustLimit || (funded > 0 && funded <= dustLimit)
         return {
           ...row,
           taken: dust ? row.pending : part,
@@ -584,11 +553,8 @@ export function getLiquidityDeployPlan(args: {
   // Where the one price itself can't be trusted, nothing goes in: no
   // row, no joint part, and none of the rows of amount 0 (a grant written
   // without the shares it was due with would hand its provider the pools).
-  if (!issue.valid)
-    return holdAll(`LP shares can't be issued at a pool value of ${poolValue}`)
-  const issuedById = Object.fromEntries(
-    funded.map((r, i) => [r.id, issue.shares[i]])
-  )
+  if (!issue.valid) return holdAll(`LP shares can't be issued at a pool value of ${poolValue}`)
+  const issuedById = Object.fromEntries(funded.map((r, i) => [r.id, issue.shares[i]]))
   // A row goes in with its shares; one of a bucket that holds nothing for
   // it (it says more than the bucket has) only has its part taken off what
   // it says, so that it comes back in step with its bucket.
@@ -596,9 +562,7 @@ export function getLiquidityDeployPlan(args: {
     r.amount > 0 ? Number.isFinite(issuedById[r.id]) : true
   let rowsWait: string | undefined =
     issue.deferred.length > 0
-      ? `the old rows of ${issue.deferred.join(
-          ', '
-        )} can't be brought to exactly 0 LP shares`
+      ? `the old rows of ${issue.deferred.join(', ')} can't be brought to exactly 0 LP shares`
       : undefined
 
   // Each bucket's deposit, into the pools in turn, checked. Its dust goes
@@ -606,13 +570,9 @@ export function getLiquidityDeployPlan(args: {
   const deposits = offers.map((offer) => {
     const rows = offer.waits ? [] : offer.rows.filter(canGoIn)
     const own = exactSum(rows.map((r) => r.amount).filter((a) => a > 0))
-    const dustFunded = exactSum(
-      offer.dust.map((r) => r.amount).filter((a) => a > 0)
-    )
+    const dustFunded = exactSum(offer.dust.map((r) => r.amount).filter((a) => a > 0))
     const joint =
-      offer.joint > 0 && dustFunded > 0
-        ? exactSum([offer.joint, dustFunded])
-        : offer.joint
+      offer.joint > 0 && dustFunded > 0 ? exactSum([offer.joint, dustFunded]) : offer.joint
     return {
       ...offer,
       joint,
@@ -639,11 +599,7 @@ export function getLiquidityDeployPlan(args: {
   if (pools.kind === 'binary') {
     const market = deposits[0]
     if (market.amount > 0) {
-      const { newPool, newP } = addCpmmLiquidity(
-        pools.pool,
-        pools.p,
-        market.amount
-      )
+      const { newPool, newP } = addCpmmLiquidity(pools.pool, pools.p, market.amount)
       const after = { pool: { YES: newPool.YES, NO: newPool.NO }, p: newP }
       if (!isValid(after)) hold(market, 'the pool cannot take it')
       else if (!depositsExactly([pools.pool], [after.pool], market.amount))
@@ -656,15 +612,11 @@ export function getLiquidityDeployPlan(args: {
     const sidesOf = (answers: MultiPools) => ids.map((id) => answers[id].pool)
     const market = deposits[0]
     if (market.amount > 0) {
-      const added = addCpmmMultiLiquidityAnswersSumToOneV2(
-        current,
-        market.amount
-      )
+      const added = addCpmmMultiLiquidityAnswersSumToOneV2(current, market.amount)
       const next: MultiPools = Object.fromEntries(
         Object.entries(added).map(([id, { pool, p }]) => [id, { pool, p }])
       )
-      if (!Object.values(next).every(isValid))
-        hold(market, 'the pools cannot take it')
+      if (!Object.values(next).every(isValid)) hold(market, 'the pools cannot take it')
       else if (!depositsExactly(sidesOf(current), sidesOf(next), market.amount))
         hold(market, 'the pools cannot take so little exactly')
       else current = next
@@ -677,9 +629,7 @@ export function getLiquidityDeployPlan(args: {
       const after = { pool: { YES: newPool.YES, NO: newPool.NO }, p: newP }
       const next = { ...current, [answerId]: after }
       if (!isValid(after)) hold(deposit, 'the pool cannot take it')
-      else if (
-        !depositsExactly(sidesOf(current), sidesOf(next), deposit.amount)
-      )
+      else if (!depositsExactly(sidesOf(current), sidesOf(next), deposit.amount))
         hold(deposit, 'the pool cannot take so little exactly')
       else current = next
     }
@@ -695,11 +645,7 @@ export function getLiquidityDeployPlan(args: {
   }
 
   const deployed = deposits.flatMap((d) => d.rows)
-  if (
-    !rowsWait &&
-    deployed.length === 0 &&
-    offers.some((offer) => offer.rows.length > 0)
-  )
+  if (!rowsWait && deployed.length === 0 && offers.some((offer) => offer.rows.length > 0))
     rowsWait = 'their pools cannot take liquidity now'
   // Dust rows: their claim cleared, no shares, no part recorded.
   const cleared = offers.flatMap((offer) =>
@@ -729,10 +675,7 @@ export function getLiquidityDeployPlan(args: {
       issued,
       pending: left < PENDING_RESIDUE ? 0 : left,
       shares: (l.shares ?? 0) + issued,
-      deploys: [
-        ...(l.deploys ?? []),
-        { time: now, amount: row.amount, shares: issued },
-      ],
+      deploys: [...(l.deploys ?? []), { time: now, amount: row.amount, shares: issued }],
     }
   })
   // Rows only brought down to their part of their bucket: none of theirs
@@ -763,9 +706,7 @@ export function getLiquidityDeployPlan(args: {
   if (
     !(Math.abs(amount) <= LIQUIDITY_MAGNITUDE_WRITE_LIMIT) ||
     !changed.every(({ after }) =>
-      [after.pool.YES, after.pool.NO].every(
-        (x) => Math.abs(x) <= LIQUIDITY_MAGNITUDE_WRITE_LIMIT
-      )
+      [after.pool.YES, after.pool.NO].every((x) => Math.abs(x) <= LIQUIDITY_MAGNITUDE_WRITE_LIMIT)
     )
   )
     return holdAll('the pools would be too large to add liquidity to exactly')
@@ -776,9 +717,7 @@ export function getLiquidityDeployPlan(args: {
       const gives = d.amount > 0
       const left = gives ? sumExactlyIfPossible([before, -d.joint, -d.own]) : 0
       return {
-        ...(d.bucket.answerId === undefined
-          ? {}
-          : { answerId: d.bucket.answerId }),
+        ...(d.bucket.answerId === undefined ? {} : { answerId: d.bucket.answerId }),
         before,
         joint: gives ? d.joint : 0,
         own: gives ? d.own : 0,
@@ -848,11 +787,7 @@ export const depositsExactly = (
   const close = (gain: number, sides: number) =>
     Number.isFinite(gain) &&
     Math.abs(gain - amount) <=
-      Math.max(
-        2 * sides * Number.EPSILON * amount,
-        DEPOSIT_ROUNDING,
-        sides * ulpAtMost(largest)
-      ) &&
+      Math.max(2 * sides * Number.EPSILON * amount, DEPOSIT_ROUNDING, sides * ulpAtMost(largest)) &&
     Math.abs(gain - amount) < amount / 2
   // Added up as the decimals the sides are stored as, which is what each
   // outcome then pays (a double's shortest decimal form, not its binary
@@ -864,10 +799,7 @@ export const depositsExactly = (
     )
   const noGains = before.flatMap((b, i) => [after[i].NO, -b.NO])
   return before.every((b, j) =>
-    close(
-      exactDecimalSum([...noGains, after[j].YES, -b.YES, -after[j].NO, b.NO]),
-      before.length
-    )
+    close(exactDecimalSum([...noGains, after[j].YES, -b.YES, -after[j].NO, b.NO]), before.length)
   )
 }
 
@@ -892,7 +824,5 @@ export const isWritableDeployPlan = (plan: LiquidityDeployPlan) =>
       Number.isFinite(r.pending) &&
       r.pending >= 0 &&
       Number.isFinite(r.shares) &&
-      r.deploys.every(
-        (d) => Number.isFinite(d.amount) && Number.isFinite(d.shares)
-      )
+      r.deploys.every((d) => Number.isFinite(d.amount) && Number.isFinite(d.shares))
   )

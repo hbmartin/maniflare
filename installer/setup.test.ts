@@ -12,8 +12,7 @@ const zone = {
 }
 const otherZone = { ...zone, name: 'example.org', id: 'other-zone-id' }
 const domain = 'maniflare-mail.example.net'
-const domains = (zoneId: string) =>
-  `/client/v4/zones/${zoneId}/email/sending/subdomains`
+const domains = (zoneId: string) => `/client/v4/zones/${zoneId}/email/sending/subdomains`
 const sender = (enabled: boolean, name = domain) => ({
   name,
   tag: name + '-tag',
@@ -70,8 +69,7 @@ async function start() {
   const setCookie = response.headers.get('Set-Cookie') ?? ''
   expect(setCookie).toContain('Secure; HttpOnly; SameSite=Lax')
   const cookie = setCookie.split(';')[0]
-  const callback =
-    '/cloudflare/callback?state=' + authorization.searchParams.get('state')
+  const callback = '/cloudflare/callback?state=' + authorization.searchParams.get('state')
   return { authorization, cookie, callback }
 }
 
@@ -116,22 +114,17 @@ function mockCloudflare(
       expect(body.get('code')).toBe('local-code')
       expect(body.get('code_verifier')).toMatch(/^[a-f0-9]{64}$/)
       return (
-        options.token?.() ??
-        Response.json({ access_token: 'local-oauth-token', expires_in: 600 })
+        options.token?.() ?? Response.json({ access_token: 'local-oauth-token', expires_in: 600 })
       )
     }
     expect(url.origin).toBe('https://api.cloudflare.com')
-    expect(request.headers.get('Authorization')).toBe(
-      'Bearer local-oauth-token'
-    )
+    expect(request.headers.get('Authorization')).toBe('Bearer local-oauth-token')
     if (url.pathname === '/client/v4/zones') {
       expect(url.searchParams.get('status')).toBe('active')
       expect(url.searchParams.get('type')).toBe('full')
       return envelope(zones)
     }
-    const sendingZone = zones.find(
-      (entry) => domains(entry.id) === url.pathname
-    )
+    const sendingZone = zones.find((entry) => domains(entry.id) === url.pathname)
     if (!sendingZone) throw new Error('Unexpected Cloudflare endpoint')
     if (request.method === 'POST') {
       calls.create++
@@ -167,13 +160,9 @@ test('new sender setup hands off to the pilot repository with three settings', a
 
   const { authorization, cookie, callback } = await start()
   expect(authorization.origin).toBe('https://dash.cloudflare.com')
-  expect(authorization.searchParams.get('redirect_uri')).toBe(
-    origin + '/cloudflare/callback'
-  )
+  expect(authorization.searchParams.get('redirect_uri')).toBe(origin + '/cloudflare/callback')
   expect(authorization.searchParams.get('code_challenge_method')).toBe('S256')
-  expect(authorization.searchParams.get('scope')).toBe(
-    'zone.read email-sending.write'
-  )
+  expect(authorization.searchParams.get('scope')).toBe('zone.read email-sending.write')
   const invalid = await request('/cloudflare/callback?state=wrong&code=bad', {
     cookie,
   })
@@ -182,9 +171,7 @@ test('new sender setup hands off to the pilot repository with three settings', a
   const authorized = await request(callback + '&code=local-code', { cookie })
   expect(authorized.headers.get('Location')).toBe('/setup')
   expect(authorized.headers.get('Referrer-Policy')).toBe('no-referrer')
-  expect(
-    (await request(callback + '&code=local-code', { cookie })).status
-  ).toBe(401)
+  expect((await request(callback + '&code=local-code', { cookie })).status).toBe(401)
 
   const picker = await (await request('/setup', { cookie })).text()
   expect(picker).toContain('example.net · Example &lt;Markets&gt;')
@@ -199,9 +186,7 @@ test('new sender setup hands off to the pilot repository with three settings', a
     ).status
   ).toBe(403)
   expect(calls.create).toBe(0)
-  expect((await request('/sender', form)).headers.get('Location')).toBe(
-    '/setup'
-  )
+  expect((await request('/sender', form)).headers.get('Location')).toBe('/setup')
   const pending = await (await request('/setup', { cookie })).text()
   expect(pending).toContain('Waiting for Email Sending')
   expect(pending).not.toContain('Open Cloudflare deploy')
@@ -308,9 +293,7 @@ test('an existing sender is reused after Cloudflare reports a concurrent create'
     body: selectZone(),
   })
   expect(selected.status).toBe(303)
-  expect(await (await request('/setup', { cookie })).text()).toContain(
-    'Open Cloudflare deploy'
-  )
+  expect(await (await request('/setup', { cookie })).text()).toContain('Open Cloudflare deploy')
 })
 
 test('a domain that fails during provisioning can be replaced', async () => {
@@ -324,9 +307,7 @@ test('a domain that fails during provisioning can be replaced', async () => {
     },
   })
   const { cookie } = await connect()
-  expect(
-    (await request('/sender', { cookie, body: selectZone() })).status
-  ).toBe(303)
+  expect((await request('/sender', { cookie, body: selectZone() })).status).toBe(303)
   const pending = await (await request('/setup', { cookie })).text()
   const selectionId = getSelectionId(pending)
   const refused = await request('/sender', {
@@ -347,13 +328,8 @@ test('a domain that fails during provisioning can be replaced', async () => {
       })
     ).headers.get('Location')
   ).toBe('/setup')
-  expect(await (await request('/setup', { cookie })).text()).toContain(
-    'Choose a sending domain'
-  )
-  expect(
-    (await request('/sender', { cookie, body: selectZone(otherZone.id) }))
-      .status
-  ).toBe(303)
+  expect(await (await request('/setup', { cookie })).text()).toContain('Choose a sending domain')
+  expect((await request('/sender', { cookie, body: selectZone(otherZone.id) })).status).toBe(303)
   expect(await (await request('/setup', { cookie })).text()).toContain(
     'no-reply@maniflare-mail.example.org'
   )
@@ -405,14 +381,9 @@ test('a failed check shows after a reload until a check succeeds', async () => {
         : envelope(reads === 1 ? [] : [sender(false)]),
   })
   const { cookie } = await connect()
-  expect(
-    (await request('/sender', { cookie, body: selectZone() })).status
-  ).toBe(303)
-  const selectionId = getSelectionId(
-    await (await request('/setup', { cookie })).text()
-  )
-  const check = () =>
-    request('/sender', { cookie, body: { action: 'check', selectionId } })
+  expect((await request('/sender', { cookie, body: selectZone() })).status).toBe(303)
+  const selectionId = getSelectionId(await (await request('/setup', { cookie })).text())
+  const check = () => request('/sender', { cookie, body: { action: 'check', selectionId } })
 
   expect((await check()).status).toBe(403)
   const failed = await request('/setup', { cookie })
@@ -436,14 +407,9 @@ test('a pending response clears a failure recorded during its check', async () =
     },
   })
   const { cookie } = await connect()
-  expect(
-    (await request('/sender', { cookie, body: selectZone() })).status
-  ).toBe(303)
-  const selectionId = getSelectionId(
-    await (await request('/setup', { cookie })).text()
-  )
-  const check = () =>
-    request('/sender', { cookie, body: { action: 'check', selectionId } })
+  expect((await request('/sender', { cookie, body: selectZone() })).status).toBe(303)
+  const selectionId = getSelectionId(await (await request('/setup', { cookie })).text())
+  const check = () => request('/sender', { cookie, body: { action: 'check', selectionId } })
 
   const pending = check()
   await vi.waitFor(() => expect(calls.list).toBe(2))
@@ -462,16 +428,11 @@ test.each(['replacement', 'handoff'] as const)(
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const held = pauseResponse()
     const { calls } = mockCloudflare({
-      list: (_, reads) =>
-        reads === 2 ? held.response : envelope([sender(false)]),
+      list: (_, reads) => (reads === 2 ? held.response : envelope([sender(false)])),
     })
     const { cookie } = await connect()
-    expect(
-      (await request('/sender', { cookie, body: selectZone() })).status
-    ).toBe(303)
-    const selectionId = getSelectionId(
-      await (await request('/setup', { cookie })).text()
-    )
+    expect((await request('/sender', { cookie, body: selectZone() })).status).toBe(303)
+    const selectionId = getSelectionId(await (await request('/setup', { cookie })).text())
     const check = request('/sender', {
       cookie,
       body: { action: 'check', selectionId },
@@ -490,9 +451,7 @@ test.each(['replacement', 'handoff'] as const)(
     const setup = await request('/setup', { cookie })
     expect(setup.status).toBe(200)
     expect(await setup.text()).toContain(
-      next === 'replacement'
-        ? 'maniflare-mail.example.org'
-        : 'Open Cloudflare deploy'
+      next === 'replacement' ? 'maniflare-mail.example.org' : 'Open Cloudflare deploy'
     )
   }
 )
@@ -500,9 +459,7 @@ test.each(['replacement', 'handoff'] as const)(
 test('another domain is refused while one is being set up', async () => {
   const { calls } = mockCloudflare({ zones: [zone, otherZone] })
   const { cookie } = await connect()
-  expect(
-    (await request('/sender', { cookie, body: selectZone() })).status
-  ).toBe(303)
+  expect((await request('/sender', { cookie, body: selectZone() })).status).toBe(303)
   const refused = await request('/sender', {
     cookie,
     body: selectZone(otherZone.id),
@@ -553,9 +510,7 @@ test('sending subdomains are read past the first page', async () => {
   })
   expect(selected.status).toBe(303)
   expect(calls).toMatchObject({ list: 2, create: 0 })
-  expect(await (await request('/setup', { cookie })).text()).toContain(
-    'Open Cloudflare deploy'
-  )
+  expect(await (await request('/setup', { cookie })).text()).toContain('Open Cloudflare deploy')
 })
 
 test('setup starts are limited per address', async () => {
@@ -566,7 +521,5 @@ test('setup starts are limited per address', async () => {
   const limited = await request('/start', { body: {}, ip })
   expect(limited.status).toBe(429)
   expect(limited.headers.get('Set-Cookie')).toBeNull()
-  expect(
-    (await request('/start', { body: {}, ip: '203.0.113.10' })).status
-  ).toBe(303)
+  expect((await request('/start', { body: {}, ip: '203.0.113.10' })).status).toBe(303)
 })

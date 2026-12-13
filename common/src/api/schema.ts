@@ -44,7 +44,7 @@ import { League, type league_user_info } from 'common/leagues'
 import { type LinkPreview } from 'common/link-preview'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import type { LiquidityWithdrawalPreview } from 'common/liquidity-withdrawal'
-import { CandidateBet } from 'common/new-bet'
+import type { CandidateBet } from 'common/new-bet'
 import { PERIODS } from 'common/period'
 import {
   DAILY_CHANGES_MAX_LIMIT,
@@ -77,16 +77,10 @@ import { RanksType } from 'common/achievements'
 import { MarketDraft } from 'common/drafts'
 import { Reaction } from 'common/reaction'
 import type { GroupMember } from 'common/group-member'
-import {
-  MarketProbsHistory,
-  PROBS_HISTORY_MIN_STEP_MS,
-} from 'common/market-probs-history'
+import { MarketProbsHistory, PROBS_HISTORY_MIN_STEP_MS } from 'common/market-probs-history'
 import { DAY_MS, YEAR_MS } from 'common/util/time'
 import type { InstanceStats, JobStatus } from 'common/api/admin-types'
-import {
-  MAX_WATCHED_MARKETS,
-  WATCHED_MARKETS_PAGE_SIZE,
-} from 'common/watched-markets'
+import { MAX_WATCHED_MARKETS, WATCHED_MARKETS_PAGE_SIZE } from 'common/watched-markets'
 import { Dictionary } from 'lodash'
 
 const MAX_EXPIRES_AT = 1_000 * YEAR_MS
@@ -102,9 +96,30 @@ type APIGenericSchema = {
   visibility: 'public' | 'undocumented' | 'private'
   // zod schema for the request body (or for params for GET requests)
   props: z.ZodType
+  // The predicate receives the validated props from this endpoint's schema.
+  coordinated?: true | ((props: never) => boolean)
   // note this has to be JSON serializable
   returns?: Record<string, any>
 }
+
+const placeBetProps = z
+  .object({
+    contractId: z.string(),
+    amount: z.number().gte(MANA_MIN_BET),
+    replyToCommentId: z.string().optional(),
+    limitProb: z.number().gte(0.01).lte(0.99).optional(),
+    expiresMillisAfter: z.number().lt(MAX_EXPIRES_AT).optional(),
+    silent: z.boolean().optional(),
+    expiresAt: z.number().lt(MAX_EXPIRES_AT).optional(),
+    // Used for binary and new multiple choice contracts (cpmm-multi-1).
+    outcome: z.enum(['YES', 'NO']).default('YES'),
+    //Multi
+    answerId: z.string().optional(),
+    dryRun: z.boolean().optional(),
+    deps: z.array(z.string()).optional(),
+    deterministic: z.boolean().optional(),
+  })
+  .strict()
 
 let _apiTypeCheck: { [x: string]: APIGenericSchema }
 export const API = (_apiTypeCheck = {
@@ -283,27 +298,12 @@ export const API = (_apiTypeCheck = {
       .strict(),
   },
   bet: {
+    // A dry run only reads.
+    coordinated: (props: z.output<typeof placeBetProps>) => !props.dryRun,
     method: 'POST',
     visibility: 'public',
     returns: {} as CandidateBet & { betId: string },
-    props: z
-      .object({
-        contractId: z.string(),
-        amount: z.number().gte(MANA_MIN_BET),
-        replyToCommentId: z.string().optional(),
-        limitProb: z.number().gte(0.01).lte(0.99).optional(),
-        expiresMillisAfter: z.number().lt(MAX_EXPIRES_AT).optional(),
-        silent: z.boolean().optional(),
-        expiresAt: z.number().lt(MAX_EXPIRES_AT).optional(),
-        // Used for binary and new multiple choice contracts (cpmm-multi-1).
-        outcome: z.enum(['YES', 'NO']).default('YES'),
-        //Multi
-        answerId: z.string().optional(),
-        dryRun: z.boolean().optional(),
-        deps: z.array(z.string()).optional(),
-        deterministic: z.boolean().optional(),
-      })
-      .strict(),
+    props: placeBetProps,
   },
   // Onboarding: a signed-in invitee picks a username and becomes a User.
   createuser: {
@@ -419,9 +419,7 @@ export const API = (_apiTypeCheck = {
   'admin-decide-nomination': {
     method: 'POST',
     visibility: 'undocumented',
-    props: z
-      .object({ id: z.string(), decision: z.enum(['approved', 'declined']) })
-      .strict(),
+    props: z.object({ id: z.string(), decision: z.enum(['approved', 'declined']) }).strict(),
     returns: {} as {
       nomination: InvitationNomination
       invitation?: InvitationCreateResult
@@ -475,6 +473,7 @@ export const API = (_apiTypeCheck = {
   },
   // Mana from the bank, shown in the User's balance changes with the message.
   'admin-grant-mana': {
+    coordinated: true,
     method: 'POST',
     visibility: 'undocumented',
     props: z
@@ -493,6 +492,7 @@ export const API = (_apiTypeCheck = {
     returns: {} as { MANA: boolean; LOAN: boolean },
   },
   'multi-bet': {
+    coordinated: true,
     method: 'POST',
     visibility: 'public',
     returns: [] as (CandidateBet & { betId: string })[],
@@ -508,6 +508,7 @@ export const API = (_apiTypeCheck = {
       .strict(),
   },
   'multi-sell': {
+    coordinated: true,
     method: 'POST',
     visibility: 'public',
     returns: [] as (CandidateBet & { betId: string })[],
@@ -534,6 +535,7 @@ export const API = (_apiTypeCheck = {
       .strict(),
   },
   'bet/cancel/:betId': {
+    coordinated: true,
     method: 'POST',
     visibility: 'public',
     props: z.object({ betId: z.string() }).strict(),
@@ -541,6 +543,7 @@ export const API = (_apiTypeCheck = {
   },
   // sell shares
   'market/:contractId/sell': {
+    coordinated: true,
     method: 'POST',
     visibility: 'public',
     returns: {} as CandidateBet & { betId: string },
@@ -560,6 +563,7 @@ export const API = (_apiTypeCheck = {
   // multi-choice market into all-YES (with at least one zero) and redeem the
   // minimum across outcomes as cash. Pure accounting — no AMM, no fees.
   'market/:contractId/rebalance': {
+    coordinated: true,
     method: 'POST',
     visibility: 'public',
     returns: {} as {
@@ -605,11 +609,7 @@ export const API = (_apiTypeCheck = {
         contractSlug: z.string().optional(),
         answerId: z.string().optional(),
         // market: z.string().optional(), // deprecated, synonym for `contractSlug`
-        limit: z.coerce
-          .number()
-          .gte(0)
-          .lte(50000)
-          .default(NON_POINTS_BETS_LIMIT),
+        limit: z.coerce.number().gte(0).lte(50000).default(NON_POINTS_BETS_LIMIT),
         before: z.string().optional(),
         after: z.string().optional(),
         beforeTime: z.coerce.number().optional(),
@@ -804,11 +804,7 @@ export const API = (_apiTypeCheck = {
       .object({
         ids: z.array(z.string()).min(1).max(100),
         start: z.coerce.number().int(),
-        step: z.coerce
-          .number()
-          .int()
-          .gte(PROBS_HISTORY_MIN_STEP_MS)
-          .lte(DAY_MS),
+        step: z.coerce.number().int().gte(PROBS_HISTORY_MIN_STEP_MS).lte(DAY_MS),
       })
       .strict()
       .refine((p) => p.start % p.step === 0, {
@@ -839,12 +835,15 @@ export const API = (_apiTypeCheck = {
     props: z.object({ slug: z.string(), lite: coerceBoolean.optional() }),
   },
   market: {
+    coordinated: true,
     method: 'POST',
     visibility: 'public',
     returns: {} as LiteMarket,
     props: createMarketProps,
   },
   'market/:contractId/update': {
+    coordinated: (props: z.output<typeof updateMarketProps>) =>
+      props.creatorBannedFromBetting !== undefined || props.visibility !== undefined,
     method: 'POST',
     visibility: 'public',
     props: updateMarketProps,
@@ -862,12 +861,14 @@ export const API = (_apiTypeCheck = {
       .strict(),
   },
   'market/:contractId/resolve': {
+    coordinated: true,
     method: 'POST',
     visibility: 'public',
     returns: {} as { message: string },
     props: resolveMarketProps,
   },
   'market/:contractId/add-liquidity': {
+    coordinated: true,
     method: 'POST',
     visibility: 'public',
     returns: {} as LiquidityProvision,
@@ -883,6 +884,7 @@ export const API = (_apiTypeCheck = {
       .strict(),
   },
   'market/:contractId/remove-liquidity': {
+    coordinated: true,
     method: 'POST',
     visibility: 'public',
     returns: {} as LiquidityProvision,
@@ -907,6 +909,7 @@ export const API = (_apiTypeCheck = {
       .strict(),
   },
   'market/:contractId/add-bounty': {
+    coordinated: true,
     method: 'POST',
     visibility: 'public',
     returns: {} as Txn,
@@ -918,6 +921,7 @@ export const API = (_apiTypeCheck = {
       .strict(),
   },
   'market/:contractId/award-bounty': {
+    coordinated: true,
     method: 'POST',
     visibility: 'public',
     returns: {} as Txn,
@@ -948,6 +952,7 @@ export const API = (_apiTypeCheck = {
     returns: [] as LiteGroup[],
   },
   'market/:contractId/answer': {
+    coordinated: true,
     method: 'POST',
     visibility: 'public',
     returns: {} as { newAnswerId: string },
@@ -961,18 +966,15 @@ export const API = (_apiTypeCheck = {
   'market/:contractId/block': {
     method: 'POST',
     visibility: 'public',
-    props: z
-      .object({ contractId: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) })
-      .strict(),
+    props: z.object({ contractId: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) }).strict(),
   },
   'market/:contractId/unblock': {
     method: 'POST',
     visibility: 'public',
-    props: z
-      .object({ contractId: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) })
-      .strict(),
+    props: z.object({ contractId: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) }).strict(),
   },
   unresolve: {
+    coordinated: true,
     method: 'POST',
     visibility: 'undocumented',
     returns: {} as { success: true },
@@ -1016,12 +1018,7 @@ export const API = (_apiTypeCheck = {
       .object({
         limit: z.coerce.number().gte(0).lte(1000).default(500),
         sort: z
-          .enum([
-            'created-time',
-            'updated-time',
-            'last-bet-time',
-            'last-comment-time',
-          ])
+          .enum(['created-time', 'updated-time', 'last-bet-time', 'last-comment-time'])
           .optional(),
         order: z.enum(['asc', 'desc']).optional(),
         before: z.string().optional(),
@@ -1049,6 +1046,7 @@ export const API = (_apiTypeCheck = {
     props: searchProps,
   },
   managram: {
+    coordinated: true,
     method: 'POST',
     visibility: 'public',
     props: z
@@ -1075,6 +1073,7 @@ export const API = (_apiTypeCheck = {
       .strict(),
   },
   'repay-loan': {
+    coordinated: true,
     method: 'POST',
     visibility: 'undocumented',
     props: z.object({
@@ -1259,16 +1258,12 @@ export const API = (_apiTypeCheck = {
   'user/by-id/:id/block': {
     method: 'POST',
     visibility: 'public',
-    props: z
-      .object({ id: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) })
-      .strict(),
+    props: z.object({ id: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) }).strict(),
   },
   'user/by-id/:id/unblock': {
     method: 'POST',
     visibility: 'public',
-    props: z
-      .object({ id: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) })
-      .strict(),
+    props: z.object({ id: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) }).strict(),
   },
   users: {
     method: 'GET',
@@ -1412,6 +1407,8 @@ export const API = (_apiTypeCheck = {
     returns: {} as { success: boolean },
   },
   'super-ban-user': {
+    // Cancels the User's Markets.
+    coordinated: true,
     method: 'POST',
     visibility: 'undocumented',
     props: z
@@ -1563,11 +1560,7 @@ export const API = (_apiTypeCheck = {
       .object({
         userId: z.string(),
         term: z.string().optional(),
-        limit: z.coerce
-          .number()
-          .gte(0)
-          .lte(MAX_WATCHED_MARKETS)
-          .default(WATCHED_MARKETS_PAGE_SIZE),
+        limit: z.coerce.number().gte(0).lte(MAX_WATCHED_MARKETS).default(WATCHED_MARKETS_PAGE_SIZE),
         offset: z.coerce.number().gte(0).default(0),
       })
       .strict(),
@@ -1639,6 +1632,8 @@ export const API = (_apiTypeCheck = {
     returns: [] as Txn[],
   },
   'cast-poll-vote': {
+    // Counts the vote into the poll as read.
+    coordinated: true,
     method: 'POST',
     visibility: 'public',
     returns: {} as { status: string; voteId: string },
@@ -1738,6 +1733,7 @@ export const API = (_apiTypeCheck = {
     props: z.object({ userId: z.string() }),
   },
   'claim-free-loan': {
+    coordinated: true,
     method: 'POST',
     visibility: 'undocumented',
     returns: {} as {
@@ -1835,9 +1831,7 @@ export const API = (_apiTypeCheck = {
         blockedGroupSlugs: z.array(z.string()).optional(),
         blockedContractIds: z.array(z.string()).optional(),
         topicIds: z.array(z.string()).optional(),
-        types: z
-          .array(z.enum(['bets', 'comments', 'markets', 'limit-orders']))
-          .optional(),
+        types: z.array(z.enum(['bets', 'comments', 'markets', 'limit-orders'])).optional(),
         minBetAmount: z.coerce.number().optional(),
         onlyFollowedTopics: coerceBoolean.optional(),
         onlyFollowedContracts: coerceBoolean.optional(),
@@ -2092,10 +2086,7 @@ export const API = (_apiTypeCheck = {
         betIds: z.array(z.string()).max(50),
       })
       .strict(),
-    returns: {} as Record<
-      string,
-      { id: string; username: string; name: string }
-    >,
+    returns: {} as Record<string, { id: string; username: string; name: string }>,
   },
   'get-top-markets-yesterday': {
     method: 'GET',
@@ -2170,10 +2161,7 @@ export const API = (_apiTypeCheck = {
         contractId: z.string().max(MAX_ID_LENGTH),
         eventTime: z
           .number()
-          .refine(
-            (value) => Number.isFinite(new Date(value).getTime()),
-            'Invalid annotation date'
-          ),
+          .refine((value) => Number.isFinite(new Date(value).getTime()), 'Invalid annotation date'),
 
         text: z.string().min(1).max(MAX_ANSWER_LENGTH).optional(),
         commentId: z.string().optional(),
@@ -2208,6 +2196,8 @@ export const API = (_apiTypeCheck = {
       .strict(),
   },
   'delete-market': {
+    // Checks the Market is resolved N/A, which unresolve changes.
+    coordinated: true,
     method: 'POST',
     visibility: 'undocumented',
     returns: {} as { status: 'success' },
@@ -2307,6 +2297,7 @@ export const API = (_apiTypeCheck = {
       .strict(),
   },
   'cancel-bounty': {
+    coordinated: true,
     method: 'POST',
     visibility: 'undocumented',
     returns: {} as { status: 'success'; txn: Txn },
@@ -2317,6 +2308,7 @@ export const API = (_apiTypeCheck = {
       .strict(),
   },
   claimmanalink: {
+    coordinated: true,
     method: 'POST',
     visibility: 'undocumented',
     returns: {} as { message: string },
@@ -2416,9 +2408,7 @@ export const API = (_apiTypeCheck = {
     visibility: 'undocumented',
     // Newest first. Each row holds the market as it was before that edit.
     returns: {} as { count: number; edits?: Row<'contract_edits'>[] },
-    props: z
-      .object({ id: z.string(), countOnly: coerceBoolean.optional() })
-      .strict(),
+    props: z.object({ id: z.string(), countOnly: coerceBoolean.optional() }).strict(),
   },
   'get-my-poll-vote': {
     method: 'GET',
@@ -2501,9 +2491,7 @@ export const API = (_apiTypeCheck = {
     visibility: 'undocumented',
     // The most important Topics, leaving out the rating ones.
     returns: [] as Group[],
-    props: z
-      .object({ limit: z.coerce.number().int().gte(1).lte(100) })
-      .strict(),
+    props: z.object({ limit: z.coerce.number().int().gte(1).lte(100) }).strict(),
   },
 
   // Users
@@ -2584,9 +2572,7 @@ export const API = (_apiTypeCheck = {
     returns: {} as {
       [scoreId: string]: { score: number; idempotencyKey: string | null }
     },
-    props: z
-      .object({ userId: z.string(), scoreIds: z.array(z.string()).max(50) })
-      .strict(),
+    props: z.object({ userId: z.string(), scoreIds: z.array(z.string()).max(50) }).strict(),
   },
   'get-manalink': {
     method: 'GET',
@@ -2608,16 +2594,21 @@ type PositionCounts = { total: number; yes: number; no: number }
 export type APIPath = keyof typeof API
 export type APISchema<N extends APIPath> = (typeof API)[N]
 
-export type APIParams<N extends APIPath> = z.input<APISchema<N>['props']>
-export type ValidatedAPIParams<N extends APIPath> = z.output<
-  APISchema<N>['props']
->
-
-export type APIResponse<N extends APIPath> = APISchema<N> extends {
-  returns: Record<string, any>
+/** The write-coordination policy for an endpoint, evaluated after validation. */
+export const getCoordinationPolicy = <N extends APIPath>(name: N) => {
+  const entry: APIGenericSchema = API[name]
+  return entry.coordinated as true | ((props: ValidatedAPIParams<N>) => boolean) | undefined
 }
-  ? APISchema<N>['returns']
-  : void
+
+export type APIParams<N extends APIPath> = z.input<APISchema<N>['props']>
+export type ValidatedAPIParams<N extends APIPath> = z.output<APISchema<N>['props']>
+
+export type APIResponse<N extends APIPath> =
+  APISchema<N> extends {
+    returns: Record<string, any>
+  }
+    ? APISchema<N>['returns']
+    : void
 
 export type APIResponseOptionalContinue<N extends APIPath> =
   | { continue: () => Promise<void>; result: APIResponse<N> }

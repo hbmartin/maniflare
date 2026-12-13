@@ -12,8 +12,8 @@ export type D1ResultLike = {
   meta?: { changes?: number }
 }
 
-export type Row = Record<string, any>
-type Result = { rows: Row[]; changes: number }
+export type D1Row = Record<string, any>
+type Result = { rows: D1Row[]; changes: number }
 
 /**
  * strict: reads run at once; writes are staged until the transaction's
@@ -26,13 +26,16 @@ type Result = { rows: Row[]; changes: number }
 export type TxMode = 'strict' | 'flushOnResult'
 
 export type DbOptions = {
-  decode?: (row: Row) => Row
+  decode?: (row: D1Row) => D1Row
   txMode?: TxMode
   onFlush?: (statement: string) => void
 }
 
 export class QueryResultError extends Error {
-  constructor(message: string, readonly query: string) {
+  constructor(
+    message: string,
+    readonly query: string
+  ) {
     super(message)
   }
 }
@@ -40,7 +43,10 @@ export class QueryResultError extends Error {
 export class DbError extends Error {
   // Postgres SQLSTATE equivalents, so existing `err.code === '23505'` checks hold.
   readonly code: string | undefined
-  constructor(cause: unknown, readonly query: string) {
+  constructor(
+    cause: unknown,
+    readonly query: string
+  ) {
     const message = cause instanceof Error ? cause.message : String(cause)
     super(message)
     this.code = SQLSTATE.find(([pattern]) => pattern.test(message))?.[1]
@@ -60,19 +66,13 @@ export abstract class Queryable {
     protected readonly opts: DbOptions
   ) {}
 
-  protected abstract run(
-    statements: string[],
-    needsResult: boolean
-  ): Promise<Result[]>
+  protected abstract run(statements: string[], needsResult: boolean): Promise<Result[]>
 
   private async single(query: string, values: unknown, needsResult = true) {
     const sql = format(query, values)
     const statements = splitStatements(sql)
     if (statements.length !== 1)
-      throw new QueryResultError(
-        `Expected one statement, got ${statements.length}; use multi`,
-        sql
-      )
+      throw new QueryResultError(`Expected one statement, got ${statements.length}; use multi`, sql)
     const [result] = await this.run(statements, needsResult)
     return { sql, ...result }
   }
@@ -81,18 +81,9 @@ export abstract class Queryable {
     return (await this.single(query, values)).rows as T[]
   }
 
-  any<T = any>(query: string, values?: unknown) {
-    return this.manyOrNone<T>(query, values)
-  }
-
-  query<T = any>(query: string, values?: unknown) {
-    return this.manyOrNone<T>(query, values)
-  }
-
   async many<T = any>(query: string, values?: unknown): Promise<T[]> {
     const { sql, rows } = await this.single(query, values)
-    if (!rows.length)
-      throw new QueryResultError('No data returned from the query.', sql)
+    if (!rows.length) throw new QueryResultError('No data returned from the query.', sql)
     return rows as T[]
   }
 
@@ -102,29 +93,21 @@ export abstract class Queryable {
     cb?: (row: any) => T
   ): Promise<T | null> {
     const { sql, rows } = await this.single(query, values)
-    if (rows.length > 1)
-      throw new QueryResultError('Multiple rows were not expected.', sql)
+    if (rows.length > 1) throw new QueryResultError('Multiple rows were not expected.', sql)
     const row = rows[0] ?? null
     return cb ? cb(row) : (row as T | null)
   }
 
-  async one<T = any>(
-    query: string,
-    values?: unknown,
-    cb?: (row: any) => T
-  ): Promise<T> {
+  async one<T = any>(query: string, values?: unknown, cb?: (row: any) => T): Promise<T> {
     const { sql, rows } = await this.single(query, values)
-    if (!rows.length)
-      throw new QueryResultError('No data returned from the query.', sql)
-    if (rows.length > 1)
-      throw new QueryResultError('Multiple rows were not expected.', sql)
+    if (!rows.length) throw new QueryResultError('No data returned from the query.', sql)
+    if (rows.length > 1) throw new QueryResultError('Multiple rows were not expected.', sql)
     return cb ? cb(rows[0]) : (rows[0] as T)
   }
 
   async none(query: string, values?: unknown): Promise<null> {
     const { sql, rows } = await this.single(query, values, false)
-    if (rows.length)
-      throw new QueryResultError('No return data was expected.', sql)
+    if (rows.length) throw new QueryResultError('No return data was expected.', sql)
     return null
   }
 
@@ -148,11 +131,8 @@ export abstract class Queryable {
   /** Runs every statement in one atomic batch and returns each one's rows. */
   async multi<T = any>(query: string, values?: unknown): Promise<T[][]> {
     const statements = splitStatements(format(query, values))
-    const needsResult = statements.some(
-      (s) => !isNoOp(s) && (!isWrite(s) || hasReturning(s))
-    )
-    if (needsResult)
-      return (await this.run(statements, true)).map((r) => r.rows as T[])
+    const needsResult = statements.some((s) => !isNoOp(s) && (!isWrite(s) || hasReturning(s)))
+    if (needsResult) return (await this.run(statements, true)).map((r) => r.rows as T[])
     // Only writes: the no-ops a builder returns for no rows can go.
     const writes = statements.filter((s) => !isNoOp(s))
     if (writes.length) await this.run(writes, false)
@@ -181,7 +161,6 @@ export abstract class Queryable {
   /** pg-promise's signature: `tx(cb)` or `tx(options, cb)`. */
   abstract tx<T>(...args: TxArgs<T, Tx>): Promise<T>
   abstract txIf<T>(...args: TxArgs<T, Tx>): Promise<T>
-  abstract task<T>(cb: (task: Queryable) => Promise<T>): Promise<T>
 
   protected execute(statements: string[]) {
     return execute(this.d1, statements, this.opts.decode)
@@ -215,10 +194,6 @@ export class Db extends Queryable {
 
   txIf<T>(...args: TxArgs<T, Tx>) {
     return this.tx(...args)
-  }
-
-  task<T>(cb: (task: Db) => Promise<T>) {
-    return cb(this)
   }
 }
 
@@ -261,17 +236,10 @@ export class Tx extends Queryable {
     return this.tx(...args)
   }
 
-  task<T>(cb: (task: Tx) => Promise<T>) {
-    return cb(this)
-  }
-
   /** Stages a check that aborts the whole batch if `violation` returns a row. */
   assert(violation: string, values?: unknown) {
     this.staged.push(
-      `insert into _assertions (ok) select 0 where exists (${format(
-        violation,
-        values
-      )})`
+      `insert into _assertions (ok) select 0 where exists (${format(violation, values)})`
     )
   }
 
@@ -308,7 +276,7 @@ const preview = (statements: string[]) => statements[0].slice(0, 80)
 async function execute(
   d1: D1Like,
   statements: string[],
-  decode?: (row: Row) => Row
+  decode?: (row: D1Row) => D1Row
 ): Promise<Result[]> {
   if (!statements.length) return []
   try {
@@ -317,7 +285,7 @@ async function execute(
         ? [await d1.prepare(statements[0]).all()]
         : await d1.batch(statements.map((s) => d1.prepare(s)))
     return results.map((r) => {
-      const rows = (r.results ?? []) as Row[]
+      const rows = (r.results ?? []) as D1Row[]
       return {
         rows: decode ? rows.map(decode) : rows,
         changes: r.meta?.changes ?? 0,

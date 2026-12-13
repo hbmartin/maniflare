@@ -1,10 +1,4 @@
-import {
-  getText,
-  getSchema,
-  getTextSerializersFromSchema,
-  Node,
-  JSONContent,
-} from '@tiptap/core'
+import { getText, getSchema, getTextSerializersFromSchema, Node, JSONContent } from '@tiptap/core'
 import { Node as ProseMirrorNode } from 'prosemirror-model'
 import { StarterKit } from '@tiptap/starter-kit'
 import { Image } from '@tiptap/extension-image'
@@ -26,7 +20,7 @@ export function getUrl(text: string) {
 export const beginsWith = (text: string, query: string) =>
   text.toLocaleLowerCase().startsWith(query.toLocaleLowerCase())
 
-export const wordIn = (word: string, corpus: string) => {
+const wordIn = (word: string, corpus: string) => {
   word = word.toLocaleLowerCase()
   corpus = corpus.toLocaleLowerCase()
 
@@ -67,8 +61,7 @@ export const extensions = [
   Mention, // user @mention
   Mention.extend({ name: 'contract-mention' }), // market %mention
   Iframe.extend({
-    renderText: ({ node }) =>
-      '[embed]' + (node.attrs.src ? `(${node.attrs.src})` : ''),
+    renderText: ({ node }) => '[embed]' + (node.attrs.src ? `(${node.attrs.src})` : ''),
   }),
   skippableComponent('gridCardsComponent', '[markets]'),
   skippableComponent('linkPreview', '[link preview]'),

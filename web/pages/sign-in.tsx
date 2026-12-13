@@ -10,10 +10,7 @@ import {
   type SignInLink,
 } from 'common/auth/sign-in-link'
 import { AuthCard, errorMessage } from 'web/components/auth/auth-card'
-import {
-  SIGN_IN_CODE_LENGTH,
-  SignInCodeInput,
-} from 'web/components/auth/sign-in-code-input'
+import { SIGN_IN_CODE_LENGTH, SignInCodeInput } from 'web/components/auth/sign-in-code-input'
 import { SignInEmailInput } from 'web/components/auth/sign-in-email-input'
 import { SignInSubmitButton } from 'web/components/auth/sign-in-submit-button'
 import { useSignInConfetti } from 'web/components/auth/use-sign-in-confetti'
@@ -117,8 +114,7 @@ export default function SignInPage(props: SignInPageProps) {
     setConfirmation(undefined)
     setLinkEmail(link.email)
     try {
-      if (link.kind === 'invitation')
-        await signInWithInvitation(link.email, link.token, automatic)
+      if (link.kind === 'invitation') await signInWithInvitation(link.email, link.token, automatic)
       else await signInWithCode(link.email, link.code, automatic)
     } catch (err) {
       if (
@@ -126,16 +122,12 @@ export default function SignInPage(props: SignInPageProps) {
         err instanceof SignInAccountDenied ||
         err instanceof InvitationLinkRejected
       ) {
-        returnToEmail(
-          link,
-          err instanceof SignInCodeRejected ? LINK_FAILED : err.message
-        )
+        returnToEmail(link, err instanceof SignInCodeRejected ? LINK_FAILED : err.message)
       } else {
         // The server can also ask for confirmation if the session changed.
         // Temporary failures may leave the code usable for a retry.
         setConfirmation(link)
-        if (!(err instanceof SignInConfirmationRequired))
-          setError(errorMessage(err))
+        if (!(err instanceof SignInConfirmationRequired)) setError(errorMessage(err))
       }
       return
     } finally {
@@ -148,13 +140,9 @@ export default function SignInPage(props: SignInPageProps) {
     } else await continueAfterSignIn(link.next)
   }
 
-  const followLink = async (
-    pending: PendingLink,
-    initiallySignedOut = false
-  ) => {
+  const followLink = async (pending: PendingLink, initiallySignedOut = false) => {
     const { link, requestedHere } = pending
-    const isCurrentLink = () =>
-      !queuedLink.current && window.location.pathname === SIGN_IN_PATH
+    const isCurrentLink = () => !queuedLink.current && window.location.pathname === SIGN_IN_PATH
 
     setConfirmation(undefined)
     setRetryLink(undefined)
@@ -224,14 +212,9 @@ export default function SignInPage(props: SignInPageProps) {
       const invitation = readInvitationSignInLink(captured.fragment)
       const codeLink = readSignInLink(captured.fragment)
       if (invitation)
-        openLink(
-          { ...invitation, kind: 'invitation', next: '/' },
-          captured.fromDocument
-        )
-      else if (codeLink)
-        openLink({ ...codeLink, kind: 'code' }, captured.fromDocument)
-      else if (continueTo === null && !receivedLink.current)
-        setError(LINK_FAILED)
+        openLink({ ...invitation, kind: 'invitation', next: '/' }, captured.fromDocument)
+      else if (codeLink) openLink({ ...codeLink, kind: 'code' }, captured.fromDocument)
+      else if (continueTo === null && !receivedLink.current) setError(LINK_FAILED)
     }
 
     readFragment()
@@ -268,11 +251,7 @@ export default function SignInPage(props: SignInPageProps) {
           destinations.length === 1 ? destinations[0] : undefined,
           check.signal
         )
-        if (
-          !check.signal.aborted &&
-          canContinue() &&
-          search === location.search
-        ) {
+        if (!check.signal.aborted && canContinue() && search === location.search) {
           signedIn.current = true
           setGoingOn(true)
           leaveSignIn(destination)
@@ -335,8 +314,7 @@ export default function SignInPage(props: SignInPageProps) {
           loading={busy}
           onClick={() => {
             if (retryLink) void run(() => followLink(retryLink))
-            else if (signedInNext !== undefined)
-              void run(() => continueAfterSignIn(signedInNext))
+            else if (signedInNext !== undefined) void run(() => continueAfterSignIn(signedInNext))
           }}
         >
           Continue
@@ -386,18 +364,11 @@ export default function SignInPage(props: SignInPageProps) {
         >
           <Col className="gap-4">
             <p className="text-ink-700 text-sm">
-              If {email.trim()} has an invitation or an account, a sign-in code
-              is on its way. It works for 10 minutes.
+              If {email.trim()} has an invitation or an account, a sign-in code is on its way. It
+              works for 10 minutes.
             </p>
-            <SignInCodeInput
-              value={code}
-              onChange={changeCode}
-              readOnly={busy}
-            />
-            <SignInSubmitButton
-              loading={busy}
-              disabled={code.length !== SIGN_IN_CODE_LENGTH}
-            >
+            <SignInCodeInput value={code} onChange={changeCode} readOnly={busy} />
+            <SignInSubmitButton loading={busy} disabled={code.length !== SIGN_IN_CODE_LENGTH}>
               Sign in
             </SignInSubmitButton>
             <button

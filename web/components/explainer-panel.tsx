@@ -57,11 +57,7 @@ export const ExpandSection = (props: {
   )
 }
 
-const WhatIsManifold = ({
-  onClick,
-}: {
-  onClick: (sectionTitle: string) => void
-}) => {
+const WhatIsManifold = ({ onClick }: { onClick: (sectionTitle: string) => void }) => {
   const { name } = useInstance()
   return (
     <ExpandSection
@@ -73,9 +69,8 @@ const WhatIsManifold = ({
       onClick={() => onClick('What is this?')}
     >
       <div className="pb-2">
-        {name} is a prediction market for its members. Ask a question, and
-        members {TRADING_TERM} on the answer; the price of each answer is the
-        group's forecast of how likely it is.
+        {name} is a prediction market for its members. Ask a question, and members {TRADING_TERM} on
+        the answer; the price of each answer is the group's forecast of how likely it is.
       </div>
     </ExpandSection>
   )
@@ -100,11 +95,7 @@ const Accuracy = ({ onClick }: { onClick: (sectionTitle: string) => void }) => (
   </ExpandSection>
 )
 
-const PlayMoney = ({
-  onClick,
-}: {
-  onClick: (sectionTitle: string) => void
-}) => {
+const PlayMoney = ({ onClick }: { onClick: (sectionTitle: string) => void }) => {
   const { name } = useInstance()
   return (
     <ExpandSection
@@ -117,12 +108,12 @@ const PlayMoney = ({
       onClick={() => onClick('Why play money?')}
     >
       <div className="pb-2">
-        Mana ({ENV_CONFIG.moneyMoniker}) is the play-money currency used to{' '}
-        {TRADE_TERM} on {name}. It cannot be converted to cash.
+        Mana ({ENV_CONFIG.moneyMoniker}) is the play-money currency used to {TRADE_TERM} on {name}.
+        It cannot be converted to cash.
       </div>
       <div className="pb-2">
-        Play money means anyone can try forecasting without any risk, and
-        there's more freedom to ask and {TRADE_TERM} on any question.
+        Play money means anyone can try forecasting without any risk, and there's more freedom to
+        ask and {TRADE_TERM} on any question.
       </div>
     </ExpandSection>
   )

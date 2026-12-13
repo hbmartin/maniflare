@@ -1,11 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { Button } from 'web/components/buttons/button'
-import {
-  useIsAuthorized,
-  usePrivateUser,
-  usePrivateUserLoadFailed,
-} from 'web/hooks/use-user'
+import { useIsAuthorized, usePrivateUser, usePrivateUserLoadFailed } from 'web/hooks/use-user'
 
 export function HomeQuestions(props: { children: ReactNode }) {
   const isAuthorized = useIsAuthorized() === true

@@ -16,9 +16,9 @@ const SHADE_LUMINANCE = {
 
 type AccentShade = keyof typeof SHADE_LUMINANCE
 
-export const INSTANCE_ACCENT_SHADES: readonly AccentShade[] = Object.keys(
-  SHADE_LUMINANCE
-).map((shade) => Number(shade) as AccentShade)
+export const INSTANCE_ACCENT_SHADES: readonly AccentShade[] = Object.keys(SHADE_LUMINANCE).map(
+  (shade) => Number(shade) as AccentShade
+)
 
 export function getInstanceAccentColor(value: unknown) {
   const color = typeof value === 'string' ? value.trim() : undefined
@@ -26,21 +26,15 @@ export function getInstanceAccentColor(value: unknown) {
 }
 
 /** Returns RGB channels for each requested shade of a validated hex color. */
-export function getInstanceAccentShades(
-  hex: string,
-  shades: readonly AccentShade[]
-) {
-  const seed = [1, 3, 5].map((offset) =>
-    parseInt(hex.slice(offset, offset + 2), 16)
-  )
+export function getInstanceAccentShades(hex: string, shades: readonly AccentShade[]) {
+  const seed = [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16))
   return shades.map((shade) => shadeAtLuminance(seed, SHADE_LUMINANCE[shade]))
 }
 
 function shadeAtLuminance(seed: number[], target: number) {
   const endpoint = relativeLuminance(seed) > target ? 0 : 255
   const decreasing = endpoint === 0
-  const mix = (weight: number) =>
-    seed.map((channel) => channel + (endpoint - channel) * weight)
+  const mix = (weight: number) => seed.map((channel) => channel + (endpoint - channel) * weight)
 
   // Luminance moves monotonically as we mix toward black or white.
   let low = 0

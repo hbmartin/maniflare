@@ -1,11 +1,8 @@
 import { parseAsString, useQueryStates } from 'nuqs'
 
-import {
-  FIRESTORE_DOC_REF_ID_REGEX,
-  searchProps,
-} from 'common/api/market-search-types'
+import { FIRESTORE_DOC_REF_ID_REGEX, searchProps } from 'common/api/market-search-types'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
-import type { SearchParams } from '../search'
+import type { SearchParams } from 'web/components/search/search-filters'
 
 type SearchQueryOptions = {
   defaultSort?: SearchParams['s']
@@ -18,8 +15,7 @@ type SearchQueryOptions = {
 
 type SearchQueryValues = Partial<Record<keyof SearchParams, string | null>>
 
-export const searchLocalKey = (persistPrefix: string) =>
-  `${persistPrefix}-local-state`
+export const searchLocalKey = (persistPrefix: string) => `${persistPrefix}-local-state`
 
 const urlParsers = {
   q: parseAsString,
@@ -47,17 +43,12 @@ function getSearchDefaults(options: SearchQueryOptions): SearchParams {
   }
 }
 
-function resolveSearch(
-  values: SearchQueryValues,
-  defaults: SearchParams
-): SearchParams {
+function resolveSearch(values: SearchQueryValues, defaults: SearchParams): SearchParams {
   const sort = searchProps.shape.sort.safeParse(values.s ?? defaults.s)
   const filter = searchProps.shape.filter.safeParse(
-    values.f === 'closing-this-month' ? 'closing-month' : values.f ?? defaults.f
+    values.f === 'closing-this-month' ? 'closing-month' : (values.f ?? defaults.f)
   )
-  const contractType = searchProps.shape.contractType.safeParse(
-    values.ct ?? defaults.ct
-  )
+  const contractType = searchProps.shape.contractType.safeParse(values.ct ?? defaults.ct)
   const topic = values.tf ?? defaults.tf
   const liquidity = values.li ?? defaults.li
   return {
@@ -69,17 +60,14 @@ function resolveSearch(
     tf: !topic || FIRESTORE_DOC_REF_ID_REGEX.test(topic) ? topic : defaults.tf,
     gids: values.gids ?? defaults.gids,
     li:
-      liquidity === '' ||
-      (/^\d+$/.test(liquidity) && Number.isSafeInteger(Number(liquidity)))
+      liquidity === '' || (/^\d+$/.test(liquidity) && Number.isSafeInteger(Number(liquidity)))
         ? liquidity
         : defaults.li,
     hb: values.hb === '1' ? '1' : defaults.hb,
   }
 }
 
-export function useSearchQueryState(
-  options: SearchQueryOptions & { persistPrefix: string }
-) {
+export function useSearchQueryState(options: SearchQueryOptions & { persistPrefix: string }) {
   const defaults = getSearchDefaults(options)
   const [saved, setSaved, ready] = usePersistentLocalState(
     defaults,
@@ -91,10 +79,7 @@ export function useSearchQueryState(
   return [{ ...defaults, ...saved }, update, ready] as const
 }
 
-export function useBrowseSearchQueryState(
-  options: SearchQueryOptions,
-  routerReady: boolean
-) {
+export function useBrowseSearchQueryState(options: SearchQueryOptions, routerReady: boolean) {
   const defaults = getSearchDefaults(options)
   const [urlValues, setUrlValues] = useQueryStates(urlParsers)
   const current = resolveSearch(urlValues, defaults)

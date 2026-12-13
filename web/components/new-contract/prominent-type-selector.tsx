@@ -4,10 +4,7 @@ import { CreateableOutcomeType } from 'common/contract'
 import { useState } from 'react'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
-import {
-  ALL_CONTRACT_TYPES,
-  getOutcomeTypeAndSumsToOne,
-} from './create-contract-types'
+import { ALL_CONTRACT_TYPES, getOutcomeTypeAndSumsToOne } from './create-contract-types'
 
 export function ProminentTypeSelector(props: {
   currentType: CreateableOutcomeType | null
@@ -110,9 +107,7 @@ export function ProminentTypeSelector(props: {
               'border-primary-300 bg-primary-50'
             )}
           >
-            <div className="text-primary-600 scale-75 sm:scale-100">
-              {currentTypeInfo.visual}
-            </div>
+            <div className="text-primary-600 scale-75 sm:scale-100">{currentTypeInfo.visual}</div>
             <span className="text-ink-900 hidden text-xs font-semibold sm:inline sm:text-sm">
               {currentTypeInfo.label}
             </span>
@@ -150,9 +145,7 @@ export function ProminentTypeSelector(props: {
   return (
     <Col className="ring-ink-100 from-primary-50 to-canvas-0 gap-4 rounded-lg bg-gradient-to-b p-4 shadow-md ring-1 sm:p-6">
       <Row className="items-center justify-between">
-        <h2 className="text-ink-900 text-lg font-bold sm:text-2xl">
-          Choose Your Question Type
-        </h2>
+        <h2 className="text-ink-900 text-lg font-bold sm:text-2xl">Choose Your Question Type</h2>
         {currentType && (
           <button
             onClick={() => setIsExpanded(false)}
@@ -172,9 +165,7 @@ export function ProminentTypeSelector(props: {
           return (
             <button
               key={key}
-              onClick={() =>
-                handleSelect(key as keyof typeof ALL_CONTRACT_TYPES)
-              }
+              onClick={() => handleSelect(key as keyof typeof ALL_CONTRACT_TYPES)}
               className={clsx(
                 'group relative flex flex-col gap-2 rounded-xl border-2 p-4 text-left transition-all sm:gap-3 sm:p-5',
                 'hover:shadow-lg active:scale-[0.98] sm:hover:scale-[1.02]',
@@ -193,23 +184,17 @@ export function ProminentTypeSelector(props: {
                 <div
                   className={clsx(
                     'text-3xl transition-transform group-hover:scale-110 sm:text-4xl',
-                    isSelected
-                      ? 'text-primary-600'
-                      : 'text-ink-400 group-hover:text-primary-500'
+                    isSelected ? 'text-primary-600' : 'text-ink-400 group-hover:text-primary-500'
                   )}
                 >
                   {type.visual}
                 </div>
                 <div className="flex-1">
-                  <h3 className="text-ink-900 text-base font-bold sm:text-lg">
-                    {type.label}
-                  </h3>
+                  <h3 className="text-ink-900 text-base font-bold sm:text-lg">{type.label}</h3>
                 </div>
               </Row>
 
-              <p className="text-ink-600 text-xs leading-relaxed sm:text-sm">
-                {type.descriptor}
-              </p>
+              <p className="text-ink-600 text-xs leading-relaxed sm:text-sm">{type.descriptor}</p>
 
               <p className="text-ink-500 border-ink-200 border-t pt-2 text-xs italic">
                 Example: {type.example}

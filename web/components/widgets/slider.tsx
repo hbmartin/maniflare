@@ -3,7 +3,7 @@ import * as RxSlider from '@radix-ui/react-slider'
 import { ReactNode } from 'react'
 import { filterDefined } from 'common/util/array'
 
-export const sliderColors = {
+const sliderColors = {
   green: ['bg-teal-400', 'focus:outline-teal-600/30 bg-teal-600'],
   'light-green': [
     'bg-emerald-200/50 dark:bg-emerald-800/50',
@@ -14,15 +14,12 @@ export const sliderColors = {
   violet: ['bg-violet-300', 'focus:outline-violet-500/30 bg-violet-500'],
   azure: ['bg-azure-300', 'focus:outline-azure-500/30 bg-azure-500'],
   sienna: ['bg-sienna-300', 'focus:outline-sienna-500/30 bg-sienna-500'],
-  gray: [
-    'dark:bg-ink-500 bg-ink-600',
-    'focus:outline-ink-800/30 dark:bg-ink-700 bg-ink-700',
-  ],
+  gray: ['dark:bg-ink-500 bg-ink-600', 'focus:outline-ink-800/30 dark:bg-ink-700 bg-ink-700'],
   // light: ['primary-200', 'primary-300']
 } as const
 
 export type SliderColor = keyof typeof sliderColors | `#${string}`
-export type Mark = { value: number; label: string }
+type Mark = { value: number; label: string }
 
 export function Slider(props: {
   amount: number
@@ -95,13 +92,12 @@ export function Slider(props: {
                       ? trackClasses
                       : 'bg-ink-300'
                     : amount >= value
-                    ? trackClasses
-                    : 'bg-ink-400',
+                      ? trackClasses
+                      : 'bg-ink-400',
                   'h-2 w-2 rounded-full'
                 )}
                 style={
-                  isCustomColor &&
-                  (fillToRight ? amount <= value : amount >= value)
+                  isCustomColor && (fillToRight ? amount <= value : amount >= value)
                     ? { backgroundColor: color }
                     : undefined
                 }
@@ -151,10 +147,7 @@ export function RangeSlider(props: {
 
   return (
     <RxSlider.Root
-      className={clsx(
-        'relative flex h-7 touch-none select-none items-center',
-        className
-      )}
+      className={clsx('relative flex h-7 touch-none select-none items-center', className)}
       value={[lowValue, highValue]}
       step={step ?? 1}
       onValueChange={([low, high]) => setValues(low, high)}

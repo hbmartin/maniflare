@@ -11,14 +11,7 @@ export const PortfolioGraphNumber = (props: {
   onClick: () => void
   className?: string
 }) => {
-  const {
-    portfolioFocus,
-    numberType,
-    descriptor,
-    displayedAmount,
-    onClick,
-    className,
-  } = props
+  const { portfolioFocus, numberType, descriptor, displayedAmount, onClick, className } = props
 
   return (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
@@ -28,8 +21,8 @@ export const PortfolioGraphNumber = (props: {
         portfolioFocus !== 'all' && portfolioFocus !== numberType
           ? 'opacity-50 hover:opacity-[0.75]'
           : portfolioFocus == numberType
-          ? 'opacity-100'
-          : 'opacity-[0.75] hover:opacity-100',
+            ? 'opacity-100'
+            : 'opacity-[0.75] hover:opacity-100',
         className
       )}
       onClick={onClick}

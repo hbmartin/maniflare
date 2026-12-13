@@ -44,23 +44,16 @@ export const userContractLoans = sqliteTable(
     answerId: text('answer_id'),
     // coalesce(answer_id, '') for the unique index below; drizzle-kit can't
     // emit an index on that expression, so it is a generated column.
-    answerKey: text('answer_key').generatedAlwaysAs(
-      sql`coalesce(answer_id, '')`,
-      {
-        mode: 'virtual',
-      }
-    ),
+    answerKey: text('answer_key').generatedAlwaysAs(sql`coalesce(answer_id, '')`, {
+      mode: 'virtual',
+    }),
     loanDayIntegral: real('loan_day_integral').notNull().default(0),
     lastLoanUpdateTime: integer('last_loan_update_time').notNull(),
   },
   (t) => [
     // Matches the upsert target
     // on conflict (user_id, contract_id, answer_key)
-    uniqueIndex('unique_user_contract_answer_loan').on(
-      t.userId,
-      t.contractId,
-      t.answerKey
-    ),
+    uniqueIndex('unique_user_contract_answer_loan').on(t.userId, t.contractId, t.answerKey),
     index('user_contract_loans_contract').on(t.contractId),
   ]
 )

@@ -21,26 +21,7 @@ type OpenState = typeof WebSocket.OPEN
 type ClosingState = typeof WebSocket.CLOSING
 type ClosedState = typeof WebSocket.CLOSED
 
-export type ReadyState =
-  | OpenState
-  | ConnectingState
-  | ClosedState
-  | ClosingState
-
-export function formatState(state: ReadyState) {
-  switch (state) {
-    case WebSocket.CONNECTING:
-      return 'connecting'
-    case WebSocket.OPEN:
-      return 'open'
-    case WebSocket.CLOSING:
-      return 'closing'
-    case WebSocket.CLOSED:
-      return 'closed'
-    default:
-      throw new Error('Invalid websocket state.')
-  }
-}
+export type ReadyState = OpenState | ConnectingState | ClosedState | ClosingState
 
 export type BroadcastHandler = (msg: ServerMessage<'broadcast'>) => void
 
@@ -67,7 +48,6 @@ export class APIRealtimeClient {
   awaitingPong = false
   // Reconnections since the socket was last open.
   attempts = 0
-  closed = false
 
   constructor(url: string) {
     this.url = url
@@ -78,13 +58,6 @@ export class APIRealtimeClient {
 
   get state() {
     return (this.ws?.readyState ?? WebSocket.CLOSED) as ReadyState
-  }
-
-  close() {
-    this.closed = true
-    clearTimeout(this.connectTimeout)
-    this.connectTimeout = undefined
-    this.dropSocket(1000, 'Closed manually.')
   }
 
   connect() {
@@ -186,26 +159,21 @@ export class APIRealtimeClient {
   }
 
   waitAndReconnect() {
-    if (
-      this.closed ||
-      this.connectTimeout != null ||
-      this.subscriptions.size === 0
-    )
-      return
-    const wait = Math.min(
-      RECONNECT_MAX_MS,
-      RECONNECT_MIN_MS * 2 ** Math.min(this.attempts, 4)
-    )
+    if (this.connectTimeout != null || this.subscriptions.size === 0) return
+    const wait = Math.min(RECONNECT_MAX_MS, RECONNECT_MIN_MS * 2 ** Math.min(this.attempts, 4))
     this.attempts++
-    this.connectTimeout = setTimeout(() => {
-      this.connectTimeout = undefined
-      this.connect()
-    }, wait / 2 + Math.random() * (wait / 2))
+    this.connectTimeout = setTimeout(
+      () => {
+        this.connectTimeout = undefined
+        this.connect()
+      },
+      wait / 2 + Math.random() * (wait / 2)
+    )
   }
 
   /** Connects, unless a socket is open, opening or about to be. */
   private ensureConnected() {
-    if (this.closed || this.ws || this.connectTimeout != null) return
+    if (this.ws || this.connectTimeout != null) return
     this.connect()
   }
 

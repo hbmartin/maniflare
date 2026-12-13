@@ -67,10 +67,7 @@ const metric = (
   ...extra,
 })
 
-const row = (
-  data: Partial<ContractMetric>,
-  extra: Partial<MetricRow> = {}
-): MetricRow => ({
+const row = (data: Partial<ContractMetric>, extra: Partial<MetricRow> = {}): MetricRow => ({
   data,
   loan: null,
   margin_loan: null,
@@ -78,10 +75,7 @@ const row = (
   ...extra,
 })
 
-const contractRow = (
-  id: string,
-  extra: Record<string, unknown> = {}
-): ContractRow => ({
+const contractRow = (id: string, extra: Record<string, unknown> = {}): ContractRow => ({
   data: {
     id,
     mechanism: 'cpmm-1',
@@ -94,12 +88,8 @@ const contractRow = (
   importance_score: 0,
 })
 
-const answerRow = (
-  id: string,
-  contractId: string,
-  prob: number,
-  index: number
-) => ({ id, contract_id: contractId, prob, index } as Row<'answers'>)
+const answerRow = (id: string, contractId: string, prob: number, index: number) =>
+  ({ id, contract_id: contractId, prob, index }) as Row<'answers'>
 
 const load = async (results: Results) => {
   const multi = vi.fn().mockResolvedValue(results)
@@ -167,10 +157,7 @@ it('preserves ordered calculator inputs and exact financial results for interlea
     answers,
   ]
   const originalRows = JSON.stringify(results)
-  const calculate = vi.spyOn(
-    calculations,
-    'calculateUpdatedMetricsForContracts'
-  )
+  const calculate = vi.spyOn(calculations, 'calculateUpdatedMetricsForContracts')
   const loaded = await load(results)
 
   expect(calculate).toHaveBeenCalledTimes(1)
@@ -187,12 +174,9 @@ it('preserves ordered calculator inputs and exact financial results for interlea
     )
   })
   expect(loaded.updatedMetricsByContract).toStrictEqual(
-    calculations.calculateUpdatedMetricsForContracts(legacyInputs)
-      .metricsByContract
+    calculations.calculateUpdatedMetricsForContracts(legacyInputs).metricsByContract
   )
-  expect(loaded.contracts).toStrictEqual(
-    contracts.map((c) => convertContract(c))
-  )
+  expect(loaded.contracts).toStrictEqual(contracts.map((c) => convertContract(c)))
   expect(loaded.answers).toStrictEqual(answers.map(convertAnswer))
   // The orphan (id 9) is dropped: its contract was not loaded, and the
   // consumers index contractsById and would throw on it. Everything else
@@ -209,9 +193,7 @@ it('preserves ordered calculator inputs and exact financial results for interlea
   expect(loaded.metrics[11]).toMatchObject({ loan: 0, marginLoan: 0 })
   const log = vi.mocked(utilsLog, true)
   expect(log.warn).toHaveBeenCalledTimes(1)
-  expect(log.warn.mock.calls[0][0]).toContain(
-    'Dropping 1 metric(s) and 0 answer(s)'
-  )
+  expect(log.warn.mock.calls[0][0]).toContain('Dropping 1 metric(s) and 0 answer(s)')
   expect(loaded.updatedMetricsByContract['mana'][0]).toMatchObject({
     id: 1,
     payout: 7.5,
@@ -230,25 +212,23 @@ it('preserves ordered calculator inputs and exact financial results for interlea
     (m) => m.userId === 'alice' && m.answerId === null
   )
   expect(multiSummary).toMatchObject({ loan: 6, marginLoan: 8, invested: 24 })
-  expect(
-    (loaded.contracts[0] as CPMMMultiContract).answers.map((a) => a.id)
-  ).toEqual(['v2-a', 'v2-b'])
+  expect((loaded.contracts[0] as CPMMMultiContract).answers.map((a) => a.id)).toEqual([
+    'v2-a',
+    'v2-b',
+  ])
   expect(JSON.stringify(results)).toBe(originalRows)
 })
 
 it('returns the existing empty result and skips calculation when no metrics were loaded', async () => {
-  const calculate = vi.spyOn(
-    calculations,
-    'calculateUpdatedMetricsForContracts'
+  const calculate = vi.spyOn(calculations, 'calculateUpdatedMetricsForContracts')
+  expect(await load([[], [contractRow('empty')], [answerRow('a', 'empty', 0.5, 0)]])).toStrictEqual(
+    {
+      metrics: [],
+      contracts: [],
+      answers: [],
+      updatedMetricsByContract: {},
+    }
   )
-  expect(
-    await load([[], [contractRow('empty')], [answerRow('a', 'empty', 0.5, 0)]])
-  ).toStrictEqual({
-    metrics: [],
-    contracts: [],
-    answers: [],
-    updatedMetricsByContract: {},
-  })
   expect(calculate).not.toHaveBeenCalled()
 })
 
@@ -256,10 +236,7 @@ it('drops a metric whose contract was not loaded, and logs it', async () => {
   // Before the repeatable-read snapshot, a market resolving between the
   // metrics and contracts statements produced exactly this shape and crashed
   // getUnresolvedStatsForToken reading `.token` of undefined.
-  const calculate = vi.spyOn(
-    calculations,
-    'calculateUpdatedMetricsForContracts'
-  )
+  const calculate = vi.spyOn(calculations, 'calculateUpdatedMetricsForContracts')
   const loaded = await load([[row(metric(1, 'orphan', 'alice'))], [], []])
   expect(loaded.metrics).toHaveLength(0)
   expect(loaded.contracts).toEqual([])
@@ -273,40 +250,21 @@ it('drops a metric whose contract was not loaded, and logs it', async () => {
 })
 
 it('treats absent inherited-name buckets as empty arrays', async () => {
-  const calculate = vi.spyOn(
-    calculations,
-    'calculateUpdatedMetricsForContracts'
-  )
-  const ids = [
-    'constructor',
-    'toString',
-    '__proto__',
-    'present.length',
-    'present',
-  ]
+  const calculate = vi.spyOn(calculations, 'calculateUpdatedMetricsForContracts')
+  const ids = ['constructor', 'toString', '__proto__', 'present.length', 'present']
   const loaded = await load([
     [row(metric(1, 'present', 'alice'))],
     ids.map((id) => contractRow(id)),
     [],
   ])
-  expect(calculate.mock.calls[0][0].slice(0, 4).map((c) => c.metrics)).toEqual([
-    [],
-    [],
-    [],
-    [],
-  ])
+  expect(calculate.mock.calls[0][0].slice(0, 4).map((c) => c.metrics)).toEqual([[], [], [], []])
   expect(Object.keys(loaded.updatedMetricsByContract)).toEqual(['present'])
   expect(loaded.updatedMetricsByContract['present'][0]).toMatchObject({ id: 1 })
 })
 
 it('matches the old filter across deterministic shuffled contracts and metric rows', async () => {
-  const calculate = vi.spyOn(
-    calculations,
-    'calculateUpdatedMetricsForContracts'
-  )
-  const contracts = Array.from({ length: 41 }, (_, i) =>
-    contractRow(`c${(i * 17) % 41}`)
-  )
+  const calculate = vi.spyOn(calculations, 'calculateUpdatedMetricsForContracts')
+  const contracts = Array.from({ length: 41 }, (_, i) => contractRow(`c${(i * 17) % 41}`))
   const rows = Array.from({ length: 500 }, (_, i) =>
     row(metric(i, `c${(i * 13) % 43}`, `u${i % 7}`))
   )
@@ -317,7 +275,6 @@ it('matches the old filter across deterministic shuffled contracts and metric ro
   }))
   expect(calculate.mock.calls[0]).toEqual([legacyInputs])
   expect(loaded.updatedMetricsByContract).toStrictEqual(
-    calculations.calculateUpdatedMetricsForContracts(legacyInputs)
-      .metricsByContract
+    calculations.calculateUpdatedMetricsForContracts(legacyInputs).metricsByContract
   )
 })

@@ -49,10 +49,7 @@ describe('versus market: NO on the first answer equals YES on the second', () =>
     [0.62, 3],
   ] as const) {
     it(`gives the same pools and shares at ${probA} for ${amount}`, () => {
-      const make = () => [
-        getAnswer('a', probA, 0),
-        getAnswer('b', 1 - probA, 1),
-      ]
+      const make = () => [getAnswer('a', probA, 0), getAnswer('b', 1 - probA, 1)]
 
       const noOnA = calculateCpmmMultiArbitrageBet(
         make(),
@@ -81,9 +78,7 @@ describe('versus market: NO on the first answer equals YES on the second', () =>
         expect(poolsNoOnA[id].YES).toBeCloseTo(poolsYesOnB[id].YES, 6)
         expect(poolsNoOnA[id].NO).toBeCloseTo(poolsYesOnB[id].NO, 6)
       }
-      const probSum = sumBy(Object.values(poolsNoOnA), (pool) =>
-        getCpmmProbability(pool, 0.5)
-      )
+      const probSum = sumBy(Object.values(poolsNoOnA), (pool) => getCpmmProbability(pool, 0.5))
       expect(probSum).toBeCloseTo(1, 6)
 
       // Same amount spent, same number of shares, and the shares are

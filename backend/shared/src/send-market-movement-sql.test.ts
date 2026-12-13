@@ -2,11 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 import { HOUR_MS } from 'common/util/time'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import { sendMarketMovementNotifications } from './send-market-movement-notifications'
 
 vi.mock('shared/supabase/init', async (importOriginal) => ({
@@ -97,9 +93,7 @@ describeSqlite('market movement SQL', () => {
     // Now: 30% for the first half hour of the two, then 70%.
     expect(records[0].new_val).toBeCloseTo(0.6)
     expect(
-      t.query(
-        `select user_id from user_notifications where data ->> 'reason' = 'market_movements'`
-      )
+      t.query(`select user_id from user_notifications where data ->> 'reason' = 'market_movements'`)
     ).toEqual([{ user_id: 'fan' }])
   })
 })

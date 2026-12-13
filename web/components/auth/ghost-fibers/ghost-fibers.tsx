@@ -1,25 +1,19 @@
 'use client'
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type HTMLAttributes,
-  type RefObject,
-} from 'react'
+import { useEffect, useRef, useState, type HTMLAttributes, type RefObject } from 'react'
 
 import styles from './ghost-fibers.module.css'
 
 // Adapted from React Bits Ghost Fibers by David Haz. See LICENSE.md.
 // https://github.com/DavidHDev/react-bits/tree/14330e6963f6c5ddd773ee2af844d0630c22b958/src/ts-default/Backgrounds/GhostFibers
 
-export type GhostFibersFiberStyle = 'dots' | 'dashes' | 'lines'
+type GhostFibersFiberStyle = 'dots' | 'dashes' | 'lines'
 
-export type GhostFibersGradient = 'depth' | 'along' | 'across'
+type GhostFibersGradient = 'depth' | 'along' | 'across'
 
-export type GhostFibersHoverEffect = 'focus' | 'part' | 'none'
+type GhostFibersHoverEffect = 'focus' | 'part' | 'none'
 
-export interface GhostFibersProps extends HTMLAttributes<HTMLDivElement> {
+interface GhostFibersProps extends HTMLAttributes<HTMLDivElement> {
   glowColor?: string
   lineColor?: string
   secondaryColor?: string
@@ -584,8 +578,7 @@ const COMPOSITE_UNIFORMS = [
   'uDpr',
 ]
 
-const clamp = (value: number, min: number, max: number) =>
-  Math.min(max, Math.max(min, value))
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 const compile = (gl: WebGL2RenderingContext, type: number, source: string) => {
   const shader = gl.createShader(type)
@@ -622,8 +615,7 @@ const link = (
     return null
   }
   const uniforms: Record<string, WebGLUniformLocation | null> = {}
-  for (const name of names)
-    uniforms[name] = gl.getUniformLocation(program, name)
+  for (const name of names) uniforms[name] = gl.getUniformLocation(program, name)
   return { program, uniforms }
 }
 
@@ -679,9 +671,7 @@ const orientation = (yaw: number, pitch: number, roll: number) => {
     for (let col = 0; col < 3; col += 1) {
       for (let row = 0; row < 3; row += 1) {
         out[col * 3 + row] =
-          a[row] * b[col * 3] +
-          a[3 + row] * b[col * 3 + 1] +
-          a[6 + row] * b[col * 3 + 2]
+          a[row] * b[col * 3] + a[3 + row] * b[col * 3 + 1] + a[6 + row] * b[col * 3 + 2]
       }
     }
     return out
@@ -794,8 +784,7 @@ const GhostFibers = ({
       canvas.style.visibility = 'hidden'
       renderer.current?.loseContext()
     }
-    const onContextRestored = () =>
-      setContextRevision((revision) => revision + 1)
+    const onContextRestored = () => setContextRevision((revision) => revision + 1)
 
     canvas.addEventListener('webglcontextlost', onContextLost)
     canvas.addEventListener('webglcontextrestored', onContextRestored)
@@ -825,12 +814,7 @@ const GhostFibers = ({
     const bright = link(gl, FULLSCREEN, BRIGHT_FRAGMENT, PASS_UNIFORMS)
     const down = link(gl, FULLSCREEN, DOWN_FRAGMENT, PASS_UNIFORMS)
     const up = link(gl, FULLSCREEN, UP_FRAGMENT, PASS_UNIFORMS)
-    const composite = link(
-      gl,
-      FULLSCREEN,
-      COMPOSITE_FRAGMENT,
-      COMPOSITE_UNIFORMS
-    )
+    const composite = link(gl, FULLSCREEN, COMPOSITE_FRAGMENT, COMPOSITE_UNIFORMS)
     const programs = [dots, dust, bright, down, up, composite]
     if (!dots || !dust || !bright || !down || !up || !composite) {
       programs.forEach((entry) => {
@@ -847,8 +831,7 @@ const GhostFibers = ({
       height: 0,
     })
     const allocate = (target: Target, width: number, height: number) => {
-      if (target.texture && target.width === width && target.height === height)
-        return
+      if (target.texture && target.width === width && target.height === height) return
       if (target.texture) gl.deleteTexture(target.texture)
       const texture = gl.createTexture()
       gl.bindTexture(gl.TEXTURE_2D, texture)
@@ -858,13 +841,7 @@ const GhostFibers = ({
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
       gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer)
-      gl.framebufferTexture2D(
-        gl.FRAMEBUFFER,
-        gl.COLOR_ATTACHMENT0,
-        gl.TEXTURE_2D,
-        texture,
-        0
-      )
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
       target.texture = texture
       target.width = width
       target.height = height
@@ -882,10 +859,7 @@ const GhostFibers = ({
       roll: 0,
       flow: 0,
       frame: 0,
-      intro:
-        settingsRef.current.intro && !settingsRef.current.paused
-          ? 0
-          : INTRO_SECONDS,
+      intro: settingsRef.current.intro && !settingsRef.current.paused ? 0 : INTRO_SECONDS,
       width: 1,
       height: 1,
       fit: 1,
@@ -927,18 +901,10 @@ const GhostFibers = ({
         ? toRgb(s.secondaryColor, state.glow)
         : state.glow.map((c) => c * 0.8)
       if (s.lineColor) state.line = toRgb(s.lineColor, state.glow)
-      else
-        state.line = s.lightMode
-          ? state.glow
-          : state.glow.map((c) => c + (1 - c) * 0.72)
+      else state.line = s.lightMode ? state.glow : state.glow.map((c) => c + (1 - c) * 0.72)
     }
 
-    const centerLocal = (
-      s: number,
-      t: number,
-      ribbon: number,
-      waves: number
-    ) => {
+    const centerLocal = (s: number, t: number, ribbon: number, waves: number) => {
       const place = PLACEMENTS[ribbon]
       const ph = place[3]
       const x = s * RIBBON_LENGTH
@@ -948,8 +914,7 @@ const GhostFibers = ({
             0.26 * Math.sin(x * 0.79 - t * 0.23 + 1.3 + ph * 0.7)) +
         place[0] +
         x * place[2]
-      const z =
-        waves * 0.65 * Math.sin(x * 0.33 + t * 0.19 + 0.7 + ph * 1.3) + place[1]
+      const z = waves * 0.65 * Math.sin(x * 0.33 + t * 0.19 + 0.7 + ph * 1.3) + place[1]
       return [x, y, z]
     }
 
@@ -957,24 +922,7 @@ const GhostFibers = ({
       const aspect = state.width / Math.max(state.height, 1)
       const eye = [0, 0, CAMERA]
       const projection = frustum(FOV, aspect, 0.1, 60)
-      const view = [
-        1,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-        -eye[0],
-        -eye[1],
-        -eye[2],
-        1,
-      ]
+      const view = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -eye[0], -eye[1], -eye[2], 1]
       const orient = orientation(
         s.perspective * 0.85 + state.look.x * 0.22,
         0.12 - state.look.y * 0.14,
@@ -995,11 +943,7 @@ const GhostFibers = ({
       }
     }
 
-    const nearestOnRibbon = (
-      s: Settings,
-      px: number,
-      py: number
-    ): Nearest | null => {
+    const nearestOnRibbon = (s: Settings, px: number, py: number): Nearest | null => {
       const camera = state.camera
       if (!camera) return null
       let best: Nearest | null = null
@@ -1012,8 +956,7 @@ const GhostFibers = ({
           const world = applyMat3(camera.orient, local)
           const screen = screenOf(camera, world)
           const gap = Math.hypot(screen.x - px, screen.y - py)
-          if (!best || gap < best.gap)
-            best = { gap, s: u, ribbon, depth: screen.depth }
+          if (!best || gap < best.gap) best = { gap, s: u, ribbon, depth: screen.depth }
         }
       }
       return best
@@ -1031,8 +974,7 @@ const GhostFibers = ({
       )
       const pixelWidth = Math.max(1, Math.round(width * ratio))
       const pixelHeight = Math.max(1, Math.round(height * ratio))
-      const resized =
-        canvas.width !== pixelWidth || canvas.height !== pixelHeight
+      const resized = canvas.width !== pixelWidth || canvas.height !== pixelHeight
       if (resized) {
         canvas.width = pixelWidth
         canvas.height = pixelHeight
@@ -1046,12 +988,7 @@ const GhostFibers = ({
       wake()
     }
 
-    const drawPass = (
-      program: Program,
-      target: Target,
-      source: Target,
-      texel: number[]
-    ) => {
+    const drawPass = (program: Program, target: Target, source: Target, texel: number[]) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer)
       gl.viewport(0, 0, target.width, target.height)
       gl.useProgram(program.program)
@@ -1082,9 +1019,7 @@ const GhostFibers = ({
       gl.blendFunc(gl.ONE, gl.ONE)
 
       const dotsPerFiber = Math.round(260 * s.density)
-      const blurCap =
-        22 *
-        clamp(Math.sqrt(56000 / (s.threads * dotsPerFiber * s.layers)), 0.45, 1)
+      const blurCap = 22 * clamp(Math.sqrt(56000 / (s.threads * dotsPerFiber * s.layers)), 0.45, 1)
       const area = Math.max(0.8 * s.thickness, 0.45) ** 2 / 0.64
       const load = Math.pow((s.threads / 72) * s.density * area, -0.75)
       gl.useProgram(dots.program)
@@ -1130,12 +1065,7 @@ const GhostFibers = ({
       gl.uniform1f(u.uVolume, s.volume)
       gl.uniform3f(u.uGlowColor, state.glow[0], state.glow[1], state.glow[2])
       gl.uniform3f(u.uLineColor, state.line[0], state.line[1], state.line[2])
-      gl.uniform3f(
-        u.uSecondaryColor,
-        state.secondary[0],
-        state.secondary[1],
-        state.secondary[2]
-      )
+      gl.uniform3f(u.uSecondaryColor, state.secondary[0], state.secondary[1], state.secondary[2])
       gl.uniform1f(u.uTips, s.tips)
       gl.uniform1f(u.uGradient, s.gradient)
       gl.uniform1f(u.uFold, s.foldGlow)
@@ -1145,12 +1075,7 @@ const GhostFibers = ({
         gl.uniform4f(u.uPlace, place[0], place[1], place[2], place[3])
         gl.uniform1f(u.uGain, RIBBON_GAIN[ribbon] * load)
         gl.uniform1f(u.uTint, RIBBON_TINT[ribbon])
-        gl.drawArraysInstanced(
-          gl.TRIANGLE_STRIP,
-          0,
-          4,
-          s.threads * dotsPerFiber
-        )
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, s.threads * dotsPerFiber)
       }
 
       const dustCount = Math.round(420 * s.particles)
@@ -1173,12 +1098,7 @@ const GhostFibers = ({
         gl.uniform1f(d.uGain, 1 / s.thickness)
         gl.uniform3f(d.uGlowColor, state.glow[0], state.glow[1], state.glow[2])
         gl.uniform3f(d.uLineColor, state.line[0], state.line[1], state.line[2])
-        gl.uniform3f(
-          d.uSecondaryColor,
-          state.secondary[0],
-          state.secondary[1],
-          state.secondary[2]
-        )
+        gl.uniform3f(d.uSecondaryColor, state.secondary[0], state.secondary[1], state.secondary[2])
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, dustCount)
       }
       gl.disable(gl.BLEND)
@@ -1193,10 +1113,7 @@ const GhostFibers = ({
             Math.max(1, Math.round(canvas.height / 2 ** (index + 1)))
           )
         })
-        drawPass(bright, chain[0], scene, [
-          0.5 / scene.width,
-          0.5 / scene.height,
-        ])
+        drawPass(bright, chain[0], scene, [0.5 / scene.width, 0.5 / scene.height])
         for (let index = 1; index < BLOOM_LEVELS; index += 1) {
           drawPass(down, chain[index], chain[index - 1], [
             1 / chain[index - 1].width,
@@ -1292,8 +1209,7 @@ const GhostFibers = ({
       hover.y += (pointer.y - hover.y) * tracking
       const goal = active ? 1 : 0
       hover.presence +=
-        (goal - hover.presence) *
-        (1 - Math.exp(-dt / (goal > hover.presence ? 0.06 : 0.3)))
+        (goal - hover.presence) * (1 - Math.exp(-dt / (goal > hover.presence ? 0.06 : 0.3)))
       if (!active && hover.presence < 0.001) hover.placed = false
       const lookX = active ? (pointer.x / state.width - 0.5) * 0.5 : 0
       const lookY = active ? (0.5 - pointer.y / state.height) * 0.5 : 0
@@ -1307,10 +1223,7 @@ const GhostFibers = ({
         const near = nearestOnRibbon(s, hover.x, hover.y)
         if (near)
           focusGoal =
-            resting +
-            (near.depth - resting) *
-              hover.presence *
-              Math.min(1, s.mouseStrength)
+            resting + (near.depth - resting) * hover.presence * Math.min(1, s.mouseStrength)
       }
       state.focus += (focusGoal - state.focus) * (1 - Math.exp(-dt / 0.35))
 
@@ -1329,8 +1242,7 @@ const GhostFibers = ({
       const y = event.clientY - rect.top
       state.pointer.x = x
       state.pointer.y = y
-      state.pointer.inside =
-        x >= 0 && y >= 0 && x <= rect.width && y <= rect.height
+      state.pointer.inside = x >= 0 && y >= 0 && x <= rect.width && y <= rect.height
     }
 
     const onPointerMove = (event: PointerEvent) => {
@@ -1358,9 +1270,7 @@ const GhostFibers = ({
         return
       if (
         event.target instanceof Element &&
-        event.target.closest(
-          'a, button, input, textarea, select, label, [role="button"]'
-        )
+        event.target.closest('a, button, input, textarea, select, label, [role="button"]')
       )
         return
       trackPointer(event)
@@ -1375,8 +1285,7 @@ const GhostFibers = ({
       }
       if (s.pulseOnClick) {
         const near = nearestOnRibbon(s, pointer.x, pointer.y)
-        if (near)
-          state.pulse = { s: near.s, age: 0, strength: 1, ribbon: near.ribbon }
+        if (near) state.pulse = { s: near.s, age: 0, strength: 1, ribbon: near.ribbon }
       }
       wake()
     }
@@ -1437,10 +1346,7 @@ const GhostFibers = ({
       pointerTarget.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('pointerup', onPointerEnd)
       window.removeEventListener('pointercancel', onPointerEnd)
-      document.documentElement.removeEventListener(
-        'pointerleave',
-        onPointerLeave
-      )
+      document.documentElement.removeEventListener('pointerleave', onPointerLeave)
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('pagehide', stop)
       window.removeEventListener('pageshow', onVisibility)
@@ -1450,9 +1356,7 @@ const GhostFibers = ({
         if (target.texture) gl.deleteTexture(target.texture)
         gl.deleteFramebuffer(target.framebuffer)
       })
-      ;[dots, dust, bright, down, up, composite].forEach((entry) =>
-        gl.deleteProgram(entry.program)
-      )
+      ;[dots, dust, bright, down, up, composite].forEach((entry) => gl.deleteProgram(entry.program))
     }
   }, [contextRevision, gestureSurface])
 

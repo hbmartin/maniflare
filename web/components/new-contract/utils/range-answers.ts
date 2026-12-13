@@ -33,16 +33,11 @@ export function generateNumericRangeAnswers(
 
   const rough = (max - min) / TARGET_NUMERIC_RANGES
   const magnitude = Math.pow(10, Math.floor(Math.log10(rough)))
-  const step =
-    (NICE_STEPS.find((s) => s * magnitude >= rough) ?? 10) * magnitude
+  const step = (NICE_STEPS.find((s) => s * magnitude >= rough) ?? 10) * magnitude
 
   // Round boundaries, with the creator's min and max at the ends.
   const bounds = [min]
-  for (
-    let b = round(Math.floor(min / step) * step + step);
-    b < max;
-    b = round(b + step)
-  ) {
+  for (let b = round(Math.floor(min / step) * step + step); b < max; b = round(b + step)) {
     if (b > min) bounds.push(b)
   }
   bounds.push(max)
@@ -58,11 +53,10 @@ export function generateNumericRangeAnswers(
 }
 
 const BELOW_PATTERN = /\b(below|under|less|fewer|up to)\b|</i
-const NUMBER_PATTERN =
-  /(^|[^\d.])(-?)(\d[\d,]*(?:\.\d+)?|\.\d+)([kKMB](?![a-zA-Z]))?/g
+const NUMBER_PATTERN = /(^|[^\d.])(-?)(\d[\d,]*(?:\.\d+)?|\.\d+)([kKMB](?![a-zA-Z]))?/g
 const SUFFIXES: Record<string, number> = { k: 1e3, K: 1e3, M: 1e6, B: 1e9 }
 
-export function getNumericMidpoints(answers: string[], max?: number) {
+function getNumericMidpoints(answers: string[], max?: number) {
   const numbers = answers.map(parseNumbers)
   const firsts = numbers.map((n) => n[0] as number | undefined)
   const step = getTypicalStep(numbers, firsts)
@@ -80,10 +74,10 @@ export function getNumericMidpoints(answers: string[], max?: number) {
       next !== undefined && next > x
         ? next
         : max !== undefined && max > x
-        ? max
-        : step
-        ? x + step
-        : undefined
+          ? max
+          : step
+            ? x + step
+            : undefined
     return upper === undefined ? x : round((x + upper) / 2)
   })
 }
@@ -102,9 +96,7 @@ function parseNumbers(text: string) {
 }
 
 function getTypicalStep(numbers: number[][], firsts: (number | undefined)[]) {
-  const widths = numbers
-    .filter((n) => n.length >= 2)
-    .map((n) => Math.abs(n[1] - n[0]))
+  const widths = numbers.filter((n) => n.length >= 2).map((n) => Math.abs(n[1] - n[0]))
   const defined = firsts.filter((n): n is number => n !== undefined)
   const gaps = defined.slice(1).map((n, i) => Math.abs(n - defined[i]))
   return [...widths, ...gaps].find((w) => w > 0)
@@ -112,34 +104,20 @@ function getTypicalStep(numbers: number[][], firsts: (number | undefined)[]) {
 
 const round = (n: number) => Number(n.toPrecision(12))
 
-const formatNumber = (n: number) =>
-  numberFormat('en-US', { maximumFractionDigits: 6 }).format(n)
+const formatNumber = (n: number) => numberFormat('en-US', { maximumFractionDigits: 6 }).format(n)
 
 // Date ranges
 
 type Period = { start: number; end: number } // ms, end exclusive
 type DateUnit = 'day' | 'month' | 'quarter' | 'year'
 
-const MONTHS = [
-  'jan',
-  'feb',
-  'mar',
-  'apr',
-  'may',
-  'jun',
-  'jul',
-  'aug',
-  'sep',
-  'oct',
-  'nov',
-  'dec',
-]
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 const BEFORE_PATTERN = /^(before|by)\s+/i
 const MAX_YEAR_RANGES = 10
 
 // Reads "2026", "2025 - 2026", "Q1 2026", "Jan 2026", "Jan 5, 2026" or
 // "2026-01-05" as the span of time it names.
-export function parseDatePeriod(text: string): Period | undefined {
+function parseDatePeriod(text: string): Period | undefined {
   const t = text.trim()
   let m: RegExpExecArray | null
 
@@ -164,12 +142,11 @@ export function parseDatePeriod(text: string): Period | undefined {
   }
   if ((m = /^([a-z]{3,})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/i.exec(t)))
     return dayPeriod(+m[3], monthIndex(m[1]), +m[2])
-  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t)))
-    return dayPeriod(+m[1], +m[2] - 1, +m[3])
+  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t))) return dayPeriod(+m[1], +m[2] - 1, +m[3])
   return undefined
 }
 
-export function getDateMidpoints(answers: string[]) {
+function getDateMidpoints(answers: string[]) {
   const parsed = answers.map((answer) => {
     const text = answer.trim()
     return {
@@ -192,8 +169,8 @@ export function getDateMidpoints(answers: string[]) {
       prevCutoff !== undefined && prevCutoff < cutoff
         ? prevCutoff
         : nextCutoff !== undefined && nextCutoff > cutoff
-        ? cutoff - (nextCutoff - cutoff)
-        : cutoff - (period.end - period.start)
+          ? cutoff - (nextCutoff - cutoff)
+          : cutoff - (period.end - period.start)
     return Math.round((lower + cutoff) / 2)
   })
 }
@@ -227,28 +204,19 @@ export function generateDateRangeAnswers(
   } else {
     unit = 'year'
     start = start.startOf('year')
-    size = Math.ceil(
-      (end.subtract(1, 'ms').year() - start.year() + 1) / MAX_YEAR_RANGES
-    )
+    size = Math.ceil((end.subtract(1, 'ms').year() - start.year() + 1) / MAX_YEAR_RANGES)
   }
 
-  const add = (d: Dayjs) =>
-    unit === 'quarter' ? d.add(3 * size, 'month') : d.add(size, unit)
+  const add = (d: Dayjs) => (unit === 'quarter' ? d.add(3 * size, 'month') : d.add(size, unit))
 
   const answers: string[] = []
-  for (
-    let s = start;
-    s.isBefore(end) && answers.length < MAX_MULTI_NUMERIC_ANSWERS;
-    s = add(s)
-  ) {
+  for (let s = start; s.isBefore(end) && answers.length < MAX_MULTI_NUMERIC_ANSWERS; s = add(s)) {
     const next = add(s)
     if (!shouldAnswersSumToOne) {
       answers.push(`Before ${formatDate(next, unit)}`)
     } else if (unit === 'year' && size > 1) {
       const lastYear = Math.min(next.year() - 1, end.subtract(1, 'ms').year())
-      answers.push(
-        lastYear > s.year() ? `${s.year()} - ${lastYear}` : `${s.year()}`
-      )
+      answers.push(lastYear > s.year() ? `${s.year()} - ${lastYear}` : `${s.year()}`)
     } else {
       answers.push(formatDate(s, unit))
     }
@@ -271,8 +239,7 @@ function formatDate(d: Dayjs, unit: DateUnit) {
 
 const yearStart = (year: number) => dayjs(new Date(year, 0, 1))
 
-const monthIndex = (name: string) =>
-  MONTHS.indexOf(name.slice(0, 3).toLowerCase())
+const monthIndex = (name: string) => MONTHS.indexOf(name.slice(0, 3).toLowerCase())
 
 function dayPeriod(year: number, month: number, day: number) {
   if (month < 0 || month > 11) return undefined

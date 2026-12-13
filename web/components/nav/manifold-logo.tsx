@@ -51,9 +51,7 @@ export function ManifoldLogo(props: { className?: string; twoLine?: boolean }) {
               <LogoIcon
                 className={clsx(
                   'h-10 w-10 shrink-0 transition-transform group-hover:rotate-12',
-                  accentColor
-                    ? 'stroke-primary-700'
-                    : 'stroke-indigo-700 dark:stroke-white'
+                  accentColor ? 'stroke-primary-700' : 'stroke-indigo-700 dark:stroke-white'
                 )}
                 aria-hidden
               />

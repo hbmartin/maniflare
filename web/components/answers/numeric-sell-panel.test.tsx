@@ -19,12 +19,10 @@ async function loadPanel() {
   extensions['.svg'] = (module) => {
     module.exports = () => null
   }
-  const { NumericSellPanel } = await import('./numeric-sell-panel').finally(
-    () => {
-      if (original) extensions['.svg'] = original
-      else delete extensions['.svg']
-    }
-  )
+  const { NumericSellPanel } = await import('./numeric-sell-panel').finally(() => {
+    if (original) extensions['.svg'] = original
+    else delete extensions['.svg']
+  })
   return NumericSellPanel
 }
 
@@ -60,25 +58,18 @@ const holdings = (contract: CPMMNumericContract, shares: number[]) =>
         outcome: 'YES',
         shares: s,
         amount: s / 3,
-      } as Bet)
+      }) as Bet
   )
 
 const sellButton = (host: HTMLElement) =>
-  [...host.querySelectorAll('button')].find((b) =>
-    b.textContent?.startsWith('Sell ')
-  )
+  [...host.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Sell '))
 
 test('the numeric sell preview recovers when the selected range can be priced', async () => {
   const NumericSellPanel = await loadPanel()
   const contract = numericMarket()
   const { answers } = contract
   const userBets = holdings(contract, [10, 200])
-  const order = (
-    i: number,
-    userId: string,
-    outcome: 'YES' | 'NO',
-    limitProb: number
-  ) =>
+  const order = (i: number, userId: string, outcome: 'YES' | 'NO', limitProb: number) =>
     ({
       id: `order-${i}-${outcome}`,
       answerId: answers[i].id,
@@ -97,30 +88,24 @@ test('the numeric sell preview recovers when the selected range can be priced', 
       isFilled: false,
       isCancelled: false,
       fills: [],
-    } satisfies LimitBet)
-  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockImplementation(
-    async () => {}
-  )
-  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockImplementation(
-    async () => {}
-  )
-  vi.spyOn(globalThis, 'fetch').mockImplementation(
-    async (input: RequestInfo | URL) => {
-      const pathname = new URL(String(input), window.location.href).pathname
-      if (pathname.endsWith('/bets'))
-        return Response.json([
-          order(1, 'bidder', 'YES', 0.29),
-          order(2, 'bidder', 'YES', 0.19),
-          order(2, 'asker', 'NO', 0.21),
-        ])
-      if (pathname.endsWith('/users/by-id/balance'))
-        return Response.json([
-          { id: 'bidder', balance: 10 },
-          { id: 'asker', balance: 1000 },
-        ])
-      throw new Error(`Unexpected API request: ${pathname}`)
-    }
-  )
+    }) satisfies LimitBet
+  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockImplementation(async () => {})
+  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockImplementation(async () => {})
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
+    const pathname = new URL(String(input), window.location.href).pathname
+    if (pathname.endsWith('/bets'))
+      return Response.json([
+        order(1, 'bidder', 'YES', 0.29),
+        order(2, 'bidder', 'YES', 0.19),
+        order(2, 'asker', 'NO', 0.21),
+      ])
+    if (pathname.endsWith('/users/by-id/balance'))
+      return Response.json([
+        { id: 'bidder', balance: 10 },
+        { id: 'asker', balance: 1000 },
+      ])
+    throw new Error(`Unexpected API request: ${pathname}`)
+  })
   const host = document.body.appendChild(document.createElement('div'))
   const root = createRoot(host)
   const sell = () => sellButton(host)
@@ -137,16 +122,12 @@ test('the numeric sell preview recovers when the selected range can be priced', 
     )
     assert.match(host.textContent ?? '', /current odds/)
     assert.equal(sell()?.disabled, true)
-    assert.ok(
-      host.querySelector('button[aria-label="Close probability distribution"]')
-    )
+    assert.ok(host.querySelector('button[aria-label="Close probability distribution"]'))
     const upper = host.querySelectorAll<HTMLElement>('[role="slider"]')[1]
     assert.ok(upper)
     act(() => {
       upper.focus()
-      upper.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })
-      )
+      upper.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
     })
     assert.match(sell()?.textContent ?? '', /between 0 and 1/)
     assert.equal(sell()?.disabled, true)
@@ -170,12 +151,8 @@ test.each([
   const userBets = holdings(contract, [10, 1e-13, 200])
   const submitted: unknown[] = []
   const cancel = vi.fn()
-  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockImplementation(
-    async () => {}
-  )
-  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockImplementation(
-    async () => {}
-  )
+  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockImplementation(async () => {})
+  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockImplementation(async () => {})
   vi.spyOn(globalThis, 'fetch').mockImplementation(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const pathname = new URL(String(input), window.location.href).pathname
@@ -183,11 +160,7 @@ test.each([
       if (pathname.endsWith('/users/by-id/balance')) return Response.json([])
       if (pathname.endsWith('/multi-sell')) {
         submitted.push(JSON.parse(String(init?.body)))
-        if (status === 409)
-          return Response.json(
-            { message: 'Your positions changed.' },
-            { status }
-          )
+        if (status === 409) return Response.json({ message: 'Your positions changed.' }, { status })
         return Response.json([])
       }
       throw new Error(`Unexpected API request: ${pathname}`)

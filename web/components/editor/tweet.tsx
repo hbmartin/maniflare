@@ -7,15 +7,12 @@ import { linkClass } from 'web/components/widgets/site-link'
 // Twitter embeds are cut (ADR 0005): a tweet in old content is a link to it.
 
 export const DisplayTweet = TiptapTweet.extend({
-  renderReact: (attrs: { tweetId?: unknown }) => (
-    <TweetLink tweetId={attrs.tweetId} />
-  ),
+  renderReact: (attrs: { tweetId?: unknown }) => <TweetLink tweetId={attrs.tweetId} />,
 })
 
 function TweetLink(props: { tweetId?: unknown }) {
   // Stored with a leading 't'.
-  const id =
-    typeof props.tweetId === 'string' ? props.tweetId.replace(/^t/, '') : ''
+  const id = typeof props.tweetId === 'string' ? props.tweetId.replace(/^t/, '') : ''
   if (!/^\d+$/.test(id)) return null
 
   return (

@@ -1,6 +1,6 @@
 import { DateTimeTooltip } from './widgets/datetime-tooltip'
 import { fromNow } from 'client-common/lib/time'
-import { useIsClient } from 'web/hooks/use-is-client'
+
 import { Placement } from '@floating-ui/react'
 
 export function RelativeTimestamp(props: {
@@ -16,24 +16,8 @@ export function RelativeTimestamp(props: {
       time={time}
       placement={placement}
     >
-      <span className={className}>
-        {shortened ? shortenedFromNow(time) : fromNow(time)}
-      </span>
+      <span className={className}>{shortened ? shortenedFromNow(time) : fromNow(time)}</span>
     </DateTimeTooltip>
-  )
-}
-
-export function RelativeTimestampNoTooltip(props: {
-  time: number
-  className?: string
-  shortened?: boolean
-}) {
-  const { time, className, shortened } = props
-  const isClient = useIsClient()
-  return (
-    <span className={className}>
-      {isClient && (shortened ? shortenedFromNow(time) : fromNow(time))}
-    </span>
   )
 }
 

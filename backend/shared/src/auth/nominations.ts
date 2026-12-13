@@ -51,19 +51,12 @@ export const listMyNominations = (db: Queryable, userId: string) =>
   )
 
 /** The Nomination `id`; with `nominatedById`, only if that User made it. */
-export async function getNomination(
-  db: Queryable,
-  id: string,
-  nominatedById?: string
-) {
+export async function getNomination(db: Queryable, id: string, nominatedById?: string) {
   const nomination = await db.oneOrNone<InvitationNomination>(
     `select ${nominationColumns} from invitation_nominations where id = $1`,
     [id]
   )
-  if (
-    !nomination ||
-    (nominatedById && nomination.nominatedById !== nominatedById)
-  )
+  if (!nomination || (nominatedById && nomination.nominatedById !== nominatedById))
     throw new APIError(404, 'Nomination not found')
   return nomination
 }
@@ -77,8 +70,7 @@ export async function createNomination(
 ) {
   const email = normalizeEmail(rawEmail)
   await assertInvitable(db, email, { neutral: true })
-  if (await pendingInvitation(db, email))
-    throw new APIError(403, NEUTRAL_REFUSAL)
+  if (await pendingInvitation(db, email)) throw new APIError(403, NEUTRAL_REFUSAL)
   const id = randomHex(9)
 
   try {
@@ -98,8 +90,7 @@ export async function createNomination(
     if (e instanceof DbError && e.code === '23514') {
       await checkInvitationActor(db, nominatedById, actor)
       await assertInvitable(db, email, { neutral: true })
-      if (await pendingInvitation(db, email))
-        throw new APIError(403, NEUTRAL_REFUSAL)
+      if (await pendingInvitation(db, email)) throw new APIError(403, NEUTRAL_REFUSAL)
       throw invitationModeChanged()
     }
     throw e
@@ -138,12 +129,7 @@ export async function approveNomination(
             last_delivery_attempt_time, delivery_attempt_token)
          values ($1, $2, ${invitationStartingManaSql}, $3,
            case when $4 is not null then ${NOW_MS} end, $4)`,
-        [
-          invitationId,
-          nomination.email,
-          nomination.nominatedById,
-          deliveryAttemptToken,
-        ]
+        [invitationId, nomination.email, nomination.nominatedById, deliveryAttemptToken]
       )
       await tx.none(
         `update invitation_nominations set decided_time = ${NOW_MS},
@@ -159,8 +145,7 @@ export async function approveNomination(
     })
   } catch (e) {
     if (!(e instanceof DbError)) throw e
-    if (e.code === '23505')
-      throw new APIError(403, 'That email already has a pending invitation')
+    if (e.code === '23505') throw new APIError(403, 'That email already has a pending invitation')
     if (e.code === '23514') {
       const nomination = await getNomination(db, id)
       if (nomination.decidedTime)
@@ -201,8 +186,5 @@ async function closeNomination(
 export const declineNomination = (db: Queryable, id: string, adminId: string) =>
   closeNomination(db, id, 'declined', { decidedById: adminId })
 
-export const withdrawNomination = (
-  db: Queryable,
-  id: string,
-  nominatedById: string
-) => closeNomination(db, id, 'withdrawn', { nominatedById })
+export const withdrawNomination = (db: Queryable, id: string, nominatedById: string) =>
+  closeNomination(db, id, 'withdrawn', { nominatedById })

@@ -36,9 +36,7 @@ export function CreateTopicModal(props: {
       console.error(e)
       const errorDetails = e.details?.[0]
       if (errorDetails) {
-        setErrorText(
-          `Error with ${errorDetails.field} field - ${errorDetails.error} `
-        )
+        setErrorText(`Error with ${errorDetails.field} field - ${errorDetails.error} `)
       } else if ('message' in e) {
         setErrorText(e.message)
       } else {
@@ -61,11 +59,7 @@ export function CreateTopicModal(props: {
   return (
     <Modal open={open} setOpen={setOpen}>
       <Col
-        className={clsx(
-          ' bg-canvas-50 gap-4 rounded-md p-4',
-          className,
-          SCROLLABLE_MODAL_CLASS
-        )}
+        className={clsx(' bg-canvas-50 gap-4 rounded-md p-4', className, SCROLLABLE_MODAL_CLASS)}
       >
         <Col>
           <span className="text-primary-700 text-2xl">Create a topic</span>

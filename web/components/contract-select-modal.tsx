@@ -5,7 +5,8 @@ import { useState } from 'react'
 import { usePrivateUser } from 'web/hooks/use-user'
 import { Button } from './buttons/button'
 import { Row } from './layout/row'
-import { SearchAdditionalFilter, Search } from 'web/components/search'
+import { Search } from 'web/components/search'
+import { SearchAdditionalFilter } from 'web/components/search/search-filters'
 import { Col } from './layout/col'
 
 export function SelectMarkets(props: {
@@ -21,16 +22,11 @@ export function SelectMarkets(props: {
   const { submitLabel, onSubmit, onCancel, className, additionalFilter } = props
 
   const privateUser = usePrivateUser()
-  const [contracts, setContracts] = useState<Contract[]>(
-    props.initialContracts ?? []
-  )
+  const [contracts, setContracts] = useState<Contract[]>(props.initialContracts ?? [])
   const [loading, setLoading] = useState(false)
 
   async function toggleContract(contract: Contract) {
-    if (
-      props.publicOnly &&
-      (contract.visibility !== 'public' || contract.deleted)
-    ) {
+    if (props.publicOnly && (contract.visibility !== 'public' || contract.deleted)) {
       toast.error('Only public markets can be attached')
       return
     }
@@ -92,9 +88,7 @@ export function SelectMarkets(props: {
               disabled={!onCancel && contracts.length <= 0}
               loading={loading}
             >
-              {contracts.length > 0 || onCancel
-                ? submitLabel(contracts.length)
-                : 'Add questions'}
+              {contracts.length > 0 || onCancel ? submitLabel(contracts.length) : 'Add questions'}
             </Button>
           </>
         )}

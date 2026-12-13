@@ -5,18 +5,8 @@ import clsx from 'clsx'
 import { Answer } from 'common/answer'
 import { hasAllAnswersForCopy } from 'common/answer-probs'
 import { Bet } from 'common/bet'
-import {
-  HistoryPoint,
-  MultiBase64Points,
-  MultiPoints,
-  unserializeBase64Multi,
-} from 'common/chart'
-import {
-  isBinaryMulti,
-  tradingAllowed,
-  type Contract,
-  type ContractParams,
-} from 'common/contract'
+import { HistoryPoint, MultiBase64Points, MultiPoints, unserializeBase64Multi } from 'common/chart'
+import { isBinaryMulti, tradingAllowed, type Contract, type ContractParams } from 'common/contract'
 import { shouldHideGraph } from 'common/contract-params'
 import { movedProbability } from 'common/multi-chart'
 import { base64toPoints } from 'common/chart'
@@ -28,10 +18,7 @@ import { useRouter } from 'next/router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { UserBetsSummary } from 'web/components/bet/user-bet-summary'
 import { ScrollToTopButton } from 'web/components/buttons/scroll-to-top-button'
-import {
-  SignInButton,
-  SignInCallout,
-} from 'web/components/buttons/sign-in-button'
+import { SignInButton, SignInCallout } from 'web/components/buttons/sign-in-button'
 import { BackButton } from 'web/components/contract/back-button'
 import { ChangeBannerButton } from 'web/components/contract/change-banner-button'
 import { ContractDescription } from 'web/components/contract/contract-description'
@@ -42,7 +29,7 @@ import { NextMarketPrompt } from 'web/components/bet/next-market-prompt'
 import { AnswerBetTrackingLocationContext } from 'web/hooks/use-answer-bet-tracking-location'
 import { ContractSummaryStats } from 'web/components/contract/contract-summary-stats'
 import { ContractTabs } from 'web/components/contract/contract-tabs'
-import { VisibilityIcon } from 'web/components/contract/contracts-table'
+import { VisibilityIcon } from 'web/components/contract/contract-status-label'
 import { DangerZone } from 'web/components/contract/danger-zone'
 import { EditableQuestionTitle } from 'web/components/contract/editable-question-title'
 import { HeaderActions } from 'web/components/contract/header-actions'
@@ -96,17 +83,10 @@ export function ContractPageContent(props: ContractParams) {
   } = props
 
   // Just use the contract that was navigated to directly
-  const { contract: liveContract, hasLoaded } = useLiveContractWithStatus(
-    props.contract
-  )
+  const { contract: liveContract, hasLoaded } = useLiveContractWithStatus(props.contract)
   // The server renders a big market with only its top answers; the rest arrive
   // with the live contract. Until then a duplicate would copy only those
-  const hasAllAnswers = hasAllAnswersForCopy(
-    props.contract,
-    liveContract,
-    totalAnswers,
-    hasLoaded
-  )
+  const hasAllAnswers = hasAllAnswersForCopy(props.contract, liveContract, totalAnswers, hasLoaded)
 
   const user = useUser()
 
@@ -139,33 +119,27 @@ export function ContractPageContent(props: ContractParams) {
   // answers is rendered without chart points: every answer is listed, each
   // with an empty line.
   const serverPointAnswerIds = useMemo(
-    () =>
-      Object.keys(multiPointsString ?? {}).filter(
-        (answerId) => multiPointsString?.[answerId]
-      ),
+    () => Object.keys(multiPointsString ?? {}).filter((answerId) => multiPointsString?.[answerId]),
     [multiPointsString]
   )
 
-  const { bets, totalBets, yourNewBets, betPoints, latestNewBetTime } =
-    useBetData({
-      contractId: liveContract.id,
-      outcomeType: liveContract.outcomeType,
-      // The multiple choice chart draws the bets made since the page was
-      // rendered by itself, from a feed that also has the rows that move the
-      // other answers. A market of two answers is drawn as a binary one, by
-      // a chart that does not.
-      chartAddsNewBets:
-        liveContract.outcomeType === 'MULTIPLE_CHOICE' &&
-        !isBinaryMulti(liveContract),
-      userId: user?.id,
-      lastBetTime: props.lastBetTime,
-      totalBets: props.totalBets,
-      pointsString: pointsString,
-      multiPointsString: multiPointsString,
-    })
+  const { bets, totalBets, yourNewBets, betPoints, latestNewBetTime } = useBetData({
+    contractId: liveContract.id,
+    outcomeType: liveContract.outcomeType,
+    // The multiple choice chart draws the bets made since the page was
+    // rendered by itself, from a feed that also has the rows that move the
+    // other answers. A market of two answers is drawn as a binary one, by
+    // a chart that does not.
+    chartAddsNewBets:
+      liveContract.outcomeType === 'MULTIPLE_CHOICE' && !isBinaryMulti(liveContract),
+    userId: user?.id,
+    lastBetTime: props.lastBetTime,
+    totalBets: props.totalBets,
+    pointsString: pointsString,
+    multiPointsString: multiPointsString,
+  })
 
-  const { isResolved, outcomeType, resolution, closeTime, creatorId } =
-    liveContract
+  const { isResolved, outcomeType, resolution, closeTime, creatorId } = liveContract
   const { coverImageUrl } = liveContract
 
   const description = liveContract.description
@@ -216,8 +190,7 @@ export function ContractPageContent(props: ContractParams) {
   // detect whether header is stuck by observing if title is visible
   const { ref: titleRef, headerStuck } = useHeaderIsStuck()
 
-  const showExplainerPanel =
-    user === null || (user && user.createdTime > Date.now() - 3 * DAY_MS)
+  const showExplainerPanel = user === null || (user && user.createdTime > Date.now() - 3 * DAY_MS)
 
   const [justNowReview, setJustNowReview] = useState<null | Rating>(null)
   const userReview = useReview(props.contract.id, user?.id)
@@ -230,14 +203,9 @@ export function ContractPageContent(props: ContractParams) {
       {/* Mobile header for signed-out users */}
       {user === null && (
         <Row className="bg-canvas-0 sticky top-0 z-50 flex items-center justify-between px-4 py-2 md:hidden">
-          <Link
-            href="/"
-            className="flex items-center gap-1 text-indigo-700 dark:text-white"
-          >
+          <Link href="/" className="flex items-center gap-1 text-indigo-700 dark:text-white">
             <LogoIcon className="h-8 w-8 stroke-indigo-700 dark:stroke-white" />
-            <span className="text-lg font-thin">
-              {instanceWordmark(instanceName)}
-            </span>
+            <span className="text-lg font-thin">{instanceWordmark(instanceName)}</span>
           </Link>
           <SignInButton location="market page header" />
         </Row>
@@ -255,9 +223,7 @@ export function ContractPageContent(props: ContractParams) {
           <div
             className={clsx(
               'sticky z-20 flex items-end',
-              !coverImageUrl
-                ? 'bg-canvas-0 top-0 w-full'
-                : 'top-[-92px] h-[140px]'
+              !coverImageUrl ? 'bg-canvas-0 top-0 w-full' : 'top-[-92px] h-[140px]'
             )}
           >
             {coverImageUrl && !imageError && (
@@ -277,35 +243,26 @@ export function ContractPageContent(props: ContractParams) {
                   }}
                   priority
                 />
-                <ChangeBannerButton
-                  contract={liveContract}
-                  className="absolute right-4 top-12"
-                />
+                <ChangeBannerButton contract={liveContract} className="absolute right-4 top-12" />
               </div>
             )}
 
             <Row
               className={clsx(
                 'sticky -top-px z-50 h-12 w-full transition-colors',
-                headerStuck
-                  ? 'dark:bg-canvas-50/80 bg-white/80 backdrop-blur-sm'
-                  : '',
+                headerStuck ? 'dark:bg-canvas-50/80 bg-white/80 backdrop-blur-sm' : '',
                 // Hide on mobile for signed-out users (they have the logo header instead)
                 user === null && 'hidden md:flex'
               )}
             >
               <Row className="mr-4 grow items-center">
-                {(headerStuck || !coverImageUrl) && (
-                  <BackButton className="self-stretch pr-8" />
-                )}
+                {(headerStuck || !coverImageUrl) && <BackButton className="self-stretch pr-8" />}
                 {headerStuck && (
                   <span
                     role="button"
                     tabIndex={0}
                     className="text-ink-1000 line-clamp-2 cursor-pointer select-none first:ml-4"
-                    onClick={() =>
-                      window.scrollTo({ top: 0, behavior: 'smooth' })
-                    }
+                    onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault()
@@ -313,8 +270,7 @@ export function ContractPageContent(props: ContractParams) {
                       }
                     }}
                   >
-                    <VisibilityIcon contract={props.contract} />{' '}
-                    {props.contract.question}
+                    <VisibilityIcon contract={props.contract} /> {props.contract.question}
                   </span>
                 )}
               </Row>
@@ -355,11 +311,7 @@ export function ContractPageContent(props: ContractParams) {
             <Col className="w-full gap-3 lg:gap-4">
               <Col>
                 <div ref={titleRef}>
-                  <VisibilityIcon
-                    contract={props.contract}
-                    isLarge
-                    className="mr-1"
-                  />
+                  <VisibilityIcon contract={props.contract} isLarge className="mr-1" />
                   <EditableQuestionTitle
                     contract={liveContract}
                     canEdit={isAdmin || isCreator || isMod}
@@ -400,8 +352,7 @@ export function ContractPageContent(props: ContractParams) {
                     resolutionRating={
                       userHasReviewed ? (
                         <Row className="text-ink-500 items-center gap-0.5 text-sm italic">
-                          You rated this resolution{' '}
-                          {justNowReview ?? userReview?.rating}{' '}
+                          You rated this resolution {justNowReview ?? userReview?.rating}{' '}
                           <StarIcon className="h-4 w-4" />
                         </Row>
                       ) : null
@@ -415,11 +366,7 @@ export function ContractPageContent(props: ContractParams) {
                     graphUser={graphUser}
                     setGraphUser={setGraphUser}
                   />
-                  <NextMarketPrompt
-                    contract={liveContract}
-                    placement="page"
-                    className="mb-2"
-                  />
+                  <NextMarketPrompt contract={liveContract} placement="page" className="mb-2" />
                 </AnswerBetTrackingLocationContext.Provider>
 
                 <UserBetsSummary
@@ -485,10 +432,7 @@ export function ContractPageContent(props: ContractParams) {
                 </GradientContainer>
               ) : outcomeType === 'BINARY' ? (
                 <GradientContainer className="my-2">
-                  <ResolutionPanel
-                    contract={liveContract}
-                    onClose={() => setShowResolver(false)}
-                  />
+                  <ResolutionPanel contract={liveContract} onClose={() => setShowResolver(false)} />
                 </GradientContainer>
               ) : null)}
 
@@ -533,10 +477,7 @@ export function ContractPageContent(props: ContractParams) {
 
             <Row className="my-2 flex-wrap items-center justify-between gap-y-2"></Row>
             {user === null && (
-              <SignInCallout
-                className="mb-4 flex md:hidden"
-                location="market page"
-              />
+              <SignInCallout className="mb-4 flex md:hidden" location="market page" />
             )}
 
             {isResolved && resolution !== 'CANCEL' && (
@@ -583,11 +524,7 @@ export function ContractPageContent(props: ContractParams) {
                 <ExplainerPanel showAccuracy={false} />
               </div>
             )}
-            <RelatedContractsGrid
-              contracts={relatedMarkets}
-              loadMore={loadMore}
-              showAll={true}
-            />
+            <RelatedContractsGrid contracts={relatedMarkets} loadMore={loadMore} showAll={true} />
           </Col>
         </Col>
         <Col className="hidden min-h-full max-w-[375px] xl:flex">
@@ -638,8 +575,7 @@ const useBetData = (props: {
   } = props
 
   const isNumber = outcomeType === 'NUMBER'
-  const isMultiNumeric =
-    outcomeType === 'MULTI_NUMERIC' || outcomeType === 'DATE'
+  const isMultiNumeric = outcomeType === 'MULTI_NUMERIC' || outcomeType === 'DATE'
 
   const newBets = useContractBets(
     contractId,
@@ -667,10 +603,7 @@ const useBetData = (props: {
 
   // Decoded once: the server's points never change while the page is open.
   const serverMultiPoints = useMemo(
-    () =>
-      (multiPointsString
-        ? unserializeBase64Multi(multiPointsString)
-        : {}) as MultiPoints,
+    () => (multiPointsString ? unserializeBase64Multi(multiPointsString) : {}) as MultiPoints,
     [multiPointsString]
   )
   const betPoints = useMemo(() => {
@@ -686,10 +619,9 @@ const useBetData = (props: {
       // nothing new is not rebuilt.
       const merged: MultiPoints = { ...serverMultiPoints }
       for (const answerId of Object.keys(newData)) {
-        merged[answerId] = [
-          ...(serverMultiPoints[answerId] ?? []),
-          ...newData[answerId],
-        ].sort((a, b) => a.x - b.x)
+        merged[answerId] = [...(serverMultiPoints[answerId] ?? []), ...newData[answerId]].sort(
+          (a, b) => a.x - b.x
+        )
       }
       return merged
     } else {
@@ -706,9 +638,7 @@ const useBetData = (props: {
   // rendered that moved a probability, if it has brought any. An order that
   // has not been filled moves nothing, and the chart has no use for it.
   const latestNewBetTime = useMemo(
-    () =>
-      maxBy(newBets.filter(movedProbability), (bet) => bet.createdTime)
-        ?.createdTime,
+    () => maxBy(newBets.filter(movedProbability), (bet) => bet.createdTime)?.createdTime,
     [newBets]
   )
 

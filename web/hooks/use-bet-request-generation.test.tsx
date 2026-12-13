@@ -17,9 +17,7 @@ test('a balance response from the previous maker list is ignored at commit', asy
       topics.forEach((topic) => handlers.set(topic, handler))
     }
   )
-  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockImplementation(
-    async () => {}
-  )
+  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockImplementation(async () => {})
 
   const first = { id: 'first', userId: 'maker-a', createdTime: 1 } as LimitBet
   const next = { id: 'next', userId: 'maker-b', createdTime: 2 } as LimitBet
@@ -36,9 +34,7 @@ test('a balance response from the previous maker list is ignored at commit', asy
         if (ids.includes('maker-b')) return pending.promise
         // Deliver at a controlled point between layout and passive effects.
         return {
-          then: (
-            receive: (balances: { id: string; balance: number }[]) => void
-          ) => {
+          then: (receive: (balances: { id: string; balance: number }[]) => void) => {
             deliverFirst = () => receive([{ id: 'maker-a', balance: 100 }])
           },
         } as Promise<{ id: string; balance: number }[]>

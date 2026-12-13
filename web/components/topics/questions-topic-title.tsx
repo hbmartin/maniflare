@@ -4,10 +4,7 @@ import { BookmarkIcon as FilledBookmark } from '@heroicons/react/solid'
 import { CopyLinkOrShareButton } from 'web/components/buttons/copy-link-button'
 import { Button } from 'web/components/buttons/button'
 import { AddContractToGroupModal } from 'web/components/topics/add-contract-to-group-modal'
-import {
-  internalFollowTopic,
-  internalUnfollowTopic,
-} from 'web/components/topics/topics-button'
+import { internalFollowTopic, internalUnfollowTopic } from 'web/components/topics/topics-button'
 import { TopicOptions } from 'web/components/topics/topic-options'
 import { Row } from 'web/components/layout/row'
 import { Col } from 'web/components/layout/col'
@@ -99,9 +96,7 @@ export const QuestionsTopicTitle = forwardRef(
             isMember={!!isFollowing}
             unfollow={() => {
               setIsFollowing(false)
-              internalUnfollowTopic(user, topic).catch(() =>
-                setIsFollowing(true)
-              )
+              internalUnfollowTopic(user, topic).catch(() => setIsFollowing(true))
             }}
             addAbout={addAbout}
             user={user}

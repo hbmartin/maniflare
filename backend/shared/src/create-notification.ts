@@ -8,7 +8,6 @@ import { LeagueChangeNotificationData } from 'common/leagues'
 import {
   BetFillData,
   BetReplyNotificationData,
-  BettingStreakData,
   ContractResolutionData,
   LeagueChangeData,
   MarketMovementData,
@@ -35,27 +34,10 @@ import { removeUndefinedProps } from 'common/util/object'
 import { richTextToString } from 'common/util/parse'
 import { mapAsync } from 'common/util/promise'
 import { nanoid } from 'common/util/random'
-import {
-  forEach,
-  groupBy,
-  keyBy,
-  last,
-  mapValues,
-  minBy,
-  orderBy,
-  sum,
-  sumBy,
-  uniq,
-} from 'lodash'
+import { forEach, groupBy, keyBy, last, mapValues, minBy, orderBy, sum, sumBy, uniq } from 'lodash'
 import { hasUserSeenMarket } from 'shared/helpers/seen-markets'
-import {
-  getUniqueBettorIds,
-  getUniqueBettorIdsForAnswer,
-} from 'shared/supabase/contracts'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { getUniqueBettorIds, getUniqueBettorIdsForAnswer } from 'shared/supabase/contracts'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import {
   bulkInsertNotifications,
   insertNotificationToSupabase,
@@ -91,10 +73,7 @@ export const createBetFillNotification = async (
 ) => {
   const privateUser = await getPrivateUser(toUser.id)
   if (!privateUser) return
-  const { sendToBrowser } = getNotificationDestinationsForUser(
-    privateUser,
-    'bet_fill'
-  )
+  const { sendToBrowser } = getNotificationDestinationsForUser(privateUser, 'bet_fill')
   if (!sendToBrowser) return
 
   // The limit order fills array has a matchedBetId that does not match this bet id
@@ -107,8 +86,7 @@ export const createBetFillNotification = async (
   // const fill = limitBet.fills.find((f) => f.matchedBetId === bet.id)
 
   const fillAmount = fill?.amount ?? 0
-  const remainingAmount =
-    limitBet.orderAmount - sum(limitBet.fills.map((f) => f.amount))
+  const remainingAmount = limitBet.orderAmount - sum(limitBet.fills.map((f) => f.amount))
   const limitAt =
     contract.outcomeType === 'PSEUDO_NUMERIC'
       ? limitBet.limitProb * (contract.max - contract.min) + contract.min
@@ -166,15 +144,11 @@ export const createLimitBetCanceledNotification = async (
 ) => {
   const privateUser = await getPrivateUser(toUserId)
   if (!privateUser) return
-  const { sendToBrowser } = getNotificationDestinationsForUser(
-    privateUser,
-    'bet_fill'
-  )
+  const { sendToBrowser } = getNotificationDestinationsForUser(privateUser, 'bet_fill')
   if (!sendToBrowser) return
 
   const remainingAmount =
-    limitBet.orderAmount -
-    (sum(limitBet.fills.map((f) => f.amount)) + fillAmount)
+    limitBet.orderAmount - (sum(limitBet.fills.map((f) => f.amount)) + fillAmount)
   const limitAt =
     contract.outcomeType === 'PSEUDO_NUMERIC'
       ? limitBet.limitProb * (contract.max - contract.min) + contract.min
@@ -221,21 +195,14 @@ export const createLimitBetCanceledNotification = async (
   await insertNotificationToSupabase(notification, pg)
 }
 
-export const createLimitBetExpiredNotification = async (
-  limitBet: LimitBet,
-  contract: Contract
-) => {
+export const createLimitBetExpiredNotification = async (limitBet: LimitBet, contract: Contract) => {
   const toUserId = limitBet.userId
   const privateUser = await getPrivateUser(toUserId)
   if (!privateUser) return
-  const { sendToBrowser } = getNotificationDestinationsForUser(
-    privateUser,
-    'bet_fill'
-  )
+  const { sendToBrowser } = getNotificationDestinationsForUser(privateUser, 'bet_fill')
   if (!sendToBrowser) return
 
-  const remainingAmount =
-    limitBet.orderAmount - sum(limitBet.fills.map((f) => f.amount))
+  const remainingAmount = limitBet.orderAmount - sum(limitBet.fills.map((f) => f.amount))
   const limitAt =
     contract.outcomeType === 'PSEUDO_NUMERIC'
       ? limitBet.limitProb * (contract.max - contract.min) + contract.min
@@ -280,39 +247,6 @@ export const createLimitBetExpiredNotification = async (
   await insertNotificationToSupabase(notification, pg)
 }
 
-export const createLoanIncomeNotification = async (
-  toUser: User,
-  income: number
-) => {
-  const privateUser = await getPrivateUser(toUser.id)
-  if (!privateUser) return
-  const { sendToBrowser } = getNotificationDestinationsForUser(
-    privateUser,
-    'loan_income'
-  )
-  if (!sendToBrowser) return
-  const idempotencyKey = new Date().toDateString().replace(' ', '-')
-
-  const notification: Notification = {
-    id: idempotencyKey + '-loan-income-' + income,
-    userId: toUser.id,
-    reason: 'loan_income',
-    createdTime: Date.now(),
-    isSeen: true,
-    sourceId: idempotencyKey,
-    sourceType: 'loan',
-    sourceUpdateType: 'updated',
-    sourceUserId: toUser.id,
-    sourceUserName: toUser.username,
-    sourceUserUsername: toUser.username,
-    sourceUserAvatarUrl: toUser.avatarUrl,
-    sourceText: income.toString(),
-    sourceTitle: 'Loan',
-  }
-  const pg = createSupabaseDirectClient()
-  await insertNotificationToSupabase(notification, pg)
-}
-
 export const createManaPaymentNotification = async (
   fromUser: User,
   toUserId: string,
@@ -349,49 +283,6 @@ export const createManaPaymentNotification = async (
   await insertNotificationToSupabase(notification, pg)
 }
 
-export const createBettingStreakExpiringNotification = async (
-  idsAndStreaks: [string, number][],
-  pg: SupabaseDirectClient
-) => {
-  const privateUsers = await pg.map(
-    `select * from private_users where id in ($1:list)`,
-    [idsAndStreaks.map(([id]) => id)],
-    convertPrivateUser
-  )
-  const bulkNotifications: Notification[] = []
-  forEach(idsAndStreaks, async ([userId, streak]) => {
-    const privateUser = privateUsers.find((user) => user.id === userId)
-    if (!privateUser) return
-    const { sendToBrowser } = getNotificationDestinationsForUser(
-      privateUser,
-      'betting_streaks'
-    )
-    const id = nanoid(6)
-    const notification: Notification = {
-      id,
-      userId,
-      reason: 'betting_streaks',
-      createdTime: Date.now(),
-      isSeen: false,
-      sourceId: id,
-      sourceText: streak.toString(),
-      sourceType: 'betting_streak_expiring',
-      sourceUpdateType: 'created',
-      sourceUserName: '',
-      sourceUserUsername: '',
-      sourceUserAvatarUrl: '',
-      sourceTitle: 'Betting Streak Expiring',
-      data: {
-        streak: streak,
-      } as BettingStreakData,
-    }
-    if (sendToBrowser) {
-      bulkNotifications.push(notification)
-    }
-  })
-  await bulkInsertNotifications(bulkNotifications, pg)
-}
-
 export const createStreakFreezeUsedNotification = async (
   usersWithFreezeUsed: {
     id: string
@@ -412,10 +303,7 @@ export const createStreakFreezeUsedNotification = async (
   for (const { id: userId, streak, freezesRemaining } of usersWithFreezeUsed) {
     const privateUser = privateUsers.find((user) => user.id === userId)
     if (!privateUser) continue
-    const { sendToBrowser } = getNotificationDestinationsForUser(
-      privateUser,
-      'betting_streaks'
-    )
+    const { sendToBrowser } = getNotificationDestinationsForUser(privateUser, 'betting_streaks')
     const notifId = nanoid(6)
     const notification: Notification = {
       id: notifId,
@@ -471,10 +359,7 @@ export const createLeagueChangedNotifications = async (
     }
 
     // Check notification preferences
-    const { sendToBrowser } = getNotificationDestinationsForUser(
-      privateUser,
-      'league_changed'
-    )
+    const { sendToBrowser } = getNotificationDestinationsForUser(privateUser, 'league_changed')
     if (!sendToBrowser) continue
 
     // Construct notification data
@@ -543,9 +428,7 @@ export const createNewBettorNotification = async (
     const range =
       outcomeType === 'NUMBER'
         ? getRangeContainingValues(
-            contract.answers
-              .filter((a) => allBetOnAnswerIds.includes(a.id))
-              .map(answerToMidpoint),
+            contract.answers.filter((a) => allBetOnAnswerIds.includes(a.id)).map(answerToMidpoint),
             contract
           )
         : undefined
@@ -574,12 +457,10 @@ export const createNewBettorNotification = async (
         bet,
         answerText:
           outcomeType === 'MULTIPLE_CHOICE'
-            ? contract.answers.find(
-                (a) => a.id === bet.outcome || a.id === bet.answerId
-              )?.text
+            ? contract.answers.find((a) => a.id === bet.outcome || a.id === bet.answerId)?.text
             : outcomeType === 'NUMBER' && range
-            ? `${range[0]}-${range[1]}`
-            : undefined,
+              ? `${range[0]}-${range[1]}`
+              : undefined,
         outcomeType,
         ...pseudoNumericData,
         totalAmountBet: sumBy(bets, 'amount'),
@@ -598,13 +479,10 @@ export const createNewBettorNotification = async (
     ? await getUniqueBettorIdsForAnswer(contract.id, answerId, pg)
     : await getUniqueBettorIds(contract.id, pg)
   if (!uniqueBettorIds.includes(bettor.id)) uniqueBettorIds.push(bettor.id)
-  const uniqueBettorsExcludingCreator = uniqueBettorIds.filter(
-    (id) => id !== contract.creatorId
-  )
+  const uniqueBettorsExcludingCreator = uniqueBettorIds.filter((id) => id !== contract.creatorId)
   const TOTAL_NEW_BETTORS_TO_REPORT = 5
   // Only send on 5th bettor
-  if (uniqueBettorsExcludingCreator.length !== TOTAL_NEW_BETTORS_TO_REPORT)
-    return
+  if (uniqueBettorsExcludingCreator.length !== TOTAL_NEW_BETTORS_TO_REPORT) return
 
   const lastBettorIds = uniqueBettorsExcludingCreator.slice(
     uniqueBettorsExcludingCreator.length - TOTAL_NEW_BETTORS_TO_REPORT,
@@ -651,7 +529,7 @@ export const createContractResolvedNotifications = (
   return sendContractResolvedNotifications(...args)
 }
 
-export const sendContractResolvedNotifications = async (
+const sendContractResolvedNotifications = async (
   contract: Contract,
   resolver: User,
   creator: User,
@@ -705,9 +583,7 @@ export const sendContractResolvedNotifications = async (
     [isIndependentMulti ? '_' : contract.id, Object.keys(userPayouts)],
     (r) => ({ ...convertPrivateUser(r), name: r.name })
   )
-  const usersToNotify = uniq(
-    privateUsers.map((u) => u.id).filter((id) => id !== resolver.id)
-  )
+  const usersToNotify = uniq(privateUsers.map((u) => u.id).filter((id) => id !== resolver.id))
 
   const sortedProfits = Object.entries(userIdToContractMetrics)
     .map(([userId, metrics]) => {
@@ -715,10 +591,7 @@ export const sendContractResolvedNotifications = async (
       return { userId, profit }
     })
     .sort((a, b) => b.profit - a.profit)
-  const constructNotification = (
-    userId: string,
-    reason: NotificationReason
-  ): Notification => {
+  const constructNotification = (userId: string, reason: NotificationReason): Notification => {
     return {
       id: correctionNoticeId ?? nanoid(6),
       userId,
@@ -752,16 +625,10 @@ export const sendContractResolvedNotifications = async (
     }
   }
 
-  const sendNotificationsIfSettingsPermit = async (
-    userId: string,
-    reason: NotificationReason
-  ) => {
+  const sendNotificationsIfSettingsPermit = async (userId: string, reason: NotificationReason) => {
     const privateUser = privateUsers.find((u) => u.id === userId)
     if (!privateUser) return
-    const { sendToBrowser, sendToEmail } = getNotificationDestinationsForUser(
-      privateUser,
-      reason
-    )
+    const { sendToBrowser, sendToEmail } = getNotificationDestinationsForUser(privateUser, reason)
 
     // Browser notifications
     if (sendToBrowser) {
@@ -804,11 +671,7 @@ export const sendContractResolvedNotifications = async (
     20
   )
   if (correctionNoticeId)
-    await mapAsync(
-      bulkNotifications,
-      (n) => insertNotificationToSupabase(n, pg),
-      20
-    )
+    await mapAsync(bulkNotifications, (n) => insertNotificationToSupabase(n, pg), 20)
   else await bulkInsertNotifications(bulkNotifications, pg)
   const subjectResolution = toDisplayResolution(
     contract,
@@ -819,11 +682,7 @@ export const sendContractResolvedNotifications = async (
   )
   const subject = `Resolved ${subjectResolution}: ${contract.question}`
   await sendBulkEmails(subject, 'market-resolved-bulk', bulkEmails)
-  await sendBulkEmails(
-    subject,
-    'market-resolved-no-bets-bulk',
-    bulkNoPayoutEmails
-  )
+  await sendBulkEmails(subject, 'market-resolved-no-bets-bulk', bulkNoPayoutEmails)
 }
 
 export const createMarketClosedNotification = async (
@@ -866,10 +725,7 @@ export const createQuestPayoutNotification = async (
 ) => {
   const privateUser = await getPrivateUser(user.id)
   if (!privateUser) return
-  const { sendToBrowser } = getNotificationDestinationsForUser(
-    privateUser,
-    'quest_payout'
-  )
+  const { sendToBrowser } = getNotificationDestinationsForUser(privateUser, 'quest_payout')
   if (!sendToBrowser) return
 
   const notification: Notification = {
@@ -959,24 +815,15 @@ export const createBountyAddedNotification = async (
   await insertNotificationToSupabase(notification, pg)
 }
 
-export const createBountyCanceledNotification = async (
-  contract: Contract,
-  amountLeft: number
-) => {
+export const createBountyCanceledNotification = async (contract: Contract, amountLeft: number) => {
   const pg = createSupabaseDirectClient()
 
   const followerIds = await pg.manyOrNone<{ follow_id: string }>(
     `select follow_id from contract_follows where contract_id = $1`,
     [contract.id]
   )
-  const contractFollowersIds = mapValues(
-    keyBy(followerIds, 'follow_id'),
-    () => true
-  )
-  const constructNotification = (
-    userId: string,
-    reason: notification_preference
-  ): Notification => {
+  const contractFollowersIds = mapValues(keyBy(followerIds, 'follow_id'), () => true)
+  const constructNotification = (userId: string, reason: notification_preference): Notification => {
     return {
       id: nanoid(6),
       userId,
@@ -1005,17 +852,11 @@ export const createBountyCanceledNotification = async (
   ) => {
     const privateUser = await getPrivateUser(userId)
     if (!privateUser) return
-    const { sendToBrowser } = getNotificationDestinationsForUser(
-      privateUser,
-      reason
-    )
+    const { sendToBrowser } = getNotificationDestinationsForUser(privateUser, reason)
 
     // Browser notifications
     if (sendToBrowser) {
-      await insertNotificationToSupabase(
-        constructNotification(userId, 'bounty_canceled'),
-        pg
-      )
+      await insertNotificationToSupabase(constructNotification(userId, 'bounty_canceled'), pg)
     }
   }
 
@@ -1057,10 +898,7 @@ export const createVotedOnPollNotification = async (
         )
   const followerIds = privateUsers.map((user) => user.id)
   const bulkNotifications: Notification[] = []
-  const constructNotification = (
-    userId: string,
-    reason: notification_preference
-  ) => {
+  const constructNotification = (userId: string, reason: notification_preference) => {
     const notification: Notification = {
       id: nanoid(6),
       userId,
@@ -1091,10 +929,7 @@ export const createVotedOnPollNotification = async (
     const privateUser = privateUsers.find((user) => user.id === userId)
     if (!privateUser || userIsBlocked(privateUser, voter.id)) return
 
-    const { sendToBrowser } = getNotificationDestinationsForUser(
-      privateUser,
-      reason
-    )
+    const { sendToBrowser } = getNotificationDestinationsForUser(privateUser, reason)
     // Browser notifications
     if (!sendToBrowser) return
     const notification = constructNotification(userId, reason)
@@ -1105,9 +940,7 @@ export const createVotedOnPollNotification = async (
   forEach(followerIds, (userId) => {
     sendNotificationsIfSettingsPermit(
       userId,
-      userId === sourceContract.creatorId
-        ? 'vote_on_your_contract'
-        : 'all_votes_on_watched_markets'
+      userId === sourceContract.creatorId ? 'vote_on_your_contract' : 'all_votes_on_watched_markets'
     )
   })
 
@@ -1132,10 +965,7 @@ export const buildPollClosedNotifications = async (
   const followerIds = privateUsers.map((user) => user.id)
   const bulkNotifications: Notification[] = []
 
-  const constructNotification = (
-    userId: string,
-    reason: NotificationReason
-  ) => {
+  const constructNotification = (userId: string, reason: NotificationReason) => {
     const notification: Notification = {
       id: nanoid(6),
       userId,
@@ -1159,18 +989,12 @@ export const buildPollClosedNotifications = async (
     return removeUndefinedProps(notification)
   }
 
-  const sendNotificationsIfSettingsPermit = (
-    userId: string,
-    reason: NotificationReason
-  ) => {
+  const sendNotificationsIfSettingsPermit = (userId: string, reason: NotificationReason) => {
     const privateUser = privateUsers.find((user) => user.id === userId)
     if (!privateUser) return
     if (userIsBlocked(privateUser, sourceContract.creatorId)) return
 
-    const { sendToBrowser } = getNotificationDestinationsForUser(
-      privateUser,
-      reason
-    )
+    const { sendToBrowser } = getNotificationDestinationsForUser(privateUser, reason)
 
     if (sendToBrowser) {
       const notification = constructNotification(userId, reason)
@@ -1181,9 +1005,7 @@ export const buildPollClosedNotifications = async (
   forEach(followerIds, (userId) => {
     sendNotificationsIfSettingsPermit(
       userId,
-      userId === sourceContract.creatorId
-        ? 'your_poll_closed'
-        : 'poll_close_on_watched_markets'
+      userId === sourceContract.creatorId ? 'your_poll_closed' : 'poll_close_on_watched_markets'
     )
   })
   return bulkNotifications
@@ -1201,10 +1023,7 @@ export const createMarketReviewedNotification = async (
   if (!privateUser) return
   const id = nanoid(6)
   const reason = 'review_on_your_market'
-  const { sendToBrowser } = getNotificationDestinationsForUser(
-    privateUser,
-    reason
-  )
+  const { sendToBrowser } = getNotificationDestinationsForUser(privateUser, reason)
   if (sendToBrowser) {
     const notification: Notification = {
       id,
@@ -1247,10 +1066,7 @@ export const createMarketReviewUpdatedNotification = async (
   if (!privateUser) return
   const id = nanoid(6)
   const reason = 'review_updated_on_your_market'
-  const { sendToBrowser } = getNotificationDestinationsForUser(
-    privateUser,
-    reason
-  )
+  const { sendToBrowser } = getNotificationDestinationsForUser(privateUser, reason)
   if (sendToBrowser) {
     const notification: Notification = {
       id,
@@ -1292,10 +1108,7 @@ export const createBetReplyToCommentNotification = async (
   const privateUser = await getPrivateUser(userId)
   if (!privateUser) return
   const reason = 'reply_to_users_comment'
-  const { sendToBrowser } = getNotificationDestinationsForUser(
-    privateUser,
-    reason
-  )
+  const { sendToBrowser } = getNotificationDestinationsForUser(privateUser, reason)
   if (sendToBrowser) {
     const notification: Notification = {
       id: bet.id + 'reply-to' + comment.id,
@@ -1325,34 +1138,6 @@ export const createBetReplyToCommentNotification = async (
     }
     await insertNotificationToSupabase(notification, pg)
   }
-}
-
-export const createAirdropNotification = async (
-  user: User,
-  idempotencyKey: string,
-  amount: number
-) => {
-  const notification: Notification = {
-    id: idempotencyKey,
-    userId: user.id,
-    reason: 'airdrop',
-    createdTime: Date.now(),
-    isSeen: false,
-    sourceId: 'airdrop',
-    sourceType: 'airdrop',
-    sourceUpdateType: 'created',
-    sourceUserId: user.id,
-    sourceUserName: user.username,
-    sourceUserUsername: user.username,
-    sourceUserAvatarUrl: user.avatarUrl,
-    sourceText: '',
-    data: {
-      amount,
-    },
-  }
-
-  const pg = createSupabaseDirectClient()
-  await insertNotificationToSupabase(notification, pg)
 }
 
 export const createMarketMovementNotification = async (
@@ -1388,10 +1173,7 @@ export const createMarketMovementNotification = async (
     if (userIsBlocked(privateUser, contract.creatorId)) continue
 
     // Check notification preferences
-    const { sendToBrowser } = getNotificationDestinationsForUser(
-      privateUser,
-      'market_movements'
-    )
+    const { sendToBrowser } = getNotificationDestinationsForUser(privateUser, 'market_movements')
 
     if (!sendToBrowser) continue
 

@@ -1,12 +1,7 @@
 import clsx from 'clsx'
 import Link from 'next/link'
 import Router from 'next/router'
-import {
-  Contract,
-  contractPath,
-  isBinaryMulti,
-  isMultiCpmm,
-} from 'common/contract'
+import { Contract, contractPath, isBinaryMulti, isMultiCpmm } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
 import { ENV_CONFIG } from 'common/envs/constants'
 import { ContractCardView } from 'common/events'
@@ -17,11 +12,8 @@ import { removeEmojis } from 'common/util/string'
 import { TbMoneybag } from 'react-icons/tb'
 import { BinaryMultiAnswersPanel } from 'web/components/answers/binary-multi-answers-panel'
 import { NumericBetButton } from 'web/components/bet/numeric-bet-button'
-import { JSONEmpty } from 'web/components/contract/contract-description'
-import {
-  ContractStatusLabel,
-  VisibilityIcon,
-} from 'web/components/contract/contracts-table'
+import { JSONEmpty } from 'web/lib/util/rich-text'
+import { ContractStatusLabel, VisibilityIcon } from 'web/components/contract/contract-status-label'
 import { TopicTag } from 'web/components/topics/topic-tag'
 import { Avatar } from 'web/components/widgets/avatar'
 import { UserLink } from 'web/components/widgets/user-link'
@@ -49,8 +41,7 @@ import { ReactButton } from './react-button'
 import { TradesButton } from './trades-button'
 
 const DEBUG_FEED_CARDS =
-  typeof window != 'undefined' &&
-  window.location.toString().includes('localhost:3000')
+  typeof window != 'undefined' && window.location.toString().includes('localhost:3000')
 
 export function FeedContractCard(props: {
   contract: Contract
@@ -150,8 +141,8 @@ export function FeedContractCard(props: {
         size === 'sm'
           ? 'bg-canvas-50'
           : size === 'md'
-          ? 'bg-canvas-0 dark:bg-canvas-50 dark:border-canvas-50 hover:border-primary-300 gap-2 rounded-lg border shadow-md transition-colors'
-          : 'bg-canvas-0',
+            ? 'bg-canvas-0 dark:bg-canvas-50 dark:border-canvas-50 hover:border-primary-300 gap-2 rounded-lg border shadow-md transition-colors'
+            : 'bg-canvas-0',
         className
       )}
       onClick={(e) => {
@@ -177,25 +168,17 @@ export function FeedContractCard(props: {
                   name: creator?.name ?? creatorName,
                   username: creator?.username ?? creatorUsername,
                 }}
-                className={
-                  'w-full max-w-[10rem] text-ellipsis sm:max-w-[12rem]'
-                }
+                className={'w-full max-w-[10rem] text-ellipsis sm:max-w-[12rem]'}
               />
             </Row>
           </UserHovercard>
           <Row className="gap-2">
             {feedReason ? (
-              <CardReason
-                reason={feedReason as any}
-                probChange={probChange}
-                since={startTime}
-              />
+              <CardReason reason={feedReason as any} probChange={probChange} since={startTime} />
             ) : (
               <LiquidityTooltip contract={contract} />
             )}
-            {hide && (
-              <FeedDropdown contract={contract} itemCreatorId={undefined} />
-            )}
+            {hide && <FeedDropdown contract={contract} itemCreatorId={undefined} />}
           </Row>
         </Row>
 
@@ -207,16 +190,11 @@ export function FeedContractCard(props: {
             onClick={trackClick}
             style={{ fontWeight: 500 }}
           >
-            <VisibilityIcon contract={contract} />{' '}
-            {removeEmojis(contract.question)}
+            <VisibilityIcon contract={contract} /> {removeEmojis(contract.question)}
           </Link>
           {contract.outcomeType !== 'MULTIPLE_CHOICE' && (
             <Row className="items-center justify-between">
-              <ContractStatusLabel
-                className="text-lg font-bold"
-                contract={contract}
-                chanceLabel
-              />
+              <ContractStatusLabel className="text-lg font-bold" contract={contract} chanceLabel />
               {isBinaryCpmm && !isClosed && (
                 <BetButton
                   feedReason={feedReason}
@@ -242,15 +220,8 @@ export function FeedContractCard(props: {
         </Col>
       </Col>
 
-      <div
-        className={clsx(
-          'w-full overflow-hidden',
-          size === 'xs' ? 'pt-0.5' : 'pt-2'
-        )}
-      >
-        {contract.outcomeType === 'POLL' && (
-          <PollPanel contract={contract} maxOptions={4} />
-        )}
+      <div className={clsx('w-full overflow-hidden', size === 'xs' ? 'pt-0.5' : 'pt-2')}>
+        {contract.outcomeType === 'POLL' && <PollPanel contract={contract} maxOptions={4} />}
         {contract.outcomeType === 'MULTIPLE_CHOICE' && !isBinaryMc && (
           <SimpleAnswerBars
             contract={contract}
@@ -265,10 +236,7 @@ export function FeedContractCard(props: {
           contract.outcomeType !== 'NUMBER' &&
           contract.outcomeType !== 'MULTI_NUMERIC' &&
           contract.outcomeType !== 'DATE' && (
-            <BinaryMultiAnswersPanel
-              contract={contract}
-              feedReason={feedReason}
-            />
+            <BinaryMultiAnswersPanel contract={contract} feedReason={feedReason} />
           )}
 
         {isBinaryCpmm && (showGraph || !ignore) && (
@@ -279,9 +247,7 @@ export function FeedContractCard(props: {
           />
         )}
 
-        {isBinaryCpmm && metrics && metrics.hasShares && (
-          <YourMetricsFooter metrics={metrics} />
-        )}
+        {isBinaryCpmm && metrics && metrics.hasShares && <YourMetricsFooter metrics={metrics} />}
 
         {size === 'md' && feedReason == 'freshness' && nonTextDescription && (
           <FeedContractCardDescription
@@ -291,12 +257,7 @@ export function FeedContractCard(props: {
         )}
         {!hideBottomRow && (
           <Col>
-            {!hideTags && (
-              <CategoryTags
-                categories={topics.data}
-                className="flex-wrap gap-1"
-              />
-            )}
+            {!hideTags && <CategoryTags categories={topics.data} className="flex-wrap gap-1" />}
             <BottomActionRow
               contract={contract}
               user={user}
@@ -313,11 +274,7 @@ export function FeedContractCard(props: {
 
 // ensures that the correct spacing is between buttons
 const BottomRowButtonWrapper = (props: { children: React.ReactNode }) => {
-  return (
-    <Row className="basis-10 justify-start whitespace-nowrap">
-      {props.children}
-    </Row>
-  )
+  return <Row className="basis-10 justify-start whitespace-nowrap">{props.children}</Row>
 }
 
 const BottomActionRow = (props: {
@@ -382,10 +339,7 @@ const BottomActionRow = (props: {
     </Row>
   )
 }
-export function YourMetricsFooter(props: {
-  metrics: ContractMetric
-  className?: string
-}) {
+export function YourMetricsFooter(props: { metrics: ContractMetric; className?: string }) {
   const { metrics, className } = props
   const { totalShares, maxSharesOutcome, profit } = metrics
   const { YES: yesShares, NO: noShares } = totalShares
@@ -443,7 +397,7 @@ export function YourMetricsFooter(props: {
   )
 }
 
-export function CategoryTags(props: {
+function CategoryTags(props: {
   categories?: { slug: string; name: string }[]
   className?: string
   maxGroups?: number

@@ -14,10 +14,7 @@ const getScaleP = () => {
   return (p: number) => getStonkPriceAtProb({} as StonkContract, p)
 }
 
-const getBetPoints = (
-  bets: SingleContractPoint[],
-  scaleP: (p: number) => number
-) => {
+const getBetPoints = (bets: SingleContractPoint[], scaleP: (p: number) => number) => {
   return bets.map((pt) => ({ x: pt.x, y: scaleP(pt.y), obj: pt.obj }))
 }
 
@@ -50,10 +47,7 @@ export const StonkContractChart = (props: {
   const scaleP = useMemo(getScaleP, [])
   const startP = scaleP(getInitialProbability(contract))
   const endP = scaleP(getProbability(contract))
-  const betPoints = useMemo(
-    () => getBetPoints(props.betPoints, scaleP),
-    [props.betPoints, scaleP]
-  )
+  const betPoints = useMemo(() => getBetPoints(props.betPoints, scaleP), [props.betPoints, scaleP])
 
   const now = useMemo(Date.now, [])
 

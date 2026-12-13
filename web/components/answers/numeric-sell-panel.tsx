@@ -55,16 +55,10 @@ export const NumericSellPanel = (props: {
   const answersToSharesIn = mapValues(userNonRedemptionBetsByAnswer, (bets) =>
     sumBy(bets, (b) => b.shares)
   )
-  const answersWithSharesIn = answers.filter((a) =>
-    floatingGreater(answersToSharesIn[a.id], 0)
-  )
-  const sharesRange = getRangeContainingValues(
-    answersWithSharesIn.map(answerToMidpoint),
-    contract
-  )
+  const answersWithSharesIn = answers.filter((a) => floatingGreater(answersToSharesIn[a.id], 0))
+  const sharesRange = getRangeContainingValues(answersWithSharesIn.map(answerToMidpoint), contract)
   const [range, setRange] = useState<[number, number]>(sharesRange)
-  const [debouncedRange, setDebouncedRange] =
-    useState<[number, number]>(sharesRange)
+  const [debouncedRange, setDebouncedRange] = useState<[number, number]>(sharesRange)
 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const { unfilledBets, balanceByUserId } = useUnfilledBetsAndBalanceByUserId(
@@ -86,12 +80,8 @@ export const NumericSellPanel = (props: {
       floatingGreater(answersToSharesIn[a.id], 0)
     )
   }
-  const answerIdsToSell = answers
-    .filter((a) => shouldIncludeAnswer(a, range))
-    .map((a) => a.id)
-  const sharesInAnswersToSell = sum(
-    answerIdsToSell.map((a) => answersToSharesIn[a])
-  )
+  const answerIdsToSell = answers.filter((a) => shouldIncludeAnswer(a, range)).map((a) => a.id)
+  const sharesInAnswersToSell = sum(answerIdsToSell.map((a) => answersToSharesIn[a]))
 
   const sellShares = async () => {
     if (!showQuote || isSubmitting) return
@@ -130,9 +120,7 @@ export const NumericSellPanel = (props: {
     }
     const nextRange: [number, number] = [
       roundToEpsilon(low),
-      roundToEpsilon(
-        high !== range[1] ? (high === maximum ? maximum : high) : range[1]
-      ),
+      roundToEpsilon(high !== range[1] ? (high === maximum ? maximum : high) : range[1]),
     ]
     setRange(nextRange)
     debounceRange(nextRange)
@@ -172,10 +160,7 @@ export const NumericSellPanel = (props: {
       (bet) => bet.answerId
     )
     // Include both free loans and margin loans in total loan amount
-    const loanPaid = sumBy(
-      metricsOnAnswersToSell,
-      (m) => (m.loan ?? 0) + (m.marginLoan ?? 0)
-    )
+    const loanPaid = sumBy(metricsOnAnswersToSell, (m) => (m.loan ?? 0) + (m.marginLoan ?? 0))
     let quote: ReturnType<typeof calculateCpmmMultiArbitrageSellYesEqually>
     try {
       quote = calculateCpmmMultiArbitrageSellYesEqually(
@@ -186,8 +171,7 @@ export const NumericSellPanel = (props: {
         contract.collectedFees
       )
     } catch (error) {
-      if (error instanceof MultiSellPricingError)
-        return { ...nullRes, quoteStatus: 'unavailable' }
+      if (error instanceof MultiSellPricingError) return { ...nullRes, quoteStatus: 'unavailable' }
       throw error
     }
     const { newBetResults, updatedAnswers, totalFee } = quote
@@ -198,13 +182,9 @@ export const NumericSellPanel = (props: {
 
     const potentialContractState = {
       ...contract,
-      answers: answers.map(
-        (a) => find(updatedAnswers, (update) => update.id === a.id) ?? a
-      ),
+      answers: answers.map((a) => find(updatedAnswers, (update) => update.id === a.id) ?? a),
     }
-    const potentialExpectedValue = getNumberExpectedValue(
-      potentialContractState
-    )
+    const potentialExpectedValue = getNumberExpectedValue(potentialContractState)
 
     return {
       loanPaid,
@@ -224,8 +204,7 @@ export const NumericSellPanel = (props: {
     contractMetrics,
     contract.collectedFees,
   ])
-  const rangeQuoted =
-    range[0] === debouncedRange[0] && range[1] === debouncedRange[1]
+  const rangeQuoted = range[0] === debouncedRange[0] && range[1] === debouncedRange[1]
   const showQuote = rangeQuoted && quoteStatus === 'priced'
   const isLoanOwed = loanPaid > 0
   const profit = potentialPayout - invested
@@ -247,37 +226,20 @@ export const NumericSellPanel = (props: {
       <Row className={' flex-wrap gap-4'}>
         <Row className={'gap-1'}>
           <svg width="20" height="20" viewBox="0 0 120 120">
-            <circle
-              cx="60"
-              cy="60"
-              r="50"
-              fill={NUMERIC_GRAPH_COLOR}
-              opacity={0.7}
-            />
+            <circle cx="60" cy="60" r="50" fill={NUMERIC_GRAPH_COLOR} opacity={0.7} />
           </svg>
           <span className={'text-ink-500 text-sm'}>Before sale</span>
         </Row>
         <Row className={'gap-1'}>
           <svg width="20" height="20" viewBox="0 0 120 120">
-            <circle
-              cx="60"
-              cy="60"
-              r="50"
-              fill={NEW_GRAPH_COLOR}
-              opacity={0.7}
-            />
+            <circle cx="60" cy="60" r="50" fill={NEW_GRAPH_COLOR} opacity={0.7} />
           </svg>
           <span className={'text-ink-500 text-sm'}>After sale</span>
         </Row>
         <Row className={'gap-1'}>
           <svg width="20" height="20" viewBox="0 0 120 120">
             <defs>
-              <DiagonalPattern
-                size={20}
-                strokeWidth={5}
-                id={patternId}
-                color={'#007bcb'}
-              />
+              <DiagonalPattern size={20} strokeWidth={5} id={patternId} color={'#007bcb'} />
             </defs>
             <circle cx="60" cy="60" r="50" fill={`url(#${patternId})`} />
           </svg>
@@ -287,9 +249,7 @@ export const NumericSellPanel = (props: {
         </Row>
       </Row>
       <Col className={'mb-2 gap-2'}>
-        <SizedContainer
-          className={clsx('h-[150px] w-full pb-3 pr-6 sm:h-[200px]')}
-        >
+        <SizedContainer className={clsx('h-[150px] w-full pb-3 pr-6 sm:h-[200px]')}>
           {(w, h) => (
             <NumberDistributionChart
               newColor={NEW_GRAPH_COLOR}
@@ -298,9 +258,7 @@ export const NumericSellPanel = (props: {
               width={w}
               height={h}
               range={range}
-              shadedRanges={
-                answersWithSharesIn.map(answerToRange) as [number, number][]
-              }
+              shadedRanges={answersWithSharesIn.map(answerToRange) as [number, number][]}
             />
           )}
         </SizedContainer>
@@ -317,8 +275,7 @@ export const NumericSellPanel = (props: {
       </Col>
       {rangeQuoted && quoteStatus === 'unavailable' && (
         <p className="text-ink-600 mx-4" role="status">
-          This range can’t be priced at the current odds. Choose a different
-          range.
+          This range can’t be priced at the current odds. Choose a different range.
         </p>
       )}
       {showQuote && (
@@ -346,10 +303,7 @@ export const NumericSellPanel = (props: {
             <div>
               {formatNumberExpectedValue(expectedValue, contract)}
               <span className="mx-2">→</span>
-              {formatNumberExpectedValue(
-                potentialExpectedValue,
-                potentialContractState
-              )}
+              {formatNumberExpectedValue(potentialExpectedValue, potentialContractState)}
             </div>
             <span className="text-ink-700">
               <MoneyDisplay amount={netProceeds} />
@@ -359,26 +313,16 @@ export const NumericSellPanel = (props: {
         </Row>
       )}
       <Row className={'mx-4 justify-end'}>
-        <Button
-          disabled={isSubmitting || !showQuote}
-          onClick={sellShares}
-          loading={isSubmitting}
-        >
-          Sell {Math.floor(sharesInAnswersToSell)} shares between {range[0]} and{' '}
-          {range[1]}
+        <Button disabled={isSubmitting || !showQuote} onClick={sellShares} loading={isSubmitting}>
+          Sell {Math.floor(sharesInAnswersToSell)} shares between {range[0]} and {range[1]}
         </Button>
       </Row>
     </Col>
   )
 }
-export const MultiNumericSellPanel = (props: {
-  contract: CPMMNumericContract
-  userId: string
-}) => {
+export const MultiNumericSellPanel = (props: { contract: CPMMNumericContract; userId: string }) => {
   const { contract, userId } = props
-  const contractMetrics = useAllSavedContractMetrics(contract)?.filter(
-    (m) => m.answerId != null
-  )
+  const contractMetrics = useAllSavedContractMetrics(contract)?.filter((m) => m.answerId != null)
   const userBets = useUserContractBets(
     userId,
     contract.id,

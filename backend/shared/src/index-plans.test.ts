@@ -3,11 +3,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { deliverMovementDigest } from 'shared/email/movement-digests'
 import { getEnv } from 'shared/runtime/context'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import { expireLimitOrders } from './expire-limit-orders'
 import { getBetsWithFilter } from './supabase/bets'
 import { getUnfilledBets } from 'api/helpers/bets'
@@ -55,8 +51,7 @@ describeSqlite('query plans', () => {
   })
 
   it("checks the member's other digests by index when claiming a delivery", async () => {
-    const deliver = () =>
-      deliverMovementDigest({ ...getEnv(), EMAIL_DELIVERY: 'log' }, 'digest')
+    const deliver = () => deliverMovementDigest({ ...getEnv(), EMAIL_DELIVERY: 'log' }, 'digest')
     // Whether a newer digest replaced it, or an older one went out recently.
     const [drop] = await plansOf("set state = 'failed'", deliver)
     expect(drop).toContain('movement_digests_user_id_day (user_id=? AND day>?)')
@@ -65,9 +60,7 @@ describeSqlite('query plans', () => {
     const [claim] = await plansOf('returning email_job', deliver)
     const [deadline] = await plansOf('as older_sending_at', deliver)
     for (const plan of [claim, deadline]) {
-      expect(plan).toContain(
-        'movement_digests_user_id_day (user_id=? AND day<?)'
-      )
+      expect(plan).toContain('movement_digests_user_id_day (user_id=? AND day<?)')
     }
   })
 

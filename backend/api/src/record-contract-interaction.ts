@@ -5,9 +5,10 @@ import { getUser, log } from 'shared/utils'
 
 // Records that the user shared a question. The daily sharing quest counts
 // these rows (getUserShareEventsCount).
-export const recordContractInteraction: APIHandler<
-  'record-contract-interaction'
-> = async (body, auth) => {
+export const recordContractInteraction: APIHandler<'record-contract-interaction'> = async (
+  body,
+  auth
+) => {
   const { contractId, kind } = body
   const pg = createSupabaseDirectClient()
   await pg.none(

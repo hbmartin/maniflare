@@ -86,10 +86,7 @@ export const predictleResults = sqliteTable(
     createdTime: integer('created_time').default(nowMs()),
   },
   (t) => [
-    uniqueIndex('predictle_results_user_id_puzzle_number_key').on(
-      t.userId,
-      t.puzzleNumber
-    ),
+    uniqueIndex('predictle_results_user_id_puzzle_number_key').on(t.userId, t.puzzleNumber),
     index('idx_predictle_results_puzzle_number').on(t.puzzleNumber),
   ]
 )
@@ -127,26 +124,14 @@ export const mvAchLeagues = sqliteTable('mv_ach_leagues', {
   seasonsMasters: integer('seasons_masters').notNull(),
   largestLeagueSeasonEarnings: real('largest_league_season_earnings').notNull(),
   seasonsGoldOrHigherRank: integer('seasons_gold_or_higher_rank').notNull(),
-  seasonsGoldOrHigherPercentile: real(
-    'seasons_gold_or_higher_percentile'
-  ).notNull(),
-  seasonsPlatinumOrHigherRank: integer(
-    'seasons_platinum_or_higher_rank'
-  ).notNull(),
-  seasonsPlatinumOrHigherPercentile: real(
-    'seasons_platinum_or_higher_percentile'
-  ).notNull(),
-  seasonsDiamondOrHigherRank: integer(
-    'seasons_diamond_or_higher_rank'
-  ).notNull(),
-  seasonsDiamondOrHigherPercentile: real(
-    'seasons_diamond_or_higher_percentile'
-  ).notNull(),
+  seasonsGoldOrHigherPercentile: real('seasons_gold_or_higher_percentile').notNull(),
+  seasonsPlatinumOrHigherRank: integer('seasons_platinum_or_higher_rank').notNull(),
+  seasonsPlatinumOrHigherPercentile: real('seasons_platinum_or_higher_percentile').notNull(),
+  seasonsDiamondOrHigherRank: integer('seasons_diamond_or_higher_rank').notNull(),
+  seasonsDiamondOrHigherPercentile: real('seasons_diamond_or_higher_percentile').notNull(),
   seasonsMastersRank: integer('seasons_masters_rank').notNull(),
   seasonsMastersPercentile: real('seasons_masters_percentile').notNull(),
-  largestLeagueSeasonEarningsRank: integer(
-    'largest_league_season_earnings_rank'
-  ).notNull(),
+  largestLeagueSeasonEarningsRank: integer('largest_league_season_earnings_rank').notNull(),
   largestLeagueSeasonEarningsPercentile: real(
     'largest_league_season_earnings_percentile'
   ).notNull(),
@@ -157,27 +142,15 @@ export const mvAchPnl = sqliteTable('mv_ach_pnl', {
   profitableMarketsCount: integer('profitable_markets_count').notNull(),
   unprofitableMarketsCount: integer('unprofitable_markets_count').notNull(),
   largestProfitableTradeValue: real('largest_profitable_trade_value').notNull(),
-  largestUnprofitableTradeValue: real(
-    'largest_unprofitable_trade_value'
-  ).notNull(),
+  largestUnprofitableTradeValue: real('largest_unprofitable_trade_value').notNull(),
   profitableMarketsRank: integer('profitable_markets_rank').notNull(),
   profitableMarketsPercentile: real('profitable_markets_percentile').notNull(),
   unprofitableMarketsRank: integer('unprofitable_markets_rank').notNull(),
-  unprofitableMarketsPercentile: real(
-    'unprofitable_markets_percentile'
-  ).notNull(),
-  largestProfitableTradeRank: integer(
-    'largest_profitable_trade_rank'
-  ).notNull(),
-  largestProfitableTradePercentile: real(
-    'largest_profitable_trade_percentile'
-  ).notNull(),
-  largestUnprofitableTradeRank: integer(
-    'largest_unprofitable_trade_rank'
-  ).notNull(),
-  largestUnprofitableTradePercentile: real(
-    'largest_unprofitable_trade_percentile'
-  ).notNull(),
+  unprofitableMarketsPercentile: real('unprofitable_markets_percentile').notNull(),
+  largestProfitableTradeRank: integer('largest_profitable_trade_rank').notNull(),
+  largestProfitableTradePercentile: real('largest_profitable_trade_percentile').notNull(),
+  largestUnprofitableTradeRank: integer('largest_unprofitable_trade_rank').notNull(),
+  largestUnprofitableTradePercentile: real('largest_unprofitable_trade_percentile').notNull(),
 })
 
 export const mvAchTxnsAchievements = sqliteTable('mv_ach_txns_achievements', {
@@ -190,17 +163,13 @@ export const mvAchTxnsAchievements = sqliteTable('mv_ach_txns_achievements', {
   charityDonatedRank: integer('charity_donated_rank').notNull(),
   charityDonatedPercentile: real('charity_donated_percentile').notNull(),
   longestBettingStreakRank: integer('longest_betting_streak_rank').notNull(),
-  longestBettingStreakPercentile: real(
-    'longest_betting_streak_percentile'
-  ).notNull(),
+  longestBettingStreakPercentile: real('longest_betting_streak_percentile').notNull(),
 })
 
 export const mvAchCreatorContracts = sqliteTable('mv_ach_creator_contracts', {
   userId: text('user_id').primaryKey(),
   totalMarketsCreated: integer('total_markets_created').notNull(),
-  totalLiquidityCreatedMarkets: real(
-    'total_liquidity_created_markets'
-  ).notNull(),
+  totalLiquidityCreatedMarkets: real('total_liquidity_created_markets').notNull(),
   marketsCreatedRank: integer('markets_created_rank').notNull(),
   marketsCreatedPercentile: real('markets_created_percentile').notNull(),
   liquidityRank: integer('liquidity_rank').notNull(),

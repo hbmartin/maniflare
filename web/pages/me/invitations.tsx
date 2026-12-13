@@ -22,10 +22,7 @@ import { withServerApi } from 'web/lib/api/server-api'
 type Mine = APIResponse<'my-invitations'>
 
 export const getServerSideProps = withServerApi(async (_ctx, api) => {
-  const [user, mine] = await Promise.all([
-    api('me', {}),
-    api('my-invitations', {}),
-  ])
+  const [user, mine] = await Promise.all([api('me', {}), api('my-invitations', {})])
   return { props: { user, mine } }
 })
 
@@ -38,10 +35,7 @@ export default function MyInvitationsPage(props: { user: User; mine: Mine }) {
   const refresh = useEvent(async () => {
     const request = ++lastRequest.current
     try {
-      const [user, mine] = await Promise.all([
-        api('me', {}),
-        api('my-invitations', {}),
-      ])
+      const [user, mine] = await Promise.all([api('me', {}), api('my-invitations', {})])
       if (request !== lastRequest.current) return
       setUser(user)
       setMine(mine)
@@ -87,8 +81,7 @@ export default function MyInvitationsPage(props: { user: User; mine: Mine }) {
             />
           ) : (
             <p className="text-ink-600">
-              Only Admins invite people here. Ask one of them to invite someone
-              you know.
+              Only Admins invite people here. Ask one of them to invite someone you know.
             </p>
           )}
           {loadError && (

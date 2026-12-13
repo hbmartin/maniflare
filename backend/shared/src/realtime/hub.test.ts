@@ -36,8 +36,7 @@ describeSqlite('RealtimeHub', () => {
           return { toArray: () => rows }
         },
       },
-      getWebSockets: (tag) =>
-        sockets.filter((s) => !s.closed && (!tag || s.tags.includes(tag))),
+      getWebSockets: (tag) => sockets.filter((s) => !s.closed && (!tag || s.tags.includes(tag))),
       lastPing: (ws) => (ws as FakeSocket).pingedAt ?? null,
     })
 
@@ -47,12 +46,7 @@ describeSqlite('RealtimeHub', () => {
     hub = hubOver(hubDb)
   })
 
-  const connect = (
-    sid: string,
-    uid: string,
-    now = Date.now(),
-    authGeneration = 0
-  ) => {
+  const connect = (sid: string, uid: string, now = Date.now(), authGeneration = 0) => {
     let attachment: unknown = hub.attachment(sid, uid, authGeneration, now)
     const socket: FakeSocket = {
       tags: socketTags(sid, uid),
@@ -73,13 +67,9 @@ describeSqlite('RealtimeHub', () => {
   }
   let txid = 0
   const send = (ws: FakeSocket, message: object, now?: number) =>
-    JSON.parse(
-      hub.receive(ws, JSON.stringify({ txid: ++txid, ...message }), now)
-    )
-  const subscribe = (ws: FakeSocket, topics: string[]) =>
-    send(ws, { type: 'subscribe', topics })
-  const broadcasts = (ws: FakeSocket) =>
-    ws.sent.filter((m) => m.type === 'broadcast')
+    JSON.parse(hub.receive(ws, JSON.stringify({ txid: ++txid, ...message }), now))
+  const subscribe = (ws: FakeSocket, topics: string[]) => send(ws, { type: 'subscribe', topics })
+  const broadcasts = (ws: FakeSocket) => ws.sent.filter((m) => m.type === 'broadcast')
 
   it('acks every message by its txid, and says what was wrong with a bad one', () => {
     const ws = connect('s1', 'ann')
@@ -120,9 +110,7 @@ describeSqlite('RealtimeHub', () => {
       { type: 'broadcast', topic: 'contract/c/new-bet', data: { bets: [1] } },
       { type: 'broadcast', topic: 'global', data: { bets: [1] } },
     ])
-    expect(broadcasts(bob)).toEqual([
-      { type: 'broadcast', topic: 'global', data: { bets: [1] } },
-    ])
+    expect(broadcasts(bob)).toEqual([{ type: 'broadcast', topic: 'global', data: { bets: [1] } }])
   })
 
   it('stops sending a topic once unsubscribed, and keeps the others', () => {
@@ -137,11 +125,7 @@ describeSqlite('RealtimeHub', () => {
 
   it("follows a User's own private topics, refuses another's, and still follows the rest of the message", () => {
     const ann = connect('s1', 'ann')
-    const own = [
-      'private-user/ann',
-      'user-notifications/ann',
-      'user-notification-status/ann',
-    ]
+    const own = ['private-user/ann', 'user-notifications/ann', 'user-notification-status/ann']
     expect(subscribe(ann, own)).toMatchObject({ success: true })
     const refused = subscribe(ann, [
       'private-user/bob',
@@ -168,18 +152,12 @@ describeSqlite('RealtimeHub', () => {
         data: {},
       },
     ])
-    expect(broadcasts(ann).map((m) => m.topic)).toEqual([
-      'user/bob',
-      'private-user/ann',
-    ])
+    expect(broadcasts(ann).map((m) => m.topic)).toEqual(['user/bob', 'private-user/ann'])
   })
 
   it('refuses a topic past the limit per socket, and an empty or overlong one', () => {
     const ann = connect('s1', 'ann')
-    const many = Array.from(
-      { length: MAX_TOPICS_PER_SOCKET },
-      (_, i) => `t${i}`
-    )
+    const many = Array.from({ length: MAX_TOPICS_PER_SOCKET }, (_, i) => `t${i}`)
     expect(subscribe(ann, many)).toMatchObject({ success: true })
     expect(subscribe(ann, ['one-more'])).toMatchObject({
       success: false,
@@ -265,9 +243,9 @@ describeSqlite('RealtimeHub', () => {
     hub.disconnectUser('ann', 2)
     expect(legacy.closed?.code).toBe(CLOSE_DEACTIVATED)
     expect(otherLegacy.closed).toBeUndefined()
-    expect(
-      db.prepare('select sid from subscriptions order by sid').all()
-    ).toEqual([{ sid: 'legacy-bob' }])
+    expect(db.prepare('select sid from subscriptions order by sid').all()).toEqual([
+      { sid: 'legacy-bob' },
+    ])
     expect(old.closed?.code).toBe(CLOSE_DEACTIVATED)
     expect(fresh.closed).toBeUndefined()
     expect(hub.admits('ann', 1)).toBe(false)
@@ -303,9 +281,7 @@ describeSqlite('RealtimeHub', () => {
     })
     const current = connect('current', 'cat', now, 0)
     for (const ws of [oldest, older, current]) subscribe(ws, ['global'])
-    const subscriptions = hubDb.prepare(
-      'select topic, sid from subscriptions order by topic, sid'
-    )
+    const subscriptions = hubDb.prepare('select topic, sid from subscriptions order by topic, sid')
     expect(subscriptions.all()).toEqual([
       { topic: 'global', sid: 'current' },
       { topic: 'global', sid: 'older' },

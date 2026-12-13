@@ -59,14 +59,10 @@ export default function OnboardingPage() {
               onBlur={(e) => setUsername(e.currentTarget.value.trim())}
             />
             <span className="text-ink-500 text-xs">
-              Use 1 to 25 letters, numbers or underscores. Your username is in
-              your profile's link.
+              Use 1 to 25 letters, numbers or underscores. Your username is in your profile's link.
             </span>
           </label>
-          <SignInSubmitButton
-            loading={busy}
-            disabled={!trimmedUsername || signingOut}
-          >
+          <SignInSubmitButton loading={busy} disabled={!trimmedUsername || signingOut}>
             Join
           </SignInSubmitButton>
           <button

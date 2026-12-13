@@ -9,10 +9,7 @@ import {
 } from 'common/instance-branding'
 import type { AppEnv } from './auth'
 
-export async function serveBrandingAsset(
-  c: Context<AppEnv>,
-  asset: BrandingAsset
-) {
+export async function serveBrandingAsset(c: Context<AppEnv>, asset: BrandingAsset) {
   // The Worker excludes these exact public paths from remembering an origin.
   if (new URL(c.req.url).pathname !== BRANDING_ASSET_PATHS[asset]) {
     return c.notFound()

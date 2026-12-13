@@ -42,9 +42,7 @@ export const isDeactivatedError = (e: unknown): boolean =>
  * that ran out of memory).
  */
 export const isBusyError = (e: unknown): boolean =>
-  e instanceof APIError &&
-  e.code === 503 &&
-  !!(e.details as { busy?: boolean } | undefined)?.busy
+  e instanceof APIError && e.code === 503 && !!(e.details as { busy?: boolean } | undefined)?.busy
 
 /**
  * A session the API no longer accepts: ended or revoked (401), or its User

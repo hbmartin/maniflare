@@ -82,10 +82,7 @@ test('normal and dated-poll payloads omit Never, including stale flags from anot
       { closeTime }
     )
   }
-  assert.deepEqual(
-    getCreateMarketCloseParams({ ...state, neverCloses: true }),
-    {}
-  )
+  assert.deepEqual(getCreateMarketCloseParams({ ...state, neverCloses: true }), {})
   assert.deepEqual(
     getCreateMarketCloseParams({
       ...state,
@@ -144,10 +141,7 @@ test('native no-close types never preview an inherited deadline or wait for one'
   for (const outcomeType of ['STONK', 'BOUNTIED_QUESTION'] as const) {
     const linked = { ...state, outcomeType, linkedToContractId: 'game' }
     assert.equal(isLinkedCloseTimePending(linked), false)
-    assert.equal(
-      shouldApplyLinkedMarketCloseTime(linked, { id: 'game', closeTime }),
-      false
-    )
+    assert.equal(shouldApplyLinkedMarketCloseTime(linked, { id: 'game', closeTime }), false)
     assert.equal(getLinkedCloseTimeDescription(linked), 'Never')
     const inherited = applyLinkedMarketCloseTime(linked, {
       id: 'game',
@@ -192,10 +186,7 @@ test('a linked draft takes its parent time until the creator explicitly changes 
     hasManuallyEditedCloseDate: true,
   }
   const reloaded: FormState = JSON.parse(JSON.stringify(manuallyChanged))
-  assert.strictEqual(
-    applyLinkedMarketCloseTime(reloaded, { id: 'game', closeTime }),
-    reloaded
-  )
+  assert.strictEqual(applyLinkedMarketCloseTime(reloaded, { id: 'game', closeTime }), reloaded)
 })
 
 test('switching or removing a parent clears an inherited deadline and its provenance', () => {
@@ -204,10 +195,7 @@ test('switching or removing a parent clears an inherited deadline and its proven
     { id: 'a', closeTime }
   )
   assert.equal(inherited.inheritedCloseTimeFrom, 'a')
-  for (const link of [
-    undefined,
-    { contractId: 'b', relation: 'related' as const },
-  ]) {
+  for (const link of [undefined, { contractId: 'b', relation: 'related' as const }]) {
     const next = selectLinkedMarket(inherited, link)
     assert.equal(next.closeDate, undefined)
     assert.equal(next.inheritedCloseTimeFrom, undefined)
@@ -221,10 +209,7 @@ test('switching or removing a parent clears an inherited deadline and its proven
   assert.equal(noDeadline.closeDate, undefined)
   assert.equal(noDeadline.inheritedCloseTimeFrom, 'b')
   assert.deepEqual(getCreateMarketCloseParams(noDeadline), {})
-  assert.strictEqual(
-    applyLinkedMarketCloseTime(noDeadline, { id: 'a', closeTime }),
-    noDeadline
-  )
+  assert.strictEqual(applyLinkedMarketCloseTime(noDeadline, { id: 'a', closeTime }), noDeadline)
 })
 
 test('manual dates and explicit Never survive switching/removing parents', () => {
@@ -233,20 +218,11 @@ test('manual dates and explicit Never survive switching/removing parents', () =>
     { id: 'a', closeTime }
   )
   const manual = { ...inherited, hasManuallyEditedCloseDate: true }
-  for (const link of [
-    undefined,
-    { contractId: 'b', relation: 'prop' as const },
-  ]) {
-    assert.deepEqual(
-      getCreateMarketCloseParams(selectLinkedMarket(manual, link)),
-      { closeTime }
-    )
+  for (const link of [undefined, { contractId: 'b', relation: 'prop' as const }]) {
+    assert.deepEqual(getCreateMarketCloseParams(selectLinkedMarket(manual, link)), { closeTime })
     assert.deepEqual(
       getCreateMarketCloseParams(
-        selectLinkedMarket(
-          { ...manual, outcomeType: 'POLL', neverCloses: true },
-          link
-        )
+        selectLinkedMarket({ ...manual, outcomeType: 'POLL', neverCloses: true }, link)
       ),
       { neverCloses: true }
     )
@@ -268,9 +244,7 @@ test('a linked poll shows pending parent timing, not Never, until loaded', () =>
   assert.equal(loaded.closeDate, '2026-10-15')
   assert.deepEqual(getCreateMarketCloseParams(loaded), {})
   assert.equal(
-    getLinkedCloseTimeDescription(
-      applyLinkedMarketCloseTime(poll, { id: 'a' })
-    ),
+    getLinkedCloseTimeDescription(applyLinkedMarketCloseTime(poll, { id: 'a' })),
     'Never'
   )
 })
@@ -318,22 +292,13 @@ test('restoring an inherited draft keeps its date a default while manual edits r
 
 test('a delayed parent response cannot overwrite a newly selected parent', () => {
   const linked = { ...state, linkedToContractId: 'other-game' }
-  assert.equal(
-    shouldApplyLinkedMarketCloseTime(linked, { id: 'game', closeTime }),
-    false
-  )
-  assert.strictEqual(
-    applyLinkedMarketCloseTime(linked, { id: 'game', closeTime }),
-    linked
-  )
+  assert.equal(shouldApplyLinkedMarketCloseTime(linked, { id: 'game', closeTime }), false)
+  assert.strictEqual(applyLinkedMarketCloseTime(linked, { id: 'game', closeTime }), linked)
 })
 
 // Use the same pure decision as LinkedMarketField's effect. Server rendering
 // does not run effects, so renderToStaticMarkup cannot exercise this lifecycle.
-function loadParentDefault(
-  state: FormState,
-  parent: Pick<Contract, 'id' | 'closeTime'>
-) {
+function loadParentDefault(state: FormState, parent: Pick<Contract, 'id' | 'closeTime'>) {
   return shouldApplyLinkedMarketCloseTime(state, parent)
     ? applyLinkedMarketCloseTime(state, parent)
     : state
@@ -352,10 +317,7 @@ for (const source of ['server draft', 'local persisted state'] as const) {
         { id: 'game', closeTime: oldDeadline }
       )
       // The parent is already cached and has supplied NEW before OLD is restored.
-      const current = loadParentDefault(
-        { ...state, linkedToContractId: 'game' },
-        movedParent
-      )
+      const current = loadParentDefault({ ...state, linkedToContractId: 'game' }, movedParent)
       let restored: FormState
       if (source === 'server draft') {
         const data = API['save-market-draft'].props.parse({
@@ -378,31 +340,23 @@ for (const source of ['server draft', 'local persisted state'] as const) {
       assert.equal(isLinkedCloseTimePending(restored), false)
       if (oldDate === 'past') {
         assert.equal(
-          validateContractForm({ ...restored, outcomeType: 'BINARY' }).errors
-            .closeDate,
+          validateContractForm({ ...restored, outcomeType: 'BINARY' }).errors.closeDate,
           'Close date must be in the future'
         )
       }
       const refreshed = loadParentDefault(restored, movedParent)
-      assert.equal(
-        refreshed.closeDate,
-        getCloseTimeFields(movedParent.closeTime)?.closeDate
-      )
+      assert.equal(refreshed.closeDate, getCloseTimeFields(movedParent.closeTime)?.closeDate)
       assert.equal(
         refreshed.closeHoursMinutes,
         getCloseTimeFields(movedParent.closeTime)?.closeHoursMinutes
       )
       assert.equal(refreshed.inheritedCloseTimeFrom, 'game')
       assert.equal(refreshed.hasManuallyEditedCloseDate, false)
-      assert.equal(
-        shouldApplyLinkedMarketCloseTime(refreshed, movedParent),
-        false
-      )
+      assert.equal(shouldApplyLinkedMarketCloseTime(refreshed, movedParent), false)
       assert.strictEqual(loadParentDefault(refreshed, movedParent), refreshed)
       assert.deepEqual(getCreateMarketCloseParams(refreshed), {})
       assert.equal(
-        validateContractForm({ ...refreshed, outcomeType: 'BINARY' }).errors
-          .closeDate,
+        validateContractForm({ ...refreshed, outcomeType: 'BINARY' }).errors.closeDate,
         undefined
       )
     })
@@ -427,10 +381,7 @@ test('RR-01: a moved parent preserves manual dates and the poll Never override',
 })
 
 test('RR-01: resetting a cached parent still reapplies its default', () => {
-  const loaded = loadParentDefault(
-    { ...state, linkedToContractId: 'game' },
-    movedParent
-  )
+  const loaded = loadParentDefault({ ...state, linkedToContractId: 'game' }, movedParent)
   assert.equal(isLinkedCloseTimePending(loaded), false)
   const reset = { ...state, linkedToContractId: 'game' }
   assert.equal(isLinkedCloseTimePending(reset), true)
@@ -447,14 +398,8 @@ test('pending suggested close times are discarded after linking, editing the tim
     { ...state, outcomeType: 'BOUNTIED_QUESTION' },
   ]
   for (const updated of updatedStates)
-    assert.strictEqual(
-      applySuggestedCloseTime(updated, state.question, closeTime),
-      updated
-    )
-  assert.equal(
-    applySuggestedCloseTime(state, state.question, closeTime).closeHoursMinutes,
-    '00:15'
-  )
+    assert.strictEqual(applySuggestedCloseTime(updated, state.question, closeTime), updated)
+  assert.equal(applySuggestedCloseTime(state, state.question, closeTime).closeHoursMinutes, '00:15')
 })
 
 test('loading an older unlinked draft clears a previous parent and Never override', () => {
@@ -485,10 +430,7 @@ test('loading a linked saved draft restores its parent, relation and explicit cl
   })
   assert.equal(loaded.linkedToContractId, 'game')
   assert.equal(loaded.linkRelation, 'line')
-  assert.strictEqual(
-    applyLinkedMarketCloseTime(loaded, { id: 'game', closeTime }),
-    loaded
-  )
+  assert.strictEqual(applyLinkedMarketCloseTime(loaded, { id: 'game', closeTime }), loaded)
 })
 
 test('older stored dates without an intent flag are preserved when linking', () => {
@@ -498,8 +440,5 @@ test('older stored dates without an intent flag are preserved when linking', () 
     closeHoursMinutes: '10:30',
   })
   const linked = { ...loaded, linkedToContractId: 'game' }
-  assert.strictEqual(
-    applyLinkedMarketCloseTime(linked, { id: 'game', closeTime }),
-    linked
-  )
+  assert.strictEqual(applyLinkedMarketCloseTime(linked, { id: 'game', closeTime }), linked)
 })

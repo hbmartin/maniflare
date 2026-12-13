@@ -26,7 +26,6 @@ import {
   canDeployCpmmMulti2Liquidity,
   addCpmmMultiLiquidityAnswersSumToOneV2,
   addCpmmMultiLiquidityToAnswersIndependentlyV2,
-  calculateCpmmMultiSumsToOneSale,
   calculateCpmmSale,
   computeFills,
   cpmmMulti2SumToOnePools,
@@ -36,6 +35,7 @@ import {
   pForProbability,
 } from './calculate-cpmm'
 import {
+  calculateCpmmMultiSumsToOneSale,
   calculateCpmmMultiArbitrageBet,
   CPMM_MULTI_2_UNPRICED_ERROR,
   calculateCpmmMultiArbitrageYesBets,
@@ -52,11 +52,7 @@ import { LiquidityProvision } from './liquidity-provision'
 import { CPMMMulti, MAX_CPMM_PROB, MIN_CPMM_PROB } from './contract'
 import { fitAnswerProbs } from './answer-probs'
 import { floatingEqual } from './util/math'
-import {
-  getNewContract,
-  MAX_ANSWER_PROB,
-  MIN_ANSWER_PROB,
-} from './new-contract'
+import { getNewContract, MAX_ANSWER_PROB, MIN_ANSWER_PROB } from './new-contract'
 
 // --- creation pools: the REAL production construction (was a local replica; a drifted
 // copy would validate the copy, not the shipping code) ------------------------------
@@ -72,12 +68,7 @@ const DRAINED_POOL_REFUSAL = 'Trade too large for current liquidity pool.'
 type Pools = {
   [answerId: string]: { pool: { YES: number; NO: number }; p: number }
 }
-const halvingSplit = (
-  pools: Pools,
-  otherId: string,
-  newId: string,
-  fee: number
-): Pools => {
+const halvingSplit = (pools: Pools, otherId: string, newId: string, fee: number): Pools => {
   const { pool, p } = pools[otherId]
   const half = { YES: pool.YES - pool.NO + pool.NO / 2, NO: pool.NO / 2 }
   const halfP = pForProbability(half, getCpmmProbability(pool, p) / 2)
@@ -88,10 +79,10 @@ const halvingSplit = (
     [otherId]: { pool: half, p: halfP },
     [newId]: { pool: { ...half }, p: halfP },
   }
-  return mapValues(
-    addCpmmMultiLiquidityAnswersSumToOneV2(split, fee),
-    ({ pool, p }) => ({ pool, p })
-  )
+  return mapValues(addCpmmMultiLiquidityAnswersSumToOneV2(split, fee), ({ pool, p }) => ({
+    pool,
+    p,
+  }))
 }
 
 function setPools(q: number[], ante: number) {
@@ -128,10 +119,7 @@ class Sim {
   fees = 0
   liquidities: LiquidityProvision[] = []
   // trader positions: key `${user}|${answerId}` -> {YES, NO, invested, sold}
-  pos = new Map<
-    string,
-    { YES: number; NO: number; invested: number; sold: number }
-  >()
+  pos = new Map<string, { YES: number; NO: number; invested: number; sold: number }>()
   // resting limit orders (makers). Threaded into every calc; the `makers` the calc returns
   // are applied to maker users here. Makers are NOT balance-capped — vendor's own multi-bet/
   // sell simulation assumes infinite maker balance (sell-shares.ts), and computeFills skips
@@ -155,8 +143,7 @@ class Sim {
   private limitId = 0
 
   private guardPools(pools: { [outcome: string]: number }[]) {
-    if (this.refuseDrainedPools && pools.some(isDrainedPool))
-      throw new Error(DRAINED_POOL_REFUSAL)
+    if (this.refuseDrainedPools && pools.some(isDrainedPool)) throw new Error(DRAINED_POOL_REFUSAL)
   }
 
   private guardSumToOne(poolById: Map<string, { [o: string]: number }>) {
@@ -179,11 +166,8 @@ class Sim {
         cfg.type === 'mc_sumone'
           ? normalize(PROB_SETS[cfg.probs][cfg.n])
           : PROB_SETS[cfg.probs][cfg.n]
-      const pools =
-        cfg.type === 'mc_sumone' ? sumToOnePools(q, ante) : setPools(q, ante)
-      this.answers = pools.map((pl, i) =>
-        mkAnswer(i, pl.poolYes, pl.poolNo, pl.p)
-      )
+      const pools = cfg.type === 'mc_sumone' ? sumToOnePools(q, ante) : setPools(q, ante)
+      this.answers = pools.map((pl, i) => mkAnswer(i, pl.poolYes, pl.poolNo, pl.p))
     }
     this.spend(creator, ante)
     this.liquidities.push({
@@ -205,8 +189,7 @@ class Sim {
   }
   private posOf(user: string, answerId: string) {
     const k = `${user}|${answerId}`
-    if (!this.pos.has(k))
-      this.pos.set(k, { YES: 0, NO: 0, invested: 0, sold: 0 })
+    if (!this.pos.has(k)) this.pos.set(k, { YES: 0, NO: 0, invested: 0, sold: 0 })
     return this.pos.get(k)!
   }
 
@@ -291,12 +274,7 @@ class Sim {
     this.spend(user, amt) // negative amt (redemption/sell) credits back
   }
 
-  buy(
-    user: string,
-    answerIndex: number,
-    outcome: 'YES' | 'NO',
-    amount: number
-  ) {
+  buy(user: string, answerIndex: number, outcome: 'YES' | 'NO', amount: number) {
     if (this.type === 'set_indep') {
       // an independent answer is its own binary CPMM — single trade, NO cross-answer arb.
       const a = this.answers[answerIndex]
@@ -356,8 +334,7 @@ class Sim {
     // single-bet path returns no updatedAnswers — rebuild pools from each leg's cpmmState.
     const poolById = new Map<string, { [o: string]: number }>()
     poolById.set(res.newBetResult.answer.id, res.newBetResult.cpmmState.pool)
-    for (const o of res.otherBetResults)
-      poolById.set(o.answer.id, o.cpmmState.pool)
+    for (const o of res.otherBetResults) poolById.set(o.answer.id, o.cpmmState.pool)
     this.guardSumToOne(poolById)
     this.answers = this.answers.map((a) => {
       const pl = poolById.get(a.id)
@@ -375,12 +352,8 @@ class Sim {
     for (const o of res.otherBetResults)
       this.applyResult(user, o as any, outcome === 'YES' ? 'NO' : 'YES')
     this.applyMakers(
-      [res.newBetResult, ...res.otherBetResults].flatMap(
-        (r: any) => r.makers ?? []
-      ),
-      [res.newBetResult, ...res.otherBetResults].flatMap(
-        (r: any) => r.ordersToCancel ?? []
-      )
+      [res.newBetResult, ...res.otherBetResults].flatMap((r: any) => r.makers ?? []),
+      [res.newBetResult, ...res.otherBetResults].flatMap((r: any) => r.ordersToCancel ?? [])
     )
     this.fees += getFeeTotal(res.newBetResult.totalFees)
     this.check(`buy ${outcome} a${answerIndex} M$${amount} by ${user}`)
@@ -401,12 +374,8 @@ class Sim {
     for (const r of res.newBetResults) this.applyResult(user, r as any, 'YES')
     for (const r of res.otherBetResults) this.applyResult(user, r as any, 'NO')
     this.applyMakers(
-      [...res.newBetResults, ...res.otherBetResults].flatMap(
-        (r: any) => r.makers ?? []
-      ),
-      [...res.newBetResults, ...res.otherBetResults].flatMap(
-        (r: any) => r.ordersToCancel ?? []
-      )
+      [...res.newBetResults, ...res.otherBetResults].flatMap((r: any) => r.makers ?? []),
+      [...res.newBetResults, ...res.otherBetResults].flatMap((r: any) => r.ordersToCancel ?? [])
     )
     this.check(`multibet {${basketIdx}} M$${amount} by ${user}`)
   }
@@ -423,12 +392,7 @@ class Sim {
   // gains no other-answer position, and the cost of moving those pools is already folded into
   // `saleValue` via the sold answer's arb taker. (Self-checked: dropping any of the three
   // updates, or the otherBetResults pool moves, breaks the conservation oracle below.)
-  sell(
-    user: string,
-    answerIndex: number,
-    outcome: 'YES' | 'NO',
-    shares: number
-  ) {
+  sell(user: string, answerIndex: number, outcome: 'YES' | 'NO', shares: number) {
     const answerToSell = this.answers[answerIndex]
     if (this.type === 'set_indep') {
       const { cpmmState, saleValue, fees, makers } = calculateCpmmSale(
@@ -462,21 +426,17 @@ class Sim {
       this.check(`set sell ${outcome} ${shares}sh a${answerIndex} by ${user}`)
       return
     }
-    const { saleValue, newBetResult, otherBetResults } =
-      calculateCpmmMultiSumsToOneSale(
-        this.answers,
-        answerToSell,
-        shares,
-        outcome,
-        undefined,
-        this.unfilled,
-        {},
-        noFees
-      )
-    this.guardPools([
-      newBetResult.cpmmState.pool,
-      ...otherBetResults.map((o) => o.cpmmState.pool),
-    ])
+    const { saleValue, newBetResult, otherBetResults } = calculateCpmmMultiSumsToOneSale(
+      this.answers,
+      answerToSell,
+      shares,
+      outcome,
+      undefined,
+      this.unfilled,
+      {},
+      noFees
+    )
+    this.guardPools([newBetResult.cpmmState.pool, ...otherBetResults.map((o) => o.cpmmState.pool)])
     // sold answer pool by known id (newBetResult carries no `answer`); arb legs by their id.
     const poolById = new Map<string, { [o: string]: number }>()
     poolById.set(answerToSell.id, newBetResult.cpmmState.pool)
@@ -499,13 +459,10 @@ class Sim {
     this.credit(user, saleValue)
     this.applyMakers(
       [newBetResult, ...otherBetResults].flatMap((r: any) => r.makers ?? []),
-      [newBetResult, ...otherBetResults].flatMap(
-        (r: any) => r.ordersToCancel ?? []
-      )
+      [newBetResult, ...otherBetResults].flatMap((r: any) => r.ordersToCancel ?? [])
     )
     this.fees +=
-      getFeeTotal(newBetResult.totalFees) +
-      sumBy(otherBetResults, (r) => getFeeTotal(r.totalFees))
+      getFeeTotal(newBetResult.totalFees) + sumBy(otherBetResults, (r) => getFeeTotal(r.totalFees))
     this.check(`sell ${outcome} ${shares}sh a${answerIndex} by ${user}`)
   }
 
@@ -522,11 +479,7 @@ class Sim {
   addLiquidity(user: string, amount: number, answerIndex?: number) {
     if (answerIndex !== undefined) {
       const a = this.answers[answerIndex]
-      if (
-        !isDeepenableProb(
-          getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p)
-        )
-      ) {
+      if (!isDeepenableProb(getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p))) {
         // The drizzle leaves this subsidy pending; resolution pays it out.
         this.answers = this.answers.map((x, i) =>
           i === answerIndex ? { ...x, subsidyPool: x.subsidyPool + amount } : x
@@ -542,11 +495,7 @@ class Sim {
         })
         return
       }
-      const { newPool, newP } = addCpmmLiquidity(
-        { YES: a.poolYes, NO: a.poolNo },
-        a.p,
-        amount
-      )
+      const { newPool, newP } = addCpmmLiquidity({ YES: a.poolYes, NO: a.poolNo }, a.p, amount)
       this.answers = this.answers.map((x, i) =>
         i === answerIndex
           ? {
@@ -567,16 +516,11 @@ class Sim {
         amount,
         answerId: a.id,
       })
-      this.check(
-        `per-answer addLiquidity a${answerIndex} M$${amount} by ${user}`
-      )
+      this.check(`per-answer addLiquidity a${answerIndex} M$${amount} by ${user}`)
       return
     }
     const map = Object.fromEntries(
-      this.answers.map((a) => [
-        a.id,
-        { pool: { YES: a.poolYes, NO: a.poolNo }, p: a.p },
-      ])
+      this.answers.map((a) => [a.id, { pool: { YES: a.poolYes, NO: a.poolNo }, p: a.p }])
     )
     if (!canDeployCpmmMulti2Liquidity(map)) {
       this.contractSubsidy += amount
@@ -594,8 +538,7 @@ class Sim {
       this.type === 'mc_sumone'
         ? undefined
         : addCpmmMultiLiquidityToAnswersIndependentlyV2(map, amount)
-    const updated =
-      independent ?? addCpmmMultiLiquidityAnswersSumToOneV2(map, amount)
+    const updated = independent ?? addCpmmMultiLiquidityAnswersSumToOneV2(map, amount)
     this.answers = this.answers.map((a) => {
       const u = updated[a.id]
       return {
@@ -630,10 +573,7 @@ class Sim {
     const other = this.answers.find((a) => a.isOther)!
     const listed = this.answers.filter((a) => !a.isOther)
     const before = Object.fromEntries(
-      this.answers.map((a) => [
-        a.id,
-        { pool: { YES: a.poolYes, NO: a.poolNo }, p: a.p },
-      ])
+      this.answers.map((a) => [a.id, { pool: { YES: a.poolYes, NO: a.poolNo }, p: a.p }])
     )
     const pools = halving
       ? halvingSplit(before, other.id, id, answerCost)
@@ -676,10 +616,7 @@ class Sim {
       if (b.answerId === other.id) return false
       const answer = this.answers.find((a) => a.id === b.answerId)
       if (!answer || b.outcome !== 'YES') return true
-      return (
-        floatingEqual(answer.prob, probBefore.get(answer.id)!) ||
-        b.limitProb <= answer.prob
-      )
+      return floatingEqual(answer.prob, probBefore.get(answer.id)!) || b.limitProb <= answer.prob
     })
     this.spend(user, answerCost)
     this.liquidities.push({
@@ -721,10 +658,7 @@ class Sim {
     let traderPayouts: { userId: string; payout: number }[] = []
     let liquidityPayouts: { userId: string; payout: number }[] = []
     if (mode === 'cancel') {
-      ;({ traderPayouts, liquidityPayouts } = getFixedCancelPayouts(
-        ms,
-        this.liquidities
-      ))
+      ;({ traderPayouts, liquidityPayouts } = getFixedCancelPayouts(ms, this.liquidities))
     } else if (mode === 'set_yesno') {
       const outs = arg!.setOutcomes!
       this.answers.forEach((a, i) => {
@@ -770,12 +704,12 @@ class Sim {
                     ? 1
                     : 0
                   : mode === 'one'
-                  ? i === arg!.winner!
-                    ? 1
-                    : 0
-                  : i < 2
-                  ? arg!.split![i]
-                  : 0
+                    ? i === arg!.winner!
+                      ? 1
+                      : 0
+                    : i < 2
+                      ? arg!.split![i]
+                      : 0
               return yes * a.poolYes + (1 - yes) * a.poolNo + a.subsidyPool
             })
           ) + this.contractSubsidy
@@ -788,9 +722,7 @@ class Sim {
     // floating point rounding on the mana that moved (whale lifecycles move
     // Ṁ100,000s, where rounding alone reaches Ṁ0.00001s).
     const moved = sum(Object.values(this.balances).map(Math.abs)) + this.fees
-    expect(Math.abs(netSum + this.fees + dust)).toBeLessThan(
-      1e-9 * moved + 5e-5
-    )
+    expect(Math.abs(netSum + this.fees + dust)).toBeLessThan(1e-9 * moved + 5e-5)
   }
 
   // The param is a call-site label only (readable invariant-check tags); keep it named.
@@ -815,11 +747,7 @@ class Sim {
       // of a tiny Other did; trades through those are solved again or refused
       // (calculate-cpmm-arbitrage).
       if (this.allowHairTriggers) continue
-      const lnOdds =
-        Math.log(a.p) +
-        Math.log(a.poolNo) -
-        Math.log1p(-a.p) -
-        Math.log(a.poolYes)
+      const lnOdds = Math.log(a.p) + Math.log(a.poolNo) - Math.log1p(-a.p) - Math.log(a.poolYes)
       const probAt = (x: number) => 1 / (1 + Math.exp(-x))
       const nudge = 1e-9
       const afterYes = lnOdds + Math.log1p(nudge / a.poolNo) / a.p
@@ -846,12 +774,7 @@ function normalize(q: number[]) {
   const s = q.reduce((a, b) => a + b, 0)
   return q.map((x) => x / s)
 }
-function mkAnswer(
-  i: number,
-  poolYes: number,
-  poolNo: number,
-  p: number
-): Answer {
+function mkAnswer(i: number, poolYes: number, poolNo: number, p: number): Answer {
   return {
     id: `a${i}`,
     contractId: 'c',
@@ -975,9 +898,10 @@ describe('cpmm-multi-2 conservation grid (calc-layer rows)', () => {
           s.buy('bob', 1, 'NO', 25)
           s.sell('bob', 1, 'NO', s.sharesOf('bob', 1, 'NO') * 0.5) // partial
         }
-        const outs = Array.from({ length: n }, (_, i) =>
-          i % 2 === 0 ? 'YES' : 'NO'
-        ) as ('YES' | 'NO')[]
+        const outs = Array.from({ length: n }, (_, i) => (i % 2 === 0 ? 'YES' : 'NO')) as (
+          | 'YES'
+          | 'NO'
+        )[]
         s.resolve('set_yesno', { setOutcomes: outs })
       }
   })
@@ -989,9 +913,10 @@ describe('cpmm-multi-2 conservation grid (calc-layer rows)', () => {
         s.buy('alice', 0, 'YES', 40)
         if (n > 2) s.buy('bob', 1, 'NO', 25)
         s.addLiquidity('carol', 150)
-        const outs = Array.from({ length: n }, (_, i) =>
-          i % 2 === 0 ? 'YES' : 'NO'
-        ) as ('YES' | 'NO')[]
+        const outs = Array.from({ length: n }, (_, i) => (i % 2 === 0 ? 'YES' : 'NO')) as (
+          | 'YES'
+          | 'NO'
+        )[]
         s.resolve('set_yesno', { setOutcomes: outs })
       }
   })
@@ -1031,9 +956,10 @@ describe('cpmm-multi-2 conservation grid (calc-layer rows)', () => {
       s.buy('alice', 0, 'YES', 40)
       s.addLiquidity('bob', 100, 0)
       if (n > 2) s.addLiquidity('carol', 60, 2)
-      const outs = Array.from({ length: n }, (_, i) =>
-        i % 2 === 0 ? 'YES' : 'NO'
-      ) as ('YES' | 'NO')[]
+      const outs = Array.from({ length: n }, (_, i) => (i % 2 === 0 ? 'YES' : 'NO')) as (
+        | 'YES'
+        | 'NO'
+      )[]
       s.resolve('set_yesno', { setOutcomes: outs })
     }
   })
@@ -1056,11 +982,7 @@ describe('cpmm-multi-2 conservation grid (calc-layer rows)', () => {
 const CAP_HI = 0.97
 const CAP_LO = 0.03
 // a validly-resting maker is strictly outside its answer's band iff price never reached it.
-const strictlyOutside = (
-  bet: { outcome: string; limitProb: number },
-  lo: number,
-  hi: number
-) =>
+const strictlyOutside = (bet: { outcome: string; limitProb: number }, lo: number, hi: number) =>
   bet.outcome === 'NO' ? bet.limitProb > hi + 1e-9 : bet.limitProb < lo - 1e-9
 
 const assertOutsideUntouched = (
@@ -1087,13 +1009,7 @@ describe('cpmm-multi-2 conservation grid — limit orders', () => {
     for (const n of [2, 3, 5]) {
       // buy crosses a NO maker resting just above answer-0's current prob
       const s = new Sim({ n, probs: 'skewed', type: 'mc_sumone' })
-      const mkBuy = s.placeLimit(
-        'mk',
-        0,
-        'NO',
-        Math.min(s.answers[0].prob + 0.02, CAP_HI),
-        300
-      )
+      const mkBuy = s.placeLimit('mk', 0, 'NO', Math.min(s.answers[0].prob + 0.02, CAP_HI), 300)
       s.buy('alice', 0, 'YES', 200)
       expect(mkBuy.amount).toBeGreaterThan(0) // positive control: it interacted
       s.resolve('one', { winner: 0 }) // conservation across alice + mk + creator
@@ -1101,13 +1017,7 @@ describe('cpmm-multi-2 conservation grid — limit orders', () => {
       // sell crosses a YES maker resting just below answer-0's current prob
       const s2 = new Sim({ n, probs: 'skewed', type: 'mc_sumone' })
       s2.buy('alice', 0, 'YES', 250) // give alice a position to sell
-      const mkSell = s2.placeLimit(
-        'mk',
-        0,
-        'YES',
-        Math.max(s2.answers[0].prob - 0.02, CAP_LO),
-        300
-      )
+      const mkSell = s2.placeLimit('mk', 0, 'YES', Math.max(s2.answers[0].prob - 0.02, CAP_LO), 300)
       s2.sell('alice', 0, 'YES', s2.sharesOf('alice', 0, 'YES'))
       expect(mkSell.amount).toBeGreaterThan(0)
       s2.resolve('one', { winner: 0 })
@@ -1126,13 +1036,7 @@ describe('cpmm-multi-2 conservation grid — limit orders', () => {
           { bet: s.placeLimit('mk', ai, 'YES', CAP_LO, 100), ai },
         ])
         // in-band positive control on answer 0 (just above init0): must be touched.
-        const control = s.placeLimit(
-          'mk',
-          0,
-          'NO',
-          Math.min(init[0] + 0.02, CAP_HI),
-          80
-        )
+        const control = s.placeLimit('mk', 0, 'NO', Math.min(init[0] + 0.02, CAP_HI), 80)
         s.buy('alice', 0, 'YES', 120)
         const checked = assertOutsideUntouched(s, placed, init)
         expect(checked).toBeGreaterThan(0) // not vacuous
@@ -1172,23 +1076,11 @@ describe('cpmm-multi-2 conservation grid — limit orders', () => {
         const up = finals[ai] >= init[ai]
         return up
           ? {
-              bet: s.placeLimit(
-                'mk',
-                ai,
-                'NO',
-                Math.min(finals[ai] + 0.01, CAP_HI),
-                200
-              ),
+              bet: s.placeLimit('mk', ai, 'NO', Math.min(finals[ai] + 0.01, CAP_HI), 200),
               ai,
             }
           : {
-              bet: s.placeLimit(
-                'mk',
-                ai,
-                'YES',
-                Math.max(finals[ai] - 0.01, CAP_LO),
-                200
-              ),
+              bet: s.placeLimit('mk', ai, 'YES', Math.max(finals[ai] - 0.01, CAP_LO), 200),
               ai,
             }
       })
@@ -1204,13 +1096,7 @@ describe('cpmm-multi-2 conservation grid — limit orders', () => {
       // mid-band on answer 0 MUST be crossed by the same multibet — proves the trade reaches
       // into the band, so the untouched just-past-final result is a genuine no-overshoot.
       const pc = new Sim({ n, probs: 'skewed', type: 'mc_sumone' })
-      const control = pc.placeLimit(
-        'mk',
-        0,
-        'NO',
-        (init[0] + finals[0]) / 2,
-        50
-      )
+      const control = pc.placeLimit('mk', 0, 'NO', (init[0] + finals[0]) / 2, 50)
       pc.multibet('alice', [0, 1], 160)
       expect(control.amount).toBeGreaterThan(0)
       pc.resolve('one', { winner: 0 })
@@ -1244,8 +1130,7 @@ describe('cpmm-multi-2 conservation grid — limit orders', () => {
           {
             label: 'sell',
             setup: (s) => s.buy('alice', 0, 'YES', 200), // build position FIRST, no maker yet
-            op: (s) =>
-              s.sell('alice', 0, 'YES', s.sharesOf('alice', 0, 'YES') * 0.5),
+            op: (s) => s.sell('alice', 0, 'YES', s.sharesOf('alice', 0, 'YES') * 0.5),
           },
           // n=5 multibet overshoot is covered by the dedicated §8 prize test; keep the broad
           // sweep's multibet at n=3 to bound cost.
@@ -1319,21 +1204,14 @@ describe('cpmm-multi-2 conservation grid — limit orders', () => {
     for (const n of [2, 3]) {
       const s = new Sim({ n, probs: 'skewed', type: 'mc_sumone' })
       const before = s.answers.map((a) => ({ y: a.poolYes, no: a.poolNo }))
-      const maker = s.placeLimit(
-        'mk',
-        0,
-        'NO',
-        Math.min(s.answers[0].prob + 0.02, CAP_HI),
-        150
-      )
+      const maker = s.placeLimit('mk', 0, 'NO', Math.min(s.answers[0].prob + 0.02, CAP_HI), 150)
       s.buy('alice', 0, 'YES', 200)
       expect(maker.amount).toBeGreaterThan(0) // a maker was permanently engaged
       s.sell('alice', 0, 'YES', s.sharesOf('alice', 0, 'YES')) // alice unwinds fully
       // pools do NOT return to creation: the maker now holds NO shares the AMM can't unwind.
       const moved = s.answers.some(
         (a, i) =>
-          Math.abs(a.poolYes - before[i].y) > 1e-3 ||
-          Math.abs(a.poolNo - before[i].no) > 1e-3
+          Math.abs(a.poolYes - before[i].y) > 1e-3 || Math.abs(a.poolNo - before[i].no) > 1e-3
       )
       expect(moved).toBe(true)
       // but global conservation STILL closes across alice + maker + creator.
@@ -1377,10 +1255,7 @@ describe('cpmm-multi-2 conservation fuzz (markets from getNewContract)', () => {
 
   const startingProbs = (n: number, sumsToOne: boolean) => {
     if (!sumsToOne)
-      return Array.from(
-        { length: n },
-        () => Math.round((MIN_ANSWER_PROB + rng() * 98) * 10) / 10
-      )
+      return Array.from({ length: n }, () => Math.round((MIN_ANSWER_PROB + rng() * 98) * 10) / 10)
     const shape = pick(['front-runners', 'favourite', 'even', 'random'])
     const weights = Array.from({ length: n }, (_, i) =>
       shape === 'front-runners'
@@ -1388,12 +1263,12 @@ describe('cpmm-multi-2 conservation fuzz (markets from getNewContract)', () => {
           ? 30 + rng() * 15
           : 0.5 + rng()
         : shape === 'favourite'
-        ? i === 0
-          ? favourite.from + rng() * favourite.spread
-          : 0.2 + rng()
-        : shape === 'even'
-        ? 1
-        : Math.exp(rng() * 4)
+          ? i === 0
+            ? favourite.from + rng() * favourite.spread
+            : 0.2 + rng()
+          : shape === 'even'
+            ? 1
+            : Math.exp(rng() * 4)
     )
     const total = sumBy(weights)
     return fitAnswerProbs(
@@ -1441,25 +1316,23 @@ describe('cpmm-multi-2 conservation fuzz (markets from getNewContract)', () => {
     const count = answerProbs.length + (addable && sumsToOne ? 1 : 0)
     // An even split; Other alone opens at 99%.
     const expected = even
-      ? Array(count).fill(
-          !sumsToOne ? 50 : count > 1 ? 100 / count : MAX_CPMM_PROB * 100
-        )
+      ? Array(count).fill(!sumsToOne ? 50 : count > 1 ? 100 / count : MAX_CPMM_PROB * 100)
       : addable && sumsToOne
-      ? [...answerProbs, 100 - sumBy(answerProbs)]
-      : answerProbs
+        ? [...answerProbs, 100 - sumBy(answerProbs)]
+        : answerProbs
     expect(answers.map((a) => !!a.isOther)).toEqual(
       expected.map((_, i) => addable && sumsToOne && i === answerProbs.length)
     )
     answers.forEach((a, i) =>
-      expect(
-        getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p)
-      ).toBeCloseTo(expected[i] / 100, 9)
+      expect(getCpmmProbability({ YES: a.poolYes, NO: a.poolNo }, a.p)).toBeCloseTo(
+        expected[i] / 100,
+        9
+      )
     )
     // Lossless: the creator's pools pay back the whole ante however it resolves.
     if (sumsToOne) {
       const noTotal = sumBy(answers, (a) => a.poolNo)
-      for (const a of answers)
-        expect(a.poolYes - a.poolNo + noTotal).toBeCloseTo(ante, 6)
+      for (const a of answers) expect(a.poolYes - a.poolNo + noTotal).toBeCloseTo(ante, 6)
     } else {
       expect(sumBy(answers, (a) => a.poolYes)).toBeCloseTo(ante, 6)
       expect(sumBy(answers, (a) => a.poolNo)).toBeCloseTo(ante, 6)
@@ -1487,9 +1360,7 @@ describe('cpmm-multi-2 conservation fuzz (markets from getNewContract)', () => {
     for (let market = 0; market < 30; market++) {
       const sumsToOne = rng() < 0.75
       const addable = sumsToOne && rng() < 0.5
-      const n = sumsToOne
-        ? pick([2, 3, 4, 5, 6, 7, 8, 10, 12, 16, 20, 30])
-        : pick([1, 2, 3, 5, 8])
+      const n = sumsToOne ? pick([2, 3, 4, 5, 6, 7, 8, 10, 12, 16, 20, 30]) : pick([1, 2, 3, 5, 8])
       const ante = pick([100, 1000, 10_000])
       // An addable market's Other takes the last of n starting probabilities.
       const probs = startingProbs(n, sumsToOne)
@@ -1503,20 +1374,13 @@ describe('cpmm-multi-2 conservation fuzz (markets from getNewContract)', () => {
         even
       )
       const type = sumsToOne ? 'mc_sumone' : 'set_indep'
-      const s = new Sim(
-        { n: answers.length, probs: 'balanced', type },
-        'creator',
-        ante,
-        answers
-      )
+      const s = new Sim({ n: answers.length, probs: 'balanced', type }, 'creator', ante, answers)
       s.refuseDrainedPools = true
       // Refuse what placeBet refuses, so a trade that would 403 in production
       // fails the fuzz rather than passing its looser check.
       s.refuseUnpricedTrades = true
 
-      const ops =
-        opsPerMarket[0] +
-        Math.floor(rng() * (opsPerMarket[1] - opsPerMarket[0]))
+      const ops = opsPerMarket[0] + Math.floor(rng() * (opsPerMarket[1] - opsPerMarket[0]))
       const target = Math.floor(rng() * n)
       for (let op = 0; op < ops; op++) {
         let roll = rng()
@@ -1527,10 +1391,7 @@ describe('cpmm-multi-2 conservation fuzz (markets from getNewContract)', () => {
         if (roll < 0.4) {
           trades++
           let outcome = pick(['YES', 'NO'] as const)
-          const amount =
-            rng() < dust
-              ? logUniform(1e-4, 1)
-              : logUniform(1, ante * maxTradeOfAnte)
+          const amount = rng() < dust ? logUniform(1e-4, 1) : logUniform(1, ante * maxTradeOfAnte)
           if (rng() < grind) {
             const probs = s.answers.map((a) => a.prob)
             if (op < ops / 2) {
@@ -1544,8 +1405,7 @@ describe('cpmm-multi-2 conservation fuzz (markets from getNewContract)', () => {
               outcome = 'NO'
             }
           }
-          if (!attempt(() => s.buy(pick(traders), i, outcome, amount)))
-            refused++
+          if (!attempt(() => s.buy(pick(traders), i, outcome, amount))) refused++
         } else if (roll < 0.6) {
           const held = traders.flatMap((user) =>
             s.answers.flatMap((_, j) =>
@@ -1574,13 +1434,7 @@ describe('cpmm-multi-2 conservation fuzz (markets from getNewContract)', () => {
                 ? pick([0.01, Math.max(0.01, Math.floor(prob * 100) / 100)])
                 : pick([0.99, Math.min(0.99, Math.ceil(prob * 100) / 100)])
               : Math.round(Math.min(0.99, Math.max(0.01, limit)) * 100) / 100
-          s.placeLimit(
-            `maker${op}`,
-            i,
-            outcome,
-            limitProb,
-            logUniform(5, ante / 4)
-          )
+          s.placeLimit(`maker${op}`, i, outcome, limitProb, logUniform(5, ante / 4))
         } else if (roll < 0.83) {
           s.addLiquidity('lp', logUniform(10, ante))
         } else if (roll < 0.94 && addable) {
@@ -1597,8 +1451,7 @@ describe('cpmm-multi-2 conservation fuzz (markets from getNewContract)', () => {
 
       if (sumsToOne) {
         const mode = pick(['one', 'one', 'one', 'multiple', 'cancel'] as const)
-        if (mode === 'one')
-          s.resolve('one', { winner: Math.floor(rng() * s.answers.length) })
+        if (mode === 'one') s.resolve('one', { winner: Math.floor(rng() * s.answers.length) })
         else if (mode === 'multiple' && s.answers.length >= 2) {
           const w = Math.round(rng() * 100) / 100
           s.resolve('multiple', { split: [w, 1 - w] })
@@ -1730,11 +1583,7 @@ describe('cpmm-multi-2 conservation fuzz (markets from getNewContract)', () => {
         fn()
       } catch (e) {
         const message = (e as Error)?.message
-        if (
-          message !== DRAINED_POOL_REFUSAL &&
-          message !== CPMM_MULTI_2_UNPRICED_ERROR
-        )
-          throw e
+        if (message !== DRAINED_POOL_REFUSAL && message !== CPMM_MULTI_2_UNPRICED_ERROR) throw e
         refused++
       }
     }
@@ -1747,9 +1596,7 @@ describe('cpmm-multi-2 conservation fuzz (markets from getNewContract)', () => {
         const outcome = pick(['YES', 'NO'] as const)
         trade(() => s.buy(trader, pick([0, 1]), outcome, logUniform(1, 300)))
       } else if (r < 0.75) {
-        const held = s.answers
-          .map((_, i) => i)
-          .filter((i) => s.sharesOf(trader, i, 'YES') > 1e-6)
+        const held = s.answers.map((_, i) => i).filter((i) => s.sharesOf(trader, i, 'YES') > 1e-6)
         if (held.length) {
           const i = pick(held)
           const shares = s.sharesOf(trader, i, 'YES') * pick([0.5, 1])

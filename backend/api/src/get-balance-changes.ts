@@ -3,11 +3,7 @@ import { APIHandler } from 'api/helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { Bet } from 'common/bet'
 import { orderBy, uniq } from 'lodash'
-import {
-  BetBalanceChange,
-  TxnBalanceChange,
-  BET_BALANCE_CHANGE_TYPES,
-} from 'common/balance-change'
+import { BetBalanceChange, TxnBalanceChange, BET_BALANCE_CHANGE_TYPES } from 'common/balance-change'
 import { Txn } from 'common/txn'
 import { filterDefined } from 'common/util/array'
 import { toPublicTxn } from 'common/public-txn'
@@ -19,18 +15,14 @@ import { seesUnlistedOf } from 'shared/helpers/auth'
 const MAX_ARRAY_LENGTH = 2 ** 32 - 1
 
 // market creation fees
-export const getBalanceChanges: APIHandler<'get-balance-changes'> = async (
-  props,
-  auth
-) => {
+export const getBalanceChanges: APIHandler<'get-balance-changes'> = async (props, auth) => {
   const { userId, before, after, limit, offset } = props
   const includeUnlisted = seesUnlistedOf(auth, userId)
   // An empty changeType has always meant no filter.
   const changeType = props.changeType || undefined
 
   const isBetType =
-    changeType !== undefined &&
-    (BET_BALANCE_CHANGE_TYPES as readonly string[]).includes(changeType)
+    changeType !== undefined && (BET_BALANCE_CHANGE_TYPES as readonly string[]).includes(changeType)
   const fetchBets = !changeType || isBetType
   const fetchTxns = !changeType || !isBetType
   const fetchLiquidity = !changeType || changeType === 'ADD_SUBSIDY'
@@ -44,31 +36,22 @@ export const getBalanceChanges: APIHandler<'get-balance-changes'> = async (
   if (!(offset < MAX_ARRAY_LENGTH)) return []
   const maxPerSource = Math.ceil(offset + limit)
 
-  const [betBalanceChanges, txnBalanceChanges, liquidityChanges] =
-    await Promise.all([
-      fetchBets
-        ? getBetBalanceChanges(before, after, userId, includeUnlisted)
-        : [],
-      fetchTxns
-        ? getTxnBalanceChanges(
-            before,
-            after,
-            userId,
-            maxPerSource,
-            includeUnlisted,
-            !isBetType ? changeType : undefined
-          )
-        : [],
-      fetchLiquidity
-        ? getLiquidityBalanceChanges(
-            before,
-            after,
-            userId,
-            maxPerSource,
-            includeUnlisted
-          )
-        : [],
-    ])
+  const [betBalanceChanges, txnBalanceChanges, liquidityChanges] = await Promise.all([
+    fetchBets ? getBetBalanceChanges(before, after, userId, includeUnlisted) : [],
+    fetchTxns
+      ? getTxnBalanceChanges(
+          before,
+          after,
+          userId,
+          maxPerSource,
+          includeUnlisted,
+          !isBetType ? changeType : undefined
+        )
+      : [],
+    fetchLiquidity
+      ? getLiquidityBalanceChanges(before, after, userId, maxPerSource, includeUnlisted)
+      : [],
+  ])
 
   let allChanges = orderBy(
     [...betBalanceChanges, ...txnBalanceChanges, ...liquidityChanges],
@@ -155,22 +138,11 @@ const getTxnBalanceChanges = async (
         and ($4 is null or category = $4)
             and ${visible}
     order by created_time, seq`,
-    [
-      before ?? null,
-      after,
-      userId,
-      categoryFilter || null,
-      maxRows,
-      includeUnlisted,
-    ],
+    [before ?? null, after, userId, categoryFilter || null, maxRows, includeUnlisted],
     (row) => toPublicTxn(convertTxn(row))
   )
-  const contractIds = uniq(
-    filterDefined(txns.map((txn) => getContractIdFromTxn(txn)))
-  )
-  const userIds = uniq(
-    filterDefined(txns.map((txn) => getOtherUserIdFromTxn(txn, userId)))
-  )
+  const contractIds = uniq(filterDefined(txns.map((txn) => getContractIdFromTxn(txn))))
+  const userIds = uniq(filterDefined(txns.map((txn) => getOtherUserIdFromTxn(txn, userId))))
   const contracts = await getContractsDirect(contractIds, pg)
   const contractsById = new Map(contracts.map((c) => [c.id, c]))
   const users = await pg.manyOrNone<{ id: string; username: string }>(
@@ -250,9 +222,7 @@ const getLiquidityBalanceChanges = async (
     (row) => row.data as LiquidityProvision
   )
 
-  const contractIds = uniq(
-    filterDefined(liquidityDocs.map((doc) => doc.contractId))
-  )
+  const contractIds = uniq(filterDefined(liquidityDocs.map((doc) => doc.contractId)))
   const contracts = await getContractsDirect(contractIds, pg)
   const contractsById = new Map(contracts.map((c) => [c.id, c]))
   // Answer text by id, built once per market (first match wins, as with find).
@@ -261,8 +231,7 @@ const getLiquidityBalanceChanges = async (
     let texts = answerTextsByContract.get(contract.id)
     if (!texts) {
       texts = new Map()
-      for (const a of contract.answers)
-        if (!texts.has(a.id)) texts.set(a.id, a.text)
+      for (const a of contract.answers) if (!texts.has(a.id)) texts.set(a.id, a.text)
       answerTextsByContract.set(contract.id, texts)
     }
     return texts.get(answerId)
@@ -288,9 +257,7 @@ const getLiquidityBalanceChanges = async (
         token: contract.token,
       },
       answerText:
-        doc.answerId && isMultiCpmm(contract)
-          ? getAnswerText(contract, doc.answerId)
-          : undefined,
+        doc.answerId && isMultiCpmm(contract) ? getAnswerText(contract, doc.answerId) : undefined,
     }
     liquidityChanges.push(balanceChange)
   }
@@ -370,14 +337,7 @@ const getBetBalanceChanges = async (
 
     for (let i = 0; i < bets.length; i++) {
       const bet = bets[i]
-      const {
-        isRedemption,
-        isRebalance,
-        outcome,
-        createdTime,
-        amount,
-        shares,
-      } = bet as any
+      const { isRedemption, isRebalance, outcome, createdTime, amount, shares } = bet as any
       // Bets get their loan amount updated recently, we want to discard them
       if (bet.limitProb === undefined && bet.createdTime < after) continue
 
@@ -402,14 +362,10 @@ const getBetBalanceChanges = async (
           token,
         },
         answer:
-          bet.answerText && bet.answerId
-            ? { text: bet.answerText, id: bet.answerId }
-            : undefined,
+          bet.answerText && bet.answerId ? { text: bet.answerText, id: bet.answerId } : undefined,
       }
       if (bet.limitProb !== undefined && bet.fills) {
-        const fillsInTimeframe = bet.fills.filter(
-          (fill) => fill.timestamp > after
-        )
+        const fillsInTimeframe = bet.fills.filter((fill) => fill.timestamp > after)
         for (const fill of fillsInTimeframe) {
           const balanceChange = {
             ...balanceChangeProps,
@@ -423,15 +379,10 @@ const getBetBalanceChanges = async (
       } else {
         // Rebalance bets have amount != 0 and represent the actual cash value.
         // Redemption bets had amount == 0 and use Math.abs(shares).
-        const changeToBalance =
-          isRedemption && !isRebalance ? Math.abs(shares) : -amount
+        const changeToBalance = isRedemption && !isRebalance ? Math.abs(shares) : -amount
         const balanceChange = {
           ...balanceChangeProps,
-          type: isRedemption
-            ? 'redeem_shares'
-            : amount < 0
-            ? 'sell_shares'
-            : 'create_bet',
+          type: isRedemption ? 'redeem_shares' : amount < 0 ? 'sell_shares' : 'create_bet',
           amount: changeToBalance,
           createdTime,
         } as BetBalanceChange
@@ -442,9 +393,7 @@ const getBetBalanceChanges = async (
             ...balanceChangeProps,
             key: `${bet.id}-loan-payment`,
             type: 'loan_payment',
-            amount:
-              bet.loanAmount +
-              (isRedemption ? bets[i - 1]?.loanAmount ?? 0 : 0),
+            amount: bet.loanAmount + (isRedemption ? (bets[i - 1]?.loanAmount ?? 0) : 0),
             createdTime: createdTime,
           } as BetBalanceChange)
         }

@@ -19,9 +19,7 @@ export const NOTIFICATIONS_PER_PAGE = 30
 
 export function useNotifications(
   userId: string | undefined,
-  api: (
-    params: APIParams<'get-notifications'>
-  ) => Promise<APIResponse<'get-notifications'>>,
+  api: (params: APIParams<'get-notifications'>) => Promise<APIResponse<'get-notifications'>>,
   usePersistentLocalState: <T>(
     initialValue: T,
     key: string
@@ -30,16 +28,11 @@ export function useNotifications(
   count = 15 * NOTIFICATIONS_PER_PAGE,
   newOnly?: boolean
 ) {
-  const [cachedNotifications, setNotifications, ready] =
-    usePersistentLocalState<Notification[] | undefined>(
-      undefined,
-      userId ? `notifications-${userId}` : ''
-    )
+  const [cachedNotifications, setNotifications, ready] = usePersistentLocalState<
+    Notification[] | undefined
+  >(undefined, userId ? `notifications-${userId}` : '')
   const notifications = useMemo(
-    () =>
-      userId
-        ? cachedNotifications?.filter((n) => n.userId === userId)
-        : undefined,
+    () => (userId ? cachedNotifications?.filter((n) => n.userId === userId) : undefined),
     [cachedNotifications, userId]
   )
   const active = !!userId && enabled && ready
@@ -48,25 +41,17 @@ export function useNotifications(
 
   const markAllAsSeen = () => {
     if (!active) return
-    setNotifications((current) =>
-      updateNotifications(current, (n) => !n.isSeen, { isSeen: true })
-    )
+    setNotifications((current) => updateNotifications(current, (n) => !n.isSeen, { isSeen: true }))
   }
 
   useEffect(() => {
     if (!active) return
     const request = generation.current
     // The cursor must describe the same list this mount loaded.
-    const after = newOnly
-      ? maxBy(notifications, 'createdTime')?.createdTime
-      : undefined
+    const after = newOnly ? maxBy(notifications, 'createdTime')?.createdTime : undefined
     api({ limit: count, after })
       .then((newData) => {
-        if (
-          request !== generation.current ||
-          newData.some((n) => n.userId !== userId)
-        )
-          return
+        if (request !== generation.current || newData.some((n) => n.userId !== userId)) return
         setNotifications((oldData) => {
           const byId = new Map<string, Notification>()
 
@@ -90,8 +75,7 @@ export function useNotifications(
               // Clear markedAsRead: false since server didn't confirm it's pinned
               byId.set(o.id, {
                 ...o,
-                markedAsRead:
-                  o.markedAsRead === false ? undefined : o.markedAsRead,
+                markedAsRead: o.markedAsRead === false ? undefined : o.markedAsRead,
               })
             }
           }
@@ -145,11 +129,7 @@ export function useNotifications(
       }
       if (type === 'marked_as_seen' && since !== undefined) {
         setNotifications((current) =>
-          updateNotifications(
-            current,
-            (n) => !n.isSeen && n.createdTime < since,
-            { isSeen: true }
-          )
+          updateNotifications(current, (n) => !n.isSeen && n.createdTime < since, { isSeen: true })
         )
       }
     },
@@ -168,9 +148,7 @@ function updateNotifications(
 
 export function useGroupedUnseenNotifications(
   userId: string | undefined,
-  api: (
-    params: APIParams<'get-notifications'>
-  ) => Promise<APIResponse<'get-notifications'>>,
+  api: (params: APIParams<'get-notifications'>) => Promise<APIResponse<'get-notifications'>>,
   usePersistentLocalState: <T>(
     initialValue: T,
     key: string
@@ -190,17 +168,13 @@ export function useGroupedUnseenNotifications(
   // Keyed on the ids, not how many there are: another account, or one
   // notification seen as another arrives, can leave the count the same.
   return useMemo(() => {
-    return filteredUnseenNotifs
-      ? groupNotificationsForIcon(filteredUnseenNotifs)
-      : undefined
+    return filteredUnseenNotifs ? groupNotificationsForIcon(filteredUnseenNotifs) : undefined
   }, [userId, filteredUnseenNotifs?.map((n) => n.id).join(',')])
 }
 
 export function useGroupedNotifications(
   user: User,
-  api: (
-    params: APIParams<'get-notifications'>
-  ) => Promise<APIResponse<'get-notifications'>>,
+  api: (params: APIParams<'get-notifications'>) => Promise<APIResponse<'get-notifications'>>,
   usePersistentLocalState: <T>(
     initialValue: T,
     key: string
@@ -225,27 +199,19 @@ export function useGroupedNotifications(
 
   return useMemo(() => {
     const filteredNotifications = notifications?.filter(
-      (n) =>
-        (selectTypes?.includes(n.sourceType) ||
-          selectReasons?.includes(n.reason)) ??
-        true
+      (n) => (selectTypes?.includes(n.sourceType) || selectReasons?.includes(n.reason)) ?? true
     )
     const sortedNotifications = filteredNotifications
       ? sortBy(filteredNotifications, (n) => -n.createdTime)
       : undefined
 
-    const pinnedNotifications = sortedNotifications?.filter(
-      (n) => n.markedAsRead === false
-    )
-    const regularNotifications = sortedNotifications?.filter(
-      (n) => n.markedAsRead !== false
-    )
+    const pinnedNotifications = sortedNotifications?.filter((n) => n.markedAsRead === false)
+    const regularNotifications = sortedNotifications?.filter((n) => n.markedAsRead !== false)
 
-    const [groupedNotifications, mostRecentNotification] =
-      groupGeneralNotifications(regularNotifications, [
-        'loan_income',
-        'contract_from_followed_user',
-      ])
+    const [groupedNotifications, mostRecentNotification] = groupGeneralNotifications(
+      regularNotifications,
+      ['loan_income', 'contract_from_followed_user']
+    )
 
     const groupedNewMarketNotifications = groupSpecificNotifications(
       regularNotifications,
@@ -260,8 +226,7 @@ export function useGroupedNotifications(
         (n.sourceType === 'comment' &&
           n.sourceText &&
           n.sourceText.includes('@' + username + ' ')) ||
-        ((n.reason === 'all_comments_on_my_markets' ||
-          n.reason === 'comment_on_your_contract') &&
+        ((n.reason === 'all_comments_on_my_markets' || n.reason === 'comment_on_your_contract') &&
           !(n.data as CommentNotificationData)?.isReply)
     )
 
@@ -276,9 +241,7 @@ export function useGroupedNotifications(
   }, [notifications, typesKey, reasonsKey, username, markAllAsSeenEvent])
 }
 
-const groupNotifications = (
-  notifications: Dictionary<Notification[]>
-): NotificationGroup[] => {
+const groupNotifications = (notifications: Dictionary<Notification[]>): NotificationGroup[] => {
   return Object.entries(notifications).map(([key, value]) => ({
     notifications: value,
     groupedById: key,
@@ -289,15 +252,13 @@ const groupNotifications = (
 
 function groupNotificationsForIcon(notifications: Notification[]) {
   const sortedNotifications = sortBy(notifications, (n) => -n.createdTime)
-  const notificationGroupsByDayOrDayAndContract = groupBy(
-    sortedNotifications,
-    (notification) =>
-      notification.reason === 'contract_from_followed_user' ||
-      notification.reason === 'market_movements'
-        ? new Date(notification.createdTime).toDateString()
-        : new Date(notification.createdTime).toDateString() +
-          notification.sourceContractId +
-          notification.sourceTitle
+  const notificationGroupsByDayOrDayAndContract = groupBy(sortedNotifications, (notification) =>
+    notification.reason === 'contract_from_followed_user' ||
+    notification.reason === 'market_movements'
+      ? new Date(notification.createdTime).toDateString()
+      : new Date(notification.createdTime).toDateString() +
+        notification.sourceContractId +
+        notification.sourceTitle
   )
 
   return groupNotifications(notificationGroupsByDayOrDayAndContract)
@@ -316,13 +277,11 @@ function groupGeneralNotifications(
       (n.reason === 'quest_payout'
         ? 'quest_payout'
         : n.reason === 'market_movements'
-        ? 'market_movements'
-        : `${n.sourceTitle}${n.sourceContractId}`)
+          ? 'market_movements'
+          : `${n.sourceTitle}${n.sourceContractId}`)
   )
   const mostRecentNotification = first(sortedNotifications)
-  const groupedNotifications = groupNotifications(
-    groupedNotificationsByDayAndContract
-  )
+  const groupedNotifications = groupNotifications(groupedNotificationsByDayAndContract)
 
   return [groupedNotifications, mostRecentNotification] as const
 }
@@ -334,14 +293,10 @@ function groupSpecificNotifications(
 ) {
   if (!sortedNotifications) return undefined
   const filteredNotifications = sortedNotifications.filter(filter)
-  const notificationGroupsByDayAndContract = groupBy(
-    filteredNotifications,
-    (n) =>
-      groupByKey
-        ? groupByKey(n)
-        : new Date(n.createdTime).toDateString() +
-          n.sourceContractId +
-          n.sourceTitle
+  const notificationGroupsByDayAndContract = groupBy(filteredNotifications, (n) =>
+    groupByKey
+      ? groupByKey(n)
+      : new Date(n.createdTime).toDateString() + n.sourceContractId + n.sourceTitle
   )
 
   return groupNotifications(notificationGroupsByDayAndContract)

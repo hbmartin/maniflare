@@ -9,10 +9,7 @@ import { replied_users_info } from 'shared/create-notification'
 import { createCommentOnContractNotification } from 'shared/notifications/create-new-contract-comment-notif'
 import { getAnswer } from 'shared/supabase/answers'
 import { updateContract } from 'shared/supabase/contracts'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 
 export const onCreateCommentOnContract = async (props: {
   contract: Contract
@@ -25,9 +22,7 @@ export const onCreateCommentOnContract = async (props: {
   const lastCommentTime = comment.createdTime
   await updateContract(pg, contract.id, {
     lastCommentTime,
-    ...(creator.id !== contract.creatorId
-      ? { lastUpdatedTime: Date.now() }
-      : {}),
+    ...(creator.id !== contract.creatorId ? { lastUpdatedTime: Date.now() } : {}),
   })
   await followContractInternal(pg, contract.id, true, creator.id)
 
@@ -72,9 +67,7 @@ const getReplyInfo = async (
     return {
       repliedToAnswer: null,
       repliedToType: 'comment',
-      repliedUserId: comments.find(
-        (c) => c.data.id === comment.replyToCommentId
-      )?.user_id,
+      repliedUserId: comments.find((c) => c.data.id === comment.replyToCommentId)?.user_id,
       commentsInSameReplyChain: comments,
     } as const
   } else {
@@ -82,7 +75,7 @@ const getReplyInfo = async (
   }
 }
 
-export const handleCommentNotifications = async (
+const handleCommentNotifications = async (
   pg: SupabaseDirectClient,
   comment: ContractComment,
   contract: Contract,
@@ -95,12 +88,7 @@ export const handleCommentNotifications = async (
 
   const repliedUsers: replied_users_info = {}
   if (replyInfo) {
-    const {
-      repliedToType,
-      repliedUserId,
-      repliedToAnswer,
-      commentsInSameReplyChain,
-    } = replyInfo
+    const { repliedToType, repliedUserId, repliedToAnswer, commentsInSameReplyChain } = replyInfo
 
     // The parent of the reply chain could be a comment or an answer
     if (repliedUserId && repliedToType)

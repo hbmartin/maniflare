@@ -11,7 +11,7 @@ import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-i
 import { useEvent } from 'client-common/hooks/use-event'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 
-export type Tab = {
+type Tab = {
   title: string
   titleElement?: ReactNode
   content: ReactNode
@@ -35,45 +35,32 @@ type TabProps = {
 }
 
 /** Arrow keys, Home and End move between tabs and select the one reached. */
-export function onTabKeyDown(
+function onTabKeyDown(
   e: KeyboardEvent<HTMLElement>,
   activeIndex: number,
   count: number,
   activateTab: (index: number) => void,
   focusTab: (index: number) => void
 ) {
-  if (
-    e.key !== 'ArrowLeft' &&
-    e.key !== 'ArrowRight' &&
-    e.key !== 'Home' &&
-    e.key !== 'End'
-  )
-    return
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return
 
   e.preventDefault()
   const nextIndex =
     e.key === 'Home'
       ? 0
       : e.key === 'End'
-      ? count - 1
-      : e.key === 'ArrowRight'
-      ? (activeIndex + 1) % count
-      : (activeIndex - 1 + count) % count
+        ? count - 1
+        : e.key === 'ArrowRight'
+          ? (activeIndex + 1) % count
+          : (activeIndex - 1 + count) % count
 
   activateTab(nextIndex)
   focusTab(nextIndex)
 }
 
-export function MinimalistTabs(props: TabProps & { activeIndex: number }) {
-  const {
-    tabs,
-    activeIndex,
-    labelClassName,
-    onClick,
-    className,
-    renderAllTabs,
-    trackingName,
-  } = props
+function MinimalistTabs(props: TabProps & { activeIndex: number }) {
+  const { tabs, activeIndex, labelClassName, onClick, className, renderAllTabs, trackingName } =
+    props
 
   const hasRenderedIndexRef = useRef(new Set<number>())
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
@@ -103,10 +90,7 @@ export function MinimalistTabs(props: TabProps & { activeIndex: number }) {
             aria-controls={`minimal-tabpanel-${i}`}
             tabIndex={activeIndex === i ? 0 : -1}
             onClick={() => {
-              onClick?.(
-                tab.queryString?.toLowerCase() ?? tab.title.toLowerCase(),
-                i
-              )
+              onClick?.(tab.queryString?.toLowerCase() ?? tab.title.toLowerCase(), i)
               if (trackingName) {
                 track(trackingName, {
                   tab: tab.title,
@@ -120,25 +104,20 @@ export function MinimalistTabs(props: TabProps & { activeIndex: number }) {
                 tabs.length,
                 (index) =>
                   onClick?.(
-                    tabs[index].queryString?.toLowerCase() ??
-                      tabs[index].title.toLowerCase(),
+                    tabs[index].queryString?.toLowerCase() ?? tabs[index].title.toLowerCase(),
                     index
                   ),
                 focusTab
               )
             }
             className={clsx(
-              activeIndex === i
-                ? 'text-primary-600'
-                : 'text-ink-400 hover:text-ink-700',
+              activeIndex === i ? 'text-primary-600' : 'text-ink-400 hover:text-ink-700',
               'cursor-pointer whitespace-nowrap text-lg ',
               labelClassName
             )}
           >
             <Tooltip text={tab.tooltip}>
-              <Row className={'items-center'}>
-                {tab.titleElement ?? tab.title}
-              </Row>
+              <Row className={'items-center'}>{tab.titleElement ?? tab.title}</Row>
             </Tooltip>
           </button>
         ))}
@@ -146,8 +125,7 @@ export function MinimalistTabs(props: TabProps & { activeIndex: number }) {
       {tabs
         .map((tab, i) => ({ tab, i }))
         .filter(
-          ({ tab, i }) =>
-            renderAllTabs || tab.prerender || hasRenderedIndexRef.current.has(i)
+          ({ tab, i }) => renderAllTabs || tab.prerender || hasRenderedIndexRef.current.has(i)
         )
         .map(({ tab, i }) => (
           <div
@@ -155,10 +133,7 @@ export function MinimalistTabs(props: TabProps & { activeIndex: number }) {
             id={`minimal-tabpanel-${i}`}
             aria-labelledby={`minimal-tab-${i}`}
             key={i}
-            className={clsx(
-              i === activeIndex ? 'contents' : 'hidden',
-              tab.className
-            )}
+            className={clsx(i === activeIndex ? 'contents' : 'hidden', tab.className)}
           >
             {tab.content}
           </div>
@@ -208,10 +183,7 @@ export function ControlledTabs(props: TabProps & { activeIndex: number }) {
             aria-controls={`controlled-tabpanel-${i}`}
             tabIndex={activeIndex === i ? 0 : -1}
             onClick={() => {
-              onClick?.(
-                tab.queryString?.toLowerCase() ?? tab.title.toLowerCase(),
-                i
-              )
+              onClick?.(tab.queryString?.toLowerCase() ?? tab.title.toLowerCase(), i)
 
               if (trackingName) {
                 track(trackingName, {
@@ -226,8 +198,7 @@ export function ControlledTabs(props: TabProps & { activeIndex: number }) {
                 tabs.length,
                 (index) =>
                   onClick?.(
-                    tabs[index].queryString?.toLowerCase() ??
-                      tabs[index].title.toLowerCase(),
+                    tabs[index].queryString?.toLowerCase() ?? tabs[index].title.toLowerCase(),
                     index
                   ),
                 focusTab
@@ -242,15 +213,9 @@ export function ControlledTabs(props: TabProps & { activeIndex: number }) {
               'flex-shrink-0'
             )}
           >
-            <Col
-              className={clsx(
-                !!tab.stackedTabIcon && activeIndex !== i && 'opacity-85'
-              )}
-            >
+            <Col className={clsx(!!tab.stackedTabIcon && activeIndex !== i && 'opacity-85')}>
               <Tooltip text={tab.tooltip}>
-                {tab.stackedTabIcon && (
-                  <Row className="justify-center">{tab.stackedTabIcon}</Row>
-                )}
+                {tab.stackedTabIcon && <Row className="justify-center">{tab.stackedTabIcon}</Row>}
                 <Row className={'items-center'}>
                   {tab.titleElement ?? tab.title}
                   {tab.inlineTabIcon}
@@ -263,8 +228,7 @@ export function ControlledTabs(props: TabProps & { activeIndex: number }) {
       {tabs
         .map((tab, i) => ({ tab, i }))
         .filter(
-          ({ tab, i }) =>
-            renderAllTabs || tab.prerender || hasRenderedIndexRef.current.has(i)
+          ({ tab, i }) => renderAllTabs || tab.prerender || hasRenderedIndexRef.current.has(i)
         )
         .map(({ tab, i }) => (
           <div
@@ -272,10 +236,7 @@ export function ControlledTabs(props: TabProps & { activeIndex: number }) {
             id={`controlled-tabpanel-${i}`}
             aria-labelledby={`controlled-tab-${i}`}
             key={i}
-            className={clsx(
-              i === activeIndex ? 'contents' : 'hidden',
-              tab.className
-            )}
+            className={clsx(i === activeIndex ? 'contents' : 'hidden', tab.className)}
           >
             {tab.content}
           </div>
@@ -307,8 +268,7 @@ export function UncontrolledTabs(props: TabProps & { defaultIndex?: number }) {
 
 const tabKey = (tab: Tab) => (tab.queryString ?? tab.title).toLowerCase()
 
-export const useTabQueryState = (key = 'tab') =>
-  useQueryState(key, parseAsString)
+export const useTabQueryState = (key = 'tab') => useQueryState(key, parseAsString)
 
 export function QueryUncontrolledTabs(
   props: TabProps & {
@@ -338,15 +298,9 @@ export function QueryUncontrolledTabs(
     saveTabInLocalStorageKey && typeof savedTab === 'string'
       ? tabs.findIndex((tab) => tabKey(tab) === savedTab)
       : -1
-  const defaultIndex = tabs[props.defaultIndex ?? 0]
-    ? props.defaultIndex ?? 0
-    : 0
+  const defaultIndex = tabs[props.defaultIndex ?? 0] ? (props.defaultIndex ?? 0) : 0
   const activeIndex =
-    selectedIndex >= 0
-      ? selectedIndex
-      : savedIndex >= 0
-      ? savedIndex
-      : defaultIndex
+    selectedIndex >= 0 ? selectedIndex : savedIndex >= 0 ? savedIndex : defaultIndex
   const activeTab = tabs[activeIndex]
   const activeTitle = activeTab?.queryString ?? activeTab?.title
   const activeKey = activeTab && tabKey(activeTab)

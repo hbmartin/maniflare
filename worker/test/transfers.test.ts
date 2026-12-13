@@ -5,14 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { DAY_MS } from 'common/util/time'
 import type { CoordinatorStub } from 'shared/coordinator/commands'
 import { creatorOf, seedMarket } from './fixtures'
-import {
-  apiCall,
-  captureLogs,
-  json,
-  member,
-  operatorMember,
-  type Member,
-} from './helpers'
+import { apiCall, captureLogs, json, member, operatorMember, type Member } from './helpers'
 
 // Mana sent between Users (managrams, manalinks, bounties), loans, poll votes
 // and the coordinator's own commands (one-off transfers, league prizes, the
@@ -31,13 +24,10 @@ const all = async <T = any>(sql: string, ...params: unknown[]) =>
   ).results
 
 const balanceOf = (who: Member) =>
-  one<{ balance: number }>(
-    `select balance from users where id = ?`,
-    who.id
-  ).then((r) => r.balance)
+  one<{ balance: number }>(`select balance from users where id = ?`, who.id).then((r) => r.balance)
 const contractOf = (id: string) =>
-  one<{ data: string }>(`select data from contracts where id = ?`, id).then(
-    (r) => JSON.parse(r.data)
+  one<{ data: string }>(`select data from contracts where id = ?`, id).then((r) =>
+    JSON.parse(r.data)
   )
 const txnsOf = (category: string) =>
   all<{ from_id: string; to_id: string; amount: number }>(
@@ -60,9 +50,7 @@ const settled = async (who: Member) => {
 }
 
 const coordinator = () =>
-  env.COORDINATOR.get(
-    env.COORDINATOR.idFromName('global')
-  ) as unknown as CoordinatorStub
+  env.COORDINATOR.get(env.COORDINATOR.idFromName('global')) as unknown as CoordinatorStub
 
 beforeAll(captureLogs)
 
@@ -155,9 +143,7 @@ describe('transfers', () => {
   describe('manalinks', () => {
     it('lets an Admin make one, and each other User claim it once', async () => {
       const adminBefore = await balanceOf(admin)
-      const { slug } = await json(
-        await apiCall(admin, 'manalink', { amount: 40, maxUses: 2 })
-      )
+      const { slug } = await json(await apiCall(admin, 'manalink', { amount: 40, maxUses: 2 }))
       await json(await apiCall(admin, 'claimmanalink', { slug }), 403)
 
       const annBefore = await balanceOf(ann)
@@ -169,9 +155,7 @@ describe('transfers', () => {
       // Its two uses are spent.
       await json(await apiCall(cal, 'claimmanalink', { slug }), 403)
       expect(await balanceOf(admin)).toBe(adminBefore - 80)
-      expect(
-        await all(`select 1 from manalink_claims where manalink_id = ?`, slug)
-      ).toHaveLength(2)
+      expect(await all(`select 1 from manalink_claims where manalink_id = ?`, slug)).toHaveLength(2)
     })
 
     it('refuses a User who is not an Admin', async () => {
@@ -255,18 +239,13 @@ describe('transfers', () => {
 
     it('cancels it, returning what is left to the creator', async () => {
       const annBefore = await balanceOf(ann)
-      await json(
-        await apiCall(ann, 'cancel-bounty', { contractId: questionId })
-      )
+      await json(await apiCall(ann, 'cancel-bounty', { contractId: questionId }))
       expect(await balanceOf(ann)).toBe(annBefore + 950)
       expect(await contractOf(questionId)).toMatchObject({
         bountyLeft: 0,
         isResolved: true,
       })
-      await json(
-        await apiCall(ann, 'cancel-bounty', { contractId: questionId }),
-        403
-      )
+      await json(await apiCall(ann, 'cancel-bounty', { contractId: questionId }), 403)
     })
   })
 
@@ -316,9 +295,7 @@ describe('transfers', () => {
       })
     )
     const { options } = await contractOf(poll.id)
-    const voters = await Promise.all(
-      ['vee', 'wes', 'xan', 'yul'].map((name) => member(name))
-    )
+    const voters = await Promise.all(['vee', 'wes', 'xan', 'yul'].map((name) => member(name)))
     const results = await Promise.all(
       voters.map((who) =>
         apiCall(who, 'cast-poll-vote', {
@@ -371,9 +348,7 @@ describe('loans', () => {
     // Once a day.
     await json(await apiCall(lee, 'claim-free-loan', {}), 400)
 
-    const repaid = await json(
-      await apiCall(lee, 'repay-loan', { amount: loan.amount / 2 })
-    )
+    const repaid = await json(await apiCall(lee, 'repay-loan', { amount: loan.amount / 2 }))
     expect(repaid.repaid).toBeCloseTo(loan.amount / 2, 9)
     expect(await balanceOf(lee)).toBeCloseTo(before + loan.amount / 2, 9)
     const after = await one<{ loan: number }>(
@@ -418,10 +393,7 @@ describe("the coordinator's own commands", () => {
     expect(await balanceOf(pat)).toBe(prizes[0].amount)
     expect(await pay()).toMatchObject({ ok: true })
     expect(
-      await all(
-        `select 1 from txns where category = 'LEAGUE_PRIZE' and to_id = ?`,
-        pat.id
-      )
+      await all(`select 1 from txns where category = 'LEAGUE_PRIZE' and to_id = ?`, pat.id)
     ).toHaveLength(1)
   })
 
@@ -451,9 +423,7 @@ describe("the coordinator's own commands", () => {
     } else {
       expect(after.subsidyPool).toBeLessThan(200)
       const added = 200 - after.subsidyPool
-      expect(after.pool.YES + after.pool.NO).toBeGreaterThan(
-        before.pool.YES + before.pool.NO
-      )
+      expect(after.pool.YES + after.pool.NO).toBeGreaterThan(before.pool.YES + before.pool.NO)
       expect(after.pool.YES - before.pool.YES).toBeCloseTo(added, 9)
       expect(after.prob).toBeCloseTo(before.prob, 9)
     }

@@ -27,11 +27,7 @@ export function startTimings(c: Context<AppEnv>) {
  * Runs `fn`, adding how long it took to the response's Server-Timing as
  * `name`. Without the API's middleware (the realtime upgrade), just runs it.
  */
-export async function timed<T>(
-  c: Context<AppEnv>,
-  name: string,
-  fn: () => Promise<T>
-): Promise<T> {
+export async function timed<T>(c: Context<AppEnv>, name: string, fn: () => Promise<T>): Promise<T> {
   const timings = c.get('timings')
   if (!timings) return fn()
   const start = now()

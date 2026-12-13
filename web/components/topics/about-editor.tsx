@@ -3,7 +3,7 @@ import { JSONContent } from '@tiptap/core'
 import { MAX_DESCRIPTION_LENGTH } from 'common/contract'
 import { useEffect, useState } from 'react'
 import { Button } from '../buttons/button'
-import { JSONEmpty } from '../contract/contract-description'
+import { JSONEmpty } from 'web/lib/util/rich-text'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { Content, TextEditor, useTextEditor } from '../widgets/editor'
@@ -19,8 +19,7 @@ export const AboutEditor = (props: {
   // Only editable because the user is a mod
   modAction?: boolean
 }) => {
-  const { initialContent, onSave, editing, setEditing, canEdit, modAction } =
-    props
+  const { initialContent, onSave, editing, setEditing, canEdit, modAction } = props
   const [content, setContent] = useState(initialContent)
 
   const isEmpty = !content || JSONEmpty(content)
@@ -62,11 +61,7 @@ export const AboutEditor = (props: {
             color={modAction ? 'purple' : undefined}
             onClick={() => setEditing(true)}
           >
-            {modAction ? (
-              <ModActionBadge />
-            ) : (
-              <PencilIcon className="h-4 w-4" />
-            )}
+            {modAction ? <ModActionBadge /> : <PencilIcon className="h-4 w-4" />}
             {isEmpty ? 'Add' : 'Edit'} description
           </Button>
         ))}

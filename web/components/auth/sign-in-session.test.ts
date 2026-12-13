@@ -12,9 +12,7 @@ const cases = [
 
 for (const { status, session, continueTo } of cases) {
   test(`sign-in exposes session status ${session} after a ${status} lookup`, async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
-      Response.json({}, { status })
-    )
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({}, { status }))
     const headers = new Map<string, string | string[]>()
     const result = await signInPageProps({
       req: { headers: { cookie: 'maniflare.session_token=test.session' } },

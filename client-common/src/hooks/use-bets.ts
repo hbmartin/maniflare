@@ -42,17 +42,11 @@ export const useContractBets = (
   }
   const optionsKey = JSON.stringify(apiOptions)
 
-  const [newBets, setNewBets] = usePersistentInMemoryState<Bet[]>(
-    [],
-    `${optionsKey}-bets`
-  )
+  const [newBets, setNewBets] = usePersistentInMemoryState<Bet[]>([], `${optionsKey}-bets`)
 
   const addBets = (bets: Bet[]) => {
     setNewBets((currentBets) => {
-      const uniqueBets = sortBy(
-        uniqBy([...currentBets, ...bets], 'id'),
-        'createdTime'
-      )
+      const uniqueBets = sortBy(uniqBy([...currentBets, ...bets], 'id'), 'createdTime')
       return uniqueBets.filter((b) => !betShouldBeFiltered(b, apiOptions))
     })
   }
@@ -92,10 +86,7 @@ export const useOrderUpdates = (
     onBroadcast: (msg) => {
       const betUpdates = msg.data.bets as LimitBet[]
       setNewBets((currentBets) =>
-        currentBets.map(
-          (bet) =>
-            betUpdates.find((updatedBet) => updatedBet.id === bet.id) ?? bet
-        )
+        currentBets.map((bet) => betUpdates.find((updatedBet) => updatedBet.id === bet.id) ?? bet)
       )
     },
     enabled,
@@ -129,7 +120,7 @@ export const useUserOrderUpdates = (
   })
 }
 
-export function betShouldBeFiltered(bet: Bet, options?: APIParams<'bets'>) {
+function betShouldBeFiltered(bet: Bet, options?: APIParams<'bets'>) {
   if (!options) {
     return false
   }
@@ -141,8 +132,7 @@ export function betShouldBeFiltered(bet: Bet, options?: APIParams<'bets'>) {
     // if afterTime filter exists, and bet is before that time
     (options.afterTime && bet.createdTime <= options.afterTime) ||
     // if beforeTime filter exists, and bet is after that time
-    (options.beforeTime !== undefined &&
-      bet.createdTime >= options.beforeTime) ||
+    (options.beforeTime !== undefined && bet.createdTime >= options.beforeTime) ||
     // if redemption filter is true, and bet is redemption
     (options.filterRedemptions && bet.isRedemption) ||
     // if open-limit kind exists, and bet is not filled/cancelled
@@ -150,8 +140,7 @@ export function betShouldBeFiltered(bet: Bet, options?: APIParams<'bets'>) {
     // if commentRepliesOnly is true, and bet is not a comment reply
     (options.commentRepliesOnly && !bet.replyToCommentId) ||
     // if minAmount exists, and bet amount is below the minimum
-    (options.minAmount !== undefined &&
-      Math.abs(bet.amount) < options.minAmount) ||
+    (options.minAmount !== undefined && Math.abs(bet.amount) < options.minAmount) ||
     // if excludeApi is true, and bet was made via API
     (options.excludeApi && bet.isApi)
 
@@ -159,17 +148,11 @@ export function betShouldBeFiltered(bet: Bet, options?: APIParams<'bets'>) {
 }
 
 export const useSubscribeGlobalBets = (options?: APIParams<'bets'>) => {
-  const [newBets, setNewBets] = usePersistentInMemoryState<Bet[]>(
-    [],
-    'global-new-bets'
-  )
+  const [newBets, setNewBets] = usePersistentInMemoryState<Bet[]>([], 'global-new-bets')
 
   const addBets = (bets: Bet[]) => {
     setNewBets((currentBets) => {
-      const uniqueBets = sortBy(
-        uniqBy([...currentBets, ...bets], 'id'),
-        'createdTime'
-      )
+      const uniqueBets = sortBy(uniqBy([...currentBets, ...bets], 'id'), 'createdTime')
       return uniqueBets.filter((b) => !betShouldBeFiltered(b, options))
     })
   }
@@ -201,14 +184,8 @@ export const useUnfilledBets = (
 
   const addBets = (newBets: LimitBet[]) => {
     setBets((bets) => {
-      return sortBy(
-        uniqBy([...newBets, ...(bets ?? [])], 'id'),
-        'createdTime'
-      ).filter(
-        (bet) =>
-          !bet.isFilled &&
-          !bet.isCancelled &&
-          (!bet.expiresAt || bet.expiresAt > Date.now())
+      return sortBy(uniqBy([...newBets, ...(bets ?? [])], 'id'), 'createdTime').filter(
+        (bet) => !bet.isFilled && !bet.isCancelled && (!bet.expiresAt || bet.expiresAt > Date.now())
       )
     })
   }
@@ -249,8 +226,7 @@ export const useUnfilledBetsAndBalanceByUserId = (
   useIsPageVisible: () => boolean
 ) => {
   const unfilledBets =
-    useUnfilledBets(contractId, api, useIsPageVisible, { enabled: true }) ??
-    NO_BETS
+    useUnfilledBets(contractId, api, useIsPageVisible, { enabled: true }) ?? NO_BETS
   const userIds = uniq(unfilledBets.map((b) => b.userId))
   const balances = useUserBalances(userIds, usersApi, useIsPageVisible)
 
@@ -265,16 +241,11 @@ type UserBalance = { id: string; balance: number }
 
 const useUserBalances = (
   userIds: string[],
-  api: (
-    params: APIParams<'users/by-id/balance'>
-  ) => Promise<APIResponse<'users/by-id/balance'>>,
+  api: (params: APIParams<'users/by-id/balance'>) => Promise<APIResponse<'users/by-id/balance'>>,
   useIsPageVisible: () => boolean
 ) => {
   const idsKey = JSON.stringify(userIds)
-  const [users, setUsers] = usePersistentInMemoryState<UserBalance[]>(
-    [],
-    `user-balances-${idsKey}`
-  )
+  const [users, setUsers] = usePersistentInMemoryState<UserBalance[]>([], `user-balances-${idsKey}`)
   const isPageVisible = useIsPageVisible()
   const requestKey = JSON.stringify([idsKey, isPageVisible])
   const generation = useRequestGeneration(requestKey)
@@ -307,13 +278,9 @@ const useUserBalances = (
  * list keeps its identity, so the trade previews that depend on it don't
  * work out their prices again.
  */
-export function applyBalanceUpdate(
-  balances: UserBalance[],
-  user: Partial<User>
-) {
+export function applyBalanceUpdate(balances: UserBalance[], user: Partial<User>) {
   const { id, balance } = user
   if (balance === undefined) return balances
-  if (!balances.some((b) => b.id === id && b.balance !== balance))
-    return balances
+  if (!balances.some((b) => b.id === id && b.balance !== balance)) return balances
   return balances.map((b) => (b.id === id ? { ...b, balance } : b))
 }

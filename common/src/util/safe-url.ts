@@ -12,8 +12,7 @@ const PLACEHOLDER = 'https://placeholder.invalid'
 /** A path on this site, such as `/alice/market`, never `//host` or `/\host`. */
 export function isLocalPath(path: unknown): path is string {
   if (typeof path !== 'string' || !path.startsWith('/')) return false
-  if (path.startsWith('//') || CONTROL.test(path) || path.includes('\\'))
-    return false
+  if (path.startsWith('//') || CONTROL.test(path) || path.includes('\\')) return false
   try {
     return new URL(path, PLACEHOLDER).origin === PLACEHOLDER
   } catch {
@@ -30,10 +29,7 @@ export function isAnchor(href: unknown): href is string {
  * An absolute http(s) URL, or with `allowRelative` also a path on this site.
  * Never `javascript:`, `data:` or the like.
  */
-export function isSafeUrl(
-  url: unknown,
-  opts: { allowRelative?: boolean } = {}
-): url is string {
+export function isSafeUrl(url: unknown, opts: { allowRelative?: boolean } = {}): url is string {
   if (typeof url !== 'string' || !url || CONTROL.test(url)) return false
   if (opts.allowRelative && isLocalPath(url)) return true
   try {
@@ -54,5 +50,4 @@ export function isSameOrigin(url: string, origin: string) {
 }
 
 /** Frames can only load another origin's absolute HTTP(S) URL. */
-export const isSafeEmbedUrl = (url: unknown): url is string =>
-  isSafeUrl(url) && !isInstanceUrl(url)
+export const isSafeEmbedUrl = (url: unknown): url is string => isSafeUrl(url) && !isInstanceUrl(url)

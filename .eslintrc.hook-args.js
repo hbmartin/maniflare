@@ -7,9 +7,7 @@ const freshFallback =
 
 const hookCall = (name) =>
   `CallExpression:matches([callee.name=${name}], [callee.object.name="React"][callee.property.name=${name}])`
-const twoArgHooks = hookCall(
-  '/^use(Effect|LayoutEffect|InsertionEffect|Memo|Callback)$/'
-)
+const twoArgHooks = hookCall('/^use(Effect|LayoutEffect|InsertionEffect|Memo|Callback)$/')
 const imperativeHandle = hookCall('/^useImperativeHandle$/')
 
 module.exports = {

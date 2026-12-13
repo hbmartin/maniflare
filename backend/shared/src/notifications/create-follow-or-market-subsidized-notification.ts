@@ -28,9 +28,7 @@ export const createFollowOrMarketSubsidizedNotification = async (
     userId: string,
     userToReasonTexts: recipients_to_reason_texts
   ) => {
-    return (
-      sourceId != userId && !Object.keys(userToReasonTexts).includes(userId)
-    )
+    return sourceId != userId && !Object.keys(userToReasonTexts).includes(userId)
   }
 
   const sendNotificationsIfSettingsPermit = async (
@@ -40,10 +38,7 @@ export const createFollowOrMarketSubsidizedNotification = async (
       const { reason } = userToReasonTexts[userId]
       const privateUser = await getPrivateUser(userId)
       if (!privateUser) continue
-      const { sendToBrowser, sendToEmail } = getNotificationDestinationsForUser(
-        privateUser,
-        reason
-      )
+      const { sendToBrowser, sendToEmail } = getNotificationDestinationsForUser(privateUser, reason)
       if (sendToBrowser) {
         const notification: Notification = {
           id: idempotencyKey,

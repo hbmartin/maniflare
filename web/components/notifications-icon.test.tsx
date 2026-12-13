@@ -8,16 +8,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { useNotifications } from 'client-common/hooks/use-notifications'
 import type { Notification } from 'common/notification'
 import type { PrivateUser, User } from 'common/user'
-import { AuthContext } from 'web/components/auth-context'
-import {
-  NotificationsIcon,
-  UnseenNotificationsProvider,
-} from 'web/components/notifications-icon'
+import { AuthContext } from 'web/lib/auth/auth-context'
+import { NotificationsIcon, UnseenNotificationsProvider } from 'web/components/notifications-icon'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
-import {
-  clearPersistentLocalState,
-  getPersistentLocalState,
-} from 'web/lib/util/persistent-local'
+import { clearPersistentLocalState, getPersistentLocalState } from 'web/lib/util/persistent-local'
 
 // A socket that never opens: the icons subscribe to live notifications, and
 // these tests are about the fetch.
@@ -60,10 +54,9 @@ beforeEach(() => {
   clearPersistentLocalState()
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     if (String(input).includes('/api/get-notifications')) notificationRequests++
-    return new Response(
-      JSON.stringify([unseen('a', 'First'), unseen('b', 'Second')]),
-      { headers: { 'content-type': 'application/json' } }
-    )
+    return new Response(JSON.stringify([unseen('a', 'First'), unseen('b', 'Second')]), {
+      headers: { 'content-type': 'application/json' },
+    })
   }) as typeof fetch
 })
 
@@ -135,9 +128,7 @@ function renderAs(
 ) {
   act(() =>
     root.render(
-      <AuthContext.Provider
-        value={auth && { ...auth, authLoaded: auth.authLoaded ?? true }}
-      >
+      <AuthContext.Provider value={auth && { ...auth, authLoaded: auth.authLoaded ?? true }}>
         <UnseenNotificationsProvider>
           <NotificationsIcon />
           <CommitLog container={container} log={log} />
@@ -182,10 +173,7 @@ test("switching accounts never shows the last account's count", () => {
 
 test('a second account with as many unseen notifications counts its own', () => {
   // Seen 10 s ago: the first account's two are newer, the second's older.
-  localStorage.setItem(
-    'notifications-seen-time-u2',
-    String(Date.now() - 10_000)
-  )
+  localStorage.setItem('notifications-seen-time-u2', String(Date.now() - 10_000))
   localStorage.setItem(
     'notifications-u1',
     JSON.stringify([unseen('a', 'First'), unseen('b', 'Second')])
@@ -194,10 +182,7 @@ test('a second account with as many unseen notifications counts its own', () => 
     ...unseen(id, title, user2.id),
     createdTime: Date.now() - 100_000,
   })
-  localStorage.setItem(
-    'notifications-u2',
-    JSON.stringify([old('c', 'Third'), old('d', 'Fourth')])
-  )
+  localStorage.setItem('notifications-u2', JSON.stringify([old('c', 'Third'), old('d', 'Fourth')]))
   globalThis.fetch = (() => new Promise(() => {})) as typeof fetch
   const container = document.createElement('div')
   const root = createRoot(container)
@@ -240,9 +225,7 @@ test('an unloaded bell leaves the notification list saved by the page', async ()
 test('the incremental cursor comes from the cached list', () => {
   const after: (string | null)[] = []
   globalThis.fetch = (input) => {
-    after.push(
-      new URL(String(input), window.location.origin).searchParams.get('after')
-    )
+    after.push(new URL(String(input), window.location.origin).searchParams.get('after'))
     return new Promise(() => {})
   }
   const first = document.createElement('div')
@@ -265,8 +248,7 @@ test('the incremental cursor comes from the cached list', () => {
 test('a superseded account request cannot update the current notification cache', async () => {
   const pending = Promise.withResolvers<Response>()
   let requests = 0
-  globalThis.fetch = () =>
-    ++requests === 1 ? pending.promise : new Promise(() => {})
+  globalThis.fetch = () => (++requests === 1 ? pending.promise : new Promise(() => {}))
   const container = document.createElement('div')
   const root = createRoot(container)
   roots.push(root)

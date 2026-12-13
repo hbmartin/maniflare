@@ -20,10 +20,8 @@ import { log } from './utils'
 // also marks the season complete, so they go out once: a rollover resumed
 // after a failure pays what is left, and once the season is complete there
 // is nothing left to do.
-export const sendEndOfSeasonNotificationsAndBonuses = (
-  prevSeason: number,
-  newSeason: number
-) => payLeaguePrizes({ prevSeason, newSeason })
+export const sendEndOfSeasonNotificationsAndBonuses = (prevSeason: number, newSeason: number) =>
+  payLeaguePrizes({ prevSeason, newSeason })
 
 type Seasons = { prevSeason: number; newSeason: number }
 
@@ -34,19 +32,17 @@ export const payLeaguePrizes = command(
     const status = await pg.oneOrNone<{
       status: string
       standings_published_at: number | null
-    }>(
-      `select status, standings_published_at from leagues_season_end_times where season = $1`,
-      [prevSeason]
-    )
+    }>(`select status, standings_published_at from leagues_season_end_times where season = $1`, [
+      prevSeason,
+    ])
     if (status?.status === 'complete') {
       log(`Season ${prevSeason} is complete: its prizes were paid.`)
       return
     }
     if (status?.standings_published_at == null) {
-      log.warn(
-        'League prizes skipped: no pre-cutoff standings were published',
-        { season: prevSeason }
-      )
+      log.warn('League prizes skipped: no pre-cutoff standings were published', {
+        season: prevSeason,
+      })
       await updateSeasonStatus(pg, prevSeason, 'complete')
       return
     }
@@ -62,9 +58,7 @@ export const payLeaguePrizes = command(
     where season = $1`,
       [newSeason]
     )
-    const prevRowsByUserId = Object.fromEntries(
-      prevRows.map((r) => [r.user_id, r])
-    )
+    const prevRowsByUserId = Object.fromEntries(prevRows.map((r) => [r.user_id, r]))
 
     // Fetch all users who already received prizes for this season
     const alreadyGotPrizeRows = await pg.manyOrNone<{ to_id: string }>(
@@ -74,9 +68,7 @@ export const payLeaguePrizes = command(
       [prevSeason]
     )
     // Create a Set for efficient lookups
-    const alreadyGotPrizeUserIds = new Set(
-      alreadyGotPrizeRows.map((row) => row.to_id)
-    )
+    const alreadyGotPrizeUserIds = new Set(alreadyGotPrizeRows.map((row) => row.to_id))
 
     const notificationData: LeagueChangeNotificationData[] = []
 
@@ -100,9 +92,7 @@ export const payLeaguePrizes = command(
     // Fetch user data to check full bonus access
     const usersWithEligibility =
       prizeUserIds.length > 0
-        ? await pg.manyOrNone(`SELECT * FROM users WHERE id in ($1:list)`, [
-            prizeUserIds,
-          ])
+        ? await pg.manyOrNone(`SELECT * FROM users WHERE id in ($1:list)`, [prizeUserIds])
         : []
 
     const siliconUserIds = newRows
@@ -147,10 +137,7 @@ export const payLeaguePrizes = command(
       }
 
       // Silicon (bots): require minimum mana earned so idle bots can't win by default.
-      if (
-        prevRow.division === 0 &&
-        (prevRow.mana_earned ?? 0) < SILICON_PRIZE_MIN_MANA_EARNED
-      ) {
+      if (prevRow.division === 0 && (prevRow.mana_earned ?? 0) < SILICON_PRIZE_MIN_MANA_EARNED) {
         notificationData.push({
           userId: newRow.user_id,
           previousLeague: prevRow,
@@ -163,17 +150,13 @@ export const payLeaguePrizes = command(
 
       // Check if prize already awarded using our Set
       if (alreadyGotPrizeUserIds.has(newRow.user_id)) {
-        log(
-          `User ${newRow.user_id} already received prize for season ${prevSeason}`
-        )
+        log(`User ${newRow.user_id} already received prize for season ${prevSeason}`)
         continue
       }
 
       // Only award league bonus if user has full bonus access
       if (!eligibleUserIds.has(newRow.user_id)) {
-        log(
-          `User ${newRow.user_id} not eligible for league prize - not verified`
-        )
+        log(`User ${newRow.user_id} not eligible for league prize - not verified`)
         notificationData.push({
           userId: newRow.user_id,
           previousLeague: prevRow,

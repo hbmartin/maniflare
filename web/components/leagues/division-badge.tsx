@@ -1,7 +1,3 @@
-import clsx from 'clsx'
-import { DIVISION_NAMES } from 'common/leagues'
-import { Col } from '../layout/col'
-
 // Division colors - clean, professional design with subtle color accents
 // Uses muted colors that work well in both light and dark mode
 export const DIVISION_STYLES: {
@@ -62,73 +58,6 @@ export const DIVISION_STYLES: {
   },
 }
 
-export function DivisionBadge(props: {
-  division: number
-  size?: 'sm' | 'md' | 'lg'
-  showName?: boolean
-  className?: string
-}) {
-  const { division, size = 'md', showName = true, className } = props
-  const style = DIVISION_STYLES[division] ?? DIVISION_STYLES[1]
-  const name = DIVISION_NAMES[division] ?? 'Unknown'
-
-  const sizeClasses = {
-    sm: 'h-6 w-6 text-xs',
-    md: 'h-8 w-8 text-sm',
-    lg: 'h-10 w-10 text-base',
-  }
-
-  const textSizeClasses = {
-    sm: 'text-xs',
-    md: 'text-sm',
-    lg: 'text-sm font-medium',
-  }
-
-  return (
-    <Col className={clsx('items-center gap-1', className)}>
-      <div
-        className={clsx(
-          'flex items-center justify-center rounded-lg border font-semibold',
-          sizeClasses[size],
-          style.bg,
-          style.border,
-          style.text
-        )}
-      >
-        {division}
-      </div>
-      {showName && (
-        <span className={clsx(textSizeClasses[size], style.text)}>{name}</span>
-      )}
-    </Col>
-  )
-}
-
-export function DivisionBadgeInline(props: {
-  division: number
-  className?: string
-}) {
-  const { division, className } = props
-  const style = DIVISION_STYLES[division] ?? DIVISION_STYLES[1]
-  const name = DIVISION_NAMES[division] ?? 'Unknown'
-
-  return (
-    <span
-      className={clsx(
-        'inline-flex items-center gap-1.5 rounded-md px-2 py-0.5',
-        'border text-sm font-medium',
-        style.bg,
-        style.border,
-        style.text,
-        className
-      )}
-    >
-      <span className="font-semibold">{division}</span>
-      <span>{name}</span>
-    </span>
-  )
-}
-
 // Helper to get styling for rank zones - subtle, professional indicators
 export function getRankZoneStyles(
   rank: number,
@@ -150,10 +79,7 @@ export function getRankZoneStyles(
     }
   }
   // Cap demotion so it never overlaps with promotion zone in small cohorts
-  const cappedDemotion = Math.max(
-    0,
-    Math.min(demotionCount, totalUsers - promotionCount)
-  )
+  const cappedDemotion = Math.max(0, Math.min(demotionCount, totalUsers - promotionCount))
   if (cappedDemotion > 0 && rank > totalUsers - cappedDemotion) {
     return {
       zone: 'demote',

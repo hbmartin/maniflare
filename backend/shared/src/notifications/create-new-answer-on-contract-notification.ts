@@ -20,10 +20,7 @@ export const createNewAnswerOnContractNotification = async (
 ) => {
   const pg = createSupabaseDirectClient()
 
-  const constructNotification = (
-    userId: string,
-    reason: NotificationReason
-  ) => {
+  const constructNotification = (userId: string, reason: NotificationReason) => {
     const sourceType = 'answer'
     const sourceUpdateType = 'created'
     const notification: Notification = {
@@ -69,10 +66,7 @@ export const createNewAnswerOnContractNotification = async (
     const privateUser = privateUserMap.get(userId)
     if (!privateUser || userIsBlocked(privateUser, sourceUser.id)) return
 
-    const { sendToBrowser, sendToEmail } = getNotificationDestinationsForUser(
-      privateUser,
-      reason
-    )
+    const { sendToBrowser, sendToEmail } = getNotificationDestinationsForUser(privateUser, reason)
 
     if (sendToBrowser) {
       const notification = constructNotification(userId, reason)
@@ -80,19 +74,9 @@ export const createNewAnswerOnContractNotification = async (
     }
 
     if (sendToEmail) {
-      await sendNewAnswerEmail(
-        reason,
-        privateUser,
-        sourceUser.name,
-        sourceText,
-        sourceContract
-      )
+      await sendNewAnswerEmail(reason, privateUser, sourceUser.name, sourceText, sourceContract)
     }
   }
-  await mapAsync(
-    followerIds,
-    async (userId) => sendNotificationsIfSettingsPermit(userId),
-    20
-  )
+  await mapAsync(followerIds, async (userId) => sendNotificationsIfSettingsPermit(userId), 20)
   await bulkInsertNotifications(bulkNotifications, pg)
 }

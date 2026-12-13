@@ -7,8 +7,7 @@ import { Contract, isMultiCpmm } from './contract'
 // 60% after any later bet.
 export const NEXT_MARKET_PROMPT_TEST_NAME = 'next-market-prompt-v1'
 export const NEXT_MARKET_PROMPT_VARIANTS = ['control', 'treatment'] as const
-export type NextMarketPromptVariant =
-  (typeof NEXT_MARKET_PROMPT_VARIANTS)[number]
+export type NextMarketPromptVariant = (typeof NEXT_MARKET_PROMPT_VARIANTS)[number]
 
 // Logged for every market-page bet in both arms: the triggered population.
 export const NEXT_MARKET_PROMPT_TRIGGER_EVENT = 'next market prompt trigger'
@@ -24,17 +23,14 @@ export const NEXT_MARKET_PROMPT_DISMISS_EVENT = 'next market prompt dismiss'
 // counts at each filtering step, so the empty rate is measurable.
 export const NEXT_MARKET_PROMPT_EMPTY_EVENT = 'next market prompt empty'
 
-export const NEXT_MARKET_PROMPT_COUNT = 1
-export const NEXT_MARKET_PROMPT_MIN_PROB = 0.05
-export const NEXT_MARKET_PROMPT_MAX_PROB = 0.95
+const NEXT_MARKET_PROMPT_COUNT = 1
+const NEXT_MARKET_PROMPT_MIN_PROB = 0.05
+const NEXT_MARKET_PROMPT_MAX_PROB = 0.95
 
 // Bet panels that live on the market page itself. Bets from Browse rows,
 // feed cards and comments already leave the user on a list, so they do not
 // trigger the prompt; neither do bets placed from the prompt's own dialog.
-export const NEXT_MARKET_PROMPT_LOCATIONS: readonly string[] = [
-  'bet panel',
-  'contract page answer',
-]
+const NEXT_MARKET_PROMPT_LOCATIONS: readonly string[] = ['bet panel', 'contract page answer']
 export const isNextMarketPromptLocation = (location: string | undefined) =>
   !!location && NEXT_MARKET_PROMPT_LOCATIONS.includes(location)
 
@@ -53,8 +49,7 @@ export const isNextMarketPromptCandidate = (
 ) => {
   if (contract.isResolved || contract.deleted) return false
   if (contract.visibility !== 'public') return false
-  if (contract.closeTime !== undefined && contract.closeTime <= opts.now)
-    return false
+  if (contract.closeTime !== undefined && contract.closeTime <= opts.now) return false
   if (contract.outcomeType === 'BINARY' && contract.mechanism === 'cpmm-1') {
     const { prob } = contract
     return (
@@ -99,11 +94,7 @@ export const pickNextMarketCandidates = (
     if (opts.excludeContractIds.has(contract.id)) continue
     if (contract.token !== opts.token) continue
     if (!isNextMarketPromptCandidate(contract, { now })) continue
-    if (
-      hydratedById &&
-      contract.outcomeType === 'MULTIPLE_CHOICE' &&
-      !contract.answers?.length
-    )
+    if (hydratedById && contract.outcomeType === 'MULTIPLE_CHOICE' && !contract.answers?.length)
       continue
     if (opts.isBlocked?.(contract)) continue
     picked.push(contract)
@@ -117,10 +108,7 @@ export const pickNextMarketCandidates = (
  */
 export const loadNextMarketCandidates = async (
   candidates: readonly Contract[],
-  opts: Omit<
-    Parameters<typeof pickNextMarketCandidates>[1],
-    'hydratedContracts' | 'count'
-  >,
+  opts: Omit<Parameters<typeof pickNextMarketCandidates>[1], 'hydratedContracts' | 'count'>,
   loadContracts: (ids: string[]) => Promise<Contract[]>
 ) => {
   const ids = [...new Set(candidates.map((c) => c.id))].filter(
@@ -182,18 +170,12 @@ export const updateNextMarketPromptQueue = (
   const pool = [...queue.remaining, ...candidates]
   const remaining = pickNextMarketCandidates(pool, {
     ...opts,
-    excludeContractIds: new Set([
-      ...opts.excludeContractIds,
-      ...queue.shown.map((c) => c.id),
-    ]),
+    excludeContractIds: new Set([...opts.excludeContractIds, ...queue.shown.map((c) => c.id)]),
     count: pool.length,
   })
   const slots = Math.max(
     0,
-    NEXT_MARKET_PROMPT_COUNT +
-      completedIds.length +
-      retiredIds.length -
-      queue.shown.length
+    NEXT_MARKET_PROMPT_COUNT + completedIds.length + retiredIds.length - queue.shown.length
   )
   return {
     shown: [...queue.shown, ...remaining.slice(0, slots)],

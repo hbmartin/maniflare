@@ -24,18 +24,16 @@ const rank = (c: string) => {
   return r < 0 ? 101 : r
 }
 
-const emojiArr = Object.entries(invertBy(shortcodes)).map(
-  ([codePoint, shortcodes]) => ({
-    codePoint,
-    shortcodes,
-    character: String.fromCodePoint(
-      ...codePoint
-        .split(' ')
-        .flatMap((s) => [Number(`0x${s}`), 0x200d]) // interleave zero-width joiner
-        .slice(0, -1) // remove last joiner
-    ),
-  })
-)
+const emojiArr = Object.entries(invertBy(shortcodes)).map(([codePoint, shortcodes]) => ({
+  codePoint,
+  shortcodes,
+  character: String.fromCodePoint(
+    ...codePoint
+      .split(' ')
+      .flatMap((s) => [Number(`0x${s}`), 0x200d]) // interleave zero-width joiner
+      .slice(0, -1) // remove last joiner
+  ),
+}))
 
 emojiArr.push({
   codePoint: '2133',
@@ -49,15 +47,10 @@ export const emojiSuggestion: Suggestion = {
   pluginKey: new PluginKey('emoji'),
   allowedPrefixes: [' '],
   items: async ({ query }) => {
-    const items = emojiArr.filter((item) =>
-      searchInAny(query, ...item.shortcodes)
-    )
+    const items = emojiArr.filter((item) => searchInAny(query, ...item.shortcodes))
     return orderBy(
       items,
-      [
-        (item) => item.shortcodes.some((s) => beginsWith(s, query)),
-        (item) => rank(item.character),
-      ],
+      [(item) => item.shortcodes.some((s) => beginsWith(s, query)), (item) => rank(item.character)],
       ['desc', 'asc']
     ).slice(0, 5)
   },

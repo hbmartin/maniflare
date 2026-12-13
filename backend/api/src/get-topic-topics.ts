@@ -2,18 +2,14 @@ import { convertGroup } from 'common/db/convert'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIError } from 'common/api/utils'
 
-export const getTopicTopics = async (
-  props: { slug: string } | { id: string }
-) => {
+export const getTopicTopics = async (props: { slug: string } | { id: string }) => {
   const pg = createSupabaseDirectClient()
 
   let id
   if ('id' in props) {
     id = props.id
   } else {
-    const group = await pg.oneOrNone(`select id from groups where slug = $1`, [
-      props.slug,
-    ])
+    const group = await pg.oneOrNone(`select id from groups where slug = $1`, [props.slug])
     if (!group) throw new APIError(404, 'Group not found')
     id = group.id
   }

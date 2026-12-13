@@ -5,7 +5,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 
 export type ContextDetails = Record<string, string>
 
-export type JobContext = ContextDetails & {
+export type MonitoringJobContext = ContextDetails & {
   job: string
   traceId: string
 }
@@ -16,9 +16,9 @@ export type RequestContext = ContextDetails & {
   baseEndpoint: string
 }
 
-export type MonitoringContext = JobContext | RequestContext
+export type MonitoringContext = MonitoringJobContext | RequestContext
 
-export const STORE = new AsyncLocalStorage<MonitoringContext>()
+const STORE = new AsyncLocalStorage<MonitoringContext>()
 
 export function withMonitoringContext<R>(ctx: MonitoringContext, fn: () => R) {
   return STORE.run(ctx, fn)

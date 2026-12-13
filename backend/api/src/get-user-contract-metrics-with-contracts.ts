@@ -61,8 +61,7 @@ export const getUserContractMetricsWithContracts: APIHandler<
       metrics: metricsById[id] ?? [],
     }))
 
-  const { metricsByContract: allMetrics } =
-    calculateUpdatedMetricsForContracts(results)
+  const { metricsByContract: allMetrics } = calculateUpdatedMetricsForContracts(results)
   const metricsByContract = mapValues(allMetrics, (metrics) =>
     perAnswer ? metrics : metrics.filter((m) => isSummary(m))
   ) as Dictionary<ContractMetric[]>

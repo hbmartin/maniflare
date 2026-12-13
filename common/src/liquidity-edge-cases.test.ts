@@ -32,10 +32,7 @@ import {
   LiquidityWithdrawalRefusal,
   LiquidityWithdrawalRequest,
 } from './liquidity-withdrawal'
-import {
-  getLiquidityPoolPayouts,
-  getMultiLiquidityPoolPayouts,
-} from './payouts-fixed'
+import { getLiquidityPoolPayouts, getMultiLiquidityPoolPayouts } from './payouts-fixed'
 import { exactDecimalSum } from './util/math'
 
 const ON = { lpUnitsEnabled: true, linkedPoolWithdrawalEnabled: true }
@@ -49,15 +46,11 @@ const par = (userId: string, amount: number, id = userId) =>
     amount,
     contractId: 'm',
     createdTime: nextTime++,
-  } as LiquidityProvision)
+  }) as LiquidityProvision
 const add = (userId: string, amount: number, id: string, pending = amount) =>
-  ({ ...par(userId, amount, id), shares: 0, pending } as LiquidityProvision)
+  ({ ...par(userId, amount, id), shares: 0, pending }) as LiquidityProvision
 
-const binaryMarket = (
-  pool: { YES: number; NO: number },
-  subsidyPool = 0,
-  p = 0.5
-) =>
+const binaryMarket = (pool: { YES: number; NO: number }, subsidyPool = 0, p = 0.5) =>
   ({
     id: 'm',
     mechanism: 'cpmm-1',
@@ -69,7 +62,7 @@ const binaryMarket = (
     p,
     subsidyPool,
     totalLiquidity: 0,
-  } as unknown as Contract)
+  }) as unknown as Contract
 const linkedMarket = (pools: MultiPools, subsidyPool = 0) =>
   ({
     id: 'm',
@@ -89,7 +82,7 @@ const linkedMarket = (pools: MultiPools, subsidyPool = 0) =>
       prob: getCpmmProbability(pool, p),
       subsidyPool: 0,
     })),
-  } as unknown as Contract)
+  }) as unknown as Contract
 
 const planFor = (
   contract: Contract,
@@ -97,12 +90,7 @@ const planFor = (
   request: LiquidityWithdrawalRequest,
   switches = ON,
   userId = 'house'
-) =>
-  getLiquidityWithdrawalPlan(
-    { contract, liquidities: rows, userId },
-    request,
-    switches
-  )
+) => getLiquidityWithdrawalPlan({ contract, liquidities: rows, userId }, request, switches)
 const accepted = (r: LiquidityWithdrawalPlan | LiquidityWithdrawalRefusal) => {
   if (!r.ok) throw new Error(`refused: ${r.code}: ${r.message}`)
   return r
@@ -117,9 +105,8 @@ describe('the most a withdrawal names', () => {
     expect(plan.mostWithdrawable).toBe(1.15)
     for (const amount of [0.07, 0.29, 0.57, 1.13, 1.14])
       expect(
-        accepted(
-          planFor(binaryMarket({ YES: 100, NO: 100 }, amount), rows, { amount })
-        ).mostWithdrawable
+        accepted(planFor(binaryMarket({ YES: 100, NO: 100 }, amount), rows, { amount }))
+          .mostWithdrawable
       ).toBe(amount)
   })
 })
@@ -164,12 +151,7 @@ describe('a market that keeps no LP shares', () => {
     // wanted, the floor allows 120.
     const contract = binaryMarket({ YES: 200, NO: 200 }, 20)
     const plan = accepted(
-      planFor(
-        contract,
-        [par('house', 220)],
-        { allPendingThenPoolsDownTo: 50 },
-        OFF
-      )
+      planFor(contract, [par('house', 220)], { allPendingThenPoolsDownTo: 50 }, OFF)
     )
     expect(plan.snapshot.mode).toBe('legacy')
     expect(plan.amountPlanned).toBe(120)
@@ -199,9 +181,7 @@ describe('a market that keeps no LP shares', () => {
     // it (the branch A cases), and a market that keeps LP shares refuses it.
     const off = binaryMarket({ YES: 1e9, NO: 1e8 }, 0, 0.999)
     const big = [par('house', 1e9)]
-    expect(accepted(planFor(off, big, { amount: 99999900 }, OFF)).after.p).toBe(
-      0.9999999988877769
-    )
+    expect(accepted(planFor(off, big, { amount: 99999900 }, OFF)).after.p).toBe(0.9999999988877769)
     expect(planFor(off, big, { amount: 99999900 }, ON)).toMatchObject({
       ok: false,
       code: 'price',
@@ -214,9 +194,7 @@ describe('a market that keeps no LP shares', () => {
     // it passes. A plan names at least what it plans.
     const contract = binaryMarket({ YES: 1000, NO: 1000 }, 9e8)
     const rows = [par('house', 4e8), par('bob', 2.9e8)]
-    const searched = accepted(
-      planFor(contract, rows, { amount: 1 }, OFF)
-    ).mostWithdrawable
+    const searched = accepted(planFor(contract, rows, { amount: 1 }, OFF)).mostWithdrawable
     const amount = 689326508.76
     expect(amount).toBeGreaterThan(searched)
     const plan = accepted(planFor(contract, rows, { amount }, OFF))
@@ -231,12 +209,8 @@ describe('a market that keeps no LP shares', () => {
     // for an amount the share-shift check passes above the searched most.
     const contract = binaryMarket({ YES: 1e8, NO: 1e8 }, 6e8)
     const rows = [par('house', 4e8), par('bob', 2.9e8)]
-    const searched = accepted(
-      planFor(contract, rows, { amount: 1 }, OFF)
-    ).mostWithdrawable
-    const plan = accepted(
-      planFor(contract, rows, { allPendingThenPoolsDownTo: 10673802.78 }, OFF)
-    )
+    const searched = accepted(planFor(contract, rows, { amount: 1 }, OFF)).mostWithdrawable
+    const plan = accepted(planFor(contract, rows, { allPendingThenPoolsDownTo: 10673802.78 }, OFF))
     expect(plan.amountPlanned).toBe(plan.amountAsked)
     expect(plan.amountPlanned).toBeGreaterThan(searched)
     expect(plan.mostWithdrawable).toBeGreaterThanOrEqual(plan.amountPlanned)
@@ -247,9 +221,11 @@ describe('a market that keeps no LP shares', () => {
     // keeps no LP shares meets the limit first, and is refused there.
     const contract = binaryMarket({ YES: 1e10, NO: 1e10 })
     for (const switches of [OFF, ON])
-      expect(
-        planFor(contract, [par('house', 1e10)], { amount: 1 }, switches)
-      ).toMatchObject({ ok: false, code: 'too-large', mostWithdrawable: 0 })
+      expect(planFor(contract, [par('house', 1e10)], { amount: 1 }, switches)).toMatchObject({
+        ok: false,
+        code: 'too-large',
+        mostWithdrawable: 0,
+      })
   })
 })
 
@@ -274,13 +250,9 @@ describe('what a withdrawal leaves in the pools', () => {
     // An ordinary removal passes, and the pool is worth exactly the
     // credit less, at the same price.
     const ok = accepted(
-      planFor(
-        binaryMarket({ YES: 3000, NO: 2000 }, 0, 0.5),
-        [par('house', 3000)],
-        {
-          amount: 700,
-        }
-      )
+      planFor(binaryMarket({ YES: 3000, NO: 2000 }, 0, 0.5), [par('house', 3000)], {
+        amount: 700,
+      })
     )
     const before = getCpmmPoolValue({ YES: 3000, NO: 2000 }, 0.5, 0)
     const after = getCpmmPoolValue(ok.after.pool!, ok.after.p!, 0)
@@ -309,9 +281,7 @@ describe('the drizzle', () => {
       { market: 1.2e-7, answers: {} },
       [par('a', 1000), add('b', 1.2e-7, 'b1')]
     )
-    expect(plan.rows).toEqual([
-      expect.objectContaining({ id: 'b1', amount: 1.2e-7, pending: 0 }),
-    ])
+    expect(plan.rows).toEqual([expect.objectContaining({ id: 'b1', amount: 1.2e-7, pending: 0 })])
     // A larger add still goes in a quarter at a time.
     expect(getRowDeployAmount({ amount: 100, pending: 100 })).toBe(25)
   })
@@ -329,9 +299,7 @@ describe('the drizzle', () => {
       { market: 4e-6, answers: {} },
       [par('a', 605326998), add('b', 4e-6, 'b1')]
     )
-    expect(near.rows).toEqual([
-      expect.objectContaining({ id: 'b1', amount: 4e-6, pending: 0 }),
-    ])
+    expect(near.rows).toEqual([expect.objectContaining({ id: 'b1', amount: 4e-6, pending: 0 })])
     // Joint pending the sides can't take at all: 3e-8 on sides of
     // 999,999,999.9, under half an ulp, moves neither. It waits, and
     // nothing comes off pending.
@@ -460,29 +428,20 @@ describe('pending of a scheduler from before LP shares', () => {
       { id: 'b1', before: 100, after: 0 },
     ])
     // Half of it put in: B's row says 100, the bucket holds 50.
-    expect(getPendingReconciliation({ market: 50, answers: {} }, rows)).toEqual(
-      [{ id: 'b1', before: 100, after: 50 }]
-    )
+    expect(getPendingReconciliation({ market: 50, answers: {} }, rows)).toEqual([
+      { id: 'b1', before: 100, after: 50 },
+    ])
     // A bucket that holds what its rows say needs nothing.
-    expect(
-      getPendingReconciliation({ market: 100, answers: {} }, rows)
-    ).toEqual([])
+    expect(getPendingReconciliation({ market: 100, answers: {} }, rows)).toEqual([])
     // C then adds 100: once B's row is down to 0, C owns all of it, and
     // resolution pays it back to C whole.
-    const reconciled = [
-      par('a', 1000),
-      add('b', 100, 'b1', 0),
-      add('c', 100, 'c1'),
-    ]
+    const reconciled = [par('a', 1000), add('b', 100, 'b1', 0), add('c', 100, 'c1')]
     const contract = {
       pool: { YES: 1100, NO: 1100 },
       subsidyPool: 100,
     } as unknown as CPMMContract
     const paid = Object.fromEntries(
-      getLiquidityPoolPayouts(contract, 'YES', reconciled).map((p) => [
-        p.userId,
-        p.payout,
-      ])
+      getLiquidityPoolPayouts(contract, 'YES', reconciled).map((p) => [p.userId, p.payout])
     )
     expect(paid.c).toBe(100)
     expect(paid.a).toBe(1100)
@@ -514,11 +473,7 @@ describe('an add on a market that keeps LP shares', () => {
     expect(getAddLiquidityFields(binary, 100, false)).toEqual({})
     // Never on a market that keeps none.
     expect(
-      getAddLiquidityFields(
-        { mechanism: 'cpmm-multi-2', shouldAnswersSumToOne: false },
-        100,
-        true
-      )
+      getAddLiquidityFields({ mechanism: 'cpmm-multi-2', shouldAnswersSumToOne: false }, 100, true)
     ).toEqual({})
   })
 })
@@ -541,13 +496,7 @@ describe('the review of be92da915', () => {
     // Bob, his own pending in the bucket, still could (were he the
     // creator).
     expect(
-      planFor(
-        { ...contract, creatorId: 'bob' } as Contract,
-        rows,
-        { amount: 50 },
-        OFF,
-        'bob'
-      ).ok
+      planFor({ ...contract, creatorId: 'bob' } as Contract, rows, { amount: 50 }, OFF, 'bob').ok
     ).toBe(true)
   })
 
@@ -555,16 +504,8 @@ describe('the review of be92da915', () => {
     // The first provider's rows come to a hole no double can hold, so the
     // grant to them can't be made exact: no grant, no offsets, no joint
     // part, no row.
-    const liquidities = [
-      par('a', -1e308, 'a1'),
-      par('a', -1e308, 'a2'),
-      add('b', 20, 'b1'),
-    ]
-    const issue = getLiquidityIssues(
-      liquidities,
-      [{ userId: 'b', amount: 5 }],
-      1000
-    )
+    const liquidities = [par('a', -1e308, 'a1'), par('a', -1e308, 'a2'), add('b', 20, 'b1')]
+    const issue = getLiquidityIssues(liquidities, [{ userId: 'b', amount: 5 }], 1000)
     expect(issue.valid).toBe(false)
     expect(issue.adjustments).toEqual([])
     const plan = getLiquidityDeployPlan({
@@ -591,19 +532,10 @@ describe('the review of be92da915', () => {
     const rows = [{ ...par('house', 1e8), shares: 1e8 }]
     const most = planFor(contract, rows, { amount: 0.01 }).mostWithdrawable!
     expect(most).toBeGreaterThan(0)
-    for (const amount of [
-      most,
-      most + 0.004,
-      most + 0.01,
-      9993564.25,
-      9999899.44,
-      9999900,
-    ]) {
+    for (const amount of [most, most + 0.004, most + 0.01, 9993564.25, 9999899.44, 9999900]) {
       const result = planFor(contract, rows, { amount })
       if (result.ok) {
-        expect(Math.floor(amount * 100)).toBeLessThanOrEqual(
-          Math.round(most * 100)
-        )
+        expect(Math.floor(amount * 100)).toBeLessThanOrEqual(Math.round(most * 100))
         expect(result.mostWithdrawable).toBeGreaterThanOrEqual(amount)
       } else expect(result.mostWithdrawable).toBe(most)
     }
@@ -647,9 +579,11 @@ describe('the review of be92da915', () => {
     const contract = binaryMarket({ YES: 100, NO: 100 }, 1e307)
     const rows = [par('house', 1e307), par('bob', 100)]
     for (const switches of [OFF, ON])
-      expect(
-        planFor(contract, rows, { amount: 6e306 }, switches)
-      ).toMatchObject({ ok: false, code: 'too-large', mostWithdrawable: 0 })
+      expect(planFor(contract, rows, { amount: 6e306 }, switches)).toMatchObject({
+        ok: false,
+        code: 'too-large',
+        mostWithdrawable: 0,
+      })
     // An amount past it on a market within it.
     expect(
       planFor(binaryMarket({ YES: 1000, NO: 1000 }, 10), [par('house', 2000)], {
@@ -733,16 +667,16 @@ describe('the review of c7716fb24', () => {
     expect(crossing.rowsWait).toMatch(/too large/)
     // 8e14 a side, and four buckets of 3e14.
     expect(
-      run(
-        { kind: 'binary', pool: { YES: 8e14, NO: 8e14 }, p: 0.5 },
-        { market: 4, answers: {} },
-        [par('a', 8e14), add('b', 4, 'b1')]
-      )
+      run({ kind: 'binary', pool: { YES: 8e14, NO: 8e14 }, p: 0.5 }, { market: 4, answers: {} }, [
+        par('a', 8e14),
+        add('b', 4, 'b1'),
+      ])
     ).toMatchObject({ amount: 0, rows: [] })
     const answers = Object.fromEntries(
-      cpmmMulti2SumToOneCreationPools([0.25, 0.25, 0.25, 0.25], 4000).map(
-        (x, i) => ['a' + i, { pool: { YES: x.poolYes, NO: x.poolNo }, p: x.p }]
-      )
+      cpmmMulti2SumToOneCreationPools([0.25, 0.25, 0.25, 0.25], 4000).map((x, i) => [
+        'a' + i,
+        { pool: { YES: x.poolYes, NO: x.poolNo }, p: x.p },
+      ])
     )
     expect(
       run(
@@ -760,11 +694,7 @@ describe('the review of c7716fb24', () => {
     const plan = run(
       { kind: 'binary', pool: { YES: 1000, NO: 1000 }, p: 0.5 },
       { market: 100 + 5e-324 + 8, answers: {} },
-      [
-        { ...par('a', 500), shares: 500 },
-        add('b', 5e-324, 'b1'),
-        add('c', 8, 'c1'),
-      ]
+      [{ ...par('a', 500), shares: 500 }, add('b', 5e-324, 'b1'), add('c', 8, 'c1')]
     )
     expect(plan.amount).toBeGreaterThan(50)
     const rows = Object.fromEntries(plan.rows.map((r) => [r.id, r]))
@@ -786,11 +716,7 @@ describe("a new answer's LP shares, priced on the split of #4124", () => {
     Object.fromEntries(
       Object.keys(pools).map((j) => [
         j,
-        sum(
-          Object.entries(pools).map(([id, { pool }]) =>
-            id === j ? pool.YES : pool.NO
-          )
-        ),
+        sum(Object.entries(pools).map(([id, { pool }]) => (id === j ? pool.YES : pool.NO))),
       ])
     )
   for (const [name, probs] of [
@@ -813,29 +739,19 @@ describe("a new answer's LP shares, priced on the split of #4124", () => {
       const was = payouts(before)
       const now = payouts(after)
       for (const id of Object.keys(after))
-        expect(now[id] - (id === 'new' ? was.other : was[id])).toBeCloseTo(
-          cost,
-          6
-        )
+        expect(now[id] - (id === 'new' ? was.other : was[id])).toBeCloseTo(cost, 6)
       // So the value the issue is priced at, less the fee, is the old pools
       // valued at the new prices.
       const probsAfter = Object.fromEntries(
-        Object.entries(after).map(([id, { pool, p }]) => [
-          id,
-          getCpmmProbability(pool, p),
-        ])
+        Object.entries(after).map(([id, { pool, p }]) => [id, getCpmmProbability(pool, p)])
       )
       const total = sum(Object.values(probsAfter))
       const oldAtNewPrices = sum(
         Object.keys(after).map(
-          (id) =>
-            (probsAfter[id] / total) * (id === 'new' ? was.other : was[id])
+          (id) => (probsAfter[id] / total) * (id === 'new' ? was.other : was[id])
         )
       )
-      expect(getCpmmMultiSumToOnePoolValue(after, 0) - cost).toBeCloseTo(
-        oldAtNewPrices,
-        6
-      )
+      expect(getCpmmMultiSumToOnePoolValue(after, 0) - cost).toBeCloseTo(oldAtNewPrices, 6)
     })
 })
 
@@ -864,28 +780,20 @@ describe('the review of 130270e49', () => {
     // An outcome gains 0.9999999988 on Ṁ1 there, which 1e-9 alone refused
     // on every run.
     let answers = linked([0.5, 0.3, 0.2], 9e6)
-    expect(
-      Math.max(
-        ...Object.values(answers).flatMap((a) => [a.pool.YES, a.pool.NO])
-      )
-    ).toBeCloseTo(5209761.21, 2)
+    expect(Math.max(...Object.values(answers).flatMap((a) => [a.pool.YES, a.pool.NO]))).toBeCloseTo(
+      5209761.21,
+      2
+    )
     let rows: LiquidityProvision[] = [par('h', 9e6), add('b', 4, 'b1')]
     let bucket = 4
     for (let i = 0; i < 4; i++) {
-      const plan = run(
-        { kind: 'linked', answers },
-        { market: bucket, answers: {} },
-        rows
-      )
+      const plan = run({ kind: 'linked', answers }, { market: bucket, answers: {} }, rows)
       expect(plan.amount).toBe(1)
-      for (const changed of plan.pools)
-        answers = { ...answers, [changed.answerId!]: changed.after }
+      for (const changed of plan.pools) answers = { ...answers, [changed.answerId!]: changed.after }
       bucket = plan.buckets[0].after
       rows = rows.map((r) => {
         const w = plan.rows.find((x) => x.id === r.id)
-        return w
-          ? { ...r, pending: w.pending, shares: w.shares, deploys: w.deploys }
-          : r
+        return w ? { ...r, pending: w.pending, shares: w.shares, deploys: w.deploys } : r
       })
     }
     expect(bucket).toBe(0)
@@ -916,10 +824,7 @@ describe('the review of 130270e49', () => {
     for (const switches of [OFF, ON]) {
       const probe = planFor(contract, rows, { amount: 0.01 }, switches)
       expect(probe.mostWithdrawable).toBeLessThanOrEqual(1e9)
-      expect(
-        planFor(contract, rows, { amount: probe.mostWithdrawable! }, switches)
-          .ok
-      ).toBe(true)
+      expect(planFor(contract, rows, { amount: probe.mostWithdrawable! }, switches).ok).toBe(true)
     }
   })
 })
@@ -957,11 +862,10 @@ describe('the review of 1411cd2e5', () => {
       ])
     )
     const started = Date.now()
-    const plan = run(
-      { kind: 'linked', answers },
-      { market: 1e-323, answers: { a1: 100 } },
-      [{ ...par('h', 4000), shares: 4000 }, add('b', 0.1, 'b1')]
-    )
+    const plan = run({ kind: 'linked', answers }, { market: 1e-323, answers: { a1: 100 } }, [
+      { ...par('h', 4000), shares: 4000 },
+      add('b', 0.1, 'b1'),
+    ])
     expect(Date.now() - started).toBeLessThan(1000)
     // Its claim cleared, with no shares; what the bucket funds it with
     // stays there, as joint pending (the bucket has no joint part going in).
@@ -980,9 +884,7 @@ describe('the review of 1411cd2e5', () => {
       { market: 100 + 5e-10, answers: {} },
       [{ ...par('h', 1000), shares: 1000 }, add('b', 5e-10, 'b1')]
     )
-    expect(plan.rows).toEqual([
-      expect.objectContaining({ id: 'b1', pending: 0, issued: 0 }),
-    ])
+    expect(plan.rows).toEqual([expect.objectContaining({ id: 'b1', pending: 0, issued: 0 })])
     expect(plan.buckets[0].joint).toBe(50 + 5e-10)
   })
 
@@ -1005,16 +907,12 @@ describe('the review of 1411cd2e5', () => {
     // An ordinary amount is as it was: every scenario pays the ante.
     const ordinary = cpmmMulti2MaxDepthPools([0.55, 0.3, 0.15], 1000)
     for (let j = 0; j < 3; j++)
-      expect(
-        sum(ordinary.map((x, i) => (i === j ? x.poolYes : x.poolNo)))
-      ).toBeCloseTo(1000, 6)
+      expect(sum(ordinary.map((x, i) => (i === j ? x.poolYes : x.poolNo)))).toBeCloseTo(1000, 6)
   })
 
   it('holds a deposit to the arithmetic, not a fraction of it: Ṁ5e8 paid 0.125 more is refused', () => {
     const before = [{ YES: 1e8, NO: 1e8 }]
-    expect(
-      depositsExactly(before, [{ YES: 6e8 + 0.125, NO: 6e8 + 0.125 }], 5e8)
-    ).toBe(false)
+    expect(depositsExactly(before, [{ YES: 6e8 + 0.125, NO: 6e8 + 0.125 }], 5e8)).toBe(false)
     expect(depositsExactly(before, [{ YES: 6e8, NO: 6e8 }], 5e8)).toBe(true)
     // At sides of 6e8 an outcome may be off by the rounding there, up to
     // 2^-22 as stored, and no more. The reviewer's binary case: the sides
@@ -1025,11 +923,7 @@ describe('the review of 1411cd2e5', () => {
     const part = 12.000000655651093
     const ulp = 2 ** -22
     expect(
-      depositsExactly(
-        [{ YES: side, NO: side }],
-        [{ YES: side + part, NO: side + part }],
-        part
-      )
+      depositsExactly([{ YES: side, NO: side }], [{ YES: side + part, NO: side + part }], part)
     ).toBe(true)
     expect(
       depositsExactly(
@@ -1046,34 +940,17 @@ describe('the review of 1411cd2e5', () => {
     // for each of 25 sides is 3.7e-7): the row's claim is cleared on the
     // first run, and the next puts it in as joint.
     let answers: MultiPools = Object.fromEntries(
-      Array.from({ length: 25 }, (_, i) => [
-        'a' + i,
-        { pool: { YES: 9e6, NO: 9e6 }, p: 0.04 },
-      ])
+      Array.from({ length: 25 }, (_, i) => ['a' + i, { pool: { YES: 9e6, NO: 9e6 }, p: 0.04 }])
     )
-    let rows: LiquidityProvision[] = [
-      { ...par('h', 9e6), shares: 9e6 },
-      add('b', 1.6e-7, 'b1'),
-    ]
+    let rows: LiquidityProvision[] = [{ ...par('h', 9e6), shares: 9e6 }, add('b', 1.6e-7, 'b1')]
     let bucket = 1.6e-7
-    const first = run(
-      { kind: 'linked', answers },
-      { market: bucket, answers: {} },
-      rows
-    )
+    const first = run({ kind: 'linked', answers }, { market: bucket, answers: {} }, rows)
     expect(first.amount).toBe(0)
-    expect(first.rows).toEqual([
-      expect.objectContaining({ id: 'b1', pending: 0, issued: 0 }),
-    ])
+    expect(first.rows).toEqual([expect.objectContaining({ id: 'b1', pending: 0, issued: 0 })])
     rows = rows.map((r) => (r.id === 'b1' ? { ...r, pending: 0 } : r))
-    const second = run(
-      { kind: 'linked', answers },
-      { market: bucket, answers: {} },
-      rows
-    )
+    const second = run({ kind: 'linked', answers }, { market: bucket, answers: {} }, rows)
     expect(second.amount).toBe(1.6e-7)
-    for (const changed of second.pools)
-      answers = { ...answers, [changed.answerId!]: changed.after }
+    for (const changed of second.pools) answers = { ...answers, [changed.answerId!]: changed.after }
     bucket = second.buckets[0].after
     expect(bucket).toBe(0)
   })
@@ -1093,9 +970,7 @@ describe('the review of 1411cd2e5', () => {
     )
     const buckets = {
       market: 0,
-      answers: Object.fromEntries(
-        Object.keys(answers).map((id) => [id, id === 'a0' ? 1 : 0])
-      ),
+      answers: Object.fromEntries(Object.keys(answers).map((id) => [id, id === 'a0' ? 1 : 0])),
     }
     let rows: LiquidityProvision[] = [
       { ...par('house', 9e6), shares: 9e6 },
@@ -1117,23 +992,23 @@ describe('the review of 1411cd2e5', () => {
       before: 1,
       after: 1,
     })
-    rows = rows.map((l) =>
-      written[l.id] ? { ...l, pending: written[l.id].pending } : l
-    )
+    rows = rows.map((l) => (written[l.id] ? { ...l, pending: written[l.id].pending } : l))
     // The next run of the drizzle finds nothing to bring down or clear.
     expect(run({ kind: 'linked', answers }, buckets, rows).rows).toEqual([])
     // A withdrawal of all of it gives Bob what the bucket held for him, and
     // the 2^-15 to the holder of the LP shares.
     const contract = {
       ...(linkedMarket(answers) as unknown as Record<string, unknown>),
-      answers: (
-        linkedMarket(answers) as unknown as { answers: object[] }
-      ).answers.map((a, i) => ({ ...a, subsidyPool: i === 0 ? 1 : 0 })),
+      answers: (linkedMarket(answers) as unknown as { answers: object[] }).answers.map((a, i) => ({
+        ...a,
+        subsidyPool: i === 0 ? 1 : 0,
+      })),
     } as unknown as Contract
     const withdrawal = accepted(planFor(contract, rows, { amount: 1 }))
-    expect(
-      Object.fromEntries(withdrawal.providers.map((p) => [p.userId, p.credit]))
-    ).toEqual({ bob: 0.999969482421875, house: 2 ** -15 })
+    expect(Object.fromEntries(withdrawal.providers.map((p) => [p.userId, p.credit]))).toEqual({
+      bob: 0.999969482421875,
+      house: 2 ** -15,
+    })
     // Resolution pays the same: Bob his part, the LP shares the 2^-15 with
     // the pools.
     const resolved = getMultiLiquidityPoolPayouts(
@@ -1159,8 +1034,7 @@ describe('the review of 1411cd2e5', () => {
       b: { pool: { YES: 100, NO: 100 }, p: 0.5 },
     }
     const left = 2 ** 19 - 2 ** -6
-    const inBucket = (answerId: string | undefined) =>
-      answerId === undefined ? {} : { answerId }
+    const inBucket = (answerId: string | undefined) => (answerId === undefined ? {} : { answerId })
     const rows: LiquidityProvision[] = [
       { ...par('h', 200), shares: 200 },
       ...[undefined, 'a', 'b'].flatMap((answerId, i) => [
@@ -1182,14 +1056,10 @@ describe('the review of 1411cd2e5', () => {
     // went in, or set to 0 where the bucket is emptied) is what every
     // outcome gains, to within the bound (Ṁ1e-9 on these pools).
     const debit = exactDecimalSum(
-      plan.buckets.map((b) =>
-        b.after === 0 ? b.before : exactDecimalSum([b.joint, b.own])
-      )
+      plan.buckets.map((b) => (b.after === 0 ? b.before : exactDecimalSum([b.joint, b.own])))
     )
     expect(debit).toBe(0.09375 - 3 * 2 ** -30)
-    const after = Object.fromEntries(
-      plan.pools.map((x) => [x.answerId!, x.after.pool])
-    )
+    const after = Object.fromEntries(plan.pools.map((x) => [x.answerId!, x.after.pool]))
     for (const [wins, loses] of [
       ['a', 'b'],
       ['b', 'a'],
@@ -1211,9 +1081,7 @@ describe('the review of 1411cd2e5', () => {
       { ...par('bob', 9e8, 'b'), shares: 9e8 },
       { ...par('carol', 9e8, 'c'), shares: 9e8 },
     ]
-    const plan = accepted(
-      planFor(contract, rows, { allPendingThenPoolsDownTo: 8e8 })
-    )
+    const plan = accepted(planFor(contract, rows, { allPendingThenPoolsDownTo: 8e8 }))
     expect(plan.mostWithdrawable).toBe(1e9)
     expect(planFor(contract, rows, { amount: 1e9 }).ok).toBe(true)
   })
@@ -1238,15 +1106,11 @@ describe('the review of 1411cd2e5', () => {
         ok: false,
         mostWithdrawable: most,
       })
-    expect(
-      accepted(planFor(contract, rows, { amount: most })).mostWithdrawable
-    ).toBe(most)
+    expect(accepted(planFor(contract, rows, { amount: most })).mostWithdrawable).toBe(most)
     // All pending of a sub-cent amount is the most, exactly.
     const pending = binaryMarket({ YES: 100, NO: 100 }, 123.456)
     const units = [{ ...par('house', 1000), shares: 1000 }]
-    expect(planFor(pending, units, { amount: 0.01 }).mostWithdrawable).toBe(
-      123.456
-    )
+    expect(planFor(pending, units, { amount: 0.01 }).mostWithdrawable).toBe(123.456)
     expect(planFor(pending, units, { amount: 123.456 }).ok).toBe(true)
   })
 })
@@ -1265,11 +1129,7 @@ describe('rows that say more than the limit, in a bucket that holds less', () =>
   it('hold the run, as recorded, whatever they are brought down to (the GPT reviewer: it went in)', () => {
     // Ṁ1 against two rows of Ṁ1,000,000,001: brought down, each would be
     // 0.5, under the limit; as recorded they are past it.
-    const plan = run(1, [
-      house,
-      add('a', 1000000001, 'a1'),
-      add('b', 1000000001, 'b1'),
-    ])
+    const plan = run(1, [house, add('a', 1000000001, 'a1'), add('b', 1000000001, 'b1')])
     expect(plan).toMatchObject({
       amount: 0,
       rows: [],
@@ -1315,21 +1175,16 @@ describe('the review of 575ccaa97', () => {
     )
 
   it('splits a bucket past what a double holds among every claim on it (the GPT reviewer: 272 rows of 1e308 got nothing)', () => {
-    const rows = [
-      house,
-      ...Array.from({ length: 272 }, (_, i) => add('u' + i, 1e308, 'r' + i)),
-    ]
+    const rows = [house, ...Array.from({ length: 272 }, (_, i) => add('u' + i, 1e308, 'r' + i))]
     const [bucket] = getPendingBucketSplit({ market: 1e308, answers: {} }, rows)
     expect(bucket.rows).toHaveLength(272)
     // Each its 272nd, the largest giving up what rounding leaves over.
-    for (const row of bucket.rows)
-      expect(row.own / (1e308 / 272)).toBeCloseTo(1, 9)
+    for (const row of bucket.rows) expect(row.own / (1e308 / 272)).toBeCloseTo(1, 9)
     expect(bucket.own).toBeLessThanOrEqual(1e308)
     // Resolution pays each claim its part, and the house the pool.
     const paid = resolve(1e308, rows)
     expect(paid.house).toBeCloseTo(1000, 6)
-    for (let i = 0; i < 272; i++)
-      expect(paid['u' + i] / (1e308 / 272)).toBeCloseTo(1, 9)
+    for (let i = 0; i < 272; i++) expect(paid['u' + i] / (1e308 / 272)).toBeCloseTo(1, 9)
   })
 
   it('takes the largest claim of 150,000 without a call per claim (the GPT reviewer: the stack overflowed)', () => {

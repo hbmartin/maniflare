@@ -1,20 +1,13 @@
 import { setInProcessApi } from 'common/api/in-process'
 import { signInPathForPage } from 'common/auth/auth-pages'
-import {
-  cookieHeaderHasSession,
-  PUBLIC_PAGE_PATHS,
-} from 'common/auth/session-cookie'
+import { cookieHeaderHasSession, PUBLIC_PAGE_PATHS } from 'common/auth/session-cookie'
 import { createOutbox } from 'shared/realtime/outbox'
 import { runWithContext, tryGetContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
 import { rememberOrigin } from './origin'
 
 type Handler = {
-  fetch(
-    request: Request,
-    env: Env,
-    ctx: ExecutionContext
-  ): Response | Promise<Response>
+  fetch(request: Request, env: Env, ctx: ExecutionContext): Response | Promise<Response>
 }
 
 const isApiPath = (pathname: string) =>
@@ -27,8 +20,7 @@ const isApiPath = (pathname: string) =>
 // the first request that needs them, which keeps Worker startup short and
 // spares page-only isolates the API's setup, and the other way round.
 let api: Promise<Handler> | undefined
-const loadApi = () =>
-  (api ??= import('api/hono/app').then(({ createApiApp }) => createApiApp()))
+const loadApi = () => (api ??= import('api/hono/app').then(({ createApiApp }) => createApiApp()))
 
 // Pages rendered on the server call the API in-process, in the context of
 // the page's request (server-api.ts in web).
@@ -58,10 +50,7 @@ export function createFetchHandler(loadWeb?: () => Promise<Handler>) {
         // HTTPS, the session cookie's name has the __Secure- prefix.
         api: async (apiRequest) => {
           const { pathname, search } = new URL(apiRequest.url)
-          const sameOrigin = new Request(
-            new URL(pathname + search, origin),
-            apiRequest
-          )
+          const sameOrigin = new Request(new URL(pathname + search, origin), apiRequest)
           return (await loadApi()).fetch(sameOrigin, env, ctx)
         },
       },

@@ -34,9 +34,7 @@ export const Display = ({
     }
     return newDigits
   }
-  const [digits, setDigits] = useState<null | string[]>(
-    calculateDigits() ?? ['-', '-']
-  )
+  const [digits, setDigits] = useState<null | string[]>(calculateDigits() ?? ['-', '-'])
 
   const style = {
     height: 'fit-content',
@@ -59,26 +57,10 @@ export const Display = ({
       <Row className="display-digits" style={style}>
         {digits
           ? digits.map((digit, index) => {
-              return (
-                <Digit
-                  key={index}
-                  char={digit}
-                  height={height}
-                  color={color}
-                  skew={skew}
-                />
-              )
+              return <Digit key={index} char={digit} height={height} color={color} skew={skew} />
             })
           : Array.from(Array(count).keys()).map((index) => {
-              return (
-                <Digit
-                  key={index}
-                  char="-"
-                  height={height}
-                  color={color}
-                  skew={skew}
-                />
-              )
+              return <Digit key={index} char="-" height={height} color={color} skew={skew} />
             })}
       </Row>
     </Col>

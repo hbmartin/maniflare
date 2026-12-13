@@ -7,7 +7,7 @@ import { Row } from 'web/components/layout/row'
 import { formatMoney } from 'common/util/format'
 import { Modal } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
-import { dailyStatsClass } from 'web/components/home/daily-stats'
+import { dailyStatsClass } from 'web/components/home/daily-stat-style'
 import { InfoTooltip } from '../widgets/info-tooltip'
 import {
   BettingStreakModal,
@@ -25,9 +25,7 @@ import { PollsDontCountNotice } from 'web/components/home/polls-dont-count-notic
 
 const QUEST_STATS_CLICK_EVENT = 'click quest stats button'
 
-export const QuestsOrStreak = memo(function DailyProfit(props: {
-  user: User | null | undefined
-}) {
+export const QuestsOrStreak = memo(function DailyProfit(props: { user: User | null | undefined }) {
   const { user } = props
   const router = useRouter()
 
@@ -63,17 +61,12 @@ export const QuestsOrStreak = memo(function DailyProfit(props: {
 
   return (
     <>
-      <button
-        className={clsx('cursor-pointer', dailyStatsClass)}
-        onClick={handleQuestsClick}
-      >
+      <button className={clsx('cursor-pointer', dailyStatsClass)} onClick={handleQuestsClick}>
         <Col className={clsx(getStyle(), 'items-center')}>
           <span>
             {showFrozen ? '🧊' : '🔥'} {user?.currentBettingStreak ?? 0}
           </span>
-          <span className="text-ink-600 text-xs">
-            {showFrozen ? 'Frozen' : 'Streak'}
-          </span>
+          <span className="text-ink-600 text-xs">{showFrozen ? 'Frozen' : 'Streak'}</span>
         </Col>
       </button>
       {showQuestsModal && (
@@ -98,8 +91,9 @@ export function QuestsModal(props: {
   const questStatus = useQuestStatus(user)
   const [showStreakModal, setShowStreakModal] = useState(false)
 
-  const { totalQuestsCompleted, totalQuests, questToCompletionStatus } =
-    questStatus ?? { questToCompletionStatus: null }
+  const { totalQuestsCompleted, totalQuests, questToCompletionStatus } = questStatus ?? {
+    questToCompletionStatus: null,
+  }
   if (!questToCompletionStatus)
     return (
       <Modal open={open} setOpen={setOpen} size={'lg'}>
@@ -161,9 +155,7 @@ export function QuestsModal(props: {
           <QuestRow
             emoji={'🏗️'}
             title={`Create ${createThreeStatus.requiredCount} markets this week`}
-            complete={
-              createThreeStatus.currentCount >= createThreeStatus.requiredCount
-            }
+            complete={createThreeStatus.currentCount >= createThreeStatus.requiredCount}
             status={`(${createThreeStatus.currentCount}/${createThreeStatus.requiredCount})`}
             reward={QUEST_DETAILS.MARKETS_CREATED_3.rewardAmount}
             href={'/create'}
@@ -195,14 +187,7 @@ const QuestRow = (props: {
     <Row className={'justify-between'}>
       <Col>
         <Row className={'gap-4 sm:gap-6'}>
-          <span
-            className={clsx(
-              'text-3xl sm:text-4xl',
-              complete ? '' : 'grayscale'
-            )}
-          >
-            {emoji}
-          </span>
+          <span className={clsx('text-3xl sm:text-4xl', complete ? '' : 'grayscale')}>{emoji}</span>
           <Col>
             <span className={clsx('text-left sm:text-xl')}>
               {href ? (
@@ -216,16 +201,9 @@ const QuestRow = (props: {
               ) : (
                 title
               )}
-              {info && (
-                <InfoTooltip className={'!mb-1 ml-1 !h-4 !w-4'} text={info} />
-              )}
+              {info && <InfoTooltip className={'!mb-1 ml-1 !h-4 !w-4'} text={info} />}
             </span>
-            <span
-              className={clsx(
-                'text-ink-500 text-sm',
-                complete && 'text-indigo-500'
-              )}
-            >
+            <span className={clsx('text-ink-500 text-sm', complete && 'text-indigo-500')}>
               {complete ? 'Complete!' : status}
             </span>
           </Col>
@@ -233,12 +211,7 @@ const QuestRow = (props: {
       </Col>
       {reward !== undefined && (
         <Col className={''}>
-          <span
-            className={clsx(
-              'text-lg sm:text-xl',
-              complete ? 'text-teal-600' : 'text-ink-500'
-            )}
-          >
+          <span className={clsx('text-lg sm:text-xl', complete ? 'text-teal-600' : 'text-ink-500')}>
             +{formatMoney(reward)}
           </span>
         </Col>

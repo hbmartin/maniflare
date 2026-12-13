@@ -6,16 +6,7 @@ import { ContractComment } from 'common/comment'
 import { Contract, MarketContract } from 'common/contract'
 import { Group } from 'common/group'
 import { buildArray, filterDefined } from 'common/util/array'
-import {
-  groupBy,
-  keyBy,
-  orderBy,
-  partition,
-  range,
-  sortBy,
-  uniq,
-  uniqBy,
-} from 'lodash'
+import { groupBy, keyBy, orderBy, partition, range, sortBy, uniq, uniqBy } from 'lodash'
 import {
   Dispatch,
   Fragment,
@@ -26,20 +17,11 @@ import {
   useRef,
   useState,
 } from 'react'
-import {
-  useBetsOnce,
-  useSubscribeGlobalBets,
-} from 'client-common/hooks/use-bets'
+import { useBetsOnce, useSubscribeGlobalBets } from 'client-common/hooks/use-bets'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
-import {
-  useGlobalComments,
-  useSubscribeGlobalComments,
-} from 'web/hooks/use-comments'
+import { useGlobalComments, useSubscribeGlobalComments } from 'web/hooks/use-comments'
 import { useHideApiTrades } from 'web/hooks/use-hide-api-trades'
-import {
-  usePublicContracts,
-  useLiveAllNewContracts,
-} from 'web/hooks/use-contract'
+import { usePublicContracts, useLiveAllNewContracts } from 'web/hooks/use-contract'
 import { usePrivateUser } from 'web/hooks/use-user'
 import { ContractMention } from './contract/contract-mention'
 import { FeedBet } from './feed/feed-bets'
@@ -91,18 +73,16 @@ export function ActivityLog(props: {
     (t) => !topicSlugs?.includes(t)
   )
   const blockedContractIds = privateUser?.blockedContractIds ?? []
-  const blockedUserIds = (privateUser?.blockedUserIds ?? []).concat(
-    props.blockedUserIds ?? []
-  )
+  const blockedUserIds = (privateUser?.blockedUserIds ?? []).concat(props.blockedUserIds ?? [])
 
   const [pill, setPill] = useState<PillOptions>('all')
-  const [hideApiTrades, setHideApiTrades] = useHideApiTrades(
-    !!showHideApiTrades
-  )
+  const [hideApiTrades, setHideApiTrades] = useHideApiTrades(!!showHideApiTrades)
   const effectiveHideApiTrades = showHideApiTrades && hideApiTrades
 
-  const [minAmountFilterIndex, setMinAmountFilterIndex] =
-    usePersistentInMemoryState(0, 'live-bet-amount-filter')
+  const [minAmountFilterIndex, setMinAmountFilterIndex] = usePersistentInMemoryState(
+    0,
+    'live-bet-amount-filter'
+  )
   const minAmountOptions = [
     { label: 'Any amount', value: undefined },
     { label: 'M$100+', value: 100 },
@@ -123,8 +103,7 @@ export function ActivityLog(props: {
   const selectedUserId = showHideApiTrades ? selectedUser?.id : undefined
 
   const [recentTopicalBets, setRecentTopicalBets] = useState<Bet[]>()
-  const [recentTopicalComments, setRecentTopicalComments] =
-    useState<ContractComment[]>()
+  const [recentTopicalComments, setRecentTopicalComments] = useState<ContractComment[]>()
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
@@ -231,16 +210,11 @@ export function ActivityLog(props: {
       !blockedContractIds.includes(c.id) &&
       !blockedUserIds.includes(c.creatorId) &&
       c.visibility === 'public' &&
-      (!c.groupSlugs?.some((slug) => blockedGroupSlugs.includes(slug)) ||
-        true) &&
+      (!c.groupSlugs?.some((slug) => blockedGroupSlugs.includes(slug)) || true) &&
       (topicSlugs?.some((s) => c.groupSlugs?.includes(s)) ?? true)
   )
   const bets = uniqBy(
-    [
-      ...(realtimeBets ?? []),
-      ...(recentTopicalBets ?? []),
-      ...(recentBets ?? []),
-    ],
+    [...(realtimeBets ?? []), ...(recentTopicalBets ?? []), ...(recentBets ?? [])],
     'id'
   ).filter(
     (bet) =>
@@ -251,11 +225,7 @@ export function ActivityLog(props: {
       (!selectedUserId || bet.userId === selectedUserId)
   )
   const comments = uniqBy(
-    [
-      ...(realtimeComments ?? []),
-      ...(recentTopicalComments ?? []),
-      ...(recentComments ?? []),
-    ],
+    [...(realtimeComments ?? []), ...(recentTopicalComments ?? []), ...(recentComments ?? [])],
     'id'
   ).filter(
     (c) =>
@@ -290,10 +260,10 @@ export function ActivityLog(props: {
     pill === 'all'
       ? [...bets, ...comments, ...(newContracts ?? [])]
       : pill === 'comments'
-      ? comments
-      : pill === 'trades'
-      ? bets
-      : newContracts ?? [],
+        ? comments
+        : pill === 'trades'
+          ? bets
+          : (newContracts ?? []),
     (i) => i.createdTime
   )
     .reverse()
@@ -306,9 +276,7 @@ export function ActivityLog(props: {
     range(0, items.length - count).find((i) =>
       items
         .slice(i, i + count)
-        .every((item) =>
-          'contractId' in item ? contractsById[item.contractId] : true
-        )
+        .every((item) => ('contractId' in item ? contractsById[item.contractId] : true))
     ) ?? 0
   const itemsSubset = items.slice(startIndex, startIndex + count)
   const allLoaded =
@@ -316,17 +284,13 @@ export function ActivityLog(props: {
     realtimeComments &&
     contracts &&
     activeContracts &&
-    itemsSubset.every((item) =>
-      'contractId' in item ? contractsById[item.contractId] : true
-    )
+    itemsSubset.every((item) => ('contractId' in item ? contractsById[item.contractId] : true))
 
   const showTradeFilters = showHideApiTrades && pill === 'trades'
 
   const groups = orderBy(
     Object.entries(
-      groupBy(itemsSubset, (item) =>
-        'contractId' in item ? item.contractId : item.id
-      )
+      groupBy(itemsSubset, (item) => ('contractId' in item ? item.contractId : item.id))
     ).map(([parentId, items]) => ({
       parentId,
       items,
@@ -339,11 +303,7 @@ export function ActivityLog(props: {
 
   return (
     <Col className={clsx('gap-4', className)}>
-      <LivePillOptions
-        pill={pill}
-        setPill={setPill}
-        hideQuestions={hideQuestions}
-      >
+      <LivePillOptions pill={pill} setPill={setPill} hideQuestions={hideQuestions}>
         {loading && <LoadingIndicator size="sm" />}
       </LivePillOptions>
       {showTopicFilter && onSelectTopic && onClearTopic && (
@@ -472,9 +432,7 @@ const LiveTopicFilter = (props: {
 
   return (
     <Row className="bg-canvas-50 mx-2 flex-wrap items-center gap-3 rounded-lg px-3 py-2 sm:mx-0 sm:px-4">
-      <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">
-        Topic
-      </span>
+      <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">Topic</span>
       {selectedTopic && (
         <Row className="bg-primary-100 dark:bg-primary-900/30 border-primary-200 dark:border-primary-700/50 items-center gap-1.5 rounded-full border py-0.5 pl-2 pr-1">
           <span className="text-ink-900 max-w-48 truncate text-sm font-medium">
@@ -539,9 +497,7 @@ const LiveTradeFilters = (props: {
   return (
     <Row className="bg-canvas-50 mx-2 flex-wrap items-center gap-3 rounded-lg px-3 py-2 sm:mx-0 sm:gap-4 sm:px-4">
       <Row className="items-center gap-1.5">
-        <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">
-          Amount
-        </span>
+        <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">Amount</span>
         <DropdownMenu
           items={generateFilterDropdownItems(
             minAmountOptions.map((option, i) => ({
@@ -573,9 +529,7 @@ const LiveTradeFilters = (props: {
       <div className="bg-ink-300 hidden h-4 w-px sm:block" />
 
       <Row className="items-center gap-1.5">
-        <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">
-          Trader
-        </span>
+        <span className="text-ink-500 text-xs font-medium uppercase tracking-wide">Trader</span>
         {selectedUser ? (
           <Row className="bg-primary-100 dark:bg-primary-900/30 border-primary-200 dark:border-primary-700/50 items-center gap-1.5 rounded-full border py-0.5 pl-1 pr-2">
             <Avatar
@@ -622,22 +576,14 @@ const LiveTradeFilters = (props: {
                   } else if (e.key === 'ArrowDown') {
                     e.preventDefault()
                     const maxIndex = (searchedUsers?.length ?? 0) - 1
-                    setHighlightedIndex((prev) =>
-                      prev < maxIndex ? prev + 1 : 0
-                    )
+                    setHighlightedIndex((prev) => (prev < maxIndex ? prev + 1 : 0))
                   } else if (e.key === 'ArrowUp') {
                     e.preventDefault()
                     const maxIndex = (searchedUsers?.length ?? 0) - 1
-                    setHighlightedIndex((prev) =>
-                      prev > 0 ? prev - 1 : maxIndex
-                    )
+                    setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : maxIndex))
                   } else if (e.key === 'Enter') {
                     e.preventDefault()
-                    if (
-                      highlightedIndex >= 0 &&
-                      searchedUsers &&
-                      searchedUsers[highlightedIndex]
-                    ) {
+                    if (highlightedIndex >= 0 && searchedUsers && searchedUsers[highlightedIndex]) {
                       selectUser(searchedUsers[highlightedIndex])
                     }
                   }
@@ -688,9 +634,7 @@ const LiveTradeFilters = (props: {
                               size="xs"
                               noLink
                             />
-                            <span className="text-ink-900 truncate font-medium">
-                              {user.name}
-                            </span>
+                            <span className="text-ink-900 truncate font-medium">{user.name}</span>
                           </button>
                         </MenuItem>
                       ))}
@@ -733,13 +677,7 @@ const LiveTradeFilters = (props: {
 }
 
 const MarketCreatedLog = memo((props: { contract: Contract }) => {
-  const {
-    creatorId,
-    creatorAvatarUrl,
-    creatorUsername,
-    creatorName,
-    createdTime,
-  } = props.contract
+  const { creatorId, creatorAvatarUrl, creatorUsername, creatorName, createdTime } = props.contract
 
   const creator = useDisplayUserById(creatorId)
 
@@ -767,28 +705,15 @@ const MarketCreatedLog = memo((props: { contract: Contract }) => {
   )
 })
 
-const CommentLog = memo(function FeedComment(props: {
-  comment: ContractComment
-}) {
+const CommentLog = memo(function FeedComment(props: { comment: ContractComment }) {
   const { comment } = props
-  const {
-    userName,
-    text,
-    content,
-    userId,
-    userUsername,
-    userAvatarUrl,
-    createdTime,
-  } = comment
+  const { userName, text, content, userId, userUsername, userAvatarUrl, createdTime } = comment
 
   const commenter = useDisplayUserById(userId)
 
   return (
     <Col>
-      <Row
-        id={comment.id}
-        className="text-ink-500 mb-1 items-center gap-2 text-sm"
-      >
+      <Row id={comment.id} className="text-ink-500 mb-1 items-center gap-2 text-sm">
         <UserHovercard userId={userId}>
           <Avatar
             size="xs"

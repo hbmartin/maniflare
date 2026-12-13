@@ -55,11 +55,7 @@ export function UserCommentsList(props: { user: User }) {
           className="w-full"
         />
       </div>
-      <UserCommentsListContent
-        key={searchTerm}
-        user={user}
-        searchTerm={searchTerm}
-      />
+      <UserCommentsListContent key={searchTerm} user={user} searchTerm={searchTerm} />
     </Col>
   )
 }
@@ -98,28 +94,19 @@ function UserCommentsListContent(props: { user: User; searchTerm: string }) {
       {items.map(({ key, items }, i) => {
         return <ProfileCommentGroup key={i} groupKey={key} items={items} />
       })}
-      <PaginationNextPrev
-        className="border-ink-200 border-t px-4 py-3 sm:px-6"
-        {...pagination}
-      />
+      <PaginationNextPrev className="border-ink-200 border-t px-4 py-3 sm:px-6" {...pagination} />
     </Col>
   )
 }
 
-function ProfileCommentGroup(props: {
-  groupKey: Key
-  items: ContractComment[]
-}) {
+function ProfileCommentGroup(props: { groupKey: Key; items: ContractComment[] }) {
   const { groupKey, items } = props
   const { slug, title } = groupKey
   const path = contractPath(slug)
   return (
     <div className="bg-canvas-0 border-ink-300 border-b p-2">
       <Link
-        className={clsx(
-          'text-primary-700 mb-2 block py-1 pl-2 font-medium',
-          linkClass
-        )}
+        className={clsx('text-primary-700 mb-2 block py-1 pl-2 font-medium', linkClass)}
         href={path}
       >
         {title}
@@ -135,30 +122,15 @@ function ProfileCommentGroup(props: {
 
 function ProfileComment(props: { comment: ContractComment; slug: string }) {
   const { comment, slug } = props
-  const {
-    text,
-    content,
-    userId,
-    userUsername,
-    userName,
-    userAvatarUrl,
-    createdTime,
-    id,
-  } = comment
+  const { text, content, userId, userUsername, userName, userAvatarUrl, createdTime, id } = comment
 
   return (
     <Link
       href={getCommentLink('market', slug, id)}
-      className={
-        'hover:bg-canvas-100 relative flex flex-row items-start space-x-3 rounded-lg p-2'
-      }
+      className={'hover:bg-canvas-100 relative flex flex-row items-start space-x-3 rounded-lg p-2'}
     >
       <UserHovercard userId={userId}>
-        <Avatar
-          noLink={true}
-          username={userUsername}
-          avatarUrl={userAvatarUrl}
-        />
+        <Avatar noLink={true} username={userUsername} avatarUrl={userAvatarUrl} />
       </UserHovercard>
       <div className="min-w-0 flex-1">
         <div className="text-ink-500 mt-0.5 text-sm">

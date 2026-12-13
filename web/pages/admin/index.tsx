@@ -49,11 +49,7 @@ export default function AdminPage() {
         </Title>
         <Row className="mb-4 flex items-center justify-around gap-2 p-2">
           <span> Toggles: {togglesEnabled ? 'Unlocked' : 'Locked'} </span>
-          <ShortToggle
-            on={togglesEnabled}
-            setOn={setTogglesEnabled}
-            disabled={false}
-          />
+          <ShortToggle on={togglesEnabled} setOn={setTogglesEnabled} disabled={false} />
           <span>Mana trading: {manaStatus ? 'Enabled' : 'Disabled'}</span>
           <ShortToggle
             on={manaStatus}
@@ -75,10 +71,7 @@ export default function AdminPage() {
           href="/admin/invitations"
         />
         <LabCard title="👤 update user" href="/admin/update-user" />
-        <LabCard
-          title="👤 user info & account management"
-          href="/admin/user-info"
-        />
+        <LabCard title="👤 user info & account management" href="/admin/user-info" />
         <LabCard title="💸 transactions" href="/admin/txns" />
         <LabCard
           title="⏱️ scheduled jobs"
@@ -87,37 +80,23 @@ export default function AdminPage() {
         />
         <LabCard title="📈 stats" description="activity" href="/admin/stats" />
         <Row className="gap-2">
-          <Button onClick={() => api('refresh-all-clients', {})}>
-            Refresh all clients
-          </Button>
+          <Button onClick={() => api('refresh-all-clients', {})}>Refresh all clients</Button>
         </Row>
       </div>
     </Page>
   )
 }
 
-const LabCard = (props: {
-  title: string
-  description?: string
-  href: string
-}) => {
+const LabCard = (props: { title: string; description?: string; href: string }) => {
   const { title, description, href } = props
   const external = !href.startsWith('/')
 
   return (
-    <Link
-      href={href}
-      target={external ? '_blank' : undefined}
-      className="mb-4 block"
-    >
+    <Link href={href} target={external ? '_blank' : undefined} className="mb-4 block">
       <Card className="hover:text-primary-800 hover:bg-primary-100 flex flex-col gap-2 px-4 py-3">
         <div className="flex items-center justify-between">
-          <Row className="items-center gap-2 text-lg font-semibold">
-            {title}
-          </Row>
-          {external && (
-            <ExternalLinkIcon className="ml-auto inline-block h-4 w-4" />
-          )}
+          <Row className="items-center gap-2 text-lg font-semibold">{title}</Row>
+          {external && <ExternalLinkIcon className="ml-auto inline-block h-4 w-4" />}
         </div>
         {description && <p className="text-ink-600">{description}</p>}
       </Card>

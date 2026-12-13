@@ -10,8 +10,6 @@ describe('escapeHtmlAttribute', () => {
   })
 
   it('leaves ordinary market questions unchanged', () => {
-    expect(escapeHtmlAttribute('Will BTC exceed $100k?')).toBe(
-      'Will BTC exceed $100k?'
-    )
+    expect(escapeHtmlAttribute('Will BTC exceed $100k?')).toBe('Will BTC exceed $100k?')
   })
 })

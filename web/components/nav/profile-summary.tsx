@@ -21,12 +21,7 @@ export function ProfileSummary(props: { user: User; className?: string }) {
       )}
     >
       <div className="w-2 shrink" />
-      <Avatar
-        avatarUrl={user.avatarUrl}
-        username={user.username}
-        noLink
-        size="md"
-      />
+      <Avatar avatarUrl={user.avatarUrl} username={user.username} noLink size="md" />
       <div className="mr-1 w-2 shrink-[2]" />
       <div className="shrink-0 grow">
         <div className="text-sm">{user.name}</div>

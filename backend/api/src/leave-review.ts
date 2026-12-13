@@ -8,8 +8,9 @@ import {
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getContract, getUser } from 'shared/utils'
 
-export const leaveReview: APIHandler<'leave-review'> =
-  onlyUsersWhoCanPerformAction('comment', async (props, auth) => {
+export const leaveReview: APIHandler<'leave-review'> = onlyUsersWhoCanPerformAction(
+  'comment',
+  async (props, auth) => {
     const { marketId, review, rating } = props
     const pg = createSupabaseDirectClient()
 
@@ -35,7 +36,7 @@ export const leaveReview: APIHandler<'leave-review'> =
       [marketId, auth.uid]
     )
 
-    await pg.query(
+    await pg.none(
       `insert into reviews (market_id, reviewer_id, vendor_id, rating, content)
        values ($1, $2, $3, $4, $5)
        on conflict (market_id, reviewer_id) do update
@@ -67,4 +68,5 @@ export const leaveReview: APIHandler<'leave-review'> =
     }
 
     return { success: true }
-  })
+  }
+)

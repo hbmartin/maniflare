@@ -8,23 +8,13 @@ type ExpandableImageProps = ComponentPropsWithoutRef<'img'> & {
 }
 
 export function ExpandableImage(props: ExpandableImageProps) {
-  const {
-    src,
-    alt,
-    title,
-    referrerPolicy,
-    buttonLabel,
-    tabIndex,
-    ...thumbnail
-  } = props
+  const { src, alt, title, referrerPolicy, buttonLabel, tabIndex, ...thumbnail } = props
   const [expanded, setExpanded] = useState(false)
   return (
     <>
       <button
         type="button"
-        aria-label={
-          buttonLabel ?? (alt ? `Expand image: ${alt}` : 'Expand image')
-        }
+        aria-label={buttonLabel ?? (alt ? `Expand image: ${alt}` : 'Expand image')}
         aria-haspopup="dialog"
         tabIndex={tabIndex}
         onClick={(event) => {

@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:test'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 import { creatorOf, seedMarket } from './fixtures'
@@ -29,10 +30,7 @@ type Client = {
 const open: Client[] = []
 let txid = 0
 
-async function connect(
-  who: Member | null,
-  headers: Record<string, string> = {}
-) {
+async function connect(who: Member | null, headers: Record<string, string> = {}) {
   const response = await call('/ws', {
     cookie: who?.cookie,
     headers: { upgrade: 'websocket', ...headers },
@@ -119,15 +117,15 @@ describe('realtime', () => {
     const { client: other } = await connect(ann)
     const privateTopic = `user-unlisted-orders/${bob.id}`
     const publicTopic = `user/${bob.id}/orders`
-    expect(
-      await owner!.request({ type: 'subscribe', topics: [privateTopic] })
-    ).toMatchObject({ success: true })
-    expect(
-      await other!.request({ type: 'subscribe', topics: [privateTopic] })
-    ).toMatchObject({ success: false })
-    expect(
-      await other!.request({ type: 'subscribe', topics: [publicTopic] })
-    ).toMatchObject({ success: true })
+    expect(await owner!.request({ type: 'subscribe', topics: [privateTopic] })).toMatchObject({
+      success: true,
+    })
+    expect(await other!.request({ type: 'subscribe', topics: [privateTopic] })).toMatchObject({
+      success: false,
+    })
+    expect(await other!.request({ type: 'subscribe', topics: [publicTopic] })).toMatchObject({
+      success: true,
+    })
 
     await json(
       await apiCall(bob, 'bet', {
@@ -166,9 +164,7 @@ describe('realtime', () => {
     // Bob's new balance goes out on his public topic.
     const update = await client!.next(
       (m) =>
-        m.type === 'broadcast' &&
-        m.topic === `user/${bob.id}` &&
-        m.data.user.balance !== undefined
+        m.type === 'broadcast' && m.topic === `user/${bob.id}` && m.data.user.balance !== undefined
     )
     expect(update.data.user).toMatchObject({ id: bob.id, balance: 950 })
   })
@@ -187,6 +183,71 @@ describe('realtime', () => {
     expect(refused.status).toBe(403)
     await quiet()
     expect(broadcastsOn(client!, 'contract/live/new-bet')).toEqual([])
+  })
+
+  it('rolls back a failed trading batch without broadcasting', async () => {
+    const contractId = 'failed-trading-batch'
+    await seedMarket(creatorOf(operator, 'Operator'), contractId, { ante: 1000 })
+    const { client } = await connect(ann)
+    const betTopic = `contract/${contractId}/new-bet`
+    const userTopic = `user/${bob.id}`
+    expect(
+      await client!.request({ type: 'subscribe', topics: [betTopic, userTopic] })
+    ).toMatchObject({ success: true })
+
+    const state = async () => ({
+      users: (
+        await env.DB.prepare(
+          `select id, balance, total_deposits from users where id in (?, ?) order by id`
+        )
+          .bind(bob.id, operator.id)
+          .all()
+      ).results,
+      contract: await env.DB.prepare('select data from contracts where id = ?')
+        .bind(contractId)
+        .first(),
+      bets: (
+        await env.DB.prepare('select bet_id from contract_bets where contract_id = ?')
+          .bind(contractId)
+          .all()
+      ).results,
+      txns: (
+        await env.DB.prepare(
+          `select id from txns where to_id in (?, ?) or from_id in (?, ?) order by id`
+        )
+          .bind(bob.id, operator.id, bob.id, operator.id)
+          .all()
+      ).results,
+    })
+    const before = await state()
+    const placeBet = () => apiCall(bob, 'bet', { contractId, amount: 50 })
+
+    // The batch stages the balance update before inserting the bet.
+    await env.DB.prepare(
+      `create trigger reject_test_bet before insert on contract_bets
+       when new.contract_id = 'failed-trading-batch'
+       begin select raise(abort, 'test bet write failed'); end`
+    ).run()
+    try {
+      await json(await placeBet(), 500)
+      expect(await state()).toEqual(before)
+    } finally {
+      await env.DB.prepare('drop trigger reject_test_bet').run()
+    }
+
+    const placed = await json<{ betId: string }>(await placeBet())
+    await client!.next((message) => message.topic === betTopic)
+    await client!.next(
+      (message) => message.topic === userTopic && message.data.user.balance !== undefined
+    )
+    expect(
+      broadcastsOn(client!, betTopic).flatMap((message) =>
+        message.data.bets.map((bet: { id: string }) => bet.id)
+      )
+    ).toEqual([placed.betId])
+    expect(
+      broadcastsOn(client!, userTopic).filter((message) => message.data.user.balance !== undefined)
+    ).toHaveLength(1)
   })
 
   it("follows a User's own private topic, and refuses another's", async () => {
@@ -217,9 +278,7 @@ describe('realtime', () => {
         enabled: false,
       })
     )
-    await bobs!.next(
-      (m) => m.type === 'broadcast' && m.topic === `private-user/${bob.id}`
-    )
+    await bobs!.next((m) => m.type === 'broadcast' && m.topic === `private-user/${bob.id}`)
     expect(broadcastsOn(client!, `private-user/${bob.id}`)).toEqual([])
   })
 
@@ -259,20 +318,15 @@ describe('realtime', () => {
     const cat = await member('cat', { startingMana: 100 })
     const { client } = await connect(cat)
     await client!.request({ type: 'subscribe', topics: ['global'] })
-    await json(
-      await apiCall(operator, 'admin-deactivate-user', { userId: cat.id })
-    )
+    await json(await apiCall(operator, 'admin-deactivate-user', { userId: cat.id }))
     const deadline = Date.now() + 3000
-    while (!client!.closed && Date.now() < deadline)
-      await new Promise((r) => setTimeout(r, 10))
+    while (!client!.closed && Date.now() < deadline) await new Promise((r) => setTimeout(r, 10))
     expect(client!.closed?.code).toBe(4001)
     // And they can't open another.
     const { response } = await connect(cat)
     expect(response.status).toBe(401)
 
-    await json(
-      await apiCall(operator, 'admin-reactivate-user', { userId: cat.id })
-    )
+    await json(await apiCall(operator, 'admin-reactivate-user', { userId: cat.id }))
     const cookie = await signIn('cat@example.test')
     const { client: session } = await connect({ ...cat, cookie })
     expect(await session!.request({ type: 'ping' })).toMatchObject({

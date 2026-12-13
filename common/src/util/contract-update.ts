@@ -6,10 +6,7 @@ export function mergeContractUpdate<C extends Pick<Contract, 'id'>>(
   update: Partial<Contract>
 ): C {
   const revision = (current as Partial<Contract>).groupSlugsRevision
-  if (
-    update.groupSlugsRevision !== undefined &&
-    update.groupSlugsRevision < (revision ?? 0)
-  )
+  if (update.groupSlugsRevision !== undefined && update.groupSlugsRevision < (revision ?? 0))
     return current
   return { ...current, ...update }
 }

@@ -1,14 +1,7 @@
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/solid'
 import clsx from 'clsx'
 import { throttle } from 'lodash'
-import {
-  useState,
-  useEffect,
-  useCallback,
-  forwardRef,
-  Ref,
-  ReactNode,
-} from 'react'
+import { useState, useEffect, useCallback, forwardRef, Ref, ReactNode } from 'react'
 import { Row } from '../layout/row'
 import { VisibilityObserver } from 'web/components/widgets/visibility-observer'
 

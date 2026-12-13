@@ -43,10 +43,8 @@ export const formatApiCall = (path: APIPath, params: APIParams<APIPath>) => {
   return { url, rest }
 }
 
-export const formatApiUrlWithParams = (
-  path: APIPath,
-  params: APIParams<APIPath>
-) => formatApiCall(path, params).url
+export const formatApiUrlWithParams = (path: APIPath, params: APIParams<APIPath>) =>
+  formatApiCall(path, params).url
 
 export function appendQuery(url: string, props: Record<string, any>) {
   const [base, query] = url.split(/\?(.+)/)
@@ -84,8 +82,7 @@ export async function baseApiCall(
     method: method,
     cache: options?.cache,
     signal: options?.signal,
-    body:
-      params == null || method === 'GET' ? undefined : JSON.stringify(params),
+    body: params == null || method === 'GET' ? undefined : JSON.stringify(params),
   }).then(async (resp) => {
     // An error page from in front of the API (a 502) isn't JSON.
     const text = await resp.text()
@@ -102,8 +99,7 @@ export async function baseApiCall(
         json?.details
       )
     }
-    if (json === undefined)
-      throw new APIError(500, 'The server sent a response that is not JSON')
+    if (json === undefined) throw new APIError(500, 'The server sent a response that is not JSON')
     return json
   })
 }

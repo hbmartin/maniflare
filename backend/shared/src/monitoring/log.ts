@@ -45,11 +45,7 @@ function replacer(_key: string, value: unknown) {
 // handles both the cases where someone wants to write unstructured
 // stream-of-consciousness console logging like log('count:', 1, 'user': u)
 // and also structured key/value logging with severity
-function writeLog(
-  level: LogLevel,
-  msg: unknown,
-  opts?: { props?: LogDetails; rest?: unknown[] }
-) {
+function writeLog(level: LogLevel, msg: unknown, opts?: { props?: LogDetails; rest?: unknown[] }) {
   try {
     const { props, rest } = opts ?? {}
     const contextData = getMonitoringContext()
@@ -63,12 +59,11 @@ function writeLog(
   }
 }
 
-export function getLogger(): Logger {
+function getLogger(): Logger {
   const logger = ((msg: unknown, ...rest: unknown[]) =>
     writeLog(DEFAULT_LEVEL, msg, { rest })) as Logger
   for (const level of JS_LEVELS) {
-    logger[level] = (msg: unknown, props?: LogDetails) =>
-      writeLog(level, msg, { props })
+    logger[level] = (msg: unknown, props?: LogDetails) => writeLog(level, msg, { props })
   }
   return logger
 }

@@ -13,14 +13,12 @@ export function ContractLeaderboard(props: {
   contractId: string
   currentUserMetrics: ContractMetric | undefined
 }) {
-  const { topContractMetrics, currentUser, contractId, currentUserMetrics } =
-    props
+  const { topContractMetrics, currentUser, contractId, currentUserMetrics } = props
   const maxToShowMinusCurrentUser = 5
   const topRankedUserIds = topContractMetrics
     .slice(0, maxToShowMinusCurrentUser)
     .map((m) => m.userId)
-  const userIsAlreadyRanked =
-    currentUser && topRankedUserIds.includes(currentUser.id)
+  const userIsAlreadyRanked = currentUser && topRankedUserIds.includes(currentUser.id)
   // TODO: refactor all this to just work when this leaderboard is rendered (when market resolves)
   const [yourRank, setYourRank] = useState<number | undefined>(undefined)
   useEffect(() => {

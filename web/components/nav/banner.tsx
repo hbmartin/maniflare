@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { IconButton } from '../buttons/button'
 import { Row } from '../layout/row'
 
-export function Banner(props: {
+function Banner(props: {
   setShowBanner?: (show: boolean) => void
   className?: string
   children: React.ReactNode
@@ -23,19 +23,9 @@ export function Banner(props: {
     dismissIconClassName = 'text-ink-700',
   } = props
   return (
-    <Row
-      className={clsx(
-        className,
-        'text-ink-900 bg-primary-100 z-10 justify-between gap-4'
-      )}
-    >
+    <Row className={clsx(className, 'text-ink-900 bg-primary-100 z-10 justify-between gap-4')}>
       {link ? (
-        <Link
-          target={target}
-          href={link}
-          className="pl-4"
-          rel="noopener noreferrer"
-        >
+        <Link target={target} href={link} className="pl-4" rel="noopener noreferrer">
           {children}
         </Link>
       ) : (

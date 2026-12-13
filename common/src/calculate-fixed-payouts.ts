@@ -1,24 +1,20 @@
 import { sum } from 'lodash'
 import { Bet } from './bet'
-import { getProbability } from './calculate'
-import { CPMMContract, MultiContract } from './contract'
+import { getCpmmProbability } from './calculate-cpmm'
+import type { CPMMContract, MultiContract } from './contract'
 
-export function calculateFixedPayout(
-  contract: CPMMContract,
-  bet: Bet,
-  outcome: string
-) {
+export function calculateFixedPayout(contract: CPMMContract, bet: Bet, outcome: string) {
   if (outcome === 'CANCEL') return calculateFixedCancelPayout(bet)
   if (outcome === 'MKT') return calculateFixedMktPayout(contract, bet)
 
   return calculateStandardFixedPayout(bet, outcome)
 }
 
-export function calculateFixedCancelPayout(bet: Bet) {
+function calculateFixedCancelPayout(bet: Bet) {
   return bet.amount
 }
 
-export function calculateStandardFixedPayout(bet: Bet, outcome: string) {
+function calculateStandardFixedPayout(bet: Bet, outcome: string) {
   const { outcome: betOutcome, shares } = bet
 
   if (betOutcome !== outcome) return 0
@@ -30,7 +26,7 @@ function calculateFixedMktPayout(contract: CPMMContract, bet: Bet) {
   const prob =
     resolutionProbability !== undefined
       ? resolutionProbability
-      : getProbability(contract)
+      : getCpmmProbability(contract.pool, contract.p)
 
   const { outcome, shares } = bet
   const betP = outcome === 'YES' ? prob : 1 - prob
@@ -60,11 +56,7 @@ function calculateBetPayoutMulti(contract: MultiContract, bet: Bet) {
   return betP * shares
 }
 
-export function calculateFixedPayoutMulti(
-  contract: MultiContract,
-  bet: Bet,
-  outcome: string
-) {
+export function calculateFixedPayoutMulti(contract: MultiContract, bet: Bet, outcome: string) {
   if (outcome === 'CANCEL') return calculateFixedCancelPayout(bet)
   return calculateBetPayoutMulti(contract, bet)
 }

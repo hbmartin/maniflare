@@ -1,7 +1,4 @@
-import {
-  formatMoneyNoMoniker,
-  getMoneyNumberToDecimal,
-} from 'common/util/format'
+import { formatMoneyNoMoniker, getMoneyNumberToDecimal } from 'common/util/format'
 import { ManaCoin } from 'web/public/custom-components/manaCoin'
 import { Row } from '../layout/row'
 import { useAnimatedNumber } from 'web/hooks/use-animated-number'
@@ -20,15 +17,7 @@ export function TokenNumber(props: {
   hideAmount?: boolean
   style?: React.CSSProperties
 }) {
-  const {
-    hideAmount,
-    amount,
-    numberType,
-    className,
-    isInline,
-    coinClassName,
-    style,
-  } = props
+  const { hideAmount, amount, numberType, className, isInline, coinClassName, style } = props
 
   return (
     <Row
@@ -68,7 +57,5 @@ export function TokenNumber(props: {
 function AnimatedNumber(props: { amount?: number }) {
   const { amount } = props
   const balance = useAnimatedNumber(amount ?? 0)
-  return (
-    <animated.div>{balance.to((b) => formatMoneyNoMoniker(b))}</animated.div>
-  )
+  return <animated.div>{balance.to((b) => formatMoneyNoMoniker(b))}</animated.div>
 }

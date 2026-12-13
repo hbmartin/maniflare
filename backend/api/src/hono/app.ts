@@ -32,9 +32,7 @@ export function createApiApp() {
   root.onError(onError)
   app.onError(onError)
 
-  root.notFound((c) =>
-    c.json({ message: `No API route ${c.req.method} ${c.req.path}` }, 404)
-  )
+  root.notFound((c) => c.json({ message: `No API route ${c.req.method} ${c.req.path}` }, 404))
 
   app.use('*', async (c, next) => {
     // Defense in depth beside the SameSite=Lax session cookie: a write sent
@@ -100,9 +98,7 @@ export function createApiApp() {
   root.route('/api', app)
   root.get('/ws', connectRealtime)
   root.get(BRANDING_ASSET_PATHS.logo, (c) => serveBrandingAsset(c, 'logo'))
-  root.get(BRANDING_ASSET_PATHS.favicon, (c) =>
-    serveBrandingAsset(c, 'favicon')
-  )
+  root.get(BRANDING_ASSET_PATHS.favicon, (c) => serveBrandingAsset(c, 'favicon'))
   root.get('/media/*', serveMedia)
   return root
 }
@@ -119,8 +115,7 @@ function onError(error: Error, c: Context<AppEnv>) {
   log.error(error)
   return c.json(
     {
-      message:
-        'An unexpected error occurred. Please try again, and report it if it persists.',
+      message: 'An unexpected error occurred. Please try again, and report it if it persists.',
     },
     500
   )

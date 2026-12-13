@@ -32,9 +32,7 @@ export default function Document() {
             }
           }`}
         </style>
-        <script
-          dangerouslySetInnerHTML={{ __html: captureSignInFragmentScript }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: captureSignInFragmentScript }} />
         <script dangerouslySetInnerHTML={{ __html: trackBackHistoryScript }} />
         <script dangerouslySetInnerHTML={{ __html: initThemeScript }} />
       </Head>

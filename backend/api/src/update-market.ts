@@ -9,27 +9,21 @@ import { trackPublicEvent } from 'shared/analytics'
 import { trackAuditEvent } from 'shared/audit-events'
 import { throwErrorIfNotMod, isAdmin, isMod } from 'shared/helpers/auth'
 import { recordContractEdit } from 'shared/record-contract-edit'
-import {
-  updateContract,
-  updateContractNativeColumns,
-} from 'shared/supabase/contracts'
+import { updateContract, updateContractNativeColumns } from 'shared/supabase/contracts'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { getOpenLimitOrdersForUser } from 'shared/expire-limit-orders'
 import { cancelLimitOrdersQuery } from 'shared/supabase/bets'
-import {
-  broadcastOrders,
-  broadcastUpdatedContract,
-} from 'shared/websockets/helpers'
+import { broadcastOrders, broadcastUpdatedContract } from 'shared/websockets/helpers'
 import { FieldVal, updateData } from 'shared/supabase/utils'
 import { anythingToRichText } from 'shared/tiptap'
 import { getContract, log } from 'shared/utils'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 
-export const updateMarket: APIHandler<'market/:contractId/update'> =
-  onlyUsersWhoCanPerformAction('updateMarket', async (body, auth) => {
+export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWhoCanPerformAction(
+  'updateMarket',
+  async (body, auth) => {
     const { contractId, ...fields } = body
-    if (isEmpty(fields))
-      throw new APIError(400, 'Must provide some change to the contract')
+    if (isEmpty(fields)) throw new APIError(400, 'Must provide some change to the contract')
 
     const {
       visibility,
@@ -58,15 +52,11 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
       throw new APIError(403, 'Deleted markets cannot be edited')
 
     const isUpdatingHomePageScoreAdjustment =
-      homePageScoreAdjustment !== undefined ||
-      homePageScoreAdjustmentDays !== undefined
+      homePageScoreAdjustment !== undefined || homePageScoreAdjustmentDays !== undefined
 
     if (isUpdatingHomePageScoreAdjustment) {
       if (!isAdmin(auth) && !isMod(auth)) {
-        throw new APIError(
-          403,
-          'Only admins or mods can update the home page score adjustment'
-        )
+        throw new APIError(403, 'Only admins or mods can update the home page score adjustment')
       }
       if (homePageScoreAdjustment === undefined) {
         throw new APIError(
@@ -74,19 +64,13 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
           'Must provide homePageScoreAdjustment when updating the home page score adjustment'
         )
       }
-      if (
-        homePageScoreAdjustment === null &&
-        homePageScoreAdjustmentDays !== undefined
-      ) {
+      if (homePageScoreAdjustment === null && homePageScoreAdjustmentDays !== undefined) {
         throw new APIError(
           400,
           'Cannot provide homePageScoreAdjustmentDays when clearing the home page score adjustment'
         )
       }
-      if (
-        homePageScoreAdjustment !== null &&
-        homePageScoreAdjustmentDays === undefined
-      ) {
+      if (homePageScoreAdjustment !== null && homePageScoreAdjustmentDays === undefined) {
         throw new APIError(
           400,
           'Must provide homePageScoreAdjustmentDays when setting the home page score adjustment'
@@ -97,10 +81,7 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
     if (creatorBannedFromBetting !== undefined) {
       // Only the creator or a mod/admin can set this flag
       if (contract.creatorId !== auth.uid && !isAdmin(auth) && !isMod(auth)) {
-        throw new APIError(
-          403,
-          'Only the creator or a moderator can set the creator betting ban'
-        )
+        throw new APIError(403, 'Only the creator or a moderator can set the creator betting ban')
       }
       // Only a mod/admin can unset it
       if (
@@ -109,10 +90,7 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
         !isAdmin(auth) &&
         !isMod(auth)
       ) {
-        throw new APIError(
-          403,
-          'Only a moderator or admin can reverse the creator betting ban'
-        )
+        throw new APIError(403, 'Only a moderator or admin can reverse the creator betting ban')
       }
     }
 
@@ -135,10 +113,7 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
     })
     const dataUpdate = {
       ...update,
-      coverImageUrl:
-        coverImageUrl === null
-          ? FieldVal.delete()
-          : update.coverImageUrl || undefined,
+      coverImageUrl: coverImageUrl === null ? FieldVal.delete() : update.coverImageUrl || undefined,
     }
     const homePageScoreAdjustmentExpiresAt =
       homePageScoreAdjustment != null && homePageScoreAdjustmentDays != null
@@ -158,11 +133,7 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
           await tx.none(
             `update contracts set home_page_score_adjustment = $2,
              home_page_score_adjustment_expires_at = $3 where id = $1`,
-            [
-              contractId,
-              homePageScoreAdjustment,
-              homePageScoreAdjustmentExpiresAt,
-            ]
+            [contractId, homePageScoreAdjustment, homePageScoreAdjustmentExpiresAt]
           )
         }
         if (orders.length) await tx.multi(query)
@@ -184,8 +155,7 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
       if (isUpdatingHomePageScoreAdjustment) {
         await updateContractNativeColumns(pg, contractId, {
           home_page_score_adjustment: homePageScoreAdjustment,
-          home_page_score_adjustment_expires_at:
-            homePageScoreAdjustmentExpiresAt,
+          home_page_score_adjustment_expires_at: homePageScoreAdjustmentExpiresAt,
         })
       }
     }
@@ -209,10 +179,11 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
           creatorBannedFromBetting
         ),
     }
-  })
+  }
+)
 
 // Note: the contract data passed, which should not be the new data, is saved to the contract_edits table
-export const updateMarketContinuation = async (
+const updateMarketContinuation = async (
   contract: Contract,
   userId: string,
   visibility: string | undefined,

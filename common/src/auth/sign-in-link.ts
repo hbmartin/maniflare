@@ -18,7 +18,7 @@ export const INVITATION_TOKEN_PARAM = 'invitationToken'
 export const isInvitationToken = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
 
-export const isSignInRequestId = (value: unknown): value is string =>
+const isSignInRequestId = (value: unknown): value is string =>
   typeof value === 'string' && value.length === 32 && /^[a-f0-9]+$/.test(value)
 
 export type SignInLink = {
@@ -61,17 +61,12 @@ export function readSignInLink(hash: string): SignInLink | undefined {
   }
 }
 
-export function invitationSignInLink(
-  origin: string,
-  { email, token }: InvitationSignInLink
-) {
+export function invitationSignInLink(origin: string, { email, token }: InvitationSignInLink) {
   const params = new URLSearchParams({ email, [INVITATION_TOKEN_PARAM]: token })
   return `${origin}${SIGN_IN_PATH}#${params.toString()}`
 }
 
-export function readInvitationSignInLink(
-  hash: string
-): InvitationSignInLink | undefined {
+export function readInvitationSignInLink(hash: string): InvitationSignInLink | undefined {
   const params = new URLSearchParams(hash.replace(/^#/, ''))
   const email = params.get('email')?.trim()
   const token = params.get(INVITATION_TOKEN_PARAM)

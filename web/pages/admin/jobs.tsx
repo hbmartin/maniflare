@@ -35,8 +35,8 @@ export default function JobsPage() {
       <Col className="mx-auto w-full max-w-3xl gap-4 px-4">
         <Title>Scheduled jobs</Title>
         <p className="text-ink-600 text-sm">
-          Schedules are croner patterns, seconds first. Those that name an hour
-          or a day keep {timezone} time; the others run on a fixed interval.
+          Schedules are croner patterns, seconds first. Those that name an hour or a day keep{' '}
+          {timezone} time; the others run on a fixed interval.
         </p>
         <Col className="divide-ink-200 divide-y">
           {jobs.map((job) => (
@@ -85,25 +85,15 @@ function JobRow(props: { job: JobStatus; onRun: () => void }) {
         {job.running && <span className="text-primary-600">Running</span>}
         <span>
           Last started{' '}
-          {job.lastStartTime ? (
-            <RelativeTimestamp time={job.lastStartTime} />
-          ) : (
-            'never'
-          )}
+          {job.lastStartTime ? <RelativeTimestamp time={job.lastStartTime} /> : 'never'}
         </span>
         <span>
-          Last succeeded{' '}
-          {job.lastEndTime ? (
-            <RelativeTimestamp time={job.lastEndTime} />
-          ) : (
-            'never'
-          )}
+          Last succeeded {job.lastEndTime ? <RelativeTimestamp time={job.lastEndTime} /> : 'never'}
         </span>
       </Row>
       {job.lastError && (
         <p className="text-scarlet-600 break-words text-xs">
-          Failed{' '}
-          {job.lastErrorTime && <RelativeTimestamp time={job.lastErrorTime} />}:{' '}
+          Failed {job.lastErrorTime && <RelativeTimestamp time={job.lastErrorTime} />}:{' '}
           {job.lastError}
         </p>
       )}

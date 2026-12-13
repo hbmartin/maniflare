@@ -1,9 +1,5 @@
 import { EmojiHappyIcon } from '@heroicons/react/outline'
-import {
-  CodeIcon,
-  PhotographIcon,
-  PlusCircleIcon,
-} from '@heroicons/react/solid'
+import { CodeIcon, PhotographIcon, PlusCircleIcon } from '@heroicons/react/solid'
 import { Editor } from '@tiptap/react'
 import { useState } from 'react'
 import { FileUploadButton } from '../buttons/file-upload-button'
@@ -17,10 +13,7 @@ import DropdownMenu from 'web/components/widgets/dropdown-menu'
 import { MenuItem } from '@headlessui/react'
 
 /* Toolbar, with buttons for images and embeds */
-export function StickyFormatMenu(props: {
-  editor: Editor | null
-  children?: React.ReactNode
-}) {
+export function StickyFormatMenu(props: { editor: Editor | null; children?: React.ReactNode }) {
   const { editor, children } = props
   const upload = editor?.storage.upload.mutation
 
@@ -33,10 +26,7 @@ export function StickyFormatMenu(props: {
         withinOverflowContainer
         anchor={{ to: 'bottom start', gap: 8, padding: 4 }}
         buttonContent={
-          <PlusCircleIcon
-            className=" hover:text-ink-700 text-ink-500 h-5 w-5"
-            aria-hidden
-          />
+          <PlusCircleIcon className=" hover:text-ink-700 text-ink-500 h-5 w-5" aria-hidden />
         }
         items={[
           {

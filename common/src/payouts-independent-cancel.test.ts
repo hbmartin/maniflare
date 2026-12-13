@@ -136,8 +136,7 @@ class IndependentMarket {
   ) {
     // generateAntes: each answer's pool is seeded with an even share of the
     // ante, recorded as that answer's own provision.
-    for (let i = 0; i < answerCount; i++)
-      this.insertAnswer(creator, ante / answerCount)
+    for (let i = 0; i < answerCount; i++) this.insertAnswer(creator, ante / answerCount)
   }
 
   get contract() {
@@ -265,16 +264,10 @@ class IndependentMarket {
     if (answers.length > 0 && amount > 0) {
       if (this.mechanism === 'cpmm-multi-2') {
         const pools = Object.fromEntries(
-          answers.map((a) => [
-            a.id,
-            { pool: { YES: a.poolYes, NO: a.poolNo }, p: a.p },
-          ])
+          answers.map((a) => [a.id, { pool: { YES: a.poolYes, NO: a.poolNo }, p: a.p }])
         )
         if (canDeployCpmmMulti2Liquidity(pools)) {
-          const added = addCpmmMultiLiquidityToAnswersIndependentlyV2(
-            pools,
-            amount
-          )
+          const added = addCpmmMultiLiquidityToAnswersIndependentlyV2(pools, amount)
           for (const a of answers) {
             const { pool, p, pendingSubsidy } = added[a.id]
             a.poolYes = pool.YES
@@ -288,9 +281,7 @@ class IndependentMarket {
         }
       } else {
         const added = addCpmmMultiLiquidityToAnswersIndependently(
-          Object.fromEntries(
-            answers.map((a) => [a.id, { YES: a.poolYes, NO: a.poolNo }])
-          ),
+          Object.fromEntries(answers.map((a) => [a.id, { YES: a.poolYes, NO: a.poolNo }])),
           amount
         )
         for (const a of answers) {
@@ -329,8 +320,7 @@ class IndependentMarket {
 
   private position(userId: string, answerId: string) {
     const key = `${userId}|${answerId}`
-    if (!this.positions.has(key))
-      this.positions.set(key, { YES: 0, NO: 0, invested: 0, sold: 0 })
+    if (!this.positions.has(key)) this.positions.set(key, { YES: 0, NO: 0, invested: 0, sold: 0 })
     return this.positions.get(key)!
   }
 
@@ -395,12 +385,7 @@ class IndependentMarket {
   ) {
     const answer = this.answer(answerId)
     return outcome === 'CANCEL' && legacyCancel
-      ? legacyCancelPayouts(
-          answer,
-          this.contract,
-          this.metrics(),
-          this.liquidities
-        )
+      ? legacyCancelPayouts(answer, this.contract, this.metrics(), this.liquidities)
       : getPayouts(
           outcome,
           this.contract,
@@ -449,10 +434,7 @@ class IndependentMarket {
       )
       const now = sumBy(liquidityPayouts, (p) => p.payout)
       this.unrecordedRefunds++
-      this.belowLimitAlone += Math.max(
-        0,
-        limitAlone - now - 1e-9 * (limitAlone + 1)
-      )
+      this.belowLimitAlone += Math.max(0, limitAlone - now - 1e-9 * (limitAlone + 1))
     }
 
     const marketResolved = open.length === 1
@@ -519,19 +501,12 @@ class IndependentMarket {
 }
 
 const refundOf = (market: IndependentMarket, answerId: string) =>
-  sumBy(
-    market.payoutsFor(answerId, 'CANCEL', false).liquidityPayouts,
-    (p) => p.payout
-  )
+  sumBy(market.payoutsFor(answerId, 'CANCEL', false).liquidityPayouts, (p) => p.payout)
 
 describe('cancelling an answer listed after a subsidy drizzled', () => {
   // The report: a market of two answers, a subsidy, a wait for the drizzle,
   // more answers, the first two resolved, the rest cancelled.
-  const exploit = (
-    mechanism: Mechanism,
-    legacyCancel: boolean,
-    recorded = false
-  ) => {
+  const exploit = (mechanism: Mechanism, legacyCancel: boolean, recorded = false) => {
     const market = new IndependentMarket(mechanism, 'creator', 2, 100_000)
     market.useLegacyCancel = legacyCancel
     if (recorded) market.addLiquidity('creator', 1_000_000)
@@ -713,10 +688,7 @@ describe('cancelling an answer that was open for every subsidy', () => {
         market.addLiquidity('backer', 77.7)
         for (let i = 0; i < drizzles; i++) market.drizzle(0.3)
         for (const a of market.answers) {
-          expect(refundOf(market, a.id)).toBeCloseTo(
-            100 + (1234.5 + 77.7) / 3,
-            9
-          )
+          expect(refundOf(market, a.id)).toBeCloseTo(100 + (1234.5 + 77.7) / 3, 9)
         }
         for (const a of market.answers) market.resolve(a.id, 'CANCEL')
         expect(market.balances.creator).toBeCloseTo(0, 9)
@@ -773,10 +745,7 @@ describe('cancelling an answer that was open for every subsidy', () => {
     const market = traded('cpmm-multi-1', true)
     expect(market.answers[0].prob).toBeLessThan(0.5)
     const now = refundOf(market, 'a0')
-    const before = sumBy(
-      market.payoutsFor('a0', 'CANCEL', true).liquidityPayouts,
-      (p) => p.payout
-    )
+    const before = sumBy(market.payoutsFor('a0', 'CANCEL', true).liquidityPayouts, (p) => p.payout)
     expect(before).toBeCloseTo(100 + 250, 9)
     expect(now).toBeLessThan(before)
     expect(now).toBeGreaterThan(before - 15)
@@ -899,10 +868,7 @@ describe('paying an answer out to the providers of its liquidity', () => {
     const market = sixOfSixtyFour(false)
     // 5,000 / 64 = 78.1 beside the creator's 100 in each answer: 43.9% of
     // pools that are 89.3% the provider's.
-    expect(market.balances.provider).toBeCloseTo(
-      6 * (933 + 1 / 3) * (78.125 / 178.125) - 5000,
-      6
-    )
+    expect(market.balances.provider).toBeCloseTo(6 * (933 + 1 / 3) * (78.125 / 178.125) - 5000, 6)
     expect(market.balances.provider).toBeLessThan(-2500)
     expect(market.balances.creator).toBeGreaterThan(2500)
     expect(market.minted()).toBeCloseTo(0, 6)
@@ -1021,18 +987,14 @@ describe('unresolving an answer of a resolved market', () => {
 
 describe('what an answer holds', () => {
   const answer = (poolYes: number, poolNo: number, subsidyPool = 0) =>
-    ({ id: 'a', poolYes, poolNo, subsidyPool } as Answer)
+    ({ id: 'a', poolYes, poolNo, subsidyPool }) as Answer
   const metric = (YES: number, NO: number) =>
-    ({ answerId: 'a', totalShares: { YES, NO } } as unknown as ContractMetric)
+    ({ answerId: 'a', totalShares: { YES, NO } }) as unknown as ContractMetric
 
   it('is the larger side of its shares, in the pool and out, plus pending subsidy', () => {
     expect(getIndependentMultiAnswerBacking(answer(100, 100), [], 0)).toBe(100)
     expect(
-      getIndependentMultiAnswerBacking(
-        answer(60, 150, 7),
-        [metric(90, 0), metric(0, 20)],
-        3
-      )
+      getIndependentMultiAnswerBacking(answer(60, 150, 7), [metric(90, 0), metric(0, 20)], 3)
     ).toBe(170 + 7 + 3)
   })
 
@@ -1048,10 +1010,7 @@ describe('what an answer holds', () => {
       true
     )
     expect(getCpmmProbability(bought.newPool, 0.5)).toBeGreaterThan(0.5)
-    const { newPool } = addCpmmLiquidityFixedP(
-      bought.newPool as { YES: number; NO: number },
-      100
-    )
+    const { newPool } = addCpmmLiquidityFixedP(bought.newPool as { YES: number; NO: number }, 100)
     const subsidised = {
       ...answer(newPool.YES, newPool.NO),
       contractId: 'c',
@@ -1065,9 +1024,7 @@ describe('what an answer holds', () => {
     } as unknown as ContractMetric
 
     // It holds its ante of 100, the bet of 200 and the subsidy of 100.
-    expect(
-      getIndependentMultiAnswerBacking(subsidised, [position], 0)
-    ).toBeCloseTo(325, 9)
+    expect(getIndependentMultiAnswerBacking(subsidised, [position], 0)).toBeCloseTo(325, 9)
     const { traderPayouts, liquidityPayouts } = getPayouts(
       'CANCEL',
       {
@@ -1163,12 +1120,7 @@ type Lifecycle = {
 const randomLifecycle = (
   mechanism: Mechanism,
   seed: number,
-  {
-    legacyCancel,
-    legacyUnresolve,
-    adds = 'mixed',
-    trades = true,
-  }: Lifecycle = {}
+  { legacyCancel, legacyUnresolve, adds = 'mixed', trades = true }: Lifecycle = {}
 ) => {
   const random = mulberry32(seed)
   const pick = <T>(items: T[]) => items[Math.floor(random() * items.length)]
@@ -1192,8 +1144,7 @@ const randomLifecycle = (
     if (roll < 0.14) {
       const userId = pick(users)
       const amount = 10 + random() * 20_000
-      const recorded =
-        adds === 'recorded' || (adds === 'mixed' && random() < 0.5)
+      const recorded = adds === 'recorded' || (adds === 'mixed' && random() < 0.5)
       if (open.length === 0) continue
       if (recorded) market.addLiquidity(userId, amount)
       else market.addUnrecordedLiquidity(userId, amount)
@@ -1206,18 +1157,12 @@ const randomLifecycle = (
       const userId = pick(users)
       const outcome = pick(['YES', 'NO'] as const)
       const amount = 1 + random() * 2000
-      if (open.length > 0 && trades)
-        market.buy(userId, pick(open).id, outcome, amount)
+      if (open.length > 0 && trades) market.buy(userId, pick(open).id, outcome, amount)
     } else if (roll < 0.8) {
       if (open.length > 0 && mechanism === 'cpmm-multi-2')
-        market.addAnswerLiquidity(
-          pick(users),
-          pick(open).id,
-          1 + random() * 3000
-        )
+        market.addAnswerLiquidity(pick(users), pick(open).id, 1 + random() * 3000)
     } else if (roll < 0.93) {
-      if (open.length > 0)
-        market.resolve(pick(open).id, pick(outcomes), random())
+      if (open.length > 0) market.resolve(pick(open).id, pick(outcomes), random())
     } else if (closed.length > 0) {
       market.unresolve(pick(closed).id)
     }
@@ -1236,9 +1181,7 @@ describe('random lifecycles of an independent market', () => {
       const moved = sum(Object.values(market.balances).map(Math.abs))
       if (market.overpaid > 0 || market.minted() > 1e-9 * moved + 1e-6)
         throw new Error(
-          `${mechanism} seed ${seed}: overpaid ${
-            market.overpaid
-          }, minted ${market.minted()}`
+          `${mechanism} seed ${seed}: overpaid ${market.overpaid}, minted ${market.minted()}`
         )
     }
   }
@@ -1285,11 +1228,7 @@ describe('random lifecycles of an independent market', () => {
       // to 0.0004 apart in 7,946. A share gone astray would be thousands of
       // times that.
       if (Math.abs(market.minted()) > 1e-6 * market.turnover + 1e-6)
-        throw new Error(
-          `seed ${seed}: left ${-market.minted()} behind of ${
-            market.turnover
-          } moved`
-        )
+        throw new Error(`seed ${seed}: left ${-market.minted()} behind of ${market.turnover} moved`)
     }
   }
 

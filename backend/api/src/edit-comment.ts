@@ -5,15 +5,13 @@ import { JSONContent } from '@tiptap/core'
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
 import { getComment } from 'shared/supabase/contract-comments'
-import {
-  createSupabaseDirectClient,
-  SupabaseDirectClient,
-} from 'shared/supabase/init'
+import { createSupabaseDirectClient, SupabaseDirectClient } from 'shared/supabase/init'
 import { updateData } from 'shared/supabase/utils'
 import { DbError } from 'shared/db/client'
 
-export const editComment: APIHandler<'edit-comment'> =
-  onlyUsersWhoCanPerformAction('comment', async (props, auth) => {
+export const editComment: APIHandler<'edit-comment'> = onlyUsersWhoCanPerformAction(
+  'comment',
+  async (props, auth) => {
     const { commentId, contractId, content, html, markdown } = props
     const {
       you: editor,
@@ -38,13 +36,7 @@ export const editComment: APIHandler<'edit-comment'> =
              and data ->> '$.editedTime' is not $2`,
           [comment.id, comment.editedTime ?? null]
         )
-        await editCommentContentInternal(
-          tx,
-          contract,
-          comment,
-          editor.id,
-          contentJson
-        )
+        await editCommentContentInternal(tx, contract, comment, editor.id, contentJson)
       })
       .catch((e) => {
         if (e instanceof DbError && e.code === '23514')
@@ -56,10 +48,11 @@ export const editComment: APIHandler<'edit-comment'> =
       })
 
     return { success: true }
-  })
+  }
+)
 
 // Replaces a comment's content and logs the previous version.
-export const editCommentContentInternal = async (
+const editCommentContentInternal = async (
   pg: SupabaseDirectClient,
   contract: Contract,
   comment: ContractComment,

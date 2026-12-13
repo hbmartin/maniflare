@@ -45,11 +45,7 @@ const isProb = (x: number | undefined): x is number =>
 const roundProb = (prob: number) => Math.round(prob * 10_000) / 10_000
 
 // Every step from start up to now.
-export function probsHistoryFrameTimes(
-  start: number,
-  step: number,
-  now: number
-) {
+export function probsHistoryFrameTimes(start: number, step: number, now: number) {
   const times: number[] = []
   for (let t = start; t <= now; t += step) times.push(t)
   return times
@@ -71,11 +67,7 @@ export function buildMarketProbsHistory(
     sortBy(bets, (b) => b.createdTime),
     (b) => `${b.contractId}:${b.answerId ?? ''}`
   )
-  const series = (
-    contractId: string,
-    answerId: string | null,
-    now: number | undefined
-  ) =>
+  const series = (contractId: string, answerId: string | null, now: number | undefined) =>
     changePoints(times, bySeries[`${contractId}:${answerId ?? ''}`] ?? [], now)
   return mapValues(current, (probs, contractId) => ({
     ...(probs.prob !== undefined && {
@@ -98,8 +90,7 @@ function changePoints(
   let next = 0
   let prob = bets.length > 0 ? bets[0].probBefore : current
   times.forEach((time, frame) => {
-    while (next < bets.length && bets[next].createdTime <= time)
-      prob = bets[next++].probAfter
+    while (next < bets.length && bets[next].createdTime <= time) prob = bets[next++].probAfter
     if (!isProb(prob)) return
     const rounded = roundProb(prob)
     if (points.length === 0 || points[points.length - 1][1] !== rounded)
@@ -124,8 +115,7 @@ export function marketProbsAtFrame(
   return {
     prob: probAtFrame(series?.prob, frame),
     answerProbs:
-      series?.answerProbs &&
-      mapValues(series.answerProbs, (points) => probAtFrame(points, frame)),
+      series?.answerProbs && mapValues(series.answerProbs, (points) => probAtFrame(points, frame)),
   }
 }
 

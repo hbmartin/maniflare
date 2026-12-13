@@ -9,8 +9,9 @@ import { join } from 'node:path'
 import { getPlatformProxy } from 'wrangler'
 
 const root = join(import.meta.dirname, '..')
-const state = join(root, '.wrangler/e2e')
-export const PORT = Number(process.env.E2E_PORT ?? 8799)
+const webkit = process.env.E2E_BROWSER === 'webkit'
+const state = join(root, webkit ? '.wrangler/e2e-webkit' : '.wrangler/e2e')
+export const PORT = Number(process.env.E2E_PORT ?? (webkit ? 8801 : 8799))
 export const OPERATOR_EMAIL = 'operator@e2e.test'
 
 rmSync(state, { recursive: true, force: true })
@@ -102,5 +103,4 @@ for (const stream of [dev.stdout, dev.stderr]) {
   stream.pipe(process.stdout)
 }
 dev.on('exit', (code) => process.exit(code ?? 0))
-for (const signal of ['SIGINT', 'SIGTERM'])
-  process.on(signal, () => dev.kill(signal))
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => dev.kill(signal))

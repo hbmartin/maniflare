@@ -30,9 +30,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 vi.mock('api/helpers/endpoint', async () => ({
-  APIError: (
-    await vi.importActual<typeof import('common/api/utils')>('common/api/utils')
-  ).APIError,
+  APIError: (await vi.importActual<typeof import('common/api/utils')>('common/api/utils')).APIError,
 }))
 vi.mock('api/helpers/rate-limit', () => ({
   onlyUsersWhoCanPerformAction: (_action: string, handler: unknown) => handler,
@@ -50,14 +48,10 @@ vi.mock('shared/create-notification', () => ({
   createContractResolvedNotifications: vi.fn(),
 }))
 vi.mock('shared/helpers/user-contract-metrics', async (importOriginal) => {
-  const actual = await importOriginal<
-    typeof import('shared/helpers/user-contract-metrics')
-  >()
+  const actual = await importOriginal<typeof import('shared/helpers/user-contract-metrics')>()
   return {
     ...actual,
-    bulkUpdateContractMetricsQuery: vi.fn(
-      actual.bulkUpdateContractMetricsQuery
-    ),
+    bulkUpdateContractMetricsQuery: vi.fn(actual.bulkUpdateContractMetricsQuery),
   }
 })
 vi.mock('shared/websockets/helpers', async (importOriginal) => ({
@@ -75,11 +69,7 @@ import { resolveMarketHelper } from 'shared/resolve-market-helpers'
 import { addSubsidyToOpenAnswers } from 'shared/supabase/answers'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { insertLiquidity } from 'shared/supabase/liquidity'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import { getContract } from 'shared/utils'
 import { broadcastUpdatedContract } from 'shared/websockets/helpers'
 
@@ -118,25 +108,19 @@ describeSqlite('unresolving a market', () => {
   // Mana paid to the market's creator, its only provider, by resolutions,
   // less what unresolves took back: its balance, which starts at 0.
   const paid = () =>
-    query<{ balance: number }>(
-      `select balance from users where id = '${CREATOR}'`
-    )[0].balance
+    query<{ balance: number }>(`select balance from users where id = '${CREATOR}'`)[0].balance
 
-  const marketNow = async () =>
-    (await getContract(t.db, 'market')) as CPMMMultiContract
+  const marketNow = async () => (await getContract(t.db, 'market')) as CPMMMultiContract
   const poolNow = async () => (await marketNow()).subsidyPool
   const isResolvedNow = async () => !!(await marketNow()).isResolved
-  const answerNow = async (id: string) =>
-    (await marketNow()).answers.find((a) => a.id === id)!
+  const answerNow = async (id: string) => (await marketNow()).answers.find((a) => a.id === id)!
   const pendingOf = async (id: string) => (await answerNow(id)).subsidyPool
 
   // Resolutions and unresolves a millisecond apart would share a payout time.
   const tick = () => new Promise((resolve) => setTimeout(resolve, 5))
 
   // A provision, as the payouts read them.
-  const provide = (
-    provision: Omit<LiquidityProvision, 'id' | 'userId' | 'contractId'>
-  ) => {
+  const provide = (provision: Omit<LiquidityProvision, 'id' | 'userId' | 'contractId'>) => {
     const id = `provision-${provisions++}`
     t.insert('contract_liquidity', {
       contract_id: 'market',
@@ -230,29 +214,20 @@ describeSqlite('unresolving a market', () => {
       where id = '${answerId}'`
     )
 
-  const resolveWith = async (
-    params: Parameters<typeof resolveMarketHelper>[3]
-  ) => {
+  const resolveWith = async (params: Parameters<typeof resolveMarketHelper>[3]) => {
     const before = paid()
     const market = (await marketNow()) as unknown as MarketContract
     await t.run(() => resolveMarketHelper(market, creator, creator, params))
     return paid() - before
   }
 
-  const resolve = async (
-    answerId: string,
-    outcome: 'YES' | 'NO' | 'CANCEL'
-  ) => {
+  const resolve = async (answerId: string, outcome: 'YES' | 'NO' | 'CANCEL') => {
     await tick()
     return resolveWith({ outcome, answerId })
   }
 
   // A resolution at a given millisecond on the resolver's clock.
-  const resolveAt = async (
-    answerId: string,
-    outcome: 'YES' | 'NO' | 'CANCEL',
-    time: number
-  ) => {
+  const resolveAt = async (answerId: string, outcome: 'YES' | 'NO' | 'CANCEL', time: number) => {
     await tick()
     const now = vi.spyOn(Date, 'now').mockReturnValue(time)
     try {
@@ -707,9 +682,9 @@ describeSqlite('unresolving a market', () => {
       })
 
       await expectRefused(unresolve('X'), 400)
-      expect(
-        query(`select resolution, resolution_time from answers where id = 'X'`)
-      ).toEqual([{ resolution: 'YES', resolution_time: resolvedAt }])
+      expect(query(`select resolution, resolution_time from answers where id = 'X'`)).toEqual([
+        { resolution: 'YES', resolution_time: resolvedAt },
+      ])
     })
 
     it('an answer that does not exist', async () => {
@@ -777,9 +752,7 @@ describeSqlite('unresolving a market', () => {
       await resolve('A', 'YES')
       expect(keys()).toEqual([expect.stringMatching(/^resolution:A:\d+$/)])
       await unresolve('A')
-      expect(keys()).toEqual([
-        expect.stringMatching(/^undone:\d+:resolution:A:\d+$/),
-      ])
+      expect(keys()).toEqual([expect.stringMatching(/^undone:\d+:resolution:A:\d+$/)])
     })
 
     // The second resolution finds less pending subsidy than the first did.
@@ -830,11 +803,7 @@ describeSqlite('unresolving a market', () => {
     beforeEach(() => {
       exec(`delete from answers; delete from contract_liquidity;
         delete from contracts`)
-      const {
-        answers: _answers,
-        shouldAnswersSumToOne: _s,
-        ...base
-      } = independent
+      const { answers: _answers, shouldAnswersSumToOne: _s, ...base } = independent
       t.insert('contracts', {
         id: 'market',
         data: {

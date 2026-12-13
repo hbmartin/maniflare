@@ -1,22 +1,13 @@
 import clsx from 'clsx'
 import { DisplayUser } from 'common/api/user-types'
 import { Bet, fill } from 'common/bet'
-import {
-  Contract,
-  isBinaryMulti,
-  isMultiCpmm,
-  MarketContract,
-} from 'common/contract'
+import { Contract, isBinaryMulti, isMultiCpmm, MarketContract } from 'common/contract'
 import { versusSide, versusSideOutcome, versusSideProb } from 'common/versus'
 import { getBetSharePrice } from 'common/share-bet'
 import { TRADE_TERM } from 'common/envs/constants'
 import { getFormattedMappedValue } from 'common/pseudo-numeric'
 import { BETTOR } from 'common/user'
-import {
-  formatMoneyWithDecimals,
-  formatOutcomeLabel,
-  formatPercent,
-} from 'common/util/format'
+import { formatMoneyWithDecimals, formatOutcomeLabel, formatPercent } from 'common/util/format'
 import { floatingEqual } from 'common/util/math'
 import dayjs from 'dayjs'
 import { sumBy, uniq } from 'lodash'
@@ -28,11 +19,7 @@ import { Row } from 'web/components/layout/row'
 import { MultipleOrSingleAvatars } from 'web/components/multiple-or-single-avatars'
 import { OutcomeLabel } from 'web/components/outcome-label'
 import { RelativeTimestamp } from 'web/components/relative-timestamp'
-import {
-  Avatar,
-  AvatarSizeType,
-  EmptyAvatar,
-} from 'web/components/widgets/avatar'
+import { Avatar, AvatarSizeType, EmptyAvatar } from 'web/components/widgets/avatar'
 import { Tooltip } from 'web/components/widgets/tooltip'
 import { UserLink } from 'web/components/widgets/user-link'
 import { useUser } from 'web/hooks/use-user'
@@ -42,7 +29,7 @@ import { api } from 'web/lib/api/api'
 import { track } from 'web/lib/service/analytics'
 import { MoneyDisplay } from '../bet/money-display'
 import { ShareBetModal } from '../bet/share-bet'
-import { getPseudonym } from '../charts/contract/choice'
+import { getPseudonym } from 'web/components/charts/contract/answer-colors'
 import { UserHovercard } from '../user/user-hovercard'
 import { InfoTooltip } from '../widgets/info-tooltip'
 
@@ -70,9 +57,7 @@ function BetTooltipContent(props: { bet: Bet; contract: MarketContract }) {
   const amountLabel = isAmountSale ? `${amountLabelBase} sold` : amountLabelBase
 
   // Get bet IDs from fills that matched against user bets, sorted most recent first
-  const sortedFills = [...(bet.fills ?? [])].sort(
-    (a, b) => b.timestamp - a.timestamp
-  )
+  const sortedFills = [...(bet.fills ?? [])].sort((a, b) => b.timestamp - a.timestamp)
   const fillsToShow = sortedFills.slice(0, MAX_FILLS_TO_SHOW)
   const matchedBetIds = fillsToShow
     .map((f) => f.matchedBetId)
@@ -109,22 +94,19 @@ function BetTooltipContent(props: { bet: Bet; contract: MarketContract }) {
     const fillNumber = totalFills - displayIndex
     const fillDate = dayjs(f.timestamp)
     const isToday = fillDate.isSame(dayjs(), 'day')
-    const fillTime = isToday
-      ? fillDate.format('h:mm:ss A')
-      : fillDate.format('MMM D, h:mm:ss A')
+    const fillTime = isToday ? fillDate.format('h:mm:ss A') : fillDate.format('MMM D, h:mm:ss A')
     const bettor = f.matchedBetId ? bettorsByBetId[f.matchedBetId] : null
     const matchInfo = bettor
       ? `@${bettor.username}`
       : f.matchedBetId
-      ? loading
-        ? '...'
-        : 'user'
-      : 'pool'
+        ? loading
+          ? '...'
+          : 'user'
+        : 'pool'
 
     return (
       <div key={displayIndex} className="ml-2">
-        {fillNumber}. {formatAmount(Math.abs(f.amount))} @ {fillTime} (
-        {matchInfo})
+        {fillNumber}. {formatAmount(Math.abs(f.amount))} @ {fillTime} ({matchInfo})
       </div>
     )
   }
@@ -147,12 +129,9 @@ function BetTooltipContent(props: { bet: Bet; contract: MarketContract }) {
       <div>
         {amountLabel}: {formatAmount(Math.abs(bet.amount))}
       </div>
-      {bet.limitProb !== undefined && (
-        <div>Limit: {formatPercent(bet.limitProb)}</div>
-      )}
+      {bet.limitProb !== undefined && <div>Limit: {formatPercent(bet.limitProb)}</div>}
       <div>
-        {isLimitOrder ? 'Shares filled' : 'Shares'}:{' '}
-        {Math.abs(bet.shares).toFixed(2)}
+        {isLimitOrder ? 'Shares filled' : 'Shares'}: {Math.abs(bet.shares).toFixed(2)}
       </div>
       <div>Time: {dayjs(bet.createdTime).format('MMM D, YYYY h:mm:ss A')}</div>
 
@@ -161,9 +140,7 @@ function BetTooltipContent(props: { bet: Bet; contract: MarketContract }) {
           <div>Fills: {bet.fills.length}</div>
           {fillsToShow.map((fill, i) => renderFillLine(fill, i))}
           {bet.fills.length > MAX_FILLS_TO_SHOW && (
-            <div className="ml-2">
-              ... and {bet.fills.length - MAX_FILLS_TO_SHOW} more
-            </div>
+            <div className="ml-2">... and {bet.fills.length - MAX_FILLS_TO_SHOW} more</div>
           )}
         </>
       )}
@@ -189,10 +166,7 @@ function BetUserLink(props: {
 
   return (
     <UserHovercard userId={userId}>
-      <UserLink
-        user={user}
-        className={clsx('text-ink-900 text-sm font-semibold', className)}
-      />
+      <UserLink user={user} className={clsx('text-ink-900 text-sm font-semibold', className)} />
     </UserHovercard>
   )
 }
@@ -201,8 +175,7 @@ const getLimitOrderFillStatus = (bet: Bet) => {
   const filledAmount = Math.abs(bet.amount)
   const orderAmount = Math.abs(bet.orderAmount ?? 0)
   const hasAnyFill = !floatingEqual(filledAmount, 0)
-  const isFullyFilled =
-    bet.isFilled || (!!orderAmount && floatingEqual(filledAmount, orderAmount))
+  const isFullyFilled = bet.isFilled || (!!orderAmount && floatingEqual(filledAmount, orderAmount))
   const isPartiallyFilled = hasAnyFill && !isFullyFilled
   const isExpired = !!bet.expiresAt && bet.expiresAt < Date.now() && !bet.silent
 
@@ -219,9 +192,7 @@ const getLimitOrderFillStatus = (bet: Bet) => {
 }
 
 const getLimitOrderFillVerb = (bet: Bet) =>
-  bet.amount < 0 || (floatingEqual(bet.amount, 0) && (bet.orderAmount ?? 0) < 0)
-    ? 'sold'
-    : 'bought'
+  bet.amount < 0 || (floatingEqual(bet.amount, 0) && (bet.orderAmount ?? 0) < 0) ? 'sold' : 'bought'
 
 const getLimitOrderStatusText = (bet: Bet) => {
   const status = getLimitOrderFillStatus(bet)
@@ -265,8 +236,7 @@ function BetActionText(props: { bet: Bet; contract: Contract }) {
       {isLimitOrder ? (
         limitOrderStatus.hasAnyFill ? (
           <>
-            <span className="text-ink-500">{getLimitOrderFillVerb(bet)}</span>{' '}
-            {money}
+            <span className="text-ink-500">{getLimitOrderFillVerb(bet)}</span> {money}
             {limitOrderStatus.isPartiallyFilled && <> of {orderAmount}</>}{' '}
           </>
         ) : limitOrderStatus.isCancelledOrExpired ? (
@@ -334,9 +304,7 @@ function BetDetailsText(props: { bet: Bet; contract: Contract }) {
           ) : (
             <span className="text-ink-700 font-medium">{toProb}</span>
           )}
-          {statusText && (
-            <span className="text-ink-400 ml-1">· {statusText}</span>
-          )}
+          {statusText && <span className="text-ink-400 ml-1">· {statusText}</span>}
         </>
       ) : fromProb === toProb ? (
         <span className="text-ink-700 font-medium">{fromProb}</span>
@@ -392,117 +360,83 @@ export const FeedBet = memo(function FeedBet(props: {
           )}
           <Col className="min-w-0 flex-1 gap-0.5">
             <Row className="flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-              {showUser && (
-                <BetUserLink userId={userId} user={user} className="shrink-0" />
-              )}
-              <Tooltip
-                text={<BetTooltipContent bet={bet} contract={contract} />}
-                placement="top"
-              >
+              {showUser && <BetUserLink userId={userId} user={user} className="shrink-0" />}
+              <Tooltip text={<BetTooltipContent bet={bet} contract={contract} />} placement="top">
                 <BetActionText bet={bet} contract={contract} />
               </Tooltip>
             </Row>
             <Row className="text-ink-500 flex-wrap items-center gap-x-2 text-xs">
               <BetDetailsText bet={bet} contract={contract} />
-              <RelativeTimestamp
-                time={createdTime}
-                shortened={true}
-                className="text-ink-400"
-              />
+              <RelativeTimestamp time={createdTime} shortened={true} className="text-ink-400" />
             </Row>
           </Col>
         </Row>
-        {!hideActions && (
-          <BetActions onReply={onReply} bet={bet} contract={contract} />
-        )}
+        {!hideActions && <BetActions onReply={onReply} bet={bet} contract={contract} />}
       </Row>
     </div>
   )
 })
 
-export const FeedBetWithGraphAction = memo(
-  function FeedBetWithGraphAction(props: {
-    contract: MarketContract
-    bet: Bet
-    avatarSize?: AvatarSizeType
-    className?: string
-    onReply?: (bet: Bet) => void
-    setGraphUser: (user: DisplayUser | undefined) => void
-    setHideGraph?: (hide: boolean) => void
-  }) {
-    const {
-      contract,
-      bet,
-      avatarSize,
-      className,
-      onReply,
-      setGraphUser,
-      setHideGraph,
-    } = props
-    const { createdTime, userId } = bet
-    const user = useDisplayUserById(userId)
-    const showUser = dayjs(createdTime).isAfter('2022-06-01')
+export const FeedBetWithGraphAction = memo(function FeedBetWithGraphAction(props: {
+  contract: MarketContract
+  bet: Bet
+  avatarSize?: AvatarSizeType
+  className?: string
+  onReply?: (bet: Bet) => void
+  setGraphUser: (user: DisplayUser | undefined) => void
+  setHideGraph?: (hide: boolean) => void
+}) {
+  const { contract, bet, avatarSize, className, onReply, setGraphUser, setHideGraph } = props
+  const { createdTime, userId } = bet
+  const user = useDisplayUserById(userId)
+  const showUser = dayjs(createdTime).isAfter('2022-06-01')
 
-    return (
-      <div
-        className={clsx(
-          'group/trade bg-canvas-0 hover:bg-canvas-50 border-ink-200 w-full rounded-lg border px-3 py-2.5 transition-colors sm:px-4 sm:py-3',
-          className
-        )}
-      >
-        <Row className="items-start justify-between gap-2">
-          <Row className="min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
-            {showUser ? (
-              <UserHovercard userId={userId}>
-                <Avatar
-                  size={avatarSize ?? 'sm'}
-                  avatarUrl={user?.avatarUrl}
-                  username={user?.username}
-                  className="mt-0.5 shrink-0"
-                />
-              </UserHovercard>
-            ) : (
-              <EmptyAvatar className="mt-0.5 shrink-0" size={8} />
-            )}
-            <Col className="min-w-0 flex-1 gap-0.5">
-              <Row className="flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                {showUser && (
-                  <BetUserLink
-                    userId={userId}
-                    user={user}
-                    className="shrink-0"
-                  />
-                )}
-                <Tooltip
-                  text={<BetTooltipContent bet={bet} contract={contract} />}
-                  placement="top"
-                >
-                  <BetActionText bet={bet} contract={contract} />
-                </Tooltip>
-              </Row>
-              <Row className="text-ink-500 flex-wrap items-center gap-x-2 text-xs">
-                <BetDetailsText bet={bet} contract={contract} />
-                <RelativeTimestamp
-                  time={createdTime}
-                  shortened={true}
-                  className="text-ink-400"
-                />
-              </Row>
-            </Col>
-          </Row>
-          <BetActionsWithGraph
-            onReply={onReply}
-            bet={bet}
-            contract={contract}
-            user={user}
-            setGraphUser={setGraphUser}
-            setHideGraph={setHideGraph}
-          />
+  return (
+    <div
+      className={clsx(
+        'group/trade bg-canvas-0 hover:bg-canvas-50 border-ink-200 w-full rounded-lg border px-3 py-2.5 transition-colors sm:px-4 sm:py-3',
+        className
+      )}
+    >
+      <Row className="items-start justify-between gap-2">
+        <Row className="min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
+          {showUser ? (
+            <UserHovercard userId={userId}>
+              <Avatar
+                size={avatarSize ?? 'sm'}
+                avatarUrl={user?.avatarUrl}
+                username={user?.username}
+                className="mt-0.5 shrink-0"
+              />
+            </UserHovercard>
+          ) : (
+            <EmptyAvatar className="mt-0.5 shrink-0" size={8} />
+          )}
+          <Col className="min-w-0 flex-1 gap-0.5">
+            <Row className="flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+              {showUser && <BetUserLink userId={userId} user={user} className="shrink-0" />}
+              <Tooltip text={<BetTooltipContent bet={bet} contract={contract} />} placement="top">
+                <BetActionText bet={bet} contract={contract} />
+              </Tooltip>
+            </Row>
+            <Row className="text-ink-500 flex-wrap items-center gap-x-2 text-xs">
+              <BetDetailsText bet={bet} contract={contract} />
+              <RelativeTimestamp time={createdTime} shortened={true} className="text-ink-400" />
+            </Row>
+          </Col>
         </Row>
-      </div>
-    )
-  }
-)
+        <BetActionsWithGraph
+          onReply={onReply}
+          bet={bet}
+          contract={contract}
+          user={user}
+          setGraphUser={setGraphUser}
+          setHideGraph={setHideGraph}
+        />
+      </Row>
+    </div>
+  )
+})
 
 export const FeedReplyBet = memo(function FeedReplyBet(props: {
   contract: MarketContract
@@ -545,26 +479,17 @@ export const FeedReplyBet = memo(function FeedReplyBet(props: {
           <Modal open={showBets} setOpen={setShowBets}>
             <Col className={MODAL_CLASS}>
               {bets.map((bet) => (
-                <FeedBet
-                  key={bet.id + 'modal-bet'}
-                  contract={contract}
-                  bet={bet}
-                />
+                <FeedBet key={bet.id + 'modal-bet'} contract={contract} bet={bet} />
               ))}
             </Col>
           </Modal>
         )}
         <Row
-          className={clsx(
-            className,
-            'w-full items-start gap-2 rounded-r-lg rounded-bl-lg  p-1'
-          )}
+          className={clsx(className, 'w-full items-start gap-2 rounded-r-lg rounded-bl-lg  p-1')}
         >
           {bets.length === 1 ? (
             <>
-              {showUser && (
-                <BetUserLink userId={bets[0].userId} user={users?.[0]} />
-              )}
+              {showUser && <BetUserLink userId={bets[0].userId} user={users?.[0]} />}
               <Tooltip
                 text={<BetTooltipContent bet={bets[0]} contract={contract} />}
                 placement="top"
@@ -587,7 +512,7 @@ export const FeedReplyBet = memo(function FeedReplyBet(props: {
   )
 })
 
-export function BetStatusesText(props: {
+function BetStatusesText(props: {
   contract: Contract
   bets: Bet[]
   className?: string
@@ -632,7 +557,7 @@ export function BetStatusesText(props: {
   )
 }
 
-export function BetStatusText(props: {
+function BetStatusText(props: {
   contract: Contract
   bet: Bet
   hideUser?: boolean
@@ -733,9 +658,7 @@ export function BetStatusText(props: {
             contract={contract}
             truncate="short"
           />{' '}
-          {fromProb === toProb
-            ? `at ${fromProb}`
-            : `from ${fromProb} to ${toProb}`}
+          {fromProb === toProb ? `at ${fromProb}` : `from ${fromProb} to ${toProb}`}
         </>
       )}{' '}
       {isApi && <InfoTooltip text="Placed via the API">🤖</InfoTooltip>}
@@ -744,11 +667,7 @@ export function BetStatusText(props: {
   )
 }
 
-function BetActions(props: {
-  onReply?: (bet: Bet) => void
-  bet: Bet
-  contract: MarketContract
-}) {
+function BetActions(props: { onReply?: (bet: Bet) => void; bet: Bet; contract: MarketContract }) {
   const { onReply, bet, contract } = props
   const [isSharing, setIsSharing] = useState(false)
   const bettor = useDisplayUserById(bet.userId)
@@ -827,14 +746,7 @@ function BetActionsWithGraph(props: {
   setGraphUser: (user: DisplayUser | undefined) => void
   setHideGraph?: (hide: boolean) => void
 }) {
-  const {
-    onReply,
-    bet,
-    contract,
-    user: bettor,
-    setGraphUser,
-    setHideGraph,
-  } = props
+  const { onReply, bet, contract, user: bettor, setGraphUser, setHideGraph } = props
   const [isSharing, setIsSharing] = useState(false)
 
   const handleGraphTrades = () => {

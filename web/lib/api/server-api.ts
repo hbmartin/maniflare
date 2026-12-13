@@ -33,7 +33,7 @@ const apiOrigin = () => process.env.API_ORIGIN ?? 'http://localhost:8787'
 class ServerApiTransportError extends Error {}
 
 /** Calls the API as the User of the request being rendered. */
-export function serverApi(ctx: GetServerSidePropsContext): ApiCaller {
+function serverApi(ctx: GetServerSidePropsContext): ApiCaller {
   return async (path, params) => {
     const { method } = API[path as APIPath]
     const { url, rest } = formatApiCall(path, params)

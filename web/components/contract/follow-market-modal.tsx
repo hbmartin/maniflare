@@ -18,10 +18,9 @@ export const FollowMarketModal = (props: {
         <Col className={'gap-2'}>
           <span className={'text-primary-700'}>• What is following?</span>
           <span className={'ml-2'}>
-            Following a question means you'll receive a notification when it
-            moves by more than 10% or resolves. You automatically start
-            following a question if you comment on it, {TRADE_TERM} on it, or
-            click the follow button.
+            Following a question means you'll receive a notification when it moves by more than 10%
+            or resolves. You automatically start following a question if you comment on it,{' '}
+            {TRADE_TERM} on it, or click the follow button.
           </span>
         </Col>
       </Col>

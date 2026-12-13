@@ -6,7 +6,7 @@ import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { useSaveScroll } from 'web/hooks/use-save-scroll'
 import { useUser } from 'web/hooks/use-user'
 
-export function ExploreContent(props: { render: boolean }) {
+function ExploreContent(props: { render: boolean }) {
   const { render } = props
   const user = useUser()
   useSaveScroll('explore')

@@ -3,10 +3,7 @@ import clsx from 'clsx'
 import { BsDroplet, BsDropletFill, BsDropletHalf } from 'react-icons/bs'
 
 import { Contract, isMultiCpmm } from 'common/contract'
-import {
-  getTierIndexFromLiquidity,
-  getTierIndexFromLiquidityAndAnswers,
-} from 'common/tier'
+import { getTierIndexFromLiquidity, getTierIndexFromLiquidityAndAnswers } from 'common/tier'
 import { formatWithToken } from 'common/util/format'
 import { Tooltip } from '../widgets/tooltip'
 
@@ -20,13 +17,9 @@ export function LiquidityTooltip(props: {
   const { mechanism } = contract
 
   const hasAnswers = isMultiCpmm(contract)
-  const totalLiquidity =
-    'totalLiquidity' in contract ? contract.totalLiquidity : 0
+  const totalLiquidity = 'totalLiquidity' in contract ? contract.totalLiquidity : 0
   const liquidityTier = hasAnswers
-    ? getTierIndexFromLiquidityAndAnswers(
-        totalLiquidity,
-        contract.answers.length
-      ) - 1
+    ? getTierIndexFromLiquidityAndAnswers(totalLiquidity, contract.answers.length) - 1
     : getTierIndexFromLiquidity(totalLiquidity)
   if (!isMultiCpmm(contract) && mechanism !== 'cpmm-1') return <></>
   const amount = totalLiquidity

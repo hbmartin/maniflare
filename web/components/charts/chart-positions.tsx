@@ -7,10 +7,7 @@ import { useEvent } from 'client-common/hooks/use-event'
 import { Answer } from 'common/answer'
 import { ChartPosition } from 'common/chart-position'
 import { formatWithToken } from 'common/util/format'
-import {
-  ControlledCarousel,
-  useCarousel,
-} from 'web/components/widgets/carousel'
+import { ControlledCarousel, useCarousel } from 'web/components/widgets/carousel'
 import { useIsClient } from 'web/hooks/use-is-client'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
@@ -24,8 +21,7 @@ export const ChartPositionsCarousel = (props: {
 }) => {
   const { positions, hoveredPosition, setHoveredPosition, answers } = props
   const [carouselRef, setCarouselRef] = useState<HTMLDivElement | null>(null)
-  const { onScroll, scrollLeft, scrollRight, atFront, atBack } =
-    useCarousel(carouselRef)
+  const { onScroll, scrollLeft, scrollRight, atFront, atBack } = useCarousel(carouselRef)
 
   if (positions.length === 0) return null
 
@@ -119,18 +115,13 @@ const ChartPositionCard = (props: {
             amount: Math.abs(amount),
             token: 'M$',
           })}{' '}
-          <span
-            className={outcome === 'YES' ? 'text-green-500' : 'text-red-500'}
-          >
+          <span className={outcome === 'YES' ? 'text-green-500' : 'text-red-500'}>
             {outcome === 'YES' ? 'Yes' : 'No'}
           </span>
         </span>
       </Row>
       {answer && (
-        <span
-          className={'mt-1 truncate text-xs'}
-          style={{ color: position.color }}
-        >
+        <span className={'mt-1 truncate text-xs'} style={{ color: position.color }}>
           {answer.text}
         </span>
       )}

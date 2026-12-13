@@ -1,19 +1,10 @@
-import {
-  Menu,
-  MenuButton,
-  MenuItem,
-  MenuItems,
-  type MenuItemsProps,
-} from '@headlessui/react'
+import { Menu, MenuButton, MenuItem, MenuItems, type MenuItemsProps } from '@headlessui/react'
 import { DotsHorizontalIcon } from '@heroicons/react/solid'
 import clsx from 'clsx'
 import Link from 'next/link'
 import { Fragment, ReactNode } from 'react'
 import { AnimationOrNothing } from './customizeable-dropdown'
-import {
-  MOD_ACTION_TEXT_CLASS,
-  ModActionBadge,
-} from 'web/components/moderation/mod-action'
+import { MOD_ACTION_TEXT_CLASS, ModActionBadge } from 'web/components/moderation/mod-action'
 
 type AnchorProps = NonNullable<MenuItemsProps['anchor']>
 
@@ -63,17 +54,11 @@ export default function DropdownMenu(props: {
     withinOverflowContainer,
   } = props
   return (
-    <Menu
-      as="div"
-      className={clsx('relative inline-block text-left', className)}
-    >
+    <Menu as="div" className={clsx('relative inline-block text-left', className)}>
       {({ open, close }) => (
         <>
           <MenuButton
-            className={clsx(
-              'text-ink-500 hover:text-ink-800 flex items-center',
-              buttonClass
-            )}
+            className={clsx('text-ink-500 hover:text-ink-800 flex items-center', buttonClass)}
             disabled={buttonDisabled}
           >
             <span className="sr-only">Open options</span>
@@ -130,13 +115,13 @@ export default function DropdownMenu(props: {
                           selectedItemName && item.name === selectedItemName
                             ? 'bg-primary-100'
                             : item.modAction || item.adminAction
-                            ? 'data-[focus]:bg-ink-100'
-                            : 'data-[focus]:bg-ink-100 data-[focus]:text-ink-900',
+                              ? 'data-[focus]:bg-ink-100'
+                              : 'data-[focus]:bg-ink-100 data-[focus]:text-ink-900',
                           !(item.modAction || item.adminAction)
                             ? 'text-ink-700'
                             : item.destructive
-                            ? 'text-scarlet-600'
-                            : MOD_ACTION_TEXT_CLASS,
+                              ? 'text-scarlet-600'
+                              : MOD_ACTION_TEXT_CLASS,
                           'flex w-full items-center gap-2 px-4 py-2 text-left text-sm',
                           item.className
                         )}
@@ -144,10 +129,7 @@ export default function DropdownMenu(props: {
                         {item.icon && <div className="w-5">{item.icon}</div>}
                         {item.buttonContent ?? item.name}
                         {(item.modAction || item.adminAction) && (
-                          <ModActionBadge
-                            admin={item.adminAction}
-                            className="ml-auto"
-                          />
+                          <ModActionBadge admin={item.adminAction} className="ml-auto" />
                         )}
                       </button>
                     )}

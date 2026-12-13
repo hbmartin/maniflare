@@ -22,25 +22,17 @@ export function AdminNominations(props: {
     [(n) => (n.decidedTime ? 1 : 0), 'createdTime'],
     ['asc', 'desc']
   )
-  if (!sorted.length)
-    return <p className="text-ink-500 py-4">No nominations yet.</p>
+  if (!sorted.length) return <p className="text-ink-500 py-4">No nominations yet.</p>
   return (
     <Col className="divide-ink-200 divide-y">
       {sorted.map((nomination) => (
-        <NominationRow
-          key={nomination.id}
-          nomination={nomination}
-          onChange={onChange}
-        />
+        <NominationRow key={nomination.id} nomination={nomination} onChange={onChange} />
       ))}
     </Col>
   )
 }
 
-function NominationRow(props: {
-  nomination: InvitationNomination
-  onChange: () => void
-}) {
+function NominationRow(props: { nomination: InvitationNomination; onChange: () => void }) {
   const { nomination, onChange } = props
   const status = nominationStatus(nomination)
   const { busy, message, act } = useRowAction(onChange)
@@ -58,8 +50,7 @@ function NominationRow(props: {
       <Col className="grow">
         <span className="text-ink-900">{nomination.email}</span>
         <span className="text-ink-500 text-xs">
-          {status} ·{' '}
-          <MadeBy userId={nomination.nominatedById} verb="nominated" />
+          {status} · <MadeBy userId={nomination.nominatedById} verb="nominated" />
         </span>
         {message && (
           <span role="status" className="text-ink-600 text-xs">
@@ -77,12 +68,7 @@ function NominationRow(props: {
           >
             Approve
           </Button>
-          <Button
-            size="xs"
-            color="red-outline"
-            disabled={busy}
-            onClick={() => decide('declined')}
-          >
+          <Button size="xs" color="red-outline" disabled={busy} onClick={() => decide('declined')}>
             Decline
           </Button>
         </>

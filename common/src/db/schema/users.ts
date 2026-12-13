@@ -42,9 +42,7 @@ export const users = sqliteTable(
 export const deactivationCleanup = sqliteTable('deactivation_cleanup', {
   userId: text('user_id').primaryKey(),
   cutoff: integer('cutoff').notNull(),
-  sessionTokens: text('session_tokens', { mode: 'json' })
-    .$type<string[]>()
-    .notNull(),
+  sessionTokens: text('session_tokens', { mode: 'json' }).$type<string[]>().notNull(),
 })
 
 export const privateUsers = sqliteTable('private_users', {

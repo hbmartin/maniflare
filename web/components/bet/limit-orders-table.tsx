@@ -19,14 +19,15 @@ import { OrderTable } from './order-book'
 import { OutcomeLabel } from '../outcome-label'
 import { RelativeTimestamp } from '../relative-timestamp'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
-import { BetFilter, LoadingMetricRow } from './user-bets-table'
+import type { BetFilter } from './user-bets-table'
+import { LoadingMetricRow } from 'web/components/bet/loading-metric-row'
 import LimitOrderPanel from './limit-order-panel'
 import {
   useUserOrderUpdates,
   useUnfilledBetsAndBalanceByUserId,
 } from 'client-common/hooks/use-bets'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
-import { ChoicesToggleGroup } from '../widgets/choices-toggle-group'
+
 import { Row } from '../layout/row'
 import { PencilIcon } from '@heroicons/react/solid'
 import { useLiveContract } from 'web/hooks/use-contract'
@@ -34,12 +35,7 @@ import { useNowAtDeadlines } from 'web/hooks/use-now-at-deadlines'
 import { linkClass } from '../widgets/site-link'
 import { DocumentDuplicateIcon } from '@heroicons/react/outline'
 
-type LimitOrderSort =
-  | 'createTime'
-  | 'expiryTime'
-  | 'updateTime'
-  | 'remainingAmount'
-  | 'priceDiff'
+type LimitOrderSort = 'createTime' | 'expiryTime' | 'updateTime' | 'remainingAmount' | 'priceDiff'
 
 // Removed DismissedOrder type since we're removing dismiss functionality
 type DetailedBet = LimitBet & {
@@ -56,11 +52,9 @@ const FILTERS: Record<BetFilter, (b: DetailedBet, now: number) => boolean> = {
   resolved: (b) =>
     !!b.contract.resolutionTime ||
     !!(
-      isMultiCpmm(b.contract) &&
-      b.contract.answers.find((a) => a.id === b.answerId)?.resolutionTime
+      isMultiCpmm(b.contract) && b.contract.answers.find((a) => a.id === b.answerId)?.resolutionTime
     ),
-  closed: (b, now) =>
-    !FILTERS.resolved(b, now) && (b.contract.closeTime ?? Infinity) <= now,
+  closed: (b, now) => !FILTERS.resolved(b, now) && (b.contract.closeTime ?? Infinity) <= now,
   open: (b, now) => !(FILTERS.closed(b, now) || FILTERS.resolved(b, now)),
   all: () => true,
   sold: () => true,
@@ -104,16 +98,13 @@ export function LimitOrdersTable(props: {
     filter,
   } = props
 
-  const { data, loading } = useAPIGetter(
-    'get-user-limit-orders-with-contracts',
-    {
-      userId: user.id,
-      count: 5000,
-      includeExpired,
-      includeFilled,
-      includeCancelled,
-    }
-  )
+  const { data, loading } = useAPIGetter('get-user-limit-orders-with-contracts', {
+    userId: user.id,
+    count: 5000,
+    includeExpired,
+    includeFilled,
+    includeCancelled,
+  })
   const [limitUpdates, setLimitUpdates] = useState<LimitBet[]>([])
   useUserOrderUpdates(user.id, setLimitUpdates, true, isYourBets)
   const allLimitBets = useMemo(
@@ -159,10 +150,9 @@ export function LimitOrdersTable(props: {
   // doesn't keep offering an expired order, or an Open view a closed market.
   const deadlines = useMemo(
     () =>
-      [
-        ...allLimitBets.map((b) => b.expiresAt),
-        ...contracts.map((c) => c.closeTime),
-      ].filter(isNumber),
+      [...allLimitBets.map((b) => b.expiresAt), ...contracts.map((c) => c.closeTime)].filter(
+        isNumber
+      ),
     [allLimitBets, contracts]
   )
   const now = useNowAtDeadlines(deadlines)
@@ -185,10 +175,7 @@ export function LimitOrdersTable(props: {
         if (!contract) return null
 
         // Calculate remaining amount
-        const filledAmount = bet.fills.reduce(
-          (sum, fill) => sum + fill.amount,
-          0
-        )
+        const filledAmount = bet.fills.reduce((sum, fill) => sum + fill.amount, 0)
         const remainingAmount = bet.orderAmount - filledAmount
 
         const prob = currentProb({ ...bet, contract })
@@ -217,8 +204,7 @@ export function LimitOrdersTable(props: {
         FILTERS[filter](b, now) &&
         b.isExpired === includeExpired &&
         !!b.isFilled === includeFilled &&
-        ((includeExpired && !includeCancelled) ||
-          !!b.isCancelled === includeCancelled)
+        ((includeExpired && !includeCancelled) || !!b.isCancelled === includeCancelled)
     )
 
     // Filter by search query
@@ -229,10 +215,8 @@ export function LimitOrdersTable(props: {
         // Search in contract question
         if (contract.question.toLowerCase().includes(lowerQuery)) return true
         // Search in creator name/username
-        if (contract.creatorName?.toLowerCase().includes(lowerQuery))
-          return true
-        if (contract.creatorUsername?.toLowerCase().includes(lowerQuery))
-          return true
+        if (contract.creatorName?.toLowerCase().includes(lowerQuery)) return true
+        if (contract.creatorUsername?.toLowerCase().includes(lowerQuery)) return true
         // Search in outcome/answer
         // Search in answer text for multiple choice
         if (bet.answerId && 'answers' in contract) {
@@ -244,15 +228,7 @@ export function LimitOrdersTable(props: {
     }
 
     return filtered
-  }, [
-    betWithDetails,
-    query,
-    filter,
-    now,
-    includeExpired,
-    includeFilled,
-    includeCancelled,
-  ])
+  }, [betWithDetails, query, filter, now, includeExpired, includeFilled, includeCancelled])
 
   // Apply sorting
   const sortedBets = useMemo(() => {
@@ -279,8 +255,7 @@ export function LimitOrdersTable(props: {
   }, [filteredByQueryAndExpiredBets, sort])
   const [showLimitModal, setShowLimitModal] = useState<LimitBet | null>(null)
   const [contractModalId, setContractModalId] = useState<string | null>(null)
-  const openContractModal = (contractId: string) =>
-    setContractModalId(contractId)
+  const openContractModal = (contractId: string) => setContractModalId(contractId)
   const closeContractModal = () => setContractModalId(null)
   if (loading) {
     return (
@@ -361,8 +336,7 @@ export function LimitOrdersTable(props: {
 
       {sortedBets.map((bet) => {
         const contract = bet.contract
-        const isOpen =
-          !contract.isResolved && (contract.closeTime ?? Infinity) > now
+        const isOpen = !contract.isResolved && (contract.closeTime ?? Infinity) > now
         const isFilledOrCancelled = bet.isFilled || bet.isCancelled
         const isExpired = bet.isExpired
         const prob = getProb(bet, contract)
@@ -378,27 +352,16 @@ export function LimitOrdersTable(props: {
             >
               <Link
                 href={contractPath(contract)}
-                className={clsx(
-                  linkClass,
-                  'line-clamp-2 flex items-center pr-2 sm:pr-1'
-                )}
+                className={clsx(linkClass, 'line-clamp-2 flex items-center pr-2 sm:pr-1')}
                 onClick={(e) => e.stopPropagation()}
               >
-                <span
-                  className={'text-ink-600 flex min-w-[40px] justify-start'}
-                >
+                <span className={'text-ink-600 flex min-w-[40px] justify-start'}>
                   {formatPercent(prob)}
                 </span>
                 <span className="mr-2 inline-flex items-center">
-                  <Avatar
-                    avatarUrl={contract.creatorAvatarUrl}
-                    size={'2xs'}
-                    className={''}
-                  />
+                  <Avatar avatarUrl={contract.creatorAvatarUrl} size={'2xs'} className={''} />
                 </span>
-                <span className="text-ink-600 line-clamp-1">
-                  {contract.question}
-                </span>
+                <span className="text-ink-600 line-clamp-1">{contract.question}</span>
               </Link>
             </Row>
             <div
@@ -426,11 +389,7 @@ export function LimitOrdersTable(props: {
               <div className="col-span-2 text-right">
                 <Tooltip text={new Date(bet.createdTime).toLocaleString()}>
                   <span>
-                    <RelativeTimestamp
-                      time={bet.createdTime}
-                      shortened
-                      className="text-ink-500"
-                    />
+                    <RelativeTimestamp time={bet.createdTime} shortened className="text-ink-500" />
                   </span>
                 </Tooltip>
               </div>
@@ -477,8 +436,7 @@ export function LimitOrdersTable(props: {
                     bet.isCancelled && 'line-through'
                   )}
                 >
-                  {Math.floor(bet.remainingAmount)}/
-                  {Math.floor(bet.orderAmount)}
+                  {Math.floor(bet.remainingAmount)}/{Math.floor(bet.orderAmount)}
                 </div>
               </div>
 
@@ -565,7 +523,7 @@ export function LimitOrdersTable(props: {
 }
 const getProb = (bet: LimitBet, contract: MarketContract) => {
   const prob = isMultiCpmm(contract)
-    ? contract.answers.find((a) => a.id === bet.answerId)?.prob ?? 0
+    ? (contract.answers.find((a) => a.id === bet.answerId)?.prob ?? 0)
     : contract.prob
   return prob
 }
@@ -581,17 +539,14 @@ const RefreshLimitOrderModal = (props: {
   const contract = useLiveContract(props.contract)
   const answerId = bet.answerId
   const prob = getProb(bet, contract)
-  const { unfilledBets: allUnfilledBets, balanceByUserId } =
-    useUnfilledBetsAndBalanceByUserId(
-      contract.id,
-      (params) => api('bets', params),
-      (params) => api('users/by-id/balance', params),
-      useIsPageVisible
-    )
-
-  const unfilledBetsMatchingAnswer = allUnfilledBets.filter(
-    (b) => b.answerId === answerId
+  const { unfilledBets: allUnfilledBets, balanceByUserId } = useUnfilledBetsAndBalanceByUserId(
+    contract.id,
+    (params) => api('bets', params),
+    (params) => api('users/by-id/balance', params),
+    useIsPageVisible
   )
+
+  const unfilledBetsMatchingAnswer = allUnfilledBets.filter((b) => b.answerId === answerId)
 
   return (
     <Modal open={true} setOpen={onClose}>
@@ -620,26 +575,5 @@ const RefreshLimitOrderModal = (props: {
         />
       </div>
     </Modal>
-  )
-}
-
-// A small component to toggle limit order view in UserBetsTable
-export function LimitOrdersToggle(props: {
-  showLimitOrders: boolean
-  setShowLimitOrders: (show: boolean) => void
-}) {
-  const { showLimitOrders, setShowLimitOrders } = props
-
-  return (
-    <Col>
-      <ChoicesToggleGroup
-        currentChoice={showLimitOrders ? 'Orders' : 'Bets'}
-        choicesMap={{
-          Bets: 'Bets',
-          Orders: 'Orders',
-        }}
-        setChoice={(choice) => setShowLimitOrders(choice === 'Orders')}
-      />
-    </Col>
   )
 }

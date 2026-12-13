@@ -1,0 +1,13 @@
+/.github/CODEOWNERS @hbmartin
+/.github/workflows/ @hbmartin
+/AGENTS.md @hbmartin
+.eslintrc* @hbmartin
+/.fallowrc* @hbmartin
+/.oxfmtrc* @hbmartin
+/scripts/*lint* @hbmartin
+/scripts/check-* @hbmartin
+/scripts/*architecture* @hbmartin
+/scripts/*coordination* @hbmartin
+/scripts/*verif* @hbmartin
+/scripts/rehearse-d1-upgrade.mjs @hbmartin
+/scripts/source-graph.mjs @hbmartin

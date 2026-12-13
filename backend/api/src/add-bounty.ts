@@ -5,8 +5,9 @@ import { type APIHandler } from './helpers/endpoint'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
 
-export const addBounty: APIHandler<'market/:contractId/add-bounty'> =
-  onlyUsersWhoCanPerformAction('trade', async (props, auth) => {
+export const addBounty: APIHandler<'market/:contractId/add-bounty'> = onlyUsersWhoCanPerformAction(
+  'trade',
+  async (props, auth) => {
     const { contractId, amount } = props
     const pg = createSupabaseDirectClient()
 
@@ -25,13 +26,9 @@ export const addBounty: APIHandler<'market/:contractId/add-bounty'> =
       continue: async () => {
         const contract = await getContract(pg, contractId)
         if (contract && contract.creatorId !== auth.uid) {
-          await createBountyAddedNotification(
-            contract.creatorId,
-            contract,
-            auth.uid,
-            amount
-          )
+          await createBountyAddedNotification(contract.creatorId, contract, auth.uid, amount)
         }
       },
     }
-  })
+  }
+)

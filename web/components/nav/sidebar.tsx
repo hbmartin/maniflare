@@ -1,10 +1,4 @@
-import {
-  LoginIcon,
-  CogIcon,
-  UserAddIcon,
-  SearchIcon,
-  SparklesIcon,
-} from '@heroicons/react/outline'
+import { LoginIcon, CogIcon, UserAddIcon, SearchIcon, SparklesIcon } from '@heroicons/react/outline'
 import clsx from 'clsx'
 import { usePathname } from 'next/navigation'
 import { IoCompassOutline } from 'react-icons/io5'
@@ -29,22 +23,14 @@ export default function Sidebar(props: {
   const currentPage = usePathname() ?? undefined
   const user = useUser()
 
-  const navOptions = isMobile
-    ? getMobileNav(!!user, showInvites)
-    : getDesktopNav(user, showInvites)
+  const navOptions = isMobile ? getMobileNav(!!user, showInvites) : getDesktopNav(user, showInvites)
 
   const createMarketButton = user && !user.isBannedFromPosting && (
-    <CreateQuestionButton
-      key="create-market-button"
-      className={'mt-4 w-full'}
-    />
+    <CreateQuestionButton key="create-market-button" className={'mt-4 w-full'} />
   )
 
   return (
-    <nav
-      aria-label="Sidebar"
-      className={clsx('flex h-screen flex-col', className)}
-    >
+    <nav aria-label="Sidebar" className={clsx('flex h-screen flex-col', className)}>
       <ManifoldLogo className="pb-3 pt-6" />
 
       {user && !isMobile && <ProfileSummary user={user} className="mb-3" />}
@@ -85,10 +71,7 @@ const accountNavItem: NavItem = {
   icon: CogIcon,
 }
 
-const getDesktopNav = (
-  user: ReturnType<typeof useUser>,
-  showInvites: boolean
-) => {
+const getDesktopNav = (user: ReturnType<typeof useUser>, showInvites: boolean) => {
   if (user)
     return buildArray<NavItem>(
       { name: 'Browse', href: '/home', icon: SearchIcon },

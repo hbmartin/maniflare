@@ -5,10 +5,7 @@ import assert from 'node:assert/strict'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import {
-  APIRealtimeClient,
-  BroadcastHandler,
-} from 'common/api/websocket-client'
+import { APIRealtimeClient, BroadcastHandler } from 'common/api/websocket-client'
 import { useBrowseRefresh } from './use-browse-refresh'
 
 test('refreshes on entry and return, batches new markets and polls only while visible', () => {
@@ -32,8 +29,7 @@ test('refreshes on entry and return, batches new markets and polls only while vi
     useBrowseRefresh(true, visible, () => refreshes++)
     return null
   }
-  const render = (visible: boolean) =>
-    act(() => root.render(<Probe visible={visible} />))
+  const render = (visible: boolean) => act(() => root.render(<Probe visible={visible} />))
   const tick = (ms: number) => act(() => vi.advanceTimersByTime(ms))
   const marketCreated = () =>
     broadcast?.({ type: 'broadcast', topic: 'global/new-contract', data: {} })

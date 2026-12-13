@@ -20,10 +20,9 @@ export const getLeaderboard: APIHandler<'leaderboard'> = async ({
 
   const whereInGroup =
     groupId &&
-    where(
-      `c.id in (select contract_id from group_contracts where group_id = $<groupId>)`,
-      { groupId }
-    )
+    where(`c.id in (select contract_id from group_contracts where group_id = $<groupId>)`, {
+      groupId,
+    })
   const notBanned = where(`coalesce(u.data ->> '$.isBannedFromPosting', 0) = 0`)
   const ranked = where(`coalesce(c.data ->> '$.isRanked', 1) = 1`)
 
@@ -46,9 +45,7 @@ export const getLeaderboard: APIHandler<'leaderboard'> = async ({
     const query = renderSql(
       from('contracts c'),
       join('users u on u.id = c.creator_id'),
-      select(
-        `c.creator_id as user_id, sum(c.data ->> '$.uniqueBettorCount') as score`
-      ),
+      select(`c.creator_id as user_id, sum(c.data ->> '$.uniqueBettorCount') as score`),
       groupBy('c.creator_id'),
       ranked, // unranked included in portfolio
       notBanned,

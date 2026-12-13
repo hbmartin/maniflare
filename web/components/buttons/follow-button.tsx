@@ -4,10 +4,7 @@ import { track } from 'web/lib/service/analytics'
 import { Button } from './button'
 import clsx from 'clsx'
 
-export function FollowButton(props: {
-  userId: string
-  size?: '2xs' | 'xs' | 'sm'
-}) {
+export function FollowButton(props: { userId: string; size?: '2xs' | 'xs' | 'sm' }) {
   const { userId, size = 'sm' } = props
   const user = useUser()
   const { isFollowing, toggleFollow } = useIsFollowing(user?.id, userId)

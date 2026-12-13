@@ -58,25 +58,14 @@ export function BinaryResolutionOrChance(props: {
             Resolved
             {resolution === 'MKT' && ' as '}
           </div>
-          <BinaryContractOutcomeLabel
-            contract={contract}
-            resolution={resolution}
-          />
+          <BinaryContractOutcomeLabel contract={contract} resolution={resolution} />
         </>
       ) : (
         <>
           <animated.div className={textColor}>
             {spring.to((val) => formatPercent(val))}
           </animated.div>
-          <div
-            className={clsx(
-              textColor,
-              'text-ink-600 text-base',
-              subtextClassName
-            )}
-          >
-            chance
-          </div>
+          <div className={clsx(textColor, 'text-ink-600 text-base', subtextClassName)}>chance</div>
         </>
       )}
     </div>
@@ -115,9 +104,7 @@ export function PseudoNumericResolutionOrExpectation(props: {
       ) : (
         <>
           <Tooltip text={value.toFixed(2)} placement="bottom">
-            <animated.div>
-              {spring.to((val) => formatLargeNumber(val))}
-            </animated.div>
+            <animated.div>{spring.to((val) => formatLargeNumber(val))}</animated.div>
           </Tooltip>
           <div className="text-base">expected</div>
         </>
@@ -190,12 +177,7 @@ export function MultiNumericResolutionOrExpectation(props: {
   const spring = useAnimatedNumber(value)
 
   return (
-    <span
-      className={clsx(
-        'items-baseline text-2xl sm:inline-flex sm:text-3xl',
-        className
-      )}
-    >
+    <span className={clsx('items-baseline text-2xl sm:inline-flex sm:text-3xl', className)}>
       {resolution ? (
         <>
           <div className="mr-2 text-base">Resolved</div>
@@ -203,12 +185,8 @@ export function MultiNumericResolutionOrExpectation(props: {
             <CancelLabel />
           ) : (
             <>
-              <span className="text-sky-600">
-                {!shouldAnswersSumToOne ? '~' : ''}
-              </span>
-              <MultiNumericValueLabel
-                formattedValue={resolvedAnswer?.text ?? formattedValue}
-              />
+              <span className="text-sky-600">{!shouldAnswersSumToOne ? '~' : ''}</span>
+              <MultiNumericValueLabel formattedValue={resolvedAnswer?.text ?? formattedValue} />
             </>
           )}
         </>
@@ -232,30 +210,18 @@ export function MultiDateResolutionOrExpectation(props: {
   const resolvedAnswer = answers.find((a) => a.id === resolution)
   const value = getExpectedDate(contract)
   const localTimezone = getLocalTimezone()
-  const formattedValue = formatExpectedDate(
-    value,
-    contract,
-    true,
-    localTimezone
-  )
+  const formattedValue = formatExpectedDate(value, contract, true, localTimezone)
   const spring = useAnimatedNumber(value)
 
   return (
-    <span
-      className={clsx(
-        'items-baseline text-2xl sm:inline-flex sm:text-3xl',
-        className
-      )}
-    >
+    <span className={clsx('items-baseline text-2xl sm:inline-flex sm:text-3xl', className)}>
       {resolution ? (
         <>
           <div className="mr-2 text-base">Resolved</div>
           {resolution === 'CANCEL' ? (
             <CancelLabel />
           ) : (
-            <MultiNumericValueLabel
-              formattedValue={resolvedAnswer?.text ?? formattedValue}
-            />
+            <MultiNumericValueLabel formattedValue={resolvedAnswer?.text ?? formattedValue} />
           )}
         </>
       ) : display === 'clock' ? (
@@ -265,9 +231,7 @@ export function MultiDateResolutionOrExpectation(props: {
       ) : (
         <Tooltip text={`tz: ${timezone}`} placement="bottom">
           <animated.div className={'mr-2 inline-block'}>
-            {spring.to((val) =>
-              formatExpectedDate(val, contract, true, localTimezone)
-            )}
+            {spring.to((val) => formatExpectedDate(val, contract, true, localTimezone))}
           </animated.div>
         </Tooltip>
       )}
@@ -275,10 +239,7 @@ export function MultiDateResolutionOrExpectation(props: {
   )
 }
 
-export function StonkPrice(props: {
-  contract: StonkContract
-  className?: string
-}) {
+export function StonkPrice(props: { contract: StonkContract; className?: string }) {
   const { contract, className } = props
 
   const value = getMappedValue(contract, getProbability(contract))

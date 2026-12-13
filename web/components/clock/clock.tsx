@@ -9,7 +9,7 @@ import { useIsClient } from 'web/hooks/use-is-client'
 
 dayjs.extend(duration)
 
-export const getTimeUntil = (year: number) => {
+const getTimeUntil = (year: number) => {
   const eventYear = Math.floor(year)
   const eventMonth = Math.round((year - eventYear) * 12)
   const eventDate = new Date(eventYear, eventMonth, 1)
@@ -34,7 +34,7 @@ export const getTimeUntil = (year: number) => {
   }
 }
 
-export const getTimeUntilFromMs = (ms: number) => {
+const getTimeUntilFromMs = (ms: number) => {
   const currentTime = dayjs()
   const eventTime = dayjs(ms)
   const difference = eventTime.diff(currentTime)
@@ -68,8 +68,8 @@ export const Clock = (props: {
     ms !== undefined
       ? getTimeUntilFromMs(ms)
       : year !== undefined
-      ? getTimeUntil(year)
-      : getTimeUntil(0)
+        ? getTimeUntil(year)
+        : getTimeUntil(0)
   )
   const isClient = useIsClient()
   useEffect(() => {
@@ -136,10 +136,7 @@ export const Clock = (props: {
   const colon = (
     <Col className={clsx('h-full justify-center', config.dotGap)}>
       <div style={{ backgroundColor: 'red' }} className={dotClass} />
-      <div
-        style={{ backgroundColor: 'red' }}
-        className={clsx('mb-2 sm:mb-4', dotClass)}
-      />
+      <div style={{ backgroundColor: 'red' }} className={clsx('mb-2 sm:mb-4', dotClass)} />
     </Col>
   )
 

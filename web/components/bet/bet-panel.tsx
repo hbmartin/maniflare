@@ -1,18 +1,10 @@
-import {
-  ChevronDownIcon,
-  LockClosedIcon,
-  LockOpenIcon,
-  XIcon,
-} from '@heroicons/react/outline'
+import { ChevronDownIcon, LockClosedIcon, LockOpenIcon, XIcon } from '@heroicons/react/outline'
 import clsx from 'clsx'
 import { capitalize, uniq } from 'lodash'
 import { useEffect, useId, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
-import {
-  useContractBets,
-  useUnfilledBetsAndBalanceByUserId,
-} from 'client-common/hooks/use-bets'
+import { useContractBets, useUnfilledBetsAndBalanceByUserId } from 'client-common/hooks/use-bets'
 import { useEvent } from 'client-common/hooks/use-event'
 import { getLimitBetReturns, MultiBetProps } from 'client-common/lib/bet'
 import { APIParams } from 'common/api/schema'
@@ -32,10 +24,7 @@ import { TRADE_TERM } from 'common/envs/constants'
 import { CandidateBet } from 'common/new-bet'
 import { getFormattedMappedValue } from 'common/pseudo-numeric'
 import { getStonkDisplayShares, STONK_NO, STONK_YES } from 'common/stonk'
-import {
-  getTierIndexFromLiquidity,
-  getTierIndexFromLiquidityAndAnswers,
-} from 'common/tier'
+import { getTierIndexFromLiquidity, getTierIndexFromLiquidityAndAnswers } from 'common/tier'
 import {
   formatLargeNumber,
   formatMoney,
@@ -60,7 +49,7 @@ import { showsSideProbability, versusSide, versusSideProb } from 'common/versus'
 import { getBetSharePrice } from 'common/share-bet'
 import { Button } from '../buttons/button'
 import { WarningConfirmationButton } from '../buttons/warning-confirmation-button'
-import { getAnswerColor, getPseudonym } from '../charts/contract/choice'
+import { getAnswerColor, getPseudonym } from 'web/components/charts/contract/answer-colors'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { AmountInput, BuyAmountInput } from '../widgets/amount-input'
@@ -69,12 +58,7 @@ import { SliderColor } from '../widgets/slider'
 import { Tooltip } from '../widgets/tooltip'
 import LimitOrderPanel from './limit-order-panel'
 import { MoneyDisplay } from './money-display'
-import {
-  calculateOrderFillParams,
-  OrderBookPanel,
-  OrderClickData,
-  YourOrders,
-} from './order-book'
+import { calculateOrderFillParams, OrderBookPanel, OrderClickData, YourOrders } from './order-book'
 import { ShareBetModal } from './share-bet'
 import { YesNoSelector } from './yes-no-selector'
 import { isNextMarketPromptLocation } from 'common/next-market-prompt'
@@ -131,9 +115,7 @@ export function BuyPanel(
 
   const user = useUser()
   const isCreatorBanned =
-    !!user &&
-    user.id === contract.creatorId &&
-    contract.creatorBannedFromBetting === true
+    !!user && user.id === contract.creatorId && contract.creatorBannedFromBetting === true
   const isPseudoNumeric = contract.outcomeType === 'PSEUDO_NUMERIC'
   const isStonk = contract.outcomeType === 'STONK'
 
@@ -176,9 +158,8 @@ export function BuyPanel(
     <Col>
       {isCreatorBanned ? (
         <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
-          <span className="font-medium">Betting disabled:</span> You have
-          blocked yourself from betting on this market. Contact a moderator if
-          you need this reversed.
+          <span className="font-medium">Betting disabled:</span> You have blocked yourself from
+          betting on this market. Contact a moderator if you need this reversed.
         </div>
       ) : !isPanelBodyVisible ? (
         <Col>
@@ -191,9 +172,7 @@ export function BuyPanel(
               onSelect={(choice) => {
                 onOutcomeChoice(choice)
               }}
-              yesLabel={
-                isPseudoNumeric ? 'HIGHER' : isStonk ? STONK_YES : 'YES'
-              }
+              yesLabel={isPseudoNumeric ? 'HIGHER' : isStonk ? STONK_YES : 'YES'}
               noLabel={isPseudoNumeric ? 'LOWER' : isStonk ? STONK_NO : 'NO'}
               includeWordBet={!isStonk}
             />
@@ -262,24 +241,18 @@ export const BuyPanelBody = (
 
   const user = useUser()
   const isCreatorBanned =
-    !!user &&
-    user.id === contract.creatorId &&
-    contract.creatorBannedFromBetting === true
+    !!user && user.id === contract.creatorId && contract.creatorBannedFromBetting === true
   const liquidityTier =
     'answers' in contract
-      ? getTierIndexFromLiquidityAndAnswers(
-          contract.totalLiquidity,
-          contract.answers.length
-        )
+      ? getTierIndexFromLiquidityAndAnswers(contract.totalLiquidity, contract.answers.length)
       : getTierIndexFromLiquidity(contract.totalLiquidity)
 
-  const { unfilledBets: allUnfilledBets, balanceByUserId } =
-    useUnfilledBetsAndBalanceByUserId(
-      contract.id,
-      (params) => api('bets', params),
-      (params) => api('users/by-id/balance', params),
-      useIsPageVisible
-    )
+  const { unfilledBets: allUnfilledBets, balanceByUserId } = useUnfilledBetsAndBalanceByUserId(
+    contract.id,
+    (params) => api('bets', params),
+    (params) => api('users/by-id/balance', params),
+    useIsPageVisible
+  )
 
   const unfilledBetsMatchingAnswer = allUnfilledBets.filter(
     (b) => b.answerId === multiProps?.answerToBuy?.id
@@ -304,17 +277,13 @@ export const BuyPanelBody = (
 
   const quickAddButtonSize =
     liquidityTier === 0 ||
-    (isMultiCpmm(contract) &&
-      liquidityTier === 1 &&
-      !contract.shouldAnswersSumToOne)
+    (isMultiCpmm(contract) && liquidityTier === 1 && !contract.shouldAnswersSumToOne)
       ? 'small'
       : undefined
 
   const initialBetAmount = quickAddButtonSize === 'small' ? 10 : 50
 
-  const [betAmount, setBetAmount] = useState<number | undefined>(
-    initialAmount ?? initialBetAmount
-  )
+  const [betAmount, setBetAmount] = useState<number | undefined>(initialAmount ?? initialBetAmount)
 
   const [error, setError] = useState<string | undefined>()
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -338,13 +307,10 @@ export const BuyPanelBody = (
 
   // State for editing payout
   const [isEditingPayout, setIsEditingPayout] = useState(false)
-  const [editablePayout, setEditablePayout] = useState<number | undefined>(
-    undefined
-  )
+  const [editablePayout, setEditablePayout] = useState<number | undefined>(undefined)
 
   // Timeout reference for dismiss timer
-  const [dismissTimeoutRef, setDismissTimeoutRef] =
-    useState<NodeJS.Timeout | null>(null)
+  const [dismissTimeoutRef, setDismissTimeoutRef] = useState<NodeJS.Timeout | null>(null)
 
   const isCpmmMulti = isMultiCpmm(contract)
   if (isCpmmMulti && !multiProps) {
@@ -355,9 +321,7 @@ export const BuyPanelBody = (
     'shouldAnswersSumToOne' in contract ? contract.shouldAnswersSumToOne : false
 
   const unfilledBets =
-    isCpmmMulti && !shouldAnswersSumToOne
-      ? unfilledBetsMatchingAnswer
-      : allUnfilledBets
+    isCpmmMulti && !shouldAnswersSumToOne ? unfilledBetsMatchingAnswer : allUnfilledBets
 
   const isPseudoNumeric = contract.outcomeType === 'PSEUDO_NUMERIC'
   const isStonk = contract.outcomeType === 'STONK'
@@ -376,11 +340,7 @@ export const BuyPanelBody = (
   const isMarketPageBet = useIsMarketPageBet()
   const recordedBetIds = useRef(new Set<string>())
   const recordBetPlaced = useEvent((bet: Bet) => {
-    if (
-      !Number.isFinite(bet.amount) ||
-      bet.amount <= 0 ||
-      recordedBetIds.current.has(bet.id)
-    )
+    if (!Number.isFinite(bet.amount) || bet.amount <= 0 || recordedBetIds.current.has(bet.id))
       return
     recordedBetIds.current.add(bet.id)
     if (isMarketPageBet && isNextMarketPromptLocation(location)) {
@@ -436,9 +396,7 @@ export const BuyPanelBody = (
     }
   }, [updatedBet, submittedBet])
 
-  const [betTypeSetting, setBetTypeSetting] = useState<'Market' | 'Limit'>(
-    'Market'
-  )
+  const [betTypeSetting, setBetTypeSetting] = useState<'Market' | 'Limit'>('Market')
 
   // State for prefilled limit order from order book click
   const [prefillLimitOrder, setPrefillLimitOrder] = useState<{
@@ -447,8 +405,7 @@ export const BuyPanelBody = (
     amount: number
     timestamp: number // unique identifier for each click
   } | null>(null)
-  const matchingPrefillOrder =
-    prefillLimitOrder?.outcome === outcome ? prefillLimitOrder : null
+  const matchingPrefillOrder = prefillLimitOrder?.outcome === outcome ? prefillLimitOrder : null
 
   // Handle order book click to prefill limit order
   const handleOrderClick = useEvent((clickedOrder: OrderClickData) => {
@@ -481,8 +438,7 @@ export const BuyPanelBody = (
           block: 'nearest',
           behavior: 'smooth',
         })
-        if (!isIOS() && !isAndroid())
-          form?.querySelector('input')?.focus({ preventScroll: true })
+        if (!isIOS() && !isAndroid()) form?.querySelector('input')?.focus({ preventScroll: true })
       })
     }
     toast('Expiration set to immediate', { icon: '⏱️' })
@@ -526,12 +482,8 @@ export const BuyPanelBody = (
   )
   // `prob` and `newProbAfter` are prices of `answerToBuy` (or of YES on a
   // binary market); show the price of the side being bought instead.
-  const probBefore = showsSideProb
-    ? versusSideProb(outcome ?? 'YES', prob)
-    : prob
-  const probAfter = showsSideProb
-    ? versusSideProb(outcome ?? 'YES', newProbAfter)
-    : newProbAfter
+  const probBefore = showsSideProb ? versusSideProb(outcome ?? 'YES', prob) : prob
+  const probAfter = showsSideProb ? versusSideProb(outcome ?? 'YES', newProbAfter) : newProbAfter
 
   useEffect(() => {
     if (calculationError) {
@@ -561,9 +513,7 @@ export const BuyPanelBody = (
           answerId: multiProps?.answerToBuy.id,
           replyToCommentId,
           deps: uniq(betDeps.map((b) => b.userId)),
-          expiresMillisAfter: slippageProtection
-            ? expiresMillisAfter
-            : undefined,
+          expiresMillisAfter: slippageProtection ? expiresMillisAfter : undefined,
           silent: slippageProtection,
           limitProb: slippageProtection ? limitProb : undefined,
         } as APIParams<'bet'>)
@@ -671,9 +621,7 @@ export const BuyPanelBody = (
   const probChange = Math.abs(probAfter - probBefore)
   const currentReturnPercent = formatPercent(currentReturn)
 
-  const displayedAfter = isPseudoNumeric
-    ? formatLargeNumber(probAfter)
-    : formatPercent(probAfter)
+  const displayedAfter = isPseudoNumeric ? formatLargeNumber(probAfter) : formatPercent(probAfter)
 
   const balance = user?.balance ?? 0
 
@@ -682,31 +630,28 @@ export const BuyPanelBody = (
   // warnings
   const highBankrollSpend =
     (betAmount ?? 0) >= 100 && bankrollFraction >= 0.5 && bankrollFraction <= 1
-  const highProbMove =
-    (betAmount ?? 0) > 10 && probChange > 0.299 && bankrollFraction <= 1
+  const highProbMove = (betAmount ?? 0) > 10 && probChange > 0.299 && bankrollFraction <= 1
 
   const warning = highBankrollSpend
     ? `You might not want to spend ${formatPercent(
         bankrollFraction
-      )} of your balance on a single trade. \n\nCurrent balance: ${formatWithToken(
-        {
-          amount: balance,
-          token: 'M$',
-        }
-      )}`
+      )} of your balance on a single trade. \n\nCurrent balance: ${formatWithToken({
+        amount: balance,
+        token: 'M$',
+      })}`
     : highProbMove
-    ? `Are you sure you want to move the market to ${displayedAfter}?`
-    : undefined
+      ? `Are you sure you want to move the market to ${displayedAfter}?`
+      : undefined
 
   // Keyed by side, so two sides that share a name still get a button each.
   const outcomeLabels = isStonk
     ? { YES: 'Buy', NO: 'Short' }
     : props.pseudonym
-    ? {
-        YES: props.pseudonym.YES.pseudonymName,
-        NO: props.pseudonym.NO.pseudonymName,
-      }
-    : { YES: 'Yes', NO: 'No' }
+      ? {
+          YES: props.pseudonym.YES.pseudonymName,
+          NO: props.pseudonym.NO.pseudonymName,
+        }
+      : { YES: 'Yes', NO: 'No' }
   const choicesMap: Record<string, 'YES' | 'NO'> = {
     [outcomeLabels.YES]: 'YES',
     [outcomeLabels.NO]: 'NO',
@@ -720,12 +665,7 @@ export const BuyPanelBody = (
   const isMobile = useIsMobile()
 
   const handlePayoutEdited = useEvent(() => {
-    if (
-      !outcome ||
-      !editablePayout ||
-      isNaN(editablePayout) ||
-      editablePayout <= 0
-    ) {
+    if (!outcome || !editablePayout || isNaN(editablePayout) || editablePayout <= 0) {
       setIsEditingPayout(false)
       return
     }
@@ -821,9 +761,7 @@ export const BuyPanelBody = (
         />
       )}
       {compact && activeOrderCount === 0 && (
-        <p className="text-ink-500 py-4 text-center text-sm">
-          No open orders yet.
-        </p>
+        <p className="text-ink-500 py-4 text-center text-sm">No open orders yet.</p>
       )}
       <OrderBookPanel
         contract={contract}
@@ -875,16 +813,9 @@ export const BuyPanelBody = (
                   }}
                   className={clsx(
                     'ring-primary-500 text-ink-900 my-0.5 min-w-0 rounded-md py-2 outline-none transition-all focus-visible:ring-2',
-                    outcomeLabels.YES === 'YES'
-                      ? 'px-4'
-                      : 'px-2 text-xs sm:px-4 sm:text-sm',
+                    outcomeLabels.YES === 'YES' ? 'px-4' : 'px-2 text-xs sm:px-4 sm:text-sm',
                     outcome === side
-                      ? clsx(
-                          'shadow',
-                          side === 'YES'
-                            ? 'bg-teal-500/20'
-                            : 'bg-scarlet-500/20'
-                        )
+                      ? clsx('shadow', side === 'YES' ? 'bg-teal-500/20' : 'bg-scarlet-500/20')
                       : 'hover:bg-canvas-50/70'
                   )}
                 >
@@ -893,7 +824,7 @@ export const BuyPanelBody = (
               ))}
             </Row>
           ) : (
-            outcomeControl ?? (
+            (outcomeControl ?? (
               <Row
                 className={clsx(
                   'gap-1',
@@ -906,11 +837,7 @@ export const BuyPanelBody = (
                   currentChoice={outcome}
                   color={outcome === 'YES' ? 'light-green' : 'light-red'}
                   choicesMap={choicesMap}
-                  toggleClassName={
-                    props.pseudonym
-                      ? 'px-2 text-xs sm:px-4 sm:text-sm'
-                      : undefined
-                  }
+                  toggleClassName={props.pseudonym ? 'px-2 text-xs sm:px-4 sm:text-sm' : undefined}
                   setChoice={(outcome) => {
                     setOutcome(outcome as 'YES' | 'NO')
                     // Cancel dismiss timer if user is switching outcomes
@@ -918,21 +845,17 @@ export const BuyPanelBody = (
                   }}
                 />
               </Row>
-            )
+            ))
           )}
           {betTypeControls}
         </Row>
         {betType === 'Market' ? (
           <>
-            <Row
-              className={clsx('text-ink-600 mb-2 items-center justify-between')}
-            >
+            <Row className={clsx('text-ink-600 mb-2 items-center justify-between')}>
               <div className="space-x-3">{capitalize(TRADE_TERM)} amount</div>
             </Row>
 
-            <Row
-              className={clsx('mb-2 flex-wrap items-center gap-x-8 gap-y-4')}
-            >
+            <Row className={clsx('mb-2 flex-wrap items-center gap-x-8 gap-y-4')}>
               <BuyAmountInput
                 compact={compact}
                 parentClassName="max-w-full"
@@ -954,37 +877,29 @@ export const BuyPanelBody = (
                     {isPseudoNumeric
                       ? 'Estimated value'
                       : isStonk
-                      ? 'New stock price'
-                      : 'New probability'}
+                        ? 'New stock price'
+                        : 'New probability'}
                   </span>
                   <Row className="items-baseline gap-1">
                     <span className="text-lg font-semibold">
-                      {getFormattedMappedValue(
-                        contract,
-                        probStayedSame ? probBefore : probAfter
-                      )}
+                      {getFormattedMappedValue(contract, probStayedSame ? probBefore : probAfter)}
                     </span>
                     {!probStayedSame && !isPseudoNumeric && (
                       <>
                         <span className={clsx('ml-1', 'text-ink-600')}>
                           {outcome !== 'NO' || showsSideProb ? '↑' : '↓'}
-                          {getFormattedMappedValue(
-                            contract,
-                            Math.abs(probAfter - probBefore)
-                          )}
+                          {getFormattedMappedValue(contract, Math.abs(probAfter - probBefore))}
                           {floatingEqual(probAfter, maxProb)
                             ? ' (max)'
                             : floatingEqual(probAfter, minProb)
-                            ? ' (max)'
-                            : ''}
+                              ? ' (max)'
+                              : ''}
                         </span>
 
                         <button
                           onClick={() => {
                             toast.success(
-                              `Slippage protection ${
-                                !slippageProtection ? 'enabled' : 'disabled'
-                              }!`
+                              `Slippage protection ${!slippageProtection ? 'enabled' : 'disabled'}!`
                             )
                             setSlippageProtection(!slippageProtection)
                           }}
@@ -1060,9 +975,7 @@ export const BuyPanelBody = (
                       )}
                     </span>
                     <span className="text-green-500 ">
-                      {isStonk || isPseudoNumeric
-                        ? ''
-                        : ' +' + currentReturnPercent}
+                      {isStonk || isPseudoNumeric ? '' : ' +' + currentReturnPercent}
                     </span>
                   </Row>
                 </Row>
@@ -1112,9 +1025,9 @@ export const BuyPanelBody = (
                       ? outcome === 'NO'
                         ? 'red'
                         : 'green'
-                      : pseudonymColor ??
+                      : (pseudonymColor ??
                         binaryMCColors?.[outcome == 'YES' ? 0 : 1] ??
-                        (outcome === 'NO' ? 'red' : 'green')
+                        (outcome === 'NO' ? 'red' : 'green'))
                   }
                   actionLabel={
                     betDisabled && !outcome ? (
@@ -1131,11 +1044,7 @@ export const BuyPanelBody = (
                       <span>
                         Buy{' '}
                         {binaryMCOutcomeLabel ??
-                          formatOutcomeLabel(
-                            contract,
-                            outcome,
-                            pseudonymName
-                          )}{' '}
+                          formatOutcomeLabel(contract, outcome, pseudonymName)}{' '}
                         to win <MoneyDisplay amount={currentPayout} />
                       </span>
                     )
@@ -1147,13 +1056,9 @@ export const BuyPanelBody = (
               <Button
                 color={outcome === 'NO' ? 'red' : 'green'}
                 size="xl"
-                onClick={withTracking(
-                  () => goToSignIn(),
-                  'login from bet panel',
-                  {
-                    token: contract.token,
-                  }
-                )}
+                onClick={withTracking(() => goToSignIn(), 'login from bet panel', {
+                  token: contract.token,
+                })}
                 className="mb-2 flex-grow"
               >
                 Sign in to {TRADE_TERM}
@@ -1172,11 +1077,7 @@ export const BuyPanelBody = (
                   stroke="currentColor"
                   strokeWidth={2.5}
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M5 13l4 4L19 7"
-                  />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
               </div>
               <span className="text-ink-600 text-sm">
@@ -1201,21 +1102,13 @@ export const BuyPanelBody = (
             outcome={
               isBinaryMC
                 ? 'YES'
-                : formatOutcomeLabel(
-                    contract,
-                    lastBetDetails.outcome as 'YES' | 'NO'
-                  )
+                : formatOutcomeLabel(contract, lastBetDetails.outcome as 'YES' | 'NO')
             }
             answer={
-              versusSide(contract, lastBetDetails)?.answer.text ??
-              multiProps?.answerToBuy.text
+              versusSide(contract, lastBetDetails)?.answer.text ?? multiProps?.answerToBuy.text
             }
             avgPrice={formatPercent(
-              getBetSharePrice(
-                contract,
-                lastBetDetails,
-                isBinaryMC ? 'limit' : 'average'
-              )
+              getBetSharePrice(contract, lastBetDetails, isBinaryMC ? 'limit' : 'average')
             )}
             betAmount={lastBetDetails.amount}
             winAmount={lastBetDetails.shares}
@@ -1234,9 +1127,7 @@ export const BuyPanelBody = (
           <Row
             className={clsx(
               // Compact rows wrap on narrow screens, keeping the toggle right.
-              compact
-                ? 'mt-2 flex-wrap items-center gap-y-1'
-                : 'mt-5 items-start',
+              compact ? 'mt-2 flex-wrap items-center gap-y-1' : 'mt-5 items-start',
               'justify-between gap-x-2 text-sm'
             )}
           >
@@ -1266,10 +1157,7 @@ export const BuyPanelBody = (
               >
                 Order book ({activeOrderCount})
                 <ChevronDownIcon
-                  className={clsx(
-                    'h-4 w-4 transition-transform',
-                    showOrders && 'rotate-180'
-                  )}
+                  className={clsx('h-4 w-4 transition-transform', showOrders && 'rotate-180')}
                   aria-hidden
                 />
               </button>
@@ -1292,9 +1180,7 @@ export const QuickBetAmountsRow = (props: {
     <Row className={clsx('mb-2 items-center space-x-3', className)}>
       <div className="text-ink-600">Amount</div>
       <ChoicesToggleGroup
-        currentChoice={
-          QUICK_BET_AMOUNTS.includes(betAmount ?? 0) ? betAmount : undefined
-        }
+        currentChoice={QUICK_BET_AMOUNTS.includes(betAmount ?? 0) ? betAmount : undefined}
         choicesMap={QUICK_BET_AMOUNTS.reduce<{
           [key: number]: number
         }>((map, amount) => {

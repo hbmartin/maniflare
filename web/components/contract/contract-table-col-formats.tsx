@@ -4,13 +4,10 @@ import { useNumContractComments } from 'web/hooks/use-comments'
 import { shortenNumber } from 'common/util/formatNumber'
 import { Row } from '../layout/row'
 import { Action } from './contract-table-action'
-import { ContractStatusLabel } from './contracts-table'
+import { ContractStatusLabel } from 'web/components/contract/contract-status-label'
 import { useHasContractMetrics } from 'web/hooks/use-saved-contract-metrics'
 import { Tooltip } from '../widgets/tooltip'
-import {
-  getTierIndexFromLiquidity,
-  getTierIndexFromLiquidityAndAnswers,
-} from 'common/src/tier'
+import { getTierIndexFromLiquidity, getTierIndexFromLiquidityAndAnswers } from 'common/src/tier'
 import { formatWithToken } from 'common/util/format'
 import { BsDroplet, BsDropletFill, BsDropletHalf } from 'react-icons/bs'
 import clsx from 'clsx'
@@ -30,17 +27,13 @@ const TradersColumnComponent = (props: { contract: Contract }) => {
     </div>
   ) : (
     <Tooltip
-      text={`${contract.uniqueBettorCount} unique traders ${
-        hasMetric ? '(including you)' : ''
-      }`}
+      text={`${contract.uniqueBettorCount} unique traders ${hasMetric ? '(including you)' : ''}`}
     >
       <div className="text-ink-700 ml-1 h-min align-top">
         <Row className="align-left text-ink-700 h-full shrink-0 items-center justify-start gap-0.5">
           <UserIcon
             className={
-              !hasMetric
-                ? 'text-ink-400 h-4 w-4 shrink-0'
-                : 'text-primary-600 h-4 w-4 shrink-0'
+              !hasMetric ? 'text-ink-400 h-4 w-4 shrink-0' : 'text-primary-600 h-4 w-4 shrink-0'
             }
           />
           {shortenNumber(uniqueBettorCount ?? 0)}
@@ -62,9 +55,7 @@ export const probColumn = {
     return (
       <ContractStatusLabel
         contract={contract}
-        showProbChange={
-          contract.uniqueBettorCountDay !== contract.uniqueBettorCount
-        }
+        showProbChange={contract.uniqueBettorCountDay !== contract.uniqueBettorCount}
         className="block w-[3ch] text-right"
         width={'w-[65px]'}
       />
@@ -98,18 +89,12 @@ export const liquidityColumn = {
     const { contract } = props
 
     const hasAnswers = isMultiCpmm(contract)
-    const totalLiquidity =
-      'totalLiquidity' in contract ? contract.totalLiquidity : 0
+    const totalLiquidity = 'totalLiquidity' in contract ? contract.totalLiquidity : 0
     const liquidityTier = hasAnswers
-      ? getTierIndexFromLiquidityAndAnswers(
-          totalLiquidity,
-          contract.answers.length
-        ) - 1
+      ? getTierIndexFromLiquidityAndAnswers(totalLiquidity, contract.answers.length) - 1
       : getTierIndexFromLiquidity(totalLiquidity)
 
-    const shownLiquidity = hasAnswers
-      ? totalLiquidity / contract.answers.length
-      : totalLiquidity
+    const shownLiquidity = hasAnswers ? totalLiquidity / contract.answers.length : totalLiquidity
     return (
       <Tooltip
         text={`Total liquidity: ${formatWithToken({
@@ -148,9 +133,7 @@ export const liquidityColumn = {
 
 export const actionColumn = {
   header: 'Action',
-  content: (props: { contract: Contract }) => (
-    <Action contract={props.contract} />
-  ),
+  content: (props: { contract: Contract }) => <Action contract={props.contract} />,
   width: 'w-12',
 }
 

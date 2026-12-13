@@ -2,9 +2,9 @@ import { Bet } from 'common/bet'
 import { ContractToken, OutcomeType } from 'common/contract'
 import { groupBy } from 'lodash'
 import { groupPath } from './group'
-import { league_user_info } from './leagues'
+import type { league_user_info } from './leagues'
 import { PAST_BET } from './user'
-import { notification_preference } from './user-notification-preferences'
+import type { notification_preference } from './user-notification-preferences'
 
 export type NotificationGroup = {
   notifications: Notification[]
@@ -46,9 +46,7 @@ export type Notification = {
   markedAsRead?: boolean
 }
 
-export type NotificationReason =
-  | notification_reason_types
-  | notification_preference
+export type NotificationReason = notification_reason_types | notification_preference
 
 export type notification_source_types =
   | 'contract'
@@ -154,8 +152,7 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
   },
   liquidity_returned: {
     simple: 'Your liquidity was returned',
-    detailed:
-      'When a question creator withdraws liquidity and your share of it is returned to you',
+    detailed: 'When a question creator withdraws liquidity and your share of it is returned to you',
   },
   contract_from_followed_user: {
     simple: 'New questions from users you follow',
@@ -167,8 +164,7 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
   },
   loan_income: {
     simple: 'Automatic loans from your predictions in unresolved questions',
-    detailed:
-      'Automatic loans from your predictions that are locked in unresolved questions',
+    detailed: 'Automatic loans from your predictions that are locked in unresolved questions',
   },
 
   on_new_follow: {
@@ -198,8 +194,7 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
   },
   tagged_all_traders: {
     simple: 'A question creator tagged all traders (@traders)',
-    detailed:
-      'When a question creator or mod tags everyone who traded on a question with @traders',
+    detailed: 'When a question creator or mod tags everyone who traded on a question with @traders',
     verb: 'tagged all traders',
   },
   league_changed: {
@@ -235,8 +230,7 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
   },
   opt_out_all: {
     simple: 'Opt out of all notifications (excludes when your questions close)',
-    detailed:
-      'Opt out of all notifications excluding your own question closure notifications',
+    detailed: 'Opt out of all notifications excluding your own question closure notifications',
   },
   user_liked_your_content: {
     simple: 'Likes',
@@ -284,8 +278,7 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
   },
   market_movements: {
     simple: 'Market movements',
-    detailed:
-      'When the probability of a market that you follow changes by a large amount',
+    detailed: 'When the probability of a market that you follow changes by a large amount',
   },
   market_follows: {
     simple: 'Someone followed your market',
@@ -306,10 +299,6 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
     simple: 'Admin notifications',
     detailed: 'Notifications from the Manifold team',
   },
-}
-
-export type BettingStreakData = {
-  streak: number
 }
 
 export type StreakFreezeUsedData = {
@@ -388,15 +377,7 @@ export type AirdropData = {
   amount: number
 }
 
-export type ManaPaymentData = {
-  message: string
-  token?: 'M$'
-}
-
-export function getSourceIdForLinkComponent(
-  sourceId: string,
-  sourceType?: notification_source_types
-) {
+function getSourceIdForLinkComponent(sourceId: string, sourceType?: notification_source_types) {
   switch (sourceType) {
     case 'comment':
       return sourceId
@@ -416,37 +397,23 @@ export function getSourceUrl(notification: Notification) {
     reason,
   } = notification
 
-  if (
-    reason === 'market_follows' ||
-    reason === 'unique_bettors_on_your_contract'
-  )
+  if (reason === 'market_follows' || reason === 'unique_bettors_on_your_contract')
     return `/${sourceContractCreatorUsername}/${sourceContractSlug}`
-  if (sourceType === 'follow')
-    return sourceUserUsername ? `/${sourceUserUsername}` : ''
+  if (sourceType === 'follow') return sourceUserUsername ? `/${sourceUserUsername}` : ''
   if (sourceType === 'group' && sourceSlug) return `${groupPath(sourceSlug)}`
-  if (
-    sourceContractCreatorUsername &&
-    sourceContractSlug &&
-    sourceType === 'user'
-  )
+  if (sourceContractCreatorUsername && sourceContractSlug && sourceType === 'user')
     return `/${sourceContractCreatorUsername}/${sourceContractSlug}`
   if (sourceType === 'user' && !sourceContractSlug)
     return sourceUserUsername ? `/${sourceUserUsername}` : ''
   if (sourceContractCreatorUsername && sourceContractSlug) {
-    const linkComponent = getSourceIdForLinkComponent(
-      sourceId ?? '',
-      sourceType
-    )
+    const linkComponent = getSourceIdForLinkComponent(sourceId ?? '', sourceType)
     return linkComponent
       ? `/${sourceContractCreatorUsername}/${sourceContractSlug}#${linkComponent}`
       : `/${sourceContractCreatorUsername}/${sourceContractSlug}`
   }
   if (sourceSlug) {
     const slug = sourceSlug.startsWith('/') ? sourceSlug : '/' + sourceSlug
-    const linkComponent = getSourceIdForLinkComponent(
-      sourceId ?? '',
-      sourceType
-    )
+    const linkComponent = getSourceIdForLinkComponent(sourceId ?? '', sourceType)
     return linkComponent ? `${slug}#${linkComponent}` : slug
   }
   return ''
@@ -457,56 +424,36 @@ export const ReactionNotificationTypes: Partial<notification_source_types>[] = [
   'contract_like',
 ]
 
-export const BalanceChangeNotificationTypes: NotificationReason[] = [
-  'loan_income',
-  // bonuses
-  'unique_bettors_on_your_contract',
-  // resolutions
-  'resolution_on_contract_with_users_shares_in',
-  'resolutions_on_watched_markets_with_shares_in',
-  'quest_payout',
-  'bet_fill',
-  'mana_payment_received',
-  'liquidity_returned',
-]
-
 export function combineReactionNotifications(notifications: Notification[]) {
   const groupedNotificationsBySourceType = groupBy(notifications, (n) => {
     const title = n.sourceTitle ?? n.sourceContractTitle ?? n.sourceContractId
     return `${n.sourceType}-${title}-${n.sourceText}`
   })
 
-  const newNotifications = Object.values(groupedNotificationsBySourceType).map(
-    (notifications) => {
-      const mostRecentNotification = notifications[0]
+  const newNotifications = Object.values(groupedNotificationsBySourceType).map((notifications) => {
+    const mostRecentNotification = notifications[0]
 
-      return {
-        ...mostRecentNotification,
-        data: {
-          ...mostRecentNotification.data,
-          relatedNotifications: notifications,
-        },
-      }
+    return {
+      ...mostRecentNotification,
+      data: {
+        ...mostRecentNotification.data,
+        relatedNotifications: notifications,
+      },
     }
-  )
+  })
 
   return newNotifications as Notification[]
 }
 
 // Loop through the contracts and combine the notification items into one
-export function combineAndSumIncomeNotifications(
-  notifications: Notification[]
-) {
+export function combineAndSumIncomeNotifications(notifications: Notification[]) {
   const newNotifications: Notification[] = []
-  const groupedNotificationsBySourceType = groupBy(
-    notifications,
-    (n) => n.sourceType
-  )
+  const groupedNotificationsBySourceType = groupBy(notifications, (n) => n.sourceType)
   const titleForNotification = (notification: Notification) => {
     const outcomeType = notification.data?.outcomeType
     return (
       (notification.sourceTitle ?? notification.sourceContractTitle) +
-      (outcomeType !== 'NUMBER' ? notification.data?.answerText ?? '' : '')
+      (outcomeType !== 'NUMBER' ? (notification.data?.answerText ?? '') : '')
     )
   }
 
@@ -517,16 +464,14 @@ export function combineAndSumIncomeNotifications(
       (notification) => titleForNotification(notification)
     )
     for (const sourceTitle in groupedNotificationsBySourceTitle) {
-      const notificationsForSourceTitle =
-        groupedNotificationsBySourceTitle[sourceTitle]
+      const notificationsForSourceTitle = groupedNotificationsBySourceTitle[sourceTitle]
 
       let sum = 0
       notificationsForSourceTitle.forEach((notification) => {
         sum += parseFloat(notification.sourceText ?? '0')
       })
 
-      const { bet: _, ...otherData } =
-        notificationsForSourceTitle[0]?.data ?? {}
+      const { bet: _, ...otherData } = notificationsForSourceTitle[0]?.data ?? {}
 
       const newNotification = {
         ...notificationsForSourceTitle[0],

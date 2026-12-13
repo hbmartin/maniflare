@@ -16,10 +16,7 @@ export const useContractUpdates = <C extends Contract | Pick<Contract, 'id'>>(
         return {
           ...contract,
           answers: uniqBy(
-            [
-              ...('answers' in contract ? contract.answers : []),
-              data.answer as Answer,
-            ],
+            [...('answers' in contract ? contract.answers : []), data.answer as Answer],
             'id'
           ),
         }
@@ -37,33 +34,24 @@ export const useContractUpdates = <C extends Contract | Pick<Contract, 'id'>>(
       setContract((contract) => {
         return {
           ...contract,
-          answers: ('answers' in contract ? contract.answers : []).map(
-            (answer) => {
-              const update = newAnswerUpdates.find(
-                (newAnswer) => newAnswer.id === answer.id
-              )
-              if (!update) return answer
-              return {
-                ...answer,
-                ...update,
-                ...('resolution' in update
-                  ? { resolution: update.resolution ?? undefined }
-                  : {}),
-                ...('resolutionTime' in update
-                  ? { resolutionTime: update.resolutionTime ?? undefined }
-                  : {}),
-                ...('resolutionProbability' in update
-                  ? {
-                      resolutionProbability:
-                        update.resolutionProbability ?? undefined,
-                    }
-                  : {}),
-                ...('resolverId' in update
-                  ? { resolverId: update.resolverId ?? undefined }
-                  : {}),
-              }
+          answers: ('answers' in contract ? contract.answers : []).map((answer) => {
+            const update = newAnswerUpdates.find((newAnswer) => newAnswer.id === answer.id)
+            if (!update) return answer
+            return {
+              ...answer,
+              ...update,
+              ...('resolution' in update ? { resolution: update.resolution ?? undefined } : {}),
+              ...('resolutionTime' in update
+                ? { resolutionTime: update.resolutionTime ?? undefined }
+                : {}),
+              ...('resolutionProbability' in update
+                ? {
+                    resolutionProbability: update.resolutionProbability ?? undefined,
+                  }
+                : {}),
+              ...('resolverId' in update ? { resolverId: update.resolverId ?? undefined } : {}),
             }
-          ),
+          }),
         }
       })
     },

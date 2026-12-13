@@ -76,11 +76,7 @@ export class SetupSession extends DurableObject<InstallerEnv> {
   async select(zone: Zone) {
     return this.ctx.storage.transaction(async (txn) => {
       const setup = await txn.get<Setup>(key)
-      if (
-        setup?.stage !== 'authorized' ||
-        setup.expiresAt <= Date.now() ||
-        setup.selection
-      ) {
+      if (setup?.stage !== 'authorized' || setup.expiresAt <= Date.now() || setup.selection) {
         return null
       }
       const selection = { id: randomToken(), zone }

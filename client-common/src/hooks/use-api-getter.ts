@@ -54,15 +54,13 @@ export const useAPIGetterWithCall = <P extends APIPath>(
 
   const [loading, setLoading] = useState(false)
 
-  const [data, setData] = usePersistentInMemoryState<
-    APIResponse<P> | undefined
-  >(undefined, `${overrideKey ?? path}`)
+  const [data, setData] = usePersistentInMemoryState<APIResponse<P> | undefined>(
+    undefined,
+    `${overrideKey ?? path}`
+  )
 
   const key = `${path}-${propsString}`
-  const [error, setError] = usePersistentInMemoryState<APIError | undefined>(
-    undefined,
-    key
-  )
+  const [error, setError] = usePersistentInMemoryState<APIError | undefined>(undefined, key)
   // The request the data came from. Data is shared across props, so a failed
   // read for new props must not leave the old props' data showing as its own.
   const [dataKey, setDataKey] = usePersistentInMemoryState<string | undefined>(
@@ -107,13 +105,14 @@ export const useAPIGetterWithCall = <P extends APIPath>(
     }
   })
 
+  const invalidate = useEvent(() => {
+    generation.current++
+    setLoading(false)
+  })
   useEffect(() => {
     getAndSetData()
-    return () => {
-      generation.current++
-      setLoading(false)
-    }
-  }, [propsStringToTriggerRefresh, enabled])
+    return invalidate
+  }, [propsStringToTriggerRefresh, enabled, getAndSetData, invalidate])
 
   // Stable, so callers can list it in effect and callback dependencies.
   const refresh = useEvent(async () => {

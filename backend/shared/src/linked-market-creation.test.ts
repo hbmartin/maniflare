@@ -74,17 +74,12 @@ const setParent = (data: Record<string, unknown>) => {
 }
 
 const markets = () =>
-  t
-    .query<{ id: string }>(`select id from contracts where id != 'game'`)
-    .map((r) => r.id)
+  t.query<{ id: string }>(`select id from contracts where id != 'game'`).map((r) => r.id)
 const links = () =>
   t.query<{ child_contract_id: string; parent_contract_id: string }>(
     `select child_contract_id, parent_contract_id from market_links`
   )
-const antes = () =>
-  t.query<{ from_id: string; amount: number }>(
-    `select from_id, amount from txns`
-  )
+const antes = () => t.query<{ from_id: string; amount: number }>(`select from_id, amount from txns`)
 const expectNothingWritten = () => {
   expect(markets()).toEqual([])
   expect(links()).toEqual([])
@@ -96,18 +91,14 @@ describeSqlite('a linked Market', () => {
   it('is written with its ante and its link, once', async () => {
     const { contract } = await createMarketHelper(body, auth)
     expect(markets()).toEqual([contract.id])
-    expect(links()).toEqual([
-      { child_contract_id: contract.id, parent_contract_id: 'game' },
-    ])
+    expect(links()).toEqual([{ child_contract_id: contract.id, parent_contract_id: 'game' }])
     expect(antes()).toEqual([{ from_id: 'alice', amount: 100 }])
     expect(balanceOf(t, 'alice')).toBe(10_000 - 100)
 
     // A retry finds the Market it made, whatever has become of the parent
     // since, and charges nothing.
     setParent({ resolution: 'YES', resolutionTime: NOW })
-    await expect(
-      createMarketHelper({ ...body, closeTime: NOW - 1 }, auth)
-    ).rejects.toMatchObject({
+    await expect(createMarketHelper({ ...body, closeTime: NOW - 1 }, auth)).rejects.toMatchObject({
       code: 400,
       message: expect.stringContaining(`/alice/${contract.slug}`),
     })
@@ -121,16 +112,13 @@ describeSqlite('a linked Market', () => {
     ['resolved', { resolution: 'YES', resolutionTime: NOW - 1 }],
     ['unlisted', { visibility: 'unlisted' }],
     ['deleted', { deleted: true }],
-  ])(
-    'is refused under a parent that is %s, before any writes',
-    async (_name, change) => {
-      setParent(change)
-      await expect(createMarketHelper(body, auth)).rejects.toMatchObject({
-        code: 400,
-      })
-      expectNothingWritten()
-    }
-  )
+  ])('is refused under a parent that is %s, before any writes', async (_name, change) => {
+    setParent(change)
+    await expect(createMarketHelper(body, auth)).rejects.toMatchObject({
+      code: 400,
+    })
+    expectNothingWritten()
+  })
 
   it('is refused under a parent that is itself linked to another, before any writes', async () => {
     seedParent({}, 'other')
@@ -150,17 +138,13 @@ describeSqlite('a linked Market', () => {
 
   it('charges the house the ante of a free linked market', async () => {
     await createMarketHelper(body, { uid: FREE_MARKET_USER_ID } as AuthedUser)
-    expect(antes()).toEqual([
-      { from_id: HOUSE_LIQUIDITY_PROVIDER_ID, amount: 100 },
-    ])
+    expect(antes()).toEqual([{ from_id: HOUSE_LIQUIDITY_PROVIDER_ID, amount: 100 }])
     expect(balanceOf(t, HOUSE_LIQUIDITY_PROVIDER_ID)).toBe(10_000 - 100)
     expect(balanceOf(t, FREE_MARKET_USER_ID)).toBe(0)
   })
 
   it("takes the parent's deadline unless the creator supplied one", async () => {
-    expect((await createMarketHelper(body, auth)).contract.closeTime).toBe(
-      parentCloseTime
-    )
+    expect((await createMarketHelper(body, auth)).contract.closeTime).toBe(parentCloseTime)
     const explicit = parentCloseTime + 60_000
     expect(
       (
@@ -174,9 +158,7 @@ describeSqlite('a linked Market', () => {
 
   it('keeps an inferred ordinary deadline when the parent has no close time', async () => {
     setParent({ closeTime: undefined })
-    expect((await createMarketHelper(body, auth)).contract.closeTime).toBe(
-      fallbackCloseTime
-    )
+    expect((await createMarketHelper(body, auth)).contract.closeTime).toBe(fallbackCloseTime)
   })
 
   it('keeps no deadline on a poll whose parent has none, rather than an ordinary one', async () => {
@@ -208,15 +190,12 @@ describeSqlite('a linked Market', () => {
       neverCloses: true,
       closeTime: parentCloseTime,
     },
-  ])(
-    'refuses invalid Never requests even for direct helper callers',
-    async (request) => {
-      await expect(createMarketHelper(request, auth)).rejects.toMatchObject({
-        code: 400,
-      })
-      expectNothingWritten()
-    }
-  )
+  ])('refuses invalid Never requests even for direct helper callers', async (request) => {
+    await expect(createMarketHelper(request, auth)).rejects.toMatchObject({
+      code: 400,
+    })
+    expectNothingWritten()
+  })
 })
 
 describeSqlite.each(['STONK', 'BOUNTIED_QUESTION'] as const)(
@@ -240,9 +219,7 @@ describeSqlite.each(['STONK', 'BOUNTIED_QUESTION'] as const)(
     it("does not inherit the parent's deadline, and is charged its own ante once", async () => {
       const { contract } = await createMarketHelper(request(), auth)
       expect(contract.closeTime).toBeUndefined()
-      expect(links()).toEqual([
-        { child_contract_id: contract.id, parent_contract_id: 'game' },
-      ])
+      expect(links()).toEqual([{ child_contract_id: contract.id, parent_contract_id: 'game' }])
       const ante = outcomeType === 'BOUNTIED_QUESTION' ? MINIMUM_BOUNTY : 100
       expect(antes()).toEqual([{ from_id: 'alice', amount: ante }])
       expect(balanceOf(t, 'alice')).toBe(10_000 - ante)

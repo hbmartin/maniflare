@@ -36,8 +36,7 @@ export function useIsVisible(
       { threshold }
     )
 
-    if (!triggerOnce || (triggerOnce && !seenOnce.current))
-      observer.observe(element)
+    if (!triggerOnce || (triggerOnce && !seenOnce.current)) observer.observe(element)
 
     return () => {
       observer.unobserve(element)

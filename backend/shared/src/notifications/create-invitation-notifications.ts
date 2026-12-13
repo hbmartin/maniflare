@@ -10,19 +10,11 @@ import { getPrivateUser, getUser } from 'shared/utils'
 // Nomination, and an inviter hears when their invitee joins. Each runs after
 // the response, as the handler's continuation, so it can't fail the request.
 
-async function notify(
-  db: Queryable,
-  userId: string,
-  notification: Omit<Notification, 'userId'>
-) {
+async function notify(db: Queryable, userId: string, notification: Omit<Notification, 'userId'>) {
   const privateUser = await getPrivateUser(userId, db)
   if (!privateUser) return
-  const { sendToBrowser } = getNotificationDestinationsForUser(
-    privateUser,
-    notification.reason
-  )
-  if (sendToBrowser)
-    await insertNotificationToSupabase({ ...notification, userId }, db)
+  const { sendToBrowser } = getNotificationDestinationsForUser(privateUser, notification.reason)
+  if (sendToBrowser) await insertNotificationToSupabase({ ...notification, userId }, db)
 }
 
 /** Tells every active Admin that `nominator` nominated someone. */
@@ -61,10 +53,7 @@ export async function createNominationNotifications(
  * Invitation. Not for the bootstrap Admins, whose Invitations no one made,
  * nor for a deactivated inviter.
  */
-export async function createInviteeJoinedNotification(
-  db: Queryable,
-  userId: string
-) {
+export async function createInviteeJoinedNotification(db: Queryable, userId: string) {
   const invitation = await db.oneOrNone<{ id: string; inviterId: string }>(
     `select i.id, i.invited_by_id as "inviterId" from invitations i
      join users u on u.id = i.invited_by_id

@@ -2,11 +2,7 @@ import { test, expect, vi } from 'vitest'
 
 import { Contract } from 'common/contract'
 import { DAY_MS } from 'common/util/time'
-import {
-  computeContractScores,
-  getTodayDiscussion,
-  mergeCounts,
-} from './importance-score'
+import { computeContractScores, getTodayDiscussion, mergeCounts } from './importance-score'
 import { SupabaseDirectClient } from './supabase/init'
 
 const now = Date.UTC(2026, 9, 19)
@@ -27,8 +23,7 @@ const market = {
 } as unknown as Contract
 
 const importance = (discussionToday: number) =>
-  computeContractScores(now, market, discussionToday, 0, 0, 0, 0, 0)
-    .importanceScore
+  computeContractScores(now, market, discussionToday, 0, 0, 0, 0, 0).importanceScore
 
 test('discussion counts add per market and ignore non-finite counts', () => {
   expect(

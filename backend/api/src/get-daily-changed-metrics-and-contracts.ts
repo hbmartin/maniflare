@@ -32,11 +32,7 @@ export function createDailyChangesLoader<T, P extends { userId: string }>(
       async () => {
         const release = slots.tryAcquire(signal, props.userId)
         if (!release)
-          throw new APIError(
-            503,
-            'Daily Profit is busy. Try again in a moment.',
-            { busy: true }
-          )
+          throw new APIError(503, 'Daily Profit is busy. Try again in a moment.', { busy: true })
         try {
           return await compute(props)
         } finally {
@@ -69,15 +65,13 @@ type RankedManaMetrics = {
  * user traded there. getUnresolvedStatsForToken totals the answers the same
  * way, so the rows add up like the headline profit.
  */
-export function marketDayMetrics(metrics: ContractMetric[]): ContractMetric[] {
+function marketDayMetrics(metrics: ContractMetric[]): ContractMetric[] {
   const metricsByMarket = groupBy(metrics, (m) => m.contractId)
   return Object.values(metricsByMarket).map((marketMetrics) => {
     const answerMetrics = marketMetrics.filter((m) => m.answerId != null)
     if (answerMetrics.length === 0) return marketMetrics[0]
 
-    const periods = uniq(
-      answerMetrics.flatMap((m) => Object.keys(m.from ?? {}))
-    )
+    const periods = uniq(answerMetrics.flatMap((m) => Object.keys(m.from ?? {})))
     const from = Object.fromEntries(
       periods.map((period) => {
         const total = (key: 'profit' | 'invested' | 'prevValue' | 'value') =>
@@ -105,10 +99,7 @@ export function rankManaMetrics(metrics: ContractMetric[]): RankedManaMetrics {
   const halfLimit = DAILY_CHANGES_MAX_LIMIT / 2
   const marketMetrics = marketDayMetrics(metrics)
   return {
-    topManaMetrics: sortBy(marketMetrics, (m) => -dayProfit(m)).slice(
-      0,
-      halfLimit
-    ),
+    topManaMetrics: sortBy(marketMetrics, (m) => -dayProfit(m)).slice(0, halfLimit),
     bottomManaMetrics: sortBy(marketMetrics, dayProfit).slice(0, halfLimit),
   }
 }
@@ -118,16 +109,14 @@ export function rankManaMetrics(metrics: ContractMetric[]): RankedManaMetrics {
  * Each side has one metric per market, so a market is in both only when the
  * user has fewer changed markets than the limit.
  */
-export function trimDailyChanges<
-  T extends RankedManaMetrics & { contracts: MarketContract[] }
->(result: T, limit: number) {
+export function trimDailyChanges<T extends RankedManaMetrics & { contracts: MarketContract[] }>(
+  result: T,
+  limit: number
+) {
   const { topManaMetrics, bottomManaMetrics, ...response } = result
   const halfLimit = Math.floor(limit / 2)
   const manaMetrics = uniqBy(
-    [
-      ...topManaMetrics.slice(0, halfLimit),
-      ...bottomManaMetrics.slice(0, halfLimit),
-    ],
+    [...topManaMetrics.slice(0, halfLimit), ...bottomManaMetrics.slice(0, halfLimit)],
     (m) => m.contractId
   )
   const contractIds = new Set(manaMetrics.map((m) => m.contractId))
@@ -145,24 +134,14 @@ async function computeDailyChanges(
 
   const since = Date.now() - DAY_MS
   // First update the user's metrics
-  const { metricsByUser, contractsById } = await updateUserMetricPeriods(
-    [userId],
-    since,
-    true
-  )
+  const { metricsByUser, contractsById } = await updateUserMetricPeriods([userId], since, true)
   const userMetrics = metricsByUser[userId] ?? []
-  const manaStats = getUnresolvedStatsForToken(
-    'MANA',
-    userMetrics,
-    contractsById
-  )
+  const manaStats = getUnresolvedStatsForToken('MANA', userMetrics, contractsById)
   const ranked = rankManaMetrics(
     userMetrics.filter((m) => contractsById[m.contractId]?.token === 'MANA')
   )
   const contractIds = new Set(
-    [...ranked.topManaMetrics, ...ranked.bottomManaMetrics].map(
-      (m) => m.contractId
-    )
+    [...ranked.topManaMetrics, ...ranked.bottomManaMetrics].map((m) => m.contractId)
   )
   const contracts = Object.values(contractsById).filter((c) =>
     contractIds.has(c.id)

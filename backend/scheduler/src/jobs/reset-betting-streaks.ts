@@ -36,9 +36,7 @@ export const resetBettingStreaksInternal = async () => {
 
   // Send notifications to users whose freeze was used
   if (usersWithFreezeUsed && usersWithFreezeUsed.length > 0) {
-    log(
-      `Sending streak freeze notifications to ${usersWithFreezeUsed.length} users`
-    )
+    log(`Sending streak freeze notifications to ${usersWithFreezeUsed.length} users`)
     await createStreakFreezeUsedNotification(
       usersWithFreezeUsed.map((u) => ({
         id: u.id,

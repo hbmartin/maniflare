@@ -24,11 +24,7 @@ export const keepsWallClock = (pattern: string) =>
 const LOOKBACK_MS = 3 * 60 * TICK_MS
 
 /** Whether the pattern has a run in (scheduledTime - 1 minute, scheduledTime]. */
-export function isDue(
-  pattern: string,
-  scheduledTime: number,
-  timeZone: string
-) {
+export function isDue(pattern: string, scheduledTime: number, timeZone: string) {
   const wallClock = keepsWallClock(pattern)
   const cron = new Cron(pattern, {
     timezone: wallClock ? timeZone : 'UTC',
@@ -47,6 +43,4 @@ export function isDue(
 }
 
 export const dueJobs = (scheduledTime: number, timeZone: string): JobName[] =>
-  JOB_NAMES.filter((name) =>
-    isDue(JOBS[name].schedule, scheduledTime, timeZone)
-  )
+  JOB_NAMES.filter((name) => isDue(JOBS[name].schedule, scheduledTime, timeZone))

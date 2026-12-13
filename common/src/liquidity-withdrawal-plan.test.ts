@@ -54,11 +54,7 @@ const OFF: LiquidityWithdrawalSwitches = {
 
 let nextTime = 1
 // A row from before LP shares: it counts its amount.
-const par = (
-  userId: string,
-  amount: number,
-  id = userId
-): LiquidityProvision => ({
+const par = (userId: string, amount: number, id = userId): LiquidityProvision => ({
   id,
   userId,
   amount,
@@ -96,7 +92,7 @@ const binaryMarket = (
     subsidyPool,
     totalLiquidity: 0,
     ...extra,
-  } as unknown as Contract)
+  }) as unknown as Contract
 
 const created = (probs: number[], ante: number): MultiPools =>
   Object.fromEntries(
@@ -130,7 +126,7 @@ const linkedMarket = (
       subsidyPool: answerSubsidy[id] ?? 0,
     })),
     ...extra,
-  } as unknown as Contract)
+  }) as unknown as Contract
 
 type Market = { contract: Contract; rows: LiquidityProvision[] }
 
@@ -145,15 +141,11 @@ const planFor = (
     request,
     switches
   )
-const accepted = (
-  result: LiquidityWithdrawalPlan | LiquidityWithdrawalRefusal
-) => {
+const accepted = (result: LiquidityWithdrawalPlan | LiquidityWithdrawalRefusal) => {
   if (!result.ok) throw new Error(`refused: ${result.code}: ${result.message}`)
   return result
 }
-const refused = (
-  result: LiquidityWithdrawalPlan | LiquidityWithdrawalRefusal
-) => {
+const refused = (result: LiquidityWithdrawalPlan | LiquidityWithdrawalRefusal) => {
   if (result.ok) throw new Error('accepted')
   return result
 }
@@ -169,9 +161,7 @@ const written = (market: Market, plan: LiquidityWithdrawalPlan): Market => {
     answers?: Answer[]
   }
   const lowered = Object.fromEntries(plan.pendingRows.map((r) => [r.id, r]))
-  const poolsAfter = Object.fromEntries(
-    (plan.after.answers ?? []).map((a) => [a.id, a])
-  )
+  const poolsAfter = Object.fromEntries((plan.after.answers ?? []).map((a) => [a.id, a]))
   return {
     contract: {
       ...market.contract,
@@ -188,9 +178,7 @@ const written = (market: Market, plan: LiquidityWithdrawalPlan): Market => {
         : {}),
     } as unknown as Contract,
     rows: [
-      ...market.rows.map((l) =>
-        lowered[l.id] ? { ...l, pending: lowered[l.id].after } : l
-      ),
+      ...market.rows.map((l) => (lowered[l.id] ? { ...l, pending: lowered[l.id].after } : l)),
       ...plan.providers.map((p) => ({
         ...par(p.userId, 0, `w-${p.userId}-${nextTime}`),
         ...p.row,
@@ -207,13 +195,9 @@ const poolsOf = (market: Market) => {
 // What the holders of LP shares own between them, and a share's value.
 const valueOf = (market: Market) => {
   const { pools, buckets } = poolsOf(market)
-  return getLiquidityPoolsValue(
-    pools,
-    getJointPending(getPendingBucketSplit(buckets, market.rows))
-  )
+  return getLiquidityPoolsValue(pools, getJointPending(getPendingBucketSplit(buckets, market.rows)))
 }
-const shareValue = (market: Market) =>
-  valueOf(market) / getLiquiditySharesTotal(market.rows)
+const shareValue = (market: Market) => valueOf(market) / getLiquiditySharesTotal(market.rows)
 // What the pools and pending liquidity pay each provider in every outcome
 // (each answer winning, YES and NO).
 const payoutsByOutcome = (market: Market) => {
@@ -221,47 +205,30 @@ const payoutsByOutcome = (market: Market) => {
   const toMap = (payouts: { userId: string; payout: number }[]) =>
     Object.fromEntries(payouts.map((x) => [x.userId, x.payout]))
   if (market.contract.mechanism === 'cpmm-1')
-    return ['YES', 'NO'].map((o) =>
-      toMap(getLiquidityPoolPayouts(c, o, market.rows))
-    )
+    return ['YES', 'NO'].map((o) => toMap(getLiquidityPoolPayouts(c, o, market.rows)))
   return c.answers.map((a) =>
-    toMap(
-      getMultiLiquidityPoolPayouts(
-        c.answers,
-        { [a.id]: 1 },
-        market.rows,
-        c.subsidyPool
-      )
-    )
+    toMap(getMultiLiquidityPoolPayouts(c.answers, { [a.id]: 1 }, market.rows, c.subsidyPool))
   )
 }
 const netOf = (rows: LiquidityProvision[], userId: string) =>
   exactDecimalSum(rows.filter((l) => l.userId === userId).map((l) => l.amount))
 const saidPendingOf = (rows: LiquidityProvision[], userId: string) =>
   exactDecimalSum(
-    rows
-      .filter((l) => l.userId === userId && hasOwnPending(l))
-      .map((l) => l.pending ?? 0)
+    rows.filter((l) => l.userId === userId && hasOwnPending(l)).map((l) => l.pending ?? 0)
   )
 
 // Everything a plan has to keep, on a market that keeps LP shares.
 const expectSound = (market: Market, plan: LiquidityWithdrawalPlan) => {
   const after = written(market, plan)
   // The credits are what leaves the buckets and the pools.
-  expect(sum(plan.providers.map((p) => p.credit))).toBeCloseTo(
-    plan.amountPlanned,
-    9
-  )
+  expect(sum(plan.providers.map((p) => p.credit))).toBeCloseTo(plan.amountPlanned, 9)
   expect(plan.pendingTaken + plan.poolAmount).toBeCloseTo(plan.amountPlanned, 9)
   expect(plan.amountPlanned).toBeLessThanOrEqual(plan.amountAsked + 1e-9)
   for (const b of plan.buckets) {
     expect(b.before - b.after).toBeCloseTo(b.ownTaken + b.jointTaken, 9)
     expect(b.after).toBeGreaterThanOrEqual(0)
   }
-  expect(sum(plan.buckets.map((b) => b.ownTaken + b.jointTaken))).toBeCloseTo(
-    plan.pendingTaken,
-    9
-  )
+  expect(sum(plan.buckets.map((b) => b.ownTaken + b.jointTaken))).toBeCloseTo(plan.pendingTaken, 9)
   // The pools pay exactly the pool part less in every outcome, at the same
   // prices, and stay above the floor.
   const before = poolsOf(market).pools
@@ -274,49 +241,29 @@ const expectSound = (market: Market, plan: LiquidityWithdrawalPlan) => {
       9
     )
     if (plan.poolAmount > 0)
-      expect(Math.min(now.pool.YES, now.pool.NO)).toBeGreaterThanOrEqual(
-        MINIMUM_LIQUIDITY
-      )
+      expect(Math.min(now.pool.YES, now.pool.NO)).toBeGreaterThanOrEqual(MINIMUM_LIQUIDITY)
   } else if (before.kind === 'linked' && now.kind === 'linked') {
     const ids = Object.keys(before.answers)
     const pays = (pools: MultiPools, winner: string) =>
-      sum(
-        ids.map((id) =>
-          id === winner ? pools[id].pool.YES : pools[id].pool.NO
-        )
-      )
+      sum(ids.map((id) => (id === winner ? pools[id].pool.YES : pools[id].pool.NO)))
     for (const id of ids) {
-      expect(pays(before.answers, id) - pays(now.answers, id)).toBeCloseTo(
-        plan.poolAmount,
-        6
-      )
-      expect(
-        getCpmmProbability(now.answers[id].pool, now.answers[id].p)
-      ).toBeCloseTo(
+      expect(pays(before.answers, id) - pays(now.answers, id)).toBeCloseTo(plan.poolAmount, 6)
+      expect(getCpmmProbability(now.answers[id].pool, now.answers[id].p)).toBeCloseTo(
         getCpmmProbability(before.answers[id].pool, before.answers[id].p),
         9
       )
       if (plan.poolAmount > 0) {
-        expect(now.answers[id].pool.YES).toBeGreaterThanOrEqual(
-          MINIMUM_LIQUIDITY * (1 - 1e-9)
-        )
-        expect(now.answers[id].pool.NO).toBeGreaterThanOrEqual(
-          MINIMUM_LIQUIDITY * (1 - 1e-9)
-        )
+        expect(now.answers[id].pool.YES).toBeGreaterThanOrEqual(MINIMUM_LIQUIDITY * (1 - 1e-9))
+        expect(now.answers[id].pool.NO).toBeGreaterThanOrEqual(MINIMUM_LIQUIDITY * (1 - 1e-9))
       }
     }
   }
-  expect(plan.worstCasePayout.before - plan.worstCasePayout.after).toBeCloseTo(
-    plan.poolAmount,
-    6
-  )
+  expect(plan.worstCasePayout.before - plan.worstCasePayout.after).toBeCloseTo(plan.poolAmount, 6)
   // A share is worth what it was.
   const sharesAfter = getLiquiditySharesTotal(after.rows)
   if (sharesAfter > 0 && getLiquiditySharesTotal(market.rows) > 0) {
     const was = shareValue(market)
-    expect(Math.abs(shareValue(after) - was)).toBeLessThanOrEqual(
-      1e-9 * Math.max(1, was)
-    )
+    expect(Math.abs(shareValue(after) - was)).toBeLessThanOrEqual(1e-9 * Math.max(1, was))
   }
   // Everyone holds, in what they were paid by shares and what their shares
   // are still worth, what their shares were worth.
@@ -347,8 +294,7 @@ const expectSound = (market: Market, plan: LiquidityWithdrawalPlan) => {
   }
   // Every provider held at their cap is listed, paid or not, and binds.
   const cappedIds = plan.capped.map((c) => c.userId)
-  for (const p of plan.providers.filter((p) => p.capped))
-    expect(cappedIds).toContain(p.userId)
+  for (const p of plan.providers.filter((p) => p.capped)) expect(cappedIds).toContain(p.userId)
   for (const c of plan.capped) {
     expect(c.byShares).toBeLessThan(c.entitled)
     expect(plan.binds).toContainEqual({ check: 'net', userId: c.userId })
@@ -361,18 +307,13 @@ const expectSound = (market: Market, plan: LiquidityWithdrawalPlan) => {
   }
   // With nobody at a cap, everyone ends with what resolution would have
   // paid them, whichever way the market resolves.
-  if (
-    !plan.providers.some((p) => p.capped) &&
-    plan.binds.every((b) => b.check !== 'net')
-  ) {
+  if (!plan.providers.some((p) => p.capped) && plan.binds.every((b) => b.check !== 'net')) {
     const was = payoutsByOutcome(market)
     const then = payoutsByOutcome(after)
     was.forEach((payouts, i) => {
       for (const id of Object.keys({ ...payouts, ...then[i] }))
         expect(
-          Math.abs(
-            (then[i][id] ?? 0) + (paid[id]?.credit ?? 0) - (payouts[id] ?? 0)
-          )
+          Math.abs((then[i][id] ?? 0) + (paid[id]?.credit ?? 0) - (payouts[id] ?? 0))
         ).toBeLessThanOrEqual(LIQUIDITY_WITHDRAWAL_MAX_ERROR)
     })
   }
@@ -397,9 +338,7 @@ const drizzle = (market: Market, runs = 1, pace = 1): Market => {
     const answersAfter = Object.fromEntries(
       plan.pools.flatMap((x) => (x.answerId ? [[x.answerId, x.after]] : []))
     )
-    const bucketAfter = Object.fromEntries(
-      plan.buckets.map((b) => [b.answerId ?? '', b.after])
-    )
+    const bucketAfter = Object.fromEntries(plan.buckets.map((b) => [b.answerId ?? '', b.after]))
     const c = current.contract as unknown as { answers?: Answer[] }
     current = {
       contract: {
@@ -460,9 +399,7 @@ const withAdd = (
       ...(answerId
         ? {
             answers: c.answers!.map((a) =>
-              a.id === answerId
-                ? { ...a, subsidyPool: a.subsidyPool + amount }
-                : a
+              a.id === answerId ? { ...a, subsidyPool: a.subsidyPool + amount } : a
             ),
           }
         : { subsidyPool: c.subsidyPool + amount }),
@@ -490,11 +427,7 @@ const traded = (market: Market, probs: number[]): Market => {
     contract: {
       ...market.contract,
       answers: c.answers.map((a, i) => {
-        const pool = getCpmmPoolAtProb(
-          { YES: a.poolYes, NO: a.poolNo },
-          a.p ?? 0.5,
-          probs[i]
-        )
+        const pool = getCpmmPoolAtProb({ YES: a.poolYes, NO: a.poolNo }, a.p ?? 0.5, probs[i])
         return { ...a, poolYes: pool.YES, poolNo: pool.NO, prob: probs[i] }
       }),
     } as unknown as Contract,
@@ -539,10 +472,7 @@ describe('the switches', () => {
       const plan = accepted(planFor(market, { amount: 500 }, switches))
       expect(plan.snapshot.mode).toBe('legacy')
       expect(creditsOf(plan)).toEqual({ house: 400, bob: 100 })
-      expect(plan.providers.map((p) => p.row)).toEqual([
-        { amount: -100 },
-        { amount: -400 },
-      ])
+      expect(plan.providers.map((p) => p.row)).toEqual([{ amount: -100 }, { amount: -400 }])
       expect(plan.after.answerSubsidyPools).toEqual({ a0: 40, a1: 0 })
       const more = refused(planFor(market, { amount: 501 }, switches))
       expect(more.code).toBe('linked-pools')
@@ -629,16 +559,12 @@ describe('a withdrawal on a market that keeps LP shares', () => {
     // 220 pending: 60 joint in the market's bucket, 160 in rows.
     const half = accepted(planFor(market, { amount: 110 }))
     expect(half.poolAmount).toBe(0)
-    expect(
-      half.pendingRows.map((r) => [r.id, r.before, r.after, r.returned])
-    ).toEqual([
+    expect(half.pendingRows.map((r) => [r.id, r.before, r.after, r.returned])).toEqual([
       ['b1', 100, 50, 50],
       ['c1', 40, 20, 20],
       ['b2', 20, 10, 10],
     ])
-    expect(
-      half.buckets.map((b) => [b.answerId, b.ownTaken, b.jointTaken, b.after])
-    ).toEqual([
+    expect(half.buckets.map((b) => [b.answerId, b.ownTaken, b.jointTaken, b.after])).toEqual([
       [undefined, 50, 30, 80],
       ['a0', 0, 0, 0],
       ['a1', 20, 0, 20],
@@ -690,10 +616,7 @@ describe('a withdrawal on a market that keeps LP shares', () => {
     expect(plan.burnFraction).toBeCloseTo(0.5, 12)
     expect(plan.binds).toEqual([])
     const after = expectSound(market, plan)
-    expect(getCpmmLiquidityPoolWeights(after.rows).bob).toBeCloseTo(
-      1250 / 3250,
-      12
-    )
+    expect(getCpmmLiquidityPoolWeights(after.rows).bob).toBeCloseTo(1250 / 3250, 12)
   })
 
   it('needs the withdrawer to hold LP shares or pending liquidity of their own', () => {
@@ -821,9 +744,7 @@ describe("no provider is paid back more than they have put in: each one's own ca
     expect(creditsOf(half)).toEqual({ carol: 150 })
     const afterHalf = expectSound(market, half)
     expect(saidPendingOf(afterHalf.rows, 'carol')).toBe(150)
-    const second = accepted(
-      planFor(afterHalf, { amount: 150 + 1700 }, ON, 'carol')
-    )
+    const second = accepted(planFor(afterHalf, { amount: 150 + 1700 }, ON, 'carol'))
     expect(second.providers[0].ownPending).toBe(150)
     expect(second.providers[0].byShares).toBeCloseTo(1100, 9)
     const done = expectSound(afterHalf, second)
@@ -838,9 +759,7 @@ describe("no provider is paid back more than they have put in: each one's own ca
     }
     const some = accepted(planFor(poolsOnly, { amount: 100 }, ON, 'carol'))
     const afterSome = expectSound(poolsOnly, some)
-    const big = accepted(
-      planFor(afterSome, { amount: 200 + 1800 }, ON, 'carol')
-    )
+    const big = accepted(planFor(afterSome, { amount: 200 + 1800 }, ON, 'carol'))
     const afterBig = expectSound(afterSome, big)
     expect(netOf(afterBig.rows, 'carol')).toBeGreaterThanOrEqual(
       saidPendingOf(afterBig.rows, 'carol')
@@ -1001,13 +920,7 @@ describe('asking for all pending and the pools down to a worst-case payout', () 
     let market = game()
     const amounts = [0.1, 0.2, 0.7, 1 / 3, 17.17, 1e-7, 123.456789]
     amounts.forEach((amount, i) => {
-      market = withAdd(
-        market,
-        'u' + (i % 3),
-        amount,
-        'x' + i,
-        i % 2 ? 'a1' : undefined
-      )
+      market = withAdd(market, 'u' + (i % 3), amount, 'x' + i, i % 2 ? 'a1' : undefined)
     })
     market = drizzle(market, 1)
     const plan = accepted(planFor(market, kickoff))
@@ -1017,9 +930,7 @@ describe('asking for all pending and the pools down to a worst-case payout', () 
     for (const l of after.rows) expect(l.pending ?? 0).toBe(0)
     // Every row still pending comes back (a part too small to leave a
     // remainder went in whole on the drizzle's run).
-    expect(plan.pendingRows).toHaveLength(
-      market.rows.filter((l) => (l.pending ?? 0) > 0).length
-    )
+    expect(plan.pendingRows).toHaveLength(market.rows.filter((l) => (l.pending ?? 0) > 0).length)
     expect(plan.pendingRows.length).toBeGreaterThan(amounts.length - 2)
   })
 
@@ -1083,9 +994,7 @@ describe('asking for all pending and the pools down to a worst-case payout', () 
     market = drizzle(withAdd(market, 'late', 100, 'l1'), 4)
     market = traded(market, [0.5, 0.5])
     const late0 = getLiquiditySharesByUser(market.rows).late
-    expect(
-      (late0 * valueOf(market)) / getLiquiditySharesTotal(market.rows)
-    ).toBeGreaterThan(130)
+    expect((late0 * valueOf(market)) / getLiquiditySharesTotal(market.rows)).toBeGreaterThan(130)
     const plan = accepted(planFor(market, kickoff))
     const late = plan.providers.find((p) => p.userId === 'late')!
     expect(late.capped).toBe(true)
@@ -1100,10 +1009,7 @@ describe('asking for all pending and the pools down to a worst-case payout', () 
       expect(p.capped).toBe(false)
       expect(p.credit).toBe(p.entitled)
     }
-    expect(plan.worstCasePayout.after).toBeCloseTo(
-      1000 + (late.entitled - late.byShares),
-      6
-    )
+    expect(plan.worstCasePayout.after).toBeCloseTo(1000 + (late.entitled - late.byShares), 6)
     expectSound(market, plan)
   })
 })
@@ -1115,13 +1021,7 @@ describe('refusals, as data', () => {
   }
 
   it('say what is wrong with the market or the request', () => {
-    const cases: [
-      object,
-      LiquidityWithdrawalRequest,
-      string,
-      string,
-      number
-    ][] = [
+    const cases: [object, LiquidityWithdrawalRequest, string, string, number][] = [
       [{ isResolved: true }, { amount: 5 }, 'house', 'resolved', 403],
       [{ deleted: true }, { amount: 5 }, 'house', 'deleted', 403],
       [{}, { amount: 5 }, 'someone', 'not-permitted', 403],
@@ -1131,13 +1031,7 @@ describe('refusals, as data', () => {
       [{}, { allPendingThenPoolsDownTo: -1 }, 'house', 'invalid-request', 400],
       [{ subsidyPool: NaN }, { amount: 5 }, 'house', 'invalid-pending', 500],
       [{ subsidyPool: -1 }, { amount: 5 }, 'house', 'invalid-pending', 500],
-      [
-        { mechanism: 'cpmm-multi-1' },
-        { amount: 5 },
-        'house',
-        'unsupported-market',
-        403,
-      ],
+      [{ mechanism: 'cpmm-multi-1' }, { amount: 5 }, 'house', 'unsupported-market', 403],
     ]
     for (const [extra, request, userId, code, status] of cases) {
       const result = refused(
@@ -1156,22 +1050,16 @@ describe('refusals, as data', () => {
       contract: linkedMarket(created([0.5, 0.5], 2000), 10),
       rows: [par('house', 2000)],
     }
-    ;(
-      resolvedAnswer.contract as unknown as { answers: Answer[] }
-    ).answers[0].resolution = 'YES'
-    expect(refused(planFor(resolvedAnswer, { amount: 5 })).code).toBe(
-      'resolved-answer'
-    )
+    ;(resolvedAnswer.contract as unknown as { answers: Answer[] }).answers[0].resolution = 'YES'
+    expect(refused(planFor(resolvedAnswer, { amount: 5 })).code).toBe('resolved-answer')
     // An independent market keeps no LP shares and gives nothing back.
     const independent = {
       ...resolvedAnswer.contract,
       shouldAnswersSumToOne: false,
     } as unknown as Contract
-    expect(
-      refused(
-        planFor({ ...resolvedAnswer, contract: independent }, { amount: 5 })
-      ).code
-    ).toBe('unsupported-market')
+    expect(refused(planFor({ ...resolvedAnswer, contract: independent }, { amount: 5 })).code).toBe(
+      'unsupported-market'
+    )
   })
 
   it('name the most that passes where a limit of the pools stops the amount, and that amount passes', () => {
@@ -1237,14 +1125,9 @@ describe('a market that keeps no LP shares yet is withdrawn from as before them'
             creatorId: c.uid,
           }
         )
-      : binaryMarket(
-          c.pool as { YES: number; NO: number },
-          c.subsidyPool,
-          c.p,
-          {
-            creatorId: c.uid,
-          }
-        ),
+      : binaryMarket(c.pool as { YES: number; NO: number }, c.subsidyPool, c.p, {
+          creatorId: c.uid,
+        }),
     rows: c.rows.map(([userId, amount], i) => ({
       id: 'l' + i,
       userId: userId as string,
@@ -1280,13 +1163,10 @@ describe('a market that keeps no LP shares yet is withdrawn from as before them'
             expected.error.startsWith('You')
               ? 'no-liquidity'
               : expected.error.startsWith('Remaining')
-              ? 'floor'
-              : expected.error
+                ? 'floor'
+                : expected.error
           )
-          if (
-            expected.error.startsWith('You') ||
-            expected.error.startsWith('Remaining')
-          )
+          if (expected.error.startsWith('You') || expected.error.startsWith('Remaining'))
             expect(refusal.message).toBe(expected.error)
           continue
         }
@@ -1294,12 +1174,8 @@ describe('a market that keeps no LP shares yet is withdrawn from as before them'
         expect(plan.snapshot.mode).toBe('legacy')
         // The rows it writes: each provider's share off their net, and no
         // other field.
-        expect(
-          plan.providers.map((p) => ({ userId: p.userId, ...p.row }))
-        ).toEqual(expected.rows)
-        expect(plan.providers.map((p) => p.credit)).toEqual(
-          expected.rows!.map((r) => -r.amount)
-        )
+        expect(plan.providers.map((p) => ({ userId: p.userId, ...p.row }))).toEqual(expected.rows)
+        expect(plan.providers.map((p) => p.credit)).toEqual(expected.rows!.map((r) => -r.amount))
         expect(plan.pendingTaken).toBe(expected.takeFromPending)
         expect(plan.poolAmount).toBe(expected.takeFromPool)
         expect(plan.after.subsidyPool === 0).toBe(
@@ -1332,10 +1208,7 @@ describe('a market that keeps no LP shares yet is withdrawn from as before them'
     const then = payoutsByOutcome(after)
     was.forEach((payouts, i) => {
       for (const id of Object.keys(payouts))
-        expect((then[i][id] ?? 0) + creditsOf(most)[id]).toBeCloseTo(
-          payouts[id],
-          6
-        )
+        expect((then[i][id] ?? 0) + creditsOf(most)[id]).toBeCloseTo(payouts[id], 6)
     })
     // An intent there: the market's own pending, then the pool down to the
     // target.
@@ -1343,9 +1216,7 @@ describe('a market that keeps no LP shares yet is withdrawn from as before them'
       contract: binaryMarket({ YES: 5000, NO: 5000 }, 200),
       rows: [par('house', 6000), par('bob', 500)],
     }
-    const intent = accepted(
-      planFor(withPending, { allPendingThenPoolsDownTo: 4000 }, OFF)
-    )
+    const intent = accepted(planFor(withPending, { allPendingThenPoolsDownTo: 4000 }, OFF))
     expect(intent.pendingTaken).toBe(200)
     expect(intent.poolAmount).toBe(1000)
     expect(intent.after.subsidyPool).toBe(0)
@@ -1385,9 +1256,7 @@ describe('random markets, adds, runs of the drizzle and withdrawals', () => {
       }
       const answerIds = isBinary
         ? []
-        : (market.contract as unknown as { answers: Answer[] }).answers.map(
-            (a) => a.id
-          )
+        : (market.contract as unknown as { answers: Answer[] }).answers.map((a) => a.id)
       const users = ['house', 'bob', 'carol', 'dan']
       for (let step = 0; step < 12; step++) {
         const roll = random()
@@ -1434,10 +1303,7 @@ describe('random markets, adds, runs of the drizzle and withdrawals', () => {
               result.mostWithdrawable !== undefined &&
               result.mostWithdrawable > 0
             )
-              expectSound(
-                market,
-                accepted(planFor(market, { amount: result.mostWithdrawable }))
-              )
+              expectSound(market, accepted(planFor(market, { amount: result.mostWithdrawable })))
             continue
           }
           if (result.capped.length > 0) cappedPlans++

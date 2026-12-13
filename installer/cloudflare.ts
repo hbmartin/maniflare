@@ -1,7 +1,7 @@
 const dashboard = 'https://dash.cloudflare.com'
 const api = 'https://api.cloudflare.com/client/v4'
 
-export const oauthScopes = 'zone.read email-sending.write'
+const oauthScopes = 'zone.read email-sending.write'
 
 export type Zone = {
   id: string
@@ -140,8 +140,7 @@ export async function listZones(token: string): Promise<Zone[]> {
 export const senderDomain = (zone: Zone) => 'maniflare-mail.' + zone.name
 
 export async function enableSender(token: string, zone: Zone) {
-  const path =
-    '/zones/' + encodeURIComponent(zone.id) + '/email/sending/subdomains'
+  const path = '/zones/' + encodeURIComponent(zone.id) + '/email/sending/subdomains'
   const name = senderDomain(zone)
   const findDomain = async () => {
     let cursor: string | null | undefined

@@ -7,9 +7,7 @@ export const useFollows = (userId: string | null | undefined) => {
 
   useEffect(() => {
     if (userId) {
-      api('get-user-follows', { userId }).then(({ following }) =>
-        setFollows(following)
-      )
+      api('get-user-follows', { userId }).then(({ following }) => setFollows(following))
     } else {
       setFollows(undefined)
     }
@@ -23,9 +21,7 @@ export const useFollowers = (userId: string | undefined) => {
 
   useEffect(() => {
     if (userId) {
-      api('get-user-follows', { userId }).then(({ followers }) =>
-        setFollowers(followers)
-      )
+      api('get-user-follows', { userId }).then(({ followers }) => setFollowers(followers))
     } else {
       setFollowers(undefined)
     }
@@ -34,10 +30,7 @@ export const useFollowers = (userId: string | undefined) => {
   return followers
 }
 
-export const useIsFollowing = (
-  userId: string | undefined,
-  followId: string
-) => {
+export const useIsFollowing = (userId: string | undefined, followId: string) => {
   const [isFollowing, setIsFollowing] = useState<boolean>(false)
 
   useEffect(() => {

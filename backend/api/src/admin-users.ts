@@ -17,17 +17,12 @@ export const NO_ACTIVE_ADMIN = `select 1 where not exists (
   select 1 from users where role = 'admin' and deactivated_time is null
 )`
 
-export const setUserRole: APIHandler<'admin-set-user-role'> = async (
-  { userId, role },
-  auth
-) => {
+export const setUserRole: APIHandler<'admin-set-user-role'> = async ({ userId, role }, auth) => {
   throwErrorIfNotAdmin(auth)
   const pg = createSupabaseDirectClient()
   try {
     await pg.tx(async (tx) => {
-      const user = await tx.oneOrNone(`select 1 from users where id = $1`, [
-        userId,
-      ])
+      const user = await tx.oneOrNone(`select 1 from users where id = $1`, [userId])
       if (!user) throw new APIError(404, 'User not found')
       await tx.none(`update users set role = $2 where id = $1`, [userId, role])
       // Checked in the same batch, so two Admins demoting each other at once
@@ -44,29 +39,28 @@ export const setUserRole: APIHandler<'admin-set-user-role'> = async (
   return { role }
 }
 
-export const deactivateUserByAdmin: APIHandler<
-  'admin-deactivate-user'
-> = async ({ userId }, auth) => {
+export const deactivateUserByAdmin: APIHandler<'admin-deactivate-user'> = async (
+  { userId },
+  auth
+) => {
   throwErrorIfNotAdmin(auth)
-  if (userId === auth.uid)
-    throw new APIError(400, 'Deactivate your own account from its settings')
+  if (userId === auth.uid) throw new APIError(400, 'Deactivate your own account from its settings')
   const pg = createSupabaseDirectClient()
-  const user = await pg.oneOrNone<{ role: string | null }>(
-    `select role from users where id = $1`,
-    [userId]
-  )
+  const user = await pg.oneOrNone<{ role: string | null }>(`select role from users where id = $1`, [
+    userId,
+  ])
   if (!user) throw new APIError(404, 'User not found')
-  if (user.role === 'admin')
-    throw new APIError(403, 'Remove their Admin role first')
+  if (user.role === 'admin') throw new APIError(403, 'Remove their Admin role first')
   await deactivateUser(pg, getEnv(), userId, { adminId: auth.uid })
   log('deactivated user', { userId, by: auth.uid })
   await trackPublicEvent(auth.uid, 'deactivate user', { userId })
   return { success: true }
 }
 
-export const reactivateUserByAdmin: APIHandler<
-  'admin-reactivate-user'
-> = async ({ userId }, auth) => {
+export const reactivateUserByAdmin: APIHandler<'admin-reactivate-user'> = async (
+  { userId },
+  auth
+) => {
   throwErrorIfNotAdmin(auth)
   await reactivateUser(createSupabaseDirectClient(), getEnv(), userId)
   log('reactivated user', { userId, by: auth.uid })

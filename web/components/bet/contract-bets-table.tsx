@@ -1,27 +1,11 @@
 import { Bet } from 'common/bet'
-import {
-  Contract,
-  CPMMNumericContract,
-  isBinaryMulti,
-  isMultiCpmm,
-} from 'common/contract'
-import {
-  getVersusBetProbs,
-  versusSideOutcome,
-  versusSideProb,
-} from 'common/versus'
+import { Contract, CPMMNumericContract, isBinaryMulti, isMultiCpmm } from 'common/contract'
+import { getVersusBetProbs, versusSideOutcome, versusSideProb } from 'common/versus'
 import { TRADE_TERM } from 'common/envs/constants'
-import {
-  answerToRange,
-  getMultiNumericAnswerMidpoints,
-} from 'common/src/number'
+import { answerToRange, getMultiNumericAnswerMidpoints } from 'common/src/number'
 import { getFormattedMappedValue } from 'common/pseudo-numeric'
 import { getStonkDisplayShares } from 'common/stonk'
-import {
-  formatPercent,
-  formatShares,
-  formatWithToken,
-} from 'common/util/format'
+import { formatPercent, formatShares, formatWithToken } from 'common/util/format'
 import { groupBy, orderBy, partition, sortBy, sum, sumBy } from 'lodash'
 import { useState } from 'react'
 import { Row } from 'web/components/layout/row'
@@ -31,7 +15,7 @@ import { formatTimeShort } from 'client-common/lib/time'
 import { Pagination } from '../widgets/pagination'
 import { MoneyDisplay } from './money-display'
 import { ContractMetric } from 'common/contract-metric'
-import { getPseudonym } from '../charts/contract/choice'
+import { getPseudonym } from 'web/components/charts/contract/answer-colors'
 import { DateTimeTooltip } from '../widgets/datetime-tooltip'
 
 export function ContractBetsTable(props: {
@@ -124,9 +108,7 @@ export function ContractBetsTable(props: {
                   isYourBet={isYourBets}
                 />
               ))
-            : displayedBets.map((bet) => (
-                <BetRow key={bet.id} bet={bet} contract={contract} />
-              ))}
+            : displayedBets.map((bet) => <BetRow key={bet.id} bet={bet} contract={contract} />)}
         </tbody>
       </Table>
       <Row className="mt-1 px-1">
@@ -160,16 +142,13 @@ export function ContractBetsTable(props: {
               page={page}
               setPage={setPage}
               pageSize={betsPerPage}
-              totalItems={
-                isMultiNumber ? groupedBets.length : normalBets.length
-              }
+              totalItems={isMultiNumber ? groupedBets.length : normalBets.length}
             />
           )}
           {!hideRedemptionAndLoanMessages && amountRedeemed > 0 && (
             <div className="text-ink-500 pl-2 text-sm">
-              {amountRedeemed} {isPseudoNumeric ? 'HIGHER' : 'YES'} shares and{' '}
-              {amountRedeemed} {isPseudoNumeric ? 'LOWER' : 'NO'} shares
-              automatically redeemed for{' '}
+              {amountRedeemed} {isPseudoNumeric ? 'HIGHER' : 'YES'} shares and {amountRedeemed}{' '}
+              {isPseudoNumeric ? 'LOWER' : 'NO'} shares automatically redeemed for{' '}
               <MoneyDisplay amount={amountRedeemed} />.
             </div>
           )}
@@ -192,15 +171,11 @@ function BetRow(props: { bet: Bet; contract: Contract }) {
   const isBinaryMC = isBinaryMulti(contract)
   // On a versus market the bet may be stored on either answer: label it by
   // the side it backs, and show that side's prices.
-  const displayOutcome = isBinaryMC
-    ? versusSideOutcome(contract, bet) ?? outcome
-    : outcome
+  const displayOutcome = isBinaryMC ? (versusSideOutcome(contract, bet) ?? outcome) : outcome
   const versusProbs = isBinaryMC ? getVersusBetProbs(bet) : undefined
 
   const hadPoolMatch =
-    (bet.limitProb === undefined ||
-      bet.fills?.some((fill) => fill.matchedBetId === null)) ??
-    false
+    (bet.limitProb === undefined || bet.fills?.some((fill) => fill.matchedBetId === null)) ?? false
 
   const ofTotalAmount =
     bet.limitProb === undefined || bet.orderAmount === undefined
@@ -213,9 +188,7 @@ function BetRow(props: { bet: Bet; contract: Contract }) {
   const sharesOrShortSellShares = Math.abs(shares)
   return (
     <tr>
-      {(isCPMM || isCpmmMulti) && (
-        <td className="text-ink-500">{shares >= 0 ? 'BUY' : 'SELL'}</td>
-      )}
+      {(isCPMM || isCpmmMulti) && <td className="text-ink-500">{shares >= 0 ? 'BUY' : 'SELL'}</td>}
       {isCpmmMulti && !isBinaryMC && (
         <td className="text-ink-600 max-w-[200px] truncate sm:max-w-[250px]">
           {contract.answers.find((a) => a.id === bet.answerId)?.text ?? ''}
@@ -231,9 +204,7 @@ function BetRow(props: { bet: Bet; contract: Contract }) {
       </td>
       <td className="text-right font-medium tabular-nums">
         <MoneyDisplay amount={Math.abs(amount)} />
-        {ofTotalAmount && (
-          <span className="text-ink-400 font-normal">{ofTotalAmount}</span>
-        )}
+        {ofTotalAmount && <span className="text-ink-400 font-normal">{ofTotalAmount}</span>}
       </td>
       <td className="text-ink-600 text-right tabular-nums">
         {isStonk
@@ -276,10 +247,7 @@ function BetRow(props: { bet: Bet; contract: Contract }) {
     </tr>
   )
 }
-export const groupMultiNumericBets = (
-  bets: Bet[],
-  contract: CPMMNumericContract
-) => {
+export const groupMultiNumericBets = (bets: Bet[], contract: CPMMNumericContract) => {
   const nonRedemptionBets = bets.filter((b) => !b.isRedemption)
   const betOnAnswers = contract.answers.filter((a) =>
     nonRedemptionBets.some((b) => b.answerId === a.id)
@@ -309,9 +277,7 @@ export const groupMultiNumericBets = (
   )
   const expectedValueBefore = getExpectedValueAtProbs(betProbBefores).toFixed(2)
 
-  const ofTotalAmount = bets.some(
-    (b) => b.orderAmount !== undefined && b.limitProb !== undefined
-  )
+  const ofTotalAmount = bets.some((b) => b.orderAmount !== undefined && b.limitProb !== undefined)
     ? ` / ${formatWithToken({
         amount: sumBy(bets, (b) => b.orderAmount ?? 0),
         token: 'M$',
@@ -335,14 +301,8 @@ function MultiNumberBetRow(props: {
   isYourBet: boolean
 }) {
   const { bets, contract } = props
-  const {
-    bet,
-    lowerRange,
-    higherRange,
-    expectedValueBefore,
-    expectedValueAfter,
-    ofTotalAmount,
-  } = groupMultiNumericBets(bets, contract)
+  const { bet, lowerRange, higherRange, expectedValueBefore, expectedValueAfter, ofTotalAmount } =
+    groupMultiNumericBets(bets, contract)
   if (!bet) return null
 
   const { amount, createdTime, shares } = bet
@@ -355,13 +315,9 @@ function MultiNumberBetRow(props: {
       </td>
       <td className="text-right font-medium tabular-nums">
         <MoneyDisplay amount={Math.abs(amount)} />
-        {ofTotalAmount && (
-          <span className="text-ink-400 font-normal">{ofTotalAmount}</span>
-        )}
+        {ofTotalAmount && <span className="text-ink-400 font-normal">{ofTotalAmount}</span>}
       </td>
-      <td className="text-ink-600 text-right tabular-nums">
-        {formatShares(Math.abs(shares))}
-      </td>
+      <td className="text-ink-600 text-right tabular-nums">{formatShares(Math.abs(shares))}</td>
 
       <td className="text-ink-600 tabular-nums">
         <span className="inline-flex items-center gap-1">

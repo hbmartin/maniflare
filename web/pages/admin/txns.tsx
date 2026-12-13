@@ -19,9 +19,10 @@ import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-i
 
 export default function TxnsPage() {
   const isAdmin = useAdmin()
-  const [ignoredCategories, setIgnoredCategories] = usePersistentInMemoryState<
-    string[]
-  >([], 'txns-ignored-categories')
+  const [ignoredCategories, setIgnoredCategories] = usePersistentInMemoryState<string[]>(
+    [],
+    'txns-ignored-categories'
+  )
   const [page, setPage] = useState(0)
   const { data } = useAPIGetter(
     'txns',

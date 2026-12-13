@@ -8,18 +8,13 @@ import {
   sortLikeSql,
 } from './search-pagination'
 
-const market = (
-  id: string,
-  createdTime: number,
-  importanceScore = 0,
-  uniqueBettorCount = 0
-) =>
+const market = (id: string, createdTime: number, importanceScore = 0, uniqueBettorCount = 0) =>
   ({
     id,
     createdTime,
     importanceScore,
     uniqueBettorCount,
-  } as unknown as Contract)
+  }) as unknown as Contract
 
 // The `score` sort as the database and getSearchSort both define it.
 const score: SearchSort = {
@@ -51,9 +46,7 @@ const search = (tiers: Contract[][], pagination: Pagination) => {
   const candidates = tiers.flatMap((tier) =>
     sortLikeSql(
       tier.filter(
-        (c) =>
-          pagination.beforeTime === undefined ||
-          c.createdTime < pagination.beforeTime
+        (c) => pagination.beforeTime === undefined || c.createdTime < pagination.beforeTime
       ),
       pagination.ordering,
       (c) => c
@@ -83,13 +76,7 @@ describe('sortLikeSql', () => {
       market('d', 1, 0.9, 0),
       market('e', 1, 0, 40),
     ]
-    expect(ids(sortLikeSql(rows, score, (c) => c))).toEqual([
-      'd',
-      'a',
-      'b',
-      'c',
-      'e',
-    ])
+    expect(ids(sortLikeSql(rows, score, (c) => c))).toEqual(['d', 'a', 'b', 'c', 'e'])
   })
 
   it('places nulls where Postgres does for the direction', () => {
@@ -102,11 +89,7 @@ describe('sortLikeSql', () => {
       keys: (c) => [c.importanceScore],
       directions: [{ order: 'desc', nullsFirst: false }],
     }
-    expect(ids(sortLikeSql(rows, nullsFirst, (c) => c))).toEqual([
-      'b',
-      'c',
-      'a',
-    ])
+    expect(ids(sortLikeSql(rows, nullsFirst, (c) => c))).toEqual(['b', 'c', 'a'])
     expect(ids(sortLikeSql(rows, nullsLast, (c) => c))).toEqual(['c', 'a', 'b'])
   })
 
@@ -128,9 +111,7 @@ describe('sortLikeSql', () => {
 
 describe('search pagination across ticker and title matches', () => {
   const ticker = market('ticker-only', 1)
-  const titles = Array.from({ length: 5 }, (_, i) =>
-    market(`title-${i + 1}`, 10 - i)
-  )
+  const titles = Array.from({ length: 5 }, (_, i) => market(`title-${i + 1}`, 10 - i))
   const defaults: Pagination = {
     limit: 2,
     offset: 0,
@@ -174,10 +155,7 @@ describe('search pagination across ticker and title matches', () => {
       limit: 2,
       offset: 0,
     })
-    expect(ids(search([[ticker], titles, titles], pagination))).toEqual([
-      'title-3',
-      'title-4',
-    ])
+    expect(ids(search([[ticker], titles, titles], pagination))).toEqual(['title-3', 'title-4'])
   })
 
   it('deduplicates a market that matches both its ticker and its title', () => {
@@ -210,15 +188,8 @@ describe('search pagination when SQL and JS must agree on the order', () => {
   // The score sort's database order: importance first, then bettor count.
   // A popular zero-importance market therefore sorts BELOW every scored one,
   // and the merge must not rank it any other way.
-  const scored = [
-    market('hot', 1, 0.9, 1),
-    market('warm', 1, 0.5, 1),
-    market('mild', 1, 0.2, 3),
-  ]
-  const popularButUnscored = [
-    market('crowd', 1, 0, 50),
-    market('busy', 1, 0, 40),
-  ]
+  const scored = [market('hot', 1, 0.9, 1), market('warm', 1, 0.5, 1), market('mild', 1, 0.2, 3)]
+  const popularButUnscored = [market('crowd', 1, 0, 50), market('busy', 1, 0, 40)]
   const all = [...scored, ...popularButUnscored]
   const pagination: Pagination = {
     limit: 2,

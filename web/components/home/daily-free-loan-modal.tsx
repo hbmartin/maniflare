@@ -40,10 +40,8 @@ export function DailyFreeLoanModal(props: {
 
   // Determine the reason for ineligibility
   const alreadyClaimedToday = todaysClaim > 0
-  const atMaxLoanLimit =
-    freeLoanData.totalLoan >= freeLoanData.maxLoan && freeLoanData.maxLoan > 0
-  const noEligiblePositions =
-    !alreadyClaimedToday && !atMaxLoanLimit && freeLoanAvailable < 1
+  const atMaxLoanLimit = freeLoanData.totalLoan >= freeLoanData.maxLoan && freeLoanData.maxLoan > 0
+  const noEligiblePositions = !alreadyClaimedToday && !atMaxLoanLimit && freeLoanAvailable < 1
 
   return (
     <Modal open={isOpen} setOpen={setOpen} size="md">
@@ -55,8 +53,8 @@ export function DailyFreeLoanModal(props: {
             canClaim && freeLoanAvailable >= 1
               ? 'bg-gradient-to-br from-amber-400 via-yellow-400 to-orange-400'
               : alreadyClaimedToday
-              ? 'bg-canvas-0'
-              : 'bg-gradient-to-br from-slate-400 via-slate-500 to-slate-600'
+                ? 'bg-canvas-0'
+                : 'bg-gradient-to-br from-slate-400 via-slate-500 to-slate-600'
           )}
         >
           {/* Decorative coins */}
@@ -75,8 +73,8 @@ export function DailyFreeLoanModal(props: {
                 canClaim && freeLoanAvailable >= 1
                   ? 'animate-pulse bg-white/30 shadow-lg shadow-amber-600/30'
                   : alreadyClaimedToday
-                  ? 'bg-amber-100 dark:bg-amber-900/40'
-                  : 'bg-white/20'
+                    ? 'bg-amber-100 dark:bg-amber-900/40'
+                    : 'bg-white/20'
               )}
             >
               {alreadyClaimedToday ? (
@@ -91,18 +89,13 @@ export function DailyFreeLoanModal(props: {
               <h2
                 className={clsx(
                   'text-2xl font-bold',
-                  alreadyClaimedToday
-                    ? 'text-ink-900'
-                    : 'text-white drop-shadow-sm'
+                  alreadyClaimedToday ? 'text-ink-900' : 'text-white drop-shadow-sm'
                 )}
               >
                 Daily Loan
               </h2>
               <p
-                className={clsx(
-                  'text-sm',
-                  alreadyClaimedToday ? 'text-ink-600' : 'text-white/80'
-                )}
+                className={clsx('text-sm', alreadyClaimedToday ? 'text-ink-600' : 'text-white/80')}
               >
                 Free loans every day
               </p>
@@ -133,8 +126,8 @@ export function DailyFreeLoanModal(props: {
           <p className="text-ink-500 mt-2 text-center text-xs">
             {totalLoan > 0 && (
               <>
-                Free: {formatMoney(currentFreeLoan)} • Margin:{' '}
-                {formatMoney(currentMarginLoan)} •{' '}
+                Free: {formatMoney(currentFreeLoan)} • Margin: {formatMoney(currentMarginLoan)}{' '}
+                •{' '}
               </>
             )}
             Max: {formatMoney(freeLoanData.maxLoan)}
@@ -160,8 +153,8 @@ export function DailyFreeLoanModal(props: {
             <p className="text-ink-600 text-center text-sm">
               {atMaxLoanLimit ? (
                 <>
-                  🔒 Max loan ({formatMoney(freeLoanData.maxLoan)}) reached.
-                  Repay some to unlock more.
+                  🔒 Max loan ({formatMoney(freeLoanData.maxLoan)}) reached. Repay some to unlock
+                  more.
                 </>
               ) : noEligiblePositions ? (
                 <>

@@ -5,10 +5,7 @@ import { seesUnlistedOf } from 'shared/helpers/auth'
 import { likeContains } from 'shared/helpers/search'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 
-export const getWatchedMarkets: APIHandler<'get-watched-markets'> = async (
-  props,
-  auth
-) => {
+export const getWatchedMarkets: APIHandler<'get-watched-markets'> = async (props, auth) => {
   const { userId, term, limit, offset } = props
   const pg = createSupabaseDirectClient()
   const all = seesUnlistedOf(auth, userId)

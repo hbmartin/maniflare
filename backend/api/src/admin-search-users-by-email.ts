@@ -5,9 +5,10 @@ import { throwErrorIfNotAdmin } from 'shared/helpers/auth'
 import { toUserAPIResponse } from 'common/api/user-types'
 import { likeContains } from 'shared/helpers/search'
 
-export const adminSearchUsersByEmail: APIHandler<
-  'admin-search-users-by-email'
-> = async (props, auth) => {
+export const adminSearchUsersByEmail: APIHandler<'admin-search-users-by-email'> = async (
+  props,
+  auth
+) => {
   const { email, limit } = props
 
   // Only admins can search by email

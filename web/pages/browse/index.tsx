@@ -9,10 +9,7 @@ import { Col } from 'web/components/layout/col'
 import { Page } from 'web/components/layout/page'
 import { ManifoldLogo } from 'web/components/nav/manifold-logo'
 import { Search } from 'web/components/search'
-import {
-  useTrendingTopics,
-  useUserTrendingTopics,
-} from 'web/components/search/query-topics'
+import { useTrendingTopics, useUserTrendingTopics } from 'web/components/search/query-topics'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 
@@ -41,16 +38,10 @@ export function BrowsePageContent() {
   const privateUser = usePrivateUser()
   const persistPrefix = `browse-${user?.id ?? 'anonymous'}`
 
-  const trendingTopics = useTrendingTopics(
-    50,
-    'home-page-trending-topics'
-  ) as Group[]
+  const trendingTopics = useTrendingTopics(50, 'home-page-trending-topics') as Group[]
   const userTrendingTopics = useUserTrendingTopics(user, 25)
 
-  const initialTopics = combineGroupsByImportance(
-    trendingTopics ?? [],
-    userTrendingTopics ?? []
-  )
+  const initialTopics = combineGroupsByImportance(trendingTopics ?? [], userTrendingTopics ?? [])
 
   return (
     <Col className={clsx('relative col-span-8 mx-auto w-full')}>
@@ -64,10 +55,7 @@ export function BrowsePageContent() {
         additionalFilter={{
           excludeContractIds: privateUser?.blockedContractIds,
           excludeGroupSlugs: buildArray(privateUser?.blockedGroupSlugs),
-          excludeUserIds: buildArray(
-            privateUser?.blockedUserIds,
-            privateUser?.blockedByUserIds
-          ),
+          excludeUserIds: buildArray(privateUser?.blockedUserIds, privateUser?.blockedByUserIds),
         }}
         useUrlParams
         isWholePage
@@ -80,10 +68,7 @@ export function BrowsePageContent() {
   )
 }
 
-const combineGroupsByImportance = (
-  resultGroups: Group[],
-  myGroups: Group[]
-) => {
+const combineGroupsByImportance = (resultGroups: Group[], myGroups: Group[]) => {
   const combined = [
     ...myGroups,
     ...resultGroups.filter((g) => !myGroups.map((g) => g.id).includes(g.id)),

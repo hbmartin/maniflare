@@ -6,36 +6,16 @@ import { CPMMNumericContract } from 'common/contract'
 import { NUMERIC_GRAPH_COLOR } from 'common/numeric-constants'
 import { getAnswerContainingValue, getPrecision } from 'common/src/number'
 import { ChartAnnotation } from 'common/chart-annotation'
-import {
-  formatMoneyNumber,
-  formatPercent,
-  formatWithCommas,
-} from 'common/util/format'
+import { formatMoneyNumber, formatPercent, formatWithCommas } from 'common/util/format'
 import { bisector } from 'd3-array'
 import { axisBottom, axisRight } from 'd3-axis'
 import { ScaleContinuousNumeric, ScaleTime } from 'd3-scale'
-import {
-  CurveFactory,
-  curveLinear,
-  curveStepAfter,
-  curveStepBefore,
-  line,
-} from 'd3-shape'
+import { CurveFactory, curveLinear, curveStepAfter, curveStepBefore, line } from 'd3-shape'
 import { timeFormat } from 'd3-time-format'
 import { last, mapValues, range } from 'lodash'
-import {
-  ReactNode,
-  useCallback,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useState,
-} from 'react'
-import {
-  AnnotateChartModal,
-  ReadChartAnnotationModal,
-} from 'web/components/annotate-chart'
-import { DistributionChartTooltip } from 'web/components/charts/contract/number'
+import { ReactNode, useCallback, useId, useLayoutEffect, useMemo, useState } from 'react'
+import { AnnotateChartModal, ReadChartAnnotationModal } from 'web/components/annotate-chart'
+import { DistributionChartTooltip } from 'web/components/charts/distribution-chart-tooltip'
 import { roundToNearestFive } from 'web/lib/util/roundToNearestFive'
 import {
   AreaPath,
@@ -74,7 +54,7 @@ const interpolateY = (
   }
 }
 
-export const getTickValues = (min: number, max: number, n: number) => {
+const getTickValues = (min: number, max: number, n: number) => {
   let step = (max - min) / (n - 1)
   let theMin = min
   let theMax = max
@@ -86,7 +66,7 @@ export const getTickValues = (min: number, max: number, n: number) => {
   return [theMin, ...range(1, n - 1).map((i) => theMin + step * i), theMax]
 }
 
-export const dataAtXSelector = <Y, P extends Point<number, Y>>(
+const dataAtXSelector = <Y, P extends Point<number, Y>>(
   data: P[],
   xScale?: ScaleTime<number, number>
 ) => {
@@ -100,45 +80,8 @@ export const dataAtXSelector = <Y, P extends Point<number, Y>>(
     return { prev, next, nearest, x: posX }
   }
 }
-export const dataAtTimeSelector = <Y, P extends Point<number, Y>>(
-  data: P[]
-) => {
+const dataAtTimeSelector = <Y, P extends Point<number, Y>>(data: P[]) => {
   return dataAtXSelector(data)
-}
-
-export const DistributionChart = <P extends DistributionPoint>(props: {
-  data: P[]
-  w: number
-  h: number
-  color: string
-  xScale: ScaleContinuousNumeric<number, number>
-  yScale: ScaleContinuousNumeric<number, number>
-  curve?: CurveFactory
-}) => {
-  const { data, w, h, color, xScale, yScale, curve } = props
-
-  const px = useCallback((p: P) => xScale(p.x), [xScale])
-  const py0 = yScale(yScale.domain()[0])
-  const py1 = useCallback((p: P) => yScale(p.y), [yScale])
-
-  const { xAxis, yAxis } = useMemo(() => {
-    const xAxis = axisBottom<number>(xScale).ticks(w / 100)
-    const yAxis = axisRight<number>(yScale).tickFormat((n) => formatPct(n))
-    return { xAxis, yAxis }
-  }, [w, xScale, yScale])
-
-  return (
-    <SVGChart w={w} h={h} xAxis={xAxis} yAxis={yAxis}>
-      <AreaWithTopStroke
-        color={color}
-        data={data}
-        px={px}
-        py0={py0}
-        py1={py1}
-        curve={curve ?? curveLinear}
-      />
-    </SVGChart>
-  )
 }
 export const DoubleDistributionChart = <P extends DistributionPoint>(props: {
   data: P[]
@@ -232,11 +175,7 @@ export const DoubleDistributionChart = <P extends DistributionPoint>(props: {
         props && (
           <DistributionChartTooltip
             getX={(x) => {
-              const precision = getPrecision(
-                contract.min,
-                contract.max,
-                contract.answers.length
-              )
+              const precision = getPrecision(contract.min, contract.max, contract.answers.length)
               return formatNumber(x, precision)
             }}
             formatY={(y) => formatPercent(y)}
@@ -291,14 +230,7 @@ export const DoubleDistributionChart = <P extends DistributionPoint>(props: {
           />
         </>
       )}
-      {mouse && (
-        <SliceMarker
-          color="#5BCEFF"
-          x={xScale(mouse.x)}
-          y0={py0}
-          y1={yScale(mouse.y)}
-        />
-      )}
+      {mouse && <SliceMarker color="#5BCEFF" x={xScale(mouse.x)} y0={py0} y1={yScale(mouse.y)} />}
     </SVGChart>
   )
 }
@@ -336,16 +268,7 @@ const AreaWithTopStrokeAndRange = <P extends DistributionPoint>(props: {
   const { color, data, px, py0, py1, curve, shadedRanges, rangeColor } = props
 
   if (!shadedRanges) {
-    return (
-      <AreaWithTopStroke
-        color={color}
-        data={data}
-        px={px}
-        py0={py0}
-        py1={py1}
-        curve={curve}
-      />
-    )
+    return <AreaWithTopStroke color={color} data={data} px={px} py0={py0} py1={py1} curve={curve} />
   }
 
   const patternId = `pattern-${Math.random().toString(36).slice(2, 9)}`
@@ -365,14 +288,7 @@ const AreaWithTopStrokeAndRange = <P extends DistributionPoint>(props: {
   })
   return (
     <>
-      <AreaWithTopStroke
-        color={color}
-        data={data}
-        px={px}
-        py0={py0}
-        py1={py1}
-        curve={curve}
-      />
+      <AreaWithTopStroke color={color} data={data} px={px} py0={py0} py1={py1} curve={curve} />
       <DiagonalPattern id={patternId} color={rangeColor ?? '#007bcb'} />
       {rangeAreas}
     </>
@@ -465,9 +381,7 @@ export const MultiValueHistoryChart = <P extends HistoryPoint>(props: {
     const xAxis = axisBottom<Date>(xScale).ticks(w / 100)
     const yAxis = axisRight<number>(yScale)
       .tickValues(yTickValues)
-      .tickFormat((n) =>
-        yKind === 'percent' ? formatPct(n) : formatWithCommas(Math.round(n))
-      )
+      .tickFormat((n) => (yKind === 'percent' ? formatPct(n) : formatWithCommas(Math.round(n))))
 
     return { xAxis, yAxis }
   }, [w, h, xScale, yScale, yKind])
@@ -490,12 +404,8 @@ export const MultiValueHistoryChart = <P extends HistoryPoint>(props: {
     [data]
   )
 
-  const selectors = mapValues(data, (data) =>
-    dataAtXSelector(data.points, xScale)
-  )
-  const timeSelectors = mapValues(data, (data) =>
-    dataAtTimeSelector(data.points)
-  )
+  const selectors = mapValues(data, (data) => dataAtXSelector(data.points, xScale))
+  const timeSelectors = mapValues(data, (data) => dataAtTimeSelector(data.points))
   const getMarkerPosition = useEvent((mouseX: number, mouseY: number) => {
     const valueY = yScale.invert(mouseY)
     const ps = sortedLines.map((data) => selectors[data.id](mouseX))
@@ -582,7 +492,7 @@ export const MultiValueHistoryChart = <P extends HistoryPoint>(props: {
         y0={yScale(0)}
         xScale={xScale}
         yAtTime={(time, answerId) =>
-          answerId ? getYValueByAnswerIdAndTime(time, answerId) ?? 1 : 1
+          answerId ? (getYValueByAnswerIdAndTime(time, answerId) ?? 1) : 1
         }
       >
         {sortedLines.map(
@@ -596,9 +506,7 @@ export const MultiValueHistoryChart = <P extends HistoryPoint>(props: {
                   curve={curve}
                   className={clsx(
                     'stroke-canvas-0 transition-[stroke-width]',
-                    hoveringId && hoveringId !== id
-                      ? 'stroke-[0px] opacity-50'
-                      : 'stroke-[4px]'
+                    hoveringId && hoveringId !== id ? 'stroke-[0px] opacity-50' : 'stroke-[4px]'
                   )}
                 />
                 <LinePath
@@ -608,9 +516,7 @@ export const MultiValueHistoryChart = <P extends HistoryPoint>(props: {
                   curve={curve}
                   className={clsx(
                     ' transition-[stroke-width]',
-                    hoveringId && hoveringId !== id
-                      ? 'stroke-1 opacity-50'
-                      : 'stroke-2'
+                    hoveringId && hoveringId !== id ? 'stroke-1 opacity-50' : 'stroke-2'
                   )}
                   stroke={color}
                 />
@@ -641,31 +547,22 @@ export const MultiValueHistoryChart = <P extends HistoryPoint>(props: {
             />
           </>
         )}
-        {ttParams && (
-          <SliceMarker
-            color="#5BCEFF"
-            x={ttParams.x}
-            y0={yScale(0)}
-            y1={ttParams.y}
-          />
-        )}
+        {ttParams && <SliceMarker color="#5BCEFF" x={ttParams.x} y0={yScale(0)} y1={ttParams.y} />}
       </SVGChart>
       {showZoomer && zoomParams && (
         <ZoomSlider zoomParams={zoomParams} className="relative top-4" />
       )}
-      {chartAnnotationTime !== undefined &&
-        contractId &&
-        pointerMode === 'annotate' && (
-          <AnnotateChartModal
-            open={true}
-            setOpen={(open) => {
-              if (!open) setChartAnnotationTime(undefined)
-            }}
-            contractId={contractId}
-            atTime={chartAnnotationTime.t}
-            answerId={chartAnnotationTime.answerId}
-          />
-        )}
+      {chartAnnotationTime !== undefined && contractId && pointerMode === 'annotate' && (
+        <AnnotateChartModal
+          open={true}
+          setOpen={(open) => {
+            if (!open) setChartAnnotationTime(undefined)
+          }}
+          contractId={contractId}
+          atTime={chartAnnotationTime.t}
+          answerId={chartAnnotationTime.answerId}
+        />
+      )}
       {showChartAnnotationModal && (
         <ReadChartAnnotationModal
           open={true}
@@ -685,8 +582,7 @@ const useAnnotateOnClick = (
   chartAnnotations: ChartAnnotation[],
   getAnswerId?: (x: number, y: number) => string | undefined
 ) => {
-  const [showChartAnnotationModal, setShowChartAnnotationModal] =
-    useState<ChartAnnotation>()
+  const [showChartAnnotationModal, setShowChartAnnotationModal] = useState<ChartAnnotation>()
   const [chartAnnotationTime, setChartAnnotationTime] = useState<
     { t: number; answerId?: string } | undefined
   >()
@@ -702,9 +598,7 @@ const useAnnotateOnClick = (
         answerId: getAnswerId?.(x, y),
       })
     else if (pointerMode === 'examine') {
-      const chartAnnotation = chartAnnotations?.find(
-        (a) => a.id === hoveredAnnotation
-      )
+      const chartAnnotation = chartAnnotations?.find((a) => a.id === hoveredAnnotation)
       setShowChartAnnotationModal(chartAnnotation)
     }
   })
@@ -816,24 +710,24 @@ export const SingleValueHistoryChart = <P extends HistoryPoint>(props: {
       yTickFormat
         ? (n) => yTickFormat(+n)
         : yKind === 'percent'
-        ? (n) => formatPct(n)
-        : yKind === 'Ṁ'
-        ? (n) => formatMoneyNumber(n)
-        : yKind === 'date'
-        ? (n) => {
-            const date = new Date(n)
-            const timeSpan = max - min
-            if (timeSpan > 3 * 365 * 24 * 60 * 60 * 1000) {
-              // > 3 years
-              return timeFormat('%Y')(date) // Years only
-            } else if (timeSpan > 60 * 24 * 60 * 60 * 1000) {
-              // > 60 days
-              return timeFormat('%b %Y')(date) // Month and year
-            } else {
-              return timeFormat('%b %d')(date) // Month, day
-            }
-          }
-        : (n) => formatWithCommas(n)
+          ? (n) => formatPct(n)
+          : yKind === 'Ṁ'
+            ? (n) => formatMoneyNumber(n)
+            : yKind === 'date'
+              ? (n) => {
+                  const date = new Date(n)
+                  const timeSpan = max - min
+                  if (timeSpan > 3 * 365 * 24 * 60 * 60 * 1000) {
+                    // > 3 years
+                    return timeFormat('%Y')(date) // Years only
+                  } else if (timeSpan > 60 * 24 * 60 * 60 * 1000) {
+                    // > 60 days
+                    return timeFormat('%b %Y')(date) // Month and year
+                  } else {
+                    return timeFormat('%b %d')(date) // Month, day
+                  }
+                }
+              : (n) => formatWithCommas(n)
     )
 
     return { xAxis, yAxis }
@@ -846,14 +740,8 @@ export const SingleValueHistoryChart = <P extends HistoryPoint>(props: {
     setMouse(getMarkerPosition(mouseX, props.onMouseOver))
   })
   const getMarkerPosition = useCallback(
-    (
-      mouseX: number,
-      onMouseOver?: (p: P | undefined) => void,
-      useTimeSelector?: boolean
-    ) => {
-      const p = useTimeSelector
-        ? allTimeSelector(mouseX)
-        : xRangeSelector(mouseX)
+    (mouseX: number, onMouseOver?: (p: P | undefined) => void, useTimeSelector?: boolean) => {
+      const p = useTimeSelector ? allTimeSelector(mouseX) : xRangeSelector(mouseX)
       onMouseOver?.(p.prev)
       if (p.prev) {
         const x0 = xScale(p.prev.x)
@@ -884,13 +772,7 @@ export const SingleValueHistoryChart = <P extends HistoryPoint>(props: {
     onClick,
     setShowChartAnnotationModal,
     showChartAnnotationModal,
-  } = useAnnotateOnClick(
-    xScale,
-    contractId,
-    pointerMode,
-    hoveredAnnotation,
-    chartAnnotations
-  )
+  } = useAnnotateOnClick(xScale, contractId, pointerMode, hoveredAnnotation, chartAnnotations)
   const gradientId = useId()
   const chartTheshold = yScale(negativeThreshold)
 
@@ -949,9 +831,7 @@ export const SingleValueHistoryChart = <P extends HistoryPoint>(props: {
             onClick={onGraphClick}
           />
         )}
-        {mouse && (
-          <SliceMarker color="#5BCEFF" x={mouse.x} y0={py0} y1={mouse.y} />
-        )}
+        {mouse && <SliceMarker color="#5BCEFF" x={mouse.x} y0={py0} y1={mouse.y} />}
       </SVGChart>
       {showZoomer && zoomParams && (
         <ZoomSlider
@@ -960,18 +840,16 @@ export const SingleValueHistoryChart = <P extends HistoryPoint>(props: {
           className="relative top-4"
         />
       )}
-      {chartAnnotationTime !== undefined &&
-        contractId &&
-        pointerMode === 'annotate' && (
-          <AnnotateChartModal
-            open={true}
-            setOpen={(open) => {
-              if (!open) setChartAnnotationTime(undefined)
-            }}
-            contractId={contractId}
-            atTime={chartAnnotationTime.t}
-          />
-        )}
+      {chartAnnotationTime !== undefined && contractId && pointerMode === 'annotate' && (
+        <AnnotateChartModal
+          open={true}
+          setOpen={(open) => {
+            if (!open) setChartAnnotationTime(undefined)
+          }}
+          contractId={contractId}
+          atTime={chartAnnotationTime.t}
+        />
+      )}
       {showChartAnnotationModal && (
         <ReadChartAnnotationModal
           open={true}
@@ -983,11 +861,7 @@ export const SingleValueHistoryChart = <P extends HistoryPoint>(props: {
   )
 }
 
-export const getOptimalTickValues = (
-  min: number,
-  max: number,
-  maxTicks: number = 6
-) => {
+const getOptimalTickValues = (min: number, max: number, maxTicks: number = 6) => {
   const range = max - min
 
   if (range === 0) {
@@ -1001,9 +875,8 @@ export const getOptimalTickValues = (
   // Define nice step sizes based on the normalized range
   const niceSteps = [1, 2, 2.5, 5, 10]
   let step =
-    niceSteps.find(
-      (s) => normalizedRange / s >= 2 && normalizedRange / s <= maxTicks - 1
-    ) ?? normalizedRange / 2
+    niceSteps.find((s) => normalizedRange / s >= 2 && normalizedRange / s <= maxTicks - 1) ??
+    normalizedRange / 2
   step *= Math.pow(10, magnitude)
 
   // Adjust start and end to be multiples of the step
@@ -1103,14 +976,8 @@ export const SingleValueStackedHistoryChart = <P extends HistoryPoint>(props: {
     setMouse(getMarkerPosition(mouseX, props.onMouseOver))
   })
   const getMarkerPosition = useCallback(
-    (
-      mouseX: number,
-      onMouseOver?: (p: P | undefined) => void,
-      useTimeSelector?: boolean
-    ) => {
-      const p = useTimeSelector
-        ? allTimeSelector(mouseX)
-        : xRangeSelector(mouseX)
+    (mouseX: number, onMouseOver?: (p: P | undefined) => void, useTimeSelector?: boolean) => {
+      const p = useTimeSelector ? allTimeSelector(mouseX) : xRangeSelector(mouseX)
       onMouseOver?.(p.prev)
       if (p.prev) {
         const x0 = xScale(p.prev.x)
@@ -1167,13 +1034,7 @@ export const SingleValueStackedHistoryChart = <P extends HistoryPoint>(props: {
           opacity={0.8}
         />
 
-        <LinePath
-          data={data}
-          px={px}
-          py={pyMid}
-          curve={curve}
-          className="stroke-canvas-50"
-        />
+        <LinePath data={data} px={px} py={pyMid} curve={curve} className="stroke-canvas-50" />
 
         {mouse && (
           <g>
@@ -1186,22 +1047,13 @@ export const SingleValueStackedHistoryChart = <P extends HistoryPoint>(props: {
               className="stroke-ink-800"
               strokeDasharray={4}
             />
-            <circle
-              cx={mouse.x}
-              cy={mouse.y}
-              r={4}
-              className="fill-ink-200 stroke-ink-800"
-            />
+            <circle cx={mouse.x} cy={mouse.y} r={4} className="fill-ink-200 stroke-ink-800" />
           </g>
         )}
       </SVGChart>
 
       {showZoomer && zoomParams && (
-        <ZoomSlider
-          zoomParams={zoomParams}
-          color="indigo"
-          className="relative top-4"
-        />
+        <ZoomSlider zoomParams={zoomParams} color="indigo" className="relative top-4" />
       )}
     </>
   )

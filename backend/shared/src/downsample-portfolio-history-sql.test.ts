@@ -2,11 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 import { DAY_MS, HOUR_MS } from 'common/util/time'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import {
-  sqliteAvailable,
-  testDatabase,
-  type TestDatabase,
-} from 'shared/test/d1'
+import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
 import { downsamplePortfolioHistory } from './downsample-portfolio-history'
 
 vi.mock('shared/supabase/init', async (importOriginal) => ({
@@ -67,8 +63,7 @@ describeSqlite('portfolio history downsampling', () => {
       { ts: OLD_DAY + 12 * HOUR_MS, balance: 114.5 },
       { ts: OLD_DAY + 18 * HOUR_MS, balance: 120.5 },
     ])
-    const count = (sql: string) =>
-      t.query<{ n: number }>(`select count(*) as n ${sql}`)[0].n
+    const count = (sql: string) => t.query<{ n: number }>(`select count(*) as n ${sql}`)[0].n
     expect(count(`from user_portfolio_history`)).toBe(4 + 3 + 10)
     expect(count(`from user_portfolio_history_archive`)).toBe(24)
     expect(count(`from portfolios_processed where user_id = 'u1'`)).toBe(1)

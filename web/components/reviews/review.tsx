@@ -1,7 +1,7 @@
 import { JSONContent } from '@tiptap/core'
 import { useContract } from 'web/hooks/use-contract'
 import { useDisplayUserById } from 'web/hooks/use-users'
-import { JSONEmpty } from '../contract/contract-description'
+import { JSONEmpty } from 'web/lib/util/rich-text'
 import { ContractMention } from '../contract/contract-mention'
 import { Row } from '../layout/row'
 import { RelativeTimestamp } from '../relative-timestamp'
@@ -33,26 +33,16 @@ export const Review = (props: {
       <Row className="mb-1 mt-1 flex w-full items-center justify-between">
         <UserHovercard userId={user.id}>
           <Row className="gap-2">
-            <Avatar
-              username={user.username}
-              avatarUrl={user.avatarUrl}
-              size="xs"
-            />
+            <Avatar username={user.username} avatarUrl={user.avatarUrl} size="xs" />
             <UserLink user={user} />
           </Row>
         </UserHovercard>
         <Row className="items-center gap-2">
           <StarDisplay rating={rating as Rating} />
-          <RelativeTimestamp
-            time={created}
-            className="-ml-1"
-            shortened={true}
-          />
+          <RelativeTimestamp time={created} className="-ml-1" shortened={true} />
         </Row>
       </Row>
-      {text && !isEmpty && (
-        <Content content={text} size="sm" className="mt-2" />
-      )}
+      {text && !isEmpty && <Content content={text} size="sm" className="mt-2" />}
     </div>
   )
 }

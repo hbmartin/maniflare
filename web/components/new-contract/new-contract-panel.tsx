@@ -73,14 +73,7 @@ const MAX_DESCRIPTION_LENGTH = 16000
 import { NewQuestionParams } from './contract-types'
 export type { NewQuestionParams } from './contract-types'
 
-export type CreateContractStateType =
-  | 'choosing contract'
-  | 'filling contract params'
-
-export function NewContractPanel(props: {
-  creator: User
-  params?: NewQuestionParams
-}) {
+export function NewContractPanel(props: { creator: User; params?: NewQuestionParams }) {
   const { creator, params } = props
 
   // Get completely empty form state
@@ -112,9 +105,7 @@ export function NewContractPanel(props: {
   const getDefaultFormState = (): FormState => ({
     question: params?.q || '',
     outcomeType: (params?.outcomeType as any) || 'BINARY', // Default to binary market
-    description: params?.description
-      ? JSON.parse(params.description)
-      : undefined,
+    description: params?.description ? JSON.parse(params.description) : undefined,
     answers: params?.answers || [],
     closeHoursMinutes: '23:59',
     neverCloses: false,
@@ -174,8 +165,7 @@ export function NewContractPanel(props: {
 
   // Similar/duplicate contracts detection
   const [similarContracts, setSimilarContracts] = useState<Contract[]>([])
-  const [dismissedSimilarContractTitles, setDismissedSimilarContractTitles] =
-    useState<string[]>([])
+  const [dismissedSimilarContractTitles, setDismissedSimilarContractTitles] = useState<string[]>([])
 
   // Error tracking for field-level validation
   const [submitAttemptCount, setSubmitAttemptCount] = useState(0)
@@ -220,13 +210,11 @@ export function NewContractPanel(props: {
   useEffect(() => {
     if (descriptionEditor) {
       const newPlaceholder = getDescriptionPlaceholder()
-      descriptionEditor.extensionManager.extensions.forEach(
-        (extension: any) => {
-          if (extension.name === 'placeholder') {
-            extension.options.placeholder = newPlaceholder
-          }
+      descriptionEditor.extensionManager.extensions.forEach((extension: any) => {
+        if (extension.name === 'placeholder') {
+          extension.options.placeholder = newPlaceholder
         }
-      )
+      })
       descriptionEditor.view.dispatch(descriptionEditor.state.tr)
     }
   }, [formState.outcomeType])
@@ -325,9 +313,7 @@ export function NewContractPanel(props: {
 
         // Filter to contracts with >25% similarity
         const similar =
-          contracts?.filter(
-            (c) => compareTwoStrings(c.question, question) > 0.25
-          ) || []
+          contracts?.filter((c) => compareTwoStrings(c.question, question) > 0.25) || []
 
         setSimilarContracts(similar)
       } catch (error) {
@@ -361,8 +347,7 @@ export function NewContractPanel(props: {
 
     // Don't save empty drafts - require at least a question or description
     const hasQuestion = formState.question.trim().length > 0
-    const hasDescription =
-      formState.description && descriptionEditor && !descriptionEditor.isEmpty
+    const hasDescription = formState.description && descriptionEditor && !descriptionEditor.isEmpty
     const hasAnswers = formState.answers.some((a) => a.trim().length > 0)
 
     if (!hasQuestion && !hasDescription && !hasAnswers) {
@@ -428,10 +413,7 @@ export function NewContractPanel(props: {
       }
     } catch (error: any) {
       // Silently handle "not found" errors (draft was already deleted)
-      if (
-        error?.message?.includes('not found') ||
-        error?.message?.includes('unauthorized')
-      ) {
+      if (error?.message?.includes('not found') || error?.message?.includes('unauthorized')) {
         // Just reload drafts to sync state
         const updatedDrafts = await loadDrafts()
         if (updatedDrafts.length === 0) {
@@ -449,15 +431,12 @@ export function NewContractPanel(props: {
   // MULTI_NUMERIC and DATE: the non-empty ranges and their midpoints, which
   // are read from the range text (see utils/range-answers).
   const isRangeMarket =
-    formState.outcomeType === 'MULTI_NUMERIC' ||
-    formState.outcomeType === 'DATE'
+    formState.outcomeType === 'MULTI_NUMERIC' || formState.outcomeType === 'DATE'
   const rangeIndexes = formState.answers
     .map((text, index) => ({ text, index }))
     .filter(({ text }) => text.trim().length > 0)
     .map(({ index }) => index)
-  const rangeMidpoints = rangeIndexes.map(
-    (index) => formState.midpoints?.[index] ?? NaN
-  )
+  const rangeMidpoints = rangeIndexes.map((index) => formState.midpoints?.[index] ?? NaN)
 
   // Validate form
   const validation = validateContractForm({
@@ -480,13 +459,8 @@ export function NewContractPanel(props: {
   // Default the close time from the creator's range, unless they linked the
   // market or chose a close time themselves.
   const applyAutomaticCloseTime = useEvent(
-    (
-      question: string,
-      closeTime: number,
-      options: { preserveCloseTime?: boolean } = {}
-    ) => {
-      if (applySuggestedCloseTime(formState, question, closeTime) === formState)
-        return
+    (question: string, closeTime: number, options: { preserveCloseTime?: boolean } = {}) => {
+      if (applySuggestedCloseTime(formState, question, closeTime) === formState) return
       setFormState((prev) => {
         const next = applySuggestedCloseTime(prev, question, closeTime)
         if (next === prev || !options.preserveCloseTime) return next
@@ -523,9 +497,7 @@ export function NewContractPanel(props: {
       : {}),
   }
   const isFormValid =
-    validation.isValid &&
-    Object.keys(validationErrors).length === 0 &&
-    !insufficientForMarket
+    validation.isValid && Object.keys(validationErrors).length === 0 && !insufficientForMarket
 
   // Ranges for a MULTI_NUMERIC or DATE market, split from the creator's range.
   const generateRangeAnswers = (shouldAnswersSumToOne: boolean) =>
@@ -536,12 +508,8 @@ export function NewContractPanel(props: {
           shouldAnswersSumToOne
         )
       : formState.min !== undefined && formState.max !== undefined
-      ? generateNumericRangeAnswers(
-          formState.min,
-          formState.max,
-          shouldAnswersSumToOne
-        )
-      : []
+        ? generateNumericRangeAnswers(formState.min, formState.max, shouldAnswersSumToOne)
+        : []
 
   // Set the ranges of a MULTI_NUMERIC or DATE market, with their midpoints.
   const setRangeAnswers = (answers: string[]) => {
@@ -554,12 +522,8 @@ export function NewContractPanel(props: {
   }
 
   // Handle type change
-  const handleTypeChange = (
-    newType: CreateableOutcomeType,
-    shouldSumToOne: boolean
-  ) => {
-    const defaultShouldAnswersSumToOne =
-      newType === 'DATE' ? false : shouldSumToOne
+  const handleTypeChange = (newType: CreateableOutcomeType, shouldSumToOne: boolean) => {
+    const defaultShouldAnswersSumToOne = newType === 'DATE' ? false : shouldSumToOne
 
     setFormState((prev) => ({
       ...prev,
@@ -583,31 +547,22 @@ export function NewContractPanel(props: {
       pollType: newType === 'POLL' ? 'single' : prev.pollType,
       maxSelections: newType === 'POLL' ? undefined : prev.maxSelections,
       // Set addAnswersMode to DISABLED by default for MC/Poll
-      addAnswersMode:
-        newType === 'MULTIPLE_CHOICE' ? 'DISABLED' : prev.addAnswersMode,
+      addAnswersMode: newType === 'MULTIPLE_CHOICE' ? 'DISABLED' : prev.addAnswersMode,
       // Preserve numeric-specific fields for numeric types, clear for others
       min:
-        newType === 'MULTI_NUMERIC' ||
-        newType === 'DATE' ||
-        newType === 'PSEUDO_NUMERIC'
+        newType === 'MULTI_NUMERIC' || newType === 'DATE' || newType === 'PSEUDO_NUMERIC'
           ? prev.min
           : undefined,
       max:
-        newType === 'MULTI_NUMERIC' ||
-        newType === 'DATE' ||
-        newType === 'PSEUDO_NUMERIC'
+        newType === 'MULTI_NUMERIC' || newType === 'DATE' || newType === 'PSEUDO_NUMERIC'
           ? prev.max
           : undefined,
       minString:
-        newType === 'MULTI_NUMERIC' ||
-        newType === 'DATE' ||
-        newType === 'PSEUDO_NUMERIC'
+        newType === 'MULTI_NUMERIC' || newType === 'DATE' || newType === 'PSEUDO_NUMERIC'
           ? prev.minString
           : '',
       maxString:
-        newType === 'MULTI_NUMERIC' ||
-        newType === 'DATE' ||
-        newType === 'PSEUDO_NUMERIC'
+        newType === 'MULTI_NUMERIC' || newType === 'DATE' || newType === 'PSEUDO_NUMERIC'
           ? prev.maxString
           : '',
       unit: newType === 'MULTI_NUMERIC' ? prev.unit : undefined,
@@ -627,9 +582,7 @@ export function NewContractPanel(props: {
   }
 
   // Handle addAnswersMode change - ensure at least 2 answer slots when switching to DISABLED
-  const handleAddAnswersModeChange = (
-    newMode: 'DISABLED' | 'ONLY_CREATOR' | 'ANYONE'
-  ) => {
+  const handleAddAnswersModeChange = (newMode: 'DISABLED' | 'ONLY_CREATOR' | 'ANYONE') => {
     setFormState((prev) => {
       // When switching to DISABLED, ensure at least 2 answer slots exist
       if (newMode === 'DISABLED' && prev.answers.length < 2) {
@@ -656,8 +609,7 @@ export function NewContractPanel(props: {
       setFieldErrors(validationErrors)
 
       const errorKeys = Object.keys(validationErrors)
-      const isOnlyCloseDateError =
-        errorKeys.length === 1 && errorKeys[0] === 'closeDate'
+      const isOnlyCloseDateError = errorKeys.length === 1 && errorKeys[0] === 'closeDate'
 
       // Auto-open close date modal only if it's the ONLY error (don't shake button)
       if (isOnlyCloseDateError) {
@@ -807,9 +759,7 @@ export function NewContractPanel(props: {
       <Row className="bg-canvas-0 border-ink-200 items-center justify-between border-b px-4 py-3 shadow-sm">
         <Row className="items-center gap-3">
           <BackButton className="lg:hidden" />
-          <h1 className="text-ink-900 text-xl font-semibold">
-            Create a market
-          </h1>
+          <h1 className="text-ink-900 text-xl font-semibold">Create a market</h1>
         </Row>
       </Row>
 
@@ -839,9 +789,7 @@ export function NewContractPanel(props: {
                 <Row className="items-start gap-3">
                   <ShortToggle
                     on={formState.shouldAnswersSumToOne ?? true}
-                    setOn={(value) =>
-                      updateField('shouldAnswersSumToOne', value)
-                    }
+                    setOn={(value) => updateField('shouldAnswersSumToOne', value)}
                   />
                   <Col className="gap-0.5">
                     <span className="text-ink-600 text-xs">
@@ -876,9 +824,7 @@ export function NewContractPanel(props: {
                     Anyone: 'ANYONE',
                   }}
                   setChoice={(c) =>
-                    handleAddAnswersModeChange(
-                      c as 'DISABLED' | 'ONLY_CREATOR' | 'ANYONE'
-                    )
+                    handleAddAnswersModeChange(c as 'DISABLED' | 'ONLY_CREATOR' | 'ANYONE')
                   }
                   className="w-fit"
                 />
@@ -897,8 +843,7 @@ export function NewContractPanel(props: {
           }}
           onParentLoaded={(parent) => {
             // Preview the default; the API copies it once under the parent lock.
-            if (applyLinkedMarketCloseTime(formState, parent) === formState)
-              return
+            if (applyLinkedMarketCloseTime(formState, parent) === formState) return
             setFormState((prev) => applyLinkedMarketCloseTime(prev, parent))
           }}
         />
@@ -909,13 +854,9 @@ export function NewContractPanel(props: {
             data={previewData}
             user={creator}
             onEditQuestion={(q) => updateFieldWithErrorClear('question', q)}
-            onEditDescription={(desc) =>
-              updateFieldWithErrorClear('description', desc)
-            }
+            onEditDescription={(desc) => updateFieldWithErrorClear('description', desc)}
             descriptionEditor={descriptionEditor}
-            closeDate={
-              formState.closeDate ? new Date(formState.closeDate) : undefined
-            }
+            closeDate={formState.closeDate ? new Date(formState.closeDate) : undefined}
             setCloseDate={(date) => {
               updateField('closeDate', date.toISOString().split('T')[0])
               setHasManuallyEditedCloseDate(true)
@@ -935,10 +876,7 @@ export function NewContractPanel(props: {
             onUpdateGroups={(groups) => updateField('selectedGroups', groups)}
             onOpenCloseDateModal={() => setIsCloseDateModalOpen(true)}
             onToggleVisibility={() => {
-              updateField(
-                'visibility',
-                formState.visibility === 'public' ? 'unlisted' : 'public'
-              )
+              updateField('visibility', formState.visibility === 'public' ? 'unlisted' : 'public')
             }}
             onEditAnswerProbs={(answerProbs) =>
               updateFieldWithErrorClear('answerProbs', answerProbs)
@@ -948,22 +886,13 @@ export function NewContractPanel(props: {
               if (isRangeMarket) {
                 updateField(
                   'midpoints',
-                  getRangeMidpoints(
-                    formState.outcomeType,
-                    answers,
-                    formState.max
-                  )
+                  getRangeMidpoints(formState.outcomeType, answers, formState.max)
                 )
               }
               // For POLLs, auto-disable "See results" toggle if user manually adds it
-              if (
-                formState.outcomeType === 'POLL' &&
-                formState.includeSeeResults
-              ) {
+              if (formState.outcomeType === 'POLL' && formState.includeSeeResults) {
                 const hasManualSeeResults = answers.some(
-                  (a) =>
-                    a.toLowerCase().trim() ===
-                    POLL_SEE_RESULTS_ANSWER.toLowerCase()
+                  (a) => a.toLowerCase().trim() === POLL_SEE_RESULTS_ANSWER.toLowerCase()
                 )
                 if (hasManualSeeResults) {
                   updateField('includeSeeResults', false)
@@ -996,9 +925,7 @@ export function NewContractPanel(props: {
               clearError('range')
             }}
             onGenerateDateRanges={() => {
-              const answers = generateRangeAnswers(
-                formState.shouldAnswersSumToOne ?? false
-              )
+              const answers = generateRangeAnswers(formState.shouldAnswersSumToOne ?? false)
               if (answers.length === 0) {
                 toast.error(
                   'Could not split that date range. Try a start and end like "2026", "Q1 2026" or "Jan 2026".'
@@ -1012,13 +939,9 @@ export function NewContractPanel(props: {
               // choice so later defaults don't replace it.
               const rangeEnd = getDateRangeEnd(formState.maxString ?? '')
               if (rangeEnd) {
-                applyAutomaticCloseTime(
-                  formState.question,
-                  rangeEnd.valueOf(),
-                  {
-                    preserveCloseTime: true,
-                  }
-                )
+                applyAutomaticCloseTime(formState.question, rangeEnd.valueOf(), {
+                  preserveCloseTime: true,
+                })
               }
             }}
             onNumericRangeChange={(field, value) => {
@@ -1028,11 +951,7 @@ export function NewContractPanel(props: {
                 return field === 'max'
                   ? {
                       ...next,
-                      midpoints: getRangeMidpoints(
-                        next.outcomeType,
-                        next.answers,
-                        next.max
-                      ),
+                      midpoints: getRangeMidpoints(next.outcomeType, next.answers, next.max),
                     }
                   : next
               })
@@ -1040,9 +959,7 @@ export function NewContractPanel(props: {
               clearError('range')
             }}
             onGenerateNumericRanges={() => {
-              const answers = generateRangeAnswers(
-                formState.shouldAnswersSumToOne ?? true
-              )
+              const answers = generateRangeAnswers(formState.shouldAnswersSumToOne ?? true)
               if (answers.length === 0) {
                 toast.error('Max must be greater than min')
                 return
@@ -1057,12 +974,7 @@ export function NewContractPanel(props: {
               )
             }}
             onProbabilityChange={(prob) => updateField('probability', prob)}
-            onSwitchMarketType={(
-              type,
-              shouldSumToOne,
-              addAnswersMode,
-              removeOtherAnswer
-            ) => {
+            onSwitchMarketType={(type, shouldSumToOne, addAnswersMode, removeOtherAnswer) => {
               handleTypeChange(type, shouldSumToOne ?? true)
               if (addAnswersMode !== undefined) {
                 updateField('addAnswersMode', addAnswersMode)
@@ -1078,19 +990,14 @@ export function NewContractPanel(props: {
             }}
             similarContracts={similarContracts}
             setSimilarContracts={setSimilarContracts}
-            setDismissedSimilarContractTitles={
-              setDismissedSimilarContractTitles
-            }
+            setDismissedSimilarContractTitles={setDismissedSimilarContractTitles}
             fieldErrors={submitAttemptCount > 0 ? fieldErrors : {}}
             isEditable
             onToggleIncludeSeeResults={() =>
               updateField('includeSeeResults', !formState.includeSeeResults)
             }
             onReplaceQuestionText={(original, replacement) => {
-              const newQuestion = formState.question.replace(
-                original,
-                replacement
-              )
+              const newQuestion = formState.question.replace(original, replacement)
               updateFieldWithErrorClear('question', newQuestion)
             }}
           />
@@ -1117,14 +1024,10 @@ export function NewContractPanel(props: {
 
         {/* Visibility Toggle */}
         <Row className="items-center gap-2 px-4">
-          <span className="text-ink-700 text-sm font-semibold">
-            Publicly listed
-          </span>
+          <span className="text-ink-700 text-sm font-semibold">Publicly listed</span>
           <ShortToggle
             on={formState.visibility === 'public'}
-            setOn={(on) =>
-              updateField('visibility', on ? 'public' : 'unlisted')
-            }
+            setOn={(on) => updateField('visibility', on ? 'public' : 'unlisted')}
           />
           <InfoTooltip text="Unlisted markets are only discoverable via a direct link" />
         </Row>
@@ -1148,9 +1051,7 @@ export function NewContractPanel(props: {
         </div>
 
         {/* Explainer Panel for new users */}
-        {creator.createdTime > Date.now() - WEEK_MS && (
-          <ExplainerPanel className="mt-8" />
-        )}
+        {creator.createdTime > Date.now() - WEEK_MS && <ExplainerPanel className="mt-8" />}
       </Col>
 
       {/* Bottom Action Bar - Mobile */}
@@ -1191,9 +1092,7 @@ export function NewContractPanel(props: {
       {/* Close Date Modal */}
       <Modal open={isCloseDateModalOpen} setOpen={setIsCloseDateModalOpen}>
         <Col className="bg-canvas-0 gap-4 rounded-lg p-6">
-          <h2 className="text-primary-700 text-xl font-semibold">
-            Set Close Date
-          </h2>
+          <h2 className="text-primary-700 text-xl font-semibold">Set Close Date</h2>
           <CloseTimeSection
             inheritedCloseTimePending={isLinkedCloseTimePending(formState)}
             closeDate={formState.closeDate}
@@ -1219,8 +1118,7 @@ export function NewContractPanel(props: {
             color="indigo"
             onClick={() => {
               // Opening and dismissing this dialog is not a date override.
-              if (!formState.linkedToContractId)
-                setHasManuallyEditedCloseDate(true)
+              if (!formState.linkedToContractId) setHasManuallyEditedCloseDate(true)
               setIsCloseDateModalOpen(false)
             }}
             className="mt-4"
@@ -1282,9 +1180,7 @@ function DraftsModal(props: DraftsModalProps) {
                       {draft.data.question || 'Untitled'}
                     </h4>
                     <div className="text-ink-500 text-xs">
-                      <RelativeTimestamp
-                        time={new Date(draft.createdAt).getTime()}
-                      />
+                      <RelativeTimestamp time={new Date(draft.createdAt).getTime()} />
                     </div>
                   </Col>
                   <Row className="gap-2">
@@ -1345,52 +1241,43 @@ const ExplainerPanel = (props: { className?: string }) => {
   )
 }
 
-const ResolutionPanel = ({
-  onClick,
-}: {
-  onClick: (sectionTitle: string) => void
-}) => (
+const ResolutionPanel = ({ onClick }: { onClick: (sectionTitle: string) => void }) => (
   <ExpandSection
     title={
       <Row className="items-start">
-        <FaQuestion className="mr-2 mt-[0.25em] flex-shrink-0 align-text-bottom" />{' '}
-        Who decides on the answer?
+        <FaQuestion className="mr-2 mt-[0.25em] flex-shrink-0 align-text-bottom" /> Who decides on
+        the answer?
       </Row>
     }
     onClick={() => onClick('Who decides on the answer?')}
   >
     <div className="pb-2">You do!</div>
     <div className="pb-2">
-      Isn't this a conflict of interest? If the creator resolves their question
-      dishonestly, that will likely be the last question they get traders on.
+      Isn't this a conflict of interest? If the creator resolves their question dishonestly, that
+      will likely be the last question they get traders on.
     </div>
     <div className="pb-2">
-      Traders are attracted to markets with clear resolution criteria and
-      trustworthy creators. On top of that, mods can step in and re-resolve the
-      market if it's clear the creator is being dishonest.
+      Traders are attracted to markets with clear resolution criteria and trustworthy creators. On
+      top of that, mods can step in and re-resolve the market if it's clear the creator is being
+      dishonest.
     </div>
   </ExpandSection>
 )
 
-const TraderPanel = ({
-  onClick,
-}: {
-  onClick: (sectionTitle: string) => void
-}) => (
+const TraderPanel = ({ onClick }: { onClick: (sectionTitle: string) => void }) => (
   <ExpandSection
     title={
       <Row className="items-start">
-        <FaUsers className="mr-2 mt-[0.25em] flex-shrink-0 align-text-bottom" />{' '}
-        Who will weigh in?
+        <FaUsers className="mr-2 mt-[0.25em] flex-shrink-0 align-text-bottom" /> Who will weigh in?
       </Row>
     }
     onClick={() => onClick('Who will weigh in?')}
   >
     <div className="pb-2">Our thousands of daily, active traders.</div>
     <div className="pb-2">
-      The traders that have insight into your question will push the probability
-      towards the correct answer. The traders that are correct earn more mana
-      (our play-money currency), and influence the probability more.
+      The traders that have insight into your question will push the probability towards the correct
+      answer. The traders that are correct earn more mana (our play-money currency), and influence
+      the probability more.
     </div>
   </ExpandSection>
 )

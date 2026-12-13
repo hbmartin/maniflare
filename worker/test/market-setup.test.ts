@@ -3,14 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { Answer } from 'common/answer'
 import type { CoordinatorStub } from 'shared/coordinator/commands'
-import {
-  apiCall,
-  captureLogs,
-  json,
-  member,
-  operatorMember,
-  type Member,
-} from './helpers'
+import { apiCall, captureLogs, json, member, operatorMember, type Member } from './helpers'
 
 // Creating Markets and answers, and adding and withdrawing their liquidity:
 // each runs in the write coordinator, and moves mana with its writes in one
@@ -28,13 +21,10 @@ const all = async <T = any>(sql: string, ...params: unknown[]) =>
   ).results
 
 const balanceOf = (who: Member) =>
-  one<{ balance: number }>(
-    `select balance from users where id = ?`,
-    who.id
-  ).then((r) => r.balance)
+  one<{ balance: number }>(`select balance from users where id = ?`, who.id).then((r) => r.balance)
 const contractOf = (id: string) =>
-  one<{ data: string }>(`select data from contracts where id = ?`, id).then(
-    (r) => (r ? JSON.parse(r.data) : undefined)
+  one<{ data: string }>(`select data from contracts where id = ?`, id).then((r) =>
+    r ? JSON.parse(r.data) : undefined
   )
 const answersOf = (contractId: string) =>
   all<{
@@ -65,10 +55,7 @@ const provisionsOf = (contractId: string) =>
 
 // Work that runs after a command, such as a quest payout, lands a moment
 // after its response.
-const eventually = async <T>(
-  read: () => Promise<T>,
-  done: (v: T) => boolean
-) => {
+const eventually = async <T>(read: () => Promise<T>, done: (v: T) => boolean) => {
   for (let i = 0; i < 50; i++) {
     const value = await read()
     if (done(value)) return value
@@ -78,9 +65,7 @@ const eventually = async <T>(
 }
 
 const coordinator = () =>
-  env.COORDINATOR.get(
-    env.COORDINATOR.idFromName('global')
-  ) as unknown as CoordinatorStub
+  env.COORDINATOR.get(env.COORDINATOR.idFromName('global')) as unknown as CoordinatorStub
 
 beforeAll(captureLogs)
 
@@ -111,15 +96,9 @@ describe('market setup', () => {
       binaryId = market.id
       const contract = await contractOf(binaryId)
       expect(contract).toMatchObject({ totalLiquidity: 150, subsidyPool: 50 })
-      expect(
-        (await txnsTo(binaryId, 'CREATE_CONTRACT_ANTE')).map((t) => t.amount)
-      ).toEqual([100])
-      expect(
-        (await txnsTo(binaryId, 'ADD_SUBSIDY')).map((t) => t.amount)
-      ).toEqual([50])
-      expect((await provisionsOf(binaryId)).map((p) => p.amount)).toEqual([
-        100, 50,
-      ])
+      expect((await txnsTo(binaryId, 'CREATE_CONTRACT_ANTE')).map((t) => t.amount)).toEqual([100])
+      expect((await txnsTo(binaryId, 'ADD_SUBSIDY')).map((t) => t.amount)).toEqual([50])
+      expect((await provisionsOf(binaryId)).map((p) => p.amount)).toEqual([100, 50])
 
       // The first question of the week earns the creation quest, paid after
       // the response.
@@ -135,9 +114,7 @@ describe('market setup', () => {
       const poor = await member('poor', { startingMana: 50 })
       await json(await create(poor, {}), 403)
       expect(await balanceOf(poor)).toBe(50)
-      expect(
-        await all(`select 1 from contracts where creator_id = ?`, poor.id)
-      ).toEqual([])
+      expect(await all(`select 1 from contracts where creator_id = ?`, poor.id)).toEqual([])
     })
 
     it("splits an independent Market's extra liquidity among its answers", async () => {
@@ -215,14 +192,9 @@ describe('market setup', () => {
       )
       expect(credits.length).toBeGreaterThan(0)
       const paid = (who: Member) =>
-        credits
-          .filter((c) => c.to_id === who.id)
-          .reduce((sum, c) => sum + c.amount, 0)
+        credits.filter((c) => c.to_id === who.id).reduce((sum, c) => sum + c.amount, 0)
       expect(await balanceOf(maker)).toBeCloseTo(makerBefore + paid(maker), 9)
-      expect(await balanceOf(backer)).toBeCloseTo(
-        backerBefore + paid(backer),
-        9
-      )
+      expect(await balanceOf(backer)).toBeCloseTo(backerBefore + paid(backer), 9)
       expect(190 - after.totalLiquidity).toBeCloseTo(
         credits.reduce((sum, c) => sum + c.amount, 0),
         9
@@ -262,10 +234,7 @@ describe('market setup', () => {
       )
       expect((await contractOf(market.id)).groupSlugs).toEqual([group.slug])
       expect(
-        await all(
-          `select group_id from group_contracts where contract_id = ?`,
-          market.id
-        )
+        await all(`select group_id from group_contracts where contract_id = ?`, market.id)
       ).toEqual([{ group_id: group.id }])
     })
 
@@ -290,9 +259,7 @@ describe('market setup', () => {
       )
       expect((await contractOf(market.id)).description).toEqual({
         type: 'doc',
-        content: [
-          { type: 'paragraph', content: [{ type: 'text', text: 'Hi' }] },
-        ],
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi' }] }],
       })
     })
   })
@@ -324,10 +291,7 @@ describe('market setup', () => {
       expect(after.reduce((sum, a) => sum + a.prob, 0)).toBeCloseTo(1, 9)
       const cost = backerBefore - (await balanceOf(backer))
       expect(cost).toBeGreaterThan(0)
-      expect((await contractOf(market.id)).totalLiquidity).toBeCloseTo(
-        1000 + cost,
-        9
-      )
+      expect((await contractOf(market.id)).totalLiquidity).toBeCloseTo(1000 + cost, 9)
       expect((await provisionsOf(market.id)).at(-1)).toMatchObject({
         userId: backer.id,
         amount: cost,
@@ -378,9 +342,7 @@ describe('market setup', () => {
       expect([ash, elm, oak].map((a) => a.subsidy_pool)).toEqual([30, 30, 30])
 
       await json(await add({ amount: 20, answerId: elm.id }))
-      expect((await answersOf(market.id)).map((a) => a.subsidy_pool)).toEqual([
-        30, 50, 30,
-      ])
+      expect((await answersOf(market.id)).map((a) => a.subsidy_pool)).toEqual([30, 50, 30])
       const before = (await contractOf(market.id)).totalLiquidity
       expect(before).toBeCloseTo(
         [ash, elm, oak].reduce((sum, a) => sum + a.total_liquidity, 0) + 20,
@@ -411,11 +373,7 @@ describe('market setup', () => {
         }),
         403
       )
-      expect((await answersOf(market.id)).map((a) => a.text)).toEqual([
-        'Oslo',
-        'Rome',
-        'Other',
-      ])
+      expect((await answersOf(market.id)).map((a) => a.text)).toEqual(['Oslo', 'Rome', 'Other'])
       expect(await balanceOf(broke)).toBe(1)
     })
   })

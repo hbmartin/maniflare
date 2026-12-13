@@ -7,19 +7,13 @@ import { usePrevious } from 'web/hooks/use-previous'
  *
  * KNOWN BUG: going from touch to clicking in the same session will require a refresh for the button to work, because touch overrides click
  */
-export default function useLongTouch(
-  onLongTouch = () => {},
-  onClick = () => {},
-  ms = 500
-) {
+export default function useLongTouch(onLongTouch = () => {}, onClick = () => {}, ms = 500) {
   // Clicks are for desktop, touch is for mobile
   const [mouseState, setMouseState] = useState<
     null | 'startClick' | 'endClick' | 'startTouch' | 'endTouch' | 'leaveTouch'
   >(null)
   const previousState = usePrevious(mouseState)
-  const [timerId, setTimerId] = useState<
-    ReturnType<typeof setTimeout> | undefined
-  >(undefined)
+  const [timerId, setTimerId] = useState<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => {
     if (previousState === 'leaveTouch') {

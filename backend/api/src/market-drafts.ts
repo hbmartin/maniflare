@@ -3,10 +3,7 @@ import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIHandler } from './helpers/endpoint'
 import { MarketDraft } from 'common/drafts'
 
-export const saveMarketDraft: APIHandler<'save-market-draft'> = async (
-  props,
-  auth
-) => {
+export const saveMarketDraft: APIHandler<'save-market-draft'> = async (props, auth) => {
   const pg = createSupabaseDirectClient()
   const { data } = props
 
@@ -20,10 +17,7 @@ export const saveMarketDraft: APIHandler<'save-market-draft'> = async (
   return { id: result.id }
 }
 
-export const getMarketDrafts: APIHandler<'get-market-drafts'> = async (
-  _props,
-  auth
-) => {
+export const getMarketDrafts: APIHandler<'get-market-drafts'> = async (_props, auth) => {
   const pg = createSupabaseDirectClient()
 
   const drafts = await pg.manyOrNone<MarketDraft>(
@@ -37,10 +31,7 @@ export const getMarketDrafts: APIHandler<'get-market-drafts'> = async (
   return drafts
 }
 
-export const deleteMarketDraft: APIHandler<'delete-market-draft'> = async (
-  props,
-  auth
-) => {
+export const deleteMarketDraft: APIHandler<'delete-market-draft'> = async (props, auth) => {
   const pg = createSupabaseDirectClient()
   const { id } = props
 

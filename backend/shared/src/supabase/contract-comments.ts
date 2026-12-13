@@ -8,10 +8,7 @@ import { SupabaseDirectClient } from 'shared/supabase/init'
 // 1 or 0, or absent.
 const NOT_DELETED = `coalesce(cc.data ->> '$.deleted', 0) = 0`
 
-export async function getCommentSafe(
-  pg: SupabaseDirectClient,
-  commentId: string
-) {
+export async function getCommentSafe(pg: SupabaseDirectClient, commentId: string) {
   return pg.oneOrNone(
     `select data from contract_comments where comment_id = $1`,
     [commentId],
@@ -208,8 +205,8 @@ export async function getCommentsDirect(
     order === 'likes'
       ? 'cc.likes desc, cc.created_time desc'
       : !order || order === 'newest'
-      ? 'cc.created_time desc, cc.rowid desc'
-      : 'cc.created_time asc, cc.rowid asc'
+        ? 'cc.created_time desc, cc.rowid desc'
+        : 'cc.created_time asc, cc.rowid asc'
 
   return await pg.map(
     `

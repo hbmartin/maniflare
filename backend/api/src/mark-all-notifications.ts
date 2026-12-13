@@ -5,10 +5,7 @@ import {
 } from 'shared/websockets/helpers'
 import { APIHandler } from './helpers/endpoint'
 
-export const markallnotifications: APIHandler<'markallnotifications'> = async (
-  props,
-  auth
-) => {
+export const markallnotifications: APIHandler<'markallnotifications'> = async (props, auth) => {
   const pg = createSupabaseDirectClient()
   await pg.none(
     `update user_notifications
@@ -23,9 +20,7 @@ export const markallnotifications: APIHandler<'markallnotifications'> = async (
   return { success: true }
 }
 
-export const markNotificationRead: APIHandler<
-  'mark-notification-read'
-> = async (props, auth) => {
+export const markNotificationRead: APIHandler<'mark-notification-read'> = async (props, auth) => {
   const { notificationId } = props
   const pg = createSupabaseDirectClient()
 
@@ -39,9 +34,7 @@ export const markNotificationRead: APIHandler<
   return { success: true }
 }
 
-export const markNotificationsRead: APIHandler<
-  'mark-notifications-read'
-> = async (props, auth) => {
+export const markNotificationsRead: APIHandler<'mark-notifications-read'> = async (props, auth) => {
   const { notificationIds } = props
   if (notificationIds.length === 0) return { success: true }
 

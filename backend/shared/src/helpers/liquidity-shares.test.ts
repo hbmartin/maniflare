@@ -11,12 +11,9 @@ import { DRIZZLE_PRICE_WINDOW_MS } from 'common/liquidity-drizzle'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import { getNewAnswerLiquidityIssue } from './liquidity-shares'
 
-const flags = vi.hoisted(() => ({} as ContractFlags))
+const flags = vi.hoisted(() => ({}) as ContractFlags)
 vi.mock('common/contract', async (importOriginal) =>
-  (await import('shared/test/contract-flags')).settableFlags(
-    await importOriginal(),
-    flags
-  )
+  (await import('shared/test/contract-flags')).settableFlags(await importOriginal(), flags)
 )
 const committedUnits = flags.LP_UNITS_ENABLED
 afterAll(() => {
@@ -70,15 +67,11 @@ let bets: BetRow[] = []
 // The market as the new answer leaves it.
 let contract: ReturnType<typeof market>
 const fakeTx = (rows: LiquidityProvision[]) => ({
-  map: vi.fn(
-    async (sql: string, _params: unknown[], cb: (r: any) => unknown) => {
-      if (/from contract_liquidity/.test(sql))
-        return rows.map((l) =>
-          cb({ liquidity_id: l.id, contract_id: l.contractId, data: l })
-        )
-      throw new Error(`unexpected: ${sql}`)
-    }
-  ),
+  map: vi.fn(async (sql: string, _params: unknown[], cb: (r: any) => unknown) => {
+    if (/from contract_liquidity/.test(sql))
+      return rows.map((l) => cb({ liquidity_id: l.id, contract_id: l.contractId, data: l }))
+    throw new Error(`unexpected: ${sql}`)
+  }),
   manyOrNone: vi.fn(async (sql: string, _params: unknown[]) => {
     if (/from contract_bets/.test(sql)) return bets
     throw new Error(`unexpected: ${sql}`)
@@ -93,10 +86,7 @@ beforeEach(() => {
 })
 
 describe("a new answer's liquidity", () => {
-  const rows = [
-    par('house', 3000),
-    { ...par('bob', 100), shares: 0, pending: 100 },
-  ]
+  const rows = [par('house', 3000), { ...par('bob', 100), shares: 0, pending: 100 }]
 
   it("is issued LP shares at the pools as they are where no bets are in the window, whatever the answer's own stamp (the GPT reviewer)", async () => {
     flags.LP_UNITS_ENABLED = true
@@ -104,21 +94,12 @@ describe("a new answer's liquidity", () => {
     const tx = fakeTx(rows)
     // a2 is the answer being created: its split is what the prices now
     // show, so it doesn't make the pools be priced at their centres.
-    const issue = await getNewAnswerLiquidityIssue(
-      tx as never,
-      contract as never,
-      'u',
-      25,
-      'a2'
-    )
+    const issue = await getNewAnswerLiquidityIssue(tx as never, contract as never, 'u', 25, 'a2')
     const now = getCpmmMultiSumToOneShareIssueValue(pools, 50, {}) - 25
     expect(issue).toEqual({ adjustments: [], shares: (25 * 3000) / now })
     // Priced at the centres it would be issued fewer.
-    const centres = Object.fromEntries(
-      Object.entries(pools).map(([id, { p }]) => [id, [p]])
-    )
-    const atCentres =
-      getCpmmMultiSumToOneShareIssueValue(pools, 50, centres) - 25
+    const centres = Object.fromEntries(Object.entries(pools).map(([id, { p }]) => [id, [p]]))
+    const atCentres = getCpmmMultiSumToOneShareIssueValue(pools, 50, centres) - 25
     expect(issue!.shares).toBeGreaterThan((25 * 3000) / atCentres)
   })
 
@@ -126,12 +107,7 @@ describe("a new answer's liquidity", () => {
     flags.LP_UNITS_ENABLED = true
     contract = market()
     const prob = (id: string) => getCpmmProbability(pools[id].pool, pools[id].p)
-    const bet = (
-      answerId: string,
-      n: number,
-      before: number,
-      after: number
-    ): BetRow => ({
+    const bet = (answerId: string, n: number, before: number, after: number): BetRow => ({
       answer_id: answerId,
       bet_id: `${answerId}-${n}`,
       created_time: Date.now() - 60_000 + n,
@@ -177,21 +153,12 @@ describe("a new answer's liquidity", () => {
     // of the prices, so every pool is priced where it is now. (An answer
     // with a bet in the window that no split has moved since keeps that
     // bet's prices, the highest value of the window.)
-    const issue = await getNewAnswerLiquidityIssue(
-      tx as never,
-      contract as never,
-      'u',
-      25,
-      'a-new'
-    )
+    const issue = await getNewAnswerLiquidityIssue(tx as never, contract as never, 'u', 25, 'a-new')
     const value = getCpmmMultiSumToOneShareIssueValue(pools, 50, {}) - 25
     expect(issue).toEqual({ adjustments: [], shares: (25 * 3000) / value })
     // Priced at the centres it would be issued fewer.
-    const centres = Object.fromEntries(
-      Object.entries(pools).map(([id, { p }]) => [id, [p]])
-    )
-    const atCentres =
-      getCpmmMultiSumToOneShareIssueValue(pools, 50, centres) - 25
+    const centres = Object.fromEntries(Object.entries(pools).map(([id, { p }]) => [id, [p]]))
+    const atCentres = getCpmmMultiSumToOneShareIssueValue(pools, 50, centres) - 25
     expect(issue!.shares).toBeGreaterThan((25 * 3000) / atCentres)
     // Bob's own pending is no part of what the shares own: counted in, the
     // answer would be issued fewer.
@@ -203,13 +170,7 @@ describe("a new answer's liquidity", () => {
     flags.LP_UNITS_ENABLED = true
     contract = market()
     const tx = fakeTx(rows)
-    await getNewAnswerLiquidityIssue(
-      tx as never,
-      contract as never,
-      'u',
-      25,
-      'a2'
-    )
+    await getNewAnswerLiquidityIssue(tx as never, contract as never, 'u', 25, 'a2')
     const [sql] = tx.manyOrNone.mock.calls[0] as unknown as [string]
     expect(sql).toMatch(/prob_before is not prob_after/)
   })
@@ -222,10 +183,7 @@ describe("a new answer's liquidity", () => {
     const tx = fakeTx(rows)
     const before = Date.now()
     await getNewAnswerLiquidityIssue(tx as never, contract as never, 'u', 25)
-    const [sql, params] = tx.manyOrNone.mock.calls[0] as unknown as [
-      string,
-      number[]
-    ]
+    const [sql, params] = tx.manyOrNone.mock.calls[0] as unknown as [string, number[]]
     expect(sql).toMatch(/from contract_bets/)
     expect(params[1]).toBeGreaterThanOrEqual(before - DRIZZLE_PRICE_WINDOW_MS)
     expect(params[1]).toBeLessThanOrEqual(Date.now() - DRIZZLE_PRICE_WINDOW_MS)
@@ -244,19 +202,11 @@ describe("a new answer's liquidity", () => {
     ).toBeUndefined()
     // A cpmm-multi-1 market, and an independent one, with the switch on.
     flags.LP_UNITS_ENABLED = true
-    for (const extra of [
-      { mechanism: 'cpmm-multi-1' },
-      { shouldAnswersSumToOne: false },
-    ]) {
+    for (const extra of [{ mechanism: 'cpmm-multi-1' }, { shouldAnswersSumToOne: false }]) {
       contract = market(extra)
       const tx = fakeTx(rows)
       expect(
-        await getNewAnswerLiquidityIssue(
-          tx as never,
-          contract as never,
-          'u',
-          25
-        )
+        await getNewAnswerLiquidityIssue(tx as never, contract as never, 'u', 25)
       ).toBeUndefined()
       expect(tx.map).not.toHaveBeenCalled()
       expect(tx.manyOrNone).not.toHaveBeenCalled()
@@ -278,12 +228,7 @@ describe("a new answer's liquidity", () => {
     flags.LP_UNITS_ENABLED = true
     contract = market({ isResolved: true })
     await expect(
-      getNewAnswerLiquidityIssue(
-        fakeTx(rows) as never,
-        contract as never,
-        'u',
-        25
-      )
+      getNewAnswerLiquidityIssue(fakeTx(rows) as never, contract as never, 'u', 25)
     ).rejects.toThrow('already resolved')
   })
 })

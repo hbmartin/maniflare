@@ -115,7 +115,7 @@ const metric = (contractId: string, profit: number, answerId?: string) =>
     contractId,
     answerId: answerId ?? null,
     from: { day: period(profit), week: period(2 * profit) },
-  } as unknown as ContractMetric)
+  }) as unknown as ContractMetric
 const withContracts = (ranked: ReturnType<typeof rankManaMetrics>) => ({
   ...ranked,
   contracts: [] as MarketContract[],
@@ -171,9 +171,7 @@ it("shows a market's net change whatever the limit", () => {
     metric('small-loss', -80),
   ]
   const ranked = withContracts(rankManaMetrics(metrics))
-  ranked.contracts = ['gain', 'mixed', 'small-loss'].map(
-    (id) => ({ id } as MarketContract)
-  )
+  ranked.contracts = ['gain', 'mixed', 'small-loss'].map((id) => ({ id }) as MarketContract)
 
   // No summary metric: the row is still the whole market's.
   const narrow = trimDailyChanges({ ...ranked, balance: 100 }, 2)
@@ -201,12 +199,8 @@ it("lists twelve gaining markets when some have several answers' metrics", () =>
     metric(`multi-${i}`, 200, 'b'),
     metric(`multi-${i}`, 100, 'c'),
   ])
-  const binaries = Array.from({ length: 12 }, (_, i) =>
-    metric(`binary-${i}`, 50 - i)
-  )
-  const losses = Array.from({ length: 12 }, (_, i) =>
-    metric(`loss-${i}`, -50 + i)
-  )
+  const binaries = Array.from({ length: 12 }, (_, i) => metric(`binary-${i}`, 50 - i))
+  const losses = Array.from({ length: 12 }, (_, i) => metric(`loss-${i}`, -50 + i))
   const result = rows([...multiMarkets, ...binaries, ...losses], 24)
 
   expect(result.map((m) => m.contractId)).toEqual([

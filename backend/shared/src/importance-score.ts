@@ -1,23 +1,9 @@
 import { convertContract } from 'common/db/convert'
-import {
-  BountiedQuestionContract,
-  Contract,
-  isMarketRanked,
-} from 'common/contract'
+import { BountiedQuestionContract, Contract, isMarketRanked } from 'common/contract'
 import { floatingEqual, logit } from 'common/util/math'
-import {
-  DAY_MS,
-  HOUR_MS,
-  MINUTE_MS,
-  MONTH_MS,
-  WEEK_MS,
-  YEAR_MS,
-} from 'common/util/time'
+import { DAY_MS, HOUR_MS, MINUTE_MS, MONTH_MS, WEEK_MS, YEAR_MS } from 'common/util/time'
 import { clamp, sortBy } from 'lodash'
-import {
-  SupabaseDirectClient,
-  SupabaseDirectClientTimeout,
-} from 'shared/supabase/init'
+import { SupabaseDirectClient, SupabaseDirectClientTimeout } from 'shared/supabase/init'
 import { getRecentContractLikes } from 'shared/supabase/likes'
 import { log, prefixedContractColumnsToSelect } from 'shared/utils'
 
@@ -79,17 +65,15 @@ export async function calculateImportanceScore(
   )
   // We have to downgrade previously active contracts to allow the new ones to bubble up
   const previouslyActiveContracts = await pg.map(
-    select(
-      'where importance_score > $1 or freshness_score > $1 or c.resolution_time is null'
-    ),
+    select('where importance_score > $1 or freshness_score > $1 or c.resolution_time is null'),
     [MIN_IMPORTANCE_SCORE],
     convertRow
   )
 
   const activeContractIds = activeContracts.map((c) => c.id)
-  const previouslyActiveContractsFiltered = (
-    previouslyActiveContracts ?? []
-  ).filter((c) => !activeContractIds.includes(c.id))
+  const previouslyActiveContractsFiltered = (previouslyActiveContracts ?? []).filter(
+    (c) => !activeContractIds.includes(c.id)
+  )
 
   const contracts = activeContracts.concat(previouslyActiveContractsFiltered)
   const contractIds = contracts.map((c) => c.id)
@@ -124,21 +108,17 @@ export async function calculateImportanceScore(
   const marketComponents: Record<string, any>[] = []
 
   for (const contract of contracts) {
-    const {
-      importanceScore,
-      freshnessScore,
-      dailyScore,
-      rawMarketImportanceBreakdown,
-    } = computeContractScores(
-      now,
-      contract,
-      todayDiscussion[contract.id] ?? 0,
-      todayLikesByContract[contract.id] ?? 0,
-      thisWeekLikesByContract[contract.id] ?? 0,
-      todayTradersByContract[contract.id] ?? 0,
-      hourAgoTradersByContract[contract.id] ?? 0,
-      thisWeekTradersByContract[contract.id] ?? 0
-    )
+    const { importanceScore, freshnessScore, dailyScore, rawMarketImportanceBreakdown } =
+      computeContractScores(
+        now,
+        contract,
+        todayDiscussion[contract.id] ?? 0,
+        todayLikesByContract[contract.id] ?? 0,
+        thisWeekLikesByContract[contract.id] ?? 0,
+        todayTradersByContract[contract.id] ?? 0,
+        hourAgoTradersByContract[contract.id] ?? 0,
+        thisWeekTradersByContract[contract.id] ?? 0
+      )
 
     if (isNaN(dailyScore)) {
       log.error('NaN daily score for contract ' + contract.id)
@@ -172,9 +152,7 @@ export async function calculateImportanceScore(
   log('Found', contractsWithUpdates.length, 'contracts to update')
 
   if (
-    contractsWithUpdates.filter(
-      (c) => c.importanceScore < 0 || c.importanceScore > 1
-    ).length !== 0
+    contractsWithUpdates.filter((c) => c.importanceScore < 0 || c.importanceScore > 1).length !== 0
   )
     log('WARNING: some scores are out of bounds')
 
@@ -183,8 +161,7 @@ export async function calculateImportanceScore(
     log('Top 30 contracts by score')
 
     const topContracts = contractsWithUpdates.slice(0, 40).map((contract) => {
-      const breakdown =
-        marketComponents.find((mc) => mc.contractId === contract.id) || {}
+      const breakdown = marketComponents.find((mc) => mc.contractId === contract.id) || {}
       return {
         Question: contract.question.slice(0, 60),
         Total: contract.importanceScore.toFixed(2),
@@ -213,16 +190,12 @@ export async function calculateImportanceScore(
       })
 
     // Sort in descending order by freshness
-    const freshest = sortBy(
-      contractsWithUpdates,
-      (c) => -1 * (c.freshnessScore ?? 0)
-    )
+    const freshest = sortBy(contractsWithUpdates, (c) => -1 * (c.freshnessScore ?? 0))
     log('')
     log('Top 30 contracts by freshness')
 
     const freshestContracts = freshest.slice(0, 40).map((contract) => {
-      const breakdown =
-        marketComponents.find((mc) => mc.contractId === contract.id) || {}
+      const breakdown = marketComponents.find((mc) => mc.contractId === contract.id) || {}
       return {
         Question: contract.question.slice(0, 60),
         'Fresh Score': contract.freshnessScore.toFixed(2),
@@ -289,12 +262,11 @@ export const getTodayDiscussion = async (pg: SupabaseDirectClient) => {
 
 export const mergeCounts = (...sources: [string, number][][]) => {
   const totals: Record<string, number> = {}
-  for (const [id, n] of sources.flat())
-    if (Number.isFinite(n)) totals[id] = (totals[id] ?? 0) + n
+  for (const [id, n] of sources.flat()) if (Number.isFinite(n)) totals[id] = (totals[id] ?? 0) + n
   return totals
 }
 
-export const getContractTraders = async (
+const getContractTraders = async (
   pg: SupabaseDirectClient,
   since: number,
   inContractIds: string[]
@@ -318,7 +290,7 @@ export const getContractTraders = async (
   )
 }
 
-export const getContractVoters = async (
+const getContractVoters = async (
   pg: SupabaseDirectClient,
   since: number,
   inContractIds: string[]
@@ -351,39 +323,27 @@ export const computeContractScores = (
   const todayScore = likesToday + tradersToday
   const thisWeekScore = likesWeek + tradersWeek
   const wasCreatedToday = contract.createdTime > now - DAY_MS
-  const homePageScoreAdjustment = getActiveHomePageScoreAdjustment(
-    contract,
-    now
-  )
+  const homePageScoreAdjustment = getActiveHomePageScoreAdjustment(contract, now)
 
-  const { createdTime, closeTime, isResolved, outcomeType, resolutionTime } =
-    contract
-  const commentScore = commentsToday
-    ? normalize(Math.log10(1 + commentsToday), Math.log10(50))
-    : 0
+  const { createdTime, closeTime, isResolved, outcomeType, resolutionTime } = contract
+  const commentScore = commentsToday ? normalize(Math.log10(1 + commentsToday), Math.log10(50)) : 0
 
   const newness =
-    !isResolved && wasCreatedToday
-      ? normalize(24 - (now - createdTime) / (1000 * 60 * 60), 24)
-      : 0
+    !isResolved && wasCreatedToday ? normalize(24 - (now - createdTime) / (1000 * 60 * 60), 24) : 0
 
   const closingSoonnness =
-    !wasCreatedToday &&
-    !isResolved &&
-    closeTime &&
-    closeTime > now &&
-    outcomeType !== 'STONK'
+    !wasCreatedToday && !isResolved && closeTime && closeTime > now && outcomeType !== 'STONK'
       ? closeTime <= now + DAY_MS
         ? 1
         : closeTime <= now + WEEK_MS
-        ? 0.8
-        : closeTime <= now + MONTH_MS
-        ? 0.5
-        : closeTime <= now + MONTH_MS * 3
-        ? 0.25
-        : closeTime <= now + YEAR_MS
-        ? 0.1
-        : 0
+          ? 0.8
+          : closeTime <= now + MONTH_MS
+            ? 0.5
+            : closeTime <= now + MONTH_MS * 3
+              ? 0.25
+              : closeTime <= now + YEAR_MS
+                ? 0.1
+                : 0
       : 0
 
   let dailyScore = 0
@@ -405,10 +365,7 @@ export const computeContractScores = (
       // For markets resolved over a week ago, importance is based purely on trader count
       // Use the total unique bettor count from the contract
       const traderScore = clamp(
-        normalize(
-          Math.log10(contract.uniqueBettorCount + 1),
-          Math.log10(20_000)
-        ),
+        normalize(Math.log10(contract.uniqueBettorCount + 1), Math.log10(20_000)),
         0,
         1
       )
@@ -416,10 +373,7 @@ export const computeContractScores = (
         traderScore * MIN_IMPORTANCE_SCORE,
         homePageScoreAdjustment
       )
-      const freshnessScore = applyHomePageScoreAdjustment(
-        0,
-        homePageScoreAdjustment
-      )
+      const freshnessScore = applyHomePageScoreAdjustment(0, homePageScoreAdjustment)
 
       return {
         todayScore,
@@ -437,8 +391,7 @@ export const computeContractScores = (
     }
   }
 
-  const volume24HoursComponent =
-    3 * normalize(Math.log10(contract.volume24Hours + 1), 5)
+  const volume24HoursComponent = 3 * normalize(Math.log10(contract.volume24Hours + 1), 5)
   const traderHourComponent = 3 * normalize(traderHour, 25)
   const todayScoreComponent = 2 * normalize(todayScore, 100)
   const closingSoonnnessComponent = closingSoonnness
@@ -466,8 +419,8 @@ export const computeContractScores = (
     outcomeType === 'BOUNTIED_QUESTION'
       ? bountiedImportanceScore(contract, newness, commentScore)
       : outcomeType === 'POLL'
-      ? normalize(rawPollImportance, 5)
-      : normalize(computedRawMarketImportance, 5)
+        ? normalize(rawPollImportance, 5)
+        : normalize(computedRawMarketImportance, 5)
 
   // Calculate freshness components
   const todayRatio = todayScore / (thisWeekScore - todayScore + 1)
@@ -478,11 +431,9 @@ export const computeContractScores = (
     (contract.volume24Hours / (contract.volume + 1)) *
     normalize(Math.log10(contract.volume24Hours + 1), 5)
   const freshTodayScore = normalize(todayScore, 10)
-  const freshLastUpdated =
-    normalize(0.05 - (now - contract.lastUpdatedTime) / DAY_MS, 0.05) / 2
+  const freshLastUpdated = normalize(0.05 - (now - contract.lastUpdatedTime) / DAY_MS, 0.05) / 2
 
-  const rawMarketFreshness =
-    freshVolume24h + freshTodayScore + freshLastUpdated + rankedScore
+  const rawMarketFreshness = freshVolume24h + freshTodayScore + freshLastUpdated + rankedScore
 
   const rawMarketImportanceBreakdown = {
     contractId: contract.id,
@@ -506,10 +457,7 @@ export const computeContractScores = (
     outcomeType === 'POLL' || outcomeType === 'BOUNTIED_QUESTION'
       ? freshnessFactor * importanceScore
       : normalize(rawMarketFreshness, 3)
-  const freshnessScore = applyHomePageScoreAdjustment(
-    baseFreshnessScore,
-    homePageScoreAdjustment
-  )
+  const freshnessScore = applyHomePageScoreAdjustment(baseFreshnessScore, homePageScoreAdjustment)
   const adjustedImportanceScore = applyHomePageScoreAdjustment(
     importanceScore,
     homePageScoreAdjustment
@@ -529,10 +477,7 @@ export const computeContractScores = (
 const getActiveHomePageScoreAdjustment = (contract: Contract, now: number) => {
   const { homePageScoreAdjustment, homePageScoreAdjustmentExpiresAt } = contract
   if (homePageScoreAdjustment === undefined) return 0
-  if (
-    homePageScoreAdjustmentExpiresAt !== undefined &&
-    homePageScoreAdjustmentExpiresAt <= now
-  ) {
+  if (homePageScoreAdjustmentExpiresAt !== undefined && homePageScoreAdjustmentExpiresAt <= now) {
     return 0
   }
   return homePageScoreAdjustment
@@ -552,8 +497,7 @@ const bountiedImportanceScore = (
   const bountyScore = normalize(Math.log10(totalBounty + 1), 5)
   const bountyLeftScore = normalize(Math.log10(bountyLeft + 1), 5)
 
-  const rawImportance =
-    3 * commentScore + newness + bountyScore + bountyLeftScore
+  const rawImportance = 3 * commentScore + newness + bountyScore + bountyLeftScore
 
   return 0.1 * normalize(rawImportance, 6)
 }

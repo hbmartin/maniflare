@@ -28,11 +28,11 @@ import { ManaSvg } from './mana-svg'
 import { useInstance } from 'web/lib/instance'
 
 // min number of pixels to mouse drag over to trigger zoom
-export const ZOOM_DRAG_THRESHOLD = 16
+const ZOOM_DRAG_THRESHOLD = 16
 
 export const Y_AXIS_MARGIN = 44
 
-export const XAxis = <X,>(props: { w: number; h: number; axis: Axis<X> }) => {
+const XAxis = <X,>(props: { w: number; h: number; axis: Axis<X> }) => {
   const { h, axis } = props
   const axisRef = useRef<SVGGElement>(null)
   useEffect(() => {
@@ -43,7 +43,7 @@ export const XAxis = <X,>(props: { w: number; h: number; axis: Axis<X> }) => {
   return <g ref={axisRef} transform={`translate(0, ${h})`} />
 }
 
-export const YAxis = <Y,>(props: {
+const YAxis = <Y,>(props: {
   w: number
   axis: Axis<Y>
   noGridlines?: boolean
@@ -160,38 +160,22 @@ export const AreaWithTopStroke = <P,>(props: {
       />
       <LinePath data={data} px={px} py={py1} curve={curve} stroke={color} />
       {/* a little extension so that the current value is always visible */}
-      <path
-        fill="none"
-        d={`M${lastX},${lastY} L${lastX + 2},${lastY}`}
-        stroke={color}
-      />
+      <path fill="none" d={`M${lastX},${lastY} L${lastX + 2},${lastY}`} stroke={color} />
     </g>
   )
 }
 
-export const SliceMarker = (props: {
-  color: string
-  x: number
-  y0: number
-  y1: number
-}) => {
+export const SliceMarker = (props: { color: string; x: number; y0: number; y1: number }) => {
   const { color, x, y0, y1 } = props
   return (
     <g className="pointer-events-none">
       <line stroke="white" strokeWidth={1} x1={x} x2={x} y1={y0} y2={y1} />
-      <circle
-        stroke="white"
-        strokeWidth={1}
-        fill={color}
-        cx={x}
-        cy={y1}
-        r={5}
-      />
+      <circle stroke="white" strokeWidth={1} fill={color} cx={x} cy={y1} r={5} />
     </g>
   )
 }
 
-export const PositionMarker = (props: {
+const PositionMarker = (props: {
   x: number
   y0: number
   y1: number
@@ -240,7 +224,7 @@ export const PositionMarker = (props: {
   )
 }
 
-export const AnnotationMarker = (props: {
+const AnnotationMarker = (props: {
   x: number
   y0: number
   y1: number
@@ -390,8 +374,8 @@ export const SVGChart = <X, TT extends { x: number; y: number }>(props: {
         pointerMode === 'zoom'
           ? 'cursor-crosshair'
           : pointerMode === 'examine'
-          ? 'cursor-pointer'
-          : 'cursor-copy'
+            ? 'cursor-pointer'
+            : 'cursor-copy'
       )}
       onPointerEnter={onPointerMove}
       onPointerMove={onPointerMove}
@@ -399,9 +383,7 @@ export const SVGChart = <X, TT extends { x: number; y: number }>(props: {
     >
       {ttParams && Tooltip && (
         <TooltipContainer
-          calculatePos={(ttw, tth) =>
-            getTooltipPosition(ttParams.x, ttParams.y, w, h, ttw, tth)
-          }
+          calculatePos={(ttw, tth) => getTooltipPosition(ttParams.x, ttParams.y, w, h, ttw, tth)}
         >
           {Tooltip(ttParams)}
         </TooltipContainer>
@@ -496,10 +478,7 @@ export const SVGChart = <X, TT extends { x: number; y: number }>(props: {
             {showAnnotations &&
               chartPositions &&
               chartPositions
-                .filter(
-                  (p) =>
-                    !hoveredChartPosition || p.id === hoveredChartPosition.id
-                )
+                .filter((p) => !hoveredChartPosition || p.id === hoveredChartPosition.id)
                 .map((p) => (
                   <PositionMarker
                     key={p.id}
@@ -541,9 +520,9 @@ export const SVGChart = <X, TT extends { x: number; y: number }>(props: {
   )
 }
 
-export type TooltipPosition = { left: number; bottom: number }
+type TooltipPosition = { left: number; bottom: number }
 
-export const getTooltipPosition = (
+const getTooltipPosition = (
   mouseX: number,
   mouseY: number,
   containerWidth: number,
@@ -569,7 +548,7 @@ export type TooltipProps<T> = {
   nearest: T
 }
 
-export const TooltipContainer = (props: {
+const TooltipContainer = (props: {
   calculatePos: (width: number, height: number) => TooltipPosition
   className?: string
   children: React.ReactNode
@@ -628,14 +607,7 @@ export const getVisibleNumericYRange = (params: {
   zoomParams?: ZoomParams
   paddingFraction?: number
 }): [number, number] => {
-  const {
-    data,
-    contractMin,
-    contractMax,
-    zoomY,
-    zoomParams,
-    paddingFraction = 0.1,
-  } = params
+  const { data, contractMin, contractMax, zoomY, zoomParams, paddingFraction = 0.1 } = params
 
   if (!zoomY || !zoomParams?.xScale) return [contractMin, contractMax]
 
@@ -644,8 +616,7 @@ export const getVisibleNumericYRange = (params: {
   if (
     !minXDate ||
     !maxXDate ||
-    (minXDate.getTime() === fullMin.getTime() &&
-      maxXDate.getTime() === fullMax.getTime())
+    (minXDate.getTime() === fullMin.getTime() && maxXDate.getTime() === fullMax.getTime())
   ) {
     return [contractMin, contractMax]
   }
@@ -668,17 +639,11 @@ export const getVisibleNumericYRange = (params: {
   const contractRange = contractMax - contractMin
   if (dataMin === dataMax) {
     const flatPad = Number.isFinite(contractRange) ? contractRange * 0.05 : 0
-    return [
-      Math.max(dataMin - flatPad, contractMin),
-      Math.min(dataMax + flatPad, contractMax),
-    ]
+    return [Math.max(dataMin - flatPad, contractMin), Math.min(dataMax + flatPad, contractMax)]
   }
 
   const padding = (dataMax - dataMin) * paddingFraction
-  return [
-    Math.max(dataMin - padding, contractMin),
-    Math.min(dataMax + padding, contractMax),
-  ]
+  return [Math.max(dataMin - padding, contractMin), Math.min(dataMax + padding, contractMax)]
 }
 
 export const formatPct = (n: number) => {
@@ -697,21 +662,18 @@ export const formatDateInRange = (
 
   const d = dayjs(date)
   const now = Date.now()
-  if (
-    d.add(1, 'minute').isAfter(now) &&
-    d.subtract(1, 'minute').isBefore(now)
-  ) {
+  if (d.add(1, 'minute').isAfter(now) && d.subtract(1, 'minute').isBefore(now)) {
     return 'Now'
   } else {
     const day = !includeDay
       ? null
       : d.isSame(now, 'day')
-      ? '[Today]'
-      : d.add(1, 'day').isSame(now, 'day')
-      ? '[Yesterday]'
-      : d.subtract(1, 'day').isSame(now, 'day')
-      ? '[Tomorrow]'
-      : 'MMM D'
+        ? '[Today]'
+        : d.add(1, 'day').isSame(now, 'day')
+          ? '[Yesterday]'
+          : d.subtract(1, 'day').isSame(now, 'day')
+            ? '[Tomorrow]'
+            : 'MMM D'
 
     const time = includeMinute ? 'h:mma' : includeHour ? 'ha' : null
     const year = includeYear ? 'YYYY' : null
@@ -725,10 +687,7 @@ export const formatDateInRange = (
 
 export type ZoomParams = {
   svgRef: React.MutableRefObject<SVGSVGElement | null>
-  rescale: (
-    scale: ScaleTime<number, number> | null,
-    syncZoomer?: boolean
-  ) => void
+  rescale: (scale: ScaleTime<number, number> | null, syncZoomer?: boolean) => void
   rescaleBetween: (start: number | Date, end: number | Date) => void
   // full region
   xScale: ScaleTime<number, number>
@@ -743,46 +702,37 @@ export const useZoom = (
   onRescale?: (xScale: ScaleTime<number, number> | null) => void
 ): ZoomParams => {
   const svgRef = useRef<SVGSVGElement>(null)
-  const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | undefined>(
-    undefined
-  )
+  const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | undefined>(undefined)
   const xScaleRef = useRef<ScaleTime<number, number>>(scaleTime())
 
-  const [viewXScale, setViewXScale] = useState<ScaleTime<number, number>>(
-    scaleTime()
-  )
+  const [viewXScale, setViewXScale] = useState<ScaleTime<number, number>>(scaleTime())
 
-  const rescale = useEvent(
-    (scale: ScaleTime<number, number> | null, syncZoomer = true) => {
-      onRescale?.(scale)
-      const xScale = xScaleRef.current
-      const newXScale = scale ?? xScale
-      setViewXScale(() => newXScale)
+  const rescale = useEvent((scale: ScaleTime<number, number> | null, syncZoomer = true) => {
+    onRescale?.(scale)
+    const xScale = xScaleRef.current
+    const newXScale = scale ?? xScale
+    setViewXScale(() => newXScale)
 
-      // keep zoomer in sync
-      if (!xScale || !newXScale || !svgRef.current || !syncZoomer) return
+    // keep zoomer in sync
+    if (!xScale || !newXScale || !svgRef.current || !syncZoomer) return
 
-      const [min, max] = xScale.domain()
-      const [low, high] = newXScale.domain()
+    const [min, max] = xScale.domain()
+    const [low, high] = newXScale.domain()
 
-      const scaleFactor =
-        (max.valueOf() - min.valueOf()) / (high.valueOf() - low.valueOf())
+    const scaleFactor = (max.valueOf() - min.valueOf()) / (high.valueOf() - low.valueOf())
 
-      const translation = newXScale(min) - newXScale(low)
+    const translation = newXScale(min) - newXScale(low)
 
-      select(svgRef.current).call(
-        zoomRef.current?.transform as any,
-        zoomIdentity.translate(translation, 0).scale(scaleFactor)
-      )
-    }
-  )
+    select(svgRef.current).call(
+      zoomRef.current?.transform as any,
+      zoomIdentity.translate(translation, 0).scale(scaleFactor)
+    )
+  })
 
-  const rescaleBetween = useEvent(
-    (start: number | Date, end: number | Date) => {
-      const xScale = xScaleRef.current
-      if (xScale) rescale(xScale.copy().domain([start, end]))
-    }
-  )
+  const rescaleBetween = useEvent((start: number | Date, end: number | Date) => {
+    const xScale = xScaleRef.current
+    if (xScale) rescale(xScale.copy().domain([start, end]))
+  })
 
   const xScale = xScaleRef.current
 
@@ -802,7 +752,7 @@ export const useZoom = (
   }
 }
 
-export function useInitZoomBehavior(props: {
+function useInitZoomBehavior(props: {
   zoomParams?: ZoomParams
   w: number
   h: number

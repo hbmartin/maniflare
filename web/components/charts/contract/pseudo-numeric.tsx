@@ -20,15 +20,10 @@ import { SingleContractChartTooltip, SingleContractPoint } from './single-value'
 
 const getScaleP = (min: number, max: number, isLogScale: boolean) => {
   return (p: number) =>
-    isLogScale
-      ? 10 ** (p * Math.log10(max - min + 1)) + min - 1
-      : p * (max - min) + min
+    isLogScale ? 10 ** (p * Math.log10(max - min + 1)) + min - 1 : p * (max - min) + min
 }
 
-const getBetPoints = (
-  bets: SingleContractPoint[],
-  scaleP: (p: number) => number
-) => {
+const getBetPoints = (bets: SingleContractPoint[], scaleP: (p: number) => number) => {
   return bets.map((pt) => ({ x: pt.x, y: scaleP(pt.y), obj: pt.obj }))
 }
 
@@ -45,16 +40,10 @@ export const PseudoNumericContractChart = (props: {
   const { min, max, isLogScale } = contract
   const start = contract.createdTime
   const end = getEndDate(contract)
-  const scaleP = useMemo(
-    () => getScaleP(min, max, isLogScale),
-    [min, max, isLogScale]
-  )
+  const scaleP = useMemo(() => getScaleP(min, max, isLogScale), [min, max, isLogScale])
   const startP = scaleP(getInitialProbability(contract))
   const endP = scaleP(getProbability(contract))
-  const betPoints = useMemo(
-    () => getBetPoints(props.betPoints, scaleP),
-    [props.betPoints, scaleP]
-  )
+  const betPoints = useMemo(() => getBetPoints(props.betPoints, scaleP), [props.betPoints, scaleP])
 
   const now = useMemo(() => Date.now(), [betPoints])
 

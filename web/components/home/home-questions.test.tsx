@@ -18,9 +18,7 @@ for (const cached of [false, true]) {
     const root = createRoot(container)
     let finish!: (value: Response) => void
     const pending = new Promise<Response>((resolve) => (finish = resolve))
-    vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
-      pending.then((res) => res.clone())
-    )
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => pending.then((res) => res.clone()))
     vi.spyOn(console, 'error').mockImplementation(() => {})
     if (cached) {
       localStorage.setItem(
@@ -65,8 +63,7 @@ test('Home shows once the private User loads after the first load failed', async
   // The profile load needs both calls; the realtime hook only the second.
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const { pathname } = new URL(String(input), window.location.origin)
-    if (!pathname.endsWith('/me/private'))
-      return Response.json({}, { status: 503 })
+    if (!pathname.endsWith('/me/private')) return Response.json({}, { status: 503 })
     await profile
     return Response.json({ id: 'member' })
   })
@@ -86,10 +83,7 @@ test('Home shows once the private User loads after the first load failed', async
 
     await act(async () => finishProfile())
     assert.match(container.textContent ?? '', /Personalized Browse/)
-    assert.doesNotMatch(
-      container.textContent ?? '',
-      /Could not load your questions/
-    )
+    assert.doesNotMatch(container.textContent ?? '', /Could not load your questions/)
   } finally {
     await act(async () => root.unmount())
     vi.restoreAllMocks()

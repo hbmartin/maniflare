@@ -47,8 +47,7 @@ const greeting = (name: string | undefined) => (name ? `Hi ${name},` : 'Hi,')
 // so the code stays one word: a double-click or long-press selects all of
 // it, and a copy, the text part or AutoFill gives just the digits.
 const codeInGroups = (code: string) =>
-  html`<span>${code.slice(0, 3)}</span
-    ><span style="padding-left:0.35em">${code.slice(3)}</span>`
+  html`<span>${code.slice(0, 3)}</span><span style="padding-left:0.35em">${code.slice(3)}</span>`
 
 // Numbered fields, as bettor1Name … bettor5Name, while they have a value.
 const numbered = (data: EmailData, field: (i: number) => string, max: number) =>
@@ -61,21 +60,15 @@ export const TEMPLATES = {
     html`${para(
         `Open this link to sign in. If you open it in a different browser, confirm your account on the sign-in page.`
       )}
-      ${button(url, 'Sign in', accentButton)}
-      ${para(`Or enter this code on the sign-in page:`)}
-      <p
-        style="margin:0 0 16px;font-size:28px;font-weight:700;letter-spacing:4px"
-      >
+      ${button(url, 'Sign in', accentButton)} ${para(`Or enter this code on the sign-in page:`)}
+      <p style="margin:0 0 16px;font-size:28px;font-weight:700;letter-spacing:4px">
         ${codeInGroups(code)}
       </p>
       ${para(
         `The link and the code work once, in the next ${minutes} minutes. If you didn't ask for them, you can ignore this email.`
       )}`,
 
-  invitation: (
-    { signInUrl, inviterUsername },
-    { instanceName, accentButton }
-  ) =>
+  invitation: ({ signInUrl, inviterUsername }, { instanceName, accentButton }) =>
     html`${para(
       inviterUsername
         ? `@${inviterUsername} invited you to join ${instanceName}, a prediction market for its members.`
@@ -86,14 +79,11 @@ export const TEMPLATES = {
     )}
     ${button(signInUrl, 'Sign in', accentButton)}`,
 
-  'market-close': (
-    { name, question, volume, url },
-    { accentText, accentButton }
-  ) =>
+  'market-close': ({ name, question, volume, url }, { accentText, accentButton }) =>
     html`${para(greeting(name))}
     ${para(
-      html`Your question ${link(url, question, accentText)} has closed. It
-      attracted ${volume} in trades.`
+      html`Your question ${link(url, question, accentText)} has closed. It attracted ${volume} in
+      trades.`
     )}
     ${para(
       `If you know the answer, please resolve it. If it closed too early, extend its close time to reopen trading.`
@@ -107,16 +97,12 @@ export const TEMPLATES = {
   'new-unique-traders': (data, { accentText, accentButton }) =>
     html`${para(greeting(data.name))}
       ${para(
-        html`Your question ${link(data.marketUrl, data.marketTitle, accentText)}
-        now has ${data.totalPredictors} traders, ${data.newPredictors} of them
-        new. The newest:`
+        html`Your question ${link(data.marketUrl, data.marketTitle, accentText)} now has
+        ${data.totalPredictors} traders, ${data.newPredictors} of them new. The newest:`
       )}
       <ul style="margin:0 0 16px;padding-left:20px;line-height:1.6">
         ${numbered(data, (i) => `bettor${i}Name`, 5).map(
-          (i) =>
-            html`<li>
-              ${data[`bettor${i}Name`]} ${data[`bet${i}Description`]}
-            </li>`
+          (i) => html`<li>${data[`bettor${i}Name`]} ${data[`bet${i}Description`]}</li>`
         )}
       </ul>
       ${button(data.marketUrl, 'View question', accentButton)}`,
@@ -124,8 +110,7 @@ export const TEMPLATES = {
   'market-resolved-bulk': (data, { accentText, accentButton }) =>
     html`${para(greeting(data.name))}
     ${para(
-      html`${data.creatorName}'s question
-        ${link(data.url, data.question, accentText)} resolved
+      html`${data.creatorName}'s question ${link(data.url, data.question, accentText)} resolved
         <b>${data.outcome}</b>.`
     )}
     ${para(`You put in ${data.investment}. Your payout is ${data.payout}.`)}
@@ -134,9 +119,8 @@ export const TEMPLATES = {
   'market-resolved-no-bets-bulk': (data, { accentText, accentButton }) =>
     html`${para(greeting(data.name))}
     ${para(
-      html`${data.creatorName}'s question
-        ${link(data.url, data.question, accentText)}, which you follow, resolved
-        <b>${data.outcome}</b>.`
+      html`${data.creatorName}'s question ${link(data.url, data.question, accentText)}, which you
+        follow, resolved <b>${data.outcome}</b>.`
     )}
     ${button(data.url, 'View market', accentButton)}`,
 
@@ -146,8 +130,7 @@ export const TEMPLATES = {
         ? `${data.commentorName} (${data.betDescription}) commented:`
         : `${data.commentorName} commented:`
     )}
-    ${quote(data.comment)}
-    ${button(data.marketUrl, 'View comment', accentButton)}`,
+    ${quote(data.comment)} ${button(data.marketUrl, 'View comment', accentButton)}`,
 
   'new-market-from-followed-user-bulk': (data, { accentText, accentButton }) =>
     html`${para(greeting(data.name))}
@@ -158,34 +141,26 @@ export const TEMPLATES = {
     ${button(data.questionUrl, 'View question', accentButton)}`,
 
   'market-movement-bulk': (data, { accentText }) =>
-    html`${para(greeting(data.name))}
-      ${para(`Some questions you follow have moved:`)}
-      <table
-        role="presentation"
-        style="border-collapse:collapse;margin:0 0 16px;width:100%"
-      >
+    html`${para(greeting(data.name))} ${para(`Some questions you follow have moved:`)}
+      <table role="presentation" style="border-collapse:collapse;margin:0 0 16px;width:100%">
         ${numbered(data, (i) => `question${i}Title`, 6).map((i) => {
           const up = data[`question${i}Up`] === '1'
           return html`<tr>
             <td style="padding:6px 0;border-bottom:1px solid #e5e7eb">
-              ${link(
-                data[`question${i}Url`],
-                data[`question${i}Title`],
-                accentText
-              )}
-              ${data[`question${i}AnswerText`]
-                ? html`<br /><span style="color:${MUTED}"
-                      >${data[`question${i}AnswerText`]}</span
-                    >`
-                : ''}
+              ${link(data[`question${i}Url`], data[`question${i}Title`], accentText)}
+              ${
+                data[`question${i}AnswerText`]
+                  ? html`<br /><span style="color:${MUTED}"
+                        >${data[`question${i}AnswerText`]}</span
+                      >`
+                  : ''
+              }
             </td>
             <td
               style="padding:6px 0 6px 12px;border-bottom:1px solid #e5e7eb;white-space:nowrap;text-align:right"
             >
               ${data[`question${i}InitialProb`]} →
-              <b style="color:${up ? '#0d9488' : '#dc2626'}"
-                >${data[`question${i}Prob`]}</b
-              >
+              <b style="color:${up ? '#0d9488' : '#dc2626'}">${data[`question${i}Prob`]}</b>
             </td>
           </tr>`
         })}
@@ -203,14 +178,7 @@ export function layout(
     settingsUrl?: string
   }
 ) {
-  const {
-    instanceName,
-    accentText,
-    origin,
-    body,
-    unsubscribeUrl,
-    settingsUrl,
-  } = opts
+  const { instanceName, accentText, origin, body, unsubscribeUrl, settingsUrl } = opts
   return html`<!DOCTYPE html>
     <html>
       <head>
@@ -221,34 +189,24 @@ export function layout(
         <div
           style="max-width:560px;margin:0 auto;padding:24px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;color:${INK}"
         >
-          <div
-            style="margin:0 0 16px;font-size:20px;font-weight:300;letter-spacing:2px"
-          >
+          <div style="margin:0 0 16px;font-size:20px;font-weight:300;letter-spacing:2px">
             <a href="${origin}" style="color:${accentText};text-decoration:none"
               >${instanceName.toUpperCase()}</a
             >
           </div>
-          <div style="background:#ffffff;border-radius:8px;padding:24px">
-            ${body}
-          </div>
-          <div
-            style="margin:16px 0 0;font-size:12px;color:${MUTED};line-height:1.5"
-          >
+          <div style="background:#ffffff;border-radius:8px;padding:24px">${body}</div>
+          <div style="margin:16px 0 0;font-size:12px;color:${MUTED};line-height:1.5">
             You're getting this email as a member of ${instanceName}.
-            ${unsubscribeUrl
-              ? html`<br />${link(
-                    unsubscribeUrl,
-                    'Unsubscribe from these emails',
-                    accentText
-                  )}`
-              : ''}
-            ${settingsUrl
-              ? html`<br />${link(
-                    settingsUrl,
-                    'Notification settings',
-                    accentText
-                  )}`
-              : ''}
+            ${
+              unsubscribeUrl
+                ? html`<br />${link(unsubscribeUrl, 'Unsubscribe from these emails', accentText)}`
+                : ''
+            }
+            ${
+              settingsUrl
+                ? html`<br />${link(settingsUrl, 'Notification settings', accentText)}`
+                : ''
+            }
           </div>
         </div>
       </body>

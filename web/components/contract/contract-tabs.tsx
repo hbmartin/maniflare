@@ -59,8 +59,7 @@ export function ContractTabs(props: {
     maybePluralize('Comment', totalComments)
 
   const tradesTitle =
-    (totalBets > 0 ? `${shortFormatNumber(totalBets)} ` : '') +
-    maybePluralize('Trade', totalBets)
+    (totalBets > 0 ? `${shortFormatNumber(totalBets)} ` : '') + maybePluralize('Trade', totalBets)
 
   const positionsTitle =
     (totalPositions > 0 ? `${shortFormatNumber(totalPositions)} ` : '') +
@@ -78,10 +77,10 @@ export function ContractTabs(props: {
             title === commentsTitle
               ? 'comments'
               : title === tradesTitle
-              ? 'trades'
-              : title === positionsTitle
-              ? 'positions'
-              : 'contract'
+                ? 'trades'
+                : title === positionsTitle
+                  ? 'positions'
+                  : 'contract'
           } tab`
         )
       }}
@@ -105,8 +104,7 @@ export function ContractTabs(props: {
           ),
         },
         totalBets > 0 &&
-          (liveContract.mechanism === 'cpmm-1' ||
-            isMultiCpmm(liveContract)) && {
+          (liveContract.mechanism === 'cpmm-1' || isMultiCpmm(liveContract)) && {
             title: positionsTitle,
             content: (
               <UserPositionsTable

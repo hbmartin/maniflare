@@ -1,8 +1,10 @@
+import fc from 'fast-check'
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { serialize } from 'node:v8'
 
+import { propertyParameters } from 'common/test/property-testing'
 import { DAY_MS, MINUTE_MS } from 'common/util/time'
 import { QUEUE_CONSUMER_WALL_TIME_MS } from 'shared/jobs/budget'
 import { runWithContext } from 'shared/runtime/context'
@@ -15,10 +17,7 @@ import {
   QUEUED_EMAIL_CLAIM_LEASE_MS,
   QUEUED_EMAIL_RESERVE_MS,
 } from './consumer'
-import {
-  QUEUED_EMAIL_TIMEOUT_MS,
-  QUEUE_PUBLISH_TIMEOUT_MS,
-} from './movement-digests'
+import { QUEUED_EMAIL_TIMEOUT_MS, QUEUE_PUBLISH_TIMEOUT_MS } from './movement-digests'
 import {
   deliverEmail,
   EmailConfigurationError,
@@ -33,8 +32,7 @@ import {
 // Rendering, sending through the Email Service binding (a fake here), the
 // log mode, the queue, and the queue consumer's retries.
 
-const UNSUBSCRIBE =
-  'https://markets.example.com/api/unsubscribe?id=u1&type=x&sig=v1.abc'
+const UNSUBSCRIBE = 'https://markets.example.com/api/unsubscribe?id=u1&type=x&sig=v1.abc'
 
 const job = (overrides: Partial<EmailJob> = {}): EmailJob => ({
   to: 'ann@example.test',
@@ -93,14 +91,10 @@ describe('renderEmail', () => {
     expect(html).not.toContain('<script>')
     expect(html).toContain('Will &lt;script&gt;alert(1)&lt;/script&gt; run?')
     expect(html).toContain('Bo &lt;b&gt;')
-    expect(html).toContain(
-      'href="https://markets.example.com/bo/q?a=1&amp;b=2"'
-    )
+    expect(html).toContain('href="https://markets.example.com/bo/q?a=1&amp;b=2"')
     expect(html).toContain('TEST MARKETS')
     expect(text).toContain('Will <script>alert(1)</script> run?')
-    expect(text).toContain(
-      'View market: https://markets.example.com/bo/q?a=1&b=2'
-    )
+    expect(text).toContain('View market: https://markets.example.com/bo/q?a=1&b=2')
     expect(text).toContain(`Unsubscribe from these emails: ${UNSUBSCRIBE}`)
     expect(text).not.toMatch(/<\/?(p|div|a|table)\b/)
   })
@@ -117,8 +111,7 @@ describe('renderEmail', () => {
     const { html } = renderEmail(job(), 'Test Markets', '#ffeb3b')
     const styles = linkStyles(html)
     const header = styles['TEST MARKETS'].color
-    const bodyLink =
-      styles['Will &lt;script&gt;alert(1)&lt;/script&gt; run?'].color
+    const bodyLink = styles['Will &lt;script&gt;alert(1)&lt;/script&gt; run?'].color
     const button = styles['View market']
     expect(header).toBe('#595214')
     expect(bodyLink).toBe(header)
@@ -128,9 +121,7 @@ describe('renderEmail', () => {
       (relativeLuminance(light) + 0.05) / (relativeLuminance(dark) + 0.05)
     expect(contrast('#f3f4f6', header)).toBeGreaterThanOrEqual(4.5)
     expect(contrast('#ffffff', bodyLink)).toBeGreaterThanOrEqual(4.5)
-    expect(
-      contrast(button.color, button['background-color'])
-    ).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(button.color, button['background-color'])).toBeGreaterThanOrEqual(4.5)
   })
 
   it('lists only the questions given', () => {
@@ -189,12 +180,8 @@ describe('unsubscribeHeaders', () => {
       'List-Unsubscribe': `<${UNSUBSCRIBE}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
     })
-    expect(
-      unsubscribeHeaders(UNSUBSCRIBE.replace('https:', 'http:'))
-    ).toBeUndefined()
-    expect(
-      unsubscribeHeaders('https://markets.example.com/notifications')
-    ).toBeUndefined()
+    expect(unsubscribeHeaders(UNSUBSCRIBE.replace('https:', 'http:'))).toBeUndefined()
+    expect(unsubscribeHeaders('https://markets.example.com/notifications')).toBeUndefined()
     expect(unsubscribeHeaders(undefined)).toBeUndefined()
   })
 })
@@ -318,10 +305,7 @@ describe('queueEmails', () => {
         data: { comment: 'x'.repeat(200_000) },
       })
       const batches = await queued([job(), huge, job()])
-      expect(batches.flat().map((m) => m.body.to)).toEqual([
-        'ann@example.test',
-        'ann@example.test',
-      ])
+      expect(batches.flat().map((m) => m.body.to)).toEqual(['ann@example.test', 'ann@example.test'])
     } finally {
       error.mockRestore()
     }
@@ -355,19 +339,13 @@ describeSqlite('handleEmailBatch', () => {
     return m
   }
   const withCode = (code: string) => Object.assign(new Error(code), { code })
-  const redeliver = <M extends { retried?: unknown; attempts: number }>(
-    m: M
-  ) => {
+  const redeliver = <M extends { retried?: unknown; attempts: number }>(m: M) => {
     m.retried = undefined
     m.attempts++
     return m
   }
   const deliverOne = (queued: { body: QueuedEmail }, env: Env) =>
-    handle(
-      { messages: [queued] } as never,
-      env,
-      Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
-    )
+    handle({ messages: [queued] } as never, env, Date.now() + QUEUE_CONSUMER_WALL_TIME_MS)
 
   const withQueue = (send: Mock, publish: Mock) =>
     fakeEnv({
@@ -380,6 +358,47 @@ describeSqlite('handleEmailBatch', () => {
     firstQueuedAt: original.timestamp.getTime(),
     previousAttempts: original.attempts,
     claimToken: expect.any(String),
+  })
+
+  it('delivers each logical email once through generated retries and copies', async () => {
+    const delivery = fc.record({
+      logicalIndex: fc.nat(2),
+      nativeRetry: fc.boolean(),
+    })
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(delivery, { minLength: 3, maxLength: 12 }),
+        async (redeliveries) => {
+          const { env, sent } = fakeEnv()
+          const originals = [0, 1, 2].map((index) =>
+            message(job({ to: `retry-property-${index}@example.test` }))
+          )
+          for (const original of originals) await deliverOne(original, env)
+          for (const { logicalIndex, nativeRetry } of redeliveries) {
+            const original = originals[logicalIndex]
+            const copy = message(
+              {
+                ...original.body,
+                deliveryId: original.id,
+                firstQueuedAt: original.timestamp.getTime(),
+              },
+              nativeRetry ? 2 : 1
+            )
+            await deliverOne(nativeRetry ? { ...copy, id: original.id } : copy, env)
+          }
+          expect(sent.map(({ to }) => to).sort()).toEqual(
+            originals.map(({ body }) => body.to).sort()
+          )
+          for (const original of originals) {
+            const row = db.sqlite
+              .prepare('select retry_at from queued_email_deliveries where id = ?')
+              .get(original.id)
+            expect(row).toEqual({ retry_at: null })
+          }
+        }
+      ),
+      propertyParameters(35)
+    )
   })
 
   // A committed write goes through before its reply is lost.
@@ -431,11 +450,7 @@ describeSqlite('handleEmailBatch', () => {
     try {
       const { env } = fakeEnv({ EMAIL: undefined })
       const queued = message(job(), 2)
-      await handle(
-        { messages: [queued] } as never,
-        env,
-        Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
-      )
+      await handle({ messages: [queued] } as never, env, Date.now() + QUEUE_CONSUMER_WALL_TIME_MS)
       expect(queued.acked).toBe(false)
       expect(queued.retried).toEqual({ delaySeconds: 60 })
       expect(JSON.parse(warn.mock.calls[0][0])).toMatchObject({
@@ -471,11 +486,7 @@ describeSqlite('handleEmailBatch', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     let dropped: unknown[] = []
     try {
-      await handle(
-        { messages } as never,
-        env,
-        Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
-      )
+      await handle({ messages } as never, env, Date.now() + QUEUE_CONSUMER_WALL_TIME_MS)
       dropped = error.mock.calls.map(([line]) => JSON.parse(line))
     } finally {
       error.mockRestore()
@@ -562,9 +573,7 @@ describeSqlite('handleEmailBatch', () => {
       let finishPublish = () => {}
       const publish = vi.fn(
         () =>
-          new Promise<
-            Awaited<ReturnType<NonNullable<Env['EMAIL_QUEUE']>['send']>>
-          >((resolve) => {
+          new Promise<Awaited<ReturnType<NonNullable<Env['EMAIL_QUEUE']>['send']>>>((resolve) => {
             finishPublish = () =>
               resolve({
                 metadata: { metrics: { backlogCount: 1, backlogBytes: 100 } },
@@ -598,11 +607,7 @@ describeSqlite('handleEmailBatch', () => {
       })
       expect(publish).toHaveBeenCalledWith(copy.body, { delaySeconds: 30 })
       const deliver = (queued: typeof original) =>
-        handle(
-          { messages: [queued] } as never,
-          env,
-          Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
-        )
+        handle({ messages: [queued] } as never, env, Date.now() + QUEUE_CONSUMER_WALL_TIME_MS)
       await Promise.all([deliver(original), deliver(copy)])
       expect(original.acked).toBe(true)
       // The copy found the original's claim before its send started.
@@ -636,11 +641,7 @@ describeSqlite('handleEmailBatch', () => {
         .mockResolvedValue({ messageId: 'sent' })
       const { env } = fakeEnv({ EMAIL: { send } })
       const deliver = (queued: typeof original) =>
-        handle(
-          { messages: [queued] } as never,
-          env,
-          Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
-        )
+        handle({ messages: [queued] } as never, env, Date.now() + QUEUE_CONSUMER_WALL_TIME_MS)
       await deliver(original)
       expect(original.retried).toEqual({ delaySeconds: 60 })
       clock.mockReturnValue(now + 30_000)
@@ -710,9 +711,7 @@ describeSqlite('handleEmailBatch', () => {
         await deliverOne(original, env)
         expect(original.acked).toBe(true)
         expect(send).not.toHaveBeenCalled()
-        expect(publish.mock.calls).toEqual([
-          [copyOf(original), { delaySeconds: 60 }],
-        ])
+        expect(publish.mock.calls).toEqual([[copyOf(original), { delaySeconds: 60 }]])
 
         const [[copied]] = publish.mock.calls
         const copy = message(copied)
@@ -779,9 +778,7 @@ describeSqlite('handleEmailBatch', () => {
         loseD1Reply(/set retry_at = \d+ where id/, committed)
         const original = message(job())
         await deliverOne(original, env)
-        expect(publish.mock.calls).toEqual([
-          [copyOf(original), { delaySeconds: 60 }],
-        ])
+        expect(publish.mock.calls).toEqual([[copyOf(original), { delaySeconds: 60 }]])
 
         clock.mockReturnValue(now + 60_000)
         if (published) {
@@ -816,9 +813,7 @@ describeSqlite('handleEmailBatch', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
         const startFailed = failure === 'start'
-        const send = vi
-          .fn()
-          .mockRejectedValue(withCode('E_RATE_LIMIT_EXCEEDED'))
+        const send = vi.fn().mockRejectedValue(withCode('E_RATE_LIMIT_EXCEEDED'))
         const publish = vi.fn()
         const deadLetter = vi.fn()
         const { env } = withQueue(send, publish)
@@ -853,10 +848,7 @@ describeSqlite('handleEmailBatch', () => {
         expect(publish).toHaveBeenCalledTimes(10)
         const cooldown = startFailed ? 0 : 60
         expect(deadLetter.mock.calls).toEqual([
-          [
-            { ...copyOf(original), previousAttempts: 11 },
-            { delaySeconds: cooldown },
-          ],
+          [{ ...copyOf(original), previousAttempts: 11 }, { delaySeconds: cooldown }],
         ])
         expect(send).toHaveBeenCalledTimes(startFailed ? 0 : 11)
 
@@ -886,9 +878,7 @@ describeSqlite('handleEmailBatch', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       const error = vi.spyOn(console, 'error').mockImplementation(() => {})
       try {
-        const send = vi
-          .fn()
-          .mockRejectedValue(withCode('E_RATE_LIMIT_EXCEEDED'))
+        const send = vi.fn().mockRejectedValue(withCode('E_RATE_LIMIT_EXCEEDED'))
         const publish = vi.fn()
         const publishError = new Error('Queue disabled (10252)')
         const deadLetter = vi.fn().mockRejectedValueOnce(publishError)
@@ -911,9 +901,7 @@ describeSqlite('handleEmailBatch', () => {
         await deliverOne(current, env)
         expect(current.acked).toBe(false)
         expect(current.retried).toEqual({ delaySeconds: 3600 })
-        expect(
-          warn.mock.calls.map(([line]) => JSON.parse(line))
-        ).toContainEqual(
+        expect(warn.mock.calls.map(([line]) => JSON.parse(line))).toContainEqual(
           expect.objectContaining({
             message: 'Could not publish queued email retry',
             deliveryId: current.id,
@@ -921,9 +909,7 @@ describeSqlite('handleEmailBatch', () => {
             queueError: 10252,
           })
         )
-        expect(warn.mock.calls.flat().join('')).not.toContain(
-          publishError.message
-        )
+        expect(warn.mock.calls.flat().join('')).not.toContain(publishError.message)
         expect(deadLetter.mock.calls[0][0]).toMatchObject({
           previousAttempts: 11,
           claimToken: expect.any(String),
@@ -947,9 +933,7 @@ describeSqlite('handleEmailBatch', () => {
         expect(publish).not.toHaveBeenCalled()
         expect(send).toHaveBeenCalledTimes(repairFails ? 1 : 0)
         if (repairFails) {
-          expect(
-            warn.mock.calls.map(([line]) => JSON.parse(line))
-          ).toContainEqual(
+          expect(warn.mock.calls.map(([line]) => JSON.parse(line))).toContainEqual(
             expect.objectContaining({
               message: 'Queued email outcome unknown to its own retry',
               deliveryId: current.id,
@@ -1049,9 +1033,7 @@ describeSqlite('handleEmailBatch', () => {
         const token =
           claim === 'legacy'
             ? crypto.randomUUID()
-            : `${
-                claim === 'own' ? retry.id : crypto.randomUUID()
-              }:${crypto.randomUUID()}`
+            : `${claim === 'own' ? retry.id : crypto.randomUUID()}:${crypto.randomUUID()}`
         await db.db.none(
           `insert into queued_email_deliveries (id, claim_token, retry_at, expires_at)
            values ($1, $2, null, $3)`,
@@ -1075,9 +1057,7 @@ describeSqlite('handleEmailBatch', () => {
               ]
             : []
         )
-        expect(
-          warn.mock.calls.map(([line]) => JSON.parse(line))
-        ).toContainEqual(
+        expect(warn.mock.calls.map(([line]) => JSON.parse(line))).toContainEqual(
           expect.objectContaining({ message: logged, deliveryId: retry.id })
         )
         expect(send).not.toHaveBeenCalled()
@@ -1098,11 +1078,7 @@ describeSqlite('handleEmailBatch', () => {
         const claim = crypto.randomUUID()
         await db.db.none(
           'insert into queued_email_deliveries (id, claim_token, retry_at, expires_at) values ($1, $2, null, $3)',
-          [
-            original.id,
-            style === 'legacy' ? claim : original.id + ':' + claim,
-            Date.now() + DAY_MS,
-          ]
+          [original.id, style === 'legacy' ? claim : original.id + ':' + claim, Date.now() + DAY_MS]
         )
         const replay = message({
           ...original.body,
@@ -1146,11 +1122,7 @@ describeSqlite('handleEmailBatch', () => {
         const uuid = crypto.randomUUID()
         await db.db.none(
           'insert into queued_email_deliveries (id, claim_token, retry_at, expires_at) values ($1, $2, null, $3)',
-          [
-            original.id,
-            claim === 'legacy' ? uuid : `another-message:${uuid}`,
-            Date.now() + DAY_MS,
-          ]
+          [original.id, claim === 'legacy' ? uuid : `another-message:${uuid}`, Date.now() + DAY_MS]
         )
         // Earlier releases handed back a copy without naming its sources.
         let copy = message<QueuedEmailJob>({
@@ -1162,9 +1134,7 @@ describeSqlite('handleEmailBatch', () => {
         if (handedBack) {
           await handle({ messages: [copy] } as never, env, Date.now() + 10_000)
           expect(copy.acked).toBe(true)
-          expect(publish.mock.calls).toEqual([
-            [copy.body, { delaySeconds: 30 }],
-          ])
+          expect(publish.mock.calls).toEqual([[copy.body, { delaySeconds: 30 }]])
           copy = message<QueuedEmailJob>(publish.mock.calls[0][0])
         }
 
@@ -1184,9 +1154,7 @@ describeSqlite('handleEmailBatch', () => {
               ]
             : []
         )
-        expect(
-          warn.mock.calls.map(([line]) => JSON.parse(line))
-        ).toContainEqual(
+        expect(warn.mock.calls.map(([line]) => JSON.parse(line))).toContainEqual(
           expect.objectContaining({
             message: deadLetters
               ? 'Queued email outcome unknown for a legacy claim'
@@ -1259,9 +1227,7 @@ describeSqlite('handleEmailBatch', () => {
         expect(send).not.toHaveBeenCalled()
         expect(deadLetter).toHaveBeenCalledTimes(deadLetters)
         if (deadLetters) {
-          expect(deadLetter.mock.calls[0][0]).not.toHaveProperty(
-            'claimSourceMessageIds'
-          )
+          expect(deadLetter.mock.calls[0][0]).not.toHaveProperty('claimSourceMessageIds')
         }
       } finally {
         warn.mockRestore()
@@ -1305,17 +1271,14 @@ describeSqlite('handleEmailBatch', () => {
         claimSourceMessageIds: [original.id, last.id],
       })
 
-      await db.db.none(
-        'update queued_email_deliveries set retry_at = null where id = $1',
-        [original.id]
-      )
+      await db.db.none('update queued_email_deliveries set retry_at = null where id = $1', [
+        original.id,
+      ])
       const settlement = message<QueuedEmailJob>(copy)
       await deliverOne(settlement, env)
       expect(settlement.acked).toBe(true)
       expect(deadLetter).toHaveBeenCalledTimes(1)
-      expect(deadLetter.mock.calls[0][0]).not.toHaveProperty(
-        'claimSourceMessageIds'
-      )
+      expect(deadLetter.mock.calls[0][0]).not.toHaveProperty('claimSourceMessageIds')
       expect(send).not.toHaveBeenCalled()
     } finally {
       warn.mockRestore()
@@ -1520,10 +1483,9 @@ describeSqlite('handleEmailBatch', () => {
         })
 
         // The native retry carries the original body, without settleOnly.
-        await db.db.none(
-          `update queued_email_deliveries set retry_at = $1 where id = 'held'`,
-          [holderStarts ? null : leaseEnds]
-        )
+        await db.db.none(`update queued_email_deliveries set retry_at = $1 where id = 'held'`, [
+          holderStarts ? null : leaseEnds,
+        ])
         clock.mockReturnValue(leaseEnds)
         await deliverOne(redeliver(last), env)
         expect(last.acked).toBe(true)
@@ -1578,10 +1540,9 @@ describeSqlite('handleEmailBatch', () => {
         ])
 
         if (holderStarts) {
-          await db.db.none(
-            'update queued_email_deliveries set retry_at = null where id = $1',
-            [last.id]
-          )
+          await db.db.none('update queued_email_deliveries set retry_at = null where id = $1', [
+            last.id,
+          ])
         }
         clock.mockReturnValue(leaseEnds)
         const copy = message(publish.mock.calls[0][0])
@@ -1633,10 +1594,9 @@ describeSqlite('handleEmailBatch', () => {
         if (staysHeld) {
           settlement.attempts = MAX_ORDINARY_EMAIL_ATTEMPTS - 1
         } else {
-          await db.db.none(
-            'update queued_email_deliveries set retry_at = null where id = $1',
-            [settlement.body.deliveryId]
-          )
+          await db.db.none('update queued_email_deliveries set retry_at = null where id = $1', [
+            settlement.body.deliveryId,
+          ])
           clock.mockReturnValue(leaseEnds)
         }
         await deliverOne(redeliver(settlement), env)
@@ -1677,10 +1637,7 @@ describeSqlite('handleEmailBatch', () => {
       expect(send).toHaveBeenCalledTimes(2)
 
       clock.mockReturnValue(now + 15 * DAY_MS)
-      await db.db.none(
-        'delete from queued_email_deliveries where expires_at <= $1',
-        [Date.now()]
-      )
+      await db.db.none('delete from queued_email_deliveries where expires_at <= $1', [Date.now()])
       await deliverOne(redeliver(replay), env)
       expect(send).toHaveBeenCalledTimes(2)
     } finally {
@@ -1699,8 +1656,7 @@ describeSqlite('handleEmailBatch', () => {
       expect(late.acked).toBe(false)
       expect(late.retried).toEqual({ delaySeconds: 3600 })
       expect(JSON.parse(error.mock.calls[0][0])).toMatchObject({
-        message:
-          'Queued email retries exhausted, but EMAIL_DEAD_LETTERS is not bound',
+        message: 'Queued email retries exhausted, but EMAIL_DEAD_LETTERS is not bound',
         deliveryId: late.id,
         attempt: 12,
       })
@@ -1823,15 +1779,11 @@ describeSqlite('handleEmailBatch', () => {
         ])
         for (const deferred of [digest, tail]) {
           expect(deferred.acked).toBe(publishSucceeds)
-          expect(deferred.retried).toEqual(
-            publishSucceeds ? undefined : { delaySeconds: 30 }
-          )
+          expect(deferred.retried).toEqual(publishSucceeds ? undefined : { delaySeconds: 30 })
         }
         const warnings = warn.mock.calls
           .map(([line]) => JSON.parse(line))
-          .filter(
-            ({ message }) => message === 'Could not republish unstarted emails'
-          )
+          .filter(({ message }) => message === 'Could not republish unstarted emails')
         expect(warnings).toEqual(
           publishSucceeds
             ? []
@@ -1875,9 +1827,7 @@ describeSqlite('handleEmailBatch', () => {
           MAX_ORDINARY_EMAIL_ATTEMPTS
         )
         const ordinary = message(job())
-        const messages = settlementFirst
-          ? [settles, ordinary]
-          : [ordinary, settles]
+        const messages = settlementFirst ? [settles, ordinary] : [ordinary, settles]
         await handle({ messages } as never, env, start + 70_000)
         expect(settles.acked).toBe(true)
         expect(settles.retried).toBeUndefined()
@@ -1926,11 +1876,7 @@ describeSqlite('handleEmailBatch', () => {
       // One with native retries left keeps its own message.
       const lastDelivery = settlement('waiting', MAX_ORDINARY_EMAIL_ATTEMPTS)
       const earlier = settlement('waiting', MAX_ORDINARY_EMAIL_ATTEMPTS - 1)
-      await handle(
-        { messages: [lastDelivery, earlier] } as never,
-        env,
-        start + 10_000
-      )
+      await handle({ messages: [lastDelivery, earlier] } as never, env, start + 10_000)
       expect(publish.mock.calls).toEqual([
         [{ ...lastDelivery.body, previousAttempts: 21 }, { delaySeconds: 30 }],
       ])
@@ -1977,9 +1923,7 @@ describeSqlite('handleEmailBatch', () => {
         )
         const uuid = crypto.randomUUID()
         const token =
-          owner === 'legacy'
-            ? uuid
-            : `${owner === 'original' ? original.id : 'another'}:${uuid}`
+          owner === 'legacy' ? uuid : `${owner === 'original' ? original.id : 'another'}:${uuid}`
         await db.db.none(
           `insert into queued_email_deliveries (id, claim_token, retry_at, expires_at)
            values ($1, $2, null, $3)`,
@@ -1996,8 +1940,7 @@ describeSqlite('handleEmailBatch', () => {
           expect(body).toEqual({
             ...original.body,
             deliveryId: original.id,
-            previousAttempts:
-              priorAttempts + (index + 1) * (MAX_ORDINARY_EMAIL_ATTEMPTS - 1),
+            previousAttempts: priorAttempts + (index + 1) * (MAX_ORDINARY_EMAIL_ATTEMPTS - 1),
             settleOnly: true,
             ...(priorAttempts < MAX_ORDINARY_EMAIL_ATTEMPTS
               ? { claimSourceMessageIds: [original.id] }
@@ -2016,8 +1959,7 @@ describeSqlite('handleEmailBatch', () => {
           const [settled] = deadLetter.mock.calls[0]
           expect(settled).toMatchObject({
             deliveryId: original.id,
-            previousAttempts:
-              priorAttempts + handoffs * (MAX_ORDINARY_EMAIL_ATTEMPTS - 1) + 1,
+            previousAttempts: priorAttempts + handoffs * (MAX_ORDINARY_EMAIL_ATTEMPTS - 1) + 1,
           })
           expect(settled.claimToken).toBeUndefined()
           expect(settled).not.toHaveProperty('settleOnly')
@@ -2056,22 +1998,12 @@ describeSqlite('handleEmailBatch', () => {
         const claim = crypto.randomUUID()
         await db.db.none(
           'insert into queued_email_deliveries (id, claim_token, retry_at, expires_at) values ($1, $2, null, $3)',
-          [
-            original.id,
-            modern ? original.id + ':' + claim : claim,
-            Date.now() + DAY_MS,
-          ]
+          [original.id, modern ? original.id + ':' + claim : claim, Date.now() + DAY_MS]
         )
-        await handle(
-          { messages: [legacySettlement] } as never,
-          env,
-          Date.now() + 10_000
-        )
+        await handle({ messages: [legacySettlement] } as never, env, Date.now() + 10_000)
         expect(legacySettlement.acked).toBe(true)
         const copy = message<QueuedEmailJob>(publish.mock.calls[0][0])
-        expect(copy.body.settlementSource).toEqual(
-          legacySettlement.body.settlementSource
-        )
+        expect(copy.body.settlementSource).toEqual(legacySettlement.body.settlementSource)
         await deliverOne(copy, env)
         expect(copy.acked).toBe(true)
         expect(deadLetter).toHaveBeenCalledTimes(deadLetters)
@@ -2088,10 +2020,7 @@ describeSqlite('handleEmailBatch', () => {
       const send = vi.fn()
       const publish = vi.fn().mockRejectedValue(new Error('Queue down'))
       const { env, deadLetter } = withDeadLetters(send, publish)
-      const original = message(
-        { ...job(), previousAttempts: 5 },
-        MAX_ORDINARY_EMAIL_ATTEMPTS
-      )
+      const original = message({ ...job(), previousAttempts: 5 }, MAX_ORDINARY_EMAIL_ATTEMPTS)
       await handle({ messages: [original] } as never, env, Date.now() + 10_000)
       expect(publish).toHaveBeenCalledTimes(1)
       expect(original.acked).toBe(false)
@@ -2124,9 +2053,7 @@ describeSqlite('handleEmailBatch', () => {
           firstQueuedAt: start,
           previousAttempts: MAX_ORDINARY_EMAIL_ATTEMPTS,
         })
-        const messages = settlementFirst
-          ? [settles, ordinary]
-          : [ordinary, settles]
+        const messages = settlementFirst ? [settles, ordinary] : [ordinary, settles]
         await handle({ messages } as never, env, start + 70_000)
         expect(publish.mock.calls).toEqual([
           [
@@ -2182,9 +2109,7 @@ describeSqlite('handleEmailBatch', () => {
       expect(publish).toHaveBeenCalledTimes(1)
       expect(send).toHaveBeenCalledTimes(1)
       expect(deadLetter).toHaveBeenCalledTimes(1)
-      expect(send.mock.invocationCallOrder[0]).toBeLessThan(
-        deadLetter.mock.invocationCallOrder[0]
-      )
+      expect(send.mock.invocationCallOrder[0]).toBeLessThan(deadLetter.mock.invocationCallOrder[0])
       expect(ordinary.acked).toBe(true)
       expect(settles.acked).toBe(true)
       expect(digest.acked).toBe(false)
@@ -2316,11 +2241,7 @@ describeSqlite('handleEmailBatch', () => {
     const first = message(job())
     const second = message(job({ to: 'bo@example.test' }))
     let outcome: unknown = 'pending'
-    const handling = handle(
-      { messages: [digest, first, second] } as never,
-      env,
-      deadlineAt
-    )
+    const handling = handle({ messages: [digest, first, second] } as never, env, deadlineAt)
       .then(
         () => 'resolved',
         (err: unknown) => err
@@ -2368,9 +2289,7 @@ describeSqlite('handleEmailBatch', () => {
       const textAtLimit = 'é'.repeat(63_950)
       // 127,950 bytes as JSON. V8 stores the array-index keys as numbers.
       const numericKeys = {
-        ...Object.fromEntries(
-          Array.from({ length: 6_200 }, (_, i) => [1_000_000_000 + i, 0])
-        ),
+        ...Object.fromEntries(Array.from({ length: 6_200 }, (_, i) => [1_000_000_000 + i, 0])),
         detail: 'a'.repeat(34_935) + 'Ā',
       }
       const fixtures: [unknown, string][] = [
@@ -2408,10 +2327,7 @@ describeSqlite('handleEmailBatch', () => {
         [{ ...job(), firstQueuedAt: 'yesterday' }, 'json'],
         [{ ...job(), previousAttempts: -1 }, 'json'],
         [{ ...job(), claimSourceMessageIds: ['valid', 42] }, 'json'],
-        [
-          { ...job(), claimSourceMessageIds: Array(1), previousAttempts: 1 },
-          'v8',
-        ],
+        [{ ...job(), claimSourceMessageIds: Array(1), previousAttempts: 1 }, 'v8'],
         [{ ...job(), to: undefined }, 'v8'],
         [{ ...job(), firstQueuedAt: new Date() }, 'v8'],
         [{ ...job(), template: 'a\uD800' }, 'v8'],
@@ -2438,14 +2354,11 @@ describeSqlite('handleEmailBatch', () => {
           { delaySeconds: 0, contentType },
         ])
       )
-      expect(malformed.every((m) => m.acked && m.retried === undefined)).toBe(
-        true
-      )
+      expect(malformed.every((m) => m.acked && m.retried === undefined)).toBe(true)
       const logged: string[] = error.mock.calls.map(([line]) => line)
       expect(logged.map((line) => JSON.parse(line))).toContainEqual(
         expect.objectContaining({
-          message:
-            'Unreadable queued email; sending it to the dead-letter queue',
+          message: 'Unreadable queued email; sending it to the dead-letter queue',
           messageId: malformed[0].id,
           bodyType: 'string',
         })
@@ -2474,12 +2387,10 @@ describeSqlite('handleEmailBatch', () => {
       try {
         const { env, deadLetter } = withDeadLetters(vi.fn(), vi.fn())
         const malformed = message(body)
-        deadLetter
-          .mockRejectedValueOnce(sizeRejection)
-          .mockImplementationOnce(async () => {
-            expect(malformed.acked).toBe(false)
-            expect(malformed.retried).toBeUndefined()
-          })
+        deadLetter.mockRejectedValueOnce(sizeRejection).mockImplementationOnce(async () => {
+          expect(malformed.acked).toBe(false)
+          expect(malformed.retried).toBeUndefined()
+        })
 
         await handle(
           { messages: [malformed] } as never,
@@ -2520,9 +2431,7 @@ describeSqlite('handleEmailBatch', () => {
     const bytes =
       contentType === 'v8'
         ? serialize(payload).byteLength
-        : Buffer.byteLength(
-            contentType === 'json' ? JSON.stringify(payload) : String(payload)
-          )
+        : Buffer.byteLength(contentType === 'json' ? JSON.stringify(payload) : String(payload))
     if (bytes + metadataBytes > 128_000) throw sizeRejection
   }
 
@@ -2585,9 +2494,7 @@ describeSqlite('handleEmailBatch', () => {
           sent.map((contentType) => [body, { delaySeconds: 0, contentType }])
         )
         expect(malformed.acked).toBe(fits)
-        expect(malformed.retried).toEqual(
-          fits ? undefined : { delaySeconds: 30 }
-        )
+        expect(malformed.retried).toEqual(fits ? undefined : { delaySeconds: 30 })
       } finally {
         warn.mockRestore()
         error.mockRestore()
@@ -2618,9 +2525,7 @@ describeSqlite('handleEmailBatch', () => {
           Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
         )
 
-        expect(deadLetter.mock.calls).toEqual([
-          [body, { delaySeconds: 0, contentType: first }],
-        ])
+        expect(deadLetter.mock.calls).toEqual([[body, { delaySeconds: 0, contentType: first }]])
         expect(malformed.acked).toBe(false)
         expect(malformed.retried).toEqual({ delaySeconds: 30 })
       } finally {
@@ -2638,39 +2543,32 @@ describeSqlite('handleEmailBatch', () => {
     ['Timed out publishing to the email queue', false, undefined],
     ['Batch size out of bounds (10205)', false, 10205],
     ['Internal error (102040)', false, 102040],
-  ])(
-    'treats %j as a size rejection: %s',
-    async (errorMessage, isSizeRejection, queueError) => {
-      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-      try {
-        const { env, deadLetter } = withDeadLetters(vi.fn(), vi.fn())
-        const malformed = message('é'.repeat(64_000))
-        deadLetter
-          .mockRejectedValueOnce(new Error(errorMessage))
-          .mockResolvedValueOnce(undefined)
+  ])('treats %j as a size rejection: %s', async (errorMessage, isSizeRejection, queueError) => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const { env, deadLetter } = withDeadLetters(vi.fn(), vi.fn())
+      const malformed = message('é'.repeat(64_000))
+      deadLetter.mockRejectedValueOnce(new Error(errorMessage)).mockResolvedValueOnce(undefined)
 
-        await handle(
-          { messages: [malformed] } as never,
-          env,
-          Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
-        )
+      await handle(
+        { messages: [malformed] } as never,
+        env,
+        Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
+      )
 
-        expect(deadLetter).toHaveBeenCalledTimes(isSizeRejection ? 2 : 1)
-        expect(malformed.acked).toBe(isSizeRejection)
-        expect(malformed.retried).toEqual(
-          isSizeRejection ? undefined : { delaySeconds: 30 }
-        )
-        // The code Cloudflare sent, never the error's message.
-        const [line] = warn.mock.calls.map(([line]) => JSON.parse(line))
-        expect(line.queueError).toBe(queueError)
-        expect(JSON.stringify(line)).not.toContain(errorMessage.trim())
-      } finally {
-        warn.mockRestore()
-        error.mockRestore()
-      }
+      expect(deadLetter).toHaveBeenCalledTimes(isSizeRejection ? 2 : 1)
+      expect(malformed.acked).toBe(isSizeRejection)
+      expect(malformed.retried).toEqual(isSizeRejection ? undefined : { delaySeconds: 30 })
+      // The code Cloudflare sent, never the error's message.
+      const [line] = warn.mock.calls.map(([line]) => JSON.parse(line))
+      expect(line.queueError).toBe(queueError)
+      expect(JSON.stringify(line)).not.toContain(errorMessage.trim())
+    } finally {
+      warn.mockRestore()
+      error.mockRestore()
     }
-  )
+  })
 
   it('uses a native retry when both encodings are rejected', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -2709,13 +2607,7 @@ describeSqlite('handleEmailBatch', () => {
       const error = vi.spyOn(console, 'error').mockImplementation(() => {})
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       vi.useFakeTimers({
-        toFake: [
-          'setTimeout',
-          'clearTimeout',
-          'setInterval',
-          'clearInterval',
-          'Date',
-        ],
+        toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
       })
       try {
         const { env, deadLetter } = withDeadLetters(vi.fn(), vi.fn())
@@ -2768,22 +2660,14 @@ describeSqlite('handleEmailBatch', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       if (mode === 'times out')
         vi.useFakeTimers({
-          toFake: [
-            'setTimeout',
-            'clearTimeout',
-            'setInterval',
-            'clearInterval',
-            'Date',
-          ],
+          toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
         })
       try {
         const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
         const { env, deadLetter } = withDeadLetters(send, vi.fn())
         if (mode === 'missing') env.EMAIL_DEAD_LETTERS = undefined
-        if (mode === 'rejects')
-          deadLetter.mockRejectedValue(new Error('Unavailable'))
-        if (mode === 'times out')
-          deadLetter.mockReturnValue(new Promise<never>(() => {}))
+        if (mode === 'rejects') deadLetter.mockRejectedValue(new Error('Unavailable'))
+        if (mode === 'times out') deadLetter.mockReturnValue(new Promise<never>(() => {}))
         const malformed = message(body)
         const ordinary = message(job())
         const running = handle(
@@ -2805,13 +2689,10 @@ describeSqlite('handleEmailBatch', () => {
         expect(db.calls).toHaveLength(2)
         if (mode !== 'missing') {
           // A timed-out send may still have published.
-          expect(
-            warn.mock.calls.map(([line]) => JSON.parse(line))
-          ).toContainEqual(
+          expect(warn.mock.calls.map(([line]) => JSON.parse(line))).toContainEqual(
             expect.objectContaining({
               message: 'Could not dead-letter an unreadable queued email',
-              error:
-                mode === 'times out' ? 'QueuePublishTimeoutError' : 'Error',
+              error: mode === 'times out' ? 'QueuePublishTimeoutError' : 'Error',
             })
           )
         }
@@ -2826,10 +2707,7 @@ describeSqlite('handleEmailBatch', () => {
 
 describe('the email queue', () => {
   it('gives the consumer one attempt for each delivery the queue makes', () => {
-    const config = readFileSync(
-      join(__dirname, '../../../../wrangler.jsonc'),
-      'utf8'
-    )
+    const config = readFileSync(join(__dirname, '../../../../wrangler.jsonc'), 'utf8')
     const maxRetries = /"max_retries":\s*(\d+)/.exec(config)?.[1]
     expect(Number(maxRetries) + 1).toBe(MAX_ORDINARY_EMAIL_ATTEMPTS)
   })

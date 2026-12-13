@@ -14,9 +14,7 @@ type AnchorProps = NonNullable<PopoverPanelProps['anchor']>
 export function CustomizeableDropdown(props: {
   menuWidth?: string
   buttonContent: React.ReactNode | ((open: boolean) => React.ReactNode)
-  dropdownMenuContent:
-    | React.ReactNode
-    | ((close: () => void) => React.ReactNode)
+  dropdownMenuContent: React.ReactNode | ((close: () => void) => React.ReactNode)
   anchor?: AnchorProps
   buttonClass?: string
   className?: string
@@ -48,9 +46,7 @@ export function CustomizeableDropdown(props: {
             }}
             disabled={buttonDisabled}
           >
-            {typeof buttonContent === 'function'
-              ? buttonContent(open)
-              : buttonContent}
+            {typeof buttonContent === 'function' ? buttonContent(open) : buttonContent}
           </PopoverButton>
 
           <AnimationOrNothing show={open} animate={!withinOverflowContainer}>

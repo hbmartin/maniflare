@@ -1,4 +1,4 @@
-import { MAX_CPMM_PROB, MIN_CPMM_PROB } from 'common/contract'
+import { MAX_CPMM_PROB, MIN_CPMM_PROB } from './cpmm-market'
 import { Dictionary, first, groupBy, mapValues, sum, sumBy } from 'lodash'
 import { Answer, answerP } from './answer'
 import { Bet, LimitBet, maker } from './bet'
@@ -24,22 +24,17 @@ export type ArbitrageBetArray = ReturnType<typeof combineBetsOnSameAnswers>
 // re-derives p from the pool after every step, which can leave it a few ulps off;
 // a trade never changes an answer's p, so the answer's is the exact one (0.5 on
 // cpmm-multi-1, which keeps these sums bit-for-bit what they were before p).
-const probAfterFill = (r: {
-  cpmmState: { pool: { [outcome: string]: number } }
-  answer: Answer
-}) => getCpmmProbability(r.cpmmState.pool, answerP(r.answer))
+const probAfterFill = (r: { cpmmState: { pool: { [outcome: string]: number } }; answer: Answer }) =>
+  getCpmmProbability(r.cpmmState.pool, answerP(r.answer))
 // Whether any answer prices at a p other than 0.5, as cpmm-multi-2 answers do.
-const hasGeneralP = (answers: Answer[]) =>
-  answers.some((a) => !floatingEqual(answerP(a), 0.5))
+const hasGeneralP = (answers: Answer[]) => answers.some((a) => !floatingEqual(answerP(a), 0.5))
 
 // Whether an amount the arbitrage worked out is zero but for rounding.
 // cpmm-multi-1 allows Ṁ0.001, as it always has. At a general p an answer can
 // move a long way on less than that, so cpmm-multi-2 allows only the rounding
 // error of the amounts it came from (`scale`).
 const isArbitrageZero = (amount: number, scale: number, generalP: boolean) =>
-  generalP
-    ? Math.abs(amount) <= 1e-12 * scale
-    : floatingArbitrageEqual(amount, 0)
+  generalP ? Math.abs(amount) <= 1e-12 * scale : floatingArbitrageEqual(amount, 0)
 
 // Bounds for the share searches below, where `comparator` is positive once
 // `shares` is past the solution. cpmm-multi-1 bounds them by pricing every share
@@ -62,9 +57,7 @@ const shareSearchBounds = (
   for (let i = 0; i < 1100; i++) {
     const comparison = comparator(max)
     if (isNaN(comparison))
-      throw new Error(
-        BINARY_SEARCH_NAN_ERROR + ' at ' + JSON.stringify({ min, max, i })
-      )
+      throw new Error(BINARY_SEARCH_NAN_ERROR + ' at ' + JSON.stringify({ min, max, i }))
     if (comparison > 0) break
     min = max
     max *= 2
@@ -98,12 +91,8 @@ export const cpmmMultiTradeMissesSumToOne = (
   const sumOf = (poolOf: (a: Answer) => { [outcome: string]: number }) =>
     sumBy(unresolved, (a) => getCpmmProbability(poolOf(a), answerP(a)))
   const before = sumOf((a) => ({ YES: a.poolYes, NO: a.poolNo }))
-  const after = sumOf(
-    (a) => poolsAfter[a.id] ?? { YES: a.poolYes, NO: a.poolNo }
-  )
-  return (
-    Math.abs(after - 1) > Math.max(SUM_TO_ONE_REFUSAL, Math.abs(before - 1))
-  )
+  const after = sumOf((a) => poolsAfter[a.id] ?? { YES: a.poolYes, NO: a.poolNo })
+  return Math.abs(after - 1) > Math.max(SUM_TO_ONE_REFUSAL, Math.abs(before - 1))
 }
 
 // The pools a trade written as several bet results leaves, by answer id, in
@@ -122,8 +111,7 @@ export const poolsAfterResults = (
 ) => {
   const pools: { [answerId: string]: { [outcome: string]: number } } = {}
   for (const { newBet, newPool, otherBetResults } of results) {
-    for (const { answer, cpmmState } of otherBetResults ?? [])
-      pools[answer.id] = cpmmState.pool
+    for (const { answer, cpmmState } of otherBetResults ?? []) pools[answer.id] = cpmmState.pool
     if (newBet.answerId && newPool) pools[newBet.answerId] = newPool
   }
   return pools
@@ -154,43 +142,20 @@ const buyToPrice = (
   }
   const before = getCpmmProbability(state.pool, p)
   if (outcome === 'YES' ? !(target > before) : !(target < before))
-    return computeFills(
-      state,
-      outcome,
-      0,
-      undefined,
-      unfilledBets,
-      balanceByUserId
-    )
+    return computeFills(state, outcome, 0, undefined, unfilledBets, balanceByUserId)
   if (outcome === 'YES' ? target < MIN_CPMM_PROB : target > MAX_CPMM_PROB) {
     const cost = calculateCpmmAmountToProbIncludingFees(state, target, outcome)
     if (!(cost <= budget)) return undefined
-    return computeFills(
-      state,
-      outcome,
-      cost,
-      undefined,
-      unfilledBets,
-      balanceByUserId
-    )
+    return computeFills(state, outcome, cost, undefined, unfilledBets, balanceByUserId)
   }
-  const fills = computeFills(
-    state,
-    outcome,
-    cap,
-    target,
-    unfilledBets,
-    balanceByUserId
-  )
+  const fills = computeFills(state, outcome, cap, target, unfilledBets, balanceByUserId)
   if (!(sumBy(fills.takers, 'amount') <= budget)) return undefined
   // The pool lands on the target to about 1e-10 of it (its updated side is a
   // difference of much larger ones); one that stops well short of it, as a
   // pool too degenerate to fill does, doesn't count.
   const after = getCpmmProbability(fills.cpmmState.pool, p)
   const reached =
-    outcome === 'YES'
-      ? after >= target * (1 - 1e-9)
-      : 1 - after >= (1 - target) * (1 - 1e-9)
+    outcome === 'YES' ? after >= target * (1 - 1e-9) : 1 - after >= (1 - target) * (1 - 1e-9)
   return reached ? fills : undefined
 }
 
@@ -218,12 +183,7 @@ const priceLedArbitrage = <T>(
     }
     return -1
   }
-  const { min, max } = shareSearchBounds(
-    answers,
-    betAmount,
-    betAmount,
-    comparator
-  )
+  const { min, max } = shareSearchBounds(answers, betAmount, betAmount, comparator)
   // Down to adjacent floats: a leg priced by a sliver of its pool can make the
   // last few halvings worth a noticeable part of the bet.
   binarySearch(min, max, comparator, 200)
@@ -263,12 +223,7 @@ const splitSaleExactly = (
   let best = { own, others: total - own }
   let error = Math.abs(sumErrorAt(own, total - own))
   if (error <= SUM_TO_ONE_TOLERANCE) return best
-  const ownSearched = binarySearch(
-    0,
-    total,
-    (own) => sumErrorAt(own, total - own),
-    200
-  )
+  const ownSearched = binarySearch(0, total, (own) => sumErrorAt(own, total - own), 200)
   const othersSearched = binarySearch(
     0,
     total,
@@ -288,11 +243,7 @@ const splitSaleExactly = (
   return best
 }
 
-const noFillsReturn = (
-  outcome: string,
-  answer: Answer,
-  collectedFees: Fees
-) => ({
+const noFillsReturn = (outcome: string, answer: Answer, collectedFees: Fees) => ({
   newBetResult: {
     outcome,
     answer,
@@ -322,8 +273,8 @@ export function calculateCpmmMultiArbitrageBet(
     initialLimitProb !== undefined
       ? initialLimitProb
       : outcome === 'YES'
-      ? MAX_CPMM_PROB
-      : MIN_CPMM_PROB
+        ? MAX_CPMM_PROB
+        : MIN_CPMM_PROB
   if (
     (answerToBuy.prob < MIN_CPMM_PROB && outcome === 'NO') ||
     (answerToBuy.prob > MAX_CPMM_PROB && outcome === 'YES') ||
@@ -418,7 +369,7 @@ export function calculateCpmmMultiArbitrageYesBets(
   return result
 }
 
-export type PreliminaryBetResults = ReturnType<typeof computeFills> & {
+type PreliminaryBetResults = ReturnType<typeof computeFills> & {
   answer: Answer
   // iteration index within a multi-buy cycle; 0 is paid with user's amount,
   // >0 iterations are funded by arbitrage extraMana and should be free for the taker.
@@ -456,9 +407,7 @@ const applyMakersToWorkingState = (
   if (ordersToCancel.length) {
     const cancelIds = new Set(ordersToCancel.map((b) => b.id))
     for (const [answerId, arr] of Object.entries(workingUnfilledBetsByAnswer)) {
-      workingUnfilledBetsByAnswer[answerId] = arr.filter(
-        (b) => !cancelIds.has(b.id)
-      )
+      workingUnfilledBetsByAnswer[answerId] = arr.filter((b) => !cancelIds.has(b.id))
     }
   }
 }
@@ -548,9 +497,7 @@ function calculateCpmmMultiArbitrageBetsYes(
   const noBetResultsOnBoughtAnswer = combineBetsOnSameAnswers(
     noBetResults,
     'NO',
-    updatedAnswers.filter((r) =>
-      initialAnswersToBuy.map((a) => a.id).includes(r.id)
-    ),
+    updatedAnswers.filter((r) => initialAnswersToBuy.map((a) => a.id).includes(r.id)),
     collectedFees
   )
   const extraFeesPerBoughtAnswer = Object.fromEntries(
@@ -560,9 +507,7 @@ function calculateCpmmMultiArbitrageBetsYes(
   const newBetResults = combineBetsOnSameAnswers(
     yesBetResults,
     'YES',
-    updatedAnswers.filter((a) =>
-      initialAnswersToBuy.map((an) => an.id).includes(a.id)
-    ),
+    updatedAnswers.filter((a) => initialAnswersToBuy.map((an) => an.id).includes(a.id)),
     collectedFees,
     true,
     extraFeesPerBoughtAnswer
@@ -571,9 +516,7 @@ function calculateCpmmMultiArbitrageBetsYes(
   const otherBetResults = combineBetsOnSameAnswers(
     noBetResults,
     'NO',
-    updatedAnswers.filter(
-      (r) => !initialAnswersToBuy.map((a) => a.id).includes(r.id)
-    ),
+    updatedAnswers.filter((r) => !initialAnswersToBuy.map((a) => a.id).includes(r.id)),
     collectedFees
   )
 
@@ -641,10 +584,7 @@ function calculateCpmmMultiArbitrageBetsYesV2(
   // Sum prob == 1. Returns undefined when g is infeasible (basket alone already sums >= 1).
   const evalG = (g: number) => {
     // Fresh working snapshots so each g-probe is independent (no maker capacity bleed across probes).
-    const workingUnfilledBetsByAnswer = mapValues(
-      unfilledBetsByAnswer,
-      (bets) => [...bets]
-    )
+    const workingUnfilledBetsByAnswer = mapValues(unfilledBetsByAnswer, (bets) => [...bets])
     const workingBalanceByUserId = { ...balanceByUserId }
 
     // --- basket: buy g YES shares in each basket answer (single rising sweep, limit-aware) ---
@@ -795,10 +735,12 @@ function calculateCpmmMultiArbitrageBetsYesV2(
   if (!solved) {
     // Reachable e.g. when the basket is ALL answers (m = n: every g is infeasible, target <= 0).
     // Typed so new-bet.ts maps it to a 503 instead of leaking a 500 stack to the API caller.
-    throw new CpmmMulti2InvariantError(
-      'Invariant failed in cpmm-multi-2 YES basket solve',
-      { g, betAmount, n, m }
-    )
+    throw new CpmmMulti2InvariantError('Invariant failed in cpmm-multi-2 YES basket solve', {
+      g,
+      betAmount,
+      n,
+      m,
+    })
   }
   const { yesBetResults, noBetResults, eta } = solved
 
@@ -865,13 +807,7 @@ function calculateCpmmMultiArbitrageBetsYesV2(
   // Always-on post-hoc verification (cost is one pass over the result vs. the 20-40 evalG
   // probes to produce it). Throws CpmmMulti2InvariantError; new-bet.ts maps it to a retryable
   // 503, so a wrong solve fails the bet instead of committing a mis-priced fill.
-  verifyCpmmMulti2BetResult(
-    betAmount,
-    newBetResults,
-    otherBetResults,
-    updatedAnswers,
-    unfilledBets
-  )
+  verifyCpmmMulti2BetResult(betAmount, newBetResults, otherBetResults, updatedAnswers, unfilledBets)
 
   return { newBetResults, otherBetResults, updatedAnswers }
 }
@@ -944,10 +880,7 @@ export const verifyCpmmMulti2BetResult = (
   unfilledBets: LimitBet[]
 ) => {
   const fail = (check: string, details: unknown): never => {
-    throw new CpmmMulti2InvariantError(
-      `cpmm-multi-2 solve verification failed: ${check}`,
-      details
-    )
+    throw new CpmmMulti2InvariantError(`cpmm-multi-2 solve verification failed: ${check}`, details)
   }
 
   // (a) Cost conservation. The taker's whole spend lives on the basket YES legs: each other-
@@ -961,10 +894,7 @@ export const verifyCpmmMulti2BetResult = (
     newBetResults.flatMap((r) => r.takers),
     'amount'
   )
-  const costTol = Math.max(
-    V2_VERIFY_COST_EPS_ABS,
-    V2_VERIFY_COST_EPS * betAmount
-  )
+  const costTol = Math.max(V2_VERIFY_COST_EPS_ABS, V2_VERIFY_COST_EPS * betAmount)
   if (Math.abs(spend - betAmount) > costTol) {
     fail('taker spend != betAmount (wrong g?)', { spend, betAmount })
   }
@@ -1010,17 +940,13 @@ export const verifyCpmmMulti2BetResult = (
   // left unfilled on the book when the solve started. Each answer's book is touched by exactly
   // one leg in v2, but group by order id anyway so the check doesn't depend on that.
   const bookById = new Map(unfilledBets.map((b) => [b.id, b]))
-  const allMakers = [...newBetResults, ...otherBetResults].flatMap(
-    (r) => r.makers
-  )
+  const allMakers = [...newBetResults, ...otherBetResults].flatMap((r) => r.makers)
   for (const m of allMakers) {
-    const price =
-      m.bet.outcome === 'YES' ? m.bet.limitProb : 1 - m.bet.limitProb
+    const price = m.bet.outcome === 'YES' ? m.bet.limitProb : 1 - m.bet.limitProb
     if (
       m.shares < -V2_VERIFY_MAKER_EPS ||
       m.amount < -V2_VERIFY_MAKER_EPS ||
-      Math.abs(m.amount - m.shares * price) >
-        V2_VERIFY_MAKER_EPS * Math.max(1, m.amount)
+      Math.abs(m.amount - m.shares * price) > V2_VERIFY_MAKER_EPS * Math.max(1, m.amount)
     ) {
       fail('maker fill not priced at its limitProb / negative fill', {
         orderId: m.bet.id,
@@ -1030,9 +956,7 @@ export const verifyCpmmMulti2BetResult = (
       })
     }
   }
-  for (const [orderId, fills] of Object.entries(
-    groupBy(allMakers, (m) => m.bet.id)
-  )) {
+  for (const [orderId, fills] of Object.entries(groupBy(allMakers, (m) => m.bet.id))) {
     const order = bookById.get(orderId) ?? fills[0].bet
     const remaining = order.orderAmount - order.amount
     const filled = sumBy(fills, 'amount')
@@ -1055,7 +979,7 @@ export const verifyCpmmMulti2BetResult = (
   }
 }
 
-export const getBetResultsAndUpdatedAnswers = (
+const getBetResultsAndUpdatedAnswers = (
   answersToBuy: Answer[],
   yesAmounts: number[],
   updatedAnswers: Answer[],
@@ -1067,10 +991,7 @@ export const getBetResultsAndUpdatedAnswers = (
   accountForMakersInSearch = false
 ) => {
   // Working maps that will be updated as we simulate each leg to avoid reusing capacity.
-  const workingUnfilledBetsByAnswer = groupBy(
-    unfilledBets,
-    (bet) => bet.answerId
-  )
+  const workingUnfilledBetsByAnswer = groupBy(unfilledBets, (bet) => bet.answerId)
   const workingBalanceByUserId = { ...balanceByUserId }
 
   const yesBetResultsAndUpdatedAnswers = answersToBuy.map((answerToBuy, i) => {
@@ -1110,15 +1031,11 @@ export const getBetResultsAndUpdatedAnswers = (
     return { yesBetResult, newAnswerState }
   })
   const yesBets = yesBetResultsAndUpdatedAnswers.map((r) => r.yesBetResult)
-  const newAnswerStates = yesBetResultsAndUpdatedAnswers.map(
-    (r) => r.newAnswerState
-  )
+  const newAnswerStates = yesBetResultsAndUpdatedAnswers.map((r) => r.newAnswerState)
   const noBuyResults = buyNoSharesUntilAnswersSumToOne(
     updatedAnswers.map(
       (answer) =>
-        newAnswerStates.find(
-          (newAnswerState) => newAnswerState.id === answer.id
-        ) ?? answer
+        newAnswerStates.find((newAnswerState) => newAnswerState.id === answer.id) ?? answer
     ),
     // Flatten current working snapshot so NO legs see already-used capacity
     Object.values(workingUnfilledBetsByAnswer).flat(),
@@ -1160,7 +1077,7 @@ export const getBetResultsAndUpdatedAnswers = (
   }
 }
 
-export const combineBetsOnSameAnswers = (
+const combineBetsOnSameAnswers = (
   bets: PreliminaryBetResults[],
   outcome: 'YES' | 'NO',
   updatedAnswers: Answer[],
@@ -1174,10 +1091,7 @@ export const combineBetsOnSameAnswers = (
     const { poolYes, poolNo } = answer
     const bet = betsForAnswer[0]
     const extraFees = extraFeesPerAnswer?.[answer.id] ?? noFees
-    const totalFees = betsForAnswer.reduce(
-      (acc, b) => addObjects(acc, b.totalFees),
-      extraFees
-    )
+    const totalFees = betsForAnswer.reduce((acc, b) => addObjects(acc, b.totalFees), extraFees)
     // Make extra taker fills beyond the user's paid iteration free by zeroing their amounts and fees,
     // while still summing shares so probabilities update correctly.
     const takers = betsForAnswer.flatMap((r) => r.takers)
@@ -1260,12 +1174,7 @@ function calculateCpmmMultiArbitrageBetYes(
       affordable = noShares
     return diff
   }
-  const { min, max } = shareSearchBounds(
-    answers,
-    betAmount,
-    maxNoShares,
-    comparator
-  )
+  const { min, max } = shareSearchBounds(answers, betAmount, maxNoShares, comparator)
   let noShares = binarySearch(min, max, comparator)
 
   const buyNoShares = (noShares: number) =>
@@ -1341,9 +1250,7 @@ function calculateCpmmMultiArbitrageBetYes(
       newPools,
       newStates.map((r) => getCpmmProbability(r.cpmmState.pool, r.cpmmState.p)),
       'prob total',
-      sumBy(newStates, (r) =>
-        getCpmmProbability(r.cpmmState.pool, r.cpmmState.p)
-      ),
+      sumBy(newStates, (r) => getCpmmProbability(r.cpmmState.pool, r.cpmmState.p)),
       'pool shares',
       newPools.map((pool) => `${pool.YES}, ${pool.NO}`),
       'no shares',
@@ -1371,10 +1278,7 @@ const buyNoSharesInOtherAnswersThenYesInAnswer = (
   priceLed = false
 ) => {
   const otherAnswers = answers.filter((a) => a.id !== answerToBuy.id)
-  const workingUnfilledBetsByAnswer = mapValues(
-    unfilledBetsByAnswer,
-    (bets) => [...bets]
-  )
+  const workingUnfilledBetsByAnswer = mapValues(unfilledBetsByAnswer, (bets) => [...bets])
   const workingBalanceByUserId = { ...balanceByUserId }
   // Each leg is priced against what the earlier legs left the makers: a maker
   // short of balance across two legs fills less of the second, and the pool
@@ -1525,20 +1429,11 @@ function calculateCpmmMultiArbitrageBetNo(
     const { yesBetResults, noBetResult } = result
     const newStates = [...yesBetResults, noBetResult]
     const diff = sumBy(newStates, probAfterFill) - 1
-    if (
-      diff <= 0 &&
-      yesShares > affordable &&
-      sumBy(noBetResult.takers, 'amount') <= betAmount
-    )
+    if (diff <= 0 && yesShares > affordable && sumBy(noBetResult.takers, 'amount') <= betAmount)
       affordable = yesShares
     return diff
   }
-  const { min, max } = shareSearchBounds(
-    answers,
-    betAmount,
-    maxYesShares,
-    comparator
-  )
+  const { min, max } = shareSearchBounds(answers, betAmount, maxYesShares, comparator)
   let yesShares = binarySearch(min, max, comparator)
 
   const buyYesShares = (yesShares: number) =>
@@ -1610,9 +1505,7 @@ function calculateCpmmMultiArbitrageBetNo(
       newPools,
       newStates.map((r) => getCpmmProbability(r.cpmmState.pool, r.cpmmState.p)),
       'prob total',
-      sumBy(newStates, (r) =>
-        getCpmmProbability(r.cpmmState.pool, r.cpmmState.p)
-      ),
+      sumBy(newStates, (r) => getCpmmProbability(r.cpmmState.pool, r.cpmmState.p)),
       'pool shares',
       newPools.map((pool) => `${pool.YES}, ${pool.NO}`),
       'yes shares',
@@ -1640,10 +1533,7 @@ const buyYesSharesInOtherAnswersThenNoInAnswer = (
   priceLed = false
 ) => {
   const otherAnswers = answers.filter((a) => a.id !== answerToBuy.id)
-  const workingUnfilledBetsByAnswer = mapValues(
-    unfilledBetsByAnswer,
-    (bets) => [...bets]
-  )
+  const workingUnfilledBetsByAnswer = mapValues(unfilledBetsByAnswer, (bets) => [...bets])
   const workingBalanceByUserId = { ...balanceByUserId }
   // As in buyNoSharesInOtherAnswersThenYesInAnswer: price each leg against
   // what the earlier legs left the makers, so it buys the yesShares redeemed.
@@ -1703,13 +1593,7 @@ const buyYesSharesInOtherAnswersThenNoInAnswer = (
     )
     if (!pricedFills) return undefined
   } else {
-    if (
-      isArbitrageZero(
-        noBetAmount,
-        Math.max(betAmount, totalYesAmount),
-        hasGeneralP(answers)
-      )
-    ) {
+    if (isArbitrageZero(noBetAmount, Math.max(betAmount, totalYesAmount), hasGeneralP(answers))) {
       noBetAmount = 0
     }
     if (noBetAmount < 0) {
@@ -1782,10 +1666,7 @@ export const buyNoSharesUntilAnswersSumToOne = (
     const probSum = sumBy(result.noBetResults, probAfterFill)
     if (probSum < 1) break
     maxNoShares *= 10
-    if (
-      accountForMakersInSearch &&
-      (!Number.isFinite(probSum) || !Number.isFinite(maxNoShares))
-    )
+    if (accountForMakersInSearch && (!Number.isFinite(probSum) || !Number.isFinite(maxNoShares)))
       throw new MultiSellPricingError('Could not bracket the NO correction')
   } while (true)
 
@@ -1902,9 +1783,7 @@ export function calculateCpmmMultiArbitrageSellNo(
 
   const { id, poolYes, poolNo } = answerToSell
   const pool = { YES: poolYes, NO: poolNo }
-  const answersWithoutAnswerToSell = answers.filter(
-    (a) => a.id !== answerToSell.id
-  )
+  const answersWithoutAnswerToSell = answers.filter((a) => a.id !== answerToSell.id)
 
   // Strategy: We have noShares, and need that many yes shares to complete the sell.
   // We buy some yes shares in the answer directly, and the rest is from converting No shares of all the other answers.
@@ -1918,16 +1797,15 @@ export function calculateCpmmMultiArbitrageSellNo(
       unfilledBetsByAnswer[id] ?? [],
       balanceByUserId
     )
-    const noAmounts = answersWithoutAnswerToSell.map(
-      ({ id, poolYes, poolNo, p = 0.5 }) =>
-        calculateAmountToBuySharesFixedP(
-          { pool: { YES: poolYes, NO: poolNo }, p, collectedFees },
-          noSharesInOtherAnswers,
-          'NO',
-          unfilledBetsByAnswer[id] ?? [],
-          balanceByUserId,
-          true
-        )
+    const noAmounts = answersWithoutAnswerToSell.map(({ id, poolYes, poolNo, p = 0.5 }) =>
+      calculateAmountToBuySharesFixedP(
+        { pool: { YES: poolYes, NO: poolNo }, p, collectedFees },
+        noSharesInOtherAnswers,
+        'NO',
+        unfilledBetsByAnswer[id] ?? [],
+        balanceByUserId,
+        true
+      )
     )
 
     const yesResult = {
@@ -1966,9 +1844,7 @@ export function calculateCpmmMultiArbitrageSellNo(
   const searched = binarySearch(0, noShares, (yesShares) =>
     sumErrorAt(yesShares, noShares - yesShares)
   )
-  const { own: yesShares, others: noSharesInOtherAnswers } = hasGeneralP(
-    answers
-  )
+  const { own: yesShares, others: noSharesInOtherAnswers } = hasGeneralP(answers)
     ? splitSaleExactly(noShares, searched, sumErrorAt)
     : { own: searched, others: noShares - searched }
   const yesAmount = calculateAmountToBuySharesFixedP(
@@ -1978,16 +1854,15 @@ export function calculateCpmmMultiArbitrageSellNo(
     unfilledBetsByAnswer[id] ?? [],
     balanceByUserId
   )
-  const noAmounts = answersWithoutAnswerToSell.map(
-    ({ id, poolYes, poolNo, p = 0.5 }) =>
-      calculateAmountToBuySharesFixedP(
-        { pool: { YES: poolYes, NO: poolNo }, p, collectedFees },
-        noSharesInOtherAnswers,
-        'NO',
-        unfilledBetsByAnswer[id] ?? [],
-        balanceByUserId,
-        true
-      )
+  const noAmounts = answersWithoutAnswerToSell.map(({ id, poolYes, poolNo, p = 0.5 }) =>
+    calculateAmountToBuySharesFixedP(
+      { pool: { YES: poolYes, NO: poolNo }, p, collectedFees },
+      noSharesInOtherAnswers,
+      'NO',
+      unfilledBetsByAnswer[id] ?? [],
+      balanceByUserId,
+      true
+    )
   )
   const yesBetResult = computeFills(
     { pool, p: answerP(answerToSell), collectedFees },
@@ -2033,10 +1908,7 @@ export function calculateCpmmMultiArbitrageSellNo(
   const arbitrageFee =
     noSharesInOtherAnswers === 0
       ? 0
-      : getTakerFee(
-          noSharesInOtherAnswers,
-          netNoAmount / noSharesInOtherAnswers
-        )
+      : getTakerFee(noSharesInOtherAnswers, netNoAmount / noSharesInOtherAnswers)
   const arbitrageFees = getFeesSplit(arbitrageFee)
   yesBetResult.takers.push({
     matchedBetId: null,
@@ -2076,9 +1948,7 @@ export function calculateCpmmMultiArbitrageSellNo(
       newPools,
       newStates.map((r) => getCpmmProbability(r.cpmmState.pool, r.cpmmState.p)),
       'prob total',
-      sumBy(newStates, (r) =>
-        getCpmmProbability(r.cpmmState.pool, r.cpmmState.p)
-      ),
+      sumBy(newStates, (r) => getCpmmProbability(r.cpmmState.pool, r.cpmmState.p)),
       'pool shares',
       newPools.map((pool) => `${pool.YES}, ${pool.NO}`),
       'no shares',
@@ -2107,9 +1977,7 @@ export function calculateCpmmMultiArbitrageSellYes(
 
   const { id, poolYes, poolNo } = answerToSell
   const pool = { YES: poolYes, NO: poolNo }
-  const answersWithoutAnswerToSell = answers.filter(
-    (a) => a.id !== answerToSell.id
-  )
+  const answersWithoutAnswerToSell = answers.filter((a) => a.id !== answerToSell.id)
 
   const sumErrorAt = (noShares: number, yesSharesInOtherAnswers: number) => {
     const noAmount = calculateAmountToBuySharesFixedP(
@@ -2119,16 +1987,15 @@ export function calculateCpmmMultiArbitrageSellYes(
       unfilledBetsByAnswer[id] ?? [],
       balanceByUserId
     )
-    const yesAmounts = answersWithoutAnswerToSell.map(
-      ({ id, poolYes, poolNo, p = 0.5 }) =>
-        calculateAmountToBuySharesFixedP(
-          { pool: { YES: poolYes, NO: poolNo }, p, collectedFees },
-          yesSharesInOtherAnswers,
-          'YES',
-          unfilledBetsByAnswer[id] ?? [],
-          balanceByUserId,
-          true
-        )
+    const yesAmounts = answersWithoutAnswerToSell.map(({ id, poolYes, poolNo, p = 0.5 }) =>
+      calculateAmountToBuySharesFixedP(
+        { pool: { YES: poolYes, NO: poolNo }, p, collectedFees },
+        yesSharesInOtherAnswers,
+        'YES',
+        unfilledBetsByAnswer[id] ?? [],
+        balanceByUserId,
+        true
+      )
     )
 
     const noResult = {
@@ -2167,9 +2034,7 @@ export function calculateCpmmMultiArbitrageSellYes(
   const searched = binarySearch(0, yesShares, (noShares) =>
     sumErrorAt(noShares, yesShares - noShares)
   )
-  const { own: noShares, others: yesSharesInOtherAnswers } = hasGeneralP(
-    answers
-  )
+  const { own: noShares, others: yesSharesInOtherAnswers } = hasGeneralP(answers)
     ? splitSaleExactly(yesShares, searched, sumErrorAt)
     : { own: searched, others: yesShares - searched }
   const noAmount = calculateAmountToBuySharesFixedP(
@@ -2179,16 +2044,15 @@ export function calculateCpmmMultiArbitrageSellYes(
     unfilledBetsByAnswer[id] ?? [],
     balanceByUserId
   )
-  const yesAmounts = answersWithoutAnswerToSell.map(
-    ({ id, poolYes, poolNo, p = 0.5 }) =>
-      calculateAmountToBuySharesFixedP(
-        { pool: { YES: poolYes, NO: poolNo }, p, collectedFees },
-        yesSharesInOtherAnswers,
-        'YES',
-        unfilledBetsByAnswer[id] ?? [],
-        balanceByUserId,
-        true
-      )
+  const yesAmounts = answersWithoutAnswerToSell.map(({ id, poolYes, poolNo, p = 0.5 }) =>
+    calculateAmountToBuySharesFixedP(
+      { pool: { YES: poolYes, NO: poolNo }, p, collectedFees },
+      yesSharesInOtherAnswers,
+      'YES',
+      unfilledBetsByAnswer[id] ?? [],
+      balanceByUserId,
+      true
+    )
   )
   const noBetResult = computeFills(
     { pool, p: answerP(answerToSell), collectedFees },
@@ -2233,10 +2097,7 @@ export function calculateCpmmMultiArbitrageSellYes(
   const arbitrageFee =
     yesSharesInOtherAnswers === 0
       ? 0
-      : getTakerFee(
-          yesSharesInOtherAnswers,
-          totalYesAmount / yesSharesInOtherAnswers
-        )
+      : getTakerFee(yesSharesInOtherAnswers, totalYesAmount / yesSharesInOtherAnswers)
   const arbitrageFees = getFeesSplit(arbitrageFee)
   noBetResult.takers.push({
     matchedBetId: null,
@@ -2276,9 +2137,7 @@ export function calculateCpmmMultiArbitrageSellYes(
       newPools,
       newStates.map((r) => getCpmmProbability(r.cpmmState.pool, r.cpmmState.p)),
       'prob total',
-      sumBy(newStates, (r) =>
-        getCpmmProbability(r.cpmmState.pool, r.cpmmState.p)
-      ),
+      sumBy(newStates, (r) => getCpmmProbability(r.cpmmState.pool, r.cpmmState.p)),
       'pool shares',
       newPools.map((pool) => `${pool.YES}, ${pool.NO}`),
       'no shares',
@@ -2307,9 +2166,7 @@ export const calculateCpmmMultiArbitrageSellYesEqually = (
   // filled is smaller (or gone) in the next, and its maker poorer.
   let workingUnfilledBetsByAnswer = groupBy(unfilledBets, (bet) => bet.answerId)
   let workingBalanceByUserId = { ...balanceByUserId }
-  const allAnswersToSell = initialAnswers.filter(
-    (a) => userBetsByAnswerIdToSell[a.id]?.length
-  )
+  const allAnswersToSell = initialAnswers.filter((a) => userBetsByAnswerIdToSell[a.id]?.length)
   const sharesByAnswerId = mapValues(userBetsByAnswerIdToSell, (bets) =>
     sumBy(bets, (b) => b.shares)
   )
@@ -2319,9 +2176,7 @@ export const calculateCpmmMultiArbitrageSellYesEqually = (
   let updatedAnswers = initialAnswers
   let sharesToSell = minShares
   while (sharesToSell > 0) {
-    const answersToSellNow = allAnswersToSell.filter(
-      (a) => sharesByAnswerId[a.id] >= sharesToSell
-    )
+    const answersToSellNow = allAnswersToSell.filter((a) => sharesByAnswerId[a.id] >= sharesToSell)
     const answerIdsToSellNow = allAnswersToSell
       .filter((a) => sharesByAnswerId[a.id] >= sharesToSell)
       .map((a) => a.id)
@@ -2392,12 +2247,7 @@ export const calculateCpmmMultiArbitrageSellYesEqually = (
       // The sale pays for sharesToSell full sets, so each leg must buy that
       // many shares, and the NO legs it drops below must have filled no order.
       for (const yesBet of yesBets) {
-        assertMultiSellShares(
-          yesBet,
-          sumBy(yesBet.takers, 'shares'),
-          sharesToSell,
-          'YES'
-        )
+        assertMultiSellShares(yesBet, sumBy(yesBet.takers, 'shares'), sharesToSell, 'YES')
       }
       const droppedFill = noBuyResults.noBetResults.find(
         (r) =>
@@ -2430,18 +2280,14 @@ export const calculateCpmmMultiArbitrageSellYesEqually = (
         // TODO: after adding limit orders, we need to keep track of the matchedBetIds in the redemption bets we're throwing away
         .filter((betResult) => answerIdsToSellNow.includes(betResult.answer.id))
         .map((betResult) => {
-          const answer = updatedAnswers.find(
-            (a) => a.id === betResult.answer.id
-          )!
+          const answer = updatedAnswers.find((a) => a.id === betResult.answer.id)!
           const { poolYes, poolNo } = answer
           return {
             ...betResult,
             takers: [
               {
                 matchedBetId: null,
-                amount:
-                  -(sharesToSell - totalYesAmount + extraMana) /
-                  answerIdsToSellNow.length,
+                amount: -(sharesToSell - totalYesAmount + extraMana) / answerIdsToSellNow.length,
                 shares: -sharesToSell,
                 timestamp: first(betResult.takers)?.timestamp ?? Date.now(),
                 isSale: true,
@@ -2470,9 +2316,7 @@ export const calculateCpmmMultiArbitrageSellYesEqually = (
     for (const answerIdToSell of answerIdsToSellNow) {
       sharesByAnswerId[answerIdToSell] -= sharesToSell
     }
-    const answersToSellRemaining = Object.values(sharesByAnswerId).filter(
-      (shares) => shares > 0
-    )
+    const answersToSellRemaining = Object.values(sharesByAnswerId).filter((shares) => shares > 0)
     if (answersToSellRemaining.length === 0) break
     sharesToSell = Math.min(...answersToSellRemaining)
   }
@@ -2480,9 +2324,7 @@ export const calculateCpmmMultiArbitrageSellYesEqually = (
   const newBetResults = combineBetsOnSameAnswers(
     saleBetResults,
     'YES',
-    updatedAnswers.filter((a) =>
-      allAnswersToSell.map((an) => an.id).includes(a.id)
-    ),
+    updatedAnswers.filter((a) => allAnswersToSell.map((an) => an.id).includes(a.id)),
     collectedFees
   )
   // Every sold answer must pay the seller: a sale that costs them was
@@ -2494,9 +2336,7 @@ export const calculateCpmmMultiArbitrageSellYesEqually = (
     return !Number.isFinite(amount) || amount >= 0
   })
   if (unpaidLeg)
-    throw new MultiSellPricingError(
-      `The sale leg in ${unpaidLeg.answer.id} has no proceeds`
-    )
+    throw new MultiSellPricingError(`The sale leg in ${unpaidLeg.answer.id} has no proceeds`)
 
   // An answer sold in one round can be a complementary YES buy in the next.
   const oppositeAnswerIds = new Set(oppositeBuyResults.map((r) => r.answer.id))
@@ -2508,13 +2348,9 @@ export const calculateCpmmMultiArbitrageSellYesEqually = (
   )
   assertMultiSellPools(
     initialAnswers,
-    Object.fromEntries(
-      updatedAnswers.map((a) => [a.id, { YES: a.poolYes, NO: a.poolNo }])
-    )
+    Object.fromEntries(updatedAnswers.map((a) => [a.id, { YES: a.poolYes, NO: a.poolNo }]))
   )
-  const totalFee = sumAllFees(
-    newBetResults.concat(otherBetResults).map((r) => r.totalFees)
-  )
+  const totalFee = sumAllFees(newBetResults.concat(otherBetResults).map((r) => r.totalFees))
 
   return { newBetResults, otherBetResults, updatedAnswers, totalFee }
 }
@@ -2537,15 +2373,11 @@ export function assertMultiSellPools(
 ) {
   if (
     Object.values(pools).some((pool) =>
-      [pool.YES, pool.NO].some(
-        (shares) => !Number.isFinite(shares) || shares <= 0
-      )
+      [pool.YES, pool.NO].some((shares) => !Number.isFinite(shares) || shares <= 0)
     ) ||
     cpmmMultiTradeMissesSumToOne(answers, pools)
   )
-    throw new MultiSellPricingError(
-      'Final answer pools do not support the sale'
-    )
+    throw new MultiSellPricingError('Final answer pools do not support the sale')
 }
 
 export const getSellAllRedemptionPreliminaryBets = (
@@ -2581,6 +2413,75 @@ export const getSellAllRedemptionPreliminaryBets = (
   })
 }
 
-export function floatingArbitrageEqual(a: number, b: number, epsilon = 0.001) {
+function floatingArbitrageEqual(a: number, b: number, epsilon = 0.001) {
   return Math.abs(a - b) < epsilon
+}
+
+export function calculateCpmmMultiSumsToOneSale(
+  answers: Answer[],
+  answerToSell: Answer,
+  shares: number,
+  outcome: 'YES' | 'NO',
+  limitProb: number | undefined,
+  unfilledBets: LimitBet[],
+  balanceByUserId: { [userId: string]: number },
+  collectedFees: Fees
+) {
+  // Snap floating-point dust (e.g. -4.44e-16) to an exact zero no-op so it
+  // can't invert the arbitrage binary search into NaN. Zero must stay legal:
+  // the sell panel previews with 0 shares while its input is empty.
+  if (floatingEqual(shares, 0)) {
+    shares = 0
+  } else if (shares < 0) {
+    throw new Error('Cannot sell non-positive shares')
+  }
+
+  const { newBetResult, otherBetResults } =
+    outcome === 'YES'
+      ? calculateCpmmMultiArbitrageSellYes(
+          answers,
+          answerToSell,
+          shares,
+          limitProb,
+          unfilledBets,
+          balanceByUserId,
+          collectedFees
+        )
+      : calculateCpmmMultiArbitrageSellNo(
+          answers,
+          answerToSell,
+          shares,
+          limitProb,
+          unfilledBets,
+          balanceByUserId,
+          collectedFees
+        )
+
+  const buyAmount = sumBy(newBetResult.takers, (taker) => taker.amount)
+  // Transform buys of opposite outcome into sells.
+  const saleTakers = newBetResult.takers.map((taker) => ({
+    ...taker,
+    // You bought opposite shares, which combine with existing shares, removing them.
+    shares: -taker.shares,
+    // Opposite shares combine with shares you are selling for Ṁ of shares.
+    // You paid taker.amount for the opposite shares.
+    // Take the negative because this is money you gain.
+    amount: -(taker.shares - taker.amount),
+    isSale: true,
+  }))
+
+  const saleValue = -sumBy(saleTakers, (taker) => taker.amount)
+
+  const transformedNewBetResult = {
+    ...newBetResult,
+    takers: saleTakers,
+    outcome,
+  }
+
+  return {
+    saleValue,
+    buyAmount,
+    newBetResult: transformedNewBetResult,
+    otherBetResults,
+  }
 }
