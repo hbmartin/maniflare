@@ -1,10 +1,11 @@
 import 'web/lib/util/test-dom'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { act } from 'react'
+import { act, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import {
+  pendingCallbacks,
   useBatchedGetter,
   type BatchQueryParams,
 } from 'client-common/hooks/use-batched-getter'
@@ -55,4 +56,47 @@ test('batches, answers and caches a User-dependent query per User', async () => 
   assert.equal(seen.alice.at(-1), true)
   assert.equal(seen.bob.at(-1), false)
   act(() => root.unmount())
+})
+
+test('a previous account response cannot write into the new account cache at commit', () => {
+  const handlers = { 'contract-metrics': () => new Promise<string[]>(() => {}) }
+  const market = 'account-switch-market'
+  let deliverOldResponse: (() => void) | undefined
+  const seen: { held: boolean; loaded: boolean }[] = []
+  function HasMetric({ userId }: { userId: string }) {
+    const [held, , loaded] = useBatchedGetter(
+      handlers,
+      'contract-metrics',
+      market,
+      false,
+      true,
+      userId
+    )
+    useLayoutEffect(() => {
+      if (userId !== 'switch-old') {
+        // The setter now points at the new key, before passive cleanup.
+        deliverOldResponse?.()
+        deliverOldResponse = undefined
+        seen.push({ held, loaded })
+      }
+    })
+    return null
+  }
+
+  const root = createRoot(document.createElement('div'))
+  try {
+    act(() => root.render(<HasMetric userId="switch-old" />))
+    const callbacks = [...pendingCallbacks.entries()].find(([key]) =>
+      key.includes(market)
+    )?.[1]
+    assert.ok(callbacks?.length)
+    const [receive] = callbacks
+    deliverOldResponse = () => receive(true)
+    act(() => root.render(<HasMetric userId="switch-new" />))
+    act(() => root.render(<HasMetric key="remount" userId="switch-new" />))
+    assert.ok(seen.length >= 2)
+    assert.ok(seen.every(({ held, loaded }) => !held && !loaded))
+  } finally {
+    act(() => root.unmount())
+  }
 })
