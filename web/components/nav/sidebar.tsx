@@ -1,15 +1,12 @@
-import { LoginIcon, CogIcon, UserAddIcon, SearchIcon, SparklesIcon } from '@heroicons/react/outline'
 import clsx from 'clsx'
 import { usePathname } from 'next/navigation'
-import { IoCompassOutline } from 'react-icons/io5'
+import type { ReactNode } from 'react'
 
 import { buildArray } from 'common/util/array'
-import { CreateQuestionButton } from 'web/components/buttons/create-question-button'
-import { NotificationsIcon } from 'web/components/notifications-icon'
 import { ThemeSelect } from 'web/components/widgets/theme-select'
 import { useUser } from 'web/hooks/use-user'
 import { goToSignIn } from 'web/lib/auth/client'
-import TrophyIcon from 'web/lib/icons/trophy-icon.svg'
+import { CreateBetLink } from './create-bet-link'
 import { ManifoldLogo } from './manifold-logo'
 import { ProfileSummary } from './profile-summary'
 import { NavItem, SidebarItem } from './sidebar-item'
@@ -18,20 +15,20 @@ export default function Sidebar(props: {
   className?: string
   isMobile?: boolean
   showInvites: boolean
+  headerAction?: ReactNode
 }) {
-  const { className, isMobile, showInvites } = props
+  const { className, isMobile, showInvites, headerAction } = props
   const currentPage = usePathname() ?? undefined
   const user = useUser()
 
   const navOptions = isMobile ? getMobileNav(!!user, showInvites) : getDesktopNav(user, showInvites)
 
-  const createMarketButton = user && !user.isBannedFromPosting && (
-    <CreateQuestionButton key="create-market-button" className={'mt-4 w-full'} />
-  )
-
   return (
     <nav aria-label="Sidebar" className={clsx('flex h-screen flex-col', className)}>
-      <ManifoldLogo className="pb-3 pt-6" />
+      <div className="flex items-center justify-between">
+        <ManifoldLogo className="min-w-0 pb-3 pt-6" />
+        {headerAction}
+      </div>
 
       {user && !isMobile && <ProfileSummary user={user} className="mb-3" />}
 
@@ -41,7 +38,11 @@ export default function Sidebar(props: {
             <SidebarItem item={item} currentPage={currentPage} />
           </li>
         ))}
-        {createMarketButton && <li>{createMarketButton}</li>}
+        {!isMobile && user && !user.isBannedFromPosting && (
+          <li className="mt-4">
+            <CreateBetLink />
+          </li>
+        )}
       </ul>
       {!isMobile && user === null && (
         <ul className="m-0 mb-6 mt-auto flex list-none flex-col gap-1 p-0">
@@ -57,54 +58,55 @@ export default function Sidebar(props: {
   )
 }
 
+const homeNavItem: NavItem = {
+  name: 'Home',
+  trackingEventName: 'Browse',
+  href: '/home',
+  icon: 'home',
+}
+
 const invitesNavItem: NavItem = {
   name: 'Invites',
   href: '/me/invitations',
   exact: true,
-  icon: UserAddIcon,
+  icon: 'envelope-closed',
 }
 
 const accountNavItem: NavItem = {
   name: 'Account',
   href: '/me/account',
   exact: true,
-  icon: CogIcon,
+  icon: 'gear',
 }
+
+const leaguesNavItem: NavItem = { name: 'Leagues', href: '/leagues', icon: 'star' }
 
 const getDesktopNav = (user: ReturnType<typeof useUser>, showInvites: boolean) => {
   if (user)
     return buildArray<NavItem>(
-      { name: 'Browse', href: '/home', icon: SearchIcon },
-      {
-        name: 'Notifications',
-        href: `/notifications`,
-        icon: NotificationsIcon,
-      },
-      { name: 'Leagues', href: '/leagues', icon: TrophyIcon },
+      homeNavItem,
+      { name: 'Notifications', href: '/notifications', icon: 'bell' },
+      leaguesNavItem,
       showInvites && invitesNavItem,
       accountNavItem
     )
 
   return buildArray<NavItem>(
-    { name: 'Browse', href: '/home', icon: SearchIcon },
-    user === null && {
-      name: 'Predictle',
-      href: '/predictle',
-      icon: SparklesIcon,
-    }
+    homeNavItem,
+    user === null && { name: 'Predictle', href: '/predictle', icon: 'target' }
   )
 }
 
 const getMobileNav = (loggedIn: boolean, showInvites: boolean) =>
   buildArray<NavItem>(
-    { name: 'Leagues', href: '/leagues', icon: TrophyIcon },
-    { name: 'Explore', href: '/explore', icon: IoCompassOutline },
+    leaguesNavItem,
+    { name: 'Explore', href: '/explore', icon: 'globe' },
     showInvites && invitesNavItem,
     loggedIn && accountNavItem
   )
 
 const signInNavItem: NavItem = {
   name: 'Sign in',
-  icon: LoginIcon,
+  icon: 'enter',
   onClick: () => goToSignIn(),
 }

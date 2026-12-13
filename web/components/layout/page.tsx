@@ -12,6 +12,7 @@ import { ConfettiOnDemand } from '../confetti-on-demand'
 import { Footer } from '../footer'
 import { BanBanner } from '../moderation/ban-banner'
 import { BottomNavBar } from '../nav/bottom-nav-bar'
+import { MobileMoreMenu } from '../nav/mobile-more-menu'
 import Sidebar from '../nav/sidebar'
 import { UnseenNotificationsProvider } from '../notifications-icon'
 import { Col } from './col'
@@ -21,6 +22,7 @@ export function Page(props: {
   trackPageProps?: Record<string, any>
   className?: string
   children?: ReactNode
+  renderContent?: (mobileMenu: ReactNode) => ReactNode
   hideSidebar?: boolean
   hideBottomBar?: boolean
   hideFooter?: boolean
@@ -35,6 +37,7 @@ export function Page(props: {
     trackPageView,
     trackPageProps,
     children,
+    renderContent,
     className,
     hideSidebar,
     hideBottomBar,
@@ -101,7 +104,9 @@ export function Page(props: {
         >
           {banner}
           {user && <BanBanner bans={bans} />}
-          {children}
+          {renderContent
+            ? renderContent(user && !hideBottomBar && <MobileMoreMenu showInvites={showInvites} />)
+            : children}
           {!props.hideFooter && <Footer />}
         </main>
         {rightSidebar && (
@@ -110,7 +115,7 @@ export function Page(props: {
           </aside>
         )}
       </Col>
-      {!hideBottomBar && <BottomNavBar showInvites={showInvites} />}
+      {!hideBottomBar && <BottomNavBar />}
     </UnseenNotificationsProvider>
   )
 }

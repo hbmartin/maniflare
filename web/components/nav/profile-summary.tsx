@@ -2,9 +2,10 @@ import clsx from 'clsx'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { User } from 'common/user'
-import { trackCallback } from 'web/lib/service/analytics'
+import { track } from 'web/lib/service/analytics'
 import { Avatar } from '../widgets/avatar'
 import { TokenNumber } from '../widgets/token-number'
+import { playNavAnimation, ProfileNavIcon } from './nav-icons'
 
 export function ProfileSummary(props: { user: User; className?: string }) {
   const { user, className } = props
@@ -13,7 +14,10 @@ export function ProfileSummary(props: { user: User; className?: string }) {
   return (
     <Link
       href={url}
-      onClick={trackCallback('sidebar: profile')}
+      onClick={(event) => {
+        playNavAnimation(event)
+        void track('sidebar: profile')
+      }}
       className={clsx(
         'text-ink-700 hover:bg-primary-100 hover:text-ink-900 group flex w-full shrink-0 flex-row items-center truncate rounded-md py-3',
         className,
@@ -21,7 +25,13 @@ export function ProfileSummary(props: { user: User; className?: string }) {
       )}
     >
       <div className="w-2 shrink" />
-      <Avatar avatarUrl={user.avatarUrl} username={user.username} noLink size="md" />
+      <Avatar
+        avatarUrl={user.avatarUrl}
+        username={user.username}
+        noLink
+        size="md"
+        fallbackIcon={ProfileNavIcon}
+      />
       <div className="mr-1 w-2 shrink-[2]" />
       <div className="shrink-0 grow">
         <div className="text-sm">{user.name}</div>

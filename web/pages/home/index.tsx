@@ -20,13 +20,22 @@ export default function Home({ auth }: HomePageProps) {
     )
 
   return (
-    <Page trackPageView={'home'} className="min-w-0 lg:px-4">
-      <SEO title={`Home`} description={`Browse all questions`} url={`/home`} />
-      <DowntimeBanner />
-      <DailyStats className="w-full px-3 pb-1 pt-2 lg:px-0" user={user} showBalance />
-      <HomeQuestions>
-        <BrowsePageContent />
-      </HomeQuestions>
-    </Page>
+    <Page
+      trackPageView="home"
+      className="min-w-0 lg:px-4"
+      renderContent={(mobileMenu) => (
+        <>
+          <SEO title="Home" description="Browse all questions" url="/home" />
+          <DowntimeBanner />
+          <div className="flex items-start gap-1 pr-2 lg:pr-0">
+            <DailyStats className="min-w-0 flex-1 px-3 pb-1 pt-2 lg:px-0" user={user} showBalance />
+            <div className="mt-2 lg:hidden">{mobileMenu}</div>
+          </div>
+          <HomeQuestions>
+            <BrowsePageContent />
+          </HomeQuestions>
+        </>
+      )}
+    />
   )
 }

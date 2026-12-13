@@ -1,16 +1,12 @@
 'use client'
-// import { BellIcon } from '@heroicons/react/outline'
 import {
   NOTIFICATIONS_PER_PAGE,
   useGroupedUnseenNotifications,
 } from 'client-common/hooks/use-notifications'
 import { usePathname } from 'next/navigation'
 import { createContext, type ReactNode, useContext, useEffect } from 'react'
-import {
-  IoNotificationsOutline as BellIcon,
-  IoNotifications as BellIconSolid,
-} from 'react-icons/io5'
 import { Row } from 'web/components/layout/row'
+import { NavIcon } from 'web/components/nav/nav-icons'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useIsAuthorized, usePrivateUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
@@ -20,11 +16,10 @@ import { api } from 'web/lib/api/api'
 // Undefined outside one: an icon there counts for itself.
 const UnseenCountContext = createContext<number | undefined>(undefined)
 
-export function NotificationsIcon(props: { className?: string; solid?: boolean }) {
+export function NotificationsIcon(props: { className?: string }) {
   const privateUser = usePrivateUser()
   const sharedCount = useContext(UnseenCountContext)
-  const { className, solid } = props
-  const Icon = solid ? BellIconSolid : BellIcon
+  const { className } = props
   return (
     <Row className="relative justify-center">
       {privateUser &&
@@ -33,7 +28,7 @@ export function NotificationsIcon(props: { className?: string; solid?: boolean }
         ) : (
           <UnseenBubble count={sharedCount} />
         ))}
-      <Icon className={className} />
+      <NavIcon name="bell" className={className} />
     </Row>
   )
 }

@@ -1,0 +1,284 @@
+/* SVG Animated Icons keyframes, triggered by activation of the enclosing control. */
+.icon {
+  overflow: visible;
+}
+
+.icon * {
+  transform-box: fill-box;
+}
+
+.icon[data-nav-icon='avatar'] .head {
+  transform-origin: center;
+}
+
+.icon[data-nav-icon='bell'] .bell,
+.icon[data-nav-icon='bell'] .clapper {
+  transform-box: view-box;
+  transform-origin: 7.5px 2.5px;
+}
+
+.icon[data-nav-icon='cross-2'] .cross {
+  transform-box: view-box;
+  transform-origin: 7.5px 7.5px;
+}
+
+.icon[data-nav-icon='enter'] .arrow {
+  transform-origin: center;
+}
+
+.icon[data-nav-icon='envelope-closed'] .envelope {
+  transform-box: view-box;
+  transform-origin: 7.5px 7.5px;
+}
+
+.icon[data-nav-icon='external-link'] .arrow {
+  transform-origin: center;
+}
+
+.icon[data-nav-icon='gear'] .gear {
+  transform-box: view-box;
+  transform-origin: 7.5px 7.5px;
+}
+
+.icon[data-nav-icon='globe'] .globe {
+  transform-box: view-box;
+  transform-origin: 7.5px 7.5px;
+}
+
+.icon[data-nav-icon='hamburger-menu'] .line {
+  transform-origin: center;
+}
+
+.icon[data-nav-icon='home'] .roof {
+  transform-origin: center;
+}
+
+.icon[data-nav-icon='plus-circled'] .plus {
+  transform-box: view-box;
+  transform-origin: 7.5px 7.5px;
+}
+
+.icon[data-nav-icon='star'] .star {
+  transform-origin: center;
+}
+
+.icon[data-nav-icon='target'] .ring-inner,
+.icon[data-nav-icon='target'] .ring-mid,
+.icon[data-nav-icon='target'] .ring-outer {
+  transform-box: view-box;
+  transform-origin: 7.5px 7.5px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global([data-nav-playing]) .icon[data-nav-icon='avatar'] .head {
+    animation: ai-avatar-motion-1 700ms ease-in-out;
+  }
+
+  :global([data-nav-playing]) .icon[data-nav-icon='bell'] .bell,
+  :global([data-nav-playing]) .icon[data-nav-icon='bell'] .clapper {
+    animation: ai-bell-motion-1 700ms ease-in-out;
+  }
+
+  :global([data-nav-playing]) .icon[data-nav-icon='cross-2'] .cross {
+    animation: ai-cross-2-spin 700ms ease-in-out;
+  }
+
+  :global([data-nav-playing]) .icon[data-nav-icon='enter'] .arrow {
+    animation: ai-enter-motion 700ms ease-in-out;
+  }
+
+  :global([data-nav-playing]) .icon[data-nav-icon='envelope-closed'] .envelope {
+    animation: ai-envelope-closed-motion 700ms ease-in-out;
+  }
+
+  :global([data-nav-playing]) .icon[data-nav-icon='external-link'] .arrow {
+    animation: ai-external-link-motion 700ms ease-in-out;
+  }
+
+  :global([data-nav-playing]) .icon[data-nav-icon='gear'] .gear {
+    animation: ai-gear-spin 700ms ease-in-out;
+  }
+
+  :global([data-nav-playing]) .icon[data-nav-icon='globe'] .globe {
+    animation: ai-globe-spin 700ms ease-in-out;
+  }
+
+  :global([data-nav-playing]) .icon[data-nav-icon='hamburger-menu'] .line-1 {
+    animation: ai-hamburger-menu-top 700ms ease-in-out;
+  }
+
+  :global([data-nav-playing]) .icon[data-nav-icon='hamburger-menu'] .line-3 {
+    animation: ai-hamburger-menu-bottom 700ms ease-in-out;
+  }
+
+  :global([data-nav-playing]) .icon[data-nav-icon='home'] .roof {
+    animation: ai-home-lift 700ms ease-in-out;
+  }
+
+  :global([data-nav-playing]) .icon[data-nav-icon='plus-circled'] .plus {
+    animation: ai-plus-circled-spin 700ms ease-in-out;
+  }
+
+  :global([data-nav-playing]) .icon[data-nav-icon='star'] .star {
+    animation: ai-star-twinkle 700ms ease-in-out;
+  }
+
+  :global([data-nav-playing]) .icon[data-nav-icon='target'] .ring-inner {
+    animation: ai-target-pulse 700ms ease-in-out;
+  }
+
+  :global([data-nav-playing]) .icon[data-nav-icon='target'] .ring-mid {
+    animation: ai-target-pulse 700ms ease-in-out 120ms;
+  }
+
+  :global([data-nav-playing]) .icon[data-nav-icon='target'] .ring-outer {
+    animation: ai-target-pulse 700ms ease-in-out 240ms;
+  }
+
+  @keyframes ai-avatar-motion-1 {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-0.75px);
+    }
+  }
+
+  @keyframes ai-bell-motion-1 {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    25% {
+      transform: rotate(-12deg);
+    }
+    75% {
+      transform: rotate(12deg);
+    }
+  }
+
+  @keyframes ai-cross-2-spin {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    50% {
+      transform: rotate(90deg);
+    }
+  }
+
+  @keyframes ai-enter-motion {
+    0%,
+    50%,
+    100% {
+      transform: translateX(0);
+    }
+    25%,
+    75% {
+      transform: translateX(1.5px);
+    }
+  }
+
+  @keyframes ai-envelope-closed-motion {
+    0%,
+    100% {
+      transform: rotate(0);
+    }
+    25% {
+      transform: rotate(-4deg);
+    }
+    75% {
+      transform: rotate(4deg);
+    }
+  }
+
+  @keyframes ai-external-link-motion {
+    0%,
+    50%,
+    100% {
+      transform: translate(0, 0);
+    }
+    25%,
+    75% {
+      transform: translate(1.25px, -1.25px);
+    }
+  }
+
+  @keyframes ai-gear-spin {
+    from {
+      transform: rotate(0);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes ai-globe-spin {
+    from {
+      transform: rotate(0);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes ai-hamburger-menu-top {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(1.5px);
+    }
+  }
+
+  @keyframes ai-hamburger-menu-bottom {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-1.5px);
+    }
+  }
+
+  @keyframes ai-home-lift {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-0.8px);
+    }
+  }
+
+  @keyframes ai-plus-circled-spin {
+    from {
+      transform: rotate(0);
+    }
+    to {
+      transform: rotate(90deg);
+    }
+  }
+
+  @keyframes ai-star-twinkle {
+    0%,
+    100% {
+      transform: rotate(0) scale(1);
+    }
+    50% {
+      transform: rotate(20deg) scale(1.15);
+    }
+  }
+
+  @keyframes ai-target-pulse {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.12);
+    }
+  }
+}
