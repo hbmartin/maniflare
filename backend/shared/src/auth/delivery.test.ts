@@ -514,7 +514,7 @@ describeSqlite('invitation delivery', () => {
     expect(send).toHaveBeenCalledTimes(1)
   })
 
-  it('names the inviter in the body, escaped, and never in the subject', async () => {
+  it('uses the current inviter username in both bodies on first send and resend', async () => {
     const { db, insert } = testDatabase()
     insert('users', {
       id: 'ann',
@@ -522,25 +522,38 @@ describeSqlite('invitation delivery', () => {
       username: 'ann',
       data: {},
     })
-    insert('invitations', {
-      id: 'invitation',
-      email: recipient,
-      starting_mana: 100,
-      invited_by_id: 'ann',
-    })
     const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
-
-    const sent = await sendInvitation(
+    const env = { EMAIL_FROM: sender, EMAIL: { send } } as unknown as Env
+    const token = crypto.randomUUID()
+    const first = await createInvitation(
       db,
-      { EMAIL_FROM: sender, EMAIL: { send } } as unknown as Env,
-      'invitation',
-      'https://example.test/sign-in'
+      'ann',
+      { email: 'new@example.test' },
+      { deliveryAttemptToken: token }
     )
-    expect(sent).not.toHaveProperty('inviterName')
-    const [message] = send.mock.calls[0]
-    expect(message.subject).not.toContain('Ann')
-    expect(message.html).toContain('Ann &lt;b&gt;Smith&lt;/b&gt; invited you')
-    expect(message.html).not.toContain('<b>Smith')
+    const sent = await sendNewInvitation(db, env, first, signInUrl, token)
+    expect(sent).not.toHaveProperty('inviterUsername')
+
+    await db.none("update users set username = 'ann_new' where id = 'ann'")
+    await sendInvitation(db, env, first.id, signInUrl)
+    for (const [index, username] of ['ann', 'ann_new'].entries()) {
+      const [message] = send.mock.calls[index]
+      expect(message.subject).toBe("You're invited to Maniflare")
+      expect(message.html).toContain(`@${username} invited you`)
+      expect(message.text).toContain(`@${username} invited you`)
+      expect(message.html).not.toContain('Smith')
+      expect(message.text).not.toContain('Smith')
+      expect(message.html).toContain(signInUrl + '#')
+    }
+    insert('invitations', {
+      id: 'bootstrap',
+      email: 'bootstrap@example.test',
+      starting_mana: 100,
+    })
+    await sendInvitation(db, env, 'bootstrap', signInUrl)
+    const [bootstrap] = send.mock.calls[2]
+    expect(bootstrap.html).toContain('invited to join Maniflare')
+    expect(bootstrap.text).toContain("You're invited to join Maniflare")
   })
 
   it('keeps the delivery hold when recording an accepted send fails', async () => {

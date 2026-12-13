@@ -398,14 +398,9 @@ export const PaymentsModal = (props: {
                     username={toUser.username}
                     size="sm"
                   />
-                  <Col className="gap-0.5">
-                    <span className="text-ink-900 font-medium">
-                      {toUser.name}
-                    </span>
-                    <span className="text-ink-500 text-xs">
-                      @{toUser.username}
-                    </span>
-                  </Col>
+                  <span className="text-ink-900 font-medium">
+                    @{toUser.username}
+                  </span>
                 </Row>
                 <button
                   onClick={() => {
@@ -422,7 +417,6 @@ export const PaymentsModal = (props: {
                 setSelectedUsers={setToUsers}
                 selectedUsers={toUsers}
                 ignoreUserIds={[fromUser.id]}
-                showUserUsername
               />
             )}
           </Col>

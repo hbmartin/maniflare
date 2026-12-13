@@ -164,24 +164,30 @@ export function AvatarNotificationIcon(props: {
   symbol: string | ReactNode
 }) {
   const { notification, symbol } = props
-  const { sourceUserName, sourceUserAvatarUrl, sourceUserUsername } =
-    notification
-  const href = `/${sourceUserUsername}`
+  const { sourceUserAvatarUrl, sourceUserUsername } = notification
+  const icon = (
+    <>
+      <Avatar
+        username={sourceUserUsername}
+        avatarUrl={sourceUserAvatarUrl}
+        size={NOTIFICATION_ICON_SIZE}
+        noLink
+      />
+      <div className="absolute -bottom-2 -right-1 text-lg">{symbol}</div>
+    </>
+  )
   return (
     <div className="relative">
-      <Link
-        href={href}
-        target={href.startsWith('http') ? '_blank' : undefined}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <Avatar
-          username={sourceUserName}
-          avatarUrl={sourceUserAvatarUrl}
-          size={NOTIFICATION_ICON_SIZE}
-          noLink={true}
-        />
-        <div className="absolute -bottom-2 -right-1 text-lg">{symbol}</div>
-      </Link>
+      {sourceUserUsername ? (
+        <Link
+          href={`/${sourceUserUsername}`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {icon}
+        </Link>
+      ) : (
+        icon
+      )}
     </div>
   )
 }

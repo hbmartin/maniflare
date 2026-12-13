@@ -18,7 +18,6 @@ export const getServerSideProps = onboardingPageProps
 export default function OnboardingPage() {
   const router = useRouter()
   const [username, setUsername] = useState('')
-  const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   // Joining and signing out each end by leaving the page, so only one runs.
   const [signingOut, setSigningOut] = useState(false)
@@ -32,10 +31,7 @@ export default function OnboardingPage() {
     setBusy(true)
     setError(undefined)
     try {
-      await api('createuser', {
-        username: trimmedUsername,
-        name: name.trim() || undefined,
-      })
+      await api('createuser', { username: trimmedUsername })
       finishOnboarding(router.query.next)
     } catch (err) {
       setError(errorMessage(err))
@@ -63,14 +59,6 @@ export default function OnboardingPage() {
               Use 1 to 25 letters, numbers or underscores. Your username is in
               your profile's link.
             </span>
-          </label>
-          <label className="text-ink-700 flex flex-col gap-1 text-sm">
-            Display name (optional)
-            <Input
-              maxLength={30}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
           </label>
           <SignInSubmitButton
             loading={busy}

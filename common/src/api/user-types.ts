@@ -3,6 +3,7 @@ import { User, type UserRole } from 'common/user'
 
 export type DisplayUser = {
   id: string
+  /** @deprecated Use username. */
   name: string
   username: string
   avatarUrl: string
@@ -22,6 +23,7 @@ export type FullUser = User & {
 export function toUserAPIResponse(user: User): FullUser {
   return {
     ...user,
+    name: user.username,
     url: instanceUrl(`/${user.username}`),
     isBot: user.isBot ?? false,
     isAdmin: user.role === 'admin',

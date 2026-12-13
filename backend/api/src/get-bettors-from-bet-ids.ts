@@ -17,14 +17,12 @@ export const getBettorsFromBetIds: APIHandler<
     bet_id: string
     user_id: string
     username: string
-    name: string
     avatar_url: string
   }>(
     `select 
       b.bet_id, 
       b.user_id,
-      u.username,
-      u.name
+      u.username
     from contract_bets b
     join users u on b.user_id = u.id
     where b.bet_id in ($1:list)`,
@@ -41,7 +39,7 @@ export const getBettorsFromBetIds: APIHandler<
     bettorsByBetId[row.bet_id] = {
       id: row.user_id,
       username: row.username,
-      name: row.name,
+      name: row.username,
     }
   }
 

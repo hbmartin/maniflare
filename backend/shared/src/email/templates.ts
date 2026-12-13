@@ -65,10 +65,13 @@ export const TEMPLATES = {
         `The link and the code work once, in the next ${minutes} minutes. If you didn't ask for them, you can ignore this email.`
       )}`,
 
-  invitation: ({ signInUrl, inviterName }, { instanceName, accentButton }) =>
+  invitation: (
+    { signInUrl, inviterUsername },
+    { instanceName, accentButton }
+  ) =>
     html`${para(
-      inviterName
-        ? `${inviterName} invited you to join ${instanceName}, a prediction market for its members.`
+      inviterUsername
+        ? `@${inviterUsername} invited you to join ${instanceName}, a prediction market for its members.`
         : `You're invited to join ${instanceName}, a prediction market for its members.`
     )}
     ${para(

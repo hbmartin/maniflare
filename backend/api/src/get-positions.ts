@@ -49,7 +49,8 @@ const getOrderedContractMetricRowsForContractId = async (
     throw new APIError(400, 'Cannot use both answerId and summaryOnly')
   }
   const sharedConditions = buildArray(
-    select('data, loan, margin_loan'),
+    select(`data, loan, margin_loan,
+      (select username from users where id = user_contract_metrics.user_id) as current_username`),
     from('user_contract_metrics'),
     where('contract_id = ${contractId}', { contractId }),
     userId && where('user_id = ${userId}', { userId }),

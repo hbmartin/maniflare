@@ -84,7 +84,11 @@ test('preserves auth destinations and Back in an older browser', async ({
         await expect(join).toBeEnabled({ timeout: 1000 })
       }).toPass()
       await expect(username).toHaveValue(paddedUsername)
-      await member.getByLabel('Display name (optional)').focus()
+      await expect(
+        member.getByLabel('Display name', { exact: false })
+      ).toHaveCount(0)
+      await username.press('Tab')
+      await expect(join).toBeFocused()
       await expect(username).toHaveValue(USERNAME)
 
       await username.fill('   ')

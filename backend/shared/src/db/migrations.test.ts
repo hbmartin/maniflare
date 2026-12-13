@@ -73,6 +73,49 @@ describeSqlite('D1 migrations', () => {
         .map((r) => [r.user_id, r.trades])
     )
 
+  it('backfills structured user attribution without rewriting comment text', () => {
+    const migration = '0025_username_attribution.sql'
+    const prior = migratedDb(migration)
+    prior.exec(`
+      insert into users (id, name, username, data)
+        values ('u1', 'Former name', 'current_user', '{}');
+      insert into contracts (id, data) values
+        ('m1', '{"creatorId":"u1","creatorName":"Former name","creatorUsername":"previous_user"}'),
+        ('m2', '{"creatorId":"missing","creatorName":"Former name","creatorUsername":"archived_user"}');
+      insert into contract_comments (contract_id, comment_id, data) values
+        ('m1', 'c1', '{"userId":"u1","userName":"Former name","createdTime":1,"text":"Former name wrote this"}'),
+        ('m1', 'c2', '{"userId":"missing","userName":"Former name","createdTime":1}');
+      insert into chart_annotations
+        (id, contract_id, event_time, creator_id, creator_name, creator_username, creator_avatar_url)
+        values (1, 'm1', 1, 'u1', 'Former name', 'previous_user', '');
+    `)
+    applyMigrations(prior, [migration])
+
+    const jsonData = (table: string, order: string) =>
+      prior
+        .prepare(`select data from ${table} order by ${order}`)
+        .all()
+        .map(({ data }) => JSON.parse(String(data)))
+    expect(jsonData('contracts', 'id')).toMatchObject([
+      { creatorName: 'current_user', creatorUsername: 'current_user' },
+      { creatorName: 'archived_user', creatorUsername: 'archived_user' },
+    ])
+    expect(jsonData('contract_comments', 'comment_id')).toMatchObject([
+      {
+        userName: 'current_user',
+        userUsername: 'current_user',
+        text: 'Former name wrote this',
+      },
+      { userName: 'Unknown user', userUsername: '' },
+    ])
+    expect(
+      prior.prepare('select * from chart_annotations where id = 1').get()
+    ).toMatchObject({
+      creator_name: 'current_user',
+      creator_username: 'current_user',
+    })
+  })
+
   it('adds the delivery attempt timestamp without changing existing invitations', () => {
     const migration = migrationFiles().find((file) => file.startsWith('0022_'))!
     const prior = migratedDb(migration)

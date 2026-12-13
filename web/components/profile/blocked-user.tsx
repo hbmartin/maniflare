@@ -16,7 +16,7 @@ export function BlockedUser(props: { user: User; privateUser: PrivateUser }) {
   return (
     <Page trackPageView={'blocked user page'} key={user.id}>
       <SEO
-        title={`${user.name} (@${user.username})`}
+        title={`@${user.username}`}
         description={user.bio ?? ''}
         url={`/${user.username}`}
       />
@@ -36,14 +36,11 @@ export function BlockedUser(props: { user: User; privateUser: PrivateUser }) {
             <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between">
               <Col>
                 <span className="break-anywhere text-lg font-bold sm:text-2xl">
-                  {user.name}
+                  @{user.username}
                   {' (Blocked) '}
                   {<UserBadge isBot={user.isBot} />}
                   <RestrictedBadge user={user} />
                 </span>
-                <Row className="sm:text-md items-center gap-x-3 text-sm ">
-                  <span className={' text-ink-400'}>@{user.username}</span>
-                </Row>
               </Col>
               <Row
                 className={

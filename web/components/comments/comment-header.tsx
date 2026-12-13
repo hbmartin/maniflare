@@ -238,7 +238,6 @@ export function CommentReplyHeader(props: {
 }) {
   const { comment, contract, hideBetHeader } = props
   const {
-    bettorName,
     bettorId,
     bettorUsername,
     betOutcome,
@@ -253,7 +252,7 @@ export function CommentReplyHeader(props: {
   const { answer: answerToReply } = useAnswer(answerOutcome)
 
   if (
-    (bettorId || (bettorUsername && bettorName)) &&
+    (bettorId || bettorUsername) &&
     betOutcome &&
     betAmount !== undefined &&
     !hideBetHeader
@@ -264,7 +263,6 @@ export function CommentReplyHeader(props: {
         contract={contract}
         commenterIsBettor={commenterAndBettorMatch(comment)}
         betOutcome={betOutcome}
-        bettorName={bettorName}
         bettorUsername={bettorUsername}
         betAnswer={betAnswer}
         betAmount={betAmount}
@@ -286,7 +284,6 @@ export function ReplyToBetRow(props: {
   betOutcome: string
   betAmount: number
   bettorId?: string
-  bettorName?: string
   bettorUsername?: string
   betOrderAmount?: number
   betLimitProb?: number
@@ -298,7 +295,6 @@ export function ReplyToBetRow(props: {
     commenterIsBettor,
     betAmount,
     bettorUsername,
-    bettorName,
     bettorId,
     betAnswer,
     contract,
@@ -334,12 +330,11 @@ export function ReplyToBetRow(props: {
             />
           </UserHovercard>
         )}
-        {!commenterIsBettor && !bettorId && bettorName && bettorUsername && (
+        {!commenterIsBettor && !bettorId && bettorUsername && (
           <UserLink
             short={(isLimitBet || betAnswer) && isMobile}
             user={{
-              id: bettorId ?? bettorName + bettorUsername,
-              name: bettorName,
+              id: bettorUsername,
               username: bettorUsername,
             }}
           />

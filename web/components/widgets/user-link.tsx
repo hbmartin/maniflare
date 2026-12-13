@@ -105,16 +105,19 @@ export function UserLink(props: {
     marketCreator,
   } = props
 
-  if (!user || !user.name || !user.username) {
+  if (user?.name === 'Unknown user' && !user.username)
+    return <span className={className}>Unknown user</span>
+
+  if (!user?.username) {
     // skeleton
     return (
       <div className="bg-ink-100 dark:bg-ink-800 text-ink-200 dark:text-ink-400 h-5 w-20 animate-pulse rounded-full" />
     )
   }
 
-  const { name, username, createdTime, isBot } = user
+  const { username, createdTime, isBot } = user
   const fresh = createdTime ? isFresh(createdTime) : false
-  const shortName = short ? shortenName(name, maxLength) : name
+  const shortName = short ? shortenName(username, maxLength) : username
   const children = (
     <span className="inline-flex flex-row flex-nowrap items-center gap-1">
       <span className="max-w-[200px] truncate">{shortName}</span>
@@ -298,14 +301,13 @@ function MarketCreatorBadge() {
   )
 }
 
-export const StackedUserNames = (props: {
+export const ProfileUsername = (props: {
   user: User
   followsYou?: boolean
   className?: string
-  usernameClassName?: string
   bans?: UserBan[]
 }) => {
-  const { user, followsYou, usernameClassName, className, bans } = props
+  const { user, followsYou, className, bans } = props
   // Check for any active bans - use granular bans if available, else fall back to legacy field
   const activeBanTypes = bans ? getActiveBlockingBans(bans) : []
   const hasAnyBan = activeBanTypes.length > 0 || !!user.isBannedFromPosting
@@ -313,7 +315,9 @@ export const StackedUserNames = (props: {
   return (
     <Col>
       <div className={'inline-flex flex-row items-center gap-1 pt-1'}>
-        <span className={clsx('break-anywhere ', className)}>{user.name}</span>
+        <span className={clsx('break-anywhere', className)}>
+          @{user.username}
+        </span>
         {
           <UserBadge
             isBot={user.isBot}
@@ -329,20 +333,15 @@ export const StackedUserNames = (props: {
           <RestrictedBadge user={user} bans={bans} />
         ) : null}
       </div>
-      <Row className={'flex-shrink flex-wrap gap-x-2'}>
-        <span className={clsx('text-ink-400 text-sm', usernameClassName)}>
-          @{user.username}{' '}
+      {followsYou && (
+        <span
+          className={
+            'bg-ink-200 w-fit self-center rounded-md p-0.5 px-1 text-xs'
+          }
+        >
+          Follows you
         </span>
-        {followsYou && (
-          <span
-            className={
-              'bg-ink-200 w-fit self-center rounded-md p-0.5 px-1 text-xs'
-            }
-          >
-            Follows you
-          </span>
-        )}
-      </Row>
+      )}
     </Col>
   )
 }

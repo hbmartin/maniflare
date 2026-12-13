@@ -216,11 +216,11 @@ describe('search', () => {
   })
 
   describe('Users', () => {
-    it('finds Users by name or username prefix', async () => {
+    it('finds Users by username prefix and ignores former display names', async () => {
       const found = await json(
         await apiCall(bob, 'search-users', { term: 'smi' })
       )
-      expect(found.map((u: { id: string }) => u.id)).toEqual([alice.id])
+      expect(found).toEqual([])
       const byUsername = await json(
         await apiCall(bob, 'search-users', { term: 'caro' })
       )

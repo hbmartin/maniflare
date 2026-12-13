@@ -33,6 +33,7 @@ const vars = {
     'sign-in-current@e2e.test',
     'sign-in-switch@e2e.test',
     'ui-account@e2e.test',
+    'ui-username-only@e2e.test',
     'ui-profile@e2e.test',
     'ui-profile-viewer@e2e.test',
     'ui-browse@e2e.test',

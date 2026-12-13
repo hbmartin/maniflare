@@ -29,7 +29,7 @@ export const createNewContractNotification = async (
   const bulkEmails: EmailAndTemplateEntry[] = []
 
   const privateUsers = await pg.map(
-    `select private_users.*, users.name from private_users
+    `select private_users.*, users.username as name from private_users
            join users on private_users.id = users.id
            where private_users.id in
            (select user_id from user_follows where follow_id = $1)`,
@@ -60,7 +60,8 @@ export const createNewContractNotification = async (
         sourceId: contract.id,
         sourceType: 'contract',
         sourceUpdateType: 'created',
-        sourceUserName: contractCreator.name,
+        sourceUserId: contractCreator.id,
+        sourceUserName: contractCreator.username,
         sourceUserUsername: contractCreator.username,
         sourceUserAvatarUrl: contractCreator.avatarUrl,
         sourceText: text,

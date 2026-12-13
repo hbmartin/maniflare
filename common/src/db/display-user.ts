@@ -9,7 +9,6 @@ export const displayUserColumns = (alias?: string) => {
   const p = alias ? `${alias}.` : ''
   return [
     `${p}id`,
-    `${p}name`,
     `${p}username`,
     `${p}is_bot as "isBot"`,
     `${p}data ->> '$.avatarUrl' as "avatarUrl"`,
@@ -18,13 +17,17 @@ export const displayUserColumns = (alias?: string) => {
   ].join(', ')
 }
 
-export type DisplayUserRow = Omit<DisplayUser, 'isBannedFromPosting'> & {
+export type DisplayUserRow = Omit<
+  DisplayUser,
+  'name' | 'isBannedFromPosting'
+> & {
   isBannedFromPosting?: number | boolean | null
 }
 
 export const toDisplayUser = (row: DisplayUserRow): DisplayUser =>
   removeNullOrUndefinedProps({
     ...row,
+    name: row.username,
     isBot: row.isBot == null ? undefined : !!row.isBot,
     isBannedFromPosting:
       row.isBannedFromPosting == null ? undefined : !!row.isBannedFromPosting,

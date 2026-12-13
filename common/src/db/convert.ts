@@ -139,12 +139,19 @@ export const convertTxn = (row: Row<'txns'>): Txn =>
 
 /** A position row; the loan columns are authoritative over the blob's. */
 export const convertContractMetric = (
-  row: Pick<Row<'user_contract_metrics'>, 'data' | 'loan' | 'margin_loan'>
-): ContractMetric => ({
-  ...row.data,
-  loan: row.loan ?? row.data.loan ?? 0,
-  marginLoan: row.margin_loan ?? row.data.marginLoan ?? 0,
-})
+  row: Pick<Row<'user_contract_metrics'>, 'data' | 'loan' | 'margin_loan'> & {
+    current_username?: string | null
+  }
+): ContractMetric => {
+  const username = row.current_username || row.data.userUsername
+  return removeUndefinedProps({
+    ...row.data,
+    loan: row.loan ?? row.data.loan ?? 0,
+    marginLoan: row.margin_loan ?? row.data.marginLoan ?? 0,
+    userUsername: username,
+    userName: username || (row.data.userName ? 'Unknown user' : undefined),
+  })
+}
 
 export const convertLiquidity = (
   row: Row<'contract_liquidity'>
@@ -199,7 +206,7 @@ export function convertUser(row: Row<'users'> | null): User | null {
   return {
     ...row.data,
     id: row.id,
-    name: row.name,
+    name: row.username,
     username: row.username,
     createdTime: row.created_time,
     balance: row.balance,

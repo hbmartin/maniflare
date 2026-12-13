@@ -76,7 +76,7 @@ export async function sendUnseenMarketMovementNotifications(
           n.data as notification,
           pu.data as private_user,
           u.id as user_id,
-          u.name as user_name,
+          u.username as user_name,
           row_number() over (partition by n.user_id order by c.importance_score desc, n.notification_id) as importance_rank
         from latest_contract_notifications lcn
           join user_notifications n

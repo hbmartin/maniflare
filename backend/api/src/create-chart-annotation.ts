@@ -56,7 +56,8 @@ export const createchartannotation: APIHandler<
          creator_id, creator_name, creator_username, creator_avatar_url, answer_id,
          user_id, prob_change
          )
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+    select $1, $2, $3, $4, $5, $6, u.id, u.username, u.username, $8, $9, $10, $11
+    from users u where u.id = $7
     returning *
         `,
     [
@@ -67,8 +68,6 @@ export const createchartannotation: APIHandler<
       externalUrl,
       thumbnailUrl,
       creator.id,
-      creator.name,
-      creator.username,
       creator.avatarUrl,
       answerId,
       comment?.userId ?? null,

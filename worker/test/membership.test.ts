@@ -221,7 +221,7 @@ describe('membership', () => {
         body: { username: 'bob', name: 'Bob' },
       })
     )
-    expect(user).toMatchObject({ username: 'bob', name: 'Bob', balance: 500 })
+    expect(user).toMatchObject({ username: 'bob', name: 'bob', balance: 500 })
 
     const me = await json(await call('/api/v0/me', { cookie: bobCookie }))
     expect(me).toMatchObject({ username: 'bob', isAdmin: false })

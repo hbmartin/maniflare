@@ -137,13 +137,13 @@ export default function AdminUserInfoPage() {
           <div>
             <h2 className="mb-4 text-lg font-semibold">Search for User</h2>
             <p className="text-ink-600 mb-4 text-sm">
-              Search by username, name, user ID, or email address. Deleted
-              accounts will still appear in search results.
+              Search by username, user ID, or email address. Deleted accounts
+              will still appear in search results.
             </p>
             <div className="relative">
               <Input
                 type="text"
-                placeholder="Search by name, username, ID, or email..."
+                placeholder="Search by username, ID, or email..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="w-full max-w-md"
@@ -170,7 +170,7 @@ export default function AdminUserInfoPage() {
                       />
                       <div className="min-w-0 flex-1">
                         <div className="font-medium">
-                          {user.name}
+                          @{user.username}
                           {(user as any).userDeleted && (
                             <span className="ml-2 text-xs text-red-600">
                               [DELETED]
@@ -186,9 +186,6 @@ export default function AdminUserInfoPage() {
                               [BANNED]
                             </span>
                           )}
-                        </div>
-                        <div className="text-ink-600 text-sm">
-                          @{user.username}
                         </div>
                         {user.matchedEmail && (
                           <div className="text-ink-500 truncate text-xs">
@@ -215,8 +212,7 @@ export default function AdminUserInfoPage() {
                   size="lg"
                 />
                 <div>
-                  <div className="font-medium">{selectedUser.name}</div>
-                  <div className="text-ink-600">@{selectedUser.username}</div>
+                  <div className="font-medium">@{selectedUser.username}</div>
                   <div className="text-ink-500 text-sm">
                     ID: {selectedUser.id}
                   </div>

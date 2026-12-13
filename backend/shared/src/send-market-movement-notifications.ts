@@ -196,7 +196,7 @@ async function createMarketMovementNotifications(
   const allInterestedUsers = (
     await pg.map(
       `
-        select pu.data, u.name, cf.contract_id as contract_id
+        select pu.data, u.username as name, cf.contract_id as contract_id
         from private_users pu
          join users u on pu.id = u.id
          join contract_follows cf on cf.follow_id = u.id and cf.contract_id in ($1:list)

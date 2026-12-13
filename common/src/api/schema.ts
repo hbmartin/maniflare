@@ -342,6 +342,7 @@ export const API = (_apiTypeCheck = {
     props: z
       .object({
         username: z.string().trim().min(1).max(25),
+        // Accepted for older clients. Usernames supply all attribution.
         name: z.string().trim().min(1).max(30).optional(),
       })
       .strict(),
@@ -1315,7 +1316,6 @@ export const API = (_apiTypeCheck = {
     authed: true,
     props: z.object({
       userId: z.string().optional(), // Admin-only: specify user to update
-      name: z.string().trim().min(1).optional(),
       username: z.string().trim().min(1).optional(),
       avatarUrl: z.string().optional(),
       bio: z.string().optional(),

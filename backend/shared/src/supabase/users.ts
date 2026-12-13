@@ -43,25 +43,20 @@ export const getAllUserIds = async (pg: SupabaseDirectClient) => {
   return userIds
 }
 
-/** Updates user data. Handles name/username as top-level columns automatically.
+/** Updates user data. Handles username as a top-level column.
  *  Do not use for balances — use incrementBalance instead. */
 export const updateUser = async (
   db: SupabaseDirectClient,
   id: string,
-  update: Partial<User>
+  update: Omit<Partial<User>, 'name'>
 ) => {
-  const { name, username, isBot, ...rest } = update
+  const { username, isBot, ...rest } = update
 
-  // name, username, and is_bot are top-level columns, not in the data JSONB.
-  // Set them directly so they don't silently land in the wrong place.
-  if (name !== undefined || username !== undefined || isBot !== undefined) {
+  // These fields live in their own columns.
+  if (username !== undefined || isBot !== undefined) {
     const setClauses: string[] = []
     const values: any[] = []
     let idx = 1
-    if (name !== undefined) {
-      setClauses.push(`name = $${idx++}`)
-      values.push(name)
-    }
     if (username !== undefined) {
       setClauses.push(`username = $${idx++}`)
       values.push(username)
@@ -83,7 +78,13 @@ export const updateUser = async (
   }
 
   // In a transaction, once it commits: a rolled-back change isn't sent.
-  onceCommitted(db, () => broadcastUpdatedUser({ id, ...update }))
+  onceCommitted(db, () =>
+    broadcastUpdatedUser({
+      id,
+      ...update,
+      ...(username !== undefined ? { name: username } : {}),
+    })
+  )
 }
 
 // private_users has 2 columns that aren't in the data column

@@ -2,7 +2,7 @@ import { APIError } from 'common/api/utils'
 import { isReservedUsername } from 'common/envs/constants'
 import { DEFAULT_AVATAR_URL, type PrivateUser, type User } from 'common/user'
 import { getDefaultNotificationPreferences } from 'common/user-notification-preferences'
-import { cleanDisplayName, cleanUsername } from 'common/util/clean-username'
+import { cleanUsername } from 'common/util/clean-username'
 import { DbError, type Db } from 'shared/db/client'
 import { insertSql } from 'shared/db/write'
 import { convertUser } from 'common/db/convert'
@@ -20,7 +20,7 @@ export const STARTING_MANA_DESCRIPTION = 'Starting mana'
 export async function onboardUser(
   db: Db,
   userId: string,
-  props: { username: string; name?: string }
+  props: { username: string }
 ) {
   const username = props.username.trim()
   if (!username || cleanUsername(username) !== username)
@@ -39,8 +39,6 @@ export async function onboardUser(
       )
       if (!account) throw new APIError(401, 'Not signed in')
       const email = normalizeEmail(account.email)
-      const name =
-        cleanDisplayName(props.name ?? email.replace(/@.*$/, '')) || username
 
       const [invitation, existing, taken] = await Promise.all([
         pendingInvitation(tx, email),
@@ -63,7 +61,7 @@ export async function onboardUser(
       }
       const userRow: Row<'users'> = {
         id: userId,
-        name,
+        name: username,
         username,
         created_time: now,
         data: data as User,

@@ -176,6 +176,13 @@
       "when": 1797011850787,
       "tag": "0024_invitation_delivery_recovery",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1797119370884,
+      "tag": "0025_username_attribution",
+      "breakpoints": true
     }
   ]
 }
