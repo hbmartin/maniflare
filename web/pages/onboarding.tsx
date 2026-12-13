@@ -20,11 +20,14 @@ export default function OnboardingPage() {
   const [username, setUsername] = useState('')
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
+  // Joining and signing out each end by leaving the page, so only one runs.
+  const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState<string>()
   const trimmedUsername = username.trim()
 
   const join = async (e: FormEvent) => {
     e.preventDefault()
+    if (signingOut) return
     setUsername(trimmedUsername)
     setBusy(true)
     setError(undefined)
@@ -69,19 +72,30 @@ export default function OnboardingPage() {
               onChange={(e) => setName(e.target.value)}
             />
           </label>
-          <SignInSubmitButton loading={busy} disabled={!trimmedUsername}>
+          <SignInSubmitButton
+            loading={busy}
+            disabled={!trimmedUsername || signingOut}
+          >
             Join
           </SignInSubmitButton>
           <button
             type="button"
+            disabled={busy || signingOut}
             className="text-ink-500 text-sm hover:underline"
-            onClick={signOut}
+            onClick={() => {
+              setSigningOut(true)
+              void signOut()
+            }}
           >
             Sign out
           </button>
         </Col>
       </form>
-      {error && <p className="text-scarlet-600 text-sm">{error}</p>}
+      {error && (
+        <p className="text-scarlet-600 text-sm" role="alert">
+          {error}
+        </p>
+      )}
     </AuthCard>
   )
 }

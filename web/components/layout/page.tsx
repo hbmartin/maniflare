@@ -1,13 +1,10 @@
 import clsx from 'clsx'
-import { usePathname } from 'next/navigation'
 import { ReactNode, useEffect, useState } from 'react'
 import { Toaster } from 'react-hot-toast'
 
-import { DEFAULT_INVITATION_SETTINGS, inviteModeFor } from 'common/invitation'
-import { isAdminOrMod, type UserBan } from 'common/user'
-import { useAsyncData } from 'web/hooks/use-async-data'
+import type { UserBan } from 'common/user'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
-import { useIsPageVisible } from 'web/hooks/use-page-visible'
+import { useShowInvites } from 'web/hooks/use-show-invites'
 import { useTracking } from 'web/hooks/use-tracking'
 import { useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
@@ -49,23 +46,7 @@ export function Page(props: {
   if (trackPageView) useTracking(`view ${trackPageView}`, trackPageProps)
   const isMobile = useIsMobile()
   const user = useUser()
-  const pathname = usePathname()
-  const isPageVisible = useIsPageVisible()
-  const invitationSettings = useAsyncData(
-    user &&
-      !isAdminOrMod(user) &&
-      isPageVisible &&
-      (!hideSidebar || !hideBottomBar)
-      ? `${user.id}:${pathname}`
-      : undefined,
-    () => api('get-invitation-settings')
-  )
-  const showInvites =
-    !!user &&
-    inviteModeFor(
-      user.role,
-      invitationSettings?.policy ?? DEFAULT_INVITATION_SETTINGS.policy
-    ) !== null
+  const showInvites = useShowInvites(!hideSidebar || !hideBottomBar)
   const [bans, setBans] = useState<UserBan[]>([])
 
   useEffect(() => {

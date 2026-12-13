@@ -179,12 +179,12 @@ export default function SignInPage(props: SignInPageProps) {
       leaveSignIn(destination.path)
     } else if (destination.kind === 'denied') {
       returnToEmail(link, destination.message)
-    } else if (
-      destination.kind === 'none' &&
-      (link.kind === 'invitation' || requestedHere)
-    ) {
+    } else if (destination.kind === 'none' && requestedHere) {
       await redeemLink(link, true)
     } else {
+      // Asks first, for every invitation link too: a mail scanner that opens
+      // links would otherwise use it up and keep a session for the invitee,
+      // and a forwarded link would sign in whoever opened it.
       setConfirmation(link)
     }
   }

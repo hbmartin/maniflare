@@ -12,6 +12,7 @@ const codeGroups = [
   [3, 4, 5],
 ]
 export const SIGN_IN_CODE_LENGTH = 6
+const digitsOnly = (text: string) => text.replace(/\D/g, '')
 
 export function SignInCodeInput(props: {
   value: string
@@ -30,9 +31,9 @@ export function SignInCodeInput(props: {
         maxLength={SIGN_IN_CODE_LENGTH}
         minLength={SIGN_IN_CODE_LENGTH}
         pattern={REGEXP_ONLY_DIGITS}
-        pasteTransformer={(value) =>
-          value.trim().replace(/^(\d{3})-(\d{3})$/, '$1$2')
-        }
+        // Keeps only the digits of a paste: the emailed "065-432", or a copy
+        // with a newline or spaces, which the pattern would otherwise drop.
+        pasteTransformer={digitsOnly}
         required
         // eslint-disable-next-line jsx-a11y/no-autofocus -- the form's one field
         autoFocus
