@@ -120,6 +120,26 @@ it('reports commit only after the transaction promise succeeds, before post-comm
   )
 })
 
+it('checks the market token from the transaction before doing payout work', async () => {
+  vi.mocked(getContractAndMetricsAndLiquidities).mockResolvedValueOnce({
+    contract: { ...contract, token: 'CASH' } as unknown as MarketContract,
+    liquidities: [],
+    contractMetrics: [],
+  })
+
+  await expect(resolveMarketHelper(contract, user, user, { outcome: 'YES' })).rejects.toMatchObject(
+    {
+      code: 403,
+      message: 'Only mana markets are supported',
+    }
+  )
+
+  expect(multi).not.toHaveBeenCalled()
+  expect(recordContractEdit).not.toHaveBeenCalled()
+  expect(commit).not.toHaveBeenCalled()
+  expect(broadcastUpdatedContract).not.toHaveBeenCalled()
+})
+
 it('does not report commit when the commit acknowledgement is lost', async () => {
   const error = new Error('Query read timeout')
   commit.mockRejectedValueOnce(error)

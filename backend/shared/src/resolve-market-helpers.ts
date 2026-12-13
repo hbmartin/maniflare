@@ -8,6 +8,7 @@ import { ContractMetric } from 'common/contract-metric'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import { getPayouts, groupPayoutsByUser, Payout } from 'common/payouts'
 import { LOAN_DAILY_INTEREST_RATE, MS_PER_DAY } from 'common/loans'
+import { assertManaMarket } from './helpers/mana-market'
 import { getLoanTrackingForContract } from './helpers/user-contract-loans'
 import { CancelUniqueBettorBonusTxn, Txn } from 'common/txn'
 import { User } from 'common/user'
@@ -80,6 +81,7 @@ export const resolveMarketHelper = async (
       liquidities,
       contractMetrics,
     } = await getContractAndMetricsAndLiquidities(tx, unresolvedContract, answerId)
+    assertManaMarket(c)
     const isIndieMC = isMultiCpmm(c) && !c.shouldAnswersSumToOne
 
     unresolvedContract = c as MarketContract

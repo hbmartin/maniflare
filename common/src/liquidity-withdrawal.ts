@@ -561,6 +561,9 @@ export function getLiquidityWithdrawalPlan(
 ): LiquidityWithdrawalPlan | LiquidityWithdrawalRefusal {
   const { contract, liquidities, userId } = state
 
+  if (contract.token !== 'MANA')
+    return refusal('unsupported-market', 'Liquidity can only be withdrawn from mana markets')
+
   const linked = isLinkedMultiCpmm2(contract)
   const market = getLiquidityPoolsAndBuckets(contract)
   if ((contract.mechanism !== 'cpmm-1' && !linked) || !market)
