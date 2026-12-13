@@ -68,7 +68,7 @@ const sellButton = (host: HTMLElement) =>
     b.textContent?.startsWith('Sell ')
   )
 
-test('the numeric sell preview recovers when the selected range can be priced', async (t) => {
+test('the numeric sell preview recovers when the selected range can be priced', async () => {
   const NumericSellPanel = await loadPanel()
   const contract = numericMarket()
   const { answers } = contract
@@ -159,20 +159,22 @@ test('the numeric sell preview recovers when the selected range can be priced', 
   }
 })
 
-test('the numeric sell panel leaves out an answer holding only rounding error', async (t) => {
+test('the numeric sell panel leaves out an answer holding only rounding error', async () => {
   const NumericSellPanel = await loadPanel()
   const contract = numericMarket()
   const [low, , high] = contract.answers
   // The middle bucket holds what an earlier sale left behind.
   const userBets = holdings(contract, [10, 1e-13, 200])
   const sold: unknown[] = []
-  t.mock.method(APIRealtimeClient.prototype, 'subscribe', async () => {})
-  t.mock.method(APIRealtimeClient.prototype, 'unsubscribe', async () => {})
-  t.mock.method(
-    globalThis,
-    'fetch',
-    async (input: string, init?: RequestInit) => {
-      const pathname = new URL(input, window.location.href).pathname
+  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockImplementation(
+    async () => {}
+  )
+  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockImplementation(
+    async () => {}
+  )
+  vi.spyOn(globalThis, 'fetch').mockImplementation(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const pathname = new URL(String(input), window.location.href).pathname
       if (pathname.endsWith('/bets')) return Response.json([])
       if (pathname.endsWith('/users/by-id/balance')) return Response.json([])
       if (pathname.endsWith('/multi-sell')) {
