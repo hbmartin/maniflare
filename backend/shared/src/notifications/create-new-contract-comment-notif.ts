@@ -69,7 +69,8 @@ export const createCommentOnContractNotification = async (
       sourceType: 'comment',
       sourceUpdateType: 'created',
       sourceContractId: sourceContract.id,
-      sourceUserName: sourceUser.name,
+      sourceUserId: sourceUser.id,
+      sourceUserName: sourceUser.username,
       sourceUserUsername: sourceUser.username,
       sourceUserAvatarUrl: sourceUser.avatarUrl,
       sourceText,
@@ -112,7 +113,7 @@ export const createCommentOnContractNotification = async (
   const bulkNotifications: Notification[] = []
   const bulkEmails: EmailAndTemplateEntry[] = []
   const privateUsers = await pg.map(
-    `select private_users.*, users.name from private_users
+    `select private_users.*, users.username as name from private_users
            join users on private_users.id = users.id
            where private_users.id in ($1:list)`,
     [allRelevantUserIds],

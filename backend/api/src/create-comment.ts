@@ -146,8 +146,9 @@ export const createCommentOnContractInternal = async (
   await db
     .none(
       `insert into contract_comments (contract_id, comment_id, data)
-              values ($1, $2, $3)`,
-      [contractId, comment.id, comment]
+       select $1, $2, json_set($3, '$.userName', u.username, '$.userUsername', u.username)
+       from users u where u.id = $4`,
+      [contractId, comment.id, comment, creator.id]
     )
     .catch((e) => {
       log.error(e)

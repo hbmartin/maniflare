@@ -24,7 +24,6 @@ export default function AdminUpdateUserPage() {
   const [searchResults, setSearchResults] = useState<DisplayUser[]>([])
   const [selectedUser, setSelectedUser] = useState<FullUser | null>(null)
   const [formData, setFormData] = useState({
-    name: '',
     username: '',
     avatarUrl: '',
     bio: '',
@@ -53,7 +52,6 @@ export default function AdminUpdateUserPage() {
   useEffect(() => {
     if (selectedUser) {
       setFormData({
-        name: selectedUser.name || '',
         username: selectedUser.username || '',
         avatarUrl: selectedUser.avatarUrl || '',
         bio: selectedUser.bio || '',
@@ -80,9 +78,6 @@ export default function AdminUpdateUserPage() {
       }
 
       // Only include changed fields
-      if (formData.name !== selectedUser.name) {
-        updates.name = formData.name
-      }
       if (formData.username !== selectedUser.username) {
         updates.username = formData.username
       }
@@ -152,7 +147,7 @@ export default function AdminUpdateUserPage() {
             <div className="relative">
               <Input
                 type="text"
-                placeholder="Search by name or username..."
+                placeholder="Search by username..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="w-full max-w-md"
@@ -171,12 +166,7 @@ export default function AdminUpdateUserPage() {
                         avatarUrl={user.avatarUrl}
                         size="sm"
                       />
-                      <div>
-                        <div className="font-medium">{user.name}</div>
-                        <div className="text-ink-600 text-sm">
-                          @{user.username}
-                        </div>
-                      </div>
+                      <div className="font-medium">@{user.username}</div>
                     </button>
                   ))}
                 </div>
@@ -195,8 +185,7 @@ export default function AdminUpdateUserPage() {
                   size="lg"
                 />
                 <div>
-                  <div className="font-medium">{selectedUser.name}</div>
-                  <div className="text-ink-600">@{selectedUser.username}</div>
+                  <div className="font-medium">@{selectedUser.username}</div>
                   <div className="text-ink-500 text-sm">
                     ID: {selectedUser.id}
                   </div>
@@ -205,24 +194,6 @@ export default function AdminUpdateUserPage() {
 
               {/* Edit Form */}
               <form onSubmit={handleSubmit} className="space-y-4">
-                <div>
-                  <label
-                    htmlFor="display-name"
-                    className="text-ink-700 mb-2 block text-sm font-medium"
-                  >
-                    Display Name
-                  </label>
-                  <Input
-                    id="display-name"
-                    type="text"
-                    value={formData.name}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, name: e.target.value }))
-                    }
-                    className="w-full max-w-md"
-                  />
-                </div>
-
                 <div>
                   <label
                     htmlFor="username"

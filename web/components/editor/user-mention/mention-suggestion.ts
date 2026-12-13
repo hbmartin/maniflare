@@ -14,7 +14,7 @@ export const mentionSuggestion: Suggestion = {
   allowedPrefixes: [' '],
   items: async ({ query }) =>
     sortBy(await searchUsers(query, 6), (u) =>
-      [u.name, u.username].some((s) => beginsWith(s, query)) ? -1 : 0
+      beginsWith(u.username, query) ? -1 : 0
     ),
   render: makeMentionRender(MentionList),
 }
@@ -34,10 +34,8 @@ export function createMentionSuggestion(
       ])
 
       // Filter priority users to those matching the query
-      const matchingPriorityUsers = priorityUsers.filter(
-        (u) =>
-          u.name?.toLowerCase().includes(lowerQuery) ||
-          u.username?.toLowerCase().includes(lowerQuery)
+      const matchingPriorityUsers = priorityUsers.filter((u) =>
+        u.username.toLowerCase().includes(lowerQuery)
       )
 
       // Merge priority users with search results, removing duplicates (priority users first)
@@ -56,8 +54,8 @@ export function createMentionSuggestion(
             return -1000 + priorityIndex
           }
         }
-        // Then users whose name/username starts with query
-        if ([u.name, u.username].some((s) => beginsWith(s, query))) return -1
+        // Then users whose username starts with query
+        if (beginsWith(u.username, query)) return -1
         return 0
       }).slice(0, 6)
     },

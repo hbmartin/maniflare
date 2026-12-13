@@ -277,7 +277,7 @@ describeSqlite('unseen market movement SQL', () => {
       clock.mockRestore()
     }
     expect(data).toMatchObject({
-      name: 'Fan',
+      name: 'fan',
       question1Title: 'Q high',
       question1Prob: '60%',
       question2Title: 'Q low',

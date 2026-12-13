@@ -57,7 +57,6 @@ export const MentionList = forwardRef(
               key={user.id}
             >
               <Avatar avatarUrl={user.avatarUrl} size="xs" noLink />
-              {user.name}{' '}
               <span className="text-ink-700 truncate">@{user.username}</span>
             </button>
           ))

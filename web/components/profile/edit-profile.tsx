@@ -8,7 +8,6 @@ import { Row } from 'web/components/layout/row'
 import { ExpandingInput } from 'web/components/widgets/expanding-input'
 import { Input } from 'web/components/widgets/input'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
-import { useEditableUserInfo } from 'web/hooks/use-editable-user-info'
 import { useUser } from 'web/hooks/use-user'
 import { api, updateUser } from 'web/lib/api/api'
 import { uploadPublicImage } from 'web/lib/api/upload'
@@ -55,16 +54,7 @@ export const EditProfile = (props: {
   const [avatarLoading, setAvatarLoading] = useState(false)
   const [loading, setLoading] = useState(false)
 
-  const { userInfo, updateUserState } = useEditableUserInfo(user)
-  const {
-    name,
-    username,
-    errorUsername,
-    loadingUsername,
-    loadingName,
-    errorName,
-  } = userInfo
-
+  const [username, setUsername] = useState(user.username)
   const [bio, setBio] = useState(user.bio || '')
   const [website, setWebsite] = useState(user.website || '')
   const [twitterHandle, setTwitterHandle] = useState(user.twitterHandle || '')
@@ -77,11 +67,10 @@ export const EditProfile = (props: {
       updates.website = website.trim()
     if (twitterHandle.trim() !== (user.twitterHandle || '').trim())
       updates.twitterHandle = twitterHandle.trim()
-    if (name.trim() !== (user.name || '').trim()) updates.name = name.trim()
     if (username.trim() !== (user.username || '').trim())
       updates.username = username.trim()
     return updates
-  }, [bio, website, twitterHandle, name, username, user])
+  }, [bio, website, twitterHandle, username, user])
   const updates = getUpdates()
 
   const handleSave = async () => {
@@ -196,34 +185,6 @@ export const EditProfile = (props: {
         </Row>
       </Col>
 
-      {/* Display Name */}
-      <Col className="gap-2">
-        <label
-          htmlFor="display-name"
-          className="text-ink-600 text-sm font-medium"
-        >
-          Display name
-        </label>
-        <Input
-          id="display-name"
-          disabled={loadingName}
-          type="text"
-          placeholder="Display name"
-          value={name}
-          onChange={(e) => updateUserState({ name: e.target.value || '' })}
-          className="w-full sm:w-96"
-        />
-        {loadingName && (
-          <Row className="items-center gap-2 text-sm">
-            <LoadingIndicator size="sm" />
-            <span className="text-ink-500">Updating...</span>
-          </Row>
-        )}
-        {errorName && (
-          <span className="text-scarlet-500 text-sm">{errorName}</span>
-        )}
-      </Col>
-
       {/* Username */}
       <Col className="gap-2">
         <label htmlFor="username" className="text-ink-600 text-sm font-medium">
@@ -231,22 +192,13 @@ export const EditProfile = (props: {
         </label>
         <Input
           id="username"
-          disabled={loadingUsername}
+          disabled={loading || user.canChangeUsername === false}
           type="text"
           placeholder="Username"
           value={username}
-          onChange={(e) => updateUserState({ username: e.target.value || '' })}
+          onChange={(e) => setUsername(e.target.value)}
           className="w-full sm:w-96"
         />
-        {loadingUsername && (
-          <Row className="items-center gap-2 text-sm">
-            <LoadingIndicator size="sm" />
-            <span className="text-ink-500">Updating...</span>
-          </Row>
-        )}
-        {errorUsername && (
-          <span className="text-scarlet-500 text-sm">{errorUsername}</span>
-        )}
       </Col>
 
       <EditUserField

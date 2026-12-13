@@ -1,4 +1,5 @@
 import { convertContract, convertLiquidity } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { contractColumnsToSelect } from 'shared/utils'
 import type { APIHandler } from './helpers/endpoint'
@@ -37,10 +38,30 @@ export const getMarketEdits: APIHandler<'market/:id/edits'> = async ({
     )
     return { count }
   }
-  const edits = await pg.manyOrNone(
-    `select * from contract_edits where contract_id = $1
-     order by created_time desc, id desc`,
-    [id]
+  const edits = await pg.map(
+    `select e.*, u.username as current_creator_username
+     from contract_edits e
+     left join users u on u.id = e.data ->> 'creatorId'
+     where e.contract_id = $1
+     order by e.created_time desc, e.id desc`,
+    [id],
+    ({
+      current_creator_username,
+      ...edit
+    }: Row<'contract_edits'> & { current_creator_username: string | null }) => {
+      const username =
+        current_creator_username || edit.data.creatorUsername || ''
+      if (!username && !edit.data.creatorId && !edit.data.creatorName)
+        return edit
+      return {
+        ...edit,
+        data: {
+          ...edit.data,
+          creatorName: username || 'Unknown user',
+          creatorUsername: username,
+        },
+      }
+    }
   )
   return { count: edits.length, edits }
 }

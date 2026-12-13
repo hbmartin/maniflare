@@ -28,6 +28,7 @@ export type Notification = {
 
   // sourceContractId is used to group notifications on the same contract together
   sourceContractId?: string
+  sourceUserId?: string
   sourceUserName: string
   sourceUserUsername: string
   sourceUserAvatarUrl: string
@@ -420,7 +421,8 @@ export function getSourceUrl(notification: Notification) {
     reason === 'unique_bettors_on_your_contract'
   )
     return `/${sourceContractCreatorUsername}/${sourceContractSlug}`
-  if (sourceType === 'follow') return `/${sourceUserUsername}`
+  if (sourceType === 'follow')
+    return sourceUserUsername ? `/${sourceUserUsername}` : ''
   if (sourceType === 'group' && sourceSlug) return `${groupPath(sourceSlug)}`
   if (
     sourceContractCreatorUsername &&
@@ -429,7 +431,7 @@ export function getSourceUrl(notification: Notification) {
   )
     return `/${sourceContractCreatorUsername}/${sourceContractSlug}`
   if (sourceType === 'user' && !sourceContractSlug)
-    return `/${sourceUserUsername}`
+    return sourceUserUsername ? `/${sourceUserUsername}` : ''
   if (sourceContractCreatorUsername && sourceContractSlug) {
     const linkComponent = getSourceIdForLinkComponent(
       sourceId ?? '',

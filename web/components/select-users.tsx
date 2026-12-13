@@ -15,7 +15,6 @@ export function SelectUsers(props: {
   ignoreUserIds: string[]
   showSelectedUsersTitle?: boolean
   selectedUsersClassName?: string
-  showUserUsername?: boolean
   maxUsers?: number
   searchLimit?: number
   className?: string
@@ -26,7 +25,6 @@ export function SelectUsers(props: {
     setSelectedUsers,
     showSelectedUsersTitle,
     selectedUsersClassName,
-    showUserUsername,
     maxUsers,
     className,
     searchLimit,
@@ -41,7 +39,7 @@ export function SelectUsers(props: {
 
   // Callers pass arrays built in render (`ignoreUserIds={[user.id]}`): key the
   // search on what they hold, or every parent render would search again.
-  const selectedNamesKey = selectedUsers.map(({ name }) => name).join('\n')
+  const selectedIdsKey = selectedUsers.map(({ id }) => id).join(',')
   const ignoreUserIdsKey = ignoreUserIds.join(',')
 
   useEffect(() => {
@@ -54,7 +52,7 @@ export function SelectUsers(props: {
           setFilteredUsers(
             results.filter((user) => {
               return (
-                !selectedUsers.some(({ name }) => name === user.name) &&
+                !selectedUsers.some(({ id }) => id === user.id) &&
                 !ignoreUserIds.includes(user.id)
               )
             })
@@ -66,7 +64,7 @@ export function SelectUsers(props: {
       setFilteredUsers([])
       setIsSearching(false)
     }
-  }, [query, selectedNamesKey, ignoreUserIdsKey, searchLimit])
+  }, [query, selectedIdsKey, ignoreUserIdsKey, searchLimit])
 
   const shouldShow = maxUsers ? selectedUsers.length < maxUsers : true
 
@@ -146,13 +144,8 @@ export function SelectUsers(props: {
                           />
                           <div className="min-w-0 flex-1">
                             <div className="text-ink-900 truncate text-sm font-medium">
-                              {user.name}
+                              @{user.username}
                             </div>
-                            {showUserUsername && (
-                              <div className="text-ink-500 truncate text-xs">
-                                @{user.username}
-                              </div>
-                            )}
                           </div>
                         </button>
                       </MenuItem>

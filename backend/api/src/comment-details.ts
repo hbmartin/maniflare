@@ -1,5 +1,6 @@
 import { APIError } from 'common/api/utils'
 import { convertContractComment } from 'common/db/convert'
+import type { Row } from 'common/db/types'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import type { APIHandler } from './helpers/endpoint'
 
@@ -42,8 +43,28 @@ export const getCommentCount: APIHandler<'comment-count'> = async ({
 export const getCommentEdits: APIHandler<'comment-edits'> = async ({
   commentId,
 }) =>
-  createSupabaseDirectClient().manyOrNone(
-    `select * from contract_comment_edits where comment_id = $1
-     order by created_time desc, id desc`,
-    [commentId]
+  createSupabaseDirectClient().map(
+    `select e.*, u.username as current_author_username
+     from contract_comment_edits e
+     left join users u on u.id = e.data ->> 'userId'
+     where e.comment_id = $1
+     order by e.created_time desc, e.id desc`,
+    [commentId],
+    ({
+      current_author_username,
+      ...edit
+    }: Row<'contract_comment_edits'> & {
+      current_author_username: string | null
+    }) => {
+      const username = current_author_username || edit.data.userUsername || ''
+      if (!username && !edit.data.userId && !edit.data.userName) return edit
+      return {
+        ...edit,
+        data: {
+          ...edit.data,
+          userName: username || 'Unknown user',
+          userUsername: username,
+        },
+      }
+    }
   )

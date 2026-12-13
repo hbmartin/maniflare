@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import type { Notification } from 'common/notification'
+import { getSourceUrl, type Notification } from 'common/notification'
 import { HOUR_MS } from './fixtures'
 import {
   apiCall,
@@ -117,6 +117,34 @@ describe('notifications', () => {
 
     await json(await apiCall(alice, 'mark-all-notifications-new', {}))
     expect((await stored(alice, 'hers')).isSeen).toBe(true)
+  })
+
+  it('shows and links to the current username on an existing notification', async () => {
+    await notify(bob, 'follow', {
+      createdTime: now,
+      reason: 'on_new_follow',
+      sourceType: 'follow',
+      sourceId: alice.id,
+      sourceUserName: 'Former name',
+      sourceUserUsername: 'alice',
+    })
+    await notify(bob, 'snapshot', {
+      createdTime: now,
+      sourceUserName: 'Former name',
+      sourceUserUsername: 'alice',
+    })
+    await json(await apiCall(alice, 'me/update', { username: 'alice_new' }))
+    const notifications = await list(bob)
+    const follow = notifications.find((n) => n.id === 'follow')!
+    expect(follow).toMatchObject({
+      sourceUserName: 'alice_new',
+      sourceUserUsername: 'alice_new',
+    })
+    expect(getSourceUrl(follow)).toBe('/alice_new')
+    expect(notifications.find((n) => n.id === 'snapshot')).toMatchObject({
+      sourceUserName: 'alice',
+      sourceUserUsername: 'alice',
+    })
   })
 
   it('changes where a kind of notification goes', async () => {

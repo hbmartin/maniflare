@@ -29,7 +29,7 @@ async function notify(
 export async function createNominationNotifications(
   db: Queryable,
   nomination: InvitationNomination,
-  nominator: Pick<User, 'name' | 'username' | 'avatarUrl'>
+  nominator: Pick<User, 'username' | 'avatarUrl'>
 ) {
   const adminIds = await db.map(
     `select id from users where role = 'admin' and deactivated_time is null`,
@@ -45,7 +45,8 @@ export async function createNominationNotifications(
       sourceId: nomination.id,
       sourceType: 'invitation',
       sourceUpdateType: 'created',
-      sourceUserName: nominator.name,
+      sourceUserId: nomination.nominatedById,
+      sourceUserName: nominator.username,
       sourceUserUsername: nominator.username,
       sourceUserAvatarUrl: nominator.avatarUrl,
       sourceText: nomination.email,
@@ -81,7 +82,8 @@ export async function createInviteeJoinedNotification(
     sourceId: invitee.id,
     sourceType: 'user',
     sourceUpdateType: 'created',
-    sourceUserName: invitee.name,
+    sourceUserId: invitee.id,
+    sourceUserName: invitee.username,
     sourceUserUsername: invitee.username,
     sourceUserAvatarUrl: invitee.avatarUrl,
     sourceText: '',

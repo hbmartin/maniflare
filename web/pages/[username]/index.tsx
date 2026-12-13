@@ -51,7 +51,7 @@ import ImageWithBlurredShadow from 'web/components/widgets/image-with-blurred-sh
 import { Linkify } from 'web/components/widgets/linkify'
 import { linkClass } from 'web/components/widgets/site-link'
 import { Title } from 'web/components/widgets/title'
-import { StackedUserNames, UserLink } from 'web/components/widgets/user-link'
+import { ProfileUsername, UserLink } from 'web/components/widgets/user-link'
 import { useAdminOrMod } from 'web/hooks/use-admin'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useFollowers, useFollows } from 'web/hooks/use-follows'
@@ -194,7 +194,7 @@ function UserProfile(props: {
       className={clsx(isCurrentUser ? 'lg:!mt-0' : 'lg:mt-4')}
     >
       <SEO
-        title={`${user.name} (@${user.username})`}
+        title={`@${user.username}`}
         description={shouldIgnoreUser ? '' : user.bio ?? ''}
         url={`/${user.username}`}
         shouldIgnore={shouldIgnoreUser}
@@ -266,8 +266,7 @@ function UserProfile(props: {
                   )}
                 />
               </Col>
-              <StackedUserNames
-                usernameClassName={'sm:text-base'}
+              <ProfileUsername
                 className={'font-bold sm:mr-0 sm:text-xl'}
                 user={user}
                 followsYou={followsYou}
@@ -288,8 +287,7 @@ function UserProfile(props: {
                 }
                 size={48}
               />
-              <StackedUserNames
-                usernameClassName={'sm:text-base'}
+              <ProfileUsername
                 className={'font-bold sm:mr-0 sm:text-xl'}
                 user={user}
                 followsYou={followsYou}
@@ -907,7 +905,7 @@ function FollowsDialog(props: {
   return (
     <Modal open={isOpen} setOpen={setIsOpen}>
       <Col className="bg-canvas-0 max-h-[90vh] rounded pt-6">
-        <div className="px-6 pb-1 text-center text-xl">{user.name}</div>
+        <div className="px-6 pb-1 text-center text-xl">@{user.username}</div>
         <Tabs
           className="mx-6"
           tabs={[

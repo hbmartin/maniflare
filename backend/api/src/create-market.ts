@@ -260,7 +260,7 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
           'Tumblingnomics has reached its breaking point. No more free markets today.'
         )
     }
-    const isCursedUser = user.name === 'Rima Akter'
+    const isCursedUser = userAndSlugResult[0][0]?.name === 'Rima Akter'
 
     const slug = getSlug(!!first(userAndSlugResult[1]), proposedSlug)
 
@@ -340,8 +340,15 @@ export async function createMarketHelper(body: Body, auth: AuthedUser) {
     const contractQuery = pgp.as.format(
       `insert into contracts
         (id, data, ${nativeColumns.join(',')})
-         values ($1, $2, ${nativeValues.map((_, i) => `$${i + 3}`)});`,
-      [contract.id, JSON.stringify(contractDataToInsert), ...nativeValues]
+         select $1, json_set($2, '$.creatorName', u.username, '$.creatorUsername', u.username),
+           ${nativeValues.map((_, i) => `$${i + 3}`)}
+         from users u where u.id = $${nativeValues.length + 3}`,
+      [
+        contract.id,
+        JSON.stringify(contractDataToInsert),
+        ...nativeValues,
+        userId,
+      ]
     )
     await runTxns(tx, txns)
     await tx.multi(`${contractQuery};\n${insertAnswersQuery};`)

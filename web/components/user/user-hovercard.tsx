@@ -38,7 +38,7 @@ import { Row } from '../layout/row'
 import SuperBanControl from '../SuperBanControl'
 import { Avatar } from '../widgets/avatar'
 import { Linkify } from '../widgets/linkify'
-import { StackedUserNames } from '../widgets/user-link'
+import { ProfileUsername } from '../widgets/user-link'
 import { MOD_ACTION_TEXT_CLASS } from '../moderation/mod-action'
 
 export type UserHovercardProps = {
@@ -197,8 +197,7 @@ const FetchUserHovercardContent = forwardRef(
             <FollowButton userId={userId} size="xs" />
           </Row>
 
-          <StackedUserNames
-            usernameClassName={'text-base'}
+          <ProfileUsername
             className={'text-lg font-bold'}
             user={user}
             followsYou={false}

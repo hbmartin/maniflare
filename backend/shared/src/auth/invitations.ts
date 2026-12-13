@@ -454,16 +454,16 @@ class InvitationSendError extends APIError {
 }
 
 type PendingInvitation = Invitation & {
-  inviterName: string | null
+  inviterUsername: string | null
   attemptToken: string | null
 }
 
 async function readPendingInvitation(db: Queryable, id: string) {
-  // The inviter's name goes in the email; a bootstrap Invitation has none.
+  // The inviter's username goes in the email; a bootstrap Invitation has none.
   const found = await db.oneOrNone<PendingInvitation>(
     `select ${invitationColumns}, delivery_attempt_token as "attemptToken",
-       (select u.name from users u where u.id = invitations.invited_by_id)
-         as "inviterName"
+       (select u.username from users u where u.id = invitations.invited_by_id)
+         as "inviterUsername"
      from invitations where id = $1`,
     [id]
   )
@@ -503,13 +503,13 @@ async function sendReservedInvitation(
     })
     throw new InvitationSendError(release)
   }
-  const { inviterName, attemptToken: _attemptToken, ...invitation } = found
+  const { inviterUsername, attemptToken: _attemptToken, ...invitation } = found
 
   const deliveryStatus = await deliverInvitation(
     env,
     invitation,
     link,
-    inviterName ?? undefined
+    inviterUsername ?? undefined
   )
   if (deliveryStatus === 'uncertain')
     throw new InvitationSendError('unconfirmed')

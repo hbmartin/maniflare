@@ -106,7 +106,7 @@ describe('invitation policy', () => {
       })
       expect(logsOf('invitation').at(-1)).toMatchObject({
         email: 'modfriend@example.test',
-        inviterName: 'mona',
+        inviterUsername: mona.username,
       })
     })
   })
@@ -384,6 +384,11 @@ describe('invitation policy', () => {
           403
         )
       ).toBe('Only a pending nomination can be changed')
+
+      expect(logsOf('invitation').at(-1)).toMatchObject({
+        email: 'nominee@example.test',
+        inviterUsername: alice.username,
+      })
 
       const invitationId = decided.invitation.id
       const resend = () =>

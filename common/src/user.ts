@@ -38,6 +38,7 @@ export type User = {
   id: string
   createdTime: number
 
+  /** @deprecated Use username. */
   name: string
   username: string
   avatarUrl: string

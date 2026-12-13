@@ -3,14 +3,15 @@ import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
 import { DEFAULT_AVATAR_URL } from 'common/user'
 import { isReservedUsername } from 'common/envs/constants'
-import { cleanDisplayName, cleanUsername } from 'common/util/clean-username'
+import { cleanUsername } from 'common/util/clean-username'
 import { removeUndefinedProps } from 'common/util/object'
 import { cloneDeep } from 'lodash'
 import { trackAuditEvent } from 'shared/audit-events'
+import { DbError } from 'shared/db/client'
 import { throwErrorIfNotAdmin } from 'shared/helpers/auth'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { updateUser } from 'shared/supabase/users'
-import { getUser, getUserByUsername, log } from 'shared/utils'
+import { getUser } from 'shared/utils'
 import { APIError, APIHandler } from './helpers/endpoint'
 
 export const updateMe: APIHandler<'me/update'> = async (props, auth) => {
@@ -37,9 +38,6 @@ export const updateMe: APIHandler<'me/update'> = async (props, auth) => {
       throw new APIError(403, 'Your account is banned')
     }
   }
-  if (update.name) {
-    update.name = cleanDisplayName(update.name)
-  }
 
   if (update.username) {
     // Check if user is restricted from changing username (self-update only, admins can bypass)
@@ -56,10 +54,6 @@ export const updateMe: APIHandler<'me/update'> = async (props, auth) => {
       isReservedUsername(cleanedUsername)
     )
       throw new APIError(403, 'This username is reserved')
-    const otherUserExists = await getUserByUsername(cleanedUsername)
-    if (otherUserExists && otherUserExists.id !== userId) {
-      throw new APIError(403, 'Username already taken')
-    }
     update.username = cleanedUsername
   }
 
@@ -69,15 +63,35 @@ export const updateMe: APIHandler<'me/update'> = async (props, auth) => {
 
   const pg = createSupabaseDirectClient()
 
-  // updateUser now handles name/username as top-level columns automatically
-  await updateUser(pg, userId, removeUndefinedProps(update))
-
-  if (update.name || update.username || update.avatarUrl) {
-    await updateUserDenormalizedFields(userId, {
-      name: update.name,
-      username: update.username,
-      avatarUrl: update.avatarUrl,
+  try {
+    await pg.tx(async (tx) => {
+      await updateUser(tx, userId, removeUndefinedProps(update))
+      if (update.avatarUrl !== undefined) {
+        const contractUpdate: Partial<Contract> = {
+          creatorAvatarUrl: update.avatarUrl,
+        }
+        const commentUpdate: Partial<ContractComment> = {
+          userAvatarUrl: update.avatarUrl,
+        }
+        await tx.none(
+          'update contracts set data = json_patch(data, $1) where creator_id = $2',
+          [contractUpdate, userId]
+        )
+        await tx.none(
+          'update contract_comments set data = json_patch(data, $1) where user_id = $2',
+          [commentUpdate, userId]
+        )
+      }
     })
+  } catch (error) {
+    if (
+      error instanceof DbError &&
+      error.code === '23505' &&
+      error.message.includes('users_username_unique')
+    ) {
+      throw new APIError(403, 'Username already taken')
+    }
+    throw error
   }
 
   if (isAdminUpdate) {
@@ -88,48 +102,4 @@ export const updateMe: APIHandler<'me/update'> = async (props, auth) => {
   }
 
   return toUserAPIResponse({ ...user, ...update })
-}
-
-const updateUserDenormalizedFields = async (
-  userId: string,
-  update: {
-    username?: string
-    name?: string
-    avatarUrl?: string
-  }
-) => {
-  const pg = createSupabaseDirectClient()
-
-  log('Updating denormalized user data on contracts...')
-
-  const contractUpdate: Partial<Contract> = removeUndefinedProps({
-    creatorName: update.name,
-    creatorUsername: update.username,
-    creatorAvatarUrl: update.avatarUrl,
-  })
-
-  const contractIds = await pg.map(
-    `update contracts set data = json_patch(data, $1) where creator_id = $2 returning id`,
-    [JSON.stringify(contractUpdate), userId],
-    (row) => row.id
-  )
-  log(`Updated ${contractIds.length} contracts.`)
-
-  const commentUpdate: Partial<ContractComment> = removeUndefinedProps({
-    userName: update.name,
-    userUsername: update.username,
-    userAvatarUrl: update.avatarUrl,
-  })
-
-  const commentIds = await pg.map(
-    `update contract_comments
-     set data = json_patch(data, $2)
-     where user_id = $1
-     returning comment_id`,
-    [userId, JSON.stringify(commentUpdate)],
-    (row) => row.comment_id
-  )
-  log(`Updated ${commentIds.length} comments.`)
-
-  log('Done denormalizing!')
 }

@@ -16,6 +16,7 @@ const visitorAddresses = {
   'profile-viewer': '10.0.2.7',
   'topic-urls': '10.0.2.8',
   'query-navigation': '10.0.2.9',
+  'username-only': '10.0.2.10',
 }
 
 async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
@@ -68,6 +69,32 @@ function latch() {
   })
   return { ready, release }
 }
+
+test('onboards and edits profiles with only a username', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await signIn(page, 'username-only')
+  const username = 'ui_username_only'
+  const onboardingUsername = page.getByLabel(/^Username/)
+  const editUsername = page.getByLabel('Username', { exact: true })
+  const displayNameField = page.getByLabel(/^display name/i)
+
+  await page.goto('/onboarding')
+  await expect(onboardingUsername).toBeVisible()
+  await expect(displayNameField).toHaveCount(0)
+  await onboardingUsername.fill(username)
+  await page.getByRole('button', { name: 'Join' }).click()
+  await expect(page).toHaveURL('/home')
+
+  await page.goto(`/${username}?tab=edit%20profile`)
+  await expect(editUsername).toHaveValue(username)
+  await expect(displayNameField).toHaveCount(0)
+
+  await page.goto('/admin/update-user')
+  await page.getByPlaceholder('Search by username...').fill(username)
+  await page.getByRole('button', { name: /@ui_username_only$/ }).click()
+  await expect(editUsername).toHaveValue(username)
+  await expect(displayNameField).toHaveCount(0)
+})
 
 test('keeps Live and Leaderboards in sync with the topic URL', async ({
   page,

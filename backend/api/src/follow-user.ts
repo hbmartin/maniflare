@@ -37,11 +37,11 @@ export const followUserInternal = async (
       const today = new Date()
 
       const user = await pg.one<{
-        name: string
+        id: string
         username: string
         avatarUrl: string | null
       }>(
-        `select name, username, data ->> '$.avatarUrl' as "avatarUrl"
+        `select id, username, data ->> '$.avatarUrl' as "avatarUrl"
          from users where id = $1`,
         [me]
       )
@@ -52,7 +52,7 @@ export const followUserInternal = async (
         me,
         'follow',
         'created',
-        user as any,
+        user,
         `${me}-${today.toDateString()}-follow`,
         '',
         { recipients: [them] }

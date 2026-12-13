@@ -40,8 +40,11 @@ function getSearchUserSQL(props: {
   userId?: string // search only this user's followers
 }) {
   const { term, userId } = props
-  // Every word of the term in the name or username, the last as a prefix.
-  const query = ftsQuery(searchWords(term), { prefix: true })
+  // The last word can match a username prefix.
+  const query = ftsQuery(searchWords(term), {
+    prefix: true,
+    column: 'username',
+  })
 
   return renderSql(
     select('users.*'),

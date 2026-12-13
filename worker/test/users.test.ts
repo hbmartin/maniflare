@@ -125,7 +125,7 @@ describe('users', () => {
       ).toEqual([{ id: alice.id, balance: 1000 }])
     })
 
-    it('updates the profile and the name shown on their markets and comments', async () => {
+    it('only accepts username changes and updates existing attributions atomically', async () => {
       await seed('contracts', {
         id: 'alices-market',
         data: {
@@ -153,27 +153,85 @@ describe('users', () => {
         },
       })
 
+      await seed('chart_annotations', {
+        id: 1,
+        contract_id: 'alices-market',
+        event_time: now,
+        creator_id: alice.id,
+        creator_name: 'Former name',
+        creator_username: 'alice',
+        creator_avatar_url: '',
+      })
+      await seed('contract_edits', {
+        id: 1,
+        contract_id: 'alices-market',
+        editor_id: bob.id,
+        data: {
+          creatorId: alice.id,
+          creatorName: 'Former name',
+          creatorUsername: 'alice',
+          question: 'Will it rain tomorrow?',
+        },
+      })
+      await env.DB.prepare("update users set name = 'Former name' where id = ?")
+        .bind(alice.id)
+        .run()
+      const search = (term: string) =>
+        apiCall(bob, 'search-users', { term }).then((r) => json(r))
+      expect(await search('Former')).toEqual([])
+      expect(await search('ali')).toEqual([
+        expect.objectContaining({ name: 'alice', username: 'alice' }),
+      ])
+
       const updated = await json(
-        await apiCall(alice, 'me/update', { name: 'Alice A.', bio: 'Hi' })
+        await apiCall(alice, 'me/update', {
+          name: 'Ignored name',
+          username: 'alice_new',
+          bio: 'Hi',
+        })
       )
-      expect(updated).toMatchObject({ name: 'Alice A.', bio: 'Hi' })
+      expect(updated).toMatchObject({
+        name: 'alice_new',
+        username: 'alice_new',
+        bio: 'Hi',
+      })
+      await json(
+        await apiCall(alice, 'me/update', { username: 'BOB', bio: 'Rejected' }),
+        403
+      )
       expect(
-        (await json(await apiCall(bob, 'user/by-id/:id', { id: alice.id })))
-          .name
-      ).toBe('Alice A.')
+        await json(await apiCall(bob, 'user/by-id/:id', { id: alice.id }))
+      ).toMatchObject({ name: 'alice_new', username: 'alice_new', bio: 'Hi' })
 
       const market = await one<{ data: string }>(
         `select data from contracts where id = 'alices-market'`
       )
       expect(JSON.parse(market.data)).toMatchObject({
-        creatorName: 'Alice A.',
-        creatorUsername: 'alice',
+        creatorName: 'alice_new',
+        creatorUsername: 'alice_new',
         question: 'Will it rain?',
       })
       const comment = await one<{ data: string }>(
         `select data from contract_comments where comment_id = 'c1'`
       )
-      expect(JSON.parse(comment.data)).toMatchObject({ userName: 'Alice A.' })
+      expect(JSON.parse(comment.data)).toMatchObject({
+        userName: 'alice_new',
+        userUsername: 'alice_new',
+      })
+      expect(
+        await one(`select * from chart_annotations where id = 1`)
+      ).toMatchObject({
+        creator_name: 'alice_new',
+        creator_username: 'alice_new',
+      })
+      const { edits } = await json(
+        await apiCall(bob, 'market/:id/edits', { id: 'alices-market' })
+      )
+      expect(edits[0].data).toMatchObject({
+        creatorName: 'alice_new',
+        creatorUsername: 'alice_new',
+        question: 'Will it rain tomorrow?',
+      })
     })
 
     it("refuses a username that's taken, or a page's path", async () => {
