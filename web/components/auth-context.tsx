@@ -65,19 +65,22 @@ export function AuthProvider(props: {
   const matchingPrivateUser =
     privateUser?.id === user?.id ? privateUser : undefined
   const verified = authLoaded || !!serverUser
+  // The realtime hooks load the private User too: once one has arrived for
+  // the verified User, the failed first load no longer matters.
+  const loadFailed = profileLoadFailed && !(verified && matchingPrivateUser)
 
   // The context value. Kept while nothing in it changed, so a re-render here
   // (a websocket message, the tab coming back) doesn't re-render every
   // component that reads it, or re-write the cached User.
   const authUser = useMemo<AuthUser>(() => {
-    if (user === null || (!user && !profileLoadFailed)) return user
+    if (user === null || (!user && !loadFailed)) return user
     return {
       user,
       privateUser: matchingPrivateUser,
       authLoaded: verified,
-      profileLoadFailed,
+      profileLoadFailed: loadFailed,
     }
-  }, [user, matchingPrivateUser, verified, profileLoadFailed])
+  }, [user, matchingPrivateUser, verified, loadFailed])
 
   useEffect(() => {
     if (

@@ -111,6 +111,13 @@ export function withServerApi<P extends Record<string, any>>(
   }
 }
 
+/**
+ * Clears the session cookie the API rejected. A cookie is cleared by name,
+ * whatever the browser holds when the response lands: if another tab signed
+ * in while this request was in flight, its new session goes too. Accepted:
+ * the window is one request and the cost is signing in again, and clearing
+ * from the browser (leaveDeadSession) races the same way for longer.
+ */
 function expireSessionCookies(ctx: GetServerSidePropsContext) {
   if (!cookieHeaderHasSession(ctx.req.headers.cookie)) return
   const header = ctx.res.getHeader('Set-Cookie')

@@ -566,14 +566,18 @@ function SearchContent(
   const followedMembership = useRef<
     { userId: string; ids: string } | undefined
   >(undefined)
+  // Whether the results refresh started: it doesn't in a hidden tab, or
+  // before the search params are ready.
   const refreshFollowedResults = useEvent(() => {
     void refreshFollowedGroups()
-    if (props.useUrlParams) refreshBrowseResults()
-    else void refreshContracts()
+    if (props.useUrlParams) return refreshBrowseResults()
+    if (!isReady) return false
+    void refreshContracts()
+    return true
   })
   const userId = user?.id
   useEffect(() => {
-    if (!visible || !selectedFollowed || !userId) return
+    if (!visible || !selectedFollowed || !userId || !isReady) return
     let current = true
     api('get-my-group-roles', {}, { cache: 'no-store' })
       .then((memberships) => {
@@ -583,8 +587,10 @@ function SearchContent(
         )
         const previous = followedMembership.current
         if (previous?.userId === userId && previous.ids === ids) return
-        followedMembership.current = { userId, ids }
-        refreshFollowedResults()
+        // Recorded only once the refresh started, so a dropped one is
+        // tried again the next time the tab is visible.
+        if (refreshFollowedResults())
+          followedMembership.current = { userId, ids }
       })
       .catch((error) => {
         if (current) console.error('Could not load followed Topics', error)
@@ -592,7 +598,7 @@ function SearchContent(
     return () => {
       current = false
     }
-  }, [visible, selectedFollowed, userId, refreshFollowedResults])
+  }, [visible, selectedFollowed, userId, isReady, refreshFollowedResults])
 
   const usersFollowedGroups = followedGroupsData?.lite
   const followedGroupsCount = followedGroupsData?.lite?.length ?? 0

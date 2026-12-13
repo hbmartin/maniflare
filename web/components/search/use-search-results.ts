@@ -90,8 +90,9 @@ export function useSearchResults(props: {
   )
 
   const refreshBrowseResults = useEvent(() => {
-    if (!isReady || document.hidden) return
+    if (!isReady || document.hidden) return false
     setRefreshRequested((count) => count + 1)
+    return true
   })
 
   const querySearchResults = useEvent(
