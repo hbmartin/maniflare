@@ -176,12 +176,23 @@ function inType(node) {
   return false
 }
 
-function inHandlerMap(node, file) {
-  if (!file.startsWith(workerRoutes)) return false
+// The route of the worker-routes handler-map entry around a node, and whether
+// the node is the entry's whole value, which registeredHandlers records. A use
+// inside an inline handler, such as `route: () => helper()`, isn't recorded.
+function handlerEntry(node, file) {
+  if (!file.startsWith(workerRoutes)) return undefined
   for (let parent = node.parent; parent; parent = parent.parent) {
-    if (ts.isVariableDeclaration(parent)) return !!identifierText(parent.name)?.endsWith('Handlers')
+    if (
+      (ts.isPropertyAssignment(parent) || ts.isShorthandPropertyAssignment(parent)) &&
+      ts.isObjectLiteralExpression(parent.parent) &&
+      ts.isVariableDeclaration(parent.parent.parent) &&
+      identifierText(parent.parent.parent.name)?.endsWith('Handlers')
+    ) {
+      const value = ts.isPropertyAssignment(parent) ? parent.initializer : parent.name
+      return { route: identifierText(parent.name), whole: node === value }
+    }
   }
-  return false
+  return undefined
 }
 
 function analyzeCoordination(files = {}) {
@@ -196,6 +207,11 @@ function analyzeCoordination(files = {}) {
     Object.entries(files).map(([path, contents]) => [resolve(root, path), contents])
   )
   const host = ts.createCompilerHost(options)
+  // Fixture files exist only here, so module resolution has to find them too.
+  const fileExists = host.fileExists.bind(host)
+  host.fileExists = (fileName) => virtualSources.has(fileName) || fileExists(fileName)
+  const readFile = host.readFile.bind(host)
+  host.readFile = (fileName) => virtualSources.get(fileName) ?? readFile(fileName)
   const getSourceFile = host.getSourceFile.bind(host)
   host.getSourceFile = (fileName, languageVersion, ...args) => {
     const contents = virtualSources.get(fileName)
@@ -226,7 +242,8 @@ function analyzeCoordination(files = {}) {
     const handlers = registeredHandlers(sources, checker)
 
     // Identifiers by name, with the local names that imports and re-exports
-    // give a function, so a reference under another name is found too.
+    // give a function (through any number of renames), so a reference under
+    // another name is found too.
     const byName = new Map()
     const aliases = new Map()
     const note = (map, key, value) => map.set(key, [...(map.get(key) ?? []), value])
@@ -244,16 +261,18 @@ function analyzeCoordination(files = {}) {
     // use, or undefined at a module's top level. Uses in a worker-routes
     // handler map are routes, which `handlers` has.
     const usesOf = (symbol) => {
-      const names = [symbol.name, ...(aliases.get(symbol.name) ?? [])]
+      const names = new Set([symbol.name])
+      for (const name of names) for (const alias of aliases.get(name) ?? []) names.add(alias)
       const uses = []
-      for (const node of names.flatMap((name) => byName.get(name) ?? [])) {
+      for (const node of [...names].flatMap((name) => byName.get(name) ?? [])) {
         if (isDeclarationName(node) || isImportOrExport(node) || inType(node)) continue
         const used = ts.isShorthandPropertyAssignment(node.parent)
           ? checker.getShorthandAssignmentValueSymbol(node.parent)
           : checker.getSymbolAtLocation(node)
         if (resolved(checker, used) !== symbol) continue
-        if (inHandlerMap(node, normalize(node.getSourceFile().fileName))) continue
-        uses.push({ node, owner: owningDeclarations(node)[0] })
+        const entry = handlerEntry(node, normalize(node.getSourceFile().fileName))
+        if (entry?.whole) continue
+        uses.push({ node, route: entry?.route, owner: owningDeclarations(node)[0] })
       }
       return uses
     }
@@ -271,8 +290,9 @@ function analyzeCoordination(files = {}) {
           return
         }
         for (const route of handlers.get(current) ?? []) result.routes.add(route)
-        for (const { node, owner } of usesOf(current)) {
-          if (owner) walk(symbolOf(owner))
+        for (const { node, route, owner } of usesOf(current)) {
+          if (route) result.routes.add(route)
+          else if (owner) walk(symbolOf(owner))
           else result.unaudited.push(`${where(node)} uses ${current.name} outside a function`)
         }
       }
@@ -301,8 +321,14 @@ function analyzeCoordination(files = {}) {
               sinkImplementations.has(`${file}:${owner.name.text}`)
             )
             const call = `${where(node)} ${symbol.name}`
+            const inline = owners.length ? undefined : handlerEntry(node, file)
             if (isSink) {
               // A sink built from other sinks: its own callers are checked.
+            } else if (inline) {
+              if (!coordinated.has(inline.route))
+                violations.push(
+                  `${call} is reachable from ${inline.route}, which is not coordinated`
+                )
             } else if (!owners.length) {
               violations.push(`${call} is called outside a function`)
             } else {
@@ -373,22 +399,29 @@ const coordinatedEndpoints = [
 ]
 
 const fixturePath = `${workerRoutes}coordination-fixture.ts`
+const barrelPath = 'backend/api/src/coordination-fixture-barrel.ts'
 let actual
 let withFixture
 beforeAll(() => {
   const check = analyzeCoordination({
+    [barrelPath]: `export { executeBetResults as placeBets } from './place-bet'`,
     [fixturePath]: `import { runTxn as transferMana } from 'shared/txn/run-txn'
     import { executeBetResults } from 'api/place-bet'
+    import { placeBets as placeRenamed } from 'api/coordination-fixture-barrel'
     const approved = () => transferMana()
     const unapproved = () => transferMana()
     const placeThroughComment = () => executeBetResults()
+    const placeThroughRenames = () => placeRenamed()
     export const fixtureHandlers = {
       'admin-grant-mana': approved,
       me: unapproved,
       comment: placeThroughComment,
+      'fixture-renamed': placeThroughRenames,
+      'fixture-inline': () => executeBetResults(),
+      'fixture-inline-write': () => transferMana(),
     }`,
   })
-  actual = check((file) => file !== fixturePath)
+  actual = check((file) => !file.includes('coordination-fixture'))
   withFixture = check()
 }, 60_000)
 
@@ -407,12 +440,16 @@ it('lists every endpoint that reaches a write helper', () => {
   }
 })
 
-it('reports uncoordinated writes, direct, aliased or through a helper', () => {
+it('reports uncoordinated writes, direct, aliased, inline or through a helper', () => {
   const added = withFixture.violations.filter((entry) => !actual.violations.includes(entry))
   expect(added.filter((entry) => entry.startsWith(fixturePath))).toEqual([
-    `${fixturePath}:4 runTxn is reachable from me, which is not coordinated`,
+    `${fixturePath}:5 runTxn is reachable from me, which is not coordinated`,
+    `${fixturePath}:14 runTxn is reachable from fixture-inline-write, which is not coordinated`,
   ])
   const throughHelper = added.filter((entry) => !entry.startsWith(fixturePath))
-  expect(throughHelper.length).toBeGreaterThan(0)
-  for (const entry of throughHelper) expect(entry).toMatch(/is reachable from comment, which/)
+  for (const route of ['comment', 'fixture-renamed', 'fixture-inline']) {
+    expect(throughHelper.filter((entry) => entry.includes(` from ${route}, `))).not.toEqual([])
+  }
+  for (const entry of throughHelper)
+    expect(entry).toMatch(/is reachable from (comment|fixture-renamed|fixture-inline), which/)
 })

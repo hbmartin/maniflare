@@ -44,6 +44,12 @@ test('requires a migration for every bound durable object class', () => {
   ).not.toThrow()
   expect(
     check({
+      ...bind('Next'),
+      ...withNew({ tag: 'v2', renamed_classes: [{ from: 'Missing', to: 'Next' }] }),
+    })
+  ).toThrow('Missing')
+  expect(
+    check({
       durable_objects: { bindings: [{ class_name: 'Elsewhere', script_name: 'other-worker' }] },
       ...withNew(),
     })

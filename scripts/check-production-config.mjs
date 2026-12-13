@@ -59,6 +59,8 @@ function liveClasses(migrations) {
     for (const name of migration.new_classes ?? []) live.add(name)
     for (const name of migration.new_sqlite_classes ?? []) live.add(name)
     for (const { from, to } of migration.renamed_classes ?? []) {
+      if (!live.has(from))
+        throw new Error(`Migration ${migration.tag} renames ${from}, which no earlier one created.`)
       live.delete(from)
       live.add(to)
     }
