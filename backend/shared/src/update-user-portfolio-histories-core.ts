@@ -177,13 +177,8 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
     const didPortfolioChange =
       currentPortfolio === undefined ||
       currentPortfolio.balance !== newPortfolio.balance ||
-      currentPortfolio.cashBalance !== newPortfolio.cashBalance ||
-      currentPortfolio.spiceBalance !== newPortfolio.spiceBalance ||
       currentPortfolio.totalDeposits !== newPortfolio.totalDeposits ||
-      currentPortfolio.totalCashDeposits !== newPortfolio.totalCashDeposits ||
       currentPortfolio.investmentValue !== newPortfolio.investmentValue ||
-      currentPortfolio.cashInvestmentValue !==
-        newPortfolio.cashInvestmentValue ||
       currentPortfolio.loanTotal !== newPortfolio.loanTotal ||
       currentPortfolio.profit !== newPortfolio.profit
 
@@ -425,11 +420,6 @@ export const calculateNewPortfolioMetricsWithContractMetrics = (
   contractsById: { [k: string]: Contract },
   contractMetrics: ContractMetric[]
 ) => {
-  const cashPayouts = getUnresolvedStatsForToken(
-    'CASH',
-    contractMetrics,
-    contractsById
-  ).value
   const manaPayouts = getUnresolvedStatsForToken(
     'MANA',
     contractMetrics,
@@ -442,12 +432,8 @@ export const calculateNewPortfolioMetricsWithContractMetrics = (
   )
   return {
     investmentValue: manaPayouts,
-    cashInvestmentValue: cashPayouts,
     balance: user.balance,
-    cashBalance: user.cashBalance,
-    spiceBalance: user.spiceBalance,
     totalDeposits: user.totalDeposits,
-    totalCashDeposits: user.totalCashDeposits,
     loanTotal,
     timestamp: Date.now(),
     userId: user.id,

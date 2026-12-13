@@ -103,7 +103,6 @@ export function BetsSummary(props: {
   const user = useUser()
   const isAdmin = useAdmin()
   const bettor = useDisplayUserById(metric.userId)
-  const isCashContract = contract.token === 'CASH'
 
   if (metric.invested === 0 && metric.profit === 0) return null
 
@@ -118,7 +117,7 @@ export function BetsSummary(props: {
           <Col>
             <div className="text-ink-500 text-sm">Payout</div>
             <div className="whitespace-nowrap">
-              <MoneyDisplay amount={payout} isCashContract={isCashContract} />{' '}
+              <MoneyDisplay amount={payout} />{' '}
               <ProfitBadge profitPercent={profitPercent} />
             </div>
           </Col>
@@ -136,10 +135,7 @@ export function BetsSummary(props: {
                     />
                   </div>
                   <div className="whitespace-nowrap">
-                    <MoneyDisplay
-                      amount={expectation}
-                      isCashContract={isCashContract}
-                    />
+                    <MoneyDisplay amount={expectation} />
                   </div>
                 </Col>
               </Col>
@@ -151,16 +147,9 @@ export function BetsSummary(props: {
                     text={
                       <>
                         {areYourBets ? "You'll get " : "They'll get "}
-                        <MoneyDisplay
-                          amount={Math.abs(position)}
-                          isCashContract={isCashContract}
-                        />{' '}
-                        if this question resolves {exampleOutcome} (and{' '}
-                        <MoneyDisplay
-                          amount={0}
-                          isCashContract={isCashContract}
-                        />{' '}
-                        otherwise).
+                        <MoneyDisplay amount={Math.abs(position)} /> if this
+                        question resolves {exampleOutcome} (and{' '}
+                        <MoneyDisplay amount={0} /> otherwise).
                       </>
                     }
                   />
@@ -168,19 +157,11 @@ export function BetsSummary(props: {
                 <div className="whitespace-nowrap">
                   {position > 1e-7 ? (
                     <>
-                      <MoneyDisplay
-                        amount={position}
-                        isCashContract={isCashContract}
-                      />{' '}
-                      on <YesLabel />
+                      <MoneyDisplay amount={position} /> on <YesLabel />
                     </>
                   ) : position < -1e-7 ? (
                     <>
-                      <MoneyDisplay
-                        amount={-position}
-                        isCashContract={isCashContract}
-                      />{' '}
-                      on <NoLabel />
+                      <MoneyDisplay amount={-position} /> on <NoLabel />
                     </>
                   ) : (
                     '——'
@@ -198,10 +179,7 @@ export function BetsSummary(props: {
                   />
                 </div>
                 <div className="whitespace-nowrap">
-                  <MoneyDisplay
-                    amount={payout}
-                    isCashContract={isCashContract}
-                  />
+                  <MoneyDisplay amount={payout} />
                 </div>
               </Col>
             )}
@@ -215,7 +193,7 @@ export function BetsSummary(props: {
               <InfoTooltip text="Cost basis. Cash originally invested in this question, using average cost accounting." />
             </div>
             <div className="whitespace-nowrap">
-              <MoneyDisplay amount={invested} isCashContract={isCashContract} />
+              <MoneyDisplay amount={invested} />
             </div>
           </Col>
 
@@ -229,7 +207,7 @@ export function BetsSummary(props: {
               />
             </div>
             <div className="whitespace-nowrap">
-              <MoneyDisplay amount={profit} isCashContract={isCashContract} />
+              <MoneyDisplay amount={profit} />
               <ProfitBadge profitPercent={profitPercent} round={true} />
             </div>
           </Col>
@@ -246,10 +224,7 @@ export function BetsSummary(props: {
               />
             </div>
             <div className="whitespace-nowrap">
-              <MoneyDisplay
-                amount={expectation}
-                isCashContract={isCashContract}
-              />
+              <MoneyDisplay amount={expectation} />
             </div>
           </Col>
         )}

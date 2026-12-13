@@ -36,8 +36,6 @@ type AnyTxnType =
   | BotCommentFee
   | AirDrop
   | ManifoldTopUp
-  | ProfitFee
-  | UndoResolutionFee
 
 export type AnyTxnCategory = AnyTxnType['category']
 
@@ -54,7 +52,7 @@ export type Txn<T extends AnyTxnType = AnyTxnType> = {
   toType: SourceType
 
   amount: number
-  token: 'M$' | 'SHARE' | 'SPICE' | 'CASH' // if you add a new type, update the check in txn table schema
+  token: 'M$' | 'SHARE'
 
   category: AnyTxnType['category']
 
@@ -128,7 +126,7 @@ type ContractOldResolutionPayout = {
   fromType: 'CONTRACT'
   toType: 'USER'
   category: 'CONTRACT_RESOLUTION_PAYOUT'
-  token: 'M$' | 'CASH'
+  token: 'M$'
   data: {
     /** @deprecated - we use CONTRACT_UNDO_RESOLUTION_PAYOUT **/
     reverted?: boolean
@@ -147,14 +145,14 @@ type ContractAnte = {
   fromType: 'USER' | 'BANK'
   toType: 'CONTRACT'
   category: 'CREATE_CONTRACT_ANTE'
-  token: 'M$' | 'CASH'
+  token: 'M$'
 }
 
 type ContractUndoOldResolutionPayout = {
   fromType: 'USER'
   toType: 'CONTRACT'
   category: 'CONTRACT_UNDO_RESOLUTION_PAYOUT'
-  token: 'M$' | 'CASH'
+  token: 'M$'
   data: {
     revertsTxnId: string
   }
@@ -238,7 +236,7 @@ type ManaPay = {
   category: 'MANA_PAYMENT'
   fromType: 'USER'
   toType: 'USER'
-  token: 'M$' | 'SPICE' | 'CASH'
+  token: 'M$'
   data: {
     visibility: 'public' | 'private'
     message: string
@@ -279,14 +277,14 @@ type AddSubsidy = {
   category: 'ADD_SUBSIDY'
   fromType: 'USER'
   toType: 'CONTRACT'
-  token: 'M$' | 'CASH'
+  token: 'M$'
 }
 
 type RemoveSubsidy = {
   category: 'REMOVE_SUBSIDY'
   fromType: 'CONTRACT'
   toType: 'USER'
-  token: 'M$' | 'CASH'
+  token: 'M$'
 }
 
 type ReclaimMana = {
@@ -307,7 +305,7 @@ type AirDrop = {
   category: 'AIR_DROP'
   fromType: 'BANK'
   toType: 'USER'
-  token: 'M$' | 'CASH'
+  token: 'M$'
 }
 
 type ManifoldTopUp = {
@@ -315,29 +313,6 @@ type ManifoldTopUp = {
   fromType: 'BANK'
   toType: 'USER'
   token: 'M$'
-}
-
-type ProfitFee = {
-  category: 'CONTRACT_RESOLUTION_FEE'
-  fromType: 'USER'
-  toType: 'BANK'
-  token: 'M$' | 'CASH'
-  data: {
-    contractId: string
-    payoutStartTime: number
-    answerId?: string
-  }
-}
-
-type UndoResolutionFee = {
-  category: 'UNDO_CONTRACT_RESOLUTION_FEE'
-  fromType: 'BANK'
-  toType: 'USER'
-  token: 'M$' | 'CASH'
-  data: {
-    revertsTxnId: string
-    contractId: string
-  }
 }
 
 // Mana an Admin grants a User; the Admin's message is the description.
@@ -381,6 +356,4 @@ export type ReclaimManaTxn = Txn & ReclaimMana
 export type BotCommentFeeTxn = Txn & BotCommentFee
 export type AirDropTxn = Txn & AirDrop
 export type ManifoldTopUpTxn = Txn & ManifoldTopUp
-export type ProfitFeeTxn = Txn & ProfitFee
-export type UndoResolutionFeeTxn = Txn & UndoResolutionFee
 export type AdminRewardTxn = Txn & AdminReward

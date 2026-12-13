@@ -318,7 +318,7 @@ export const createManaPaymentNotification = async (
   toUserId: string,
   amount: number,
   message: string | undefined,
-  token: 'M$' | 'CASH'
+  token: 'M$'
 ) => {
   const privateUser = await getPrivateUser(toUserId)
   if (!privateUser) return

@@ -120,18 +120,6 @@ export const updateMarket: APIHandler<'market/:contractId/update'> =
       throw new APIError(403, 'Cannot update closeTime for resolved contracts')
     }
 
-    if (
-      contract.siblingContractId &&
-      (description != undefined || question != undefined) &&
-      !isAdmin(auth) &&
-      contract.creatorId !== auth.uid
-    ) {
-      throw new APIError(
-        403,
-        'Only Manifold team or the question creator can update title/description of sweepcash questions'
-      )
-    }
-
     const update = removeUndefinedProps({
       question,
       coverImageUrl,

@@ -298,7 +298,6 @@ function OrderRow(props: {
     await api('bet/cancel/:betId', { betId: bet.id })
     setIsCancelling(false)
   }
-  const isCashContract = contract.token === 'CASH'
   const expired = bet.expiresAt && bet.expiresAt < Date.now()
   const filled = bet.amount >= bet.orderAmount
   const cancelled = bet.isCancelled
@@ -342,10 +341,7 @@ function OrderRow(props: {
           : formatPercent(limitProb)}
       </td>
       <td className="text-ink-900 py-3 font-medium">
-        <MoneyDisplay
-          amount={orderAmount - amount}
-          isCashContract={isCashContract}
-        />
+        <MoneyDisplay amount={orderAmount - amount} />
       </td>
       {isYou && (
         <td className="py-3">
@@ -735,11 +731,7 @@ function OrderBookRow(props: {
           </button>
         </Row>
         <span className="text-ink-900 text-sm font-semibold">
-          <MoneyDisplay
-            amount={total}
-            numberType="short"
-            isCashContract={contract.token === 'CASH'}
-          />
+          <MoneyDisplay amount={total} numberType="short" />
         </span>
       </Row>
 
@@ -758,10 +750,7 @@ function OrderBookRow(props: {
                   <UserLink user={u} short className="text-ink-600" />
                 </Row>
                 <span className="text-ink-600">
-                  <MoneyDisplay
-                    amount={b.orderAmount - b.amount}
-                    isCashContract={contract.token === 'CASH'}
-                  />
+                  <MoneyDisplay amount={b.orderAmount - b.amount} />
                 </span>
               </Row>
             )

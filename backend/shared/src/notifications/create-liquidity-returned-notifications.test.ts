@@ -17,7 +17,7 @@ vi.mock('shared/supabase/notifications', () => ({
 }))
 vi.mock('shared/utils', () => ({ getPrivateUser: vi.fn() }))
 
-it('records only opted-in other providers receiving at least one unit, with CASH context', async () => {
+it("records only opted-in other providers receiving at least one unit, with the market's token", async () => {
   const privateUser = {
     id: 'provider',
     notificationPreferences: getDefaultNotificationPreferences(),
@@ -58,7 +58,7 @@ it('records only opted-in other providers receiving at least one unit, with CASH
   await createLiquidityReturnedNotifications(
     {
       id: 'market',
-      token: 'CASH',
+      token: 'MANA',
       slug: 'market',
       question: 'Test market',
     } as Contract,
@@ -85,7 +85,7 @@ it('records only opted-in other providers receiving at least one unit, with CASH
       sourceId: 'caller',
       sourceContractId: 'market',
       sourceText: amount,
-      data: { token: 'CASH' },
+      data: { token: 'MANA' },
     })
   }
 })

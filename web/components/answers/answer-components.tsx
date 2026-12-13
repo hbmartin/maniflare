@@ -623,7 +623,6 @@ export function AnswerPosition(props: {
   const yesWinnings = totalShares.YES ?? 0
   const noWinnings = totalShares.NO ?? 0
   const position = yesWinnings - noWinnings
-  const isCashContract = contract.token === 'CASH'
   const canSell =
     tradingAllowed(contract, answer) &&
     !(contract.creatorBannedFromBetting && user.id === contract.creatorId)
@@ -649,10 +648,7 @@ export function AnswerPosition(props: {
           {position > 1e-7 ? (
             <>
               <span className="text-ink-700">
-                <MoneyDisplay
-                  amount={position}
-                  isCashContract={isCashContract}
-                />
+                <MoneyDisplay amount={position} />
               </span>{' '}
               on
               <YesLabel />
@@ -661,10 +657,7 @@ export function AnswerPosition(props: {
             <>
               <span className="text-ink-700">
                 {' '}
-                <MoneyDisplay
-                  amount={-position}
-                  isCashContract={isCashContract}
-                />
+                <MoneyDisplay amount={-position} />
               </span>{' '}
               on
               <NoLabel />
@@ -677,7 +670,7 @@ export function AnswerPosition(props: {
         <Row className="gap-1">
           <div className="text-ink-500">Spent</div>
           <div className="text-ink-700">
-            <MoneyDisplay amount={invested} isCashContract={isCashContract} />
+            <MoneyDisplay amount={invested} />
           </div>
         </Row>
         {hasLoan && (
@@ -685,7 +678,7 @@ export function AnswerPosition(props: {
             &middot;
             <Row className="gap-1 text-amber-700">
               <span>Loan</span>
-              <MoneyDisplay amount={answerLoan} isCashContract={false} />
+              <MoneyDisplay amount={answerLoan} />
             </Row>
           </>
         )}

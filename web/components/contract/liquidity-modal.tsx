@@ -27,7 +27,6 @@ import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { BuyAmountInput } from '../widgets/amount-input'
 import { InfoTooltip } from '../widgets/info-tooltip'
-import { MOD_ACTION_TEXT_CLASS, ModActionBadge } from '../moderation/mod-action'
 
 export function AddLiquidityModal(props: {
   contract: MarketContract
@@ -100,11 +99,7 @@ export function AddLiquidityModal(props: {
             <div className="bg-canvas-50 divide-ink-200 divide-y rounded-lg border">
               {lps.map((lp) => (
                 <div key={lp.id} className="px-3 py-2.5">
-                  <FeedLiquidity
-                    liquidity={lp}
-                    isCashContract={contract.token === 'CASH'}
-                    avatarSize="xs"
-                  />
+                  <FeedLiquidity liquidity={lp} avatarSize="xs" />
                 </div>
               ))}
             </div>
@@ -121,7 +116,6 @@ function LiquidityStats(props: {
   liquidities: LiquidityProvision[] | undefined
 }) {
   const { contract, answerId, liquidities } = props
-  const isCashContract = contract.token === 'CASH'
   const user = useUser()
 
   // What the user added that the drizzle hasn't put into the pools yet: on
@@ -156,12 +150,9 @@ function LiquidityStats(props: {
           {answerId ? 'Market liquidity:' : 'Liquidity:'}
         </span>
         <span className="text-ink-900 font-medium">
-          <MoneyDisplay amount={drizzled} isCashContract={isCashContract} />
+          <MoneyDisplay amount={drizzled} />
           {' / '}
-          <MoneyDisplay
-            amount={contract.totalLiquidity}
-            isCashContract={isCashContract}
-          />
+          <MoneyDisplay amount={contract.totalLiquidity} />
         </span>
         <InfoTooltip
           text="Subsidies trickle in over time to prevent manipulation. Shows active / total liquidity."
@@ -172,10 +163,7 @@ function LiquidityStats(props: {
         <Row className="items-center gap-1.5">
           <span className="text-ink-500">Pending for this answer:</span>
           <span className="text-ink-900 font-medium">
-            <MoneyDisplay
-              amount={answer.subsidyPool}
-              isCashContract={isCashContract}
-            />
+            <MoneyDisplay amount={answer.subsidyPool} />
           </span>
           <InfoTooltip
             text="Subsidy for this answer trickles into its pool over time."
@@ -187,10 +175,7 @@ function LiquidityStats(props: {
         <Row className="items-center gap-1.5">
           <span className="text-ink-500">Yours, pending:</span>
           <span className="text-ink-900 font-medium">
-            <MoneyDisplay
-              amount={yourPending}
-              isCashContract={isCashContract}
-            />
+            <MoneyDisplay amount={yourPending} />
           </span>
           <InfoTooltip
             text="Comes back to you whole until it goes into the pool."
@@ -251,8 +236,7 @@ export function AddLiquidityControl(props: {
   // out as the withdrawal will (getLiquidityWithdrawalPlan, with the bound
   // on the providers' own positions only it reads): who may withdraw, the
   // most that passes, and each provider's part. Withdrawing is the
-  // creator's (the house's on a sweepcash market), and needs liquidity of
-  // their own in the market.
+  // creator's, and needs liquidity of their own in the market.
   const { data: withdrawal, refresh } = useAPIGetter(
     'market/:contractId/liquidity-withdrawal-preview',
     user && addLiquidityEnabled
@@ -285,8 +269,6 @@ export function AddLiquidityControl(props: {
   })
   const canWithdraw =
     !!withdrawal && (withdrawal.ok || withdrawal.mostWithdrawable !== undefined)
-  // The house withdrawing from a sweepcash market.
-  const withdrawIsAdminAction = canWithdraw && contract.token === 'CASH'
   const maxWithdrawable = withdrawal?.mostWithdrawable ?? 0
   const plan =
     canWithdraw && mode === 'remove' && !!amount && withdrawal?.ok
@@ -325,8 +307,6 @@ export function AddLiquidityControl(props: {
 
   const newPool = mode === 'remove' ? plan?.after.pool : undefined
 
-  const isCashContract = contract.token === 'CASH'
-
   const submit = async () => {
     if (!amount) return
 
@@ -341,9 +321,7 @@ export function AddLiquidityControl(props: {
         })
         toast.success(
           <>
-            Success! Added{' '}
-            <MoneyDisplay amount={amount} isCashContract={isCashContract} />{' '}
-            subsidy.
+            Success! Added <MoneyDisplay amount={amount} /> subsidy.
           </>
         )
       } else {
@@ -356,7 +334,6 @@ export function AddLiquidityControl(props: {
             Success! Withdrew liquidity, of which{' '}
             <MoneyDisplay
               amount={returned.userId === user?.id ? -returned.amount : 0}
-              isCashContract={isCashContract}
             />{' '}
             came back to you.
           </>
@@ -408,19 +385,11 @@ export function AddLiquidityControl(props: {
             }}
             className={clsx(
               'rounded-md px-4 py-1.5 text-sm font-medium transition-all',
-              withdrawIsAdminAction && [
-                'inline-flex items-center',
-                MOD_ACTION_TEXT_CLASS,
-              ],
               mode === 'remove'
-                ? [
-                    'bg-canvas-0 shadow-sm',
-                    !withdrawIsAdminAction && 'text-ink-900',
-                  ]
-                : !withdrawIsAdminAction && 'text-ink-500 hover:text-ink-700'
+                ? 'bg-canvas-0 text-ink-900 shadow-sm'
+                : 'text-ink-500 hover:text-ink-700'
             )}
           >
-            {withdrawIsAdminAction && <ModActionBadge admin className="mr-1" />}
             Withdraw
           </button>
         </div>
@@ -443,7 +412,7 @@ export function AddLiquidityControl(props: {
           setError={setError}
           disabled={false}
           quickButtonAmountSize="large"
-          token={isCashContract ? 'CASH' : 'M$'}
+          token="M$"
           disregardUserBalance={mode === 'remove'}
           maximumAmount={mode === 'remove' ? maxWithdrawable : undefined}
         />
@@ -459,57 +428,27 @@ export function AddLiquidityControl(props: {
             <div className="space-y-1.5 text-sm">
               <PreviewRow
                 label="Total liquidity"
-                from={
-                  <MoneyDisplay
-                    amount={totalLiquidity}
-                    isCashContract={isCashContract}
-                  />
-                }
-                to={
-                  <MoneyDisplay
-                    amount={newTotal}
-                    isCashContract={isCashContract}
-                  />
-                }
+                from={<MoneyDisplay amount={totalLiquidity} />}
+                to={<MoneyDisplay amount={newTotal} />}
               />
               {newTrickleQueue != undefined &&
                 !floatingEqual(newTrickleQueue, pendingNow) && (
                   <PreviewRow
                     label="Pending subsidy"
-                    from={
-                      <MoneyDisplay
-                        amount={pendingNow}
-                        isCashContract={isCashContract}
-                      />
-                    }
-                    to={
-                      <MoneyDisplay
-                        amount={newTrickleQueue}
-                        isCashContract={isCashContract}
-                      />
-                    }
+                    from={<MoneyDisplay amount={pendingNow} />}
+                    to={<MoneyDisplay amount={newTrickleQueue} />}
                   />
                 )}
               {plan && (
                 <PreviewRow
                   label="Back to you"
-                  to={
-                    <MoneyDisplay
-                      amount={yourShare}
-                      isCashContract={isCashContract}
-                    />
-                  }
+                  to={<MoneyDisplay amount={yourShare} />}
                 />
               )}
               {plan && yourPendingBack > 0 && (
                 <PreviewRow
                   label="Of which your pending"
-                  to={
-                    <MoneyDisplay
-                      amount={yourPendingBack}
-                      isCashContract={isCashContract}
-                    />
-                  }
+                  to={<MoneyDisplay amount={yourPendingBack} />}
                 />
               )}
               {plan && otherProviders > 0 && (
@@ -517,12 +456,7 @@ export function AddLiquidityControl(props: {
                   label={`Back to ${otherProviders} other provider${
                     otherProviders === 1 ? '' : 's'
                   }`}
-                  to={
-                    <MoneyDisplay
-                      amount={othersShare}
-                      isCashContract={isCashContract}
-                    />
-                  }
+                  to={<MoneyDisplay amount={othersShare} />}
                 />
               )}
               {newPool && contract.mechanism === 'cpmm-1' && (

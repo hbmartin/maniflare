@@ -522,7 +522,6 @@ const BinaryUserPositionsTable = memo(
     } = props
     const currentUser = useUser()
     const followedUsers = useFollows(currentUser?.id)
-    const isCashContract = contract.token === 'CASH'
 
     const [leftColumnPositions, rightColumnPositions] = partition(
       sortBy === 'profit' ? positionsByProfit ?? [] : positionsByShares,
@@ -657,18 +656,13 @@ const BinaryUserPositionsTable = memo(
                           ) : (
                             <MoneyDisplay
                               amount={position.totalShares[outcome] ?? 0}
-                              isCashContract={isCashContract}
                             />
                           )
                         ) : (
-                          <MoneyDisplay
-                            amount={position.profit}
-                            isCashContract={isCashContract}
-                          />
+                          <MoneyDisplay amount={position.profit} />
                         )
                       }
                       invested={position.invested}
-                      isCashContract={isCashContract}
                       setGraphUser={setGraphUser}
                       setHideGraph={setHideGraph}
                     />
@@ -710,18 +704,13 @@ const BinaryUserPositionsTable = memo(
                           ) : (
                             <MoneyDisplay
                               amount={position.totalShares[outcome] ?? 0}
-                              isCashContract={isCashContract}
                             />
                           )
                         ) : (
-                          <MoneyDisplay
-                            amount={position.profit}
-                            isCashContract={isCashContract}
-                          />
+                          <MoneyDisplay amount={position.profit} />
                         )
                       }
                       invested={position.invested}
-                      isCashContract={isCashContract}
                       setGraphUser={setGraphUser}
                       setHideGraph={setHideGraph}
                     />
@@ -748,7 +737,6 @@ const PositionRow = memo(function PositionRow(props: {
   currentUser: User | undefined | null
   followedUsers: string[] | undefined
   colorClassName: string
-  isCashContract: boolean
   setGraphUser?: (user: DisplayUser | undefined) => void
   setHideGraph?: (hide: boolean) => void
 }) {
@@ -759,7 +747,6 @@ const PositionRow = memo(function PositionRow(props: {
     followedUsers,
     numberToShow,
     invested,
-    isCashContract,
     setGraphUser,
     setHideGraph,
   } = props
@@ -850,8 +837,7 @@ const PositionRow = memo(function PositionRow(props: {
                 'text-ink-500 hidden shrink-0 text-right text-xs sm:flex'
               )}
             >
-              Spent{' '}
-              <MoneyDisplay amount={invested} isCashContract={isCashContract} />
+              Spent <MoneyDisplay amount={invested} />
             </span>
           )}
         </Col>
@@ -861,7 +847,7 @@ const PositionRow = memo(function PositionRow(props: {
           <Col className="gap-1 text-sm">
             <Row className="justify-between sm:hidden ">
               <span className="text-ink-500">Spent</span>
-              <MoneyDisplay amount={invested} isCashContract={isCashContract} />
+              <MoneyDisplay amount={invested} />
             </Row>
             {position.maxSharesOutcome &&
               position.totalSpent?.[position.maxSharesOutcome] &&

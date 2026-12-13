@@ -12,15 +12,9 @@ export function ContractLeaderboard(props: {
   currentUser: User | undefined | null
   contractId: string
   currentUserMetrics: ContractMetric | undefined
-  isCashContract: boolean
 }) {
-  const {
-    topContractMetrics,
-    currentUser,
-    contractId,
-    currentUserMetrics,
-    isCashContract,
-  } = props
+  const { topContractMetrics, currentUser, contractId, currentUserMetrics } =
+    props
   const maxToShowMinusCurrentUser = 5
   const topRankedUserIds = topContractMetrics
     .slice(0, maxToShowMinusCurrentUser)
@@ -91,7 +85,7 @@ export function ContractLeaderboard(props: {
           renderCell: (entry) =>
             formatWithToken({
               amount: entry.score,
-              token: isCashContract ? 'CASH' : 'M$',
+              token: 'M$',
             }),
         },
       ]}

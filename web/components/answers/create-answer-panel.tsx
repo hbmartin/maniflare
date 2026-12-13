@@ -106,8 +106,6 @@ export function SearchCreateAnswerPanel(props: {
     }
   }
 
-  const isCashContract = contract.token === 'CASH'
-
   const inputRef = useRef<HTMLInputElement>(null)
   const buttonsRef = useRef<HTMLDivElement>(null)
 
@@ -184,7 +182,6 @@ export function SearchCreateAnswerPanel(props: {
                           contract.totalLiquidity,
                           contract.answers.length
                         )}
-                        isCashContract={isCashContract}
                       />
                     </span>
                   ) : (

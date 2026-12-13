@@ -16,7 +16,6 @@ import {
   formatMoneyWithDecimals,
   formatOutcomeLabel,
   formatPercent,
-  formatSweepies,
 } from 'common/util/format'
 import { floatingEqual } from 'common/util/math'
 import dayjs from 'dayjs'
@@ -57,13 +56,9 @@ const getAnswerFromContract = (contract: Contract, answerId?: string) =>
     ? contract.answers?.find((answer) => answer.id === answerId)
     : undefined
 
-function BetTooltipContent(props: {
-  bet: Bet
-  isCashContract: boolean
-  contract: MarketContract
-}) {
-  const { bet, isCashContract, contract } = props
-  const formatAmount = isCashContract ? formatSweepies : formatMoneyWithDecimals
+function BetTooltipContent(props: { bet: Bet; contract: MarketContract }) {
+  const { bet, contract } = props
+  const formatAmount = formatMoneyWithDecimals
   const answerId = isMultiCpmm(contract) ? bet.answerId : undefined
   const answerFromContract = getAnswerFromContract(contract, answerId)
   const { answer: fetchedAnswer } = useAnswer(answerId)
@@ -240,7 +235,6 @@ const getLimitOrderStatusText = (bet: Bet) => {
 function BetActionText(props: { bet: Bet; contract: Contract }) {
   const { bet, contract } = props
   const { amount, outcome, answerId } = bet
-  const isCashContract = contract.token === 'CASH'
   const isLimitOrder = isNormalLimitOrder(bet)
   const limitOrderStatus = getLimitOrderFillStatus(bet)
 
@@ -248,16 +242,13 @@ function BetActionText(props: { bet: Bet; contract: Contract }) {
   const absAmount = Math.abs(amount)
   const money = (
     <span className="font-semibold">
-      <MoneyDisplay amount={absAmount} isCashContract={isCashContract} />
+      <MoneyDisplay amount={absAmount} />
     </span>
   )
   const orderAmount =
     bet.limitProb !== undefined && bet.orderAmount !== undefined ? (
       <span className="font-semibold">
-        <MoneyDisplay
-          amount={Math.abs(bet.orderAmount)}
-          isCashContract={isCashContract}
-        />
+        <MoneyDisplay amount={Math.abs(bet.orderAmount)} />
       </span>
     ) : null
 
@@ -377,7 +368,6 @@ export const FeedBet = memo(function FeedBet(props: {
   const { createdTime, userId } = bet
   const user = useDisplayUserById(userId)
   const showUser = dayjs(createdTime).isAfter('2022-06-01')
-  const isCashContract = contract.token === 'CASH'
 
   return (
     <div
@@ -406,13 +396,7 @@ export const FeedBet = memo(function FeedBet(props: {
                 <BetUserLink userId={userId} user={user} className="shrink-0" />
               )}
               <Tooltip
-                text={
-                  <BetTooltipContent
-                    bet={bet}
-                    isCashContract={isCashContract}
-                    contract={contract}
-                  />
-                }
+                text={<BetTooltipContent bet={bet} contract={contract} />}
                 placement="top"
               >
                 <BetActionText bet={bet} contract={contract} />
@@ -458,7 +442,6 @@ export const FeedBetWithGraphAction = memo(
     const { createdTime, userId } = bet
     const user = useDisplayUserById(userId)
     const showUser = dayjs(createdTime).isAfter('2022-06-01')
-    const isCashContract = contract.token === 'CASH'
 
     return (
       <div
@@ -491,13 +474,7 @@ export const FeedBetWithGraphAction = memo(
                   />
                 )}
                 <Tooltip
-                  text={
-                    <BetTooltipContent
-                      bet={bet}
-                      isCashContract={isCashContract}
-                      contract={contract}
-                    />
-                  }
+                  text={<BetTooltipContent bet={bet} contract={contract} />}
                   placement="top"
                 >
                   <BetActionText bet={bet} contract={contract} />
@@ -536,7 +513,6 @@ export const FeedReplyBet = memo(function FeedReplyBet(props: {
 }) {
   const { contract, bets, avatarSize, className } = props
   const showUser = bets.every((b) => dayjs(b.createdTime).isAfter('2022-06-01'))
-  const isCashContract = contract.token === 'CASH'
 
   const users = useUsers(bets.map((b) => b.userId))
 
@@ -590,13 +566,7 @@ export const FeedReplyBet = memo(function FeedReplyBet(props: {
                 <BetUserLink userId={bets[0].userId} user={users?.[0]} />
               )}
               <Tooltip
-                text={
-                  <BetTooltipContent
-                    bet={bets[0]}
-                    isCashContract={isCashContract}
-                    contract={contract}
-                  />
-                }
+                text={<BetTooltipContent bet={bets[0]} contract={contract} />}
                 placement="top"
                 className="flex-1"
               >
@@ -626,7 +596,6 @@ export function BetStatusesText(props: {
   const { bets, contract, className, inTimeline } = props
   const { amount, outcome, createdTime, answerId, userId } = bets[0]
   const user = useDisplayUserById(userId)
-  const isCashContract = contract.token === 'CASH'
   const resolvedAnswerId = isMultiCpmm(contract) ? answerId : undefined
   const answerFromContract = getAnswerFromContract(contract, resolvedAnswerId)
   const { answer: fetchedAnswer } = useAnswer(resolvedAnswerId)
@@ -634,9 +603,7 @@ export function BetStatusesText(props: {
 
   const bought = amount >= 0 ? 'bought' : 'sold'
   const absAmount = Math.abs(sumBy(bets, (b) => b.amount))
-  const money = (
-    <MoneyDisplay amount={absAmount} isCashContract={isCashContract} />
-  )
+  const money = <MoneyDisplay amount={absAmount} />
   const uniqueUsers = uniq(bets.map((b) => b.userId))
   const displayOutcome = versusSideOutcome(contract, bets[0]) ?? outcome
 
@@ -674,7 +641,6 @@ export function BetStatusText(props: {
   inTimeline?: boolean
 }) {
   const { bet, contract, hideUser, omitUser, className, inTimeline } = props
-  const isCashContract = contract.token === 'CASH'
   const betUser = useDisplayUserById(bet.userId)
   const self = useUser()
   const { amount, outcome, createdTime, answerId, isApi } = bet
@@ -694,15 +660,10 @@ export function BetStatusText(props: {
       : versusSideProb(outcome, bet.limitProb)
   const bought = amount >= 0 ? 'bought' : 'sold'
   const absAmount = Math.abs(amount)
-  const money = (
-    <MoneyDisplay amount={absAmount} isCashContract={isCashContract} />
-  )
+  const money = <MoneyDisplay amount={absAmount} />
   const orderAmount =
     bet.limitProb !== undefined && bet.orderAmount !== undefined ? (
-      <MoneyDisplay
-        amount={Math.abs(bet.orderAmount)}
-        isCashContract={isCashContract}
-      />
+      <MoneyDisplay amount={Math.abs(bet.orderAmount)} />
     ) : null
   const anyFilled = limitOrderStatus.hasAnyFill
 

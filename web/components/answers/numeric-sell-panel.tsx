@@ -46,7 +46,6 @@ export const NumericSellPanel = (props: {
 }) => {
   const { contract, userBets, contractMetrics, cancel } = props
   const { answers, min: minimum, max: maximum } = contract
-  const isCashContract = contract.token === 'CASH'
   const expectedValue = getNumberExpectedValue(contract)
   const userNonRedemptionBetsByAnswer = groupBy(
     userBets.filter((bet) => bet.shares !== 0),
@@ -334,21 +333,15 @@ export const NumericSellPanel = (props: {
           </Col>
           <Col className={'text-ink-700 items-end gap-2'}>
             <span className="text-ink-700">
-              <MoneyDisplay
-                amount={potentialPayout}
-                isCashContract={isCashContract}
-              />
+              <MoneyDisplay amount={potentialPayout} />
             </span>
             {isLoanOwed && (
               <span>
-                <MoneyDisplay
-                  amount={Math.floor(-loanPaid)}
-                  isCashContract={isCashContract}
-                />{' '}
+                <MoneyDisplay amount={Math.floor(-loanPaid)} />{' '}
               </span>
             )}
             <span className="text-ink-700">
-              <MoneyDisplay amount={profit} isCashContract={isCashContract} />
+              <MoneyDisplay amount={profit} />
             </span>
             <div>
               {formatNumberExpectedValue(expectedValue, contract)}
@@ -359,10 +352,7 @@ export const NumericSellPanel = (props: {
               )}
             </div>
             <span className="text-ink-700">
-              <MoneyDisplay
-                amount={netProceeds}
-                isCashContract={isCashContract}
-              />
+              <MoneyDisplay amount={netProceeds} />
             </span>
             <FeeDisplay totalFees={totalFee} amount={potentialPayout} />
           </Col>

@@ -259,7 +259,6 @@ export const NumericBetPanel = (props: {
     mode,
   ])
   const step = getPrecision(minimum, maximum, answers.length)
-  const isCashContract = contract.token === 'CASH'
 
   return (
     <Col className={'gap-2'}>
@@ -399,10 +398,7 @@ export const NumericBetPanel = (props: {
             <Col className={'mt-0.5'}>
               <Row className={'gap-1'}>
                 <span className={'text-ink-700'}>To win:</span>
-                <MoneyDisplay
-                  amount={potentialPayout}
-                  isCashContract={isCashContract}
-                />
+                <MoneyDisplay amount={potentialPayout} />
                 <span className="text-green-500">
                   {'+' + currentReturnPercent}
                 </span>
@@ -423,10 +419,7 @@ export const NumericBetPanel = (props: {
               disabled={isSubmitting || isCreatorBanned}
             >
               {capitalize(TRADE_TERM)}&nbsp;
-              <MoneyDisplay
-                amount={betAmount ?? 0}
-                isCashContract={isCashContract}
-              />
+              <MoneyDisplay amount={betAmount ?? 0} />
               &nbsp;on&nbsp;
               {betLabel}
             </Button>

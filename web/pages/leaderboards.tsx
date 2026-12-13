@@ -94,24 +94,20 @@ export default function Leaderboards() {
   const myEntry = shouldInsertMe && data ? { userId: user.id, ...data } : null
 
   const allColumns: { [key in LeaderboardType]: LeaderboardColumn<Entry>[] } = {
-    profit: [
-      { header: 'Profit', renderCell: (c) => formatMoney(c.score, token) },
-    ],
+    profit: [{ header: 'Profit', renderCell: (c) => formatMoney(c.score) }],
 
     loss: [
       {
         header: 'Loss',
         renderCell: (c) => (
           <span className={c.score < 0 ? 'text-scarlet-500' : 'text-ink-400'}>
-            {formatMoney(c.score, token)}
+            {formatMoney(c.score)}
           </span>
         ),
       },
     ],
 
-    volume: [
-      { header: 'Volume', renderCell: (c) => formatMoney(c.score, token) },
-    ],
+    volume: [{ header: 'Volume', renderCell: (c) => formatMoney(c.score) }],
 
     creator: [
       { header: 'Traders', renderCell: (c) => formatWithCommas(c.score) },

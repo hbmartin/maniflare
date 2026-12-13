@@ -18,7 +18,6 @@ import {
   LINKED_MULTI_POOL_WITHDRAWAL_ENABLED,
   LP_UNITS_ENABLED,
 } from './contract'
-import { HOUSE_LIQUIDITY_PROVIDER_ID } from './antes'
 import { LiquidityProvision } from './liquidity-provision'
 import {
   getJointPending,
@@ -1126,7 +1125,6 @@ describe('refusals, as data', () => {
       [{ isResolved: true }, { amount: 5 }, 'house', 'resolved', 403],
       [{ deleted: true }, { amount: 5 }, 'house', 'deleted', 403],
       [{}, { amount: 5 }, 'someone', 'not-permitted', 403],
-      [{ token: 'CASH' }, { amount: 5 }, 'house', 'not-permitted', 403],
       [{}, { amount: 0 }, 'house', 'invalid-request', 400],
       [{}, { amount: NaN }, 'house', 'invalid-request', 400],
       [{}, { amount: -3 }, 'house', 'invalid-request', 400],
@@ -1153,15 +1151,6 @@ describe('refusals, as data', () => {
       expect(result).toMatchObject({ ok: false, code, status })
       expect(result.message.length).toBeGreaterThan(0)
     }
-    // On a sweepcash market, the house account alone.
-    const cash = {
-      ...market,
-      contract: { ...market.contract, token: 'CASH' } as Contract,
-      rows: [par(HOUSE_LIQUIDITY_PROVIDER_ID, 1000), add('bob', 30)],
-    }
-    expect(
-      planFor(cash, { amount: 5 }, ON, HOUSE_LIQUIDITY_PROVIDER_ID).ok
-    ).toBe(true)
     // A linked market with a resolved answer.
     const resolvedAnswer: Market = {
       contract: linkedMarket(created([0.5, 0.5], 2000), 10),

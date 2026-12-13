@@ -1,8 +1,4 @@
-import {
-  OTPInput,
-  OTPInputContext,
-  REGEXP_ONLY_DIGITS,
-} from '@animate-ui/react/primitives/input-otp'
+import { OTPInput, OTPInputContext, REGEXP_ONLY_DIGITS } from 'input-otp'
 import { Fragment, useContext } from 'react'
 
 import styles from './sign-in-controls.module.css'

@@ -1,5 +1,4 @@
 import { convertContract } from 'common/db/convert'
-import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import { Contract } from 'common/contract'
 import { DAY_MS } from 'common/util/time'
 import { createMarketClosedNotification } from 'shared/create-notification'
@@ -35,11 +34,9 @@ export async function sendMarketCloseEmails() {
     // Send the most recent pending period, then catch-up the counter
     const periodIndexToSend = Math.max(0, shouldHaveSent - 1)
 
-    const sendToId =
-      contract.token === 'CASH'
-        ? HOUSE_LIQUIDITY_PROVIDER_ID
-        : contract.creatorId
-    const userAndPrivateUser = await getUserAndPrivateUserOrThrow(sendToId)
+    const userAndPrivateUser = await getUserAndPrivateUserOrThrow(
+      contract.creatorId
+    )
     const { user, privateUser } = userAndPrivateUser
 
     // Make idempotency key unique per 5-day period since close

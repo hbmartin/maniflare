@@ -28,7 +28,7 @@ import {
 } from '@heroicons/react/outline'
 import { User } from 'common/user'
 import { Avatar } from 'web/components/widgets/avatar'
-import { formatSpice, formatWithToken } from 'common/util/format'
+import { formatWithToken } from 'common/util/format'
 import { Linkify } from 'web/components/widgets/linkify'
 import { ExpandingInput } from 'web/components/widgets/expanding-input'
 import { RelativeTimestamp } from 'web/components/relative-timestamp'
@@ -251,13 +251,10 @@ const PaymentRow = (props: {
       ? toUser
       : fromUser
     : fromUser
-  const amountDisplay =
-    payment.token === 'SPICE'
-      ? formatSpice(Math.abs(payment.amount))
-      : formatWithToken({
-          amount: Math.abs(payment.amount),
-          token: payment.token,
-        })
+  const amountDisplay = formatWithToken({
+    amount: Math.abs(payment.amount),
+    token: payment.token,
+  })
 
   return (
     <Row className="hover:bg-canvas-50 group items-start gap-4 px-4 py-4 transition-colors">
@@ -434,7 +431,7 @@ export const PaymentsModal = (props: {
               amount={amount}
               allowNegative={isAdmin}
               onChangeAmount={setAmount}
-              label={<TokenNumber coinType="MANA" hideAmount />}
+              label={<TokenNumber hideAmount />}
               inputClassName="w-full !text-lg"
               onBlur={() => {
                 if (amount && amount < 10 && !isAdmin) {
@@ -509,7 +506,7 @@ export const PaymentsModal = (props: {
               'Sending...'
             ) : (
               <Row className="items-center gap-1">
-                Send <TokenNumber coinType="MANA" amount={amount} />
+                Send <TokenNumber amount={amount} />
               </Row>
             )}
           </Button>
@@ -576,7 +573,7 @@ export const QRModal = (props: {
                   amount={amount}
                   onChangeAmount={setAmount}
                   placeholder="10"
-                  label={<TokenNumber coinType="MANA" hideAmount />}
+                  label={<TokenNumber hideAmount />}
                 />
               </Col>
               <Col className="gap-2">

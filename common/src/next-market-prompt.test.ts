@@ -94,10 +94,9 @@ describe('pickNextMarketCandidates', () => {
     ).toEqual(['edge-low', 'edge-high'])
   })
 
-  it('skips markets without a row bet button and other tokens', () => {
+  it('skips markets without a row bet button', () => {
     expect(
       pick([
-        binary('cash', { token: 'CASH' }),
         binary('poll', { outcomeType: 'POLL', mechanism: 'none' }),
         binary('stonk', { outcomeType: 'STONK' }),
         multi('ok'),
@@ -111,14 +110,6 @@ describe('pickNextMarketCandidates', () => {
         isBlocked: (c) => c.id === 'blocked',
       })
     ).toEqual(['a'])
-  })
-
-  it('matches the cash token when the bet was in cash', () => {
-    expect(
-      pick([binary('mana'), binary('cash', { token: 'CASH' })], {
-        token: 'CASH',
-      })
-    ).toEqual(['cash'])
   })
 
   it('applies topic blocks after hydration and fills from later candidates', () => {
@@ -223,12 +214,11 @@ describe('loadNextMarketCandidates', () => {
 
   it('never assumes missing currency is mana or bypasses authoritative eligibility', async () => {
     const result = await loadNextMarketCandidates(
-      ['cash', 'missing-token', 'missing', 'closed'].map((id) =>
+      ['missing-token', 'missing', 'closed'].map((id) =>
         binary(id, { token: undefined })
       ),
       options,
       async () => [
-        binary('cash', { token: 'CASH' }),
         binary('missing-token', { token: undefined }),
         binary('closed', { closeTime: NOW - 1 }),
       ]

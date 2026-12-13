@@ -122,7 +122,6 @@ export function CreatorBannedFromBettingInfo(props: {
 function CreatorMetricRow(props: { metric: ContractMetric }) {
   const { metric } = props
   const { invested, profit, totalShares } = metric
-  const isCashContract = false
 
   const yesShares = totalShares?.YES ?? 0
   const noShares = totalShares?.NO ?? 0
@@ -142,9 +141,9 @@ function CreatorMetricRow(props: { metric: ContractMetric }) {
         <Col>
           <span className="text-gray-500">Shares</span>
           <span>
-            {yesShares > 1 && `${formatShares(yesShares, isCashContract)} YES`}
+            {yesShares > 1 && `${formatShares(yesShares)} YES`}
             {yesShares > 1 && noShares > 1 && ' / '}
-            {noShares > 1 && `${formatShares(noShares, isCashContract)} NO`}
+            {noShares > 1 && `${formatShares(noShares)} NO`}
           </span>
         </Col>
       )}
@@ -154,7 +153,6 @@ function CreatorMetricRow(props: { metric: ContractMetric }) {
 
 function SharesCell(props: { metric: ContractMetric }) {
   const { totalShares } = props.metric
-  const isCashContract = false
   const yesShares = totalShares?.YES ?? 0
   const noShares = totalShares?.NO ?? 0
 
@@ -162,9 +160,9 @@ function SharesCell(props: { metric: ContractMetric }) {
 
   return (
     <span>
-      {yesShares > 1 && `${formatShares(yesShares, isCashContract)} YES`}
+      {yesShares > 1 && `${formatShares(yesShares)} YES`}
       {yesShares > 1 && noShares > 1 && ' / '}
-      {noShares > 1 && `${formatShares(noShares, isCashContract)} NO`}
+      {noShares > 1 && `${formatShares(noShares)} NO`}
     </span>
   )
 }

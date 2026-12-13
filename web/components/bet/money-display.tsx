@@ -3,19 +3,17 @@ import { NumberDisplayType } from '../widgets/token-number'
 
 export function MoneyDisplay(props: {
   amount: number
-  isCashContract?: boolean
   numberType?: NumberDisplayType
 }) {
-  const { amount, isCashContract = false, numberType } = props
+  const { amount, numberType } = props
 
-  const toDecimal =
-    numberType === 'toDecimal' ? (isCashContract ? 4 : 2) : undefined
+  const toDecimal = numberType === 'toDecimal' ? 2 : undefined
 
   return (
     <>
       {formatWithToken({
         amount: amount,
-        token: isCashContract ? 'CASH' : 'M$',
+        token: 'M$',
         toDecimal: toDecimal,
         short: numberType === 'short',
       })}

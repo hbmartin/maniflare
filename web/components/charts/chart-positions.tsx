@@ -61,10 +61,9 @@ const ChartPositionCard = (props: {
   answers?: Answer[]
 }) => {
   const { position, hovered, carouselRef, setHoveredPosition, answers } = props
-  const { amount, createdTime, answerId, contract, outcome } = position
+  const { amount, createdTime, answerId, outcome } = position
 
   const isBuy = amount > 0
-  const isCashContract = contract.token === 'CASH'
   const answer = answers?.find((a) => a.id === answerId)
   // Trend up: buying YES or selling NO (bullish). Trend down: selling YES or buying NO (bearish)
   const isTrendUp = (isBuy && outcome === 'YES') || (!isBuy && outcome === 'NO')
@@ -118,7 +117,7 @@ const ChartPositionCard = (props: {
           {isBuy ? 'Bought' : 'Sold'}{' '}
           {formatWithToken({
             amount: Math.abs(amount),
-            token: isCashContract ? 'CASH' : 'M$',
+            token: 'M$',
           })}{' '}
           <span
             className={outcome === 'YES' ? 'text-green-500' : 'text-red-500'}

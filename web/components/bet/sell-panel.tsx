@@ -245,14 +245,11 @@ export function SellPanel(props: {
 
     // Check for errors
     if (realAmount !== undefined && realAmount > shares) {
-      setError(
-        `Maximum ${formatShares(Math.floor(shares), isCashContract)} shares`
-      )
+      setError(`Maximum ${formatShares(Math.floor(shares))} shares`)
     } else {
       setError(undefined)
     }
   }
-  const isCashContract = contract.token === 'CASH'
 
   return (
     <>
@@ -266,7 +263,7 @@ export function SellPanel(props: {
             ? 0
             : Math.floor(displayAmount)
         }
-        allowFloat={isStonk || isCashContract}
+        allowFloat={isStonk}
         onChangeAmount={onAmountChange}
         label="Shares"
         error={!!error}
@@ -294,10 +291,7 @@ export function SellPanel(props: {
           <Row className="items-center justify-between">
             <span className="text-ink-500">Sale value</span>
             <span className="text-ink-900 tabular-nums">
-              <MoneyDisplay
-                amount={saleValue + totalFees}
-                isCashContract={isCashContract}
-              />
+              <MoneyDisplay amount={saleValue + totalFees} />
             </span>
           </Row>
         )}
@@ -305,10 +299,7 @@ export function SellPanel(props: {
           <Row className="items-center justify-between">
             <span className="text-ink-500">Loan repayment</span>
             <span className="text-ink-900 tabular-nums">
-              <MoneyDisplay
-                amount={Math.floor(-loanPaid)}
-                isCashContract={isCashContract}
-              />
+              <MoneyDisplay amount={Math.floor(-loanPaid)} />
             </span>
           </Row>
         )}
@@ -321,7 +312,7 @@ export function SellPanel(props: {
               profit >= 0 ? 'text-teal-600' : 'text-scarlet-600'
             )}
           >
-            <MoneyDisplay amount={profit} isCashContract={isCashContract} />
+            <MoneyDisplay amount={profit} />
           </span>
         </Row>
 
@@ -345,10 +336,7 @@ export function SellPanel(props: {
         <Row className="items-center justify-between">
           <span className="text-ink-900 font-medium">Payout</span>
           <span className="text-ink-900 text-lg font-semibold tabular-nums">
-            <MoneyDisplay
-              amount={netProceeds}
-              isCashContract={isCashContract}
-            />
+            <MoneyDisplay amount={netProceeds} />
           </span>
         </Row>
       </Col>
@@ -369,9 +357,9 @@ export function SellPanel(props: {
           isStonk
             ? `Sell ${formatWithToken({
                 amount: saleValue,
-                token: isCashContract ? 'CASH' : 'M$',
+                token: 'M$',
               })}`
-            : `Sell ${formatShares(sellQuantity, isCashContract)} shares`
+            : `Sell ${formatShares(sellQuantity)} shares`
         }
         inModal={true}
       />
@@ -421,7 +409,6 @@ export function MultiSellerProfit(props: {
     )
 
   const unfilledBets = allUnfilledBets.filter((b) => b.answerId === answerId)
-  const isCashContract = contract.token === 'CASH'
 
   let saleValue: number
 
@@ -447,10 +434,5 @@ export function MultiSellerProfit(props: {
 
   const invested = metric.invested
 
-  return (
-    <MoneyDisplay
-      amount={saleValue - invested}
-      isCashContract={isCashContract}
-    />
-  )
+  return <MoneyDisplay amount={saleValue - invested} />
 }

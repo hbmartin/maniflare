@@ -59,6 +59,13 @@ describe('users', () => {
       )
     })
 
+    it("has only a User's mana, with no real-money balances", async () => {
+      const me = await json(await apiCall(alice, 'me'))
+      expect(me).toMatchObject({ balance: expect.any(Number) })
+      for (const key of ['cashBalance', 'spiceBalance', 'totalCashDeposits'])
+        expect(me).not.toHaveProperty(key)
+    })
+
     it('finds a User by id or username, in full or lite', async () => {
       const byId = await json(
         await apiCall(bob, 'user/by-id/:id', { id: alice.id })
@@ -406,8 +413,15 @@ describe('users', () => {
         balance: 1000,
         totalDeposits: 1000,
         investmentValue: 0,
-        cashBalance: 0,
       })
+      // Only mana exists: the old real-money balances are gone.
+      for (const key of [
+        'cashBalance',
+        'spiceBalance',
+        'totalCashDeposits',
+        'cashInvestmentValue',
+      ])
+        expect(portfolio).not.toHaveProperty(key)
     })
 
     it('shows portfolio history for a period, or all of it', async () => {
@@ -535,9 +549,8 @@ describe('users', () => {
       expect(notRewards.map((t) => t.id)).toEqual(
         toBob.filter((t) => t.id !== 'reward').map((t) => t.id)
       )
-      expect(await json(await apiCall(bob, 'txns', { token: 'CASH' }))).toEqual(
-        []
-      )
+      // Txns move mana only, so no other token is accepted.
+      await json(await apiCall(bob, 'txns', { token: 'CASH' }), 400)
     })
 
     it('lists managrams', async () => {
@@ -620,12 +633,16 @@ describe('users', () => {
       ).toEqual([{ userId: alice.id, score: 12 }])
     })
 
-    it('has no cash leaderboard', async () => {
+    it('has only a mana leaderboard', async () => {
+      await json(
+        await apiCall(bob, 'leaderboard', { kind: 'profit', token: 'CASH' }),
+        400
+      )
       expect(
         await json(
-          await apiCall(bob, 'leaderboard', { kind: 'profit', token: 'CASH' })
+          await apiCall(bob, 'leaderboard', { kind: 'volume', token: 'MANA' })
         )
-      ).toEqual([])
+      ).toEqual([{ userId: alice.id, score: 12 }])
     })
   })
 

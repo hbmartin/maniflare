@@ -12,7 +12,7 @@ import {
 } from 'common/util/format'
 import { shortenNumber } from 'common/util/formatNumber'
 import { ContractMetric } from 'common/contract-metric'
-import { ContractToken, CPMMContract, MarketContract } from 'common/contract'
+import { CPMMContract, MarketContract } from 'common/contract'
 import { Modal, MODAL_CLASS } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
 import { keyBy, partition, round, sortBy } from 'lodash'
@@ -256,7 +256,6 @@ export const DailyProfit = function DailyProfit(props: {
         dailyProfit={manaProfit}
         netWorth={manaNetWorth}
         breakdown={breakdown}
-        token="MANA"
       />
     </>
   )
@@ -270,7 +269,6 @@ export function DailyProfitModal(props: {
   dailyProfit: number
   netWorth: number | undefined
   breakdown?: NetWorthSnapshot
-  token: ContractToken
 }) {
   const {
     open,
@@ -280,7 +278,6 @@ export function DailyProfitModal(props: {
     dailyProfit,
     netWorth,
     breakdown,
-    token,
   } = props
 
   const profitPercent =
@@ -304,7 +301,7 @@ export function DailyProfitModal(props: {
                   ? formatSnapshotMana(breakdown.total)
                   : netWorth === undefined
                   ? '—'
-                  : formatMoney(netWorth, token)}
+                  : formatMoney(netWorth)}
               </span>
             </Col>
 
@@ -328,7 +325,7 @@ export function DailyProfitModal(props: {
                     <ArrowDownIcon className="h-3.5 w-3.5" />
                   )}
                   <span className="text-lg font-semibold tabular-nums">
-                    {formatMoney(Math.abs(dailyProfit), token)}
+                    {formatMoney(Math.abs(dailyProfit))}
                   </span>
                 </div>
                 {parseFloat(profitPercent) !== 0 && (
@@ -369,7 +366,6 @@ export function DailyProfitModal(props: {
             from={'day'}
             rowsPerSection={5}
             showPagination={true}
-            token={token}
           />
         )}
       </Col>
@@ -409,9 +405,8 @@ export function ProfitChangeTable(props: {
   from: 'day' | 'week' | 'month'
   rowsPerSection: number
   showPagination: boolean
-  token: ContractToken
 }) {
-  const { metrics, from, rowsPerSection, showPagination, token } = props
+  const { metrics, from, rowsPerSection, showPagination } = props
   const [page, setPage] = useState(0)
   const currentSlice = page * rowsPerSection
 
@@ -472,7 +467,6 @@ export function ProfitChangeTable(props: {
             key={contract.id}
             contract={contract}
             profit={profit}
-            token={token}
             from={from}
             index={index}
           />
@@ -497,11 +491,10 @@ export function ProfitChangeTable(props: {
 function ProfitRow(props: {
   contract: CPMMContract
   profit: number
-  token: ContractToken
   from: 'day' | 'week' | 'month'
   index: number
 }) {
-  const { contract, profit, token, from, index } = props
+  const { contract, profit, from, index } = props
   const isPositive = profit > 0
 
   let change: undefined | string
@@ -546,7 +539,7 @@ function ProfitRow(props: {
         ) : (
           <ArrowDownIcon className="h-3 w-3" />
         )}
-        {formatMoney(profit, token)}
+        {formatMoney(profit)}
       </div>
     </div>
   )

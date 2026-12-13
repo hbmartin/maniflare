@@ -121,12 +121,9 @@ async function computeDailyChanges(
   ) as MarketContract[]
   return {
     ...ranked,
-    cashMetrics: [],
     contracts,
     manaProfit: manaStats.dailyProfit,
-    cashProfit: 0,
     manaInvestmentValue: manaStats.value,
-    cashInvestmentValue: 0,
     balance,
   }
 }

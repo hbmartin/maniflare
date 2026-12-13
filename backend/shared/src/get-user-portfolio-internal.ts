@@ -67,11 +67,6 @@ export const getUserPortfolioInternal = async (userId: string) => {
     investmentValue,
     balance,
     totalDeposits,
-    // Real-money balances were cut; the fields go when PortfolioMetrics drops them.
-    cashInvestmentValue: 0,
-    cashBalance: 0,
-    spiceBalance: 0,
-    totalCashDeposits: 0,
     dailyProfit: investmentValue + balance - totalDeposits - dayAgoProfit,
     timestamp: Date.now(),
   } as LivePortfolioMetrics

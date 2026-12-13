@@ -38,7 +38,6 @@ export const PortfolioGraphNumber = (props: {
         <TokenNumber
           amount={displayedAmount}
           className={clsx('font-bold transition-all', className)}
-          coinType="mana"
         />
 
         <div

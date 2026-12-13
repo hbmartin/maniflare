@@ -52,7 +52,6 @@ export type Contract<T extends AnyContractType = AnyContractType> = {
   resolution?: string
   resolutionProbability?: number
   resolverId?: string
-  isSpicePayout?: boolean
 
   closeEmailsSent?: number
 
@@ -73,7 +72,6 @@ export type Contract<T extends AnyContractType = AnyContractType> = {
   creatorBannedFromBetting?: boolean
 
   token: ContractToken
-  siblingContractId?: string
 
   /** @deprecated - no longer used */
   takerAPIOrdersDisabled?: boolean
@@ -105,7 +103,8 @@ export type Contract<T extends AnyContractType = AnyContractType> = {
   likedByUserCount?: number
 } & T
 
-export type ContractToken = 'MANA' | 'CASH'
+// Every Market is a mana Market: the token is kept in stored rows and the API.
+export type ContractToken = 'MANA'
 export type CPMMContract = Contract & CPMM
 export type CPMMMultiContract = Contract & CPMMMulti
 export type CPMMNumericContract = Contract & CPMMNumber

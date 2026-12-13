@@ -4,12 +4,7 @@ import { ENV_CONFIG } from '../envs/constants'
 import {
   formatMoneyNumberUSLocale,
   formatMoneyPrecise,
-  formatMoneyUSD,
   formatNumber,
-  formatShares,
-  formatSpice,
-  formatSweepiesNumber,
-  formatSweepsToUSD,
 } from './format'
 
 describe('formatMoneyPrecise', () => {
@@ -100,40 +95,11 @@ describe('formatters from the cache match toLocaleString', () => {
       }
     }
   })
-
-  it('formatShares for cash', () => {
-    for (const n of values) {
-      expect(formatShares(n, true)).toBe(
-        n.toLocaleString(undefined, {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        })
-      )
-    }
-  })
-
-  it('formatSweepiesNumber', () => {
-    for (const n of values) {
-      for (const toDecimal of [undefined, 0, 2, 4]) {
-        const digits = toDecimal ?? 2
-        expect(formatSweepiesNumber(n, { toDecimal })).toBe(
-          n.toLocaleString('en-US', {
-            minimumFractionDigits: digits,
-            maximumFractionDigits: digits,
-          })
-        )
-      }
-    }
-  })
 })
 
-describe('US dollar formatting', () => {
+describe('formatMoneyNumberUSLocale', () => {
   // Always en-US, whatever the runtime locale.
-  it('rounds to whole dollars, or keeps cents when asked', () => {
-    expect(formatMoneyUSD(1234.4)).toBe('$1,234')
-    expect(formatMoneyUSD(1234.5, true)).toBe('$1,234.50')
-    expect(formatSweepsToUSD(0.5)).toBe('$0.50')
+  it('rounds to a whole number with en-US grouping', () => {
     expect(formatMoneyNumberUSLocale(1234.4)).toBe('1,234')
-    expect(formatSpice(1234.4)).toBe('P 1,234')
   })
 })

@@ -1,5 +1,4 @@
 import { groupBy, mapValues } from 'lodash'
-import { HOUSE_LIQUIDITY_PROVIDER_ID } from './antes'
 import {
   getCpmmLiquidityPoolWeights,
   getCpmmMulti2SumToOneMaxPayout,
@@ -608,15 +607,8 @@ export function getLiquidityWithdrawalPlan(
       'Cannot remove liquidity from a market with a resolved answer'
     )
 
-  // Who may withdraw: the market's creator and, on a sweepcash market, the
-  // house alone.
-  if (contract.token === 'CASH') {
-    if (userId !== HOUSE_LIQUIDITY_PROVIDER_ID)
-      return refusal(
-        'not-permitted',
-        'Only the house may remove sweepcash liquidity'
-      )
-  } else if (userId !== contract.creatorId)
+  // Only the market's creator may withdraw.
+  if (userId !== contract.creatorId)
     return refusal('not-permitted', 'You are not the creator of this market')
 
   const asked =

@@ -53,37 +53,58 @@ async function requestCode(page: Page) {
   return requestId
 }
 
-test('centers a typed digit during its entrance animation', async ({
+test('sparkles a sign-in button while the mouse is over it', async ({
   page,
 }) => {
-  await requestCode(page)
-  const firstFrame = await page
-    .locator('[data-slot="input-otp-ghosts"]')
-    .evaluateHandle((layer) => {
-      const slot = layer.parentElement!.querySelector(
-        '[data-slot="input-otp-slot"]'
-      )!
-      const position = { offset: Infinity }
-      const observer = new MutationObserver(() => {
-        const digit = layer.querySelector('[data-glyph="enter"]')
-        if (!digit) return
-        observer.disconnect()
-        const range = document.createRange()
-        range.selectNodeContents(digit)
-        const text = range.getBoundingClientRect()
-        const box = slot.getBoundingClientRect()
-        position.offset = Math.abs(
-          text.left + text.width / 2 - (box.left + box.width / 2)
-        )
-      })
-      observer.observe(layer, { childList: true })
-      return position
-    })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  // The animated background, drawn in software, would slow the sparkle.
+  await withoutWebGL(page)
+  // tsparticles draws on an OffscreenCanvas made from the <canvas>, which can
+  // no longer be read itself: keep each one, to read its pixels.
+  await page.addInitScript(() => {
+    const transfer = HTMLCanvasElement.prototype.transferControlToOffscreen
+    const offscreen = new WeakMap<HTMLCanvasElement, OffscreenCanvas>()
+    Object.assign(window, { offscreen })
+    HTMLCanvasElement.prototype.transferControlToOffscreen = function () {
+      const canvas = transfer.call(this)
+      offscreen.set(this, canvas)
+      return canvas
+    }
+  })
+  await page.goto('/sign-in')
+  const send = page.getByRole('button', { name: 'Email me a code' })
+  await expect(async () => {
+    await page.getByLabel('Email').fill(EMAIL)
+    await expect(send).toBeEnabled({ timeout: 1000 })
+  }).toPass()
 
-  await page.getByLabel('Code', { exact: true }).press('1')
+  await send.hover()
+  const canvas = send.locator('canvas')
+  await expect(canvas).toHaveCount(1)
+  // The effect loads only the plugins it uses, and one left out stops it
+  // without an error on the page: check that particles are drawn.
   await expect
-    .poll(() => firstFrame.evaluate(({ offset }) => offset), { timeout: 2000 })
-    .toBeLessThan(1)
+    .poll(
+      () =>
+        canvas.evaluate((element: HTMLCanvasElement) => {
+          const { offscreen } = window as unknown as {
+            offscreen: WeakMap<HTMLCanvasElement, OffscreenCanvas>
+          }
+          const drawn = offscreen.get(element)
+          const context = drawn?.getContext('2d')
+          if (!drawn || !context) return 0
+          const { data } = context.getImageData(0, 0, drawn.width, drawn.height)
+          let painted = 0
+          for (let alpha = 3; alpha < data.length; alpha += 4)
+            if (data[alpha] > 0) painted++
+          return painted
+        }),
+      { timeout: 10_000 }
+    )
+    .toBeGreaterThan(0)
+
+  await page.mouse.move(0, 0)
+  await expect(canvas).toHaveCount(0)
 })
 
 test('shows full-screen confetti for manual sign-in submissions', async ({

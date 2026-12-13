@@ -301,7 +301,6 @@ export const BuyPanelBody = (
   // probabilities for the side being bought; otherwise buying NO reads as the
   // answer's probability going down (see showsSideProbability).
   const showsSideProb = showsSideProbability(contract, props.pseudonym)
-  const isCashContract = contract.token === 'CASH'
 
   const quickAddButtonSize =
     liquidityTier === 0 ||
@@ -311,11 +310,7 @@ export const BuyPanelBody = (
       ? 'small'
       : undefined
 
-  const initialBetAmount = isCashContract
-    ? 1
-    : quickAddButtonSize === 'small'
-    ? 10
-    : 50
+  const initialBetAmount = quickAddButtonSize === 'small' ? 10 : 50
 
   const [betAmount, setBetAmount] = useState<number | undefined>(
     initialAmount ?? initialBetAmount
@@ -331,13 +326,10 @@ export const BuyPanelBody = (
     | null
   >(null)
 
-  const [manaSlippageProtection, setManaSlippageProtection] =
-    usePersistentLocalState(false, 'mana-slippage-protection')
-  const [cashSlippageProtection, setCashSlippageProtection] =
-    usePersistentLocalState(true, 'cash-slippage-protection')
-  const slippageProtection = isCashContract
-    ? cashSlippageProtection
-    : manaSlippageProtection
+  const [slippageProtection, setSlippageProtection] = usePersistentLocalState(
+    false,
+    'mana-slippage-protection'
+  )
   const [inputRef, focusAmountInput] = useFocus()
 
   // State for share row
@@ -683,7 +675,7 @@ export const BuyPanelBody = (
     ? formatLargeNumber(probAfter)
     : formatPercent(probAfter)
 
-  const balance = isCashContract ? user?.cashBalance ?? 0 : user?.balance ?? 0
+  const balance = user?.balance ?? 0
 
   const bankrollFraction = (betAmount ?? 0) / (balance ?? 1e9)
 
@@ -699,7 +691,7 @@ export const BuyPanelBody = (
       )} of your balance on a single trade. \n\nCurrent balance: ${formatWithToken(
         {
           amount: balance,
-          token: isCashContract ? 'CASH' : 'M$',
+          token: 'M$',
         }
       )}`
     : highProbMove
@@ -951,7 +943,7 @@ export const BuyPanelBody = (
                 disabled={isSubmitting}
                 inputRef={inputRef}
                 showSlider={true}
-                token={isCashContract ? 'CASH' : 'M$'}
+                token="M$"
                 sliderColor={pseudonymColor}
                 quickButtonAmountSize={quickAddButtonSize}
               />
@@ -990,17 +982,11 @@ export const BuyPanelBody = (
                         <button
                           onClick={() => {
                             toast.success(
-                              `Slippage protection on ${
-                                isCashContract ? 'cash' : 'mana'
-                              } questions ${
+                              `Slippage protection ${
                                 !slippageProtection ? 'enabled' : 'disabled'
                               }!`
                             )
-                            if (isCashContract) {
-                              setCashSlippageProtection(!cashSlippageProtection)
-                            } else {
-                              setManaSlippageProtection(!manaSlippageProtection)
-                            }
+                            setSlippageProtection(!slippageProtection)
                           }}
                           className="self-center"
                         >
@@ -1009,9 +995,7 @@ export const BuyPanelBody = (
                             text={
                               slippageProtection
                                 ? `Your trades won't move the question probability more than 10 percentage points from displayed probability.`
-                                : `Slippage protection on ${
-                                    isCashContract ? 'cash' : 'mana'
-                                  } questions is off.`
+                                : 'Slippage protection is off.'
                             }
                           >
                             {slippageProtection ? (
@@ -1141,10 +1125,7 @@ export const BuyPanelBody = (
                     ) : isStonk ? (
                       <span>
                         {formatOutcomeLabel(contract, outcome, pseudonymName)}{' '}
-                        <MoneyDisplay
-                          amount={betAmount ?? 0}
-                          isCashContract={isCashContract}
-                        />
+                        <MoneyDisplay amount={betAmount ?? 0} />
                       </span>
                     ) : (
                       <span>
@@ -1155,11 +1136,7 @@ export const BuyPanelBody = (
                             outcome,
                             pseudonymName
                           )}{' '}
-                        to win{' '}
-                        <MoneyDisplay
-                          amount={currentPayout}
-                          isCashContract={isCashContract}
-                        />
+                        to win <MoneyDisplay amount={currentPayout} />
                       </span>
                     )
                   }
@@ -1269,10 +1246,7 @@ export const BuyPanelBody = (
                   Your mana balance
                 </span>
                 <span className="text-ink-600 font-semibold">
-                  <MoneyDisplay
-                    amount={balance}
-                    isCashContract={isCashContract}
-                  />
+                  <MoneyDisplay amount={balance} />
                 </span>
               </Row>
             ) : (

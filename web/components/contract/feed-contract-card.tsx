@@ -280,10 +280,7 @@ export function FeedContractCard(props: {
         )}
 
         {isBinaryCpmm && metrics && metrics.hasShares && (
-          <YourMetricsFooter
-            metrics={metrics}
-            isCashContract={contract.token === 'CASH'}
-          />
+          <YourMetricsFooter metrics={metrics} />
         )}
 
         {size === 'md' && feedReason == 'freshness' && nonTextDescription && (
@@ -387,10 +384,9 @@ const BottomActionRow = (props: {
 }
 export function YourMetricsFooter(props: {
   metrics: ContractMetric
-  isCashContract: boolean
   className?: string
 }) {
-  const { metrics, isCashContract, className } = props
+  const { metrics, className } = props
   const { totalShares, maxSharesOutcome, profit } = metrics
   const { YES: yesShares, NO: noShares } = totalShares
 
@@ -415,11 +411,11 @@ export function YourMetricsFooter(props: {
           {maxSharesOutcome === 'YES'
             ? formatWithToken({
                 amount: yesShares,
-                token: isCashContract ? 'CASH' : 'M$',
+                token: 'M$',
               })
             : formatWithToken({
                 amount: noShares,
-                token: isCashContract ? 'CASH' : 'M$',
+                token: 'M$',
               })}{' '}
           {maxSharesOutcome}
         </span>
@@ -438,7 +434,7 @@ export function YourMetricsFooter(props: {
             ? (profitPositive ? '+' : '') +
               formatWithToken({
                 amount: profit,
-                token: isCashContract ? 'CASH' : 'M$',
+                token: 'M$',
               })
             : '--'}
         </span>

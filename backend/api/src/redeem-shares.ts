@@ -35,7 +35,6 @@ export const redeemShares = async (
   const balanceUpdates: {
     id: string
     balance?: number
-    cashBalance?: number
   }[] = []
 
   if (!userIds.length)
@@ -111,8 +110,7 @@ export const redeemShares = async (
         if (incrementAmount !== 0) {
           balanceUpdates.push({
             id: userId,
-            [contract.token === 'CASH' ? 'cashBalance' : 'balance']:
-              incrementAmount,
+            balance: incrementAmount,
           })
         }
 
@@ -176,8 +174,7 @@ export const redeemShares = async (
       if (totalAmountRedeemed !== 0) {
         balanceUpdates.push({
           id: userId,
-          [contract.token === 'CASH' ? 'cashBalance' : 'balance']:
-            totalAmountRedeemed,
+          balance: totalAmountRedeemed,
         })
       }
     }

@@ -6,8 +6,6 @@ import { formatWithToken, InputTokenType } from 'common/util/format'
 import { ReactNode, useEffect, useState } from 'react'
 import { useUser } from 'web/hooks/use-user'
 import { ManaCoin } from 'web/public/custom-components/manaCoin'
-import { SpiceCoin } from 'web/public/custom-components/spiceCoin'
-import { SweepiesCoin } from 'web/public/custom-components/sweepiesCoin'
 import { BetSlider } from '../bet/bet-slider'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
@@ -224,10 +222,7 @@ export function BuyAmountInput(props: {
 
   const portfolio = useCurrentPortfolio(user?.id)
   const hasLotsOfMoney =
-    token === 'CASH'
-      ? !!portfolio &&
-        portfolio.cashBalance + portfolio.cashInvestmentValue > 10000
-      : !!portfolio && portfolio.balance + portfolio.investmentValue > 10000
+    !!portfolio && portfolio.balance + portfolio.investmentValue > 10000
 
   const amountWithDefault = amount ?? 0
 
@@ -269,19 +264,11 @@ export function BuyAmountInput(props: {
             compact ? 'h-12' : 'h-[60px]',
             inputClassName
           )}
-          label={
-            token === 'SPICE' ? (
-              <SpiceCoin />
-            ) : token == 'CASH' ? (
-              <SweepiesCoin />
-            ) : (
-              <ManaCoin />
-            )
-          }
+          label={<ManaCoin />}
           amount={amount}
           onChangeAmount={onChange}
           error={!!error}
-          allowFloat={token === 'CASH'}
+          allowFloat={false}
           disabled={disabled}
           inputRef={inputRef}
           disableClearButton={!disableQuickButtons}

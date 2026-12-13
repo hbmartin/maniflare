@@ -41,15 +41,47 @@ export function SignInButtonParticles() {
 
 let enginePromise: Promise<Engine> | undefined
 
+// Only the plugins the sparkle uses, not tsparticles' full bundle: stars
+// that turn as they move, from an emitter's square into an absorber at the
+// centre. The basic bundle draws and moves them. The absorbers and emitters
+// refuse to load without the interactivity plugin, and the square emitter
+// shape needs the emitters. A plugin left out fails only when the effect
+// starts, which the button survives, so the sign-in e2e test checks that the
+// effect draws.
 function loadEngine() {
   enginePromise ??= Promise.all([
     import('@tsparticles/engine'),
-    import('tsparticles'),
+    import('@tsparticles/basic'),
+    import('@tsparticles/plugin-interactivity'),
+    import('@tsparticles/shape-star'),
+    import('@tsparticles/updater-rotate'),
+    import('@tsparticles/plugin-absorbers'),
+    import('@tsparticles/plugin-emitters'),
+    import('@tsparticles/plugin-emitters-shape-square'),
   ])
-    .then(async ([{ tsParticles }, { loadFull }]) => {
-      await loadFull(tsParticles)
-      return tsParticles
-    })
+    .then(
+      async ([
+        { tsParticles },
+        { loadBasic },
+        { loadInteractivityPlugin },
+        { loadStarShape },
+        { loadRotateUpdater },
+        { loadAbsorbersPlugin },
+        { loadEmittersPlugin },
+        { loadEmittersShapeSquare },
+      ]) => {
+        await loadBasic(tsParticles)
+        await loadInteractivityPlugin(tsParticles)
+        await Promise.all([
+          loadStarShape(tsParticles),
+          loadRotateUpdater(tsParticles),
+          loadAbsorbersPlugin(tsParticles),
+          loadEmittersPlugin(tsParticles),
+        ])
+        await loadEmittersShapeSquare(tsParticles)
+        return tsParticles
+      }
+    )
     .catch((error: unknown) => {
       enginePromise = undefined
       throw error

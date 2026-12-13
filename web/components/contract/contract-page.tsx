@@ -223,7 +223,6 @@ export function ContractPageContent(props: ContractParams) {
   const userReview = useReview(props.contract.id, user?.id)
   const userHasReviewed = userReview || justNowReview
 
-  const isCashContract = liveContract.token === 'CASH'
   const creatorUser = useDisplayUserById(props.contract.creatorId)
   const { name: instanceName } = useInstance()
   return (
@@ -375,7 +374,6 @@ export function ContractPageContent(props: ContractParams) {
                   creatorUsername={props.contract.creatorUsername}
                   creatorAvatarUrl={props.contract.creatorAvatarUrl}
                   creatorCreatedTime={props.contract.creatorCreatedTime}
-                  token={liveContract.token}
                   resolverId={liveContract.resolverId}
                 />
                 <ContractSummaryStats
@@ -385,7 +383,6 @@ export function ContractPageContent(props: ContractParams) {
                   financeContract={liveContract}
                   editable={isCreator || isAdmin || isMod}
                   modAction={!isCreator}
-                  isCashContract={isCashContract}
                 />
               </Row>
               <Col className="gap-2">
@@ -549,7 +546,6 @@ export function ContractPageContent(props: ContractParams) {
                   contractId={liveContract.id}
                   currentUser={user}
                   currentUserMetrics={myContractMetrics}
-                  isCashContract={isCashContract}
                 />
                 <Spacer h={12} />
               </>

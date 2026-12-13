@@ -67,10 +67,7 @@ function BetGroupStatusText(props: {
   const { amount, isApi, shares } = bet
   const bought = shares >= 0 ? 'bought' : 'sold'
   const absAmount = Math.abs(amount)
-  const isCashContract = contract.token === 'CASH'
-  const money = (
-    <MoneyDisplay amount={absAmount} isCashContract={isCashContract} />
-  )
+  const money = <MoneyDisplay amount={absAmount} />
 
   return (
     <div className={clsx('text-ink-1000 text-sm', className)}>

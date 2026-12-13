@@ -5,13 +5,11 @@ import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import { calculateUpdatedMetricsForContracts } from 'common/calculate-metrics'
 import {
   Contract,
-  ContractToken,
   CPMMMultiContract,
   isMultiCpmm,
   MarketContract,
 } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
-import { PROFIT_FEE_FRACTION } from 'common/economy'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import { getPayouts, groupPayoutsByUser, Payout } from 'common/payouts'
 import { LOAN_DAILY_INTEREST_RATE, MS_PER_DAY } from 'common/loans'
@@ -20,7 +18,7 @@ import { CancelUniqueBettorBonusTxn, Txn } from 'common/txn'
 import { User } from 'common/user'
 import { sumExactlyIfPossible } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
-import { groupBy, keyBy, mapValues, sum, sumBy, uniqBy } from 'lodash'
+import { groupBy, keyBy, mapValues, sum, sumBy } from 'lodash'
 import { trackPublicEvent } from 'shared/analytics'
 import { recordContractEdit } from 'shared/record-contract-edit'
 import { getResolutionEditKey } from 'shared/resolution-edit-key'
@@ -300,21 +298,8 @@ export const resolveMarketHelper = async (
       isIndieMC
     )
     const updatedContractMetrics = metricsByContract[resolvedContract.id] ?? []
-    const { token } = resolvedContract
-    const payoutFees =
-      token === 'CASH'
-        ? assessProfitFees(traderPayouts, updatedContractMetrics, answerId)
-        : []
-
     const { balanceUpdatesQuery, insertTxnsQuery, balanceUpdates } =
-      getPayUsersQueries(
-        payouts,
-        contractId,
-        answerId,
-        token,
-        payoutFees,
-        resolutionTime
-      )
+      getPayUsersQueries(payouts, contractId, answerId, resolutionTime)
     const payoutUpdates = await projectBalances(tx, balanceUpdates)
     if (outcome === 'CANCEL' && !resolver.role) {
       checkForNegativeBalancesAndPayouts(payoutUpdates, balanceUpdates)
@@ -611,39 +596,25 @@ export const getPayUsersQueries = (
   payouts: Payout[],
   contractId: string,
   answerId: string | undefined,
-  token: ContractToken,
-  payoutFees: Payout[],
   // Of the resolution paying out, recorded on each payout so that unresolving
   // it takes back these payouts and no others.
   resolutionTime?: number
 ) => {
-  const payoutCash = token === 'CASH'
-  const payoutToken = token === 'CASH' ? 'CASH' : 'M$'
   const mergedPayouts = checkAndMergePayouts(payouts)
   const payoutStartTime = Date.now()
 
   const balanceUpdates: {
     id: string
     balance?: number
-    spiceBalance?: number
     totalDeposits?: number
-    totalCashDeposits?: number
   }[] = []
   const txns: TxnData[] = []
 
   for (const { userId, payout, deposit } of mergedPayouts) {
-    const userPayoutFees = payoutFees.filter((t) => t.userId === userId)
-    if (userPayoutFees.length > 1) {
-      throw new APIError(
-        500,
-        `Multiple payout fees for user: ${userId} on contract: ${contractId}`
-      )
-    }
-    const payoutFee = userPayoutFees[0]?.payout ?? 0
     balanceUpdates.push({
       id: userId,
-      [payoutCash ? 'cashBalance' : 'balance']: payout + payoutFee,
-      [payoutCash ? 'totalCashDeposits' : 'totalDeposits']: deposit ?? 0,
+      balance: payout,
+      totalDeposits: deposit ?? 0,
     })
 
     txns.push({
@@ -653,7 +624,7 @@ export const getPayUsersQueries = (
       toType: 'USER',
       toId: userId,
       amount: payout,
-      token: payoutToken,
+      token: 'M$',
       data: removeUndefinedProps({
         deposit: deposit ?? 0,
         payoutStartTime,
@@ -661,31 +632,6 @@ export const getPayUsersQueries = (
         resolutionTime,
       }),
       description: 'Contract payout for resolution: ' + contractId,
-    })
-  }
-
-  for (const { userId, payout } of payoutFees) {
-    const balanceUpdate = balanceUpdates.find((b) => b.id === userId)
-    if (!balanceUpdate) {
-      balanceUpdates.push({
-        id: userId,
-        [payoutCash ? 'cashBalance' : 'balance']: payout,
-      })
-    }
-
-    txns.push({
-      category: 'CONTRACT_RESOLUTION_FEE',
-      fromType: 'USER',
-      fromId: userId,
-      toType: 'BANK',
-      toId: HOUSE_LIQUIDITY_PROVIDER_ID,
-      amount: -payout,
-      token: payoutToken,
-      data: removeUndefinedProps({
-        contractId,
-        payoutStartTime,
-        answerId,
-      }),
     })
   }
 
@@ -717,32 +663,6 @@ const checkAndMergePayouts = (payouts: Payout[]) => {
       deposit: sumExactlyIfPossible(payouts.map((p) => p.deposit ?? 0)),
     }))
   ).filter((p) => p!.payout !== 0 || p!.deposit !== 0)
-}
-
-const assessProfitFees = (
-  payouts: Payout[],
-  contractMetrics: Omit<ContractMetric, 'id'>[],
-  answerId: string | undefined
-) => {
-  return uniqBy(payouts, 'userId')
-    .map((payout) => {
-      const contractMetric = contractMetrics.find(
-        (m) => m.userId === payout.userId && m.answerId === (answerId ?? null)
-      )
-      if (!contractMetric) {
-        throw new APIError(
-          500,
-          'Contract metric not found for user: ' + payout.userId
-        )
-      }
-
-      const tax = contractMetric.profit * PROFIT_FEE_FRACTION
-      return {
-        userId: payout.userId,
-        payout: contractMetric.profit > 0 ? -tax : 0,
-      }
-    })
-    .filter((p) => p.payout !== 0)
 }
 
 export const checkForNegativeBalancesAndPayouts = (

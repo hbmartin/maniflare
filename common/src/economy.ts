@@ -57,5 +57,4 @@ export const SUBSIDY_FEE = 0
 export const BURN_MANA_USER_ID = 'SlYWAUtOzGPIYyQfXfvmHPt8eu22'
 
 export const MANA_MIN_BET = 1
-export const PROFIT_FEE_FRACTION = 0.1
 export const FREE_MARKET_USER_ID = 'rQPOELuW5zaapaNPnBYQBMoonk92' // Tumbles

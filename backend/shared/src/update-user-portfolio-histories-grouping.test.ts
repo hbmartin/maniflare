@@ -80,8 +80,7 @@ const row = (
 
 const contractRow = (
   id: string,
-  extra: Record<string, unknown> = {},
-  token = 'MANA'
+  extra: Record<string, unknown> = {}
 ): ContractRow => ({
   data: {
     id,
@@ -89,7 +88,7 @@ const contractRow = (
     outcomeType: 'BINARY',
     prob: 0.25,
     isResolved: false,
-    token,
+    token: 'MANA',
     ...extra,
   } as unknown as Contract,
   importance_score: 0,
@@ -127,7 +126,7 @@ it('preserves ordered calculator inputs and exact financial results for interlea
       answers: [convertAnswer(answers[2]), convertAnswer(answers[0])],
     }),
     contractRow('mana'),
-    contractRow('cash', {}, 'CASH'),
+    contractRow('second'),
     contractRow('no-metrics'),
     contractRow('multi-v1', {
       mechanism: 'cpmm-multi-1',
@@ -146,7 +145,7 @@ it('preserves ordered calculator inputs and exact financial results for interlea
         margin_loan: 8,
         is_ranked: false,
       }),
-      row(metric(2, 'cash', 'alice')),
+      row(metric(2, 'second', 'alice')),
       row(metric(3, 'multi-v1', 'bob', { answerId: 'v1-a' })),
       duplicate,
       row(metric(5, 'mana', 'alice')),
@@ -159,7 +158,7 @@ it('preserves ordered calculator inputs and exact financial results for interlea
       row(metric(11, 'multi-v2', '2', { answerId: 'v2-b' })),
       row(metric(12, 'cancelled', 'bob')),
       row({
-        ...metric(13, 'cash', 'bob'),
+        ...metric(13, 'second', 'bob'),
         loan: undefined,
         marginLoan: undefined,
       }),
@@ -217,7 +216,7 @@ it('preserves ordered calculator inputs and exact financial results for interlea
     id: 1,
     payout: 7.5,
   })
-  expect(loaded.updatedMetricsByContract['cash'][0]).toMatchObject({
+  expect(loaded.updatedMetricsByContract['second'][0]).toMatchObject({
     id: 2,
     payout: 7.75,
   })

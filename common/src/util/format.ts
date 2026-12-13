@@ -1,5 +1,5 @@
 import { ENV_CONFIG } from '../envs/constants'
-import { ContractToken, isMultiCpmm, MarketContract } from 'common/contract'
+import { isMultiCpmm, MarketContract } from 'common/contract'
 import { STONK_NO, STONK_YES } from 'common/stonk'
 import { floatingEqual } from './math'
 import { numberFormat } from './intl'
@@ -7,19 +7,17 @@ import { numberFormat } from './intl'
 // Built on first use, not when the module loads: the first Intl formatter in
 // a fresh Worker isolate costs tens of milliseconds, which every cold start
 // paid here, even for API requests that format no money.
-const usd = (fractionDigits: number) =>
-  numberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: fractionDigits,
-    minimumFractionDigits: fractionDigits,
-  })
-const formatter = { format: (n: number) => usd(0).format(n) }
-const formatterWithFraction = { format: (n: number) => usd(2).format(n) }
+const formatter = {
+  format: (n: number) =>
+    numberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      maximumFractionDigits: 0,
+      minimumFractionDigits: 0,
+    }).format(n),
+}
 
-export const SWEEPIES_MONIKER = '𝕊'
-
-export type InputTokenType = 'M$' | 'SPICE' | 'CASH' | 'MANA'
+export type InputTokenType = 'M$' | 'MANA'
 
 export function formatWithToken(variables: {
   amount: number
@@ -27,10 +25,7 @@ export function formatWithToken(variables: {
   toDecimal?: number
   short?: boolean
 }) {
-  const { amount, token, toDecimal, short } = variables
-  if (token === 'CASH') {
-    return formatSweepies(amount, { toDecimal, short })
-  }
+  const { amount, toDecimal, short } = variables
   if (toDecimal) {
     return formatMoneyWithDecimals(amount)
   }
@@ -40,10 +35,7 @@ export function formatWithToken(variables: {
   return formatMoney(amount)
 }
 
-export function formatMoney(amount: number, token?: ContractToken) {
-  if (token === 'CASH') {
-    return formatSweepies(amount)
-  }
+export function formatMoney(amount: number) {
   const newAmount = getMoneyNumber(amount)
   return `${ENV_CONFIG.moneyMoniker}${formatNumber(newAmount)}`
 }
@@ -53,57 +45,9 @@ export function formatMoneyNoMoniker(amount: number) {
   return formatNumber(newAmount)
 }
 
-export function formatSweepies(
-  amount: number,
-  parameters?: {
-    toDecimal?: number
-    short?: boolean
-  }
-) {
-  const numberText = formatSweepiesNumber(amount, parameters)
-  const negative = numberText.startsWith('-')
-
-  return (negative ? '-' : '') + SWEEPIES_MONIKER + numberText.replace('-', '')
-}
-
-export function formatSweepiesNumber(
-  amount: number,
-  parameters?: {
-    toDecimal?: number
-    short?: boolean
-  }
-) {
-  const { toDecimal, short } = parameters ?? {}
-  if (short) {
-    return formatLargeNumber(amount)
-  }
-  const toDecimalPlace = toDecimal ?? 2
-  return numberFormat('en-US', {
-    minimumFractionDigits: toDecimalPlace,
-    maximumFractionDigits: toDecimalPlace,
-  }).format(amount)
-}
-
-export function formatSpice(amount: number) {
-  const newAmount = getMoneyNumber(amount)
-  return formatter.format(newAmount).replace('$', 'P ')
-}
-
 export function formatMoneyShort(amount: number) {
   const newAmount = getMoneyNumber(amount)
   return ENV_CONFIG.moneyMoniker + shortFormatNumber(newAmount)
-}
-
-export function formatMoneyUSD(amount: number, fraction?: boolean) {
-  if (fraction) {
-    return formatterWithFraction.format(amount)
-  }
-  const newAmount = getMoneyNumber(amount)
-  return formatter.format(newAmount)
-}
-
-export function formatSweepsToUSD(amount: number) {
-  return formatterWithFraction.format(amount)
 }
 
 export function formatMoneyNumberUSLocale(amount: number) {
@@ -189,16 +133,8 @@ export function formatWithCommas(amount: number) {
   return formatNumber(Math.floor(amount))
 }
 
-export function formatShares(amount: number, isCashContract: boolean) {
-  if (isCashContract) {
-    // Format with locale, but ensure 2 decimal places
-    return numberFormat(undefined, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(amount)
-  } else {
-    return formatWithCommas(getMoneyNumber(amount))
-  }
+export function formatShares(amount: number) {
+  return formatWithCommas(getMoneyNumber(amount))
 }
 
 export function formatPercentShort(zeroToOne: number) {

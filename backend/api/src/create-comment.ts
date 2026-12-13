@@ -4,7 +4,6 @@ import { Bet } from 'common/bet'
 import { ContractComment, MAX_COMMENT_JSON_LENGTH } from 'common/comment'
 import { type Contract } from 'common/contract'
 import { FLAT_COMMENT_FEE } from 'common/fees'
-import { buildArray } from 'common/util/array'
 import { removeUndefinedProps } from 'common/util/object'
 import { first } from 'lodash'
 import { MINUTE_MS } from 'common/util/time'
@@ -186,7 +185,7 @@ export const createCommentOnContractInternal = async (
         log('finding most recent bet')
         const bet = await getMostRecentCommentableBet(
           pg,
-          buildArray([contract.id, contract.siblingContractId]),
+          [contract.id],
           creator.id,
           now,
           replyToAnswerId
@@ -235,15 +234,7 @@ const denormalizeBet = (
     betId: bet?.id,
 
     betToken:
-      !bet || !contract
-        ? undefined
-        : bet.contractId === contract.id
-        ? contract.token
-        : bet.contractId === contract.siblingContractId
-        ? contract.token === 'MANA'
-          ? 'CASH'
-          : 'MANA'
-        : undefined,
+      bet && contract?.id === bet.contractId ? contract.token : undefined,
   }
 }
 
@@ -263,13 +254,6 @@ export const validateComment = async (
   if (you.userDeleted) throw new APIError(403, 'Your account is deleted')
 
   if (!contract) throw new APIError(404, 'Contract not found')
-
-  if (contract.token !== 'MANA') {
-    throw new APIError(
-      400,
-      `Can't comment on cash contract. Please do comment on the sibling mana contract ${contract.siblingContractId}`
-    )
-  }
 
   const contentJson =
     (content ? sanitizeRichText(content) : null) ||

@@ -42,7 +42,6 @@ import { searchInAny } from 'common/util/parse'
 import { debounce, groupBy, sumBy } from 'lodash'
 import Link from 'next/link'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CirclePicker } from 'react-color'
 import toast from 'react-hot-toast'
 import { Button, buttonClass } from 'web/components/buttons/button'
 import {
@@ -71,6 +70,7 @@ import {
   getOrderBookButtonLabel,
 } from '../bet/order-book'
 import { getAnswerColor } from '../charts/contract/choice'
+import { AnswerColorSwatches } from './answer-color-swatches'
 import { AddLiquidityModal } from '../contract/liquidity-modal'
 import { Col } from '../layout/col'
 import { RelativeTimestamp } from '../relative-timestamp'
@@ -488,9 +488,9 @@ export const EditAnswerModal = (props: {
           )}
           dropdownMenuContent={(close) => (
             <Col className="gap-2 p-2">
-              <CirclePicker
-                className="w-[240px]"
-                onChange={(change) => saveColor(change.hex, close)}
+              <AnswerColorSwatches
+                selected={color}
+                onSelect={(swatch) => saveColor(swatch, close)}
               />
               <Row className="border-ink-200 items-center gap-2 border-t pt-2">
                 <Input

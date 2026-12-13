@@ -1,6 +1,5 @@
 import {
   formatMoneyNoMoniker,
-  formatSweepiesNumber,
   getMoneyNumberToDecimal,
 } from 'common/util/format'
 import { ManaCoin } from 'web/public/custom-components/manaCoin'
@@ -9,15 +8,11 @@ import { useAnimatedNumber } from 'web/hooks/use-animated-number'
 import { animated } from '@react-spring/web'
 import clsx from 'clsx'
 import { shortenNumber } from 'common/util/formatNumber'
-import { SpiceCoin } from 'web/public/custom-components/spiceCoin'
-import { SweepiesCoin } from 'web/public/custom-components/sweepiesCoin'
-import { ContractToken } from 'common/contract'
 
 export type NumberDisplayType = 'short' | 'animated' | 'toDecimal'
 
 export function TokenNumber(props: {
   amount?: number
-  coinType?: 'mana' | 'spice' | 'sweepies' | ContractToken
   numberType?: NumberDisplayType
   className?: string
   isInline?: boolean
@@ -28,7 +23,6 @@ export function TokenNumber(props: {
   const {
     hideAmount,
     amount,
-    coinType = 'MANA',
     numberType,
     className,
     isInline,
@@ -46,42 +40,18 @@ export function TokenNumber(props: {
       style={style}
     >
       {amount !== undefined && amount <= -1 && '-'}
-      {coinType == 'spice' ? (
-        <SpiceCoin
-          className={clsx(
-            isInline &&
-              'absolute -left-[var(--coin-offset)] top-[var(--coin-top-offset)] min-h-[1em] min-w-[1em]',
-            coinClassName
-          )}
-        />
-      ) : coinType == 'sweepies' || coinType === 'CASH' ? (
-        <SweepiesCoin
-          className={clsx(
-            isInline &&
-              'absolute -left-[var(--coin-offset)] top-[var(--coin-top-offset)] min-h-[1em] min-w-[1em]',
-            coinClassName
-          )}
-        />
-      ) : (
-        <ManaCoin
-          className={clsx(
-            isInline &&
-              'absolute -left-[var(--coin-offset)] top-[var(--coin-top-offset)] min-h-[1em] min-w-[1em]',
-            coinClassName
-          )}
-        />
-      )}
+      <ManaCoin
+        className={clsx(
+          isInline &&
+            'absolute -left-[var(--coin-offset)] top-[var(--coin-top-offset)] min-h-[1em] min-w-[1em]',
+          coinClassName
+        )}
+      />
 
       {hideAmount ? (
         ''
       ) : amount == undefined ? (
         '---'
-      ) : coinType === 'sweepies' || coinType === 'CASH' ? (
-        // TWODO: give sweepies all the variations as well
-        formatSweepiesNumber(Math.abs(amount ?? 0), {
-          toDecimal: numberType == 'toDecimal' ? 2 : undefined,
-          short: numberType == 'short',
-        })
       ) : numberType == 'short' ? (
         shortenNumber(Math.abs(amount ?? 0))
       ) : numberType == 'animated' ? (

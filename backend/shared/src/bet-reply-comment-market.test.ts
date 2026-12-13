@@ -6,10 +6,8 @@
 // That comment's totals were then replaced with the first market's bets, and
 // its author was told about a bet on a market the comment is not on.
 //
-// A reply now counts only when its comment is on the bet's market or on that
-// market's sibling: comments are kept on the mana market, and a bet on the
-// cash market beside it replies to one there. The bet itself is not refused,
-// and it keeps the id it was sent with. So the list of a market's bets that
+// A reply now counts only when its comment is on the bet's market. The bet
+// itself is not refused, and it keeps the id it was sent with. So the list of a market's bets that
 // reply to comments (getBetsWithFilter with commentRepliesOnly, which the
 // market page asks for) applies the same rule, and no longer returns a bet
 // whose comment is somewhere else.
@@ -89,11 +87,7 @@ const bettor = {
   lastBetTime: 1,
 } as User
 
-const market = (
-  id: string,
-  token: 'MANA' | 'CASH',
-  siblingContractId?: string
-) =>
+const market = (id: string) =>
   ({
     id,
     slug: id,
@@ -102,20 +96,16 @@ const market = (
     creatorUsername: CREATOR,
     mechanism: 'cpmm-1',
     outcomeType: 'BINARY',
-    token,
-    siblingContractId,
+    token: 'MANA',
     visibility: 'public',
   } as unknown as Contract)
-// Market A has no sibling, as most markets. Market B has a cash market
-// beside it.
 const markets: { [id: string]: Contract } = {
-  'market-a': market('market-a', 'MANA'),
-  'market-b': market('market-b', 'MANA', 'market-b-cash'),
-  'market-b-cash': market('market-b-cash', 'CASH', 'market-b'),
+  'market-a': market('market-a'),
+  'market-b': market('market-b'),
 }
 
 const COMMENTED_AT = 1_700_000_000_000
-// One comment on each mana market, both by the same commenter.
+// One comment on each market, both by the same commenter.
 const comment = (
   id: string,
   contractId: string,
@@ -246,13 +236,13 @@ describeSqlite('bets that reply to a comment', () => {
       Object.values(markets).map((m) => ({ id: m.id, data: m }))
     )
     // Nobody has replied to the comment on market A with a bet. The comment on
-    // market B has two such replies, M$40 on YES on its own market and 15 on NO
-    // on the cash market beside it, and the totals they left on it.
+    // market B has two such replies, M$40 on YES and M$15 on NO, and the totals
+    // they left on it.
     addComment(comment('on-a', 'market-a'))
     addComment(comment('on-b', 'market-b', { YES: 40, NO: 15 }))
     writeBets([
       replyBet('market-b', 'on-b', 'YES', 40),
-      replyBet('market-b-cash', 'on-b', 'NO', 15),
+      replyBet('market-b', 'on-b', 'NO', 15),
     ])
     vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
     vi.mocked(getContract).mockImplementation(
@@ -260,7 +250,7 @@ describeSqlite('bets that reply to a comment', () => {
     )
   })
 
-  test('the fixtures: one comment on each mana market, and two earlier bets in reply to the one on market B', async () => {
+  test('the fixtures: one comment on each market, and two earlier bets in reply to the one on market B', async () => {
     expect(
       (await stored()).map((row) => [row.contract_id, row.comment_id])
     ).toEqual([
@@ -276,12 +266,7 @@ describeSqlite('bets that reply to a comment', () => {
       )
     ).toEqual([
       { contract_id: 'market-b', outcome: 'YES', amount: 40, reply_to: 'on-b' },
-      {
-        contract_id: 'market-b-cash',
-        outcome: 'NO',
-        amount: 15,
-        reply_to: 'on-b',
-      },
+      { contract_id: 'market-b', outcome: 'NO', amount: 15, reply_to: 'on-b' },
     ])
   })
 
@@ -290,9 +275,8 @@ describeSqlite('bets that reply to a comment', () => {
     // B's comment with its own 5, and the comment's author was told of a reply
     // on market A.
     test.each([
-      ['a market with no sibling', 'market-a', 'on-b'],
-      ['a mana market with a cash market beside it', 'market-b', 'on-a'],
-      ['the cash market beside another market', 'market-b-cash', 'on-a'],
+      ['market A', 'market-a', 'on-b'],
+      ['market B', 'market-b', 'on-a'],
     ])(
       "on %s, leaves that comment's row as it was and tells nobody",
       async (_, betMarket, commentId) => {
@@ -337,8 +321,7 @@ describeSqlite('bets that reply to a comment', () => {
     test("is skipped too when the comment's stored data has no market", async () => {
       // No such comment exists: the API writes a comment's market into its data
       // as well as its row. The table does not require that, though. Where it is
-      // missing, a market with no sibling has no second id to compare, and the
-      // missing one must not pass for it.
+      // missing, the missing market must not pass for the bet's.
       t.sqlite.exec(
         `update contract_comments set data = json_remove(data, '$.contractId')
       where comment_id = 'on-b'`
@@ -359,20 +342,10 @@ describeSqlite('bets that reply to a comment', () => {
       await expectOtherUntouched('on-b', before)
     })
 
-    test('still adds to totals that include bets on the cash market beside it', async () => {
+    test('still adds to the totals of earlier replies', async () => {
       const before = await stored()
       const bet = await place(replyBet('market-b', 'on-b', 'NO', 25))
       expect(await totalsOf('on-b')).toEqual({ YES: 40, NO: 40 })
-      expectAuthorTold(bet, 'on-b')
-      await expectOtherUntouched('on-a', before)
-    })
-  })
-
-  describe("a bet on the cash market beside the comment's market", () => {
-    test("still adds to the comment's totals and tells its author", async () => {
-      const before = await stored()
-      const bet = await place(replyBet('market-b-cash', 'on-b', 'YES', 10))
-      expect(await totalsOf('on-b')).toEqual({ YES: 50, NO: 15 })
       expectAuthorTold(bet, 'on-b')
       await expectOtherUntouched('on-a', before)
     })
@@ -387,8 +360,8 @@ describeSqlite('bets that reply to a comment', () => {
 
   describe("the list of a market's bets that reply to comments", () => {
     // The ids of the bets the filter returns, newest first, as the market page
-    // asks for them. The two earlier replies are bet-1, on market B, and bet-2,
-    // on the cash market beside it.
+    // asks for them. The two earlier replies are bet-1 and bet-2, both on
+    // market B.
     const replies = async (contractId?: string | string[]) =>
       (
         await getBetsWithFilter(t.db, {
@@ -407,19 +380,17 @@ describeSqlite('bets that reply to a comment', () => {
       return bet
     }
 
-    test("has a market's replies to its own comments, and a cash market's replies to comments on the mana market beside it", async () => {
+    test("has a market's replies to its own comments", async () => {
       expect(await replies('market-a')).toEqual([])
-      expect(await replies('market-b')).toEqual(['bet-1'])
-      expect(await replies('market-b-cash')).toEqual(['bet-2'])
+      expect(await replies('market-b')).toEqual(['bet-2', 'bet-1'])
 
       const reply = await write(replyBet('market-a', 'on-a', 'YES', 5))
       expect(await replies('market-a')).toEqual([reply.id])
     })
 
     test.each([
-      ['a market with no sibling', 'market-a', 'on-b'],
-      ['a mana market with a cash market beside it', 'market-b', 'on-a'],
-      ['the cash market beside another market', 'market-b-cash', 'on-a'],
+      ['market A', 'market-a', 'on-b'],
+      ['market B', 'market-b', 'on-a'],
     ])(
       'leaves out a bet on %s that names a comment elsewhere',
       async (_, betMarket, commentId) => {
@@ -429,7 +400,10 @@ describeSqlite('bets that reply to a comment', () => {
 
         expect(await replies(betMarket)).toEqual(before)
         // Nor is it among the replies on the comment's own market.
-        expect(await replies(['market-a', 'market-b'])).toEqual(['bet-1'])
+        expect(await replies(['market-a', 'market-b'])).toEqual([
+          'bet-2',
+          'bet-1',
+        ])
         // It is still one of its market's bets.
         expect(await allBets(betMarket)).toContain(stray.id)
       }
@@ -455,7 +429,7 @@ describeSqlite('bets that reply to a comment', () => {
       await write(replyBet('market-b', 'on-a', 'YES', 5))
 
       expect(await replies('market-a')).toEqual([reply.id])
-      expect(await replies('market-b')).toEqual(['bet-1'])
+      expect(await replies('market-b')).toEqual(['bet-2', 'bet-1'])
     })
 
     test('counts by the same rule', async () => {
@@ -468,7 +442,7 @@ describeSqlite('bets that reply to a comment', () => {
           commentRepliesOnly: true,
           count: true,
         })
-      ).toEqual([{ count: 2 }])
+      ).toEqual([{ count: 3 }])
     })
 
     test('applies it across several markets and across all of them', async () => {
@@ -476,31 +450,13 @@ describeSqlite('bets that reply to a comment', () => {
       // A stray bet on one of the markets asked for below.
       await write(replyBet('market-b', 'on-a', 'YES', 5))
 
-      expect(await replies(['market-b', 'market-b-cash'])).toEqual([
+      expect(await replies(['market-a', 'market-b'])).toEqual([
+        reply.id,
         'bet-2',
         'bet-1',
       ])
+      expect(await replies('market-b')).toEqual(['bet-2', 'bet-1'])
       expect(await replies()).toEqual([reply.id, 'bet-2', 'bet-1'])
-    })
-
-    test("follows the sibling link from the bet's market, not the other way", async () => {
-      // A market that names market A as its sibling, while market A names none.
-      // Real pairs name each other. This pins the direction on-create-bet reads:
-      // the sibling of the market the bet is on.
-      t.insert('contracts', {
-        id: 'market-c',
-        data: {
-          id: 'market-c',
-          siblingContractId: 'market-a',
-          visibility: 'public',
-        },
-      })
-      addComment(comment('on-c', 'market-c'))
-      const outward = await write(replyBet('market-c', 'on-a', 'YES', 5))
-      await write(replyBet('market-a', 'on-c', 'YES', 5))
-
-      expect(await replies('market-c')).toEqual([outward.id])
-      expect(await replies('market-a')).toEqual([])
     })
   })
 })

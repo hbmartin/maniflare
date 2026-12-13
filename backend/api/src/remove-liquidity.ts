@@ -11,8 +11,7 @@ export const removeLiquidity: APIHandler<'market/:contractId/remove-liquidity'> 
   )
 
 // Withdraws `totalAmount` of a market's liquidity for `userId`, who has to be
-// its creator (or, on a CASH market, the house), and gives it back to every
-// provider: pending liquidity first, each provider's own back to them, then
+// its creator, and gives it back to every provider: pending liquidity first, each provider's own back to them, then
 // the pools by LP shares (removeContractLiquidityInTx in backend/shared,
 // getLiquidityWithdrawalPlan in common). Answers with the withdrawer's own
 // provision; the rest are announced once it has committed.

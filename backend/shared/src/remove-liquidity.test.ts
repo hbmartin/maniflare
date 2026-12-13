@@ -37,7 +37,6 @@ import { sumBy, uniq } from 'lodash'
 
 import { removeLiquidity } from 'api/remove-liquidity'
 import { AuthedUser } from 'api/helpers/endpoint'
-import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import { CPMMContract } from 'common/contract'
 import type { ContractFlags } from 'shared/test/contract-flags'
 import { LiquidityProvision } from 'common/liquidity-provision'
@@ -304,35 +303,11 @@ describeSqlite('removing liquidity', () => {
     ).toBe(true)
   })
 
-  it.each([HOUSE_LIQUIDITY_PROVIDER_ID])(
-    'pays CASH providers and returns only the house caller provision (%s)',
-    async (houseId) => {
-      contract.token = 'CASH'
-      liquidities = [lp('bob', 900, 'b'), lp(houseId, 100, 'h')]
-      const { result } = await invoke(200, houseId)
-      expect(result).toMatchObject({ userId: houseId, amount: -20 })
-      expect(result.withdrawnBy).toBeUndefined()
-      expect(payments.map(({ toId, amount }) => ({ toId, amount }))).toEqual(
-        expect.arrayContaining([
-          { toId: 'bob', amount: 180 },
-          { toId: houseId, amount: 20 },
-        ])
-      )
-      expect(payments).toHaveLength(2)
-      expect(inserted.find((p) => p.userId === 'bob')).toMatchObject({
-        userId: 'bob',
-        amount: -180,
-        withdrawnBy: houseId,
-      })
-    }
-  )
-
   it.each([
     'resolved',
     'deleted',
     'other mechanism',
     'non-creator',
-    'cash creator',
     'zero caller',
     'negative caller',
     'whole contribution',
@@ -348,7 +323,6 @@ describeSqlite('removing liquidity', () => {
       if (scenario === 'other mechanism')
         Object.assign(contract, { mechanism: 'cpmm-multi-2' })
       if (scenario === 'non-creator') uid = 'bob'
-      if (scenario === 'cash creator') contract.token = 'CASH'
       if (scenario === 'zero caller') liquidities.push(lp('alice', -1000, 'aw'))
       if (scenario === 'negative caller')
         liquidities.push(lp('alice', -1100, 'aw'))

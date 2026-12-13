@@ -43,7 +43,6 @@ export const Stats = (props: {
   const addAnswersMode = isMultiCpmm(contract)
     ? contract.addAnswersMode
     : 'DISABLED'
-  const isCashContract = contract.token === 'CASH'
 
   const hideAdvanced = !user
   const isDev = useDev()
@@ -147,10 +146,7 @@ export const Stats = (props: {
                 <InfoTooltip text="The total bounty the creator has put up" />
               </td>
               <td>
-                <MoneyDisplay
-                  amount={contract.totalBounty}
-                  isCashContract={isCashContract}
-                />
+                <MoneyDisplay amount={contract.totalBounty} />
               </td>
             </tr>
             <tr>
@@ -158,10 +154,7 @@ export const Stats = (props: {
                 Bounty left <InfoTooltip text="Bounty left to pay out" />
               </td>
               <td>
-                <MoneyDisplay
-                  amount={contract.bountyLeft}
-                  isCashContract={isCashContract}
-                />
+                <MoneyDisplay amount={contract.bountyLeft} />
               </td>
             </tr>
           </>
@@ -199,10 +192,7 @@ export const Stats = (props: {
                 <InfoTooltip text="Amount bought or sold in the last 24 hours" />
               </td>
               <td>
-                <MoneyDisplay
-                  amount={contract.volume24Hours}
-                  isCashContract={isCashContract}
-                />
+                <MoneyDisplay amount={contract.volume24Hours} />
               </td>
             </tr>
 
@@ -212,10 +202,7 @@ export const Stats = (props: {
                 <InfoTooltip text="Total amount bought or sold" />
               </td>
               <td>
-                <MoneyDisplay
-                  amount={contract.volume}
-                  isCashContract={isCashContract}
-                />
+                <MoneyDisplay amount={contract.volume} />
               </td>
             </tr>
 
@@ -227,7 +214,6 @@ export const Stats = (props: {
               <td>
                 <MoneyDisplay
                   amount={sum(Object.values(contract.collectedFees))}
-                  isCashContract={isCashContract}
                   numberType="toDecimal"
                 />
               </td>
@@ -254,19 +240,13 @@ export const Stats = (props: {
                     mechanism === 'cpmm-1' ? (
                       <>
                         Log-odds change between a{' '}
-                        <MoneyDisplay
-                          amount={ELASTICITY_BET_AMOUNT}
-                          isCashContract={isCashContract}
-                        />{' '}
+                        <MoneyDisplay amount={ELASTICITY_BET_AMOUNT} />{' '}
                         {TRADED_TERM} on YES and NO
                       </>
                     ) : (
                       <>
                         Log-odds change from a{' '}
-                        <MoneyDisplay
-                          amount={ELASTICITY_BET_AMOUNT}
-                          isCashContract={isCashContract}
-                        />{' '}
+                        <MoneyDisplay amount={ELASTICITY_BET_AMOUNT} />{' '}
                         {TRADED_TERM}
                       </>
                     )
@@ -285,18 +265,11 @@ export const Stats = (props: {
               <td>
                 {drizzler ? (
                   <>
-                    <MoneyDisplay
-                      amount={drizzled}
-                      isCashContract={isCashContract}
-                    />{' '}
-                    /{' '}
-                    <MoneyDisplay
-                      amount={contract.totalLiquidity}
-                      isCashContract={isCashContract}
-                    />
+                    <MoneyDisplay amount={drizzled} /> /{' '}
+                    <MoneyDisplay amount={contract.totalLiquidity} />
                   </>
                 ) : (
-                  <MoneyDisplay amount={100} isCashContract={isCashContract} />
+                  <MoneyDisplay amount={100} />
                 )}
               </td>
             </tr>

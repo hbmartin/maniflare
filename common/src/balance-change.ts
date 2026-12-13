@@ -19,7 +19,7 @@ type MinimalContract = {
   slug?: string
   visibility: Visibility
   creatorUsername: string
-  token: 'MANA' | 'CASH'
+  token: 'MANA'
 }
 
 export const BET_BALANCE_CHANGE_TYPES = [
@@ -87,8 +87,6 @@ export const BALANCE_CHANGE_TYPE_LABELS: Record<
   BOUNTY_AWARDED: 'Bounty awarded',
   BOUNTY_CANCELED: 'Bounty canceled',
   BOUNTY_POSTED: 'Bounty posted',
-  CONTRACT_RESOLUTION_FEE: 'Resolution fee',
-  UNDO_CONTRACT_RESOLUTION_FEE: 'Undo resolution fee',
   CONTRACT_UNDO_RESOLUTION_PAYOUT: 'Undo resolution payout',
   LIKE_PURCHASE: 'Like purchase',
   LOOTBOX_PURCHASE: 'Lootbox purchase',
