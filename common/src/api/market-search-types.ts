@@ -64,9 +64,10 @@ export const searchProps = z
       .default('ALL'),
     offset: z.coerce.number().gte(0).default(0),
     limit: z.coerce.number().gt(0).lte(MAX_MARKET_SEARCH_LIMIT).default(100),
-    // Cursor for efficient pagination: pass the createdTime of the last
-    // result from the previous page. Only works with sort=newest.
+    // For sort=newest, pass the last result's createdTime and id. A time
+    // without an id excludes all results at that timestamp.
     beforeTime: z.coerce.number().optional(),
+    beforeId: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX).optional(),
     topicSlug: z
       .string()
       .regex(FIRESTORE_DOC_REF_ID_REGEX)

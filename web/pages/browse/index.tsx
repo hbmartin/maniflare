@@ -64,13 +64,16 @@ export function BrowsePageContent() {
         additionalFilter={{
           excludeContractIds: privateUser?.blockedContractIds,
           excludeGroupSlugs: buildArray(privateUser?.blockedGroupSlugs),
-          excludeUserIds: privateUser?.blockedUserIds,
+          excludeUserIds: buildArray(
+            privateUser?.blockedUserIds,
+            privateUser?.blockedByUserIds
+          ),
         }}
         useUrlParams
         isWholePage
         headerClassName={'pt-0 px-2'}
         defaultFilter="all"
-        defaultSort="score"
+        defaultSort="newest"
         initialTopics={initialTopics}
       />
     </Col>

@@ -1,7 +1,5 @@
 import { parseAsString, useQueryStates } from 'nuqs'
-import { useEffect } from 'react'
 
-import { useEvent } from 'client-common/hooks/use-event'
 import {
   FIRESTORE_DOC_REF_ID_REGEX,
   searchProps,
@@ -10,7 +8,6 @@ import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import type { SearchParams } from '../search'
 
 type SearchQueryOptions = {
-  persistPrefix: string
   defaultSort?: SearchParams['s']
   defaultFilter?: SearchParams['f']
   defaultContractType?: SearchParams['ct']
@@ -80,10 +77,9 @@ function resolveSearch(
   }
 }
 
-const hasUrlView = (values: SearchQueryValues) =>
-  Object.values(values).some((value) => value != null)
-
-export function useSearchQueryState(options: SearchQueryOptions) {
+export function useSearchQueryState(
+  options: SearchQueryOptions & { persistPrefix: string }
+) {
   const defaults = getSearchDefaults(options)
   const [saved, setSaved, ready] = usePersistentLocalState(
     defaults,
@@ -100,32 +96,15 @@ export function useBrowseSearchQueryState(
   routerReady: boolean
 ) {
   const defaults = getSearchDefaults(options)
-  const [saved, setSaved, storageReady] = usePersistentLocalState(
-    defaults,
-    searchLocalKey(options.persistPrefix)
-  )
   const [urlValues, setUrlValues] = useQueryStates(urlParsers)
-  const ready = routerReady && storageReady
-  const current = resolveSearch(
-    hasUrlView(urlValues) ? urlValues : saved,
-    defaults
+  const current = resolveSearch(urlValues, defaults)
+  const canReset = (Object.keys(defaults) as (keyof SearchParams)[]).some(
+    (key) => current[key] !== defaults[key]
   )
-  const viewToRemember =
-    ready && hasUrlView(urlValues) ? JSON.stringify(current) : undefined
-  const savedView = JSON.stringify(resolveSearch(saved, defaults))
-  const remember = useEvent(() => {
-    if (viewToRemember !== undefined && viewToRemember !== savedView) {
-      setSaved(current)
-    }
-  })
-  useEffect(remember, [viewToRemember, savedView, remember])
 
   const update = (changes: Partial<SearchParams>) => {
     void setUrlValues((previous) => {
-      const base = hasUrlView(previous)
-        ? resolveSearch(previous, defaults)
-        : current
-      const next = { ...base, ...changes }
+      const next = { ...resolveSearch(previous, defaults), ...changes }
       return {
         ...next,
         q: next.q || null,
@@ -137,5 +116,6 @@ export function useBrowseSearchQueryState(
     })
   }
 
-  return [current, update, ready] as const
+  const reset = () => void setUrlValues(null)
+  return [current, update, routerReady, canReset ? reset : undefined] as const
 }

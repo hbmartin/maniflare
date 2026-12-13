@@ -17,6 +17,8 @@ const visitorAddresses = {
   'topic-urls': '10.0.2.8',
   'query-navigation': '10.0.2.9',
   'username-only': '10.0.2.10',
+  'browse-reader': '10.0.2.11',
+  'browse-creator': '10.0.2.12',
 }
 
 async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
@@ -405,6 +407,126 @@ test('restores the owner tab by name when Questions disappears', async ({
   }
 })
 
+test('Browse finds new markets while open and when returning to the page', async ({
+  browser,
+  page,
+}) => {
+  await signIn(page, 'browse-reader')
+  await join(page, 'browse-reader')
+  const writer = await browser.newPage()
+  try {
+    await signIn(writer, 'browse-creator')
+    await join(writer, 'browse-creator')
+    const first = 'Will Browse show this existing market?'
+    const second = 'Will Browse update while the list is open?'
+    const third = 'Will Browse refresh when I come back?'
+    await createMarket(writer, first)
+
+    let subscribed = false
+    page.on('websocket', (socket) => {
+      if (new URL(socket.url()).pathname !== '/ws') return
+      const subscriptions = new Set<number>()
+      socket.on('framesent', ({ payload }) => {
+        const frame = payload.toString()
+        if (!frame.startsWith('{')) return
+        const message = JSON.parse(frame)
+        if (
+          message.type === 'subscribe' &&
+          message.topics.includes('global/new-contract')
+        ) {
+          subscriptions.add(message.txid)
+        }
+      })
+      socket.on('framereceived', ({ payload }) => {
+        const frame = payload.toString()
+        if (!frame.startsWith('{')) return
+        const message = JSON.parse(frame)
+        if (
+          message.type === 'ack' &&
+          message.success &&
+          subscriptions.has(message.txid)
+        )
+          subscribed = true
+      })
+    })
+
+    await page.goto('/home')
+    await expect(
+      page.getByRole('radio', { name: 'New', exact: true })
+    ).toBeChecked()
+    await expect(page.getByText(first, { exact: true })).toBeVisible()
+    await expect.poll(() => subscribed).toBe(true)
+    const liveRefresh = page.waitForRequest((request) =>
+      searchEndpoint(new URL(request.url()))
+    )
+    await createMarket(writer, second)
+    await liveRefresh
+    await expect(page.locator('[data-market-id]').first()).toContainText(second)
+
+    await page.getByText(first, { exact: true }).click()
+    await expect(page).toHaveURL(/will-browse-show-this-existing/)
+    await createMarket(writer, third)
+    const returnRefresh = page.waitForRequest((request) =>
+      searchEndpoint(new URL(request.url()))
+    )
+    await page
+      .getByRole('link', { name: 'Browse', exact: true })
+      .first()
+      .click()
+    await returnRefresh
+    await expect(page.locator('[data-market-id]').first()).toContainText(third)
+
+    await page.goto('/browse?s=score&f=resolved&extra=kept#results')
+    await expect(
+      page.getByRole('radio', { name: 'Best', exact: true })
+    ).toBeChecked()
+    await page.getByRole('button', { name: 'Reset Browse' }).click()
+    await expect(page).toHaveURL(/\/browse\?extra=kept#results$/)
+    await expect(
+      page.getByRole('radio', { name: 'New', exact: true })
+    ).toBeChecked()
+    await expect(page.locator('[data-market-id]').first()).toContainText(third)
+
+    const marketResponse = await page.request.get('/api/search-markets-full', {
+      params: { sort: 'newest', limit: 1 },
+    })
+    expect(marketResponse.ok()).toBe(true)
+    const [fixture] = await marketResponse.json()
+    let rows = Array.from({ length: 45 }, (_, i) => ({
+      ...fixture,
+      id: 'scroll-' + i,
+      question: 'Browse scroll fixture ' + i,
+      createdTime: fixture.createdTime - i,
+    }))
+    await page.route(searchEndpoint, async (route) => {
+      const params = new URL(route.request().url()).searchParams
+      const start =
+        rows.findIndex((row) => row.id === params.get('beforeId')) + 1
+      await route.fulfill({
+        json: rows.slice(start, start + Number(params.get('limit'))),
+      })
+    })
+    await page.reload()
+    const reading = page.locator('[data-market-id="scroll-20"]')
+    await reading.scrollIntoViewIfNeeded()
+    const readTop = () =>
+      reading.evaluate((row) => row.getBoundingClientRect().top)
+    const top = await readTop()
+    rows = [{ ...fixture, id: 'scroll-new' }, ...rows]
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new PageTransitionEvent('pageshow', { persisted: true })
+      )
+    })
+    await expect(page.locator('[data-market-id="scroll-new"]')).toHaveCount(1)
+    await expect
+      .poll(async () => Math.abs((await readTop()) - top))
+      .toBeLessThan(2)
+  } finally {
+    await writer.close()
+  }
+})
+
 test('preserves Browse topic focus across delayed search results', async ({
   page,
 }) => {
@@ -537,16 +659,15 @@ test('preserves Browse topic focus across delayed search results', async ({
 
     await page.goto('/home?q=100%25%20%2B%20caf%C3%A9')
     await expect(search).toHaveValue('100% + café')
-    await expect
-      .poll(() =>
-        page.evaluate((key) => {
-          const saved = localStorage.getItem(key)
-          return saved && JSON.parse(saved).q
-        }, `browse-${userId}-local-state`)
-      )
-      .toBe('100% + café')
+    await page.evaluate((key) => {
+      localStorage.setItem(key, JSON.stringify({ q: 'saved query', f: 'open' }))
+    }, `browse-${userId}-local-state`)
     await page.goto('/browse?extra=kept')
-    await expect(search).toHaveValue('100% + café')
+    await expect(search).toHaveValue('')
+    await search.fill('100% + café')
+    await expect(page).toHaveURL(
+      (url) => url.searchParams.get('q') === '100% + café'
+    )
     await search.fill('')
     await expect(page).toHaveURL(
       (url) =>

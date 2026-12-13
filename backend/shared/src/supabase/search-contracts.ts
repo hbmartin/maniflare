@@ -39,6 +39,7 @@ type SharedSearchArgs = {
   hasBets?: string
   liquidity?: number
   beforeTime?: number
+  beforeId?: string
 }
 
 export const basicSearchSQL = (
@@ -53,14 +54,14 @@ export const basicSearchSQL = (
     select(contractColumnsToSelectWithPrefix('contracts')),
     from('contracts'),
     userBetsJoin,
-    orderBy(`${sortByScore} desc`),
+    orderBy(`${sortByScore} desc, contracts.id`),
     getSearchContractWhereSQL({
       ...rest,
       hideStonks: true,
     }),
     privateUserBlocksSql(privateUser),
-    beforeTime && where(`created_time < $1`, [beforeTime]),
-    lim(args.limit, beforeTime ? 0 : args.offset)
+    beforeTime !== undefined && where(`created_time < $1`, [beforeTime]),
+    lim(args.limit, beforeTime === undefined ? args.offset : 0)
   )
   return sql
 }
@@ -100,8 +101,9 @@ export function getSearchContractSQL(
   args: SharedSearchArgs & {
     term: string
     groupId?: string
-    searchType: SearchTypes
+    searchType?: SearchTypes
     groupIds?: string[]
+    privateUser?: PrivateUser
   }
 ) {
   const {
@@ -116,20 +118,39 @@ export function getSearchContractSQL(
     uid,
     hasBets,
     beforeTime,
+    beforeId,
+    privateUser,
   } = args
   const hideStonks = sort === 'score' && !term.length && !groupId
-
-  const whereSql = getSearchContractWhereSQL({ ...args, hideStonks })
+  const userBetsJoin = hasBets === '1' && uid && userBetsJoinSql
+  const baseQuery = [
+    select(contractColumnsToSelectWithPrefix('contracts')),
+    from('contracts'),
+    userBetsJoin,
+    getSearchContractWhereSQL({ ...args, hideStonks }),
+    privateUserBlocksSql(privateUser),
+    beforeTime !== undefined &&
+      (beforeId === undefined
+        ? where('contracts.created_time < $1', [beforeTime])
+        : where(
+            'contracts.created_time < $1 or (contracts.created_time = $1 and contracts.id > $2)',
+            [beforeTime, beforeId]
+          )),
+    orderBy(getSearchContractSortSQL(sort)),
+    sqlLimit(limit, beforeTime === undefined ? offset : 0),
+  ]
+  const groupsFilter = groupsFilterSql({ groupId, groupIds, token })
   const isUrl = term.startsWith(instanceOrigin() + '/')
   if (isUrl) {
     const slug = term.split('/').pop()
     return renderSql(
-      select(contractColumnsToSelectWithPrefix('contracts')),
-      from('contracts'),
-      whereSql,
-      where('slug = $1', [slug])
+      baseQuery,
+      groupsFilter,
+      where('contracts.slug = $1', [slug])
     )
   }
+
+  if (!term) return renderSql(baseQuery, groupsFilter)
 
   // Each tier's FTS5 query. Only the most relevant tier keeps stopwords; an
   // empty query (the term was all stopwords) matches nothing, as Postgres's
@@ -144,34 +165,19 @@ export function getSearchContractSQL(
         )
       : where('0')
 
-  const groupsFilter = groupsFilterSql({ groupId, groupIds, token })
-
-  const userBetsJoin = hasBets === '1' && uid && userBetsJoinSql
-  // Normal full text search
-  const sql = renderSql(
-    select(contractColumnsToSelectWithPrefix('contracts')),
-    from('contracts'),
+  return renderSql(
+    baseQuery,
     groupsFilter,
-    userBetsJoin,
-    whereSql,
-    term.length && [
-      searchType === 'answer' && match(ftsQuery(significant), 'answers_fts'),
-      searchType === 'prefix' &&
-        match(ftsQuery(significant, { prefix: true, column: 'question' })),
-      searchType === 'without-stopwords' &&
-        match(ftsQuery(significant, { column: 'question' })),
-      searchType === 'with-stopwords' &&
-        match(ftsQuery(words, { prefix: true, column: 'question' })),
-      searchType === 'description' &&
-        match(ftsQuery(significant, { column: 'description' })),
-    ],
-
-    orderBy(getSearchContractSortSQL(sort)),
-    beforeTime && where(`created_time < $1`, [beforeTime]),
-    sqlLimit(limit, beforeTime ? 0 : offset)
+    searchType === 'answer' && match(ftsQuery(significant), 'answers_fts'),
+    searchType === 'prefix' &&
+      match(ftsQuery(significant, { prefix: true, column: 'question' })),
+    searchType === 'without-stopwords' &&
+      match(ftsQuery(significant, { column: 'question' })),
+    searchType === 'with-stopwords' &&
+      match(ftsQuery(words, { prefix: true, column: 'question' })),
+    searchType === 'description' &&
+      match(ftsQuery(significant, { column: 'description' }))
   )
-  // log('Search SQL:', sql)
-  return sql
 }
 
 function getSearchContractWhereSQL(args: {

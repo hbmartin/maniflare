@@ -1,30 +1,18 @@
 'use client'
-import { useEvent } from 'client-common/hooks/use-event'
-import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import clsx from 'clsx'
-import { FullMarketSearchResult } from 'common/api/market-search-types'
-import { FullUser } from 'common/api/user-types'
 import { Contract, isMultiCpmm } from 'common/contract'
 import { LiteGroup } from 'common/group'
-import {
-  getLoadMoreRequestAction,
-  getSearchRequestDebounceMs,
-  shouldRetryStaleSearchRequest,
-} from 'common/search-request-coordination'
-import { buildArray } from 'common/util/array'
-import { capitalize, groupBy, sample, uniqBy } from 'lodash'
+import { capitalize, groupBy, sample } from 'lodash'
 import { FocusEvent, ReactNode, useEffect, useRef, useState } from 'react'
 import { Button } from 'web/components/buttons/button'
 import { AddContractToGroupButton } from 'web/components/topics/add-contract-to-group-modal'
-import { useDebouncedEffect } from 'web/hooks/use-debounced-effect'
-import { api, searchGroups } from 'web/lib/api/api'
+import { api } from 'web/lib/api/api'
 import { track } from 'web/lib/service/analytics'
-import { searchUsers } from 'web/lib/api/users'
 import { Col } from './layout/col'
 import { Row } from './layout/row'
 
-import { APIParams, APIResponse } from 'common/api/schema'
+import { APIParams } from 'common/api/schema'
 import { SEARCH_TOPICS_TO_SUBTOPICS } from 'common/topics'
 import { removeEmojis } from 'common/util/string'
 import { DAY_MS } from 'common/util/time'
@@ -47,17 +35,16 @@ import {
   useBrowseSearchQueryState,
   useSearchQueryState,
 } from './search/search-query-state'
+import { useBrowseRefresh } from './search/use-browse-refresh'
+import { useSearchResults } from './search/use-search-results'
 
 export {
   searchLocalKey,
   useSearchQueryState,
 } from './search/search-query-state'
+export { useSearchResults } from './search/use-search-results'
 
-const CONTRACTS_PER_SEARCH_PAGE = 40
 const MIN_MARKETS_FOR_TOPIC_ROW = 10
-
-const USERS_PER_PAGE = 100
-const TOPICS_PER_PAGE = 100
 
 export const SORTS = [
   { label: 'Best', value: 'score' },
@@ -187,13 +174,6 @@ export type SearchAdditionalFilter = {
   excludeUserIds?: string[]
 }
 
-type SearchState = {
-  contracts: FullMarketSearchResult[] | undefined
-  users: FullUser[] | undefined
-  topics: LiteGroup[] | undefined
-  shouldLoadMore: boolean
-}
-
 type SearchProps = {
   persistPrefix: string
   defaultSort?: Sort
@@ -269,12 +249,24 @@ function SearchWithLocalState(props: SearchProps) {
 
 function SearchWithUrlState(props: SearchProps) {
   const router = useRouter()
-  const queryState = useBrowseSearchQueryState(props, router.isReady)
-  return <SearchContent {...props} queryState={queryState} />
+  const [params, update, ready, resetBrowse] = useBrowseSearchQueryState(
+    props,
+    router.isReady
+  )
+  return (
+    <SearchContent
+      {...props}
+      queryState={[params, update, ready]}
+      resetBrowse={resetBrowse}
+    />
+  )
 }
 
 function SearchContent(
-  props: SearchProps & { queryState: ReturnType<typeof useSearchQueryState> }
+  props: SearchProps & {
+    queryState: ReturnType<typeof useSearchQueryState>
+    resetBrowse?: () => void
+  }
 ) {
   const {
     queryState,
@@ -297,6 +289,7 @@ function SearchContent(
     showHotTopics,
     initialTopics,
     extraFilterPills,
+    resetBrowse,
   } = props
 
   // Filter hot topics to exclude duplicates of default topics and subtopics
@@ -329,24 +322,60 @@ function SearchContent(
   const selectedFollowed = topicFilter === 'followed'
   const showSearchTypes =
     !!query && !hideSearchTypes && !contractsOnly && !selectedFollowed
+
+  const headerRef = useRef<HTMLDivElement>(null)
+  const resultsRef = useRef<HTMLDivElement>(null)
+  const anchor = useRef<{ row: HTMLElement; top: number } | undefined>(
+    undefined
+  )
+  const captureResultAnchor = () => {
+    if (!resultsRef.current || window.scrollY === 0) return
+    const headerBottom = headerRef.current?.getBoundingClientRect().bottom ?? 0
+    for (const row of resultsRef.current.querySelectorAll<HTMLElement>(
+      '[data-market-id]'
+    )) {
+      const { top, bottom } = row.getBoundingClientRect()
+      if (bottom > headerBottom && top < window.innerHeight) {
+        anchor.current = { row, top }
+        break
+      }
+    }
+  }
   const {
     contracts,
     users,
     topics,
     loading,
     searchError,
+    refreshError,
+    refreshRevision,
     retrySearch,
     shouldLoadMore,
     loadMoreContracts,
     refreshContracts,
+    refreshBrowseResults,
   } = useSearchResults({
     persistPrefix,
     searchParams: searchParams,
     includeUsersAndTopics: showSearchTypes,
     isReady,
     additionalFilter,
+    beforeRefreshCommit: captureResultAnchor,
   })
+  useSafeLayoutEffect(() => {
+    const previous = anchor.current
+    anchor.current = undefined
+    if (previous?.row.isConnected) {
+      const shift = previous.row.getBoundingClientRect().top - previous.top
+      if (shift) window.scrollBy(0, shift)
+    }
+  }, [refreshRevision])
   const visible = useIsPageVisible()
+  useBrowseRefresh(
+    !!props.useUrlParams && !!user && isReady,
+    visible,
+    refreshBrowseResults
+  )
   useEffect(() => {
     if (visible && refreshOnVisible) {
       refreshContracts()
@@ -547,7 +576,8 @@ function SearchContent(
   useEffect(() => {
     if (visible && selectedFollowed) {
       refreshFollowedGroups()
-      refreshContracts()
+      if (props.useUrlParams) refreshBrowseResults()
+      else refreshContracts()
     }
   }, [followedCount])
 
@@ -579,7 +609,10 @@ function SearchContent(
 
   return (
     <Col className="w-full">
-      <Col className={clsx('bg-canvas-0 sticky top-0 z-20', headerClassName)}>
+      <Col
+        ref={headerRef}
+        className={clsx('bg-canvas-0 sticky top-0 z-20', headerClassName)}
+      >
         <Col
           className={clsx((showTopicRow || !showTopicsFilterPills) && 'mb-2')}
         >
@@ -800,9 +833,26 @@ function SearchContent(
             extraFilterPills={extraFilterPills}
           />
         )}
+        {resetBrowse && (
+          <button
+            type="button"
+            className="text-primary-700 self-start px-2 pb-2 text-sm hover:underline"
+            onClick={() => {
+              resetBrowse()
+              window.scrollTo(0, 0)
+            }}
+          >
+            Reset Browse
+          </button>
+        )}
       </Col>
       <Spacer h={1} />
-      <div id={searchResultsId} role="listbox" aria-labelledby={searchInputId}>
+      <div
+        ref={resultsRef}
+        id={searchResultsId}
+        role="listbox"
+        aria-labelledby={searchInputId}
+      >
         {selectedFollowed && (
           <Col className="mb-2">
             <>
@@ -891,8 +941,12 @@ function SearchContent(
           </Col>
         )}
 
-        {searchError && (
-          <SearchErrorNotice onRetry={retrySearch} loading={loading} />
+        {(searchError || refreshError) && (
+          <SearchErrorNotice
+            onRetry={retrySearch}
+            loading={loading}
+            refreshing={refreshError}
+          />
         )}
         {!contracts ? (
           searchError ? null : (
@@ -963,11 +1017,16 @@ export const LoadingContractResults = () => {
 export const SearchErrorNotice = (props: {
   onRetry: () => void
   loading: boolean
+  refreshing?: boolean
 }) => {
-  const { onRetry, loading } = props
+  const { onRetry, loading, refreshing } = props
   return (
     <Col role="alert" className="text-ink-700 my-6 items-center gap-3">
-      <span>Questions couldn’t load. Please try again.</span>
+      <span>
+        {refreshing
+          ? 'Couldn’t refresh questions. Please try again.'
+          : 'Questions couldn’t load. Please try again.'}
+      </span>
       <Button color="gray-outline" onClick={onRetry} loading={loading}>
         Retry
       </Button>
@@ -1001,334 +1060,4 @@ export const NoMoreResults = (props: {
       )}
     </div>
   )
-}
-
-const FRESH_SEARCH_CHANGED_STATE: SearchState = {
-  contracts: undefined,
-  users: undefined,
-  topics: undefined,
-  shouldLoadMore: true,
-}
-
-export const useSearchResults = (props: {
-  persistPrefix: string
-  searchParams: SearchParams
-  includeUsersAndTopics: boolean
-  isReady: boolean
-  additionalFilter?: SearchAdditionalFilter
-}) => {
-  const { persistPrefix, searchParams, isReady, additionalFilter } = props
-
-  const [state, setState] = usePersistentInMemoryState<SearchState>(
-    FRESH_SEARCH_CHANGED_STATE,
-    `${persistPrefix}-contract-search`
-  )
-  const [loading, setLoading] = useState(false)
-  const [failedSearch, setFailedSearch] = useState<{
-    key: string
-    fresh: boolean
-  }>()
-  const [lastSearchParams, setLastSearchParams] =
-    usePersistentInMemoryState<SearchParams | null>(
-      null,
-      `${persistPrefix}-last-search-params`
-    )
-
-  const requestId = useRef(0)
-  const paramsGeneration = useRef(0)
-  const failedParamsGeneration = useRef<number | undefined>(undefined)
-  const freshRequestAbortController = useRef<AbortController | undefined>(
-    undefined
-  )
-  const initialQuery = useRef<string | undefined>(undefined)
-  const completedInThisMount = useRef(false)
-
-  useEffect(
-    () => () => {
-      freshRequestAbortController.current?.abort()
-    },
-    []
-  )
-
-  // Helper function to check if search parameters have meaningfully changed
-  const searchParamsChanged = (
-    current: SearchParams,
-    previous: SearchParams | null
-  ): boolean => {
-    if (!previous) return true
-
-    return (Object.keys(current) as (keyof SearchParams)[]).some(
-      (key) => current[key] !== previous[key]
-    )
-  }
-
-  const requestParamsChanged = () =>
-    searchParamsChanged(searchParams, lastSearchParams)
-
-  const querySearchResults = useEvent(
-    async (freshQuery?: boolean, contractsOnly?: boolean) => {
-      if (!isReady) return true
-      // A visibility callback can be queued while the user changes filters.
-      // Wait for the fresh page instead of paging new params from the old
-      // offset. If that fresh request fails, stop the observer's timer loop.
-      if (!freshQuery) {
-        const action = getLoadMoreRequestAction(
-          freshRequestAbortController.current !== undefined,
-          requestParamsChanged(),
-          failedParamsGeneration.current,
-          paramsGeneration.current
-        )
-        if (action !== 'load') return action === 'wait'
-      }
-      const {
-        q: query,
-        s: sort,
-        f: filter,
-        ct: contractType,
-        tf: topicSlug,
-        gids,
-        li: liquidity,
-        hb: hasBets,
-      } = searchParams
-
-      const includeUsersAndTopics =
-        !contractsOnly && props.includeUsersAndTopics
-
-      if (freshQuery || state.shouldLoadMore) {
-        const requestSearchKey = serializedSearchParams
-        // Keep a failed load-more observer unmounted until its retry finishes,
-        // so remounting it cannot start a duplicate request at the same offset.
-        if (failedSearch?.key === requestSearchKey) setLoading(true)
-        // A no-op load-more must not cancel an active fresh search. Only
-        // replace the controller after we know this invocation will request.
-        if (freshQuery) freshRequestAbortController.current?.abort()
-        const abortController = new AbortController()
-        if (freshQuery) {
-          freshRequestAbortController.current = abortController
-          failedParamsGeneration.current = undefined
-        }
-        const requestParamsGeneration = paramsGeneration.current
-        const id = ++requestId.current
-        const shouldRetryAfterStaleResult = () =>
-          shouldRetryStaleSearchRequest(
-            !!freshQuery,
-            requestParamsGeneration,
-            paramsGeneration.current
-          )
-        const finishFreshRequest = () => {
-          if (
-            freshQuery &&
-            freshRequestAbortController.current === abortController
-          ) {
-            freshRequestAbortController.current = undefined
-          }
-        }
-        let timeoutId: NodeJS.Timeout | undefined
-        if (freshQuery) {
-          timeoutId = setTimeout(() => {
-            if (id === requestId.current) {
-              setLoading(true)
-            }
-          }, 500)
-        }
-        try {
-          const endpoint =
-            topicSlug === 'recent' ? 'recent-markets' : 'search-markets-full'
-          const useCursor =
-            !freshQuery && sort === 'newest' && !!state.contracts?.length
-          const marketApiParams: APIParams<'search-markets-full'> = {
-            term: query,
-            filter,
-            sort,
-            contractType,
-            ...(useCursor
-              ? {
-                  offset: 0,
-                  beforeTime:
-                    state.contracts![state.contracts!.length - 1]?.createdTime,
-                }
-              : {
-                  offset: freshQuery ? 0 : state.contracts?.length ?? 0,
-                }),
-            limit: CONTRACTS_PER_SEARCH_PAGE,
-            topicSlug: topicSlug !== '' ? topicSlug : undefined,
-            creatorId: additionalFilter?.creatorId,
-            token: 'MANA',
-            gids,
-            liquidity: liquidity === '' ? undefined : parseInt(liquidity),
-            hasBets,
-          }
-          const searchPromises: Promise<
-            | APIResponse<'recent-markets'>
-            | APIResponse<'search-markets-full'>
-            | APIResponse<'search-users'>
-            | APIResponse<'search-groups'>
-          >[] = [
-            api(endpoint, marketApiParams, {
-              signal: abortController.signal,
-            }),
-          ]
-
-          if (includeUsersAndTopics) {
-            searchPromises.push(
-              searchUsers(query, USERS_PER_PAGE),
-              searchGroups({
-                term: query,
-                limit: TOPICS_PER_PAGE,
-                type: 'lite',
-              })
-            )
-          }
-
-          const results = await Promise.all(searchPromises)
-
-          if (id === requestId.current) {
-            const newContracts = results[0] as FullMarketSearchResult[]
-            const newUsers = includeUsersAndTopics
-              ? (results[1] as FullUser[])
-              : undefined
-            const newTopics = includeUsersAndTopics
-              ? (results[2] as APIResponse<'search-groups'>)
-              : undefined
-
-            const freshContracts = freshQuery
-              ? newContracts
-              : buildArray(state.contracts, newContracts)
-
-            const shouldLoadMore =
-              newContracts.length === CONTRACTS_PER_SEARCH_PAGE
-
-            setState({
-              contracts: freshContracts,
-              users: includeUsersAndTopics ? newUsers : state.users,
-              topics: includeUsersAndTopics ? newTopics?.lite : state.topics,
-              shouldLoadMore,
-            })
-
-            // Store the search params that were used for this query
-            if (freshQuery) {
-              setLastSearchParams(searchParams)
-              completedInThisMount.current = true
-            }
-
-            clearTimeout(timeoutId)
-            finishFreshRequest()
-            setFailedSearch(undefined)
-            setLoading(false)
-
-            return shouldLoadMore
-          }
-          finishFreshRequest()
-          return shouldRetryAfterStaleResult()
-        } catch (error) {
-          clearTimeout(timeoutId)
-          finishFreshRequest()
-          if (error instanceof Error && error.name === 'AbortError') {
-            return false
-          }
-          if (id !== requestId.current) return shouldRetryAfterStaleResult()
-          if (freshQuery) {
-            failedParamsGeneration.current = requestParamsGeneration
-          }
-          console.error('Error fetching search results:', error)
-          setFailedSearch({ key: requestSearchKey, fresh: !!freshQuery })
-          setLoading(false)
-        }
-      }
-      return false
-    }
-  )
-
-  const invalidateCurrentRequests = useEvent(() => {
-    // Load-more requests intentionally do not replace the fresh-request abort
-    // controller, but their result must still become stale as soon as params
-    // change. Advance the generation before checking for a controller.
-    paramsGeneration.current++
-    requestId.current++
-    // Pagination retries also set loading, but have no fresh controller.
-    // Their stale completion cannot clear the busy state after invalidation.
-    setLoading(false)
-    const controller = freshRequestAbortController.current
-    if (!controller) return
-
-    // Invalidate before aborting so even an already-resolved continuation
-    // cannot publish stale state. The debounced effect issues any replacement
-    // required by the new params.
-    freshRequestAbortController.current = undefined
-    controller.abort()
-  })
-
-  const serializedSearchParams = JSON.stringify(searchParams)
-  useSafeLayoutEffect(() => {
-    // Invalidate a superseded request immediately. Waiting for the next
-    // debounced request would let the old response land during that delay.
-    invalidateCurrentRequests()
-  }, [serializedSearchParams, invalidateCurrentRequests])
-
-  // The URL query reaches searchParams a render after isReady, so the query
-  // the page mounted with is whatever the first debounced pass over ready
-  // params sees. Until then the current query stands in for it, which keeps
-  // a deep-linked load as responsive as a blank one.
-  // lastSearchParams outlives this mount, so until a request completes here
-  // it may describe an earlier visit, and a deep-linked query would look
-  // typed next to it.
-  const requestDebounceMs = getSearchRequestDebounceMs(
-    searchParams[QUERY_KEY],
-    completedInThisMount.current ? lastSearchParams?.[QUERY_KEY] : undefined,
-    initialQuery.current ?? searchParams[QUERY_KEY]
-  )
-  useDebouncedEffect(
-    () => {
-      // Whether this pass issues the first request or finds results restored
-      // from an earlier visit, the query it sees is the one this mount
-      // committed to, so typing after it waits like a keystroke.
-      if (isReady && initialQuery.current === undefined) {
-        initialQuery.current = searchParams[QUERY_KEY]
-      }
-      // One effect avoids duplicate initial requests. Term typing waits long
-      // enough for ordinary keystroke bursts to settle; filter changes stay
-      // responsive.
-      if (state.contracts === undefined || requestParamsChanged()) {
-        querySearchResults(true)
-      }
-    },
-    requestDebounceMs,
-    [isReady, serializedSearchParams]
-  )
-
-  // Persistent results are shared by the component key, so never render
-  // stale params' rows while a replacement loads.
-  const hasCurrentResults = !requestParamsChanged()
-  const contracts =
-    hasCurrentResults && state.contracts
-      ? uniqBy(
-          state.contracts.filter((c) => {
-            return (
-              !additionalFilter?.excludeContractIds?.includes(c.id) &&
-              !additionalFilter?.excludeGroupSlugs?.some((slug) =>
-                c.groupSlugs?.includes(slug)
-              ) &&
-              !additionalFilter?.excludeUserIds?.includes(c.creatorId)
-            )
-          }),
-          'id'
-        )
-      : undefined
-
-  const searchError = failedSearch?.key === serializedSearchParams
-  return {
-    contracts,
-    users: hasCurrentResults ? state.users : undefined,
-    topics: hasCurrentResults ? state.topics : undefined,
-    loading,
-    searchError,
-    retrySearch: () => querySearchResults(failedSearch?.fresh ?? true),
-    shouldLoadMore: searchError
-      ? false
-      : hasCurrentResults
-      ? state.shouldLoadMore
-      : true,
-    loadMoreContracts: () => querySearchResults(false, true),
-    refreshContracts: () => querySearchResults(true, true),
-  }
 }

@@ -195,6 +195,76 @@ describe('search', () => {
       expect(lite[0].description).toBeUndefined()
     })
 
+    it('pages New across a shared timestamp with blank and text searches', async () => {
+      const createdTime = now + 100
+      for (const id of ['cursor-b', 'cursor-a']) {
+        await seedMarket(creatorOf(alice, 'alice'), id, {
+          question: 'Will this cursor fixture render?',
+          data: { createdTime },
+        })
+      }
+      for (const term of ['', 'cursor fixture']) {
+        const params = { sort: 'newest', creatorId: alice.id, limit: 1, term }
+        const [first] = await search(params)
+        expect(first.id).toBe('cursor-a')
+        const second = await search({
+          ...params,
+          beforeTime: first.createdTime,
+          beforeId: first.id,
+        })
+        expect(second.map((contract) => contract.id)).toEqual(['cursor-b'])
+        const legacy = await search({ ...params, beforeTime: createdTime })
+        expect(legacy.map((contract) => contract.id)).toEqual(
+          term ? [] : ['election']
+        )
+      }
+      for (const params of [
+        { sort: 'newest', beforeId: 'cursor-a' },
+        { sort: 'score', beforeTime: createdTime, beforeId: 'cursor-a' },
+      ]) {
+        await json(await apiCall(bob, 'search-markets-full', params), 400)
+      }
+    })
+
+    it('applies blocks, visibility and topics before cutting New pages', async () => {
+      const reader = await member('browse_reader')
+      const creator = creatorOf(alice, 'alice')
+      for (const [i, id] of [
+        'browse-other-topic',
+        'browse-visible',
+        'browse-muted',
+        'browse-unlisted',
+      ].entries()) {
+        await seedMarket(creator, id, {
+          question: 'Will the discovery fixture work?',
+          visibility: id === 'browse-unlisted' ? 'unlisted' : 'public',
+          data: { createdTime: now + 1000 + i },
+        })
+        if (id !== 'browse-other-topic') {
+          await seed('group_contracts', {
+            group_id: 'g-econ',
+            contract_id: id,
+          })
+        }
+      }
+      await env.DB.prepare(
+        `update private_users set data = json_set(data, '$.blockedContractIds', json_array(?)) where id = ?`
+      )
+        .bind('browse-muted', reader.id)
+        .run()
+
+      for (const term of ['', 'discovery fixture']) {
+        const page = await search(
+          { term, sort: 'newest', topicSlug: 'economics', limit: 1 },
+          reader
+        )
+        expect(page.map((contract) => contract.id)).toEqual(['browse-visible'])
+      }
+      expect(
+        await search({ sort: 'newest', topicSlug: 'missing-topic' }, reader)
+      ).toEqual([])
+    })
+
     it('lists the Markets a User recently bet on or viewed', async () => {
       await seedBet(carol, 'election', {
         createdTime: now - 2 * 60 * 60 * 1000,
