@@ -5,47 +5,49 @@
 // resolved NO and the eleven cancelled. The database is an in-memory stand-in
 // that applies the helper's writes, so each resolution reads what the last one
 // left. No live database or network is used.
-jest.mock('./supabase/init', () => ({
-  createSupabaseDirectClient: jest.fn(),
+import { it, expect, beforeEach, vi } from 'vitest'
+
+vi.mock('./supabase/init', () => ({
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('./utils', () => ({
-  getContractAndMetricsAndLiquidities: jest.fn(),
-  log: Object.assign(jest.fn(), { warn: jest.fn(), error: jest.fn() }),
-  revalidateStaticProps: jest.fn(),
+vi.mock('./utils', () => ({
+  getContractAndMetricsAndLiquidities: vi.fn(),
+  log: Object.assign(vi.fn(), { warn: vi.fn(), error: vi.fn() }),
+  revalidateStaticProps: vi.fn(),
 }))
-jest.mock('./helpers/user-contract-loans', () => ({
-  getLoanTrackingForContract: jest.fn().mockResolvedValue([]),
+vi.mock('./helpers/user-contract-loans', () => ({
+  getLoanTrackingForContract: vi.fn().mockResolvedValue([]),
 }))
-jest.mock('./analytics', () => ({ trackPublicEvent: jest.fn() }))
-jest.mock('./record-contract-edit', () => ({ recordContractEdit: jest.fn() }))
-jest.mock('./create-notification', () => ({
-  createContractResolvedNotifications: jest.fn(),
+vi.mock('./analytics', () => ({ trackPublicEvent: vi.fn() }))
+vi.mock('./record-contract-edit', () => ({ recordContractEdit: vi.fn() }))
+vi.mock('./create-notification', () => ({
+  createContractResolvedNotifications: vi.fn(),
 }))
-jest.mock('./helpers/user-contract-metrics', () => ({
+vi.mock('./helpers/user-contract-metrics', () => ({
   bulkUpdateContractMetricsQuery: () => 'select 1',
 }))
-jest.mock('./supabase/answers', () => ({
+vi.mock('./supabase/answers', () => ({
   partialAnswerToRow: (answer: unknown) => answer,
 }))
-jest.mock('./supabase/users', () => ({
-  broadcastUserUpdates: jest.fn(),
-  bulkIncrementBalancesQuery: jest.fn(() => 'select 1'),
-  projectBalances: jest.fn().mockResolvedValue([]),
+vi.mock('./supabase/users', () => ({
+  broadcastUserUpdates: vi.fn(),
+  bulkIncrementBalancesQuery: vi.fn(() => 'select 1'),
+  projectBalances: vi.fn().mockResolvedValue([]),
 }))
-jest.mock('./supabase/utils', () => ({
+vi.mock('./supabase/utils', () => ({
   bulkInsertQuery: () => 'select 1',
-  bulkUpdateQuery: jest.fn(() => 'update answers'),
-  updateDataQuery: jest.fn(() => 'update contracts'),
+  bulkUpdateQuery: vi.fn(() => 'update answers'),
+  updateDataQuery: vi.fn(() => 'update contracts'),
 }))
-jest.mock('./txn/run-txn', () => ({
-  insertTxnQuery: jest.fn(),
-  newTxn: jest.fn(),
-  txnToRow: jest.fn(),
+vi.mock('./txn/run-txn', () => ({
+  insertTxnQuery: vi.fn(),
+  newTxn: vi.fn(),
+  txnToRow: vi.fn(),
 }))
-jest.mock('./websockets/helpers', () => ({
-  broadcastUpdatedAnswers: jest.fn(),
-  broadcastUpdatedContract: jest.fn(),
-  broadcastUpdatedMetrics: jest.fn(),
+vi.mock('./websockets/helpers', () => ({
+  broadcastUpdatedAnswers: vi.fn(),
+  broadcastUpdatedContract: vi.fn(),
+  broadcastUpdatedMetrics: vi.fn(),
 }))
 
 import { keyBy, sumBy } from 'lodash'
@@ -113,7 +115,7 @@ let paid: number[]
 let paidTo: Record<string, number>[]
 
 beforeEach(() => {
-  jest.clearAllMocks()
+  vi.clearAllMocks()
   const answers = [
     newAnswer(0, DRIZZLED_POOL),
     newAnswer(1, DRIZZLED_POOL),
@@ -149,25 +151,25 @@ beforeEach(() => {
   paid = []
   paidTo = []
 
-  const multi = jest.fn().mockResolvedValue([])
-  jest.mocked(createSupabaseDirectClient).mockReturnValue({
+  const multi = vi.fn().mockResolvedValue([])
+  vi.mocked(createSupabaseDirectClient).mockReturnValue({
     tx: async (work: (task: SupabaseTransaction) => Promise<unknown>) =>
       work({ multi } as unknown as SupabaseTransaction),
   } as unknown as ReturnType<typeof createSupabaseDirectClient>)
   // Each resolution reads the market as the last one's writes left it.
-  jest
-    .mocked(getContractAndMetricsAndLiquidities)
-    .mockImplementation(async () => ({
+  vi.mocked(getContractAndMetricsAndLiquidities).mockImplementation(
+    async () => ({
       contract: {
         ...contract,
         answers: contract.answers.map((a) => ({ ...a })),
       } as MarketContract,
       liquidities,
       contractMetrics,
-    }))
+    })
+  )
   // The answers' writes, each row an answer's changes (partialAnswerToRow is
   // mocked to keep them as they are).
-  jest.mocked(bulkUpdateQuery).mockImplementation(((
+  vi.mocked(bulkUpdateQuery).mockImplementation(((
     table: string,
     _idFields: string[],
     updates: (Partial<Answer> & { id: string })[]
@@ -177,7 +179,7 @@ beforeEach(() => {
     contract.answers = contract.answers.map((a) => ({ ...a, ...byId[a.id] }))
     return 'update answers'
   }) as unknown as typeof bulkUpdateQuery)
-  jest.mocked(updateDataQuery).mockImplementation(((
+  vi.mocked(updateDataQuery).mockImplementation(((
     _table: string,
     _idField: string,
     update: Partial<CPMMMultiContract>
@@ -190,7 +192,7 @@ beforeEach(() => {
   }) as unknown as typeof updateDataQuery)
   // A resolution's payouts. It also builds one for the creator's cancelled
   // bonuses, which an answer's resolution leaves empty.
-  jest.mocked(bulkIncrementBalancesQuery).mockImplementation(((
+  vi.mocked(bulkIncrementBalancesQuery).mockImplementation(((
     updates: { id: string; balance?: number }[]
   ) => {
     if (updates.length === 0) return 'select 1'
@@ -263,7 +265,7 @@ it('pays the market out for what was put into it, where it paid Ṁ89,988 more',
   }
   // Each of them is logged with what it wasn't refunded: 1/13 of the subsidy
   // less its share of what was pending. Neither NO resolution is.
-  const warnings = jest.mocked(log.warn).mock.calls
+  const warnings = vi.mocked(log.warn).mock.calls
   expect(warnings).toHaveLength(LATE_ANSWERS)
   expect(warnings[0][1]).toMatchObject({
     contractId: 'market',

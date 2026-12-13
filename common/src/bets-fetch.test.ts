@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest'
+
 import { Answer } from './answer'
 import { getBetPointsAndLatestBetTime, getBetPointsBetween } from './bets'
 import { BinaryContract, MultiContract } from './contract'
@@ -12,8 +14,8 @@ import { HOUR_MS } from './util/time'
 
 // getBetPointsBetween against a stand-in for the bet-points endpoint, to pin
 // what it asks for and how it reads the answer.
-jest.mock('common/util/api', () => ({ unauthedApi: jest.fn() }))
-const mockApi = unauthedApi as unknown as jest.Mock
+vi.mock('common/util/api', () => ({ unauthedApi: vi.fn() }))
+const mockApi = unauthedApi as unknown as Mock
 
 // A bet as the database holds it. `at` is in milliseconds and may carry a
 // fraction: the column has microsecond precision.
@@ -99,7 +101,11 @@ const window = {
   beforeTime: lastBetTime + 1,
 }
 
-beforeEach(() => mockApi.mockReset())
+// A block body: Vitest runs a function a hook returns as its cleanup, and
+// mockReset returns the mock.
+beforeEach(() => {
+  mockApi.mockReset()
+})
 
 describe('getBetPointsBetween, a long multiple choice window', () => {
   it('asks for the settled part, then for the rest from the last bet it holds', async () => {

@@ -21,41 +21,43 @@
 // bet is written as place-bet writes it, with the bulk insert. onCreateBets
 // reads its markets from stand-ins; users and the notification are stand-ins
 // too. No live database or network is used.
-jest.mock('shared/supabase/init', () => ({
-  ...jest.requireActual('shared/supabase/init'),
-  createSupabaseDirectClient: jest.fn(),
+import { describe, test, expect, beforeEach, vi } from 'vitest'
+
+vi.mock('shared/supabase/init', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/supabase/init')>()),
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('shared/utils', () => ({
-  ...jest.requireActual('shared/utils'),
-  getContract: jest.fn(),
-  getUser: jest.fn(),
-  getUsers: jest.fn(),
-  log: Object.assign(jest.fn(), { warn: jest.fn(), error: jest.fn() }),
+vi.mock('shared/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/utils')>()),
+  getContract: vi.fn(),
+  getUser: vi.fn(),
+  getUsers: vi.fn(),
+  log: Object.assign(vi.fn(), { warn: vi.fn(), error: vi.fn() }),
 }))
-jest.mock('shared/create-notification', () => ({
-  createBetReplyToCommentNotification: jest.fn(),
+vi.mock('shared/create-notification', () => ({
+  createBetReplyToCommentNotification: vi.fn(),
 }))
 // The rest of what onCreateBets does after a bet. None of it is under test.
-jest.mock('api/helpers/debounce', () => ({ debounce: jest.fn() }))
-jest.mock('api/follow-contract', () => ({ followContractInternal: jest.fn() }))
-jest.mock('shared/generate-leagues', () => ({
-  addToLeagueIfNotInOne: jest.fn(),
+vi.mock('api/helpers/debounce', () => ({ debounce: vi.fn() }))
+vi.mock('api/follow-contract', () => ({ followContractInternal: vi.fn() }))
+vi.mock('shared/generate-leagues', () => ({
+  addToLeagueIfNotInOne: vi.fn(),
 }))
-jest.mock('shared/helpers/add-house-subsidy', () => ({
-  addHouseSubsidy: jest.fn(),
-  addHouseSubsidyToAnswer: jest.fn(),
+vi.mock('shared/helpers/add-house-subsidy', () => ({
+  addHouseSubsidy: vi.fn(),
+  addHouseSubsidyToAnswer: vi.fn(),
 }))
-jest.mock('shared/helpers/user-contract-metrics', () => ({
-  getContractMetrics: jest.fn(),
+vi.mock('shared/helpers/user-contract-metrics', () => ({
+  getContractMetrics: vi.fn(),
 }))
-jest.mock('shared/supabase/users', () => ({ broadcastUserUpdates: jest.fn() }))
-jest.mock('shared/websockets/helpers', () => ({
-  broadcastNewBets: jest.fn(),
-  broadcastOrders: jest.fn(),
-  broadcastUpdatedAnswers: jest.fn(),
-  broadcastUpdatedContract: jest.fn(),
-  broadcastUpdatedMetrics: jest.fn(),
-  broadcastUpdatedUser: jest.fn(),
+vi.mock('shared/supabase/users', () => ({ broadcastUserUpdates: vi.fn() }))
+vi.mock('shared/websockets/helpers', () => ({
+  broadcastNewBets: vi.fn(),
+  broadcastOrders: vi.fn(),
+  broadcastUpdatedAnswers: vi.fn(),
+  broadcastUpdatedContract: vi.fn(),
+  broadcastUpdatedMetrics: vi.fn(),
+  broadcastUpdatedUser: vi.fn(),
 }))
 
 import { onCreateBets } from 'api/on-create-bet'
@@ -236,7 +238,7 @@ describeSqlite('bets that reply to a comment', () => {
   }
 
   beforeEach(() => {
-    jest.clearAllMocks()
+    vi.clearAllMocks()
     betCount = 0
     t = testDatabase()
     t.insert(
@@ -252,10 +254,10 @@ describeSqlite('bets that reply to a comment', () => {
       replyBet('market-b', 'on-b', 'YES', 40),
       replyBet('market-b-cash', 'on-b', 'NO', 15),
     ])
-    jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
-    jest
-      .mocked(getContract)
-      .mockImplementation(async (_pg, contractId) => markets[contractId])
+    vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+    vi.mocked(getContract).mockImplementation(
+      async (_pg, contractId) => markets[contractId]
+    )
   })
 
   test('the fixtures: one comment on each mana market, and two earlier bets in reply to the one on market B', async () => {

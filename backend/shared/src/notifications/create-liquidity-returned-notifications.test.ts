@@ -1,3 +1,5 @@
+import { it, expect, vi } from 'vitest'
+
 import { Contract } from 'common/contract'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import { PrivateUser } from 'common/user'
@@ -7,20 +9,20 @@ import { insertNotificationToSupabase } from 'shared/supabase/notifications'
 import { getPrivateUser } from 'shared/utils'
 import { createLiquidityReturnedNotifications } from './create-liquidity-returned-notifications'
 
-jest.mock('shared/supabase/init', () => ({
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('shared/supabase/init', () => ({
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('shared/supabase/notifications', () => ({
-  insertNotificationToSupabase: jest.fn(),
+vi.mock('shared/supabase/notifications', () => ({
+  insertNotificationToSupabase: vi.fn(),
 }))
-jest.mock('shared/utils', () => ({ getPrivateUser: jest.fn() }))
+vi.mock('shared/utils', () => ({ getPrivateUser: vi.fn() }))
 
 it('records only opted-in other providers receiving at least one unit, with CASH context', async () => {
   const privateUser = {
     id: 'provider',
     notificationPreferences: getDefaultNotificationPreferences(),
   } as PrivateUser
-  jest.mocked(getPrivateUser).mockImplementation(async (id) => {
+  vi.mocked(getPrivateUser).mockImplementation(async (id) => {
     if (id === 'missing') return null
     return {
       ...privateUser,
@@ -64,7 +66,7 @@ it('records only opted-in other providers receiving at least one unit, with CASH
     returned
   )
   expect(createSupabaseDirectClient).toHaveBeenCalledTimes(1)
-  expect(jest.mocked(getPrivateUser).mock.calls.map(([id]) => id)).toEqual([
+  expect(vi.mocked(getPrivateUser).mock.calls.map(([id]) => id)).toEqual([
     'exact-threshold',
     'above-threshold',
     'opted-out',
@@ -73,7 +75,7 @@ it('records only opted-in other providers receiving at least one unit, with CASH
   expect(insertNotificationToSupabase).toHaveBeenCalledTimes(2)
   for (const [index, amount] of ['1', '2'].entries()) {
     expect(
-      jest.mocked(insertNotificationToSupabase).mock.calls[index][0]
+      vi.mocked(insertNotificationToSupabase).mock.calls[index][0]
     ).toMatchObject({
       id: `liquidity-returned-${
         index === 0 ? 'exact-threshold' : 'above-threshold'

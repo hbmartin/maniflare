@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { getMarketSearchRoute, searchProps } from './market-search-types'
 
 describe('searchProps', () => {

@@ -1,6 +1,5 @@
-import 'web/lib/util/test-dom'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
 import { act, useLayoutEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -9,16 +8,16 @@ import { APIRealtimeClient } from 'common/api/websocket-client'
 import type { LimitBet } from 'common/bet'
 import type { BroadcastHandler } from 'common/api/websocket-client'
 
-test('a balance response from the previous maker list is ignored at commit', async (t) => {
+test('a balance response from the previous maker list is ignored at commit', async () => {
   const handlers = new Map<string, BroadcastHandler>()
-  t.mock.method(
-    APIRealtimeClient.prototype,
-    'subscribe',
+  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockImplementation(
     async (topics: string[], handler: BroadcastHandler) => {
       topics.forEach((topic) => handlers.set(topic, handler))
     }
   )
-  t.mock.method(APIRealtimeClient.prototype, 'unsubscribe', async () => {})
+  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockImplementation(
+    async () => {}
+  )
 
   const first = { id: 'first', userId: 'maker-a', createdTime: 1 } as LimitBet
   const next = { id: 'next', userId: 'maker-b', createdTime: 2 } as LimitBet

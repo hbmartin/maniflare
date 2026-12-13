@@ -1,3 +1,5 @@
+import { describe, it, expect, vi } from 'vitest'
+
 import { formatApiCall, formatApiUrlWithParams, unauthedApi } from './api'
 
 const path = 'market/:contractId/liquidity-withdrawal-preview' as const
@@ -26,7 +28,7 @@ describe('the URL of a call', () => {
 
   it('carries the id on the first request and on one made again with the same params (the GPT reviewer: the modal)', async () => {
     const urls: string[] = []
-    const fetch = jest.fn(async (url: string) => {
+    const fetch = vi.fn(async (url: string) => {
       urls.push(url)
       return { ok: true, text: async () => '{}' } as Response
     })

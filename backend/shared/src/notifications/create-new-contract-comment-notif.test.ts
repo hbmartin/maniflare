@@ -1,3 +1,5 @@
+import { it, expect, beforeEach, vi } from 'vitest'
+
 import { Contract } from 'common/contract'
 import { PrivateUser, User } from 'common/user'
 import {
@@ -14,25 +16,25 @@ import {
 import { getNewCommentEmail } from '../emails'
 import { createCommentOnContractNotification } from './create-new-contract-comment-notif'
 
-jest.mock('shared/supabase/init', () => ({
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('shared/supabase/init', () => ({
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('shared/utils', () => ({
-  log: Object.assign(jest.fn(), { error: jest.fn() }),
+vi.mock('shared/utils', () => ({
+  log: Object.assign(vi.fn(), { error: vi.fn() }),
 }))
-jest.mock('shared/supabase/contracts', () => ({
-  getUniqueBettorIds: jest.fn(),
-  getUniqueVoterIds: jest.fn(),
+vi.mock('shared/supabase/contracts', () => ({
+  getUniqueBettorIds: vi.fn(),
+  getUniqueVoterIds: vi.fn(),
 }))
-jest.mock('shared/supabase/notifications', () => ({
-  bulkInsertNotifications: jest.fn(),
+vi.mock('shared/supabase/notifications', () => ({
+  bulkInsertNotifications: vi.fn(),
 }))
-jest.mock('../emails', () => ({
-  sendBulkEmails: jest.fn(),
-  getNewCommentEmail: jest.fn(),
+vi.mock('../emails', () => ({
+  sendBulkEmails: vi.fn(),
+  getNewCommentEmail: vi.fn(),
 }))
 
-const map = jest.fn()
+const map = vi.fn()
 const sourceUser = {
   id: 'creator',
   name: 'Creator',
@@ -48,16 +50,15 @@ const contract = {
 const tradersTag = 'X3z4hxRXipWvGoFhxlDOVxmP5vL2'
 
 beforeEach(() => {
-  jest.clearAllMocks()
-  jest.mocked(createSupabaseDirectClient).mockReturnValue({
+  vi.clearAllMocks()
+  vi.mocked(createSupabaseDirectClient).mockReturnValue({
     map,
   } as unknown as ReturnType<typeof createSupabaseDirectClient>)
-  jest.mocked(getUniqueBettorIds).mockResolvedValue(['trader'])
-  jest.mocked(getUniqueVoterIds).mockResolvedValue([])
+  vi.mocked(getUniqueBettorIds).mockResolvedValue(['trader'])
+  vi.mocked(getUniqueVoterIds).mockResolvedValue([])
 })
 
-const insertedAlerts = () =>
-  jest.mocked(bulkInsertNotifications).mock.calls[0][0]
+const insertedAlerts = () => vi.mocked(bulkInsertNotifications).mock.calls[0][0]
 
 const notify = async (
   direct: notification_destination_types[],

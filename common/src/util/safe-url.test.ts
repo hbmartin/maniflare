@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { isLocalPath, isSafeUrl, isSameOrigin } from './safe-url'
 
 describe('a path on this site', () => {

@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { wallClockMsPastMidnight, startOfDayMs } from './streak-snapshot'
 
 const at = (iso: string) => new Date(iso)

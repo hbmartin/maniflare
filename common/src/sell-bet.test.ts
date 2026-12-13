@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { getCpmmMultiSellSharesInfo } from './sell-bet'
 import { MultiContract } from './contract'
 import { noFees } from './fees'

@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { MINUTE_MS } from 'common/util/time'
 import { isDue, keepsWallClock } from './due'
 import { JOB_NAMES, JOBS } from './catalog'

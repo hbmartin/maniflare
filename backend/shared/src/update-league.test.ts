@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { groupBy, keyBy } from 'lodash'
 import { Answer } from 'common/answer'
 import { Bet, LimitBet } from 'common/bet'
@@ -16,26 +17,30 @@ import { updateLeague } from '../../scheduler/src/jobs/update-league'
 // Only service boundaries are replaced. The scheduler runs its real SQL on
 // the real D1 schema (node:sqlite with every migration) and uses the real
 // scorer.
-jest.mock('./supabase/init', () => ({
-  createSupabaseDirectClient: jest.fn(() => {
+vi.mock('./supabase/init', () => ({
+  createSupabaseDirectClient: vi.fn(() => {
     throw new Error('This test must not create a network database client')
   }),
 }))
-jest.mock('./supabase/leagues', () => ({
-  getEffectiveCurrentSeason: jest.fn(),
-  getSeasonStartAndEnd: jest.fn(),
+vi.mock('./supabase/leagues', () => ({
+  getEffectiveCurrentSeason: vi.fn(),
+  getSeasonStartAndEnd: vi.fn(),
 }))
-jest.mock('./supabase/utils', () => ({ bulkUpdate: jest.fn() }))
-jest.mock('./utils', () => ({
-  contractColumnsToSelectWithPrefix: (prefix: string) =>
-    jest
-      .requireActual<typeof import('common/contract')>('common/contract')
-      .nativeContractColumnsArray.map((column) => `${prefix}.${column}`)
-      .join(','),
-  log: Object.assign(jest.fn(), { error: jest.fn() }),
-}))
+vi.mock('./supabase/utils', () => ({ bulkUpdate: vi.fn() }))
+vi.mock('./utils', async () => {
+  const { nativeContractColumnsArray } = await vi.importActual<
+    typeof import('common/contract')
+  >('common/contract')
+  return {
+    contractColumnsToSelectWithPrefix: (prefix: string) =>
+      nativeContractColumnsArray
+        .map((column) => `${prefix}.${column}`)
+        .join(','),
+    log: Object.assign(vi.fn(), { error: vi.fn() }),
+  }
+})
 
-jest.setTimeout(30_000)
+vi.setConfig({ testTimeout: 30_000 })
 const describeSqlite = sqliteAvailable ? describe : describe.skip
 
 const SEASON = 42
@@ -152,7 +157,7 @@ const seedBets = async (bets: Bet[]) =>
 
 type LeagueUpdate = { user_id: string; mana_earned: number }
 const writtenProfits = () => {
-  const calls = jest.mocked(bulkUpdate).mock.calls
+  const calls = vi.mocked(bulkUpdate).mock.calls
   expect(calls).toHaveLength(1)
   expect(calls[0].slice(1, 3)).toEqual(['leagues', ['user_id', 'season']])
   return Object.fromEntries(
@@ -216,9 +221,9 @@ const legacyProfit = async (userIds: string[]) => {
 beforeEach(() => {
   if (!sqliteAvailable) return
   t = testDatabase()
-  jest.clearAllMocks()
-  jest.spyOn(Date, 'now').mockReturnValue(NOW)
-  jest.mocked(getSeasonStartAndEnd).mockResolvedValue({
+  vi.clearAllMocks()
+  vi.spyOn(Date, 'now').mockReturnValue(NOW)
+  vi.mocked(getSeasonStartAndEnd).mockResolvedValue({
     seasonStart: START,
     seasonEnd: END,
     standingsPublishedAt: null,
@@ -232,7 +237,7 @@ beforeEach(() => {
   failOnChunk = undefined
 })
 
-afterEach(() => jest.restoreAllMocks())
+afterEach(() => vi.restoreAllMocks())
 
 describeSqlite('updateLeague on the D1 schema', () => {
   it.each([undefined, START - DAY])(

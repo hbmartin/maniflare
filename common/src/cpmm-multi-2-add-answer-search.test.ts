@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeAll, vi } from 'vitest'
 import { mapValues, sortBy, sum, sumBy } from 'lodash'
 import { Answer } from './answer'
 import {
@@ -164,7 +165,7 @@ const brokenPrices = (before: Pools, after: Pools) => {
 // Undefined where it finds no split at all. Only for an Other with no more NO
 // than YES, which folds nothing into the listed pools.
 const bestOpening = (before: Pools, fee: number) => {
-  // Looked up once: under jest a global is slow to reach, and this is a loop.
+  // Looked up once, outside the loop.
   const { min, max } = Math
   const priceOf = (yes: number, no: number, p: number) =>
     (p * no) / ((1 - p) * yes + p * no)
@@ -1142,7 +1143,7 @@ describe('addAnswerToCpmmMulti2Pools on markets as trading leaves them', () => {
     const { rand, logUniform } = seeded(seed)
     const quietly = <T>(run: () => T) => {
       // The sells log their searches.
-      const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {})
       try {
         return run()
       } finally {

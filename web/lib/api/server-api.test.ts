@@ -1,5 +1,5 @@
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
-import { test, type TestContext } from 'node:test'
 import type { GetServerSideProps, GetServerSidePropsContext } from 'next'
 
 import {
@@ -23,13 +23,9 @@ const ONBOARDING = {
   body: { message: 'Pick a username', details: { onboarding: true } },
 }
 
-function answerWith(
-  t: TestContext,
-  answer: { status: number; body: Record<string, unknown> }
-) {
-  t.mock.method(globalThis, 'fetch', async () =>
-    Response.json(answer.body, { status: answer.status })
-  )
+function answerWith(answer: { status: number; body: Record<string, unknown> }) {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json(answer.body, { status: answer.status }))
 }
 
 const context = (resolvedUrl = '/home?q=rain') =>
@@ -54,34 +50,34 @@ const page = withServerApi(async (_ctx, api) => ({
   props: { user: await api('me', {}) },
 }))
 
-test('a page sends an ended or deactivated session to sign-in', async (t) => {
+test('a page sends an ended or deactivated session to sign-in', async () => {
   for (const answer of [ENDED, DEACTIVATED]) {
-    answerWith(t, answer)
+    answerWith(answer)
     assert.deepEqual(await render(page, '/links'), signInFor('/links'))
-    t.mock.restoreAll()
+    vi.restoreAllMocks()
   }
 })
 
-test('a page still fails when the API does', async (t) => {
-  answerWith(t, DOWN)
+test('a page still fails when the API does', async () => {
+  answerWith(DOWN)
   await assert.rejects(render(page, '/links'), { code: 503 })
 })
 
-test('Home gives the browser an ended or deactivated session to clear', async (t) => {
+test('Home gives the browser an ended or deactivated session to clear', async () => {
   for (const answer of [ENDED, DEACTIVATED]) {
-    answerWith(t, answer)
+    answerWith(answer)
     assert.deepEqual(await render(homePageProps), { props: { auth: null } })
-    t.mock.restoreAll()
+    vi.restoreAllMocks()
   }
 })
 
-test('Home leaves the User to the browser when the API fails', async (t) => {
-  answerWith(t, DOWN)
+test('Home leaves the User to the browser when the API fails', async () => {
+  answerWith(DOWN)
   assert.deepEqual(await render(homePageProps), { props: {} })
 })
 
-test('Home sends an invitee to onboarding', async (t) => {
-  answerWith(t, ONBOARDING)
+test('Home sends an invitee to onboarding', async () => {
+  answerWith(ONBOARDING)
   assert.deepEqual(await render(homePageProps), {
     redirect: {
       destination: '/onboarding?next=' + encodeURIComponent('/home?q=rain'),
@@ -90,8 +86,8 @@ test('Home sends an invitee to onboarding', async (t) => {
   })
 })
 
-test('a deactivated account has no session at sign-in or onboarding', async (t) => {
-  answerWith(t, DEACTIVATED)
+test('a deactivated account has no session at sign-in or onboarding', async () => {
+  answerWith(DEACTIVATED)
   assert.deepEqual(await render(signInPageProps), {
     props: { continueTo: null, session: 'none' },
   })

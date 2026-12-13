@@ -15,9 +15,10 @@
 //   - calculateCpmmMultiArbitrageSellYesEqually
 //     (backend/api/src/multi-sell.ts -> common/src/sell-bet.ts:getCpmmMultiSellSharesInfo)
 //
-// Run with:  cd common && PROBE=1 pnpm exec jest sell-domain-probe --silent=false
+// Run with:  PROBE=1 pnpm exec vitest run --project common sell-domain-probe
 // Skipped (describe.skip) in normal test runs.
 
+import { describe, it, expect, afterAll } from 'vitest'
 import { sumBy } from 'lodash'
 import { Answer } from './answer'
 import { Bet, LimitBet } from './bet'

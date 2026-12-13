@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
 import { User } from 'common/user'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import {
@@ -16,13 +18,13 @@ import {
   incrementStreakQuery,
 } from './users'
 
-jest.mock('shared/supabase/init', () => ({
-  ...jest.requireActual('shared/supabase/init'),
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('shared/supabase/init', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/supabase/init')>()),
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('shared/websockets/helpers', () => ({
-  broadcastUpdatedUser: jest.fn(),
-  broadcastUpdatedPrivateUser: jest.fn(),
+vi.mock('shared/websockets/helpers', () => ({
+  broadcastUpdatedUser: vi.fn(),
+  broadcastUpdatedPrivateUser: vi.fn(),
 }))
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
@@ -44,9 +46,9 @@ describeSqlite('user balances and streaks', () => {
     )[0]
 
   beforeEach(() => {
-    jest.clearAllMocks()
+    vi.clearAllMocks()
     t = testDatabase()
-    jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+    vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
   })
 
   it('adds the summed changes for each User in one statement', async () => {

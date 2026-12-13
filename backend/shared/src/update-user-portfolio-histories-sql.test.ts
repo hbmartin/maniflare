@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import {
   sqliteAvailable,
@@ -9,9 +11,9 @@ import {
   updateUserPortfolioHistoriesCore,
 } from './update-user-portfolio-histories-core'
 
-jest.mock('shared/supabase/init', () => ({
-  ...jest.requireActual('shared/supabase/init'),
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('shared/supabase/init', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/supabase/init')>()),
+  createSupabaseDirectClient: vi.fn(),
 }))
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
@@ -51,7 +53,7 @@ describeSqlite('portfolio history SQL', () => {
 
   beforeEach(() => {
     t = testDatabase()
-    jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+    vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
   })
 
   it('loads open positions, each market and answer once', async () => {
@@ -133,7 +135,7 @@ describeSqlite('portfolio history SQL', () => {
         created_time: daysAgo(50),
       },
     ])
-    jest.spyOn(Math, 'random').mockReturnValue(0.5)
+    vi.spyOn(Math, 'random').mockReturnValue(0.5)
 
     await updateUserPortfolioHistoriesCore()
 

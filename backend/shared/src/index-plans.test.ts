@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
 import { deliverMovementDigest } from 'shared/email/movement-digests'
 import { getEnv } from 'shared/runtime/context'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
@@ -10,9 +12,9 @@ import { expireLimitOrders } from './expire-limit-orders'
 import { getBetsWithFilter } from './supabase/bets'
 import { getUnfilledBets } from 'api/helpers/bets'
 
-jest.mock('shared/supabase/init', () => ({
-  ...jest.requireActual('shared/supabase/init'),
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('shared/supabase/init', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/supabase/init')>()),
+  createSupabaseDirectClient: vi.fn(),
 }))
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
@@ -27,7 +29,7 @@ describeSqlite('query plans', () => {
 
   beforeEach(() => {
     t = testDatabase()
-    jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+    vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
   })
 
   /** The plan of each statement the call sent that mentions `marker`. */

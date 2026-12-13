@@ -1,6 +1,5 @@
-import 'web/lib/util/test-dom'
+import { afterEach, beforeEach, test } from 'vitest'
 import assert from 'node:assert/strict'
-import { afterEach, beforeEach, test } from 'node:test'
 import { act, useEffect } from 'react'
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
@@ -14,7 +13,9 @@ import {
 } from 'web/lib/util/persistent-local'
 
 let roots: Root[] = []
-beforeEach(() => clearPersistentLocalState())
+beforeEach(() => {
+  clearPersistentLocalState()
+})
 afterEach(() => {
   act(() => roots.forEach((root) => root.unmount()))
   roots = []

@@ -1,6 +1,5 @@
-import 'web/lib/util/test-dom'
+import { afterEach, beforeEach, test } from 'vitest'
 import assert from 'node:assert/strict'
-import { afterEach, beforeEach, test } from 'node:test'
 import { act, type ReactNode, useLayoutEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 

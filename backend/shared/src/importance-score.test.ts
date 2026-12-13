@@ -1,3 +1,5 @@
+import { test, expect, vi } from 'vitest'
+
 import { Contract } from 'common/contract'
 import { DAY_MS } from 'common/util/time'
 import {
@@ -45,7 +47,7 @@ test('discussion counts add per market and ignore non-finite counts', () => {
 
 test('comments use one distinct participant count per market', async () => {
   const pg = {
-    manyOrNone: jest.fn().mockResolvedValue([
+    manyOrNone: vi.fn().mockResolvedValue([
       { contract_id: 'c1', n: 3 },
       { contract_id: 'c2', n: 1 },
     ]),

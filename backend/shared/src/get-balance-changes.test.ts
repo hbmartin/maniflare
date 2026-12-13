@@ -1,12 +1,14 @@
+import { describe, it, expect, beforeAll, vi } from 'vitest'
+
 import { getBalanceChanges } from 'api/get-balance-changes'
 import { AnyBalanceChangeType } from 'common/balance-change'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { sqliteAvailable, testDatabase } from 'shared/test/d1'
 
-jest.mock('shared/supabase/init', () => ({
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('shared/supabase/init', () => ({
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('shared/websockets/helpers', () => ({}))
+vi.mock('shared/websockets/helpers', () => ({}))
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
 
@@ -42,7 +44,7 @@ if (sqliteAvailable)
   beforeAll(async () => {
     const database = testDatabase()
     insert = database.insert
-    jest.mocked(createSupabaseDirectClient).mockReturnValue(database.db)
+    vi.mocked(createSupabaseDirectClient).mockReturnValue(database.db)
 
     insert('users', [
       { id: 'friend', username: 'friend', data: {} },

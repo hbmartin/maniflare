@@ -1,3 +1,5 @@
+import { describe, it, expect, afterEach, vi, type Mock } from 'vitest'
+
 import { DAY_MS, MINUTE_MS } from 'common/util/time'
 import { runWithContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
@@ -13,7 +15,7 @@ import {
 import { approveNomination, createNomination } from './nominations'
 
 // Delivery only needs the expiry setting from Better Auth's ESM setup.
-jest.mock('./options', () => ({ OTP_TTL_SECONDS: 10 * 60 }))
+vi.mock('./options', () => ({ OTP_TTL_SECONDS: 10 * 60 }))
 
 const recipient = 'member@example.test'
 const sender = 'no-reply@example.test'
@@ -29,15 +31,15 @@ const sendCode = (env: Partial<Env>, next?: unknown, requestId?: string) =>
 const codeLink = `${signInUrl}#email=member%40example.test&code=${code}`
 
 afterEach(() => {
-  jest.useRealTimers()
-  jest.restoreAllMocks()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
 })
 
 describe('sign-in code delivery', () => {
   it('keeps codes out of logs when delivery is unavailable or fails', async () => {
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {})
-    const errors = jest.spyOn(console, 'error').mockImplementation(() => {})
-    const send = jest.fn().mockRejectedValue(
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const send = vi.fn().mockRejectedValue(
       Object.assign(new Error('Rejected code ' + code), {
         code: 'E_SENDER_DOMAIN_NOT_AVAILABLE',
       })
@@ -73,7 +75,7 @@ describe('sign-in code delivery', () => {
   // An instance deployed before EMAIL_FROM was required keeps an empty one,
   // and its Operator signs in with the code from the logs.
   it('writes the code and its link, with a warning, while EMAIL_FROM is not set', async () => {
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     await sendCode({ EMAIL_FROM: '' })
     expect(JSON.parse(log.mock.calls[0][0])).toEqual({
       message: 'sign-in code',
@@ -85,7 +87,7 @@ describe('sign-in code delivery', () => {
   })
 
   it('writes the code and its link when local log delivery is explicitly selected', async () => {
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     await sendCode({ EMAIL_DELIVERY: 'log' }, '/ann/rain')
     expect(JSON.parse(log.mock.calls[0][0])).toEqual({
       message: 'sign-in code',
@@ -96,7 +98,7 @@ describe('sign-in code delivery', () => {
   })
 
   it('emails a link that signs in with the code, as well as the code', async () => {
-    const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+    const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
     const requestId = '0123456789abcdef0123456789abcdef'
     await sendCode(
       {
@@ -122,7 +124,7 @@ describe('sign-in code delivery', () => {
   })
 
   it('leaves a next off this site out of the link', async () => {
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     for (const next of ['https://evil.test/', '//evil.test', '/sign-in', 7])
       await sendCode({ EMAIL_DELIVERY: 'log' }, next)
     expect(
@@ -134,8 +136,8 @@ describe('sign-in code delivery', () => {
 const describeSqlite = sqliteAvailable ? describe : describe.skip
 describeSqlite('invitation delivery', () => {
   it('records the sent time only after email delivery succeeds', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {})
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     const { calls, db, insert, query } = testDatabase()
     insert('invitations', {
       id: 'invitation',
@@ -157,7 +159,7 @@ describeSqlite('invitation delivery', () => {
       { last_sent_time: null },
     ])
 
-    const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+    const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
     const blankSender = { EMAIL_FROM: '', EMAIL: { send } }
     await expect(sendInvite(blankSender)).resolves.toMatchObject({
       deliveryStatus: 'logged',
@@ -220,7 +222,7 @@ describeSqlite('invitation delivery', () => {
       starting_mana: 100,
       invited_by_id: 'ann',
     })
-    const send = jest.fn()
+    const send = vi.fn()
     const env = { EMAIL_FROM: sender, EMAIL: { send } } as unknown as Env
     const resend = () =>
       resendOwnInvitation(database.db, env, 'invitation', 'ann', signInUrl)
@@ -234,7 +236,7 @@ describeSqlite('invitation delivery', () => {
       code: 'E_RATE_LIMIT_EXCEEDED',
     })
 
-  function pauseProvider(send: jest.Mock) {
+  function pauseProvider(send: Mock) {
     let accept: (result: { messageId: string }) => void
     let refuse: (error: Error) => void
     const response = new Promise<{ messageId: string }>((resolve, reject) => {
@@ -255,7 +257,7 @@ describeSqlite('invitation delivery', () => {
   }
 
   it('starts a one-minute cooldown after a confirmed refusal', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     const { query, sqlite, send, resend } = resendSetup('users')
     const provider = pauseProvider(send)
     const refused = expect(resend()).rejects.toMatchObject({ code: 503 })
@@ -319,7 +321,7 @@ describeSqlite('invitation delivery', () => {
   it('classifies a refusal using the policy seen by the claim', async () => {
     const { db, send, sqlite, resend } = resendSetup('admins')
     const multi = db.multi.bind(db)
-    jest.spyOn(db, 'multi').mockImplementationOnce(async (sql, args) => {
+    vi.spyOn(db, 'multi').mockImplementationOnce(async (sql, args) => {
       const result = await multi(sql, args)
       sqlite.exec("update instance_settings set invitation_policy = 'users'")
       return result
@@ -351,13 +353,13 @@ describeSqlite('invitation delivery', () => {
 
   // A User's send times out, so its outcome is unknown and it holds re-sends.
   async function timedOutResend(setup: ReturnType<typeof resendSetup>) {
-    jest.useFakeTimers()
-    jest.spyOn(console, 'error').mockImplementation(() => {})
+    vi.useFakeTimers()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     const { sqlite, send, resend } = setup
     const provider = pauseProvider(send)
     const failed = expect(resend()).rejects.toMatchObject({ code: 503 })
     await provider.started
-    jest.advanceTimersByTime(2 * MINUTE_MS)
+    vi.advanceTimersByTime(2 * MINUTE_MS)
     await failed
     sqlite.exec('update invitations set last_delivery_attempt_time = 1')
     await expect(resend()).rejects.toMatchObject({ code: 409 })
@@ -429,7 +431,7 @@ describeSqlite('invitation delivery', () => {
     const { db, query, sqlite, send, resend } = setup
     const provider = await timedOutResend(setup)
 
-    jest.spyOn(console, 'log').mockImplementation(() => {})
+    vi.spyOn(console, 'log').mockImplementation(() => {})
     const adminLog = () =>
       sendInvitation(
         db,
@@ -494,7 +496,7 @@ describeSqlite('invitation delivery', () => {
   })
 
   it('reports when the initial send needs Admin help and keeps the invitation', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     const { db, env, send } = resendSetup('users')
     const token = crypto.randomUUID()
     const invitation = await createInvitation(
@@ -523,7 +525,7 @@ describeSqlite('invitation delivery', () => {
       username: 'ann',
       data: {},
     })
-    const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+    const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
     const env = { EMAIL_FROM: sender, EMAIL: { send } } as unknown as Env
     const token = crypto.randomUUID()
     const first = await createInvitation(
@@ -558,10 +560,10 @@ describeSqlite('invitation delivery', () => {
   })
 
   it('keeps the delivery hold when recording an accepted send fails', async () => {
-    const errors = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { db, query, resend, send, sqlite } = resendSetup('users')
     send.mockResolvedValue({ messageId: 'sent' })
-    jest.spyOn(db, 'one').mockRejectedValueOnce(new Error('D1 is unavailable'))
+    vi.spyOn(db, 'one').mockRejectedValueOnce(new Error('D1 is unavailable'))
 
     await expect(resend()).resolves.toMatchObject({
       id: 'invitation',
@@ -582,7 +584,7 @@ describeSqlite('invitation delivery', () => {
   // D1 fails after the hold is reserved but before the provider is called.
   const failReadOnce = (db: ReturnType<typeof testDatabase>['db'], n = 1) => {
     const oneOrNone = db.oneOrNone.bind(db)
-    const spy = jest.spyOn(db, 'oneOrNone')
+    const spy = vi.spyOn(db, 'oneOrNone')
     for (let i = 1; i < n; i++)
       spy.mockImplementationOnce((sql, args) => oneOrNone(sql, args))
     spy.mockRejectedValueOnce(new Error('D1 is unavailable'))
@@ -591,12 +593,12 @@ describeSqlite('invitation delivery', () => {
   it.each(['refused', 'logged', 'read failure'] as const)(
     'holds self-serve for a day after an unrecorded acceptance and Admin %s',
     async (outcome) => {
-      jest.spyOn(console, 'error').mockImplementation(() => {})
-      jest.spyOn(console, 'log').mockImplementation(() => {})
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      vi.spyOn(console, 'log').mockImplementation(() => {})
       const { db, query, resend, adminSend, send, sqlite } =
         resendSetup('users')
       send.mockResolvedValue({ messageId: 'sent' })
-      jest.spyOn(db, 'one').mockRejectedValueOnce(new Error('D1 write failed'))
+      vi.spyOn(db, 'one').mockRejectedValueOnce(new Error('D1 write failed'))
       await expect(resend()).resolves.toMatchObject({
         deliveryStatus: 'sent',
         lastSentTime: null,
@@ -653,7 +655,7 @@ describeSqlite('invitation delivery', () => {
       resume = resolve
     })
     const started = new Promise<void>((resolve) => {
-      jest.spyOn(db, 'oneOrNone').mockImplementationOnce(async (sql, args) => {
+      vi.spyOn(db, 'oneOrNone').mockImplementationOnce(async (sql, args) => {
         resolve()
         const error = await pending
         if (error) throw error
@@ -666,7 +668,7 @@ describeSqlite('invitation delivery', () => {
   it.each(['create', 'approve'] as const)(
     'reports a superseded %s send as failed after an Admin clears the hold',
     async (action) => {
-      jest.spyOn(console, 'error').mockImplementation(() => {})
+      vi.spyOn(console, 'error').mockImplementation(() => {})
       const { db, env, insert, send } = resendSetup('users')
       const token = crypto.randomUUID()
       const email = 'new@example.test'
@@ -710,7 +712,7 @@ describeSqlite('invitation delivery', () => {
   it.each(['active', 'cleared'] as const)(
     'checks the %s newer hold when a superseded read fails',
     async (hold) => {
-      jest.spyOn(console, 'error').mockImplementation(() => {})
+      vi.spyOn(console, 'error').mockImplementation(() => {})
       const { db, query, send, adminSend, resend } = resendSetup('users')
       const currentHold = () =>
         query('select delivery_attempt_token from invitations')
@@ -748,7 +750,7 @@ describeSqlite('invitation delivery', () => {
   )
 
   it('releases the hold when a re-send fails before contacting the provider', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     const { db, query, sqlite, send, resend } = resendSetup('users')
     failReadOnce(db)
     await expect(resend()).rejects.toMatchObject({
@@ -766,7 +768,7 @@ describeSqlite('invitation delivery', () => {
   })
 
   it('reports a failed initial send, not one needing an Admin, when nothing reached the provider', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     const { db, env, query, send } = resendSetup('users')
     const token = crypto.randomUUID()
     const invitation = await createInvitation(
@@ -789,7 +791,7 @@ describeSqlite('invitation delivery', () => {
   })
 
   it('releases the hold of a new invitation that could not be read back', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     const { db, query } = resendSetup('users')
     // The first read checks the email; the second reads the new Invitation.
     failReadOnce(db, 2)
@@ -854,7 +856,7 @@ describeSqlite('invitation delivery', () => {
     })
 
     it('waits a minute after a confirmed refusal', async () => {
-      jest.spyOn(console, 'error').mockImplementation(() => {})
+      vi.spyOn(console, 'error').mockImplementation(() => {})
       const { db, query, send, resend } = resendSetup('users')
       send.mockRejectedValueOnce(providerRefusal())
       await expect(resend()).rejects.toMatchObject({ code: 503 })
@@ -886,7 +888,7 @@ describeSqlite('invitation delivery', () => {
     ])(
       'keeps the 24-hour floor from $deadline after a late refusal',
       async ({ takeoverDelay }) => {
-        jest.spyOn(console, 'error').mockImplementation(() => {})
+        vi.spyOn(console, 'error').mockImplementation(() => {})
         const { db, query, sqlite, send, resend } = resendSetup('users')
         const provider = pauseProvider(send)
         const refused = expect(resend()).rejects.toMatchObject({ code: 503 })
@@ -916,7 +918,7 @@ describeSqlite('invitation delivery', () => {
           code: 429,
           details: { retryAt },
         })
-        jest.spyOn(Date, 'now').mockReturnValue(retryAt)
+        vi.spyOn(Date, 'now').mockReturnValue(retryAt)
         await expect(reinvite(db)).resolves.toMatchObject({ revokedTime: null })
       }
     )
@@ -967,9 +969,9 @@ describeSqlite('invitation delivery', () => {
       await revoke(db)
       const now = Date.now()
       const retryAt = now + 1
-      const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
       const multi = db.multi.bind(db)
-      jest.spyOn(db, 'multi').mockImplementationOnce(async (...args) => {
+      vi.spyOn(db, 'multi').mockImplementationOnce(async (...args) => {
         sqlite.exec(
           `update invitations set last_sent_time = ${retryAt - DAY_MS}`
         )
@@ -990,7 +992,7 @@ describeSqlite('invitation delivery', () => {
       const { db, query, sqlite } = resendSetup('users')
       await revoke(db)
       const multi = db.multi.bind(db)
-      jest.spyOn(db, 'multi').mockImplementationOnce((...args) => {
+      vi.spyOn(db, 'multi').mockImplementationOnce((...args) => {
         sqlite.exec(`
           update instance_settings set invitation_policy = 'approval';
           update invitations set last_sent_time = ${Date.now()}

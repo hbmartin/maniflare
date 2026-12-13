@@ -2,17 +2,19 @@
 // schema in a strict transaction: the parent is checked before any mana
 // moves, the child inherits its deadline, and the child, its ante and its
 // link are written once, in one batch.
-jest.mock('api/helpers/rate-limit', () => ({
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+
+vi.mock('api/helpers/rate-limit', () => ({
   onlyUsersWhoCanPerformAction: (_action: string, handler: unknown) => handler,
 }))
-jest.mock('api/helpers/on-create-market', () => ({}))
-jest.mock('shared/supabase/init', () => ({
-  ...jest.requireActual('shared/supabase/init'),
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('api/helpers/on-create-market', () => ({}))
+vi.mock('shared/supabase/init', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/supabase/init')>()),
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('shared/websockets/helpers', () => ({
-  ...jest.requireActual('shared/websockets/helpers'),
-  broadcastNewContract: jest.fn(),
+vi.mock('shared/websockets/helpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/websockets/helpers')>()),
+  broadcastNewContract: vi.fn(),
 }))
 
 import { createMarketHelper } from 'api/create-market'
@@ -42,17 +44,17 @@ const body: ValidatedAPIParams<'market'> = {
 
 let t: TestDatabase
 beforeEach(() => {
-  jest.clearAllMocks()
-  jest.spyOn(Date, 'now').mockReturnValue(NOW)
+  vi.clearAllMocks()
+  vi.spyOn(Date, 'now').mockReturnValue(NOW)
   if (!sqliteAvailable) return
   t = testDatabase()
-  jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+  vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
   seedUser(t, 'alice', 10_000, { name: 'Alice' })
   seedUser(t, HOUSE_LIQUIDITY_PROVIDER_ID, 10_000)
   seedUser(t, FREE_MARKET_USER_ID, 0)
   seedParent()
 })
-afterEach(() => jest.restoreAllMocks())
+afterEach(() => vi.restoreAllMocks())
 
 const seedParent = (data: Record<string, unknown> = {}, id = 'game') =>
   seedMarket(t, {

@@ -1,5 +1,5 @@
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { CloseTimeSection } from './close-time-section'
 import type { FormState } from './contextual-editor-panel'

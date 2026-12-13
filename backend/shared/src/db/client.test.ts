@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+
 import { D1Like, D1ResultLike, Db, DbError, QueryResultError } from './client'
 import { isWrite, splitStatements } from './statements'
 
@@ -8,7 +10,7 @@ type SqliteDb = {
     get(): Record<string, unknown>
   }
 }
-// Through getBuiltinModule because Jest 29's resolver predates node:sqlite.
+// Looked up rather than imported, so a Node without node:sqlite skips these.
 const sqliteModule = (
   process as unknown as {
     getBuiltinModule?: (

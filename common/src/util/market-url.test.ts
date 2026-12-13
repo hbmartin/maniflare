@@ -1,3 +1,5 @@
+import { describe, it, test, expect } from 'vitest'
+
 import { instanceOrigin } from 'common/instance-origin'
 import { matchMarketUrl } from './market-url'
 

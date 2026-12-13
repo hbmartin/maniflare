@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { Answer } from './answer'
 import { getAnswerProbability } from './calculate'
 import { MultiContract } from './contract'

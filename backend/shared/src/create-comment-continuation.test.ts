@@ -1,19 +1,21 @@
 // Runs the real comment creation and continuation against a fake client.
-jest.mock('./utils', () => ({
-  log: Object.assign(jest.fn(), { warn: jest.fn(), error: jest.fn() }),
-  getUser: jest.fn(),
-  getContract: jest.fn(),
+import { test, expect, beforeEach, vi, type Mock } from 'vitest'
+
+vi.mock('./utils', () => ({
+  log: Object.assign(vi.fn(), { warn: vi.fn(), error: vi.fn() }),
+  getUser: vi.fn(),
+  getContract: vi.fn(),
 }))
-jest.mock('./supabase/init', () => ({ createSupabaseDirectClient: jest.fn() }))
-jest.mock('./supabase/utils', () => ({ updateData: jest.fn() }))
-jest.mock('./websockets/helpers', () => ({ broadcastNewComment: jest.fn() }))
-jest.mock('./tiptap', () => ({ anythingToRichText: jest.fn() }))
-jest.mock('./txn/transfer', () => ({ transfer: jest.fn() }))
-jest.mock('api/helpers/rate-limit', () => ({
+vi.mock('./supabase/init', () => ({ createSupabaseDirectClient: vi.fn() }))
+vi.mock('./supabase/utils', () => ({ updateData: vi.fn() }))
+vi.mock('./websockets/helpers', () => ({ broadcastNewComment: vi.fn() }))
+vi.mock('./tiptap', () => ({ anythingToRichText: vi.fn() }))
+vi.mock('./txn/transfer', () => ({ transfer: vi.fn() }))
+vi.mock('api/helpers/rate-limit', () => ({
   onlyUsersWhoCanPerformAction: (_action: string, handler: unknown) => handler,
 }))
-jest.mock('api/on-create-comment-on-contract', () => ({
-  onCreateCommentOnContract: jest.fn(),
+vi.mock('api/on-create-comment-on-contract', () => ({
+  onCreateCommentOnContract: vi.fn(),
 }))
 
 import {
@@ -61,36 +63,34 @@ const content = {
   content: [{ type: 'paragraph', content: [{ type: 'text', text: 'hi' }] }],
 }
 let pg: {
-  none: jest.Mock
-  oneOrNone: jest.Mock
-  map: jest.Mock
-  one?: jest.Mock
+  none: Mock
+  oneOrNone: Mock
+  map: Mock
+  one?: Mock
 }
-let tx: { none: jest.Mock; oneOrNone: jest.Mock; one: jest.Mock }
+let tx: { none: Mock; oneOrNone: Mock; one: Mock }
 
 beforeEach(() => {
-  jest.clearAllMocks()
+  vi.clearAllMocks()
   pg = {
-    none: jest.fn().mockResolvedValue(undefined),
+    none: vi.fn().mockResolvedValue(undefined),
     // The commenter's largest position.
-    oneOrNone: jest
+    oneOrNone: vi
       .fn()
       .mockResolvedValue({ answer_id: null, outcome: 'YES', shares: 10 }),
     // No recent commentable bet.
-    map: jest.fn().mockResolvedValue([]),
+    map: vi.fn().mockResolvedValue([]),
   }
   tx = {
-    none: jest.fn().mockResolvedValue(undefined),
-    oneOrNone: jest.fn(),
-    one: jest.fn(),
+    none: vi.fn().mockResolvedValue(undefined),
+    oneOrNone: vi.fn(),
+    one: vi.fn(),
   }
-  jest
-    .mocked(createSupabaseDirectClient)
-    .mockReturnValue(
-      pg as unknown as ReturnType<typeof createSupabaseDirectClient>
-    )
-  jest.mocked(getUser).mockResolvedValue(creator)
-  jest.mocked(getContract).mockResolvedValue(contract)
+  vi.mocked(createSupabaseDirectClient).mockReturnValue(
+    pg as unknown as ReturnType<typeof createSupabaseDirectClient>
+  )
+  vi.mocked(getUser).mockResolvedValue(creator)
+  vi.mocked(getContract).mockResolvedValue(contract)
 })
 
 test("in a caller's transaction, the comment is read, written and announced through it", async () => {
@@ -143,7 +143,7 @@ test('the continuation merges only its own fields, so later edits and moderation
   )
   await next()
   expect(updateData).toHaveBeenCalledTimes(1)
-  const [client, table, idField, patch] = jest.mocked(updateData).mock.calls[0]
+  const [client, table, idField, patch] = vi.mocked(updateData).mock.calls[0]
   // A fresh client: the caller's transaction has ended by now.
   expect([client, table, idField]).toEqual([
     pg,
@@ -160,7 +160,7 @@ test('the continuation merges only its own fields, so later edits and moderation
     expect(patch).not.toHaveProperty(field)
   // Notifications still see the whole comment.
   expect(
-    jest.mocked(onCreateCommentOnContract).mock.calls[0][0].comment
+    vi.mocked(onCreateCommentOnContract).mock.calls[0][0].comment
   ).toMatchObject({
     id: 'c1',
     content,
@@ -209,7 +209,7 @@ test('a comment made with an API key pays the flat fee to the bank, once, after 
   // Nothing is charged in the caller's transaction.
   expect(transfer).not.toHaveBeenCalled()
   await next()
-  expect(jest.mocked(transfer).mock.calls).toEqual([
+  expect(vi.mocked(transfer).mock.calls).toEqual([
     [
       expect.objectContaining({
         category: 'BOT_COMMENT_FEE',
@@ -220,8 +220,8 @@ test('a comment made with an API key pays the flat fee to the bank, once, after 
     ],
   ])
   expect(
-    jest.mocked(broadcastNewComment).mock.invocationCallOrder[0]
-  ).toBeLessThan(jest.mocked(transfer).mock.invocationCallOrder[0])
+    vi.mocked(broadcastNewComment).mock.invocationCallOrder[0]
+  ).toBeLessThan(vi.mocked(transfer).mock.invocationCallOrder[0])
 })
 
 test('a comment made in a session pays no fee', async () => {
@@ -274,7 +274,7 @@ test('a market comment is stored as written, whatever its length or formatting',
 
 test('a trade reply is stored with its trade and notifies once', async () => {
   // The bet the comment replies to.
-  pg.one = jest.fn().mockResolvedValue({
+  pg.one = vi.fn().mockResolvedValue({
     bet_id: 'bet1',
     contract_id: 'market',
     user_id: 'trader',

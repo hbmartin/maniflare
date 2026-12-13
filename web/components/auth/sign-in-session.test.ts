@@ -1,5 +1,5 @@
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
 import type { GetServerSidePropsContext } from 'next'
 
 import { signInPageProps } from 'web/lib/api/server-api'
@@ -11,8 +11,8 @@ const cases = [
 ]
 
 for (const { status, session, continueTo } of cases) {
-  test(`sign-in exposes session status ${session} after a ${status} lookup`, async (t) => {
-    t.mock.method(globalThis, 'fetch', async () =>
+  test(`sign-in exposes session status ${session} after a ${status} lookup`, async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
       Response.json({}, { status })
     )
     const headers = new Map<string, string>()

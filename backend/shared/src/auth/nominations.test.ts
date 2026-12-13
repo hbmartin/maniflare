@@ -1,3 +1,5 @@
+import { describe, it, expect, vi } from 'vitest'
+
 import { APIError } from 'common/api/utils'
 import { sqliteAvailable, testDatabase } from 'shared/test/d1'
 import { deactivateUser } from './deactivation'
@@ -11,8 +13,8 @@ import {
   withdrawNomination,
 } from './nominations'
 
-// options.ts loads better-auth's ES modules, which Jest can't parse.
-jest.mock('./options', () => ({ OTP_TTL_SECONDS: 10 * 60 }))
+// options.ts loads better-auth, which these tests do without.
+vi.mock('./options', () => ({ OTP_TTL_SECONDS: 10 * 60 }))
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
 
@@ -129,7 +131,7 @@ describeSqlite('Nominations', () => {
       const t = setup()
       const email = 'new@example.test'
       const batch = t.d1.batch
-      jest.spyOn(t.d1, 'batch').mockImplementationOnce((statements) => {
+      vi.spyOn(t.d1, 'batch').mockImplementationOnce((statements) => {
         t.sqlite.exec(
           "update users set deactivated_time = 1 where id = 'nominator'"
         )
@@ -150,7 +152,7 @@ describeSqlite('Nominations', () => {
     const t = setup()
     const email = 'new@example.test'
     const batch = t.d1.batch
-    jest.spyOn(t.d1, 'batch').mockImplementationOnce((statements) => {
+    vi.spyOn(t.d1, 'batch').mockImplementationOnce((statements) => {
       t.insert('invitations', { email, starting_mana: 100 })
       return batch(statements)
     })
@@ -165,7 +167,7 @@ describeSqlite('Nominations', () => {
     const t = setup()
     await updateInvitationSettings(t.db, { policy: 'users', startingMana: 100 })
     const batch = t.d1.batch
-    const spy = jest.spyOn(t.d1, 'batch')
+    const spy = vi.spyOn(t.d1, 'batch')
     spy.mockImplementationOnce((statements) => {
       t.sqlite.exec(
         "update instance_settings set invitation_policy = 'approval'"
@@ -248,10 +250,10 @@ describeSqlite('Nominations', () => {
     )
 
     const env = {
-      KV: { delete: jest.fn().mockResolvedValue(undefined) },
+      KV: { delete: vi.fn().mockResolvedValue(undefined) },
       REALTIME: {
-        get: () => ({ disconnectUser: jest.fn().mockResolvedValue(undefined) }),
-        idFromName: jest.fn(),
+        get: () => ({ disconnectUser: vi.fn().mockResolvedValue(undefined) }),
+        idFromName: vi.fn(),
       },
     } as unknown as Parameters<typeof deactivateUser>[1]
     await t.run(() => deactivateUser(t.db, env, 'nominator'))
@@ -271,16 +273,16 @@ describeSqlite('Nominations', () => {
   })
 
   it('releases the delivery hold of an approval that could not be read back', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     const t = setup()
     const nomination = await createNomination(
       t.db,
       'nominator',
       'new@example.test'
     )
-    jest
-      .spyOn(t.db, 'oneOrNone')
-      .mockRejectedValueOnce(new Error('D1 is unavailable'))
+    vi.spyOn(t.db, 'oneOrNone').mockRejectedValueOnce(
+      new Error('D1 is unavailable')
+    )
     await expect(
       approveNomination(t.db, nomination.id, 'admin', crypto.randomUUID())
     ).rejects.toThrow('D1 is unavailable')
@@ -290,6 +292,6 @@ describeSqlite('Nominations', () => {
          where email = 'new@example.test'`
       )
     ).toEqual([{ delivery_attempt_token: null }])
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
   })
 })

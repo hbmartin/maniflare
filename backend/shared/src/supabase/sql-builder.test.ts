@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { from, limit, renderSql, select } from './sql-builder'
 
 describe('renderSql limits', () => {

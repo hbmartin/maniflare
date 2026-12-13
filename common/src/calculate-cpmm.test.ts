@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest'
 import { mapValues, sum } from 'lodash'
 import {
   addCpmmLiquidity,
@@ -903,7 +904,7 @@ describe('cpmm-multi-2 lossless liquidity add (addCpmmMultiLiquidityAnswersSumTo
 
   // GP17 — the whole-market add follows the √variance CREATION shape (not a flat equal-split):
   // it MERGES a Δ-ante √variance creation computed at the current probs, then re-prices each p.
-  // proofs/liquidity_add_split.py is the reference; these lock the key consequences in jest.
+  // proofs/liquidity_add_split.py is the reference; these lock the key consequences in the unit tests.
   it('GP17: concentrates added depth in uncertain answers (NOT a flat equal-split)', () => {
     // Skewed 4-answer market at q = [.55,.25,.12,.08], created on the √variance manifold, then a
     // whole-market add. The added geometric depth Δk should be far from flat (uncertain answers get

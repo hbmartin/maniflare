@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { createMarketProps } from './market-types'
 
 describe('createMarketProps poll Never override', () => {

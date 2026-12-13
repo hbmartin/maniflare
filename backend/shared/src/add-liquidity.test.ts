@@ -1,21 +1,23 @@
-jest.mock('api/helpers/rate-limit', () => ({
+import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest'
+
+vi.mock('api/helpers/rate-limit', () => ({
   onlyUsersWhoCanPerformAction: (_: string, fn: unknown) => fn,
 }))
-jest.mock('api/on-update-liquidity-provision', () => ({
-  onCreateLiquidityProvision: jest.fn(),
+vi.mock('api/on-update-liquidity-provision', () => ({
+  onCreateLiquidityProvision: vi.fn(),
 }))
-jest.mock('shared/supabase/init', () => ({
-  ...jest.requireActual('shared/supabase/init'),
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('shared/supabase/init', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/supabase/init')>()),
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('shared/websockets/helpers', () => ({
-  ...jest.requireActual('shared/websockets/helpers'),
-  broadcastUpdatedAnswers: jest.fn(),
-  broadcastUpdatedContract: jest.fn(),
+vi.mock('shared/websockets/helpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/websockets/helpers')>()),
+  broadcastUpdatedAnswers: vi.fn(),
+  broadcastUpdatedContract: vi.fn(),
 }))
 
 import { addContractLiquidity } from 'api/add-liquidity'
-import * as contractFlags from 'common/contract'
+import type { ContractFlags } from 'shared/test/contract-flags'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { sqliteAvailable, testDatabase, TestDatabase } from 'shared/test/d1'
 import {
@@ -38,10 +40,13 @@ const describeSqlite = sqliteAvailable ? describe : describe.skip
 // Whether whole-market liquidity is recorded with its answers, and whether
 // adds are recorded as their provider's own pending liquidity. Set for each
 // case, so the cases hold whichever way the constants are committed.
-const flags = contractFlags as {
-  INDEPENDENT_LIQUIDITY_EARMARK_ENABLED: boolean
-  LP_UNITS_ENABLED: boolean
-}
+const flags = vi.hoisted(() => ({} as ContractFlags))
+vi.mock('common/contract', async (importOriginal) =>
+  (await import('shared/test/contract-flags')).settableFlags(
+    await importOriginal(),
+    flags
+  )
+)
 const committedEarmark = flags.INDEPENDENT_LIQUIDITY_EARMARK_ENABLED
 const committedUnits = flags.LP_UNITS_ENABLED
 const setEarmark = (on: boolean) => {
@@ -58,11 +63,11 @@ afterAll(() => {
 let t: TestDatabase
 const fresh = () => {
   t = testDatabase()
-  jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+  vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
   seedUser(t, 'whale', 1000)
 }
 beforeEach(() => {
-  jest.clearAllMocks()
+  vi.clearAllMocks()
   setEarmark(true)
   setUnits(false)
   if (sqliteAvailable) fresh()

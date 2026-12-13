@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest'
 import { sumBy } from 'lodash'
 import { Answer, answerP } from './answer'
 import { getAnswerProbability } from './calculate'

@@ -1,6 +1,8 @@
-jest.mock('shared/supabase/users', () => ({
-  ...jest.requireActual('shared/supabase/users'),
-  broadcastUserUpdates: jest.fn(),
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
+vi.mock('shared/supabase/users', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/supabase/users')>()),
+  broadcastUserUpdates: vi.fn(),
 }))
 
 import { broadcastUserUpdates } from 'shared/supabase/users'
@@ -23,7 +25,7 @@ const managram = (fromId: string, toId: string, amount: number): TxnData => ({
 describeSqlite('runTxns', () => {
   let t: TestDatabase
   beforeEach(() => {
-    jest.clearAllMocks()
+    vi.clearAllMocks()
     t = testDatabase()
     seedUser(t, 'ann', 100)
     seedUser(t, 'bob', 0)

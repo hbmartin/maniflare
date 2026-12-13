@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach } from 'vitest'
 import { readdirSync, readFileSync } from 'fs'
 import { join, resolve } from 'path'
 
@@ -11,7 +12,7 @@ type SqliteDb = {
     get(...params: unknown[]): Record<string, unknown> | undefined
   }
 }
-// Through getBuiltinModule because Jest 29's resolver predates node:sqlite.
+// Looked up rather than imported, so a Node without node:sqlite skips these.
 const sqliteModule = (
   process as unknown as {
     getBuiltinModule?: (

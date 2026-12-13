@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest'
 import type { JSONContent } from '@tiptap/core'
 
 import { sanitizeRichText } from './rich-text-sanitize'

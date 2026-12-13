@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+
 import {
   FieldVal,
   MAX_STATEMENT_BYTES,
@@ -13,7 +15,7 @@ type SqliteDb = {
   exec(sql: string): void
   prepare(sql: string): { all(): Record<string, any>[] }
 }
-// Through getBuiltinModule because Jest 29's resolver predates node:sqlite.
+// Looked up rather than imported, so a Node without node:sqlite skips these.
 const sqliteModule = (
   process as unknown as {
     getBuiltinModule?: (

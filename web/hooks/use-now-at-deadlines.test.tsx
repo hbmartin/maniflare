@@ -1,6 +1,5 @@
-import 'web/lib/util/test-dom'
+import { afterEach, beforeEach, vi, test } from 'vitest'
 import assert from 'node:assert/strict'
-import { afterEach, beforeEach, mock, test } from 'node:test'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { useNowAtDeadlines } from 'web/hooks/use-now-at-deadlines'
@@ -10,12 +9,15 @@ const DAY = 24 * 60 * 60 * 1000
 
 let roots: Root[] = []
 beforeEach(() => {
-  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: START })
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'Date'],
+    now: START,
+  })
 })
 afterEach(() => {
   act(() => roots.forEach((root) => root.unmount()))
   roots = []
-  mock.timers.reset()
+  vi.useRealTimers()
 })
 
 function Probe(props: { deadlines: readonly number[]; renders: number[] }) {
@@ -31,7 +33,7 @@ function mount(deadlines: readonly number[]) {
   return renders
 }
 
-const tick = (ms: number) => act(() => mock.timers.tick(ms))
+const tick = (ms: number) => act(() => vi.advanceTimersByTime(ms))
 
 test('renders again as each deadline passes, and not before', () => {
   const renders = mount([START + 500, START + 2000])

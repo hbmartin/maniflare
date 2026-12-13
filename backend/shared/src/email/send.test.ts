@@ -1,3 +1,4 @@
+import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { serialize } from 'node:v8'
@@ -217,7 +218,7 @@ describe('deliverEmail', () => {
   })
 
   it('writes the email to the log when local log mode is selected', async () => {
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     try {
       const { env, sent } = fakeEnv({
         EMAIL_DELIVERY: 'log',
@@ -243,7 +244,7 @@ describe('deliverEmail', () => {
   it.each([{ EMAIL_FROM: undefined }, { EMAIL_FROM: '  ' }])(
     'writes the email to the log, with a warning, given %j',
     async (overrides) => {
-      const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {})
       try {
         const { env, sent } = fakeEnv(overrides)
         await deliverEmail(env, job())
@@ -260,7 +261,7 @@ describe('deliverEmail', () => {
   )
 
   it('fails without the EMAIL binding and keeps the message out of logs', async () => {
-    const log = jest.spyOn(console, 'log').mockImplementation(() => {})
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     try {
       const { env, sent } = fakeEnv({
         EMAIL: undefined,
@@ -310,7 +311,7 @@ describe('queueEmails', () => {
   })
 
   it('leaves out a job too big for one message', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       const huge = job({
         to: 'huge@example.test',
@@ -368,10 +369,10 @@ describeSqlite('handleEmailBatch', () => {
       Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
     )
 
-  const withQueue = (send: jest.Mock, publish: jest.Mock) =>
+  const withQueue = (send: Mock, publish: Mock) =>
     fakeEnv({
       EMAIL: { send },
-      EMAIL_QUEUE: { send: publish, sendBatch: jest.fn(), metrics: jest.fn() },
+      EMAIL_QUEUE: { send: publish, sendBatch: vi.fn(), metrics: vi.fn() },
     })
   const copyOf = (original: ReturnType<typeof message<EmailJob>>) => ({
     ...original.body,
@@ -392,11 +393,11 @@ describeSqlite('handleEmailBatch', () => {
       if (committed) await run()
       throw new Error('D1_ERROR: Network connection lost')
     }
-    const prepared = jest.spyOn(d1, 'prepare').mockImplementation((sql) => {
+    const prepared = vi.spyOn(d1, 'prepare').mockImplementation((sql) => {
       const statement = prepare(sql)
       return { ...statement, all: () => intercept([sql], statement.all) }
     })
-    const batched = jest.spyOn(d1, 'batch').mockImplementation((statements) =>
+    const batched = vi.spyOn(d1, 'batch').mockImplementation((statements) =>
       intercept(
         statements.map((s) => (s as unknown as { sql: string }).sql),
         () => batch(statements)
@@ -426,7 +427,7 @@ describeSqlite('handleEmailBatch', () => {
   })
 
   it('retries a queued email when the binding is missing', async () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
       const { env } = fakeEnv({ EMAIL: undefined })
       const queued = message(job(), 2)
@@ -466,8 +467,8 @@ describeSqlite('handleEmailBatch', () => {
     const messages = to.map((address) =>
       message(job({ to: address }), address === 'network@example.test' ? 2 : 1)
     )
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     let dropped: unknown[] = []
     try {
       await handle(
@@ -518,7 +519,7 @@ describeSqlite('handleEmailBatch', () => {
   it('drops a hung ordinary email rather than risk sending it twice, and goes on', async () => {
     let sending = () => {}
     const started = new Promise<void>((resolve) => (sending = resolve))
-    const send = jest
+    const send = vi
       .fn()
       .mockImplementationOnce(() => {
         sending()
@@ -528,8 +529,8 @@ describeSqlite('handleEmailBatch', () => {
     const { env } = fakeEnv({ EMAIL: { send } })
     const first = message(job(), 3)
     const second = message(job({ to: 'bo@example.test' }))
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
-    jest.useFakeTimers()
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.useFakeTimers()
     try {
       const run = handle(
         { messages: [first, second] } as never,
@@ -537,7 +538,7 @@ describeSqlite('handleEmailBatch', () => {
         Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
       )
       await started
-      jest.advanceTimersByTime(QUEUED_EMAIL_TIMEOUT_MS)
+      vi.advanceTimersByTime(QUEUED_EMAIL_TIMEOUT_MS)
       await run
       expect(first.acked).toBe(true)
       expect(first.retried).toBeUndefined()
@@ -548,18 +549,18 @@ describeSqlite('handleEmailBatch', () => {
       })
       expect(second.acked).toBe(true)
     } finally {
-      jest.useRealTimers()
+      vi.useRealTimers()
       error.mockRestore()
     }
   })
 
   it('claims only one copy when an ordinary cutoff publish settles late', async () => {
-    jest.useFakeTimers()
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    vi.useFakeTimers()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
       const original = message(job())
       let finishPublish = () => {}
-      const publish = jest.fn(
+      const publish = vi.fn(
         () =>
           new Promise<
             Awaited<ReturnType<NonNullable<Env['EMAIL_QUEUE']>['send']>>
@@ -570,13 +571,13 @@ describeSqlite('handleEmailBatch', () => {
               })
           })
       )
-      const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+      const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
       const { env } = fakeEnv({
         EMAIL: { send },
         EMAIL_QUEUE: {
           send: publish,
-          sendBatch: jest.fn(),
-          metrics: jest.fn(),
+          sendBatch: vi.fn(),
+          metrics: vi.fn(),
         },
       })
       const cutoff = handle(
@@ -584,7 +585,7 @@ describeSqlite('handleEmailBatch', () => {
         env,
         Date.now() + QUEUED_EMAIL_RESERVE_MS
       )
-      jest.advanceTimersByTime(30_000)
+      vi.advanceTimersByTime(30_000)
       await cutoff
       expect(original.retried).toEqual({ delaySeconds: 30 })
       finishPublish()
@@ -608,20 +609,20 @@ describeSqlite('handleEmailBatch', () => {
       expect(copy.retried).toEqual({
         delaySeconds: QUEUED_EMAIL_CLAIM_LEASE_MS / 1000,
       })
-      jest.setSystemTime(Date.now() + QUEUED_EMAIL_CLAIM_LEASE_MS)
+      vi.setSystemTime(Date.now() + QUEUED_EMAIL_CLAIM_LEASE_MS)
       await deliver(redeliver(copy))
       expect(copy.acked).toBe(true)
       expect(send).toHaveBeenCalledTimes(1)
     } finally {
       warn.mockRestore()
-      jest.useRealTimers()
+      vi.useRealTimers()
     }
   })
 
   it('keeps a confirmed refusal in cooldown across copies and expires old copies', async () => {
     const now = Date.now()
-    const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
       const original = message(job())
       const copiedBody = {
@@ -629,7 +630,7 @@ describeSqlite('handleEmailBatch', () => {
         deliveryId: original.id,
         firstQueuedAt: original.timestamp.getTime(),
       }
-      const send = jest
+      const send = vi
         .fn()
         .mockRejectedValueOnce(withCode('E_RATE_LIMIT_EXCEEDED'))
         .mockResolvedValue({ messageId: 'sent' })
@@ -666,10 +667,10 @@ describeSqlite('handleEmailBatch', () => {
     'takes back a claim whose reply was lost once its lease runs out (write committed: %s)',
     async (committed) => {
       const now = Date.now()
-      const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+        const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
         const { env } = fakeEnv({ EMAIL: { send } })
         loseD1Reply(/insert into queued_email_deliveries/, committed)
         const queued = message(job())
@@ -699,10 +700,10 @@ describeSqlite('handleEmailBatch', () => {
   it.each([true, false])(
     'hands an email whose send could not start to a copy that reopens its claim (write committed: %s)',
     async (committed) => {
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
-        const publish = jest.fn().mockResolvedValue(undefined)
+        const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
+        const publish = vi.fn().mockResolvedValue(undefined)
         const { env } = withQueue(send, publish)
         loseD1Reply(/set retry_at = null/, committed)
         const original = message(job())
@@ -733,10 +734,10 @@ describeSqlite('handleEmailBatch', () => {
     'repairs a start write without a recovery queue (write committed: %s)',
     async (committed) => {
       const now = Date.now()
-      const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
+        const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
         const { env } = fakeEnv({ EMAIL: { send } })
         loseD1Reply(/set retry_at = null/, committed)
         const queued = message(job())
@@ -764,16 +765,16 @@ describeSqlite('handleEmailBatch', () => {
     'recovers a lost cooldown (copy published: $published, write committed: $committed)',
     async ({ published, committed }) => {
       const now = Date.now()
-      const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const send = jest
+        const send = vi
           .fn()
           .mockRejectedValueOnce(withCode('E_RATE_LIMIT_EXCEEDED'))
           .mockResolvedValue({ messageId: 'sent' })
         const publish = published
-          ? jest.fn().mockResolvedValue(undefined)
-          : jest.fn().mockRejectedValue(new Error('queue unavailable'))
+          ? vi.fn().mockResolvedValue(undefined)
+          : vi.fn().mockRejectedValue(new Error('queue unavailable'))
         const { env } = withQueue(send, publish)
         loseD1Reply(/set retry_at = \d+ where id/, committed)
         const original = message(job())
@@ -811,20 +812,20 @@ describeSqlite('handleEmailBatch', () => {
     'carries the budget through repeated %s failures to a replayable dead letter',
     async (failure) => {
       const now = Date.now()
-      const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
         const startFailed = failure === 'start'
-        const send = jest
+        const send = vi
           .fn()
           .mockRejectedValue(withCode('E_RATE_LIMIT_EXCEEDED'))
-        const publish = jest.fn()
-        const deadLetter = jest.fn()
+        const publish = vi.fn()
+        const deadLetter = vi.fn()
         const { env } = withQueue(send, publish)
         env.EMAIL_DEAD_LETTERS = {
           send: deadLetter,
-          sendBatch: jest.fn(),
-          metrics: jest.fn(),
+          sendBatch: vi.fn(),
+          metrics: vi.fn(),
         }
         const restoreD1 = loseD1Reply(
           startFailed ? /set retry_at = null/ : /set retry_at = \d+ where id/,
@@ -881,21 +882,21 @@ describeSqlite('handleEmailBatch', () => {
     'retains the dead-letter record after a failed publish (claim repair also fails: %s)',
     async (repairFails) => {
       const now = Date.now()
-      const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
-      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
       try {
-        const send = jest
+        const send = vi
           .fn()
           .mockRejectedValue(withCode('E_RATE_LIMIT_EXCEEDED'))
-        const publish = jest.fn()
+        const publish = vi.fn()
         const publishError = new Error('Queue disabled (10252)')
-        const deadLetter = jest.fn().mockRejectedValueOnce(publishError)
+        const deadLetter = vi.fn().mockRejectedValueOnce(publishError)
         const { env } = withQueue(send, publish)
         env.EMAIL_DEAD_LETTERS = {
           send: deadLetter,
-          sendBatch: jest.fn(),
-          metrics: jest.fn(),
+          sendBatch: vi.fn(),
+          metrics: vi.fn(),
         }
         if (repairFails) {
           loseD1Reply(
@@ -976,13 +977,13 @@ describeSqlite('handleEmailBatch', () => {
     }
   )
 
-  const withDeadLetters = (send: jest.Mock, publish: jest.Mock) => {
+  const withDeadLetters = (send: Mock, publish: Mock) => {
     const { env } = withQueue(send, publish)
-    const deadLetter = jest.fn()
+    const deadLetter = vi.fn()
     env.EMAIL_DEAD_LETTERS = {
       send: deadLetter,
-      sendBatch: jest.fn(),
-      metrics: jest.fn(),
+      sendBatch: vi.fn(),
+      metrics: vi.fn(),
     }
     return { env, deadLetter }
   }
@@ -994,10 +995,10 @@ describeSqlite('handleEmailBatch', () => {
   ])(
     'settles a bare UUID claim with $previousAttempts previous attempts and settleOnly=$settleOnly',
     async ({ previousAttempts, settleOnly, deadLetters }) => {
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const send = jest.fn()
-        const { env, deadLetter } = withDeadLetters(send, jest.fn())
+        const send = vi.fn()
+        const { env, deadLetter } = withDeadLetters(send, vi.fn())
         const retry = message({ ...job(), previousAttempts, settleOnly }, 2)
         await db.db.none(
           `insert into queued_email_deliveries (id, claim_token, retry_at, expires_at)
@@ -1040,10 +1041,10 @@ describeSqlite('handleEmailBatch', () => {
   ])(
     'dead-letters a retry that finds a sealed claim it may have started (claim: $claim)',
     async ({ claim, deadLetters, logged }) => {
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const send = jest.fn()
-        const { env, deadLetter } = withDeadLetters(send, jest.fn())
+        const send = vi.fn()
+        const { env, deadLetter } = withDeadLetters(send, vi.fn())
         const retry = message(job(), 2)
         const token =
           claim === 'legacy'
@@ -1089,10 +1090,10 @@ describeSqlite('handleEmailBatch', () => {
   it.each(['legacy', 'modern'])(
     'drops a first tokenless replay of a sealed %s claim even with leftover source IDs',
     async (style) => {
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const send = jest.fn()
-        const { env, deadLetter } = withDeadLetters(send, jest.fn())
+        const send = vi.fn()
+        const { env, deadLetter } = withDeadLetters(send, vi.fn())
         const original = message(job())
         const claim = crypto.randomUUID()
         await db.db.none(
@@ -1136,10 +1137,10 @@ describeSqlite('handleEmailBatch', () => {
   ] as const)(
     'handles a sealed $claim claim found by a copy from before claim sources, with $previousAttempts previous attempts (handed back again: $handedBack)',
     async ({ previousAttempts, claim, handedBack, deadLetters }) => {
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const send = jest.fn()
-        const publish = jest.fn().mockResolvedValue(undefined)
+        const send = vi.fn()
+        const publish = vi.fn().mockResolvedValue(undefined)
         const { env, deadLetter } = withDeadLetters(send, publish)
         const original = message(job())
         const uuid = crypto.randomUUID()
@@ -1209,10 +1210,10 @@ describeSqlite('handleEmailBatch', () => {
   ] as const)(
     'handles a sealed claim from $owner after two ordinary cutoff handbacks',
     async ({ owner, deadLetters }) => {
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const send = jest.fn()
-        const publish = jest.fn().mockResolvedValue(undefined)
+        const send = vi.fn()
+        const publish = vi.fn().mockResolvedValue(undefined)
         const { env, deadLetter } = withDeadLetters(send, publish)
         const original = message(job(), 2)
         const handBack = (queued: typeof original) =>
@@ -1269,10 +1270,10 @@ describeSqlite('handleEmailBatch', () => {
   )
 
   it('keeps earlier claim sources when a final attempt waits for a live claim', async () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      const send = jest.fn()
-      const publish = jest.fn().mockResolvedValue(undefined)
+      const send = vi.fn()
+      const publish = vi.fn().mockResolvedValue(undefined)
       const { env, deadLetter } = withDeadLetters(send, publish)
       const original = message(job())
       const last = message<QueuedEmailJob>(
@@ -1322,10 +1323,10 @@ describeSqlite('handleEmailBatch', () => {
   })
 
   it('drops a stray settlement source when a final attempt waits for another delivery', async () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      const send = jest.fn()
-      const publish = jest.fn().mockResolvedValue(undefined)
+      const send = vi.fn()
+      const publish = vi.fn().mockResolvedValue(undefined)
       const { env } = withQueue(send, publish)
       const last = message<QueuedEmailJob>({
         ...job(),
@@ -1359,14 +1360,14 @@ describeSqlite('handleEmailBatch', () => {
   })
 
   it('replays a native dead letter with the delivery id and claim token from the repair log', async () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      const send = jest
+      const send = vi
         .fn()
         .mockRejectedValueOnce(withCode('E_RATE_LIMIT_EXCEEDED'))
         .mockResolvedValue({ messageId: 'sent' })
-      const { env, deadLetter } = withDeadLetters(send, jest.fn())
+      const { env, deadLetter } = withDeadLetters(send, vi.fn())
       deadLetter.mockRejectedValueOnce(new Error('Queue down'))
       const restoreD1 = loseD1Reply(
         /^update queued_email_deliveries set (retry_at = \d+|claim_token = .*retry_at)/,
@@ -1402,10 +1403,10 @@ describeSqlite('handleEmailBatch', () => {
   })
 
   it('acknowledges a settlement check when another delivery started the send', async () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
-      const publish = jest.fn()
+      const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
+      const publish = vi.fn()
       const { env, deadLetter } = withDeadLetters(send, publish)
       const original = message(job())
       await deliverOne(original, env)
@@ -1429,10 +1430,10 @@ describeSqlite('handleEmailBatch', () => {
   })
 
   it('waits out a D1 outage before dead-lettering a settlement check', async () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      const send = jest.fn()
-      const { env, deadLetter } = withDeadLetters(send, jest.fn())
+      const send = vi.fn()
+      const { env, deadLetter } = withDeadLetters(send, vi.fn())
       loseD1Reply(/^select retry_at, claim_token from/, false, 2)
       const late = message<QueuedEmailJob>({
         ...job(),
@@ -1466,10 +1467,10 @@ describeSqlite('handleEmailBatch', () => {
   })
 
   it('drops an over-budget copy from before settleOnly once another delivery started it', async () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
-      const publish = jest.fn()
+      const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
+      const publish = vi.fn()
       const { env, deadLetter } = withDeadLetters(send, publish)
       const original = message(job())
       await deliverOne(original, env)
@@ -1496,11 +1497,11 @@ describeSqlite('handleEmailBatch', () => {
     'settles a held final attempt whose settlement copy could not be published (holder starts: %s)',
     async (holderStarts) => {
       const now = Date.now()
-      const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const send = jest.fn()
-        const publish = jest.fn().mockRejectedValue(new Error('Queue down'))
+        const send = vi.fn()
+        const publish = vi.fn().mockRejectedValue(new Error('Queue down'))
         const { env, deadLetter } = withDeadLetters(send, publish)
         const last = message<QueuedEmailJob>(
           { ...job(), deliveryId: 'held', previousAttempts: 5 },
@@ -1544,11 +1545,11 @@ describeSqlite('handleEmailBatch', () => {
     'settles the final attempt after a hold (holder starts: $holderStarts, age: $ageMs ms)',
     async ({ holderStarts, ageMs }) => {
       const now = Date.now()
-      const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const send = jest.fn()
-        const publish = jest.fn()
+        const send = vi.fn()
+        const publish = vi.fn()
         const { env, deadLetter } = withDeadLetters(send, publish)
         const last = message({
           ...job(),
@@ -1603,11 +1604,11 @@ describeSqlite('handleEmailBatch', () => {
     'rechecks a successor claim before settling (hold persists through the retry limit: %s)',
     async (staysHeld) => {
       const now = Date.now()
-      const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const send = jest.fn()
-        const publish = jest.fn()
+        const send = vi.fn()
+        const publish = vi.fn()
         const { env, deadLetter } = withDeadLetters(send, publish)
         const settlement = message<QueuedEmailJob>({
           ...job(),
@@ -1652,14 +1653,14 @@ describeSqlite('handleEmailBatch', () => {
 
   it('keeps a replayed claim past the original cleanup deadline', async () => {
     const now = Date.now()
-    const clock = jest.spyOn(Date, 'now').mockReturnValue(now)
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      const send = jest
+      const send = vi
         .fn()
         .mockRejectedValueOnce(withCode('E_RATE_LIMIT_EXCEEDED'))
         .mockResolvedValue({ messageId: 'sent' })
-      const { env, deadLetter } = withDeadLetters(send, jest.fn())
+      const { env, deadLetter } = withDeadLetters(send, vi.fn())
       const original = message({ ...job(), firstQueuedAt: now }, 11)
       await deliverOne(original, env)
       expect(deadLetter).toHaveBeenCalledTimes(1)
@@ -1689,10 +1690,10 @@ describeSqlite('handleEmailBatch', () => {
   })
 
   it('logs an exhausted email when no dead-letter queue is bound', async () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      const { env } = withQueue(jest.fn(), jest.fn())
+      const { env } = withQueue(vi.fn(), vi.fn())
       const late = message({ ...job(), previousAttempts: 11 })
       await deliverOne(late, env)
       expect(late.acked).toBe(false)
@@ -1710,11 +1711,11 @@ describeSqlite('handleEmailBatch', () => {
   })
 
   it('keeps a native retry when publication and claim repair both fail', async () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      const send = jest.fn()
-      const publish = jest.fn().mockRejectedValue(new Error('Queue down'))
+      const send = vi.fn()
+      const publish = vi.fn().mockRejectedValue(new Error('Queue down'))
       const { env } = withQueue(send, publish)
       loseD1Reply(
         /^update queued_email_deliveries set (retry_at = null|claim_token = .*retry_at)/,
@@ -1743,9 +1744,9 @@ describeSqlite('handleEmailBatch', () => {
   ])(
     'backs off attempt %i to claim an email from D1 by %i seconds',
     async (attempts, delaySeconds) => {
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const send = jest.fn()
+        const send = vi.fn()
         const { env } = fakeEnv({ EMAIL: { send } })
         loseD1Reply(/insert into queued_email_deliveries/, false)
         const queued = message(job(), attempts)
@@ -1763,8 +1764,8 @@ describeSqlite('handleEmailBatch', () => {
     async (publishSucceeds) => {
       const start = Date.now()
       const deadlineAt = start + QUEUE_CONSUMER_WALL_TIME_MS
-      const clock = jest.spyOn(Date, 'now').mockReturnValue(start)
-      const send = jest.fn(async () => {
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(start)
+      const send = vi.fn(async () => {
         clock.mockReturnValue(deadlineAt - 60_000)
         return { messageId: 'x' }
       })
@@ -1773,19 +1774,19 @@ describeSqlite('handleEmailBatch', () => {
         { error: new Error('Queue disabled (10252)'), code: 10252 },
       ]
       const publish = publishSucceeds
-        ? jest.fn().mockResolvedValue(undefined)
-        : jest
+        ? vi.fn().mockResolvedValue(undefined)
+        : vi
             .fn()
             .mockRejectedValueOnce(rejectedPublishes[0].error)
             .mockRejectedValueOnce(rejectedPublishes[1].error)
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
         const { env } = fakeEnv({
           EMAIL: { send },
           EMAIL_QUEUE: {
             send: publish,
-            sendBatch: jest.fn(),
-            metrics: jest.fn(),
+            sendBatch: vi.fn(),
+            metrics: vi.fn(),
           },
         })
         const ordinary = message(job())
@@ -1858,11 +1859,11 @@ describeSqlite('handleEmailBatch', () => {
     'settles on the last native delivery with 70 seconds left (settlement comes first: %s)',
     async (settlementFirst) => {
       const start = Date.now()
-      const clock = jest.spyOn(Date, 'now').mockReturnValue(start)
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(start)
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const send = jest.fn()
-        const publish = jest.fn().mockResolvedValue(undefined)
+        const send = vi.fn()
+        const publish = vi.fn().mockResolvedValue(undefined)
         const { env, deadLetter } = withDeadLetters(send, publish)
         await db.db.none(
           `insert into queued_email_deliveries (id, claim_token, retry_at, expires_at)
@@ -1903,11 +1904,11 @@ describeSqlite('handleEmailBatch', () => {
 
   it('hands back settlements only when their last native delivery cannot fit', async () => {
     const start = Date.now()
-    const clock = jest.spyOn(Date, 'now').mockReturnValue(start)
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      const send = jest.fn()
-      const publish = jest.fn().mockResolvedValue(undefined)
+      const send = vi.fn()
+      const publish = vi.fn().mockResolvedValue(undefined)
       const { env, deadLetter } = withDeadLetters(send, publish)
       const settlement = (deliveryId: string, attempts: number) =>
         message<QueuedEmailJob>(
@@ -1965,10 +1966,10 @@ describeSqlite('handleEmailBatch', () => {
     'settles a $owner claim after $handoffs last-delivery handoff(s), with $priorAttempts prior attempts',
     async ({ owner, priorAttempts, handoffs, deadLetters }) => {
       const start = Date.now()
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const send = jest.fn()
-        const publish = jest.fn().mockResolvedValue(undefined)
+        const send = vi.fn()
+        const publish = vi.fn().mockResolvedValue(undefined)
         const { env, deadLetter } = withDeadLetters(send, publish)
         const original = message<QueuedEmailJob>(
           { ...job(), firstQueuedAt: start, previousAttempts: priorAttempts },
@@ -2036,10 +2037,10 @@ describeSqlite('handleEmailBatch', () => {
   ])(
     'keeps preexisting settlement ownership through cutoff ($modern, $mayOwnLegacyClaim)',
     async ({ modern, mayOwnLegacyClaim, deadLetters }) => {
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const send = jest.fn()
-        const publish = jest.fn().mockResolvedValue(undefined)
+        const send = vi.fn()
+        const publish = vi.fn().mockResolvedValue(undefined)
         const { env, deadLetter } = withDeadLetters(send, publish)
         const original = message(job())
         const legacySettlement = message<QueuedEmailJob>(
@@ -2082,10 +2083,10 @@ describeSqlite('handleEmailBatch', () => {
   )
 
   it('falls back to native retry when the final settlement handoff fails', async () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      const send = jest.fn()
-      const publish = jest.fn().mockRejectedValue(new Error('Queue down'))
+      const send = vi.fn()
+      const publish = vi.fn().mockRejectedValue(new Error('Queue down'))
       const { env, deadLetter } = withDeadLetters(send, publish)
       const original = message(
         { ...job(), previousAttempts: 5 },
@@ -2106,11 +2107,11 @@ describeSqlite('handleEmailBatch', () => {
     'hands back sends before a slow settlement (settlement comes first: %s)',
     async (settlementFirst) => {
       const start = Date.now()
-      const clock = jest.spyOn(Date, 'now').mockReturnValue(start)
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(start)
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const send = jest.fn()
-        const publish = jest.fn().mockResolvedValue(undefined)
+        const send = vi.fn()
+        const publish = vi.fn().mockResolvedValue(undefined)
         const { env, deadLetter } = withDeadLetters(send, publish)
         // A slow dead-letter publish takes most of what's left.
         deadLetter.mockImplementation(async () => {
@@ -2154,13 +2155,13 @@ describeSqlite('handleEmailBatch', () => {
   )
 
   it('starts settlement while a handback is in flight and waits for its result', async () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     let finishHandoff = () => {}
     const handoff = new Promise<void>((resolve) => {
       finishHandoff = resolve
     })
-    const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
-    const publish = jest.fn().mockReturnValue(handoff)
+    const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
+    const publish = vi.fn().mockReturnValue(handoff)
     const { env, deadLetter } = withDeadLetters(send, publish)
     const digest = message({ digestId: 'deferred-digest' })
     const ordinary = message(job())
@@ -2199,7 +2200,7 @@ describeSqlite('handleEmailBatch', () => {
   // Runs `before` as each requeued-digest timestamp write reaches D1.
   const onDigestStamp = (before: () => void | Promise<void>) => {
     const prepare = db.d1.prepare.bind(db.d1)
-    return jest.spyOn(db.d1, 'prepare').mockImplementation((sql) => {
+    return vi.spyOn(db.d1, 'prepare').mockImplementation((sql) => {
       const statement = prepare(sql)
       if (!sql.includes('set queue_published_at = max')) return statement
       return {
@@ -2215,9 +2216,9 @@ describeSqlite('handleEmailBatch', () => {
   const nextTurn = () => new Promise<void>((resolve) => setImmediate(resolve))
 
   it('records a handed-back digest without holding up settlement', async () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
-    const send = jest.fn()
-    const publish = jest.fn().mockResolvedValue(undefined)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const send = vi.fn()
+    const publish = vi.fn().mockResolvedValue(undefined)
     const { env, deadLetter } = withDeadLetters(send, publish)
     const digest = message({ digestId: 'deferred-digest' })
     const settles = message({
@@ -2228,7 +2229,7 @@ describeSqlite('handleEmailBatch', () => {
     const stampHeld = new Promise<void>((resolve) => {
       finishStamp = resolve
     })
-    const stamp = jest.fn(() => stampHeld)
+    const stamp = vi.fn(() => stampHeld)
     const slowDb = onDigestStamp(stamp)
     let finished = false
     const handling = handle(
@@ -2261,16 +2262,16 @@ describeSqlite('handleEmailBatch', () => {
   it('records a handed-back digest even when a later send runs to the deadline', async () => {
     const start = Date.now()
     const deadlineAt = start + 285_000
-    const clock = jest.spyOn(Date, 'now').mockReturnValue(start)
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start)
     const stampedAt: number[] = []
     const stamps = onDigestStamp(() => void stampedAt.push(Date.now()))
-    const send = jest.fn(async () => {
+    const send = vi.fn(async () => {
       // Let the handback land, then take up the rest of the invocation.
       await nextTurn()
       clock.mockReturnValue(deadlineAt - 4_000)
       return { messageId: 'sent' }
     })
-    const publish = jest.fn().mockResolvedValue(undefined)
+    const publish = vi.fn().mockResolvedValue(undefined)
     const { env } = withQueue(send, publish)
     const digest = message({ digestId: 'deferred-digest' })
     const ordinary = message(job())
@@ -2289,11 +2290,11 @@ describeSqlite('handleEmailBatch', () => {
   it('waits for every handback before failing the batch', async () => {
     const start = Date.now()
     const deadlineAt = start + 285_000
-    const clock = jest.spyOn(Date, 'now').mockReturnValue(start)
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(start)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     let finishPublish = () => {}
-    const publish = jest
+    const publish = vi
       .fn()
       .mockResolvedValueOnce(undefined)
       .mockReturnValueOnce(
@@ -2301,7 +2302,7 @@ describeSqlite('handleEmailBatch', () => {
           finishPublish = resolve
         })
       )
-    const send = jest.fn(async () => {
+    const send = vi.fn(async () => {
       // Leave too little time for the next email, so it's handed back too.
       clock.mockReturnValue(deadlineAt - 100_000)
       return { messageId: 'sent' }
@@ -2352,10 +2353,10 @@ describeSqlite('handleEmailBatch', () => {
   })
 
   it('preserves malformed bodies for inspection while valid jobs continue', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
-      const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
-      const { env, deadLetter } = withDeadLetters(send, jest.fn())
+      const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
+      const { env, deadLetter } = withDeadLetters(send, vi.fn())
       const text = 'to: ann@example.test'
       const bytes = Uint8Array.of(0, 255)
       const shared = { diagnostic: 'shared' }
@@ -2468,10 +2469,10 @@ describeSqlite('handleEmailBatch', () => {
   ])(
     'tries $alternate after a mocked $first size rejection',
     async ({ body, first, alternate }) => {
-      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
+        const { env, deadLetter } = withDeadLetters(vi.fn(), vi.fn())
         const malformed = message(body)
         deadLetter
           .mockRejectedValueOnce(sizeRejection)
@@ -2565,10 +2566,10 @@ describeSqlite('handleEmailBatch', () => {
   ])(
     'tries $sent near the limit with $metadataBytes metadata bytes',
     async ({ body, sent, metadataBytes, fits }) => {
-      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
+        const { env, deadLetter } = withDeadLetters(vi.fn(), vi.fn())
         const malformed = message(body)
         deadLetter.mockImplementation((payload, options) =>
           sendWithMetadata(payload, options, metadataBytes)
@@ -2604,10 +2605,10 @@ describeSqlite('handleEmailBatch', () => {
   ])(
     'uses a native retry when a $first size rejection leaves no encoding that could fit',
     async ({ body, first }) => {
-      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
+        const { env, deadLetter } = withDeadLetters(vi.fn(), vi.fn())
         const malformed = message(body)
         deadLetter.mockRejectedValue(sizeRejection)
 
@@ -2640,10 +2641,10 @@ describeSqlite('handleEmailBatch', () => {
   ])(
     'treats %j as a size rejection: %s',
     async (errorMessage, isSizeRejection, queueError) => {
-      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       try {
-        const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
+        const { env, deadLetter } = withDeadLetters(vi.fn(), vi.fn())
         const malformed = message('é'.repeat(64_000))
         deadLetter
           .mockRejectedValueOnce(new Error(errorMessage))
@@ -2672,10 +2673,10 @@ describeSqlite('handleEmailBatch', () => {
   )
 
   it('uses a native retry when both encodings are rejected', async () => {
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
-      const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
+      const { env, deadLetter } = withDeadLetters(vi.fn(), vi.fn())
       const malformed = message('é'.repeat(63_950))
       deadLetter.mockRejectedValue(sizeRejection)
 
@@ -2705,11 +2706,19 @@ describeSqlite('handleEmailBatch', () => {
   it.each([9_999, 10_000])(
     'enforces the alternate send budget with %i ms remaining',
     async (remainingMs) => {
-      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
-      jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      vi.useFakeTimers({
+        toFake: [
+          'setTimeout',
+          'clearTimeout',
+          'setInterval',
+          'clearInterval',
+          'Date',
+        ],
+      })
       try {
-        const { env, deadLetter } = withDeadLetters(jest.fn(), jest.fn())
+        const { env, deadLetter } = withDeadLetters(vi.fn(), vi.fn())
         const malformed = message('é'.repeat(63_950))
         const timeToRejection = QUEUE_PUBLISH_TIMEOUT_MS - remainingMs
         deadLetter
@@ -2726,20 +2735,20 @@ describeSqlite('handleEmailBatch', () => {
           env,
           Date.now() + QUEUE_CONSUMER_WALL_TIME_MS
         )
-        jest.advanceTimersByTime(timeToRejection)
+        vi.advanceTimersByTime(timeToRejection)
         await nextTurn()
         expect(deadLetter).toHaveBeenCalledTimes(remainingMs < 10_000 ? 1 : 2)
         if (remainingMs === 10_000) {
-          jest.advanceTimersByTime(remainingMs - 1)
+          vi.advanceTimersByTime(remainingMs - 1)
           await nextTurn()
           expect(malformed.retried).toBeUndefined()
-          jest.advanceTimersByTime(1)
+          vi.advanceTimersByTime(1)
         }
         await running
         expect(malformed.acked).toBe(false)
         expect(malformed.retried).toEqual({ delaySeconds: 30 })
       } finally {
-        jest.useRealTimers()
+        vi.useRealTimers()
         warn.mockRestore()
         error.mockRestore()
       }
@@ -2755,13 +2764,21 @@ describeSqlite('handleEmailBatch', () => {
   )(
     'uses a native retry for an unreadable $kind body when the dead-letter binding $mode',
     async ({ mode, body }) => {
-      const error = jest.spyOn(console, 'error').mockImplementation(() => {})
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
       if (mode === 'times out')
-        jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+        vi.useFakeTimers({
+          toFake: [
+            'setTimeout',
+            'clearTimeout',
+            'setInterval',
+            'clearInterval',
+            'Date',
+          ],
+        })
       try {
-        const send = jest.fn().mockResolvedValue({ messageId: 'sent' })
-        const { env, deadLetter } = withDeadLetters(send, jest.fn())
+        const send = vi.fn().mockResolvedValue({ messageId: 'sent' })
+        const { env, deadLetter } = withDeadLetters(send, vi.fn())
         if (mode === 'missing') env.EMAIL_DEAD_LETTERS = undefined
         if (mode === 'rejects')
           deadLetter.mockRejectedValue(new Error('Unavailable'))
@@ -2778,7 +2795,7 @@ describeSqlite('handleEmailBatch', () => {
           await nextTurn()
           expect(ordinary.acked).toBe(true)
           expect(malformed.retried).toBeUndefined()
-          jest.advanceTimersByTime(QUEUE_PUBLISH_TIMEOUT_MS)
+          vi.advanceTimersByTime(QUEUE_PUBLISH_TIMEOUT_MS)
         }
         await running
         expect(ordinary.acked).toBe(true)
@@ -2799,7 +2816,7 @@ describeSqlite('handleEmailBatch', () => {
           )
         }
       } finally {
-        if (mode === 'times out') jest.useRealTimers()
+        if (mode === 'times out') vi.useRealTimers()
         warn.mockRestore()
         error.mockRestore()
       }
