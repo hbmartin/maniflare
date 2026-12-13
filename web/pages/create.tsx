@@ -7,12 +7,9 @@ import {
 } from 'web/components/new-contract/new-contract-panel'
 import { Title } from 'web/components/widgets/title'
 import { useDefinedSearchParams } from 'web/hooks/use-defined-search-params'
-import { useRedirectIfSignedOut } from 'web/hooks/use-redirect-if-signed-out'
 import { useUser } from 'web/hooks/use-user'
 
 export default function Create() {
-  useRedirectIfSignedOut()
-
   const user = useUser()
   const { searchParams } = useDefinedSearchParams()
 

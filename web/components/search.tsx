@@ -1,4 +1,5 @@
 'use client'
+import { useEvent } from 'client-common/hooks/use-event'
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import clsx from 'clsx'
 import { Contract, isMultiCpmm } from 'common/contract'
@@ -562,24 +563,36 @@ function SearchContent(
     undefined,
     !!user && selectedFollowed
   )
-  const [followedCount, setFollowedCount] = useState<number>(0)
-  // Refresh the followed count when the page is visible
+  const followedMembership = useRef<
+    { userId: string; ids: string } | undefined
+  >(undefined)
+  const refreshFollowedResults = useEvent(() => {
+    void refreshFollowedGroups()
+    if (props.useUrlParams) refreshBrowseResults()
+    else void refreshContracts()
+  })
+  const userId = user?.id
   useEffect(() => {
-    if (visible && selectedFollowed && user?.id) {
-      api('get-my-group-roles', {}).then((memberships) => {
-        setFollowedCount(memberships.length)
+    if (!visible || !selectedFollowed || !userId) return
+    let current = true
+    api('get-my-group-roles', {}, { cache: 'no-store' })
+      .then((memberships) => {
+        if (!current) return
+        const ids = JSON.stringify(
+          memberships.map(({ groupId }) => groupId).sort()
+        )
+        const previous = followedMembership.current
+        if (previous?.userId === userId && previous.ids === ids) return
+        followedMembership.current = { userId, ids }
+        refreshFollowedResults()
       })
+      .catch((error) => {
+        if (current) console.error('Could not load followed Topics', error)
+      })
+    return () => {
+      current = false
     }
-  }, [visible, selectedFollowed, user?.id])
-
-  // Refresh groups that they're following if the followed count changes
-  useEffect(() => {
-    if (visible && selectedFollowed) {
-      refreshFollowedGroups()
-      if (props.useUrlParams) refreshBrowseResults()
-      else refreshContracts()
-    }
-  }, [followedCount])
+  }, [visible, selectedFollowed, userId, refreshFollowedResults])
 
   const usersFollowedGroups = followedGroupsData?.lite
   const followedGroupsCount = followedGroupsData?.lite?.length ?? 0
@@ -948,35 +961,34 @@ function SearchContent(
             refreshing={refreshError}
           />
         )}
-        {!contracts ? (
-          searchError ? null : (
-            <LoadingContractResults />
-          )
-        ) : contracts.length === 0 ? (
-          emptyContractsState
-        ) : (
+        {contracts && contracts.length > 0 && (
+          <CombinedResults
+            contracts={contracts}
+            searchParams={searchParams}
+            onContractClick={onContractClick}
+            highlightContractIds={highlightContractIds}
+            answersByContractId={answersByContractId}
+            hideAvatars={hideAvatars}
+            hideActions={hideActions}
+            hasBets={hasBets}
+          />
+        )}
+        {shouldLoadMore && (
           <>
-            {contracts ? (
-              <CombinedResults
-                contracts={contracts}
-                searchParams={searchParams}
-                onContractClick={onContractClick}
-                highlightContractIds={highlightContractIds}
-                answersByContractId={answersByContractId}
-                hideAvatars={hideAvatars}
-                hideActions={hideActions}
-                hasBets={hasBets}
-              />
-            ) : null}
-            {!searchError && (
+            {contracts && (
               <LoadMoreUntilNotVisible loadMore={loadMoreContracts} />
             )}
-            {shouldLoadMore && <LoadingContractResults />}
-            {!shouldLoadMore && !searchError && (
-              <NoMoreResults params={searchParams} onChange={onChange} />
-            )}
+            <LoadingContractResults />
           </>
         )}
+        {!shouldLoadMore &&
+          !searchError &&
+          contracts &&
+          (contracts.length === 0 ? (
+            emptyContractsState
+          ) : (
+            <NoMoreResults params={searchParams} onChange={onChange} />
+          ))}
       </div>
     </Col>
   )

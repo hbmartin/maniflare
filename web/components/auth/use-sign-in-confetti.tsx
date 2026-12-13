@@ -33,9 +33,8 @@ export function useSignInConfetti() {
       // react-confetti throws when the browser won't give it a 2D canvas (an
       // extension that blocks canvas, Safari past its canvas memory): then
       // there is no confetti, and the form goes on.
-      <ErrorBoundary fallback={null}>
+      <ErrorBoundary key={burst.id} fallback={null}>
         <FullscreenConfetti
-          key={burst.id}
           width={burst.width}
           height={burst.height}
           numberOfPieces={120}

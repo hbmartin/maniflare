@@ -91,6 +91,27 @@ curl -s https://markets.example.com/api/health
 # {"ok":true,"version":{"id":"…","tag":"0123456789ab"}}
 ```
 
+## Rolling back after a D1 migration
+
+A [Worker version rollback](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
+keeps the current D1 schema and data. Compare the health endpoint's commit tag
+with the Cloudflare deployment history. Before rolling back, record the exact
+Worker version ID, its commit, and the local D1 checks that show it can serve
+the current schema.
+
+After migration `0026_drop_users_name.sql`, choose a version containing
+[PR #116](https://github.com/hbmartin/maniflare/pull/116) and verify onboarding,
+market holders search, and balance history against a local D1 database with
+0026 applied. If no deployed version qualifies, recover by publishing a
+compatible Worker from an approved PR through the normal deployment process.
+
+Before a future column drop or other incompatible schema change, release a
+compatibility Worker first. Test that exact version against both the current
+and proposed schemas using the affected reads and writes. Verify that it serves
+production and record its version ID and tag in the migration PR before
+merging. Migrations apply before the Worker upload, so that version must work
+through the migration even if the upload fails.
+
 ## Updating an instance without a sender
 
 An instance deployed before `EMAIL_FROM` was required keeps writing sign-in

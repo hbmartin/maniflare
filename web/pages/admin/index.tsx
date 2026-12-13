@@ -10,12 +10,10 @@ import ShortToggle from 'web/components/widgets/short-toggle'
 import { Title } from 'web/components/widgets/title'
 import { ModActionTag } from 'web/components/moderation/mod-action'
 import { useAdmin } from 'web/hooks/use-admin'
-import { useRedirectIfSignedOut } from 'web/hooks/use-redirect-if-signed-out'
 import { api } from 'web/lib/api/api'
 import { Card } from 'web/components/widgets/card'
 
 export default function AdminPage() {
-  useRedirectIfSignedOut()
   const isAdmin = useAdmin()
   const [manaStatus, setManaStatus] = useState(true)
   const [loanStatus, setLoanStatus] = useState(true)

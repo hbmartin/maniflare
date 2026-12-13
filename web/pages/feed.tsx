@@ -1,5 +1,4 @@
 import { Page } from 'web/components/layout/page'
-import { useRedirectIfSignedOut } from 'web/hooks/use-redirect-if-signed-out'
 import { useUser } from 'web/hooks/use-user'
 import { useSaveScroll } from 'web/hooks/use-save-scroll'
 import { Col } from 'web/components/layout/col'
@@ -8,7 +7,6 @@ import { DailyStats } from 'web/components/home/daily-stats'
 import { LoadingCards } from 'web/components/contract/feed-contract-card'
 
 export default function Explore() {
-  useRedirectIfSignedOut()
   const user = useUser()
   useSaveScroll('explore')
 

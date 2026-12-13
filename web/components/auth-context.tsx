@@ -1,5 +1,12 @@
 'use client'
-import { createContext, ReactNode, useEffect, useMemo, useState } from 'react'
+import {
+  createContext,
+  ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import toast from 'react-hot-toast'
 
 import { trackUserChanges } from 'client-common/hooks/use-websocket-user'
@@ -20,7 +27,7 @@ import { useStateCheckEquality } from 'web/hooks/use-state-check-equality'
 import { useWebsocketPrivateUser, useWebsocketUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 import { useRefreshAllClients } from 'web/hooks/use-refresh-all-clients'
-import { goToOnboarding } from 'web/lib/auth/client'
+import { goToOnboarding, leaveDeadSession } from 'web/lib/auth/client'
 import { CACHED_USER_KEY, setSignedInUserId } from 'web/lib/auth/signed-in-user'
 import { safeLocalStorage } from 'web/lib/util/local'
 import { Row } from './layout/row'
@@ -32,7 +39,7 @@ export type AuthUser =
   | undefined
   | null
   | {
-      user: User
+      user: User | undefined
       privateUser: PrivateUser | undefined
       authLoaded: boolean
       profileLoadFailed?: boolean
@@ -52,6 +59,7 @@ export function AuthProvider(props: {
   >(undefined)
   const [authLoaded, setAuthLoaded] = useState(!!serverUser)
   const [profileLoadFailed, setProfileLoadFailed] = useState(false)
+  const leavingRejectedSession = useRef(false)
   const user =
     serverUser === null || (serverUser && !authLoaded) ? serverUser : loadedUser
   const matchingPrivateUser =
@@ -61,18 +69,26 @@ export function AuthProvider(props: {
   // The context value. Kept while nothing in it changed, so a re-render here
   // (a websocket message, the tab coming back) doesn't re-render every
   // component that reads it, or re-write the cached User.
-  const authUser: AuthUser = useMemo(
-    () =>
-      !user
-        ? user
-        : {
-            user,
-            privateUser: matchingPrivateUser,
-            authLoaded: verified,
-            profileLoadFailed,
-          },
-    [user, matchingPrivateUser, verified, profileLoadFailed]
-  )
+  const authUser = useMemo<AuthUser>(() => {
+    if (user === null || (!user && !profileLoadFailed)) return user
+    return {
+      user,
+      privateUser: matchingPrivateUser,
+      authLoaded: verified,
+      profileLoadFailed,
+    }
+  }, [user, matchingPrivateUser, verified, profileLoadFailed])
+
+  useEffect(() => {
+    if (
+      user !== null ||
+      isAuthPage(window.location.pathname) ||
+      leavingRejectedSession.current
+    )
+      return
+    leavingRejectedSession.current = true
+    void leaveDeadSession()
+  }, [user])
 
   // Only a document that starts without a server profile reads the cache.
   useEffect(() => {
@@ -89,7 +105,7 @@ export function AuthProvider(props: {
   useEffect(() => {
     // Persist to local storage, to reduce login blink next time.
     // Note: Cap on localStorage size is ~5mb
-    if (authUser?.authLoaded && authUser.privateUser) {
+    if (authUser?.authLoaded && authUser.user && authUser.privateUser) {
       const { user, privateUser } = authUser
       safeLocalStorage?.setItem(
         CACHED_USER_KEY,
@@ -129,7 +145,7 @@ export function AuthProvider(props: {
     }
   }, [])
 
-  const uid = authUser ? authUser.user.id : authUser
+  const uid = authUser ? authUser.user?.id : authUser
   // Set while rendering, not in an effect: children's effects run before this
   // component's, and they read it. Setting the same id again changes nothing.
   if (typeof window !== 'undefined') setSignedInUserId(uid ?? undefined)
