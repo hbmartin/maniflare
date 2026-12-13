@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import { APIRealtimeClient } from 'common/api/websocket-client'
 import type { Filter, Sort } from 'web/components/search'
 import { isLiveBrowseView, useSearchResults } from './use-search-results'
 
@@ -216,14 +217,14 @@ test('a late refresh cannot replace results for a new filter', async () => {
   }
 })
 
-test('a refresh says whether it started, which it does not in a hidden tab', async () => {
+test('a refresh says whether it was accepted, which it is not in a hidden tab', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   let requests = 0
   vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
     requests++
     return Response.json(initialMarkets.slice(0, 5))
   })
-  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+  const setVisible = mockVisibility(false)
 
   const view = await mount('browse-refresh-hidden', (ms) =>
     vi.advanceTimersByTime(ms)
@@ -231,12 +232,13 @@ test('a refresh says whether it started, which it does not in a hidden tab', asy
   try {
     assert.equal(requests, 1)
     await view.click('refresh')
-    assert.equal(view.refreshStarted(), 'false')
+    assert.equal(view.refreshAccepted(), 'false')
     assert.equal(requests, 1)
 
-    hidden.mockReturnValue(false)
+    await act(async () => setVisible(true))
+    assert.equal(requests, 1)
     await view.click('refresh')
-    assert.equal(view.refreshStarted(), 'true')
+    assert.equal(view.refreshAccepted(), 'true')
     assert.equal(requests, 2)
   } finally {
     await view.close()
@@ -245,14 +247,137 @@ test('a refresh says whether it started, which it does not in a hidden tab', asy
   }
 })
 
+test('ranked Followed refreshes on return when pagination finishes in a hidden tab', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const setVisible = mockVisibility()
+  const updated = { id: 'newly-followed', createdTime: 2000 }
+  const requests: URLSearchParams[] = []
+  let finishMore: (() => void) | undefined
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const params = new URL(String(input), window.location.origin).searchParams
+    requests.push(params)
+    if (requests.length === 1) return Response.json(initialMarkets.slice(0, 40))
+    if (params.get('offset') === '40') {
+      await new Promise<void>((resolve) => (finishMore = resolve))
+      return Response.json(initialMarkets.slice(40))
+    }
+    return Response.json([updated])
+  })
+
+  const view = await mount(
+    'browse-followed-queued',
+    (ms) => vi.advanceTimersByTime(ms),
+    { s: 'score', tf: 'followed' }
+  )
+  try {
+    assert.equal(view.ids().length, 40)
+    await view.click('more')
+    assert.equal(requests.at(-1)?.get('offset'), '40')
+    await view.click('refresh')
+    assert.equal(view.refreshAccepted(), 'true')
+    assert.equal(requests.length, 2)
+
+    await act(async () => setVisible(false))
+    await act(async () => finishMore?.())
+    assert.equal(view.ids().length, 45)
+    assert.equal(requests.length, 2)
+
+    await act(async () => setVisible(true))
+    assert.equal(requests.length, 3)
+    assert.equal(requests.at(-1)?.get('offset'), '0')
+    assert.deepEqual(view.ids(), [updated.id])
+  } finally {
+    await view.close()
+  }
+})
+
+test('ranked Followed refreshes on return when the tab hides before the refresh effect', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const setVisible = mockVisibility()
+  let requests = 0
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json([
+      {
+        id: ++requests === 1 ? 'formerly-followed' : 'newly-followed',
+        createdTime: 1,
+      },
+    ])
+  )
+
+  const view = await mount(
+    'browse-followed-hidden-before-effect',
+    (ms) => vi.advanceTimersByTime(ms),
+    { s: 'score', tf: 'followed' }
+  )
+  try {
+    await view.click('refresh', () => setVisible(false))
+    assert.equal(view.refreshAccepted(), 'true')
+    assert.equal(requests, 1)
+    assert.deepEqual(view.ids(), ['formerly-followed'])
+
+    await act(async () => setVisible(true))
+    assert.equal(requests, 2)
+    assert.deepEqual(view.ids(), ['newly-followed'])
+  } finally {
+    await view.close()
+  }
+})
+
+test('New combines a pending refresh with its live refresh on return', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockResolvedValue(
+    undefined
+  )
+  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockResolvedValue(
+    undefined
+  )
+  const setVisible = mockVisibility()
+  const first = { id: 'first', createdTime: 1 }
+  const updated = { id: 'updated', createdTime: 2 }
+  let requests = 0
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+    Response.json(++requests === 1 ? [first] : [updated, first])
+  )
+
+  const view = await mount(
+    'browse-live-return',
+    (ms) => vi.advanceTimersByTime(ms),
+    { enableLiveRefresh: true }
+  )
+  try {
+    await view.click('refresh', () => setVisible(false))
+    assert.equal(requests, 1)
+
+    await act(async () => setVisible(true))
+    assert.equal(requests, 2)
+    assert.deepEqual(view.ids(), [updated.id, first.id])
+  } finally {
+    await view.close()
+  }
+})
+
+function mockVisibility(initiallyVisible = true) {
+  const hidden = vi
+    .spyOn(document, 'hidden', 'get')
+    .mockReturnValue(!initiallyVisible)
+  return (visible: boolean) => {
+    hidden.mockReturnValue(!visible)
+    document.dispatchEvent(new Event('visibilitychange'))
+  }
+}
+
 function Probe({
   persistPrefix,
   f,
   s,
+  tf,
+  enableLiveRefresh,
 }: {
   persistPrefix: string
   f: Filter
   s: Sort
+  tf: string
+  enableLiveRefresh?: boolean
 }) {
   const result = useSearchResults({
     persistPrefix,
@@ -262,12 +387,13 @@ function Probe({
       f,
       ct: 'ALL',
       t: undefined,
-      tf: '',
+      tf,
       gids: '',
       li: '',
       hb: '0',
     },
     isReady: true,
+    enableLiveRefresh,
     includeUsersAndTopics: false,
   })
   return (
@@ -278,7 +404,7 @@ function Probe({
       <button
         id="refresh"
         onClick={(event) => {
-          event.currentTarget.dataset.started = String(
+          event.currentTarget.dataset.accepted = String(
             result.refreshBrowseResults()
           )
         }}
@@ -300,14 +426,22 @@ function Probe({
 async function mount(
   persistPrefix: string,
   tick: (ms: number) => void,
-  options: { s?: Sort } = {}
+  options: { s?: Sort; tf?: string; enableLiveRefresh?: boolean } = {}
 ) {
-  const { s = 'newest' } = options
+  const { s = 'newest', tf = '', enableLiveRefresh } = options
   const container = document.createElement('div')
   const root = createRoot(container)
   const render = async (f: Filter) => {
     await act(async () =>
-      root.render(<Probe persistPrefix={persistPrefix} f={f} s={s} />)
+      root.render(
+        <Probe
+          persistPrefix={persistPrefix}
+          f={f}
+          s={s}
+          tf={tf}
+          enableLiveRefresh={enableLiveRefresh}
+        />
+      )
     )
     await act(async () => tick(50))
   }
@@ -318,15 +452,16 @@ async function mount(
       (container.querySelector('output')?.textContent || '')
         .split(',')
         .filter(Boolean),
-    refreshStarted: () =>
-      container.querySelector<HTMLButtonElement>('#refresh')?.dataset.started,
+    refreshAccepted: () =>
+      container.querySelector<HTMLButtonElement>('#refresh')?.dataset.accepted,
     hasRefreshError: () => !!container.querySelector('#retry'),
     shouldLoadMore: () =>
       container.querySelector('output')?.dataset.more === 'true',
-    click: (id: string) =>
-      act(async () =>
+    click: (id: string, afterClick?: () => void) =>
+      act(async () => {
         container.querySelector<HTMLButtonElement>('#' + id)?.click()
-      ),
+        afterClick?.()
+      }),
     close: () => act(() => root.unmount()),
   }
 }
