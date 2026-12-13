@@ -25,6 +25,9 @@ test('preserves auth destinations and Back in an older browser', async ({
   browser,
   baseURL,
 }) => {
+  // One long walk through sign-in, onboarding and history across several
+  // tabs: up to 1.5 minutes in CI, too close to the 2-minute default.
+  test.slow()
   const context = await browser.newContext({
     baseURL,
     viewport: { width: 390, height: 844 },

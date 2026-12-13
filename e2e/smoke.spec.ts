@@ -192,6 +192,13 @@ async function fillUntilEnabled(
   }).toPass({ timeout: 15_000 })
 }
 
+// One Invitation's row on /admin/invitations. Other specs leave theirs pending
+// too, such as the bootstrap Admin one of a test that stops at onboarding.
+const invitationRow = (page: Page, email: string) =>
+  page
+    .getByText(email, { exact: true })
+    .locator('xpath=ancestor::div[.//button][1]')
+
 async function signIn(page: Page, email: string, from = '/') {
   await page.goto(from)
   await expect(page).toHaveURL(/\/sign-in/)
@@ -251,6 +258,8 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   browser,
   request,
 }) => {
+  // The whole walk takes over a minute in CI, near the 2-minute default.
+  test.slow()
   // Any uncaught error in either page fails the test.
   const pageErrors: string[] = []
   let browserCount = 0
@@ -410,9 +419,10 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       'Invitation created. The email was written to Workers Logs.'
     )
   ).toBeVisible()
-  await operator.getByRole('button', { name: 'Re-send' }).click()
+  const memberInvitation = invitationRow(operator, MEMBER)
+  await memberInvitation.getByRole('button', { name: 'Re-send' }).click()
   await expect(
-    operator.getByText('Invitation email written to Workers Logs.')
+    memberInvitation.getByText('Invitation email written to Workers Logs.')
   ).toBeVisible()
 
   await test.step('the create page sits idle', async () => {
