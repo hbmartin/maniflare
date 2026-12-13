@@ -37,12 +37,12 @@ export const getMemberTopics = async (
 export const getGroupIdFromSlug = async (
   slug: string,
   pg: SupabaseDirectClient
-): Promise<string> => {
-  return await pg.one(
+): Promise<string | undefined> => {
+  const group = await pg.oneOrNone<{ id: string }>(
     `select id from groups where slug = $1`,
-    [slug],
-    (r) => r.id as string
+    [slug]
   )
+  return group?.id
 }
 
 export async function addUserToTopic(groupId: string, userId: string) {

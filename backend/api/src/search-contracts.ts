@@ -22,11 +22,7 @@ import {
   getSearchSort,
   SearchTypes,
 } from 'shared/supabase/search-contracts'
-import {
-  contractColumnsToSelectWithPrefix,
-  getPrivateUser,
-  log,
-} from 'shared/utils'
+import { contractColumnsToSelectWithPrefix, getPrivateUser } from 'shared/utils'
 import { z } from 'zod'
 import { APIError, type APIHandler } from './helpers/endpoint'
 
@@ -80,6 +76,12 @@ const search = async (
   }
 
   const isRecent = possibleTopicSlug === 'recent'
+  if (
+    props.beforeId !== undefined &&
+    (sort !== 'newest' || props.beforeTime === undefined || (isRecent && !term))
+  ) {
+    throw new APIError(400, 'beforeId requires beforeTime and newest order')
+  }
   const isFollowed = possibleTopicSlug === 'followed'
   const topicSlugForGroupIdLookup =
     possibleTopicSlug && !isRecent && !isFollowed
@@ -100,6 +102,9 @@ const search = async (
   if (isFollowed && userId && groupIds.length === 0) {
     return []
   }
+  if (topicSlugForGroupIdLookup && !groupId && groupIds.length === 0) {
+    return []
+  }
   const searchRoute = getMarketSearchRoute({
     filter,
     term,
@@ -110,12 +115,19 @@ const search = async (
     isRecent,
     userId,
   })
+  if (searchRoute === 'recent' && userId) {
+    return await pg.map(
+      recentContractsSQL,
+      [userId, limit, offset, limit * 10 + offset * 5],
+      convertContract
+    )
+  }
+
+  // Filter blocks before cutting a page so they can't displace eligible rows.
+  const privateUser = userId
+    ? (await getPrivateUser(userId, pg)) ?? undefined
+    : undefined
   if (searchRoute === 'basic') {
-    // Enforce blocked users/contracts/topics in the query itself — the
-    // client-side filter only patches holes in already-fetched pages.
-    const privateUser = userId
-      ? (await getPrivateUser(userId, pg)) ?? undefined
-      : undefined
     return await pg.map(
       basicSearchSQL({
         ...props,
@@ -125,14 +137,25 @@ const search = async (
       null,
       convertContract
     )
-  } else if (searchRoute === 'recent' && userId) {
-    return await pg.map(
-      recentContractsSQL,
-      [userId, limit, offset, limit * 10 + offset * 5],
-      convertContract
-    )
   } else {
-    const cleanTerm = term.replace(/[''"]/g, '')
+    const cleanTerm = term.replace(/['"]/g, '')
+    const searchArgs = {
+      ...props,
+      term: cleanTerm,
+      uid: userId,
+      groupId,
+      groupIds,
+      privateUser,
+    }
+    // The full-text tiers would all read the same rows without a term.
+    if (!cleanTerm) {
+      return await pg.map(
+        getSearchContractSQL(searchArgs),
+        null,
+        convertContract
+      )
+    }
+
     const searchTypes: SearchTypes[] = [
       'prefix',
       'without-stopwords',
@@ -144,21 +167,14 @@ const search = async (
     const multiQuery = searchTypes
       .map((searchType) =>
         getSearchContractSQL({
-          ...props,
+          ...searchArgs,
           ...getSearchQueryPagination(props),
-          term: cleanTerm,
-          uid: userId,
           searchType,
-          groupId,
-          groupIds,
         })
       )
       .join(';')
 
-    const results = await pg.multi(multiQuery).catch((e) => {
-      log.error(`Error executing search query for term: ${term}`, e)
-      return Array(searchTypes.length).fill([])
-    })
+    const results = await pg.multi(multiQuery)
 
     type Match = { data: Contract; searchType: SearchTypes }
     const matchesByType = Object.fromEntries(

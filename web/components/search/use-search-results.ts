@@ -1,0 +1,331 @@
+import { uniqBy } from 'lodash'
+import { useEffect, useRef, useState } from 'react'
+
+import { useEvent } from 'client-common/hooks/use-event'
+import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
+import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
+import {
+  FullMarketSearchResult,
+  MAX_MARKET_SEARCH_LIMIT,
+  MAX_MARKET_SEARCH_OFFSET,
+} from 'common/api/market-search-types'
+import { APIParams } from 'common/api/schema'
+import { FullUser } from 'common/api/user-types'
+import { LiteGroup } from 'common/group'
+import {
+  getLoadMoreRequestAction,
+  getSearchRequestDebounceMs,
+  shouldRetryStaleSearchRequest,
+} from 'common/search-request-coordination'
+import type {
+  SearchAdditionalFilter,
+  SearchParams,
+} from 'web/components/search'
+import { useDebouncedEffect } from 'web/hooks/use-debounced-effect'
+import { api, searchGroups } from 'web/lib/api/api'
+import { searchUsers } from 'web/lib/api/users'
+
+const CONTRACTS_PER_SEARCH_PAGE = 40
+const USERS_PER_PAGE = 100
+const TOPICS_PER_PAGE = 100
+
+type SearchState = {
+  key?: string
+  query?: string
+  contracts?: FullMarketSearchResult[]
+  users?: FullUser[]
+  topics?: LiteGroup[]
+  shouldLoadMore: boolean
+}
+
+const EMPTY_SEARCH: SearchState = { shouldLoadMore: true }
+
+type RequestKind = 'search' | 'more' | 'refresh'
+
+export function useSearchResults(props: {
+  persistPrefix: string
+  searchParams: SearchParams
+  includeUsersAndTopics: boolean
+  isReady: boolean
+  additionalFilter?: SearchAdditionalFilter
+  beforeRefreshCommit?: () => void
+}) {
+  const { persistPrefix, searchParams, isReady, additionalFilter } = props
+  const [state, setState] = usePersistentInMemoryState(
+    EMPTY_SEARCH,
+    `${persistPrefix}-contract-search`
+  )
+  const key = JSON.stringify([searchParams, additionalFilter?.creatorId])
+  const hasCurrentResults = state.key === key
+  const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState<{ key: string; kind: RequestKind }>()
+  const failure = failed?.key === key ? failed.kind : undefined
+  const [refreshRevision, setRefreshRevision] = useState(0)
+  const [refreshRequested, setRefreshRequested] = useState(0)
+  const refreshHandled = useRef(0)
+  const refreshQueued = useRef(false)
+  const active = useRef<AbortController | undefined>(undefined)
+  const generation = useRef(0)
+  const failedGeneration = useRef<number | undefined>(undefined)
+  const initialQuery = useRef<string | undefined>(undefined)
+  const completedInThisMount = useRef(false)
+
+  useEffect(
+    () => () => {
+      active.current?.abort()
+      active.current = undefined
+    },
+    []
+  )
+
+  const refreshBrowseResults = useEvent(() => {
+    if (!isReady || document.hidden) return
+    setRefreshRequested((count) => count + 1)
+  })
+
+  const querySearchResults = useEvent(
+    async (kind: RequestKind, withUsersAndTopics = kind === 'search') => {
+      if (!isReady) return true
+      if (kind === 'more') {
+        const action = getLoadMoreRequestAction(
+          active.current !== undefined,
+          !hasCurrentResults,
+          failedGeneration.current,
+          generation.current
+        )
+        if (action !== 'load') return action === 'wait'
+        if (!state.shouldLoadMore) return false
+      } else if (kind === 'refresh' && active.current) {
+        refreshQueued.current = true
+        return false
+      }
+
+      active.current?.abort()
+      const controller = new AbortController()
+      active.current = controller
+      const requestGeneration = generation.current
+      const includePeopleAndTopics =
+        withUsersAndTopics && props.includeUsersAndTopics
+      if (kind === 'search') failedGeneration.current = undefined
+      if (failure) setLoading(true)
+      const loadingTimer =
+        kind === 'search'
+          ? setTimeout(() => {
+              if (active.current === controller) setLoading(true)
+            }, 500)
+          : undefined
+
+      const {
+        q: term,
+        s: sort,
+        f: filter,
+        ct: contractType,
+        tf,
+        gids,
+        li,
+        hb,
+      } = searchParams
+      const previous = kind === 'more' ? state.contracts : undefined
+      const limit =
+        kind === 'refresh'
+          ? Math.max(CONTRACTS_PER_SEARCH_PAGE, state.contracts?.length ?? 0)
+          : CONTRACTS_PER_SEARCH_PAGE
+      try {
+        const [page, users, topics] = await Promise.all([
+          fetchMarketWindow(
+            {
+              term,
+              sort,
+              filter,
+              contractType,
+              topicSlug: tf || undefined,
+              creatorId: additionalFilter?.creatorId,
+              token: 'MANA',
+              gids,
+              liquidity: li ? parseInt(li) : undefined,
+              hasBets: hb,
+            },
+            previous,
+            limit,
+            controller.signal
+          ),
+          includePeopleAndTopics
+            ? searchUsers(term, USERS_PER_PAGE)
+            : undefined,
+          includePeopleAndTopics
+            ? searchGroups({ term, limit: TOPICS_PER_PAGE, type: 'lite' })
+            : undefined,
+        ])
+        if (active.current !== controller) {
+          return shouldRetryStaleSearchRequest(
+            kind !== 'more',
+            requestGeneration,
+            generation.current
+          )
+        }
+
+        if (
+          kind === 'refresh' &&
+          (page.contracts.length !== state.contracts?.length ||
+            page.contracts.some(
+              (contract, i) => contract.id !== state.contracts?.[i]?.id
+            ))
+        ) {
+          props.beforeRefreshCommit?.()
+          setRefreshRevision((revision) => revision + 1)
+        }
+        setState({
+          key,
+          query: term,
+          contracts: previous
+            ? [...previous, ...page.contracts]
+            : page.contracts,
+          users: includePeopleAndTopics
+            ? users
+            : hasCurrentResults
+            ? state.users
+            : undefined,
+          topics: includePeopleAndTopics
+            ? topics?.lite
+            : hasCurrentResults
+            ? state.topics
+            : undefined,
+          shouldLoadMore: page.shouldLoadMore,
+        })
+        completedInThisMount.current = true
+        setFailed(undefined)
+        return page.shouldLoadMore
+      } catch (error) {
+        if (active.current !== controller) {
+          return shouldRetryStaleSearchRequest(
+            kind !== 'more',
+            requestGeneration,
+            generation.current
+          )
+        }
+        if (kind === 'search') failedGeneration.current = requestGeneration
+        console.error('Error fetching search results:', error)
+        setFailed({ key, kind })
+        return false
+      } finally {
+        clearTimeout(loadingTimer)
+        if (active.current === controller) {
+          active.current = undefined
+          setLoading(false)
+          if (refreshQueued.current) {
+            refreshQueued.current = false
+            refreshBrowseResults()
+          }
+        }
+      }
+    }
+  )
+
+  const invalidate = useEvent(() => {
+    generation.current++
+    refreshQueued.current = false
+    refreshHandled.current = refreshRequested
+    active.current?.abort()
+    active.current = undefined
+    setLoading(false)
+  })
+  useSafeLayoutEffect(invalidate, [key, isReady, invalidate])
+
+  const runBrowseRefresh = useEvent(() => {
+    if (
+      !isReady ||
+      document.hidden ||
+      refreshHandled.current === refreshRequested
+    )
+      return
+    refreshHandled.current = refreshRequested
+    if (active.current) {
+      refreshQueued.current = true
+    } else if (hasCurrentResults) {
+      void querySearchResults('refresh')
+    } else if (failure === 'search') {
+      void querySearchResults('search')
+    }
+  })
+  useEffect(runBrowseRefresh, [refreshRequested, runBrowseRefresh])
+
+  const requestDebounceMs = getSearchRequestDebounceMs(
+    searchParams.q,
+    completedInThisMount.current ? state.query : undefined,
+    initialQuery.current ?? searchParams.q
+  )
+  useDebouncedEffect(
+    () => {
+      if (!isReady) return
+      initialQuery.current ??= searchParams.q
+      if (!hasCurrentResults) void querySearchResults('search')
+    },
+    requestDebounceMs,
+    [isReady, key]
+  )
+
+  const contracts =
+    hasCurrentResults && state.contracts
+      ? uniqBy(
+          state.contracts.filter(
+            (contract) =>
+              !additionalFilter?.excludeContractIds?.includes(contract.id) &&
+              !additionalFilter?.excludeGroupSlugs?.some((slug) =>
+                contract.groupSlugs?.includes(slug)
+              ) &&
+              !additionalFilter?.excludeUserIds?.includes(contract.creatorId)
+          ),
+          'id'
+        )
+      : undefined
+  const searchError = failure === 'search' || failure === 'more'
+  return {
+    contracts,
+    users: hasCurrentResults ? state.users : undefined,
+    topics: hasCurrentResults ? state.topics : undefined,
+    loading,
+    searchError,
+    refreshError: failure === 'refresh',
+    refreshRevision,
+    retrySearch: () => querySearchResults(failure ?? 'search'),
+    shouldLoadMore:
+      !searchError && (!hasCurrentResults || state.shouldLoadMore),
+    loadMoreContracts: () => querySearchResults('more'),
+    refreshContracts: () => querySearchResults('search', false),
+    refreshBrowseResults,
+  }
+}
+
+async function fetchMarketWindow(
+  params: APIParams<'search-markets-full'>,
+  previous: FullMarketSearchResult[] | undefined,
+  count: number,
+  signal: AbortSignal
+) {
+  const endpoint =
+    params.topicSlug === 'recent' ? 'recent-markets' : 'search-markets-full'
+  const useCursor =
+    params.sort === 'newest' && (endpoint !== 'recent-markets' || !!params.term)
+  const contracts: FullMarketSearchResult[] = []
+  let offset = previous?.length ?? 0
+  let last = previous?.at(-1)
+  let shouldLoadMore = useCursor || offset <= MAX_MARKET_SEARCH_OFFSET
+  while (shouldLoadMore && contracts.length < count) {
+    const limit = Math.min(MAX_MARKET_SEARCH_LIMIT, count - contracts.length)
+    const pagination =
+      useCursor && last
+        ? { offset: 0, beforeTime: last.createdTime, beforeId: last.id }
+        : { offset }
+    const page = await api(
+      endpoint,
+      { ...params, ...pagination, limit },
+      { signal }
+    )
+    contracts.push(...page)
+    offset += page.length
+    last = page.at(-1)
+    shouldLoadMore =
+      page.length === limit && (useCursor || offset <= MAX_MARKET_SEARCH_OFFSET)
+  }
+  return { contracts, shouldLoadMore }
+}

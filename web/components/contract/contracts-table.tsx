@@ -218,7 +218,7 @@ export function ContractRow(props: {
   )
 
   return (
-    <Col className=" w-full sm:mb-0.5">
+    <Col className=" w-full sm:mb-0.5" data-market-id={contract.id}>
       <Link
         href={contractPath(contract)}
         onClick={(e) => {

@@ -22,7 +22,7 @@ type SearchPagination = {
 }
 
 const getResultOffset = ({ offset, beforeTime }: SearchPagination) =>
-  beforeTime ? 0 : offset
+  beforeTime === undefined ? offset : 0
 
 // Each lookup must include the candidates that earlier pages consumed from
 // any match type. Applying the offset independently skips displaced matches.
@@ -101,7 +101,7 @@ export const getSearchResultPage = (
   const matches = uniqBy(matchesInRelevanceOrder, 'id')
   const order = (contracts: Contract[]) =>
     sortLikeSql(contracts, ordering, (contract) => contract)
-  // The newest-first cursor is the last result's createdTime. Relevance
+  // The newest-first cursor is the last result's createdTime and id. Relevance
   // cannot put an older ticker hit on this page ahead of newer title hits,
   // or the next cursor will skip those titles entirely.
   if (sort === 'newest') return order(matches).slice(offset, offset + limit)
