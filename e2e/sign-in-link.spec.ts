@@ -640,6 +640,7 @@ test('goes on as the same account and recovers from session changes', async ({
   const onboarding = '/onboarding?next=' + encodeURIComponent(next)
   const current = await browser.newContext({
     baseURL,
+    reducedMotion: 'reduce',
     extraHTTPHeaders: { 'cf-connecting-ip': '10.0.2.1' },
   })
   try {
@@ -787,6 +788,7 @@ test('goes on as the same account and recovers from session changes', async ({
       await test.step(name, async () => {
         const requester = await browser.newContext({
           baseURL,
+          reducedMotion: 'reduce',
           extraHTTPHeaders: { 'cf-connecting-ip': ip },
         })
         try {
