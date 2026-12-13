@@ -1114,11 +1114,15 @@ export const createVotedOnPollNotification = async (
   await bulkInsertNotifications(bulkNotifications, pg)
 }
 
-export const createPollClosedNotification = async (
+/**
+ * The notifications that a poll has closed, for its followers who get them.
+ * Only reads: the caller writes them in the batch that resolves the poll.
+ */
+export const buildPollClosedNotifications = async (
+  pg: SupabaseDirectClient,
   sourceText: string,
   sourceContract: Contract
 ) => {
-  const pg = createSupabaseDirectClient()
   const privateUsers = await pg.map(
     `select * from private_users where id in
            (select follow_id from contract_follows where contract_id = $1)`,
@@ -1155,7 +1159,7 @@ export const createPollClosedNotification = async (
     return removeUndefinedProps(notification)
   }
 
-  const sendNotificationsIfSettingsPermit = async (
+  const sendNotificationsIfSettingsPermit = (
     userId: string,
     reason: NotificationReason
   ) => {
@@ -1174,7 +1178,6 @@ export const createPollClosedNotification = async (
     }
   }
 
-  log('notifying followers')
   forEach(followerIds, (userId) => {
     sendNotificationsIfSettingsPermit(
       userId,
@@ -1183,7 +1186,7 @@ export const createPollClosedNotification = async (
         : 'poll_close_on_watched_markets'
     )
   })
-  await bulkInsertNotifications(bulkNotifications, pg)
+  return bulkNotifications
 }
 
 export const createMarketReviewedNotification = async (

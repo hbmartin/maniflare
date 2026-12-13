@@ -2485,6 +2485,18 @@ export const calculateCpmmMultiArbitrageSellYesEqually = (
     ),
     collectedFees
   )
+  // Every sold answer must pay the seller: a sale that costs them was
+  // mispriced, and a leg that pays exactly nothing would be booked as a
+  // resting order, dropping its pool change. Checked here so the sell panel
+  // refuses the same quotes the server does.
+  const unpaidLeg = newBetResults.find((leg) => {
+    const amount = sumBy(leg.takers, 'amount')
+    return !Number.isFinite(amount) || amount >= 0
+  })
+  if (unpaidLeg)
+    throw new MultiSellPricingError(
+      `The sale leg in ${unpaidLeg.answer.id} has no proceeds`
+    )
 
   // An answer sold in one round can be a complementary YES buy in the next.
   const oppositeAnswerIds = new Set(oppositeBuyResults.map((r) => r.answer.id))

@@ -14,7 +14,8 @@ import { isSummary } from 'common/contract-metric'
 import { isMultiCpmm } from 'common/contract'
 import { getCpmmMultiSellSharesInfo } from 'common/sell-bet'
 import * as crypto from 'crypto'
-import { groupBy, keyBy, mapValues, sumBy, uniq } from 'lodash'
+import { floatingGreater } from 'common/util/math'
+import { groupBy, keyBy, mapValues, pick, sumBy, uniq } from 'lodash'
 import { NO_OP_SQL } from 'shared/db/statements'
 import { getContractMetrics } from 'shared/helpers/user-contract-metrics'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
@@ -51,8 +52,10 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
       'Multi-sell is only supported on markets whose answers sum to one. Sell each answer individually instead.'
     )
 
-  const answersToSell = contract.answers.filter((a) => answerIds.includes(a.id))
-  if (answersToSell.length !== uniq(answerIds).length)
+  const answersRequested = contract.answers.filter((a) =>
+    answerIds.includes(a.id)
+  )
+  if (answersRequested.length !== uniq(answerIds).length)
     throw new APIError(400, 'Some of those answers are not in this market')
 
   // The whole book, not just the sold answers' orders: the sale buys YES in
@@ -75,7 +78,7 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
   const userBets = await pg.map(
     `select * from contract_bets
       where user_id = $1 and contract_id = $2 and answer_id in ($3:list)`,
-    [uid, contractId, answersToSell.map((a) => a.id)],
+    [uid, contractId, answersRequested.map((a) => a.id)],
     convertBet
   )
 
@@ -95,11 +98,19 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
   const sharesByAnswerId = mapValues(nonRedemptionBetsByAnswerId, (bets) =>
     sumBy(bets, (b) => b.shares)
   )
-  if (answersToSell.some((answer) => !(sharesByAnswerId[answer.id] > 0)))
-    throw new APIError(
-      400,
-      `You specified an answer to sell in which you have 0 shares.`
-    )
+  // Sells the answers with shares to sell and skips the rest. An earlier sale
+  // can leave rounding error behind, a holding of 1e-13 shares or so. A leg
+  // that sells only that much has proceeds of rounding noise, which can come
+  // out as zero or less, and the whole sale would be refused for it.
+  const answersToSell = answersRequested.filter((answer) =>
+    floatingGreater(sharesByAnswerId[answer.id] ?? 0, 0)
+  )
+  if (!answersToSell.length)
+    throw new APIError(400, 'You have no shares to sell in those answers.')
+  const betsToSellByAnswerId = pick(
+    nonRedemptionBetsByAnswerId,
+    answersToSell.map((a) => a.id)
+  )
 
   const unpriceable = () =>
     new APIError(
@@ -110,17 +121,11 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
   try {
     betResults = getCpmmMultiSellSharesInfo(
       contract,
-      nonRedemptionBetsByAnswerId,
+      betsToSellByAnswerId,
       unfilledBets,
       balancesByUserId,
       loanAmountByAnswerId
     )
-    if (
-      betResults.some(
-        ({ newBet }) => !Number.isFinite(newBet.amount) || newBet.amount >= 0
-      )
-    )
-      throw new MultiSellPricingError('A primary sale leg has no proceeds')
     assertMultiSellPools(contract.answers, poolsAfterResults(betResults))
   } catch (e) {
     if (e instanceof MultiSellPricingError) {

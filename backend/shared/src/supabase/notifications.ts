@@ -1,4 +1,5 @@
 import { Notification } from 'common/notification'
+import { onceCommitted } from 'shared/db/client'
 import { SupabaseDirectClient } from 'shared/supabase/init'
 import { bulkInsert } from 'shared/supabase/utils'
 import { broadcast } from 'shared/websockets/broadcast'
@@ -36,8 +37,13 @@ export const bulkInsertNotifications = async (
   )
   // Useful for admin notifs as broadcasting 100k notifications probably broke the site
   if (!skipBroadcast) {
-    notifications.forEach((notification) =>
-      broadcast(`user-notifications/${notification.userId}`, { notification })
+    // Inside a transaction, only once the rows have committed.
+    onceCommitted(pg, () =>
+      notifications.forEach((notification) =>
+        broadcast(`user-notifications/${notification.userId}`, {
+          notification,
+        })
+      )
     )
   }
 }

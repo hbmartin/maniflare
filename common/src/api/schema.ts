@@ -47,6 +47,7 @@ import type { LiquidityWithdrawalPreview } from 'common/liquidity-withdrawal'
 import { CandidateBet } from 'common/new-bet'
 import { PERIODS } from 'common/period'
 import {
+  DAILY_CHANGES_MAX_LIMIT,
   LivePortfolioMetrics,
   PortfolioMetrics,
 } from 'common/portfolio-metrics'
@@ -656,7 +657,7 @@ export const API = (_apiTypeCheck = {
     visibility: 'undocumented',
     props: z
       .object({
-        limit: z.coerce.number(),
+        limit: z.coerce.number().int().min(1).max(DAILY_CHANGES_MAX_LIMIT),
         userId: z.string(),
         balance: z.coerce.number(),
       })

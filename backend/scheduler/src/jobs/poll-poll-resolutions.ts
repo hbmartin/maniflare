@@ -1,7 +1,10 @@
 import { PollContract, PollType } from 'common/contract'
 import { PollOption } from 'common/poll-option'
-import { createPollClosedNotification } from 'shared/create-notification'
+import { buildPollClosedNotifications } from 'shared/create-notification'
+import { DbError } from 'shared/db/client'
 import { NOW_MS } from 'shared/db/sql'
+import { bulkInsertNotifications } from 'shared/supabase/notifications'
+import { log } from 'shared/utils'
 import { broadcastUpdatedContract } from 'shared/websockets/helpers'
 import {
   createSupabaseDirectClient,
@@ -22,7 +25,23 @@ export async function pollPollResolutions() {
        and resolution_time is null and coalesce(data ->> '$.isResolved', 0) = 0`
   )
 
-  await Promise.all(closedPolls.map((poll) => resolveClosedPoll(pg, poll)))
+  // Each poll commits on its own, so one that fails doesn't stop the rest.
+  // It stays unresolved and the next run tries it again.
+  const results = await Promise.allSettled(
+    closedPolls.map((poll) => resolveClosedPoll(pg, poll))
+  )
+  const failures = results.flatMap((result, i) =>
+    result.status === 'rejected'
+      ? [{ id: closedPolls[i].data.id, err: result.reason as unknown }]
+      : []
+  )
+  for (const { id, err } of failures)
+    log.error(`Couldn't resolve poll ${id}`, { err })
+  if (failures.length)
+    throw new AggregateError(
+      failures.map(({ err }) => err),
+      `${failures.length} of ${closedPolls.length} closed polls couldn't be resolved`
+    )
 }
 
 export async function resolveClosedPoll(
@@ -39,24 +58,40 @@ export async function resolveClosedPoll(
     resolutions: winnerIds,
     isResolved: true,
   }
-
-  // A vote and its count commit together. If either the tally or the deadline
-  // changed while we counted, the next run will read the new snapshot.
-  const resolved = await pg.oneOrNone<{ id: string }>(
-    `update contracts set data = json_patch(data, $4)
-     where id = $1 and outcome_type = 'POLL'
-       and close_time = $2 and close_time <= ${NOW_MS}
-       and unique_bettor_count = $3 and resolution_time is null
-       and coalesce(data ->> '$.isResolved', 0) = 0
-     returning id`,
-    [id, close_time, unique_bettor_count, update]
-  )
-  if (!resolved) return
-  broadcastUpdatedContract(visibility, { id, ...update })
-  await createPollClosedNotification(
+  const notifications = await buildPollClosedNotifications(
+    pg,
     getWinnerNotificationMessage(options, winnerIds, pollType),
     poll
   )
+
+  // The poll is resolved and its followers notified in one batch, or
+  // neither, so a run that fails leaves both to the next. A vote and its
+  // count commit together: if the tally or the deadline changed while we
+  // counted, nothing is written and the next run reads the new snapshot.
+  try {
+    await pg.tx(async (tx) => {
+      tx.assert(
+        `select 1 where not exists (
+           select 1 from contracts where id = $1 and outcome_type = 'POLL'
+             and close_time = $2 and close_time <= ${NOW_MS}
+             and unique_bettor_count = $3 and resolution_time is null
+             and coalesce(data ->> '$.isResolved', 0) = 0
+         )`,
+        [id, close_time, unique_bettor_count]
+      )
+      await tx.none(
+        `update contracts set data = json_patch(data, $2) where id = $1`,
+        [id, update]
+      )
+      tx.afterCommit(() =>
+        broadcastUpdatedContract(visibility, { id, ...update })
+      )
+      await bulkInsertNotifications(notifications, tx)
+    })
+  } catch (err) {
+    if (!(err instanceof DbError && err.code === '23514')) throw err
+    log('Discarded a stale poll tally or deadline', { contractId: id })
+  }
 }
 
 // Minimax method for ranked-choice voting

@@ -10,6 +10,7 @@ import {
   probsHistoryFrameTimes,
 } from 'common/market-probs-history'
 import { MINUTE_MS } from 'common/util/time'
+import { createComputeSlots } from 'shared/helpers/compute-slots'
 import { createTtlCache } from 'shared/helpers/ttl-cache'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIError, APIHandler } from './helpers/endpoint'
@@ -26,9 +27,9 @@ const historyCache = createTtlCache<MarketProbsHistory>({
 // each compute it (see ttl-cache) and each take a slot, so a burst of
 // identical cold requests can also get the 503; a retry a moment later finds
 // the key cached. Bounding the scans matters more than those retries, and
-// nothing in the app calls this endpoint now.
-const MAX_CONCURRENT_COMPUTES = 8
-let computing = 0
+// nothing in the app calls this endpoint now. A slot held for a minute is
+// freed: a cancelled request never releases its own.
+const computeSlots = createComputeSlots({ max: 8, staleMs: MINUTE_MS })
 
 export const getMarketProbsHistory: APIHandler<'market-probs-history'> = async (
   props
@@ -45,13 +46,15 @@ export const getMarketProbsHistory: APIHandler<'market-probs-history'> = async (
   return await historyCache.get(
     JSON.stringify([start, step, ids]),
     async () => {
-      if (computing >= MAX_CONCURRENT_COMPUTES)
-        throw new APIError(503, 'Market history is busy, try again shortly')
-      computing++
+      const release = computeSlots.tryAcquire()
+      if (!release)
+        throw new APIError(503, 'Market history is busy, try again shortly', {
+          busy: true,
+        })
       try {
         return await computeHistory(ids, start, step, now)
       } finally {
-        computing--
+        release()
       }
     }
   )
