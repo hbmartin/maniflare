@@ -20,7 +20,7 @@ export function SignInButtonParticles() {
       particles = undefined
     }
     const start = async () => {
-      const engine = await loadEngine()
+      const engine = await loadSignInParticleEngine()
       if (stopped) return
       const options = particleOptions(sparkleColors(element))
       particles = await engine.load({ element, options })
@@ -45,10 +45,9 @@ let enginePromise: Promise<Engine> | undefined
 // that turn as they move, from an emitter's square into an absorber at the
 // centre. The basic bundle draws and moves them. The absorbers and emitters
 // refuse to load without the interactivity plugin, and the square emitter
-// shape needs the emitters. A plugin left out fails only when the effect
-// starts, which the button survives, so the sign-in e2e test checks that the
-// effect draws.
-function loadEngine() {
+// shape needs the emitters. The sign-in browser test checks drawing and
+// cleanup, and the loader test checks the individual registrations.
+export function loadSignInParticleEngine() {
   enginePromise ??= Promise.all([
     import('@tsparticles/engine'),
     import('@tsparticles/basic'),

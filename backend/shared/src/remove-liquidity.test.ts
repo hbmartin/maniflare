@@ -181,7 +181,7 @@ beforeEach(() => {
     creatorId: 'alice',
     mechanism: 'cpmm-1',
     outcomeType: 'BINARY',
-    token: 'M$',
+    token: 'MANA',
     visibility: 'public',
     pool: { YES: 900, NO: 2100 },
     p: 0.5,

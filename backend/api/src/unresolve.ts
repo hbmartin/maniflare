@@ -8,6 +8,7 @@ import { ContractOldResolutionPayoutTxn, ContractUndoOldResolutionPayoutTxn } fr
 import { removeUndefinedProps } from 'common/util/object'
 import { MINUTE_MS } from 'common/util/time'
 import { trackPublicEvent } from 'shared/analytics'
+import { assertManaMarket } from 'shared/helpers/mana-market'
 import {
   bulkUpdateContractMetricsQuery,
   getContractMetricsForContract,
@@ -196,6 +197,10 @@ const verifyUserCanUnresolve = async (
   if (!user) throw new APIError(404, 'User not found')
   const isMod = !!user.role
   if (user.userDeleted) throw new APIError(403, 'Your account has been deleted')
+
+  assertManaMarket(contract)
+  if ('isSpicePayout' in contract && contract.isSpicePayout === true)
+    throw new APIError(400, 'Legacy prize-point payouts cannot be reversed')
 
   const { creatorId, mechanism } = contract
 

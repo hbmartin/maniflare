@@ -1022,6 +1022,8 @@ describe('refusals, as data', () => {
 
   it('say what is wrong with the market or the request', () => {
     const cases: [object, LiquidityWithdrawalRequest, string, string, number][] = [
+      [{ token: 'CASH' }, { amount: 5 }, 'house', 'unsupported-market', 403],
+      [{ token: undefined }, { amount: 5 }, 'house', 'unsupported-market', 403],
       [{ isResolved: true }, { amount: 5 }, 'house', 'resolved', 403],
       [{ deleted: true }, { amount: 5 }, 'house', 'deleted', 403],
       [{}, { amount: 5 }, 'someone', 'not-permitted', 403],

@@ -272,4 +272,81 @@ describe('resolution', () => {
     )
     expect(times.every((t) => t.resolution_time === contract.resolutionTime)).toBe(true)
   })
+
+  describe('legacy market currency', () => {
+    const patchMarket = (id: string, data: Record<string, unknown>) =>
+      env.DB.prepare('update contracts set data = json_patch(data, ?) where id = ?')
+        .bind(JSON.stringify(data), id)
+        .run()
+
+    const accounting = async (id: string) => ({
+      market: await contractOf(id),
+      balances: await all(
+        'select id, balance, total_deposits from users where id in (?, ?) order by id',
+        creator.id,
+        yes.id
+      ),
+      bets: await all('select bet_id from contract_bets where contract_id = ? order by bet_id', id),
+      txns: await all('select id from txns where from_id = ? or to_id = ? order by id', id, id),
+      edits: await all('select id from contract_edits where contract_id = ? order by id', id),
+    })
+
+    const createWithPosition = async () => {
+      const id = await create()
+      await bet(yes, id, 'YES')
+      await Promise.all([settled(creator), settled(yes)])
+      return id
+    }
+
+    it.each([
+      { label: 'a cash token', token: 'CASH' },
+      // A null value in a JSON merge patch removes the field.
+      { label: 'a missing token', token: null },
+    ])('refuses settlement with $label', async ({ token }) => {
+      const id = await createWithPosition()
+      await patchMarket(id, { token })
+      const before = await accounting(id)
+
+      const error = await json(await resolve(id, { outcome: 'YES' }), 403)
+
+      expect(error.message).toBe('Only mana markets are supported')
+      expect(await accounting(id)).toEqual(before)
+    })
+
+    it.each([
+      { label: 'a cash market', data: { token: 'CASH' }, status: 403 },
+      {
+        label: 'a prize-point payout',
+        data: { isSpicePayout: true },
+        status: 400,
+      },
+    ])('refuses to reverse $label', async ({ data, status }) => {
+      const id = await createWithPosition()
+      await json(await resolve(id, { outcome: 'YES' }))
+      await patchMarket(id, data)
+      const before = await accounting(id)
+
+      await json(await apiCall(creator, 'unresolve', { contractId: id }), status)
+
+      expect(await accounting(id)).toEqual(before)
+    })
+
+    it('leaves a trade uncommitted when its share redemption is refused', async () => {
+      const id = await createWithPosition()
+      await patchMarket(id, { token: 'CASH' })
+      const before = await accounting(id)
+
+      const error = await json(
+        await apiCall(yes, 'bet', {
+          contractId: id,
+          outcome: 'NO',
+          amount: 100,
+        }),
+        403
+      )
+
+      expect(error.message).toBe('Only mana markets are supported')
+      expect(await accounting(id)).toEqual(before)
+    })
+  })
 })

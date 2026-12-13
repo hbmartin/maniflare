@@ -1,3 +1,5 @@
+import { omit } from 'lodash'
+
 import type { Answer } from 'common/answer'
 import type { Bet } from 'common/bet'
 import type { ContractComment } from 'common/comment'
@@ -189,7 +191,7 @@ export function convertUser(row: Row<'users'>): User
 export function convertUser(row: Row<'users'> | null): User | null {
   if (!row) return null
   return {
-    ...row.data,
+    ...omit(row.data, ['cashBalance', 'spiceBalance', 'totalCashDeposits']),
     id: row.id,
     name: row.username,
     username: row.username,

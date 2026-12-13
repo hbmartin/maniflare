@@ -5,6 +5,7 @@ import { getBinaryRedeemableAmountFromContractMetric, getRedemptionBets } from '
 import { floatingEqual } from 'common/util/math'
 
 import { APIError } from 'common/api/utils'
+import { assertManaMarket } from 'shared/helpers/mana-market'
 import { log } from 'shared/utils'
 import { getNewSellBetInfo } from 'common/sell-bet'
 import * as crypto from 'crypto'
@@ -41,6 +42,7 @@ export const redeemShares = async (
       balanceUpdates,
     }
 
+  assertManaMarket(contract)
   const bets =
     contract.outcomeType === 'NUMBER'
       ? [

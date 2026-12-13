@@ -64,6 +64,44 @@ describe('users', () => {
         expect(me).not.toHaveProperty(key)
     })
 
+    it('omits legacy currency fields from full user responses', async () => {
+      const original = await one<{
+        data: string
+        balance: number
+        total_deposits: number
+      }>('select data, balance, total_deposits from users where id = ?', alice.id)
+      const updateData = (data: string) =>
+        env.DB.prepare('update users set data = ? where id = ?').bind(data, alice.id).run()
+      await updateData(
+        JSON.stringify({
+          ...JSON.parse(original.data),
+          bio: 'A profile from an older instance',
+          cashBalance: 0,
+          spiceBalance: 12,
+          totalCashDeposits: 3,
+          balance: 9999,
+          totalDeposits: 9999,
+        })
+      )
+
+      try {
+        const me = await json(await apiCall(alice, 'me'))
+        const byId = await json(await apiCall(bob, 'user/by-id/:id', { id: alice.id }))
+        for (const user of [me, byId]) {
+          expect(user).toMatchObject({
+            id: alice.id,
+            bio: 'A profile from an older instance',
+            balance: original.balance,
+            totalDeposits: original.total_deposits,
+          })
+          for (const key of ['cashBalance', 'spiceBalance', 'totalCashDeposits'])
+            expect(user).not.toHaveProperty(key)
+        }
+      } finally {
+        await updateData(original.data)
+      }
+    })
+
     it('finds a User by id or username, in full or lite', async () => {
       const byId = await json(await apiCall(bob, 'user/by-id/:id', { id: alice.id }))
       expect(byId).toMatchObject({
