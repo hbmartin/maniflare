@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { Answer } from './answer'
 import { getPointsFromBetRows } from './bets'
 import { BinaryContract, MultiContract } from './contract'

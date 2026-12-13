@@ -11,7 +11,7 @@ import { Txn } from 'common/txn'
 
 import type { TestDatabase } from './d1'
 
-// Rows for the Jest D1 harness (./d1.ts): Users, Markets with their answers,
+// Rows for the D1 test harness (./d1.ts): Users, Markets with their answers,
 // liquidity provisions, and positions, written as the code writes them, and
 // read back the same way.
 

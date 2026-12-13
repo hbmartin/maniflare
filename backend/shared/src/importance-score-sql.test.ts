@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
 import { DAY_MS, MINUTE_MS } from 'common/util/time'
 import type { SupabaseDirectClientTimeout } from 'shared/supabase/init'
 import {
@@ -7,9 +9,9 @@ import {
 } from 'shared/test/d1'
 import { calculateImportanceScore } from './importance-score'
 
-jest.mock('shared/utils', () => ({
-  ...jest.requireActual('shared/utils'),
-  log: Object.assign(jest.fn(), { error: jest.fn(), warn: jest.fn() }),
+vi.mock('shared/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/utils')>()),
+  log: Object.assign(vi.fn(), { error: vi.fn(), warn: vi.fn() }),
 }))
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip

@@ -6,36 +6,40 @@
 // here as they do in the write coordinator, on the D1 schema in strict
 // transactions; only the price check's query, the announcements and the
 // notifications are stood in for.
-const quietLog = () =>
-  Object.assign(jest.fn(), {
-    warn: jest.fn(),
-    error: jest.fn(),
-    info: jest.fn(),
-    debug: jest.fn(),
-  })
-jest.mock('shared/utils', () => ({
-  ...jest.requireActual('shared/utils'),
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
+// Hoisted with the mocks below, which run before the rest of this file.
+const quietLog = vi.hoisted(
+  () => () =>
+    Object.assign(vi.fn(), {
+      warn: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      debug: vi.fn(),
+    })
+)
+vi.mock('shared/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/utils')>()),
   log: quietLog(),
 }))
-jest.mock('shared/supabase/init', () => ({
-  ...jest.requireActual('shared/supabase/init'),
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('shared/supabase/init', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/supabase/init')>()),
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('shared/websockets/helpers', () => ({
-  ...jest.requireActual('shared/websockets/helpers'),
-  broadcastNewSubsidy: jest.fn(),
-  broadcastUpdatedAnswers: jest.fn(),
-  broadcastUpdatedContract: jest.fn(),
+vi.mock('shared/websockets/helpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/websockets/helpers')>()),
+  broadcastNewSubsidy: vi.fn(),
+  broadcastUpdatedAnswers: vi.fn(),
+  broadcastUpdatedContract: vi.fn(),
 }))
-jest.mock(
-  'shared/notifications/create-liquidity-returned-notifications',
-  () => ({ createLiquidityReturnedNotifications: jest.fn() })
-)
+vi.mock('shared/notifications/create-liquidity-returned-notifications', () => ({
+  createLiquidityReturnedNotifications: vi.fn(),
+}))
 // The price check's query is replaced; what the drizzle does with its answer
 // is the real code.
-jest.mock('shared/drizzle-price-snapshot', () => ({
-  ...jest.requireActual('shared/drizzle-price-snapshot'),
-  getDrizzlePriceSnapshot: jest.fn(),
+vi.mock('shared/drizzle-price-snapshot', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/drizzle-price-snapshot')>()),
+  getDrizzlePriceSnapshot: vi.fn(),
 }))
 
 import { groupBy, mapValues, sumBy } from 'lodash'
@@ -77,10 +81,10 @@ const describeSqlite = sqliteAvailable ? describe : describe.skip
 let t: TestDatabase
 
 beforeEach(() => {
-  jest.clearAllMocks()
+  vi.clearAllMocks()
   if (!sqliteAvailable) return
   t = testDatabase()
-  jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+  vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
   for (const id of ['alice', 'bob', 'house']) seedUser(t, id, 0)
 })
 
@@ -271,8 +275,8 @@ describeSqlite('a market whose rows own all of its pending liquidity', () => {
     t.sqlite.exec(
       `update contracts set data = json_set(data, '$.uniqueBettorCount', 10)`
     )
-    const random = jest.spyOn(Math, 'random').mockReturnValue(0.5)
-    jest.mocked(getDrizzlePriceSnapshot).mockResolvedValue({
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5)
+    vi.mocked(getDrizzlePriceSnapshot).mockResolvedValue({
       market: settled(0.5),
       answers: {},
       answerAddedInWindow: false,
@@ -482,10 +486,10 @@ describeSqlite("a run of the drizzle (the GPT reviewer's binary case)", () => {
     insertMarket({ ...binary(pending), pool: { YES: side, NO: side } }, [
       { ...par('h', 'bob', 1e9), shares: 1e9 },
     ])
-    const random = jest
+    const random = vi
       .spyOn(Math, 'random')
       .mockReturnValue(12.000000655651093 / (pending * 0.3))
-    jest.mocked(getDrizzlePriceSnapshot).mockResolvedValue({
+    vi.mocked(getDrizzlePriceSnapshot).mockResolvedValue({
       market: settled(0.5),
       answers: {},
       answerAddedInWindow: false,
@@ -538,7 +542,7 @@ describeSqlite(
           ]),
         ]
       )
-      jest.mocked(getDrizzlePriceSnapshot).mockResolvedValue({
+      vi.mocked(getDrizzlePriceSnapshot).mockResolvedValue({
         answers: { a: settled(0.5), b: settled(0.5) },
         answerAddedInWindow: false,
       })
@@ -587,7 +591,7 @@ describeSqlite(
         ),
         own('b1', 'bob', 65534, 'a0'),
       ])
-      jest.mocked(getDrizzlePriceSnapshot).mockResolvedValue({
+      vi.mocked(getDrizzlePriceSnapshot).mockResolvedValue({
         answers: Object.fromEntries(
           answers.map((a) => [a.id, settled(a.prob)])
         ),
@@ -616,14 +620,12 @@ describeSqlite('a pending balance taken down by what was read of it', () => {
       { ...par('h', 'alice', 1000), shares: 1000 },
       own('b1', 'bob', 0.01),
     ])
-    jest.mocked(getDrizzlePriceSnapshot).mockResolvedValue({
+    vi.mocked(getDrizzlePriceSnapshot).mockResolvedValue({
       market: settled(0.5),
       answers: {},
       answerAddedInWindow: false,
     })
-    const random = jest
-      .spyOn(Math, 'random')
-      .mockReturnValue(0.4487179487179488)
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.4487179487179488)
     await drizzleLiquidity()
     expect(marketPending()).toBeCloseTo(0.9, 15)
     // Bob adds Ṁ0.01 more.

@@ -245,7 +245,7 @@ function InvitationRow(props: {
   const { busy, message, act } = useRowAction(onChange)
 
   return (
-    <Row className="items-center gap-3 py-3">
+    <Row className="items-center gap-3 py-3" data-testid="admin-invitation-row">
       <Col className="grow">
         <span className="text-ink-900">{invitation.email}</span>
         <span className="text-ink-500 text-xs">

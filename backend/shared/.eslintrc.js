@@ -5,7 +5,7 @@ module.exports = {
   ignorePatterns: ['dist', 'lib'],
   env: {
     node: true,
-    // Without this, .js files (jest.config.js) fall back to the ES5 parser
+    // Without this, .js files (like this one) fall back to the ES5 parser
     // and `const` is a syntax error. common/.eslintrc.js sets it for the same
     // reason; .ts files are unaffected either way, since the override below
     // gives them the TypeScript parser.
@@ -39,7 +39,7 @@ module.exports = {
     },
     {
       files: ['**/*.test.ts'],
-      // Jest type-checks tests separately; they are excluded from the build.
+      // tsconfig.test.json type-checks tests; they are excluded from the build.
       parserOptions: { project: null },
     },
   ],

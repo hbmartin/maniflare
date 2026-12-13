@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeAll, vi } from 'vitest'
+
 import { APIError } from 'common/api/utils'
 import { getDb } from 'shared/runtime/db'
 import { testDatabase } from 'shared/test/d1'
@@ -172,7 +174,7 @@ describe('commands', () => {
   })
 
   it('returns errors as data from the coordinator', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     command('test.refuse', async () => {
       throw new APIError(409, 'conflict', { why: 'test' })
     })

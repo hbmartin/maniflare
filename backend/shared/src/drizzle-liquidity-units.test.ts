@@ -1,35 +1,50 @@
-const quietLog = () =>
-  Object.assign(jest.fn(), {
-    warn: jest.fn(),
-    error: jest.fn(),
-    info: jest.fn(),
-    debug: jest.fn(),
-  })
-jest.mock('shared/utils', () => ({
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  afterEach,
+  afterAll,
+  vi,
+  type Mock,
+  type MockedFunction,
+} from 'vitest'
+
+// Hoisted with the mocks below, which run before the rest of this file.
+const quietLog = vi.hoisted(
+  () => () =>
+    Object.assign(vi.fn(), {
+      warn: vi.fn(),
+      error: vi.fn(),
+      info: vi.fn(),
+      debug: vi.fn(),
+    })
+)
+vi.mock('shared/utils', () => ({
   log: quietLog(),
-  getContract: jest.fn(),
+  getContract: vi.fn(),
 }))
-jest.mock('shared/supabase/init', () => ({
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('shared/supabase/init', () => ({
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('shared/supabase/answers', () => ({
-  getAnswer: jest.fn(),
-  updateAnswers: jest.fn(),
+vi.mock('shared/supabase/answers', () => ({
+  getAnswer: vi.fn(),
+  updateAnswers: vi.fn(),
 }))
-jest.mock('shared/supabase/utils', () => ({
-  ...jest.requireActual('shared/supabase/utils'),
-  updateData: jest.fn(),
+vi.mock('shared/supabase/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/supabase/utils')>()),
+  updateData: vi.fn(),
 }))
-jest.mock('shared/supabase/liquidity', () => ({ insertLiquidity: jest.fn() }))
-jest.mock('shared/websockets/helpers', () => ({
-  broadcastUpdatedAnswers: jest.fn(),
-  broadcastUpdatedContract: jest.fn(),
+vi.mock('shared/supabase/liquidity', () => ({ insertLiquidity: vi.fn() }))
+vi.mock('shared/websockets/helpers', () => ({
+  broadcastUpdatedAnswers: vi.fn(),
+  broadcastUpdatedContract: vi.fn(),
 }))
 // The price check's query is replaced; what the drizzle does with its answer
 // is the real code.
-jest.mock('shared/drizzle-price-snapshot', () => ({
-  ...jest.requireActual('shared/drizzle-price-snapshot'),
-  getDrizzlePriceSnapshot: jest.fn(),
+vi.mock('shared/drizzle-price-snapshot', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/drizzle-price-snapshot')>()),
+  getDrizzlePriceSnapshot: vi.fn(),
 }))
 
 import { Answer } from 'common/answer'
@@ -39,7 +54,7 @@ import {
   getCpmmProbability,
   getLiquiditySharesByUser,
 } from 'common/calculate-cpmm'
-import * as contractFlags from 'common/contract'
+import type { ContractFlags } from 'shared/test/contract-flags'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import { drizzleLiquidity } from 'scheduler/jobs/drizzle-liquidity'
 import {
@@ -54,9 +69,15 @@ import { updateData } from 'shared/supabase/utils'
 import { getContract, log } from 'shared/utils'
 
 const mocked = <T extends (...args: never[]) => unknown>(fn: T) =>
-  fn as unknown as jest.MockedFunction<T>
+  fn as unknown as MockedFunction<T>
 
-const flags = contractFlags as { LP_UNITS_ENABLED: boolean }
+const flags = vi.hoisted(() => ({} as ContractFlags))
+vi.mock('common/contract', async (importOriginal) =>
+  (await import('shared/test/contract-flags')).settableFlags(
+    await importOriginal(),
+    flags
+  )
+)
 const committedUnits = flags.LP_UNITS_ENABLED
 afterAll(() => {
   flags.LP_UNITS_ENABLED = committedUnits
@@ -95,7 +116,7 @@ const changedSince = (stored: number, read: number) =>
   Math.abs(stored - read) > 1e-12 * Math.max(1, Math.abs(read))
 
 const tx = {
-  oneOrNone: jest.fn(async (sql: string, _params: unknown[]) => {
+  oneOrNone: vi.fn(async (sql: string, _params: unknown[]) => {
     if (sql.includes('select mechanism'))
       return {
         mechanism: market.mechanism,
@@ -103,23 +124,23 @@ const tx = {
       }
     throw new Error(`unexpected: ${sql}`)
   }),
-  one: jest.fn(async (sql: string, _params?: unknown[]) => {
+  one: vi.fn(async (sql: string, _params?: unknown[]) => {
     if (sql.includes('as units'))
       return { units: rows.some((l) => l.shares !== undefined) ? 1 : 0 }
     throw new Error(`unexpected: ${sql}`)
   }),
-  map: jest.fn(async (sql: string) => {
+  map: vi.fn(async (sql: string) => {
     if (/from contract_liquidity/.test(sql)) return rows.map((l) => ({ ...l }))
     throw new Error(`unexpected: ${sql}`)
   }),
-  manyOrNone: jest.fn(async (sql: string, _params: unknown[]) => {
+  manyOrNone: vi.fn(async (sql: string, _params: unknown[]) => {
     throw new Error(`unexpected: ${sql}`)
   }),
   // The staged checks, kept to look at.
-  assert: jest.fn(),
+  assert: vi.fn(),
   // The staged writes, applied as they come: a row, or the market's pending
   // or an answer's, set to what the drizzle worked out from what it read.
-  none: jest.fn(async (sql: string, params: Record<string, unknown>) => {
+  none: vi.fn(async (sql: string, params: Record<string, unknown>) => {
     if (/update contract_liquidity/.test(sql)) {
       const { rowId, read, pending, shares, deploys } = params as {
         rowId: string
@@ -147,9 +168,9 @@ const tx = {
   }),
 }
 const pg = {
-  manyOrNone: jest.fn(async () => [{ id: market.id }]),
-  map: jest.fn(async () => pendingAnswers),
-  tx: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
+  manyOrNone: vi.fn(async () => [{ id: market.id }]),
+  map: vi.fn(async () => pendingAnswers),
+  tx: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
 }
 
 const par = (userId: string, amount: number, id = userId) =>
@@ -180,9 +201,9 @@ const binaryMarket = (subsidyPool: number): Market => ({
 })
 
 beforeEach(() => {
-  jest.clearAllMocks()
+  vi.clearAllMocks()
   // A run's joint part: half the drizzle's pace.
-  jest.spyOn(Math, 'random').mockReturnValue(0.5)
+  vi.spyOn(Math, 'random').mockReturnValue(0.5)
   flags.LP_UNITS_ENABLED = false
   pendingAnswers = []
   snapshot = { market: at(0.5), answers: {}, answerAddedInWindow: false }
@@ -222,7 +243,7 @@ beforeEach(() => {
   }) as never)
 })
 afterEach(() => {
-  jest.restoreAllMocks()
+  vi.restoreAllMocks()
 })
 
 const rowUpdates = () =>
@@ -328,7 +349,7 @@ describe('the drizzle on a market that keeps LP shares', () => {
     rows = [par('a', 1000), add('b', 100, 'b1')]
     // The check began at 0; the writes would come 2.5 seconds after.
     let clock = 0
-    jest.spyOn(performance, 'now').mockImplementation(() => {
+    vi.spyOn(performance, 'now').mockImplementation(() => {
       const t = clock
       clock += 2500
       return t
@@ -469,7 +490,7 @@ describe('the drizzle on a market that keeps LP shares', () => {
 })
 
 const callOrder = (fn: (...args: never[]) => unknown) =>
-  (fn as unknown as jest.Mock).mock.invocationCallOrder
+  (fn as unknown as Mock).mock.invocationCallOrder
 
 describe('the drizzle on a market that keeps LP shares, at the threshold (finding 14)', () => {
   it('puts in a row of its provider’s own pending at or under the threshold, whole', async () => {

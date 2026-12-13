@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
 import { updateNotifSettings } from 'api/update-notif-settings'
 import {
   notification_preference,
@@ -11,11 +13,11 @@ import {
 } from 'shared/test/d1'
 import { broadcastUpdatedPrivateUser } from 'shared/websockets/helpers'
 
-jest.mock('shared/supabase/init', () => ({
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('shared/supabase/init', () => ({
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('shared/websockets/helpers', () => ({
-  broadcastUpdatedPrivateUser: jest.fn(),
+vi.mock('shared/websockets/helpers', () => ({
+  broadcastUpdatedPrivateUser: vi.fn(),
 }))
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
@@ -39,9 +41,9 @@ describeSqlite('update-notif-settings', () => {
   }
 
   beforeEach(() => {
-    jest.clearAllMocks()
+    vi.clearAllMocks()
     t = testDatabase()
-    jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+    vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
   })
 
   it('turns off inherited browser delivery without disabling email', async () => {

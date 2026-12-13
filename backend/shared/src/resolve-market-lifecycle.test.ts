@@ -1,45 +1,47 @@
 // Exercise the real helper's transaction/side-effect boundaries with an offline
 // database adapter. Payout inputs are empty; no live database or network is used.
-jest.mock('./supabase/init', () => ({
-  createSupabaseDirectClient: jest.fn(),
+import { it, expect, beforeEach, vi } from 'vitest'
+
+vi.mock('./supabase/init', () => ({
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('./utils', () => ({
-  getContractAndMetricsAndLiquidities: jest.fn(),
-  log: Object.assign(jest.fn(), { warn: jest.fn(), error: jest.fn() }),
+vi.mock('./utils', () => ({
+  getContractAndMetricsAndLiquidities: vi.fn(),
+  log: Object.assign(vi.fn(), { warn: vi.fn(), error: vi.fn() }),
 }))
-jest.mock('./helpers/user-contract-loans', () => ({
-  getLoanTrackingForContract: jest.fn().mockResolvedValue([]),
+vi.mock('./helpers/user-contract-loans', () => ({
+  getLoanTrackingForContract: vi.fn().mockResolvedValue([]),
 }))
-jest.mock('./analytics', () => ({ trackPublicEvent: jest.fn() }))
-jest.mock('./record-contract-edit', () => ({ recordContractEdit: jest.fn() }))
-jest.mock('./create-notification', () => ({
-  createContractResolvedNotifications: jest.fn(),
+vi.mock('./analytics', () => ({ trackPublicEvent: vi.fn() }))
+vi.mock('./record-contract-edit', () => ({ recordContractEdit: vi.fn() }))
+vi.mock('./create-notification', () => ({
+  createContractResolvedNotifications: vi.fn(),
 }))
-jest.mock('./helpers/user-contract-metrics', () => ({
+vi.mock('./helpers/user-contract-metrics', () => ({
   bulkUpdateContractMetricsQuery: () => 'select 1',
 }))
-jest.mock('./supabase/answers', () => ({
+vi.mock('./supabase/answers', () => ({
   partialAnswerToRow: (answer: unknown) => answer,
 }))
-jest.mock('./supabase/users', () => ({
-  broadcastUserUpdates: jest.fn(),
+vi.mock('./supabase/users', () => ({
+  broadcastUserUpdates: vi.fn(),
   bulkIncrementBalancesQuery: () => 'select 1',
-  projectBalances: jest.fn().mockResolvedValue([]),
+  projectBalances: vi.fn().mockResolvedValue([]),
 }))
-jest.mock('./supabase/utils', () => ({
+vi.mock('./supabase/utils', () => ({
   bulkInsertQuery: () => 'select 1',
   bulkUpdateQuery: () => 'select 1',
   updateDataQuery: () => 'update contracts',
 }))
-jest.mock('./txn/run-txn', () => ({
-  insertTxnQuery: jest.fn(),
-  newTxn: jest.fn(),
-  txnToRow: jest.fn(),
+vi.mock('./txn/run-txn', () => ({
+  insertTxnQuery: vi.fn(),
+  newTxn: vi.fn(),
+  txnToRow: vi.fn(),
 }))
-jest.mock('./websockets/helpers', () => ({
-  broadcastUpdatedAnswers: jest.fn(),
-  broadcastUpdatedContract: jest.fn(),
-  broadcastUpdatedMetrics: jest.fn(),
+vi.mock('./websockets/helpers', () => ({
+  broadcastUpdatedAnswers: vi.fn(),
+  broadcastUpdatedContract: vi.fn(),
+  broadcastUpdatedMetrics: vi.fn(),
 }))
 
 import { APIError } from 'common/api/utils'
@@ -71,11 +73,11 @@ const contract = {
   isResolved: false,
 } as unknown as MarketContract
 const user = { id: 'sports' } as User
-const multi = jest.fn().mockResolvedValue([[], [], [], []])
-const commit = jest.fn().mockResolvedValue(undefined)
+const multi = vi.fn().mockResolvedValue([[], [], [], []])
+const commit = vi.fn().mockResolvedValue(undefined)
 // The write coordinator's transaction: reads run as they come, and the
 // writes are committed together once the work returns.
-const tx = jest.fn(
+const tx = vi.fn(
   async (work: (task: SupabaseTransaction) => Promise<unknown>) => {
     const result = await work({ multi } as unknown as SupabaseTransaction)
     await commit()
@@ -84,14 +86,12 @@ const tx = jest.fn(
 )
 
 beforeEach(() => {
-  jest.clearAllMocks()
+  vi.clearAllMocks()
   commit.mockReset().mockResolvedValue(undefined)
-  jest
-    .mocked(createSupabaseDirectClient)
-    .mockReturnValue({ tx } as unknown as ReturnType<
-      typeof createSupabaseDirectClient
-    >)
-  jest.mocked(getContractAndMetricsAndLiquidities).mockResolvedValue({
+  vi.mocked(createSupabaseDirectClient).mockReturnValue({
+    tx,
+  } as unknown as ReturnType<typeof createSupabaseDirectClient>)
+  vi.mocked(getContractAndMetricsAndLiquidities).mockResolvedValue({
     contract,
     liquidities: [],
     contractMetrics: [],
@@ -111,7 +111,7 @@ it('reports commit only after the transaction promise succeeds, before post-comm
     entered()
     return pending
   })
-  const observe = jest.fn()
+  const observe = vi.fn()
   const result = resolveMarketHelper(
     contract,
     user,
@@ -127,14 +127,14 @@ it('reports commit only after the transaction promise succeeds, before post-comm
   await result
   expect(observe.mock.calls).toEqual([['started'], ['committed']])
   expect(observe.mock.invocationCallOrder[1]).toBeLessThan(
-    jest.mocked(broadcastUpdatedContract).mock.invocationCallOrder[0]
+    vi.mocked(broadcastUpdatedContract).mock.invocationCallOrder[0]
   )
 })
 
 it('does not report commit when the commit acknowledgement is lost', async () => {
   const error = new Error('Query read timeout')
   commit.mockRejectedValueOnce(error)
-  const observe = jest.fn()
+  const observe = vi.fn()
   await expect(
     resolveMarketHelper(contract, user, user, { outcome: 'YES' }, observe)
   ).rejects.toBe(error)
@@ -145,7 +145,7 @@ it('does not report commit when the commit acknowledgement is lost', async () =>
 it('reports no transaction work when the transaction fails to start', async () => {
   const error = new Error('coordinator unavailable')
   tx.mockRejectedValueOnce(error)
-  const observe = jest.fn()
+  const observe = vi.fn()
   await expect(
     resolveMarketHelper(contract, user, user, { outcome: 'YES' }, observe)
   ).rejects.toBe(error)
@@ -154,12 +154,12 @@ it('reports no transaction work when the transaction fails to start', async () =
 })
 
 it('keeps the canonical APIError identity for an already-resolved contract', async () => {
-  jest.mocked(getContractAndMetricsAndLiquidities).mockResolvedValueOnce({
+  vi.mocked(getContractAndMetricsAndLiquidities).mockResolvedValueOnce({
     contract: { ...contract, isResolved: true },
     liquidities: [],
     contractMetrics: [],
   })
-  const observe = jest.fn()
+  const observe = vi.fn()
   await expect(
     resolveMarketHelper(contract, user, user, { outcome: 'YES' }, observe)
   ).rejects.toBeInstanceOf(APIError)
@@ -169,13 +169,13 @@ it('keeps the canonical APIError identity for an already-resolved contract', asy
 
 it("runs the caller's check on the transaction's read and writes nothing when it refuses", async () => {
   const fresh = { ...contract, question: 'read inside the transaction' }
-  jest.mocked(getContractAndMetricsAndLiquidities).mockResolvedValueOnce({
+  vi.mocked(getContractAndMetricsAndLiquidities).mockResolvedValueOnce({
     contract: fresh,
     liquidities: [],
     contractMetrics: [],
   })
   const refusal = new Error('another answer was resolved meanwhile')
-  const check = jest.fn(() => {
+  const check = vi.fn(() => {
     throw refusal
   })
   await expect(
@@ -233,20 +233,20 @@ it("records the resolution's edit under its key, in its transaction, before the 
   await resolveMarketHelper(contract, user, user, { outcome: 'YES' })
   expect(multi).toHaveBeenCalledTimes(1)
   const [[recorded, editorId, , key, transaction]] =
-    jest.mocked(recordContractEdit).mock.calls
+    vi.mocked(recordContractEdit).mock.calls
   expect(recorded).toBe(contract)
   expect(editorId).toBe('sports')
   expect(key).toMatch(/^resolution:market:\d+$/)
   expect(transaction).toEqual(expect.objectContaining({ multi }))
   expect(
-    jest.mocked(recordContractEdit).mock.invocationCallOrder[0]
+    vi.mocked(recordContractEdit).mock.invocationCallOrder[0]
   ).toBeLessThan(multi.mock.invocationCallOrder[0])
 })
 
 it('tells a provider of their liquidity payout only where it is Ṁ0.001 or more, on a binary market too', async () => {
   // The house and a provider of a millionth: on YES, the pool's 100 pays
   // the house 99.9999 and the other Ṁ0.0001, which is paid but not told of.
-  jest.mocked(getContractAndMetricsAndLiquidities).mockResolvedValueOnce({
+  vi.mocked(getContractAndMetricsAndLiquidities).mockResolvedValueOnce({
     contract,
     liquidities: [
       {
@@ -267,9 +267,8 @@ it('tells a provider of their liquidity payout only where it is Ṁ0.001 or more
     contractMetrics: [],
   })
   await resolveMarketHelper(contract, user, user, { outcome: 'YES' })
-  const [[, , , , , , , data]] = jest.mocked(
-    createContractResolvedNotifications
-  ).mock.calls
+  const [[, , , , , , , data]] = vi.mocked(createContractResolvedNotifications)
+    .mock.calls
   expect(Object.keys(data.userPayouts)).toEqual(['house'])
   expect(data.userPayouts.house).toBeCloseTo(99.9999, 9)
 })

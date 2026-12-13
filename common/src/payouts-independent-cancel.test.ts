@@ -28,6 +28,7 @@
 // answers and went through the market's pool: the market below can make
 // either kind. A cancelled answer refunds those out of whatever it holds
 // beyond its other refunds, so that nothing it holds is left with nobody.
+import { describe, it, expect } from 'vitest'
 import { sum, sumBy } from 'lodash'
 import { Answer } from './answer'
 import {

@@ -1,5 +1,5 @@
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 
 import { trackBackHistoryScript } from 'web/lib/back-history'

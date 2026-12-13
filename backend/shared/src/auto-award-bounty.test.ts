@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
 import { DAY_MS } from 'common/util/time'
 import { awardBounty } from 'shared/bounty'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
@@ -8,14 +10,14 @@ import {
 } from 'shared/test/d1'
 import { autoAwardBounty } from '../../scheduler/src/jobs/auto-award-bounty'
 
-jest.mock('shared/supabase/init', () => ({
-  ...jest.requireActual('shared/supabase/init'),
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('shared/supabase/init', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/supabase/init')>()),
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('shared/bounty', () => ({ awardBounty: jest.fn() }))
-jest.mock('shared/utils', () => ({
-  ...jest.requireActual('shared/utils'),
-  log: Object.assign(jest.fn(), { error: jest.fn(), warn: jest.fn() }),
+vi.mock('shared/bounty', () => ({ awardBounty: vi.fn() }))
+vi.mock('shared/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/utils')>()),
+  log: Object.assign(vi.fn(), { error: vi.fn(), warn: vi.fn() }),
 }))
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
@@ -26,8 +28,8 @@ describeSqlite('auto-award-bounty', () => {
 
   beforeEach(() => {
     t = testDatabase()
-    jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
-    jest.mocked(awardBounty).mockReset()
+    vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+    vi.mocked(awardBounty).mockReset()
   })
 
   it('pays the other awards when one fails, then reports the failure', async () => {
@@ -52,8 +54,7 @@ describeSqlite('auto-award-bounty', () => {
         likes: 1,
         data: { id, userId, createdTime: Date.now() },
       })
-    jest
-      .mocked(awardBounty)
+    vi.mocked(awardBounty)
       .mockRejectedValueOnce(new Error('User is banned'))
       .mockResolvedValue({} as never)
 
@@ -62,14 +63,16 @@ describeSqlite('auto-award-bounty', () => {
         autoAwardBounty({ runId: 'bounty-run', startedAt: Date.now() })
       )
     ).rejects.toThrow('1 bounty awards failed')
-    expect(
-      jest.mocked(awardBounty).mock.calls.map(([a]) => a.toUserId)
-    ).toEqual(['banned', 'helper'])
+    expect(vi.mocked(awardBounty).mock.calls.map(([a]) => a.toUserId)).toEqual([
+      'banned',
+      'helper',
+    ])
   })
   it('commits a successful award once across retries with another award failing', async () => {
-    const real =
-      jest.requireActual<typeof import('shared/bounty')>('shared/bounty')
-    jest.mocked(awardBounty).mockImplementation(real.awardBounty)
+    const real = await vi.importActual<typeof import('shared/bounty')>(
+      'shared/bounty'
+    )
+    vi.mocked(awardBounty).mockImplementation(real.awardBounty)
     const startedAt = Date.now()
     for (const id of ['asker', 'blocked-asker', 'helper']) {
       t.insert('users', {

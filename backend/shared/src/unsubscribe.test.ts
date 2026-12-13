@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
 import { unsubscribe } from 'api/unsubscribe'
 import { PrivateUser } from 'common/user'
 import { notification_preferences } from 'common/user-notification-preferences'
@@ -11,12 +13,12 @@ import {
   signUnsubscribe,
 } from 'shared/unsubscribe-links'
 
-jest.mock('shared/utils', () => ({ getPrivateUser: jest.fn() }))
-jest.mock('shared/analytics', () => ({ trackPublicEvent: jest.fn() }))
-jest.mock('shared/supabase/init', () => ({
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('shared/utils', () => ({ getPrivateUser: vi.fn() }))
+vi.mock('shared/analytics', () => ({ trackPublicEvent: vi.fn() }))
+vi.mock('shared/supabase/init', () => ({
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('shared/supabase/users', () => ({ updatePrivateUser: jest.fn() }))
+vi.mock('shared/supabase/users', () => ({ updatePrivateUser: vi.fn() }))
 
 type Query = Record<string, string | undefined>
 let status = 0
@@ -43,7 +45,7 @@ const sent = () => body
 
 let user: PrivateUser
 beforeEach(() => {
-  jest.clearAllMocks()
+  vi.clearAllMocks()
   status = 0
   body = ''
   process.env.UNSUBSCRIBE_SIGNING_KEY = 'test-signing-key'
@@ -62,10 +64,10 @@ beforeEach(() => {
     notificationPreferences:
       notificationPreferences as notification_preferences,
   }
-  jest.mocked(getPrivateUser).mockResolvedValue(user)
-  jest
-    .mocked(createSupabaseDirectClient)
-    .mockReturnValue({} as ReturnType<typeof createSupabaseDirectClient>)
+  vi.mocked(getPrivateUser).mockResolvedValue(user)
+  vi.mocked(createSupabaseDirectClient).mockReturnValue(
+    {} as ReturnType<typeof createSupabaseDirectClient>
+  )
 })
 
 it.each<{ name: string; type: string | undefined }>([
@@ -166,7 +168,7 @@ describe('signed links', () => {
         ? signUnsubscribe('someone-else', 'tagged_user')
         : sig
     for (const method of ['GET', 'POST']) {
-      jest.clearAllMocks()
+      vi.clearAllMocks()
       await call(method, { id: user.id, type: 'tagged_user', sig: signature })
       expectNoChange()
       expect(sent()).toContain(
@@ -193,7 +195,7 @@ describe('signed links', () => {
 
   it('never shows the email address', async () => {
     for (const type of ['tagged_user', 'opt_out_all']) {
-      jest.clearAllMocks()
+      vi.clearAllMocks()
       await invoke({ id: user.id, type })
       expect(updatePrivateUser).toHaveBeenCalledTimes(1)
       expect(sent()).not.toContain(user.email!)

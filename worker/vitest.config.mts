@@ -49,6 +49,7 @@ export default defineConfig(async () => ({
     }),
   ],
   test: {
+    name: 'worker',
     root: import.meta.dirname,
     include: ['test/**/*.test.ts'],
     setupFiles: ['./test/setup.ts'],

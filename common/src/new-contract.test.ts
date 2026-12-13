@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { CPMMMultiContract } from './contract'
 import { getNewContract, VERSUS_COLORS } from './new-contract'
 import { User } from './user'

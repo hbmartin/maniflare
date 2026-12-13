@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+
 import { APIRealtimeClient } from './websocket-client'
 
 // A stand-in for the browser's WebSocket, driven by the test.
@@ -37,14 +39,14 @@ describe('APIRealtimeClient', () => {
   beforeEach(() => {
     FakeSocket.made = []
     globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket
-    jest.useFakeTimers()
-    jest.spyOn(Math, 'random').mockReturnValue(1)
-    jest.spyOn(console, 'error').mockImplementation(() => {})
+    vi.useFakeTimers()
+    vi.spyOn(Math, 'random').mockReturnValue(1)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
   })
   afterEach(() => {
     globalThis.WebSocket = realWebSocket
-    jest.useRealTimers()
-    jest.restoreAllMocks()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('opens no socket until something subscribes', () => {
@@ -71,7 +73,7 @@ describe('APIRealtimeClient', () => {
       FakeSocket.made[before - 1].closed()
       let waited = 0
       while (FakeSocket.made.length === before) {
-        jest.advanceTimersByTime(1000)
+        vi.advanceTimersByTime(1000)
         waited += 1000
       }
       waits.push(waited)
@@ -82,7 +84,7 @@ describe('APIRealtimeClient', () => {
     FakeSocket.made[FakeSocket.made.length - 1].open()
     FakeSocket.made[FakeSocket.made.length - 1].closed()
     const before = FakeSocket.made.length
-    jest.advanceTimersByTime(5000)
+    vi.advanceTimersByTime(5000)
     expect(FakeSocket.made.length).toBe(before + 1)
   })
 
@@ -92,8 +94,8 @@ describe('APIRealtimeClient', () => {
     const first = FakeSocket.made[0]
     first.open()
     // The heartbeat goes unanswered: the socket is dropped and replaced.
-    jest.advanceTimersByTime(20_000)
-    jest.advanceTimersByTime(5000)
+    vi.advanceTimersByTime(20_000)
+    vi.advanceTimersByTime(5000)
     expect(FakeSocket.made).toHaveLength(2)
     const second = FakeSocket.made[1]
     second.open()
@@ -105,13 +107,13 @@ describe('APIRealtimeClient', () => {
     const { txid } = JSON.parse(second.sent[second.sent.length - 1])
     second.onmessage?.({ data: JSON.stringify({ type: 'ack', txid }) })
     await expect(pending).resolves.toBeUndefined()
-    jest.advanceTimersByTime(9000)
+    vi.advanceTimersByTime(9000)
     expect(FakeSocket.made).toHaveLength(2)
   })
 
   it('drops a message that is not JSON', () => {
     const client = new APIRealtimeClient('wss://x/ws')
-    const handler = jest.fn()
+    const handler = vi.fn()
     client.subscribe(['global'], handler).catch(() => {})
     FakeSocket.made[0].open()
     expect(() =>

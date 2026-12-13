@@ -1,5 +1,5 @@
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
 
 import { APIError, untilSignedOut } from 'web/lib/api/api'
 import { isSigningOut, markSigningOut } from 'web/lib/auth/signing-out'

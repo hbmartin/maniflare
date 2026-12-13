@@ -27,36 +27,42 @@
 // locks, retries and resolutions from before edits were keyed are gone with
 // Postgres: the write coordinator runs one command at a time, and its batch
 // is atomic. No live database or network is used.
-jest.mock('api/helpers/endpoint', () => ({
-  APIError: jest.requireActual('common/api/utils').APIError,
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
+vi.mock('api/helpers/endpoint', async () => ({
+  APIError: (
+    await vi.importActual<typeof import('common/api/utils')>('common/api/utils')
+  ).APIError,
 }))
-jest.mock('api/helpers/rate-limit', () => ({
+vi.mock('api/helpers/rate-limit', () => ({
   onlyUsersWhoCanPerformAction: (_action: string, handler: unknown) => handler,
 }))
-jest.mock('shared/supabase/init', () => ({
-  ...jest.requireActual('shared/supabase/init'),
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('shared/supabase/init', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/supabase/init')>()),
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('shared/utils', () => ({
-  ...jest.requireActual('shared/utils'),
-  log: Object.assign(jest.fn(), { warn: jest.fn(), error: jest.fn() }),
+vi.mock('shared/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/utils')>()),
+  log: Object.assign(vi.fn(), { warn: vi.fn(), error: vi.fn() }),
 }))
-jest.mock('shared/analytics', () => ({ trackPublicEvent: jest.fn() }))
-jest.mock('shared/create-notification', () => ({
-  createContractResolvedNotifications: jest.fn(),
+vi.mock('shared/analytics', () => ({ trackPublicEvent: vi.fn() }))
+vi.mock('shared/create-notification', () => ({
+  createContractResolvedNotifications: vi.fn(),
 }))
-jest.mock('shared/helpers/user-contract-metrics', () => {
-  const actual = jest.requireActual('shared/helpers/user-contract-metrics')
+vi.mock('shared/helpers/user-contract-metrics', async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import('shared/helpers/user-contract-metrics')
+  >()
   return {
     ...actual,
-    bulkUpdateContractMetricsQuery: jest.fn(
+    bulkUpdateContractMetricsQuery: vi.fn(
       actual.bulkUpdateContractMetricsQuery
     ),
   }
 })
-jest.mock('shared/websockets/helpers', () => ({
-  ...jest.requireActual('shared/websockets/helpers'),
-  broadcastUpdatedContract: jest.fn(),
+vi.mock('shared/websockets/helpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/websockets/helpers')>()),
+  broadcastUpdatedContract: vi.fn(),
 }))
 
 import { unresolveMain } from 'api/unresolve'
@@ -248,7 +254,7 @@ describeSqlite('unresolving a market', () => {
     time: number
   ) => {
     await tick()
-    const now = jest.spyOn(Date, 'now').mockReturnValue(time)
+    const now = vi.spyOn(Date, 'now').mockReturnValue(time)
     try {
       return await resolveWith({ outcome, answerId })
     } finally {
@@ -300,10 +306,10 @@ describeSqlite('unresolving a market', () => {
     ).map((r) => r.idempotency_key)
 
   beforeEach(() => {
-    jest.clearAllMocks()
+    vi.clearAllMocks()
     provisions = 0
     t = testDatabase()
-    jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+    vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
     t.insert('users', {
       id: CREATOR,
       username: CREATOR,
@@ -661,9 +667,9 @@ describeSqlite('unresolving a market', () => {
     it('nothing of an unresolve whose batch fails, which goes through after', async () => {
       await resolve('A', 'YES')
       await resolve('B', 'NO')
-      jest
-        .mocked(bulkUpdateContractMetricsQuery)
-        .mockReturnValueOnce(`insert into no_such_table (id) values (1)`)
+      vi.mocked(bulkUpdateContractMetricsQuery).mockReturnValueOnce(
+        `insert into no_such_table (id) values (1)`
+      )
 
       const before = paid()
       await expect(unresolve('B')).rejects.toThrow()
@@ -868,10 +874,10 @@ describeSqlite('unresolving a market', () => {
     // YES" and all.
     it('tells open pages that the resolution is gone, once it has committed', async () => {
       await resolveMarket('YES')
-      jest.mocked(broadcastUpdatedContract).mockClear()
+      vi.mocked(broadcastUpdatedContract).mockClear()
       await unresolve()
 
-      const messages = jest.mocked(broadcastUpdatedContract).mock.calls
+      const messages = vi.mocked(broadcastUpdatedContract).mock.calls
       expect(messages).toHaveLength(1)
       expect(JSON.parse(JSON.stringify(messages[0][1]))).toMatchObject({
         id: 'market',

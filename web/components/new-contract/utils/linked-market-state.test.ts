@@ -1,5 +1,5 @@
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
 import type { MarketDraft } from 'common/drafts'
 import { API } from 'common/api/schema'
 import type { Contract } from 'common/contract'

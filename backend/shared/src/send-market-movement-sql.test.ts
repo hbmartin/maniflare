@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
 import { HOUR_MS } from 'common/util/time'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import {
@@ -7,13 +9,13 @@ import {
 } from 'shared/test/d1'
 import { sendMarketMovementNotifications } from './send-market-movement-notifications'
 
-jest.mock('shared/supabase/init', () => ({
-  ...jest.requireActual('shared/supabase/init'),
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('shared/supabase/init', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/supabase/init')>()),
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('shared/utils', () => ({
-  ...jest.requireActual('shared/utils'),
-  log: Object.assign(jest.fn(), { error: jest.fn(), warn: jest.fn() }),
+vi.mock('shared/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/utils')>()),
+  log: Object.assign(vi.fn(), { error: vi.fn(), warn: vi.fn() }),
 }))
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
@@ -56,7 +58,7 @@ describeSqlite('market movement SQL', () => {
 
   beforeEach(() => {
     t = testDatabase()
-    jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+    vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
   })
 
   it('tells followers who want it that a market moved', async () => {

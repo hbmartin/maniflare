@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
 import { creategroup } from 'api/create-group'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import {
@@ -7,14 +9,14 @@ import {
 } from 'shared/test/d1'
 import { getUser } from 'shared/utils'
 
-jest.mock('shared/supabase/init', () => ({
-  ...jest.requireActual('shared/supabase/init'),
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('shared/supabase/init', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/supabase/init')>()),
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('shared/utils', () => ({
-  ...jest.requireActual('shared/utils'),
-  getUser: jest.fn(),
-  log: Object.assign(jest.fn(), { error: jest.fn(), warn: jest.fn() }),
+vi.mock('shared/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/utils')>()),
+  getUser: vi.fn(),
+  log: Object.assign(vi.fn(), { error: vi.fn(), warn: vi.fn() }),
 }))
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
@@ -24,9 +26,10 @@ describeSqlite('creategroup', () => {
 
   beforeEach(() => {
     t = testDatabase()
-    jest
-      .mocked(getUser)
-      .mockResolvedValue({ id: 'alice', username: 'alice' } as never)
+    vi.mocked(getUser).mockResolvedValue({
+      id: 'alice',
+      username: 'alice',
+    } as never)
   })
 
   it('takes another slug when a Topic created at once took its own', async () => {
@@ -35,7 +38,7 @@ describeSqlite('creategroup', () => {
     const db = Object.create(t.db)
     db.oneOrNone = (sql: string, values?: unknown) =>
       sql.includes('where slug =') ? null : t.db.oneOrNone(sql, values)
-    jest.mocked(createSupabaseDirectClient).mockReturnValue(db)
+    vi.mocked(createSupabaseDirectClient).mockReturnValue(db)
 
     const { group } = (await t.run(() =>
       creategroup(

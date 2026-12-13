@@ -36,7 +36,6 @@ import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { Pagination } from 'web/components/widgets/pagination'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
-import { useRedirectIfSignedOut } from 'web/hooks/use-redirect-if-signed-out'
 import { useIsAuthorized, usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 
@@ -53,7 +52,6 @@ const notificationPage = createParser<number>({
 export default function NotificationsPage() {
   const privateUser = usePrivateUser()
   const user = useUser()
-  useRedirectIfSignedOut()
   const [navigateToSection, setNavigateToSection] = useState<string>()
   const router = useRouter()
   useEffect(() => {

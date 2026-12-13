@@ -1,8 +1,10 @@
-jest.mock('shared/supabase/init', () => ({
-  createSupabaseDirectClient: jest.fn(() => 'pg'),
+import { it, expect, vi } from 'vitest'
+
+vi.mock('shared/supabase/init', () => ({
+  createSupabaseDirectClient: vi.fn(() => 'pg'),
 }))
-jest.mock('shared/supabase/market-links', () => ({
-  getMarketLinks: jest.fn(),
+vi.mock('shared/supabase/market-links', () => ({
+  getMarketLinks: vi.fn(),
 }))
 
 import { MarketLinks } from 'common/market-links'
@@ -20,7 +22,7 @@ it("reads a market's links with the child list capped", async () => {
     childCount: 0,
     hiddenChildCount: 0,
   }
-  jest.mocked(getMarketLinks).mockResolvedValue(links)
+  vi.mocked(getMarketLinks).mockResolvedValue(links)
   await expect(handler({ contractId: 'game' })).resolves.toBe(links)
   expect(getMarketLinks).toHaveBeenCalledWith('pg', 'game', 50)
 })

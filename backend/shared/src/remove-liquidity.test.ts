@@ -1,34 +1,37 @@
-jest.mock('api/helpers/endpoint', () => ({
-  APIError: jest.requireActual('common/api/utils').APIError,
+import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest'
+
+vi.mock('api/helpers/endpoint', async () => ({
+  APIError: (
+    await vi.importActual<typeof import('common/api/utils')>('common/api/utils')
+  ).APIError,
 }))
-jest.mock('api/helpers/rate-limit', () => ({
+vi.mock('api/helpers/rate-limit', () => ({
   onlyUsersWhoCanPerformAction: (_action: string, handler: unknown) => handler,
 }))
-jest.mock('shared/supabase/init', () => ({
-  ...jest.requireActual('shared/supabase/init'),
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('shared/supabase/init', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/supabase/init')>()),
+  createSupabaseDirectClient: vi.fn(),
 }))
 // Spies that run the real code, for what a case says is never done.
-jest.mock('shared/supabase/answers', () => {
-  const actual = jest.requireActual('shared/supabase/answers')
-  return { ...actual, updateAnswers: jest.fn(actual.updateAnswers) }
+vi.mock('shared/supabase/answers', async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import('shared/supabase/answers')
+  >()
+  return { ...actual, updateAnswers: vi.fn(actual.updateAnswers) }
 })
-jest.mock('shared/txn/run-txn', () => {
-  const actual = jest.requireActual('shared/txn/run-txn')
-  return { ...actual, runTxns: jest.fn(actual.runTxns) }
+vi.mock('shared/txn/run-txn', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('shared/txn/run-txn')>()
+  return { ...actual, runTxns: vi.fn(actual.runTxns) }
 })
-jest.mock('shared/websockets/helpers', () => ({
-  ...jest.requireActual('shared/websockets/helpers'),
-  broadcastNewSubsidy: jest.fn(),
-  broadcastUpdatedAnswers: jest.fn(),
-  broadcastUpdatedContract: jest.fn(),
+vi.mock('shared/websockets/helpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/websockets/helpers')>()),
+  broadcastNewSubsidy: vi.fn(),
+  broadcastUpdatedAnswers: vi.fn(),
+  broadcastUpdatedContract: vi.fn(),
 }))
-jest.mock(
-  'shared/notifications/create-liquidity-returned-notifications',
-  () => ({
-    createLiquidityReturnedNotifications: jest.fn(),
-  })
-)
+vi.mock('shared/notifications/create-liquidity-returned-notifications', () => ({
+  createLiquidityReturnedNotifications: vi.fn(),
+}))
 
 import { sumBy, uniq } from 'lodash'
 
@@ -36,7 +39,7 @@ import { removeLiquidity } from 'api/remove-liquidity'
 import { AuthedUser } from 'api/helpers/endpoint'
 import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
 import { CPMMContract } from 'common/contract'
-import * as contractFlags from 'common/contract'
+import type { ContractFlags } from 'shared/test/contract-flags'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import {
   getLiquidityPoolPayouts,
@@ -108,7 +111,7 @@ const wrote = () =>
 
 const synced = async <T>(uid: string, fn: () => Promise<T>) => {
   t = testDatabase()
-  jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+  vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
   const { answers } = contract as unknown as { answers?: Answer[] }
   seedMarket(t, { ...contract }, answers ?? [])
   seedLiquidity(t, liquidities)
@@ -146,10 +149,13 @@ const synced = async <T>(uid: string, fn: () => Promise<T>) => {
 // The switches, set per test and put back as committed after: LP shares
 // (off, and no row carrying them: as branch A withdrew), and the pool path
 // of linked markets.
-const flags = contractFlags as {
-  LINKED_MULTI_POOL_WITHDRAWAL_ENABLED: boolean
-  LP_UNITS_ENABLED: boolean
-}
+const flags = vi.hoisted(() => ({} as ContractFlags))
+vi.mock('common/contract', async (importOriginal) =>
+  (await import('shared/test/contract-flags')).settableFlags(
+    await importOriginal(),
+    flags
+  )
+)
 const committedPoolSwitch = flags.LINKED_MULTI_POOL_WITHDRAWAL_ENABLED
 const committedUnits = flags.LP_UNITS_ENABLED
 const setPoolSwitch = (on: boolean) => {
@@ -184,7 +190,7 @@ const payouts = (outcome: 'YES' | 'NO') =>
   )
 
 beforeEach(() => {
-  jest.clearAllMocks()
+  vi.clearAllMocks()
   setUnits(false)
   largestPosition = 0
   afterSeed = undefined
@@ -358,7 +364,7 @@ describeSqlite('removing liquidity', () => {
   )
 
   it('announces nothing when a credit fails', async () => {
-    jest.mocked(runTxns).mockRejectedValueOnce(new Error('failed'))
+    vi.mocked(runTxns).mockRejectedValueOnce(new Error('failed'))
     await expect(invoke(300)).rejects.toThrow('failed')
     expect(wrote()).toBe(false)
     expect(broadcastNewSubsidy).not.toHaveBeenCalled()
@@ -660,7 +666,7 @@ describeSqlite('removing liquidity', () => {
     expect(broadcastUpdatedContract).not.toHaveBeenCalled()
     await response.continue?.()
     expect(broadcastUpdatedContract).toHaveBeenCalledTimes(1)
-    expect(jest.mocked(broadcastUpdatedContract).mock.calls[0]).toEqual([
+    expect(vi.mocked(broadcastUpdatedContract).mock.calls[0]).toEqual([
       'public',
       expect.objectContaining({
         id: 'market',
@@ -1055,7 +1061,7 @@ describeSqlite('removing liquidity', () => {
         undefined
       )
       // A second run with the key: refused under the lock, nothing written.
-      jest.clearAllMocks()
+      vi.clearAllMocks()
       payments = []
       const again = await withdraw(
         { amount: 1 },

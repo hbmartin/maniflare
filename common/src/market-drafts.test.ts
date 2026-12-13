@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { API } from './api/schema'
 
 describe('linked market drafts', () => {

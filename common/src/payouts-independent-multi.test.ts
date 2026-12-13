@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest'
 import { sum } from 'lodash'
 import { Answer } from './answer'
 import { CPMMMultiContract } from './contract'

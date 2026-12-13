@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { type Txn } from './txn'
 import { PUBLIC_MANALINK_DESCRIPTION, toPublicTxn } from './public-txn'
 

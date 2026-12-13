@@ -1,4 +1,4 @@
-// cpmm-multi-2 conservation grid (Level-1, jest).
+// cpmm-multi-2 conservation grid (Level-1, unit tests).
 //
 // Drives the REAL vendor calc + payout functions through create -> trades -> add-liquidity
 // -> resolve scenarios and asserts the master conservation law:
@@ -16,6 +16,7 @@
 // (partial / sell-all round-trip), whole-market AND per-answer add-liquidity, resolve.
 // Remaining gaps live in the instance harness (validate_lifecycle.py), not here: real
 // API/DB plumbing, drizzle scheduling, and the v1->v2 conversion lifecycle.
+import { describe, it, expect } from 'vitest'
 import { mapValues, sum, sumBy } from 'lodash'
 import { Answer } from './answer'
 import { LimitBet } from './bet'

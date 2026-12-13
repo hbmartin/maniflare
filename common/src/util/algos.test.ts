@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { BINARY_SEARCH_NAN_ERROR, binarySearch, findRoot } from './algos'
 
 describe('findRoot', () => {

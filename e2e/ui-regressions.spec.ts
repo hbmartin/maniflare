@@ -3,6 +3,8 @@ import { expect, test, type Page } from '@playwright/test'
 import { codesSentTo, nextCode } from './codes'
 
 const searchEndpoint = (url: URL) => url.pathname === '/api/search-markets-full'
+const groupRolesEndpoint = (url: URL) =>
+  url.pathname === '/api/get-my-group-roles'
 const snapshotEndpoint = (url: URL) =>
   url.pathname === '/api/get-daily-changed-metrics-and-contracts'
 
@@ -19,6 +21,8 @@ const visitorAddresses = {
   'username-only': '10.0.2.10',
   'browse-reader': '10.0.2.11',
   'browse-creator': '10.0.2.12',
+  'browse-pagination': '10.0.2.13',
+  'browse-followed': '10.0.2.14',
 }
 
 async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
@@ -550,6 +554,122 @@ test('Browse finds new markets while open and when returning to the page', async
   } finally {
     await writer.close()
   }
+})
+
+test('Browse resumes visible pagination after a live refresh', async ({
+  page,
+}) => {
+  await signIn(page, 'browse-pagination')
+  await join(page, 'browse-pagination')
+  const question = 'Will the last open market load without scrolling?'
+  const { id } = await createMarket(page, question)
+  const result = await page.request.get('/api/search-markets-full', {
+    params: { sort: 'newest', term: question },
+  })
+  expect(result.ok()).toBe(true)
+  const [fixture] = (await result.json()).filter(
+    (market: { id: string }) => market.id === id
+  )
+  const older = {
+    ...fixture,
+    id: 'older-open-market',
+    createdTime: fixture.createdTime - 1,
+  }
+  const oldest = {
+    ...fixture,
+    id: 'oldest-open-market',
+    createdTime: fixture.createdTime - 2,
+  }
+  let rows = [fixture]
+  await page.route(searchEndpoint, (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const cutoff = params.get('beforeTime')
+    const matches = cutoff
+      ? rows.filter((row) => row.createdTime < Number(cutoff))
+      : rows
+    return route.fulfill({
+      json: matches.slice(0, Number(params.get('limit'))),
+    })
+  })
+
+  const refresh = () =>
+    page.evaluate(() => {
+      window.dispatchEvent(
+        new PageTransitionEvent('pageshow', { persisted: true })
+      )
+    })
+  const end = page.getByText('No more results', { exact: false })
+  const empty = page.getByText('No questions found under this filter.')
+  await page.goto('/browse?f=open')
+  await expect(page.locator(`[data-market-id="${id}"]`)).toBeVisible()
+  await expect(end).toBeVisible()
+
+  // An older matching market appears below an unchanged, exhausted window.
+  rows = [fixture, older]
+  await refresh()
+  await expect(
+    page.locator('[data-market-id="older-open-market"]')
+  ).toBeVisible()
+  await expect(end).toBeVisible()
+
+  // The previous window empties, but an older market still matches the filter.
+  rows = [oldest]
+  await refresh()
+  await expect(
+    page.locator('[data-market-id="oldest-open-market"]')
+  ).toBeVisible()
+  await expect(page.locator('[data-market-id]')).toHaveCount(1)
+  await expect(empty).toHaveCount(0)
+
+  rows = []
+  await refresh()
+  await expect(empty).toBeVisible()
+})
+
+test('ranked Followed Browse refreshes after a same-count Topic swap', async ({
+  page,
+}) => {
+  await signIn(page, 'browse-followed')
+  await join(page, 'browse-followed')
+  const question = 'Which followed topic is on this list?'
+  const { id } = await createMarket(page, question)
+  const result = await page.request.get('/api/search-markets-full', {
+    params: { sort: 'newest', term: question },
+  })
+  expect(result.ok()).toBe(true)
+  const [fixture] = (await result.json()).filter(
+    (market: { id: string }) => market.id === id
+  )
+
+  let groupId = 'formerly-followed'
+  await page.route(groupRolesEndpoint, (route) =>
+    route.fulfill({ json: [{ groupId, role: 'member' }] })
+  )
+  await page.route(searchEndpoint, (route) =>
+    route.fulfill({ json: [{ ...fixture, id: groupId }] })
+  )
+
+  const setVisible = (visible: boolean) =>
+    page.evaluate((visible) => {
+      Object.defineProperty(document, 'hidden', {
+        configurable: true,
+        value: !visible,
+      })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, visible)
+  const membership = () =>
+    page.waitForResponse((res) => groupRolesEndpoint(new URL(res.url())))
+  await Promise.all([membership(), page.goto('/browse?s=score&tf=followed')])
+  await expect(
+    page.locator('[data-market-id="formerly-followed"]')
+  ).toBeVisible()
+  await setVisible(false)
+  groupId = 'newly-followed'
+  await Promise.all([membership(), setVisible(true)])
+  await expect(page.locator('[data-market-id="newly-followed"]')).toBeVisible()
+  await expect(
+    page.locator('[data-market-id="formerly-followed"]')
+  ).toHaveCount(0)
 })
 
 test('preserves Browse topic focus across delayed search results', async ({

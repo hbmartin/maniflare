@@ -12,12 +12,11 @@ import {
   isOnboardingError,
   type ErrorCode,
 } from 'common/api/utils'
+import { onboardingPath, safeNext, signInPath } from 'common/auth/auth-pages'
 import {
-  onboardingPath,
-  safeNext,
-  signInPath,
-} from 'common/auth/auth-pages'
-import { cookieHeaderHasSession } from 'common/auth/session-cookie'
+  cookieHeaderHasSession,
+  SESSION_COOKIE_NAMES,
+} from 'common/auth/session-cookie'
 import type { User } from 'common/user'
 import { appendQuery, formatApiCall, type ApiCaller } from 'common/util/api'
 
@@ -27,10 +26,11 @@ import { appendQuery, formatApiCall, type ApiCaller } from 'common/util/api'
 // page's own origin (worker/fetch.ts); under `next dev` the request goes to
 // the API process (API_ORIGIN, default http://localhost:8787).
 
-const apiFetch = (request: Request) =>
-  (inProcessApi() ?? fetch)(request)
+const apiFetch = (request: Request) => (inProcessApi() ?? fetch)(request)
 
 const apiOrigin = () => process.env.API_ORIGIN ?? 'http://localhost:8787'
+
+class ServerApiTransportError extends Error {}
 
 /** Calls the API as the User of the request being rendered. */
 export function serverApi(ctx: GetServerSidePropsContext): ApiCaller {
@@ -41,21 +41,31 @@ export function serverApi(ctx: GetServerSidePropsContext): ApiCaller {
       method === 'POST' ? url : appendQuery(url, rest),
       apiOrigin()
     )
-    const response = await apiFetch(
-      new Request(target, {
-        method,
-        headers: headersFor(ctx),
-        body: method === 'POST' ? JSON.stringify(rest) : undefined,
-      })
-    )
-    const json = (await response.json()) as Record<string, any>
-    if (!response.ok)
+    const request = new Request(target, {
+      method,
+      headers: headersFor(ctx),
+      body: method === 'POST' ? JSON.stringify(rest) : undefined,
+    })
+    let response: Response
+    try {
+      response = await apiFetch(request)
+    } catch (cause) {
+      throw new ServerApiTransportError('Could not reach the API', { cause })
+    }
+
+    if (!response.ok) {
+      const body = (await response.json().catch(() => undefined)) as
+        | { message?: unknown; details?: unknown }
+        | undefined
       throw new APIError(
         response.status as ErrorCode,
-        json?.message,
-        json?.details
+        typeof body?.message === 'string'
+          ? body.message
+          : response.statusText || 'API request failed',
+        body?.details
       )
-    return json as any
+    }
+    return (await response.json()) as any
   }
 }
 
@@ -89,14 +99,33 @@ export function withServerApi<P extends Record<string, any>>(
       return await fn(ctx, serverApi(ctx))
     } catch (error) {
       if (!(error instanceof APIError)) throw error
-      if (isEndedSessionError(error))
+      if (isEndedSessionError(error)) {
+        expireSessionCookies(ctx)
         return redirect(signInPath(ctx.resolvedUrl))
+      }
       if (isOnboardingError(error))
         return redirect(onboardingPath(ctx.resolvedUrl))
       if (error.code === 404) return { notFound: true }
       throw error
     }
   }
+}
+
+function expireSessionCookies(ctx: GetServerSidePropsContext) {
+  if (!cookieHeaderHasSession(ctx.req.headers.cookie)) return
+  const header = ctx.res.getHeader('Set-Cookie')
+  const existing = Array.isArray(header)
+    ? header
+    : header
+    ? [String(header)]
+    : []
+  const expired = SESSION_COOKIE_NAMES.map(
+    (name) =>
+      `${name}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${
+        name.startsWith('__Secure-') ? '; Secure' : ''
+      }`
+  )
+  ctx.res.setHeader('Set-Cookie', [...existing, ...expired])
 }
 
 export type HomePageProps = { auth?: User | null }
@@ -107,12 +136,19 @@ export type HomePageProps = { auth?: User | null }
  * browser clears it and goes to sign-in, replacing the history entry. If the
  * API fails for a moment, the browser loads the User instead.
  */
-export const homePageProps = withServerApi<HomePageProps>(async (_ctx, api) => {
+export const homePageProps = withServerApi<HomePageProps>(async (ctx, api) => {
   try {
     return { props: { auth: await api('me', {}) } }
   } catch (error) {
-    if (isEndedSessionError(error)) return { props: { auth: null } }
-    if (error instanceof APIError && error.code >= 500) return { props: {} }
+    if (isEndedSessionError(error)) {
+      expireSessionCookies(ctx)
+      return { props: { auth: null } }
+    }
+    if (
+      error instanceof ServerApiTransportError ||
+      (error instanceof APIError && error.code >= 500)
+    )
+      return { props: {} }
     throw error
   }
 })
@@ -170,9 +206,7 @@ export const onboardingPageProps: GetServerSideProps = async (ctx) => {
  * trusting it would send a visitor whose session has ended round between
  * sign-in and the page they were going to.
  */
-async function sessionOf(
-  ctx: GetServerSidePropsContext
-): Promise<PageSession> {
+async function sessionOf(ctx: GetServerSidePropsContext): Promise<PageSession> {
   if (!cookieHeaderHasSession(ctx.req.headers.cookie)) return 'none'
   try {
     await serverApi(ctx)('me', {})
@@ -180,7 +214,10 @@ async function sessionOf(
   } catch (error) {
     if (isOnboardingError(error)) return 'invitee'
     // Ended, or its User deactivated: no session to go on with.
-    if (isEndedSessionError(error)) return 'none'
+    if (isEndedSessionError(error)) {
+      expireSessionCookies(ctx)
+      return 'none'
+    }
     // The API failing: the page shows as it is.
     return 'unknown'
   }

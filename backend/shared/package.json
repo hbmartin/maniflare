@@ -5,7 +5,7 @@
   "scripts": {
     "build": "tsc -b && (cd ../../common && tsc-alias) && tsc-alias",
     "alias": "tsc-alias",
-    "test": "node --experimental-vm-modules ./run-tests.cjs",
+    "test": "vitest run --config ../../vitest.config.mts --project backend",
     "verify": "pnpm -w run verify",
     "verify:dir": "eslint . --max-warnings 0"
   },
@@ -24,10 +24,7 @@
     "string-similarity": "4.0.4"
   },
   "devDependencies": {
-    "@types/jest": "29.2.4",
     "@types/numeral": "2.0.5",
-    "jest": "29.3.1",
-    "pg-promise": "11.4.1",
-    "ts-jest": "29.0.3"
+    "pg-promise": "11.4.1"
   }
 }

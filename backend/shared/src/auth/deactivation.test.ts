@@ -1,3 +1,5 @@
+import { describe, it, expect, vi } from 'vitest'
+
 import { runJob } from 'shared/jobs/run-job'
 import { sqliteAvailable, testDatabase } from 'shared/test/d1'
 import {
@@ -35,13 +37,13 @@ describeSqlite('Deactivation cleanup', () => {
     return t
   }
   const cleanupBindings = () => {
-    const remove = jest.fn().mockResolvedValue(undefined)
-    const disconnect = jest.fn().mockResolvedValue(undefined)
+    const remove = vi.fn().mockResolvedValue(undefined)
+    const disconnect = vi.fn().mockResolvedValue(undefined)
     const env = {
       KV: { delete: remove },
       REALTIME: {
         get: () => ({ disconnectUser: disconnect }),
-        idFromName: jest.fn(),
+        idFromName: vi.fn(),
       },
     } as unknown as Parameters<typeof deactivateUser>[1]
     return { remove, disconnect, env }
@@ -56,7 +58,7 @@ describeSqlite('Deactivation cleanup', () => {
 
     // The Deactivation stands; only the KV copy is left to revoke. The log
     // says why.
-    const logged = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       await t.run(() => deactivateUser(t.db, env, 'member'))
       expect(logged.mock.calls.flat().join('\n')).toContain(

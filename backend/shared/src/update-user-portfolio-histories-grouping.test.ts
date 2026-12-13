@@ -1,3 +1,5 @@
+import { it, expect, afterEach, vi } from 'vitest'
+
 import { convertAnswer, convertContract } from 'common/db/convert'
 import type { Row } from 'common/db/types'
 import * as calculations from 'common/calculate-metrics'
@@ -5,25 +7,26 @@ import { Contract, CPMMMultiContract } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
 import { SupabaseDirectClient } from './supabase/init'
 import { getUnresolvedContractMetricsContractsAnswers } from './update-user-portfolio-histories-core'
+import { log as utilsLog } from './utils'
 
 // Exercise the real loader, row converters, SQL builder and financial calculator.
 // Service boundaries fail closed: these tests cannot create a client or write.
-jest.mock('./supabase/init', () => ({
+vi.mock('./supabase/init', () => ({
   createSupabaseDirectClient: () => {
     throw new Error('Unexpected database client creation')
   },
   pgp: { as: { format: (query: string) => query } },
 }))
-jest.mock('./supabase/utils', () => ({
+vi.mock('./supabase/utils', () => ({
   bulkInsert: () => {
     throw new Error('Unexpected database write')
   },
 }))
-jest.mock('./utils', () => ({
+vi.mock('./utils', () => ({
   getUsers: () => {
     throw new Error('Unexpected user lookup')
   },
-  log: Object.assign(jest.fn(), { error: jest.fn(), warn: jest.fn() }),
+  log: Object.assign(vi.fn(), { error: vi.fn(), warn: vi.fn() }),
   prefixedContractColumnsToSelect: 'c.data, c.importance_score',
 }))
 
@@ -100,7 +103,7 @@ const answerRow = (
 ) => ({ id, contract_id: contractId, prob, index } as Row<'answers'>)
 
 const load = async (results: Results) => {
-  const multi = jest.fn().mockResolvedValue(results)
+  const multi = vi.fn().mockResolvedValue(results)
   const pg = { multi } as unknown as SupabaseDirectClient
   const userIds = ['alice', 'bob', '10', '2']
   const loaded = await getUnresolvedContractMetricsContractsAnswers(pg, userIds)
@@ -109,7 +112,7 @@ const load = async (results: Results) => {
   return loaded
 }
 
-afterEach(() => jest.restoreAllMocks())
+afterEach(() => vi.restoreAllMocks())
 
 it('preserves ordered calculator inputs and exact financial results for interleaved users and market types', async () => {
   const answers = [
@@ -165,7 +168,7 @@ it('preserves ordered calculator inputs and exact financial results for interlea
     answers,
   ]
   const originalRows = JSON.stringify(results)
-  const calculate = jest.spyOn(
+  const calculate = vi.spyOn(
     calculations,
     'calculateUpdatedMetricsForContracts'
   )
@@ -205,7 +208,7 @@ it('preserves ordered calculator inputs and exact financial results for interlea
   })
   expect(loaded.metrics[1]).toMatchObject({ loan: 3, marginLoan: 4 })
   expect(loaded.metrics[11]).toMatchObject({ loan: 0, marginLoan: 0 })
-  const { log } = jest.requireMock('./utils')
+  const log = vi.mocked(utilsLog, true)
   expect(log.warn).toHaveBeenCalledTimes(1)
   expect(log.warn.mock.calls[0][0]).toContain(
     'Dropping 1 metric(s) and 0 answer(s)'
@@ -235,7 +238,7 @@ it('preserves ordered calculator inputs and exact financial results for interlea
 })
 
 it('returns the existing empty result and skips calculation when no metrics were loaded', async () => {
-  const calculate = jest.spyOn(
+  const calculate = vi.spyOn(
     calculations,
     'calculateUpdatedMetricsForContracts'
   )
@@ -254,7 +257,7 @@ it('drops a metric whose contract was not loaded, and logs it', async () => {
   // Before the repeatable-read snapshot, a market resolving between the
   // metrics and contracts statements produced exactly this shape and crashed
   // getUnresolvedStatsForToken reading `.token` of undefined.
-  const calculate = jest.spyOn(
+  const calculate = vi.spyOn(
     calculations,
     'calculateUpdatedMetricsForContracts'
   )
@@ -263,7 +266,7 @@ it('drops a metric whose contract was not loaded, and logs it', async () => {
   expect(loaded.contracts).toEqual([])
   expect(loaded.updatedMetricsByContract).toEqual({})
   expect(calculate).not.toHaveBeenCalled()
-  const { log } = jest.requireMock('./utils')
+  const log = vi.mocked(utilsLog, true)
   expect(log.warn).toHaveBeenCalledWith(
     expect.stringContaining('Dropping 1 metric(s) and 0 answer(s)'),
     { contractIds: ['orphan'] }
@@ -271,7 +274,7 @@ it('drops a metric whose contract was not loaded, and logs it', async () => {
 })
 
 it('treats absent inherited-name buckets as empty arrays', async () => {
-  const calculate = jest.spyOn(
+  const calculate = vi.spyOn(
     calculations,
     'calculateUpdatedMetricsForContracts'
   )
@@ -298,7 +301,7 @@ it('treats absent inherited-name buckets as empty arrays', async () => {
 })
 
 it('matches the old filter across deterministic shuffled contracts and metric rows', async () => {
-  const calculate = jest.spyOn(
+  const calculate = vi.spyOn(
     calculations,
     'calculateUpdatedMetricsForContracts'
   )

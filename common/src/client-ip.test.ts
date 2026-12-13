@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { getClientIpCandidates, getBestClientIp, isPublicIp } from './client-ip'
 
 describe('client ip helpers', () => {

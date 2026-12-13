@@ -1,15 +1,17 @@
-jest.mock('shared/supabase/init', () => ({
-  ...jest.requireActual('shared/supabase/init'),
-  createSupabaseDirectClient: jest.fn(),
+import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest'
+
+vi.mock('shared/supabase/init', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/supabase/init')>()),
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('shared/websockets/helpers', () => ({
-  ...jest.requireActual('shared/websockets/helpers'),
-  broadcastUpdatedAnswers: jest.fn(),
-  broadcastUpdatedContract: jest.fn(),
+vi.mock('shared/websockets/helpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/websockets/helpers')>()),
+  broadcastUpdatedAnswers: vi.fn(),
+  broadcastUpdatedContract: vi.fn(),
 }))
 
 import { HOUSE_LIQUIDITY_PROVIDER_ID } from 'common/antes'
-import * as contractFlags from 'common/contract'
+import type { ContractFlags } from 'shared/test/contract-flags'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { sqliteAvailable, testDatabase, TestDatabase } from 'shared/test/d1'
 import {
@@ -30,10 +32,13 @@ const describeSqlite = sqliteAvailable ? describe : describe.skip
 // Whether whole-market liquidity is recorded with its answers, and whether
 // adds are recorded as their provider's own pending liquidity. Set for each
 // case, so the cases hold whichever way the constants are committed.
-const flags = contractFlags as {
-  INDEPENDENT_LIQUIDITY_EARMARK_ENABLED: boolean
-  LP_UNITS_ENABLED: boolean
-}
+const flags = vi.hoisted(() => ({} as ContractFlags))
+vi.mock('common/contract', async (importOriginal) =>
+  (await import('shared/test/contract-flags')).settableFlags(
+    await importOriginal(),
+    flags
+  )
+)
 const committedEarmark = flags.INDEPENDENT_LIQUIDITY_EARMARK_ENABLED
 const committedUnits = flags.LP_UNITS_ENABLED
 const setEarmark = (on: boolean) => {
@@ -49,12 +54,12 @@ afterAll(() => {
 
 let t: TestDatabase
 beforeEach(() => {
-  jest.clearAllMocks()
+  vi.clearAllMocks()
   setEarmark(true)
   setUnits(false)
   if (!sqliteAvailable) return
   t = testDatabase()
-  jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+  vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
 })
 
 const binary = {
@@ -99,7 +104,7 @@ describeSqlite("the house's liquidity on a market that keeps LP shares", () => {
     setUnits(true)
     for (const [i, contract] of [binary, linked].entries()) {
       t = testDatabase()
-      jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+      vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
       await run(contract, i === 1 ? [open('A')] : [])
       expect(provisions()).toEqual([
         expect.objectContaining({
@@ -141,7 +146,7 @@ describeSqlite("the house's liquidity on a market that keeps LP shares", () => {
     for (const [contract, units] of cases) {
       setUnits(units)
       t = testDatabase()
-      jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+      vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
       await run(contract, 'answers' in contract ? [open('A')] : [])
       expect(provisions()).toHaveLength(1)
       expect(provisions()[0].shares).toBeUndefined()
@@ -170,7 +175,7 @@ describeSqlite("the house's liquidity on a market that keeps LP shares", () => {
     expect(readAnswers(t, 'M').map((a) => a.subsidyPool)).toEqual([60, 0])
 
     t = testDatabase()
-    jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+    vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
     await run(
       { ...multi('cpmm-multi-1', false), resolution: 'MKT', resolutionTime: 1 },
       [open('A')]
@@ -187,7 +192,7 @@ describeSqlite("the house's liquidity on a market that keeps LP shares", () => {
       [linked, [open('A')]],
     ] as const) {
       t = testDatabase()
-      jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+      vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
       await run({ ...contract, resolution: 'YES', resolutionTime: 1 }, [
         ...answers,
       ])
