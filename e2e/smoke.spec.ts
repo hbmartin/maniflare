@@ -265,7 +265,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       'href',
       '/media/branding/favicon'
     )
-    await sidebar.getByRole('link', { name: 'Browse' }).click()
+    await sidebar.getByRole('link', { name: 'Home' }).click()
     await expect(operator).toHaveURL(/\/home/)
   }
 
@@ -408,7 +408,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     expect(await readDraft()).not.toContain('and final edits')
     await operator
       .getByRole('navigation', { name: 'Sidebar' })
-      .getByRole('link', { name: 'Browse' })
+      .getByRole('link', { name: 'Home' })
       .click()
     await expect(operator).toHaveURL(/\/home$/)
     // Saves reach localStorage in a batch a moment later.
@@ -419,7 +419,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
     await setPendingDescription(operator, '<img src="/logo.png" alt="Draft image">')
     await operator
       .getByRole('navigation', { name: 'Sidebar' })
-      .getByRole('link', { name: 'Browse' })
+      .getByRole('link', { name: 'Home' })
       .click()
     await expect(operator).toHaveURL(/\/home$/)
     await expect.poll(readDraft).toContain('Draft image')
@@ -615,9 +615,9 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       await coldMarket.goto(marketPath)
       await profileRequested
       await expect(coldMarket.getByText('Will the end-to-end test pass?').first()).toBeVisible()
-      await expect(coldMarket.getByRole('button', { name: 'More menu' })).toHaveCount(0)
+      await expect(coldMarket.getByRole('link', { name: 'New Bet' })).toHaveCount(0)
       releaseProfile()
-      await expect(coldMarket.getByRole('button', { name: 'More menu' })).toBeVisible()
+      await expect(coldMarket.getByRole('link', { name: 'New Bet' })).toBeVisible()
       await expectNoAuthPrompt(coldMarket)
     } finally {
       releaseProfile()
@@ -636,7 +636,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       if (!cookie) throw new Error('Expected a signed-in browser')
       await tab.context().addCookies([{ ...cookie, value: 'ended.session' }])
 
-      await sidebar.getByRole('link', { name: 'Browse' }).click()
+      await sidebar.getByRole('link', { name: 'Home' }).click()
       await expect(tab).toHaveURL(
         (url) => url.pathname === '/sign-in' && url.searchParams.get('next') === '/home'
       )
@@ -982,27 +982,31 @@ test('static files named by their content are cached for a year', async ({ reque
   expect(logo.headers()['cache-control']).not.toContain('immutable')
 })
 
-async function expectInvitesInSidebars(page: Page, visible: boolean) {
-  const invites = page
-    .getByRole('navigation', { name: 'Sidebar' })
-    .getByRole('link', { name: 'Invites', exact: true })
-  const check = () =>
-    visible
+async function expectInvitesInSidebar(page: Page, visible: boolean, checkMobile = false) {
+  const check = (view: Page) => {
+    const invites = view
+      .getByRole('navigation', { name: 'Sidebar' })
+      .getByRole('link', { name: 'Invites', exact: true })
+    return visible
       ? expect(invites).toHaveAttribute('href', '/me/invitations')
       : expect(invites).toHaveCount(0)
-  await check()
+  }
+  await check(page)
+  if (!checkMobile) return
 
-  const desktopViewport = page.viewportSize()!
-  await page.setViewportSize({ width: 390, height: 844 })
+  const mobile = await page.context().newPage()
   try {
-    await page.getByRole('button', { name: 'More menu' }).click()
-    const drawer = page.getByRole('dialog')
+    await mobile.setViewportSize({ width: 390, height: 844 })
+    await mobile.goto(new URL('/home', page.url()).href)
+    await mobile.getByRole('button', { name: 'More menu' }).click()
+    const drawer = mobile.getByRole('dialog', { name: 'More menu' })
     await expect(drawer).toBeVisible()
-    await check()
-    await page.keyboard.press('Escape')
+    await check(mobile)
+    await mobile.keyboard.press('Escape')
     await expect(drawer).toBeHidden()
   } finally {
-    await page.setViewportSize(desktopViewport)
+    await mobile.close()
+    await page.bringToFront()
   }
 }
 
@@ -1132,7 +1136,7 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     await user.bringToFront()
     await user.goto('/me/invitations')
     await expect(user.getByText(/12\.345/)).toBeVisible()
-    await expectInvitesInSidebars(user, true)
+    await expectInvitesInSidebar(user, true, true)
     await fillUntilEnabled(user, 'Email', nomineeEmail, 'Nominate')
     await updatePolicy(admin, 'users')
     await user.getByRole('button', { name: 'Nominate', exact: true }).click()
@@ -1174,14 +1178,14 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     const profileLink = sidebar.locator('a[href="/invite"]')
     const profile = user.getByText('@invite', { exact: true }).first()
     await user.bringToFront()
-    await expectInvitesInSidebars(user, true)
+    await expectInvitesInSidebar(user, true)
 
     // The next page shows the last answer while it asks again.
     await withHeldInvitationsRead(user, async (hasStarted) => {
       await profileLink.click()
       await expect(profile).toBeVisible()
       await expect.poll(hasStarted).toBe(true)
-      await expectInvitesInSidebars(user, true)
+      await expectInvitesInSidebar(user, true)
     })
 
     // Under Admins only, the pending Nomination keeps the way to withdraw it.
@@ -1194,7 +1198,7 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
       settings: { policy: 'admins' },
     })
     await expect(user).toHaveURL(/\/me\/invitations$/)
-    await expectInvitesInSidebars(user, true)
+    await expectInvitesInSidebar(user, true)
     await expect(user.getByText(nomineeEmail, { exact: true })).toBeVisible()
     await user.getByRole('button', { name: 'Withdraw' }).click()
     await expect(user.getByText('withdrawn', { exact: true })).toBeVisible()
@@ -1202,7 +1206,7 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     // With nothing pending, the next page leaves it out.
     await Promise.all([myInvitationsRead(user), profileLink.click()])
     await expect(profile).toBeVisible()
-    await expectInvitesInSidebars(user, false)
+    await expectInvitesInSidebar(user, false, true)
     await user.goto('/me/invitations')
   })
 
@@ -1216,20 +1220,20 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     const resend = user.getByRole('button', { name: 'Re-send', exact: true })
     const revoke = user.getByRole('button', { name: 'Revoke', exact: true })
     await expect(resend).toBeEnabled()
-    await expectInvitesInSidebars(user, true)
+    await expectInvitesInSidebar(user, true)
 
     await updatePolicy(admin, 'admins')
     await user.reload()
     await expect(resend).toBeHidden()
     await expect(revoke).toBeEnabled()
-    await expectInvitesInSidebars(user, true)
+    await expectInvitesInSidebar(user, true)
     await revoke.click()
     await expect(user.getByText('revoked', { exact: true })).toBeVisible()
   })
 
   await test.step('Admins and Mods keep Invites under Admins only', async () => {
     await operator.bringToFront()
-    await expectInvitesInSidebars(operator, true)
+    await expectInvitesInSidebar(operator, true)
 
     const me = await user.request.get('/api/v0/me')
     expect(me.ok(), await me.text()).toBe(true)
@@ -1244,7 +1248,7 @@ async function checkInvitationPolicy(operator: Page, admin: Page, user: Page) {
     try {
       await user.bringToFront()
       await user.reload()
-      await expectInvitesInSidebars(user, true)
+      await expectInvitesInSidebar(user, true)
     } finally {
       await setRole(null)
     }

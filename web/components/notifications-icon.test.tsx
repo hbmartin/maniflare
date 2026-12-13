@@ -86,7 +86,7 @@ test('the icons under one provider fetch once and show the same count', async ()
   const container = await mount(
     <UnseenNotificationsProvider>
       <NotificationsIcon />
-      <NotificationsIcon solid />
+      <NotificationsIcon />
     </UnseenNotificationsProvider>
   )
   assert.equal(notificationRequests, 1)

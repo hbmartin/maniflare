@@ -23,7 +23,7 @@ export function SignInSubmitButton(props: {
   return (
     <button
       type="submit"
-      className={styles.submitButton}
+      className={styles.submitButton + ' ' + styles.signInSubmitButton}
       disabled={inactive}
       aria-busy={loading}
       onPointerEnter={(event) => setHovering(event.pointerType === 'mouse')}

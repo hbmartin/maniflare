@@ -1,6 +1,13 @@
 import Router from 'next/router'
 import clsx from 'clsx'
-import { memo, MouseEvent, useEffect, useState } from 'react'
+import {
+  memo,
+  MouseEvent,
+  useEffect,
+  useState,
+  type ComponentType,
+  type MouseEventHandler,
+} from 'react'
 import { UserCircleIcon, UserIcon, UsersIcon } from '@heroicons/react/solid'
 import Image from 'next/image'
 import { floor } from 'lodash'
@@ -17,8 +24,17 @@ export const Avatar = memo(
     className?: string
     preventDefault?: boolean
     createdTime?: number
+    fallbackIcon?: ComponentType<{ className?: string; onClick?: MouseEventHandler<SVGSVGElement> }>
   }) => {
-    const { username, noLink, size, className, preventDefault, createdTime } = props
+    const {
+      username,
+      noLink,
+      size,
+      className,
+      preventDefault,
+      createdTime,
+      fallbackIcon: FallbackIcon = UserCircleIcon,
+    } = props
     const [avatarUrl, setAvatarUrl] = useState(props.avatarUrl)
     useEffect(() => setAvatarUrl(props.avatarUrl), [props.avatarUrl])
     const s =
@@ -79,7 +95,7 @@ export const Avatar = memo(
             }}
           />
         ) : (
-          <UserCircleIcon
+          <FallbackIcon
             className={clsx(
               `bg-canvas-0 flex-shrink-0 rounded-full w-${s} h-${s} text-ink-500`,
               isUserFresh && 'ring-1 ring-green-500',

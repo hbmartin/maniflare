@@ -337,31 +337,6 @@ text {
   transition: transform 0.1s ease-in-out;
 }
 
-/* Combined effect: bounce then hold */
-@keyframes touch-press-bounce {
-  0% {
-    transform: scale(1);
-  }
-  25% {
-    transform: scale(0.92);
-  }
-  50% {
-    transform: scale(0.97);
-  }
-  100% {
-    transform: scale(0.95);
-  }
-}
-
-.touch-press-effect {
-  animation: touch-press-bounce 0.15s ease-out forwards;
-}
-
-.touch-release {
-  transform: scale(1);
-  transition: transform 0.1s ease-out;
-}
-
 /* Page container needs to be scrollable when body is fixed */
 @media (max-width: 1024px) {
   .page-scroll-container {

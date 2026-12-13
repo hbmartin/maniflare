@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 import { codesSentTo, nextCode } from './codes'
 
@@ -22,6 +22,7 @@ const visitorAddresses = {
   'browse-creator': '10.0.2.12',
   'browse-pagination': '10.0.2.13',
   'browse-followed': '10.0.2.14',
+  nav: '10.0.2.15',
 }
 
 async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
@@ -288,12 +289,16 @@ test('opens Account from a missing profile on desktop and mobile', async ({ page
     await expect(page.getByRole('heading', { name: '404: Oops!' })).toBeVisible()
     const sidebar = page.getByRole('navigation', { name: 'Sidebar' })
     if (width === 390) {
+      await expect(page.getByRole('button', { name: 'More menu' })).toHaveCount(0)
+      await page
+        .getByRole('navigation', { name: 'Bottom navigation' })
+        .getByRole('link', { name: 'Home' })
+        .click()
       await page.getByRole('button', { name: 'More menu' }).click()
-      const drawer = page.getByRole('dialog')
+      const drawer = page.getByRole('dialog', { name: 'More menu' })
       for (const [name, href] of [
         ['Leagues', '/leagues'],
         ['Explore', '/explore'],
-        ['Create a market', '/create'],
       ]) {
         await expect(drawer.getByRole('link', { name })).toHaveAttribute('href', href)
       }
@@ -313,6 +318,99 @@ test('opens Account from a missing profile on desktop and mobile', async ({ page
   await expect(theme).toHaveValue('dark')
   await page.getByRole('main').getByRole('link', { name: 'Explore' }).click()
   await expect(page).toHaveURL(/\/explore$/)
+})
+
+test('animates navigation on activation and puts the mobile More menu beside Home and Browse', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, 'nav')
+  await join(page, 'nav')
+  await page.setViewportSize({ width: 1364, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/home')
+
+  const sidebar = page.getByRole('navigation', { name: 'Sidebar' })
+  const home = sidebar.getByRole('link', { name: 'Home', exact: true })
+  const create = sidebar.getByRole('link', { name: 'Create a Bet', exact: true })
+  const homeIcon = home.locator('[data-nav-icon="home"]')
+  const activeAnimations = (control: Locator) =>
+    control.evaluate((element) => element.getAnimations({ subtree: true }).length)
+
+  await expect(home).toHaveAttribute('aria-current', 'page')
+  await expect(
+    sidebar.getByRole('link', { name: 'Notifications' }).locator('[data-nav-icon="bell"]')
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'More menu' })).toHaveCount(0)
+  await home.hover()
+  await home.focus()
+  expect(await activeAnimations(homeIcon)).toBe(0)
+  await home.evaluate((link) =>
+    link.addEventListener('click', (event) => event.preventDefault(), { once: true })
+  )
+  await home.press('Enter')
+  await expect.poll(() => activeAnimations(homeIcon)).toBeGreaterThan(0)
+  await expect.poll(() => activeAnimations(homeIcon)).toBe(0)
+  await expect(home).not.toHaveAttribute('data-nav-playing', '')
+
+  await create.hover()
+  expect(await activeAnimations(create)).toBe(0)
+  await create.evaluate((link) =>
+    link.addEventListener('click', (event) => event.preventDefault(), { once: true })
+  )
+  await create.click()
+  await expect.poll(() => activeAnimations(create)).toBeGreaterThan(0)
+  await create.click()
+  await expect(page).toHaveURL(/\/create$/)
+
+  const mobile = await browser.newPage({
+    baseURL,
+    hasTouch: true,
+    viewport: { width: 320, height: 844 },
+    storageState: await page.context().storageState(),
+  })
+  try {
+    await mobile.emulateMedia({ reducedMotion: 'no-preference' })
+    await mobile.goto('/home')
+    const bar = mobile.getByRole('navigation', { name: 'Bottom navigation' })
+    const newBet = bar.getByRole('link', { name: 'New Bet', exact: true })
+    const more = mobile.getByRole('button', { name: 'More menu' })
+    const menuIcon = mobile.locator('[data-nav-icon="hamburger-menu"]')
+    const drawer = mobile.getByRole('dialog', { name: 'More menu' })
+    await expect(more).toBeVisible()
+    const box = (await more.boundingBox())!
+    expect(box.x + box.width).toBeGreaterThan(300)
+    expect(box.y).toBeLessThan(100)
+    await expect(bar.getByRole('button', { name: 'More menu' })).toHaveCount(0)
+    await expect(newBet.locator('[data-nav-icon="plus-circled"]')).toBeVisible()
+
+    await more.tap()
+    await expect(drawer).toBeVisible()
+    await expect.poll(() => activeAnimations(menuIcon)).toBeGreaterThan(0)
+    await mobile.keyboard.press('Escape')
+    await expect(drawer).toBeHidden()
+    await expect(more).toBeFocused()
+
+    await mobile.emulateMedia({ reducedMotion: 'reduce' })
+    await mobile.setViewportSize({ width: 390, height: 844 })
+    await mobile.goto('/browse')
+    await expect(bar.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
+    await more.tap()
+    await expect(drawer).toBeVisible()
+    expect(await activeAnimations(menuIcon)).toBe(0)
+    await drawer.getByRole('button', { name: 'Close menu' }).tap()
+    await expect(drawer).toBeHidden()
+
+    await newBet.tap()
+    await expect(mobile).toHaveURL(/\/create$/)
+    await expect(mobile.getByRole('button', { name: 'More menu' })).toHaveCount(0)
+  } finally {
+    await mobile.close()
+  }
 })
 
 test('restores the owner tab by name when Questions disappears', async ({
@@ -422,7 +520,7 @@ test('Browse finds new markets while open and when returning to the page', async
     await expect(page).toHaveURL(/will-browse-show-this-existing/)
     await createMarket(writer, third)
     const returnRefresh = page.waitForRequest((request) => searchEndpoint(new URL(request.url())))
-    await page.getByRole('link', { name: 'Browse', exact: true }).first().click()
+    await page.getByRole('link', { name: 'Home', exact: true }).first().click()
     await returnRefresh
     await expect(page.locator('[data-market-id]').first()).toContainText(third)
 
@@ -815,6 +913,10 @@ test('aligns Notifications and Invitations page headers', async ({ page }) => {
     })
     await expect(notifications.locator('..')).toHaveCSS('padding-top', padding)
     if (width === 390) {
+      await page
+        .getByRole('navigation', { name: 'Bottom navigation' })
+        .getByRole('link', { name: 'Home' })
+        .click()
       await page.getByRole('button', { name: 'More menu' }).click()
     }
     await page

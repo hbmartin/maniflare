@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { uniqBy } from 'lodash'
 import { useRouter } from 'next/router'
+import type { ReactNode } from 'react'
 
 import { Group } from 'common/group'
 import { buildArray } from 'common/util/array'
@@ -17,18 +18,24 @@ export default function BrowsePage() {
   const user = useUser()
 
   return (
-    <Page trackPageView={'questions page'} className="min-w-0 lg:px-4">
-      {!user && (
-        <div className="px-3 py-0.5 lg:hidden">
-          <ManifoldLogo className="!px-0" />
-        </div>
+    <Page
+      trackPageView="questions page"
+      className="min-w-0 lg:px-4"
+      renderContent={(mobileMenu) => (
+        <>
+          {!user && (
+            <div className="px-3 py-0.5 lg:hidden">
+              <ManifoldLogo className="!px-0" />
+            </div>
+          )}
+          <BrowsePageContent searchAction={mobileMenu} />
+        </>
       )}
-      <BrowsePageContent />
-    </Page>
+    />
   )
 }
 
-export function BrowsePageContent() {
+export function BrowsePageContent(props: { searchAction?: ReactNode }) {
   const user = useUser()
   const isMobile = useIsMobile()
   const router = useRouter()
@@ -49,6 +56,7 @@ export function BrowsePageContent() {
         key={persistPrefix}
         showTopicsFilterPills
         showHotTopics
+        searchAction={props.searchAction}
         persistPrefix={persistPrefix}
         // eslint-disable-next-line jsx-a11y/no-autofocus -- Keep desktop Browse keyboard search ready on a blank visit; mobile and linked queries skip focus.
         autoFocus={autoFocus}

@@ -64,6 +64,7 @@ type SearchProps = {
   onContractClick?: (contract: Contract) => void
   hideActions?: boolean
   headerClassName?: string
+  searchAction?: ReactNode
   isWholePage?: boolean
   // used to determine if search params should be updated in the URL
   useUrlParams?: boolean
@@ -145,6 +146,7 @@ function SearchContent(
     hideActions,
     highlightContractIds,
     headerClassName,
+    searchAction,
     persistPrefix,
     isWholePage,
     autoFocus,
@@ -560,26 +562,29 @@ function SearchContent(
             <div id={searchInstructionsId} className="sr-only">
               Search for markets, users, and topics. Results update below as you type.
             </div>
-            <SearchInput
-              value={query}
-              setValue={setQuery}
-              placeholder={
-                searchType === 'Users'
-                  ? 'Search users'
-                  : searchType === 'Questions' || contractsOnly
-                    ? 'Search questions'
-                    : isMobile
-                      ? 'Search'
-                      : 'Search questions, users, and topics'
-              }
-              // eslint-disable-next-line jsx-a11y/no-autofocus -- intentional: only true when opening the search popover, where focusing the input is expected
-              autoFocus={autoFocus}
-              loading={loading}
-              inputId={searchInputId}
-              listboxId={searchResultsId}
-              instructionsId={searchInstructionsId}
-              expanded={query.length > 0 && totalResults > 0}
-            />
+            <Row className="items-center gap-2">
+              <SearchInput
+                value={query}
+                setValue={setQuery}
+                placeholder={
+                  searchType === 'Users'
+                    ? 'Search users'
+                    : searchType === 'Questions' || contractsOnly
+                      ? 'Search questions'
+                      : isMobile
+                        ? 'Search'
+                        : 'Search questions, users, and topics'
+                }
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- intentional: only true when opening the search popover, where focusing the input is expected
+                autoFocus={autoFocus}
+                loading={loading}
+                inputId={searchInputId}
+                listboxId={searchResultsId}
+                instructionsId={searchInstructionsId}
+                expanded={query.length > 0 && totalResults > 0}
+              />
+              {searchAction}
+            </Row>
             <LiveRegion message={searchAnnouncement} />
           </>
         )}
