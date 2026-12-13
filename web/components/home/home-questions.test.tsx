@@ -5,6 +5,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { test, vi } from 'vitest'
 
+import type { User } from 'common/user'
 import { AuthProvider } from 'web/components/auth-context'
 import { CACHED_USER_KEY } from 'web/lib/auth/signed-in-user'
 import { HomeQuestions } from './home-questions'
@@ -54,3 +55,43 @@ for (const cached of [false, true]) {
     }
   })
 }
+
+test('Home shows once the private User loads after the first load failed', async () => {
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  const user = { id: 'member', balance: 0 } as User
+  let finishProfile!: () => void
+  const profile = new Promise<void>((resolve) => (finishProfile = resolve))
+  // The profile load needs both calls; the realtime hook only the second.
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const { pathname } = new URL(String(input), window.location.origin)
+    if (!pathname.endsWith('/me/private'))
+      return Response.json({}, { status: 503 })
+    await profile
+    return Response.json({ id: 'member' })
+  })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+
+  try {
+    await act(async () => {
+      root.render(
+        <AuthProvider serverUser={user}>
+          <HomeQuestions>
+            <p>Personalized Browse</p>
+          </HomeQuestions>
+        </AuthProvider>
+      )
+    })
+    assert.match(container.textContent ?? '', /Could not load your questions/)
+
+    await act(async () => finishProfile())
+    assert.match(container.textContent ?? '', /Personalized Browse/)
+    assert.doesNotMatch(
+      container.textContent ?? '',
+      /Could not load your questions/
+    )
+  } finally {
+    await act(async () => root.unmount())
+    vi.restoreAllMocks()
+  }
+})

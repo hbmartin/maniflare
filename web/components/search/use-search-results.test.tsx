@@ -216,6 +216,35 @@ test('a late refresh cannot replace results for a new filter', async () => {
   }
 })
 
+test('a refresh says whether it started, which it does not in a hidden tab', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  let requests = 0
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+    requests++
+    return Response.json(initialMarkets.slice(0, 5))
+  })
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
+
+  const view = await mount('browse-refresh-hidden', (ms) =>
+    vi.advanceTimersByTime(ms)
+  )
+  try {
+    assert.equal(requests, 1)
+    await view.click('refresh')
+    assert.equal(view.refreshStarted(), 'false')
+    assert.equal(requests, 1)
+
+    hidden.mockReturnValue(false)
+    await view.click('refresh')
+    assert.equal(view.refreshStarted(), 'true')
+    assert.equal(requests, 2)
+  } finally {
+    await view.close()
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  }
+})
+
 function Probe({
   persistPrefix,
   f,
@@ -246,7 +275,14 @@ function Probe({
       <output data-more={String(result.shouldLoadMore)}>
         {(result.contracts ?? []).map((market) => market.id).join(',')}
       </output>
-      <button id="refresh" onClick={result.refreshBrowseResults}>
+      <button
+        id="refresh"
+        onClick={(event) => {
+          event.currentTarget.dataset.started = String(
+            result.refreshBrowseResults()
+          )
+        }}
+      >
         Refresh
       </button>
       <button id="more" onClick={result.loadMoreContracts}>
@@ -282,6 +318,8 @@ async function mount(
       (container.querySelector('output')?.textContent || '')
         .split(',')
         .filter(Boolean),
+    refreshStarted: () =>
+      container.querySelector<HTMLButtonElement>('#refresh')?.dataset.started,
     hasRefreshError: () => !!container.querySelector('#retry'),
     shouldLoadMore: () =>
       container.querySelector('output')?.dataset.more === 'true',
