@@ -623,7 +623,7 @@ describe('markets', () => {
           kind: 'page',
         }).then((r) => json(r))
       await Promise.all([view(alice), view(bob), view(alice)])
-      const byUser = (rows: { user_id: string }[]) =>
+      const byUser = <T extends { user_id: string }>(rows: T[]) =>
         [...rows].sort((a, b) => (a.user_id < b.user_id ? -1 : 1))
       const views = async () =>
         byUser(
