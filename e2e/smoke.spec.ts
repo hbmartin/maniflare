@@ -14,6 +14,7 @@ import {
   nextInvitationLink,
 } from './codes'
 import { expectPageIdle } from './idle'
+import { withoutWebGL } from './webgl'
 
 // The instance end to end: the Operator signs in with a logged code and
 // onboards, invites a member, and creates a market; the member signs in with
@@ -276,6 +277,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       extraHTTPHeaders: { 'cf-connecting-ip': `10.0.0.${++browserCount}` },
     })
     const page = await context.newPage()
+    await withoutWebGL(page)
     page.on('pageerror', (error) => pageErrors.push(error.message))
     return page
   }
@@ -1017,7 +1019,8 @@ test('clears both rejected session cookie variants from Browse and SSR pages', a
       {
         name,
         value: 'ended.session',
-        url: baseURL!,
+        domain: new URL(baseURL!).hostname,
+        path: '/',
         secure: name.startsWith('__Secure-'),
         httpOnly: true,
       },
@@ -1031,7 +1034,16 @@ test('clears both rejected session cookie variants from Browse and SSR pages', a
   const names = ['maniflare.session_token', '__Secure-maniflare.session_token']
   for (const cookie of names) {
     await addCookie(cookie)
-    await page.goto(browse)
+    const [browseEntry] = await Promise.all([
+      page.waitForResponse(
+        (response) => new URL(response.url()).pathname === '/browse'
+      ),
+      page.goto(browse),
+    ])
+    expect(browseEntry.status()).toBe(200)
+    expect((await browseEntry.request().allHeaders()).cookie).toContain(
+      `${cookie}=ended.session`
+    )
     await expect(page).toHaveURL(
       (url) =>
         url.pathname === '/sign-in' && url.searchParams.get('next') === browse
@@ -1039,13 +1051,20 @@ test('clears both rejected session cookie variants from Browse and SSR pages', a
     await expectCleared(cookie)
 
     await addCookie(cookie)
-    const response = await context.request.get(links, { maxRedirects: 0 })
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (response) => new URL(response.url()).pathname === '/links'
+      ),
+      page.goto(links),
+    ])
     expect(response.status()).toBe(307)
+    expect((await response.request().allHeaders()).cookie).toContain(
+      `${cookie}=ended.session`
+    )
     const destination = new URL(response.headers().location, baseURL)
     expect(destination.pathname).toBe('/sign-in')
     expect(destination.searchParams.get('next')).toBe(links)
-    const cookies = response
-      .headersArray()
+    const cookies = (await response.headersArray())
       .filter(({ name }) => name.toLowerCase() === 'set-cookie')
       .map(({ value }) => value)
     for (const name of names) {
