@@ -6,7 +6,7 @@ import type { CPMMContract, CPMMMultiContract, Contract } from 'common/contract'
 import { getDefaultMetric } from 'common/calculate-metrics'
 import { getUniqueBettorBonusAmount } from 'common/economy'
 import type { CoordinatorStub } from 'shared/coordinator/commands'
-import { creatorOf, seedBet, seedMarket, seedMetric } from './fixtures'
+import { creatorOf, seedBet, seedMarket, seedMetric, setStoredMarketToken } from './fixtures'
 import { apiCall, captureLogs, json, member, operatorMember, type Member } from './helpers'
 
 // Trading through the Worker: bets, limit orders, sales and multi-answer
@@ -685,6 +685,46 @@ describe('trading', () => {
           contractId: 'pick',
         })
       )
+    })
+  })
+
+  describe('older market currencies', () => {
+    it('refuses quotes and resting orders for a market with an explicit cash token', async () => {
+      const { id } = await seedMarket(creatorOf(operator, 'Operator'), 'legacy-cash-orders')
+      await setStoredMarketToken(id, 'CASH')
+      const before = await contractOf(id)
+      const balance = await balanceOf(alice)
+
+      const order = { contractId: id, amount: 10, outcome: 'YES', limitProb: 0.4 }
+      expect(await json(await bet(alice, { ...order, dryRun: true }), 403)).toMatchObject({
+        message: 'Only mana markets are supported',
+      })
+      expect(await json(await bet(alice, order), 403)).toMatchObject({
+        message: 'Only mana markets are supported',
+      })
+      expect(await betsOn(id)).toEqual([])
+      expect(await balanceOf(alice)).toBe(balance)
+      expect(await contractOf(id)).toEqual(before)
+    })
+
+    it('refuses rebalance for a market with an explicit cash token', async () => {
+      const { id } = await seedMarket(creatorOf(operator, 'Operator'), 'legacy-cash-rebalance', {
+        outcomeType: 'MULTIPLE_CHOICE',
+        answers: ['Red', 'Blue'],
+        shouldAnswersSumToOne: true,
+        addAnswersMode: 'DISABLED',
+        cpmmMulti2Enabled: false,
+      })
+      await setStoredMarketToken(id, 'CASH')
+      const before = await contractOf(id)
+      const balance = await balanceOf(alice)
+
+      expect(
+        await json(await apiCall(alice, 'market/:contractId/rebalance', { contractId: id }), 403)
+      ).toMatchObject({ message: 'Only mana markets are supported' })
+      expect(await betsOn(id)).toEqual([])
+      expect(await balanceOf(alice)).toBe(balance)
+      expect(await contractOf(id)).toEqual(before)
     })
   })
 

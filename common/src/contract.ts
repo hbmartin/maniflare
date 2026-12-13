@@ -108,6 +108,12 @@ export type Contract<T extends AnyContractType = AnyContractType> = {
 
 // Every Market is a mana Market: the token is kept in stored rows and the API.
 export type ContractToken = 'MANA'
+
+// Older market rows may omit the currency. An explicit token must be Mana.
+export function isManaMarket(market: { token?: unknown }) {
+  return (market.token ?? 'MANA') === 'MANA'
+}
+
 export type CPMMContract = Contract & CPMM
 export type CPMMMultiContract = Contract & CPMMMulti
 export type CPMMNumericContract = Contract & CPMMNumber
