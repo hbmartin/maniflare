@@ -10,6 +10,10 @@ export const createTtlCache = <T>(props: {
 }) => {
   const { ttlMs, maxEntries } = props
   const cached = new Map<string, { value: T; cachedAt: number }>()
+  // Keep the newest publication while an older miss is still in flight, even
+  // if the cached value has already expired or been evicted.
+  const activity = new Map<string, { pending: number; latestWrite: number }>()
+  let nextStart = 0
 
   // Map iteration follows insertion order and every write re-inserts its key,
   // so the front of the map holds the oldest entries.
@@ -25,11 +29,23 @@ export const createTtlCache = <T>(props: {
     const hit = cached.get(key)
     if (hit && Date.now() - hit.cachedAt <= ttlMs) return hit.value
 
-    const value = await compute()
-    cached.delete(key)
-    cached.set(key, { value, cachedAt: Date.now() })
-    trim()
-    return value
+    const start = ++nextStart
+    const current = activity.get(key) ?? { pending: 0, latestWrite: 0 }
+    activity.set(key, current)
+    current.pending++
+    try {
+      const value = await compute()
+      if (start > current.latestWrite) {
+        current.latestWrite = start
+        cached.delete(key)
+        cached.set(key, { value, cachedAt: Date.now() })
+        trim()
+      }
+      return value
+    } finally {
+      current.pending--
+      if (current.pending === 0) activity.delete(key)
+    }
   }
 
   return { get }
