@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { emptySqlite, sqliteAvailable } from 'shared/test/d1'
 import { likeContains, likeStartsWith } from './search'
 

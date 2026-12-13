@@ -77,16 +77,20 @@ run any job from **Admin → Scheduled jobs**.
 
 ## Checks
 
-| Command                 | What it runs                                                                   |
-| ----------------------- | ------------------------------------------------------------------------------ |
-| `pnpm build:ci`         | Builds `common` and `backend/shared`, which the typechecks read.               |
-| `pnpm typecheck`        | Web, API and scheduler.                                                        |
-| `pnpm typecheck:worker` | The Worker and its tests, with types from `wrangler types`.                    |
-| `pnpm lint`             | ESLint on common, API and shared.                                              |
-| `pnpm test`             | Common, backend SQL, web, and bundle-check script tests.                       |
-| `pnpm test:worker`      | Vitest in workerd: every endpoint, the Durable Objects, jobs and email.        |
-| `pnpm test:e2e`         | Playwright against the built Worker (`pnpm build` first).                      |
-| `pnpm check:bundle`     | The deploy bundle's size, and that no import was dropped (`pnpm build` first). |
+| Command                 | What it runs                                                                                                      |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `pnpm build:ci`         | Builds `common` and `backend/shared`, which the typechecks read.                                                  |
+| `pnpm typecheck`        | Web, API, scheduler, the shared tests, the Worker, the browser tests and the installer.                           |
+| `pnpm typecheck:worker` | The Worker and its tests, with types from `wrangler types`.                                                       |
+| `pnpm lint`             | ESLint on common, API and shared.                                                                                 |
+| `pnpm test`             | Vitest's `common`, `backend`, `web` and `scripts` projects (`vitest.config.mts`); each has its own `test:` alias. |
+| `pnpm test:worker`      | Vitest in workerd: every endpoint, the Durable Objects, jobs and email.                                           |
+| `pnpm test:installer`   | Vitest in workerd: the deployment installer.                                                                      |
+| `pnpm test:e2e`         | Playwright against the built Worker (`pnpm build` first).                                                         |
+| `pnpm check:bundle`     | The deploy bundle's size, and that no import was dropped (`pnpm build` first).                                    |
+
+To run one file or one test, name its project:
+`pnpm exec vitest run --project backend remove-liquidity -t 'pays out'`.
 
 The bundle check runs on Linux and macOS.
 

@@ -1,4 +1,6 @@
-import * as contractFlags from 'common/contract'
+import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest'
+
+import type { ContractFlags } from 'shared/test/contract-flags'
 import { Contract, CPMMMultiContract } from 'common/contract'
 import { planAntes } from './create-contract-helpers'
 
@@ -21,15 +23,21 @@ const market = (shouldAnswersSumToOne: boolean, answerIds: string[]) =>
 
 // Whether whole-market liquidity is recorded with its answers. Set for each
 // case, so the cases hold whichever way the constant is committed.
-const flags = contractFlags as {
-  INDEPENDENT_LIQUIDITY_EARMARK_ENABLED: boolean
-}
+const flags = vi.hoisted(() => ({} as ContractFlags))
+vi.mock('common/contract', async (importOriginal) =>
+  (await import('shared/test/contract-flags')).settableFlags(
+    await importOriginal(),
+    flags
+  )
+)
 const committedEarmark = flags.INDEPENDENT_LIQUIDITY_EARMARK_ENABLED
 const setEarmark = (on: boolean) => {
   flags.INDEPENDENT_LIQUIDITY_EARMARK_ENABLED = on
 }
 afterAll(() => setEarmark(committedEarmark))
-beforeEach(() => setEarmark(true))
+beforeEach(() => {
+  setEarmark(true)
+})
 
 describe('a new Market’s antes', () => {
   it('pays the ante, and records one provision for it', () => {

@@ -1,5 +1,5 @@
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
 import { applyBalanceUpdate } from 'client-common/hooks/use-bets'
 
 const balances = [

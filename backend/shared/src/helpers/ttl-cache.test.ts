@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+
 import { createTtlCache } from './ttl-cache'
 
 const deferred = <T>() => {
@@ -13,10 +15,10 @@ const deferred = <T>() => {
 let now = 1_000_000
 beforeEach(() => {
   now = 1_000_000
-  jest.spyOn(Date, 'now').mockImplementation(() => now)
+  vi.spyOn(Date, 'now').mockImplementation(() => now)
 })
 afterEach(() => {
-  jest.restoreAllMocks()
+  vi.restoreAllMocks()
 })
 
 describe('createTtlCache', () => {
@@ -25,7 +27,7 @@ describe('createTtlCache', () => {
       ttlMs: 60_000,
       maxEntries: 10,
     })
-    const compute = jest.fn(async () => 'result')
+    const compute = vi.fn(async () => 'result')
 
     const calls = [1, 2, 3].map(() => cache.get('user-a', compute))
 
@@ -40,7 +42,7 @@ describe('createTtlCache', () => {
       ttlMs: 60_000,
       maxEntries: 10,
     })
-    const compute = jest.fn(async () => 'x')
+    const compute = vi.fn(async () => 'x')
 
     await Promise.all([cache.get('a', compute), cache.get('b', compute)])
 
@@ -78,7 +80,7 @@ describe('createTtlCache', () => {
       maxEntries: 10,
     })
     let calls = 0
-    const compute = jest.fn(async () => ++calls)
+    const compute = vi.fn(async () => ++calls)
 
     expect(await cache.get('a', compute)).toBe(1)
     now += 60_000

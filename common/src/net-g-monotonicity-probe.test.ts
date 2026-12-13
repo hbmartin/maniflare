@@ -19,10 +19,10 @@
 //      with a shared decremented balance -> preview != realization is a candidate bug).
 //
 // Run:
-//   cd /home/evand/predictions/vendor/manifold/common && \
-//     PROBE=1 pnpm exec jest net-g-monotonicity-probe --silent=false
+//   PROBE=1 pnpm exec vitest run --project common net-g-monotonicity-probe
 // Skipped (describe.skip) in normal test runs.
 
+import { describe, it, expect, vi } from 'vitest'
 import { Dictionary, groupBy, mapValues, sumBy } from 'lodash'
 import { Answer } from './answer'
 import { LimitBet, maker } from './bet'
@@ -429,7 +429,7 @@ const RICH = { maker: 1e9 }
 const d = process.env.PROBE ? describe : describe.skip
 
 d('cpmm-multi-2 net(g) monotonicity probe', () => {
-  jest.setTimeout(600_000)
+  vi.setConfig({ testTimeout: 600_000 })
 
   // ------------------------------------------------------------ probe 0
   it('0. transcribed evalG/solve reproduces the public API', () => {

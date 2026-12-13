@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
 import { DAY_MS, HOUR_MS } from 'common/util/time'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import {
@@ -9,13 +11,13 @@ import { cleanOldNotifications } from '../../scheduler/src/jobs/clean-old-notifi
 import { resetBettingStreaksInternal } from '../../scheduler/src/jobs/reset-betting-streaks'
 import { unbanUsers } from '../../scheduler/src/jobs/unban-users'
 
-jest.mock('shared/supabase/init', () => ({
-  ...jest.requireActual('shared/supabase/init'),
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('shared/supabase/init', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/supabase/init')>()),
+  createSupabaseDirectClient: vi.fn(),
 }))
-jest.mock('shared/utils', () => ({
-  ...jest.requireActual('shared/utils'),
-  log: Object.assign(jest.fn(), { error: jest.fn() }),
+vi.mock('shared/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/utils')>()),
+  log: Object.assign(vi.fn(), { error: vi.fn() }),
 }))
 
 const describeSqlite = sqliteAvailable ? describe : describe.skip
@@ -32,8 +34,8 @@ describeSqlite('scheduler job SQL', () => {
 
   beforeEach(() => {
     t = testDatabase()
-    jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
-    jest.spyOn(console, 'log').mockImplementation(() => {})
+    vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+    vi.spyOn(console, 'log').mockImplementation(() => {})
   })
 
   it('uses a freeze for a missed day, or resets the streak', async () => {

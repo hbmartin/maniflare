@@ -1,6 +1,5 @@
-import 'web/lib/util/test-dom'
+import { afterEach, test, vi } from 'vitest'
 import assert from 'node:assert/strict'
-import { afterEach, test } from 'node:test'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
@@ -29,8 +28,8 @@ afterEach(() => {
   host?.remove()
 })
 
-test('shows a way on when a page throws, and recovers', (t) => {
-  t.mock.method(console, 'error', () => {})
+test('shows a way on when a page throws, and recovers', () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)

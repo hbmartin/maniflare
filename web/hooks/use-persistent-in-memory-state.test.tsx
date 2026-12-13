@@ -1,6 +1,5 @@
-import 'web/lib/util/test-dom'
+import { afterEach, test } from 'vitest'
 import assert from 'node:assert/strict'
-import { afterEach, test } from 'node:test'
 import { act, StrictMode, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'

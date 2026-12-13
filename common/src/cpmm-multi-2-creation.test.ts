@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest'
 import { sumBy } from 'lodash'
 import { Answer } from './answer'
 import {
@@ -22,7 +23,7 @@ import { User } from './user'
 // (pool depth W_i ∝ √(q_i(1-q_i)); reduces to v1 exactly at uniform, balanced only
 // at n=2; see tasks/cpmm_multi_2/creation-liquidity-findings.md, GP13-GP15).
 // Independent ("Set") markets stay balanced (= binary CPMM, optimal per-answer).
-// Verified at jest level (no running dev instance): the created answers are then
+// Verified at unit-test level (no running dev instance): the created answers are then
 // fed straight into the v2 multi-buy arb to confirm they trade and hold Σp = 1.
 
 const creator = {

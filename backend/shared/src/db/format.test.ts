@@ -1,11 +1,12 @@
-import * as pgPromise from 'pg-promise'
+import { describe, it, expect } from 'vitest'
+import pgPromise from 'pg-promise'
 
 import { as, format, rawSql } from './format'
 
 const pgp = pgPromise()
 
 type SqliteDb = { prepare: (sql: string) => { get: () => unknown } }
-// Through getBuiltinModule because Jest 29's resolver predates node:sqlite.
+// Looked up rather than imported, so a Node without node:sqlite skips these.
 // Node 22.5+ has it; on older runtimes the round-trip tests are skipped.
 const sqlite: SqliteDb | undefined = (() => {
   const mod = (

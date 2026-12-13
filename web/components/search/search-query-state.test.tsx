@@ -1,6 +1,5 @@
-import 'web/lib/util/test-dom'
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
 import { NuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'

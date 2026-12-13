@@ -8,10 +8,10 @@ import { insertSql } from 'shared/db/write'
 import { runWithContext } from 'shared/runtime/context'
 import type { Env } from 'shared/runtime/env'
 
-// For Jest: the D1 migrations applied to an in-memory node:sqlite database,
-// behind a stand-in for the D1 binding, so code under test runs its own SQL on
-// the real schema. Worker-level behavior (bindings, the API over fetch) is
-// tested with vitest in worker/test instead.
+// For the unit tests: the D1 migrations applied to an in-memory node:sqlite
+// database, behind a stand-in for the D1 binding, so code under test runs its
+// own SQL on the real schema. Worker-level behavior (bindings, the API over
+// fetch) is tested in workerd, in worker/test, instead.
 
 export type SqliteDb = {
   exec(sql: string): void
@@ -22,14 +22,18 @@ export type SqliteDb = {
 }
 type SqliteModule = { DatabaseSync: new (path: string) => SqliteDb }
 
-// Through getBuiltinModule because Jest 29's resolver predates node:sqlite.
+// Looked up rather than imported, so a Node without node:sqlite can still
+// load this file and skip the suites that need it.
 const sqliteModule = (
   process as unknown as {
     getBuiltinModule?: (id: string) => SqliteModule | undefined
   }
 ).getBuiltinModule?.('node:sqlite')
+// CI must run them: skipping there would pass without testing anything.
+if (!sqliteModule && process.env.CI)
+  throw new Error('node:sqlite is missing: the D1 suites would be skipped')
 
-/** False on a Node without node:sqlite; suites using it skip there. */
+/** False on a Node without node:sqlite; suites using it skip there (not in CI). */
 export const sqliteAvailable = !!sqliteModule
 
 /** An empty in-memory database, with no migrations. */

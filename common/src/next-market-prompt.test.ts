@@ -1,3 +1,5 @@
+import { describe, it, expect, vi } from 'vitest'
+
 import { Contract } from './contract'
 import {
   getNextMarketPromptPlacement,
@@ -199,7 +201,7 @@ describe('loadNextMarketCandidates', () => {
 
   it('hydrates missing currency before filtering, preserving order and excluding known IDs', async () => {
     const answers = [{ id: 'answer', text: 'Answer', prob: 0.5 }]
-    const loadContracts = jest.fn(async () => [
+    const loadContracts = vi.fn(async () => [
       binary('second'),
       multi('first', { answers }),
     ])
@@ -235,7 +237,7 @@ describe('loadNextMarketCandidates', () => {
   })
 
   it('does not fetch an empty or entirely excluded pool', async () => {
-    const loadContracts = jest.fn(async () => [])
+    const loadContracts = vi.fn(async () => [])
     const result = await loadNextMarketCandidates(
       [binary('source'), binary('recent')],
       options,

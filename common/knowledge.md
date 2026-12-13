@@ -24,7 +24,7 @@ export const someAdminEndpoint: APIHandler<'some-admin-endpoint'> = async (
 
 ## Unit testing
 
-We use jest to unit test some things, particularly market math.
+We use Vitest to unit test some things, particularly market math.
 
 Run tests via `pnpm run test`
 

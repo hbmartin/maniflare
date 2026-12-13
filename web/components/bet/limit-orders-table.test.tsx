@@ -1,13 +1,12 @@
-import 'web/lib/util/test-dom'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { APIRealtimeClient } from 'common/api/websocket-client'
 import type { User } from 'common/user'
 
-test('the real table moves orders out of Open at their exact deadlines', async (t) => {
+test('the real table moves orders out of Open at their exact deadlines', async () => {
   // Next loads SVG imports in the app. Give Node a placeholder for those icons.
   const svgLoader = require.extensions['.svg']
   require.extensions['.svg'] = (module) => {
@@ -22,9 +21,16 @@ test('the real table moves orders out of Open at their exact deadlines', async (
   }
 
   const start = 1_000_000
-  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: start })
-  t.mock.method(APIRealtimeClient.prototype, 'subscribe', async () => {})
-  t.mock.method(APIRealtimeClient.prototype, 'unsubscribe', async () => {})
+  vi.useFakeTimers({
+    toFake: ['Date', 'setTimeout', 'clearTimeout'],
+    now: start,
+  })
+  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockImplementation(
+    async () => {}
+  )
+  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockImplementation(
+    async () => {}
+  )
   const user = { id: 'deadline-user' } as User
   const contract = {
     creatorUsername: 'creator',
@@ -95,10 +101,10 @@ test('the real table moves orders out of Open at their exact deadlines', async (
     await renderTable(false)
     assert.match(container.textContent ?? '', /Order expires/)
     assert.match(container.textContent ?? '', /Market closes/)
-    act(() => t.mock.timers.tick(500))
+    act(() => vi.advanceTimersByTime(500))
     assert.doesNotMatch(container.textContent ?? '', /Order expires/)
     assert.match(container.textContent ?? '', /Market closes/)
-    act(() => t.mock.timers.tick(500))
+    act(() => vi.advanceTimersByTime(500))
     assert.doesNotMatch(container.textContent ?? '', /Market closes/)
 
     await renderTable(true)

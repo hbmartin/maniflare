@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+
 import { DAY_MS, MINUTE_MS, MONTH_MS, WEEK_MS } from 'common/util/time'
 import { ProbChanges } from './prob-changes'
 import { updateContractMetricsCore } from './update-contract-metrics-core'
@@ -36,15 +38,15 @@ const mockState: {
   answerUpdates: { id: string; probChanges: ProbChanges }[]
 } = { pg: undefined, contractUpdates: [], answerUpdates: [] }
 
-jest.mock('shared/supabase/init', () => ({
+vi.mock('shared/supabase/init', () => ({
   createSupabaseDirectClient: () => mockState.pg,
 }))
-jest.mock('shared/utils', () => ({
+vi.mock('shared/utils', () => ({
   log: () => undefined,
   contractColumnsToSelect: 'data',
 }))
-jest.mock('common/calculate-metrics', () => ({ computeElasticity: () => 1 }))
-jest.mock('./supabase/utils', () => ({
+vi.mock('common/calculate-metrics', () => ({ computeElasticity: () => 1 }))
+vi.mock('./supabase/utils', () => ({
   bulkUpdateData: async (
     _pg: unknown,
     _table: string,
@@ -53,7 +55,7 @@ jest.mock('./supabase/utils', () => ({
     mockState.contractUpdates.push(...updates)
   },
 }))
-jest.mock('./supabase/answers', () => ({
+vi.mock('./supabase/answers', () => ({
   bulkUpdateAnswers: async (
     _pg: unknown,
     updates: { id: string; probChanges: ProbChanges }[]
@@ -251,10 +253,10 @@ const quietMultiBets = (): FakeBet[] => [
 describe('updateContractMetricsCore month change', () => {
   beforeEach(() => {
     clock = start
-    jest.spyOn(Date, 'now').mockImplementation(() => clock)
+    vi.spyOn(Date, 'now').mockImplementation(() => clock)
   })
   afterEach(() => {
-    jest.restoreAllMocks()
+    vi.restoreAllMocks()
   })
 
   it('frequent runs leave a quiet binary market alone, run after run', async () => {

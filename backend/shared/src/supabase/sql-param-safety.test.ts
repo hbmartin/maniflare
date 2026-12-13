@@ -1,14 +1,16 @@
-jest.mock('shared/websockets/helpers', () => ({
-  broadcastUpdatedPrivateUser: jest.fn(),
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+
+vi.mock('shared/websockets/helpers', () => ({
+  broadcastUpdatedPrivateUser: vi.fn(),
 }))
-jest.mock('api/follow-user', () => ({ followUserInternal: jest.fn() }))
-jest.mock('shared/utils', () => ({
-  ...jest.requireActual('shared/utils'),
-  getUser: jest.fn(),
+vi.mock('api/follow-user', () => ({ followUserInternal: vi.fn() }))
+vi.mock('shared/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/utils')>()),
+  getUser: vi.fn(),
 }))
-jest.mock('shared/supabase/init', () => {
-  const actual = jest.requireActual('shared/supabase/init')
-  return { ...actual, createSupabaseDirectClient: jest.fn() }
+vi.mock('shared/supabase/init', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('shared/supabase/init')>()
+  return { ...actual, createSupabaseDirectClient: vi.fn() }
 })
 
 import { API } from 'common/api/schema'
@@ -175,8 +177,8 @@ describeSqlite('handlers against SQLite', () => {
         data: { id, blockedUserIds: [], blockedByUserIds: [] },
       }))
     )
-    jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
-    jest.mocked(getUser).mockResolvedValue({ id: 'target' } as any)
+    vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+    vi.mocked(getUser).mockResolvedValue({ id: 'target' } as any)
   })
 
   afterEach(() => {
@@ -230,7 +232,7 @@ describeSqlite('handlers against SQLite', () => {
   })
 
   it('blockUser 404s for a user that does not exist', async () => {
-    jest.mocked(getUser).mockResolvedValue(null)
+    vi.mocked(getUser).mockResolvedValue(null)
     await expect(
       (blockUser as Handler)({ id: 'nobody' }, { uid: 'me' })
     ).rejects.toMatchObject({ code: 404 })
@@ -276,7 +278,7 @@ describeSqlite('handlers against SQLite', () => {
     setData('me', { notificationPreferences: { tagged_user: ['email'] } })
     const one = t.db.one.bind(t.db)
     let raced = false
-    jest.spyOn(t.db, 'one').mockImplementation((async (...args: any[]) => {
+    vi.spyOn(t.db, 'one').mockImplementation((async (...args: any[]) => {
       const row = await (one as any)(...args)
       if (!raced) {
         raced = true

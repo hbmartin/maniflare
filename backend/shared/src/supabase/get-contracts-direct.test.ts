@@ -1,14 +1,15 @@
+import { describe, it, expect, vi } from 'vitest'
+
 import { CPMMMultiContract } from 'common/contract'
 import { getContractsDirect } from './contracts'
 import { SupabaseDirectClient } from './init'
 
-jest.mock('shared/websockets/helpers', () => ({}))
+vi.mock('shared/websockets/helpers', () => ({}))
 
 // Counts how often getContractsDirect reads an answer's market id.
 const mockCounter = { contractIdReads: 0 }
-jest.mock('common/db/convert', () => {
-  const actual =
-    jest.requireActual<typeof import('common/db/convert')>('common/db/convert')
+vi.mock('common/db/convert', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('common/db/convert')>()
   return {
     ...actual,
     convertAnswer: (row: Parameters<typeof actual.convertAnswer>[0]) => {
@@ -50,7 +51,7 @@ const answerRow = (contractId: string, index: number): AnswerRow => ({
 
 // Serves the two statements of getContractsDirect's multi query from memory.
 const fakePg = (contracts: ContractRow[], answers: AnswerRow[]) => {
-  const multi = jest.fn(async (_sql: string, params: [string[]]) => {
+  const multi = vi.fn(async (_sql: string, params: [string[]]) => {
     const ids = new Set(params[0])
     return [
       contracts.filter((c) => ids.has(c.data.id as string)),

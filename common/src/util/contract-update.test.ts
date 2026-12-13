@@ -1,3 +1,5 @@
+import { it, expect } from 'vitest'
+
 import { mergeContractUpdate } from './contract-update'
 
 it('keeps the committed Topic list when broadcasts arrive out of order', () => {

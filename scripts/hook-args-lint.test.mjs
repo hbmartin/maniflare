@@ -1,5 +1,5 @@
+import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import test from 'node:test'
 import { Linter } from 'eslint'
 
 import rules from '../.eslintrc.hook-args.js'

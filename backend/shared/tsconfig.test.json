@@ -1,0 +1,23 @@
+// The tests, which the build leaves out (tsconfig.json). `pnpm typecheck`
+// checks them; Vitest runs them without checking types.
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "composite": false,
+    "incremental": false,
+    "tsBuildInfoFile": null,
+    "noEmit": true,
+    "rootDir": "../..",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "target": "es2022",
+    "paths": {
+      "common/*": ["../../common/src/*"],
+      "shared/*": ["./src/*"],
+      "api/*": ["../api/src/*"],
+      "scheduler/*": ["../scheduler/src/*"]
+    }
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": []
+}

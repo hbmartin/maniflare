@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
 import { MINUTE_MS } from 'common/util/time'
 import {
   sqliteAvailable,
@@ -86,7 +88,7 @@ describeSqlite('scheduled job runs', () => {
 
   it('reserves a manual run before calling the Workflow binding', async () => {
     let release = () => {}
-    const create = jest.fn(
+    const create = vi.fn(
       () =>
         new Promise<void>((resolve) => {
           release = resolve
@@ -197,8 +199,8 @@ describeSqlite('scheduled job runs', () => {
   })
 
   it('records a deferral like a failure, but warns instead of erroring', async () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
-    const error = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       await t.run(async () => {
         await expect(

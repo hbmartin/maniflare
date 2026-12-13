@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { formatChartAnnotationDate } from './chart-annotation'
 
 const cardOptions = { month: 'short', day: 'numeric' } as const

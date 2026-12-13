@@ -430,7 +430,7 @@ Writing SQL for SQLite:
 - Inside the coordinator, a transaction reads first and then stages its writes, which commit together in one batch: a write's result can't be awaited mid-transaction.
 - `pg.multi` runs its statements as one atomic batch.
 
-In tests, `testDatabase()` from `shared/test/d1` gives a real D1 schema on node:sqlite for Jest.
+In tests, `testDatabase()` from `shared/test/d1` gives a real D1 schema on node:sqlite for the unit tests (Vitest).
 
 ### React rules: render loops and render cost
 

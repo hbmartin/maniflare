@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { dateTimeFormat, numberFormat } from './intl'
 
 describe('numberFormat', () => {

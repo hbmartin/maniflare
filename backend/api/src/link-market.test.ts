@@ -1,18 +1,20 @@
-jest.mock('./helpers/rate-limit', () => ({
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
+vi.mock('./helpers/rate-limit', () => ({
   onlyUsersWhoCanPerformAction: (_action: string, f: unknown) => f,
 }))
-jest.mock('shared/supabase/init', () => ({
-  createSupabaseDirectClient: jest.fn(() => ({
+vi.mock('shared/supabase/init', () => ({
+  createSupabaseDirectClient: vi.fn(() => ({
     tx: (run: (tx: object) => Promise<unknown>) => run({}),
   })),
 }))
-jest.mock('shared/utils', () => ({ getContract: jest.fn() }))
-jest.mock('shared/supabase/market-links', () => ({
-  deleteMarketLink: jest.fn(),
-  getLinkedChildCount: jest.fn(),
-  getLinkParentCandidate: jest.fn(),
-  getMarketLinkParent: jest.fn(),
-  upsertMarketLink: jest.fn(),
+vi.mock('shared/utils', () => ({ getContract: vi.fn() }))
+vi.mock('shared/supabase/market-links', () => ({
+  deleteMarketLink: vi.fn(),
+  getLinkedChildCount: vi.fn(),
+  getLinkParentCandidate: vi.fn(),
+  getMarketLinkParent: vi.fn(),
+  upsertMarketLink: vi.fn(),
 }))
 
 import { getContract } from 'shared/utils'
@@ -57,13 +59,13 @@ const openParent = {
 }
 
 beforeEach(() => {
-  jest.clearAllMocks()
-  jest
-    .mocked(getContract)
-    .mockImplementation(async (_pg, id) => contracts[id] as Contract)
-  jest.mocked(getLinkedChildCount).mockResolvedValue(0)
-  jest.mocked(deleteMarketLink).mockResolvedValue(true)
-  jest.mocked(getLinkParentCandidate).mockResolvedValue(openParent)
+  vi.clearAllMocks()
+  vi.mocked(getContract).mockImplementation(
+    async (_pg, id) => contracts[id] as Contract
+  )
+  vi.mocked(getLinkedChildCount).mockResolvedValue(0)
+  vi.mocked(deleteMarketLink).mockResolvedValue(true)
+  vi.mocked(getLinkParentCandidate).mockResolvedValue(openParent)
 })
 
 describe('link-market', () => {
@@ -97,9 +99,10 @@ describe('link-market', () => {
   })
 
   it('refuses a parent that is itself linked, which would make a chain', async () => {
-    jest
-      .mocked(getLinkParentCandidate)
-      .mockResolvedValue({ ...openParent, isChild: true })
+    vi.mocked(getLinkParentCandidate).mockResolvedValue({
+      ...openParent,
+      isChild: true,
+    })
     await expect(link(props, { uid: 'alice' })).rejects.toMatchObject({
       code: 400,
     })
@@ -107,7 +110,7 @@ describe('link-market', () => {
   })
 
   it('refuses to link a market that others are linked to', async () => {
-    jest.mocked(getLinkedChildCount).mockResolvedValue(1)
+    vi.mocked(getLinkedChildCount).mockResolvedValue(1)
     await expect(link(props, { uid: 'alice' })).rejects.toMatchObject({
       code: 400,
     })
@@ -117,7 +120,7 @@ describe('link-market', () => {
 
 describe('unlink-market', () => {
   beforeEach(() => {
-    jest.mocked(getMarketLinkParent).mockReset().mockResolvedValue({
+    vi.mocked(getMarketLinkParent).mockReset().mockResolvedValue({
       parent_contract_id: 'game',
       relation: 'prop',
     })
@@ -146,7 +149,7 @@ describe('unlink-market', () => {
   })
 
   it('does nothing for a market with no link', async () => {
-    jest.mocked(getMarketLinkParent).mockResolvedValue(null)
+    vi.mocked(getMarketLinkParent).mockResolvedValue(null)
     await expect(
       unlink({ contractId: 'prop' }, { uid: 'mallory' })
     ).resolves.toEqual({ success: true })
@@ -156,11 +159,10 @@ describe('unlink-market', () => {
   it.each(['alice', 'sports', 'mod'])(
     'succeeds for %s if another request already removed the authorized link',
     async (uid) => {
-      jest
-        .mocked(getMarketLinkParent)
+      vi.mocked(getMarketLinkParent)
         .mockResolvedValueOnce({ parent_contract_id: 'game', relation: 'prop' })
         .mockResolvedValueOnce(null)
-      jest.mocked(deleteMarketLink).mockResolvedValue(false)
+      vi.mocked(deleteMarketLink).mockResolvedValue(false)
       await expect(unlink({ contractId: 'prop' }, { uid })).resolves.toEqual({
         success: true,
       })
@@ -171,7 +173,7 @@ describe('unlink-market', () => {
   it.each(['alice', 'sports', 'mod'])(
     'returns conflict to %s when the authorized link changed before deletion',
     async (uid) => {
-      jest.mocked(deleteMarketLink).mockResolvedValue(false)
+      vi.mocked(deleteMarketLink).mockResolvedValue(false)
       await expect(
         unlink({ contractId: 'prop' }, { uid })
       ).rejects.toMatchObject({ code: 409 })

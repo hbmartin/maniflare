@@ -1,6 +1,5 @@
-import 'web/lib/util/test-dom'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -12,32 +11,34 @@ const initialMarkets = Array.from({ length: 45 }, (_, index) => ({
   createdTime: 1000 - index,
 }))
 
-test('refreshes the loaded window, queues one update and recovers from a failure', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+test('refreshes the loaded window, queues one update and recovers from a failure', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   let markets = initialMarkets
   const requests: URLSearchParams[] = []
   let finishResponse: (() => void) | undefined
   let hold = false
   let fail = false
-  t.mock.method(globalThis, 'fetch', async (input: string) => {
-    const params = new URL(input, window.location.origin).searchParams
-    requests.push(params)
-    const lastId = params.get('beforeId')
-    const start = lastId
-      ? markets.findIndex((market) => market.id === lastId) + 1
-      : 0
-    const rows = markets.slice(start, start + Number(params.get('limit')))
-    if (hold) {
-      hold = false
-      await new Promise<void>((resolve) => (finishResponse = resolve))
+  vi.spyOn(globalThis, 'fetch').mockImplementation(
+    async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), window.location.origin).searchParams
+      requests.push(params)
+      const lastId = params.get('beforeId')
+      const start = lastId
+        ? markets.findIndex((market) => market.id === lastId) + 1
+        : 0
+      const rows = markets.slice(start, start + Number(params.get('limit')))
+      if (hold) {
+        hold = false
+        await new Promise<void>((resolve) => (finishResponse = resolve))
+      }
+      return fail
+        ? Response.json({ message: 'Database unavailable' }, { status: 503 })
+        : Response.json(rows)
     }
-    return fail
-      ? Response.json({ message: 'Database unavailable' }, { status: 503 })
-      : Response.json(rows)
-  })
-  t.mock.method(console, 'error', () => {})
+  )
+  vi.spyOn(console, 'error').mockImplementation(() => {})
 
-  const tick = (ms: number) => t.mock.timers.tick(ms)
+  const tick = (ms: number) => vi.advanceTimersByTime(ms)
   const view = await mount('browse-refresh', tick)
   try {
     assert.equal(view.ids().length, 40)
@@ -87,21 +88,23 @@ test('refreshes the loaded window, queues one update and recovers from a failure
   }
 })
 
-test('a refresh keeps the end of the list, and finds markets past it', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+test('a refresh keeps the end of the list, and finds markets past it', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   let markets = initialMarkets
-  t.mock.method(globalThis, 'fetch', async (input: string) => {
-    const params = new URL(input, window.location.origin).searchParams
-    const lastId = params.get('beforeId')
-    const start = lastId
-      ? markets.findIndex((market) => market.id === lastId) + 1
-      : 0
-    return Response.json(
-      markets.slice(start, start + Number(params.get('limit')))
-    )
-  })
+  vi.spyOn(globalThis, 'fetch').mockImplementation(
+    async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), window.location.origin).searchParams
+      const lastId = params.get('beforeId')
+      const start = lastId
+        ? markets.findIndex((market) => market.id === lastId) + 1
+        : 0
+      return Response.json(
+        markets.slice(start, start + Number(params.get('limit')))
+      )
+    }
+  )
 
-  const view = await mount('browse-end', (ms) => t.mock.timers.tick(ms))
+  const view = await mount('browse-end', (ms) => vi.advanceTimersByTime(ms))
   try {
     assert.equal(view.ids().length, 40)
     assert.equal(view.shouldLoadMore(), true)
@@ -129,19 +132,25 @@ test('a refresh keeps the end of the list, and finds markets past it', async (t)
   }
 })
 
-test('a refresh outside New starts again from the top', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+test('a refresh outside New starts again from the top', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   const requests: URLSearchParams[] = []
   let round = 0
-  t.mock.method(globalThis, 'fetch', async (input: string) => {
-    const params = new URL(input, window.location.origin).searchParams
-    requests.push(params)
-    round++
-    return Response.json([{ id: 'random-' + round, createdTime: 1 }])
-  })
-  const view = await mount('browse-random', (ms) => t.mock.timers.tick(ms), {
-    s: 'random',
-  })
+  vi.spyOn(globalThis, 'fetch').mockImplementation(
+    async (input: RequestInfo | URL) => {
+      const params = new URL(String(input), window.location.origin).searchParams
+      requests.push(params)
+      round++
+      return Response.json([{ id: 'random-' + round, createdTime: 1 }])
+    }
+  )
+  const view = await mount(
+    'browse-random',
+    (ms) => vi.advanceTimersByTime(ms),
+    {
+      s: 'random',
+    }
+  )
   try {
     assert.deepEqual(view.ids(), ['random-1'])
     await view.click('refresh')
@@ -172,16 +181,14 @@ test('only New, without a term or the recent list, refreshes live', () => {
   assert.equal(isLiveBrowseView({ ...params, tf: 'recent' }), false)
 })
 
-test('a late refresh cannot replace results for a new filter', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+test('a late refresh cannot replace results for a new filter', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   let release: (() => void) | undefined
   let refreshSignal: AbortSignal | null | undefined
   let hold = false
-  t.mock.method(
-    globalThis,
-    'fetch',
-    async (input: string, init?: RequestInit) => {
-      const params = new URL(input, window.location.origin).searchParams
+  vi.spyOn(globalThis, 'fetch').mockImplementation(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const params = new URL(String(input), window.location.origin).searchParams
       if (hold) {
         hold = false
         refreshSignal = init?.signal
@@ -192,7 +199,7 @@ test('a late refresh cannot replace results for a new filter', async (t) => {
       return Response.json([{ id, createdTime: 1 }])
     }
   )
-  const view = await mount('browse-filter', (ms) => t.mock.timers.tick(ms))
+  const view = await mount('browse-filter', (ms) => vi.advanceTimersByTime(ms))
   try {
     assert.deepEqual(view.ids(), ['old'])
     hold = true

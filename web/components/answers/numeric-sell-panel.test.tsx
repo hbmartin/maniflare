@@ -1,7 +1,6 @@
-import 'web/lib/util/test-dom'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { test } from 'node:test'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -11,7 +10,7 @@ import type { CPMMNumericContract } from 'common/contract'
 import { noFees } from 'common/fees'
 import { getNewContract } from 'common/new-contract'
 
-test('the numeric sell preview recovers when the selected range can be priced', async (t) => {
+test('the numeric sell preview recovers when the selected range can be priced', async () => {
   // Next loads these SVG imports as React components in the browser.
   const extensions = createRequire(import.meta.url).extensions
   const original = extensions['.svg']
@@ -78,23 +77,29 @@ test('the numeric sell preview recovers when the selected range can be priced', 
       isCancelled: false,
       fills: [],
     } satisfies LimitBet)
-  t.mock.method(APIRealtimeClient.prototype, 'subscribe', async () => {})
-  t.mock.method(APIRealtimeClient.prototype, 'unsubscribe', async () => {})
-  t.mock.method(globalThis, 'fetch', async (input: string) => {
-    const pathname = new URL(input, window.location.href).pathname
-    if (pathname.endsWith('/bets'))
-      return Response.json([
-        order(1, 'bidder', 'YES', 0.29),
-        order(2, 'bidder', 'YES', 0.19),
-        order(2, 'asker', 'NO', 0.21),
-      ])
-    if (pathname.endsWith('/users/by-id/balance'))
-      return Response.json([
-        { id: 'bidder', balance: 10 },
-        { id: 'asker', balance: 1000 },
-      ])
-    throw new Error(`Unexpected API request: ${pathname}`)
-  })
+  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockImplementation(
+    async () => {}
+  )
+  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockImplementation(
+    async () => {}
+  )
+  vi.spyOn(globalThis, 'fetch').mockImplementation(
+    async (input: RequestInfo | URL) => {
+      const pathname = new URL(String(input), window.location.href).pathname
+      if (pathname.endsWith('/bets'))
+        return Response.json([
+          order(1, 'bidder', 'YES', 0.29),
+          order(2, 'bidder', 'YES', 0.19),
+          order(2, 'asker', 'NO', 0.21),
+        ])
+      if (pathname.endsWith('/users/by-id/balance'))
+        return Response.json([
+          { id: 'bidder', balance: 10 },
+          { id: 'asker', balance: 1000 },
+        ])
+      throw new Error(`Unexpected API request: ${pathname}`)
+    }
+  )
   const host = document.body.appendChild(document.createElement('div'))
   const root = createRoot(host)
   const sell = () =>

@@ -1,9 +1,11 @@
-jest.mock('../websockets/helpers', () => ({
-  broadcastNewAnswer: jest.fn(),
-  broadcastUpdatedAnswers: jest.fn(),
-  broadcastOrders: jest.fn(),
-  broadcastUpdatedContract: jest.fn(),
-  broadcastUpdatedUser: jest.fn(),
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
+vi.mock('../websockets/helpers', () => ({
+  broadcastNewAnswer: vi.fn(),
+  broadcastUpdatedAnswers: vi.fn(),
+  broadcastOrders: vi.fn(),
+  broadcastUpdatedContract: vi.fn(),
+  broadcastUpdatedUser: vi.fn(),
 }))
 // Pulled in by ./contracts at import time; unused by the writes under test.
 
@@ -69,12 +71,12 @@ const order = {
 let pg: SupabaseDirectClient
 
 beforeEach(() => {
-  jest.clearAllMocks()
+  vi.clearAllMocks()
   pg = {
-    one: jest.fn(async () => row),
-    none: jest.fn(async () => undefined),
-    multi: jest.fn(async () => []),
-    runStatements: jest.fn(async () => undefined),
+    one: vi.fn(async () => row),
+    none: vi.fn(async () => undefined),
+    multi: vi.fn(async () => []),
+    runStatements: vi.fn(async () => undefined),
   } as unknown as SupabaseDirectClient
 })
 
@@ -150,9 +152,9 @@ describe('balance and contract writes', () => {
   } as unknown as Row<'contracts'>
   const clientReturning = (row: unknown) =>
     ({
-      one: jest.fn(async () => row),
-      manyOrNone: jest.fn(async () => [row]),
-      runStatements: jest.fn(async () => undefined),
+      one: vi.fn(async () => row),
+      manyOrNone: vi.fn(async () => [row]),
+      runStatements: vi.fn(async () => undefined),
     } as unknown as SupabaseDirectClient)
 
   it('broadcast by default', async () => {

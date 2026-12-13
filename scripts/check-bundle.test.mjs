@@ -1,3 +1,4 @@
+import { test, onTestFinished } from 'vitest'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import {
@@ -12,7 +13,6 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 import {
@@ -31,14 +31,14 @@ const spawnOptions = {
 const listenerCounts = () =>
   [...INTERRUPT_SIGNALS, 'exit'].map((event) => process.listenerCount(event))
 
-function tempDir(t) {
+function tempDir() {
   const dir = mkdtempSync(join(tmpdir(), 'bundle-check-test-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
   return dir
 }
 
-function checkFixture(t, launcher, nodeArgs = []) {
-  const dir = tempDir(t)
+function checkFixture(launcher, nodeArgs = []) {
+  const dir = tempDir()
   copyFileSync(checkScript, join(dir, 'check-bundle.mjs'))
   copyFileSync(processModule, join(dir, 'bundle-check-process.mjs'))
   writeFileSync(
@@ -74,11 +74,10 @@ const bundleOutput = (dir) =>
   readdirSync(dir).filter((name) => name.startsWith('maniflare-bundle-'))
 
 function runCheck(
-  t,
   launcher,
   { preload, exhaustFiles, retainOutput, timeout } = {}
 ) {
-  const { dir, env } = checkFixture(t, launcher)
+  const { dir, env } = checkFixture(launcher)
   const args = ['check-bundle.mjs']
   if (preload) {
     writeFileSync(join(dir, 'preload.cjs'), preload)
@@ -209,13 +208,13 @@ for (const launcherExits of [true, false]) {
   )
 }
 
-test('keeps escalation armed after the launcher and its pipes close', async (t) => {
+test('keeps escalation armed after the launcher and its pipes close', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'bundle-check-test-'))
   const heartbeatFile = join(dir, 'heartbeat')
   const terminationFile = join(dir, 'term')
   const pgidFile = join(dir, 'pgid')
   let stopped = false
-  t.after(() => {
+  onTestFinished(() => {
     try {
       if (!stopped && existsSync(pgidFile)) {
         const pgid = Number(readFileSync(pgidFile, 'utf8'))
@@ -267,13 +266,13 @@ test('keeps escalation armed after the launcher and its pipes close', async (t) 
   stopped = true
 })
 
-test('stops processes left running after the launcher finishes', async (t) => {
-  const dir = tempDir(t)
+test('stops processes left running after the launcher finishes', async () => {
+  const dir = tempDir()
   const readyFile = join(dir, 'ready')
   const stoppedFile = join(dir, 'stopped')
   const pgidFile = join(dir, 'pgid')
   let pgid
-  t.after(() => {
+  onTestFinished(() => {
     try {
       if (pgid) process.kill(-pgid, 'SIGKILL')
     } catch (error) {
@@ -317,11 +316,11 @@ test('stops processes left running after the launcher finishes', async (t) => {
   await waitFor(() => groupGone(pgid))
 })
 
-test('blames only the latest failure to signal the group', async (t) => {
-  const dir = tempDir(t)
+test('blames only the latest failure to signal the group', async () => {
+  const dir = tempDir()
   const holderPidFile = join(dir, 'holder')
   let holderPid
-  t.after(() => {
+  onTestFinished(() => {
     try {
       if (holderPid) process.kill(holderPid, 'SIGKILL')
     } catch (error) {
@@ -438,10 +437,10 @@ test('reports a launcher that spawn rejects outright', async () => {
   assert.deepEqual(listenerCounts(), listeners)
 })
 
-test('stops the group when its caller crashes', async (t) => {
-  const pidFile = join(tempDir(t), 'pid')
+test('stops the group when its caller crashes', async () => {
+  const pidFile = join(tempDir(), 'pid')
   let pid
-  t.after(() => {
+  onTestFinished(() => {
     try {
       if (pid) process.kill(-pid, 'SIGKILL')
     } catch {
@@ -487,8 +486,8 @@ test('stops the group when its caller crashes', async (t) => {
   assert.equal(alive, false, 'The group outlived the caller.')
 })
 
-test('treats a group whose members have all exited as gone', (t) => {
-  const procDir = tempDir(t)
+test('treats a group whose members have all exited as gone', () => {
+  const procDir = tempDir()
   const addProcess = (pid, stat) => {
     mkdirSync(join(procDir, pid))
     if (stat)
@@ -514,7 +513,7 @@ for (const [signal, status] of [
   ['SIGQUIT', 131],
   ['SIGTERM', 143],
 ]) {
-  test(`cleans up the running group and temporary output on ${signal}`, (t) => {
+  test(`cleans up the running group and temporary output on ${signal}`, () => {
     const descendant = `
       process.stderr.write('descendant ready\\n', () => {
         process.kill(Number(process.argv[1]), ${JSON.stringify(signal)})
@@ -522,7 +521,6 @@ for (const [signal, status] of [
       setTimeout(() => {}, 5000)
     `
     const result = runCheck(
-      t,
       `const child = require('node:child_process').spawn(process.execPath,
         ['-e', ${JSON.stringify(descendant)}, String(process.ppid)],
         { stdio: 'inherit' }
@@ -538,7 +536,7 @@ for (const [signal, status] of [
   })
 }
 
-test('gives Wrangler time to clean up through pnpm after repeated SIGINT', async (t) => {
+test('gives Wrangler time to clean up through pnpm after repeated SIGINT', async () => {
   const wrangler = `
     const { mkdirSync, rmdirSync, unlinkSync, writeFileSync } = require('node:fs')
     const dir = process.env.TMPDIR + '/wrangler-tmp'
@@ -556,7 +554,6 @@ test('gives Wrangler time to clean up through pnpm after repeated SIGINT', async
     writeFileSync(process.env.TMPDIR + '/wrangler-ready', '')
   `
   const { dir, env } = checkFixture(
-    t,
     `const child = require('node:child_process').spawn(process.execPath,
       ['-e', ${JSON.stringify(wrangler)}], { stdio: 'inherit' })
     process.on('SIGTERM', () => child.kill('SIGTERM'))`,
@@ -584,7 +581,7 @@ test('gives Wrangler time to clean up through pnpm after repeated SIGINT', async
   child.stdout.resume()
   child.stderr.setEncoding('utf8').on('data', (chunk) => (stderr += chunk))
 
-  t.after(async () => {
+  onTestFinished(async () => {
     if (child.exitCode !== null || child.signalCode !== null || !child.pid)
       return
     try {
@@ -614,9 +611,8 @@ test('gives Wrangler time to clean up through pnpm after repeated SIGINT', async
   assert.deepEqual(bundleOutput(dir), [])
 })
 
-test('removes temporary output when interrupted again after the run', (t) => {
+test('removes temporary output when interrupted again after the run', () => {
   const result = runCheck(
-    t,
     `setTimeout(() => process.kill(process.ppid, 'SIGINT'), 50)
     setTimeout(() => {}, 1000)`,
     {
@@ -641,16 +637,16 @@ test('removes temporary output when interrupted again after the run', (t) => {
   )
 })
 
-test('reports a missing Wrangler package before allocating output', (t) => {
-  const result = runCheck(t)
+test('reports a missing Wrangler package before allocating output', () => {
+  const result = runCheck()
 
   assert.equal(result.status, 1)
   assert.match(result.stderr, /^Couldn't locate the installed Wrangler CLI: /)
   assert.match(result.stderr, /wrangler\/package\.json/)
 })
 
-test('reports descriptor exhaustion and removes the empty output directory', (t) => {
-  const result = runCheck(t, '', {
+test('reports descriptor exhaustion and removes the empty output directory', () => {
+  const result = runCheck('', {
     exhaustFiles: true,
     preload: `
       const fs = require('node:fs')
@@ -678,9 +674,8 @@ for (const interrupted of [true, false]) {
     interrupted
       ? 'retains temporary output when it cannot confirm shutdown'
       : 'fails a passing check that cannot confirm shutdown',
-    (t) => {
+    () => {
       const result = runCheck(
-        t,
         interrupted
           ? `setTimeout(() => process.kill(process.ppid, 'SIGINT'), 50)
           setTimeout(() => {}, 1000)`
@@ -709,9 +704,8 @@ for (const interrupted of [true, false]) {
   )
 }
 
-test("reports the command's nonzero status and keeps its output", (t) => {
+test("reports the command's nonzero status and keeps its output", () => {
   const result = runCheck(
-    t,
     `console.error('Command "wrangler" not found'); process.exitCode = 254`
   )
 
@@ -723,8 +717,8 @@ test("reports the command's nonzero status and keeps its output", (t) => {
   assert.match(result.stderr, /Command "wrangler" not found/)
 })
 
-test('reports a signal that terminates the command', (t) => {
-  const result = runCheck(t, `process.kill(process.pid, 'SIGTERM')`)
+test('reports a signal that terminates the command', () => {
+  const result = runCheck(`process.kill(process.pid, 'SIGTERM')`)
 
   assert.equal(result.status, 1)
   assert.match(
@@ -733,9 +727,8 @@ test('reports a signal that terminates the command', (t) => {
   )
 })
 
-test('accepts ANSI-colored size output at the gzip limit', (t) => {
+test('accepts ANSI-colored size output at the gzip limit', () => {
   const result = runCheck(
-    t,
     `console.log('\x1b[32mTotal Upload: 12345 KiB / gzip: 8192 KiB\x1b[0m')`
   )
 
@@ -744,9 +737,8 @@ test('accepts ANSI-colored size output at the gzip limit', (t) => {
   assert.equal(result.stderr, '')
 })
 
-test('reports oversize bundles and dropped imports together', (t) => {
+test('reports oversize bundles and dropped imports together', () => {
   const result = runCheck(
-    t,
     `console.log('Total Upload: 12345 KiB / gzip: 8192.01 KiB')
     console.error('fixture warning [ignored-bare-import]')`
   )
@@ -757,8 +749,8 @@ test('reports oversize bundles and dropped imports together', (t) => {
   assert.match(result.stderr, /fixture warning \[ignored-bare-import\]/)
 })
 
-test('rejects a successful launcher with no upload size', (t) => {
-  const result = runCheck(t, '')
+test('rejects a successful launcher with no upload size', () => {
+  const result = runCheck('')
 
   assert.equal(result.status, 1)
   assert.match(result.stderr, /Couldn't read the upload size from wrangler/)

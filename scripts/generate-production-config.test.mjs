@@ -1,3 +1,4 @@
+import { test, onTestFinished } from 'vitest'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import {
@@ -9,7 +10,6 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 const generator = fileURLToPath(
@@ -39,9 +39,9 @@ const base = {
   secrets: { required: ['BETTER_AUTH_SECRET'] },
 }
 
-function runGenerator(t, baseConfig, input) {
+function runGenerator(baseConfig, input) {
   const cwd = mkdtempSync(join(tmpdir(), 'maniflare-production-config-'))
-  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  onTestFinished(() => rmSync(cwd, { recursive: true, force: true }))
   const outputPath = join(cwd, outputName)
   const env = { ...process.env }
   delete env[variable]
@@ -61,8 +61,8 @@ function runGenerator(t, baseConfig, input) {
   return { ...result, outputPath }
 }
 
-test('generates a production config from JSONC and preserves shared settings', (t) => {
-  const result = runGenerator(t, base, JSON.stringify(overrides))
+test('generates a production config from JSONC and preserves shared settings', () => {
+  const result = runGenerator(base, JSON.stringify(overrides))
   assert.equal(result.status, 0, result.stderr)
   assert.deepEqual(JSON.parse(readFileSync(result.outputPath, 'utf8')), {
     ...base,
@@ -80,7 +80,7 @@ test('generates a production config from JSONC and preserves shared settings', (
   })
 })
 
-test('applies optional branding vars to the generated Worker configuration', (t) => {
+test('applies optional branding vars to the generated Worker configuration', () => {
   const branding = {
     INSTANCE_NAME: 'Example Markets',
     INSTANCE_DESCRIPTION: 'Forecasts for our community.',
@@ -88,11 +88,7 @@ test('applies optional branding vars to the generated Worker configuration', (t)
     INSTANCE_FAVICON_FILE: 'favicon.png',
     INSTANCE_ACCENT_COLOR: '#006c67',
   }
-  const result = runGenerator(
-    t,
-    base,
-    JSON.stringify({ ...overrides, branding })
-  )
+  const result = runGenerator(base, JSON.stringify({ ...overrides, branding }))
   assert.equal(result.status, 0, result.stderr)
   assert.deepEqual(JSON.parse(readFileSync(result.outputPath, 'utf8')).vars, {
     ...base.vars,
@@ -101,55 +97,53 @@ test('applies optional branding vars to the generated Worker configuration', (t)
   })
 })
 
-test('rejects invalid overrides without printing their values or retaining stale output', async (t) => {
-  const marker = 'raw-input-marker'
-  const missingDatabase = { ...overrides }
-  delete missingDatabase.databaseId
-  const cases = [
-    ['missing variable', undefined, /Set the Cloudflare Build variable/],
-    ['malformed JSON', marker, /must contain valid JSON/],
-    ['wrong shape', '[]', /must contain a JSON object/],
-    [
-      'missing field',
-      JSON.stringify(missingDatabase),
-      /databaseId is missing or invalid/,
-    ],
-    [
-      'bad value',
-      JSON.stringify({ ...overrides, hostname: `https://${marker}` }),
-      /hostname is missing or invalid/,
-    ],
-    [
-      'extra field',
-      JSON.stringify({ ...overrides, extra: marker }),
-      /unexpected field/,
-    ],
-    [
-      'unknown branding var',
-      JSON.stringify({ ...overrides, branding: { INSTANCE_URL: marker } }),
-      /branding must contain only supported branding vars/,
-    ],
-    [
-      'non-string branding var',
-      JSON.stringify({ ...overrides, branding: { INSTANCE_NAME: [marker] } }),
-      /branding must contain only supported branding vars/,
-    ],
-  ]
-  for (const [label, input, expected] of cases) {
-    await t.test(label, (subtest) => {
-      const result = runGenerator(subtest, base, input)
-      assert.equal(result.status, 1)
-      assert.match(result.stderr, expected)
-      assert.doesNotMatch(result.stderr, /raw-input-marker/)
-      assert.equal(result.stdout, '')
-      assert.equal(existsSync(result.outputPath), false)
-    })
-  }
-})
+const marker = 'raw-input-marker'
+const missingDatabase = { ...overrides }
+delete missingDatabase.databaseId
 
-test('requires the production bindings in the shared config', (t) => {
+test.each([
+  ['missing variable', undefined, /Set the Cloudflare Build variable/],
+  ['malformed JSON', marker, /must contain valid JSON/],
+  ['wrong shape', '[]', /must contain a JSON object/],
+  [
+    'missing field',
+    JSON.stringify(missingDatabase),
+    /databaseId is missing or invalid/,
+  ],
+  [
+    'bad value',
+    JSON.stringify({ ...overrides, hostname: `https://${marker}` }),
+    /hostname is missing or invalid/,
+  ],
+  [
+    'extra field',
+    JSON.stringify({ ...overrides, extra: marker }),
+    /unexpected field/,
+  ],
+  [
+    'unknown branding var',
+    JSON.stringify({ ...overrides, branding: { INSTANCE_URL: marker } }),
+    /branding must contain only supported branding vars/,
+  ],
+  [
+    'non-string branding var',
+    JSON.stringify({ ...overrides, branding: { INSTANCE_NAME: [marker] } }),
+    /branding must contain only supported branding vars/,
+  ],
+])(
+  'rejects invalid overrides (%s) without printing their values or retaining stale output',
+  (_label, input, expected) => {
+    const result = runGenerator(base, input)
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, expected)
+    assert.doesNotMatch(result.stderr, /raw-input-marker/)
+    assert.equal(result.stdout, '')
+    assert.equal(existsSync(result.outputPath), false)
+  }
+)
+
+test('requires the production bindings in the shared config', () => {
   const result = runGenerator(
-    t,
     { ...base, r2_buckets: [{ binding: 'OTHER_BUCKET' }] },
     JSON.stringify(overrides)
   )

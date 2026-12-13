@@ -20,6 +20,7 @@ export default defineConfig({
     }),
   ],
   test: {
+    name: 'installer',
     root: import.meta.dirname,
     include: ['**/*.test.ts'],
   },

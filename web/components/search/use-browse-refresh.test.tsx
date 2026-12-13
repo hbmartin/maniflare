@@ -1,6 +1,5 @@
-import 'web/lib/util/test-dom'
+import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -10,22 +9,20 @@ import {
 } from 'common/api/websocket-client'
 import { useBrowseRefresh } from './use-browse-refresh'
 
-test('refreshes on entry and return, batches new markets and polls only while visible', (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+test('refreshes on entry and return, batches new markets and polls only while visible', () => {
+  vi.useFakeTimers({
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'],
+  })
   let broadcast: BroadcastHandler | undefined
-  t.mock.method(
-    APIRealtimeClient.prototype,
-    'subscribe',
+  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockImplementation(
     async (topics: string[], handler: BroadcastHandler) => {
       assert.deepEqual(topics, ['global/new-contract'])
       broadcast = handler
     }
   )
-  const unsubscribe = t.mock.method(
-    APIRealtimeClient.prototype,
-    'unsubscribe',
-    async () => {}
-  )
+  const unsubscribe = vi
+    .spyOn(APIRealtimeClient.prototype, 'unsubscribe')
+    .mockImplementation(async () => {})
   const container = document.createElement('div')
   const root = createRoot(container)
   let refreshes = 0
@@ -35,7 +32,7 @@ test('refreshes on entry and return, batches new markets and polls only while vi
   }
   const render = (visible: boolean) =>
     act(() => root.render(<Probe visible={visible} />))
-  const tick = (ms: number) => act(() => t.mock.timers.tick(ms))
+  const tick = (ms: number) => act(() => vi.advanceTimersByTime(ms))
   const marketCreated = () =>
     broadcast?.({ type: 'broadcast', topic: 'global/new-contract', data: {} })
 
@@ -64,5 +61,5 @@ test('refreshes on entry and return, batches new markets and polls only while vi
   }
   tick(60_000)
   assert.equal(refreshes, 4)
-  assert.equal(unsubscribe.mock.callCount(), 1)
+  assert.equal(unsubscribe.mock.calls.length, 1)
 })

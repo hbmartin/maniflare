@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+
 import { emptySqlite, sqliteAvailable, type SqliteDb } from 'shared/test/d1'
 import {
   CLOSE_DEACTIVATED,
@@ -199,7 +201,7 @@ describeSqlite('RealtimeHub', () => {
     sockets = sockets.filter((s) => s !== bob)
     expect(hub.broadcast([{ topics: ['global'], data: {} }])).toBe(0)
     // Nothing left to look up next time.
-    const looked = jest.fn(() => [] as RealtimeSocket[])
+    const looked = vi.fn(() => [] as RealtimeSocket[])
     ;(hub as any).state.getWebSockets = looked
     hub.broadcast([{ topics: ['global'], data: {} }])
     expect(looked).not.toHaveBeenCalled()

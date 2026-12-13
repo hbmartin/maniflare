@@ -1,15 +1,23 @@
+import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest'
+
 import {
   cpmmMulti2SumToOneCreationPools,
   getCpmmMultiSumToOneShareIssueValue,
   getCpmmProbability,
   MultiPools,
 } from 'common/calculate-cpmm'
-import * as contractFlags from 'common/contract'
+import type { ContractFlags } from 'shared/test/contract-flags'
 import { DRIZZLE_PRICE_WINDOW_MS } from 'common/liquidity-drizzle'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import { getNewAnswerLiquidityIssue } from './liquidity-shares'
 
-const flags = contractFlags as { LP_UNITS_ENABLED: boolean }
+const flags = vi.hoisted(() => ({} as ContractFlags))
+vi.mock('common/contract', async (importOriginal) =>
+  (await import('shared/test/contract-flags')).settableFlags(
+    await importOriginal(),
+    flags
+  )
+)
 const committedUnits = flags.LP_UNITS_ENABLED
 afterAll(() => {
   flags.LP_UNITS_ENABLED = committedUnits
@@ -62,7 +70,7 @@ let bets: BetRow[] = []
 // The market as the new answer leaves it.
 let contract: ReturnType<typeof market>
 const fakeTx = (rows: LiquidityProvision[]) => ({
-  map: jest.fn(
+  map: vi.fn(
     async (sql: string, _params: unknown[], cb: (r: any) => unknown) => {
       if (/from contract_liquidity/.test(sql))
         return rows.map((l) =>
@@ -71,14 +79,14 @@ const fakeTx = (rows: LiquidityProvision[]) => ({
       throw new Error(`unexpected: ${sql}`)
     }
   ),
-  manyOrNone: jest.fn(async (sql: string, _params: unknown[]) => {
+  manyOrNone: vi.fn(async (sql: string, _params: unknown[]) => {
     if (/from contract_bets/.test(sql)) return bets
     throw new Error(`unexpected: ${sql}`)
   }),
 })
 
 beforeEach(() => {
-  jest.clearAllMocks()
+  vi.clearAllMocks()
   flags.LP_UNITS_ENABLED = false
   bets = []
   contract = market()

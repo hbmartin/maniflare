@@ -1,20 +1,22 @@
-jest.mock('api/helpers/rate-limit', () => ({
+import { describe, it, expect, beforeEach, afterAll, vi } from 'vitest'
+
+vi.mock('api/helpers/rate-limit', () => ({
   onlyUsersWhoCanPerformAction: (_action: string, handler: unknown) => handler,
 }))
-jest.mock('shared/supabase/init', () => ({
-  ...jest.requireActual('shared/supabase/init'),
-  createSupabaseDirectClient: jest.fn(),
+vi.mock('shared/supabase/init', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/supabase/init')>()),
+  createSupabaseDirectClient: vi.fn(),
 }))
 // Sent after the response, in its continuation.
-jest.mock('shared/create-notification', () => ({
-  createNewAnswerOnContractNotification: jest.fn(),
+vi.mock('shared/create-notification', () => ({
+  createNewAnswerOnContractNotification: vi.fn(),
 }))
-jest.mock('shared/websockets/helpers', () => ({
-  ...jest.requireActual('shared/websockets/helpers'),
-  broadcastNewAnswer: jest.fn(),
-  broadcastOrders: jest.fn(),
-  broadcastUpdatedAnswers: jest.fn(),
-  broadcastUpdatedContract: jest.fn(),
+vi.mock('shared/websockets/helpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('shared/websockets/helpers')>()),
+  broadcastNewAnswer: vi.fn(),
+  broadcastOrders: vi.fn(),
+  broadcastUpdatedAnswers: vi.fn(),
+  broadcastUpdatedContract: vi.fn(),
 }))
 
 import { sumBy } from 'lodash'
@@ -25,7 +27,7 @@ import {
 } from 'api/create-answer-cpmm'
 import { AuthedUser } from 'api/helpers/endpoint'
 import { Answer } from 'common/answer'
-import * as contractFlags from 'common/contract'
+import type { ContractFlags } from 'shared/test/contract-flags'
 import { getAnswerCostFromLiquidity } from 'common/tier'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { sqliteAvailable, testDatabase, TestDatabase } from 'shared/test/d1'
@@ -88,7 +90,13 @@ const market = {
 }
 const cost = getAnswerCostFromLiquidity(1000, 3)
 
-const flags = contractFlags as { LP_UNITS_ENABLED: boolean }
+const flags = vi.hoisted(() => ({} as ContractFlags))
+vi.mock('common/contract', async (importOriginal) =>
+  (await import('shared/test/contract-flags')).settableFlags(
+    await importOriginal(),
+    flags
+  )
+)
 const committedUnits = flags.LP_UNITS_ENABLED
 afterAll(() => {
   flags.LP_UNITS_ENABLED = committedUnits
@@ -100,12 +108,12 @@ const setUp = (
   answers = initialAnswers()
 ) => {
   t = testDatabase()
-  jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
+  vi.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
   seedMarket(t, { id: 'c1', ...market, ...contract }, answers)
   seedUser(t, 'u1', 1e6)
 }
 beforeEach(() => {
-  jest.clearAllMocks()
+  vi.clearAllMocks()
   flags.LP_UNITS_ENABLED = false
 })
 

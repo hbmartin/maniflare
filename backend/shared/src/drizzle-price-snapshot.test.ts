@@ -1,3 +1,5 @@
+import { describe, it, expect, beforeAll, vi } from 'vitest'
+
 import { Answer } from 'common/answer'
 import { addCpmmLiquidity } from 'common/calculate-cpmm'
 import { CPMMContract, CPMMMultiContract } from 'common/contract'
@@ -13,7 +15,7 @@ import {
 import { SupabaseDirectClient } from 'shared/supabase/init'
 import { sqliteAvailable, testDatabase, TestDatabase } from 'shared/test/d1'
 
-jest.setTimeout(60_000)
+vi.setConfig({ testTimeout: 60_000 })
 
 let t: TestDatabase
 let pg: SupabaseDirectClient

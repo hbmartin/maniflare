@@ -1,3 +1,5 @@
+import { describe, it, expect } from 'vitest'
+
 import { getCopiedAnswerProbs, hasAllAnswersForCopy } from './answer-probs'
 
 const answers = Array.from({ length: 21 }, (_, index) => ({

@@ -8,7 +8,7 @@
 //      2-answer basket, M$100, with and without resting limit orders
 //   3. Scaling spot-check at n=50 answers
 //
-// Run with:  cd common && BENCH=1 pnpm exec jest cpmm-perf-bench --silent=false
+// Run with:  BENCH=1 pnpm exec vitest run --project common cpmm-perf-bench
 // Skipped (describe.skip) in normal test runs so it doesn't slow the suite.
 //
 // Headline (shallow-pool fixtures, single core): the v2 cost inverse itself is
@@ -17,6 +17,8 @@
 // sweeps, not the outer search. A perf pass gates the creation flag flip, not
 // this PR (creation is kill-switched off). Kept in-tree (not in the evidence
 // repo) so the numbers stay reproducible against the code they measure.
+
+import { describe, it, expect, vi } from 'vitest'
 
 import { Answer } from './answer'
 import { LimitBet } from './bet'
@@ -158,7 +160,7 @@ const row = (label: string, r: { median: number; p95: number }) =>
 const d = process.env.BENCH ? describe : describe.skip
 
 d('cpmm perf bench', () => {
-  jest.setTimeout(600_000)
+  vi.setConfig({ testTimeout: 600_000 })
 
   it('1. single-leg calculateCpmmAmountToBuySharesFixedP', () => {
     const closedForm: CpmmState = {
