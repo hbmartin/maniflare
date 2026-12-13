@@ -10,14 +10,14 @@ import {
   probsHistoryFrameTimes,
 } from 'common/market-probs-history'
 import { MINUTE_MS } from 'common/util/time'
-import { createSingleFlightCache } from 'shared/helpers/single-flight-cache'
+import { createTtlCache } from 'shared/helpers/ttl-cache'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIError, APIHandler } from './helpers/endpoint'
 
 // The election map's rewind asks every viewer for the same few keys within a
 // step, and on election night one key reads tens of thousands of bets, so
-// each process computes a key at most once a minute.
-const historyCache = createSingleFlightCache<MarketProbsHistory>({
+// each isolate keeps a key's result for a minute.
+const historyCache = createTtlCache<MarketProbsHistory>({
   ttlMs: MINUTE_MS,
   maxEntries: 100,
 })

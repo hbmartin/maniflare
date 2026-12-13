@@ -10,6 +10,7 @@ import { Dictionary, first, groupBy, maxBy, sortBy } from 'lodash'
 import { useEffect, useMemo } from 'react'
 
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
+import { useEvent } from 'client-common/hooks/use-event'
 import { useRequestGeneration } from 'client-common/hooks/use-request-generation'
 import { APIParams, APIResponse } from 'common/api/schema'
 import { APIError } from 'common/api/utils'
@@ -214,58 +215,65 @@ export function useGroupedNotifications(
     usePersistentLocalState,
     enabled
   )
-  const filteredNotifications = notifications?.filter(
-    (n) =>
-      (selectTypes?.includes(n.sourceType) ||
-        selectReasons?.includes(n.reason)) ??
-      true
-  )
-  const sortedNotifications = filteredNotifications
-    ? sortBy(filteredNotifications, (n) => -n.createdTime)
-    : undefined
+  // Stable, and always the latest: it closes over whether loading is active.
+  const markAllAsSeenEvent = useEvent(markAllAsSeen)
+  const { username } = user
+  // `notifications` keeps its identity until the list changes, so the sort
+  // and grouping below run only then (and when the filters change).
+  const typesKey = selectTypes?.join(',')
+  const reasonsKey = selectReasons?.join(',')
 
-  const pinnedNotifications = sortedNotifications?.filter(
-    (n) => n.markedAsRead === false
-  )
-  const regularNotifications = sortedNotifications?.filter(
-    (n) => n.markedAsRead !== false
-  )
+  return useMemo(() => {
+    const filteredNotifications = notifications?.filter(
+      (n) =>
+        (selectTypes?.includes(n.sourceType) ||
+          selectReasons?.includes(n.reason)) ??
+        true
+    )
+    const sortedNotifications = filteredNotifications
+      ? sortBy(filteredNotifications, (n) => -n.createdTime)
+      : undefined
 
-  const [groupedNotifications, mostRecentNotification] =
-    groupGeneralNotifications(regularNotifications, [
-      'loan_income',
-      'contract_from_followed_user',
-    ])
+    const pinnedNotifications = sortedNotifications?.filter(
+      (n) => n.markedAsRead === false
+    )
+    const regularNotifications = sortedNotifications?.filter(
+      (n) => n.markedAsRead !== false
+    )
 
-  const groupedNewMarketNotifications = groupSpecificNotifications(
-    regularNotifications,
-    (n) => n.reason === 'contract_from_followed_user',
-    (n) => new Date(n.createdTime).toDateString() + n.sourceUserUsername
-  )
-  const groupedMentionNotifications = groupSpecificNotifications(
-    regularNotifications,
-    (n) =>
-      n.reason === 'tagged_user' ||
-      n.reason === 'tagged_all_traders' ||
-      (n.sourceType === 'comment' &&
-        n.sourceText &&
-        n.sourceText.includes('@' + user.username + ' ')) ||
-      ((n.reason === 'all_comments_on_my_markets' ||
-        n.reason === 'comment_on_your_contract') &&
-        !(n.data as CommentNotificationData)?.isReply)
-  )
+    const [groupedNotifications, mostRecentNotification] =
+      groupGeneralNotifications(regularNotifications, [
+        'loan_income',
+        'contract_from_followed_user',
+      ])
 
-  return useMemo(
-    () => ({
+    const groupedNewMarketNotifications = groupSpecificNotifications(
+      regularNotifications,
+      (n) => n.reason === 'contract_from_followed_user',
+      (n) => new Date(n.createdTime).toDateString() + n.sourceUserUsername
+    )
+    const groupedMentionNotifications = groupSpecificNotifications(
+      regularNotifications,
+      (n) =>
+        n.reason === 'tagged_user' ||
+        n.reason === 'tagged_all_traders' ||
+        (n.sourceType === 'comment' &&
+          n.sourceText &&
+          n.sourceText.includes('@' + username + ' ')) ||
+        ((n.reason === 'all_comments_on_my_markets' ||
+          n.reason === 'comment_on_your_contract') &&
+          !(n.data as CommentNotificationData)?.isReply)
+    )
+
+    return {
       mostRecentNotification,
       pinnedNotifications,
       groupedNotifications,
       groupedNewMarketNotifications,
       groupedMentionNotifications,
-      markAllAsSeen,
-    }),
-    [JSON.stringify(notifications)]
-  )
+      markAllAsSeen: markAllAsSeenEvent,
+    }
+  }, [notifications, typesKey, reasonsKey, username, markAllAsSeenEvent])
 }
 
 const groupNotifications = (

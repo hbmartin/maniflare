@@ -131,6 +131,72 @@ describe('SQLite-specific encodings', () => {
     expect(format('${a} ${b}', { a: '${b}', b: 'x' })).toBe(`'\${b}' 'x'`)
   })
 
+  // sql-builder inlines values into fragments, and the rendered query is then
+  // formatted again with [], null or {} (renderSql's callers).
+  describe('formatting SQL that already holds values', () => {
+    const TEXTS = [
+      '$1',
+      '$100',
+      '$2:raw',
+      '${toString}',
+      '$(constructor)',
+      '$<a>',
+      '$/a/',
+      '$[a]',
+      '${valueOf}',
+    ]
+    const inlined = (text: string) =>
+      `select * from t where name = ${as.text(text)}`
+
+    it.each(TEXTS)('leaves %s in a literal alone', (text) => {
+      const sql = inlined(text)
+      expect(format(sql, [])).toBe(sql)
+      expect(format(sql, [null])).toBe(sql)
+      expect(format(sql, [5, 6])).toBe(sql)
+      expect(format(sql, {})).toBe(sql)
+      expect(format(sql, { a: 1 })).toBe(sql)
+    })
+
+    it('leaves placeholders in quoted identifiers and comments alone', () => {
+      const sql = `select "$1", [$2], \`\${a}\` -- $3 \${a}\n/* $1 \${a} */ from t`
+      expect(format(sql, [])).toBe(sql)
+      expect(format(sql, {})).toBe(sql)
+    })
+
+    it('still fills placeholders around literals', () => {
+      expect(format(`'$1' || $1 || 'it''s $2'`, ['x'])).toBe(
+        `'$1' || 'x' || 'it''s $2'`
+      )
+      expect(format(`json_set(data, '$.a', $(a))`, { a: 1 })).toBe(
+        `json_set(data, '$.a', 1)`
+      )
+      expect(format('$[a] $/a/', { a: 2 })).toBe('2 2')
+    })
+
+    itSqlite('round-trips a hostile value formatted twice', () => {
+      for (const text of [...TEXTS, ...HOSTILE]) {
+        const sql = format(format('select $1 as v', [text]), {})
+        expect(sqlite?.prepare(sql).get()).toEqual({ v: text })
+      }
+    })
+
+    it('formats a long literal quickly', () => {
+      const long = "it's ".repeat(200_000)
+      const started = Date.now()
+      expect(format(format('$1', [long]), [])).toBe(as.text(long))
+      expect(Date.now() - started).toBeLessThan(1000)
+    })
+  })
+
+  it('reads named values from own properties only', () => {
+    expect(() => format('${toString}', {})).toThrow(/doesn't exist/)
+    expect(() => format('$(constructor)', { a: 1 })).toThrow(/doesn't exist/)
+    expect(() => format('${a.hasOwnProperty}', { a: {} })).toThrow(
+      /doesn't exist/
+    )
+    expect(format('${toString}', { toString: 'x' })).toBe(`'x'`)
+  })
+
   it('exposes pg-promise-style as helpers', () => {
     expect(as.text("it's")).toBe(`'it''s'`)
     expect(as.text(null)).toBe('null')

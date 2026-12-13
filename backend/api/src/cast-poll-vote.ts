@@ -46,6 +46,13 @@ const castPollVoteMain = async (
     if (contract.outcomeType !== 'POLL') {
       throw new APIError(403, 'This contract is not a poll')
     }
+    // poll-poll-resolutions counts the votes once the poll closes.
+    if (
+      contract.isResolved ||
+      (contract.closeTime !== undefined && contract.closeTime <= Date.now())
+    ) {
+      throw new APIError(403, 'This poll is closed')
+    }
 
     const pollType: PollType = contract.pollType ?? 'single'
     const options: PollOption[] = contract.options

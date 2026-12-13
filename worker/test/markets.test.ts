@@ -334,6 +334,19 @@ describe('markets', () => {
       expect(byName.map((b) => b.id)).toEqual([bets.no.id])
     })
 
+    // These queries are built with their values inlined, then formatted
+    // again with {} (bets) or [] (txns): text in an id must stay text.
+    it('reads ids that look like SQL placeholders as text', async () => {
+      for (const id of ['$1', '$100', '${toString}', '$(constructor)']) {
+        expect(
+          await json<Bet[]>(await apiCall(bob, 'bets', { userId: id }))
+        ).toEqual([])
+        expect(
+          await json<unknown[]>(await apiCall(bob, 'txns', { toId: id }))
+        ).toEqual([])
+      }
+    })
+
     it('reads bet points and bettors', async () => {
       const points = await json(
         await apiCall(bob, 'bet-points', {
@@ -541,6 +554,26 @@ describe('markets', () => {
       )
       expect(optionVoters.map((u: User) => u.id)).toEqual([bob.id])
     })
+
+    it('refuses votes once the poll has closed or resolved', async () => {
+      const [yes] = (poll as any).options
+      const setData = (path: string, value: unknown) =>
+        env.DB.prepare(
+          `update contracts set data = json_set(data, ?, json(?)) where id = 'poll'`
+        )
+          .bind(path, JSON.stringify(value))
+          .run()
+      const vote = () =>
+        apiCall(alice, 'cast-poll-vote', { contractId: 'poll', voteId: yes.id })
+
+      await setData('$.closeTime', Date.now() - 1000)
+      await json(await vote(), 403)
+      await setData('$.closeTime', Date.now() + DAY_MS)
+      await setData('$.isResolved', true)
+      await json(await vote(), 403)
+      await setData('$.isResolved', false)
+      await json(await vote())
+    })
   })
 
   describe('views and follows', () => {
@@ -577,6 +610,38 @@ describe('markets', () => {
         })
       )
       expect(seenCards).toEqual([])
+    })
+
+    it('records each request’s view on its own', async () => {
+      const before = await one(
+        `select view_count from contracts where id = 'multi'`
+      )
+      const view = (who: Member) =>
+        apiCall(who, 'record-contract-view', {
+          userId: who.id,
+          contractId: 'multi',
+          kind: 'page',
+        }).then((r) => json(r))
+      await Promise.all([view(alice), view(bob), view(alice)])
+      const byUser = (rows: { user_id: string }[]) =>
+        [...rows].sort((a, b) => (a.user_id < b.user_id ? -1 : 1))
+      const views = async () =>
+        byUser(
+          await all(
+            `select user_id, page_views from user_contract_views
+             where contract_id = 'multi'`
+          )
+        )
+      // Alice's second view within a minute isn't counted again.
+      await expect.poll(views).toEqual(
+        byUser([
+          { user_id: alice.id, page_views: 1 },
+          { user_id: bob.id, page_views: 1 },
+        ])
+      )
+      await expect
+        .poll(() => one(`select view_count from contracts where id = 'multi'`))
+        .toEqual({ view_count: (before?.view_count ?? 0) + 2 })
     })
 
     it('records a share', async () => {

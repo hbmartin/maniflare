@@ -466,6 +466,73 @@ describe('calculateCpmmMultiArbitrageYesBets', () => {
     }
   })
 
+  // dev-docs/cpmm-multi-2-follow-ups.md #1: unequal holdings sell in rounds,
+  // and every round used to see the book as it was before the first, so an
+  // order a round filled was filled again by the next ([40, 40]).
+  it('fills a resting order once across multi-sell rounds', async () => {
+    // Deep pools, so one round can fill a whole Ṁ40 order.
+    const answers: Answer[] = [
+      getAnswer(0, 0.5),
+      getAnswer(1, 0.3),
+      getAnswer(2, 0.2),
+    ].map((a) => ({ ...a, poolYes: a.poolYes * 100, poolNo: a.poolNo * 100 }))
+    const [a0, a1, a2] = answers
+    const order = (
+      id: string,
+      answer: Answer,
+      outcome: 'YES' | 'NO',
+      limitProb: number
+    ) =>
+      ({
+        id,
+        userId: 'maker',
+        contractId: 'c1',
+        answerId: answer.id,
+        createdTime: 0,
+        amount: 0,
+        loanAmount: 0,
+        outcome,
+        shares: 0,
+        probBefore: answer.prob,
+        probAfter: answer.prob,
+        fees: noFees,
+        isRedemption: false,
+        visibility: 'public',
+        orderAmount: 40,
+        limitProb,
+        isFilled: false,
+        isCancelled: false,
+        fills: [],
+      } as LimitBet)
+    // One on an answer being sold, one on an answer that isn't.
+    const orders = [
+      order('onSold', a0, 'YES', 0.49),
+      order('onOther', a2, 'NO', 0.21),
+    ]
+    const holding = (answer: Answer, shares: number) =>
+      ({ answerId: answer.id, outcome: 'YES', shares } as Bet)
+
+    const { newBetResults, otherBetResults } =
+      calculateCpmmMultiArbitrageSellYesEqually(
+        answers,
+        { [a0.id]: [holding(a0, 600)], [a1.id]: [holding(a1, 200)] },
+        orders,
+        { maker: 1e6 },
+        noFees
+      )
+
+    const makers = [...newBetResults, ...otherBetResults].flatMap(
+      (r) => r.makers
+    )
+    for (const { id, orderAmount } of orders) {
+      const filled = sumBy(
+        makers.filter((m) => m.bet.id === id),
+        (m) => m.amount
+      )
+      expect(filled).toBeCloseTo(orderAmount)
+    }
+  })
+
   // it('should not fill limit orders outside the final price range in multi-bet (BUG)', async () => {
   //   // This test demonstrates the bug where multi-bet trades fill limit orders
   //   // at prices outside the [initial, final] range due to auto-arbitrage overshoot.

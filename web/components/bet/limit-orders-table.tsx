@@ -22,7 +22,7 @@ import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { BetFilter, LoadingMetricRow } from './user-bets-table'
 import LimitOrderPanel from './limit-order-panel'
 import {
-  listenToUserOrders,
+  useUserOrderUpdates,
   useUnfilledBetsAndBalanceByUserId,
 } from 'client-common/hooks/use-bets'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
@@ -116,7 +116,7 @@ export function LimitOrdersTable(props: {
     }
   )
   const [limitUpdates, setLimitUpdates] = useState<LimitBet[]>([])
-  listenToUserOrders(user.id, setLimitUpdates, true, isYourBets)
+  useUserOrderUpdates(user.id, setLimitUpdates, true, isYourBets)
   const allLimitBets = useMemo(
     () => uniqBy([...limitUpdates, ...(data?.bets ?? [])], 'id'),
     [limitUpdates, data?.bets]
@@ -428,12 +428,11 @@ export function LimitOrdersTable(props: {
               <div className="col-span-2 text-right">
                 <Tooltip text={new Date(bet.createdTime).toLocaleString()}>
                   <span>
-                    {RelativeTimestamp({
-                      time: bet.createdTime,
-                      shortened: true,
-                      useUseClient: false,
-                      className: 'text-ink-500',
-                    })}
+                    <RelativeTimestamp
+                      time={bet.createdTime}
+                      shortened
+                      className="text-ink-500"
+                    />
                   </span>
                 </Tooltip>
               </div>
@@ -442,14 +441,15 @@ export function LimitOrdersTable(props: {
                 {bet.expiresAt ? (
                   <Tooltip text={new Date(bet.expiresAt).toLocaleString()}>
                     <span className="text-ink-500">
-                      {bet.timeToExpiry <= 0
-                        ? 'Expired'
-                        : RelativeTimestamp({
-                            time: bet.expiresAt,
-                            shortened: true,
-                            useUseClient: false,
-                            className: 'text-ink-800',
-                          })}
+                      {bet.timeToExpiry <= 0 ? (
+                        'Expired'
+                      ) : (
+                        <RelativeTimestamp
+                          time={bet.expiresAt}
+                          shortened
+                          className="text-ink-800"
+                        />
+                      )}
                     </span>
                   </Tooltip>
                 ) : (
@@ -460,12 +460,11 @@ export function LimitOrdersTable(props: {
                 {lastFillTime(bet) ? (
                   <Tooltip text={new Date(lastFillTime(bet)!).toLocaleString()}>
                     <span>
-                      {RelativeTimestamp({
-                        time: lastFillTime(bet)!,
-                        shortened: true,
-                        useUseClient: false,
-                        className: 'text-ink-800',
-                      })}
+                      <RelativeTimestamp
+                        time={lastFillTime(bet)!}
+                        shortened
+                        className="text-ink-800"
+                      />
                     </span>
                   </Tooltip>
                 ) : (

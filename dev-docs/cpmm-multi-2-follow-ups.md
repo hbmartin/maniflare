@@ -9,6 +9,10 @@ thread on #4102. Each is meant to be its own PR stacked on the #4102 branch
 
 ### 1. Multi-sell fills one resting order once per round, past its size
 
+**Fixed:** each round now prices against the book and balances the previous
+round left (`calculate-cpmm-arbitrage.test.ts`, "fills a resting order once
+across multi-sell rounds").
+
 `calculateCpmmMultiArbitrageSellYesEqually` (`common/src/calculate-cpmm-arbitrage.ts`
 ~2291-2330) passes the original `unfilledBets` and `unfilledBetsByAnswer` into
 every round of its `while` loop; `getBetResultsAndUpdatedAnswers` rebuilds a
@@ -22,6 +26,9 @@ fills are [40, 40]. Same on a p = 0.5 market and on `main`'s module. Fix: carry
 the next, as `calculateCpmmMultiArbitrageBetsYes` does.
 
 ### 2. Multi-sell ignores resting orders on answers it is not selling
+
+**Fixed:** multi-sell loads the whole book (`worker/test/trading.test.ts`,
+"fills an order resting on an answer it is not selling").
 
 `backend/api/src/multi-sell.ts` ~72-76 loads unfilled bets only for the
 answers being sold (`getUnfilledBets` appends `and answer_id = $2`), but the

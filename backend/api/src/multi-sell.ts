@@ -54,16 +54,14 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
   if (answersToSell.length !== uniq(answerIds).length)
     throw new APIError(400, 'Some of those answers are not in this market')
 
-  const unfilledBetsAndBalances = await Promise.all(
-    answersToSell.map((answer) =>
-      getUnfilledBetsAndUserBalances(pg, contract, uid, answer.id)
-    )
-  )
-  const unfilledBets = unfilledBetsAndBalances.flatMap((b) => b.unfilledBets)
-  let balancesByUserId: Record<string, number> = {}
-  unfilledBetsAndBalances.forEach((b) => {
-    balancesByUserId = { ...balancesByUserId, ...b.balanceByUserId }
-  })
+  // The whole book, not just the sold answers' orders: the sale buys YES in
+  // every other answer and NO in all of them, so it moves every pool and
+  // fills orders resting on any answer, as sell-shares does.
+  const {
+    unfilledBets,
+    balanceByUserId: balancesByUserId,
+    contractMetrics: makerMetrics,
+  } = await getUnfilledBetsAndUserBalances(pg, contract, uid)
   const allMyMetrics = await getContractMetrics(
     pg,
     [uid],
@@ -71,10 +69,7 @@ export const multiSell: APIHandler<'multi-sell'> = async (props, auth) => {
     contract.answers.map((a) => a.id),
     true
   )
-  const contractMetrics = [
-    ...(unfilledBetsAndBalances.flatMap((b) => b.contractMetrics) ?? []),
-    ...allMyMetrics,
-  ]
+  const contractMetrics = [...makerMetrics, ...allMyMetrics]
 
   const userBets = await pg.map(
     `select * from contract_bets

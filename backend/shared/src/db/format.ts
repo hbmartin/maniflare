@@ -7,6 +7,12 @@
 // - negative numbers are parenthesized, so `x-$1` can't become a `--` comment
 // - NaN becomes null and ±Infinity becomes ±9e999 (SQLite has neither)
 // - strings containing NUL are refused
+// - placeholders inside quoted strings, quoted identifiers and comments are
+//   left alone, so SQL that already holds formatted values (sql-builder's
+//   fragments) can be formatted again without reading a value's text as a
+//   placeholder
+// - a named placeholder reads only the object's own properties: `${toString}`
+//   is missing, not Object.prototype.toString
 
 export class SqlFragment {
   constructor(readonly sql: string) {}
@@ -16,10 +22,26 @@ export class SqlFragment {
 export const rawSql = (sql: string) => new SqlFragment(sql)
 
 const MODIFIER = '(\\^|~|#|:raw|:alias|:name|:json|:csv|:list|:value)?'
-const POSITIONAL = new RegExp(`\\$([1-9][0-9]{0,5})(?![0-9])${MODIFIER}`, 'g')
 const NAME = `\\s*([a-zA-Z0-9$_.]+)${MODIFIER}\\s*`
+// Quoted strings ('it''s'), quoted identifiers ("a", `a`, [a]) and comments,
+// matched whole so the placeholders below are only found outside them. An
+// unterminated quote matches nothing here and is scanned as code, as before.
+const SKIPPED = [
+  `'[^']*(?:''[^']*)*'`,
+  `"[^"]*(?:""[^"]*)*"`,
+  '`[^`]*(?:``[^`]*)*`',
+  '\\[[^\\]]*\\]',
+  '--[^\\n]*',
+  '/\\*[\\s\\S]*?\\*/',
+].join('|')
+// The placeholder is tried first at each position, so `$[name]` is read as a
+// placeholder rather than `[name]` as a quoted identifier.
+const POSITIONAL = new RegExp(
+  `\\$([1-9][0-9]{0,5})(?![0-9])${MODIFIER}|${SKIPPED}`,
+  'g'
+)
 const NAMED = new RegExp(
-  `\\$(?:\\{${NAME}\\}|\\(${NAME}\\)|<${NAME}>|\\[${NAME}\\]|\\/${NAME}\\/)`,
+  `\\$(?:\\{${NAME}\\}|\\(${NAME}\\)|<${NAME}>|\\[${NAME}\\]|\\/${NAME}\\/)|${SKIPPED}`,
   'g'
 )
 const SIMPLE_ALIAS = /^[a-z_][a-z0-9_$]*$/
@@ -29,18 +51,23 @@ type Formatter = (value: unknown) => string
 export function format(query: string, values?: unknown): string {
   if (values === undefined) return query
   if (Array.isArray(values)) {
-    return query.replace(POSITIONAL, (_, index: string, modifier?: string) => {
-      const i = Number(index)
-      if (i > values.length)
-        throw new Error(
-          `Variable $${i} out of range. Parameters array length: ${values.length}`
-        )
-      return formatterFor(modifier)(resolve(values[i - 1], values))
-    })
+    return query.replace(
+      POSITIONAL,
+      (match, index?: string, modifier?: string) => {
+        if (index === undefined) return match
+        const i = Number(index)
+        if (i > values.length)
+          throw new Error(
+            `Variable $${i} out of range. Parameters array length: ${values.length}`
+          )
+        return formatterFor(modifier)(resolve(values[i - 1], values))
+      }
+    )
   }
   if (isPlainObject(values)) {
     return query.replace(NAMED, (...groups: (string | undefined)[]) => {
-      const at = [1, 3, 5, 7, 9].find((i) => groups[i] !== undefined) as number
+      const at = [1, 3, 5, 7, 9].find((i) => groups[i] !== undefined)
+      if (at === undefined) return groups[0] as string
       const value = property(values, groups[at] as string)
       return formatterFor(groups[at + 1])(resolve(value, values))
     })
@@ -162,7 +189,11 @@ function property(values: Record<string, unknown>, path: string) {
   const [head, ...rest] = path.split('.')
   let current: unknown = values
   for (const key of head === 'this' ? rest : [head, ...rest]) {
-    if (current == null || typeof current !== 'object' || !(key in current))
+    if (
+      current == null ||
+      typeof current !== 'object' ||
+      !Object.prototype.hasOwnProperty.call(current, key)
+    )
       throw new Error(`Property '${key}' doesn't exist.`)
     current = (current as Record<string, unknown>)[key]
   }

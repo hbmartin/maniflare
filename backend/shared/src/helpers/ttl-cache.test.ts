@@ -1,4 +1,4 @@
-import { createSingleFlightCache } from './single-flight-cache'
+import { createTtlCache } from './ttl-cache'
 
 const deferred = <T>() => {
   let resolve!: (value: T) => void
@@ -19,24 +19,24 @@ afterEach(() => {
   jest.restoreAllMocks()
 })
 
-describe('createSingleFlightCache', () => {
-  it('shares one computation between concurrent callers of a key', async () => {
-    const cache = createSingleFlightCache<string>({
+describe('createTtlCache', () => {
+  it('computes concurrent misses separately, in their own requests', async () => {
+    const cache = createTtlCache<string>({
       ttlMs: 60_000,
       maxEntries: 10,
     })
-    const pending = deferred<string>()
-    const compute = jest.fn(() => pending.promise)
+    const compute = jest.fn(async () => 'result')
 
     const calls = [1, 2, 3].map(() => cache.get('user-a', compute))
-    pending.resolve('result')
 
     expect(await Promise.all(calls)).toEqual(['result', 'result', 'result'])
-    expect(compute).toHaveBeenCalledTimes(1)
+    expect(compute).toHaveBeenCalledTimes(3)
+    expect(await cache.get('user-a', compute)).toBe('result')
+    expect(compute).toHaveBeenCalledTimes(3)
   })
 
   it('computes different keys independently', async () => {
-    const cache = createSingleFlightCache<string>({
+    const cache = createTtlCache<string>({
       ttlMs: 60_000,
       maxEntries: 10,
     })
@@ -48,7 +48,7 @@ describe('createSingleFlightCache', () => {
   })
 
   it('serves the cached value until the TTL passes, then recomputes', async () => {
-    const cache = createSingleFlightCache<number>({
+    const cache = createTtlCache<number>({
       ttlMs: 60_000,
       maxEntries: 10,
     })
@@ -64,22 +64,20 @@ describe('createSingleFlightCache', () => {
   })
 
   it('does not cache a failure, and lets the next caller retry', async () => {
-    const cache = createSingleFlightCache<string>({
+    const cache = createTtlCache<string>({
       ttlMs: 60_000,
       maxEntries: 10,
     })
     const failing = deferred<string>()
     const first = cache.get('a', () => failing.promise)
-    const joined = cache.get('a', async () => 'unused')
     failing.reject(new Error('db timeout'))
 
     await expect(first).rejects.toThrow('db timeout')
-    await expect(joined).rejects.toThrow('db timeout')
     expect(await cache.get('a', async () => 'ok')).toBe('ok')
   })
 
   it('evicts the oldest entries beyond maxEntries', async () => {
-    const cache = createSingleFlightCache<string>({
+    const cache = createTtlCache<string>({
       ttlMs: 60_000,
       maxEntries: 2,
     })

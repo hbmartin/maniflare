@@ -2277,7 +2277,10 @@ export const calculateCpmmMultiArbitrageSellYesEqually = (
   balanceByUserId: { [userId: string]: number },
   collectedFees: Fees
 ) => {
-  const unfilledBetsByAnswer = groupBy(unfilledBets, (bet) => bet.answerId)
+  // The book and balances as earlier rounds left them: an order a round
+  // filled is smaller (or gone) in the next, and its maker poorer.
+  let workingUnfilledBetsByAnswer = groupBy(unfilledBets, (bet) => bet.answerId)
+  let workingBalanceByUserId = { ...balanceByUserId }
   const allAnswersToSell = initialAnswers.filter(
     (a) => userBetsByAnswerIdToSell[a.id]?.length
   )
@@ -2308,26 +2311,33 @@ export const calculateCpmmMultiArbitrageSellYesEqually = (
             { pool: { YES: poolYes, NO: poolNo }, p, collectedFees },
             sharesToSell,
             'YES',
-            unfilledBetsByAnswer[id] ?? [],
-            balanceByUserId,
+            workingUnfilledBetsByAnswer[id] ?? [],
+            workingBalanceByUserId,
             // Zero fees on arbitrage bets
             true
           )
         }
       )
-      const { newUpdatedAnswers, yesBets, noBuyResults } =
-        getBetResultsAndUpdatedAnswers(
-          oppositeAnswersFromSaleToBuyYesShares,
-          yesAmounts,
-          updatedAnswers,
-          undefined,
-          unfilledBets,
-          balanceByUserId,
-          collectedFees,
-          // Charge fees on sale bets
-          answerIdsToSellNow
-        )
+      const {
+        newUpdatedAnswers,
+        yesBets,
+        noBuyResults,
+        updatedUnfilledBetsByAnswer,
+        updatedBalanceByUserId,
+      } = getBetResultsAndUpdatedAnswers(
+        oppositeAnswersFromSaleToBuyYesShares,
+        yesAmounts,
+        updatedAnswers,
+        undefined,
+        Object.values(workingUnfilledBetsByAnswer).flat(),
+        workingBalanceByUserId,
+        collectedFees,
+        // Charge fees on sale bets
+        answerIdsToSellNow
+      )
       updatedAnswers = newUpdatedAnswers
+      workingUnfilledBetsByAnswer = updatedUnfilledBetsByAnswer
+      workingBalanceByUserId = updatedBalanceByUserId
       for (const yesBet of yesBets) {
         const redemptionFill = {
           matchedBetId: null,

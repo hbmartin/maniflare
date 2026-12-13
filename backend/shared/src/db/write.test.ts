@@ -255,6 +255,8 @@ describeSqlite('write statements on SQLite', () => {
         updateDataSql('t', 'id', { id: 'a', more: FieldVal.arrayConcat('q') })
       )
       expect(dataOf('a').more).toEqual(['p', HOSTILE, 'q'])
+      run(updateDataSql('t', 'id', { id: 'a', more: FieldVal.arrayRemove() }))
+      expect(dataOf('a').more).toEqual(['p', HOSTILE, 'q'])
     })
 
     it('fails an increment of a missing or non-numeric field', () => {

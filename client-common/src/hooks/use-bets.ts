@@ -77,12 +77,12 @@ export const useContractBets = (
     enabled,
   })
 
-  listenToOrderUpdates(contractId, setNewBets, enabled)
+  useOrderUpdates(contractId, setNewBets, enabled)
 
   return newBets
 }
 
-export const listenToOrderUpdates = (
+export const useOrderUpdates = (
   contractId: string,
   setNewBets: Dispatch<SetStateAction<Bet[]>>,
   enabled: boolean
@@ -105,7 +105,7 @@ export const listenToOrderUpdates = (
  * `isOwnOrders`: the signed-in User is `userId`. Only they may follow their
  * orders on unlisted Markets.
  */
-export const listenToUserOrders = (
+export const useUserOrderUpdates = (
   userId: string,
   setNewBets: Dispatch<SetStateAction<LimitBet[]>>,
   enabled: boolean,
@@ -117,7 +117,6 @@ export const listenToUserOrders = (
       : [`user/${userId}/orders`],
     onBroadcast: (msg) => {
       const betUpdates = msg.data.bets as LimitBet[]
-      console.log('betUpdates', betUpdates)
       setNewBets((currentBets) => {
         const currentBetsMap = new Map(currentBets.map((bet) => [bet.id, bet]))
         betUpdates.forEach((updatedBet) => {
