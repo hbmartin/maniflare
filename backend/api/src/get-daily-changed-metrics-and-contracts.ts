@@ -21,57 +21,72 @@ const loadDailyChanges = createDailyChangesLoader(computeDailyChanges)
 
 export function createDailyChangesLoader<T, P extends { userId: string }>(
   compute: (props: P) => Promise<T>,
-  slots = createComputeSlots({ max: 2, staleMs: MINUTE_MS })
+  slots = createComputeSlots({ max: 2 })
 ) {
   const cache = createTtlCache<T>({ ttlMs: MINUTE_MS, maxEntries: 1000 })
-  return (props: P) =>
-    cache.get(props.userId, async () => {
-      const release = slots.tryAcquire(props.userId)
-      if (!release)
-        throw new APIError(
-          503,
-          'Daily Profit is busy. Try again in a moment.',
-          { busy: true }
-        )
-      try {
-        return await compute(props)
-      } finally {
-        release()
-      }
-    })
+  return (props: P, signal: AbortSignal) =>
+    cache.get(
+      props.userId,
+      async () => {
+        const release = slots.tryAcquire(signal, props.userId)
+        if (!release)
+          throw new APIError(
+            503,
+            'Daily Profit is busy. Try again in a moment.',
+            { busy: true }
+          )
+        try {
+          return await compute(props)
+        } finally {
+          release()
+        }
+      },
+      signal
+    )
 }
 
 export const getDailyChangedMetricsAndContracts: APIHandler<
   'get-daily-changed-metrics-and-contracts'
-> = async (props, auth) => {
+> = async (props, auth, request) => {
   if (props.userId != auth.uid) {
     throw new APIError(403, 'You can only query your own changes')
   }
-  return trimDailyChanges(await loadDailyChanges(props), props.limit)
+  const result = await loadDailyChanges(props, request.signal)
+  return trimDailyChanges(result, props.limit)
 }
 
-/** The day's biggest gains and losses, limit / 2 of each, one per market. */
-function pickTopAndBottom<M extends ContractMetric>(
-  metrics: M[],
-  limit: number
-) {
-  const dayProfit = (m: M) => m.from?.day.profit ?? 0
-  const top = sortBy(metrics, (m) => -dayProfit(m)).slice(0, limit / 2)
-  const bottom = sortBy(metrics, dayProfit).slice(0, limit / 2)
-  return uniqBy([...top, ...bottom], (m) => m.contractId)
+type RankedManaMetrics = {
+  topManaMetrics: ContractMetric[]
+  bottomManaMetrics: ContractMetric[]
 }
 
-/** A result computed with the most rows, cut down to the caller's limit. */
+function rankManaMetrics(metrics: ContractMetric[]): RankedManaMetrics {
+  const dayProfit = (m: ContractMetric) => m.from?.day.profit ?? 0
+  const halfLimit = DAILY_CHANGES_MAX_LIMIT / 2
+  return {
+    topManaMetrics: sortBy(metrics, (m) => -dayProfit(m)).slice(0, halfLimit),
+    bottomManaMetrics: sortBy(metrics, dayProfit).slice(0, halfLimit),
+  }
+}
+
+/** Take both slices before deduplicating, so losing answers stay eligible. */
 export function trimDailyChanges<
-  T extends { manaMetrics: ContractMetric[]; contracts: MarketContract[] }
->(result: T, limit: number): T {
-  if (limit >= DAILY_CHANGES_MAX_LIMIT) return result
-  const manaMetrics = pickTopAndBottom(result.manaMetrics, limit)
+  T extends RankedManaMetrics & { contracts: MarketContract[] }
+>(result: T, limit: number) {
+  const { topManaMetrics, bottomManaMetrics, ...response } = result
+  const halfLimit = Math.floor(limit / 2)
+  const manaMetrics = uniqBy(
+    [
+      ...topManaMetrics.slice(0, halfLimit),
+      ...bottomManaMetrics.slice(0, halfLimit),
+    ],
+    (m) => m.contractId
+  )
   const contractIds = new Set(manaMetrics.map((m) => m.contractId))
   return {
-    ...result,
+    ...response,
     manaMetrics,
-    contracts: result.contracts.filter((c) => contractIds.has(c.id)),
+    contracts: response.contracts.filter((c) => contractIds.has(c.id)),
   }
 }
 
@@ -93,16 +108,19 @@ async function computeDailyChanges(
     userMetrics,
     contractsById
   )
-  const manaMetrics = pickTopAndBottom(
-    userMetrics.filter((m) => contractsById[m.contractId]?.token === 'MANA'),
-    DAILY_CHANGES_MAX_LIMIT
+  const ranked = rankManaMetrics(
+    userMetrics.filter((m) => contractsById[m.contractId]?.token === 'MANA')
   )
-  const contractIds = new Set(manaMetrics.map((m) => m.contractId))
+  const contractIds = new Set(
+    [...ranked.topManaMetrics, ...ranked.bottomManaMetrics].map(
+      (m) => m.contractId
+    )
+  )
   const contracts = Object.values(contractsById).filter((c) =>
     contractIds.has(c.id)
   ) as MarketContract[]
   return {
-    manaMetrics,
+    ...ranked,
     cashMetrics: [],
     contracts,
     manaProfit: manaStats.dailyProfit,

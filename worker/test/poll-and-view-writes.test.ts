@@ -175,6 +175,42 @@ it('discards a stale tally or deadline and notifies once after a successful reso
   expect(await countNotifications()).toBe(1)
 })
 
+it('limits a long winning label in the notification and keeps the full poll option', async () => {
+  const label = '🌦'.repeat(600)
+  const contract = (await seedMarket(
+    creatorOf(operator, 'Operator'),
+    'long-poll-winner',
+    {
+      outcomeType: 'POLL',
+      answers: [label, 'No'],
+      closeTime: Date.now() - 1000,
+    }
+  )) as PollContract
+  const [winner, other] = contract.options
+  await env.DB.prepare(
+    `update contracts set data = json_set(data, '$.options', json(?)) where id = ?`
+  )
+    .bind(JSON.stringify([{ ...winner, votes: 1 }, other]), contract.id)
+    .run()
+
+  await inWorker(pollPollResolutions)
+  expect(
+    await env.DB.prepare(
+      `select resolution_time, data ->> '$.options[0].text' as label
+         from contracts where id = ?`
+    )
+      .bind(contract.id)
+      .first()
+  ).toEqual({ resolution_time: expect.any(Number), label })
+  const text = await env.DB.prepare(
+    `select data ->> '$.sourceText' as text from user_notifications
+     where data ->> '$.sourceId' = ? and data ->> '$.reason' = 'your_poll_closed'`
+  )
+    .bind(contract.id)
+    .first('text')
+  expect(text).toBe(`'${'🌦'.repeat(500)}…' won with 1 votes`)
+})
+
 it("leaves a poll for the next run when its notifications can't be saved, and resolves the others", async () => {
   const closed = Date.now() - 1000
   const failing = await poll('notify-fails-once', closed)
@@ -192,16 +228,20 @@ it("leaves a poll for the next run when its notifications can't be saved, and re
       .first('count')
   let failed = false
   const db = beforeBatch(async (statements, sql) => {
-    const savesFailingPoll = statements.some(
-      (stmt) =>
-        sql(stmt).startsWith('insert into "user_notifications"') &&
-        sql(stmt).includes(failing.id)
-    )
-    if (savesFailingPoll && !failed) {
+    if (failed) return statements
+    return statements.map((stmt) => {
+      const query = sql(stmt)
+      if (
+        !query.startsWith('insert into "user_notifications"') ||
+        !query.includes(failing.id)
+      )
+        return stmt
       failed = true
-      throw new Error('D1 is briefly unavailable')
-    }
-    return statements
+      // Let D1 reject the insert after running the earlier statements.
+      return workerEnv.DB.prepare(
+        'insert into user_notifications (user_id, notification_id, data) values (null, null, null)'
+      )
+    })
   })
 
   await expect(inWorker(pollPollResolutions, db)).rejects.toThrow(

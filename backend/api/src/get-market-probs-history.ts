@@ -27,14 +27,16 @@ const historyCache = createTtlCache<MarketProbsHistory>({
 // each compute it (see ttl-cache) and each take a slot, so a burst of
 // identical cold requests can also get the 503; a retry a moment later finds
 // the key cached. Bounding the scans matters more than those retries, and
-// nothing in the app calls this endpoint now. A slot held for a minute is
-// freed: a cancelled request never releases its own.
-const computeSlots = createComputeSlots({ max: 8, staleMs: MINUTE_MS })
+// nothing in the app calls this endpoint now.
+const computeSlots = createComputeSlots({ max: 8 })
 
 export const getMarketProbsHistory: APIHandler<'market-probs-history'> = async (
-  props
+  props,
+  _auth,
+  request
 ) => {
   const { start, step } = props
+  const { signal } = request
   const ids = sortBy(uniq(props.ids))
   const now = Date.now()
   if (start > now) throw new APIError(400, 'start is in the future')
@@ -46,7 +48,7 @@ export const getMarketProbsHistory: APIHandler<'market-probs-history'> = async (
   return await historyCache.get(
     JSON.stringify([start, step, ids]),
     async () => {
-      const release = computeSlots.tryAcquire()
+      const release = computeSlots.tryAcquire(signal)
       if (!release)
         throw new APIError(503, 'Market history is busy, try again shortly', {
           busy: true,
@@ -56,7 +58,8 @@ export const getMarketProbsHistory: APIHandler<'market-probs-history'> = async (
       } finally {
         release()
       }
-    }
+    },
+    signal
   )
 }
 

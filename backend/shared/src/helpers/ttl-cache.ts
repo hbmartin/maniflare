@@ -25,7 +25,12 @@ export const createTtlCache = <T>(props: {
     }
   }
 
-  const get = async (key: string, compute: () => Promise<T>) => {
+  const get = async (
+    key: string,
+    compute: () => Promise<T>,
+    signal?: AbortSignal
+  ) => {
+    signal?.throwIfAborted()
     const hit = cached.get(key)
     if (hit && Date.now() - hit.cachedAt <= ttlMs) return hit.value
 
@@ -33,8 +38,18 @@ export const createTtlCache = <T>(props: {
     const current = activity.get(key) ?? { pending: 0, latestWrite: 0 }
     activity.set(key, current)
     current.pending++
+    let pending = true
+    const finish = () => {
+      if (!pending) return
+      pending = false
+      signal?.removeEventListener('abort', finish)
+      current.pending--
+      if (current.pending === 0) activity.delete(key)
+    }
+    signal?.addEventListener('abort', finish, { once: true })
     try {
       const value = await compute()
+      signal?.throwIfAborted()
       if (start > current.latestWrite) {
         current.latestWrite = start
         cached.delete(key)
@@ -43,8 +58,7 @@ export const createTtlCache = <T>(props: {
       }
       return value
     } finally {
-      current.pending--
-      if (current.pending === 0) activity.delete(key)
+      finish()
     }
   }
 

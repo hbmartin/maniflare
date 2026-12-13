@@ -516,6 +516,7 @@ export const API = (_apiTypeCheck = {
         contractId: z.string(),
         answerIds: z.array(z.string()).min(1),
         deterministic: z.boolean().optional(),
+        requireAllAnswers: z.boolean().optional(),
       })
       .strict(),
   },

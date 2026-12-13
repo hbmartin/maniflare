@@ -18,6 +18,8 @@ function deferred<T>() {
 }
 
 const busy = { code: 503, details: { busy: true } }
+const requestSignal = (signal?: AbortSignal) =>
+  new Request('https://maniflare.test', { signal }).signal
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -31,72 +33,84 @@ it('limits Daily Profit misses per user and isolate, releasing slots on either o
     if (userId === 'b') return b.promise
     return userId
   })
-  const load = createDailyChangesLoader(compute)
-  const first = load({ userId: 'a' })
-  await expect(load({ userId: 'a' })).rejects.toMatchObject(busy)
-  const second = load({ userId: 'b' })
-  await expect(load({ userId: 'c' })).rejects.toMatchObject(busy)
+  const loadDailyChanges = createDailyChangesLoader(compute)
+  const load = (userId: string) => loadDailyChanges({ userId }, requestSignal())
+  const first = load('a')
+  await expect(load('a')).rejects.toMatchObject(busy)
+  const second = load('b')
+  await expect(load('c')).rejects.toMatchObject(busy)
 
   a.resolve('a1')
   await expect(first).resolves.toBe('a1')
-  const c = load({ userId: 'c' })
-  await expect(load({ userId: 'a' })).resolves.toBe('a1')
+  const c = load('c')
+  await expect(load('a')).resolves.toBe('a1')
   await expect(c).resolves.toBe('c')
 
   b.reject(new Error('query failed'))
   await expect(second).rejects.toThrow('query failed')
   compute.mockImplementationOnce(async () => 'b2')
-  await expect(load({ userId: 'b' })).resolves.toBe('b2')
+  await expect(load('b')).resolves.toBe('b2')
 })
 
-// A request whose client disconnects is cancelled mid-compute, and the
-// finally that frees its slot never runs.
-it('frees a slot whose computation never finished after a minute', async () => {
+it("keeps a slow request's slot until disconnect and discards its late result", async () => {
   let now = 1_000_000
   vi.spyOn(Date, 'now').mockImplementation(() => now)
-  const load = createDailyChangesLoader(({ userId }: { userId: string }) =>
-    userId === 'c' ? Promise.resolve('c') : new Promise<string>(() => {})
-  )
-  void load({ userId: 'a' })
-  void load({ userId: 'b' })
-  await expect(load({ userId: 'c' })).rejects.toMatchObject(busy)
-  now += 59_999
-  await expect(load({ userId: 'c' })).rejects.toMatchObject(busy)
-  now += 1
-  await expect(load({ userId: 'c' })).resolves.toBe('c')
+  const a = deferred<string>()
+  const b = deferred<string>()
+  const compute = vi.fn(async ({ userId }: { userId: string }) => userId)
+  compute.mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise)
+  const loadDailyChanges = createDailyChangesLoader(compute)
+  const load = (userId: string, signal?: AbortSignal) =>
+    loadDailyChanges({ userId }, requestSignal(signal))
+  const disconnect = new AbortController()
+  const first = load('a', disconnect.signal)
+  const second = load('b')
+  now += 60_001
+  await expect(load('a')).rejects.toMatchObject(busy)
+  await expect(load('c')).rejects.toMatchObject(busy)
+
+  disconnect.abort()
+  await expect(load('a')).resolves.toBe('a')
+  a.resolve('from the disconnected request')
+  await expect(first).rejects.toMatchObject({ name: 'AbortError' })
+  await expect(load('a')).resolves.toBe('a')
+  expect(compute).toHaveBeenCalledTimes(3)
+
+  b.resolve('b')
+  await expect(second).resolves.toBe('b')
 })
 
-it("trims a result computed with the most rows to the caller's limit", () => {
-  const metric = (contractId: string, profit: number) =>
+it('selects the biggest loss before deduplicating by market', () => {
+  const metric = (contractId: string, profit: number, answerId?: string) =>
     ({
       contractId,
+      answerId,
       from: { day: { profit } },
     } as unknown as ContractMetric)
+  const bigGain = metric('gain', 200)
+  const winningAnswer = metric('mixed', 90, 'winning')
+  const smallerLoss = metric('small-loss', -80)
+  const losingAnswer = metric('mixed', -100, 'losing')
   const result = {
-    manaMetrics: [
-      metric('up3', 30),
-      metric('up2', 20),
-      metric('up1', 10),
-      metric('down1', -10),
-      metric('down2', -20),
-      metric('down3', -30),
-    ],
-    contracts: ['up3', 'up2', 'up1', 'down1', 'down2', 'down3'].map(
+    topManaMetrics: [bigGain, winningAnswer, smallerLoss, losingAnswer],
+    bottomManaMetrics: [losingAnswer, smallerLoss, winningAnswer, bigGain],
+    contracts: ['gain', 'mixed', 'small-loss'].map(
       (id) => ({ id } as MarketContract)
     ),
     balance: 100,
   }
 
-  const trimmed = trimDailyChanges(result, 4)
-  expect(trimmed.manaMetrics.map((m) => m.contractId)).toEqual([
-    'up3',
-    'up2',
-    'down3',
-    'down2',
-  ])
-  expect(trimmed.contracts.map((c) => c.id).sort()).toEqual(
-    ['down2', 'down3', 'up2', 'up3'].sort()
-  )
-  expect(trimmed.balance).toBe(100)
-  expect(trimDailyChanges(result, 24)).toBe(result)
+  for (const limit of [2, 3]) {
+    expect(trimDailyChanges(result, limit)).toEqual({
+      manaMetrics: [bigGain, losingAnswer],
+      contracts: result.contracts.slice(0, 2),
+      balance: 100,
+    })
+  }
+
+  expect(trimDailyChanges(result, 24)).toEqual({
+    manaMetrics: [bigGain, winningAnswer, smallerLoss],
+    contracts: result.contracts,
+    balance: 100,
+  })
 })
