@@ -13,9 +13,29 @@ import { ValidatedAPIParams } from 'common/api/schema'
 // worker (2026-11-03). Serve one computation per user per minute per process.
 // The cached result carries the balance it was computed with, so net worth
 // (investment value + balance) stays one consistent snapshot.
-const dailyChangesCache = createTtlCache<
-  Awaited<ReturnType<typeof computeDailyChanges>>
->({ ttlMs: MINUTE_MS, maxEntries: 1000 })
+const loadDailyChanges = createDailyChangesLoader(computeDailyChanges)
+
+export function createDailyChangesLoader<
+  T,
+  P extends { userId: string; limit: number }
+>(compute: (props: P) => Promise<T>) {
+  const cache = createTtlCache<T>({ ttlMs: MINUTE_MS, maxEntries: 1000 })
+  const activeUsers = new Set<string>()
+  const maxConcurrentComputes = 2
+  return (props: P) => {
+    const { userId, limit } = props
+    return cache.get(`${userId}:${limit}`, async () => {
+      if (activeUsers.size >= maxConcurrentComputes || activeUsers.has(userId))
+        throw new APIError(503, 'Daily Profit is busy. Try again in a moment.')
+      activeUsers.add(userId)
+      try {
+        return await compute(props)
+      } finally {
+        activeUsers.delete(userId)
+      }
+    })
+  }
+}
 
 export const getDailyChangedMetricsAndContracts: APIHandler<
   'get-daily-changed-metrics-and-contracts'
@@ -23,14 +43,12 @@ export const getDailyChangedMetricsAndContracts: APIHandler<
   if (props.userId != auth.uid) {
     throw new APIError(403, 'You can only query your own changes')
   }
-  return await dailyChangesCache.get(`${props.userId}:${props.limit}`, () =>
-    computeDailyChanges(props)
-  )
+  return await loadDailyChanges(props)
 }
 
-const computeDailyChanges = async (
+async function computeDailyChanges(
   props: ValidatedAPIParams<'get-daily-changed-metrics-and-contracts'>
-) => {
+) {
   const { userId, limit, balance } = props
 
   const since = Date.now() - DAY_MS

@@ -21,7 +21,7 @@ import { dailyStatsClass } from 'web/components/home/daily-stats'
 import { Pagination } from 'web/components/widgets/pagination'
 import { getFormattedMappedValue } from 'common/pseudo-numeric'
 import { ENV_CONFIG, TRADE_TERM } from 'common/envs/constants'
-import { api } from 'web/lib/api/api'
+import { api, APIError } from 'web/lib/api/api'
 import { APIResponse } from 'common/api/schema'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
@@ -32,6 +32,8 @@ import { MINUTE_MS } from 'common/util/time'
 const DAILY_PROFIT_CLICK_EVENT = 'click daily profit button'
 // Matches the server's per-user cache TTL for this endpoint.
 const DAILY_PROFIT_REFRESH_MS = MINUTE_MS
+const DAILY_PROFIT_BUSY_RETRY_MS = 5000
+const MAX_BUSY_RETRIES = 3
 
 type DailyProfitData = APIResponse<'get-daily-changed-metrics-and-contracts'>
 
@@ -122,11 +124,12 @@ export const DailyProfit = function DailyProfit(props: {
     const lastResult = lastResultByUserId[userId]
     if (!data && lastResult) setData(lastResult)
     // The server recomputes the user's whole portfolio for this, and the
-    // balance changes on every trade. Refetch at most once a minute, only
-    // while the tab is visible, using the latest balance when the wait ends.
+    // balance changes on every trade. Use the latest balance when the wait ends.
     let timeout: ReturnType<typeof setTimeout> | undefined
     let fetched = false
     let cancelled = false
+    let busyRetries = 0
+    let retryAfter: number | undefined
     const refresh = () => {
       timeout = undefined
       if (fetched || cancelled || document.visibilityState === 'hidden') return
@@ -137,15 +140,17 @@ export const DailyProfit = function DailyProfit(props: {
       const wait =
         inFlightByUserId[userId] || lastFetchTime === undefined
           ? 0
-          : lastFetchTime + DAILY_PROFIT_REFRESH_MS - Date.now()
+          : (retryAfter ?? lastFetchTime + DAILY_PROFIT_REFRESH_MS) - Date.now()
       if (wait > 0) {
         timeout = setTimeout(refresh, wait)
         return
       }
       fetched = true
+      retryAfter = undefined
       fetchDailyProfit(userId, balance).then(
         (result) => {
           if (cancelled || currentUserIdRef.current !== userId) return
+          busyRetries = 0
           setData(result)
           // A cached or shared response can predate this balance. Try again
           // once the server's cache has expired so the last trade shows up.
@@ -155,9 +160,17 @@ export const DailyProfit = function DailyProfit(props: {
           }
         },
         (error) => {
-          if (cancelled) return
-          console.error('Failed to load daily profit', error)
-          // Retry a minute after the failure, while the tab is visible.
+          if (cancelled || currentUserIdRef.current !== userId) return
+          if (
+            error instanceof APIError &&
+            error.code === 503 &&
+            busyRetries < MAX_BUSY_RETRIES
+          ) {
+            busyRetries++
+            retryAfter = Date.now() + DAILY_PROFIT_BUSY_RETRY_MS
+          } else {
+            console.error('Failed to load daily profit', error)
+          }
           fetched = false
           refresh()
         }

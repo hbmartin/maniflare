@@ -47,6 +47,31 @@ describe('createTtlCache', () => {
     expect(compute).toHaveBeenCalledTimes(2)
   })
 
+  it('does not replace or extend a newer value with a slower computation', async () => {
+    const cache = createTtlCache<string>({ ttlMs: 60_000, maxEntries: 2 })
+    const older = deferred<string>()
+    const slow = cache.get('a', () => older.promise)
+    expect(await cache.get('a', async () => 'new')).toBe('new')
+    now += 10_000
+    older.resolve('old')
+    expect(await slow).toBe('old')
+    expect(await cache.get('a', async () => 'unexpected')).toBe('new')
+    now += 50_001
+    expect(await cache.get('a', async () => 'refreshed')).toBe('refreshed')
+  })
+
+  it('does not restore an older computation after the newer result is evicted', async () => {
+    const cache = createTtlCache<string>({ ttlMs: 60_000, maxEntries: 1 })
+    const older = deferred<string>()
+    const slow = cache.get('a', () => older.promise)
+    await cache.get('a', async () => 'new')
+    await cache.get('b', async () => 'other')
+    older.resolve('old')
+    await slow
+    expect(await cache.get('b', async () => 'unexpected')).toBe('other')
+    expect(await cache.get('a', async () => 'refreshed')).toBe('refreshed')
+  })
+
   it('serves the cached value until the TTL passes, then recomputes', async () => {
     const cache = createTtlCache<number>({
       ttlMs: 60_000,
