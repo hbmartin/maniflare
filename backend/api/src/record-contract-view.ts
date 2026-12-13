@@ -14,7 +14,7 @@ export const recordContractView: APIHandler<'record-contract-view'> = async (
   auth
 ) => {
   const { userId } = body
-  if (userId !== auth?.uid) {
+  if (userId !== auth.uid) {
     throw new APIError(401, 'Can only insert views for own user ID.')
   }
 

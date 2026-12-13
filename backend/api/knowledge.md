@@ -15,8 +15,11 @@ The API's endpoints, served by the instance's Worker under `/api` through Hono
 - Endpoints that move mana run one at a time in the write coordinator, a
   Durable Object: list them in `COORDINATED` in `src/coordinator.ts`.
 - Members only: every endpoint needs a signed-in, active User (a session
-  cookie or an API key), whatever `authed` says, except `createuser`
-  (onboarding), which an invitee calls before they are a User.
+  cookie or an API key), except `createuser` (onboarding), which an invitee
+  calls before they are a User.
+- No response is cached: each is `Cache-Control: private, no-store`.
+- `visibility` in the schema only picks the URL: `public` endpoints are at
+  `/api/v0/<name>`, the others at `/api/<name>`.
 
 ## Adding a New API Endpoint
 
@@ -43,7 +46,6 @@ export const myNewEndpoint: APIHandler<'my-new-endpoint'> = async (
 'my-new-endpoint': {
   method: 'POST',
   visibility: 'public',
-  authed: true,
   props: z.object({ /* … */ }).strict(),
   returns: {} as { success: true },
 },

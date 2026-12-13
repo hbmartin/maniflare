@@ -341,7 +341,7 @@ export function broadcastUpdatedAnswers(
 
 ---
 
-Our backend is mostly a set of endpoints. We create new endpoints by adding to the schema in `common/src/api/schema.ts`.
+Our backend is mostly a set of endpoints. We create new endpoints by adding to the schema in `common/src/api/schema.ts`. `visibility` only picks the URL: `public` endpoints are at `/api/v0/<name>`, the others at `/api/<name>`. There is no auth or cache setting: every endpoint gets the signed-in User, and no response is cached.
 
 E.g. Here is the bet schema:
 
@@ -349,7 +349,6 @@ E.g. Here is the bet schema:
   bet: {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: {} as CandidateBet & { betId: string },
     props: z
       .object({

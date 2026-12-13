@@ -5,6 +5,7 @@ Every page, API route and websocket requires a session; only sign-in is public. 
 ## Consequences
 
 - Sign-in depends on email, and Cloudflare Email Service only sends from a domain on Cloudflare DNS. So a new instance gets a sender before its first deploy (from the installer, or `wrangler email sending enable` on the command line), and `EMAIL_FROM` is required. An instance without it, like one deployed before it was required, writes live sign-in codes and invitation links to Workers Logs. Treat access to those logs as access to sign-in credentials.
+- The API schema (`common/src/api/schema.ts`) carries no auth or cache flags: every endpoint gets the signed-in User, `createuser` an invitee, and every response is `Cache-Control: private, no-store`. Upstream's `authed`, `cache` and `preferAuth` were removed.
 - A **Deactivation** takes effect at once: every API request reads the User's status from D1, not from the session KV caches. Their sessions and API keys are deleted, from KV too, and their open websockets are closed.
 - Unlisted markets remain, for members: one is open to anyone with its link, but listings of another member's activity (their follows, likes, orders, comments, txns) leave it out.
 - Social-preview images and market embeds are not offered, since they would leak content past the members-only boundary.

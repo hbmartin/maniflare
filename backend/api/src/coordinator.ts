@@ -93,7 +93,7 @@ const needsCoordinator = <N extends APIPath>(
 type EndpointCall = {
   name: APIPath
   props: unknown
-  auth: AuthedUser | undefined
+  auth: AuthedUser
 }
 
 const runEndpoint = command(
@@ -104,7 +104,7 @@ const runEndpoint = command(
       throw new APIError(404, `No coordinated endpoint ${name}`)
     const output: unknown = await handler(
       props as never,
-      auth as never,
+      auth,
       new Request(`https://coordinator.internal/api/${name}`)
     )
     if (!hasContinue(output)) return output
@@ -120,6 +120,6 @@ export const coordinated =
     if (!needsCoordinator(name, props)) return handler(props, auth, req)
     return (await runEndpoint(
       { name, props, auth },
-      { uid: auth?.uid }
+      { uid: auth.uid }
     )) as never
   }

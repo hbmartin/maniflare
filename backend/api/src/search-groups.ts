@@ -24,7 +24,7 @@ export const searchGroups: APIHandler<'search-groups'> = async (
     props
 
   const pg = createSupabaseDirectClient()
-  const uid = auth?.uid
+  const uid = auth.uid
 
   const searchGroupSQL = getSearchGroupSQL({
     term,
