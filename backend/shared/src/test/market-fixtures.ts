@@ -23,11 +23,10 @@ export const seedUser = (
 ) =>
   t.insert('users', {
     id,
-    name: id,
     username: id,
     balance,
     total_deposits: balance,
-    data: { id, name: id, username: id, createdTime: 0, ...data },
+    data: { id, username: id, createdTime: 0, ...data },
   })
 
 /**

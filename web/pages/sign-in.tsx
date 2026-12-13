@@ -16,6 +16,7 @@ import {
 } from 'web/components/auth/sign-in-code-input'
 import { SignInEmailInput } from 'web/components/auth/sign-in-email-input'
 import { SignInSubmitButton } from 'web/components/auth/sign-in-submit-button'
+import { useSignInConfetti } from 'web/components/auth/use-sign-in-confetti'
 import { Button } from 'web/components/buttons/button'
 import { Col } from 'web/components/layout/col'
 import { signInPageProps, type SignInPageProps } from 'web/lib/api/server-api'
@@ -74,6 +75,7 @@ export default function SignInPage(props: SignInPageProps) {
   const signedIn = useRef(false)
   const receivedLink = useRef(false)
   const queuedLink = useRef<EmailLink | undefined>(undefined)
+  const [playConfetti, confetti] = useSignInConfetti()
   const next = linkNext ?? safeNext(router.query.next)
 
   const continueAfterSignIn = async (destination: string) => {
@@ -82,9 +84,12 @@ export default function SignInPage(props: SignInPageProps) {
     await finishSignIn(destination)
   }
 
-  const run = async (step: () => Promise<void>) => {
+  // `celebrate` plays confetti for a code sent or submitted, once it goes
+  // ahead: the browser has passed the form, and nothing else is running.
+  const run = async (step: () => Promise<void>, celebrate = false) => {
     if (inFlight.current) return
     inFlight.current = true
+    if (celebrate) playConfetti()
     sessionCheck.current?.abort()
     setBusy(true)
     setError(undefined)
@@ -300,7 +305,7 @@ export default function SignInPage(props: SignInPageProps) {
     void run(async () => {
       await sendSignInCode(email.trim(), next)
       setCodeSent(true)
-    })
+    }, true)
   }
 
   const submitCode = (value: string) => {
@@ -308,7 +313,7 @@ export default function SignInPage(props: SignInPageProps) {
     void run(async () => {
       await signInWithCode(email.trim(), value)
       await continueAfterSignIn(next)
-    })
+    }, true)
   }
 
   const changeCode = (value: string) => {
@@ -415,6 +420,7 @@ export default function SignInPage(props: SignInPageProps) {
           {error}
         </p>
       )}
+      {confetti}
     </AuthCard>
   )
 }

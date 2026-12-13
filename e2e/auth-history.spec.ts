@@ -101,6 +101,13 @@ test('preserves auth destinations and Back in an older browser', async ({
           )
         ).toBe(true)
       }
+      // The browser stops a Join it finds invalid, and so no confetti.
+      await join.click()
+      await member.evaluate(
+        () => new Promise((done) => requestAnimationFrame(done))
+      )
+      await expect(member.getByTestId('sign-in-confetti')).toHaveCount(0)
+      await expect(member).toHaveURL(/\/onboarding/)
 
       let releaseJoin = () => {}
       const pendingJoin = new Promise<void>(

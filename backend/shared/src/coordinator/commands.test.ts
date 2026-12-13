@@ -79,13 +79,11 @@ describe('commands', () => {
     t.insert('users', [
       {
         id: 'active',
-        name: 'Active',
         username: 'active',
         data: {},
       },
       {
         id: 'gone',
-        name: 'Gone',
         username: 'gone',
         data: {},
         deactivated_time: Date.now(),
@@ -158,16 +156,18 @@ describe('commands', () => {
   it("makes a command's transactions strict", async () => {
     const write = command('test.strict', async () =>
       getDb().tx(async (tx) => {
-        await tx.none(`update users set name = 'Renamed' where id = 'active'`)
+        await tx.none(
+          `update users set username = 'renamed' where id = 'active'`
+        )
         // A read after a staged write: the command must read first.
-        await tx.one(`select name from users where id = 'active'`)
+        await tx.one(`select username from users where id = 'active'`)
       })
     )
     await expect(t.run(() => write(undefined))).rejects.toThrow(
       /Strict transaction/
     )
-    expect(t.query(`select name from users where id = 'active'`)).toEqual([
-      { name: 'Active' },
+    expect(t.query(`select username from users where id = 'active'`)).toEqual([
+      { username: 'active' },
     ])
   })
 

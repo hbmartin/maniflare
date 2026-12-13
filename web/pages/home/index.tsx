@@ -1,5 +1,3 @@
-import { APIError } from 'common/api/utils'
-import type { User } from 'common/user'
 import { SEO } from 'web/components/SEO'
 import { Button } from 'web/components/buttons/button'
 import { DailyStats } from 'web/components/home/daily-stats'
@@ -11,23 +9,12 @@ import {
   usePrivateUserLoadFailed,
   useUser,
 } from 'web/hooks/use-user'
-import { withServerApi } from 'web/lib/api/server-api'
+import { homePageProps, type HomePageProps } from 'web/lib/api/server-api'
 import { BrowsePageContent } from '../browse'
 
-export const getServerSideProps = withServerApi<{ auth: User | null }>(
-  async (_ctx, api) => {
-    try {
-      return { props: { auth: await api('me', {}) } }
-    } catch (error) {
-      // The browser clears a rejected cookie and replaces the history entry.
-      if (error instanceof APIError && error.code === 401)
-        return { props: { auth: null } }
-      throw error
-    }
-  }
-)
+export const getServerSideProps = homePageProps
 
-export default function Home({ auth }: { auth: User | null }) {
+export default function Home({ auth }: HomePageProps) {
   const user = useUser()
   const privateUser = usePrivateUser()
   const profileLoadFailed = usePrivateUserLoadFailed()

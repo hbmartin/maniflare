@@ -42,6 +42,16 @@ const EMPTY_SEARCH: SearchState = { shouldLoadMore: true }
 
 type RequestKind = 'search' | 'more' | 'refresh'
 
+/**
+ * Whether Browse refreshes these results live, as markets are created: only
+ * New, without a search term, and not the recently viewed list. Only there
+ * do results come strictly newest first, paged by a cursor that a refresh
+ * can follow down to the last market loaded. Other sorts, Random among them,
+ * would replace the list, and the reader's place in it.
+ */
+export const isLiveBrowseView = (params: SearchParams) =>
+  params.s === 'newest' && !params.q && params.tf !== 'recent'
+
 export function useSearchResults(props: {
   persistPrefix: string
   searchParams: SearchParams
@@ -51,6 +61,7 @@ export function useSearchResults(props: {
   beforeRefreshCommit?: () => void
 }) {
   const { persistPrefix, searchParams, isReady, additionalFilter } = props
+  const live = isLiveBrowseView(searchParams)
   const [state, setState] = usePersistentInMemoryState(
     EMPTY_SEARCH,
     `${persistPrefix}-contract-search`
@@ -126,29 +137,24 @@ export function useSearchResults(props: {
         hb,
       } = searchParams
       const previous = kind === 'more' ? state.contracts : undefined
-      const limit =
-        kind === 'refresh'
-          ? Math.max(CONTRACTS_PER_SEARCH_PAGE, state.contracts?.length ?? 0)
-          : CONTRACTS_PER_SEARCH_PAGE
+      const loaded = kind === 'refresh' && live ? state.contracts : undefined
+      const params: APIParams<'search-markets-full'> = {
+        term,
+        sort,
+        filter,
+        contractType,
+        topicSlug: tf || undefined,
+        creatorId: additionalFilter?.creatorId,
+        token: 'MANA',
+        gids,
+        liquidity: li ? parseInt(li) : undefined,
+        hasBets: hb,
+      }
       try {
         const [page, users, topics] = await Promise.all([
-          fetchMarketWindow(
-            {
-              term,
-              sort,
-              filter,
-              contractType,
-              topicSlug: tf || undefined,
-              creatorId: additionalFilter?.creatorId,
-              token: 'MANA',
-              gids,
-              liquidity: li ? parseInt(li) : undefined,
-              hasBets: hb,
-            },
-            previous,
-            limit,
-            controller.signal
-          ),
+          loaded?.length
+            ? fetchLoadedWindow(params, loaded, controller.signal)
+            : fetchMarketWindow(params, previous, controller.signal),
           includePeopleAndTopics
             ? searchUsers(term, USERS_PER_PAGE)
             : undefined,
@@ -242,7 +248,8 @@ export function useSearchResults(props: {
     if (active.current) {
       refreshQueued.current = true
     } else if (hasCurrentResults) {
-      void querySearchResults('refresh')
+      // Outside the live view, the results start again from the top.
+      void querySearchResults(live ? 'refresh' : 'search', false)
     } else if (failure === 'search') {
       void querySearchResults('search')
     }
@@ -299,9 +306,9 @@ export function useSearchResults(props: {
 async function fetchMarketWindow(
   params: APIParams<'search-markets-full'>,
   previous: FullMarketSearchResult[] | undefined,
-  count: number,
   signal: AbortSignal
 ) {
+  const count = CONTRACTS_PER_SEARCH_PAGE
   const endpoint =
     params.topicSlug === 'recent' ? 'recent-markets' : 'search-markets-full'
   const useCursor =
@@ -328,4 +335,49 @@ async function fetchMarketWindow(
       page.length === limit && (useCursor || offset <= MAX_MARKET_SEARCH_OFFSET)
   }
   return { contracts, shouldLoadMore }
+}
+
+/**
+ * A live refresh of the loaded markets (see isLiveBrowseView): the newest
+ * markets, down to the last one loaded. Markets created since go on top and
+ * none drops off the bottom. It pages on by the newest-first cursor until a
+ * market older than the window shows there are more, or the results end.
+ */
+async function fetchLoadedWindow(
+  params: APIParams<'search-markets-full'>,
+  loaded: FullMarketSearchResult[],
+  signal: AbortSignal
+) {
+  const last = loaded[loaded.length - 1]
+  // The server's order: newest first, then by id within a millisecond.
+  const inWindow = (contract: FullMarketSearchResult) =>
+    contract.createdTime > last.createdTime ||
+    (contract.createdTime === last.createdTime && contract.id <= last.id)
+  const contracts: FullMarketSearchResult[] = []
+  let cursor: FullMarketSearchResult | undefined
+  for (;;) {
+    // One more than was loaded, so that without new markets one page shows
+    // whether there are more.
+    const limit = Math.min(
+      MAX_MARKET_SEARCH_LIMIT,
+      Math.max(CONTRACTS_PER_SEARCH_PAGE, loaded.length + 1 - contracts.length)
+    )
+    const pagination = cursor
+      ? { offset: 0, beforeTime: cursor.createdTime, beforeId: cursor.id }
+      : { offset: 0 }
+    const page = await api(
+      'search-markets-full',
+      { ...params, ...pagination, limit },
+      { signal }
+    )
+    const past = page.findIndex((contract) => !inWindow(contract))
+    if (past >= 0)
+      return {
+        contracts: [...contracts, ...page.slice(0, past)],
+        shouldLoadMore: true,
+      }
+    contracts.push(...page)
+    if (page.length < limit) return { contracts, shouldLoadMore: false }
+    cursor = page[page.length - 1]
+  }
 }

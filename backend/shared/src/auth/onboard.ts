@@ -61,7 +61,6 @@ export async function onboardUser(
       }
       const userRow: Row<'users'> = {
         id: userId,
-        name: username,
         username,
         created_time: now,
         data: data as User,

@@ -14,7 +14,6 @@ describeSqlite('Deactivation cleanup', () => {
     const t = testDatabase()
     t.insert('users', {
       id: 'member',
-      name: 'Member',
       username: 'member',
       data: {},
     })

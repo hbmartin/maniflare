@@ -123,7 +123,7 @@ const seedMembers = async (ids: string[], season = SEASON) => {
   if (fresh.length)
     t.insert(
       'users',
-      fresh.map((id) => ({ id, name: id, username: id, data: {} }))
+      fresh.map((id) => ({ id, username: id, data: {} }))
     )
   if (ids.length)
     t.insert(

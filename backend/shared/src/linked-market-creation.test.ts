@@ -215,18 +215,6 @@ describeSqlite('a linked Market', () => {
       expectNothingWritten()
     }
   )
-
-  it('is refused, before inserts or ante movement, where moderation makes the child unlisted', async () => {
-    t.sqlite.exec(
-      `update users set name = 'Rima Akter',
-        data = json_set(data, '$.name', 'Rima Akter') where id = 'alice'`
-    )
-    await expect(createMarketHelper(body, auth)).rejects.toMatchObject({
-      code: 400,
-      message: 'Only public markets can be linked to another market.',
-    })
-    expectNothingWritten()
-  })
 })
 
 describeSqlite.each(['STONK', 'BOUNTIED_QUESTION'] as const)(

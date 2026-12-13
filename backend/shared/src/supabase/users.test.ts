@@ -33,7 +33,6 @@ describeSqlite('user balances and streaks', () => {
   const user = (id: string, balance: number, data: Partial<User> = {}) =>
     t.insert('users', {
       id,
-      name: id,
       username: id,
       balance,
       total_deposits: balance,

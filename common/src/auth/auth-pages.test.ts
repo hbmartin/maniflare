@@ -1,4 +1,9 @@
-import { APIError, isOnboardingError } from 'common/api/utils'
+import {
+  APIError,
+  isDeactivatedError,
+  isEndedSessionError,
+  isOnboardingError,
+} from 'common/api/utils'
 import {
   isAuthPage,
   onboardingPath,
@@ -89,5 +94,30 @@ describe("the API's answer to an invitee without a username", () => {
     ).toBe(false)
     expect(isOnboardingError(new APIError(401, 'Sign in'))).toBe(false)
     expect(isOnboardingError(new Error('Pick'))).toBe(false)
+  })
+})
+
+describe('a session the API no longer accepts', () => {
+  const deactivated = new APIError(403, 'This account is deactivated', {
+    deactivated: true,
+  })
+
+  it('is a 401, or a deactivated account', () => {
+    expect(isEndedSessionError(new APIError(401, 'Sign in'))).toBe(true)
+    expect(isEndedSessionError(deactivated)).toBe(true)
+    expect(isDeactivatedError(deactivated)).toBe(true)
+  })
+
+  it('is not an invitee, another refusal or a failure', () => {
+    for (const error of [
+      new APIError(403, 'Pick', { onboarding: true }),
+      new APIError(403, 'This account is deactivated'),
+      new APIError(404, 'User not found'),
+      new APIError(500, 'Down'),
+      new Error('Sign in'),
+    ]) {
+      expect(isEndedSessionError(error)).toBe(false)
+      expect(isDeactivatedError(error)).toBe(false)
+    }
   })
 })

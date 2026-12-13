@@ -3,6 +3,7 @@ import { FormEvent, useState } from 'react'
 
 import { AuthCard, errorMessage } from 'web/components/auth/auth-card'
 import { SignInSubmitButton } from 'web/components/auth/sign-in-submit-button'
+import { useSignInConfetti } from 'web/components/auth/use-sign-in-confetti'
 import { Col } from 'web/components/layout/col'
 import { Input } from 'web/components/widgets/input'
 import { api } from 'web/lib/api/api'
@@ -22,11 +23,13 @@ export default function OnboardingPage() {
   // Joining and signing out each end by leaving the page, so only one runs.
   const [signingOut, setSigningOut] = useState(false)
   const [error, setError] = useState<string>()
+  const [playConfetti, confetti] = useSignInConfetti()
   const trimmedUsername = username.trim()
 
   const join = async (e: FormEvent) => {
     e.preventDefault()
-    if (signingOut) return
+    if (busy || signingOut) return
+    playConfetti()
     setUsername(trimmedUsername)
     setBusy(true)
     setError(undefined)
@@ -84,6 +87,7 @@ export default function OnboardingPage() {
           {error}
         </p>
       )}
+      {confetti}
     </AuthCard>
   )
 }

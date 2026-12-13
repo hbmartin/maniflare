@@ -1,7 +1,6 @@
 import { Sparkle } from 'lucide-react'
-import { useContext, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 
-import { SignInConfettiContext } from './auth-card'
 import { SignInButtonParticles } from './sign-in-button-particles'
 import styles from './sign-in-controls.module.css'
 
@@ -13,7 +12,6 @@ export function SignInSubmitButton(props: {
 }) {
   const { children, disabled, loading } = props
   const [hovering, setHovering] = useState(false)
-  const playConfetti = useContext(SignInConfettiContext)
   const inactive = disabled || loading
 
   // Some browsers (Safari) send no pointerleave to a disabled button, so a
@@ -28,7 +26,6 @@ export function SignInSubmitButton(props: {
       className={styles.submitButton}
       disabled={inactive}
       aria-busy={loading}
-      onClick={playConfetti}
       onPointerEnter={(event) => setHovering(event.pointerType === 'mouse')}
       onPointerLeave={() => setHovering(false)}
     >

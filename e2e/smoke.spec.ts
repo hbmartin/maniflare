@@ -982,6 +982,50 @@ test('a session that has ended goes to sign-in, cleared', async ({
   }
 })
 
+// A member deactivated while signed in: the API refuses their session with
+// a 403 rather than a 401, and the page treats it the same way.
+test('a deactivated member goes to sign-in, cleared', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    baseURL,
+    extraHTTPHeaders: { 'cf-connecting-ip': '10.0.3.1' },
+  })
+  try {
+    const page = await context.newPage()
+    const pageErrors: string[] = []
+    page.on('pageerror', (error) => pageErrors.push(error.message))
+    await signIn(page, 'deactivated@e2e.test')
+    await onboard(page, 'deactivated_member')
+
+    // Deactivation revokes the session at once, so the window in which the
+    // API still finds it, and says the account is deactivated, is mimicked.
+    await page.route(
+      (url) => url.pathname === '/api/v0/me',
+      (route) =>
+        route.fulfill({
+          status: 403,
+          json: {
+            message: 'This account is deactivated',
+            details: { deactivated: true },
+          },
+        })
+    )
+    await page.goto('/home')
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === '/sign-in' && url.searchParams.get('next') === '/home'
+    )
+    expect((await context.cookies()).map(({ name }) => name)).not.toContain(
+      'maniflare.session_token'
+    )
+    expect(pageErrors).toEqual([])
+  } finally {
+    await context.close()
+  }
+})
+
 test('pages carry the security headers', async ({ request }) => {
   const res = await request.get('/sign-in')
   expect(res.ok()).toBe(true)

@@ -37,7 +37,7 @@ describeSqlite('bulk writes past one statement', () => {
     const ids = range(6000).map((i) => id('u', i))
     t.insert(
       'users',
-      ids.map((uid) => ({ id: uid, name: 'U', username: uid, data: {} }))
+      ids.map((uid) => ({ id: uid, username: uid, data: {} }))
     )
     const sql = bulkIncrementBalancesQuery(
       ids.map((uid) => ({ id: uid, balance: 5, totalDeposits: 1 }))

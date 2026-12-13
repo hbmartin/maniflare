@@ -522,6 +522,30 @@ test('Browse finds new markets while open and when returning to the page', async
     await expect
       .poll(async () => Math.abs((await readTop()) - top))
       .toBeLessThan(2)
+
+    // At the end of the list, markets created meanwhile go on top: none
+    // drops off the bottom, and the end stays the end.
+    const end = page.getByText('No more results', { exact: false })
+    await page.locator('[data-market-id="scroll-39"]').scrollIntoViewIfNeeded()
+    await expect(page.locator('[data-market-id="scroll-44"]')).toHaveCount(1)
+    await page.locator('[data-market-id="scroll-44"]').scrollIntoViewIfNeeded()
+    await expect(end).toBeVisible()
+    rows = [
+      { ...fixture, id: 'scroll-newer-1' },
+      { ...fixture, id: 'scroll-newer-2' },
+      ...rows,
+    ]
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new PageTransitionEvent('pageshow', { persisted: true })
+      )
+    })
+    await expect(page.locator('[data-market-id="scroll-newer-1"]')).toHaveCount(
+      1
+    )
+    await expect(page.locator('[data-market-id="scroll-44"]')).toHaveCount(1)
+    await expect(page.locator('[data-market-id]')).toHaveCount(48)
+    await expect(end).toBeVisible()
   } finally {
     await writer.close()
   }

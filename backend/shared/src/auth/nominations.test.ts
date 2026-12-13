@@ -26,7 +26,6 @@ describeSqlite('Nominations', () => {
     for (const id of ['admin', 'nominator', 'member']) {
       t.insert('users', {
         id,
-        name: id,
         username: id,
         role: id === 'admin' ? 'admin' : null,
         data: {},

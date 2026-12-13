@@ -31,7 +31,6 @@ describeSqlite('refreshAchievementTables', () => {
   const user = (id: string, ageYears: number, data: object = {}) =>
     t.insert('users', {
       id,
-      name: id,
       username: id,
       created_time: Math.round(NOW - ageYears * YEAR_MS),
       data: { id, ...data },

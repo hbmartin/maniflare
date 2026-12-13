@@ -21,7 +21,6 @@ describeSqlite('claiming a manalink', () => {
   const user = (id: string, balance: number) =>
     t.insert('users', {
       id,
-      name: id,
       username: id,
       balance,
       total_deposits: balance,

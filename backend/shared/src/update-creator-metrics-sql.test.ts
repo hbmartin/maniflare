@@ -28,7 +28,7 @@ describeSqlite('creator metrics SQL', () => {
     t = testDatabase()
     jest.mocked(createSupabaseDirectClient).mockReturnValue(t.db)
     for (const id of ['alice', 'u1', 'u2'])
-      t.insert('users', { id, name: id, username: id, data: {} })
+      t.insert('users', { id, username: id, data: {} })
   })
 
   it("records a creator's totals and counts each trader once per period", async () => {

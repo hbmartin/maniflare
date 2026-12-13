@@ -22,7 +22,7 @@ describeSqlite('importance score SQL', () => {
   const NOW = Date.now()
 
   const user = (id: string, isBot = false) =>
-    t.insert('users', { id, name: id, username: id, data: {}, is_bot: isBot })
+    t.insert('users', { id, username: id, data: {}, is_bot: isBot })
   const contract = (id: string, data: Record<string, unknown>) =>
     t.insert('contracts', {
       id,

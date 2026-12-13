@@ -173,9 +173,6 @@ describe('users', () => {
           question: 'Will it rain tomorrow?',
         },
       })
-      await env.DB.prepare("update users set name = 'Former name' where id = ?")
-        .bind(alice.id)
-        .run()
       const search = (term: string) =>
         apiCall(bob, 'search-users', { term }).then((r) => json(r))
       expect(await search('Former')).toEqual([])
@@ -550,11 +547,19 @@ describe('users', () => {
       expect(grams).toMatchObject([{ id: 'gram', amount: 25 }])
     })
 
-    it("lists a User's balance changes", async () => {
-      const changes = await json(
+    it("lists a User's balance changes, naming others by username", async () => {
+      const changes = await json<{ key: string; user?: unknown }[]>(
         await apiCall(bob, 'get-balance-changes', { userId: bob.id })
       )
       expect(changes.length).toBeGreaterThan(0)
+      // Alice, the sender, by her current username alone.
+      const { username } = await one<{ username: string }>(
+        'select username from users where id = ?',
+        alice.id
+      )
+      expect(changes.find((change) => change.key === 'gram')?.user).toEqual({
+        username,
+      })
     })
   })
 
