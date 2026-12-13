@@ -1,4 +1,4 @@
-import type { APIPath, ValidatedAPIParams } from 'common/api/schema'
+import { getCoordinationPolicy, type APIPath, type ValidatedAPIParams } from 'common/api/schema'
 import { APIError } from 'common/api/utils'
 import { afterCommand, command } from 'shared/coordinator/commands'
 // Commands defined in shared modules, loaded here so the coordinator has
@@ -16,10 +16,6 @@ import { transferCommand } from 'shared/txn/transfer'
 import type { APIHandler, AuthedUser } from './helpers/api-handler'
 import { hasContinue } from './hono/typed-endpoint'
 import { workerHandlers } from './worker-routes'
-
-// The endpoints that move mana, and the command that runs one in the write
-// coordinator. The Durable Object imports this module, which loads every
-// command the coordinator runs.
 
 /**
  * The commands defined in backend/shared, named so the coordinator has every
@@ -39,49 +35,11 @@ export const SHARED_COMMANDS = [
   transferCommand,
 ]
 
-type Rule<N extends APIPath> = true | ((props: ValidatedAPIParams<N>) => boolean)
-
-/**
- * Endpoints the Worker runs in the write coordinator, one at a time: always,
- * or when their props say the call moves mana.
- */
-const COORDINATED: { [N in APIPath]?: Rule<N> } = {
-  'admin-grant-mana': true,
-  // A dry run only reads.
-  bet: (props) => !props.dryRun,
-  'multi-bet': true,
-  'bet/cancel/:betId': true,
-  'market/:contractId/sell': true,
-  'multi-sell': true,
-  market: true,
-  'market/:contractId/update': (props) =>
-    props.creatorBannedFromBetting !== undefined || props.visibility !== undefined,
-  'market/:contractId/answer': true,
-  'market/:contractId/add-liquidity': true,
-  'market/:contractId/remove-liquidity': true,
-  'market/:contractId/resolve': true,
-  unresolve: true,
-  // Cancels the User's Markets.
-  'super-ban-user': true,
-  managram: true,
-  claimmanalink: true,
-  'market/:contractId/add-bounty': true,
-  'market/:contractId/award-bounty': true,
-  'cancel-bounty': true,
-  'claim-free-loan': true,
-  'repay-loan': true,
-  'market/:contractId/rebalance': true,
-  // Checks the Market is resolved N/A, which unresolve changes.
-  'delete-market': true,
-  // Counts the vote into the poll as read.
-  'cast-poll-vote': true,
-}
-
-const isCoordinated = (name: APIPath) => name in COORDINATED
+export const isCoordinated = (name: APIPath) => !!getCoordinationPolicy(name)
 
 const needsCoordinator = <N extends APIPath>(name: N, props: ValidatedAPIParams<N>) => {
-  const rule = COORDINATED[name] as Rule<N> | undefined
-  return rule === true || (!!rule && rule(props))
+  const policy = getCoordinationPolicy(name)
+  return policy === true || (!!policy && policy(props))
 }
 
 type EndpointCall = {
@@ -92,7 +50,8 @@ type EndpointCall = {
 
 const runEndpoint = command('endpoint', async ({ name, props, auth }: EndpointCall) => {
   const handler = workerHandlers[name] as APIHandler<APIPath> | undefined
-  if (!handler || !isCoordinated(name)) throw new APIError(404, `No coordinated endpoint ${name}`)
+  if (!handler || !needsCoordinator(name, props as never))
+    throw new APIError(404, `No coordinated endpoint ${name}`)
   const output: unknown = await handler(
     props as never,
     auth,

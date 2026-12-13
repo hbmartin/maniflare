@@ -48,6 +48,7 @@
     "test:installer": "vitest run --config installer/vitest.config.mts",
     "check:architecture": "node scripts/check-architecture.mjs",
     "check:dead-code": "fallow dead-code --fail-on-issues",
+    "test:mutation:pilot": "stryker run",
     "lint:mechanical": "node scripts/lint-mechanical.mjs",
     "lint:typed": "eslint --no-eslintrc --config scripts/eslint-typed.cjs --ignore-pattern \"*.d.ts\" --ignore-pattern \"*.test.ts\" --max-warnings 0 \"worker/*.ts\" \"backend/scheduler/src/**/*.ts\" backend/api/src/coordinator.ts backend/shared/src/coordinator/commands.ts backend/shared/src/coordinator/mutex.ts backend/shared/src/email/consumer.ts backend/shared/src/jobs/run-job.ts",
     "check:diff-policy": "node scripts/check-diff-policy.mjs"
@@ -67,6 +68,7 @@
     "@cloudflare/vitest-plugin": "1.10.2",
     "@cloudflare/workers-types": "5.20261201.1",
     "@playwright/test": "1.65.2",
+    "@stryker-mutator/core": "10.1.1",
     "@types/node": "22.20.7",
     "@typescript-eslint/eslint-plugin": "8.18.1",
     "@typescript-eslint/parser": "8.18.1",
@@ -77,6 +79,7 @@
     "eslint-plugin-react-hooks": "5.2.0",
     "eslint-plugin-unused-imports": "4.1.4",
     "fallow": "3.56.0",
+    "fast-check": "4.11.0",
     "husky": "9.1.7",
     "lint-staged": "15.5.2",
     "lodash": "4.17.21",

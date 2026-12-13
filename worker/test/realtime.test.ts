@@ -1,3 +1,4 @@
+import { env } from 'cloudflare:test'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 import { creatorOf, seedMarket } from './fixtures'
@@ -182,6 +183,71 @@ describe('realtime', () => {
     expect(refused.status).toBe(403)
     await quiet()
     expect(broadcastsOn(client!, 'contract/live/new-bet')).toEqual([])
+  })
+
+  it('rolls back a failed trading batch without broadcasting', async () => {
+    const contractId = 'failed-trading-batch'
+    await seedMarket(creatorOf(operator, 'Operator'), contractId, { ante: 1000 })
+    const { client } = await connect(ann)
+    const betTopic = `contract/${contractId}/new-bet`
+    const userTopic = `user/${bob.id}`
+    expect(
+      await client!.request({ type: 'subscribe', topics: [betTopic, userTopic] })
+    ).toMatchObject({ success: true })
+
+    const state = async () => ({
+      users: (
+        await env.DB.prepare(
+          `select id, balance, total_deposits from users where id in (?, ?) order by id`
+        )
+          .bind(bob.id, operator.id)
+          .all()
+      ).results,
+      contract: await env.DB.prepare('select data from contracts where id = ?')
+        .bind(contractId)
+        .first(),
+      bets: (
+        await env.DB.prepare('select bet_id from contract_bets where contract_id = ?')
+          .bind(contractId)
+          .all()
+      ).results,
+      txns: (
+        await env.DB.prepare(
+          `select id from txns where to_id in (?, ?) or from_id in (?, ?) order by id`
+        )
+          .bind(bob.id, operator.id, bob.id, operator.id)
+          .all()
+      ).results,
+    })
+    const before = await state()
+    const placeBet = () => apiCall(bob, 'bet', { contractId, amount: 50 })
+
+    // The batch stages the balance update before inserting the bet.
+    await env.DB.prepare(
+      `create trigger reject_test_bet before insert on contract_bets
+       when new.contract_id = 'failed-trading-batch'
+       begin select raise(abort, 'test bet write failed'); end`
+    ).run()
+    try {
+      await json(await placeBet(), 500)
+      expect(await state()).toEqual(before)
+    } finally {
+      await env.DB.prepare('drop trigger reject_test_bet').run()
+    }
+
+    const placed = await json<{ betId: string }>(await placeBet())
+    await client!.next((message) => message.topic === betTopic)
+    await client!.next(
+      (message) => message.topic === userTopic && message.data.user.balance !== undefined
+    )
+    expect(
+      broadcastsOn(client!, betTopic).flatMap((message) =>
+        message.data.bets.map((bet: { id: string }) => bet.id)
+      )
+    ).toEqual([placed.betId])
+    expect(
+      broadcastsOn(client!, userTopic).filter((message) => message.data.user.balance !== undefined)
+    ).toHaveLength(1)
   })
 
   it("follows a User's own private topic, and refuses another's", async () => {

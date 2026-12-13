@@ -21,3 +21,6 @@ worker-configuration.d.ts
 # Playwright
 test-results/
 playwright-report/
+
+# Mutation test sandbox
+.stryker-tmp/

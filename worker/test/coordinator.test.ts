@@ -1,8 +1,11 @@
-import { env } from 'cloudflare:test'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
-import type { CoordinatorStub } from 'shared/coordinator/commands'
-import { apiCall, captureLogs, json, member, operatorMember, type Member } from './helpers'
+import type { Command, CoordinatorStub } from 'shared/coordinator/commands'
+import type { Env } from 'shared/runtime/env'
+import worker from '../api-only'
+import { creatorOf, seedMarket } from './fixtures'
+import { apiCall, captureLogs, json, member, operatorMember, ORIGIN, type Member } from './helpers'
 
 // The write coordinator Durable Object: mana-moving endpoints run in it one
 // at a time, and its errors come back to the Worker as data.
@@ -40,6 +43,68 @@ describe('write coordinator', () => {
       code: 500,
       message: 'Something went wrong.',
     })
+  })
+
+  it('dispatches only the mutations declared by the schema', async () => {
+    await seedMarket(creatorOf(operator, 'Operator'), 'coordination-policy')
+    const exec = vi.fn((command: Command) => coordinator().exec(command))
+    const namespace = {
+      idFromName: (name: string) => env.COORDINATOR.idFromName(name),
+      get: () => ({ exec }),
+    }
+    const trackedEnv = new Proxy(env as unknown as Env, {
+      get(target, key) {
+        return key === 'COORDINATOR' ? namespace : Reflect.get(target, key)
+      },
+    })
+
+    const post = async (path: string, props: Record<string, unknown>) => {
+      const context = createExecutionContext()
+      const result = await json(
+        await worker.fetch(
+          new Request(`${ORIGIN}/api/v0/${path}`, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              cookie: operator.cookie,
+            },
+            body: JSON.stringify(props),
+          }),
+          trackedEnv,
+          context
+        )
+      )
+      await waitOnExecutionContext(context)
+      return result
+    }
+
+    const bet = { contractId: 'coordination-policy', amount: 10 }
+    expect(await post('bet', { ...bet, dryRun: true })).toMatchObject({
+      betId: 'dry-run',
+    })
+    const update = 'market/coordination-policy/update'
+    await post(update, { question: 'Edited question' })
+    expect(exec).not.toHaveBeenCalled()
+
+    await post('bet', bet)
+    await post('bet', { ...bet, dryRun: false })
+    await post(update, { creatorBannedFromBetting: false })
+    await post(update, { visibility: 'unlisted' })
+    expect(exec.mock.calls.map(([command]) => command.args)).toEqual([
+      expect.objectContaining({ name: 'bet', props: { ...bet, outcome: 'YES' } }),
+      expect.objectContaining({
+        name: 'bet',
+        props: { ...bet, outcome: 'YES', dryRun: false },
+      }),
+      expect.objectContaining({
+        name: 'market/:contractId/update',
+        props: expect.objectContaining({ creatorBannedFromBetting: false }),
+      }),
+      expect.objectContaining({
+        name: 'market/:contractId/update',
+        props: expect.objectContaining({ visibility: 'unlisted' }),
+      }),
+    ])
   })
 
   it('applies concurrent grants one at a time, losing none', async () => {

@@ -1,8 +1,10 @@
+import fc from 'fast-check'
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { serialize } from 'node:v8'
 
+import { propertyParameters } from 'common/test/property-testing'
 import { DAY_MS, MINUTE_MS } from 'common/util/time'
 import { QUEUE_CONSUMER_WALL_TIME_MS } from 'shared/jobs/budget'
 import { runWithContext } from 'shared/runtime/context'
@@ -356,6 +358,47 @@ describeSqlite('handleEmailBatch', () => {
     firstQueuedAt: original.timestamp.getTime(),
     previousAttempts: original.attempts,
     claimToken: expect.any(String),
+  })
+
+  it('delivers each logical email once through generated retries and copies', async () => {
+    const delivery = fc.record({
+      logicalIndex: fc.nat(2),
+      nativeRetry: fc.boolean(),
+    })
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(delivery, { minLength: 3, maxLength: 12 }),
+        async (redeliveries) => {
+          const { env, sent } = fakeEnv()
+          const originals = [0, 1, 2].map((index) =>
+            message(job({ to: `retry-property-${index}@example.test` }))
+          )
+          for (const original of originals) await deliverOne(original, env)
+          for (const { logicalIndex, nativeRetry } of redeliveries) {
+            const original = originals[logicalIndex]
+            const copy = message(
+              {
+                ...original.body,
+                deliveryId: original.id,
+                firstQueuedAt: original.timestamp.getTime(),
+              },
+              nativeRetry ? 2 : 1
+            )
+            await deliverOne(nativeRetry ? { ...copy, id: original.id } : copy, env)
+          }
+          expect(sent.map(({ to }) => to).sort()).toEqual(
+            originals.map(({ body }) => body.to).sort()
+          )
+          for (const original of originals) {
+            const row = db.sqlite
+              .prepare('select retry_at from queued_email_deliveries where id = ?')
+              .get(original.id)
+            expect(row).toEqual({ retry_at: null })
+          }
+        }
+      ),
+      propertyParameters(35)
+    )
   })
 
   // A committed write goes through before its reply is lost.
