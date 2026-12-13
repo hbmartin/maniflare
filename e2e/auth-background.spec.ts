@@ -84,7 +84,7 @@ test('keeps sign-in, code entry, and onboarding in the visual viewport', async (
   await expect(page).toHaveURL(/\/onboarding/)
   await expectKeyboardFit(
     page,
-    page.getByLabel('Display name (optional)'),
+    page.getByLabel('Username'),
     page.getByRole('button', { name: 'Join' })
   )
 })
