@@ -1,0 +1,151 @@
+import 'web/lib/util/test-dom'
+import assert from 'node:assert/strict'
+import { afterEach, beforeEach, mock, test } from 'node:test'
+import { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+
+import { APIRealtimeClient } from 'common/api/websocket-client'
+import type { BinaryContract } from 'common/contract'
+import type { ContractMetric } from 'common/contract-metric'
+import { getNewContract } from 'common/new-contract'
+import type { User } from 'common/user'
+import { AuthContext } from 'web/components/auth-context'
+import { useAllSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
+import {
+  clearPersistentLocalState,
+  flushPersistentLocalState,
+  getPersistentLocalState,
+} from 'web/lib/util/persistent-local'
+
+const contract = getNewContract({
+  id: 'saved-metrics',
+  slug: 'saved-metrics',
+  creator: { id: 'creator', username: 'creator', name: 'Creator' },
+  question: 'Will it rain?',
+  outcomeType: 'BINARY',
+  initialProb: 50,
+  ante: 100,
+  token: 'MANA',
+  visibility: 'public',
+} as Parameters<typeof getNewContract>[0]) as BinaryContract
+
+const userOf = (id: string) => ({ id, username: id, name: id } as User)
+
+const positionOf = (userId: string) =>
+  ({
+    userId,
+    contractId: contract.id,
+    answerId: null,
+    totalShares: { YES: 10, NO: 0 },
+    totalSpent: { YES: 5, NO: 0 },
+    invested: 5,
+    payout: 5,
+    profit: 0,
+    profitPercent: 0,
+    hasShares: true,
+    hasYesShares: true,
+    hasNoShares: false,
+    maxSharesOutcome: 'YES',
+    loan: 0,
+    lastBetTime: 0,
+  } as unknown as ContractMetric)
+
+// Each account's positions request, answered when the test says.
+let pending: Record<string, (metrics: ContractMetric[]) => void> = {}
+const realFetch = globalThis.fetch
+let roots: Root[] = []
+beforeEach(() => {
+  clearPersistentLocalState()
+  pending = {}
+  mock.method(APIRealtimeClient.prototype, 'subscribe', async () => {})
+  mock.method(APIRealtimeClient.prototype, 'unsubscribe', async () => {})
+  globalThis.fetch = (async (input: string) => {
+    const url = new URL(input, window.location.href)
+    assert.match(url.pathname, /\/market\/saved-metrics\/positions$/)
+    const userId = url.searchParams.get('userId') ?? ''
+    const metrics = await new Promise<ContractMetric[]>((resolve) => {
+      pending[userId] = resolve
+    })
+    return Response.json(metrics)
+  }) as typeof fetch
+})
+afterEach(() => {
+  act(() => roots.forEach((root) => root.unmount()))
+  roots = []
+  globalThis.fetch = realFetch
+  mock.restoreAll()
+})
+
+function SavedMetrics(props: { seen: (ContractMetric[] | undefined)[] }) {
+  props.seen.push(useAllSavedContractMetrics(contract))
+  return null
+}
+
+function mount() {
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  roots.push(root)
+  const seen: (ContractMetric[] | undefined)[] = []
+  const render = (userId: string) =>
+    act(() =>
+      root.render(
+        <AuthContext.Provider
+          value={{
+            user: userOf(userId),
+            privateUser: undefined,
+            authLoaded: true,
+          }}
+        >
+          <SavedMetrics seen={seen} />
+        </AuthContext.Provider>
+      )
+    )
+  return { seen, render }
+}
+
+const answer = (userId: string, metrics: ContractMetric[]) =>
+  act(async () => {
+    pending[userId](metrics)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+
+const owners = (metrics: ContractMetric[] | undefined) =>
+  (metrics ?? []).map((m) => m.userId)
+
+test("doesn't show one account's saved positions to the next", async () => {
+  const alice = mount()
+  alice.render('alice')
+  await answer('alice', [positionOf('alice')])
+  assert.deepEqual(owners(alice.seen.at(-1)), ['alice'])
+  act(() => roots.pop()?.unmount())
+
+  // Bob signs in on the same browser. His own request is still out.
+  const bob = mount()
+  bob.render('bob')
+  assert.deepEqual(bob.seen.flatMap(owners), [])
+  await answer('bob', [positionOf('bob')])
+  assert.deepEqual(owners(bob.seen.at(-1)), ['bob'])
+})
+
+test('drops a positions response for the account that signed out', async () => {
+  const { seen, render } = mount()
+  render('alice')
+  render('bob')
+  await answer('bob', [positionOf('bob')])
+  // Alice's request, sent before the switch, lands last.
+  await answer('alice', [positionOf('alice')])
+
+  assert.deepEqual(owners(seen.at(-1)), ['bob'])
+  assert.ok(!seen.flatMap(owners).includes('alice'))
+  flushPersistentLocalState()
+  const stored = (key: string) =>
+    owners(getPersistentLocalState<ContractMetric[]>(key) ?? undefined)
+  assert.deepEqual(
+    stored('contract-metrics-bob-saved-metrics-undefined-saved'),
+    ['bob']
+  )
+  assert.deepEqual(
+    stored('contract-metrics-alice-saved-metrics-undefined-saved'),
+    []
+  )
+})
