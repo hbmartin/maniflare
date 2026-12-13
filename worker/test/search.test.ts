@@ -105,6 +105,17 @@ describe('search', () => {
   })
 
   describe('Markets', () => {
+    // Results depend on who asks (visibility, blocks, follows), so no cache
+    // may share them.
+    it.each(['search-markets', 'search-markets-full'] as const)(
+      'answers %s with private, no-store',
+      async (name) => {
+        const res = await apiCall(bob, name, { term: 'rates' })
+        expect(res.status).toBe(200)
+        expect(res.headers.get('cache-control')).toBe('private, no-store')
+      }
+    )
+
     it('matches question words, stemmed, and never unlisted Markets', async () => {
       expect(ids(await search({ term: 'rates' }))).toEqual([
         'bobs',

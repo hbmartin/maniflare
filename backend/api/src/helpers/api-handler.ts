@@ -1,7 +1,6 @@
 import type {
   APIPath,
   APIResponseOptionalContinue,
-  APISchema,
   ValidatedAPIParams,
 } from 'common/api/schema'
 import type { UserRole } from 'common/user'
@@ -19,8 +18,6 @@ export type AuthedUser = {
 /** `req` is the Fetch API request; the Hono adapter in ../hono passes it. */
 export type APIHandler<N extends APIPath> = (
   props: ValidatedAPIParams<N>,
-  auth: APISchema<N> extends { authed: true }
-    ? AuthedUser
-    : AuthedUser | undefined,
+  auth: AuthedUser,
   req: Request
 ) => Promise<APIResponseOptionalContinue<N>>

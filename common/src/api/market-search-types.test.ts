@@ -1,5 +1,4 @@
 import { getMarketSearchRoute, searchProps } from './market-search-types'
-import { API } from './schema'
 
 describe('searchProps', () => {
   it('accepts a known market type filter', () => {
@@ -45,13 +44,4 @@ describe('getMarketSearchRoute', () => {
       })
     ).toBe('filtered')
   })
-})
-
-describe('market search caching', () => {
-  it.each(['search-markets', 'search-markets-full'] as const)(
-    'does not shared-cache auth-sensitive %s results',
-    (endpoint) => {
-      expect(API[endpoint].cache).toBe('private, no-store')
-    }
-  )
 })

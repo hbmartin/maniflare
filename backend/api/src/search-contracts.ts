@@ -31,7 +31,7 @@ export const searchMarketsLite: APIHandler<'search-markets'> = async (
   auth
 ) => {
   const { includeLiteAnswers } = props
-  const contracts = await search(props, auth?.uid)
+  const contracts = await search(props, auth.uid)
   return contracts.map((c) => toLiteMarket(c, { includeLiteAnswers }))
 }
 
@@ -39,7 +39,7 @@ export const searchMarketsFull: APIHandler<'search-markets-full'> = async (
   props,
   auth
 ) => {
-  return await search(props, auth?.uid)
+  return await search(props, auth.uid)
 }
 
 export const getRecentMarkets: APIHandler<'recent-markets'> = async (
@@ -51,7 +51,7 @@ export const getRecentMarkets: APIHandler<'recent-markets'> = async (
 
 const search = async (
   props: z.infer<typeof searchProps>,
-  userId: string | undefined
+  userId: string
 ): Promise<Contract[]> => {
   const {
     term = '',
@@ -91,15 +91,14 @@ const search = async (
   const groupId = topicSlugForGroupIdLookup
     ? await getGroupIdFromSlug(topicSlugForGroupIdLookup, pg)
     : undefined
-  const groupIds =
-    isFollowed && !!userId
-      ? await pg.map(
-          'select group_id from group_members where member_id = $1',
-          [userId],
-          (r) => r.group_id
-        )
-      : await getAllSubTopicsForParentTopicIds(pg, gids)
-  if (isFollowed && userId && groupIds.length === 0) {
+  const groupIds = isFollowed
+    ? await pg.map(
+        'select group_id from group_members where member_id = $1',
+        [userId],
+        (r) => r.group_id
+      )
+    : await getAllSubTopicsForParentTopicIds(pg, gids)
+  if (isFollowed && groupIds.length === 0) {
     return []
   }
   if (topicSlugForGroupIdLookup && !groupId && groupIds.length === 0) {
@@ -115,7 +114,7 @@ const search = async (
     isRecent,
     userId,
   })
-  if (searchRoute === 'recent' && userId) {
+  if (searchRoute === 'recent') {
     return await pg.map(
       recentContractsSQL,
       [userId, limit, offset, limit * 10 + offset * 5],
@@ -124,9 +123,7 @@ const search = async (
   }
 
   // Filter blocks before cutting a page so they can't displace eligible rows.
-  const privateUser = userId
-    ? (await getPrivateUser(userId, pg)) ?? undefined
-    : undefined
+  const privateUser = (await getPrivateUser(userId, pg)) ?? undefined
   if (searchRoute === 'basic') {
     return await pg.map(
       basicSearchSQL({

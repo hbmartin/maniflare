@@ -87,30 +87,22 @@ import {
   WATCHED_MARKETS_PAGE_SIZE,
 } from 'common/watched-markets'
 import { Dictionary } from 'lodash'
-// mqp: very unscientific, just balancing our willingness to accept load
-// with user willingness to put up with stale data
-export const DEFAULT_CACHE_STRATEGY =
-  'public, max-age=5, stale-while-revalidate=10'
-// Light cache to prevent accidental rapid-fire requests from hitting the server fresh every time
-export const LIGHT_CACHE_STRATEGY =
-  'public, max-age=1, stale-while-revalidate=0'
+
 const MAX_EXPIRES_AT = 1_000 * YEAR_MS
 
+// Every endpoint needs a signed-in, active User (createuser: a signed-in
+// invitee), and every response is `Cache-Control: private, no-store`
+// (backend/api/src/hono/typed-endpoint.ts).
 type APIGenericSchema = {
-  // GET is for retrieval, POST is to mutate something, PUT is idempotent mutation (can be repeated safely)
+  // GET is for retrieval, POST is to mutate something
   method: 'GET' | 'POST'
-  //private APIs can only be called from manifold. undocumented endpoints can change or be deleted at any time!
+  // Only picks the URL: `public` endpoints are at /api/v0/<name>, the others
+  // at /api/<name> (pathWithPrefix in common/src/api/utils.ts).
   visibility: 'public' | 'undocumented' | 'private'
-  // whether the endpoint requires authentication
-  authed: boolean
   // zod schema for the request body (or for params for GET requests)
   props: z.ZodType
   // note this has to be JSON serializable
   returns?: Record<string, any>
-  // Cache-Control header. like, 'max-age=60'
-  cache?: string
-  // whether the endpoint should prefer authentication even if not required
-  preferAuth?: boolean
 }
 
 let _apiTypeCheck: { [x: string]: APIGenericSchema }
@@ -119,12 +111,10 @@ export const API = (_apiTypeCheck = {
     method: 'POST',
     visibility: 'public',
     props: z.object({ message: z.string().optional() }),
-    authed: true,
   },
   'toggle-system-trading-status': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z
       .object({
         token: z.enum(['MANA', 'LOAN']),
@@ -135,7 +125,6 @@ export const API = (_apiTypeCheck = {
   'get-user-info': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     props: z
       .object({
         userId: z.string(),
@@ -155,7 +144,6 @@ export const API = (_apiTypeCheck = {
   'admin-search-users-by-email': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     props: z
       .object({
         email: z.string(),
@@ -171,7 +159,6 @@ export const API = (_apiTypeCheck = {
   comment: {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: {} as ContractComment,
     props: z
       .object({
@@ -191,7 +178,6 @@ export const API = (_apiTypeCheck = {
   'follow-contract': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: {} as { success: true },
     props: z
       .object({
@@ -204,8 +190,6 @@ export const API = (_apiTypeCheck = {
   'get-contract': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     returns: {} as Contract,
     props: z.union([
       z.object({ contractId: z.string() }).strict(),
@@ -215,23 +199,18 @@ export const API = (_apiTypeCheck = {
   'answer/:answerId': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     returns: {} as Answer,
     props: z.object({ answerId: z.string() }).strict(),
   },
   'market/:contractId/answers': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     returns: [] as Answer[],
     props: z.object({ contractId: z.string() }).strict(),
   },
   'hide-comment': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: {} as { success: boolean },
     props: z
       .object({
@@ -243,7 +222,6 @@ export const API = (_apiTypeCheck = {
   'edit-comment': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { success: boolean },
     props: z
       .object({
@@ -258,7 +236,6 @@ export const API = (_apiTypeCheck = {
   'leave-review': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { success: boolean },
     props: z
       .object({
@@ -271,14 +248,11 @@ export const API = (_apiTypeCheck = {
   'pin-comment': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({ commentPath: z.string() }).strict(),
   },
   comments: {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     returns: [] as ContractComment[],
     props: z
       .object({
@@ -296,8 +270,6 @@ export const API = (_apiTypeCheck = {
   'user-comments': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     returns: [] as Comment[],
     props: z
       .object({
@@ -312,7 +284,6 @@ export const API = (_apiTypeCheck = {
   bet: {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: {} as CandidateBet & { betId: string },
     props: z
       .object({
@@ -337,7 +308,6 @@ export const API = (_apiTypeCheck = {
   createuser: {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { user: User; privateUser: PrivateUser },
     props: z
       .object({
@@ -350,14 +320,12 @@ export const API = (_apiTypeCheck = {
   'admin-invitations': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({}).strict(),
     returns: [] as Invitation[],
   },
   'admin-create-invitation': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z
       .object({
         email: z.string().trim().email(),
@@ -371,14 +339,12 @@ export const API = (_apiTypeCheck = {
   'admin-revoke-invitation': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({ id: z.string() }).strict(),
     returns: {} as Invitation,
   },
   'admin-send-invitation': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({ id: z.string() }).strict(),
     returns: {} as InvitationSendResult,
   },
@@ -387,14 +353,12 @@ export const API = (_apiTypeCheck = {
   'get-invitation-settings': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({}).strict(),
     returns: {} as InvitationSettings,
   },
   'admin-update-invitation-settings': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z
       .object({
         policy: z.enum(INVITATION_POLICIES).optional(),
@@ -408,7 +372,6 @@ export const API = (_apiTypeCheck = {
   'create-invitation': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z
       .object({
         email: z.string().trim().email(),
@@ -420,7 +383,6 @@ export const API = (_apiTypeCheck = {
   'my-invitations': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({}).strict(),
     returns: {} as {
       settings: InvitationSettings
@@ -431,28 +393,24 @@ export const API = (_apiTypeCheck = {
   'resend-my-invitation': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({ id: z.string() }).strict(),
     returns: {} as InvitationSendResult,
   },
   'revoke-my-invitation': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({ id: z.string() }).strict(),
     returns: {} as Invitation,
   },
   'withdraw-nomination': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({ id: z.string() }).strict(),
     returns: {} as InvitationNomination,
   },
   'admin-nominations': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({}).strict(),
     returns: [] as InvitationNomination[],
   },
@@ -460,7 +418,6 @@ export const API = (_apiTypeCheck = {
   'admin-decide-nomination': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z
       .object({ id: z.string(), decision: z.enum(['approved', 'declined']) })
       .strict(),
@@ -473,7 +430,6 @@ export const API = (_apiTypeCheck = {
   'admin-set-user-role': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z
       .object({
         userId: z.string(),
@@ -486,7 +442,6 @@ export const API = (_apiTypeCheck = {
   'admin-jobs': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({}).strict(),
     returns: {} as { jobs: JobStatus[] },
   },
@@ -494,7 +449,6 @@ export const API = (_apiTypeCheck = {
   'admin-run-job': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({ name: z.string() }).strict(),
     returns: {} as { instanceId: string },
   },
@@ -502,7 +456,6 @@ export const API = (_apiTypeCheck = {
   'admin-stats': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({}).strict(),
     returns: {} as InstanceStats,
   },
@@ -510,14 +463,12 @@ export const API = (_apiTypeCheck = {
   'admin-deactivate-user': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({ userId: z.string() }).strict(),
     returns: {} as { success: true },
   },
   'admin-reactivate-user': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({ userId: z.string() }).strict(),
     returns: {} as { success: true },
   },
@@ -525,7 +476,6 @@ export const API = (_apiTypeCheck = {
   'admin-grant-mana': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z
       .object({
         userId: z.string(),
@@ -538,14 +488,12 @@ export const API = (_apiTypeCheck = {
   'get-system-trading-status': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({}).strict(),
     returns: {} as { MANA: boolean; LOAN: boolean },
   },
   'multi-bet': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: [] as (CandidateBet & { betId: string })[],
     props: z
       .object({
@@ -561,7 +509,6 @@ export const API = (_apiTypeCheck = {
   'multi-sell': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: [] as (CandidateBet & { betId: string })[],
     props: z
       .object({
@@ -574,8 +521,6 @@ export const API = (_apiTypeCheck = {
   leaderboard: {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: [] as { userId: string; score: number }[],
     props: z
       .object({
@@ -589,7 +534,6 @@ export const API = (_apiTypeCheck = {
   'bet/cancel/:betId': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     props: z.object({ betId: z.string() }).strict(),
     returns: {} as LimitBet,
   },
@@ -597,7 +541,6 @@ export const API = (_apiTypeCheck = {
   'market/:contractId/sell': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: {} as CandidateBet & { betId: string },
     props: z
       .object({
@@ -617,7 +560,6 @@ export const API = (_apiTypeCheck = {
   'market/:contractId/rebalance': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: {} as {
       cashRedeemed: number
       minShares: number
@@ -634,8 +576,6 @@ export const API = (_apiTypeCheck = {
   'get-user-limit-orders-with-contracts': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     returns: {} as {
       bets: LimitBet[]
       contracts: MarketContract[]
@@ -653,8 +593,6 @@ export const API = (_apiTypeCheck = {
   bets: {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: [] as Bet[],
     props: z
       .object({
@@ -690,8 +628,6 @@ export const API = (_apiTypeCheck = {
   'bet-points': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: 'public, max-age=86400, stale-while-revalidate=3600',
     returns: [] as Bet[],
     props: z
       .object({
@@ -708,8 +644,6 @@ export const API = (_apiTypeCheck = {
   'unique-bet-group-count': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: {} as { count: number },
     props: z
       .object({
@@ -720,8 +654,6 @@ export const API = (_apiTypeCheck = {
   'get-daily-changed-metrics-and-contracts': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
-    cache: 'public, max-age=900, stale-while-revalidate=90', // 15 minute cache
     props: z
       .object({
         limit: z.coerce.number(),
@@ -741,8 +673,6 @@ export const API = (_apiTypeCheck = {
   'user/:username/bets': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: [] as Bet[],
     props: z
       .object({
@@ -754,32 +684,24 @@ export const API = (_apiTypeCheck = {
   'group/:slug': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: {} as Group,
     props: z.object({ slug: z.string() }),
   },
   'group/:slug/groups': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: {} as { above: LiteGroup[]; below: LiteGroup[] },
     props: z.object({ slug: z.string() }).strict(),
   },
   'group/by-id/:id/groups': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: {} as { above: LiteGroup[]; below: LiteGroup[] },
     props: z.object({ id: z.string() }).strict(),
   },
   'group/by-id/:id': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: {} as Group,
     props: z.object({ id: z.string() }).strict(),
   },
@@ -787,8 +709,6 @@ export const API = (_apiTypeCheck = {
   'group/by-id/:id/markets': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: [] as LiteMarket[],
     props: z
       .object({
@@ -800,31 +720,26 @@ export const API = (_apiTypeCheck = {
   'group/:slug/delete': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     props: z.object({ slug: z.string() }),
   },
   'group/by-id/:id/delete': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     props: z.object({ id: z.string() }),
   },
   'group/:slug/block': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     props: z.object({ slug: z.string() }),
   },
   'group/:slug/unblock': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     props: z.object({ slug: z.string() }).strict(),
   },
   'group/by-id/:topId/group/:bottomId': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     props: z
       .object({
         topId: z.string(),
@@ -837,8 +752,6 @@ export const API = (_apiTypeCheck = {
   groups: {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: [] as Group[],
     props: z
       .object({
@@ -851,16 +764,12 @@ export const API = (_apiTypeCheck = {
   'market/:id': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
     returns: {} as LiteMarket | FullMarket,
-    cache: DEFAULT_CACHE_STRATEGY,
     props: z.object({ id: z.string(), lite: coerceBoolean.optional() }),
   },
   'market/:id/prob': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     returns: {} as {
       prob?: number
       answerProbs?: { [answerId: string]: number }
@@ -870,8 +779,6 @@ export const API = (_apiTypeCheck = {
   'market-probs': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     returns: {} as {
       [contractId: string]: {
         prob?: number
@@ -890,8 +797,6 @@ export const API = (_apiTypeCheck = {
   'market-probs-history': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
-    cache: 'public, max-age=60, stale-while-revalidate=60',
     returns: {} as MarketProbsHistory,
     props: z
       .object({
@@ -911,8 +816,6 @@ export const API = (_apiTypeCheck = {
   'markets-by-ids': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     returns: [] as Contract[],
     props: z
       .object({
@@ -924,37 +827,30 @@ export const API = (_apiTypeCheck = {
   'market/:id/lite': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
     returns: {} as LiteMarket,
-    cache: DEFAULT_CACHE_STRATEGY,
     props: z.object({ id: z.string() }),
   },
   'slug/:slug': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
     returns: {} as LiteMarket | FullMarket,
-    cache: DEFAULT_CACHE_STRATEGY,
     props: z.object({ slug: z.string(), lite: coerceBoolean.optional() }),
   },
   market: {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: {} as LiteMarket,
     props: createMarketProps,
   },
   'market/:contractId/update': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     props: updateMarketProps,
     returns: {} as { success: true },
   },
   'market/:contractId/close': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     // returns: {} as LiteMarket,
     props: z
       .object({
@@ -966,14 +862,12 @@ export const API = (_apiTypeCheck = {
   'market/:contractId/resolve': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: {} as { message: string },
     props: resolveMarketProps,
   },
   'market/:contractId/add-liquidity': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: {} as LiquidityProvision,
     props: z
       .object({
@@ -989,7 +883,6 @@ export const API = (_apiTypeCheck = {
   'market/:contractId/remove-liquidity': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: {} as LiquidityProvision,
     props: z
       .object({
@@ -1003,7 +896,6 @@ export const API = (_apiTypeCheck = {
   'market/:contractId/liquidity-withdrawal-preview': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as LiquidityWithdrawalPreview,
     props: z
       .object({
@@ -1015,7 +907,6 @@ export const API = (_apiTypeCheck = {
   'market/:contractId/add-bounty': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: {} as Txn,
     props: z
       .object({
@@ -1027,7 +918,6 @@ export const API = (_apiTypeCheck = {
   'market/:contractId/award-bounty': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: {} as Txn,
     props: z
       .object({
@@ -1040,7 +930,6 @@ export const API = (_apiTypeCheck = {
   'market/:contractId/group': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     props: z
       .object({
         contractId: z.string(),
@@ -1053,15 +942,12 @@ export const API = (_apiTypeCheck = {
   'market/:contractId/groups': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     props: z.object({ contractId: z.string() }),
     returns: [] as LiteGroup[],
   },
   'market/:contractId/answer': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: {} as { newAnswerId: string },
     props: z
       .object({
@@ -1073,7 +959,6 @@ export const API = (_apiTypeCheck = {
   'market/:contractId/block': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     props: z
       .object({ contractId: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) })
       .strict(),
@@ -1081,7 +966,6 @@ export const API = (_apiTypeCheck = {
   'market/:contractId/unblock': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     props: z
       .object({ contractId: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) })
       .strict(),
@@ -1089,7 +973,6 @@ export const API = (_apiTypeCheck = {
   unresolve: {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { success: true },
     props: z
       .object({
@@ -1101,8 +984,6 @@ export const API = (_apiTypeCheck = {
   leagues: {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: [] as League[],
     props: z
       .object({
@@ -1115,8 +996,6 @@ export const API = (_apiTypeCheck = {
   'league-standings': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     // A season's league rows with each User's rank in their cohort, most
     // mana earned first; only the User's own row, if userId is given.
     returns: [] as league_user_info[],
@@ -1130,8 +1009,6 @@ export const API = (_apiTypeCheck = {
   markets: {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: [] as LiteMarket[],
     props: z
       .object({
@@ -1154,35 +1031,24 @@ export const API = (_apiTypeCheck = {
   'search-markets': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    // Both search handlers accept optional auth and use it for visibility,
-    // blocks, and personalized ranking. The edge cache does not vary on the
-    // Authorization header, so public caching can serve one user's result to
-    // another user (or to an anonymous caller).
-    cache: 'private, no-store',
     returns: [] as LiteMarket[],
     props: searchProps,
   },
   'search-markets-full': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
-    preferAuth: true,
-    cache: 'private, no-store',
     returns: [] as FullMarketSearchResult[],
     props: searchProps,
   },
   'recent-markets': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true, // authed and no cache means users won't accidentally see results from other users
     returns: [] as Contract[],
     props: searchProps,
   },
   managram: {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     props: z
       .object({
         amount: z.number().finite(),
@@ -1196,7 +1062,6 @@ export const API = (_apiTypeCheck = {
   manalink: {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: {} as { slug: string },
     props: z
       .object({
@@ -1210,7 +1075,6 @@ export const API = (_apiTypeCheck = {
   'repay-loan': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({
       amount: z.number().positive(),
       contractId: z.string().optional(),
@@ -1221,7 +1085,6 @@ export const API = (_apiTypeCheck = {
   'get-total-loan-amount': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({}),
     returns: {} as { totalOwed: number },
   },
@@ -1229,8 +1092,6 @@ export const API = (_apiTypeCheck = {
   managrams: {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     returns: [] as ManaPayTxn[],
     props: z
       .object({
@@ -1245,8 +1106,6 @@ export const API = (_apiTypeCheck = {
   'market/:id/positions': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: [] as ContractMetric[],
     props: z
       .object({
@@ -1270,7 +1129,6 @@ export const API = (_apiTypeCheck = {
   'comment-threads': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
     props: z
       .object({
         contractId: z.string(),
@@ -1278,7 +1136,6 @@ export const API = (_apiTypeCheck = {
         page: z.coerce.number().gte(0).default(0),
       })
       .strict(),
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: {} as {
       replyComments: ContractComment[]
       parentComments: ContractComment[]
@@ -1286,9 +1143,7 @@ export const API = (_apiTypeCheck = {
   },
   'comment-thread': {
     method: 'GET',
-    cache: LIGHT_CACHE_STRATEGY,
     visibility: 'public',
-    authed: false,
     props: z
       .object({
         contractId: z.string(),
@@ -1306,14 +1161,12 @@ export const API = (_apiTypeCheck = {
   me: {
     method: 'GET',
     visibility: 'public',
-    authed: true,
     props: z.object({}),
     returns: {} as FullUser,
   },
   'me/update': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     props: z.object({
       userId: z.string().optional(), // Admin-only: specify user to update
       username: z.string().trim().min(1).optional(),
@@ -1337,7 +1190,6 @@ export const API = (_apiTypeCheck = {
   'me/delete': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     props: z.object({
       username: z.string(), // just so you're sure
     }),
@@ -1345,14 +1197,12 @@ export const API = (_apiTypeCheck = {
   'me/private': {
     method: 'GET',
     visibility: 'public',
-    authed: true,
     props: z.object({}),
     returns: {} as PrivateUser,
   },
   'me/private/update': {
     method: 'POST',
     visibility: 'private',
-    authed: true,
     props: z
       .object({
         email: z.string().email().optional(),
@@ -1362,7 +1212,6 @@ export const API = (_apiTypeCheck = {
   'get-user-private-data': {
     method: 'GET',
     visibility: 'public',
-    authed: true,
     props: z.object({
       userId: z.string(),
     }),
@@ -1371,23 +1220,18 @@ export const API = (_apiTypeCheck = {
   'user/:username': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: {} as FullUser,
     props: z.object({ username: z.string() }).strict(),
   },
   'user/:username/lite': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: {} as DisplayUser,
     props: z.object({ username: z.string() }).strict(),
   },
   'user/by-id/:id': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
     // Do not add a caching strategy here. New users need up-to-date data.
     returns: {} as FullUser,
     props: z.object({ id: z.string() }).strict(),
@@ -1395,31 +1239,24 @@ export const API = (_apiTypeCheck = {
   'user/by-id/:id/lite': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: {} as DisplayUser,
     props: z.object({ id: z.string() }).strict(),
   },
   'users/by-id': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: [] as DisplayUser[],
     props: z.object({ ids: z.array(z.string()) }).strict(),
   },
   'users/by-id/balance': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: [] as { id: string; balance: number }[],
     props: z.object({ ids: z.array(z.string()) }).strict(),
   },
   'user/by-id/:id/block': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     props: z
       .object({ id: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) })
       .strict(),
@@ -1427,7 +1264,6 @@ export const API = (_apiTypeCheck = {
   'user/by-id/:id/unblock': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     props: z
       .object({ id: z.string().regex(FIRESTORE_DOC_REF_ID_REGEX) })
       .strict(),
@@ -1435,8 +1271,6 @@ export const API = (_apiTypeCheck = {
   users: {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: [] as FullUser[],
     props: z
       .object({
@@ -1449,8 +1283,6 @@ export const API = (_apiTypeCheck = {
   'search-users': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: [] as FullUser[],
     props: z
       .object({
@@ -1463,8 +1295,6 @@ export const API = (_apiTypeCheck = {
   'search-contract-positions': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: [] as DisplayUser[],
     props: z
       .object({
@@ -1477,7 +1307,6 @@ export const API = (_apiTypeCheck = {
   'update-notif-settings': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({
       type: z.string() as z.ZodType<notification_preference>,
       medium: z.enum(['email', 'browser']),
@@ -1487,7 +1316,6 @@ export const API = (_apiTypeCheck = {
   react: {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z
       .object({
         contentId: z.string(),
@@ -1501,16 +1329,12 @@ export const API = (_apiTypeCheck = {
   'fetch-link-preview': {
     method: 'GET',
     visibility: 'private',
-    authed: false,
-    cache: 'max-age=86400, stale-while-revalidate=86400',
     props: z.object({ url: z.string() }).strict(),
     returns: {} as LinkPreview,
   },
   'get-related-markets-by-group': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
-    cache: 'no-store',
     returns: {} as {
       groupContracts: Contract[]
     },
@@ -1525,7 +1349,6 @@ export const API = (_apiTypeCheck = {
   'set-bot-status': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({
       userId: z.string(),
       isBot: z.boolean(),
@@ -1535,7 +1358,6 @@ export const API = (_apiTypeCheck = {
   'ban-user': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z
       .object({
         userId: z.string(),
@@ -1580,7 +1402,6 @@ export const API = (_apiTypeCheck = {
   'dismiss-mod-alert': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z
       .object({
         alertId: z.number().optional(), // Specific alert to dismiss, or all if not provided
@@ -1591,7 +1412,6 @@ export const API = (_apiTypeCheck = {
   'super-ban-user': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z
       .object({
         userId: z.string(),
@@ -1602,7 +1422,6 @@ export const API = (_apiTypeCheck = {
   'get-user-bans': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     props: z
       .object({
         userId: z.string(),
@@ -1625,7 +1444,6 @@ export const API = (_apiTypeCheck = {
   'get-seen-market-ids': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({
       contractIds: z.array(z.string()),
       types: z
@@ -1639,8 +1457,6 @@ export const API = (_apiTypeCheck = {
   'search-groups': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     // Is there a way to infer return { lite:[] as LiteGroup[] } if type is 'lite'?
     returns: {
       full: [] as Group[],
@@ -1651,7 +1467,6 @@ export const API = (_apiTypeCheck = {
   'search-my-groups': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     returns: {
       full: [] as Group[],
       lite: [] as LiteGroup[],
@@ -1661,15 +1476,12 @@ export const API = (_apiTypeCheck = {
   'get-groups-with-top-contracts': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     returns: [] as { topic: Topic; contracts: Contract[] }[],
     props: z.object({}),
   },
   'get-balance-changes': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     returns: [] as AnyBalanceChangeType[],
     props: z
       .object({
@@ -1686,7 +1498,6 @@ export const API = (_apiTypeCheck = {
   'track-events': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z
       .object({
         events: z
@@ -1708,7 +1519,6 @@ export const API = (_apiTypeCheck = {
   'record-contract-interaction': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     props: z.object({
       contractId: z.string(),
       kind: z.enum(['page share']),
@@ -1718,7 +1528,6 @@ export const API = (_apiTypeCheck = {
   'record-contract-view': {
     method: 'POST',
     visibility: 'public',
-    authed: false,
     props: z.object({
       userId: z.string().optional(),
       contractId: z.string(),
@@ -1729,7 +1538,6 @@ export const API = (_apiTypeCheck = {
   'record-comment-view': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     props: z.object({
       contractId: z.string(),
       commentId: z.string(),
@@ -1739,8 +1547,6 @@ export const API = (_apiTypeCheck = {
   'get-followed-groups': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     props: z.object({
       userId: z.string(),
     }),
@@ -1751,8 +1557,6 @@ export const API = (_apiTypeCheck = {
   'get-watched-markets': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     props: z
       .object({
         userId: z.string(),
@@ -1773,8 +1577,6 @@ export const API = (_apiTypeCheck = {
   'get-user-portfolio': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     props: z.object({
       userId: z.string(),
     }),
@@ -1783,8 +1585,6 @@ export const API = (_apiTypeCheck = {
   'get-user-portfolio-history': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     props: z.object({
       userId: z.string(),
       period: z.enum(PERIODS),
@@ -1794,8 +1594,6 @@ export const API = (_apiTypeCheck = {
   'get-feed': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     returns: {} as {
       contracts: Contract[]
       idsToReason: { [id: string]: string }
@@ -1812,7 +1610,6 @@ export const API = (_apiTypeCheck = {
   'get-notifications': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     returns: [] as Notification[],
     props: z
       .object({
@@ -1824,8 +1621,6 @@ export const API = (_apiTypeCheck = {
   txns: {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     props: z
       .object({
         token: z.string().optional(),
@@ -1844,7 +1639,6 @@ export const API = (_apiTypeCheck = {
   'cast-poll-vote': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: {} as { status: string; voteId: string },
     props: z
       .object({
@@ -1858,8 +1652,6 @@ export const API = (_apiTypeCheck = {
   'get-next-loan-amount': {
     method: 'GET',
     visibility: 'undocumented',
-    cache: LIGHT_CACHE_STRATEGY,
-    authed: false,
     returns: {} as {
       maxGeneralLoan: number
       currentLoan: number
@@ -1883,8 +1675,6 @@ export const API = (_apiTypeCheck = {
   'get-market-loan-max': {
     method: 'GET',
     visibility: 'undocumented',
-    cache: LIGHT_CACHE_STRATEGY,
-    authed: true,
     returns: {} as {
       maxLoan: number
       currentLoan: number
@@ -1920,8 +1710,6 @@ export const API = (_apiTypeCheck = {
   'get-free-loan-available': {
     method: 'GET',
     visibility: 'undocumented',
-    cache: LIGHT_CACHE_STRATEGY,
-    authed: false,
     returns: {} as {
       available: number
       canClaim: boolean
@@ -1950,7 +1738,6 @@ export const API = (_apiTypeCheck = {
   'claim-free-loan': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as {
       success: boolean
       amount: number
@@ -1965,8 +1752,6 @@ export const API = (_apiTypeCheck = {
   'get-user-achievements': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     returns: {} as {
       userId: string
       creatorTraders: number
@@ -1996,9 +1781,6 @@ export const API = (_apiTypeCheck = {
   'get-user-calibration': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    // Heavy endpoint - cache for 24 hours with 1 hour stale-while-revalidate
-    cache: 'public, max-age=86400, stale-while-revalidate=3600',
     returns: {} as {
       calibration: {
         yesPoints: { x: number; y: number }[]
@@ -2037,8 +1819,6 @@ export const API = (_apiTypeCheck = {
   'get-site-activity': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     returns: {} as {
       bets: Bet[]
       comments: CommentWithTotalReplies[]
@@ -2067,8 +1847,6 @@ export const API = (_apiTypeCheck = {
   'get-unified-feed': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
-    cache: 'private, no-store',
     returns: {} as {
       contracts: Contract[]
       idsToReason: { [id: string]: string }
@@ -2096,8 +1874,6 @@ export const API = (_apiTypeCheck = {
   'get-user-contract-metrics-with-contracts': {
     method: 'GET',
     visibility: 'public',
-    preferAuth: true,
-    authed: false,
     returns: {} as {
       metricsByContract: Dictionary<ContractMetric[]>
       // NOTE: this only returns the currently used contract props to save on bandwidth
@@ -2116,8 +1892,6 @@ export const API = (_apiTypeCheck = {
   'comment-reactions': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: DEFAULT_CACHE_STRATEGY,
     returns: [] as Reaction[],
     props: z
       .object({
@@ -2129,14 +1903,12 @@ export const API = (_apiTypeCheck = {
   'mark-all-notifications-new': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     props: z.object({}).strict(),
     returns: {} as { success: boolean },
   },
   'get-contract-voters': {
     method: 'GET',
     visibility: 'public',
-    authed: true,
     props: z
       .object({
         contractId: z.string(),
@@ -2147,7 +1919,6 @@ export const API = (_apiTypeCheck = {
   'get-contract-option-voters': {
     method: 'GET',
     visibility: 'public',
-    authed: true,
     props: z.object({ contractId: z.string(), optionId: z.string() }),
     returns: [] as DisplayUser[],
   },
@@ -2155,7 +1926,6 @@ export const API = (_apiTypeCheck = {
   'save-market-draft': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: {} as { id: number },
     props: z
       .object({
@@ -2184,7 +1954,6 @@ export const API = (_apiTypeCheck = {
   'get-market-drafts': {
     method: 'GET',
     visibility: 'public',
-    authed: true,
     returns: [] as MarketDraft[],
     props: z.object({}).strict(),
   },
@@ -2192,7 +1961,6 @@ export const API = (_apiTypeCheck = {
   'delete-market-draft': {
     method: 'POST',
     visibility: 'public',
-    authed: true,
     returns: {} as { success: boolean },
     props: z
       .object({
@@ -2203,8 +1971,6 @@ export const API = (_apiTypeCheck = {
   'get-season-info': {
     method: 'GET',
     visibility: 'public',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     props: z.object({
       season: z.coerce.number().int().positive().optional(),
     }),
@@ -2219,7 +1985,6 @@ export const API = (_apiTypeCheck = {
   'mark-notification-read': {
     method: 'POST',
     visibility: 'private',
-    authed: true,
     returns: {} as { success: boolean },
     props: z
       .object({
@@ -2230,7 +1995,6 @@ export const API = (_apiTypeCheck = {
   'mark-notifications-read': {
     method: 'POST',
     visibility: 'private',
-    authed: true,
     returns: {} as { success: boolean },
     props: z
       .object({
@@ -2240,9 +2004,7 @@ export const API = (_apiTypeCheck = {
   },
   'get-user-last-active-time': {
     method: 'GET',
-    authed: false,
     visibility: 'undocumented',
-    cache: 'public, max-age=900, stale-while-revalidate=90', // 15 minute cache
     props: z
       .object({
         userId: z.string(),
@@ -2253,8 +2015,6 @@ export const API = (_apiTypeCheck = {
   'get-predictle-markets': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
-    cache: 'public, max-age=60, stale-while-revalidate=30',
     props: z.object({}).strict(),
     returns: {} as {
       markets: {
@@ -2272,7 +2032,6 @@ export const API = (_apiTypeCheck = {
   'save-predictle-result': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z
       .object({
         puzzleNumber: z.number(),
@@ -2294,7 +2053,6 @@ export const API = (_apiTypeCheck = {
   'get-predictle-result': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     props: z.object({ puzzleNumber: z.coerce.number() }).strict(),
     returns: {} as {
       hasResult: boolean
@@ -2313,7 +2071,6 @@ export const API = (_apiTypeCheck = {
   'get-predictle-percentile': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     props: z
       .object({
         puzzleNumber: z.coerce.number(),
@@ -2328,8 +2085,6 @@ export const API = (_apiTypeCheck = {
   'get-bettors-from-bet-ids': {
     method: 'GET',
     visibility: 'undocumented',
-    cache: 'public, max-age=600, stale-while-revalidate=30',
-    authed: false,
     props: z
       .object({
         betIds: z.array(z.string()).max(50),
@@ -2343,8 +2098,6 @@ export const API = (_apiTypeCheck = {
   'get-top-markets-yesterday': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
-    cache: 'public, max-age=3600, stale-while-revalidate=600',
     props: z.object({}).strict(),
     returns: {} as {
       topByTraders: {
@@ -2363,7 +2116,6 @@ export const API = (_apiTypeCheck = {
   'link-market': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z
       .object({
         contractId: z.string().min(1).max(MAX_ID_LENGTH),
@@ -2377,7 +2129,6 @@ export const API = (_apiTypeCheck = {
   'unlink-market': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     props: z
       .object({
         contractId: z.string().min(1).max(MAX_ID_LENGTH),
@@ -2390,7 +2141,6 @@ export const API = (_apiTypeCheck = {
   'get-market-links': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     props: z
       .object({
         contractId: z.string().min(1).max(MAX_ID_LENGTH),
@@ -2402,7 +2152,6 @@ export const API = (_apiTypeCheck = {
   completequest: {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { count: number; txn?: Txn; bonusAmount?: number },
     props: z
       .object({
@@ -2413,7 +2162,6 @@ export const API = (_apiTypeCheck = {
   'create-chart-annotation': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { success: true; id: number },
     props: z
       .object({
@@ -2437,7 +2185,6 @@ export const API = (_apiTypeCheck = {
   creategroup: {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { status: 'success'; group: Group },
     props: z
       .object({
@@ -2451,7 +2198,6 @@ export const API = (_apiTypeCheck = {
   'delete-chart-annotation': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { success: true; id: number },
     props: z
       .object({
@@ -2462,7 +2208,6 @@ export const API = (_apiTypeCheck = {
   'delete-market': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { status: 'success' },
     props: z
       .object({
@@ -2473,7 +2218,6 @@ export const API = (_apiTypeCheck = {
   'edit-answer-cpmm': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { status: 'success' },
     props: z
       .object({
@@ -2490,7 +2234,6 @@ export const API = (_apiTypeCheck = {
   'follow-topic': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     // member is the new membership when following.
     returns: {} as { status: 'success'; member?: GroupMember },
     props: z
@@ -2503,7 +2246,6 @@ export const API = (_apiTypeCheck = {
   getuserisgroupmember: {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { isGroupMember: boolean },
     props: z
       .object({
@@ -2514,7 +2256,6 @@ export const API = (_apiTypeCheck = {
   'league-activity': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as {
       contracts: Contract[]
       bets: Bet[]
@@ -2530,7 +2271,6 @@ export const API = (_apiTypeCheck = {
   updategroup: {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { status: 'success' },
     props: z
       .object({
@@ -2544,7 +2284,6 @@ export const API = (_apiTypeCheck = {
   updategroupprivacy: {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { status: 'success'; message: string },
     props: z
       .object({
@@ -2556,7 +2295,6 @@ export const API = (_apiTypeCheck = {
   updatememberrole: {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { status: 'success'; member: GroupMember },
     props: z
       .object({
@@ -2569,7 +2307,6 @@ export const API = (_apiTypeCheck = {
   'cancel-bounty': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { status: 'success'; txn: Txn },
     props: z
       .object({
@@ -2580,14 +2317,12 @@ export const API = (_apiTypeCheck = {
   claimmanalink: {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { message: string },
     props: z.object({ slug: z.string() }).strict(),
   },
   searchgiphy: {
     method: 'POST',
     visibility: 'undocumented',
-    authed: false,
     returns: {} as { status: 'success' | 'failure'; data: unknown },
     props: z
       .object({
@@ -2599,7 +2334,6 @@ export const API = (_apiTypeCheck = {
   'follow-user': {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { success: true },
     props: z
       .object({
@@ -2611,7 +2345,6 @@ export const API = (_apiTypeCheck = {
   markallnotifications: {
     method: 'POST',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { success: true },
     props: z.object({}).strict(),
   },
@@ -2622,7 +2355,6 @@ export const API = (_apiTypeCheck = {
   'market/:id/position-counts': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     // total counts unique holders across the whole market. Top-level yes/no
     // and profit/loss come from summary rows, and answers have their own counts.
     returns: {} as PositionCounts & {
@@ -2635,14 +2367,12 @@ export const API = (_apiTypeCheck = {
   'market/:id/profit-rank': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     returns: {} as { rank: number },
     props: z.object({ id: z.string(), profit: z.coerce.number() }).strict(),
   },
   'market/:id/versus-positions': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     // User ids, largest combined holding first.
     returns: {} as { yes: string[]; no: string[] },
     props: z
@@ -2656,7 +2386,6 @@ export const API = (_apiTypeCheck = {
   'get-held-market-ids': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     // Of contractIds, those where the User holds shares.
     returns: [] as string[],
     props: z
@@ -2671,21 +2400,18 @@ export const API = (_apiTypeCheck = {
   'market/:id/liquidity': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     returns: [] as LiquidityProvision[],
     props: z.object({ id: z.string() }).strict(),
   },
   'market/:id/chart-annotations': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     returns: [] as Row<'chart_annotations'>[],
     props: z.object({ id: z.string() }).strict(),
   },
   'market/:id/edits': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     // Newest first. Each row holds the market as it was before that edit.
     returns: {} as { count: number; edits?: Row<'contract_edits'>[] },
     props: z
@@ -2695,7 +2421,6 @@ export const API = (_apiTypeCheck = {
   'get-my-poll-vote': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     // The options the caller voted for, best ranked first.
     returns: {} as { optionIds: string[] },
     props: z.object({ contractId: z.string() }).strict(),
@@ -2703,21 +2428,18 @@ export const API = (_apiTypeCheck = {
   'get-is-following-market': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { following: boolean },
     props: z.object({ contractId: z.string() }).strict(),
   },
   'get-platform-calibration': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     returns: {} as { calibration: Record<string, any> | null },
     props: z.object({}).strict(),
   },
   'markets-in-topics': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     // Public markets tagged with any of topicSlugs and none of ignoreSlugs,
     // most recently updated first; only those in contractIds, if given.
     returns: [] as Contract[],
@@ -2735,28 +2457,24 @@ export const API = (_apiTypeCheck = {
   'get-comment': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     returns: {} as ContractComment,
     props: z.object({ commentId: z.string() }).strict(),
   },
   'pinned-comments': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     returns: [] as ContractComment[],
     props: z.object({ contractId: z.string() }).strict(),
   },
   'comment-count': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     returns: {} as { count: number },
     props: z.object({ contractId: z.string() }).strict(),
   },
   'comment-edits': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     // Newest first. Each row holds the comment as it was before that edit.
     returns: [] as Row<'contract_comment_edits'>[],
     props: z.object({ commentId: z.string() }).strict(),
@@ -2766,7 +2484,6 @@ export const API = (_apiTypeCheck = {
   'get-my-group-roles': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     // The Topics the caller follows, with their role in each.
     returns: [] as { groupId: string; role: GroupMember['role'] }[],
     props: z.object({ groupId: z.string().optional() }).strict(),
@@ -2774,15 +2491,12 @@ export const API = (_apiTypeCheck = {
   'groups-by-slugs': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     returns: [] as Group[],
     props: z.object({ slugs: z.array(z.string()).max(100) }).strict(),
   },
   'trending-topics': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
-    cache: LIGHT_CACHE_STRATEGY,
     // The most important Topics, leaving out the rating ones.
     returns: [] as Group[],
     props: z
@@ -2794,7 +2508,6 @@ export const API = (_apiTypeCheck = {
   'get-user-count': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     // Active Users.
     returns: {} as { count: number },
     props: z.object({}).strict(),
@@ -2802,7 +2515,6 @@ export const API = (_apiTypeCheck = {
   'get-user-ranks': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     // Rank by all-time profit and by unique traders on their markets; null
     // when the User has no portfolio yet.
     returns: {} as { profitRank: number | null; creatorRank: number },
@@ -2811,7 +2523,6 @@ export const API = (_apiTypeCheck = {
   'get-unresolved-markets-count': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     // The User's markets that closed and still await resolution.
     returns: {} as { count: number },
     props: z.object({ userId: z.string() }).strict(),
@@ -2819,7 +2530,6 @@ export const API = (_apiTypeCheck = {
   'get-liked-markets': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     // The 1000 most recently liked, and how many in all.
     returns: {} as {
       markets: {
@@ -2835,7 +2545,6 @@ export const API = (_apiTypeCheck = {
   'get-user-follows': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     // Who the User follows, and who follows them.
     returns: {} as { following: string[]; followers: string[] },
     props: z.object({ userId: z.string() }).strict(),
@@ -2843,21 +2552,18 @@ export const API = (_apiTypeCheck = {
   'get-is-following': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     returns: {} as { following: boolean },
     props: z.object({ userId: z.string(), followId: z.string() }).strict(),
   },
   'get-user-rating': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     returns: {} as UserRating,
     props: z.object({ userId: z.string() }).strict(),
   },
   'get-user-reviews': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     // Reviews of the User's markets, newest first.
     returns: [] as Review[],
     props: z.object({ userId: z.string() }).strict(),
@@ -2865,7 +2571,6 @@ export const API = (_apiTypeCheck = {
   'get-my-review': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { review: Review | null },
     props: z.object({ contractId: z.string() }).strict(),
   },
@@ -2874,7 +2579,6 @@ export const API = (_apiTypeCheck = {
   'get-quest-scores': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     returns: {} as {
       [scoreId: string]: { score: number; idempotencyKey: string | null }
     },
@@ -2885,14 +2589,12 @@ export const API = (_apiTypeCheck = {
   'get-manalink': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: false,
     returns: {} as ManalinkInfo & { numClaims: number },
     props: z.object({ slug: z.string() }).strict(),
   },
   'get-my-manalinks': {
     method: 'GET',
     visibility: 'undocumented',
-    authed: true,
     returns: {} as { manalinks: ManalinkInfo[]; claims: ManalinkClaim[] },
     props: z.object({}).strict(),
   },
