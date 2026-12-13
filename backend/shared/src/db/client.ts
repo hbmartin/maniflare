@@ -12,8 +12,8 @@ export type D1ResultLike = {
   meta?: { changes?: number }
 }
 
-export type Row = Record<string, any>
-type Result = { rows: Row[]; changes: number }
+export type D1Row = Record<string, any>
+type Result = { rows: D1Row[]; changes: number }
 
 /**
  * strict: reads run at once; writes are staged until the transaction's
@@ -26,7 +26,7 @@ type Result = { rows: Row[]; changes: number }
 export type TxMode = 'strict' | 'flushOnResult'
 
 export type DbOptions = {
-  decode?: (row: Row) => Row
+  decode?: (row: D1Row) => D1Row
   txMode?: TxMode
   onFlush?: (statement: string) => void
 }
@@ -79,14 +79,6 @@ export abstract class Queryable {
 
   async manyOrNone<T = any>(query: string, values?: unknown): Promise<T[]> {
     return (await this.single(query, values)).rows as T[]
-  }
-
-  any<T = any>(query: string, values?: unknown) {
-    return this.manyOrNone<T>(query, values)
-  }
-
-  query<T = any>(query: string, values?: unknown) {
-    return this.manyOrNone<T>(query, values)
   }
 
   async many<T = any>(query: string, values?: unknown): Promise<T[]> {
@@ -169,7 +161,6 @@ export abstract class Queryable {
   /** pg-promise's signature: `tx(cb)` or `tx(options, cb)`. */
   abstract tx<T>(...args: TxArgs<T, Tx>): Promise<T>
   abstract txIf<T>(...args: TxArgs<T, Tx>): Promise<T>
-  abstract task<T>(cb: (task: Queryable) => Promise<T>): Promise<T>
 
   protected execute(statements: string[]) {
     return execute(this.d1, statements, this.opts.decode)
@@ -203,10 +194,6 @@ export class Db extends Queryable {
 
   txIf<T>(...args: TxArgs<T, Tx>) {
     return this.tx(...args)
-  }
-
-  task<T>(cb: (task: Db) => Promise<T>) {
-    return cb(this)
   }
 }
 
@@ -249,10 +236,6 @@ export class Tx extends Queryable {
     return this.tx(...args)
   }
 
-  task<T>(cb: (task: Tx) => Promise<T>) {
-    return cb(this)
-  }
-
   /** Stages a check that aborts the whole batch if `violation` returns a row. */
   assert(violation: string, values?: unknown) {
     this.staged.push(
@@ -293,7 +276,7 @@ const preview = (statements: string[]) => statements[0].slice(0, 80)
 async function execute(
   d1: D1Like,
   statements: string[],
-  decode?: (row: Row) => Row
+  decode?: (row: D1Row) => D1Row
 ): Promise<Result[]> {
   if (!statements.length) return []
   try {
@@ -302,7 +285,7 @@ async function execute(
         ? [await d1.prepare(statements[0]).all()]
         : await d1.batch(statements.map((s) => d1.prepare(s)))
     return results.map((r) => {
-      const rows = (r.results ?? []) as Row[]
+      const rows = (r.results ?? []) as D1Row[]
       return {
         rows: decode ? rows.map(decode) : rows,
         changes: r.meta?.changes ?? 0,

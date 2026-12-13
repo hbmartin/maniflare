@@ -37,10 +37,6 @@ export const getServerSideProps = withServerApi(async (_ctx, api) => {
   return { props: { user, userLinks } }
 })
 
-export function getManalinkUrl(slug: string) {
-  return `${location.protocol}//${location.host}/link/${slug}`
-}
-
 export default function LinkPage(props: { user: User | null; userLinks: LinkAndClaims[] }) {
   const { user, userLinks } = props
   const [highlightedSlug, setHighlightedSlug] = useState('')

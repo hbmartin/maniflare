@@ -7,13 +7,13 @@ import styles from './ghost-fibers.module.css'
 // Adapted from React Bits Ghost Fibers by David Haz. See LICENSE.md.
 // https://github.com/DavidHDev/react-bits/tree/14330e6963f6c5ddd773ee2af844d0630c22b958/src/ts-default/Backgrounds/GhostFibers
 
-export type GhostFibersFiberStyle = 'dots' | 'dashes' | 'lines'
+type GhostFibersFiberStyle = 'dots' | 'dashes' | 'lines'
 
-export type GhostFibersGradient = 'depth' | 'along' | 'across'
+type GhostFibersGradient = 'depth' | 'along' | 'across'
 
-export type GhostFibersHoverEffect = 'focus' | 'part' | 'none'
+type GhostFibersHoverEffect = 'focus' | 'part' | 'none'
 
-export interface GhostFibersProps extends HTMLAttributes<HTMLDivElement> {
+interface GhostFibersProps extends HTMLAttributes<HTMLDivElement> {
   glowColor?: string
   lineColor?: string
   secondaryColor?: string

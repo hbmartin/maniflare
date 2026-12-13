@@ -74,11 +74,7 @@ export function GIFModal(props: {
   )
 }
 
-export function GifButton(props: {
-  gif: IGif
-  editor: Editor | null
-  setOpen: (open: boolean) => void
-}) {
+function GifButton(props: { gif: IGif; editor: Editor | null; setOpen: (open: boolean) => void }) {
   const { gif, editor, setOpen } = props
   const imageUrl = gif.images.original.url
   return (

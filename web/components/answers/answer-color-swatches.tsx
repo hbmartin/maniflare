@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { range } from 'lodash'
 
-import { nthColor } from 'web/components/charts/contract/choice'
+import { nthColor } from 'web/components/charts/contract/answer-colors'
 
 // The first colors answers get by default, offered as quick picks. Read when
 // rendering: the palette's module is in an import cycle with this one's

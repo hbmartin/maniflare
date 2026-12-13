@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-export type SpinnerSize = 'sm' | 'md' | 'lg'
+type SpinnerSize = 'sm' | 'md' | 'lg'
 
 function getSizeClass(size: SpinnerSize) {
   switch (size) {

@@ -23,8 +23,8 @@
     "lint:web": "pnpm --dir web run lint",
     "lint:api": "pnpm --dir backend/api run verify:dir",
     "lint:shared": "pnpm --dir backend/shared run verify:dir",
-    "lint:others": "eslint .eslintrc.js .eslintrc.base.js .eslintrc.hook-args.js drizzle.config.ts backend/scheduler worker installer client-common e2e scripts --ext .ts,.tsx,.mts,.mjs,.js --max-warnings 0",
-    "lint": "pnpm run lint:common && pnpm run lint:api && pnpm run lint:shared && pnpm run lint:web && pnpm run lint:others",
+    "lint:others": "eslint .eslintrc.js .eslintrc.base.js .eslintrc.hook-args.js drizzle.config.ts backend/scheduler worker installer client-common e2e scripts --ext .ts,.tsx,.mts,.mjs,.js,.cjs --max-warnings 0",
+    "lint": "pnpm run lint:common && pnpm run lint:api && pnpm run lint:shared && pnpm run lint:web && pnpm run lint:others && pnpm run lint:mechanical",
     "format:check": "oxfmt --check .",
     "format": "oxfmt .",
     "test:common": "vitest run --project common",
@@ -33,7 +33,7 @@
     "test:web": "vitest run --project web",
     "test:scripts": "vitest run --project scripts",
     "test": "vitest run --project common --project backend --project web --project scripts",
-    "verify": "pnpm run build:ci && pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run test",
+    "verify": "pnpm run build:ci && pnpm run typecheck && pnpm run lint && pnpm run lint:typed && pnpm run format:check && pnpm run check:architecture && pnpm run check:dead-code && pnpm run test",
     "prepare": "husky",
     "test:worker": "vitest run --config worker/vitest.config.mts",
     "typecheck:worker": "pnpm run types:worker && tsc -p worker/tsconfig.json && tsc -p worker/test/tsconfig.json",
@@ -45,11 +45,17 @@
     "test:e2e": "playwright test --config e2e/playwright.config.ts",
     "types:installer": "wrangler types --config installer/wrangler.jsonc --env-interface InstallerEnv --strict-vars=false installer/worker-configuration.d.ts",
     "typecheck:installer": "pnpm run types:installer && tsc -p installer/tsconfig.json",
-    "test:installer": "vitest run --config installer/vitest.config.mts"
+    "test:installer": "vitest run --config installer/vitest.config.mts",
+    "check:architecture": "node scripts/check-architecture.mjs",
+    "check:dead-code": "fallow dead-code --fail-on-issues",
+    "lint:mechanical": "node scripts/lint-mechanical.mjs",
+    "lint:typed": "eslint --no-eslintrc --config scripts/eslint-typed.cjs --ignore-pattern \"*.d.ts\" --ignore-pattern \"*.test.ts\" --max-warnings 0 \"worker/*.ts\" \"backend/scheduler/src/**/*.ts\" backend/api/src/coordinator.ts backend/shared/src/coordinator/commands.ts backend/shared/src/coordinator/mutex.ts backend/shared/src/email/consumer.ts backend/shared/src/jobs/run-job.ts",
+    "check:diff-policy": "node scripts/check-diff-policy.mjs"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx,mjs,mts}": [
       "eslint --fix",
+      "node scripts/lint-mechanical.mjs",
       "oxfmt"
     ],
     "*.{json,md,css,scss,yml,yaml}": [
@@ -70,8 +76,10 @@
     "eslint-plugin-lodash": "^7.4.0",
     "eslint-plugin-react-hooks": "5.2.0",
     "eslint-plugin-unused-imports": "4.1.4",
+    "fallow": "3.56.0",
     "husky": "9.1.7",
     "lint-staged": "15.5.2",
+    "lodash": "4.17.21",
     "oxfmt": "0.82.0",
     "tsc-alias": "1.8.2",
     "typescript": "5.5.4",

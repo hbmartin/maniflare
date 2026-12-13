@@ -9,8 +9,8 @@ import { Col } from '../layout/col'
 import { useEffectCheckEquality } from 'web/hooks/use-effect-check-equality'
 import { Spacer } from '../layout/spacer'
 
-export const TEXT_MAX_HEIGHT = 120
-export const NON_TEXT_MAX_HEIGHT = 120
+const TEXT_MAX_HEIGHT = 120
+const NON_TEXT_MAX_HEIGHT = 120
 
 export default function FeedContractCardDescription(props: {
   contract: Contract

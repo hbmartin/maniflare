@@ -294,7 +294,7 @@ function RenderBalanceChanges(props: {
   )
 }
 
-export function ChangeIcon(props: {
+function ChangeIcon(props: {
   slug: string | undefined
   symbol: string | ReactNode
   className: string

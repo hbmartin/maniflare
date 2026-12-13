@@ -36,7 +36,7 @@ export const leaveReview: APIHandler<'leave-review'> = onlyUsersWhoCanPerformAct
       [marketId, auth.uid]
     )
 
-    await pg.query(
+    await pg.none(
       `insert into reviews (market_id, reviewer_id, vendor_id, rating, content)
        values ($1, $2, $3, $4, $5)
        on conflict (market_id, reviewer_id) do update

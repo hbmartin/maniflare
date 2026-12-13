@@ -21,7 +21,7 @@ import {
   PrimaryNotificationLink,
   QuestionOrGroupLink,
 } from './notification-helpers'
-import { MultipleAvatarIcons } from './notification-types'
+import { MultipleAvatarIcons } from 'web/components/notifications/multiple-avatar-icons'
 import { QuestRewardTxn } from 'common/txn'
 import { fromNotificationQuestType, QUEST_DETAILS } from 'common/quest'
 import { QuestsModal } from '../home/quests-or-streak'

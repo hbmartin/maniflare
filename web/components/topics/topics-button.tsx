@@ -1,89 +1,13 @@
 import { User } from 'common/user'
-import { useEffect, useState } from 'react'
+
 import toast from 'react-hot-toast'
-import { Row } from 'web/components/layout/row'
+
 import { goToSignIn } from 'web/lib/auth/client'
 import { track } from 'web/lib/service/analytics'
 import { unfollowTopic } from 'web/lib/api/groups'
-import { Button, SizeType } from '../buttons/button'
+
 import { followTopic } from 'web/lib/api/api'
-import { Group, LiteGroup, TOPIC_IDS_YOU_CANT_FOLLOW } from 'common/group'
-import { BookmarkIcon } from '@heroicons/react/outline'
-
-export function FollowOrUnfolowTopicButton(props: {
-  group: LiteGroup
-  isMember: boolean | undefined
-  user: User | undefined | null
-  size?: SizeType
-  label?: string
-}) {
-  const { group, size, user, label } = props
-
-  // Handle both non-live and live updating isMember state
-  const [isMember, setIsMember] = useState(props.isMember)
-  useEffect(() => {
-    setIsMember(props.isMember)
-  }, [props.isMember])
-
-  const unfollow = user
-    ? () => {
-        track('leave group', { slug: group.slug })
-        unfollowTopic(group.id)
-          .then(() => setIsMember(false))
-          .catch((e) => {
-            console.error(e)
-            toast.error('Failed to unfollow category')
-          })
-      }
-    : () => goToSignIn()
-  const follow = user
-    ? () => {
-        track('join group', { slug: group.slug })
-        followTopic({ groupId: group.id })
-          .then(() => setIsMember(true))
-          .catch((e) => {
-            console.error(e)
-            toast.error('Failed to follow category')
-          })
-      }
-    : () => goToSignIn()
-
-  if (isMember) {
-    return (
-      <Button
-        size={size ?? 'xs'}
-        color="gray-outline"
-        className={'group'}
-        onClick={(e) => {
-          e.preventDefault()
-          unfollow()
-        }}
-      >
-        <Row className="gap-1">
-          <BookmarkIcon className={'group-hover:fill-ink-500 h-5 w-5'} />
-          Unfollow{label ? ` ${label}` : ''}
-        </Row>
-      </Button>
-    )
-  }
-  if (TOPIC_IDS_YOU_CANT_FOLLOW.includes(group.id)) return null
-  return (
-    <Button
-      size={size ?? 'xs'}
-      color="indigo"
-      className={'group'}
-      onClick={(e) => {
-        e.preventDefault()
-        follow()
-      }}
-    >
-      <Row className="gap-1">
-        <BookmarkIcon className={'h-5 w-5 transition-colors group-hover:fill-white'} />
-        Follow{label ? ` ${label}` : ''}
-      </Row>
-    </Button>
-  )
-}
+import { Group } from 'common/group'
 
 // Both resolve true once the change went through. False means it didn't: the
 // request failed (they show the error) or the visitor was sent to sign in.

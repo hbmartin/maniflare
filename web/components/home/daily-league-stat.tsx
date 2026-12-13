@@ -2,7 +2,7 @@ import Link from 'next/link'
 
 import clsx from 'clsx'
 import { DIVISION_NAMES, getLeaguePath } from 'common/leagues'
-import { dailyStatsClass } from 'web/components/home/daily-stats'
+import { dailyStatsClass } from 'web/components/home/daily-stat-style'
 import { useLeagueInfo } from 'web/hooks/use-leagues'
 import { track } from 'web/lib/service/analytics'
 import { Col } from '../layout/col'

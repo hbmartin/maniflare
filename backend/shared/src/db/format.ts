@@ -14,7 +14,7 @@
 // - a named placeholder reads only the object's own properties: `${toString}`
 //   is missing, not Object.prototype.toString
 
-export class SqlFragment {
+class SqlFragment {
   constructor(readonly sql: string) {}
 }
 

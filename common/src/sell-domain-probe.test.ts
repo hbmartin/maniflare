@@ -22,12 +22,9 @@ import { describe, it, expect, afterAll } from 'vitest'
 import { sumBy } from 'lodash'
 import { Answer } from './answer'
 import { Bet, LimitBet } from './bet'
+import { getCpmmLiquidity, getCpmmProbability } from './calculate-cpmm'
 import {
   calculateCpmmMultiSumsToOneSale,
-  getCpmmLiquidity,
-  getCpmmProbability,
-} from './calculate-cpmm'
-import {
   calculateCpmmMultiArbitrageBet,
   calculateCpmmMultiArbitrageSellYesEqually,
   calculateCpmmMultiArbitrageYesBets,

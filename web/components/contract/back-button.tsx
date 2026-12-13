@@ -61,7 +61,7 @@ export function BackButton(props: { className?: string; size?: SizeType }) {
   )
 }
 
-export type HistoryHere = {
+type HistoryHere = {
   /** This page's place among the tab's entries on our origin, if known. */
   index?: number
   /** The URL of the entry before it, when the Navigation API gives it. */

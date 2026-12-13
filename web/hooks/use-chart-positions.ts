@@ -4,7 +4,7 @@ import { getContractBetMetrics } from 'common/calculate'
 import { ChartPosition } from 'common/chart-position'
 import { Contract } from 'common/contract'
 import { useMemo, useState } from 'react'
-import { getAnswerColor } from 'web/components/charts/contract/choice'
+import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import { api } from 'web/lib/api/api'
 
 export const useChartPositions = (

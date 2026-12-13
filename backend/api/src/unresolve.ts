@@ -160,7 +160,7 @@ export const unresolveMain: APIHandler<'unresolve'> = async (props, auth) => {
   }
 }
 
-export const unresolveInTransaction = async (
+const unresolveInTransaction = async (
   tx: SupabaseTransaction,
   contractId: string,
   answerId: string | undefined,
@@ -451,7 +451,7 @@ const undoResolution = async (
   return { answerUpdates, contractWebsocketUpdates, userUpdates }
 }
 
-export function getUndoOldContractPayout(txnData: ContractOldResolutionPayoutTxn) {
+function getUndoOldContractPayout(txnData: ContractOldResolutionPayoutTxn) {
   const { amount, toId, data, fromId, id, token } = txnData
   const { deposit } = data ?? {}
 

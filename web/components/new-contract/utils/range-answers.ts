@@ -56,7 +56,7 @@ const BELOW_PATTERN = /\b(below|under|less|fewer|up to)\b|</i
 const NUMBER_PATTERN = /(^|[^\d.])(-?)(\d[\d,]*(?:\.\d+)?|\.\d+)([kKMB](?![a-zA-Z]))?/g
 const SUFFIXES: Record<string, number> = { k: 1e3, K: 1e3, M: 1e6, B: 1e9 }
 
-export function getNumericMidpoints(answers: string[], max?: number) {
+function getNumericMidpoints(answers: string[], max?: number) {
   const numbers = answers.map(parseNumbers)
   const firsts = numbers.map((n) => n[0] as number | undefined)
   const step = getTypicalStep(numbers, firsts)
@@ -117,7 +117,7 @@ const MAX_YEAR_RANGES = 10
 
 // Reads "2026", "2025 - 2026", "Q1 2026", "Jan 2026", "Jan 5, 2026" or
 // "2026-01-05" as the span of time it names.
-export function parseDatePeriod(text: string): Period | undefined {
+function parseDatePeriod(text: string): Period | undefined {
   const t = text.trim()
   let m: RegExpExecArray | null
 
@@ -146,7 +146,7 @@ export function parseDatePeriod(text: string): Period | undefined {
   return undefined
 }
 
-export function getDateMidpoints(answers: string[]) {
+function getDateMidpoints(answers: string[]) {
   const parsed = answers.map((answer) => {
     const text = answer.trim()
     return {

@@ -69,7 +69,7 @@ const proseClass = (size: 'sm' | 'md' | 'lg') =>
     'break-anywhere'
   )
 
-export const getEditorLocalStorageKey = (key: string) => `text ${key}`
+const getEditorLocalStorageKey = (key: string) => `text ${key}`
 
 export function useTextEditor(props: {
   placeholder?: string

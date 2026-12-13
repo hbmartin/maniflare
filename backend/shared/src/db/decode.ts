@@ -2,7 +2,7 @@ import { getTableColumns, is } from 'drizzle-orm'
 import { SQLiteTable } from 'drizzle-orm/sqlite-core'
 
 import * as schema from 'common/db/schema'
-import { Db, type D1Like, type DbOptions, type Row } from './client'
+import { Db, type D1Like, type DbOptions, type D1Row } from './client'
 
 // D1 returns JSON columns as text and booleans as 0/1. Postgres returned
 // parsed objects and true/false, and the ported code expects that, so rows
@@ -29,7 +29,7 @@ for (const table of Object.values(schema)) {
   }
 }
 
-export function decodeRow(row: Row): Row {
+export function decodeRow(row: D1Row): D1Row {
   for (const key in row) {
     const value = row[key]
     if (typeof value === 'string' && jsonColumns[key]) {

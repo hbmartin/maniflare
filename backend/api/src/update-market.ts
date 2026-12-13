@@ -183,7 +183,7 @@ export const updateMarket: APIHandler<'market/:contractId/update'> = onlyUsersWh
 )
 
 // Note: the contract data passed, which should not be the new data, is saved to the contract_edits table
-export const updateMarketContinuation = async (
+const updateMarketContinuation = async (
   contract: Contract,
   userId: string,
   visibility: string | undefined,

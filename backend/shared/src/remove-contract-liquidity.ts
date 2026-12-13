@@ -357,7 +357,7 @@ export const readLiquidityWithdrawalPlan = async (
 // bounds every amount a provider can be credited
 // (liquiditySettlementRoundsExactly). Read in the write coordinator, so no
 // bet moves them before the caller commits.
-export const getProvidersLargestPosition = async (
+const getProvidersLargestPosition = async (
   tx: SupabaseTransaction,
   contractId: string,
   userIds: string[]

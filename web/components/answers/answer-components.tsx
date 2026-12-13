@@ -1,4 +1,3 @@
-import { ChatIcon } from '@heroicons/react/outline'
 import { SparklesIcon } from '@heroicons/react/solid'
 import { animated } from '@react-spring/web'
 import clsx from 'clsx'
@@ -6,11 +5,11 @@ import { Answer } from 'common/answer'
 import { getAnswerProbability } from 'common/calculate'
 import { CPMMMultiContract, MultiContract, resolution, tradingAllowed } from 'common/contract'
 import { getVersusAnswers } from 'common/versus'
-import { TRADE_TERM } from 'common/envs/constants'
+
 import { User } from 'common/user'
 import { formatPercent } from 'common/util/format'
 import { HOUR_MS } from 'common/util/time'
-import { capitalize } from 'lodash'
+
 import { ReactNode, useEffect, useState } from 'react'
 import { useAnimatedNumber } from 'web/hooks/use-animated-number'
 import { useUser } from 'web/hooks/use-user'
@@ -22,7 +21,7 @@ import { SellSharesModal } from '../bet/sell-row'
 import { TradeDialog } from '../bet/trade-ticket'
 import { Button } from '../buttons/button'
 import { Col } from '../layout/col'
-import { Modal, MODAL_CLASS, SCROLLABLE_MODAL_CLASS } from '../layout/modal'
+
 import { Row } from '../layout/row'
 import {
   BinaryOutcomeLabel,
@@ -35,11 +34,11 @@ import { UserHovercard } from '../user/user-hovercard'
 import { Avatar, EmptyAvatar } from '../widgets/avatar'
 import { Linkify } from '../widgets/linkify'
 import { Tooltip } from '../widgets/tooltip'
-import { AnswerCpmmBetPanel } from './answer-bet-panel'
+
 import { useSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
 import { ContractMetric } from 'common/contract-metric'
 import { floatingEqual } from 'common/util/math'
-import { getAnswerColor } from '../charts/contract/choice'
+import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 
 export const AnswerBar = (props: {
   color: string // 6 digit hex
@@ -159,43 +158,6 @@ export const CreatorAndAnswerLabel = (props: {
     </Tooltip>
   )
 }
-export const AnswerLabel = (props: {
-  text: string
-  className?: string
-  truncate?: 'short' | 'long' | 'none' //  | medium (30)
-}) => {
-  const { text, truncate = 'none', className } = props
-
-  const ELLIPSES_LENGTH = 3
-  const maxLength = { short: 20, long: 75, none: undefined }[truncate]
-  const truncated =
-    maxLength && text.length > maxLength + ELLIPSES_LENGTH ? text.slice(0, maxLength) + '...' : text
-
-  const answerTextTooltip = truncated === text ? false : text
-
-  return (
-    <Tooltip text={answerTextTooltip}>
-      <Linkify text={truncated} className={clsx('[&_a]:text-primary-800', className)} />
-    </Tooltip>
-  )
-}
-
-export const AddComment = (props: { onClick: () => void }) => {
-  const { onClick } = props
-  return (
-    <Button
-      onClick={(e) => {
-        e.stopPropagation()
-        onClick()
-      }}
-      color="gray-outline"
-      size={'2xs'}
-    >
-      <ChatIcon className="mr-1 h-5 w-5" />
-      Comment
-    </Button>
-  )
-}
 
 // The answer buttons open a trade ticket in place. With nobody signed in, the
 // press opens sign-in.
@@ -216,47 +178,6 @@ export const onAnswerBetPress = (
   // Only once auth has settled on nobody: sign-in must not open at an account
   // that is still loading.
   if (user === null) goToSignIn()
-}
-
-export const MultiBettor = (props: {
-  answer: Answer
-  contract: CPMMMultiContract
-  buttonClassName?: string
-}) => {
-  const { answer, contract, buttonClassName } = props
-  const user = useUser()
-  const [outcome, setOutcome] = useState<'YES' | 'NO' | undefined>(undefined)
-
-  return (
-    <>
-      <Modal
-        open={outcome != undefined}
-        setOpen={(open) => setOutcome(open ? 'YES' : undefined)}
-        className={clsx(MODAL_CLASS, SCROLLABLE_MODAL_CLASS)}
-      >
-        <AnswerCpmmBetPanel
-          answer={answer}
-          contract={contract}
-          outcome={outcome}
-          closePanel={() => setOutcome(undefined)}
-          alwaysShowOutcomeSwitcher
-        />
-      </Modal>
-
-      <Button
-        size="2xs"
-        color="indigo-outline"
-        className={clsx('bg-primary-50', buttonClassName)}
-        onClick={(e) => {
-          e.stopPropagation()
-          onAnswerBetPress(contract, answer, 'YES', user)
-          setOutcome('YES')
-        }}
-      >
-        {capitalize(TRADE_TERM)}
-      </Button>
-    </>
-  )
 }
 const YesNoBetButtons = (props: {
   answer: Answer
@@ -326,7 +247,7 @@ const YesNoBetButtons = (props: {
   )
 }
 
-export const MultiSeller = (props: {
+const MultiSeller = (props: {
   answer: Answer
   contract: MultiContract
   metric: ContractMetric
@@ -365,7 +286,7 @@ export const MultiSeller = (props: {
   )
 }
 
-export const BinaryMultiSellRow = (props: { contract: CPMMMultiContract; answer: Answer }) => {
+const BinaryMultiSellRow = (props: { contract: CPMMMultiContract; answer: Answer }) => {
   const { contract, answer } = props
   const user = useUser()
   const metric = useSavedContractMetrics(contract, answer.id)

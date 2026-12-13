@@ -6,5 +6,3 @@ export type LinkPreview = {
   description?: string
   siteName?: string
 }
-
-export type LinkPreviews = { [url: string]: LinkPreview }

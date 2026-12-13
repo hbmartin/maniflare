@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 
 import { Contract } from 'common/contract'
-import { formatMoneyNumberUSLocale, formatPercent } from 'common/util/format'
+import { formatMoneyNumberUSLocale } from 'common/util/format'
 import { getShareUrl } from 'common/util/share'
 import { trackCallback } from 'web/lib/service/analytics'
 import { buttonClass } from './button'
@@ -26,19 +26,6 @@ export function TweetButton(props: { tweetText: string; className?: string }) {
 
 function getTweetHref(tweetText: string) {
   return `https://twitter.com/intent/tweet?text=${encodeURIComponent(tweetText ?? '')}`
-}
-
-export const getPositionTweet = (
-  position: number,
-  invested: number,
-  contract: Contract,
-  username: string
-) => {
-  const p = invested / Math.abs(position)
-  const prob = formatPercent(position > 0 ? p : 1 - p)
-  const side = position > 0 ? 'greater' : 'less'
-
-  return `I'm predicting there's a ${side} than ${prob} chance. ${getShareUrl(contract, username)}`
 }
 
 export const getWinningTweet = (profit: number, contract: Contract, username: string) => {

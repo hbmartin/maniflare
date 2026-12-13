@@ -14,11 +14,7 @@ export const leagueActivity: APIHandler<'league-activity'> = async (props) => {
   return await getLeagueActivity(pg, season, cohort)
 }
 
-export const getLeagueActivity = async (
-  pg: SupabaseDirectClient,
-  season: number,
-  cohort: string
-) => {
+const getLeagueActivity = async (pg: SupabaseDirectClient, season: number, cohort: string) => {
   const userIds = await pg.map(
     `select user_id from leagues
     where season = $1 and cohort = $2

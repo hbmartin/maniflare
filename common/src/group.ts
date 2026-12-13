@@ -1,13 +1,12 @@
 import { JSONContent } from '@tiptap/core'
 import { z, ZodRawShape } from 'zod'
 import { richTextSchema, coerceBoolean } from './api/zod-types'
-import { pick } from 'lodash'
 
 // Topics that mark a Market rather than group it: adding one changes the
 // Market (unranked, or unsubsidized), and nobody follows them.
 export const UNRANKED_GROUP_ID = 'f141b8ca-eac3-4400-962a-72973b3ceb62'
 export const UNSUBSIDIZED_GROUP_ID = 'f08f4130-3410-4030-9bf5-f675e5035e9c'
-export const PROD_MANIFOLD_LOVE_GROUP_ID = '2e9a87df-94e3-458c-bc5f-81e891b13101'
+const PROD_MANIFOLD_LOVE_GROUP_ID = '2e9a87df-94e3-458c-bc5f-81e891b13101'
 
 export const TOPIC_IDS_YOU_CANT_FOLLOW = [
   UNRANKED_GROUP_ID,
@@ -64,20 +63,8 @@ export function groupPath(groupSlug: string) {
   return `/topic/${groupSlug}`
 }
 
-export function toLiteGroup(group: Group): LiteGroup {
-  return pick(group, [
-    'id',
-    'slug',
-    'name',
-    'importanceScore',
-    'privacyStatus',
-    'totalMembers',
-  ] as const)
-}
-
 // note: changing these breaks old urls. if you do, make sure to update omnisearch and opensearch.xml
 export const TOPIC_KEY = 'topic'
-export const DEFAULT_TOPIC = ''
 export type GroupRole = 'admin' | 'moderator' | 'member'
 
 export const SearchGroupParams = (shape: ZodRawShape) => z.object(shape).strict()

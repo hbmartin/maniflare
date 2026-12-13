@@ -5,7 +5,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/solid'
 import { range } from 'lodash'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { buttonClass } from 'web/components/buttons/button'
-export const PAGE_ELLIPSES = '...'
+const PAGE_ELLIPSES = '...'
 
 export function PaginationNextPrev(props: {
   className?: string
@@ -87,7 +87,7 @@ export function Pagination(props: {
   )
 }
 
-export function PaginationArrow(props: {
+function PaginationArrow(props: {
   onClick: (e?: React.MouseEvent) => void
   disabled: boolean
   nextOrPrev: 'next' | 'prev'
@@ -112,7 +112,7 @@ export function PaginationArrow(props: {
   )
 }
 
-export function PageNumbers(props: {
+function PageNumbers(props: {
   pageNumber: PageNumbers
   setPage: (page: number) => void
   page: number

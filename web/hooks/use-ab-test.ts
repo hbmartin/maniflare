@@ -6,7 +6,7 @@ import { getSignedInUserId } from 'web/lib/auth/signed-in-user'
 
 const AB_TEST_CACHE: Record<string, boolean> = {}
 
-export type ABTestAssignment<T extends string> = {
+type ABTestAssignment<T extends string> = {
   assignmentId: string
   assignmentUnit: 'user' | 'device'
   variant: T
@@ -75,9 +75,3 @@ export const useABTestAssignment = <T extends string>(
   }
   return assignment.assignmentUnit === 'device' ? assignment : undefined
 }
-
-export const useABTest = <T extends string>(
-  testName: string,
-  variants: readonly T[],
-  options?: ABTestOptions<T>
-) => useABTestAssignment(testName, variants, options)?.variant

@@ -25,32 +25,6 @@ export async function getActiveUserBans(
   )
 }
 
-export const onlyUnbannedUsers = <N extends APIPath>(f: APIHandler<N>) => {
-  return async (props: any, auth: any, req: any) => {
-    const pg = createSupabaseDirectClient()
-    const results = await pg.multi(
-      `select * from users where id = $1;
-       select * from user_bans where user_id = $1 and ended_at is null and (end_time is null or end_time > ${NOW_MS});`,
-      [auth.uid]
-    )
-    const user = results[0][0] ? convertUser(results[0][0]) : null
-    const activeBans = results[1] as UserBan[]
-
-    if (!user) {
-      throw new APIError(404, 'User not found')
-    }
-    if (user.userDeleted) {
-      throw new APIError(403, 'Your account has been deleted')
-    }
-
-    if (activeBans.length > 0) {
-      throw new APIError(403, 'You are banned from posting')
-    }
-
-    return f(props, auth, req)
-  }
-}
-
 // Map action names to human-readable descriptions for error messages
 const getActionDisplayName = (action: string): string => {
   const actionNames: Record<string, string> = {

@@ -24,10 +24,10 @@ import { Row } from '../layout/row'
 import { Avatar } from '../widgets/avatar'
 import { TextEditor, useTextEditor } from '../widgets/editor'
 import { LoadingIndicator } from '../widgets/loading-indicator'
-import { ReplyToUserInfo } from './comment'
-import { ReplyToBetRow } from './comment-header'
+import type { ReplyToUserInfo } from './comment'
+import { ReplyToBetRow } from 'web/components/comments/reply-to-bet-row'
 
-export function CommentInput(props: {
+function CommentInput(props: {
   replyToUserInfo?: ReplyToUserInfo
   // Reply to another comment
   parentCommentId?: string
@@ -155,7 +155,7 @@ const emojiMenuActive = (view: { state: any }) => {
   return active
 }
 
-export type CommentType = 'comment'
+type CommentType = 'comment'
 export function CommentInputTextArea(props: {
   user: User | undefined | null
   replyTo?: { id: string; username: string }

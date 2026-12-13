@@ -5,14 +5,13 @@ import { ReactNode, useEffect, useState } from 'react'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import {
-  FILTER_KEY,
   LoadingContractResults,
   NoMoreResults,
-  QUERY_KEY,
   SearchErrorNotice,
   useSearchQueryState,
   useSearchResults,
 } from 'web/components/search'
+import { FILTER_KEY, QUERY_KEY } from 'web/components/search/search-filters'
 import { Tooltip } from 'web/components/widgets/tooltip'
 import { useUser } from 'web/hooks/use-user'
 import { CreateQuestionButton } from '../buttons/create-question-button'
@@ -169,7 +168,7 @@ export function UserContractsList(props: {
   )
 }
 
-export const MarketStats = (props: { title: string; total: string; subTitle?: ReactNode }) => {
+const MarketStats = (props: { title: string; total: string; subTitle?: ReactNode }) => {
   const { title, total, subTitle } = props
   return (
     <Col className="select-none">

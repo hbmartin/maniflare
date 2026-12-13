@@ -89,7 +89,7 @@ export const creategroup: APIHandler<'creategroup'> = async (props, auth) => {
 }
 
 // we still need to do this because groups with different names may slugify the same
-export const getSlug = async (name: string) => {
+const getSlug = async (name: string) => {
   const proposedSlug = slugify(name)
   const exists = await groupExists(proposedSlug)
 

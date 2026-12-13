@@ -211,13 +211,3 @@ export async function sendUnseenMarketMovementNotifications(
       leaseOwner: runId,
     })
 }
-
-export function truncateText(text: string | undefined, slice: number) {
-  if (!text) {
-    return text
-  }
-  if (text.length <= slice + 3) {
-    return text
-  }
-  return text.slice(0, slice) + '...'
-}

@@ -1,9 +1,9 @@
 import { Bet } from 'common/bet'
-import { getInitialAnswerProbability, getInitialProbability } from 'common/calculate'
+import { getInitialAnswerProbability } from 'common/calculate'
 import { binAvg, maxMinBin, pointsToBase64, serializeMultiPoints } from 'common/chart'
 import { Contract, ContractParams, isMultiCpmm, MultiContract } from 'common/contract'
 import { ContractComment } from 'common/comment'
-import { buildArray } from 'common/util/array'
+
 import { removeUndefinedProps } from 'common/util/object'
 import { groupBy, mapValues, omit, orderBy, sortBy } from 'lodash'
 import { ANSWERS_TO_HIDE_GRAPH, getDefaultSort, getSortedAnswers, sortAnswers } from './answer'
@@ -189,17 +189,6 @@ async function getTopContractMetrics(api: ApiCaller, contractId: string, limit: 
     bottom: limit,
   })
   return orderBy(metrics, (m) => m.profit, 'desc').slice(0, limit)
-}
-
-export const getSingleBetPoints = (betPoints: { x: number; y: number }[], contract: Contract) => {
-  const points = buildArray<{ x: number; y: number }>(
-    contract.mechanism === 'cpmm-1' && {
-      x: contract.createdTime,
-      y: getInitialProbability(contract),
-    },
-    maxMinBin(betPoints, 500)
-  )
-  return points.map((p) => [p.x, p.y] as const)
 }
 
 export const getMultiBetPoints = (

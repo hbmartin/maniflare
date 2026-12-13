@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { IconButton } from '../buttons/button'
 import { Row } from '../layout/row'
 
-export function Banner(props: {
+function Banner(props: {
   setShowBanner?: (show: boolean) => void
   className?: string
   children: React.ReactNode

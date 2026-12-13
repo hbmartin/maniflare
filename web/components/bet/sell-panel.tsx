@@ -1,16 +1,10 @@
 import { useUnfilledBetsAndBalanceByUserId } from 'client-common/hooks/use-bets'
 import clsx from 'clsx'
-import { Answer } from 'common/answer'
+
 import { APIError } from 'common/api/utils'
 import { LimitBet } from 'common/bet'
 import { getCpmmProbability } from 'common/calculate-cpmm'
-import {
-  CPMMContract,
-  CPMMMultiContract,
-  CPMMNumericContract,
-  isMultiCpmm,
-  MultiContract,
-} from 'common/contract'
+import { CPMMContract, isMultiCpmm, MultiContract } from 'common/contract'
 import { ContractMetric } from 'common/contract-metric'
 import { TRADE_TERM } from 'common/envs/constants'
 import { Fees, getFeeTotal } from 'common/fees'
@@ -332,67 +326,4 @@ export function SellPanel(props: {
       )}
     </>
   )
-}
-
-export function MultiSellerPosition(props: { metric: ContractMetric }) {
-  const { metric } = props
-  const { totalShares } = metric
-  const yesWinnings = totalShares.YES ?? 0
-  const noWinnings = totalShares.NO ?? 0
-  const position = yesWinnings - noWinnings
-
-  if (position > 1e-7) {
-    return <>YES</>
-  }
-  return <>NO</>
-}
-
-export function MultiSellerProfit(props: {
-  contract: CPMMMultiContract | CPMMNumericContract
-  metric: ContractMetric
-  answer: Answer
-}) {
-  const { contract, metric, answer } = props
-  const { id: answerId } = answer
-  const { outcomeType } = contract
-  const isMultiSumsToOne =
-    (outcomeType === 'MULTIPLE_CHOICE' && contract.shouldAnswersSumToOne) ||
-    outcomeType === 'NUMBER'
-  const sharesSum = metric.totalShares[metric.maxSharesOutcome ?? 'YES'] ?? 0
-  const sharesOutcome = (metric.maxSharesOutcome ?? 'YES') as 'YES' | 'NO'
-
-  const { unfilledBets: allUnfilledBets, balanceByUserId } = useUnfilledBetsAndBalanceByUserId(
-    contract.id,
-    (params) => api('bets', params),
-    (params) => api('users/by-id/balance', params),
-    useIsPageVisible
-  )
-
-  const unfilledBets = allUnfilledBets.filter((b) => b.answerId === answerId)
-
-  let saleValue: number
-
-  if (isMultiSumsToOne) {
-    ;({ saleValue } = getSaleResultMultiSumsToOne(
-      contract,
-      answerId,
-      Math.abs(sharesSum),
-      sharesOutcome,
-      unfilledBets,
-      balanceByUserId
-    ))
-  } else {
-    ;({ saleValue } = getSaleResult(
-      contract,
-      Math.abs(sharesSum),
-      sharesOutcome,
-      unfilledBets,
-      balanceByUserId,
-      answer
-    ))
-  }
-
-  const invested = metric.invested
-
-  return <MoneyDisplay amount={saleValue - invested} />
 }

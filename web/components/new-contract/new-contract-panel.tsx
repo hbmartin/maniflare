@@ -73,8 +73,6 @@ const MAX_DESCRIPTION_LENGTH = 16000
 import { NewQuestionParams } from './contract-types'
 export type { NewQuestionParams } from './contract-types'
 
-export type CreateContractStateType = 'choosing contract' | 'filling contract params'
-
 export function NewContractPanel(props: { creator: User; params?: NewQuestionParams }) {
   const { creator, params } = props
 

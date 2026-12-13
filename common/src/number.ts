@@ -12,7 +12,7 @@ export const getMultiNumericAnswerMidpoints = (contract: CPMMNumericContract) =>
 export const getPrecision = (min: number, max: number, buckets: number) =>
   Math.abs(max - min) / buckets
 
-export const getDecimalPlaces = (min: number, max: number, buckets: number) =>
+const getDecimalPlaces = (min: number, max: number, buckets: number) =>
   getPrecision(min, max, buckets) % 1 === 0 ? 0 : 2
 
 export const getMultiNumericAnswerBucketRanges = (min: number, max: number, precision: number) => {

@@ -1,7 +1,7 @@
 const dashboard = 'https://dash.cloudflare.com'
 const api = 'https://api.cloudflare.com/client/v4'
 
-export const oauthScopes = 'zone.read email-sending.write'
+const oauthScopes = 'zone.read email-sending.write'
 
 export type Zone = {
   id: string

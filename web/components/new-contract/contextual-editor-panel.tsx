@@ -53,7 +53,7 @@ export type FormState = {
   linkRelation?: MarketLinkRelation
 }
 
-export type ValidationErrors = {
+type ValidationErrors = {
   [key: string]: string
 }
 

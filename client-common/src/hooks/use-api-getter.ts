@@ -105,13 +105,14 @@ export const useAPIGetterWithCall = <P extends APIPath>(
     }
   })
 
+  const invalidate = useEvent(() => {
+    generation.current++
+    setLoading(false)
+  })
   useEffect(() => {
     getAndSetData()
-    return () => {
-      generation.current++
-      setLoading(false)
-    }
-  }, [propsStringToTriggerRefresh, enabled])
+    return invalidate
+  }, [propsStringToTriggerRefresh, enabled, getAndSetData, invalidate])
 
   // Stable, so callers can list it in effect and callback dependencies.
   const refresh = useEvent(async () => {

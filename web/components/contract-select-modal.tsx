@@ -5,7 +5,8 @@ import { useState } from 'react'
 import { usePrivateUser } from 'web/hooks/use-user'
 import { Button } from './buttons/button'
 import { Row } from './layout/row'
-import { SearchAdditionalFilter, Search } from 'web/components/search'
+import { Search } from 'web/components/search'
+import { SearchAdditionalFilter } from 'web/components/search/search-filters'
 import { Col } from './layout/col'
 
 export function SelectMarkets(props: {

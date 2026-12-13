@@ -8,14 +8,9 @@ import { useUser } from 'web/hooks/use-user'
 import { useGroupFromSlug, useGroupRoleInfo } from 'web/hooks/use-groups'
 import { Button } from 'web/components/buttons/button'
 import { useState } from 'react'
-import { getAddContractToGroupPermission } from 'web/components/topics/topic-options'
+import { getAddContractToGroupPermission } from 'web/components/topics/add-contract-permission'
 import { User } from 'common/user'
-import { ModActionBadge } from 'web/components/moderation/mod-action'
-
-export type AddContractToGroupPermissionType =
-  | 'new' // user can add a new contract
-  | 'any' // user can add a new or existing contract
-  | 'none' // user cannot add any contract
+import { ModActionBadge } from 'web/components/moderation/mod-action' // user cannot add any contract
 
 export function AddContractToGroupModal(props: {
   group: Group

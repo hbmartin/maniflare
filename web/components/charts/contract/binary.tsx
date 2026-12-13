@@ -17,14 +17,13 @@ import { ChartAnnotations } from '../chart-annotations'
 import { ChartPositionsCarousel } from '../chart-positions'
 import { SingleValueHistoryChart, SingleValueStackedHistoryChart } from '../generic-charts'
 import { formatPct, getEndDate, getRightmostVisibleDate, PointerMode, ZoomParams } from '../helpers'
-import { getAnswerColor } from './choice'
+import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import {
   MultiBinaryChartTooltip,
   SingleContractChartTooltip,
   SingleContractPoint,
 } from './single-value'
-
-export const GRAPH_Y_DIVISOR = 20
+import { GRAPH_Y_DIVISOR } from 'web/components/charts/contract/chart-constants'
 
 const getVisibleYRange = (params: {
   data: SingleContractPoint[]
@@ -52,7 +51,7 @@ const getVisibleYRange = (params: {
   return [minYValue, maxYValue]
 }
 
-export const BinaryContractChart = (props: {
+const BinaryContractChart = (props: {
   contract: BinaryContract
   betPoints: SingleContractPoint[]
   width: number

@@ -6,7 +6,7 @@ import { formatWithToken } from 'common/util/format'
 import Link from 'next/link'
 import { useIsClient } from 'web/hooks/use-is-client'
 import { track } from 'web/lib/service/analytics'
-import { ContractStatusLabel } from './contracts-table'
+import { ContractStatusLabel } from 'web/components/contract/contract-status-label'
 import { getTextColor } from './text-color'
 import { LogoIcon } from '../icons/logo-icon'
 

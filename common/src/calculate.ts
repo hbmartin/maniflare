@@ -1,4 +1,4 @@
-import { computeInvestmentValueCustomProb, MarginalBet } from 'common/calculate-metrics'
+import type { MarginalBet } from 'common/calculate-metrics'
 import { ContractMetric } from 'common/contract-metric'
 import { DAY_MS } from 'common/util/time'
 import {
@@ -15,17 +15,13 @@ import {
 } from 'lodash'
 import { Answer, answerP } from './answer'
 import { Bet } from './bet'
-import {
-  calculateCpmmPurchase,
-  getCpmmOutcomeProbabilityAfterBet,
-  getCpmmProbability,
-} from './calculate-cpmm'
+import { getCpmmProbability } from './calculate-cpmm'
 import { calculateFixedPayout, calculateFixedPayoutMulti } from './calculate-fixed-payouts'
-import {
+import { isMultiCpmm } from './cpmm-market'
+import type {
   BinaryContract,
   Contract,
   CPMMContract,
-  isMultiCpmm,
   MarketContract,
   MultiContract,
   PseudoNumericContract,
@@ -49,21 +45,6 @@ export function getInitialProbability(
   if (contract.initialProbability) return contract.initialProbability
 
   return getCpmmProbability(contract.pool, contract.p)
-}
-
-export function getOutcomeProbability(contract: Contract, outcome: string) {
-  const { mechanism } = contract
-  switch (mechanism) {
-    case 'cpmm-1':
-      return outcome === 'YES'
-        ? getCpmmProbability(contract.pool, contract.p)
-        : 1 - getCpmmProbability(contract.pool, contract.p)
-    case 'cpmm-multi-2':
-    case 'cpmm-multi-1':
-      return 0
-    default:
-      throw new Error('getOutcomeProbability not implemented')
-  }
 }
 
 export function getAnswerProbability(contract: MultiContract, answerId: string) {
@@ -108,46 +89,12 @@ export function getInitialAnswerProbability(contract: MultiContract, answer: Ans
   }
 }
 
-export function getOutcomeProbabilityAfterBet(contract: Contract, outcome: string, bet: number) {
-  const { mechanism } = contract
-  switch (mechanism) {
-    case 'cpmm-1':
-      return getCpmmOutcomeProbabilityAfterBet(contract, outcome, bet)
-    case 'cpmm-multi-2':
-    case 'cpmm-multi-1':
-      return 0
-    default:
-      throw new Error('getOutcomeProbabilityAfterBet not implemented')
-  }
-}
-
-export function calculateSharesBought(contract: Contract, outcome: string, amount: number) {
-  const { mechanism } = contract
-  switch (mechanism) {
-    case 'cpmm-1':
-      return calculateCpmmPurchase(contract, amount, outcome).shares
-    default:
-      throw new Error('calculateSharesBought not implemented')
-  }
-}
-
-export function calculatePayout(contract: Contract, bet: Bet, outcome: string) {
+function calculatePayout(contract: Contract, bet: Bet, outcome: string) {
   const { mechanism } = contract
   return mechanism === 'cpmm-1'
     ? calculateFixedPayout(contract, bet, outcome)
     : isMultiCpmm(contract)
       ? calculateFixedPayoutMulti(contract, bet, outcome)
-      : (bet?.amount ?? 0)
-}
-
-export function resolvedPayout(contract: Contract, bet: Bet) {
-  const { resolution, mechanism } = contract
-  if (!resolution) throw new Error('Contract not resolved')
-
-  return mechanism === 'cpmm-1'
-    ? calculateFixedPayout(contract, bet, resolution)
-    : isMultiCpmm(contract)
-      ? calculateFixedPayoutMulti(contract, bet, resolution)
       : (bet?.amount ?? 0)
 }
 
@@ -194,12 +141,6 @@ export function calculateTotalSpentAndShares(
   }
 
   return { totalSpent, totalShares }
-}
-
-export function getSimpleCpmmInvested(yourBets: Bet[]) {
-  const total = sumBy(yourBets, (b) => b.amount)
-  if (total < 0) return 0
-  return total
 }
 
 export function getInvested(contract: Contract, yourBets: Bet[]) {
@@ -272,7 +213,7 @@ export function getProfitMetrics(contract: Contract, yourBets: Bet[]) {
   return getCpmmOrDpmProfit(contract, yourBets)
 }
 
-export function getCpmmShares(yourBets: Bet[]) {
+function getCpmmShares(yourBets: Bet[]) {
   const totalShares: { [outcome: string]: number } = {}
   for (const bet of yourBets) {
     const { shares, outcome } = bet
@@ -293,7 +234,7 @@ export function getCpmmShares(yourBets: Bet[]) {
   }
 }
 
-export function getCpmmMultiShares(yourBets: Bet[]) {
+function getCpmmMultiShares(yourBets: Bet[]) {
   const betsByAnswerId = groupBy(yourBets, 'answerId')
   const sharesByAnswerId = mapValues(betsByAnswerId, (bets) => getCpmmShares(bets))
 
@@ -455,4 +396,17 @@ export function getContractBetNullMetrics() {
     hasNoShares: false,
     maxSharesOutcome: null,
   } as ContractMetric
+}
+
+const computeInvestmentValueCustomProb = (bets: Bet[], contract: Contract, p: number) => {
+  return sumBy(bets, (bet) => {
+    if (!contract) return 0
+    const { outcome, shares } = bet
+
+    const betP = outcome === 'YES' ? p : 1 - p
+
+    const value = betP * shares
+    if (isNaN(value)) return 0
+    return value
+  })
 }

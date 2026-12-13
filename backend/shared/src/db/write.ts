@@ -14,7 +14,7 @@ type Values = Record<string, unknown>
 const bytes = (s: string) => Buffer.byteLength(s, 'utf8')
 
 /** Groups `items` so each group, joined with `sep` and wrapped in `fixedBytes`, fits a statement. */
-export function chunkBySize<T>(
+function chunkBySize<T>(
   items: T[],
   render: (item: T) => string,
   fixedBytes: number,
@@ -42,7 +42,7 @@ export function chunkBySize<T>(
 }
 
 /** `head + rows + tail` statements, each under the byte limit. */
-export function chunkStatements(head: string, rows: string[], sep: string, tail = '') {
+function chunkStatements(head: string, rows: string[], sep: string, tail = '') {
   return chunkBySize(rows, (r) => r, bytes(head) + bytes(tail), sep).map(
     (g) => head + g.parts.join(sep) + tail
   )
@@ -226,7 +226,7 @@ const pathOf = (key: string) => {
 }
 
 /** `expr` with the update applied: a shallow merge, like Postgres's `data || patch`. */
-export function patchDataExpr(expr: string, update: Values) {
+function patchDataExpr(expr: string, update: Values) {
   const plain: [string, unknown][] = []
   const ops: [string, FieldOp][] = []
   for (const [key, value] of Object.entries(update)) {

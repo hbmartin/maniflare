@@ -23,14 +23,14 @@ export const NEXT_MARKET_PROMPT_DISMISS_EVENT = 'next market prompt dismiss'
 // counts at each filtering step, so the empty rate is measurable.
 export const NEXT_MARKET_PROMPT_EMPTY_EVENT = 'next market prompt empty'
 
-export const NEXT_MARKET_PROMPT_COUNT = 1
-export const NEXT_MARKET_PROMPT_MIN_PROB = 0.05
-export const NEXT_MARKET_PROMPT_MAX_PROB = 0.95
+const NEXT_MARKET_PROMPT_COUNT = 1
+const NEXT_MARKET_PROMPT_MIN_PROB = 0.05
+const NEXT_MARKET_PROMPT_MAX_PROB = 0.95
 
 // Bet panels that live on the market page itself. Bets from Browse rows,
 // feed cards and comments already leave the user on a list, so they do not
 // trigger the prompt; neither do bets placed from the prompt's own dialog.
-export const NEXT_MARKET_PROMPT_LOCATIONS: readonly string[] = ['bet panel', 'contract page answer']
+const NEXT_MARKET_PROMPT_LOCATIONS: readonly string[] = ['bet panel', 'contract page answer']
 export const isNextMarketPromptLocation = (location: string | undefined) =>
   !!location && NEXT_MARKET_PROMPT_LOCATIONS.includes(location)
 

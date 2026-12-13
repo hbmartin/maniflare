@@ -1,6 +1,6 @@
 import { log, getUsers } from 'shared/utils'
 import { Bet, LimitBet } from 'common/bet'
-import { Contract, isMultiCpmm } from 'common/contract'
+import { Contract } from 'common/contract'
 import { User } from 'common/user'
 import { groupBy, sortBy, sumBy } from 'lodash'
 import { filterDefined } from 'common/util/array'
@@ -15,14 +15,10 @@ import { addToLeagueIfNotInOne } from 'shared/generate-leagues'
 import { getCommentSafe } from 'shared/supabase/contract-comments'
 import { getBetsRepliedToComment } from 'shared/supabase/bets'
 import { updateData } from 'shared/supabase/utils'
-import {
-  MAX_TRADERS_FOR_BIG_BONUS,
-  SMALL_UNIQUE_BETTOR_LIQUIDITY,
-  UNIQUE_BETTOR_LIQUIDITY,
-} from 'common/economy'
+
 import { UniqueBettorBonusTxn } from 'common/txn'
 import { Answer } from 'common/answer'
-import { addHouseSubsidy, addHouseSubsidyToAnswer } from 'shared/helpers/add-house-subsidy'
+
 import {
   broadcastNewBets,
   broadcastOrders,
@@ -34,7 +30,7 @@ import {
 import { followContractInternal } from 'api/follow-contract'
 import { getContractMetrics } from 'shared/helpers/user-contract-metrics'
 import { removeUndefinedProps } from 'common/util/object'
-import { executeBetResults } from './place-bet'
+import type { executeBetResults } from './place-bet'
 import { broadcastUserUpdates } from 'shared/supabase/users'
 
 type ExecuteNewBetResult = Omit<
@@ -203,7 +199,7 @@ const handleBetReplyToComment = async (
   await createBetReplyToCommentNotification(comment.userId, contract, bet, bettor, comment, pg)
 }
 
-export const sendUniqueBettorNotificationToCreator = async (
+const sendUniqueBettorNotificationToCreator = async (
   contract: Contract,
   bettor: User,
   bet: Bet,
@@ -220,30 +216,4 @@ export const sendUniqueBettorNotificationToCreator = async (
   const creatorId = answerCreatorId ?? contract.creatorId
 
   await createNewBettorNotification(creatorId, bettor, contract, bet, txn, usersNonRedemptionBets)
-}
-
-export const injectLiquidityBonus = async (
-  contract: Contract,
-  bet: Bet,
-  uniqueBettorIds: string[]
-) => {
-  const subsidy =
-    uniqueBettorIds.length <= MAX_TRADERS_FOR_BIG_BONUS
-      ? UNIQUE_BETTOR_LIQUIDITY
-      : SMALL_UNIQUE_BETTOR_LIQUIDITY
-
-  if (contract.mechanism === 'cpmm-1') {
-    await addHouseSubsidy(contract.id, subsidy)
-  } else if (isMultiCpmm(contract) && bet.answerId) {
-    if (contract.shouldAnswersSumToOne && (bet.probAfter < 0.15 || bet.probAfter > 0.95)) {
-      // There are two ways to subsidize multi answer contracts when they sum to one:
-      // 1. Subsidize all answers (and gain efficiency b/c only one answer resolves YES.)
-      // 2. Subsidize one answer (and throw away excess YES or NO shares to maintain probability.)
-      // The second if preferred if the probability is not extreme, because it increases
-      // liquidity in a more traded answer. (Liquidity in less traded or unlikely answers is not that important.)
-      await addHouseSubsidy(contract.id, subsidy)
-    } else {
-      await addHouseSubsidyToAnswer(contract.id, bet.answerId, subsidy)
-    }
-  }
 }

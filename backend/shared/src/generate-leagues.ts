@@ -271,22 +271,6 @@ const addUserToLeague = async (
   return { season, division, cohort, userId }
 }
 
-export const getUsersNotInLeague = async (pg: SupabaseDirectClient, season: number) => {
-  const rows = await pg.manyOrNone<{ id: string }>(
-    `
-    select distinct users.id
-    from users
-    left join leagues on users.id = leagues.user_id
-    join contract_bets cb on users.id = cb.user_id
-    where
-      (leagues.user_id is null or leagues.season != $1)
-      and cb.created_time > to_date('20230501', 'YYYYMMDD')
-    `,
-    [season]
-  )
-  return rows.map((r) => r.id)
-}
-
 const portfolioToDivision = (portfolio: { balance: number; investmentValue: number }) => {
   const value = portfolio.balance + portfolio.investmentValue
   if (value < 1500) return 1
@@ -325,19 +309,4 @@ export const addToLeagueIfNotInOne = async (pg: SupabaseDirectClient, userId: st
     },
   ])
   return { season, division, cohort }
-}
-
-export const addNewUserToLeague = async (pg: SupabaseDirectClient, userId: string) => {
-  const season = await getEffectiveCurrentSeason()
-  const data = await addUserToLeague(pg, userId, season, 1)
-  if (!data) return
-  const { division, cohort } = data
-  await createLeagueChangedNotifications(pg, [
-    {
-      userId,
-      previousLeague: undefined,
-      newLeague: { season, division, cohort },
-      bonusAmount: 0,
-    },
-  ])
 }

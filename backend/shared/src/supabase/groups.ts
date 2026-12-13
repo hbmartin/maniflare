@@ -6,19 +6,6 @@ import { TOPIC_IDS_YOU_CANT_FOLLOW } from 'common/group'
 import { updatePrivateUser } from './users'
 import { FieldVal } from './utils'
 import type { GroupMember } from 'common/group-member'
-
-export const getMemberGroupSlugs = async (
-  userId: string,
-  pg: SupabaseDirectClient
-): Promise<string[]> => {
-  return await pg.map(
-    `select slug from groups where id in (
-        select group_id from group_members where member_id = $1
-    )`,
-    [userId],
-    (r) => r.slug as string
-  )
-}
 export const getMemberTopics = async (userId: string, pg: SupabaseDirectClient) => {
   return await pg.map(
     `select id,slug,name,importance_score,privacy_status,total_members from groups where id in (

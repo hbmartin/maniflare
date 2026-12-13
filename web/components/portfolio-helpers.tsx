@@ -1,4 +1,4 @@
-export type PortfolioMetric = {
+type PortfolioMetric = {
   balance: number
   investmentValue: number
   totalDeposits: number

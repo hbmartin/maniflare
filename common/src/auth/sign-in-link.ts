@@ -18,7 +18,7 @@ export const INVITATION_TOKEN_PARAM = 'invitationToken'
 export const isInvitationToken = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
 
-export const isSignInRequestId = (value: unknown): value is string =>
+const isSignInRequestId = (value: unknown): value is string =>
   typeof value === 'string' && value.length === 32 && /^[a-f0-9]+$/.test(value)
 
 export type SignInLink = {

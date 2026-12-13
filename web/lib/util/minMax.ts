@@ -1,4 +1,4 @@
-export type MinMax = {
+type MinMax = {
   min: number
   max: number
 }

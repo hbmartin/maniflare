@@ -13,7 +13,7 @@ import { Y_AXIS_MARGIN, useZoom } from '../charts/helpers'
 import { TimeRangePicker } from '../charts/time-range-picker'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
-import { ColorType } from '../widgets/choices-toggle-group'
+import { ChoiceToggleColor } from '../widgets/choices-toggle-group'
 import { TokenNumber } from '../widgets/token-number'
 import { PortfolioGraphNumber } from './portfolio-graph-number'
 import { PortfolioGraph, PortfolioMode } from './portfolio-graph'
@@ -22,22 +22,11 @@ import { filterDefined } from 'common/util/array'
 import { DailyLeagueStat } from '../home/daily-league-stat'
 import { DailyLoan } from '../home/daily-loan'
 import { useUser } from 'web/hooks/use-user'
-
-export type GraphValueType = {
-  net?: number | null
-  balance?: number | null
-  invested?: number | null
-  profit?: number | null
-}
-
-export type PortfolioValueType = Required<GraphValueType>
-
-export const emptyGraphValues = {
-  net: undefined,
-  balance: undefined,
-  invested: undefined,
-  profit: undefined,
-}
+import {
+  GraphValueType,
+  PortfolioValueType,
+  emptyGraphValues,
+} from 'web/components/portfolio/portfolio-value-types'
 
 export const PortfolioValueSection = memo(function PortfolioValueSection(props: {
   user: User
@@ -203,7 +192,7 @@ function TwombaPortfolioValueSkeleton(props: {
   portfolioGraphElement: ((width: number, height: number) => ReactNode) | undefined
   hideSwitcher?: boolean
   className?: string
-  switcherColor?: ColorType
+  switcherColor?: ChoiceToggleColor
   userId?: string
   disabled?: boolean
   size?: 'sm' | 'md'

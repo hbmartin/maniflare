@@ -2,7 +2,7 @@ import { convertAnswer } from 'common/db/convert'
 import type { Row } from 'common/db/types'
 import { Answer } from 'common/answer'
 import { removeUndefinedProps } from 'common/util/object'
-import { groupBy, mapValues, sortBy } from 'lodash'
+import { sortBy } from 'lodash'
 import { pgp, type SupabaseDirectClient } from 'shared/supabase/init'
 import { broadcastNewAnswer, broadcastUpdatedAnswers } from 'shared/websockets/helpers'
 import { bulkUpdate, insert, update } from './utils'
@@ -61,22 +61,6 @@ export const addSubsidyToOpenAnswers = async (
     ),
   ])
   return updated
-}
-
-export const getAnswersForContractsDirect = async (
-  pg: SupabaseDirectClient,
-  contractIds: string[]
-) => {
-  if (contractIds.length === 0) {
-    return {}
-  }
-  const answers = await pg.map(
-    `select * from answers
-            where contract_id in ($1:list)`,
-    [contractIds],
-    (r) => convertAnswer(r)
-  )
-  return mapValues(groupBy(answers, 'contractId'), (answers) => sortBy(answers, 'index'))
 }
 
 export const getAnswersForContract = async (pg: SupabaseDirectClient, contractId: string) => {
@@ -141,9 +125,7 @@ export const bulkUpdateAnswers = async (pg: SupabaseDirectClient, updates: Parti
 // Reject writes that would persist a degenerate CPMM pool (a pool side <= 0 or
 // non-finite). answerToRow is the single choke point every answer write passes
 // through.
-export const assertValidAnswerPoolWrite = (
-  answer: Pick<Partial<Answer>, 'id' | 'poolYes' | 'poolNo'>
-) => {
+const assertValidAnswerPoolWrite = (answer: Pick<Partial<Answer>, 'id' | 'poolYes' | 'poolNo'>) => {
   for (const key of ['poolYes', 'poolNo'] as const) {
     const value = answer[key]
     // undefined = not being written in this (partial) update; leave it alone.

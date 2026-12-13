@@ -33,7 +33,7 @@ const getColumnsFromMetrics = (metrics: Omit<ContractMetric, 'id'>[]) =>
       }) as Insert<'user_contract_metrics'>
   )
 
-export async function bulkUpdateContractMetrics(
+async function bulkUpdateContractMetrics(
   metrics: Omit<ContractMetric, 'id'>[],
   pg: SupabaseDirectClient = createSupabaseDirectClient()
 ) {

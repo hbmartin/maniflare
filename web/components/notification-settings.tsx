@@ -59,7 +59,7 @@ const emailsEnabled: Array<notification_preference> = [
   // 'probability_updates_on_watched_markets',
   // 'limit_order_fills',
 ]
-export type NotificationSectionData = {
+type NotificationSectionData = {
   label: string
   subscriptionTypes: Partial<notification_preference>[]
 }
@@ -138,12 +138,12 @@ const leagues: NotificationSectionData = {
   label: 'Leagues',
   subscriptionTypes: ['league_changed'],
 }
-export const optOutAll: NotificationSectionData = {
+const optOutAll: NotificationSectionData = {
   label: 'Opt Out',
   subscriptionTypes: ['opt_out_all'],
 }
 
-export const SectionRoutingContext = createContext<string | undefined>(undefined)
+const SectionRoutingContext = createContext<string | undefined>(undefined)
 
 export function NotificationSettings(props: {
   navigateToSection: string | undefined
@@ -264,7 +264,7 @@ function NotificationSettingLine(props: {
   )
 }
 
-export const NotificationSection = (props: { icon: ReactNode; data: NotificationSectionData }) => {
+const NotificationSection = (props: { icon: ReactNode; data: NotificationSectionData }) => {
   const { icon, data } = props
   const { label, subscriptionTypes } = data
   const privateUser = usePrivateUser()!

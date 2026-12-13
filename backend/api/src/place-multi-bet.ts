@@ -21,7 +21,7 @@ export const placeMultiBet: APIHandler<'multi-bet'> = async (props, auth) =>
  * Buys several answers of a multi-choice Market at once. Runs in the write
  * coordinator: reads, then every leg, committed in one batch.
  */
-export const placeMultiBetMain = async (
+const placeMultiBetMain = async (
   body: ValidatedAPIParams<'multi-bet'>,
   uid: string,
   isApi: boolean

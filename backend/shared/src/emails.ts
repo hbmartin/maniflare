@@ -14,7 +14,7 @@ import { notification_reason_types, NotificationReason } from 'common/notificati
 import { Dictionary } from 'lodash'
 import { getEmailNotificationDestinations } from 'shared/unsubscribe-links'
 
-export const formatMoneyEmail = (amount: number) =>
+const formatMoneyEmail = (amount: number) =>
   formatMoney(amount).replace(ENV_CONFIG.moneyMoniker, 'M')
 
 export const getMarketResolutionEmail = (

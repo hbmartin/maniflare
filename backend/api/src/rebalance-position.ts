@@ -15,7 +15,7 @@ import { insertTxnQuery, newTxn } from 'shared/txn/run-txn'
 import {
   getLoanTrackingRows,
   upsertLoanTrackingQuery,
-  LoanTrackingRow,
+  D1LoanTrackingRow,
 } from 'shared/helpers/user-contract-loans'
 import {
   bulkUpdateContractMetricsQuery,
@@ -129,7 +129,7 @@ const rebalanceInTransaction = async (
       throw new APIError(403, 'Insufficient balance to cover loan repayment on rebalance.')
     }
 
-    const loanTrackingUpdates: Omit<LoanTrackingRow, 'id'>[] = marginLoans.map((loan) => ({
+    const loanTrackingUpdates: Omit<D1LoanTrackingRow, 'id'>[] = marginLoans.map((loan) => ({
       user_id: userId,
       contract_id: contractId,
       answer_id: loan.answerId ?? null,

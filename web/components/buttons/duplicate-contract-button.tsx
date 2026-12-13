@@ -1,34 +1,11 @@
-import clsx from 'clsx'
 import { getCopiedAnswerProbs } from 'common/answer-probs'
 import { Contract, isMultiCpmm } from 'common/contract'
 import { getMappedValue } from 'common/pseudo-numeric'
-import { trackCallback } from 'web/lib/service/analytics'
-import { buttonClass } from './button'
-import Link from 'next/link'
+
 import { NewQuestionParams } from 'web/components/new-contract/contract-types'
-import { getLinkTarget } from 'web/components/widgets/linkify'
+
 import { getPrecision } from 'common/src/number'
 import { randomString } from 'common/util/random'
-
-export function DuplicateContractButton(props: {
-  contract: Contract
-  // Whether contract.answers holds every answer the market has (see
-  // duplicateContractHref)
-  hasAllAnswers: boolean
-}) {
-  const { contract, hasAllAnswers } = props
-  const href = duplicateContractHref(contract, hasAllAnswers)
-  return (
-    <Link
-      className={clsx(buttonClass('sm', 'indigo-outline'))}
-      href={href}
-      onClick={trackCallback('duplicate market')}
-      target={getLinkTarget(href, true)}
-    >
-      Duplicate
-    </Link>
-  )
-}
 
 // Pass along the Uri to create a new contract. The page of a big multiple
 // choice market holds only its top answers until the live contract loads, so

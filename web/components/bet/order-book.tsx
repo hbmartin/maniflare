@@ -29,10 +29,10 @@ import { useUser } from 'web/hooks/use-user'
 import { useDisplayUserById, useUsers } from 'web/hooks/use-users'
 import { api } from 'web/lib/api/api'
 import { Button } from '../buttons/button'
-import { getPseudonym } from '../charts/contract/choice'
+import { getPseudonym } from 'web/components/charts/contract/answer-colors'
 import { DepthChart } from '../charts/contract/depth-chart'
 import { Col } from '../layout/col'
-import { Modal } from '../layout/modal'
+
 import { Row } from '../layout/row'
 import { MultipleOrSingleAvatars } from '../multiple-or-single-avatars'
 import { BinaryOutcomeLabel, OutcomeLabel, PseudoNumericOutcomeLabel } from '../outcome-label'
@@ -347,33 +347,6 @@ export function calculateOrderFillParams(clickedOrder: OrderClickData) {
     limitProb, // same probability
     amount: Math.round(fillAmount * 100) / 100,
   }
-}
-
-export function OrderBookButton(props: {
-  limitBets: LimitBet[]
-  contract:
-    | BinaryContract
-    | PseudoNumericContract
-    | StonkContract
-    | CPMMMultiContract
-    | MultiContract
-  answer?: Answer
-  label?: React.ReactNode
-}) {
-  const { limitBets, contract, answer, label } = props
-  const [open, setOpen] = useState(false)
-
-  return (
-    <>
-      <button onClick={() => setOpen(true)} disabled={limitBets.length === 0}>
-        {label || getOrderBookButtonLabel(limitBets)}
-      </button>
-
-      <Modal open={open} setOpen={setOpen} size="md">
-        <OrderBookPanel limitBets={limitBets} contract={contract} answer={answer} showTitle />
-      </Modal>
-    </>
-  )
 }
 
 export function getOrderBookButtonLabel(limitBets: LimitBet[]) {

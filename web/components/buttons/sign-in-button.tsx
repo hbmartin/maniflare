@@ -5,7 +5,6 @@ import { withTracking } from 'web/lib/service/analytics'
 import { Button } from './button'
 import { PlayMoneyDisclaimer } from '../play-money-disclaimer'
 import { Col } from '../layout/col'
-import { Row } from 'web/components/layout/row'
 
 // Where the button sits, so sign-up clicks can be told apart by page.
 const signIn = (location: string) =>
@@ -30,22 +29,6 @@ export const SignInButton = (props: { className?: string; location: string }) =>
   return (
     <Button color="gradient" size="md" onClick={signIn(location)} className={className}>
       Sign in
-    </Button>
-  )
-}
-
-export const GoogleSignInButton = (props: { onClick: () => any }) => {
-  return (
-    <Button
-      onClick={props.onClick}
-      color={'gradient-pink'}
-      size={'lg'}
-      className=" whitespace-nowrap  shadow-sm outline-2 "
-    >
-      <Row className={'items-center gap-2 p-2'}>
-        <img src="/google.svg" alt="" width={24} height={24} className="rounded-full bg-white" />
-        <span>Sign in with Google</span>
-      </Row>
     </Button>
   )
 }

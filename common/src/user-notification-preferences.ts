@@ -1,7 +1,7 @@
 import { filterDefined } from './util/array'
-import { notification_reason_types, NotificationReason } from './notification'
+import { notification_reason_types, type NotificationReason } from './notification'
 import { instanceUrl } from './instance-origin'
-import { PrivateUser } from './user'
+import type { PrivateUser } from './user'
 
 export type notification_destination_types = 'email' | 'browser'
 export type notification_preference = keyof notification_preferences
@@ -137,7 +137,7 @@ export const getDefaultNotificationPreferences = (isDev?: boolean) => {
 // subscription type, i.e. 'comment_on_contract_you_follow' and 'comment_on_contract_with_users_answer' both map to
 // 'all_comments_on_watched_markets' subscription type
 // TODO: perhaps better would be to map notification_subscription_types to arrays of notification_reason_types
-export const notificationReasonToSubscriptionType: Partial<
+const notificationReasonToSubscriptionType: Partial<
   Record<notification_reason_types, notification_preference>
 > = {
   bet_fill: 'limit_order_fills',

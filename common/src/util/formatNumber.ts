@@ -19,7 +19,3 @@ export function shortenNumber(num: number): string {
   }
   return num.toString() // Fallback, ideally never hit if all cases are covered
 }
-
-export function numberWithCommas(x: number) {
-  return x.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')
-}

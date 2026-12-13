@@ -13,7 +13,7 @@ import { Modal, MODAL_CLASS } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
 import { keyBy, partition, round, sortBy } from 'lodash'
 import { ContractMention } from 'web/components/contract/contract-mention'
-import { dailyStatsClass } from 'web/components/home/daily-stats'
+import { dailyStatsClass } from 'web/components/home/daily-stat-style'
 import { Pagination } from 'web/components/widgets/pagination'
 import { getFormattedMappedValue } from 'common/pseudo-numeric'
 import { ENV_CONFIG, TRADE_TERM } from 'common/envs/constants'
@@ -254,7 +254,7 @@ export const DailyProfit = function DailyProfit(props: {
   )
 }
 
-export function DailyProfitModal(props: {
+function DailyProfitModal(props: {
   open: boolean
   setOpen: (open: boolean) => void
   metrics?: ContractMetric[]
@@ -381,7 +381,7 @@ function LoadingProfitRow({ delay }: { delay: number }) {
   )
 }
 
-export function ProfitChangeTable(props: {
+function ProfitChangeTable(props: {
   contracts: MarketContract[]
   metrics: ContractMetric[]
   from: 'day' | 'week' | 'month'

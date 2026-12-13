@@ -87,41 +87,6 @@ export const getUniqueBettorIdsForAnswer = async (
   return res.map((r) => r.user_id as string)
 }
 
-export const getContractFollowerIds = async (contractId: string, pg: SupabaseDirectClient) => {
-  const followerIds = await pg.manyOrNone<{ follow_id: string }>(
-    `select follow_id from contract_follows where contract_id = $1`,
-    [contractId]
-  )
-  return followerIds.map((f) => f.follow_id)
-}
-
-export const getContractLikerIds = async (contractId: string, pg: SupabaseDirectClient) => {
-  const likedUserIds = await pg.manyOrNone<{ user_id: string }>(
-    `select user_id from user_reactions
-               where content_id = $1
-               and content_type = 'contract'`,
-    [contractId]
-  )
-  return likedUserIds.map((r) => r.user_id)
-}
-
-export const getContractGroupMemberIds = async (contractId: string, pg: SupabaseDirectClient) => {
-  const contractGroups = await pg.manyOrNone(
-    `select distinct group_id  from group_contracts
-                where contract_id = $1`,
-    [contractId]
-  )
-  const groupIds = contractGroups.map((cg) => cg.group_id)
-
-  if (groupIds.length === 0) return []
-  const contractGroupMemberIds = await pg.manyOrNone<{ member_id: string }>(
-    `select distinct member_id from group_members
-                where group_id in ($1:list)`,
-    [groupIds]
-  )
-  return contractGroupMemberIds.map((r) => r.member_id)
-}
-
 export const isContractNonPredictive = (contract: Contract) => {
   const isStonk = contract.outcomeType === 'STONK'
   if (isStonk) return true
@@ -150,21 +115,6 @@ export const getContractPrivacyWhereSQLFilter = (
   return !!creatorId && !!uid && creatorId === uid
     ? ''
     : `(visibility = 'public' ${uid ? otherVisibilitySQL : ''})`
-}
-
-export const getUsersWithAccessToContract = async (
-  contract: Contract,
-  pg: SupabaseDirectClient
-): Promise<string[]> => {
-  return await pg.map(
-    `
-    select member_id FROM group_members
-    JOIN group_contracts ON group_members.group_id = group_contracts.group_id
-    WHERE group_contracts.contract_id = $1
-    `,
-    [contract.id],
-    (row: { member_id: string }) => row.member_id
-  )
 }
 
 export const updateContract = async (

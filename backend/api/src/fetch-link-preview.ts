@@ -26,7 +26,7 @@ export const fetchLinkPreview: APIHandler<'fetch-link-preview'> = async (props) 
   return preview
 }
 
-export async function getLinkPreview(url: string): Promise<LinkPreview | undefined> {
+async function getLinkPreview(url: string): Promise<LinkPreview | undefined> {
   const stop = new AbortController()
   const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(TIMEOUT_MS)])
   try {

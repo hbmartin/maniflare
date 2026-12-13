@@ -47,7 +47,7 @@ export type ResolutionParams = {
 }
 
 // The least liquidity payout a resolution notice tells its provider of.
-export const LIQUIDITY_PAYOUT_NOTICE_MIN = 0.001
+const LIQUIDITY_PAYOUT_NOTICE_MIN = 0.001
 
 export const resolveMarketHelper = async (
   unresolvedContract: MarketContract,
@@ -381,7 +381,7 @@ export const resolveMarketHelper = async (
   return { contract: resolvedContract, userUpdates }
 }
 
-export const getPayoutInfo = (
+const getPayoutInfo = (
   outcome: string | undefined,
   unresolvedContract: Contract,
   resolutions: { [key: string]: number } | undefined,
@@ -531,7 +531,7 @@ async function getUndoUniqueBettorRewardsTxn(pg: SupabaseTransaction, contract: 
   } as Omit<CancelUniqueBettorBonusTxn, 'id' | 'createdTime'>)
 }
 
-export const getPayUsersQueries = (
+const getPayUsersQueries = (
   payouts: Payout[],
   contractId: string,
   answerId: string | undefined,

@@ -44,7 +44,7 @@ import { League, type league_user_info } from 'common/leagues'
 import { type LinkPreview } from 'common/link-preview'
 import { LiquidityProvision } from 'common/liquidity-provision'
 import type { LiquidityWithdrawalPreview } from 'common/liquidity-withdrawal'
-import { CandidateBet } from 'common/new-bet'
+import type { CandidateBet } from 'common/new-bet'
 import { PERIODS } from 'common/period'
 import {
   DAILY_CHANGES_MAX_LIMIT,

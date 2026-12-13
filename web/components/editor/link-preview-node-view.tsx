@@ -1,6 +1,6 @@
 import { Col } from 'web/components/layout/col'
 import { XIcon } from '@heroicons/react/solid'
-import { LinkPreviewProps } from 'web/components/editor/link-preview-extension'
+import type { LinkPreviewProps } from 'web/components/editor/link-preview-extension'
 import { Editor } from '@tiptap/react'
 import { JSONContent } from '@tiptap/core'
 import { filterDefined } from 'common/util/array'

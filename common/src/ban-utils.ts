@@ -58,7 +58,7 @@ export function getBanTimeRemaining(bans: UserBan[], banType: BanType): number |
 }
 
 // Get all active ban types for a user
-export function getActiveBans(bans: UserBan[]): BanType[] {
+function getActiveBans(bans: UserBan[]): BanType[] {
   const activeBanTypes = new Set<BanType>()
   for (const ban of bans) {
     if (isBanActive(ban)) {

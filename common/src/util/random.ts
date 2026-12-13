@@ -17,7 +17,7 @@ export const randomHex = (bytes: number) =>
     b.toString(16).padStart(2, '0')
   ).join('')
 
-export function genHash(str: string) {
+function genHash(str: string) {
   // xmur3
 
   // Route around compiler bug by using object?
@@ -57,12 +57,5 @@ export function createRNG(seed: string) {
     t = (t + d) | 0
     c = (c + t) | 0
     return (t >>> 0) / 4294967296
-  }
-}
-
-export const shuffle = (array: unknown[], rand: () => number) => {
-  for (let i = 0; i < array.length; i++) {
-    const swapIndex = i + Math.floor(rand() * (array.length - i))
-    ;[array[i], array[swapIndex]] = [array[swapIndex], array[i]]
   }
 }

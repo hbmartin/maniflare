@@ -15,7 +15,7 @@ import { timeFormat } from 'd3-time-format'
 import { last, mapValues, range } from 'lodash'
 import { ReactNode, useCallback, useId, useLayoutEffect, useMemo, useState } from 'react'
 import { AnnotateChartModal, ReadChartAnnotationModal } from 'web/components/annotate-chart'
-import { DistributionChartTooltip } from 'web/components/charts/contract/number'
+import { DistributionChartTooltip } from 'web/components/charts/distribution-chart-tooltip'
 import { roundToNearestFive } from 'web/lib/util/roundToNearestFive'
 import {
   AreaPath,
@@ -54,7 +54,7 @@ const interpolateY = (
   }
 }
 
-export const getTickValues = (min: number, max: number, n: number) => {
+const getTickValues = (min: number, max: number, n: number) => {
   let step = (max - min) / (n - 1)
   let theMin = min
   let theMax = max
@@ -66,7 +66,7 @@ export const getTickValues = (min: number, max: number, n: number) => {
   return [theMin, ...range(1, n - 1).map((i) => theMin + step * i), theMax]
 }
 
-export const dataAtXSelector = <Y, P extends Point<number, Y>>(
+const dataAtXSelector = <Y, P extends Point<number, Y>>(
   data: P[],
   xScale?: ScaleTime<number, number>
 ) => {
@@ -80,43 +80,8 @@ export const dataAtXSelector = <Y, P extends Point<number, Y>>(
     return { prev, next, nearest, x: posX }
   }
 }
-export const dataAtTimeSelector = <Y, P extends Point<number, Y>>(data: P[]) => {
+const dataAtTimeSelector = <Y, P extends Point<number, Y>>(data: P[]) => {
   return dataAtXSelector(data)
-}
-
-export const DistributionChart = <P extends DistributionPoint>(props: {
-  data: P[]
-  w: number
-  h: number
-  color: string
-  xScale: ScaleContinuousNumeric<number, number>
-  yScale: ScaleContinuousNumeric<number, number>
-  curve?: CurveFactory
-}) => {
-  const { data, w, h, color, xScale, yScale, curve } = props
-
-  const px = useCallback((p: P) => xScale(p.x), [xScale])
-  const py0 = yScale(yScale.domain()[0])
-  const py1 = useCallback((p: P) => yScale(p.y), [yScale])
-
-  const { xAxis, yAxis } = useMemo(() => {
-    const xAxis = axisBottom<number>(xScale).ticks(w / 100)
-    const yAxis = axisRight<number>(yScale).tickFormat((n) => formatPct(n))
-    return { xAxis, yAxis }
-  }, [w, xScale, yScale])
-
-  return (
-    <SVGChart w={w} h={h} xAxis={xAxis} yAxis={yAxis}>
-      <AreaWithTopStroke
-        color={color}
-        data={data}
-        px={px}
-        py0={py0}
-        py1={py1}
-        curve={curve ?? curveLinear}
-      />
-    </SVGChart>
-  )
 }
 export const DoubleDistributionChart = <P extends DistributionPoint>(props: {
   data: P[]
@@ -896,7 +861,7 @@ export const SingleValueHistoryChart = <P extends HistoryPoint>(props: {
   )
 }
 
-export const getOptimalTickValues = (min: number, max: number, maxTicks: number = 6) => {
+const getOptimalTickValues = (min: number, max: number, maxTicks: number = 6) => {
   const range = max - min
 
   if (range === 0) {

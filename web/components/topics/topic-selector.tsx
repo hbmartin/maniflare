@@ -20,7 +20,7 @@ import { uniqBy } from 'lodash'
 import { Col } from '../layout/col'
 import { buildArray } from 'common/util/array'
 import DropdownMenu from '../widgets/dropdown-menu'
-import { DropdownPill } from '../search/filter-pills'
+import { DropdownPill } from 'web/components/search/dropdown-pill'
 
 export function TopicSelector(props: {
   setSelectedGroup: (group: Group) => void

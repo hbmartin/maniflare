@@ -4,7 +4,6 @@ import {
   baseApiCall,
   formatApiCall,
 } from 'common/util/api'
-export { APIError } from 'common/api/utils'
 
 // Calls from the browser, as the signed-in User: the session cookie goes
 // with every same-origin request, so there is no token to wait for.

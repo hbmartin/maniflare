@@ -7,7 +7,7 @@ import { Row } from 'web/components/layout/row'
 import { formatMoney } from 'common/util/format'
 import { Modal } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
-import { dailyStatsClass } from 'web/components/home/daily-stats'
+import { dailyStatsClass } from 'web/components/home/daily-stat-style'
 import { InfoTooltip } from '../widgets/info-tooltip'
 import {
   BettingStreakModal,

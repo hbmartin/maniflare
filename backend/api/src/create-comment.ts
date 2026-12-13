@@ -24,7 +24,7 @@ import { onCreateCommentOnContract } from './on-create-comment-on-contract'
 import { isAdmin, isMod } from 'shared/helpers/auth'
 
 // TODO: generate ids in supabase instead
-export const newCommentId = () => Math.random().toString(36).substring(2, 15)
+const newCommentId = () => Math.random().toString(36).substring(2, 15)
 
 // Creates a new comment on a contract.
 // Posts and chats are not supported yet.

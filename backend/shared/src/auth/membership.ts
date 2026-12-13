@@ -7,7 +7,7 @@ import type { Env } from 'shared/runtime/env'
 // INITIAL_ADMIN_EMAILS get an Admin Invitation on first use, which is how the
 // Operator bootstraps the instance.
 
-export type Invitation = {
+export type MembershipInvitation = {
   id: string
   email: string
   starting_mana: number
@@ -28,7 +28,7 @@ export const isInitialAdminEmail = (env: Env, email: string) =>
   initialAdminEmails(env).includes(normalizeEmail(email))
 
 export function pendingInvitation(db: Queryable, email: string) {
-  return db.oneOrNone<Invitation>(
+  return db.oneOrNone<MembershipInvitation>(
     `select id, email, starting_mana, role from invitations
      where email = $1 and accepted_time is null and revoked_time is null`,
     [normalizeEmail(email)]

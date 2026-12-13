@@ -19,7 +19,7 @@ import {
 } from './invitation-settings'
 import { normalizeEmail } from './membership'
 
-export const invitationColumns = `
+const invitationColumns = `
   id, email, starting_mana as "startingMana", role,
   invited_by_id as "invitedById", created_time as "createdTime",
   last_sent_time as "lastSentTime", accepted_time as "acceptedTime",
@@ -225,7 +225,7 @@ type DeliveryHoldRelease = 'released' | 'superseded' | 'unconfirmed'
  * Releases this attempt's hold and optionally starts a fresh minute of cooldown.
  * If the token changed, check for a remaining hold in the same D1 batch.
  */
-export async function releaseDeliveryHold(
+async function releaseDeliveryHold(
   db: Queryable,
   id: string,
   token: string,

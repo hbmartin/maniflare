@@ -29,7 +29,7 @@ type ShareBetCardProps = {
 // Simple in-memory cache for avatar data URIs
 const avatarDataUriCache: { [url: string]: string } = {}
 
-export const ShareBetCard = (props: ShareBetCardProps) => {
+const ShareBetCard = (props: ShareBetCardProps) => {
   const {
     questionText,
     profit,

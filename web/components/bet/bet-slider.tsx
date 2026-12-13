@@ -1,5 +1,5 @@
 import { formatWithToken, InputTokenType } from 'common/util/format'
-import { BinaryOutcomes } from 'web/components/bet/bet-panel'
+import type { BinaryOutcomes } from 'web/components/bet/bet-panel'
 import { Slider, SliderColor } from 'web/components/widgets/slider'
 
 export const LARGE_SLIDER_VALUES = [

@@ -2,13 +2,7 @@ import { instanceTimezone } from 'common/instance-timezone'
 import { JobDeferredError } from 'shared/jobs/budget'
 import { JOBS, type JobName } from 'shared/jobs/catalog'
 import { dueJobs } from 'shared/jobs/due'
-import {
-  claimSlot,
-  runJob,
-  startJobWorkflow,
-  type JobParams,
-  type RunJobOptions,
-} from 'shared/jobs/run-job'
+import { claimSlot, runJob, startJobWorkflow, type RunJobOptions } from 'shared/jobs/run-job'
 import { log } from 'shared/monitoring/log'
 import { getContext } from 'shared/runtime/context'
 import { JOB_FUNCTIONS } from './registry'
@@ -50,5 +44,3 @@ export const runScheduledJob = (
   job: JobName,
   opts: RunJobOptions & { invocationDeadlineAt: number }
 ) => runJob(job, JOB_FUNCTIONS[job], opts)
-
-export type { JobParams }

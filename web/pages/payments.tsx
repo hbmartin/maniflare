@@ -5,7 +5,7 @@ import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { Button } from 'web/components/buttons/button'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Modal } from 'web/components/layout/modal'
 import { SelectUsers } from 'web/components/select-users'
 import { DisplayUser } from 'common/api/user-types'
@@ -77,7 +77,7 @@ export const UserPayments = (props: { userId: string }) => {
     </Col>
   )
 }
-export const PaymentsContent = (props: {
+const PaymentsContent = (props: {
   payments: ManaPayTxn[]
   forUser: DisplayUser | undefined | null
   refresh: () => void
@@ -310,6 +310,7 @@ export const PaymentsModal = (props: {
   } = props
   const [amount, setAmount] = useState<number | undefined>(defaultAmount)
   const [message, setMessage] = useState(defaultMessage)
+  const fieldId = useId()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [toUsers, setToUsers] = useState<DisplayUser[]>([])
@@ -372,12 +373,14 @@ export const PaymentsModal = (props: {
 
           {/* Amount Section */}
           <Col className="gap-2">
-            <label className="text-ink-600 text-sm font-medium">
+            <label htmlFor={`${fieldId}-amount`} className="text-ink-600 text-sm font-medium">
               Amount
               {/* Only admins can send negative or sub-minimum amounts */}
               {isAdmin && !!amount && amount < 10 && <ModActionTag admin className="ml-2" />}
             </label>
             <AmountInput
+              id={`${fieldId}-amount`}
+              ariaLabel="Amount"
               amount={amount}
               allowNegative={isAdmin}
               onChangeAmount={setAmount}
@@ -396,10 +399,11 @@ export const PaymentsModal = (props: {
 
           {/* Message Section */}
           <Col className="gap-2">
-            <label className="text-ink-600 text-sm font-medium">
+            <label htmlFor={`${fieldId}-message`} className="text-ink-600 text-sm font-medium">
               Message <span className="text-ink-400 font-normal">(optional)</span>
             </label>
             <ExpandingInput
+              id={`${fieldId}-message`}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder="Add a note to your transfer..."
@@ -463,11 +467,7 @@ export const PaymentsModal = (props: {
   )
 }
 
-export const QRModal = (props: {
-  show: boolean
-  setShow: (show: boolean) => void
-  user: DisplayUser
-}) => {
+const QRModal = (props: { show: boolean; setShow: (show: boolean) => void; user: DisplayUser }) => {
   const { show, setShow, user } = props
 
   const [amount, setAmount] = useState<number | undefined>(10)

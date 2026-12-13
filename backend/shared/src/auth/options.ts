@@ -7,7 +7,7 @@ import type { EmailOTPOptions } from 'better-auth/plugins/email-otp'
 // so the generated tables always match what runs. Imports packages only: the
 // generator loads this file without the repo's path aliases.
 
-export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
+const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
 export const OTP_TTL_SECONDS = 60 * 10
 
 /** Personal API keys keep Manifold's `Authorization: Key <key>` header. */

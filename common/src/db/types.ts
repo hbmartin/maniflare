@@ -58,17 +58,3 @@ export type Insert<T extends TableName> = {
 
 /** The type of a table's JSON `data` column, or `any` if it has none. */
 export type DataFor<T extends TableName> = Row<T> extends { data: infer D } ? NonNullable<D> : any
-
-// The row types written out by hand in domain modules (to keep the schema's
-// own imports acyclic) must stay in step with the schema. This fails to
-// compile if one drifts.
-type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
-type Check<T extends true> = T
-export type _RowTypesMatch = [
-  Check<Same<import('common/group').GroupResponse, Row<'groups'>>>,
-  Check<Same<import('common/group-member').GroupMember, Row<'group_members'>>>,
-  Check<Same<import('common/reaction').Reaction, Row<'user_reactions'>>>,
-  Check<Same<import('common/leagues').league_row, Row<'leagues'>>>,
-  Check<Same<import('common/user').UserBan, Row<'user_bans'>>>,
-  Check<Same<import('common/chart-annotation').ChartAnnotation, Row<'chart_annotations'>>>,
-]

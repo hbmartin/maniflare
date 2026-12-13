@@ -77,7 +77,7 @@ const COORDINATED: { [N in APIPath]?: Rule<N> } = {
   'cast-poll-vote': true,
 }
 
-export const isCoordinated = (name: APIPath) => name in COORDINATED
+const isCoordinated = (name: APIPath) => name in COORDINATED
 
 const needsCoordinator = <N extends APIPath>(name: N, props: ValidatedAPIParams<N>) => {
   const rule = COORDINATED[name] as Rule<N> | undefined

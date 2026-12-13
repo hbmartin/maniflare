@@ -3,14 +3,14 @@ import { Bet } from './bet'
 import { getProfitMetrics } from './calculate'
 import { Contract } from './contract'
 import { instanceDateString } from './instance-timezone'
-import { LeagueChangeData } from './notification'
+import type { LeagueChangeData } from './notification'
 import { HOUR_MS } from './util/time'
 import { dateTimeFormat } from './util/intl'
 
 export const LEAGUES_START = new Date('2023-05-01T00:00:00-07:00') // Pacific Daylight Time (PDT) as time zone offset
 
 // Markets that never count toward league mana earned.
-export const EXCLUDED_LEAGUE_CONTRACT_SLUGS = new Set([
+const EXCLUDED_LEAGUE_CONTRACT_SLUGS = new Set([
   'will-there-be-another-wellrecognize-393de260ec26',
   'will-there-be-another-wellrecognize-511a499bd82e',
   'will-there-be-another-wellrecognize',
@@ -190,8 +190,6 @@ const DIVISION_NAME_TO_NUMBER = Object.fromEntries(
   Object.entries(DIVISION_NAMES).map(([k, v]) => [v, +k])
 ) as { [key: string]: number }
 
-export const SECRET_NEXT_DIVISION = '???'
-
 export const getDivisionNumber = (division: string) => {
   const num = DIVISION_NAME_TO_NUMBER[division]
   if (num === undefined) throw new Error(`Invalid division: ${division}`)
@@ -199,7 +197,7 @@ export const getDivisionNumber = (division: string) => {
 }
 
 export const MASTERS_DEMOTION_PERCENT = 0.6
-export const LAST_SEASON_WITH_MASTERS_DEMOTION_HARDCODED = 27
+const LAST_SEASON_WITH_MASTERS_DEMOTION_HARDCODED = 27
 
 export const getDemotionAndPromotionCount = (
   division: number,

@@ -2,7 +2,7 @@ const previousPathKey = 'maniflarePreviousPath'
 export const historyChangeEvent = 'maniflare:historychange'
 
 type NavigationEntry = { index: number; url: string | null }
-export type BrowserNavigation = EventTarget & {
+type BrowserNavigation = EventTarget & {
   currentEntry?: NavigationEntry | null
   entries?: () => NavigationEntry[]
 }

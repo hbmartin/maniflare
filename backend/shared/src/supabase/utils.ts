@@ -17,7 +17,6 @@ import {
 // callers that combine several writes into one `multi`.
 
 export { FieldVal }
-export type FieldValFunction = FieldOp
 
 type ValOrFieldVal<R extends Record<string, any>> = {
   [key in keyof R]?: R[key] | FieldOp
@@ -33,11 +32,7 @@ type Values = Record<string, unknown>
 const NOTHING = 'select 1 where false'
 const joined = (statements: string[]) => (statements.length ? statements.join(';\n') : NOTHING)
 
-export async function getIds<T extends TableName>(db: Queryable, table: T) {
-  return db.map('select id from $1:name', [table], (r) => r.id as string)
-}
-
-export function getInsertQuery<T extends TableName>(table: T, values: Insert<T>) {
+function getInsertQuery<T extends TableName>(table: T, values: Insert<T>) {
   return insertSql(table, [values as Values], { returning: true })[0]
 }
 

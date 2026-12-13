@@ -183,7 +183,7 @@ async function getMinimaxWinners(
 }
 
 // Get options with highest vote count (for single and multi-select)
-export function getMaxVoteIds(arr: PollOption[]): string[] {
+function getMaxVoteIds(arr: PollOption[]): string[] {
   const result = arr.reduce<{ maxVotes: number; maxVoteIds: string[] }>(
     (acc, item) => {
       if (item.votes > acc.maxVotes) {

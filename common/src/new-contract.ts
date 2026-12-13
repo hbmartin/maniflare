@@ -38,7 +38,7 @@ import { randomString } from './util/random'
 
 // (GPnn labels cite machine-checked proofs: https://github.com/evand/manifold-math/tree/main/cpmm-multi-2/proofs)
 
-export const NEW_MARKET_IMPORTANCE_SCORE = 0.25
+const NEW_MARKET_IMPORTANCE_SCORE = 0.25
 
 export function getNewContract(
   props: Pick<
@@ -306,7 +306,7 @@ export const ANSWER_PROB_SUM_TOLERANCE = 1
 // split by throwing away shares, whether the ante bought them or liquidity
 // added later did; giving each answer its own p loses none. Without starting
 // probabilities the pools are cpmm-multi-1's even split, every p at 0.5.
-export const opensAsCpmmMulti2 = (props: { cpmmMulti2Enabled?: boolean }) =>
+const opensAsCpmmMulti2 = (props: { cpmmMulti2Enabled?: boolean }) =>
   props.cpmmMulti2Enabled ?? CPMM_MULTI_2_CREATION_ENABLED
 
 // Checks manually set starting probabilities (percent, one per listed answer)
@@ -703,7 +703,7 @@ const getPollProps = (
   return system
 }
 
-export const DEFAULT_CONVERSION_SCORE_NUMERATOR = 2
-export const DEFAULT_CONVERSION_SCORE_DENOMINATOR = 15
-export const DEFAULT_CONVERSION_SCORE =
+const DEFAULT_CONVERSION_SCORE_NUMERATOR = 2
+const DEFAULT_CONVERSION_SCORE_DENOMINATOR = 15
+const DEFAULT_CONVERSION_SCORE =
   DEFAULT_CONVERSION_SCORE_NUMERATOR / DEFAULT_CONVERSION_SCORE_DENOMINATOR

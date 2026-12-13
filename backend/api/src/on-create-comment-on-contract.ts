@@ -75,7 +75,7 @@ const getReplyInfo = async (
   }
 }
 
-export const handleCommentNotifications = async (
+const handleCommentNotifications = async (
   pg: SupabaseDirectClient,
   comment: ContractComment,
   contract: Contract,

@@ -58,7 +58,7 @@ import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { useDisplayUserByIdOrAnswer } from 'web/hooks/use-users'
 import { api, editAnswerCpmm, updateMarket } from 'web/lib/api/api'
 import { OrderBookPanel, YourOrders, getOrderBookButtonLabel } from '../bet/order-book'
-import { getAnswerColor } from '../charts/contract/choice'
+import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import { AnswerColorSwatches } from './answer-color-swatches'
 import { AddLiquidityModal } from '../contract/liquidity-modal'
 import { Col } from '../layout/col'
@@ -859,51 +859,10 @@ const AnswerAvatar = (props: { answer: Answer; className?: string }) => {
   )
 }
 
-export function LimitOrderBarChart({
-  limitOrders,
-  prob,
-  activeColor,
-}: {
-  limitOrders?: Array<LimitBet>
-  prob: number
-  activeColor: string
-}) {
-  const limitOrdersByProb = useMemo(() => groupBy(limitOrders, 'limitProb'), [limitOrders])
-
-  return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden">
-      {Object.entries(limitOrdersByProb).map(([limitProb, bets]) => {
-        const numericLimitProb = Number(limitProb)
-        const volume = sumBy(bets, (bet) => bet.orderAmount - bet.amount)
-
-        const logVolume = Math.log(volume)
-        const logMaxOfVolume = Math.log(40000)
-        const scaledResult = (logVolume / logMaxOfVolume) * 50 // Only fill up max 50% of the height
-
-        return (
-          <div
-            key={limitProb}
-            className={clsx(
-              'absolute bottom-0 -ml-1 min-h-[3px] w-0.5 rounded-t dark:brightness-75'
-            )}
-            style={{
-              left: `${numericLimitProb * 100}%`,
-              height: `${scaledResult}%`,
-
-              backgroundColor:
-                prob >= numericLimitProb ? 'rgb(var(--color-canvas-50))' : activeColor,
-            }}
-          ></div>
-        )
-      })}
-    </div>
-  )
-}
-
 // Mini limit order bar chart for display next to Yes/No buttons
 // X-axis: probability (0% to 100%)
 // Y-axis: order volume at each price point
-export function MiniDepthChart({
+function MiniDepthChart({
   limitOrders,
   prob,
   height = 24,

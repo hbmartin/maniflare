@@ -1,8 +1,6 @@
 export const liquidityTiers = [100, 1_000, 10_000, 100_000] as const
 export const answerCostTiers = [25, 100, 1000, 10000] as const
 
-export type BinaryDigit = '0' | '1'
-
 export function getTierIndexFromLiquidity(liquidity: number): number {
   for (let tierIndex = liquidityTiers.length - 1; tierIndex >= 0; tierIndex--) {
     if (liquidity >= liquidityTiers[tierIndex]) {

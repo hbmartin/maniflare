@@ -18,7 +18,7 @@ import {
   incrementLoanFieldsQuery,
   LoanDelta,
   upsertLoanTrackingQuery,
-  LoanTrackingRow,
+  D1LoanTrackingRow,
 } from 'shared/helpers/user-contract-loans'
 import { ContractMetric } from 'common/contract-metric'
 
@@ -175,7 +175,7 @@ const planRepayment = async (
     )
 
     // Build loan tracking updates (only for margin loans)
-    const loanTrackingUpdate: Omit<LoanTrackingRow, 'id'>[] = []
+    const loanTrackingUpdate: Omit<D1LoanTrackingRow, 'id'>[] = []
     for (const loan of marginLoansWithInterest) {
       const update = metricUpdates.get(loan.metricKey)
       if (!update || update.marginPrincipalRepaid === 0) continue
@@ -352,7 +352,7 @@ const planRepayment = async (
   )
 
   // Build loan tracking updates (only for margin loans)
-  const loanTrackingUpdates: Omit<LoanTrackingRow, 'id'>[] = []
+  const loanTrackingUpdates: Omit<D1LoanTrackingRow, 'id'>[] = []
   for (const loan of marginLoansWithInterest) {
     const update = metricUpdates.get(loan.metricKey)
     if (!update || update.marginPrincipalRepaid === 0) continue

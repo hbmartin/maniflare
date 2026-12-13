@@ -18,7 +18,7 @@ import { formatExpectedDate, getExpectedDate } from 'common/multi-date'
 import { getAnswerProbAtEveryBetTime } from 'common/contract-params'
 import { getLocalTimezone } from 'common/util/intl'
 
-export const getDateBetPoints = (contract: MultiDateContract, bets: MultiPoints) => {
+const getDateBetPoints = (contract: MultiDateContract, bets: MultiPoints) => {
   const { shouldAnswersSumToOne } = contract
   const answers = sortBy(contract.answers, 'index')
   const answersById = keyBy(answers, 'id')

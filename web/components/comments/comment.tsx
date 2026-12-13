@@ -21,10 +21,12 @@ import { Content } from '../widgets/editor'
 import { CommentActions } from './comment-actions'
 import { CommentReplyHeader, FeedCommentHeader } from './comment-header'
 import { ReplyToggle } from './reply-toggle'
+import {
+  commenterAndBettorMatch,
+  roundThreadColor,
+} from 'web/components/comments/comment-thread-style'
 
 export type ReplyToUserInfo = { id: string; username: string }
-
-export const roundThreadColor = 'border-ink-100 dark:border-ink-300'
 const straightThreadColor = 'bg-ink-100 dark:bg-ink-300'
 
 export const FeedComment = memo(function FeedComment(props: {
@@ -349,6 +351,3 @@ function HideableContent(props: { comment: ContractComment; blockedUserIds?: str
     <Content size="sm" className="mt-1 grow" content={content || text} />
   )
 }
-
-export const commenterAndBettorMatch = (c: ContractComment) =>
-  c.bettorUsername === c.userUsername || c.bettorId === c.userId

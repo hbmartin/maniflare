@@ -1,11 +1,12 @@
-import { ChevronDownIcon, XCircleIcon } from '@heroicons/react/solid'
+import { XCircleIcon } from '@heroicons/react/solid'
 import clsx from 'clsx'
 import { ReactNode } from 'react'
 
 import { Row } from '../layout/row'
-import { FILTERS, Filter } from '../search'
+import { FILTERS, Filter } from 'web/components/search/search-filters'
 import DropdownMenu from '../widgets/dropdown-menu'
 import { getLabelFromValue } from './search-dropdown-helpers'
+import { DropdownPill } from 'web/components/search/dropdown-pill'
 
 export const minimalistIndigoSelectedClass =
   'bg-indigo-200 hover:bg-indigo-400 text-ink-600 dark:text-ink-800 dark:bg-indigo-900 dark:hover:bg-indigo-500'
@@ -106,37 +107,5 @@ export function FilterDropdownPill(props: {
       selectedItemName={currentFilterLabel}
       closeOnClick
     />
-  )
-}
-
-export function DropdownPill(props: {
-  color?: 'indigo' | 'gray' | 'light-gray'
-  open: boolean
-  children: ReactNode
-  onClick?: () => void
-  className?: string
-}) {
-  const color = props.color ?? 'gray'
-
-  return (
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-    <div
-      className={clsx(
-        'flex cursor-pointer select-none flex-row items-center whitespace-nowrap rounded-full py-0.5 pl-3 pr-1 text-sm outline-none transition-colors',
-        color === 'indigo'
-          ? 'hover:bg-primary-600 focus-visible:bg-primary-600 bg-primary-500 text-white'
-          : color === 'light-gray'
-            ? 'bg-ink-100 hover:bg-ink-200 text-ink-600 dark:bg-ink-300 dark:hover:bg-ink-400'
-            : 'bg-ink-200 hover:bg-ink-300 text-ink-600 dark:bg-ink-300 dark:hover:bg-ink-400',
-        props.className
-      )}
-      onClick={props.onClick}
-    >
-      {/* eslint-disable react/prop-types */}
-      {props.children}
-      <ChevronDownIcon
-        className={clsx('h-4 w-4 transition-transform', props.open ? 'rotate-180' : '')}
-      />
-    </div>
   )
 }

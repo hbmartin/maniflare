@@ -6,7 +6,6 @@ import { MultiDateContract } from './contract'
 import { getMinMax } from './multi-numeric'
 import { YEAR_MS } from './util/time'
 import { dateTimeFormat } from './util/intl'
-export const MAX_MULTI_NUMERIC_ANSWERS = 12
 
 export function getExpectedDate(contract: MultiDateContract, initialOnly?: boolean) {
   const { shouldAnswersSumToOne, isResolved } = contract

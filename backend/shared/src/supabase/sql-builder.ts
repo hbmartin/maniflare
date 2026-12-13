@@ -15,7 +15,7 @@ export type SqlBuilder = {
   offset: number | undefined
 }
 
-export type SqlParts = {
+type SqlParts = {
   with?: string
   select?: string
   from?: string
@@ -30,7 +30,7 @@ export type SqlParts = {
 
 type Args = (Args | SqlParts | SqlBuilder | undefined | false | 0 | '')[]
 
-export function buildSql(...parts: Args): SqlBuilder {
+function buildSql(...parts: Args): SqlBuilder {
   const definedParts = buildArray(parts)
 
   return {
@@ -46,11 +46,6 @@ export function buildSql(...parts: Args): SqlBuilder {
     limit: last(definedParts.filter((part) => part.limit !== undefined))?.limit,
     offset: last(definedParts.filter((part) => part.offset))?.offset,
   }
-}
-
-export function withClause(clause: string, formatValues?: any) {
-  const formattedWith = pgp.as.format(clause, formatValues)
-  return buildSql({ with: formattedWith })
 }
 
 export function select(clause: string) {

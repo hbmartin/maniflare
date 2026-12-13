@@ -22,18 +22,6 @@ export const getUserIdFromUsername = async (pg: SupabaseDirectClient, username?:
   return id
 }
 
-export const getUserFollowerIds = async (userId: string, pg: SupabaseDirectClient) => {
-  const userFollowerIds = await pg.manyOrNone<{ user_id: string }>(
-    `select user_id from user_follows where follow_id = $1`,
-    [userId]
-  )
-  return userFollowerIds.map((r) => r.user_id)
-}
-export const getAllUserIds = async (pg: SupabaseDirectClient) => {
-  const userIds = await pg.map(`select id from users`, [], (r) => r.id)
-  return userIds
-}
-
 /** Updates user data. Handles username as a top-level column.
  *  Do not use for balances — use incrementBalance instead. */
 export const updateUser = async (

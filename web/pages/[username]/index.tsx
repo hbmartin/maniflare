@@ -48,14 +48,15 @@ import ImageWithBlurredShadow from 'web/components/widgets/image-with-blurred-sh
 import { Linkify } from 'web/components/widgets/linkify'
 import { linkClass } from 'web/components/widgets/site-link'
 import { Title } from 'web/components/widgets/title'
-import { ProfileUsername, UserLink } from 'web/components/widgets/user-link'
+import { UserLink } from 'web/components/widgets/user-link'
+import { ProfileUsername } from 'web/components/user/profile-username'
 import { useAdminOrMod } from 'web/hooks/use-admin'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useFollowers, useFollows } from 'web/hooks/use-follows'
 import { useHeaderIsStuck } from 'web/hooks/use-header-is-stuck'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useLeagueInfo } from 'web/hooks/use-leagues'
-import { usePrivateUser, useUser, useWebsocketUser } from 'web/hooks/use-user'
+import { usePrivateUser, useUser, useUserWebsocket } from 'web/hooks/use-user'
 import { useUserBans } from 'web/hooks/use-user-bans'
 import { User } from 'common/user'
 import TrophyIcon from 'web/lib/icons/trophy-icon.svg'
@@ -107,7 +108,7 @@ export default function UserPage(props: {
   )
 }
 
-export const DeletedUser = () => {
+const DeletedUser = () => {
   return (
     <Page trackPageView={'deleted user profile'}>
       <Head>
@@ -130,7 +131,7 @@ function UserProfile(props: {
   hasCreatedQuestion: boolean
 }) {
   const { rating, hasCreatedQuestion, shouldIgnoreUser, reviewCount, averageRating } = props
-  const user = useWebsocketUser(props.user.id) ?? props.user
+  const user = useUserWebsocket(props.user.id) ?? props.user
   const isMobile = useIsMobile()
   const router = useRouter()
   const currentUser = useUser()

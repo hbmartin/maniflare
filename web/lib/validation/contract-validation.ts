@@ -32,11 +32,11 @@ export type ValidationErrors = {
   [key: string]: string
 }
 
-export type ValidationWarnings = {
+type ValidationWarnings = {
   [key: string]: string
 }
 
-export type ValidationResult = {
+type ValidationResult = {
   errors: ValidationErrors
   warnings: ValidationWarnings
   isValid: boolean
@@ -276,28 +276,4 @@ export function validateContractForm(
     warnings,
     isValid: Object.keys(errors).length === 0,
   }
-}
-
-// Helper function to get error message for a specific field
-export function getFieldError(
-  validationResult: ValidationResult,
-  field: string
-): string | undefined {
-  return validationResult.errors[field]
-}
-
-// Helper function to get warning message for a specific field
-export function getFieldWarning(
-  validationResult: ValidationResult,
-  field: string
-): string | undefined {
-  return validationResult.warnings[field]
-}
-
-// Helper function to check if form is ready to submit
-export function canSubmitForm(
-  state: ContractFormState,
-  validationResult: ValidationResult
-): boolean {
-  return validationResult.isValid && state.question.trim().length > 0
 }

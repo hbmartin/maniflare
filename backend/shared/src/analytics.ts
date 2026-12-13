@@ -36,21 +36,6 @@ export function recordEvent(
   }
 }
 
-export const track = async (
-  userId: string,
-  eventName: string,
-  eventProperties?: Record<string, unknown>,
-  _amplitudeProperties?: unknown
-) => {
-  const { contractId, ...properties } = eventProperties ?? {}
-  recordEvent(
-    eventName,
-    userId,
-    typeof contractId === 'string' ? contractId : undefined,
-    properties
-  )
-}
-
 /** An event that is also kept in the audit log. */
 export const trackPublicEvent = async (
   userId: string,

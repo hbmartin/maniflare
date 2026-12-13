@@ -12,7 +12,7 @@ import {
 import { formatLargeNumber, formatPercent } from 'common/util/format'
 import { Bet } from 'common/bet'
 import { STONK_NO, STONK_YES } from 'common/stonk'
-import { AnswerLabel } from './answers/answer-components'
+import { AnswerLabel } from 'web/components/answers/answer-label'
 import { Answer } from 'common/answer'
 
 export function OutcomeLabel(props: {
@@ -130,7 +130,7 @@ export function PseudoNumericOutcomeLabel(props: { outcome: resolution }) {
   if (outcome === 'MKT') return <ProbLabel />
   return <CancelLabel />
 }
-export function StonkOutcomeLabel(props: { outcome: resolution }) {
+function StonkOutcomeLabel(props: { outcome: resolution }) {
   const { outcome } = props
 
   if (outcome === 'YES') return <BuyLabel />
@@ -195,7 +195,7 @@ export function CancelLabel() {
   return <span className="text-yellow-600">N/A</span>
 }
 
-export function ProbLabel() {
+function ProbLabel() {
   return <span className="text-sky-600">PROB</span>
 }
 

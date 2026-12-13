@@ -60,8 +60,6 @@ export function command<A, R>(
     })
 }
 
-export const hasCommand = (name: string) => registry.has(name)
-
 async function coordinate<R>(cmd: Command): Promise<R> {
   const context = tryGetContext()
   const run = registry.get(cmd.name)

@@ -9,7 +9,7 @@ import { convertUser } from 'common/db/convert'
 import type { Row } from 'common/db/types'
 import { normalizeEmail, pendingInvitation } from './membership'
 
-export const STARTING_MANA_DESCRIPTION = 'Starting mana'
+const STARTING_MANA_DESCRIPTION = 'Starting mana'
 
 /**
  * Makes a signed-in invitee a User: they pick a username, the User gets the

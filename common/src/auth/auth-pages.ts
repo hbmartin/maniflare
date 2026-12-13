@@ -6,7 +6,7 @@ import { isLocalPath } from 'common/util/safe-url'
 // redirects, and the browser (web/lib/auth/client.ts).
 
 export const SIGN_IN_PATH = '/sign-in'
-export const ONBOARDING_PATH = '/onboarding'
+const ONBOARDING_PATH = '/onboarding'
 
 /** Whether `path` (a path, with or without a query) is a step of signing in. */
 export function isAuthPage(path: string) {

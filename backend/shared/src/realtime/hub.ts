@@ -75,12 +75,12 @@ const OWNED_TOPIC_PREFIXES = [
   'user-unlisted-orders/',
 ]
 
-export const userTag = (uid: string) => `uid:${uid}`
+const userTag = (uid: string) => `uid:${uid}`
 /** The tags a socket is accepted with: its id, and its User. */
 export const socketTags = (sid: string, uid: string) => [sid, userTag(uid)]
 
 /** Why `uid` may not follow `topic`, or undefined if they may. */
-export function topicRefusal(uid: string, topic: string) {
+function topicRefusal(uid: string, topic: string) {
   if (!topic || topic.length > MAX_TOPIC_LENGTH) return `Invalid topic`
   const owned = OWNED_TOPIC_PREFIXES.find((p) => topic.startsWith(p))
   if (owned && topic.slice(owned.length) !== uid) return `Only its User may follow ${topic}`

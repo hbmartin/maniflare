@@ -3,7 +3,7 @@ import * as RxSlider from '@radix-ui/react-slider'
 import { ReactNode } from 'react'
 import { filterDefined } from 'common/util/array'
 
-export const sliderColors = {
+const sliderColors = {
   green: ['bg-teal-400', 'focus:outline-teal-600/30 bg-teal-600'],
   'light-green': [
     'bg-emerald-200/50 dark:bg-emerald-800/50',
@@ -19,7 +19,7 @@ export const sliderColors = {
 } as const
 
 export type SliderColor = keyof typeof sliderColors | `#${string}`
-export type Mark = { value: number; label: string }
+type Mark = { value: number; label: string }
 
 export function Slider(props: {
   amount: number

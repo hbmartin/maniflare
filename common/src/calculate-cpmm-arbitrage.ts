@@ -1,4 +1,4 @@
-import { MAX_CPMM_PROB, MIN_CPMM_PROB } from 'common/contract'
+import { MAX_CPMM_PROB, MIN_CPMM_PROB } from './cpmm-market'
 import { Dictionary, first, groupBy, mapValues, sum, sumBy } from 'lodash'
 import { Answer, answerP } from './answer'
 import { Bet, LimitBet, maker } from './bet'
@@ -369,7 +369,7 @@ export function calculateCpmmMultiArbitrageYesBets(
   return result
 }
 
-export type PreliminaryBetResults = ReturnType<typeof computeFills> & {
+type PreliminaryBetResults = ReturnType<typeof computeFills> & {
   answer: Answer
   // iteration index within a multi-buy cycle; 0 is paid with user's amount,
   // >0 iterations are funded by arbitrage extraMana and should be free for the taker.
@@ -979,7 +979,7 @@ export const verifyCpmmMulti2BetResult = (
   }
 }
 
-export const getBetResultsAndUpdatedAnswers = (
+const getBetResultsAndUpdatedAnswers = (
   answersToBuy: Answer[],
   yesAmounts: number[],
   updatedAnswers: Answer[],
@@ -1077,7 +1077,7 @@ export const getBetResultsAndUpdatedAnswers = (
   }
 }
 
-export const combineBetsOnSameAnswers = (
+const combineBetsOnSameAnswers = (
   bets: PreliminaryBetResults[],
   outcome: 'YES' | 'NO',
   updatedAnswers: Answer[],
@@ -2413,6 +2413,75 @@ export const getSellAllRedemptionPreliminaryBets = (
   })
 }
 
-export function floatingArbitrageEqual(a: number, b: number, epsilon = 0.001) {
+function floatingArbitrageEqual(a: number, b: number, epsilon = 0.001) {
   return Math.abs(a - b) < epsilon
+}
+
+export function calculateCpmmMultiSumsToOneSale(
+  answers: Answer[],
+  answerToSell: Answer,
+  shares: number,
+  outcome: 'YES' | 'NO',
+  limitProb: number | undefined,
+  unfilledBets: LimitBet[],
+  balanceByUserId: { [userId: string]: number },
+  collectedFees: Fees
+) {
+  // Snap floating-point dust (e.g. -4.44e-16) to an exact zero no-op so it
+  // can't invert the arbitrage binary search into NaN. Zero must stay legal:
+  // the sell panel previews with 0 shares while its input is empty.
+  if (floatingEqual(shares, 0)) {
+    shares = 0
+  } else if (shares < 0) {
+    throw new Error('Cannot sell non-positive shares')
+  }
+
+  const { newBetResult, otherBetResults } =
+    outcome === 'YES'
+      ? calculateCpmmMultiArbitrageSellYes(
+          answers,
+          answerToSell,
+          shares,
+          limitProb,
+          unfilledBets,
+          balanceByUserId,
+          collectedFees
+        )
+      : calculateCpmmMultiArbitrageSellNo(
+          answers,
+          answerToSell,
+          shares,
+          limitProb,
+          unfilledBets,
+          balanceByUserId,
+          collectedFees
+        )
+
+  const buyAmount = sumBy(newBetResult.takers, (taker) => taker.amount)
+  // Transform buys of opposite outcome into sells.
+  const saleTakers = newBetResult.takers.map((taker) => ({
+    ...taker,
+    // You bought opposite shares, which combine with existing shares, removing them.
+    shares: -taker.shares,
+    // Opposite shares combine with shares you are selling for Ṁ of shares.
+    // You paid taker.amount for the opposite shares.
+    // Take the negative because this is money you gain.
+    amount: -(taker.shares - taker.amount),
+    isSale: true,
+  }))
+
+  const saleValue = -sumBy(saleTakers, (taker) => taker.amount)
+
+  const transformedNewBetResult = {
+    ...newBetResult,
+    takers: saleTakers,
+    outcome,
+  }
+
+  return {
+    saleValue,
+    buyAmount,
+    newBetResult: transformedNewBetResult,
+    otherBetResults,
+  }
 }

@@ -4,7 +4,7 @@ import { useEffect } from 'react'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { api } from 'web/lib/api/api'
 
-export type PeriodToSnapshots = {
+type PeriodToSnapshots = {
   [time: number]: PortfolioMetrics[]
 }
 export const usePortfolioHistory = (userId: string, period: Period) => {

@@ -110,13 +110,6 @@ export const newTxn = (data: TxnData) =>
 /** The statement that records a Txn made by newTxn. */
 export const insertTxnQuery = (txn: Txn) => insertSql('txns', [txnToRow(txn)])[0]
 
-/** Records a Txn without moving mana. */
-export async function insertTxn(tx: SupabaseDirectClient, data: TxnData) {
-  const txn = newTxn(data)
-  await tx.runStatements([insertTxnQuery(txn)])
-  return txn
-}
-
 export async function insertTxns(pgTransaction: SupabaseDirectClient, txns: TxnData[]) {
   await bulkInsert(pgTransaction, 'txns', txns.map(txnToRow))
 }

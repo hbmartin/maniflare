@@ -104,7 +104,7 @@ export function isSamePrice(a: number, b: number) {
 // way round, a price changed by something other than a bet), the seconds
 // can't be matched to the prices that stood for them, and the average means
 // nothing.
-export function isUnbrokenPricePath(probNow: number, moves: PriceMoves) {
+function isUnbrokenPricePath(probNow: number, moves: PriceMoves) {
   return (
     !moves.hasTie && moves.widestBreak <= SAME_PRICE && isSamePrice(probNow, moves.lastProbAfter)
   )

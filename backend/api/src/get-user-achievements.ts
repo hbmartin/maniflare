@@ -18,9 +18,7 @@ type RankKey = keyof APIResponse<'get-user-achievements'>['ranks']
 export const getUserAchievements: APIHandler<'get-user-achievements'> = async ({ userId }) =>
   loadUserAchievements(userId)
 
-export async function loadUserAchievements(
-  userId: string
-): Promise<APIResponse<'get-user-achievements'>> {
+async function loadUserAchievements(userId: string): Promise<APIResponse<'get-user-achievements'>> {
   const pg = createSupabaseDirectClient()
   const [result, trades, N] = await Promise.all([
     pg.oneOrNone<StatsRow>(STATS_QUERY, [userId]),

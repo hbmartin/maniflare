@@ -5,6 +5,7 @@ import { ChartAnnotation } from 'common/chart-annotation'
 import { sum } from 'lodash'
 import { Answer } from './answer'
 import { getLiquidity } from './calculate-cpmm'
+import { isMultiCpmm } from './cpmm-market'
 import { MultiBase64Points } from './chart'
 import { ContractComment } from './comment'
 import { ContractMetric } from './contract-metric'
@@ -14,6 +15,8 @@ import { Fees } from './fees'
 import { PollOption } from './poll-option'
 import { formatMoney, formatPercent } from './util/format'
 import { DAY_MS } from './util/time'
+
+export { isMultiCpmm, MAX_CPMM_PROB, MIN_CPMM_PROB } from './cpmm-market'
 
 type AnyContractType =
   | (CPMM & Binary)
@@ -363,12 +366,6 @@ export function contractPool(contract: Contract) {
       : 'Empty pool'
 }
 
-// True for any multi-answer CPMM market, v1 or v2. The mechanism is the AMM engine and is
-// orthogonal to outcomeType, so this covers MULTIPLE_CHOICE / NUMBER / MULTI_NUMERIC / DATE
-// alike (they are all cpmm-multi markets). Type guard → MultiContract.
-export const isMultiCpmm = (contract: Contract): contract is MultiContract =>
-  contract.mechanism === 'cpmm-multi-1' || contract.mechanism === 'cpmm-multi-2'
-
 // For sites that only have the mechanism string (destructured, raw, or compound `|| 'cpmm-1'`).
 export const isMultiCpmmMechanism = (mechanism: string): boolean =>
   mechanism === 'cpmm-multi-1' || mechanism === 'cpmm-multi-2'
@@ -565,8 +562,6 @@ export type MaybeAuthedContractParams =
       state: 'deleted'
     }
 
-export const MAX_CPMM_PROB = 0.99
-export const MIN_CPMM_PROB = 0.01
 export const MAX_STONK_PROB = 0.95
 export const MIN_STONK_PROB = 0.2
 

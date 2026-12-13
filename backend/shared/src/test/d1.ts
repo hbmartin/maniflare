@@ -36,7 +36,7 @@ export function emptySqlite(): SqliteDb {
 const migrationsDir = resolve(__dirname, '../../../../migrations')
 
 /** A fresh in-memory database with every migration applied. */
-export function migratedSqlite(): SqliteDb {
+function migratedSqlite(): SqliteDb {
   const db = emptySqlite()
   applySqliteMigrations(db)
   return db
@@ -59,7 +59,7 @@ export function applySqliteMigrations(db: SqliteDb, { after = -1, through = Infi
  * A stand-in for the D1 binding: one statement per prepare, and atomic
  * batches. `calls` records each call's statements, one array per call.
  */
-export function fakeD1(db: SqliteDb) {
+function fakeD1(db: SqliteDb) {
   const calls: string[][] = []
   const run = (sql: string): D1ResultLike => {
     const results = db.prepare(sql).all()

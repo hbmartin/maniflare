@@ -5,7 +5,7 @@ import { ReactNode } from 'react'
 
 import { AnimationOrNothing } from './customizeable-dropdown'
 
-export type SelectDropdownOption<T extends string | number> = {
+type SelectDropdownOption<T extends string | number> = {
   value: T
   label: ReactNode
   disabled?: boolean

@@ -7,7 +7,7 @@ import { useIsAuthorized, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 
 /** On/off settings saved on the account through me/update. */
-export type AccountToggleField = 'hideApiTrades' | 'showOrderBook'
+type AccountToggleField = 'hideApiTrades' | 'showOrderBook'
 
 // userId: the account the click is for, or null for a signed-out visitor. It's
 // undefined if it was made before it was known who's signed in.

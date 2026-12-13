@@ -48,11 +48,11 @@ const sizeClasses = {
   '2xl': 'px-6 py-3 text-xl font-semibold',
 }
 
-export const baseButtonClasses =
+const baseButtonClasses =
   'font-md inline-flex items-center justify-center rounded-md ring-inset transition-colors disabled:cursor-not-allowed text-center'
 
 const solid = 'disabled:bg-ink-300 text-white'
-export const outline =
+const outline =
   'ring-1 ring-current hover:ring-transparent disabled:ring-ink-300 disabled:text-ink-300 hover:text-ink-0 disabled:bg-inherit'
 const gradient = [solid, 'bg-gradient-to-r hover:saturate-150 disabled:bg-none']
 

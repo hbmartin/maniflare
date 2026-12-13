@@ -1,5 +1,5 @@
 import { addBounty } from '../add-bounty'
-import { awardBounty } from '../award-bounty'
+import { awardBountyEndpoint } from '../award-bounty'
 import { cancelbounty } from '../cancel-bounty'
 import { managram } from '../managram'
 import type { Handlers } from './types'
@@ -9,6 +9,6 @@ import type { Handlers } from './types'
 export const transfersHandlers: Handlers = {
   managram,
   'market/:contractId/add-bounty': addBounty,
-  'market/:contractId/award-bounty': awardBounty,
+  'market/:contractId/award-bounty': awardBountyEndpoint,
   'cancel-bounty': cancelbounty,
 }

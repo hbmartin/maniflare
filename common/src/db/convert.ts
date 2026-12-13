@@ -34,7 +34,7 @@ type TypeConverter<R extends TableName, T extends Record<string, any>> = {
  * Converts a row to its app type: the JSON `data` spread first, then each
  * other column camelCased, optionally converted or dropped.
  */
-export const convertSQLtoTS = <R extends TableName, T extends Record<string, any>>(
+const convertSQLtoTS = <R extends TableName, T extends Record<string, any>>(
   sqlData: Partial<Row<R>> & { data?: any },
   converters: TypeConverter<R, T>,
   expandData = true

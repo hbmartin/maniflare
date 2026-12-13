@@ -40,7 +40,7 @@ export const useLastPageBet = () =>
     () => undefined
   )
 
-export const NEXT_MARKET_PROMPT_QUERY_PARAM = 'nextMarketPrompt'
+const NEXT_MARKET_PROMPT_QUERY_PARAM = 'nextMarketPrompt'
 const OVERRIDE_STORAGE_KEY = 'next-market-prompt-override'
 
 const parseVariant = (value: string | null | undefined): NextMarketPromptVariant | undefined =>

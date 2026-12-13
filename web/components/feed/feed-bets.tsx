@@ -29,7 +29,7 @@ import { api } from 'web/lib/api/api'
 import { track } from 'web/lib/service/analytics'
 import { MoneyDisplay } from '../bet/money-display'
 import { ShareBetModal } from '../bet/share-bet'
-import { getPseudonym } from '../charts/contract/choice'
+import { getPseudonym } from 'web/components/charts/contract/answer-colors'
 import { UserHovercard } from '../user/user-hovercard'
 import { InfoTooltip } from '../widgets/info-tooltip'
 
@@ -512,7 +512,7 @@ export const FeedReplyBet = memo(function FeedReplyBet(props: {
   )
 })
 
-export function BetStatusesText(props: {
+function BetStatusesText(props: {
   contract: Contract
   bets: Bet[]
   className?: string
@@ -557,7 +557,7 @@ export function BetStatusesText(props: {
   )
 }
 
-export function BetStatusText(props: {
+function BetStatusText(props: {
   contract: Contract
   bet: Bet
   hideUser?: boolean

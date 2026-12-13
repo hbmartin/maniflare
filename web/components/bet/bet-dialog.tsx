@@ -34,7 +34,7 @@ import { keyBy, maxBy, sortBy } from 'lodash'
 import { Button } from 'web/components/buttons/button'
 import { Input } from 'web/components/widgets/input'
 import { AnswerBar } from 'web/components/answers/answer-components'
-import { getAnswerColor } from '../charts/contract/choice'
+import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import { TradeDialog, TradeModal, TradeTicket } from './trade-ticket'
 
 export function BetDialog(props: {
@@ -123,7 +123,7 @@ export function BetDialog(props: {
 }
 
 /** Three answers that sum to 100%, e.g. home / draw / away. */
-export const isThreeWayMulti = (contract: Contract) =>
+const isThreeWayMulti = (contract: Contract) =>
   isMultiCpmm(contract) &&
   contract.outcomeType === 'MULTIPLE_CHOICE' &&
   contract.answers.length === 3 &&
@@ -131,7 +131,7 @@ export const isThreeWayMulti = (contract: Contract) =>
   contract.shouldAnswersSumToOne
 
 /** One ticket for a three-way market: pick an answer, then Yes or No. */
-export function ThreeWayTradeDialog(props: {
+function ThreeWayTradeDialog(props: {
   contract: CPMMMultiContract
   open: boolean
   setOpen: (open: boolean) => void

@@ -17,7 +17,7 @@ import {
   getSearchRequestDebounceMs,
   shouldRetryStaleSearchRequest,
 } from 'common/search-request-coordination'
-import type { SearchAdditionalFilter, SearchParams } from 'web/components/search'
+import type { SearchAdditionalFilter, SearchParams } from 'web/components/search/search-filters'
 import { useDebouncedEffect } from 'web/hooks/use-debounced-effect'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { api, searchGroups } from 'web/lib/api/api'

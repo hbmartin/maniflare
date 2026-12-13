@@ -1,0 +1,178 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "minimumVersion": "3.56.0",
+  "entry": [
+    "web/pages/**/*.{ts,tsx}",
+    "worker/index.ts",
+    "worker/api-only.ts",
+    "installer/index.ts",
+    "backend/api/src/coordinator.ts",
+    "common/src/db/schema/auth.ts"
+  ],
+  "supportEntry": [
+    "backend/shared/src/auth/cli.ts",
+    "backend/shared/benchmarks/portfolio-metric-grouping.cjs",
+    "web/lib/util/test-setup.ts",
+    "scripts/migration-fixtures/*.mjs",
+    "worker/test/email-dlq-sink.mjs"
+  ],
+  "ignorePatterns": [
+    "common/lib/**",
+    "client-common/lib/**",
+    "backend/*/lib/**",
+    "**/.next/**",
+    "**/.open-next/**",
+    "**/.wrangler/**",
+    "**/worker-configuration.d.ts"
+  ],
+  "workspaces": {
+    "settings": {
+      "web": {
+        "ignoreDependencies": ["@svgr/webpack", "@types/d3"]
+      }
+    }
+  },
+  "rules": {
+    "circular-dependencies": "error",
+    "package-cycle": "error",
+    "boundary-violation": "error",
+    "policy-violation": "error",
+    "unused-dev-dependencies": "error"
+  },
+  "boundaries": {
+    "zones": [
+      {
+        "name": "installer",
+        "patterns": ["installer/**"]
+      },
+      {
+        "name": "tests",
+        "patterns": [
+          "**/*.{test,spec}.{ts,tsx,mts,js,mjs}",
+          "worker/test/**",
+          "e2e/**",
+          "web/lib/util/test-setup.ts"
+        ]
+      },
+      {
+        "name": "common",
+        "patterns": ["common/**"]
+      },
+      {
+        "name": "client-common",
+        "patterns": ["client-common/**"]
+      },
+      {
+        "name": "web",
+        "patterns": ["web/**"]
+      },
+      {
+        "name": "shared",
+        "patterns": ["backend/shared/**"]
+      },
+      {
+        "name": "api",
+        "patterns": ["backend/api/**"]
+      },
+      {
+        "name": "scheduler",
+        "patterns": ["backend/scheduler/**"]
+      },
+      {
+        "name": "worker",
+        "patterns": ["worker/**"]
+      }
+    ],
+    "rules": [
+      {
+        "from": "installer",
+        "allow": []
+      },
+      {
+        "from": "tests",
+        "allow": ["common", "client-common", "web", "shared", "api", "scheduler", "worker"]
+      },
+      {
+        "from": "common",
+        "allow": []
+      },
+      {
+        "from": "client-common",
+        "allow": ["common"]
+      },
+      {
+        "from": "web",
+        "allow": ["common", "client-common"]
+      },
+      {
+        "from": "shared",
+        "allow": ["common"]
+      },
+      {
+        "from": "api",
+        "allow": ["common", "shared"]
+      },
+      {
+        "from": "scheduler",
+        "allow": ["common", "shared", "api"]
+      },
+      {
+        "from": "worker",
+        "allow": ["common", "web", "shared", "api", "scheduler"]
+      }
+    ]
+  },
+  "bannedDependencies": {
+    "installer": {
+      "zones": ["tests", "common", "client-common", "web", "shared", "api", "scheduler", "worker"],
+      "reason": "This package is outside the allowed dependencies of the importing zone."
+    },
+    "common": {
+      "zones": ["installer"],
+      "reason": "This package is outside the allowed dependencies of the importing zone."
+    },
+    "client-common": {
+      "zones": ["installer", "common", "shared", "api", "scheduler", "worker"],
+      "reason": "This package is outside the allowed dependencies of the importing zone."
+    },
+    "web": {
+      "zones": ["installer", "common", "client-common", "shared", "api", "scheduler"],
+      "reason": "This package is outside the allowed dependencies of the importing zone."
+    },
+    "shared": {
+      "zones": ["installer", "common", "client-common", "web"],
+      "reason": "This package is outside the allowed dependencies of the importing zone."
+    },
+    "api": {
+      "zones": ["installer", "common", "client-common", "web", "shared"],
+      "reason": "This package is outside the allowed dependencies of the importing zone."
+    },
+    "scheduler": {
+      "zones": ["installer", "common", "client-common", "web", "shared", "api"],
+      "reason": "This package is outside the allowed dependencies of the importing zone."
+    },
+    "worker": {
+      "zones": ["installer", "common", "client-common", "web", "shared", "api", "scheduler"],
+      "reason": "This package is outside the allowed dependencies of the importing zone."
+    },
+    "@manifold/api": {
+      "zones": ["installer", "common", "client-common", "web", "shared"],
+      "reason": "This package is outside the allowed dependencies of the importing zone."
+    }
+  },
+  "usedClassMembers": [
+    {
+      "extends": "DurableObject",
+      "members": [
+        "authorize",
+        "begin",
+        "broadcast",
+        "claim",
+        "deselect",
+        "disconnectUser",
+        "exec",
+        "select"
+      ]
+    }
+  ]
+}

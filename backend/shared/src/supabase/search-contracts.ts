@@ -248,7 +248,7 @@ type SortFields = Record<
     keyDirections?: SearchSortDirection[]
   }
 >
-export const sortFields: SortFields = {
+const sortFields: SortFields = {
   score: {
     sql: `importance_score desc nulls first, unique_bettor_count`,
     // Term for term what `sql` says. A single callback that fell back to the

@@ -20,26 +20,10 @@ import { removeUndefinedProps } from './util/object'
  *
  * This simplifies to: yesShares * prob + noShares * (1 - prob)
  */
-export const calculatePayoutFromShares = (
-  totalShares: { [outcome: string]: number },
-  prob: number
-) => {
+const calculatePayoutFromShares = (totalShares: { [outcome: string]: number }, prob: number) => {
   const yesShares = totalShares['YES'] ?? 0
   const noShares = totalShares['NO'] ?? 0
   return yesShares * prob + noShares * (1 - prob)
-}
-
-export const computeInvestmentValueCustomProb = (bets: Bet[], contract: Contract, p: number) => {
-  return sumBy(bets, (bet) => {
-    if (!contract) return 0
-    const { outcome, shares } = bet
-
-    const betP = outcome === 'YES' ? p : 1 - p
-
-    const value = betP * shares
-    if (isNaN(value)) return 0
-    return value
-  })
 }
 
 export const ELASTICITY_BET_AMOUNT = 10000 // readjust with platform volume
@@ -70,7 +54,7 @@ export const computeElasticity = (
   }
 }
 
-export const computeBinaryCpmmElasticity = (
+const computeBinaryCpmmElasticity = (
   unfilledBets: LimitBet[],
   cpmmState: CpmmState,
   betAmount: number
@@ -216,7 +200,7 @@ export type MarginalBet = Pick<
   | 'probAfter'
 >
 
-export const calculateUserMetricsWithNewBetsOnly = (
+const calculateUserMetricsWithNewBetsOnly = (
   newBets: MarginalBet[],
   um: Omit<ContractMetric, 'id'>
 ) => {
@@ -420,7 +404,7 @@ const defaultTimeScaleValues = {
 }
 
 // We could do this all in the database trigger, but the logic gets hairy
-export const applyMetricToSummary = <T extends Omit<ContractMetric, 'id'> | ContractMetric>(
+const applyMetricToSummary = <T extends Omit<ContractMetric, 'id'> | ContractMetric>(
   metric: T,
   summary: T,
   add: boolean

@@ -29,7 +29,7 @@ import {
 } from './answer-components'
 import { useAdmin } from 'web/hooks/use-admin'
 import { AmountInput } from '../widgets/amount-input'
-import { getAnswerColor } from '../charts/contract/choice'
+import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import { YesNoCancelSelector } from '../bet/yes-no-selector'
 import { resolution } from 'common/contract'
 import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
@@ -317,7 +317,7 @@ export const AnswersResolvePanel = (props: {
   )
 }
 
-export function ResolutionAnswerItem(props: {
+function ResolutionAnswerItem(props: {
   answer: Answer
   contract: MultiContract
   showChoice: 'radio' | 'checkbox' | undefined

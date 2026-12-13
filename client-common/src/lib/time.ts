@@ -42,7 +42,7 @@ export function formatTimeShort(time: number) {
   return dayjs(time).format('MMM D, h:mma')
 }
 
-export function formatJustTime(time: number) {
+function formatJustTime(time: number) {
   return dayjs(time).format('h:mma')
 }
 

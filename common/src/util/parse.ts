@@ -20,7 +20,7 @@ export function getUrl(text: string) {
 export const beginsWith = (text: string, query: string) =>
   text.toLocaleLowerCase().startsWith(query.toLocaleLowerCase())
 
-export const wordIn = (word: string, corpus: string) => {
+const wordIn = (word: string, corpus: string) => {
   word = word.toLocaleLowerCase()
   corpus = corpus.toLocaleLowerCase()
 

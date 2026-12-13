@@ -3,7 +3,7 @@ import { type JSONContent } from '@tiptap/core'
 
 import { sanitizeRichText } from 'common/util/rich-text-sanitize'
 
-export const contentSchema: z.ZodType<JSONContent> = z.lazy(() =>
+const contentSchema: z.ZodType<JSONContent> = z.lazy(() =>
   z.intersection(
     z.record(z.any()),
     z.object({
@@ -38,34 +38,6 @@ export const richTextSchema = contentSchema.transform((doc, ctx) => {
   }
   return clean
 })
-
-export const DashboardQuestionItemSchema = z
-  .object({
-    type: z.literal('question'),
-    slug: z.string(),
-  })
-  .strict()
-
-export const DashboardLinkItemSchema = z
-  .object({
-    type: z.literal('link'),
-    url: z.string(),
-  })
-  .strict()
-
-export const DashboardTextItemSchema = z
-  .object({
-    type: z.literal('text'),
-    id: z.string(),
-    content: contentSchema,
-  })
-  .strict()
-
-export const DashboardItemSchema = z.union([
-  DashboardQuestionItemSchema,
-  DashboardLinkItemSchema,
-  DashboardTextItemSchema,
-])
 
 // Zod doesn't handle z.coerce.boolean() properly for GET requests
 export const coerceBoolean = z

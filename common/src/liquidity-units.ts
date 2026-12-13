@@ -255,7 +255,7 @@ export const getLiquidityPoolsValue = (pools: LiquidityPools, jointPending: numb
 
 // An add goes into the pools in this many equal parts, one on each run of
 // the drizzle that passes its check of the prices.
-export const LP_DEPLOY_PARTS = 4
+const LP_DEPLOY_PARTS = 4
 
 // Joint pending liquidity at or under this, in a bucket, is not worth a
 // run of the drizzle: the drizzle doesn't select a market for it alone. A
@@ -266,7 +266,7 @@ export const DRIZZLE_PENDING_THRESHOLD = 1e-7
 // The least a part of an add is: an add of less than four of these goes
 // in whole. A part too small for the pools to take as it is would be
 // proposed again on every run of a quiet market.
-export const LP_SMALLEST_PART = 0.01
+const LP_SMALLEST_PART = 0.01
 
 // What one run of the drizzle takes from a row's pending liquidity: a
 // quarter of what the add puts in, or all that is left once that is no

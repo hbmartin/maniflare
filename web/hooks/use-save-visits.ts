@@ -13,10 +13,3 @@ export const useSaveContractVisitsLocally = (shouldSave: boolean, contractId: st
     }
   }, [shouldSave, contractId])
 }
-
-export const getSavedContractVisitsLocally = () => {
-  if (!safeLocalStorage) return undefined
-
-  const contractIds = JSON.parse(safeLocalStorage.getItem(savedVisitsKey) || '[]')
-  return contractIds
-}

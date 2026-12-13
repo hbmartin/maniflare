@@ -2,20 +2,16 @@ import { convertBet } from 'common/db/convert'
 import { APIParams } from 'common/api/schema'
 import { Bet, LimitBet } from 'common/bet'
 import { ContractComment } from 'common/comment'
-import { ContractMetric } from 'common/contract-metric'
+
 import { buildArray } from 'common/util/array'
 import { removeUndefinedProps } from 'common/util/object'
-import { bulkUpdateUserMetricsWithNewBetsOnly } from 'shared/helpers/user-contract-metrics'
+
 import { pgp, SupabaseDirectClient } from 'shared/supabase/init'
 import { chunkedSql } from 'shared/db/write'
-import { bulkInsert, bulkInsertQuery, insert } from 'shared/supabase/utils'
+import { bulkInsertQuery } from 'shared/supabase/utils'
 import type { Insert } from 'common/db/types'
 import { broadcastOrders } from 'shared/websockets/helpers'
 import { from, join, limit, orderBy, renderSql, select, where } from './sql-builder'
-
-export const getBetsDirect = async (pg: SupabaseDirectClient, ids: string[]) => {
-  return await pg.map(`select * from contract_bets where bet_id in ($1:list)`, [ids], convertBet)
-}
 
 export const getBetsWithFilter = async (pg: SupabaseDirectClient, options: APIParams<'bets'>) => {
   const {
@@ -133,34 +129,6 @@ export const getBetsRepliedToComment = async (
     [comment.id, comment.createdTime, contractId],
     convertBet
   )
-}
-
-export const insertBet = async (
-  bet: Omit<Bet, 'id'>,
-  pg: SupabaseDirectClient,
-  contractMetrics: ContractMetric[]
-) => {
-  const [updatedMetrics, insertedBet] = await Promise.all([
-    bulkUpdateUserMetricsWithNewBetsOnly(pg, [bet], contractMetrics, true),
-    insert(pg, 'contract_bets', betToRow(bet)),
-  ])
-  return { updatedMetrics, insertedBet }
-}
-
-export const insertZeroAmountLimitBet = async (bet: Bet, pg: SupabaseDirectClient) => {
-  return await insert(pg, 'contract_bets', betToRow(bet))
-}
-
-export const bulkInsertBets = async (
-  pg: SupabaseDirectClient,
-  bets: Bet[],
-  contractMetrics: ContractMetric[]
-) => {
-  const [updatedMetrics, insertedBets] = await Promise.all([
-    bulkUpdateUserMetricsWithNewBetsOnly(pg, bets, contractMetrics, true),
-    bulkInsert(pg, 'contract_bets', bets.map(betToRow)),
-  ])
-  return { updatedMetrics, insertedBets }
 }
 export const bulkInsertBetsQuery = (bets: Bet[]) => {
   return bulkInsertQuery('contract_bets', bets.map(betToRow), false)

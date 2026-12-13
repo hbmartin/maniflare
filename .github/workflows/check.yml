@@ -26,6 +26,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
       - name: Install pnpm
         uses: pnpm/action-setup@v6
       - name: Install Node 22
@@ -56,7 +58,21 @@ jobs:
 
       - name: Lint
         if: ${{ !cancelled() }}
-        run: pnpm run lint
+        run: pnpm run lint && pnpm run lint:typed
+
+      - name: Check architecture and dead code
+        if: ${{ !cancelled() }}
+        run: pnpm run check:architecture && pnpm run check:dead-code
+
+      - name: Check diff policy
+        if: ${{ !cancelled() }}
+        env:
+          CHECK_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -z "$CHECK_BASE" || "$CHECK_BASE" =~ ^0+$ ]]; then
+            CHECK_BASE=$(git rev-parse HEAD^)
+          fi
+          pnpm run check:diff-policy "$CHECK_BASE"
 
       - name: Check formatting
         if: ${{ !cancelled() }}

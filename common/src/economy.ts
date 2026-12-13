@@ -33,17 +33,12 @@ export const getAnte = (
 
 /* Mana */
 export const STARTING_BALANCE = 1000
-export const SIGNUP_BONUS_DESCRIPTION = 'Signup bonus'
 
 const TRADER_BONUS_PROMO_MULTIPLIER = 2
 const uniqueBettorBonusAmounts = [3, 10, 15, 20].map((n) => n * TRADER_BONUS_PROMO_MULTIPLIER)
 export const getUniqueBettorBonusAmount = (liquidity: number, numAnswers: number) => {
   return uniqueBettorBonusAmounts[getTierIndexFromLiquidityAndAnswers(liquidity, numAnswers)]
 }
-
-export const UNIQUE_BETTOR_LIQUIDITY = 20
-export const SMALL_UNIQUE_BETTOR_LIQUIDITY = 5
-export const MAX_TRADERS_FOR_BIG_BONUS = 50
 
 export const SUBSIDY_FEE = 0
 

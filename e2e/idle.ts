@@ -5,7 +5,7 @@ import { expect, type Frame, type Locator, type Page } from '@playwright/test'
 // AGENTS.md): about 1.9 s of every 2 s went to scripting, and nothing failed.
 
 /** Fails if `page`, left alone, keeps its main thread busy. */
-export async function expectMainThreadIdle(page: Page, label: string) {
+async function expectMainThreadIdle(page: Page, label: string) {
   const cdp = await page.context().newCDPSession(page)
   try {
     await cdp.send('Performance.enable')

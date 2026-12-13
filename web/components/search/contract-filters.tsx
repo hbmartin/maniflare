@@ -27,12 +27,12 @@ import {
   POLL_SORTS,
   PREDICTION_MARKET_PROB_SORTS,
   PREDICTION_MARKET_SORTS,
-  SORTS,
+  SEARCH_SORT_OPTIONS,
   SearchParams,
   Sort,
   bountySorts,
   predictionMarketSorts,
-} from '../search'
+} from 'web/components/search/search-filters'
 import {
   AdditionalFilterPill,
   FilterDropdownPill,
@@ -41,12 +41,12 @@ import {
   unselectedClass,
 } from './filter-pills'
 import { useUser } from 'web/hooks/use-user'
-import { LIQUIDITY_KEY } from '../search'
+import { LIQUIDITY_KEY } from 'web/components/search/search-filters'
 import { formatMoney } from 'common/util/format'
 import { liquidityTiers } from 'common/tier'
 import { LiveRegion } from '../widgets/live-region'
 
-export const LIQUIDITY_TIER_LABELS = liquidityTiers.map((tier) => ({
+const LIQUIDITY_TIER_LABELS = liquidityTiers.map((tier) => ({
   label: formatMoney(tier) + '+',
   value: tier.toString(),
 }))
@@ -120,7 +120,7 @@ export function ContractFilters(props: {
     sort === 'resolve-date' || sort === 'close-date' || contractType === 'BOUNTIED_QUESTION'
 
   const liquidityFilter = LIQUIDITY_TIER_LABELS.find((tier) => tier.value === liquidity)
-  const sortLabel = getLabelFromValue(SORTS, sort)
+  const sortLabel = getLabelFromValue(SEARCH_SORT_OPTIONS, sort)
   const contractTypeLabel = getLabelFromValue(CONTRACT_TYPES, contractType)
 
   const extraSortOptions = contractType == 'BOUNTIED_QUESTION' ? DEFAULT_BOUNTY_SORTS : []
@@ -216,14 +216,16 @@ export function ContractFilters(props: {
             onSelect={() => {
               if (sort === sortValue) {
                 selectSort(DEFAULT_SORT)
-                setAnnouncement(`Removed sort ${getLabelFromValue(SORTS, sortValue)}`)
+                setAnnouncement(`Removed sort ${getLabelFromValue(SEARCH_SORT_OPTIONS, sortValue)}`)
               } else {
                 selectSort(sortValue as Sort)
-                setAnnouncement(`Selected sort ${getLabelFromValue(SORTS, sortValue)}`)
+                setAnnouncement(
+                  `Selected sort ${getLabelFromValue(SEARCH_SORT_OPTIONS, sortValue)}`
+                )
               }
             }}
           >
-            {getLabelFromValue(SORTS, sortValue)}
+            {getLabelFromValue(SEARCH_SORT_OPTIONS, sortValue)}
           </FilterPill>
         ))}
 
@@ -439,60 +441,5 @@ function FilterModal(props: {
         </Col>
       </Col>
     </Modal>
-  )
-}
-
-function ToggleButton(props: {
-  onClick: () => void
-  selected: boolean
-  children: React.ReactNode
-}) {
-  const { onClick, selected, children } = props
-  return (
-    <button
-      className={clsx(
-        'flex h-full items-center rounded px-3 transition-colors',
-        selected
-          ? 'bg-indigo-600 text-white'
-          : 'dark:bg-ink-300 dark:text-ink-600 text-ink-500 bg-ink-200 hover:bg-ink-300 dark:hover:bg-ink-400'
-      )}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  )
-}
-
-export function BestHotToggle(props: {
-  sort: Sort
-  onChange: (params: Partial<SearchParams>) => void
-}) {
-  const { sort, onChange } = props
-
-  return (
-    <Row className="h-8 gap-1 rounded text-sm">
-      <ToggleButton
-        onClick={() => {
-          if (sort === 'score') {
-            onChange({ s: 'freshness-score' })
-          }
-          onChange({ s: 'score' })
-        }}
-        selected={sort == 'score'}
-      >
-        Best
-      </ToggleButton>
-      <ToggleButton
-        onClick={() => {
-          if (sort === 'freshness-score') {
-            onChange({ s: 'score' })
-          }
-          onChange({ s: 'freshness-score' })
-        }}
-        selected={sort == 'freshness-score'}
-      >
-        Hot
-      </ToggleButton>
-    </Row>
   )
 }

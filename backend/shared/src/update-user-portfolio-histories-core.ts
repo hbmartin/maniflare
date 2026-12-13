@@ -179,7 +179,7 @@ export async function updateUserPortfolioHistoriesCore(userIds?: string[]) {
           .catch((e) => log.error('Error inserting user portfolio history', e))
           .then(() => log('Finished creating Supabase portfolio history entries...')),
       userIdsNotWritten.length > 0 &&
-        pg.query(
+        pg.none(
           `update user_portfolio_history_latest set last_calculated = $1 where user_id in ($2:list)`,
           [now, userIdsNotWritten]
         )

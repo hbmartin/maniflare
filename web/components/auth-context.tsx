@@ -1,5 +1,5 @@
 'use client'
-import { createContext, ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
 import { trackUserChanges } from 'client-common/hooks/use-websocket-user'
@@ -9,7 +9,7 @@ import { safeJsonParse } from 'common/util/json'
 import { type PrivateUser, type User, type UserAndPrivateUser } from 'common/user'
 import { useEffectCheckEquality } from 'web/hooks/use-effect-check-equality'
 import { useStateCheckEquality } from 'web/hooks/use-state-check-equality'
-import { useWebsocketPrivateUser, useWebsocketUser } from 'web/hooks/use-user'
+import { usePrivateUserWebsocket, useUserWebsocket } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 import { useRefreshAllClients } from 'web/hooks/use-refresh-all-clients'
 import { goToOnboarding, leaveDeadSession } from 'web/lib/auth/client'
@@ -17,20 +17,7 @@ import { CACHED_USER_KEY, setSignedInUserId } from 'web/lib/auth/signed-in-user'
 import { safeLocalStorage } from 'web/lib/util/local'
 import { Row } from './layout/row'
 import { TokenNumber } from './widgets/token-number'
-
-// Either we haven't looked up the logged in user yet (undefined), or we know
-// the user is not logged in (null), or we know the user is logged in.
-export type AuthUser =
-  | undefined
-  | null
-  | {
-      user: User | undefined
-      privateUser: PrivateUser | undefined
-      authLoaded: boolean
-      profileLoadFailed?: boolean
-    }
-
-export const AuthContext = createContext<AuthUser>(undefined)
+import { AuthUser, AuthContext } from 'web/lib/auth/auth-context'
 
 export function AuthProvider(props: { children: ReactNode; serverUser?: User | null }) {
   const { children, serverUser } = props
@@ -125,7 +112,7 @@ export function AuthProvider(props: { children: ReactNode; serverUser?: User | n
 
   const realtimeUid = verified ? (uid ?? undefined) : undefined
   useRefreshAllClients(!!realtimeUid)
-  const listenUser = useWebsocketUser(realtimeUid)
+  const listenUser = useUserWebsocket(realtimeUid)
   useEffectCheckEquality(() => {
     if (user && listenUser && listenUser.id === realtimeUid) {
       const balanceChange = listenUser.balance - user.balance
@@ -134,7 +121,7 @@ export function AuthProvider(props: { children: ReactNode; serverUser?: User | n
     }
   }, [realtimeUid, listenUser])
 
-  const listenPrivateUser = useWebsocketPrivateUser(realtimeUid)
+  const listenPrivateUser = usePrivateUserWebsocket(realtimeUid)
   useEffectCheckEquality(() => {
     if (listenPrivateUser && listenPrivateUser.id === realtimeUid) setPrivateUser(listenPrivateUser)
   }, [realtimeUid, listenPrivateUser])

@@ -17,16 +17,6 @@ export function useNumContractComments(contractId: string) {
   return numComments
 }
 
-export function useCommentsOnContract(contractId: string) {
-  const [comments, setComments] = useState<ContractComment[] | undefined>(undefined)
-  useEffect(() => {
-    api('comments', { contractId }).then((comments) => {
-      setComments(comments)
-    })
-  }, [contractId])
-  return comments
-}
-
 /** The comment, null if it can't be loaded, undefined while loading or with no id. */
 export function useCommentOnContract(commentId: string | null | undefined) {
   const [comment, setComment] = useState<ContractComment | undefined | null>(undefined)

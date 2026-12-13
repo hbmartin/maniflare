@@ -12,7 +12,7 @@ import {
 import { getContract } from 'shared/utils'
 import { APIError, type APIHandler, type AuthedUser } from './helpers/endpoint'
 import { onlyUsersWhoCanPerformAction } from './helpers/rate-limit'
-import { isAdminOrMod } from 'shared/helpers/auth'
+import { isAdminOrModActor } from 'shared/helpers/auth'
 
 // Links a market to the market it's about, or moves it to a new one. The
 // market's creator decides what it's about; mods can fix a wrong link.
@@ -35,7 +35,7 @@ const linkInTx = (pg: SupabaseDirectClient, props: APIParams<'link-market'>, aut
   return pg.tx(async (tx) => {
     const child = await getContract(tx, contractId)
     if (!child) throw new APIError(404, 'Market not found')
-    if (child.creatorId !== auth.uid && !isAdminOrMod(auth))
+    if (child.creatorId !== auth.uid && !isAdminOrModActor(auth))
       throw new APIError(403, "Only the market's creator or a mod can link it to another market")
 
     const childError = getLinkChildError({
@@ -75,7 +75,7 @@ export const unlinkMarket: APIHandler<'unlink-market'> = onlyUsersWhoCanPerformA
       getContract(pg, link.parent_contract_id),
     ])
     const allowed =
-      isAdminOrMod(auth) || child?.creatorId === auth.uid || parent?.creatorId === auth.uid
+      isAdminOrModActor(auth) || child?.creatorId === auth.uid || parent?.creatorId === auth.uid
     if (!allowed)
       throw new APIError(
         403,

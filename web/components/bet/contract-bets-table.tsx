@@ -15,7 +15,7 @@ import { formatTimeShort } from 'client-common/lib/time'
 import { Pagination } from '../widgets/pagination'
 import { MoneyDisplay } from './money-display'
 import { ContractMetric } from 'common/contract-metric'
-import { getPseudonym } from '../charts/contract/choice'
+import { getPseudonym } from 'web/components/charts/contract/answer-colors'
 import { DateTimeTooltip } from '../widgets/datetime-tooltip'
 
 export function ContractBetsTable(props: {

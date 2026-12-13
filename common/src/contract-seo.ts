@@ -6,7 +6,7 @@ import { formatPercent } from './util/format'
 
 // Included in every market's meta description so link previews make clear
 // this is a play-money game, not gambling.
-export const PLAY_MONEY_BLURB = 'Free to play with play money.'
+const PLAY_MONEY_BLURB = 'Free to play with play money.'
 
 export function getSeoDescription(contract: Contract) {
   const { description: desc, resolution } = contract

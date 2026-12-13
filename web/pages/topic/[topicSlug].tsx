@@ -5,7 +5,7 @@ import { removeUndefinedProps } from 'common/util/object'
 import { useState } from 'react'
 import { HiOutlineUserGroup } from 'react-icons/hi'
 import { SEO } from 'web/components/SEO'
-import { JSONEmpty } from 'web/components/contract/contract-description'
+import { JSONEmpty } from 'web/lib/util/rich-text'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { Page } from 'web/components/layout/page'
@@ -24,6 +24,7 @@ import { removeEmojis } from 'common/util/string'
 import { formatWithCommas } from 'common/util/format'
 import { isAdminOrMod } from 'common/user'
 import { useInstance } from 'web/lib/instance'
+import { AddContractToGroupButton } from 'web/components/topics/add-contract-to-group-modal'
 
 export const getServerSideProps = withServerApi(async (ctx, api) => {
   const slug = String(ctx.params?.topicSlug)
@@ -93,6 +94,7 @@ export default function TopicPage(props: { topic: Group; above: LiteGroup[]; bel
                     defaultFilter="all"
                     defaultSort="score"
                     topicSlug={topic.slug}
+                    emptyTopicAction={<AddContractToGroupButton groupSlug={topic.slug} />}
                   />
                 ),
               },

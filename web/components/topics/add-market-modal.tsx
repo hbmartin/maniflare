@@ -9,7 +9,7 @@ import { Col } from '../layout/col'
 import { Modal, SCROLLABLE_MODAL_CLASS } from '../layout/modal'
 import { UncontrolledTabs } from '../layout/tabs'
 import { NewContractPanel, NewQuestionParams } from '../new-contract/new-contract-panel'
-import { AddContractToGroupPermissionType } from './add-contract-to-group-modal'
+import { AddContractToGroupPermissionType } from 'web/components/topics/add-contract-permission-type'
 import { DAY_MS } from 'common/util/time'
 import { MOD_ACTION_TEXT_CLASS, ModActionBadge, ModActionTag } from '../moderation/mod-action'
 
@@ -91,7 +91,7 @@ export function AddMarketToGroupModal(props: {
   )
 }
 
-export function NewContractFromGroup(props: { group: Group; user: User }) {
+function NewContractFromGroup(props: { group: Group; user: User }) {
   const { group, user } = props
   const [params] = useState({
     q: '',

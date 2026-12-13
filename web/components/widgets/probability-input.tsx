@@ -3,9 +3,7 @@ import clsx from 'clsx'
 import { Col } from '../layout/col'
 import { Input } from './input'
 import { Slider, SliderColor } from './slider'
-export const PROBABILITY_SLIDER_VALUES = Array.from({ length: 99 }, (_, i) => i + 1)
-
-export const PROBABILITY_SLIDER_VALUE_LABELS = [1, 50, 99]
+const PROBABILITY_SLIDER_VALUES = Array.from({ length: 99 }, (_, i) => i + 1)
 
 export function ProbabilitySlider(props: {
   prob: number | undefined

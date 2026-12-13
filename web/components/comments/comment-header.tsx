@@ -5,21 +5,20 @@ import {
   PencilIcon,
   PlusCircleIcon,
   TrashIcon,
-  XCircleIcon,
 } from '@heroicons/react/solid'
 import { ThumbDownIcon } from '@heroicons/react/outline'
 import clsx from 'clsx'
-import { Bet } from 'common/bet'
+
 import { ContractComment } from 'common/comment'
 import { Contract } from 'common/contract'
 import { buildArray } from 'common/util/array'
-import { formatPercent, formatWithToken } from 'common/util/format'
+import { formatPercent } from 'common/util/format'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { PiPushPinBold } from 'react-icons/pi'
 import { TiPin } from 'react-icons/ti'
 import { useAdminOrMod } from 'web/hooks/use-admin'
-import { useIsMobile } from 'web/hooks/use-is-mobile'
+
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { useDisplayUserById } from 'web/hooks/use-users'
 import { api } from 'web/lib/api/api'
@@ -39,12 +38,13 @@ import { OutcomeLabel } from '../outcome-label'
 import { UserHovercard } from '../user/user-hovercard'
 import { InfoTooltip } from '../widgets/info-tooltip'
 import { UserLink } from '../widgets/user-link'
-import { commenterAndBettorMatch, roundThreadColor } from './comment'
+import { commenterAndBettorMatch } from 'web/components/comments/comment-thread-style'
 import { CommentEditHistoryButton } from './comment-edit-history-button'
 import DropdownMenu from '../widgets/dropdown-menu'
 import { EditCommentModal } from './edit-comment-modal'
-import { type Answer } from 'common/answer'
+
 import { useAnswer, useLiveAnswer } from 'web/hooks/use-answers'
+import { ReplyToBetRow, getBoughtMoney } from 'web/components/comments/reply-to-bet-row'
 
 export function FeedCommentHeader(props: {
   comment: ContractComment
@@ -185,41 +185,6 @@ export function FeedCommentHeader(props: {
   )
 }
 
-const getBoughtMoney = (betAmount: number | undefined) => {
-  let bought: string | undefined
-  let money: string | undefined
-  if (betAmount != undefined) {
-    bought = betAmount >= 0 ? ' bought' : ' sold'
-    money = formatWithToken({
-      amount: Math.abs(betAmount),
-      token: 'M$',
-    })
-  }
-  return { bought, money }
-}
-
-export function CommentReplyHeaderWithBet(props: {
-  comment: ContractComment
-  contract: Pick<Contract, 'outcomeType' | 'mechanism'>
-  bet: Bet
-}) {
-  const { comment, contract, bet } = props
-  const { outcome, answerId, amount, orderAmount, limitProb } = bet
-  return (
-    <CommentReplyHeader
-      comment={{
-        ...comment,
-        betOutcome: outcome,
-        betAmount: amount,
-        betOrderAmount: orderAmount,
-        betLimitProb: limitProb,
-        answerOutcome: answerId,
-      }}
-      contract={contract}
-    />
-  )
-}
-
 export function CommentReplyHeader(props: {
   comment: ContractComment
   contract: Pick<Contract, 'outcomeType' | 'mechanism'>
@@ -260,111 +225,6 @@ export function CommentReplyHeader(props: {
   }
 
   return null
-}
-
-export function ReplyToBetRow(props: {
-  contract: Pick<Contract, 'outcomeType' | 'mechanism'>
-  commenterIsBettor: boolean
-  betOutcome: string
-  betAmount: number
-  bettorId?: string
-  bettorUsername?: string
-  betOrderAmount?: number
-  betLimitProb?: number
-  betAnswer?: Answer
-  clearReply?: () => void
-}) {
-  const {
-    betOutcome,
-    commenterIsBettor,
-    betAmount,
-    bettorUsername,
-    bettorId,
-    betAnswer,
-    contract,
-    clearReply,
-    betLimitProb,
-    betOrderAmount,
-  } = props
-  const { bought, money } = getBoughtMoney(betAmount)
-  const user = useDisplayUserById(bettorId)
-
-  const isLimitBet = betOrderAmount !== undefined && betLimitProb !== undefined
-  const isMobile = useIsMobile()
-  return (
-    <Row className="mb-1 ml-4 items-end pr-2 text-sm">
-      <div
-        className={clsx(
-          roundThreadColor,
-          '-mb-1 h-5 w-6 rounded-tl-xl border-2 border-b-0 border-r-0'
-        )}
-      />
-      <Row
-        className={clsx(
-          'bg-canvas-50 text-ink-600 relative items-center gap-1 px-2 py-1',
-          isLimitBet ? 'flex-wrap' : 'whitespace-nowrap'
-        )}
-      >
-        {!commenterIsBettor && bettorId && (
-          <UserHovercard userId={bettorId}>
-            <UserLink short={(isLimitBet || betAnswer) && isMobile} user={user} />
-          </UserHovercard>
-        )}
-        {!commenterIsBettor && !bettorId && bettorUsername && (
-          <UserLink
-            short={(isLimitBet || betAnswer) && isMobile}
-            user={{
-              id: bettorUsername,
-              username: bettorUsername,
-            }}
-          />
-        )}
-        {isLimitBet ? (
-          <>
-            {betAmount === betOrderAmount
-              ? commenterIsBettor
-                ? 'Filled'
-                : 'filled'
-              : commenterIsBettor
-                ? 'Opened'
-                : 'opened'}{' '}
-            a
-            <span className="text-ink-1000">
-              <MoneyDisplay amount={betOrderAmount} />
-            </span>
-            <OutcomeLabel
-              outcome={betOutcome || ''}
-              answer={betAnswer}
-              contract={contract}
-              truncate="short"
-            />{' '}
-            at {formatPercent(betLimitProb)} order
-          </>
-        ) : (
-          <>
-            {bought}
-            <span className="text-ink-1000">{money}</span>
-            <OutcomeLabel
-              outcome={betOutcome || ''}
-              answer={betAnswer}
-              contract={contract}
-              truncate="short"
-            />
-          </>
-        )}
-        {clearReply && (
-          <button
-            onClick={clearReply}
-            className={
-              'bg-canvas-0 text-ink-500 hover:text-ink-600 absolute -right-2 -top-1.5 rounded-full'
-            }
-          >
-            <XCircleIcon className="h-4 w-4" />
-          </button>
-        )}
-      </Row>
-    </Row>
-  )
 }
 
 function CommentStatus(props: {

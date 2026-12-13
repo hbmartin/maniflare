@@ -19,14 +19,15 @@ import { OrderTable } from './order-book'
 import { OutcomeLabel } from '../outcome-label'
 import { RelativeTimestamp } from '../relative-timestamp'
 import { useAPIGetter } from 'web/hooks/use-api-getter'
-import { BetFilter, LoadingMetricRow } from './user-bets-table'
+import type { BetFilter } from './user-bets-table'
+import { LoadingMetricRow } from 'web/components/bet/loading-metric-row'
 import LimitOrderPanel from './limit-order-panel'
 import {
   useUserOrderUpdates,
   useUnfilledBetsAndBalanceByUserId,
 } from 'client-common/hooks/use-bets'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
-import { ChoicesToggleGroup } from '../widgets/choices-toggle-group'
+
 import { Row } from '../layout/row'
 import { PencilIcon } from '@heroicons/react/solid'
 import { useLiveContract } from 'web/hooks/use-contract'
@@ -574,26 +575,5 @@ const RefreshLimitOrderModal = (props: {
         />
       </div>
     </Modal>
-  )
-}
-
-// A small component to toggle limit order view in UserBetsTable
-export function LimitOrdersToggle(props: {
-  showLimitOrders: boolean
-  setShowLimitOrders: (show: boolean) => void
-}) {
-  const { showLimitOrders, setShowLimitOrders } = props
-
-  return (
-    <Col>
-      <ChoicesToggleGroup
-        currentChoice={showLimitOrders ? 'Orders' : 'Bets'}
-        choicesMap={{
-          Bets: 'Bets',
-          Orders: 'Orders',
-        }}
-        setChoice={(choice) => setShowLimitOrders(choice === 'Orders')}
-      />
-    </Col>
   )
 }

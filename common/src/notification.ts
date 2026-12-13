@@ -2,9 +2,9 @@ import { Bet } from 'common/bet'
 import { ContractToken, OutcomeType } from 'common/contract'
 import { groupBy } from 'lodash'
 import { groupPath } from './group'
-import { league_user_info } from './leagues'
+import type { league_user_info } from './leagues'
 import { PAST_BET } from './user'
-import { notification_preference } from './user-notification-preferences'
+import type { notification_preference } from './user-notification-preferences'
 
 export type NotificationGroup = {
   notifications: Notification[]
@@ -301,10 +301,6 @@ export const NOTIFICATION_DESCRIPTIONS: notification_descriptions = {
   },
 }
 
-export type BettingStreakData = {
-  streak: number
-}
-
 export type StreakFreezeUsedData = {
   streak: number
   freezesRemaining: number
@@ -381,15 +377,7 @@ export type AirdropData = {
   amount: number
 }
 
-export type ManaPaymentData = {
-  message: string
-  token?: 'M$'
-}
-
-export function getSourceIdForLinkComponent(
-  sourceId: string,
-  sourceType?: notification_source_types
-) {
+function getSourceIdForLinkComponent(sourceId: string, sourceType?: notification_source_types) {
   switch (sourceType) {
     case 'comment':
       return sourceId
@@ -434,19 +422,6 @@ export function getSourceUrl(notification: Notification) {
 export const ReactionNotificationTypes: Partial<notification_source_types>[] = [
   'comment_like',
   'contract_like',
-]
-
-export const BalanceChangeNotificationTypes: NotificationReason[] = [
-  'loan_income',
-  // bonuses
-  'unique_bettors_on_your_contract',
-  // resolutions
-  'resolution_on_contract_with_users_shares_in',
-  'resolutions_on_watched_markets_with_shares_in',
-  'quest_payout',
-  'bet_fill',
-  'mana_payment_received',
-  'liquidity_returned',
 ]
 
 export function combineReactionNotifications(notifications: Notification[]) {

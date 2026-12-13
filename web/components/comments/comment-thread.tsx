@@ -10,7 +10,8 @@ import TriangleFillIcon from 'web/lib/icons/triangle-fill-icon.svg'
 import { Button } from '../buttons/button'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
-import { FeedComment, ParentFeedComment, ReplyToUserInfo, roundThreadColor } from './comment'
+import { FeedComment, ParentFeedComment, ReplyToUserInfo } from './comment'
+import { roundThreadColor } from 'web/components/comments/comment-thread-style'
 import { ContractCommentInput } from './comment-input'
 
 export function FeedCommentThread(props: {

@@ -13,11 +13,7 @@ export const removeLiquidity: APIHandler<'market/:contractId/remove-liquidity'> 
 // the pools by LP shares (removeContractLiquidityInTx in backend/shared,
 // getLiquidityWithdrawalPlan in common). Answers with the withdrawer's own
 // provision; the rest are announced once it has committed.
-export const removeContractLiquidity = async (
-  contractId: string,
-  totalAmount: number,
-  userId: string
-) => {
+const removeContractLiquidity = async (contractId: string, totalAmount: number, userId: string) => {
   // In the write coordinator.
   const pg = createSupabaseDirectClient()
   const written = await pg.tx(async (tx) => {

@@ -12,8 +12,8 @@ import { removeEmojis } from 'common/util/string'
 import { TbMoneybag } from 'react-icons/tb'
 import { BinaryMultiAnswersPanel } from 'web/components/answers/binary-multi-answers-panel'
 import { NumericBetButton } from 'web/components/bet/numeric-bet-button'
-import { JSONEmpty } from 'web/components/contract/contract-description'
-import { ContractStatusLabel, VisibilityIcon } from 'web/components/contract/contracts-table'
+import { JSONEmpty } from 'web/lib/util/rich-text'
+import { ContractStatusLabel, VisibilityIcon } from 'web/components/contract/contract-status-label'
 import { TopicTag } from 'web/components/topics/topic-tag'
 import { Avatar } from 'web/components/widgets/avatar'
 import { UserLink } from 'web/components/widgets/user-link'
@@ -397,7 +397,7 @@ export function YourMetricsFooter(props: { metrics: ContractMetric; className?: 
   )
 }
 
-export function CategoryTags(props: {
+function CategoryTags(props: {
   categories?: { slug: string; name: string }[]
   className?: string
   maxGroups?: number

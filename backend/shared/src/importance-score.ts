@@ -266,7 +266,7 @@ export const mergeCounts = (...sources: [string, number][][]) => {
   return totals
 }
 
-export const getContractTraders = async (
+const getContractTraders = async (
   pg: SupabaseDirectClient,
   since: number,
   inContractIds: string[]
@@ -290,7 +290,7 @@ export const getContractTraders = async (
   )
 }
 
-export const getContractVoters = async (
+const getContractVoters = async (
   pg: SupabaseDirectClient,
   since: number,
   inContractIds: string[]

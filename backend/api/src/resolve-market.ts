@@ -19,7 +19,7 @@ export const resolveMarket: APIHandler<'market/:contractId/resolve'> = onlyUsers
   async (props, auth, request) => resolveMarketMain(props, auth, request)
 )
 
-export const resolveMarketMain: APIHandler<'market/:contractId/resolve'> = async (props, auth) => {
+const resolveMarketMain: APIHandler<'market/:contractId/resolve'> = async (props, auth) => {
   const db = createSupabaseDirectClient()
 
   const { contractId } = props

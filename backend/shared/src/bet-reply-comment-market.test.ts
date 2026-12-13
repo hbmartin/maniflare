@@ -36,7 +36,6 @@ vi.mock('shared/create-notification', () => ({
   createBetReplyToCommentNotification: vi.fn(),
 }))
 // The rest of what onCreateBets does after a bet. None of it is under test.
-vi.mock('api/helpers/debounce', () => ({ debounce: vi.fn() }))
 vi.mock('api/follow-contract', () => ({ followContractInternal: vi.fn() }))
 vi.mock('shared/generate-leagues', () => ({
   addToLeagueIfNotInOne: vi.fn(),

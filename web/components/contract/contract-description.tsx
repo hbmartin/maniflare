@@ -12,6 +12,7 @@ import { Row } from '../layout/row'
 import { CollapsibleContent } from '../widgets/collapsible-content'
 import { CreatorBannedFromBettingInfo } from './creator-banned-from-betting-info'
 import { ModActionBadge } from '../moderation/mod-action'
+import { JSONEmpty } from 'web/lib/util/rich-text'
 
 export function ContractDescription(props: {
   contractId: string // the description is stored on this contract
@@ -145,18 +146,4 @@ function EditableDescription(props: {
       </Row>
     </>
   )
-}
-
-export function JSONEmpty(text: string | JSONContent) {
-  if (!text) return true
-  if (typeof text === 'string') {
-    return text.trim() === ''
-  } else if ('content' in text) {
-    return !(
-      text.content &&
-      text.content.length > 0 &&
-      text.content.some((node) => node.content || node.attrs)
-    )
-  }
-  return true
 }

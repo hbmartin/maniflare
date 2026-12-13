@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import clsx from 'clsx'
 import { useEffect, useState } from 'react'
-import { dailyStatsClass } from 'web/components/home/daily-stats'
+import { dailyStatsClass } from 'web/components/home/daily-stat-style'
 import { track } from 'web/lib/service/analytics'
 import { Col } from '../layout/col'
 import { getPersistentLocalState } from 'web/hooks/use-persistent-local-state'

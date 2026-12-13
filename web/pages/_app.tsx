@@ -1,5 +1,6 @@
 import type { AppContext, AppProps } from 'next/app'
 import App from 'next/app'
+import dynamic from 'next/dynamic'
 import { Figtree } from 'next/font/google'
 import Head from 'next/head'
 import Script from 'next/script'
@@ -10,6 +11,8 @@ import { setInstanceTimezoneSource } from 'common/instance-timezone'
 import type { User } from 'common/user'
 import { AppErrorBoundary } from 'web/components/app-error-boundary'
 import { AuthProvider } from 'web/components/auth-context'
+import { GridCardsRenderer } from 'web/components/editor/grid-cards-renderer'
+import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { useHasLoaded } from 'web/hooks/use-has-loaded'
 import { useIOSBodyFix } from 'web/hooks/use-ios-body-fix'
 import { useMobileScrollRestoration } from 'web/hooks/use-mobile-scroll-restoration'
@@ -19,6 +22,10 @@ import { instanceAccentStyles } from 'web/lib/instance-accent'
 import '../styles/globals.css'
 // See https://nextjs.org/docs/basic-features/font-optimization#google-fonts
 // and if you add a font, you must add it to tailwind config as well for it to work.
+
+const GridCards = dynamic(() => import('web/components/editor/grid-cards'), {
+  loading: () => <LoadingIndicator />,
+})
 
 const mainFont = Figtree({
   weight: ['300', '400', '500', '600', '700'],
@@ -79,15 +86,17 @@ function MyApp({
           Skip to main content
         </a>
         <AppErrorBoundary resetKey={router.asPath}>
-          {router.pathname === '/sign-in' ? (
-            <Component {...pageProps} />
-          ) : (
-            <AuthProvider serverUser={pageProps.auth}>
-              <NuqsAdapter>
-                <Component {...pageProps} />
-              </NuqsAdapter>
-            </AuthProvider>
-          )}
+          <GridCardsRenderer.Provider value={GridCards}>
+            {router.pathname === '/sign-in' ? (
+              <Component {...pageProps} />
+            ) : (
+              <AuthProvider serverUser={pageProps.auth}>
+                <NuqsAdapter>
+                  <Component {...pageProps} />
+                </NuqsAdapter>
+              </AuthProvider>
+            )}
+          </GridCardsRenderer.Provider>
         </AppErrorBoundary>
       </ThemeProvider>
 

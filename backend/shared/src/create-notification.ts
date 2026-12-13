@@ -8,7 +8,6 @@ import { LeagueChangeNotificationData } from 'common/leagues'
 import {
   BetFillData,
   BetReplyNotificationData,
-  BettingStreakData,
   ContractResolutionData,
   LeagueChangeData,
   MarketMovementData,
@@ -248,33 +247,6 @@ export const createLimitBetExpiredNotification = async (limitBet: LimitBet, cont
   await insertNotificationToSupabase(notification, pg)
 }
 
-export const createLoanIncomeNotification = async (toUser: User, income: number) => {
-  const privateUser = await getPrivateUser(toUser.id)
-  if (!privateUser) return
-  const { sendToBrowser } = getNotificationDestinationsForUser(privateUser, 'loan_income')
-  if (!sendToBrowser) return
-  const idempotencyKey = new Date().toDateString().replace(' ', '-')
-
-  const notification: Notification = {
-    id: idempotencyKey + '-loan-income-' + income,
-    userId: toUser.id,
-    reason: 'loan_income',
-    createdTime: Date.now(),
-    isSeen: true,
-    sourceId: idempotencyKey,
-    sourceType: 'loan',
-    sourceUpdateType: 'updated',
-    sourceUserId: toUser.id,
-    sourceUserName: toUser.username,
-    sourceUserUsername: toUser.username,
-    sourceUserAvatarUrl: toUser.avatarUrl,
-    sourceText: income.toString(),
-    sourceTitle: 'Loan',
-  }
-  const pg = createSupabaseDirectClient()
-  await insertNotificationToSupabase(notification, pg)
-}
-
 export const createManaPaymentNotification = async (
   fromUser: User,
   toUserId: string,
@@ -309,46 +281,6 @@ export const createManaPaymentNotification = async (
   }
   const pg = createSupabaseDirectClient()
   await insertNotificationToSupabase(notification, pg)
-}
-
-export const createBettingStreakExpiringNotification = async (
-  idsAndStreaks: [string, number][],
-  pg: SupabaseDirectClient
-) => {
-  const privateUsers = await pg.map(
-    `select * from private_users where id in ($1:list)`,
-    [idsAndStreaks.map(([id]) => id)],
-    convertPrivateUser
-  )
-  const bulkNotifications: Notification[] = []
-  forEach(idsAndStreaks, async ([userId, streak]) => {
-    const privateUser = privateUsers.find((user) => user.id === userId)
-    if (!privateUser) return
-    const { sendToBrowser } = getNotificationDestinationsForUser(privateUser, 'betting_streaks')
-    const id = nanoid(6)
-    const notification: Notification = {
-      id,
-      userId,
-      reason: 'betting_streaks',
-      createdTime: Date.now(),
-      isSeen: false,
-      sourceId: id,
-      sourceText: streak.toString(),
-      sourceType: 'betting_streak_expiring',
-      sourceUpdateType: 'created',
-      sourceUserName: '',
-      sourceUserUsername: '',
-      sourceUserAvatarUrl: '',
-      sourceTitle: 'Betting Streak Expiring',
-      data: {
-        streak: streak,
-      } as BettingStreakData,
-    }
-    if (sendToBrowser) {
-      bulkNotifications.push(notification)
-    }
-  })
-  await bulkInsertNotifications(bulkNotifications, pg)
 }
 
 export const createStreakFreezeUsedNotification = async (
@@ -597,7 +529,7 @@ export const createContractResolvedNotifications = (
   return sendContractResolvedNotifications(...args)
 }
 
-export const sendContractResolvedNotifications = async (
+const sendContractResolvedNotifications = async (
   contract: Contract,
   resolver: User,
   creator: User,
@@ -1206,34 +1138,6 @@ export const createBetReplyToCommentNotification = async (
     }
     await insertNotificationToSupabase(notification, pg)
   }
-}
-
-export const createAirdropNotification = async (
-  user: User,
-  idempotencyKey: string,
-  amount: number
-) => {
-  const notification: Notification = {
-    id: idempotencyKey,
-    userId: user.id,
-    reason: 'airdrop',
-    createdTime: Date.now(),
-    isSeen: false,
-    sourceId: 'airdrop',
-    sourceType: 'airdrop',
-    sourceUpdateType: 'created',
-    sourceUserId: user.id,
-    sourceUserName: user.username,
-    sourceUserUsername: user.username,
-    sourceUserAvatarUrl: user.avatarUrl,
-    sourceText: '',
-    data: {
-      amount,
-    },
-  }
-
-  const pg = createSupabaseDirectClient()
-  await insertNotificationToSupabase(notification, pg)
 }
 
 export const createMarketMovementNotification = async (

@@ -6,7 +6,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { APIRealtimeClient } from 'common/api/websocket-client'
-import type { Filter, Sort } from 'web/components/search'
+import type { Filter, Sort } from 'web/components/search/search-filters'
 import { isLiveBrowseView, useSearchResults } from './use-search-results'
 
 const initialMarkets = Array.from({ length: 45 }, (_, index) => ({

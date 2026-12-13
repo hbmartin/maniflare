@@ -1,7 +1,7 @@
 import { JSONContent } from '@tiptap/core'
 import { useContract } from 'web/hooks/use-contract'
 import { useDisplayUserById } from 'web/hooks/use-users'
-import { JSONEmpty } from '../contract/contract-description'
+import { JSONEmpty } from 'web/lib/util/rich-text'
 import { ContractMention } from '../contract/contract-mention'
 import { Row } from '../layout/row'
 import { RelativeTimestamp } from '../relative-timestamp'

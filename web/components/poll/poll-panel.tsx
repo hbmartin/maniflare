@@ -292,7 +292,7 @@ export function PollPanel(props: {
   )
 }
 
-export function SeeVotesButton(props: {
+function SeeVotesButton(props: {
   option: PollOption
   contractId: string
   userVotedIds?: string[]
@@ -349,7 +349,7 @@ export function SeeVotesButton(props: {
   )
 }
 
-export function SeeVotesModalContent(props: {
+function SeeVotesModalContent(props: {
   option: PollOption
   contractId: string
   canSeeVoters: boolean
@@ -389,7 +389,7 @@ export function SeeVotesModalContent(props: {
   )
 }
 
-export function VoteButton(props: { loading: boolean; onClick: () => void; disabled: boolean }) {
+function VoteButton(props: { loading: boolean; onClick: () => void; disabled: boolean }) {
   const { loading, onClick, disabled } = props
   return (
     <Button

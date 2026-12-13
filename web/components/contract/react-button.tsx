@@ -334,7 +334,7 @@ function UserReactedPopup(props: {
   )
 }
 
-export function UserReactedItem(props: { userInfo: MultiUserLinkInfo }) {
+function UserReactedItem(props: { userInfo: MultiUserLinkInfo }) {
   const { userInfo } = props
   return (
     <UserHovercard userId={userInfo.id}>

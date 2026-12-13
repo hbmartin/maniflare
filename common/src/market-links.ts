@@ -26,14 +26,6 @@ export const MARKET_LINK_RELATION_LABELS: Record<MarketLinkRelation, string> = {
   related: 'Related',
 }
 
-export type MarketLink = {
-  childContractId: string
-  parentContractId: string
-  relation: MarketLinkRelation
-  createdBy: string
-  createdTime: number
-}
-
 /** The market on the other end of a link, enough to show and link to it. */
 export type MarketLinkRef = {
   id: string

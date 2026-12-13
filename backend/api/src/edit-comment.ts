@@ -52,7 +52,7 @@ export const editComment: APIHandler<'edit-comment'> = onlyUsersWhoCanPerformAct
 )
 
 // Replaces a comment's content and logs the previous version.
-export const editCommentContentInternal = async (
+const editCommentContentInternal = async (
   pg: SupabaseDirectClient,
   contract: Contract,
   comment: ContractComment,

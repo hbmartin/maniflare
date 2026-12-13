@@ -1,4 +1,3 @@
-import { Contract } from 'common/contract'
 import { GroupRole, Topic } from 'common/group'
 import { User } from 'common/user'
 import { useEffect, useState } from 'react'
@@ -96,35 +95,6 @@ export const useTopicsWithContract = (contractId: string, initial?: Topic[]) => 
   return { topics, addTopic, removeTopic }
 }
 
-export function useNewUserMemberTopicsAndContracts(
-  user: User | null | undefined,
-  enabled: boolean
-) {
-  type TopicWithContracts = {
-    topic: Topic
-    contracts: Contract[]
-  }
-  const [groups, setGroups] = usePersistentInMemoryState<TopicWithContracts[] | undefined>(
-    undefined,
-    `member-topics-and-contracts-${user?.id ?? ''}`
-  )
-
-  useEffect(() => {
-    if (!groups?.length) setGroups(undefined) // Show loading indicator right after selecting topics
-    if (enabled)
-      api('get-groups-with-top-contracts', {}).then((result) => {
-        setGroups(result)
-      })
-    else setGroups([])
-  }, [enabled, user?.shouldShowWelcome])
-
-  return groups
-}
-
-export function useGroupRole(groupId: string | undefined, user: User | null | undefined) {
-  return useGroupRoleInfo(groupId, user).role
-}
-
 // Also returns the user's own role in the topic, so callers can tell when the
 // user only has admin rights because they're a site mod/admin
 export function useGroupRoleInfo(groupId: string | undefined, user: User | null | undefined) {
@@ -138,10 +108,7 @@ export function useGroupRoleInfo(groupId: string | undefined, user: User | null 
   return { role, topicRole: userRole, isSiteMod: isMod }
 }
 
-export async function getTranslatedMemberRole(
-  groupId: string | undefined,
-  user: User | null | undefined
-) {
+async function getTranslatedMemberRole(groupId: string | undefined, user: User | null | undefined) {
   if (user && groupId) {
     try {
       return await getMemberRole(groupId)

@@ -215,7 +215,7 @@ function RenderNotificationGroups(props: {
   )
 }
 
-export function NotificationsList(props: {
+function NotificationsList(props: {
   requestedPage: number
   setPage: (page: number) => void
   groupedNotifications: NotificationGroup[] | undefined

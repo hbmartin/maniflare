@@ -175,7 +175,7 @@ function LiquidityStats(props: {
   )
 }
 
-export function AddLiquidityControl(props: {
+function AddLiquidityControl(props: {
   contract: MarketContract
   amount: number | undefined
   setAmount: (amount: number | undefined) => void

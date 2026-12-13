@@ -1,4 +1,3 @@
-import { removeUndefinedProps } from './util/object'
 import { first, last, mapValues, meanBy } from 'lodash'
 
 export type Point<X, Y, T = unknown> = { x: X; y: Y; obj?: T }
@@ -10,14 +9,8 @@ export type MultiPoints = { [answerId: string]: HistoryPoint<never>[] }
 
 /** answer  -> base 64 encoded */
 export type MultiBase64Points = { [answerId: string]: string }
-
-export type MultiSerializedPoints = { [answerId: string]: [number, number][] }
 /** [x, y] */
 export type SerializedPoint = Readonly<[number, number]>
-
-export const unserializePoints = (points: SerializedPoint[]) => {
-  return points.map(([x, y]) => removeUndefinedProps({ x, y }))
-}
 
 // Encodes chart points compactly for page props. Node only (uses Buffer).
 export function pointsToBase64(points: SerializedPoint[]) {

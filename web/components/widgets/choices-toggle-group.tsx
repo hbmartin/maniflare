@@ -18,7 +18,7 @@ const colorClasses = {
     'text-ink-900 aria-checked:shadow bg-transparent hover:bg-canvas-50/70 aria-checked:bg-scarlet-500/20 ',
 }
 
-export type ColorType = keyof typeof colorClasses
+export type ChoiceToggleColor = keyof typeof colorClasses
 
 export function ChoicesToggleGroup(props: {
   currentChoice: number | string | boolean | undefined
@@ -27,7 +27,7 @@ export function ChoicesToggleGroup(props: {
   disabledOptions?: Array<string | number | boolean> //values
   setChoice: (val: number | string | boolean) => void
   onSameChoiceClick?: (val: number | string | boolean) => void
-  color?: ColorType
+  color?: ChoiceToggleColor
   className?: string
   toggleClassName?: string
   /** Names the group for assistive tech: what the choices are choices of. */

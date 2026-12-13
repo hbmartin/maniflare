@@ -59,7 +59,7 @@ function writeLog(level: LogLevel, msg: unknown, opts?: { props?: LogDetails; re
   }
 }
 
-export function getLogger(): Logger {
+function getLogger(): Logger {
   const logger = ((msg: unknown, ...rest: unknown[]) =>
     writeLog(DEFAULT_LEVEL, msg, { rest })) as Logger
   for (const level of JS_LEVELS) {

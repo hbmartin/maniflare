@@ -6,10 +6,8 @@ import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
 import { Row } from '../layout/row'
 import { Content } from './editor'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
-import { Col } from 'web/components/layout/col'
-
-export const LINE_HEIGHT = 26 // line height is 26px
-export const SHOW_COLLAPSE_TRESHOLD = 180
+import { Col } from 'web/components/layout/col' // line height is 26px
+const SHOW_COLLAPSE_TRESHOLD = 180
 
 export function ShowMoreLessButton(props: {
   onClick?: MouseEventHandler<any> | undefined

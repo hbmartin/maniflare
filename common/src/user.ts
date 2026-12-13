@@ -1,5 +1,5 @@
 import { ENV_CONFIG } from './envs/constants'
-import { notification_preferences } from './user-notification-preferences'
+import type { notification_preferences } from './user-notification-preferences'
 
 // New normalized user_bans table schema
 // modAlert is stored in user_bans for audit history but doesn't block any actions
@@ -19,12 +19,6 @@ export type UserBan = {
   // When the ban was lifted, epoch ms, by a mod or by auto-expiry (null =
   // still active)
   ended_at: number | null
-}
-
-// Helper type for active bans (not ended)
-export type ActiveBan = UserBan & {
-  ended_at: null
-  ended_by: null
 }
 
 /** A User's role on this instance; most Users have none. */
@@ -116,9 +110,7 @@ export type PrivateUser = {
 // TODO: remove. Hardcoding the strings would be better.
 // Different views require different language.
 export const BETTOR = ENV_CONFIG.bettor
-export const BETTORS = ENV_CONFIG.bettor + 's'
-export const SINGULAR_BET = ENV_CONFIG.nounBet // prediction (noun)
-export const PLURAL_BETS = ENV_CONFIG.nounBet + 's' // predictions (noun)
+export const BETTORS = ENV_CONFIG.bettor + 's' // predictions (noun)
 // export const PRESENT_BET = ENV_CONFIG.presentBet ?? 'trade' // predict (verb)
 export const PAST_BET = ENV_CONFIG.verbPastBet // predicted (verb)
 
@@ -127,12 +119,6 @@ export const MANIFOLD_USER_USERNAME = 'Manifold'
 export const MANIFOLD_USER_NAME = 'Manifold'
 export const MANIFOLD_AVATAR_URL = '/logo.png'
 export const DEFAULT_AVATAR_URL = '/images/default-avatar.png'
-
-export function getCurrentUtcTime(): Date {
-  const currentDate = new Date()
-  const utcDate = currentDate.toISOString()
-  return new Date(utcDate)
-}
 
 // Explicitly blocked from full bonus access (super-banned).
 export const isBonusBlocked = (user: Pick<User, 'bonusEligibility'>) =>

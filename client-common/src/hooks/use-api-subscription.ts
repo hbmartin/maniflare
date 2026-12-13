@@ -24,6 +24,7 @@ export function useApiSubscription(opts: SubscriptionOptions) {
   const onError = useEvent((err: Error) =>
     opts.onError ? opts.onError(err) : console.error('Subscription failed', opts.topics, err)
   )
+  const topicsKey = JSON.stringify(opts.topics)
   useEffect(() => {
     const ws = client
     if (ws != null && (opts.enabled ?? true)) {
@@ -33,5 +34,6 @@ export function useApiSubscription(opts: SubscriptionOptions) {
       }
     }
     return undefined
-  }, [opts.enabled, JSON.stringify(opts.topics)])
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- subscriptions depend on the topic values and use stable event callbacks.
+  }, [opts.enabled, topicsKey, onBroadcast, onError])
 }

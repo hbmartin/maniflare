@@ -9,8 +9,9 @@ import { seed, type Member } from './helpers'
 // Markets, bets and positions written straight to D1, shaped as the app
 // writes them, for tests that need them without going through trading.
 
-export const HOUR_MS = 60 * 60 * 1000
-export const DAY_MS = 24 * HOUR_MS
+import { DAY_MS, HOUR_MS } from 'common/util/time'
+
+export { DAY_MS, HOUR_MS } from 'common/util/time'
 
 /** The fields of a Member a Market's creator needs. */
 export const creatorOf = (member: Member, name: string): User =>

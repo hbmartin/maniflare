@@ -9,7 +9,7 @@ import { useIsClient } from 'web/hooks/use-is-client'
 
 dayjs.extend(duration)
 
-export const getTimeUntil = (year: number) => {
+const getTimeUntil = (year: number) => {
   const eventYear = Math.floor(year)
   const eventMonth = Math.round((year - eventYear) * 12)
   const eventDate = new Date(eventYear, eventMonth, 1)
@@ -34,7 +34,7 @@ export const getTimeUntil = (year: number) => {
   }
 }
 
-export const getTimeUntilFromMs = (ms: number) => {
+const getTimeUntilFromMs = (ms: number) => {
   const currentTime = dayjs()
   const eventTime = dayjs(ms)
   const difference = eventTime.diff(currentTime)

@@ -28,7 +28,7 @@ import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useIsAuthorized, useUser } from 'web/hooks/use-user'
 import { api, APIError } from 'web/lib/api/api'
 import { User } from 'common/user'
-import { ContractStatusLabel } from '../contract/contracts-table'
+import { ContractStatusLabel } from 'web/components/contract/contract-status-label'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { BinaryOutcomeLabel, MultiOutcomeLabel } from '../outcome-label'
@@ -37,6 +37,7 @@ import { LoadingIndicator } from '../widgets/loading-indicator'
 import { Tooltip } from '../widgets/tooltip'
 import { LoadMoreUntilNotVisible } from '../widgets/visibility-observer'
 import { LimitOrdersTable } from './limit-orders-table'
+import { LoadingMetricRow } from 'web/components/bet/loading-metric-row'
 
 type BetSort =
   | 'newest'
@@ -1152,26 +1153,6 @@ const ExpandedBetRow = (props: {
         defaultExpanded
       />
     </Col>
-  )
-}
-
-export function LoadingMetricRow() {
-  return (
-    <div className="animate-pulse py-4">
-      <Row className="mb-2 items-center gap-2">
-        <div className="h-6 w-6 rounded-full bg-gray-200" />
-        <div className="h-4 w-48 rounded bg-gray-200 sm:w-96" />
-      </Row>
-
-      <Row className="mt-2 justify-between gap-4">
-        <div className="h-4 w-16 rounded bg-gray-200" />
-        <div className="h-4 w-20 rounded bg-gray-200" />
-        <div className="h-4 w-20 rounded bg-gray-200" />
-        <div className="h-4 w-16 rounded bg-gray-200" />
-        <div className="h-4 w-16 rounded bg-gray-200" />
-        <div className="h-4 w-16 rounded bg-gray-200" />
-      </Row>
-    </div>
   )
 }
 

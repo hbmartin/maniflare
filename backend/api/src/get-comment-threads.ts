@@ -15,7 +15,7 @@ export const getContractCommentThreads: APIHandler<'comment-threads'> = async (p
   })
 }
 
-export const getCommentThread: APIHandler<'comment-thread'> = async (props) => {
+export const getContractCommentThread: APIHandler<'comment-thread'> = async (props) => {
   const { contractId, commentId } = props
   const pg = createSupabaseDirectClient()
   return await getCommentThreadSupabase(pg, commentId, contractId)

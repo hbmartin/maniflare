@@ -51,7 +51,7 @@ import {
 import { SizedContainer } from 'web/components/sized-container'
 import { useAnnotateChartTools } from 'web/hooks/use-chart-annotations'
 import { useChartPositions } from 'web/hooks/use-chart-positions'
-import { useLiveContract } from 'web/hooks/use-contract'
+
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useUser } from 'web/hooks/use-user'
 import { ValueStore, createValueStore, useValueStore } from 'web/hooks/use-value-store'
@@ -63,11 +63,12 @@ import {
 import { AnswersPanel } from '../answers/answers-panel'
 import { BuyPanel } from '../bet/bet-panel'
 import { NextMarketPrompt } from '../bet/next-market-prompt'
-import { UserBetsSummary } from '../bet/user-bet-summary'
+
 import { ChartAnnotations, EditChartAnnotationsButton } from '../charts/chart-annotations'
 import { ChartPositionsCarousel } from '../charts/chart-positions'
 import { MultiBinaryChart, SizedBinaryChart } from '../charts/contract/binary'
-import { ChoiceContractChart, getAnswerColor } from '../charts/contract/choice'
+import { ChoiceContractChart } from '../charts/contract/choice'
+import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import { MultiDateContractChart } from '../charts/contract/multi-date'
 import { MultiNumericContractChart } from '../charts/contract/multi-numeric'
 import { PseudoNumericContractChart } from '../charts/contract/pseudo-numeric'
@@ -238,7 +239,7 @@ export const ContractOverview = memo(
   }
 )
 
-export const BinaryOverview = (props: {
+const BinaryOverview = (props: {
   contract: BinaryContract
   betPoints: HistoryPoint<Partial<Bet>>[]
   resolutionRating?: ReactNode
@@ -1096,53 +1097,6 @@ const BinaryChoiceOverview = (props: {
   )
 }
 
-export const SimpleMultiOverview = (props: { contract: CPMMMultiContract }) => {
-  const contract = useLiveContract(props.contract)
-  const user = useUser()
-  const defaultSort = getDefaultSort(contract)
-
-  const [sort, setSort] = usePersistentInMemoryState<MultiSort>(
-    defaultSort,
-    'answer-sort' + contract.id
-  )
-
-  const [query, setQuery] = usePersistentInMemoryState('', 'create-answer-text' + contract.id)
-
-  return (
-    <>
-      <Row className="justify-between gap-2">
-        {contract.resolution === 'CANCEL' ? (
-          <div className="flex items-end gap-2 text-2xl sm:text-3xl">
-            <span className="text-base">Resolved</span>
-            <CancelLabel />
-          </div>
-        ) : (
-          <div />
-        )}
-      </Row>
-
-      <AnswersPanel
-        showAll
-        contract={contract}
-        selectedAnswerIds={[]}
-        sort={sort}
-        setSort={setSort}
-        query={query}
-        setQuery={setQuery}
-        onAnswerHover={() => null}
-        onAnswerClick={() => null}
-        floatingSearchClassName={'top-0 pt-2'}
-      />
-
-      <UserBetsSummary
-        className="border-ink-200 mb-2 mt-2 "
-        contract={contract}
-        includeSellButton={user}
-      />
-    </>
-  )
-}
-
 const PseudoNumericOverview = (props: {
   contract: PseudoNumericContract
   betPoints: HistoryPoint<Partial<Bet>>[]
@@ -1228,7 +1182,7 @@ const StonkOverview = (props: {
   )
 }
 
-export function BinaryBetPanel(props: { contract: BinaryOrPseudoNumericContract }) {
+function BinaryBetPanel(props: { contract: BinaryOrPseudoNumericContract }) {
   const { contract } = props
 
   return (
@@ -1258,7 +1212,7 @@ const BountyPanel = (props: { contract: BountiedQuestionContract }) => {
   )
 }
 
-export const useTimePicker = (
+const useTimePicker = (
   contract: Contract,
   onRescale?: () => void,
   defaultTimePeriod?: Period | 'custom'

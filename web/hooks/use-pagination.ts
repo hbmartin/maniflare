@@ -5,8 +5,8 @@ import { useCallback, useEffect, useReducer } from 'react'
 
 // you can wire up the pagination to a data source that either knows how to
 // get the next N items after the first M, or the next N after item X
-export type PageSpec<T = unknown> = { limit: number; offset: number; after?: T }
-export type DataSource<T> = (page: PageSpec<T>) => PromiseLike<T[]>
+type PageSpec<T = unknown> = { limit: number; offset: number; after?: T }
+type DataSource<T> = (page: PageSpec<T>) => PromiseLike<T[]>
 
 interface State<T> {
   // items we were given from outside that are always at the front of the list
@@ -50,7 +50,7 @@ function getReducer<T>() {
   }
 }
 
-export type PaginationOptions<T> = {
+type PaginationOptions<T> = {
   /** The size of a page (for item fetching purposes in particular.) */
   pageSize: number
 

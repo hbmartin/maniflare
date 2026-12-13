@@ -41,7 +41,7 @@ import { api } from 'web/lib/api/api'
 import TriangleDownFillIcon from 'web/lib/icons/triangle-down-fill-icon.svg'
 import { track } from 'web/lib/service/analytics'
 import { MoneyDisplay } from '../bet/money-display'
-import { getPseudonym } from '../charts/contract/choice'
+import { getPseudonym } from 'web/components/charts/contract/answer-colors'
 import { RelativeTimestamp } from '../relative-timestamp'
 import { Select } from '../widgets/select'
 
@@ -851,7 +851,7 @@ const LoadingResults = ({ placeholderCount }: { placeholderCount: number }) => {
     </Row>
   )
 }
-export function LoadingPositionsRows() {
+function LoadingPositionsRows() {
   return (
     <Row className="border-ink-200 min-h-[4rem] animate-pulse items-center justify-center gap-2 border-b p-2 last:border-none sm:rounded-md sm:border-none">
       <EmptyAvatar />

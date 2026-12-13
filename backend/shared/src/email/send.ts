@@ -52,7 +52,7 @@ export type QueuedEmailJob = EmailJob & {
 
 export type QueuedEmail = QueuedEmailJob | DigestMessage
 
-export const DEFAULT_INSTANCE_NAME = 'Maniflare'
+const DEFAULT_INSTANCE_NAME = 'Maniflare'
 const DEFAULT_EMAIL_ACCENT = '#4338ca'
 
 export const emailLogMode = (env: Env) => env.EMAIL_DELIVERY === 'log' || !env.EMAIL_FROM?.trim()
@@ -193,7 +193,7 @@ const jsonBytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(va
  * The jobs in batches the queue takes, in order. A job too big for a message
  * is logged and left out.
  */
-export function queueBatches(jobs: EmailJob[]) {
+function queueBatches(jobs: EmailJob[]) {
   const batches: EmailJob[][] = []
   let batch: EmailJob[] = []
   let bytes = 0

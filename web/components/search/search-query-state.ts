@@ -2,7 +2,7 @@ import { parseAsString, useQueryStates } from 'nuqs'
 
 import { FIRESTORE_DOC_REF_ID_REGEX, searchProps } from 'common/api/market-search-types'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
-import type { SearchParams } from '../search'
+import type { SearchParams } from 'web/components/search/search-filters'
 
 type SearchQueryOptions = {
   defaultSort?: SearchParams['s']

@@ -6,7 +6,7 @@ import { Reaction } from 'common/reaction'
 import { DisplayUser } from 'common/api/user-types'
 import { debounce } from 'lodash'
 
-export const pendingRequests: {
+const pendingRequests: {
   queryType: string
   ids: Set<string>
   userId?: string
@@ -22,7 +22,7 @@ export const pendingCallbacks: Map<string, ((data: any) => void)[]> = new Map()
 
 type FilterCallback<T> = (data: T[], id: string) => T | undefined
 
-export const executeBatchQuery = debounce(async (handlers: QueryHandlers) => {
+const executeBatchQuery = debounce(async (handlers: QueryHandlers) => {
   const requestsToProcess = pendingRequests.splice(0, pendingRequests.length)
 
   const batchPromises = requestsToProcess.map(async ({ queryType, ids, userId }) => {
@@ -60,7 +60,7 @@ export const executeBatchQuery = debounce(async (handlers: QueryHandlers) => {
 const reactionsFilter = (data: Reaction[], id: string) =>
   data.filter((item) => item.content_id === id)
 
-export const filtersByQueryType: Record<string, FilterCallback<any>> = {
+const filtersByQueryType: Record<string, FilterCallback<any>> = {
   markets: (data: Contract[], id: string) => data.find((item) => item.id === id),
   'comment-reactions': reactionsFilter,
   'contract-reactions': reactionsFilter,

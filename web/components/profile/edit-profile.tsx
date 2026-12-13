@@ -13,7 +13,7 @@ import { api, updateUser } from 'web/lib/api/api'
 import { uploadPublicImage } from 'web/lib/api/upload'
 import { RefreshIcon } from '@heroicons/react/solid'
 
-export function EditUserField(props: {
+function EditUserField(props: {
   label: string
   field: string
   value: string

@@ -17,12 +17,9 @@ import {
   floatingLesserEqual,
   logSigmoid,
 } from './util/math'
-import {
-  calculateCpmmMultiArbitrageSellNo,
-  calculateCpmmMultiArbitrageSellYes,
-} from './calculate-cpmm-arbitrage'
 import { Answer, answerP } from './answer'
-import { MarketContract, MAX_CPMM_PROB, MIN_CPMM_PROB } from 'common/contract'
+import type { MarketContract } from './contract'
+import { MAX_CPMM_PROB, MIN_CPMM_PROB } from './cpmm-market'
 import { addObjects } from 'common/util/object'
 
 // (GPnn labels cite machine-checked proofs: https://github.com/evand/manifold-math/tree/main/cpmm-multi-2/proofs)
@@ -65,20 +62,6 @@ export function getCpmmProbability(pool: { [outcome: string]: number }, p: numbe
   return (p * NO) / ((1 - p) * YES + p * NO)
 }
 
-export function getCpmmProbabilityAfterBetBeforeFees(
-  state: CpmmState,
-  outcome: string,
-  bet: number
-) {
-  const { pool, p } = state
-  const shares = calculateCpmmShares(pool, p, bet, outcome)
-  const { YES: y, NO: n } = pool
-
-  const [newY, newN] = outcome === 'YES' ? [y - shares + bet, n + bet] : [y + bet, n - shares + bet]
-
-  return getCpmmProbability({ YES: newY, NO: newN }, p)
-}
-
 export function getCpmmOutcomeProbabilityAfterBet(state: CpmmState, outcome: string, bet: number) {
   const { newPool } = calculateCpmmPurchase(state, bet, outcome)
   const p = getCpmmProbability(newPool, state.p)
@@ -105,7 +88,7 @@ export function calculateCpmmShares(
     : n + betAmount - (k * (betAmount + y) ** -p) ** (1 / (1 - p))
 }
 
-export function getCpmmFees(state: CpmmState, betAmount: number, outcome: string) {
+function getCpmmFees(state: CpmmState, betAmount: number, outcome: string) {
   // Do a few iterations toward average probability of the bet minus fees.
   // Charging fees means the bet amount is lower and the average probability moves slightly less far.
   let fee = 0
@@ -131,13 +114,6 @@ export function getCpmmFees(state: CpmmState, betAmount: number, outcome: string
   const remainingBet = betAmount - totalFees
 
   return { remainingBet, totalFees, fees }
-}
-
-export function calculateCpmmSharesAfterFee(state: CpmmState, bet: number, outcome: string) {
-  const { pool, p } = state
-  const { remainingBet } = getCpmmFees(state, bet, outcome)
-
-  return calculateCpmmShares(pool, p, remainingBet, outcome)
 }
 
 // The side of the pool a purchase takes its shares from, after the purchase.
@@ -616,76 +592,7 @@ export function calculateAmountToBuySharesFixedP(
   return currAmount + fillAmount + fillAmountFees
 }
 
-export function calculateCpmmMultiSumsToOneSale(
-  answers: Answer[],
-  answerToSell: Answer,
-  shares: number,
-  outcome: 'YES' | 'NO',
-  limitProb: number | undefined,
-  unfilledBets: LimitBet[],
-  balanceByUserId: { [userId: string]: number },
-  collectedFees: Fees
-) {
-  // Snap floating-point dust (e.g. -4.44e-16) to an exact zero no-op so it
-  // can't invert the arbitrage binary search into NaN. Zero must stay legal:
-  // the sell panel previews with 0 shares while its input is empty.
-  if (floatingEqual(shares, 0)) {
-    shares = 0
-  } else if (shares < 0) {
-    throw new Error('Cannot sell non-positive shares')
-  }
-
-  const { newBetResult, otherBetResults } =
-    outcome === 'YES'
-      ? calculateCpmmMultiArbitrageSellYes(
-          answers,
-          answerToSell,
-          shares,
-          limitProb,
-          unfilledBets,
-          balanceByUserId,
-          collectedFees
-        )
-      : calculateCpmmMultiArbitrageSellNo(
-          answers,
-          answerToSell,
-          shares,
-          limitProb,
-          unfilledBets,
-          balanceByUserId,
-          collectedFees
-        )
-
-  const buyAmount = sumBy(newBetResult.takers, (taker) => taker.amount)
-  // Transform buys of opposite outcome into sells.
-  const saleTakers = newBetResult.takers.map((taker) => ({
-    ...taker,
-    // You bought opposite shares, which combine with existing shares, removing them.
-    shares: -taker.shares,
-    // Opposite shares combine with shares you are selling for Ṁ of shares.
-    // You paid taker.amount for the opposite shares.
-    // Take the negative because this is money you gain.
-    amount: -(taker.shares - taker.amount),
-    isSale: true,
-  }))
-
-  const saleValue = -sumBy(saleTakers, (taker) => taker.amount)
-
-  const transformedNewBetResult = {
-    ...newBetResult,
-    takers: saleTakers,
-    outcome,
-  }
-
-  return {
-    saleValue,
-    buyAmount,
-    newBetResult: transformedNewBetResult,
-    otherBetResults,
-  }
-}
-
-export function calculateAmountToBuyShares(
+function calculateAmountToBuyShares(
   state: CpmmState,
   shares: number,
   outcome: 'YES' | 'NO',
@@ -831,17 +738,6 @@ export function calculateCpmmSale(
     takers: saleTakers,
     ordersToCancel,
   }
-}
-
-export function getCpmmProbabilityAfterSale(
-  state: CpmmState,
-  shares: number,
-  outcome: 'YES' | 'NO',
-  unfilledBets: LimitBet[],
-  balanceByUserId: { [userId: string]: number }
-) {
-  const { cpmmState } = calculateCpmmSale(state, shares, outcome, unfilledBets, balanceByUserId)
-  return getCpmmProbability(cpmmState.pool, cpmmState.p)
 }
 
 export function getCpmmLiquidity(pool: { [outcome: string]: number }, p: number) {
@@ -1087,7 +983,7 @@ export function addCpmmMultiLiquidityAnswersSumToOne(
 // answer: the uniform-optimum depth, reweighted by √(q_i(1−q_i)). Exact funding then moves the
 // realized depths off these targets (see D below), furthest for the long shots of skewed
 // many-answer markets. Needs n ≥ 2.
-export function cpmmMulti2SumToOneTargetDepths(q: number[], ante: number) {
+function cpmmMulti2SumToOneTargetDepths(q: number[], ante: number) {
   const n = q.length
   const sqrtC = q.map((qi) => Math.sqrt(qi * (1 - qi)))
   const meanSqrtC = sqrtC.reduce((s, x) => s + x, 0) / n
@@ -2543,7 +2439,7 @@ export function getLiquiditySharesTotal(liquidities: LiquidityProvision[]) {
 // What each provider has put in, net of what they've taken out, in mana:
 // what a cancellation refunds them (getMarketCancelPayouts). Exact, as the
 // decimals the rows are kept as, and not floored at 0.
-export const getLiquidityNetByUser = (liquidities: LiquidityProvision[]) =>
+const getLiquidityNetByUser = (liquidities: LiquidityProvision[]) =>
   mapValues(groupBy(liquidities, 'userId'), (rows) => exactDecimalSum(rows.map((l) => l.amount)))
 
 export function getLiquidityProvidersNetTotal(liquidities: LiquidityProvision[]) {
@@ -2849,15 +2745,4 @@ const getK = (pool: { [outcome: string]: number }) => {
 
 export const getLiquidity = (pool: { [outcome: string]: number }) => {
   return Math.exp(getK(pool) / Object.keys(pool).length)
-}
-
-export function getUserLiquidityShares(
-  userId: string,
-  pool: { [outcome: string]: number },
-  liquidities: LiquidityProvision[]
-) {
-  const weights = getCpmmLiquidityPoolWeights(liquidities)
-  const userWeight = weights[userId] ?? 0
-
-  return mapValues(pool, (shares) => userWeight * shares)
 }

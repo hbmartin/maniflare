@@ -120,7 +120,7 @@ export const useUserOrderUpdates = (
   })
 }
 
-export function betShouldBeFiltered(bet: Bet, options?: APIParams<'bets'>) {
+function betShouldBeFiltered(bet: Bet, options?: APIParams<'bets'>) {
   if (!options) {
     return false
   }

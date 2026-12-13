@@ -26,7 +26,6 @@ import {
   canDeployCpmmMulti2Liquidity,
   addCpmmMultiLiquidityAnswersSumToOneV2,
   addCpmmMultiLiquidityToAnswersIndependentlyV2,
-  calculateCpmmMultiSumsToOneSale,
   calculateCpmmSale,
   computeFills,
   cpmmMulti2SumToOnePools,
@@ -36,6 +35,7 @@ import {
   pForProbability,
 } from './calculate-cpmm'
 import {
+  calculateCpmmMultiSumsToOneSale,
   calculateCpmmMultiArbitrageBet,
   CPMM_MULTI_2_UNPRICED_ERROR,
   calculateCpmmMultiArbitrageYesBets,

@@ -18,7 +18,7 @@ type CachedPointsResult = {
 
 const cachedPointsQueries = new Map<string, CachedPointsResult>()
 
-export const getBetsInternal = async (props: ValidatedAPIParams<'bets'>) => {
+const getBetsInternal = async (props: ValidatedAPIParams<'bets'>) => {
   const shouldUseCache = shouldCachePointsQuery(props)
   const cacheKey = shouldUseCache ? getPointsCacheKey(props) : undefined
   if (cacheKey) {

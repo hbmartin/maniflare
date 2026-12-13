@@ -28,11 +28,11 @@ import { ManaSvg } from './mana-svg'
 import { useInstance } from 'web/lib/instance'
 
 // min number of pixels to mouse drag over to trigger zoom
-export const ZOOM_DRAG_THRESHOLD = 16
+const ZOOM_DRAG_THRESHOLD = 16
 
 export const Y_AXIS_MARGIN = 44
 
-export const XAxis = <X,>(props: { w: number; h: number; axis: Axis<X> }) => {
+const XAxis = <X,>(props: { w: number; h: number; axis: Axis<X> }) => {
   const { h, axis } = props
   const axisRef = useRef<SVGGElement>(null)
   useEffect(() => {
@@ -43,7 +43,7 @@ export const XAxis = <X,>(props: { w: number; h: number; axis: Axis<X> }) => {
   return <g ref={axisRef} transform={`translate(0, ${h})`} />
 }
 
-export const YAxis = <Y,>(props: {
+const YAxis = <Y,>(props: {
   w: number
   axis: Axis<Y>
   noGridlines?: boolean
@@ -175,7 +175,7 @@ export const SliceMarker = (props: { color: string; x: number; y0: number; y1: n
   )
 }
 
-export const PositionMarker = (props: {
+const PositionMarker = (props: {
   x: number
   y0: number
   y1: number
@@ -224,7 +224,7 @@ export const PositionMarker = (props: {
   )
 }
 
-export const AnnotationMarker = (props: {
+const AnnotationMarker = (props: {
   x: number
   y0: number
   y1: number
@@ -520,9 +520,9 @@ export const SVGChart = <X, TT extends { x: number; y: number }>(props: {
   )
 }
 
-export type TooltipPosition = { left: number; bottom: number }
+type TooltipPosition = { left: number; bottom: number }
 
-export const getTooltipPosition = (
+const getTooltipPosition = (
   mouseX: number,
   mouseY: number,
   containerWidth: number,
@@ -548,7 +548,7 @@ export type TooltipProps<T> = {
   nearest: T
 }
 
-export const TooltipContainer = (props: {
+const TooltipContainer = (props: {
   calculatePos: (width: number, height: number) => TooltipPosition
   className?: string
   children: React.ReactNode
@@ -752,7 +752,7 @@ export const useZoom = (
   }
 }
 
-export function useInitZoomBehavior(props: {
+function useInitZoomBehavior(props: {
   zoomParams?: ZoomParams
   w: number
   h: number

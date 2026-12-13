@@ -1,5 +1,5 @@
 import { convertAnswer, convertBet, convertContract, convertUser } from 'common/db/convert'
-import { NewBetResult } from 'api/place-bet'
+import type { NewBetResult } from 'api/place-bet'
 import { redeemShares } from 'api/redeem-shares'
 import { Answer } from 'common/answer'
 import { APIError } from 'common/api/utils'
@@ -73,7 +73,7 @@ const getLimitOrderQueryFragments = (body: BetDataBody) => {
 }
 
 // Whether a market still takes trades.
-export const assertContractTradeable = (contract: {
+const assertContractTradeable = (contract: {
   deleted?: boolean
   closeTime?: number
   isResolved: boolean
@@ -90,7 +90,7 @@ export const assertContractTradeable = (contract: {
  * blocked themself from betting on it. An Admin's trade skips the User's
  * checks.
  */
-export const assertTraderCanTrade = (args: {
+const assertTraderCanTrade = (args: {
   user: User | undefined
   contract: Contract
   systemStatus: { status: unknown } | undefined

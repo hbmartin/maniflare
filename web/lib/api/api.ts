@@ -116,35 +116,6 @@ export function unfollowUser(userId: string) {
 export const updateMarket = curriedAPI('market/:contractId/update')
 
 export const updateUser = curriedAPI('me/update')
-
-export function banUser(params: {
-  userId: string
-  unban?: boolean
-  unbanTime?: number
-  // New granular ban fields
-  bans?: {
-    posting?: boolean
-    marketControl?: boolean
-    trading?: boolean
-    purchase?: boolean
-  }
-  unbanTimes?: {
-    posting?: number
-    marketControl?: number
-    trading?: number
-    purchase?: number
-  }
-  reason?: string
-  modAlert?: {
-    message: string
-  }
-}) {
-  return call(getApiUrl('ban-user'), 'POST', params)
-}
-
-export function dismissModAlert() {
-  return call(getApiUrl('dismiss-mod-alert'), 'POST', {})
-}
 export function editAnswerCpmm(params: {
   answerId: string
   text?: string

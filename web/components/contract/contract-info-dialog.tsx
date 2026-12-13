@@ -30,7 +30,7 @@ import { ContractHistoryButton } from './contract-edit-history-button'
 
 dayjs.extend(duration)
 
-export const Stats = (props: {
+const Stats = (props: {
   contract: Contract
   user?: User | null | undefined
   onRequestCreatorBan?: () => void
@@ -649,7 +649,7 @@ function AdminHomePageScoreAdjustmentRows(props: { contract: Contract; canEdit: 
   )
 }
 
-export const CheckOrSwitch = (props: {
+const CheckOrSwitch = (props: {
   canToggle: boolean
   disabled?: boolean
   on: boolean

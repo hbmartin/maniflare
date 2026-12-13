@@ -1,9 +1,6 @@
+import { calculateCpmmMultiSumsToOneSale } from './calculate-cpmm-arbitrage'
 import { Bet, LimitBet } from './bet'
-import {
-  calculateCpmmMultiSumsToOneSale,
-  calculateCpmmSale,
-  getCpmmProbability,
-} from './calculate-cpmm'
+import { calculateCpmmSale, getCpmmProbability } from './calculate-cpmm'
 import { Contract, CPMMContract, isMultiCpmm, MarketContract, MultiContract } from './contract'
 import { sumBy } from 'lodash'
 import { Answer, answerP } from './answer'
@@ -15,7 +12,7 @@ import {
 import { getAnswerProbability, getProbability } from './calculate'
 import { noFees } from './fees'
 
-export type CandidateBet<T extends Bet> = Omit<
+type CandidateBet<T extends Bet> = Omit<
   T,
   'id' | 'userId' | 'userAvatarUrl' | 'userName' | 'userUsername'
 >

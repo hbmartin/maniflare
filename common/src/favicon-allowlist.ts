@@ -10,7 +10,7 @@
 // section below. Use the registrable domain (e.g. `bbc.com`, not
 // `www.bbc.com`); subdomains match automatically.
 
-export const FAVICON_ALLOWED_HOSTS = new Set<string>([
+const FAVICON_ALLOWED_HOSTS = new Set<string>([
   // ===== News & journalism (Wikipedia "Generally Reliable") =====
   'abcnews.go.com',
   'theage.com.au',

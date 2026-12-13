@@ -2,7 +2,7 @@ import { groupBy, mapValues, sumBy } from 'lodash'
 
 import { Answer } from './answer'
 import { getProbability } from './calculate'
-import { Contract, CPMMContract, CPMMMultiContract, isMultiCpmm, tradingAllowed } from './contract'
+import { Contract, CPMMContract, CPMMMultiContract, isMultiCpmm } from './contract'
 import { ContractMetric } from './contract-metric'
 import { LiquidityProvision } from './liquidity-provision'
 import {
@@ -19,24 +19,6 @@ export type Payout = {
   userId: string
   payout: number
   deposit?: number
-}
-
-// Returns loan payouts (negative values, as loans are deducted from payouts).
-// Margin loan interest is calculated using the user_contract_loans table in resolve-market-helpers.ts.
-export const getLoanPayouts = (contractMetrics: ContractMetric[], answerId?: string): Payout[] => {
-  const metricsWithLoans = contractMetrics
-    // Include both free loans and margin loans
-    .filter((metric) => (metric.loan ?? 0) > 0 || (metric.marginLoan ?? 0) > 0)
-    .filter((metric) => (answerId ? metric.answerId === answerId : true))
-  const metricsByUser = groupBy(metricsWithLoans, (metric) => metric.userId)
-  const loansByUser = mapValues(metricsByUser, (metrics) =>
-    // Sum both free loans and margin loans as negative (to deduct from payouts)
-    sumBy(metrics, (metric) => -((metric.loan ?? 0) + (metric.marginLoan ?? 0)))
-  )
-  return Object.entries(loansByUser).map(([userId, payout]) => ({
-    userId,
-    payout,
-  }))
 }
 
 export const groupPayoutsByUser = (payouts: Payout[]) => {
@@ -109,7 +91,7 @@ export const getPayouts = (
   throw new Error('getPayouts not implemented')
 }
 
-export const getFixedPayouts = (
+const getFixedPayouts = (
   outcome: string | undefined,
   contract: CPMMContract,
   contractMetrics: ContractMetric[],
@@ -187,7 +169,7 @@ const getCancelRefundShare = (
 const getFurtherCancelRefund = (l: LiquidityProvision, share: number) =>
   l.answerIds || !(l.amount > 0) || (l.isAnte && !(share > 0)) ? 0 : l.amount - Math.max(share, 0)
 
-export const getIndependentMultiFixedPayouts = (
+const getIndependentMultiFixedPayouts = (
   answer: Answer,
   outcome: string | undefined,
   contract: CPMMMultiContract,
@@ -267,21 +249,5 @@ export const getIndependentMultiFixedPayouts = (
         furtherLiquidities
       )
     }
-  }
-}
-
-export function getPayoutInfo(contract: Contract, metric: ContractMetric, answer?: Answer) {
-  const yesWinnings = metric.totalShares.YES ?? 0
-  const noWinnings = metric.totalShares.NO ?? 0
-  const position = yesWinnings - noWinnings
-  const canSell = tradingAllowed(contract, answer)
-  const won =
-    (position > 1e-7 && (answer ?? contract).resolution === 'YES') ||
-    (position < -1e-7 && (answer ?? contract).resolution === 'NO')
-
-  return {
-    canSell,
-    won,
-    payoutWord: canSell ? 'payout' : won ? 'paid out' : 'held out for',
   }
 }

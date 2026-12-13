@@ -65,7 +65,7 @@ type RankedManaMetrics = {
  * user traded there. getUnresolvedStatsForToken totals the answers the same
  * way, so the rows add up like the headline profit.
  */
-export function marketDayMetrics(metrics: ContractMetric[]): ContractMetric[] {
+function marketDayMetrics(metrics: ContractMetric[]): ContractMetric[] {
   const metricsByMarket = groupBy(metrics, (m) => m.contractId)
   return Object.values(metricsByMarket).map((marketMetrics) => {
     const answerMetrics = marketMetrics.filter((m) => m.answerId != null)

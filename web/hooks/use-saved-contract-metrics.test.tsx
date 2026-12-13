@@ -10,7 +10,7 @@ import type { BinaryContract } from 'common/contract'
 import type { ContractMetric } from 'common/contract-metric'
 import { getNewContract } from 'common/new-contract'
 import type { User } from 'common/user'
-import { AuthContext } from 'web/components/auth-context'
+import { AuthContext } from 'web/lib/auth/auth-context'
 import { useAllSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
 import {
   clearPersistentLocalState,

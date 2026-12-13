@@ -311,7 +311,7 @@ export const createBountySchema = z.object({
   isAutoBounty: z.boolean().optional(),
 })
 
-export const POLL_TYPES = ['single', 'multi-select', 'ranked-choice'] as const
+const POLL_TYPES = ['single', 'multi-select', 'ranked-choice'] as const
 
 export const createPollSchema = z.object({
   outcomeType: z.enum(['POLL']),

@@ -1,4 +1,4 @@
-import { Group, GroupRole, PrivacyStatusType } from 'common/group'
+import { Group } from 'common/group'
 import { User } from 'common/user'
 import { useState } from 'react'
 import { useGroupRoleInfo } from 'web/hooks/use-groups'
@@ -16,16 +16,14 @@ import { Modal } from 'web/components/layout/modal'
 import { Col } from 'web/components/layout/col'
 import { EditableTopicName } from 'web/components/topics/editable-topic-name'
 import router from 'next/router'
-import {
-  AddContractToGroupModal,
-  AddContractToGroupPermissionType,
-} from 'web/components/topics/add-contract-to-group-modal'
+import { AddContractToGroupModal } from 'web/components/topics/add-contract-to-group-modal'
+
 import { BiSolidVolumeMute } from 'react-icons/bi'
 import { usePrivateUser } from 'web/hooks/use-user'
 import { blockGroup, unBlockGroup } from 'web/components/topics/topic-dropdown'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { DeleteTopicModal } from './delete-topic-modal'
-import { JSONEmpty } from 'web/components/contract/contract-description'
+import { JSONEmpty } from 'web/lib/util/rich-text'
 
 export function TopicOptions(props: {
   group: Group
@@ -119,19 +117,4 @@ export function TopicOptions(props: {
       <DeleteTopicModal group={group} open={showDelete} setOpen={setShowDelete} />
     </>
   )
-}
-
-export function getAddContractToGroupPermission(
-  privacyStatus: PrivacyStatusType,
-  userRole: GroupRole | null | undefined,
-  isCreator?: boolean
-): AddContractToGroupPermissionType {
-  if (userRole === 'admin' || userRole === 'moderator' || isCreator) {
-    return 'any'
-  }
-  if (privacyStatus == 'public') {
-    return 'new'
-  }
-
-  return 'none'
 }

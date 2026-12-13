@@ -29,7 +29,7 @@ export type RunJobOptions = Pick<JobContext, 'invocationDeadlineAt'> & {
 // How long a run holds its job, so the next firing doesn't start it again
 // while it runs. An inline run lives at most as long as the cron invocation;
 // a Workflow step is held a little past its timeout.
-export const LEASE_MS: Record<JobMode, number> = {
+const LEASE_MS: Record<JobMode, number> = {
   inline: CRON_WALL_TIME_MS,
   workflow: WORKFLOW_STEP_TIMEOUT_MS + 5 * MINUTE_MS,
 }

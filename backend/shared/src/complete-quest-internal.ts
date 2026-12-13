@@ -277,7 +277,7 @@ export const payQuestReward = command(
   }
 )
 
-export async function getUserShareEventsCount(userId: string, startTs: number, endTs: number) {
+async function getUserShareEventsCount(userId: string, startTs: number, endTs: number) {
   const pg = createSupabaseDirectClient()
   const res = await pg.one(
     `select count(*) as count from user_contract_interactions

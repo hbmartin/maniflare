@@ -66,11 +66,7 @@ const dryRunBet = async (props: ValidatedAPIParams<'bet'>, uid: string, isApi: b
  * open orders and the balances, computes the trade, and commits it in one
  * batch, with no other trade in between.
  */
-export const placeBetMain = async (
-  body: ValidatedAPIParams<'bet'>,
-  uid: string,
-  isApi: boolean
-) => {
+const placeBetMain = async (body: ValidatedAPIParams<'bet'>, uid: string, isApi: boolean) => {
   const startTime = Date.now()
   const { replyToCommentId, deterministic, answerId, silent } = body
   const pg = createSupabaseDirectClient()
@@ -107,7 +103,7 @@ export const placeBetMain = async (
   }
 }
 
-export const calculateBetResult = (
+const calculateBetResult = (
   body: ValidatedAPIParams<'bet'>,
   contract: MarketContract,
   answers: Answer[] | undefined,

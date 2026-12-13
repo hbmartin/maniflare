@@ -255,7 +255,7 @@ function NavItemLabel(props: { name: string; subLabel?: string }) {
 }
 
 // Sidebar that slides out on mobile
-export function MobileSidebar(props: {
+function MobileSidebar(props: {
   sidebarOpen: boolean
   setSidebarOpen: (open: boolean) => void
   showInvites: boolean

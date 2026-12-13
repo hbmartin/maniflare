@@ -3,12 +3,12 @@ import { groupBy, sum, sumBy } from 'lodash'
 import { Answer } from './answer'
 import { Bet, LimitBet } from './bet'
 import {
-  calculateCpmmMultiSumsToOneSale,
   cpmmMulti2SumToOneCreationPools,
   getCpmmProbability,
   isCpmmDegenerateStateError,
 } from './calculate-cpmm'
 import {
+  calculateCpmmMultiSumsToOneSale,
   calculateCpmmMultiArbitrageBet,
   calculateCpmmMultiArbitrageSellYesEqually,
   calculateCpmmMultiArbitrageYesBets,

@@ -24,13 +24,6 @@ import {
 } from 'shared/supabase/init'
 export { log }
 
-export const logMemory = () => {
-  const used = process.memoryUsage()
-  for (const [k, v] of Object.entries(used)) {
-    log(`${k} ${Math.round((v / 1024 / 1024) * 100) / 100} MB`)
-  }
-}
-
 export function htmlToRichText(html: string): JSONContent {
   return (
     sanitizeRichText(generateJSON(html, extensions)) ?? {

@@ -4,7 +4,7 @@ import { EnvConfig, PROD_CONFIG } from './prod'
 // DEV turns on features still in development (see common/contract.ts).
 export const ENV = (process.env.NEXT_PUBLIC_ENV ?? 'PROD') as 'PROD' | 'DEV'
 
-export const CONFIGS: { [env: string]: EnvConfig } = {
+const CONFIGS: { [env: string]: EnvConfig } = {
   PROD: PROD_CONFIG,
   DEV: DEV_CONFIG,
 }
@@ -12,11 +12,8 @@ export const CONFIGS: { [env: string]: EnvConfig } = {
 export const TRADE_TERM = 'bet'
 export const TRADED_TERM = 'bet'
 export const TRADING_TERM = 'betting'
-export const TRADER_TERM = 'trader'
 
 export const ENV_CONFIG = CONFIGS[ENV]
-
-export const TEN_YEARS_SECS = 60 * 60 * 24 * 365 * 10
 
 export const RATING_GROUP_SLUGS = ['nonpredictive', 'unsubsidized']
 
@@ -63,7 +60,7 @@ export const YES_GRAPH_COLOR = '#11b981'
 
 // Top-level paths a username can't take, since a profile is /<username>.
 // Compared lowercased (isReservedUsername).
-export const RESERVED_PATHS = [
+const RESERVED_PATHS = [
   '404',
   '_next',
   'about',

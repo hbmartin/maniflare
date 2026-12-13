@@ -11,7 +11,7 @@ import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-i
 import { useEvent } from 'client-common/hooks/use-event'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 
-export type Tab = {
+type Tab = {
   title: string
   titleElement?: ReactNode
   content: ReactNode
@@ -35,7 +35,7 @@ type TabProps = {
 }
 
 /** Arrow keys, Home and End move between tabs and select the one reached. */
-export function onTabKeyDown(
+function onTabKeyDown(
   e: KeyboardEvent<HTMLElement>,
   activeIndex: number,
   count: number,
@@ -58,7 +58,7 @@ export function onTabKeyDown(
   focusTab(nextIndex)
 }
 
-export function MinimalistTabs(props: TabProps & { activeIndex: number }) {
+function MinimalistTabs(props: TabProps & { activeIndex: number }) {
   const { tabs, activeIndex, labelClassName, onClick, className, renderAllTabs, trackingName } =
     props
 

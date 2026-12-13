@@ -1,6 +1,6 @@
 // Detects ambiguous date formats in text and suggests clearer alternatives
 
-export type AmbiguousDateMatch = {
+type AmbiguousDateMatch = {
   original: string
   interpretation1: string // Assuming first number is day
   interpretation2: string // Assuming first number is month

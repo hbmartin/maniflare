@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { useState, useEffect, forwardRef, useImperativeHandle } from 'react'
 import type { SuggestionProps } from '@tiptap/suggestion'
-import { EmojiData } from './emoji-suggestion'
+import type { EmojiData } from './emoji-suggestion'
 
 // copied from https://tiptap.dev/api/nodes/mention#usage and https://tiptap.dev/api/nodes/emoji
 export const EmojiList = forwardRef((props: SuggestionProps<EmojiData>, ref) => {

@@ -8,7 +8,7 @@ import { MODAL_CLASS, Modal } from '../layout/modal'
 import { Row } from '../layout/row'
 import { NumericResolutionPanel } from '../numeric-resolution-panel'
 import { ResolutionPanel } from '../resolution-panel'
-import { isClosed } from './contracts-table'
+import { isClosed } from 'web/components/contract/contract-status-label'
 import {
   AnswersResolvePanel,
   IndependentAnswersResolvePanel,
@@ -65,7 +65,7 @@ const VoteButton = (props: { contract: Contract }) => {
   return <></>
 }
 
-export function BetButton(props: {
+function BetButton(props: {
   contract: Contract
   user?: User | null
   initialOutcome?: BinaryOutcomes
@@ -133,7 +133,7 @@ export function BetButton(props: {
   return <></>
 }
 
-export function ResolveButton(props: { contract: Contract }) {
+function ResolveButton(props: { contract: Contract }) {
   const { contract } = props
   const user = useUser()
   const [open, setOpen] = useState(false)
@@ -172,10 +172,7 @@ export function ResolveButton(props: { contract: Contract }) {
   return <></>
 }
 
-export function SmallResolutionPanel(props: {
-  contract: Contract
-  setOpen: (open: boolean) => void
-}) {
+function SmallResolutionPanel(props: { contract: Contract; setOpen: (open: boolean) => void }) {
   const { contract, setOpen } = props
   const outcomeType = contract.outcomeType
   return outcomeType === 'PSEUDO_NUMERIC' ? (

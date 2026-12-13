@@ -11,7 +11,7 @@ import {
   hasOwnPending,
   PendingBuckets,
 } from './liquidity-units'
-import { PayoutInfo } from './payouts'
+import type { PayoutInfo } from './payouts'
 import { exactDecimalSum, sumExactlyIfPossible } from './util/math'
 
 export const getFixedCancelPayouts = (
@@ -380,7 +380,7 @@ export const getLiquidityPoolPayouts = (
   )
 }
 
-export const getIndependentMultiLiquidityPoolPayouts = (
+const getIndependentMultiLiquidityPoolPayouts = (
   answer: Answer,
   resolution: number,
   liquidities: LiquidityProvision[],

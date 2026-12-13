@@ -44,15 +44,15 @@ export function TopicLeaderboard(props: { topicId: string }) {
   )
 }
 
-export const PROFIT_COLUMNS: LeaderboardColumn[] = [
+const PROFIT_COLUMNS: LeaderboardColumn[] = [
   { header: 'Profit', renderCell: (c) => formatMoney(c.score) },
 ]
-export const CREATOR_COLUMNS: LeaderboardColumn[] = [
+const CREATOR_COLUMNS: LeaderboardColumn[] = [
   { header: 'Traders', renderCell: (c) => formatWithCommas(c.score) },
 ]
 
 /** A titled card holding one leaderboard. */
-export function LeaderboardPanel(props: {
+function LeaderboardPanel(props: {
   title: string
   loading: boolean
   entries: LeaderboardEntry[] | undefined

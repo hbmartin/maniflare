@@ -35,7 +35,7 @@ import { getMultiBetPointsFromBets } from 'client-common/lib/choice'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { ValueStore } from 'web/hooks/use-value-store'
 
-export async function getPointsBetween(contract: MarketContract, min: number, max: number) {
+async function getPointsBetween(contract: MarketContract, min: number, max: number) {
   const points = await getBetPointsBetween(contract, {
     beforeTime: max,
     afterTime: min,
@@ -104,7 +104,7 @@ export const useDataZoomFetcher = <T>(props: {
   return { points: data, loading }
 }
 
-export async function getMultichoicePointsBetween(
+async function getMultichoicePointsBetween(
   contract: MultiContract,
   min: number,
   max: number,

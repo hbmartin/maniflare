@@ -204,7 +204,7 @@ const CONTRACT_CHUNK_SIZE = 250
 // common/leagues.ts (addLeagueProfitForContract) where it is unit-tested
 // against the old whole-season loop. Every member gets an entry, 0 if they
 // have no scorable bets, as before.
-export const computeSeasonProfit = async (
+const computeSeasonProfit = async (
   pg: SupabaseDirectClient,
   season: number,
   seasonStart: number,

@@ -13,7 +13,7 @@ export const getUserByUsername: APIHandler<'user/:username'> = async (props) => 
   return getUser(props)
 }
 
-export const getUser = async (props: { id: string } | { username: string }) => {
+const getUser = async (props: { id: string } | { username: string }) => {
   const pg = createSupabaseDirectClient()
   const whereColumn = 'id' in props ? 'id' : 'username'
   const whereValue = 'id' in props ? props.id : props.username

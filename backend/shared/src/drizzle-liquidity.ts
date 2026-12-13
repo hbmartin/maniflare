@@ -55,7 +55,7 @@ import { broadcastUpdatedAnswers, broadcastUpdatedContract } from 'shared/websoc
 //
 // (GPnn labels cite machine-checked proofs: https://github.com/evand/manifold-math/tree/main/cpmm-multi-2/proofs)
 
-export type DrizzleMarketResult = {
+type DrizzleMarketResult = {
   // The market's pending liquidity was left where it is, because its prices
   // haven't settled.
   waits: boolean

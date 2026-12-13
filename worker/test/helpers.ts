@@ -17,7 +17,7 @@ export const OPERATOR = 'operator@example.test'
 let requestCount = 0
 const logged: unknown[] = []
 
-export type Init = {
+type Init = {
   body?: unknown
   cookie?: string
   headers?: Record<string, string>

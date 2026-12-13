@@ -4,7 +4,7 @@ import { memo, MouseEvent, useEffect, useState } from 'react'
 import { UserCircleIcon, UserIcon, UsersIcon } from '@heroicons/react/solid'
 import Image from 'next/image'
 import { floor } from 'lodash'
-import { isFresh } from './user-link'
+import { isFresh } from 'web/components/user/profile-username'
 import { LuSprout } from 'react-icons/lu'
 
 export type AvatarSizeType = '2xs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl'
