@@ -1,3 +1,5 @@
+import { env } from 'cloudflare:test'
+
 import type { Bet } from 'common/bet'
 import type { Contract, CPMMMultiContract } from 'common/contract'
 import type { ContractMetric } from 'common/contract-metric'
@@ -72,6 +74,16 @@ export async function seedMarket(creator: User, id: string, props: MarketProps =
     await seed('answers', (contract as CPMMMultiContract).answers.map(answerToRow))
   return contract
 }
+
+// Write the original JSON shape of a market from an older database.
+export const setStoredMarketToken = (id: string, token: string | null | undefined) =>
+  token === undefined
+    ? env.DB.prepare("update contracts set data = json_remove(data, '$.token') where id = ?")
+        .bind(id)
+        .run()
+    : env.DB.prepare("update contracts set data = json_set(data, '$.token', ?) where id = ?")
+        .bind(token, id)
+        .run()
 
 let betCount = 0
 

@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { Answer } from 'common/answer'
 import type { CoordinatorStub } from 'shared/coordinator/commands'
+import { setStoredMarketToken } from './fixtures'
 import { apiCall, captureLogs, json, member, operatorMember, type Member } from './helpers'
 
 // Creating Markets and answers, and adding and withdrawing their liquidity:
@@ -261,6 +262,61 @@ describe('market setup', () => {
         type: 'doc',
         content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi' }] }],
       })
+    })
+  })
+
+  describe('adding liquidity to older markets', () => {
+    const add = (id: string) =>
+      apiCall(backer, 'market/:contractId/add-liquidity', { contractId: id, amount: 40 })
+
+    const marketAccounting = async (id: string) => ({
+      balance: await balanceOf(backer),
+      market: await contractOf(id),
+      provisions: await provisionsOf(id),
+      subsidyTxns: await txnsTo(id, 'ADD_SUBSIDY'),
+    })
+
+    it('refuses an explicit cash token before writing any liquidity', async () => {
+      const { id } = await json<{ id: string }>(
+        await create(maker, { question: 'Will the older cash market resolve?' })
+      )
+      await setStoredMarketToken(id, 'CASH')
+      const before = await marketAccounting(id)
+
+      expect(await json(await add(id), 403)).toMatchObject({
+        message: 'Only mana markets are supported',
+      })
+      expect(await marketAccounting(id)).toEqual(before)
+    })
+
+    it('uses the Mana switch and allows deposits and withdrawals when the token is null', async () => {
+      const { id } = await json<{ id: string }>(
+        await create(maker, { question: 'Will the market without a currency resolve?' })
+      )
+      await setStoredMarketToken(id, null)
+      const before = await marketAccounting(id)
+      const operator = await operatorMember()
+      const toggle = async () =>
+        json(await apiCall(operator, 'toggle-system-trading-status', { token: 'MANA' }))
+
+      const paused = await toggle()
+      try {
+        expect(paused).toEqual({ status: false })
+        expect(await json(await add(id), 403)).toMatchObject({
+          message: 'Trading with MANA is currently disabled.',
+        })
+        expect(await marketAccounting(id)).toEqual(before)
+      } finally {
+        expect(await toggle()).toEqual({ status: true })
+      }
+
+      expect(await json(await add(id))).toMatchObject({ amount: 40, userId: backer.id })
+      expect(await balanceOf(backer)).toBe(before.balance - 40)
+      const funded = await contractOf(id)
+      await json(
+        await apiCall(maker, 'market/:contractId/remove-liquidity', { contractId: id, amount: 10 })
+      )
+      expect((await contractOf(id)).totalLiquidity).toBeLessThan(funded.totalLiquidity)
     })
   })
 

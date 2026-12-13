@@ -1,6 +1,12 @@
 import { APIError } from 'common/api/utils'
+import { isManaMarket } from 'common/contract'
 
-// Market JSON can predate the Mana-only type. Check it before doing accounting.
+export class UnsupportedMarketCurrencyError extends APIError {
+  constructor() {
+    super(403, 'Only mana markets are supported')
+  }
+}
+
 export function assertManaMarket(market: { token?: unknown }) {
-  if (market.token !== 'MANA') throw new APIError(403, 'Only mana markets are supported')
+  if (!isManaMarket(market)) throw new UnsupportedMarketCurrencyError()
 }

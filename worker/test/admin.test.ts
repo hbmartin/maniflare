@@ -2,7 +2,7 @@ import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import type { UserBan } from 'common/user'
-import { DAY_MS } from './fixtures'
+import { DAY_MS, setStoredMarketToken } from './fixtures'
 import {
   apiCall,
   captureLogs,
@@ -46,7 +46,7 @@ describe('admin', () => {
     carol = await member('carol')
     dave = await member('dave')
     erin = await member('erin')
-    frank = await member('frank')
+    frank = await member('frank', { startingMana: 1000 })
   })
 
   describe('roles', () => {
@@ -202,7 +202,24 @@ describe('admin', () => {
       expect(active.map((b) => b.ban_type)).toEqual(['modAlert'])
     })
 
-    it('super-bans a User: every ban, and their comments deleted', async () => {
+    it('super-bans a User and cancels their supported markets', async () => {
+      const createMarket = async (description: string) => {
+        const { id } = await json<{ id: string }>(
+          await apiCall(frank, 'market', {
+            question: `Will this ${description} market resolve?`,
+            outcomeType: 'BINARY',
+            initialProb: 50,
+            liquidityTier: 100,
+          })
+        )
+        return id
+      }
+      const cash = await createMarket('cash')
+      const mana = await createMarket('explicit Mana')
+      const older = await createMarket('older')
+      await setStoredMarketToken(cash, 'CASH')
+      await setStoredMarketToken(older, undefined)
+
       await seed('contract_comments', {
         contract_id: 'mkt',
         comment_id: 'spam',
@@ -220,6 +237,26 @@ describe('admin', () => {
       await json(await apiCall(bob, 'super-ban-user', { userId: frank.id }))
       const active = (await bansOf(bob, frank)).filter((b) => !b.ended_at)
       expect(active.map((b) => b.ban_type).sort()).toEqual(['marketControl', 'posting', 'trading'])
+      expect(active.every((ban) => ban.end_time === null)).toBe(true)
+      const market = async (id: string) => {
+        const row = await one<{ data: string }>('select data from contracts where id = ?', id)
+        return JSON.parse(row.data)
+      }
+      expect(await market(cash)).toMatchObject({ visibility: 'unlisted', isResolved: false })
+      for (const id of [mana, older]) {
+        expect(await market(id)).toMatchObject({
+          visibility: 'unlisted',
+          isResolved: true,
+          resolution: 'CANCEL',
+        })
+      }
+      expect(
+        await one<{ count: number }>(
+          "select count(*) as count from txns where from_id = ? and category = 'CONTRACT_RESOLUTION_PAYOUT'",
+          cash
+        )
+      ).toEqual({ count: 0 })
+
       const comment = await one<{ data: string }>(
         `select data from contract_comments where comment_id = 'spam'`
       )

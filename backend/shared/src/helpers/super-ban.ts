@@ -11,6 +11,7 @@ import { updateUser } from 'shared/supabase/users'
 import { getUser, getUserByUsername, log } from 'shared/utils'
 import { getUserRole } from 'shared/helpers/auth'
 import { NOW_MS } from 'shared/db/sql'
+import { UnsupportedMarketCurrencyError } from './mana-market'
 
 const SUPER_BAN_TYPES: BanType[] = ['posting', 'marketControl', 'trading']
 
@@ -113,17 +114,23 @@ export async function superBanUserCore(userId: string, bannedByUserId: string, r
       })
     }
 
-    try {
-      for (const contract of contracts.filter(
-        (c) => (c.mechanism === 'cpmm-1' || isMultiCpmm(c)) && !c.isResolved
-      )) {
+    for (const contract of contracts.filter(
+      (c) => (c.mechanism === 'cpmm-1' || isMultiCpmm(c)) && !c.isResolved
+    )) {
+      try {
         await resolveMarketHelper(contract as MarketContract, resolver, creator, {
           outcome: 'CANCEL',
         })
+      } catch (error) {
+        if (error instanceof UnsupportedMarketCurrencyError) {
+          log.warn('Skipped cancellation for unsupported market currency', {
+            contractId: contract.id,
+          })
+          continue
+        }
+        log.error('Error resolving contracts:', { error })
+        throw new APIError(500, 'Failed to update one or more contracts.')
       }
-    } catch (error) {
-      log.error('Error resolving contracts:', { error })
-      throw new APIError(500, 'Failed to update one or more contracts.')
     }
   } else {
     log(`User ${userId} already has all bans active, skipping market operations.`)

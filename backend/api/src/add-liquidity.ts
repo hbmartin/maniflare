@@ -17,6 +17,7 @@ import {
   readPendingReconciliation,
   writePendingReconciliation,
 } from 'shared/helpers/liquidity-shares'
+import { assertManaMarket } from 'shared/helpers/mana-market'
 import { addSubsidyToOpenAnswers } from 'shared/supabase/answers'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { insertLiquidity } from 'shared/supabase/liquidity'
@@ -46,15 +47,17 @@ export const addContractLiquidity = async (
   return await pg.tx(async (tx) => {
     const contract = await getContract(tx, contractId)
     if (!contract) throw new APIError(404, 'Contract not found')
+    assertManaMarket(contract)
 
+    const token = contract.token ?? 'MANA'
     // Block adding liquidity when trading for the relevant token is disabled site-wide
     const systemStatus = await tx.oneOrNone(
       `select status from system_trading_status where token = $1`,
-      [contract.token]
+      [token]
     )
     // No row (a fresh instance) means trading is on.
     if (systemStatus && !systemStatus.status) {
-      throw new APIError(403, `Trading with ${contract.token} is currently disabled.`)
+      throw new APIError(403, `Trading with ${token} is currently disabled.`)
     }
 
     // isMultiCpmm covers both cpmm-multi-1 and cpmm-multi-2; the subsidy lands in

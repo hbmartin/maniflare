@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 
+import { setStoredMarketToken } from './fixtures'
 import { apiCall, captureLogs, json, member, operatorMember, type Member } from './helpers'
 
 // Resolving Markets, and unresolving them: payouts are paid, and taken back,
@@ -298,19 +299,30 @@ describe('resolution', () => {
       return id
     }
 
-    it.each([
-      { label: 'a cash token', token: 'CASH' },
-      // A null value in a JSON merge patch removes the field.
-      { label: 'a missing token', token: null },
-    ])('refuses settlement with $label', async ({ token }) => {
+    it('refuses settlement with an explicit cash token', async () => {
       const id = await createWithPosition()
-      await patchMarket(id, { token })
+      await setStoredMarketToken(id, 'CASH')
       const before = await accounting(id)
 
       const error = await json(await resolve(id, { outcome: 'YES' }), 403)
 
       expect(error.message).toBe('Only mana markets are supported')
       expect(await accounting(id)).toEqual(before)
+    })
+
+    it('settles and reverses a Mana payout without a stored token', async () => {
+      const id = await createWithPosition()
+      await setStoredMarketToken(id, undefined)
+      const before = await balanceOf(yes)
+
+      await json(await resolve(id, { outcome: 'YES' }))
+      const payout = paidTo(await payoutsFrom(id), yes)
+      expect(payout).toBeGreaterThan(0)
+      expect(await balanceOf(yes)).toBeCloseTo(before + payout, 9)
+
+      await json(await apiCall(creator, 'unresolve', { contractId: id }))
+      expect(await contractOf(id)).toMatchObject({ isResolved: false })
+      expect(await balanceOf(yes)).toBeCloseTo(before, 9)
     })
 
     it.each([
@@ -331,9 +343,9 @@ describe('resolution', () => {
       expect(await accounting(id)).toEqual(before)
     })
 
-    it('leaves a trade uncommitted when its share redemption is refused', async () => {
+    it('refuses a trade on a cash market without changing accounting', async () => {
       const id = await createWithPosition()
-      await patchMarket(id, { token: 'CASH' })
+      await setStoredMarketToken(id, 'CASH')
       const before = await accounting(id)
 
       const error = await json(

@@ -1020,10 +1020,18 @@ describe('refusals, as data', () => {
     rows: [par('house', 1000), add('bob', 30)],
   }
 
+  it.each([undefined, null])('plans the same Mana withdrawal with token %s', (token) => {
+    const older = { ...market, contract: { ...market.contract, token } as unknown as Contract }
+    const request = { amount: 5 }
+    const expected = planFor(market, request, ON)
+    expect(expected.ok).toBe(true)
+    expect(planFor(older, request, ON)).toEqual(expected)
+  })
+
   it('say what is wrong with the market or the request', () => {
     const cases: [object, LiquidityWithdrawalRequest, string, string, number][] = [
       [{ token: 'CASH' }, { amount: 5 }, 'house', 'unsupported-market', 403],
-      [{ token: undefined }, { amount: 5 }, 'house', 'unsupported-market', 403],
+      [{ token: '' }, { amount: 5 }, 'house', 'unsupported-market', 403],
       [{ isResolved: true }, { amount: 5 }, 'house', 'resolved', 403],
       [{ deleted: true }, { amount: 5 }, 'house', 'deleted', 403],
       [{}, { amount: 5 }, 'someone', 'not-permitted', 403],

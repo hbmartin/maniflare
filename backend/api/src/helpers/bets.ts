@@ -15,6 +15,7 @@ import { isBonusBlocked, User, UserBan } from 'common/user'
 import { floatingEqual } from 'common/util/math'
 import { removeUndefinedProps } from 'common/util/object'
 import { groupBy, mapValues, orderBy, sortBy, sumBy, uniq, uniqBy } from 'lodash'
+import { assertManaMarket } from 'shared/helpers/mana-market'
 import { bulkUpdateUserMetricsWithNewBetsOnly } from 'shared/helpers/user-contract-metrics'
 import { log } from 'shared/monitoring/log'
 import { pgp, SupabaseDirectClient, SupabaseTransaction } from 'shared/supabase/init'
@@ -73,11 +74,10 @@ const getLimitOrderQueryFragments = (body: BetDataBody) => {
 }
 
 // Whether a market still takes trades.
-const assertContractTradeable = (contract: {
-  deleted?: boolean
-  closeTime?: number
-  isResolved: boolean
-}) => {
+const assertContractTradeable = (
+  contract: Pick<Contract, 'token' | 'deleted' | 'closeTime' | 'isResolved'>
+) => {
+  assertManaMarket(contract)
   if (contract.deleted) throw new APIError(403, 'Market is deleted.')
   if (contract.closeTime && Date.now() > contract.closeTime)
     throw new APIError(403, 'Trading is closed.')
@@ -101,7 +101,7 @@ const assertTraderCanTrade = (args: {
   const { user, contract, systemStatus, userBans, isApi, isAdminTrade } = args
   // No row (a fresh instance) means trading is on.
   if (systemStatus && !systemStatus.status) {
-    throw new APIError(403, `Trading with ${contract.token} is currently disabled.`)
+    throw new APIError(403, `Trading with ${contract.token ?? 'MANA'} is currently disabled.`)
   }
   if (!user) throw new APIError(404, 'User not found.')
   if (user.userDeleted && !isAdminTrade) {
