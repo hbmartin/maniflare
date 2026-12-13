@@ -17,7 +17,7 @@ it('limits Daily Profit misses per user and isolate, releasing slots on either o
   const b = deferred<number>()
   const load = createDailyChangesLoader(async ({ userId, limit }) => {
     if (userId === 'a' && limit === 24) return a.promise
-    if (userId === 'b') return b.promise
+    if (userId === 'b' && limit === 24) return b.promise
     return limit
   })
   const first = load({ userId: 'a', limit: 24 })
@@ -38,5 +38,5 @@ it('limits Daily Profit misses per user and isolate, releasing slots on either o
 
   b.reject(new Error('query failed'))
   await expect(second).rejects.toThrow('query failed')
-  await expect(load({ userId: 'd', limit: 24 })).resolves.toBe(24)
+  await expect(load({ userId: 'b', limit: 48 })).resolves.toBe(48)
 })
