@@ -1,6 +1,5 @@
-import 'web/lib/util/test-dom'
 import assert from 'node:assert/strict'
-import { afterEach, beforeEach, mock, test } from 'node:test'
+import { afterEach, beforeEach, test, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
@@ -57,8 +56,12 @@ let roots: Root[] = []
 beforeEach(() => {
   clearPersistentLocalState()
   pending = {}
-  mock.method(APIRealtimeClient.prototype, 'subscribe', async () => {})
-  mock.method(APIRealtimeClient.prototype, 'unsubscribe', async () => {})
+  vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockImplementation(
+    async () => {}
+  )
+  vi.spyOn(APIRealtimeClient.prototype, 'unsubscribe').mockImplementation(
+    async () => {}
+  )
   globalThis.fetch = (async (input: string) => {
     const url = new URL(input, window.location.href)
     assert.match(url.pathname, /\/market\/saved-metrics\/positions$/)
@@ -73,7 +76,7 @@ afterEach(() => {
   act(() => roots.forEach((root) => root.unmount()))
   roots = []
   globalThis.fetch = realFetch
-  mock.restoreAll()
+  vi.restoreAllMocks()
 })
 
 function SavedMetrics(props: { seen: (ContractMetric[] | undefined)[] }) {

@@ -1,7 +1,6 @@
-import 'web/lib/util/test-dom'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { test, type TestContext } from 'node:test'
+import { onTestFinished, test, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 
@@ -42,12 +41,15 @@ const profit = (balance: number) =>
   })
 
 // Renders the widget for `userId`, answering its requests from `responses`.
-async function setUp(t: TestContext, userId: string, responses: Response[]) {
+async function setUp(userId: string, responses: Response[]) {
   const DailyProfit = await loadDailyProfit()
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 })
-  t.mock.method(console, 'error', () => {})
+  vi.useFakeTimers({ toFake: ['setTimeout', 'Date'], now: 1_000_000 })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
   const requests: number[] = []
-  t.mock.method(globalThis, 'fetch', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
     requests.push(Date.now())
     const response = responses.shift()
     assert.ok(response, 'an unexpected Daily Profit request')
@@ -55,7 +57,7 @@ async function setUp(t: TestContext, userId: string, responses: Response[]) {
   })
   const host = document.body.appendChild(document.createElement('div'))
   const root = createRoot(host)
-  t.after(() => {
+  onTestFinished(() => {
     act(() => root.unmount())
     host.remove()
   })
@@ -71,14 +73,16 @@ async function setUp(t: TestContext, userId: string, responses: Response[]) {
     await settle()
   }
   const wait = async (ms: number) => {
-    act(() => t.mock.timers.tick(ms))
+    act(() => {
+      vi.advanceTimersByTime(ms)
+    })
     await settle()
   }
   return { host, requests, render, wait }
 }
 
-test('retries a busy server in a moment, even after the balance changes', async (t) => {
-  const { host, requests, render, wait } = await setUp(t, 'busy-user', [
+test('retries a busy server in a moment, even after the balance changes', async () => {
+  const { host, requests, render, wait } = await setUp('busy-user', [
     busy(),
     profit(101),
   ])
@@ -94,8 +98,8 @@ test('retries a busy server in a moment, even after the balance changes', async 
   assert.match(host.textContent ?? '', /151/)
 })
 
-test('waits the full minute after a 503 that is not the busy answer', async (t) => {
-  const { host, requests, render, wait } = await setUp(t, 'oom-user', [
+test('waits the full minute after a 503 that is not the busy answer', async () => {
+  const { host, requests, render, wait } = await setUp('oom-user', [
     outOfMemory(),
     profit(100),
   ])
