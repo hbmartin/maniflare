@@ -642,7 +642,7 @@ describe('markets', () => {
     })
 
     it('fingerprints the same visible follows as the list, including same-count changes', async () => {
-      const reader = await member('follow-fingerprint')
+      const reader = await member('follow_fingerprint')
       await env.DB.prepare(
         `insert into contract_follows (contract_id, follow_id, created_time)
          values ('multi', ?1, ?2), ('bin', ?1, ?3), ('hidden', ?1, ?3)`
