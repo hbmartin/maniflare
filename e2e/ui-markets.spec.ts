@@ -155,7 +155,12 @@ test('Markets separates deadlines and personal follows and opens one link per ro
     }
     await fitsViewport(page)
     // Clearing the answer you're replying to keeps what you've typed open.
-    await page.getByRole('button', { name: 'Open options' }).first().click()
+    await page
+      .getByRole('button', { name: 'Bet Yes on Otters' })
+      // The answer's own controls: its bet buttons and its options menu.
+      .locator('xpath=ancestor::div[.//button[normalize-space()="Open options"]][1]')
+      .getByRole('button', { name: 'Open options' })
+      .click()
     await page.getByRole('menuitem', { name: 'Comment' }).click()
     const reply = page.locator('.ProseMirror[contenteditable="true"]')
     await reply.click()
@@ -316,9 +321,8 @@ test('explains a simulated bet and restores a saved multiple-choice market on a 
   await page.getByRole('link', { name: 'My bets' }).first().click()
   await expect(page).toHaveURL(/\/me\/bets/)
   await page
-    .getByRole('tab', { name: /created/i })
-    .or(page.getByRole('link', { name: /created/i }))
-    .first()
+    .getByRole('navigation', { name: 'Bet views' })
+    .getByRole('link', { name: 'Created' })
     .click()
   await page.getByRole('link', { name: second, exact: true }).click()
   await page.getByRole('button', { name: 'Open draft', exact: true }).click()
