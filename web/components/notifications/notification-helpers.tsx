@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { chunk } from 'lodash'
 import { getSourceUrl, Notification } from 'common/notification'
 import Link from 'next/link'
 import { KeyboardEvent, MouseEvent, ReactNode } from 'react'
@@ -229,10 +230,14 @@ export function NotificationFrame(props: {
     if (!highlighted) return
     setHighlighted(false)
     // Opening the Inbox leaves updates unread, but one you open stays read,
-    // here and on your other devices.
-    if (!notification.isSeen)
-      api('mark-notifications-seen', { notificationIds: [notification.id] }).catch(
-        (error: unknown) => console.error('Could not mark the notification seen', error)
+    // here and on your other devices. A row for several likes or tips stands
+    // for all of them.
+    const related = (notification.data as { relatedNotifications?: Notification[] } | undefined)
+      ?.relatedNotifications
+    const unseen = (related ?? [notification]).filter((n) => !n.isSeen).map((n) => n.id)
+    for (const notificationIds of chunk(unseen, 100))
+      api('mark-notifications-seen', { notificationIds }).catch((error: unknown) =>
+        console.error('Could not mark the notification seen', error)
       )
   }
 
