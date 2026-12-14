@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createSupabaseDirectClient } from 'shared/supabase/init'
-import { sqliteAvailable, testDatabase, type TestDatabase } from 'shared/test/d1'
+import { testDatabase, type TestDatabase } from 'shared/test/d1'
 import { getUnseenNotifications } from './get-notifications'
 
 vi.mock('shared/supabase/init', async (importOriginal) => ({
@@ -12,7 +12,7 @@ vi.mock('shared/supabase/init', async (importOriginal) => ({
 const DAY = 86_400_000
 const start = Date.parse('2026-12-01T00:00:00Z')
 
-describe.skipIf(!sqliteAvailable)('the unseen notification count', () => {
+describe('the unseen notification count', () => {
   let t: TestDatabase
 
   beforeEach(() => {

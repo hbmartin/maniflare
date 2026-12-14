@@ -143,6 +143,7 @@ async function countUnseenGroups(
   const day = localDaySql(`data ->> 'createdTime'`, segments)
   const groups = await pg.manyOrNone(
     `select distinct ${day.sql} as day,
+       coalesce(data ->> 'reason' in ($(dayOnly:list)), 0) as is_day_only,
        case when data ->> 'reason' in ($(dayOnly:list)) then null
          else data ->> 'sourceContractId' end as contract_id,
        case when data ->> 'reason' in ($(dayOnly:list)) then null

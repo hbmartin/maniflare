@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { dateTimeFormat } from 'common/util/intl'
 import { format } from 'shared/db/format'
-import { emptySqlite, sqliteAvailable } from 'shared/test/d1'
+import { emptySqlite } from 'shared/test/d1'
 import { localDaySql, offsetSegments, supportedTimeZone } from './local-day'
 
 const HOUR = 3_600_000
@@ -39,7 +39,7 @@ it('falls back to UTC for a zone this runtime does not know', () => {
   expect(supportedTimeZone('Not/A_Zone')).toBe('UTC')
 })
 
-describe.skipIf(!sqliteAvailable)('localDaySql', () => {
+describe('localDaySql', () => {
   // Zones with an hour, half-hour and 45-minute offset, half-hour daylight
   // saving (Lord Howe) and changes at local midnight (Santiago).
   const zones = [

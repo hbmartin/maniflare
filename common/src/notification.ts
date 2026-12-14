@@ -62,7 +62,13 @@ export const DAY_ONLY_GROUP_REASONS: readonly NotificationReason[] = [
 
 export function unseenNotificationGroupKey(notification: UnseenNotification, day: string) {
   const { reason, sourceContractId, sourceTitle } = notification
-  return DAY_ONLY_GROUP_REASONS.includes(reason) ? day : day + sourceContractId + sourceTitle
+  const dayOnly = DAY_ONLY_GROUP_REASONS.includes(reason)
+  return JSON.stringify([
+    day,
+    dayOnly,
+    dayOnly ? null : (sourceContractId ?? null),
+    dayOnly ? null : (sourceTitle ?? null),
+  ])
 }
 
 export type NotificationReason = notification_reason_types | notification_preference

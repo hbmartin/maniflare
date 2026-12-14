@@ -1,7 +1,12 @@
 import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import { getSourceUrl, type Notification, type UnseenNotification } from 'common/notification'
+import {
+  getSourceUrl,
+  unseenNotificationGroupKey,
+  type Notification,
+  type UnseenNotification,
+} from 'common/notification'
 import { HOUR_MS } from './fixtures'
 import { apiCall, captureLogs, json, member, operatorMember, seed, type Member } from './helpers'
 
@@ -141,6 +146,38 @@ describe('notifications', () => {
     expect(await badgeCount(viewer)).toEqual({ count: 2 })
     // A zone the Worker doesn't know counts by UTC days, rather than failing.
     expect(await badgeCount(viewer, 0, 'bogus')).toEqual({ count: 2 })
+  })
+
+  it('keeps day-only groups distinct from ordinary notices with no market', async () => {
+    const viewer = await member('badge_group_kinds')
+    const createdTime = Date.parse('2026-08-03T12:00:00Z')
+    await notify(viewer, 'movement', {
+      createdTime,
+      reason: 'market_movements',
+      sourceContractId: 'first-market',
+    })
+    await notify(viewer, 'followed-market', {
+      createdTime,
+      reason: 'contract_from_followed_user',
+      sourceContractId: 'second-market',
+    })
+    await notify(viewer, 'follower', { createdTime, reason: 'on_new_follow' })
+    await notify(viewer, 'invitation', { createdTime, reason: 'invitee_joined' })
+
+    const expectBadgeGroups = async (count: number) => {
+      const rows = await apiCall(viewer, 'get-unseen-notifications').then((res) =>
+        json<UnseenNotification[]>(res)
+      )
+      const keys = new Set(rows.map((row) => unseenNotificationGroupKey(row, 'same-day')))
+      expect(keys.size).toBe(count)
+      expect(await badgeCount(viewer)).toEqual({ count })
+    }
+    await expectBadgeGroups(2)
+
+    // The market and title are separate fields even when their concatenations match.
+    await notify(viewer, 'first-market', { createdTime, sourceContractId: 'ab', sourceTitle: 'c' })
+    await notify(viewer, 'second-market', { createdTime, sourceContractId: 'a', sourceTitle: 'bc' })
+    await expectBadgeGroups(4)
   })
 
   it('groups notices by local day under each offset the zone used since', async () => {
