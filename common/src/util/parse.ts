@@ -9,7 +9,6 @@ import { TiptapTweet } from './tiptap-tweet'
 import { find } from 'linkifyjs'
 import { uniq } from 'lodash'
 import { TiptapSpoiler } from './tiptap-spoiler'
-import { compareTwoStrings } from 'string-similarity'
 
 /** get first url in text. like "notion.so " -> "http://notion.so"; "notion" -> null */
 export function getUrl(text: string) {
@@ -19,19 +18,6 @@ export function getUrl(text: string) {
 
 export const beginsWith = (text: string, query: string) =>
   text.toLocaleLowerCase().startsWith(query.toLocaleLowerCase())
-
-const wordIn = (word: string, corpus: string) => {
-  word = word.toLocaleLowerCase()
-  corpus = corpus.toLocaleLowerCase()
-
-  return corpus.includes(word) || compareTwoStrings(word, corpus) > 0.7
-}
-
-const checkAgainstQuery = (query: string, corpus: string) =>
-  query.split(' ').every((word) => wordIn(word, corpus))
-
-export const searchInAny = (query: string, ...fields: string[]) =>
-  fields.some((field) => checkAgainstQuery(query, field))
 
 /** @return user ids of all \@mentions */
 export function parseMentions(data: JSONContent): string[] {

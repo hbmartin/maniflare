@@ -1,3 +1,4 @@
+import dynamic from 'next/dynamic'
 import {
   getSourceUrl,
   LeagueChangeData,
@@ -12,7 +13,6 @@ import clsx from 'clsx'
 import { UserLink } from 'web/components/widgets/user-link'
 import { useUser } from 'web/hooks/use-user'
 import { BettingStreakModal } from '../profile/betting-streak-modal'
-import { LoansModal } from '../profile/loans-modal'
 import {
   AvatarNotificationIcon,
   NotificationFrame,
@@ -36,6 +36,10 @@ import { Linkify } from 'web/components/widgets/linkify'
 import { TokenNumber } from 'web/components/widgets/token-number'
 import { first } from 'lodash'
 import { truncateText } from '../widgets/truncate'
+
+const LoansModal = dynamic(() => import('../profile/loans-modal').then((m) => m.LoansModal), {
+  loading: () => <span role="status">Loading…</span>,
+})
 
 export function UniqueBettorBonusIncomeNotification(props: {
   notification: Notification

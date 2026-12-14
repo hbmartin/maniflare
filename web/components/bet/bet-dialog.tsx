@@ -78,47 +78,44 @@ export function BetDialog(props: {
   // plain YES/NO shows the YES chance, which buying NO moves down.
   const sideProb = showsSideProbability(contract, pseudonym)
   return (
-    <Modal
-      open={open}
-      setOpen={setOpen}
-      ariaLabel={`Bet on ${questionPseudonym ?? question}`}
-      className={clsx(MODAL_CLASS, '!px-0 !py-0')}
-    >
-      <Col className="max-h-[42rem] overflow-auto px-4 py-4">
-        <BuyPanel
-          contract={contract}
-          onBuySuccess={() => setTimeout(() => setOpen(false), 500)}
-          onBetPlaced={onBetPlaced}
-          location={trackingLocation}
-          inModal={true}
-          initialOutcome={initialOutcome ?? 'YES'}
-          initialAmount={initialAmount}
-          alwaysShowOutcomeSwitcher
-          pseudonym={pseudonym}
-          className="!px-0"
-        >
-          {(selectedOutcome) => (
-            <Col className="mb-4 gap-2">
-              <Link className="!text-xl hover:underline" href={contractPath(contract)}>
-                {questionPseudonym ?? question}
-              </Link>
-              <Row className="items-baseline justify-between gap-2">
-                <span className="text-ink-500 text-sm">
-                  {sideProb
-                    ? `${pseudonym[selectedOutcome ?? 'YES'].pseudonymName} probability`
-                    : 'Probability'}
-                </span>
-                <span className="text-2xl">
-                  {formatPercent(
-                    sideProb ? versusSideProb(selectedOutcome ?? 'YES', initialProb) : initialProb
-                  )}
-                </span>
-              </Row>
-            </Col>
-          )}
-        </BuyPanel>
-      </Col>
-    </Modal>
+    <TradeModal open={open} setOpen={setOpen} title={questionPseudonym ?? question}>
+      <BuyPanel
+        contract={contract}
+        onBuySuccess={() => setTimeout(() => setOpen(false), 500)}
+        onBetPlaced={onBetPlaced}
+        location={trackingLocation}
+        inModal={true}
+        initialOutcome={initialOutcome ?? 'YES'}
+        initialAmount={initialAmount}
+        alwaysShowOutcomeSwitcher
+        pseudonym={pseudonym}
+        compact
+        className="!m-0 !p-0"
+      >
+        {(selectedOutcome) => (
+          <Col className="mb-2 gap-1">
+            <Link
+              className="line-clamp-3 pr-8 text-lg font-semibold leading-snug hover:underline [overflow-wrap:anywhere]"
+              href={contractPath(contract)}
+            >
+              {questionPseudonym ?? question}
+            </Link>
+            <Row className="items-baseline justify-between gap-2">
+              <span className="text-ink-500 text-sm">
+                {sideProb
+                  ? `${pseudonym[selectedOutcome ?? 'YES'].pseudonymName} probability`
+                  : 'Chance of Yes'}
+              </span>
+              <span className="text-2xl">
+                {formatPercent(
+                  sideProb ? versusSideProb(selectedOutcome ?? 'YES', initialProb) : initialProb
+                )}
+              </span>
+            </Row>
+          </Col>
+        )}
+      </BuyPanel>
+    </TradeModal>
   )
 }
 

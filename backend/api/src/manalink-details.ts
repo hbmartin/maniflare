@@ -21,15 +21,17 @@ const toInfo = (r: {
   message: r.message ?? '',
 })
 
-export const getManalink: APIHandler<'get-manalink'> = async ({ slug }) => {
+export const getManalink: APIHandler<'get-manalink'> = async ({ slug }, auth) => {
   const row = await createSupabaseDirectClient().oneOrNone(
     `select m.*, (select count(*) from manalink_claims c
-       where c.manalink_id = m.id) as num_claims
+       where c.manalink_id = m.id) as num_claims,
+       exists(select 1 from manalink_claims c join txns t on t.id = c.txn_id
+              where c.manalink_id = m.id and t.to_id = $2) as claimed_by_me
      from manalinks m where m.id = $1`,
-    [slug]
+    [slug, auth.uid]
   )
   if (!row) throw new APIError(404, 'Manalink not found')
-  return { ...toInfo(row), numClaims: row.num_claims }
+  return { ...toInfo(row), numClaims: row.num_claims, claimedByMe: Boolean(row.claimed_by_me) }
 }
 
 export const getMyManalinks: APIHandler<'get-my-manalinks'> = async (_, auth) => {

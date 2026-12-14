@@ -180,6 +180,7 @@ export const onAnswerBetPress = (
   if (user === null) goToSignIn()
 }
 const YesNoBetButtons = (props: {
+  large?: boolean
   answer: Answer
   contract: CPMMMultiContract
   fillColor?: string
@@ -203,24 +204,30 @@ const YesNoBetButtons = (props: {
 
   return (
     <>
-      <TradeDialog
-        contract={contract}
-        multiProps={{ answers: contract.answers, answerToBuy: answer }}
-        open={open}
-        setOpen={setOpen}
-        initialOutcome={outcome}
-        trackingLocation="contract page answer"
-        feedReason={feedReason}
-        title={answer.text}
-        question={contract.question}
-      />
+      {open && (
+        <TradeDialog
+          contract={contract}
+          multiProps={{ answers: contract.answers, answerToBuy: answer }}
+          open={open}
+          setOpen={setOpen}
+          initialOutcome={outcome}
+          trackingLocation="contract page answer"
+          feedReason={feedReason}
+          title={answer.text}
+          question={contract.question}
+        />
+      )}
 
       <Button
-        size="2xs"
-        color="green-outline"
+        size={props.large ? 'sm' : '2xs'}
+        color={props.large ? 'none' : 'green-outline'}
         aria-label={`Bet Yes on ${answer.text}`}
         aria-haspopup="dialog"
-        className={clsx('!px-2.5', fillColor ?? 'bg-canvas-50')}
+        className={
+          props.large
+            ? 'min-h-11 min-w-11 !rounded-xl !px-2 sm:min-w-16 bg-teal-50 text-teal-800 hover:bg-teal-100'
+            : clsx('!px-2.5', fillColor ?? 'bg-canvas-50')
+        }
         onClick={(e) => {
           e.stopPropagation()
           onAnswerBetPress(contract, answer, 'YES', user)
@@ -230,11 +237,15 @@ const YesNoBetButtons = (props: {
         Yes
       </Button>
       <Button
-        size="2xs"
-        color="red-outline"
+        size={props.large ? 'sm' : '2xs'}
+        color={props.large ? 'none' : 'red-outline'}
         aria-label={`Bet No on ${answer.text}`}
         aria-haspopup="dialog"
-        className={clsx('!px-2.5', fillColor ?? 'bg-canvas-50')}
+        className={
+          props.large
+            ? 'min-h-11 min-w-11 !rounded-xl !px-2 sm:min-w-16 bg-scarlet-50 text-scarlet-800 hover:bg-scarlet-100'
+            : clsx('!px-2.5', fillColor ?? 'bg-canvas-50')
+        }
         onClick={(e) => {
           e.stopPropagation()
           onAnswerBetPress(contract, answer, 'NO', user)
@@ -469,6 +480,7 @@ export const AnswerStatus = (props: {
   )
 }
 export const BetButtons = (props: {
+  large?: boolean
   contract: MultiContract
   answer: Answer
   feedReason?: string
@@ -480,6 +492,7 @@ export const BetButtons = (props: {
   if (!isOpen) return null
   return (
     <YesNoBetButtons
+      large={props.large}
       feedReason={feedReason}
       answer={answer}
       contract={contract as CPMMMultiContract}
@@ -521,7 +534,7 @@ export function AnswerPosition(props: {
 
   return (
     <>
-      <Row className={clsx(className, 'text-ink-500 gap-1.5 whitespace-nowrap text-xs')}>
+      <Row className={clsx(className, 'text-ink-600 flex-wrap gap-1.5 text-sm')}>
         <Row className="gap-1">
           {canSell ? 'Payout' : won ? 'Paid out' : 'Held out for'}
           {position > 1e-7 ? (

@@ -4,7 +4,7 @@ import { useInstance } from 'web/lib/instance'
 
 import styles from './auth-background.module.css'
 
-const DEFAULT_GLOW_COLOR = '#6366f1'
+const DEFAULT_GLOW_COLOR = '#255cdd'
 
 type GhostFibers = typeof import('./ghost-fibers/ghost-fibers').default
 
@@ -27,8 +27,27 @@ export const AuthBackground = memo(function AuthBackground() {
     const pointer = window.matchMedia('(pointer: coarse)')
     let active = true
     let Renderer: GhostFibers | undefined
+    let requested = false
     const sync = () => {
-      if (!Renderer) return
+      // The CSS background is complete on its own. Avoid compiling shaders
+      // and painting a full frame for someone who starts with reduced motion.
+      if (!Renderer) {
+        if (requested || motion.matches) return
+        requested = true
+        void import('./ghost-fibers/ghost-fibers')
+          .then(({ default: GhostFibers }) => {
+            if (!active || motion.matches) {
+              requested = false
+              return
+            }
+            Renderer = GhostFibers
+            sync()
+          })
+          .catch(() => {
+            // The static background remains visible if the renderer fails.
+          })
+        return
+      }
       const lineShade = getComputedStyle(root).getPropertyValue('--color-primary-700').trim()
       setScene({
         Renderer,
@@ -45,15 +64,7 @@ export const AuthBackground = memo(function AuthBackground() {
     motion.addEventListener('change', sync)
     pointer.addEventListener('change', sync)
 
-    void import('./ghost-fibers/ghost-fibers')
-      .then(({ default: GhostFibers }) => {
-        if (!active) return
-        Renderer = GhostFibers
-        sync()
-      })
-      .catch(() => {
-        // The CSS background is already visible if the renderer fails to load.
-      })
+    sync()
 
     return () => {
       active = false

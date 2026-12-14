@@ -9,6 +9,7 @@ import {
   MAX_MARKET_SEARCH_LIMIT,
   MAX_MARKET_SEARCH_OFFSET,
 } from 'common/api/market-search-types'
+import { MAX_WATCHED_MARKETS } from 'common/watched-markets'
 import { APIParams } from 'common/api/schema'
 import { FullUser } from 'common/api/user-types'
 import { LiteGroup } from 'common/group'
@@ -57,12 +58,16 @@ export function useSearchResults(props: {
   includeUsersAndTopics: boolean
   isReady: boolean
   enableLiveRefresh?: boolean
+  // The full-page Markets directory supports people, topics and market follows.
+  memberId?: string
   additionalFilter?: SearchAdditionalFilter
   beforeRefreshCommit?: () => void
 }) {
   const { persistPrefix, searchParams, isReady, additionalFilter } = props
   const visible = useIsPageVisible()
-  const live = isLiveBrowseView(searchParams)
+  const following = props.memberId && searchParams.t === 'Following' ? props.memberId : undefined
+  const directory = !!props.memberId && (searchParams.t === 'Users' || searchParams.t === 'Topics')
+  const live = !following && !directory && isLiveBrowseView(searchParams)
   const [state, setState] = usePersistentInMemoryState(
     EMPTY_SEARCH,
     `${persistPrefix}-contract-search`
@@ -96,7 +101,11 @@ export function useSearchResults(props: {
     return true
   })
   // Enqueue the live refresh before checking pending work on visibility.
-  useBrowseRefresh(!!props.enableLiveRefresh && isReady && live, visible, refreshBrowseResults)
+  useBrowseRefresh(
+    !!props.enableLiveRefresh && isReady && (live || !!following || searchParams.tf === 'followed'),
+    visible,
+    refreshBrowseResults
+  )
 
   const querySearchResults = useEvent(
     async (kind: RequestKind, withUsersAndTopics = kind === 'search') => {
@@ -148,11 +157,17 @@ export function useSearchResults(props: {
       }
       try {
         const [page, users, topics] = await Promise.all([
-          loaded?.length
-            ? fetchLoadedWindow(params, loaded, controller.signal)
-            : fetchMarketWindow(params, previous, controller.signal),
-          includePeopleAndTopics ? searchUsers(term, USERS_PER_PAGE) : undefined,
-          includePeopleAndTopics
+          directory
+            ? { contracts: [], shouldLoadMore: false }
+            : following
+              ? fetchFollowed(following, term, previous?.length ?? 0, controller.signal)
+              : loaded?.length
+                ? fetchLoadedWindow(params, loaded, controller.signal)
+                : fetchMarketWindow(params, previous, controller.signal),
+          includePeopleAndTopics && searchParams.t !== 'Topics'
+            ? searchUsers(term, USERS_PER_PAGE)
+            : undefined,
+          includePeopleAndTopics && searchParams.t !== 'Users'
             ? searchGroups({ term, limit: TOPICS_PER_PAGE, type: 'lite' })
             : undefined,
         ])
@@ -244,7 +259,8 @@ export function useSearchResults(props: {
       initialQuery.current ??= searchParams.q
       if (!hasCurrentResults) void querySearchResults('search')
     },
-    requestDebounceMs,
+    // Filter changes and deep links are explicit. Only coalesce typed terms.
+    props.memberId ? (requestDebounceMs > 50 && searchParams.q ? 180 : 0) : requestDebounceMs,
     [isReady, key]
   )
 
@@ -277,6 +293,24 @@ export function useSearchResults(props: {
     loadMoreContracts: () => querySearchResults('more'),
     refreshContracts: () => querySearchResults('search', false),
     refreshBrowseResults,
+  }
+}
+
+async function fetchFollowed(userId: string, term: string, offset: number, signal: AbortSignal) {
+  const { contracts, totalCount } = await api(
+    'get-watched-markets',
+    {
+      userId,
+      term,
+      limit: CONTRACTS_PER_SEARCH_PAGE,
+      offset,
+    },
+    { signal }
+  )
+  return {
+    contracts,
+    shouldLoadMore:
+      contracts.length > 0 && offset + contracts.length < Math.min(totalCount, MAX_WATCHED_MARKETS),
   }
 }
 

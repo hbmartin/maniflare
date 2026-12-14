@@ -55,7 +55,7 @@ function setup(searchParams: string, onUrlUpdate?: (event: UrlUpdateEvent) => vo
 test('a filtered link overrides the defaults without writing the URL or local storage', () => {
   setPersistentLocalState(key, { q: 'saved', s: 'newest', hb: '1' })
   const page = setup(
-    '?q=100%25+%2B+caf%C3%A9&q=ignored&f=closing-this-month&ct=invalid&t=Topics',
+    '?q=100%25+%2B+caf%C3%A9&q=ignored&f=closing-this-month&ct=invalid&t=unknown',
     () => {
       assert.fail('Opening a link must not write the URL')
     }

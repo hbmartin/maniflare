@@ -6,7 +6,8 @@ import {
   MinusCircleIcon,
   PlusCircleIcon,
 } from '@heroicons/react/solid'
-import clsx from 'clsx'
+import { useRequestGeneration } from 'client-common/hooks/use-request-generation'
+import { api } from 'web/lib/api/api'
 import { Notification } from 'common/notification'
 import { getNotificationPreference } from 'common/user-notification-preferences'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
@@ -21,17 +22,36 @@ import {
 
 export default function NotificationDropdown(props: { notification: Notification }) {
   const { notification } = props
-  const notificationDropdownItems = useNotificationDropdownItems(notification)
+  const { items, check } = useNotificationFollowItem(notification)
+  const notificationDropdownItems = items.concat(useNotificationPreferenceItem(notification))
 
   if (notificationDropdownItems.length > 0) {
     return (
-      <DropdownMenu
-        items={notificationDropdownItems}
-        buttonContent={
-          <DotsVerticalIcon className={clsx('h-4 w-4 md:invisible md:group-hover:visible')} />
-        }
-        menuWidth="w-52"
-      />
+      <div
+        data-stop-notification-click
+        onClickCapture={check}
+        onKeyDownCapture={(event) => {
+          if (['Enter', ' ', 'ArrowUp', 'ArrowDown'].includes(event.key)) check?.(event)
+        }}
+      >
+        <DropdownMenu
+          items={notificationDropdownItems}
+          buttonClass="h-8 w-8 justify-center rounded-full hover:bg-canvas-0"
+          buttonContent={
+            <>
+              <span className="sr-only">
+                {' '}
+                for{' '}
+                {notification.sourceContractTitle ||
+                  notification.sourceTitle ||
+                  notification.sourceUserUsername}
+              </span>
+              <DotsVerticalIcon className="h-4 w-4" />
+            </>
+          }
+          menuWidth="w-52"
+        />
+      </div>
     )
   }
   return <Spacer w={4} />
@@ -85,28 +105,51 @@ function useNotificationPreferenceItem(notification: Notification) {
 function useNotificationFollowItem(notification: Notification) {
   const sourceContractId = notification.sourceContractId
   const sourceContractSlug = notification.sourceContractSlug
-  const [isFollowing, setIsFollowing] = useState(true)
+  const [following, setFollowing] = useState<boolean>()
+  const [failed, setFailed] = useState(false)
   const user = useUser()
-  if (!user || !sourceContractId || !sourceContractSlug) {
-    return []
-  }
-  return [
-    {
-      name: isFollowing ? 'Unfollow this question' : 'Follow this question',
-      icon: isFollowing ? <EyeOffIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />,
-      onClick: () => {
-        if (isFollowing) {
-          setIsFollowing(false)
-          unfollowMarket(sourceContractId, sourceContractSlug)
-        } else {
-          setIsFollowing(true)
-          followMarket(sourceContractId, sourceContractSlug)
-        }
-      },
-    } as DropdownItem,
-  ]
-}
+  const generation = useRequestGeneration(JSON.stringify([sourceContractId, user?.id]))
+  const items: DropdownItem[] = []
+  if (!user || !sourceContractId || !sourceContractSlug) return { items }
 
-function useNotificationDropdownItems(notification: Notification): DropdownItem[] {
-  return useNotificationFollowItem(notification).concat(useNotificationPreferenceItem(notification))
+  // Only request follow status when the menu button is activated. A page
+  // can contain dozens of updates and a mention need not imply a follow.
+  const check = async (event: React.SyntheticEvent) => {
+    if (!(event.target instanceof Element) || !event.target.closest('button[aria-haspopup="menu"]'))
+      return
+    const current = ++generation.current
+    setFollowing(undefined)
+    setFailed(false)
+    try {
+      const result = await api('get-is-following-market', { contractId: sourceContractId })
+      if (current === generation.current) setFollowing(result.following)
+    } catch {
+      if (current === generation.current) setFailed(true)
+    }
+  }
+  items.push(
+    following === undefined
+      ? {
+          name: failed ? 'Manage followed markets' : 'Checking follow status…',
+          isLink: failed,
+          linkProps: { href: '/home?t=Following' },
+        }
+      : {
+          name: following ? 'Unfollow market' : 'Follow market',
+          icon: following ? <EyeOffIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />,
+          onClick: async () => {
+            const current = ++generation.current
+            try {
+              await (following ? unfollowMarket : followMarket)(
+                sourceContractId,
+                sourceContractSlug
+              )
+              if (current === generation.current) setFollowing(!following)
+            } catch {
+              // The shared follow actions already display an error.
+            }
+          },
+        }
+  )
+  return { items, check }
 }

@@ -586,7 +586,9 @@ describe('client reads', () => {
         amount: 50,
         message: 'Enjoy',
         numClaims: 1,
+        claimedByMe: true,
       })
+      expect((await get(alice, 'get-manalink', { slug: 'readslink' })).claimedByMe).toBe(false)
       await get(bob, 'get-manalink', { slug: 'nope' }, 404)
       const mine = await get(alice, 'get-my-manalinks')
       expect(mine.manalinks.map((m: { slug: string }) => m.slug)).toEqual(['readslink'])

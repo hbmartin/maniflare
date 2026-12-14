@@ -1,0 +1,12 @@
+@media (prefers-reduced-motion: no-preference) {
+  .enter {
+    animation: reveal 180ms ease-out;
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}

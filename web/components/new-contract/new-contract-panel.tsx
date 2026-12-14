@@ -1,51 +1,39 @@
+import { ChevronDownIcon } from '@heroicons/react/solid'
+import dayjs from 'dayjs'
+import { isEqual } from 'lodash'
+import Router from 'next/router'
+import { useQueryState } from 'nuqs'
+import { useEffect, useState } from 'react'
+import { toast } from 'react-hot-toast'
+import { compareTwoStrings } from 'string-similarity'
+
 import { useEvent } from 'client-common/hooks/use-event'
-import clsx from 'clsx'
-import { Contract, CreateableOutcomeType } from 'common/contract'
+import { Contract, CreateableOutcomeType, MAX_DESCRIPTION_LENGTH } from 'common/contract'
 import { MarketDraft } from 'common/drafts'
 import { FREE_MARKET_USER_ID, getAnte } from 'common/economy'
 import { User } from 'common/user'
 import { formatMoney } from 'common/util/format'
-import { richTextToString } from 'common/util/parse'
-import { WEEK_MS } from 'common/util/time'
-import dayjs from 'dayjs'
-import { debounce, isEqual } from 'lodash'
-import Router from 'next/router'
-import { useCallback, useEffect, useState } from 'react'
-import { toast } from 'react-hot-toast'
-import { FaQuestion, FaUsers } from 'react-icons/fa'
-import { compareTwoStrings } from 'string-similarity'
-import { PollsDontCountNotice } from 'web/components/home/polls-dont-count-notice'
 import { useTextEditor } from 'web/components/widgets/editor'
+import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { useListGroupsBySlug } from 'web/hooks/use-groups'
 import {
   removePersistentLocalState,
   usePersistentLocalState,
 } from 'web/hooks/use-persistent-local-state'
 import { api, searchContracts } from 'web/lib/api/api'
+import { celebrate } from 'web/lib/celebrate'
 import { track } from 'web/lib/service/analytics'
-import {
-  ContractFormState,
-  validateContractForm,
-  ValidationErrors,
-} from 'web/lib/validation/contract-validation'
+import { validateContractForm, ValidationErrors } from 'web/lib/validation/contract-validation'
 import { POLL_SEE_RESULTS_ANSWER } from '../answers/answer-constants'
-import { Button } from '../buttons/button'
-import { BackButton } from '../contract/back-button'
-import { ExpandSection } from '../explainer-panel'
-import { Col } from '../layout/col'
-import { Modal } from '../layout/modal'
-import { Row } from '../layout/row'
-import { RelativeTimestamp } from '../relative-timestamp'
-import { ChoicesToggleGroup } from '../widgets/choices-toggle-group'
-import { InfoTooltip } from '../widgets/info-tooltip'
-import ShortToggle from '../widgets/short-toggle'
 import { ActionBar } from './action-bar'
-import { CloseTimeSection } from './close-time-section'
+import { AnswerFields, inputStyle } from './answer-fields'
 import { ContextualEditorPanel, FormState } from './contextual-editor-panel'
+import { CostSection } from './cost-section'
+import { DeadlineModal, formatDeadline } from './deadline-modal'
+import { DraftsModal } from './drafts-modal'
 import { LinkedMarketField } from './linked-market-field'
-import { MarketPreview, PreviewContractData } from './market-preview'
+import { MarketRules, MarketTopics, QuestionField } from './market-preview'
 import { ProminentTypeSelector } from './prominent-type-selector'
-import { TypeSwitcherModal } from './type-switcher-modal'
 import { scrollToFirstError } from './utils/scroll-to-error'
 import { getAnteAnswerCount } from './utils/get-ante-answer-count'
 import {
@@ -60,368 +48,221 @@ import {
   getCloseTimeFields,
   getCreateMarketCloseParams,
   getLinkedCloseTimeDescription,
-  isLinkedCloseTimePending,
   selectLinkedMarket,
   hasManualCloseTime,
   restoreMarketDraft,
 } from './utils/linked-market-state'
 
-const MAX_DESCRIPTION_LENGTH = 16000
-
-// Import and re-export type from shared types file to maintain backward compatibility
 import { NewQuestionParams } from './contract-types'
 export type { NewQuestionParams } from './contract-types'
 
 export function NewContractPanel(props: { creator: User; params?: NewQuestionParams }) {
   const { creator, params } = props
 
-  // Get completely empty form state
-  const getEmptyFormState = (): FormState => ({
-    question: '',
-    outcomeType: 'BINARY',
-    description: undefined,
-    answers: [],
-    closeDate: undefined,
-    closeHoursMinutes: '23:59',
-    neverCloses: false,
-    hasManuallyEditedCloseDate: false,
-    selectedGroups: [],
-    visibility: 'public',
-    liquidityTier: 100,
-    shouldAnswersSumToOne: true,
-    addAnswersMode: 'DISABLED',
-    probability: 50,
-    min: undefined,
-    max: undefined,
-    minString: '',
-    maxString: '',
-    unit: '',
-    midpoints: [],
-    includeSeeResults: true,
-  })
-
-  // Initialize form state with defaults (from params if provided)
-  const getDefaultFormState = (): FormState => ({
-    question: params?.q || '',
-    outcomeType: (params?.outcomeType as any) || 'BINARY', // Default to binary market
-    description: params?.description ? JSON.parse(params.description) : undefined,
-    answers: params?.answers || [],
-    closeHoursMinutes: '23:59',
-    neverCloses: false,
-    ...getCloseTimeFields(params?.closeTime),
-    hasManuallyEditedCloseDate: false,
-    selectedGroups: [],
-    visibility: (params?.visibility as 'public' | 'unlisted') || 'public',
-    liquidityTier: 100, // Default to tier 0 (100 mana)
-    shouldAnswersSumToOne: params?.shouldAnswersSumToOne ?? true,
-    addAnswersMode: params?.addAnswersMode || 'DISABLED',
-    answerProbs: params?.answerProbs,
-    probability: 50,
-    min: params?.min,
-    max: params?.max,
-    minString: params?.min?.toString() || '',
-    maxString: params?.max?.toString() || '',
-    unit: params?.unit || '',
-    midpoints: params?.midpoints || [],
-    includeSeeResults: true,
-    linkedToContractId: params?.linkedToContractId,
-    linkRelation: params?.linkRelation,
-  })
-
-  // Built once: the persistent state reads it only when it mounts.
-  const [initialFormState] = useState(getDefaultFormState)
-  const [formState, setFormState] = usePersistentLocalState<FormState>(
+  const [initialFormState] = useState(() => initialState(params))
+  const [formState, setFormState, ready] = usePersistentLocalState<FormState>(
     initialFormState,
     'new-contract-form'
   )
-
-  // Fetch groups from slugs when duplicating a market
-  const groupsFromSlugs = useListGroupsBySlug(params?.groupSlugs)
-
-  // When groups are loaded from slugs (duplication), set them in form state
-  useEffect(() => {
-    if (params?.rand && groupsFromSlugs && groupsFromSlugs.length > 0) {
-      // Only update if this is a duplication (has rand param) and groups were resolved
-      setFormState((prev) => ({
-        ...prev,
-        selectedGroups: groupsFromSlugs,
-      }))
-    }
-  }, [params?.rand, groupsFromSlugs])
-
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isTypeSwitcherOpen, setIsTypeSwitcherOpen] = useState(false)
-  const hasManuallyEditedCloseDate = hasManualCloseTime(formState)
-  const setHasManuallyEditedCloseDate = (value: boolean) =>
-    setFormState((prev) => ({ ...prev, hasManuallyEditedCloseDate: value }))
-  const [showResetConfirmation, setShowResetConfirmation] = useState(false)
+  const [submitError, setSubmitError] = useState<string>()
   const [isCloseDateModalOpen, setIsCloseDateModalOpen] = useState(false)
-  const [triggerTopicsModalOpen, setTriggerTopicsModalOpen] = useState(false)
-  const [drafts, setDrafts] = useState<MarketDraft[]>([])
+  const [draftId, setDraftId] = useQueryState('draft')
   const [showDraftsModal, setShowDraftsModal] = useState(false)
   const [isSavingDraft, setIsSavingDraft] = useState(false)
   const [deletingDraftId, setDeletingDraftId] = useState<number | null>(null)
-
-  // Similar/duplicate contracts detection
+  const [pendingDraft, setPendingDraft] = useState<MarketDraft>()
   const [similarContracts, setSimilarContracts] = useState<Contract[]>([])
   const [dismissedSimilarContractTitles, setDismissedSimilarContractTitles] = useState<string[]>([])
-
-  // Error tracking for field-level validation
-  const [submitAttemptCount, setSubmitAttemptCount] = useState(0)
   const [fieldErrors, setFieldErrors] = useState<ValidationErrors>({})
 
-  // Create description editor with dynamic placeholder based on market type
-  const getDescriptionPlaceholder = () => {
-    if (formState.outcomeType === 'POLL') {
-      return 'Describe what this poll is about...'
-    }
-    return 'Optional: Provide context or details about your market...'
-  }
-
+  const {
+    data: drafts,
+    refresh: loadDrafts,
+    error: loadDraftsError,
+  } = useAPIGetter(
+    'get-market-drafts',
+    {},
+    undefined,
+    'market-drafts-' + creator.id,
+    showDraftsModal || !!draftId
+  )
   const descriptionEditor = useTextEditor({
     key: 'new-contract-description',
     size: 'md',
     max: MAX_DESCRIPTION_LENGTH,
-    placeholder: getDescriptionPlaceholder(),
+    placeholder: 'Add details, links or images (optional)',
   })
 
-  // Sync editor content with form state
   useEffect(() => {
-    if (descriptionEditor && formState.description) {
-      descriptionEditor.commands.setContent(formState.description)
-    }
-  }, []) // Only on mount
-
-  // Override persistent state when params are provided (e.g., from duplicate market)
-  useEffect(() => {
-    if (params?.rand) {
-      // rand param indicates this is a duplicate/template, override localStorage
-      const newState = getDefaultFormState()
-      setFormState(newState)
-      // Also set the description in the editor
-      if (descriptionEditor && newState.description) {
-        descriptionEditor.commands.setContent(newState.description)
-      }
-    }
-  }, [params?.rand, descriptionEditor]) // Include descriptionEditor so it re-runs when editor is ready
-
-  // Update placeholder when outcome type changes
-  useEffect(() => {
-    if (descriptionEditor) {
-      const newPlaceholder = getDescriptionPlaceholder()
-      descriptionEditor.extensionManager.extensions.forEach((extension: any) => {
-        if (extension.name === 'placeholder') {
-          extension.options.placeholder = newPlaceholder
-        }
-      })
-      descriptionEditor.view.dispatch(descriptionEditor.state.tr)
-    }
-  }, [formState.outcomeType])
-
-  useEffect(() => {
-    if (descriptionEditor && !isSubmitting) {
-      const content = descriptionEditor.getJSON()
-      updateField('description', content)
-    }
-  }, [descriptionEditor?.state.doc, isSubmitting])
-
-  // Update form state
-  const updateField = (field: string, value: any) => {
-    setFormState((prev) => ({ ...prev, [field]: value }))
-  }
-
-  // Update field and clear its error when user starts fixing it
-  const updateFieldWithErrorClear = useCallback(
-    (field: string, value: any) => {
-      updateField(field, value)
-
-      // Clear error for this field if it exists
-      if (fieldErrors[field]) {
-        setFieldErrors((prev) => {
-          const next = { ...prev }
-          delete next[field]
-          return next
-        })
-      }
-    },
-    [fieldErrors]
-  )
-
-  // Helper to clear specific error
-  const clearError = (errorKey: string) => {
-    if (fieldErrors[errorKey]) {
+    if (!descriptionEditor || isSubmitting) return
+    const sync = () => {
+      const description = descriptionEditor.getJSON()
+      setFormState((prev) => ({ ...prev, description }))
       setFieldErrors((prev) => {
+        if (!prev.description) return prev
         const next = { ...prev }
-        delete next[errorKey]
+        delete next.description
         return next
       })
     }
+    descriptionEditor.on('update', sync)
+    return () => {
+      descriptionEditor.off('update', sync)
+    }
+  }, [descriptionEditor, setFormState, isSubmitting])
+
+  // A new template overrides local autosave. Wait until both stores are ready
+  // so an old draft cannot subsequently overwrite this selection.
+  const applyTemplate = useEvent(() => {
+    if (!params?.rand || !descriptionEditor) return
+    const next = initialState(params)
+    setFormState(next)
+    descriptionEditor.commands.setContent(next.description ?? '')
+    setFieldErrors({})
+  })
+  useEffect(() => {
+    if (ready && descriptionEditor) applyTemplate()
+  }, [ready, params?.rand, descriptionEditor, applyTemplate])
+
+  const groupsFromSlugs = useListGroupsBySlug(params?.groupSlugs)
+  useEffect(() => {
+    if (params?.rand && groupsFromSlugs?.length) {
+      setFormState((prev) => ({ ...prev, selectedGroups: groupsFromSlugs }))
+    }
+  }, [params?.rand, groupsFromSlugs, setFormState])
+
+  const updateField = (field: string, value: unknown) => {
+    setFormState((prev) => {
+      const next = { ...prev, [field]: value }
+      if (field === 'max')
+        next.midpoints = getRangeMidpoints(next.outcomeType, next.answers, next.max)
+      return next
+    })
+    clearError(field)
+    if (['min', 'max', 'minString', 'maxString'].includes(field)) clearError('range')
+    if (field === 'liquidityTier') clearError('balance')
+    if (field === 'pollType') clearError('maxSelections')
+    setSubmitError(undefined)
   }
 
-  // Reset all form fields
+  const clearError = (key: string) => {
+    if (!fieldErrors[key]) return
+    setFieldErrors((prev) => {
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
+  }
+
   const handleReset = () => {
-    setFormState(getEmptyFormState())
-    setHasManuallyEditedCloseDate(false)
-    setShowResetConfirmation(false)
+    setFormState(initialState())
+    descriptionEditor?.commands.clearContent()
     setFieldErrors({})
-    setSubmitAttemptCount(0)
-    if (descriptionEditor) {
-      descriptionEditor.commands.clearContent()
-    }
+    setSubmitError(undefined)
+    setShowDraftsModal(false)
+    setPendingDraft(undefined)
     track('reset form v2')
   }
 
-  // Load drafts on mount
+  const { question, outcomeType } = formState
+  const poll = outcomeType === 'POLL'
+  const hasContents =
+    !!question.trim() ||
+    !!(descriptionEditor && !descriptionEditor.isEmpty) ||
+    formState.answers.some((a) => a.trim())
+  const dismissed = dismissedSimilarContractTitles.includes(question.toLowerCase().trim())
   useEffect(() => {
-    loadDrafts()
-  }, [])
-
-  const loadDrafts = async () => {
-    try {
-      const drafts = await api('get-market-drafts', {})
-      setDrafts(drafts)
-      return drafts
-    } catch (error) {
-      console.error('Error loading drafts:', error)
-      return []
-    }
-  }
-
-  // Search for similar contracts to warn about duplicates
-  const searchSimilarContracts = useCallback(
-    async (question: string) => {
-      const trimmed = question.toLowerCase().trim()
-      if (trimmed === '') {
-        setSimilarContracts([])
-        return
-      }
-
-      // Don't search if user already dismissed this question
-      if (dismissedSimilarContractTitles.includes(trimmed)) {
-        return
-      }
-
-      try {
-        const contracts = await searchContracts({
-          term: question,
-          contractType: formState.outcomeType ?? undefined,
-          filter: 'open',
-          limit: 10,
-          sort: 'most-popular',
+    setSimilarContracts([])
+    if (!question.trim() || dismissed) return
+    let cancelled = false
+    const timeout = setTimeout(() => {
+      searchContracts({
+        term: question,
+        contractType: outcomeType ?? undefined,
+        filter: 'open',
+        limit: 10,
+        sort: 'most-popular',
+      })
+        .then((contracts) => {
+          if (!cancelled)
+            setSimilarContracts(
+              contracts.filter((c) => compareTwoStrings(c.question, question) > 0.25)
+            )
         })
-
-        // Filter to contracts with >25% similarity
-        const similar =
-          contracts?.filter((c) => compareTwoStrings(c.question, question) > 0.25) || []
-
-        setSimilarContracts(similar)
-      } catch (error) {
-        console.error('Error searching for similar contracts:', error)
-      }
-    },
-    [dismissedSimilarContractTitles, formState.outcomeType]
-  )
-
-  // Debounced search
-  const debouncedSearchSimilar = useCallback(
-    debounce((question: string) => searchSimilarContracts(question), 500),
-    [searchSimilarContracts]
-  )
-
-  // Search when question changes
-  useEffect(() => {
-    if (formState.question) {
-      debouncedSearchSimilar(formState.question)
-    } else {
-      setSimilarContracts([])
+        .catch((error) => {
+          if (!cancelled) console.error('Could not check for similar markets', error)
+        })
+    }, 500)
+    return () => {
+      cancelled = true
+      clearTimeout(timeout)
     }
-  }, [formState.question, debouncedSearchSimilar])
+  }, [question, outcomeType, dismissed])
 
   const saveDraftToDb = async () => {
-    // Don't save if no outcome type is selected
-    if (!formState.outcomeType) {
-      toast.error('Please select a question type before saving')
+    if (!outcomeType || isSavingDraft) return
+    if (!hasContents) {
+      toast.error('Add a question, description or answers before saving.')
       return
     }
-
-    // Don't save empty drafts - require at least a question or description
-    const hasQuestion = formState.question.trim().length > 0
-    const hasDescription = formState.description && descriptionEditor && !descriptionEditor.isEmpty
-    const hasAnswers = formState.answers.some((a) => a.trim().length > 0)
-
-    if (!hasQuestion && !hasDescription && !hasAnswers) {
-      toast.error('Add a question, description, or answers before saving')
-      return
-    }
-
     setIsSavingDraft(true)
     try {
-      const draft = {
-        question: formState.question,
-        description: formState.description,
-        outcomeType: formState.outcomeType,
-        answers: formState.answers,
-        closeDate: formState.closeDate,
-        closeHoursMinutes: formState.closeHoursMinutes,
-        neverCloses: formState.neverCloses,
-        hasManuallyEditedCloseDate,
-        inheritedCloseTimeFrom: formState.inheritedCloseTimeFrom,
-        linkedToContractId: formState.linkedToContractId,
-        linkRelation: formState.linkRelation,
-        visibility: formState.visibility,
-        selectedGroups: formState.selectedGroups,
+      const data = {
+        ...formState,
+        description: descriptionEditor?.getJSON() ?? formState.description,
+        outcomeType,
+        hasManuallyEditedCloseDate: hasManualCloseTime(formState),
         savedAt: Date.now(),
       }
-      await api('save-market-draft', { data: draft })
+      await api('save-market-draft', { data })
       toast.success('Draft saved')
-      await loadDrafts()
-    } catch (error) {
-      console.error('Error saving draft:', error)
-      toast.error('Error saving draft')
+      loadDrafts()
+    } catch {
+      toast.error('Couldn’t save this draft. Your edits are still here.')
     } finally {
       setIsSavingDraft(false)
     }
   }
 
-  const loadDraftFromDb = async (draft: MarketDraft) => {
-    try {
-      setFormState((prev) => restoreMarketDraft(prev, draft.data))
-      if (draft.data.description && descriptionEditor) {
-        descriptionEditor.commands.setContent(draft.data.description)
-      }
-      setShowDraftsModal(false)
-      toast.success('Draft loaded')
-    } catch (error) {
-      console.error('Error loading draft:', error)
-    }
+  const loadDraftFromDb = (draft: MarketDraft) => {
+    setFormState((prev) => restoreMarketDraft(prev, draft.data))
+    descriptionEditor?.commands.setContent(draft.data.description ?? '')
+    setFieldErrors({})
+    setSubmitError(undefined)
+    setShowDraftsModal(false)
+    setPendingDraft(undefined)
+    toast.success('Draft opened')
   }
+  const openDraft = useEvent((draft: MarketDraft) => {
+    if (!hasContents) loadDraftFromDb(draft)
+    else {
+      setPendingDraft(draft)
+      setShowDraftsModal(true)
+    }
+  })
+  const consumeDraft = useEvent((id: string) => {
+    const found = drafts?.find((draft) => String(draft.id) === id)
+    if (found) openDraft(found)
+    else if (loadDraftsError) {
+      setShowDraftsModal(true)
+    } else toast.error('That draft is no longer available.')
+    setDraftId(null)
+  })
+  const draftsReady = !!drafts || !!loadDraftsError
+  useEffect(() => {
+    if (draftId && draftsReady && ready && descriptionEditor) consumeDraft(draftId)
+  }, [draftId, draftsReady, ready, descriptionEditor, consumeDraft])
 
   const deleteDraft = async (id: number) => {
-    // Prevent double-click by checking if we're already deleting this draft
-    if (deletingDraftId === id) return
-
+    if (deletingDraftId !== null) return
     setDeletingDraftId(id)
     try {
       await api('delete-market-draft', { id })
-      const updatedDrafts = await loadDrafts()
       toast.success('Draft deleted')
-
-      // Auto-close modal if no drafts remain
-      if (updatedDrafts.length === 0) {
-        setShowDraftsModal(false)
-      }
-    } catch (error: any) {
-      // Silently handle "not found" errors (draft was already deleted)
-      if (error?.message?.includes('not found') || error?.message?.includes('unauthorized')) {
-        // Just reload drafts to sync state
-        const updatedDrafts = await loadDrafts()
-        if (updatedDrafts.length === 0) {
-          setShowDraftsModal(false)
-        }
-      } else {
-        console.error('Error deleting draft:', error)
-        toast.error('Failed to delete draft')
-      }
+      loadDrafts()
+    } catch {
+      toast.error('Couldn’t delete this draft. Try again.')
     } finally {
       setDeletingDraftId(null)
     }
@@ -438,19 +279,13 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
   const rangeMidpoints = rangeIndexes.map((index) => formState.midpoints?.[index] ?? NaN)
 
   // Validate form
-  const validation = validateContractForm({
-    ...formState,
-    ...(isRangeMarket ? { midpoints: rangeMidpoints } : {}),
-  } as ContractFormState)
-  if (isRangeMarket && validation.errors.answers?.startsWith('Please wait')) {
-    validation.errors.answers =
-      formState.outcomeType === 'DATE'
-        ? 'Each range needs a date, like "2026", "Q1 2026", "Jan 2026" or "Before 2027"'
-        : 'Each range needs a number, like "10 - 20" or "Above 50"'
-  }
+  const validate = () =>
+    validateContractForm({
+      ...formState,
+      outcomeType: outcomeType ?? 'BINARY',
+      ...(isRangeMarket ? { midpoints: rangeMidpoints } : {}),
+    })
 
-  // Helper: Get submit button text based on outcome type
-  // Avoids duplication between mobile and desktop action bars
   const getSubmitButtonText = () => {
     return isFreeMarket ? `Create for free!` : `Create for ${formatMoney(cost)}`
   }
@@ -468,35 +303,20 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     }
   )
 
-  // Calculate cost
+  // Keep the displayed cost in sync with the named answers in the request.
   const numAnswers = getAnteAnswerCount(
     formState.answers,
-    formState.addAnswersMode,
+    outcomeType === 'MULTIPLE_CHOICE' ? formState.addAnswersMode : undefined,
     formState.shouldAnswersSumToOne
   )
   const cost = getAnte(
-    formState.outcomeType as any,
+    outcomeType ?? 'BINARY',
     numAnswers > 0 ? numAnswers : undefined,
     formState.liquidityTier
   )
 
   // Mirror the backend's FREE_MARKET_USER_ID exemption (create-market.ts):
   const isFreeMarket = creator.id === FREE_MARKET_USER_ID && cost <= 100
-
-  // Add balance validation
-  const insufficientForMarket = !isFreeMarket && cost > creator.balance
-  const validationErrors = {
-    ...validation.errors,
-    ...(insufficientForMarket && !validation.errors.balance
-      ? {
-          balance: `Insufficient balance. You need ${formatMoney(
-            cost
-          )} but only have ${formatMoney(creator.balance)}`,
-        }
-      : {}),
-  }
-  const isFormValid =
-    validation.isValid && Object.keys(validationErrors).length === 0 && !insufficientForMarket
 
   // Ranges for a MULTI_NUMERIC or DATE market, split from the creator's range.
   const generateRangeAnswers = (shouldAnswersSumToOne: boolean) =>
@@ -538,7 +358,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
         newType === 'MULTIPLE_CHOICE' || newType === 'POLL'
           ? prev.answers.length > 0
             ? prev.answers
-            : ['', '', '']
+            : ['', '']
           : [], // Numeric/date ranges come from the range the creator enters
       // Default to including "See results" for polls
       includeSeeResults: newType === 'POLL' ? true : prev.includeSeeResults,
@@ -546,7 +366,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
       pollType: newType === 'POLL' ? 'single' : prev.pollType,
       maxSelections: newType === 'POLL' ? undefined : prev.maxSelections,
       // Set addAnswersMode to DISABLED by default for MC/Poll
-      addAnswersMode: newType === 'MULTIPLE_CHOICE' ? 'DISABLED' : prev.addAnswersMode,
+      addAnswersMode: 'DISABLED',
       // Preserve numeric-specific fields for numeric types, clear for others
       min:
         newType === 'MULTI_NUMERIC' || newType === 'DATE' || newType === 'PSEUDO_NUMERIC'
@@ -571,17 +391,13 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     // Clear all field errors when switching market types
     setFieldErrors({})
 
-    // Focus the question input after type change
-    setTimeout(() => {
-      const input = document.getElementById('market-preview-title-input')
-      if (input) {
-        input.focus()
-      }
-    }, 100)
+    setSubmitError(undefined)
   }
 
   // Handle addAnswersMode change - ensure at least 2 answer slots when switching to DISABLED
   const handleAddAnswersModeChange = (newMode: 'DISABLED' | 'ONLY_CREATOR' | 'ANYONE') => {
+    clearError('answers')
+    clearError('answerProbs')
     setFormState((prev) => {
       // When switching to DISABLED, ensure at least 2 answer slots exist
       if (newMode === 'DISABLED' && prev.answers.length < 2) {
@@ -603,24 +419,16 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     // Prevent double-submission
     if (isSubmitting) return
 
-    // Check validation and show field-level errors if invalid
-    if (!isFormValid) {
-      setFieldErrors(validationErrors)
-
-      const errorKeys = Object.keys(validationErrors)
-      const isOnlyCloseDateError = errorKeys.length === 1 && errorKeys[0] === 'closeDate'
-
-      // Auto-open close date modal only if it's the ONLY error (don't shake button)
-      if (isOnlyCloseDateError) {
-        setIsCloseDateModalOpen(true)
-      } else {
-        // Increment submit attempt count (triggers shake animation) for other errors
-        setSubmitAttemptCount((prev) => prev + 1)
-      }
-
-      scrollToFirstError(validationErrors)
+    // Validate at the instant of submission so an idle tab can't submit a past deadline.
+    const { errors } = validate()
+    if (!isFreeMarket && cost > creator.balance)
+      errors.balance = 'You need ' + formatMoney(cost - creator.balance) + ' more to publish.'
+    if (Object.keys(errors).length) {
+      setFieldErrors(errors)
+      scrollToFirstError(errors)
       return
     }
+    setSubmitError(undefined)
 
     // Clear any previous field errors
     setFieldErrors({})
@@ -632,7 +440,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
       const payload: any = {
         question: formState.question.trim(),
         outcomeType: formState.outcomeType,
-        description: formState.description || '',
+        description: descriptionEditor?.getJSON() ?? formState.description ?? '',
         ...getCreateMarketCloseParams(formState),
         visibility: formState.visibility,
         groupIds: formState.selectedGroups.map((g) => g.id),
@@ -675,12 +483,13 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
       } else if (formState.outcomeType === 'PSEUDO_NUMERIC') {
         payload.min = formState.min
         payload.max = formState.max
+        payload.initialValue = ((formState.min ?? 0) + (formState.max ?? 0)) / 2
       } else if (formState.outcomeType === 'MULTI_NUMERIC') {
         payload.answers = rangeIndexes.map((i) => formState.answers[i])
         payload.midpoints = rangeMidpoints
         payload.min = formState.min
         payload.max = formState.max
-        payload.unit = formState.unit?.trim()
+        payload.unit = formState.unit?.trim() ?? ''
         payload.shouldAnswersSumToOne = formState.shouldAnswersSumToOne
         payload.addAnswersMode = 'DISABLED' // Numeric markets don't allow adding answers
       } else if (formState.outcomeType === 'DATE') {
@@ -701,581 +510,285 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
       // Call API to create market
       const result = await api('market', payload)
 
-      // Clear the editor before navigation so its pending autosave is canceled.
-      if (descriptionEditor && !descriptionEditor.isDestroyed) {
-        descriptionEditor.commands.clearContent()
+      if (!result?.slug) {
+        setSubmitError(
+          'The request completed without a market link. Check My bets before trying again.'
+        )
+        setIsSubmitting(false)
+        return
       }
+      if (descriptionEditor && !descriptionEditor.isDestroyed)
+        descriptionEditor.commands.clearContent()
       removePersistentLocalState('new-contract-form')
       removePersistentLocalState('text new-contract-description')
-
-      // Redirect to new market
-      if (result && result.slug) {
-        // Don't reset isSubmitting - we're navigating away from this page
-        await Router.push(`/${creator.username}/${result.slug}`)
-      } else {
-        throw new Error('Market created but no slug returned')
+      const url = '/' + creator.username + '/' + result.slug
+      toast.success(
+        (poll ? 'Poll created' : 'Market created') +
+          ' · ' +
+          (isFreeMarket ? 'No charge' : formatMoney(cost) + ' paid')
+      )
+      celebrate('create')
+      // A completed purchase must never invite a second payment on a routing error.
+      try {
+        await Router.push(url)
+      } catch {
+        window.location.assign(url)
       }
-    } catch (error: any) {
-      console.error('Error creating market:', error)
-      toast.error(error.message || 'Failed to create market')
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error
+          ? error.message
+          : 'Couldn’t create this market. Your edits are still here.'
+      )
       setIsSubmitting(false)
     }
   }
-
-  // Convert form state to preview data
-  const previewData: PreviewContractData = {
-    question: formState.question,
-    outcomeType: formState.outcomeType as any,
-    description: formState.description,
-    probability: formState.probability,
-    answers: formState.answers.map((text) => ({ text })),
-    closeTime: formState.closeDate
-      ? (() => {
-          const time = new Date(
-            formState.closeDate + 'T' + (formState.closeHoursMinutes || '23:59')
-          ).getTime()
-          return isNaN(time) ? undefined : time
-        })()
-      : undefined,
-    visibility: formState.visibility,
-    liquidityTier: formState.liquidityTier,
-    min: formState.min,
-    max: formState.max,
-    minString: formState.minString,
-    maxString: formState.maxString,
-    midpoints: formState.midpoints,
-    unit: formState.unit,
-    shouldAnswersSumToOne: formState.shouldAnswersSumToOne,
-    addAnswersMode: formState.addAnswersMode,
-    answerProbs: formState.answerProbs,
-    includeSeeResults: formState.includeSeeResults,
-    pollType: formState.pollType,
+  const deadline = getLinkedCloseTimeDescription(formState) ?? formatDeadline(formState)
+  const toggleSumToOne = () => {
+    const next = !formState.shouldAnswersSumToOne
+    updateField('shouldAnswersSumToOne', next)
+    updateField('answerProbs', undefined)
+    clearError('answerProbs')
+    if (
+      isRangeMarket &&
+      formState.answers.length &&
+      isEqual(formState.answers, generateRangeAnswers(!next))
+    ) {
+      setRangeAnswers(generateRangeAnswers(next))
+    }
+  }
+  const generateRanges = () => {
+    const ranges = generateRangeAnswers(!!formState.shouldAnswersSumToOne)
+    if (ranges.length < 2) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        range:
+          outcomeType === 'DATE'
+            ? 'Choose a start and a later end, such as January 2028 and June 2028.'
+            : 'Choose a minimum and a larger maximum.',
+      }))
+      return
+    }
+    setRangeAnswers(ranges)
+    clearError('range')
+    clearError('answers')
+    const rangeEnd = outcomeType === 'DATE' && getDateRangeEnd(formState.maxString ?? '')
+    if (rangeEnd) applyAutomaticCloseTime(question, rangeEnd.valueOf(), { preserveCloseTime: true })
   }
 
+  const editAnswers = (answers: string[], answerProbs?: number[]) => {
+    if (isRangeMarket) setRangeAnswers(answers)
+    else
+      setFormState((prev) => ({
+        ...prev,
+        answers,
+        answerProbs,
+        includeSeeResults:
+          poll &&
+          answers.some((a) => a.trim().toLowerCase() === POLL_SEE_RESULTS_ANSWER.toLowerCase())
+            ? false
+            : prev.includeSeeResults,
+      }))
+    clearError('answers')
+    clearError('answerProbs')
+    clearError('balance')
+    clearError('maxSelections')
+  }
+  const errorCount = Object.keys(fieldErrors).length
+
   return (
-    <Col className="min-h-screen">
-      {/* Header */}
-      <Row className="bg-canvas-0 border-ink-200 items-center justify-between border-b px-4 py-3 shadow-sm">
-        <Row className="items-center gap-3">
-          <BackButton className="lg:hidden" />
-          <h1 className="text-ink-900 text-xl font-semibold">Create a market</h1>
-        </Row>
-      </Row>
-
-      {/* Market Creation UI */}
-      <Col className="mx-auto w-full max-w-3xl gap-6 p-2 pb-6 lg:pb-2">
-        {/* Prominent Type Selector */}
-        <ProminentTypeSelector
-          currentType={formState.outcomeType}
-          currentShouldAnswersSumToOne={formState.shouldAnswersSumToOne}
-          onSelectType={handleTypeChange}
-        />
-        {/* At the top, so it's on screen before the mobile Create button is */}
-        {formState.outcomeType === 'POLL' && <PollsDontCountNotice />}
-        {/* Multiple Choice Settings - Above Preview */}
-        {formState.outcomeType === 'MULTIPLE_CHOICE' && (
-          <Col className="bg-canvas-0 ring-ink-100 gap-4 rounded-lg p-4 shadow-md ring-1">
-            {/* Side-by-side layout on larger screens */}
-            <Row className="flex-col gap-4 sm:flex-row">
-              {/* Answer Behavior Toggle */}
-              <Col className="flex-1 gap-2">
-                <Row className="items-center gap-2">
-                  <span className="text-ink-900 text-sm font-semibold">
-                    Only one answer can resolve YES
-                  </span>
-                  <InfoTooltip text="Should answers sum to 100%? If yes, only one answer can resolve YES. If no, multiple answers can resolve YES independently." />
-                </Row>
-                <Row className="items-start gap-3">
-                  <ShortToggle
-                    on={formState.shouldAnswersSumToOne ?? true}
-                    setOn={(value) => updateField('shouldAnswersSumToOne', value)}
-                  />
-                  <Col className="gap-0.5">
-                    <span className="text-ink-600 text-xs">
-                      {formState.shouldAnswersSumToOne
-                        ? 'After one answer resolves YES, all others resolve NO, and not sooner'
-                        : 'each answer can resolve YES or NO at any time, independently of other answers'}
-                    </span>
-                  </Col>
-                </Row>
-              </Col>
-
-              {/* Who Can Add Answers */}
-              <Col className="flex-1 gap-2">
-                <Row className="items-center gap-2">
-                  <span className="text-ink-900 text-sm font-semibold">
-                    Who can add new answers later?
-                  </span>
-                  <InfoTooltip
-                    text={
-                      'Determines who will be able to add new answers after question creation.' +
-                      (formState.shouldAnswersSumToOne
-                        ? ' If enabled, then an "Other" answer will be included.'
-                        : '')
-                    }
-                  />
-                </Row>
-                <ChoicesToggleGroup
-                  currentChoice={formState.addAnswersMode || 'DISABLED'}
-                  choicesMap={{
-                    'No one': 'DISABLED',
-                    You: 'ONLY_CREATOR',
-                    Anyone: 'ANYONE',
-                  }}
-                  setChoice={(c) =>
-                    handleAddAnswersModeChange(c as 'DISABLED' | 'ONLY_CREATOR' | 'ANYONE')
-                  }
-                  className="w-fit"
-                />
-              </Col>
-            </Row>
-          </Col>
-        )}
-
-        {/* The market this one is about */}
-        <LinkedMarketField
-          contractId={formState.linkedToContractId}
-          relation={formState.linkRelation}
-          closeTimeState={formState}
-          onChange={(link) => {
-            setFormState((prev) => selectLinkedMarket(prev, link))
-          }}
-          onParentLoaded={(parent) => {
-            // Preview the default; the API copies it once under the parent lock.
-            if (applyLinkedMarketCloseTime(formState, parent) === formState) return
-            setFormState((prev) => applyLinkedMarketCloseTime(prev, parent))
-          }}
-        />
-
-        {/* Preview */}
-        <div className="relative">
-          <MarketPreview
-            data={previewData}
-            user={creator}
-            onEditQuestion={(q) => updateFieldWithErrorClear('question', q)}
-            onEditDescription={(desc) => updateFieldWithErrorClear('description', desc)}
-            descriptionEditor={descriptionEditor}
-            closeDate={formState.closeDate ? new Date(formState.closeDate) : undefined}
-            setCloseDate={(date) => {
-              updateField('closeDate', date.toISOString().split('T')[0])
-              setHasManuallyEditedCloseDate(true)
-            }}
-            closeHoursMinutes={formState.closeHoursMinutes}
-            setCloseHoursMinutes={(time) => {
-              updateField('closeHoursMinutes', time)
-              setHasManuallyEditedCloseDate(true)
-            }}
-            neverCloses={formState.neverCloses}
-            closeTimeDescription={getLinkedCloseTimeDescription(formState)}
-            setNeverCloses={(never) => {
-              updateField('neverCloses', never)
-              setHasManuallyEditedCloseDate(true)
-            }}
-            selectedGroups={formState.selectedGroups}
-            onUpdateGroups={(groups) => updateField('selectedGroups', groups)}
-            onOpenCloseDateModal={() => setIsCloseDateModalOpen(true)}
-            onToggleVisibility={() => {
-              updateField('visibility', formState.visibility === 'public' ? 'unlisted' : 'public')
-            }}
-            onEditAnswerProbs={(answerProbs) =>
-              updateFieldWithErrorClear('answerProbs', answerProbs)
-            }
-            onEditAnswers={(answers) => {
-              updateFieldWithErrorClear('answers', answers)
-              if (isRangeMarket) {
+    <div className="text-ink-900 mx-auto w-full max-w-3xl px-4 pb-8">
+      <header className="flex items-center justify-between gap-2 pb-4 pt-4 lg:pt-6">
+        <h1 className="text-ink-1000 text-[28px] font-bold leading-tight tracking-tight sm:text-[36px]">
+          Create market
+        </h1>
+        <button
+          className="text-primary-700 hover:bg-primary-50 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 font-semibold"
+          type="button"
+          onClick={() => setShowDraftsModal(true)}
+        >
+          Drafts <ChevronDownIcon className="h-4 w-4" />
+        </button>
+      </header>
+      <form
+        aria-label="Create market"
+        noValidate
+        onSubmit={(event) => event.preventDefault()}
+        className="space-y-5"
+      >
+        <fieldset
+          disabled={isSubmitting}
+          className="border-ink-200 bg-canvas-0 min-w-0 space-y-5 rounded-2xl border p-4 sm:p-6"
+        >
+          <QuestionField
+            state={formState}
+            error={fieldErrors.question}
+            onEditQuestion={(q) => updateField('question', q)}
+            onSwitchMarketType={(type, one, addMode, removeOther) => {
+              handleTypeChange(type, one ?? true)
+              if (addMode) updateField('addAnswersMode', addMode)
+              if (removeOther)
                 updateField(
-                  'midpoints',
-                  getRangeMidpoints(formState.outcomeType, answers, formState.max)
+                  'answers',
+                  formState.answers.filter((a) => a.trim().toLowerCase() !== 'other')
                 )
-              }
-              // For POLLs, auto-disable "See results" toggle if user manually adds it
-              if (formState.outcomeType === 'POLL' && formState.includeSeeResults) {
-                const hasManualSeeResults = answers.some(
-                  (a) => a.toLowerCase().trim() === POLL_SEE_RESULTS_ANSWER.toLowerCase()
-                )
-                if (hasManualSeeResults) {
-                  updateField('includeSeeResults', false)
-                }
-              }
-            }}
-            onToggleShouldAnswersSumToOne={() => {
-              const newValue = !formState.shouldAnswersSumToOne
-              updateField('shouldAnswersSumToOne', newValue)
-              // Swap generated ranges for the other kind, but keep ranges
-              // the creator wrote or edited.
-              if (
-                isRangeMarket &&
-                formState.answers.length > 0 &&
-                isEqual(formState.answers, generateRangeAnswers(!newValue))
-              ) {
-                setRangeAnswers(generateRangeAnswers(newValue))
-              }
-            }}
-            onOpenTopicsModal={(open) => {
-              if (!open) {
-                // Reset trigger when modal closes
-                setTriggerTopicsModalOpen(false)
-              }
-            }}
-            triggerTopicsModalOpen={triggerTopicsModalOpen}
-            onDateRangeChange={(field, value) => {
-              updateField(field, value)
-              // Clear range error when date range fields are updated
-              clearError('range')
-            }}
-            onGenerateDateRanges={() => {
-              const answers = generateRangeAnswers(formState.shouldAnswersSumToOne ?? false)
-              if (answers.length === 0) {
-                toast.error(
-                  'Could not split that date range. Try a start and end like "2026", "Q1 2026" or "Jan 2026".'
-                )
-                return
-              }
-              setRangeAnswers(answers)
-              clearError('range')
-              clearError('answers')
-              // Close at the end of the range, and keep it as the creator's
-              // choice so later defaults don't replace it.
-              const rangeEnd = getDateRangeEnd(formState.maxString ?? '')
-              if (rangeEnd) {
-                applyAutomaticCloseTime(formState.question, rangeEnd.valueOf(), {
-                  preserveCloseTime: true,
-                })
-              }
-            }}
-            onNumericRangeChange={(field, value) => {
-              setFormState((prev) => {
-                const next = { ...prev, [field]: value }
-                // The last threshold's midpoint runs up to the max.
-                return field === 'max'
-                  ? {
-                      ...next,
-                      midpoints: getRangeMidpoints(next.outcomeType, next.answers, next.max),
-                    }
-                  : next
-              })
-              // Clear range error when numeric range fields are updated
-              clearError('range')
-            }}
-            onGenerateNumericRanges={() => {
-              const answers = generateRangeAnswers(formState.shouldAnswersSumToOne ?? true)
-              if (answers.length === 0) {
-                toast.error('Max must be greater than min')
-                return
-              }
-              setRangeAnswers(answers)
-              clearError('range')
-              clearError('answers')
-              // Auto-set close date using binary-style logic (1 year from now)
-              applyAutomaticCloseTime(
-                formState.question,
-                dayjs().add(1, 'year').hour(23).minute(59).valueOf()
-              )
-            }}
-            onProbabilityChange={(prob) => updateField('probability', prob)}
-            onSwitchMarketType={(type, shouldSumToOne, addAnswersMode, removeOtherAnswer) => {
-              handleTypeChange(type, shouldSumToOne ?? true)
-              if (addAnswersMode !== undefined) {
-                updateField('addAnswersMode', addAnswersMode)
-              }
-              if (removeOtherAnswer && formState.answers) {
-                // Remove the "other" answer from the list
-                const filteredAnswers = formState.answers.filter(
-                  (answer) => answer.toLowerCase().trim() !== 'other'
-                )
-                updateField('answers', filteredAnswers)
-                updateField('answerProbs', undefined)
-              }
             }}
             similarContracts={similarContracts}
             setSimilarContracts={setSimilarContracts}
             setDismissedSimilarContractTitles={setDismissedSimilarContractTitles}
-            fieldErrors={submitAttemptCount > 0 ? fieldErrors : {}}
-            isEditable
-            onToggleIncludeSeeResults={() =>
-              updateField('includeSeeResults', !formState.includeSeeResults)
-            }
-            onReplaceQuestionText={(original, replacement) => {
-              const newQuestion = formState.question.replace(original, replacement)
-              updateFieldWithErrorClear('question', newQuestion)
-            }}
           />
-
-          {/* Overlay when no market type selected */}
-          {!formState.outcomeType && (
-            <div className="bg-ink-900/60 absolute inset-0 flex items-center justify-center rounded-lg backdrop-blur-sm">
-              <div className="text-canvas-0 text-center text-xl font-semibold">
-                Select a question type to begin
-              </div>
-            </div>
+          <ProminentTypeSelector currentType={outcomeType} onSelectType={handleTypeChange} />
+          <ContextualEditorPanel
+            state={formState}
+            errors={fieldErrors}
+            update={updateField}
+            setAddMode={handleAddAnswersModeChange}
+            toggleSumToOne={toggleSumToOne}
+            generateRanges={generateRanges}
+          />
+          {(outcomeType === 'MULTIPLE_CHOICE' || poll || isRangeMarket) && (
+            <AnswerFields
+              state={formState}
+              errors={fieldErrors}
+              onEdit={editAnswers}
+              onToggleSeeResults={() =>
+                updateField('includeSeeResults', !formState.includeSeeResults)
+              }
+            />
           )}
-        </div>
-
-        {/* Market Settings Below Preview */}
-        <ContextualEditorPanel
-          formState={formState}
-          onUpdate={updateField}
-          validationErrors={validationErrors}
-          balance={creator.balance}
-          isFreeMarket={isFreeMarket}
-          submitState={isSubmitting ? 'LOADING' : 'EDITING'}
-        />
-
-        {/* Visibility Toggle */}
-        <Row className="items-center gap-2 px-4">
-          <span className="text-ink-700 text-sm font-semibold">Publicly listed</span>
-          <ShortToggle
-            on={formState.visibility === 'public'}
-            setOn={(on) => updateField('visibility', on ? 'public' : 'unlisted')}
+          <hr className="border-ink-200" />
+          <MarketRules
+            poll={poll}
+            errors={fieldErrors}
+            editor={descriptionEditor}
+            deadline={deadline}
+            inherited={!!formState.linkedToContractId && !hasManualCloseTime(formState)}
+            onOpenCloseDateModal={() => setIsCloseDateModalOpen(true)}
           />
-          <InfoTooltip text="Unlisted markets are only discoverable via a direct link" />
-        </Row>
-
-        {/* Desktop Action Bar - Floating below liquidity section */}
-        <div className="hidden rounded-lg p-4 ring-1 ring-transparent lg:block">
-          <ActionBar
-            onSubmit={handleSubmit}
-            onReset={handleReset}
-            onSaveDraft={saveDraftToDb}
-            onViewDrafts={() => setShowDraftsModal(true)}
-            isSubmitting={isSubmitting}
-            submitButtonText={getSubmitButtonText()}
-            isSavingDraft={isSavingDraft}
-            draftsCount={drafts.length}
-            showResetConfirmation={showResetConfirmation}
-            setShowResetConfirmation={setShowResetConfirmation}
-            submitAttemptCount={submitAttemptCount}
-            variant="desktop"
-          />
-        </div>
-
-        {/* Explainer Panel for new users */}
-        {creator.createdTime > Date.now() - WEEK_MS && <ExplainerPanel className="mt-8" />}
-      </Col>
-
-      {/* Bottom Action Bar - Mobile */}
-      <div
-        className={clsx(
-          'bg-canvas-0 border-ink-200 fixed bottom-[var(--bottom-nav-height)] left-0 right-0 z-20 border-t px-3 py-2',
-          'lg:hidden' // Hide on desktop, show only on mobile
-        )}
-      >
-        <div className="mx-auto w-full max-w-7xl">
-          <ActionBar
-            onSubmit={handleSubmit}
-            onReset={handleReset}
-            onSaveDraft={saveDraftToDb}
-            onViewDrafts={() => setShowDraftsModal(true)}
-            isSubmitting={isSubmitting}
-            submitButtonText={getSubmitButtonText()}
-            isSavingDraft={isSavingDraft}
-            draftsCount={drafts.length}
-            showResetConfirmation={showResetConfirmation}
-            setShowResetConfirmation={setShowResetConfirmation}
-            submitAttemptCount={submitAttemptCount}
-            variant="mobile"
-          />
-        </div>
-      </div>
-
-      {/* Type Switcher Modal */}
-      <TypeSwitcherModal
-        isOpen={isTypeSwitcherOpen}
-        setIsOpen={setIsTypeSwitcherOpen}
-        currentType={formState.outcomeType as any}
-        currentShouldAnswersSumToOne={formState.shouldAnswersSumToOne}
-        onSelectType={handleTypeChange}
-      />
-
-      {/* Close Date Modal */}
-      <Modal open={isCloseDateModalOpen} setOpen={setIsCloseDateModalOpen}>
-        <Col className="bg-canvas-0 gap-4 rounded-lg p-6">
-          <h2 className="text-primary-700 text-xl font-semibold">Set Close Date</h2>
-          <CloseTimeSection
-            inheritedCloseTimePending={isLinkedCloseTimePending(formState)}
-            closeDate={formState.closeDate}
-            setCloseDate={(date) => {
-              updateField('closeDate', date)
-              setHasManuallyEditedCloseDate(true)
-            }}
-            closeHoursMinutes={formState.closeHoursMinutes}
-            setCloseHoursMinutes={(time) => {
-              updateField('closeHoursMinutes', time)
-              setHasManuallyEditedCloseDate(true)
-            }}
-            outcomeType={formState.outcomeType as any}
-            submitState={isSubmitting ? 'LOADING' : 'EDITING'}
-            setNeverCloses={(neverCloses) => {
-              updateField('neverCloses', neverCloses)
-              setHasManuallyEditedCloseDate(true)
-            }}
-            neverCloses={formState.neverCloses}
-            initTime="23:59"
-          />
-          <Button
-            color="indigo"
-            onClick={() => {
-              // Opening and dismissing this dialog is not a date override.
-              if (!formState.linkedToContractId) setHasManuallyEditedCloseDate(true)
-              setIsCloseDateModalOpen(false)
-            }}
-            className="mt-4"
-          >
-            Done
-          </Button>
-        </Col>
-      </Modal>
-
-      {/* Drafts Modal */}
-      <DraftsModal
-        showDraftsModal={showDraftsModal}
-        setShowDraftsModal={setShowDraftsModal}
-        drafts={drafts}
-        loadDraftFromDb={loadDraftFromDb}
-        deleteDraft={deleteDraft}
-        deletingDraftId={deletingDraftId}
-      />
-    </Col>
-  )
-}
-
-// Drafts Modal Component
-interface DraftsModalProps {
-  showDraftsModal: boolean
-  setShowDraftsModal: (show: boolean) => void
-  drafts: MarketDraft[]
-  loadDraftFromDb: (draft: MarketDraft) => void
-  deleteDraft: (id: number) => void
-  deletingDraftId: number | null
-}
-
-function DraftsModal(props: DraftsModalProps) {
-  const {
-    showDraftsModal,
-    setShowDraftsModal,
-    drafts,
-    loadDraftFromDb,
-    deleteDraft,
-    deletingDraftId,
-  } = props
-
-  return (
-    <Modal open={showDraftsModal} setOpen={setShowDraftsModal} size="md">
-      <Col className="bg-canvas-0 max-h-[70vh] overflow-auto rounded p-6">
-        <h3 className="mb-4 text-xl font-semibold">Saved Drafts</h3>
-        {drafts.length === 0 ? (
-          <p className="text-ink-600">No saved drafts</p>
-        ) : (
-          <div className="space-y-3">
-            {drafts.map((draft) => (
-              <div
-                key={draft.id}
-                className="border-ink-200 hover:bg-canvas-50 rounded-lg border p-4 transition-colors"
-              >
-                <Row className="items-start justify-between gap-3">
-                  <Col className="flex-1 gap-2">
-                    <h4 className="text-ink-900 font-semibold">
-                      {draft.data.question || 'Untitled'}
-                    </h4>
-                    <div className="text-ink-500 text-xs">
-                      <RelativeTimestamp time={new Date(draft.createdAt).getTime()} />
-                    </div>
-                  </Col>
-                  <Row className="gap-2">
-                    <Button
-                      size="xs"
-                      color="indigo"
-                      onClick={() => loadDraftFromDb(draft)}
-                      disabled={deletingDraftId === draft.id}
-                    >
-                      Load
-                    </Button>
-                    <Button
-                      size="xs"
-                      color="red-outline"
-                      onClick={() => deleteDraft(draft.id)}
-                      disabled={deletingDraftId === draft.id}
-                      loading={deletingDraftId === draft.id}
-                    >
-                      Delete
-                    </Button>
-                  </Row>
-                </Row>
-                <Col className="text-ink-600 mt-2 gap-1 text-sm">
-                  <p>Type: {draft.data.outcomeType}</p>
-                  {draft.data.answers.length > 0 && (
-                    <p>
-                      Answers: {draft.data.answers.slice(0, 5).join(', ')}
-                      {draft.data.answers.length > 5 && '...'}
-                    </p>
-                  )}
-                  {draft.data.description && (
-                    <p className="line-clamp-2">
-                      Description: {richTextToString(draft.data.description)}
-                    </p>
-                  )}
-                </Col>
-              </div>
-            ))}
+          <div>
+            <MarketTopics
+              groups={formState.selectedGroups}
+              update={(groups) => updateField('selectedGroups', groups)}
+            />
+            <LinkedMarketField
+              contractId={formState.linkedToContractId}
+              relation={formState.linkRelation}
+              closeTimeState={formState}
+              onChange={(link) => {
+                setFormState((prev) => selectLinkedMarket(prev, link))
+                clearError('closeDate')
+              }}
+              onParentLoaded={(parent) => {
+                if (applyLinkedMarketCloseTime(formState, parent) === formState) return
+                setFormState((prev) => applyLinkedMarketCloseTime(prev, parent))
+                clearError('closeDate')
+              }}
+            />
           </div>
+          <hr className="border-ink-200" />
+          <div className="grid items-center gap-2 sm:grid-cols-[1fr_auto]">
+            <label htmlFor="market-audience" className="text-ink-1000 text-lg font-semibold">
+              Who can see it?
+            </label>
+            <select
+              id="market-audience"
+              className={inputStyle + ' !pr-9'}
+              value={formState.visibility}
+              onChange={(e) => updateField('visibility', e.target.value)}
+            >
+              <option value="public">Listed in the club</option>
+              <option value="unlisted">Unlisted · members with the link</option>
+            </select>
+          </div>
+          <CostSection
+            balance={creator.balance}
+            outcomeType={outcomeType ?? 'BINARY'}
+            liquidityTier={formState.liquidityTier}
+            setLiquidityTier={(tier) => updateField('liquidityTier', tier)}
+            numAnswers={numAnswers || undefined}
+            isFreeMarket={isFreeMarket}
+          />
+        </fieldset>
+        {errorCount > 0 && (
+          <p className="text-scarlet-600 font-semibold" role="alert">
+            {errorCount === 1
+              ? 'Check the highlighted field before publishing.'
+              : 'Check ' + errorCount + ' fields before publishing.'}
+          </p>
         )}
-      </Col>
-    </Modal>
+        <ActionBar
+          state={formState}
+          deadline={deadline}
+          onSubmit={handleSubmit}
+          isSubmitting={isSubmitting}
+          submitButtonText={getSubmitButtonText()}
+          submitError={submitError}
+          onSaveDraft={saveDraftToDb}
+          isSavingDraft={isSavingDraft}
+        />
+      </form>
+      {isCloseDateModalOpen && (
+        <DeadlineModal
+          state={formState}
+          close={() => setIsCloseDateModalOpen(false)}
+          save={(fields) => {
+            setFormState((prev) => ({ ...prev, ...fields, hasManuallyEditedCloseDate: true }))
+            clearError('closeDate')
+          }}
+        />
+      )}
+      {showDraftsModal && (
+        <DraftsModal
+          drafts={drafts}
+          failed={!!loadDraftsError}
+          retry={loadDrafts}
+          onReset={handleReset}
+          openDraft={openDraft}
+          pendingDraft={pendingDraft}
+          loadDraft={loadDraftFromDb}
+          deleteDraft={deleteDraft}
+          deletingDraftId={deletingDraftId}
+          close={() => {
+            setShowDraftsModal(false)
+            setPendingDraft(undefined)
+          }}
+        />
+      )}
+    </div>
   )
 }
 
-// Explainer Panel Components for new users
-const ExplainerPanel = (props: { className?: string }) => {
-  const { className } = props
-  const handleSectionClick = (sectionTitle: string) => {
-    track('create explainer section click', { sectionTitle })
+function initialState(params?: NewQuestionParams): FormState {
+  const type = params?.outcomeType ?? 'BINARY'
+  const deadline = getCloseTimeFields(params?.closeTime)
+  const answers = params?.answers ?? (type === 'POLL' || type === 'MULTIPLE_CHOICE' ? ['', ''] : [])
+  return {
+    question: params?.q ?? '',
+    outcomeType: type,
+    description: params?.description ? JSON.parse(params.description) : undefined,
+    answers,
+    closeDate: params?.linkedToContractId ? undefined : dayjs().add(7, 'day').format('YYYY-MM-DD'),
+    closeHoursMinutes: '23:59',
+    neverCloses: false,
+    ...deadline,
+    hasManuallyEditedCloseDate: false,
+    selectedGroups: [],
+    visibility: params?.visibility === 'unlisted' ? 'unlisted' : 'public',
+    liquidityTier: 100,
+    shouldAnswersSumToOne: params?.shouldAnswersSumToOne ?? type !== 'DATE',
+    addAnswersMode: params?.addAnswersMode ?? 'DISABLED',
+    answerProbs: params?.answerProbs,
+    probability: 50,
+    min: params?.min,
+    max: params?.max,
+    minString: params?.min?.toString() ?? '',
+    maxString: params?.max?.toString() ?? '',
+    unit: params?.unit ?? '',
+    midpoints: params?.midpoints ?? [],
+    includeSeeResults: !answers.some(
+      (a) => a.trim().toLowerCase() === POLL_SEE_RESULTS_ANSWER.toLowerCase()
+    ),
+    linkedToContractId: params?.linkedToContractId,
+    linkRelation: params?.linkRelation,
   }
-  return (
-    <Col className={clsx('mt-6', className)}>
-      <h2 className={clsx('text-ink-600 mb-2 text-xl')}>What is this?</h2>
-      <ResolutionPanel onClick={handleSectionClick} />
-      <TraderPanel onClick={handleSectionClick} />
-    </Col>
-  )
 }
-
-const ResolutionPanel = ({ onClick }: { onClick: (sectionTitle: string) => void }) => (
-  <ExpandSection
-    title={
-      <Row className="items-start">
-        <FaQuestion className="mr-2 mt-[0.25em] flex-shrink-0 align-text-bottom" /> Who decides on
-        the answer?
-      </Row>
-    }
-    onClick={() => onClick('Who decides on the answer?')}
-  >
-    <div className="pb-2">You do!</div>
-    <div className="pb-2">
-      Isn't this a conflict of interest? If the creator resolves their question dishonestly, that
-      will likely be the last question they get traders on.
-    </div>
-    <div className="pb-2">
-      Traders are attracted to markets with clear resolution criteria and trustworthy creators. On
-      top of that, mods can step in and re-resolve the market if it's clear the creator is being
-      dishonest.
-    </div>
-  </ExpandSection>
-)
-
-const TraderPanel = ({ onClick }: { onClick: (sectionTitle: string) => void }) => (
-  <ExpandSection
-    title={
-      <Row className="items-start">
-        <FaUsers className="mr-2 mt-[0.25em] flex-shrink-0 align-text-bottom" /> Who will weigh in?
-      </Row>
-    }
-    onClick={() => onClick('Who will weigh in?')}
-  >
-    <div className="pb-2">Our thousands of daily, active traders.</div>
-    <div className="pb-2">
-      The traders that have insight into your question will push the probability towards the correct
-      answer. The traders that are correct earn more mana (our play-money currency), and influence
-      the probability more.
-    </div>
-  </ExpandSection>
-)

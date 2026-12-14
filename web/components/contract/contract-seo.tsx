@@ -1,14 +1,13 @@
 import { Contract, contractPath } from 'common/contract'
-import { getSeoDescription } from 'common/contract-seo'
 
 import { SEO } from 'web/components/SEO'
 
-export function ContractSEO(props: { contract: Contract }) {
+export function ContractSEO(props: { contract: Contract; description: string }) {
   const { contract } = props
   return (
     <SEO
       title={contract.question}
-      description={getSeoDescription(contract)}
+      description={props.description}
       url={contractPath(contract)}
       shouldIgnore={contract.visibility !== 'public'}
     />

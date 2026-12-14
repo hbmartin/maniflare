@@ -10,7 +10,7 @@ import {
 } from 'common/notification'
 import { User } from 'common/user'
 import { Dictionary, first, groupBy, sortBy } from 'lodash'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import { useEvent } from 'client-common/hooks/use-event'
@@ -39,12 +39,17 @@ export function useNotifications(
     [cachedNotifications, userId]
   )
   const active = !!userId && enabled && ready
-  const requestKey = JSON.stringify([userId, active])
+  const [attempt, setAttempt] = useState(0)
+  const [failedRequest, setFailedRequest] = useState<string>()
+  const retry = useEvent(() => setAttempt((n) => n + 1))
+  const requestKey = JSON.stringify([userId, active, attempt])
   const generation = useRequestGeneration(requestKey)
 
-  const markAllAsSeen = () => {
+  const markAllAsSeen = (since: number) => {
     if (!active) return
-    setNotifications((current) => updateNotifications(current, (n) => !n.isSeen, { isSeen: true }))
+    setNotifications((current) =>
+      updateNotifications(current, (n) => !n.isSeen && n.createdTime <= since, { isSeen: true })
+    )
   }
 
   useEffect(() => {
@@ -53,6 +58,7 @@ export function useNotifications(
     api({ limit: 15 * NOTIFICATIONS_PER_PAGE })
       .then((newData) => {
         if (request !== generation.current || newData.some((n) => n.userId !== userId)) return
+        setFailedRequest(undefined)
         setNotifications((oldData) => {
           const byId = new Map<string, Notification>()
 
@@ -87,6 +93,7 @@ export function useNotifications(
       .catch((error: unknown) => {
         if (request !== generation.current) return
         if (error instanceof APIError && error.code === 401) return
+        setFailedRequest(requestKey)
         console.error('Failed to load notifications', error)
       })
   }, [requestKey])
@@ -135,7 +142,7 @@ export function useNotifications(
       }
     },
   })
-  return { notifications, markAllAsSeen }
+  return { notifications, markAllAsSeen, loadFailed: failedRequest === requestKey, retry }
 }
 
 function updateNotifications(
@@ -338,7 +345,7 @@ export function useGroupedNotifications(
   selectTypes?: notification_source_types[],
   selectReasons?: NotificationReason[]
 ) {
-  const { notifications, markAllAsSeen } = useNotifications(
+  const { notifications, markAllAsSeen, loadFailed, retry } = useNotifications(
     user.id,
     api,
     usePersistentLocalState,
@@ -363,10 +370,8 @@ export function useGroupedNotifications(
     const pinnedNotifications = sortedNotifications?.filter((n) => n.markedAsRead === false)
     const regularNotifications = sortedNotifications?.filter((n) => n.markedAsRead !== false)
 
-    const [groupedNotifications, mostRecentNotification] = groupGeneralNotifications(
-      regularNotifications,
-      ['loan_income', 'contract_from_followed_user']
-    )
+    const [groupedNotifications, mostRecentNotification] =
+      groupGeneralNotifications(regularNotifications)
 
     const groupedNewMarketNotifications = groupSpecificNotifications(
       regularNotifications,
@@ -374,7 +379,7 @@ export function useGroupedNotifications(
       (n) => new Date(n.createdTime).toDateString() + n.sourceUserUsername
     )
     const groupedMentionNotifications = groupSpecificNotifications(
-      regularNotifications,
+      sortedNotifications,
       (n) =>
         n.reason === 'tagged_user' ||
         n.reason === 'tagged_all_traders' ||
@@ -392,8 +397,10 @@ export function useGroupedNotifications(
       groupedNewMarketNotifications,
       groupedMentionNotifications,
       markAllAsSeen: markAllAsSeenEvent,
+      loadFailed,
+      retry,
     }
-  }, [notifications, typesKey, reasonsKey, username, markAllAsSeenEvent])
+  }, [notifications, typesKey, reasonsKey, username, markAllAsSeenEvent, loadFailed, retry])
 }
 
 const groupNotifications = (notifications: Dictionary<Notification[]>): NotificationGroup[] => {
@@ -405,14 +412,11 @@ const groupNotifications = (notifications: Dictionary<Notification[]>): Notifica
   }))
 }
 
-function groupGeneralNotifications(
-  sortedNotifications: Notification[] | undefined,
-  except: NotificationReason[]
-) {
+function groupGeneralNotifications(sortedNotifications: Notification[] | undefined) {
   if (!sortedNotifications) return []
 
   const groupedNotificationsByDayAndContract = groupBy(
-    sortedNotifications.filter((n) => !except.includes(n.reason)),
+    sortedNotifications,
     (n) =>
       new Date(n.createdTime).toDateString() +
       (n.reason === 'quest_payout'

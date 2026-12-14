@@ -27,7 +27,7 @@ export const DailyPredictleStat = (props: { className?: string }) => {
     'get-predictle-markets',
     {}
   )
-  const puzzleNumber = predictleData?.puzzleNumber
+  const puzzleNumber = predictleData?.markets.length ? predictleData.puzzleNumber : undefined
 
   // Fetch server result for logged-in users (only shows completed games)
   const { data: serverResult, loading: serverLoading } = useAPIGetter(
@@ -78,7 +78,7 @@ export const DailyPredictleStat = (props: { className?: string }) => {
   }, [user, puzzleNumber, predictleLoading, serverResult, serverLoading])
 
   // Don't render until we've checked localStorage (avoid hydration mismatch)
-  if (gameStatus === null) {
+  if (!puzzleNumber || gameStatus === null) {
     return null
   }
 

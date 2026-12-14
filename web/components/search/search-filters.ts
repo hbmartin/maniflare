@@ -95,7 +95,7 @@ export const DEFAULT_CONTRACT_TYPES = []
 
 export type ContractTypeType = NonNullable<APIParams<'search-markets-full'>['contractType']>
 
-export type SearchType = 'Users' | 'Questions' | undefined
+export type SearchType = 'Users' | 'Questions' | 'Following' | 'Topics' | undefined
 
 export type SearchParams = {
   [QUERY_KEY]: string

@@ -22,6 +22,7 @@ import { Upload, useUploadMutation } from '../editor/upload-extension'
 import { DisplayMention, createDisplayMention } from '../editor/user-mention/mention-extension'
 import { generateReact, insertContent } from '../editor/utils'
 import { Linkify } from './linkify'
+import { displayProseClass, proseClass } from './prose'
 
 import { useEvent } from 'client-common/hooks/use-event'
 import { LinkPreviewExtension } from 'web/components/editor/link-preview-extension'
@@ -56,18 +57,6 @@ const editorExtensions = (simple = false, priorityUserIds?: string[]): Extension
     TiptapSpoiler.configure({ class: 'rounded-sm bg-ink-200' }),
     Upload,
   ])
-
-// also see tailwind.config.js
-const proseClass = (size: 'sm' | 'md' | 'lg') =>
-  clsx(
-    'prose dark:prose-invert max-w-none leading-relaxed',
-    'prose-a:text-primary-700 prose-a:no-underline',
-    size === 'sm' ? 'prose-sm' : 'text-md',
-    size !== 'lg' && 'prose-p:my-0 prose-ul:my-0 prose-ol:my-0 prose-li:my-0',
-    '[&>p]:prose-li:my-0',
-    'text-ink-900 prose-blockquote:text-teal-700',
-    'break-anywhere'
-  )
 
 const getEditorLocalStorageKey = (key: string) => `text ${key}`
 
@@ -281,14 +270,7 @@ function RichContent(props: {
   }, [content, size])
 
   return (
-    <div
-      className={clsx(
-        'ProseMirror',
-        className,
-        proseClass(size),
-        String.raw`empty:prose-p:after:content-["\00a0"]` // make empty paragraphs have height
-      )}
-    >
+    <div className={displayProseClass(size, className)}>
       <ErrorBoundary
         fallback={<span className="text-ink-500 italic">This content couldn't be shown.</span>}
       >

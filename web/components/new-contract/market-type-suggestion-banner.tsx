@@ -2,7 +2,7 @@ import { XIcon } from '@heroicons/react/solid'
 import { CreateableOutcomeType } from 'common/contract'
 import { useState } from 'react'
 import { Row } from '../layout/row'
-import { ALL_CONTRACT_TYPES } from './create-contract-types'
+import { getMarketType } from './create-contract-types'
 import { MarketTypeSuggestion } from './market-type-suggestions'
 import clsx from 'clsx'
 
@@ -21,14 +21,7 @@ export function MarketTypeSuggestionBanner(props: {
 
   if (isDismissed) return null
 
-  const suggestedTypeKey =
-    suggestion.suggestedType === 'MULTIPLE_CHOICE'
-      ? suggestion.suggestedShouldSumToOne === false
-        ? 'INDEPENDENT_MULTIPLE_CHOICE'
-        : 'DEPENDENT_MULTIPLE_CHOICE'
-      : suggestion.suggestedType
-
-  const suggestedTypeInfo = ALL_CONTRACT_TYPES[suggestedTypeKey as keyof typeof ALL_CONTRACT_TYPES]
+  const suggestedTypeInfo = getMarketType(suggestion.suggestedType)
 
   const handleDismiss = () => {
     setIsDismissed(true)
@@ -56,7 +49,7 @@ export function MarketTypeSuggestionBanner(props: {
       <Row className="items-start gap-2">
         <div className="flex-1">
           <div className="mb-1 flex items-center gap-2">
-            <span className="font-semibold">💡 Suggestion:</span>
+            <span className="font-semibold">Suggested format</span>
             {suggestion.confidence === 'high' && (
               <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900 dark:text-amber-200">
                 Strong match
@@ -68,6 +61,7 @@ export function MarketTypeSuggestionBanner(props: {
               <>
                 You have an "Other" answer.{' '}
                 <button
+                  type="button"
                   onClick={handleSwitch}
                   className="font-semibold underline hover:no-underline"
                 >
@@ -80,6 +74,7 @@ export function MarketTypeSuggestionBanner(props: {
               <>
                 {suggestion.reason}. Would you like to create a{' '}
                 <button
+                  type="button"
                   onClick={handleSwitch}
                   className="font-semibold underline hover:no-underline"
                 >
@@ -90,10 +85,11 @@ export function MarketTypeSuggestionBanner(props: {
             )}
           </p>
           {suggestedTypeInfo && !suggestion.removeOtherAnswer && (
-            <p className="text-ink-600 text-xs italic">Example: {suggestedTypeInfo.example}</p>
+            <p className="text-ink-600 text-xs italic">{suggestedTypeInfo.example}</p>
           )}
         </div>
         <button
+          type="button"
           onClick={handleDismiss}
           className="hover:bg-ink-100 -mr-1 -mt-1 rounded p-1 transition-colors"
           aria-label="Dismiss suggestion"

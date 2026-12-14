@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { SEO } from 'web/components/SEO'
 import { Page } from 'web/components/layout/page'
 import { NewQuestionParams, NewContractPanel } from 'web/components/new-contract/new-contract-panel'
 import { Title } from 'web/components/widgets/title'
@@ -43,8 +44,8 @@ export default function Create() {
       <Page trackPageView={'banned from create page'}>
         <div className="mx-auto w-full max-w-2xl">
           <div className="rounded-lg px-6 py-4 sm:py-0">
-            <Title>Create a market</Title>
-            <p>Sorry, you are currently banned from creating a question.</p>
+            <Title>Create market</Title>
+            <p>Your account can’t create markets. Contact a club admin if you need help.</p>
           </div>
         </div>
       </Page>
@@ -52,6 +53,10 @@ export default function Create() {
 
   return (
     <Page trackPageView={'create page'} hideFooter>
+      <SEO
+        title="Create market"
+        description="Ask your club a question and set the rules for deciding the result."
+      />
       {user && <NewContractPanel params={params} creator={user} />}
     </Page>
   )

@@ -1,4 +1,5 @@
 import { ContractParams, MaybeAuthedContractParams } from 'common/contract'
+import { getSeoDescription } from 'common/contract-seo'
 import { getContractParams } from 'common/contract-params'
 import { removeUndefinedProps } from 'common/util/object'
 import { ContractPageContent } from 'web/components/contract/contract-page'
@@ -18,6 +19,7 @@ export const getServerSideProps = withServerApi<MaybeAuthedContractParams>(async
   return {
     props: {
       state: 'authed',
+      seoDescription: getSeoDescription(contract),
       params: removeUndefinedProps(await getContractParams(contract, api)),
     },
   }
@@ -34,10 +36,12 @@ export default function ContractPage(props: MaybeAuthedContractParams) {
     )
   }
 
-  return <NonPrivateContractPage contractParams={props.params} />
+  return (
+    <NonPrivateContractPage contractParams={props.params} seoDescription={props.seoDescription} />
+  )
 }
 
-function NonPrivateContractPage(props: { contractParams: ContractParams }) {
+function NonPrivateContractPage(props: { contractParams: ContractParams; seoDescription: string }) {
   const { contract } = props.contractParams
 
   if (!contract) {
@@ -45,8 +49,8 @@ function NonPrivateContractPage(props: { contractParams: ContractParams }) {
   }
 
   return (
-    <Page trackPageView={false} className="xl:col-span-10">
-      <ContractSEO contract={contract} />
+    <Page trackPageView={false}>
+      <ContractSEO contract={contract} description={props.seoDescription} />
       <ContractPageContent key={contract.id} {...props.contractParams} />
     </Page>
   )

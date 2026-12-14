@@ -1,5 +1,6 @@
 import { SuggestionOptions } from '@tiptap/suggestion'
-import { beginsWith, searchInAny } from 'common/util/parse'
+import { beginsWith } from 'common/util/parse'
+import { searchInAny } from 'common/util/search-text'
 import { EmojiList } from './emoji-list'
 import { invertBy, orderBy } from 'lodash'
 import shortcodes from './github-shortcodes.json' // from https://api.github.com/emojis

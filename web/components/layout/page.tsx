@@ -10,8 +10,6 @@ import { api } from 'web/lib/api/api'
 import { ConfettiOnDemand } from '../confetti-on-demand'
 import { Footer } from '../footer'
 import { BanBanner } from '../moderation/ban-banner'
-import { useNavigationInvites } from '../nav/app-navigation'
-import { MobileMoreMenu } from '../nav/mobile-more-menu'
 import { Col } from './col'
 
 export function Page(props: {
@@ -27,8 +25,6 @@ export function Page(props: {
   // Desktop only: a column in the right margin, beside the content, that
   // stays in view while the page scrolls.
   rightSidebar?: ReactNode
-  // Skip the Google One Tap sign-in prompt on this page (e.g. a landing page
-  // where it would cover the content on a first visit).
 }) {
   const {
     trackPageView,
@@ -45,18 +41,20 @@ export function Page(props: {
   useTracking(trackPageView ? `view ${trackPageView}` : undefined, trackPageProps)
   const isMobile = useIsMobile()
   const user = useUser()
-  const showInvites = useNavigationInvites()
   const [bans, setBans] = useState<UserBan[]>([])
 
   useEffect(() => {
-    if (user) {
-      api('get-user-bans', { userId: user.id })
-        .then((res) => {
-          setBans(res.bans as UserBan[])
-        })
-        .catch(() => {
-          // Ignore errors fetching bans
-        })
+    if (!user) return
+    let current = true
+    api('get-user-bans', { userId: user.id })
+      .then((res) => {
+        if (current) setBans(res.bans as UserBan[])
+      })
+      .catch(() => {
+        // Ignore errors fetching bans
+      })
+    return () => {
+      current = false
     }
   }, [user?.id])
 
@@ -72,16 +70,20 @@ export function Page(props: {
       <ConfettiOnDemand />
       <Col
         data-page-sidebar={!hideSidebar || undefined}
+        data-page-aside={!!rightSidebar || undefined}
         data-page-bottom-navigation={!hideBottomBar || undefined}
         className={clsx(
           !hideBottomBar && 'pb-[var(--bottom-nav-height)] lg:pb-0', // bottom bar padding
-          'text-ink-1000 mx-auto min-h-screen w-full max-w-[1440px] lg:grid lg:grid-cols-12',
+          'text-ink-1000 mx-auto min-h-screen w-full',
+          rightSidebar
+            ? 'max-w-[1176px] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(260px,29%)]'
+            : 'max-w-[840px]',
           isMobile && isIOS && 'page-scroll-container' // Add scrollable container only on iOS
         )}
       >
         <Toaster
           position={isMobile ? 'bottom-center' : 'top-center'}
-          containerClassName="!bottom-[70px]"
+          containerClassName="!bottom-[calc(var(--bottom-nav-height)+8px)] lg:!bottom-4"
           toastOptions={{
             ariaProps: {
               role: 'status',
@@ -89,20 +91,14 @@ export function Page(props: {
             },
           }}
         />
-        <div aria-hidden className="hidden lg:col-span-2 lg:block" />
-        <main
-          id="main-content"
-          className={clsx('l:px-2 col-span-7 flex flex-1 flex-col', className)}
-        >
+        <main id="main-content" className={clsx('flex min-w-0 flex-1 flex-col', className)}>
           {banner}
           {user && <BanBanner bans={bans} />}
-          {renderContent
-            ? renderContent(user && !hideBottomBar && <MobileMoreMenu showInvites={showInvites} />)
-            : children}
+          {renderContent ? renderContent(null) : children}
           {!props.hideFooter && <Footer />}
         </main>
         {rightSidebar && (
-          <aside className="sticky top-0 hidden max-h-screen self-start overflow-y-auto px-4 lg:col-span-3 lg:block">
+          <aside className="sticky top-0 hidden max-h-screen self-start overflow-y-auto px-4 lg:block">
             {rightSidebar}
           </aside>
         )}

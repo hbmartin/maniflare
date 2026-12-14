@@ -2,7 +2,6 @@ import { instanceDateString } from 'common/instance-timezone'
 import { Contract } from 'common/contract'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 import { APIHandler } from 'api/helpers/endpoint'
-import { APIError } from 'common/api/utils'
 import { HIDE_FROM_NEW_USER_SLUGS } from 'common/envs/constants'
 import { DAY_MS } from 'common/util/time'
 import { NOW_MS } from 'shared/db/sql'
@@ -117,15 +116,6 @@ function prepareMarkets(
     }
   }
 
-  // If we couldn't find 5 markets that are 5% apart, throw an error
-  if (selectedMarkets.length < MIN_MARKETS_REQUIRED) {
-    throw new Error(
-      `Could not find ${MIN_MARKETS_REQUIRED} markets that are at least ${
-        MIN_PROB_DIFFERENCE * 100
-      }% apart. Found ${selectedMarkets.length}.`
-    )
-  }
-
   // Sort by probability for the correct order (high to low)
   const sortedByProb = [...selectedMarkets].sort((a, b) => {
     const probA = 'prob' in a ? a.prob : 0.5
@@ -171,14 +161,13 @@ export const getPredictle: APIHandler<'get-predictle-markets'> = async () => {
   const seed = dateToSeed(todayDate)
   const markets = await fetchEligibleMarkets(pg)
 
-  if (markets.length < MIN_MARKETS_REQUIRED) {
-    throw new APIError(
-      500,
-      `Not enough markets available for today's puzzle. Found ${markets.length}, need ${MIN_MARKETS_REQUIRED}.`
-    )
+  const { predictleMarkets, correctOrder } = prepareMarkets(markets, seed)
+  // A small club may not have five eligible markets with sufficiently
+  // different prices. No puzzle is created or numbered until one is playable.
+  if (predictleMarkets.length < MIN_MARKETS_REQUIRED) {
+    return { dateString: todayDate, markets: [], correctOrder: {}, puzzleNumber: 0 }
   }
 
-  const { predictleMarkets, correctOrder } = prepareMarkets(markets, seed)
   const puzzleNumber = await getPuzzleNumber(pg)
 
   const data: PredictleData = {

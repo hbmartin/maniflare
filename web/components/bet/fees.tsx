@@ -1,5 +1,5 @@
 import { TRADE_TERM } from 'common/envs/constants'
-import { InfoTooltip } from '../widgets/info-tooltip'
+import { InfoTip } from '../widgets/info-tip'
 import { MoneyDisplay } from './money-display'
 
 export const FeeDisplay = (props: { totalFees: number; amount: number | undefined }) => {
@@ -9,13 +9,11 @@ export const FeeDisplay = (props: { totalFees: number; amount: number | undefine
       <span className="text-ink-700 font-semibold">
         <MoneyDisplay amount={totalFees} numberType="toDecimal" />
       </span>
-      <InfoTooltip
-        text={`${(amount ? (100 * totalFees) / amount : 0).toFixed(
+      <InfoTip title="Trading fees">
+        {`${(amount ? (100 * totalFees) / amount : 0).toFixed(
           2
         )}% fee. Fees range from 0% to 7% of your ${TRADE_TERM} amount increasing the more unlikely your ${TRADE_TERM} is to pay out.`}
-        className="text-ink-600 ml-1 mt-0.5"
-        size="sm"
-      />
+      </InfoTip>
     </span>
   )
 }

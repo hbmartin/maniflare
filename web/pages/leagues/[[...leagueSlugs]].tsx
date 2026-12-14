@@ -5,15 +5,15 @@ import { useRouter } from 'next/router'
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 
-import { usePersistentInMemoryState } from 'client-common/hooks/use-persistent-in-memory-state'
 import { formatTime, getCountdownStringHoursMinutes } from 'client-common/lib/time'
-import { APIResponse } from 'common/api/schema'
+import type { APIResponse } from 'common/api/schema'
+import { APIError } from 'common/api/utils'
+import type { User } from 'common/user'
 import {
   DIVISION_NAMES,
   getApproximateSeasonDates,
   getDemotionAndPromotionCountBySeason,
   getLeaguePath,
-  getMaxDivisionBySeason,
   getSeasonCountdownEnd,
   getSeasonMonth,
   league_user_info,
@@ -38,61 +38,118 @@ import { Countdown } from 'web/components/widgets/countdown'
 import { InfoTooltip } from 'web/components/widgets/info-tooltip'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { SelectDropdown } from 'web/components/widgets/select-dropdown'
-import { useEffectCheckEquality } from 'web/hooks/use-effect-check-equality'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useUser } from 'web/hooks/use-user'
-import { useUsers } from 'web/hooks/use-users'
+import { leagueProjection } from 'web/components/leagues/league-projection'
 import { withServerApi } from 'web/lib/api/server-api'
 import { getLeagueRows } from 'web/lib/api/leagues'
 
-export const getServerSideProps = withServerApi(async (ctx, api) => {
-  const leagueSlugs = ctx.params?.leagueSlugs
-  const seasonParam = Array.isArray(leagueSlugs) ? leagueSlugs[0] : undefined
-  const season = seasonParam && !isNaN(parseInt(seasonParam)) ? parseInt(seasonParam) : undefined
-  const [currentSeasonInfo, seasonInfo] = await Promise.all([
-    api('get-season-info', {}),
-    season ? api('get-season-info', { season }) : undefined,
-  ])
-  return {
-    props: {
-      initialSeasonInfo: seasonInfo ?? currentSeasonInfo,
-      currentSeasonInfo,
-    },
+type SeasonInfo = APIResponse<'get-season-info'>
+type LeaguesProps =
+  | { unavailable: 'no-season' | 'invalid' | 'failed' }
+  | { seasonInfo: SeasonInfo; latestSeason: number }
+
+export const getServerSideProps = withServerApi<LeaguesProps>(async (ctx, api) => {
+  const slugs = ctx.params?.leagueSlugs
+  const param = Array.isArray(slugs) ? slugs[0] : undefined
+  const season = param ? Number(param) : undefined
+  const invalid = season !== undefined && (!Number.isSafeInteger(season) || season < 1)
+  // Check the session even for a malformed season. An empty instance has
+  // no season row, so a 404 here is an expected off-season state.
+  const readSeason = async (number?: number) => {
+    try {
+      return await api('get-season-info', { season: number })
+    } catch (error) {
+      if (error instanceof APIError && error.code === 404) return null
+      throw error
+    }
+  }
+  try {
+    const current = await readSeason()
+    if (invalid) return { props: { unavailable: 'invalid' } }
+    const seasonInfo = season && current?.season !== season ? await readSeason(season) : current
+    if (!seasonInfo) return { props: { unavailable: season ? 'invalid' : 'no-season' } }
+    return { props: { seasonInfo, latestSeason: current?.season ?? seasonInfo.season } }
+  } catch (error) {
+    if (error instanceof APIError && (error.code === 401 || error.code === 403)) throw error
+    return { props: { unavailable: 'failed' } }
   }
 })
 
-interface LeaguesProps {
-  initialSeasonInfo: APIResponse<'get-season-info'> | null
-  currentSeasonInfo: APIResponse<'get-season-info'> | null
+export default function Leagues(props: LeaguesProps) {
+  if ('unavailable' in props) return <Unavailable reason={props.unavailable} />
+  return <Season key={props.seasonInfo.season} {...props} />
 }
 
-export default function Leagues(props: LeaguesProps) {
-  const { initialSeasonInfo, currentSeasonInfo } = props
+function Unavailable({ reason }: { reason: 'no-season' | 'invalid' | 'failed' }) {
+  const router = useRouter()
+  const message = {
+    'no-season': 'No active season',
+    invalid: 'Season not found',
+    failed: 'Couldn’t load leagues',
+  }
+  return (
+    <Page trackPageView="leagues">
+      <SEO title="Leagues" description="Club rankings and seasons." />
+      <section className="mx-auto w-full max-w-2xl px-4 py-6">
+        <h1 className="text-3xl font-bold tracking-tight">Leagues</h1>
+        <h2 className="mt-8 text-xl font-semibold">{message[reason]}</h2>
+        {reason === 'no-season' && (
+          <p className="text-ink-600 mt-1">
+            Standings will appear here when a season starts. You can still see the club’s all-time
+            rankings.
+          </p>
+        )}
+        <div className="text-primary-700 mt-3 flex flex-wrap items-center gap-x-6 font-semibold">
+          {reason === 'failed' && (
+            <button
+              type="button"
+              className="min-h-11 hover:underline"
+              onClick={() => router.reload()}
+            >
+              Try again
+            </button>
+          )}
+          {reason === 'invalid' && (
+            <Link href="/leagues" className="py-3 hover:underline">
+              Current season
+            </Link>
+          )}
+          <Link href="/leaderboards" className="py-3 hover:underline">
+            All-time leaderboard
+          </Link>
+        </div>
+      </section>
+    </Page>
+  )
+}
+
+function Season({ seasonInfo, latestSeason }: { seasonInfo: SeasonInfo; latestSeason: number }) {
   const user = useUser()
   const isMobile = useIsMobile()
-
-  const [rows, setRows] = usePersistentInMemoryState<league_user_info[]>([], 'league-rows')
-
-  const rowsBySeason = useMemo(() => groupBy(rows, 'season'), [rows])
-  const seasonInfo = initialSeasonInfo ?? currentSeasonInfo
-  const seasons = useMemo(() => {
-    const seasons = []
-    for (let i = 1; i <= (currentSeasonInfo?.season ?? 1); i++) {
-      seasons.push(i)
-    }
-    return seasons
-  }, [currentSeasonInfo?.season])
-
-  const [season, setSeason] = useState<number>(seasonInfo?.season ?? 1)
+  const season = seasonInfo.season
+  const seasons = useMemo(
+    () => Array.from({ length: latestSeason }, (_, i) => i + 1),
+    [latestSeason]
+  )
+  const [rows, setRows] = useState<league_user_info[] | 'failed'>()
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    getLeagueRows(season).then((rows) => {
-      setRows((currRows) => currRows.filter((r) => r.season !== season).concat(rows))
-    })
-  }, [season])
+    let current = true
+    getLeagueRows(season)
+      .then((data) => {
+        if (current) setRows(data)
+      })
+      .catch(() => {
+        if (current) setRows('failed')
+      })
+    return () => {
+      current = false
+    }
+  }, [season, attempt])
 
-  const seasonRows = rowsBySeason[season] ?? []
+  const seasonRows = Array.isArray(rows) ? rows : []
   const seasonLoaded = seasonRows.length > 0
-
   const cohorts = groupBy(seasonRows, 'cohort')
   const cohortNames = sortBy(Object.keys(cohorts), (cohort) => cohort.toLowerCase())
   const divisionToCohorts = groupBy(cohortNames, (cohort) => cohorts[cohort][0].division)
@@ -109,29 +166,18 @@ export default function Leagues(props: LeaguesProps) {
     5: '💎',
     6: '🎖️',
   }
-  const defaultDivision = getMaxDivisionBySeason(season)
-  const [division, setDivision] = useState<number>(defaultDivision)
-  const divisionCohorts = divisionToCohorts[defaultDivision]
-  const [cohort, setCohort] = useState(divisionCohorts ? divisionCohorts[0] : undefined)
-  const [highlightedUserId, setHighlightedUserId] = useState<string | undefined>()
   const [prizesModalOpen, setPrizesModalOpen] = useState(false)
-
-  const { query, isReady, replace } = useRouter()
-  const { leagueSlugs } = query as { leagueSlugs: string[] }
+  const { query, replace } = useRouter()
+  const { leagueSlugs = [] } = query as { leagueSlugs?: string[] }
+  const selection = parseLeaguePath(leagueSlugs, { [season]: seasonRows }, seasons, user?.id)
+  // A member without a placement has no default group. The highest possible
+  // division can also be empty on smaller instances.
+  const division = selection.cohort ? selection.division : divisions[0]
+  const cohort = selection.cohort ?? divisionToCohorts[division]?.[0]
+  const { highlightedUserId } = selection
 
   const onSetSeason = (newSeason: number) => {
-    const { season, division, cohort } = parseLeaguePath(
-      [newSeason.toString()],
-      rowsBySeason,
-      seasons,
-      user?.id
-    )
-
-    if (cohort) {
-      replace(getLeaguePath(season, division, cohort), undefined)
-    } else {
-      replace(`${season}`, undefined)
-    }
+    void replace('/leagues/' + newSeason)
   }
 
   const onSetDivision = (division: number) => {
@@ -148,21 +194,6 @@ export default function Leagues(props: LeaguesProps) {
       shallow: true,
     })
   }
-
-  useEffectCheckEquality(() => {
-    if (!isReady || !seasonLoaded) return
-
-    const { season, division, cohort, highlightedUserId } = parseLeaguePath(
-      leagueSlugs ?? [],
-      rowsBySeason,
-      seasons,
-      user?.id
-    )
-    setSeason(season)
-    setDivision(division)
-    setCohort(cohort)
-    setHighlightedUserId(highlightedUserId)
-  }, [isReady, seasonLoaded, leagueSlugs, user?.id])
 
   const seasonStatus = seasonInfo?.status
   const countdownEnd = getSeasonCountdownEnd(season)
@@ -254,10 +285,16 @@ export default function Leagues(props: LeaguesProps) {
         {userRow && user && seasonLoaded && (
           <UserLeagueStatus
             userRow={userRow}
-            userId={user.id}
-            season={season}
+            userData={user}
+            active={seasonStatus === 'active'}
             cohortSize={userCohortRows.length}
           />
+        )}
+
+        {seasonLoaded && user && !userRow && (
+          <p className="bg-canvas-50 text-ink-700 rounded-xl p-4">
+            You don’t have a placement this season. You can still browse the group rankings.
+          </p>
         )}
 
         {/* Division & Cohort Selection */}
@@ -322,8 +359,33 @@ export default function Leagues(props: LeaguesProps) {
             cohort={cohort}
             highlightedUserId={highlightedUserId}
           />
-        ) : (
+        ) : rows === undefined ? (
           <LoadingIndicator />
+        ) : rows === 'failed' ? (
+          <div role="alert">
+            Couldn’t load standings.{' '}
+            <button
+              type="button"
+              className="text-primary-700 min-h-11 font-semibold"
+              onClick={() => {
+                setRows(undefined)
+                setAttempt((n) => n + 1)
+              }}
+            >
+              Try again
+            </button>
+          </div>
+        ) : (
+          <div className="text-ink-700">
+            <h2 className="text-lg font-semibold">No standings yet</h2>
+            <p>There are no groups to show for this season.</p>
+            <Link
+              href="/home"
+              className="text-primary-700 inline-flex min-h-11 items-center font-semibold"
+            >
+              Browse open markets
+            </Link>
+          </div>
         )}
       </Col>
     </Page>
@@ -380,45 +442,14 @@ const DIVISION_CARD_STYLES: {
 
 function UserLeagueStatus(props: {
   userRow: league_user_info
-  userId: string
-  season: number
+  userData: User
+  active: boolean
   cohortSize: number
 }) {
-  const { userRow, userId, season, cohortSize } = props
-  const users = useUsers([userId])
-  const userData = users?.[0]
-
-  if (!userData) return null
-
+  const { userRow, userData, active, cohortSize } = props
   const { division, cohort, rank, mana_earned } = userRow
-
-  const { demotion, promotion, doublePromotion } = getDemotionAndPromotionCountBySeason(
-    season,
-    division,
-    cohortSize
-  )
-
-  const nextDivision = DIVISION_NAMES[division + 1]
-  const nextNextDivision = DIVISION_NAMES[division + 2]
-  const prevDivision = DIVISION_NAMES[Math.max(division - 1, 1)]
   const currentDivision = DIVISION_NAMES[division]
-
   const divisionStyle = DIVISION_CARD_STYLES[division] ?? DIVISION_CARD_STYLES[1]
-
-  const getZone = () => {
-    if (rank <= doublePromotion && nextNextDivision)
-      return {
-        label: `Promoting to ${nextNextDivision}`,
-        color: 'text-teal-600',
-      }
-    if (rank <= promotion && nextDivision)
-      return { label: `Promoting to ${nextDivision}`, color: 'text-teal-600' }
-    if (rank > cohortSize - demotion && demotion > 0)
-      return { label: `Demoting to ${prevDivision}`, color: 'text-scarlet-600' }
-    return { label: `Remaining in ${currentDivision}`, color: 'text-ink-500' }
-  }
-
-  const zone = getZone()
 
   return (
     <div
@@ -428,7 +459,7 @@ function UserLeagueStatus(props: {
         divisionStyle.border
       )}
     >
-      <Row className="items-center gap-4">
+      <Row className="flex-wrap items-center gap-3">
         {/* Division badge */}
         <div
           className={clsx(
@@ -443,7 +474,7 @@ function UserLeagueStatus(props: {
         </div>
 
         {/* User info */}
-        <Col className="flex-1 gap-1">
+        <Col className="min-w-0 flex-1 gap-1 [overflow-wrap:anywhere]">
           <UserHovercard userId={userData.id}>
             <Row className="items-center gap-2">
               <Avatar
@@ -454,7 +485,7 @@ function UserLeagueStatus(props: {
               />
               <Link
                 href={`/${userData.username}`}
-                className="text-ink-900 inline-flex items-center gap-1 font-medium hover:underline"
+                className="text-ink-900 inline-flex min-w-0 items-center gap-1 font-medium hover:underline"
               >
                 {userData.name}
                 <UserBadge isBot={userData.isBot} />
@@ -483,9 +514,11 @@ function UserLeagueStatus(props: {
         </Col>
       </Row>
 
-      <Row className="border-ink-100 mt-3 border-t pt-3 text-sm">
-        <span className={zone.color}>{zone.label}</span>
-      </Row>
+      {active && (
+        <p className="text-ink-700 border-ink-100 mt-3 border-t pt-3 text-sm">
+          Rank {rank} · {leagueProjection(userRow, cohortSize)}
+        </p>
+      )}
     </div>
   )
 }

@@ -5,7 +5,8 @@ export const getServerSideProps = withServerApi(async (ctx, api) => {
   const { username } = await api('me', {})
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(ctx.query)) {
-    if (key === 'username' || value === undefined) continue
+    // Next adds this flag when the profile shortcut is opened via client navigation.
+    if (key === 'username' || key === '__nextDataReq' || value === undefined) continue
     for (const v of Array.isArray(value) ? value : [value]) query.append(key, v)
   }
   const qs = query.toString()

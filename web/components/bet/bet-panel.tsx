@@ -4,6 +4,8 @@ import { capitalize, uniq } from 'lodash'
 import { useEffect, useId, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
+import { InfoTip } from 'web/components/widgets/info-tip'
+import { celebrate } from 'web/lib/celebrate'
 import { useContractBets, useUnfilledBetsAndBalanceByUserId } from 'client-common/hooks/use-bets'
 import { useEvent } from 'client-common/hooks/use-event'
 import { getLimitBetReturns, MultiBetProps } from 'client-common/lib/bet'
@@ -59,7 +61,7 @@ import { Tooltip } from '../widgets/tooltip'
 import LimitOrderPanel from './limit-order-panel'
 import { MoneyDisplay } from './money-display'
 import { calculateOrderFillParams, OrderBookPanel, OrderClickData, YourOrders } from './order-book'
-import { ShareBetModal } from './share-bet'
+import { ShareBetModal } from '../contract/market-dialogs'
 import { YesNoSelector } from './yes-no-selector'
 import { isNextMarketPromptLocation } from 'common/next-market-prompt'
 import { setLastPageBet } from 'web/hooks/use-next-market-prompt'
@@ -343,6 +345,7 @@ export const BuyPanelBody = (
     if (!Number.isFinite(bet.amount) || bet.amount <= 0 || recordedBetIds.current.has(bet.id))
       return
     recordedBetIds.current.add(bet.id)
+    if (betType === 'Market') celebrate('bet')
     if (isMarketPageBet && isNextMarketPromptLocation(location)) {
       setLastPageBet({
         contractId: contract.id,
@@ -464,8 +467,9 @@ export const BuyPanelBody = (
 
   const {
     currentPayout,
+    amount: estimatedCost,
+    shares: estimatedPayout,
     probAfter: newProbAfter,
-    currentReturn,
     betDeps,
     limitProb,
     prob,
@@ -493,7 +497,6 @@ export const BuyPanelBody = (
 
   async function submitBet() {
     if (!user || !betAmount) return
-    console.log('betDeps', betDeps)
     setError(undefined)
     setIsSubmitting(true)
     const toastId = slippageProtection
@@ -619,7 +622,7 @@ export const BuyPanelBody = (
   const minProb = limits.min
   const probStayedSame = formatPercent(probAfter) === formatPercent(probBefore)
   const probChange = Math.abs(probAfter - probBefore)
-  const currentReturnPercent = formatPercent(currentReturn)
+  const partialFill = slippageProtection && estimatedCost < (betAmount ?? 0) - 0.01
 
   const displayedAfter = isPseudoNumeric ? formatLargeNumber(probAfter) : formatPercent(probAfter)
 
@@ -789,7 +792,7 @@ export const BuyPanelBody = (
       >
         <Row
           className={clsx(
-            'mb-2 items-center justify-between gap-x-2 gap-y-1',
+            'mb-2 flex-wrap items-center justify-between gap-x-2 gap-y-1',
             !compact && 'mt-2 flex-wrap'
           )}
         >
@@ -852,7 +855,14 @@ export const BuyPanelBody = (
         {betType === 'Market' ? (
           <>
             <Row className={clsx('text-ink-600 mb-2 items-center justify-between')}>
-              <div className="space-x-3">{capitalize(TRADE_TERM)} amount</div>
+              <div>
+                {capitalize(TRADE_TERM)} amount
+                <InfoTip title="Bet amount" className="-my-1">
+                  Mana (Ṁ) is the club’s play money. The amount you enter is the most you can lose
+                  on this bet. Quick bets trade right away at available prices. A limit order lets
+                  you choose a price and wait.
+                </InfoTip>
+              </div>
             </Row>
 
             <Row className={clsx('mb-2 flex-wrap items-center gap-x-8 gap-y-4')}>
@@ -872,31 +882,43 @@ export const BuyPanelBody = (
               />
 
               <Col className="w-full gap-1">
-                <Row className="w-full items-baseline justify-between sm:justify-start">
+                <Row className="w-full flex-wrap items-baseline justify-between">
                   <span className="text-ink-600 mr-2 min-w-[120px] whitespace-nowrap">
                     {isPseudoNumeric
                       ? 'Estimated value'
                       : isStonk
                         ? 'New stock price'
-                        : 'New probability'}
+                        : showsSideProb
+                          ? 'New chance'
+                          : 'New Yes chance'}
+                    {!isStonk && !isPseudoNumeric && (
+                      <InfoTip title="Price movement" className="-my-1">
+                        This is how your bet could change the odds. Bigger bets usually move them
+                        more. The lock limits the price movement to 10 percentage points, so only
+                        part of your bet may go through.
+                      </InfoTip>
+                    )}
                   </span>
                   <Row className="items-baseline gap-1">
                     <span className="text-lg font-semibold">
+                      {!probStayedSame && !isPseudoNumeric && (
+                        <>{getFormattedMappedValue(contract, probBefore)} → </>
+                      )}
                       {getFormattedMappedValue(contract, probStayedSame ? probBefore : probAfter)}
                     </span>
                     {!probStayedSame && !isPseudoNumeric && (
                       <>
                         <span className={clsx('ml-1', 'text-ink-600')}>
-                          {outcome !== 'NO' || showsSideProb ? '↑' : '↓'}
-                          {getFormattedMappedValue(contract, Math.abs(probAfter - probBefore))}
                           {floatingEqual(probAfter, maxProb)
                             ? ' (max)'
                             : floatingEqual(probAfter, minProb)
-                              ? ' (max)'
+                              ? ' (min)'
                               : ''}
                         </span>
 
                         <button
+                          aria-label="Limit price movement to ten percentage points"
+                          aria-pressed={slippageProtection}
                           onClick={() => {
                             toast.success(
                               `Slippage protection ${!slippageProtection ? 'enabled' : 'disabled'}!`
@@ -924,9 +946,18 @@ export const BuyPanelBody = (
                     )}
                   </Row>
                 </Row>
-                <Row className="min-w-[128px] items-baseline justify-between sm:justify-start">
+                <Row className="min-w-0 flex-wrap items-baseline justify-between">
                   <div className="text-ink-600 mr-2 min-w-[120px] flex-nowrap whitespace-nowrap">
-                    {isPseudoNumeric || isStonk ? 'Shares' : <>To win</>}
+                    {isPseudoNumeric || isStonk
+                      ? 'Shares'
+                      : partialFill
+                        ? 'If fully filled'
+                        : 'Payout if right'}
+                    <InfoTip title="Shares and payout" className="-my-1">
+                      {isStonk || isPseudoNumeric
+                        ? 'Your bet buys shares. Their value changes as the market moves. Selling closes part or all of your position.'
+                        : 'Each winning share pays Ṁ1. If you spend Ṁ10 for 16 shares and win, you receive Ṁ16 in total. Your profit is Ṁ6. If you lose, the shares pay nothing.'}
+                    </InfoTip>
                   </div>
                   <Row className="items-baseline">
                     <span className="mr-1 whitespace-nowrap text-lg">
@@ -974,11 +1005,26 @@ export const BuyPanelBody = (
                         </>
                       )}
                     </span>
-                    <span className="text-green-500 ">
-                      {isStonk || isPseudoNumeric ? '' : ' +' + currentReturnPercent}
-                    </span>
                   </Row>
                 </Row>
+                {!isStonk && !isPseudoNumeric && !!betAmount && !calculationError && (
+                  <div className="text-ink-700 bg-canvas-50 rounded-lg px-3 py-2 text-sm">
+                    {partialFill && (
+                      <p>
+                        Estimated immediate fill {formatMoney(estimatedCost)} of{' '}
+                        {formatMoney(betAmount)}. The remainder expires after one second.
+                      </p>
+                    )}
+                    <p>
+                      Estimated profit if right{' '}
+                      {formatMoney(
+                        partialFill ? estimatedPayout - estimatedCost : currentPayout - betAmount
+                      )}
+                      . If wrong, lose {formatMoney(partialFill ? estimatedCost : betAmount)}.
+                    </p>
+                    <p className="text-ink-600">Payout includes your stake.</p>
+                  </div>
+                )}
               </Col>
             </Row>
           </>
@@ -1013,7 +1059,15 @@ export const BuyPanelBody = (
                   warning={warning}
                   userOptedOutOfWarning={user.optOutBetWarnings}
                   onSubmit={submitBet}
-                  ButtonClassName={clsx('flex-grow')}
+                  ButtonClassName={clsx(
+                    'flex-grow',
+                    compact &&
+                      !warning &&
+                      !betDisabled &&
+                      (outcome === 'NO'
+                        ? '!bg-scarlet-700 dark:!text-scarlet-50'
+                        : '!bg-teal-700 dark:!text-teal-50')
+                  )}
                   actionLabelClassName={'line-clamp-1'}
                   isSubmitting={isSubmitting}
                   disabled={betDisabled}
@@ -1042,10 +1096,9 @@ export const BuyPanelBody = (
                       </span>
                     ) : (
                       <span>
-                        Buy{' '}
+                        Bet <MoneyDisplay amount={betAmount ?? 0} /> on{' '}
                         {binaryMCOutcomeLabel ??
-                          formatOutcomeLabel(contract, outcome, pseudonymName)}{' '}
-                        to win <MoneyDisplay amount={currentPayout} />
+                          formatOutcomeLabel(contract, outcome, pseudonymName)}
                       </span>
                     )
                   }

@@ -20,7 +20,7 @@ import { Avatar } from 'web/components/widgets/avatar'
 import { UserLink } from 'web/components/widgets/user-link'
 import Link from 'next/link'
 import { TRADE_TERM } from 'common/envs/constants'
-import { InfoTooltip } from 'web/components/widgets/info-tooltip'
+import { InfoTip } from 'web/components/widgets/info-tip'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 
 export const getServerSideProps = withServerApi(async (ctx, api) => {
@@ -99,9 +99,9 @@ function UserCalibrationContent({ user }: { user: User }) {
           <Avatar avatarUrl={user.avatarUrl} username={user.username} size="lg" noLink />
         </Link>
         <Col>
-          <Row className="items-center gap-2">
+          <Row className="flex-wrap items-center gap-2">
             <UserLink user={user} className="text-2xl font-bold" />
-            <span className="text-ink-500 text-lg">Trading Analytics</span>
+            <h1 className="text-ink-900 text-xl font-bold">Trading performance</h1>
           </Row>
           <span className="text-ink-500 text-sm">
             Calibration, performance metrics, and profit breakdown
@@ -124,8 +124,12 @@ function UserCalibrationContent({ user }: { user: User }) {
         />
         <StatCard
           label="Win Rate"
-          value={`${data.performanceStats.winRate.toFixed(1)}%`}
-          tooltip="Percentage of resolved markets with positive profit (all-time)"
+          value={
+            data.performanceStats.resolvedMarkets
+              ? `${data.performanceStats.winRate.toFixed(1)}%`
+              : 'No results yet'
+          }
+          tooltip={`How often trades in a market ended in profit. Only resolved markets count. This includes ${formatWithCommas(data.performanceStats.resolvedMarkets)} resolved markets so far.`}
         />
         <StatCard
           label="Markets Traded"
@@ -151,12 +155,12 @@ function UserCalibrationContent({ user }: { user: User }) {
                 ? 'scarlet'
                 : undefined
           }
-          tooltip="Risk-adjusted return over last year: (annualized return − 5%) / volatility"
+          tooltip="Return above a 5% annual benchmark divided by volatility. A higher number means more return for the same swings in value. Uses the last year."
         />
         <StatCard
           label="Volatility"
           value={`${data.performanceStats.volatility.toFixed(1)}%`}
-          tooltip="Annualized volatility of daily returns (last year)"
+          tooltip="How much daily returns varied over the last year, expressed as an annual rate. Higher means larger swings."
         />
         <StatCard
           label="Max Drawdown"
@@ -168,16 +172,28 @@ function UserCalibrationContent({ user }: { user: User }) {
                 ? 'teal'
                 : undefined
           }
-          tooltip="Largest profit drop from peak, as % of portfolio (last year)"
+          tooltip="The largest decline from a previous high during the last year, as a percentage of the portfolio."
         />
       </div>
 
       {/* Calibration Chart */}
       <Card className="overflow-hidden">
         <div className="border-ink-200 border-b bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-pink-500/10 p-5 dark:from-indigo-500/5 dark:via-purple-500/5 dark:to-pink-500/5">
-          <h2 className="text-ink-900 text-xl font-bold">Calibration Chart</h2>
+          <div className="flex flex-wrap items-center gap-1">
+            <h2 className="text-ink-900 text-xl font-bold">Calibration</h2>
+            <InfoTip title="Calibration">
+              If predictions are well calibrated, events given a 70% chance happen about 7 times out
+              of 10. The closer the points are to the diagonal, the better the match.
+            </InfoTip>
+            <Link
+              href="/calibration"
+              className="text-primary-700 ml-auto font-semibold hover:underline"
+            >
+              Club calibration
+            </Link>
+          </div>
           <p className="text-ink-500 mt-1 text-sm">
-            When you {TRADE_TERM} YES at X%, how often does the market resolve YES?
+            How often did each outcome happen compared with its chance at the time of the bet?
           </p>
         </div>
         <div className="p-6">
@@ -307,7 +323,7 @@ function StatCard({
     <Card className="p-4">
       <Row className="items-center gap-1">
         <span className="text-ink-500 text-sm">{label}</span>
-        {tooltip && <InfoTooltip text={tooltip} />}
+        {tooltip && <InfoTip title={label}>{tooltip}</InfoTip>}
       </Row>
       <span
         className={clsx(

@@ -271,7 +271,7 @@ export const getAnswerProbAtEveryBetTime = (
   return pointsByAns
 }
 
-export const shouldHideGraph = (contract: Contract) => {
+const shouldHideGraph = (contract: Contract) => {
   if (!isMultiCpmm(contract)) return false
   if (
     contract.outcomeType == 'NUMBER' ||

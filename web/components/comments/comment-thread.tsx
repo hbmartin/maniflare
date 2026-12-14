@@ -12,7 +12,7 @@ import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { FeedComment, ParentFeedComment, ReplyToUserInfo } from './comment'
 import { roundThreadColor } from 'web/components/comments/comment-thread-style'
-import { ContractCommentInput } from './comment-input'
+import { ContractCommentInput } from '../contract/market-editors'
 
 export function FeedCommentThread(props: {
   playContract: Contract
