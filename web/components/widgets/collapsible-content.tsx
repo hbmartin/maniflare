@@ -1,3 +1,4 @@
+import clsx from 'clsx'
 import { JSONContent } from '@tiptap/react'
 import { RefObject, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -17,6 +18,8 @@ export function CollapsibleContent(props: {
   mediaSize: 'sm' | 'md' | 'lg'
   collapseLines?: number
   showMorePlacement?: 'top' | 'bottom'
+  // The colour the collapsed text fades into: the background behind it.
+  fadeClassName?: string
 }) {
   const {
     content,
@@ -25,6 +28,7 @@ export function CollapsibleContent(props: {
     defaultCollapse,
     hideCollapse,
     showMorePlacement = 'top',
+    fadeClassName = 'from-canvas-0 via-canvas-0',
   } = props
   const [tall, setTall] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
@@ -58,6 +62,7 @@ export function CollapsibleContent(props: {
         stateKey={stateKey}
         defaultCollapse={defaultCollapse}
         showMorePlacement={showMorePlacement}
+        fadeClassName={fadeClassName}
       />
     )
   }
@@ -74,10 +79,19 @@ function ActuallyCollapsibleContent(props: {
   contentRef: RefObject<HTMLDivElement | null>
   stateKey: string
   showMorePlacement: 'top' | 'bottom'
+  fadeClassName: string
   mediaSize: 'sm' | 'md' | 'lg'
   defaultCollapse?: boolean
 }) {
-  const { content, contentRef, mediaSize, stateKey, defaultCollapse, showMorePlacement } = props
+  const {
+    content,
+    contentRef,
+    mediaSize,
+    stateKey,
+    defaultCollapse,
+    showMorePlacement,
+    fadeClassName,
+  } = props
   const [isCollapsed, setCollapsed] = usePersistentLocalState<boolean>(
     defaultCollapse ?? false,
     stateKey
@@ -104,7 +118,12 @@ function ActuallyCollapsibleContent(props: {
           <Content size={mediaSize} content={content} />
         </div>
         {isCollapsed && (
-          <Col className="from-canvas-0 via-canvas-0 absolute bottom-0 left-0 right-0 h-12 justify-end bg-linear-to-t via-20% to-transparent" />
+          <Col
+            className={clsx(
+              'absolute bottom-0 left-0 right-0 h-12 justify-end bg-linear-to-t via-20% to-transparent',
+              fadeClassName
+            )}
+          />
         )}
       </div>
       {isCollapsed && showMorePlacement === 'bottom' && (
