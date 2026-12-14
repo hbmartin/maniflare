@@ -260,6 +260,30 @@ it('keeps a binding identity through unrelated scopes and title-only edits', () 
   }
 })
 
+it('keeps a binding identity when helper suites are added or reordered', () => {
+  const alias = 'const describeSqlite = sqliteAvailable ? describe : describe.skip\n'
+  const suite = (title) =>
+    `describeSqlite('${title}', () => { const skip = process.env.CI; test('${title} a', { skip, ...shared }, () => {}) })`
+  const plain = "describeSqlite('plain', () => { test('b', () => {}) })"
+  const before = `${alias}${suite('first')}\n${suite('second')}`
+  for (const after of [
+    // A new helper suite ahead of these.
+    `${alias}${plain}\n${suite('first')}\n${suite('second')}`,
+    // The two helper suites swapped.
+    `${alias}${suite('second')}\n${suite('first')}`,
+    // A title-only rename of one of them.
+    `${alias}${suite('first')}\n${suite('second').replace("'second'", "'renamed'")}`,
+  ])
+    expect(policyViolations('suite.test.ts', before, after)).toEqual([])
+  expect(
+    policyViolations(
+      'suite.test.ts',
+      before,
+      `${alias}${plain}\n${suite('second')}\n${suite('first').replace('process.env.CI', 'true')}`
+    )
+  ).toEqual(['New test modifier: skip first a (skip, ...shared)'])
+})
+
 it('matches renamed callbacks only when their bodies are unambiguous', () => {
   const suite = (title) =>
     `describe('${title}', () => { const skip = process.env.CI; test('a', { skip, ...shared }, () => {}) })`
