@@ -480,6 +480,8 @@ In tests, `testDatabase()` from `shared/test/d1` gives a real D1 schema on node:
 
 ### Misc coding tips
 
+Web is on Tailwind 4 (`web/styles/globals.css` keeps `tailwind.config.js` through `@config`). A class Tailwind doesn't generate passes typecheck, lint and the build, so `web/.eslintrc.tailwind.js` flags the kinds that have reached this code: Tailwind 3 classes v4 removed (`ring-opacity-5`, `flex-shrink-0`; use `ring-ink-1000/5`, `shrink-0`) and `aria-*:` variants Tailwind doesn't have (define them with `@custom-variant`, as `aria-invalid` is).
+
 We have many useful hooks that should be reused rather than rewriting them again. For example, to get the live global bets, you should use
 
 ```ts

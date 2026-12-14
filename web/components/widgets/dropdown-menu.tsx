@@ -74,7 +74,7 @@ export default function DropdownMenu(props: {
             <MenuItems
               anchor={anchor ?? { to: 'bottom', gap: 8, padding: 4 }}
               className={clsx(
-                'bg-canvas-0 ring-ink-1000 absolute z-30 rounded-md py-1 shadow-lg ring-1 ring-opacity-5 focus:outline-hidden',
+                'bg-canvas-0 ring-ink-1000/5 absolute z-30 rounded-md py-1 shadow-lg ring-1 focus:outline-hidden',
                 menuWidth ?? 'w-34',
                 menuItemsClass
               )}

@@ -53,7 +53,7 @@ export function CustomizeableDropdown(props: {
             <PopoverPanel
               anchor={anchor ?? 'bottom'}
               className={clsx(
-                'bg-canvas-0 ring-ink-1000 absolute z-30 rounded-md shadow-lg ring-1 ring-opacity-5 focus:outline-hidden',
+                'bg-canvas-0 ring-ink-1000/5 absolute z-30 rounded-md shadow-lg ring-1 focus:outline-hidden',
                 menuWidth ?? 'w-36',
                 popoverClassName
               )}
