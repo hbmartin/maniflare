@@ -40,14 +40,16 @@ export const markNotificationsSeen: APIHandler<'mark-notifications-seen'> = asyn
   if (notificationIds.length === 0) return { success: true }
 
   const pg = createSupabaseDirectClient()
-  await pg.none(
+  const changedIds = await pg.map(
     `update user_notifications set data = json_set(data, '$.isSeen', json('true'))
     where notification_id in ($1:list) and user_id = $2
-    and coalesce(data ->> 'isSeen', 0) = 0`,
-    [notificationIds, auth.uid]
+    and coalesce(data ->> 'isSeen', 0) = 0
+    returning notification_id`,
+    [notificationIds, auth.uid],
+    (row: { notification_id: string }) => row.notification_id
   )
 
-  broadcastNotificationsSeen(auth.uid, notificationIds)
+  if (changedIds.length) broadcastNotificationsSeen(auth.uid, changedIds)
 
   return { success: true }
 }

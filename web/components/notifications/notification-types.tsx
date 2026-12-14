@@ -59,6 +59,7 @@ import {
 } from './notification-helpers'
 import { useInstance } from 'web/lib/instance'
 import { MultipleAvatarIcons } from 'web/components/notifications/multiple-avatar-icons'
+import { unseenNotificationIds } from './mark-notification-seen'
 
 const ReviewPanel = dynamic(() => import('../reviews/stars').then((m) => m.ReviewPanel), {
   loading: () => <span role="status">Loading…</span>,
@@ -68,71 +69,36 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
   const { notification, isChildOfGroup } = props
   const { sourceType, reason, sourceUpdateType } = notification
 
-  const [selected, setHighlighted] = useState(true)
-  const highlighted = selected && !notification.isSeen
+  const highlighted = unseenNotificationIds(notification).length > 0
   if (reason === 'unique_bettors_on_your_contract' && sourceType === 'bonus') {
     return (
       <UniqueBettorBonusIncomeNotification
         notification={notification}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
         isChildOfGroup={isChildOfGroup}
       />
     )
   } else if (reason === 'unique_bettors_on_your_contract') {
-    return (
-      <UniqueBettorNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
+    return <UniqueBettorNotification notification={notification} highlighted={highlighted} />
   } else if (sourceType === 'quest_reward') {
-    return (
-      <QuestIncomeNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
+    return <QuestIncomeNotification notification={notification} highlighted={highlighted} />
   } else if (sourceType === 'betting_streak_expiring') {
     return (
-      <BettingStreakExpiringNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
+      <BettingStreakExpiringNotification notification={notification} highlighted={highlighted} />
     )
   } else if (sourceType === 'betting_streak_freeze_used') {
     return (
-      <BettingStreakFreezeUsedNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
+      <BettingStreakFreezeUsedNotification notification={notification} highlighted={highlighted} />
     )
   } else if (reason === 'loan_income') {
-    return (
-      <LoanIncomeNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
+    return <LoanIncomeNotification notification={notification} highlighted={highlighted} />
   } else if (reason === 'mana_payment_received') {
-    return (
-      <ManaPaymentReceivedNotification
-        notification={notification}
-        highlighted={highlighted}
-        setHighlighted={setHighlighted}
-      />
-    )
+    return <ManaPaymentReceivedNotification notification={notification} highlighted={highlighted} />
   } else if (reason === 'bounty_added') {
     return (
       <BountyAddedNotification
         notification={notification}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
         isChildOfGroup={isChildOfGroup}
       />
     )
@@ -141,7 +107,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
       <BountyCanceledNotification
         notification={notification}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
         isChildOfGroup={isChildOfGroup}
       />
     )
@@ -151,7 +116,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (reason === 'limit_order_cancelled' && sourceUpdateType === 'updated') {
@@ -160,7 +124,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (reason === 'limit_order_cancelled' && sourceUpdateType === 'expired') {
@@ -169,7 +132,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (reason === 'contract_from_followed_user') {
@@ -178,7 +140,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (sourceType === 'comment') {
@@ -187,7 +148,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (reason === 'tagged_user') {
@@ -196,7 +156,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (sourceType === 'bet_reply') {
@@ -205,7 +164,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (reason === 'bounty_awarded') {
@@ -213,7 +171,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
       <BountyAwardedNotification
         notification={notification}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
         isChildOfGroup={isChildOfGroup}
       />
     )
@@ -222,7 +179,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
       <VotedNotification
         notification={notification}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
         isChildOfGroup={isChildOfGroup}
       />
     )
@@ -231,7 +187,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
       <PollClosedNotification
         notification={notification}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
         isChildOfGroup={isChildOfGroup}
       />
     )
@@ -243,7 +198,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         highlighted={highlighted}
         notification={notification}
         isChildOfGroup={isChildOfGroup}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (sourceType === 'contract' && sourceUpdateType === 'closed') {
@@ -252,7 +206,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (sourceType === 'answer') {
@@ -261,7 +214,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (reason === 'on_new_follow') {
@@ -270,7 +222,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (reason === 'market_follows') {
@@ -279,7 +230,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (reason === 'league_changed') {
@@ -288,7 +238,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (reason === 'subsidized_your_market') {
@@ -297,7 +246,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (reason === 'liquidity_returned') {
@@ -306,7 +254,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (ReactionNotificationTypes.includes(sourceType)) {
@@ -315,7 +262,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (sourceType === 'follow_suggestion') {
@@ -323,7 +269,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
       <FollowSuggestionNotification
         notification={notification}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
         isChildOfGroup={isChildOfGroup}
       />
     )
@@ -332,7 +277,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
       <ReviewNotification
         notification={notification}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
         isChildOfGroup={isChildOfGroup}
       />
     )
@@ -341,7 +285,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
       <ReviewUpdatedNotification
         notification={notification}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
         isChildOfGroup={isChildOfGroup}
       />
     )
@@ -351,7 +294,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (reason === 'invitee_joined') {
@@ -360,7 +302,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (reason === 'invitation_nominated') {
@@ -369,7 +310,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   } else if (reason === 'market_movements') {
@@ -378,7 +318,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
       />
     )
   }
@@ -386,7 +325,6 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
     <NotificationFrame
       notification={notification}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       isChildOfGroup={isChildOfGroup}
       icon={<></>}
     >
@@ -400,10 +338,9 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
 function LimitOrderCancelledNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const { sourceText, data, sourceContractTitle } = notification
   const {
     creatorOutcome,
@@ -453,7 +390,6 @@ function LimitOrderCancelledNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={<AvatarNotificationIcon notification={notification} symbol={'🚫'} />}
       link={getSourceUrl(notification)}
     >
@@ -500,10 +436,9 @@ function formatDuration(milliseconds: number): string {
 function LimitOrderExpiredNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const { sourceText, data, sourceContractTitle, sourceContractId } = notification
   const {
     creatorOutcome,
@@ -600,7 +535,6 @@ function LimitOrderExpiredNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={
         <AvatarNotificationIcon
           notification={
@@ -643,10 +577,9 @@ function LimitOrderExpiredNotification(props: {
 function BetFillNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const { sourceText, data, sourceContractTitle } = notification
   const {
     creatorOutcome,
@@ -704,7 +637,6 @@ function BetFillNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={
         <AvatarNotificationIcon
           notification={notification}
@@ -729,10 +661,9 @@ function BetFillNotification(props: {
 function MarketResolvedNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const {
     sourceText,
     data,
@@ -837,7 +768,6 @@ function MarketResolvedNotification(props: {
         notification={notification}
         isChildOfGroup={isChildOfGroup}
         highlighted={highlighted}
-        setHighlighted={setHighlighted}
         subtitle={
           <>
             {!resolvedByAdmin &&
@@ -906,7 +836,6 @@ function MarketResolvedNotification(props: {
           notification={notification}
           isChildOfGroup={isChildOfGroup}
           highlighted={highlighted}
-          setHighlighted={setHighlighted}
           icon={
             <>
               <div
@@ -938,17 +867,15 @@ function MarketResolvedNotification(props: {
 function MarketClosedNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const { sourceContractTitle } = notification
   return (
     <NotificationFrame
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={
         <NotificationIcon
           symbol={'❗'}
@@ -979,17 +906,15 @@ function MarketClosedNotification(props: {
 function NewMarketNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const { sourceContractTitle, sourceId, sourceUserName, sourceUserUsername } = notification
   return (
     <NotificationFrame
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={<AvatarNotificationIcon notification={notification} symbol={'🌟'} />}
       link={getSourceUrl(notification)}
     >
@@ -1010,10 +935,9 @@ function NewMarketNotification(props: {
 function CommentNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const {
     sourceId,
     sourceUserName,
@@ -1046,7 +970,6 @@ function CommentNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={<AvatarNotificationIcon notification={notification} symbol={'💬'} />}
       subtitle={
         <div>
@@ -1081,10 +1004,9 @@ function CommentNotification(props: {
 function BetReplyNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const { sourceId, sourceUserName, sourceUserUsername, sourceContractTitle } = notification
   const { betOutcome, betAmount, commentText } = notification.data as BetReplyNotificationData
 
@@ -1093,7 +1015,6 @@ function BetReplyNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={<AvatarNotificationIcon notification={notification} symbol={'💬'} />}
       subtitle={commentText}
       link={getSourceUrl(notification)}
@@ -1122,10 +1043,9 @@ function BetReplyNotification(props: {
 function AnswerNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const { sourceId, sourceUserName, sourceUserUsername, sourceText, sourceContractTitle } =
     notification
   return (
@@ -1133,7 +1053,6 @@ function AnswerNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={<AvatarNotificationIcon notification={notification} symbol={'🙋'} />}
       subtitle={<div className="line-clamp-2">{sourceText}</div>}
       link={getSourceUrl(notification)}
@@ -1158,10 +1077,9 @@ function AnswerNotification(props: {
 function TaggedUserNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const { sourceId, sourceUserName, sourceUserUsername, sourceTitle } = notification
 
   return (
@@ -1169,7 +1087,6 @@ function TaggedUserNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={<AvatarNotificationIcon notification={notification} symbol={'🏷️'} />}
       link={getSourceUrl(notification)}
     >
@@ -1193,10 +1110,9 @@ function TaggedUserNotification(props: {
 function UserLikeNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, highlighted, setHighlighted, isChildOfGroup } = props
+  const { notification, highlighted, isChildOfGroup } = props
   const [open, setOpen] = useState(false)
   const { sourceUserName, sourceType, sourceText } = notification
   const relatedNotifications: Notification[] = notification.data?.relatedNotifications ?? [
@@ -1212,7 +1128,6 @@ function UserLikeNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={<MultipleAvatarIcons notification={notification} symbol={'💖'} setOpen={setOpen} />}
       link={getSourceUrl(notification)}
       subtitle={sourceType === 'comment_like' ? <Linkify text={sourceText} /> : <></>}
@@ -1233,17 +1148,15 @@ function UserLikeNotification(props: {
 function FollowNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const { sourceId, sourceUserName, sourceUserUsername } = notification
   return (
     <NotificationFrame
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={
         <AvatarNotificationIcon
           notification={notification}
@@ -1271,17 +1184,15 @@ function FollowNotification(props: {
 function InviteeJoinedNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const { sourceId, sourceUserName, sourceUserUsername } = notification
   return (
     <NotificationFrame
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={
         <AvatarNotificationIcon
           notification={notification}
@@ -1310,17 +1221,15 @@ function InviteeJoinedNotification(props: {
 function NominationNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const { data, sourceUserName, sourceUserUsername, sourceText } = notification
   return (
     <NotificationFrame
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={
         <AvatarNotificationIcon
           notification={notification}
@@ -1348,10 +1257,9 @@ function NominationNotification(props: {
 function FollowsOnYourMarketNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const { sourceId, sourceUserName, sourceUserUsername } = notification
 
   return (
@@ -1359,7 +1267,6 @@ function FollowsOnYourMarketNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={
         <AvatarNotificationIcon
           notification={notification}
@@ -1387,10 +1294,9 @@ function FollowsOnYourMarketNotification(props: {
 function LiquidityNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const { sourceId, sourceUserName, sourceUserUsername, sourceText, sourceContractTitle } =
     notification
   return (
@@ -1398,7 +1304,6 @@ function LiquidityNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={<AvatarNotificationIcon notification={notification} symbol={'💧'} />}
       link={getSourceUrl(notification)}
     >
@@ -1422,10 +1327,9 @@ function LiquidityNotification(props: {
 function LiquidityReturnedNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const { sourceId, sourceUserName, sourceUserUsername, sourceText, sourceContractTitle } =
     notification
   return (
@@ -1433,7 +1337,6 @@ function LiquidityReturnedNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={<AvatarNotificationIcon notification={notification} symbol={'💧'} />}
       link={getSourceUrl(notification)}
     >
@@ -1460,17 +1363,15 @@ function LiquidityReturnedNotification(props: {
 function FollowSuggestionNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const { sourceId, sourceUserName, sourceUserUsername } = notification
   return (
     <NotificationFrame
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={
         <AvatarNotificationIcon
           notification={notification}
@@ -1501,16 +1402,14 @@ function FollowSuggestionNotification(props: {
 function BountyAwardedNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, highlighted, setHighlighted, isChildOfGroup } = props
+  const { notification, highlighted, isChildOfGroup } = props
   return (
     <NotificationFrame
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       link={getSourceUrl(notification)}
       icon={<AvatarNotificationIcon notification={notification} symbol={'💰'} />}
     >
@@ -1542,16 +1441,14 @@ function BountyAwardedNotification(props: {
 function BountyAddedNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, highlighted, setHighlighted, isChildOfGroup } = props
+  const { notification, highlighted, isChildOfGroup } = props
   return (
     <NotificationFrame
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       link={getSourceUrl(notification)}
       icon={<AvatarNotificationIcon notification={notification} symbol={'💰'} />}
     >
@@ -1582,16 +1479,14 @@ function BountyAddedNotification(props: {
 function BountyCanceledNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, highlighted, setHighlighted, isChildOfGroup } = props
+  const { notification, highlighted, isChildOfGroup } = props
   return (
     <NotificationFrame
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       link={getSourceUrl(notification)}
       icon={<AvatarNotificationIcon notification={notification} symbol={'❌'} />}
       subtitle={`with ${notification.sourceText} bounty left unpaid`}
@@ -1617,16 +1512,14 @@ function BountyCanceledNotification(props: {
 function VotedNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, highlighted, setHighlighted, isChildOfGroup } = props
+  const { notification, highlighted, isChildOfGroup } = props
   return (
     <NotificationFrame
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       link={getSourceUrl(notification)}
       icon={<AvatarNotificationIcon notification={notification} symbol={'🗳️'} />}
     >
@@ -1651,17 +1544,15 @@ function VotedNotification(props: {
 function ReviewNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, highlighted, setHighlighted, isChildOfGroup } = props
+  const { notification, highlighted, isChildOfGroup } = props
   const { rating, review } = notification.data as ReviewNotificationData
   return (
     <NotificationFrame
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       link={getSourceUrl(notification)}
       icon={<AvatarNotificationIcon notification={notification} symbol={'⭐️'} />}
       subtitle={review}
@@ -1697,16 +1588,14 @@ function ReviewNotification(props: {
 function PollClosedNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, highlighted, setHighlighted, isChildOfGroup } = props
+  const { notification, highlighted, isChildOfGroup } = props
   return (
     <NotificationFrame
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       link={getSourceUrl(notification)}
       icon={
         <NotificationIcon
@@ -1747,10 +1636,9 @@ function PollClosedNotification(props: {
 function AirdropNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, highlighted, setHighlighted, isChildOfGroup } = props
+  const { notification, highlighted, isChildOfGroup } = props
   const { amount } = notification.data as AirdropData
   const { name } = useInstance()
 
@@ -1759,7 +1647,6 @@ function AirdropNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={<GiftIcon className="text-primary-500 h-8 w-8" />}
       subtitle={<></>}
     >
@@ -1773,10 +1660,9 @@ function AirdropNotification(props: {
 function MarketMovementNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, isChildOfGroup, highlighted, setHighlighted } = props
+  const { notification, isChildOfGroup, highlighted } = props
   const { sourceContractTitle, data } = notification
 
   const startProb = data?.val_start ?? 0
@@ -1831,7 +1717,6 @@ function MarketMovementNotification(props: {
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       icon={
         <div className="flex h-full w-full items-center justify-center">
           <TrendIcon className={`${iconColor} h-6 w-6`} />
@@ -1847,17 +1732,15 @@ function MarketMovementNotification(props: {
 function ReviewUpdatedNotification(props: {
   notification: Notification
   highlighted: boolean
-  setHighlighted: (highlighted: boolean) => void
   isChildOfGroup?: boolean
 }) {
-  const { notification, highlighted, setHighlighted, isChildOfGroup } = props
+  const { notification, highlighted, isChildOfGroup } = props
   const { rating, review } = notification.data as ReviewNotificationData
   return (
     <NotificationFrame
       notification={notification}
       isChildOfGroup={isChildOfGroup}
       highlighted={highlighted}
-      setHighlighted={setHighlighted}
       link={getSourceUrl(notification)}
       icon={<AvatarNotificationIcon notification={notification} symbol={'✏️'} />}
       subtitle={review}
