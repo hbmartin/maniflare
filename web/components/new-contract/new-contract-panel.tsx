@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { compareTwoStrings } from 'string-similarity'
 
+import { clearAPIGetterCache } from 'client-common/hooks/use-api-getter'
 import { useEvent } from 'client-common/hooks/use-event'
 import { Contract, CreateableOutcomeType, MAX_DESCRIPTION_LENGTH } from 'common/contract'
 import { MarketDraft } from 'common/drafts'
@@ -20,7 +21,7 @@ import {
   removePersistentLocalState,
   usePersistentLocalState,
 } from 'web/hooks/use-persistent-local-state'
-import { api, searchContracts } from 'web/lib/api/api'
+import { api, APIError, searchContracts } from 'web/lib/api/api'
 import { celebrate } from 'web/lib/celebrate'
 import { track } from 'web/lib/service/analytics'
 import { validateContractForm, ValidationErrors } from 'web/lib/validation/contract-validation'
@@ -80,13 +81,20 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     data: drafts,
     refresh: loadDrafts,
     error: loadDraftsError,
+    setData: setDrafts,
   } = useAPIGetter(
     'get-market-drafts',
     {},
     undefined,
     'market-drafts-' + creator.id,
-    showDraftsModal || !!draftId
+    showDraftsModal
   )
+  // The getter keeps a read for the whole session, and drafts change on other
+  // devices and tabs, so the list loads afresh each time it opens.
+  const openDraftsModal = useEvent(() => {
+    clearAPIGetterCache('get-market-drafts')
+    setShowDraftsModal(true)
+  })
   const descriptionEditor = useTextEditor({
     key: 'new-contract-description',
     size: 'md',
@@ -238,21 +246,31 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
     if (!hasContents) loadDraftFromDb(draft)
     else {
       setPendingDraft(draft)
-      setShowDraftsModal(true)
+      openDraftsModal()
     }
   })
-  const consumeDraft = useEvent((id: string) => {
-    const found = drafts?.find((draft) => String(draft.id) === id)
-    if (found) openDraft(found)
-    else if (loadDraftsError) {
-      setShowDraftsModal(true)
-    } else toast.error('That draft is no longer available.')
+  const consumeDraft = useEvent((id: string, list: MarketDraft[] | undefined) => {
     setDraftId(null)
+    // The modal reads the drafts again, and offers a retry.
+    if (!list) return openDraftsModal()
+    setDrafts(list)
+    const found = list.find((draft) => String(draft.id) === id)
+    if (found) openDraft(found)
+    else toast.error('That draft is no longer available.')
   })
-  const draftsReady = !!drafts || !!loadDraftsError
+  // A link from My bets opens its draft. It reads the drafts afresh: a list
+  // kept from earlier in the session lacks any saved since.
   useEffect(() => {
-    if (draftId && draftsReady && ready && descriptionEditor) consumeDraft(draftId)
-  }, [draftId, draftsReady, ready, descriptionEditor, consumeDraft])
+    if (!draftId || !ready || !descriptionEditor) return
+    let current = true
+    api('get-market-drafts', {}).then(
+      (list) => current && consumeDraft(draftId, list),
+      () => current && consumeDraft(draftId, undefined)
+    )
+    return () => {
+      current = false
+    }
+  }, [draftId, ready, descriptionEditor, consumeDraft])
 
   const deleteDraft = async (id: number) => {
     if (deletingDraftId !== null) return
@@ -261,8 +279,12 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
       await api('delete-market-draft', { id })
       toast.success('Draft deleted')
       loadDrafts()
-    } catch {
-      toast.error('Couldn’t delete this draft. Try again.')
+    } catch (error) {
+      // Already deleted, on another device or in another tab.
+      if (error instanceof APIError && error.code === 404) {
+        toast.success('Draft deleted')
+        loadDrafts()
+      } else toast.error('Couldn’t delete this draft. Try again.')
     } finally {
       setDeletingDraftId(null)
     }
@@ -605,7 +627,7 @@ export function NewContractPanel(props: { creator: User; params?: NewQuestionPar
         <button
           className="text-primary-700 hover:bg-primary-50 inline-flex min-h-11 items-center gap-1 rounded-lg px-2 font-semibold"
           type="button"
-          onClick={() => setShowDraftsModal(true)}
+          onClick={openDraftsModal}
         >
           Drafts <ChevronDownIcon className="h-4 w-4" />
         </button>

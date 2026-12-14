@@ -299,6 +299,23 @@ test('explains a simulated bet and restores a saved multiple-choice market on a 
   await expect(choice).toBeChecked()
   await expect(answer(3)).toHaveValue('Northanger Abbey')
   await fitsViewport(page)
+  // A draft saved after the list was read opens from My bets without a reload.
+  const second = 'Which park should we picnic in?'
+  await page.getByPlaceholder("What's your question?").fill(second)
+  await page.getByRole('button', { name: 'Save draft' }).click()
+  await expect(page.getByText('Draft saved', { exact: true }).first()).toBeVisible()
+  await page.getByPlaceholder("What's your question?").fill('Unsaved question')
+  await page.getByRole('link', { name: 'My bets' }).first().click()
+  await expect(page).toHaveURL(/\/me\/bets/)
+  await page
+    .getByRole('tab', { name: /created/i })
+    .or(page.getByRole('link', { name: /created/i }))
+    .first()
+    .click()
+  await page.getByRole('link', { name: second, exact: true }).click()
+  await page.getByRole('button', { name: 'Open draft', exact: true }).click()
+  await expect(page.getByPlaceholder("What's your question?")).toHaveValue(second)
+  await expect(page.getByText('That draft is no longer available.')).toHaveCount(0)
 
   const result = await page.request.post('/api/v0/manalink', { data: { amount: 10, maxUses: 1 } })
   expect(result.ok(), await result.text()).toBe(true)
