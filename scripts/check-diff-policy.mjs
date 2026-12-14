@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 
+import { Linter } from 'eslint'
 import ts from 'typescript'
 
 import { isMain } from './is-main.mjs'
@@ -8,13 +9,17 @@ const testFile = /\.(?:test|spec)\.[cm]?[jt]sx?$/
 const scriptFile = /\.[cm]?[jt]sx?$/
 const budgetFile = 'scripts/check-bundle.mjs'
 
-function newEntries(before, after) {
+function newEntries(before, after, key = (entry) => entry) {
   const prior = new Map()
-  for (const entry of before) prior.set(entry, (prior.get(entry) ?? 0) + 1)
+  for (const entry of before) {
+    const id = key(entry)
+    prior.set(id, (prior.get(id) ?? 0) + 1)
+  }
   return after.filter((entry) => {
-    const count = prior.get(entry) ?? 0
+    const id = key(entry)
+    const count = prior.get(id)
     if (!count) return true
-    prior.set(entry, count - 1)
+    prior.set(id, count - 1)
     return false
   })
 }
@@ -56,36 +61,13 @@ function comments(source, file) {
 
 const hookRules = new Set(['no-restricted-syntax', 'hook-args'])
 
-// ESLint's config values can contain strings, arrays and objects. Only a name
-// before a top-level colon can configure a rule. ESLint also accepts the whole
-// configuration in one pair of braces, `{ "rule": 0 }`: there the top level is
-// inside them.
-function configuresHookRule(value) {
-  const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, value)
-  let depth = 0
-  let top
-  for (let token = scanner.scan(); token !== ts.SyntaxKind.EndOfFileToken; token = scanner.scan()) {
-    top ??= token === ts.SyntaxKind.OpenBraceToken ? 1 : 0
-    if (
-      token === ts.SyntaxKind.OpenBracketToken ||
-      token === ts.SyntaxKind.OpenBraceToken ||
-      token === ts.SyntaxKind.OpenParenToken
-    ) {
-      depth++
-    } else if (
-      token === ts.SyntaxKind.CloseBracketToken ||
-      token === ts.SyntaxKind.CloseBraceToken ||
-      token === ts.SyntaxKind.CloseParenToken
-    ) {
-      depth--
-    } else if (depth === top && token === ts.SyntaxKind.ColonToken) {
-      const key = /(?:"([^"]+)"|'([^']+)'|([\w@/-]+))\s*$/.exec(
-        value.slice(0, scanner.getTokenPos())
-      )
-      if (key && hookRules.has(key[1] ?? key[2] ?? key[3])) return true
-    }
-  }
-  return false
+const linter = new Linter()
+
+function configuresHookRule(comment) {
+  // Use the inline parser from the pinned ESLint version without applying rules.
+  linter.verify(comment, {}, { allowInlineConfig: false })
+  const { configs } = linter.getSourceCode().applyInlineConfig()
+  return configs.some(({ config }) => Object.keys(config.rules).some((rule) => hookRules.has(rule)))
 }
 
 function suppressedHookChecks(source, file) {
@@ -98,7 +80,7 @@ function suppressedHookChecks(source, file) {
     if (!match) continue
     const [, name, value = ''] = match
     if (name === 'eslint') {
-      if (block && configuresHookRule(value)) directives.push(directive)
+      if (block && configuresHookRule(text)) directives.push(directive)
       continue
     }
     if (
@@ -117,50 +99,106 @@ function suppressedHookChecks(source, file) {
 }
 
 // Vitest and Playwright declarative modifiers and the corresponding Vitest options.
-const testModifiers = new Set(['skip', 'only', 'skipIf', 'runIf', 'todo', 'fixme', 'fail', 'fails'])
+const runtimeModifiers = new Set(['skip', 'fixme', 'fail'])
+const conditionalModifiers = new Set(['skipIf', 'runIf'])
+const testModifiers = new Set([
+  ...runtimeModifiers,
+  ...conditionalModifiers,
+  'only',
+  'todo',
+  'fails',
+])
 const testOptions = new Set(['skip', 'only', 'todo', 'fails'])
+const suiteNames = new Set(['describe', 'suite'])
+const callback = (node) =>
+  node &&
+  (ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isFunctionDeclaration(node))
+
+function literalName(node) {
+  return node &&
+    (ts.isIdentifier(node) || ts.isStringLiteralLike(node) || ts.isNumericLiteral(node))
+    ? node.text
+    : undefined
+}
 
 function propertyName(node) {
   if (ts.isPropertyAccessExpression(node)) return node.name.text
-  if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression))
-    return node.argumentExpression.text
+  if (ts.isElementAccessExpression(node)) {
+    const key = node.argumentExpression && ts.skipOuterExpressions(node.argumentExpression)
+    if (key && ts.isStringLiteralLike(key)) return key.text
+  }
 }
 
 function alteredTests(source, file) {
-  const names = new Set(['describe', 'it', 'test', 'suite'])
   const tree = syntax(source, file)
-  visit(tree, (node) => {
-    if (ts.isImportSpecifier(node) && names.has(node.propertyName?.text)) {
-      names.add(node.name.text)
-    }
-  })
+  const options = { noLib: true, noResolve: true, types: [] }
+  const host = ts.createCompilerHost(options)
+  host.getSourceFile = (name) => (name === file ? tree : undefined)
+  const checker = ts.createProgram([file], options, host).getTypeChecker()
 
-  // The outer call supplies the title, while a conditional may be called
-  // earlier in the chain, before a parameterized test is declared.
+  function localValue(value) {
+    const seen = new Set()
+    while (value) {
+      const node = ts.skipOuterExpressions(value)
+      if (!ts.isIdentifier(node)) return node
+      const declaration = checker.getSymbolAtLocation(node)?.valueDeclaration
+      if (!declaration || seen.has(declaration)) return node
+      if (ts.isFunctionDeclaration(declaration)) return declaration
+      if (
+        !ts.isVariableDeclaration(declaration) ||
+        !(declaration.parent.flags & ts.NodeFlags.Const)
+      )
+        return node
+      seen.add(declaration)
+      value = declaration.initializer
+    }
+  }
+
+  function testBinding(node) {
+    const declaration = checker.getSymbolAtLocation(node)?.declarations?.[0]
+    if (!declaration || !ts.isImportSpecifier(declaration)) return { name: node.text }
+    const source = declaration.parent.parent.parent.moduleSpecifier.text
+    return { name: (declaration.propertyName ?? declaration.name).text, source }
+  }
+
+  // The outer call supplies the title, while a condition may be earlier in the chain.
   function modifiers(expression, entries) {
-    if (ts.isCallExpression(expression)) {
-      const name = propertyName(expression.expression)
-      if (name === 'skipIf' || name === 'runIf') {
-        entries.set(name, expression.arguments[0])
-        return modifiers(expression.expression.expression, entries)
-      }
-      return modifiers(expression.expression, entries)
+    const node = ts.skipOuterExpressions(expression)
+    if (ts.isCallExpression(node)) {
+      const name = propertyName(node.expression)
+      if (conditionalModifiers.has(name)) entries.set(name, node.arguments[0])
+      return modifiers(node.expression, entries)
     }
-    if (ts.isTaggedTemplateExpression(expression)) return modifiers(expression.tag, entries)
-    if (ts.isPropertyAccessExpression(expression) || ts.isElementAccessExpression(expression)) {
-      const name = propertyName(expression)
+    if (ts.isTaggedTemplateExpression(node)) return modifiers(node.tag, entries)
+    if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+      const name = propertyName(node)
       if (testModifiers.has(name) && !entries.has(name)) entries.set(name, undefined)
-      return modifiers(expression.expression, entries)
+      const root = modifiers(node.expression, entries)
+      if (root && suiteNames.has(name)) return { ...root, suite: true }
+      return root
     }
-    return ts.isIdentifier(expression) && names.has(expression.text)
+    if (!ts.isIdentifier(node)) return undefined
+    const binding = testBinding(node)
+    const suite = suiteNames.has(binding.name)
+    if (suite || binding.name === 'test' || binding.name === 'it') return { ...binding, suite }
   }
 
   const printer = ts.createPrinter({ removeComments: true })
-  const expressionText = (node) => printer.printNode(ts.EmitHint.Expression, node, tree)
-  const tests = []
+  const expressionText = (node) =>
+    printer.printNode(ts.EmitHint.Expression, ts.skipOuterExpressions(node), tree)
+  const labelOf = (node) => {
+    const value = localValue(node)
+    if (value && ts.isStringLiteralLike(value)) return value.text
+    if (node && !callback(value)) return expressionText(node)
+    return ''
+  }
+
+  const declarations = []
+  const scopes = new Map()
+  const calls = []
   visit(tree, (node) => {
     if (!ts.isCallExpression(node)) return
-    const parent = node.parent
+    const { parent } = node
     if (
       ((ts.isCallExpression(parent) ||
         ts.isPropertyAccessExpression(parent) ||
@@ -171,37 +209,138 @@ function alteredTests(source, file) {
       return
 
     const entries = new Map()
-    if (!modifiers(node.expression, entries)) return
-    // Playwright's test.skip(condition, description) and test.fixme(condition),
-    // and an aliased it.skipIf(condition), take a condition where a title goes.
+    const root = modifiers(node.expression, entries)
+    if (!root) return
     const [first, second] = node.arguments
-    const titled = !first || ts.isStringLiteralLike(first)
-    const callee = propertyName(node.expression)
-    if (!titled && testModifiers.has(callee)) entries.set(callee, first)
-    const title = titled ? first : second
-    const label = title && ts.isStringLiteralLike(title) ? title.text : ''
-    for (const arg of node.arguments.slice(1)) {
-      if (!ts.isObjectLiteralExpression(arg)) continue
-      for (const option of arg.properties) {
-        if (!ts.isPropertyAssignment(option) && !ts.isShorthandPropertyAssignment(option)) continue
-        const { name } = option
-        if (!(ts.isIdentifier(name) || ts.isStringLiteralLike(name)) || !testOptions.has(name.text))
-          continue
-        // `false` never applies the option and `true` always does; any other
-        // value is its condition.
-        const value = ts.isPropertyAssignment(option) ? option.initializer : name
-        if (value.kind === ts.SyntaxKind.FalseKeyword) continue
-        if (!entries.has(name.text))
-          entries.set(name.text, value.kind === ts.SyntaxKind.TrueKeyword ? undefined : value)
+    const callee = propertyName(ts.skipOuterExpressions(node.expression))
+    const standalone = conditionalModifiers.has(callee)
+    const last = node.arguments.at(-1)
+    const body = !standalone && localValue(last)
+    const firstValue = localValue(first)
+    const directModifier =
+      runtimeModifiers.has(callee) &&
+      (ts.isPropertyAccessExpression(node.expression) ||
+        ts.isElementAccessExpression(node.expression)) &&
+      ts.isIdentifier(ts.skipOuterExpressions(node.expression.expression))
+    // A Playwright declaration takes the test body last. Runtime modifiers take
+    // an optional predicate first, which can also be a function.
+    const declaration =
+      (callback(body) &&
+        (root.suite ||
+          (node.arguments.length > 1 &&
+            (!callee || testModifiers.has(callee) || callee === 'each')))) ||
+      (directModifier &&
+        (node.arguments.length === 3 ||
+          (node.arguments.length === 2 &&
+            firstValue &&
+            ts.isStringLiteralLike(firstValue) &&
+            ts.isIdentifier(ts.skipOuterExpressions(second)))))
+    const runtime = !declaration && !root.suite && root.source !== 'vitest' && directModifier
+    const condition = first && ts.skipOuterExpressions(first)
+    const runtimeCondition =
+      runtime && condition && !(firstValue && ts.isStringLiteralLike(firstValue))
+    if (standalone || runtimeCondition) entries.set(callee, condition)
+    const label = standalone ? '' : labelOf(runtimeCondition ? second : first)
+
+    if (!runtime && !standalone && root.source !== '@playwright/test' && second) {
+      const object = ts.skipOuterExpressions(second)
+      if (ts.isObjectLiteralExpression(object)) {
+        const overrides = new Map()
+        for (const option of object.properties) {
+          if (!ts.isPropertyAssignment(option) && !ts.isShorthandPropertyAssignment(option))
+            continue
+          const { name } = option
+          const key = ts.isComputedPropertyName(name)
+            ? ts.skipOuterExpressions(name.expression)
+            : name
+          if (ts.isComputedPropertyName(name) && !ts.isStringLiteralLike(key)) continue
+          const optionName = literalName(key)
+          if (testOptions.has(optionName)) {
+            const value = ts.isPropertyAssignment(option) ? option.initializer : name
+            overrides.set(optionName, ts.skipOuterExpressions(value))
+          }
+        }
+        for (const [name, value] of overrides) {
+          if (root.suite && entries.has(name)) continue
+          if (
+            ts.isIdentifier(value) &&
+            value.text === 'undefined' &&
+            !checker.getSymbolAtLocation(value)
+          )
+            continue
+          if (!root.suite && name === 'skip') {
+            entries.delete('skipIf')
+            entries.delete('runIf')
+          }
+          if (value.kind === ts.SyntaxKind.FalseKeyword) entries.delete(name)
+          else entries.set(name, value.kind === ts.SyntaxKind.TrueKeyword ? undefined : value)
+        }
       }
     }
-    for (const [name, condition] of entries) {
-      tests.push(
-        [name, label, condition && '(' + expressionText(condition) + ')'].filter(Boolean).join(' ')
-      )
+
+    const call = { node, entries, label, standalone, runtime }
+    calls.push(call)
+    if (declaration && callback(body)) {
+      call.scope = label || (root.suite ? '(anonymous suite)' : '(unnamed test)')
+      declarations.push(call)
+      const owners = scopes.get(body) ?? []
+      owners.push(call)
+      scopes.set(body, owners)
     }
   })
-  return tests
+
+  function enclosingScopes(node) {
+    for (let parent = node.parent; parent; parent = parent.parent) {
+      if (scopes.has(parent)) return scopes.get(parent)
+    }
+    return []
+  }
+
+  const scopeKeys = new Map()
+  const siblings = new Map()
+  function scopeKey(call, seen = new Set()) {
+    if (scopeKeys.has(call)) return scopeKeys.get(call)
+    if (seen.has(call)) return []
+    seen.add(call)
+    const parents = enclosingScopes(call.node).map((owner) => scopeKey(owner, seen))
+    const group = JSON.stringify([parents, call.scope])
+    const index = (siblings.get(group) ?? 0) + 1
+    siblings.set(group, index)
+    const key = [parents, call.scope, index]
+    scopeKeys.set(call, key)
+    return key
+  }
+
+  for (const call of declarations) scopeKey(call)
+
+  return calls.flatMap(({ node, entries, label, standalone, runtime }) => {
+    const owner = enclosingScopes(node).map((call) => scopeKey(call))
+    let outer = node
+    while (ts.isExpression(outer.parent) && ts.skipOuterExpressions(outer.parent) === node)
+      outer = outer.parent
+    const { parent } = outer
+    const binding =
+      standalone && ts.isVariableDeclaration(parent) && ts.isIdentifier(parent.name)
+        ? parent.name.text
+        : ''
+    const functions = []
+    if (binding) {
+      for (let scope = parent.parent; scope; scope = scope.parent) {
+        if (!ts.isFunctionLike(scope)) continue
+        const name = scope.name ?? (ts.isVariableDeclaration(scope.parent) && scope.parent.name)
+        const label = literalName(name)
+        if (label) functions.unshift(label)
+      }
+    }
+    const location = runtime || standalone ? owner : undefined
+    return [...entries].map(([name, condition]) => {
+      const text = condition ? expressionText(condition) : ''
+      return {
+        key: JSON.stringify([name, label, text, location, functions, binding]),
+        message: [name, label, text && '(' + text + ')'].filter(Boolean).join(' '),
+      }
+    })
+  })
 }
 
 function numericValue(node) {
@@ -239,8 +378,12 @@ export function policyViolations(file, before, after) {
     }
   }
   if (testFile.test(file)) {
-    for (const modifier of newEntries(alteredTests(before, file), alteredTests(after, file))) {
-      issues.push('New test modifier: ' + modifier.trim())
+    for (const modifier of newEntries(
+      alteredTests(before, file),
+      alteredTests(after, file),
+      (entry) => entry.key
+    )) {
+      issues.push('New test modifier: ' + modifier.message)
     }
   }
   if (file === budgetFile) {

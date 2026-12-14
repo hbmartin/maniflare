@@ -258,39 +258,191 @@ function outerExpression(node) {
 }
 
 const continuationNames = new Set(['continue', 'postCommit'])
+const continuationAssignments = new Set([
+  ts.SyntaxKind.EqualsToken,
+  ts.SyntaxKind.QuestionQuestionEqualsToken,
+  ts.SyntaxKind.BarBarEqualsToken,
+  ts.SyntaxKind.AmpersandAmpersandEqualsToken,
+])
 
-// The part of a node that runs after commit, if it has one: the callback given
-// to afterCommand, or a `continue` or `postCommit` member wherever its object
-// goes (returned, held in a variable, one branch of a conditional) or assigned
-// later. A use anywhere inside counts, even an eager call there, so that it
-// gets audited.
-function deferredPart(node, afterCommandCall) {
-  if (ts.isCallExpression(node) && afterCommandCall(node.expression)) return node.arguments[0]
-  if (
-    (ts.isPropertyAssignment(node) ||
-      ts.isShorthandPropertyAssignment(node) ||
-      ts.isMethodDeclaration(node)) &&
-    ts.isObjectLiteralExpression(node.parent) &&
-    continuationNames.has(identifierText(node.name))
-  )
-    return node
-  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
-    const target = ts.skipOuterExpressions(node.left)
-    const name = ts.isPropertyAccessExpression(target)
-      ? target.name.text
-      : ts.isElementAccessExpression(target) && ts.isStringLiteralLike(target.argumentExpression)
-        ? target.argumentExpression.text
-        : undefined
-    if (continuationNames.has(name)) return node.right
+function memberName(name) {
+  if (name && ts.isComputedPropertyName(name)) {
+    const key = ts.skipOuterExpressions(name.expression)
+    return ts.isStringLiteralLike(key) ? key.text : undefined
+  }
+  return identifierText(name)
+}
+
+function memberAccess(node) {
+  if (ts.isPropertyAccessExpression(node)) return node.name.text
+  if (ts.isElementAccessExpression(node)) {
+    const key = ts.skipOuterExpressions(node.argumentExpression)
+    if (ts.isStringLiteralLike(key)) return key.text
   }
 }
 
-function deferredUse(node, afterCommandCall) {
-  for (let child = node.parent; child; child = child.parent) {
-    const part = deferredPart(child, afterCommandCall)
-    if (part && contains(part, node)) return true
+function forEachReturn(fn, onValue) {
+  if (!fn?.body) return
+  if (ts.isArrowFunction(fn) && !ts.isBlock(fn.body)) return onValue(fn.body)
+  const visit = (node) => {
+    if (ts.isFunctionLike(node)) return
+    if (ts.isReturnStatement(node) && node.expression) onValue(node.expression)
+    else ts.forEachChild(node, visit)
   }
-  return false
+  visit(fn.body)
+}
+
+function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCall) {
+  const parts = new Map()
+  const assignments = new Map()
+  const afterCommandArguments = []
+
+  const visit = (node) => {
+    if (ts.isCallExpression(node) && node.arguments[0] && afterCommandCall(node.expression)) {
+      afterCommandArguments.push(node.arguments[0])
+    } else if (
+      ts.isBinaryExpression(node) &&
+      continuationAssignments.has(node.operatorToken.kind)
+    ) {
+      const left = ts.skipOuterExpressions(node.left)
+      const name = memberAccess(left)
+      if (continuationNames.has(name) || name === 'result') {
+        const symbol = valueSymbol(checker, left.expression)
+        if (symbol) {
+          const writes = assignments.get(symbol) ?? []
+          writes.push({ name, value: node.right })
+          assignments.set(symbol, writes)
+        }
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  for (const source of sources) visit(source)
+
+  function callable(expression, seen = new Set()) {
+    const node = ts.skipOuterExpressions(expression)
+    if (seen.has(node)) return undefined
+    seen.add(node)
+    if (isInlineCallback(node) || ts.isMethodDeclaration(node)) return node
+    if (ts.isCallExpression(node) && wrapsCallback(node.expression) && node.arguments[1])
+      return callable(node.arguments[1], seen)
+    if (!isValueReference(node)) return undefined
+    const declaration = valueSymbol(checker, node)?.valueDeclaration
+    if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer)
+      return callable(declaration.initializer, seen)
+    if (
+      declaration &&
+      (ts.isFunctionDeclaration(declaration) || ts.isMethodDeclaration(declaration))
+    )
+      return declaration
+  }
+
+  function traceCall(call, onValue) {
+    const name = memberAccess(ts.skipOuterExpressions(call.expression))
+    if (name === 'tx' || name === 'txIf') {
+      const declaration = checker.getResolvedSignature(call)?.declaration
+      if (
+        declaration &&
+        normalize(declaration.getSourceFile().fileName) === 'backend/shared/src/db/client.ts'
+      ) {
+        const argument = call.arguments.at(-1)
+        if (argument) forEachReturn(callable(argument), onValue)
+        return
+      }
+    }
+    forEachReturn(callable(call.expression), onValue)
+  }
+
+  const callbacks = new Set()
+  function traceCallback(expression) {
+    const node = ts.skipOuterExpressions(expression)
+    if (callbacks.has(node)) return
+    callbacks.add(node)
+    if (ts.isConditionalExpression(node)) {
+      parts.set(node.condition, 'eager')
+      traceCallback(node.whenTrue)
+      traceCallback(node.whenFalse)
+    } else if (ts.isCallExpression(node)) {
+      parts.set(node, 'eager')
+      traceCall(node, traceCallback)
+    } else {
+      parts.set(node, 'deferred')
+      const name = memberAccess(node)
+      if (continuationNames.has(name)) traceResult(node.expression, name)
+    }
+  }
+
+  const results = new Map()
+  const mayHaveResult = (object) =>
+    object.properties.some(
+      (property) => ts.isSpreadAssignment(property) || memberName(property.name) === 'result'
+    )
+
+  function traceResult(expression, name, requireResult = name === 'continue') {
+    const node = ts.skipOuterExpressions(expression)
+    const keys = results.get(node) ?? new Set()
+    const key = requireResult ? 'endpoint result' : name
+    if (keys.has(key)) return
+    keys.add(key)
+    results.set(node, keys)
+    const trace = (value) => traceResult(value, name, requireResult)
+
+    if (ts.isAwaitExpression(node)) {
+      trace(node.expression)
+    } else if (ts.isConditionalExpression(node)) {
+      trace(node.whenTrue)
+      trace(node.whenFalse)
+    } else if (ts.isCallExpression(node)) {
+      traceCall(node, trace)
+    } else if (ts.isObjectLiteralExpression(node)) {
+      if (requireResult && !mayHaveResult(node)) return
+      for (const property of [...node.properties].reverse()) {
+        if (ts.isSpreadAssignment(property)) {
+          traceResult(property.expression, name, false)
+          continue
+        }
+        if (memberName(property.name) !== name) continue
+        if (ts.isPropertyAssignment(property)) traceCallback(property.initializer)
+        else if (ts.isShorthandPropertyAssignment(property)) traceCallback(property.name)
+        else if (ts.isMethodDeclaration(property)) parts.set(property, 'deferred')
+        else if (ts.isGetAccessorDeclaration(property)) forEachReturn(property, traceCallback)
+        break
+      }
+    } else if (ts.isIdentifier(node)) {
+      const symbol = valueSymbol(checker, node)
+      const declaration = symbol?.valueDeclaration
+      if (!declaration || !ts.isVariableDeclaration(declaration)) return
+      const writes = assignments.get(symbol) ?? []
+      const needsResult = requireResult && !writes.some((write) => write.name === 'result')
+      const value = declaration.initializer && ts.skipOuterExpressions(declaration.initializer)
+      if (value) {
+        traceResult(value, name, needsResult)
+        if (needsResult && ts.isObjectLiteralExpression(value) && !mayHaveResult(value)) return
+      }
+      for (const write of writes) {
+        if (write.name === name) traceCallback(write.value)
+      }
+    }
+  }
+
+  for (const map of maps) {
+    for (const property of map.properties) {
+      const handler = ts.isMethodDeclaration(property)
+        ? property
+        : ts.isShorthandPropertyAssignment(property)
+          ? property.name
+          : property.initializer
+      if (handler) forEachReturn(callable(handler), (value) => traceResult(value, 'continue'))
+    }
+  }
+  for (const argument of afterCommandArguments) traceCallback(argument)
+  return parts
+}
+
+function continuationUse(node, parts) {
+  for (let child = node; child; child = child.parent) {
+    if (parts.has(child)) return parts.get(child)
+  }
 }
 
 function analyzeCoordination(files = {}) {
@@ -361,6 +513,7 @@ function analyzeCoordination(files = {}) {
     const sources = allSources.filter((source) => include(normalize(source.fileName)))
     const maps = new Set(handlerMaps(sources))
     const handlers = registeredHandlers(maps, checker)
+    const parts = continuationParts(sources, maps, checker, wrapsCallback, afterCommandCall)
     const references = new Map()
     const violations = []
     let found = 0
@@ -392,7 +545,8 @@ function analyzeCoordination(files = {}) {
     const contextOf = (node) => {
       const entry = handlerEntry(node, maps)
       if (entry?.whole || entry?.registration) return entry
-      if (deferredUse(node, afterCommandCall)) return { deferred: true }
+      const continuation = continuationUse(node, parts)
+      if (continuation) return { continuation }
       const owner = owningDeclaration(node, wrapsCallback)
       return owner ? { owner } : { route: entry?.route }
     }
@@ -411,9 +565,14 @@ function analyzeCoordination(files = {}) {
         }
         for (const route of handlers.get(current) ?? []) result.routes.add(route)
         for (const node of references.get(current) ?? []) {
-          const { whole, registration, deferred, route, owner } = contextOf(node)
+          const { whole, registration, continuation, route, owner } = contextOf(node)
           if (whole) continue
-          if (deferred) result.unaudited.push(`${where(node)} uses ${current.name} after commit`)
+          if (continuation === 'deferred')
+            result.unaudited.push(`${where(node)} uses ${current.name} after commit`)
+          else if (continuation === 'eager')
+            result.unaudited.push(
+              `${where(node)} uses ${current.name} while preparing a continuation`
+            )
           else if (registration)
             result.unaudited.push(`${where(node)} uses ${current.name} while registering a handler`)
           else if (route) result.routes.add(route)
@@ -434,7 +593,7 @@ function analyzeCoordination(files = {}) {
         continue
       for (const node of nodes) {
         const call = `${where(node)} ${symbol.name}`
-        const { registration, deferred, route, owner } = contextOf(node)
+        const { registration, continuation, route, owner } = contextOf(node)
         const outer = outerExpression(node)
         if (!ts.isCallExpression(outer.parent) || outer.parent.expression !== outer) {
           violations.push(`${call} is referenced without a traceable call`)
@@ -442,8 +601,10 @@ function analyzeCoordination(files = {}) {
         }
         found++
         const file = normalize(node.getSourceFile().fileName)
-        if (deferred) {
+        if (continuation === 'deferred') {
           violations.push(`${call} runs after commit`)
+        } else if (continuation === 'eager') {
+          violations.push(`${call} is evaluated while preparing a continuation`)
         } else if (registration) {
           violations.push(`${call} is evaluated while registering a handler`)
         } else if (owner && sinkImplementations.has(`${file}:${owner.name.text}`)) {
@@ -572,12 +733,76 @@ const routeFixture = `import { runTxn as transferMana } from 'shared/txn/run-txn
       'fixture-inline': () => executeBetResults(),
       'fixture-inline-write': () => transferMana(),
     }`
+const continuationFixturePath = `${workerRoutes}coordination-fixture-continuations.ts`
+const continuationFixture = `import { runTxn } from 'shared/txn/run-txn'
+import { afterCommand } from 'shared/coordinator/commands'
+import type { Db, Tx } from 'shared/db/client'
+declare const db: Db
+declare const tx: Tx
+declare const data: Parameters<typeof runTxn>[1]
+const notification = (_: unknown) => async () => {}
+const createWithdrawal = (inner: Tx) => ({
+  postCommit: async () => runTxn(inner, data), // forwarded postCommit
+})
+async function removeLiquidity() {
+  const written = await db.tx(async (inner) => createWithdrawal(inner))
+  return { result: {}, continue: written.postCommit }
+}
+export const fixtureHandlers = {
+  'delete-market': () => ({ result: {}, ['continue']: async () => runTxn(tx, data) }), // computed key
+  unresolve: () => ({
+    result: {},
+    get continue() { return async () => runTxn(tx, data) }, // getter
+  }),
+  'repay-loan': () => {
+    const out: { result: {}; continue?: () => Promise<unknown> } = { result: {} }
+    const alias = out
+    alias['continue'] ??= async () => runTxn(tx, data) // nullish assignment
+    return out
+  },
+  'claim-free-loan': () => {
+    const out: { result: {}; continue?: () => Promise<unknown> } = { result: {} }
+    out.continue ||= async () => runTxn(tx, data) // OR assignment
+    return out
+  },
+  claimmanalink: () => {
+    const out = { result: {}, continue: async (): Promise<unknown> => {} }
+    out.continue &&= async () => runTxn(tx, data) // AND assignment
+    return out
+  },
+  'market/:contractId/remove-liquidity': removeLiquidity,
+  'admin-grant-mana': () => {
+    const callback = { continue: async () => runTxn(tx, data) } // spread callback
+    return { result: {}, ...callback }
+  },
+  'cast-poll-vote': () => {
+    const out: { result?: {}; continue?: () => Promise<unknown> } = {}
+    out.continue = async () => runTxn(tx, data) // assigned envelope
+    out.result = {}
+    return out
+  },
+  'super-ban-user': () => ({
+    continue: async () => runTxn(tx, data), // result has no envelope
+  }),
+  managram: async () => {
+    const steps = { async continue() { await runTxn(tx, data) } } // local method
+    await steps.continue()
+    return { result: {} }
+  },
+  'cancel-bounty': async () => {
+    afterCommand(notification(await runTxn(tx, data))) // eager argument
+    return { result: {} }
+  },
+}
+`
+
 let actual
 let withFixture
 beforeAll(() => {
   const check = analyzeCoordination({
     [barrelPath]: `export { executeBetResults as placeBets } from './place-bet'`,
     [fixturePath]: routeFixture,
+    [continuationFixturePath]: continuationFixture,
   })
   actual = check((file) => !file.includes('coordination-fixture'))
   withFixture = check()
@@ -636,7 +861,9 @@ it('reports uncoordinated writes, direct, aliased, inline or through a helper', 
   // claim-free-loan, claimmanalink, repay-loan and managram.
   expect(direct.filter((entry) => entry.endsWith('runTxn runs after commit'))).toHaveLength(8)
   expect(direct.some((entry) => /runTxn: .* uses writeLater after commit$/.test(entry))).toBe(true)
-  const throughHelper = added.filter((entry) => !entry.startsWith(fixturePath))
+  const throughHelper = added.filter(
+    (entry) => !entry.startsWith(fixturePath) && !entry.startsWith(continuationFixturePath)
+  )
   for (const route of ['comment', 'fixture-renamed', 'fixture-brackets', 'fixture-inline']) {
     expect(throughHelper.some((entry) => entry.includes(` from ${route}, `))).toBe(true)
   }
@@ -644,4 +871,29 @@ it('reports uncoordinated writes, direct, aliased, inline or through a helper', 
     expect(entry).toMatch(
       /is reachable from (comment|fixture-renamed|fixture-brackets|fixture-inline), which/
     )
+})
+
+it('checks returned callbacks and distinguishes eager work from deferred work', () => {
+  const diagnostic = (label, message) => {
+    const line =
+      continuationFixture.split('\n').findIndex((line) => line.endsWith('// ' + label)) + 1
+    expect(line).toBeGreaterThan(0)
+    return `${continuationFixturePath}:${line} runTxn ${message}`
+  }
+  const expected = [
+    ...[
+      'computed key',
+      'getter',
+      'nullish assignment',
+      'OR assignment',
+      'AND assignment',
+      'forwarded postCommit',
+      'spread callback',
+      'assigned envelope',
+    ].map((label) => diagnostic(label, 'runs after commit')),
+    diagnostic('eager argument', 'is evaluated while preparing a continuation'),
+  ]
+  expect(
+    withFixture.violations.filter((entry) => entry.startsWith(continuationFixturePath))
+  ).toEqual(expected.sort())
 })
