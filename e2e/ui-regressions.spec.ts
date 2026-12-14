@@ -1137,7 +1137,7 @@ test('aligns Notifications and Invitations page headers', async ({ page }) => {
 test('handles an in-flight notification rejection during sign-out', async ({ page }) => {
   await signIn(page, 'sign-out')
   await join(page, 'sign-out')
-  const notifications = (url: URL) => url.pathname === '/api/get-notifications'
+  const notifications = (url: URL) => url.pathname === '/api/get-unseen-notifications'
   const signOut = (url: URL) => url.pathname === '/api/auth/sign-out'
   const sendNotificationResponse = latch()
   const finishSignOut = latch()
@@ -1145,7 +1145,10 @@ test('handles an in-flight notification rejection during sign-out', async ({ pag
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
-    if (message.type() === 'error' && message.text().includes('Failed to load notifications')) {
+    if (
+      message.type() === 'error' &&
+      message.text().includes('Failed to load unseen notifications')
+    ) {
       errors.push(message.text())
     }
   })

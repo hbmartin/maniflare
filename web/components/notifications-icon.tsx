@@ -1,9 +1,7 @@
 'use client'
-import {
-  NOTIFICATIONS_PER_PAGE,
-  countUnseenNotificationGroups,
-  useUnseenNotifications,
-} from 'client-common/hooks/use-notifications'
+import { useUnseenNotificationCount } from 'client-common/hooks/use-notifications'
+import { UNSEEN_NOTIFICATION_BADGE_LIMIT } from 'common/notification'
+import { getLocalTimezone } from 'common/util/intl'
 import { usePathname } from 'next/navigation'
 import { createContext, type ReactNode, useContext, useEffect, useMemo } from 'react'
 import { Row } from 'web/components/layout/row'
@@ -65,31 +63,35 @@ function OwnUnseenBubble(props: { userId: string }) {
 function useUnseenCount(userId: string | undefined) {
   const pathname = usePathname()
   const shownCount = usePageShownCount()
-  const enabled = useIsAuthorized() === true
-  const [lastSeenTime, setLastSeenTime] = usePersistentLocalState(
+  const authorized = useIsAuthorized() === true
+  const [seenAfter, setSeenAfter, ready] = usePersistentLocalState(
     0,
     userId ? `notifications-seen-time-${userId}` : ''
   )
-  const notifications = useUnseenNotifications(
-    userId,
-    () => api('get-unseen-notifications'),
-    usePersistentLocalState,
-    enabled,
-    `${pathname}#${shownCount}`
-  )
-
-  const unseenNotifs = useMemo(
-    () => countUnseenNotificationGroups(notifications, lastSeenTime),
-    [notifications, lastSeenTime]
-  )
+  const enabled = authorized && ready
+  const viewingInbox = pathname === '/notifications'
+  const timeZone = useMemo(() => getLocalTimezone() || 'UTC', [shownCount])
 
   useEffect(() => {
-    if (userId && enabled && pathname === '/notifications') {
-      setLastSeenTime(Date.now())
-    }
-  }, [userId, enabled, pathname, unseenNotifs])
+    if (userId && enabled && viewingInbox) setSeenAfter(Date.now())
+  }, [userId, enabled, viewingInbox, shownCount, setSeenAfter])
 
-  return unseenNotifs
+  return useUnseenNotificationCount(
+    userId,
+    async (scope, signal) => {
+      const result = await api('get-unseen-notifications', { mode: 'count', ...scope }, { signal })
+      if (Array.isArray(result)) throw new Error('Expected an unseen notification count')
+      return result.count
+    },
+    usePersistentLocalState,
+    {
+      enabled,
+      seenAfter,
+      timeZone,
+      refreshKey: `${pathname}#${shownCount}`,
+      onInboxActivity: viewingInbox ? () => setSeenAfter(Date.now()) : undefined,
+    }
+  )
 }
 
 function UnseenBubble(props: { count: number }) {
@@ -100,7 +102,7 @@ function UnseenBubble(props: { count: number }) {
 
   return (
     <div className="-mt-0.75 text-ink-0 bg-primary-500 absolute ml-3.5 min-w-[15px] rounded-full p-[2px] text-center text-[10px] leading-3 lg:left-0 lg:-mt-1 lg:ml-2">
-      {count > NOTIFICATIONS_PER_PAGE ? `${NOTIFICATIONS_PER_PAGE}+` : count}
+      {count > UNSEEN_NOTIFICATION_BADGE_LIMIT ? `${UNSEEN_NOTIFICATION_BADGE_LIMIT}+` : count}
     </div>
   )
 }

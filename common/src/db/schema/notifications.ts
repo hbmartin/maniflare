@@ -29,6 +29,9 @@ export const userNotifications = sqliteTable(
       sql`(data ->> 'markedAsRead')`,
       sql`(data ->> 'createdTime')`
     ),
+    index('user_notifications_unseen_created')
+      .on(t.userId, sql`(data ->> 'createdTime')`, t.notificationId)
+      .where(sql`coalesce(data ->> 'isSeen', 0) = 0`),
   ]
 )
 
