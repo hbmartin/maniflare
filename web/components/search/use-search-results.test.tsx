@@ -166,28 +166,83 @@ test('only New, without a term or the recent list, refreshes live', () => {
     assert.equal(isLiveBrowseView({ ...params, s: s as Sort }), false)
   assert.equal(isLiveBrowseView({ ...params, q: 'rain' }), false)
   assert.equal(isLiveBrowseView({ ...params, tf: 'recent' }), false)
+  assert.equal(isLiveBrowseView({ ...params, tf: 'followed' }), false)
 })
 
-test('ranked Followed topics stay where the reader is, without a timed refresh', async () => {
+test('default Followed topics stay where the reader is, without live refreshes', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+  const subscribe = vi.spyOn(APIRealtimeClient.prototype, 'subscribe').mockResolvedValue(undefined)
   let requests = 0
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    if (String(input).includes('get-my-group-roles')) {
+      return Response.json([{ groupId: 'topic' }])
+    }
     requests++
     return Response.json(initialMarkets.slice(0, 40))
   })
   const view = await mount('browse-followed-untimed', (ms) => vi.advanceTimersByTime(ms), {
-    s: 'score',
     tf: 'followed',
+    memberId: 'member',
     enableLiveRefresh: true,
   })
   try {
     assert.equal(requests, 1)
     await act(async () => vi.advanceTimersByTime(3 * 60_000))
     assert.equal(requests, 1)
+    assert.equal(
+      subscribe.mock.calls.some(([topics]) => topics.includes('global/new-contract')),
+      false
+    )
   } finally {
     await view.close()
     vi.restoreAllMocks()
     vi.useRealTimers()
+  }
+})
+
+test('a followed membership change stays pending across a failed refresh and remount', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  const setVisible = mockVisibility()
+  let groupId = 'initial'
+  let fail = false
+  let listRequests = 0
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    if (String(input).includes('get-my-group-roles')) return Response.json([{ groupId }])
+    listRequests++
+    return fail
+      ? Response.json({ message: 'Unavailable' }, { status: 503 })
+      : Response.json([{ id: groupId, createdTime: 1 }])
+  })
+  const show = () =>
+    mount('browse-followed-retry', (ms) => vi.advanceTimersByTime(ms), {
+      memberId: 'member',
+      tf: 'followed',
+      s: 'score',
+    })
+
+  const page = await show()
+  try {
+    await act(async () => setVisible(false))
+    await act(async () => setVisible(true))
+    assert.equal(listRequests, 1)
+    await act(async () => setVisible(false))
+    groupId = 'replacement'
+    fail = true
+    await act(async () => setVisible(true))
+    assert.equal(page.hasRefreshError(), true)
+    assert.deepEqual(page.ids(), ['initial'])
+  } finally {
+    await page.close()
+  }
+
+  fail = false
+  const back = await show()
+  try {
+    assert.deepEqual(back.ids(), ['replacement'])
+    assert.equal(listRequests, 3)
+  } finally {
+    await back.close()
   }
 })
 
@@ -368,15 +423,18 @@ function Probe({
   s,
   tf,
   enableLiveRefresh,
+  memberId,
 }: {
   persistPrefix: string
   f: Filter
   s: Sort
   tf: string
   enableLiveRefresh?: boolean
+  memberId?: string
 }) {
   const result = useSearchResults({
     persistPrefix,
+    memberId,
     searchParams: {
       q: '',
       s,
@@ -420,9 +478,9 @@ function Probe({
 async function mount(
   persistPrefix: string,
   tick: (ms: number) => void,
-  options: { s?: Sort; tf?: string; enableLiveRefresh?: boolean } = {}
+  options: { s?: Sort; tf?: string; enableLiveRefresh?: boolean; memberId?: string } = {}
 ) {
-  const { s = 'newest', tf = '', enableLiveRefresh } = options
+  const { s = 'newest', tf = '', enableLiveRefresh, memberId } = options
   const container = document.createElement('div')
   const root = createRoot(container)
   const render = async (f: Filter) => {
@@ -434,6 +492,7 @@ async function mount(
           s={s}
           tf={tf}
           enableLiveRefresh={enableLiveRefresh}
+          memberId={memberId}
         />
       )
     )

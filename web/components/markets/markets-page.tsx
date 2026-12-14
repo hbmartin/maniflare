@@ -12,7 +12,6 @@ import { DowntimeBanner } from 'web/components/nav/banner'
 import { MobileClubHeader } from 'web/components/nav/mobile-club-header'
 import { useBrowseSearchQueryState } from 'web/components/search/search-query-state'
 import { useSearchResults } from 'web/components/search/use-search-results'
-import { useFollowedRefresh } from './use-followed-refresh'
 import { LiveRegion } from 'web/components/widgets/live-region'
 import { LoadMoreUntilNotVisible } from 'web/components/widgets/visibility-observer'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
@@ -49,7 +48,7 @@ function Markets({ memberId }: { memberId: string }) {
   const prefix = 'browse-' + memberId
   const controls = useRef<HTMLDivElement>(null)
   const results = useRef<HTMLDivElement>(null)
-  const anchor = useRef<{ row: HTMLElement; top: number } | undefined>(undefined)
+  const anchor = useRef<{ row: HTMLElement; top: number } | 'restart' | undefined>(undefined)
   const directory = params.t === 'Topics' || params.t === 'Users'
   const following = params.t === 'Following'
   const {
@@ -63,8 +62,6 @@ function Markets({ memberId }: { memberId: string }) {
     shouldLoadMore,
     loadMoreContracts,
     refreshRevision,
-    visible,
-    refreshBrowseResults,
   } = useSearchResults({
     persistPrefix: prefix,
     memberId,
@@ -77,7 +74,11 @@ function Markets({ memberId }: { memberId: string }) {
       excludeGroupSlugs: profile?.blockedGroupSlugs,
       excludeUserIds: buildArray(profile?.blockedUserIds, profile?.blockedByUserIds),
     },
-    beforeRefreshCommit: () => {
+    beforeRefreshCommit: (scroll) => {
+      if (scroll === 'restart') {
+        anchor.current = 'restart'
+        return
+      }
       if (!results.current || !window.scrollY) return
       const edge = controls.current?.getBoundingClientRect().bottom ?? 0
       for (const row of results.current.querySelectorAll<HTMLElement>('[data-market-id]')) {
@@ -89,14 +90,10 @@ function Markets({ memberId }: { memberId: string }) {
       }
     },
   })
-  useFollowedRefresh({
-    persistPrefix: prefix,
-    memberId,
-    view: following ? 'following' : !directory && params.tf === 'followed' ? 'followed' : undefined,
-    visible,
-    ready,
-    refresh: refreshBrowseResults,
-  })
+  const scrollToTop = () => {
+    controls.current?.closest('.page-scroll-container')?.scrollTo(0, 0)
+    window.scrollTo(0, 0)
+  }
   // The page code is shared by all markets. Start loading it alongside
   // the search request. Strict proxy prefetch keeps member data on demand.
   const warmed = useRef(false)
@@ -115,6 +112,7 @@ function Markets({ memberId }: { memberId: string }) {
   useSafeLayoutEffect(() => {
     const previous = anchor.current
     anchor.current = undefined
+    if (previous === 'restart') return scrollToTop()
     if (previous?.row.isConnected) {
       const shift = previous.row.getBoundingClientRect().top - previous.top
       if (shift) window.scrollBy(0, shift)
@@ -126,8 +124,7 @@ function Markets({ memberId }: { memberId: string }) {
   const count = directory ? ((users ?? topics)?.length ?? 0) : (contracts?.length ?? 0)
   const change: typeof update = (changes) => {
     update(changes)
-    controls.current?.closest('.page-scroll-container')?.scrollTo(0, 0)
-    window.scrollTo(0, 0)
+    scrollToTop()
   }
   return (
     <>

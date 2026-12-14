@@ -850,6 +850,10 @@ test('ranked Followed Browse refreshes after a same-count Topic swap', async ({ 
   const [fixture] = (await result.json()).filter((market: { id: string }) => market.id === id)
 
   let groupId = 'formerly-followed'
+  await page.route(
+    (url) => url.pathname === '/api/get-my-group-roles',
+    (route) => route.fulfill({ json: [{ groupId, role: 'member' }] })
+  )
   await page.route(searchEndpoint, (route) =>
     route.fulfill({ json: [{ ...fixture, id: groupId }] })
   )

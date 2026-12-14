@@ -1562,11 +1562,13 @@ export const API = (_apiTypeCheck = {
         term: z.string().optional(),
         limit: z.coerce.number().gte(0).lte(MAX_WATCHED_MARKETS).default(WATCHED_MARKETS_PAGE_SIZE),
         offset: z.coerce.number().gte(0).default(0),
+        includeFollowFingerprint: coerceBoolean.optional(),
       })
       .strict(),
     returns: {} as {
       contracts: Contract[]
       totalCount: number
+      followFingerprint?: string
     },
   },
   'get-user-portfolio': {
