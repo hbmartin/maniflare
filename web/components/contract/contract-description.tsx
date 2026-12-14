@@ -71,6 +71,7 @@ export function ContractDescription({ contract }: { contract: Contract }) {
           stateKey={`isCollapsed-contract-${contract.id}`}
           defaultCollapse
           showMorePlacement="bottom"
+          fadeClassName="from-primary-50 via-primary-50"
         />
       )}
       {creatorBannedFromBetting && (
