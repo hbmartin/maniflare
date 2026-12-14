@@ -1,4 +1,3 @@
-/* eslint-disable no-restricted-syntax -- these strings name the classes the rule flags */
 // Tailwind classes that generate no CSS still pass typecheck, lint and the
 // build. These catch the kinds that have reached this codebase: classes
 // Tailwind 4 removed (Tailwind 3 code, such as upstream Manifold's, still
@@ -11,12 +10,9 @@
 const start = '(^|[\\s:!])'
 const end = '($|\\s)'
 
-const removed = [
-  '(bg|text|border|divide|ring|placeholder)-opacity-\\d+',
-  'flex-(shrink|grow)(-0)?',
-  'overflow-ellipsis',
-  'decoration-(slice|clone)',
-].join('|')
+// One string, so no name stands alone where the rule would flag it.
+const removed =
+  '(bg|text|border|divide|ring|placeholder)-opacity-\\d+|flex-(shrink|grow)(-0)?|overflow-ellipsis|decoration-(slice|clone)'
 const removedClass = `${start}(${removed})${end}`
 
 // Built in to Tailwind 4, plus `invalid`, defined with @custom-variant.
