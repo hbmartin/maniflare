@@ -234,6 +234,23 @@ it('compares aliased conditions by their scoped binding', () => {
   }
 })
 
+it('keeps a binding identity when unrelated scopes are added around it', () => {
+  const first = "describe('first', () => { test('x', () => {}) })"
+  const suite =
+    "describe('suite', () => { const skip = process.env.CI; test('a', { skip, ...shared }, () => {}) })"
+  const before = `${first}\n${suite}`
+  for (const after of [
+    // A block in another test's body.
+    `${first.replace("test('x', () => {})", "test('x', () => { if (1) { } })")}\n${suite}`,
+    // A new suite ahead of this one.
+    `describe('zeta', () => {})\n${before}`,
+  ])
+    expect(policyViolations('suite.test.ts', before, after)).toEqual([])
+  expect(
+    policyViolations('suite.test.ts', before, before.replace('process.env.CI', 'true'))
+  ).toEqual(['New test modifier: skip a (skip, ...shared)'])
+})
+
 it('matches Vitest option precedence and normalizes literal options', () => {
   const file = 'suite.test.ts'
   for (const [before, after, issues] of [

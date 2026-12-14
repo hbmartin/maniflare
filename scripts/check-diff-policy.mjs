@@ -462,8 +462,18 @@ function alteredTests(source, file) {
   const lexicalPath = (node) => lexicalPaths.get(ts.findAncestor(node, isLexicalScope)) ?? []
   visit(tree, (scope) => {
     if (!isLexicalScope(scope)) return
-    const name = scope.name ?? (ts.isVariableDeclaration(scope.parent) && scope.parent.name)
-    const parent = lexicalPath(scope)
+    // A callback is named by its call's title, so a new suite or test ahead
+    // of it doesn't renumber it.
+    const name =
+      scope.name ??
+      (ts.isVariableDeclaration(scope.parent)
+        ? scope.parent.name
+        : ts.isCallExpression(scope.parent)
+          ? scope.parent.arguments[0]
+          : undefined)
+    // The enclosing scope's path: `findAncestor` starts at the node itself,
+    // whose path isn't stored yet.
+    const parent = lexicalPath(scope.parent)
     const key = [scope.kind, literalName(name)]
     const group = JSON.stringify([parent, key])
     const order = (lexicalSiblings.get(group) ?? 0) + 1

@@ -1,11 +1,11 @@
-import { APIError, type APIHandler } from 'api/helpers/endpoint'
+import type { APIHandler } from 'api/helpers/endpoint'
+import { localDaySql, offsetSegments, supportedTimeZone } from 'api/helpers/local-day'
 import {
+  DAY_ONLY_GROUP_REASONS,
   UNSEEN_NOTIFICATION_BADGE_LIMIT,
-  unseenNotificationGroupKey,
   type Notification,
   type UnseenNotification,
 } from 'common/notification'
-import { dateTimeFormat } from 'common/util/intl'
 import { createSupabaseDirectClient, type SupabaseDirectClient } from 'shared/supabase/init'
 
 export const getNotifications: APIHandler<'get-notifications'> = async (props, auth) => {
@@ -98,17 +98,16 @@ export const getNotifications: APIHandler<'get-notifications'> = async (props, a
   })
 }
 
-const unseenBatchSize = 128
-const unseenRows = `
-  select notification_id as id,
-    data ->> 'createdTime' as created_time,
-    data ->> 'reason' as reason,
-    data ->> 'sourceContractId' as source_contract_id,
-    data ->> 'sourceTitle' as source_title
+// The User's unseen notices since `seenAfter`, a range of the partial index
+// user_notifications_unseen_created.
+const unseenSince = `
   from user_notifications
   where user_id = $(userId) and coalesce(data ->> 'isSeen', 0) = 0
     and data ->> 'createdTime' > $(seenAfter)
 `
+// The newest unseen notices, for tabs still running the client that counted
+// them itself.
+const legacyUnseenLimit = 128
 
 export const getUnseenNotifications: APIHandler<'get-unseen-notifications'> = async (
   props,
@@ -116,61 +115,69 @@ export const getUnseenNotifications: APIHandler<'get-unseen-notifications'> = as
 ) => {
   const pg = createSupabaseDirectClient()
   const { mode, seenAfter, timeZone } = props
-  if (mode !== 'count') return readUnseenBatch(pg, auth.uid, seenAfter)
-
-  let day: Intl.DateTimeFormat
-  try {
-    day = dateTimeFormat('en-CA', { timeZone, year: 'numeric', month: 'numeric', day: 'numeric' })
-  } catch (error) {
-    if (error instanceof RangeError) throw new APIError(400, 'Invalid notification time zone')
-    throw error
-  }
-  const groups = new Set<string>()
-  let cursor: UnseenNotification | undefined
-  for (;;) {
-    const rows = await readUnseenBatch(pg, auth.uid, seenAfter, cursor)
-    for (const row of rows) {
-      groups.add(unseenNotificationGroupKey(row, day.format(row.createdTime)))
-      if (groups.size > UNSEEN_NOTIFICATION_BADGE_LIMIT) return { count: groups.size }
-    }
-    if (rows.length < unseenBatchSize) return { count: groups.size }
-    cursor = rows.at(-1)
-  }
+  if (mode !== 'count') return readNewestUnseen(pg, auth.uid, seenAfter)
+  return { count: await countUnseenGroups(pg, auth.uid, seenAfter, timeZone) }
 }
 
-async function readUnseenBatch(
+/**
+ * The badge's count: unseen notices grouped as unseenNotificationGroupKey
+ * does, by the browser's calendar day, up to one past the limit. The day is
+ * worked out in SQL, so one query either stops at the group past the limit or
+ * reads the unseen range once, however many notices share a group.
+ */
+async function countUnseenGroups(
   pg: SupabaseDirectClient,
   userId: string,
   seenAfter: number,
-  cursor?: UnseenNotification
+  timeZone: string
 ) {
-  const read = (where: string, limit: number) =>
-    pg.map(
-      unseenRows + where + ' order by created_time desc, id desc limit $(limit)',
-      { userId, seenAfter, createdTime: cursor?.createdTime, id: cursor?.id, limit },
-      (row): UnseenNotification => ({
-        id: row.id,
-        userId,
-        createdTime: row.created_time,
-        reason: row.reason,
-        sourceContractId: row.source_contract_id ?? undefined,
-        sourceTitle: row.source_title ?? undefined,
-      })
-    )
-  if (!cursor) return read('', unseenBatchSize)
+  const scope = { userId, seenAfter }
+  // The day expression covers the times from the oldest unseen notice on.
+  const oldest = await pg.oneOrNone<{ created_time: number }>(
+    `select data ->> 'createdTime' as created_time ${unseenSince}
+     order by created_time asc limit 1`,
+    scope
+  )
+  if (!oldest) return 0
+  const segments = offsetSegments(supportedTimeZone(timeZone), oldest.created_time, Date.now())
+  const day = localDaySql(`data ->> 'createdTime'`, segments)
+  const groups = await pg.manyOrNone(
+    `select distinct ${day.sql} as day,
+       case when data ->> 'reason' in ($(dayOnly:list)) then null
+         else data ->> 'sourceContractId' end as contract_id,
+       case when data ->> 'reason' in ($(dayOnly:list)) then null
+         else data ->> 'sourceTitle' end as title
+     ${unseenSince}
+     limit $(limit)`,
+    {
+      ...scope,
+      ...day.params,
+      dayOnly: DAY_ONLY_GROUP_REASONS,
+      limit: UNSEEN_NOTIFICATION_BADGE_LIMIT + 1,
+    }
+  )
+  return groups.length
+}
 
-  // Separate index ranges let SQLite seek directly to the cursor even when
-  // many notifications have the same millisecond timestamp.
-  const tied = await read(
-    " and data ->> 'createdTime' = $(createdTime) and notification_id < $(id)",
-    unseenBatchSize
+function readNewestUnseen(pg: SupabaseDirectClient, userId: string, seenAfter: number) {
+  return pg.map(
+    `select notification_id as id,
+       data ->> 'createdTime' as created_time,
+       data ->> 'reason' as reason,
+       data ->> 'sourceContractId' as source_contract_id,
+       data ->> 'sourceTitle' as source_title
+     ${unseenSince}
+     order by created_time desc, id desc limit $(limit)`,
+    { userId, seenAfter, limit: legacyUnseenLimit },
+    (row): UnseenNotification => ({
+      id: row.id,
+      userId,
+      createdTime: row.created_time,
+      reason: row.reason,
+      sourceContractId: row.source_contract_id ?? undefined,
+      sourceTitle: row.source_title ?? undefined,
+    })
   )
-  if (tied.length === unseenBatchSize) return tied
-  const older = await read(
-    " and data ->> 'createdTime' < $(createdTime)",
-    unseenBatchSize - tied.length
-  )
-  return tied.concat(older)
 }
 
 function updateReactionPath(notification: Notification, owner: string | null) {

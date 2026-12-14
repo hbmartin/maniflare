@@ -102,7 +102,7 @@ function UnseenBubble(props: { count: number }) {
 
   return (
     <div className="bg-primary-500 ring-canvas-0 absolute -right-1.5 -top-1 min-w-4 rounded-full p-[2px] text-center text-[10px] leading-3 text-white ring-2">
-      {count > NOTIFICATIONS_PER_PAGE ? `${NOTIFICATIONS_PER_PAGE}+` : count}
+      {count > UNSEEN_NOTIFICATION_BADGE_LIMIT ? `${UNSEEN_NOTIFICATION_BADGE_LIMIT}+` : count}
     </div>
   )
 }

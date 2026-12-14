@@ -139,26 +139,30 @@ describe('notifications', () => {
     })
     expect(await badgeCount(viewer, 0, 'America/Los_Angeles')).toEqual({ count: 3 })
     expect(await badgeCount(viewer)).toEqual({ count: 2 })
-    expect(
-      (await apiCall(viewer, 'get-unseen-notifications', { mode: 'count', timeZone: 'bogus' }))
-        .status
-    ).toBe(400)
+    // A zone the Worker doesn't know counts by UTC days, rather than failing.
+    expect(await badgeCount(viewer, 0, 'bogus')).toEqual({ count: 2 })
   })
 
-  it('uses the unseen index for time ranges and timestamp ties', async () => {
-    for (const range of [
-      "data ->> 'createdTime' > ? and data ->> 'createdTime' < ?",
-      "data ->> 'createdTime' = ? and notification_id < ?",
+  it('groups notices by local day under each offset the zone used since', async () => {
+    const viewer = await member('badge_seasons')
+    for (const time of [
+      '2026-07-01T06:59:59.999Z', // June 30 in Los Angeles (PDT)
+      '2026-07-01T07:00:00.000Z', // July 1
+      '2026-12-01T07:59:59.999Z', // November 30 (PST)
+      '2026-12-01T08:00:00.000Z', // December 1
+    ])
+      await notify(viewer, time, { createdTime: Date.parse(time), sourceContractId: 'one-market' })
+    expect(await badgeCount(viewer, 0, 'America/Los_Angeles')).toEqual({ count: 4 })
+    expect(await badgeCount(viewer)).toEqual({ count: 2 })
+  })
+
+  it('reads the unseen range through its index', async () => {
+    for (const query of [
+      // The oldest unseen notice, then the distinct groups since.
+      "select data ->> 'createdTime' as created_time from user_notifications where user_id = ? and coalesce(data ->> 'isSeen', 0) = 0 and data ->> 'createdTime' > ? order by created_time asc limit 1",
+      "select distinct data ->> 'sourceContractId' from user_notifications where user_id = ? and coalesce(data ->> 'isSeen', 0) = 0 and data ->> 'createdTime' > ? limit 31",
     ]) {
-      const plan = await one<{ detail: string }>(
-        `explain query plan select notification_id, data ->> 'createdTime' as created_time
-         from user_notifications
-         where user_id = ? and coalesce(data ->> 'isSeen', 0) = 0 and ${range}
-         order by created_time desc, notification_id desc limit 128`,
-        bob.id,
-        now - 1,
-        now
-      )
+      const plan = await one<{ detail: string }>(`explain query plan ${query}`, bob.id, now - 1)
       expect(plan.detail).toContain('user_notifications_unseen_created')
     }
   })
