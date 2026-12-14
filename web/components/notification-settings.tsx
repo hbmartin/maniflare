@@ -1,3 +1,4 @@
+import dynamic from 'next/dynamic'
 import {
   CashIcon,
   ChatIcon,
@@ -25,11 +26,18 @@ import toast from 'react-hot-toast'
 import { FollowMarketModal } from 'web/components/contract/follow-market-modal'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
-import { UserWatchedContractsButton } from 'web/components/notifications/watched-markets'
 import { SwitchSetting } from 'web/components/switch-setting'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 import TrophyIcon from 'web/lib/icons/trophy-icon.svg'
+
+const UserWatchedContractsButton = dynamic(
+  () =>
+    import('web/components/notifications/watched-markets').then(
+      (m) => m.UserWatchedContractsButton
+    ),
+  { loading: () => <span role="status">Loading…</span> }
+)
 
 const emailsEnabled: Array<notification_preference> = [
   'all_comments_on_watched_markets',

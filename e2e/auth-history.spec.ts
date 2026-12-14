@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { codesSentTo, nextLink } from './codes'
+import { openMoreMenu } from './navigation'
+import { withoutWebGL } from './webgl'
 
 const EMAIL = 'auth-history@e2e.test'
 const USERNAME = 'onboardingfan_12345678901'
@@ -46,6 +48,10 @@ test(
       const requester = await context.newPage()
       const pending = await context.newPage()
       const member = await context.newPage()
+      // Headless Chromium draws all three tabs' backgrounds in software.
+      // Keep motion enabled for the sign-in and onboarding confetti checks.
+      if (browserName === 'chromium')
+        await Promise.all([requester, pending, member].map(withoutWebGL))
       await requester.goto('/onboarding?next=' + encodeURIComponent(DESTINATION))
       await expect(requester).toHaveURL(
         (url) => url.pathname === '/sign-in' && url.searchParams.get('next') === DESTINATION
@@ -139,10 +145,9 @@ test(
 
       const home = await context.newPage()
       await home.goto('/home')
-      const profile = home
-        .getByRole('navigation', { name: 'Bottom navigation' })
-        .getByRole('link', { name: 'Profile' })
       const profilePath = '/' + USERNAME
+      const menu = await openMoreMenu(home)
+      const profile = menu.locator('a[href="' + profilePath + '"]')
       await test.step('a same-origin link in a fresh tab offers Home', async () => {
         await profile.evaluate((link) => link.setAttribute('target', '_blank'))
         const [fresh] = await Promise.all([home.waitForEvent('popup'), profile.click()])
@@ -150,6 +155,7 @@ test(
         expect(await fresh.evaluate(() => document.referrer)).toMatch(/\/home$/)
         await expect(fresh.getByRole('link', { name: 'Back to home' })).toBeVisible()
         await fresh.close()
+        if (!(await profile.isVisible())) await openMoreMenu(home)
         await profile.evaluate((link) => link.removeAttribute('target'))
       })
 
@@ -167,8 +173,15 @@ test(
         await expect(back).toBeVisible()
         await back.click({ timeout: 5000 })
         await expect(home).toHaveURL('/home')
+        // WebKit changes the history URL before Next renders the destination.
+        // Wait for the new page so Forward cannot match the outgoing Back button.
+        await expect(home.getByRole('heading', { name: 'Markets', exact: true })).toBeVisible()
         await home.goForward()
         await expect(home).toHaveURL(updated)
+        await expect(home.getByRole('tab', { name: 'Achievements' })).toHaveAttribute(
+          'aria-selected',
+          'true'
+        )
         await expect(back).toBeVisible()
         await home.reload()
         await expect(back).toBeVisible()

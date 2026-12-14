@@ -1,147 +1,112 @@
-import { PencilIcon, PlusIcon } from '@heroicons/react/solid'
-import { JSONContent } from '@tiptap/core'
-import { MAX_DESCRIPTION_LENGTH, Contract } from 'common/contract'
-import { useEffect, useState } from 'react'
+import { PencilIcon, PlusIcon } from '@heroicons/react/outline'
+import { useState } from 'react'
 import { toast } from 'react-hot-toast'
+
+import { MAX_DESCRIPTION_LENGTH, Contract } from 'common/contract'
 import { TextEditor, useTextEditor } from 'web/components/widgets/editor'
 import { useAdminOrMod } from 'web/hooks/use-admin'
 import { useUser } from 'web/hooks/use-user'
 import { updateMarket } from 'web/lib/api/api'
+import { JSONEmpty } from 'web/lib/util/rich-text'
 import { Button } from '../buttons/button'
 import { Row } from '../layout/row'
+import { ModActionBadge } from '../moderation/mod-action'
 import { CollapsibleContent } from '../widgets/collapsible-content'
 import { CreatorBannedFromBettingInfo } from './creator-banned-from-betting-info'
-import { ModActionBadge } from '../moderation/mod-action'
-import { JSONEmpty } from 'web/lib/util/rich-text'
 
-export function ContractDescription(props: {
-  contractId: string // the description is stored on this contract
-  creatorId: string
-  description: string | JSONContent
-  creatorBannedFromBetting?: boolean
-  contract: Contract
-}) {
-  const { contractId, creatorId, description, creatorBannedFromBetting, contract } = props
-
+export function ContractDescription({ contract }: { contract: Contract }) {
+  const { description, creatorId, creatorBannedFromBetting, outcomeType } = contract
   const isModOrAdmin = useAdminOrMod()
   const user = useUser()
   const isCreator = user?.id === creatorId
+  const [editing, setEditing] = useState(false)
+  const empty = JSONEmpty(description)
+  const hasCriteria = outcomeType === 'BINARY' || outcomeType === 'MULTIPLE_CHOICE'
+  const canEdit = isCreator || isModOrAdmin
+
+  if (!hasCriteria && !canEdit && empty && !creatorBannedFromBetting) return null
 
   return (
-    <>
-      <div className="mb-2 mt-6">
-        {isCreator || isModOrAdmin ? (
-          <EditableDescription
-            contractId={contractId}
-            description={description}
-            modAction={!isCreator}
-          />
-        ) : (
-          <CollapsibleContent
-            mediaSize="md"
-            content={description}
-            stateKey={`isCollapsed-contract-${contractId}`}
-            hideCollapse={!user}
-          />
+    <section className="border-primary-300 bg-primary-50 text-ink-800 rounded-r-xl border-l-[3px] px-4 py-3 [&_p]:my-0">
+      <Row className="mb-1 items-center justify-between gap-2">
+        <h2 className="text-primary-800 font-semibold">
+          {hasCriteria ? 'How this resolves' : 'Description'}
+        </h2>
+        {canEdit && !editing && (
+          <Button
+            color={isCreator ? 'gray-white' : 'purple-outline'}
+            size="xs"
+            className="-my-1 gap-1 !bg-transparent !px-2"
+            aria-label={empty ? 'Add description' : 'Edit description'}
+            onClick={() => setEditing(true)}
+          >
+            {!isCreator && <ModActionBadge />}
+            {empty ? <PlusIcon className="h-4 w-4" /> : <PencilIcon className="h-4 w-4" />}
+            {empty ? 'Add' : 'Edit'}
+          </Button>
         )}
-
-        {creatorBannedFromBetting && (
-          <CreatorBannedFromBettingInfo contract={contract} creatorId={creatorId} />
-        )}
-      </div>
-    </>
+      </Row>
+      {editing && canEdit ? (
+        <DescriptionEditor contract={contract} onClose={() => setEditing(false)} />
+      ) : empty ? (
+        <p className="text-ink-700">
+          {hasCriteria ? 'No resolution rules provided.' : 'No description yet.'}{' '}
+          {!isCreator && !contract.isResolved && (
+            <a className="text-primary-700 font-semibold underline" href="#discussion">
+              Ask the creator to clarify
+            </a>
+          )}
+        </p>
+      ) : (
+        <CollapsibleContent
+          mediaSize="md"
+          content={description}
+          stateKey={`isCollapsed-contract-${contract.id}`}
+          defaultCollapse
+          showMorePlacement="bottom"
+        />
+      )}
+      {creatorBannedFromBetting && (
+        <CreatorBannedFromBettingInfo contract={contract} creatorId={creatorId} />
+      )}
+    </section>
   )
 }
 
-function EditableDescription(props: {
-  contractId: string
-  description: string | JSONContent
-  modAction?: boolean
-}) {
-  const { contractId, description, modAction } = props
-  const [editing, setEditing] = useState(false)
-
+// Only create the editor when requested. Readers, including the creator, see
+// the latest published criteria without a second editor tracking live updates.
+function DescriptionEditor({ contract, onClose }: { contract: Contract; onClose: () => void }) {
+  const [saving, setSaving] = useState(false)
   const editor = useTextEditor({
     size: 'md',
     max: MAX_DESCRIPTION_LENGTH,
-    defaultValue: description,
+    defaultValue: contract.description,
   })
 
-  useEffect(() => {
-    if (!editor || editing) return
-
-    const currentContent = editor.getJSON()
-    const newContent = typeof description === 'string' ? description : description
-
-    if (JSON.stringify(currentContent) !== JSON.stringify(newContent)) {
-      editor.commands.setContent(newContent)
-    }
-  }, [description, editor, editing])
-
-  const isDescriptionEmpty = JSONEmpty(description)
-  const [saving, setSaving] = useState(false)
-
-  async function saveDescription() {
-    if (!editor) return
+  async function save() {
+    if (!editor || saving) return
     setSaving(true)
-    await updateMarket({
-      contractId: contractId,
-      descriptionJson: JSON.stringify(editor.getJSON()),
-    })
-      .catch((e) => {
-        console.error(e)
-        toast.error('Failed to save description. Try again?')
+    try {
+      await updateMarket({
+        contractId: contract.id,
+        descriptionJson: JSON.stringify(editor.getJSON()),
       })
-      .finally(() => setSaving(false))
+      onClose()
+    } catch {
+      setSaving(false)
+      toast.error('Could not save the description. Your edits are still here.')
+    }
   }
 
-  return editing ? (
+  return (
     <>
       <TextEditor editor={editor} />
-      <Row className="my-2 justify-end gap-2">
-        <Button color="gray" onClick={() => setEditing(false)}>
+      <Row className="mt-2 justify-end gap-2">
+        <Button color="gray" disabled={saving} onClick={onClose}>
           Cancel
         </Button>
-        <Button
-          onClick={async () => {
-            await saveDescription()
-            setEditing(false)
-          }}
-          loading={saving}
-          disabled={saving}
-        >
+        <Button onClick={save} loading={saving} disabled={!editor || saving}>
           Save
-        </Button>
-      </Row>
-    </>
-  ) : (
-    <>
-      {!isDescriptionEmpty && (
-        <CollapsibleContent
-          content={description}
-          mediaSize="md"
-          stateKey={`isCollapsed-contract-${contractId}`}
-        />
-      )}
-      <Row className="justify-end">
-        <Button
-          color={modAction ? 'purple-outline' : 'gray-white'}
-          size="2xs"
-          onClick={() => {
-            setEditing(true)
-            editor?.commands.focus('end')
-          }}
-        >
-          {modAction && <ModActionBadge className="mr-1" />}
-          {isDescriptionEmpty ? (
-            <>
-              <PlusIcon className="mr-1 inline h-4 w-4" /> Add description
-            </>
-          ) : (
-            <>
-              <PencilIcon className="mr-1 inline h-4 w-4" /> Edit description
-            </>
-          )}
         </Button>
       </Row>
     </>

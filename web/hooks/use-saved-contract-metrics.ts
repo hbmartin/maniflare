@@ -6,11 +6,9 @@ import { useEvent } from 'client-common/hooks/use-event'
 import { useRequestGeneration } from 'client-common/hooks/use-request-generation'
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import { calculateUpdatedMetricsForContracts } from 'common/calculate-metrics'
-import { useUser } from './use-user'
 import { uniqBy } from 'lodash'
-import { useBatchedGetter } from 'client-common/hooks/use-batched-getter'
+import { useUser } from './use-user'
 import { api } from 'web/lib/api/api'
-import { queryHandlers } from 'web/lib/api/batch-query-handlers'
 
 export const useSavedContractMetrics = (contract: Contract, answerId?: string) => {
   const allMetrics = useAllSavedContractMetrics(contract, answerId)
@@ -82,18 +80,4 @@ export const useAllSavedContractMetrics = (contract: Contract, answerId?: string
   })
 
   return savedMetrics
-}
-
-export const useHasContractMetrics = (contractId: string) => {
-  const user = useUser()
-  const [hasMetric] = useBatchedGetter<boolean>(
-    queryHandlers,
-    'contract-metrics',
-    contractId,
-    false,
-    !!user?.id,
-    user?.id
-  )
-
-  return hasMetric
 }

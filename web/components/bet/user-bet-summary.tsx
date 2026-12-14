@@ -20,10 +20,7 @@ import { getVersusAnswers, getVersusShares } from 'common/versus'
 import { MultiNumericSellPanel } from 'web/components/answers/numeric-sell-panel'
 import { SellRow } from 'web/components/bet/sell-row'
 import { useAdmin } from 'web/hooks/use-admin'
-import {
-  useAllSavedContractMetrics,
-  useSavedContractMetrics,
-} from 'web/hooks/use-saved-contract-metrics'
+import { useAllSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
 import { useUser } from 'web/hooks/use-user'
 import { useDisplayUserById } from 'web/hooks/use-users'
 import { Button } from '../buttons/button'
@@ -39,34 +36,30 @@ import { MoneyDisplay } from './money-display'
 import { SellSharesModal } from './sell-row'
 import { ShareBetModal } from './share-bet'
 
-export function UserBetsSummary(props: {
-  contract: Contract
-  initialMetrics?: ContractMetric
-  className?: string
-  includeSellButton?: User | null | undefined
-}) {
-  const { contract, className, includeSellButton } = props
-  const metrics = useSavedContractMetrics(contract) ?? props.initialMetrics
-
-  if (!metrics) return <></>
-  return (
-    <BetsSummary
-      contract={contract}
-      metric={metrics}
-      className={className}
-      includeSellButton={includeSellButton}
-      areYourBets
-    />
-  )
-}
-
-export function BetsSummary(props: {
+type BetsSummaryProps = {
+  answerMetrics?: ContractMetric[]
   contract: Contract
   metric: ContractMetric
   areYourBets: boolean
   className?: string
   includeSellButton?: User | null | undefined
-}) {
+}
+
+export function BetsSummary(props: BetsSummaryProps) {
+  if (props.metric.invested === 0 && props.metric.profit === 0) return null
+  // Profile rows only have summary metrics. A two-answer position may be
+  // stored against either answer so it needs both rows for a share receipt.
+  if (props.areYourBets && !props.answerMetrics && isBinaryMulti(props.contract))
+    return <VersusSummary {...props} />
+  return <PositionSummary {...props} />
+}
+
+function VersusSummary(props: BetsSummaryProps) {
+  const answerMetrics = useAllSavedContractMetrics(props.contract)
+  return <PositionSummary {...props} answerMetrics={answerMetrics} />
+}
+
+function PositionSummary(props: BetsSummaryProps) {
   const { contract, metric, className, includeSellButton, areYourBets } = props
   const { resolution, outcomeType } = contract
   const [showShareModal, setShowShareModal] = useState(false)
@@ -88,9 +81,8 @@ export function BetsSummary(props: {
   // which back opposite sides. Derive the position from the per-answer
   // metrics instead, relative to the main answer.
   const versusAnswers = getVersusAnswers(contract)
-  const myAnswerMetrics = useAllSavedContractMetrics(contract)
   const versusShares =
-    versusAnswers && areYourBets ? getVersusShares(contract, myAnswerMetrics) : undefined
+    versusAnswers && areYourBets ? getVersusShares(contract, props.answerMetrics) : undefined
   const versusWinAmount = versusShares
     ? versusShares.sharesOutcome === 'NO'
       ? versusShares.noShares
@@ -100,9 +92,8 @@ export function BetsSummary(props: {
   const expectation = prob * yesWinnings + (1 - prob) * noWinnings
   const user = useUser()
   const isAdmin = useAdmin()
-  const bettor = useDisplayUserById(metric.userId)
-
-  if (metric.invested === 0 && metric.profit === 0) return null
+  const otherUser = useDisplayUserById(areYourBets ? undefined : metric.userId)
+  const bettor = areYourBets ? user : otherUser
 
   const avgPrice = maxSharesOutcome ? metric.invested / metric.totalShares[maxSharesOutcome] : 0
 
@@ -229,6 +220,7 @@ export function BetsSummary(props: {
           (!isMultiCpmm(contract) || isBinaryMulti(contract)) && (
             <Row className="items-center gap-2">
               <SellRow
+                metric={metric}
                 contract={contract as CPMMContract}
                 user={includeSellButton}
                 hideStatus={true}

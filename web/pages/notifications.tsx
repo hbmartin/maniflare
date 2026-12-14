@@ -31,7 +31,7 @@ import {
 } from 'web/components/notifications/notification-helpers'
 import { NotificationItem } from 'web/components/notifications/notification-types'
 import { SEO } from 'web/components/SEO'
-import { ShowMoreLessButton } from 'web/components/widgets/collapsible-content'
+import { ShowMoreLessButton } from 'web/components/widgets/show-more-less-button'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { Pagination } from 'web/components/widgets/pagination'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'

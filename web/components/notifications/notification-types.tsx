@@ -1,3 +1,4 @@
+import dynamic from 'next/dynamic'
 import { GiftIcon, StarIcon } from '@heroicons/react/solid'
 import clsx from 'clsx'
 import { TRADED_TERM } from 'common/envs/constants'
@@ -44,7 +45,7 @@ import { useReview } from 'web/hooks/use-review'
 import { api } from 'web/lib/api/api'
 import { Button } from '../buttons/button'
 import { Modal } from '../layout/modal'
-import { Rating, ReviewPanel } from '../reviews/stars'
+import type { Rating } from '../reviews/stars'
 import { Linkify } from '../widgets/linkify'
 import { TokenNumber } from '../widgets/token-number'
 import {
@@ -58,6 +59,10 @@ import {
 } from './notification-helpers'
 import { useInstance } from 'web/lib/instance'
 import { MultipleAvatarIcons } from 'web/components/notifications/multiple-avatar-icons'
+
+const ReviewPanel = dynamic(() => import('../reviews/stars').then((m) => m.ReviewPanel), {
+  loading: () => <span role="status">Loading…</span>,
+})
 
 export function NotificationItem(props: { notification: Notification; isChildOfGroup?: boolean }) {
   const { notification, isChildOfGroup } = props

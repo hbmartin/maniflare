@@ -56,7 +56,13 @@ function resolveSearch(values: SearchQueryValues, defaults: SearchParams): Searc
     s: sort.success ? sort.data : defaults.s,
     f: filter.success ? filter.data : defaults.f,
     ct: contractType.success ? contractType.data : defaults.ct,
-    t: values.t === 'Users' || values.t === 'Questions' ? values.t : defaults.t,
+    t:
+      values.t === 'Users' ||
+      values.t === 'Questions' ||
+      values.t === 'Topics' ||
+      values.t === 'Following'
+        ? values.t
+        : defaults.t,
     tf: !topic || FIRESTORE_DOC_REF_ID_REGEX.test(topic) ? topic : defaults.tf,
     gids: values.gids ?? defaults.gids,
     li:

@@ -1,8 +1,9 @@
 import Link from 'next/link'
 import clsx from 'clsx'
-import { useUser } from 'web/hooks/use-user'
+
 import { isAprilFools } from 'common/util/time'
-import { LogoIcon } from '../icons/logo-icon'
+import { LogoIcon } from 'web/components/icons/logo-icon'
+import { useUser } from 'web/hooks/use-user'
 import { instanceWordmark, useInstance } from 'web/lib/instance'
 import { InstanceLogoImage } from './instance-logo-image'
 
@@ -27,46 +28,34 @@ function JesterHatLogoSvg({ className }: { className?: string }) {
   )
 }
 
-export function ManifoldLogo(props: { className?: string; twoLine?: boolean }) {
-  const { className } = props
+export function ManifoldLogo(props: { className?: string }) {
   const user = useUser()
-  const { name, accentColor } = useInstance()
-  const aprilFools = isAprilFools()
+  const { name } = useInstance()
 
   return (
-    <div className="flex items-center gap-2">
-      <Link
-        href={user ? '/home' : '/'}
-        className={clsx(
-          'group flex w-full flex-row items-center gap-0.5 px-1 outline-none',
-          className
-        )}
-      >
-        <InstanceLogoImage
-          className="h-10 w-10"
-          fallback={
-            aprilFools ? (
-              <JesterHatLogoSvg className="h-10 w-10 shrink-0 transition-transform group-hover:rotate-12" />
-            ) : (
-              <LogoIcon
-                className={clsx(
-                  'h-10 w-10 shrink-0 transition-transform group-hover:rotate-12',
-                  accentColor ? 'stroke-primary-700' : 'stroke-indigo-700 dark:stroke-white'
-                )}
-                aria-hidden
-              />
-            )
-          }
-        />
-        <div
-          className={clsx(
-            'text-xl font-thin',
-            accentColor ? 'text-primary-700' : 'text-indigo-700 dark:text-white'
-          )}
-        >
-          {instanceWordmark(name)}
-        </div>
-      </Link>
-    </div>
+    <Link
+      href={user ? '/home' : '/'}
+      prefetch={false}
+      className={clsx(
+        'text-primary-700 flex min-h-11 min-w-0 items-center gap-2 rounded-lg',
+        props.className
+      )}
+    >
+      <InstanceLogoImage
+        className="h-9 w-9"
+        fallback={
+          isAprilFools() ? (
+            <JesterHatLogoSvg className="h-9 w-9 shrink-0" />
+          ) : (
+            <span className="bg-primary-500 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white">
+              <LogoIcon className="h-8 w-8" strokeWidth="1.15" aria-hidden />
+            </span>
+          )
+        }
+      />
+      <span className="break-anywhere line-clamp-2 text-xl font-bold leading-tight tracking-tight">
+        {instanceWordmark(name)}
+      </span>
+    </Link>
   )
 }

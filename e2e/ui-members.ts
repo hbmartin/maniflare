@@ -1,0 +1,50 @@
+import { expect, type Page } from '@playwright/test'
+
+import { codesSentTo, nextCode } from './codes'
+
+const visitorAddresses = {
+  account: '10.0.2.1',
+  profile: '10.0.2.2',
+  browse: '10.0.2.3',
+  home: '10.0.2.4',
+  headers: '10.0.2.5',
+  'sign-out': '10.0.2.6',
+  'profile-viewer': '10.0.2.7',
+  'topic-urls': '10.0.2.8',
+  'query-navigation': '10.0.2.9',
+  'username-only': '10.0.2.10',
+  'browse-reader': '10.0.2.11',
+  'browse-creator': '10.0.2.12',
+  'browse-pagination': '10.0.2.13',
+  'browse-followed': '10.0.2.14',
+  nav: '10.0.2.15',
+  discovery: '10.0.2.16',
+  'discovery-author': '10.0.2.17',
+}
+
+export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
+  const email = 'ui-' + fixture + '@e2e.test'
+  // Give separate visitors independent sign-in rate limits.
+  const headers = { 'cf-connecting-ip': visitorAddresses[fixture] }
+  const seen = codesSentTo(email)
+  const sent = await page.request.post('/api/auth/email-otp/send-verification-otp', {
+    headers,
+    data: { email, type: 'sign-in' },
+  })
+  expect(sent.status()).toBe(200)
+  const signedIn = await page.request.post('/api/auth/sign-in/email-otp', {
+    headers,
+    data: { email, otp: await nextCode(email, seen) },
+  })
+  expect(signedIn.status()).toBe(200)
+}
+
+export async function join(page: Page, fixture: keyof typeof visitorAddresses) {
+  const username = 'ui_' + fixture.replaceAll('-', '_')
+  const response = await page.request.post('/api/createuser', {
+    data: { username },
+  })
+  expect(response.ok(), await response.text()).toBe(true)
+  const { user } = await response.json()
+  return { id: user.id as string, username }
+}

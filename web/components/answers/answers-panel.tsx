@@ -37,11 +37,12 @@ import {
 import { ContractMetric, isSummary } from 'common/contract-metric'
 import { User } from 'common/user'
 import { buildArray } from 'common/util/array'
+import { formatPercent } from 'common/util/format'
 import { floatingEqual } from 'common/util/math'
 import { searchInAny } from 'common/util/parse'
 import { debounce, groupBy, sumBy } from 'lodash'
 import Link from 'next/link'
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Button, buttonClass } from 'web/components/buttons/button'
 import { TradesModal, TradesNumber } from 'web/components/contract/trades-button'
@@ -251,7 +252,7 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
           canAddAnswer={canAddAnswer}
           text={query}
           setText={setQuery}
-          className={clsx('bg-canvas-0 sticky z-10', floatingSearchClassName ?? 'top-[48px]')}
+          className={clsx('bg-canvas-0 sticky z-10', floatingSearchClassName ?? 'top-14')}
           sort={sort}
           setSort={setSort}
           showDefaultSort={showSetDefaultSort && contract.sort !== sort}
@@ -261,9 +262,9 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
       )}
       <Col ref={answersContainerRef}>
         {showNoAnswers ? (
-          <div className="text-ink-500 p-4 pt-20 text-center">No answers yet</div>
+          <div className="text-ink-600 p-4 text-center">No answers yet</div>
         ) : (
-          <Col className="mx-[2px] mt-1 gap-2">
+          <Col className="divide-ink-100 mt-1 divide-y">
             {answersToShow.map((answer) => (
               <AnswerRow
                 key={answer.id}
@@ -272,6 +273,7 @@ export const AnswersPanel = memo(function AnswersPanel(props: {
                 user={user}
                 myMetric={metricByAnswerId[answer.id]}
                 shouldShowPositions={shouldShowPositions}
+                selected={selectedAnswerIds.includes(answer.id)}
                 dimmed={
                   selectedAnswerIds.length > 0 &&
                   !selectedAnswerIds.includes(answer.id) &&
@@ -331,6 +333,7 @@ const AnswerRow = memo(function AnswerRow(props: {
   shouldShowPositions: boolean
   // Faded: other answers are selected for the chart and this one is not.
   dimmed: boolean
+  selected: boolean
   unfilledBets: LimitBet[] | undefined
   shouldShowLimitOrderChart: boolean
   onAnswerCommentClick?: (answer: Answer) => void
@@ -350,7 +353,8 @@ const AnswerRow = memo(function AnswerRow(props: {
     <AnswerComponent
       myMetric={props.myMetric}
       shouldShowPositions={props.shouldShowPositions}
-      className={props.dimmed ? 'opacity-70' : ''}
+      selected={props.selected}
+      className={props.dimmed ? 'opacity-80' : ''}
       user={props.user}
       answer={answer}
       contract={props.contract}
@@ -553,6 +557,7 @@ export function AnswerComponent(props: {
   feedReason?: string
   className?: string
   shouldShowPositions?: boolean
+  selected?: boolean
   myMetric?: ContractMetric
 }) {
   const {
@@ -683,67 +688,91 @@ export function AnswerComponent(props: {
     }
   )
 
-  return (
-    <Col className={'full rounded'}>
-      <AnswerBar
-        color={color}
-        prob={prob}
-        resolvedProb={resolvedProb}
-        onHover={onHover}
-        onClick={() => onClick?.(answer)}
-        className={clsx('group', onClick && 'cursor-pointer', className)}
-        barColor={barColor}
-        label={
-          <Row className={'items-center gap-2'}>
-            {answerCreatorIsNotContractCreator && <AnswerAvatar answer={answer} />}
-            <AnswerStatus contract={contract} answer={answer} />
-            {answer.isOther ? (
-              <span className={textColorClass}>
-                Other{' '}
-                <InfoTooltip
-                  className="!text-ink-600 dark:!text-ink-700"
-                  text={OTHER_TOOLTIP_TEXT}
-                  tooltipParams={{ placement: 'bottom' }}
-                />
-              </span>
-            ) : (
-              <CreatorAndAnswerLabel
-                text={answer.text}
-                createdTime={answer.createdTime}
-                className={clsx('items-center text-sm !leading-none sm:text-base', textColorClass)}
-              />
-            )}
-          </Row>
-        }
-        end={
-          <Row className={'items-center gap-1'}>
-            {shouldShowLimitOrderChart && isClient && !!hasLimitOrders && (
-              <MiniDepthChart
-                limitOrders={unfilledBets}
-                prob={prob}
-                onClick={() => setLimitBetModalOpen(true)}
-                numOrders={unfilledBets?.length}
-              />
-            )}
-            <BetButtons
-              contract={contract}
-              answer={answer}
-              fillColor={barColor}
-              feedReason={feedReason}
-            />
-            <DropdownMenu
-              closeOnClick
-              buttonContent={<DotsVerticalIcon className="h-5 w-5" aria-hidden />}
-              items={dropdownItems}
-              withinOverflowContainer
-            />
-          </Row>
-        }
+  const compare = contract.outcomeType === 'MULTIPLE_CHOICE' && !!onClick
+  const controls = (
+    <Row className="flex-wrap items-center justify-end gap-1">
+      {shouldShowLimitOrderChart && isClient && !!hasLimitOrders && (
+        <MiniDepthChart
+          limitOrders={unfilledBets}
+          prob={prob}
+          onClick={() => setLimitBetModalOpen(true)}
+          numOrders={unfilledBets?.length}
+        />
+      )}
+      <BetButtons
+        large={compare}
+        contract={contract}
+        answer={answer}
+        fillColor={barColor}
+        feedReason={feedReason}
       />
+      <DropdownMenu
+        closeOnClick
+        buttonClass={
+          compare ? 'h-11 w-8 sm:w-11 justify-center rounded-lg hover:bg-canvas-50' : undefined
+        }
+        buttonContent={<DotsVerticalIcon className="h-5 w-5" aria-hidden />}
+        items={dropdownItems}
+        withinOverflowContainer
+      />
+    </Row>
+  )
+  return (
+    <Col className="min-w-0 rounded">
+      {compare ? (
+        <AnswerComparison
+          key={answer.id}
+          answer={answer}
+          contract={contract}
+          creator={answerCreatorIsNotContractCreator && <AnswerAvatar answer={answer} />}
+          controls={controls}
+          onHover={onHover}
+          onClick={onClick}
+          selected={!!props.selected}
+          prob={prob}
+          color={color}
+        />
+      ) : (
+        <AnswerBar
+          color={color}
+          prob={prob}
+          resolvedProb={resolvedProb}
+          onHover={onHover}
+          onClick={() => onClick?.(answer)}
+          className={clsx('group', onClick && 'cursor-pointer', className)}
+          barColor={barColor}
+          label={
+            <Row className={'items-center gap-2'}>
+              {answerCreatorIsNotContractCreator && <AnswerAvatar answer={answer} />}
+              <AnswerStatus contract={contract} answer={answer} />
+              {answer.isOther ? (
+                <span className={textColorClass}>
+                  Other{' '}
+                  <InfoTooltip
+                    className="!text-ink-600 dark:!text-ink-700"
+                    text={OTHER_TOOLTIP_TEXT}
+                    tooltipParams={{ placement: 'bottom' }}
+                  />
+                </span>
+              ) : (
+                <CreatorAndAnswerLabel
+                  text={answer.text}
+                  createdTime={answer.createdTime}
+                  className={clsx(
+                    'items-center text-sm !leading-none sm:text-base',
+                    textColorClass
+                  )}
+                />
+              )}
+            </Row>
+          }
+          end={controls}
+        />
+      )}
 
       <Col>
         <Row className={'select-none flex-wrap items-center justify-end gap-2 px-3 py-0.5 text-xs'}>
-          <Row className="text-ink-500 gap-1.5">
+          <Row className="text-ink-500 flex-wrap gap-1.5">
             {user && shouldShowPositions && myMetric && (
               <AnswerPosition
                 contract={contract}
@@ -797,6 +826,68 @@ export function AnswerComponent(props: {
         </Modal>
       )}
     </Col>
+  )
+}
+
+function AnswerComparison(props: {
+  answer: Answer
+  contract: MultiContract
+  creator: ReactNode
+  controls: ReactNode
+  prob: number
+  color: string
+  selected: boolean
+  onHover?: (hovering: boolean) => void
+  onClick: (answer: Answer) => void
+}) {
+  const { answer, contract, creator, controls, prob, color, selected, onHover, onClick } = props
+  const open = tradingAllowed(contract, answer)
+  return (
+    <div
+      className={clsx(
+        'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 py-2 sm:gap-x-4',
+        selected && 'bg-primary-50 rounded-lg'
+      )}
+      onPointerEnter={() => onHover?.(true)}
+      onPointerLeave={() => onHover?.(false)}
+    >
+      <div className="flex min-w-[7rem] flex-1 items-center gap-1.5">
+        {creator}
+        <button
+          type="button"
+          className="text-ink-900 hover:text-primary-700 flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-2 rounded-md text-left font-semibold leading-tight"
+          onClick={() => onClick(answer)}
+          aria-label={`Chart ${answer.text}`}
+          aria-pressed={selected}
+        >
+          <span className="flex w-full items-center gap-2">
+            <span
+              aria-hidden
+              className="h-2 w-2 shrink-0 rounded-full"
+              style={{ backgroundColor: color }}
+            />
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+              {answer.isOther ? 'Other' : answer.text}
+            </span>
+          </span>
+          <span aria-hidden className="bg-ink-100 block h-1.5 w-full rounded-full">
+            <span
+              className="bg-primary-500 block h-full rounded-full"
+              style={{ width: prob * 100 + '%' }}
+            />
+          </span>
+        </button>
+        {answer.isOther && <InfoTooltip text={OTHER_TOOLTIP_TEXT} />}
+      </div>
+      {open ? (
+        <span className="text-ink-900 min-w-12 text-right text-lg font-bold tabular-nums">
+          {formatPercent(prob)}
+        </span>
+      ) : (
+        <AnswerStatus contract={contract} answer={answer} />
+      )}
+      <div className="ml-auto min-w-0">{controls}</div>
+    </div>
   )
 }
 

@@ -1,16 +1,14 @@
 import { BookmarkIcon } from '@heroicons/react/outline'
-import clsx from 'clsx'
 import { User } from 'common/user'
 import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { Button, IconButton } from 'web/components/buttons/button'
+import { Button } from 'web/components/buttons/button'
 import { FollowMarketModal } from 'web/components/contract/follow-market-modal'
-import { Row } from 'web/components/layout/row'
 import { Contract } from 'common/contract'
-import { goToSignIn } from 'web/lib/auth/client'
 import { track } from 'web/lib/service/analytics'
 import { api } from 'web/lib/api/api'
 import { BookmarkIcon as FilledBookmarkIcon } from '@heroicons/react/solid'
+import { useRequestGeneration } from 'client-common/hooks/use-request-generation'
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 
 export const FollowMarketButton = (props: {
@@ -19,104 +17,84 @@ export const FollowMarketButton = (props: {
 }) => {
   const { contract, user } = props
   const [open, setOpen] = useState(false)
-  const { following, setFollowing } = useIsWatching(contract, user)
-
-  return (
-    <Button
-      size="sm"
-      color="gray-outline"
-      onClick={async () => {
-        if (!user) return goToSignIn()
-        if (following) {
-          unfollowMarket(contract.id, contract.slug).then(() => setFollowing(false))
-        } else {
-          followMarket(contract.id, contract.slug).then(() => setFollowing(true))
-        }
-        if (!user.hasSeenContractFollowModal) {
-          await api('me/update', { hasSeenContractFollowModal: true })
-          setOpen(true)
-        }
-      }}
-    >
-      {following ? (
-        <Row className="items-center gap-1.5">
-          <FilledBookmarkIcon className="h-4 w-4" aria-hidden="true" />
-          Unfollow
-        </Row>
-      ) : (
-        <Row className="items-center gap-1.5">
-          <BookmarkIcon className="h-4 w-4" aria-hidden="true" />
-          Follow
-        </Row>
-      )}
-      <FollowMarketModal
-        open={open}
-        setOpen={setOpen}
-        title={`You ${following ? 'followed' : 'unfollowed'} a question!`}
-      />
-    </Button>
-  )
-}
-export const FollowMarketIconButton = (props: {
-  contract: Contract
-  user: User | undefined | null
-}) => {
-  const { contract, user } = props
-  const [open, setOpen] = useState(false)
-  const { following, setFollowing } = useIsWatching(contract, user)
-
-  return (
-    <IconButton
-      size="xs"
-      aria-label={following ? 'Unfollow market' : 'Follow market'}
-      onClick={async () => {
-        if (!user) return goToSignIn()
-        if (following) {
-          unfollowMarket(contract.id, contract.slug).then(() => setFollowing(false))
-        } else {
-          followMarket(contract.id, contract.slug).then(() => setFollowing(true))
-        }
-        if (!user.hasSeenContractFollowModal) {
-          await api('me/update', { hasSeenContractFollowModal: true })
-          setOpen(true)
-        }
-      }}
-    >
-      {following ? (
-        <FilledBookmarkIcon className={clsx('h-5 w-5')} aria-hidden="true" />
-      ) : (
-        <BookmarkIcon strokeWidth={2.5} className={clsx('h-5 w-5')} aria-hidden="true" />
-      )}
-      <FollowMarketModal
-        open={open}
-        setOpen={setOpen}
-        title={`You ${following ? 'followed' : 'unfollowed'} a question!`}
-      />
-    </IconButton>
-  )
-}
-
-const useIsWatching = (contract: Contract, user: User | undefined | null) => {
-  const [following, setFollowing] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [following, setFollowing] = useState<boolean>()
+  const [failed, setFailed] = useState(false)
+  const [retry, setRetry] = useState(0)
+  const userId = user?.id
+  const version = useRequestGeneration(JSON.stringify([contract.id, userId]))
 
   useEffect(() => {
-    if (!user) return
-    api('get-is-following-market', { contractId: contract.id }).then((res) =>
-      setFollowing(res.following)
-    )
-  }, [user?.id, contract.id, user?.lastBetTime])
+    if (!userId) return
+    const current = ++version.current
+    api('get-is-following-market', { contractId: contract.id })
+      .then((result) => {
+        if (current === version.current) setFollowing(result.following)
+      })
+      .catch(() => {
+        if (current === version.current) setFailed(true)
+      })
+  }, [userId, contract.id, retry, user?.lastBetTime])
 
   useApiSubscription({
     topics: [`contract-follow/${contract.id}`],
     onBroadcast: (msg) => {
-      if (msg.data.followerId === user?.id) {
+      if (msg.data.followerId === userId) {
         setFollowing(msg.data.follow as boolean)
+        setFailed(false)
+        version.current++
       }
     },
     enabled: !!user,
   })
 
-  return { following, setFollowing }
+  async function toggle() {
+    if (!user || pending) return
+    if (failed) {
+      setFailed(false)
+      setRetry((current) => current + 1)
+      return
+    }
+    if (following == null) return
+    setPending(true)
+    try {
+      await (following ? unfollowMarket : followMarket)(contract.id, contract.slug)
+      setFollowing(!following)
+      if (!following && !user.hasSeenContractFollowModal) {
+        setOpen(true)
+        await api('me/update', { hasSeenContractFollowModal: true })
+      }
+    } catch {
+      // The follow helpers show the error. Keep the previous selection.
+    } finally {
+      setPending(false)
+    }
+  }
+
+  if (!user) return null
+  return (
+    <>
+      <Button
+        size="xs"
+        color={following ? 'indigo-white' : 'gray-outline'}
+        className="min-h-10 min-w-24 gap-1 sm:min-w-28"
+        aria-label={
+          failed ? 'Retry follow status' : following ? 'Unfollow market' : 'Follow market'
+        }
+        aria-pressed={following}
+        disabled={pending || (following == null && !failed)}
+        onClick={toggle}
+      >
+        {following ? (
+          <FilledBookmarkIcon className="h-4 w-4" aria-hidden />
+        ) : (
+          <BookmarkIcon className="h-4 w-4" aria-hidden />
+        )}
+        {failed ? 'Retry' : following ? 'Following' : 'Follow'}
+      </Button>
+      {open && <FollowMarketModal open setOpen={setOpen} title="Following this market" />}
+    </>
+  )
 }
 
 export async function unfollowMarket(contractId: string, contractSlug: string) {

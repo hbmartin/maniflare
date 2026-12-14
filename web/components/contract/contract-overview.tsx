@@ -7,7 +7,7 @@ import { Answer, MultiSort, getDefaultSort } from 'common/answer'
 import { DisplayUser } from 'common/api/user-types'
 import { Bet } from 'common/bet'
 import { getAutoBountyPayoutPerHour } from 'common/bounty'
-import { getAnswerProbability } from 'common/calculate'
+import { getDisplayProbability } from 'common/calculate'
 import { HistoryPoint, MultiPoints } from 'common/chart'
 import { ChartPosition } from 'common/chart-position'
 import {
@@ -34,8 +34,8 @@ import { type ChartAnnotation } from 'common/chart-annotation'
 import { filterDefined } from 'common/util/array'
 import { formatMoney, formatPercent } from 'common/util/format'
 import { searchInAny } from 'common/util/parse'
-import { isEqual, orderBy } from 'lodash'
-import { FaArrowDown, FaArrowUp, FaChartArea } from 'react-icons/fa'
+import { isEqual } from 'lodash'
+import { FaChartArea } from 'react-icons/fa'
 import { BinaryMultiAnswersPanel } from 'web/components/answers/binary-multi-answers-panel'
 import { NumberDistributionChart, NumericBetPanel } from 'web/components/answers/numeric-bet-panel'
 import { NumberContractChart } from 'web/components/charts/contract/number'
@@ -52,7 +52,6 @@ import { SizedContainer } from 'web/components/sized-container'
 import { useAnnotateChartTools } from 'web/hooks/use-chart-annotations'
 import { useChartPositions } from 'web/hooks/use-chart-positions'
 
-import { useIsMobile } from 'web/hooks/use-is-mobile'
 import { useUser } from 'web/hooks/use-user'
 import { ValueStore, createValueStore, useValueStore } from 'web/hooks/use-value-store'
 import {
@@ -68,7 +67,6 @@ import { ChartAnnotations, EditChartAnnotationsButton } from '../charts/chart-an
 import { ChartPositionsCarousel } from '../charts/chart-positions'
 import { MultiBinaryChart, SizedBinaryChart } from '../charts/contract/binary'
 import { ChoiceContractChart } from '../charts/contract/choice'
-import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import { MultiDateContractChart } from '../charts/contract/multi-date'
 import { MultiNumericContractChart } from '../charts/contract/multi-numeric'
 import { PseudoNumericContractChart } from '../charts/contract/pseudo-numeric'
@@ -83,12 +81,13 @@ import { PollPanel } from '../poll/poll-panel'
 import { AlertBox } from '../widgets/alert-box'
 import { GradientContainer } from '../widgets/gradient-container'
 import { LoadingIndicator } from '../widgets/loading-indicator'
-import { Tooltip } from '../widgets/tooltip'
+import { BetDialog } from '../bet/bet-dialog'
 import { isAdminOrMod } from 'common/user'
 
 export const ContractOverview = memo(
   (props: {
     contract: Contract
+    totalBets: number
     betPoints: HistoryPoint<Partial<Bet>>[] | MultiPoints
     // The time of the latest bet among the rows the server-rendered part of
     // betPoints was made from.
@@ -129,11 +128,13 @@ export const ContractOverview = memo(
       setGraphUser,
     } = props
 
+    const history = { totalBets: props.totalBets, hideGraph, setHideGraph }
     switch (contract.outcomeType) {
       case 'BINARY':
         return (
           <BinaryOverview
-            betPoints={betPoints as any}
+            {...history}
+            betPoints={betPoints as HistoryPoint<Partial<Bet>>[]}
             contract={contract}
             resolutionRating={resolutionRating}
             chartAnnotations={chartAnnotations}
@@ -157,6 +158,7 @@ export const ContractOverview = memo(
         if (isBinaryMulti(contract)) {
           return (
             <BinaryChoiceOverview
+              {...history}
               contract={contract as CPMMMultiContract}
               points={betPoints as any}
               showResolver={showResolver}
@@ -169,6 +171,7 @@ export const ContractOverview = memo(
         }
         return (
           <ChoiceOverview
+            totalBets={props.totalBets}
             contract={contract}
             points={betPoints as MultiPoints}
             serverLastBetTime={props.serverLastBetTime}
@@ -239,7 +242,33 @@ export const ContractOverview = memo(
   }
 )
 
-const BinaryOverview = (props: {
+type HistoryControls = {
+  totalBets: number
+  hideGraph: boolean
+  setHideGraph: (hide: boolean) => void
+}
+
+function HistoryHeading({ totalBets, hideGraph, setHideGraph }: HistoryControls) {
+  return (
+    <Row className="border-ink-200 mt-1 flex-wrap items-center justify-between gap-x-2 border-t pt-2">
+      {totalBets ? (
+        <h2 className="text-ink-900 text-base font-semibold">Chance over time</h2>
+      ) : (
+        <span className="text-ink-600 text-sm">No bets yet</span>
+      )}
+      <button
+        type="button"
+        aria-expanded={!hideGraph}
+        onClick={() => setHideGraph(!hideGraph)}
+        className="text-primary-700 hover:bg-primary-50 min-h-10 rounded-lg px-2 text-sm font-semibold"
+      >
+        {hideGraph ? 'Show chart' : 'Hide chart'}
+      </button>
+    </Row>
+  )
+}
+
+type BinaryOverviewProps = HistoryControls & {
   contract: BinaryContract
   betPoints: HistoryPoint<Partial<Bet>>[]
   resolutionRating?: ReactNode
@@ -247,8 +276,81 @@ const BinaryOverview = (props: {
   zoomY?: boolean
   graphUser?: DisplayUser
   setGraphUser?: (user: DisplayUser | undefined) => void
-}) => {
-  const { contract, resolutionRating, zoomY, graphUser, setGraphUser } = props
+}
+
+function BinaryOverview(props: BinaryOverviewProps) {
+  const { contract, resolutionRating, totalBets } = props
+  const user = useUser()
+  const [outcome, setOutcome] = useState<'YES' | 'NO'>()
+  const canBet =
+    tradingAllowed(contract) &&
+    !(contract.creatorBannedFromBetting && contract.creatorId === user?.id)
+  const change = dayProbChange(contract)
+  return (
+    <>
+      <div className="grid min-w-0 items-center gap-3 pt-1 sm:grid-cols-2 sm:gap-6">
+        <div>
+          {contract.isResolved ? (
+            <BinaryResolutionOrChance contract={contract} />
+          ) : (
+            <Row className="flex-wrap items-baseline gap-x-2">
+              <span className="text-primary-700 text-[2.75rem] font-bold leading-none tracking-tight tabular-nums sm:text-5xl">
+                {formatPercent(getDisplayProbability(contract))}
+              </span>
+              <span className="text-ink-700 text-lg font-semibold">
+                {totalBets ? 'chance of Yes' : 'starting chance of Yes'}
+              </span>
+              {change > 0 && (
+                <span className="text-ink-600 text-sm">
+                  {contract.probChanges.day > 0 ? '+' : '−'}
+                  {change} pts in 24h
+                </span>
+              )}
+            </Row>
+          )}
+          {resolutionRating}
+        </div>
+        {canBet && (
+          <Row className="gap-3">
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              className="flex-1 rounded-xl bg-teal-700 px-3 py-3 text-lg font-semibold text-white hover:bg-teal-800 dark:text-teal-50"
+              onClick={() => setOutcome('YES')}
+            >
+              Bet YES
+            </button>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              className="flex-1 rounded-xl bg-scarlet-700 px-3 py-3 text-lg font-semibold text-white hover:bg-scarlet-800 dark:text-scarlet-50"
+              onClick={() => setOutcome('NO')}
+            >
+              Bet NO
+            </button>
+            {outcome && (
+              <BetDialog
+                contract={contract}
+                initialOutcome={outcome}
+                trackingLocation="bet panel"
+                open
+                setOpen={(open) => {
+                  if (!open) setOutcome(undefined)
+                }}
+              />
+            )}
+          </Row>
+        )}
+      </div>
+      <NextMarketPrompt contract={contract} placement="panel" />
+      <HistoryHeading {...props} />
+      {!props.hideGraph && <BinaryHistory {...props} />}
+    </>
+  )
+}
+
+function BinaryHistory(props: BinaryOverviewProps) {
+  const { contract, zoomY, graphUser, setGraphUser } = props
 
   const [showZoomer, setShowZoomer] = useState(false)
   const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } = useTimePicker(contract, () =>
@@ -280,56 +382,30 @@ const BinaryOverview = (props: {
     setDisplayUser,
   } = useChartPositions(contract, graphUser, setGraphUser)
 
-  const isMobile = useIsMobile()
   return (
     <>
-      <Row className="items-end justify-between gap-2 sm:gap-4">
-        <Col>
-          <Row className="items-baseline">
-            <BinaryResolutionOrChance contract={contract} />
-            {!!dayProbChange(contract) && (
-              <Tooltip text={`1-day probability change`}>
-                <Row
-                  className={clsx(
-                    'text-ink-700 mx-1 inline-flex items-center rounded-full px-1 align-middle text-xs',
-                    contract.probChanges.day > 0 ? 'text-teal-600' : 'text-scarlet-500'
-                  )}
-                >
-                  {contract.probChanges.day > 0 ? (
-                    <FaArrowUp className="mr-0.5 h-2.5 w-2.5" />
-                  ) : (
-                    <FaArrowDown className="mr-0.5 h-2.5 w-2.5" />
-                  )}
-                  {dayProbChange(contract)}
-                </Row>
-              </Tooltip>
-            )}
-          </Row>
-          {resolutionRating}
-        </Col>
-        <Row className={'gap-1'}>
-          {loading && !isMobile && <LoadingIndicator spinnerColor="border-ink-400" size="sm" />}
-          <UserPositionSearchButton
-            currentUser={currentUser}
-            displayUser={displayUser}
-            contract={contract}
-            setDisplayUser={setDisplayUser}
+      <Row className="mb-2 flex-wrap items-center justify-end gap-1">
+        {loading && <LoadingIndicator spinnerColor="border-ink-400" size="sm" />}
+        <UserPositionSearchButton
+          currentUser={currentUser}
+          displayUser={displayUser}
+          contract={contract}
+          setDisplayUser={setDisplayUser}
+        />
+        {enableAdd && (
+          <EditChartAnnotationsButton
+            pointerMode={pointerMode}
+            setPointerMode={setPointerMode}
+            modAction={addIsModAction}
           />
-          {enableAdd && (
-            <EditChartAnnotationsButton
-              pointerMode={pointerMode}
-              setPointerMode={setPointerMode}
-              modAction={addIsModAction}
-            />
-          )}
-          <TimeRangePicker
-            currentTimePeriod={currentTimePeriod}
-            setCurrentTimePeriod={setTimePeriod}
-            maxRange={maxRange}
-            color="green"
-            ignoreLabels={isMobile ? ['6H'] : undefined}
-          />
-        </Row>
+        )}
+        <TimeRangePicker
+          currentTimePeriod={currentTimePeriod}
+          setCurrentTimePeriod={setTimePeriod}
+          maxRange={maxRange}
+          color="indigo"
+          availableOnly
+        />
       </Row>
 
       <SizedBinaryChart
@@ -347,7 +423,6 @@ const BinaryOverview = (props: {
         setHoveredChartPosition={setHoveredChartPosition}
         zoomY={zoomY}
       />
-      {tradingAllowed(contract) && <BinaryBetPanel contract={contract} />}
     </>
   )
 }
@@ -359,31 +434,31 @@ const NO_ANSWER_IDS: string[] = []
 // it should not happen for every row the pointer crosses.
 const HOVER_PREVIEW_DELAY_MS = 150
 
-const ChoiceOverview = (props: {
-  points: MultiPoints
-  // The time of the latest bet among the rows `points` was made from.
-  serverLastBetTime: number | undefined
-  // The answers the page was rendered with chart points for.
-  serverPointAnswerIds: string[]
-  // The time of the newest bet in the page's own feed that moved a
-  // probability, if there is one.
-  latestPageBetTime: number | undefined
-  // Whether the contract is the live one, loaded since the page opened.
-  hasLiveContract: boolean
-  contract: CPMMMultiContract
-  showResolver: boolean
-  showUnresolver: boolean
-  resolutionRating?: ReactNode
-  setShowResolver: (show: boolean) => void
-  setShowUnresolver: (show: boolean) => void
-  onAnswerCommentClick: (answer: Answer) => void
-  chartAnnotations: ChartAnnotation[]
-  zoomY?: boolean
-  hideGraph: boolean
-  setHideGraph: (hide: boolean) => void
-  graphUser?: DisplayUser
-  setGraphUser?: (user: DisplayUser | undefined) => void
-}) => {
+const ChoiceOverview = (
+  props: HistoryControls & {
+    points: MultiPoints
+    // The time of the latest bet among the rows `points` was made from.
+    serverLastBetTime: number | undefined
+    // The answers the page was rendered with chart points for.
+    serverPointAnswerIds: string[]
+    // The time of the newest bet in the page's own feed that moved a
+    // probability, if there is one.
+    latestPageBetTime: number | undefined
+    // Whether the contract is the live one, loaded since the page opened.
+    hasLiveContract: boolean
+    contract: CPMMMultiContract
+    showResolver: boolean
+    showUnresolver: boolean
+    resolutionRating?: ReactNode
+    setShowResolver: (show: boolean) => void
+    setShowUnresolver: (show: boolean) => void
+    onAnswerCommentClick: (answer: Answer) => void
+    chartAnnotations: ChartAnnotation[]
+    zoomY?: boolean
+    graphUser?: DisplayUser
+    setGraphUser?: (user: DisplayUser | undefined) => void
+  }
+) => {
   const {
     contract,
     showResolver,
@@ -522,42 +597,75 @@ const ChoiceOverview = (props: {
   })
   return (
     <>
-      <Row className="relative justify-between gap-2">
-        {contract.resolution === 'CANCEL' ? (
-          <div className="flex items-end gap-2 text-2xl sm:text-3xl">
-            <span className="text-base">Resolved</span>
-            <CancelLabel />
-          </div>
-        ) : (
-          <div />
-        )}
-        {!hideGraph && (
-          <>
-            <Row className={'relative gap-1'}>
-              {loading && <LoadingIndicator spinnerColor="border-ink-400" size="sm" />}
-              <UserPositionSearchButton
-                currentUser={currentUser}
-                displayUser={displayUser}
-                contract={contract}
-                setDisplayUser={setDisplayUser}
-              />
-              {enableAdd && (
-                <EditChartAnnotationsButton
-                  pointerMode={pointerMode}
-                  setPointerMode={setPointerMode}
-                  modAction={addIsModAction}
-                />
-              )}
-              <TimeRangePicker
-                currentTimePeriod={currentTimePeriod}
-                setCurrentTimePeriod={setTimePeriod}
-                maxRange={maxRange}
-                color="indigo"
-              />
-            </Row>
-          </>
-        )}
-      </Row>
+      {!shouldAnswersSumToOne && isMultiCpmm(contract) && showUnresolver ? (
+        <IndependentAnswersUnresolvePanel
+          contract={contract}
+          onClose={() => setShowUnresolver(false)}
+          show={showUnresolver}
+        />
+      ) : !shouldAnswersSumToOne && isMultiCpmm(contract) ? (
+        <IndependentAnswersResolvePanel
+          contract={contract}
+          onClose={() => setShowResolver(false)}
+          show={showResolver}
+        />
+      ) : showResolver ? (
+        <GradientContainer>
+          <AnswersResolvePanel
+            contract={contract as CPMMMultiContract}
+            onClose={() => setShowResolver(false)}
+          />
+        </GradientContainer>
+      ) : null}
+      {!showResolver && !showUnresolver && (
+        <>
+          {resolutionRating}
+          <AnswersPanel
+            selectedAnswerIds={selectedAnswerIds}
+            contract={contract}
+            onAnswerCommentClick={onAnswerCommentClick}
+            onAnswerHover={onAnswerHover}
+            onAnswerClick={onAnswerClick}
+            sort={sort}
+            setSort={setSort}
+            query={query}
+            setQuery={setQuery}
+            showSetDefaultSort={showSetDefaultSort}
+          />
+        </>
+      )}
+      {contract.resolution === 'CANCEL' ? (
+        <div className="flex items-end gap-2 text-2xl sm:text-3xl">
+          <span className="text-base">Resolved</span>
+          <CancelLabel />
+        </div>
+      ) : null}
+      <HistoryHeading {...props} />
+      {!hideGraph && (
+        <Row className="relative mb-2 flex-wrap items-center justify-end gap-1">
+          {loading && <LoadingIndicator spinnerColor="border-ink-400" size="sm" />}
+          <UserPositionSearchButton
+            currentUser={currentUser}
+            displayUser={displayUser}
+            contract={contract}
+            setDisplayUser={setDisplayUser}
+          />
+          {enableAdd && (
+            <EditChartAnnotationsButton
+              pointerMode={pointerMode}
+              setPointerMode={setPointerMode}
+              modAction={addIsModAction}
+            />
+          )}
+          <TimeRangePicker
+            currentTimePeriod={currentTimePeriod}
+            setCurrentTimePeriod={setTimePeriod}
+            maxRange={maxRange}
+            color="indigo"
+            availableOnly
+          />
+        </Row>
+      )}
       {isMultiCpmm(contract) && !hideGraph && (
         <ChoiceChart
           hoverStore={hoverStore}
@@ -594,44 +702,6 @@ const ChoiceOverview = (props: {
           answers={contract.answers}
         />
       ) : null}
-      {!shouldAnswersSumToOne && isMultiCpmm(contract) && showUnresolver ? (
-        <IndependentAnswersUnresolvePanel
-          contract={contract}
-          onClose={() => setShowUnresolver(false)}
-          show={showUnresolver}
-        />
-      ) : !shouldAnswersSumToOne && isMultiCpmm(contract) ? (
-        <IndependentAnswersResolvePanel
-          contract={contract}
-          onClose={() => setShowResolver(false)}
-          show={showResolver}
-        />
-      ) : showResolver ? (
-        <GradientContainer>
-          <AnswersResolvePanel
-            contract={contract as CPMMMultiContract}
-            onClose={() => setShowResolver(false)}
-          />
-        </GradientContainer>
-      ) : null}
-      {!showResolver && !showUnresolver && (
-        <>
-          {resolutionRating}
-          <AnswersPanel
-            selectedAnswerIds={selectedAnswerIds}
-            contract={contract}
-            onAnswerCommentClick={onAnswerCommentClick}
-            onAnswerHover={onAnswerHover}
-            onAnswerClick={onAnswerClick}
-            sort={sort}
-            setSort={setSort}
-            query={query}
-            setQuery={setQuery}
-            showSetDefaultSort={showSetDefaultSort}
-            className={hideGraph ? '-mt-4' : ''}
-          />
-        </>
-      )}
     </>
   )
 }
@@ -992,26 +1062,23 @@ const MultiDateOverview = (props: {
   )
 }
 
-const BinaryChoiceOverview = (props: {
-  points: MultiPoints
-  contract: CPMMMultiContract
-  showResolver: boolean
-  resolutionRating?: ReactNode
-  setShowResolver: (show: boolean) => void
-  chartAnnotations: ChartAnnotation[]
-  zoomY?: boolean
-}) => {
+const BinaryChoiceOverview = (
+  props: HistoryControls & {
+    points: MultiPoints
+    contract: CPMMMultiContract
+    showResolver: boolean
+    resolutionRating?: ReactNode
+    setShowResolver: (show: boolean) => void
+    chartAnnotations: ChartAnnotation[]
+    zoomY?: boolean
+  }
+) => {
   const { points, contract, showResolver, resolutionRating, setShowResolver, zoomY } = props
 
   const [showZoomer, setShowZoomer] = useState(false)
   const { currentTimePeriod, setTimePeriod, maxRange, zoomParams } = useTimePicker(contract, () =>
     setShowZoomer(true)
   )
-
-  const answers = contract.answers.map((a) => ({
-    ...a,
-    prob: getAnswerProbability(contract, a.id),
-  }))
 
   const {
     pointerMode,
@@ -1025,64 +1092,8 @@ const BinaryChoiceOverview = (props: {
 
   const mainAnswer = getMainBinaryMCAnswer(contract)!
   const betPoints = mainAnswer ? props.points[mainAnswer.id] : []
-  const leadingAnswer = orderBy(answers, 'prob', 'desc')[0]
   return (
     <>
-      {!contract.isResolved && (
-        <Row className={clsx('justify-start gap-1 text-xl')}>
-          <span style={{ color: getAnswerColor(leadingAnswer) }}>{leadingAnswer.text}</span>
-          <span>{formatPercent(leadingAnswer.prob)}</span>
-        </Row>
-      )}
-      <Row className="justify-between gap-2">
-        {contract.resolution === 'CANCEL' ? (
-          <div className="flex items-end gap-2 text-2xl sm:text-3xl">
-            <span className="text-base">Resolved</span>
-            <CancelLabel />
-          </div>
-        ) : (
-          <div />
-        )}
-        <Row className={'gap-1'}>
-          {enableAdd && (
-            <EditChartAnnotationsButton
-              pointerMode={pointerMode}
-              setPointerMode={setPointerMode}
-              modAction={addIsModAction}
-            />
-          )}
-          <TimeRangePicker
-            currentTimePeriod={currentTimePeriod}
-            setCurrentTimePeriod={setTimePeriod}
-            maxRange={maxRange}
-            color="indigo"
-          />
-        </Row>
-      </Row>
-      {!!Object.keys(points).length && isMultiCpmm(contract) && (
-        <SizedContainer
-          className={clsx('h-[150px] w-full pb-4 pr-10 sm:h-[250px]', showZoomer && 'mb-12')}
-        >
-          {(w, h) => (
-            <MultiBinaryChart
-              showZoomer={showZoomer}
-              zoomParams={zoomParams}
-              width={w}
-              height={h}
-              betPoints={betPoints}
-              contract={contract}
-              zoomY={zoomY}
-            />
-          )}
-        </SizedContainer>
-      )}
-      {chartAnnotations?.length ? (
-        <ChartAnnotations
-          annotations={chartAnnotations}
-          hoveredAnnotation={hoveredAnnotation}
-          setHoveredAnnotation={setHoveredAnnotation}
-        />
-      ) : null}
       {showResolver ? (
         <GradientContainer>
           <AnswersResolvePanel contract={contract} onClose={() => setShowResolver(false)} />
@@ -1091,6 +1102,57 @@ const BinaryChoiceOverview = (props: {
         <>
           {resolutionRating}
           <BinaryMultiAnswersPanel contract={contract} />
+        </>
+      )}
+      {contract.resolution === 'CANCEL' ? (
+        <div className="flex items-end gap-2 text-2xl sm:text-3xl">
+          <span className="text-base">Resolved</span>
+          <CancelLabel />
+        </div>
+      ) : null}
+      <HistoryHeading {...props} />
+      {!props.hideGraph && (
+        <>
+          <Row className="mb-2 flex-wrap items-center justify-end gap-1">
+            {enableAdd && (
+              <EditChartAnnotationsButton
+                pointerMode={pointerMode}
+                setPointerMode={setPointerMode}
+                modAction={addIsModAction}
+              />
+            )}
+            <TimeRangePicker
+              currentTimePeriod={currentTimePeriod}
+              setCurrentTimePeriod={setTimePeriod}
+              maxRange={maxRange}
+              color="indigo"
+              availableOnly
+            />
+          </Row>
+          {!!Object.keys(points).length && isMultiCpmm(contract) && (
+            <SizedContainer
+              className={clsx('h-[150px] w-full pb-4 pr-10 sm:h-[250px]', showZoomer && 'mb-12')}
+            >
+              {(w, h) => (
+                <MultiBinaryChart
+                  showZoomer={showZoomer}
+                  zoomParams={zoomParams}
+                  width={w}
+                  height={h}
+                  betPoints={betPoints}
+                  contract={contract}
+                  zoomY={zoomY}
+                />
+              )}
+            </SizedContainer>
+          )}
+          {chartAnnotations?.length ? (
+            <ChartAnnotations
+              annotations={chartAnnotations}
+              hoveredAnnotation={hoveredAnnotation}
+              setHoveredAnnotation={setHoveredAnnotation}
+            />
+          ) : null}
         </>
       )}
     </>

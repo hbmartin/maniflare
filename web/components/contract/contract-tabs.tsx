@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { useEvent } from 'client-common/hooks/use-event'
 import { Answer } from 'common/answer'
 import { DisplayUser } from 'common/api/user-types'
 import { Bet } from 'common/bet'
@@ -49,6 +50,7 @@ export function ContractTabs(props: {
     setHideGraph,
   } = props
 
+  const clearReply = useEvent(() => setReplyTo?.(undefined))
   const highlightedCommentId = useHashInUrlPageRouter('')
 
   const [totalPositions, setTotalPositions] = useState(props.totalPositions)
@@ -97,7 +99,7 @@ export function ContractTabs(props: {
               totalComments={totalComments}
               blockedUserIds={blockedUserIds}
               replyTo={replyTo}
-              clearReply={() => setReplyTo?.(undefined)}
+              clearReply={clearReply}
               className="-ml-2 -mr-1"
               highlightCommentId={highlightedCommentId}
             />

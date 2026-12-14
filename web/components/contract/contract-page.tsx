@@ -1,4 +1,5 @@
 import { StarIcon, XIcon } from '@heroicons/react/solid'
+import { useEvent } from 'client-common/hooks/use-event'
 import { useContractBets } from 'client-common/hooks/use-bets'
 import { getMultiBetPointsFromBets } from 'client-common/lib/choice'
 import clsx from 'clsx'
@@ -7,16 +8,15 @@ import { hasAllAnswersForCopy } from 'common/answer-probs'
 import { Bet } from 'common/bet'
 import { HistoryPoint, MultiBase64Points, MultiPoints, unserializeBase64Multi } from 'common/chart'
 import { isBinaryMulti, tradingAllowed, type Contract, type ContractParams } from 'common/contract'
+import { isSummary } from 'common/contract-metric'
 import { shouldHideGraph } from 'common/contract-params'
 import { movedProbability } from 'common/multi-chart'
 import { base64toPoints } from 'common/chart'
-import { DAY_MS } from 'common/util/time'
 import { maxBy, uniqBy } from 'lodash'
 import Image from 'next/image'
-import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { UserBetsSummary } from 'web/components/bet/user-bet-summary'
+import { BetsSummary } from 'web/components/bet/user-bet-summary'
 import { ScrollToTopButton } from 'web/components/buttons/scroll-to-top-button'
 import { SignInButton, SignInCallout } from 'web/components/buttons/sign-in-button'
 import { BackButton } from 'web/components/contract/back-button'
@@ -34,11 +34,7 @@ import { DangerZone } from 'web/components/contract/danger-zone'
 import { EditableQuestionTitle } from 'web/components/contract/editable-question-title'
 import { HeaderActions } from 'web/components/contract/header-actions'
 import { MarketTopics } from 'web/components/contract/market-topics'
-import {
-  RelatedContractsGrid,
-  SidebarRelatedContractsList,
-} from 'web/components/contract/related-contracts-widget'
-import { ExplainerPanel } from 'web/components/explainer-panel'
+import { RelatedContracts } from 'web/components/contract/related-contracts-widget'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { Spacer } from 'web/components/layout/spacer'
@@ -53,21 +49,22 @@ import { useGraphUserFromUrl } from 'web/hooks/use-graph-user'
 import { useHeaderIsStuck } from 'web/hooks/use-header-is-stuck'
 import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { useRelatedMarkets } from 'web/hooks/use-related-contracts'
+import { useNowAtDeadlines } from 'web/hooks/use-now-at-deadlines'
 import { useReview } from 'web/hooks/use-review'
 import { useSaveCampaign } from 'web/hooks/use-save-campaign'
 import { useSaveContractVisitsLocally } from 'web/hooks/use-save-visits'
-import { useSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
+import { useAllSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
 import { useTracking } from 'web/hooks/use-tracking'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { useDisplayUserById } from 'web/hooks/use-users'
 import { api } from 'web/lib/api/api'
 import { track } from 'web/lib/service/analytics'
 import { scrollIntoViewCentered } from 'web/lib/util/scroll'
-import { FollowMarketButton } from '../buttons/follow-market-button'
-import { LogoIcon } from '../icons/logo-icon'
+import { ManifoldLogo } from '../nav/manifold-logo'
 import { CreatorSharePanel, NonCreatorSharePanel } from './creator-share-panel'
 import { YourTrades } from './your-trades'
-import { instanceWordmark, useInstance } from 'web/lib/instance'
+
+const NO_BLOCKED_USERS: string[] = []
 
 export function ContractPageContent(props: ContractParams) {
   const {
@@ -90,11 +87,12 @@ export function ContractPageContent(props: ContractParams) {
 
   const user = useUser()
 
-  const myContractMetrics = useSavedContractMetrics(liveContract)
+  const allMetrics = useAllSavedContractMetrics(liveContract)
+  const myContractMetrics = allMetrics?.find(isSummary)
   const topContractMetrics = props.topContractMetrics
 
   const privateUser = usePrivateUser()
-  const blockedUserIds = privateUser?.blockedUserIds ?? []
+  const blockedUserIds = privateUser?.blockedUserIds ?? NO_BLOCKED_USERS
 
   useSaveCampaign()
   useTracking(
@@ -142,12 +140,12 @@ export function ContractPageContent(props: ContractParams) {
   const { isResolved, outcomeType, resolution, closeTime, creatorId } = liveContract
   const { coverImageUrl } = liveContract
 
-  const description = liveContract.description
-
   const isAdmin = useAdmin()
   const isMod = useTrusted()
   const isCreator = creatorId === user?.id
-  const isClosed = !!(closeTime && closeTime < Date.now())
+  const deadlines = useMemo(() => (closeTime ? [closeTime] : []), [closeTime])
+  const now = useNowAtDeadlines(deadlines)
+  const isClosed = closeTime != null && closeTime <= now
   const [showResolver, setShowResolver] = useState(false)
   const [showUnresolver, setShowUnresolver] = useState(false)
   const [imageError, setImageError] = useState(false)
@@ -158,18 +156,23 @@ export function ContractPageContent(props: ContractParams) {
   const tabsContainerRef = useRef<null | HTMLDivElement>(null)
   const [activeTabIndex, setActiveTabIndex] = useState<number>(0)
 
-  const initialHideGraph = shouldHideGraph(liveContract)
-  const [hideGraph, setHideGraph] = useState(initialHideGraph)
+  const { graphUser, setGraphUser: updateGraphUser } = useGraphUserFromUrl()
+  const setGraphUser = useEvent(updateGraphUser)
+  const supportsHistory = outcomeType === 'BINARY' || outcomeType === 'MULTIPLE_CHOICE'
+  const [userHideGraph, setHideGraph] = useState<boolean>()
+  const hideGraph =
+    userHideGraph ??
+    (!graphUser &&
+      (shouldHideGraph(liveContract) ||
+        (supportsHistory && totalBets < 2 && !chartAnnotations.length)))
 
   // Deep-linking to the graph (e.g. the elections page's "chart →" links): on
   // many-answer markets the graph is hidden by default, so `?graph` forces it
   // open. Done in an effect to avoid an SSR/hydration mismatch.
   const router = useRouter()
   useEffect(() => {
-    if (router.isReady && router.query.graph) setHideGraph(false)
+    if (router.isReady && router.query.graph != null) setHideGraph(false)
   }, [router.isReady, router.query.graph])
-
-  const { graphUser, setGraphUser } = useGraphUserFromUrl()
 
   useEffect(() => {
     if (replyTo) {
@@ -190,186 +193,132 @@ export function ContractPageContent(props: ContractParams) {
   // detect whether header is stuck by observing if title is visible
   const { ref: titleRef, headerStuck } = useHeaderIsStuck()
 
-  const showExplainerPanel = user === null || (user && user.createdTime > Date.now() - 3 * DAY_MS)
-
   const [justNowReview, setJustNowReview] = useState<null | Rating>(null)
-  const userReview = useReview(props.contract.id, user?.id)
+  const userReview = useReview(props.contract.id, isResolved ? user?.id : undefined)
   const userHasReviewed = userReview || justNowReview
 
-  const creatorUser = useDisplayUserById(props.contract.creatorId)
-  const { name: instanceName } = useInstance()
+  const creatorUser = useDisplayUserById(showReview ? props.contract.creatorId : undefined)
   return (
     <>
       {/* Mobile header for signed-out users */}
       {user === null && (
         <Row className="bg-canvas-0 sticky top-0 z-50 flex items-center justify-between px-4 py-2 md:hidden">
-          <Link href="/" className="flex items-center gap-1 text-indigo-700 dark:text-white">
-            <LogoIcon className="h-8 w-8 stroke-indigo-700 dark:stroke-white" />
-            <span className="text-lg font-thin">{instanceWordmark(instanceName)}</span>
-          </Link>
+          <ManifoldLogo />
           <SignInButton location="market page header" />
         </Row>
       )}
-      <Row className="w-full items-start justify-center gap-8">
-        <Col
+      <article className="bg-canvas-0 border-ink-200 w-full min-w-0 pb-6 sm:my-6 sm:rounded-2xl sm:border">
+        {coverImageUrl && !imageError && (
+          <div className="relative h-32 sm:h-48">
+            <Image
+              fill
+              alt=""
+              sizes="(max-width: 840px) 100vw, 840px"
+              className="object-cover sm:rounded-t-2xl"
+              src={coverImageUrl}
+              onError={() => {
+                track('image error on contract', {
+                  contractId: props.contract.id,
+                  imageUrl: coverImageUrl,
+                })
+                setImageError(true)
+              }}
+              priority
+            />
+            <ChangeBannerButton contract={liveContract} className="absolute right-4 top-4" />
+          </div>
+        )}
+        <Row
           className={clsx(
-            'bg-canvas-0 dark:border-canvas-50 w-full max-w-3xl rounded-b-md lg:border lg:border-t-0  xl:w-[70%] ',
-            // Keep content in view when scrolling related questions on desktop.
-            'sticky bottom-0 min-h-screen self-end',
-            // Accommodate scroll to top button at bottom of page.
-            'pb-10 xl:pb-0'
+            'sticky top-0 z-20 h-14 w-full items-center justify-between px-2 sm:px-5',
+            headerStuck
+              ? 'border-ink-200 bg-canvas-0/95 border-b backdrop-blur-sm'
+              : 'bg-canvas-0 sm:rounded-t-2xl',
+            user === null && 'hidden md:flex'
           )}
         >
-          <div
-            className={clsx(
-              'sticky z-20 flex items-end',
-              !coverImageUrl ? 'bg-canvas-0 top-0 w-full' : 'top-[-92px] h-[140px]'
+          <Row className="min-w-0 items-center gap-2">
+            <BackButton className="h-11 min-w-11 !px-2" />
+            {headerStuck && (
+              <button
+                type="button"
+                className="text-ink-900 line-clamp-2 min-w-0 text-left text-sm font-semibold leading-tight"
+                onClick={() => titleRef.current?.scrollIntoView({ block: 'center' })}
+              >
+                {props.contract.question}
+              </button>
             )}
-          >
-            {coverImageUrl && !imageError && (
-              <div className="absolute -top-10 bottom-0 left-0 right-0 -z-10">
-                <Image
-                  fill
-                  alt=""
-                  sizes="100vw"
-                  className="object-cover"
-                  src={coverImageUrl}
-                  onError={() => {
-                    track('image error on contract', {
-                      contractId: props.contract.id,
-                      imageUrl: coverImageUrl,
-                    })
-                    setImageError(true)
-                  }}
-                  priority
-                />
-                <ChangeBannerButton contract={liveContract} className="absolute right-4 top-12" />
-              </div>
-            )}
-
-            <Row
-              className={clsx(
-                'sticky -top-px z-50 h-12 w-full transition-colors',
-                headerStuck ? 'dark:bg-canvas-50/80 bg-white/80 backdrop-blur-sm' : '',
-                // Hide on mobile for signed-out users (they have the logo header instead)
-                user === null && 'hidden md:flex'
-              )}
-            >
-              <Row className="mr-4 grow items-center">
-                {(headerStuck || !coverImageUrl) && <BackButton className="self-stretch pr-8" />}
-                {headerStuck && (
-                  <span
-                    role="button"
-                    tabIndex={0}
-                    className="text-ink-1000 line-clamp-2 cursor-pointer select-none first:ml-4"
-                    onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
-                        window.scrollTo({ top: 0, behavior: 'smooth' })
-                      }
-                    }}
-                  >
-                    <VisibilityIcon contract={props.contract} /> {props.contract.question}
-                  </span>
-                )}
-              </Row>
-              {(headerStuck || !coverImageUrl) && (
-                <HeaderActions
+          </Row>
+          <HeaderActions contract={liveContract} hasAllAnswers={hasAllAnswers} />
+        </Row>
+        <Col className="min-w-0 px-4 pt-2 sm:px-8">
+          <Col className="w-full gap-3 lg:gap-4">
+            <Col>
+              <div ref={titleRef}>
+                <VisibilityIcon contract={props.contract} isLarge className="mr-1" />
+                <EditableQuestionTitle
                   contract={liveContract}
-                  hasAllAnswers={hasAllAnswers}
-                  initialHideGraph={initialHideGraph}
-                  hideGraph={hideGraph}
-                  setHideGraph={setHideGraph}
-                />
-              )}
-            </Row>
-          </div>
-          {coverImageUrl && (
-            <Row
-              className={clsx(
-                'h-10 w-full justify-between',
-                // Hide on mobile for signed-out users (they have the logo header instead)
-                user === null && 'hidden md:flex'
-              )}
-            >
-              {/* Wrap in div so that justify-between works when BackButton is null. */}
-              <div>
-                <BackButton className="pr-8" />
-              </div>
-              <HeaderActions
-                contract={liveContract}
-                hasAllAnswers={hasAllAnswers}
-                initialHideGraph={initialHideGraph}
-                hideGraph={hideGraph}
-                setHideGraph={setHideGraph}
-              />
-            </Row>
-          )}
-
-          <Col className={clsx('mb-4 p-4 pt-0 md:pb-8 lg:px-8')}>
-            <Col className="w-full gap-3 lg:gap-4">
-              <Col>
-                <div ref={titleRef}>
-                  <VisibilityIcon contract={props.contract} isLarge className="mr-1" />
-                  <EditableQuestionTitle
-                    contract={liveContract}
-                    canEdit={isAdmin || isCreator || isMod}
-                    modAction={!isCreator}
-                  />
-                </div>
-              </Col>
-              <Row className="text-ink-600 flex-wrap items-center justify-between gap-y-1 text-sm">
-                <AuthorInfo
-                  creatorId={props.contract.creatorId}
-                  creatorName={props.contract.creatorName}
-                  creatorUsername={props.contract.creatorUsername}
-                  creatorAvatarUrl={props.contract.creatorAvatarUrl}
-                  creatorCreatedTime={props.contract.creatorCreatedTime}
-                  resolverId={liveContract.resolverId}
-                />
-                <ContractSummaryStats
-                  contractId={props.contract.id}
-                  creatorId={props.contract.creatorId}
-                  question={props.contract.question}
-                  financeContract={liveContract}
-                  editable={isCreator || isAdmin || isMod}
+                  canEdit={isAdmin || isCreator || isMod}
                   modAction={!isCreator}
                 />
-              </Row>
-              <Col className="gap-2">
-                <AnswerBetTrackingLocationContext.Provider value="contract page answer">
-                  <ContractOverview
-                    contract={liveContract}
-                    key={liveContract.id} // reset state when switching play vs cash
-                    betPoints={betPoints}
-                    serverLastBetTime={props.pointsLatestBetTime}
-                    serverPointAnswerIds={serverPointAnswerIds}
-                    latestPageBetTime={latestNewBetTime}
-                    hasLiveContract={hasLoaded}
-                    showResolver={showResolver}
-                    showUnresolver={showUnresolver}
-                    resolutionRating={
-                      userHasReviewed ? (
-                        <Row className="text-ink-500 items-center gap-0.5 text-sm italic">
-                          You rated this resolution {justNowReview ?? userReview?.rating}{' '}
-                          <StarIcon className="h-4 w-4" />
-                        </Row>
-                      ) : null
-                    }
-                    setShowResolver={setShowResolver}
-                    setShowUnresolver={setShowUnresolver}
-                    onAnswerCommentClick={setReplyTo}
-                    chartAnnotations={chartAnnotations}
-                    hideGraph={hideGraph}
-                    setHideGraph={setHideGraph}
-                    graphUser={graphUser}
-                    setGraphUser={setGraphUser}
-                  />
-                  <NextMarketPrompt contract={liveContract} placement="page" className="mb-2" />
-                </AnswerBetTrackingLocationContext.Provider>
+              </div>
+            </Col>
+            <Row className="text-ink-600 flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              <AuthorInfo
+                creatorId={props.contract.creatorId}
+                creatorName={props.contract.creatorName}
+                creatorUsername={props.contract.creatorUsername}
+                creatorAvatarUrl={props.contract.creatorAvatarUrl}
+                creatorCreatedTime={props.contract.creatorCreatedTime}
+                resolverId={liveContract.resolverId}
+              />
+              <ContractSummaryStats
+                contract={liveContract}
+                isClosed={isClosed}
+                editable={isCreator || isAdmin || isMod}
+                modAction={!isCreator}
+              />
+            </Row>
+            <ContractDescription contract={liveContract} />
 
-                <UserBetsSummary
+            <Col className="min-w-0 gap-3">
+              <AnswerBetTrackingLocationContext.Provider value="contract page answer">
+                <ContractOverview
+                  contract={liveContract}
+                  key={isClosed ? 'closed' : 'live'}
+                  totalBets={totalBets}
+                  betPoints={betPoints}
+                  serverLastBetTime={props.pointsLatestBetTime}
+                  serverPointAnswerIds={serverPointAnswerIds}
+                  latestPageBetTime={latestNewBetTime}
+                  hasLiveContract={hasLoaded}
+                  showResolver={showResolver}
+                  showUnresolver={showUnresolver}
+                  resolutionRating={
+                    userHasReviewed ? (
+                      <Row className="text-ink-500 items-center gap-0.5 text-sm italic">
+                        You rated this resolution {justNowReview ?? userReview?.rating}{' '}
+                        <StarIcon className="h-4 w-4" />
+                      </Row>
+                    ) : null
+                  }
+                  setShowResolver={setShowResolver}
+                  setShowUnresolver={setShowUnresolver}
+                  onAnswerCommentClick={setReplyTo}
+                  chartAnnotations={chartAnnotations}
+                  hideGraph={hideGraph}
+                  setHideGraph={setHideGraph}
+                  graphUser={graphUser}
+                  setGraphUser={setGraphUser}
+                />
+                <NextMarketPrompt contract={liveContract} placement="page" className="mb-2" />
+              </AnswerBetTrackingLocationContext.Provider>
+
+              {myContractMetrics && (
+                <BetsSummary
+                  metric={myContractMetrics}
+                  answerMetrics={allMetrics}
+                  areYourBets
                   className="border-ink-200 mb-2 "
                   contract={liveContract}
                   includeSellButton={
@@ -384,168 +333,129 @@ export function ContractPageContent(props: ContractParams) {
                       : undefined
                   }
                 />
+              )}
 
-                <YourTrades
-                  contract={liveContract}
-                  yourNewBets={yourNewBets}
-                  contractMetric={myContractMetrics}
-                />
-              </Col>
+              <YourTrades
+                contract={liveContract}
+                yourNewBets={yourNewBets}
+                contractMetric={myContractMetrics}
+              />
             </Col>
-            {showReview && user && (
-              <div className="relative my-2">
-                <ReviewPanel
-                  marketId={props.contract.id}
-                  title={props.contract.question}
-                  author={props.contract.creatorName}
-                  onSubmit={(rating: Rating) => {
-                    setJustNowReview(rating)
-                    setShowReview(false)
-                  }}
-                  creatorUser={creatorUser}
-                  currentUser={user}
-                  existingReview={
-                    userReview
-                      ? {
-                          rating: userReview.rating as Rating,
-                          content: userReview.content,
-                        }
-                      : undefined
-                  }
-                />
-                <button
-                  className="text-ink-400 hover:text-ink-600 absolute right-0 top-0 p-4"
-                  onClick={() => setShowReview(false)}
-                >
-                  <XIcon className="h-5 w-5" />
-                </button>
-              </div>
-            )}
-            {showResolver &&
-              user &&
-              (outcomeType === 'PSEUDO_NUMERIC' ? (
-                <GradientContainer className="my-2">
-                  <NumericResolutionPanel
-                    contract={liveContract}
-                    onClose={() => setShowResolver(false)}
-                  />
-                </GradientContainer>
-              ) : outcomeType === 'BINARY' ? (
-                <GradientContainer className="my-2">
-                  <ResolutionPanel contract={liveContract} onClose={() => setShowResolver(false)} />
-                </GradientContainer>
-              ) : null)}
-
-            <DangerZone
-              contract={liveContract}
-              showResolver={showResolver}
-              setShowResolver={setShowResolver}
-              showUnresolver={showUnresolver}
-              setShowUnresolver={setShowUnresolver}
-              showReview={showReview}
-              setShowReview={setShowReview}
-              userHasBet={!!myContractMetrics}
-              hasReviewed={!!userHasReviewed}
-            />
-            {!isResolved && !isClosed && isCreator && (
-              <>
-                {showResolver && <Spacer h={4} />}
-                <CreatorSharePanel contract={liveContract} />
-              </>
-            )}
-            <ContractDescription
-              contractId={props.contract.id}
-              creatorId={props.contract.creatorId}
-              description={description}
-              creatorBannedFromBetting={liveContract.creatorBannedFromBetting}
-              contract={liveContract}
-            />
-
-            <Row className="mb-4 mt-2 items-center gap-2">
-              <MarketTopics contract={props.contract} topics={topics} />
-            </Row>
-
-            <Row className="flex-wrap">
-              {!isResolved && !isClosed && !isCreator && !!user ? (
-                <NonCreatorSharePanel contract={liveContract}>
-                  <FollowMarketButton contract={liveContract} user={user} />
-                </NonCreatorSharePanel>
-              ) : !isResolved && !isCreator ? (
-                <FollowMarketButton contract={liveContract} user={user} />
-              ) : null}
-            </Row>
-
-            <Row className="my-2 flex-wrap items-center justify-between gap-y-2"></Row>
-            {user === null && (
-              <SignInCallout className="mb-4 flex md:hidden" location="market page" />
-            )}
-
-            {isResolved && resolution !== 'CANCEL' && (
-              <>
-                <ContractLeaderboard
-                  topContractMetrics={topContractMetrics}
-                  contractId={liveContract.id}
-                  currentUser={user}
-                  currentUserMetrics={myContractMetrics}
-                />
-                <Spacer h={12} />
-              </>
-            )}
-            {comments.length > 3 && (
-              <RelatedContractsGrid
-                contracts={relatedMarkets}
-                loadMore={loadMore}
-                showAll={false}
-                className=" !pt-0 pb-4"
-              />
-            )}
-
-            <div ref={tabsContainerRef} className="mb-4">
-              <ContractTabs
-                staticContract={props.contract}
-                liveContract={liveContract}
-                bets={bets}
-                totalBets={totalBets}
-                comments={comments}
-                totalPositions={props.totalPositions}
-                replyTo={replyTo}
-                setReplyTo={setReplyTo}
-                blockedUserIds={blockedUserIds}
-                activeIndex={activeTabIndex}
-                setActiveIndex={setActiveTabIndex}
-                pinnedComments={pinnedComments}
-                totalComments={totalComments}
-                setGraphUser={setGraphUser}
-                setHideGraph={setHideGraph}
-              />
-            </div>
-            {showExplainerPanel && (
-              <div className="bg-canvas-50 -mx-4 p-4 pb-0 md:-mx-8 xl:hidden">
-                <ExplainerPanel showAccuracy={false} />
-              </div>
-            )}
-            <RelatedContractsGrid contracts={relatedMarkets} loadMore={loadMore} showAll={true} />
           </Col>
-        </Col>
-        <Col className="hidden min-h-full max-w-[375px] xl:flex">
-          {showExplainerPanel && (
-            <div>
-              <ExplainerPanel showAccuracy={false} />
+          {showReview && user && (
+            <div className="relative my-2">
+              <ReviewPanel
+                marketId={props.contract.id}
+                title={props.contract.question}
+                author={props.contract.creatorName}
+                onSubmit={(rating: Rating) => {
+                  setJustNowReview(rating)
+                  setShowReview(false)
+                }}
+                creatorUser={creatorUser}
+                currentUser={user}
+                existingReview={
+                  userReview
+                    ? {
+                        rating: userReview.rating as Rating,
+                        content: userReview.content,
+                      }
+                    : undefined
+                }
+              />
+              <button
+                className="text-ink-400 hover:text-ink-600 absolute right-0 top-0 p-4"
+                onClick={() => setShowReview(false)}
+              >
+                <XIcon className="h-5 w-5" />
+              </button>
             </div>
           )}
+          {showResolver &&
+            user &&
+            (outcomeType === 'PSEUDO_NUMERIC' ? (
+              <GradientContainer className="my-2">
+                <NumericResolutionPanel
+                  contract={liveContract}
+                  onClose={() => setShowResolver(false)}
+                />
+              </GradientContainer>
+            ) : outcomeType === 'BINARY' ? (
+              <GradientContainer className="my-2">
+                <ResolutionPanel contract={liveContract} onClose={() => setShowResolver(false)} />
+              </GradientContainer>
+            ) : null)}
 
-          <SidebarRelatedContractsList
-            contracts={relatedMarkets}
-            loadMore={loadMore}
-            topics={topics}
+          <DangerZone
+            contract={liveContract}
+            showResolver={showResolver}
+            setShowResolver={setShowResolver}
+            showUnresolver={showUnresolver}
+            setShowUnresolver={setShowUnresolver}
+            showReview={showReview}
+            setShowReview={setShowReview}
+            userHasBet={!!myContractMetrics}
+            hasReviewed={!!userHasReviewed}
           />
+          {!isResolved && !isClosed && isCreator && outcomeType === 'BOUNTIED_QUESTION' && (
+            <>
+              {showResolver && <Spacer h={4} />}
+              <CreatorSharePanel contract={liveContract} />
+            </>
+          )}
+          <Row className="mb-4 mt-2 items-center gap-2">
+            <MarketTopics contract={props.contract} topics={topics} />
+          </Row>
+
+          {!isResolved &&
+            !isClosed &&
+            !isCreator &&
+            !!user &&
+            outcomeType === 'BOUNTIED_QUESTION' && <NonCreatorSharePanel contract={liveContract} />}
+          {user === null && (
+            <SignInCallout className="mb-4 flex md:hidden" location="market page" />
+          )}
+
+          {isResolved && resolution !== 'CANCEL' && (
+            <>
+              <ContractLeaderboard
+                topContractMetrics={topContractMetrics}
+                contractId={liveContract.id}
+                currentUser={user}
+                currentUserMetrics={myContractMetrics}
+              />
+              <Spacer h={12} />
+            </>
+          )}
+          <div id="discussion" ref={tabsContainerRef} className="mb-4 scroll-mt-16">
+            <ContractTabs
+              staticContract={props.contract}
+              liveContract={liveContract}
+              bets={bets}
+              totalBets={totalBets}
+              comments={comments}
+              totalPositions={props.totalPositions}
+              replyTo={replyTo}
+              setReplyTo={setReplyTo}
+              blockedUserIds={blockedUserIds}
+              activeIndex={activeTabIndex}
+              setActiveIndex={setActiveTabIndex}
+              pinnedComments={pinnedComments}
+              totalComments={totalComments}
+              setGraphUser={setGraphUser}
+              setHideGraph={setHideGraph}
+            />
+          </div>
+          <RelatedContracts contracts={relatedMarkets} loadMore={loadMore} />
         </Col>
-      </Row>
+      </article>
 
       <ScrollToTopButton
         className={clsx(
           'fixed right-2 z-20 lg:bottom-2 xl:hidden',
-          showResolver || showUnresolver ? 'bottom-40' : 'bottom-16'
+          showResolver || showUnresolver
+            ? 'bottom-40'
+            : 'bottom-[calc(var(--bottom-nav-height)+0.5rem)]'
         )}
       />
     </>

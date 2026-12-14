@@ -1,12 +1,11 @@
 import { MenuSeparator } from '@headlessui/react'
-import { EyeIcon, EyeOffIcon, InformationCircleIcon } from '@heroicons/react/solid'
+import { InformationCircleIcon } from '@heroicons/react/solid'
 import { Contract, contractUrl, isMultiCpmm } from 'common/contract'
 import { getShareUrl } from 'common/util/share'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'react-hot-toast'
 import { CgBlock, CgUnblock } from 'react-icons/cg'
 import { FaDroplet } from 'react-icons/fa6'
-import { GoGraph } from 'react-icons/go'
 import { IoDuplicate } from 'react-icons/io5'
 import { CopyLinkOrShareButton } from 'web/components/buttons/copy-link-button'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
@@ -15,17 +14,12 @@ import { trackCallback, withTracking } from 'web/lib/service/analytics'
 import { PaymentsModal } from 'web/pages/payments'
 import TipJar from 'web/public/custom-components/tipJar'
 import { duplicateContractHref } from '../buttons/duplicate-contract-button'
-import {
-  followMarket,
-  FollowMarketIconButton,
-  unfollowMarket,
-} from '../buttons/follow-market-button'
+import { FollowMarketButton } from '../buttons/follow-market-button'
 import { Row } from '../layout/row'
 import DropdownMenu from '../widgets/dropdown-menu'
 import { getLinkTarget } from '../widgets/linkify'
 import { ChangeBannerButton } from './change-banner-button'
 import { ContractInfoDialog } from './contract-info-dialog'
-import { FollowMarketModal } from './follow-market-modal'
 import { AddLiquidityModal } from './liquidity-modal'
 
 export function HeaderActions(props: {
@@ -33,11 +27,8 @@ export function HeaderActions(props: {
   // Whether contract.answers holds every answer the market has (see
   // duplicateContractHref)
   hasAllAnswers: boolean
-  initialHideGraph: boolean
-  hideGraph: boolean
-  setHideGraph: (hideGraph: boolean) => void
 }) {
-  const { contract, hasAllAnswers, initialHideGraph, hideGraph, setHideGraph } = props
+  const { contract, hasAllAnswers } = props
   const user = useUser()
   const privateUser = usePrivateUser()
   const isCreator = user?.id === contract.creatorId
@@ -53,8 +44,8 @@ export function HeaderActions(props: {
   const onBlock = async () => {
     await toast.promise(api('market/:contractId/block', { contractId: contract.id }), {
       loading: 'Blocking...',
-      success: `You'll no longer see this question in your feed nor search.`,
-      error: 'Error blocking user',
+      success: `You'll no longer see this market in your feed or search.`,
+      error: 'Could not block this market',
     })
   }
   const onUnblock = async () => {
@@ -63,48 +54,7 @@ export function HeaderActions(props: {
 
   const addLiquidityPossible = contract.mechanism == 'cpmm-1' || isMultiCpmm(contract)
 
-  const [following, setFollowing] = useState<boolean>()
-  const [followingOpen, setFollowingOpen] = useState(false)
-  useEffect(() => {
-    if (!user?.id) return
-    api('get-is-following-market', { contractId: contract.id }).then((res) =>
-      setFollowing(res.following)
-    )
-  }, [user?.id, followingOpen])
-
   const dropdownItems = [
-    ...(initialHideGraph
-      ? [
-          {
-            name: hideGraph ? 'Show graph' : 'Hide graph',
-            onClick: () => {
-              setHideGraph(!hideGraph)
-            },
-            icon: <GoGraph className="h-5 w-5" />,
-          },
-        ]
-      : []),
-    ...(user
-      ? [
-          {
-            name: following ? 'Unwatch' : 'Watch',
-            onClick: async () => {
-              if (following) {
-                await unfollowMarket(contract.id, contract.slug)
-                setFollowing(false)
-              } else {
-                await followMarket(contract.id, contract.slug)
-                setFollowing(true)
-              }
-              if (!user.hasSeenContractFollowModal) {
-                await api('me/update', { hasSeenContractFollowModal: true })
-                setFollowingOpen(true)
-              }
-            },
-            icon: following ? <EyeOffIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />,
-          },
-        ]
-      : []),
     ...(user && !isCreator
       ? [
           {
@@ -171,30 +121,37 @@ export function HeaderActions(props: {
   ]
 
   return (
-    <Row className="mr-4 shrink-0 items-center [&>*]:flex">
+    <Row className="shrink-0 items-center gap-0.5 sm:gap-1">
       {!contract.coverImageUrl && isCreator && (
         <ChangeBannerButton contract={contract} className="ml-3 first:ml-0" />
       )}
-      <FollowMarketIconButton contract={contract} user={user} />
+      <FollowMarketButton key={user?.id} contract={contract} user={user} />
       <CopyLinkOrShareButton
         url={getShareUrl(contract, user?.username)}
         tooltip="Copy question share link"
-        className="text-ink-500 hover:text-ink-600"
+        className="text-ink-600 hover:text-primary-700 min-h-11 min-w-11"
         size="xs"
         eventTrackingName="copy market link"
         trackingInfo={{ contractId: contract.id }}
+      >
+        <span className="sr-only">Copy market link</span>
+      </CopyLinkOrShareButton>
+      <DropdownMenu
+        buttonClass="min-h-11 min-w-11 justify-center rounded-xl hover:bg-canvas-50"
+        items={dropdownItems}
       />
-      <DropdownMenu items={dropdownItems} />
-      <ContractInfoDialog
-        contract={contract}
-        user={user}
-        open={detailsOpen}
-        setOpen={setDetailsOpen}
-      />
-      {addLiquidityPossible && (
+      {detailsOpen && (
+        <ContractInfoDialog
+          contract={contract}
+          user={user}
+          open={detailsOpen}
+          setOpen={setDetailsOpen}
+        />
+      )}
+      {addLiquidityPossible && liquidityOpen && (
         <AddLiquidityModal contract={contract} isOpen={liquidityOpen} setOpen={setLiquidityOpen} />
       )}
-      {user && !isCreator && (
+      {user && !isCreator && tippingOpen && (
         <PaymentsModal
           fromUser={user}
           toUser={{
@@ -211,11 +168,6 @@ export function HeaderActions(props: {
           }" ${contractUrl(contract)}`}
         />
       )}
-      <FollowMarketModal
-        open={followingOpen}
-        setOpen={setFollowingOpen}
-        title={`You ${following ? 'followed' : 'unfollowed'} a question!`}
-      />
     </Row>
   )
 }

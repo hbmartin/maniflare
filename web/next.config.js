@@ -21,6 +21,10 @@ module.exports = {
   transpilePackages: ['common'],
   experimental: {
     scrollRestoration: true,
+    // Production has no page rewrites. Warm the route code without running
+    // signed-in server rendering on every visible link and again on hover.
+    // Navigation still runs the proxy and fetches fresh, user-specific data.
+    proxyPrefetch: 'strict',
   },
   // Workers serve images as they are: there is no image optimizer.
   images: { unoptimized: true },

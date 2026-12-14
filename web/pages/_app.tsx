@@ -1,7 +1,7 @@
 import type { AppContext, AppProps } from 'next/app'
 import App from 'next/app'
 import dynamic from 'next/dynamic'
-import { Figtree } from 'next/font/google'
+import { Source_Sans_3 } from 'next/font/google'
 import Head from 'next/head'
 import Script from 'next/script'
 import { NuqsAdapter } from 'nuqs/adapters/next/pages'
@@ -29,8 +29,8 @@ const GridCards = dynamic(() => import('web/components/editor/grid-cards'), {
   loading: () => <LoadingIndicator />,
 })
 
-const mainFont = Figtree({
-  weight: ['300', '400', '500', '600', '700'],
+const mainFont = Source_Sans_3({
+  weight: 'variable',
   variable: '--font-main',
   subsets: ['latin'],
 })
@@ -70,8 +70,8 @@ function MyApp({
         <meta name="robots" content="noindex, nofollow" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         {/* set safari overscroll/address bar to canvas-0. TODO: change based on site theme preference */}
-        <meta name="theme-color" content="#1e293b" media="(prefers-color-scheme: dark)" />
-        <meta name="theme-color" content="#fdfeff" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#101e32" media="(prefers-color-scheme: dark)" />
+        <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
         <style key="font-main">
           {`html {
           --font-main: ${mainFont.style.fontFamily};
@@ -84,7 +84,7 @@ function MyApp({
       <ThemeProvider>
         <a
           href="#main-content"
-          className="focus:bg-primary-500 focus:text-ink-0 sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[9999] focus:rounded focus:px-4 focus:py-2"
+          className="focus:bg-primary-500 focus:text-white sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[9999] focus:rounded focus:px-4 focus:py-2"
         >
           Skip to main content
         </a>

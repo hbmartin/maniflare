@@ -464,8 +464,9 @@ export const BuyPanelBody = (
 
   const {
     currentPayout,
+    amount: estimatedCost,
+    shares: estimatedPayout,
     probAfter: newProbAfter,
-    currentReturn,
     betDeps,
     limitProb,
     prob,
@@ -493,7 +494,6 @@ export const BuyPanelBody = (
 
   async function submitBet() {
     if (!user || !betAmount) return
-    console.log('betDeps', betDeps)
     setError(undefined)
     setIsSubmitting(true)
     const toastId = slippageProtection
@@ -619,7 +619,7 @@ export const BuyPanelBody = (
   const minProb = limits.min
   const probStayedSame = formatPercent(probAfter) === formatPercent(probBefore)
   const probChange = Math.abs(probAfter - probBefore)
-  const currentReturnPercent = formatPercent(currentReturn)
+  const partialFill = slippageProtection && estimatedCost < (betAmount ?? 0) - 0.01
 
   const displayedAfter = isPseudoNumeric ? formatLargeNumber(probAfter) : formatPercent(probAfter)
 
@@ -789,7 +789,7 @@ export const BuyPanelBody = (
       >
         <Row
           className={clsx(
-            'mb-2 items-center justify-between gap-x-2 gap-y-1',
+            'mb-2 flex-wrap items-center justify-between gap-x-2 gap-y-1',
             !compact && 'mt-2 flex-wrap'
           )}
         >
@@ -872,23 +872,26 @@ export const BuyPanelBody = (
               />
 
               <Col className="w-full gap-1">
-                <Row className="w-full items-baseline justify-between sm:justify-start">
+                <Row className="w-full flex-wrap items-baseline justify-between">
                   <span className="text-ink-600 mr-2 min-w-[120px] whitespace-nowrap">
                     {isPseudoNumeric
                       ? 'Estimated value'
                       : isStonk
                         ? 'New stock price'
-                        : 'New probability'}
+                        : showsSideProb
+                          ? 'New chance'
+                          : 'New Yes chance'}
                   </span>
                   <Row className="items-baseline gap-1">
                     <span className="text-lg font-semibold">
+                      {!probStayedSame && !isPseudoNumeric && (
+                        <>{getFormattedMappedValue(contract, probBefore)} → </>
+                      )}
                       {getFormattedMappedValue(contract, probStayedSame ? probBefore : probAfter)}
                     </span>
                     {!probStayedSame && !isPseudoNumeric && (
                       <>
                         <span className={clsx('ml-1', 'text-ink-600')}>
-                          {outcome !== 'NO' || showsSideProb ? '↑' : '↓'}
-                          {getFormattedMappedValue(contract, Math.abs(probAfter - probBefore))}
                           {floatingEqual(probAfter, maxProb)
                             ? ' (max)'
                             : floatingEqual(probAfter, minProb)
@@ -897,6 +900,8 @@ export const BuyPanelBody = (
                         </span>
 
                         <button
+                          aria-label="Limit price movement to ten percentage points"
+                          aria-pressed={slippageProtection}
                           onClick={() => {
                             toast.success(
                               `Slippage protection ${!slippageProtection ? 'enabled' : 'disabled'}!`
@@ -924,9 +929,13 @@ export const BuyPanelBody = (
                     )}
                   </Row>
                 </Row>
-                <Row className="min-w-[128px] items-baseline justify-between sm:justify-start">
+                <Row className="min-w-0 flex-wrap items-baseline justify-between">
                   <div className="text-ink-600 mr-2 min-w-[120px] flex-nowrap whitespace-nowrap">
-                    {isPseudoNumeric || isStonk ? 'Shares' : <>To win</>}
+                    {isPseudoNumeric || isStonk
+                      ? 'Shares'
+                      : partialFill
+                        ? 'If fully filled'
+                        : 'Payout if right'}
                   </div>
                   <Row className="items-baseline">
                     <span className="mr-1 whitespace-nowrap text-lg">
@@ -974,11 +983,26 @@ export const BuyPanelBody = (
                         </>
                       )}
                     </span>
-                    <span className="text-green-500 ">
-                      {isStonk || isPseudoNumeric ? '' : ' +' + currentReturnPercent}
-                    </span>
                   </Row>
                 </Row>
+                {!isStonk && !isPseudoNumeric && !!betAmount && !calculationError && (
+                  <div className="text-ink-700 bg-canvas-50 rounded-lg px-3 py-2 text-sm">
+                    {partialFill && (
+                      <p>
+                        Estimated immediate fill {formatMoney(estimatedCost)} of{' '}
+                        {formatMoney(betAmount)}. The remainder expires after one second.
+                      </p>
+                    )}
+                    <p>
+                      Estimated profit if right{' '}
+                      {formatMoney(
+                        partialFill ? estimatedPayout - estimatedCost : currentPayout - betAmount
+                      )}
+                      . If wrong, lose {formatMoney(partialFill ? estimatedCost : betAmount)}.
+                    </p>
+                    <p className="text-ink-600">Payout includes your stake.</p>
+                  </div>
+                )}
               </Col>
             </Row>
           </>
@@ -1013,7 +1037,15 @@ export const BuyPanelBody = (
                   warning={warning}
                   userOptedOutOfWarning={user.optOutBetWarnings}
                   onSubmit={submitBet}
-                  ButtonClassName={clsx('flex-grow')}
+                  ButtonClassName={clsx(
+                    'flex-grow',
+                    compact &&
+                      !warning &&
+                      !betDisabled &&
+                      (outcome === 'NO'
+                        ? '!bg-scarlet-700 dark:!text-scarlet-50'
+                        : '!bg-teal-700 dark:!text-teal-50')
+                  )}
                   actionLabelClassName={'line-clamp-1'}
                   isSubmitting={isSubmitting}
                   disabled={betDisabled}
@@ -1042,10 +1074,9 @@ export const BuyPanelBody = (
                       </span>
                     ) : (
                       <span>
-                        Buy{' '}
+                        Bet <MoneyDisplay amount={betAmount ?? 0} /> on{' '}
                         {binaryMCOutcomeLabel ??
-                          formatOutcomeLabel(contract, outcome, pseudonymName)}{' '}
-                        to win <MoneyDisplay amount={currentPayout} />
+                          formatOutcomeLabel(contract, outcome, pseudonymName)}
                       </span>
                     )
                   }

@@ -64,9 +64,11 @@ export function TradeModal(props: {
       ariaLabel={`Bet on ${title}`}
       adaptToKeyboard
       closeButtonPosition="inside"
-      className={clsx(MODAL_CLASS, '!px-4 !py-3 sm:!p-6')}
+      className={clsx(MODAL_CLASS, '!rounded-t-2xl !p-0 sm:!rounded-2xl')}
     >
-      {children}
+      <div className="max-h-[calc(var(--modal-viewport-height,100dvh)-var(--modal-top-spacing))] overflow-y-auto overscroll-contain px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:p-6">
+        {children}
+      </div>
     </Modal>
   )
 }
@@ -84,7 +86,7 @@ export function TradeTicket(props: TradeTicketProps) {
     description,
     above,
     below,
-    probabilityLabel = 'Probability',
+    probabilityLabel = 'Chance of Yes',
     feedReason,
   } = props
   const pseudonym = props.pseudonym ?? {

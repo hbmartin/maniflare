@@ -30,7 +30,7 @@ import { Button } from '../buttons/button'
 import { getAnswerColor } from 'web/components/charts/contract/answer-colors'
 import { Col } from '../layout/col'
 import { Row } from '../layout/row'
-import { BinaryOutcomeLabel, PseudoNumericOutcomeLabel } from '../outcome-label'
+import { BinaryOutcomeLabel } from '../outcome-label'
 import { AmountInput, BuyAmountInput } from '../widgets/amount-input'
 import DropdownMenu from '../widgets/dropdown-menu'
 import { ProbabilitySlider } from '../widgets/probability-input'
@@ -501,20 +501,13 @@ export default function LimitOrderPanel(props: {
       </Col>
 
       <Col className="mt-2 w-full gap-2">
-        {outcome && hasLimitBet && filledAmount > 0 && (
-          <Row className="items-center justify-between gap-2 ">
-            <div className="text-ink-600 whitespace-nowrap">
-              {isPseudoNumeric ? (
-                <PseudoNumericOutcomeLabel outcome={outcome} />
-              ) : (
-                !hideYesNo && <BinaryOutcomeLabel outcome={outcome} />
-              )}{' '}
-              {hideYesNo ? 'Filled' : 'filled'} now
-            </div>
-            <div className="whitespace-nowrap">
-              <MoneyDisplay amount={filledAmount} /> of <MoneyDisplay amount={orderAmount} />
-            </div>
-          </Row>
+        {outcome && hasLimitBet && (
+          <div className="text-ink-700 bg-canvas-50 rounded-lg px-3 py-2 text-sm">
+            Estimated immediate fill <MoneyDisplay amount={filledAmount} /> of{' '}
+            <MoneyDisplay amount={orderAmount} />.
+            {orderAmount - filledAmount > 0.01 &&
+              ' The remainder waits for your price until canceled, expired or the market closes.'}
+          </div>
         )}
 
         {outcome && hasLimitBet && (
@@ -603,7 +596,8 @@ export default function LimitOrderPanel(props: {
                     'Enter an amount'
                   ) : (
                     <span>
-                      Buy <MoneyDisplay amount={betAmount} /> {!showsSideProb ? outcome : ''} at{' '}
+                      Place limit order · <MoneyDisplay amount={betAmount} />{' '}
+                      {!showsSideProb ? outcome : ''} at{' '}
                       {formatPercent(showsSideProb ? (preLimitProb ?? 0) : limitProb)}
                     </span>
                   )}

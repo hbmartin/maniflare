@@ -45,7 +45,7 @@ function NonPrivateContractPage(props: { contractParams: ContractParams }) {
   }
 
   return (
-    <Page trackPageView={false} className="xl:col-span-10">
+    <Page trackPageView={false}>
       <ContractSEO contract={contract} />
       <ContractPageContent key={contract.id} {...props.contractParams} />
     </Page>

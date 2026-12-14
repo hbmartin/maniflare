@@ -58,16 +58,16 @@ export const EditableQuestionTitle = (props: {
       </IconButton>
     </div>
   ) : (
-    <div className="group text-xl font-medium sm:text-2xl">
+    <div className="group text-[1.65rem] font-bold leading-[1.12] tracking-tight [overflow-wrap:anywhere] sm:text-[2.125rem]">
       {prefix && <span className="mr-2 inline-flex align-baseline">{prefix}</span>}
-      {contract.question}
+      <h1 className="inline">{contract.question}</h1>
       {canEdit && (
         <button
           type="button"
           aria-label="Edit question"
           onClick={edit}
           className={clsx(
-            'align-center hover:bg-ink-100 ml-1 rounded p-1 transition-colors lg:hidden lg:group-hover:inline lg:[@media(hover:none)]:inline',
+            'hover:bg-ink-100 ml-1 inline-flex rounded p-1 align-middle transition-colors',
             modAction ? MOD_ACTION_TEXT_CLASS : 'hover:text-ink-600 text-ink-500'
           )}
         >
