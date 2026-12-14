@@ -296,6 +296,14 @@ test('explains a simulated bet and restores a saved multiple-choice market on a 
   await page.getByPlaceholder("What's your question?").fill(question)
   const choice = page.getByRole('radio', { name: 'Multiple choice', exact: true })
   await choice.check()
+  await expect
+    .poll(() =>
+      choice.evaluate((input) => {
+        const style = getComputedStyle(input)
+        return style.backgroundColor === style.color
+      })
+    )
+    .toBe(true)
   const answer = (n: number) => page.getByRole('textbox', { name: 'Answer ' + n, exact: true })
   await answer(1).fill('Emma')
   await answer(2).fill('Persuasion')
@@ -335,4 +343,69 @@ test('explains a simulated bet and restores a saved multiple-choice market on a 
   await page.goto('/link/' + slug)
   await expect(page.getByText(/can’t claim it yourself/)).toBeVisible()
   await expect(page.getByRole('button', { name: /^Claim/ })).toHaveCount(0)
+})
+
+test('Drafts hides old rows during refresh and retries a linked draft after a failed read', async ({
+  page,
+}) => {
+  await signIn(page, 'draft-refresh')
+  await join(page, 'draft-refresh')
+  const question = 'A draft saved from another device'
+  const save = async () => {
+    const response = await page.request.post('/api/v0/save-market-draft', {
+      data: {
+        data: {
+          question,
+          outcomeType: 'BINARY',
+          visibility: 'public',
+          selectedGroups: [],
+          savedAt: Date.now(),
+        },
+      },
+    })
+    expect(response.ok()).toBe(true)
+    return (await response.json()).id as number
+  }
+  const oldId = await save()
+  await page.goto('/create')
+  const drafts = page.getByRole('button', { name: 'Drafts', exact: true })
+  const dialog = page.getByRole('dialog', { name: 'Drafts' })
+  await drafts.click()
+  await expect(dialog.getByRole('heading', { name: question })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  const deleted = await page.request.post('/api/v0/delete-market-draft', { data: { id: oldId } })
+  expect(deleted.ok()).toBe(true)
+
+  const draftList = (url: URL) => url.pathname === '/api/v0/get-market-drafts'
+  let finishRead!: () => void
+  const waiting = new Promise<void>((resolve) => {
+    finishRead = resolve
+  })
+  await page.route(draftList, async (route) => {
+    await waiting
+    await route.continue()
+  })
+  try {
+    await drafts.click()
+    await expect(dialog.getByText('Loading drafts…')).toBeVisible()
+    await expect(dialog.getByRole('heading', { name: question })).toHaveCount(0)
+  } finally {
+    finishRead()
+  }
+  await expect(dialog.getByText(/No saved drafts yet/)).toBeVisible()
+  await page.unroute(draftList)
+
+  const id = await save()
+  await page.route(
+    draftList,
+    (route) => route.fulfill({ status: 503, json: { message: 'Unavailable' } }),
+    { times: 1 }
+  )
+  await page.goto('/create?draft=' + id)
+  await expect(dialog.getByText(/Couldn’t load your drafts/)).toBeVisible()
+  await expect(page).toHaveURL(new RegExp('draft=' + id + '$'))
+  await dialog.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByPlaceholder("What's your question?")).toHaveValue(question)
+  await expect(page).toHaveURL(/\/create$/)
 })
