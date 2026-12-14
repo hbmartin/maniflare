@@ -4,10 +4,11 @@ import {
   notification_source_types,
   NotificationGroup,
   NotificationReason,
+  UnseenNotification,
 } from 'common/notification'
 import { User } from 'common/user'
-import { Dictionary, first, groupBy, maxBy, sortBy } from 'lodash'
-import { useEffect, useMemo } from 'react'
+import { Dictionary, first, groupBy, sortBy } from 'lodash'
+import { useEffect, useMemo, useRef } from 'react'
 
 import { useApiSubscription } from 'client-common/hooks/use-api-subscription'
 import { useEvent } from 'client-common/hooks/use-event'
@@ -17,16 +18,16 @@ import { APIError } from 'common/api/utils'
 
 export const NOTIFICATIONS_PER_PAGE = 30
 
+type UsePersistentLocalState = <T>(
+  initialValue: T,
+  key: string
+) => readonly [T, (newState: T | ((prevState: T) => T)) => void, boolean]
+
 export function useNotifications(
   userId: string | undefined,
   api: (params: APIParams<'get-notifications'>) => Promise<APIResponse<'get-notifications'>>,
-  usePersistentLocalState: <T>(
-    initialValue: T,
-    key: string
-  ) => readonly [T, (newState: T | ((prevState: T) => T)) => void, boolean],
-  enabled: boolean,
-  count = 15 * NOTIFICATIONS_PER_PAGE,
-  newOnly?: boolean
+  usePersistentLocalState: UsePersistentLocalState,
+  enabled: boolean
 ) {
   const [cachedNotifications, setNotifications, ready] = usePersistentLocalState<
     Notification[] | undefined
@@ -36,7 +37,7 @@ export function useNotifications(
     [cachedNotifications, userId]
   )
   const active = !!userId && enabled && ready
-  const requestKey = JSON.stringify([userId, active, count, newOnly])
+  const requestKey = JSON.stringify([userId, active])
   const generation = useRequestGeneration(requestKey)
 
   const markAllAsSeen = () => {
@@ -47,9 +48,7 @@ export function useNotifications(
   useEffect(() => {
     if (!active) return
     const request = generation.current
-    // The cursor must describe the same list this mount loaded.
-    const after = newOnly ? maxBy(notifications, 'createdTime')?.createdTime : undefined
-    api({ limit: count, after })
+    api({ limit: 15 * NOTIFICATIONS_PER_PAGE })
       .then((newData) => {
         if (request !== generation.current || newData.some((n) => n.userId !== userId)) return
         setNotifications((oldData) => {
@@ -146,30 +145,143 @@ function updateNotifications(
   return notifications.map((n) => (shouldUpdate(n) ? { ...n, ...update } : n))
 }
 
-export function useGroupedUnseenNotifications(
+export function useUnseenNotifications(
   userId: string | undefined,
-  api: (params: APIParams<'get-notifications'>) => Promise<APIResponse<'get-notifications'>>,
-  usePersistentLocalState: <T>(
-    initialValue: T,
-    key: string
-  ) => readonly [T, (newState: T | ((prevState: T) => T)) => void, boolean],
-  enabled: boolean
+  fetchSnapshot: () => Promise<UnseenNotification[]>,
+  usePersistentLocalState: UsePersistentLocalState,
+  enabled: boolean,
+  refreshKey: string
 ) {
-  const { notifications: unseenNotifs } = useNotifications(
-    userId,
-    api,
-    usePersistentLocalState,
-    enabled,
-    NOTIFICATIONS_PER_PAGE,
-    true
+  const [snapshot, setSnapshot, ready] = usePersistentLocalState<UnseenNotification[] | undefined>(
+    undefined,
+    userId ? `unseen-notifications-v2-${userId}` : ''
   )
-  const filteredUnseenNotifs = unseenNotifs?.filter((n) => !n.isSeen)
+  const [legacyBadge, , badgeReady] = usePersistentLocalState<Notification[] | undefined>(
+    undefined,
+    userId ? `unseen-notifications-${userId}` : ''
+  )
+  const [legacyInbox, , inboxReady] = usePersistentLocalState<Notification[] | undefined>(
+    undefined,
+    userId ? `notifications-${userId}` : ''
+  )
+  const notifications = useMemo(() => {
+    if (!userId) return undefined
+    if (snapshot) return snapshot.filter((n) => n.userId === userId)
+    if (!badgeReady || !inboxReady) return undefined
 
-  // Keyed on the ids, not how many there are: another account, or one
-  // notification seen as another arrives, can leave the count the same.
-  return useMemo(() => {
-    return filteredUnseenNotifs ? groupNotificationsForIcon(filteredUnseenNotifs) : undefined
-  }, [userId, filteredUnseenNotifs?.map((n) => n.id).join(',')])
+    const byId = new Map<string, UnseenNotification>()
+    const seen = new Set<string>()
+    for (const notification of [...(legacyBadge ?? []), ...(legacyInbox ?? [])]) {
+      if (notification.userId !== userId) continue
+      if (notification.isSeen) {
+        seen.add(notification.id)
+        byId.delete(notification.id)
+      } else if (!seen.has(notification.id)) {
+        byId.set(notification.id, toUnseenNotification(notification))
+      }
+    }
+    return [...byId.values()]
+  }, [userId, snapshot, badgeReady, inboxReady, legacyBadge, legacyInbox])
+
+  const active = !!userId && enabled && ready && badgeReady && inboxReady
+  const requestKey = JSON.stringify([userId, active])
+  const generation = useRequestGeneration(requestKey)
+  const load = useEvent(fetchSnapshot)
+  const refresh = useRef<() => void>(undefined)
+  useEffect(() => {
+    if (!active) return
+    const request = generation.current
+    let loading = false
+    let queued = false
+    const run = () => {
+      if (request !== generation.current) return
+      if (loading) {
+        queued = true
+        return
+      }
+      loading = true
+      load()
+        .then((rows) => {
+          if (request !== generation.current || queued || rows.some((n) => n.userId !== userId))
+            return
+          setSnapshot(rows)
+        })
+        .catch((error: unknown) => {
+          if (request !== generation.current) return
+          if (error instanceof APIError && error.code === 401) return
+          console.error('Failed to load unseen notifications', error)
+        })
+        .finally(() => {
+          loading = false
+          if (queued) {
+            queued = false
+            run()
+          }
+        })
+    }
+    refresh.current = run
+    return () => {
+      refresh.current = undefined
+    }
+  }, [active, generation, load, setSnapshot, userId])
+
+  useEffect(() => {
+    refresh.current?.()
+  }, [requestKey, refreshKey])
+
+  const notificationTopic = `user-notifications/${userId}`
+  const statusTopic = `user-notification-status/${userId}`
+  useApiSubscription({
+    topics: [notificationTopic, statusTopic],
+    enabled: active,
+    onBroadcast: ({ topic, data }) => {
+      if (!active) return
+      if (topic === notificationTopic) {
+        const notification = data.notification as Notification
+        if (notification.userId !== userId || notification.isSeen) return
+        setSnapshot((current) => {
+          const rows = current ?? notifications ?? []
+          return rows.some((n) => n.id === notification.id)
+            ? current
+            : [toUnseenNotification(notification), ...rows]
+        })
+      } else if (
+        topic === statusTopic &&
+        data.type === 'marked_as_seen' &&
+        typeof data.since === 'number'
+      ) {
+        const since = data.since
+        setSnapshot((current) =>
+          (current ?? notifications ?? []).filter((n) => n.createdTime >= since)
+        )
+      } else return
+      refresh.current?.()
+    },
+  })
+  return notifications
+}
+
+function toUnseenNotification(notification: Notification): UnseenNotification {
+  const { id, userId, createdTime, reason, sourceContractId, sourceTitle } = notification
+  return { id, userId, createdTime, reason, sourceContractId, sourceTitle }
+}
+
+export function countUnseenNotificationGroups(
+  notifications: UnseenNotification[] | undefined,
+  lastSeenTime: number
+) {
+  const groups = new Set<string>()
+  for (const notification of notifications ?? []) {
+    if (notification.createdTime <= lastSeenTime) continue
+    const day = new Date(notification.createdTime).toDateString()
+    groups.add(
+      notification.reason === 'contract_from_followed_user' ||
+        notification.reason === 'market_movements'
+        ? day
+        : day + notification.sourceContractId + notification.sourceTitle
+    )
+  }
+  return groups.size
 }
 
 export function useGroupedNotifications(
@@ -248,20 +360,6 @@ const groupNotifications = (notifications: Dictionary<Notification[]>): Notifica
     isSeen: value.every((n) => n.isSeen),
     latestCreatedTime: Math.max(...value.map((n) => n.createdTime)),
   }))
-}
-
-function groupNotificationsForIcon(notifications: Notification[]) {
-  const sortedNotifications = sortBy(notifications, (n) => -n.createdTime)
-  const notificationGroupsByDayOrDayAndContract = groupBy(sortedNotifications, (notification) =>
-    notification.reason === 'contract_from_followed_user' ||
-    notification.reason === 'market_movements'
-      ? new Date(notification.createdTime).toDateString()
-      : new Date(notification.createdTime).toDateString() +
-        notification.sourceContractId +
-        notification.sourceTitle
-  )
-
-  return groupNotifications(notificationGroupsByDayOrDayAndContract)
 }
 
 function groupGeneralNotifications(

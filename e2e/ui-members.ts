@@ -20,6 +20,8 @@ const visitorAddresses = {
   nav: '10.0.2.15',
   discovery: '10.0.2.16',
   'discovery-author': '10.0.2.17',
+  'no-has': '10.0.2.18',
+  'no-has-member': '10.0.2.19',
 }
 
 export async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {

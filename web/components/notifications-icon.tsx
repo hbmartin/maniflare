@@ -1,12 +1,14 @@
 'use client'
 import {
   NOTIFICATIONS_PER_PAGE,
-  useGroupedUnseenNotifications,
+  countUnseenNotificationGroups,
+  useUnseenNotifications,
 } from 'client-common/hooks/use-notifications'
 import { usePathname } from 'next/navigation'
-import { createContext, type ReactNode, useContext, useEffect } from 'react'
+import { createContext, type ReactNode, useContext, useEffect, useMemo } from 'react'
 import { Row } from 'web/components/layout/row'
 import { NavIcon } from 'web/components/nav/nav-icons'
+import { usePageShownCount } from 'web/hooks/use-page-visible'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useIsAuthorized, usePrivateUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
@@ -57,24 +59,29 @@ function OwnUnseenBubble(props: { userId: string }) {
 }
 
 // With no User, nothing is fetched or followed, and the count is 0.
+// The count stays mounted with the navigation, so it loads what's new on each
+// page and each time the page comes back into view: the socket may have
+// dropped notifications while a phone slept.
 function useUnseenCount(userId: string | undefined) {
   const pathname = usePathname()
+  const shownCount = usePageShownCount()
   const enabled = useIsAuthorized() === true
   const [lastSeenTime, setLastSeenTime] = usePersistentLocalState(
     0,
     userId ? `notifications-seen-time-${userId}` : ''
   )
-  const unseenNotificationGroups =
-    useGroupedUnseenNotifications(
-      userId,
-      (params) => api('get-notifications', params),
-      usePersistentLocalState,
-      enabled
-    ) ?? []
+  const notifications = useUnseenNotifications(
+    userId,
+    () => api('get-unseen-notifications'),
+    usePersistentLocalState,
+    enabled,
+    `${pathname}#${shownCount}`
+  )
 
-  const unseenNotifs = unseenNotificationGroups.filter(
-    (ng) => ng.latestCreatedTime > lastSeenTime
-  ).length
+  const unseenNotifs = useMemo(
+    () => countUnseenNotificationGroups(notifications, lastSeenTime),
+    [notifications, lastSeenTime]
+  )
 
   useEffect(() => {
     if (userId && enabled && pathname === '/notifications') {

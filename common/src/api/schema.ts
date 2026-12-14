@@ -69,7 +69,7 @@ import {
 import { DisplayUser, FullUser } from './user-types'
 
 import { ContractMetric } from 'common/contract-metric'
-import { Notification } from 'common/notification'
+import { Notification, UnseenNotification } from 'common/notification'
 import { NON_POINTS_BETS_LIMIT } from 'common/bet'
 import { notification_preference } from 'common/user-notification-preferences'
 
@@ -1612,6 +1612,12 @@ export const API = (_apiTypeCheck = {
         limit: z.coerce.number().gte(0).lte(1000).default(100),
       })
       .strict(),
+  },
+  'get-unseen-notifications': {
+    method: 'GET',
+    visibility: 'undocumented',
+    returns: [] as UnseenNotification[],
+    props: z.object({}).strict(),
   },
   txns: {
     method: 'GET',

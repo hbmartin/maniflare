@@ -1,5 +1,5 @@
 import { APIHandler } from 'api/helpers/endpoint'
-import { Notification } from 'common/notification'
+import { Notification, UnseenNotification } from 'common/notification'
 import { createSupabaseDirectClient } from 'shared/supabase/init'
 
 export const getNotifications: APIHandler<'get-notifications'> = async (props, auth) => {
@@ -90,6 +90,30 @@ export const getNotifications: APIHandler<'get-notifications'> = async (props, a
       sourceSlug: updateReactionPath(notification, row.owner_username),
     }
   })
+}
+
+export const getUnseenNotifications: APIHandler<'get-unseen-notifications'> = async (_, auth) => {
+  const pg = createSupabaseDirectClient()
+  return await pg.map(
+    `
+      select notification_id as id,
+        data ->> 'createdTime' as created_time,
+        data ->> 'reason' as reason,
+        data ->> 'sourceContractId' as source_contract_id,
+        data ->> 'sourceTitle' as source_title
+      from user_notifications
+      where user_id = $1 and coalesce(data ->> 'isSeen', 0) = 0
+    `,
+    [auth.uid],
+    (row): UnseenNotification => ({
+      id: row.id,
+      userId: auth.uid,
+      createdTime: row.created_time,
+      reason: row.reason,
+      sourceContractId: row.source_contract_id ?? undefined,
+      sourceTitle: row.source_title ?? undefined,
+    })
+  )
 }
 
 function updateReactionPath(notification: Notification, owner: string | null) {

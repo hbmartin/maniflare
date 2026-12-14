@@ -34,3 +34,36 @@
     min-width: 0;
   }
 }
+
+/*
+ * Firefox before 121 can't parse :has(), so it drops the rules above and the
+ * navigation stays hidden. Every page under the navigation shows both, so
+ * show them there. Change this block whenever the :has() rules change.
+ */
+@supports not selector(:has(*)) {
+  @media (width < 1024px) {
+    .frame > .bottomBar {
+      display: block;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .frame {
+      display: grid;
+      width: 100%;
+      max-width: 1440px;
+      margin-inline: auto;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+
+    .frame > .desktopSidebar {
+      display: block;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      align-self: start;
+      grid-column: 1 / span 2;
+      grid-row: 1;
+    }
+  }
+}

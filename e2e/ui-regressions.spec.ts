@@ -501,6 +501,80 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
   }
 })
 
+// Reads the page's styles as a browser without :has() does (Firefox before
+// 121): every rule with :has() is gone. With `fallback`, the rules for such
+// browsers, `@supports not selector(:has(*))`, then apply.
+function withoutHas(fallback: boolean) {
+  const rewrite = (rules: CSSRuleList, parent: CSSStyleSheet | CSSGroupingRule) => {
+    for (let index = rules.length - 1; index >= 0; index--) {
+      const rule = rules[index]
+      if (rule instanceof CSSStyleRule && rule.selectorText.includes(':has(')) {
+        parent.deleteRule(index)
+      } else if (rule instanceof CSSSupportsRule && rule.conditionText.includes(':has(')) {
+        if (!/^not\b/.test(rule.conditionText)) parent.deleteRule(index)
+        else if (fallback) {
+          const css = rule.cssText.replace(/^@supports[^{]*/, '@supports (display: block) ')
+          parent.deleteRule(index)
+          parent.insertRule(css, index)
+        }
+      } else if (rule instanceof CSSGroupingRule) {
+        rewrite(rule.cssRules, rule)
+      }
+    }
+  }
+  for (const sheet of Array.from(document.styleSheets)) rewrite(sheet.cssRules, sheet)
+}
+
+test('shows navigation in browsers without :has() after redirecting a non-admin', async ({
+  page: admin,
+  browser,
+  baseURL,
+}) => {
+  await signIn(admin, 'no-has')
+  await join(admin, 'no-has')
+  await admin.goto('/admin')
+  await expect(admin.getByText('Mana trading:', { exact: false })).toBeVisible()
+  const invitation = await admin.request.post('/api/admin-create-invitation', {
+    data: { email: 'ui-no-has-member@e2e.test', send: false },
+  })
+  expect(invitation.ok(), await invitation.text()).toBe(true)
+
+  const page = await browser.newPage({ baseURL })
+  try {
+    await signIn(page, 'no-has-member')
+    await join(page, 'no-has-member')
+    const response = await page.request.get('/admin', { maxRedirects: 0 })
+    expect(response.status()).toBe(307)
+    expect(new URL(response.headers().location, baseURL).pathname).toBe('/home')
+
+    await page.setViewportSize({ width: 1364, height: 844 })
+    await page.goto('/admin')
+    await expect(page).toHaveURL('/home')
+    const sidebar = page.getByRole('navigation', { name: 'Sidebar' })
+    await expect(sidebar).toBeVisible()
+    await page.evaluate(withoutHas, false)
+    await expect(sidebar).toBeHidden()
+    await page.evaluate(withoutHas, true)
+    await expect(sidebar).toBeVisible()
+    const sidebarBox = (await sidebar.boundingBox())!
+    const mainBox = (await page.getByRole('main').boundingBox())!
+    expect(sidebarBox.x + sidebarBox.width).toBeCloseTo(mainBox.x, 1)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/admin')
+    await expect(page).toHaveURL('/home')
+    const bar = page.getByRole('navigation', { name: 'Bottom navigation' })
+    await expect(bar).toBeVisible()
+    await page.evaluate(withoutHas, false)
+    await expect(bar).toBeHidden()
+    await page.evaluate(withoutHas, true)
+    await expect(bar).toBeVisible()
+    await expect(sidebar).toBeHidden()
+  } finally {
+    await page.close()
+  }
+})
+
 test('restores the owner tab by name when Questions disappears', async ({
   page,
   browser,

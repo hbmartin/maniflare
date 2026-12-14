@@ -48,6 +48,7 @@ const vars = {
     'ui-nav@e2e.test',
     'ui-discovery@e2e.test',
     'ui-discovery-author@e2e.test',
+    'ui-no-has@e2e.test',
     'ui-headers@e2e.test',
     'ui-sign-out@e2e.test',
     'deactivated@e2e.test',
