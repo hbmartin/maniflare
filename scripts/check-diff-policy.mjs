@@ -399,7 +399,8 @@ function alteredTests(source, file) {
           ) {
             for (const modifier of replaced)
               if (entries.has(modifier)) overriddenBy.set(modifier, value)
-            optionEntries.push([name, value])
+            const canCompare = Array.isArray(value) && !replaced.some((key) => entries.has(key))
+            optionEntries.push([name, value, undefined, canCompare])
             continue
           }
           for (const modifier of replaced.slice(1)) entries.delete(modifier)
@@ -448,7 +449,8 @@ function alteredTests(source, file) {
 
   for (const call of declarations) scopeKey(call)
 
-  return calls.flatMap(({ node, entries, label, standalone, runtime }) => {
+  return calls.flatMap((call) => {
+    const { node, entries, label, standalone, runtime } = call
     const owner = enclosingScopes(node).map((call) => scopeKey(call))
     let outer = node
     while (ts.isExpression(outer.parent) && ts.skipOuterExpressions(outer.parent) === node)
@@ -468,23 +470,58 @@ function alteredTests(source, file) {
       }
     }
     const location = runtime || standalone ? owner : undefined
-    const optionText = (value) =>
+    const optionText = (value, resolveCandidates = false) =>
       Array.isArray(value)
-        ? value.map(optionText).join(', ')
+        ? value.map((candidate) => optionText(candidate, resolveCandidates)).join(', ')
         : ts.isSpreadAssignment(value)
           ? '...' + expressionText(value.expression)
-          : expressionText(value)
-    return entries.map(([name, condition, option]) => {
+          : expressionText(resolveCandidates ? resolvedExpression(value) : value)
+    const resolvedExpression = (value) => {
+      const candidate = localValue(value)
+      return candidate && ts.isExpression(candidate) ? candidate : value
+    }
+    return entries.map(([name, condition, option, canCompare]) => {
       const text = condition ? optionText(condition) : ''
       const optionName = conditionalModifiers.has(name) ? 'skip' : name
-      const unless = !option
-        ? ''
-        : Array.isArray(option) || ts.isSpreadAssignment(option)
-          ? `when ${optionName} is undefined after ${optionText(option)}`
-          : `when ${optionText(option)} is undefined`
+      const unless = (resolveCandidates) =>
+        !option
+          ? ''
+          : Array.isArray(option) || ts.isSpreadAssignment(option)
+            ? `when ${optionName} is undefined after ${optionText(option, resolveCandidates)}`
+            : `when ${optionText(option)} is undefined`
+      const resolvedText = Array.isArray(condition) ? optionText(condition, true) : text
+      const explicit =
+        canCompare && !ts.isSpreadAssignment(condition[0])
+          ? resolvedExpression(condition[0])
+          : undefined
+      const boolean =
+        explicit?.kind === ts.SyntaxKind.TrueKeyword
+          ? true
+          : explicit?.kind === ts.SyntaxKind.FalseKeyword
+            ? false
+            : undefined
+      const spreadKey =
+        boolean === undefined
+          ? undefined
+          : JSON.stringify([
+              name,
+              label,
+              scopeKeys.get(call) ?? owner,
+              condition.slice(1).map((spread) => optionText(spread)),
+            ])
       return {
-        key: JSON.stringify([name, label, text, location, functions, binding, unless]),
-        message: [name, label, text && '(' + text + ')', unless].filter(Boolean).join(' '),
+        key: JSON.stringify([
+          name,
+          label,
+          resolvedText,
+          location,
+          functions,
+          binding,
+          unless(true),
+        ]),
+        boolean,
+        spreadKey,
+        message: [name, label, text && '(' + text + ')', unless(false)].filter(Boolean).join(' '),
       }
     })
   })
@@ -525,10 +562,17 @@ export function policyViolations(file, before, after) {
     }
   }
   if (testFile.test(file)) {
-    for (const modifier of newEntries(
-      alteredTests(before, file),
-      alteredTests(after, file),
-      (entry) => entry.key
+    const previous = alteredTests(before, file)
+    const next = alteredTests(after, file)
+    const key = (entry) => entry.key
+    const added = newEntries(previous, next, key)
+    // Exact matches consume their original entries first. A removed enabling
+    // value can then match a disabling value if the spreads and test agree.
+    const weakened = newEntries(next, previous, key)
+      .filter((entry) => entry.boolean === true)
+      .map((entry) => ({ ...entry, boolean: false }))
+    for (const modifier of newEntries(weakened, added, (entry) =>
+      entry.boolean === false ? entry.spreadKey : undefined
     )) {
       issues.push('New test modifier: ' + modifier.message)
     }

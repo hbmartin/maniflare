@@ -11,7 +11,14 @@ import { Title } from 'web/components/widgets/title'
 import { ModActionTag } from 'web/components/moderation/mod-action'
 import { useAdmin } from 'web/hooks/use-admin'
 import { api } from 'web/lib/api/api'
+import { withServerApi } from 'web/lib/api/server-api'
 import { Card } from 'web/components/widgets/card'
+
+export const getServerSideProps = withServerApi(async (_ctx, api) => {
+  const user = await api('me', {})
+  if (user.role !== 'admin') return { redirect: { destination: '/home', permanent: false } }
+  return { props: { auth: user } }
+})
 
 export default function AdminPage() {
   const isAdmin = useAdmin()

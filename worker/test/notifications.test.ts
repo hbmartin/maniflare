@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:test'
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import { getSourceUrl, type Notification } from 'common/notification'
+import { getSourceUrl, type Notification, type UnseenNotification } from 'common/notification'
 import { HOUR_MS } from './fixtures'
 import { apiCall, captureLogs, json, member, operatorMember, seed, type Member } from './helpers'
 
@@ -79,6 +79,29 @@ describe('notifications', () => {
       'seen',
       'pinned',
     ])
+  })
+
+  it('returns the entire unseen badge snapshot for the caller', async () => {
+    const viewer = await member('badge_viewer')
+    const input = Array.from({ length: 31 }, (_, i) => `notice-${i}`)
+    for (const id of input) await notify(viewer, id, { createdTime: now, sourceContractId: id })
+    await notify(viewer, 'pinned', { createdTime: now - 1, markedAsRead: false })
+    await notify(viewer, 'seen', { createdTime: now, isSeen: true })
+    const snapshot = () =>
+      apiCall(viewer, 'get-unseen-notifications', {}).then((res) => json<UnseenNotification[]>(res))
+
+    const rows = await snapshot()
+    expect(ids(rows).sort()).toEqual([...input, 'pinned'].sort())
+    expect(rows.every((row) => row.userId === viewer.id)).toBe(true)
+    expect(rows.find((row) => row.id === input[0])).toEqual({
+      id: input[0],
+      userId: viewer.id,
+      reason: 'all_comments_on_my_markets',
+      createdTime: now,
+      sourceContractId: input[0],
+    })
+    await json(await apiCall(viewer, 'markallnotifications', {}))
+    expect(await snapshot()).toEqual([])
   })
 
   it('marks notifications read', async () => {

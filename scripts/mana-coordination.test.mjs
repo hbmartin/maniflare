@@ -140,15 +140,55 @@ function referenceSymbol(checker, node) {
   )
 }
 
-function valueSymbol(checker, expression) {
-  const seen = new Set()
+function constObjectMember(checker, symbol, key) {
+  const declaration = symbol?.valueDeclaration
+  if (!declaration || !ts.isVariableDeclaration(declaration) || !declaration.initializer) return
+  if (!(declaration.parent.flags & ts.NodeFlags.Const)) return
+  const value = ts.skipOuterExpressions(declaration.initializer)
+  if (!ts.isObjectLiteralExpression(value)) return
+  const property = value.properties.findLast((node) => memberName(node.name) === key)
+  return property && checker.getSymbolAtLocation(property.name)
+}
+
+function constBinding(declaration) {
+  if (
+    !declaration ||
+    !ts.isBindingElement(declaration) ||
+    declaration.initializer ||
+    declaration.dotDotDotToken ||
+    !ts.isObjectBindingPattern(declaration.parent)
+  )
+    return
+  const binding = declaration.parent.parent
+  if (ts.isVariableDeclaration(binding) && binding.parent.flags & ts.NodeFlags.Const) return binding
+}
+
+function valueSymbol(checker, expression, seen = new Set()) {
   while (expression) {
-    const symbol = referenceSymbol(checker, ts.skipOuterExpressions(expression))
+    const node = ts.skipOuterExpressions(expression)
+    const key = memberAccess(node)
+    const member =
+      key === undefined
+        ? undefined
+        : constObjectMember(checker, valueSymbol(checker, node.expression, new Set(seen)), key)
+    const symbol = member ?? referenceSymbol(checker, node)
     if (!symbol || seen.has(symbol)) return undefined
-    const alias = aliasInitializer(symbol.valueDeclaration)
-    if (!alias) return symbol
     seen.add(symbol)
-    expression = alias
+    const declaration = symbol.valueDeclaration
+    const alias = aliasInitializer(declaration)
+    if (alias) {
+      expression = alias
+      continue
+    }
+    const binding = constBinding(declaration)
+    if (binding?.initializer) {
+      const key = memberName(declaration.propertyName ?? declaration.name)
+      if (key !== undefined) {
+        const object = valueSymbol(checker, binding.initializer, seen)
+        return constObjectMember(checker, object, key) ?? symbol
+      }
+    }
+    return symbol
   }
 }
 
@@ -169,7 +209,8 @@ function handlerMaps(sources) {
 }
 
 function registeredHandlers(maps, checker) {
-  const handlers = new Map()
+  const routes = new Map()
+  const slots = new Map()
   for (const map of maps) {
     for (const property of map.properties) {
       const value = ts.isShorthandPropertyAssignment(property)
@@ -177,10 +218,16 @@ function registeredHandlers(maps, checker) {
         : property.initializer && ts.skipOuterExpressions(property.initializer)
       const symbol = value && isValueReference(value) && valueSymbol(checker, value)
       const route = identifierText(property.name)
-      if (symbol && route) handlers.set(symbol, [...(handlers.get(symbol) ?? []), route])
+      if (!route) continue
+      const entry = checker.getSymbolAtLocation(property.name)
+      if (entry) routes.set(entry, [...(routes.get(entry) ?? []), route])
+      if (symbol !== entry && symbol) {
+        routes.set(symbol, [...(routes.get(symbol) ?? []), route])
+        if (entry) slots.set(symbol, [...(slots.get(symbol) ?? []), entry])
+      }
     }
   }
-  return handlers
+  return { routes, slots }
 }
 
 const isInlineCallback = (node) => ts.isArrowFunction(node) || ts.isFunctionExpression(node)
@@ -210,8 +257,8 @@ function isDeclarationName(node) {
     !!parent &&
     !ts.isQualifiedName(parent) &&
     !ts.isShorthandPropertyAssignment(parent) &&
-    'name' in parent &&
-    parent.name === node
+    (('name' in parent && parent.name === node) ||
+      (ts.isBindingElement(parent) && parent.propertyName === node))
   )
 }
 
@@ -233,18 +280,108 @@ function inType(node) {
   return false
 }
 
-function handlerEntry(node, maps) {
+function handlerEscapes(maps, references, checker) {
+  const escapes = new Map()
+  const registration = 'backend/api/src/worker-routes.ts'
+  const recordEscape = (map, node) => {
+    for (const property of map.properties) {
+      if (!property.name) continue
+      const symbol = checker.getSymbolAtLocation(property.name)
+      if (symbol && !escapes.has(symbol)) escapes.set(symbol, node)
+    }
+  }
+
+  for (const map of maps) {
+    const binding = outerExpression(map).parent
+    const symbol = checker.getSymbolAtLocation(binding.name)
+    for (const reference of references.get(symbol) ?? []) {
+      const value = outerExpression(reference)
+      const consumer = value.parent
+      if (memberAccess(consumer) !== undefined && consumer.expression === value) continue
+      if (
+        ts.isVariableDeclaration(consumer) &&
+        ts.isObjectBindingPattern(consumer.name) &&
+        consumer.name.elements.every(
+          (element) =>
+            constBinding(element) && memberName(element.propertyName ?? element.name) !== undefined
+        )
+      )
+        continue
+
+      if (
+        ts.isPropertyAssignment(consumer) &&
+        consumer.initializer === value &&
+        normalize(reference.getSourceFile().fileName) === registration
+      ) {
+        const domains = outerExpression(consumer.parent)
+        const merge = domains.parent
+        const declaration =
+          ts.isCallExpression(merge) && checker.getResolvedSignature(merge)?.declaration
+        if (
+          declaration &&
+          normalize(declaration.getSourceFile().fileName) === workerRoutes + 'types.ts' &&
+          declaration.name?.text === 'mergeHandlers'
+        ) {
+          const merged = outerExpression(merge).parent
+          if (
+            ts.isVariableDeclaration(merged) &&
+            identifierText(merged.name) === 'workerHandlers'
+          ) {
+            const mergedSymbol = checker.getSymbolAtLocation(merged.name)
+            for (const use of references.get(mergedSymbol) ?? []) {
+              const file = normalize(use.getSourceFile().fileName)
+              const parent = outerExpression(use).parent
+              if (
+                file === 'backend/api/src/coordinator.ts' &&
+                ts.isElementAccessExpression(parent) &&
+                parent.expression === use &&
+                identifierText(parent.argumentExpression) === 'name' &&
+                owningDeclaration(use, (callee) => identifierText(callee) === 'command')?.name
+                  .text === 'runEndpoint'
+              )
+                continue
+              if (
+                file === 'backend/api/src/hono/app.ts' &&
+                ts.isCallExpression(parent) &&
+                memberAccess(parent.expression) === 'entries' &&
+                identifierText(parent.expression.expression) === 'Object' &&
+                ts.isForOfStatement(parent.parent) &&
+                parent.parent.expression === parent
+              )
+                continue
+              recordEscape(map, use)
+            }
+            continue
+          }
+        }
+      }
+      recordEscape(map, reference)
+    }
+  }
+  return escapes
+}
+
+function handlerFunction(property, wrapsCallback) {
+  if (ts.isMethodDeclaration(property)) return property
+  if (!ts.isPropertyAssignment(property)) return
+  const initializer = ts.skipOuterExpressions(property.initializer)
+  if (isInlineCallback(initializer)) return initializer
+  if (ts.isCallExpression(initializer) && wrapsCallback(initializer.expression)) {
+    const argument = initializer.arguments[1] && ts.skipOuterExpressions(initializer.arguments[1])
+    if (argument && isInlineCallback(argument)) return argument
+  }
+}
+
+function handlerEntry(node, maps, wrapsCallback) {
   for (let parent = node.parent; parent; parent = parent.parent) {
     if (!maps.has(parent.parent)) continue
-    const route = identifierText(parent.name)
-    if (!route) return undefined
-    if (ts.isMethodDeclaration(parent)) return { route }
+    if (!identifierText(parent.name)) return
+    const frame = handlerFunction(parent, wrapsCallback)
+    if (frame && contains(frame, node)) return { handler: parent, frame }
     const initializer = ts.isShorthandPropertyAssignment(parent)
       ? parent.name
       : parent.initializer && ts.skipOuterExpressions(parent.initializer)
     if (initializer === node && isValueReference(node)) return { whole: true }
-    if (initializer && isInlineCallback(initializer) && contains(initializer, node))
-      return { route }
     return { registration: true }
   }
 }
@@ -310,7 +447,14 @@ function promiseReceiver(call, checker) {
 function waitsForCall(reference, checker) {
   const callee = outerExpression(reference)
   const call = callee.parent
-  if (!ts.isCallExpression(call) || call.expression !== callee) return false
+  if (!ts.isCallExpression(call)) return false
+  return (
+    (call.expression === callee || waitsForCallback(call, callee, checker)) &&
+    waitsForResult(call, checker)
+  )
+}
+
+function waitsForResult(call, checker) {
   let value = outerExpression(call)
   for (;;) {
     const { parent } = value
@@ -332,6 +476,24 @@ function waitsForCall(reference, checker) {
       return false
     value = outerExpression(chain)
   }
+}
+
+function transactionCallback(call, checker) {
+  const name = memberAccess(ts.skipOuterExpressions(call.expression))
+  if (name !== 'tx' && name !== 'txIf') return
+  const declaration = checker.getResolvedSignature(call)?.declaration
+  if (
+    declaration &&
+    normalize(declaration.getSourceFile().fileName) === 'backend/shared/src/db/client.ts'
+  )
+    return call.arguments.at(-1)
+}
+
+function waitsForCallback(call, argument, checker) {
+  if (transactionCallback(call, checker) === argument) return true
+  if (!promiseReceiver(call, checker)) return false
+  const method = memberAccess(ts.skipOuterExpressions(call.expression))
+  return call.arguments[0] === argument || (method === 'then' && call.arguments[1] === argument)
 }
 
 function forEachReturn(fn, onValue) {
@@ -366,13 +528,8 @@ function valuesBefore(read, initializer, writes) {
   return values
 }
 
-function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCall) {
+function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCall, endpointOnly) {
   const parts = new Map()
-  const tracedFunctions = new Set()
-  const traceReturns = (fn, onValue) => {
-    if (fn) tracedFunctions.add(fn)
-    forEachReturn(fn, onValue)
-  }
   const assignments = new Map()
   const variableWrites = new Map()
   const afterCommandArguments = []
@@ -422,8 +579,14 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
       return callable(node.arguments[1], seen)
     if (!isValueReference(node)) return undefined
     const declaration = valueSymbol(checker, node)?.valueDeclaration
-    if (declaration && ts.isVariableDeclaration(declaration) && declaration.initializer)
+    if (
+      declaration &&
+      (ts.isVariableDeclaration(declaration) || ts.isPropertyAssignment(declaration)) &&
+      declaration.initializer
+    )
       return callable(declaration.initializer, seen)
+    if (declaration && ts.isShorthandPropertyAssignment(declaration))
+      return callable(declaration.name, seen)
     if (
       declaration &&
       (ts.isFunctionDeclaration(declaration) || ts.isMethodDeclaration(declaration))
@@ -431,49 +594,102 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
       return declaration
   }
 
-  function traceCall(call, onValue) {
-    const callee = ts.skipOuterExpressions(call.expression)
-    const name = memberAccess(callee)
-    if (name === 'tx' || name === 'txIf') {
-      const declaration = checker.getResolvedSignature(call)?.declaration
-      if (
-        declaration &&
-        normalize(declaration.getSourceFile().fileName) === 'backend/shared/src/db/client.ts'
-      ) {
-        const argument = call.arguments.at(-1)
-        if (argument) traceReturns(callable(argument), onValue)
-        return
-      }
-    }
-    const fn = callable(call.expression)
-    if (fn) return traceReturns(fn, onValue)
-    const receiver = promiseReceiver(call, checker)
-    if (!receiver) return
-    const handlers = call.arguments.map((handler) => callable(handler))
-    // An absent or unrecognized fulfillment handler may pass the value through.
-    if (name !== 'then' || !handlers[0]) onValue(receiver)
-    if (name !== 'finally') for (const handler of handlers) traceReturns(handler, onValue)
+  function traceAll(values, trace) {
+    // Visit every branch even if one leaves the value unresolved.
+    return values.map(trace).every(Boolean)
   }
 
-  const callbacks = new Set()
+  function traceReturns(fn, trace) {
+    if (!fn?.body) return false
+    const values = []
+    forEachReturn(fn, (value) => values.push(value))
+    return traceAll(values, trace)
+  }
+
+  function traceCall(call, trace) {
+    const transaction = transactionCallback(call, checker)
+    if (transaction) return traceReturns(callable(transaction), trace)
+    const fn = callable(call.expression)
+    if (fn) return traceReturns(fn, trace)
+    const receiver = promiseReceiver(call, checker)
+    if (!receiver) return false
+    const name = memberAccess(ts.skipOuterExpressions(call.expression))
+    const handlers = call.arguments.map((handler) => callable(handler))
+    // The value can pass through a catch, a finally, or a missing fulfillment handler.
+    const passesThrough = name !== 'then' || !handlers[0]
+    const receiverKnown = !passesThrough || trace(receiver)
+    const handlersKnown =
+      name === 'finally' ||
+      traceAll(
+        call.arguments,
+        (argument, index) =>
+          traceReturns(handlers[index], trace) ||
+          (ts.isIdentifier(argument) &&
+            argument.text === 'undefined' &&
+            !valueSymbol(checker, argument)?.valueDeclaration)
+      )
+    return receiverKnown && handlersKnown
+  }
+
+  function traceProperty(property, trace, callback) {
+    if (ts.isPropertyAssignment(property)) return trace(property.initializer)
+    if (ts.isShorthandPropertyAssignment(property)) return trace(property.name)
+    if (ts.isGetAccessorDeclaration(property)) {
+      parts.set(property, 'eager')
+      return traceReturns(property, trace)
+    }
+    if (callback && ts.isMethodDeclaration(property)) {
+      parts.set(property, 'deferred')
+      return true
+    }
+    return false
+  }
+
+  const callbacks = new Map()
   function traceCallback(expression) {
     const node = ts.skipOuterExpressions(expression)
-    if (callbacks.has(node)) return
-    callbacks.add(node)
+    if (callbacks.has(node)) return callbacks.get(node)
+    callbacks.set(node, false)
+    let classified
     if (ts.isConditionalExpression(node)) {
       parts.set(node.condition, 'eager')
-      traceCallback(node.whenTrue)
-      traceCallback(node.whenFalse)
+      classified = traceAll([node.whenTrue, node.whenFalse], traceCallback)
+    } else if (ts.isAwaitExpression(node)) {
+      classified = traceCallback(node.expression)
     } else if (ts.isCallExpression(node)) {
       parts.set(node, 'eager')
-      traceCall(node, traceCallback)
+      classified = traceCall(node, traceCallback)
     } else {
       parts.set(node, 'deferred')
-      // Whoever receives this callback calls it, whether or not the object it
-      // came from has a `result`.
       const name = memberAccess(node)
-      if (continuationNames.has(name)) traceResult(node.expression, name, false)
+      if (continuationNames.has(name)) {
+        // Explicit consumers call the callback even if the envelope has no result.
+        classified = traceResult(node.expression, name, false)
+      } else if (name !== undefined) {
+        const declarations = propertyDeclarations(node, name)
+        classified =
+          declarations.length > 0 &&
+          traceAll(declarations, (property) => traceProperty(property, traceCallback, true))
+      } else if (ts.isElementAccessExpression(node)) {
+        const receiver = ts.skipOuterExpressions(node.expression)
+        const values = ts.isIdentifier(receiver) ? (variableValues(receiver) ?? []) : [receiver]
+        for (const value of values) {
+          const object = ts.skipOuterExpressions(value)
+          if (ts.isObjectLiteralExpression(object)) parts.set(object, 'deferred')
+        }
+        classified = false
+      } else {
+        // The reference walk handles named callbacks using the deferred reference.
+        classified =
+          !!callable(node) ||
+          node.kind === ts.SyntaxKind.NullKeyword ||
+          (ts.isIdentifier(node) &&
+            node.text === 'undefined' &&
+            !valueSymbol(checker, node)?.valueDeclaration)
+      }
     }
+    callbacks.set(node, classified)
+    return classified
   }
 
   function variableValues(read) {
@@ -491,7 +707,8 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
       (node) =>
         ts.isPropertyAssignment(node) ||
         ts.isShorthandPropertyAssignment(node) ||
-        ts.isGetAccessorDeclaration(node)
+        ts.isGetAccessorDeclaration(node) ||
+        ts.isMethodDeclaration(node)
     )
     if (declarations?.length) return declarations
 
@@ -620,21 +837,6 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
   // Objects only an endpoint receives, returned without a `result`: the
   // endpoint never calls their `continue`.
   const bare = new Set()
-  // Whether only an endpoint can call `fn`: an inline handler in a handler map,
-  // one of its methods, or an inline callback a wrapper there takes. Other code
-  // can call any other function and read its `continue`, so a named handler
-  // gets no exemption, even when nothing else uses it.
-  function endpointOnly(fn) {
-    if (!fn) return false
-    if (ts.isMethodDeclaration(fn)) return maps.has(fn.parent)
-    if (!isInlineCallback(fn)) return false
-    let value = outerExpression(fn)
-    const call = value.parent
-    if (ts.isCallExpression(call) && wrapsCallback(call.expression) && call.arguments[1] === value)
-      value = outerExpression(call)
-    const entry = value.parent
-    return ts.isPropertyAssignment(entry) && entry.initializer === value && maps.has(entry.parent)
-  }
   const results = new Map()
   // The members and assigned values the trace classified.
   const reached = new Set()
@@ -653,24 +855,25 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
   // when the object it returns has a `result`.
   function traceResult(expression, name, requireResult) {
     const node = ts.skipOuterExpressions(expression)
-    const keys = results.get(node) ?? new Set()
+    const keys = results.get(node) ?? new Map()
     const key = requireResult ? 'endpoint result' : name
-    if (keys.has(key)) return
-    keys.add(key)
+    if (keys.has(key)) return keys.get(key)
+    keys.set(key, false)
     results.set(node, keys)
     const trace = (value) => traceResult(value, name, requireResult)
+    const classified = traceResultNode(node, name, requireResult, trace)
+    keys.set(key, classified)
+    return classified
+  }
 
-    if (ts.isAwaitExpression(node)) {
-      trace(node.expression)
-    } else if (ts.isConditionalExpression(node)) {
-      trace(node.whenTrue)
-      trace(node.whenFalse)
-    } else if (ts.isBinaryExpression(node) && eitherOperand.has(node.operatorToken.kind)) {
-      trace(node.left)
-      trace(node.right)
-    } else if (ts.isCallExpression(node)) {
-      traceCall(node, trace)
-    } else if (ts.isObjectLiteralExpression(node)) {
+  function traceResultNode(node, name, requireResult, trace) {
+    if (ts.isAwaitExpression(node)) return trace(node.expression)
+    if (ts.isConditionalExpression(node)) return traceAll([node.whenTrue, node.whenFalse], trace)
+    if (ts.isBinaryExpression(node) && eitherOperand.has(node.operatorToken.kind))
+      return traceAll([node.left, node.right], trace)
+    if (ts.isCallExpression(node)) return traceCall(node, trace)
+
+    if (ts.isObjectLiteralExpression(node)) {
       if (requireResult && !mayHaveResult(node)) {
         const property = enclosingProperty(node)
         const container = property?.parent
@@ -680,29 +883,32 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
           returnedProperties(container)?.has(memberName(property.name))
         )
           bare.add(node)
-        return
+        return true
       }
+      let classified = true
       for (const property of [...node.properties].reverse()) {
         if (ts.isSpreadAssignment(property)) {
-          traceResult(property.expression, name, false)
+          classified = traceResult(property.expression, name, false) && classified
           continue
         }
-        if (memberName(property.name) !== name) continue
-        reached.add(property)
-        if (ts.isPropertyAssignment(property)) traceCallback(property.initializer)
-        else if (ts.isShorthandPropertyAssignment(property)) traceCallback(property.name)
-        else if (ts.isMethodDeclaration(property)) parts.set(property, 'deferred')
-        else if (ts.isGetAccessorDeclaration(property)) traceReturns(property, traceCallback)
-        break
+        const key = memberName(property.name)
+        if (key === undefined && property.name && ts.isComputedPropertyName(property.name))
+          classified = false
+        if (key !== name) continue
+        const reachedCallback = traceProperty(property, traceCallback, true)
+        if (reachedCallback) reached.add(property)
+        return classified && reachedCallback
       }
-    } else if (ts.isIdentifier(node)) {
-      // Resolve the binding at this read. A const alias reads a mutable variable
-      // at its initializer, before any later reassignment to that variable.
+      return classified
+    }
+
+    if (ts.isIdentifier(node)) {
+      // A const alias reads a mutable variable at its initializer.
       const values = variableValues(node)
-      if (!values) return
+      if (!values) return false
       const writes = assignments.get(valueSymbol(checker, node)) ?? []
       const needsResult = requireResult && !writes.some((write) => write.name === 'result')
-      for (const value of values) traceResult(value, name, needsResult)
+      const classified = traceAll(values, (value) => traceResult(value, name, needsResult))
       if (
         needsResult &&
         values.length &&
@@ -711,21 +917,25 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
           return ts.isObjectLiteralExpression(object) && !mayHaveResult(object)
         })
       )
-        return
-      for (const write of writes) {
-        if (write.name !== name) continue
-        reached.add(write.value)
-        traceCallback(write.value)
-      }
-    } else {
-      const key = memberAccess(node)
-      if (key === undefined) return
-      for (const property of propertyDeclarations(node, key)) {
-        if (ts.isPropertyAssignment(property)) trace(property.initializer)
-        else if (ts.isShorthandPropertyAssignment(property)) trace(property.name)
-        else if (ts.isGetAccessorDeclaration(property)) traceReturns(property, trace)
-      }
+        return classified
+      const writesKnown = traceAll(
+        writes.filter((write) => write.name === name),
+        (write) => {
+          const known = traceCallback(write.value)
+          if (known) reached.add(write.value)
+          return known
+        }
+      )
+      return classified && writesKnown
     }
+
+    const key = memberAccess(node)
+    if (key === undefined) return false
+    const declarations = propertyDeclarations(node, key)
+    return (
+      declarations.length > 0 &&
+      traceAll(declarations, (property) => traceProperty(property, trace, false))
+    )
   }
 
   for (const map of maps) {
@@ -738,7 +948,7 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
       if (!handler) continue
       const fn = callable(handler)
       const onlyEndpoint = endpointOnly(fn)
-      traceReturns(fn, (value) => {
+      forEachReturn(fn, (value) => {
         const object = ts.skipOuterExpressions(value)
         if (onlyEndpoint && ts.isObjectLiteralExpression(object) && !mayHaveResult(object))
           bare.add(object)
@@ -759,7 +969,7 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
       continue
     parts.set(member, 'deferred')
   }
-  return { parts, tracedFunctions }
+  return parts
 }
 
 function continuationUse(node, parts) {
@@ -843,13 +1053,6 @@ function analyzeCoordination(files = {}) {
     const sources = allSources.filter((source) => include(normalize(source.fileName)))
     const maps = new Set(handlerMaps(sources))
     const handlers = registeredHandlers(maps, checker)
-    const { parts, tracedFunctions } = continuationParts(
-      sources,
-      maps,
-      checker,
-      wrapsCallback,
-      afterCommandCall
-    )
     const references = new Map()
     const violations = []
     let found = 0
@@ -876,36 +1079,61 @@ function analyzeCoordination(files = {}) {
       visit(source)
     }
 
-    // Whether the function that `node` runs in passes its result on to a
-    // traced result: it's the owner the walk follows, or a traced function
-    // that only its one consumer can call. Tracing a method shows that one
-    // caller waits for it, not that every caller does (a timer, say).
-    function hasTracedFunction(node, owner) {
-      const frame = ts.findAncestor(node, ts.isFunctionLike)
-      if (!frame || frame === owner) return true
-      const anonymous =
-        isInlineCallback(frame) || (ts.isMethodDeclaration(frame) && maps.has(frame.parent))
-      if (anonymous && tracedFunctions.has(frame)) return true
-      if (!owner?.initializer) return false
-      const initializer = ts.skipOuterExpressions(owner.initializer)
-      if (initializer === frame) return true
-      return (
-        ts.isCallExpression(initializer) &&
-        wrapsCallback(initializer.expression) &&
-        initializer.arguments[1] &&
-        ts.skipOuterExpressions(initializer.arguments[1]) === frame
-      )
+    const handlerSymbols = new Set(
+      [...maps].flatMap((map) => map.properties.filter((entry) => entry.name).map(symbolOf))
+    )
+    const escapes = handlerEscapes(maps, references, checker)
+    const endpointOnly = (fn) => {
+      if (!fn) return false
+      const property = handlerEntry(fn.body ?? fn, maps, wrapsCallback)?.handler
+      if (!property || handlerFunction(property, wrapsCallback) !== fn) return false
+      const symbol = symbolOf(property)
+      return !escapes.has(symbol) && !references.get(symbol)?.length
+    }
+    const parts = continuationParts(
+      sources,
+      maps,
+      checker,
+      wrapsCallback,
+      afterCommandCall,
+      endpointOnly
+    )
+
+    // An anonymous callback completes with its caller only when that caller
+    // promises to wait for it and the enclosing function waits for the call.
+    function settlesWithinOwner(node, owner, handler) {
+      let rootFrame = handler && handlerFunction(handler, wrapsCallback)
+      if (owner && ts.isFunctionDeclaration(owner)) rootFrame = owner
+      else if (owner?.initializer) {
+        const initializer = ts.skipOuterExpressions(owner.initializer)
+        if (isInlineCallback(initializer)) rootFrame = initializer
+        else if (ts.isCallExpression(initializer) && wrapsCallback(initializer.expression))
+          rootFrame = initializer.arguments[1] && ts.skipOuterExpressions(initializer.arguments[1])
+      }
+
+      let frame = ts.findAncestor(node, ts.isFunctionLike)
+      while (frame && frame !== rootFrame) {
+        if (!isInlineCallback(frame)) return false
+        const argument = outerExpression(frame)
+        const consumer = argument.parent
+        if (!ts.isCallExpression(consumer)) return false
+        if (!waitsForCallback(consumer, argument, checker) || !waitsForResult(consumer, checker))
+          return false
+        frame = ts.findAncestor(consumer, ts.isFunctionLike)
+      }
+      return true
     }
 
     const contextOf = (node) => {
-      const entry = handlerEntry(node, maps)
+      const entry = handlerEntry(node, maps, wrapsCallback)
       if (entry?.whole || entry?.registration) return entry
       const continuation = continuationUse(node, parts)
       if (continuation === 'deferred' || continuation === 'unknown') return { continuation }
       const owner = owningDeclaration(node, wrapsCallback)
-      if (continuation === 'eager' && !hasTracedFunction(node, owner))
+      const handler = entry?.handler
+      if (continuation === 'eager' && !settlesWithinOwner(node, owner, handler))
         return { continuation: 'unknown' }
-      return owner ? { owner, continuation } : { route: entry?.route, continuation }
+      return { owner, handler, continuation }
     }
 
     const routeProblem = (route, eager) => {
@@ -932,9 +1160,14 @@ function analyzeCoordination(files = {}) {
           result.command = true
           return
         }
-        for (const route of handlers.get(current) ?? []) addRoute(route, preparesContinuation)
+        for (const route of handlers.routes.get(current) ?? [])
+          addRoute(route, preparesContinuation)
+        for (const slot of handlers.slots.get(current) ?? []) walk(slot, preparesContinuation)
+        const escaped = escapes.get(current)
+        if (escaped)
+          result.unaudited.push(`${where(escaped)} exposes ${current.name} to an unknown caller`)
         for (const node of references.get(current) ?? []) {
-          const { whole, registration, continuation, route, owner } = contextOf(node)
+          const { whole, registration, continuation, handler, owner } = contextOf(node)
           if (whole) continue
           if (continuation === 'deferred')
             result.unaudited.push(`${where(node)} uses ${current.name} after commit`)
@@ -946,12 +1179,14 @@ function analyzeCoordination(files = {}) {
             const needsLock = preparesContinuation || continuation === 'eager'
             // A call returned from a callback is waited for only if the
             // callback's own caller waits for it: `setTimeout(() => prepare())`.
-            if (needsLock && !hasTracedFunction(node, owner))
+            if (
+              (needsLock || handler || handlerSymbols.has(current)) &&
+              !settlesWithinOwner(node, owner, handler)
+            )
               result.unaudited.push(`${where(node)} uses ${current.name} in an untraced callback`)
-            else if (needsLock && !waitsForCall(node, checker))
+            else if ((needsLock || handlerSymbols.has(current)) && !waitsForCall(node, checker))
               result.unaudited.push(`${where(node)} does not wait for ${current.name}`)
-            else if (route) addRoute(route, needsLock)
-            else if (owner) walk(symbolOf(owner), needsLock)
+            else if (owner || handler) walk(symbolOf(owner ?? handler), needsLock)
             else result.unaudited.push(`${where(node)} uses ${current.name} outside a function`)
           }
         }
@@ -969,7 +1204,7 @@ function analyzeCoordination(files = {}) {
         continue
       for (const node of nodes) {
         const call = `${where(node)} ${symbol.name}`
-        const { registration, continuation, route, owner } = contextOf(node)
+        const { registration, continuation, handler, owner } = contextOf(node)
         const outer = outerExpression(node)
         if (!ts.isCallExpression(outer.parent) || outer.parent.expression !== outer) {
           violations.push(`${call} is referenced without a traceable call`)
@@ -988,13 +1223,13 @@ function analyzeCoordination(files = {}) {
           violations.push(`${call} is not awaited while preparing a continuation`)
         } else if (!eager && owner && sinkImplementations.has(`${file}:${owner.name.text}`)) {
           // A sink built from other sinks: its own callers are checked.
-        } else if (route) {
-          const problem = routeProblem(route, eager)
-          if (problem) violations.push(`${call} ${problem}`)
-        } else if (!owner) {
+        } else if (!owner && !handler) {
           violations.push(`${call} is called outside a function`)
         } else {
-          const { routes, eagerRoutes, command, unaudited } = reach(symbolOf(owner), eager)
+          const { routes, eagerRoutes, command, unaudited } = reach(
+            symbolOf(owner ?? handler),
+            eager
+          )
           for (const route of [...routes].sort()) {
             const problem = routeProblem(route, eagerRoutes.has(route))
             if (problem) violations.push(`${call} ${problem}`)
@@ -1365,20 +1600,210 @@ export const callbackFlowHandlers = {
 }
 `
 
+const reviewFixturePath = `${workerRoutes}coordination-fixture-await.ts`
+const reviewFixture = `import { runTxn } from 'shared/txn/run-txn'
+import { afterCommand } from 'shared/coordinator/commands'
+import type { Db, Tx } from 'shared/db/client'
+import type { Handlers } from './types'
+
+declare const db: Db
+declare const data: Parameters<typeof runTxn>[1]
+const notification = (_: unknown) => async () => {}
+
+export const timerHandlers = {
+  unresolve: async () => {
+    setTimeout(async () => {
+      const reply = await db.tx(async inner => ({
+        continue: notification(await runTxn(inner, data)), // transaction inside timer
+      }))
+      afterCommand(reply.continue)
+    }, 1000)
+    return { success: true as const }
+  },
+} satisfies Handlers
+
+export const awaitedHandlers = {
+  unresolve: async () => {
+    const reply = await db.tx(async inner => ({
+      continue: notification(await runTxn(inner, data)), // transaction inside handler
+    }))
+    afterCommand(reply.continue)
+    return { success: true as const }
+  },
+} satisfies Handlers
+
+export const promiseHandlers = {
+  unresolve: async () => {
+    await Promise.resolve().then(async () => {
+      const reply = await db.tx(async inner => ({
+        continue: notification(await runTxn(inner, data)), // awaited promise callback
+      }))
+      afterCommand(reply.continue)
+    })
+    return { success: true as const }
+  },
+  'delete-market': async () => {
+    void Promise.resolve().then(async () => {
+      const reply = await db.tx(async inner => ({
+        continue: notification(await runTxn(inner, data)), // detached promise callback
+      }))
+      afterCommand(reply.continue)
+    })
+    return { status: 'success' as const }
+  },
+} satisfies Handlers
+
+export const getterHandlers = {
+  unresolve: async () => {
+    const reply = {
+      get continue() {
+        const callbacks = { send: async () => runTxn(db, data) } // getter returns a callback
+        return callbacks.send
+      },
+    }
+    afterCommand(reply.continue)
+    return { success: true as const }
+  },
+} satisfies Handlers
+
+export const otherGetterHandlers = {
+  unresolve: async () => {
+    const reply = {
+      get continue() {
+        void runTxn(db, data) // getter starts a write
+        return async () => {}
+      },
+    }
+    afterCommand(reply.continue)
+    return { success: true as const }
+  },
+  'delete-market': async () => {
+    const reply = await db.tx(async inner => ({
+      callback: notification(await runTxn(inner, data)), // getter returns a prepared callback
+      get continue() { return this.callback },
+    }))
+    afterCommand(reply.continue)
+    return { status: 'success' as const }
+  },
+} satisfies Handlers
+
+export const unresolvedGetterHandlers = {
+  unresolve: async () => {
+    const reply = {
+      get continue() {
+        const callbacks = { send: async () => runTxn(db, data) } // unresolved getter return
+        return selectCallback(callbacks)
+      },
+    }
+    afterCommand(reply.continue)
+    return { success: true as const }
+  },
+} satisfies Handlers
+declare function selectCallback(callbacks: { send: () => Promise<unknown> }): () => Promise<unknown>
+
+export const reusedHandlers = {
+  async unresolve() {
+    const reply = { continue: notification(await runTxn(db, data)) } // method called from timer
+    afterCommand(reply.continue)
+    return { success: true as const }
+  },
+  'delete-market': async () => {
+    setTimeout(() => reusedHandlers.unresolve(), 1000)
+    return { status: 'success' as const }
+  },
+} satisfies Handlers
+
+export const bareHandlers = {
+  unresolve: async () => ({
+    success: true as const,
+    continue: async () => runTxn(db, data), // caller forwards a bare callback
+  }),
+  'delete-market': async () => {
+    const reply = await bareHandlers.unresolve()
+    afterCommand(reply.continue)
+    return { status: 'success' as const }
+  },
+} satisfies Handlers
+
+export const destructuredHandlers = {
+  unresolve: async () => ({
+    success: true as const,
+    continue: async () => runTxn(db, data), // destructured map entry
+  }),
+  'delete-market': async () => {
+    const handlers: Handlers = destructuredHandlers
+    const { unresolve: prepare } = handlers
+    if (prepare) {
+      const reply = await prepare({} as never, {} as never, {} as never)
+      if ('continue' in reply && typeof reply.continue === 'function') {
+        afterCommand(reply.continue as () => Promise<unknown>)
+      }
+    }
+    return { status: 'success' as const }
+  },
+} satisfies Handlers
+
+async function namedHandler() {
+  const reply = { continue: notification(await runTxn(db, data)) } // named handler reached through map
+  afterCommand(reply.continue)
+  return { success: true as const }
+}
+export const namedReuseHandlers = {
+  unresolve: namedHandler,
+  'delete-market': async () => {
+    setTimeout(() => namedReuseHandlers.unresolve(), 1000)
+    return { status: 'success' as const }
+  },
+} satisfies Handlers
+
+export const dispatchOnlyHandlers = {
+  unresolve: async () => ({
+    success: true as const,
+    continue: async () => runTxn(db, data), // dispatch only bare handler
+  }),
+} satisfies Handlers
+
+async function prepareAwaited(inner: Tx) {
+  afterCommand(notification(await runTxn(inner, data))) // awaited transaction discards result
+}
+async function prepareDetached(inner: Tx) {
+  afterCommand(notification(await runTxn(inner, data))) // detached transaction
+}
+async function prepareAwaitedByTxIf(inner: Tx) {
+  afterCommand(notification(await runTxn(inner, data))) // awaited txIf discards result
+}
+export const prepareHandlers = {
+  unresolve: async () => {
+    await db.tx(async inner => prepareAwaited(inner))
+    await db.txIf(prepareAwaitedByTxIf)
+    return { success: true as const }
+  },
+  'delete-market': async () => {
+    void db.tx(async inner => prepareDetached(inner))
+    return { status: 'success' as const }
+  },
+} satisfies Handlers
+`
+
+let withReviewFixture
 let actual
 let withFixture
 beforeAll(() => {
   const check = analyzeCoordination({
     [barrelPath]: `export { executeBetResults as placeBets } from './place-bet'`,
     [fixturePath]: routeFixture,
+    [reviewFixturePath]: reviewFixture,
     [continuationFixturePath]: continuationFixture,
   })
   actual = check((file) => !file.includes('coordination-fixture'))
-  withFixture = check()
+  withFixture = check((file) => file !== reviewFixturePath)
+  withReviewFixture = check(
+    (file) => !file.includes('coordination-fixture') || file === reviewFixturePath
+  )
 }, 60_000)
 
 it('keeps known balance and ledger writes under declared coordination', () => {
-  expect(actual.found).toBeGreaterThan(20)
+  expect(actual.found).toBe(34)
   expect(actual.violations).toEqual([])
 })
 
@@ -1506,4 +1931,37 @@ it('checks returned callbacks and distinguishes eager work from deferred work', 
   expect(
     withFixture.violations.filter((entry) => entry.startsWith(continuationFixturePath))
   ).toEqual(expected.sort())
+})
+
+const reviewCases = [
+  ['transaction inside timer', true],
+  ['transaction inside handler', false],
+  ['awaited promise callback', false],
+  ['detached promise callback', true],
+  ['getter returns a callback', true],
+  ['getter starts a write', true],
+  ['getter returns a prepared callback', false],
+  ['unresolved getter return', true],
+  ['method called from timer', true],
+  ['caller forwards a bare callback', true],
+  ['destructured map entry', true],
+  ['named handler reached through map', true],
+  ['dispatch only bare handler', false],
+  ['awaited transaction discards result', false],
+  ['awaited txIf discards result', false],
+  ['detached transaction', true],
+]
+
+it('finds one write per additional coordination example', () => {
+  expect(withReviewFixture.found - actual.found).toBe(reviewCases.length)
+})
+
+it.each(reviewCases)('checks coordination for %s', (label, shouldReport) => {
+  const line = reviewFixture.split('\n').findIndex((row) => row.endsWith('// ' + label)) + 1
+  expect(line).toBeGreaterThan(0)
+  const reports = withReviewFixture.violations.filter((entry) =>
+    entry.startsWith(`${reviewFixturePath}:${line} runTxn`)
+  )
+  if (shouldReport) expect(reports).not.toHaveLength(0)
+  else expect(reports).toEqual([])
 })

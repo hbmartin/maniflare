@@ -24,6 +24,7 @@ const visitorAddresses = {
   'browse-followed': '10.0.2.14',
   nav: '10.0.2.15',
   'no-has': '10.0.2.16',
+  'no-has-member': '10.0.2.17',
 }
 
 async function signIn(page: Page, fixture: keyof typeof visitorAddresses) {
@@ -565,31 +566,54 @@ function withoutHas(fallback: boolean) {
   for (const sheet of Array.from(document.styleSheets)) rewrite(sheet.cssRules, sheet)
 }
 
-test('shows navigation in browsers without :has()', async ({ page }) => {
-  await signIn(page, 'no-has')
-  await join(page, 'no-has')
+test('shows navigation in browsers without :has() after redirecting a non-admin', async ({
+  page: admin,
+  browser,
+  baseURL,
+}) => {
+  await signIn(admin, 'no-has')
+  await join(admin, 'no-has')
+  await admin.goto('/admin')
+  await expect(admin.getByText('Mana trading:', { exact: false })).toBeVisible()
+  const invitation = await admin.request.post('/api/admin-create-invitation', {
+    data: { email: 'ui-no-has-member@e2e.test', send: false },
+  })
+  expect(invitation.ok(), await invitation.text()).toBe(true)
 
-  await page.setViewportSize({ width: 1364, height: 844 })
-  await page.goto('/home')
-  const sidebar = page.getByRole('navigation', { name: 'Sidebar' })
-  await expect(sidebar).toBeVisible()
-  await page.evaluate(withoutHas, false)
-  await expect(sidebar).toBeHidden()
-  await page.evaluate(withoutHas, true)
-  await expect(sidebar).toBeVisible()
-  const sidebarBox = (await sidebar.boundingBox())!
-  const mainBox = (await page.getByRole('main').boundingBox())!
-  expect(sidebarBox.x + sidebarBox.width).toBeCloseTo(mainBox.x, 1)
+  const page = await browser.newPage({ baseURL })
+  try {
+    await signIn(page, 'no-has-member')
+    await join(page, 'no-has-member')
+    const response = await page.request.get('/admin', { maxRedirects: 0 })
+    expect(response.status()).toBe(307)
+    expect(new URL(response.headers().location, baseURL).pathname).toBe('/home')
 
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('/home')
-  const bar = page.getByRole('navigation', { name: 'Bottom navigation' })
-  await expect(bar).toBeVisible()
-  await page.evaluate(withoutHas, false)
-  await expect(bar).toBeHidden()
-  await page.evaluate(withoutHas, true)
-  await expect(bar).toBeVisible()
-  await expect(sidebar).toBeHidden()
+    await page.setViewportSize({ width: 1364, height: 844 })
+    await page.goto('/admin')
+    await expect(page).toHaveURL('/home')
+    const sidebar = page.getByRole('navigation', { name: 'Sidebar' })
+    await expect(sidebar).toBeVisible()
+    await page.evaluate(withoutHas, false)
+    await expect(sidebar).toBeHidden()
+    await page.evaluate(withoutHas, true)
+    await expect(sidebar).toBeVisible()
+    const sidebarBox = (await sidebar.boundingBox())!
+    const mainBox = (await page.getByRole('main').boundingBox())!
+    expect(sidebarBox.x + sidebarBox.width).toBeCloseTo(mainBox.x, 1)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/admin')
+    await expect(page).toHaveURL('/home')
+    const bar = page.getByRole('navigation', { name: 'Bottom navigation' })
+    await expect(bar).toBeVisible()
+    await page.evaluate(withoutHas, false)
+    await expect(bar).toBeHidden()
+    await page.evaluate(withoutHas, true)
+    await expect(bar).toBeVisible()
+    await expect(sidebar).toBeHidden()
+  } finally {
+    await page.close()
+  }
 })
 
 test('restores the owner tab by name when Questions disappears', async ({
