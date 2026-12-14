@@ -10,7 +10,12 @@ import Link from 'next/link'
 import { sortBy } from 'lodash'
 
 import { Row } from '../layout/row'
-import { DIVISION_NAMES, capPromotionDemotion, league_user_info } from 'common/leagues'
+import {
+  BRONZE_PROMOTION_MIN_MANA,
+  DIVISION_NAMES,
+  capPromotionDemotion,
+  league_user_info,
+} from 'common/leagues'
 import { formatMoney } from 'common/util/format'
 import { useUsers } from 'web/hooks/use-users'
 import { Col } from '../layout/col'
@@ -67,20 +72,26 @@ export const CohortTable = (props: {
   const adjustedDoublePromotionCount =
     division === 1
       ? Math.min(
-          sortedRows.findLastIndex((row) => row.mana_earned >= 100) + 1,
+          sortedRows.findLastIndex((row) => row.mana_earned >= BRONZE_PROMOTION_MIN_MANA) + 1,
           capped.doublePromotion
         )
       : capped.doublePromotion
   const adjustedPromotionCount =
     division === 1
-      ? Math.min(sortedRows.findLastIndex((row) => row.mana_earned >= 100) + 1, capped.promotion)
+      ? Math.min(
+          sortedRows.findLastIndex((row) => row.mana_earned >= BRONZE_PROMOTION_MIN_MANA) + 1,
+          capped.promotion
+        )
       : capped.promotion
   const adjustedDemotionCount = capped.demotion
 
   return (
     <Col className="gap-3">
       {division === 1 && (
-        <p className="text-ink-500 text-sm">Requires 100 mana earned to promote from Bronze</p>
+        <p className="text-ink-600 text-sm">
+          Earn at least {formatMoney(BRONZE_PROMOTION_MIN_MANA)} to qualify for promotion from
+          Bronze.
+        </p>
       )}
 
       <Col className="bg-canvas-0 divide-ink-100 border-ink-200 divide-y rounded-lg border">

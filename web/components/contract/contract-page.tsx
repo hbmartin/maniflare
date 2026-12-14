@@ -9,7 +9,6 @@ import { Bet } from 'common/bet'
 import { HistoryPoint, MultiBase64Points, MultiPoints, unserializeBase64Multi } from 'common/chart'
 import { isBinaryMulti, tradingAllowed, type Contract, type ContractParams } from 'common/contract'
 import { isSummary } from 'common/contract-metric'
-import { shouldHideGraph } from 'common/contract-params'
 import { movedProbability } from 'common/multi-chart'
 import { base64toPoints } from 'common/chart'
 import { maxBy, uniqBy } from 'lodash'
@@ -158,17 +157,11 @@ export function ContractPageContent(props: ContractParams) {
 
   const { graphUser, setGraphUser: updateGraphUser } = useGraphUserFromUrl()
   const setGraphUser = useEvent(updateGraphUser)
-  const supportsHistory = outcomeType === 'BINARY' || outcomeType === 'MULTIPLE_CHOICE'
-  const [userHideGraph, setHideGraph] = useState<boolean>()
-  const hideGraph =
-    userHideGraph ??
-    (!graphUser &&
-      (shouldHideGraph(liveContract) ||
-        (supportsHistory && totalBets < 2 && !chartAnnotations.length)))
-
-  // Deep-linking to the graph (e.g. the elections page's "chart →" links): on
-  // many-answer markets the graph is hidden by default, so `?graph` forces it
-  // open. Done in an effect to avoid an SSR/hydration mismatch.
+  // Every market shows its history. Deep links and holder selections also
+  // open the zoom, annotation and position controls.
+  const [exploreChart, setExploreChart] = useState<boolean>()
+  const showChartTools = exploreChart ?? (!!graphUser || chartAnnotations.length > 0)
+  const setHideGraph = useEvent((hide: boolean) => setExploreChart(!hide))
   const router = useRouter()
   useEffect(() => {
     if (router.isReady && router.query.graph != null) setHideGraph(false)
@@ -306,8 +299,9 @@ export function ContractPageContent(props: ContractParams) {
                   setShowUnresolver={setShowUnresolver}
                   onAnswerCommentClick={setReplyTo}
                   chartAnnotations={chartAnnotations}
-                  hideGraph={hideGraph}
-                  setHideGraph={setHideGraph}
+                  showChartTools={showChartTools}
+                  setShowChartTools={setExploreChart}
+                  userHasBet={!!myContractMetrics}
                   graphUser={graphUser}
                   setGraphUser={setGraphUser}
                 />

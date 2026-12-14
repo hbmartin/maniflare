@@ -4,6 +4,8 @@ import { capitalize, uniq } from 'lodash'
 import { useEffect, useId, useRef, useState } from 'react'
 import toast from 'react-hot-toast'
 
+import { InfoTip } from 'web/components/widgets/info-tip'
+import { celebrate } from 'web/lib/celebrate'
 import { useContractBets, useUnfilledBetsAndBalanceByUserId } from 'client-common/hooks/use-bets'
 import { useEvent } from 'client-common/hooks/use-event'
 import { getLimitBetReturns, MultiBetProps } from 'client-common/lib/bet'
@@ -343,6 +345,7 @@ export const BuyPanelBody = (
     if (!Number.isFinite(bet.amount) || bet.amount <= 0 || recordedBetIds.current.has(bet.id))
       return
     recordedBetIds.current.add(bet.id)
+    if (betType === 'Market') celebrate('bet')
     if (isMarketPageBet && isNextMarketPromptLocation(location)) {
       setLastPageBet({
         contractId: contract.id,
@@ -852,7 +855,14 @@ export const BuyPanelBody = (
         {betType === 'Market' ? (
           <>
             <Row className={clsx('text-ink-600 mb-2 items-center justify-between')}>
-              <div className="space-x-3">{capitalize(TRADE_TERM)} amount</div>
+              <div>
+                {capitalize(TRADE_TERM)} amount
+                <InfoTip title="Bet amount" className="-my-1">
+                  Mana (Ṁ) is the club’s play money. The amount you enter is the most you can lose
+                  on this bet. Quick bets trade right away at available prices. A limit order lets
+                  you choose a price and wait.
+                </InfoTip>
+              </div>
             </Row>
 
             <Row className={clsx('mb-2 flex-wrap items-center gap-x-8 gap-y-4')}>
@@ -881,6 +891,13 @@ export const BuyPanelBody = (
                         : showsSideProb
                           ? 'New chance'
                           : 'New Yes chance'}
+                    {!isStonk && !isPseudoNumeric && (
+                      <InfoTip title="Price movement" className="-my-1">
+                        This is how your bet could change the odds. Bigger bets usually move them
+                        more. The lock limits the price movement to 10 percentage points, so only
+                        part of your bet may go through.
+                      </InfoTip>
+                    )}
                   </span>
                   <Row className="items-baseline gap-1">
                     <span className="text-lg font-semibold">
@@ -895,7 +912,7 @@ export const BuyPanelBody = (
                           {floatingEqual(probAfter, maxProb)
                             ? ' (max)'
                             : floatingEqual(probAfter, minProb)
-                              ? ' (max)'
+                              ? ' (min)'
                               : ''}
                         </span>
 
@@ -936,6 +953,11 @@ export const BuyPanelBody = (
                       : partialFill
                         ? 'If fully filled'
                         : 'Payout if right'}
+                    <InfoTip title="Shares and payout" className="-my-1">
+                      {isStonk || isPseudoNumeric
+                        ? 'Your bet buys shares. Their value changes as the market moves. Selling closes part or all of your position.'
+                        : 'Each winning share pays Ṁ1. If you spend Ṁ10 for 16 shares and win, you receive Ṁ16 in total. Your profit is Ṁ6. If you lose, the shares pay nothing.'}
+                    </InfoTip>
                   </div>
                   <Row className="items-baseline">
                     <span className="mr-1 whitespace-nowrap text-lg">

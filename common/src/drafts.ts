@@ -1,4 +1,4 @@
-import { Visibility } from './contract'
+import { Visibility, PollType, add_answers_mode } from './contract'
 import { JSONContent } from '@tiptap/core'
 import { Group } from './group'
 import { CreateableOutcomeType } from './contract'
@@ -11,6 +11,19 @@ export type MarketDraft = {
     description?: JSONContent
     outcomeType: CreateableOutcomeType
     answers: string[]
+    liquidityTier?: number
+    shouldAnswersSumToOne?: boolean
+    addAnswersMode?: add_answers_mode
+    answerProbs?: number[]
+    probability?: number
+    min?: number
+    max?: number
+    minString?: string
+    maxString?: string
+    unit?: string
+    includeSeeResults?: boolean
+    pollType?: PollType
+    maxSelections?: number
     closeDate?: string
     closeHoursMinutes?: string
     neverCloses?: boolean

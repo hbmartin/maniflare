@@ -25,11 +25,12 @@ import {
 } from '@heroicons/react/outline'
 import { User } from 'common/user'
 import { Avatar } from 'web/components/widgets/avatar'
-import { formatWithToken } from 'common/util/format'
+import { formatMoney, formatWithToken } from 'common/util/format'
 import { Linkify } from 'web/components/widgets/linkify'
 import { ExpandingInput } from 'web/components/widgets/expanding-input'
 import { RelativeTimestamp } from 'web/components/relative-timestamp'
 import { SEO } from 'web/components/SEO'
+import { InfoTip } from 'web/components/widgets/info-tip'
 import { useCanSendMana } from 'web/hooks/use-can-send-mana'
 import { QRCode } from 'web/components/widgets/qr-code'
 import { CopyLinkRow } from 'web/components/buttons/copy-link-button'
@@ -46,12 +47,18 @@ export default function Payments() {
   return (
     <Page trackPageView={'managrams page'}>
       <SEO
-        title="Managrams"
-        description="See all mana transfers (managrams!) between users."
+        title="Mana transfers"
+        description="See mana sent between club members."
         url="/payments"
       />
       <Col>
-        <span className={'text-primary-700 py-4 text-2xl'}>Managrams</span>
+        <div className="flex items-center gap-1 px-4 py-4">
+          <h1 className="text-3xl font-bold">Mana transfers</h1>
+          <InfoTip title="Mana transfers">
+            Mana (Ṁ) is play money you can use to make predictions. The club can see transfers and
+            any notes sent with them.
+          </InfoTip>
+        </div>
         {payments ? (
           <PaymentsContent payments={payments} forUser={null} refresh={load} />
         ) : (
@@ -322,7 +329,10 @@ export const PaymentsModal = (props: {
     if (toUser) setToUsers([toUser])
   }, [toUser])
 
-  const canSubmit = canSend && amount && (amount >= 10 || isAdmin) && toUsers.length > 0
+  const total = (amount ?? 0) * toUsers.length
+  const sufficient = total <= fromUser.balance
+  const valid = amount != null && Number.isFinite(amount) && amount > 0 && (amount >= 10 || isAdmin)
+  const canSubmit = canSend && valid && sufficient && toUsers.length > 0
 
   return (
     <Modal open={show} setOpen={setShow} size="sm">
@@ -353,6 +363,7 @@ export const PaymentsModal = (props: {
                   <span className="text-ink-900 font-medium">@{toUser.username}</span>
                 </Row>
                 <button
+                  aria-label="Remove recipient"
                   onClick={() => {
                     setToUsers([])
                     setRemovedToUser(true)
@@ -374,27 +385,38 @@ export const PaymentsModal = (props: {
           {/* Amount Section */}
           <Col className="gap-2">
             <label htmlFor={`${fieldId}-amount`} className="text-ink-600 text-sm font-medium">
-              Amount
-              {/* Only admins can send negative or sub-minimum amounts */}
+              Mana per person
               {isAdmin && !!amount && amount < 10 && <ModActionTag admin className="ml-2" />}
             </label>
             <AmountInput
               id={`${fieldId}-amount`}
-              ariaLabel="Amount"
+              ariaLabel="Mana per person"
               amount={amount}
-              allowNegative={isAdmin}
-              onChangeAmount={setAmount}
+              onChangeAmount={(value) => {
+                setAmount(value)
+                setError('')
+              }}
               label={<TokenNumber hideAmount />}
               inputClassName="w-full !text-lg"
-              onBlur={() => {
-                if (amount && amount < 10 && !isAdmin) {
-                  setError('Minimum amount is 10 mana')
-                } else {
-                  setError('')
-                }
-              }}
             />
-            {!isAdmin && <p className="text-ink-500 text-xs">Minimum: 10 mana</p>}
+            {!isAdmin && <p className="text-ink-600 text-sm">Minimum of Ṁ10 per person</p>}
+            <div role="status" className="bg-canvas-50 rounded-lg px-3 py-2 text-sm tabular-nums">
+              {valid && toUsers.length > 0 && (
+                <p className="font-semibold">
+                  {toUsers.length} {toUsers.length === 1 ? 'person' : 'people'} ×{' '}
+                  {formatMoney(amount)} = {formatMoney(total)} total
+                </p>
+              )}
+              {valid && toUsers.length && !sufficient ? (
+                <p className="text-error">
+                  Not enough mana. Your balance is {formatMoney(fromUser.balance)}.
+                </p>
+              ) : valid && toUsers.length > 0 ? (
+                <p>Balance after sending {formatMoney(fromUser.balance - total)}</p>
+              ) : (
+                <p>Available balance {formatMoney(fromUser.balance)}</p>
+              )}
+            </div>
           </Col>
 
           {/* Message Section */}
@@ -404,11 +426,15 @@ export const PaymentsModal = (props: {
             </label>
             <ExpandingInput
               id={`${fieldId}-message`}
+              aria-describedby={`${fieldId}-audience`}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder="Add a note to your transfer..."
               className="min-h-[80px] w-full !py-3 text-sm"
             />
+            <p id={`${fieldId}-audience`} className="text-ink-600 text-sm">
+              Club members can see this transfer and your message.
+            </p>
           </Col>
 
           {/* Error Message */}
@@ -429,7 +455,7 @@ export const PaymentsModal = (props: {
           </button>
           <Button
             onClick={async () => {
-              if (!amount || !toUsers.length) return
+              if (!canSubmit || loading) return
               setLoading(true)
               try {
                 await api('managram', {
@@ -441,7 +467,7 @@ export const PaymentsModal = (props: {
                 })
                 setError('')
                 setShow(false)
-                onSuccess?.(amount)
+                onSuccess?.(total)
               } catch (e: any) {
                 setError(e.message)
                 console.error(e)
@@ -457,7 +483,7 @@ export const PaymentsModal = (props: {
               'Sending...'
             ) : (
               <Row className="items-center gap-1">
-                Send <TokenNumber amount={amount} />
+                Send {total > 0 && <TokenNumber amount={total} />}
               </Row>
             )}
           </Button>
@@ -484,7 +510,7 @@ const QRModal = (props: { show: boolean; setShow: (show: boolean) => void; user:
         <div className="from-primary-600 to-primary-500 bg-gradient-to-r px-6 py-5">
           <h2 className="text-lg font-semibold text-white">Receive Mana</h2>
           <p className="text-sm text-white/70">
-            Share this QR code to receive mana from {user.name}
+            Scan to send {formatMoney(amount ?? 10)} to @{user.username}
           </p>
         </div>
 

@@ -11,7 +11,7 @@ import { track } from 'web/lib/service/analytics'
 import { Row } from '../layout/row'
 import { truncateText } from '../widgets/truncate'
 import NotificationDropdown from './notification-dropdown'
-import { SparklesIcon, XCircleIcon } from '@heroicons/react/solid'
+import { XCircleIcon } from '@heroicons/react/solid'
 import { UserLink } from '../widgets/user-link'
 import { UserHovercard } from '../user/user-hovercard'
 import { Button } from '../buttons/button'
@@ -117,7 +117,8 @@ export function QuestionOrGroupLink(props: {
     title = truncateText(title, truncatedLength)
   }
 
-  if (ignoreClick) return <span className={'font-bold '}>{title}</span>
+  if (ignoreClick || !getSourceUrl(notification))
+    return <span className={'font-bold '}>{title}</span>
   return (
     <Link
       className={'hover:text-primary-500 relative font-semibold'}
@@ -260,17 +261,21 @@ export function NotificationFrame(props: {
   }
 
   const frameObject = (
-    <Row className="cursor-pointer text-sm md:text-base">
+    <Row className="min-w-0 text-sm md:text-base">
       <Row className="w-full items-start gap-3">
         <Col className="relative h-full w-10 items-center">{icon}</Col>
-        <Col className="font w-full">
+        <Col className="min-w-0 flex-1">
           <span>{children}</span>
           <div className="mt-1 line-clamp-3 text-xs md:text-sm">{subtitle}</div>
         </Col>
 
         <Col className="h-full items-end justify-between gap-1">
-          <Row className="mt-1 justify-end gap-1 sm:w-36">
-            {highlighted && !isMobile && <SparklesIcon className="text-primary-600 h-4 w-4" />}
+          <Row className="mt-1 items-center justify-end gap-1">
+            {highlighted && (
+              <span className="bg-primary-600 h-2 w-2 rounded-full">
+                <span className="sr-only">Unread</span>
+              </span>
+            )}
             <RelativeTimestamp
               time={notification.createdTime}
               shortened={isMobile}
@@ -281,6 +286,7 @@ export function NotificationFrame(props: {
           {isPinned && onDismiss && (
             <Button
               color="gray-white"
+              aria-label="Dismiss pinned update"
               onClick={(e) => {
                 e.preventDefault()
                 e.stopPropagation()
@@ -299,7 +305,7 @@ export function NotificationFrame(props: {
   return (
     <Row
       className={clsx(
-        'group relative p-2 transition-colors',
+        'group relative rounded-xl px-2 py-3 transition-colors sm:px-3',
         isPinned && 'bg-primary-50',
         'hover:bg-primary-100',
         getHighlightClass(highlighted)
@@ -314,8 +320,16 @@ export function NotificationFrame(props: {
       {customBackground}
       {link && (
         <Link
+          prefetch={false}
           href={link}
-          aria-label="Open notification"
+          aria-label={[
+            'Open notification',
+            notification.sourceContractTitle ||
+              notification.sourceTitle ||
+              notification.sourceUserUsername,
+          ]
+            .filter(Boolean)
+            .join(' about ')}
           className="focus-visible:outline-primary-500 absolute inset-0 z-0 cursor-pointer focus-visible:outline focus-visible:outline-2"
           onClick={handleOverlayLinkClick}
         />

@@ -1,24 +1,23 @@
-import { useAPIGetter } from 'web/hooks/use-api-getter'
-import { Fragment, useEffect, useRef, useState } from 'react'
-import { IconButton } from 'web/components/buttons/button'
-import { DisplayUser } from 'common/api/user-types'
-import { Col } from 'web/components/layout/col'
-import { Input } from 'web/components/widgets/input'
-import clsx from 'clsx'
-import { Menu, MenuItem, MenuItems, Transition } from '@headlessui/react'
-import { Avatar } from 'web/components/widgets/avatar'
-import { Row } from 'web/components/layout/row'
-import { TbUserSearch } from 'react-icons/tb'
-import { User } from 'common/user'
-import { useSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
-import { Contract } from 'common/contract'
 import { XIcon } from '@heroicons/react/solid'
+import { useState } from 'react'
+import { TbUserSearch } from 'react-icons/tb'
+
+import { DisplayUser } from 'common/api/user-types'
+import { Contract } from 'common/contract'
+import { User } from 'common/user'
+import { IconButton } from 'web/components/buttons/button'
+import { Col } from 'web/components/layout/col'
+import { Row } from 'web/components/layout/row'
+import { Avatar } from 'web/components/widgets/avatar'
 import DropdownMenu from 'web/components/widgets/dropdown-menu'
+import { Input } from 'web/components/widgets/input'
 import { Tooltip } from 'web/components/widgets/tooltip'
+import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { track } from 'web/lib/service/analytics'
 
 export const UserPositionSearchButton = (props: {
   contract: Contract
+  userHasBet: boolean
   currentUser: User | null | undefined
   displayUser: DisplayUser | null | undefined
   setDisplayUser: (user: DisplayUser | undefined) => void
@@ -26,19 +25,20 @@ export const UserPositionSearchButton = (props: {
   const { contract, displayUser, currentUser, setDisplayUser } = props
 
   const [term, setTerm] = useState<string>('')
-  const { data: users, refresh } = useAPIGetter('search-contract-positions', {
-    contractId: contract.id,
-    term,
-    limit: 5,
-  })
   const [searchUsers, setSearchUsers] = useState(false)
-  useEffect(() => {
-    refresh()
-  }, [term])
-  const metrics = useSavedContractMetrics(contract)
-  const ref = useRef<HTMLInputElement>(null)
+  const {
+    data: users,
+    loading,
+    error,
+    refresh,
+  } = useAPIGetter(
+    'search-contract-positions',
+    searchUsers ? { contractId: contract.id, term, limit: 5 } : undefined,
+    undefined,
+    'chart-position-search-' + contract.id
+  )
   return (
-    <Row className={'flex-row-reverse items-center'}>
+    <Row className="min-w-0 max-w-full items-center gap-1">
       {!searchUsers && displayUser ? (
         <DropdownMenu
           buttonContent={
@@ -74,13 +74,14 @@ export const UserPositionSearchButton = (props: {
       ) : (
         <IconButton
           size={'xs'}
+          className="min-h-11 min-w-11 shrink-0"
           aria-label={searchUsers ? 'Close user position search' : 'Graph user positions'}
           onClick={() => {
             track('click graph user positions button')
             if (searchUsers) {
               setSearchUsers(false)
               setTerm('')
-            } else if (metrics && currentUser) {
+            } else if (props.userHasBet && currentUser) {
               setDisplayUser(currentUser)
             } else if (!searchUsers) {
               setSearchUsers(true)
@@ -97,60 +98,57 @@ export const UserPositionSearchButton = (props: {
         </IconButton>
       )}
       {searchUsers && (
-        <Col className={'relative mr-1 h-9'}>
+        <Col className="relative min-w-0">
           <Input
-            ref={ref}
             // eslint-disable-next-line jsx-a11y/no-autofocus -- the field just opened
             autoFocus={true}
-            placeholder={'Search users'}
+            aria-label="Search traders"
+            placeholder="Search traders"
             type={'text'}
-            className={'w-full'}
+            className="min-w-0 w-full"
             value={term}
             onChange={(e) => setTerm(e.target.value)}
           />
 
-          <Menu as="div" className={clsx('relative z-20 inline-block h-56 text-right')}>
-            {users && users.length > 0 && (
-              <Transition
-                show={users?.length > 0}
-                as={Fragment}
-                enter="transition ease-out duration-100"
-                enterFrom="transform opacity-0 scale-95"
-                enterTo="transform opacity-100 scale-100"
-                leave="transition ease-in duration-75"
-                leaveFrom="transform opacity-100 scale-100"
-                leaveTo="transform opacity-0 scale-95"
+          <div className="bg-canvas-0 border-ink-200 text-ink-700 absolute inset-x-0 top-full z-20 mt-1 rounded-xl border p-1 text-sm shadow-lg">
+            {error ? (
+              <button
+                type="button"
+                className="text-primary-700 min-h-11 w-full font-semibold"
+                onClick={refresh}
               >
-                <MenuItems
-                  static
-                  className="divide-ink-100 bg-canvas-0 ring-ink-1000 absolute -right-20 mt-2 w-48 origin-top-right cursor-pointer divide-y  rounded-md shadow-lg ring-1 ring-opacity-5 transition duration-100 ease-out focus:outline-none sm:right-0 sm:w-full"
-                >
-                  <div className="py-1">
-                    {users.map((user) => (
-                      <MenuItem key={user.id}>
-                        <button
-                          className="active:bg-ink-100 active:text-ink-900 hover:bg-ink-100 hover:text-ink-900 group flex w-full items-center px-4 py-2 text-sm"
-                          onClick={() => {
-                            setTerm('')
-                            setDisplayUser(user)
-                            setSearchUsers(false)
-                          }}
-                        >
-                          <Avatar
-                            username={user.username}
-                            avatarUrl={user.avatarUrl}
-                            size={'xs'}
-                            className={'mr-2'}
-                          />
-                          {user.name}
-                        </button>
-                      </MenuItem>
-                    ))}
-                  </div>
-                </MenuItems>
-              </Transition>
+                Retry search
+              </button>
+            ) : loading || !users?.length ? (
+              <p role="status" className="px-2 py-3">
+                {loading ? 'Searching…' : 'No traders found'}
+              </p>
+            ) : (
+              <ul>
+                {users.map((user) => (
+                  <li key={user.id}>
+                    <button
+                      type="button"
+                      className="text-ink-900 hover:bg-ink-100 flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left"
+                      onClick={() => {
+                        setTerm('')
+                        setDisplayUser(user)
+                        setSearchUsers(false)
+                      }}
+                    >
+                      <Avatar
+                        username={user.username}
+                        avatarUrl={user.avatarUrl}
+                        size="xs"
+                        noLink
+                      />
+                      <span className="min-w-0 truncate">{user.name}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
-          </Menu>
+          </div>
         </Col>
       )}
     </Row>

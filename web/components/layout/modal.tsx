@@ -87,6 +87,13 @@ export function Modal(props: {
       open={open}
       onClose={setOpen ?? (() => {})}
       aria-label={ariaLabel}
+      onKeyDownCapture={(event) => {
+        // Let the browser dismiss the topmost help popover. Headless UI
+        // otherwise also dismisses its enclosing ticket on the same Escape.
+        if (event.key !== 'Escape') return
+        const selector = 'popover' in HTMLElement.prototype ? ':popover-open' : 'dialog[open]'
+        if (event.currentTarget.querySelector(selector)) event.stopPropagation()
+      }}
       // prevent modal from re-opening from bubbled event if Modal is child of the open button
       onClick={(e: any) => e.stopPropagation()}
     >

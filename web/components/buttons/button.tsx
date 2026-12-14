@@ -49,7 +49,7 @@ const sizeClasses = {
 }
 
 const baseButtonClasses =
-  'font-md inline-flex items-center justify-center rounded-md ring-inset transition-colors disabled:cursor-not-allowed text-center'
+  'action-button font-md inline-flex items-center justify-center rounded-md ring-inset transition-colors disabled:cursor-not-allowed text-center'
 
 const solid = 'disabled:bg-ink-300 text-white'
 const outline =

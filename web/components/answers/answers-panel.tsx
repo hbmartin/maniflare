@@ -872,7 +872,7 @@ function AnswerComparison(props: {
           </span>
           <span aria-hidden className="bg-ink-100 block h-1.5 w-full rounded-full">
             <span
-              className="bg-primary-500 block h-full rounded-full"
+              className="bg-primary-500 block h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300"
               style={{ width: prob * 100 + '%' }}
             />
           </span>

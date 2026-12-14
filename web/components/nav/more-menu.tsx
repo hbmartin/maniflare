@@ -8,6 +8,7 @@ import type { User } from 'common/user'
 import { ExplainerPanel } from 'web/components/explainer-panel'
 import { MOD_ACTION_TEXT_CLASS, ModActionBadge } from 'web/components/moderation/mod-action'
 import { ThemeSelect } from 'web/components/widgets/theme-select'
+import { useAPIGetter } from 'web/hooks/use-api-getter'
 import { NavIcon } from './nav-icons'
 import { ProfileSummary } from './profile-summary'
 
@@ -18,7 +19,6 @@ const community = [
   ['Members', '/browse?t=Users'],
   ['Leagues', '/leagues'],
   ['Leaderboards', '/leaderboards'],
-  ['Predictle', '/predictle'],
   ['Club calibration', '/calibration'],
 ] as const
 
@@ -34,6 +34,7 @@ const tools = [
 export function MoreMenu(props: { user: User; showInvites: boolean; onClose: () => void }) {
   const { user, showInvites, onClose } = props
   const router = useRouter()
+  const { data: puzzle } = useAPIGetter('get-predictle-markets', {})
   useEffect(() => {
     // This menu lives above the page, including when Back changes the route.
     router.events.on('routeChangeStart', onClose)
@@ -71,6 +72,7 @@ export function MoreMenu(props: { user: User; showInvites: boolean; onClose: () 
               {community.map(([name, href]) => (
                 <MenuLink key={href} name={name} href={href} />
               ))}
+              {!!puzzle?.markets.length && <MenuLink name="Predictle" href="/predictle" />}
             </div>
           </section>
           <details className="border-ink-200 mb-4 border-b py-1">

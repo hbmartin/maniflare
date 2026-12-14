@@ -7,6 +7,7 @@ import { instanceTimezone } from 'common/instance-timezone'
 import { maybePluralize, shortFormatNumber } from 'common/util/format'
 import { dateTimeFormat } from 'common/util/intl'
 import { DAY_MS } from 'common/util/time'
+import { InfoTip } from 'web/components/widgets/info-tip'
 import { isBlocked, usePrivateUser, useUser } from 'web/hooks/use-user'
 import { MOD_ACTION_TEXT_CLASS } from '../moderation/mod-action'
 import { BountyLeft } from './bountied-question'
@@ -43,9 +44,15 @@ export function ContractSummaryStats(props: {
         <BountyLeft bountyLeft={contract.bountyLeft} totalBounty={contract.totalBounty} inEmbed />
       ) : (
         !!uniqueBettorCount && (
-          <span>
+          <span className="inline-flex items-center gap-1">
             {shortFormatNumber(uniqueBettorCount)}{' '}
             {maybePluralize(outcomeType === 'POLL' ? 'voter' : 'trader', uniqueBettorCount)}
+            {outcomeType !== 'POLL' && (
+              <InfoTip title="Traders">
+                Each person who has traded on this market counts once, even if they placed several
+                bets.
+              </InfoTip>
+            )}
           </span>
         )
       )}

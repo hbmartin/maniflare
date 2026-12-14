@@ -1,3 +1,4 @@
+import { DEFAULT_AVATAR_URL } from 'common/user'
 import { FullUser } from 'common/api/user-types'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'react-hot-toast'
@@ -15,6 +16,9 @@ import { useAdmin } from 'web/hooks/use-admin'
 import { api } from 'web/lib/api/api'
 import { DisplayUser, searchUsers } from 'web/lib/api/users'
 
+// A site-relative image is a valid profile picture, but not a custom URL.
+const customAvatar = (url?: string) => (url?.startsWith('/') ? '' : (url ?? ''))
+
 export default function AdminUpdateUserPage() {
   const isAdmin = useAdmin()
 
@@ -28,6 +32,7 @@ export default function AdminUpdateUserPage() {
     website: '',
     twitterHandle: '',
   })
+  const [resetAvatar, setResetAvatar] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const requestId = useRef(0)
@@ -49,9 +54,10 @@ export default function AdminUpdateUserPage() {
   // Update form when user is selected
   useEffect(() => {
     if (selectedUser) {
+      setResetAvatar(false)
       setFormData({
         username: selectedUser.username || '',
-        avatarUrl: selectedUser.avatarUrl || '',
+        avatarUrl: customAvatar(selectedUser.avatarUrl),
         bio: selectedUser.bio || '',
         website: selectedUser.website || '',
         twitterHandle: selectedUser.twitterHandle || '',
@@ -79,7 +85,7 @@ export default function AdminUpdateUserPage() {
       if (formData.username !== selectedUser.username) {
         updates.username = formData.username
       }
-      if (formData.avatarUrl !== selectedUser.avatarUrl) {
+      if (resetAvatar || formData.avatarUrl !== customAvatar(selectedUser.avatarUrl)) {
         updates.avatarUrl = formData.avatarUrl
       }
       if (formData.bio !== (selectedUser.bio || '')) {
@@ -100,26 +106,6 @@ export default function AdminUpdateUserPage() {
     } catch (error) {
       console.error('Error updating user:', error)
       toast.error(error instanceof Error ? error.message : 'Failed to update user')
-    } finally {
-      setIsSubmitting(false)
-    }
-  }
-
-  const generateNewAvatar = async () => {
-    if (!selectedUser) return
-
-    setIsSubmitting(true)
-    try {
-      const result = await api('me/update', {
-        userId: selectedUser.id,
-        avatarUrl: '', // Empty string triggers avatar generation
-      })
-      toast.success('New avatar generated!')
-      setSelectedUser(result)
-      setFormData((prev) => ({ ...prev, avatarUrl: result.avatarUrl }))
-    } catch (error) {
-      console.error('Error generating avatar:', error)
-      toast.error('Failed to generate new avatar')
     } finally {
       setIsSubmitting(false)
     }
@@ -173,7 +159,9 @@ export default function AdminUpdateUserPage() {
               <Row className="mb-4 items-center gap-4">
                 <Avatar
                   username={selectedUser.username}
-                  avatarUrl={selectedUser.avatarUrl}
+                  avatarUrl={
+                    resetAvatar && !formData.avatarUrl ? DEFAULT_AVATAR_URL : selectedUser.avatarUrl
+                  }
                   size="lg"
                 />
                 <div>
@@ -207,12 +195,17 @@ export default function AdminUpdateUserPage() {
                     htmlFor="avatar-url"
                     className="text-ink-700 mb-2 block text-sm font-medium"
                   >
-                    Avatar URL
+                    Custom avatar URL
                   </label>
                   <Row className="gap-2">
                     <Input
                       id="avatar-url"
                       type="url"
+                      placeholder={
+                        resetAvatar || selectedUser.avatarUrl === DEFAULT_AVATAR_URL
+                          ? 'Default avatar'
+                          : 'Current image'
+                      }
                       value={formData.avatarUrl}
                       onChange={(e) =>
                         setFormData((prev) => ({
@@ -224,12 +217,15 @@ export default function AdminUpdateUserPage() {
                     />
                     <Button
                       type="button"
-                      onClick={generateNewAvatar}
+                      onClick={() => {
+                        setResetAvatar(true)
+                        setFormData((prev) => ({ ...prev, avatarUrl: '' }))
+                      }}
                       disabled={isSubmitting}
                       color="gray"
                       size="sm"
                     >
-                      Generate New
+                      Use default
                     </Button>
                   </Row>
                 </div>

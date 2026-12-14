@@ -1,213 +1,201 @@
-import { addCpmmLiquidity, calculateCpmmPurchase, getCpmmProbability } from 'common/calculate-cpmm'
-import { noFees } from 'common/fees'
-import { formatMoney, formatPercent } from 'common/util/format'
-import { floatingEqual } from 'common/util/math'
-import { useState } from 'react'
-import { FaExternalLinkAlt } from 'react-icons/fa'
+import { useRef, useState } from 'react'
+
+import { formatMoneyPrecise, formatPercent } from 'common/util/format'
 import { SEO } from 'web/components/SEO'
 import { Button } from 'web/components/buttons/button'
 import { Page } from 'web/components/layout/page'
-import { AmountInput } from 'web/components/widgets/amount-input'
-import { ChoicesToggleGroup } from 'web/components/widgets/choices-toggle-group'
-import { Title } from 'web/components/widgets/title'
+import { InfoTip } from 'web/components/widgets/info-tip'
+import { initialScenario, simulateBet } from 'web/lib/bet-simulator'
 
 export default function CalculatorPage() {
   return (
-    <Page trackPageView={'calculator'}>
+    <Page trackPageView="calculator">
       <SEO
-        title="Manaswap Calculator"
-        description="Calculate your betting odds"
+        title="Bet simulator"
+        description="Practice placing a bet without spending mana."
         url="/calculator"
       />
-      <Calculator />
+      <BetSimulator />
     </Page>
   )
 }
 
-function Calculator() {
-  return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col">
-      <Title>Maniswap Calculator</Title>
-      <a
-        href="https://manifoldmarkets.notion.site/Maniswap-ce406e1e897d417cbd491071ea8a0c39"
-        target="_blank"
-        className="text-primary-700 hover:underline"
-      >
-        Maniswap whitepaper <FaExternalLinkAlt className="inline h-2 w-2" />
-      </a>
-      <BetSimulator />
-    </div>
-  )
-}
-
 function BetSimulator() {
-  const [poolYes, setPoolYes] = useState<number>()
-  const [poolNo, setPoolNo] = useState<number>()
-  const [p, setP] = useState<number>()
-  const oldP = p ?? 0.5
-  const [betAmount, setBetAmount] = useState<number>()
-  const [outcomeType, setOutcomeType] = useState<'YES' | 'NO'>('YES')
-  const [liquidity, setLiquidity] = useState<number>()
+  const [fields, setFields] = useState(initialScenario)
+  const [side, setSide] = useState<'YES' | 'NO'>('YES')
+  const [status, setStatus] = useState('')
+  const [editing, setEditing] = useState<keyof typeof fields>()
+  const advanced = useRef<HTMLDetailsElement>(null)
+  const result = simulateBet(fields, side)
+  const issue = 'message' in result ? result : undefined
 
-  const oldPool = { YES: poolYes ?? 0, NO: poolNo ?? 0 }
-  const newBet = calculateCpmmPurchase(
-    {
-      pool: oldPool,
-      p: oldP,
-      collectedFees: noFees,
-    },
-    betAmount ?? 0,
-    outcomeType,
-    true
-  )
-
-  const oldProb = getCpmmProbability(oldPool, oldP)
-  const newBetProb = getCpmmProbability(newBet.newPool, newBet.newP)
-  const newProfit = newBet.shares - (betAmount ?? newBet.shares)
-
-  const newLiquidity = addCpmmLiquidity(oldPool, oldP, liquidity ?? 0)
-  const newLiquidityProb = getCpmmProbability(newLiquidity.newPool, newLiquidity.newP)
+  function field(name: keyof typeof fields, label: string) {
+    const error = issue?.field === name && editing !== name
+    return (
+      <div className="min-w-0">
+        <label className="text-ink-800 mb-1 block font-semibold" htmlFor={name}>
+          {label}
+        </label>
+        <input
+          id={name}
+          name={name}
+          type="number"
+          inputMode="decimal"
+          min={0}
+          max={name === 'weight' ? 1 : undefined}
+          step="any"
+          required
+          value={fields[name]}
+          aria-invalid={error}
+          aria-describedby={error ? 'scenario-error' : undefined}
+          className="border-ink-400 bg-canvas-0 text-ink-900 focus:border-primary-500 focus:ring-primary-500 min-h-12 w-full min-w-0 rounded-xl border px-3 text-base tabular-nums focus:ring-2 aria-invalid:border-scarlet-600"
+          onBlur={() => setEditing(undefined)}
+          onChange={(event) => {
+            setEditing(name)
+            setFields({ ...fields, [name]: event.target.value })
+            setStatus('')
+          }}
+        />
+      </div>
+    )
+  }
 
   return (
-    <div className="mt-8">
-      <h2 className="mb-4 text-xl font-semibold">Bet Simulator</h2>
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-row justify-between gap-4">
-          <div>
-            <label htmlFor="poolYes">YES shares</label>
-            <AmountInput
-              id="poolYes"
-              amount={poolYes}
-              onChangeAmount={setPoolYes}
-              label=""
-              allowFloat
-              allowNegative
-              defaultValue={10}
-            />{' '}
-            {!!betAmount ? (
-              <span className="text-ink-700 text-sm">After bet: {newBet.newPool.YES}</span>
-            ) : (
-              !!liquidity && (
-                <span className="text-ink-700 text-sm">
-                  After subsidy: {newLiquidity.newPool.YES}
-                </span>
-              )
-            )}
-          </div>
-          <div>
-            <label htmlFor="poolNo">NO shares</label>
-            <AmountInput
-              id="poolNo"
-              amount={poolNo}
-              onChangeAmount={setPoolNo}
-              label=""
-              allowFloat
-              allowNegative
-              defaultValue={10}
-            />
-            {!!betAmount ? (
-              <span className="text-ink-700 text-sm">After bet: {newBet.newPool.NO}</span>
-            ) : (
-              !!liquidity && (
-                <span className="text-ink-700 text-sm">
-                  After subsidy: {newLiquidity.newPool.NO}
-                </span>
-              )
-            )}
-          </div>
-          <div>
-            <label htmlFor="p">p</label>
-            <AmountInput
-              id="p"
-              amount={oldP}
-              onChangeAmount={setP}
-              label=""
-              allowFloat
-              allowNegative
-              placeholder="0.5"
-              defaultValue={0.5}
-            />
-            {!!betAmount ? (
-              <span className="text-ink-700 text-sm">After bet: {newBet.newP}</span>
-            ) : (
-              !!liquidity && (
-                <span className="text-ink-700 text-sm">After subsidy: {newLiquidity.newP}</span>
-              )
-            )}
-          </div>
-        </div>
-        <div>
-          <label htmlFor="betAmount">Bet Amount</label>
-          <div className="flex flex-row gap-2">
-            <ChoicesToggleGroup
-              currentChoice={outcomeType}
-              setChoice={setOutcomeType as any}
-              choicesMap={{
-                YES: 'YES',
-                NO: 'NO',
-              }}
-            />
-            <AmountInput
-              id="betAmount"
-              amount={betAmount}
-              onChangeAmount={setBetAmount}
-              defaultValue={0}
-              allowFloat
-            />
-          </div>
-        </div>
-        <div>
-          <p>
-            Probability: <span className="font-bold">{formatPercent(oldProb)}</span> &rarr;{' '}
-            <span className="font-bold">{formatPercent(newBetProb)}</span>
-          </p>
-          <p>
-            Shares: <span className="font-bold">{newBet.shares}</span> {outcomeType}
-          </p>
-
-          <p>
-            Profit if correct: <span className="font-bold">{formatMoney(newProfit)}</span>
-          </p>
-        </div>
-        <div className="mt-4">
-          <label htmlFor="addLiquidity">Add Liquidity</label>
-
-          <AmountInput
-            id="betAmount"
-            amount={liquidity}
-            onChangeAmount={setLiquidity}
-            defaultValue={0}
-            allowFloat
-            allowNegative
-          />
-        </div>
-
-        {!!liquidity && !floatingEqual(newLiquidityProb, oldProb) && (
-          <p className="text-scarlet-500">
-            Probability: <span className="font-bold">{formatPercent(oldProb)}</span> &rarr;{' '}
-            <span className="font-bold">{formatPercent(newLiquidityProb)}</span>
-          </p>
-        )}
-      </div>
-      <Button
-        size="2xl"
-        className="mt-4 w-full"
-        onClick={() => {
-          if (betAmount) {
-            setPoolYes(newBet.newPool.YES)
-            setPoolNo(newBet.newPool.NO)
-            setP(newBet.newP)
-            setBetAmount(0)
-          } else if (liquidity) {
-            setPoolYes(newLiquidity.newPool.YES)
-            setPoolNo(newLiquidity.newPool.NO)
-            setP(newLiquidity.newP)
-            setLiquidity(0)
+    <div className="mx-auto w-full max-w-2xl px-3 py-5 sm:px-0">
+      <h1 className="text-ink-1000 text-3xl font-bold tracking-tight">Bet simulator</h1>
+      <p className="text-ink-700 mt-1">Try a bet and see how the chances change. No mana moves.</p>
+      <form
+        className="border-ink-200 bg-canvas-0 mt-5 flex min-w-0 flex-col gap-5 rounded-2xl border p-4 sm:p-6"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault()
+          setEditing(undefined)
+          if ('message' in result) {
+            if (result.field !== 'amount' && advanced.current) advanced.current.open = true
+            const input = event.currentTarget.elements.namedItem(result.field)
+            if (input instanceof HTMLInputElement) input.focus()
+            return
           }
+          setFields(result.next)
+          setStatus(
+            result.shares === 0
+              ? 'Liquidity added. Previewing a bet of ' + initialScenario.amount + ' mana.'
+              : 'Applied. The next preview starts at ' + formatPercent(result.after) + '.'
+          )
+        }}
+        onReset={(event) => {
+          event.preventDefault()
+          setFields(initialScenario)
+          setSide('YES')
+          setStatus('Reset to the starting example.')
         }}
       >
-        Save
-      </Button>
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+          <fieldset className="min-w-0">
+            <legend className="text-ink-800 mb-1 font-semibold">Your prediction</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {(['YES', 'NO'] as const).map((outcome) => (
+                <label
+                  key={outcome}
+                  className="border-ink-300 text-ink-800 has-[:checked]:border-primary-500 has-[:checked]:bg-primary-50 has-[:checked]:text-primary-700 flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border font-semibold"
+                >
+                  <input
+                    type="radio"
+                    name="side"
+                    value={outcome}
+                    checked={side === outcome}
+                    className="accent-primary-500"
+                    onChange={() => {
+                      setSide(outcome)
+                      setStatus('')
+                    }}
+                  />
+                  {outcome === 'YES' ? 'Yes' : 'No'}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {field('amount', 'Bet amount')}
+        </div>
+        <details ref={advanced} className="border-ink-200 border-y">
+          <summary className="text-primary-700 cursor-pointer py-3 font-semibold">Advanced</summary>
+          <div className="grid gap-3 pb-4 sm:grid-cols-2">
+            <p className="text-ink-700 text-sm sm:col-span-2">
+              The pools hold shares for each side. The weight controls how those pools set the
+              price. A weight of 0.5 gives both sides equal influence.
+            </p>
+            {field('yes', 'Yes pool')}
+            {field('no', 'No pool')}
+            {field('weight', 'Weight (p)')}
+            {field('liquidity', 'Extra liquidity')}
+            <p className="text-ink-700 text-sm sm:col-span-2">
+              Extra liquidity goes into both pools before the bet. Set the bet amount to zero to add
+              liquidity alone.
+            </p>
+            <a
+              href="https://manifoldmarkets.notion.site/Maniswap-ce406e1e897d417cbd491071ea8a0c39"
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary-700 underline"
+            >
+              Read the Maniswap whitepaper
+            </a>
+          </div>
+        </details>
+        {'message' in result ? (
+          <p className="bg-canvas-50 text-ink-800 rounded-xl p-4" id="scenario-error">
+            {result.message}
+          </p>
+        ) : (
+          <section className="bg-primary-50 text-ink-900 min-w-0 rounded-xl p-4 [overflow-wrap:anywhere]">
+            <div className="flex items-center gap-1">
+              <h2 className="font-semibold">Chance of Yes</h2>
+              <InfoTip title="Market impact">
+                A Yes bet increases this chance. A No bet lowers it. More liquidity makes each bet
+                move the price less.
+              </InfoTip>
+            </div>
+            <div className="text-primary-700 mt-1 text-3xl font-bold tabular-nums">
+              {formatPercent(result.before)} <span aria-hidden>→</span>
+              <span className="sr-only">to</span> {formatPercent(result.after)}
+            </div>
+            <div className="bg-primary-100 my-3 h-2 rounded-full" aria-hidden>
+              <div
+                className="bg-primary-500 h-full rounded-full motion-safe:transition-[width]"
+                style={{ width: result.after * 100 + '%' }}
+              />
+            </div>
+            {result.shares > 0 ? (
+              <dl className="grid grid-cols-2 gap-3">
+                <div>
+                  <dt>{side} shares</dt>
+                  <dd className="text-lg font-bold">{result.shares.toFixed(2)}</dd>
+                </div>
+                <div>
+                  <dt>Profit if correct</dt>
+                  <dd className="text-lg font-bold">{formatMoneyPrecise(result.profit)}</dd>
+                </div>
+              </dl>
+            ) : (
+              <p>Liquidity only. No shares purchased.</p>
+            )}
+            <p className="text-ink-600 mt-2 text-sm">
+              This example excludes fees and other traders’ orders.
+            </p>
+          </section>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" size="lg" className="min-h-12 flex-1 font-semibold">
+            Apply to simulation
+          </Button>
+          <Button type="reset" size="lg" color="gray-white" className="min-h-12">
+            Reset
+          </Button>
+        </div>
+        <p role="status" className="text-ink-700 text-sm empty:sr-only">
+          {status || (issue && !editing && <span className="sr-only">{issue.message}</span>)}
+        </p>
+      </form>
     </div>
   )
 }

@@ -250,6 +250,18 @@ describe('markets', () => {
 
       const byCreator = await json<Contract[]>(await apiCall(bob, 'markets', { userId: bob.id }))
       expect(byCreator).toEqual([])
+
+      // My bets → Created must include the signed-in creator's unlisted
+      // markets. Public listings above deliberately omit them.
+      const ownMarkets = await json<Contract[]>(
+        await apiCall(alice, 'search-markets-full', {
+          creatorId: alice.id,
+          sort: 'newest',
+          filter: 'all',
+          limit: 1000,
+        })
+      )
+      expect(ownMarkets.find((market) => market.id === 'hidden')?.visibility).toBe('unlisted')
     })
   })
 
@@ -438,6 +450,20 @@ describe('markets', () => {
         })
       )
       expect(inTopic.bets).toHaveLength(3)
+      const page = (offset: number) =>
+        apiCall(bob, 'get-site-activity', {
+          minBetAmount: 10,
+          types: ['bets'],
+          topicIds: ['g-sci'],
+          limit: 2,
+          offset,
+        }).then((response) => json(response))
+      const firstPage = await page(0)
+      const lastPage = await page(2)
+      expect(firstPage.hasMore).toBe(true)
+      expect(lastPage.hasMore).toBe(false)
+      expect([...firstPage.bets, ...lastPage.bets]).toEqual(inTopic.bets)
+      await json(await apiCall(bob, 'get-site-activity', { limit: 7.5 }), 400)
       const blocked = await json(
         await apiCall(bob, 'get-site-activity', {
           minBetAmount: 10,

@@ -692,6 +692,8 @@ test('sign in, invite, create a market, bet, and see it live', async ({
   // The Operator's page, open all along, shows the price the bet moved.
   await expect(operator.getByText(/^(5[1-9]|[6-9]\d)%$/).first()).toBeVisible()
 
+  await expect(member.locator('[data-celebration]')).toHaveCount(0)
+
   await test.step('the latest portfolio filter selection persists across tabs', async () => {
     await member.evaluate(() => localStorage.setItem('bets-list-filter', '"closed"'))
     const earlier = await member.context().newPage()
@@ -729,7 +731,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       [marketPath, question],
       ['/operator', tab.getByText('@operator', { exact: true }).first()],
       // Shown once the signed-in notifications have mounted.
-      ['/notifications', tab.getByRole('tab', { name: 'General' })],
+      ['/notifications', tab.getByRole('tab', { name: 'Activity' })],
       ['/explore', question],
       // The member's profile.
       ['/invite', tab.getByText('@invite', { exact: true }).first()],

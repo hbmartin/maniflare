@@ -1,119 +1,78 @@
 import { Button } from '../buttons/button'
-import { Row } from '../layout/row'
-import { Col } from '../layout/col'
-import clsx from 'clsx'
-import { useState, useEffect } from 'react'
+import { getMarketType } from './create-contract-types'
+import type { FormState } from './contextual-editor-panel'
 
-interface ActionBarProps {
-  // Primary actions
+export function ActionBar(props: {
+  state: FormState
+  deadline: string
   onSubmit: () => void
-  onReset: () => void
-  onSaveDraft: () => void
-  onViewDrafts: () => void
-
-  // Submit button state
   isSubmitting: boolean
   submitButtonText: string
-
-  // Draft state
+  submitError?: string
+  onSaveDraft: () => void
   isSavingDraft: boolean
-  draftsCount: number
-
-  // Reset confirmation
-  showResetConfirmation: boolean
-  setShowResetConfirmation: (show: boolean) => void
-
-  // Shake animation trigger
-  submitAttemptCount: number
-
-  // Responsive variant
-  variant?: 'mobile' | 'desktop'
-}
-
-export function ActionBar(props: ActionBarProps) {
+}) {
   const {
+    state,
+    deadline,
     onSubmit,
-    onReset,
-    onSaveDraft,
-    onViewDrafts,
     isSubmitting,
     submitButtonText,
+    submitError,
+    onSaveDraft,
     isSavingDraft,
-    draftsCount,
-    showResetConfirmation,
-    setShowResetConfirmation,
-    submitAttemptCount,
-    variant = 'mobile',
   } = props
-
-  const [shouldShake, setShouldShake] = useState(false)
-
-  // Trigger shake animation when submit is clicked (submitAttemptCount increments)
-  useEffect(() => {
-    if (submitAttemptCount > 0) {
-      setShouldShake(true)
-      // Reset shake after animation completes
-      const timer = setTimeout(() => setShouldShake(false), 500)
-      return () => clearTimeout(timer)
-    }
-  }, [submitAttemptCount])
-
-  const buttonSize = variant === 'mobile' ? 'md' : 'lg'
-
+  const { question, outcomeType, probability, visibility } = state
   return (
-    <Col className="gap-2">
-      {/* Reset, View Drafts, and Save Draft Buttons - Split 1:1:1 */}
-      <Row className={clsx(variant === 'mobile' ? 'gap-2' : 'gap-3')}>
-        {!showResetConfirmation ? (
-          <Button
-            color="gray-outline"
-            size={buttonSize}
-            className="flex-1 max-[357px]:px-2 max-[357px]:text-xs"
-            onClick={() => setShowResetConfirmation(true)}
-          >
-            Reset
-          </Button>
-        ) : (
-          <Button
-            color="red"
-            size={buttonSize}
-            className="flex-1 max-[357px]:px-2 max-[357px]:text-xs"
-            onClick={onReset}
-          >
-            Confirm Reset
-          </Button>
+    <section className="border-ink-200 bg-canvas-50 space-y-3 rounded-2xl border p-4 sm:p-5">
+      <h2 className="text-ink-700 text-sm font-semibold">Preview</h2>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-ink-1000 break-words text-lg font-bold">
+            {question.trim() || 'Your question will appear here'}
+          </p>
+          <p className="text-ink-700 mt-1 text-sm">
+            {getMarketType(outcomeType)?.label} ·{' '}
+            {visibility === 'public' ? 'Listed in the club' : 'Unlisted'} ·{' '}
+            {deadline === 'Never' ? 'No deadline' : 'Closes ' + deadline}
+          </p>
+        </div>
+        {outcomeType === 'BINARY' && (
+          <span className="text-primary-700 text-2xl font-bold tabular-nums">
+            {probability ?? 50}%
+          </span>
         )}
+      </div>
+      {submitError && (
+        <p role="alert" className="text-scarlet-600 break-words font-semibold">
+          {submitError}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button
           color="gray-outline"
-          size={buttonSize}
-          className="flex-1 max-[357px]:px-2 max-[357px]:text-xs"
-          onClick={onViewDrafts}
-          disabled={draftsCount === 0}
-        >
-          View Drafts
-        </Button>
-        <Button
-          color="gray-outline"
-          size={buttonSize}
-          className="flex-1 max-[357px]:px-2 max-[357px]:text-xs"
+          className="min-h-12 flex-1 whitespace-nowrap sm:flex-none"
+          size="lg"
           onClick={onSaveDraft}
-          disabled={isSavingDraft}
+          disabled={isSubmitting}
           loading={isSavingDraft}
         >
-          Save Draft
+          Save draft
         </Button>
-      </Row>
-
-      {/* Create Button - Full Width */}
-      <Button
-        color="green"
-        size={buttonSize}
-        className={clsx('w-full', shouldShake && 'animate-shake')}
-        onClick={onSubmit}
-        loading={isSubmitting}
-      >
-        {submitButtonText}
-      </Button>
-    </Col>
+        <Button
+          color="indigo"
+          className="min-h-12 flex-auto font-semibold sm:flex-none sm:px-8"
+          size="lg"
+          onClick={onSubmit}
+          loading={isSubmitting}
+          disabled={isSavingDraft}
+        >
+          {submitButtonText}
+        </Button>
+      </div>
+      <p className="text-ink-700 text-sm">
+        Edits autosave on this device. Save a draft to open it on other devices.
+      </p>
+    </section>
   )
 }

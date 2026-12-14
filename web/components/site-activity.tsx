@@ -1,7 +1,7 @@
 import clsx from 'clsx'
 import { CommentWithTotalReplies, ContractComment } from 'common/comment'
 import { Contract, MarketContract } from 'common/contract'
-import { groupBy, isEqual, keyBy, orderBy, uniq, uniqBy } from 'lodash'
+import { groupBy, isEqual, keyBy, orderBy, uniqBy } from 'lodash'
 import { memo, useCallback, useEffect, useState } from 'react'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { ContractMention } from './contract/contract-mention'
@@ -14,8 +14,8 @@ import { Content } from './widgets/editor'
 import { LoadingIndicator } from './widgets/loading-indicator'
 import { UserLink } from './widgets/user-link'
 import { UserHovercard } from './user/user-hovercard'
-import { useAPIGetter } from 'web/hooks/use-api-getter'
-import { VisibilityObserver } from 'web/components/widgets/visibility-observer'
+import { api } from 'web/lib/api/api'
+import { useEvent } from 'client-common/hooks/use-event'
 import { LikeAndDislikeComment } from './comments/comment-actions'
 import { NextRouter, useRouter } from 'next/router'
 import { User } from 'common/user'
@@ -26,7 +26,7 @@ import { LiteGroup } from 'common/group'
 import DropdownMenu, { DropdownItem } from './widgets/dropdown-menu'
 import { DropdownPill } from 'web/components/search/dropdown-pill'
 import { Input } from './widgets/input'
-import { APIResponse } from 'common/src/api/schema'
+import type { APIParams, APIResponse } from 'common/api/schema'
 import { useSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
 import { useDisplayUserById } from 'web/hooks/use-users'
 import { Bet } from 'common/bet'
@@ -67,13 +67,12 @@ export function SiteActivity(props: { className?: string }) {
   const { className } = props
   const privateUser = usePrivateUser()
   const user = useUser()
-  const router = useRouter()
 
   const blockedGroupSlugs = privateUser?.blockedGroupSlugs ?? []
   const userBlockedContractIds = privateUser?.blockedContractIds ?? []
   const blockedUserIds = privateUser?.blockedUserIds ?? []
 
-  const [activityState, setActivityState] = usePersistentLocalState<ActivityState>(
+  const [activityState, setActivityState, ready] = usePersistentLocalState<ActivityState>(
     {
       selectedTopics: [],
       types: ['bets', 'comments', 'markets', 'limit-orders'] as ActivityState['types'],
@@ -82,7 +81,6 @@ export function SiteActivity(props: { className?: string }) {
     },
     'site-activity-state-3'
   )
-  const [offset, setOffset] = useState(0)
 
   const { selectedTopics, types, minBetAmount, filterMode } = activityState
 
@@ -97,8 +95,21 @@ export function SiteActivity(props: { className?: string }) {
       ? selectedTopics.map((t) => t.id)
       : undefined
 
-  const limit = 30 / types.length
-  const [allData, setAllData] = useState<APIResponse<'get-site-activity'>>()
+  // The endpoint pages each type separately. Use the same whole number
+  // for its SQL limit and for every increment of the offset.
+  const params = {
+    limit: Math.ceil(30 / Math.max(types.length, 1)),
+    blockedUserIds,
+    blockedGroupSlugs,
+    blockedContractIds: userBlockedContractIds,
+    topicIds,
+    types,
+    minBetAmount,
+    onlyFollowedTopics,
+    onlyFollowedContracts,
+    onlyFollowedUsers,
+    userId: user?.id,
+  }
 
   // State to manage the custom input value within the dropdown
   const [customAmountString, setCustomAmountString] = useState<string>(
@@ -111,16 +122,9 @@ export function SiteActivity(props: { className?: string }) {
 
   const updateActivityState = useCallback(
     (newState: Partial<ActivityState>) => {
-      setOffset(0)
-      setAllData(undefined)
-      setTimeout(() => {
-        setActivityState((prevState) => ({
-          ...prevState,
-          ...newState,
-        }))
-      }, 100)
+      setActivityState((prevState) => ({ ...prevState, ...newState }))
     },
-    [setActivityState, setOffset]
+    [setActivityState]
   )
 
   // Update filter mode when switching between different filtering options
@@ -131,45 +135,6 @@ export function SiteActivity(props: { className?: string }) {
     },
     [updateActivityState]
   )
-
-  const { data, loading, refresh } = useAPIGetter(
-    'get-site-activity',
-    {
-      limit,
-      offset,
-      blockedUserIds,
-      blockedGroupSlugs,
-      blockedContractIds: uniq([
-        ...userBlockedContractIds,
-        ...(allData?.relatedContracts.map((c) => c.id) ?? []),
-      ]),
-      topicIds,
-      types,
-      minBetAmount,
-      onlyFollowedTopics,
-      onlyFollowedContracts,
-      onlyFollowedUsers,
-      userId: user?.id,
-    },
-    ['blockedContractIds', 'offset']
-  )
-
-  useEffect(() => {
-    if (data) {
-      setAllData((prev) => {
-        if (!prev) return data
-        // Ensure offset is 0 when setting initial data after a filter change
-        const base =
-          offset === 0 ? { bets: [], comments: [], newContracts: [], relatedContracts: [] } : prev
-        return {
-          bets: uniqBy([...base.bets, ...data.bets], 'id'),
-          comments: uniqBy([...base.comments, ...data.comments], 'id'),
-          newContracts: uniqBy([...base.newContracts, ...data.newContracts], 'id'),
-          relatedContracts: uniqBy([...base.relatedContracts, ...data.relatedContracts], 'id'),
-        }
-      })
-    }
-  }, [data])
 
   // Update custom amount string if minBetAmount changes externally or via presets
   useEffect(() => {
@@ -182,31 +147,9 @@ export function SiteActivity(props: { className?: string }) {
     )
   }, [minBetAmount])
 
-  const { bets, comments, newContracts, relatedContracts } = allData ?? {
-    bets: [],
-    comments: [],
-    newContracts: [],
-    relatedContracts: [],
-  }
-  const contracts = [...newContracts, ...relatedContracts]
-  const contractsById = keyBy(contracts, 'id')
-
-  const items = orderBy([...bets, ...comments, ...newContracts], 'createdTime', 'desc')
-
-  const groups = orderBy(
-    Object.entries(
-      groupBy(items, (item) => ('contractId' in item ? item.contractId : item.id))
-    ).map(([parentId, items]) => ({
-      parentId,
-      items,
-    })),
-    ({ items }) => Math.max(...items.map((item) => item.createdTime)),
-    'desc'
-  )
-
   return (
     <>
-      <Col className="bg-canvas-0 sticky top-[2.9rem] z-10 -mt-2 gap-2 pb-1 pt-2">
+      <Col className="bg-canvas-0 sticky top-0 z-10 -mt-2 gap-2 pb-1 pt-2">
         {/* Primary Filter Mode Pills + Activity Type Dropdown */}
         <Row className="flex-wrap gap-2">
           <MultiTopicPillSelector
@@ -318,48 +261,140 @@ export function SiteActivity(props: { className?: string }) {
           )}
         </Row>
       </Col>
-      <Col className={clsx('gap-3', className)}>
-        <Col className="gap-4">
-          {!allData ? (
-            <LoadingIndicator />
-          ) : items.length === 0 ? (
-            <div className="text-ink-500 mt-8 text-center">
-              No activity found with current filters
-            </div>
-          ) : (
-            groups.map(({ parentId, items }) => {
-              return (
-                <ActivityLog
-                  key={parentId}
-                  parentId={parentId}
-                  items={items}
-                  contractsById={contractsById}
-                  privateUser={privateUser}
-                  user={user}
-                  router={router}
-                />
-              )
-            })
-          )}
-        </Col>
-        {allData && (
-          <div className="relative">
-            {loading && <LoadingIndicator />}
-            <VisibilityObserver
-              className="pointer-events-none absolute bottom-0 h-screen w-full select-none"
-              onVisibilityUpdated={(visible) => {
-                if (visible && !loading) {
-                  setOffset(offset + limit)
-                  setTimeout(() => {
-                    refresh()
-                  }, 100)
-                }
-              }}
-            />
-          </div>
+      {ready && user ? (
+        <ActivityResults key={JSON.stringify(params)} params={params} className={className} />
+      ) : (
+        <LoadingIndicator />
+      )}
+    </>
+  )
+}
+
+// Remount on filter changes. Never exclude previously returned markets from
+// the next query: doing both that and OFFSET would skip rows in the middle.
+function ActivityResults({
+  params,
+  className,
+}: {
+  params: APIParams<'get-site-activity'> & { limit: number }
+  className?: string
+}) {
+  const privateUser = usePrivateUser()
+  const user = useUser()
+  const router = useRouter()
+  const [offset, setOffset] = useState(0)
+  const [attempt, setAttempt] = useState(0)
+  const [allData, setAllData] = useState<APIResponse<'get-site-activity'>>()
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
+  const load = useEvent((offset: number) => api('get-site-activity', { ...params, offset }))
+
+  useEffect(() => {
+    let current = true
+    setLoading(true)
+    setError(false)
+    load(offset)
+      .then((data) => {
+        if (!current) return
+        setAllData((prev) =>
+          prev
+            ? {
+                bets: uniqBy([...prev.bets, ...data.bets], 'id'),
+                comments: uniqBy([...prev.comments, ...data.comments], 'id'),
+                newContracts: uniqBy([...prev.newContracts, ...data.newContracts], 'id'),
+                relatedContracts: uniqBy(
+                  [...prev.relatedContracts, ...data.relatedContracts],
+                  'id'
+                ),
+                hasMore: data.hasMore,
+              }
+            : data
+        )
+        setLoading(false)
+      })
+      .catch(() => {
+        if (!current) return
+        setLoading(false)
+        setError(true)
+      })
+    return () => {
+      current = false
+    }
+  }, [offset, attempt, load])
+
+  const { bets, comments, newContracts, relatedContracts } = allData ?? {
+    bets: [],
+    comments: [],
+    newContracts: [],
+    relatedContracts: [],
+  }
+  const contracts = [...newContracts, ...relatedContracts]
+  const contractsById = keyBy(contracts, 'id')
+
+  const items = orderBy([...bets, ...comments, ...newContracts], 'createdTime', 'desc')
+
+  const groups = orderBy(
+    Object.entries(
+      groupBy(items, (item) => ('contractId' in item ? item.contractId : item.id))
+    ).map(([parentId, items]) => ({
+      parentId,
+      items,
+    })),
+    ({ items }) => Math.max(...items.map((item) => item.createdTime)),
+    'desc'
+  )
+
+  return (
+    <Col className={clsx('gap-3', className)}>
+      <Col className="gap-4">
+        {allData && items.length === 0 ? (
+          <p className="text-ink-600 my-6 text-center">
+            {allData.hasMore
+              ? 'No recent matches. Try loading older activity.'
+              : 'No activity found with these filters.'}
+          </p>
+        ) : (
+          groups.map(({ parentId, items }) => {
+            return (
+              <ActivityLog
+                key={parentId}
+                parentId={parentId}
+                items={items}
+                contractsById={contractsById}
+                privateUser={privateUser}
+                user={user}
+                router={router}
+              />
+            )
+          })
         )}
       </Col>
-    </>
+
+      {loading ? (
+        <LoadingIndicator />
+      ) : error ? (
+        <div role="alert" className="text-center">
+          Couldn’t load activity.{' '}
+          <button
+            type="button"
+            className="text-primary-700 min-h-11 font-semibold hover:underline"
+            onClick={() => setAttempt((n) => n + 1)}
+          >
+            Try again
+          </button>
+        </div>
+      ) : (
+        allData?.hasMore && (
+          <button
+            type="button"
+            className="text-primary-700 hover:bg-primary-50 min-h-11 rounded-xl font-semibold"
+            onClick={() => setOffset((n) => n + params.limit)}
+          >
+            Show older activity
+          </button>
+        )
+      )}
+    </Col>
   )
 }
 

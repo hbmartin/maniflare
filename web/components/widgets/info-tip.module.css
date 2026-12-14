@@ -1,0 +1,44 @@
+.panel {
+  position: fixed;
+  inset: 0;
+  width: min(20rem, 100vw - 2rem);
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  text-wrap: pretty;
+}
+
+@supports selector(:popover-open) {
+  .close {
+    display: none;
+  }
+  .panel:popover-open {
+    display: block;
+  }
+  @supports (position-area: block-end span-all) and (justify-self: anchor-center) {
+    .panel:popover-open {
+      inset: auto;
+      margin: 0.375rem 0.75rem;
+      position-area: block-end span-all;
+      justify-self: anchor-center;
+      position-try-fallbacks: flip-block;
+      max-height: min(24rem, 50dvh - 2rem);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel:is(:popover-open, [open]) {
+    animation: open-tip 160ms ease-out;
+  }
+}
+
+@keyframes open-tip {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.98);
+  }
+}

@@ -1,78 +1,86 @@
-import { useRouter } from 'next/router'
-import { useState } from 'react'
+import Link from 'next/link'
+import { useMemo, useState } from 'react'
+
+import type { APIResponse } from 'common/api/schema'
+import { formatMoney } from 'common/util/format'
+import { Button } from 'web/components/buttons/button'
+import { Page } from 'web/components/layout/page'
+import { ManalinkCard } from 'web/components/manalink-card'
 import { SEO } from 'web/components/SEO'
 import { Title } from 'web/components/widgets/title'
-import { claimManalink } from 'web/lib/api/api'
-import type { ManalinkInfo } from 'common/manalink'
-import { ManalinkCard } from 'web/components/manalink-card'
+import { useNowAtDeadlines } from 'web/hooks/use-now-at-deadlines'
 import { useUser } from 'web/hooks/use-user'
-import { Row } from 'web/components/layout/row'
-import { Button } from 'web/components/buttons/button'
-import { ENV_CONFIG } from 'common/envs/constants'
-import { Page } from 'web/components/layout/page'
-import { formatMoney } from 'common/util/format'
+import { claimManalink } from 'web/lib/api/api'
 import { withServerApi } from 'web/lib/api/server-api'
 
+type ManaLink = APIResponse<'get-manalink'>
+
 export const getServerSideProps = withServerApi(async (ctx, api) => {
-  const { numClaims, ...link } = await api('get-manalink', {
-    slug: String(ctx.params?.slug),
-  })
-  return { props: { link, numClaims } }
+  const link = await api('get-manalink', { slug: String(ctx.params?.slug) })
+  return { props: { link } }
 })
 
-export default function ClaimPage(props: { link: ManalinkInfo; numClaims: number }) {
-  const { link, numClaims } = props
+export default function ClaimPage({ link }: { link: ManaLink }) {
+  return <Claim key={link.slug} link={link} />
+}
+
+function Claim({ link }: { link: ManaLink }) {
   const user = useUser()
-  const router = useRouter()
   const [claiming, setClaiming] = useState(false)
-  const [error, setError] = useState<string | undefined>(undefined)
+  const [claimed, setClaimed] = useState(false)
+  const [error, setError] = useState<string>()
+  const { expiresTime, maxUses, numClaims, amount } = link
+  const deadlines = useMemo(() => (expiresTime === null ? [] : [expiresTime]), [expiresTime])
+  const now = useNowAtDeadlines(deadlines)
 
+  function unavailable(time: number) {
+    if (claimed) return `You received ${formatMoney(amount)}.`
+    if (link.claimedByMe) return 'You already claimed this link.'
+    if (link.creatorId === user?.id)
+      return 'You can share this link, but you can’t claim it yourself.'
+    if (expiresTime !== null && expiresTime <= time) return 'This link has expired.'
+    if (maxUses !== null && maxUses <= numClaims)
+      return 'All the mana on this link has been claimed.'
+  }
+
+  const claim = async () => {
+    if (!user || claiming || unavailable(Date.now())) return
+    setClaiming(true)
+    setError(undefined)
+    try {
+      await claimManalink({ slug: link.slug })
+      setClaimed(true)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Couldn’t claim this link. Please try again.')
+    } finally {
+      setClaiming(false)
+    }
+  }
+  const status = unavailable(now)
+  const title = status ? 'Mana link' : 'Claim ' + formatMoney(amount)
   return (
-    <Page trackPageView={'manalink slug page'}>
-      <SEO title="Send Mana" description="Send mana to anyone via link!" url="/send" />
-      <div className="mx-auto max-w-xl px-2">
-        <Row className="items-center justify-between">
-          <Title>Claim {formatMoney(link.amount)} mana </Title>
-          <div className="my-auto"></div>
-        </Row>
-
-        <ManalinkCard info={link} numClaims={numClaims} />
-
+    <Page trackPageView="manalink slug page">
+      <SEO title={title} description="Check and claim a mana link." url={'/link/' + link.slug} />
+      <div className="mx-auto w-full max-w-md px-4">
+        <Title>{title}</Title>
+        <ManalinkCard info={link} numClaims={numClaims + Number(claimed)} />
+        <p role="status" className="mb-3">
+          {status ?? 'Select Claim to add this mana to your balance.'}
+        </p>
         {error && (
-          <section className="text-scarlet-500 my-5">
-            <p>Failed to claim manalink.</p>
-            <p>{error}</p>
-          </section>
+          <p role="alert" className="text-error mb-3">
+            {error}
+          </p>
         )}
-
-        <Row className="items-center">
-          <Button
-            onClick={async () => {
-              setClaiming(true)
-              try {
-                if (user == null) {
-                  // Still loading: the page is for members only.
-                  setClaiming(false)
-                  return
-                }
-                if (user.id == link.creatorId) {
-                  throw new Error("You can't claim your own manalink.")
-                }
-                await claimManalink({ slug: link.slug })
-                if (user) router.push(`/${user.username}?claimed-mana=yes`)
-              } catch (e) {
-                console.log(e)
-                const message = e && e instanceof Object ? e.toString() : 'An error occurred.'
-                setError(message)
-              }
-              setClaiming(false)
-            }}
-            disabled={claiming || !user}
-            size="lg"
-          >
-            {`Claim ${ENV_CONFIG.moneyMoniker}${link.amount}`}
+        {status ? (
+          <Link href="/me?tab=summary" className="text-primary-700 font-semibold underline">
+            View balance
+          </Link>
+        ) : (
+          <Button onClick={claim} disabled={claiming || !user} loading={claiming} size="lg">
+            Claim {formatMoney(amount)}
           </Button>
-        </Row>
+        )}
       </div>
     </Page>
   )

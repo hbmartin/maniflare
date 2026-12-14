@@ -1,5 +1,12 @@
-import { ChevronDownIcon, ChevronUpIcon } from '@heroicons/react/solid'
-import { useEvent } from 'client-common/hooks/use-event'
+import {
+  ArrowLeftIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  CogIcon,
+  InboxIcon,
+} from '@heroicons/react/solid'
+import dayjs from 'dayjs'
+import Link from 'next/link'
 import {
   NOTIFICATIONS_PER_PAGE,
   useGroupedNotifications,
@@ -16,13 +23,10 @@ import { PrivateUser, User } from 'common/user'
 import { maybePluralize } from 'common/util/format'
 import { groupBy, sortBy } from 'lodash'
 import { useRouter } from 'next/router'
-import { createParser, useQueryState } from 'nuqs'
-import { Fragment, ReactNode, useEffect, useMemo, useState } from 'react'
-import { Col } from 'web/components/layout/col'
+import { createParser, parseAsString, useQueryState } from 'nuqs'
+import { ReactNode, useState } from 'react'
 import { Page } from 'web/components/layout/page'
-import { PageHeader } from 'web/components/layout/page-header'
-import { Row } from 'web/components/layout/row'
-import { QueryUncontrolledTabs } from 'web/components/layout/tabs'
+import { ControlledTabs } from 'web/components/layout/tabs'
 import { NotificationSettings } from 'web/components/notification-settings'
 import {
   NUM_SUMMARY_LINES,
@@ -34,7 +38,6 @@ import { SEO } from 'web/components/SEO'
 import { ShowMoreLessButton } from 'web/components/widgets/show-more-less-button'
 import { LoadingIndicator } from 'web/components/widgets/loading-indicator'
 import { Pagination } from 'web/components/widgets/pagination'
-import { useIsPageVisible } from 'web/hooks/use-page-visible'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { useIsAuthorized, usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
@@ -52,278 +55,317 @@ const notificationPage = createParser<number>({
 export default function NotificationsPage() {
   const privateUser = usePrivateUser()
   const user = useUser()
-  const [navigateToSection, setNavigateToSection] = useState<string>()
   const router = useRouter()
-  useEffect(() => {
-    if (!router.isReady) return
-    const query = { ...router.query }
-    if (query.section) {
-      setNavigateToSection(query.section as string)
-    }
-  }, [router.query])
-
   return (
-    <Page trackPageView={'notifications page'}>
-      <div className="w-full px-4">
-        <PageHeader>Notifications</PageHeader>
-        <SEO title="Notifications" description="Your notifications" />
+    <Page trackPageView="notifications page" hideFooter>
+      <SEO title="Inbox" description="Updates from your markets and other club members." />
+      <div className="mx-auto w-full max-w-3xl px-4 pb-8">
         {privateUser && user && router.isReady ? (
-          <NotificationsContent user={user} privateUser={privateUser} section={navigateToSection} />
-        ) : null}
+          <NotificationsContent key={user.id} user={user} privateUser={privateUser} />
+        ) : (
+          <LoadingIndicator />
+        )}
       </div>
     </Page>
   )
 }
 
-function NotificationsContent(props: { privateUser: PrivateUser; user: User; section?: string }) {
-  const { privateUser, user, section } = props
+const sections = ['general', 'mentions', 'following']
+const inboxTab = parseAsString
+  .withDefault('general')
+  .withOptions({ history: 'push', scroll: true, clearOnDefault: false })
+
+function NotificationsContent(props: { privateUser: PrivateUser; user: User }) {
+  const { privateUser, user } = props
   const isAuthorized = useIsAuthorized() === true
   const [requestedPage, setPage] = useQueryState('p', notificationPage)
-  const pagination = { requestedPage, setPage }
+  const [tab, setTab] = useQueryState('tab', inboxTab)
+  const [section] = useQueryState('section')
+  const [previousTab, setPreviousTab] = useState('general')
+  const [marking, setMarking] = useState(false)
+  const [status, setStatus] = useState('')
   const {
     groupedNotifications,
     pinnedNotifications,
-    mostRecentNotification,
     groupedNewMarketNotifications,
     groupedMentionNotifications,
     markAllAsSeen,
+    loadFailed,
+    retry,
   } = useGroupedNotifications(
     user,
     (params) => api('get-notifications', params),
     usePersistentLocalState,
     isAuthorized
   )
-  const [unseenNewMarketNotifs, setNewMarketNotifsAsSeen] = useState(
-    groupedNewMarketNotifications?.filter((n) => !n.isSeen).length ?? 0
-  )
+  const settings = tab.toLowerCase() === 'settings'
+  const activeIndex = Math.max(0, sections.indexOf(tab.toLowerCase()))
+  const pagination = { requestedPage, setPage, loadFailed }
+  const hasUnread =
+    groupedNotifications?.some((group) => !group.isSeen) ||
+    pinnedNotifications?.some((n) => !n.isSeen)
 
-  return (
-    <div className="relative h-full w-full">
-      {privateUser && (
-        <QueryUncontrolledTabs
-          trackingName={'notification tabs'}
-          labelClassName={'relative pb-2 pt-1 '}
-          className={'mb-0 sm:mb-2'}
-          onClick={(title) => {
-            if (title === 'Following') setNewMarketNotifsAsSeen(0)
-          }}
-          labelsParentClassName={'gap-3'}
-          tabs={[
-            {
-              title: 'General',
-              content: (
-                <NotificationsList
-                  {...pagination}
-                  privateUser={privateUser}
-                  groupedNotifications={groupedNotifications}
-                  pinnedNotifications={pinnedNotifications}
-                  mostRecentNotification={mostRecentNotification}
-                  markAllAsSeen={markAllAsSeen}
-                />
-              ),
-            },
-            {
-              title: 'Following',
-              inlineTabIcon:
-                unseenNewMarketNotifs > 0 ? (
-                  <div
-                    className={
-                      'text-ink-0 bg-primary-400 ml-2 min-w-[15px] rounded-full px-2 text-xs'
-                    }
-                  >
-                    {unseenNewMarketNotifs}
-                  </div>
-                ) : undefined,
-              content: (
-                <NotificationsList
-                  {...pagination}
-                  groupedNotifications={groupedNewMarketNotifications}
-                  emptyTitle={
-                    "You don't have any new question notifications from followed users, yet. Try following some users to see more."
-                  }
-                  markAllAsSeen={markAllAsSeen}
-                />
-              ),
-            },
-            {
-              title: 'Mentions',
-              content: (
-                <NotificationsList
-                  {...pagination}
-                  groupedNotifications={groupedMentionNotifications}
-                  markAllAsSeen={markAllAsSeen}
-                />
-              ),
-            },
-            {
-              queryString: 'Settings',
-              title: 'Settings',
-              content: (
-                <NotificationSettings navigateToSection={section} privateUser={privateUser} />
-              ),
-            },
-          ]}
-        />
-      )}
-    </div>
-  )
-}
+  const changeTab = (target: string) => {
+    setTab(target)
+    setPage(0)
+    setStatus('')
+  }
+  const markRead = async () => {
+    if (marking || !isAuthorized) return
+    const since = Date.now()
+    setMarking(true)
+    setStatus('')
+    try {
+      await api('markallnotifications')
+      markAllAsSeen(since)
+      setStatus('Marked all as read.')
+    } catch {
+      setStatus('Couldn’t mark notifications as read. Try again.')
+    } finally {
+      setMarking(false)
+    }
+  }
 
-function RenderNotificationGroups(props: {
-  notificationGroups: NotificationGroup[]
-  totalItems: number
-  page: number
-  setPage: (page: number) => void
-}) {
-  const { notificationGroups, page, setPage, totalItems } = props
-
-  const grayLine = <div className="bg-ink-300 mx-2 box-border h-[1.5px]" />
-  const alwaysGroupTypes = ['market_movements']
   return (
     <>
-      {notificationGroups.map((notification) => (
-        <Fragment key={notification.groupedById}>
-          {notification.notifications.length === 1 &&
-          !alwaysGroupTypes.includes(notification.notifications[0].reason) ? (
-            <>
-              <NotificationItem
-                notification={notification.notifications[0]}
-                key={notification.notifications[0].id}
-              />
-              {grayLine}
-            </>
-          ) : (
-            <>
-              <NotificationGroupItem
-                notificationGroup={notification}
-                key={notification.groupedById}
-              />
-              {grayLine}
-            </>
+      <header className="flex flex-wrap items-center justify-between gap-2 pb-2 pt-4 lg:pt-6">
+        <h1 className="text-ink-1000 text-[28px] font-bold leading-tight tracking-tight sm:text-[36px]">
+          {settings ? 'Inbox settings' : 'Inbox'}
+        </h1>
+        <button
+          type="button"
+          className="text-primary-700 hover:bg-primary-50 flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-semibold"
+          onClick={() => {
+            if (!settings) setPreviousTab(sections[activeIndex])
+            changeTab(settings ? previousTab : 'settings')
+          }}
+        >
+          {settings ? <ArrowLeftIcon className="h-5 w-5" /> : <CogIcon className="h-5 w-5" />}
+          {settings ? 'Back to Inbox' : 'Settings'}
+        </button>
+      </header>
+      {settings ? (
+        <NotificationSettings navigateToSection={section ?? undefined} privateUser={privateUser} />
+      ) : (
+        <>
+          {loadFailed && (
+            <div
+              role="alert"
+              className="bg-canvas-50 border-ink-200 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2"
+            >
+              {groupedNotifications?.length || pinnedNotifications?.length
+                ? 'Couldn’t refresh your inbox. These updates may be out of date.'
+                : 'Couldn’t load your inbox.'}
+              <button
+                type="button"
+                onClick={retry}
+                className="text-primary-700 min-h-11 font-semibold"
+              >
+                Try again
+              </button>
+            </div>
           )}
-        </Fragment>
-      ))}
-      {notificationGroups.length > 0 && totalItems > NOTIFICATIONS_PER_PAGE && (
-        <Pagination
-          page={page}
-          pageSize={NOTIFICATIONS_PER_PAGE}
-          totalItems={totalItems}
-          setPage={setPage}
-        />
+          {hasUnread && (
+            <div className="bg-primary-50 text-primary-700 mt-2 flex flex-wrap items-center justify-between gap-x-2 rounded-lg px-3 text-sm">
+              <span className="inline-flex items-center gap-2 py-2 font-semibold">
+                Unread updates
+              </span>
+              <button
+                type="button"
+                disabled={marking}
+                onClick={markRead}
+                className="min-h-11 font-semibold underline underline-offset-2"
+              >
+                {marking ? 'Marking as read…' : 'Mark all read'}
+              </button>
+            </div>
+          )}
+          <p role="status" className="text-ink-700 text-sm">
+            {status}
+          </p>
+          <ControlledTabs
+            trackingName="notification tabs"
+            labelClassName="!mr-0 !text-base !font-semibold aria-[selected=false]:!text-ink-700"
+            labelsParentClassName="gap-3 sm:gap-5"
+            activeIndex={activeIndex}
+            onClick={changeTab}
+            tabs={[
+              {
+                queryString: 'general',
+                title: 'Activity',
+                content: (
+                  <NotificationsList
+                    {...pagination}
+                    groups={groupedNotifications}
+                    pinned={pinnedNotifications}
+                    tab="general"
+                  />
+                ),
+              },
+              {
+                title: 'Mentions',
+                content: (
+                  <NotificationsList
+                    {...pagination}
+                    groups={groupedMentionNotifications}
+                    tab="mentions"
+                  />
+                ),
+              },
+              {
+                title: 'Following',
+                content: (
+                  <NotificationsList
+                    {...pagination}
+                    groups={groupedNewMarketNotifications}
+                    tab="following"
+                  />
+                ),
+              },
+            ]}
+          />
+        </>
       )}
     </>
   )
 }
 
+function PinnedNotifications({ items }: { items: Notification[] }) {
+  const [expanded, setExpanded] = usePersistentLocalState(true, 'pinned-notifications-expanded')
+  const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const dismiss = async () => {
+    setSaving(true)
+    setFailed(false)
+    try {
+      await api('mark-notifications-read', { notificationIds: items.map((n) => n.id) })
+    } catch {
+      setFailed(true)
+    } finally {
+      setSaving(false)
+    }
+  }
+  return (
+    <section className="border-primary-300 mt-4 rounded-xl border">
+      <div className="bg-primary-50 flex flex-wrap items-center justify-between gap-x-2 rounded-xl px-3">
+        <h2>
+          <button
+            type="button"
+            className="text-primary-700 flex min-h-11 items-center gap-1 font-semibold"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? (
+              <ChevronUpIcon className="h-5 w-5" />
+            ) : (
+              <ChevronDownIcon className="h-5 w-5" />
+            )}
+            Needs attention ({items.length})
+          </button>
+        </h2>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={dismiss}
+          className="text-primary-700 min-h-11 text-sm font-semibold"
+        >
+          Dismiss all
+        </button>
+      </div>
+      {failed && (
+        <p role="alert" className="text-scarlet-600 px-3">
+          Couldn’t dismiss these updates. Try again.
+        </p>
+      )}
+      {expanded &&
+        items.map((notification) => (
+          <NotificationItem key={notification.id} notification={notification} />
+        ))}
+    </section>
+  )
+}
+
+const emptyStates = {
+  general: [
+    'No updates yet',
+    'Bets, replies and results will appear here.',
+    '/home',
+    'Browse markets',
+  ],
+  mentions: [
+    'No mentions yet',
+    'When someone tags you with @yourname or comments on your market, you’ll see it here.',
+    '/home',
+    'Browse markets',
+  ],
+  following: [
+    'No new markets yet',
+    'Follow a member to see the markets they create here.',
+    '/browse?t=Users',
+    'Find members',
+  ],
+}
+
 function NotificationsList(props: {
   requestedPage: number
   setPage: (page: number) => void
-  groupedNotifications: NotificationGroup[] | undefined
-  pinnedNotifications?: Notification[]
-  privateUser?: PrivateUser
-  mostRecentNotification?: Notification
-  emptyTitle?: string
-  markAllAsSeen?: () => void
+  groups: NotificationGroup[] | undefined
+  pinned?: Notification[]
+  loadFailed: boolean
+  tab: keyof typeof emptyStates
 }) {
-  const {
-    privateUser,
-    emptyTitle,
-    groupedNotifications,
-    mostRecentNotification,
-    markAllAsSeen,
-    pinnedNotifications,
-    requestedPage,
-    setPage,
-  } = props
-  const lastPage = Math.max(
-    0,
-    Math.ceil((groupedNotifications?.length ?? 0) / NOTIFICATIONS_PER_PAGE) - 1
-  )
+  const { groups, pinned, requestedPage, setPage, tab, loadFailed } = props
+  if (!groups) return loadFailed ? null : <LoadingIndicator />
+  const [title, explanation, href, action] = emptyStates[tab]
+  const lastPage = Math.max(0, Math.ceil(groups.length / NOTIFICATIONS_PER_PAGE) - 1)
   const page = Math.min(requestedPage, lastPage)
-  const user = useUser()
-  const [pinnedExpanded, setPinnedExpanded] = usePersistentLocalState(
-    true,
-    'pinned-notifications-expanded'
+  const start = page * NOTIFICATIONS_PER_PAGE
+  const ordered = [...groups.filter((g) => !g.isSeen), ...groups.filter((g) => g.isSeen)]
+  const grouped = groupBy(ordered.slice(start, start + NOTIFICATIONS_PER_PAGE), (group) =>
+    group.isSeen ? dayjs(group.latestCreatedTime).format('MMMM D, YYYY') : 'Unread'
   )
-
-  // groupedNotifications keeps its identity until the list changes.
-  const paginatedGroupedNotifications = useMemo(() => {
-    const start = page * NOTIFICATIONS_PER_PAGE
-    const end = start + NOTIFICATIONS_PER_PAGE
-    return groupedNotifications?.slice(start, end)
-  }, [groupedNotifications, page])
-
-  const isPageVisible = useIsPageVisible()
-  const markSeen = useEvent(markAllAsSeen)
-  const userId = privateUser?.id
-  const isAuthorized = useIsAuthorized() === true
-
-  useEffect(() => {
-    if (!userId || !isAuthorized || !isPageVisible) return
-    api('markallnotifications').catch((error) =>
-      console.error('Could not mark notifications as seen', error)
-    )
-    markSeen?.()
-  }, [userId, isAuthorized, isPageVisible, mostRecentNotification?.id, markSeen])
-
   return (
-    <Col className="gap-2">
-      {pinnedNotifications && pinnedNotifications.length > 0 && (
-        <Col className="gap-1 rounded-md border-2 border-indigo-500 p-2">
-          <Row
-            className={clsx(
-              'bg-primary-100',
-              'cursor-pointer items-center justify-between px-3 py-2'
-            )}
-            onClick={() => setPinnedExpanded(!pinnedExpanded)}
+    <>
+      {!!pinned?.length && <PinnedNotifications items={pinned} />}
+      {!groups.length && !pinned?.length && !loadFailed && (
+        <div className="mx-auto flex max-w-sm flex-col items-center px-4 py-12 text-center">
+          <InboxIcon className="text-primary-600 mb-3 h-9 w-9" aria-hidden />
+          <h2 className="text-ink-1000 text-xl font-bold">{title}</h2>
+          <p className="text-ink-700 mt-1">{explanation}</p>
+          <Link
+            href={href}
+            className="text-primary-700 mt-2 flex min-h-11 items-center font-semibold hover:underline"
           >
-            <span>
-              {pinnedNotifications.length} {maybePluralize('comment', pinnedNotifications.length)}{' '}
-              that may need your attention
-            </span>
-            <Row className="items-center gap-2">
-              <button
-                className="text-primary-700 hover:text-primary-900 text-sm font-medium"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  api('mark-notifications-read', {
-                    notificationIds: pinnedNotifications.map((n) => n.id),
-                  })
-                }}
-              >
-                Clear all
-              </button>
-              {pinnedExpanded ? (
-                <ChevronUpIcon className="h-5 w-5" />
-              ) : (
-                <ChevronDownIcon className="h-5 w-5" />
-              )}
-            </Row>
-          </Row>
-          {pinnedExpanded &&
-            pinnedNotifications.map((notification) => (
-              <NotificationItem key={notification.id} notification={notification} />
-            ))}
-        </Col>
+            {action}
+          </Link>
+        </div>
       )}
-
-      {groupedNotifications === undefined && user && <LoadingIndicator />}
-      {groupedNotifications &&
-        groupedNotifications.length === 0 &&
-        (!pinnedNotifications || pinnedNotifications.length === 0) && (
-          <div className="text-ink-500 mt-4 text-center">
-            {emptyTitle ? emptyTitle : `You don't have any notifications yet.`}
-          </div>
-        )}
-      {paginatedGroupedNotifications && paginatedGroupedNotifications.length > 0 && (
-        <RenderNotificationGroups
-          notificationGroups={paginatedGroupedNotifications}
-          totalItems={groupedNotifications?.length ?? 0}
+      {Object.entries(grouped).map(([heading, items]) => (
+        <section key={heading} className="mt-5">
+          <h2 className="text-ink-700 mb-2 font-semibold">{heading}</h2>
+          <ul className="bg-canvas-0 border-ink-200 divide-ink-200 divide-y rounded-xl border">
+            {items.map((group) => (
+              <li key={group.groupedById} className="isolate break-words [overflow-wrap:anywhere]">
+                {group.notifications.length === 1 &&
+                group.notifications[0].reason !== 'market_movements' ? (
+                  <NotificationItem notification={group.notifications[0]} />
+                ) : (
+                  <NotificationGroupItem notificationGroup={group} />
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {groups.length > NOTIFICATIONS_PER_PAGE && (
+        <Pagination
           page={page}
+          pageSize={NOTIFICATIONS_PER_PAGE}
+          totalItems={groups.length}
           setPage={setPage}
         />
       )}
-    </Col>
+    </>
   )
 }
 
@@ -333,7 +375,7 @@ function NotificationGroupItem(props: {
 }) {
   const { notificationGroup } = props
   const { notifications } = notificationGroup
-  const [groupHighlighted] = useState(notifications.some((n) => !n.isSeen))
+  const groupHighlighted = !notificationGroup.isSeen
   const { sourceTitle, sourceContractTitle } = notifications[0]
   const incomeTypesToSum = ['bonus', 'tip', 'tip_and_like']
   const uniques = Object.keys(groupBy(notifications, (n) => n.sourceUserUsername)).length
@@ -365,7 +407,7 @@ function NotificationGroupItem(props: {
         <ParentNotificationHeader highlighted={groupHighlighted}>
           {notifications.some((n) => n.reason === 'contract_from_followed_user') ? (
             <>
-              {notifications.length} new questions from {notifications[0].sourceUserName}
+              {notifications.length} new markets from {notifications[0].sourceUserName}
             </>
           ) : questNotifs ? (
             <>
@@ -378,12 +420,12 @@ function NotificationGroupItem(props: {
             </>
           ) : sourceTitle || sourceContractTitle ? (
             <>
-              {uniques} {maybePluralize('user', uniques)} on{' '}
+              {uniques} {maybePluralize('member', uniques)} on{' '}
               <QuestionOrGroupLink notification={notifications[0]} truncatedLength={'xl'} />
             </>
           ) : (
             <>
-              Other activity from {uniques} {maybePluralize('user', uniques)}
+              Other activity from {uniques} {maybePluralize('member', uniques)}
             </>
           )}
         </ParentNotificationHeader>

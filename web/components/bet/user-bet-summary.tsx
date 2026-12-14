@@ -10,7 +10,6 @@ import {
   isMultiCpmm,
 } from 'common/contract'
 import { ContractMetric, getMaxSharesOutcome } from 'common/contract-metric'
-import { TRADE_TERM } from 'common/envs/constants'
 import { noFees } from 'common/fees'
 import { User } from 'common/user'
 import { formatPercent } from 'common/util/format'
@@ -30,7 +29,7 @@ import { Col } from '../layout/col'
 import { Row } from '../layout/row'
 import { NoLabel, YesLabel } from '../outcome-label'
 import { ProfitBadge } from '../profit-badge'
-import { InfoTooltip } from '../widgets/info-tooltip'
+import { InfoTip } from '../widgets/info-tip'
 import { ModActionBadge } from '../moderation/mod-action'
 import { MoneyDisplay } from './money-display'
 import { SellSharesModal } from './sell-row'
@@ -114,11 +113,10 @@ function PositionSummary(props: BetsSummaryProps) {
                 <Col>
                   <div className="text-ink-500 whitespace-nowrap text-sm">
                     Value
-                    <InfoTooltip
-                      text={`How much ${
-                        areYourBets ? 'your' : 'their'
-                      } position in the question is worth right now according to the current stock price.`}
-                    />
+                    <InfoTip title="Stock value" className="-my-1">
+                      What these shares are worth at the current stock price. Selling can move the
+                      price.
+                    </InfoTip>
                   </div>
                   <div className="whitespace-nowrap">
                     <MoneyDisplay amount={expectation} />
@@ -129,15 +127,11 @@ function PositionSummary(props: BetsSummaryProps) {
               <Col>
                 <div className="text-ink-500 whitespace-nowrap text-sm">
                   Payout{' '}
-                  <InfoTooltip
-                    text={
-                      <>
-                        {areYourBets ? "You'll get " : "They'll get "}
-                        <MoneyDisplay amount={Math.abs(position)} /> if this question resolves{' '}
-                        {exampleOutcome} (and <MoneyDisplay amount={0} /> otherwise).
-                      </>
-                    }
-                  />
+                  <InfoTip title="Payout" className="-my-1">
+                    {areYourBets ? 'You’ll get ' : 'They’ll get '}
+                    <MoneyDisplay amount={Math.abs(position)} /> if the result is {exampleOutcome}{' '}
+                    and <MoneyDisplay amount={0} /> for the opposite result.
+                  </InfoTip>
                 </div>
                 <div className="whitespace-nowrap">
                   {position > 1e-7 ? (
@@ -157,11 +151,10 @@ function PositionSummary(props: BetsSummaryProps) {
               <Col className="hidden sm:inline">
                 <div className="text-ink-500 whitespace-nowrap text-sm">
                   Expected value{' '}
-                  <InfoTooltip
-                    text={`How much ${
-                      areYourBets ? 'your' : 'their'
-                    } position in the question is worth right now according to the current probability.`}
-                  />
+                  <InfoTip title="Expected value" className="-my-1">
+                    An estimate based on today’s odds. For example, 10 Yes shares at a 70% chance
+                    are worth about Ṁ7. Selling can change the price.
+                  </InfoTip>
                 </div>
                 <div className="whitespace-nowrap">
                   <MoneyDisplay amount={payout} />
@@ -175,7 +168,10 @@ function PositionSummary(props: BetsSummaryProps) {
           <Col>
             <div className="text-ink-500 whitespace-nowrap text-sm">
               Spent{' '}
-              <InfoTooltip text="Cost basis. Cash originally invested in this question, using average cost accounting." />
+              <InfoTip title="Spent" className="-my-1">
+                This is the average price paid for each share multiplied by the number of shares
+                still held.
+              </InfoTip>
             </div>
             <div className="whitespace-nowrap">
               <MoneyDisplay amount={invested} />
@@ -185,11 +181,10 @@ function PositionSummary(props: BetsSummaryProps) {
           <Col>
             <div className="text-ink-500 whitespace-nowrap text-sm">
               Profit{' '}
-              <InfoTooltip
-                text={`How much ${
-                  areYourBets ? "you've" : "they've"
-                } made or lost on this question across all ${TRADE_TERM}s (includes both realized & unrealized profits).`}
-              />
+              <InfoTip title="Profit" className="-my-1">
+                This includes gains and losses from past sales and the estimated value of shares
+                still held. The total can change until the market settles.
+              </InfoTip>
             </div>
             <div className="whitespace-nowrap">
               <MoneyDisplay amount={profit} />
@@ -202,11 +197,10 @@ function PositionSummary(props: BetsSummaryProps) {
           <Col className="hidden sm:inline">
             <div className="text-ink-500 whitespace-nowrap text-sm">
               Expected value{' '}
-              <InfoTooltip
-                text={`How much ${
-                  areYourBets ? 'your' : 'their'
-                } position in the question is worth right now according to the current probability.`}
-              />
+              <InfoTip title="Expected value" className="-my-1">
+                An estimate based on today’s odds. For example, 10 Yes shares at a 70% chance are
+                worth about Ṁ7. Selling can change the price.
+              </InfoTip>
             </div>
             <div className="whitespace-nowrap">
               <MoneyDisplay amount={expectation} />

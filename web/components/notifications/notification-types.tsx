@@ -68,7 +68,8 @@ export function NotificationItem(props: { notification: Notification; isChildOfG
   const { notification, isChildOfGroup } = props
   const { sourceType, reason, sourceUpdateType } = notification
 
-  const [highlighted, setHighlighted] = useState(!notification.isSeen)
+  const [selected, setHighlighted] = useState(true)
+  const highlighted = selected && !notification.isSeen
   if (reason === 'unique_bettors_on_your_contract' && sourceType === 'bonus') {
     return (
       <UniqueBettorBonusIncomeNotification
@@ -1031,9 +1032,11 @@ function CommentNotification(props: {
   const comment = sourceText
 
   const handleDismiss = async () => {
-    await api('mark-notification-read', {
-      notificationId: notification.id,
-    })
+    try {
+      await api('mark-notification-read', { notificationId: notification.id })
+    } catch {
+      toast.error('Couldn’t dismiss this update. Try again.')
+    }
   }
 
   const isPinned = markedAsRead === false

@@ -1,7 +1,6 @@
 import { CreateableOutcomeType } from 'common/contract'
 import dayjs from 'dayjs'
 import { Col } from 'web/components/layout/col'
-import { InfoTooltip } from 'web/components/widgets/info-tooltip'
 import { Row } from 'web/components/layout/row'
 import { ChoicesToggleGroup } from 'web/components/widgets/choices-toggle-group'
 import clsx from 'clsx'
@@ -54,16 +53,6 @@ export const CloseTimeSection = (props: {
   }
   return (
     <Col className="items-start">
-      <label className="mb-1 gap-2 px-1 py-2">
-        <span>{outcomeType == 'POLL' ? 'Poll' : 'Question'} closes in </span>
-        <InfoTooltip
-          text={
-            outcomeType == 'POLL'
-              ? 'Voting on this poll will be halted and resolve to the most voted option'
-              : `Trading will be halted at this time, you will then be able to resolve the market or extend the close date.`
-          }
-        />
-      </label>
       {props.inheritedCloseTimePending && (
         <p className="text-ink-500 mb-2 text-sm" role="status">
           Loading the linked market's deadline. You can choose your own date instead.
@@ -91,44 +80,52 @@ export const CloseTimeSection = (props: {
               setCloseHoursMinutes(initTime)
             }
           }}
+          ariaLabel="Close date presets"
           choicesMap={closeDateMap}
           disabled={submitState === 'LOADING'}
-          className={clsx(
-            'col-span-4 sm:col-span-2',
-            outcomeType == 'POLL' ? 'text-xs sm:text-sm' : ''
-          )}
+          className={clsx('flex-wrap !gap-1', outcomeType == 'POLL' ? 'text-xs sm:text-sm' : '')}
         />
       </Row>
       {!neverCloses && (
-        <Col className="mt-4 gap-2">
-          <Row className="flex-wrap items-center gap-2">
-            <Input
-              type={'date'}
-              className="dark:date-range-input-white"
-              onClick={(e) => e.stopPropagation()}
-              onChange={(e) => {
-                setCloseDate(e.target.value)
-                if (!closeHoursMinutes) {
-                  setCloseHoursMinutes(initTime)
-                }
-              }}
-              min={dayjs().format('YYYY-MM-DD')}
-              max="9999-12-31"
-              disabled={submitState === 'LOADING'}
-              value={closeDate}
-            />
-            <Input
-              type={'time'}
-              className="dark:date-range-input-white"
-              onClick={(e) => e.stopPropagation()}
-              onChange={(e) => setCloseHoursMinutes(e.target.value)}
-              min={'00:00'}
-              disabled={submitState === 'LOADING'}
-              value={closeHoursMinutes}
-            />
+        <Col className="mt-4 w-full gap-2">
+          <Row className="flex-wrap items-center gap-3">
+            <label htmlFor="close-date" className="text-ink-900 flex-1 font-medium">
+              Date
+              <Input
+                id="close-date"
+                step={1}
+                type="date"
+                className="dark:date-range-input-white mt-1 w-full min-w-36 !text-base"
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => {
+                  setCloseDate(e.target.value)
+                  if (!closeHoursMinutes) {
+                    setCloseHoursMinutes(initTime)
+                  }
+                }}
+                min={dayjs().format('YYYY-MM-DD')}
+                max="9999-12-31"
+                disabled={submitState === 'LOADING'}
+                value={closeDate ?? ''}
+              />
+            </label>
+            <label htmlFor="close-time" className="text-ink-900 flex-1 font-medium">
+              Time
+              <Input
+                id="close-time"
+                step={60}
+                type="time"
+                className="dark:date-range-input-white mt-1 w-full min-w-36 !text-base"
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => setCloseHoursMinutes(e.target.value)}
+                min={'00:00'}
+                disabled={submitState === 'LOADING'}
+                value={closeHoursMinutes ?? initTime}
+              />
+            </label>
           </Row>
           {timezone && (
-            <span className="text-ink-500 px-1 text-xs">
+            <span className="text-ink-700 text-sm">
               Times are shown in your local timezone ({timezone}).
             </span>
           )}

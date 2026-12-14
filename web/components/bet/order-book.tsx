@@ -39,7 +39,7 @@ import { BinaryOutcomeLabel, OutcomeLabel, PseudoNumericOutcomeLabel } from '../
 import { SizedContainer } from '../sized-container'
 import { UserHovercard } from '../user/user-hovercard'
 import { Avatar } from '../widgets/avatar'
-import { InfoTooltip } from '../widgets/info-tooltip'
+import { InfoTip } from '../widgets/info-tip'
 import { Table } from '../widgets/table'
 import { Tooltip } from '../widgets/tooltip'
 import { UserLink } from '../widgets/user-link'
@@ -414,10 +414,11 @@ export function OrderBookPanel(props: {
       <div className="border-ink-200 border-b px-5 py-4">
         <Row className="items-center gap-2">
           <h2 className="text-lg font-semibold">Order Book</h2>
-          <InfoTooltip
-            text="Active limit orders from traders waiting to buy at specific prices"
-            className="text-ink-400"
-          />
+          <InfoTip title="Order book">
+            These are offers to trade at particular prices. They wait for a match, so the amounts
+            shown haven’t been traded yet. You can find and cancel your own offers in My bets under
+            Orders.
+          </InfoTip>
         </Row>
         {showTitle && isCPMMMulti && answer && (
           <p className="text-ink-600 mt-1 text-sm">{answer.text}</p>

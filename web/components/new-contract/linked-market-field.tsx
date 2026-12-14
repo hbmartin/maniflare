@@ -136,10 +136,10 @@ export function LinkedMarketField(props: {
         <button
           type="button"
           onClick={() => setPicking(true)}
-          className="text-ink-500 hover:text-primary-700 border-ink-200 hover:border-primary-300 flex w-fit items-center gap-1.5 rounded-md border border-dashed px-2.5 py-1.5 text-xs font-medium"
+          className="text-primary-700 hover:text-primary-900 flex min-h-11 w-fit items-center gap-1.5 font-semibold"
         >
-          <LinkIcon className="h-3.5 w-3.5" />
-          Link to the market this is about
+          <LinkIcon className="h-4 w-4" />
+          Link a related market
         </button>
       )}
       <Modal open={picking} setOpen={setPicking} size="lg">

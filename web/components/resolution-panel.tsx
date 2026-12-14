@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { YesNoCancelSelector } from './bet/yes-no-selector'
 import { Spacer } from './layout/spacer'
 import { ResolveConfirmationButton } from './buttons/confirmation-button'
+import { celebrate } from 'web/lib/celebrate'
 import { APIError, api } from 'web/lib/api/api'
 import { getProbability } from 'common/calculate'
 import { BinaryContract, Contract, resolution } from 'common/contract'
@@ -59,6 +60,7 @@ export function ResolutionPanel(props: {
         contractId: contract.id,
         probabilityInt: prob,
       })
+      if (outcome !== 'CANCEL') celebrate('resolution')
       onClose()
     } catch (e) {
       if (e instanceof APIError) {

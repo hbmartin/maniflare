@@ -37,18 +37,19 @@ export const UserWatchedContractsButton = memo(function UserLikedContractsButton
     [queryInput]
   )
 
-  const refreshCount = useCallback(async () => {
-    const result = await api('get-watched-markets', {
-      userId: user.id,
-      limit: 0,
-      offset: 0,
-    })
-    setWatchedContractsCount(result.totalCount)
-  }, [user.id])
-
   useEffect(() => {
-    refreshCount()
-  }, [refreshCount])
+    let active = true
+    api('get-watched-markets', { userId: user.id, limit: 0, offset: 0 })
+      .then((result) => {
+        if (active) setWatchedContractsCount(result.totalCount)
+      })
+      .catch(() => {
+        if (active) setWatchedContractsCount(undefined)
+      })
+    return () => {
+      active = false
+    }
+  }, [user.id])
 
   return (
     <>
@@ -56,14 +57,15 @@ export const UserWatchedContractsButton = memo(function UserLikedContractsButton
         onClick={withTracking(() => setIsOpen(true), 'click user watched markets button')}
         className={className}
       >
-        <span className="font-semibold">{watchedContractsCount ?? ''}</span> Watched Markets
+        <span className="font-semibold">{watchedContractsCount ?? ''}</span> Followed markets
       </TextButton>
       <Modal open={isOpen} setOpen={setIsOpen} size="lg" className={SCROLLABLE_MODAL_CLASS}>
         <Col className="bg-canvas-0 w-full rounded p-6">
           <Row className={'mb-4 ml-2 items-center justify-between gap-4 '}>
-            <span className={'whitespace-nowrap text-xl'}>Watched Markets</span>
+            <span className={'text-xl'}>Followed markets</span>
             <Input
-              placeholder="Search questions"
+              aria-label="Search followed markets"
+              placeholder="Search markets"
               className={' w-full'}
               value={queryInput}
               onChange={(e) => setQueryInput(e.target.value)}

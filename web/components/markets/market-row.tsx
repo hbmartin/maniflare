@@ -126,8 +126,11 @@ function TopChoices({ market }: { market: MultiContract }) {
           <span className="text-ink-800 truncate">{text}</span>
           <span aria-hidden className="bg-ink-100 h-1.5 overflow-hidden rounded-full">
             <span
-              className={clsx('block h-full rounded-full', index ? 'bg-sky-500' : 'bg-primary-500')}
-              style={{ width: chance * 100 + '%' }}
+              className={clsx(
+                'market-bar block h-full rounded-full',
+                index ? 'bg-sky-500' : 'bg-primary-500'
+              )}
+              style={{ transform: 'scaleX(' + chance + ')' }}
             />
           </span>
           <span className="text-ink-900 text-right font-semibold tabular-nums">
@@ -148,7 +151,7 @@ function MarketValue({ market }: { market: Contract }) {
     const change = Math.round(100 * clampChange(probability, market.probChanges?.day ?? 0))
     return (
       <div className="flex w-[64px] shrink-0 flex-col items-center sm:w-[76px]">
-        <div className="text-primary-700 relative grid h-[62px] w-[62px] place-items-center text-[19px] font-bold tracking-tight tabular-nums sm:h-[68px] sm:w-[68px] sm:text-[21px]">
+        <div className="market-chance text-primary-700 relative grid h-[62px] w-[62px] place-items-center text-[19px] font-bold tracking-tight tabular-nums sm:h-[68px] sm:w-[68px] sm:text-[21px]">
           <svg
             className="absolute inset-0 h-full w-full -rotate-90"
             viewBox="0 0 64 64"

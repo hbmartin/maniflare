@@ -1,3 +1,5 @@
+import { InfoTip } from 'web/components/widgets/info-tip'
+import { celebrate } from 'web/lib/celebrate'
 import { useUnfilledBetsAndBalanceByUserId } from 'client-common/hooks/use-bets'
 import clsx from 'clsx'
 
@@ -142,6 +144,7 @@ export function SellPanel(props: {
         })
         setIsSubmitting(false)
         setWasSubmitted(true)
+        celebrate('sell')
         setAmount(undefined)
         if (onSellSuccess) onSellSuccess()
       })
@@ -291,7 +294,14 @@ export function SellPanel(props: {
         <div className="border-ink-200 my-2 border-t" />
 
         <Row className="items-center justify-between">
-          <span className="text-ink-900 font-medium">Payout</span>
+          <span className="text-ink-900 font-medium">
+            Payout
+            <InfoTip title="Selling shares">
+              Selling gives up the future payout on these shares. This estimate shows what returns
+              to your balance now, after fees and any loan repayment. Profit also takes into account
+              what you paid.
+            </InfoTip>
+          </span>
           <span className="text-ink-900 text-lg font-semibold tabular-nums">
             <MoneyDisplay amount={netProceeds} />
           </span>

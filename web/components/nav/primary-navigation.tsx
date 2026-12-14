@@ -19,7 +19,7 @@ type Destination = {
 }
 
 const markets = { name: 'Markets', icon: 'home', href: '/home', trackingName: 'Browse' } as const
-const myBets = { name: 'My bets', icon: 'portfolio', href: '/me?tab=trades' } as const
+const myBets = { name: 'My bets', icon: 'portfolio', href: '/me/bets' } as const
 const create = {
   name: 'Create',
   icon: 'plus-circled',

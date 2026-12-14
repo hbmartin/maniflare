@@ -1,4 +1,6 @@
 import { SelectorIcon } from '@heroicons/react/solid'
+import { InfoTip } from 'web/components/widgets/info-tip'
+import { celebrate } from 'web/lib/celebrate'
 import { useEvent } from 'client-common/hooks/use-event'
 import { getLimitBetReturns, MultiBetProps } from 'client-common/lib/bet'
 import clsx from 'clsx'
@@ -11,7 +13,7 @@ import { showsSideProbability, versusSide, versusSideProb } from 'common/versus'
 import { TRADE_TERM } from 'common/envs/constants'
 import { CandidateBet } from 'common/new-bet'
 import { getPseudoProbability } from 'common/pseudo-numeric'
-import { formatOutcomeLabel, formatPercent } from 'common/util/format'
+import { formatMoney, formatOutcomeLabel, formatPercent } from 'common/util/format'
 import { removeUndefinedProps } from 'common/util/object'
 import { MINUTE_MS } from 'common/util/time'
 import { EXPIRATION_OPTIONS } from 'web/components/bet/order-expiration-options'
@@ -281,10 +283,15 @@ export default function LimitOrderPanel(props: {
           silent: expiresMillisAfter && expiresMillisAfter <= 1000,
         } as APIParams<'bet'>)
       )
-      console.log(`placed ${TRADE_TERM}. Result:`, bet)
-      if (expiresMillisAfter === 1) {
-        toast.success('Order will expire immediately after placement')
-      }
+      const remaining = Math.max(0, amount - bet.amount)
+      const immediate = expiresMillisAfter === 1
+      if (bet.amount > 0 || !immediate) celebrate('order')
+      toast.success(
+        `Filled ${formatMoney(bet.amount)} of ${formatMoney(amount)}.` +
+          (remaining > 0.01
+            ? ` ${formatMoney(remaining)} ${immediate ? 'expires immediately.' : 'placed as an open order.'}`
+            : '')
+      )
       const fullBet: Bet = {
         ...(bet as CandidateBet<LimitBet>),
         id: bet.betId,
@@ -376,9 +383,16 @@ export default function LimitOrderPanel(props: {
         />
       </Col>
       <Col className={clsx('relative w-full gap-1', compact ? 'mt-2' : 'mt-6')}>
-        <label htmlFor={limitProbInputId} className="text-ink-600">
-          {isPseudoNumeric ? 'Value' : `Probability (%)`}
-        </label>
+        <div>
+          <label htmlFor={limitProbInputId} className="text-ink-600">
+            {isPseudoNumeric ? 'Value' : `Probability (%)`}
+          </label>
+          <InfoTip title="Limit orders">
+            Pick the price you’re willing to trade at. Your order fills only at that price or
+            better. An immediate fill is the part you could buy now. Any unfilled amount can expire
+            without buying shares.
+          </InfoTip>
+        </div>
         <Row>
           <div className="font-sm md:font-lg relative w-full">
             <Input

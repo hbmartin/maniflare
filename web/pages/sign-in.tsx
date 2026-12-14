@@ -349,6 +349,10 @@ export default function SignInPage(props: SignInPageProps) {
       ) : !codeSent ? (
         <form onSubmit={sendCode}>
           <Col className="gap-4">
+            <p className="text-ink-700 text-sm">
+              Predict with friends using play money. Enter the email address where you received your
+              club invitation.
+            </p>
             <SignInEmailInput value={email} onChange={setEmail} />
             <SignInSubmitButton loading={busy} disabled={!email}>
               Email me a code

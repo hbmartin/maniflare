@@ -70,7 +70,7 @@ export const TimeRangePicker = (props: {
       )}
       toggleClassName={clsx(
         'py-1 !px-1',
-        props.availableOnly && 'min-h-9 min-w-9 justify-center',
+        props.availableOnly && 'min-h-11 min-w-11 justify-center motion-reduce:transition-none',
         toggleClassName
       )}
     />

@@ -1828,11 +1828,12 @@ export const API = (_apiTypeCheck = {
       comments: CommentWithTotalReplies[]
       newContracts: Contract[]
       relatedContracts: Contract[]
+      hasMore: boolean
     },
     props: z
       .object({
-        limit: z.coerce.number().default(10),
-        offset: z.coerce.number().default(0),
+        limit: z.coerce.number().int().nonnegative().default(10),
+        offset: z.coerce.number().int().nonnegative().default(0),
         blockedUserIds: z.array(z.string()).optional(),
         blockedGroupSlugs: z.array(z.string()).optional(),
         blockedContractIds: z.array(z.string()).optional(),
@@ -1938,6 +1939,19 @@ export const API = (_apiTypeCheck = {
           // progress, so it must be a type create-market accepts.
           outcomeType: z.enum(CREATEABLE_OUTCOME_TYPES),
           answers: z.array(z.string()).optional(),
+          liquidityTier: z.number().optional(),
+          shouldAnswersSumToOne: z.boolean().optional(),
+          addAnswersMode: z.enum(['DISABLED', 'ONLY_CREATOR', 'ANYONE']).optional(),
+          answerProbs: z.array(z.number()).optional(),
+          probability: z.number().optional(),
+          min: z.number().optional(),
+          max: z.number().optional(),
+          minString: z.string().optional(),
+          maxString: z.string().optional(),
+          unit: z.string().optional(),
+          includeSeeResults: z.boolean().optional(),
+          pollType: z.enum(['single', 'multi-select', 'ranked-choice']).optional(),
+          maxSelections: z.number().optional(),
           closeDate: z.string().optional(),
           closeHoursMinutes: z.string().optional(),
           neverCloses: z.boolean().optional(),
@@ -2583,7 +2597,7 @@ export const API = (_apiTypeCheck = {
   'get-manalink': {
     method: 'GET',
     visibility: 'undocumented',
-    returns: {} as ManalinkInfo & { numClaims: number },
+    returns: {} as ManalinkInfo & { numClaims: number; claimedByMe: boolean },
     props: z.object({ slug: z.string() }).strict(),
   },
   'get-my-manalinks': {

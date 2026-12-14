@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { toast } from 'react-hot-toast'
 
 import { MAX_DESCRIPTION_LENGTH, Contract } from 'common/contract'
+import { InfoTip } from 'web/components/widgets/info-tip'
 import { TextEditor, useTextEditor } from 'web/components/widgets/editor'
 import { useAdminOrMod } from 'web/hooks/use-admin'
 import { useUser } from 'web/hooks/use-user'
@@ -29,9 +30,17 @@ export function ContractDescription({ contract }: { contract: Contract }) {
   return (
     <section className="border-primary-300 bg-primary-50 text-ink-800 rounded-r-xl border-l-[3px] px-4 py-3 [&_p]:my-0">
       <Row className="mb-1 items-center justify-between gap-2">
-        <h2 className="text-primary-800 font-semibold">
-          {hasCriteria ? 'How this resolves' : 'Description'}
-        </h2>
+        <Row className="min-w-0 items-center gap-1">
+          <h2 className="text-primary-800 font-semibold">
+            {hasCriteria ? 'How this resolves' : 'Description'}
+          </h2>
+          {hasCriteria && (
+            <InfoTip title="Resolution">
+              Closing stops new bets. Resolution is when the outcome is decided and shares pay out.
+              Check the rules here to see what counts as a win.
+            </InfoTip>
+          )}
+        </Row>
         {canEdit && !editing && (
           <Button
             color={isCreator ? 'gray-white' : 'purple-outline'}

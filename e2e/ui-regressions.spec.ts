@@ -55,6 +55,14 @@ test('onboards and edits profiles with only a username', async ({ page }) => {
   await page.getByRole('button', { name: /@ui_username_only$/ }).click()
   await expect(editUsername).toHaveValue(username)
   await expect(displayNameField).toHaveCount(0)
+  const avatar = page.getByLabel('Custom avatar URL')
+  await expect(avatar).toHaveValue('')
+  await avatar.fill('not a URL')
+  expect(await avatar.evaluate((input: HTMLInputElement) => input.checkValidity())).toBe(false)
+  await avatar.clear()
+  await page.getByLabel('Bio', { exact: true }).fill('A short bio')
+  await page.getByRole('button', { name: 'Update User', exact: true }).click()
+  await expect(page.getByText('User updated successfully!')).toBeVisible()
 })
 
 test('keeps Live and Leaderboards in sync with the topic URL', async ({ page }) => {
@@ -207,7 +215,7 @@ test('preserves sibling parameters and history for profile and notification cont
   await expect(lastItem).toBeVisible()
   await page.goForward()
   await expect(firstItem).toBeVisible()
-  await page.getByRole('tab', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
   await expect(page).toHaveURL(
     (url) =>
       url.searchParams.get('tab') === 'settings' &&
@@ -409,15 +417,17 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
 
     const tradesAnimation = await watchNavigationAnimation(myBets)
     await myBets.tap()
-    await expect(mobile).toHaveURL('/' + username + '?tab=trades')
+    await expect(mobile).toHaveURL('/me/bets')
     await expect(myBets).toHaveAttribute('aria-current', 'page')
-    await expect(mobile.getByRole('tab', { name: 'Trades' })).toHaveAttribute(
-      'aria-selected',
-      'true'
+    await expect(mobile.getByRole('heading', { name: 'My bets', exact: true })).toBeVisible()
+    await expect(
+      mobile.getByRole('heading', { name: 'Your first bet will appear here' })
+    ).toBeVisible()
+    await expect(mobile.getByRole('link', { name: 'Browse open markets' })).toHaveAttribute(
+      'href',
+      '/home'
     )
-    await expect
-      .poll(() => tradesAnimation.evaluate((motion) => motion.endedOn))
-      .toBe('/' + username)
+    await expect.poll(() => tradesAnimation.evaluate((motion) => motion.endedOn)).toBe('/me/bets')
 
     await inbox.tap()
     await expect(mobile).toHaveURL(/\/notifications$/)
@@ -1054,7 +1064,7 @@ test('keeps Home balance live and reconciles the narrow net-worth display', asyn
   })
   const netWorth = summary.getByRole('button', { name: /Net worth/i })
   await expect(summary.getByText('Bronze', { exact: true })).toBeVisible()
-  await expect(summary.getByText('Predictle', { exact: true })).toBeVisible()
+  await expect(summary.getByText('Predictle', { exact: true })).toHaveCount(0)
   await expect(netWorth).toContainText('964.5')
   await expect(netWorth).toContainText('+3')
   await expect
@@ -1108,7 +1118,7 @@ test('keeps Home balance live and reconciles the narrow net-worth display', asyn
   await expect(chip).toContainText(after)
 })
 
-test('aligns Notifications and Invitations page headers', async ({ page }) => {
+test('aligns Inbox and Invitations page headers', async ({ page }) => {
   await signIn(page, 'headers')
   await join(page, 'headers')
   for (const [width, padding] of [
@@ -1118,7 +1128,7 @@ test('aligns Notifications and Invitations page headers', async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/notifications')
     const notifications = page.getByRole('heading', {
-      name: 'Notifications',
+      name: 'Inbox',
       exact: true,
     })
     await expect(notifications.locator('..')).toHaveCSS('padding-top', padding)
@@ -1136,7 +1146,7 @@ test('aligns Notifications and Invitations page headers', async ({ page }) => {
 test('handles an in-flight notification rejection during sign-out', async ({ page }) => {
   await signIn(page, 'sign-out')
   await join(page, 'sign-out')
-  const notifications = (url: URL) => url.pathname === '/api/get-notifications'
+  const notifications = (url: URL) => url.pathname === '/api/get-unseen-notifications'
   const signOut = (url: URL) => url.pathname === '/api/auth/sign-out'
   const sendNotificationResponse = latch()
   const finishSignOut = latch()
@@ -1144,7 +1154,10 @@ test('handles an in-flight notification rejection during sign-out', async ({ pag
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => {
-    if (message.type() === 'error' && message.text().includes('Failed to load notifications')) {
+    if (
+      message.type() === 'error' &&
+      /Failed to load (unseen )?notifications/.test(message.text())
+    ) {
       errors.push(message.text())
     }
   })

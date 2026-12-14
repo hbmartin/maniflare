@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { MultiSort } from 'common/answer'
 import { MultiContract, SORTS } from 'common/contract'
 import { getAnswerCostFromLiquidity } from 'common/tier'
+import { InfoTip } from 'web/components/widgets/info-tip'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { FaSearch } from 'react-icons/fa'
 import toast from 'react-hot-toast'
@@ -119,11 +120,18 @@ export function SearchCreateAnswerPanel(props: {
     <Col className={clsx(className)}>
       <Row className="w-full flex-wrap items-center gap-1 py-1 sm:gap-2">
         {isChoice && (
-          <h2
-            className={clsx('text-ink-700 text-sm font-semibold', showSearch ? 'w-full' : 'flex-1')}
-          >
-            {contract.shouldAnswersSumToOne ? 'One answer wins' : 'Each answer resolves separately'}
-          </h2>
+          <Row className={clsx('items-center gap-1', showSearch ? 'w-full' : 'flex-1')}>
+            <h2 className="text-ink-700 text-sm font-semibold">
+              {contract.shouldAnswersSumToOne
+                ? 'One answer wins'
+                : 'Each answer resolves separately'}
+            </h2>
+            <InfoTip title="Multiple-choice markets">
+              {contract.shouldAnswersSumToOne
+                ? 'The chances add up to 100%, apart from rounding. Bet Yes if you expect that answer to win. Bet No if you expect another answer to win.'
+                : 'Each answer has its own Yes or No outcome. Several can win at once, so the chances need not add up to 100%.'}
+            </InfoTip>
+          </Row>
         )}
         {showSearch && (
           <div className="relative min-w-0 flex-1">

@@ -1,5 +1,6 @@
 import { ArrowRightIcon, CheckIcon, StarIcon } from '@heroicons/react/solid'
 import clsx from 'clsx'
+import { celebrate } from 'web/lib/celebrate'
 import { PollContract, PollType, PollVoterVisibility, contractPath } from 'common/contract'
 import { PollOption } from 'common/poll-option'
 import { maybePluralize } from 'common/util/format'
@@ -102,6 +103,7 @@ export function PollPanel(props: {
           rankedVoteIds: rankedIds,
         })
       }
+      celebrate('vote')
       setHasVoted(true)
       setUserVotedIds(pollType === 'ranked-choice' ? rankedIds : selectedIds)
     } catch (e: any) {
@@ -121,6 +123,7 @@ export function PollPanel(props: {
     setError(null)
     try {
       await castPollVote({ contractId: contract.id, voteId })
+      celebrate('vote')
       setHasVoted(true)
     } catch (e: any) {
       setError(e?.message ?? 'Failed to cast vote')

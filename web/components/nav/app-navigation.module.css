@@ -50,20 +50,16 @@
   @media (min-width: 1024px) {
     .frame {
       display: grid;
-      width: 100%;
-      max-width: 1440px;
+      grid-template-columns: 224px minmax(0, 1fr);
+      max-width: 1064px;
       margin-inline: auto;
-      grid-template-columns: repeat(12, minmax(0, 1fr));
     }
 
     .frame > .desktopSidebar {
-      display: block;
+      display: flex;
       position: sticky;
       top: 0;
-      z-index: 10;
       align-self: start;
-      grid-column: 1 / span 2;
-      grid-row: 1;
     }
   }
 }

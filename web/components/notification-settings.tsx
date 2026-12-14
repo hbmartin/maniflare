@@ -6,7 +6,6 @@ import {
   ChevronUpIcon,
   CurrencyDollarIcon,
   ExclamationIcon,
-  InformationCircleIcon,
   LightBulbIcon,
   TrendingUpIcon,
   UserAddIcon,
@@ -23,7 +22,7 @@ import {
 } from 'common/user-notification-preferences'
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
-import { FollowMarketModal } from 'web/components/contract/follow-market-modal'
+import { InfoTip } from 'web/components/widgets/info-tip'
 import { Col } from 'web/components/layout/col'
 import { Row } from 'web/components/layout/row'
 import { SwitchSetting } from 'web/components/switch-setting'
@@ -73,12 +72,12 @@ type NotificationSectionData = {
 }
 
 const answers: NotificationSectionData = {
-  label: 'New Answers',
+  label: 'New answers',
   subscriptionTypes: ['all_answers_on_watched_markets'],
 }
 
 const comments: NotificationSectionData = {
-  label: 'New Comments',
+  label: 'New comments',
   subscriptionTypes: [
     // TODO: combine these two
     'all_replies_to_my_comments_on_watched_markets',
@@ -89,7 +88,7 @@ const comments: NotificationSectionData = {
 }
 
 const updates: NotificationSectionData = {
-  label: 'Updates & Resolutions',
+  label: 'Updates and results',
   subscriptionTypes: [
     'resolutions_on_watched_markets',
     'resolutions_on_watched_markets_with_shares_in',
@@ -100,7 +99,7 @@ const updates: NotificationSectionData = {
   ],
 }
 const yourMarkets: NotificationSectionData = {
-  label: 'Questions You Created',
+  label: 'Markets you created',
   subscriptionTypes: [
     // 'your_contract_closed',
     'all_comments_on_my_markets',
@@ -128,7 +127,7 @@ const otherBalances: NotificationSectionData = {
   subscriptionTypes: ['loan_income', 'limit_order_fills', 'liquidity_returned'],
 }
 const userInteractions: NotificationSectionData = {
-  label: 'Users',
+  label: 'Members',
   subscriptionTypes: [
     'tagged_user',
     'tagged_all_traders',
@@ -159,30 +158,28 @@ export function NotificationSettings(props: {
 }) {
   const { navigateToSection } = props
   const user = useUser()
-  const [showWatchModal, setShowWatchModal] = useState(false)
 
   return (
     <SectionRoutingContext.Provider value={navigateToSection}>
-      <Col className={'gap-6 p-2'}>
-        <Row className={'text-ink-700 gap-2 text-xl'}>
-          {user ? <UserWatchedContractsButton user={user} /> : <span>Watched Markets</span>}
-          <InformationCircleIcon
-            className="text-ink-500 -mb-1 h-5 w-5 cursor-pointer"
-            onClick={() => setShowWatchModal(true)}
-          />
+      <Col className="gap-2 py-2">
+        <p className="text-ink-700 mb-2">
+          Choose what appears in your inbox and what reaches you by email.
+        </p>
+        <Row className="text-ink-900 mt-3 items-center gap-1 text-lg font-semibold">
+          {user ? <UserWatchedContractsButton user={user} /> : <span>Followed markets</span>}
+          <InfoTip title="Followed markets">
+            Follow a market to hear about activity there. Choose the kinds of updates you want
+            below.
+          </InfoTip>
         </Row>
         <NotificationSection icon={<ChatIcon className={'h-6 w-6'} />} data={comments} />
         <NotificationSection icon={<LightBulbIcon className={'h-6 w-6'} />} data={answers} />
         <NotificationSection icon={<TrendingUpIcon className={'h-6 w-6'} />} data={updates} />
         <NotificationSection icon={<UserIcon className={'h-6 w-6'} />} data={yourMarkets} />
-        <Row className={'text-ink-700 gap-2 text-xl'}>
-          <span>Balance Changes</span>
-        </Row>
+        <h2 className="text-ink-900 mt-3 text-lg font-semibold">Balance changes</h2>
         <NotificationSection icon={<CurrencyDollarIcon className={'h-6 w-6'} />} data={bonuses} />
         <NotificationSection icon={<CashIcon className={'h-6 w-6'} />} data={otherBalances} />
-        <Row className={'text-ink-700 gap-2 text-xl'}>
-          <span>General</span>
-        </Row>
+        <h2 className="text-ink-900 mt-3 text-lg font-semibold">Community</h2>
         <NotificationSection icon={<TrophyIcon className={'h-6 w-6'} />} data={leagues} />
         <NotificationSection icon={<UserIcon className={'h-6 w-6'} />} data={userInteractions} />
         <NotificationSection
@@ -190,7 +187,6 @@ export function NotificationSettings(props: {
           data={invitations(user?.role === 'admin')}
         />
         <NotificationSection icon={<ExclamationIcon className={'h-6 w-6'} />} data={optOutAll} />
-        <FollowMarketModal open={showWatchModal} setOpen={setShowWatchModal} />
       </Col>
     </SectionRoutingContext.Provider>
   )
@@ -208,6 +204,7 @@ function NotificationSettingLine(props: {
   const [inAppEnabled, setInAppEnabled] = useState(previousInAppValue)
   const [emailEnabled, setEmailEnabled] = useState(previousEmailValue)
   const [error, setError] = useState<string>('')
+  const [pending, setPending] = useState(false)
 
   useEffect(() => {
     setInAppEnabled(previousInAppValue)
@@ -230,9 +227,12 @@ function NotificationSettingLine(props: {
         </Row>
         <Row className={'gap-4'}>
           <SwitchSetting
+            context={description}
+            pending={pending}
             checked={inAppEnabled}
             onChange={(newVal) =>
               attemptToChangeSetting({
+                setPending,
                 setting: 'browser',
                 newValue: newVal,
                 subscriptionTypeKey: subscriptionTypeKey,
@@ -248,9 +248,12 @@ function NotificationSettingLine(props: {
           />
           {emailsEnabled.includes(subscriptionTypeKey) && (
             <SwitchSetting
+              context={description}
+              pending={pending}
               checked={emailEnabled}
               onChange={(newVal) =>
                 attemptToChangeSetting({
+                  setPending,
                   setting: 'email',
                   newValue: newVal,
                   subscriptionTypeKey: subscriptionTypeKey,
@@ -266,7 +269,11 @@ function NotificationSettingLine(props: {
             />
           )}
         </Row>
-        {error && <span className={'text-error'}>{error}</span>}
+        {error && (
+          <span role="alert" className="text-scarlet-600">
+            {error}
+          </span>
+        )}
       </Col>
     </Row>
   )
@@ -279,7 +286,7 @@ const NotificationSection = (props: { icon: ReactNode; data: NotificationSection
   const navigateToSection = useContext(SectionRoutingContext)
 
   const expand =
-    navigateToSection && subscriptionTypes.includes(navigateToSection as notification_preference)
+    !!navigateToSection && subscriptionTypes.includes(navigateToSection as notification_preference)
 
   // Not sure how to prevent re-render (and collapse of an open section)
   // due to a private user settings change. Just going to persist expanded state here
@@ -294,21 +301,23 @@ const NotificationSection = (props: { icon: ReactNode; data: NotificationSection
   }, [expand, setExpanded])
 
   return (
-    <Col className={clsx('ml-2 gap-2')}>
-      <Row
-        className={'text-ink-600 mt-1 cursor-pointer items-center gap-2'}
+    <Col className="bg-canvas-0 border-ink-200 rounded-xl border">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        className="text-ink-900 hover:bg-canvas-50 flex min-h-12 items-center gap-3 rounded-xl px-3 text-left font-semibold"
         onClick={() => setExpanded(!expanded)}
       >
         {icon}
-        <span>{label}</span>
+        <span className="flex-1">{label}</span>
 
         {expanded ? (
           <ChevronUpIcon className="text-ink-500 h-5 w-5 text-xs">Hide</ChevronUpIcon>
         ) : (
           <ChevronDownIcon className="text-ink-500 h-5 w-5 text-xs">Show</ChevronDownIcon>
         )}
-      </Row>
-      <Col className={clsx(expanded ? 'block' : 'hidden', 'gap-2 p-2')}>
+      </button>
+      <Col className={clsx(!expanded && 'hidden', 'divide-ink-200 divide-y px-2 pb-2')}>
         {subscriptionTypes.map((subType) => (
           <NotificationSettingLine
             key={subType}
@@ -361,6 +370,7 @@ const attemptToChangeSetting = (props: {
   emailEnabled: boolean
   inAppEnabled: boolean
   setError: (error: string) => void
+  setPending: (pending: boolean) => void
   setEnabled?: (setting: boolean) => void
 }) => {
   const {
@@ -385,41 +395,38 @@ const attemptToChangeSetting = (props: {
     return
   }
 
+  setError('')
+  props.setPending(true)
   changeSetting({
     setting: setting,
     newValue: newValue,
     subscriptionTypeKey: subscriptionTypeKey,
     setEnabled: setEnabled,
-  })
+    setError,
+  }).finally(() => props.setPending(false))
 }
 
-export const changeSetting = (props: {
+export const changeSetting = async (props: {
+  setError?: (error: string) => void
   setting: 'browser' | 'email'
   newValue: boolean
   subscriptionTypeKey: notification_preference
   setEnabled?: (setting: boolean) => void
 }) => {
   const { setting, newValue, subscriptionTypeKey, setEnabled } = props
-  const loading = 'Changing Notifications Settings'
-  const success = 'Changed Notification Settings!'
-  toast
-    .promise(
-      api('update-notif-settings', {
-        type: subscriptionTypeKey,
-        medium: setting,
-        enabled: newValue,
-      }),
-      {
-        success,
-        loading,
-        error: 'Error changing notification settings. Try again?',
-      }
-    )
-    .then(() => {
-      if (setEnabled) {
-        setEnabled(newValue)
-      }
+  try {
+    await api('update-notif-settings', {
+      type: subscriptionTypeKey,
+      medium: setting,
+      enabled: newValue,
     })
+    setEnabled?.(newValue)
+    toast.success('Inbox settings saved')
+  } catch {
+    const message = 'Couldn’t save this change. Try again.'
+    if (props.setError) props.setError(message)
+    else toast.error(message)
+  }
 }
 
 export const getUsersSavedPreference = (key: notification_preference, privateUser: PrivateUser) => {

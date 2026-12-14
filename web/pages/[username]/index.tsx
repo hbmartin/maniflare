@@ -2,8 +2,10 @@ import {
   CashIcon,
   ChatAlt2Icon,
   ChevronDownIcon,
+  ChevronRightIcon,
   PresentationChartLineIcon,
   ScaleIcon,
+  UserCircleIcon,
   ViewListIcon,
 } from '@heroicons/react/outline'
 import clsx from 'clsx'
@@ -312,11 +314,11 @@ function UserProfile(props: {
           </Col>
         )}
 
-        <Col className="mx-4">
+        <Col className="mx-4 mt-3">
           <QueryUncontrolledTabs
             trackingName={'profile tabs'}
-            labelsParentClassName={'gap-0 sm:gap-4'}
-            labelClassName={'pb-2 pt-2'}
+            labelsParentClassName="flex-wrap gap-1 !overflow-visible"
+            labelClassName="!mr-0 min-h-11 flex-auto items-center justify-center rounded-lg !px-2 !py-2 !font-semibold text-ink-600 hover:bg-canvas-50 aria-selected:bg-primary-50 aria-selected:text-primary-700 motion-safe:transition-colors"
             saveTabInLocalStorageKey={isCurrentUser ? `profile-tabs-${user.id}` : undefined}
             tabs={buildArray(
               isCurrentUser && {
@@ -325,6 +327,7 @@ function UserProfile(props: {
                 stackedTabIcon: <PresentationChartLineIcon className="h-5" />,
                 content: (
                   <>
+                    <MyBetsLink />
                     <DailyStats className="mt-4 px-3 lg:px-0" user={currentUser} showBalance />
                     <PortfolioSummary className="mt-4" user={user} />
                   </>
@@ -336,6 +339,7 @@ function UserProfile(props: {
                 stackedTabIcon: <ManaCircleIcon className="h-5 w-5" />,
                 content: (
                   <>
+                    {isCurrentUser && <MyBetsLink />}
                     <Spacer h={2} />
                     {!isCurrentUser && (
                       <>
@@ -421,6 +425,7 @@ function UserProfile(props: {
               },
               isCurrentUser && {
                 title: 'Account',
+                stackedTabIcon: <UserCircleIcon className="h-5" />,
                 content: <ProfileAccount />,
               }
             )}
@@ -428,6 +433,19 @@ function UserProfile(props: {
         </Col>
       </Col>
     </Page>
+  )
+}
+
+function MyBetsLink() {
+  return (
+    <Link
+      href="/me/bets"
+      prefetch={false}
+      className="bg-primary-50 text-primary-700 hover:bg-primary-100 mt-4 flex min-h-12 items-center justify-between gap-2 rounded-xl px-4 font-bold motion-safe:transition-colors"
+    >
+      View my bets
+      <ChevronRightIcon aria-hidden="true" className="h-5 w-5" />
+    </Link>
   )
 }
 

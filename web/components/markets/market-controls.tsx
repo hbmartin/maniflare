@@ -2,6 +2,7 @@ import { AdjustmentsIcon, SearchIcon, XIcon } from '@heroicons/react/outline'
 import clsx from 'clsx'
 import { useRef, useState } from 'react'
 
+import { InfoTip } from 'web/components/widgets/info-tip'
 import { liquidityTiers } from 'common/tier'
 import { formatMoney } from 'common/util/format'
 import {
@@ -73,9 +74,18 @@ export function MarketControls({ title, params, update, reset }: Controls & { ti
   return (
     <div className="bg-canvas-0 px-4 pt-1 sm:px-0 lg:pt-8">
       <div className="flex flex-wrap items-center gap-3 pb-2 sm:gap-5 sm:pb-3">
-        <h1 className="text-ink-1000 text-[28px] font-bold leading-tight tracking-tight sm:text-[36px]">
-          {title}
-        </h1>
+        <div className="flex items-center gap-1">
+          <h1 className="text-ink-1000 text-[28px] font-bold leading-tight tracking-tight sm:text-[36px]">
+            {title}
+          </h1>
+          {!directory && (
+            <InfoTip title="Reading the odds">
+              A 70% chance means you’d expect Yes about 7 times out of 10 in similar situations.
+              Bets can move that estimate. A rise from 70% to 75% is 5 percentage points. For
+              questions with several answers, the bars show the two leaders.
+            </InfoTip>
+          )}
+        </div>
         {directory && (
           <button
             className="text-primary-700 ml-auto min-h-11 font-semibold sm:order-last"
@@ -247,6 +257,7 @@ function Filters({ params, update, reset, close: onClose }: Controls & { close: 
           />
           <Select
             label="Minimum liquidity"
+            hint="Liquidity is the mana available for trading. With more liquidity, the same bet usually moves the odds less. Volume measures how much people have already traded."
             options={[
               { value: '', label: 'Any amount' },
               ...liquidityTiers.map((n) => ({ value: String(n), label: formatMoney(n) })),
@@ -302,19 +313,29 @@ function Filters({ params, update, reset, close: onClose }: Controls & { close: 
 
 function Select<T extends string>({
   label,
+  hint,
   value,
   options,
   change,
 }: {
   label: string
+  hint?: string
   value: T
   options: readonly { value: string; label: string }[]
   change: (value: T) => void
 }) {
   return (
-    <label className="flex min-w-0 flex-col gap-1 font-semibold">
-      {label}
+    <div className="flex min-w-0 flex-col gap-1 font-semibold">
+      <div>
+        {label}
+        {hint && (
+          <InfoTip title={label} className="-my-1">
+            {hint}
+          </InfoTip>
+        )}
+      </div>
       <select
+        aria-label={label}
         className="border-ink-200 bg-canvas-50 h-11 w-full rounded-lg border pl-3 text-base font-normal"
         value={value}
         onChange={(e) => change(e.target.value as T)}
@@ -326,6 +347,6 @@ function Select<T extends string>({
           </option>
         ))}
       </select>
-    </label>
+    </div>
   )
 }

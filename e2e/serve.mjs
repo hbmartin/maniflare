@@ -46,6 +46,7 @@ const vars = {
     'ui-query-navigation@e2e.test',
     'ui-home@e2e.test',
     'ui-nav@e2e.test',
+    'ui-learning@e2e.test',
     'ui-discovery@e2e.test',
     'ui-discovery-author@e2e.test',
     'ui-no-has@e2e.test',

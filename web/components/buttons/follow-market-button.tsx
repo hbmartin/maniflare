@@ -5,6 +5,7 @@ import toast from 'react-hot-toast'
 import { Button } from 'web/components/buttons/button'
 import { FollowMarketModal } from 'web/components/contract/follow-market-modal'
 import { Contract } from 'common/contract'
+import { celebrate } from 'web/lib/celebrate'
 import { track } from 'web/lib/service/analytics'
 import { api } from 'web/lib/api/api'
 import { BookmarkIcon as FilledBookmarkIcon } from '@heroicons/react/solid'
@@ -60,6 +61,7 @@ export const FollowMarketButton = (props: {
     try {
       await (following ? unfollowMarket : followMarket)(contract.id, contract.slug)
       setFollowing(!following)
+      if (!following) celebrate('follow')
       if (!following && !user.hasSeenContractFollowModal) {
         setOpen(true)
         await api('me/update', { hasSeenContractFollowModal: true })
@@ -77,7 +79,7 @@ export const FollowMarketButton = (props: {
       <Button
         size="xs"
         color={following ? 'indigo-white' : 'gray-outline'}
-        className="min-h-10 min-w-24 gap-1 sm:min-w-28"
+        className="min-h-11 min-w-24 gap-1 sm:min-w-28 motion-safe:transition-transform motion-safe:enabled:hover:-translate-y-0.5 motion-safe:enabled:active:scale-[.98]"
         aria-label={
           failed ? 'Retry follow status' : following ? 'Unfollow market' : 'Follow market'
         }
