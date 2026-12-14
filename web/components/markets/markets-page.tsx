@@ -12,6 +12,7 @@ import { DowntimeBanner } from 'web/components/nav/banner'
 import { MobileClubHeader } from 'web/components/nav/mobile-club-header'
 import { useBrowseSearchQueryState } from 'web/components/search/search-query-state'
 import { useSearchResults } from 'web/components/search/use-search-results'
+import { useFollowedRefresh } from './use-followed-refresh'
 import { LiveRegion } from 'web/components/widgets/live-region'
 import { LoadMoreUntilNotVisible } from 'web/components/widgets/visibility-observer'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
@@ -62,6 +63,8 @@ function Markets({ memberId }: { memberId: string }) {
     shouldLoadMore,
     loadMoreContracts,
     refreshRevision,
+    visible,
+    refreshBrowseResults,
   } = useSearchResults({
     persistPrefix: prefix,
     memberId,
@@ -85,6 +88,14 @@ function Markets({ memberId }: { memberId: string }) {
         }
       }
     },
+  })
+  useFollowedRefresh({
+    persistPrefix: prefix,
+    memberId,
+    view: following ? 'following' : !directory && params.tf === 'followed' ? 'followed' : undefined,
+    visible,
+    ready,
+    refresh: refreshBrowseResults,
   })
   // The page code is shared by all markets. Start loading it alongside
   // the search request. Strict proxy prefetch keeps member data on demand.

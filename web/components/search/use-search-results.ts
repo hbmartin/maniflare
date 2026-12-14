@@ -101,11 +101,9 @@ export function useSearchResults(props: {
     return true
   })
   // Enqueue the live refresh before checking pending work on visibility.
-  useBrowseRefresh(
-    !!props.enableLiveRefresh && isReady && (live || !!following || searchParams.tf === 'followed'),
-    visible,
-    refreshBrowseResults
-  )
+  // Only New refreshes on a timer and on new markets. Following and Followed
+  // topics restart when what they list changes (useFollowedRefresh).
+  useBrowseRefresh(!!props.enableLiveRefresh && isReady && live, visible, refreshBrowseResults)
 
   const querySearchResults = useEvent(
     async (kind: RequestKind, withUsersAndTopics = kind === 'search') => {
