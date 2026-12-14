@@ -53,11 +53,16 @@ export type UnseenNotification = Pick<
 
 export const UNSEEN_NOTIFICATION_BADGE_LIMIT = 30
 
+// Unseen notices with these reasons group by day alone, others by day and
+// market. get-unseen-notifications groups the same way in SQL.
+export const DAY_ONLY_GROUP_REASONS: readonly NotificationReason[] = [
+  'contract_from_followed_user',
+  'market_movements',
+]
+
 export function unseenNotificationGroupKey(notification: UnseenNotification, day: string) {
   const { reason, sourceContractId, sourceTitle } = notification
-  return reason === 'contract_from_followed_user' || reason === 'market_movements'
-    ? day
-    : day + sourceContractId + sourceTitle
+  return DAY_ONLY_GROUP_REASONS.includes(reason) ? day : day + sourceContractId + sourceTitle
 }
 
 export type NotificationReason = notification_reason_types | notification_preference
