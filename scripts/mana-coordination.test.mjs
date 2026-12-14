@@ -469,8 +469,10 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
       traceCall(node, traceCallback)
     } else {
       parts.set(node, 'deferred')
+      // Whoever receives this callback calls it, whether or not the object it
+      // came from has a `result`.
       const name = memberAccess(node)
-      if (continuationNames.has(name)) traceResult(node.expression, name)
+      if (continuationNames.has(name)) traceResult(node.expression, name, false)
     }
   }
 
@@ -615,7 +617,24 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
     )
   }
 
+  // Objects only an endpoint receives, returned without a `result`: the
+  // endpoint never calls their `continue`.
   const bare = new Set()
+  // Whether only an endpoint can call `fn`: an inline handler in a handler map,
+  // one of its methods, or an inline callback a wrapper there takes. Other code
+  // can call any other function and read its `continue`, so a named handler
+  // gets no exemption, even when nothing else uses it.
+  function endpointOnly(fn) {
+    if (!fn) return false
+    if (ts.isMethodDeclaration(fn)) return maps.has(fn.parent)
+    if (!isInlineCallback(fn)) return false
+    let value = outerExpression(fn)
+    const call = value.parent
+    if (ts.isCallExpression(call) && wrapsCallback(call.expression) && call.arguments[1] === value)
+      value = outerExpression(call)
+    const entry = value.parent
+    return ts.isPropertyAssignment(entry) && entry.initializer === value && maps.has(entry.parent)
+  }
   const results = new Map()
   // The members and assigned values the trace classified.
   const reached = new Set()
@@ -630,7 +649,9 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
       )
     })
 
-  function traceResult(expression, name, requireResult = name === 'continue') {
+  // `requireResult`: the value reaches an endpoint, which calls `continue` only
+  // when the object it returns has a `result`.
+  function traceResult(expression, name, requireResult) {
     const node = ts.skipOuterExpressions(expression)
     const keys = results.get(node) ?? new Set()
     const key = requireResult ? 'endpoint result' : name
@@ -652,7 +673,12 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
     } else if (ts.isObjectLiteralExpression(node)) {
       if (requireResult && !mayHaveResult(node)) {
         const property = enclosingProperty(node)
-        if (property && returnedProperties(property.parent)?.has(memberName(property.name)))
+        const container = property?.parent
+        if (
+          container &&
+          endpointOnly(ts.findAncestor(container, ts.isFunctionLike)) &&
+          returnedProperties(container)?.has(memberName(property.name))
+        )
           bare.add(node)
         return
       }
@@ -702,8 +728,6 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
     }
   }
 
-  // Objects a handler returns as they are, without a `result`: the endpoint
-  // never calls their `continue`.
   for (const map of maps) {
     for (const property of map.properties) {
       const handler = ts.isMethodDeclaration(property)
@@ -712,10 +736,13 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
           ? property.name
           : property.initializer
       if (!handler) continue
-      traceReturns(callable(handler), (value) => {
+      const fn = callable(handler)
+      const onlyEndpoint = endpointOnly(fn)
+      traceReturns(fn, (value) => {
         const object = ts.skipOuterExpressions(value)
-        if (ts.isObjectLiteralExpression(object) && !mayHaveResult(object)) bare.add(object)
-        traceResult(value, 'continue')
+        if (onlyEndpoint && ts.isObjectLiteralExpression(object) && !mayHaveResult(object))
+          bare.add(object)
+        traceResult(value, 'continue', true)
       })
     }
   }
@@ -849,9 +876,16 @@ function analyzeCoordination(files = {}) {
       visit(source)
     }
 
+    // Whether the function that `node` runs in passes its result on to a
+    // traced result: it's the owner the walk follows, or a traced function
+    // that only its one consumer can call. Tracing a method shows that one
+    // caller waits for it, not that every caller does (a timer, say).
     function hasTracedFunction(node, owner) {
       const frame = ts.findAncestor(node, ts.isFunctionLike)
-      if (!frame || frame === owner || tracedFunctions.has(frame)) return true
+      if (!frame || frame === owner) return true
+      const anonymous =
+        isInlineCallback(frame) || (ts.isMethodDeclaration(frame) && maps.has(frame.parent))
+      if (anonymous && tracedFunctions.has(frame)) return true
       if (!owner?.initializer) return false
       const initializer = ts.skipOuterExpressions(owner.initializer)
       if (initializer === frame) return true
@@ -910,7 +944,11 @@ function analyzeCoordination(files = {}) {
             result.unaudited.push(`${where(node)} uses ${current.name} while registering a handler`)
           else {
             const needsLock = preparesContinuation || continuation === 'eager'
-            if (needsLock && !waitsForCall(node, checker))
+            // A call returned from a callback is waited for only if the
+            // callback's own caller waits for it: `setTimeout(() => prepare())`.
+            if (needsLock && !hasTracedFunction(node, owner))
+              result.unaudited.push(`${where(node)} uses ${current.name} in an untraced callback`)
+            else if (needsLock && !waitsForCall(node, checker))
               result.unaudited.push(`${where(node)} does not wait for ${current.name}`)
             else if (route) addRoute(route, needsLock)
             else if (owner) walk(symbolOf(owner), needsLock)
@@ -1254,6 +1292,77 @@ export const resultFlowHandlers = {
     return replies.ok
   },
 }
+async function prepareForTimer() {
+  return { result: {}, continue: notification(await runTxn(tx, data)) } // prepared for a timer
+}
+const bareReplies = () => {
+  const replies = { ok: { continue: async () => runTxn(tx, data) } } // bare container callback
+  return replies.ok
+}
+const reusedBare = async () => ({
+  continue: async () => runTxn(tx, data), // forwarded from a reused bare handler
+})
+const destructuredBare = async () => ({
+  continue: async () => runTxn(tx, data), // destructured from a reused bare handler
+})
+const namedBare = async () => ({
+  continue: async () => runTxn(tx, data), // named bare handler
+})
+export const callbackFlowHandlers = {
+  'market/:contractId/resolve': () => prepareForTimer(),
+  'cancel-bounty': async () => {
+    setTimeout(() => prepareForTimer(), 0) // timer
+    const reply = bareReplies()
+    afterCommand(reply.continue)
+    return { result: {} }
+  },
+  'multi-bet': () => {
+    const helpers = {
+      async build() {
+        return { result: {}, continue: notification(await runTxn(tx, data)) } // traced method
+      },
+    }
+    setTimeout(() => helpers.build(), 0)
+    return helpers.build()
+  },
+  'super-ban-user': reusedBare,
+  managram: async () => {
+    const reply = await reusedBare()
+    return { result: {}, continue: reply.continue }
+  },
+  'admin-grant-mana': destructuredBare,
+  'repay-loan': async () => {
+    const { continue: later } = await destructuredBare()
+    afterCommand(later)
+    return { result: {} }
+  },
+  unresolve: namedBare,
+  'delete-market': async () => {
+    let out: Reply = { result: {} }
+    await db.tx(async () => {
+      out = { result: {}, continue: async () => runTxn(tx, data) } // assigned in a callback
+    })
+    return out
+  },
+  'claim-free-loan': () => {
+    let box = { ok: { result: {}, continue: async (): Promise<unknown> => {} } }
+    box = { ok: { result: {}, continue: async () => runTxn(tx, data) } } // reassigned container
+    return box.ok
+  },
+  claimmanalink: () => {
+    let out: Reply | undefined
+    out ??= { result: {}, continue: async () => runTxn(tx, data) } // logical assignment
+    return out
+  },
+  'cast-poll-vote': (p: { steps: { done: boolean }[] }) => {
+    let out: Reply = { result: {} }
+    for (const step of p.steps) {
+      if (step.done) return out
+      out = { result: {}, continue: async () => runTxn(tx, data) } // assigned later in a loop
+    }
+    return { result: {} }
+  },
+}
 `
 
 let actual
@@ -1334,12 +1443,13 @@ it('reports uncoordinated writes, direct, aliased, inline or through a helper', 
 })
 
 it('checks returned callbacks and distinguishes eager work from deferred work', () => {
-  const diagnostic = (label, message) => {
+  const where = (label) => {
     const line =
       continuationFixture.split('\n').findIndex((line) => line.endsWith('// ' + label)) + 1
     expect(line).toBeGreaterThan(0)
-    return `${continuationFixturePath}:${line} runTxn ${message}`
+    return `${continuationFixturePath}:${line}`
   }
+  const diagnostic = (label, message) => `${where(label)} runTxn ${message}`
   const expected = [
     ...[
       'computed key',
@@ -1368,9 +1478,25 @@ it('checks returned callbacks and distinguishes eager work from deferred work', 
       'computed result',
       'inherited result',
       'inside deferred callback',
+      'assigned in a callback',
+      'reassigned container',
+      'logical assignment',
+      'assigned later in a loop',
+      // An object without a `result` is exempt only when nothing but an
+      // endpoint receives it. Anything else may call its `continue`.
+      'bare container callback',
+      'forwarded from a reused bare handler',
+      'destructured from a reused bare handler',
+      // A named handler could be called elsewhere, so it gets no exemption.
+      'named bare handler',
     ].map((label) => diagnostic(label, 'runs after commit')),
     diagnostic('unawaited preparation', 'is not awaited while preparing a continuation'),
     diagnostic('scheduled preparation', 'is called in an untraced callback'),
+    // A traced method may have callers that don't wait for it.
+    diagnostic('traced method', 'is called in an untraced callback'),
+    // A caller of a function that prepares a continuation, in a callback its
+    // own caller doesn't wait for.
+    `${where('prepared for a timer')} runTxn: ${where('timer')} uses prepareForTimer in an untraced callback`,
     diagnostic('eager in uncoordinated route', 'is reachable from me, which is not coordinated'),
     diagnostic(
       'eager in conditional route',
