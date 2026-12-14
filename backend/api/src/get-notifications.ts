@@ -100,10 +100,11 @@ export const getNotifications: APIHandler<'get-notifications'> = async (props, a
 
 // The User's unseen notices since `seenAfter`, a range of the partial index
 // user_notifications_unseen_created.
+const unseenCreatedTime = "data ->> 'createdTime'"
 const unseenSince = `
   from user_notifications
   where user_id = $(userId) and coalesce(data ->> 'isSeen', 0) = 0
-    and data ->> 'createdTime' > $(seenAfter)
+    and ${unseenCreatedTime} > $(seenAfter)
 `
 // The newest unseen notices, for tabs still running the client that counted
 // them itself.
@@ -132,15 +133,24 @@ async function countUnseenGroups(
   timeZone: string
 ) {
   const scope = { userId, seenAfter }
-  // The day expression covers the times from the oldest unseen notice on.
-  const oldest = await pg.oneOrNone<{ created_time: number }>(
-    `select data ->> 'createdTime' as created_time ${unseenSince}
-     order by created_time asc limit 1`,
-    scope
-  )
-  if (!oldest) return 0
-  const segments = offsetSegments(supportedTimeZone(timeZone), oldest.created_time, Date.now())
-  const day = localDaySql(`data ->> 'createdTime'`, segments)
+  const zone = supportedTimeZone(timeZone)
+  let bounds: { oldest: number; newest: number } | undefined
+  let segments = [{ start: seenAfter, offset: 0 }]
+  if (zone !== 'UTC') {
+    // Two index seeks in one round trip establish the range whose offsets
+    // the count needs. A refresh can pick up notices outside that range.
+    const boundary = (order: 'asc' | 'desc') =>
+      `(select ${unseenCreatedTime} ${unseenSince} order by ${unseenCreatedTime} ${order} limit 1)`
+    const { oldest, newest } = await pg.one<{ oldest: number | null; newest: number | null }>(
+      `select ${boundary('asc')} as oldest, ${boundary('desc')} as newest`,
+      scope
+    )
+    if (oldest === null || newest === null) return 0
+    bounds = { oldest, newest }
+    segments = offsetSegments(zone, oldest, newest)
+  }
+  const day = localDaySql(unseenCreatedTime, segments)
+  const range = bounds ? `and ${unseenCreatedTime} between $(oldest) and $(newest)` : ''
   const groups = await pg.manyOrNone(
     `select distinct ${day.sql} as day,
        coalesce(data ->> 'reason' in ($(dayOnly:list)), 0) as is_day_only,
@@ -148,10 +158,11 @@ async function countUnseenGroups(
          else data ->> 'sourceContractId' end as contract_id,
        case when data ->> 'reason' in ($(dayOnly:list)) then null
          else data ->> 'sourceTitle' end as title
-     ${unseenSince}
+     ${unseenSince} ${range}
      limit $(limit)`,
     {
       ...scope,
+      ...bounds,
       ...day.params,
       dayOnly: DAY_ONLY_GROUP_REASONS,
       limit: UNSEEN_NOTIFICATION_BADGE_LIMIT + 1,

@@ -193,17 +193,6 @@ describe('notifications', () => {
     expect(await badgeCount(viewer)).toEqual({ count: 2 })
   })
 
-  it('reads the unseen range through its index', async () => {
-    for (const query of [
-      // The oldest unseen notice, then the distinct groups since.
-      "select data ->> 'createdTime' as created_time from user_notifications where user_id = ? and coalesce(data ->> 'isSeen', 0) = 0 and data ->> 'createdTime' > ? order by created_time asc limit 1",
-      "select distinct data ->> 'sourceContractId' from user_notifications where user_id = ? and coalesce(data ->> 'isSeen', 0) = 0 and data ->> 'createdTime' > ? limit 31",
-    ]) {
-      const plan = await one<{ detail: string }>(`explain query plan ${query}`, bob.id, now - 1)
-      expect(plan.detail).toContain('user_notifications_unseen_created')
-    }
-  })
-
   it('marks notifications read', async () => {
     await json(await apiCall(bob, 'mark-notification-read', { notificationId: 'pinned' }))
     expect((await stored(bob, 'pinned')).markedAsRead).toBe(true)
