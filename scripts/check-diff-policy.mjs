@@ -499,9 +499,17 @@ function alteredTests(source, file, lexicalComparison) {
     const name = literalName(
       scope.name ?? (ts.isVariableDeclaration(parent) ? parent.name : undefined)
     )
+    // A helper suite's callback, as in describeSqlite('title', () => {}), is
+    // named by its call's title, so one added ahead of it doesn't renumber it.
+    const title =
+      !owner && ts.isCallExpression(parent) && parent.arguments.length
+        ? literalName(ts.skipOuterExpressions(parent.arguments[0]))
+        : undefined
     const entry = {
-      key: JSON.stringify([scope.kind, name, owner?.scope]),
-      fingerprint: owner && (() => JSON.stringify([scope.kind, expressionText(scope)])),
+      key: JSON.stringify([scope.kind, name, owner?.scope, title]),
+      fingerprint:
+        (owner || title !== undefined) &&
+        (() => JSON.stringify([scope.kind, expressionText(scope)])),
       children: [],
     }
     lexicalScope(scope.parent).children.push(entry)
