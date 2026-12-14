@@ -84,8 +84,9 @@ test('onboards and edits profiles with only a username', async ({ page }) => {
   await page.goto('/onboarding')
   await expect(onboardingUsername).toBeVisible()
   await expect(displayNameField).toHaveCount(0)
-  await expect(page.getByRole('navigation', { name: 'Sidebar' })).toHaveCount(0)
-  await expect(page.getByRole('navigation', { name: 'Bottom navigation' })).toHaveCount(0)
+  await expect(
+    page.locator('nav[aria-label="Sidebar"], nav[aria-label="Bottom navigation"]')
+  ).toHaveCount(0)
   await onboardingUsername.fill(username)
   await page.getByRole('button', { name: 'Join' }).click()
   await expect(page).toHaveURL('/home')

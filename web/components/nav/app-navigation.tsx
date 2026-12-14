@@ -1,7 +1,5 @@
-import { usePathname } from 'next/navigation'
 import { createContext, useContext, type ReactNode } from 'react'
 
-import { isAuthPage } from 'common/auth/auth-pages'
 import { UnseenNotificationsProvider } from 'web/components/notifications-icon'
 import { useShowInvites } from 'web/hooks/use-show-invites'
 import { BottomNavBar } from './bottom-nav-bar'
@@ -11,8 +9,7 @@ import styles from './app-navigation.module.css'
 const ShowInvitesContext = createContext(false)
 
 export function AppNavigation({ children }: { children: ReactNode }) {
-  const pathname = usePathname()
-  const showInvites = useShowInvites(!isAuthPage(pathname ?? ''))
+  const showInvites = useShowInvites(true)
 
   return (
     <UnseenNotificationsProvider>
