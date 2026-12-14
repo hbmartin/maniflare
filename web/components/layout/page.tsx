@@ -81,7 +81,11 @@ export function Page(props: {
       >
         <Toaster
           position={isMobile ? 'bottom-center' : 'top-center'}
-          containerClassName="!bottom-[70px]"
+          containerClassName={clsx(
+            isMobile && !hideBottomBar
+              ? '!bottom-[calc(var(--bottom-nav-height)+11px)]'
+              : '!bottom-[70px]'
+          )}
           toastOptions={{
             ariaProps: {
               role: 'status',

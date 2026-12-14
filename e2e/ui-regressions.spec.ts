@@ -295,7 +295,7 @@ test('opens Account from a missing profile on desktop and mobile', async ({ page
       await expect(page.getByRole('button', { name: 'More menu' })).toHaveCount(0)
       await page
         .getByRole('navigation', { name: 'Bottom navigation' })
-        .getByRole('link', { name: 'Home' })
+        .getByRole('radio', { name: 'Home' })
         .click()
       await page.getByRole('button', { name: 'More menu' }).click()
       const drawer = page.getByRole('dialog', { name: 'More menu' })
@@ -345,9 +345,16 @@ async function watchBottomBar(bar: Locator) {
     const measure = () =>
       JSON.stringify({
         bar: bounds(nav),
-        slots: Array.from(nav.querySelectorAll('li'), bounds),
+        slots: Array.from(nav.querySelectorAll<HTMLElement>('[data-nav-slot]'), (slot) => [
+          slot.offsetLeft,
+          slot.offsetTop,
+          slot.offsetWidth,
+          slot.offsetHeight,
+        ]),
       })
     const initial = measure()
+    const key = nav.querySelector('[data-slot="segmented-control-indicator"]')
+    let widestKey = 0
     let frames = 0
     let changed = false
     let frame = requestAnimationFrame(check)
@@ -355,13 +362,14 @@ async function watchBottomBar(bar: Locator) {
     function check() {
       frames++
       changed ||= !nav.isConnected || measure() !== initial
+      widestKey = Math.max(widestKey, key?.getBoundingClientRect().width ?? 0)
       frame = requestAnimationFrame(check)
     }
 
     return {
       stop: () => {
         cancelAnimationFrame(frame)
-        return { frames, changed: changed || !nav.isConnected || measure() !== initial }
+        return { frames, widestKey, changed: changed || !nav.isConnected || measure() !== initial }
       },
     }
   })
@@ -378,6 +386,7 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/home')
 
+  await expect(page.getByRole('navigation', { name: 'Bottom navigation' })).toBeHidden()
   const sidebar = page.getByRole('navigation', { name: 'Sidebar' })
   const home = sidebar.getByRole('link', { name: 'Home', exact: true })
   const notifications = sidebar.getByRole('link', { name: 'Notifications' })
@@ -422,18 +431,32 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
     await mobile.emulateMedia({ reducedMotion: 'no-preference' })
     await mobile.goto('/home')
     const bar = mobile.getByRole('navigation', { name: 'Bottom navigation' })
-    const newBet = bar.getByRole('link', { name: 'New Bet', exact: true })
+    const newBet = bar.getByRole('radio', { name: 'New Bet', exact: true })
     const more = mobile.getByRole('button', { name: 'More menu' })
     const menuIcon = mobile.locator('[data-nav-icon="hamburger-menu"]')
     const drawer = mobile.getByRole('dialog', { name: 'More menu' })
-    const mobileHome = bar.getByRole('link', { name: 'Home', exact: true })
-    const profile = bar.getByRole('link', { name: 'Profile', exact: true })
-    const inbox = bar.getByRole('link', { name: /Inbox/ })
+    const mobileHome = bar.getByRole('radio', { name: 'Home', exact: true })
+    const profile = bar.getByRole('radio', { name: 'Profile', exact: true })
+    const inbox = bar.getByRole('radio', { name: /Inbox/ })
     await expect(more).toBeVisible()
+    const isPageScrollable = () =>
+      mobile.evaluate(
+        () => document.documentElement.scrollHeight > document.documentElement.clientHeight
+      )
+    const layout = mobile.locator('[data-page-bottom-navigation]')
+    await expect(mobile.locator('html')).toHaveCSS('scrollbar-gutter', 'stable')
+    const { width } = (await layout.boundingBox())!
     const box = (await more.boundingBox())!
-    expect(box.x + box.width).toBeGreaterThan(300)
+    expect(box.x + box.width).toBeGreaterThan(width - 20)
     expect(box.y).toBeLessThan(100)
-    expect((await bar.boundingBox())!.height).toBe(59)
+    const dock = (await bar.boundingBox())!
+    expect(dock).toMatchObject({ x: 12, width: width - 24, height: 56 })
+    expect(dock.y + dock.height).toBe(844 - 12)
+    const key = bar.locator('[data-slot="segmented-control-indicator"]')
+    await expect(key).toBeVisible()
+    await expect(key).toHaveAttribute('data-ready', 'true')
+    await expect(mobileHome).toBeChecked()
+    expect((await mobileHome.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await expect(bar.getByRole('button', { name: 'More menu' })).toHaveCount(0)
     await expect(newBet.locator('[data-nav-icon="plus-circled"]')).toBeVisible()
 
@@ -448,6 +471,10 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
     const newBetAnimation = await watchNavigationAnimation(newBet)
     await newBet.tap()
     await expect(mobile).toHaveURL(/\/create$/)
+    await expect(newBet).toBeChecked()
+    await expect
+      .poll(async () => Math.abs((await key.boundingBox())!.x - (await newBet.boundingBox())!.x))
+      .toBeLessThan(1)
     await expect(mobile.getByPlaceholder("What's your question?")).toBeFocused()
     await expect(more).toHaveCount(0)
     await expect.poll(() => newBetAnimation.evaluate((motion) => motion.endedOn)).toBe('/create')
@@ -466,6 +493,19 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
     const samples = await frames.evaluate((watch) => watch.stop())
     expect(samples.frames).toBeGreaterThan(4)
     expect(samples.changed).toBe(false)
+    expect(samples.widestKey).toBeGreaterThan((await mobileHome.boundingBox())!.width + 1)
+
+    await mobileHome.focus()
+    await mobile.keyboard.press('ArrowRight')
+    await expect(mobile).toHaveURL(new RegExp('/' + username + '$'))
+    await expect(profile).toBeChecked()
+    await mobile.goBack()
+    await expect(mobile).toHaveURL(/\/home$/)
+    await expect(mobileHome).toBeChecked()
+    await mobile.goForward()
+    await expect(profile).toBeChecked()
+    await mobileHome.tap()
+    await expect(mobileHome).toBeChecked()
 
     const samePageAnimation = await watchNavigationAnimation(mobileHome)
     await mobileHome.tap()
@@ -475,16 +515,48 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
     await mobile.setViewportSize({ width: 390, height: 844 })
     await mobile.goto('/browse')
     await expect(mobileHome).toHaveAttribute('aria-current', 'page')
+    await expect(mobileHome).toBeChecked()
+    await mobile.evaluate(() => {
+      document.documentElement.style.setProperty('--bottom-nav-safe-area', '34px')
+    })
+    await expect
+      .poll(async () => {
+        const dock = (await bar.boundingBox())!
+        return dock.y + dock.height
+      })
+      .toBe(844 - 12 - 34)
+    await expect(layout).toHaveCSS('padding-bottom', '110px')
     await more.tap()
     await expect(drawer).toBeVisible()
     expect(await activeAnimations(menuIcon)).toBe(0)
     await drawer.getByRole('button', { name: 'Close menu' }).tap()
     await expect(drawer).toBeHidden()
+    await mobile.setViewportSize({ width: 597, height: 1052 })
+    await expect.poll(isPageScrollable).toBe(false)
+    const beforeCreateDock = await bar.boundingBox()
+    const fade = await key.evaluateHandle((indicator) => {
+      const playback = { started: false }
+      indicator.addEventListener(
+        'animationstart',
+        (event) => {
+          playback.started =
+            event.target instanceof HTMLElement &&
+            event.target.dataset.slot === 'segmented-control-key'
+        },
+        { once: true }
+      )
+      return playback
+    })
     await newBet.tap()
     await expect(mobile).toHaveURL(/\/create$/)
+    await expect.poll(isPageScrollable).toBe(true)
+    expect(await bar.boundingBox()).toEqual(beforeCreateDock)
     expect(await activeAnimations(newBet)).toBe(0)
+    expect(await key.evaluate((element) => element.getAnimations().length)).toBe(0)
+    await expect.poll(() => fade.evaluate((playback) => playback.started)).toBe(true)
 
     await mobile.setViewportSize({ width: 768, height: 844 })
+    expect((await bar.boundingBox())!.width).toBe(448)
     await mobileHome.tap()
     await expect(mobile).toHaveURL(/\/home$/)
     await expect(mobile.getByRole('combobox', { name: /Search/ })).not.toBeFocused()
@@ -522,14 +594,11 @@ test('keeps navigation mounted and animating during desktop and mobile tab switc
       await cold.goto(path)
       const bar = cold.getByRole('navigation', { name: 'Bottom navigation' })
       await expect(bar).toHaveAttribute('aria-busy', 'true')
-      await expect(bar.getByRole('link', { name: 'Home', exact: true })).toHaveCSS(
-        'width',
-        '97.5px'
-      )
-      await expect(bar.getByRole('link', { name: 'New Bet', exact: true })).toHaveCount(0)
+      await expect(bar.locator('[data-nav-slot]')).toHaveCount(4)
+      await expect(bar.getByRole('radio', { name: 'New Bet', exact: true })).toHaveCount(0)
       const frames = await watchBottomBar(bar)
       auth.release()
-      await expect(bar.getByRole('link', { name: 'New Bet', exact: true })).toBeVisible()
+      await expect(bar.getByRole('radio', { name: 'New Bet', exact: true })).toBeVisible()
       await expect(bar).not.toHaveAttribute('aria-busy', 'true')
       const samples = await frames.evaluate((watch) => watch.stop())
       expect(samples.changed, path).toBe(false)
@@ -1042,7 +1111,7 @@ test('aligns Notifications and Invitations page headers', async ({ page }) => {
     if (width === 390) {
       await page
         .getByRole('navigation', { name: 'Bottom navigation' })
-        .getByRole('link', { name: 'Home' })
+        .getByRole('radio', { name: 'Home' })
         .click()
       await page.getByRole('button', { name: 'More menu' }).click()
     }

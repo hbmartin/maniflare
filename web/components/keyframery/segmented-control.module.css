@@ -1,0 +1,191 @@
+/* Keyframery's stretch tracks each measured edge twice. The farther edge leads in
+   either direction, and the delayed edge closes the key behind it. */
+@property --kf-la {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --kf-lb {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --kf-ra {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --kf-rb {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --kf-ta {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --kf-tb {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --kf-ba {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --kf-bb {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+.row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--segmented-control-gap, 2px);
+  padding: 4px;
+}
+
+.row[data-orientation='vertical'] {
+  flex-direction: column;
+}
+
+.root {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--segmented-control-radius, 12px);
+  background: var(--segmented-control-track, rgb(var(--color-canvas-50)));
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.07),
+    inset 0 0 0 1px rgb(0 0 0 / 0.06);
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--segmented-control-height, 2rem);
+  padding-inline: var(--segmented-control-item-padding, 12px);
+  border-radius: var(--segmented-control-key-radius, 9px);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.press {
+  position: relative;
+  cursor: pointer;
+  color: var(--segmented-control-ink, rgb(var(--color-ink-700)));
+  transition:
+    color 140ms,
+    scale 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.press:focus-visible {
+  z-index: 2;
+  outline: 2px solid rgb(var(--color-primary-600));
+  outline-offset: -2px;
+}
+
+.press:not([data-disabled], [data-readonly]):active {
+  z-index: 2;
+  scale: 0.96;
+}
+
+.press[data-disabled] {
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+.indicator {
+  --kf-la: var(--segmented-control-indicator-left, 0px);
+  --kf-lb: var(--segmented-control-indicator-left, 0px);
+  --kf-ra: var(--segmented-control-indicator-right, 0px);
+  --kf-rb: var(--segmented-control-indicator-right, 0px);
+  --kf-ta: var(--segmented-control-indicator-top, 0px);
+  --kf-tb: var(--segmented-control-indicator-top, 0px);
+  --kf-ba: var(--segmented-control-indicator-bottom, 0px);
+  --kf-bb: var(--segmented-control-indicator-bottom, 0px);
+  --kf-lead: 182ms cubic-bezier(0.22, 1, 0.36, 1);
+  --kf-lag: 266ms cubic-bezier(0.22, 1, 0.36, 1) 56ms;
+  position: absolute;
+  inset: min(var(--kf-ta), var(--kf-tb)) min(var(--kf-ra), var(--kf-rb))
+    min(var(--kf-ba), var(--kf-bb)) min(var(--kf-la), var(--kf-lb));
+  pointer-events: none;
+  border-radius: var(--segmented-control-key-radius, 9px);
+}
+
+.surface {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--segmented-control-key, rgb(var(--color-canvas-0)));
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.06),
+    0 2px 5px rgb(0 0 0 / 0.12);
+}
+
+.indicator:not([data-visible]),
+.root:not(:has([data-checked])) > .indicator {
+  visibility: hidden;
+}
+
+.clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.copies {
+  position: absolute;
+  top: calc(-1 * min(var(--kf-ta), var(--kf-tb)));
+  left: calc(-1 * min(var(--kf-la), var(--kf-lb)));
+  height: calc(
+    var(--segmented-control-indicator-top, 0px) + var(--segmented-control-indicator-height, 0px) +
+      var(--segmented-control-indicator-bottom, 0px)
+  );
+  width: calc(
+    var(--segmented-control-indicator-left, 0px) + var(--segmented-control-indicator-width, 0px) +
+      var(--segmented-control-indicator-right, 0px)
+  );
+  color: var(--segmented-control-selected-ink, rgb(var(--color-ink-950)));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .indicator[data-ready] {
+    transition:
+      --kf-la var(--kf-lead),
+      --kf-ra var(--kf-lead),
+      --kf-ta var(--kf-lead),
+      --kf-ba var(--kf-lead),
+      --kf-lb var(--kf-lag),
+      --kf-rb var(--kf-lag),
+      --kf-tb var(--kf-lag),
+      --kf-bb var(--kf-lag);
+  }
+}
+
+@keyframes fade-selection {
+  from {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surface {
+    animation: fade-selection 140ms ease-out;
+  }
+
+  .press {
+    transition: none;
+  }
+
+  .press:not([data-disabled], [data-readonly]):active {
+    scale: none;
+  }
+}

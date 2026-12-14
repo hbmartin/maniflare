@@ -5,6 +5,11 @@
 
 /* Page marks the navigation it uses in the first render, including on the server. */
 @media (width < 1024px) {
+  /* Keep the dock centered when moving between short and scrolling pages. */
+  :global(html):has(.frame > .content [data-page-bottom-navigation]) {
+    scrollbar-gutter: stable;
+  }
+
   .frame:has(> .content [data-page-bottom-navigation]) > .bottomBar {
     display: block;
   }

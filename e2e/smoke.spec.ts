@@ -576,7 +576,7 @@ test('sign in, invite, create a market, bet, and see it live', async ({
         )
         await warmHome.goto('/home')
         await expect(
-          warmHome.getByRole('navigation', { name: 'Bottom navigation' }).getByRole('link', {
+          warmHome.getByRole('navigation', { name: 'Bottom navigation' }).getByRole('radio', {
             name: 'Profile',
           })
         ).toBeVisible()
@@ -615,9 +615,9 @@ test('sign in, invite, create a market, bet, and see it live', async ({
       await coldMarket.goto(marketPath)
       await profileRequested
       await expect(coldMarket.getByText('Will the end-to-end test pass?').first()).toBeVisible()
-      await expect(coldMarket.getByRole('link', { name: 'New Bet' })).toHaveCount(0)
+      await expect(coldMarket.getByRole('radio', { name: 'New Bet' })).toHaveCount(0)
       releaseProfile()
-      await expect(coldMarket.getByRole('link', { name: 'New Bet' })).toBeVisible()
+      await expect(coldMarket.getByRole('radio', { name: 'New Bet' })).toBeVisible()
       await expectNoAuthPrompt(coldMarket)
     } finally {
       releaseProfile()

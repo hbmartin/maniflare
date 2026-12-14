@@ -39,19 +39,11 @@ export function WarningConfirmationButton(props: {
   const { ref: betButtonRef } = useIsVisible(() => setIsBetButtonVisible(true))
   useEffect(() => {
     if (isBetButtonVisible || !betButtonRef.current || inModal) return
-    const rect = betButtonRef.current.getBoundingClientRect()
-    const buttonBottomPosition = rect.bottom
-    const windowHeight = window.innerHeight
-
-    if (buttonBottomPosition > windowHeight) {
-      const navHeight =
-        Number.parseFloat(
-          getComputedStyle(document.documentElement).getPropertyValue('--bottom-nav-height')
-        ) || 0
-      window.scrollTo({
-        top: buttonBottomPosition - windowHeight + navHeight,
-        behavior: 'smooth',
-      })
+    const { bottom } = betButtonRef.current.getBoundingClientRect()
+    const dock = document.querySelector('[data-mobile-bottom-nav]')?.getBoundingClientRect()
+    const visibleBottom = dock?.height ? dock.top - 8 : window.innerHeight
+    if (bottom > visibleBottom) {
+      window.scrollBy({ top: bottom - visibleBottom, behavior: 'smooth' })
     }
   }, [actionLabel])
 

@@ -1,0 +1,75 @@
+.dock {
+  position: fixed;
+  z-index: 50;
+  bottom: var(--bottom-nav-dock-offset);
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  max-width: 448px;
+  margin-inline: auto;
+  --segmented-control-height: calc(var(--bottom-nav-dock-height) - 8px);
+  --segmented-control-item-padding: 4px;
+  --segmented-control-radius: 18px;
+  --segmented-control-key-radius: 14px;
+  --segmented-control-key: rgb(var(--color-canvas-0));
+}
+
+:global(.dark) .dock {
+  --segmented-control-key: rgb(var(--color-canvas-100));
+}
+
+.track {
+  display: flex;
+  align-items: center;
+  height: var(--bottom-nav-dock-height);
+  border-radius: var(--segmented-control-radius);
+  background: rgb(var(--color-canvas-50));
+  box-shadow:
+    0 0 0 1px rgb(var(--color-ink-300) / 0.55),
+    0 4px 18px rgb(0 0 0 / 0.18);
+}
+
+.track:has(> button) {
+  padding-right: 4px;
+}
+
+.control,
+.item,
+.control [data-slot='segmented-control-item-copy'] {
+  flex: 1;
+  min-width: 0;
+}
+
+.item.item,
+.control [data-slot='segmented-control-item-copy'] {
+  height: var(--segmented-control-height);
+  padding-inline: 4px;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.item[data-checked] {
+  color: rgb(var(--color-ink-950));
+}
+
+.signIn {
+  height: var(--segmented-control-height);
+  border-radius: var(--segmented-control-key-radius);
+  color: rgb(var(--color-ink-700));
+}
+
+.signIn:focus-visible {
+  outline: 2px solid rgb(var(--color-primary-600));
+  outline-offset: -2px;
+}
+
+/* The moving key copies labels. Keep live icons, badges and balance above it. */
+.live {
+  position: relative;
+  z-index: 1;
+}
+
+[data-slot='segmented-control-item-copy'] .live {
+  visibility: hidden;
+}

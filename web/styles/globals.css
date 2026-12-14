@@ -3,7 +3,10 @@
 @tailwind utilities;
 
 :root {
-  --bottom-nav-height: 59px;
+  --bottom-nav-safe-area: env(safe-area-inset-bottom, 0px);
+  --bottom-nav-dock-height: 56px;
+  --bottom-nav-dock-offset: calc(12px + var(--bottom-nav-safe-area));
+  --bottom-nav-height: calc(var(--bottom-nav-dock-height) + var(--bottom-nav-dock-offset) + 8px);
 }
 
 /* iOS zooms on focus when an editable field's text is smaller than 16px.
@@ -357,10 +360,5 @@ text {
 
   .page-scroll-container[data-page-bottom-navigation] {
     bottom: var(--bottom-nav-height);
-  }
-
-  /* Ensure bottom nav stays on top */
-  nav.fixed.bottom-0 {
-    z-index: 50;
   }
 }

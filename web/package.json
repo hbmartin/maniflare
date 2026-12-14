@@ -42,6 +42,8 @@
     "@tsparticles/plugin-interactivity": "4.6.0",
     "@tsparticles/shape-star": "4.6.0",
     "@tsparticles/updater-rotate": "4.6.0",
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "@ui-sdk/react": "0.1.0-beta.24",
     "better-auth": "1.7.29",
     "client-common": "workspace:*",
     "clsx": "1.1.1",

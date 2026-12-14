@@ -141,7 +141,7 @@ test(
       await home.goto('/home')
       const profile = home
         .getByRole('navigation', { name: 'Bottom navigation' })
-        .getByRole('link', { name: 'Profile' })
+        .getByRole('radio', { name: 'Profile' })
       const profilePath = '/' + USERNAME
       await test.step('a same-origin link in a fresh tab offers Home', async () => {
         await profile.evaluate((link) => link.setAttribute('target', '_blank'))
@@ -165,8 +165,13 @@ test(
         await home.getByRole('tab', { name: 'Achievements' }).click()
         await expect(home).toHaveURL(updated)
         await expect(back).toBeVisible()
+        const browseResults = home.waitForResponse(
+          (response) => new URL(response.url()).pathname === '/api/search-markets-full'
+        )
         await back.click({ timeout: 5000 })
         await expect(home).toHaveURL('/home')
+        // Finish the request from Home before WebKit restores the profile and reloads.
+        await (await browseResults).finished()
         await home.goForward()
         await expect(home).toHaveURL(updated)
         await expect(back).toBeVisible()
