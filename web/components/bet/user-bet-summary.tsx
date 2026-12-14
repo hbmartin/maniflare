@@ -17,7 +17,7 @@ import { useState } from 'react'
 import { VersusSellRows } from 'web/components/answers/answer-components'
 import { getVersusAnswers, getVersusShares } from 'common/versus'
 import { MultiNumericSellPanel } from 'web/components/answers/numeric-sell-panel'
-import { SellRow } from 'web/components/bet/sell-row'
+import { SellRow, type SellQuoteStatus } from 'web/components/bet/sell-row'
 import { useAdmin } from 'web/hooks/use-admin'
 import { useAllSavedContractMetrics } from 'web/hooks/use-saved-contract-metrics'
 import { useUser } from 'web/hooks/use-user'
@@ -42,6 +42,7 @@ type BetsSummaryProps = {
   areYourBets: boolean
   className?: string
   includeSellButton?: User | null | undefined
+  sellQuote?: { status: SellQuoteStatus; refresh: () => void }
 }
 
 export function BetsSummary(props: BetsSummaryProps) {
@@ -218,6 +219,7 @@ function PositionSummary(props: BetsSummaryProps) {
                 contract={contract as CPMMContract}
                 user={includeSellButton}
                 hideStatus={true}
+                quote={props.sellQuote}
               />
               {maxSharesOutcome && (yesWinnings > 1 || noWinnings > 1) && (
                 <Button

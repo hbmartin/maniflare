@@ -4,7 +4,7 @@ import { ContractMetric } from 'common/contract-metric'
 import { getStonkDisplayShares } from 'common/stonk'
 import { User } from 'common/user'
 import { formatShares } from 'common/util/format'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAnswer } from 'web/hooks/use-answers'
 import { Button } from '../buttons/button'
 import { Col } from '../layout/col'
@@ -15,24 +15,30 @@ import { OutcomeLabel } from '../outcome-label'
 import { MoneyDisplay } from './money-display'
 import { SellPanel } from './sell-panel'
 
+export type SellQuoteStatus = 'loading' | 'ready' | 'failed'
+
 export function SellRow(props: {
   metric: ContractMetric
   contract: CPMMContract
   user: User | null | undefined
   className?: string
   hideStatus?: boolean
+  quote?: { status: SellQuoteStatus; refresh: () => void }
 }) {
-  const { className, contract, user, hideStatus, metric } = props
+  const { className, contract, user, hideStatus, metric, quote } = props
   const isStonk = contract.outcomeType === 'STONK'
 
   const { totalShares, maxSharesOutcome } = metric
   const sharesOutcome = maxSharesOutcome as 'YES' | 'NO' | null
   const shares = totalShares[sharesOutcome ?? 'YES'] ?? 0
   const [showSellModal, setShowSellModal] = useState(false)
+  useEffect(() => {
+    if (shares <= 0) setShowSellModal(false)
+  }, [shares])
 
   const { mechanism } = contract
 
-  if (sharesOutcome && user && mechanism === 'cpmm-1') {
+  if (sharesOutcome && shares > 0 && user && mechanism === 'cpmm-1') {
     return (
       <Col className={className}>
         <Row className="items-center justify-between gap-4">
@@ -54,6 +60,7 @@ export function SellRow(props: {
             size="xs"
             color="gray-outline"
             onClick={(e) => {
+              quote?.refresh()
               setShowSellModal(true)
               // Necessary in the profile page to prevent the row from being toggled
               e.stopPropagation()
@@ -69,6 +76,7 @@ export function SellRow(props: {
               shares={shares}
               sharesOutcome={sharesOutcome}
               setOpen={setShowSellModal}
+              quote={quote}
             />
           )}
         </Row>
@@ -87,6 +95,7 @@ export function SellSharesModal(props: {
   sharesOutcome: 'YES' | 'NO'
   user: User
   setOpen: (open: boolean) => void
+  quote?: { status: SellQuoteStatus; refresh: () => void }
   answerId?: string
   binaryPseudonym?: {
     YES: {
@@ -108,6 +117,7 @@ export function SellSharesModal(props: {
     metric,
     user,
     setOpen,
+    quote,
     answerId,
     binaryPseudonym,
     sellForUserId,
@@ -123,46 +133,65 @@ export function SellSharesModal(props: {
           {sellForUserId ? 'Sell user position' : 'Sell position'}
         </h2>
 
-        <p className="text-ink-600 mb-5 text-sm leading-relaxed">
-          {isStonk ? (
-            <>
-              {sellForUserId ? 'User has' : 'You have'}{' '}
-              <span className="text-ink-900 font-medium">
-                {getStonkDisplayShares(contract, shares)} shares
-              </span>{' '}
-              of{' '}
-            </>
-          ) : (
-            <>
-              {sellForUserId ? 'User has' : 'You have'}{' '}
-              <span className="text-ink-900 font-medium">{formatShares(shares)} shares</span> worth{' '}
-              <span className="text-ink-900 font-medium">
-                <MoneyDisplay amount={shares} />
-              </span>{' '}
-              if this {answerId ? 'answer' : 'question'} resolves{' '}
-            </>
-          )}
-          <OutcomeLabel
-            outcome={sharesOutcome}
-            contract={contract}
-            truncate={'short'}
-            answer={answer}
-            pseudonym={binaryPseudonym}
-          />
-          .
-        </p>
+        {quote?.status === 'loading' ? (
+          <p role="status" className="text-ink-600 text-sm">
+            Loading current position and prices…
+          </p>
+        ) : quote?.status === 'failed' ? (
+          <div role="alert" className="text-ink-600 text-sm">
+            Couldn’t load current position and prices.{' '}
+            <button type="button" className="min-h-11 underline" onClick={quote.refresh}>
+              Try again
+            </button>
+          </div>
+        ) : (
+          <>
+            <p className="text-ink-600 mb-5 text-sm leading-relaxed">
+              {isStonk ? (
+                <>
+                  {sellForUserId ? 'User has' : 'You have'}{' '}
+                  <span className="text-ink-900 font-medium">
+                    {getStonkDisplayShares(contract, shares)} shares
+                  </span>{' '}
+                  of{' '}
+                </>
+              ) : (
+                <>
+                  {sellForUserId ? 'User has' : 'You have'}{' '}
+                  <span className="text-ink-900 font-medium">{formatShares(shares)} shares</span>{' '}
+                  worth{' '}
+                  <span className="text-ink-900 font-medium">
+                    <MoneyDisplay amount={shares} />
+                  </span>{' '}
+                  if this {answerId ? 'answer' : 'question'} resolves{' '}
+                </>
+              )}
+              <OutcomeLabel
+                outcome={sharesOutcome}
+                contract={contract}
+                truncate={'short'}
+                answer={answer}
+                pseudonym={binaryPseudonym}
+              />
+              .
+            </p>
 
-        <SellPanel
-          contract={contract}
-          shares={shares}
-          sharesOutcome={sharesOutcome}
-          user={user}
-          metric={metric}
-          onSellSuccess={() => setOpen(false)}
-          answerId={answerId}
-          binaryPseudonym={binaryPseudonym}
-          sellForUserId={sellForUserId}
-        />
+            <SellPanel
+              contract={contract}
+              shares={shares}
+              sharesOutcome={sharesOutcome}
+              user={user}
+              metric={metric}
+              onSellSuccess={() => {
+                setOpen(false)
+                quote?.refresh()
+              }}
+              answerId={answerId}
+              binaryPseudonym={binaryPseudonym}
+              sellForUserId={sellForUserId}
+            />
+          </>
+        )}
       </Col>
     </Modal>
   )
