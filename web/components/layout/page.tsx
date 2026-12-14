@@ -74,7 +74,7 @@ export function Page(props: {
         data-page-bottom-navigation={!hideBottomBar || undefined}
         className={clsx(
           !hideBottomBar && 'pb-(--bottom-nav-height) lg:pb-0', // bottom bar padding
-          'text-ink-1000 mx-auto min-h-screen w-full',
+          'text-ink-1000 mx-auto min-h-dvh w-full',
           rightSidebar
             ? 'max-w-[1176px] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(260px,29%)]'
             : 'max-w-[840px]',
@@ -98,7 +98,7 @@ export function Page(props: {
           {!props.hideFooter && <Footer />}
         </main>
         {rightSidebar && (
-          <aside className="sticky top-0 hidden max-h-screen self-start overflow-y-auto px-4 lg:block">
+          <aside className="sticky top-0 hidden max-h-dvh self-start overflow-y-auto px-4 lg:block">
             {rightSidebar}
           </aside>
         )}

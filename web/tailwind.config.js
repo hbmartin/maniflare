@@ -19,13 +19,6 @@ module.exports = {
         10: '2.5rem',
         11: '2.75rem',
         12: '3rem',
-        screen: ['100vh /* fallback for Opera, IE and etc. */', '100dvh'],
-      },
-      height: {
-        screen: ['100vh /* fallback for Opera, IE and etc. */', '100dvh'],
-      },
-      maxHeight: {
-        screen: ['100vh /* fallback for Opera, IE and etc. */', '100dvh'],
       },
       gridTemplateColumns: {
         15: 'repeat(15, minmax(0, 1fr))',

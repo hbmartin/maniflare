@@ -1,4 +1,3 @@
-/* eslint-disable no-restricted-syntax -- these strings name the classes the rule flags */
 // Tailwind classes that generate no CSS still pass typecheck, lint and the
 // build. These catch the kinds that have reached this codebase: classes
 // Tailwind 4 removed (Tailwind 3 code, such as upstream Manifold's, still
@@ -9,10 +8,10 @@
 
 // A class starts the string or follows a space or a variant's colon.
 const start = '(^|[\\s:!])'
-const end = '($|\\s)'
+const end = '!?($|\\s)'
 
 const removed = [
-  '(bg|text|border|divide|ring|placeholder)-opacity-\\d+',
+  '(bg|text|border|divide|ring|placeholder)-opacity-(\\d+|\\[[^\\]]+\\])',
   'flex-(shrink|grow)(-0)?',
   'overflow-ellipsis',
   'decoration-(slice|clone)',
@@ -32,7 +31,7 @@ const ariaVariants = [
   'selected',
   'invalid',
 ].join('|')
-const unknownAria = `${start}aria-(?!(${ariaVariants}):)[a-z-]+:`
+const unknownAria = `${start}(group-|peer-)?aria-(?!(${ariaVariants}):)[a-z-]+:`
 
 const strings = (pattern) => [
   `Literal[value=/${pattern}/]`,

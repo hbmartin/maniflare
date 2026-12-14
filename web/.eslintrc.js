@@ -51,14 +51,24 @@ module.exports = {
     'unused-imports/no-unused-imports': 'warn',
     'react-hooks/exhaustive-deps': 'off',
     'no-constant-condition': 'off',
-    // One list: ESLint replaces a rule's options instead of merging them.
-    'no-restricted-syntax': [
-      // eslint-disable-next-line @typescript-eslint/no-require-imports -- ESLint loads this config as CommonJS
-      ...require('../.eslintrc.hook-args.js')['no-restricted-syntax'],
-      // eslint-disable-next-line @typescript-eslint/no-require-imports -- ESLint loads this config as CommonJS
-      ...require('./.eslintrc.tailwind.js'),
-    ],
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- ESLint loads this config as CommonJS
+    ...require('../.eslintrc.hook-args.js'),
   },
+  overrides: [
+    {
+      files: ['**/*.{ts,tsx,js,jsx}'],
+      excludedFiles: ['.eslintrc.tailwind.js'],
+      rules: {
+        // ESLint replaces a rule's options, so keep the hook selectors here too.
+        'no-restricted-syntax': [
+          // eslint-disable-next-line @typescript-eslint/no-require-imports -- ESLint loads this config as CommonJS
+          ...require('../.eslintrc.hook-args.js')['no-restricted-syntax'],
+          // eslint-disable-next-line @typescript-eslint/no-require-imports -- ESLint loads this config as CommonJS
+          ...require('./.eslintrc.tailwind.js'),
+        ],
+      },
+    },
+  ],
   env: {
     browser: true,
     node: true,

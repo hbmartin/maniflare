@@ -162,7 +162,7 @@ export function UnifiedFeed(props: { className?: string }) {
       <div className="relative">
         {loading && <LoadingCards rows={1} />}
         <VisibilityObserver
-          className="pointer-events-none absolute bottom-0 h-screen w-full select-none"
+          className="pointer-events-none absolute bottom-0 h-dvh w-full select-none"
           onVisibilityUpdated={(visible) => {
             if (visible && !loading) {
               fetchMore()
