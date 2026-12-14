@@ -266,3 +266,49 @@ it('matches Vitest option precedence and normalizes literal options', () => {
     expect(policyViolations(file, before, after)).toEqual(issues)
   }
 })
+
+it('tracks aliased modifiers in JavaScript and TypeScript tests', () => {
+  const before = "import { it as check } from 'vitest'"
+  const after = before + '\ncheck.skip("new", () => {})'
+  for (const file of ['suite.test.js', 'suite.test.mjs', 'suite.test.ts']) {
+    expect(policyViolations(file, before, after)).toEqual(['New test modifier: skip new'])
+  }
+})
+
+it('recognizes parenthesized Playwright runtime modifiers', () => {
+  const file = 'suite.spec.ts'
+  const before = [
+    "import { test } from '@playwright/test'",
+    'test("example", () => { test.skip(isWebkit, "browser") })',
+  ].join('\n')
+  for (const member of ['(test.skip)', '(test["skip"])']) {
+    const after = before.replace('test.skip(', member + '(')
+    expect(policyViolations(file, before, after)).toEqual([])
+    expect(policyViolations(file, after, after.replace('isWebkit', 'true'))).toEqual([
+      'New test modifier: skip browser (true)',
+    ])
+  }
+})
+
+it('applies Vitest option spreads in source order', () => {
+  const file = 'suite.test.ts'
+  const before = 'test("a", fn)'
+  for (const [after, issues] of [
+    ['test.skip("a", { skip: false, ...{ skip: true } }, fn)', ['New test modifier: skip a']],
+    ['test.skip("a", { skip: true, ...{ skip: false } }, fn)', []],
+    [
+      'const options = { skip: true }\nconst alias = options\ntest("a", { skip: false, ...alias }, fn)',
+      ['New test modifier: skip a'],
+    ],
+    [
+      'const options = { skip: true }\ntest("a", { ...options, skip: false, ...options }, fn)',
+      ['New test modifier: skip a'],
+    ],
+    ['test.skip("a", { skip: false, ...options }, fn)', ['New test modifier: skip a (...options)']],
+    ['test.skip("a", { ...options, skip: false }, fn)', []],
+    ['test.skip("a", { skip: false }, fn)', []],
+    ['test("a", { ...options }, fn)', []],
+  ]) {
+    expect(policyViolations(file, before, after)).toEqual(issues)
+  }
+})

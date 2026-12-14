@@ -126,21 +126,24 @@ function aliasInitializer(node) {
   return isValueReference(value) ? value : undefined
 }
 
+function referenceSymbol(checker, node) {
+  const target = ts.isPropertyAccessExpression(node)
+    ? node.name
+    : ts.isElementAccessExpression(node)
+      ? ts.skipOuterExpressions(node.argumentExpression)
+      : node
+  return resolved(
+    checker,
+    ts.isShorthandPropertyAssignment(node.parent) && node.parent.name === node
+      ? checker.getShorthandAssignmentValueSymbol(node.parent)
+      : checker.getSymbolAtLocation(target)
+  )
+}
+
 function valueSymbol(checker, expression) {
   const seen = new Set()
   while (expression) {
-    const node = ts.skipOuterExpressions(expression)
-    const target = ts.isPropertyAccessExpression(node)
-      ? node.name
-      : ts.isElementAccessExpression(node)
-        ? node.argumentExpression
-        : node
-    const symbol = resolved(
-      checker,
-      ts.isShorthandPropertyAssignment(node.parent) && node.parent.name === node
-        ? checker.getShorthandAssignmentValueSymbol(node.parent)
-        : checker.getSymbolAtLocation(target)
-    )
+    const symbol = referenceSymbol(checker, ts.skipOuterExpressions(expression))
     if (!symbol || seen.has(symbol)) return undefined
     const alias = aliasInitializer(symbol.valueDeclaration)
     if (!alias) return symbol
@@ -292,9 +295,31 @@ function forEachReturn(fn, onValue) {
   visit(fn.body)
 }
 
+function valuesBefore(read, initializer, writes) {
+  const owner = ts.findAncestor(read, ts.isFunctionLike) ?? read.getSourceFile()
+  const values = initializer ? [initializer] : []
+  const readStart = read.getStart()
+  for (const write of writes) {
+    const writeOwner = ts.findAncestor(write, ts.isFunctionLike) ?? write.getSourceFile()
+    if (write.end > readStart || writeOwner !== owner) continue
+    const statement = outerExpression(write).parent
+    if (
+      ts.isExpressionStatement(statement) &&
+      ts.isBlock(statement.parent) &&
+      contains(statement.parent, read)
+    ) {
+      // A direct assignment in a containing block supersedes earlier possible values.
+      values.length = 0
+    }
+    values.push(write.right)
+  }
+  return values
+}
+
 function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCall) {
   const parts = new Map()
   const assignments = new Map()
+  const variableWrites = new Map()
   const afterCommandArguments = []
 
   const visit = (node) => {
@@ -305,13 +330,22 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
       continuationAssignments.has(node.operatorToken.kind)
     ) {
       const left = ts.skipOuterExpressions(node.left)
-      const name = memberAccess(left)
-      if (continuationNames.has(name) || name === 'result') {
-        const symbol = valueSymbol(checker, left.expression)
+      if (ts.isIdentifier(left) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+        const symbol = referenceSymbol(checker, left)
         if (symbol) {
-          const writes = assignments.get(symbol) ?? []
-          writes.push({ name, value: node.right })
-          assignments.set(symbol, writes)
+          const writes = variableWrites.get(symbol) ?? []
+          writes.push(node)
+          variableWrites.set(symbol, writes)
+        }
+      } else {
+        const name = memberAccess(left)
+        if (continuationNames.has(name) || name === 'result') {
+          const symbol = valueSymbol(checker, left.expression)
+          if (symbol) {
+            const writes = assignments.get(symbol) ?? []
+            writes.push({ name, value: node.right })
+            assignments.set(symbol, writes)
+          }
         }
       }
     }
@@ -372,6 +406,35 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
     }
   }
 
+  function variableValues(read) {
+    const binding = referenceSymbol(checker, read)
+    const declaration = binding?.valueDeclaration
+    if (declaration && ts.isVariableDeclaration(declaration))
+      return valuesBefore(read, declaration.initializer, variableWrites.get(binding) ?? [])
+  }
+
+  function propertyDeclarations(access, key) {
+    const receiver = ts.skipOuterExpressions(access.expression)
+    const symbol =
+      referenceSymbol(checker, access) ?? checker.getTypeAtLocation(receiver).getProperty(key)
+    const declarations = symbol?.declarations?.filter(
+      (node) =>
+        ts.isPropertyAssignment(node) ||
+        ts.isShorthandPropertyAssignment(node) ||
+        ts.isGetAccessorDeclaration(node)
+    )
+    if (declarations?.length) return declarations
+
+    // An annotated object can resolve to a type signature with no value.
+    const values = ts.isIdentifier(receiver) ? (variableValues(receiver) ?? []) : [receiver]
+    return values.flatMap((value) => {
+      const object = ts.skipOuterExpressions(value)
+      if (!ts.isObjectLiteralExpression(object)) return []
+      const property = object.properties.findLast((property) => memberName(property.name) === key)
+      return property ? [property] : []
+    })
+  }
+
   const results = new Map()
   const mayHaveResult = (object) =>
     object.properties.some(
@@ -409,18 +472,32 @@ function continuationParts(sources, maps, checker, wrapsCallback, afterCommandCa
         break
       }
     } else if (ts.isIdentifier(node)) {
-      const symbol = valueSymbol(checker, node)
-      const declaration = symbol?.valueDeclaration
-      if (!declaration || !ts.isVariableDeclaration(declaration)) return
-      const writes = assignments.get(symbol) ?? []
+      // Resolve the binding at this read. A const alias reads a mutable variable
+      // at its initializer, before any later reassignment to that variable.
+      const values = variableValues(node)
+      if (!values) return
+      const writes = assignments.get(valueSymbol(checker, node)) ?? []
       const needsResult = requireResult && !writes.some((write) => write.name === 'result')
-      const value = declaration.initializer && ts.skipOuterExpressions(declaration.initializer)
-      if (value) {
-        traceResult(value, name, needsResult)
-        if (needsResult && ts.isObjectLiteralExpression(value) && !mayHaveResult(value)) return
-      }
+      for (const value of values) traceResult(value, name, needsResult)
+      if (
+        needsResult &&
+        values.length &&
+        values.every((value) => {
+          const object = ts.skipOuterExpressions(value)
+          return ts.isObjectLiteralExpression(object) && !mayHaveResult(object)
+        })
+      )
+        return
       for (const write of writes) {
         if (write.name === name) traceCallback(write.value)
+      }
+    } else {
+      const key = memberAccess(node)
+      if (key === undefined) return
+      for (const property of propertyDeclarations(node, key)) {
+        if (ts.isPropertyAssignment(property)) trace(property.initializer)
+        else if (ts.isShorthandPropertyAssignment(property)) trace(property.name)
+        else if (ts.isGetAccessorDeclaration(property)) forEachReturn(property, trace)
       }
     }
   }
@@ -794,6 +871,50 @@ export const fixtureHandlers = {
     return { result: {} }
   },
 }
+type Reply = { result: {}; continue?: () => Promise<unknown> }
+export const resultFlowHandlers = {
+  'delete-market': () => {
+    const replies = {
+      ok: { result: {}, continue: async () => runTxn(tx, data) }, // returned property
+      unused: { result: {}, continue: async () => runTxn(tx, data) },
+    }
+    return replies.ok
+  },
+  'claim-free-loan': () => {
+    const ok = { result: {}, continue: async () => runTxn(tx, data) } // returned bracket property
+    const replies = { ok }
+    return replies['ok']
+  },
+  'admin-grant-mana': () => {
+    const replies: { ok: Reply } = {
+      ok: { result: {}, continue: async () => runTxn(tx, data) }, // returned typed property
+    }
+    return replies.ok
+  },
+  'repay-loan': (p: { alternate: boolean }) => {
+    let out: Reply = { result: {}, continue: async () => runTxn(tx, data) }
+    out = { result: {}, continue: async () => runTxn(tx, data) } // reassigned envelope
+    if (p.alternate) {
+      out = { result: {}, continue: async () => runTxn(tx, data) } // conditionally assigned envelope
+    }
+    return out
+  },
+  'cancel-bounty': () => {
+    let out: Reply
+    out = { result: {}, continue: async () => runTxn(tx, data) } // assigned without initializer
+    return out
+  },
+  managram: () => {
+    let out: Reply = { result: {} }
+    const captured = out
+    out = { result: {}, continue: async () => runTxn(tx, data) }
+    return captured
+  },
+  'super-ban-user': () => {
+    const replies = { ok: { continue: async () => runTxn(tx, data) } }
+    return replies.ok
+  },
+}
 `
 
 let actual
@@ -890,6 +1011,12 @@ it('checks returned callbacks and distinguishes eager work from deferred work', 
       'forwarded postCommit',
       'spread callback',
       'assigned envelope',
+      'returned property',
+      'returned bracket property',
+      'returned typed property',
+      'reassigned envelope',
+      'conditionally assigned envelope',
+      'assigned without initializer',
     ].map((label) => diagnostic(label, 'runs after commit')),
     diagnostic('eager argument', 'is evaluated while preparing a continuation'),
   ]

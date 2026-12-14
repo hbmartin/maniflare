@@ -131,7 +131,7 @@ function propertyName(node) {
 
 function alteredTests(source, file) {
   const tree = syntax(source, file)
-  const options = { noLib: true, noResolve: true, types: [] }
+  const options = { allowJs: true, noLib: true, noResolve: true, types: [] }
   const host = ts.createCompilerHost(options)
   host.getSourceFile = (name) => (name === file ? tree : undefined)
   const checker = ts.createProgram([file], options, host).getTypeChecker()
@@ -193,6 +193,45 @@ function alteredTests(source, file) {
     return ''
   }
 
+  function optionWrites(object, entries) {
+    const overrides = new Map()
+    const active = new Set()
+    const hasChainedModifier = (name) =>
+      entries.has(name) || (name === 'skip' && (entries.has('skipIf') || entries.has('runIf')))
+
+    const collect = (value) => {
+      active.add(value)
+      for (const option of value.properties) {
+        if (ts.isSpreadAssignment(option)) {
+          const spread = localValue(option.expression)
+          if (spread && ts.isObjectLiteralExpression(spread) && !active.has(spread)) {
+            collect(spread)
+          } else {
+            // An unknown spread can replace any option already present in this call.
+            for (const name of testOptions) {
+              if (overrides.has(name) || hasChainedModifier(name)) overrides.set(name, option)
+            }
+          }
+          continue
+        }
+        if (!ts.isPropertyAssignment(option) && !ts.isShorthandPropertyAssignment(option)) continue
+        const { name } = option
+        const key = ts.isComputedPropertyName(name)
+          ? ts.skipOuterExpressions(name.expression)
+          : name
+        if (ts.isComputedPropertyName(name) && !ts.isStringLiteralLike(key)) continue
+        const optionName = literalName(key)
+        if (testOptions.has(optionName)) {
+          const initializer = ts.isPropertyAssignment(option) ? option.initializer : name
+          overrides.set(optionName, ts.skipOuterExpressions(initializer))
+        }
+      }
+      active.delete(value)
+    }
+    collect(object)
+    return overrides
+  }
+
   const declarations = []
   const scopes = new Map()
   const calls = []
@@ -209,19 +248,19 @@ function alteredTests(source, file) {
       return
 
     const entries = new Map()
-    const root = modifiers(node.expression, entries)
+    const target = ts.skipOuterExpressions(node.expression)
+    const root = modifiers(target, entries)
     if (!root) return
     const [first, second] = node.arguments
-    const callee = propertyName(ts.skipOuterExpressions(node.expression))
+    const callee = propertyName(target)
     const standalone = conditionalModifiers.has(callee)
     const last = node.arguments.at(-1)
     const body = !standalone && localValue(last)
     const firstValue = localValue(first)
     const directModifier =
       runtimeModifiers.has(callee) &&
-      (ts.isPropertyAccessExpression(node.expression) ||
-        ts.isElementAccessExpression(node.expression)) &&
-      ts.isIdentifier(ts.skipOuterExpressions(node.expression.expression))
+      (ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target)) &&
+      ts.isIdentifier(ts.skipOuterExpressions(target.expression))
     // A Playwright declaration takes the test body last. Runtime modifiers take
     // an optional predicate first, which can also be a function.
     const declaration =
@@ -245,21 +284,7 @@ function alteredTests(source, file) {
     if (!runtime && !standalone && root.source !== '@playwright/test' && second) {
       const object = ts.skipOuterExpressions(second)
       if (ts.isObjectLiteralExpression(object)) {
-        const overrides = new Map()
-        for (const option of object.properties) {
-          if (!ts.isPropertyAssignment(option) && !ts.isShorthandPropertyAssignment(option))
-            continue
-          const { name } = option
-          const key = ts.isComputedPropertyName(name)
-            ? ts.skipOuterExpressions(name.expression)
-            : name
-          if (ts.isComputedPropertyName(name) && !ts.isStringLiteralLike(key)) continue
-          const optionName = literalName(key)
-          if (testOptions.has(optionName)) {
-            const value = ts.isPropertyAssignment(option) ? option.initializer : name
-            overrides.set(optionName, ts.skipOuterExpressions(value))
-          }
-        }
+        const overrides = optionWrites(object, entries)
         for (const [name, value] of overrides) {
           if (root.suite && entries.has(name)) continue
           if (
@@ -334,7 +359,11 @@ function alteredTests(source, file) {
     }
     const location = runtime || standalone ? owner : undefined
     return [...entries].map(([name, condition]) => {
-      const text = condition ? expressionText(condition) : ''
+      const text = !condition
+        ? ''
+        : ts.isSpreadAssignment(condition)
+          ? '...' + expressionText(condition.expression)
+          : expressionText(condition)
       return {
         key: JSON.stringify([name, label, text, location, functions, binding]),
         message: [name, label, text && '(' + text + ')'].filter(Boolean).join(' '),
