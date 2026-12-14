@@ -38,7 +38,7 @@ import DropdownMenu from '../widgets/dropdown-menu'
 import { ProbabilitySlider } from '../widgets/probability-input'
 import { SliderColor } from '../widgets/slider'
 import { MoneyDisplay } from './money-display'
-import { ShareBetModal } from './share-bet'
+import { ShareBetModal } from '../contract/market-dialogs'
 
 const expirationOptions = EXPIRATION_OPTIONS
 

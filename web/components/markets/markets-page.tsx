@@ -3,7 +3,6 @@ import { useRouter } from 'next/router'
 import { useRef } from 'react'
 
 import { useSafeLayoutEffect } from 'client-common/hooks/use-safe-layout-effect'
-import { contractPath } from 'common/contract'
 import { groupPath } from 'common/group'
 import { buildArray } from 'common/util/array'
 import { SEO } from 'web/components/SEO'
@@ -87,22 +86,21 @@ function Markets({ memberId }: { memberId: string }) {
       }
     },
   })
-  // Every market uses the same Pages Router bundle. Warm it once when we
-  // have a real destination, without scheduling a prefetch per visible row.
-  const firstMarket = contracts?.[0] && contractPath(contracts[0])
+  // The page code is shared by all markets. Start loading it alongside
+  // the search request. Strict proxy prefetch keeps member data on demand.
   const warmed = useRef(false)
   useSafeLayoutEffect(() => {
-    if (!firstMarket || warmed.current || document.hidden) return
+    if (!ready || directory || warmed.current || document.hidden) return
     const { connection } = navigator as Navigator & {
       connection?: { saveData?: boolean; effectiveType?: string }
     }
     if (connection?.saveData || connection?.effectiveType?.includes('2g')) return
     warmed.current = true
-    void router.prefetch(firstMarket, undefined, { priority: true }).catch(() => {
+    void router.prefetch('/[username]/[contractSlug]', undefined, { priority: true }).catch(() => {
       // A regular navigation can retry if the connection was interrupted.
       warmed.current = false
     })
-  }, [firstMarket, router])
+  }, [ready, directory, router])
   useSafeLayoutEffect(() => {
     const previous = anchor.current
     anchor.current = undefined

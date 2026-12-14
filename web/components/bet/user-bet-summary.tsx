@@ -33,7 +33,7 @@ import { InfoTip } from '../widgets/info-tip'
 import { ModActionBadge } from '../moderation/mod-action'
 import { MoneyDisplay } from './money-display'
 import { SellSharesModal } from './sell-row'
-import { ShareBetModal } from './share-bet'
+import { ShareBetModal } from '../contract/market-dialogs'
 
 type BetsSummaryProps = {
   answerMetrics?: ContractMetric[]

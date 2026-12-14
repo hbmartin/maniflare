@@ -11,7 +11,6 @@ import { CopyLinkOrShareButton } from 'web/components/buttons/copy-link-button'
 import { usePrivateUser, useUser } from 'web/hooks/use-user'
 import { api } from 'web/lib/api/api'
 import { trackCallback, withTracking } from 'web/lib/service/analytics'
-import { PaymentsModal } from 'web/pages/payments'
 import TipJar from 'web/public/custom-components/tipJar'
 import { duplicateContractHref } from '../buttons/duplicate-contract-button'
 import { FollowMarketButton } from '../buttons/follow-market-button'
@@ -19,8 +18,7 @@ import { Row } from '../layout/row'
 import DropdownMenu from '../widgets/dropdown-menu'
 import { getLinkTarget } from '../widgets/linkify'
 import { ChangeBannerButton } from './change-banner-button'
-import { ContractInfoDialog } from './contract-info-dialog'
-import { AddLiquidityModal } from './liquidity-modal'
+import { AddLiquidityModal, ContractInfoDialog, PaymentsModal } from './market-dialogs'
 
 export function HeaderActions(props: {
   contract: Contract

@@ -163,6 +163,17 @@ test('Markets separates deadlines and personal follows and opens one link per ro
     const history = page.getByRole('img', { name: /^Yes · / })
     await expect(history).toBeVisible()
     await expect(page.getByRole('button', { name: 'Explore chart' })).toBeVisible()
+    // Market tools load on demand and should still work on the first visit.
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: 'Open options', exact: true })
+      .first()
+      .click()
+    await page.getByRole('menuitem', { name: 'See info' }).click()
+    const info = page.getByRole('dialog').getByText('Question created', { exact: true })
+    await expect(info).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(info).toBeHidden()
     const yes = page.getByRole('button', { name: 'Bet YES', exact: true })
     await yes.press('Enter')
     const ticket = page
