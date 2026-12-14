@@ -10,7 +10,13 @@ import type { User } from 'common/user'
 import { usePersistentLocalState } from 'web/hooks/use-persistent-local-state'
 import { clearPersistentLocalState } from 'web/lib/util/persistent-local'
 
-vi.mock('client-common/hooks/use-api-subscription', () => ({ useApiSubscription: () => {} }))
+type Broadcast = { topic: string; data: Record<string, unknown> }
+const subscriptions = vi.hoisted(() => [] as ((message: Broadcast) => void)[])
+vi.mock('client-common/hooks/use-api-subscription', () => ({
+  useApiSubscription: (opts: { onBroadcast: (message: Broadcast) => void }) => {
+    subscriptions.push(opts.onBroadcast)
+  },
+}))
 
 test('opening the inbox keeps updates unread and a failed refresh can be retried', async () => {
   clearPersistentLocalState()
@@ -50,5 +56,57 @@ test('opening the inbox keeps updates unread and a failed refresh can be retried
   } finally {
     act(() => root.unmount())
     consoleError.mockRestore()
+  }
+})
+
+test('new markets group by creator, and notifications opened elsewhere turn seen', async () => {
+  clearPersistentLocalState()
+  const user = { id: 'groups', username: 'member' } as User
+  const base = {
+    userId: user.id,
+    createdTime: 100,
+    sourceContractId: 'm',
+    sourceTitle: 'Market',
+    isSeen: false,
+  }
+  const notices = [
+    { ...base, id: 'new', reason: 'contract_from_followed_user', sourceUserUsername: 'Ann' },
+    { ...base, id: 'comment', reason: 'all_comments_on_my_markets', sourceType: 'comment' },
+    {
+      ...base,
+      id: 'other',
+      reason: 'contract_from_followed_user',
+      sourceContractId: 'n',
+      sourceTitle: 'Another',
+      sourceUserUsername: 'Ann',
+    },
+  ] as Notification[]
+  let current!: ReturnType<typeof useGroupedNotifications>
+  function Inbox() {
+    current = useGroupedNotifications(user, async () => notices, usePersistentLocalState, true)
+    return null
+  }
+  const root = createRoot(document.createElement('div'))
+  try {
+    await act(async () => root.render(<Inbox />))
+    const groups = current.groupedNotifications ?? []
+    const ids = groups.map((g) => g.notifications.map((n) => n.id).sort())
+    assert.deepEqual(ids.sort(), [['comment'], ['new', 'other']])
+
+    act(() =>
+      subscriptions.forEach((onBroadcast) =>
+        onBroadcast({
+          topic: `user-notification-status/${user.id}`,
+          data: { type: 'marked_as_seen', notificationIds: ['comment'] },
+        })
+      )
+    )
+    const seen = (current.groupedNotifications ?? []).map((g) => [g.groupedById, g.isSeen])
+    assert.deepEqual(
+      seen.filter(([, isSeen]) => isSeen).map(([key]) => String(key).includes('Market')),
+      [true]
+    )
+  } finally {
+    act(() => root.unmount())
   }
 })

@@ -2024,6 +2024,18 @@ export const API = (_apiTypeCheck = {
       })
       .strict(),
   },
+  // Opening a notification marks it seen. Opening the Inbox leaves the rest
+  // unread until Mark all read.
+  'mark-notifications-seen': {
+    method: 'POST',
+    visibility: 'private',
+    returns: {} as { success: boolean },
+    props: z
+      .object({
+        notificationIds: z.array(z.string()).max(100),
+      })
+      .strict(),
+  },
   'get-user-last-active-time': {
     method: 'GET',
     visibility: 'undocumented',

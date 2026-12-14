@@ -209,6 +209,14 @@ describe('notifications', () => {
     await json(await apiCall(bob, 'mark-notifications-read', { notificationIds: [] }))
   })
 
+  it('marks the notifications a User opens seen, and only theirs', async () => {
+    await json(await apiCall(bob, 'mark-notifications-seen', { notificationIds: ['old', 'hers'] }))
+    expect((await stored(bob, 'old')).isSeen).toBe(true)
+    expect((await stored(bob, 'new')).isSeen).toBe(false)
+    expect((await stored(alice, 'hers')).isSeen).toBe(false)
+    await json(await apiCall(bob, 'mark-notifications-seen', { notificationIds: [] }))
+  })
+
   it("marks all of a User's notifications seen", async () => {
     await json(await apiCall(bob, 'markallnotifications', {}))
     for (const id of ['pinned', 'old', 'seen', 'new'])

@@ -7,6 +7,7 @@ import { Col } from 'web/components/layout/col'
 import { Avatar } from 'web/components/widgets/avatar'
 import { Linkify } from 'web/components/widgets/linkify'
 import { useIsMobile } from 'web/hooks/use-is-mobile'
+import { api } from 'web/lib/api/api'
 import { track } from 'web/lib/service/analytics'
 import { Row } from '../layout/row'
 import { truncateText } from '../widgets/truncate'
@@ -225,9 +226,14 @@ export function NotificationFrame(props: {
   const isMobile = useIsMobile()
 
   const markAsSeen = () => {
-    if (highlighted) {
-      setHighlighted(false)
-    }
+    if (!highlighted) return
+    setHighlighted(false)
+    // Opening the Inbox leaves updates unread, but one you open stays read,
+    // here and on your other devices.
+    if (!notification.isSeen)
+      api('mark-notifications-seen', { notificationIds: [notification.id] }).catch(
+        (error: unknown) => console.error('Could not mark the notification seen', error)
+      )
   }
 
   const handleFrameClickCapture = (event: MouseEvent<HTMLDivElement>) => {

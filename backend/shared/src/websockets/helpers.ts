@@ -143,6 +143,12 @@ export function broadcastNotificationsRead(userId: string, notificationIds: stri
     notificationIds,
   })
 }
+export function broadcastNotificationsSeen(userId: string, notificationIds: string[]) {
+  broadcast(`user-notification-status/${userId}`, {
+    type: 'marked_as_seen',
+    notificationIds,
+  })
+}
 export function broadcastAllNotificationsRead(userId: string, since: number) {
   broadcast(`user-notification-status/${userId}`, {
     type: 'marked_as_seen',

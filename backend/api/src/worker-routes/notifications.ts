@@ -4,6 +4,7 @@ import {
   markallnotifications,
   markNotificationRead,
   markNotificationsRead,
+  markNotificationsSeen,
 } from '../mark-all-notifications'
 import { markallnotificationsnew } from '../mark-all-notifications-new'
 import { updateNotifSettings } from '../update-notif-settings'
@@ -18,6 +19,7 @@ export const notificationsHandlers: Handlers = {
   'mark-all-notifications-new': markallnotificationsnew,
   'mark-notification-read': markNotificationRead,
   'mark-notifications-read': markNotificationsRead,
+  'mark-notifications-seen': markNotificationsSeen,
   'update-notif-settings': updateNotifSettings,
   'dismiss-mod-alert': dismissmodalert,
 }

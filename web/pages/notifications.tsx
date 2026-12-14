@@ -405,7 +405,7 @@ function NotificationGroupItem(props: {
       lines={NUM_SUMMARY_LINES}
       header={
         <ParentNotificationHeader highlighted={groupHighlighted}>
-          {notifications.some((n) => n.reason === 'contract_from_followed_user') ? (
+          {notifications[0].reason === 'contract_from_followed_user' ? (
             <>
               {notifications.length} new markets from {notifications[0].sourceUserName}
             </>
