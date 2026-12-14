@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { resolve } from 'node:path'
 
 import { Linter } from 'eslint'
 import ts from 'typescript'
@@ -25,7 +26,12 @@ function newEntries(before, after, key = (entry) => entry) {
 }
 
 function syntax(source, file) {
-  return ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true)
+  const kind = /\.[cm]jsx$/.test(file)
+    ? ts.ScriptKind.JSX
+    : /\.[cm]tsx$/.test(file)
+      ? ts.ScriptKind.TSX
+      : undefined
+  return ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind)
 }
 
 function visit(node, callback) {
@@ -129,19 +135,61 @@ function propertyName(node) {
   }
 }
 
+const booleanOperators = new Set([
+  ts.SyntaxKind.EqualsEqualsToken,
+  ts.SyntaxKind.EqualsEqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsEqualsToken,
+  ts.SyntaxKind.GreaterThanToken,
+  ts.SyntaxKind.GreaterThanEqualsToken,
+  ts.SyntaxKind.LessThanToken,
+  ts.SyntaxKind.LessThanEqualsToken,
+  ts.SyntaxKind.InKeyword,
+  ts.SyntaxKind.InstanceOfKeyword,
+])
+
+function isBooleanExpression(node) {
+  return (
+    (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) ||
+    (ts.isBinaryExpression(node) && booleanOperators.has(node.operatorToken.kind))
+  )
+}
+
 function alteredTests(source, file) {
-  const tree = syntax(source, file)
-  const options = { allowJs: true, noLib: true, noResolve: true, types: [] }
+  // The checker resolves aliased imports. Without allowJs a JavaScript file
+  // isn't in the program, and the host is asked for the file by its full path.
+  const path = resolve(file)
+  const tree = syntax(source, path)
+  const options = {
+    allowJs: true,
+    allowNonTsExtensions: true,
+    noLib: true,
+    noResolve: true,
+    types: [],
+  }
   const host = ts.createCompilerHost(options)
-  host.getSourceFile = (name) => (name === file ? tree : undefined)
-  const checker = ts.createProgram([file], options, host).getTypeChecker()
+  host.getSourceFile = (name) => (resolve(name) === path ? tree : undefined)
+  const program = ts.createProgram([path], options, host)
+  if (program.getSourceFile(path) !== tree) throw new Error(`Can't check ${file}`)
+  const checker = program.getTypeChecker()
+
+  // The global `undefined`, which has no declaration, or `void …`.
+  const isUndefined = (node) =>
+    ts.isVoidExpression(node) ||
+    (ts.isIdentifier(node) &&
+      node.text === 'undefined' &&
+      !checker.getSymbolAtLocation(node)?.declarations?.length)
 
   function localValue(value) {
     const seen = new Set()
     while (value) {
       const node = ts.skipOuterExpressions(value)
       if (!ts.isIdentifier(node)) return node
-      const declaration = checker.getSymbolAtLocation(node)?.valueDeclaration
+      const symbol =
+        ts.isShorthandPropertyAssignment(node.parent) && node.parent.name === node
+          ? checker.getShorthandAssignmentValueSymbol(node.parent)
+          : checker.getSymbolAtLocation(node)
+      const declaration = symbol?.valueDeclaration
       if (!declaration || seen.has(declaration)) return node
       if (ts.isFunctionDeclaration(declaration)) return declaration
       if (
@@ -154,11 +202,54 @@ function alteredTests(source, file) {
     }
   }
 
+  function requiredTestPackage(initializer) {
+    if (!initializer) return
+    const call = ts.skipOuterExpressions(initializer)
+    if (!ts.isCallExpression(call) || call.arguments.length !== 1) return
+    const { expression } = call
+    if (
+      !ts.isIdentifier(expression) ||
+      expression.text !== 'require' ||
+      checker.getSymbolAtLocation(expression)?.declarations?.length
+    )
+      return
+    const [specifier] = call.arguments
+    if (ts.isStringLiteralLike(specifier)) {
+      const { text: source } = specifier
+      if (source === 'vitest' || source === '@playwright/test') return source
+    }
+  }
+
   function testBinding(node) {
     const declaration = checker.getSymbolAtLocation(node)?.declarations?.[0]
-    if (!declaration || !ts.isImportSpecifier(declaration)) return { name: node.text }
-    const source = declaration.parent.parent.parent.moduleSpecifier.text
-    return { name: (declaration.propertyName ?? declaration.name).text, source }
+    if (declaration && ts.isImportSpecifier(declaration)) {
+      const source = declaration.parent.parent.parent.moduleSpecifier.text
+      return { name: (declaration.propertyName ?? declaration.name).text, source }
+    }
+    if (
+      declaration &&
+      ts.isBindingElement(declaration) &&
+      ts.isObjectBindingPattern(declaration.parent) &&
+      ts.isVariableDeclaration(declaration.parent.parent) &&
+      declaration.parent.parent.parent.flags & ts.NodeFlags.Const
+    ) {
+      const source = requiredTestPackage(declaration.parent.parent.initializer)
+      if (source) return { name: literalName(declaration.propertyName ?? declaration.name), source }
+    }
+    if (
+      declaration &&
+      ts.isVariableDeclaration(declaration) &&
+      declaration.parent.flags & ts.NodeFlags.Const &&
+      declaration.initializer
+    ) {
+      const value = ts.skipOuterExpressions(declaration.initializer)
+      const name = propertyName(value)
+      if (name) {
+        const source = requiredTestPackage(value.expression)
+        if (source) return { name, source }
+      }
+    }
+    return { name: node.text }
   }
 
   // The outer call supplies the title, while a condition may be earlier in the chain.
@@ -281,29 +372,42 @@ function alteredTests(source, file) {
     if (standalone || runtimeCondition) entries.set(callee, condition)
     const label = standalone ? '' : labelOf(runtimeCondition ? second : first)
 
+    // A chain modifier an option may replace, and the option's value.
+    const overriddenBy = new Map()
+    const optionEntries = []
     if (!runtime && !standalone && root.source !== '@playwright/test' && second) {
       const object = ts.skipOuterExpressions(second)
       if (ts.isObjectLiteralExpression(object)) {
         const overrides = optionWrites(object, entries)
         for (const [name, value] of overrides) {
           if (root.suite && entries.has(name)) continue
+          const resolved = localValue(value) ?? value
+          if (isUndefined(resolved)) continue
+          // Vitest leaves the chain in place when this option is undefined.
+          // A defined skip also replaces the skip set by skipIf or runIf.
+          const replaced = !root.suite && name === 'skip' ? [name, 'skipIf', 'runIf'] : [name]
           if (
-            ts.isIdentifier(value) &&
-            value.text === 'undefined' &&
-            !checker.getSymbolAtLocation(value)
-          )
+            resolved.kind !== ts.SyntaxKind.TrueKeyword &&
+            resolved.kind !== ts.SyntaxKind.FalseKeyword &&
+            !isBooleanExpression(resolved)
+          ) {
+            for (const modifier of replaced)
+              if (entries.has(modifier)) overriddenBy.set(modifier, value)
+            optionEntries.push([name, value])
             continue
-          if (!root.suite && name === 'skip') {
-            entries.delete('skipIf')
-            entries.delete('runIf')
           }
-          if (value.kind === ts.SyntaxKind.FalseKeyword) entries.delete(name)
-          else entries.set(name, value.kind === ts.SyntaxKind.TrueKeyword ? undefined : value)
+          for (const modifier of replaced.slice(1)) entries.delete(modifier)
+          if (resolved.kind === ts.SyntaxKind.FalseKeyword) entries.delete(name)
+          else entries.set(name, resolved.kind === ts.SyntaxKind.TrueKeyword ? undefined : value)
         }
       }
     }
 
-    const call = { node, entries, label, standalone, runtime }
+    const recorded = [
+      ...[...entries].map(([name, condition]) => [name, condition, overriddenBy.get(name)]),
+      ...optionEntries,
+    ]
+    const call = { node, entries: recorded, label, standalone, runtime }
     calls.push(call)
     if (declaration && callback(body)) {
       call.scope = label || (root.suite ? '(anonymous suite)' : '(unnamed test)')
@@ -358,15 +462,21 @@ function alteredTests(source, file) {
       }
     }
     const location = runtime || standalone ? owner : undefined
-    return [...entries].map(([name, condition]) => {
-      const text = !condition
+    const optionText = (value) =>
+      ts.isSpreadAssignment(value)
+        ? '...' + expressionText(value.expression)
+        : expressionText(value)
+    return entries.map(([name, condition, option]) => {
+      const text = condition ? optionText(condition) : ''
+      const optionName = conditionalModifiers.has(name) ? 'skip' : name
+      const unless = !option
         ? ''
-        : ts.isSpreadAssignment(condition)
-          ? '...' + expressionText(condition.expression)
-          : expressionText(condition)
+        : ts.isSpreadAssignment(option)
+          ? `when ${optionName} is undefined after ${optionText(option)}`
+          : `when ${optionText(option)} is undefined`
       return {
-        key: JSON.stringify([name, label, text, location, functions, binding]),
-        message: [name, label, text && '(' + text + ')'].filter(Boolean).join(' '),
+        key: JSON.stringify([name, label, text, location, functions, binding, unless]),
+        message: [name, label, text && '(' + text + ')', unless].filter(Boolean).join(' '),
       }
     })
   })
